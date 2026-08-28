@@ -1,0 +1,244 @@
+{% extends "base.html" %}
+{% block title %}Almacén{% endblock %}
+{% block page_title %}Almacén{% endblock %}
+
+{% block content %}
+<div class="mes-page warehouse-page">
+    {% if selected_work_order %}
+    <div class="warehouse-v3-toolbar">
+        <a class="tsm-button tsm-button-secondary" href="{{ url_for('mes_bp.almacen') }}">
+            <span class="material-symbols-rounded" aria-hidden="true">arrow_back</span>
+            Volver a órdenes
+        </a>
+        <div class="warehouse-v3-toolbar-actions">
+            {% if current_user.has_permission('messages.view') %}
+            <button id="warehouse-chat-trigger" class="tsm-button tsm-button-secondary" type="button" aria-controls="warehouse-chat-drawer" aria-expanded="false">
+                <span class="material-symbols-rounded" aria-hidden="true">forum</span>
+                Mensajes
+            </button>
+            {% endif %}
+            <a class="tsm-button tsm-button-primary" href="{{ url_for('gestion_ot_bp.produccion', id=selected_work_order.item) }}">Abrir producción</a>
+        </div>
+    </div>
+
+    <section class="warehouse-context-bar" aria-label="Contexto de la orden seleccionada">
+        <div class="warehouse-context-cell is-ot">
+            <span>OT seleccionada</span>
+            <strong>{{ selected_work_order.ot }}</strong>
+        </div>
+        <div class="warehouse-context-cell">
+            <span>Cliente</span>
+            <strong>{{ selected_work_order.cliente }}</strong>
+        </div>
+        <div class="warehouse-context-cell is-structure">
+            <span>Estructura</span>
+            <strong title="{{ selected_work_order.descripcion or 'Sin descripción' }}">{{ selected_work_order.descripcion or 'Sin descripción' }}</strong>
+        </div>
+        <div class="warehouse-context-cell is-date">
+            <span>Inicio</span>
+            <strong>{{ selected_work_order.fecha_iniciado.strftime('%d/%m/%Y') if selected_work_order.fecha_iniciado else 'Sin fecha' }}</strong>
+        </div>
+        <div class="warehouse-context-cell is-date">
+            <span>Término</span>
+            <strong>{{ selected_work_order.fecha_termino.strftime('%d/%m/%Y') if selected_work_order.fecha_termino else 'Sin fecha' }}</strong>
+        </div>
+    </section>
+    {% endif %}
+
+    <section class="warehouse-catalog-kpis" aria-label="Resumen de almacén">
+        {% if selected_work_order %}
+            {% set warehouse_cards = [
+                ('progress', 'Avance almacén', warehouse_kpis.progress ~ '%', 'Flujo ponderado de pernería'),
+                ('requirements', 'Requerimientos', warehouse_kpis.requirements, 'Ítems de pernería'),
+                ('in-progress', 'En gestión', warehouse_kpis.in_progress, 'En compra o comprados'),
+                ('available', 'Completados', warehouse_kpis.available, 'En almacén o despachados')
+            ] %}
+        {% else %}
+            {% set warehouse_cards = [
+                ('total', 'Total OTs', warehouse_kpis.total, 'Órdenes del catálogo'),
+                ('in-progress', 'En proceso', warehouse_kpis.in_progress, 'Con abastecimiento iniciado'),
+                ('completed', 'Terminadas', warehouse_kpis.completed, 'Abastecimiento completado'),
+                ('pending', 'Pendientes', warehouse_kpis.pending, 'Sin avance de almacén')
+            ] %}
+        {% endif %}
+        {% for key, label, value, detail in warehouse_cards %}
+        <button class="warehouse-kpi-card{{ ' is-active' if not selected_work_order and key == 'total' else '' }}" type="button"{% if not selected_work_order %} data-warehouse-status-filter="{{ key }}"{% else %} disabled{% endif %}>
+            <span>{{ label }}</span>
+            <svg viewBox="0 0 50 15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M0,10 L10,12 L20,8 L35,10 L50,3"/></svg>
+            <strong id="warehouse-kpi-{{ key }}">{{ value }}</strong>
+            <small>{{ detail }}</small>
+        </button>
+        {% endfor %}
+    </section>
+
+    <section class="mes-panel warehouse-panel">
+        {% if selected_work_order %}
+        <header class="warehouse-toolbar is-detail">
+            <div>
+                <p class="mes-eyebrow">Matriz de abastecimiento</p>
+                <h2>Pernería importada del Packing List</h2>
+            </div>
+            <div class="warehouse-detail-tools">
+                <label class="warehouse-order-search" for="warehouse-supply-search">
+                    <span class="material-symbols-rounded" aria-hidden="true">search</span>
+                    <input id="warehouse-supply-search" type="search" autocomplete="off" placeholder="Buscar código o descripción">
+                </label>
+                <form method="get" class="warehouse-state-filter">
+                    <input type="hidden" name="ot" value="{{ selected_work_order.item }}">
+                    <label class="sr-only" for="warehouse-state-filter">Estado del material</label>
+                    <select id="warehouse-state-filter" name="estado" onchange="this.form.submit()">
+                        <option value="">Todos los estados</option>
+                        {% for state in supply_states %}
+                        <option value="{{ state }}" {{ 'selected' if selected_state == state else '' }}>{{ state }}</option>
+                        {% endfor %}
+                    </select>
+                </form>
+                <span class="warehouse-result-count"><span id="warehouse-supply-count">{{ supplies|length }}</span> registros</span>
+            </div>
+        </header>
+
+        {% if supplies %}
+        <div class="mes-table-wrap">
+            <table class="mes-table warehouse-table">
+                <thead><tr><th>Packing List / Site</th><th>Código</th><th>Categoría</th><th>Descripción</th><th>Requerido</th><th>Peso</th><th>Estado</th></tr></thead>
+                <tbody>
+                {% for item in supplies %}
+                <tr data-supply-row data-supply-state="{{ item.state }}" data-search="{{ item.code }} {{ item.description }} {{ item.pl }} {{ item.site }}" data-component-id="{{ item.id }}" data-packing-list-id="{{ item.pl_id }}" data-packing-list-version="{{ item.pl_version }}">
+                    <td><strong>{{ item.pl }}</strong><small>{{ item.site }}</small></td>
+                    <td><strong>{{ item.code }}</strong></td>
+                    <td><span class="mes-category is-{{ item.category|lower }}">{{ item.subcategory }}</span></td>
+                    <td>{{ item.description }}</td>
+                    <td><strong>{{ '{:g}'.format(item.quantity) }}</strong> {{ item.unit }}</td>
+                    <td>{{ '{:,.2f}'.format(item.weight_kg) }} kg</td>
+                    <td>
+                        {% if current_user.has_permission('warehouse.movements.create') %}
+                        <select class="warehouse-state-select" aria-label="Estado de {{ item.code }}" data-current="{{ item.state }}">
+                            {% for state in supply_states %}<option value="{{ state }}" {{ 'selected' if item.state == state else '' }}>{{ state }}</option>{% endfor %}
+                        </select>
+                        {% else %}
+                        <span class="mes-status">{{ item.state }}</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <div class="mes-empty warehouse-search-empty" id="warehouse-supply-search-empty" hidden>
+            <strong>No se encontraron requerimientos</strong>
+            <p>Prueba con otro código o una palabra de la descripción.</p>
+        </div>
+        {% else %}
+        <div class="mes-empty"><strong>No hay requerimientos con este estado</strong><p>Cambia el filtro para revisar los demás materiales de la OT.</p></div>
+        {% endif %}
+
+        {% else %}
+        <header class="warehouse-toolbar is-catalog">
+            <div>
+                <p class="mes-eyebrow">Catálogo de abastecimiento</p>
+                <h2>Órdenes de trabajo</h2>
+            </div>
+            <div class="warehouse-catalog-tools">
+                <label class="warehouse-order-search" for="warehouse-order-search">
+                    <span class="material-symbols-rounded" aria-hidden="true">search</span>
+                    <input id="warehouse-order-search" type="search" autocomplete="off" placeholder="Buscar por OT, cliente o estructura">
+                </label>
+                <span class="warehouse-result-count"><span id="warehouse-order-count">{{ warehouse_orders|length }}</span> órdenes</span>
+            </div>
+        </header>
+
+        {% if warehouse_orders %}
+        <div class="warehouse-catalog-desktop mes-table-wrap hidden lg:block">
+            <table class="mes-table warehouse-orders-table">
+                <thead><tr><th>N° OT</th><th>Cliente</th><th>Estructura / descripción</th><th>Inicio</th><th>Término</th><th>Avance almacén</th><th>Estado</th><th>Acciones</th></tr></thead>
+                <tbody>
+                {% for order in warehouse_orders %}
+                <tr class="warehouse-order-row" data-warehouse-ot="{{ order.ot_id }}" data-warehouse-state="{{ order.warehouse_state|lower }}" data-progress="{{ order.progress }}" data-search="{{ order.ot }} {{ order.cliente }} {{ order.description }}">
+                    <td><strong>{{ order.ot }}</strong></td>
+                    <td>{{ order.cliente }}</td>
+                    <td><span class="warehouse-order-description" title="{{ order.description }}">{{ order.description }}</span></td>
+                    <td>{{ order.start.strftime('%d/%m/%Y') if order.start else '-' }}</td>
+                    <td>{{ order.end.strftime('%d/%m/%Y') if order.end else '-' }}</td>
+                    <td><strong class="warehouse-progress-number">{{ '{:g}'.format(order.progress) }}%</strong><small>{{ order.requirements }} requerimientos · {{ order.packing_lists }} PL</small></td>
+                    <td><span class="warehouse-state-badge is-{{ order.warehouse_state|lower|replace(' ', '-') }}">{{ order.warehouse_state }}</span></td>
+                    <td>
+                        <div class="warehouse-order-actions">
+                            <a href="{{ url_for('mes_bp.almacen', ot=order.ot_id) }}" title="Gestionar almacén"><span class="material-symbols-rounded" aria-hidden="true">inventory_2</span></a>
+                            {% if current_user.has_permission('messages.view') %}<a href="{{ url_for('mes_bp.almacen', ot=order.ot_id, chat=1) }}" title="Mensajes"><span class="material-symbols-rounded" aria-hidden="true">forum</span></a>{% endif %}
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <div class="warehouse-catalog-mobile lg:hidden">
+            {% for order in warehouse_orders %}
+            <article class="warehouse-order-card warehouse-order-row" data-warehouse-ot="{{ order.ot_id }}" data-warehouse-state="{{ order.warehouse_state|lower }}" data-progress="{{ order.progress }}" data-search="{{ order.ot }} {{ order.cliente }} {{ order.description }}">
+                <header><strong>{{ order.ot }}</strong><span class="warehouse-state-badge is-{{ order.warehouse_state|lower|replace(' ', '-') }}">{{ order.warehouse_state }}</span></header>
+                <h3>{{ order.cliente }}</h3>
+                <p>{{ order.description }}</p>
+                <dl>
+                    <div><dt>Inicio</dt><dd>{{ order.start.strftime('%d/%m/%Y') if order.start else '-' }}</dd></div>
+                    <div><dt>Término</dt><dd>{{ order.end.strftime('%d/%m/%Y') if order.end else '-' }}</dd></div>
+                    <div><dt>Requerimientos</dt><dd>{{ order.requirements }}</dd></div>
+                    <div><dt>Avance almacén</dt><dd>{{ '{:g}'.format(order.progress) }}%</dd></div>
+                </dl>
+                <footer>
+                    <a href="{{ url_for('mes_bp.almacen', ot=order.ot_id) }}"><span class="material-symbols-rounded" aria-hidden="true">inventory_2</span>Gestionar</a>
+                    {% if current_user.has_permission('messages.view') %}<a href="{{ url_for('mes_bp.almacen', ot=order.ot_id, chat=1) }}"><span class="material-symbols-rounded" aria-hidden="true">forum</span>Mensajes</a>{% endif %}
+                </footer>
+            </article>
+            {% endfor %}
+        </div>
+        <div class="mes-empty warehouse-search-empty" id="warehouse-search-empty" hidden>
+            <strong>No se encontraron órdenes</strong>
+            <p>Prueba con el número de OT, el cliente o una palabra de la estructura.</p>
+        </div>
+        {% else %}
+        <div class="mes-empty"><strong>Aún no hay órdenes registradas</strong><p>Las órdenes creadas en el Catálogo OT aparecerán aquí automáticamente.</p></div>
+        {% endif %}
+        {% endif %}
+    </section>
+
+    {% if selected_work_order and current_user.has_permission('messages.view') %}
+    <div id="warehouse-chat-overlay" class="warehouse-chat-overlay" hidden></div>
+    <aside id="warehouse-chat-drawer" class="warehouse-chat-drawer" role="dialog" aria-modal="true" aria-labelledby="warehouse-chat-title" aria-hidden="true">
+        <header class="warehouse-chat-header">
+            <div>
+                <span>Conversación de la orden</span>
+                <h2 id="warehouse-chat-title">Mensajes</h2>
+                <p>{{ selected_work_order.ot }} · compartido con Producción</p>
+            </div>
+            <button id="warehouse-chat-close" type="button" aria-label="Cerrar mensajes">×</button>
+        </header>
+        <div id="warehouse-chat-history" class="warehouse-chat-history" role="log" aria-live="polite">
+            <p class="warehouse-chat-loading">Cargando mensajes…</p>
+        </div>
+        {% if current_user.has_permission('messages.write') %}
+        <form id="warehouse-chat-form" class="warehouse-chat-composer">
+            <label for="warehouse-chat-input">Nuevo mensaje</label>
+            <div>
+                <textarea id="warehouse-chat-input" rows="1" maxlength="500" placeholder="Escribe un mensaje para esta OT"></textarea>
+                <button type="submit">Enviar</button>
+            </div>
+            <p>La conversación es la misma en Producción y Almacén.</p>
+        </form>
+        {% else %}
+        <div class="warehouse-chat-readonly">Conversación en modo de solo lectura</div>
+        {% endif %}
+    </aside>
+    <script>
+        window.WarehouseConfig = {{ {
+            'otId': selected_work_order.item,
+            'currentUserId': current_user.get_id()|int,
+            'canWriteMessages': current_user.has_permission('messages.write')
+        }|tojson }};
+    </script>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/almacen.js') }}?v=3.0.0"></script>
+{% endblock %}

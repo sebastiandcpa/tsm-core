@@ -1,0 +1,52 @@
+# Environment
+.env
+.env.*
+!.env.example
+!.env.container.example
+*.env
+
+# Python
+.venv/
+venv/
+.pilot-venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+coverage/
+*.sqlite
+
+# Node
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+public/
+
+# IDE / OS
+.vscode/
+.idea/
+*.DotSettings.user
+.DS_Store
+Thumbs.db
+
+# Credentials and private keys
+credentials.json
+**/credentials.json
+*service-account*.json
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Local cloud state
+.azure/
+
+# Temporary files
+*.log
+*.tmp
+*.temp
+.pip-audit-cache/
