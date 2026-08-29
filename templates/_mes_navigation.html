@@ -27,6 +27,7 @@
     'comercial': 'Comercial'
 } %}
 {% set primary_header_role = active_header_roles[0] if active_header_roles else none %}
+{% set primary_role_label = header_role_labels.get(primary_header_role.clave, primary_header_role.nombre) if primary_header_role else current_user.rol|capitalize %}
 {% set sidebar_icon_class = 'material-symbols-' ~ 'rounded' %}
 
 <aside id="app-sidebar" class="app-sidebar" aria-label="Navegación principal">
@@ -34,106 +35,99 @@
         <a href="{{ url_for('mes_bp.dashboard') }}" class="sidebar-brand-link" aria-label="Ir al dashboard">
             <span class="sidebar-brand-mark">TSM</span>
         </a>
-        <button id="sidebar-collapse-toggle" class="sidebar-collapse-toggle" type="button"
-                aria-label="Contraer menú lateral" aria-expanded="true">
-            <span class="{{ sidebar_icon_class }}" aria-hidden="true">chevron_left</span>
-        </button>
     </div>
 
     <nav class="sidebar-navigation" aria-label="Módulos del sistema">
-        <section class="sidebar-section">
-            <p class="sidebar-section-label">Principal</p>
-            <a class="sidebar-link {{ 'is-active' if selected == 'dashboard' else '' }}"
-               href="{{ url_for('mes_bp.dashboard') }}" data-sidebar-tooltip="Dashboard">
-                <span class="{{ sidebar_icon_class }} sidebar-link-icon" aria-hidden="true">dashboard</span>
-                <span class="sidebar-link-label">Dashboard</span>
-            </a>
-        </section>
+        <a class="sidebar-link {{ 'is-active' if selected == 'dashboard' else '' }}"
+           href="{{ url_for('mes_bp.dashboard') }}" data-sidebar-tooltip="Dashboard">
+            <span class="{{ sidebar_icon_class }} sidebar-link-icon" aria-hidden="true">dashboard</span>
+            <span class="sidebar-link-label">Dashboard</span>
+        </a>
 
-        <section class="sidebar-section">
-            <p class="sidebar-section-label">Producción</p>
-            <div class="sidebar-menu-group {{ 'is-open' if production_group_active else '' }} {{ 'is-active' if production_group_active else '' }}"
-                 data-sidebar-group>
-                <button class="sidebar-link sidebar-group-toggle" type="button" aria-expanded="{{ 'true' if production_group_active else 'false' }}"
-                        data-sidebar-tooltip="Producción">
-                    <span class="{{ sidebar_icon_class }} sidebar-link-icon" aria-hidden="true">factory</span>
-                    <span class="sidebar-link-label">Producción</span>
-                    <span class="{{ sidebar_icon_class }} sidebar-group-chevron" aria-hidden="true">expand_more</span>
-                </button>
-                <div class="sidebar-submenu">
-                    {% if ot is defined and ot %}
-                    <a class="sidebar-sublink {{ 'is-active' if selected == 'produccion' else '' }}"
-                       href="{{ url_for('gestion_ot_bp.produccion', id=ot.item) }}">Avance de producción</a>
-                    {% endif %}
-                    <a class="sidebar-sublink {{ 'is-active' if selected == 'ordenes' else '' }}"
-                       href="{{ url_for('gestion_ot_bp.catalogo_ot') }}">Órdenes de trabajo</a>
-                    {% if ot is defined and ot %}
-                    <a class="sidebar-sublink {{ 'is-active' if selected == 'seguimiento' else '' }}"
-                       href="{{ url_for('gestion_ot_bp.seguimiento', ot_code=ot.ot) }}">Seguimiento</a>
-                    {% else %}
-                    <span class="sidebar-sublink is-disabled" aria-disabled="true" title="Selecciona una orden para abrir su seguimiento">Seguimiento</span>
-                    {% endif %}
-                    <a class="sidebar-sublink {{ 'is-active' if selected == 'almacen' else '' }}"
-                       href="{{ url_for('mes_bp.almacen') }}"><span>Almacén</span></a>
-                </div>
+        <div class="sidebar-menu-group {{ 'is-open' if production_group_active else '' }} {{ 'is-active' if production_group_active else '' }}"
+             data-sidebar-group data-active-group="{{ 'true' if production_group_active else 'false' }}">
+            <button class="sidebar-link sidebar-group-toggle" type="button"
+                    aria-expanded="{{ 'true' if production_group_active else 'false' }}"
+                    aria-controls="sidebar-production-submenu" data-sidebar-tooltip="Producción">
+                <span class="{{ sidebar_icon_class }} sidebar-link-icon" aria-hidden="true">factory</span>
+                <span class="sidebar-link-label">Producción</span>
+                <span class="{{ sidebar_icon_class }} sidebar-group-chevron" aria-hidden="true">expand_more</span>
+            </button>
+            <div id="sidebar-production-submenu" class="sidebar-submenu">
+                <strong class="sidebar-flyout-title">Producción</strong>
+                {% if ot is defined and ot %}
+                <a class="sidebar-sublink {{ 'is-active' if selected == 'produccion' else '' }}"
+                   href="{{ url_for('gestion_ot_bp.produccion', id=ot.item) }}">Avance de producción</a>
+                {% endif %}
+                <a class="sidebar-sublink {{ 'is-active' if selected == 'ordenes' else '' }}"
+                   href="{{ url_for('gestion_ot_bp.catalogo_ot') }}">Órdenes de trabajo</a>
+                {% if ot is defined and ot %}
+                <a class="sidebar-sublink {{ 'is-active' if selected == 'seguimiento' else '' }}"
+                   href="{{ url_for('gestion_ot_bp.seguimiento', ot_code=ot.ot) }}">Seguimiento</a>
+                {% else %}
+                <span class="sidebar-sublink is-disabled" aria-disabled="true"
+                      title="Selecciona una orden para abrir su seguimiento">Seguimiento</span>
+                {% endif %}
+                <a class="sidebar-sublink {{ 'is-active' if selected == 'almacen' else '' }}"
+                   href="{{ url_for('mes_bp.almacen') }}"><span>Almacén</span></a>
             </div>
-        </section>
+        </div>
 
-        <section class="sidebar-section">
-            <p class="sidebar-section-label">Operaciones</p>
-            {% for key, label, icon in [
-                ('planeamiento', 'Planeamiento', 'calendar_month'),
-                ('calidad', 'Calidad', 'verified'),
-                ('logistica', 'Logística', 'local_shipping')
-            ] %}
-            <a class="sidebar-link is-unavailable {{ 'is-active' if selected == key else '' }}"
-               href="{{ url_for('mes_bp.upcoming_module', module_key=key) }}" data-sidebar-tooltip="{{ label }}">
-                <span class="{{ sidebar_icon_class }} sidebar-link-icon" aria-hidden="true">{{ icon }}</span>
-                <span class="sidebar-link-label">{{ label }}</span>
-                <span class="sidebar-status-dot" title="Próximamente" aria-label="Próximamente"></span>
-            </a>
-            {% endfor %}
-        </section>
+        <div class="sidebar-divider" aria-hidden="true"></div>
 
-        <section class="sidebar-section">
-            <p class="sidebar-section-label">Gestión</p>
-            {% for key, label, icon in [
-                ('comercial', 'Comercial', 'business_center'),
-                ('reportes', 'Reportes', 'monitoring')
-            ] %}
-            <a class="sidebar-link is-unavailable {{ 'is-active' if selected == key else '' }}"
-               href="{{ url_for('mes_bp.upcoming_module', module_key=key) }}" data-sidebar-tooltip="{{ label }}">
-                <span class="{{ sidebar_icon_class }} sidebar-link-icon" aria-hidden="true">{{ icon }}</span>
-                <span class="sidebar-link-label">{{ label }}</span>
-                <span class="sidebar-status-dot" title="Próximamente" aria-label="Próximamente"></span>
-            </a>
-            {% endfor %}
-        </section>
+        {% for key, label, icon in [
+            ('planeamiento', 'Planeamiento', 'calendar_month'),
+            ('calidad', 'Calidad', 'verified'),
+            ('logistica', 'Logística', 'local_shipping')
+        ] %}
+        <a class="sidebar-link is-unavailable {{ 'is-active' if selected == key else '' }}"
+           href="{{ url_for('mes_bp.upcoming_module', module_key=key) }}" data-sidebar-tooltip="{{ label }}">
+            <span class="{{ sidebar_icon_class }} sidebar-link-icon" aria-hidden="true">{{ icon }}</span>
+            <span class="sidebar-link-label">{{ label }}</span>
+        </a>
+        {% endfor %}
+
+        <div class="sidebar-divider" aria-hidden="true"></div>
+
+        {% for key, label, icon in [
+            ('comercial', 'Comercial', 'business_center'),
+            ('reportes', 'Reportes', 'monitoring')
+        ] %}
+        <a class="sidebar-link is-unavailable {{ 'is-active' if selected == key else '' }}"
+           href="{{ url_for('mes_bp.upcoming_module', module_key=key) }}" data-sidebar-tooltip="{{ label }}">
+            <span class="{{ sidebar_icon_class }} sidebar-link-icon" aria-hidden="true">{{ icon }}</span>
+            <span class="sidebar-link-label">{{ label }}</span>
+        </a>
+        {% endfor %}
 
         {% if current_user.has_permission('users.manage') %}
-        <section class="sidebar-section">
-            <p class="sidebar-section-label">Sistema</p>
-            <a class="sidebar-link {{ 'is-active' if selected == 'administracion' else '' }}"
-               href="{{ url_for('admin_bp.usuarios') }}" data-sidebar-tooltip="Administración">
-                <span class="{{ sidebar_icon_class }} sidebar-link-icon" aria-hidden="true">settings</span>
-                <span class="sidebar-link-label">Administración</span>
-            </a>
-        </section>
+        <a class="sidebar-link sidebar-admin-link {{ 'is-active' if selected == 'administracion' else '' }}"
+           href="{{ url_for('admin_bp.usuarios') }}" data-sidebar-tooltip="Administración">
+            <span class="{{ sidebar_icon_class }} sidebar-link-icon" aria-hidden="true">settings</span>
+            <span class="sidebar-link-label">Administración</span>
+        </a>
         {% endif %}
     </nav>
 
+    <div class="sidebar-resize-control">
+        <button id="sidebar-collapse-toggle" class="sidebar-collapse-toggle" type="button"
+                aria-label="Expandir menú lateral" aria-controls="app-sidebar" aria-expanded="false"
+                data-sidebar-tooltip="Expandir menú">
+            <span class="{{ sidebar_icon_class }}" aria-hidden="true">chevron_right</span>
+            <span class="sidebar-collapse-label">Contraer menú</span>
+        </button>
+    </div>
+
     <div class="sidebar-user" id="user-menu-container">
         <button type="button" id="user-menu-button" class="sidebar-user-button"
-                aria-label="Abrir menú de usuario" aria-expanded="false" data-sidebar-tooltip="{{ current_user.nombre }}">
+                aria-label="Abrir menú de usuario" aria-controls="user-dropdown" aria-expanded="false"
+                data-sidebar-tooltip="{{ current_user.nombre }} · {{ primary_role_label }}">
             <span class="sidebar-user-avatar">
                 <span class="{{ sidebar_icon_class }}" aria-hidden="true">person</span>
             </span>
             <span class="sidebar-user-copy">
                 <strong>{{ current_user.nombre }}</strong>
-                <small title="{{ active_header_roles|map(attribute='nombre')|join(' · ') or current_user.rol|capitalize }}">
-                    {{ header_role_labels.get(primary_header_role.clave, primary_header_role.nombre) if primary_header_role else current_user.rol|capitalize }}
-                    {% if active_header_roles|length > 1 %} +{{ active_header_roles|length - 1 }}{% endif %}
-                </small>
+                <small>{{ primary_role_label }}</small>
             </span>
             <span class="{{ sidebar_icon_class }} sidebar-user-chevron" aria-hidden="true">expand_more</span>
         </button>
@@ -161,4 +155,5 @@
     </div>
 </aside>
 
-<button id="sidebar-overlay" class="sidebar-overlay" type="button" aria-label="Cerrar menú lateral" hidden></button>
+<button id="sidebar-overlay" class="sidebar-overlay" type="button"
+        aria-label="Cerrar menú lateral" aria-controls="app-sidebar" hidden></button>
