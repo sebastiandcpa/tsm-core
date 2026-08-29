@@ -115,6 +115,8 @@ def test_production_toolbar_chat_and_matrix_share_stable_layout_contracts():
     assert '.production-matrix-toolbar-actions {' in production_css
     assert 'El Excel coincide con la información guardada.' in production_script
     assert 'importedFingerprint === loadedComponentsFingerprint' in production_script
+    assert '`/api/produccion/ot/${otId}/avance`' in production_script
+    assert 'function aplicarResumenProduccion(summary)' in production_script
 
 
 def test_mes_navigation_is_text_only_and_dashboard_refreshes_without_layout_shift():
@@ -126,6 +128,10 @@ def test_mes_navigation_is_text_only_and_dashboard_refreshes_without_layout_shif
     assert '<span>Almacén</span>' in navigation
     assert 'Kardex' not in navigation
     assert 'mes-nav-refresh' not in navigation
+    assert '>Administración</span>' not in navigation
+    assert 'Mi cuenta' in navigation
+    assert 'Gestión de accesos' in navigation
+    assert 'bi-bell' not in navigation
     assert 'id="dashboard-load-status"' not in dashboard
     assert dashboard.count('mes-panel-loading-label') == 4
     assert 'data-refresh-interval="15000"' in dashboard

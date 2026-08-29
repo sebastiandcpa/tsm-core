@@ -122,7 +122,7 @@
         </a>
         {% endif %}
 
-        {% if can_view_commercial or can_view_reports or current_user.has_permission('users.manage') %}
+        {% if can_view_commercial or can_view_reports %}
         <div class="sidebar-divider" aria-hidden="true"></div>
         {% endif %}
 
@@ -144,13 +144,6 @@
         </a>
         {% endif %}
 
-        {% if current_user.has_permission('users.manage') %}
-        <a class="sidebar-link {{ 'is-active' if selected == 'administracion' else '' }}"
-           href="{{ url_for('admin_bp.usuarios') }}" data-sidebar-tooltip="Administración">
-            <i class="bi bi-gear sidebar-link-icon" aria-hidden="true"></i>
-            <span class="sidebar-link-label">Administración</span>
-        </a>
-        {% endif %}
     </nav>
 
     <div class="sidebar-user" id="user-menu-container">
@@ -170,7 +163,7 @@
         <div id="user-dropdown" class="sidebar-user-menu" hidden>
             <a href="{{ url_for('perfil_bp.mi_perfil') }}">
                 <i class="bi bi-person" aria-hidden="true"></i>
-                Mi perfil
+                Mi cuenta
             </a>
             {% if current_user.has_permission('users.manage') %}
             <a href="{{ url_for('admin_bp.usuarios') }}">
