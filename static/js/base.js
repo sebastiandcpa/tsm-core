@@ -19,29 +19,6 @@ function closeUserMenu() {
     setUserMenu(false);
 }
 
-function setProductionGroup(open) {
-    const group = document.querySelector('[data-sidebar-group]');
-    const button = group?.querySelector('.sidebar-group-toggle');
-    const submenu = group?.querySelector('.sidebar-submenu');
-    if (!group || !button || !submenu) return;
-
-    group.classList.toggle('is-open', open);
-    button.setAttribute('aria-expanded', String(open));
-
-    if (open && window.innerWidth >= MOBILE_BREAKPOINT && document.body.classList.contains('sidebar-collapsed')) {
-        const buttonRect = button.getBoundingClientRect();
-        const availableTop = Math.max(8, window.innerHeight - submenu.offsetHeight - 8);
-        submenu.style.top = `${Math.min(buttonRect.top, availableTop)}px`;
-    } else {
-        submenu.style.removeProperty('top');
-    }
-}
-
-function restoreActiveProductionGroup() {
-    const group = document.querySelector('[data-sidebar-group]');
-    setProductionGroup(group?.dataset.activeGroup === 'true');
-}
-
 function setMobileSidebar(open) {
     const body = document.body;
     const toggle = document.getElementById('sidebar-mobile-toggle');
@@ -50,35 +27,30 @@ function setMobileSidebar(open) {
     body.classList.toggle('sidebar-mobile-open', open);
     if (toggle) toggle.setAttribute('aria-expanded', String(open));
     if (overlay) overlay.hidden = !open;
-
-    if (open) restoreActiveProductionGroup();
     if (!open) closeUserMenu();
 }
 
 function setDesktopSidebarCollapsed(collapsed) {
     const body = document.body;
     const toggle = document.getElementById('sidebar-collapse-toggle');
-    const icon = toggle?.querySelector('.material-symbols-rounded');
+    const icon = toggle?.querySelector('.bi');
 
     body.classList.toggle('sidebar-collapsed', collapsed);
     if (toggle) {
         toggle.setAttribute('aria-expanded', String(!collapsed));
         toggle.setAttribute('aria-label', collapsed ? 'Expandir menú lateral' : 'Contraer menú lateral');
+        toggle.dataset.sidebarTooltip = collapsed ? 'Expandir menú' : 'Contraer menú';
     }
-    if (icon) icon.textContent = collapsed ? 'chevron_right' : 'chevron_left';
-
-    if (collapsed) {
-        setProductionGroup(false);
-        closeUserMenu();
-    } else {
-        restoreActiveProductionGroup();
+    if (icon) {
+        icon.classList.toggle('bi-chevron-right', collapsed);
+        icon.classList.toggle('bi-chevron-left', !collapsed);
     }
+    if (collapsed) closeUserMenu();
 }
 
 function synchronizeSidebarForViewport() {
     if (window.innerWidth < MOBILE_BREAKPOINT) {
         document.body.classList.remove('sidebar-collapsed');
-        restoreActiveProductionGroup();
         return;
     }
 
@@ -95,8 +67,6 @@ function initializeSidebar() {
     const overlay = document.getElementById('sidebar-overlay');
     const contentShell = document.querySelector('.app-content-shell');
     const userButton = document.getElementById('user-menu-button');
-    const productionGroup = document.querySelector('[data-sidebar-group]');
-    const productionToggle = productionGroup?.querySelector('.sidebar-group-toggle');
 
     synchronizeSidebarForViewport();
 
@@ -112,7 +82,7 @@ function initializeSidebar() {
         setMobileSidebar(false);
     });
 
-    contentShell?.addEventListener('pointerdown', function () {
+    contentShell?.addEventListener('click', function () {
         if (window.innerWidth >= MOBILE_BREAKPOINT && !document.body.classList.contains('sidebar-collapsed')) {
             setDesktopSidebarCollapsed(true);
         }
@@ -121,11 +91,6 @@ function initializeSidebar() {
     userButton?.addEventListener('click', function (event) {
         event.stopPropagation();
         toggleUserMenu();
-    });
-
-    productionToggle?.addEventListener('click', function (event) {
-        event.stopPropagation();
-        setProductionGroup(!productionGroup.classList.contains('is-open'));
     });
 
     sidebar.querySelectorAll('a[href]').forEach(function (link) {
@@ -166,24 +131,13 @@ function initializeToasts() {
 
 document.addEventListener('click', function (event) {
     const userContainer = document.getElementById('user-menu-container');
-    const productionGroup = document.querySelector('[data-sidebar-group]');
-
     if (userContainer && !userContainer.contains(event.target)) closeUserMenu();
-    if (
-        window.innerWidth >= MOBILE_BREAKPOINT
-        && document.body.classList.contains('sidebar-collapsed')
-        && productionGroup
-        && !productionGroup.contains(event.target)
-    ) {
-        setProductionGroup(false);
-    }
 });
 
 document.addEventListener('keydown', function (event) {
     if (event.key !== 'Escape') return;
 
     closeUserMenu();
-    setProductionGroup(false);
     if (window.innerWidth < MOBILE_BREAKPOINT) setMobileSidebar(false);
 });
 

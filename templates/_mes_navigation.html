@@ -14,7 +14,6 @@
     'administracion' if endpoint.startswith('admin_bp.') or path.startswith('/admin/') else
     ''
 ) %}
-{% set production_group_active = selected in ['produccion', 'ordenes', 'seguimiento', 'almacen'] %}
 {% set active_header_roles = current_user.roles|selectattr('activo')|list %}
 {% set header_role_labels = {
     'administrador_sistema': 'Administrador',
@@ -28,118 +27,154 @@
 } %}
 {% set primary_header_role = active_header_roles[0] if active_header_roles else none %}
 {% set primary_role_label = header_role_labels.get(primary_header_role.clave, primary_header_role.nombre) if primary_header_role else current_user.rol|capitalize %}
-{% set sidebar_icon_class = 'material-symbols-' ~ 'rounded' %}
+{% set can_view_orders = current_user.has_permission('ot.view') %}
+{% set can_view_production = current_user.has_permission('production.view') or current_user.has_permission('production.edit') %}
+{% set can_view_tracking = current_user.has_permission('production.summary.view') or current_user.has_permission('production.progress.view') or current_user.has_permission('messages.view') %}
+{% set can_view_warehouse = current_user.has_permission('warehouse.view') %}
+{% set can_view_planning = current_user.has_permission('planning.view') %}
+{% set can_view_quality = current_user.has_permission('quality.view') %}
+{% set can_view_logistics = current_user.has_permission('logistics.view') %}
+{% set can_view_commercial = current_user.has_role('comercial') %}
+{% set can_view_reports = current_user.has_permission('reports.view') %}
 
 <aside id="app-sidebar" class="app-sidebar" aria-label="Navegación principal">
     <div class="sidebar-brand">
         <a href="{{ url_for('mes_bp.dashboard') }}" class="sidebar-brand-link" aria-label="Ir al dashboard">
-            <span class="sidebar-brand-mark">TSM</span>
+            <span class="sidebar-brand-mark">TSM Core</span>
         </a>
+        <button id="sidebar-collapse-toggle" class="sidebar-collapse-toggle" type="button"
+                aria-label="Expandir menú lateral" aria-controls="app-sidebar" aria-expanded="false"
+                data-sidebar-tooltip="Expandir menú">
+            <i class="bi bi-chevron-right" aria-hidden="true"></i>
+        </button>
     </div>
 
-    <nav class="sidebar-navigation" aria-label="Módulos del sistema">
+    <nav class="sidebar-navigation" aria-label="Módulos del sistema"
+         data-permission-policy="Producción y Almacén se muestran según permisos del backend">
         <a class="sidebar-link {{ 'is-active' if selected == 'dashboard' else '' }}"
            href="{{ url_for('mes_bp.dashboard') }}" data-sidebar-tooltip="Dashboard">
-            <span class="{{ sidebar_icon_class }} sidebar-link-icon" aria-hidden="true">dashboard</span>
+            <i class="bi bi-grid sidebar-link-icon" aria-hidden="true"></i>
             <span class="sidebar-link-label">Dashboard</span>
         </a>
 
-        <div class="sidebar-menu-group {{ 'is-open' if production_group_active else '' }} {{ 'is-active' if production_group_active else '' }}"
-             data-sidebar-group data-active-group="{{ 'true' if production_group_active else 'false' }}">
-            <button class="sidebar-link sidebar-group-toggle" type="button"
-                    aria-expanded="{{ 'true' if production_group_active else 'false' }}"
-                    aria-controls="sidebar-production-submenu" data-sidebar-tooltip="Producción">
-                <span class="{{ sidebar_icon_class }} sidebar-link-icon" aria-hidden="true">factory</span>
-                <span class="sidebar-link-label">Producción</span>
-                <span class="{{ sidebar_icon_class }} sidebar-group-chevron" aria-hidden="true">expand_more</span>
-            </button>
-            <div id="sidebar-production-submenu" class="sidebar-submenu">
-                <strong class="sidebar-flyout-title">Producción</strong>
-                {% if ot is defined and ot %}
-                <a class="sidebar-sublink {{ 'is-active' if selected == 'produccion' else '' }}"
-                   href="{{ url_for('gestion_ot_bp.produccion', id=ot.item) }}">Avance de producción</a>
-                {% endif %}
-                <a class="sidebar-sublink {{ 'is-active' if selected == 'ordenes' else '' }}"
-                   href="{{ url_for('gestion_ot_bp.catalogo_ot') }}">Órdenes de trabajo</a>
-                {% if ot is defined and ot %}
-                <a class="sidebar-sublink {{ 'is-active' if selected == 'seguimiento' else '' }}"
-                   href="{{ url_for('gestion_ot_bp.seguimiento', ot_code=ot.ot) }}">Seguimiento</a>
-                {% else %}
-                <span class="sidebar-sublink is-disabled" aria-disabled="true"
-                      title="Selecciona una orden para abrir su seguimiento">Seguimiento</span>
-                {% endif %}
-                <a class="sidebar-sublink {{ 'is-active' if selected == 'almacen' else '' }}"
-                   href="{{ url_for('mes_bp.almacen') }}"><span>Almacén</span></a>
-            </div>
-        </div>
-
-        <div class="sidebar-divider" aria-hidden="true"></div>
-
-        {% for key, label, icon in [
-            ('planeamiento', 'Planeamiento', 'calendar_month'),
-            ('calidad', 'Calidad', 'verified'),
-            ('logistica', 'Logística', 'local_shipping')
-        ] %}
-        <a class="sidebar-link is-unavailable {{ 'is-active' if selected == key else '' }}"
-           href="{{ url_for('mes_bp.upcoming_module', module_key=key) }}" data-sidebar-tooltip="{{ label }}">
-            <span class="{{ sidebar_icon_class }} sidebar-link-icon" aria-hidden="true">{{ icon }}</span>
-            <span class="sidebar-link-label">{{ label }}</span>
+        {% if can_view_orders %}
+        <a class="sidebar-link {{ 'is-active' if selected == 'ordenes' else '' }}"
+           href="{{ url_for('gestion_ot_bp.catalogo_ot') }}" data-sidebar-tooltip="Órdenes de trabajo">
+            <i class="bi bi-list-check sidebar-link-icon" aria-hidden="true"></i>
+            <span class="sidebar-link-label">Órdenes de trabajo</span>
         </a>
-        {% endfor %}
+        {% endif %}
 
-        <div class="sidebar-divider" aria-hidden="true"></div>
-
-        {% for key, label, icon in [
-            ('comercial', 'Comercial', 'business_center'),
-            ('reportes', 'Reportes', 'monitoring')
-        ] %}
-        <a class="sidebar-link is-unavailable {{ 'is-active' if selected == key else '' }}"
-           href="{{ url_for('mes_bp.upcoming_module', module_key=key) }}" data-sidebar-tooltip="{{ label }}">
-            <span class="{{ sidebar_icon_class }} sidebar-link-icon" aria-hidden="true">{{ icon }}</span>
-            <span class="sidebar-link-label">{{ label }}</span>
+        {% if can_view_production %}
+        <a class="sidebar-link {{ 'is-active' if selected == 'produccion' else '' }}"
+           href="{% if ot is defined and ot %}{{ url_for('gestion_ot_bp.produccion', id=ot.item) }}{% else %}{{ url_for('gestion_ot_bp.catalogo_ot') }}{% endif %}"
+           data-sidebar-tooltip="Producción">
+            <i class="bi bi-gear-wide-connected sidebar-link-icon" aria-hidden="true"></i>
+            <span class="sidebar-link-label">Producción</span>
         </a>
-        {% endfor %}
+        {% endif %}
+
+        {% if can_view_tracking %}
+        <a class="sidebar-link {{ 'is-active' if selected == 'seguimiento' else '' }}"
+           href="{% if ot is defined and ot %}{{ url_for('gestion_ot_bp.seguimiento', ot_code=ot.ot) }}{% else %}{{ url_for('gestion_ot_bp.catalogo_ot') }}{% endif %}"
+           data-sidebar-tooltip="Seguimiento">
+            <i class="bi bi-activity sidebar-link-icon" aria-hidden="true"></i>
+            <span class="sidebar-link-label">Seguimiento</span>
+        </a>
+        {% endif %}
+
+        {% if can_view_warehouse %}
+        <a class="sidebar-link {{ 'is-active' if selected == 'almacen' else '' }}"
+           href="{{ url_for('mes_bp.almacen') }}" data-sidebar-tooltip="Almacén">
+            <i class="bi bi-box-seam sidebar-link-icon" aria-hidden="true"></i>
+            <span class="sidebar-link-label"><span>Almacén</span></span>
+        </a>
+        {% endif %}
+
+        {% if can_view_planning or can_view_quality or can_view_logistics %}
+        <div class="sidebar-divider" aria-hidden="true"></div>
+        {% endif %}
+
+        {% if can_view_planning %}
+        <a class="sidebar-link {{ 'is-active' if selected == 'planeamiento' else '' }}"
+           href="{{ url_for('mes_bp.upcoming_module', module_key='planeamiento') }}"
+           data-sidebar-tooltip="Planeamiento">
+            <i class="bi bi-calendar3 sidebar-link-icon" aria-hidden="true"></i>
+            <span class="sidebar-link-label">Planeamiento</span>
+        </a>
+        {% endif %}
+
+        {% if can_view_quality %}
+        <a class="sidebar-link {{ 'is-active' if selected == 'calidad' else '' }}"
+           href="{{ url_for('mes_bp.upcoming_module', module_key='calidad') }}"
+           data-sidebar-tooltip="Calidad">
+            <i class="bi bi-patch-check sidebar-link-icon" aria-hidden="true"></i>
+            <span class="sidebar-link-label">Calidad</span>
+        </a>
+        {% endif %}
+
+        {% if can_view_logistics %}
+        <a class="sidebar-link {{ 'is-active' if selected == 'logistica' else '' }}"
+           href="{{ url_for('mes_bp.upcoming_module', module_key='logistica') }}"
+           data-sidebar-tooltip="Logística">
+            <i class="bi bi-truck sidebar-link-icon" aria-hidden="true"></i>
+            <span class="sidebar-link-label">Logística</span>
+        </a>
+        {% endif %}
+
+        {% if can_view_commercial or can_view_reports or current_user.has_permission('users.manage') %}
+        <div class="sidebar-divider" aria-hidden="true"></div>
+        {% endif %}
+
+        {% if can_view_commercial %}
+        <a class="sidebar-link {{ 'is-active' if selected == 'comercial' else '' }}"
+           href="{{ url_for('mes_bp.upcoming_module', module_key='comercial') }}"
+           data-sidebar-tooltip="Comercial">
+            <i class="bi bi-briefcase sidebar-link-icon" aria-hidden="true"></i>
+            <span class="sidebar-link-label">Comercial</span>
+        </a>
+        {% endif %}
+
+        {% if can_view_reports %}
+        <a class="sidebar-link {{ 'is-active' if selected == 'reportes' else '' }}"
+           href="{{ url_for('mes_bp.upcoming_module', module_key='reportes') }}"
+           data-sidebar-tooltip="Reportes">
+            <i class="bi bi-bar-chart sidebar-link-icon" aria-hidden="true"></i>
+            <span class="sidebar-link-label">Reportes</span>
+        </a>
+        {% endif %}
 
         {% if current_user.has_permission('users.manage') %}
-        <a class="sidebar-link sidebar-admin-link {{ 'is-active' if selected == 'administracion' else '' }}"
+        <a class="sidebar-link {{ 'is-active' if selected == 'administracion' else '' }}"
            href="{{ url_for('admin_bp.usuarios') }}" data-sidebar-tooltip="Administración">
-            <span class="{{ sidebar_icon_class }} sidebar-link-icon" aria-hidden="true">settings</span>
+            <i class="bi bi-gear sidebar-link-icon" aria-hidden="true"></i>
             <span class="sidebar-link-label">Administración</span>
         </a>
         {% endif %}
     </nav>
-
-    <div class="sidebar-resize-control">
-        <button id="sidebar-collapse-toggle" class="sidebar-collapse-toggle" type="button"
-                aria-label="Expandir menú lateral" aria-controls="app-sidebar" aria-expanded="false"
-                data-sidebar-tooltip="Expandir menú">
-            <span class="{{ sidebar_icon_class }}" aria-hidden="true">chevron_right</span>
-            <span class="sidebar-collapse-label">Contraer menú</span>
-        </button>
-    </div>
 
     <div class="sidebar-user" id="user-menu-container">
         <button type="button" id="user-menu-button" class="sidebar-user-button"
                 aria-label="Abrir menú de usuario" aria-controls="user-dropdown" aria-expanded="false"
                 data-sidebar-tooltip="{{ current_user.nombre }} · {{ primary_role_label }}">
             <span class="sidebar-user-avatar">
-                <span class="{{ sidebar_icon_class }}" aria-hidden="true">person</span>
+                <i class="bi bi-person" aria-hidden="true"></i>
             </span>
             <span class="sidebar-user-copy">
                 <strong>{{ current_user.nombre }}</strong>
                 <small>{{ primary_role_label }}</small>
             </span>
-            <span class="{{ sidebar_icon_class }} sidebar-user-chevron" aria-hidden="true">expand_more</span>
+            <i class="bi bi-chevron-up sidebar-user-chevron" aria-hidden="true"></i>
         </button>
 
         <div id="user-dropdown" class="sidebar-user-menu" hidden>
             <a href="{{ url_for('perfil_bp.mi_perfil') }}">
-                <span class="{{ sidebar_icon_class }}" aria-hidden="true">person</span>
+                <i class="bi bi-person" aria-hidden="true"></i>
                 Mi perfil
             </a>
             {% if current_user.has_permission('users.manage') %}
             <a href="{{ url_for('admin_bp.usuarios') }}">
-                <span class="{{ sidebar_icon_class }}" aria-hidden="true">admin_panel_settings</span>
+                <i class="bi bi-shield-lock" aria-hidden="true"></i>
                 Gestión de accesos
             </a>
             {% endif %}
@@ -147,7 +182,7 @@
             <form method="post" action="{{ url_for('login_bp.logout') }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <button type="submit">
-                    <span class="{{ sidebar_icon_class }}" aria-hidden="true">logout</span>
+                    <i class="bi bi-box-arrow-right" aria-hidden="true"></i>
                     Cerrar sesión
                 </button>
             </form>
