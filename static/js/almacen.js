@@ -17,6 +17,7 @@
     const warehouseKpiFilters = Array.from(
         document.querySelectorAll('[data-warehouse-status-filter]')
     );
+    const warehouseStatusSelect = document.getElementById('warehouse-order-status-filter');
     let warehouseStatusFilter = 'total';
     const normalize = (value) => String(value || '')
         .normalize('NFD')
@@ -48,14 +49,23 @@
 
     if (orderRows.length) {
         orderSearch?.addEventListener('input', filterWarehouseOrders);
+        const setWarehouseStatusFilter = (value) => {
+            warehouseStatusFilter = value || 'total';
+            warehouseKpiFilters.forEach((candidate) => {
+                const isActive = candidate.dataset.warehouseStatusFilter === warehouseStatusFilter;
+                candidate.classList.toggle('is-active', isActive);
+                candidate.setAttribute('aria-pressed', String(isActive));
+            });
+            if (warehouseStatusSelect) warehouseStatusSelect.value = warehouseStatusFilter;
+            filterWarehouseOrders();
+        };
         warehouseKpiFilters.forEach((button) => {
             button.addEventListener('click', () => {
-                warehouseStatusFilter = button.dataset.warehouseStatusFilter || 'total';
-                warehouseKpiFilters.forEach((candidate) => {
-                    candidate.classList.toggle('is-active', candidate === button);
-                });
-                filterWarehouseOrders();
+                setWarehouseStatusFilter(button.dataset.warehouseStatusFilter);
             });
+        });
+        warehouseStatusSelect?.addEventListener('change', () => {
+            setWarehouseStatusFilter(warehouseStatusSelect.value);
         });
         filterWarehouseOrders();
     }

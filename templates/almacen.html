@@ -7,17 +7,22 @@
     {% if selected_work_order %}
     <div class="warehouse-v3-toolbar">
         <a class="tsm-button tsm-button-secondary" href="{{ url_for('mes_bp.almacen') }}">
-            <span class="material-symbols-rounded" aria-hidden="true">arrow_back</span>
+            <i class="bi bi-arrow-left" aria-hidden="true"></i>
             Volver a órdenes
         </a>
         <div class="warehouse-v3-toolbar-actions">
             {% if current_user.has_permission('messages.view') %}
             <button id="warehouse-chat-trigger" class="tsm-button tsm-button-secondary" type="button" aria-controls="warehouse-chat-drawer" aria-expanded="false">
-                <span class="material-symbols-rounded" aria-hidden="true">forum</span>
+                <i class="bi bi-chat-left-text" aria-hidden="true"></i>
                 Mensajes
             </button>
             {% endif %}
-            <a class="tsm-button tsm-button-primary" href="{{ url_for('gestion_ot_bp.produccion', id=selected_work_order.item) }}">Abrir producción</a>
+            {% if current_user.has_permission('production.view') or current_user.has_permission('production.edit') %}
+            <a class="tsm-button tsm-button-primary" href="{{ url_for('gestion_ot_bp.produccion', id=selected_work_order.item) }}">
+                <i class="bi bi-gear-wide-connected" aria-hidden="true"></i>
+                Abrir producción
+            </a>
+            {% endif %}
         </div>
     </div>
 
@@ -62,7 +67,7 @@
             ] %}
         {% endif %}
         {% for key, label, value, detail in warehouse_cards %}
-        <button class="warehouse-kpi-card{{ ' is-active' if not selected_work_order and key == 'total' else '' }}" type="button"{% if not selected_work_order %} data-warehouse-status-filter="{{ key }}"{% else %} disabled{% endif %}>
+        <button class="warehouse-kpi-card is-{{ key }}{{ ' is-active' if not selected_work_order and key == 'total' else '' }}" type="button"{% if not selected_work_order %} data-warehouse-status-filter="{{ key }}" aria-pressed="{{ 'true' if key == 'total' else 'false' }}"{% else %} disabled{% endif %}>
             <span>{{ label }}</span>
             <svg viewBox="0 0 50 15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M0,10 L10,12 L20,8 L35,10 L50,3"/></svg>
             <strong id="warehouse-kpi-{{ key }}">{{ value }}</strong>
@@ -80,7 +85,7 @@
             </div>
             <div class="warehouse-detail-tools">
                 <label class="warehouse-order-search" for="warehouse-supply-search">
-                    <span class="material-symbols-rounded" aria-hidden="true">search</span>
+                    <i class="bi bi-search" aria-hidden="true"></i>
                     <input id="warehouse-supply-search" type="search" autocomplete="off" placeholder="Buscar código o descripción">
                 </label>
                 <form method="get" class="warehouse-state-filter">
@@ -140,8 +145,18 @@
             </div>
             <div class="warehouse-catalog-tools">
                 <label class="warehouse-order-search" for="warehouse-order-search">
-                    <span class="material-symbols-rounded" aria-hidden="true">search</span>
+                    <i class="bi bi-search" aria-hidden="true"></i>
                     <input id="warehouse-order-search" type="search" autocomplete="off" placeholder="Buscar por OT, cliente o estructura">
+                </label>
+                <label class="warehouse-state-filter warehouse-catalog-filter" for="warehouse-order-status-filter">
+                    <span class="sr-only">Filtrar órdenes por estado</span>
+                    <select id="warehouse-order-status-filter">
+                        <option value="total">Estado: Todos</option>
+                        <option value="in-progress">En proceso</option>
+                        <option value="completed">Terminadas</option>
+                        <option value="pending">Pendientes</option>
+                    </select>
+                    <i class="bi bi-chevron-down" aria-hidden="true"></i>
                 </label>
                 <span class="warehouse-result-count"><span id="warehouse-order-count">{{ warehouse_orders|length }}</span> órdenes</span>
             </div>
@@ -150,7 +165,7 @@
         {% if warehouse_orders %}
         <div class="warehouse-catalog-desktop mes-table-wrap hidden lg:block">
             <table class="mes-table warehouse-orders-table">
-                <thead><tr><th>N° OT</th><th>Cliente</th><th>Estructura / descripción</th><th>Inicio</th><th>Término</th><th>Avance almacén</th><th>Estado</th><th>Acciones</th></tr></thead>
+                <thead><tr><th>N° OT</th><th>Cliente</th><th>Estructura / descripción</th><th>Inicio</th><th>Término</th><th>Avance producción</th><th>Avance almacén</th><th>Estado</th><th>Acciones</th></tr></thead>
                 <tbody>
                 {% for order in warehouse_orders %}
                 <tr class="warehouse-order-row" data-warehouse-ot="{{ order.ot_id }}" data-warehouse-state="{{ order.warehouse_state|lower }}" data-progress="{{ order.progress }}" data-search="{{ order.ot }} {{ order.cliente }} {{ order.description }}">
@@ -159,12 +174,13 @@
                     <td><span class="warehouse-order-description" title="{{ order.description }}">{{ order.description }}</span></td>
                     <td>{{ order.start.strftime('%d/%m/%Y') if order.start else '-' }}</td>
                     <td>{{ order.end.strftime('%d/%m/%Y') if order.end else '-' }}</td>
-                    <td><strong class="warehouse-progress-number">{{ '{:g}'.format(order.progress) }}%</strong><small>{{ order.requirements }} requerimientos · {{ order.packing_lists }} PL</small></td>
+                    <td><strong class="warehouse-progress-number">{{ '{:g}'.format(order.production_progress|default(0, true)) }}%</strong></td>
+                    <td><strong class="warehouse-progress-number">{{ '{:g}'.format(order.progress) }}%</strong></td>
                     <td><span class="warehouse-state-badge is-{{ order.warehouse_state|lower|replace(' ', '-') }}">{{ order.warehouse_state }}</span></td>
                     <td>
                         <div class="warehouse-order-actions">
-                            <a href="{{ url_for('mes_bp.almacen', ot=order.ot_id) }}" title="Gestionar almacén"><span class="material-symbols-rounded" aria-hidden="true">inventory_2</span></a>
-                            {% if current_user.has_permission('messages.view') %}<a href="{{ url_for('mes_bp.almacen', ot=order.ot_id, chat=1) }}" title="Mensajes"><span class="material-symbols-rounded" aria-hidden="true">forum</span></a>{% endif %}
+                            <a href="{{ url_for('mes_bp.almacen', ot=order.ot_id) }}" title="Gestionar almacén" aria-label="Gestionar almacén de {{ order.ot }}"><i class="bi bi-box-seam" aria-hidden="true"></i></a>
+                            {% if current_user.has_permission('messages.view') %}<a href="{{ url_for('mes_bp.almacen', ot=order.ot_id, chat=1) }}" title="Mensajes" aria-label="Abrir mensajes de {{ order.ot }}"><i class="bi bi-chat-left-text" aria-hidden="true"></i></a>{% endif %}
                         </div>
                     </td>
                 </tr>
@@ -181,12 +197,12 @@
                 <dl>
                     <div><dt>Inicio</dt><dd>{{ order.start.strftime('%d/%m/%Y') if order.start else '-' }}</dd></div>
                     <div><dt>Término</dt><dd>{{ order.end.strftime('%d/%m/%Y') if order.end else '-' }}</dd></div>
-                    <div><dt>Requerimientos</dt><dd>{{ order.requirements }}</dd></div>
+                    <div><dt>Avance producción</dt><dd>{{ '{:g}'.format(order.production_progress|default(0, true)) }}%</dd></div>
                     <div><dt>Avance almacén</dt><dd>{{ '{:g}'.format(order.progress) }}%</dd></div>
                 </dl>
                 <footer>
-                    <a href="{{ url_for('mes_bp.almacen', ot=order.ot_id) }}"><span class="material-symbols-rounded" aria-hidden="true">inventory_2</span>Gestionar</a>
-                    {% if current_user.has_permission('messages.view') %}<a href="{{ url_for('mes_bp.almacen', ot=order.ot_id, chat=1) }}"><span class="material-symbols-rounded" aria-hidden="true">forum</span>Mensajes</a>{% endif %}
+                    <a href="{{ url_for('mes_bp.almacen', ot=order.ot_id) }}"><i class="bi bi-box-seam" aria-hidden="true"></i>Gestionar</a>
+                    {% if current_user.has_permission('messages.view') %}<a href="{{ url_for('mes_bp.almacen', ot=order.ot_id, chat=1) }}"><i class="bi bi-chat-left-text" aria-hidden="true"></i>Mensajes</a>{% endif %}
                 </footer>
             </article>
             {% endfor %}
@@ -210,7 +226,7 @@
                 <h2 id="warehouse-chat-title">Mensajes</h2>
                 <p>{{ selected_work_order.ot }} · compartido con Producción</p>
             </div>
-            <button id="warehouse-chat-close" type="button" aria-label="Cerrar mensajes">×</button>
+            <button id="warehouse-chat-close" type="button" aria-label="Cerrar mensajes"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
         </header>
         <div id="warehouse-chat-history" class="warehouse-chat-history" role="log" aria-live="polite">
             <p class="warehouse-chat-loading">Cargando mensajes…</p>
@@ -240,5 +256,5 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="{{ url_for('static', filename='js/almacen.js') }}?v=3.0.0"></script>
+<script src="{{ url_for('static', filename='js/almacen.js') }}?v=3.1.0"></script>
 {% endblock %}
