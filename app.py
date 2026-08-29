@@ -362,7 +362,7 @@ def set_security_headers(response):
 
 @app.route('/')
 def index():
-    return redirect(url_for('gestion_ot_bp.catalogo_ot'))
+    return redirect(url_for('mes_bp.dashboard'))
 
 if __name__ == '__main__':
     modo_debug = os.environ.get('FLASK_DEBUG', 'False') == 'True'

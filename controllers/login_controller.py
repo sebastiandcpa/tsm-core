@@ -22,7 +22,7 @@ def _login_rate_limit_key():
 @limiter.limit(LOGIN_RATE_LIMIT, methods=['POST'], key_func=_login_rate_limit_key)
 def login():
     if current_user.is_authenticated:
-        return redirect(url_for('gestion_ot_bp.catalogo_ot'))
+        return redirect(url_for('mes_bp.dashboard'))
 
     if request.method == 'POST':
         username = request.form.get('username', '').strip().lower()
@@ -33,7 +33,7 @@ def login():
             if user.activo:
                 login_user(user)
                 session.permanent = True
-                return redirect(url_for('gestion_ot_bp.catalogo_ot'))
+                return redirect(url_for('mes_bp.dashboard'))
             flash('Tu cuenta está desactivada. Contacta al administrador.', 'error')
         else:
             flash('Usuario o contraseña incorrectos.', 'error')
