@@ -33,6 +33,23 @@ def test_dashboard_and_upcoming_modules_render_for_authenticated_users(client, l
     assert b'Pr\xc3\xb3ximamente' in planning.data
 
 
+def test_production_progress_endpoint_exposes_canonical_summary(client, login, ids):
+    login('viewer')
+
+    response = client.get(f"/api/produccion/ot/{ids['ot']}/avance")
+
+    assert response.status_code == 200
+    assert response.get_json() == {
+        'success': True,
+        'summary': {
+            'progress': 0.0,
+            'total_weight_kg': 0.0,
+            'advanced_weight_kg': 0.0,
+            'unweighted_components': 1,
+        },
+    }
+
+
 def test_dashboard_normalizes_finished_state_and_excludes_it(
         app,
         client,
@@ -158,6 +175,7 @@ def test_warehouse_uses_only_fasteners_and_updates_state(
     catalog = client.get('/mes/almacen')
     assert catalog.status_code == 200
     assert b'Cat\xc3\xa1logo de abastecimiento' in catalog.data
+    assert b'Avance producci\xc3\xb3n' in catalog.data
     assert b'Avance almac\xc3\xa9n' in catalog.data
 
     production_components = client.get(

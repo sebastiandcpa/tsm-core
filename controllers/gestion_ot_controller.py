@@ -25,9 +25,12 @@ from models.produccion import (
 from utils.production_metrics import (
     PROCESS_DEFINITIONS,
     clamped_ratio,
-    component_progress,
     process_settings,
     quantity_weighted_average,
+)
+from utils.production_progress import (
+    component_production_progress,
+    production_progress_summary_from_components,
 )
 from utils.production_schema import ensure_production_storage_schema
 from utils.tracking_schema import (
@@ -749,10 +752,8 @@ def _clamped_ratio(value, quantity):
 
 
 def _component_progress(component, weights=None, active_processes=None):
-    if weights is None or active_processes is None:
-        work_order = component.packing_list.ot_rel
-        weights, active_processes = process_settings(work_order)
-    return component_progress(component, weights, active_processes)
+    work_order = component.packing_list.ot_rel
+    return component_production_progress(component, work_order)
 
 
 def _operator_assignments(raw_value):
@@ -875,6 +876,7 @@ def _build_tracking_summary(ot_id):
     packing_list_ids = [packing_list.id for packing_list in packing_lists]
     components_by_pl = {packing_list_id: [] for packing_list_id in packing_list_ids}
     normalized_personnel = {}
+    all_components = []
     if packing_list_ids:
         all_components = (
             ComponenteOT.query.filter(ComponenteOT.pl_id.in_(packing_list_ids))
@@ -1073,9 +1075,11 @@ def _build_tracking_summary(ot_id):
             'weight': weights.get(key, 0),
         })
 
-    overall_progress = round(
-        quantity_weighted_average(all_component_progress), 1
-    ) if all_component_progress else 0.0
+    production_summary = production_progress_summary_from_components(
+        work_order,
+        all_components,
+    )
+    overall_progress = round(production_summary['progress'], 1)
     component_progress_values = [progress for progress, _ in all_component_progress]
     manual_messages = (
         BitacoraOT.query.filter(
@@ -1100,6 +1104,9 @@ def _build_tracking_summary(ot_id):
 
     return {
         'overall_progress': overall_progress,
+        'total_weight_kg': production_summary['total_weight_kg'],
+        'advanced_weight_kg': production_summary['advanced_weight_kg'],
+        'unweighted_components': production_summary['unweighted_components'],
         'component_count': len(component_progress_values),
         'unit_count': sum(max(int(quantity or 0), 0) for _, quantity in all_component_progress),
         'completed_count': sum(progress >= 99.95 for progress in component_progress_values),

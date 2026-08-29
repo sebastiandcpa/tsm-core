@@ -18,7 +18,7 @@ from flask import (
     url_for,
 )
 from flask_login import current_user, login_required
-from sqlalchemy import case, func, select
+from sqlalchemy import func, select
 from sqlalchemy.orm import joinedload, lazyload, selectinload
 
 from db_config import db
@@ -36,8 +36,15 @@ from utils.auth import permission_required
 from utils.production_metrics import (
     PROCESS_DEFINITIONS,
     clamped_ratio,
-    component_progress,
-    process_settings,
+)
+from utils.production_progress import (
+    component_production_progress,
+    component_weight_kg,
+    production_progress_summaries,
+)
+from utils.warehouse_progress import (
+    warehouse_progress_summary,
+    warehouse_work_order_state,
 )
 
 
@@ -50,6 +57,12 @@ DASHBOARD_CACHE_TTL_SECONDS = max(
 _dashboard_cache_lock = threading.Lock()
 _dashboard_cache = {}
 
+
+def invalidate_dashboard_cache():
+    """Descarta snapshots operativos después de una mutación confirmada."""
+    with _dashboard_cache_lock:
+        _dashboard_cache.clear()
+
 SUPPLY_STATES = (
     'Pendiente',
     'No requerido',
@@ -59,15 +72,6 @@ SUPPLY_STATES = (
     'En almacén',
     'Despachado',
 )
-
-WAREHOUSE_STATE_PROGRESS = {
-    'Pendiente': 0.0,
-    'No comprado': 0.0,
-    'En compra': 0.25,
-    'Comprado': 0.50,
-    'En almacén': 0.75,
-    'Despachado': 1.0,
-}
 
 COMING_MODULES = {
     'planeamiento': {
@@ -154,14 +158,6 @@ def _is_in_progress_state(value):
     return _normalized_state(value) == 'en proceso'
 
 
-def _component_weight(component):
-    total = _as_float(component.peso_total_kg)
-    if total > 0:
-        return total
-    unit = _as_float(component.peso_unitario_kg)
-    return max(unit * max(int(component.cantidad or 0), 0), 0.0)
-
-
 def _process_ratios(component):
     """Return normalized process ratios, falling back to the legacy columns."""
     normalized = {
@@ -180,40 +176,6 @@ def _process_ratios(component):
         for code, _label, field, _weight, _color in PROCESS_DEFINITIONS
         if getattr(component, field, -1) != -1
     }
-
-
-def _component_progress(component, work_order):
-    rows = [row for row in component.avances_proceso if row.aplica]
-    if not rows:
-        weights, active_processes = process_settings(work_order)
-        return component_progress(component, weights, active_processes)
-
-    route_weights = {}
-    if component.ruta is not None:
-        for step in component.ruta.procesos:
-            if step.proceso is None:
-                continue
-            route_weights[step.proceso.codigo] = _as_float(
-                step.peso if step.peso is not None else step.proceso.peso_default
-            )
-
-    weighted = 0.0
-    available = 0.0
-    for row in rows:
-        if row.proceso is None or row.proceso.codigo == 'des':
-            continue
-        weight = route_weights.get(
-            row.proceso.codigo,
-            _as_float(row.proceso.peso_default),
-        )
-        if weight <= 0:
-            continue
-        ratio = clamped_ratio(row.cantidad_completada, component.cantidad)
-        available += weight
-        if ratio is None:
-            continue
-        weighted += ratio * weight
-    return (weighted / available * 100.0) if available else 0.0
 
 
 def _production_snapshot(*, in_progress_only=False):
@@ -295,15 +257,15 @@ def _production_snapshot(*, in_progress_only=False):
                     'description': component.descripcion or '-',
                     'quantity': _as_float(component.cantidad),
                     'unit': component.unidad or 'UND',
-                    'weight_kg': _component_weight(component),
+                    'weight_kg': component_weight_kg(component) or 0.0,
                     'state': component.estado_suministro or 'Pendiente',
                     'pl_version': int(packing_list.version or 1),
                 })
                 continue
 
             metrics['fabrication_items'] += 1
-            weight = _component_weight(component)
-            progress = _component_progress(component, work_order)
+            weight = component_weight_kg(component) or 0.0
+            progress = component_production_progress(component, work_order)
             metrics['weight_kg'] += weight
             metrics['advanced_kg'] += weight * progress / 100.0
             if component.ruta is not None:
@@ -600,88 +562,42 @@ def _is_warehouse_component():
 
 
 def _warehouse_orders():
-    state = func.coalesce(ComponenteOT.estado_suministro, 'Pendiente')
-    quantity = func.coalesce(ComponenteOT.cantidad, 0)
-    warehouse_totals = (
-        select(
-            PackingList.ot_id.label('ot_id'),
-            func.count(ComponenteOT.id).label('requirements'),
-            func.count(func.distinct(PackingList.id)).label('packing_lists'),
-            func.sum(case(
-                (state != 'No requerido', quantity),
-                else_=0,
-            )).label('eligible_quantity'),
-            func.sum(case(
-                (state == 'En compra', quantity * Decimal('0.25')),
-                (state == 'Comprado', quantity * Decimal('0.50')),
-                (state == 'En almacén', quantity * Decimal('0.75')),
-                (state == 'Despachado', quantity),
-                else_=0,
-            )).label('advanced_quantity'),
-            func.sum(case(
-                (state == 'Pendiente', 1),
-                else_=0,
-            )).label('pending'),
-            func.sum(case(
-                (state == 'En compra', 1),
-                else_=0,
-            )).label('in_purchase'),
-            func.sum(case(
-                (state == 'Comprado', 1),
-                else_=0,
-            )).label('purchased'),
-            func.sum(case(
-                (state == 'No comprado', 1),
-                else_=0,
-            )).label('not_purchased'),
-            func.sum(case(
-                (state.in_(('En almacén', 'Despachado')), 1),
-                else_=0,
-            )).label('available'),
-            func.sum(case(
-                (state == 'Despachado', 1),
-                else_=0,
-            )).label('dispatched'),
-        )
-        .select_from(PackingList)
-        .join(ComponenteOT, ComponenteOT.pl_id == PackingList.id)
-        .where(
-            PackingList.archivado.is_(False),
-            _is_warehouse_component(),
-        )
-        .group_by(PackingList.ot_id)
-        .subquery()
-    )
-    rows = db.session.execute(
-        select(CatalogoOT, warehouse_totals)
-        .outerjoin(
-            warehouse_totals,
-            warehouse_totals.c.ot_id == CatalogoOT.item,
-        )
+    work_orders = db.session.execute(
+        select(CatalogoOT)
         .where(CatalogoOT.archivado.is_(False))
-        .order_by(CatalogoOT.item.desc())
-    ).all()
-    orders = []
-    for row in rows:
-        work_order = row[0]
-        eligible_quantity = _as_float(row.eligible_quantity)
-        advanced_quantity = _as_float(row.advanced_quantity)
-        progress = (
-            advanced_quantity / eligible_quantity * 100.0
-            if eligible_quantity > 0 else 0.0
+        .options(
+            selectinload(CatalogoOT.packing_lists)
+            .selectinload(PackingList.componentes)
+            .selectinload(ComponenteOT.avances_proceso)
+            .joinedload(AvanceElementoProceso.proceso),
+            selectinload(CatalogoOT.packing_lists)
+            .selectinload(PackingList.componentes)
+            .joinedload(ComponenteOT.ruta)
+            .selectinload(RutaProduccion.procesos)
+            .joinedload(RutaProceso.proceso),
         )
-        requirements = int(row.requirements or 0)
-        not_purchased = int(row.not_purchased or 0)
-        if requirements <= 0:
-            warehouse_state = 'Sin pernería'
-        elif not_purchased:
-            warehouse_state = 'Con observaciones'
-        elif progress >= 99.95:
-            warehouse_state = 'Completado'
-        elif progress > 0:
-            warehouse_state = 'En proceso'
-        else:
-            warehouse_state = 'Pendiente'
+        .order_by(CatalogoOT.item.desc())
+    ).scalars().unique().all()
+    production_summaries = production_progress_summaries(work_orders)
+    orders = []
+    for work_order in work_orders:
+        supplies = []
+        supply_packing_lists = set()
+        for packing_list in work_order.packing_lists:
+            if packing_list.archivado:
+                continue
+            for component in packing_list.componentes:
+                if str(component.categoria or '').upper() != 'PERNERIA':
+                    continue
+                supplies.append(_warehouse_supply_payload(
+                    component,
+                    packing_list,
+                    work_order,
+                ))
+                supply_packing_lists.add(packing_list.id)
+
+        warehouse_summary = warehouse_progress_summary(supplies)
+        production_summary = production_summaries.get(work_order.item, {})
         orders.append({
             'ot_id': work_order.item,
             'ot': work_order.ot,
@@ -690,18 +606,13 @@ def _warehouse_orders():
             'start': work_order.fecha_iniciado,
             'end': work_order.fecha_termino,
             'ot_state': work_order.estado,
-            'requirements': requirements,
-            'packing_lists': int(row.packing_lists or 0),
-            'pending': int(row.pending or 0),
-            'in_purchase': int(row.in_purchase or 0),
-            'purchased': int(row.purchased or 0),
-            'not_purchased': not_purchased,
-            'available': int(row.available or 0),
-            'dispatched': int(row.dispatched or 0),
-            'eligible_quantity': eligible_quantity,
-            'advanced_quantity': advanced_quantity,
-            'progress': round(progress, 1),
-            'warehouse_state': warehouse_state,
+            **warehouse_summary,
+            'packing_lists': len(supply_packing_lists),
+            'production_progress': round(
+                _as_float(production_summary.get('progress')),
+                1,
+            ),
+            'warehouse_state': warehouse_work_order_state(warehouse_summary),
         })
     return orders
 
@@ -722,7 +633,7 @@ def _warehouse_supply_payload(component, packing_list, work_order):
         'description': component.descripcion or '-',
         'quantity': _as_float(component.cantidad),
         'unit': component.unidad or 'UND',
-        'weight_kg': _component_weight(component),
+        'weight_kg': component_weight_kg(component) or 0.0,
         'state': component.estado_suministro or 'Pendiente',
         'pl_version': int(packing_list.version or 1),
     }
@@ -758,33 +669,7 @@ def _warehouse_supplies(work_order, selected_state=''):
 
 
 def _warehouse_kpis(rows):
-    eligible_quantity = 0.0
-    advanced_quantity = 0.0
-    for row in rows:
-        state = row.get('state') or 'Pendiente'
-        if state == 'No requerido':
-            continue
-        quantity = max(_as_float(row.get('quantity', 1)), 0.0)
-        eligible_quantity += quantity
-        advanced_quantity += quantity * WAREHOUSE_STATE_PROGRESS.get(state, 0.0)
-    in_progress = sum(
-        row.get('state') in {'En compra', 'Comprado'}
-        for row in rows
-    )
-    return {
-        'requirements': sum(int(row.get('requirements', 1)) for row in rows),
-        'pending': sum(int(row.get('pending', row.get('state') == 'Pendiente')) for row in rows),
-        'in_purchase': sum(int(row.get('in_purchase', row.get('state') == 'En compra')) for row in rows),
-        'purchased': sum(int(row.get('purchased', row.get('state') == 'Comprado')) for row in rows),
-        'not_purchased': sum(int(row.get('not_purchased', row.get('state') == 'No comprado')) for row in rows),
-        'available': sum(int(row.get('available', row.get('state') in {'En almacén', 'Despachado'})) for row in rows),
-        'dispatched': sum(int(row.get('dispatched', row.get('state') == 'Despachado')) for row in rows),
-        'in_progress': in_progress,
-        'progress': round(
-            advanced_quantity / eligible_quantity * 100.0,
-            1,
-        ) if eligible_quantity > 0 else 0.0,
-    }
+    return warehouse_progress_summary(rows)
 
 
 def _warehouse_catalog_kpis(orders):
@@ -965,8 +850,7 @@ def update_supply_state(component_id):
             tipo='audit',
         ))
         db.session.commit()
-        with _dashboard_cache_lock:
-            _dashboard_cache.clear()
+        invalidate_dashboard_cache()
 
     work_order = db.session.get(CatalogoOT, packing_list.ot_id)
     warehouse_kpis = (

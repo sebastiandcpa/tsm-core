@@ -88,10 +88,11 @@ def test_archiving_packing_list_preserves_components(app, client, login, ids):
     assert listing.get_json() == []
 
 
-def test_tracking_progress_is_weighted_by_piece_quantity(app, ids):
+def test_tracking_overall_progress_uses_canonical_weighted_kg_contract(app, ids):
     with app.app_context():
         first = db.session.get(ComponenteOT, ids['component'])
         first.hab_real = 10
+        first.peso_total_kg = 90
         db.session.add(ComponenteOT(
             pl_id=ids['packing_list'],
             marca='TEST-090',
@@ -101,13 +102,16 @@ def test_tracking_progress_is_weighted_by_piece_quantity(app, ids):
             tipo='fabricacion',
             estado_suministro='No requerido',
             hab_real=0,
+            peso_total_kg=10,
         ))
         db.session.commit()
 
         tracking = _build_tracking_summary(ids['ot'])
         hab = next(process for process in tracking['processes'] if process['key'] == 'hab')
         assert hab['progress'] == 10.0
-        assert tracking['overall_progress'] == 10.0
+        assert tracking['overall_progress'] == 90.0
+        assert tracking['total_weight_kg'] == 100.0
+        assert tracking['advanced_weight_kg'] == 90.0
         assert tracking['unit_count'] == 100
 
 

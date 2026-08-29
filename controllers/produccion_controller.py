@@ -9,6 +9,7 @@ from flask import Blueprint, current_app, jsonify, request
 from flask_login import current_user, login_required
 from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import joinedload, selectinload
 from utils.auth import permission_required
 
 from models.catalogo_ot import CatalogoOT
@@ -31,6 +32,7 @@ from utils.production_metrics import (
     normalize_process_weights,
     process_settings,
 )
+from utils.production_progress import production_progress_summary
 
 
 produccion_bp = Blueprint('produccion_bp', __name__)
@@ -203,6 +205,13 @@ class ValidationError(ValueError):
 @produccion_bp.before_request
 def _prepare_production_schema():
     ensure_production_storage_schema()
+
+
+def _invalidate_operational_dashboard_cache():
+    """Mantiene Catálogo, Dashboard y Almacén sincronizados tras guardar."""
+    from controllers.mes_controller import invalidate_dashboard_cache
+
+    invalidate_dashboard_cache()
 
 
 def _get_json_object():
@@ -1035,6 +1044,7 @@ def crear_pl():
             tipo='audit',
         ))
         db.session.commit()
+        _invalidate_operational_dashboard_cache()
         return jsonify({
             'success': True,
             'pl': new_packing_list.to_dict(),
@@ -1320,6 +1330,7 @@ def eliminar_pl(pl_id):
             tipo='audit',
         ))
         db.session.commit()
+        _invalidate_operational_dashboard_cache()
         return jsonify({'success': True})
     except Exception:
         db.session.rollback()
@@ -1777,6 +1788,7 @@ def importar_excel():
             tipo='audit',
         ))
         db.session.commit()
+        _invalidate_operational_dashboard_cache()
 
         if expected_version is None:
             current_app.logger.warning(
@@ -1882,6 +1894,42 @@ def obtener_componentes(pl_id):
             'success': False,
             'error': 'Ocurrió un error al consultar los elementos.',
         }), 500
+
+
+@produccion_bp.get('/api/produccion/ot/<int:ot_id>/avance')
+@login_required
+@permission_required('production.summary.view')
+def obtener_avance_ot(ot_id):
+    """Expone el mismo avance físico persistido para todos los módulos."""
+
+    work_order = db.session.execute(
+        select(CatalogoOT)
+        .where(
+            CatalogoOT.item == ot_id,
+            CatalogoOT.archivado.is_(False),
+        )
+        .options(
+            selectinload(CatalogoOT.packing_lists)
+            .selectinload(PackingList.componentes)
+            .selectinload(ComponenteOT.avances_proceso)
+            .joinedload(AvanceElementoProceso.proceso),
+            selectinload(CatalogoOT.packing_lists)
+            .selectinload(PackingList.componentes)
+            .joinedload(ComponenteOT.ruta)
+            .selectinload(RutaProduccion.procesos)
+            .joinedload(RutaProceso.proceso),
+        )
+    ).scalars().unique().one_or_none()
+    if work_order is None:
+        return jsonify({
+            'success': False,
+            'error': 'La OT no existe.',
+        }), 404
+
+    return jsonify({
+        'success': True,
+        'summary': production_progress_summary(work_order),
+    })
 
 
 @produccion_bp.post('/api/produccion/actualizar_celda')
@@ -2015,6 +2063,7 @@ def actualizar_celda():
             tipo='audit',
         ))
         db.session.commit()
+        _invalidate_operational_dashboard_cache()
         response_payload = {
             'success': True,
             'version': packing_list.version,
@@ -2092,6 +2141,7 @@ def actualizar_configuracion_procesos(ot_id):
             tipo='audit',
         ))
         db.session.commit()
+        _invalidate_operational_dashboard_cache()
         return jsonify({
             'success': True,
             'version': work_order.version,

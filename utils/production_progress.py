@@ -1,0 +1,246 @@
+"""Servicio unico para calcular el avance fisico de produccion de una OT.
+
+La fuente primaria es ``avance_elemento_proceso``. Para cada componente se
+calcula la suma de ``ratio_del_proceso * peso_del_proceso`` y se divide entre
+la suma de los pesos aplicables, excluyendo siempre Despacho (``des``). El
+ratio es ``cantidad_completada / cantidad`` limitado al intervalo ``[0, 1]``.
+
+El peso de un proceso se toma primero de ``ruta_procesos.peso``. Cuando ese
+valor es nulo, se usa ``procesos_produccion.peso_default``. Las columnas
+``*_real`` y ``catalogo_ot.process_weights/active_processes`` se consultan
+solo como compatibilidad temporal cuando el componente no tiene ninguna fila
+normalizada aplicable; este fallback puede retirarse durante Database V5.
+
+El avance de la OT es la media de los avances de sus componentes de
+fabricacion ponderada por kg. Se usa ``peso_total_kg`` cuando es positivo; en
+caso contrario, ``peso_unitario_kg * cantidad`` cuando el producto es
+positivo. Un componente sin ninguno de esos pesos se excluye del denominador
+y se contabiliza en ``unweighted_components``. Todos los Packing Lists no
+archivados se combinan en una sola suma de kg. Si no hay kg validos, el
+resultado es cero y nunca se divide entre cero.
+"""
+
+from __future__ import annotations
+
+import math
+from collections.abc import Iterable
+from typing import Any, TypedDict
+
+from utils.production_metrics import component_progress, process_settings
+
+
+class ProductionProgressSummary(TypedDict):
+    """Resumen agregado y serializable del avance fisico de produccion."""
+
+    progress: float
+    total_weight_kg: float
+    advanced_weight_kg: float
+    unweighted_components: int
+
+
+def _finite_float(value: Any) -> float | None:
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    return number if math.isfinite(number) else None
+
+
+def _process_code(process: Any) -> str:
+    return str(getattr(process, 'codigo', '') or '').strip().casefold()
+
+
+def _process_weight(process: Any) -> float:
+    value = _finite_float(getattr(process, 'peso_default', None))
+    return max(value or 0.0, 0.0)
+
+
+def _route_process_weights(component: Any) -> dict[str, float]:
+    route = getattr(component, 'ruta', None)
+    weights: dict[str, float] = {}
+    for step in getattr(route, 'procesos', None) or ():
+        process = getattr(step, 'proceso', None)
+        code = _process_code(process)
+        if not code:
+            continue
+        configured = getattr(step, 'peso', None)
+        value = (
+            _process_weight(process)
+            if configured is None
+            else (_finite_float(configured) or 0.0)
+        )
+        weights[code] = max(value, 0.0)
+    return weights
+
+
+def _completed_ratio(value: Any, quantity: Any) -> float:
+    completed = _finite_float(value)
+    total = _finite_float(quantity)
+    if completed is None or total is None or total <= 0:
+        return 0.0
+    return max(0.0, min(completed / total, 1.0))
+
+
+def _component_work_order(component: Any, work_order: Any | None) -> Any | None:
+    if work_order is not None:
+        return work_order
+    packing_list = getattr(component, 'packing_list', None)
+    return getattr(packing_list, 'ot_rel', None)
+
+
+def component_weight_kg(component: Any) -> float | None:
+    """Return the component weight in kg, or ``None`` when no weight exists.
+
+    ``peso_total_kg`` has priority when it is greater than zero. Otherwise the
+    function uses ``peso_unitario_kg * cantidad`` only when both produce a
+    positive total. It never estimates or substitutes a missing weight.
+    """
+
+    total_weight = _finite_float(getattr(component, 'peso_total_kg', None))
+    if total_weight is not None and total_weight > 0:
+        return total_weight
+
+    unit_weight = _finite_float(getattr(component, 'peso_unitario_kg', None))
+    quantity = _finite_float(getattr(component, 'cantidad', None))
+    if unit_weight is None or unit_weight <= 0:
+        return None
+    if quantity is None or quantity <= 0:
+        return None
+    calculated = unit_weight * quantity
+    return calculated if calculated > 0 else None
+
+
+def component_production_progress(
+    component: Any,
+    work_order: Any | None = None,
+) -> float:
+    """Return one component's production progress as a percentage.
+
+    Applicable normalized rows have absolute priority. Their ratios are
+    weighted by the selected route and then by each process default. ``des``
+    is excluded. Missing normalized quantities contribute zero while their
+    positive process weight remains in the denominator.
+
+    Only when there is no applicable normalized row does the function call
+    the isolated legacy calculation based on ``*_real`` together with the
+    work order's ``process_weights`` and ``active_processes``.
+    """
+
+    applicable_rows = [
+        row
+        for row in (getattr(component, 'avances_proceso', None) or ())
+        if bool(getattr(row, 'aplica', False))
+    ]
+    if not applicable_rows:
+        legacy_work_order = _component_work_order(component, work_order)
+        weights, active_processes = process_settings(legacy_work_order)
+        return component_progress(component, weights, active_processes)
+
+    route_weights = _route_process_weights(component)
+    weighted_progress = 0.0
+    available_weight = 0.0
+    for row in applicable_rows:
+        process = getattr(row, 'proceso', None)
+        code = _process_code(process)
+        if not code or code == 'des':
+            continue
+        weight = route_weights.get(code, _process_weight(process))
+        if weight <= 0:
+            continue
+        available_weight += weight
+        weighted_progress += weight * _completed_ratio(
+            getattr(row, 'cantidad_completada', None),
+            getattr(component, 'cantidad', None),
+        )
+
+    if available_weight <= 0:
+        return 0.0
+    return weighted_progress / available_weight * 100.0
+
+
+def production_progress_summary(
+    work_order: Any,
+    packing_lists: Iterable[Any] | None = None,
+) -> ProductionProgressSummary:
+    """Return the kg-weighted production progress for one work order.
+
+    All non-archived Packing Lists supplied by the caller, or already loaded
+    through ``work_order.packing_lists``, are combined. Only components whose
+    category is ``FABRICACION`` participate. A valid component contributes
+    ``component_kg * component_progress / 100`` to advanced kg. Components
+    without valid kg are excluded and counted; an empty denominator returns a
+    safe all-zero summary.
+    """
+
+    lists = (
+        packing_lists
+        if packing_lists is not None
+        else (getattr(work_order, 'packing_lists', None) or ())
+    )
+    components = (
+        component
+        for packing_list in lists
+        if not bool(getattr(packing_list, 'archivado', False))
+        for component in (getattr(packing_list, 'componentes', None) or ())
+    )
+    return production_progress_summary_from_components(work_order, components)
+
+
+def production_progress_summary_from_components(
+    work_order: Any,
+    components: Iterable[Any],
+) -> ProductionProgressSummary:
+    """Return an OT summary from an already loaded, flattened component set.
+
+    This query-free entry point lets dashboards and tracking reuse collections
+    loaded with their own eager-loading strategy. Supply/perneria rows are
+    ignored; fabrication components from any number of Packing Lists are
+    combined with the same kg formula as :func:`production_progress_summary`.
+    """
+
+    total_weight = 0.0
+    advanced_weight = 0.0
+    unweighted_components = 0
+
+    for component in components:
+        category = str(
+            getattr(component, 'categoria', None) or 'FABRICACION'
+        ).strip().upper()
+        if category != 'FABRICACION':
+            continue
+
+        weight = component_weight_kg(component)
+        if weight is None:
+            unweighted_components += 1
+            continue
+        progress = component_production_progress(component, work_order)
+        total_weight += weight
+        advanced_weight += weight * progress / 100.0
+
+    progress = (
+        advanced_weight / total_weight * 100.0
+        if total_weight > 0
+        else 0.0
+    )
+    return {
+        'progress': progress,
+        'total_weight_kg': total_weight,
+        'advanced_weight_kg': advanced_weight,
+        'unweighted_components': unweighted_components,
+    }
+
+
+def production_progress_summaries(
+    work_orders: Iterable[Any],
+) -> dict[Any, ProductionProgressSummary]:
+    """Return loaded work-order summaries keyed by ``item``, ``id`` or OT."""
+
+    summaries: dict[Any, ProductionProgressSummary] = {}
+    for work_order in work_orders:
+        key = getattr(work_order, 'item', None)
+        if key is None:
+            key = getattr(work_order, 'id', None)
+        if key is None:
+            key = getattr(work_order, 'ot', None)
+        summaries[key] = production_progress_summary(work_order)
+    return summaries

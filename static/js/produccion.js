@@ -37,6 +37,7 @@ let pendingSaveConfirmation = null;
 let pendingImportMeta = null;
 let productionRoutes = [];
 let allowConfirmedNavigation = false;
+let productionSummaryRefreshTimer = null;
 
 const cellSaveTimers = new Map();
 let cellSaveQueue = Promise.resolve();
@@ -273,6 +274,7 @@ document.addEventListener("DOMContentLoaded", () => {
         actualizarColorFecha();
         configurarSelectorRutaImportacion();
         cargarTabs();
+        cargarResumenProduccion();
         cargarRutasProduccion();
         iniciarAutoSync();
         configurarDetalleElemento();
@@ -284,6 +286,7 @@ document.addEventListener("DOMContentLoaded", () => {
         document.addEventListener('visibilitychange', () => {
             if (document.hidden) return;
             if (currentPlId && !isProductionDialogOpen() && !hasPendingImport && !hayGuardadosCeldaPendientes()) sincronizarComponentesBD();
+            programarActualizacionResumenProduccion(0);
             if (isChatOpen()) cargarMensajes();
         });
         window.addEventListener('pagehide', () => {
@@ -524,6 +527,7 @@ async function cargarTabs() {
         mostrarAlerta(error.message || "No se pudieron cargar las packing lists.", "error");
     } finally {
         tabsRequestInFlight = false;
+        programarActualizacionResumenProduccion();
     }
 }
 
@@ -1158,6 +1162,7 @@ async function guardarCampoComponente(componentId, campo, valor) {
             adjustedInput.dataset.lastValidValue = String(adjustedValue);
             paintProcessCell(row, processKey, Number(adjustedValue), Number(row.dataset.cant || 0));
         });
+        programarActualizacionResumenProduccion();
         return true;
     } catch (error) {
         mostrarAlerta(error.message || "No se pudo guardar el cambio.", "error");
@@ -1705,6 +1710,45 @@ function formatearPesoKg(value, includeUnit = true) {
     return includeUnit ? `${formatted} kg` : formatted;
 }
 
+function aplicarResumenProduccion(summary) {
+    if (!summary || typeof summary !== 'object') return;
+    const progress = Math.max(0, Math.min(Number(summary.progress) || 0, 100));
+    const totalWeight = Math.max(Number(summary.total_weight_kg) || 0, 0);
+    const advancedWeight = Math.max(Number(summary.advanced_weight_kg) || 0, 0);
+    const progressElement = document.getElementById('production-summary-progress');
+    const progressBar = document.getElementById('production-summary-progress-bar');
+    const weightElement = document.getElementById('production-summary-weight');
+    const advancedElement = document.getElementById('production-summary-advanced-weight');
+    if (progressElement) progressElement.textContent = `${progress.toFixed(1)}%`;
+    if (progressBar) progressBar.style.width = `${progress}%`;
+    if (weightElement) weightElement.textContent = formatearPesoKg(totalWeight);
+    if (advancedElement) advancedElement.textContent = formatearPesoKg(advancedWeight);
+}
+
+async function cargarResumenProduccion() {
+    try {
+        const response = await fetch(`/api/produccion/ot/${otId}/avance`, {
+            headers: {'Accept': 'application/json'},
+            cache: 'no-store'
+        });
+        const payload = await readJsonResponse(response);
+        if (!response.ok || !payload.success) {
+            throw new Error(responseError(payload, 'No se pudo actualizar el avance de la OT.'));
+        }
+        aplicarResumenProduccion(payload.summary);
+    } catch (error) {
+        console.error('Error actualizando el avance consolidado:', error);
+    }
+}
+
+function programarActualizacionResumenProduccion(delay = 180) {
+    window.clearTimeout(productionSummaryRefreshTimer);
+    productionSummaryRefreshTimer = window.setTimeout(
+        cargarResumenProduccion,
+        Math.max(Number(delay) || 0, 0)
+    );
+}
+
 function actualizarResumenElementos(componentes) {
     const rows = Array.isArray(componentes) ? componentes : [];
     const fabrication = rows.filter(component => (
@@ -1720,13 +1764,11 @@ function actualizarResumenElementos(componentes) {
     const activeRoute = fabrication.find(component => component.ruta_codigo)?.ruta_codigo || '';
 
     const weightElement = document.getElementById('global-peso-fabricacion');
-    const summaryWeightElement = document.getElementById('production-summary-weight');
     const siteElement = document.getElementById('production-active-site');
     const routeElement = document.getElementById('production-active-route');
     const fabricationElement = document.getElementById('contador-fabricacion');
     const supplyElement = document.getElementById('contador-abastecimiento');
     if (weightElement) weightElement.textContent = formatearPesoKg(plannedWeight);
-    if (summaryWeightElement) summaryWeightElement.textContent = formatearPesoKg(plannedWeight);
     if (siteElement) siteElement.textContent = currentPlSite || currentPlName || 'Sin site';
     if (routeElement) routeElement.textContent = activeRoute
         ? activeRoute.replaceAll('_', ' ')
@@ -2438,12 +2480,6 @@ function recalcularMatriz() {
     if (elGlobal) elGlobal.innerText = `${globalProgress.toFixed(1)}%`;
     const advancedWeightElement = document.getElementById('global-peso-avanzado');
     if (advancedWeightElement) advancedWeightElement.innerText = formatearPesoKg(advancedWeight);
-    const summaryProgress = document.getElementById('production-summary-progress');
-    const summaryProgressBar = document.getElementById('production-summary-progress-bar');
-    const summaryAdvancedWeight = document.getElementById('production-summary-advanced-weight');
-    if (summaryProgress) summaryProgress.innerText = `${globalProgress.toFixed(1)}%`;
-    if (summaryProgressBar) summaryProgressBar.style.width = `${Math.max(0, Math.min(globalProgress, 100))}%`;
-    if (summaryAdvancedWeight) summaryAdvancedWeight.innerText = formatearPesoKg(advancedWeight);
 
     const elABA = document.getElementById('global-avance-aba');
     if (elABA) elABA.innerText = `${(unidadesABA > 0 ? (sumaAvancesABA / unidadesABA) : 0).toFixed(1)}%`;
