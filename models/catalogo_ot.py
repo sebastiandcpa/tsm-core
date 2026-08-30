@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 
 from db_config import db
+from utils.schema_capabilities import get_schema_capabilities
 from utils.production_metrics import (
     DEFAULT_ACTIVE_PROCESSES,
     DEFAULT_PROCESS_WEIGHTS,
@@ -47,15 +48,6 @@ class CatalogoOT(db.Model):
     estado = db.Column(db.String(30), default='En Proceso')
     # V5 expand: el lifecycle canónico convive con ``estado`` hasta el corte.
     # Los registros V4 se dejan en NULL para no inventar una equivalencia.
-    estado_operacional = db.Column(db.String(25), nullable=True)
-    motivo_cancelacion = db.Column(db.Text, nullable=True)
-    cancelada_por_id = db.Column(
-        db.Integer,
-        db.ForeignKey('usuarios.id', ondelete='SET NULL'),
-        nullable=True,
-    )
-    cancelada_por_nombre = db.Column(db.String(160), nullable=True)
-    fecha_cancelacion = db.Column(db.DateTime, nullable=True)
     version = db.Column(db.Integer, nullable=False, default=1, server_default='1')
     process_weights = db.Column(
         db.JSON,
@@ -91,7 +83,7 @@ class CatalogoOT(db.Model):
     )
     def to_dict(self):
         weights, active_processes = process_settings(self)
-        return {
+        payload = {
             'item': self.item,
             'ot': self.ot,
             'cliente': self.cliente,
@@ -99,16 +91,40 @@ class CatalogoOT(db.Model):
             'fecha_termino': self.fecha_termino.strftime('%d/%m/%Y') if self.fecha_termino else '-',
             'descripcion': self.descripcion,
             'estado': self.estado,
-            'estado_operacional': self.estado_operacional,
             'version': self.version,
             'process_weights': weights,
             'active_processes': active_processes,
             'archivado': self.archivado,
         }
+        if get_schema_capabilities().supports_v5_foundations:
+            v5_state = db.session.get(CatalogoOTV5, self.item)
+            payload['estado_operacional'] = (
+                v5_state.estado_operacional if v5_state else None
+            )
+        return payload
 
     def incrementar_version(self):
         self.version = max(int(self.version or 0), 0) + 1
         self.fecha_actualizacion = utc_now()
+
+
+for _column in (
+    db.Column('estado_operacional', db.String(25), nullable=True),
+    db.Column('motivo_cancelacion', db.Text, nullable=True),
+    db.Column(
+        'cancelada_por_id', db.Integer,
+        db.ForeignKey('usuarios.id', ondelete='SET NULL'), nullable=True,
+    ),
+    db.Column('cancelada_por_nombre', db.String(160), nullable=True),
+    db.Column('fecha_cancelacion', db.DateTime, nullable=True),
+):
+    CatalogoOT.__table__.append_column(_column)
+
+
+class CatalogoOTV5(db.Model):
+    """V5 view of ``catalogo_ot``; use only after capability validation."""
+
+    __table__ = CatalogoOT.__table__
 
 
 class SystemInstallation(db.Model):

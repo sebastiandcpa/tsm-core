@@ -7,11 +7,13 @@ from db_config import db
 from models.catalogo_ot import (
     BloqueoOT,
     CatalogoOT,
+    CatalogoOTV5,
     SystemInstallation,
     SystemModule,
 )
 from models.produccion import (
     PackingList,
+    PackingListV5,
     PackingListRevision,
     PackingListRevisionItem,
 )
@@ -42,7 +44,7 @@ def test_installation_is_a_singleton(app):
 
 def test_operational_lifecycle_rejects_unknown_values(app):
     with app.app_context():
-        work_order = CatalogoOT.query.filter_by(ot='2026-TEST').one()
+        work_order = CatalogoOTV5.query.filter_by(ot='2026-TEST').one()
         work_order.estado_operacional = 'ARCHIVADA'
         with pytest.raises(IntegrityError):
             db.session.commit()
@@ -51,13 +53,13 @@ def test_operational_lifecycle_rejects_unknown_values(app):
 
 def test_cancelled_work_order_requires_snapshot_and_reason(app):
     with app.app_context():
-        work_order = CatalogoOT.query.filter_by(ot='2026-TEST').one()
+        work_order = CatalogoOTV5.query.filter_by(ot='2026-TEST').one()
         work_order.estado_operacional = 'CANCELADA'
         with pytest.raises(IntegrityError):
             db.session.commit()
         db.session.rollback()
 
-        work_order = CatalogoOT.query.filter_by(ot='2026-TEST').one()
+        work_order = CatalogoOTV5.query.filter_by(ot='2026-TEST').one()
         work_order.estado_operacional = 'CANCELADA'
         work_order.motivo_cancelacion = 'Cancelación sintética de prueba'
         work_order.cancelada_por_nombre = 'Usuario de prueba'
@@ -156,6 +158,6 @@ def test_resolved_block_requires_resolution_details(app, ids):
 
 def test_packing_list_v5_state_is_exposed_without_removing_legacy(app):
     with app.app_context():
-        packing_list = PackingList.query.filter_by(nombre='PL DE PRUEBA').one()
-        assert packing_list.estado == 'ACTIVO'
+        packing_list = PackingListV5.query.filter_by(nombre='PL DE PRUEBA').one()
+        assert packing_list.estado == 'BORRADOR'
         assert packing_list.archivado is False

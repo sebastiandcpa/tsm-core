@@ -2,6 +2,7 @@ from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
 from db_config import db
+from utils.schema_capabilities import get_schema_capabilities
 
 
 def utc_now():
@@ -63,9 +64,6 @@ class PackingList(db.Model):
         server_default='1',
     )
     # V5 expand: ``archivado`` sigue siendo la lectura legacy temporal.
-    estado = db.Column(
-        db.String(15), nullable=False, default='ACTIVO', server_default='BORRADOR'
-    )
     archivado = db.Column(
         db.Boolean,
         nullable=False,
@@ -112,7 +110,7 @@ class PackingList(db.Model):
         self.fecha_actualizacion = utc_now()
 
     def to_dict(self):
-        return {
+        payload = {
             'id': self.id,
             'ot_id': self.ot_id,
             'nombre': self.nombre,
@@ -120,7 +118,6 @@ class PackingList(db.Model):
             'orden': self.orden,
             'version': self.version,
             'archivado': self.archivado,
-            'estado_v5': self.estado,
             'fecha_inicio_real': (
                 self.fecha_inicio_real.isoformat()
                 if self.fecha_inicio_real
@@ -137,6 +134,21 @@ class PackingList(db.Model):
                 else None
             ),
         }
+        if get_schema_capabilities().supports_v5_packing_list_revisions:
+            v5_state = db.session.get(PackingListV5, self.id)
+            payload['estado_v5'] = v5_state.estado if v5_state else None
+        return payload
+
+
+PackingList.__table__.append_column(db.Column(
+    'estado', db.String(15), nullable=False, server_default='BORRADOR'
+))
+
+
+class PackingListV5(db.Model):
+    """V5 view of a Packing List; never query it against a V4 schema."""
+
+    __table__ = PackingList.__table__
 
 
 class ComponenteOT(db.Model):
@@ -247,12 +259,6 @@ class ComponenteOT(db.Model):
         db.ForeignKey('importaciones_packing_list.id', ondelete='SET NULL'),
         nullable=True,
     )
-    revision_item_id = db.Column(
-        db.Integer,
-        db.ForeignKey('packing_list_revision_items.id', ondelete='RESTRICT'),
-        nullable=True,
-        unique=True,
-    )
 
     tipo = db.Column(db.String(20), nullable=False, default='fabricacion')
     estado_suministro = db.Column(
@@ -313,7 +319,6 @@ class ComponenteOT(db.Model):
             'peso_total_kg': _decimal_value(self.peso_total_kg),
             'fila_origen': self.fila_origen,
             'ruta_id': self.ruta_id,
-            'revision_item_id': self.revision_item_id,
             'ruta_codigo': self.ruta.codigo if self.ruta else None,
             'tipo': self.tipo,
             'estado_suministro': self.estado_suministro,
@@ -344,6 +349,21 @@ class ComponenteOT(db.Model):
             'des_real': self.des_real,
             'alerta': self.alerta,
         }
+
+
+ComponenteOT.__table__.append_column(db.Column(
+    'revision_item_id',
+    db.Integer,
+    db.ForeignKey('packing_list_revision_items.id', ondelete='RESTRICT'),
+    nullable=True,
+    unique=True,
+))
+
+
+class ComponenteOTV5(db.Model):
+    """V5 view of a component linked to its immutable technical line."""
+
+    __table__ = ComponenteOT.__table__
 
 
 class PersonalProduccion(db.Model):
@@ -715,22 +735,31 @@ class ImportacionPackingList(db.Model):
     archivo = db.Column(db.String(255), nullable=True)
     hoja = db.Column(db.String(100), nullable=True)
     ot_detectada = db.Column(db.String(50), nullable=True)
-    site_detectado = db.Column(db.String(150), nullable=True)
-    estado = db.Column(
-        db.String(15), nullable=False, default='CONFIRMADA', server_default='CANDIDATA'
-    )
     cantidad_items = db.Column(db.Integer, nullable=False, default=0)
     advertencias = db.Column(db.JSON, nullable=False, default=list)
-    checksum = db.Column(db.String(128), nullable=True)
-    payload_normalizado = db.Column(db.JSON, nullable=True)
-    motivo_rechazo = db.Column(db.Text, nullable=True)
     creado_por_id = db.Column(
         db.Integer,
         db.ForeignKey('usuarios.id', ondelete='SET NULL'),
         nullable=True,
     )
     fecha_creacion = db.Column(db.DateTime, nullable=False, default=utc_now)
-    fecha_resolucion = db.Column(db.DateTime, nullable=True, default=utc_now)
+
+
+for _column in (
+    db.Column('estado', db.String(15), nullable=False, server_default='CANDIDATA'),
+    db.Column('site_detectado', db.String(150), nullable=True),
+    db.Column('checksum', db.String(128), nullable=True),
+    db.Column('payload_normalizado', db.JSON, nullable=True),
+    db.Column('motivo_rechazo', db.Text, nullable=True),
+    db.Column('fecha_resolucion', db.DateTime, nullable=True),
+):
+    ImportacionPackingList.__table__.append_column(_column)
+
+
+class ImportacionPackingListV5(db.Model):
+    """V5 view of import candidate/resolution metadata."""
+
+    __table__ = ImportacionPackingList.__table__
 
 
 class PackingListRevision(db.Model):

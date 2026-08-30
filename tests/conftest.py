@@ -26,6 +26,7 @@ from models.catalogo_ot import CatalogoOT
 from models.produccion import ComponenteOT, PackingList
 from models.usuario import Usuario
 from utils.production_schema import reset_production_schema_state
+from utils.schema_capabilities import reset_schema_capabilities
 
 
 @pytest.fixture()
@@ -39,6 +40,7 @@ def app():
 
     with flask_app.app_context():
         reset_production_schema_state()
+        reset_schema_capabilities()
         db.drop_all()
         db.create_all()
 
@@ -91,6 +93,7 @@ def app():
         db.session.remove()
         db.drop_all()
         reset_production_schema_state()
+        reset_schema_capabilities()
     limiter.reset()
 
 

@@ -1,0 +1,85 @@
+"""Cached schema capabilities for the additive V4/V5 transition.
+
+Alembic remains the source of truth.  This module reads its current revision at
+most once per process/engine and never repairs or migrates the active database.
+"""
+
+from dataclasses import dataclass
+from threading import Lock
+
+from sqlalchemy import inspect, text
+
+from db_config import db
+
+
+V5_FOUNDATIONS_REVISION = '20260830_0020'
+V5_PACKING_LIST_REVISIONS_REVISION = '20260830_0021'
+
+
+@dataclass(frozen=True)
+class SchemaCapabilities:
+    alembic_revision: str | None
+    supports_v5_foundations: bool
+    supports_v5_packing_list_revisions: bool
+
+
+_capabilities_lock = Lock()
+_cached_engine_id = None
+_cached_capabilities = None
+
+
+def _revision_key(revision):
+    if not revision:
+        return None
+    date_part, separator, sequence_part = str(revision).partition('_')
+    if not separator or not date_part.isdigit() or not sequence_part.isdigit():
+        return None
+    return int(date_part), int(sequence_part)
+
+
+def _at_least(revision, minimum):
+    current_key = _revision_key(revision)
+    minimum_key = _revision_key(minimum)
+    return bool(current_key and minimum_key and current_key >= minimum_key)
+
+
+def _read_capabilities(engine):
+    with engine.connect() as connection:
+        if not inspect(connection).has_table('alembic_version'):
+            revision = None
+        else:
+            revisions = connection.execute(
+                text('SELECT version_num FROM alembic_version')
+            ).scalars().all()
+            revision = max(revisions, key=_revision_key) if revisions else None
+    return SchemaCapabilities(
+        alembic_revision=revision,
+        supports_v5_foundations=_at_least(
+            revision, V5_FOUNDATIONS_REVISION
+        ),
+        supports_v5_packing_list_revisions=_at_least(
+            revision, V5_PACKING_LIST_REVISIONS_REVISION
+        ),
+    )
+
+
+def get_schema_capabilities():
+    """Return capabilities cached for the active Flask-SQLAlchemy engine."""
+    global _cached_engine_id, _cached_capabilities
+    engine = db.engine
+    engine_id = id(engine)
+    if _cached_engine_id == engine_id and _cached_capabilities is not None:
+        return _cached_capabilities
+    with _capabilities_lock:
+        if _cached_engine_id != engine_id or _cached_capabilities is None:
+            _cached_capabilities = _read_capabilities(engine)
+            _cached_engine_id = engine_id
+    return _cached_capabilities
+
+
+def reset_schema_capabilities():
+    """Clear the process cache when tests replace the active database."""
+    global _cached_engine_id, _cached_capabilities
+    with _capabilities_lock:
+        _cached_engine_id = None
+        _cached_capabilities = None

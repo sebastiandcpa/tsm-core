@@ -19,7 +19,9 @@ from models.produccion import (
     BitacoraOT,
     ComponenteOT,
     ImportacionPackingList,
+    ImportacionPackingListV5,
     PackingList,
+    PackingListV5,
     PersonalProduccion,
     ProcesoProduccion,
     RutaProceso,
@@ -33,6 +35,7 @@ from utils.production_metrics import (
     process_settings,
 )
 from utils.production_progress import production_progress_summary
+from utils.schema_capabilities import get_schema_capabilities
 
 
 produccion_bp = Blueprint('produccion_bp', __name__)
@@ -1309,7 +1312,9 @@ def eliminar_pl(pl_id):
         ).scalar_one_or_none()
         packing_list.orden = int(max_order if max_order is not None else -1) + 1
         packing_list.archivado = True
-        packing_list.estado = 'ARCHIVADO'
+        if get_schema_capabilities().supports_v5_packing_list_revisions:
+            packing_list_v5 = db.session.get(PackingListV5, packing_list.id)
+            packing_list_v5.estado = 'ARCHIVADO'
         packing_list.fecha_archivado = utc_now()
         packing_list.archivado_por_id = current_user.id
         packing_list.incrementar_version()
@@ -1713,11 +1718,15 @@ def importar_excel():
             cantidad_items=len(validated_components),
             advertencias=import_metadata['advertencias'],
             creado_por_id=current_user.id,
-            estado='CONFIRMADA',
-            fecha_resolucion=utc_now(),
         )
         db.session.add(import_record)
         db.session.flush()
+        if get_schema_capabilities().supports_v5_packing_list_revisions:
+            import_record_v5 = db.session.get(
+                ImportacionPackingListV5, import_record.id
+            )
+            import_record_v5.estado = 'CONFIRMADA'
+            import_record_v5.fecha_resolucion = utc_now()
 
         new_components = []
         for component_data in validated_components:
