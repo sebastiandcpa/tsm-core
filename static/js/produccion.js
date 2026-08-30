@@ -35,6 +35,7 @@ let lastMessageSyncAt = 0;
 let loadedComponentsFingerprint = null;
 let pendingSaveConfirmation = null;
 let pendingImportMeta = null;
+let pendingImportPreview = null;
 let productionRoutes = [];
 let allowConfirmedNavigation = false;
 let productionSummaryRefreshTimer = null;
@@ -104,6 +105,7 @@ function isProductionDialogOpen() {
         'detalle-overlay',
         'personnel-selector-overlay',
         'personal-master-overlay',
+        'packing-import-overlay',
     ].some(id => {
         const element = document.getElementById(id);
         return element && !element.classList.contains('hidden');
@@ -123,6 +125,137 @@ function setPendingImport(isPending) {
     hasPendingImport = isPending;
     const status = document.getElementById('draft-status');
     if (status) status.classList.toggle('hidden', !isPending);
+}
+
+function setPackingImportDialogOpen(isOpen) {
+    const overlay = document.getElementById('packing-import-overlay');
+    const dialog = document.getElementById('packing-import-dialog');
+    if (!overlay || !dialog) return;
+    overlay.classList.toggle('hidden', !isOpen);
+    overlay.setAttribute('aria-hidden', String(!isOpen));
+    window.requestAnimationFrame(() => {
+        overlay.classList.toggle('opacity-0', !isOpen);
+        dialog.classList.toggle('scale-95', !isOpen);
+    });
+    if (isOpen) window.setTimeout(() => dialog.focus(), 80);
+}
+
+function resetPackingImportPreview() {
+    pendingImportPreview = null;
+    const review = document.getElementById('packing-import-review');
+    const empty = document.getElementById('packing-import-empty');
+    const confirm = document.getElementById('packing-import-confirm');
+    const fileName = document.getElementById('packing-import-file-name');
+    if (review) review.hidden = true;
+    if (empty) empty.hidden = false;
+    if (confirm) confirm.disabled = true;
+    if (fileName) fileName.textContent = 'Seleccionar archivo Excel';
+}
+
+function abrirImportadorPackingList() {
+    if (!canEdit) return;
+    if (!currentPlId) {
+        mostrarAlerta('Selecciona o crea un Packing List antes de importar.', 'error');
+        return;
+    }
+    resetPackingImportPreview();
+    const siteInput = document.getElementById('import-site-input');
+    if (siteInput) siteInput.value = currentPlSite || '';
+    setPackingImportDialogOpen(true);
+}
+
+function cerrarImportadorPackingList() {
+    setPackingImportDialogOpen(false);
+    cerrarMenuRutaImportacion();
+}
+
+function renderPackingImportPreview(preview) {
+    pendingImportPreview = preview;
+    const setText = (id, value) => {
+        const element = document.getElementById(id);
+        if (element) element.textContent = String(value);
+    };
+    setText('packing-import-file-name', preview.fileName);
+    setText('packing-import-ot', preview.detectedOtCodes.join(', ') || 'No detectada');
+    setText('packing-import-sheet', preview.sheetName);
+    setText('packing-import-total', preview.components.length);
+    setText('packing-import-fabrication', preview.fabricationItems.length);
+    setText('packing-import-supplies', preview.supplyItems.length);
+    setText('packing-import-weight', formatearPesoKg(preview.totalWeight));
+    setText('packing-import-warning-count', preview.warnings.length);
+
+    const warnings = document.getElementById('packing-import-warnings');
+    if (warnings) {
+        warnings.replaceChildren();
+        preview.warnings.forEach((warning) => {
+            const paragraph = document.createElement('p');
+            paragraph.textContent = warning;
+            warnings.appendChild(paragraph);
+        });
+        warnings.hidden = preview.warnings.length === 0;
+    }
+
+    const body = document.getElementById('packing-import-preview-body');
+    if (body) {
+        body.replaceChildren();
+        preview.components.slice(0, 10).forEach((component) => {
+            const row = document.createElement('tr');
+            [
+                component.categoria === 'FABRICACION'
+                    ? 'Fabricación'
+                    : `${component.categoria} · ${component.subcategoria || 'General'}`,
+                component.marca,
+                component.descripcion || 'Sin descripción',
+                `${component.cantidad} ${component.unidad || 'UND'}`,
+                formatearPesoKg(Number(component.peso_total_kg) || 0),
+            ].forEach((value) => {
+                const cell = document.createElement('td');
+                cell.textContent = value;
+                row.appendChild(cell);
+            });
+            body.appendChild(row);
+        });
+    }
+
+    document.getElementById('packing-import-empty').hidden = true;
+    document.getElementById('packing-import-review').hidden = false;
+    document.getElementById('packing-import-confirm').disabled = false;
+}
+
+function confirmarVistaPreviaImportacion() {
+    if (!pendingImportPreview) return;
+    const routeCode = document.getElementById('import-route-select')?.value || '';
+    if (pendingImportPreview.fabricationItems.length && !routeCode) {
+        mostrarAlerta('Selecciona la ruta de fabricación antes de confirmar.', 'error');
+        return;
+    }
+    const importedSite = document.getElementById('import-site-input')?.value.trim() || '';
+    pendingImportPreview.components.forEach((component) => {
+        component.ruta_codigo = component.categoria === 'FABRICACION'
+            ? routeCode
+            : null;
+    });
+    pendingImportMeta = {
+        schema_version: 2,
+        archivo: pendingImportPreview.fileName,
+        hoja: pendingImportPreview.sheetName,
+        site: importedSite,
+        ot_detectadas: pendingImportPreview.detectedOtCodes,
+        ot_diferencia_confirmada: pendingImportPreview.otMismatchConfirmed,
+        ruta_codigo: routeCode,
+        advertencias: pendingImportPreview.warnings,
+    };
+    renderizarTabla(pendingImportPreview.components, false);
+    setPendingImport(true);
+    const datedElements = pendingImportPreview.components.filter(
+        component => component.fecha_termino_real
+    ).length;
+    mostrarAlerta(
+        `Carga preparada: ${pendingImportPreview.components.length} elementos · ${formatearPesoKg(pendingImportPreview.totalWeight)} de fabricación · ${pendingImportPreview.supplyItems.length} de abastecimiento${datedElements ? ` · ${datedElements} con fecha` : ''}. Revisa la matriz y guarda los cambios.`,
+        'info'
+    );
+    cerrarImportadorPackingList();
+    pendingImportPreview = null;
 }
 
 function optionalProgressNumber(value) {
@@ -1665,7 +1798,13 @@ function configurarSelectorRutaImportacion() {
         if (!event.target.closest('#production-route-picker')) cerrarMenuRutaImportacion();
     });
     document.addEventListener('keydown', event => {
-        if (event.key === 'Escape') cerrarMenuRutaImportacion();
+        if (event.key === 'Escape') {
+            cerrarMenuRutaImportacion();
+            const overlay = document.getElementById('packing-import-overlay');
+            if (overlay && !overlay.classList.contains('hidden')) {
+                cerrarImportadorPackingList();
+            }
+        }
     });
 }
 
@@ -2208,27 +2347,21 @@ function importarPackingList(event) {
                 return;
             }
 
-            pendingImportMeta = {
-                schema_version: 2,
-                archivo: file.name,
-                hoja: workbook.SheetNames[0],
-                site: importedSite,
-                ot_detectadas: detectedOtCodes,
-                ot_diferencia_confirmada: otMismatchConfirmed,
-                ruta_codigo: routeCode,
-                advertencias: warnings
-            };
-            renderizarTabla(componentes, false);
-            setPendingImport(true);
-            const datedElements = componentes.filter(component => component.fecha_termino_real).length;
             const totalWeight = fabricationItems.reduce(
                 (sum, component) => sum + (Number(component.peso_total_kg) || 0),
                 0
             );
-            mostrarAlerta(
-                `Excel cargado: ${componentes.length} elementos · ${formatearPesoKg(totalWeight)} de fabricación · ${supplyItems.length} de abastecimiento${datedElements ? ` · ${datedElements} con fecha` : ''}${warnings.length ? ` · ${warnings.length} advertencias` : ''}. Pendiente de guardar.`,
-                "info"
-            );
+            renderPackingImportPreview({
+                fileName: file.name,
+                sheetName: workbook.SheetNames[0],
+                detectedOtCodes,
+                otMismatchConfirmed,
+                warnings,
+                components: componentes,
+                fabricationItems,
+                supplyItems,
+                totalWeight,
+            });
         } catch (error) {
             console.error("Error leyendo Excel:", error);
             mostrarAlerta("Error de formato en archivo Excel.", "error");

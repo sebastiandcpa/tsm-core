@@ -181,7 +181,7 @@ def test_editor_keeps_production_controls(client, login, ids):
     response = client.get(f"/produccion/{ids['ot']}")
 
     assert response.status_code == 200
-    assert 'Subir Excel' in response.get_data(as_text=True)
+    assert 'Importar Packing List' in response.get_data(as_text=True)
     assert 'Modo lectura' not in response.get_data(as_text=True)
 
 

@@ -7,7 +7,7 @@
 
 {% block head_extra %}
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-<link rel="stylesheet" href="{{ url_for('static', filename='css/produccion.css') }}?v=4.3.0">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/produccion.css') }}?v=4.4.0">
 {% endblock %}
 
 {% block content %}
@@ -48,6 +48,73 @@
             <div class="production-personnel-directory" id="personal-master-list"></div>
         </div>
         <footer><button type="button" onclick="cerrarDirectorioPersonal()">Cerrar</button></footer>
+    </section>
+</div>
+
+<div id="packing-import-overlay" class="production-import-overlay hidden opacity-0" aria-hidden="true">
+    <section id="packing-import-dialog" class="production-import-dialog scale-95" role="dialog" aria-modal="true" aria-labelledby="packing-import-title" tabindex="-1">
+        <header>
+            <div>
+                <p>Datos técnicos de la orden</p>
+                <h2 id="packing-import-title">Importar Packing List</h2>
+                <span>Revisa el archivo antes de cargarlo en la matriz de Producción.</span>
+            </div>
+            <button type="button" onclick="cerrarImportadorPackingList()" aria-label="Cerrar importador">{{ lucide_icon('x') }}</button>
+        </header>
+
+        <div class="production-import-body">
+            <section class="production-import-source" aria-label="Archivo y configuración">
+                <label class="production-import-file" for="input-excel-packing">
+                    {{ lucide_icon('file-spreadsheet') }}
+                    <div><strong id="packing-import-file-name">Seleccionar archivo Excel</strong><span>.xlsx o .xls · no se guardará hasta confirmar</span></div>
+                    <em>Examinar</em>
+                </label>
+                <input type="file" id="input-excel-packing" class="hidden" accept=".xlsx, .xls" onchange="importarPackingList(event)">
+
+                <div class="production-import-settings">
+                    <label class="production-import-field production-site-field" title="Site, lote o ubicación general del Packing List">
+                        {{ lucide_icon('map-pin') }}
+                        <input id="import-site-input" type="text" maxlength="150" placeholder="Site / lote" aria-label="Site o lote del Packing List">
+                    </label>
+                    <div class="production-route-picker" id="production-route-picker">
+                        {{ lucide_icon('route') }}
+                        <button id="import-route-trigger" type="button" onclick="toggleImportRouteMenu(event)" aria-haspopup="listbox" aria-expanded="false" aria-controls="import-route-menu">
+                            <span id="import-route-label">Ruta de fabricación</span>
+                            {{ lucide_icon('chevron-down') }}
+                        </button>
+                        <input id="import-route-select" type="hidden" value="">
+                        <div id="import-route-menu" class="production-route-menu" role="listbox" aria-label="Ruta de fabricación" hidden></div>
+                    </div>
+                </div>
+            </section>
+
+            <section id="packing-import-empty" class="production-import-empty">
+                {{ lucide_icon('sheet') }}
+                <strong>Aún no seleccionaste un archivo</strong>
+                <p>Primero define el site y la ruta. Luego el sistema validará OT, categorías, cantidades y pesos.</p>
+            </section>
+
+            <section id="packing-import-review" class="production-import-review" hidden>
+                <div class="production-import-detected">
+                    <span>OT detectada <strong id="packing-import-ot">—</strong></span>
+                    <span>Hoja <strong id="packing-import-sheet">—</strong></span>
+                    <span>Registros <strong id="packing-import-total">0</strong></span>
+                </div>
+                <div class="production-import-counts">
+                    <article><span>Fabricación</span><strong id="packing-import-fabrication">0</strong></article>
+                    <article><span>Pernería / abastecimiento</span><strong id="packing-import-supplies">0</strong></article>
+                    <article><span>Peso fabricación</span><strong id="packing-import-weight">0 kg</strong></article>
+                    <article><span>Advertencias</span><strong id="packing-import-warning-count">0</strong></article>
+                </div>
+                <div id="packing-import-warnings" class="production-import-warnings" hidden></div>
+                <div class="production-import-preview-table"><table><thead><tr><th>Clasificación</th><th>Código</th><th>Descripción</th><th>Cantidad</th><th>Peso total</th></tr></thead><tbody id="packing-import-preview-body"></tbody></table></div>
+                <p class="production-import-note">Confirmar carga solo prepara la matriz. El reemplazo en la base de datos ocurre después con <strong>Guardar cambios</strong> y mantiene el control de versión.</p>
+            </section>
+        </div>
+        <footer>
+            <button type="button" class="tsm-button tsm-button-secondary" onclick="cerrarImportadorPackingList()">Cancelar</button>
+            <button id="packing-import-confirm" type="button" class="tsm-button tsm-button-primary" onclick="confirmarVistaPreviaImportacion()" disabled>Confirmar carga</button>
+        </footer>
     </section>
 </div>
 {% endif %}
@@ -234,6 +301,7 @@
             <a href="{{ url_for('gestion_ot_bp.seguimiento', ot_code=ot.ot) }}" class="tsm-button tsm-button-secondary" data-wait-for-production-saves>{{ lucide_icon('activity') }}Seguimiento</a>
             <button type="button" id="production-chat-trigger" onclick="toggleChat()" class="tsm-button tsm-button-secondary relative" aria-controls="chat-drawer" aria-expanded="false">{{ lucide_icon('message-square-text') }}Mensajes</button>
             {% if can_edit %}<button type="button" onclick="abrirDirectorioPersonal()" class="tsm-button tsm-button-secondary">{{ lucide_icon('circle-user-round') }}Personal</button>{% endif %}
+            {% if can_edit %}<button type="button" id="btn-importar-pl" onclick="abrirImportadorPackingList()" class="tsm-button tsm-button-primary">{{ lucide_icon('file-up') }}Importar Packing List</button>{% endif %}
         </div>
     </div>
 
@@ -364,23 +432,6 @@
                 <div class="production-matrix-toolbar-actions">
 
                     {% if can_edit %}
-                    <label class="production-import-field production-site-field" title="Site, lote o ubicación general del Packing List">
-                        <span class="material-symbols-rounded text-[16px] text-slate-400">location_on</span>
-                        <input id="import-site-input" type="text" maxlength="150" placeholder="Site / lote" aria-label="Site o lote del Packing List">
-                    </label>
-                    <div class="production-route-picker" id="production-route-picker">
-                        <span class="material-symbols-rounded" aria-hidden="true">route</span>
-                        <button id="import-route-trigger" type="button" onclick="toggleImportRouteMenu(event)" aria-haspopup="listbox" aria-expanded="false" aria-controls="import-route-menu">
-                            <span id="import-route-label">Ruta de fabricación</span>
-                            <span class="material-symbols-rounded" aria-hidden="true">expand_more</span>
-                        </button>
-                        <input id="import-route-select" type="hidden" value="">
-                        <div id="import-route-menu" class="production-route-menu" role="listbox" aria-label="Ruta de fabricación" hidden></div>
-                    </div>
-                    <input type="file" id="input-excel-packing" class="hidden" accept=".xlsx, .xls" onchange="importarPackingList(event)">
-                    <button id="btn-subir-excel" type="button" onclick="document.getElementById('input-excel-packing').click()" class="tsm-button tsm-button-secondary shrink-0 whitespace-nowrap">
-                        <span class="material-symbols-rounded text-[18px]">upload_file</span> Subir Excel
-                    </button>
                     <button id="btn-guardar-avances" type="button" onclick="guardarPackingListBD()" class="tsm-button tsm-button-primary production-save-button">
                         <span class="material-symbols-rounded text-[18px]">save</span><span>Guardar cambios</span>
                     </button>
@@ -464,5 +515,5 @@
     };
 </script>
 
-<script src="{{ url_for('static', filename='js/produccion.js') }}?v=5.2.0"></script>
+<script src="{{ url_for('static', filename='js/produccion.js') }}?v=5.3.0"></script>
 {% endblock %}
