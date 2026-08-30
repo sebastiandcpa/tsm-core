@@ -1,6 +1,22 @@
 (() => {
     const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || '';
 
+    const warehouseTabs = Array.from(document.querySelectorAll('[data-warehouse-tab]'));
+    const warehousePanels = Array.from(document.querySelectorAll('[data-warehouse-panel]'));
+    warehouseTabs.forEach((tab) => {
+        tab.addEventListener('click', () => {
+            const target = tab.dataset.warehouseTab;
+            warehouseTabs.forEach((candidate) => {
+                const selected = candidate === tab;
+                candidate.classList.toggle('is-active', selected);
+                candidate.setAttribute('aria-selected', String(selected));
+            });
+            warehousePanels.forEach((panel) => {
+                panel.hidden = panel.dataset.warehousePanel !== target;
+            });
+        });
+    });
+
     function notify(message, type = 'success') {
         const container = document.getElementById('toast-container') || document.body;
         const toast = document.createElement('div');

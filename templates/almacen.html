@@ -52,10 +52,11 @@
     </section>
     {% endif %}
 
-    <section id="warehouse-summary" class="warehouse-catalog-kpis" aria-label="Resumen de almacén">
+    <section id="warehouse-summary" class="warehouse-catalog-kpis{{ ' is-detail' if selected_work_order else '' }}" aria-label="Resumen de almacén">
         {% if selected_work_order %}
             {% set warehouse_cards = [
-                ('progress', 'Avance almacén', warehouse_kpis.progress ~ '%', 'Flujo ponderado de pernería'),
+                ('production', 'Avance producción', selected_order_summary.production_progress ~ '%', 'Contexto de fabricación'),
+                ('progress', 'Avance almacén', warehouse_kpis.progress ~ '%', warehouse_kpis.advanced_quantity ~ ' unidades equivalentes'),
                 ('requirements', 'Requerimientos', warehouse_kpis.requirements, 'Ítems de pernería'),
                 ('in-progress', 'En gestión', warehouse_kpis.in_progress, 'En compra o comprados'),
                 ('available', 'Completados', warehouse_kpis.available, 'En almacén o despachados')
@@ -80,6 +81,35 @@
 
     <section class="mes-panel warehouse-panel">
         {% if selected_work_order %}
+        <nav class="warehouse-detail-tabs" aria-label="Vistas de almacén">
+            <button type="button" class="is-active" data-warehouse-tab="summary" aria-selected="true">Resumen</button>
+            <button type="button" data-warehouse-tab="requirements" aria-selected="false">Requerimientos <span>{{ warehouse_kpis.requirements }}</span></button>
+        </nav>
+
+        <div class="warehouse-tab-panel" data-warehouse-panel="summary">
+            <section class="warehouse-flow-summary" aria-label="Flujo de abastecimiento de la orden">
+                <article><span>01</span><div><strong>Producción</strong><small>Clasifica el Packing List</small></div></article>
+                {{ lucide_icon('arrow-right') }}
+                <article><span>02</span><div><strong>Requerimientos</strong><small>{{ warehouse_kpis.requirements }} ítems de pernería</small></div></article>
+                {{ lucide_icon('arrow-right') }}
+                <article><span>03</span><div><strong>Gestión de almacén</strong><small>{{ warehouse_kpis.in_progress }} en compra o comprado(s)</small></div></article>
+                {{ lucide_icon('arrow-right') }}
+                <article><span>04</span><div><strong>Disponibilidad</strong><small>{{ warehouse_kpis.available }} disponible(s) o despachado(s)</small></div></article>
+            </section>
+            <div class="warehouse-state-summary">
+                {% for label, value, tone in [
+                    ('Pendientes', warehouse_kpis.pending, 'slate'),
+                    ('En compra', warehouse_kpis.in_purchase, 'orange'),
+                    ('Comprados', warehouse_kpis.purchased, 'blue'),
+                    ('No comprados', warehouse_kpis.not_purchased, 'red'),
+                    ('En almacén / despachados', warehouse_kpis.available, 'green')
+                ] %}
+                <article class="is-{{ tone }}"><span>{{ label }}</span><strong>{{ value }}</strong></article>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div class="warehouse-tab-panel" data-warehouse-panel="requirements" hidden>
         <header class="warehouse-toolbar is-detail">
             <div>
                 <p class="mes-eyebrow">Matriz de abastecimiento</p>
@@ -136,8 +166,9 @@
             <p>Prueba con otro código o una palabra de la descripción.</p>
         </div>
         {% else %}
-        <div class="mes-empty"><strong>No hay requerimientos con este estado</strong><p>Cambia el filtro para revisar los demás materiales de la OT.</p></div>
+        <div class="mes-empty is-compact"><strong>No hay requerimientos con este estado</strong><p>Cambia el filtro o importa el Packing List desde Producción.</p>{% if current_user.has_permission('production.edit') %}<a class="warehouse-empty-action" href="{{ url_for('gestion_ot_bp.produccion', id=selected_work_order.item) }}">Ir a Producción</a>{% endif %}</div>
         {% endif %}
+        </div>
 
         {% else %}
         <header class="warehouse-toolbar is-catalog">
@@ -167,17 +198,15 @@
         {% if warehouse_orders %}
         <div class="warehouse-catalog-desktop mes-table-wrap hidden lg:block">
             <table class="mes-table warehouse-orders-table">
-                <thead><tr><th>N° OT</th><th>Cliente</th><th>Estructura / descripción</th><th>Inicio</th><th>Término</th><th>Avance producción</th><th>Avance almacén</th><th>Estado</th><th>Acciones</th></tr></thead>
+                <thead><tr><th>N° OT</th><th>Cliente / estructura</th><th>Avance producción</th><th>Avance almacén</th><th>Requerimientos</th><th>Estado</th><th>Acciones</th></tr></thead>
                 <tbody>
                 {% for order in warehouse_orders %}
                 <tr class="warehouse-order-row" data-warehouse-ot="{{ order.ot_id }}" data-warehouse-state="{{ order.warehouse_state|lower }}" data-progress="{{ order.progress }}" data-search="{{ order.ot }} {{ order.cliente }} {{ order.description }}">
                     <td><strong>{{ order.ot }}</strong></td>
-                    <td>{{ order.cliente }}</td>
-                    <td><span class="warehouse-order-description" title="{{ order.description }}">{{ order.description }}</span></td>
-                    <td>{{ order.start.strftime('%d/%m/%Y') if order.start else '-' }}</td>
-                    <td>{{ order.end.strftime('%d/%m/%Y') if order.end else '-' }}</td>
+                    <td><strong>{{ order.cliente }}</strong><span class="warehouse-order-description" title="{{ order.description }}">{{ order.description }}</span></td>
                     <td><strong class="warehouse-progress-number">{{ '{:g}'.format(order.production_progress|default(0, true)) }}%</strong></td>
                     <td><strong class="warehouse-progress-number">{{ '{:g}'.format(order.progress) }}%</strong></td>
+                    <td><strong>{{ order.requirements }}</strong><small>{{ order.packing_lists }} PL</small></td>
                     <td><span class="warehouse-state-badge is-{{ order.warehouse_state|lower|replace(' ', '-') }}">{{ order.warehouse_state }}</span></td>
                     <td>
                         {{ warehouse_actions(order) }}
@@ -252,5 +281,5 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="{{ url_for('static', filename='js/almacen.js') }}?v=3.1.0"></script>
+<script src="{{ url_for('static', filename='js/almacen.js') }}?v=3.2.0"></script>
 {% endblock %}

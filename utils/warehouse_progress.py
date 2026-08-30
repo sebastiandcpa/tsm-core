@@ -8,6 +8,7 @@ medida temporal de avance del flujo y no debe interpretarse como stock.
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
+import unicodedata
 
 
 WAREHOUSE_STATE_PROGRESS = {
@@ -18,6 +19,27 @@ WAREHOUSE_STATE_PROGRESS = {
     'En almacén': 0.75,
     'Despachado': 1.0,
 }
+
+_WAREHOUSE_STATE_BY_KEY = {
+    unicodedata.normalize('NFD', state)
+    .encode('ascii', 'ignore')
+    .decode('ascii')
+    .casefold(): state
+    for state in (*WAREHOUSE_STATE_PROGRESS, 'No requerido')
+}
+
+
+def canonical_warehouse_state(value) -> str:
+    """Normaliza estados históricos sin cambiar su contrato visible."""
+
+    raw = str(value or 'Pendiente').strip()
+    key = (
+        unicodedata.normalize('NFD', raw)
+        .encode('ascii', 'ignore')
+        .decode('ascii')
+        .casefold()
+    )
+    return _WAREHOUSE_STATE_BY_KEY.get(key, raw or 'Pendiente')
 
 
 def _item_value(item, key, default=None):
@@ -58,9 +80,11 @@ def warehouse_progress_summary(items: Iterable) -> dict[str, float | int]:
     advanced_quantity = 0.0
 
     for item in rows:
-        state = str(_item_value(item, 'state', None) or
-                    _item_value(item, 'estado_suministro', None) or
-                    'Pendiente')
+        state = canonical_warehouse_state(
+            _item_value(item, 'state', None) or
+            _item_value(item, 'estado_suministro', None) or
+            'Pendiente'
+        )
         quantity = _nonnegative_number(
             _item_value(item, 'quantity', None)
             if _item_value(item, 'quantity', None) is not None

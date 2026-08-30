@@ -1,4 +1,5 @@
 from utils.warehouse_progress import (
+    canonical_warehouse_state,
     warehouse_progress_summary,
     warehouse_work_order_state,
 )
@@ -28,3 +29,15 @@ def test_warehouse_progress_is_zero_safe_and_flags_observations():
     assert warehouse_work_order_state(empty) == 'Sin pernería'
     assert observation['progress'] == 0
     assert warehouse_work_order_state(observation) == 'Con observaciones'
+
+
+def test_warehouse_states_are_case_insensitive_for_historical_rows():
+    assert canonical_warehouse_state('PENDIENTE') == 'Pendiente'
+    assert canonical_warehouse_state('en almacen') == 'En almacén'
+    summary = warehouse_progress_summary([
+        {'state': 'EN COMPRA', 'quantity': 4},
+        {'state': 'DESPACHADO', 'quantity': 4},
+    ])
+    assert summary['in_purchase'] == 1
+    assert summary['dispatched'] == 1
+    assert summary['progress'] == 62.5

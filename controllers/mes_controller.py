@@ -43,6 +43,7 @@ from utils.production_progress import (
     production_progress_summaries,
 )
 from utils.warehouse_progress import (
+    canonical_warehouse_state,
     warehouse_progress_summary,
     warehouse_work_order_state,
 )
@@ -619,6 +620,11 @@ def _warehouse_orders():
 
 def _warehouse_supply_payload(component, packing_list, work_order):
     category = str(component.categoria or 'OTRO').upper()
+    state = canonical_warehouse_state(component.estado_suministro)
+    if category == 'PERNERIA' and state == 'No requerido':
+        # Datos V2 antiguos heredaron el estado de fabricación. Almacén debe
+        # poder gestionar toda fila que Producción ya clasificó como pernería.
+        state = 'Pendiente'
     return {
         'id': component.id,
         'ot_id': work_order.item,
@@ -634,7 +640,7 @@ def _warehouse_supply_payload(component, packing_list, work_order):
         'quantity': _as_float(component.cantidad),
         'unit': component.unidad or 'UND',
         'weight_kg': component_weight_kg(component) or 0.0,
-        'state': component.estado_suministro or 'Pendiente',
+        'state': state,
         'pl_version': int(packing_list.version or 1),
     }
 
@@ -655,13 +661,6 @@ def _warehouse_supplies(work_order, selected_state=''):
             ComponenteOT.id.asc(),
         )
     )
-    if selected_state in SUPPLY_STATES:
-        statement = statement.where(
-            func.coalesce(
-                ComponenteOT.estado_suministro,
-                'Pendiente',
-            ) == selected_state
-        )
     return [
         _warehouse_supply_payload(component, packing_list, work_order)
         for component, packing_list in db.session.execute(statement).all()
@@ -738,14 +737,19 @@ def almacen():
     state = str(request.args.get('estado') or '').strip()
     warehouse_orders = _warehouse_orders()
     selected_work_order = None
+    selected_order_summary = None
     supplies = []
     selected_supply_summary = []
     if ot_id:
         selected_work_order = db.session.get(CatalogoOT, ot_id)
+        selected_order_summary = next(
+            (row for row in warehouse_orders if row['ot_id'] == ot_id),
+            None,
+        )
         if (
             selected_work_order is None
             or selected_work_order.archivado
-            or not any(row['ot_id'] == ot_id for row in warehouse_orders)
+            or selected_order_summary is None
         ):
             return redirect(url_for('mes_bp.almacen'))
         selected_supply_summary = _warehouse_supplies(selected_work_order)
@@ -765,6 +769,7 @@ def almacen():
         supplies=supplies,
         warehouse_orders=warehouse_orders,
         selected_work_order=selected_work_order,
+        selected_order_summary=selected_order_summary,
         selected_ot=ot_id,
         selected_state=state,
         supply_states=SUPPLY_STATES,
