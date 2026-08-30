@@ -193,7 +193,7 @@ def test_viewer_catalog_uses_explicit_read_only_actions(client, login):
 
     assert response.status_code == 200
     assert 'Ver OT' in page
-    assert 'work-order-primary-action' in page
+    assert 'work-order-action-button is-primary' in page
     assert '/seguimiento/' in page
     assert '/reporte/seleccionar/' not in page
     assert 'Documentación' not in page
