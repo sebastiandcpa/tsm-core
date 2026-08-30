@@ -73,6 +73,56 @@ def _route_process_weights(component: Any) -> dict[str, float]:
     return weights
 
 
+def _v5_route_process_weights(component: Any) -> dict[str, float] | None:
+    """Return frozen V5 route weights when the active schema supports them.
+
+    Imports stay local so the calculation helpers remain usable with plain
+    test objects and without an application context.  ``None`` means that the
+    compatibility path must keep using mutable V4 route configuration.
+    """
+    component_id = getattr(component, 'id', None)
+    if component_id is None:
+        return None
+    try:
+        from db_config import db
+        from models.produccion import (
+            ComponenteOTV5,
+            RutaVersionProceso,
+        )
+        from utils.schema_capabilities import get_schema_capabilities
+
+        if not get_schema_capabilities().supports_v5_production_route_versions:
+            return None
+        component_v5 = db.session.get(ComponenteOTV5, component_id)
+        if component_v5 is None or component_v5.ruta_version_id is None:
+            return None
+        steps = (
+            RutaVersionProceso.query
+            .filter_by(ruta_version_id=component_v5.ruta_version_id)
+            .order_by(RutaVersionProceso.orden)
+            .all()
+        )
+    except (ImportError, RuntimeError):
+        return None
+
+    weights: dict[str, float] = {}
+    for step in steps:
+        process = step.proceso
+        if not bool(getattr(process, 'cuenta_avance_fisico', True)):
+            continue
+        code = _process_code(process)
+        if not code:
+            continue
+        configured = getattr(step, 'peso', None)
+        value = (
+            _process_weight(process)
+            if configured is None
+            else (_finite_float(configured) or 0.0)
+        )
+        weights[code] = max(value, 0.0)
+    return weights
+
+
 def _completed_ratio(value: Any, quantity: Any) -> float:
     completed = _finite_float(value)
     total = _finite_float(quantity)
@@ -136,13 +186,22 @@ def component_production_progress(
         weights, active_processes = process_settings(legacy_work_order)
         return component_progress(component, weights, active_processes)
 
-    route_weights = _route_process_weights(component)
+    v5_route_weights = _v5_route_process_weights(component)
+    route_weights = (
+        v5_route_weights
+        if v5_route_weights is not None
+        else _route_process_weights(component)
+    )
     weighted_progress = 0.0
     available_weight = 0.0
     for row in applicable_rows:
         process = getattr(row, 'proceso', None)
         code = _process_code(process)
-        if not code or code == 'des':
+        if not code:
+            continue
+        if v5_route_weights is not None and code not in v5_route_weights:
+            continue
+        if v5_route_weights is None and code == 'des':
             continue
         weight = route_weights.get(code, _process_weight(process))
         if weight <= 0:

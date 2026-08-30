@@ -14,6 +14,9 @@ from db_config import db
 
 V5_FOUNDATIONS_REVISION = '20260830_0020'
 V5_PACKING_LIST_REVISIONS_REVISION = '20260830_0021'
+V5_PRODUCTION_ROUTE_VERSIONS_REVISION = '20260830_0023'
+V5_PRODUCTION_EXECUTION_REVISION = '20260830_0024'
+V5_PRODUCTION_BACKFILL_REVISION = '20260830_0025'
 
 
 @dataclass(frozen=True)
@@ -21,6 +24,9 @@ class SchemaCapabilities:
     alembic_revision: str | None
     supports_v5_foundations: bool
     supports_v5_packing_list_revisions: bool
+    supports_v5_production_route_versions: bool
+    supports_v5_production_execution: bool
+    supports_v5_production_backfill: bool
 
 
 _capabilities_lock = Lock()
@@ -59,6 +65,15 @@ def _read_capabilities(engine):
         ),
         supports_v5_packing_list_revisions=_at_least(
             revision, V5_PACKING_LIST_REVISIONS_REVISION
+        ),
+        supports_v5_production_route_versions=_at_least(
+            revision, V5_PRODUCTION_ROUTE_VERSIONS_REVISION
+        ),
+        supports_v5_production_execution=_at_least(
+            revision, V5_PRODUCTION_EXECUTION_REVISION
+        ),
+        supports_v5_production_backfill=_at_least(
+            revision, V5_PRODUCTION_BACKFILL_REVISION
         ),
     )
 

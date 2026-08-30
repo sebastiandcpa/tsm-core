@@ -2,6 +2,7 @@ from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
 from db_config import db
+from sqlalchemy import event
 from utils.schema_capabilities import get_schema_capabilities
 
 
@@ -351,13 +352,22 @@ class ComponenteOT(db.Model):
         }
 
 
-ComponenteOT.__table__.append_column(db.Column(
-    'revision_item_id',
-    db.Integer,
-    db.ForeignKey('packing_list_revision_items.id', ondelete='RESTRICT'),
-    nullable=True,
-    unique=True,
-))
+for _column in (
+    db.Column(
+        'revision_item_id',
+        db.Integer,
+        db.ForeignKey('packing_list_revision_items.id', ondelete='RESTRICT'),
+        nullable=True,
+        unique=True,
+    ),
+    db.Column(
+        'ruta_version_id',
+        db.Integer,
+        db.ForeignKey('ruta_versiones.id', ondelete='RESTRICT'),
+        nullable=True,
+    ),
+):
+    ComponenteOT.__table__.append_column(_column)
 
 
 class ComponenteOTV5(db.Model):
@@ -613,6 +623,21 @@ class ProcesoProduccion(db.Model):
         }
 
 
+ProcesoProduccion.__table__.append_column(db.Column(
+    'cuenta_avance_fisico',
+    db.Boolean,
+    nullable=False,
+    default=True,
+    server_default='true',
+))
+
+
+class ProcesoProduccionV5(db.Model):
+    """V5 view exposing physical-progress participation."""
+
+    __table__ = ProcesoProduccion.__table__
+
+
 class RutaProduccion(db.Model):
     """Ruta reutilizable que define la secuencia válida de fabricación."""
 
@@ -703,6 +728,113 @@ class RutaProceso(db.Model):
             'peso': _decimal_value(self.peso),
             'proceso': self.proceso.to_dict(),
         }
+
+
+class RutaVersion(db.Model):
+    """Immutable published configuration of a production route."""
+
+    __tablename__ = 'ruta_versiones'
+    __table_args__ = (
+        db.UniqueConstraint(
+            'ruta_id', 'numero_version', name='uq_ruta_version_numero'
+        ),
+        db.CheckConstraint(
+            "estado IN ('BORRADOR','PUBLICADA','RETIRADA')",
+            name='ck_ruta_versiones_estado',
+        ),
+        db.CheckConstraint(
+            'numero_version >= 1', name='ck_ruta_versiones_numero'
+        ),
+        db.CheckConstraint(
+            "estado <> 'PUBLICADA' OR fecha_publicacion IS NOT NULL",
+            name='ck_ruta_versiones_publicacion',
+        ),
+        db.CheckConstraint(
+            "NOT es_actual OR estado = 'PUBLICADA'",
+            name='ck_ruta_versiones_actual_publicada',
+        ),
+        db.Index(
+            'uq_ruta_version_actual',
+            'ruta_id',
+            unique=True,
+            sqlite_where=db.text('es_actual = 1'),
+            postgresql_where=db.text('es_actual'),
+        ),
+        db.Index('ix_ruta_versiones_ruta_estado', 'ruta_id', 'estado'),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    ruta_id = db.Column(
+        db.Integer,
+        db.ForeignKey('rutas_produccion.id', ondelete='RESTRICT'),
+        nullable=False,
+    )
+    numero_version = db.Column(db.Integer, nullable=False)
+    estado = db.Column(db.String(12), nullable=False, default='BORRADOR')
+    es_actual = db.Column(db.Boolean, nullable=False, default=False)
+    notas = db.Column(db.Text, nullable=True)
+    publicada_por_id = db.Column(
+        db.Integer,
+        db.ForeignKey('usuarios.id', ondelete='SET NULL'),
+        nullable=True,
+    )
+    fecha_publicacion = db.Column(db.DateTime(timezone=True), nullable=True)
+    fecha_creacion = db.Column(
+        db.DateTime(timezone=True), nullable=False, default=utc_now
+    )
+
+    ruta = db.relationship('RutaProduccion', lazy='joined')
+    pasos = db.relationship(
+        'RutaVersionProceso',
+        back_populates='version',
+        order_by='RutaVersionProceso.orden',
+        cascade='all, delete-orphan',
+        passive_deletes=True,
+    )
+
+
+class RutaVersionProceso(db.Model):
+    """Frozen process step belonging to one route version."""
+
+    __tablename__ = 'ruta_version_procesos'
+    __table_args__ = (
+        db.UniqueConstraint(
+            'ruta_version_id', 'proceso_id', name='uq_ruta_version_proceso'
+        ),
+        db.UniqueConstraint(
+            'ruta_version_id', 'orden', name='uq_ruta_version_orden'
+        ),
+        db.CheckConstraint(
+            'orden >= 0', name='ck_ruta_version_proceso_orden'
+        ),
+        db.CheckConstraint(
+            'peso IS NULL OR (peso >= 0 AND peso <= 100)',
+            name='ck_ruta_version_proceso_peso',
+        ),
+        db.Index(
+            'ix_ruta_version_procesos_version_orden',
+            'ruta_version_id',
+            'orden',
+        ),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    ruta_version_id = db.Column(
+        db.Integer,
+        db.ForeignKey('ruta_versiones.id', ondelete='CASCADE'),
+        nullable=False,
+    )
+    proceso_id = db.Column(
+        db.Integer,
+        db.ForeignKey('procesos_produccion.id', ondelete='RESTRICT'),
+        nullable=False,
+    )
+    orden = db.Column(db.Integer, nullable=False)
+    obligatorio = db.Column(db.Boolean, nullable=False, default=True)
+    peso = db.Column(db.Numeric(5, 2), nullable=True)
+
+    version = db.relationship('RutaVersion', back_populates='pasos')
+    proceso = db.relationship('ProcesoProduccionV5', lazy='joined')
 
 
 class ImportacionPackingList(db.Model):
@@ -982,16 +1114,35 @@ class AvanceElementoProceso(db.Model):
         }
 
 
+for _column in (
+    db.Column(
+        'ruta_version_proceso_id',
+        db.Integer,
+        db.ForeignKey('ruta_version_procesos.id', ondelete='RESTRICT'),
+        nullable=True,
+    ),
+    db.Column(
+        'estado',
+        db.String(16),
+        nullable=False,
+        default='PENDIENTE',
+        server_default='PENDIENTE',
+    ),
+):
+    AvanceElementoProceso.__table__.append_column(_column)
+
+
+class AvanceElementoProcesoV5(db.Model):
+    """V5 execution view tied to a frozen route step."""
+
+    __table__ = AvanceElementoProceso.__table__
+
+
 class AsignacionPersonalProceso(db.Model):
     """Vincula personal con el avance concreto de una pieza y proceso."""
 
     __tablename__ = 'asignaciones_personal_proceso'
     __table_args__ = (
-        db.UniqueConstraint(
-            'avance_id',
-            'personal_id',
-            name='uq_asignacion_personal_avance',
-        ),
         db.Index(
             'ix_asignaciones_personal_personal_avance',
             'personal_id',
@@ -1041,3 +1192,216 @@ class AsignacionPersonalProceso(db.Model):
         back_populates='asignaciones_proceso',
         lazy='joined',
     )
+
+
+for _column in (
+    db.Column(
+        'rol_trabajo',
+        db.String(12),
+        nullable=False,
+        default='RESPONSABLE',
+        server_default='RESPONSABLE',
+    ),
+    db.Column(
+        'estado',
+        db.String(12),
+        nullable=False,
+        default='ACTIVA',
+        server_default='ACTIVA',
+    ),
+    db.Column('vigente_desde', db.DateTime(timezone=True), nullable=True),
+    db.Column('vigente_hasta', db.DateTime(timezone=True), nullable=True),
+):
+    AsignacionPersonalProceso.__table__.append_column(_column)
+
+db.Index(
+    'uq_asignacion_personal_activa_v5',
+    AsignacionPersonalProceso.__table__.c.avance_id,
+    AsignacionPersonalProceso.__table__.c.personal_id,
+    unique=True,
+    sqlite_where=db.text("estado IN ('PENDIENTE','ACTIVA')"),
+    postgresql_where=db.text("estado IN ('PENDIENTE','ACTIVA')"),
+)
+
+
+class AsignacionPersonalProcesoV5(db.Model):
+    """V5 responsibility view; assignment is not evidence of work."""
+
+    __table__ = AsignacionPersonalProceso.__table__
+
+
+class SesionPersonalProceso(db.Model):
+    """Real period worked by one assigned production person."""
+
+    __tablename__ = 'sesiones_personal_proceso'
+    __table_args__ = (
+        db.CheckConstraint(
+            "estado IN ('ABIERTA','PAUSADA','CERRADA','ANULADA')",
+            name='ck_sesion_personal_estado',
+        ),
+        db.CheckConstraint(
+            'fin IS NULL OR fin >= inicio', name='ck_sesion_personal_periodo'
+        ),
+        db.CheckConstraint(
+            "estado NOT IN ('CERRADA','ANULADA') OR fin IS NOT NULL",
+            name='ck_sesion_personal_cierre',
+        ),
+        db.Index(
+            'uq_sesion_personal_no_terminal',
+            'asignacion_id',
+            unique=True,
+            sqlite_where=db.text("estado IN ('ABIERTA','PAUSADA')"),
+            postgresql_where=db.text("estado IN ('ABIERTA','PAUSADA')"),
+        ),
+        db.Index('ix_sesiones_personal_inicio', 'asignacion_id', 'inicio'),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    asignacion_id = db.Column(
+        db.Integer,
+        db.ForeignKey(
+            'asignaciones_personal_proceso.id', ondelete='RESTRICT'
+        ),
+        nullable=False,
+    )
+    estado = db.Column(db.String(10), nullable=False, default='ABIERTA')
+    inicio = db.Column(db.DateTime(timezone=True), nullable=False)
+    fin = db.Column(db.DateTime(timezone=True), nullable=True)
+    turno = db.Column(db.String(80), nullable=True)
+    observacion = db.Column(db.Text, nullable=True)
+    registrado_por_id = db.Column(
+        db.Integer,
+        db.ForeignKey('usuarios.id', ondelete='SET NULL'),
+        nullable=True,
+    )
+    fecha_creacion = db.Column(
+        db.DateTime(timezone=True), nullable=False, default=utc_now
+    )
+
+
+class EventoProduccion(db.Model):
+    """Append-only production fact; the progress row remains the aggregate."""
+
+    __tablename__ = 'eventos_produccion'
+    __table_args__ = (
+        db.UniqueConstraint(
+            'idempotency_key', name='uq_eventos_produccion_idempotency'
+        ),
+        db.CheckConstraint(
+            "tipo_evento IN ('PROCESS_STARTED','PROCESS_PAUSED',"
+            "'PROCESS_RESUMED','PRODUCTION_PROGRESS_RECORDED',"
+            "'PROCESS_COMPLETED','PRODUCTION_ADJUSTED','ISSUE_REPORTED',"
+            "'MIGRATION_SNAPSHOT')",
+            name='ck_evento_produccion_tipo',
+        ),
+        db.CheckConstraint(
+            "tipo_evento <> 'PRODUCTION_PROGRESS_RECORDED' "
+            "OR cantidad_delta IS NOT NULL",
+            name='ck_evento_progreso_cantidad',
+        ),
+        db.Index('ix_eventos_produccion_ot_fecha', 'ot_id', 'fecha_hora'),
+        db.Index(
+            'ix_eventos_produccion_avance_fecha', 'avance_id', 'fecha_hora'
+        ),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    ot_id = db.Column(
+        db.Integer,
+        db.ForeignKey('catalogo_ot.item', ondelete='RESTRICT'),
+        nullable=False,
+    )
+    avance_id = db.Column(
+        db.Integer,
+        db.ForeignKey('avance_elemento_proceso.id', ondelete='RESTRICT'),
+        nullable=False,
+    )
+    asignacion_id = db.Column(
+        db.Integer,
+        db.ForeignKey(
+            'asignaciones_personal_proceso.id', ondelete='RESTRICT'
+        ),
+        nullable=True,
+    )
+    sesion_id = db.Column(
+        db.Integer,
+        db.ForeignKey('sesiones_personal_proceso.id', ondelete='RESTRICT'),
+        nullable=True,
+    )
+    tipo_evento = db.Column(db.String(40), nullable=False)
+    cantidad_delta = db.Column(db.Numeric(14, 3), nullable=True)
+    motivo = db.Column(db.Text, nullable=True)
+    payload_json = db.Column(db.JSON, nullable=False, default=dict)
+    usuario_id = db.Column(
+        db.Integer,
+        db.ForeignKey('usuarios.id', ondelete='SET NULL'),
+        nullable=True,
+    )
+    actor_nombre = db.Column(db.String(160), nullable=False)
+    idempotency_key = db.Column(db.String(160), nullable=False)
+    fecha_hora = db.Column(
+        db.DateTime(timezone=True), nullable=False, default=utc_now
+    )
+
+
+@event.listens_for(EventoProduccion, 'before_update')
+@event.listens_for(EventoProduccion, 'before_delete')
+def _prevent_production_event_mutation(*_args):
+    raise ValueError('Los eventos de producción son append-only.')
+
+
+class IncidenciaProduccion(db.Model):
+    """Resolvable production exception, independent from OT blocking."""
+
+    __tablename__ = 'incidencias_produccion'
+    __table_args__ = (
+        db.CheckConstraint(
+            "severidad IN ('BAJA','MEDIA','ALTA','CRITICA')",
+            name='ck_incidencia_produccion_severidad',
+        ),
+        db.CheckConstraint(
+            "estado IN ('ABIERTA','EN_REVISION','RESUELTA','CANCELADA')",
+            name='ck_incidencia_produccion_estado',
+        ),
+        db.Index(
+            'ix_incidencias_produccion_ot_estado', 'ot_id', 'estado'
+        ),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    ot_id = db.Column(
+        db.Integer,
+        db.ForeignKey('catalogo_ot.item', ondelete='RESTRICT'),
+        nullable=False,
+    )
+    componente_id = db.Column(
+        db.Integer,
+        db.ForeignKey('componentes_ot.id', ondelete='RESTRICT'),
+        nullable=True,
+    )
+    avance_id = db.Column(
+        db.Integer,
+        db.ForeignKey('avance_elemento_proceso.id', ondelete='RESTRICT'),
+        nullable=True,
+    )
+    tipo = db.Column(db.String(60), nullable=False)
+    severidad = db.Column(db.String(12), nullable=False)
+    estado = db.Column(db.String(12), nullable=False, default='ABIERTA')
+    descripcion = db.Column(db.Text, nullable=False)
+    reportada_por_id = db.Column(
+        db.Integer,
+        db.ForeignKey('usuarios.id', ondelete='SET NULL'),
+        nullable=True,
+    )
+    reportada_por_nombre = db.Column(db.String(160), nullable=False)
+    fecha_reporte = db.Column(
+        db.DateTime(timezone=True), nullable=False, default=utc_now
+    )
+    resolucion = db.Column(db.Text, nullable=True)
+    resuelta_por_id = db.Column(
+        db.Integer,
+        db.ForeignKey('usuarios.id', ondelete='SET NULL'),
+        nullable=True,
+    )
+    resuelta_por_nombre = db.Column(db.String(160), nullable=True)
+    fecha_resolucion = db.Column(db.DateTime(timezone=True), nullable=True)
