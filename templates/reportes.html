@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Reportes{% endblock %}
+{% block page_title %}Reportes{% endblock %}
+
+{% block content %}
+<div class="mes-page reports-page">
+    <section class="mes-panel reports-panel">
+        <header class="reports-header">
+            <div>
+                <p class="mes-eyebrow">REPORTES DEL MES</p>
+                <h1>Informes por orden de trabajo</h1>
+                <p>Genera y descarga informes desde el módulo responsable, sin alterar los datos de Producción.</p>
+            </div>
+        </header>
+        <div class="reports-list">
+            {% for ot in work_orders %}
+            <article class="reports-row">
+                <div><strong>{{ ot.ot }}</strong><span>{{ ot.cliente }}</span></div>
+                <p>{{ ot.descripcion or 'Sin descripción' }}</p>
+                {% if current_user.has_permission('reports.generate') %}
+                <a class="tsm-button tsm-button-secondary" href="{{ url_for('reporte_bp.seleccionar_fotos_reporte', ot_id=ot.item) }}">
+                    <i class="bi bi-file-earmark-bar-graph" aria-hidden="true"></i>Reporte fotográfico
+                </a>
+                {% else %}
+                <span class="reports-readonly">Solo consulta</span>
+                {% endif %}
+            </article>
+            {% else %}
+            <div class="mes-empty"><strong>No hay órdenes disponibles</strong><p>Los reportes aparecerán cuando exista una OT activa.</p></div>
+            {% endfor %}
+        </div>
+    </section>
+</div>
+{% endblock %}
+
+{% block head_extra %}
+<style>
+.reports-panel{overflow:hidden}.reports-header{padding:24px 26px;border-bottom:1px solid #dbe4ef}.reports-header h1{margin:4px 0;font-size:22px}.reports-header>div>p:last-child{margin:0;color:#708097;font-size:13px}.reports-row{display:grid;grid-template-columns:180px minmax(260px,1fr) auto;align-items:center;gap:22px;padding:16px 24px;border-bottom:1px solid #e5ebf2}.reports-row:last-child{border-bottom:0}.reports-row>div{display:flex;flex-direction:column}.reports-row>div strong{font-size:13px}.reports-row>div span,.reports-row>p{color:#65758b;font-size:12px}.reports-row>p{margin:0}.reports-readonly{color:#8491a4;font-size:12px}@media(max-width:760px){.reports-row{grid-template-columns:1fr}.reports-row .tsm-button{width:100%}}
+</style>
+{% endblock %}

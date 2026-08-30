@@ -233,17 +233,6 @@
             <a href="{{ url_for('gestion_ot_bp.seguimiento', ot_code=ot.ot) }}" class="tsm-button tsm-button-secondary" data-wait-for-production-saves><span class="material-symbols-rounded text-[18px]">monitoring</span>Seguimiento</a>
             <button type="button" id="production-chat-trigger" onclick="toggleChat()" class="tsm-button tsm-button-secondary relative" aria-controls="chat-drawer" aria-expanded="false"><span class="material-symbols-rounded text-[19px]">forum</span>Mensajes</button>
             {% if can_edit %}<button type="button" onclick="abrirDirectorioPersonal()" class="tsm-button tsm-button-secondary"><span class="material-symbols-rounded text-[18px]">badge</span>Personal</button>{% endif %}
-            <details class="production-report-menu">
-                <summary class="tsm-button tsm-button-secondary">
-                    <span>Reportes</span>
-                    <span class="material-symbols-rounded production-report-chevron" aria-hidden="true">expand_more</span>
-                </summary>
-                <div class="production-report-menu-panel">
-                    {% for label in ['Avance de la OT','Elementos faltantes','Material faltante','Piezas terminadas','Pendiente de galvanizado','Exportar PDF'] %}
-                    <a href="{{ url_for('mes_bp.upcoming_module', module_key='reportes') }}" data-wait-for-production-saves>{{ label }}</a>
-                    {% endfor %}
-                </div>
-            </details>
         </div>
     </div>
 

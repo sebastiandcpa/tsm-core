@@ -870,6 +870,8 @@ def update_supply_state(component_id):
 @mes_bp.get('/mes/modulo/<string:module_key>')
 @login_required
 def upcoming_module(module_key):
+    if module_key == 'reportes':
+        return redirect(url_for('mes_bp.reportes'))
     module = COMING_MODULES.get(module_key)
     if module is None:
         return redirect(url_for('mes_bp.dashboard'))
@@ -878,4 +880,20 @@ def upcoming_module(module_key):
         module_key=module_key,
         module=module,
         active_module=module_key,
+    )
+
+
+@mes_bp.get('/mes/reportes')
+@login_required
+@permission_required('reports.view')
+def reportes():
+    work_orders = (
+        CatalogoOT.query.filter_by(archivado=False)
+        .order_by(CatalogoOT.item.desc())
+        .all()
+    )
+    return render_template(
+        'reportes.html',
+        work_orders=work_orders,
+        active_module='reportes',
     )

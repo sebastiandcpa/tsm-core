@@ -1079,16 +1079,6 @@ body.production-detail-open { overflow: hidden !important; }
 .production-v3-operation-flow .production-v3-flow { max-width: 720px; padding: 9px 12px 8px; }
 .production-v3-operation-alerts .production-v3-alerts { padding: 7px 9px 8px; }
 
-.production-report-menu { position: relative; }
-.production-report-menu > summary { display: flex; min-width: 102px; cursor: pointer; list-style: none; user-select: none; }
-.production-report-menu > summary::-webkit-details-marker { display: none; }
-.production-report-chevron { margin-left: 2px; font-size: 17px; transition: transform .16s ease; }
-.production-report-menu[open] .production-report-chevron { transform: rotate(180deg); }
-.production-report-menu-panel { position: absolute; z-index: 90; top: calc(100% + 6px); right: 0; display: grid; width: 205px; overflow: hidden; border: 1px solid #d6e0eb; border-radius: 8px; background: #fff; box-shadow: 0 12px 30px rgba(15, 23, 42, .14); }
-.production-report-menu-panel a { padding: 9px 12px; border-bottom: 1px solid #edf1f5; color: #34465f; font-size: 10px; font-weight: 750; text-decoration: none; }
-.production-report-menu-panel a:last-child { border-bottom: 0; }
-.production-report-menu-panel a:hover { background: #f5f8fc; color: #1557c5; }
-
 .production-v3-insights { display: flex; flex-direction: column; gap: 9px; }
 .production-v3-insight-card { overflow: hidden; border: 1px solid #dbe4ef; border-radius: 9px; background: #fff; }
 .production-v3-insight-card > header { display: flex; min-height: 40px; align-items: center; justify-content: space-between; gap: 8px; padding: 0 11px; border-bottom: 1px solid #e7ecf2; background: #fbfcfe; }
@@ -1144,6 +1134,4 @@ body.production-detail-open { overflow: hidden !important; }
     .production-v3-workspace { grid-template-columns: 1fr; }
     .production-v3-lot-list { max-height: none; flex-direction: row; overflow-x: auto; }
     .production-v3-lot-list .tab-item { width: 145px; }
-    .production-report-menu { flex: 1; }
-    .production-report-menu > summary { width: 100%; }
 }
