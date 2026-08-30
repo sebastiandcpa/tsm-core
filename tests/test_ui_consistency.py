@@ -125,7 +125,7 @@ def test_mes_navigation_is_text_only_and_dashboard_refreshes_without_layout_shif
     dashboard_script = read('static/js/mes_dashboard.js')
 
     assert 'material-symbols-rounded' not in navigation
-    assert '<span>Almacén</span>' in navigation
+    assert '<span class="sidebar-link-label">Almacén</span>' in navigation
     assert 'Kardex' not in navigation
     assert 'mes-nav-refresh' not in navigation
     assert '>Administración</span>' not in navigation

@@ -66,29 +66,42 @@
         {% endif %}
 
         {% if can_view_production %}
-        <a class="sidebar-link {{ 'is-active' if selected == 'produccion' else '' }}"
-           href="{% if ot is defined and ot %}{{ url_for('gestion_ot_bp.produccion', id=ot.item) }}{% else %}{{ url_for('gestion_ot_bp.catalogo_ot') }}{% endif %}"
-           data-sidebar-tooltip="Producción">
-            <i class="bi bi-gear-wide-connected sidebar-link-icon" aria-hidden="true"></i>
-            <span class="sidebar-link-label">Producción</span>
-        </a>
-        {% endif %}
-
-        {% if can_view_tracking %}
-        <a class="sidebar-link {{ 'is-active' if selected == 'seguimiento' else '' }}"
-           href="{% if ot is defined and ot %}{{ url_for('gestion_ot_bp.seguimiento', ot_code=ot.ot) }}{% else %}{{ url_for('gestion_ot_bp.catalogo_ot') }}{% endif %}"
-           data-sidebar-tooltip="Seguimiento">
-            <i class="bi bi-activity sidebar-link-icon" aria-hidden="true"></i>
-            <span class="sidebar-link-label">Seguimiento</span>
-        </a>
+        {% set production_group_open = selected in ['produccion', 'seguimiento'] %}
+        <div class="sidebar-group {{ 'is-open' if production_group_open else '' }}" data-sidebar-group="production">
+            <button class="sidebar-link sidebar-group-toggle {{ 'is-active' if production_group_open else '' }}"
+                    type="button" aria-expanded="{{ 'true' if production_group_open else 'false' }}"
+                    data-sidebar-tooltip="Producción">
+                <i class="bi bi-gear-wide-connected sidebar-link-icon" aria-hidden="true"></i>
+                <span class="sidebar-link-label">Producción</span>
+                <i class="bi bi-chevron-right sidebar-group-chevron" aria-hidden="true"></i>
+            </button>
+            <div class="sidebar-group-items">
+                <a class="sidebar-group-link {{ 'is-active' if selected == 'produccion' else '' }}"
+                   href="{% if ot is defined and ot %}{{ url_for('gestion_ot_bp.produccion', id=ot.item) }}{% else %}{{ url_for('gestion_ot_bp.catalogo_ot') }}{% endif %}">Panel</a>
+                {% if can_view_tracking %}
+                <a class="sidebar-group-link {{ 'is-active' if selected == 'seguimiento' else '' }}"
+                   href="{% if ot is defined and ot %}{{ url_for('gestion_ot_bp.seguimiento', ot_code=ot.ot) }}{% else %}{{ url_for('gestion_ot_bp.catalogo_ot') }}{% endif %}">Seguimiento</a>
+                {% endif %}
+            </div>
+        </div>
         {% endif %}
 
         {% if can_view_warehouse %}
-        <a class="sidebar-link {{ 'is-active' if selected == 'almacen' else '' }}"
-           href="{{ url_for('mes_bp.almacen') }}" data-sidebar-tooltip="Almacén">
-            <i class="bi bi-box-seam sidebar-link-icon" aria-hidden="true"></i>
-            <span class="sidebar-link-label"><span>Almacén</span></span>
-        </a>
+        {% set warehouse_group_open = selected == 'almacen' %}
+        <div class="sidebar-group {{ 'is-open' if warehouse_group_open else '' }}" data-sidebar-group="warehouse">
+            <button class="sidebar-link sidebar-group-toggle {{ 'is-active' if warehouse_group_open else '' }}"
+                    type="button" aria-expanded="{{ 'true' if warehouse_group_open else 'false' }}"
+                    data-sidebar-tooltip="Almacén">
+                <i class="bi bi-box-seam sidebar-link-icon" aria-hidden="true"></i>
+                <span class="sidebar-link-label">Almacén</span>
+                <i class="bi bi-chevron-right sidebar-group-chevron" aria-hidden="true"></i>
+            </button>
+            <div class="sidebar-group-items">
+                <a class="sidebar-group-link" href="{{ url_for('mes_bp.almacen') }}">Panel</a>
+                <a class="sidebar-group-link {{ 'is-active' if selected == 'almacen' and selected_work_order is defined and selected_work_order else '' }}"
+                   href="{% if selected_work_order is defined and selected_work_order %}{{ url_for('mes_bp.almacen', ot=selected_work_order.item) }}#warehouse-summary{% else %}{{ url_for('mes_bp.almacen') }}{% endif %}">Seguimiento</a>
+            </div>
+        </div>
         {% endif %}
 
         {% if can_view_planning or can_view_quality or can_view_logistics %}
@@ -137,7 +150,7 @@
 
         {% if can_view_reports %}
         <a class="sidebar-link {{ 'is-active' if selected == 'reportes' else '' }}"
-           href="{{ url_for('mes_bp.upcoming_module', module_key='reportes') }}"
+           href="{{ url_for('mes_bp.reportes') }}"
            data-sidebar-tooltip="Reportes">
             <i class="bi bi-bar-chart sidebar-link-icon" aria-hidden="true"></i>
             <span class="sidebar-link-label">Reportes</span>
