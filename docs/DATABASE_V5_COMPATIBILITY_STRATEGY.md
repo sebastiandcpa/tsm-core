@@ -36,10 +36,13 @@ compatibility layer. Alembic remains the only V5 schema authority.
 ## Implementation
 
 `utils/schema_capabilities.py` reads `alembic_version` once for the active
-engine and caches two explicit capabilities:
+engine and caches explicit capabilities:
 
 - `supports_v5_foundations` from `20260830_0020`;
 - `supports_v5_packing_list_revisions` from `20260830_0021`.
+- `supports_v5_production_route_versions` from `20260830_0023`;
+- `supports_v5_production_execution` from `20260830_0024`;
+- `supports_v5_production_backfill` from `20260830_0025`.
 
 It does not inspect columns per request and does not use `ProgrammingError` as
 control flow.
@@ -49,6 +52,16 @@ SQLAlchemy tables (`CatalogoOTV5`, `PackingListV5`,
 `ImportacionPackingListV5` and `ComponenteOTV5`). The established mappers keep
 only V4 properties. Legacy entity reads, inserts and updates therefore do not
 emit V5 column names, including in PostgreSQL `RETURNING` clauses.
+
+V5.4–V5.6 extend the same narrow pattern with `ProcesoProduccionV5`,
+`AvanceElementoProcesoV5` and `AsignacionPersonalProcesoV5`. The legacy
+mappers still do not select `cuenta_avance_fisico`, route-version links,
+execution state or assignment lifecycle columns on a V4 database. New V5-only
+tables are registered normally because legacy controllers never query them.
+
+`utils/production_progress.py` remains the only aggregate-progress formula.
+It reads frozen route-version weights only when the cached V5.4 capability is
+available; otherwise it retains the V4 `ruta_procesos` and JSON fallback.
 
 Serialization loads the corresponding V5 view only when the cached Alembic
 capability says the active schema supports it. Packing List archive and import
@@ -80,6 +93,8 @@ The integration test refuses every target except
 This fallback can be removed only after:
 
 - every supported deployment has migrated to at least V5.3;
+- route-version and execution dual reads have completed their observation
+  period through V5.6;
 - reconciliation has approved lifecycle mappings;
 - legacy read/write paths have been replaced by the authorized V5 services;
 - compatibility metrics show no V4 connection;
