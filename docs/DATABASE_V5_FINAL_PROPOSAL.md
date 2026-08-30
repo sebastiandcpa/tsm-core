@@ -1,5 +1,10 @@
 # TSM Core Database V5 — propuesta final reconciliada
 
+**STATUS: DESIGN FREEZE — READY FOR IMPLEMENTATION**
+
+**DO NOT EXECUTE DIRECTLY.** La transición se implementará exclusivamente con
+migraciones Alembic aprobadas y ensayadas sobre una copia V4.
+
 > **Firma funcional propuesta:** este documento + `TSM_CORE_OPERATING_MODEL.md`.
 > Sigue siendo diseño. No autoriza migraciones, ORM, ejecución SQL ni PostgreSQL.
 
@@ -27,7 +32,8 @@
 
 ## 2. Convenciones
 
-- PostgreSQL 15+, PK `bigint`, fechas operativas `timestamptz` UTC.
+- PostgreSQL 15+, PK/FK `integer` coherentes con el esquema actual y fechas
+  operativas `timestamptz` UTC. No se autoriza una conversión masiva a `bigint`.
 - Estados críticos: `varchar + CHECK` durante V5; no enums PostgreSQL difíciles de migrar.
 - JSONB solo para metadata, payload de candidato/evento y configuración; no para
   relaciones o estado principal.
@@ -159,9 +165,16 @@ Estos diagramas son deliberadamente separados. No existe una tabla transversal
 
 ### 5.1 OT
 
-`catalogo_ot.estado_operacional` usa el lifecycle aprobado. `cancelada` no es
+`catalogo_ot.estado_operacional` usa el lifecycle aprobado. `fecha_termino`
+permite `NULL`: una OT puede no conocer todavía su término en BORRADOR,
+PREPARACION o EN_EJECUCION. El check de periodo solo se evalúa cuando existe.
+No se añaden todavía otras fechas planificadas/reales.
+
+`cancelada` no es
 boolean: `CANCELADA` es terminal y exige motivo/actor/fecha. `archivado` sigue
-separado. Los bloqueos activos viven en `bloqueos_ot`; se admiten varios
+separado. Se conserva `cancelada_por_id` y también
+`cancelada_por_nombre` como snapshot obligatorio para que la atribución no se
+pierda si la cuenta se elimina o desactiva. Los bloqueos activos viven en `bloqueos_ot`; se admiten varios
 históricos y, por defecto, uno activo por alcance/motivo funcional.
 
 Mapeo V4 provisional:
@@ -184,11 +197,20 @@ packing_lists (contenedor y concurrencia)
 - `packing_lists.version` permanece como optimistic lock.
 - la revisión usa `numero_revision` único por PL;
 - solo una revisión `ACTIVA` por PL (índice parcial);
+- `origen_revision` es `IMPORTACION`, `MIGRACION` o `MANUAL`;
+- `IMPORTACION` exige `importacion_id`; `MIGRACION` y `MANUAL` permiten NULL;
+- no se crean importaciones ficticias durante el backfill;
 - una importación `CONFIRMADA` referencia exactamente una revisión;
 - el payload candidato puede almacenarse temporalmente en JSONB para confirmar
   atómicamente sin una segunda carga;
 - reimportar crea revisión N+1 y marca N como `SUPERADA`; nunca borra N;
 - filas históricas no se actualizan. Corrección = nueva revisión.
+
+Cada línea usa `linea_numero`, una secuencia técnica única dentro de la
+revisión. `fila_origen` es nullable y conserva la fila Excel solo cuando se
+conoce; `clave_origen` es opcional para identificadores externos. Un snapshot
+de migración asigna `linea_numero` de forma determinista (orden actual + PK),
+pero nunca inventa `fila_origen`.
 
 ### 5.3 Línea técnica vs ejecución
 
@@ -197,10 +219,13 @@ pesos, material y clasificación. `componentes_ot` contiene únicamente la
 identidad de ejecución de una línea `FABRICACION`, su ruta publicada y estado
 administrativo de ejecución. Tiene `revision_item_id UNIQUE`.
 
-PERNERIA y SUMINISTRO gestionable no crean un componente productivo: crean un
-ítem de requerimiento que referencia la misma línea técnica. `OTRO` queda en
-revisión. Esta separación elimina `estado_suministro`, `operario`, `tipo` y la
-ficha duplicada del componente después del corte legacy.
+Solo `PERNERIA` y `SUMINISTRO` pueden declarar
+`gestionable_almacen=true`; cuando lo hacen, pueden originar un ítem de
+requerimiento que referencia la misma línea técnica. `FABRICACION` crea
+ejecución productiva y nunca requerimiento Warehouse. `OTRO` exige revisión.
+PERNERIA/SUMINISTRO no crean componentes productivos. Esta separación elimina
+`estado_suministro`, `operario`, `tipo` y la ficha duplicada del componente
+después del corte legacy.
 
 ### 5.4 Lote
 
@@ -218,6 +243,12 @@ entonces deberá usar asignaciones cuantitativas, no copiar componentes.
   COMPLETADO/OMITIDO`) y fechas agregadas.
 - el servicio canónico calcula avance por pesos de paso y kg válidos; Despacho
   externo no entra al avance físico.
+
+La publicación de una ruta es una operación de service transaccional. Antes de
+publicar valida orden continuo/válido, ausencia de procesos duplicados, pesos
+no negativos y configuración compatible. Los pasos que
+`cuenta_avance_fisico=true` deben sumar exactamente 100%; esta regla cross-row
+no se implementa como CHECK SQL.
 
 ### 5.6 Asignación, sesión y evento
 
@@ -252,7 +283,9 @@ y lo entregado a Producción.
 
 - `requerimientos_almacen`: OT + revisión PL, solicitante, prioridad, estado.
 - `requerimiento_almacen_items`: línea origen, cantidades requerida,
-  disponible y entregada, unidad, estado y excepción.
+  preparada y entregada, unidad, estado y excepción. `cantidad_preparada`
+  significa cantidad confirmada y separada para esa OT; no es existencia,
+  Kardex ni saldo general de Almacén.
 - `eventos_requerimiento_almacen`: cambio inmutable de gestión
   (`REQUESTED`, `PURCHASE_STARTED`, `PURCHASED`, `MARKED_UNAVAILABLE`,
   `PREPARED`, `CANCELLED_BALANCE`, `MIGRATION_SNAPSHOT`).
@@ -270,6 +303,11 @@ entrega confirmada es inmutable; corrección = anulación controlada + nueva
 entrega. `NO_COMPRADO` exige motivo y no cuenta como atendido. La reimportación
 reconcilia saldo: nunca borra una entrega confirmada.
 
+Una entrega `CONFIRMADA` exige `fecha_entrega` y `recibido_por_nombre`.
+`recibido_por_personal_id` se completa solo con coincidencia inequívoca.
+Observación y archivo/foto son opcionales; una fotografía nunca bloquea la
+entrega.
+
 ### 6.3 Avance Warehouse
 
 El cumplimiento final se deriva de cantidad entregada / cantidad requerida
@@ -280,7 +318,8 @@ de interfaz durante transición, pero no son stock ni una columna persistida.
 
 `system_installation` es singleton y almacena nombre de organización,
 timezone, locale y branding/configuración. No se propaga `organization_id`:
-V5 es single-installation. `system_modules` cataloga `core`, `warehouse`,
+V5 es single-installation. `system_modules.installation_id` referencia
+explícitamente ese singleton, alineando SQL y ERD. `system_modules` cataloga `core`, `warehouse`,
 `documents`, `messages`, `notifications`, `reports`, `planning`, `quality` y
 `logistics`; CORE siempre habilitado. Comercial no se siembra.
 
@@ -317,15 +356,25 @@ posee sus hechos estructurados. La auditoría puede observarlos sin reemplazarlo
 Google Drive comienza como `storage_provider='google_drive'`; migrar metadata
 no mueve ni valida automáticamente el objeto físico.
 
+### Retención inicial V5
+
+- eventos de Producción, eventos de requerimiento y auditoría: indefinida;
+- mensajes: soft delete, conservando el registro;
+- archivos: conservar metadata mientras exista la OT;
+- notificaciones: sin purga automática.
+
+V5 no implementa jobs de purga. Cualquier política posterior requiere una
+decisión de producto y migración separada.
+
 ## 9. Especificación de tablas nuevas
 
 | Tabla | Por qué/owner | Cardinalidad y FK | Constraints/índices | Lifecycle/problema |
 |---|---|---|---|---|
 | `system_installation` | configuración CORE | singleton | `id=1` | elimina branding hardcodeado sin multi-tenant |
-| `system_modules` | enablement CORE | N por instalación | PK clave, categoría/enablement | módulo + permiso |
+| `system_modules` | enablement CORE | N por instalación; FK al singleton | PK instalación+clave, categoría/enablement | módulo + permiso |
 | `bloqueos_ot` | órdenes | N por OT; actor/resolvedor | índice activo por OT | bloqueo ortogonal y resoluble |
-| `packing_list_revisions` | PL | N por PL; importación | unique PL+número; una activa | historia de reimportación |
-| `packing_list_revision_items` | PL | N por revisión | unique revisión+fila; categoría | snapshot técnico inmutable |
+| `packing_list_revisions` | PL | N por PL; importación opcional según origen | unique PL+número; una activa; origen/importación coherentes | historia de reimportación y snapshot V4 |
+| `packing_list_revision_items` | PL | N por revisión | unique revisión+línea técnica; fila origen nullable | snapshot técnico sin datos inventados |
 | `ruta_versiones` | Producción | N por ruta | unique ruta+número; una actual | configuración histórica |
 | `ruta_version_procesos` | Producción | N por versión | unique proceso y orden | paso inmutable |
 | `sesiones_personal_proceso` | Producción | N por asignación | periodo válido; índice inicio | acredita trabajo real |
@@ -379,7 +428,8 @@ Partiendo de `20260828_0019`, y solo tras autorización:
 
 1. **V5.1 foundations:** instalación, módulos, lifecycle OT, bloqueos y auditoría.
 2. **V5.2 packing list revisions:** revisiones, líneas e importaciones candidatas.
-3. **V5.3 revision backfill:** revisión snapshot por PL actual, líneas y vínculos; informe.
+3. **V5.3 revision backfill:** revisión `MIGRACION` por PL actual, líneas con
+   secuencia técnica y `fila_origen` solo si existe; informe.
 4. **V5.4 production route versions:** versiones/pasos y asociación de componentes.
 5. **V5.5 production execution:** avance por paso, asignación, sesión, evento e incidencia.
 6. **V5.6 production backfill:** `*_real`, rutas, operarios y discrepancias sin inventar horas.
@@ -407,6 +457,16 @@ Partiendo de `20260828_0019`, y solo tras autorización:
 Cada backfill será idempotente, medible, reiniciable y acompañado por conteos,
 huérfanos, hashes/IDs origen y diferencias antes/después.
 
+### Ensayo obligatorio V4 → V5
+
+Antes de tocar la BD real se restaurará una copia V4 aislada, se generará y
+verificará un backup, se ejecutará la secuencia V5 completa, luego backfills,
+reconciliación y tests. El resultado será un reporte sin datos sensibles que
+compare OTs, Packing Lists, componentes, avance, usuarios, roles, personal,
+Warehouse legacy, documentos y bitácora. Por cada grupo mostrará conteos
+antes/después, huérfanos, filas omitidas, ambigüedades y discrepancias. Un
+ensayo con discrepancias no explicadas bloquea la migración real.
+
 ## 14. Criterios de aceptación antes de implementar
 
 1. lifecycle y mapeo V4 aprobados;
@@ -415,8 +475,8 @@ huérfanos, hashes/IDs origen y diferencias antes/después.
 4. tratamiento de SUMINISTRO gestionable definido;
 5. receptor/evidencia mínima de entrega definida;
 6. permisos efectivos esperados por rol aprobados;
-7. política de retención de eventos/mensajes/archivos definida;
-8. ensayo de migración con copia y reporte de reconciliación diseñado.
+7. ensayo de migración ejecutado sin discrepancias no explicadas;
+8. backup y restauración verificados.
 
 Hasta entonces, `docs/tsm_core_database_v5_final_proposed.sql` es referencia de
 estructura para revisión humana y **NO DEBE EJECUTARSE**.
