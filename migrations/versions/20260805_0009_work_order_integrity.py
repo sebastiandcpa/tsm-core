@@ -18,10 +18,46 @@ DEFAULT_WEIGHTS = '{"hab":12,"arm":24,"sol":28,"lim":12,"lib":6,"gal":6,"are":6,
 DEFAULT_ACTIVE = '{"hab":true,"arm":true,"sol":true,"lim":true,"lib":true,"gal":true,"are":false,"pin":false,"des":true}'
 
 
+def _json_default(pairs):
+    """Build JSON without exposing ``:value`` tokens to SQLAlchemy binds."""
+    arguments = ", ".join(
+        f"'{key}', {str(value).lower() if isinstance(value, bool) else value}"
+        for key, value in pairs
+    )
+    return sa.text(f"json_build_object({arguments})")
+
+
 def upgrade():
     op.add_column('catalogo_ot', sa.Column('version', sa.Integer(), server_default='1', nullable=False))
-    op.add_column('catalogo_ot', sa.Column('process_weights', sa.JSON(), server_default=sa.text(f"'{DEFAULT_WEIGHTS}'::json"), nullable=False))
-    op.add_column('catalogo_ot', sa.Column('active_processes', sa.JSON(), server_default=sa.text(f"'{DEFAULT_ACTIVE}'::json"), nullable=False))
+    op.add_column(
+        'catalogo_ot',
+        sa.Column(
+            'process_weights',
+            sa.JSON(),
+            server_default=_json_default(
+                (
+                    ('hab', 12), ('arm', 24), ('sol', 28), ('lim', 12),
+                    ('lib', 6), ('gal', 6), ('are', 6), ('pin', 6), ('des', 0),
+                )
+            ),
+            nullable=False,
+        ),
+    )
+    op.add_column(
+        'catalogo_ot',
+        sa.Column(
+            'active_processes',
+            sa.JSON(),
+            server_default=_json_default(
+                (
+                    ('hab', True), ('arm', True), ('sol', True), ('lim', True),
+                    ('lib', True), ('gal', True), ('are', False), ('pin', False),
+                    ('des', True),
+                )
+            ),
+            nullable=False,
+        ),
+    )
     op.add_column('catalogo_ot', sa.Column('archivado', sa.Boolean(), server_default=sa.text('false'), nullable=False))
     op.add_column('catalogo_ot', sa.Column('fecha_archivado', sa.DateTime(), nullable=True))
     op.add_column('catalogo_ot', sa.Column('archivado_por_id', sa.Integer(), nullable=True))
