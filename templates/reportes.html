@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "components/icons.html" import lucide_icon with context %}
 {% block title %}Reportes{% endblock %}
 {% block page_title %}Reportes{% endblock %}
 
@@ -19,7 +20,7 @@
                 <p>{{ ot.descripcion or 'Sin descripción' }}</p>
                 {% if current_user.has_permission('reports.generate') %}
                 <a class="tsm-button tsm-button-secondary" href="{{ url_for('reporte_bp.seleccionar_fotos_reporte', ot_id=ot.item) }}">
-                    <i class="bi bi-file-earmark-bar-graph" aria-hidden="true"></i>Reporte fotográfico
+                    {{ lucide_icon('chart-no-axes-combined') }}Reporte fotográfico
                 </a>
                 {% else %}
                 <span class="reports-readonly">Solo consulta</span>

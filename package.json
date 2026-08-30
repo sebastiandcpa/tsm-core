@@ -2,9 +2,11 @@
   "name": "tsm-core",
   "private": true,
   "scripts": {
-    "build:css": "tailwindcss -c tailwind.config.js -i ./assets/tailwind.css -o ./static/css/tailwind.generated.css --minify"
+    "build:css": "tailwindcss -c tailwind.config.js -i ./assets/tailwind.css -o ./static/css/tailwind.generated.css --minify",
+    "build:icons": "node scripts/build-lucide-sprite.mjs"
   },
   "devDependencies": {
+    "lucide-static": "1.35.0",
     "tailwindcss": "3.4.17"
   }
 }

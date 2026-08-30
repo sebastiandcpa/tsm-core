@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "components/work_order_actions.html" import warehouse_actions with context %}
+{% from "components/icons.html" import lucide_icon with context %}
 {% block title %}Almacén{% endblock %}
 {% block page_title %}Almacén{% endblock %}
 
@@ -8,19 +9,19 @@
     {% if selected_work_order %}
     <div class="warehouse-v3-toolbar">
         <a class="tsm-button tsm-button-secondary" href="{{ url_for('mes_bp.almacen') }}">
-            <i class="bi bi-arrow-left" aria-hidden="true"></i>
+            {{ lucide_icon('arrow-left') }}
             Volver a órdenes
         </a>
         <div class="warehouse-v3-toolbar-actions">
             {% if current_user.has_permission('messages.view') %}
             <button id="warehouse-chat-trigger" class="tsm-button tsm-button-secondary" type="button" aria-controls="warehouse-chat-drawer" aria-expanded="false">
-                <i class="bi bi-chat-left-text" aria-hidden="true"></i>
+                {{ lucide_icon('message-square-text') }}
                 Mensajes
             </button>
             {% endif %}
             {% if current_user.has_permission('production.view') or current_user.has_permission('production.edit') %}
             <a class="tsm-button tsm-button-primary" href="{{ url_for('gestion_ot_bp.produccion', id=selected_work_order.item) }}">
-                <i class="bi bi-gear-wide-connected" aria-hidden="true"></i>
+                {{ lucide_icon('factory') }}
                 Abrir producción
             </a>
             {% endif %}
@@ -86,7 +87,7 @@
             </div>
             <div class="warehouse-detail-tools">
                 <label class="warehouse-order-search" for="warehouse-supply-search">
-                    <i class="bi bi-search" aria-hidden="true"></i>
+                {{ lucide_icon('search') }}
                     <input id="warehouse-supply-search" type="search" autocomplete="off" placeholder="Buscar código o descripción">
                 </label>
                 <form method="get" class="warehouse-state-filter">
@@ -146,7 +147,7 @@
             </div>
             <div class="warehouse-catalog-tools">
                 <label class="warehouse-order-search" for="warehouse-order-search">
-                    <i class="bi bi-search" aria-hidden="true"></i>
+                    {{ lucide_icon('search') }}
                     <input id="warehouse-order-search" type="search" autocomplete="off" placeholder="Buscar por OT, cliente o estructura">
                 </label>
                 <label class="warehouse-state-filter warehouse-catalog-filter" for="warehouse-order-status-filter">
@@ -157,7 +158,7 @@
                         <option value="completed">Terminadas</option>
                         <option value="pending">Pendientes</option>
                     </select>
-                    <i class="bi bi-chevron-down" aria-hidden="true"></i>
+                {{ lucide_icon('chevron-down') }}
                 </label>
                 <span class="warehouse-result-count"><span id="warehouse-order-count">{{ warehouse_orders|length }}</span> órdenes</span>
             </div>
@@ -221,7 +222,7 @@
                 <h2 id="warehouse-chat-title">Mensajes</h2>
                 <p>{{ selected_work_order.ot }} · compartido con Producción</p>
             </div>
-            <button id="warehouse-chat-close" type="button" aria-label="Cerrar mensajes"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+            <button id="warehouse-chat-close" type="button" aria-label="Cerrar mensajes">{{ lucide_icon('x') }}</button>
         </header>
         <div id="warehouse-chat-history" class="warehouse-chat-history" role="log" aria-live="polite">
             <p class="warehouse-chat-loading">Cargando mensajes…</p>
