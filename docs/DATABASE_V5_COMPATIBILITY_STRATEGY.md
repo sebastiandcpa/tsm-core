@@ -1,0 +1,88 @@
+# Database V5 — V4/V5.3 Compatibility Strategy
+
+## Problem
+
+During the additive migration window, application code can be newer than the
+database selected by `DATABASE_URL`. A normal SQLAlchemy entity query selects
+every non-deferred mapped column. Therefore, adding these attributes directly
+to the legacy mappers made a V4 read fail before any V5 behavior was used:
+
+- `CatalogoOT`: `estado_operacional`, cancellation reason, actor snapshot and
+  cancellation timestamp;
+- `PackingList`: V5 lifecycle `estado`;
+- `ImportacionPackingList`: candidate status and resolution metadata;
+- `ComponenteOT`: `revision_item_id`.
+
+The new V5-only tables do not affect legacy reads by themselves because their
+relationships are lazy and no V4 controller queries them automatically.
+
+## Transition contract
+
+```text
+V4 code/schema                     V5.3 code/schema
+       │                                  │
+       ├── legacy reads/writes            ├── legacy fields remain available
+       ├── estado is authoritative        ├── V5 fields and revision reads work
+       └── no V5 SQL emitted              └── estado_operacional may remain NULL
+                         │
+                         ▼
+               one application codebase
+               + cached schema capability
+```
+
+The normal application database is never upgraded or repaired by this
+compatibility layer. Alembic remains the only V5 schema authority.
+
+## Implementation
+
+`utils/schema_capabilities.py` reads `alembic_version` once for the active
+engine and caches two explicit capabilities:
+
+- `supports_v5_foundations` from `20260830_0020`;
+- `supports_v5_packing_list_revisions` from `20260830_0021`.
+
+It does not inspect columns per request and does not use `ProgrammingError` as
+control flow.
+
+Columns introduced by V5.1–V5.3 live in explicit V5 view mappers over the same
+SQLAlchemy tables (`CatalogoOTV5`, `PackingListV5`,
+`ImportacionPackingListV5` and `ComponenteOTV5`). The established mappers keep
+only V4 properties. Legacy entity reads, inserts and updates therefore do not
+emit V5 column names, including in PostgreSQL `RETURNING` clauses.
+
+Serialization loads the corresponding V5 view only when the cached Alembic
+capability says the active schema supports it. Packing List archive and import
+flows use the same capability before updating V5 status through those view
+mappers. No controller or application was duplicated.
+
+## State semantics
+
+On V4, `catalogo_ot.estado` remains the available source. On V5.1+, the legacy
+state remains present while `estado_operacional` may legitimately be `NULL`.
+The compatibility layer never derives one from the other and therefore does
+not invent mappings for ambiguous lifecycle values.
+
+## Verification
+
+The transition is covered at three levels:
+
+1. compiled ORM selects prove V5 columns are absent from legacy entity reads;
+2. capability and serialization tests prove the correct V4/V5 branch;
+3. an opt-in PostgreSQL integration test runs Dashboard summary, Dashboard
+   operations and Catalog, plus rolled-back legacy inserts, against the
+   isolated restored V4 database with automatic schema repair disabled.
+
+The integration test refuses every target except
+`localhost/tsm_core_v5_restore_test`.
+
+## Removal criteria
+
+This fallback can be removed only after:
+
+- every supported deployment has migrated to at least V5.3;
+- reconciliation has approved lifecycle mappings;
+- legacy read/write paths have been replaced by the authorized V5 services;
+- compatibility metrics show no V4 connection;
+- the later contract/cleanup migration is separately approved.
+
+Removal must not happen as part of V5.4 merely because route versioning begins.
