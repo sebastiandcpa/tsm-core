@@ -3,9 +3,12 @@ from sqlalchemy import select, text
 from db_config import db
 from models.catalogo_ot import CatalogoOT
 from models.produccion import (
+    AsignacionPersonalProceso,
+    AvanceElementoProceso,
     ComponenteOT,
     ImportacionPackingList,
     PackingList,
+    ProcesoProduccion,
 )
 from utils.schema_capabilities import (
     get_schema_capabilities,
@@ -24,6 +27,11 @@ def test_legacy_entity_reads_defer_columns_that_do_not_exist_in_v4(app):
             PackingList: _compiled_select(PackingList),
             ImportacionPackingList: _compiled_select(ImportacionPackingList),
             ComponenteOT: _compiled_select(ComponenteOT),
+            ProcesoProduccion: _compiled_select(ProcesoProduccion),
+            AvanceElementoProceso: _compiled_select(AvanceElementoProceso),
+            AsignacionPersonalProceso: _compiled_select(
+                AsignacionPersonalProceso
+            ),
         }
         for column in (
             'estado_operacional', 'motivo_cancelacion', 'cancelada_por_id',
@@ -43,6 +51,24 @@ def test_legacy_entity_reads_defer_columns_that_do_not_exist_in_v4(app):
             'componentes_ot.revision_item_id'
             not in statements[ComponenteOT]
         )
+        assert 'componentes_ot.ruta_version_id' not in statements[ComponenteOT]
+        assert (
+            'procesos_produccion.cuenta_avance_fisico'
+            not in statements[ProcesoProduccion]
+        )
+        assert (
+            'avance_elemento_proceso.ruta_version_proceso_id'
+            not in statements[AvanceElementoProceso]
+        )
+        assert (
+            'avance_elemento_proceso.estado'
+            not in statements[AvanceElementoProceso]
+        )
+        for column in ('rol_trabajo', 'estado', 'vigente_desde', 'vigente_hasta'):
+            assert (
+                f'asignaciones_personal_proceso.{column}'
+                not in statements[AsignacionPersonalProceso]
+            )
 
 
 def test_v4_serialization_uses_legacy_fields_without_loading_v5(app):
@@ -50,6 +76,9 @@ def test_v4_serialization_uses_legacy_fields_without_loading_v5(app):
         capabilities = get_schema_capabilities()
         assert capabilities.supports_v5_foundations is False
         assert capabilities.supports_v5_packing_list_revisions is False
+        assert capabilities.supports_v5_production_route_versions is False
+        assert capabilities.supports_v5_production_execution is False
+        assert capabilities.supports_v5_production_backfill is False
 
         work_order = CatalogoOT.query.filter_by(ot='2026-TEST').one()
         packing_list = PackingList.query.filter_by(nombre='PL DE PRUEBA').one()
@@ -69,15 +98,18 @@ def test_capabilities_are_derived_from_alembic_revision_once(app):
             '(version_num VARCHAR(32) NOT NULL PRIMARY KEY)'
         ))
         db.session.execute(text(
-            "INSERT INTO alembic_version VALUES ('20260830_0022')"
+            "INSERT INTO alembic_version VALUES ('20260830_0025')"
         ))
         db.session.commit()
         reset_schema_capabilities()
         try:
             capabilities = get_schema_capabilities()
-            assert capabilities.alembic_revision == '20260830_0022'
+            assert capabilities.alembic_revision == '20260830_0025'
             assert capabilities.supports_v5_foundations is True
             assert capabilities.supports_v5_packing_list_revisions is True
+            assert capabilities.supports_v5_production_route_versions is True
+            assert capabilities.supports_v5_production_execution is True
+            assert capabilities.supports_v5_production_backfill is True
             assert get_schema_capabilities() is capabilities
         finally:
             db.session.execute(text('DROP TABLE alembic_version'))
