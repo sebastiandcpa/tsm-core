@@ -34,6 +34,10 @@ class PackingList(db.Model):
             'version >= 1',
             name='ck_packing_lists_version_positive',
         ),
+        db.CheckConstraint(
+            "estado IN ('BORRADOR','ACTIVO','ARCHIVADO')",
+            name='ck_packing_lists_estado_v5',
+        ),
         db.Index('ix_packing_lists_ot_orden', 'ot_id', 'orden'),
         db.Index('ix_packing_lists_archivado', 'archivado'),
     )
@@ -57,6 +61,10 @@ class PackingList(db.Model):
         nullable=False,
         default=1,
         server_default='1',
+    )
+    # V5 expand: ``archivado`` sigue siendo la lectura legacy temporal.
+    estado = db.Column(
+        db.String(15), nullable=False, default='ACTIVO', server_default='BORRADOR'
     )
     archivado = db.Column(
         db.Boolean,
@@ -91,6 +99,12 @@ class PackingList(db.Model):
         cascade='all, delete-orphan',
         passive_deletes=True,
     )
+    revisiones = db.relationship(
+        'PackingListRevision',
+        back_populates='packing_list',
+        lazy=True,
+        cascade='save-update, merge',
+    )
 
     def incrementar_version(self):
         """Marca la lista como modificada para detectar importaciones obsoletas."""
@@ -106,6 +120,7 @@ class PackingList(db.Model):
             'orden': self.orden,
             'version': self.version,
             'archivado': self.archivado,
+            'estado_v5': self.estado,
             'fecha_inicio_real': (
                 self.fecha_inicio_real.isoformat()
                 if self.fecha_inicio_real
@@ -232,6 +247,12 @@ class ComponenteOT(db.Model):
         db.ForeignKey('importaciones_packing_list.id', ondelete='SET NULL'),
         nullable=True,
     )
+    revision_item_id = db.Column(
+        db.Integer,
+        db.ForeignKey('packing_list_revision_items.id', ondelete='RESTRICT'),
+        nullable=True,
+        unique=True,
+    )
 
     tipo = db.Column(db.String(20), nullable=False, default='fabricacion')
     estado_suministro = db.Column(
@@ -292,6 +313,7 @@ class ComponenteOT(db.Model):
             'peso_total_kg': _decimal_value(self.peso_total_kg),
             'fila_origen': self.fila_origen,
             'ruta_id': self.ruta_id,
+            'revision_item_id': self.revision_item_id,
             'ruta_codigo': self.ruta.codigo if self.ruta else None,
             'tipo': self.tipo,
             'estado_suministro': self.estado_suministro,
@@ -673,6 +695,15 @@ class ImportacionPackingList(db.Model):
             'pl_id',
             'fecha_creacion',
         ),
+        db.CheckConstraint(
+            "estado IN ('CANDIDATA','VALIDADA','RECHAZADA','CONFIRMADA','FALLIDA')",
+            name='ck_importaciones_packing_list_estado_v5',
+        ),
+        db.CheckConstraint(
+            "estado NOT IN ('RECHAZADA','CONFIRMADA','FALLIDA') "
+            "OR fecha_resolucion IS NOT NULL",
+            name='ck_importaciones_packing_list_resolucion_v5',
+        ),
     )
 
     id = db.Column(db.Integer, primary_key=True)
@@ -684,14 +715,151 @@ class ImportacionPackingList(db.Model):
     archivo = db.Column(db.String(255), nullable=True)
     hoja = db.Column(db.String(100), nullable=True)
     ot_detectada = db.Column(db.String(50), nullable=True)
+    site_detectado = db.Column(db.String(150), nullable=True)
+    estado = db.Column(
+        db.String(15), nullable=False, default='CONFIRMADA', server_default='CANDIDATA'
+    )
     cantidad_items = db.Column(db.Integer, nullable=False, default=0)
     advertencias = db.Column(db.JSON, nullable=False, default=list)
+    checksum = db.Column(db.String(128), nullable=True)
+    payload_normalizado = db.Column(db.JSON, nullable=True)
+    motivo_rechazo = db.Column(db.Text, nullable=True)
     creado_por_id = db.Column(
         db.Integer,
         db.ForeignKey('usuarios.id', ondelete='SET NULL'),
         nullable=True,
     )
     fecha_creacion = db.Column(db.DateTime, nullable=False, default=utc_now)
+    fecha_resolucion = db.Column(db.DateTime, nullable=True, default=utc_now)
+
+
+class PackingListRevision(db.Model):
+    __tablename__ = 'packing_list_revisions'
+    __table_args__ = (
+        db.UniqueConstraint(
+            'pl_id', 'numero_revision', name='uq_packing_list_revision_numero'
+        ),
+        db.CheckConstraint(
+            "origen_revision IN ('IMPORTACION','MIGRACION','MANUAL')",
+            name='ck_packing_list_revision_origen',
+        ),
+        db.CheckConstraint(
+            'numero_revision >= 1', name='ck_packing_list_revision_numero'
+        ),
+        db.CheckConstraint(
+            "estado IN ('ACTIVA','SUPERADA')",
+            name='ck_packing_list_revision_estado',
+        ),
+        db.CheckConstraint(
+            "(origen_revision = 'IMPORTACION' AND importacion_id IS NOT NULL) OR "
+            "origen_revision IN ('MIGRACION','MANUAL')",
+            name='ck_packing_list_revision_importacion',
+        ),
+        db.Index(
+            'uq_pl_revision_activa',
+            'pl_id',
+            unique=True,
+            sqlite_where=db.text("estado = 'ACTIVA'"),
+            postgresql_where=db.text("estado = 'ACTIVA'"),
+        ),
+        db.Index('ix_packing_list_revisions_pl_estado', 'pl_id', 'estado'),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    pl_id = db.Column(
+        db.Integer,
+        db.ForeignKey('packing_lists.id', ondelete='RESTRICT'),
+        nullable=False,
+    )
+    importacion_id = db.Column(
+        db.Integer,
+        db.ForeignKey('importaciones_packing_list.id', ondelete='RESTRICT'),
+        nullable=True,
+        unique=True,
+    )
+    origen_revision = db.Column(db.String(12), nullable=False)
+    numero_revision = db.Column(db.Integer, nullable=False)
+    estado = db.Column(db.String(12), nullable=False)
+    confirmada_por_id = db.Column(
+        db.Integer, db.ForeignKey('usuarios.id', ondelete='SET NULL')
+    )
+    confirmada_por_nombre = db.Column(db.String(160), nullable=True)
+    fecha_confirmacion = db.Column(db.DateTime, nullable=False, default=utc_now)
+    superada_por_revision_id = db.Column(
+        db.Integer,
+        db.ForeignKey('packing_list_revisions.id', ondelete='RESTRICT'),
+        nullable=True,
+    )
+    metadata_json = db.Column(db.JSON, nullable=False, default=dict)
+
+    packing_list = db.relationship('PackingList', back_populates='revisiones')
+    items = db.relationship(
+        'PackingListRevisionItem',
+        back_populates='revision',
+        lazy=True,
+        cascade='save-update, merge',
+    )
+
+
+class PackingListRevisionItem(db.Model):
+    __tablename__ = 'packing_list_revision_items'
+    __table_args__ = (
+        db.UniqueConstraint(
+            'revision_id', 'linea_numero', name='uq_revision_item_linea'
+        ),
+        db.UniqueConstraint(
+            'revision_id', 'clave_origen', name='uq_revision_item_clave_origen'
+        ),
+        db.CheckConstraint('linea_numero >= 1', name='ck_revision_item_linea'),
+        db.CheckConstraint(
+            'fila_origen IS NULL OR fila_origen >= 0',
+            name='ck_revision_item_fila_origen',
+        ),
+        db.CheckConstraint('cantidad >= 0', name='ck_revision_item_cantidad'),
+        db.CheckConstraint(
+            "categoria IN ('FABRICACION','PERNERIA','SUMINISTRO','OTRO')",
+            name='ck_revision_item_categoria',
+        ),
+        db.CheckConstraint(
+            "NOT gestionable_almacen OR categoria IN ('PERNERIA','SUMINISTRO')",
+            name='ck_revision_item_gestionable_almacen',
+        ),
+        db.Index('ix_revision_items_categoria', 'revision_id', 'categoria'),
+        db.Index('ix_revision_items_marca', 'marca'),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    revision_id = db.Column(
+        db.Integer,
+        db.ForeignKey('packing_list_revisions.id', ondelete='RESTRICT'),
+        nullable=False,
+    )
+    linea_numero = db.Column(db.Integer, nullable=False)
+    fila_origen = db.Column(db.Integer, nullable=True)
+    clave_origen = db.Column(db.String(160), nullable=True)
+    marca = db.Column(db.String(100), nullable=False)
+    cantidad = db.Column(db.Numeric(14, 3), nullable=False)
+    descripcion = db.Column(db.Text, nullable=True)
+    categoria = db.Column(db.String(20), nullable=False)
+    subcategoria = db.Column(db.String(80), nullable=True)
+    gestionable_almacen = db.Column(db.Boolean, nullable=False, default=False)
+    unidad = db.Column(db.String(20), nullable=False, default='UND')
+    ubicacion_referencia = db.Column(db.String(255), nullable=True)
+    perfil = db.Column(db.String(150), nullable=True)
+    material = db.Column(db.String(150), nullable=True)
+    longitud_mm = db.Column(db.Numeric(14, 3), nullable=True)
+    area_unitaria_m2 = db.Column(db.Numeric(14, 4), nullable=True)
+    area_total_m2 = db.Column(db.Numeric(14, 4), nullable=True)
+    peso_unitario_kg = db.Column(db.Numeric(14, 4), nullable=True)
+    peso_total_kg = db.Column(db.Numeric(14, 4), nullable=True)
+    metadata_json = db.Column(db.JSON, nullable=False, default=dict)
+
+    revision = db.relationship('PackingListRevision', back_populates='items')
+    componente = db.relationship(
+        'ComponenteOT',
+        backref='revision_item',
+        uselist=False,
+    )
 
 
 class AvanceElementoProceso(db.Model):

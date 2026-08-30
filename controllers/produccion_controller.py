@@ -1309,6 +1309,7 @@ def eliminar_pl(pl_id):
         ).scalar_one_or_none()
         packing_list.orden = int(max_order if max_order is not None else -1) + 1
         packing_list.archivado = True
+        packing_list.estado = 'ARCHIVADO'
         packing_list.fecha_archivado = utc_now()
         packing_list.archivado_por_id = current_user.id
         packing_list.incrementar_version()
@@ -1712,6 +1713,8 @@ def importar_excel():
             cantidad_items=len(validated_components),
             advertencias=import_metadata['advertencias'],
             creado_por_id=current_user.id,
+            estado='CONFIRMADA',
+            fecha_resolucion=utc_now(),
         )
         db.session.add(import_record)
         db.session.flush()
