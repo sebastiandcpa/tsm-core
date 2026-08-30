@@ -20,6 +20,7 @@ from models.produccion import (
     BitacoraOT,
     ComponenteOT,
     FotoSeguimiento,
+    ImportacionPackingList,
     PackingList,
 )
 from utils.production_metrics import (
@@ -36,6 +37,10 @@ from utils.production_schema import ensure_production_storage_schema
 from utils.tracking_schema import (
     TrackingSchemaError,
     ensure_tracking_storage_schema,
+)
+from utils.warehouse_progress import (
+    warehouse_progress_summary,
+    warehouse_work_order_state,
 )
 
 gestion_ot_bp = Blueprint('gestion_ot_bp', __name__, template_folder='../templates')
@@ -412,13 +417,55 @@ def _render_tracking_page(work_order):
 @login_required
 @permission_required('ot.view')
 def ver_ot(id):
-    """Semantic OT entry point; tracking remains the compatible renderer."""
+    """Resumen integral de una OT con enlaces a sus dominios operativos."""
     ot = db.session.get(CatalogoOT, id)
     if ot is None or ot.archivado:
         return "OT no encontrada", 404
-    return redirect(
-        url_for('gestion_ot_bp.seguimiento', ot_code=ot.ot),
-        code=302,
+
+    tracking = _build_tracking_summary(ot.item)
+    packing_lists = (
+        PackingList.query.filter_by(ot_id=ot.item, archivado=False)
+        .order_by(PackingList.orden.asc(), PackingList.id.asc())
+        .all()
+    )
+    packing_list_ids = [packing_list.id for packing_list in packing_lists]
+    supplies = []
+    if packing_list_ids:
+        supplies = (
+            ComponenteOT.query
+            .filter(
+                ComponenteOT.pl_id.in_(packing_list_ids),
+                db.func.upper(ComponenteOT.categoria) == 'PERNERIA',
+            )
+            .all()
+        )
+    warehouse = warehouse_progress_summary(supplies)
+    warehouse['state'] = warehouse_work_order_state(warehouse)
+
+    import_history = []
+    if packing_list_ids:
+        import_history = (
+            ImportacionPackingList.query
+            .filter(ImportacionPackingList.pl_id.in_(packing_list_ids))
+            .order_by(ImportacionPackingList.fecha_creacion.desc())
+            .limit(5)
+            .all()
+        )
+
+    activity = sorted(
+        [*tracking['audit_events'], *tracking['manual_messages']],
+        key=lambda row: str(row.get('fecha_iso') or row.get('fecha') or ''),
+        reverse=True,
+    )[:6]
+    return render_template(
+        'work_order_summary.html',
+        ot=ot,
+        tracking=tracking,
+        warehouse=warehouse,
+        packing_lists=packing_lists,
+        import_history=import_history,
+        activity=activity,
+        active_module='ordenes',
     )
 
 

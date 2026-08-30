@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% from "components/icons.html" import lucide_icon with context %}
+{% block title %}OT {{ ot.ot }}{% endblock %}
+{% block page_title %}Resumen de la orden{% endblock %}
+
+{% block content %}
+<div class="mes-page work-order-summary-page">
+    <div class="work-order-summary-toolbar">
+        <a class="tsm-button tsm-button-secondary" href="{{ url_for('gestion_ot_bp.catalogo_ot') }}">
+            {{ lucide_icon('arrow-left') }} Volver a órdenes
+        </a>
+        <div>
+            {% if current_user.has_permission('production.view') or current_user.has_permission('production.edit') %}
+            <a class="tsm-button tsm-button-secondary" href="{{ url_for('gestion_ot_bp.produccion', id=ot.item) }}">{{ lucide_icon('factory') }} Producción</a>
+            {% endif %}
+            {% if current_user.has_permission('warehouse.view') %}
+            <a class="tsm-button tsm-button-secondary" href="{{ url_for('mes_bp.almacen', ot=ot.item) }}">{{ lucide_icon('warehouse') }} Almacén</a>
+            {% endif %}
+            <a class="tsm-button tsm-button-primary" href="{{ url_for('gestion_ot_bp.seguimiento', ot_code=ot.ot) }}">{{ lucide_icon('activity') }} Seguimiento integral</a>
+        </div>
+    </div>
+
+    <section class="work-order-summary-context" aria-label="Orden seleccionada">
+        <div class="is-ot"><span>OT seleccionada</span><strong>{{ ot.ot }}</strong></div>
+        <div><span>Cliente</span><strong>{{ ot.cliente }}</strong></div>
+        <div class="is-description"><span>Estructura / descripción</span><strong>{{ ot.descripcion or 'Sin descripción' }}</strong></div>
+        <div><span>Inicio</span><strong>{{ ot.fecha_iniciado.strftime('%d/%m/%Y') if ot.fecha_iniciado else 'Sin fecha' }}</strong></div>
+        <div><span>Término</span><strong>{{ ot.fecha_termino.strftime('%d/%m/%Y') if ot.fecha_termino else 'Sin fecha' }}</strong></div>
+        <div><span>Estado</span><strong class="work-order-summary-state">{{ ot.estado }}</strong></div>
+    </section>
+
+    <section class="work-order-summary-kpis" aria-label="Resumen operativo">
+        {% for label, value, detail, tone in [
+            ('Avance producción', tracking.overall_progress ~ '%', '{:,.1f} de {:,.1f} kg'.format(tracking.advanced_weight_kg, tracking.total_weight_kg), 'blue'),
+            ('Avance almacén', warehouse.progress ~ '%', warehouse.state, 'green'),
+            ('Packing Lists', packing_lists|length, tracking.component_count ~ ' elementos de fabricación', 'slate'),
+            ('Pernería', warehouse.requirements, warehouse.in_progress ~ ' en gestión · ' ~ warehouse.available ~ ' disponible(s)', 'orange'),
+            ('Personal', tracking.personnel|length, tracking.lot_count ~ ' lote(s) registrado(s)', 'slate')
+        ] %}
+        <article class="work-order-summary-kpi is-{{ tone }}">
+            <span>{{ label }}</span><strong>{{ value }}</strong><small>{{ detail }}</small>
+        </article>
+        {% endfor %}
+    </section>
+
+    <div class="work-order-summary-grid">
+        <section class="mes-panel work-order-summary-processes">
+            <header class="mes-panel-header"><div><span class="mes-section-mark"></span><h2>Avance por proceso</h2></div><span class="mes-panel-hint">Fuente única de Producción</span></header>
+            <div class="work-order-summary-process-grid">
+                {% for process in tracking.processes if process.active %}
+                <article>
+                    <div><strong>{{ process.name }}</strong><span>{{ process.progress }}%</span></div>
+                    <p>{{ process.status }}</p>
+                    <i><b style="width: {{ process.progress }}%"></b></i>
+                </article>
+                {% else %}
+                <div class="mes-empty is-compact"><strong>Sin procesos activos</strong><p>Define una ruta de fabricación para comenzar el seguimiento.</p></div>
+                {% endfor %}
+            </div>
+        </section>
+
+        <section class="mes-panel work-order-summary-activity">
+            <header class="mes-panel-header"><div><span class="mes-section-mark"></span><h2>Actividad reciente</h2></div></header>
+            <div class="work-order-summary-events">
+                {% for event in activity %}
+                <article><i></i><div><strong>{{ event.usuario_nombre or 'Sistema' }}</strong><p>{{ event.mensaje }}</p><span>{{ event.fecha or '' }}</span></div></article>
+                {% else %}
+                <div class="mes-empty is-compact"><strong>Sin actividad registrada</strong><p>Los cambios y mensajes de la OT aparecerán aquí.</p></div>
+                {% endfor %}
+            </div>
+        </section>
+
+        <section class="mes-panel work-order-summary-lots">
+            <header class="mes-panel-header"><div><span class="mes-section-mark"></span><h2>Packing Lists e importaciones</h2></div><span class="mes-panel-hint">{{ import_history|length }} importaciones recientes</span></header>
+            {% if packing_lists %}
+            <div class="mes-table-wrap"><table class="mes-table"><thead><tr><th>Packing List</th><th>Site</th><th>Versión</th><th>Última actualización</th></tr></thead><tbody>
+                {% for pl in packing_lists %}<tr><td><strong>{{ pl.nombre }}</strong></td><td>{{ pl.site or 'Sin site' }}</td><td>v{{ pl.version }}</td><td>{{ pl.fecha_actualizacion.strftime('%d/%m/%Y %H:%M') if pl.fecha_actualizacion else '-' }}</td></tr>{% endfor %}
+            </tbody></table></div>
+            {% else %}
+            <div class="mes-empty is-compact"><strong>Aún no hay Packing Lists</strong><p>Créalo e impórtalo desde Producción para alimentar esta orden.</p></div>
+            {% endif %}
+        </section>
+    </div>
+</div>
+{% endblock %}

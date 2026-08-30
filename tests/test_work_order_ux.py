@@ -32,14 +32,18 @@ def test_viewer_does_not_receive_lifecycle_mutations(client, login):
     assert 'Archivar OT' not in page
 
 
-def test_semantic_work_order_entry_redirects_to_integral_tracking(
+def test_semantic_work_order_entry_renders_integral_summary(
     client, login, ids
 ):
     login('viewer')
     response = client.get(f"/ordenes/{ids['ot']}")
+    page = response.get_data(as_text=True)
 
-    assert response.status_code == 302
-    assert '/seguimiento/ot/2026-TEST' in response.headers['Location']
+    assert response.status_code == 200
+    assert 'Resumen operativo' in page
+    assert 'Avance producci' in page
+    assert 'Avance almac' in page
+    assert '/seguimiento/ot/2026-TEST' in page
 
 
 def test_reports_have_real_module_entry_and_existing_generator(client, login):
@@ -61,6 +65,29 @@ def test_production_no_longer_owns_report_menu():
     assert "lucide_icon('activity')" in production
 
 
+def test_production_exposes_review_before_packing_list_import():
+    production = read('templates/produccion.html')
+    script = read('static/js/produccion.js')
+
+    assert 'Importar Packing List' in production
+    assert 'packing-import-review' in production
+    assert 'Confirmar carga' in production
+    assert 'confirmarVistaPreviaImportacion' in script
+    assert "renderPackingImportPreview({" in script
+    assert "fetch('/api/produccion/importar'" in script
+
+
+def test_warehouse_uses_compact_domain_columns_and_real_detail_tabs():
+    warehouse = read('templates/almacen.html')
+
+    assert 'Cliente / estructura' in warehouse
+    assert 'Avance producción' in warehouse
+    assert 'Avance almacén' in warehouse
+    assert 'Requerimientos' in warehouse
+    assert 'data-warehouse-tab="summary"' in warehouse
+    assert 'data-warehouse-tab="requirements"' in warehouse
+
+
 def test_sidebar_uses_compact_domain_accordions_without_integral_module():
     navigation = read('templates/_mes_navigation.html')
     script = read('static/js/base.js')
@@ -74,6 +101,7 @@ def test_sidebar_uses_compact_domain_accordions_without_integral_module():
     assert '--sidebar-duration: 260ms' in styles
     assert '--sidebar-ease: cubic-bezier(.22, 1, .36, 1)' in styles
     assert 'grid-template-columns: 22px minmax(0, 1fr) 18px' in styles
+    assert '.sidebar-collapsed .sidebar-group.is-open .sidebar-group-items' in styles
     assert "event.propertyName !== 'width'" in script
     assert 'transition: all' not in styles
 
