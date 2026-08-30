@@ -1,4 +1,5 @@
 const MOBILE_BREAKPOINT = 768;
+let lastViewportWasMobile = null;
 
 function setUserMenu(open) {
     const menu = document.getElementById('user-dropdown');
@@ -33,7 +34,6 @@ function setMobileSidebar(open) {
 function setDesktopSidebarCollapsed(collapsed) {
     const body = document.body;
     const toggle = document.getElementById('sidebar-collapse-toggle');
-    const icon = toggle?.querySelector('.bi');
 
     body.classList.toggle('sidebar-collapsed', collapsed);
     if (toggle) {
@@ -41,21 +41,44 @@ function setDesktopSidebarCollapsed(collapsed) {
         toggle.setAttribute('aria-label', collapsed ? 'Expandir menú lateral' : 'Contraer menú lateral');
         toggle.dataset.sidebarTooltip = collapsed ? 'Expandir menú' : 'Contraer menú';
     }
-    if (icon) {
-        icon.classList.toggle('bi-chevron-right', collapsed);
-        icon.classList.toggle('bi-chevron-left', !collapsed);
-    }
     if (collapsed) closeUserMenu();
 }
 
 function synchronizeSidebarForViewport() {
-    if (window.innerWidth < MOBILE_BREAKPOINT) {
+    const viewportIsMobile = window.innerWidth < MOBILE_BREAKPOINT;
+    if (viewportIsMobile) {
         document.body.classList.remove('sidebar-collapsed');
+        if (lastViewportWasMobile === false) setMobileSidebar(false);
+    } else {
+        setMobileSidebar(false);
+        if (lastViewportWasMobile !== false) setDesktopSidebarCollapsed(true);
+    }
+    lastViewportWasMobile = viewportIsMobile;
+}
+
+function setSidebarGroupOpen(sidebar, targetGroup) {
+    sidebar.querySelectorAll('.sidebar-group').forEach(function (group) {
+        const open = group === targetGroup;
+        group.classList.toggle('is-open', open);
+        group.querySelector('.sidebar-group-toggle')?.setAttribute('aria-expanded', String(open));
+    });
+}
+
+function expandSidebarThenOpenGroup(sidebar, group) {
+    setSidebarGroupOpen(sidebar, null);
+    setDesktopSidebarCollapsed(false);
+
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        setSidebarGroupOpen(sidebar, group);
         return;
     }
 
-    setMobileSidebar(false);
-    setDesktopSidebarCollapsed(true);
+    const openAfterWidthTransition = function (event) {
+        if (event.target !== sidebar || event.propertyName !== 'width') return;
+        sidebar.removeEventListener('transitionend', openAfterWidthTransition);
+        setSidebarGroupOpen(sidebar, group);
+    };
+    sidebar.addEventListener('transitionend', openAfterWidthTransition);
 }
 
 function initializeSidebar() {
@@ -90,13 +113,7 @@ function initializeSidebar() {
             const group = button.closest('.sidebar-group');
             if (!group) return;
             if (window.innerWidth >= MOBILE_BREAKPOINT && document.body.classList.contains('sidebar-collapsed')) {
-                setDesktopSidebarCollapsed(false);
-                sidebar.querySelectorAll('.sidebar-group').forEach(function (item) {
-                    item.classList.remove('is-open');
-                    item.querySelector('.sidebar-group-toggle')?.setAttribute('aria-expanded', 'false');
-                });
-                group.classList.add('is-open');
-                button.setAttribute('aria-expanded', 'true');
+                expandSidebarThenOpenGroup(sidebar, group);
                 return;
             }
             const shouldOpen = !group.classList.contains('is-open');
@@ -187,6 +204,71 @@ function initializeWorkOrderMenus() {
     document.addEventListener('scroll', function () { closeWorkOrderMenus(); }, true);
 }
 
+function initializeTooltips() {
+    const targets = document.querySelectorAll('[data-tooltip], [data-sidebar-tooltip]');
+    if (!targets.length) return;
+
+    const tooltip = document.createElement('div');
+    tooltip.className = 'app-tooltip';
+    tooltip.setAttribute('role', 'tooltip');
+    document.body.appendChild(tooltip);
+    let showTimer = null;
+    let activeTarget = null;
+
+    function hideTooltip() {
+        window.clearTimeout(showTimer);
+        showTimer = null;
+        activeTarget = null;
+        tooltip.classList.remove('is-visible');
+    }
+
+    function positionTooltip(target) {
+        const rect = target.getBoundingClientRect();
+        const tooltipRect = tooltip.getBoundingClientRect();
+        const sidebarTooltip = target.hasAttribute('data-sidebar-tooltip');
+        let left;
+        let top;
+
+        if (sidebarTooltip && document.body.classList.contains('sidebar-collapsed')) {
+            left = rect.right + 8;
+            top = rect.top + ((rect.height - tooltipRect.height) / 2);
+        } else {
+            left = rect.left + ((rect.width - tooltipRect.width) / 2);
+            top = rect.bottom + 7;
+            if (top + tooltipRect.height > window.innerHeight - 8) top = rect.top - tooltipRect.height - 7;
+        }
+
+        tooltip.style.left = `${Math.max(8, Math.min(left, window.innerWidth - tooltipRect.width - 8))}px`;
+        tooltip.style.top = `${Math.max(8, top)}px`;
+    }
+
+    function queueTooltip(target) {
+        const sidebarTooltip = target.hasAttribute('data-sidebar-tooltip');
+        if (sidebarTooltip && !document.body.classList.contains('sidebar-collapsed')) return;
+        const text = target.dataset.tooltip || target.dataset.sidebarTooltip;
+        if (!text) return;
+        window.clearTimeout(showTimer);
+        activeTarget = target;
+        showTimer = window.setTimeout(function () {
+            if (activeTarget !== target) return;
+            tooltip.textContent = text;
+            tooltip.classList.add('is-visible');
+            positionTooltip(target);
+        }, 300);
+    }
+
+    targets.forEach(function (target) {
+        target.addEventListener('mouseenter', function () { queueTooltip(target); });
+        target.addEventListener('mouseleave', hideTooltip);
+        target.addEventListener('focus', function () { queueTooltip(target); });
+        target.addEventListener('blur', hideTooltip);
+        target.addEventListener('click', hideTooltip);
+    });
+
+    window.addEventListener('resize', hideTooltip);
+    document.addEventListener('scroll', hideTooltip, true);
+}
+
 document.addEventListener('click', function (event) {
     const userContainer = document.getElementById('user-menu-container');
     if (userContainer && !userContainer.contains(event.target)) closeUserMenu();
@@ -197,6 +279,7 @@ document.addEventListener('keydown', function (event) {
     if (event.key !== 'Escape') return;
 
     closeUserMenu();
+    closeWorkOrderMenus();
     if (window.innerWidth < MOBILE_BREAKPOINT) setMobileSidebar(false);
 });
 
@@ -204,6 +287,7 @@ document.addEventListener('DOMContentLoaded', function () {
     initializeSidebar();
     initializeToasts();
     initializeWorkOrderMenus();
+    initializeTooltips();
 });
 
 window.addEventListener('load', function () {
