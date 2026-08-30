@@ -623,10 +623,10 @@ body.has-app-sidebar {
 .work-order-action-menu > summary {
     position: relative;
     display: grid;
-    width: 36px;
-    height: 36px;
+    width: 32px;
+    height: 32px;
     place-items: center;
-    flex: 0 0 36px;
+    flex: 0 0 32px;
     padding: 0;
     border: 1px solid #cfd9e5;
     border-radius: 6px;
@@ -637,7 +637,7 @@ body.has-app-sidebar {
 }
 
 .work-order-action-button .tsm-icon,
-.work-order-action-menu > summary .tsm-icon { width: 18px; height: 18px; }
+.work-order-action-menu > summary .tsm-icon { width: 16px; height: 16px; stroke-width: 1.75; }
 .work-order-action-button.is-primary { border-color: #b9cdef; color: #1d4ed8; }
 
 .work-order-action-menu > summary {
@@ -914,7 +914,8 @@ body.sidebar-collapsed {
     transition-delay: 0ms;
 }
 
-.sidebar-collapsed .sidebar-group-items {
+.sidebar-collapsed .sidebar-group-items,
+.sidebar-collapsed .sidebar-group.is-open .sidebar-group-items {
     grid-template-rows: 0fr;
     opacity: 0;
     visibility: hidden;

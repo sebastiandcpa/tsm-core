@@ -9,10 +9,11 @@ const iconNames = [
   'activity', 'archive', 'arrow-left', 'arrow-right', 'badge-check', 'bell',
   'briefcase-business', 'calendar-days', 'chart-no-axes-combined',
   'chevron-down', 'chevron-right', 'chevron-up', 'circle-user-round',
-  'clipboard-list', 'ellipsis-vertical', 'eye', 'factory', 'layout-dashboard',
-  'log-out', 'menu', 'message-square-text', 'panel-left-close',
+  'clipboard-list', 'ellipsis-vertical', 'eye', 'factory', 'file-spreadsheet',
+  'file-up', 'layout-dashboard', 'log-out', 'map-pin', 'menu',
+  'message-square-text', 'panel-left-close',
   'panel-left-open', 'pencil', 'search', 'shield-check', 'truck', 'warehouse',
-  'x',
+  'route', 'sheet', 'x',
 ];
 
 const symbols = [];
