@@ -233,11 +233,6 @@
 .warehouse-state-badge.is-en-proceso { border-color: #fed7aa; background: #fff7ed; color: #c65d13; }
 .warehouse-state-badge.is-completado { border-color: #b9ead8; background: #ecfdf5; color: #087f5b; }
 .warehouse-state-badge.is-con-observaciones { border-color: #fecaca; background: #fff1f2; color: #be123c; }
-.warehouse-order-actions { display: inline-flex; overflow: hidden; border: 1px solid #d7e0ea; border-radius: 5px; background: #fff; box-shadow: 0 1px 3px rgba(15, 23, 42, .05); }
-.warehouse-order-actions a { display: grid; width: 36px; height: 28px; place-items: center; border-right: 1px solid #e2e8f0; color: #64748b; text-decoration: none; }
-.warehouse-order-actions a:last-child { border-right: 0; }
-.warehouse-order-actions a:hover { background: #eff6ff; color: #2563eb; }
-.warehouse-order-actions .bi { font-size: 14px; line-height: 1; }
 .warehouse-catalog-mobile { display: flex; padding: 12px; flex-direction: column; gap: 10px; }
 .warehouse-order-card { overflow: hidden; border: 1px solid #e2e8f0; border-radius: 8px; background: #fff; box-shadow: 0 1px 3px rgba(15, 23, 42, .05); }
 .warehouse-order-card[hidden] { display: none; }

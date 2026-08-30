@@ -192,7 +192,8 @@ def test_viewer_catalog_uses_explicit_read_only_actions(client, login):
     page = response.get_data(as_text=True)
 
     assert response.status_code == 200
-    assert 'Ver seguimiento' in page
+    assert 'Ver OT' in page
+    assert 'work-order-primary-action' in page
     assert '/seguimiento/' in page
     assert '/reporte/seleccionar/' not in page
     assert 'Documentación' not in page

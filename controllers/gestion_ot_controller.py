@@ -408,6 +408,20 @@ def _render_tracking_page(work_order):
     )
 
 
+@gestion_ot_bp.get('/ordenes/<int:id>')
+@login_required
+@permission_required('ot.view')
+def ver_ot(id):
+    """Semantic OT entry point; tracking remains the compatible renderer."""
+    ot = db.session.get(CatalogoOT, id)
+    if ot is None or ot.archivado:
+        return "OT no encontrada", 404
+    return redirect(
+        url_for('gestion_ot_bp.seguimiento', ot_code=ot.ot),
+        code=302,
+    )
+
+
 @gestion_ot_bp.route('/seguimiento/ot/<path:ot_code>')
 @login_required
 def seguimiento(ot_code):

@@ -246,7 +246,8 @@ def test_catalog_uses_dynamic_lima_date(client, login):
     assert response.status_code == 200
     assert 'dia_actual' not in page
     assert 'data-current-year="true"' in page
-    assert 'data-photo-count-url=' in page
+    assert 'Reporte fotogr' in page
+    assert 'work-order-action-menu' in page
 
     source = Path('static/js/catalogo.js').read_text(encoding='utf-8-sig')
     assert 'currentYearStr' not in source

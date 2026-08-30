@@ -1,0 +1,75 @@
+{% macro catalog_actions(ot) -%}
+{% set can_production = current_user.has_permission('production.view') or current_user.has_permission('production.edit') %}
+{% set can_warehouse = current_user.has_permission('warehouse.view') %}
+{% set can_edit = current_user.has_permission('ot.edit') %}
+{% set can_archive = current_user.has_permission('ot.archive') %}
+{% set can_report = current_user.has_permission('reports.generate') %}
+<div class="work-order-actions">
+    <a class="work-order-primary-action" href="{{ url_for('gestion_ot_bp.ver_ot', id=ot.item) }}">
+        <i class="bi bi-eye" aria-hidden="true"></i>
+        <span>Ver OT</span>
+    </a>
+    {% if can_production or can_warehouse or can_edit or can_archive or can_report %}
+    <details class="work-order-action-menu">
+        <summary aria-label="Más acciones para {{ ot.ot }}" title="Más acciones">
+            <i class="bi bi-three-dots-vertical" aria-hidden="true"></i>
+        </summary>
+        <div class="work-order-action-popover">
+            {% if can_production %}
+            <a href="{{ url_for('gestion_ot_bp.produccion', id=ot.item) }}">
+                <i class="bi bi-gear-wide-connected" aria-hidden="true"></i>Abrir producción
+            </a>
+            {% endif %}
+            {% if can_warehouse %}
+            <a href="{{ url_for('mes_bp.almacen', ot=ot.item) }}">
+                <i class="bi bi-box-seam" aria-hidden="true"></i>Abrir almacén
+            </a>
+            {% endif %}
+            <a href="{{ url_for('gestion_ot_bp.seguimiento', ot_code=ot.ot) }}">
+                <i class="bi bi-activity" aria-hidden="true"></i>Seguimiento integral
+            </a>
+            {% if can_report %}
+            <a href="{{ url_for('reporte_bp.seleccionar_fotos_reporte', ot_id=ot.item) }}">
+                <i class="bi bi-file-earmark-bar-graph" aria-hidden="true"></i>Reporte fotográfico
+            </a>
+            {% endif %}
+            {% if can_edit or can_archive %}<span class="work-order-action-separator" aria-hidden="true"></span>{% endif %}
+            {% if can_edit %}
+            <button type="button" onclick="this.closest('details').removeAttribute('open'); openModal('edit', this)">
+                <i class="bi bi-pencil" aria-hidden="true"></i>Editar OT
+            </button>
+            {% endif %}
+            {% if can_archive %}
+            <button type="button" class="is-danger" onclick="this.closest('details').removeAttribute('open'); eliminarOT({{ ot.item }}, {{ ot.version }})">
+                <i class="bi bi-archive" aria-hidden="true"></i>Archivar OT
+            </button>
+            {% endif %}
+        </div>
+    </details>
+    {% endif %}
+</div>
+{%- endmacro %}
+
+{% macro warehouse_actions(order) -%}
+<div class="work-order-actions">
+    <a class="work-order-primary-action" href="{{ url_for('mes_bp.almacen', ot=order.ot_id) }}">
+        <i class="bi bi-box-seam" aria-hidden="true"></i>
+        <span>Abrir almacén</span>
+    </a>
+    <details class="work-order-action-menu">
+        <summary aria-label="Más acciones para {{ order.ot }}" title="Más acciones">
+            <i class="bi bi-three-dots-vertical" aria-hidden="true"></i>
+        </summary>
+        <div class="work-order-action-popover">
+            <a href="{{ url_for('gestion_ot_bp.ver_ot', id=order.ot_id) }}">
+                <i class="bi bi-eye" aria-hidden="true"></i>Ver OT
+            </a>
+            {% if current_user.has_permission('messages.view') %}
+            <a href="{{ url_for('mes_bp.almacen', ot=order.ot_id, chat=1) }}">
+                <i class="bi bi-chat-left-text" aria-hidden="true"></i>Mensajes de la OT
+            </a>
+            {% endif %}
+        </div>
+    </details>
+</div>
+{%- endmacro %}
