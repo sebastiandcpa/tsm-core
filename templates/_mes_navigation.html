@@ -4,10 +4,6 @@
 {% set selected = active_module|default(
     'dashboard' if endpoint == 'mes_bp.dashboard' or path in ['/dashboard', '/mes', '/mes/dashboard'] else
     'almacen' if endpoint == 'mes_bp.almacen' or path in ['/almacen', '/mes/almacen'] else
-    'planeamiento' if path.endswith('/planeamiento') else
-    'calidad' if path.endswith('/calidad') else
-    'logistica' if path.endswith('/logistica') else
-    'comercial' if path.endswith('/comercial') else
     'reportes' if path.endswith('/reportes') else
     'ordenes' if endpoint == 'gestion_ot_bp.catalogo_ot' or path == '/catalogo-ot' else
     'seguimiento' if endpoint in ['gestion_ot_bp.seguimiento', 'gestion_ot_bp.seguimiento_legacy'] or path.startswith('/seguimiento/') else
@@ -20,11 +16,7 @@
     'administrador_sistema': 'Administrador',
     'produccion_oficina': 'Producción',
     'produccion_planta': 'Planta',
-    'almacen': 'Almacén',
-    'planeamiento': 'Planeamiento',
-    'calidad': 'Calidad',
-    'logistica': 'Logística',
-    'comercial': 'Comercial'
+    'almacen': 'Almacén'
 } %}
 {% set primary_header_role = active_header_roles[0] if active_header_roles else none %}
 {% set primary_role_label = header_role_labels.get(primary_header_role.clave, primary_header_role.nombre) if primary_header_role else current_user.rol|capitalize %}
@@ -32,175 +24,76 @@
 {% set can_view_production = current_user.has_permission('production.view') or current_user.has_permission('production.edit') %}
 {% set can_view_tracking = current_user.has_permission('production.summary.view') or current_user.has_permission('production.progress.view') or current_user.has_permission('messages.view') %}
 {% set can_view_warehouse = current_user.has_permission('warehouse.view') %}
-{% set can_view_planning = current_user.has_permission('planning.view') %}
-{% set can_view_quality = current_user.has_permission('quality.view') %}
-{% set can_view_logistics = current_user.has_permission('logistics.view') %}
-{% set can_view_commercial = current_user.has_role('comercial') %}
 {% set can_view_reports = current_user.has_permission('reports.view') %}
 
-<aside id="app-sidebar" class="app-sidebar" aria-label="Navegación principal">
-    <div class="sidebar-brand">
-        <a href="{{ url_for('mes_bp.dashboard') }}" class="sidebar-brand-link" aria-label="Ir al dashboard">
-            <span class="sidebar-brand-mark">TSM Core</span>
-        </a>
-        <button id="sidebar-collapse-toggle" class="sidebar-collapse-toggle" type="button"
-                aria-label="Expandir menú lateral" aria-controls="app-sidebar" aria-expanded="false"
-                data-sidebar-tooltip="Expandir menú">
-            {{ lucide_icon('panel-left-open', 'sidebar-collapse-icon is-expand') }}
-            {{ lucide_icon('panel-left-close', 'sidebar-collapse-icon is-collapse') }}
+<header id="app-topbar" class="app-topbar" aria-label="Navegación principal">
+    <div class="app-topbar-inner">
+        <button id="topbar-mobile-toggle" class="app-topbar-mobile-toggle" type="button"
+                aria-label="Abrir navegación" aria-controls="app-primary-nav" aria-expanded="false">
+            {{ lucide_icon('menu') }}
         </button>
-    </div>
+        <a href="{{ url_for('mes_bp.dashboard') }}" class="app-topbar-brand" aria-label="TSM Core — ir al dashboard">TSM Core</a>
 
-    <nav class="sidebar-navigation" aria-label="Módulos del sistema"
-         data-permission-policy="Producción y Almacén se muestran según permisos del backend">
-        <a class="sidebar-link {{ 'is-active' if selected == 'dashboard' else '' }}"
-           href="{{ url_for('mes_bp.dashboard') }}" data-sidebar-tooltip="Dashboard">
-            <span class="sidebar-link-icon">{{ lucide_icon('layout-dashboard') }}</span>
-            <span class="sidebar-link-label">Dashboard</span>
-        </a>
-
-        {% if can_view_orders %}
-        <a class="sidebar-link {{ 'is-active' if selected == 'ordenes' else '' }}"
-           href="{{ url_for('gestion_ot_bp.catalogo_ot') }}" data-sidebar-tooltip="Órdenes de trabajo">
-            <span class="sidebar-link-icon">{{ lucide_icon('clipboard-list') }}</span>
-            <span class="sidebar-link-label">Órdenes de trabajo</span>
-        </a>
-        {% endif %}
-
-        {% if can_view_production %}
-        {% set production_group_open = selected in ['produccion', 'seguimiento'] %}
-        <div class="sidebar-group {{ 'is-open' if production_group_open else '' }}" data-sidebar-group="production">
-            <button class="sidebar-link sidebar-group-toggle {{ 'is-active' if production_group_open else '' }}"
-                    type="button" aria-expanded="{{ 'true' if production_group_open else 'false' }}"
-                    data-sidebar-tooltip="Producción">
-                <span class="sidebar-link-icon">{{ lucide_icon('factory') }}</span>
-                <span class="sidebar-link-label">Producción</span>
-                {{ lucide_icon('chevron-right', 'sidebar-group-chevron') }}
-            </button>
-            <div class="sidebar-group-items">
-                <div class="sidebar-group-items-inner">
-                    <a class="sidebar-group-link {{ 'is-active' if selected == 'produccion' else '' }}"
-                       href="{% if ot is defined and ot %}{{ url_for('gestion_ot_bp.produccion', id=ot.item) }}{% else %}{{ url_for('gestion_ot_bp.catalogo_ot') }}{% endif %}">Panel</a>
+        <nav id="app-primary-nav" class="app-primary-nav" aria-label="Módulos del sistema">
+            <a class="app-nav-link {{ 'is-active' if selected == 'dashboard' else '' }}" href="{{ url_for('mes_bp.dashboard') }}">Dashboard</a>
+            {% if can_view_orders %}
+            <a class="app-nav-link {{ 'is-active' if selected == 'ordenes' else '' }}" href="{{ url_for('gestion_ot_bp.catalogo_ot') }}">Órdenes</a>
+            {% endif %}
+            {% if can_view_production %}
+            <details class="app-nav-dropdown {{ 'is-active' if selected in ['produccion', 'seguimiento'] else '' }}" data-app-dropdown>
+                <summary aria-label="Abrir navegación de Producción"><span>Producción</span>{{ lucide_icon('chevron-down') }}</summary>
+                <div class="app-nav-popover">
+                    <a class="{{ 'is-active' if selected == 'produccion' else '' }}" href="{% if ot is defined and ot %}{{ url_for('gestion_ot_bp.produccion', id=ot.item) }}{% else %}{{ url_for('gestion_ot_bp.catalogo_ot') }}{% endif %}">
+                        {{ lucide_icon('factory') }}<span><strong>Panel</strong><small>Matriz operativa</small></span>
+                    </a>
                     {% if can_view_tracking %}
-                    <a class="sidebar-group-link {{ 'is-active' if selected == 'seguimiento' else '' }}"
-                       href="{% if ot is defined and ot %}{{ url_for('gestion_ot_bp.seguimiento', ot_code=ot.ot) }}{% else %}{{ url_for('gestion_ot_bp.catalogo_ot') }}{% endif %}">Seguimiento</a>
+                    <a class="{{ 'is-active' if selected == 'seguimiento' else '' }}" href="{% if ot is defined and ot %}{{ url_for('gestion_ot_bp.seguimiento', ot_code=ot.ot) }}{% else %}{{ url_for('gestion_ot_bp.catalogo_ot') }}{% endif %}">
+                        {{ lucide_icon('activity') }}<span><strong>Seguimiento</strong><small>Estado integral de OT</small></span>
+                    </a>
                     {% endif %}
                 </div>
-            </div>
-        </div>
-        {% endif %}
+            </details>
+            {% endif %}
+            {% if can_view_warehouse %}
+            <details class="app-nav-dropdown {{ 'is-active' if selected == 'almacen' else '' }}" data-app-dropdown>
+                <summary aria-label="Abrir navegación de Almacén"><span>Almacén</span>{{ lucide_icon('chevron-down') }}</summary>
+                <div class="app-nav-popover">
+                    <a href="{{ url_for('mes_bp.almacen') }}">{{ lucide_icon('warehouse') }}<span><strong>Panel</strong><small>Órdenes y requerimientos</small></span></a>
+                    <a href="{% if selected_work_order is defined and selected_work_order %}{{ url_for('mes_bp.almacen', ot=selected_work_order.item) }}#warehouse-summary{% else %}{{ url_for('mes_bp.almacen') }}{% endif %}">
+                        {{ lucide_icon('activity') }}<span><strong>Seguimiento</strong><small>Flujo de abastecimiento</small></span>
+                    </a>
+                </div>
+            </details>
+            {% endif %}
+            {% if can_view_reports %}
+            <a class="app-nav-link {{ 'is-active' if selected == 'reportes' else '' }}" href="{{ url_for('mes_bp.reportes') }}">Reportes</a>
+            {% endif %}
+        </nav>
 
-        {% if can_view_warehouse %}
-        {% set warehouse_group_open = selected == 'almacen' %}
-        <div class="sidebar-group {{ 'is-open' if warehouse_group_open else '' }}" data-sidebar-group="warehouse">
-            <button class="sidebar-link sidebar-group-toggle {{ 'is-active' if warehouse_group_open else '' }}"
-                    type="button" aria-expanded="{{ 'true' if warehouse_group_open else 'false' }}"
-                    data-sidebar-tooltip="Almacén">
-                <span class="sidebar-link-icon">{{ lucide_icon('warehouse') }}</span>
-                <span class="sidebar-link-label">Almacén</span>
-                {{ lucide_icon('chevron-right', 'sidebar-group-chevron') }}
-            </button>
-            <div class="sidebar-group-items">
-                <div class="sidebar-group-items-inner">
-                    <a class="sidebar-group-link" href="{{ url_for('mes_bp.almacen') }}">Panel</a>
-                    <a class="sidebar-group-link {{ 'is-active' if selected == 'almacen' and selected_work_order is defined and selected_work_order else '' }}"
-                       href="{% if selected_work_order is defined and selected_work_order %}{{ url_for('mes_bp.almacen', ot=selected_work_order.item) }}#warehouse-summary{% else %}{{ url_for('mes_bp.almacen') }}{% endif %}">Seguimiento</a>
+        <div class="app-topbar-tools">
+            {% if can_view_orders %}
+            <a class="app-topbar-search" href="{{ url_for('gestion_ot_bp.catalogo_ot') }}#catalog-search" aria-label="Buscar una orden de trabajo" data-tooltip="Buscar OT">
+                {{ lucide_icon('search') }}<span>Buscar OT</span>
+            </a>
+            {% endif %}
+            <div class="app-user" id="user-menu-container">
+                <button type="button" id="user-menu-button" class="app-user-button" aria-label="Abrir menú de usuario" aria-controls="user-dropdown" aria-expanded="false">
+                    <span class="app-user-avatar">{{ lucide_icon('circle-user-round') }}</span>
+                    <span class="app-user-copy"><strong>{{ current_user.nombre }}</strong><small>{{ primary_role_label }}</small></span>
+                    {{ lucide_icon('chevron-down', 'app-user-chevron') }}
+                </button>
+                <div id="user-dropdown" class="app-user-menu" hidden>
+                    <a href="{{ url_for('perfil_bp.mi_perfil') }}">{{ lucide_icon('circle-user-round') }}Mi cuenta</a>
+                    {% if current_user.has_permission('users.manage') %}
+                    <a href="{{ url_for('admin_bp.usuarios') }}">{{ lucide_icon('shield-check') }}Gestión de accesos</a>
+                    {% endif %}
+                    <div class="app-user-menu-divider"></div>
+                    <form method="post" action="{{ url_for('login_bp.logout') }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit">{{ lucide_icon('log-out') }}Cerrar sesión</button>
+                    </form>
                 </div>
             </div>
         </div>
-        {% endif %}
-
-        {% if can_view_planning or can_view_quality or can_view_logistics %}
-        <div class="sidebar-divider" aria-hidden="true"></div>
-        {% endif %}
-
-        {% if can_view_planning %}
-        <a class="sidebar-link {{ 'is-active' if selected == 'planeamiento' else '' }}"
-           href="{{ url_for('mes_bp.upcoming_module', module_key='planeamiento') }}"
-           data-sidebar-tooltip="Planeamiento">
-            <span class="sidebar-link-icon">{{ lucide_icon('calendar-days') }}</span>
-            <span class="sidebar-link-label">Planeamiento</span>
-        </a>
-        {% endif %}
-
-        {% if can_view_quality %}
-        <a class="sidebar-link {{ 'is-active' if selected == 'calidad' else '' }}"
-           href="{{ url_for('mes_bp.upcoming_module', module_key='calidad') }}"
-           data-sidebar-tooltip="Calidad">
-            <span class="sidebar-link-icon">{{ lucide_icon('badge-check') }}</span>
-            <span class="sidebar-link-label">Calidad</span>
-        </a>
-        {% endif %}
-
-        {% if can_view_logistics %}
-        <a class="sidebar-link {{ 'is-active' if selected == 'logistica' else '' }}"
-           href="{{ url_for('mes_bp.upcoming_module', module_key='logistica') }}"
-           data-sidebar-tooltip="Logística">
-            <span class="sidebar-link-icon">{{ lucide_icon('truck') }}</span>
-            <span class="sidebar-link-label">Logística</span>
-        </a>
-        {% endif %}
-
-        {% if can_view_commercial or can_view_reports %}
-        <div class="sidebar-divider" aria-hidden="true"></div>
-        {% endif %}
-
-        {% if can_view_commercial %}
-        <a class="sidebar-link {{ 'is-active' if selected == 'comercial' else '' }}"
-           href="{{ url_for('mes_bp.upcoming_module', module_key='comercial') }}"
-           data-sidebar-tooltip="Comercial">
-            <span class="sidebar-link-icon">{{ lucide_icon('briefcase-business') }}</span>
-            <span class="sidebar-link-label">Comercial</span>
-        </a>
-        {% endif %}
-
-        {% if can_view_reports %}
-        <a class="sidebar-link {{ 'is-active' if selected == 'reportes' else '' }}"
-           href="{{ url_for('mes_bp.reportes') }}"
-           data-sidebar-tooltip="Reportes">
-            <span class="sidebar-link-icon">{{ lucide_icon('chart-no-axes-combined') }}</span>
-            <span class="sidebar-link-label">Reportes</span>
-        </a>
-        {% endif %}
-
-    </nav>
-
-    <div class="sidebar-user" id="user-menu-container">
-        <button type="button" id="user-menu-button" class="sidebar-user-button"
-                aria-label="Abrir menú de usuario" aria-controls="user-dropdown" aria-expanded="false"
-                data-sidebar-tooltip="{{ current_user.nombre }} · {{ primary_role_label }}">
-            <span class="sidebar-user-avatar">
-                {{ lucide_icon('circle-user-round') }}
-            </span>
-            <span class="sidebar-user-copy">
-                <strong>{{ current_user.nombre }}</strong>
-                <small>{{ primary_role_label }}</small>
-            </span>
-            {{ lucide_icon('chevron-up', 'sidebar-user-chevron') }}
-        </button>
-
-        <div id="user-dropdown" class="sidebar-user-menu" hidden>
-            <a href="{{ url_for('perfil_bp.mi_perfil') }}">
-                {{ lucide_icon('circle-user-round') }}
-                Mi cuenta
-            </a>
-            {% if current_user.has_permission('users.manage') %}
-            <a href="{{ url_for('admin_bp.usuarios') }}">
-                {{ lucide_icon('shield-check') }}
-                Gestión de accesos
-            </a>
-            {% endif %}
-            <div class="sidebar-user-menu-divider"></div>
-            <form method="post" action="{{ url_for('login_bp.logout') }}">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <button type="submit">
-                    {{ lucide_icon('log-out') }}
-                    Cerrar sesión
-                </button>
-            </form>
-        </div>
     </div>
-</aside>
-
-<button id="sidebar-overlay" class="sidebar-overlay" type="button"
-        aria-label="Cerrar menú lateral" aria-controls="app-sidebar" hidden></button>
+</header>

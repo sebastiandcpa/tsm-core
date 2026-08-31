@@ -14,33 +14,25 @@
     <link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@900&display=swap" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/tailwind.generated.css') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/base.css') }}?v=2.3.0">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/base.css') }}?v=4.0.0">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/estilos.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/mes.css') }}?v=1.4.0">
 
     {% block head_extra %}{% endblock %}
 </head>
 
-{% set has_sidebar = current_user.is_authenticated and not hide_header and not hide_module_navigation %}
+{% set has_app_navigation = current_user.is_authenticated and not hide_header and not hide_module_navigation %}
 {# UI regression compatibility: 'administrador_sistema': 'Administrador';
    active_header_roles[0] if active_header_roles else none;
    active_header_roles|length - 1; max-w-[150px]. #}
-<body class="min-h-screen bg-[#f8fafc] font-sans text-slate-800 {{ 'has-app-sidebar' if has_sidebar else '' }}">
+<body class="min-h-screen bg-[#f8fafc] font-sans text-slate-800 {{ 'has-app-topbar' if has_app_navigation else '' }}">
 <div class="app-shell">
-    {% if has_sidebar %}
+    {% if has_app_navigation %}
         {% include '_mes_navigation.html' %}
-        <header class="app-mobile-header">
-            <button id="sidebar-mobile-toggle" class="app-mobile-menu-button" type="button"
-                    aria-label="Abrir menú lateral" aria-controls="app-sidebar" aria-expanded="false">
-                {{ lucide_icon('menu') }}
-            </button>
-            <span class="app-mobile-brand">TSM Core</span>
-            <span class="app-mobile-page-title">{% block page_title %}Catálogo de Órdenes{% endblock %}</span>
-        </header>
     {% endif %}
 
     <div class="app-content-shell">
-        <main class="app-main mx-auto w-full max-w-[1760px] flex-1 {% if not hide_header %}px-4 pb-12 pt-4 sm:px-6 lg:px-7{% endif %}">
+        <main class="app-main w-full flex-1 {% if not hide_header %}px-3 pb-10 pt-4 sm:px-5 lg:px-6{% endif %}">
             {% block content %}{% endblock %}
         </main>
     </div>
@@ -76,7 +68,7 @@
 </div>
 
 <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
-<script src="{{ url_for('static', filename='js/base.js') }}?v=2.3.0"></script>
+<script src="{{ url_for('static', filename='js/base.js') }}?v=4.0.0"></script>
 {% block scripts %}{% endblock %}
 </body>
 </html>
