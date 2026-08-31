@@ -33,7 +33,7 @@ the small permission subset needed for navigation. Passwords, hashes and
 session internals are never serialized. Protected resources return `401` or
 `403` rather than an HTML redirect.
 
-## Phase 1 endpoints
+## Read endpoints
 
 ### `GET /api/v1/orders`
 
@@ -70,6 +70,22 @@ operational totals and explicit legacy routes. It is a read-only summary, not
 the complete production, Packing List or Warehouse contract. Legacy routes are
 included only when the current user has permission to open that module.
 
+### `GET /api/v1/production/orders`
+
+Permission: `production.view`. This Phase 2A read model supplies the React
+fabrication queue without changing the legacy Production workspace.
+
+It accepts `page`, `page_size` (default `18`, maximum `100`), `search`, and an
+exact canonical `status`. The response contains explicit order identity,
+dates, preparation totals, weight-based physical progress, the actual route
+process strip, attention codes, pagination metadata, status facets and queue
+summary totals. Progress is sourced from the existing production snapshot and
+`production_progress.py`; the API does not implement another formula.
+
+The only action URL currently returned is the permission-protected legacy
+workspace `/produccion/<id>`. Production Tracking and Production OT contracts
+are intentionally deferred.
+
 ## DTO conventions
 
 - Response fields express the API contract, not arbitrary database names.
@@ -88,7 +104,7 @@ All API v1 errors use:
 {"error":{"code":"ORDER_NOT_FOUND","message":"La orden solicitada no existe."}}
 ```
 
-Phase 1 uses `400` for malformed pagination, `401` unauthenticated, `403`
+The foundation uses `400` for malformed pagination, `401` unauthenticated, `403`
 forbidden, `404` missing order, `422` invalid search input and `500` for a safe
 unexpected failure. Tracebacks remain server-side.
 

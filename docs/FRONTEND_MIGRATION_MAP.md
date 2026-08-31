@@ -12,8 +12,8 @@ remain operational until their replacement is accepted.
 | Order summary | MIGRATED / PARTIAL | `/orders/:id` | Read-only summary; operational modules remain legacy |
 | Create/edit/archive OT | LEGACY | `/catalogo-ot` | Mutations deliberately not duplicated |
 | Packing List | LEGACY | existing Flask flow | Future Order-context vertical |
-| Production Execution | NEXT | planned `/production` | Requires API contract; no Phase 1 implementation |
-| Production Tracking | NEXT | planned `/production/tracking` | Reuse canonical progress service |
+| Production Execution | MIGRATED | `/production` + `/api/v1/production/orders` | Read-only work queue; legacy OT workspace remains authoritative |
+| Production Tracking | NEXT | planned `/production/tracking` | Deferred from Phase 2A to protect Execution quality; reuse canonical progress service |
 | Production OT | NEXT | planned `/production/orders/:id` | Preserve execution/summary distinction |
 | Warehouse | BLOCKED BY BACKEND | planned after V5.7/V5.8 | Current Jinja remains authoritative |
 | Reports | LATER | V5.11 reporting contract | Do not build from ad-hoc queries |

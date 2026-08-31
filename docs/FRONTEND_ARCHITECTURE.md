@@ -32,11 +32,15 @@ not generated from SQLAlchemy.
 - `/orders` is the migrated real-data Orders list.
 - `/orders/:id` reloads an Order Summary from the API; it does not rely on
   router state from the list.
+- `/production` is the migrated read-only fabrication queue. It uses real
+  server-side search, status filtering and pagination, while each OT opens the
+  existing Flask operational workspace.
 - Unknown React routes render a readable local 404.
 
-The Dashboard, Production, Warehouse and Reports navigation items are explicit
-links to Flask when the current session has the corresponding permission. No
-fake React pages stand in for unmigrated modules.
+Dashboard, Warehouse and Reports remain explicit Flask links when the session
+has the corresponding permission. Production Tracking is also a labeled legacy
+link and is hidden without `production.summary.view`. No fake React pages stand
+in for unmigrated modules.
 
 ## Visual system
 
@@ -75,9 +79,10 @@ npm run build
 ## Migration strategy
 
 Each future vertical should ship API contract, tests, React screen and legacy
-coexistence together. The next candidates are Production Execution, Production
-Tracking and Production OT. They should reuse this shell, client and error-state
-system rather than duplicate them.
+coexistence together. Production Execution established the first post-Orders
+feature folder, real-data work queue and route-process strip. Production
+Tracking and Production OT remain the next candidates and must reuse the same
+canonical production snapshot/progress service, shell, client and page states.
 
 Warehouse React starts only after V5.7/V5.8 stabilizes its canonical workflow.
 Reports React depends on the V5.11 reporting contract/read models. Dashboard
