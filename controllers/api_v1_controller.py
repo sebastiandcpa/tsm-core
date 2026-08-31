@@ -6,6 +6,7 @@ from flask import Blueprint, current_app, jsonify, request
 from flask_login import current_user
 
 from utils.order_read_model import MAX_PAGE_SIZE, get_order_summary, list_orders
+from utils.production_read_model import list_production_orders
 
 
 api_v1_bp = Blueprint('api_v1_bp', __name__, url_prefix='/api/v1')
@@ -41,6 +42,7 @@ def _current_permissions():
     keys = (
         'ot.view', 'ot.create', 'ot.edit',
         'production.view', 'production.edit',
+        'production.summary.view',
         'warehouse.view', 'reports.view', 'users.manage',
     )
     return [key for key in keys if current_user.has_permission(key)]
@@ -148,3 +150,45 @@ def order_resource(order_id):
         return api_error('ORDER_NOT_FOUND', 'La orden solicitada no existe.', 404)
     order['legacy_routes'] = _visible_legacy_routes(order)
     return jsonify({'data': order})
+
+
+@api_v1_bp.get('/production/orders')
+@api_permission_required('production.view')
+def production_orders_collection():
+    page = _positive_integer('page', 1)
+    page_size = _positive_integer('page_size', 18)
+    if page is None or page_size is None or page_size > MAX_PAGE_SIZE:
+        return api_error(
+            'INVALID_PAGINATION',
+            f'page y page_size deben ser enteros positivos; page_size máximo {MAX_PAGE_SIZE}.',
+            400,
+        )
+    search = str(request.args.get('search') or '').strip()
+    if len(search) > 100:
+        return api_error('INVALID_SEARCH', 'La búsqueda admite hasta 100 caracteres.', 422)
+
+    try:
+        result = list_production_orders(
+            page=page,
+            page_size=page_size,
+            search=search,
+            status=request.args.get('status', ''),
+        )
+    except Exception:
+        current_app.logger.exception('api_v1_production_orders_failed')
+        return api_error(
+            'PRODUCTION_ORDERS_UNAVAILABLE',
+            'No se pudo cargar la cola de producción.',
+            500,
+        )
+    return jsonify({
+        'data': result.items,
+        'meta': {
+            'page': result.page,
+            'page_size': result.page_size,
+            'total': result.total,
+            'total_pages': result.total_pages,
+        },
+        'summary': result.summary,
+        'facets': {'statuses': result.statuses},
+    })

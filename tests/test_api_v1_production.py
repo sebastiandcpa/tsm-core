@@ -1,0 +1,115 @@
+from datetime import date
+
+from db_config import db
+from models.catalogo_ot import CatalogoOT
+from models.produccion import ComponenteOT
+
+
+def test_production_orders_requires_authentication(client):
+    response = client.get('/api/v1/production/orders')
+
+    assert response.status_code == 401
+    assert response.get_json()['error']['code'] == 'AUTHENTICATION_REQUIRED'
+
+
+def test_production_orders_requires_permission(client, login):
+    login('admin')
+    response = client.get('/api/v1/production/orders')
+
+    assert response.status_code == 403
+    assert response.get_json()['error']['code'] == 'PERMISSION_DENIED'
+
+
+def test_production_orders_returns_explicit_execution_contract(
+    app, client, login, ids
+):
+    with app.app_context():
+        component = db.session.get(ComponenteOT, ids['component'])
+        component.peso_total_kg = 100
+        component.hab_real = 5
+        db.session.commit()
+
+    login('viewer')
+    response = client.get('/api/v1/production/orders?page=1&page_size=10')
+    payload = response.get_json()
+
+    assert response.status_code == 200
+    assert payload['meta'] == {
+        'page': 1, 'page_size': 10, 'total': 1, 'total_pages': 1,
+    }
+    assert payload['summary'] == {
+        'total': 1, 'in_progress': 1, 'prepared': 1, 'delayed': 0,
+    }
+    order = payload['data'][0]
+    assert order['id'] == ids['ot']
+    assert order['number'] == '2026-TEST'
+    assert order['progress']['total_weight_kg'] == 100.0
+    assert order['progress']['physical'] >= 0.0
+    assert order['preparation'] == {
+        'packing_lists': 1,
+        'fabrication_items': 1,
+        'supply_items': 0,
+        'sites': [],
+    }
+    assert order['route']['total_processes'] == len(order['route']['processes'])
+    assert order['legacy_routes']['workspace'] == f"/produccion/{ids['ot']}"
+    serialized = str(payload).lower()
+    assert 'password' not in serialized
+    assert 'dni' not in serialized
+    assert 'process_weights' not in serialized
+
+
+def test_production_orders_filters_and_paginates_real_snapshot(
+    app, client, login
+):
+    with app.app_context():
+        db.session.add(CatalogoOT(
+            ot='2026-SECOND',
+            cliente='Otro cliente',
+            fecha_iniciado=date(2026, 8, 1),
+            fecha_termino=None,
+            descripcion=None,
+            estado='No Empezado',
+        ))
+        db.session.commit()
+
+    login('viewer')
+    filtered = client.get(
+        '/api/v1/production/orders?search=SECOND&status=No%20Empezado&page_size=1'
+    )
+    payload = filtered.get_json()
+
+    assert filtered.status_code == 200
+    assert payload['meta']['total'] == 1
+    assert payload['data'][0]['number'] == '2026-SECOND'
+    assert payload['data'][0]['description'] is None
+    assert payload['data'][0]['dates']['end'] is None
+    assert 'No Empezado' in payload['facets']['statuses']
+
+
+def test_production_orders_exposes_real_attention_codes(app, client, login, ids):
+    with app.app_context():
+        work_order = db.session.get(CatalogoOT, ids['ot'])
+        work_order.fecha_iniciado = date(2019, 1, 1)
+        work_order.fecha_termino = date(2020, 1, 1)
+        db.session.commit()
+
+    login('viewer')
+    response = client.get('/api/v1/production/orders')
+    order = response.get_json()['data'][0]
+
+    assert response.status_code == 200
+    assert order['attention_codes'] == ['DUE_DATE_PASSED']
+    assert response.get_json()['summary']['delayed'] == 1
+
+
+def test_production_orders_rejects_invalid_query(client, login):
+    login('viewer')
+
+    pagination = client.get('/api/v1/production/orders?page_size=101')
+    search = client.get('/api/v1/production/orders?search=' + ('x' * 101))
+
+    assert pagination.status_code == 400
+    assert pagination.get_json()['error']['code'] == 'INVALID_PAGINATION'
+    assert search.status_code == 422
+    assert search.get_json()['error']['code'] == 'INVALID_SEARCH'
