@@ -53,7 +53,7 @@ export function OrdersPage() {
 
       <div className="summary-strip" aria-label="Resumen del listado">
         <div><span>Órdenes encontradas</span><strong>{meta?.total ?? '—'}</strong></div>
-        <div><span>Fuente</span><strong>PostgreSQL</strong><small>Datos reales vía API v1</small></div>
+        <div><span>Fuente</span><strong>API v1</strong><small>Datos del backend operativo</small></div>
         <div><span>Vista</span><strong>Operacional</strong><small>Producción y abastecimiento</small></div>
       </div>
 
