@@ -729,6 +729,59 @@ def dashboard_operations():
     })
 
 
+@mes_bp.get('/produccion')
+@login_required
+@permission_required('production.view')
+def production_execution():
+    """Cola operativa para seleccionar la OT que se trabajará."""
+    snapshot = _production_snapshot()
+    orders = snapshot['work_order_summaries']
+    today = date.today()
+    kpis = {
+        'total': len(orders),
+        'in_progress': sum(_is_in_progress_state(row['state']) for row in orders),
+        'with_packing_list': sum(row['packing_lists'] > 0 for row in orders),
+        'delayed': sum(
+            _is_in_progress_state(row['state'])
+            and row['end'] is not None
+            and row['end'] < today
+            for row in orders
+        ),
+    }
+    return render_template(
+        'production_execution.html',
+        orders=orders,
+        kpis=kpis,
+        today=today,
+        active_module='production_execution',
+    )
+
+
+@mes_bp.get('/produccion/seguimiento')
+@login_required
+@permission_required('production.summary.view')
+def production_tracking():
+    """Vista transversal de supervisión construida con métricas existentes."""
+    snapshot = _production_snapshot(in_progress_only=True)
+    operation = _dashboard_context(snapshot)
+    today = date.today()
+    priorities = sorted(
+        operation['orders'],
+        key=lambda row: (
+            row['end'] is None,
+            row['end'] or date.max,
+            row['progress'],
+        ),
+    )
+    return render_template(
+        'production_tracking.html',
+        operation=operation,
+        priorities=priorities,
+        today=today,
+        active_module='production_tracking',
+    )
+
+
 @mes_bp.get('/almacen')
 @mes_bp.get('/mes/almacen')
 @login_required

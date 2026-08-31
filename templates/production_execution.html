@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% from "components/icons.html" import lucide_icon with context %}
+{% from "components/work_order_actions.html" import production_queue_actions with context %}
+
+{% block title %}Producción · Ejecución{% endblock %}
+
+{% block content %}
+<div class="tsm-page operations-page production-execution-page" data-operation-list>
+    <header class="tsm-page-header operations-page-header">
+        <div class="tsm-page-heading">
+            <span class="tsm-page-eyebrow">Producción</span>
+            <h1>Ejecución</h1>
+            <p>Selecciona una orden para continuar su fabricación.</p>
+        </div>
+    </header>
+
+    <section class="operations-kpi-grid" aria-label="Resumen de ejecución">
+        {% for label, value, detail, tone in [
+            ('Órdenes disponibles', kpis.total, 'OTs activas en el sistema', 'blue'),
+            ('En proceso', kpis.in_progress, 'Fabricación iniciada', 'orange'),
+            ('Preparadas', kpis.with_packing_list, 'Con Packing List registrado', 'green'),
+            ('Fuera de fecha', kpis.delayed, 'Requieren priorización', 'red')
+        ] %}
+        <article class="operations-kpi is-{{ tone }}">
+            <span>{{ label }}</span><strong>{{ value }}</strong><small>{{ detail }}</small>
+        </article>
+        {% endfor %}
+    </section>
+
+    <section class="tsm-panel operations-list-panel">
+        <header class="operations-section-header">
+            <div><span class="mes-section-mark"></span><h2>Cola de fabricación</h2></div>
+            <span data-operation-result-count>{{ orders|length }} órdenes</span>
+        </header>
+        <div class="tsm-filter-bar">
+            <label class="tsm-search-field" for="production-execution-search">
+                {{ lucide_icon('search') }}
+                <input id="production-execution-search" type="search" placeholder="Buscar por OT, cliente o descripción" autocomplete="off" data-operation-search>
+            </label>
+            <label class="tsm-select-field" for="production-execution-state">
+                <span class="sr-only">Filtrar por estado productivo</span>
+                <select id="production-execution-state" data-operation-state>
+                    <option value="">Estado: Todos</option>
+                    <option value="en proceso">En proceso</option>
+                    <option value="no empezado">No empezado</option>
+                    <option value="terminado">Terminado</option>
+                </select>
+                {{ lucide_icon('chevron-down') }}
+            </label>
+        </div>
+
+        {% if orders %}
+        <div class="tsm-data-scroll operations-table-scroll">
+            <table class="tsm-data-table operations-table production-execution-table">
+                <colgroup>
+                    <col class="col-ot"><col class="col-context"><col class="col-state"><col class="col-progress"><col class="col-preparation"><col class="col-processes"><col class="col-attention"><col class="col-functions">
+                </colgroup>
+                <thead><tr>
+                    <th>OT</th><th>Cliente / descripción</th><th>Estado producción</th><th class="is-number">Avance</th><th>Preparación</th><th>Procesos</th><th>Atención</th><th class="is-functions" aria-label="Funciones"><span class="sr-only">Funciones</span></th>
+                </tr></thead>
+                <tbody>
+                {% for order in orders %}
+                {% set delayed = order.end and order.end < today and order.state|lower != 'terminado' %}
+                <tr data-operation-row data-state="{{ order.state|lower }}" data-search="{{ order.ot }} {{ order.cliente }} {{ order.description }}">
+                    <td><a class="tsm-ot-link" href="{{ url_for('gestion_ot_bp.produccion', id=order.id) }}">{{ order.ot }}{{ lucide_icon('chevron-right') }}</a></td>
+                    <td><span class="tsm-cell-primary">{{ order.cliente }}</span><span class="tsm-cell-secondary" title="{{ order.description }}">{{ order.description }}</span></td>
+                    <td><span class="tsm-status-badge {{ 'is-complete' if order.state|lower == 'terminado' else 'is-running' if order.state|lower == 'en proceso' else '' }}">{{ order.state }}</span></td>
+                    <td class="is-number"><div class="tsm-progress-value"><strong>{{ '%.1f'|format(order.progress) }}%</strong><i><b style="width:{{ order.progress }}%"></b></i></div></td>
+                    <td><span class="tsm-cell-primary">{{ order.packing_lists }} PL</span><span class="tsm-cell-secondary">{{ order.fabrication_items }} elementos</span></td>
+                    <td><span class="tsm-cell-primary">{{ order.processes|length }} activos</span><span class="tsm-cell-secondary">{{ order.routes[0] if order.routes else 'Ruta no definida' }}</span></td>
+                    <td>{% if delayed %}<span class="tsm-attention is-danger">Fuera de fecha</span>{% elif order.packing_lists == 0 %}<span class="tsm-attention is-warning">Sin Packing List</span>{% else %}<span class="tsm-attention">Sin bloqueo visible</span>{% endif %}</td>
+                    <td class="is-functions">{{ production_queue_actions(order) }}</td>
+                </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <div class="tsm-empty-state" data-operation-empty hidden><strong>No hay órdenes con estos filtros</strong><p>Prueba con otro término o estado de producción.</p></div>
+        {% else %}
+        <div class="tsm-empty-state"><strong>No hay órdenes disponibles para Producción</strong><p>Las OTs activas aparecerán aquí cuando se registren en Órdenes.</p></div>
+        {% endif %}
+    </section>
+</div>
+{% endblock %}
+
+{% block scripts %}<script src="{{ url_for('static', filename='js/production_overview.js') }}?v=1.0.0"></script>{% endblock %}

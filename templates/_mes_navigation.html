@@ -6,8 +6,8 @@
     'almacen' if endpoint == 'mes_bp.almacen' or path in ['/almacen', '/mes/almacen'] else
     'reportes' if path.endswith('/reportes') else
     'ordenes' if endpoint == 'gestion_ot_bp.catalogo_ot' or path == '/catalogo-ot' else
-    'seguimiento' if endpoint in ['gestion_ot_bp.seguimiento', 'gestion_ot_bp.seguimiento_legacy'] or path.startswith('/seguimiento/') else
-    'produccion' if endpoint == 'gestion_ot_bp.produccion' or path.startswith('/produccion/') else
+    'production_tracking' if endpoint in ['mes_bp.production_tracking', 'gestion_ot_bp.seguimiento', 'gestion_ot_bp.seguimiento_legacy'] or path.startswith('/seguimiento/') else
+    'production_execution' if endpoint in ['mes_bp.production_execution', 'gestion_ot_bp.produccion'] or path.startswith('/produccion') else
     'administracion' if endpoint.startswith('admin_bp.') or path.startswith('/admin/') else
     ''
 ) %}
@@ -40,30 +40,22 @@
             <a class="app-nav-link {{ 'is-active' if selected == 'ordenes' else '' }}" href="{{ url_for('gestion_ot_bp.catalogo_ot') }}">Órdenes</a>
             {% endif %}
             {% if can_view_production %}
-            <details class="app-nav-dropdown {{ 'is-active' if selected in ['produccion', 'seguimiento'] else '' }}" data-app-dropdown>
+            <details class="app-nav-dropdown {{ 'is-active' if selected in ['production_execution', 'production_tracking'] else '' }}" data-app-dropdown>
                 <summary aria-label="Abrir navegación de Producción"><span>Producción</span>{{ lucide_icon('chevron-down') }}</summary>
                 <div class="app-nav-popover">
-                    <a class="{{ 'is-active' if selected == 'produccion' else '' }}" href="{% if ot is defined and ot %}{{ url_for('gestion_ot_bp.produccion', id=ot.item) }}{% else %}{{ url_for('gestion_ot_bp.catalogo_ot') }}{% endif %}">
-                        {{ lucide_icon('factory') }}<span><strong>Panel</strong><small>Matriz operativa</small></span>
+                    <a class="{{ 'is-active' if selected == 'production_execution' else '' }}" href="{{ url_for('mes_bp.production_execution') }}">
+                        {{ lucide_icon('factory') }}<span><strong>Ejecución</strong><small>Entrar a fabricar una OT</small></span>
                     </a>
                     {% if can_view_tracking %}
-                    <a class="{{ 'is-active' if selected == 'seguimiento' else '' }}" href="{% if ot is defined and ot %}{{ url_for('gestion_ot_bp.seguimiento', ot_code=ot.ot) }}{% else %}{{ url_for('gestion_ot_bp.catalogo_ot') }}{% endif %}">
-                        {{ lucide_icon('activity') }}<span><strong>Seguimiento</strong><small>Estado integral de OT</small></span>
+                    <a class="{{ 'is-active' if selected == 'production_tracking' else '' }}" href="{{ url_for('mes_bp.production_tracking') }}">
+                        {{ lucide_icon('activity') }}<span><strong>Seguimiento</strong><small>Supervisión transversal</small></span>
                     </a>
                     {% endif %}
                 </div>
             </details>
             {% endif %}
             {% if can_view_warehouse %}
-            <details class="app-nav-dropdown {{ 'is-active' if selected == 'almacen' else '' }}" data-app-dropdown>
-                <summary aria-label="Abrir navegación de Almacén"><span>Almacén</span>{{ lucide_icon('chevron-down') }}</summary>
-                <div class="app-nav-popover">
-                    <a href="{{ url_for('mes_bp.almacen') }}">{{ lucide_icon('warehouse') }}<span><strong>Panel</strong><small>Órdenes y requerimientos</small></span></a>
-                    <a href="{% if selected_work_order is defined and selected_work_order %}{{ url_for('mes_bp.almacen', ot=selected_work_order.item) }}#warehouse-summary{% else %}{{ url_for('mes_bp.almacen') }}{% endif %}">
-                        {{ lucide_icon('activity') }}<span><strong>Seguimiento</strong><small>Flujo de abastecimiento</small></span>
-                    </a>
-                </div>
-            </details>
+            <a class="app-nav-link {{ 'is-active' if selected == 'almacen' else '' }}" href="{{ url_for('mes_bp.almacen') }}">Almacén</a>
             {% endif %}
             {% if can_view_reports %}
             <a class="app-nav-link {{ 'is-active' if selected == 'reportes' else '' }}" href="{{ url_for('mes_bp.reportes') }}">Reportes</a>
