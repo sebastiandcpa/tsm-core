@@ -192,9 +192,12 @@ def test_viewer_catalog_uses_explicit_read_only_actions(client, login):
     page = response.get_data(as_text=True)
 
     assert response.status_code == 200
-    assert 'Ver OT' in page
-    assert 'work-order-action-button is-primary' in page
-    assert '/seguimiento/' in page
+    assert 'class="tsm-ot-link"' in page
+    assert 'data-tooltip="Ver OT"' not in page
+    assert '/ordenes/' in page
+    assert 'work-order-action-button is-primary' not in page
+    assert 'Editar OT' not in page
+    assert 'Archivar OT' not in page
     assert '/reporte/seleccionar/' not in page
     assert 'Documentación' not in page
 

@@ -8,13 +8,13 @@ def read(path):
     return (ROOT / path).read_text(encoding='utf-8')
 
 
-def test_catalog_uses_icon_primary_action_and_text_overflow_menu(client, login):
+def test_catalog_uses_ot_link_and_text_overflow_menu(client, login):
     login('editor')
     page = client.get('/catalogo-ot').get_data(as_text=True)
 
-    assert 'work-order-action-button is-primary' in page
-    assert 'data-tooltip="Ver OT"' in page
-    assert '#eye' in page
+    assert 'class="tsm-ot-link"' in page
+    assert 'data-tooltip="Ver OT"' not in page
+    assert '#eye' not in page
     assert 'Abrir producci' in page
     assert 'Abrir almac' in page
     assert 'Seguimiento integral' in page
@@ -27,7 +27,7 @@ def test_viewer_does_not_receive_lifecycle_mutations(client, login):
     login('viewer')
     page = client.get('/catalogo-ot').get_data(as_text=True)
 
-    assert 'data-tooltip="Ver OT"' in page
+    assert 'class="tsm-ot-link"' in page
     assert 'Editar OT' not in page
     assert 'Archivar OT' not in page
 
@@ -52,8 +52,8 @@ def test_reports_have_real_module_entry_and_existing_generator(client, login):
     page = response.get_data(as_text=True)
 
     assert response.status_code == 200
-    assert 'Informes por orden de trabajo' in page
-    assert 'Reporte fotogr' in page
+    assert 'Órdenes con reportes' in page
+    assert 'Fotogr' in page
     assert '/reporte/seleccionar/' in page
 
 
@@ -95,7 +95,7 @@ def test_top_navigation_uses_compact_domain_dropdowns_without_future_modules():
 
     assert 'data-app-dropdown' in navigation
     assert '<span>Producción</span>' in navigation
-    assert '<span>Almacén</span>' in navigation
+    assert '>Almacén</a>' in navigation
     assert 'Seguimiento integral' not in navigation
     assert 'initializeTopNavigation' in script
     assert 'setMobileNavigation' in script
@@ -136,8 +136,56 @@ def test_reusable_action_tooltips_are_keyboard_accessible():
     script = read('static/js/base.js')
     styles = read('static/css/base.css')
 
-    assert 'aria-label="Ver OT' in component
+    assert 'aria-label="Más acciones para' in component
     assert 'data-tooltip="Más acciones"' in component
     assert "target.addEventListener('focus'" in script
     assert '}, 250);' in script
     assert '.app-tooltip' in styles
+
+
+def test_production_global_routes_have_distinct_operational_purposes(client, login):
+    login('editor')
+    execution = client.get('/produccion')
+    tracking = client.get('/produccion/seguimiento')
+
+    assert execution.status_code == 200
+    assert tracking.status_code == 200
+    assert 'Cola de fabricación' in execution.get_data(as_text=True)
+    assert 'Selecciona una orden para continuar su fabricación.' in execution.get_data(as_text=True)
+    assert 'Prioridades operativas' in tracking.get_data(as_text=True)
+    assert 'Supervisa prioridades, fechas y avance transversal' in tracking.get_data(as_text=True)
+
+
+def test_system_wide_operational_navigation_and_table_contracts():
+    navigation = read('templates/_mes_navigation.html')
+    base = read('templates/base.html')
+    action_component = read('templates/components/work_order_actions.html')
+    scoped_templates = [
+        read('templates/catalogo_ot.html'),
+        read('templates/production_execution.html'),
+        read('templates/production_tracking.html'),
+        read('templates/almacen.html'),
+        read('templates/reportes.html'),
+    ]
+
+    assert '>Panel<' not in navigation
+    assert '>Ejecución<' in navigation
+    assert "url_for('mes_bp.production_execution')" in navigation
+    assert "url_for('mes_bp.production_tracking')" in navigation
+    assert 'app-sidebar' not in base
+    assert "lucide_icon('eye')" not in action_component
+
+    for template in scoped_templates:
+        assert '<th>Acciones</th>' not in template
+        assert '<th>ACCIONES</th>' not in template
+        assert "lucide_icon('eye')" not in template
+
+    for template_path in (
+        'templates/catalogo_ot.html',
+        'templates/production_execution.html',
+        'templates/almacen.html',
+        'templates/reportes.html',
+    ):
+        template = read(template_path)
+        assert 'tsm-data-table' in template
+        assert '<colgroup>' in template

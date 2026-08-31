@@ -131,7 +131,7 @@ def test_mes_navigation_is_text_only_and_dashboard_refreshes_without_layout_shif
     assert 'material-symbols-rounded' not in navigation
     assert 'id="app-topbar"' in navigation
     assert 'id="app-primary-nav"' in navigation
-    assert '>Almacén</span>' in navigation
+    assert '>Almacén</a>' in navigation
     assert 'Kardex' not in navigation
     assert 'mes-nav-refresh' not in navigation
     assert 'Planeamiento' not in navigation
@@ -211,7 +211,7 @@ def test_messages_and_history_share_the_same_surface_components():
 
     assert 'class="tracking-order-card"' not in tracking_template
     assert 'class="tracking-v3-toolbar"' in tracking_template
-    assert '<span>Volver al catálogo</span>' in tracking_template
+    assert '<span>Volver a seguimiento</span>' in tracking_template
     assert '<span>Abrir producción</span>' in tracking_template
     assert '>factory</span><span>Abrir producción</span>' not in tracking_template
     assert tracking_template.count('data-open-activity') == 1
