@@ -35,6 +35,17 @@
         return node;
     }
 
+    function lucideIcon(iconName, className = '') {
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+        svg.setAttribute('class', `tsm-icon ${className}`.trim());
+        svg.setAttribute('aria-hidden', 'true');
+        svg.setAttribute('focusable', 'false');
+        use.setAttribute('href', `${config.iconSpriteUrl}#${iconName}`);
+        svg.append(use);
+        return svg;
+    }
+
     function toArray(value) {
         return Array.isArray(value) ? value : [];
     }
@@ -136,21 +147,21 @@
     function classifyAuditEvent(message) {
         const text = String(message || '').toLocaleLowerCase('es');
         if (text.includes('personal') || text.includes('operario') || text.includes('asignado')) {
-            return { className: 'is-personnel', icon: 'person_add', label: 'Personal' };
+            return { className: 'is-personnel', icon: 'circle-user-round', label: 'Personal' };
         }
         if (text.includes('avance') || text.includes('progreso')) {
-            return { className: 'is-progress', icon: 'trending_up', label: 'Avance' };
+            return { className: 'is-progress', icon: 'chart-no-axes-combined', label: 'Avance' };
         }
         if (text.includes('estado')) {
-            return { className: 'is-status', icon: 'flag', label: 'Estado' };
+            return { className: 'is-status', icon: 'badge-check', label: 'Estado' };
         }
         if (text.includes('cantidad') || text.includes('unidad')) {
-            return { className: 'is-quantity', icon: 'numbers', label: 'Cantidad' };
+            return { className: 'is-quantity', icon: 'sheet', label: 'Cantidad' };
         }
         if (text.includes('elimin')) {
-            return { className: 'is-delete', icon: 'delete', label: 'Eliminación' };
+            return { className: 'is-delete', icon: 'archive', label: 'Eliminación' };
         }
-        return { className: 'is-default', icon: 'history', label: 'Cambio' };
+        return { className: 'is-default', icon: 'activity', label: 'Cambio' };
     }
 
     function firstDefined(source, keys, fallback = '') {
@@ -179,9 +190,7 @@
     function createEmptyState(iconName, title, description, extraClass = '') {
         const empty = element('div', `tracking-empty ${extraClass}`.trim());
         if (iconName) {
-            const icon = element('span', 'material-symbols-rounded', iconName);
-            icon.setAttribute('aria-hidden', 'true');
-            empty.append(icon);
+            empty.append(lucideIcon(iconName));
         }
         empty.append(element('strong', '', title), element('p', '', description));
         return empty;
@@ -634,7 +643,7 @@
 
         if (!safeMessages.length) {
             fragment.append(createEmptyState(
-                'forum',
+                'message-square-text',
                 'No hay mensajes en esta OT',
                 'Los mensajes registrados desde Producción aparecerán aquí.',
                 'tracking-empty-activity',
@@ -675,7 +684,7 @@
 
         if (!safeEvents.length) {
             fragment.append(createEmptyState(
-                'manage_history',
+                'activity',
                 'Aún no hay cambios registrados',
                 'Los avances y asignaciones de Producción se mostrarán aquí.',
                 'tracking-empty-activity',
@@ -686,8 +695,7 @@
             const type = classifyAuditEvent(event.mensaje);
             previousGroup = appendDateSeparator(fragment, event.fecha, previousGroup);
             const article = element('article', `tracking-activity-entry tracking-audit-entry ${type.className}`);
-            const marker = element('span', 'tracking-activity-marker material-symbols-rounded', type.icon);
-            marker.setAttribute('aria-hidden', 'true');
+            const marker = lucideIcon(type.icon, 'tracking-activity-marker');
 
             const copy = element('div', 'tracking-activity-copy');
             const meta = element('div', 'tracking-activity-meta');

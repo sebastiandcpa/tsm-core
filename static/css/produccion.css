@@ -1402,3 +1402,28 @@ body.production-detail-open { overflow: hidden !important; }
     .production-matrix-toolbar-actions { flex-wrap: wrap; }
     .production-save-button { flex: 1 1 150px; }
 }
+
+/* System-wide consistency pass: preserve the technical matrix, refine its frame. */
+.production-page .ot-context-tabs { margin-bottom: 8px; }
+.production-v3-toolbar-dates { justify-content: flex-end; }
+.production-v3-toolbar-actions .tsm-button-secondary { background: #fff; }
+.production-v3-summary,
+.production-v3-operation-flow,
+.production-v3-operation-alerts,
+.production-v3-lots,
+#table-module { border-color: #d8e0e9 !important; }
+.production-v3-summary strong,
+.production-weight-kpi strong,
+.kpi-mini-card span { font-variant-numeric: tabular-nums; }
+.production-matrix thead th { vertical-align: middle; }
+.production-matrix tbody td { vertical-align: middle; }
+.production-matrix tbody td:nth-child(3),
+.production-matrix tbody td:nth-child(5),
+.production-matrix tbody td:nth-child(6),
+.production-matrix tbody td:nth-child(7) { font-variant-numeric: tabular-nums; text-align: right; }
+.matrix-wrapper { max-width: 100%; overflow-x: auto; overscroll-behavior-inline: contain; }
+
+@media (max-width: 680px) {
+    .production-v3-toolbar-dates { justify-content: stretch; }
+    .production-page .ot-context-tabs { margin-right: 0; margin-left: 0; }
+}

@@ -1,13 +1,14 @@
 ﻿{% extends "base.html" %}
 
 {% from "components/icons.html" import lucide_icon with context %}
+{% from "components/ot_context.html" import work_order_tabs with context %}
 {% block title %}Producción - {{ ot.ot }}{% endblock %}
 {% block page_title %}Avance de Producción{% endblock %}
 {% block page_subtitle %}Levantamiento de información en planta{% endblock %}
 
 {% block head_extra %}
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-<link rel="stylesheet" href="{{ url_for('static', filename='css/produccion.css') }}?v=7.0.2">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/produccion.css') }}?v=7.1.0">
 {% endblock %}
 
 {% block content %}
@@ -349,7 +350,7 @@
     <header class="production-v3-toolbar production-page-header tsm-page-header">
         <div class="tsm-page-heading">
             <nav class="production-breadcrumb" aria-label="Migas de pan">
-                <a href="{{ url_for('gestion_ot_bp.catalogo_ot') }}">Órdenes</a>
+                <a href="{{ url_for('mes_bp.production_execution') }}">Ejecución</a>
                 <span aria-hidden="true">/</span>
                 <span>{{ ot.ot }}</span>
             </nav>
@@ -370,6 +371,7 @@
             <input id="fecha-termino-input" type="date" value="{{ ot.fecha_termino.isoformat() if ot.fecha_termino else '' }}" min="{{ ot.fecha_iniciado.isoformat() if ot.fecha_iniciado else '' }}" {% if not can_edit %}disabled{% endif %} onchange="guardarFechaTermino(this)">
         </label>
     </div>
+    {{ work_order_tabs(ot, 'production') }}
 
     {% if not can_edit %}
     <div class="mb-4 flex items-start gap-3 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-blue-900">

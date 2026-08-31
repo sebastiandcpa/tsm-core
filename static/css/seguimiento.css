@@ -6155,6 +6155,48 @@ body.tracking-overlay-open {
     box-sizing: border-box !important;
 }
 
+/* System-wide consistency pass: OT tracking shares the operational shell. */
+.tracking-page { width: 100%; max-width: none; color: #17243a; }
+.tracking-page > .ot-context-tabs { margin-bottom: 10px; }
+.tracking-v3-toolbar {
+    min-height: 58px !important;
+    margin-bottom: 8px !important;
+    padding: 8px 10px !important;
+    border: 1px solid #d8e0e9 !important;
+    border-radius: 8px !important;
+    background: #fff !important;
+    box-shadow: none !important;
+}
+.tracking-v3-context { min-width: 0 !important; }
+.tracking-v3-context > span { padding-right: 12px !important; padding-left: 12px !important; }
+.tracking-v3-actions { flex: 0 0 auto; }
+.tracking-v3-actions .tsm-button { min-height: 32px !important; border-radius: 6px !important; }
+.tracking-overview-icon .tsm-icon { width: 18px; height: 18px; }
+.tracking-panel,
+.tracking-workspace { border-color: #d8e0e9 !important; border-radius: 8px !important; box-shadow: none !important; }
+.tracking-panel-header { min-height: 42px !important; padding: 0 13px !important; background: #fbfcfe !important; }
+.tracking-panel-title > .tsm-icon { width: 17px; height: 17px; color: #2563eb; }
+.tracking-icon-button > .tsm-icon { width: 17px; height: 17px; }
+.tracking-empty > .tsm-icon {
+    width: 30px;
+    height: 30px;
+    margin-bottom: 10px;
+    padding: 9px;
+    border-radius: 10px;
+    background: #edf2f7;
+    color: #8b9aae;
+}
+.tracking-activity-marker.tsm-icon { width: 18px; height: 18px; padding: 6px; }
+.tracking-process-card { border-radius: 6px !important; box-shadow: none !important; }
+.tracking-progress { height: 4px !important; }
+.tracking-workspace-heading { min-height: 58px !important; }
+
+@media (max-width: 760px) {
+    .tracking-v3-toolbar { align-items: stretch !important; flex-direction: column !important; }
+    .tracking-v3-actions { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; width: 100% !important; }
+    .tracking-v3-actions .tsm-button:last-child { grid-column: 1 / -1; }
+}
+
 /* Seguimiento 8.12: Actividad conserva el mismo contenedor que Volver al catálogo. */
 .tracking-v3-actions button.tsm-button-secondary {
     border: 1px solid #cbd5e1 !important;
