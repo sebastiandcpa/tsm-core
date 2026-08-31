@@ -15,7 +15,9 @@ from utils.auth import permission_required
 from models.catalogo_ot import CatalogoOT
 from models.produccion import (
     AsignacionPersonalProceso,
+    AsignacionPersonalProcesoV5,
     AvanceElementoProceso,
+    AvanceElementoProcesoV5,
     BitacoraOT,
     ComponenteOT,
     ImportacionPackingList,
@@ -36,6 +38,10 @@ from utils.production_metrics import (
 )
 from utils.production_progress import production_progress_summary
 from utils.schema_capabilities import get_schema_capabilities
+from utils.production_execution_service import (
+    ProductionExecutionError,
+    ProductionExecutionService,
+)
 
 
 produccion_bp = Blueprint('produccion_bp', __name__)
@@ -425,6 +431,22 @@ def _validate_real_period(start_value, end_value):
             'La fecha real de término no puede ser anterior al inicio.'
         )
     return start_date, end_date
+
+
+def _coerce_personnel_ids(value, field_name):
+    if value is None:
+        return []
+    if not isinstance(value, list):
+        raise ValidationError(f'El campo {field_name} debe ser una lista.')
+    parsed = []
+    seen = set()
+    for item in value:
+        personnel_id = _coerce_int(item, field_name, minimum=1)
+        if personnel_id in seen:
+            continue
+        seen.add(personnel_id)
+        parsed.append(personnel_id)
+    return parsed
 
 
 def _personnel_key(value):
@@ -1863,6 +1885,263 @@ def importar_excel():
         return jsonify({
             'success': False,
             'error': 'Ocurrió un error interno al importar los elementos.',
+        }), 500
+
+
+def _serialize_component_execution(component_id):
+    component = db.session.get(ComponenteOT, component_id)
+    if component is None:
+        return None
+
+    progress_rows = list(db.session.execute(
+        select(AvanceElementoProcesoV5, ProcesoProduccion)
+        .join(
+            ProcesoProduccion,
+            ProcesoProduccion.id == AvanceElementoProcesoV5.proceso_id,
+        )
+        .where(AvanceElementoProcesoV5.componente_id == component.id)
+        .order_by(AvanceElementoProcesoV5.orden.asc())
+    ).all())
+    progress_ids = [progress.id for progress, _process in progress_rows]
+    assignment_rows = []
+    if progress_ids:
+        assignment_rows = list(db.session.execute(
+            select(AsignacionPersonalProcesoV5, PersonalProduccion)
+            .join(
+                PersonalProduccion,
+                PersonalProduccion.id == AsignacionPersonalProcesoV5.personal_id,
+            )
+            .where(AsignacionPersonalProcesoV5.avance_id.in_(progress_ids))
+            .order_by(AsignacionPersonalProcesoV5.id.asc())
+        ).all())
+
+    assignments_by_progress = {}
+    assigned_personnel_ids = set()
+    for assignment, person in assignment_rows:
+        assigned_personnel_ids.add(person.id)
+        assignments_by_progress.setdefault(assignment.avance_id, []).append({
+            'id': assignment.id,
+            'personnel_id': person.id,
+            'name': person.nombre,
+            'person_active': person.activo,
+            'role': assignment.rol_trabajo,
+            'state': assignment.estado,
+            'valid_from': (
+                assignment.vigente_desde.isoformat()
+                if assignment.vigente_desde else None
+            ),
+            'valid_until': (
+                assignment.vigente_hasta.isoformat()
+                if assignment.vigente_hasta else None
+            ),
+        })
+
+    personnel_query = PersonalProduccion.query.filter(
+        or_(
+            PersonalProduccion.activo.is_(True),
+            PersonalProduccion.id.in_(assigned_personnel_ids),
+        )
+    ) if assigned_personnel_ids else PersonalProduccion.query.filter_by(activo=True)
+    personnel = personnel_query.order_by(
+        func.lower(PersonalProduccion.nombre).asc()
+    ).all()
+
+    processes = []
+    for progress, process in progress_rows:
+        assignments = assignments_by_progress.get(progress.id, [])
+        current = [
+            item for item in assignments
+            if item['state'] in {'PENDIENTE', 'ACTIVA'}
+        ]
+        processes.append({
+            'progress_id': progress.id,
+            'process_id': progress.proceso_id,
+            'code': process.codigo,
+            'name': process.nombre,
+            'order': progress.orden,
+            'applies': progress.aplica,
+            'state': progress.estado,
+            'completed_quantity': progress.cantidad_completada,
+            'required_quantity': component.cantidad,
+            'real_start': (
+                progress.fecha_inicio.isoformat() if progress.fecha_inicio else None
+            ),
+            'real_end': (
+                progress.fecha_fin.isoformat() if progress.fecha_fin else None
+            ),
+            'responsible': next(
+                (item for item in current if item['role'] == 'RESPONSABLE'),
+                None,
+            ),
+            'support': [item for item in current if item['role'] == 'APOYO'],
+            'assignment_history': assignments,
+        })
+    return {
+        'component': {
+            'id': component.id,
+            'code': component.marca,
+            'description': component.descripcion,
+            'required_quantity': component.cantidad,
+        },
+        'processes': processes,
+        'personnel': [
+            {
+                'id': person.id,
+                'name': person.nombre,
+                'active': person.activo,
+            }
+            for person in personnel
+        ],
+    }
+
+
+@produccion_bp.get('/api/produccion/componentes/<int:component_id>/ejecucion')
+@login_required
+def obtener_ejecucion_componente(component_id):
+    capabilities = get_schema_capabilities()
+    if not capabilities.supports_v5_production_execution:
+        return jsonify({
+            'success': False,
+            'error': 'La captura por proceso requiere Database V5.5 o posterior.',
+        }), 409
+    try:
+        execution = _serialize_component_execution(component_id)
+        if execution is None:
+            return jsonify({
+                'success': False,
+                'error': 'El componente no existe.',
+            }), 404
+        return jsonify({'success': True, 'execution': execution})
+    except Exception:
+        current_app.logger.exception(
+            'component_execution_load_failed',
+            extra={'component_id': component_id},
+        )
+        return jsonify({
+            'success': False,
+            'error': 'No se pudo consultar la ejecución del componente.',
+        }), 500
+
+
+@produccion_bp.put('/api/produccion/avances/<int:progress_id>/ejecucion-retrospectiva')
+@login_required
+@permission_required('production.edit')
+def guardar_ejecucion_retrospectiva(progress_id):
+    capabilities = get_schema_capabilities()
+    if not capabilities.supports_v5_production_execution:
+        return jsonify({
+            'success': False,
+            'error': 'La captura retrospectiva requiere Database V5.5 o posterior.',
+        }), 409
+    try:
+        data = _get_json_object()
+        expected_version = _coerce_int(
+            data.get('expected_version'),
+            'expected_version',
+            minimum=1,
+        )
+        progress = db.session.get(AvanceElementoProcesoV5, progress_id)
+        component = (
+            db.session.get(ComponenteOT, progress.componente_id)
+            if progress is not None else None
+        )
+        if progress is None or component is None:
+            return jsonify({'success': False, 'error': 'El avance no existe.'}), 404
+        packing_list = db.session.get(
+            PackingList,
+            component.pl_id,
+            with_for_update=True,
+        )
+        if packing_list is None or packing_list.archivado:
+            return jsonify({
+                'success': False,
+                'error': 'La Packing List no está disponible.',
+            }), 409
+        if int(packing_list.version or 1) != expected_version:
+            db.session.rollback()
+            return jsonify({
+                'success': False,
+                'error': 'Otra persona modificó esta Packing List. Recarga la ejecución.',
+                'current_version': packing_list.version,
+            }), 409
+
+        real_start = _coerce_optional_date(
+            data.get('real_start'), 'real_start'
+        )
+        real_end = _coerce_optional_date(data.get('real_end'), 'real_end')
+        if real_start and real_end and real_end < real_start:
+            raise ValidationError(
+                'La fecha real de término no puede ser anterior al inicio.'
+            )
+        responsible_id = data.get('responsible_personnel_id')
+        if responsible_id in ('', None):
+            responsible_id = None
+        else:
+            responsible_id = _coerce_int(
+                responsible_id,
+                'responsible_personnel_id',
+                minimum=1,
+            )
+        support_ids = _coerce_personnel_ids(
+            data.get('support_personnel_ids'),
+            'support_personnel_ids',
+        )
+        observation = _coerce_text(
+            data.get('observation'), 'observation', 2000
+        )
+        idempotency_key = _coerce_text(
+            data.get('idempotency_key'),
+            'idempotency_key',
+            160,
+            required=True,
+        )
+        event = ProductionExecutionService.capture_retrospective_execution(
+            progress_id,
+            _coerce_int(
+                data.get('completed_quantity'),
+                'completed_quantity',
+                minimum=0,
+            ),
+            real_start,
+            real_end,
+            responsible_id,
+            support_ids,
+            idempotency_key,
+            getattr(current_user, 'nombre', None) or f'Usuario {current_user.id}',
+            user_id=current_user.id,
+            observation=observation,
+        )
+        packing_list.incrementar_version()
+        db.session.commit()
+        _invalidate_operational_dashboard_cache()
+        execution = _serialize_component_execution(component.id)
+        response = jsonify({
+            'success': True,
+            'event_id': event.id,
+            'entry_mode': 'RETROSPECTIVE_MANUAL',
+            'retrospective_sessions_created': 0,
+            'version': packing_list.version,
+            'execution': execution,
+        })
+        return _version_headers(response, packing_list)
+    except (ValidationError, ProductionExecutionError) as error:
+        db.session.rollback()
+        return jsonify({'success': False, 'error': str(error)}), 400
+    except IntegrityError:
+        db.session.rollback()
+        return jsonify({
+            'success': False,
+            'error': 'La ejecución entra en conflicto con otra actualización.',
+        }), 409
+    except Exception:
+        db.session.rollback()
+        current_app.logger.exception(
+            'retrospective_execution_save_failed',
+            extra={'progress_id': progress_id, 'user_id': current_user.get_id()},
+        )
+        return jsonify({
+            'success': False,
+            'error': 'No se pudo guardar la ejecución retrospectiva.',
         }), 500
 
 

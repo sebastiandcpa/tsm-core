@@ -7,7 +7,7 @@
 
 {% block head_extra %}
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-<link rel="stylesheet" href="{{ url_for('static', filename='css/produccion.css') }}?v=4.4.0">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/produccion.css') }}?v=4.5.0">
 {% endblock %}
 
 {% block content %}
@@ -155,6 +155,62 @@
             </div>
         </div>
         <footer><button type="button" onclick="cerrarSelectorPersonal()">Cancelar</button><button type="button" class="is-primary" onclick="guardarSeleccionPersonal()">Guardar asignación</button></footer>
+    </section>
+</div>
+{% endif %}
+
+{% if can_edit %}
+<div id="retrospective-execution-overlay" class="production-personnel-overlay production-execution-overlay hidden opacity-0" aria-hidden="true">
+    <section class="production-personnel-dialog production-execution-dialog scale-95" id="retrospective-execution-dialog" role="dialog" aria-modal="true" aria-labelledby="retrospective-execution-title" tabindex="-1">
+        <header>
+            <div>
+                <p>Registro operativo</p>
+                <h2 id="retrospective-execution-title">Registrar / editar ejecución</h2>
+                <span id="retrospective-execution-context"></span>
+            </div>
+            <button type="button" onclick="cerrarCapturaEjecucion()" aria-label="Cerrar registro de ejecución"><span class="material-symbols-rounded">close</span></button>
+        </header>
+        <form id="retrospective-execution-form" class="production-execution-form" onsubmit="guardarCapturaEjecucion(event)">
+            <div class="production-execution-grid">
+                <label>
+                    <span>Cantidad completada</span>
+                    <input id="retrospective-completed-quantity" type="number" min="0" step="1" required>
+                    <small id="retrospective-required-quantity">de 0 requeridas</small>
+                </label>
+                <label>
+                    <span>Inicio real</span>
+                    <input id="retrospective-real-start" type="date">
+                    <small>Fecha conocida, sin inventar hora.</small>
+                </label>
+                <label>
+                    <span>Fin real</span>
+                    <input id="retrospective-real-end" type="date">
+                    <small>Puede coincidir con el inicio.</small>
+                </label>
+                <label>
+                    <span>Responsable</span>
+                    <select id="retrospective-responsible"><option value="">Sin responsable actual</option></select>
+                    <small>Máximo un responsable vigente.</small>
+                </label>
+            </div>
+            <fieldset class="production-execution-support">
+                <legend>Personal de apoyo</legend>
+                <div id="retrospective-support-options"></div>
+                <small>La cantidad fabricada no se multiplica por participantes.</small>
+            </fieldset>
+            <label class="production-execution-observation">
+                <span>Observación</span>
+                <textarea id="retrospective-observation" maxlength="2000" rows="2" placeholder="Motivo o fuente del registro, cuando corresponda"></textarea>
+            </label>
+            <div class="production-execution-note">
+                <span class="material-symbols-rounded" aria-hidden="true">history</span>
+                <p>Se guardará ahora como captura retrospectiva. Las fechas reales no crean sesiones ni eventos falsos en el pasado.</p>
+            </div>
+        </form>
+        <footer>
+            <button type="button" onclick="cerrarCapturaEjecucion()">Cancelar</button>
+            <button type="submit" form="retrospective-execution-form" class="is-primary" id="retrospective-execution-save">Guardar ejecución</button>
+        </footer>
     </section>
 </div>
 {% endif %}
@@ -515,5 +571,5 @@
     };
 </script>
 
-<script src="{{ url_for('static', filename='js/produccion.js') }}?v=5.3.0"></script>
+<script src="{{ url_for('static', filename='js/produccion.js') }}?v=5.4.0"></script>
 {% endblock %}

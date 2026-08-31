@@ -24,6 +24,8 @@ let personnelCatalogLoaded = false;
 let personnelCatalogRequest = null;
 let personnelSelectorProcess = null;
 let reopenSelectorAfterPersonnel = false;
+let componentExecutionDetails = null;
+let retrospectiveExecutionContext = null;
 
 let hasPendingImport = false;
 let tabsRequestInFlight = false;
@@ -106,6 +108,7 @@ function isProductionDialogOpen() {
         'personnel-selector-overlay',
         'personal-master-overlay',
         'packing-import-overlay',
+        'retrospective-execution-overlay',
     ].some(id => {
         const element = document.getElementById(id);
         return element && !element.classList.contains('hidden');
@@ -1075,6 +1078,239 @@ async function guardarSeleccionPersonal() {
         .map(input => input.value);
     const saved = await guardarOpProceso(personnelSelectorProcess, names.join(', '));
     if (saved) cerrarSelectorPersonal();
+}
+
+function formatProductionDate(value) {
+    if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return 'Sin fecha';
+    const [year, month, day] = value.split('-');
+    return `${day}/${month}/${year}`;
+}
+
+function executionProcessByCode(processKey) {
+    return componentExecutionDetails?.processes?.find(
+        process => String(process.code || '').toLowerCase() === processKey
+    ) || null;
+}
+
+function renderExecutionSummaries() {
+    if (!componentExecutionDetails?.processes) return;
+    document.querySelectorAll('[data-execution-summary]').forEach(target => {
+        const processKey = String(target.dataset.executionSummary || '').toLowerCase();
+        const process = executionProcessByCode(processKey);
+        const trigger = target.querySelector('.production-detail-execution-trigger');
+        if (!process) {
+            const strong = target.querySelector('strong');
+            const small = target.querySelector('small');
+            if (strong) strong.textContent = 'Sin personal asignado';
+            if (small) small.textContent = 'Sin avance V5 normalizado disponible';
+            if (trigger) {
+                trigger.disabled = true;
+                trigger.title = 'Este proceso todavía no tiene un avance V5 normalizado.';
+            }
+            return;
+        }
+        const responsible = process.responsible?.name || '';
+        const supports = Array.isArray(process.support) ? process.support : [];
+        if (trigger) {
+            trigger.disabled = false;
+            trigger.removeAttribute('title');
+        }
+        const teamLabel = responsible
+            ? `${responsible}${supports.length ? ` +${supports.length}` : ''}`
+            : (supports.length ? `${supports[0].name}${supports.length > 1 ? ` +${supports.length - 1}` : ''} · apoyo` : 'Sin personal asignado');
+        const period = `${formatProductionDate(process.real_start)} → ${formatProductionDate(process.real_end)}`;
+        const strong = target.querySelector('strong');
+        const small = target.querySelector('small');
+        if (strong) strong.textContent = teamLabel;
+        if (small) {
+            small.textContent = `${period} · ${process.completed_quantity ?? 0}/${process.required_quantity} · ${process.state}`;
+        }
+    });
+}
+
+async function cargarEjecucionComponente({ force = false } = {}) {
+    const componentId = currentDetalleRow?.dataset.id;
+    if (!componentId) return null;
+    if (
+        !force
+        && componentExecutionDetails?.component
+        && Number(componentExecutionDetails.component.id) === Number(componentId)
+    ) {
+        renderExecutionSummaries();
+        return componentExecutionDetails;
+    }
+    const response = await fetch(`/api/produccion/componentes/${componentId}/ejecucion`, {
+        headers: { 'Accept': 'application/json' }
+    });
+    const data = await readJsonResponse(response);
+    if (!response.ok || !data.success) {
+        throw new Error(responseError(data, 'No se pudo consultar la ejecución por proceso.'));
+    }
+    componentExecutionDetails = data.execution;
+    renderExecutionSummaries();
+    return componentExecutionDetails;
+}
+
+function syncRetrospectivePersonnelSelection() {
+    const responsibleValue = document.getElementById('retrospective-responsible')?.value || '';
+    document.querySelectorAll('#retrospective-support-options input').forEach(input => {
+        const isResponsible = responsibleValue && input.value === responsibleValue;
+        if (isResponsible) input.checked = false;
+        input.closest('label')?.classList.toggle('is-disabled', Boolean(isResponsible));
+        input.disabled = Boolean(isResponsible) || input.dataset.inactive === 'true';
+    });
+}
+
+function renderRetrospectivePersonnel(process) {
+    const responsible = document.getElementById('retrospective-responsible');
+    const supportContainer = document.getElementById('retrospective-support-options');
+    if (!responsible || !supportContainer) return;
+    const currentResponsibleId = process.responsible?.personnel_id
+        ? String(process.responsible.personnel_id) : '';
+    const supportIds = new Set((process.support || []).map(item => String(item.personnel_id)));
+    const personnel = componentExecutionDetails?.personnel || [];
+    responsible.innerHTML = '<option value="">Sin responsable actual</option>' + personnel.map(person => {
+        const selected = String(person.id) === currentResponsibleId;
+        const inactive = !person.active;
+        return `<option value="${Number(person.id)}" ${selected ? 'selected' : ''} ${inactive && !selected ? 'disabled' : ''}>${escapeHtml(person.name)}${inactive ? ' · inactivo' : ''}</option>`;
+    }).join('');
+    supportContainer.innerHTML = personnel.map(person => {
+        const checked = supportIds.has(String(person.id));
+        const inactive = !person.active;
+        return `<label class="${inactive ? 'is-inactive' : ''}">
+            <input type="checkbox" value="${Number(person.id)}" data-inactive="${inactive}" ${checked ? 'checked' : ''} ${inactive && !checked ? 'disabled' : ''}>
+            <span aria-hidden="true"></span><strong>${escapeHtml(person.name)}</strong>${inactive ? '<em>Inactivo</em>' : ''}
+        </label>`;
+    }).join('') || '<p class="production-execution-empty">No hay personal disponible.</p>';
+    responsible.onchange = syncRetrospectivePersonnelSelection;
+    syncRetrospectivePersonnelSelection();
+}
+
+async function abrirCapturaEjecucion(processKey) {
+    if (!canEdit || !currentDetalleRow) return;
+    try {
+        await cargarEjecucionComponente({ force: true });
+        const process = executionProcessByCode(processKey);
+        if (!process) throw new Error('El proceso no tiene un avance normalizado disponible.');
+        retrospectiveExecutionContext = { processKey, progressId: process.progress_id };
+        const context = document.getElementById('retrospective-execution-context');
+        if (context) {
+            context.textContent = `${componentExecutionDetails.component.code} · ${process.name}`;
+        }
+        const quantity = document.getElementById('retrospective-completed-quantity');
+        quantity.value = process.completed_quantity ?? 0;
+        quantity.max = process.required_quantity;
+        document.getElementById('retrospective-required-quantity').textContent = `de ${process.required_quantity} requeridas`;
+        document.getElementById('retrospective-real-start').value = process.real_start || '';
+        document.getElementById('retrospective-real-end').value = process.real_end || '';
+        document.getElementById('retrospective-observation').value = '';
+        renderRetrospectivePersonnel(process);
+
+        const overlay = document.getElementById('retrospective-execution-overlay');
+        const dialog = document.getElementById('retrospective-execution-dialog');
+        overlay.classList.remove('hidden');
+        overlay.setAttribute('aria-hidden', 'false');
+        requestAnimationFrame(() => {
+            overlay.classList.remove('opacity-0');
+            dialog.classList.remove('scale-95');
+            quantity.focus({ preventScroll: true });
+        });
+    } catch (error) {
+        mostrarAlerta(error.message || 'No se pudo abrir el registro de ejecución.', 'error');
+    }
+}
+
+function cerrarCapturaEjecucion() {
+    const overlay = document.getElementById('retrospective-execution-overlay');
+    const dialog = document.getElementById('retrospective-execution-dialog');
+    if (!overlay || !dialog) return;
+    overlay.classList.add('opacity-0');
+    dialog.classList.add('scale-95');
+    overlay.setAttribute('aria-hidden', 'true');
+    window.setTimeout(() => {
+        overlay.classList.add('hidden');
+        retrospectiveExecutionContext = null;
+    }, 180);
+}
+
+async function guardarCapturaEjecucion(event) {
+    event.preventDefault();
+    if (!canEdit || !retrospectiveExecutionContext) return;
+    const startValue = document.getElementById('retrospective-real-start').value || null;
+    const endValue = document.getElementById('retrospective-real-end').value || null;
+    if (startValue && endValue && endValue < startValue) {
+        mostrarAlerta('La fecha real de término no puede ser anterior al inicio.', 'error');
+        return;
+    }
+    const responsibleId = document.getElementById('retrospective-responsible').value || null;
+    const supportIds = Array.from(
+        document.querySelectorAll('#retrospective-support-options input:checked')
+    ).map(input => Number(input.value));
+    if (responsibleId && supportIds.includes(Number(responsibleId))) {
+        mostrarAlerta('Una persona no puede ser responsable y apoyo a la vez.', 'error');
+        return;
+    }
+    const saveButton = document.getElementById('retrospective-execution-save');
+    saveButton.disabled = true;
+    try {
+        const randomPart = window.crypto?.randomUUID
+            ? window.crypto.randomUUID()
+            : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+        const response = await fetch(
+            `/api/produccion/avances/${retrospectiveExecutionContext.progressId}/ejecucion-retrospectiva`,
+            {
+                method: 'PUT',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': getCsrfToken(),
+                    'Accept': 'application/json'
+                },
+                body: JSON.stringify({
+                    expected_version: currentPlVersion,
+                    completed_quantity: Number(document.getElementById('retrospective-completed-quantity').value),
+                    real_start: startValue,
+                    real_end: endValue,
+                    responsible_personnel_id: responsibleId ? Number(responsibleId) : null,
+                    support_personnel_ids: supportIds,
+                    observation: document.getElementById('retrospective-observation').value.trim(),
+                    idempotency_key: `retrospective:${retrospectiveExecutionContext.progressId}:${randomPart}`
+                })
+            }
+        );
+        const data = await readJsonResponse(response);
+        if (!response.ok || !data.success) {
+            throw new Error(responseError(data, 'No se pudo guardar la ejecución.'));
+        }
+        updatePackingListVersion(response, data);
+        componentExecutionDetails = data.execution;
+        const process = executionProcessByCode(retrospectiveExecutionContext.processKey);
+        const row = currentDetalleRow;
+        if (process && row) {
+            const input = row.querySelector(`.proc-${retrospectiveExecutionContext.processKey}`);
+            if (input) {
+                input.value = process.completed_quantity ?? '';
+                paintProcessCell(row, retrospectiveExecutionContext.processKey, Number(process.completed_quantity || 0), Number(process.required_quantity || 0));
+            }
+            const hidden = row.querySelector('.input-operario');
+            if (hidden) {
+                const operators = parseOperarios(hidden.value || '');
+                operators[retrospectiveExecutionContext.processKey] = [
+                    process.responsible?.name,
+                    ...(process.support || []).map(item => item.name)
+                ].filter(Boolean).join(', ');
+                hidden.value = stringifyOperarios(operators);
+            }
+        }
+        renderExecutionSummaries();
+        recalcularMatriz();
+        cerrarCapturaEjecucion();
+        mostrarAlerta('Ejecución retrospectiva guardada con trazabilidad.', 'exito');
+        programarActualizacionResumenProduccion(0);
+    } catch (error) {
+        mostrarAlerta(error.message || 'No se pudo guardar la ejecución.', 'error');
+    } finally {
+        saveButton.disabled = false;
+    }
 }
 
 
@@ -2740,16 +2976,15 @@ function abrirDetalle(btnEl, marca, long, cant, desc, tipo) {
                 const porcentajeLocal = isUnregistered ? '—' : (cant > 0 ? ((val / cant) * 100).toFixed(1) : '0.0') + '%';
                 const operatorName = opDict[p] || '';
                 const processControls = canEdit ? `
-                        <div class="production-detail-operator">
-                            <span>Personal asignado</span>
-                            <button type="button" onclick="abrirSelectorPersonal('${p}')" class="production-detail-personnel-trigger">
-                                <strong>${operatorName ? escapeHtml(operatorName) : 'Seleccionar personal'}</strong>
-                                <span class="material-symbols-rounded" aria-hidden="true">expand_more</span>
-                            </button>
-                            <small>${operatorName ? 'Selecciona nuevamente para cambiar la asignación.' : 'Elige una persona registrada.'}</small>
+                        <div class="production-detail-operator" data-execution-summary="${p}">
+                            <span>Equipo y período real</span>
+                            <strong>${operatorName ? escapeHtml(operatorName) : 'Sin personal asignado'}</strong>
+                            <small>Consultando ejecución normalizada…</small>
+                            <button type="button" onclick="abrirCapturaEjecucion('${p}')" class="production-detail-execution-trigger">Registrar / editar</button>
                         </div>`
-                    : `<div class="production-detail-readonly"><span>Operario</span>
-                        <strong>${operatorName ? escapeHtml(operatorName) : 'Sin operarios asignados'}</strong>
+                    : `<div class="production-detail-readonly" data-execution-summary="${p}"><span>Equipo y período real</span>
+                        <strong>${operatorName ? escapeHtml(operatorName) : 'Sin personal asignado'}</strong>
+                        <small>Consultando ejecución normalizada…</small>
                     </div>`;
 
                 processRows.push(`<tr>
@@ -2787,6 +3022,10 @@ function abrirDetalle(btnEl, marca, long, cant, desc, tipo) {
             box.focus({ preventScroll: true });
         });
     }
+    componentExecutionDetails = null;
+    cargarEjecucionComponente().catch(error => {
+        console.info('Captura V5 no disponible:', error.message || error);
+    });
 }
 
 function cerrarDetalle() {

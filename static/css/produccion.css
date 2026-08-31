@@ -889,6 +889,32 @@ body.production-detail-open { overflow: hidden !important; }
 .production-personnel-selector-empty strong { color: #45566d; font-size: 11px; }
 .production-personnel-selector-empty span { margin-top: 5px; color: #8592a4; font-size: 9px; }
 .production-personnel-selector-empty button { margin-top: 13px; padding: 7px 10px; border: 1px solid #bdcad9; border-radius: 6px; background: #fff; color: #405c7e; font-size: 9px; font-weight: 800; }
+.production-detail-execution-trigger { width: 100%; min-height: 29px; margin-top: 7px; border: 1px solid #b9c8da; border-radius: 6px; background: #fff; color: #315f9b; font-size: 8.5px; font-weight: 850; }
+.production-detail-execution-trigger:hover { border-color: #7693b8; background: #f7faff; }
+.production-detail-execution-trigger:disabled { cursor: not-allowed; border-color: #d7dee8; background: #f4f6f9; color: #98a4b4; }
+.production-detail-readonly small { display: block; margin-top: 4px; color: #7b899b; font-size: 8px; font-weight: 650; }
+.production-execution-dialog { width: min(620px, 96vw); }
+.production-execution-form { min-height: 0; overflow-y: auto; padding: 15px; background: #f6f8fb; }
+.production-execution-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.production-execution-grid label, .production-execution-observation { display: grid; gap: 5px; }
+.production-execution-grid label > span, .production-execution-observation > span, .production-execution-support legend { color: #42536a; font-size: 8.5px; font-weight: 850; letter-spacing: .06em; text-transform: uppercase; }
+.production-execution-grid input, .production-execution-grid select, .production-execution-observation textarea { width: 100%; min-height: 35px; padding: 0 9px; border: 1px solid #cfd8e4; border-radius: 7px; outline: 0; background: #fff; color: #27364e; font-size: 10.5px; font-weight: 700; }
+.production-execution-observation textarea { min-height: 58px; padding-top: 8px; resize: vertical; }
+.production-execution-grid input:focus, .production-execution-grid select:focus, .production-execution-observation textarea:focus { border-color: #6e89ad; box-shadow: 0 0 0 2px rgba(49,95,155,.08); }
+.production-execution-grid small, .production-execution-support > small { color: #8794a6; font-size: 8px; font-weight: 600; }
+.production-execution-support { margin-top: 14px; padding: 0; border: 0; }
+.production-execution-support > div { display: grid; max-height: 150px; margin-top: 7px; overflow-y: auto; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.production-execution-support label { display: flex; min-height: 35px; align-items: center; gap: 8px; padding: 7px 9px; border: 1px solid #dce4ee; border-radius: 7px; background: #fff; cursor: pointer; }
+.production-execution-support label.is-disabled { opacity: .48; cursor: not-allowed; }
+.production-execution-support label.is-inactive { border-style: dashed; }
+.production-execution-support input { width: 15px; height: 15px; accent-color: #315f9b; }
+.production-execution-support strong { min-width: 0; overflow: hidden; color: #2d3d54; font-size: 9.5px; text-overflow: ellipsis; white-space: nowrap; }
+.production-execution-support em { margin-left: auto; color: #9a6a18; font-size: 7.5px; font-style: normal; font-weight: 800; text-transform: uppercase; }
+.production-execution-observation { margin-top: 13px; }
+.production-execution-note { display: flex; align-items: flex-start; gap: 8px; margin-top: 12px; padding: 9px 10px; border: 1px solid #dbe4ef; border-radius: 7px; background: #fff; }
+.production-execution-note span { color: #52739d; font-size: 17px; }
+.production-execution-note p { margin: 0; color: #65758a; font-size: 8.5px; font-weight: 650; line-height: 1.45; }
+.production-execution-empty { grid-column: 1 / -1; margin: 0; padding: 12px; color: #7c899a; font-size: 9px; text-align: center; }
 @media (max-width: 1080px) {
     .production-matrix-toolbar-summary { align-items: stretch; flex-direction: column; }
     .production-table-context { width: 100%; align-items: stretch; flex-direction: column; }
@@ -908,6 +934,7 @@ body.production-detail-open { overflow: hidden !important; }
     .production-import-settings { grid-template-columns: 1fr; }
     .production-import-counts { grid-template-columns: 1fr 1fr; }
     .production-import-detected { align-items: flex-start; flex-direction: column; gap: 4px; padding: 9px 11px; }
+    .production-execution-grid, .production-execution-support > div { grid-template-columns: 1fr; }
 }
 
 /* Mensajes 3.8: comparte el panel sobrio y estable de Seguimiento. */
