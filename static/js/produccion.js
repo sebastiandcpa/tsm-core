@@ -22,6 +22,7 @@ let lastDetalleTrigger = null;
 let personnelCatalog = [];
 let personnelCatalogLoaded = false;
 let personnelCatalogRequest = null;
+let personnelCatalogError = null;
 let personnelSelectorProcess = null;
 let reopenSelectorAfterPersonnel = false;
 let componentExecutionDetails = null;
@@ -48,6 +49,17 @@ let processConfigSaveQueue = Promise.resolve();
 const AUTO_SYNC_INTERVAL_MS = 30000;
 const MESSAGE_SYNC_INTERVAL_MS = 15000;
 const CELL_SAVE_DELAY_MS = 650;
+const PRODUCTION_LUCIDE_ICONS = new Set([
+    'activity', 'archive', 'arrow-right', 'badge-check', 'calendar-days',
+    'chevron-right', 'ellipsis-vertical', 'file-up', 'message-square-text',
+    'plus', 'sheet'
+]);
+
+function lucideSvg(name, className = '') {
+    const safeName = PRODUCTION_LUCIDE_ICONS.has(name) ? name : 'activity';
+    const safeClassName = String(className).replace(/[^a-zA-Z0-9_:\-\s\[\]./]/g, '');
+    return `<svg class="tsm-icon ${safeClassName}" aria-hidden="true" focusable="false"><use href="/static/icons/lucide-sprite.svg#${safeName}"></use></svg>`;
+}
 
 function getCsrfToken() { const meta = document.querySelector('meta[name="csrf-token"]'); return meta ? meta.getAttribute('content') : ''; }
 
@@ -319,7 +331,9 @@ function stableComponentsFingerprint(components) {
 function solicitarConfirmacionProduccion(options) {
     const overlay = document.getElementById('save-confirm-overlay');
     if (!overlay) return Promise.resolve(window.confirm(options.fallback));
-    document.getElementById('save-confirm-icon').textContent = options.icon;
+    document.getElementById('save-confirm-icon').innerHTML = lucideSvg(
+        options.icon === 'warning' ? 'activity' : 'file-up'
+    );
     document.getElementById('save-confirm-kicker').textContent = options.kicker;
     document.getElementById('save-confirm-title').textContent = options.title;
     document.getElementById('save-confirm-description').textContent = options.description;
@@ -391,11 +405,11 @@ function mostrarAlerta(mensaje, tipo = 'info') {
     if(!container) return;
     const toast = document.createElement('div');
     const bg = tipo === 'error' ? 'bg-red-600' : (tipo === 'exito' ? 'bg-slate-900' : 'bg-blue-600');
-    const icon = tipo === 'error' ? 'error' : (tipo === 'exito' ? 'check_circle' : 'info');
+    const icon = tipo === 'error' ? 'activity' : (tipo === 'exito' ? 'badge-check' : 'activity');
     toast.className = `${bg} text-white px-5 py-3 rounded-lg shadow-xl font-bold text-[13px] flex items-center gap-2 transform transition-all duration-300 -translate-y-10 opacity-0 z-[999999]`;
     const iconElement = document.createElement('span');
-    iconElement.className = 'material-symbols-rounded text-[20px]';
-    iconElement.textContent = icon;
+    iconElement.className = 'production-toast-icon';
+    iconElement.innerHTML = lucideSvg(icon);
     const messageElement = document.createElement('span');
     messageElement.textContent = String(mensaje ?? '');
     toast.append(iconElement, messageElement);
@@ -648,11 +662,11 @@ async function cargarTabs() {
                 ? 'draggable="true" ondragstart="handleDragStart(event)" ondragover="handleDragOver(event)" ondragenter="handleDragEnter(event)" ondragleave="handleDragLeave(event)" ondrop="handleDrop(event)" ondragend="handleDragEnd(event)"'
                 : 'draggable="false"';
 
-            html += `<button ${dragAttributes} data-id="${plId}" data-version="${Number(pl.version || 1)}" onclick="seleccionarTab(${plId})" class="tab-item ${isActive ? 'is-active' : ''}"><span><strong>${escapeHtml(pl.nombre)}</strong><small>${escapeHtml(pl.site || 'Sin site')}</small></span><i class="material-symbols-rounded">chevron_right</i></button>`;
+            html += `<button ${dragAttributes} data-id="${plId}" data-version="${Number(pl.version || 1)}" onclick="seleccionarTab(${plId})" class="tab-item ${isActive ? 'is-active' : ''}"><span><strong>${escapeHtml(pl.nombre)}</strong><small>${escapeHtml(pl.site || 'Sin site')}</small></span><i>${lucideSvg('chevron-right')}</i></button>`;
         });
 
         if (canEdit) {
-            html += `<button onclick="abrirModalPL('modal-nuevo-pl', 'box-nuevo-pl', 'input-nuevo-pl')" class="production-add-pl"><span class="material-symbols-rounded">add</span>Agregar Packing List</button>`;
+            html += `<button onclick="abrirModalPL('modal-nuevo-pl', 'box-nuevo-pl', 'input-nuevo-pl')" class="production-add-pl">${lucideSvg('plus')}Agregar Packing List</button>`;
         }
         container.innerHTML = html;
         if (currentPlId) {
@@ -660,6 +674,12 @@ async function cargarTabs() {
         }
     } catch (error) {
         console.error("Error al cargar packing lists:", error);
+        const container = document.getElementById('tabs-container');
+        if (container) {
+            container.classList.remove('hidden');
+            container.innerHTML = '<div class="production-lot-error"><strong>No se pudieron cargar los lotes</strong><button type="button" onclick="cargarTabs()">Reintentar</button></div>';
+        }
+        document.getElementById('main-content')?.classList.add('hidden');
         mostrarAlerta(error.message || "No se pudieron cargar las packing lists.", "error");
     } finally {
         tabsRequestInFlight = false;
@@ -869,6 +889,7 @@ async function cargarPersonalProduccion({ force = false } = {}) {
     if (personnelCatalogRequest) return personnelCatalogRequest;
 
     personnelCatalogRequest = (async () => {
+        personnelCatalogError = null;
         try {
             const response = await fetch('/api/produccion/personal', {
                 headers: { 'Accept': 'application/json' }
@@ -886,7 +907,9 @@ async function cargarPersonalProduccion({ force = false } = {}) {
             console.error('Error al cargar personal:', error);
             personnelCatalog = [];
             personnelCatalogLoaded = false;
+            personnelCatalogError = error.message || 'No se pudo cargar el personal.';
             renderizarDirectorioPersonal();
+            if (personnelSelectorProcess) renderizarOpcionesPersonal();
             throw error;
         } finally {
             personnelCatalogRequest = null;
@@ -901,6 +924,10 @@ function renderizarDirectorioPersonal() {
     const count = document.getElementById('personal-master-count');
     if (count) count.textContent = `${personnelCatalog.length} ${personnelCatalog.length === 1 ? 'persona' : 'personas'}`;
     if (!container) return;
+    if (personnelCatalogError) {
+        container.innerHTML = `<div class="production-personnel-directory-empty"><strong>No se pudo cargar el personal</strong><span>${escapeHtml(personnelCatalogError)}</span></div>`;
+        return;
+    }
     if (!personnelCatalogLoaded) {
         container.innerHTML = '<div class="production-personnel-directory-empty"><strong>Cargando personal…</strong><span>La lista aparecerá en un momento.</span></div>';
         return;
@@ -1035,6 +1062,12 @@ function renderizarOpcionesPersonal() {
     const empty = document.getElementById('personnel-selector-empty');
     if (!container || !empty || !currentDetalleRow || !personnelSelectorProcess) return;
     const hidden = currentDetalleRow.querySelector('.input-operario');
+    if (personnelCatalogError) {
+        empty.hidden = true;
+        container.hidden = false;
+        container.innerHTML = `<div class="production-personnel-directory-empty"><strong>No se pudo cargar el personal</strong><span>${escapeHtml(personnelCatalogError)}</span></div>`;
+        return;
+    }
     if (!personnelCatalogLoaded) {
         empty.hidden = true;
         container.hidden = false;
@@ -1124,6 +1157,20 @@ function renderExecutionSummaries() {
         if (strong) strong.textContent = teamLabel;
         if (small) {
             small.textContent = `${period} · ${process.completed_quantity ?? 0}/${process.required_quantity} · ${process.state}`;
+        }
+    });
+}
+
+function renderExecutionLoadError(message) {
+    document.querySelectorAll('[data-execution-summary]').forEach(target => {
+        const strong = target.querySelector('strong');
+        const small = target.querySelector('small');
+        const trigger = target.querySelector('.production-detail-execution-trigger');
+        if (strong) strong.textContent = 'Ejecución no disponible';
+        if (small) small.textContent = message || 'No fue posible consultar la ejecución normalizada.';
+        if (trigger) {
+            trigger.disabled = true;
+            trigger.title = 'Reintenta abriendo nuevamente la ficha del elemento.';
         }
     });
 }
@@ -1351,14 +1398,37 @@ async function cargarComponentesTab({ force = false } = {}) {
     if (hasPendingImport && !force) return;
 
     try {
+        if (force && !loadedComponentsFingerprint) {
+            renderProductionMatrixState('Cargando elementos…', 'La matriz aparecerá en un momento.');
+        }
         const result = await obtenerComponentesRemotos({ force });
         if (!result || result.notModified) return;
         renderizarTabla(result.componentes, true);
         loadedComponentsFingerprint = stableComponentsFingerprint(result.componentes);
     } catch (error) {
         console.error("Error al cargar elementos:", error);
+        renderProductionMatrixState('No se pudieron cargar los elementos', error.message || 'Reintenta seleccionando nuevamente el lote.');
         mostrarAlerta(error.message || "No se pudieron cargar los elementos.", "error");
     }
+}
+
+function renderProductionMatrixState(title, copy) {
+    const tbody = document.getElementById('matriz-body');
+    if (!tbody) return;
+    const row = document.createElement('tr');
+    const cell = document.createElement('td');
+    const state = document.createElement('div');
+    const heading = document.createElement('strong');
+    const detail = document.createElement('span');
+    cell.colSpan = 40;
+    cell.className = 'production-matrix-state-cell';
+    state.className = 'production-matrix-state';
+    heading.textContent = title;
+    detail.textContent = copy;
+    state.append(heading, detail);
+    cell.appendChild(state);
+    row.appendChild(cell);
+    tbody.replaceChildren(row);
 }
 
 function iniciarAutoSync() {
@@ -1483,10 +1553,10 @@ async function sincronizarComponentesBD() {
                 const hasAlert = tr.classList.contains('row-alert');
                 if (bdComp.alerta && !hasAlert) {
                     tr.classList.add('row-alert');
-                    alertButton.innerHTML = `<span class="material-symbols-rounded text-[18px] text-red-500">warning</span>`;
+                    alertButton.innerHTML = lucideSvg('activity', 'text-red-500');
                 } else if (!bdComp.alerta && hasAlert) {
                     tr.classList.remove('row-alert');
-                    alertButton.innerHTML = `<span class="material-symbols-rounded text-[18px] text-slate-300 hover:text-slate-500 transition-colors">emoji_flags</span>`;
+                    alertButton.innerHTML = lucideSvg('activity', 'text-slate-300');
                 }
             }
         });
@@ -1741,7 +1811,7 @@ function renderizarTabla(componentes, isFromDB) {
         const emptyMessage = canEdit
             ? 'Usa "Subir Excel" para cargar la data de esta pestaña.'
             : 'Esta lista todavía no tiene elementos registrados.';
-        tbody.innerHTML = `<tr><td colspan="40" class="px-4 py-20 text-center bg-white"><div class="flex flex-col items-center justify-center"><span class="material-symbols-rounded text-[36px] text-slate-200 mb-2 block">grid_on</span><h4 class="text-[13px] font-bold text-slate-600 mb-0.5">Matriz Vacía</h4><p class="text-[11px] text-slate-400 font-medium">${emptyMessage}</p></div></td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="40" class="px-4 py-20 text-center bg-white"><div class="flex flex-col items-center justify-center">${lucideSvg('sheet', 'text-slate-300')}<h4 class="text-[13px] font-bold text-slate-600 mb-0.5 mt-2">Matriz vacía</h4><p class="text-[11px] text-slate-400 font-medium">${emptyMessage}</p></div></td></tr>`;
         document.getElementById('contador-piezas').innerText = '0 Regs';
         actualizarResumenElementos([]);
         recalcularMatriz();
@@ -1820,10 +1890,10 @@ function renderizarTabla(componentes, isFromDB) {
                 pin: optionalProgressNumber(comp.pin ?? comp.pin_real),
                 des: optionalProgressNumber(comp.des ?? comp.des_real) ?? 0
             };
-            const alerta = isFromDB ? comp.alerta : false; const alertClass = alerta ? 'row-alert' : ''; const alertIcon = alerta ? '<span class="material-symbols-rounded text-[18px] text-red-500">warning</span>' : '<span class="material-symbols-rounded text-[18px] text-slate-300 hover:text-slate-500 transition-colors">emoji_flags</span>';
+            const alerta = isFromDB ? comp.alerta : false; const alertClass = alerta ? 'row-alert' : ''; const alertIcon = alerta ? lucideSvg('activity', 'text-red-500') : lucideSvg('activity', 'text-slate-300');
             const alertControl = canEdit
-                ? `<button onclick="toggleAlertaFila(this)" class="w-6 h-6 rounded flex items-center justify-center transition mx-auto" title="Reportar incidencia">${alertIcon}</button>`
-                : `<span class="flex h-6 w-6 items-center justify-center mx-auto" title="${alerta ? 'Elemento con incidencia' : 'Sin incidencia'}">${alertIcon}</span>`;
+                ? `<button onclick="toggleAlertaFila(this)" class="w-6 h-6 rounded flex items-center justify-center transition mx-auto" aria-label="Reportar incidencia" title="Reportar incidencia">${alertIcon}</button>`
+                : `<span class="flex h-6 w-6 items-center justify-center mx-auto" aria-label="${alerta ? 'Elemento con incidencia' : 'Sin incidencia'}" title="${alerta ? 'Elemento con incidencia' : 'Sin incidencia'}">${alertIcon}</span>`;
 
             const tr = document.createElement('tr');
             tr.className = `hover:bg-slate-50 bg-white transition-colors group border-b border-slate-100 ${alertClass}`;
@@ -1855,7 +1925,7 @@ function renderizarTabla(componentes, isFromDB) {
                 <td class="px-1 py-1.5 border-r border-slate-200 sticky-c5 bg-white shadow-right align-middle text-center group-hover:bg-slate-50 transition-colors">
                     <input type="hidden" class="input-operario" value="${safeOperator}">
                     <button type="button" class="btn-detalle text-slate-400 transition-colors" title="${canEdit ? 'Abrir ficha y gestionar procesos' : 'Abrir ficha del elemento'}" aria-label="Abrir ficha del elemento ${safeMarca}">
-                        <span class="material-symbols-rounded text-[18px] block">more_horiz</span>
+                        ${lucideSvg('ellipsis-vertical')}
                     </button>
                 </td>`;
 
@@ -2759,8 +2829,8 @@ async function toggleAlertaFila(button) {
     const nextState = !previousState;
     row.classList.toggle('row-alert', nextState);
     button.innerHTML = nextState
-        ? `<span class="material-symbols-rounded text-[18px] text-red-500">warning</span>`
-        : `<span class="material-symbols-rounded text-[18px] text-slate-300 hover:text-slate-500 transition-colors">emoji_flags</span>`;
+        ? lucideSvg('activity', 'text-red-500')
+        : lucideSvg('activity', 'text-slate-300');
 
     if (!row.dataset.id) return;
     const saved = await guardarCampoComponente(
@@ -2771,8 +2841,8 @@ async function toggleAlertaFila(button) {
     if (!saved) {
         row.classList.toggle('row-alert', previousState);
         button.innerHTML = previousState
-            ? `<span class="material-symbols-rounded text-[18px] text-red-500">warning</span>`
-            : `<span class="material-symbols-rounded text-[18px] text-slate-300 hover:text-slate-500 transition-colors">emoji_flags</span>`;
+            ? lucideSvg('activity', 'text-red-500')
+            : lucideSvg('activity', 'text-slate-300');
     }
 }
 
@@ -2872,8 +2942,8 @@ function recalcularMatriz() {
     if (alertCounter) alertCounter.textContent = `${alertCount} ${alertCount === 1 ? 'activa' : 'activas'}`;
     if (alertsContainer) {
         alertsContainer.innerHTML = alertCount
-            ? `<p class="is-warning"><span class="material-symbols-rounded">warning</span>${alertCount} ${alertCount === 1 ? 'elemento requiere' : 'elementos requieren'} revisión.</p>`
-            : '<p><span class="material-symbols-rounded">task_alt</span>Sin inconsistencias visibles en el lote.</p>';
+            ? `<p class="is-warning">${lucideSvg('activity')}${alertCount} ${alertCount === 1 ? 'elemento requiere' : 'elementos requieren'} revisión.</p>`
+            : `<p>${lucideSvg('badge-check')}Sin inconsistencias visibles en el lote.</p>`;
     }
 }
 
@@ -3025,6 +3095,7 @@ function abrirDetalle(btnEl, marca, long, cant, desc, tipo) {
     componentExecutionDetails = null;
     cargarEjecucionComponente().catch(error => {
         console.info('Captura V5 no disponible:', error.message || error);
+        renderExecutionLoadError(error.message || 'No fue posible consultar la ejecución normalizada.');
     });
 }
 
@@ -3240,8 +3311,8 @@ function prepararHistorialMensajes(history, hasMessages) {
         const empty = document.createElement('div');
         empty.className = 'production-chat-empty';
         const icon = document.createElement('span');
-        icon.className = 'material-symbols-rounded';
-        icon.textContent = 'chat_bubble';
+        icon.className = 'production-chat-empty-icon';
+        icon.innerHTML = lucideSvg('message-square-text');
         const title = document.createElement('strong');
         title.textContent = 'Sin mensajes todavía';
         const copy = document.createElement('span');
@@ -3373,8 +3444,7 @@ function agregarMensajeAlDOM(msg) {
         deleteButton.title = 'Eliminar mensaje';
         deleteButton.setAttribute('aria-label', 'Eliminar mensaje');
         const deleteIcon = document.createElement('span');
-        deleteIcon.className = 'material-symbols-rounded';
-        deleteIcon.textContent = 'delete';
+        deleteIcon.innerHTML = lucideSvg('archive');
         deleteButton.appendChild(deleteIcon);
         deleteButton.addEventListener('click', () => eliminarMensaje(msg.id, deleteButton));
     }
@@ -3413,11 +3483,11 @@ function actualizarColorFecha() {
     const hoy = new Date(); hoy.setHours(0,0,0,0); const diffDays = Math.ceil((fechaSeleccionada - hoy) / (1000 * 60 * 60 * 24));
     textDisplay.innerText = fechaSeleccionada.toLocaleDateString('es-PE', { day:'2-digit', month:'2-digit', year:'numeric' });
     badge.className = "flex items-center justify-end gap-1.5 px-2 py-1 rounded-md text-[11px] font-black tracking-wide transition-colors border border-transparent";
-    if (diffDays > 7) { badge.classList.add('bg-slate-100', 'text-slate-600'); badge.innerHTML = `<span class="material-symbols-rounded text-[14px]">calendar_today</span> Quedan ${diffDays} días`; }
-    else if (diffDays <= 7 && diffDays > 3) { badge.classList.add('bg-amber-100', 'text-amber-700'); badge.innerHTML = `<span class="material-symbols-rounded text-[14px]">schedule</span> Quedan ${diffDays} días`; }
+    if (diffDays > 7) { badge.classList.add('bg-slate-100', 'text-slate-600'); badge.innerHTML = `${lucideSvg('calendar-days')} Quedan ${diffDays} días`; }
+    else if (diffDays <= 7 && diffDays > 3) { badge.classList.add('bg-amber-100', 'text-amber-700'); badge.innerHTML = `${lucideSvg('activity')} Quedan ${diffDays} días`; }
     else if (diffDays <= 3 && diffDays > 0) { badge.classList.add('bg-orange-100', 'text-orange-700'); badge.innerHTML = `<span class="relative flex h-2 w-2 mr-1"><span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-orange-400 opacity-75"></span><span class="relative inline-flex rounded-full h-2 w-2 bg-orange-500"></span></span> URGENTE: ${diffDays} DÍAS`; }
     else if (diffDays === 0) { badge.classList.add('bg-red-100', 'text-red-700'); badge.innerHTML = `<span class="relative flex h-2 w-2 mr-1"><span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span><span class="relative inline-flex rounded-full h-2 w-2 bg-red-600"></span></span> VENCE HOY`; }
-    else { badge.classList.add('bg-red-600', 'text-white'); badge.innerHTML = `<span class="material-symbols-rounded text-[14px]">warning</span> RETRASO (${Math.abs(diffDays)} d)`; }
+    else { badge.classList.add('bg-red-600', 'text-white'); badge.innerHTML = `${lucideSvg('activity')} RETRASO (${Math.abs(diffDays)} d)`; }
 }
 
 function aplicarConfiguracionProcesosUI() {
@@ -3523,12 +3593,21 @@ function filtrarMatriz() {
 
 function toggleFullscreen() {
     const tableModule = document.getElementById('table-module'); const btnIcon = document.getElementById('icon-fullscreen'); const kpiSection = document.getElementById('kpi-section'); const wrapper = document.querySelector('.matrix-wrapper');
+    const button = document.getElementById('btn-fullscreen');
+    const expandIcon = btnIcon?.querySelector('[data-fullscreen-icon="expand"]');
+    const collapseIcon = btnIcon?.querySelector('[data-fullscreen-icon="collapse"]');
     if (!tableModule.classList.contains('table-maximized')) {
-        tableModule.classList.add('table-maximized'); kpiSection.style.display = 'none'; document.body.style.overflow = 'hidden'; btnIcon.innerText = 'close_fullscreen';
+        tableModule.classList.add('table-maximized'); kpiSection.style.display = 'none'; document.body.style.overflow = 'hidden';
+        if (expandIcon) expandIcon.hidden = true;
+        if (collapseIcon) collapseIcon.hidden = false;
+        if (button) { button.setAttribute('aria-label', 'Restaurar matriz'); button.dataset.tooltip = 'Restaurar matriz'; }
         if (wrapper) { wrapper.style.removeProperty('height'); wrapper.style.removeProperty('max-height'); }
     }
     else {
-        tableModule.classList.remove('table-maximized'); kpiSection.style.display = 'flex'; document.body.style.overflow = ''; btnIcon.innerText = 'fullscreen';
+        tableModule.classList.remove('table-maximized'); kpiSection.style.display = 'flex'; document.body.style.overflow = '';
+        if (expandIcon) expandIcon.hidden = false;
+        if (collapseIcon) collapseIcon.hidden = true;
+        if (button) { button.setAttribute('aria-label', 'Maximizar matriz'); button.dataset.tooltip = 'Maximizar matriz'; }
         window.requestAnimationFrame(ajustarAlturaMatriz);
     }
 }
