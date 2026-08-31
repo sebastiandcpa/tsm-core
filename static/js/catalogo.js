@@ -342,6 +342,15 @@ async function ejecutarRastreoCodigo() {
 
 function setStateFilterDropdown(selectElement) { setStateFilter(selectElement.value, null); }
 
+function resetCatalogFilters() {
+    const search = document.getElementById('searchInput');
+    const sort = document.getElementById('sortSelect');
+    if (search) search.value = '';
+    if (sort) sort.value = 'recent';
+    setStateFilter('all', document.querySelector('.kpi-card'));
+    search?.focus();
+}
+
 function setStateFilter(state, btnElement) {
     currentStateFilter = state;
     document.querySelectorAll('.kpi-card').forEach(b => { b.classList.remove('active'); });
@@ -427,7 +436,7 @@ function renderPagination() {
         let html = '<div class="inline-flex shadow-sm rounded-sm">';
         const prevDisabled = currentPage === 1;
 
-        html += `<button onclick="goToPage(${currentPage - 1})" class="h-7 px-2 flex items-center justify-center border border-slate-300 bg-white rounded-l-sm ${prevDisabled ? 'opacity-50 cursor-not-allowed text-slate-400' : 'hover:bg-slate-100 text-slate-600 z-10'} transition-colors" ${prevDisabled ? 'disabled' : ''}><span class="material-symbols-rounded text-[16px]">chevron_left</span></button>`;
+        html += `<button onclick="goToPage(${currentPage - 1})" aria-label="Página anterior" title="Página anterior" class="h-7 px-2 flex items-center justify-center border border-slate-300 bg-white rounded-l-sm ${prevDisabled ? 'opacity-50 cursor-not-allowed text-slate-400' : 'hover:bg-slate-100 text-slate-600 z-10'} transition-colors" ${prevDisabled ? 'disabled' : ''}>‹</button>`;
 
         let startPage = Math.max(1, currentPage - 1);
         let endPage = Math.min(totalPages, startPage + 2);
@@ -449,7 +458,7 @@ function renderPagination() {
         }
 
         const nextDisabled = currentPage === totalPages;
-        html += `<button onclick="goToPage(${currentPage + 1})" class="h-7 px-2 flex items-center justify-center border border-slate-300 bg-white rounded-r-sm -ml-px ${nextDisabled ? 'opacity-50 cursor-not-allowed text-slate-400' : 'hover:bg-slate-100 text-slate-600 z-10'} transition-colors" ${nextDisabled ? 'disabled' : ''}><span class="material-symbols-rounded text-[16px]">chevron_right</span></button>`;
+        html += `<button onclick="goToPage(${currentPage + 1})" aria-label="Página siguiente" title="Página siguiente" class="h-7 px-2 flex items-center justify-center border border-slate-300 bg-white rounded-r-sm -ml-px ${nextDisabled ? 'opacity-50 cursor-not-allowed text-slate-400' : 'hover:bg-slate-100 text-slate-600 z-10'} transition-colors" ${nextDisabled ? 'disabled' : ''}>›</button>`;
         html += '</div>';
         pgContainer.innerHTML = html;
     }
@@ -470,15 +479,10 @@ function mostrarAlerta(mensaje, tipo = 'info') {
     const container = document.getElementById('toast-container');
     const toast = document.createElement('div');
     const bg = tipo === 'error' ? 'bg-red-600' : (tipo === 'exito' ? 'bg-[#0f172a]' : 'bg-slate-800');
-    const icon = tipo === 'error' ? 'error' : (tipo === 'exito' ? 'check_circle' : 'info');
-
     toast.className = `${bg} text-white px-5 py-3 rounded-full shadow-lg font-bold text-[12px] flex items-center gap-2.5 transform transition-all duration-300 -translate-y-10 opacity-0 mt-2 z-[999999]`;
-    const iconElement = document.createElement('span');
-    iconElement.className = 'material-symbols-rounded text-[18px]';
-    iconElement.textContent = icon;
     const messageElement = document.createElement('span');
     messageElement.textContent = String(mensaje ?? '');
-    toast.append(iconElement, messageElement);
+    toast.append(messageElement);
     container.appendChild(toast);
     requestAnimationFrame(() => { toast.classList.remove('-translate-y-10', 'opacity-0'); toast.classList.add('translate-y-0', 'opacity-100'); });
     setTimeout(() => { toast.classList.remove('translate-y-0', 'opacity-100'); toast.classList.add('-translate-y-10', 'opacity-0'); setTimeout(() => toast.remove(), 3000); }, 3000);

@@ -1,11 +1,12 @@
 {% extends "base.html" %}
 {% from "components/work_order_actions.html" import catalog_actions with context %}
+{% from "components/icons.html" import lucide_icon with context %}
 
 {% block title %}Órdenes de Trabajo{% endblock %}
 {% block page_title %}Catálogo de Órdenes{% endblock %}
 
 {% block head_extra %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/catalogo.css') }}?v=3.3.1">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/catalogo.css') }}?v=5.0.0">
 {% endblock %}
 
 {% block content %}
@@ -21,14 +22,14 @@
                 <p class="text-[10px] text-slate-500 font-medium mt-1">Busca una marca exacta (ES-1) o parcial (ES-) en toda la planta</p>
             </div>
             <button onclick="cerrarBuscadorCodigo()" class="text-slate-400 hover:text-red-600 transition-colors bg-white border border-slate-200 hover:border-red-200 rounded-md p-1">
-                <span class="material-symbols-rounded text-[20px] block">close</span>
+                {{ lucide_icon('x') }}
             </button>
         </div>
 
         <div class="p-4 border-b border-slate-100 bg-white">
             <div class="flex gap-2">
                 <div class="relative flex-1">
-                    <span class="material-symbols-rounded absolute left-3 top-2.5 text-slate-400 text-[20px]">search</span>
+                    <span class="absolute left-3 top-2.5 text-slate-400">{{ lucide_icon('search') }}</span>
                     <input type="text" id="input-rastreo-codigo" placeholder="Ej: ES-1, M-04, 42XV-3..." minlength="2" maxlength="100" autocomplete="off" autocapitalize="characters" spellcheck="false" class="w-full h-10 pl-10 pr-3 border border-slate-300 rounded-lg text-[13px] font-bold text-slate-900 outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600 uppercase transition-all shadow-sm">
                 </div>
                 <button type="button" id="btn-rastrear-codigo" onclick="ejecutarRastreoCodigo()" class="h-10 px-5 bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400 disabled:cursor-wait text-white rounded-lg font-bold text-[13px] transition-colors shadow-sm flex items-center gap-1.5">
@@ -64,7 +65,7 @@
 <div id="confirm-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-[9999] hidden flex items-center justify-center p-4">
     <div class="tsm-modal-card bg-white border border-slate-200 rounded-md max-w-sm w-full p-6 shadow-xl transform scale-95 transition-transform duration-200" id="confirm-box">
         <div class="flex items-center gap-3 text-red-600 mb-4 border-b border-slate-100 pb-3">
-            <span class="material-symbols-rounded text-[24px]">warning</span>
+                {{ lucide_icon('activity') }}
             <h3 class="text-[14px] font-bold text-slate-900 uppercase tracking-widest">Confirmar Acción</h3>
         </div>
         <p id="confirm-text" class="text-slate-600 text-[13px] leading-relaxed mb-6"></p>
@@ -77,6 +78,20 @@
 
 <div class="tsm-page w-full font-sans animate-fade-in text-slate-900">
 
+    <header class="tsm-page-header">
+        <div class="tsm-page-heading">
+            <h1>Órdenes de trabajo</h1>
+            <p>Consulta el estado operativo y abre el workspace de cada OT.</p>
+        </div>
+        {% if current_user.has_permission('ot.create') %}
+        <div class="tsm-page-header-actions">
+            <button type="button" onclick="openModal('create')" class="tsm-button tsm-button-primary catalog-primary-action">
+                {{ lucide_icon('plus') }}<span>Nueva OT</span>
+            </button>
+        </div>
+        {% endif %}
+    </header>
+
     <div class="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <button onclick="setStateFilter('all', this)" class="kpi-card active flex flex-col justify-between cursor-pointer text-left focus:outline-none group">
             <div class="flex justify-between items-center w-full mb-1.5">
@@ -86,7 +101,7 @@
             <div class="flex items-end justify-between w-full">
                 <span class="text-[22px] font-black text-slate-800 leading-none">{{ counts.total_anio }}</span>
                 <div class="flex items-center gap-0.5 text-[10px] font-bold text-emerald-500 mb-0.5">
-                    <span class="material-symbols-rounded text-[13px]">arrow_upward</span>
+                    {{ lucide_icon('chevron-up') }}
                     <span>{{ stats.total_mes }} este mes</span>
                 </div>
             </div>
@@ -100,7 +115,7 @@
             <div class="flex items-end justify-between w-full">
                 <span class="text-[22px] font-black text-slate-800 leading-none">{{ counts.proceso }}</span>
                 <div class="flex items-center gap-0.5 text-[10px] font-bold text-slate-400 mb-0.5">
-                    <span class="material-symbols-rounded text-[13px]">trending_flat</span>
+                    {{ lucide_icon('arrow-right') }}
                     <span>{{ stats.proceso_recientes }} recientes</span>
                 </div>
             </div>
@@ -125,69 +140,59 @@
             <div class="flex items-end justify-between w-full">
                 <span class="text-[22px] font-black text-slate-800 leading-none">{{ counts.noempezado }}</span>
                 <div class="flex items-center gap-0.5 text-[10px] font-bold text-slate-400 mb-0.5">
-                    <span class="material-symbols-rounded text-[13px]">arrow_downward</span>
+                    {{ lucide_icon('chevron-down') }}
                     <span>{{ counts.noempezado }} en cola</span>
                 </div>
             </div>
         </button>
     </div>
 
-    <div class="catalog-toolbar mb-4 rounded-lg border border-slate-200 bg-white p-3 shadow-sm">
+    <div id="catalog-search" class="catalog-toolbar mb-3">
 
-        <div class="catalog-search flex h-10 w-full items-center gap-2 rounded-md border border-slate-300 bg-slate-50 px-3 transition-all focus-within:border-slate-500 focus-within:bg-white">
-            <span class="material-symbols-rounded text-slate-400 text-[20px]">search</span>
+        <div class="catalog-search">
+            {{ lucide_icon('search') }}
             <input type="text" id="searchInput" placeholder="Buscar por OT, cliente o estructura." onkeyup="filterAndSort()" class="search-clean w-full text-[13px] bg-transparent outline-none text-slate-800 font-medium placeholder-slate-400">
         </div>
 
         <div class="catalog-toolbar-actions">
 
-            <button type="button" onclick="abrirBuscadorCodigo()" class="flex h-10 w-full flex-shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md border border-blue-200 bg-white px-4 text-[12px] font-bold text-blue-700 shadow-sm transition-colors hover:border-blue-300 hover:bg-blue-50 focus:outline-none md:w-auto">
-                <span class="material-symbols-rounded text-[18px]">barcode_scanner</span>
+            <button type="button" onclick="abrirBuscadorCodigo()" class="tsm-button tsm-button-secondary catalog-code-search">
+                {{ lucide_icon('search') }}
                 Buscar por código
             </button>
 
             <div class="catalog-filter group">
-                <select id="stateSelect" onchange="setStateFilterDropdown(this)" class="h-10 w-full cursor-pointer appearance-none rounded-md border border-slate-200 bg-white pl-3 pr-7 text-[12px] font-bold text-slate-600 outline-none shadow-sm transition-colors hover:border-slate-300 focus:border-blue-600 focus:ring-1 focus:ring-blue-600">
+                <select id="stateSelect" onchange="setStateFilterDropdown(this)" class="tsm-control w-full cursor-pointer px-2">
                     <option value="all">Estado: Todos</option>
                     <option value="en proceso">En Proceso</option>
                     <option value="terminado">Terminadas</option>
                     <option value="no empezado">Pendientes</option>
                 </select>
-                <span class="material-symbols-rounded absolute right-2 top-2.5 text-[16px] text-slate-400 pointer-events-none">expand_more</span>
             </div>
 
             <div class="catalog-filter group">
-                <select id="sortSelect" onchange="filterAndSort()" class="h-10 w-full cursor-pointer appearance-none rounded-md border border-slate-200 bg-white pl-3 pr-7 text-[12px] font-bold text-slate-600 outline-none shadow-sm transition-colors hover:border-slate-300 focus:border-blue-600 focus:ring-1 focus:ring-blue-600">
+                <select id="sortSelect" onchange="filterAndSort()" class="tsm-control w-full cursor-pointer px-2">
                     <option value="recent">Nuevas (N° OT)</option>
                     <option value="oldest">Antiguas (N° OT)</option>
                 </select>
-                <span class="material-symbols-rounded absolute right-2 top-2.5 text-[16px] text-slate-400 pointer-events-none">expand_more</span>
             </div>
-
-            {% if current_user.has_permission('ot.create') %}
-            <div class="catalog-toolbar-divider"></div>
-            <button onclick="openModal('create')" class="catalog-primary-action flex h-10 flex-shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md border border-blue-800 bg-blue-700 px-4 text-[12px] font-bold text-white shadow-sm transition-colors hover:bg-blue-800 focus:outline-none">
-                <span class="material-symbols-rounded text-[16px]">add</span>
-                Nueva OT
-            </button>
-            {% endif %}
         </div>
     </div>
 
-    <div class="catalog-desktop-table mb-4 hidden overflow-hidden rounded-lg border border-slate-300 bg-white shadow-sm lg:block">
-        <div class="overflow-x-auto">
-            <table class="w-full text-left border-collapse min-w-[1380px]">
-                <thead class="border-b border-slate-300 bg-slate-100">
+    <div class="catalog-desktop-table tsm-data-region mb-3 hidden lg:block">
+        <div class="tsm-data-scroll">
+            <table class="tsm-data-table min-w-[1120px]">
+                <thead>
                 <tr>
-                    <th class="px-4 py-3 w-[110px] text-[10px] font-extrabold text-slate-700 uppercase tracking-widest text-center">N° OT</th>
-                    <th class="px-4 py-3 w-[180px] text-[10px] font-extrabold text-slate-700 uppercase tracking-widest text-center">Cliente</th>
-                    <th class="px-4 py-3 text-[10px] font-extrabold text-slate-700 uppercase tracking-widest text-center">Estructura / Descripción</th>
-                    <th class="px-4 py-3 w-[110px] text-[10px] font-extrabold text-slate-700 uppercase tracking-widest text-center">Inicio</th>
-                    <th class="px-4 py-3 w-[110px] text-[10px] font-extrabold text-slate-700 uppercase tracking-widest text-center">Término</th>
-                    <th class="px-4 py-3 w-[110px] text-[10px] font-extrabold text-slate-700 uppercase tracking-widest text-center">Avance producción</th>
-                    <th class="px-4 py-3 w-[110px] text-[10px] font-extrabold text-slate-700 uppercase tracking-widest text-center">Avance almacén</th>
-                    <th class="px-6 py-3 w-[140px] text-[10px] font-extrabold text-slate-700 uppercase tracking-widest text-center">Estado</th>
-                    <th class="px-4 py-3 w-[140px] text-[10px] font-extrabold text-slate-700 uppercase tracking-widest text-center">Acciones</th>
+                    <th style="width:110px">OT</th>
+                    <th style="width:170px">Cliente</th>
+                    <th class="is-description">Estructura / descripción</th>
+                    <th style="width:96px">Inicio</th>
+                    <th style="width:96px">Término</th>
+                    <th class="is-number" style="width:100px">Producción</th>
+                    <th class="is-number" style="width:92px">Almacén</th>
+                    <th style="width:116px">Estado</th>
+                    <th class="is-functions"><span class="sr-only">Controles</span></th>
                 </tr>
                 </thead>
 
@@ -195,33 +200,33 @@
                 {% for ot in ots %}
                 {% set st = ot.estado|lower %}
                 <tr class="ot-row-desktop" data-state="{{ st }}" data-current-year="{{ 'true' if ot.is_current_year else 'false' }}" data-json='{{ ot | tojson }}'>
-                    <td class="px-4 py-2 font-bold text-slate-900 align-middle whitespace-nowrap">
+                    <td class="font-bold text-slate-900 whitespace-nowrap is-date">
                         {{ ot.ot }}
                     </td>
-                    <td class="px-4 py-2 align-middle text-center">{{ ot.cliente }}</td>
-                    <td class="px-4 py-2 align-middle text-slate-600 pr-8" title="{{ ot.descripcion }}">
-                        <div class="line-clamp-2">{{ ot.descripcion }}</div>
+                    <td>{{ ot.cliente }}</td>
+                    <td class="is-description text-slate-600" title="{{ ot.descripcion }}">
+                        <span>{{ ot.descripcion }}</span>
                     </td>
-                    <td class="px-4 py-2 align-middle font-medium text-slate-500 whitespace-nowrap">{{ ot.fecha_iniciado }}</td>
-                    <td class="px-4 py-2 align-middle text-center font-medium text-slate-500 whitespace-nowrap">{{ ot.fecha_termino }}</td>
-                    <td class="px-4 py-2 align-middle text-center font-extrabold text-slate-800 whitespace-nowrap">{{ '{:g}'.format(ot.production_progress) }}%</td>
-                    <td class="px-4 py-2 align-middle text-center font-extrabold text-slate-800 whitespace-nowrap">{{ '{:g}'.format(ot.warehouse_progress) }}%</td>
+                    <td class="is-date text-slate-500">{{ ot.fecha_iniciado }}</td>
+                    <td class="is-date text-slate-500">{{ ot.fecha_termino }}</td>
+                    <td class="is-number font-extrabold text-slate-800">{{ '{:g}'.format(ot.production_progress) }}%</td>
+                    <td class="is-number font-extrabold text-slate-800">{{ '{:g}'.format(ot.warehouse_progress) }}%</td>
 
-                    <td class="px-6 py-2 align-middle text-center">
-                        {% set badge_class = 'bg-orange-50 text-orange-700 border-orange-200' if 'proceso' in st else 'bg-emerald-50 text-emerald-700 border-emerald-200' if 'terminado' in st else 'bg-slate-50 text-slate-600 border-slate-200' %}
-                        <span class="badge-estado inline-flex items-center justify-center text-[10px] font-bold tracking-widest uppercase border {{ badge_class }}">
+                    <td>
+                        {% set badge_class = 'is-running' if 'proceso' in st else 'is-complete' if 'terminado' in st else '' %}
+                        <span class="badge-estado tsm-status-badge {{ badge_class }}">
                             {{ ot.estado }}
                         </span>
                     </td>
 
-                    <td class="px-4 py-2 align-middle text-right">{{ catalog_actions(ot) }}</td>
+                    <td class="is-functions">{{ catalog_actions(ot) }}</td>
                 </tr>
                 {% endfor %}
                 <tr id="emptyStateRow" style="display: none;">
                     <td colspan="9" class="text-center py-12 bg-white">
                         <div class="flex flex-col items-center justify-center">
-                            <span class="material-symbols-rounded text-[32px] mb-2 text-slate-300">find_in_page</span>
-                            <p class="text-[13px] font-semibold text-slate-500">No se encontraron resultados en el registro</p>
+                            <p class="text-[12px] font-semibold text-slate-600">No hay órdenes con estos filtros.</p>
+                            <button type="button" onclick="resetCatalogFilters()" class="mt-2 text-[10px] font-bold text-blue-700 hover:underline">Limpiar filtros</button>
                         </div>
                     </td>
                 </tr>
@@ -239,7 +244,7 @@
 
             <div class="card-header-bg px-4 py-2.5 pl-5 flex justify-between items-center">
                 <div class="flex items-center gap-1.5">
-                    <span class="material-symbols-rounded text-slate-400 text-[18px]">domain</span>
+                    <span class="text-slate-400">{{ lucide_icon('factory') }}</span>
                     <span class="font-extrabold text-[15px] text-slate-900 leading-none">{{ ot.ot }}</span>
                 </div>
                 {% set badge_class = 'bg-orange-50 text-orange-700 border-orange-200' if 'proceso' in st else 'bg-emerald-50 text-emerald-700 border-emerald-200' if 'terminado' in st else 'bg-slate-50 text-slate-600 border-slate-200' %}
@@ -255,7 +260,7 @@
                 <div class="grid grid-cols-2 gap-3 pt-3 border-t border-slate-100 mt-auto mb-2 sm:grid-cols-4">
                     <div class="flex flex-col gap-1 text-slate-400">
                         <small class="text-[8px] font-bold uppercase tracking-wider">Inicio</small>
-                        <span class="material-symbols-rounded text-[15px]">calendar_today</span>
+                        {{ lucide_icon('calendar-days') }}
                         <span class="text-[11px] font-semibold tracking-wide">{{ ot.fecha_iniciado }}</span>
                     </div>
                     <div class="flex flex-col gap-1 text-slate-400">
@@ -278,9 +283,9 @@
         </div>
         {% endfor %}
 
-        <div id="emptyStateMobile" style="display: none;" class="bg-white border border-slate-200 rounded-xl p-8 text-center shadow-sm">
-            <span class="material-symbols-rounded text-[32px] mb-2 text-slate-300">find_in_page</span>
-            <p class="text-[13px] font-semibold text-slate-500">No se encontraron resultados</p>
+        <div id="emptyStateMobile" style="display: none;" class="bg-white border border-slate-200 rounded-md p-7 text-center">
+            <p class="text-[12px] font-semibold text-slate-600">No hay órdenes con estos filtros.</p>
+            <button type="button" onclick="resetCatalogFilters()" class="mt-2 text-[10px] font-bold text-blue-700 hover:underline">Limpiar filtros</button>
         </div>
     </div>
 
@@ -306,7 +311,7 @@
         <div class="px-5 py-3 border-b border-slate-200 flex justify-between items-center bg-slate-50">
             <h3 class="font-bold text-[13px] text-slate-800 uppercase tracking-widest" id="modalTitle">Registro de Orden</h3>
             <button onclick="closeModal()" class="text-slate-400 hover:text-red-600 p-1 rounded transition-colors">
-                <span class="material-symbols-rounded block text-[20px]">close</span>
+                {{ lucide_icon('x') }}
             </button>
         </div>
         <form id="otForm" onsubmit="submitOT(event)" class="p-5 bg-white">
@@ -344,7 +349,7 @@
                             <option value="No Empezado">No Empezado</option>
                             <option value="Terminado">Terminado</option>
                         </select>
-                        <span class="material-symbols-rounded absolute right-2.5 top-2 text-[18px] text-slate-400 pointer-events-none">expand_more</span>
+                        <span class="absolute right-2.5 top-2 text-slate-400 pointer-events-none">{{ lucide_icon('chevron-down') }}</span>
                     </div>
                 </div>
             </div>
@@ -356,5 +361,5 @@
     </div>
 </div>
 
-<script src="{{ url_for('static', filename='js/catalogo.js') }}?v=3.4.0"></script>
+<script src="{{ url_for('static', filename='js/catalogo.js') }}?v=5.0.0"></script>
 {% endblock %}

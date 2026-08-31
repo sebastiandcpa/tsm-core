@@ -1,11 +1,11 @@
 .ot-row-desktop {
-    height: 64px;
+    height: var(--tsm-table-row-height);
     transition: background-color 0.1s ease, box-shadow 0.15s ease;
 }
 
-.ot-row-desktop[data-state*="proceso"] { box-shadow: inset 3px 0 0 #f97316; }
-.ot-row-desktop[data-state*="terminado"] { box-shadow: inset 3px 0 0 #059669; }
-.ot-row-desktop:not([data-state*="proceso"]):not([data-state*="terminado"]) { box-shadow: inset 3px 0 0 #94a3b8; }
+.ot-row-desktop[data-state*="proceso"] { box-shadow: inset 2px 0 0 #3b82f6; }
+.ot-row-desktop[data-state*="terminado"] { box-shadow: inset 2px 0 0 #10b981; }
+.ot-row-desktop:not([data-state*="proceso"]):not([data-state*="terminado"]) { box-shadow: inset 2px 0 0 #a8b3c1; }
 
 .ot-row-desktop > td {
     padding-top: 0.5rem !important;
@@ -20,9 +20,24 @@
     grid-template-columns: minmax(280px, 1fr) auto;
     align-items: center;
     gap: 12px;
+    padding: 8px 0;
+    border-top: 1px solid #e2e7ed;
+    border-bottom: 1px solid #e2e7ed;
 }
 
-.catalog-search { min-width: 0; }
+.catalog-search {
+    display: flex;
+    min-width: 0;
+    height: var(--tsm-control-height);
+    align-items: center;
+    gap: 7px;
+    padding: 0 9px;
+    border: 1px solid #cfd8e4;
+    border-radius: var(--tsm-radius-control);
+    background: #fff;
+}
+.catalog-search:focus-within { border-color: #4d79bd; box-shadow: 0 0 0 2px rgba(37,99,235,.08); }
+.catalog-search .tsm-icon { width: 16px; height: 16px; color: #8090a4; }
 .catalog-search .search-clean,
 .catalog-search .search-clean:focus,
 .catalog-search .search-clean:focus-visible {
@@ -49,7 +64,7 @@
 .catalog-filter {
     position: relative;
     width: auto;
-    min-width: 142px;
+    min-width: 132px;
 }
 
 .catalog-toolbar-divider {
@@ -61,7 +76,7 @@
 }
 
 .catalog-primary-action {
-    min-width: 126px;
+    min-width: 106px;
     line-height: 1;
 }
 
@@ -153,8 +168,8 @@
 }
 
 .kpi-card {
-    min-height: 68px;
-    padding: 10px 14px;
+    min-height: 62px;
+    padding: 9px 12px;
     border: 1px solid #e2e8f0;
     border-radius: 7px;
     background-color: #ffffff;
@@ -177,8 +192,8 @@
 }
 
 .badge-estado {
-    width: 108px;
-    height: 28px;
+    width: auto;
+    height: 22px;
     flex-shrink: 0;
     border-radius: 4px;
     white-space: nowrap;
@@ -204,16 +219,15 @@
         grid-template-columns: repeat(2, minmax(0, 1fr));
         width: 100%;
     }
-    .catalog-toolbar-actions > button:first-child,
-    .catalog-primary-action { grid-column: 1 / -1; width: 100%; }
+    .catalog-toolbar-actions > button:first-child { grid-column: 1 / -1; width: 100%; }
     .catalog-filter { width: 100%; min-width: 0; }
     .catalog-toolbar-divider { display: none; }
 
     .kpi-card {
-        min-height: 80px;
-        padding: 13px 14px;
-        border-bottom: 2px solid #e2e8f0;
-        border-radius: 8px;
+        min-height: 66px;
+        padding: 10px 11px;
+        border-bottom: 1px solid #e2e8f0;
+        border-radius: 6px;
         background: #ffffff;
         box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
     }
