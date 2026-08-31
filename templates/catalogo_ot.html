@@ -6,7 +6,7 @@
 {% block page_title %}Catálogo de Órdenes{% endblock %}
 
 {% block head_extra %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/catalogo.css') }}?v=5.0.0">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/catalogo.css') }}?v=5.1.0">
 {% endblock %}
 
 {% block content %}
@@ -96,7 +96,6 @@
         <button onclick="setStateFilter('all', this)" class="kpi-card active flex flex-col justify-between cursor-pointer text-left focus:outline-none group">
             <div class="flex justify-between items-center w-full mb-1.5">
                 <span class="text-[10px] font-bold text-slate-500 uppercase tracking-widest group-hover:text-blue-600 transition-colors">Total OTs</span>
-                <svg class="w-10 h-3 text-blue-400 opacity-60" viewBox="0 0 50 15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M0,10 L10,12 L20,8 L35,10 L50,2"/></svg>
             </div>
             <div class="flex items-end justify-between w-full">
                 <span class="text-[22px] font-black text-slate-800 leading-none">{{ counts.total_anio }}</span>
@@ -110,7 +109,6 @@
         <button onclick="setStateFilter('en proceso', this)" class="kpi-card flex flex-col justify-between cursor-pointer text-left focus:outline-none group">
             <div class="flex justify-between items-center w-full mb-1.5">
                 <span class="text-[10px] font-bold text-slate-500 uppercase tracking-widest group-hover:text-orange-500 transition-colors">En Proceso</span>
-                <svg class="w-10 h-3 text-orange-400 opacity-60" viewBox="0 0 50 15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M0,8 L15,12 L30,5 L50,8"/></svg>
             </div>
             <div class="flex items-end justify-between w-full">
                 <span class="text-[22px] font-black text-slate-800 leading-none">{{ counts.proceso }}</span>
@@ -124,7 +122,6 @@
         <button onclick="setStateFilter('terminado', this)" class="kpi-card flex flex-col justify-between cursor-pointer text-left focus:outline-none group">
             <div class="flex justify-between items-center w-full mb-1.5">
                 <span class="text-[10px] font-bold text-slate-500 uppercase tracking-widest group-hover:text-emerald-500 transition-colors">Terminadas</span>
-                <svg class="w-10 h-3 text-emerald-400 opacity-60" viewBox="0 0 50 15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M0,12 L15,8 L30,10 L50,4"/></svg>
             </div>
             <div class="flex items-end justify-between w-full">
                 <span class="text-[22px] font-black text-slate-800 leading-none">{{ counts.terminado }}</span>
@@ -135,7 +132,6 @@
         <button onclick="setStateFilter('no empezado', this)" class="kpi-card flex flex-col justify-between cursor-pointer text-left focus:outline-none group">
             <div class="flex justify-between items-center w-full mb-1.5">
                 <span class="text-[10px] font-bold text-slate-500 uppercase tracking-widest group-hover:text-slate-800 transition-colors">Pendientes</span>
-                <svg class="w-10 h-3 text-slate-300 stroke-current" viewBox="0 0 50 15" fill="none" stroke-width="2" stroke-linecap="round"><path d="M0,5 L15,8 L30,6 L50,10"/></svg>
             </div>
             <div class="flex items-end justify-between w-full">
                 <span class="text-[22px] font-black text-slate-800 leading-none">{{ counts.noempezado }}</span>
@@ -182,16 +178,27 @@
     <div class="catalog-desktop-table tsm-data-region mb-3 hidden lg:block">
         <div class="tsm-data-scroll">
             <table class="tsm-data-table min-w-[1120px]">
+                <colgroup>
+                    <col style="width:110px">
+                    <col style="width:170px">
+                    <col>
+                    <col style="width:96px">
+                    <col style="width:96px">
+                    <col style="width:100px">
+                    <col style="width:92px">
+                    <col style="width:116px">
+                    <col style="width:48px">
+                </colgroup>
                 <thead>
                 <tr>
-                    <th style="width:110px">OT</th>
-                    <th style="width:170px">Cliente</th>
+                    <th>OT</th>
+                    <th>Cliente</th>
                     <th class="is-description">Estructura / descripción</th>
-                    <th style="width:96px">Inicio</th>
-                    <th style="width:96px">Término</th>
-                    <th class="is-number" style="width:100px">Producción</th>
-                    <th class="is-number" style="width:92px">Almacén</th>
-                    <th style="width:116px">Estado</th>
+                    <th>Inicio</th>
+                    <th>Término</th>
+                    <th class="is-number">Producción</th>
+                    <th class="is-number">Almacén</th>
+                    <th>Estado</th>
                     <th class="is-functions"><span class="sr-only">Controles</span></th>
                 </tr>
                 </thead>
@@ -201,7 +208,7 @@
                 {% set st = ot.estado|lower %}
                 <tr class="ot-row-desktop" data-state="{{ st }}" data-current-year="{{ 'true' if ot.is_current_year else 'false' }}" data-json='{{ ot | tojson }}'>
                     <td class="font-bold text-slate-900 whitespace-nowrap is-date">
-                        {{ ot.ot }}
+                        <a class="tsm-ot-link" href="{{ url_for('gestion_ot_bp.ver_ot', id=ot.item) }}">{{ ot.ot }}{{ lucide_icon('chevron-right') }}</a>
                     </td>
                     <td>{{ ot.cliente }}</td>
                     <td class="is-description text-slate-600" title="{{ ot.descripcion }}">
@@ -245,7 +252,7 @@
             <div class="card-header-bg px-4 py-2.5 pl-5 flex justify-between items-center">
                 <div class="flex items-center gap-1.5">
                     <span class="text-slate-400">{{ lucide_icon('factory') }}</span>
-                    <span class="font-extrabold text-[15px] text-slate-900 leading-none">{{ ot.ot }}</span>
+                    <a class="tsm-ot-link" href="{{ url_for('gestion_ot_bp.ver_ot', id=ot.item) }}">{{ ot.ot }}{{ lucide_icon('chevron-right') }}</a>
                 </div>
                 {% set badge_class = 'bg-orange-50 text-orange-700 border-orange-200' if 'proceso' in st else 'bg-emerald-50 text-emerald-700 border-emerald-200' if 'terminado' in st else 'bg-slate-50 text-slate-600 border-slate-200' %}
                 <span class="inline-flex items-center justify-center rounded-[4px] text-[9px] font-bold tracking-widest uppercase border px-2 py-0.5 {{ badge_class }}">

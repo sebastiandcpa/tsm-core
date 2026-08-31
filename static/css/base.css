@@ -34,6 +34,8 @@ html.app-ready {
 
 html,
 body {
+    max-width: 100%;
+    overflow-x: clip;
     margin: 0;
     padding: 0;
     background: #f8fafc;
@@ -402,6 +404,10 @@ body {
     box-shadow: 0 14px 34px rgba(15, 23, 42, .16);
 }
 
+.work-order-action-menu:not([open]) > .work-order-action-popover {
+    display: none;
+}
+
 .work-order-action-popover a,
 .work-order-action-popover button {
     display: flex;
@@ -707,5 +713,5 @@ body {
     .app-user-chevron { display: none; }
     .app-user-button { grid-template-columns: 25px; }
     .app-user-menu { right: -2px; }
-    .has-app-topbar .app-main { padding-right: 10px; padding-left: 10px; }
+    .has-app-topbar .app-main { padding-right: 16px; padding-left: 16px; }
 }

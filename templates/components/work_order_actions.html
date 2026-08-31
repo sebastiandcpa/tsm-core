@@ -7,10 +7,6 @@
 {% set can_archive = current_user.has_permission('ot.archive') %}
 {% set can_report = current_user.has_permission('reports.generate') %}
 <div class="work-order-actions">
-    <a class="work-order-action-button is-primary" href="{{ url_for('gestion_ot_bp.ver_ot', id=ot.item) }}"
-       aria-label="Ver OT {{ ot.ot }}" data-tooltip="Ver OT">
-        {{ lucide_icon('eye') }}
-    </a>
     {% if can_production or can_warehouse or can_edit or can_archive or can_report %}
     <details class="work-order-action-menu">
         <summary aria-label="Más acciones para {{ ot.ot }}" data-tooltip="Más acciones">
@@ -52,24 +48,32 @@
 </div>
 {%- endmacro %}
 
+{% macro production_queue_actions(order) -%}
+<div class="work-order-actions">
+    <details class="work-order-action-menu">
+        <summary aria-label="Más funciones para {{ order.ot }}" data-tooltip="Más funciones">
+            {{ lucide_icon('ellipsis-vertical') }}
+        </summary>
+        <div class="work-order-action-popover">
+            <a href="{{ url_for('gestion_ot_bp.ver_ot', id=order.id) }}">{{ lucide_icon('clipboard-list') }}Resumen de la OT</a>
+            <a href="{{ url_for('gestion_ot_bp.seguimiento', ot_code=order.ot) }}">{{ lucide_icon('activity') }}Seguimiento de la OT</a>
+            {% if current_user.has_permission('warehouse.view') %}<a href="{{ url_for('mes_bp.almacen', ot=order.id) }}">{{ lucide_icon('warehouse') }}Abrir almacén</a>{% endif %}
+        </div>
+    </details>
+</div>
+{%- endmacro %}
+
 {% macro warehouse_actions(order) -%}
 <div class="work-order-actions">
-    <a class="work-order-action-button is-primary" href="{{ url_for('mes_bp.almacen', ot=order.ot_id) }}"
-       aria-label="Abrir almacén de {{ order.ot }}" data-tooltip="Abrir almacén">
-        {{ lucide_icon('warehouse') }}
-    </a>
-    <a class="work-order-action-button" href="{{ url_for('mes_bp.almacen', ot=order.ot_id) }}#warehouse-summary"
-       aria-label="Seguimiento de almacén de {{ order.ot }}" data-tooltip="Seguimiento">
-        {{ lucide_icon('activity') }}
-    </a>
     <details class="work-order-action-menu">
         <summary aria-label="Más acciones para {{ order.ot }}" data-tooltip="Más acciones">
             {{ lucide_icon('ellipsis-vertical') }}
         </summary>
         <div class="work-order-action-popover">
             <a href="{{ url_for('gestion_ot_bp.ver_ot', id=order.ot_id) }}">
-                {{ lucide_icon('eye') }}Ver OT
+                {{ lucide_icon('clipboard-list') }}Resumen de la OT
             </a>
+            <a href="{{ url_for('gestion_ot_bp.seguimiento', ot_code=order.ot) }}">{{ lucide_icon('activity') }}Seguimiento de la OT</a>
             {% if current_user.has_permission('messages.view') %}
             <a href="{{ url_for('mes_bp.almacen', ot=order.ot_id, chat=1) }}">
                 {{ lucide_icon('message-square-text') }}Mensajes de la OT

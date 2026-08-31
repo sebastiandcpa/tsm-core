@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "components/icons.html" import lucide_icon with context %}
+{% from "components/ot_context.html" import work_order_tabs with context %}
 {% block title %}OT {{ ot.ot }}{% endblock %}
 {% block page_title %}Resumen de la orden{% endblock %}
 
@@ -9,15 +10,6 @@
         <a class="tsm-button tsm-button-secondary" href="{{ url_for('gestion_ot_bp.catalogo_ot') }}">
             {{ lucide_icon('arrow-left') }} Volver a órdenes
         </a>
-        <div>
-            {% if current_user.has_permission('production.view') or current_user.has_permission('production.edit') %}
-            <a class="tsm-button tsm-button-secondary" href="{{ url_for('gestion_ot_bp.produccion', id=ot.item) }}">{{ lucide_icon('factory') }} Producción</a>
-            {% endif %}
-            {% if current_user.has_permission('warehouse.view') %}
-            <a class="tsm-button tsm-button-secondary" href="{{ url_for('mes_bp.almacen', ot=ot.item) }}">{{ lucide_icon('warehouse') }} Almacén</a>
-            {% endif %}
-            <a class="tsm-button tsm-button-primary" href="{{ url_for('gestion_ot_bp.seguimiento', ot_code=ot.ot) }}">{{ lucide_icon('activity') }} Seguimiento integral</a>
-        </div>
     </div>
 
     <section class="work-order-summary-context" aria-label="Orden seleccionada">
@@ -28,6 +20,7 @@
         <div><span>Término</span><strong>{{ ot.fecha_termino.strftime('%d/%m/%Y') if ot.fecha_termino else 'Sin fecha' }}</strong></div>
         <div><span>Estado</span><strong class="work-order-summary-state">{{ ot.estado }}</strong></div>
     </section>
+    {{ work_order_tabs(ot, 'summary') }}
 
     <section class="work-order-summary-kpis" aria-label="Resumen operativo">
         {% for label, value, detail, tone in [

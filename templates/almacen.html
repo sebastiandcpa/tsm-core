@@ -1,11 +1,17 @@
 {% extends "base.html" %}
 {% from "components/work_order_actions.html" import warehouse_actions with context %}
 {% from "components/icons.html" import lucide_icon with context %}
+{% from "components/ot_context.html" import work_order_tabs with context %}
 {% block title %}Almacén{% endblock %}
 {% block page_title %}Almacén{% endblock %}
 
 {% block content %}
 <div class="mes-page warehouse-page">
+    {% if not selected_work_order %}
+    <header class="tsm-page-header operations-page-header">
+        <div class="tsm-page-heading"><span class="tsm-page-eyebrow">Operación de abastecimiento</span><h1>Almacén</h1><p>Consulta las OTs con pernería importada y continúa su gestión.</p></div>
+    </header>
+    {% endif %}
     {% if selected_work_order %}
     <div class="warehouse-v3-toolbar">
         <a class="tsm-button tsm-button-secondary" href="{{ url_for('mes_bp.almacen') }}">
@@ -20,7 +26,7 @@
             </button>
             {% endif %}
             {% if current_user.has_permission('production.view') or current_user.has_permission('production.edit') %}
-            <a class="tsm-button tsm-button-primary" href="{{ url_for('gestion_ot_bp.produccion', id=selected_work_order.item) }}">
+            <a class="tsm-button tsm-button-secondary" href="{{ url_for('gestion_ot_bp.produccion', id=selected_work_order.item) }}">
                 {{ lucide_icon('factory') }}
                 Abrir producción
             </a>
@@ -50,6 +56,7 @@
             <strong>{{ selected_work_order.fecha_termino.strftime('%d/%m/%Y') if selected_work_order.fecha_termino else 'Sin fecha' }}</strong>
         </div>
     </section>
+    {{ work_order_tabs(selected_work_order, 'warehouse') }}
     {% endif %}
 
     <section id="warehouse-summary" class="warehouse-catalog-kpis{{ ' is-detail' if selected_work_order else '' }}" aria-label="Resumen de almacén">
@@ -70,12 +77,11 @@
             ] %}
         {% endif %}
         {% for key, label, value, detail in warehouse_cards %}
-        <button class="warehouse-kpi-card is-{{ key }}{{ ' is-active' if not selected_work_order and key == 'total' else '' }}" type="button"{% if not selected_work_order %} data-warehouse-status-filter="{{ key }}" aria-pressed="{{ 'true' if key == 'total' else 'false' }}"{% else %} disabled{% endif %}>
+        <{{ 'article' if selected_work_order else 'button' }} class="warehouse-kpi-card is-{{ key }}{{ ' is-active' if not selected_work_order and key == 'total' else '' }}"{% if not selected_work_order %} type="button" data-warehouse-status-filter="{{ key }}" aria-pressed="{{ 'true' if key == 'total' else 'false' }}"{% endif %}>
             <span>{{ label }}</span>
-            <svg viewBox="0 0 50 15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M0,10 L10,12 L20,8 L35,10 L50,3"/></svg>
             <strong id="warehouse-kpi-{{ key }}">{{ value }}</strong>
             <small>{{ detail }}</small>
-        </button>
+        </{{ 'article' if selected_work_order else 'button' }}>
         {% endfor %}
     </section>
 
@@ -136,7 +142,8 @@
 
         {% if supplies %}
         <div class="mes-table-wrap">
-            <table class="mes-table warehouse-table">
+            <table class="tsm-data-table warehouse-table">
+                <colgroup><col style="width:150px"><col style="width:95px"><col style="width:120px"><col><col style="width:110px"><col style="width:105px"><col style="width:155px"></colgroup>
                 <thead><tr><th>Packing List / Site</th><th>Código</th><th>Categoría</th><th>Descripción</th><th>Requerido</th><th>Peso</th><th>Estado</th></tr></thead>
                 <tbody>
                 {% for item in supplies %}
@@ -145,8 +152,8 @@
                     <td><strong>{{ item.code }}</strong></td>
                     <td><span class="mes-category is-{{ item.category|lower }}">{{ item.subcategory }}</span></td>
                     <td>{{ item.description }}</td>
-                    <td><strong>{{ '{:g}'.format(item.quantity) }}</strong> {{ item.unit }}</td>
-                    <td>{{ '{:,.2f}'.format(item.weight_kg) }} kg</td>
+                    <td class="is-number"><strong>{{ '{:g}'.format(item.quantity) }}</strong> {{ item.unit }}</td>
+                    <td class="is-number">{{ '{:,.2f}'.format(item.weight_kg) }} kg</td>
                     <td>
                         {% if current_user.has_permission('warehouse.movements.create') %}
                         <select class="warehouse-state-select" aria-label="Estado de {{ item.code }}" data-current="{{ item.state }}">
@@ -197,18 +204,19 @@
 
         {% if warehouse_orders %}
         <div class="warehouse-catalog-desktop mes-table-wrap hidden lg:block">
-            <table class="mes-table warehouse-orders-table">
-                <thead><tr><th>N° OT</th><th>Cliente / estructura</th><th>Avance producción</th><th>Avance almacén</th><th>Requerimientos</th><th>Estado</th><th>Acciones</th></tr></thead>
+            <table class="tsm-data-table warehouse-orders-table">
+                <colgroup><col class="col-ot"><col class="col-context"><col class="col-progress"><col class="col-progress"><col class="col-requirements"><col class="col-state"><col class="col-functions"></colgroup>
+                <thead><tr><th>OT</th><th>Cliente / estructura</th><th class="is-number">Producción</th><th class="is-number">Almacén</th><th class="is-number">Requerimientos</th><th>Estado</th><th class="is-functions" aria-label="Funciones"><span class="sr-only">Funciones</span></th></tr></thead>
                 <tbody>
                 {% for order in warehouse_orders %}
                 <tr class="warehouse-order-row" data-warehouse-ot="{{ order.ot_id }}" data-warehouse-state="{{ order.warehouse_state|lower }}" data-progress="{{ order.progress }}" data-search="{{ order.ot }} {{ order.cliente }} {{ order.description }}">
-                    <td><strong>{{ order.ot }}</strong></td>
-                    <td><strong>{{ order.cliente }}</strong><span class="warehouse-order-description" title="{{ order.description }}">{{ order.description }}</span></td>
-                    <td><strong class="warehouse-progress-number">{{ '{:g}'.format(order.production_progress|default(0, true)) }}%</strong></td>
-                    <td><strong class="warehouse-progress-number">{{ '{:g}'.format(order.progress) }}%</strong></td>
-                    <td><strong>{{ order.requirements }}</strong><small>{{ order.packing_lists }} PL</small></td>
-                    <td><span class="warehouse-state-badge is-{{ order.warehouse_state|lower|replace(' ', '-') }}">{{ order.warehouse_state }}</span></td>
-                    <td>
+                    <td><a class="tsm-ot-link" href="{{ url_for('mes_bp.almacen', ot=order.ot_id) }}">{{ order.ot }}{{ lucide_icon('chevron-right') }}</a></td>
+                    <td><span class="tsm-cell-primary">{{ order.cliente }}</span><span class="tsm-cell-secondary" title="{{ order.description }}">{{ order.description }}</span></td>
+                    <td class="is-number"><strong class="warehouse-progress-number">{{ '{:g}'.format(order.production_progress|default(0, true)) }}%</strong></td>
+                    <td class="is-number"><strong class="warehouse-progress-number">{{ '{:g}'.format(order.progress) }}%</strong></td>
+                    <td class="is-number"><span class="tsm-cell-primary">{{ order.requirements }}</span><span class="tsm-cell-secondary">{{ order.packing_lists }} PL</span></td>
+                    <td><span class="tsm-status-badge {{ 'is-complete' if order.progress >= 99.95 and order.requirements else 'is-running' if order.progress > 0 else 'is-warning' }}">{{ order.warehouse_state }}</span></td>
+                    <td class="is-functions">
                         {{ warehouse_actions(order) }}
                     </td>
                 </tr>
@@ -219,7 +227,7 @@
         <div class="warehouse-catalog-mobile lg:hidden">
             {% for order in warehouse_orders %}
             <article class="warehouse-order-card warehouse-order-row" data-warehouse-ot="{{ order.ot_id }}" data-warehouse-state="{{ order.warehouse_state|lower }}" data-progress="{{ order.progress }}" data-search="{{ order.ot }} {{ order.cliente }} {{ order.description }}">
-                <header><strong>{{ order.ot }}</strong><span class="warehouse-state-badge is-{{ order.warehouse_state|lower|replace(' ', '-') }}">{{ order.warehouse_state }}</span></header>
+                <header><a class="tsm-ot-link" href="{{ url_for('mes_bp.almacen', ot=order.ot_id) }}">{{ order.ot }}{{ lucide_icon('chevron-right') }}</a><span class="tsm-status-badge {{ 'is-complete' if order.progress >= 99.95 and order.requirements else 'is-running' if order.progress > 0 else 'is-warning' }}">{{ order.warehouse_state }}</span></header>
                 <h3>{{ order.cliente }}</h3>
                 <p>{{ order.description }}</p>
                 <dl>

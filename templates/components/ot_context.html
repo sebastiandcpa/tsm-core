@@ -1,0 +1,8 @@
+{% macro work_order_tabs(ot, active) -%}
+<nav class="ot-context-tabs" aria-label="Áreas de la orden {{ ot.ot }}">
+    <a class="{{ 'is-active' if active == 'summary' else '' }}" href="{{ url_for('gestion_ot_bp.ver_ot', id=ot.item) }}">Resumen</a>
+    {% if current_user.has_permission('production.view') or current_user.has_permission('production.edit') %}<a class="{{ 'is-active' if active == 'production' else '' }}" href="{{ url_for('gestion_ot_bp.produccion', id=ot.item) }}">Producción</a>{% endif %}
+    {% if current_user.has_permission('warehouse.view') %}<a class="{{ 'is-active' if active == 'warehouse' else '' }}" href="{{ url_for('mes_bp.almacen', ot=ot.item) }}">Almacén</a>{% endif %}
+    <a class="{{ 'is-active' if active == 'tracking' else '' }}" href="{{ url_for('gestion_ot_bp.seguimiento', ot_code=ot.ot) }}">Seguimiento</a>
+</nav>
+{%- endmacro %}

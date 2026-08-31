@@ -1,41 +1,39 @@
 {% extends "base.html" %}
 {% from "components/icons.html" import lucide_icon with context %}
 {% block title %}Reportes{% endblock %}
-{% block page_title %}Reportes{% endblock %}
 
 {% block content %}
-<div class="mes-page reports-page">
-    <section class="mes-panel reports-panel">
-        <header class="reports-header">
-            <div>
-                <p class="mes-eyebrow">REPORTES DEL MES</p>
-                <h1>Informes por orden de trabajo</h1>
-                <p>Genera y descarga informes desde el módulo responsable, sin alterar los datos de Producción.</p>
-            </div>
-        </header>
-        <div class="reports-list">
-            {% for ot in work_orders %}
-            <article class="reports-row">
-                <div><strong>{{ ot.ot }}</strong><span>{{ ot.cliente }}</span></div>
-                <p>{{ ot.descripcion or 'Sin descripción' }}</p>
-                {% if current_user.has_permission('reports.generate') %}
-                <a class="tsm-button tsm-button-secondary" href="{{ url_for('reporte_bp.seleccionar_fotos_reporte', ot_id=ot.item) }}">
-                    {{ lucide_icon('chart-no-axes-combined') }}Reporte fotográfico
-                </a>
-                {% else %}
-                <span class="reports-readonly">Solo consulta</span>
-                {% endif %}
-            </article>
-            {% else %}
-            <div class="mes-empty"><strong>No hay órdenes disponibles</strong><p>Los reportes aparecerán cuando exista una OT activa.</p></div>
-            {% endfor %}
+<div class="tsm-page operations-page reports-page" data-operation-list>
+    <header class="tsm-page-header operations-page-header">
+        <div class="tsm-page-heading"><span class="tsm-page-eyebrow">Consulta operacional</span><h1>Reportes</h1><p>Consulta y genera información disponible por orden de trabajo.</p></div>
+    </header>
+
+    <section class="tsm-panel reports-panel">
+        <header class="operations-section-header"><div><span class="mes-section-mark"></span><h2>Órdenes con reportes</h2></div><span data-operation-result-count>{{ work_orders|length }} órdenes</span></header>
+        <div class="tsm-filter-bar">
+            <label class="tsm-search-field" for="reports-search">{{ lucide_icon('search') }}<input id="reports-search" type="search" placeholder="Buscar por OT, cliente o descripción" autocomplete="off" data-operation-search></label>
         </div>
+        {% if work_orders %}
+        <div class="tsm-data-scroll reports-table-scroll">
+            <table class="tsm-data-table reports-table">
+                <colgroup><col class="col-ot"><col class="col-client"><col class="col-description"><col class="col-report"></colgroup>
+                <thead><tr><th>OT</th><th>Cliente</th><th>Descripción</th><th>Disponible</th></tr></thead>
+                <tbody>
+                {% for ot in work_orders %}
+                <tr data-operation-row data-search="{{ ot.ot }} {{ ot.cliente }} {{ ot.descripcion or '' }}">
+                    <td><a class="tsm-ot-link" href="{{ url_for('gestion_ot_bp.ver_ot', id=ot.item) }}">{{ ot.ot }}{{ lucide_icon('chevron-right') }}</a></td>
+                    <td><span class="tsm-cell-primary">{{ ot.cliente }}</span></td>
+                    <td><span class="tsm-cell-secondary is-clamped" title="{{ ot.descripcion or 'Sin descripción' }}">{{ ot.descripcion or 'Sin descripción' }}</span></td>
+                    <td>{% if current_user.has_permission('reports.generate') %}<a class="reports-compact-link" href="{{ url_for('reporte_bp.seleccionar_fotos_reporte', ot_id=ot.item) }}">{{ lucide_icon('chart-no-axes-combined') }}<span>Fotográfico</span>{{ lucide_icon('chevron-right') }}</a>{% else %}<span class="reports-readonly">Solo consulta</span>{% endif %}</td>
+                </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <div class="tsm-empty-state" data-operation-empty hidden><strong>No se encontraron reportes</strong><p>Prueba con otra OT, cliente o descripción.</p></div>
+        {% else %}<div class="tsm-empty-state"><strong>No hay órdenes disponibles</strong><p>Los reportes aparecerán cuando exista una OT activa.</p></div>{% endif %}
     </section>
 </div>
 {% endblock %}
 
-{% block head_extra %}
-<style>
-.reports-panel{overflow:hidden}.reports-header{padding:24px 26px;border-bottom:1px solid #dbe4ef}.reports-header h1{margin:4px 0;font-size:22px}.reports-header>div>p:last-child{margin:0;color:#708097;font-size:13px}.reports-row{display:grid;grid-template-columns:180px minmax(260px,1fr) auto;align-items:center;gap:22px;padding:16px 24px;border-bottom:1px solid #e5ebf2}.reports-row:last-child{border-bottom:0}.reports-row>div{display:flex;flex-direction:column}.reports-row>div strong{font-size:13px}.reports-row>div span,.reports-row>p{color:#65758b;font-size:12px}.reports-row>p{margin:0}.reports-readonly{color:#8491a4;font-size:12px}@media(max-width:760px){.reports-row{grid-template-columns:1fr}.reports-row .tsm-button{width:100%}}
-</style>
-{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/production_overview.js') }}?v=1.0.0"></script>{% endblock %}
