@@ -1,0 +1,103 @@
+# API v1 Foundation
+
+## Objective and boundary
+
+`/api/v1` is the stable HTTP/JSON boundary between the incremental React
+frontend and the existing Flask application. It does not replace Jinja routes,
+expose SQLAlchemy objects, or move business rules into HTTP controllers.
+
+The Phase 1 path is:
+
+```text
+React -> API v1 controller -> Orders read model -> existing progress services
+      -> SQLAlchemy -> PostgreSQL
+```
+
+No database schema changes are part of this foundation.
+
+## Authentication
+
+Development reuses the Flask-Login session cookie. Vite proxies `/api/*` to
+Flask, and the API client sends `credentials: include`. There is no JWT,
+refresh token, OAuth provider, or CORS dependency in Phase 1.
+
+`GET /api/v1/auth/me` always returns `200` so the shell can distinguish an
+anonymous browser from a failed request:
+
+```json
+{"data":{"authenticated":false,"user":null}}
+```
+
+An authenticated response contains only ID, display name, active role keys and
+the small permission subset needed for navigation. Passwords, hashes and
+session internals are never serialized. Protected resources return `401` or
+`403` rather than an HTML redirect.
+
+## Phase 1 endpoints
+
+### `GET /api/v1/orders`
+
+Permission: `ot.view`.
+
+Query parameters:
+
+- `page`: positive integer, default `1`.
+- `page_size`: positive integer, default `25`, maximum `100`.
+- `search`: optional OT/client/description search, maximum 100 characters.
+- `status`: optional exact legacy status filter.
+
+Response envelope:
+
+```json
+{
+  "data": [{
+    "id": 123,
+    "number": "2026-0124",
+    "client": "EQUANS",
+    "description": "...",
+    "status": "En Proceso",
+    "dates": {"start": "2026-08-24", "end": null},
+    "progress": {"production": 62.0, "warehouse": 20.0}
+  }],
+  "meta": {"page": 1, "page_size": 25, "total": 124, "total_pages": 5}
+}
+```
+
+### `GET /api/v1/orders/<id>`
+
+Permission: `ot.view`. Returns the same identity fields plus site, compact
+operational totals and explicit legacy routes. It is a read-only summary, not
+the complete production, Packing List or Warehouse contract.
+
+## DTO conventions
+
+- Response fields express the API contract, not arbitrary database names.
+- Dates with database precision `DATE` use ISO `YYYY-MM-DD` without fabricated
+  time or timezone.
+- Missing values are JSON `null`; presentation labels belong to React.
+- Backend enum/state values remain canonical; React maps visual labels.
+- Percentages are clamped to 0–100 and rounded to one decimal for presentation.
+- ORM instances and sensitive/legacy configuration fields are not serialized.
+
+## Errors and status codes
+
+All API v1 errors use:
+
+```json
+{"error":{"code":"ORDER_NOT_FOUND","message":"La orden solicitada no existe."}}
+```
+
+Phase 1 uses `400` for malformed pagination, `401` unauthenticated, `403`
+forbidden, `404` missing order, `422` invalid search input and `500` for a safe
+unexpected failure. Tracebacks remain server-side.
+
+## Legacy coexistence and new endpoint rules
+
+- Existing Jinja and `/api/...` routes remain unchanged.
+- New APIs must be versioned and must define explicit DTOs.
+- Controllers validate HTTP input and select status codes only.
+- Business calculations remain in services/read models such as
+  `production_progress.py` and `warehouse_progress.py`.
+- Mutations require a separate CSRF/concurrency design and are out of Phase 1.
+- A new frontend must never depend directly on SQLAlchemy field names, legacy
+  JSON blobs or database internals.

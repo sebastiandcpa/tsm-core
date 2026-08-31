@@ -1,0 +1,84 @@
+# Frontend Architecture
+
+## Why React, TypeScript and Vite
+
+The `frontend/` workspace establishes a typed client boundary without a risky
+rewrite of the working Flask/Jinja product. React 19 handles interactive
+verticals, TypeScript describes API contracts, and Vite provides a fast local
+server plus a reproducible production build. The bundle is not served by Flask
+in Phase 1.
+
+## Structure
+
+```text
+frontend/src
+├── api/          HTTP client and endpoint functions
+├── components/   reusable states, icons, badges and progress
+├── layouts/      top-navigation application shell
+├── pages/        route-level screens
+├── routes/       React route composition
+├── styles/       tokens, shell and feature CSS
+└── types/        API-contract types
+```
+
+Feature code consumes the small client in `api/client.ts`; components do not
+scatter raw `fetch()` calls. `credentials: include`, JSON parsing and error
+normalization are centralized. Frontend types describe JSON contracts and are
+not generated from SQLAlchemy.
+
+## Routing and migrated screens
+
+- `/` redirects to `/orders`.
+- `/orders` is the migrated real-data Orders list.
+- `/orders/:id` reloads an Order Summary from the API; it does not rely on
+  router state from the list.
+- Unknown React routes render a readable local 404.
+
+The Dashboard, Production, Warehouse and Reports navigation items are explicit
+links to Flask when the current session has the corresponding permission. No
+fake React pages stand in for unmigrated modules.
+
+## Visual system
+
+The new system uses local CSS and a small token layer for canvas/surface colors,
+borders, text hierarchy, radius, spacing, controls, focus and shadow. The single
+approved visual reference informed its light layered workspace, pill navigation,
+soft controls, restrained depth and deliberate gutters. TSM Core keeps top
+navigation to preserve horizontal room for industrial matrices.
+
+No component framework, Tailwind installation or second icon family was added.
+The small SVG component follows Lucide's line-icon conventions. Desktop uses an
+operational table; mobile converts each row into a semantic compact card without
+global horizontal overflow.
+
+## Authentication and environment
+
+Run Flask on `127.0.0.1:5000` and Vite on `127.0.0.1:5173`. Sign in through
+Flask first; the host-scoped session cookie is then sent through the Vite proxy.
+Only public development origins belong in `VITE_*`. Secrets must never enter a
+Vite variable because Vite embeds them in the browser bundle.
+
+## Commands
+
+```powershell
+# backend
+.\.venv\Scripts\python.exe app.py
+
+# frontend
+cd frontend
+npm ci
+npm run dev
+npm run typecheck
+npm run build
+```
+
+## Migration strategy
+
+Each future vertical should ship API contract, tests, React screen and legacy
+coexistence together. The next candidates are Production Execution, Production
+Tracking and Production OT. They should reuse this shell, client and error-state
+system rather than duplicate them.
+
+Warehouse React starts only after V5.7/V5.8 stabilizes its canonical workflow.
+Reports React depends on the V5.11 reporting contract/read models. Dashboard
+remains legacy until its final supervisor contract is agreed. Tareo is future.

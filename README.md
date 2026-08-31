@@ -22,12 +22,29 @@ documentation and shop-floor activity.
 - Python 3.12 and Flask
 - SQLAlchemy, Flask-Migrate and Alembic
 - PostgreSQL 14 or later
-- Jinja templates, JavaScript and Tailwind CSS
+- Jinja templates, JavaScript and Tailwind CSS (legacy frontend)
+- React 19, TypeScript and Vite (incremental frontend in `frontend/`)
 - Gunicorn and Docker
 - Pytest and GitHub Actions
 
-React and TypeScript are not part of the current baseline. They will only be
-listed after their application foundation has been implemented and validated.
+Flask/Jinja remains the operational frontend while features migrate vertically
+to React through the versioned `/api/v1` boundary. Phase 1 migrates only the
+Orders list and read-only Order Summary.
+
+### React development
+
+Run Flask on port 5000, sign in there, and start Vite separately:
+
+```powershell
+.\.venv\Scripts\python.exe app.py
+cd frontend
+npm ci
+npm run dev
+```
+
+Open `http://127.0.0.1:5173/orders`. The Vite proxy forwards `/api/v1/*` to
+Flask and reuses the existing session cookie. Legacy modules continue at
+`http://127.0.0.1:5000`.
 
 ## Local setup
 
@@ -95,6 +112,7 @@ reconstruction. It is destructive and is not part of normal application startup.
 pytest -q
 python -m compileall -q app.py controllers models utils
 npm run build:css
+cd frontend && npm ci && npm run typecheck && npm run build
 docker build -t tsm-core-api:local .
 
 
