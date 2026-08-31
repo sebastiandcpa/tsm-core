@@ -125,6 +125,8 @@ def test_mes_navigation_is_text_only_and_dashboard_refreshes_without_layout_shif
     navigation = read('templates/_mes_navigation.html')
     dashboard = read('templates/mes_dashboard.html')
     dashboard_script = read('static/js/mes_dashboard.js')
+    dashboard_styles = read('static/css/mes_dashboard.css')
+    shared_mes_styles = read('static/css/mes.css')
 
     assert 'material-symbols-rounded' not in navigation
     assert 'id="app-topbar"' in navigation
@@ -145,6 +147,14 @@ def test_mes_navigation_is_text_only_and_dashboard_refreshes_without_layout_shif
     assert 'window.setInterval(() =>' in dashboard_script
     assert 'if (loadInFlight) return;' in dashboard_script
     assert "if (!document.hidden) load();" in dashboard_script
+    assert 'material-symbols-rounded' not in dashboard
+    assert 'css/mes_dashboard.css' in dashboard
+    assert 'mes-report-actions' in dashboard
+    assert 'mes-process-order-grid' in dashboard_script
+    assert 'mes-process-matrix' not in dashboard_script
+    assert 'min-width: 940px' not in shared_mes_styles
+    assert '.mes-dashboard-page #dashboard-processes' in dashboard_styles
+    assert 'overflow-x: hidden;' in dashboard_styles
 
 
 def test_phase_one_shell_and_tables_share_accessible_contracts():
