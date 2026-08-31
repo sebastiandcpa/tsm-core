@@ -67,7 +67,8 @@ Response envelope:
 
 Permission: `ot.view`. Returns the same identity fields plus site, compact
 operational totals and explicit legacy routes. It is a read-only summary, not
-the complete production, Packing List or Warehouse contract.
+the complete production, Packing List or Warehouse contract. Legacy routes are
+included only when the current user has permission to open that module.
 
 ## DTO conventions
 

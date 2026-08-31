@@ -48,9 +48,9 @@ export interface OrderSummary extends OrderListItem {
   }
   legacy_routes: {
     orders: string
-    production: string
-    tracking: string
-    warehouse: string
+    production?: string
+    tracking?: string
+    warehouse?: string
   }
 }
 

@@ -46,6 +46,21 @@ def _current_permissions():
     return [key for key in keys if current_user.has_permission(key)]
 
 
+def _visible_legacy_routes(order):
+    routes = order.get('legacy_routes', {})
+    visible = {'orders': routes['orders']}
+    if current_user.has_permission('production.view'):
+        visible['production'] = routes['production']
+    if (
+        current_user.has_permission('production.summary.view')
+        or current_user.has_permission('production.view')
+    ):
+        visible['tracking'] = routes['tracking']
+    if current_user.has_permission('warehouse.view'):
+        visible['warehouse'] = routes['warehouse']
+    return visible
+
+
 @api_v1_bp.get('/auth/me')
 def current_session():
     if not current_user.is_authenticated:
@@ -131,4 +146,5 @@ def order_resource(order_id):
         )
     if order is None:
         return api_error('ORDER_NOT_FOUND', 'La orden solicitada no existe.', 404)
+    order['legacy_routes'] = _visible_legacy_routes(order)
     return jsonify({'data': order})

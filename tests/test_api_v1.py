@@ -98,6 +98,7 @@ def test_order_detail_returns_summary_from_real_read_models(client, login, app):
     assert payload['summary']['packing_lists'] == 1
     assert payload['summary']['fabrication_items'] == 1
     assert payload['legacy_routes']['production'] == f'/produccion/{order_id}'
+    assert 'warehouse' not in payload['legacy_routes']
     assert payload['dates']['start'] == '2026-07-30'
 
 

@@ -66,7 +66,11 @@ export function OrderSummaryPage() {
         </div>
         <div className="surface action-panel"><div className="panel-heading"><div><p className="eyebrow">Continuar operación</p><h2>Módulos actuales</h2></div><span className="legacy-tag">Flask/Jinja</span></div>
           <p>Estas áreas continúan en la interfaz actual mientras se migra cada vertical.</p>
-          <div className="action-links"><a href={legacyUrl(order.legacy_routes.production)}><Icon name="factory" /><span><strong>Abrir Producción</strong><small>Ejecución y matriz operativa</small></span><Icon name="external" /></a><a href={legacyUrl(order.legacy_routes.tracking)}><Icon name="activity" /><span><strong>Seguimiento</strong><small>Avance, personal y documentos</small></span><Icon name="external" /></a><a href={legacyUrl(order.legacy_routes.warehouse)}><Icon name="warehouse" /><span><strong>Abrir Almacén</strong><small>Abastecimiento de la OT</small></span><Icon name="external" /></a></div>
+          <div className="action-links">
+            {order.legacy_routes.production && <a href={legacyUrl(order.legacy_routes.production)}><Icon name="factory" /><span><strong>Abrir Producción</strong><small>Ejecución y matriz operativa</small></span><Icon name="external" /></a>}
+            {order.legacy_routes.tracking && <a href={legacyUrl(order.legacy_routes.tracking)}><Icon name="activity" /><span><strong>Seguimiento</strong><small>Avance, personal y documentos</small></span><Icon name="external" /></a>}
+            {order.legacy_routes.warehouse && <a href={legacyUrl(order.legacy_routes.warehouse)}><Icon name="warehouse" /><span><strong>Abrir Almacén</strong><small>Abastecimiento de la OT</small></span><Icon name="external" /></a>}
+          </div>
         </div>
       </section>
     </article>
