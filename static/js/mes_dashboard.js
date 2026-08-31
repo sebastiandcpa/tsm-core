@@ -69,7 +69,7 @@
         const wrap = document.createElement('div');
         wrap.className = 'mes-table-wrap';
         const table = document.createElement('table');
-        table.className = 'mes-table';
+        table.className = 'mes-table dashboard-orders-table';
         table.innerHTML = '<thead><tr><th>OT</th><th>Cliente / estructura</th><th>PL</th><th>Avance físico</th><th>kg avanzados / total</th><th>Estado</th></tr></thead>';
         const body = document.createElement('tbody');
         orders.forEach((order) => {
@@ -110,10 +110,11 @@
 
     function renderProcesses(processes) {
         const host = document.getElementById('dashboard-processes');
-        host.className = '';
+        host.className = 'mes-process-orders';
         host.setAttribute('aria-busy', 'false');
         host.replaceChildren();
         if (!processes.length) {
+            host.className = '';
             host.append(emptyState('Sin OTs en proceso', 'Cuando una orden entre a fabricación aparecerá aquí con el porcentaje de cada proceso.'));
             return;
         }
@@ -122,55 +123,66 @@
         processes.forEach((order) => (order.processes || []).forEach((process) => {
             labels.set(process.code, process.name);
         }));
-        const processCodes = preferredOrder.filter((code) => labels.has(code));
-        const wrap = document.createElement('div');
-        wrap.className = 'mes-table-wrap mes-process-matrix-wrap';
-        const table = document.createElement('table');
-        table.className = 'mes-table mes-process-matrix';
-        const head = document.createElement('thead');
-        const headerRow = document.createElement('tr');
-        ['OT', 'Avance OT', ...processCodes.map((code) => labels.get(code))].forEach((label) => {
-            const cell = document.createElement('th');
-            cell.textContent = label;
-            headerRow.append(cell);
-        });
-        head.append(headerRow);
-        const body = document.createElement('tbody');
+        const processCodes = [
+            ...preferredOrder.filter((code) => labels.has(code)),
+            ...Array.from(labels.keys()).filter((code) => !preferredOrder.includes(code)),
+        ];
         processes.forEach((order) => {
-            const row = document.createElement('tr');
-            const orderCell = document.createElement('td');
+            const article = document.createElement('article');
+            article.className = 'mes-process-order';
+            const header = document.createElement('header');
+            const identity = document.createElement('div');
+            identity.className = 'mes-process-order-identity';
             const link = document.createElement('a');
             link.className = 'mes-table-link';
             link.href = order.production_url;
             link.textContent = valueText(order.ot);
             const client = document.createElement('small');
             client.textContent = valueText(order.cliente);
-            orderCell.append(link, client);
-            const overallCell = document.createElement('td');
-            overallCell.append(progressMeter(order.progress));
+            identity.append(link, client);
+
+            const overall = document.createElement('div');
+            overall.className = 'mes-process-overall';
+            const overallLabel = document.createElement('small');
+            overallLabel.textContent = 'Avance OT';
+            overall.append(overallLabel, progressMeter(order.progress, false, `Avance total de ${valueText(order.ot)}`));
+            header.append(identity, overall);
+
+            const processGrid = document.createElement('div');
+            processGrid.className = 'mes-process-order-grid';
             const processByCode = new Map((order.processes || []).map((process) => [process.code, process]));
-            row.append(orderCell, overallCell);
             processCodes.forEach((code) => {
-                const cell = document.createElement('td');
                 const process = processByCode.get(code);
-                if (process) cell.append(progressMeter(process.progress, true));
-                else cell.textContent = '—';
-                row.append(cell);
+                const step = document.createElement('div');
+                step.className = 'mes-process-step';
+                const label = document.createElement('span');
+                label.textContent = valueText(labels.get(code), code.toUpperCase());
+                step.append(label);
+                if (process) step.append(progressMeter(process.progress, true, `Avance de ${valueText(process.name)}`));
+                else {
+                    const unavailable = document.createElement('strong');
+                    unavailable.textContent = '—';
+                    step.append(unavailable);
+                }
+                processGrid.append(step);
             });
-            body.append(row);
+            article.append(header, processGrid);
+            host.append(article);
         });
-        table.append(head, body);
-        wrap.append(table);
-        host.append(wrap);
     }
 
-    function progressMeter(rawProgress, compact = false) {
+    function progressMeter(rawProgress, compact = false, label = 'Avance') {
         const progress = Math.min(Math.max(Number(rawProgress) || 0, 0), 100);
         const meter = document.createElement('div');
         meter.className = compact ? 'mes-progress-cell is-compact' : 'mes-progress-cell';
         const value = document.createElement('span');
         value.textContent = `${formatter.format(progress)}%`;
         const track = document.createElement('i');
+        track.setAttribute('role', 'progressbar');
+        track.setAttribute('aria-label', label);
+        track.setAttribute('aria-valuemin', '0');
+        track.setAttribute('aria-valuemax', '100');
+        track.setAttribute('aria-valuenow', String(progress));
         const fill = document.createElement('b');
         fill.style.width = `${progress}%`;
         track.append(fill);
@@ -190,7 +202,7 @@
         const wrap = document.createElement('div');
         wrap.className = 'mes-table-wrap';
         const table = document.createElement('table');
-        table.className = 'mes-table';
+        table.className = 'mes-table dashboard-supplies-table';
         table.innerHTML = '<thead><tr><th>OT</th><th>Ítems</th><th>Cantidad</th><th>Pendientes</th><th>En compra</th><th>Comprados</th><th>No comprados</th><th>Disponibles</th></tr></thead>';
         const body = document.createElement('tbody');
         items.forEach((item) => {
@@ -231,12 +243,18 @@
             return;
         }
         alerts.forEach((alert) => {
-            const article = document.createElement('article'); article.className = `is-${valueText(alert.level, 'low')}`;
+            const level = valueText(alert.level, 'low');
+            const article = document.createElement('article'); article.className = `is-${level}`;
             const dot = document.createElement('i');
+            dot.setAttribute('aria-hidden', 'true');
             const copy = document.createElement('div');
+            const heading = document.createElement('div');
             const title = document.createElement('strong'); title.textContent = valueText(alert.title);
+            const severity = document.createElement('small');
+            severity.className = 'mes-alert-severity';
+            severity.textContent = ({ high: 'Alta', medium: 'Media', low: 'Informativa' })[level] || 'Informativa';
             const detail = document.createElement('span'); detail.textContent = valueText(alert.detail);
-            copy.append(title, detail); article.append(dot, copy); host.append(article);
+            heading.append(title, severity); copy.append(heading, detail); article.append(dot, copy); host.append(article);
         });
     }
 

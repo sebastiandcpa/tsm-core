@@ -129,10 +129,6 @@
 .mes-process-list article > div:first-child span { color: #8a97a8; font-size: 8px; }
 .mes-process-progress { display: grid; grid-template-columns: 1fr 36px; align-items: center; gap: 8px; }
 .mes-process-progress strong { color: #53637a; font-size: 8.5px; text-align: right; }
-.mes-process-matrix-wrap { max-height: 250px; }
-.mes-process-matrix { min-width: 940px; }
-.mes-process-matrix th:not(:first-child), .mes-process-matrix td:not(:first-child) { text-align: center; }
-.mes-process-matrix td:first-child { min-width: 118px; }
 .mes-progress-cell.is-compact { min-width: 74px; }
 .mes-progress-cell.is-compact > span { font-size: 8px; text-align: center; }
 .mes-progress-cell.is-compact i { height: 4px; }
