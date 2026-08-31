@@ -263,6 +263,7 @@ from controllers.produccion_controller import produccion_bp
 from controllers.admin_controller import admin_bp
 from controllers.documentos_seguimiento_controller import documentos_seguimiento_bp
 from controllers.mes_controller import mes_bp
+from controllers.api_v1_controller import api_v1_bp
 
 app.register_blueprint(login_bp)
 app.register_blueprint(gestion_ot_bp)
@@ -272,6 +273,7 @@ app.register_blueprint(produccion_bp)
 app.register_blueprint(admin_bp)
 app.register_blueprint(documentos_seguimiento_bp)
 app.register_blueprint(mes_bp)
+app.register_blueprint(api_v1_bp)
 
 
 def _database_unavailable_reason():

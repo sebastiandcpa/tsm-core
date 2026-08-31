@@ -1,0 +1,160 @@
+"""Read model for the versioned Orders API.
+
+This module deliberately sits between HTTP controllers and SQLAlchemy models.
+It reuses the production and warehouse snapshots already used by the legacy
+catalog instead of introducing a second progress formula for React.
+"""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+from typing import Any
+
+from sqlalchemy import func, or_, select
+
+from db_config import db
+from models.catalogo_ot import CatalogoOT
+
+
+DEFAULT_PAGE_SIZE = 25
+MAX_PAGE_SIZE = 100
+
+
+@dataclass(frozen=True)
+class OrderPage:
+    items: list[dict[str, Any]]
+    page: int
+    page_size: int
+    total: int
+
+    @property
+    def total_pages(self) -> int:
+        return max(1, math.ceil(self.total / self.page_size))
+
+
+def _iso_date(value):
+    return value.isoformat() if value is not None else None
+
+
+def _percentage(value) -> float:
+    try:
+        return round(max(0.0, min(float(value or 0.0), 100.0)), 1)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def _progress_maps() -> tuple[dict[int, dict], dict[int, dict]]:
+    # Local import avoids coupling application startup to the legacy MES
+    # controller while we incrementally extract its read models.
+    from controllers.mes_controller import (
+        _cached_dashboard_value,
+        _production_snapshot,
+        _warehouse_orders,
+    )
+
+    production = _cached_dashboard_value(
+        'api-v1-orders-production',
+        lambda: {
+            row['id']: row
+            for row in _production_snapshot()['work_order_summaries']
+        },
+    )
+    warehouse = _cached_dashboard_value(
+        'api-v1-orders-warehouse',
+        lambda: {row['ot_id']: row for row in _warehouse_orders()},
+    )
+    return production, warehouse
+
+
+def _order_dto(order, production: dict | None, warehouse: dict | None) -> dict:
+    production = production or {}
+    warehouse = warehouse or {}
+    return {
+        'id': order.item,
+        'number': order.ot,
+        'client': order.cliente or None,
+        'description': order.descripcion or None,
+        'status': order.estado or None,
+        'dates': {
+            'start': _iso_date(order.fecha_iniciado),
+            'end': _iso_date(order.fecha_termino),
+        },
+        'progress': {
+            'production': _percentage(production.get('progress')),
+            'warehouse': _percentage(warehouse.get('progress')),
+        },
+    }
+
+
+def list_orders(*, page=1, page_size=DEFAULT_PAGE_SIZE, search='', status='') -> OrderPage:
+    statement = select(CatalogoOT).where(CatalogoOT.archivado.is_(False))
+    count_statement = select(func.count(CatalogoOT.item)).where(
+        CatalogoOT.archivado.is_(False)
+    )
+
+    normalized_search = str(search or '').strip()
+    if normalized_search:
+        pattern = f"%{normalized_search.lower()}%"
+        predicate = or_(
+            func.lower(CatalogoOT.ot).like(pattern),
+            func.lower(CatalogoOT.cliente).like(pattern),
+            func.lower(func.coalesce(CatalogoOT.descripcion, '')).like(pattern),
+        )
+        statement = statement.where(predicate)
+        count_statement = count_statement.where(predicate)
+
+    normalized_status = str(status or '').strip()
+    if normalized_status:
+        statement = statement.where(CatalogoOT.estado == normalized_status)
+        count_statement = count_statement.where(CatalogoOT.estado == normalized_status)
+
+    total = int(db.session.scalar(count_statement) or 0)
+    orders = db.session.execute(
+        statement
+        .order_by(CatalogoOT.item.desc())
+        .offset((page - 1) * page_size)
+        .limit(page_size)
+    ).scalars().all()
+
+    production_by_id, warehouse_by_id = _progress_maps()
+    items = [
+        _order_dto(
+            order,
+            production_by_id.get(order.item),
+            warehouse_by_id.get(order.item),
+        )
+        for order in orders
+    ]
+    return OrderPage(items, page, page_size, total)
+
+
+def get_order_summary(order_id: int) -> dict | None:
+    order = db.session.get(CatalogoOT, order_id)
+    if order is None or order.archivado:
+        return None
+
+    production_by_id, warehouse_by_id = _progress_maps()
+    production = production_by_id.get(order.item, {})
+    warehouse = warehouse_by_id.get(order.item, {})
+    payload = _order_dto(order, production, warehouse)
+    sites = [site for site in production.get('sites', []) if site]
+    payload.update({
+        'site': sites[0] if sites else None,
+        'summary': {
+            'packing_lists': int(production.get('packing_lists') or 0),
+            'fabrication_items': int(production.get('fabrication_items') or 0),
+            'supply_items': int(production.get('supply_items') or 0),
+            'total_weight_kg': round(float(production.get('weight_kg') or 0.0), 2),
+            'advanced_weight_kg': round(
+                float(production.get('advanced_kg') or 0.0), 2
+            ),
+        },
+        'legacy_routes': {
+            'orders': '/catalogo-ot',
+            'production': f'/produccion/{order.item}',
+            'tracking': f'/seguimiento/ot/{order.ot}',
+            'warehouse': f'/mes/almacen?ot={order.item}',
+        },
+    })
+    return payload
