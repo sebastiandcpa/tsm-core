@@ -5,5 +5,6 @@ import App from './App'
 import './styles/tokens.css'
 import './styles/app.css'
 import './styles/orders.css'
+import './styles/production.css'
 
 createRoot(document.getElementById('root')!).render(<StrictMode><BrowserRouter><App /></BrowserRouter></StrictMode>)

@@ -60,3 +60,44 @@ export interface PageMeta {
   total: number
   total_pages: number
 }
+
+export interface ProductionProcessSummary {
+  code: string
+  name: string
+  progress: number
+}
+
+export interface ProductionOrderListItem {
+  id: number
+  number: string
+  client: string | null
+  description: string | null
+  status: string | null
+  dates: OrderDates
+  progress: {
+    physical: number
+    total_weight_kg: number
+    advanced_weight_kg: number
+  }
+  preparation: {
+    packing_lists: number
+    fabrication_items: number
+    supply_items: number
+    sites: string[]
+  }
+  route: {
+    names: string[]
+    processes: ProductionProcessSummary[]
+    completed_processes: number
+    total_processes: number
+  }
+  attention_codes: Array<'DUE_DATE_PASSED' | 'PACKING_LIST_MISSING' | string>
+  legacy_routes: { workspace: string }
+}
+
+export interface ProductionQueueSummary {
+  total: number
+  in_progress: number
+  prepared: number
+  delayed: number
+}

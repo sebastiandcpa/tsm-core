@@ -23,7 +23,7 @@ export function AppShell({ user, children }: AppShellProps) {
           <nav id="primary-navigation" className={`primary-nav ${menuOpen ? 'is-open' : ''}`} aria-label="Navegación principal">
             <a href={legacyUrl('/mes/dashboard')}><Icon name="grid" />Dashboard</a>
             <NavLink to="/orders" onClick={() => setMenuOpen(false)}><Icon name="orders" />Órdenes</NavLink>
-            {can('production.view') && <a href={legacyUrl('/produccion')}><Icon name="factory" />Producción<span className="legacy-tag">Actual</span></a>}
+            {can('production.view') && <NavLink to="/production" onClick={() => setMenuOpen(false)}><Icon name="factory" />Producción</NavLink>}
             {can('warehouse.view') && <a href={legacyUrl('/mes/almacen')}><Icon name="warehouse" />Almacén<span className="legacy-tag">Actual</span></a>}
             {can('reports.view') && <a href={legacyUrl('/mes/reportes')}><Icon name="report" />Reportes<span className="legacy-tag">Actual</span></a>}
           </nav>

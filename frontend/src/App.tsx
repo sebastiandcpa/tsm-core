@@ -25,5 +25,5 @@ export default function App() {
   if (!auth.authenticated || !auth.user) return (
     <div className="standalone-state"><div className="auth-card"><span className="brand__mark">TSM</span><p className="eyebrow">Sesión requerida</p><h1>Continúa en TSM Core</h1><p>Inicia sesión en la aplicación actual y vuelve a esta ventana para consultar Órdenes.</p><a className="button button--primary" href={legacyUrl('/')}>Iniciar sesión</a></div></div>
   )
-  return <AppShell user={auth.user}><ErrorBoundary><AppRoutes /></ErrorBoundary></AppShell>
+  return <AppShell user={auth.user}><ErrorBoundary><AppRoutes user={auth.user} /></ErrorBoundary></AppShell>
 }
