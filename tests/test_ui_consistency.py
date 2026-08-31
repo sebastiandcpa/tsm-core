@@ -72,7 +72,9 @@ def test_production_toolbar_chat_and_matrix_share_stable_layout_contracts():
     production_css = read('static/css/produccion.css')
     production_script = read('static/js/produccion.js')
 
-    assert 'production-page-header' not in production_template
+    assert 'production-page-header tsm-page-header' in production_template
+    assert 'Producción · {{ ot.ot }}' in production_template
+    assert 'production-breadcrumb' in production_template
     assert 'production-v3-toolbar' in production_template
     assert 'production-v3-toolbar-actions' in production_template
     assert 'production-chat-drawer' in production_template
@@ -125,10 +127,15 @@ def test_mes_navigation_is_text_only_and_dashboard_refreshes_without_layout_shif
     dashboard_script = read('static/js/mes_dashboard.js')
 
     assert 'material-symbols-rounded' not in navigation
-    assert '<span class="sidebar-link-label">Almacén</span>' in navigation
+    assert 'id="app-topbar"' in navigation
+    assert 'id="app-primary-nav"' in navigation
+    assert '>Almacén</span>' in navigation
     assert 'Kardex' not in navigation
     assert 'mes-nav-refresh' not in navigation
-    assert '>Administración</span>' not in navigation
+    assert 'Planeamiento' not in navigation
+    assert 'Calidad' not in navigation
+    assert 'Logística' not in navigation
+    assert 'Comercial' not in navigation
     assert 'Mi cuenta' in navigation
     assert 'Gestión de accesos' in navigation
     assert 'bi-bell' not in navigation
@@ -138,6 +145,32 @@ def test_mes_navigation_is_text_only_and_dashboard_refreshes_without_layout_shif
     assert 'window.setInterval(() =>' in dashboard_script
     assert 'if (loadInFlight) return;' in dashboard_script
     assert "if (!document.hidden) load();" in dashboard_script
+
+
+def test_phase_one_shell_and_tables_share_accessible_contracts():
+    base = read('templates/base.html')
+    navigation = read('templates/_mes_navigation.html')
+    catalog = read('templates/catalogo_ot.html')
+    production = read('templates/produccion.html')
+    styles = read('static/css/base.css')
+    script = read('static/js/base.js')
+
+    assert 'has-app-topbar' in base
+    assert 'has-app-sidebar' not in base
+    assert 'app-sidebar' not in navigation
+    assert 'data-app-dropdown' in navigation
+    assert 'aria-controls="app-primary-nav"' in navigation
+    assert 'aria-controls="user-dropdown"' in navigation
+    assert 'app-mobile-nav-open' in script
+    assert '--tsm-control-height: 2rem;' in styles
+    assert '--tsm-table-row-height: 2.625rem;' in styles
+    assert '.tsm-data-table .is-number' in styles
+    assert 'font-variant-numeric: tabular-nums;' in styles
+    assert 'class="tsm-data-table' in catalog
+    assert '<span class="sr-only">Controles</span>' in catalog
+    assert '>Acciones</th>' not in catalog
+    assert '<span class="sr-only">Controles</span>' in production
+    assert 'retrospective-execution-form' in production
 
 
 def test_messages_and_history_share_the_same_surface_components():

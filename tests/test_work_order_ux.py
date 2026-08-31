@@ -88,21 +88,20 @@ def test_warehouse_uses_compact_domain_columns_and_real_detail_tabs():
     assert 'data-warehouse-tab="requirements"' in warehouse
 
 
-def test_sidebar_uses_compact_domain_accordions_without_integral_module():
+def test_top_navigation_uses_compact_domain_dropdowns_without_future_modules():
     navigation = read('templates/_mes_navigation.html')
     script = read('static/js/base.js')
     styles = read('static/css/base.css')
 
-    assert 'data-sidebar-group="production"' in navigation
-    assert 'data-sidebar-group="warehouse"' in navigation
-    assert 'sidebar-group-link' in navigation
+    assert 'data-app-dropdown' in navigation
+    assert '<span>Producción</span>' in navigation
+    assert '<span>Almacén</span>' in navigation
     assert 'Seguimiento integral' not in navigation
-    assert 'setDesktopSidebarCollapsed(false)' in script
-    assert '--sidebar-duration: 260ms' in styles
-    assert '--sidebar-ease: cubic-bezier(.22, 1, .36, 1)' in styles
-    assert 'grid-template-columns: 22px minmax(0, 1fr) 18px' in styles
-    assert '.sidebar-collapsed .sidebar-group.is-open .sidebar-group-items' in styles
-    assert "event.propertyName !== 'width'" in script
+    assert 'initializeTopNavigation' in script
+    assert 'setMobileNavigation' in script
+    assert '--tsm-topbar-height: 3.25rem' in styles
+    assert '.app-nav-popover' in styles
+    assert '.app-primary-nav' in styles
     assert 'transition: all' not in styles
 
 
@@ -140,5 +139,5 @@ def test_reusable_action_tooltips_are_keyboard_accessible():
     assert 'aria-label="Ver OT' in component
     assert 'data-tooltip="Más acciones"' in component
     assert "target.addEventListener('focus'" in script
-    assert '}, 300);' in script
+    assert '}, 250);' in script
     assert '.app-tooltip' in styles

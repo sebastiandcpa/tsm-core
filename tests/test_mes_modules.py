@@ -15,7 +15,8 @@ def test_dashboard_and_upcoming_modules_render_for_authenticated_users(client, l
     assert dashboard.status_code == 200
     assert b'Dashboard General MES' in dashboard.data
     assert b'Producci' in dashboard.data
-    assert b'Almac' in dashboard.data
+    assert b'id="app-topbar"' in dashboard.data
+    assert b'id="app-primary-nav"' in dashboard.data
     assert b'id="dashboard-load-status"' not in dashboard.data
     assert b'Cargando producci' in dashboard.data
     assert b'data-refresh-interval="15000"' in dashboard.data

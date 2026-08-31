@@ -163,7 +163,7 @@ def test_viewer_is_redirected_to_dedicated_tracking_view(client, login, ids):
     tracking = client.get('/seguimiento/ot/2026-TEST')
     assert tracking.status_code == 200
     page = tracking.get_data(as_text=True)
-    assert 'Vista de seguimiento' in page
+    assert 'tracking-page' in page
     assert 'Avance por proceso' in page
     assert 'Avance por lote' in page
     assert 'Personal registrado' in page
