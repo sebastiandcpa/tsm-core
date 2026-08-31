@@ -7,8 +7,10 @@ transaction; callers own the final commit/rollback boundary.
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from decimal import Decimal, InvalidOperation
+
+from sqlalchemy import select
 
 from db_config import db
 from models.produccion import (
@@ -19,6 +21,7 @@ from models.produccion import (
     IncidenciaProduccion,
     PackingList,
     PersonalProduccion,
+    ProcesoProduccionV5,
     SesionPersonalProceso,
 )
 
@@ -54,13 +57,41 @@ def _actor_name(name):
     return normalized
 
 
+def _real_date(value, field_name):
+    if value is None or value == '':
+        return None
+    if isinstance(value, datetime) or not isinstance(value, date):
+        raise ProductionExecutionError(
+            f'{field_name} debe conservar granularidad de fecha sin hora.'
+        )
+    return value
+
+
 class ProductionExecutionService:
     ACTIVE_ASSIGNMENT_STATES = {'PENDIENTE', 'ACTIVA'}
     NON_TERMINAL_SESSION_STATES = {'ABIERTA', 'PAUSADA'}
+    LEGACY_PROCESS_FIELDS = {
+        'hab': 'hab_real',
+        'arm': 'arm_real',
+        'sol': 'sol_real',
+        'lim': 'lim_real',
+        'lib': 'lib_real',
+        'gal': 'gal_real',
+        'are': 'are_real',
+        'pin': 'pin_real',
+        'des': 'des_real',
+    }
 
     @staticmethod
-    def _progress(progress_id):
-        progress = db.session.get(AvanceElementoProcesoV5, progress_id)
+    def _progress(progress_id, *, lock=False):
+        if lock:
+            progress = db.session.execute(
+                select(AvanceElementoProcesoV5)
+                .where(AvanceElementoProcesoV5.id == progress_id)
+                .with_for_update()
+            ).scalar_one_or_none()
+        else:
+            progress = db.session.get(AvanceElementoProcesoV5, progress_id)
         if progress is None:
             raise ProductionExecutionError('El avance no existe.')
         return progress
@@ -120,9 +151,14 @@ class ProductionExecutionService:
 
     @staticmethod
     def assign(progress_id, personnel_id, role, user_id=None, activate=True):
-        progress = ProductionExecutionService._progress(progress_id)
-        if db.session.get(PersonalProduccion, personnel_id) is None:
+        progress = ProductionExecutionService._progress(progress_id, lock=True)
+        person = db.session.get(PersonalProduccion, personnel_id)
+        if person is None:
             raise ProductionExecutionError('La persona no existe.')
+        if not person.activo:
+            raise ProductionExecutionError(
+                'No se puede crear una asignación para personal inactivo.'
+            )
         role = str(role).upper()
         if role not in {'RESPONSABLE', 'APOYO'}:
             raise ProductionExecutionError('Rol de trabajo inválido.')
@@ -135,6 +171,18 @@ class ProductionExecutionService:
         ).one_or_none()
         if existing:
             raise ProductionExecutionError('La persona ya tiene una asignación activa.')
+        if role == 'RESPONSABLE':
+            current_responsible = AsignacionPersonalProcesoV5.query.filter(
+                AsignacionPersonalProcesoV5.avance_id == progress.id,
+                AsignacionPersonalProcesoV5.rol_trabajo == 'RESPONSABLE',
+                AsignacionPersonalProcesoV5.estado.in_(
+                    ProductionExecutionService.ACTIVE_ASSIGNMENT_STATES
+                ),
+            ).first()
+            if current_responsible is not None:
+                raise ProductionExecutionError(
+                    'El proceso ya tiene un responsable operativo actual.'
+                )
         assignment = AsignacionPersonalProcesoV5(
             avance_id=progress.id,
             personal_id=personnel_id,
@@ -146,6 +194,253 @@ class ProductionExecutionService:
         db.session.add(assignment)
         db.session.flush()
         return assignment
+
+    @staticmethod
+    def _assignment_snapshot(assignments):
+        return [
+            {
+                'assignment_id': assignment.id,
+                'personnel_id': assignment.personal_id,
+                'role': assignment.rol_trabajo,
+                'state': assignment.estado,
+                'valid_from': (
+                    assignment.vigente_desde.isoformat()
+                    if assignment.vigente_desde else None
+                ),
+                'valid_until': (
+                    assignment.vigente_hasta.isoformat()
+                    if assignment.vigente_hasta else None
+                ),
+            }
+            for assignment in sorted(assignments, key=lambda item: item.id)
+        ]
+
+    @staticmethod
+    def _sync_current_team(
+        progress,
+        responsible_personnel_id,
+        support_personnel_ids,
+        user_id,
+        registered_at,
+    ):
+        support_ids = {int(personnel_id) for personnel_id in support_personnel_ids}
+        responsible_id = (
+            int(responsible_personnel_id)
+            if responsible_personnel_id is not None else None
+        )
+        if responsible_id is not None and responsible_id in support_ids:
+            raise ProductionExecutionError(
+                'La misma persona no puede ser responsable y apoyo del mismo proceso.'
+            )
+
+        desired_roles = {personnel_id: 'APOYO' for personnel_id in support_ids}
+        if responsible_id is not None:
+            desired_roles[responsible_id] = 'RESPONSABLE'
+
+        current = list(db.session.execute(
+            select(AsignacionPersonalProcesoV5)
+            .where(
+                AsignacionPersonalProcesoV5.avance_id == progress.id,
+                AsignacionPersonalProcesoV5.estado.in_(
+                    ProductionExecutionService.ACTIVE_ASSIGNMENT_STATES
+                ),
+            )
+            .with_for_update()
+        ).scalars())
+        by_person = {assignment.personal_id: assignment for assignment in current}
+
+        for personnel_id, role in desired_roles.items():
+            existing = by_person.get(personnel_id)
+            if existing is not None and existing.rol_trabajo == role:
+                continue
+            person = db.session.get(PersonalProduccion, personnel_id)
+            if person is None:
+                raise ProductionExecutionError('Una persona seleccionada no existe.')
+            if not person.activo:
+                raise ProductionExecutionError(
+                    'No se puede crear una asignación para personal inactivo.'
+                )
+
+        ended = []
+        for assignment in current:
+            desired_role = desired_roles.get(assignment.personal_id)
+            if desired_role == assignment.rol_trabajo:
+                continue
+            assignment.estado = 'CANCELADA'
+            assignment.vigente_hasta = registered_at
+            ended.append(assignment.id)
+
+        db.session.flush()
+
+        created = []
+        for personnel_id, role in desired_roles.items():
+            existing = by_person.get(personnel_id)
+            if existing is not None and existing.rol_trabajo == role:
+                continue
+            assignment = ProductionExecutionService.assign(
+                progress.id,
+                personnel_id,
+                role,
+                user_id=user_id,
+                activate=True,
+            )
+            created.append(assignment.id)
+
+        active = list(AsignacionPersonalProcesoV5.query.filter(
+            AsignacionPersonalProcesoV5.avance_id == progress.id,
+            AsignacionPersonalProcesoV5.estado.in_(
+                ProductionExecutionService.ACTIVE_ASSIGNMENT_STATES
+            ),
+        ).all())
+        responsible_count = sum(
+            assignment.rol_trabajo == 'RESPONSABLE' for assignment in active
+        )
+        if responsible_count > 1:
+            raise ProductionExecutionError(
+                'El proceso no puede tener dos responsables operativos actuales.'
+            )
+        return active, {'created': created, 'ended': ended}
+
+    @staticmethod
+    def capture_retrospective_execution(
+        progress_id,
+        completed_quantity,
+        real_start,
+        real_end,
+        responsible_personnel_id,
+        support_personnel_ids,
+        idempotency_key,
+        actor_name,
+        *,
+        user_id=None,
+        observation=None,
+    ):
+        """Capture a past process fact now without inventing sessions/events.
+
+        Real dates remain SQL DATE values.  The append-only event timestamp is
+        the registration time; the past dates are evidence inside its payload.
+        Callers own commit/rollback so progress, team and event stay atomic.
+        """
+        existing = ProductionExecutionService._existing_event(idempotency_key)
+        if existing:
+            return existing
+
+        progress = db.session.execute(
+            select(AvanceElementoProcesoV5)
+            .where(AvanceElementoProcesoV5.id == progress_id)
+            .with_for_update()
+        ).scalar_one_or_none()
+        if progress is None:
+            raise ProductionExecutionError('El avance no existe.')
+        if progress.estado in {'OMITIDO', 'BLOQUEADO'}:
+            raise ProductionExecutionError(
+                'El estado actual no permite captura retrospectiva.'
+            )
+        component = db.session.get(ComponenteOT, progress.componente_id)
+        if component is None:
+            raise ProductionExecutionError('El componente no existe.')
+
+        quantity = _integer_amount(completed_quantity)
+        required_quantity = _integer_amount(component.cantidad)
+        if quantity < 0 or quantity > required_quantity:
+            raise ProductionExecutionError('Cantidad completada fuera de rango.')
+        start_date = _real_date(real_start, 'La fecha real de inicio')
+        end_date = _real_date(real_end, 'La fecha real de término')
+        if start_date and end_date and end_date < start_date:
+            raise ProductionExecutionError(
+                'La fecha real de término no puede preceder al inicio.'
+            )
+        if end_date and quantity < required_quantity:
+            raise ProductionExecutionError(
+                'Para registrar término real debe completarse la cantidad requerida.'
+            )
+
+        historical_assignments = list(
+            AsignacionPersonalProcesoV5.query.filter_by(
+                avance_id=progress.id
+            ).all()
+        )
+        before = {
+            'completed_quantity': _integer_amount(
+                progress.cantidad_completada or 0
+            ),
+            'real_start': (
+                progress.fecha_inicio.isoformat() if progress.fecha_inicio else None
+            ),
+            'real_end': (
+                progress.fecha_fin.isoformat() if progress.fecha_fin else None
+            ),
+            'state': progress.estado,
+            'assignments': ProductionExecutionService._assignment_snapshot(
+                historical_assignments
+            ),
+        }
+
+        registered_at = _utc_now()
+        active_assignments, assignment_changes = (
+            ProductionExecutionService._sync_current_team(
+                progress,
+                responsible_personnel_id,
+                support_personnel_ids or [],
+                user_id,
+                registered_at,
+            )
+        )
+        progress.cantidad_completada = quantity
+        progress.fecha_inicio = start_date
+        progress.fecha_fin = end_date
+        progress.actualizado_por_id = user_id
+        progress.fecha_actualizacion = registered_at
+        if required_quantity > 0 and quantity == required_quantity:
+            progress.estado = 'COMPLETADO'
+        elif quantity > 0 or start_date is not None:
+            progress.estado = 'EN_EJECUCION'
+        elif progress.estado not in {'PENDIENTE', 'LISTO'}:
+            progress.estado = 'PENDIENTE'
+
+        process = db.session.get(ProcesoProduccionV5, progress.proceso_id)
+        process_code = str(process.codigo or '').lower() if process else ''
+        legacy_field = ProductionExecutionService.LEGACY_PROCESS_FIELDS.get(
+            process_code
+        )
+        if legacy_field:
+            setattr(component, legacy_field, quantity)
+
+        after = {
+            'completed_quantity': quantity,
+            'real_start': start_date.isoformat() if start_date else None,
+            'real_end': end_date.isoformat() if end_date else None,
+            'state': progress.estado,
+            'assignments': ProductionExecutionService._assignment_snapshot(
+                active_assignments
+            ),
+        }
+        event = ProductionExecutionService._create_event(
+            progress,
+            'PRODUCTION_ADJUSTED',
+            idempotency_key,
+            actor_name,
+            user_id=user_id,
+            quantity_delta=Decimal(quantity - before['completed_quantity']),
+            reason=(
+                str(observation).strip()
+                if str(observation or '').strip()
+                else 'Registro retrospectivo manual de ejecución'
+            ),
+            payload={
+                'entry_mode': 'RETROSPECTIVE_MANUAL',
+                'registered_at': registered_at.isoformat(),
+                'before': before,
+                'after': after,
+                'real_start': after['real_start'],
+                'real_end': after['real_end'],
+                'assignment_changes': assignment_changes,
+                'retrospective_sessions_created': 0,
+                'observation': str(observation or '').strip() or None,
+            },
+        )
+        db.session.flush()
+        return event
 
     @staticmethod
     def finish_assignment(assignment_id, cancel=False):
