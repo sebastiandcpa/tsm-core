@@ -1,38 +1,48 @@
+﻿/* ===== PRODUCTION ORDER PAGE ===== */
 .production-order-page { grid-template-rows: auto minmax(0, 1fr); }
-.object-header__tabs { display: flex; justify-content: space-between; align-items: flex-end; width: 100%; border-bottom: 0; }
-.object-header__actions { display: flex; gap: 8px; margin-bottom: 8px; }
+
+/* Header actions in object header */
+.object-header__tabs { display: flex; justify-content: space-between; align-items: flex-end; width: 100%; }
+.object-header__actions { display: flex; gap: 8px; margin-bottom: 10px; }
 .object-header__actions a.button { min-height: 32px; font-size: 11px; }
 
-.production-order__workspace { display: grid; grid-template-rows: auto auto minmax(0, 1fr); min-width: 0; min-height: 0; overflow: hidden; background: #fff; }
-.production-order__toolbar { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 16px 24px; border-bottom: 1px solid var(--color-border); }
-.production-order__toolbar > div:first-child h2 { margin: 2px 0 0; font-size: 16px; font-weight: 710; }
+/* Workspace */
+.production-order__workspace { display: grid; grid-template-rows: auto auto minmax(0, 1fr); min-width: 0; min-height: 0; overflow: hidden; background: #fff; border: 1px solid var(--color-border); border-radius: var(--radius-panel); }
+.production-order__toolbar { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 14px 20px; border-bottom: 1px solid var(--color-border); }
+.production-order__toolbar > div:first-child h2 { margin: 2px 0 0; font-size: 15px; font-weight: 650; }
 .production-order__lot-summary { display: flex; flex-direction: column; align-items: flex-end; }
 .production-order__lot-summary span { color: var(--color-muted); font-size: 10px; font-weight: 650; }
-.production-order__lot-summary strong { font-size: 18px; font-weight: 720; margin: 2px 0; }
+.production-order__lot-summary strong { font-size: 16px; font-weight: 700; margin: 2px 0; }
 .production-order__lot-summary small { color: var(--color-text-soft); font-size: 11px; }
-.production-order__routes { display: flex; flex-wrap: wrap; gap: 12px 24px; padding: 12px 24px; background: var(--color-surface-soft); border-bottom: 1px solid var(--color-border); }
-.production-order__routes div { display: flex; align-items: center; gap: 10px; font-size: 11px; }
-.production-order__routes strong { padding: 2px 8px; color: var(--color-primary-strong); background: var(--color-primary-soft); border-radius: 4px; font-weight: 680; }
-.production-order__routes span { color: var(--color-text-soft); }
+
+/* Routes */
+.production-order__routes { display: flex; flex-wrap: wrap; gap: 8px 20px; padding: 10px 20px; background: var(--color-surface-soft); border-bottom: 1px solid var(--color-border); }
+.production-order__routes div { display: flex; align-items: center; gap: 8px; font-size: 11px; }
+.production-order__routes strong { padding: 2px 8px; color: var(--color-primary-strong); background: var(--color-primary-soft); border-radius: 4px; font-weight: 650; font-size: 10px; }
+.production-order__routes span { color: var(--color-text-soft); font-size: 10px; }
+
+/* Matrix */
 .production-matrix-scroll { min-width: 0; min-height: 0; overflow: auto; outline: 0; }
 .production-matrix { min-width: max-content; width: 100%; border-collapse: collapse; }
-.production-matrix th { position: sticky; top: 0; z-index: 2; height: 38px; padding: 0 16px; background: var(--color-surface-soft); border-bottom: 1px solid var(--color-border); border-top: 1px solid var(--color-border); color: var(--color-muted); font-size: 10px; font-weight: 680; text-align: left; white-space: nowrap; }
+.production-matrix th { position: sticky; top: 0; z-index: 2; height: 36px; padding: 0 14px; background: var(--color-surface-soft); border-bottom: 1px solid var(--color-border); color: var(--color-muted); font-size: 10px; font-weight: 650; text-align: left; white-space: nowrap; text-transform: uppercase; letter-spacing: .03em; }
 .production-matrix th:nth-child(-n+6) { z-index: 3; }
 .production-matrix th:nth-child(1) { left: 0; border-right: 1px solid var(--color-border); }
-.production-matrix td, .production-matrix th[scope="row"] { padding: 10px 16px; border-bottom: 1px solid var(--color-border); vertical-align: middle; }
-.production-matrix th[scope="row"] { position: sticky; left: 0; z-index: 1; background: #fff; border-right: 1px solid var(--color-border); font-size: 12px; font-weight: 700; color: var(--color-primary-strong); }
+.production-matrix td, .production-matrix th[scope="row"] { padding: 10px 14px; border-bottom: 1px solid var(--color-border); vertical-align: middle; }
+.production-matrix th[scope="row"] { position: sticky; left: 0; z-index: 1; background: #fff; border-right: 1px solid var(--color-border); font-size: 12px; font-weight: 650; color: var(--color-primary-strong); }
 .production-matrix tbody tr:hover td, .production-matrix tbody tr:hover th[scope="row"] { background: var(--color-surface-soft); }
 .production-matrix td { font-size: 11px; color: var(--color-text); }
-.production-matrix__process, .production-matrix__total { text-align: right; }
-.production-matrix__process strong, .production-matrix__total strong { display: block; font-size: 11px; font-weight: 700; }
-.production-matrix__process small { color: var(--color-muted); font-size: 10px; }
+.production-matrix__process, .production-matrix__total { text-align: center; }
+.production-matrix__process strong, .production-matrix__total strong { display: block; font-size: 11px; font-weight: 650; }
+.production-matrix__process small { color: var(--color-muted); font-size: 9px; }
 .production-matrix__process span { color: var(--color-border-strong); }
-.production-matrix__total { background: #fafcff; }
+.production-matrix__total { background: var(--color-surface-soft); }
+.production-matrix__total strong { color: var(--color-primary-strong); }
 
+/* ===== RESPONSIVE ===== */
 @media (max-width: 800px) {
-  .production-order-page { grid-template-rows: auto auto auto; }
+  .production-order-page { grid-template-rows: auto auto; }
   .production-order__workspace { display: block; overflow: visible; }
-  .production-matrix-scroll { overflow: visible; }
-  .production-order__toolbar { flex-direction: column; align-items: stretch; gap: 16px; }
+  .production-matrix-scroll { overflow-x: auto; }
+  .production-order__toolbar { flex-direction: column; align-items: stretch; gap: 12px; }
   .production-order__lot-summary { align-items: flex-start; }
 }

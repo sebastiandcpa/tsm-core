@@ -52,7 +52,7 @@ export function NavigationSidebar({
   return (
     <aside className={`app-sidebar ${collapsed ? 'is-collapsed' : ''} ${mobileOpen ? 'is-mobile-open' : ''}`} aria-label="Navegación global">
       <div className="sidebar-brand">
-        <NavLink to="/orders" onClick={onNavigate} aria-label="TSM Core"><span className="sidebar-brand__mark">TSM</span><span className="sidebar-brand__name">Core</span></NavLink>
+        <NavLink to="/dashboard" onClick={onNavigate} aria-label="TSM Core"><span className="sidebar-brand__mark">TSM</span><span className="sidebar-brand__name">Core</span></NavLink>
       </div>
 
       <nav className="sidebar-navigation">
