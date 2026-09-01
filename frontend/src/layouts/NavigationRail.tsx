@@ -17,9 +17,6 @@ export function NavigationRail({ user }: { user: CurrentUser }) {
         {can('warehouse.view') && <a href={legacyUrl('/mes/almacen')} {...item('Almacén')}><Icon name="warehouse" /></a>}
         {can('reports.view') && <a href={legacyUrl('/mes/reportes')} {...item('Reportes')}><Icon name="report" /></a>}
       </nav>
-      <div className="rail-user" aria-label={user.display_name} data-tooltip={user.display_name}>
-        <Icon name="user" />
-      </div>
     </aside>
   )
 }
