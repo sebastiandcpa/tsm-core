@@ -1,7 +1,7 @@
-.app-viewport { width: 100%; height: 100dvh; padding: var(--app-inset); overflow: hidden; }
-.app-frame { display: grid; grid-template-columns: var(--sidebar-width) minmax(0, 1fr); width: 100%; height: 100%; min-width: 0; min-height: 0; overflow: hidden; background: var(--color-workspace); border: 1px solid var(--color-border); border-radius: var(--radius-shell); box-shadow: var(--shadow-frame); transition: grid-template-columns .2s ease; }
+.app-viewport { width: 100%; height: 100dvh; padding: 0; overflow: hidden; }
+.app-frame { display: grid; grid-template-columns: var(--sidebar-width) minmax(0, 1fr); width: 100%; height: 100%; min-width: 0; min-height: 0; overflow: hidden; background: var(--color-workspace); transition: grid-template-columns .2s ease; }
 .sidebar-is-collapsed .app-frame { grid-template-columns: var(--sidebar-collapsed-width) minmax(0, 1fr); }
-.app-stage { display: grid; grid-template-rows: var(--topbar-height) minmax(0, 1fr); min-width: 0; min-height: 0; overflow: hidden; background: var(--color-workspace); border-left: 1px solid var(--color-border); }
+.app-stage { display: grid; grid-template-rows: var(--topbar-height) minmax(0, 1fr); min-width: 0; min-height: 0; overflow: hidden; background: var(--color-workspace); }
 
 .app-sidebar { position: relative; z-index: 30; display: grid; grid-template-rows: var(--topbar-height) minmax(0, 1fr) auto; width: var(--sidebar-width); min-width: 0; min-height: 0; overflow: hidden; background: var(--color-surface); transition: width .2s ease, transform .2s ease; }
 .app-sidebar.is-collapsed { width: var(--sidebar-collapsed-width); }

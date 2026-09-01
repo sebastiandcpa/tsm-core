@@ -35,6 +35,7 @@ export function OrdersPage() {
       })
       .finally(() => { if (!controller.signal.aborted) setLoading(false) })
     return () => controller.abort()
+
   }, [page, search, status, reloadKey])
 
   function submitSearch(event: FormEvent) {
@@ -44,33 +45,32 @@ export function OrdersPage() {
   return (
     <section className="page-stack orders-page" aria-labelledby="orders-title">
       <header className="page-heading">
-        <div><p className="eyebrow">Control de operaciones</p><h1 id="orders-title">Órdenes de trabajo</h1>
-          <p>Consulta el estado y el avance consolidado de cada OT.</p></div>
+        <div>
+          <h1 id="orders-title">Órdenes de trabajo</h1>
+          <p>Valor total estimado y listado general de OTs. <strong>{meta?.total ?? '—'} órdenes registradas.</strong></p>
+        </div>
         <a className="button button--primary" href={legacyUrl('/catalogo-ot')}>
           Gestionar órdenes <Icon name="external" />
         </a>
       </header>
 
-      <div className="summary-strip" aria-label="Resumen del listado">
-        <div><span>Órdenes encontradas</span><strong>{meta?.total ?? '—'}</strong><small>Según los filtros actuales</small></div>
-        <div><span>Estado visible</span><strong>{status || 'Todos'}</strong><small>Filtro operativo</small></div>
-        <div><span>Página actual</span><strong>{meta?.page ?? '—'}</strong><small>{meta ? `de ${meta.total_pages}` : 'Cargando listado'}</small></div>
-      </div>
-
       <section className="surface orders-surface" aria-label="Listado de órdenes">
         <form className="orders-toolbar" onSubmit={submitSearch} role="search">
-          <label className="search-control">
-            <span className="sr-only">Buscar órdenes</span><Icon name="search" />
-            <input value={searchInput} onChange={(event) => setSearchInput(event.target.value)}
-              placeholder="Buscar por OT, cliente o descripción" maxLength={100} />
-          </label>
-          <label className="select-control"><span className="sr-only">Filtrar por estado</span>
-            <select value={status} onChange={(event) => { setStatus(event.target.value); setPage(1) }}>
-              <option value="">Todos los estados</option><option>En Proceso</option>
-              <option>No Empezado</option><option>Terminado</option>
-            </select>
-          </label>
-          <button className="button button--secondary" type="submit">Aplicar</button>
+          <div className="orders-toolbar-tabs">
+            <button type="button" className={`toolbar-tab ${!status ? 'is-active' : ''}`} onClick={() => { setStatus(''); setPage(1) }}>Todas las órdenes</button>
+            <button type="button" className={`toolbar-tab ${status === 'En Proceso' ? 'is-active' : ''}`} onClick={() => { setStatus('En Proceso'); setPage(1) }}>En Proceso</button>
+            <button type="button" className={`toolbar-tab ${status === 'No Empezado' ? 'is-active' : ''}`} onClick={() => { setStatus('No Empezado'); setPage(1) }}>No Empezado</button>
+            <button type="button" className={`toolbar-tab ${status === 'Terminado' ? 'is-active' : ''}`} onClick={() => { setStatus('Terminado'); setPage(1) }}>Terminado</button>
+          </div>
+          
+          <div className="orders-toolbar-actions">
+            <label className="search-control">
+              <span className="sr-only">Buscar órdenes</span><Icon name="search" />
+              <input value={searchInput} onChange={(event) => setSearchInput(event.target.value)}
+                placeholder="Buscar por OT..." maxLength={100} />
+            </label>
+            <button className="button button--secondary" type="submit">Buscar</button>
+          </div>
         </form>
 
         {loading && <LoadingState label="Cargando órdenes" />}
@@ -79,14 +79,16 @@ export function OrdersPage() {
         {!loading && !error && orders.length > 0 && (
           <div className="orders-table-wrap">
             <table className="orders-table">
-              <thead><tr><th>OT</th><th>Cliente / descripción</th><th>Estado</th><th>Fechas</th><th>Avance</th></tr></thead>
+              <thead><tr><th>Referencia</th><th>Cliente</th><th>Descripción</th><th>Fechas</th><th>Avance</th><th>Estado</th><th className="cell-action"></th></tr></thead>
               <tbody>{orders.map((order) => (
                 <tr key={order.id}>
-                  <td data-label="OT"><Link className="order-number" to={`/orders/${order.id}`}>{order.number}</Link></td>
-                  <td data-label="Cliente / descripción"><strong className="cell-title">{order.client || 'Sin cliente'}</strong><span className="cell-subtitle">{order.description || 'Sin descripción'}</span></td>
-                  <td data-label="Estado"><StatusBadge status={order.status} /></td>
+                  <td data-label="Referencia"><Link className="order-number" to={`/orders/${order.id}`}>{order.number}</Link></td>
+                  <td data-label="Cliente"><strong>{order.client || '—'}</strong></td>
+                  <td data-label="Descripción"><span className="cell-subtitle">{order.description || '—'}</span></td>
                   <td data-label="Fechas"><span className="date-pair"><span><small>Inicio</small>{displayDate(order.dates.start)}</span><span><small>Término</small>{displayDate(order.dates.end)}</span></span></td>
-                  <td data-label="Avance"><div className="progress-pair"><ProgressBar value={order.progress.production} label="Producción" /><ProgressBar value={order.progress.warehouse} label="Almacén" /></div></td>
+                  <td data-label="Avance"><div className="progress-pair"><ProgressBar value={order.progress.production} label="Producción" /></div></td>
+                  <td data-label="Estado"><StatusBadge status={order.status} /></td>
+                  <td className="cell-action"><Link to={`/orders/${order.id}`} className="row-action-link"><Icon name="chevron" /></Link></td>
                 </tr>
               ))}</tbody>
             </table>
@@ -95,9 +97,11 @@ export function OrdersPage() {
 
         {!loading && !error && meta && meta.total_pages > 1 && (
           <nav className="pagination" aria-label="Paginación de órdenes">
-            <button disabled={page <= 1} onClick={() => setPage((value) => value - 1)}>Anterior</button>
             <span>Página {meta.page} de {meta.total_pages}</span>
-            <button disabled={page >= meta.total_pages} onClick={() => setPage((value) => value + 1)}>Siguiente</button>
+            <div className="pagination-controls">
+              <button disabled={page <= 1} onClick={() => setPage((value) => value - 1)}>Anterior</button>
+              <button disabled={page >= meta.total_pages} onClick={() => setPage((value) => value + 1)}>Siguiente</button>
+            </div>
           </nav>
         )}
       </section>

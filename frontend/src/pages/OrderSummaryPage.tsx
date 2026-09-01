@@ -43,33 +43,59 @@ export function OrderSummaryPage() {
   if (!order) return null
 
   return (
-    <article className="page-stack order-detail" aria-labelledby="order-title">
-      <div className="detail-topline">
-        <Link className="back-link" to="/orders"><Icon name="back" />Volver a Órdenes</Link>
-        <StatusBadge status={order.status} />
-      </div>
-      <header className="detail-hero surface">
-        <div><p className="eyebrow">Orden de trabajo</p><h1 id="order-title">{order.number}</h1><p>{order.description || 'Sin descripción registrada'}</p></div>
-        <div className="detail-hero__client"><span>Cliente</span><strong>{order.client || 'Sin cliente'}</strong><small>{order.site || 'Sin site registrado'}</small></div>
+    <article className="page-stack order-summary-page" aria-labelledby="order-title">
+      <header className="object-header">
+        <div className="object-header__nav">
+          <Link className="back-link" to="/orders"><Icon name="back" /> Volver a Órdenes</Link>
+          <StatusBadge status={order.status} />
+        </div>
+        
+        <div className="object-header__title">
+          <h1 id="order-title">{order.number}</h1>
+          <p>{order.description || 'Sin descripción registrada'}</p>
+        </div>
+
+        <div className="object-header__meta">
+          <div className="meta-group">
+            <span className="meta-label">Cliente</span>
+            <strong className="meta-value">{order.client || 'Sin cliente'}</strong>
+            <small className="meta-subtext">{order.site || 'Sin site registrado'}</small>
+          </div>
+          <div className="meta-group">
+            <span className="meta-label">Fechas</span>
+            <strong className="meta-value">{displayDate(order.dates.start)}</strong>
+            <small className="meta-subtext">hasta {displayDate(order.dates.end)}</small>
+          </div>
+          <div className="meta-group">
+            <span className="meta-label">Peso planificado</span>
+            <strong className="meta-value">{displayWeight(order.summary.total_weight_kg)} kg</strong>
+            <small className="meta-subtext">{displayWeight(order.summary.advanced_weight_kg)} kg avanzado</small>
+          </div>
+          <div className="meta-group meta-group--progress">
+            <span className="meta-label">Progreso Producción</span>
+            <strong className="meta-value">{order.progress.production.toFixed(1)}%</strong>
+            <ProgressBar value={order.progress.production} label="Producción" />
+          </div>
+        </div>
+
+        <div className="object-header__tabs">
+          <button type="button" className="object-tab is-active">Resumen</button>
+        </div>
       </header>
 
-      <section className="detail-metrics surface" aria-label="Indicadores de la orden">
-        <div className="metric-card metric-card--accent"><Icon name="activity" /><span>Avance producción</span><strong>{order.progress.production.toFixed(1)}%</strong><ProgressBar value={order.progress.production} label="Producción" /></div>
-        <div className="metric-card"><Icon name="warehouse" /><span>Avance almacén</span><strong>{order.progress.warehouse.toFixed(1)}%</strong><ProgressBar value={order.progress.warehouse} label="Almacén" /></div>
-        <div className="metric-card"><Icon name="box" /><span>Packing Lists</span><strong>{order.summary.packing_lists}</strong><small>{order.summary.fabrication_items} elementos · {order.summary.supply_items} suministros</small></div>
-        <div className="metric-card"><Icon name="weight" /><span>Peso avanzado</span><strong>{displayWeight(order.summary.advanced_weight_kg)} kg</strong><small>de {displayWeight(order.summary.total_weight_kg)} kg planificados</small></div>
-      </section>
-
-      <section className="detail-grid">
-        <div className="surface info-panel"><div className="panel-heading"><div><p className="eyebrow">Información general</p><h2>Datos de la OT</h2></div></div>
-          <dl className="info-list"><div><dt><Icon name="calendar" />Inicio planificado</dt><dd>{displayDate(order.dates.start)}</dd></div><div><dt><Icon name="calendar" />Término planificado</dt><dd>{displayDate(order.dates.end)}</dd></div><div><dt><Icon name="warehouse" />Site principal</dt><dd>{order.site || 'Sin site registrado'}</dd></div><div><dt><Icon name="orders" />Estado actual</dt><dd>{order.status || 'Sin estado'}</dd></div></dl>
-        </div>
-        <div className="surface action-panel"><div className="panel-heading"><div><p className="eyebrow">Continuar operación</p><h2>Acciones de la OT</h2></div></div>
-          <p>Abre el área correspondiente para continuar el trabajo de esta orden.</p>
+      <section className="object-workspace">
+        <div className="surface action-panel">
+          <div className="panel-heading">
+            <div>
+              <p className="eyebrow">Continuar operación</p>
+              <h2>Acciones de la OT</h2>
+            </div>
+          </div>
+          <p>Abre el área correspondiente para continuar el trabajo de esta orden en los módulos operativos.</p>
           <div className="action-links">
-            {order.legacy_routes.production && <a href={legacyUrl(order.legacy_routes.production)}><Icon name="factory" /><span><strong>Abrir Producción</strong><small>Ejecución y matriz operativa</small></span><Icon name="external" /></a>}
-            {order.legacy_routes.tracking && <a href={legacyUrl(order.legacy_routes.tracking)}><Icon name="activity" /><span><strong>Seguimiento</strong><small>Avance, personal y documentos</small></span><Icon name="external" /></a>}
-            {order.legacy_routes.warehouse && <a href={legacyUrl(order.legacy_routes.warehouse)}><Icon name="warehouse" /><span><strong>Abrir Almacén</strong><small>Abastecimiento de la OT</small></span><Icon name="external" /></a>}
+            {order.legacy_routes.production && <a href={legacyUrl(order.legacy_routes.production)}><Icon name="factory" /><span><strong>Producción y matriz</strong><small>Ejecución, avance y operaciones</small></span><Icon name="external" /></a>}
+            {order.legacy_routes.tracking && <a href={legacyUrl(order.legacy_routes.tracking)}><Icon name="activity" /><span><strong>Seguimiento general</strong><small>Personal, métricas y documentos</small></span><Icon name="external" /></a>}
+            {order.legacy_routes.warehouse && <a href={legacyUrl(order.legacy_routes.warehouse)}><Icon name="warehouse" /><span><strong>Almacén y suministros</strong><small>Abastecimiento de materiales para la OT</small></span><Icon name="external" /></a>}
           </div>
         </div>
       </section>

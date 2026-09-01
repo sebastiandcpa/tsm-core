@@ -1,7 +1,6 @@
 :root {
   color-scheme: light;
-  --app-inset: clamp(8px, .75vw, 14px);
-  --sidebar-width: 224px;
+  --sidebar-width: 235px;
   --sidebar-collapsed-width: 72px;
   --topbar-height: 62px;
   --radius-control: 9px;

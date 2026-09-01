@@ -65,42 +65,53 @@ export function ProductionOrderPage() {
 
   const { order, summary, selected_packing_list: selected } = workspace
   return (
-    <article className="page-stack production-order" aria-labelledby="production-order-title">
-      <header className="production-order__object surface">
-        <div className="production-order__identity">
-          <Link to="/production"><Icon name="back" />Producción</Link>
-          <p className="eyebrow">Orden de producción</p>
+    <article className="page-stack production-order-page" aria-labelledby="production-order-title">
+      <header className="object-header">
+        <div className="object-header__nav">
+          <Link className="back-link" to="/production"><Icon name="back" /> Volver a Cola de Producción</Link>
+          <StatusBadge status={order.status} />
+        </div>
+        
+        <div className="object-header__title">
           <h1 id="production-order-title">{order.number}</h1>
-          <strong>{order.client || 'Cliente no registrado'}</strong>
           <p>{order.description || 'Sin descripción registrada'}</p>
         </div>
-        <dl className="production-order__facts">
-          <div><dt>Estado</dt><dd><StatusBadge status={order.status} /></dd></div>
-          <div><dt>Inicio</dt><dd>{showDate(order.dates.start)}</dd></div>
-          <div><dt>Término</dt><dd>{showDate(order.dates.end)}</dd></div>
-          <div><dt>Site activo</dt><dd>{order.site || 'Sin site'}</dd></div>
-        </dl>
-        <div className="production-order__actions">
-          {workspace.capabilities.view_tracking && <a className="button button--secondary" href={legacyUrl(workspace.legacy_routes.tracking)}><Icon name="activity" />Seguimiento</a>}
-          {workspace.capabilities.view_reports && workspace.legacy_routes.reports && <a className="button button--secondary" href={legacyUrl(workspace.legacy_routes.reports)}><Icon name="report" />Reportes</a>}
-          <a className="button button--primary" href={legacyUrl(workspace.legacy_routes.workspace)}><Icon name="external" />{workspace.capabilities.edit ? 'Editar en workspace actual' : 'Abrir vista actual'}</a>
+
+        <div className="object-header__meta">
+          <div className="meta-group">
+            <span className="meta-label">Cliente</span>
+            <strong className="meta-value">{order.client || 'Sin cliente'}</strong>
+            <small className="meta-subtext">{order.site || 'Sin site registrado'}</small>
+          </div>
+          <div className="meta-group">
+            <span className="meta-label">Fechas de Producción</span>
+            <strong className="meta-value">{showDate(order.dates.start)}</strong>
+            <small className="meta-subtext">hasta {showDate(order.dates.end)}</small>
+          </div>
+          <div className="meta-group">
+            <span className="meta-label">Métricas de lote</span>
+            <strong className="meta-value">{summary.packing_lists} Packing Lists</strong>
+            <small className="meta-subtext">{summary.fabrication_items} ítems · {summary.supply_items} suministros</small>
+          </div>
+          <div className="meta-group meta-group--progress">
+            <span className="meta-label">Avance físico ({number.format(summary.advanced_weight_kg)} de {number.format(summary.total_weight_kg)} kg)</span>
+            <strong className="meta-value">{summary.progress.toFixed(1)}%</strong>
+            <ProgressBar value={summary.progress} label="Avance físico" />
+          </div>
+        </div>
+
+        <div className="object-header__tabs">
+          <button type="button" className="object-tab is-active">Matriz Operativa</button>
+          <div className="object-header__actions">
+            {workspace.capabilities.view_tracking && <a className="button button--secondary" href={legacyUrl(workspace.legacy_routes.tracking)}>Seguimiento <Icon name="external" /></a>}
+            <a className="button button--primary" href={legacyUrl(workspace.legacy_routes.workspace)}>{workspace.capabilities.edit ? 'Editar (Legacy)' : 'Vista (Legacy)'} <Icon name="external" /></a>
+          </div>
         </div>
       </header>
 
-      <section className="production-order__summary surface" aria-label="Resumen operativo">
-        <div className="production-order__progress"><span>Avance físico</span><strong>{summary.progress.toFixed(1)}%</strong><ProgressBar value={summary.progress} label="Avance físico" /></div>
-        <dl>
-          <div><dt>Peso planificado</dt><dd>{number.format(summary.total_weight_kg)} kg</dd></div>
-          <div><dt>Peso avanzado</dt><dd>{number.format(summary.advanced_weight_kg)} kg</dd></div>
-          <div><dt>Packing Lists</dt><dd>{summary.packing_lists}</dd></div>
-          <div><dt>Fabricación</dt><dd>{summary.fabrication_items} ítems</dd></div>
-          <div><dt>Suministros</dt><dd>{summary.supply_items} ítems</dd></div>
-        </dl>
-      </section>
-
-      <section className="production-order__workspace surface">
+      <section className="production-order__workspace" aria-label="Matriz de producción">
         <header className="production-order__toolbar">
-          <div><p className="eyebrow">Packing Lists / sites</p><h2>Matriz de producción</h2></div>
+          <div><p className="eyebrow">Selección de lote</p><h2>Lista de empaque</h2></div>
           <label className="select-control">
             <span className="sr-only">Seleccionar Packing List</span>
             <select value={selected?.id || ''} onChange={(event) => setPackingListId(Number(event.target.value))} disabled={!workspace.packing_lists.length}>
@@ -140,7 +151,6 @@ export function ProductionOrderPage() {
             })}</tbody>
           </table>
         </div>}
-        <footer className="production-order__notice"><Icon name="activity" /><span>Vista React de consulta. Importación, personal, mensajería y edición retrospectiva permanecen en el workspace actual hasta completar su contrato API.</span></footer>
       </section>
     </article>
   )
