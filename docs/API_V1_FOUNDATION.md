@@ -83,8 +83,22 @@ summary totals. Progress is sourced from the existing production snapshot and
 `production_progress.py`; the API does not implement another formula.
 
 The only action URL currently returned is the permission-protected legacy
-workspace `/produccion/<id>`. Production Tracking and Production OT contracts
-are intentionally deferred.
+workspace `/produccion/<id>`.
+
+### `GET /api/v1/production/tracking`
+
+Permission: `production.summary.view`. This read-only contract supplies the
+React supervisor workspace from the same canonical production snapshot and
+progress services used by the legacy Tracking view.
+
+Optional query parameters are `search` and `attention`, where `attention` is
+one of `all`, `attention`, `delayed` or `unprepared`. The response contains an
+explicit summary, active-order monitoring rows, aggregate process progress,
+real alerts and filter metadata. It does not expose ORM objects, legacy JSON
+blobs or invented efficiency metrics. Each order keeps its permission-protected
+legacy workspace URL `/produccion/<id>` until Production OT is migrated.
+
+The Production OT contract remains intentionally deferred.
 
 ## DTO conventions
 

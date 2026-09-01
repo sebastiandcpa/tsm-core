@@ -14,7 +14,7 @@ in Phase 1.
 frontend/src
 ├── api/          HTTP client and endpoint functions
 ├── components/   reusable states, icons, badges and progress
-├── layouts/      top-navigation application shell
+├── layouts/      compact rail and contextual application shell
 ├── pages/        route-level screens
 ├── routes/       React route composition
 ├── styles/       tokens, shell and feature CSS
@@ -35,20 +35,25 @@ not generated from SQLAlchemy.
 - `/production` is the migrated read-only fabrication queue. It uses real
   server-side search, status filtering and pagination, while each OT opens the
   existing Flask operational workspace.
+- `/production/tracking` is the migrated read-only supervisor workspace. It
+  reuses the canonical production snapshot for active-order, process and alert
+  monitoring while each OT still opens the Flask operational workspace.
 - Unknown React routes render a readable local 404.
 
 Dashboard, Warehouse and Reports remain explicit Flask links when the session
-has the corresponding permission. Production Tracking is also a labeled legacy
-link and is hidden without `production.summary.view`. No fake React pages stand
-in for unmigrated modules.
+has the corresponding permission. Production Tracking is a React route and is
+hidden without `production.summary.view`; its OT links still open the
+authoritative Flask Production workspace. No fake React pages stand in for
+unmigrated modules.
 
 ## Visual system
 
 The new system uses local CSS and a small token layer for canvas/surface colors,
 borders, text hierarchy, radius, spacing, controls, focus and shadow. The single
-approved visual reference informed its light layered workspace, pill navigation,
-soft controls, restrained depth and deliberate gutters. TSM Core keeps top
-navigation to preserve horizontal room for industrial matrices.
+approved visual reference informed its light layered workspace, pill controls,
+soft surfaces, restrained depth and deliberate gutters. TSM Core uses a compact
+desktop rail and contextual topbar to preserve horizontal room for industrial
+matrices.
 
 No component framework, Tailwind installation or second icon family was added.
 The small SVG component follows Lucide's line-icon conventions. Desktop uses an
@@ -79,10 +84,10 @@ npm run build
 ## Migration strategy
 
 Each future vertical should ship API contract, tests, React screen and legacy
-coexistence together. Production Execution established the first post-Orders
-feature folder, real-data work queue and route-process strip. Production
-Tracking and Production OT remain the next candidates and must reuse the same
-canonical production snapshot/progress service, shell, client and page states.
+coexistence together. Production Execution provides the actionable work queue;
+Production Tracking now provides a distinct supervisor monitoring workspace
+from the same canonical snapshot/progress service. Production OT remains the
+next candidate and must reuse the same shell, API client and page states.
 
 Warehouse React starts only after V5.7/V5.8 stabilizes its canonical workflow.
 Reports React depends on the V5.11 reporting contract/read models. Dashboard
