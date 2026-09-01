@@ -60,6 +60,21 @@ The small SVG component follows Lucide's line-icon conventions. Desktop uses an
 operational table; mobile converts each row into a semantic compact card without
 global horizontal overflow.
 
+### Viewport and scroll contract
+
+The React shell is one inset frame sized from `100dvh`, with a 64 px desktop
+rail and a 58 px contextual topbar. The document and workspace never become the
+desktop scroll container. Each data-heavy screen owns exactly one scrolling
+region: the Orders table, Production execution queue, Production tracking list,
+or Order Summary body. At the mobile breakpoint the rail is removed and the
+workspace becomes the single vertical scroller; document-level horizontal
+overflow remains prohibited.
+
+Browser acceptance at 1440×900 and 1024×768 measured the frame above 98% of
+both viewport dimensions, with document scroll dimensions equal to client
+dimensions. At 390×844 the workspace scrolls vertically without widening the
+document.
+
 ## Authentication and environment
 
 Run Flask on `127.0.0.1:5000` and Vite on `127.0.0.1:5173`. Sign in through
@@ -87,7 +102,9 @@ Each future vertical should ship API contract, tests, React screen and legacy
 coexistence together. Production Execution provides the actionable work queue;
 Production Tracking now provides a distinct supervisor monitoring workspace
 from the same canonical snapshot/progress service. Production OT remains the
-next candidate and must reuse the same shell, API client and page states.
+next candidate only after the versioned read and mutation contracts listed in
+`PRODUCTION_OT_REACT_PARITY_AUDIT.md` reach full parity. The legacy OT workspace
+remains authoritative until then; a partial React replacement is not allowed.
 
 Warehouse React starts only after V5.7/V5.8 stabilizes its canonical workflow.
 Reports React depends on the V5.11 reporting contract/read models. Dashboard

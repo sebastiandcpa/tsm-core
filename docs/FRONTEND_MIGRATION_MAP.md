@@ -5,7 +5,7 @@ remain operational until their replacement is accepted.
 
 | Area | Status | React route / dependency | Notes |
 |---|---|---|---|
-| App Shell | MIGRATED | shared React layout | Compact desktop rail, contextual topbar and permission-aware legacy links |
+| App Shell | MIGRATED | shared React layout | Single viewport frame, compact rail, contextual topbar and page-owned inner scroll |
 | Authentication context | MIGRATED | `/api/v1/auth/me` | Existing Flask session, read-only |
 | Dashboard | LEGACY | `/mes/dashboard` | Future supervisor contract required |
 | Orders list | MIGRATED | `/orders` | Real data from `/api/v1/orders` |
@@ -14,7 +14,7 @@ remain operational until their replacement is accepted.
 | Packing List | LEGACY | existing Flask flow | Future Order-context vertical |
 | Production Execution | MIGRATED | `/production` + `/api/v1/production/orders` | Read-only work queue; legacy OT workspace remains authoritative |
 | Production Tracking | MIGRATED | `/production/tracking` + `/api/v1/production/tracking` | Read-only supervisor monitoring; reuses canonical production snapshot/progress service |
-| Production OT | NEXT | planned `/production/orders/:id` | Preserve execution/summary distinction |
+| Production OT | BLOCKED BY PARITY | planned `/production/orders/:id` | NO-GO in final workspace transition; see `PRODUCTION_OT_REACT_PARITY_AUDIT.md` |
 | Warehouse | BLOCKED BY BACKEND | planned after V5.7/V5.8 | Current Jinja remains authoritative |
 | Reports | LATER | V5.11 reporting contract | Do not build from ad-hoc queries |
 | Notifications | LEGACY | existing Flask UI | Needs dedicated notification contract |
