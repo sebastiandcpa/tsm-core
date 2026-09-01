@@ -1,4 +1,5 @@
 import { legacyUrl } from '../../api/client'
+import { Link } from 'react-router-dom'
 import { Icon } from '../../components/Icon'
 import { ProgressBar } from '../../components/ProgressBar'
 import { StatusBadge } from '../../components/StatusBadge'
@@ -47,7 +48,7 @@ export function ProductionOrderCard({ order }: { order: ProductionOrderListItem 
       </dl>
       <ProcessStrip processes={order.route.processes} routeNames={order.route.names} />
       <footer className="production-card__footer">
-        <span>{order.preparation.sites[0] || order.route.names[0] || 'Sin site o ruta definida'}</span>
+        <Link to={`/production/orders/${order.id}`}>Vista React de consulta</Link>
         <a className="button button--secondary" href={workspaceUrl}>Abrir producción <Icon name="external" /></a>
       </footer>
     </article>

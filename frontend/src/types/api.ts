@@ -135,3 +135,85 @@ export interface ProductionTrackingData {
     attention: ProductionTrackingAttention
   }
 }
+
+export interface ProductionOrderProcessCell {
+  code: string
+  name: string
+  order: number
+  completed_quantity: number | null
+  progress: number | null
+  dates: OrderDates
+}
+
+export interface ProductionOrderComponent {
+  id: number
+  code: string
+  description: string | null
+  quantity: number
+  unit: string
+  profile: string | null
+  material: string | null
+  length_mm: number | null
+  unit_weight_kg: number | null
+  total_weight_kg: number | null
+  route: { id: number; code: string; name: string } | null
+  dates: OrderDates
+  progress: number
+  processes: ProductionOrderProcessCell[]
+}
+
+export interface ProductionOrderWorkspace {
+  order: {
+    id: number
+    number: string
+    client: string | null
+    description: string | null
+    status: string | null
+    dates: OrderDates
+    site: string | null
+  }
+  summary: {
+    progress: number
+    total_weight_kg: number
+    advanced_weight_kg: number
+    unweighted_components: number
+    packing_lists: number
+    fabrication_items: number
+    supply_items: number
+  }
+  packing_lists: Array<{
+    id: number
+    name: string
+    site: string | null
+    order: number
+    version: number
+    component_count: number
+  }>
+  selected_packing_list: {
+    id: number
+    name: string
+    site: string | null
+    progress: number
+    total_weight_kg: number
+    advanced_weight_kg: number
+  } | null
+  routes: Array<{
+    id: number
+    code: string
+    name: string
+    processes: Array<{ code: string; name: string }>
+  }>
+  process_columns: Array<{ code: string; name: string }>
+  components: ProductionOrderComponent[]
+  legacy_routes: {
+    workspace: string
+    tracking: string
+    reports?: string
+  }
+  capabilities: {
+    view: boolean
+    edit: boolean
+    view_tracking: boolean
+    view_reports: boolean
+  }
+}

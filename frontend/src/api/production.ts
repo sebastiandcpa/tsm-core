@@ -2,6 +2,7 @@ import { getJson } from './client'
 import type {
   PageMeta,
   ProductionOrderListItem,
+  ProductionOrderWorkspace,
   ProductionQueueSummary,
 } from '../types/api'
 
@@ -10,6 +11,21 @@ export interface ProductionOrderQuery {
   pageSize: number
   search?: string
   status?: string
+}
+
+export async function getProductionOrder(
+  orderId: number,
+  packingListId?: number,
+  signal?: AbortSignal,
+) {
+  const params = new URLSearchParams()
+  if (packingListId) params.set('packing_list_id', String(packingListId))
+  const query = params.size ? `?${params.toString()}` : ''
+  const response = await getJson<{ data: ProductionOrderWorkspace }>(
+    `/api/v1/production/orders/${orderId}${query}`,
+    signal,
+  )
+  return response.data
 }
 
 export interface ProductionOrderResponse {

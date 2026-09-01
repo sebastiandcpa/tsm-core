@@ -13,9 +13,10 @@ export function AppShell({ user, children }: AppShellProps) {
   const location = useLocation()
   const isProduction = location.pathname.startsWith('/production')
   const isProductionTracking = location.pathname === '/production/tracking'
+  const isProductionOrder = /^\/production\/orders\/\d+/.test(location.pathname)
   const isOrderDetail = /^\/orders\/\d+/.test(location.pathname)
   const context = isProduction
-    ? { section: 'Producción', title: isProductionTracking ? 'Seguimiento' : 'Ejecución' }
+    ? { section: 'Producción', title: isProductionTracking ? 'Seguimiento' : isProductionOrder ? 'Orden de producción' : 'Ejecución' }
     : isOrderDetail
       ? { section: 'Órdenes', title: 'Resumen de OT' }
       : { section: 'Órdenes', title: 'Gestión de órdenes' }
@@ -27,7 +28,7 @@ export function AppShell({ user, children }: AppShellProps) {
           <header className="topbar">
             <NavLink className="mobile-brand" to="/orders" aria-label="TSM Core"><span>TSM</span></NavLink>
             <div className="topbar-context"><span>{context.section}</span><strong>{context.title}</strong></div>
-            {isProduction && (
+            {isProduction && !isProductionOrder && (
               <nav className="topbar-segmented" aria-label="Vistas de Producción">
                 <NavLink to="/production" end>Ejecución</NavLink>
                 {can('production.summary.view') && <NavLink to="/production/tracking">Seguimiento</NavLink>}
