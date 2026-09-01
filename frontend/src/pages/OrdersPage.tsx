@@ -52,9 +52,9 @@ export function OrdersPage() {
       </header>
 
       <div className="summary-strip" aria-label="Resumen del listado">
-        <div><span>Órdenes encontradas</span><strong>{meta?.total ?? '—'}</strong></div>
-        <div><span>Fuente</span><strong>API v1</strong><small>Datos del backend operativo</small></div>
-        <div><span>Vista</span><strong>Operacional</strong><small>Producción y abastecimiento</small></div>
+        <div><span>Órdenes encontradas</span><strong>{meta?.total ?? '—'}</strong><small>Según los filtros actuales</small></div>
+        <div><span>Estado visible</span><strong>{status || 'Todos'}</strong><small>Filtro operativo</small></div>
+        <div><span>Página actual</span><strong>{meta?.page ?? '—'}</strong><small>{meta ? `de ${meta.total_pages}` : 'Cargando listado'}</small></div>
       </div>
 
       <section className="surface orders-surface" aria-label="Listado de órdenes">

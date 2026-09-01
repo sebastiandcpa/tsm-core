@@ -53,7 +53,7 @@ export function OrderSummaryPage() {
         <div className="detail-hero__client"><span>Cliente</span><strong>{order.client || 'Sin cliente'}</strong><small>{order.site || 'Sin site registrado'}</small></div>
       </header>
 
-      <section className="detail-metrics" aria-label="Indicadores de la orden">
+      <section className="detail-metrics surface" aria-label="Indicadores de la orden">
         <div className="metric-card metric-card--accent"><Icon name="activity" /><span>Avance producción</span><strong>{order.progress.production.toFixed(1)}%</strong><ProgressBar value={order.progress.production} label="Producción" /></div>
         <div className="metric-card"><Icon name="warehouse" /><span>Avance almacén</span><strong>{order.progress.warehouse.toFixed(1)}%</strong><ProgressBar value={order.progress.warehouse} label="Almacén" /></div>
         <div className="metric-card"><Icon name="box" /><span>Packing Lists</span><strong>{order.summary.packing_lists}</strong><small>{order.summary.fabrication_items} elementos · {order.summary.supply_items} suministros</small></div>
@@ -64,8 +64,8 @@ export function OrderSummaryPage() {
         <div className="surface info-panel"><div className="panel-heading"><div><p className="eyebrow">Información general</p><h2>Datos de la OT</h2></div></div>
           <dl className="info-list"><div><dt><Icon name="calendar" />Inicio planificado</dt><dd>{displayDate(order.dates.start)}</dd></div><div><dt><Icon name="calendar" />Término planificado</dt><dd>{displayDate(order.dates.end)}</dd></div><div><dt><Icon name="warehouse" />Site principal</dt><dd>{order.site || 'Sin site registrado'}</dd></div><div><dt><Icon name="orders" />Estado actual</dt><dd>{order.status || 'Sin estado'}</dd></div></dl>
         </div>
-        <div className="surface action-panel"><div className="panel-heading"><div><p className="eyebrow">Continuar operación</p><h2>Módulos actuales</h2></div><span className="legacy-tag">Flask/Jinja</span></div>
-          <p>Estas áreas continúan en la interfaz actual mientras se migra cada vertical.</p>
+        <div className="surface action-panel"><div className="panel-heading"><div><p className="eyebrow">Continuar operación</p><h2>Acciones de la OT</h2></div></div>
+          <p>Abre el área correspondiente para continuar el trabajo de esta orden.</p>
           <div className="action-links">
             {order.legacy_routes.production && <a href={legacyUrl(order.legacy_routes.production)}><Icon name="factory" /><span><strong>Abrir Producción</strong><small>Ejecución y matriz operativa</small></span><Icon name="external" /></a>}
             {order.legacy_routes.tracking && <a href={legacyUrl(order.legacy_routes.tracking)}><Icon name="activity" /><span><strong>Seguimiento</strong><small>Avance, personal y documentos</small></span><Icon name="external" /></a>}

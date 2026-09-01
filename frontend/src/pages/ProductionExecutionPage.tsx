@@ -4,12 +4,11 @@ import { getProductionOrders } from '../api/production'
 import { Icon } from '../components/Icon'
 import { EmptyState, ErrorState, LoadingState } from '../components/PageState'
 import { ProductionOrderCard } from '../features/production/ProductionOrderCard'
-import { ProductionSubnav } from '../features/production/ProductionSubnav'
 import type { PageMeta, ProductionOrderListItem, ProductionQueueSummary } from '../types/api'
 
 const emptySummary: ProductionQueueSummary = { total: 0, in_progress: 0, prepared: 0, delayed: 0 }
 
-export function ProductionExecutionPage({ canViewTracking }: { canViewTracking: boolean }) {
+export function ProductionExecutionPage() {
   const [orders, setOrders] = useState<ProductionOrderListItem[]>([])
   const [meta, setMeta] = useState<PageMeta | null>(null)
   const [summary, setSummary] = useState(emptySummary)
@@ -41,11 +40,11 @@ export function ProductionExecutionPage({ canViewTracking }: { canViewTracking: 
     event.preventDefault(); setPage(1); setSearch(searchInput.trim())
   }
 
-  const kpis = [
-    ['Órdenes disponibles', summary.total, 'OTs visibles para fabricación', 'blue'],
-    ['En proceso', summary.in_progress, 'Fabricación iniciada', 'orange'],
-    ['Preparadas', summary.prepared, 'Con Packing List', 'green'],
-    ['Fuera de fecha', summary.delayed, 'Requieren atención', 'red'],
+  const metrics = [
+    ['Órdenes disponibles', summary.total, 'OTs visibles para fabricación'],
+    ['En proceso', summary.in_progress, 'Fabricación iniciada'],
+    ['Preparadas', summary.prepared, 'Con Packing List'],
+    ['Fuera de fecha', summary.delayed, 'Requieren atención'],
   ] as const
 
   return (
@@ -53,15 +52,15 @@ export function ProductionExecutionPage({ canViewTracking }: { canViewTracking: 
       <header className="page-heading production-heading">
         <div><p className="eyebrow">Producción</p><h1 id="production-title">Ejecución</h1>
           <p>Selecciona la próxima OT y continúa su fabricación en el workspace operativo.</p></div>
-        <ProductionSubnav canViewTracking={canViewTracking} />
       </header>
 
-      <section className="production-kpis" aria-label="Resumen de ejecución">
-        {kpis.map(([label, value, detail, tone]) => (
-          <article className={`production-kpi production-kpi--${tone}`} key={label}>
+      <section className="production-summary surface" aria-label="Resumen de ejecución">
+        <header><span>Resumen de la cola</span><small>Estado operativo actual</small></header>
+        <div className="production-summary__metrics">{metrics.map(([label, value, detail], index) => (
+          <article className={index === 3 && value > 0 ? 'requires-attention' : undefined} key={label}>
             <span>{label}</span><strong>{value}</strong><small>{detail}</small>
           </article>
-        ))}
+        ))}</div>
       </section>
 
       <section className="surface production-queue" aria-label="Cola de fabricación">
