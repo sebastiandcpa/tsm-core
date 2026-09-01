@@ -11,6 +11,7 @@ from utils.production_read_model import (
     get_production_tracking,
     list_production_orders,
 )
+from utils.production_order_read_model import get_production_order_workspace
 
 
 api_v1_bp = Blueprint('api_v1_bp', __name__, url_prefix='/api/v1')
@@ -196,6 +197,56 @@ def production_orders_collection():
         'summary': result.summary,
         'facets': {'statuses': result.statuses},
     })
+
+
+@api_v1_bp.get('/production/orders/<int:order_id>')
+@api_permission_required('production.view')
+def production_order_resource(order_id):
+    packing_list_id = None
+    if 'packing_list_id' in request.args:
+        packing_list_id = _positive_integer('packing_list_id', None)
+        if packing_list_id is None:
+            return api_error(
+                'INVALID_PACKING_LIST',
+                'packing_list_id debe ser un entero positivo.',
+                422,
+            )
+
+    try:
+        payload = get_production_order_workspace(order_id, packing_list_id)
+    except Exception:
+        current_app.logger.exception(
+            'api_v1_production_order_failed', extra={'ot_id': order_id}
+        )
+        return api_error(
+            'PRODUCTION_ORDER_UNAVAILABLE',
+            'No se pudo cargar el workspace de producción.',
+            500,
+        )
+    if payload is None:
+        return api_error(
+            'PRODUCTION_ORDER_NOT_FOUND',
+            'La orden de producción solicitada no existe.',
+            404,
+        )
+    if payload.pop('invalid_packing_list', False):
+        return api_error(
+            'PACKING_LIST_NOT_FOUND',
+            'El Packing List no pertenece a esta orden.',
+            404,
+        )
+    payload['capabilities'] = {
+        'view': True,
+        'edit': current_user.has_permission('production.edit'),
+        'view_tracking': (
+            current_user.has_permission('production.summary.view')
+            or current_user.has_permission('production.view')
+        ),
+        'view_reports': current_user.has_permission('reports.view'),
+    }
+    if not payload['capabilities']['view_reports']:
+        payload['legacy_routes'].pop('reports', None)
+    return jsonify({'data': payload})
 
 
 @api_v1_bp.get('/production/tracking')
