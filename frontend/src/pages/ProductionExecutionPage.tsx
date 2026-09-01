@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { ApiClientError } from '../api/client'
 import { getProductionOrders } from '../api/production'
 import { Icon } from '../components/Icon'
-import { EmptyState, ErrorState, LoadingState } from '../components/PageState'
+import { EmptyState, ErrorState, SkeletonCards } from '../components/PageState'
 import { ProductionOrderCard } from '../features/production/ProductionOrderCard'
 import type { PageMeta, ProductionOrderListItem, ProductionQueueSummary } from '../types/api'
 
@@ -50,8 +50,10 @@ export function ProductionExecutionPage() {
   return (
     <section className="page-stack production-page" aria-labelledby="production-title">
       <header className="page-heading production-heading">
-        <div><h1 className="sr-only" id="production-title">Ejecución de producción</h1>
-          <p>Selecciona la próxima OT y continúa su fabricación en el workspace operativo.</p></div>
+        <div>
+          <h1 id="production-title">Ejecución de producción</h1>
+          <p>Cola de fabricación operativa y avance físico por orden.</p>
+        </div>
       </header>
 
       <section className="production-summary surface" aria-label="Resumen de ejecución">
@@ -70,7 +72,7 @@ export function ProductionExecutionPage() {
         </header>
         <form className="orders-toolbar production-toolbar" onSubmit={submitSearch} role="search">
           <label className="search-control"><span className="sr-only">Buscar en Producción</span><Icon name="search" />
-            <input value={searchInput} onChange={(event) => setSearchInput(event.target.value)} maxLength={100} placeholder="Buscar por OT, cliente o descripción" />
+            <input value={searchInput} onChange={(event) => setSearchInput(event.target.value)} maxLength={100} placeholder="Buscar por OT, cliente o descripción..." />
           </label>
           <label className="select-control"><span className="sr-only">Filtrar por estado productivo</span>
             <select value={status} onChange={(event) => { setStatus(event.target.value); setPage(1) }}>
@@ -80,7 +82,7 @@ export function ProductionExecutionPage() {
           <button className="button button--secondary" type="submit">Aplicar</button>
         </form>
 
-        {loading && <LoadingState label="Preparando cola de fabricación" />}
+        {loading && <SkeletonCards count={4} />}
         {!loading && error && <ErrorState message={error} retry={() => setReloadKey((key) => key + 1)} />}
         {!loading && !error && orders.length === 0 && <EmptyState title="No hay órdenes disponibles con estos filtros" message="Prueba con otro término o estado de producción." />}
         {!loading && !error && orders.length > 0 && (
@@ -88,9 +90,11 @@ export function ProductionExecutionPage() {
         )}
         {!loading && !error && meta && meta.total_pages > 1 && (
           <nav className="pagination" aria-label="Paginación de la cola de producción">
-            <button disabled={page <= 1} onClick={() => setPage((value) => value - 1)}>Anterior</button>
             <span>Página {meta.page} de {meta.total_pages}</span>
-            <button disabled={page >= meta.total_pages} onClick={() => setPage((value) => value + 1)}>Siguiente</button>
+            <div className="pagination-controls">
+              <button disabled={page <= 1} onClick={() => setPage((value) => value - 1)}>Anterior</button>
+              <button disabled={page >= meta.total_pages} onClick={() => setPage((value) => value + 1)}>Siguiente</button>
+            </div>
           </nav>
         )}
       </section>

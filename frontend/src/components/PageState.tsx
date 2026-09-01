@@ -1,8 +1,71 @@
 import { Icon } from './Icon'
 
+export function SkeletonBlock({ className = '', style }: { className?: string; style?: React.CSSProperties }) {
+  return <div className={`skeleton-shimmer ${className}`} style={style} aria-hidden="true" />
+}
+
+export function SkeletonTable({ rows = 6 }: { rows?: number }) {
+  return (
+    <div className="skeleton-table-wrap" aria-label="Cargando datos">
+      <div className="skeleton-table">
+        {Array.from({ length: rows }).map((_, i) => (
+          <div className="skeleton-row" key={i}>
+            <SkeletonBlock style={{ width: '12%', height: '16px' }} />
+            <SkeletonBlock style={{ width: '22%', height: '16px' }} />
+            <SkeletonBlock style={{ width: '28%', height: '14px' }} />
+            <SkeletonBlock style={{ width: '14%', height: '14px' }} />
+            <SkeletonBlock style={{ width: '12%', height: '8px' }} />
+            <SkeletonBlock style={{ width: '8%', height: '22px', borderRadius: '999px' }} />
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+export function SkeletonCards({ count = 4 }: { count?: number }) {
+  return (
+    <div className="skeleton-cards" aria-label="Cargando tarjetas">
+      {Array.from({ length: count }).map((_, i) => (
+        <div className="skeleton-card" key={i}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '12px' }}>
+            <SkeletonBlock style={{ width: '140px', height: '18px' }} />
+            <SkeletonBlock style={{ width: '80px', height: '22px', borderRadius: '999px' }} />
+          </div>
+          <SkeletonBlock style={{ width: '65%', height: '14px', marginBottom: '14px' }} />
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '12px' }}>
+            <SkeletonBlock style={{ height: '32px' }} />
+            <SkeletonBlock style={{ height: '32px' }} />
+            <SkeletonBlock style={{ height: '32px' }} />
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+export function SkeletonObjectHeader() {
+  return (
+    <div className="skeleton-object-header" aria-label="Cargando vista">
+      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '16px' }}>
+        <SkeletonBlock style={{ width: '120px', height: '16px' }} />
+        <SkeletonBlock style={{ width: '90px', height: '24px', borderRadius: '999px' }} />
+      </div>
+      <SkeletonBlock style={{ width: '220px', height: '26px', marginBottom: '8px' }} />
+      <SkeletonBlock style={{ width: '380px', height: '14px', marginBottom: '20px' }} />
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '16px' }}>
+        <SkeletonBlock style={{ height: '44px' }} />
+        <SkeletonBlock style={{ height: '44px' }} />
+        <SkeletonBlock style={{ height: '44px' }} />
+        <SkeletonBlock style={{ height: '44px' }} />
+      </div>
+    </div>
+  )
+}
+
 export function LoadingState({ label = 'Cargando información' }: { label?: string }) {
   return (
-    <div className="page-state" role="status">
+    <div className="page-state page-state--loading" role="status">
       <span className="loading-dots" aria-hidden="true"><i/><i/><i/></span>
       <p>{label}</p>
     </div>
@@ -28,3 +91,4 @@ export function ErrorState({ title = 'No pudimos cargar esta vista', message, re
     </div>
   )
 }
+

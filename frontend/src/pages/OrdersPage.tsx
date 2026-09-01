@@ -1,9 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { getOrders } from '../api/orders'
-import { ApiClientError, legacyUrl } from '../api/client'
+import { ApiClientError } from '../api/client'
 import { Icon } from '../components/Icon'
-import { EmptyState, ErrorState, LoadingState } from '../components/PageState'
+import { EmptyState, ErrorState, SkeletonTable } from '../components/PageState'
 import { ProgressBar } from '../components/ProgressBar'
 import { StatusBadge } from '../components/StatusBadge'
 import type { OrderListItem, PageMeta } from '../types/api'
@@ -47,11 +47,8 @@ export function OrdersPage() {
       <header className="page-heading">
         <div>
           <h1 id="orders-title">Órdenes de trabajo</h1>
-          <p>Valor total estimado y listado general de OTs. <strong>{meta?.total ?? '—'} órdenes registradas.</strong></p>
+          <p>Catálogo centralizado de OTs. <strong>{meta?.total ?? '—'} órdenes registradas.</strong></p>
         </div>
-        <a className="button button--primary" href={legacyUrl('/catalogo-ot')}>
-          Gestionar órdenes <Icon name="external" />
-        </a>
       </header>
 
       <section className="surface orders-surface" aria-label="Listado de órdenes">
@@ -67,15 +64,15 @@ export function OrdersPage() {
             <label className="search-control">
               <span className="sr-only">Buscar órdenes</span><Icon name="search" />
               <input value={searchInput} onChange={(event) => setSearchInput(event.target.value)}
-                placeholder="Buscar por OT..." maxLength={100} />
+                placeholder="Buscar por OT, cliente o descripción..." maxLength={100} />
             </label>
             <button className="button button--secondary" type="submit">Buscar</button>
           </div>
         </form>
 
-        {loading && <LoadingState label="Cargando órdenes" />}
+        {loading && <SkeletonTable rows={8} />}
         {!loading && error && <ErrorState message={error} retry={() => setReloadKey((key) => key + 1)} />}
-        {!loading && !error && orders.length === 0 && <EmptyState title="No hay órdenes para mostrar" message="Ajusta los filtros o crea la OT desde la versión actual." />}
+        {!loading && !error && orders.length === 0 && <EmptyState title="No hay órdenes para mostrar" message="Ajusta los filtros o términos de búsqueda." />}
         {!loading && !error && orders.length > 0 && (
           <div className="orders-table-wrap">
             <table className="orders-table">
@@ -88,7 +85,7 @@ export function OrdersPage() {
                   <td data-label="Fechas"><span className="date-pair"><span><small>Inicio</small>{displayDate(order.dates.start)}</span><span><small>Término</small>{displayDate(order.dates.end)}</span></span></td>
                   <td data-label="Avance"><div className="progress-pair"><ProgressBar value={order.progress.production} label="Producción" /></div></td>
                   <td data-label="Estado"><StatusBadge status={order.status} /></td>
-                  <td className="cell-action"><Link to={`/orders/${order.id}`} className="row-action-link"><Icon name="chevron" /></Link></td>
+                  <td className="cell-action"><Link to={`/orders/${order.id}`} className="row-action-link" aria-label={`Ver detalle de ${order.number}`}><Icon name="chevron" /></Link></td>
                 </tr>
               ))}</tbody>
             </table>

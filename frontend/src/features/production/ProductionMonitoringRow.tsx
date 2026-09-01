@@ -1,4 +1,4 @@
-import { legacyUrl } from '../../api/client'
+import { Link } from 'react-router-dom'
 import { Icon } from '../../components/Icon'
 import { ProgressBar } from '../../components/ProgressBar'
 import { StatusBadge } from '../../components/StatusBadge'
@@ -23,9 +23,9 @@ export function ProductionMonitoringRow({ order }: { order: ProductionOrderListI
     <article className="monitoring-order">
       <header className="monitoring-order__header">
         <div>
-          <a className="monitoring-order__number" href={legacyUrl(order.legacy_routes.workspace)}>
-            {order.number}<Icon name="arrow" />
-          </a>
+          <Link className="monitoring-order__number" to={`/production/orders/${order.id}`}>
+            {order.number}
+          </Link>
           <strong>{order.client || 'Sin cliente'}</strong>
         </div>
         <StatusBadge status={order.status} />

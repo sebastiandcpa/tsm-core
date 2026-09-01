@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { ApiClientError } from '../api/client'
 import { getProductionTracking } from '../api/productionTracking'
 import { Icon } from '../components/Icon'
-import { EmptyState, ErrorState, LoadingState } from '../components/PageState'
+import { EmptyState, ErrorState, SkeletonCards } from '../components/PageState'
 import { ProductionMonitoringRow } from '../features/production/ProductionMonitoringRow'
 import type {
   ProductionTrackingAttention,
@@ -61,8 +61,10 @@ export function ProductionTrackingPage() {
   return (
     <section className="page-stack tracking-page" aria-labelledby="tracking-title">
       <header className="page-heading production-heading">
-        <div><h1 className="sr-only" id="tracking-title">Seguimiento de producción</h1>
-          <p>Supervisa prioridades, fechas y avance transversal de las órdenes en proceso.</p></div>
+        <div>
+          <h1 id="tracking-title">Seguimiento de producción</h1>
+          <p>Supervisión transversal de prioridades, fechas y avance de órdenes activas.</p>
+        </div>
       </header>
 
       <section className="production-summary surface" aria-label="Resumen de seguimiento">
@@ -82,7 +84,7 @@ export function ProductionTrackingPage() {
           </header>
           <form className="orders-toolbar tracking-toolbar" onSubmit={submitSearch} role="search">
             <label className="search-control"><span className="sr-only">Buscar en Seguimiento</span><Icon name="search" />
-              <input value={searchInput} onChange={(event) => setSearchInput(event.target.value)} maxLength={100} placeholder="Buscar por OT, cliente o descripción" />
+              <input value={searchInput} onChange={(event) => setSearchInput(event.target.value)} maxLength={100} placeholder="Buscar por OT, cliente o descripción..." />
             </label>
             <label className="select-control"><span className="sr-only">Filtrar alertas de seguimiento</span>
               <select value={attention} onChange={(event) => setAttention(event.target.value as ProductionTrackingAttention)}>
@@ -94,7 +96,7 @@ export function ProductionTrackingPage() {
             </label>
             <button className="button button--secondary" type="submit">Aplicar</button>
           </form>
-          {loading && <LoadingState label="Consolidando seguimiento de producción" />}
+          {loading && <SkeletonCards count={4} />}
           {!loading && error && <ErrorState message={error} retry={() => setReloadKey((key) => key + 1)} />}
           {!loading && !error && data.orders.length === 0 && <EmptyState title="No hay OTs con estos filtros" message="Ajusta la búsqueda o el criterio de atención." />}
           {!loading && !error && data.orders.length > 0 && (

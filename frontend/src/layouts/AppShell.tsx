@@ -57,9 +57,6 @@ export function AppShell({ user, children }: AppShellProps) {
               <strong>{context.title}</strong>
               <nav aria-label="Breadcrumb">{context.crumbs.map((crumb, index) => <span key={crumb}>{index > 0 && <Icon name="chevron" />}{crumb}</span>)}</nav>
             </div>
-            <div className="topbar-actions">
-              <Link className="topbar-quick" to="/orders" aria-label="Buscar una OT" title="Buscar una OT"><Icon name="search" /></Link>
-            </div>
           </header>
           <main className="workspace">{children}</main>
         </div>

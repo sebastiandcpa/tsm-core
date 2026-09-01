@@ -1,4 +1,3 @@
-import { legacyUrl } from '../../api/client'
 import { Link } from 'react-router-dom'
 import { Icon } from '../../components/Icon'
 import { ProgressBar } from '../../components/ProgressBar'
@@ -20,12 +19,13 @@ const attentionLabel: Record<string, string> = {
 }
 
 export function ProductionOrderCard({ order }: { order: ProductionOrderListItem }) {
-  const workspaceUrl = legacyUrl(order.legacy_routes.workspace)
   return (
     <article className="production-card">
       <header className="production-card__header">
         <div>
-          <a className="production-card__number" href={workspaceUrl}>{order.number}<Icon name="arrow" /></a>
+          <Link className="production-card__number" to={`/production/orders/${order.id}`}>
+            {order.number}
+          </Link>
           <span>{order.client || 'Sin cliente'}</span>
         </div>
         <StatusBadge status={order.status} />
@@ -48,8 +48,10 @@ export function ProductionOrderCard({ order }: { order: ProductionOrderListItem 
       </dl>
       <ProcessStrip processes={order.route.processes} routeNames={order.route.names} />
       <footer className="production-card__footer">
-        <Link to={`/production/orders/${order.id}`}>Vista React de consulta</Link>
-        <a className="button button--secondary" href={workspaceUrl}>Abrir producción <Icon name="external" /></a>
+        <Link className="button button--secondary" to={`/orders/${order.id}`}>Resumen OT</Link>
+        <Link className="button button--primary" to={`/production/orders/${order.id}`}>
+          Ver matriz <Icon name="chevron" />
+        </Link>
       </footer>
     </article>
   )

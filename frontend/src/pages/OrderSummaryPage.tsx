@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { getOrder } from '../api/orders'
-import { ApiClientError, legacyUrl } from '../api/client'
+import { ApiClientError } from '../api/client'
 import { Icon } from '../components/Icon'
-import { ErrorState, LoadingState } from '../components/PageState'
+import { ErrorState, SkeletonObjectHeader } from '../components/PageState'
 import { ProgressBar } from '../components/ProgressBar'
 import { StatusBadge } from '../components/StatusBadge'
 import type { OrderSummary } from '../types/api'
@@ -37,7 +37,11 @@ export function OrderSummaryPage() {
     return () => controller.abort()
   }, [numericId, reloadKey])
 
-  if (loading) return <LoadingState label="Cargando resumen de la OT" />
+  if (loading) return (
+    <article className="page-stack order-summary-page">
+      <SkeletonObjectHeader />
+    </article>
+  )
   if (error) return <ErrorState title={error.notFound ? 'OT no encontrada' : undefined} message={error.message}
     retry={error.notFound ? undefined : () => setReloadKey((key) => key + 1)} />
   if (!order) return null
@@ -91,11 +95,11 @@ export function OrderSummaryPage() {
               <h2>Acciones de la OT</h2>
             </div>
           </div>
-          <p>Abre el área correspondiente para continuar el trabajo de esta orden en los módulos operativos.</p>
+          <p>Navega a los módulos operativos para continuar el seguimiento y ejecución de esta orden de trabajo.</p>
           <div className="action-links">
-            {order.legacy_routes.production && <a href={legacyUrl(order.legacy_routes.production)}><Icon name="factory" /><span><strong>Producción y matriz</strong><small>Ejecución, avance y operaciones</small></span><Icon name="external" /></a>}
-            {order.legacy_routes.tracking && <a href={legacyUrl(order.legacy_routes.tracking)}><Icon name="activity" /><span><strong>Seguimiento general</strong><small>Personal, métricas y documentos</small></span><Icon name="external" /></a>}
-            {order.legacy_routes.warehouse && <a href={legacyUrl(order.legacy_routes.warehouse)}><Icon name="warehouse" /><span><strong>Almacén y suministros</strong><small>Abastecimiento de materiales para la OT</small></span><Icon name="external" /></a>}
+            <Link to={`/production/orders/${order.id}`}><Icon name="factory" /><span><strong>Producción y matriz</strong><small>Ejecución, avance de procesos y packing list</small></span><Icon name="chevron" /></Link>
+            <Link to="/production/tracking"><Icon name="activity" /><span><strong>Seguimiento general</strong><small>Supervisión transversal y alertas operativas</small></span><Icon name="chevron" /></Link>
+            <Link to="/warehouse"><Icon name="warehouse" /><span><strong>Almacén y suministros</strong><small>Abastecimiento de materiales para la OT</small></span><Icon name="chevron" /></Link>
           </div>
         </div>
       </section>

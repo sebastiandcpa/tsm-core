@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { ApiClientError, legacyUrl } from '../api/client'
 import { getProductionOrder } from '../api/production'
 import { Icon } from '../components/Icon'
-import { EmptyState, ErrorState, LoadingState } from '../components/PageState'
+import { EmptyState, ErrorState, SkeletonObjectHeader } from '../components/PageState'
 import { ProgressBar } from '../components/ProgressBar'
 import { StatusBadge } from '../components/StatusBadge'
 import type { ProductionOrderWorkspace } from '../types/api'
@@ -55,7 +55,11 @@ export function ProductionOrderPage() {
     ]),
   ), [workspace])
 
-  if (loading) return <LoadingState label="Preparando workspace de producción" />
+  if (loading) return (
+    <article className="page-stack production-order-page">
+      <SkeletonObjectHeader />
+    </article>
+  )
   if (error) return <ErrorState
     title={error.notFound ? 'Orden de producción no encontrada' : undefined}
     message={error.message}
@@ -68,7 +72,7 @@ export function ProductionOrderPage() {
     <article className="page-stack production-order-page" aria-labelledby="production-order-title">
       <header className="object-header">
         <div className="object-header__nav">
-          <Link className="back-link" to="/production"><Icon name="back" /> Volver a Cola de Producción</Link>
+          <Link className="back-link" to="/production"><Icon name="back" /> Volver a Producción</Link>
           <StatusBadge status={order.status} />
         </div>
         
@@ -103,8 +107,13 @@ export function ProductionOrderPage() {
         <div className="object-header__tabs">
           <button type="button" className="object-tab is-active">Matriz Operativa</button>
           <div className="object-header__actions">
-            {workspace.capabilities.view_tracking && <a className="button button--secondary" href={legacyUrl(workspace.legacy_routes.tracking)}>Seguimiento <Icon name="external" /></a>}
-            <a className="button button--primary" href={legacyUrl(workspace.legacy_routes.workspace)}>{workspace.capabilities.edit ? 'Editar (Legacy)' : 'Vista (Legacy)'} <Icon name="external" /></a>
+            <Link className="button button--secondary" to={`/orders/${order.id}`}><Icon name="orders" /> Resumen OT</Link>
+            <Link className="button button--secondary" to="/production/tracking"><Icon name="activity" /> Seguimiento</Link>
+            {workspace.capabilities.edit && (
+              <a className="button button--secondary" href={legacyUrl(workspace.legacy_routes.workspace)} title="Operaciones de edición en workspace de origen">
+                <Icon name="external" /> Edición avanzada
+              </a>
+            )}
           </div>
         </div>
       </header>
@@ -126,8 +135,8 @@ export function ProductionOrderPage() {
           {workspace.routes.map((route) => <div key={route.id}><strong>{route.name}</strong><span>{route.processes.map((process) => process.name).join(' → ')}</span></div>)}
         </div>}
 
-        {!selected && <EmptyState title="Esta OT todavía no tiene Packing Lists" message="La importación y creación continúan temporalmente en el workspace actual." />}
-        {selected && workspace.components.length === 0 && <EmptyState title="No hay elementos de fabricación en este Packing List" message="Los suministros permanecen en Almacén; selecciona otro lote o revisa la importación actual." />}
+        {!selected && <EmptyState title="Esta OT todavía no tiene Packing Lists" message="No se han registrado listas de empaque para esta orden." />}
+        {selected && workspace.components.length === 0 && <EmptyState title="No hay elementos de fabricación en este Packing List" message="Los suministros permanecen en Almacén; selecciona otro lote." />}
         {selected && workspace.components.length > 0 && <div className="production-matrix-scroll" tabIndex={0} aria-label="Matriz de producción con desplazamiento interno">
           <table className="production-matrix">
             <thead><tr><th>Marca</th><th>Cant.</th><th>Descripción</th><th>Perfil / material</th><th>Peso total</th><th>Ruta</th>{workspace.process_columns.map((process) => <th key={process.code}>{process.name}</th>)}<th>Avance</th></tr></thead>
