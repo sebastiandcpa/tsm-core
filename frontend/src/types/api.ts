@@ -101,3 +101,37 @@ export interface ProductionQueueSummary {
   prepared: number
   delayed: number
 }
+
+export type ProductionTrackingAttention = 'all' | 'attention' | 'delayed' | 'unprepared'
+
+export interface ProductionTrackingSummary {
+  active_orders: number
+  physical_progress: number
+  delayed_orders: number
+  prepared_orders: number
+  total_weight_kg: number
+  advanced_weight_kg: number
+}
+
+export interface ProductionTrackingProcess extends ProductionProcessSummary {
+  total_weight_kg: number
+  advanced_weight_kg: number
+}
+
+export interface ProductionTrackingAlert {
+  level: 'high' | 'medium' | 'low' | string
+  title: string
+  detail: string
+}
+
+export interface ProductionTrackingData {
+  summary: ProductionTrackingSummary
+  orders: ProductionOrderListItem[]
+  processes: ProductionTrackingProcess[]
+  alerts: ProductionTrackingAlert[]
+  meta: {
+    total_active: number
+    filtered: number
+    attention: ProductionTrackingAttention
+  }
+}

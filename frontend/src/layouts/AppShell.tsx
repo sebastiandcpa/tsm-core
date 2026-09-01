@@ -12,9 +12,10 @@ export function AppShell({ user, children }: AppShellProps) {
   const can = (permission: string) => user.permissions.includes(permission)
   const location = useLocation()
   const isProduction = location.pathname.startsWith('/production')
+  const isProductionTracking = location.pathname === '/production/tracking'
   const isOrderDetail = /^\/orders\/\d+/.test(location.pathname)
   const context = isProduction
-    ? { section: 'Producción', title: 'Ejecución' }
+    ? { section: 'Producción', title: isProductionTracking ? 'Seguimiento' : 'Ejecución' }
     : isOrderDetail
       ? { section: 'Órdenes', title: 'Resumen de OT' }
       : { section: 'Órdenes', title: 'Gestión de órdenes' }
@@ -28,8 +29,8 @@ export function AppShell({ user, children }: AppShellProps) {
             <div className="topbar-context"><span>{context.section}</span><strong>{context.title}</strong></div>
             {isProduction && (
               <nav className="topbar-segmented" aria-label="Vistas de Producción">
-                <NavLink to="/production">Ejecución</NavLink>
-                {can('production.summary.view') && <a href={legacyUrl('/produccion/seguimiento')}>Seguimiento</a>}
+                <NavLink to="/production" end>Ejecución</NavLink>
+                {can('production.summary.view') && <NavLink to="/production/tracking">Seguimiento</NavLink>}
               </nav>
             )}
             <div className="user-chip" title={user.roles.join(', ')}>
