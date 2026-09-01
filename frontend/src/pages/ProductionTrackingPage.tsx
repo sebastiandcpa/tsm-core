@@ -74,7 +74,7 @@ export function ProductionTrackingPage() {
         ))}</div>
       </section>
 
-      <div className="tracking-workspace">
+      <div className={`tracking-workspace ${data.processes.length === 0 && data.alerts.length === 0 ? 'is-single-column' : ''}`}>
         <section className="surface monitoring-panel" aria-label="Órdenes activas en seguimiento">
           <header className="production-queue__header">
             <div><p className="eyebrow">Supervisión transversal</p><h2>Órdenes activas</h2></div>
@@ -102,7 +102,7 @@ export function ProductionTrackingPage() {
           )}
         </section>
 
-        <aside className="tracking-insights" aria-label="Indicadores complementarios">
+        {(data.processes.length > 0 || data.alerts.length > 0) && <aside className="tracking-insights" aria-label="Indicadores complementarios">
           <section className="surface tracking-insight-panel">
             <header><div><p className="eyebrow">Vista consolidada</p><h2>Avance por proceso</h2></div><span>{data.processes.length}</span></header>
             {data.processes.length > 0 ? <div className="tracking-process-summary">{data.processes.map((process) => (
@@ -119,7 +119,7 @@ export function ProductionTrackingPage() {
               <article className={`is-${alert.level}`} key={`${alert.title}-${index}`}><i /><div><strong>{alert.title}</strong><span>{alert.detail}</span></div></article>
             ))}</div> : <div className="tracking-clear-state"><Icon name="activity" /><strong>Sin alertas activas</strong><span>No hay incidencias derivadas de los datos actuales.</span></div>}
           </section>
-        </aside>
+        </aside>}
       </div>
     </section>
   )

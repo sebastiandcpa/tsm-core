@@ -79,7 +79,7 @@ export function OrdersPage() {
         {!loading && !error && orders.length > 0 && (
           <div className="orders-table-wrap">
             <table className="orders-table">
-              <thead><tr><th>OT</th><th>Cliente / descripción</th><th>Estado</th><th>Fechas</th><th>Avance</th><th><span className="sr-only">Abrir</span></th></tr></thead>
+              <thead><tr><th>OT</th><th>Cliente / descripción</th><th>Estado</th><th>Fechas</th><th>Avance</th></tr></thead>
               <tbody>{orders.map((order) => (
                 <tr key={order.id}>
                   <td data-label="OT"><Link className="order-number" to={`/orders/${order.id}`}>{order.number}</Link></td>
@@ -87,7 +87,6 @@ export function OrdersPage() {
                   <td data-label="Estado"><StatusBadge status={order.status} /></td>
                   <td data-label="Fechas"><span className="date-pair"><span><small>Inicio</small>{displayDate(order.dates.start)}</span><span><small>Término</small>{displayDate(order.dates.end)}</span></span></td>
                   <td data-label="Avance"><div className="progress-pair"><ProgressBar value={order.progress.production} label="Producción" /><ProgressBar value={order.progress.warehouse} label="Almacén" /></div></td>
-                  <td className="row-action"><Link to={`/orders/${order.id}`} aria-label={`Abrir OT ${order.number}`}><Icon name="arrow" /></Link></td>
                 </tr>
               ))}</tbody>
             </table>

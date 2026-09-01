@@ -10,7 +10,7 @@
 .orders-table-wrap { width: 100%; min-height: 0; overflow: auto; }
 .orders-table { width: 100%; min-width: 1080px; border-collapse: collapse; table-layout: fixed; }
 .orders-table th { position: sticky; z-index: 2; top: 0; height: 38px; padding: 0 12px; color: var(--color-muted); background: #fbfcfc; border-bottom: 1px solid var(--color-border); font-size: 9px; font-weight: 680; letter-spacing: .025em; text-align: left; }
-.orders-table th:nth-child(1) { width: 12%; }.orders-table th:nth-child(2) { width: 29%; }.orders-table th:nth-child(3) { width: 12%; }.orders-table th:nth-child(4) { width: 18%; }.orders-table th:nth-child(5) { width: 24%; }.orders-table th:nth-child(6) { width: 5%; }
+.orders-table th:nth-child(1) { width: 13%; }.orders-table th:nth-child(2) { width: 31%; }.orders-table th:nth-child(3) { width: 13%; }.orders-table th:nth-child(4) { width: 19%; }.orders-table th:nth-child(5) { width: 24%; }
 .orders-table td { padding: 10px 12px; border-bottom: 1px solid var(--color-border); vertical-align: middle; }
 .orders-table tbody tr { transition: background .15s ease; }
 .orders-table tbody tr:hover { background: #fafcff; }

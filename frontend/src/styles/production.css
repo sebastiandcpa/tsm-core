@@ -18,27 +18,27 @@
 .production-queue__header h2 { margin: 3px 0 0; font-size: 16px; font-weight: 710; letter-spacing: -.02em; }
 .production-queue__header > span { color: var(--color-muted); font-size: 10px; font-weight: 650; }
 .production-toolbar { border-top: 1px solid var(--color-border); }
-.production-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; gap: 8px; min-height: 0; padding: 9px; overflow-y: auto; background: var(--color-surface-soft); }
-.production-card { display: grid; min-width: 0; padding: 13px; background: #fff; border: 1px solid #e2e6e9; border-radius: 11px; transition: border-color .15s ease, background .15s ease; }
+.production-grid { display: grid; grid-template-columns: 1fr; align-content: start; gap: 7px; min-height: 0; padding: 8px; overflow-y: auto; background: var(--color-surface-soft); }
+.production-card { display: grid; grid-template-columns: minmax(190px, 1.05fr) minmax(130px, .55fr) minmax(320px, 1.5fr) auto; grid-template-areas: "identity progress facts action" "description progress facts action" "alerts alerts alerts alerts" "process process process process"; align-items: center; gap: 0 16px; min-width: 0; padding: 11px 13px; background: #fff; border: 1px solid #dde4e9; border-radius: 9px; transition: border-color .15s ease, background .15s ease; }
 .production-card:hover { border-color: #cfd8e2; background: #fdfefe; }
-.production-card__header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.production-card__header { grid-area: identity; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .production-card__header > div { min-width: 0; }
 .production-card__header > div > span { display: block; margin-top: 3px; color: var(--color-text-soft); font-size: 10px; font-weight: 620; }
 .production-card__number { display: inline-flex; align-items: center; gap: 4px; color: var(--color-primary-strong); font-size: 16px; font-weight: 760; text-decoration: none; letter-spacing: -.02em; }
 .production-card__number svg { width: 15px; }
-.production-card__description { min-height: 15px; margin: 8px 0 7px; overflow: hidden; color: var(--color-text-soft); font-size: 10px; line-height: 1.4; text-overflow: ellipsis; white-space: nowrap; }
-.attention-list { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 9px; }
+.production-card__description { grid-area: description; min-height: 15px; margin: 4px 0 0; overflow: hidden; color: var(--color-text-soft); font-size: 9px; line-height: 1.4; text-overflow: ellipsis; white-space: nowrap; }
+.attention-list { grid-area: alerts; display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
 .attention-list span { padding: 3px 7px; color: var(--color-danger); background: var(--color-danger-soft); border-radius: 999px; font-size: 8px; font-weight: 680; }
-.production-card__progress { padding: 3px 0 8px; border-bottom: 1px solid var(--color-border); }
+.production-card__progress { grid-area: progress; padding: 0 14px; border-right: 1px solid var(--color-border); border-left: 1px solid var(--color-border); }
 .production-card__progress > div:first-child { display: flex; align-items: center; justify-content: space-between; margin-bottom: 7px; }
 .production-card__progress > div:first-child span { color: var(--color-muted); font-size: 9px; font-weight: 650; }
 .production-card__progress > div:first-child strong { font-size: 19px; font-weight: 720; }
 .production-card__progress .progress-cell__label { display: none; }
-.production-card__facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 8px 0; }
+.production-card__facts { grid-area: facts; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0; }
 .production-card__facts div { min-width: 0; }
 .production-card__facts dt { color: var(--color-muted); font-size: 8px; font-weight: 650; }
 .production-card__facts dd { margin: 3px 0 0; overflow: hidden; color: var(--color-text); font-size: 9px; font-weight: 660; text-overflow: ellipsis; white-space: nowrap; }
-.process-strip { display: flex; gap: 0; min-width: 0; padding: 7px 0; overflow-x: auto; border-top: 1px solid var(--color-border); border-bottom: 1px solid var(--color-border); scrollbar-width: thin; }
+.process-strip { grid-area: process; display: flex; gap: 0; min-width: 0; margin-top: 8px; padding: 7px 0 0; overflow-x: auto; border-top: 1px solid var(--color-border); scrollbar-width: thin; }
 .process-step { display: flex; align-items: center; gap: 6px; min-width: max-content; padding: 0 10px; border-right: 1px solid var(--color-border); }
 .process-step:first-child { padding-left: 0; }
 .process-step:last-child { padding-right: 0; border-right: 0; }
@@ -49,11 +49,12 @@
 .process-step strong { max-width: 84px; overflow: hidden; font-size: 8px; font-weight: 660; text-overflow: ellipsis; white-space: nowrap; }
 .process-step small { margin-top: 1px; color: var(--color-muted); font-size: 7px; }
 .process-strip--empty { color: var(--color-muted); font-size: 9px; }
-.production-card__footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; }
+.production-card__footer { grid-area: action; display: grid; align-items: center; justify-items: end; gap: 6px; margin: 0; }
 .production-card__footer > span, .production-card__footer > a:first-child { min-width: 0; overflow: hidden; color: var(--color-primary-strong); font-size: 9px; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
 .production-card__footer .button { min-height: 31px; padding: 0 10px; font-size: 9px; flex: 0 0 auto; }
 
 .tracking-workspace { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(280px, .65fr); gap: 10px; min-width: 0; min-height: 0; }
+.tracking-workspace.is-single-column { grid-template-columns: minmax(0, 1fr); }
 .monitoring-panel { display: grid; grid-template-rows: auto auto minmax(0, 1fr); min-width: 0; min-height: 0; overflow: hidden; }
 .tracking-toolbar { grid-template-columns: minmax(220px, 1fr) 190px auto; border-top: 1px solid var(--color-border); }
 .monitoring-list { display: grid; align-content: start; min-height: 0; padding: 0 14px 3px; overflow-y: auto; }
@@ -120,8 +121,9 @@
   .tracking-insights { grid-template-columns: 1fr 1fr; }
 }
 
-@media (max-width: 1050px) {
-  .production-grid { grid-template-columns: 1fr; }
+@media (max-width: 1200px) {
+  .production-card { grid-template-columns: minmax(180px, 1fr) minmax(125px, .55fr) minmax(240px, 1.2fr); grid-template-areas: "identity progress action" "description progress action" "facts facts facts" "alerts alerts alerts" "process process process"; }
+  .production-card__facts { padding-top: 8px; border-top: 1px solid var(--color-border); }
 }
 
 @media (max-width: 760px) {
@@ -138,6 +140,9 @@
   .production-queue { display: block; overflow: visible; }
   .production-grid { padding: 7px; }
   .production-card { padding: 14px; }
+  .production-card { display: grid; grid-template-columns: 1fr; grid-template-areas: "identity" "description" "alerts" "progress" "facts" "process" "action"; gap: 9px; }
+  .production-card__progress { padding: 9px 0; border: 0; border-top: 1px solid var(--color-border); border-bottom: 1px solid var(--color-border); }
+  .production-card__facts { padding: 0; border: 0; }
   .production-card__header { align-items: center; }
   .production-card__footer { align-items: stretch; flex-direction: column; }
   .production-card__footer .button { width: 100%; }
