@@ -52,6 +52,9 @@ export async function getJson<T>(path: string, signal?: AbortSignal): Promise<T>
 export function legacyUrl(path: string): string {
   const configured = (import.meta.env.VITE_LEGACY_BASE_URL || '').replace(/\/$/, '')
   if (configured) return `${configured}${path}`
-  if (import.meta.env.DEV) return `http://127.0.0.1:5000${path}`
+  if (import.meta.env.DEV) {
+    const host = window.location.hostname === 'localhost' ? 'localhost' : '127.0.0.1'
+    return `http://${host}:5000${path}`
+  }
   return path
 }
