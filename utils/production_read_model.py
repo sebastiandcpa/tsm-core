@@ -67,6 +67,14 @@ def _snapshot_rows() -> list[dict[str, Any]]:
     return snapshot['work_order_summaries']
 
 
+def _tracking_snapshot():
+    """Return the same active-production snapshot used by legacy Tracking."""
+    from controllers.mes_controller import _dashboard_context, _production_snapshot
+
+    snapshot = _production_snapshot(in_progress_only=True)
+    return snapshot, _dashboard_context(snapshot)
+
+
 def _is_completed(state) -> bool:
     return _normalized(state) in {
         'terminado', 'terminada', 'completado', 'completada',
@@ -186,3 +194,82 @@ def list_production_orders(
         summary=summary,
         statuses=statuses,
     )
+
+
+TRACKING_ATTENTION_FILTERS = {'all', 'attention', 'delayed', 'unprepared'}
+
+
+def get_production_tracking(*, search='', attention='all') -> dict[str, Any]:
+    """Build the read-only supervisor workspace from canonical production data."""
+    snapshot, operation = _tracking_snapshot()
+    today = date.today()
+    rows = sorted(
+        operation['orders'],
+        key=lambda row: (
+            row.get('end') is None,
+            row.get('end') or date.max,
+            float(row.get('progress') or 0.0),
+        ),
+    )
+    all_items = [_order_dto(row, today) for row in rows]
+
+    normalized_search = _normalized(search)
+    if normalized_search:
+        all_items = [
+            item for item in all_items
+            if normalized_search in _normalized(' '.join((
+                item['number'],
+                item['client'] or '',
+                item['description'] or '',
+            )))
+        ]
+
+    if attention == 'attention':
+        all_items = [item for item in all_items if item['attention_codes']]
+    elif attention == 'delayed':
+        all_items = [
+            item for item in all_items
+            if 'DUE_DATE_PASSED' in item['attention_codes']
+        ]
+    elif attention == 'unprepared':
+        all_items = [
+            item for item in all_items
+            if 'PACKING_LIST_MISSING' in item['attention_codes']
+        ]
+
+    kpis = operation['kpis']
+    return {
+        'summary': {
+            'active_orders': int(kpis['active_orders']),
+            'physical_progress': _percentage(kpis['physical_progress']),
+            'delayed_orders': int(kpis['delayed_orders']),
+            'prepared_orders': sum(
+                int(row.get('packing_lists') or 0) > 0
+                for row in rows
+            ),
+            'total_weight_kg': _number(kpis['total_weight_kg']),
+            'advanced_weight_kg': _number(kpis['advanced_weight_kg']),
+        },
+        'orders': all_items,
+        'processes': [
+            {
+                **_process_dto(process),
+                'total_weight_kg': _number(process.get('total_kg')),
+                'advanced_weight_kg': _number(process.get('advanced_kg')),
+            }
+            for process in snapshot['processes']
+        ],
+        'alerts': [
+            {
+                'level': str(alert.get('level') or 'low'),
+                'title': str(alert.get('title') or ''),
+                'detail': str(alert.get('detail') or ''),
+            }
+            for alert in operation['alerts']
+        ],
+        'meta': {
+            'total_active': len(rows),
+            'filtered': len(all_items),
+            'attention': attention,
+        },
+    }

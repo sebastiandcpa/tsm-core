@@ -6,7 +6,11 @@ from flask import Blueprint, current_app, jsonify, request
 from flask_login import current_user
 
 from utils.order_read_model import MAX_PAGE_SIZE, get_order_summary, list_orders
-from utils.production_read_model import list_production_orders
+from utils.production_read_model import (
+    TRACKING_ATTENTION_FILTERS,
+    get_production_tracking,
+    list_production_orders,
+)
 
 
 api_v1_bp = Blueprint('api_v1_bp', __name__, url_prefix='/api/v1')
@@ -192,3 +196,36 @@ def production_orders_collection():
         'summary': result.summary,
         'facets': {'statuses': result.statuses},
     })
+
+
+@api_v1_bp.get('/production/tracking')
+@api_permission_required('production.summary.view')
+def production_tracking_resource():
+    search = str(request.args.get('search') or '').strip()
+    if len(search) > 100:
+        return api_error(
+            'INVALID_SEARCH',
+            'La búsqueda admite hasta 100 caracteres.',
+            422,
+        )
+    attention = str(request.args.get('attention') or 'all').strip().lower()
+    if attention not in TRACKING_ATTENTION_FILTERS:
+        return api_error(
+            'INVALID_ATTENTION_FILTER',
+            'El filtro de atención solicitado no es válido.',
+            422,
+        )
+
+    try:
+        payload = get_production_tracking(
+            search=search,
+            attention=attention,
+        )
+    except Exception:
+        current_app.logger.exception('api_v1_production_tracking_failed')
+        return api_error(
+            'PRODUCTION_TRACKING_UNAVAILABLE',
+            'No se pudo cargar el seguimiento de producción.',
+            500,
+        )
+    return jsonify({'data': payload})
