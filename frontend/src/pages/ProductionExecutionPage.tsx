@@ -50,7 +50,7 @@ export function ProductionExecutionPage() {
   return (
     <section className="page-stack production-page" aria-labelledby="production-title">
       <header className="page-heading production-heading">
-        <div><p className="eyebrow">Producción</p><h1 id="production-title">Ejecución</h1>
+        <div><h1 className="sr-only" id="production-title">Ejecución de producción</h1>
           <p>Selecciona la próxima OT y continúa su fabricación en el workspace operativo.</p></div>
       </header>
 

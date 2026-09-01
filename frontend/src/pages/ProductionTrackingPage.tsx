@@ -61,7 +61,7 @@ export function ProductionTrackingPage() {
   return (
     <section className="page-stack tracking-page" aria-labelledby="tracking-title">
       <header className="page-heading production-heading">
-        <div><p className="eyebrow">Producción</p><h1 id="tracking-title">Seguimiento</h1>
+        <div><h1 className="sr-only" id="tracking-title">Seguimiento de producción</h1>
           <p>Supervisa prioridades, fechas y avance transversal de las órdenes en proceso.</p></div>
       </header>
 

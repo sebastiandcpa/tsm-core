@@ -42,7 +42,7 @@ export function OrdersPage() {
   }
 
   return (
-    <section className="page-stack" aria-labelledby="orders-title">
+    <section className="page-stack orders-page" aria-labelledby="orders-title">
       <header className="page-heading">
         <div><p className="eyebrow">Control de operaciones</p><h1 id="orders-title">Órdenes de trabajo</h1>
           <p>Consulta el estado y el avance consolidado de cada OT.</p></div>
