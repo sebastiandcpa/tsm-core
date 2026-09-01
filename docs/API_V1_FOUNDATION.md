@@ -98,7 +98,21 @@ real alerts and filter metadata. It does not expose ORM objects, legacy JSON
 blobs or invented efficiency metrics. Each order keeps its permission-protected
 legacy workspace URL `/produccion/<id>` until Production OT is migrated.
 
-The Production OT contract remains intentionally deferred.
+The complete Production OT mutation contract remains intentionally deferred.
+
+### `GET /api/v1/production/orders/<id>`
+
+Permission: `production.view`. Returns the read-only aggregate used by the
+React Production OT consultation route. The explicit DTO contains order
+identity, real dates, canonical kg-weighted summary, available Packing Lists,
+selected lot summary, actual routes, dynamic process columns, fabrication
+components and permission-gated legacy fallbacks.
+
+Optional `packing_list_id` must be a positive integer belonging to the OT.
+Invalid input returns `422`; a foreign or missing Packing List returns `404`.
+The endpoint never serializes SQLAlchemy models and never duplicates the
+progress formula. Mutations, import, personnel, messages and retrospective
+execution intentionally remain outside this read contract.
 
 ## DTO conventions
 

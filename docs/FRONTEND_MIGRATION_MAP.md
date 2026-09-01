@@ -14,7 +14,7 @@ remain operational until their replacement is accepted.
 | Packing List | LEGACY | existing Flask flow | Future Order-context vertical |
 | Production Execution | MIGRATED | `/production` + `/api/v1/production/orders` | Read-only work queue; legacy OT workspace remains authoritative |
 | Production Tracking | MIGRATED | `/production/tracking` + `/api/v1/production/tracking` | Read-only supervisor monitoring; reuses canonical production snapshot/progress service |
-| Production OT | BLOCKED BY PARITY | planned `/production/orders/:id` | NO-GO in final workspace transition; see `PRODUCTION_OT_REACT_PARITY_AUDIT.md` |
+| Production OT | MIGRATED / PARTIAL | `/production/orders/:id` + `/api/v1/production/orders/<id>` | Real read workspace and matrix; legacy remains authoritative for mutations, so cutover is NO-GO |
 | Warehouse | BLOCKED BY BACKEND | planned after V5.7/V5.8 | Current Jinja remains authoritative |
 | Reports | LATER | V5.11 reporting contract | Do not build from ad-hoc queries |
 | Notifications | LEGACY | existing Flask UI | Needs dedicated notification contract |

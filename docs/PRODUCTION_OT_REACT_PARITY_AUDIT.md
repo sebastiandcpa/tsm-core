@@ -2,27 +2,41 @@
 
 ## Decision
 
-**NO-GO for this transition.** The per-OT Production workspace remains the
-authoritative Flask/Jinja implementation at `/produccion/<id>`. Execution and
-Tracking are already safe read-only React verticals, but migrating the OT
-workspace now would either remove working capabilities or create a second
-mutation implementation. No partial React route was added.
+**NO-GO for final cutover; read parity is now PARTIAL.** The per-OT Production
+workspace remains authoritative at `/produccion/<id>`. A deliberately labelled
+React consultation route now exists at `/production/orders/:id`; it reads the
+real OT, Packing Lists, routes, canonical progress and dynamic component/process
+matrix from `GET /api/v1/production/orders/<id>`. It does not replace the legacy
+link because write parity is not complete.
 
 ## Current surface and ownership
 
 | Capability | Current owner | Contract / route | React-ready? |
 |---|---|---|---|
-| Open Production OT | Flask/Jinja | `GET /produccion/<id>` | No: permission-aware redirect is coupled to the legacy route |
+| Open Production OT | React read view + Flask editor | `GET /api/v1/production/orders/<id>` / `GET /produccion/<id>` | Partial: real aggregate read, legacy mutations |
 | Scheduled end date | Flask controller | `PUT /api/produccion/ot/<id>/fecha-termino` | No: legacy payload and concurrency response |
 | Packing List lifecycle | Flask controller | list/create/update/period/reorder/archive under `/api/produccion/packing_lists` | No versioned DTO set |
 | Excel import and replacement | Flask + browser state | `POST /api/produccion/importar` | No: large validation and confirmation workflow |
 | Routes and process configuration | Flask services/controllers | `/api/produccion/rutas`, `/api/produccion/ot/<id>/configuracion-procesos` | Partial reads only; mutations are not `/api/v1` |
-| Component matrix | Flask + `produccion.js` | `/api/produccion/componentes/<pl_id>`, `/api/produccion/actualizar_celda` | No: row state, optimistic guards and legacy response shapes |
+| Component matrix | React read view + Flask editor | versioned aggregate read / `/api/produccion/actualizar_celda` | Read parity: dynamic real process columns; mutations remain legacy |
 | Element detail and real dates | Flask + `produccion.js` | component execution/read and cell mutation endpoints | No versioned aggregate contract |
 | Personnel directory and assignment | Flask + Production V5 services | `/api/produccion/personal` plus execution payloads | Domain service exists, React contract does not |
 | Retrospective execution | `ProductionExecutionService` | `PUT /api/produccion/avances/<id>/ejecucion-retrospectiva` | Service is reusable; React mutation/CSRF/idempotency contract is absent |
 | Messages | Flask/Jinja | `/api/mensajes/*` | No `/api/v1` contract |
-| Read-only progress | Canonical progress/read models | `/api/v1/production/orders`, `/api/v1/production/tracking` | Yes; already used by React |
+| Read-only progress | Canonical progress/read models | `/api/v1/production/orders`, `/api/v1/production/tracking` | Yes; reused by the OT aggregate |
+
+## Implemented read slice
+
+- Explicit presentation DTO; no ORM serialization or legacy JSON exposure.
+- Real OT header, planned dates, selected site and canonical kg-weighted progress.
+- Packing List selector validated against the requested OT.
+- Route and process columns derived from normalized progress/route data, with
+  the existing per-OT process configuration used only as the V4 fallback.
+- Fabrication-only matrix. Supply rows continue to belong to Warehouse.
+- Real `null`/empty states; no invented route, dates, personnel or metrics.
+- Explicit links back to Tracking, Reports (permission gated) and the complete
+  legacy editor.
+- Responsive shell and an internal matrix scroll container.
 
 ## Parity blockers
 
@@ -32,8 +46,9 @@ mutation implementation. No partial React route was added.
    optimistic version checks.
 2. Most write routes predate `/api/v1`. React must not consume their arbitrary
    internal shapes as its permanent contract or duplicate their validation.
-3. Full parity requires read DTOs for the OT aggregate, Packing List revisions,
-   component/process rows, route versions, personnel assignments and messages.
+3. The aggregate, selected Packing List, component/process rows and routes now
+   have a stable read DTO. Packing List revision history, personnel assignments
+   and messages still need versioned contracts.
 4. Full parity also requires explicit mutation contracts for PL lifecycle,
    import, cell edits, process configuration, real dates, personnel and
    retrospective execution, including CSRF, permission, conflict and
@@ -46,18 +61,34 @@ mutation implementation. No partial React route was added.
 
 ## Required next vertical
 
-Before authorizing `/production/orders/:id`, define and test a versioned
-Production OT API in this order:
+Before authorizing final cutover of `/production/orders/:id`, complete the
+versioned Production OT API in this order:
 
-1. read-only OT workspace aggregate and Packing List revision DTOs;
-2. component matrix pagination/virtualization and process-column contract;
-3. mutation envelope with CSRF, expected version, error codes and idempotency;
+1. Packing List revision DTOs and safe pagination/virtualization for large OTs;
+2. mutation envelope with CSRF, expected version, error codes and idempotency;
 4. Packing List/import workflow;
 5. component/process editing and personnel assignment;
 6. retrospective execution and messages;
 7. side-by-side parity tests for editor, viewer and admin;
 8. browser acceptance against the same real OT before switching links.
 
-Until all rows in the matrix are covered, React Execution, React Tracking and
-React Order Summary continue linking to the legacy OT workspace. This preserves
-all current functionality and keeps the HTTP/JSON boundary clean.
+React Execution exposes the new route only as **Vista React de consulta** and
+retains **Abrir producción** as the authoritative legacy action. No normal-link
+cutover or Jinja deletion occurs until the remaining parity gate is green.
+
+## Parity gate
+
+| Gate | Result |
+|---|---|
+| PRODUCTION_OT_READ_PARITY | PASS |
+| PACKING_LIST_PARITY | PARTIAL — selection/read only |
+| ROUTE_PARITY | PASS — actual route/configuration data |
+| MATRIX_PARITY | PASS — read-only matrix |
+| MATRIX_MUTATION_PARITY | BLOCKED — versioned mutation contract absent |
+| PERSONNEL_PARITY | BLOCKED — versioned contract absent |
+| RETROSPECTIVE_EXECUTION_PARITY | BLOCKED — React mutation contract absent |
+| MESSAGING_ACCESS_PARITY | PARTIAL — legacy workspace fallback |
+| REPORT_ACCESS_PARITY | PASS — permission-aware legacy fallback |
+| PERMISSION_PARITY | PASS for read; legacy retains edit authorization |
+| RESPONSIVE_PARITY | Pending browser acceptance |
+| PRODUCTION_OT_CUTOVER | NO_GO |
