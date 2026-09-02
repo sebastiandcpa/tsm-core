@@ -1,4 +1,4 @@
-﻿from functools import wraps
+from functools import wraps
 from flask import abort, flash, redirect, url_for
 from flask_login import current_user
 
@@ -14,7 +14,7 @@ def roles_required(*roles):
         @wraps(fn)
         def decorated_view(*args, **kwargs):
             if not current_user.is_authenticated:
-                return redirect(url_for('login_bp.login'))
+                abort(401)
             _ensure_authorization_schema()
             has_role = getattr(current_user, 'has_role', None)
             is_allowed = (
@@ -35,7 +35,7 @@ def permission_required(permission):
         @wraps(fn)
         def decorated_view(*args, **kwargs):
             if not current_user.is_authenticated:
-                return redirect(url_for('login_bp.login'))
+                abort(401)
             _ensure_authorization_schema()
             has_permission = getattr(current_user, 'has_permission', None)
             if not callable(has_permission) or not has_permission(permission):

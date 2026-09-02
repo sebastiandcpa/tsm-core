@@ -219,7 +219,7 @@ if is_production and app.config['RATELIMIT_STORAGE_URI'] == 'memory://':
 
 login_manager = LoginManager()
 login_manager.init_app(app)
-login_manager.login_view = 'login_bp.login'
+    # login_view is not used since unauthorized_handler handles redirects/401
 login_manager.login_message = "Por favor, inicia sesión para acceder a TSM Core."
 login_manager.login_message_category = "error"
 
@@ -242,7 +242,7 @@ def unauthorized():
             'error': message,
             'code': 'authentication_required',
         }), 401
-    return redirect(url_for('login_bp.login', next=request.url))
+    return redirect('/login')
 
 # --- AÑADIDO: Importamos los modelos DESPUÉS de inicializar la app ---
 from models.usuario import Usuario
@@ -265,12 +265,9 @@ from controllers.documentos_seguimiento_controller import documentos_seguimiento
 from controllers.mes_controller import mes_bp
 from controllers.api_v1_controller import api_v1_bp
 
-app.register_blueprint(login_bp)
 app.register_blueprint(gestion_ot_bp)
 app.register_blueprint(reporte_bp)
-app.register_blueprint(perfil_bp)
 app.register_blueprint(produccion_bp)
-app.register_blueprint(admin_bp)
 app.register_blueprint(documentos_seguimiento_bp)
 app.register_blueprint(mes_bp)
 app.register_blueprint(api_v1_bp)
