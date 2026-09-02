@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { ApiClientError, legacyUrl } from '../api/client'
+import { ApiClientError } from '../api/client'
 import { getProductionOrder } from '../api/production'
 import { Icon } from '../components/Icon'
 import { EmptyState, ErrorState, SkeletonObjectHeader } from '../components/PageState'
@@ -109,11 +109,6 @@ export function ProductionOrderPage() {
           <div className="object-header__actions">
             <Link className="button button--secondary" to={`/orders/${order.id}`}><Icon name="orders" /> Resumen OT</Link>
             <Link className="button button--secondary" to="/production/tracking"><Icon name="activity" /> Seguimiento</Link>
-            {workspace.capabilities.edit && (
-              <a className="button button--secondary" href={legacyUrl(workspace.legacy_routes.workspace)} title="Operaciones de edición en workspace de origen">
-                <Icon name="external" /> Edición avanzada
-              </a>
-            )}
           </div>
         </div>
       </header>

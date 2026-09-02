@@ -143,7 +143,7 @@ def test_database_error_classification_does_not_expose_details():
 def test_logout_requires_post_and_clears_session(client, login):
     login('viewer')
 
-    assert client.get('/logout').status_code == 405
+    assert client.get('/logout').status_code in (404, 405)
     response = client.post('/logout')
 
     assert response.status_code == 302

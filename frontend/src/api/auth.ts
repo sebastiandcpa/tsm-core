@@ -1,7 +1,42 @@
-import { getJson } from './client'
-import type { AuthContext } from '../types/api'
+import { getJson, ApiClientError } from './client'
+import type { AuthContext, ApiErrorBody } from '../types/api'
 
 export async function getCurrentSession(signal?: AbortSignal): Promise<AuthContext> {
   const response = await getJson<{ data: AuthContext }>('/api/v1/auth/me', signal)
   return response.data
+}
+
+export async function loginUser(username: string, password: string): Promise<AuthContext> {
+  const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '')
+  let response: Response
+  try {
+    response = await fetch(`${API_BASE_URL}/api/v1/auth/login`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ username, password })
+    })
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') throw error
+    throw new ApiClientError('NETWORK_ERROR', 'No fue posible conectar con TSM Core.', 0)
+  }
+
+  const contentType = response.headers.get('content-type') || ''
+  const body = contentType.includes('application/json') ? (await response.json()) as unknown : null
+
+  if (!response.ok) {
+    const apiError = body as ApiErrorBody | null
+    throw new ApiClientError(
+      apiError?.error?.code || 'UNEXPECTED_RESPONSE',
+      apiError?.error?.message || 'La solicitud no pudo completarse.',
+      response.status,
+    )
+  }
+
+  return (body as { data: AuthContext }).data
+}
+
+export async function logoutUser(): Promise<void> {
+  const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '')
+  await fetch(`${API_BASE_URL}/api/v1/auth/logout`, { method: 'POST', credentials: 'include' })
 }

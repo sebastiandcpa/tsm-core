@@ -274,6 +274,7 @@ app.register_blueprint(admin_bp)
 app.register_blueprint(documentos_seguimiento_bp)
 app.register_blueprint(mes_bp)
 app.register_blueprint(api_v1_bp)
+csrf.exempt(api_v1_bp)
 
 
 def _database_unavailable_reason():
@@ -362,9 +363,54 @@ def set_security_headers(response):
         )
     return response
 
+
+# ---------------------------------------------------------------------------
+# SPA: serve React build for all non-API, non-static routes
+# ---------------------------------------------------------------------------
+
+_REACT_DIST = PROJECT_ROOT / 'frontend' / 'dist'
+_REACT_INDEX = _REACT_DIST / 'index.html'
+
+# Also serve the React build assets via WhiteNoise when the build exists.
+if _REACT_DIST.is_dir():
+    app.wsgi_app = WhiteNoise(
+        app.wsgi_app,
+        root=str(_REACT_DIST),
+        prefix='/',
+    )
+
+
+def _is_spa_route(path: str) -> bool:
+    """Return True when the path should be handled by React Router."""
+    # Never intercept API, static assets, health endpoints, legacy data endpoints, or explicit legacy login routes.
+    if path.startswith(('api/', 'static/', 'health', 'reporte/')) or path == 'logout':
+        return False
+    # If there's a built React index, serve it for all other routes.
+    return _REACT_INDEX.is_file()
+
+
 @app.route('/')
 def index():
-    return redirect(url_for('mes_bp.dashboard'))
+    if _REACT_INDEX.is_file():
+        from flask import send_file
+        return send_file(_REACT_INDEX, mimetype='text/html')
+    
+    return (
+        "El frontend React no está construido. "
+        "Ejecuta 'npm run build' en la carpeta frontend.",
+        500
+    )
+
+
+@app.route('/<path:path>')
+def spa_fallback(path):
+    if _is_spa_route(path):
+        from flask import send_file
+        return send_file(_REACT_INDEX, mimetype='text/html')
+    # Let other registered routes handle the request
+    from flask import abort
+    abort(404)
+
 
 if __name__ == '__main__':
     modo_debug = os.environ.get('FLASK_DEBUG', 'False') == 'True'

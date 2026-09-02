@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
 import { getCurrentSession } from './api/auth'
-import { ApiClientError, legacyUrl } from './api/client'
+import { ApiClientError } from './api/client'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { ErrorState, LoadingState } from './components/PageState'
 import { AppShell } from './layouts/AppShell'
 import { AppRoutes } from './routes/AppRoutes'
 import type { AuthContext } from './types/api'
+import { LoginPage } from './pages/LoginPage'
 
 export default function App() {
   const [auth, setAuth] = useState<AuthContext | null>(null)
@@ -23,7 +24,7 @@ export default function App() {
   if (error) return <div className="standalone-state"><ErrorState message={error} retry={() => setReloadKey((key) => key + 1)} /></div>
   if (!auth) return <div className="standalone-state"><LoadingState label="Validando sesión" /></div>
   if (!auth.authenticated || !auth.user) return (
-    <div className="standalone-state"><div className="auth-card"><span className="brand__mark">TSM</span><p className="eyebrow">Sesión requerida</p><h1>Continúa en TSM Core</h1><p>Inicia sesión para acceder al workspace de órdenes y producción.</p><a className="button button--primary" href={legacyUrl('/')}>Iniciar sesión</a></div></div>
+    <LoginPage onLoginSuccess={() => window.location.reload()} />
   )
   return <AppShell user={auth.user}><ErrorBoundary><AppRoutes /></ErrorBoundary></AppShell>
 }

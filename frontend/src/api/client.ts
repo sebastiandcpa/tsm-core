@@ -58,3 +58,75 @@ export function legacyUrl(path: string): string {
   }
   return path
 }
+
+export async function postJson<T>(path: string, payload: unknown, signal?: AbortSignal): Promise<T> {
+  let response: Response
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      signal,
+    })
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') throw error
+    throw new ApiClientError(
+      'NETWORK_ERROR',
+      'No fue posible conectar con TSM Core.',
+      0,
+    )
+  }
+
+  const contentType = response.headers.get('content-type') || ''
+  const body = contentType.includes('application/json')
+    ? (await response.json()) as unknown
+    : null
+
+  if (!response.ok) {
+    const apiError = body as ApiErrorBody | null
+    throw new ApiClientError(
+      apiError?.error?.code || 'UNEXPECTED_RESPONSE',
+      apiError?.error?.message || 'La solicitud no pudo completarse.',
+      response.status,
+    )
+  }
+
+  return body as T
+}
+
+export async function putJson<T>(path: string, payload: unknown, signal?: AbortSignal): Promise<T> {
+  let response: Response
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, {
+      method: 'PUT',
+      credentials: 'include',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      signal,
+    })
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') throw error
+    throw new ApiClientError(
+      'NETWORK_ERROR',
+      'No fue posible conectar con TSM Core.',
+      0,
+    )
+  }
+
+  const contentType = response.headers.get('content-type') || ''
+  const body = contentType.includes('application/json')
+    ? (await response.json()) as unknown
+    : null
+
+  if (!response.ok) {
+    const apiError = body as ApiErrorBody | null
+    throw new ApiClientError(
+      apiError?.error?.code || 'UNEXPECTED_RESPONSE',
+      apiError?.error?.message || 'La solicitud no pudo completarse.',
+      response.status,
+    )
+  }
+
+  return body as T
+}

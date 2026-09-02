@@ -1,0 +1,419 @@
+TSM CORE
+MIGRACIÓN TOTAL HTML/JINJA → REACT
+Paridad visual 1:1 · Cutover definitivo · Un solo frontend visible
+
+MISIÓN: portar el TSM Core legacy a React manteniendo la misma apariencia, la misma lógica de negocio y los mismos datos críticos. No es un rediseño. Es una migración de framework con paridad visual y funcional controlada.
+
+Documento maestro para Claude Opus 4.6 en Antigravity
+
+1. Respuesta corta: ¿solo cambia el framework?
+Desde el punto de vista del usuario, sí. El objetivo es que una vista legacy (HTML/Jinja) y su nueva vista React se vean y se comporten prácticamente igual. La interfaz, jerarquía, colores, iconos, tablas, filtros y flujos deben conservarse.
+Técnicamente, no es literalmente solo cambiar la extensión del archivo. Jinja renderiza HTML en el servidor; React renderiza componentes en el navegador. Por eso hay que trasladar la forma en que llegan los datos, los eventos, formularios, rutas, estados de carga y autenticación. Pero esos cambios son internos: no justifican inventar otro diseño.
+Legacy actual
+React final
+Regla de paridad
+Jinja/HTML renderizado por Flask
+TSX/React
+Mismo layout y jerarquía visual
+Variables inyectadas al template
+API /api/v1 + estado React
+Mismos datos reales
+JS DOM/handlers
+Eventos/hooks React
+Mismo comportamiento observable
+Rutas Flask de página
+React Router + SPA fallback
+Misma intención de navegación
+CSS legacy
+CSS React scoped/tokens
+Misma apariencia primero; optimizar después
+Form POST tradicional
+Mutación API
+Mismas validaciones/reglas
+Login HTML
+Login React + sesión Flask
+Mismos usuarios y permisos
+
+PRINCIPIO DE ESTA MIGRACIÓN: PARITY FIRST, IMPROVEMENT LATER. Primero React debe parecerse al TSM legacy que ya funciona. Las mejoras visuales se hacen después, de forma incremental y aprobada.
+
+2. Objetivo final de arquitectura
+React será el único frontend visible del producto.
+Flask continuará como backend, API y servidor de la aplicación compilada.
+No habrá navegación normal hacia páginas Jinja antiguas.
+Se eliminarán definitivamente los templates Jinja/HTML legacy una vez validada la paridad.
+Se conservará `frontend/index.html`, porque es el shell técnico requerido por Vite/React; no es una vista legacy.
+El usuario podrá ejecutar TSM Core con un único comando/terminal en el modo normal.
+Catálogo OT, usuarios, autenticación y lógica de negocio deben conservarse.
+No se modificarán Neon, Azure ni el esquema de base de datos para completar esta migración.
+NAVEGADOR   |   vhttp://localhost:5000   |   +--> React SPA (frontend/dist)   |   +--> /api/v1/*  --> Flask --> servicios/modelos --> PostgreSQLJinja visible: 0Vite :5173 necesario para uso normal: NO
+
+3. Fuente de verdad visual
+La fuente de verdad NO es el React experimental actual. Para cada vista se debe abrir primero su equivalente legacy y estudiar sus HTML/CSS/JS. La nueva página React debe reproducirlo con la mayor fidelidad razonable.
+Primera prioridad: render real del legacy y sus archivos `templates/` + `static/css/` + `static/js/`.
+Segunda prioridad: las capturas clásicas incluidas en este documento.
+Tercera prioridad: documentación funcional del repositorio.
+Cuarta prioridad: React existente solo para reutilizar API, routing, tipos y lógica; NO como fuente visual si contradice al legacy.
+3.1 Captura clásica - Órdenes / Catálogo OT
+
+Referencia aprobada: tabla amplia, top navigation, densidad operacional, estados y controles compactos.
+3.2 Captura clásica - Dashboard operativo
+
+Referencia legacy: dashboard operacional con top navigation, paneles sobrios y lectura rápida.
+3.3 Captura clásica - Production OT
+
+Referencia prioritaria: cabecera OT, acciones, tabs, reglas de flujo, Packing Lists, procesos, pesos, toolbar y matriz.
+4. Estado técnico que debe preservarse
+Backend Flask existente y su lógica de negocio.
+PostgreSQL + SQLAlchemy/Alembic existentes.
+React + TypeScript + Vite ya incorporados.
+Blueprint/API `/api/v1` ya existente.
+Flask-Login y semántica de sesión actual.
+Catálogo OT y todos sus IDs/relaciones/datos reales.
+Usuarios, roles/permisos y autenticación.
+Read models de Producción y cálculos canónicos de avance.
+Rutas/procesos/versionado y reglas retrospectivas ya implementadas.
+Baseline de pruebas conocido: 186 passed, 1 skipped en el punto estable 0bc0343.
+Cambio local histórico de `.env.example`: no descartarlo ni incluirlo accidentalmente.
+DATOS CRÍTICOS: Catalogo OT + Usuarios. Aunque otros datos históricos no sean prioritarios para el usuario, esta fase NO autoriza una limpieza destructiva de base de datos. La migración elimina frontend legacy, no registros ni tablas operativas.
+
+5. Base Git y protección antes del cambio
+La migración debe comenzar desde el último punto estable confirmado antes de los experimentos visuales masivos.
+cd C:\Users\Usuario\Desktop\tsm-core-repogit statusgit branch --show-currentgit log -1 --oneline# Base requeridagit switch refactor/ui-vantus-rescuegit rev-parse --short HEAD# Debe ser: 0bc0343# Respaldo inmutable de trabajogit branch backup/pre-full-react-cutover-0bc0343# Rama de migración totalgit switch -c refactor/full-react-legacy-parity-cutover
+
+Si `HEAD` no es `0bc0343`, detenerse y reportar antes de cambiar código.
+No usar `git reset --hard` para resolver conflictos de trabajo del usuario.
+No borrar ramas de experimentos anteriores.
+No force-push.
+Commits técnicos sin menciones a IA, Antigravity, Claude o bots.
+6. Alcance: inventario completo antes de migrar
+Antes de escribir componentes, Antigravity debe inventariar TODAS las vistas legacy del runtime. No basta con migrar las páginas conocidas de memoria.
+rg -n "render_template|templates/|\.html" app.py controllers utilsrg -n "url_for\(|fetch\(|XMLHttpRequest|window\.location|location\.href" templates staticfind templates -type ffind static/css -type ffind static/js -type f
+
+Crear `docs/FRONTEND_LEGACY_TO_REACT_MIGRATION_MATRIX.md` antes de borrar nada.
+Cada template debe quedar clasificado como MIGRAR o RETIRAR.
+Cada ruta Flask que renderiza HTML debe tener destino React o una decisión explícita de retiro.
+Cada JS legacy debe mapearse a un componente/hook/cliente API o eliminarse por obsolescencia.
+Cada stylesheet legacy debe mapearse a estilos React o marcarse para eliminación.
+Cada imagen/icono usado por legacy debe migrarse a `frontend/src/assets` o `frontend/public` si React todavía lo necesita.
+7. Matriz de migración funcional esperada
+Área legacy
+Destino React
+Regla
+Login / sesión
+/login
+Misma cuenta, sesión Flask, permisos; sin JWT nuevo
+Dashboard MES
+/dashboard
+Paridad visual legacy; datos reales existentes
+Catálogo OT
+/orders
+Prioridad máxima; datos OT intactos
+Detalle / Resumen OT
+/orders/:id
+Mismo contexto de OT
+Producción - cola
+/production
+Portar visual y flujo, no reinventar
+Producción - seguimiento
+/production/tracking
+Portar monitor y alertas reales
+Producción OT
+/production/orders/:id
+Paridad visual prioritaria con workspace legacy
+Almacén
+/warehouse
+Migrar la vista existente si se usa; no inventar WMS
+Reportes
+/reports
+Migrar solo capacidades existentes
+Perfil / cuenta
+/profile o menú de usuario
+Migrar si forma parte del runtime
+RRHH/Ficha personal
+RETIRAR del producto visible
+No migrar salvo requisito posterior
+Resto de templates
+Inventario obligatorio
+MIGRAR o RETIRAR de forma explícita
+
+8. Regla de diseño: migración 1:1, NO rediseño
+PROHIBIDO convertir la migración en una propuesta de diseño nueva. Si el legacy muestra una tabla, React recibe una tabla equivalente. Si el legacy usa top navigation, React usa top navigation. Si Producción usa tabs, Packing List lateral, métricas y matriz, React conserva esa organización.
+
+No VANTUS como arquitectura principal.
+No sidebar permanente nuevo si el legacy usa top navigation.
+No cuatro KPI cards genéricas por costumbre.
+No mega-cards envolviendo módulos completos.
+No iconos gigantes.
+No reglas globales peligrosas `svg {}`, `img {}`, `button {}` sin scope.
+No fake data, fake charts o fake KPIs.
+No cambiar tipografía, densidad o jerarquía solo por 'modernizar'.
+Las mejoras visuales posteriores se hacen en una fase separada, una pantalla por vez.
+9. Portado del sistema visual clásico
+Antigravity debe extraer los valores y patrones reales del CSS legacy y construir un design system React que reproduzca esa apariencia.
+Legacy a estudiar
+React destino
+Qué portar
+`static/css/base.css`
+`frontend/src/styles/classic-shell.css` / tokens
+Top nav, tipografía, colores, usuario, responsive
+`static/css/operations.css`
+shared operational styles
+Surfaces, tablas, toolbars, badges, spacing
+`static/css/catalogo.css`
+`orders.css`
+Catálogo OT, filtros, filas, progreso, estado
+`static/css/produccion.css`
+`production*.css`
+Workspace OT, procesos, matrices, acciones, iconografía
+otros CSS identificados
+estilo React equivalente
+Solo si una vista migrada los necesita
+`static/icons` / assets
+`frontend/public` o `src/assets`
+Mover solo recursos aún usados
+
+Portar valores de color/radius/padding/tamaños con fidelidad; no inferir un tema nuevo.
+Consolidar tokens compartidos solo cuando dos o más vistas legacy realmente comparten el patrón.
+Scopear estilos para evitar que una pantalla deforme iconos o controles de otra.
+Mantener UTF-8 en todos los archivos.
+10. Migración de datos: Jinja → API → React
+Para cada template, identificar qué variables recibe desde Flask y cómo se obtienen. React debe recibir la misma información mediante `/api/v1` o un endpoint de migración mínimo que reutilice la lógica existente.
+Extraer el contrato de datos actual del controller/template.
+Buscar si `/api/v1` ya expone esos datos.
+Si existe, reutilizarlo.
+Si falta un campo, extender el DTO/read model sin exponer ORM directamente.
+Si falta una mutación, crear un endpoint API que llame a la misma lógica/servicio existente.
+No duplicar fórmulas de avance ni reglas de negocio en React.
+No trasladar reglas críticas al navegador.
+AUTORIZACIÓN BACKEND LIMITADA: se pueden agregar endpoints/adaptadores `/api/v1` estrictamente necesarios para sustituir un POST/GET de una vista Jinja. No se autoriza cambiar reglas de negocio, modelos de dominio ni esquema de BD.
+
+11. Autenticación React completa
+Para poder borrar los HTML legacy y abrir el sistema con un solo frontend, el login también debe migrar a React.
+Crear `/login` React con la apariencia legacy correspondiente.
+Mantener Flask-Login / cookie de sesión; NO introducir JWT.
+Reutilizar validación actual de usuario/contraseña.
+Exponer endpoint de login/logout API solo si todavía no existe.
+`GET /api/v1/auth/me` sigue siendo la autoridad para sesión actual.
+Errores de login deben mostrarse en React, sin renderizar template Flask.
+Logout debe invalidar sesión Flask y volver a `/login` React.
+12. Orders / Catálogo OT - prioridad máxima
+Portar la vista clásica lo más fielmente posible antes de mejorarla.
+Top navigation horizontal y misma jerarquía de módulo.
+Conservar filtros, búsqueda, ordenamiento y paginación realmente funcionales.
+OT debe seguir siendo el acceso principal.
+Mantener columnas y densidad del catálogo que ya funcionaban.
+Mantener estados, barras de progreso y acciones existentes si siguen siendo útiles.
+No perder los 204/124 registros por un filtro o DTO mal migrado.
+Pruebas deben verificar IDs, número OT, cliente, descripción, fechas y estados.
+
+Acceptance reference de Orders: el React final debe reproducir este lenguaje antes de cualquier refinamiento posterior.
+13. Dashboard - portar, no reinventar
+Reproducir estructura, densidad, paneles, tablas y alertas existentes.
+Reutilizar únicamente métricas reales del legacy/read models.
+No inventar OEE, tendencias o indicadores.
+No sustituir el dashboard existente por un placeholder.
+Los enlaces internos deben ir a rutas React.
+
+Acceptance reference del Dashboard legacy.
+14. Producción - prioridad visual y funcional
+Esta es la pantalla con mayor valor visual del legacy y debe portarse con especial fidelidad. No debe convertirse en una tabla administrativa genérica ni en un rediseño externo.
+Cabecera de OT, cliente, descripción, fechas y acciones.
+Tabs contextuales: Resumen / Producción / Almacén / Seguimiento cuando correspondan.
+Packing Lists / Sites como estructura contextual.
+Reglas de flujo y procesos reales.
+Pesos y avance físico.
+Alertas/validaciones.
+Toolbar con búsqueda, faltantes y acciones.
+Matriz de producción de alta densidad con scroll horizontal local.
+Iconos, colores semánticos y jerarquía del legacy como fuente de verdad.
+
+Acceptance reference prioritaria para Production OT.
+15. Otras vistas legacy
+No se debe asumir que solo existen Dashboard, Órdenes y Producción. El inventario decide el alcance total.
+Toda vista que el usuario realmente pueda abrir debe terminar en React o retirarse explícitamente.
+Si un módulo no se usará (por ejemplo RRHH), retirar su navegación y ruta visible en vez de mantener una pantalla legacy.
+Si una vista contiene una utilidad todavía necesaria, migrarla antes de borrar su template.
+No dejar botones 'Abrir sistema actual', 'Vista legacy' o enlaces a :5000.
+16. Runtime final: una sola terminal
+Eliminar HTML legacy no es lo que elimina la segunda terminal. La segunda terminal existe porque Vite dev server y Flask son procesos diferentes. Para cumplir el objetivo del usuario se debe hacer que Flask sirva el build React.
+Configurar `npm run build` para producir `frontend/dist`.
+Configurar Flask para servir los assets de `frontend/dist`.
+Crear un SPA fallback: cualquier ruta no `/api/*` devuelve `frontend/dist/index.html`.
+Asegurar que rutas directas como `/orders` y `/production/orders/211` funcionen al refrescar.
+El uso normal debe requerir solamente `python app.py` y abrir `http://localhost:5000`.
+Opcional: crear un único script de desarrollo que lance Flask + Vite desde una sola consola cuando se necesite HMR.
+# Uso normal finalcd C:\Users\Usuario\Desktop\tsm-core-repo.\.venv\Scripts\python.exe app.py# Navegadorhttp://localhost:5000
+
+FINAL_RUNTIME_ONE_TERMINAL=PASS significa que el usuario NO necesita abrir manualmente :5000 y :5173. Vite puede seguir existiendo como herramienta de desarrollo, pero no como requisito de uso normal.
+
+17. Cutover de routing
+`/` debe servir/dirigir al SPA React.
+Las rutas legacy públicas deben eliminarse o redirigirse internamente a su equivalente React sin renderizar Jinja.
+React Router controla las vistas.
+Flask conserva `/api/v1/*` y endpoints técnicos.
+El SPA fallback nunca debe interceptar `/api/*`, `/static` necesario o errores de API.
+No deben quedar `window.location` hacia legacy ni links absolutos a `localhost:5173`.
+18. Borrado definitivo del legacy - gate obligatorio
+El usuario autoriza borrar definitivamente el frontend legacy, pero SOLO después de que el portado complete los gates de paridad.
+Migración de todas las vistas MIGRAR completada.
+Vistas RETIRAR documentadas.
+Browser QA de todas las rutas React.
+Login/logout React funcionando.
+Direct URL refresh funcionando desde Flask.
+Typecheck/build/tests en verde.
+Copia de seguridad Git creada.
+Solo entonces borrar templates Jinja/HTML legacy.
+# El objetivo final es que no haya runtime Jinja:rg -n "render_template|templates/|\.html" app.py controllers utils# El directorio templates/ legacy debe quedar eliminado si no contiene nada no-UI.# frontend/index.html SE CONSERVA (Vite lo requiere).
+
+Eliminar `templates/` legacy cuando ya no sea referenciado.
+Eliminar `static/css/*.css` legacy que React ya haya portado y no use Flask.
+Eliminar `static/js/*.js` legacy que ya no tenga consumidores.
+Mover/retener imágenes/iconos que React todavía utilice antes de borrar carpetas.
+Eliminar imports de `render_template` y page controllers que ya no sean necesarios.
+Actualizar tests que esperaban HTML legacy.
+No borrar modelos, migraciones o servicios de negocio por el solo hecho de borrar sus vistas.
+19. Validación de paridad por vista
+Check
+Qué validar
+Visual
+Comparación lado a lado legacy vs React a 1440 px
+Contenido
+Mismos datos principales, estados y etiquetas
+Acciones
+Clicks equivalentes; ninguna salida a Jinja
+Formularios
+Validaciones y mensajes equivalentes
+Responsive
+1024 y 390 sin scroll horizontal global
+Carga
+Skeleton discreto; no panel vacío gigante
+Error
+404/403/error de API dentro de React
+Auth
+Sesión y permisos equivalentes
+Direct URL
+Refresh de ruta React desde Flask funciona
+
+20. Pruebas y comandos de aceptación
+# Backend.\.venv\Scripts\python.exe -m pytest -q.\.venv\Scripts\python.exe -m compileall -q app.py controllers models utils migrations# Frontendcd frontendnpm run typechecknpm run buildnpm auditcd ..# Auditoría legacyrg -n "render_template|legacyUrl|window\.location|localhost:5173|127\.0\.0\.1:5000" app.py controllers frontend/src
+
+Baseline inicial esperado desde 0bc0343: 186 passed, 1 skipped.
+No declarar PASS si build pasa pero una vista difiere claramente del legacy.
+No declarar eliminación completa si todavía existe una ruta visible que renderiza Jinja.
+Inspeccionar consola del navegador: 0 errores en rutas principales.
+Verificar que Catálogo OT sigue retornando todos los registros esperados.
+21. Criterios HARD de aceptación
+REACT_VISIBLE_PRODUCT=100%
+LEGACY_JINJA_VISIBLE_UI=0
+LEGACY_TEMPLATES_DELETED=PASS
+FRONTEND_INDEX_HTML_PRESERVED=PASS
+CLASSIC_TSM_VISUAL_PARITY=PASS
+CATALOGO_OT_PRESERVED=PASS
+USERS_PRESERVED=PASS
+AUTH_SESSION_PRESERVED=PASS
+BUSINESS_LOGIC_PRESERVED=PASS
+PRODUCTION_FORMULAS_DUPLICATED=0
+FAKE_DATA_CREATED=0
+FAKE_METRICS_CREATED=0
+RRHH_VISIBLE_MODULE=0
+GLOBAL_LEGACY_LINKS=0
+ONE_TERMINAL_NORMAL_RUNTIME=PASS
+DIRECT_REACT_ROUTE_REFRESH=PASS
+GLOBAL_HORIZONTAL_SCROLL_1440=0
+GLOBAL_HORIZONTAL_SCROLL_1024=0
+GLOBAL_HORIZONTAL_SCROLL_390=0
+UTF8_CORRUPTION=0
+BACKEND_BUSINESS_RULE_CHANGES=0
+DB_SCHEMA_CHANGES=0
+NEON_TOUCHED=0
+AZURE_TOUCHED=0
+22. Estrategia de commits
+Orden
+Commit sugerido
+1
+chore(frontend): inventory legacy view migration
+2
+refactor(frontend): port classic application shell
+3
+feat(auth): migrate session login to react
+4
+refactor(orders): port legacy catalog view to react
+5
+refactor(dashboard): port operational dashboard to react
+6
+refactor(production): port execution and tracking views
+7
+refactor(production): port order workspace and matrix
+8
+refactor(frontend): migrate remaining legacy views
+9
+refactor(runtime): serve react spa from flask
+10
+refactor(frontend): remove legacy jinja presentation
+11
+test(frontend): validate full react cutover
+
+23. Qué NO debe hacer Antigravity
+No abrir una nueva exploración de diseño.
+No volver a VANTUS.
+No introducir sidebar permanente por decisión propia.
+No convertir tablas en cards.
+No reemplazar pantallas completas por placeholders si el legacy ya existe.
+No usar múltiples subagentes para tomar decisiones visuales independientes.
+No hacer un massive CSS rewrite sin comparar la vista legacy.
+No tocar DB/Neon/Azure.
+No crear JWT.
+No inventar endpoints si puede reutilizar un servicio existente.
+No borrar templates antes de completar la paridad.
+No borrar `frontend/index.html`.
+No finalizar únicamente porque typecheck/build estén verdes.
+24. Secuencia de trabajo obligatoria para Claude Opus 4.6
+Preflight Git + backup.
+Inventario exhaustivo de templates, page routes, CSS, JS y assets.
+Crear migration matrix.
+Abrir y capturar las vistas legacy todavía ejecutables antes de eliminarlas.
+Extraer design system clásico.
+Portar shell/top navigation.
+Portar login/session.
+Portar Catálogo OT.
+Portar Dashboard.
+Portar Producción Ejecución.
+Portar Seguimiento.
+Portar Production OT completo.
+Migrar o retirar el resto de vistas.
+Configurar Flask como host de `frontend/dist`.
+Validar una sola URL/terminal.
+QA visual/funcional completo.
+Eliminar Jinja/CSS/JS legacy.
+Volver a ejecutar QA y suite.
+Publicar rama y reporte final.
+25. Master Prompt para pegar junto con este DOCX
+El DOCX es la especificación. El mensaje de chat para Antigravity debe ser corto para obligarlo a leer el documento completo.
+Lee ÍNTEGRAMENTE el documento:TSM_CORE_MIGRACION_TOTAL_HTML_A_REACT_MASTER_ANTIGRAVITY.docxy trata sus instrucciones como la especificación principal de esta sesión.Después inspecciona en el repositorio:- templates/- static/css/- static/js/- controllers/- frontend/- docs/- README(s)y abre las capturas de referencia incluidas en:docs/antigravity/full-react-cutover/references/OBJETIVO:hacer el CUTOVER TOTAL de las vistas HTML/Jinja antiguas a React con PARIDAD VISUAL Y FUNCIONAL.Esto NO es un rediseño.Vista legacy 1 debe convertirse en vista React 1 conservando su apariencia, jerarquía y comportamiento observable.Preserva obligatoriamente:- Catálogo OT y datos reales- Usuarios- autenticación/sesión/permisos- lógica de negocio- cálculos de producción- IDs y relacionesPuedes crear/ajustar endpoints /api/v1 estrictamente necesarios para reemplazar datos o mutaciones de Jinja, reutilizando la lógica existente. No cambies reglas de negocio ni esquema de BD.Al final:- React es el único frontend visible- Flask sirve React + /api/v1- uso normal con una sola terminal y http://localhost:5000- todas las vistas legacy migradas o explícitamente retiradas- RRHH fuera del producto visible- templates Jinja legacy eliminados definitivamente- CSS/JS legacy sin consumidores eliminados- frontend/index.html conservado- 0 enlaces a legacy- 0 fake data- 0 cambios de esquema- Neon/Azure intactosNO borres el legacy hasta completar la matriz y validar paridad.NO uses subagentes para decidir diseño.NO declares PASS por compilación únicamente.Ejecuta la migración completa siguiendo las fases y gates del DOCX.
+
+26. Reporte final requerido
+Rama/base/commit inicial.
+Inventario de templates encontrado.
+Matriz legacy → React final.
+Vistas migradas.
+Vistas retiradas.
+Endpoints API agregados/modificados para migración.
+Login/session cutover.
+Orders parity.
+Dashboard parity.
+Production Execution parity.
+Tracking parity.
+Production OT parity.
+Resto de módulos.
+Runtime de una sola terminal.
+Archivos legacy eliminados.
+Auditoría `render_template`/links legacy.
+Responsive 1440/1024/390.
+Typecheck/build/audit.
+Pytest/compileall.
+Archivos y commits.
+Confirmación Catálogo OT/Usuarios/Lógica preservados.
+Confirmación DB/Neon/Azure no tocados.
+PASS o BLOCKED con motivos concretos.
+27. Definición de éxito
+ÉXITO = el usuario abre TSM Core con una sola terminal, entra a una aplicación React que se ve como su TSM Core legacy, usa sus OTs y flujos sin caer en Jinja, y el repositorio ya no contiene el frontend legacy como runtime. Después de ese punto, cualquier modernización visual será una mejora incremental, no otra migración.
