@@ -1,5 +1,0 @@
-{% macro lucide_icon(name, class_name='') -%}
-<svg class="tsm-icon {{ class_name }}" aria-hidden="true" focusable="false">
-    <use href="{{ url_for('static', filename='icons/lucide-sprite.svg') }}?v=2.1.0#{{ name }}"></use>
-</svg>
-{%- endmacro %}
