@@ -1,5 +1,7 @@
 """Versioned JSON boundary for the full React migration."""
 
+import concurrent.futures
+import datetime
 import re
 from functools import wraps
 
@@ -8,6 +10,7 @@ from flask_login import current_user, login_user, logout_user
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from db_config import db
+from extensions import limiter
 from models.usuario import LEGACY_ROLE_ASSIGNMENTS, RolSistema, Usuario
 from utils.auth import permission_required as _page_permission_required
 from utils.rbac_catalog import ROLE_KEYS
@@ -19,6 +22,13 @@ from utils.production_read_model import (
     list_production_orders,
 )
 from utils.production_order_read_model import get_production_order_workspace
+from utils.photo_report_builder import build_photo_report_html
+
+import controllers.reporte_fotografico_controller as photo_reports
+from controllers.reporte_fotografico_controller import (
+    REPORT_RATE_LIMIT,
+    _report_rate_limit_key,
+)
 
 
 api_v1_bp = Blueprint('api_v1_bp', __name__, url_prefix='/api/v1')
@@ -723,3 +733,352 @@ def change_password():
         db.session.rollback()
         current_app.logger.exception('api_v1_change_password_failed')
         return api_error('UPDATE_FAILED', 'Error al cambiar la contraseña.', 500)
+
+
+# ---------------------------------------------------------------------------
+# Photographic report API (for React — server-side HTML generation)
+# ---------------------------------------------------------------------------
+
+_MAX_REPORT_DATE_LENGTH = 20
+
+
+def _report_selection_keys(raw_items):
+    """Traduce el array JSON de imágenes seleccionadas al formato de clave
+    heredado "proceso::id::etiqueta" que consume `_parse_selected_images`,
+    sin duplicar ninguna de sus validaciones."""
+    if not isinstance(raw_items, list):
+        raise ValueError('La selección de imágenes no es válida.')
+
+    keys = []
+    data_uri_by_id = {}
+    for item in raw_items:
+        if not isinstance(item, dict):
+            raise ValueError('La selección de imágenes no es válida.')
+
+        process_name = str(item.get('process_name') or '').strip()
+        image_id = str(item.get('image_id') or '').strip()
+        image_label = str(item.get('image_label') or '').strip()
+        if '::' in process_name or '::' in image_id or '::' in image_label:
+            raise ValueError('La selección de imágenes no es válida.')
+
+        data_uri = item.get('data_uri')
+        if data_uri is not None and not isinstance(data_uri, str):
+            raise ValueError('La selección de imágenes no es válida.')
+
+        keys.append(f'{process_name}::{image_id}::{image_label}')
+        if data_uri:
+            data_uri_by_id[image_id] = data_uri
+
+    return keys, data_uri_by_id
+
+
+def _group_report_processes(results):
+    """Agrupa las imágenes procesadas por proceso, fijando 'MATERIA PRIMA'
+    primero — igual que el antiguo `generar_reporte_pdf`."""
+    processes_map = {}
+    for result in results:
+        process_name = result['process_name']
+        processes_map.setdefault(
+            process_name, {'nombre': process_name, 'imagenes': []}
+        )['imagenes'].append(result['image'])
+
+    raw_material_key = next(
+        (key for key in processes_map if 'MATERIA PRIMA' in key.upper()),
+        None,
+    )
+    final_processes = (
+        [processes_map.pop(raw_material_key)] if raw_material_key else []
+    )
+    final_processes.extend(processes_map.values())
+    return final_processes
+
+
+@api_v1_bp.post('/production/orders/<int:order_id>/photo-report')
+@api_permission_required('reports.generate')
+@limiter.limit(
+    REPORT_RATE_LIMIT,
+    methods=['POST'],
+    key_func=_report_rate_limit_key,
+)
+def generate_photo_report(order_id):
+    if photo_reports.Image is None:
+        return api_error(
+            'IMAGE_LIBRARY_UNAVAILABLE',
+            'Pillow no está disponible en el servidor.',
+            500,
+        )
+
+    try:
+        data = request.get_json(silent=True) or {}
+        raw_items = data.get('selected_images') or []
+
+        if not raw_items:
+            return api_error('MISSING_SELECTION', 'No se seleccionaron imágenes.', 400)
+        if not isinstance(raw_items, list):
+            return api_error(
+                'INVALID_IMAGE_SELECTION', 'La selección de imágenes no es válida.', 400
+            )
+        if len(raw_items) > photo_reports.MAX_REPORT_IMAGES:
+            return api_error(
+                'TOO_MANY_IMAGES',
+                f'Solo se permiten {photo_reports.MAX_REPORT_IMAGES} imágenes por reporte.',
+                413,
+            )
+
+        structure_custom = str(data.get('structure_custom') or '').strip()
+        if len(structure_custom) > photo_reports.MAX_REPORT_TEXT_LENGTH:
+            return api_error(
+                'INVALID_REPORT_TEXT', 'La descripción del reporte es demasiado extensa.', 400
+            )
+
+        date_custom = str(data.get('date_custom') or '').strip()
+        if len(date_custom) > _MAX_REPORT_DATE_LENGTH:
+            return api_error('INVALID_REPORT_DATE', 'La fecha del reporte no es válida.', 400)
+
+        try:
+            raw_keys, data_uri_by_id = _report_selection_keys(raw_items)
+            selected_images = photo_reports._parse_selected_images(raw_keys)
+        except ValueError as error:
+            return api_error('INVALID_IMAGE_SELECTION', str(error), 400)
+
+        if len(selected_images) > photo_reports.MAX_REPORT_IMAGES:
+            return api_error(
+                'TOO_MANY_IMAGES',
+                f'Solo se permiten {photo_reports.MAX_REPORT_IMAGES} imágenes por reporte.',
+                413,
+            )
+
+        local_images = [item for item in selected_images if item['is_local']]
+        if len(local_images) > photo_reports.MAX_REPORT_LOCAL_IMAGES:
+            return api_error(
+                'TOO_MANY_LOCAL_IMAGES',
+                f'Solo se permiten {photo_reports.MAX_REPORT_LOCAL_IMAGES} imágenes locales por reporte.',
+                413,
+            )
+
+        from models.catalogo_ot import CatalogoOT
+        ot_object = db.session.get(CatalogoOT, order_id)
+        if ot_object is None:
+            return api_error('ORDER_NOT_FOUND', 'La OT no existe.', 404)
+
+        drive_service = photo_reports.get_drive_service()
+        if drive_service is None:
+            return api_error(
+                'DRIVE_UNAVAILABLE', 'No fue posible conectar con Google Drive.', 503
+            )
+
+        folder_found, available_images = photo_reports.get_unique_images_for_ot(
+            drive_service, str(ot_object.ot).strip(),
+        )
+        if not folder_found:
+            return api_error(
+                'PHOTO_FOLDER_NOT_FOUND',
+                'No se encontró la carpeta de fotografías de esta OT.',
+                404,
+            )
+
+        available_by_id = {
+            str(image.get('id')): image
+            for image in available_images
+            if image.get('id')
+        }
+
+        drive_selected_ids = {
+            item['image_id'] for item in selected_images if not item['is_local']
+        }
+        unauthorized_ids = drive_selected_ids.difference(available_by_id)
+        if unauthorized_ids:
+            current_app.logger.warning(
+                'report_image_not_in_ot',
+                extra={
+                    'ot_id': order_id,
+                    'user_id': current_user.get_id(),
+                    'invalid_count': len(unauthorized_ids),
+                },
+            )
+            return api_error(
+                'IMAGE_NOT_OWNED',
+                'Una o más imágenes no pertenecen a la carpeta de esta OT.',
+                409,
+            )
+
+        client_images = {}
+        client_total_bytes = 0
+        local_total_bytes = 0
+        estimated_total_bytes = 0
+
+        for item in selected_images:
+            image_id = item['image_id']
+            client_value = data_uri_by_id.get(image_id)
+
+            if item['is_local'] and not client_value:
+                return api_error(
+                    'MISSING_LOCAL_IMAGE_DATA', 'Una imagen local no contiene datos.', 400
+                )
+
+            if client_value:
+                try:
+                    image_bytes, _ = photo_reports._decode_client_image(client_value)
+                    # Abrirla ahora evita enviar archivos inválidos a los hilos.
+                    test_image = photo_reports._open_validated_image(image_bytes)
+                    test_image.close()
+                except ValueError as error:
+                    return api_error('IMAGE_TOO_LARGE', str(error), 413)
+
+                client_images[image_id] = image_bytes
+                client_total_bytes += len(image_bytes)
+                estimated_total_bytes += len(image_bytes)
+                if item['is_local']:
+                    local_total_bytes += len(image_bytes)
+                continue
+
+            metadata = available_by_id[image_id]
+            mime_type = str(metadata.get('mimeType') or '')
+            declared_size = int(metadata.get('size') or 0)
+            if not mime_type.startswith('image/'):
+                return api_error(
+                    'INVALID_IMAGE_TYPE', 'Uno de los archivos seleccionados no es una imagen.', 422
+                )
+            if declared_size <= 0 or declared_size > photo_reports.MAX_REPORT_IMAGE_BYTES:
+                return api_error('IMAGE_TOO_LARGE', 'Una imagen supera el tamaño permitido.', 413)
+            estimated_total_bytes += declared_size
+
+        if client_total_bytes > photo_reports.MAX_REPORT_TOTAL_BYTES:
+            return api_error(
+                'TOTAL_SIZE_EXCEEDED', 'Las imágenes enviadas superan el límite total permitido.', 413
+            )
+        if local_total_bytes > photo_reports.MAX_REPORT_LOCAL_TOTAL_BYTES:
+            return api_error(
+                'LOCAL_TOTAL_SIZE_EXCEEDED', 'Las imágenes locales superan el límite total permitido.', 413
+            )
+        if estimated_total_bytes > photo_reports.MAX_REPORT_TOTAL_BYTES:
+            return api_error(
+                'TOTAL_SIZE_EXCEEDED', 'El conjunto de imágenes supera el tamaño total permitido.', 413
+            )
+
+        report_ot = ot_object.to_dict()
+        if structure_custom:
+            report_ot['descripcion'] = structure_custom
+        if date_custom:
+            report_ot['fecha_iniciado'] = date_custom
+
+        flask_app = current_app._get_current_object()
+
+        def process_image(item):
+            image_id = item['image_id']
+            process_name = item['process_name']
+            with flask_app.app_context():
+                try:
+                    if image_id in client_images:
+                        image = photo_reports._open_validated_image(client_images[image_id])
+                        encoded, encoded_size = photo_reports._prepare_report_image(
+                            image, already_cropped=True,
+                        )
+                        image.close()
+                    else:
+                        thread_service = photo_reports.get_drive_service()
+                        if thread_service is None:
+                            raise RuntimeError('No fue posible crear el cliente de Drive.')
+                        image_bytes, _ = photo_reports.download_drive_image(
+                            thread_service, image_id,
+                        )
+                        image = photo_reports._open_validated_image(image_bytes)
+                        encoded, encoded_size = photo_reports._prepare_report_image(image)
+                        image.close()
+
+                    return {
+                        'ok': True,
+                        'process_name': process_name,
+                        'image_id': image_id,
+                        'encoded_size': encoded_size,
+                        'image': {'url': f'data:image/jpeg;base64,{encoded}'},
+                    }
+                except Exception as error:
+                    current_app.logger.exception(
+                        'report_image_processing_failed',
+                        extra={
+                            'ot_id': order_id,
+                            'image_id': image_id,
+                            'error_type': type(error).__name__,
+                        },
+                    )
+                    return {'ok': False, 'image_id': image_id}
+
+        with concurrent.futures.ThreadPoolExecutor(
+            max_workers=min(photo_reports.REPORT_WORKERS, len(selected_images)),
+        ) as executor:
+            results = list(executor.map(process_image, selected_images))
+
+        failed_results = [result for result in results if not result['ok']]
+        if failed_results:
+            return api_error(
+                'IMAGE_PROCESSING_FAILED',
+                f'No se pudieron procesar {len(failed_results)} imágenes. '
+                'Revisa que sigan disponibles y dentro de los límites.',
+                422,
+            )
+
+        rendered_image_bytes = sum(result['encoded_size'] for result in results)
+        if rendered_image_bytes > photo_reports.MAX_REPORT_RENDERED_TOTAL_BYTES:
+            current_app.logger.warning(
+                'report_rendered_payload_too_large',
+                extra={
+                    'ot_id': order_id,
+                    'image_count': len(results),
+                    'rendered_image_bytes': rendered_image_bytes,
+                    'rendered_limit_bytes': photo_reports.MAX_REPORT_RENDERED_TOTAL_BYTES,
+                },
+            )
+            return api_error(
+                'RENDERED_PAYLOAD_TOO_LARGE',
+                'Las fotografías optimizadas todavía superan el tamaño seguro del reporte. '
+                'Selecciona menos fotografías e inténtalo de nuevo.',
+                413,
+            )
+
+        final_processes = _group_report_processes(results)
+        if not final_processes:
+            return api_error(
+                'IMAGE_PROCESSING_FAILED', 'No se pudo procesar ninguna imagen seleccionada.', 422
+            )
+
+        generated_at = datetime.datetime.now()
+        html_report = build_photo_report_html(
+            report_ot,
+            final_processes,
+            photo_reports.get_logo_base64(),
+            generated_at.strftime('%d/%m/%Y'),
+            organization_name=current_app.config.get('ORGANIZATION_NAME', ''),
+            organization_website=current_app.config.get('ORGANIZATION_WEBSITE', ''),
+            organization_contact=current_app.config.get('ORGANIZATION_CONTACT', ''),
+            product_name=current_app.config.get('PRODUCT_NAME', 'TSM Core'),
+        )
+
+        current_app.logger.info(
+            'report_generated',
+            extra={
+                'ot_id': order_id,
+                'user_id': current_user.get_id(),
+                'image_count': len(selected_images),
+                'local_image_count': len(local_images),
+                'rendered_image_bytes': rendered_image_bytes,
+            },
+        )
+
+        return jsonify({
+            'data': {
+                'html_report': html_report,
+                'image_count': len(selected_images),
+                'generated_at': generated_at.isoformat(timespec='seconds'),
+            },
+        })
+    except Exception:
+        current_app.logger.exception(
+            'report_generation_failed',
+            extra={'user_id': current_user.get_id()},
+        )
+        return api_error(
+            'REPORT_GENERATION_FAILED',
+            'Ocurrió un error interno al generar el reporte.',
+            500,
+        )
