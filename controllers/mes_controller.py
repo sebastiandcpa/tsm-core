@@ -7,7 +7,7 @@ import os
 import threading
 import time
 import unicodedata
-from flask import Blueprint, current_app, jsonify, redirect, render_template, request, url_for
+from flask import Blueprint, current_app, jsonify, redirect, render_template, request
 from flask_login import current_user, login_required
 from sqlalchemy import func, select
 from sqlalchemy.orm import joinedload, lazyload, selectinload
@@ -179,7 +179,7 @@ def _dashboard_catalog_summary():
     return {'active_orders': len(active), 'delayed_orders': len(delayed)}
 
 def _dashboard_operations_payload(dashboard):
-    return {'kpis': {'physical_progress': dashboard['kpis']['physical_progress'], 'advanced_weight_kg': dashboard['kpis']['advanced_weight_kg'], 'pending_galvanizing_kg': dashboard['kpis']['pending_galvanizing_kg'], 'dispatched_kg': dashboard['kpis']['dispatched_kg']}, 'orders': [{**{key: row[key] for key in ('ot', 'cliente', 'description', 'state', 'packing_lists', 'progress', 'advanced_kg', 'weight_kg')}, 'production_url': url_for('gestion_ot_bp.produccion', id=row['id'])} for row in dashboard['orders']], 'processes': [{'ot': row['ot'], 'cliente': row['cliente'], 'progress': row['progress'], 'processes': row['processes'], 'production_url': url_for('gestion_ot_bp.produccion', id=row['id'])} for row in dashboard['processes']], 'supplies': [{**row, 'warehouse_url': url_for('mes_bp.almacen', ot=row['ot_id'])} for row in dashboard['supplies']], 'alerts': dashboard['alerts']}
+    return {'kpis': {'physical_progress': dashboard['kpis']['physical_progress'], 'advanced_weight_kg': dashboard['kpis']['advanced_weight_kg'], 'pending_galvanizing_kg': dashboard['kpis']['pending_galvanizing_kg'], 'dispatched_kg': dashboard['kpis']['dispatched_kg']}, 'orders': [{key: row[key] for key in ('id', 'ot', 'cliente', 'description', 'state', 'packing_lists', 'progress', 'advanced_kg', 'weight_kg')} for row in dashboard['orders']], 'processes': [{'id': row['id'], 'ot': row['ot'], 'cliente': row['cliente'], 'progress': row['progress'], 'processes': row['processes']} for row in dashboard['processes']], 'supplies': [dict(row) for row in dashboard['supplies']], 'alerts': dashboard['alerts']}
 
 def _cached_dashboard_value(key, builder):
     'Evita repetir las consultas pesadas para cada usuario del panel.'
