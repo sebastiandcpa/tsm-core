@@ -7,20 +7,44 @@ import { EmptyState, ErrorState, SkeletonTable } from '../components/PageState'
 import { StatusBadge } from '../components/StatusBadge'
 import type { OrderListItem, PageMeta } from '../types/api'
 
+const PAGE_SIZE = 25
+
+// Canonical OT states (controllers/gestion_ot_controller.ALLOWED_OT_STATES).
+const STATES = ['En Proceso', 'No Empezado', 'Terminado'] as const
+type State = (typeof STATES)[number]
+
+const STATE_TONE: Record<State, string> = {
+  'En Proceso': 'is-active',
+  'No Empezado': 'is-neutral',
+  Terminado: 'is-positive',
+}
+
 const dateFormatter = new Intl.DateTimeFormat('es-PE', {
   day: '2-digit',
-  month: 'short',
+  month: '2-digit',
   year: 'numeric',
   timeZone: 'UTC',
 })
 
 function displayDate(value: string | null) {
-  return value ? dateFormatter.format(new Date(`${value}T00:00:00Z`)) : '—'
+  return value ? dateFormatter.format(new Date(`${value}T00:00:00Z`)) : 'Sin fecha'
+}
+
+function progressState(value: number) {
+  if (value >= 99.95) return 'is-complete'
+  if (value > 0) return 'is-progress'
+  return 'is-zero'
+}
+
+interface ScopeCounts {
+  total: number
+  byState: Record<State, number>
 }
 
 export function OrdersPage() {
   const [orders, setOrders] = useState<OrderListItem[]>([])
   const [meta, setMeta] = useState<PageMeta | null>(null)
+  const [counts, setCounts] = useState<ScopeCounts | null>(null)
   const [page, setPage] = useState(1)
   const [searchInput, setSearchInput] = useState('')
   const [search, setSearch] = useState('')
@@ -33,7 +57,7 @@ export function OrdersPage() {
     const controller = new AbortController()
     setLoading(true)
     setError(null)
-    getOrders({ page, pageSize: 25, search, status }, controller.signal)
+    getOrders({ page, pageSize: PAGE_SIZE, search, status }, controller.signal)
       .then((response) => {
         setOrders(response.data)
         setMeta(response.meta)
@@ -47,6 +71,29 @@ export function OrdersPage() {
       })
     return () => controller.abort()
   }, [page, search, status, reloadKey])
+
+  // Real per-state counts for the active search scope. The catalog endpoint
+  // exposes no facets, so each count is the `meta.total` of the same endpoint
+  // filtered by state (page_size 1 — the rows are discarded).
+  useEffect(() => {
+    const controller = new AbortController()
+    setCounts(null)
+    Promise.all([
+      getOrders({ page: 1, pageSize: 1, search }, controller.signal),
+      ...STATES.map((state) => getOrders({ page: 1, pageSize: 1, search, status: state }, controller.signal)),
+    ])
+      .then(([all, ...byState]) => {
+        setCounts({
+          total: all.meta.total,
+          byState: STATES.reduce((acc, state, index) => {
+            acc[state] = byState[index].meta.total
+            return acc
+          }, {} as Record<State, number>),
+        })
+      })
+      .catch(() => { /* counts are supplementary: the table stays authoritative */ })
+    return () => controller.abort()
+  }, [search, reloadKey])
 
   function submitSearch(event: FormEvent) {
     event.preventDefault()
@@ -65,107 +112,83 @@ export function OrdersPage() {
     setPage(1)
   }
 
+  const share = (value: number) => (counts && counts.total > 0
+    ? `${Math.round((value / counts.total) * 100)}% del alcance`
+    : 'Sin referencia')
+
   return (
-    <div className="orders-page-container">
-      {/* Header */}
-      <header className="tsm-page-header">
-        <div className="tsm-page-heading">
+    <div className="orders-page">
+      <header className="orders-header">
+        <div>
           <h1 id="orders-title">Órdenes de trabajo</h1>
-          <p>
-            Catálogo centralizado de OTs.{' '}
-            <strong>{meta?.total ?? '—'} órdenes registradas.</strong>
-          </p>
+          <p>Catálogo centralizado de OTs</p>
         </div>
+        <span className="orders-header__scope">
+          {search ? `Búsqueda: "${search}"` : 'Catálogo completo'}
+        </span>
       </header>
 
-      {/* Operational Summary Strip */}
-      <section className="orders-summary-strip" aria-label="Resumen operativo">
-        <div className="summary-tile">
-          <span className="summary-tile-label">Total Órdenes</span>
-          <strong className="summary-tile-value">{meta?.total ?? '—'}</strong>
-          <small className="summary-tile-sub">En catálogo</small>
+      <section className="orders-summary-strip" aria-label="Resumen operativo del catálogo">
+        <div className="orders-summary-strip__total">
+          <span>Total órdenes</span>
+          <strong>{counts ? counts.total : '—'}</strong>
+          <small>{search ? 'En la búsqueda actual' : 'En catálogo'}</small>
         </div>
-        <div className="summary-tile">
-          <span className="summary-tile-label">Filtro Estado</span>
-          <strong className="summary-tile-value">{status || 'Todas'}</strong>
-          <small className="summary-tile-sub">Vista activa</small>
-        </div>
-        <div className="summary-tile">
-          <span className="summary-tile-label">Página Actual</span>
-          <strong className="summary-tile-value">
-            {meta ? `${meta.page} / ${meta.total_pages}` : '—'}
-          </strong>
-          <small className="summary-tile-sub">25 OTs por página</small>
-        </div>
-        <div className="summary-tile">
-          <span className="summary-tile-label">Búsqueda</span>
-          <strong className="summary-tile-value">
-            {search ? `"${search}"` : 'Sin filtro de texto'}
-          </strong>
-          <small className="summary-tile-sub">
-            {search ? 'Filtrado activo' : 'Todas las OTs'}
-          </small>
+        {STATES.map((state) => (
+          <div key={state} className={`orders-summary-cell ${STATE_TONE[state]}`}>
+            <span><i aria-hidden="true" />{state}</span>
+            <strong>{counts ? counts.byState[state] : '—'}</strong>
+            <small>{counts ? share(counts.byState[state]) : 'Sin referencia'}</small>
+          </div>
+        ))}
+        <div>
+          <span>Vista activa</span>
+          <strong>{status || 'Todas'}</strong>
+          <small>{meta ? `Página ${meta.page} de ${meta.total_pages || 1} · ${PAGE_SIZE} por página` : '—'}</small>
         </div>
       </section>
 
-      {/* Main Data Region */}
-      <section className="orders-data-region" aria-label="Listado de órdenes de trabajo">
-        {/* Toolbar */}
-        <div className="catalog-toolbar">
-          <div className="catalog-tabs" role="tablist" aria-label="Filtro por estado">
+      <section className="orders-panel" aria-label="Listado de órdenes de trabajo">
+        <div className="orders-toolbar">
+          <div className="orders-tabs" role="tablist" aria-label="Filtro por estado">
             <button
               type="button"
               role="tab"
               aria-selected={!status}
-              className={`catalog-tab ${!status ? 'is-active' : ''}`}
+              className={`orders-tab ${!status ? 'is-active' : ''}`}
               onClick={() => handleTabChange('')}
             >
-              Todas las órdenes
+              Todas {counts && <b>{counts.total}</b>}
             </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={status === 'En Proceso'}
-              className={`catalog-tab ${status === 'En Proceso' ? 'is-active' : ''}`}
-              onClick={() => handleTabChange('En Proceso')}
-            >
-              En Proceso
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={status === 'No Empezado'}
-              className={`catalog-tab ${status === 'No Empezado' ? 'is-active' : ''}`}
-              onClick={() => handleTabChange('No Empezado')}
-            >
-              No Empezado
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={status === 'Terminado'}
-              className={`catalog-tab ${status === 'Terminado' ? 'is-active' : ''}`}
-              onClick={() => handleTabChange('Terminado')}
-            >
-              Terminado
-            </button>
+            {STATES.map((state) => (
+              <button
+                key={state}
+                type="button"
+                role="tab"
+                aria-selected={status === state}
+                className={`orders-tab ${status === state ? 'is-active' : ''}`}
+                onClick={() => handleTabChange(state)}
+              >
+                {state} {counts && <b>{counts.byState[state]}</b>}
+              </button>
+            ))}
           </div>
 
-          <form className="catalog-search-form" onSubmit={submitSearch} role="search">
-            <div className="catalog-search-box">
-              <Icon name="search" className="catalog-search-icon" />
+          <form className="orders-search-form" onSubmit={submitSearch} role="search">
+            <label className="orders-search">
+              <Icon name="search" />
               <input
                 type="text"
                 value={searchInput}
-                onChange={(e) => setSearchInput(e.target.value)}
-                placeholder="Buscar por OT, cliente o descripción..."
+                onChange={(event) => setSearchInput(event.target.value)}
+                placeholder="Buscar por OT, cliente o descripción"
                 maxLength={100}
                 aria-label="Buscar órdenes de trabajo"
               />
               {searchInput && (
                 <button
                   type="button"
-                  className="catalog-search-clear"
+                  className="orders-search__clear"
                   onClick={clearSearch}
                   aria-label="Limpiar búsqueda"
                   title="Limpiar búsqueda"
@@ -173,127 +196,72 @@ export function OrdersPage() {
                   <Icon name="close" />
                 </button>
               )}
-            </div>
-            <button className="tsm-button tsm-button-secondary catalog-search-submit" type="submit">
-              Buscar
-            </button>
+            </label>
+            <button className="button button--primary orders-search__submit" type="submit">Buscar</button>
           </form>
         </div>
 
-        {/* Content Table / Loading / Error / Empty */}
         {loading && (
-          <div className="skeleton-table-wrap">
-            <SkeletonTable rows={8} />
+          <div className="orders-table-placeholder">
+            <SkeletonTable rows={10} />
           </div>
         )}
 
         {!loading && error && (
-          <ErrorState
-            message={error}
-            retry={() => setReloadKey((key) => key + 1)}
-          />
+          <ErrorState message={error} retry={() => setReloadKey((key) => key + 1)} />
         )}
 
         {!loading && !error && orders.length === 0 && (
           <EmptyState
             title="No hay órdenes para mostrar"
-            message={
-              search || status
-                ? 'No se encontraron órdenes con los filtros actuales. Prueba modificando los términos de búsqueda.'
-                : 'No se encontraron órdenes registradas en el catálogo.'
-            }
+            message={search || status
+              ? 'Ninguna orden coincide con los filtros actuales.'
+              : 'No se encontraron órdenes registradas en el catálogo.'}
           />
         )}
 
         {!loading && !error && orders.length > 0 && (
-          <div className="catalog-table-scroll">
-            <table className="tsm-data-table">
+          <div className="orders-table-scroll">
+            <table className="orders-table">
               <thead>
                 <tr>
-                  <th style={{ width: '13%' }}>Referencia</th>
-                  <th style={{ width: '18%' }}>Cliente</th>
-                  <th style={{ width: '27%' }}>Descripción</th>
-                  <th style={{ width: '17%' }}>Fechas</th>
-                  <th style={{ width: '13%' }}>Avance</th>
-                  <th style={{ width: '8%' }}>Estado</th>
-                  <th style={{ width: '4%' }} aria-label="Acciones"></th>
+                  <th className="orders-col-ot" scope="col">OT</th>
+                  <th className="orders-col-client" scope="col">Cliente</th>
+                  <th className="orders-col-desc" scope="col">Descripción</th>
+                  <th className="orders-col-dates" scope="col">Inicio / Término</th>
+                  <th className="orders-col-progress" scope="col">Avance producción</th>
+                  <th className="orders-col-status" scope="col">Estado</th>
                 </tr>
               </thead>
               <tbody>
                 {orders.map((order) => {
-                  const prodProgress = Math.max(0, Math.min(order.progress?.production ?? 0, 100))
+                  const progress = Math.max(0, Math.min(order.progress?.production ?? 0, 100))
                   return (
-                    <tr key={order.id} className="ot-row-desktop">
-                      {/* Referencia */}
-                      <td>
-                        <Link
-                          className="order-number-link"
-                          to={`/orders/${order.id}`}
-                          title={`Ver detalle de OT ${order.number}`}
-                        >
-                          <span className="order-number-text">{order.number}</span>
-                        </Link>
-                      </td>
-
-                      {/* Cliente */}
-                      <td>
-                        <strong className="order-client-text">
-                          {order.client || '—'}
-                        </strong>
-                      </td>
-
-                      {/* Descripción */}
-                      <td>
-                        <span className="order-description-text" title={order.description || undefined}>
-                          {order.description || '—'}
-                        </span>
-                      </td>
-
-                      {/* Fechas */}
-                      <td>
-                        <div className="order-dates-block">
-                          <div className="order-date-line">
-                            <span className="order-date-label">Inicio</span>
-                            <span className="order-date-value">{displayDate(order.dates.start)}</span>
-                          </div>
-                          <div className="order-date-line">
-                            <span className="order-date-label">Término</span>
-                            <span className="order-date-value">{displayDate(order.dates.end)}</span>
-                          </div>
-                        </div>
-                      </td>
-
-                      {/* Avance */}
-                      <td>
-                        <div className="order-progress-cell">
-                          <div className="order-progress-header">
-                            <span>Producción</span>
-                            <strong>{prodProgress.toFixed(0)}%</strong>
-                          </div>
-                          <div className="order-progress-track" aria-hidden="true">
-                            <span
-                              className="order-progress-fill"
-                              style={{ width: `${prodProgress}%` }}
-                            />
-                          </div>
-                        </div>
-                      </td>
-
-                      {/* Estado */}
-                      <td>
-                        <StatusBadge status={order.status} />
-                      </td>
-
-                      {/* Acciones */}
-                      <td className="is-functions">
-                        <Link
-                          to={`/orders/${order.id}`}
-                          className="work-order-action-button is-primary"
-                          aria-label={`Ver orden ${order.number}`}
-                          title="Ver detalle"
-                        >
+                    <tr key={order.id}>
+                      <th scope="row" className="orders-col-ot">
+                        <Link to={`/orders/${order.id}`} title={`Abrir OT ${order.number}`}>
+                          {order.number}
                           <Icon name="chevron" />
                         </Link>
+                      </th>
+                      <td className="orders-col-client" title={order.client || undefined}>
+                        {order.client || '—'}
+                      </td>
+                      <td className="orders-col-desc" title={order.description || undefined}>
+                        {order.description || '—'}
+                      </td>
+                      <td className="orders-col-dates">
+                        <span>{displayDate(order.dates.start)}</span>
+                        <span>{displayDate(order.dates.end)}</span>
+                      </td>
+                      <td className="orders-col-progress">
+                        <div className="orders-progress">
+                          <strong className={progressState(progress)}>{progress.toFixed(1)}%</strong>
+                          <i aria-hidden="true"><b className={progressState(progress)} style={{ width: `${progress}%` }} /></i>
+                        </div>
+                      </td>
+                      <td className="orders-col-status">
+                        <StatusBadge status={order.status} />
                       </td>
                     </tr>
                   )
@@ -303,17 +271,15 @@ export function OrdersPage() {
           </div>
         )}
 
-        {/* Pagination */}
         {!loading && !error && meta && meta.total_pages > 1 && (
-          <nav className="catalog-pagination" aria-label="Paginación de órdenes">
-            <span className="catalog-pagination-info">
-              Página <strong>{meta.page}</strong> de <strong>{meta.total_pages}</strong>{' '}
-              <span className="catalog-pagination-total">({meta.total} órdenes)</span>
+          <nav className="orders-pagination" aria-label="Paginación de órdenes">
+            <span>
+              Página <strong>{meta.page}</strong> de <strong>{meta.total_pages}</strong> · {meta.total} órdenes
             </span>
-            <div className="catalog-pagination-controls">
+            <div>
               <button
                 type="button"
-                className="tsm-button tsm-button-secondary"
+                className="button button--secondary"
                 disabled={page <= 1}
                 onClick={() => setPage((value) => value - 1)}
               >
@@ -321,7 +287,7 @@ export function OrdersPage() {
               </button>
               <button
                 type="button"
-                className="tsm-button tsm-button-secondary"
+                className="button button--secondary"
                 disabled={page >= meta.total_pages}
                 onClick={() => setPage((value) => value + 1)}
               >
