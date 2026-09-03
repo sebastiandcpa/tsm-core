@@ -32,7 +32,7 @@ def _target_url(repo: Path):
 
 
 def main():
-    repo = Path(__file__).resolve().parents[1]
+    repo = Path(__file__).resolve().parents[2]
     raw, parsed = _target_url(repo)
     engine = create_engine(raw, pool_pre_ping=True)
     checks = {}

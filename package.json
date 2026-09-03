@@ -3,7 +3,7 @@
   "private": true,
   "scripts": {
     "build:css": "tailwindcss -c tailwind.config.js -i ./assets/tailwind.css -o ./static/css/tailwind.generated.css --minify",
-    "build:icons": "node scripts/build-lucide-sprite.mjs"
+    "build:icons": "node frontend/scripts/build-lucide-sprite.mjs"
   },
   "devDependencies": {
     "lucide-static": "1.35.0",

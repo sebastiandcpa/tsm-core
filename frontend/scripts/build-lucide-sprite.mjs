@@ -2,9 +2,12 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const projectRoot = dirname(dirname(fileURLToPath(import.meta.url)));
-const sourceDirectory = join(projectRoot, 'node_modules', 'lucide-static', 'icons');
-const outputPath = join(projectRoot, 'static', 'icons', 'lucide-sprite.svg');
+// This script lives at frontend/scripts/, but its icon source (root
+// node_modules) and its output (Flask-served static/) both stay repo-root
+// relative, two levels up from this file.
+const repoRoot = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
+const sourceDirectory = join(repoRoot, 'node_modules', 'lucide-static', 'icons');
+const outputPath = join(repoRoot, 'backend', 'static', 'icons', 'lucide-sprite.svg');
 const iconNames = [
   'activity', 'archive', 'arrow-left', 'arrow-right', 'badge-check', 'bell',
   'briefcase-business', 'calendar-days', 'chart-no-axes-combined',
