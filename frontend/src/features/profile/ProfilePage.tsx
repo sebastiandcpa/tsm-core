@@ -1,9 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { ApiClientError } from '../shared/api/client'
-import { getProfile, updatePassword, updateProfile, type ProfileData } from '../api/profile'
-import { ErrorState, LoadingState } from '../shared/ui/PageState'
-import { StatusBadge } from '../shared/ui/StatusBadge'
-import '../styles/profile.css'
+import { ApiClientError } from '../../shared/api/client'
+import { getProfile, updatePassword, updateProfile, type ProfileData } from './api'
+import { ErrorState, LoadingState } from '../../shared/ui/PageState'
+import { StatusBadge } from '../../shared/ui/StatusBadge'
+import './profile.css'
 
 // utils/rbac_catalog.ROLE_SEED — the API returns role keys, not display names.
 const ROLE_LABELS: Record<string, string> = {

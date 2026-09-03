@@ -1,4 +1,4 @@
-import { getJson } from '../shared/api/client'
+import { getJson } from '../../shared/api/client'
 
 export interface DashboardData {
   summary: {

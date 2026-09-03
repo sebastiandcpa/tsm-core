@@ -5,11 +5,11 @@ import { NotFoundPage } from './NotFoundPage'
 import { ProductionExecutionPage } from '../../features/production/ProductionExecutionPage'
 import { ProductionTrackingPage } from '../../features/production/ProductionTrackingPage'
 import { ProductionOrderPage } from '../../features/production/ProductionOrderPage'
-import { DashboardPage } from '../../pages/DashboardPage'
+import { DashboardPage } from '../../features/dashboard/DashboardPage'
 import { WarehousePage } from '../../features/warehouse/WarehousePage'
 import { ReportsPage } from '../../features/reports/ReportsPage'
-import { ProfilePage } from '../../pages/ProfilePage'
-import { SettingsPage } from '../../pages/SettingsPage'
+import { ProfilePage } from '../../features/profile/ProfilePage'
+import { SettingsPage } from '../../features/users/SettingsPage'
 
 export function AppRoutes() {
   return <Routes>

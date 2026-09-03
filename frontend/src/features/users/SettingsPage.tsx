@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { ApiClientError } from '../shared/api/client'
-import { createUser, getUsers, updateUser, type RoleOption, type SettingsStats, type UserData } from '../api/settings'
-import { Icon } from '../shared/ui/Icon'
-import { EmptyState, ErrorState, SkeletonTable } from '../shared/ui/PageState'
-import { StatusBadge } from '../shared/ui/StatusBadge'
-import '../styles/settings.css'
+import { ApiClientError } from '../../shared/api/client'
+import { createUser, getUsers, updateUser, type RoleOption, type SettingsStats, type UserData } from './api'
+import { Icon } from '../../shared/ui/Icon'
+import { EmptyState, ErrorState, SkeletonTable } from '../../shared/ui/PageState'
+import { StatusBadge } from '../../shared/ui/StatusBadge'
+import './settings.css'
 
 interface UserForm {
   nombre: string

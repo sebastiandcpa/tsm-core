@@ -1,5 +1,5 @@
-import { getJson, ApiClientError } from '../shared/api/client'
-import type { AuthContext, ApiErrorBody } from '../shared/types'
+import { getJson, ApiClientError } from '../../shared/api/client'
+import type { AuthContext, ApiErrorBody } from '../../shared/types'
 
 export async function getCurrentSession(signal?: AbortSignal): Promise<AuthContext> {
   const response = await getJson<{ data: AuthContext }>('/api/v1/auth/me', signal)

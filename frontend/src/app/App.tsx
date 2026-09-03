@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
-import { getCurrentSession } from '../api/auth'
+import { getCurrentSession } from '../features/auth/api'
 import { ApiClientError } from '../shared/api/client'
 import { ErrorBoundary } from '../shared/ui/ErrorBoundary'
 import { ErrorState, LoadingState } from '../shared/ui/PageState'
 import { AppShell } from './layouts/AppShell'
 import { AppRoutes } from './router/AppRoutes'
 import type { AuthContext } from '../shared/types'
-import { LoginPage } from '../pages/LoginPage'
+import { LoginPage } from '../features/auth/LoginPage'
 import { SessionProvider } from '../shared/session'
 
 export default function App() {

@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { loginUser } from '../api/auth';
-import { ApiClientError } from '../shared/api/client';
-import '../styles/login.css';
+import { loginUser } from './api';
+import { ApiClientError } from '../../shared/api/client';
+import './login.css';
 
 interface LoginPageProps {
   onLoginSuccess: () => void;

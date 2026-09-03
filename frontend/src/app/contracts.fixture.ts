@@ -22,9 +22,9 @@ import type {
   ProductionOrderWorkspace,
   ProductionTrackingData,
 } from '../features/production/types'
-import type { DashboardData } from '../api/dashboard'
+import type { DashboardData } from '../features/dashboard/api'
 import type { ReportOrder } from '../features/reports/api'
-import type { RoleOption, SettingsStats, UserData } from '../api/settings'
+import type { RoleOption, SettingsStats, UserData } from '../features/users/api'
 import type { SupplyItem, WarehouseKPIs, WarehouseOrder } from '../features/warehouse/api'
 
 /** utils/order_read_model._order_dto */
