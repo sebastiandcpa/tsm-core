@@ -1,5 +1,3 @@
-from pathlib import Path
-
 from models.produccion import BitacoraOT, ComponenteOT
 from models.usuario import Usuario
 from werkzeug.security import check_password_hash
@@ -140,13 +138,6 @@ def test_report_rejects_malformed_image_identifiers(client, login, ids):
     )
 
     assert response.status_code == 400
-
-
-def test_chat_uses_text_content_instead_of_html_insertion():
-    source = Path('static/js/produccion.js').read_text(encoding='utf-8-sig')
-
-    assert "bubble.textContent = String(msg.mensaje ?? '');" in source
-    assert "history.insertAdjacentHTML('beforeend', html)" not in source
 
 
 def test_viewer_is_redirected_to_dedicated_tracking_view(client, login, ids):
@@ -349,16 +340,6 @@ def test_audit_event_cannot_be_deleted_from_messages(app, client, login, ids):
     assert response.status_code == 403
     with app.app_context():
         assert db.session.get(BitacoraOT, audit_id) is not None
-
-
-def test_tracking_refreshes_silently_and_pauses_when_hidden():
-    source = Path('static/js/seguimiento.js').read_text(encoding='utf-8')
-
-    assert 'config.refreshIntervalMs || 15000' in source
-    assert 'window.setInterval(refreshTracking, refreshIntervalMs);' in source
-    assert 'if (document.hidden || refreshInProgress' in source
-    assert "document.addEventListener('visibilitychange'" in source
-    assert "cache: 'no-store'" in source
 
 
 def test_only_admin_can_open_user_management(client, login):

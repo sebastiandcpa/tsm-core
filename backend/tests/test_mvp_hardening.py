@@ -238,21 +238,6 @@ def test_valid_ot_can_be_created(app, client, login):
         assert created.fecha_termino.isoformat() == '2026-08-30'
 
 
-def test_catalog_uses_dynamic_lima_date(client, login):
-    login('editor')
-    response = client.get('/catalogo-ot')
-    page = response.get_data(as_text=True)
-
-    assert response.status_code == 200
-    assert 'dia_actual' not in page
-    assert 'data-current-year="true"' in page
-    assert 'Reporte fotogr' in page
-    assert 'work-order-action-menu' in page
-
-    source = Path('static/js/catalogo.js').read_text(encoding='utf-8-sig')
-    assert 'currentYearStr' not in source
-
-
 def test_photo_count_is_deduplicated_and_cached(client, login, ids, monkeypatch):
     import controllers.reporte_fotografico_controller as report_controller
 

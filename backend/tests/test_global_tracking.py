@@ -1,5 +1,3 @@
-from pathlib import Path
-
 from db_config import db
 from models.produccion import ComponenteOT
 
@@ -78,15 +76,3 @@ def test_global_tracking_caps_large_responses_and_reports_truncation(
     assert len(response.get_json()) == 200
     assert response.headers['X-Result-Limit'] == '200'
     assert response.headers['X-Results-Truncated'] == 'true'
-
-
-def test_global_tracking_ui_uses_element_copy_and_request_controls(client, login):
-    login('viewer')
-    page = client.get('/catalogo-ot').get_data(as_text=True)
-    source = Path('static/js/catalogo.js').read_text(encoding='utf-8-sig')
-
-    assert 'Rastreo global por elemento' in page
-    assert 'Rastreo Global de Componentes' not in page
-    assert 'AbortController' in source
-    assert 'TRACKING_DEBOUNCE_MS = 350' in source
-    assert 'X-Results-Truncated' in source

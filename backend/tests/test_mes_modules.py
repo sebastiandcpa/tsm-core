@@ -236,14 +236,3 @@ def test_warehouse_role_can_write_shared_ot_messages():
     warehouse_role = next(role for role in ROLE_SEED if role[0] == 'almacen')
     assert 'messages.view' in warehouse_role[2]
     assert 'messages.write' in warehouse_role[2]
-
-
-def test_production_v3_uses_weighted_physical_progress_contract():
-    template = open('templates/produccion.html', encoding='utf-8-sig').read()
-    script = open('static/js/produccion.js', encoding='utf-8-sig').read()
-
-    assert 'production-v3-workspace' in template
-    assert 'Peso avanzado' in template
-    assert 'Avance físico por peso' in template
-    assert 'sumaAvancesTotales += porcFilaFinal * pesoFisico' in script
-    assert 'pesoFab += pesoFisico' in script

@@ -6,7 +6,6 @@ from flask import Flask, jsonify, redirect, request, url_for
 from whitenoise import WhiteNoise
 from dotenv import load_dotenv
 from db_config import db
-from controllers.perfil_controller import perfil_bp
 from extensions import limiter, migrate
 from flask_login import LoginManager
 from flask_wtf.csrf import CSRFError, CSRFProtect
@@ -260,9 +259,7 @@ def load_user(user_id):
 # --- Importamos y registramos los blueprints ---
 from controllers.gestion_ot_controller import gestion_ot_bp
 from controllers.reporte_fotografico_controller import reporte_bp
-from controllers.login_controller import login_bp
 from controllers.produccion_controller import produccion_bp
-from controllers.admin_controller import admin_bp
 from controllers.documentos_seguimiento_controller import documentos_seguimiento_bp
 from controllers.mes_controller import mes_bp
 from controllers.api_v1_controller import api_v1_bp
