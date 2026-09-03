@@ -391,6 +391,18 @@
   color: #475569;
 }
 
+.status-badge--warning {
+  border-color: var(--color-warning-border);
+  background: var(--color-warning-soft);
+  color: var(--color-warning);
+}
+
+.status-badge--danger {
+  border-color: var(--color-danger-border);
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
+
 /* Actions */
 .is-functions {
   text-align: right;

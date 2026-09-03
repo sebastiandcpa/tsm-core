@@ -57,7 +57,7 @@
 /* Process strip */
 .process-strip { grid-area: process; display: flex; gap: 0; margin-top: 6px; padding-top: 10px; border-top: 1px solid var(--color-border); overflow-x: auto; scrollbar-width: none; }
 .process-strip::-webkit-scrollbar { display: none; }
-.process-step { display: flex; align-items: center; gap: 6px; padding: 0 12px; border-right: 1px solid var(--color-border); }
+.process-step { display: flex; align-items: center; gap: 6px; padding: 0 12px; border-right: 1px solid var(--color-border); border-top: 2px solid var(--process-accent, var(--tsm-process-fallback)); }
 .process-step:first-child { padding-left: 0; }
 .process-step:last-child { padding-right: 0; border-right: 0; }
 .process-step > span { display: grid; place-items: center; width: 18px; height: 18px; color: var(--color-muted); background: var(--color-border); border-radius: 50%; font-size: 9px; font-weight: 700; flex-shrink: 0; }

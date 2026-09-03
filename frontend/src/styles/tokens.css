@@ -60,6 +60,26 @@
   --color-warning-soft: #fffbeb;
   --color-danger: #dc2626;
   --color-danger-soft: #fef2f2;
+
+  /* Semantic status triads (text / soft background already above; border added here) */
+  --color-info: var(--color-primary);
+  --color-info-border: #bfdbfe;
+  --color-positive-border: #a7e7cc;
+  --color-warning-border: #fde68a;
+  --color-danger-border: #fecaca;
+  --color-neutral-border: var(--tsm-line-strong);
+
+  /* Process accent identity — the same manufacturing process uses the same
+     accent everywhere (route stepper, matrix header, KPI cards). */
+  --tsm-process-habilitado: #ea580c;
+  --tsm-process-armado: #0284c7;
+  --tsm-process-soldadura: #dc2626;
+  --tsm-process-limpieza: #10b981;
+  --tsm-process-liberacion: #8b5cf6;
+  --tsm-process-galvanizado: #06b6d4;
+  --tsm-process-pintura: #db2777;
+  --tsm-process-fallback: #64748b;
+
   --control-height: 34px;
   --shadow-surface: var(--tsm-shadow-panel);
   --focus-ring: 0 0 0 2px rgba(37, 99, 235, 0.2);
