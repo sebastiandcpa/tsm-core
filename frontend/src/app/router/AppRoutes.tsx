@@ -1,6 +1,6 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
-import { OrderSummaryPage } from '../../pages/OrderSummaryPage'
-import { OrdersPage } from '../../pages/OrdersPage'
+import { OrderSummaryPage } from '../../features/orders/OrderSummaryPage'
+import { OrdersPage } from '../../features/orders/OrdersPage'
 import { NotFoundPage } from './NotFoundPage'
 import { ProductionExecutionPage } from '../../pages/ProductionExecutionPage'
 import { ProductionTrackingPage } from '../../pages/ProductionTrackingPage'

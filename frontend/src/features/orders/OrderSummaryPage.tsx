@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { getOrder } from '../api/orders'
-import { ApiClientError } from '../shared/api/client'
-import { Icon } from '../shared/ui/Icon'
-import { ErrorState, SkeletonObjectHeader } from '../shared/ui/PageState'
-import { ProgressBar } from '../shared/ui/ProgressBar'
-import { StatusBadge } from '../shared/ui/StatusBadge'
-import type { OrderSummary } from '../features/orders/types'
+import { getOrder } from './api'
+import { ApiClientError } from '../../shared/api/client'
+import { Icon } from '../../shared/ui/Icon'
+import { ErrorState, SkeletonObjectHeader } from '../../shared/ui/PageState'
+import { ProgressBar } from '../../shared/ui/ProgressBar'
+import { StatusBadge } from '../../shared/ui/StatusBadge'
+import type { OrderSummary } from './types'
 
 const displayDate = (value: string | null) => value
   ? new Intl.DateTimeFormat('es-PE', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(`${value}T00:00:00Z`))

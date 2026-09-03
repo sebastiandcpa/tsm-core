@@ -5,7 +5,7 @@ import App from './app/App'
 import './styles/tokens.css'
 import './styles/global.css'
 import './styles/workspace.css'
-import './styles/orders.css'
+import './features/orders/orders.css'
 import './styles/production.css'
 import './styles/production-order.css'
 
