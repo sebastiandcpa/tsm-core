@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { loginUser } from '../api/auth';
-import { ApiClientError } from '../api/client';
+import { ApiClientError } from '../shared/api/client';
 import '../styles/login.css';
 
 interface LoginPageProps {

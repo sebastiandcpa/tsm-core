@@ -1,17 +1,17 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { ApiClientError } from '../api/client'
+import { ApiClientError } from '../shared/api/client'
 import { getProductionOrder } from '../api/production'
-import { Icon } from '../components/Icon'
-import { ErrorState, SkeletonObjectHeader } from '../components/PageState'
-import { StatusBadge } from '../components/StatusBadge'
+import { Icon } from '../shared/ui/Icon'
+import { ErrorState, SkeletonObjectHeader } from '../shared/ui/PageState'
+import { StatusBadge } from '../shared/ui/StatusBadge'
 import { LotKpiStrip } from '../features/production/LotKpiStrip'
 import { OperationalMatrix } from '../features/production/OperationalMatrix'
 import { PackingListRail } from '../features/production/PackingListRail'
 import { ProductionRouteStrip } from '../features/production/ProductionRouteStrip'
 import { PhotoReportDialog } from '../features/reports/PhotoReportDialog'
-import { useCan } from '../session'
-import type { ProductionOrderWorkspace, ProductionProcessSummary } from '../types/api'
+import { useCan } from '../shared/session'
+import type { ProductionOrderWorkspace, ProductionProcessSummary } from '../features/production/types'
 
 const number = new Intl.NumberFormat('es-PE', { maximumFractionDigits: 2 })
 const date = new Intl.DateTimeFormat('es-PE', {

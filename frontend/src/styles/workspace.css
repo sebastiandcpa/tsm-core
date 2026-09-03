@@ -115,6 +115,69 @@
 .chip--danger { border-color: var(--color-danger-border); background: var(--color-danger-soft); color: var(--color-danger); }
 .chip--warning { border-color: var(--color-warning-border); background: var(--color-warning-soft); color: var(--color-warning); }
 
+/* ===== STATUS BADGE =====
+   Cross-feature visual contract for <StatusBadge>: Orders, Production,
+   Dashboard, Warehouse, Reports, Settings and Profile all render it.
+   Moved here verbatim from orders.css (ARCH-F1); rules unchanged. */
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 20px;
+  height: 20px;
+  padding: 0 8px;
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  border-radius: 4px;
+  border: 1px solid #d4dde8;
+  background: #f8fafc;
+  color: #536277;
+  white-space: nowrap;
+}
+
+.status-badge--active {
+  border-color: #bfdbfe;
+  background: #eff6ff;
+  color: #1858af;
+}
+
+.status-badge--positive {
+  border-color: #a7e7cc;
+  background: #effbf5;
+  color: #06734f;
+}
+
+.status-badge--neutral {
+  border-color: #cbd5e1;
+  background: #f8fafc;
+  color: #475569;
+}
+
+.status-badge--warning {
+  border-color: var(--color-warning-border);
+  background: var(--color-warning-soft);
+  color: var(--color-warning);
+}
+
+.status-badge--danger {
+  border-color: var(--color-danger-border);
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
+
+
+/* ===== PROGRESS BAR BASE =====
+   Base of the shared <ProgressBar> component. Moved here verbatim from
+   production-order.css (ARCH-F1) so Orders no longer depends on the
+   Production stylesheet; rules unchanged. */
+.progress-cell { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.progress-cell__label { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.progress-cell__label span { color: var(--color-muted); font-size: 10px; font-weight: 650; }
+.progress-cell__label strong { font-size: 12px; font-weight: 700; color: var(--tsm-ink); font-variant-numeric: tabular-nums; }
+.progress-track { position: relative; height: 5px; overflow: hidden; background: var(--color-border); border-radius: 999px; }
+.progress-track > span { display: block; height: 100%; background: var(--tsm-primary); border-radius: inherit; transition: width 200ms ease; }
+
 /* ===== PAGINATION ===== */
 .workspace-pagination { display: flex; min-height: 44px; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 12px; border-top: 1px solid var(--tsm-line-inner); background: var(--tsm-surface-header); flex-wrap: wrap; }
 .workspace-pagination > span { color: var(--tsm-muted); font-size: 10.5px; font-weight: 700; font-variant-numeric: tabular-nums; }

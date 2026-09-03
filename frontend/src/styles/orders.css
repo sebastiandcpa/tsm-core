@@ -32,54 +32,6 @@
 .orders-table tbody .orders-col-dates { color: var(--tsm-muted); font-size: 10.5px; font-weight: 700; white-space: nowrap; }
 .orders-table tbody .orders-col-dates span + span { margin-left: 6px; padding-left: 6px; border-left: 1px solid var(--tsm-line); color: #94a3b8; }
 
-/* Status Badges (shared with Production, Dashboard and Order detail) */
-.status-badge {
-  display: inline-flex;
-  align-items: center;
-  min-height: 20px;
-  height: 20px;
-  padding: 0 8px;
-  font-size: 8.5px;
-  font-weight: 800;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  border-radius: 4px;
-  border: 1px solid #d4dde8;
-  background: #f8fafc;
-  color: #536277;
-  white-space: nowrap;
-}
-
-.status-badge--active {
-  border-color: #bfdbfe;
-  background: #eff6ff;
-  color: #1858af;
-}
-
-.status-badge--positive {
-  border-color: #a7e7cc;
-  background: #effbf5;
-  color: #06734f;
-}
-
-.status-badge--neutral {
-  border-color: #cbd5e1;
-  background: #f8fafc;
-  color: #475569;
-}
-
-.status-badge--warning {
-  border-color: var(--color-warning-border);
-  background: var(--color-warning-soft);
-  color: var(--color-warning);
-}
-
-.status-badge--danger {
-  border-color: var(--color-danger-border);
-  background: var(--color-danger-soft);
-  color: var(--color-danger);
-}
-
 @media (max-width: 1024px) {
   .orders-search-form { flex-wrap: wrap; width: 100%; }
 }

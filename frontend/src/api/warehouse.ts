@@ -1,4 +1,4 @@
-import { getJson, putJson } from './client'
+import { getJson, putJson } from '../shared/api/client'
 
 // Field names mirror the API payloads exactly
 // (controllers/mes_controller._warehouse_orders / _warehouse_supply_payload and

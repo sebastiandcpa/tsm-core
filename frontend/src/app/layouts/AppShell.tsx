@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
-import { Icon } from '../components/Icon'
-import type { CurrentUser } from '../types/api'
+import { Icon } from '../../shared/ui/Icon'
+import type { CurrentUser } from '../../shared/types'
 
 // utils/rbac_catalog.ROLE_SEED — the API returns role keys, not display names.
 const ROLE_LABELS: Record<string, string> = {

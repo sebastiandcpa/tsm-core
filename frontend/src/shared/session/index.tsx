@@ -1,5 +1,5 @@
 import { createContext, useContext, type ReactNode } from 'react'
-import type { CurrentUser } from './types/api'
+import type { CurrentUser } from '../types'
 
 // Single source of the authenticated session for pages that must hide actions
 // the backend would reject. Authorization itself stays server-side: this only

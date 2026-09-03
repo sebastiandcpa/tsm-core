@@ -1,10 +1,10 @@
-import { getJson } from './client'
+import { getJson } from '../shared/api/client'
 import type {
-  PageMeta,
   ProductionOrderListItem,
   ProductionOrderWorkspace,
   ProductionQueueSummary,
-} from '../types/api'
+} from '../features/production/types'
+import type { PageMeta } from '../shared/types'
 
 export interface ProductionOrderQuery {
   page: number

@@ -16,17 +16,16 @@
  * endpoint contract changes, and delete an entry only when its endpoint is retired.
  */
 
+import type { OrderListItem, OrderSummary } from '../features/orders/types'
 import type {
-  OrderListItem,
-  OrderSummary,
   ProductionOrderListItem,
   ProductionOrderWorkspace,
   ProductionTrackingData,
-} from '../types/api'
-import type { DashboardData } from './dashboard'
-import type { ReportOrder } from './reports'
-import type { RoleOption, SettingsStats, UserData } from './settings'
-import type { SupplyItem, WarehouseKPIs, WarehouseOrder } from './warehouse'
+} from '../features/production/types'
+import type { DashboardData } from '../api/dashboard'
+import type { ReportOrder } from '../api/reports'
+import type { RoleOption, SettingsStats, UserData } from '../api/settings'
+import type { SupplyItem, WarehouseKPIs, WarehouseOrder } from '../api/warehouse'
 
 /** utils/order_read_model._order_dto */
 export const ORDER_LIST_ITEM: OrderListItem = {

@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ApiClientError } from '../api/client'
+import { ApiClientError } from '../shared/api/client'
 import { getReportsOrders, type ReportOrder } from '../api/reports'
-import { Icon } from '../components/Icon'
-import { EmptyState, ErrorState, SkeletonTable } from '../components/PageState'
-import { StatusBadge } from '../components/StatusBadge'
+import { Icon } from '../shared/ui/Icon'
+import { EmptyState, ErrorState, SkeletonTable } from '../shared/ui/PageState'
+import { StatusBadge } from '../shared/ui/StatusBadge'
 import { PhotoReportDialog } from '../features/reports/PhotoReportDialog'
-import { useCan } from '../session'
+import { useCan } from '../shared/session'
 import '../styles/reports.css'
 
 // Only the photographic report has a real generator today

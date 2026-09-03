@@ -1,6 +1,6 @@
 import { NavLink } from 'react-router-dom'
-import { Icon } from '../components/Icon'
-import type { CurrentUser } from '../types/api'
+import { Icon } from '../shared/ui/Icon'
+import type { CurrentUser } from '../shared/types'
 
 type IconName = Parameters<typeof Icon>[0]['name']
 

@@ -1,5 +1,6 @@
-import { getJson } from './client'
-import type { OrderListItem, OrderSummary, PageMeta } from '../types/api'
+import { getJson } from '../shared/api/client'
+import type { OrderListItem, OrderSummary } from '../features/orders/types'
+import type { PageMeta } from '../shared/types'
 
 export interface OrderQuery {
   page: number

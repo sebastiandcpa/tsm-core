@@ -1,5 +1,5 @@
-import { Icon } from '../../components/Icon'
-import type { ProductionOrderWorkspace } from '../../types/api'
+import { Icon } from '../../shared/ui/Icon'
+import type { ProductionOrderWorkspace } from './types'
 
 interface PackingListRailProps {
   items: ProductionOrderWorkspace['packing_lists']

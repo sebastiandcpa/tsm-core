@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { ApiClientError } from '../api/client'
+import { ApiClientError } from '../shared/api/client'
 import { createUser, getUsers, updateUser, type RoleOption, type SettingsStats, type UserData } from '../api/settings'
-import { Icon } from '../components/Icon'
-import { EmptyState, ErrorState, SkeletonTable } from '../components/PageState'
-import { StatusBadge } from '../components/StatusBadge'
+import { Icon } from '../shared/ui/Icon'
+import { EmptyState, ErrorState, SkeletonTable } from '../shared/ui/PageState'
+import { StatusBadge } from '../shared/ui/StatusBadge'
 import '../styles/settings.css'
 
 interface UserForm {

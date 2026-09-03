@@ -1,10 +1,11 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { ApiClientError } from '../api/client'
+import { ApiClientError } from '../shared/api/client'
 import { getProductionOrders } from '../api/production'
-import { Icon } from '../components/Icon'
-import { EmptyState, ErrorState, SkeletonTable } from '../components/PageState'
+import { Icon } from '../shared/ui/Icon'
+import { EmptyState, ErrorState, SkeletonTable } from '../shared/ui/PageState'
 import { ProductionQueueRow } from '../features/production/ProductionQueueRow'
-import type { PageMeta, ProductionOrderListItem, ProductionQueueSummary } from '../types/api'
+import type { ProductionOrderListItem, ProductionQueueSummary } from '../features/production/types'
+import type { PageMeta } from '../shared/types'
 
 const emptySummary: ProductionQueueSummary = { total: 0, in_progress: 0, prepared: 0, delayed: 0 }
 

@@ -1,4 +1,4 @@
-import { getJson, postJson, putJson } from './client'
+import { getJson, postJson, putJson } from '../shared/api/client'
 
 export interface UserData {
   id: number

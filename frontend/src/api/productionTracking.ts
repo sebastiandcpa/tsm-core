@@ -1,8 +1,8 @@
-import { getJson } from './client'
+import { getJson } from '../shared/api/client'
 import type {
   ProductionTrackingAttention,
   ProductionTrackingData,
-} from '../types/api'
+} from '../features/production/types'
 
 export interface ProductionTrackingQuery {
   search?: string

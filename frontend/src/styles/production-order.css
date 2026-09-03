@@ -2,15 +2,6 @@
    workspace: context band, OT identity strip, flow strip, Packing List rail,
    KPI strip and the sticky operational matrix. Dense by design. ===== */
 
-/* Shared ProgressBar base (the component ships no styling of its own; it is
-   used by Production and Order pages, so its base stays global here). */
-.progress-cell { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.progress-cell__label { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-.progress-cell__label span { color: var(--color-muted); font-size: 10px; font-weight: 650; }
-.progress-cell__label strong { font-size: 12px; font-weight: 700; color: var(--tsm-ink); font-variant-numeric: tabular-nums; }
-.progress-track { position: relative; height: 5px; overflow: hidden; background: var(--color-border); border-radius: 999px; }
-.progress-track > span { display: block; height: 100%; background: var(--tsm-primary); border-radius: inherit; transition: width 200ms ease; }
-
 .production-order-page { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 
 /* ===== 1. CONTEXT BAR (44px) ===== */

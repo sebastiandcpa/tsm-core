@@ -1,4 +1,4 @@
-import { getJson } from './client'
+import { getJson } from '../shared/api/client'
 
 export interface ReportOrder {
   id: number

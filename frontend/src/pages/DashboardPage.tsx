@@ -1,10 +1,10 @@
 import { useEffect, useState, type CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 import { getDashboard, type DashboardData } from '../api/dashboard'
-import { Icon } from '../components/Icon'
-import { ErrorState, LoadingState } from '../components/PageState'
-import { StatusBadge } from '../components/StatusBadge'
-import { processIdentity } from '../features/production/processIdentity'
+import { Icon } from '../shared/ui/Icon'
+import { ErrorState, LoadingState } from '../shared/ui/PageState'
+import { StatusBadge } from '../shared/ui/StatusBadge'
+import { processIdentity } from '../shared/ui/processIdentity'
 import '../styles/dashboard.css'
 
 const number = new Intl.NumberFormat('es-PE', { maximumFractionDigits: 0 })

@@ -1,11 +1,12 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { getOrders } from '../api/orders'
-import { ApiClientError } from '../api/client'
-import { Icon } from '../components/Icon'
-import { EmptyState, ErrorState, SkeletonTable } from '../components/PageState'
-import { StatusBadge } from '../components/StatusBadge'
-import type { OrderListItem, PageMeta } from '../types/api'
+import { ApiClientError } from '../shared/api/client'
+import { Icon } from '../shared/ui/Icon'
+import { EmptyState, ErrorState, SkeletonTable } from '../shared/ui/PageState'
+import { StatusBadge } from '../shared/ui/StatusBadge'
+import type { OrderListItem } from '../features/orders/types'
+import type { PageMeta } from '../shared/types'
 
 const PAGE_SIZE = 25
 

@@ -1,6 +1,6 @@
 import { Fragment, type CSSProperties } from 'react'
-import type { ProductionProcessSummary } from '../../types/api'
-import { processIdentity, stepNumber } from './processIdentity'
+import type { ProductionProcessSummary } from './types'
+import { processIdentity, stepNumber } from '../../shared/ui/processIdentity'
 
 interface ProductionRouteStripProps {
   steps: Array<{ code: string; name: string }>

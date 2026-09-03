@@ -1,8 +1,8 @@
 import { type CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
-import { StatusBadge } from '../../components/StatusBadge'
-import type { ProductionOrderListItem } from '../../types/api'
-import { processIdentity } from './processIdentity'
+import { StatusBadge } from '../../shared/ui/StatusBadge'
+import type { ProductionOrderListItem } from './types'
+import { processIdentity } from '../../shared/ui/processIdentity'
 
 const number = new Intl.NumberFormat('es-PE', { maximumFractionDigits: 0 })
 const date = new Intl.DateTimeFormat('es-PE', {

@@ -1,4 +1,4 @@
-import { ApiClientError, postJson } from './client'
+import { ApiClientError, postJson } from '../shared/api/client'
 
 // The photographic report is a real, already implemented capability:
 //   GET  /reporte/api/fotos/<ot_id>                         (permiso reports.generate)
