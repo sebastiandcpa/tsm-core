@@ -56,6 +56,26 @@ Persistence:
 - SQLAlchemy
 - Alembic
 
+## Physical Repository Layout
+
+The repository is physically split:
+
+backend/
+- `app.py`, `db_config.py`, `extensions.py`
+- `controllers/`, `models/`, `utils/`, `database/`
+- `migrations/`, `scripts/`, `tests/`, `static/`
+- `requirements.txt`, `requirements-dev.txt`, `pyproject.toml`, `pytest.ini`
+
+frontend/
+- React + TypeScript + Vite SPA (feature-folder structure; the F1–F6
+  frontend structural migration is complete — do not redo it)
+
+There is no `app.py`, `controllers/`, `models/`, `utils/`, `migrations/` or
+`tests/` at the repository root anymore. Do not assume a root-level Flask
+entry point; the app only boots correctly with `backend/` as the working
+directory (relative `static/` mount, pytest `rootdir`, Alembic
+`script_location`, etc. all resolve from there).
+
 Target runtime:
 
 Browser
@@ -73,7 +93,8 @@ React is now the only visible frontend.
 
 Normal runtime:
 
-.\.venv\Scripts\python.exe app.py
+cd backend
+..\.venv\Scripts\python.exe app.py
 
 Application:
 
@@ -156,13 +177,14 @@ The goal is a trustworthy green suite for the current architecture.
 
 ## Validation
 
-Backend:
+Backend (run from `backend/`):
 
-.\.venv\Scripts\python.exe -m pytest -q
+cd backend
+..\.venv\Scripts\python.exe -m pytest -q
 
-Compile:
+Compile (from `backend/`):
 
-.\.venv\Scripts\python.exe -m compileall -q app.py controllers models utils migrations
+..\.venv\Scripts\python.exe -m compileall -q .
 
 Frontend:
 
@@ -174,6 +196,14 @@ npm audit
 Do not claim PASS without executing relevant validation.
 
 If something cannot be verified, report NOT VERIFIED.
+
+Safe DB rule for pytest: `backend/tests/conftest.py` runs `db.drop_all()` /
+`db.create_all()` against whatever `DATABASE_URL` (or `TEST_DATABASE_URL`,
+if set) resolves to. Never run the full suite against `DATABASE_URL` from
+`.env` without first confirming it is an isolated local database — it may
+point to Neon V4. Require an explicit, confirmed-local `TEST_DATABASE_URL`
+before executing destructive pytest setup; otherwise validate structurally
+only (`pytest --collect-only -q`) and report the full run as NOT VERIFIED.
 
 ## Git Safety
 

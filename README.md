@@ -19,24 +19,36 @@ documentation and shop-floor activity.
 
 ## Current stack
 
-- Python 3.12 and Flask
+- Python 3.12 and Flask (`backend/`)
 - SQLAlchemy, Flask-Migrate and Alembic
 - PostgreSQL 14 or later
-- Jinja templates, JavaScript and Tailwind CSS (legacy frontend)
-- React 19, TypeScript and Vite (incremental frontend in `frontend/`)
+- React 19, TypeScript and Vite (`frontend/`)
 - Gunicorn and Docker
 - Pytest and GitHub Actions
 
-Flask/Jinja remains the operational frontend while features migrate vertically
-to React through the versioned `/api/v1` boundary. Phase 1 migrates only the
-Orders list and read-only Order Summary.
+React is the only visible frontend. Flask serves the built `frontend/dist`
+as the SPA shell and exposes data through the versioned `/api/v1` boundary.
+
+## Repository layout
+
+```
+backend/   Flask app, controllers, models, services, migrations, tests
+frontend/  React + TypeScript + Vite SPA
+docs/      Architecture, design and domain documentation
+```
 
 ### React development
 
 Run Flask on port 5000, sign in there, and start Vite separately:
 
 ```powershell
-.\.venv\Scripts\python.exe app.py
+cd backend
+..\.venv\Scripts\python.exe app.py
+```
+
+In another shell:
+
+```powershell
 cd frontend
 npm ci
 npm run dev
@@ -51,8 +63,9 @@ Flask and reuses the existing session cookie. Legacy modules continue at
 ```bash
 python -m venv .venv
 .venv/Scripts/activate
-pip install -r requirements-dev.tx
 copy .env.example .env
+cd backend
+pip install -r requirements-dev.txt
 flask db upgrade
 flask run
 
@@ -96,6 +109,7 @@ deployment can represent a customer without changing source code.
 Alembic is the canonical source of the PostgreSQL schema:
 
 ```bash
+cd backend
 flask db upgrade
 
 
@@ -103,14 +117,16 @@ Do not create or repair production tables manually during application startup.
 Review generated SQL and create a verified backup before a production migration.
 
 The provider-neutral V4 reconstruction script is available a
-`scripts/rebuild_tsm_core_mes_v4.sql` for an explicitly authorized clean
+`backend/scripts/rebuild_tsm_core_mes_v4.sql` for an explicitly authorized clean
 reconstruction. It is destructive and is not part of normal application startup.
 
 ## Validation
 
 ```bash
+cd backend
 pytest -q
-python -m compileall -q app.py controllers models utils
+python -m compileall -q .
+cd ..
 npm run build:css
 cd frontend && npm ci && npm run typecheck && npm run build
 docker build -t tsm-core-api:local .
