@@ -78,7 +78,15 @@
   --tsm-process-liberacion: #8b5cf6;
   --tsm-process-galvanizado: #06b6d4;
   --tsm-process-pintura: #db2777;
+  --tsm-process-arenado: #475569;
+  --tsm-process-despacho: #1e293b;
   --tsm-process-fallback: #64748b;
+
+  /* Production workspace surfaces (historical Producción panel framing) */
+  --tsm-line-panel: #dbe4ef;
+  --tsm-line-inner: #e5eaf1;
+  --tsm-surface-header: #fbfcfe;
+  --tsm-radius-workspace-panel: 9px;
 
   --control-height: 34px;
   --shadow-surface: var(--tsm-shadow-panel);
