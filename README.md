@@ -127,8 +127,7 @@ cd backend
 pytest -q
 python -m compileall -q .
 cd ..
-npm run build:css
-cd frontend && npm ci && npm run typecheck && npm run build
+cd frontend && npm ci && npm run typecheck && npm run build && npm run build:icons
 docker build -t tsm-core-api:local .
 
 

@@ -7,7 +7,7 @@ import os
 import threading
 import time
 import unicodedata
-from flask import Blueprint, current_app, jsonify, redirect, render_template, request
+from flask import Blueprint, current_app, jsonify, redirect, request
 from flask_login import current_user, login_required
 from sqlalchemy import func, select
 from sqlalchemy.orm import joinedload, lazyload, selectinload

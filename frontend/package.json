@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "typecheck": "tsc -b --pretty false"
+    "typecheck": "tsc -b --pretty false",
+    "build:icons": "node scripts/build-lucide-sprite.mjs"
   },
   "dependencies": {
     "react": "^19.2.8",
@@ -18,6 +19,7 @@
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^6.0.1",
+    "lucide-static": "1.35.0",
     "typescript": "^7.0.2",
     "vite": "^8.2.2"
   }

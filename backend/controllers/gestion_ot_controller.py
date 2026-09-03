@@ -5,7 +5,7 @@ import re
 import traceback
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
-from flask import Blueprint, current_app, jsonify, redirect, render_template, request, send_file, url_for
+from flask import Blueprint, current_app, jsonify, redirect, request, send_file, url_for
 from flask_login import current_user, login_required
 from googleapiclient.errors import HttpError
 from sqlalchemy import or_

@@ -11,7 +11,7 @@ import threading
 import time
 from db_config import db
 from extensions import limiter
-from flask import Blueprint, current_app, jsonify, render_template, request
+from flask import Blueprint, current_app, jsonify, request
 from flask_login import current_user, login_required
 from flask_limiter.util import get_remote_address
 from utils.auth import permission_required
