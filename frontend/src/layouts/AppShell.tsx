@@ -74,7 +74,10 @@ export function AppShell({ user, children }: AppShellProps) {
           </button>
 
           <Link to="/dashboard" className="app-topbar-brand" aria-label="TSM Core — Ir al inicio">
-            TSM Core
+            <span className="app-topbar-brand__mark" aria-hidden="true" />
+            <span className="app-topbar-brand__name">
+              <strong>TSM</strong><span>Core</span>
+            </span>
           </Link>
 
           <nav className="app-primary-nav" aria-label="Módulos del sistema">
@@ -82,23 +85,27 @@ export function AppShell({ user, children }: AppShellProps) {
               to="/dashboard"
               className={({ isActive }) => `app-nav-link ${isActive ? 'is-active' : ''}`}
             >
-              Dashboard
+              <Icon name="grid" />
+              <span>Dashboard</span>
             </NavLink>
 
             <NavLink
               to="/orders"
               className={({ isActive }) => `app-nav-link ${isActive ? 'is-active' : ''}`}
             >
-              Órdenes
+              <Icon name="orders" />
+              <span>Órdenes</span>
             </NavLink>
 
             <div className="app-nav-dropdown-wrap" ref={prodDropdownRef}>
               <button
                 type="button"
-                className={`app-nav-link app-nav-dropdown-btn ${isProductionActive ? 'is-active' : ''}`}
+                className={`app-nav-link app-nav-dropdown-btn ${isProductionActive ? 'is-active' : ''} ${prodDropdownOpen ? 'is-open' : ''}`}
+                aria-haspopup="menu"
                 onClick={() => setProdDropdownOpen((prev) => !prev)}
                 aria-expanded={prodDropdownOpen}
               >
+                <Icon name="factory" />
                 <span>Producción</span>
                 <Icon
                   name="chevron"
@@ -112,7 +119,8 @@ export function AppShell({ user, children }: AppShellProps) {
                   <NavLink
                     to="/production"
                     end
-                    className={({ isActive }) => (isActive ? 'is-active' : '')}
+                    className={({ isActive }) => `app-nav-popover-item ${isActive ? 'is-active' : ''}`}
+                    role="menuitem"
                     onClick={() => setProdDropdownOpen(false)}
                   >
                     <Icon name="factory" />
@@ -124,7 +132,8 @@ export function AppShell({ user, children }: AppShellProps) {
 
                   <NavLink
                     to="/production/tracking"
-                    className={({ isActive }) => (isActive ? 'is-active' : '')}
+                    className={({ isActive }) => `app-nav-popover-item ${isActive ? 'is-active' : ''}`}
+                    role="menuitem"
                     onClick={() => setProdDropdownOpen(false)}
                   >
                     <Icon name="activity" />
@@ -141,14 +150,16 @@ export function AppShell({ user, children }: AppShellProps) {
               to="/warehouse"
               className={({ isActive }) => `app-nav-link ${isActive ? 'is-active' : ''}`}
             >
-              Almacén
+              <Icon name="warehouse" />
+              <span>Almacén</span>
             </NavLink>
 
             <NavLink
               to="/reports"
               className={({ isActive }) => `app-nav-link ${isActive ? 'is-active' : ''}`}
             >
-              Reportes
+              <Icon name="report" />
+              <span>Reportes</span>
             </NavLink>
 
           </nav>
@@ -167,7 +178,7 @@ export function AppShell({ user, children }: AppShellProps) {
                 </span>
                 <span className="app-user-copy">
                   <strong>{user.display_name}</strong>
-                  <small>{primaryRole}</small>
+                  <small title={primaryRole}>{primaryRole}</small>
                 </span>
                 <Icon
                   name="chevron"
