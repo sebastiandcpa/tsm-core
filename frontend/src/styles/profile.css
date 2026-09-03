@@ -1,106 +1,35 @@
-.profile-page {
-  padding: 24px;
-  max-width: 800px;
-  margin: 0 auto;
+/* ===== PROFILE — extends the shared workspace vocabulary (workspace.css).
+   Every rule stays scoped to .profile-page so the shared primitives are not
+   overridden for other modules. ===== */
+
+.profile-page { max-width: 1080px; }
+
+.profile-page .profile-state-cell .status-badge { align-self: flex-start; min-height: 24px; height: 24px; margin-top: 5px; font-size: 9px; }
+
+.profile-grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); align-items: start; gap: 10px; }
+.profile-security { grid-column: 1 / -1; }
+
+.profile-page .profile-form { display: flex; flex-direction: column; gap: 10px; }
+.profile-page .profile-form__actions { display: flex; justify-content: flex-end; padding-top: 2px; }
+.profile-page .profile-password-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.profile-page .profile-strength { display: block; margin-top: 2px; color: var(--tsm-muted); font-size: 9.5px; font-weight: 700; }
+
+.profile-page .profile-feedback { margin: 0; padding: 8px 10px; border: 1px solid var(--tsm-line); border-radius: var(--tsm-radius-control); font-size: 10.5px; font-weight: 750; }
+.profile-page .profile-feedback.is-ok { border-color: var(--color-positive-border); background: var(--color-positive-soft); color: #06734f; }
+.profile-page .profile-feedback.is-error { border-color: var(--color-danger-border); background: var(--color-danger-soft); color: var(--color-danger); }
+
+.profile-page .profile-roles { display: flex; margin: 0; padding: 0; flex-direction: column; gap: 6px; list-style: none; }
+.profile-page .profile-roles li { display: flex; min-height: 40px; flex-direction: column; justify-content: center; padding: 6px 10px; border: 1px solid var(--tsm-line); border-radius: var(--tsm-radius-control); background: var(--tsm-surface-soft); }
+.profile-page .profile-roles li.is-empty { color: var(--tsm-muted); font-size: 10.5px; font-weight: 700; }
+.profile-page .profile-roles strong { color: #27364e; font-size: 11px; font-weight: 850; }
+.profile-page .profile-roles small { margin-top: 2px; color: #94a3b8; font-size: 9px; font-weight: 700; letter-spacing: .04em; }
+.profile-page .profile-roles-note { margin-top: 10px; line-height: 1.45; }
+
+@media (max-width: 1080px) {
+  .profile-grid { grid-template-columns: minmax(0, 1fr); }
+  .profile-security { grid-column: auto; }
 }
 
-.page-header {
-  border-left: 3px solid var(--tsm-primary);
-  padding-left: 16px;
-  margin-bottom: 24px;
-}
-
-.page-title {
-  font-size: 24px;
-  font-weight: 600;
-  margin: 0 0 4px 0;
-  color: var(--tsm-ink);
-}
-
-.profile-card {
-  background: var(--tsm-surface);
-  border-radius: var(--tsm-radius-panel);
-  box-shadow: var(--tsm-shadow-panel);
-  border: 1px solid var(--tsm-line);
-  padding: 24px;
-  margin-bottom: 24px;
-}
-
-.profile-card h3 {
-  margin-top: 0;
-  margin-bottom: 16px;
-  font-size: 18px;
-  color: var(--tsm-ink);
-  border-bottom: 1px solid var(--tsm-line);
-  padding-bottom: 8px;
-}
-
-.form-group {
-  margin-bottom: 16px;
-}
-
-.form-group label {
-  display: block;
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--tsm-text);
-  margin-bottom: 6px;
-}
-
-.form-group input {
-  width: 100%;
-  padding: 10px 12px;
-  border: 1px solid var(--tsm-line-strong);
-  border-radius: var(--tsm-radius-control);
-  font-size: 14px;
-  color: var(--tsm-text);
-}
-
-.form-group input:focus {
-  outline: none;
-  border-color: var(--tsm-primary);
-  box-shadow: 0 0 0 2px var(--tsm-primary-soft);
-}
-
-.btn-primary {
-  padding: 10px 20px;
-  background: var(--tsm-primary);
-  color: white;
-  border: none;
-  border-radius: var(--tsm-radius-control);
-  font-size: 14px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: background 0.2s;
-}
-
-.btn-primary:hover {
-  background: var(--tsm-primary-dark);
-}
-
-.btn-primary:disabled {
-  background: var(--tsm-muted);
-  cursor: not-allowed;
-}
-
-.roles-tags {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-  margin-bottom: 16px;
-}
-
-.role-tag {
-  background: #f1f5f9;
-  color: var(--tsm-text-soft);
-  padding: 4px 8px;
-  border-radius: 4px;
-  font-size: 12px;
-  font-weight: 500;
-  border: 1px solid var(--tsm-line);
-}
-
-.status-badge-inline {
-  display: inline-block;
-  margin-bottom: 16px;
+@media (max-width: 720px) {
+  .profile-page .profile-password-grid { grid-template-columns: 1fr; }
 }

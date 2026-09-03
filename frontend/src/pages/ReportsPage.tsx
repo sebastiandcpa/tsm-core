@@ -1,55 +1,178 @@
-import React, { useState, useEffect } from 'react'
-import { getReportsOrders, ReportOrder } from '../api/reports'
+import { useEffect, useMemo, useState } from 'react'
+import { ApiClientError } from '../api/client'
+import { getReportsOrders, type ReportOrder } from '../api/reports'
+import { Icon } from '../components/Icon'
+import { EmptyState, ErrorState, SkeletonTable } from '../components/PageState'
 import { StatusBadge } from '../components/StatusBadge'
+import { PhotoReportDialog } from '../features/reports/PhotoReportDialog'
+import { useCan } from '../session'
 import '../styles/reports.css'
+
+// Only the photographic report has a real generator today
+// (POST /api/v1/production/orders/<id>/photo-report + GET /reporte/api/fotos/<id>).
+// The rest are listed as planned, never as if they worked.
+const PLANNED_REPORTS = [
+  'Avance de la OT',
+  'Elementos faltantes',
+  'Pendiente de galvanizado',
+  'Abastecimiento',
+]
 
 export function ReportsPage() {
   const [orders, setOrders] = useState<ReportOrder[]>([])
+  const [query, setQuery] = useState('')
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [reloadKey, setReloadKey] = useState(0)
+  const [photoReportOrder, setPhotoReportOrder] = useState<ReportOrder | null>(null)
+  const canGenerate = useCan('reports.generate')
 
   useEffect(() => {
-    getReportsOrders().then(res => setOrders(res.data)).catch(console.error)
-  }, [])
+    const controller = new AbortController()
+    setLoading(true)
+    setError(null)
+    getReportsOrders(controller.signal)
+      .then((response) => setOrders(response.data))
+      .catch((reason: unknown) => {
+        if (reason instanceof DOMException && reason.name === 'AbortError') return
+        setError(reason instanceof ApiClientError ? reason.message : 'No se pudieron cargar las órdenes de reportes.')
+      })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false) })
+    return () => controller.abort()
+  }, [reloadKey])
+
+  const rows = useMemo(() => {
+    const needle = query.trim().toLowerCase()
+    if (!needle) return orders
+    return orders.filter((order) => (
+      order.number.toLowerCase().includes(needle)
+      || (order.client || '').toLowerCase().includes(needle)
+      || (order.description || '').toLowerCase().includes(needle)
+    ))
+  }, [orders, query])
 
   return (
-    <div className="reports-page">
-      <div className="page-header">
-        <h1 className="page-title">Reportes operativos</h1>
-      </div>
+    <div className="page reports-page">
+      <header className="page-header">
+        <div>
+          <h1 className="page-title">Reportes operativos</h1>
+          <p className="page-subtitle">Generación de reportes por orden de trabajo</p>
+        </div>
+        <span className="page-header__note">
+          <Icon name="report" /> {canGenerate ? '1 reporte disponible' : 'Solo consulta'}
+        </span>
+      </header>
 
-      <div className="reports-table-container">
-        <table className="reports-table">
-          <thead>
-            <tr>
-              <th>OT</th>
-              <th>Cliente</th>
-              <th>Descripción</th>
-              <th>Estado</th>
-            </tr>
-          </thead>
-          <tbody>
-            {orders.map(o => (
-              <tr key={o.id}>
-                <td style={{ fontWeight: 500 }}>{o.number}</td>
-                <td>{o.client}</td>
-                <td>{o.description}</td>
-                <td><StatusBadge status={o.status} /></td>
-              </tr>
-            ))}
-            {orders.length === 0 && (
-              <tr>
-                <td colSpan={4} style={{ textAlign: 'center', padding: '24px' }}>No hay órdenes disponibles</td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
+      <section className="workspace-panel reports-capabilities" aria-label="Capacidades de reporte">
+        <header className="panel-header">
+          <p>Capacidades de reporte</p>
+          <small>{canGenerate ? 'Selecciona una OT en la tabla para generar' : 'Requiere permiso reports.generate'}</small>
+        </header>
+        <div className="reports-capability-grid">
+          <article className={`reports-capability ${canGenerate ? 'is-available' : 'is-locked'}`}>
+            <span className="reports-capability__icon"><Icon name="report" /></span>
+            <div>
+              <strong>Reporte fotográfico</strong>
+              <small>
+                {canGenerate
+                  ? 'Fotografías de la OT agrupadas por proceso, listas para imprimir o exportar.'
+                  : 'Disponible para usuarios con permiso de generación de reportes.'}
+              </small>
+            </div>
+            <em className={`chip ${canGenerate ? '' : 'chip--warning'}`}>
+              {canGenerate ? 'Disponible' : 'Sin permiso'}
+            </em>
+          </article>
 
-      <div className="quick-actions">
-        <button className="action-btn">Avance OT</button>
-        <button className="action-btn">Elementos faltantes</button>
-        <button className="action-btn">Pendiente galvanizado</button>
-        <button className="action-btn">Abastecimiento</button>
-      </div>
+          {PLANNED_REPORTS.map((label) => (
+            <article className="reports-capability is-planned" key={label}>
+              <span className="reports-capability__icon"><Icon name="report" /></span>
+              <div>
+                <strong>{label}</strong>
+                <small>Sin generador implementado en esta versión.</small>
+              </div>
+              <em className="chip">Próximamente</em>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <section className="workspace-panel" aria-label="Órdenes disponibles para reportes">
+        <div className="workspace-toolbar">
+          <div className="toolbar-group">
+            <label className="toolbar-search">
+              <Icon name="search" />
+              <input
+                type="search"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Buscar por OT, cliente o descripción"
+                aria-label="Buscar órdenes"
+              />
+            </label>
+            <span className="toolbar-chip">
+              {query.trim() ? `${rows.length} de ${orders.length} órdenes` : `${orders.length} órdenes`}
+            </span>
+          </div>
+        </div>
+
+        {loading && <SkeletonTable rows={8} />}
+
+        {!loading && error && <ErrorState message={error} retry={() => setReloadKey((key) => key + 1)} />}
+
+        {!loading && !error && rows.length === 0 && (
+          <EmptyState
+            title="No hay órdenes disponibles"
+            message={query.trim()
+              ? 'Ninguna orden coincide con la búsqueda.'
+              : 'El catálogo no devolvió órdenes para reportes.'}
+          />
+        )}
+
+        {!loading && !error && rows.length > 0 && (
+          <div className="data-table-scroll">
+            <table className="data-table reports-table">
+              <thead>
+                <tr>
+                  <th scope="col">OT</th>
+                  <th scope="col">Cliente</th>
+                  <th scope="col">Descripción</th>
+                  <th className="is-center" scope="col">Estado</th>
+                  <th className="is-center" scope="col">Reporte</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((order) => (
+                  <tr key={order.id}>
+                    <th scope="row" className="reports-col-ot"><span className="data-table__ref">{order.number}</span></th>
+                    <td className="is-truncate">{order.client || '—'}</td>
+                    <td className="is-truncate is-muted" title={order.description || undefined}>{order.description || '—'}</td>
+                    <td className="is-center"><StatusBadge status={order.status} /></td>
+                    <td className="is-center">
+                      {canGenerate ? (
+                        <button
+                          type="button"
+                          className="button button--secondary reports-photo-action"
+                          onClick={() => setPhotoReportOrder(order)}
+                          title={`Generar reporte fotográfico de la OT ${order.number}`}
+                        >
+                          <Icon name="report" /> Fotográfico
+                        </button>
+                      ) : (
+                        <span className="is-muted reports-no-action">Sin permiso</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      {photoReportOrder && (
+        <PhotoReportDialog order={photoReportOrder} onClose={() => setPhotoReportOrder(null)} />
+      )}
     </div>
   )
 }

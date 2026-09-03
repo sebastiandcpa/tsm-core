@@ -1,43 +1,52 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
+import { getDashboard, type DashboardData } from '../api/dashboard'
 import { Icon } from '../components/Icon'
-import { LoadingState, ErrorState } from '../components/PageState'
-import { getDashboard, DashboardData } from '../api/dashboard'
-import '../styles/dashboard.css'
+import { ErrorState, LoadingState } from '../components/PageState'
 import { StatusBadge } from '../components/StatusBadge'
+import { processIdentity } from '../features/production/processIdentity'
+import '../styles/dashboard.css'
+
+const number = new Intl.NumberFormat('es-PE', { maximumFractionDigits: 0 })
+
+const ALERT_TONE: Record<string, { className: string; label: string; icon: 'warning' | 'timer' | 'info' }> = {
+  high: { className: 'is-high', label: 'Alta', icon: 'warning' },
+  medium: { className: 'is-medium', label: 'Media', icon: 'timer' },
+  low: { className: 'is-low', label: 'Baja', icon: 'info' },
+}
+
+function progressTone(value: number) {
+  if (value >= 99.95) return 'is-complete'
+  if (value > 0) return 'is-progress'
+  return 'is-zero'
+}
 
 export function DashboardPage() {
   const [data, setData] = useState<DashboardData | null>(null)
-  const [error, setError] = useState<Error | null>(null)
+  const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
-  const [lastUpdate, setLastUpdate] = useState<Date>(new Date())
 
   useEffect(() => {
     let mounted = true
     const controller = new AbortController()
-    
+
     async function fetchDashboard() {
       try {
         const result = await getDashboard(controller.signal)
         if (mounted) {
           setData(result)
           setError(null)
-          setLastUpdate(new Date())
         }
-      } catch (err: any) {
-        if (mounted && err.name !== 'AbortError') {
-          setError(err)
-        }
+      } catch (reason: unknown) {
+        if (reason instanceof DOMException && reason.name === 'AbortError') return
+        if (mounted) setError('No se pudo cargar el dashboard.')
       } finally {
-        if (mounted) {
-          setLoading(false)
-        }
+        if (mounted) setLoading(false)
       }
     }
 
     fetchDashboard()
     const interval = setInterval(fetchDashboard, 15000)
-
     return () => {
       mounted = false
       controller.abort()
@@ -45,278 +54,195 @@ export function DashboardPage() {
     }
   }, [])
 
-  if (loading && !data) return <LoadingState label="Cargando panel de control..." />
-  if (error && !data) return <ErrorState message="No se pudo cargar el dashboard." />
+  if (loading && !data) return <LoadingState label="Cargando panel de control" />
+  if (error && !data) return <ErrorState message={error} />
   if (!data) return null
 
   const { summary, operations } = data
   const { kpis, orders, processes, supplies, alerts } = operations
 
-  const formatNumber = (num: number) => num.toLocaleString('es-CL')
-  const formatTime = (date: Date) => date.toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' })
-
   return (
-    <section className="mes-dashboard-page" aria-labelledby="dashboard-title">
-      <header className="dashboard-heading flex items-center justify-between">
+    <section className="page dashboard-page" aria-labelledby="dashboard-title">
+      <header className="page-header">
         <div>
-          <span className="tsm-eyebrow">OPERACIÓN MES</span>
-          <h1 id="dashboard-title" className="tsm-title">Dashboard operacional</h1>
+          <h1 className="page-title" id="dashboard-title">Dashboard operacional</h1>
+          <p className="page-subtitle">Operación MES · datos en vivo del catálogo de OTs</p>
         </div>
-        <div className="dashboard-refresh-note" title="Se actualiza cada 15 segundos">
-          <Icon name="refresh" />
-          <span>Actualización automática</span>
-        </div>
+        <span className="page-header__note" title="El panel se actualiza cada 15 segundos">
+          <Icon name="refresh" /> Actualización automática
+        </span>
       </header>
 
-      <div className="mes-kpi-grid grid">
-        <div className="mes-kpi-card flex surface">
-          <div className="mes-kpi-icon flex items-center justify-center bg-blue-50">
-            <Icon name="orders" />
-          </div>
-          <div className="mes-kpi-copy flex-1 flex flex-col justify-center">
-            <small>OT EN PROCESO</small>
-            <strong>{summary.active_orders}</strong>
-            <p>Órdenes activas</p>
-          </div>
+      <section className="summary-strip" aria-label="Indicadores operativos">
+        <div className="summary-cell summary-cell--dark">
+          <span>OT en proceso</span>
+          <strong>{summary.active_orders}</strong>
+          <small>Órdenes activas</small>
         </div>
-        <div className="mes-kpi-card flex surface">
-          <div className="mes-kpi-icon flex items-center justify-center bg-blue-50">
-            <Icon name="activity" />
-          </div>
-          <div className="mes-kpi-copy flex-1 flex flex-col justify-center">
-            <small>AVANCE FÍSICO</small>
-            <strong>{kpis.physical_progress.toFixed(1)}%</strong>
-            <p>{formatNumber(kpis.advanced_weight_kg)} kg equivalentes</p>
-          </div>
+        <div className="summary-cell">
+          <span>Avance físico</span>
+          <strong>{kpis.physical_progress.toFixed(1)}%</strong>
+          <small>{number.format(kpis.advanced_weight_kg)} kg equivalentes</small>
         </div>
-        <div className="mes-kpi-card flex surface">
-          <div className="mes-kpi-icon flex items-center justify-center bg-red-50">
-            <Icon name="warning" />
-          </div>
-          <div className="mes-kpi-copy flex-1 flex flex-col justify-center">
-            <small>OT FUERA DE FECHA</small>
-            <strong>{summary.delayed_orders}</strong>
-            <p>Según fecha de término</p>
-          </div>
+        <div className={`summary-cell ${summary.delayed_orders > 0 ? 'summary-cell--attention is-danger' : ''}`}>
+          <span>{summary.delayed_orders > 0 && <i aria-hidden="true" />}OT fuera de fecha</span>
+          <strong>{summary.delayed_orders}</strong>
+          <small>Según fecha de término</small>
         </div>
-        <div className="mes-kpi-card flex surface">
-          <div className="mes-kpi-icon flex items-center justify-center bg-orange-50">
-            <Icon name="timer" />
-          </div>
-          <div className="mes-kpi-copy flex-1 flex flex-col justify-center">
-            <small>PENDIENTE GALVANIZADO</small>
-            <strong>{formatNumber(kpis.pending_galvanizing_kg)}</strong>
-            <p>kg liberados aún no galvanizados</p>
-          </div>
+        <div className="summary-cell">
+          <span>Pendiente galvanizado</span>
+          <strong>{number.format(kpis.pending_galvanizing_kg)}</strong>
+          <small>kg liberados sin galvanizar</small>
         </div>
-        <div className="mes-kpi-card flex surface">
-          <div className="mes-kpi-icon flex items-center justify-center bg-green-50">
-            <Icon name="truck" />
-          </div>
-          <div className="mes-kpi-copy flex-1 flex flex-col justify-center">
-            <small>PESO DESPACHADO</small>
-            <strong>{formatNumber(kpis.dispatched_kg)}</strong>
-            <p>kg registrados en despacho</p>
-          </div>
+        <div className="summary-cell">
+          <span>Peso despachado</span>
+          <strong>{number.format(kpis.dispatched_kg)}</strong>
+          <small>kg registrados en despacho</small>
         </div>
-      </div>
+      </section>
 
-      <div className="mes-dashboard-grid grid">
-        <div className="flex flex-col gap-10">
-          <section className="mes-panel surface">
-            <header className="mes-panel-header flex items-center justify-between">
-              <h2>Producción por OT</h2>
-              <Link to="/orders">Ver catálogo &rarr;</Link>
-            </header>
-            <div id="dashboard-orders">
-              <table className="mes-table dashboard-orders-table w-full">
-                <thead>
-                  <tr>
-                    <th className="text-left">OT</th>
-                    <th className="text-left">CLIENTE / ESTRUCTURA</th>
-                    <th className="text-right">PL</th>
-                    <th className="text-left">AVANCE FÍSICO</th>
-                    <th className="text-right">KG AVANZADOS / TOTAL</th>
-                    <th className="text-center">ESTADO</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {orders.map(order => (
-                    <tr key={order.ot}>
-                      <td>
-                        <Link to={`/production/orders/${order.ot}`} className="mes-table-link font-bold text-blue-600 hover:underline">{order.ot}</Link>
-                      </td>
-                      <td>
-                        <strong>{order.cliente}</strong>
-                        <small className="block truncate">{order.description}</small>
-                      </td>
-                      <td className="text-right">{order.packing_lists}</td>
-                      <td>
-                        <div className="mes-progress-cell">
-                          <span>{order.progress.toFixed(1)}%</span>
-                          <i className="block w-full"><b className="block h-full" style={{ width: `${order.progress}%` }}></b></i>
-                        </div>
-                      </td>
-                      <td className="text-right">
-                        {formatNumber(order.advanced_kg)} / {formatNumber(order.weight_kg)}
-                      </td>
-                      <td className="text-center">
-                        <StatusBadge status={order.state} />
-                      </td>
-                    </tr>
-                  ))}
-                  {orders.length === 0 && (
-                    <tr>
-                      <td colSpan={6} className="text-center py-4 text-gray-500">Sin órdenes activas</td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </section>
-
-          <section className="mes-panel surface">
-            <header className="mes-panel-header flex items-center justify-between">
-              <h2>Abastecimiento por OT</h2>
-              <Link to="/warehouse">Abrir almacén &rarr;</Link>
-            </header>
-            <div id="dashboard-supplies">
-              <table className="mes-table dashboard-supplies-table w-full">
-                <thead>
-                  <tr>
-                    <th className="text-left">OT</th>
-                    <th className="text-center">REQUERIMIENTOS</th>
-                    <th className="text-center">PENDIENTE</th>
-                    <th className="text-center">COMPRADO</th>
-                    <th className="text-center">DISPONIBLE</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {supplies.map(supply => (
-                    <tr key={supply.ot_id}>
-                      <td>
-                        <Link to={`/warehouse?ot=${supply.ot_id}`} className="mes-table-link font-bold text-blue-600 hover:underline">{supply.ot}</Link>
-                        <small className="block truncate">{supply.cliente}</small>
-                      </td>
-                      <td>{supply.requirements}</td>
-                      <td>{supply.pending}</td>
-                      <td>{supply.purchased}</td>
-                      <td>{supply.available}</td>
-                    </tr>
-                  ))}
-                  {supplies.length === 0 && (
-                    <tr>
-                      <td colSpan={5} className="text-center py-4 text-gray-500">Sin requerimientos</td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </section>
-        </div>
-
-        <div className="flex flex-col gap-10">
-          <section className="mes-panel surface">
-            <header className="mes-panel-header flex items-center justify-between">
-              <h2>Avance por proceso y OT</h2>
-              <span className="mes-panel-hint text-gray-500">Solo órdenes en proceso</span>
-            </header>
-            <div id="dashboard-processes" className="mes-process-orders">
-              {processes.map(proc => (
-                <article key={proc.ot} className="mes-process-order">
-                  <header>
-                    <div className="mes-process-order-identity">
-                      <Link to={`/production/orders/${proc.ot}`} className="font-bold text-blue-600 hover:underline">{proc.ot}</Link>
-                      <small>{proc.cliente}</small>
-                    </div>
-                    <div className="mes-process-overall">
-                      <small>GLOBAL</small>
-                      <div className="mes-progress-cell">
-                        <span>{proc.progress.toFixed(1)}%</span>
-                        <i className="block w-full"><b className="block h-full" style={{ width: `${proc.progress}%` }}></b></i>
-                      </div>
-                    </div>
-                  </header>
-                  <div className="mes-process-order-grid">
-                    {proc.processes.map(step => (
-                      <div key={step.code} className="mes-process-step">
-                        <span>{step.name}</span>
-                        <div className="mes-progress-cell">
-                          <i className="block w-full"><b className="block h-full" style={{ width: `${step.progress}%` }}></b></i>
-                          <span>{step.progress.toFixed(0)}%</span>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </article>
-              ))}
-              {processes.length === 0 && (
-                <div className="mes-empty is-compact text-center text-gray-500">
-                  Sin procesos activos
-                </div>
-              )}
-            </div>
-          </section>
-
-          <section className="mes-panel surface mes-panel-alerts">
-            <header className="mes-panel-header flex items-center justify-between">
-              <h2>Alertas y pendientes</h2>
-            </header>
-            <div id="dashboard-alerts" className="mes-alert-list">
-              {alerts.map((alert, idx) => {
-                const iconName = alert.level === 'high' ? 'warning' : alert.level === 'medium' ? 'timer' : 'info'
-                const severityClass = alert.level === 'high' ? 'is-high' : alert.level === 'medium' ? 'is-medium' : 'is-low'
-                const severityLabel = alert.level === 'high' ? 'ALTA' : alert.level === 'medium' ? 'MEDIA' : 'BAJA'
-                return (
-                  <article key={idx} className={`flex ${severityClass}`}>
-                    <Icon name={iconName} className="flex-shrink-0" />
-                    <div>
-                      <div>
-                        <strong>{alert.title}</strong>
-                        <span className="mes-alert-severity">{severityLabel}</span>
-                      </div>
-                      <span className="block text-gray-600 mt-1">{alert.detail}</span>
-                    </div>
-                  </article>
-                )
-              })}
-              {alerts.length === 0 && (
-                <div className="mes-empty is-compact text-center text-gray-500">
-                  Sin alertas operativas
-                </div>
-              )}
-            </div>
-          </section>
-        </div>
-      </div>
-
-      <div className="mes-report-strip grid items-center">
-        <header>
-          <h2>Reportes operativos</h2>
-          <p>Exportación rápida de datos</p>
+      <section className="workspace-panel dashboard-alerts" aria-label="Alertas y pendientes">
+        <header className="panel-header">
+          <p>Alertas y pendientes</p>
+          <small>{alerts.length > 0 ? `${alerts.length} activas` : 'Sin alertas'}</small>
         </header>
-        <div className="mes-report-actions">
-          <Link to="/reports/avance-ot" className="flex items-center justify-center gap-2">
-            <Icon name="report" />
-            <span>Avance OT</span>
-          </Link>
-          <Link to="/reports/elementos-faltantes" className="flex items-center justify-center gap-2">
-            <Icon name="report" />
-            <span>Elementos faltantes</span>
-          </Link>
-          <Link to="/reports/pendiente-galvanizado" className="flex items-center justify-center gap-2">
-            <Icon name="report" />
-            <span>Pendiente galvanizado</span>
-          </Link>
-          <Link to="/reports/abastecimiento" className="flex items-center justify-center gap-2">
-            <Icon name="report" />
-            <span>Abastecimiento</span>
-          </Link>
-          <Link to="/reports/export-pdf" className="flex items-center justify-center gap-2">
-            <Icon name="download" />
-            <span>Exportar PDF</span>
-          </Link>
-        </div>
+        {alerts.length === 0 ? (
+          <p className="panel-note dashboard-alerts__empty">Sin alertas operativas registradas.</p>
+        ) : (
+          <ul className="dashboard-alert-list">
+            {alerts.map((alert, index) => {
+              const tone = ALERT_TONE[alert.level] || ALERT_TONE.low
+              return (
+                <li className={`dashboard-alert ${tone.className}`} key={`${alert.title}-${index}`}>
+                  <Icon name={tone.icon} />
+                  <div>
+                    <strong>{alert.title}</strong>
+                    <span>{alert.detail}</span>
+                  </div>
+                  <em>{tone.label}</em>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+      </section>
+
+      <div className="dashboard-grid">
+        <section className="workspace-panel" aria-label="Producción por OT">
+          <header className="panel-header">
+            <p>Producción por OT</p>
+            <Link to="/orders">Ver catálogo →</Link>
+          </header>
+          <div className="data-table-scroll dashboard-scroll">
+            <table className="data-table dashboard-orders-table">
+              <thead>
+                <tr>
+                  <th scope="col">OT</th>
+                  <th scope="col">Cliente / estructura</th>
+                  <th className="is-num" scope="col">PL</th>
+                  <th scope="col">Avance físico</th>
+                  <th className="is-num" scope="col">Kg avanzados / total</th>
+                  <th className="is-center" scope="col">Estado</th>
+                </tr>
+              </thead>
+              <tbody>
+                {orders.map((order) => (
+                  <tr key={order.id}>
+                    <th scope="row">
+                      <Link className="data-table__ref" to={`/production/orders/${order.id}`}>{order.ot}</Link>
+                    </th>
+                    <td className="is-truncate">
+                      {order.cliente || '—'}
+                      <small className="data-table__sub">{order.description || 'Sin descripción'}</small>
+                    </td>
+                    <td className="is-num">{order.packing_lists}</td>
+                    <td>
+                      <div className="table-progress">
+                        <strong className={progressTone(order.progress)}>{order.progress.toFixed(1)}%</strong>
+                        <i aria-hidden="true"><b className={progressTone(order.progress)} style={{ width: `${Math.min(order.progress, 100)}%` }} /></i>
+                      </div>
+                    </td>
+                    <td className="is-num">{number.format(order.advanced_kg)} / {number.format(order.weight_kg)}</td>
+                    <td className="is-center"><StatusBadge status={order.state} /></td>
+                  </tr>
+                ))}
+                {orders.length === 0 && (
+                  <tr><td className="data-table__empty" colSpan={6}><p className="panel-note dashboard-empty">Sin órdenes activas</p></td></tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section className="workspace-panel" aria-label="Avance por proceso y OT">
+          <header className="panel-header">
+            <p>Avance por proceso</p>
+            <small>Solo órdenes en proceso</small>
+          </header>
+          <div className="dashboard-process-list">
+            {processes.length === 0 && <p className="panel-note">Sin procesos activos</p>}
+            {processes.map((row) => (
+              <article className="dashboard-process" key={row.id}>
+                <header>
+                  <div>
+                    <Link className="data-table__ref" to={`/production/orders/${row.id}`}>{row.ot}</Link>
+                    <small>{row.cliente || 'Sin cliente'}</small>
+                  </div>
+                  <strong className={progressTone(row.progress)}>{row.progress.toFixed(1)}%</strong>
+                </header>
+                <div className="dashboard-process__steps">
+                  {row.processes.map((step) => (
+                    <div
+                      key={step.code}
+                      style={{ '--process-accent': processIdentity(step.code, step.name).accent } as CSSProperties}
+                    >
+                      <span title={step.name}>{processIdentity(step.code, step.name).short}</span>
+                      <i aria-hidden="true"><b style={{ width: `${Math.min(step.progress, 100)}%` }} /></i>
+                      <strong>{step.progress.toFixed(0)}%</strong>
+                    </div>
+                  ))}
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        <section className="workspace-panel dashboard-supplies" aria-label="Abastecimiento por OT">
+          <header className="panel-header">
+            <p>Abastecimiento por OT</p>
+            <Link to="/warehouse">Abrir almacén →</Link>
+          </header>
+          <div className="data-table-scroll dashboard-scroll">
+            <table className="data-table dashboard-supplies-table">
+              <thead>
+                <tr>
+                  <th scope="col">OT</th>
+                  <th className="is-num" scope="col">Requerimientos</th>
+                  <th className="is-num" scope="col">Pendiente</th>
+                  <th className="is-num" scope="col">Comprado</th>
+                  <th className="is-num" scope="col">Disponible</th>
+                </tr>
+              </thead>
+              <tbody>
+                {supplies.map((supply) => (
+                  <tr key={supply.ot_id}>
+                    <th scope="row">
+                      <Link className="data-table__ref" to="/warehouse">{supply.ot}</Link>
+                      <small className="data-table__sub">{supply.cliente || 'Sin cliente'}</small>
+                    </th>
+                    <td className="is-num">{supply.requirements}</td>
+                    <td className="is-num">{supply.pending}</td>
+                    <td className="is-num">{supply.purchased}</td>
+                    <td className="is-num">{supply.available}</td>
+                  </tr>
+                ))}
+                {supplies.length === 0 && (
+                  <tr><td className="data-table__empty" colSpan={5}><p className="panel-note dashboard-empty">Sin requerimientos</p></td></tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </section>
       </div>
     </section>
   )

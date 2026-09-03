@@ -117,25 +117,25 @@ export function OrdersPage() {
     : 'Sin referencia')
 
   return (
-    <div className="orders-page">
-      <header className="orders-header">
+    <div className="page orders-page">
+      <header className="page-header">
         <div>
-          <h1 id="orders-title">Órdenes de trabajo</h1>
-          <p>Catálogo centralizado de OTs</p>
+          <h1 className="page-title" id="orders-title">Órdenes de trabajo</h1>
+          <p className="page-subtitle">Catálogo centralizado de OTs</p>
         </div>
-        <span className="orders-header__scope">
+        <span className="page-header__note">
           {search ? `Búsqueda: "${search}"` : 'Catálogo completo'}
         </span>
       </header>
 
-      <section className="orders-summary-strip" aria-label="Resumen operativo del catálogo">
-        <div className="orders-summary-strip__total">
+      <section className="summary-strip" aria-label="Resumen operativo del catálogo">
+        <div className="summary-cell summary-cell--dark">
           <span>Total órdenes</span>
           <strong>{counts ? counts.total : '—'}</strong>
           <small>{search ? 'En la búsqueda actual' : 'En catálogo'}</small>
         </div>
         {STATES.map((state) => (
-          <div key={state} className={`orders-summary-cell ${STATE_TONE[state]}`}>
+          <div key={state} className={`summary-cell ${STATE_TONE[state]}`}>
             <span><i aria-hidden="true" />{state}</span>
             <strong>{counts ? counts.byState[state] : '—'}</strong>
             <small>{counts ? share(counts.byState[state]) : 'Sin referencia'}</small>
@@ -148,14 +148,14 @@ export function OrdersPage() {
         </div>
       </section>
 
-      <section className="orders-panel" aria-label="Listado de órdenes de trabajo">
-        <div className="orders-toolbar">
-          <div className="orders-tabs" role="tablist" aria-label="Filtro por estado">
+      <section className="workspace-panel" aria-label="Listado de órdenes de trabajo">
+        <div className="workspace-toolbar">
+          <div className="toolbar-tabs" role="tablist" aria-label="Filtro por estado">
             <button
               type="button"
               role="tab"
               aria-selected={!status}
-              className={`orders-tab ${!status ? 'is-active' : ''}`}
+              className={`toolbar-tab ${!status ? 'is-active' : ''}`}
               onClick={() => handleTabChange('')}
             >
               Todas {counts && <b>{counts.total}</b>}
@@ -166,7 +166,7 @@ export function OrdersPage() {
                 type="button"
                 role="tab"
                 aria-selected={status === state}
-                className={`orders-tab ${status === state ? 'is-active' : ''}`}
+                className={`toolbar-tab ${status === state ? 'is-active' : ''}`}
                 onClick={() => handleTabChange(state)}
               >
                 {state} {counts && <b>{counts.byState[state]}</b>}
@@ -174,8 +174,8 @@ export function OrdersPage() {
             ))}
           </div>
 
-          <form className="orders-search-form" onSubmit={submitSearch} role="search">
-            <label className="orders-search">
+          <form className="toolbar-group orders-search-form" onSubmit={submitSearch} role="search">
+            <label className="toolbar-search">
               <Icon name="search" />
               <input
                 type="text"
@@ -221,8 +221,8 @@ export function OrdersPage() {
         )}
 
         {!loading && !error && orders.length > 0 && (
-          <div className="orders-table-scroll">
-            <table className="orders-table">
+          <div className="data-table-scroll">
+            <table className="data-table orders-table">
               <thead>
                 <tr>
                   <th className="orders-col-ot" scope="col">OT</th>
@@ -255,7 +255,7 @@ export function OrdersPage() {
                         <span>{displayDate(order.dates.end)}</span>
                       </td>
                       <td className="orders-col-progress">
-                        <div className="orders-progress">
+                        <div className="table-progress">
                           <strong className={progressState(progress)}>{progress.toFixed(1)}%</strong>
                           <i aria-hidden="true"><b className={progressState(progress)} style={{ width: `${progress}%` }} /></i>
                         </div>
@@ -272,7 +272,7 @@ export function OrdersPage() {
         )}
 
         {!loading && !error && meta && meta.total_pages > 1 && (
-          <nav className="orders-pagination" aria-label="Paginación de órdenes">
+          <nav className="workspace-pagination" aria-label="Paginación de órdenes">
             <span>
               Página <strong>{meta.page}</strong> de <strong>{meta.total_pages}</strong> · {meta.total} órdenes
             </span>

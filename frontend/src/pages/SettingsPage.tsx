@@ -1,194 +1,299 @@
-import React, { useState, useEffect } from 'react'
-import { getUsers, createUser, updateUser, UserData, SettingsStats } from '../api/settings'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { ApiClientError } from '../api/client'
+import { createUser, getUsers, updateUser, type RoleOption, type SettingsStats, type UserData } from '../api/settings'
+import { Icon } from '../components/Icon'
+import { EmptyState, ErrorState, SkeletonTable } from '../components/PageState'
 import { StatusBadge } from '../components/StatusBadge'
 import '../styles/settings.css'
 
+interface UserForm {
+  nombre: string
+  username: string
+  password: string
+  activo: boolean
+  roles: string[]
+}
+
+const emptyForm: UserForm = { nombre: '', username: '', password: '', activo: true, roles: [] }
+
 export function SettingsPage() {
   const [users, setUsers] = useState<UserData[]>([])
-  const [roles, setRoles] = useState<string[]>([])
+  const [roles, setRoles] = useState<RoleOption[]>([])
   const [stats, setStats] = useState<SettingsStats | null>(null)
   const [searchTerm, setSearchTerm] = useState('')
-  
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [formError, setFormError] = useState<string | null>(null)
+  const [reloadKey, setReloadKey] = useState(0)
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [editingUser, setEditingUser] = useState<UserData | null>(null)
-  const [formData, setFormData] = useState({ nombre: '', username: '', password: '', activo: true, roles: [] as string[] })
+  const [formData, setFormData] = useState<UserForm>(emptyForm)
 
   useEffect(() => {
-    loadData()
-  }, [])
+    const controller = new AbortController()
+    setLoading(true)
+    setError(null)
+    getUsers(controller.signal)
+      .then((response) => {
+        setUsers(response.data.users)
+        setRoles(response.data.roles)
+        setStats(response.data.stats)
+      })
+      .catch((reason: unknown) => {
+        if (reason instanceof DOMException && reason.name === 'AbortError') return
+        setError(reason instanceof ApiClientError ? reason.message : 'No se pudieron cargar los usuarios.')
+      })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false) })
+    return () => controller.abort()
+  }, [reloadKey])
 
-  const loadData = () => {
-    getUsers().then(res => {
-      setUsers(res.data.users)
-      setRoles(res.data.roles)
-      setStats(res.data.stats)
-    }).catch(console.error)
-  }
-
-  const handleOpenModal = (user?: UserData) => {
+  function handleOpenModal(user?: UserData) {
+    setFormError(null)
     if (user) {
       setEditingUser(user)
       setFormData({ nombre: user.nombre, username: user.username, password: '', activo: user.activo, roles: [...user.roles] })
     } else {
       setEditingUser(null)
-      setFormData({ nombre: '', username: '', password: '', activo: true, roles: [] })
+      setFormData(emptyForm)
     }
     setIsModalOpen(true)
   }
 
-  const handleCloseModal = () => {
+  function handleCloseModal() {
     setIsModalOpen(false)
     setEditingUser(null)
+    setFormError(null)
   }
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault()
+  function handleSubmit(event: FormEvent) {
+    event.preventDefault()
+    setFormError(null)
+    const onDone = () => {
+      setReloadKey((key) => key + 1)
+      handleCloseModal()
+    }
+    const onFail = (reason: unknown) => {
+      setFormError(reason instanceof ApiClientError ? reason.message : 'No se pudo guardar el usuario.')
+    }
+
     if (editingUser) {
-      const payload: any = { nombre: formData.nombre, username: formData.username, activo: formData.activo, roles: formData.roles }
+      const payload: Parameters<typeof updateUser>[1] = {
+        nombre: formData.nombre,
+        username: formData.username,
+        activo: formData.activo,
+        roles: formData.roles,
+      }
       if (formData.password) payload.password = formData.password
-      
-      updateUser(editingUser.id, payload).then(() => {
-        loadData()
-        handleCloseModal()
-      }).catch(console.error)
+      updateUser(editingUser.id, payload).then(onDone).catch(onFail)
     } else {
-      createUser({ nombre: formData.nombre, username: formData.username, password: formData.password, roles: formData.roles }).then(() => {
-        loadData()
-        handleCloseModal()
-      }).catch(console.error)
+      createUser({
+        nombre: formData.nombre,
+        username: formData.username,
+        password: formData.password,
+        roles: formData.roles,
+      }).then(onDone).catch(onFail)
     }
   }
 
-  const handleRoleToggle = (role: string) => {
-    setFormData(prev => {
-      const roles = prev.roles.includes(role) ? prev.roles.filter(r => r !== role) : [...prev.roles, role]
-      return { ...prev, roles }
-    })
+  function handleRoleToggle(role: string) {
+    setFormData((prev) => ({
+      ...prev,
+      roles: prev.roles.includes(role) ? prev.roles.filter((item) => item !== role) : [...prev.roles, role],
+    }))
   }
 
-  const filteredUsers = users.filter(u => 
-    u.nombre.toLowerCase().includes(searchTerm.toLowerCase()) || 
-    u.username.toLowerCase().includes(searchTerm.toLowerCase())
-  )
+  const filteredUsers = useMemo(() => {
+    const needle = searchTerm.trim().toLowerCase()
+    if (!needle) return users
+    return users.filter((user) => (
+      user.nombre.toLowerCase().includes(needle) || user.username.toLowerCase().includes(needle)
+    ))
+  }, [users, searchTerm])
 
   return (
-    <div className="settings-page">
-      <div className="page-header">
-        <h1 className="page-title">Gestión de Accesos</h1>
-        <button className="btn-primary" onClick={() => handleOpenModal()}>+ Crear Usuario</button>
-      </div>
+    <div className="page settings-page">
+      <header className="page-header">
+        <div>
+          <h1 className="page-title">Gestión de accesos</h1>
+          <p className="page-subtitle">Usuarios, roles y estado de acceso al sistema</p>
+        </div>
+        <div className="page-header__actions">
+          <button type="button" className="button button--primary" onClick={() => handleOpenModal()}>
+            <Icon name="people" /> Crear usuario
+          </button>
+        </div>
+      </header>
 
       {stats && (
-        <div className="stats-strip">
-          <div className="stat-item">
-            <span className="stat-label">Total</span>
-            <span className="stat-value">{stats.total}</span>
+        <section className="summary-strip" aria-label="Resumen de accesos">
+          <div className="summary-cell summary-cell--dark">
+            <span>Total usuarios</span>
+            <strong>{stats.total}</strong>
+            <small>Registrados</small>
           </div>
-          <div className="stat-item">
-            <span className="stat-label">Activos</span>
-            <span className="stat-value">{stats.activos}</span>
+          <div className="summary-cell is-positive">
+            <span><i aria-hidden="true" />Activos</span>
+            <strong>{stats.active}</strong>
+            <small>Con acceso habilitado</small>
           </div>
-          <div className="stat-item">
-            <span className="stat-label">Administradores</span>
-            <span className="stat-value">{stats.administradores}</span>
+          <div className="summary-cell is-active">
+            <span><i aria-hidden="true" />Administradores</span>
+            <strong>{stats.admins}</strong>
+            <small>Rol de sistema</small>
           </div>
-          <div className="stat-item">
-            <span className="stat-label">Oficina</span>
-            <span className="stat-value">{stats.oficina}</span>
+          <div className="summary-cell">
+            <span>Oficina</span>
+            <strong>{stats.office}</strong>
+            <small>Producción oficina</small>
           </div>
-          <div className="stat-item">
-            <span className="stat-label">Planta</span>
-            <span className="stat-value">{stats.planta}</span>
+          <div className="summary-cell">
+            <span>Planta</span>
+            <strong>{stats.plant}</strong>
+            <small>Producción planta</small>
           </div>
-        </div>
+        </section>
       )}
 
-      <div className="actions-row">
-        <input 
-          type="text" 
-          className="search-input" 
-          placeholder="Buscar por nombre o usuario..." 
-          value={searchTerm}
-          onChange={e => setSearchTerm(e.target.value)}
-        />
-      </div>
+      <section className="workspace-panel" aria-label="Usuarios del sistema">
+        <div className="workspace-toolbar">
+          <div className="toolbar-group">
+            <label className="toolbar-search">
+              <Icon name="search" />
+              <input
+                type="search"
+                value={searchTerm}
+                onChange={(event) => setSearchTerm(event.target.value)}
+                placeholder="Buscar por nombre o usuario"
+                aria-label="Buscar usuarios"
+              />
+            </label>
+            <span className="toolbar-chip">
+              {searchTerm.trim() ? `${filteredUsers.length} de ${users.length} usuarios` : `${users.length} usuarios`}
+            </span>
+          </div>
+        </div>
 
-      <div className="users-table-container">
-        <table className="users-table">
-          <thead>
-            <tr>
-              <th>Nombre</th>
-              <th>Usuario</th>
-              <th>Roles</th>
-              <th>Estado</th>
-              <th>Acciones</th>
-            </tr>
-          </thead>
-          <tbody>
-            {filteredUsers.map(u => (
-              <tr key={u.id}>
-                <td style={{ fontWeight: 500 }}>{u.nombre}</td>
-                <td>{u.username}</td>
-                <td>
-                  <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
-                    {u.roles.map(r => (
-                      <span key={r} style={{ background: '#f1f5f9', padding: '2px 6px', borderRadius: '4px', fontSize: '12px' }}>{r}</span>
-                    ))}
-                  </div>
-                </td>
-                <td><StatusBadge status={u.activo ? 'Activo' : 'Inactivo'} /></td>
-                <td>
-                  <button className="btn-action" onClick={() => handleOpenModal(u)}>Editar</button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+        {loading && <SkeletonTable rows={6} />}
+
+        {!loading && error && <ErrorState message={error} retry={() => setReloadKey((key) => key + 1)} />}
+
+        {!loading && !error && filteredUsers.length === 0 && (
+          <EmptyState
+            title="Sin usuarios para mostrar"
+            message={searchTerm.trim() ? 'Ningún usuario coincide con la búsqueda.' : 'No hay usuarios registrados.'}
+          />
+        )}
+
+        {!loading && !error && filteredUsers.length > 0 && (
+          <div className="data-table-scroll">
+            <table className="data-table settings-table">
+              <thead>
+                <tr>
+                  <th scope="col">Nombre</th>
+                  <th scope="col">Usuario</th>
+                  <th scope="col">Roles</th>
+                  <th className="is-center" scope="col">Estado</th>
+                  <th className="is-center" scope="col">Acción</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredUsers.map((user) => (
+                  <tr key={user.id}>
+                    <th scope="row" className="settings-name">{user.nombre}</th>
+                    <td className="is-muted">{user.username}</td>
+                    <td>
+                      <div className="settings-roles">
+                        {user.roles.length === 0 && <span className="chip">Sin rol asignado</span>}
+                        {user.roles.map((role) => <span className="chip" key={role}>{role}</span>)}
+                      </div>
+                    </td>
+                    <td className="is-center"><StatusBadge status={user.activo ? 'Activo' : 'Inactivo'} /></td>
+                    <td className="is-center">
+                      <button type="button" className="button button--secondary settings-edit" onClick={() => handleOpenModal(user)}>
+                        Editar
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
 
       {isModalOpen && (
-        <div className="modal-overlay">
-          <div className="modal-content">
-            <div className="modal-header">
-              <h3>{editingUser ? 'Editar Usuario' : 'Crear Usuario'}</h3>
-              <button className="btn-close" onClick={handleCloseModal}>&times;</button>
-            </div>
-            <form onSubmit={handleSubmit} className="modal-body">
-              <div className="form-group">
-                <label>Nombre</label>
-                <input type="text" required value={formData.nombre} onChange={e => setFormData({...formData, nombre: e.target.value})} />
-              </div>
-              <div className="form-group">
-                <label>Usuario</label>
-                <input type="text" required value={formData.username} onChange={e => setFormData({...formData, username: e.target.value})} />
-              </div>
-              <div className="form-group">
-                <label>{editingUser ? 'Nueva Contraseña (Opcional)' : 'Contraseña'}</label>
-                <input type="password" required={!editingUser} value={formData.password} onChange={e => setFormData({...formData, password: e.target.value})} />
-              </div>
-              {editingUser && (
-                <div className="form-group">
-                  <label className="checkbox-label">
-                    <input type="checkbox" checked={formData.activo} onChange={e => setFormData({...formData, activo: e.target.checked})} />
-                    Usuario Activo
+        <div className="workspace-modal" role="dialog" aria-modal="true" aria-label={editingUser ? 'Editar usuario' : 'Crear usuario'}>
+          <div className="workspace-modal__dialog">
+            <header className="workspace-modal__header">
+              <h2>{editingUser ? 'Editar usuario' : 'Crear usuario'}</h2>
+              <button type="button" className="icon-button" onClick={handleCloseModal} aria-label="Cerrar">
+                <Icon name="close" />
+              </button>
+            </header>
+            <form onSubmit={handleSubmit}>
+              <div className="workspace-modal__body">
+                {formError && <p className="settings-form-error" role="alert">{formError}</p>}
+                <div className="field">
+                  <label htmlFor="user-name">Nombre</label>
+                  <input
+                    id="user-name"
+                    type="text"
+                    required
+                    value={formData.nombre}
+                    onChange={(event) => setFormData({ ...formData, nombre: event.target.value })}
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="user-username">Usuario</label>
+                  <input
+                    id="user-username"
+                    type="text"
+                    required
+                    value={formData.username}
+                    onChange={(event) => setFormData({ ...formData, username: event.target.value })}
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="user-password">{editingUser ? 'Nueva contraseña (opcional)' : 'Contraseña'}</label>
+                  <input
+                    id="user-password"
+                    type="password"
+                    required={!editingUser}
+                    value={formData.password}
+                    onChange={(event) => setFormData({ ...formData, password: event.target.value })}
+                  />
+                </div>
+                {editingUser && (
+                  <label className="check-label">
+                    <input
+                      type="checkbox"
+                      checked={formData.activo}
+                      onChange={(event) => setFormData({ ...formData, activo: event.target.checked })}
+                    />
+                    Usuario activo
                   </label>
-                </div>
-              )}
-              <div className="form-group">
-                <label>Roles</label>
-                <div className="checkbox-group">
-                  {roles.map(r => (
-                    <label key={r} className="checkbox-label">
-                      <input type="checkbox" checked={formData.roles.includes(r)} onChange={() => handleRoleToggle(r)} />
-                      {r}
-                    </label>
-                  ))}
+                )}
+                <div className="field">
+                  <span className="field-label">Roles</span>
+                  <div className="settings-role-grid">
+                    {roles.length === 0 && <span className="panel-note">Sin roles disponibles</span>}
+                    {roles.map((role) => (
+                      <label className="check-label" key={role.clave}>
+                        <input
+                          type="checkbox"
+                          checked={formData.roles.includes(role.clave)}
+                          onChange={() => handleRoleToggle(role.clave)}
+                        />
+                        {role.nombre}
+                      </label>
+                    ))}
+                  </div>
                 </div>
               </div>
-              <div className="modal-footer">
-                <button type="button" className="btn-secondary" onClick={handleCloseModal}>Cancelar</button>
-                <button type="submit" className="btn-primary">Guardar</button>
-              </div>
+              <footer className="workspace-modal__footer">
+                <button type="button" className="button button--secondary" onClick={handleCloseModal}>Cancelar</button>
+                <button type="submit" className="button button--primary">Guardar</button>
+              </footer>
             </form>
           </div>
         </div>

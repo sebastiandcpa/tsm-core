@@ -88,7 +88,7 @@
   --tsm-surface-header: #fbfcfe;
   --tsm-radius-workspace-panel: 9px;
 
-  --control-height: 34px;
+  --control-height: 36px;
   --shadow-surface: var(--tsm-shadow-panel);
   --focus-ring: 0 0 0 2px rgba(37, 99, 235, 0.2);
   font-family: 'Source Sans 3', 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;

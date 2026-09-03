@@ -9,6 +9,8 @@ import { LotKpiStrip } from '../features/production/LotKpiStrip'
 import { OperationalMatrix } from '../features/production/OperationalMatrix'
 import { PackingListRail } from '../features/production/PackingListRail'
 import { ProductionRouteStrip } from '../features/production/ProductionRouteStrip'
+import { PhotoReportDialog } from '../features/reports/PhotoReportDialog'
+import { useCan } from '../session'
 import type { ProductionOrderWorkspace, ProductionProcessSummary } from '../types/api'
 
 const number = new Intl.NumberFormat('es-PE', { maximumFractionDigits: 2 })
@@ -27,6 +29,10 @@ export function ProductionOrderPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<{ message: string; notFound: boolean } | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
+  const [photoReportOpen, setPhotoReportOpen] = useState(false)
+  // Real generator (POST /api/v1/production/orders/<id>/photo-report); the
+  // historical toolbar had a "Reportes" menu, this is the part that exists.
+  const canGenerateReports = useCan('reports.generate')
 
   useEffect(() => {
     if (!Number.isInteger(numericId) || numericId <= 0) {
@@ -107,6 +113,11 @@ export function ProductionOrderPage() {
               <Icon name="activity" /> Seguimiento
             </Link>
           )}
+          {canGenerateReports && (
+            <button type="button" className="button button--secondary" onClick={() => setPhotoReportOpen(true)}>
+              <Icon name="report" /> Reporte fotográfico
+            </button>
+          )}
         </div>
       </div>
 
@@ -177,6 +188,13 @@ export function ProductionOrderPage() {
           />
         </section>
       </div>
+
+      {photoReportOpen && (
+        <PhotoReportDialog
+          order={{ id: order.id, number: order.number, description: order.description }}
+          onClose={() => setPhotoReportOpen(false)}
+        />
+      )}
     </article>
   )
 }

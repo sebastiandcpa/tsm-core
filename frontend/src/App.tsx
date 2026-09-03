@@ -7,6 +7,7 @@ import { AppShell } from './layouts/AppShell'
 import { AppRoutes } from './routes/AppRoutes'
 import type { AuthContext } from './types/api'
 import { LoginPage } from './pages/LoginPage'
+import { SessionProvider } from './session'
 
 export default function App() {
   const [auth, setAuth] = useState<AuthContext | null>(null)
@@ -26,5 +27,9 @@ export default function App() {
   if (!auth.authenticated || !auth.user) return (
     <LoginPage onLoginSuccess={() => window.location.reload()} />
   )
-  return <AppShell user={auth.user}><ErrorBoundary><AppRoutes /></ErrorBoundary></AppShell>
+  return (
+    <SessionProvider user={auth.user}>
+      <AppShell user={auth.user}><ErrorBoundary><AppRoutes /></ErrorBoundary></AppShell>
+    </SessionProvider>
+  )
 }

@@ -1,0 +1,74 @@
+import { ApiClientError, postJson } from './client'
+
+// The photographic report is a real, already implemented capability:
+//   GET  /reporte/api/fotos/<ot_id>                         (permiso reports.generate)
+//   POST /api/v1/production/orders/<id>/photo-report        (permiso reports.generate)
+// The listing endpoint is a legacy route with its own {success, error} envelope,
+// so it is read here instead of through the /api/v1 helpers.
+
+export interface OtPhoto {
+  id: string
+  nombre: string
+  thumbnail: string | null
+}
+
+export interface PhotoReportSelection {
+  process_name: string
+  image_id: string
+  image_label: string
+}
+
+export interface PhotoReportResult {
+  html_report: string
+  image_count: number
+  generated_at: string
+}
+
+/** Backend limit: controllers/reporte_fotografico_controller.MAX_REPORT_IMAGES */
+export const MAX_REPORT_IMAGES = 20
+
+export async function getOrderPhotos(orderId: number, signal?: AbortSignal): Promise<OtPhoto[]> {
+  let response: Response
+  try {
+    response = await fetch(`/reporte/api/fotos/${orderId}`, {
+      method: 'GET',
+      credentials: 'include',
+      headers: { Accept: 'application/json' },
+      signal,
+    })
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') throw error
+    throw new ApiClientError('NETWORK_ERROR', 'No fue posible conectar con TSM Core.', 0)
+  }
+
+  const contentType = response.headers.get('content-type') || ''
+  const body = contentType.includes('application/json')
+    ? (await response.json()) as { success?: boolean; error?: string; fotos?: OtPhoto[] }
+    : null
+
+  if (!response.ok || body?.success === false) {
+    throw new ApiClientError(
+      'PHOTO_LIST_FAILED',
+      body?.error || 'No se pudieron consultar las fotografías de la OT.',
+      response.status,
+    )
+  }
+  return body?.fotos || []
+}
+
+export async function generatePhotoReport(
+  orderId: number,
+  payload: {
+    selected_images: PhotoReportSelection[]
+    structure_custom?: string
+    date_custom?: string
+  },
+  signal?: AbortSignal,
+): Promise<PhotoReportResult> {
+  const response = await postJson<{ data: PhotoReportResult }>(
+    `/api/v1/production/orders/${orderId}/photo-report`,
+    payload,
+    signal,
+  )
+  return response.data
+}

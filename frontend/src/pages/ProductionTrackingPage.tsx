@@ -2,8 +2,8 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { ApiClientError } from '../api/client'
 import { getProductionTracking } from '../api/productionTracking'
 import { Icon } from '../components/Icon'
-import { EmptyState, ErrorState, SkeletonCards } from '../components/PageState'
-import { ProductionMonitoringRow } from '../features/production/ProductionMonitoringRow'
+import { EmptyState, ErrorState, SkeletonTable } from '../components/PageState'
+import { ProductionQueueRow } from '../features/production/ProductionQueueRow'
 import type {
   ProductionTrackingAttention,
   ProductionTrackingData,
@@ -59,34 +59,32 @@ export function ProductionTrackingPage() {
   ] as const
 
   return (
-    <section className="page-stack tracking-page" aria-labelledby="tracking-title">
-      <header className="page-heading production-heading">
+    <section className="page tracking-page" aria-labelledby="tracking-title">
+      <header className="page-header">
         <div>
-          <h1 id="tracking-title">Seguimiento de producción</h1>
-          <p>Supervisión transversal de prioridades, fechas y avance de órdenes activas.</p>
+          <h1 className="page-title" id="tracking-title">Seguimiento de producción</h1>
+          <p className="page-subtitle">Supervisión transversal de prioridades, fechas y avance de órdenes activas</p>
         </div>
+        <span className="page-header__note">{data.meta.total_active} OTs activas</span>
       </header>
 
-      <section className="production-summary surface" aria-label="Resumen de seguimiento">
-        <header><span>Estado transversal</span><small>Producción activa</small></header>
-        <div className="production-summary__metrics">{metrics.map(([label, value, detail], index) => (
-          <article className={index === 3 && Number(value) > 0 ? 'requires-attention' : undefined} key={label}>
-            <span>{label}</span><strong>{value}</strong><small>{detail}</small>
-          </article>
-        ))}</div>
-      </section>
+      <section className="summary-strip" aria-label="Resumen de seguimiento">{metrics.map(([label, value, detail], index) => (
+        <div className={`summary-cell ${index === 0 ? 'summary-cell--dark' : ''} ${index === 3 && Number(value) > 0 ? 'summary-cell--attention is-danger' : ''}`} key={label}>
+          <span>{index === 3 && Number(value) > 0 && <i aria-hidden="true" />}{label}</span><strong>{value}</strong><small>{detail}</small>
+        </div>
+      ))}</section>
 
-      <div className={`tracking-workspace ${data.processes.length === 0 && data.alerts.length === 0 ? 'is-single-column' : ''}`}>
-        <section className="surface monitoring-panel" aria-label="Órdenes activas en seguimiento">
-          <header className="production-queue__header">
-            <div><p className="eyebrow">Supervisión transversal</p><h2>Órdenes activas</h2></div>
-            <span>{data.meta.filtered} de {data.meta.total_active}</span>
+      <div className="tracking-workspace">
+        <section className="monitoring-panel" aria-label="Órdenes activas en seguimiento">
+          <header className="panel-header">
+            <p>Órdenes activas</p>
+            <small>{data.meta.filtered} de {data.meta.total_active}</small>
           </header>
-          <form className="orders-toolbar tracking-toolbar" onSubmit={submitSearch} role="search">
-            <label className="search-control"><span className="sr-only">Buscar en Seguimiento</span><Icon name="search" />
-              <input value={searchInput} onChange={(event) => setSearchInput(event.target.value)} maxLength={100} placeholder="Buscar por OT, cliente o descripción..." />
+          <form className="workspace-toolbar tracking-toolbar" onSubmit={submitSearch} role="search">
+            <label className="toolbar-search"><span className="sr-only">Buscar en Seguimiento</span><Icon name="search" />
+              <input value={searchInput} onChange={(event) => setSearchInput(event.target.value)} maxLength={100} placeholder="Buscar por OT, cliente o descripción" />
             </label>
-            <label className="select-control"><span className="sr-only">Filtrar alertas de seguimiento</span>
+            <label className="toolbar-select"><span className="sr-only">Filtrar alertas de seguimiento</span>
               <select value={attention} onChange={(event) => setAttention(event.target.value as ProductionTrackingAttention)}>
                 <option value="all">Todas las OTs activas</option>
                 <option value="attention">Con alertas</option>
@@ -94,29 +92,47 @@ export function ProductionTrackingPage() {
                 <option value="unprepared">Sin Packing List</option>
               </select>
             </label>
-            <button className="button button--secondary" type="submit">Aplicar</button>
+            <button className="button button--primary" type="submit">Aplicar</button>
           </form>
-          {loading && <SkeletonCards count={4} />}
+          {loading && <SkeletonTable rows={8} />}
           {!loading && error && <ErrorState message={error} retry={() => setReloadKey((key) => key + 1)} />}
           {!loading && !error && data.orders.length === 0 && <EmptyState title="No hay OTs con estos filtros" message="Ajusta la búsqueda o el criterio de atención." />}
           {!loading && !error && data.orders.length > 0 && (
-            <div className="monitoring-list">{data.orders.map((order) => <ProductionMonitoringRow order={order} key={order.id} />)}</div>
+            <div className="data-table-scroll tracking-table-scroll">
+              <table className="data-table production-queue-table tracking-table">
+                <thead>
+                  <tr>
+                    <th scope="col">OT / cliente</th>
+                    <th scope="col">Descripción</th>
+                    <th scope="col">Preparación</th>
+                    <th scope="col">Ruta</th>
+                    <th scope="col">Avance</th>
+                    <th className="is-num" scope="col">Kg av. / total</th>
+                    <th scope="col">Término</th>
+                    <th className="is-center" scope="col">Estado</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.orders.map((order) => <ProductionQueueRow order={order} key={order.id} />)}
+                </tbody>
+              </table>
+            </div>
           )}
         </section>
 
         {(data.processes.length > 0 || data.alerts.length > 0) && <aside className="tracking-insights" aria-label="Indicadores complementarios">
-          <section className="surface tracking-insight-panel">
-            <header><div><p className="eyebrow">Vista consolidada</p><h2>Avance por proceso</h2></div><span>{data.processes.length}</span></header>
+          <section className="tracking-insight-panel">
+            <header className="panel-header"><p>Avance por proceso</p><small>{data.processes.length} procesos</small></header>
             {data.processes.length > 0 ? <div className="tracking-process-summary">{data.processes.map((process) => (
               <article key={process.code}>
                 <div><strong>{process.name}</strong><span>{process.progress.toFixed(1)}%</span></div>
                 <i><b style={{ width: `${process.progress}%` }} /></i>
                 <small>{number.format(process.advanced_weight_kg)} de {number.format(process.total_weight_kg)} kg</small>
               </article>
-            ))}</div> : <EmptyState title="Sin procesos medibles" message="Los avances aparecerán cuando exista fabricación registrada." />}
+            ))}</div> : <p className="panel-note tracking-panel-empty">Sin procesos medibles todavía.</p>}
           </section>
-          <section className="surface tracking-insight-panel">
-            <header><div><p className="eyebrow">Atención operativa</p><h2>Alertas activas</h2></div><span>{data.alerts.length}</span></header>
+          <section className="tracking-insight-panel">
+            <header className="panel-header"><p>Alertas activas</p><small>{data.alerts.length} activas</small></header>
             {data.alerts.length > 0 ? <div className="tracking-alert-list">{data.alerts.map((alert, index) => (
               <article className={`is-${alert.level}`} key={`${alert.title}-${index}`}><i /><div><strong>{alert.title}</strong><span>{alert.detail}</span></div></article>
             ))}</div> : <div className="tracking-clear-state"><Icon name="activity" /><strong>Sin alertas activas</strong><span>No hay incidencias derivadas de los datos actuales.</span></div>}

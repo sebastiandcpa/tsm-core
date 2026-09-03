@@ -3,6 +3,22 @@ import { Link, NavLink, useLocation } from 'react-router-dom'
 import { Icon } from '../components/Icon'
 import type { CurrentUser } from '../types/api'
 
+// utils/rbac_catalog.ROLE_SEED — the API returns role keys, not display names.
+const ROLE_LABELS: Record<string, string> = {
+  administrador_sistema: 'Administrador del sistema',
+  produccion_oficina: 'Producción Oficina',
+  produccion_planta: 'Producción Planta',
+  planeamiento: 'Planeamiento',
+  almacen: 'Almacén',
+  logistica: 'Logística',
+  calidad: 'Calidad',
+  comercial: 'Comercial',
+  gerencia: 'Gerencia',
+  administracion: 'Administración',
+}
+
+const roleLabel = (key: string) => ROLE_LABELS[key] || key
+
 interface AppShellProps {
   user: CurrentUser
   children: ReactNode
@@ -38,7 +54,10 @@ export function AppShell({ user, children }: AppShellProps) {
   }, [])
 
   const isProductionActive = location.pathname.startsWith('/production')
-  const primaryRole = user.roles[0] || 'Usuario'
+  const primaryRole = user.roles.length > 0 ? roleLabel(user.roles[0]) : 'Usuario'
+  const extraRoles = Math.max(user.roles.length - 1, 0)
+  // Administration lives in the user menu, not in primary navigation.
+  const canManageUsers = user.permissions.includes('users.manage')
 
   return (
     <div className={`app-shell ${mobileNavOpen ? 'app-mobile-nav-open' : ''}`}>
@@ -132,14 +151,6 @@ export function AppShell({ user, children }: AppShellProps) {
               Reportes
             </NavLink>
 
-            {user.permissions.includes('users.manage') && (
-              <NavLink
-                to="/settings"
-                className={({ isActive }) => `app-nav-link ${isActive ? 'is-active' : ''}`}
-              >
-                Configuración
-              </NavLink>
-            )}
           </nav>
 
           <div className="app-topbar-tools">
@@ -167,19 +178,35 @@ export function AppShell({ user, children }: AppShellProps) {
 
               {userMenuOpen && (
                 <div className="app-user-menu" role="menu">
-                  <div className="app-user-menu-header">
-                    <strong>{user.display_name}</strong>
-                    <small>{user.roles.join(', ') || 'Usuario'}</small>
+                  <div className="app-user-menu-identity">
+                    <span className="app-user-menu-avatar"><Icon name="user" /></span>
+                    <div>
+                      <strong>{user.display_name}</strong>
+                      <small>{primaryRole}{extraRoles > 0 ? ` · +${extraRoles}` : ''}</small>
+                    </div>
                   </div>
                   <div className="app-user-menu-divider" />
                   <NavLink
                     to="/profile"
                     className="app-user-menu-item"
+                    role="menuitem"
                     onClick={() => setUserMenuOpen(false)}
                   >
                     <Icon name="user" />
-                    Mi perfil
+                    <span>Mi perfil</span>
                   </NavLink>
+                  {canManageUsers && (
+                    <NavLink
+                      to="/settings"
+                      className="app-user-menu-item"
+                      role="menuitem"
+                      onClick={() => setUserMenuOpen(false)}
+                    >
+                      <Icon name="people" />
+                      <span>Gestión de accesos</span>
+                    </NavLink>
+                  )}
+                  <div className="app-user-menu-divider" />
                   <button
                     type="button"
                     className="app-user-menu-logout"
@@ -196,7 +223,7 @@ export function AppShell({ user, children }: AppShellProps) {
                     }}
                   >
                     <Icon name="arrow" style={{ transform: 'rotate(180deg)' }} />
-                    Cerrar sesión
+                    <span>Cerrar sesión</span>
                   </button>
                 </div>
               )}

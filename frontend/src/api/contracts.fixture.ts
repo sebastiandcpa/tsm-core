@@ -1,0 +1,274 @@
+/**
+ * COMPILE-TIME API CONTRACT FIXTURE — not shipped code, not data.
+ *
+ * Why this file exists: during the NIGHT-MASTER audit the Warehouse and Settings
+ * pages were reading field names the API had never returned (Spanish keys vs the
+ * real English payload, `roles: string[]` vs `[{clave, nombre}]`, `stats.activos`
+ * vs `stats.active`). Those bugs were invisible because nothing compared the
+ * TypeScript types against a real response shape.
+ *
+ * Each constant below is the *shape* of an actual backend payload, annotated with
+ * the serializer it mirrors. Values are neutral placeholders — never real OT data.
+ * If a backend serializer renames or drops a field and the corresponding type is
+ * updated, `npm run typecheck` fails here until both sides agree again.
+ *
+ * Nothing imports this module, so it is never bundled. Keep it in sync whenever an
+ * endpoint contract changes, and delete an entry only when its endpoint is retired.
+ */
+
+import type {
+  OrderListItem,
+  OrderSummary,
+  ProductionOrderListItem,
+  ProductionOrderWorkspace,
+  ProductionTrackingData,
+} from '../types/api'
+import type { DashboardData } from './dashboard'
+import type { ReportOrder } from './reports'
+import type { RoleOption, SettingsStats, UserData } from './settings'
+import type { SupplyItem, WarehouseKPIs, WarehouseOrder } from './warehouse'
+
+/** utils/order_read_model._order_dto */
+export const ORDER_LIST_ITEM: OrderListItem = {
+  id: 0,
+  number: 'OT-0000',
+  client: null,
+  description: null,
+  status: null,
+  dates: { start: null, end: null },
+  progress: { production: 0, warehouse: 0 },
+}
+
+/** utils/order_read_model.get_order_summary */
+export const ORDER_SUMMARY: OrderSummary = {
+  ...ORDER_LIST_ITEM,
+  site: null,
+  summary: {
+    packing_lists: 0,
+    fabrication_items: 0,
+    supply_items: 0,
+    total_weight_kg: 0,
+    advanced_weight_kg: 0,
+  },
+  legacy_routes: {
+    orders: '/catalogo-ot',
+    production: '/produccion/0',
+    tracking: '/seguimiento/ot/OT-0000',
+    warehouse: '/mes/almacen?ot=0',
+  },
+}
+
+/** utils/production_order_read_model.get_production_order_workspace + controllers/api_v1_controller capabilities */
+export const PRODUCTION_ORDER_WORKSPACE: ProductionOrderWorkspace = {
+  order: {
+    id: 0,
+    number: 'OT-0000',
+    client: null,
+    description: null,
+    status: null,
+    dates: { start: null, end: null },
+    site: null,
+  },
+  summary: {
+    progress: 0,
+    total_weight_kg: 0,
+    advanced_weight_kg: 0,
+    unweighted_components: 0,
+    packing_lists: 0,
+    fabrication_items: 0,
+    supply_items: 0,
+  },
+  packing_lists: [{ id: 0, name: '', site: null, order: 0, version: 1, component_count: 0 }],
+  selected_packing_list: {
+    id: 0,
+    name: '',
+    site: null,
+    progress: 0,
+    total_weight_kg: 0,
+    advanced_weight_kg: 0,
+  },
+  routes: [{ id: 0, code: '', name: '', processes: [{ code: 'hab', name: 'Habilitado' }] }],
+  process_columns: [{ code: 'hab', name: 'Habilitado' }],
+  components: [{
+    id: 0,
+    code: '',
+    description: null,
+    quantity: 0,
+    unit: 'UND',
+    profile: null,
+    material: null,
+    length_mm: null,
+    unit_weight_kg: null,
+    total_weight_kg: null,
+    route: null,
+    dates: { start: null, end: null },
+    progress: 0,
+    processes: [{
+      code: 'hab',
+      name: 'Habilitado',
+      order: 0,
+      completed_quantity: null,
+      progress: null,
+      dates: { start: null, end: null },
+    }],
+  }],
+  legacy_routes: { workspace: '/produccion/0', tracking: '/seguimiento/ot/OT-0000' },
+  capabilities: { view: true, edit: false, view_tracking: false, view_reports: false },
+}
+
+/** utils/production_read_model._order_dto */
+export const PRODUCTION_ORDER_LIST_ITEM: ProductionOrderListItem = {
+  id: 0,
+  number: 'OT-0000',
+  client: null,
+  description: null,
+  status: null,
+  dates: { start: null, end: null },
+  progress: { physical: 0, total_weight_kg: 0, advanced_weight_kg: 0 },
+  preparation: { packing_lists: 0, fabrication_items: 0, supply_items: 0, sites: [] },
+  route: {
+    names: [],
+    processes: [{ code: 'hab', name: 'Habilitado', progress: 0 }],
+    completed_processes: 0,
+    total_processes: 1,
+  },
+  attention_codes: [],
+  legacy_routes: { workspace: '/produccion/0' },
+}
+
+/** utils/production_read_model.get_production_tracking */
+export const PRODUCTION_TRACKING: ProductionTrackingData = {
+  summary: {
+    active_orders: 0,
+    physical_progress: 0,
+    delayed_orders: 0,
+    prepared_orders: 0,
+    total_weight_kg: 0,
+    advanced_weight_kg: 0,
+  },
+  orders: [PRODUCTION_ORDER_LIST_ITEM],
+  processes: [{
+    code: 'hab',
+    name: 'Habilitado',
+    progress: 0,
+    total_weight_kg: 0,
+    advanced_weight_kg: 0,
+  }],
+  alerts: [{ level: 'low', title: '', detail: '' }],
+  meta: { total_active: 0, filtered: 0, attention: 'all' },
+}
+
+/** controllers/mes_controller._warehouse_orders (+ utils/warehouse_progress.warehouse_progress_summary) */
+export const WAREHOUSE_ORDER: WarehouseOrder = {
+  ot_id: 0,
+  ot: 'OT-0000',
+  cliente: null,
+  description: '-',
+  start: null,
+  end: null,
+  ot_state: null,
+  requirements: 0,
+  pending: 0,
+  in_purchase: 0,
+  purchased: 0,
+  not_purchased: 0,
+  available: 0,
+  dispatched: 0,
+  in_progress: 0,
+  eligible_quantity: 0,
+  advanced_quantity: 0,
+  progress: 0,
+  packing_lists: 0,
+  production_progress: 0,
+  warehouse_state: '',
+}
+
+/** controllers/mes_controller._warehouse_supply_payload */
+export const WAREHOUSE_SUPPLY: SupplyItem = {
+  id: 0,
+  ot_id: 0,
+  ot: 'OT-0000',
+  cliente: null,
+  pl_id: 0,
+  pl: '',
+  site: 'Sin site',
+  code: null,
+  category: 'PERNERIA',
+  subcategory: 'Perneria',
+  description: '-',
+  quantity: 0,
+  unit: 'UND',
+  weight_kg: 0,
+  state: 'Pendiente',
+  pl_version: 1,
+}
+
+/** utils/warehouse_progress.warehouse_progress_summary */
+export const WAREHOUSE_KPIS: WarehouseKPIs = {
+  requirements: 0,
+  pending: 0,
+  in_purchase: 0,
+  purchased: 0,
+  not_purchased: 0,
+  available: 0,
+  dispatched: 0,
+  in_progress: 0,
+  eligible_quantity: 0,
+  advanced_quantity: 0,
+  progress: 0,
+}
+
+/** controllers/api_v1_controller.users_collection */
+export const SETTINGS_USER: UserData = { id: 0, nombre: '', username: '', roles: [], activo: true }
+export const SETTINGS_ROLE: RoleOption = { clave: 'produccion_oficina', nombre: 'Producción Oficina' }
+export const SETTINGS_STATS: SettingsStats = { total: 0, active: 0, admins: 0, office: 0, plant: 0 }
+
+/** controllers/api_v1_controller.reports_orders */
+export const REPORT_ORDER: ReportOrder = {
+  id: 0,
+  number: 'OT-0000',
+  client: '',
+  description: '-',
+  status: '',
+}
+
+/** controllers/mes_controller._build_dashboard_operations_payload + _dashboard_catalog_summary */
+export const DASHBOARD: DashboardData = {
+  summary: { active_orders: 0, delayed_orders: 0 },
+  operations: {
+    kpis: {
+      physical_progress: 0,
+      advanced_weight_kg: 0,
+      pending_galvanizing_kg: 0,
+      dispatched_kg: 0,
+    },
+    orders: [{
+      id: 0,
+      ot: 'OT-0000',
+      cliente: '',
+      description: '-',
+      state: '',
+      packing_lists: 0,
+      progress: 0,
+      advanced_kg: 0,
+      weight_kg: 0,
+    }],
+    processes: [{
+      id: 0,
+      ot: 'OT-0000',
+      cliente: '',
+      progress: 0,
+      processes: [{ code: 'hab', name: 'Habilitado', progress: 0 }],
+    }],
+    supplies: [{
+      ot_id: 0,
+      ot: 'OT-0000',
+      cliente: '',
+      requirements: 0,
+      pending: 0,
+      purchased: 0,
+      available: 0,
+    }],
+    alerts: [{ level: 'low', title: '', detail: '' }],
+  },
+}

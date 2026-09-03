@@ -13,6 +13,7 @@ export interface DashboardData {
       dispatched_kg: number
     }
     orders: Array<{
+      id: number
       ot: string
       cliente: string
       description: string
@@ -21,9 +22,9 @@ export interface DashboardData {
       progress: number
       advanced_kg: number
       weight_kg: number
-      production_url: string
     }>
     processes: Array<{
+      id: number
       ot: string
       cliente: string
       progress: number
@@ -32,7 +33,6 @@ export interface DashboardData {
         name: string
         progress: number
       }>
-      production_url: string
     }>
     supplies: Array<{
       ot_id: number
@@ -42,7 +42,6 @@ export interface DashboardData {
       pending: number
       purchased: number
       available: number
-      warehouse_url: string
     }>
     alerts: Array<{
       level: string

@@ -8,18 +8,24 @@ export interface UserData {
   activo: boolean
 }
 
+// Keys mirror controllers/api_v1_controller.users_collection() exactly.
 export interface SettingsStats {
   total: number
-  activos: number
-  administradores: number
-  oficina: number
-  planta: number
+  active: number
+  admins: number
+  office: number
+  plant: number
+}
+
+export interface RoleOption {
+  clave: string
+  nombre: string
 }
 
 export interface UsersResponse {
   data: {
     users: UserData[]
-    roles: string[]
+    roles: RoleOption[]
     stats: SettingsStats
   }
 }

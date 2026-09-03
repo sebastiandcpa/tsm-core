@@ -1,0 +1,39 @@
+warning: in the working copy of 'frontend/src/api/warehouse.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/src/pages/ProfilePage.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/src/pages/ReportsPage.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/src/styles/dashboard.css', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/src/styles/orders.css', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/src/styles/profile.css', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/src/styles/settings.css', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/src/styles/warehouse.css', LF will be replaced by CRLF the next time Git touches it
+ frontend/src/App.tsx                               |   7 [32m+[m[31m-[m
+ frontend/src/api/dashboard.ts                      |   5 [32m+[m[31m-[m
+ frontend/src/api/settings.ts                       |  16 [32m+[m[31m-[m
+ frontend/src/api/warehouse.ts                      |  83 [32m++[m[31m-[m
+ frontend/src/features/production/ProcessStrip.tsx  |  50 [31m--[m
+ .../production/ProductionMonitoringRow.tsx         |  60 [31m---[m
+ .../features/production/ProductionOrderCard.tsx    |  58 [31m--[m
+ frontend/src/layouts/AppShell.tsx                  |  55 [32m+[m[31m-[m
+ frontend/src/main.tsx                              |   1 [32m+[m
+ frontend/src/pages/DashboardPage.tsx               | 456 [32m+++++++[m[31m---------[m
+ frontend/src/pages/OrdersPage.tsx                  |  38 [32m+[m[31m-[m
+ frontend/src/pages/ProductionExecutionPage.tsx     | 125 [32m+++[m[31m--[m
+ frontend/src/pages/ProductionOrderPage.tsx         |  18 [32m+[m
+ frontend/src/pages/ProductionTrackingPage.tsx      |  78 [32m+[m[31m--[m
+ frontend/src/pages/ProfilePage.tsx                 | 317 [32m+++++++[m[31m----[m
+ frontend/src/pages/ReportsPage.tsx                 | 209 [32m++++++[m[31m--[m
+ frontend/src/pages/SettingsPage.tsx                | 389 [32m+++++++++[m[31m-----[m
+ frontend/src/pages/WarehousePage.tsx               | 507 [32m+++++++++++++[m[31m-----[m
+ frontend/src/styles/app.css                        | 131 [32m++++[m[31m-[m
+ frontend/src/styles/base.css                       |  49 [32m+[m[31m-[m
+ frontend/src/styles/dashboard.css                  | 591 [32m+++[m[31m------------------[m
+ frontend/src/styles/orders.css                     | 124 [32m+[m[31m----[m
+ frontend/src/styles/production-order.css           |   6 [32m+[m[31m-[m
+ frontend/src/styles/production.css                 | 193 [32m+++[m[31m----[m
+ frontend/src/styles/profile.css                    | 121 [32m+[m[31m----[m
+ frontend/src/styles/reports.css                    | 123 [32m++[m[31m---[m
+ frontend/src/styles/settings.css                   | 252 [32m+[m[31m--------[m
+ frontend/src/styles/tokens.css                     |   2 [32m+[m[31m-[m
+ frontend/src/styles/warehouse.css                  | 182 [32m+[m[31m------[m
+ frontend/vite.config.ts                            |   7 [32m+[m
+ 30 files changed, 1857 insertions(+), 2396 deletions(-)
