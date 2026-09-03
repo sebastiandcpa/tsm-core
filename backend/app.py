@@ -17,14 +17,16 @@ from utils.logging_config import configure_structured_logging
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 PROJECT_ROOT = Path(__file__).resolve().parent
+REPO_ROOT = PROJECT_ROOT.parent
 _runtime_environment = os.environ.get('APP_ENV', '').strip().lower()
 
 # Keep committed/default configuration separate from machine-local secrets.
 # `.env.local` has the highest priority only during local execution so stale
 # variables configured by an IDE cannot silently replace the intended values.
-load_dotenv(PROJECT_ROOT / '.env')
+# Both files live at the repo root, not next to this app package.
+load_dotenv(REPO_ROOT / '.env')
 if _runtime_environment != 'test':
-    load_dotenv(PROJECT_ROOT / '.env.local', override=True)
+    load_dotenv(REPO_ROOT / '.env.local', override=True)
 
 
 def _normalize_database_url(raw_value):
@@ -365,7 +367,7 @@ def set_security_headers(response):
 # SPA: serve React build for all non-API, non-static routes
 # ---------------------------------------------------------------------------
 
-_REACT_DIST = PROJECT_ROOT / 'frontend' / 'dist'
+_REACT_DIST = REPO_ROOT / 'frontend' / 'dist'
 _REACT_INDEX = _REACT_DIST / 'index.html'
 
 # Also serve the React build assets via WhiteNoise when the build exists.
