@@ -1,13 +1,13 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { ApiClientError } from '../shared/api/client'
-import { getProductionTracking } from '../api/productionTracking'
-import { Icon } from '../shared/ui/Icon'
-import { EmptyState, ErrorState, SkeletonTable } from '../shared/ui/PageState'
-import { ProductionQueueRow } from '../features/production/ProductionQueueRow'
+import { ApiClientError } from '../../shared/api/client'
+import { getProductionTracking } from './api'
+import { Icon } from '../../shared/ui/Icon'
+import { EmptyState, ErrorState, SkeletonTable } from '../../shared/ui/PageState'
+import { ProductionQueueRow } from './components/ProductionQueueRow'
 import type {
   ProductionTrackingAttention,
   ProductionTrackingData,
-} from '../features/production/types'
+} from './types'
 
 const emptyData: ProductionTrackingData = {
   summary: {

@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react'
-import type { ProductionOrderWorkspace, ProductionProcessSummary } from './types'
-import { processIdentity } from '../../shared/ui/processIdentity'
+import type { ProductionOrderWorkspace, ProductionProcessSummary } from '../types'
+import { processIdentity } from '../../../shared/ui/processIdentity'
 
 const number = new Intl.NumberFormat('es-PE', { maximumFractionDigits: 2 })
 

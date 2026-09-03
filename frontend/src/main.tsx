@@ -6,7 +6,7 @@ import './styles/tokens.css'
 import './styles/global.css'
 import './styles/workspace.css'
 import './features/orders/orders.css'
-import './styles/production.css'
-import './styles/production-order.css'
+import './features/production/production.css'
+import './features/production/production-order.css'
 
 createRoot(document.getElementById('root')!).render(<StrictMode><BrowserRouter><App /></BrowserRouter></StrictMode>)

@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useMemo, useState, type CSSProperties } from 'react'
-import { Icon } from '../../shared/ui/Icon'
-import type { ProductionOrderComponent, ProductionOrderWorkspace } from './types'
-import { processIdentity } from '../../shared/ui/processIdentity'
+import { Icon } from '../../../shared/ui/Icon'
+import type { ProductionOrderComponent, ProductionOrderWorkspace } from '../types'
+import { processIdentity } from '../../../shared/ui/processIdentity'
 
 const number = new Intl.NumberFormat('es-PE', { maximumFractionDigits: 2 })
 
