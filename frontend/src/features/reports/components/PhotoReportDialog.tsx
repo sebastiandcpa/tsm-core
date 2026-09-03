@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ApiClientError } from '../../shared/api/client'
+import { ApiClientError } from '../../../shared/api/client'
 import {
   MAX_REPORT_IMAGES,
   generatePhotoReport,
   getOrderPhotos,
   type OtPhoto,
-} from '../../api/photoReport'
-import { Icon } from '../../shared/ui/Icon'
-import { EmptyState, ErrorState, LoadingState } from '../../shared/ui/PageState'
+} from '../api'
+import { Icon } from '../../../shared/ui/Icon'
+import { EmptyState, ErrorState, LoadingState } from '../../../shared/ui/PageState'
 
 export interface PhotoReportTarget {
   id: number

@@ -7,4 +7,4 @@
  * file inside `features/reports/`.
  * See docs/architecture/FRONTEND_STRUCTURE_MIGRATION.md §6.
  */
-export { PhotoReportDialog, type PhotoReportTarget } from './PhotoReportDialog'
+export { PhotoReportDialog, type PhotoReportTarget } from './components/PhotoReportDialog'

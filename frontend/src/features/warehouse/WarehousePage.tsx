@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ApiClientError } from '../shared/api/client'
+import { ApiClientError } from '../../shared/api/client'
 import {
   getWarehouseOrders,
   getWarehouseSupplies,
@@ -7,12 +7,12 @@ import {
   type SupplyItem,
   type WarehouseKPIs,
   type WarehouseOrder,
-} from '../api/warehouse'
-import { Icon } from '../shared/ui/Icon'
-import { EmptyState, ErrorState, SkeletonTable } from '../shared/ui/PageState'
-import { StatusBadge } from '../shared/ui/StatusBadge'
-import { useCan } from '../shared/session'
-import '../styles/warehouse.css'
+} from './api'
+import { Icon } from '../../shared/ui/Icon'
+import { EmptyState, ErrorState, SkeletonTable } from '../../shared/ui/PageState'
+import { StatusBadge } from '../../shared/ui/StatusBadge'
+import { useCan } from '../../shared/session'
+import './warehouse.css'
 
 // controllers/mes_controller.SUPPLY_STATES — the backend rejects anything else.
 const SUPPLY_STATES = [

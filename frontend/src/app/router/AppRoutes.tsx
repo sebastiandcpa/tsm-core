@@ -6,8 +6,8 @@ import { ProductionExecutionPage } from '../../features/production/ProductionExe
 import { ProductionTrackingPage } from '../../features/production/ProductionTrackingPage'
 import { ProductionOrderPage } from '../../features/production/ProductionOrderPage'
 import { DashboardPage } from '../../pages/DashboardPage'
-import { WarehousePage } from '../../pages/WarehousePage'
-import { ReportsPage } from '../../pages/ReportsPage'
+import { WarehousePage } from '../../features/warehouse/WarehousePage'
+import { ReportsPage } from '../../features/reports/ReportsPage'
 import { ProfilePage } from '../../pages/ProfilePage'
 import { SettingsPage } from '../../pages/SettingsPage'
 

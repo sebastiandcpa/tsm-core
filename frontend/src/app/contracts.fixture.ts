@@ -23,9 +23,9 @@ import type {
   ProductionTrackingData,
 } from '../features/production/types'
 import type { DashboardData } from '../api/dashboard'
-import type { ReportOrder } from '../api/reports'
+import type { ReportOrder } from '../features/reports/api'
 import type { RoleOption, SettingsStats, UserData } from '../api/settings'
-import type { SupplyItem, WarehouseKPIs, WarehouseOrder } from '../api/warehouse'
+import type { SupplyItem, WarehouseKPIs, WarehouseOrder } from '../features/warehouse/api'
 
 /** utils/order_read_model._order_dto */
 export const ORDER_LIST_ITEM: OrderListItem = {

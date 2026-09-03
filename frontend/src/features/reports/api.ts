@@ -1,4 +1,20 @@
-import { ApiClientError, postJson } from '../shared/api/client'
+import { ApiClientError, getJson, postJson } from '../../shared/api/client'
+
+export interface ReportOrder {
+  id: number
+  number: string
+  client: string
+  description: string
+  status: string
+}
+
+export interface ReportsOrdersResponse {
+  data: ReportOrder[]
+}
+
+export async function getReportsOrders(signal?: AbortSignal) {
+  return getJson<ReportsOrdersResponse>('/api/v1/reports/orders', signal)
+}
 
 // The photographic report is a real, already implemented capability:
 //   GET  /reporte/api/fotos/<ot_id>                         (permiso reports.generate)
