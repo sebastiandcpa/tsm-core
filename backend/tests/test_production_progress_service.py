@@ -2,8 +2,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from utils.production_metrics import PROCESS_DEFINITIONS
-from utils.production_progress import (
+from services.production_metrics import PROCESS_DEFINITIONS
+from services.production_progress import (
     component_production_progress,
     component_weight_kg,
     production_progress_summaries,

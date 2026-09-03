@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 
 from db_config import db
 from utils.schema_capabilities import get_schema_capabilities
-from utils.production_metrics import (
+from services.production_metrics import (
     DEFAULT_ACTIVE_PROCESSES,
     DEFAULT_PROCESS_WEIGHTS,
     process_settings,

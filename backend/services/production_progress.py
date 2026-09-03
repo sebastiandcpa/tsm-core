@@ -26,7 +26,7 @@ import math
 from collections.abc import Iterable
 from typing import Any, TypedDict
 
-from utils.production_metrics import component_progress, process_settings
+from services.production_metrics import component_progress, process_settings
 
 
 class ProductionProgressSummary(TypedDict):

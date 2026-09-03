@@ -31,14 +31,14 @@ from models.produccion import (
     utc_now,
 )
 from utils.production_schema import ensure_production_storage_schema
-from utils.production_metrics import (
+from services.production_metrics import (
     normalize_active_processes,
     normalize_process_weights,
     process_settings,
 )
-from utils.production_progress import production_progress_summary
+from services.production_progress import production_progress_summary
 from utils.schema_capabilities import get_schema_capabilities
-from utils.production_execution_service import (
+from services.production_execution_service import (
     ProductionExecutionError,
     ProductionExecutionService,
 )

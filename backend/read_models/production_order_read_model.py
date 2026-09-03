@@ -17,8 +17,8 @@ from models.produccion import (
     RutaProceso,
     RutaProduccion,
 )
-from utils.production_metrics import PROCESS_DEFINITIONS, process_settings
-from utils.production_progress import (
+from services.production_metrics import PROCESS_DEFINITIONS, process_settings
+from services.production_progress import (
     component_production_progress,
     component_weight_kg,
     production_progress_summary,

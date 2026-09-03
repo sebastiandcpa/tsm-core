@@ -15,9 +15,9 @@ from db_config import db
 from models.catalogo_ot import CatalogoOT
 from models.produccion import AvanceElementoProceso, BitacoraOT, ComponenteOT, MovimientoAlmacen, PackingList, RutaProceso, RutaProduccion
 from utils.auth import permission_required
-from utils.production_metrics import PROCESS_DEFINITIONS, clamped_ratio
-from utils.production_progress import component_production_progress, component_weight_kg, production_progress_summaries
-from utils.warehouse_progress import canonical_warehouse_state, warehouse_progress_summary, warehouse_work_order_state
+from services.production_metrics import PROCESS_DEFINITIONS, clamped_ratio
+from services.production_progress import component_production_progress, component_weight_kg, production_progress_summaries
+from services.warehouse_progress import canonical_warehouse_state, warehouse_progress_summary, warehouse_work_order_state
 mes_bp = Blueprint('mes_bp', __name__)
 DASHBOARD_CACHE_TTL_SECONDS = max(1, int(os.environ.get('DASHBOARD_CACHE_TTL_SECONDS', '12')))
 _dashboard_cache_lock = threading.Lock()

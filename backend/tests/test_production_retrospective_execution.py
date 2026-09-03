@@ -14,7 +14,7 @@ from models.produccion import (
     ProcesoProduccionV5,
     SesionPersonalProceso,
 )
-from utils.production_execution_service import (
+from services.production_execution_service import (
     ProductionExecutionError,
     ProductionExecutionService,
 )

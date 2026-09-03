@@ -14,7 +14,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from utils.production_backfill import production_reconciliation
+from services.production_backfill import production_reconciliation
 
 ALLOWED_DATABASES = {
     'tsm_core_v5_migration_test',

@@ -15,14 +15,14 @@ from models.usuario import LEGACY_ROLE_ASSIGNMENTS, RolSistema, Usuario
 from utils.auth import permission_required as _page_permission_required
 from utils.rbac_catalog import ROLE_KEYS
 
-from utils.order_read_model import MAX_PAGE_SIZE, get_order_summary, list_orders
-from utils.production_read_model import (
+from read_models.order_read_model import MAX_PAGE_SIZE, get_order_summary, list_orders
+from read_models.production_read_model import (
     TRACKING_ATTENTION_FILTERS,
     get_production_tracking,
     list_production_orders,
 )
-from utils.production_order_read_model import get_production_order_workspace
-from utils.photo_report_builder import build_photo_report_html
+from read_models.production_order_read_model import get_production_order_workspace
+from services.photo_report_builder import build_photo_report_html
 
 import controllers.reporte_fotografico_controller as photo_reports
 from controllers.reporte_fotografico_controller import (

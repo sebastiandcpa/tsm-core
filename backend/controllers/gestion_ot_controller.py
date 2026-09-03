@@ -15,11 +15,11 @@ from utils.auth import permission_required
 from db_config import db
 from models.catalogo_ot import CatalogoOT
 from models.produccion import AsignacionPersonalProceso, AvanceElementoProceso, BitacoraOT, ComponenteOT, FotoSeguimiento, ImportacionPackingList, PackingList
-from utils.production_metrics import PROCESS_DEFINITIONS, clamped_ratio, process_settings, quantity_weighted_average
-from utils.production_progress import component_production_progress, production_progress_summary_from_components
+from services.production_metrics import PROCESS_DEFINITIONS, clamped_ratio, process_settings, quantity_weighted_average
+from services.production_progress import component_production_progress, production_progress_summary_from_components
 from utils.production_schema import ensure_production_storage_schema
 from utils.tracking_schema import TrackingSchemaError, ensure_tracking_storage_schema
-from utils.warehouse_progress import warehouse_progress_summary, warehouse_work_order_state
+from services.warehouse_progress import warehouse_progress_summary, warehouse_work_order_state
 gestion_ot_bp = Blueprint('gestion_ot_bp', __name__, template_folder='../templates')
 LIMA_TIMEZONE = timezone(timedelta(hours=(- 5)), name='America/Lima')
 ALLOWED_OT_STATES = {'En Proceso', 'No Empezado', 'Terminado'}
