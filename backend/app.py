@@ -161,7 +161,7 @@ app.wsgi_app = ProxyFix(
     x_prefix=proxy_hops,
 )
 
-app.wsgi_app = WhiteNoise(app.wsgi_app, root='static/', prefix='static/')
+app.wsgi_app = WhiteNoise(app.wsgi_app, root=str(PROJECT_ROOT / 'static'), prefix='static/')
 
 secret_key = os.environ.get('SECRET_KEY')
 if not secret_key:
@@ -366,23 +366,44 @@ def set_security_headers(response):
 
 _REACT_DIST = REPO_ROOT / 'frontend' / 'dist'
 _REACT_INDEX = _REACT_DIST / 'index.html'
+_REACT_ASSETS = _REACT_DIST / 'assets'
 
-# Also serve the React build assets via WhiteNoise when the build exists.
-if _REACT_DIST.is_dir():
+# Serve the hashed Vite build output (frontend/dist/assets/*) under /assets/.
+# This WSGI layer runs before Flask's URL dispatch, so a real asset file is
+# always resolved here first and never reaches the SPA catch-all route below.
+if _REACT_ASSETS.is_dir():
     app.wsgi_app = WhiteNoise(
         app.wsgi_app,
-        root=str(_REACT_DIST),
-        prefix='/',
+        root=str(_REACT_ASSETS),
+        prefix='assets/',
     )
+
+# Explicit allowlist of React Router client-side routes (see
+# frontend/src/app/router/AppRoutes.tsx). Anything not listed here — most
+# importantly /assets/* — must never be masked by the SPA fallback.
+_SPA_ROUTE_PATTERN = re.compile(
+    r'^('
+    r'login'
+    r'|dashboard'
+    r'|orders(?:/[^/]+)?'
+    r'|production(?:/tracking|/orders/[^/]+)?'
+    r'|warehouse'
+    r'|reports'
+    r'|profile'
+    r'|settings'
+    r')$'
+)
 
 
 def _is_spa_route(path: str) -> bool:
-    """Return True when the path should be handled by React Router."""
-    # Never intercept API, static assets, health endpoints, legacy data endpoints, or explicit legacy login routes.
-    if path.startswith(('api/', 'static/', 'health', 'reporte/')) or path == 'logout':
+    """Return True when the path is a known React Router client route."""
+    if not _REACT_INDEX.is_file():
         return False
-    # If there's a built React index, serve it for all other routes.
-    return _REACT_INDEX.is_file()
+    # Never intercept API, static assets, built frontend assets, health
+    # endpoints, legacy data endpoints, or explicit legacy login routes.
+    if path.startswith(('api/', 'static/', 'assets/', 'health', 'reporte/')) or path == 'logout':
+        return False
+    return bool(_SPA_ROUTE_PATTERN.match(path))
 
 
 @app.route('/')
