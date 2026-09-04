@@ -1,65 +1,137 @@
 /* ===== DASHBOARD — extends the shared workspace vocabulary (workspace.css).
-   Real operational data only: no charts, no synthetic KPIs. ===== */
+   Real operational data only: every value/bar below is returned or honestly
+   derived from /api/v1/dashboard — no invented metrics, no fake series.
+   The page grows and scrolls naturally with its content (no forced no-scroll
+   composition, no hidden overflow). ===== */
 
-/* ===== ALERTS — the exception surface, kept visually loud and above the grid ===== */
-.dashboard-alerts { border-color: #d9e2ee; }
-.dashboard-alerts__empty { padding: 10px 12px; }
-.dashboard-alert-list { display: flex; margin: 0; padding: 0; flex-direction: column; list-style: none; }
-.dashboard-alert { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; min-height: 46px; align-items: center; gap: 10px; padding: 9px 12px; border-bottom: 1px solid #f1f5f9; border-left: 3px solid var(--tsm-line-strong); }
-.dashboard-alert:last-child { border-bottom: 0; }
-.dashboard-alert svg { width: 16px; height: 16px; color: var(--tsm-muted); }
-.dashboard-alert strong { display: block; color: #20314a; font-size: 11.5px; font-weight: 850; }
-.dashboard-alert span { display: block; margin-top: 2px; color: var(--tsm-muted); font-size: 10.5px; font-weight: 650; line-height: 1.4; }
-.dashboard-alert em { display: inline-flex; min-height: 19px; align-items: center; padding: 0 7px; border: 1px solid var(--tsm-line); border-radius: 4px; background: var(--tsm-surface-soft); color: #526277; font-size: 9px; font-style: normal; font-weight: 850; letter-spacing: .06em; text-transform: uppercase; }
-.dashboard-alert.is-high { border-left-color: var(--color-danger); background: #fffafa; }
-.dashboard-alert.is-high svg { color: var(--color-danger); }
-.dashboard-alert.is-high em { border-color: var(--color-danger-border); background: var(--color-danger-soft); color: var(--color-danger); }
-.dashboard-alert.is-medium { border-left-color: var(--color-warning); }
-.dashboard-alert.is-medium svg { color: var(--color-warning); }
-.dashboard-alert.is-medium em { border-color: var(--color-warning-border); background: var(--color-warning-soft); color: var(--color-warning); }
-.dashboard-alert.is-low { border-left-color: var(--tsm-primary); }
-.dashboard-alert.is-low svg { color: var(--tsm-primary); }
+/* ===== COMMAND GROUP — one dominant scale metric (OT activas) plus the two
+   real exceptions that actually gate supervision (readiness, schedule), sized
+   and toned by what the data says today — not six equal cards. A slim meta
+   line underneath carries the weight-based KPIs at a deliberately lower
+   visual weight: real numbers, secondary billing. ===== */
+.dashboard-command-group { display: flex; flex-direction: column; gap: 6px; }
 
-/* ===== GRID ===== */
-.dashboard-grid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(320px, .85fr); align-items: start; gap: 10px; }
-.dashboard-supplies { grid-column: 1; }
-.dashboard-scroll { max-height: 340px; }
+.summary-strip.dashboard-command { grid-auto-flow: unset; grid-template-columns: minmax(170px, 1.1fr) minmax(220px, 1.6fr) minmax(160px, 1fr); }
+.dashboard-command__exception strong small { margin-left: 3px; font-size: 12px; font-weight: 800; opacity: .5; }
+.dashboard-command__exception em { display: block; margin-top: 3px; overflow: hidden; font-size: 9.5px; font-weight: 700; font-style: normal; text-overflow: ellipsis; white-space: nowrap; }
+.dashboard-command__exception.is-blocking { background: var(--color-warning-soft); }
+.dashboard-command__exception.is-blocking strong, .dashboard-command__exception.is-blocking em { color: var(--color-warning); }
+.dashboard-command__exception.is-danger { background: var(--color-danger-soft); }
+.dashboard-command__exception.is-danger strong, .dashboard-command__exception.is-danger em { color: var(--color-danger); }
+.dashboard-command__exception.is-clear strong { color: var(--color-positive); }
+.dashboard-command__exception.is-clear em { color: var(--tsm-muted); }
+
+.dashboard-meta-line { display: flex; margin: 0; padding: 2px 4px; flex-wrap: wrap; gap: 5px 20px; }
+.dashboard-meta-line div { display: flex; align-items: baseline; gap: 6px; }
+.dashboard-meta-line dt { margin: 0; color: #8794a7; font-size: 9.5px; font-weight: 750; letter-spacing: .02em; }
+.dashboard-meta-line dd { margin: 0; color: #47597a; font-size: 11px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.dashboard-meta-line dd.is-warning { color: var(--color-warning); }
+
+/* ===== MAIN LAYOUT — Producción por OT is the dominant, unrivaled surface;
+   everything else (alerts, process breakdown, abastecimiento) is a
+   secondary rail that supports it instead of repeating it. ===== */
+.dashboard-main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); align-items: start; gap: 10px; }
+.dashboard-rail { display: flex; min-width: 0; flex-direction: column; gap: 10px; }
+.workspace-panel.dashboard-orders { border-top: 3px solid var(--tsm-primary); }
 .dashboard-empty { padding: 18px 12px; text-align: center; }
+.dashboard-panel-meta { display: inline-flex; align-items: center; gap: 10px; }
+.dashboard-panel-meta small { color: #93a0b1; font-size: 9.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
 
-.dashboard-orders-table { table-layout: fixed; min-width: 720px; }
-.dashboard-orders-table th:first-child { width: 110px; }
-.dashboard-orders-table th:nth-child(3) { width: 56px; }
-.dashboard-orders-table th:nth-child(4) { width: 122px; }
-.dashboard-orders-table th:nth-child(5) { width: 150px; }
-.dashboard-orders-table th:last-child { width: 116px; }
-.dashboard-orders-table tbody td:nth-child(3),
-.dashboard-orders-table tbody td:nth-child(5) { text-align: right; }
+/* ===== PRODUCTION TABLE — PL readiness lives once, on the OT identity
+   badge; cells that have nothing to measure yet read as a calm "—" instead
+   of repeating "Sin PL" in every column. 48px rows. Numeric/status/progress
+   columns centered on the same axis as their header; identity stays left. */
+.dashboard-orders-table { table-layout: fixed; min-width: 640px; }
+.dashboard-orders-table thead th:first-child { width: 150px; }
+.dashboard-orders-table thead th:nth-child(3) { width: 190px; text-align: center; }
+.dashboard-orders-table thead th:nth-child(4) { width: 150px; text-align: center; }
+.dashboard-orders-table thead th:last-child { width: 110px; }
+.dashboard-orders-table tbody th, .dashboard-orders-table tbody td { height: 48px; }
+.dashboard-orders-table tbody td:nth-child(4) { text-align: center; }
 .dashboard-orders-table tbody td:last-child { text-align: center; }
+.dashboard-orders-table .data-table__ref { font-size: 15px; letter-spacing: -.015em; }
 
-.dashboard-supplies-table { table-layout: fixed; min-width: 560px; }
-.dashboard-supplies-table th:first-child { width: 34%; }
-.dashboard-supplies-table tbody td { text-align: right; }
+/* Row tint is reserved for a genuine minority exception — when every active
+   OT is blocked the same way, painting every row teaches nothing, so the
+   page leaves rows neutral and lets the command strip carry that fact once. */
+.dashboard-orders-table tbody tr.is-blocked th,
+.dashboard-orders-table tbody tr.is-blocked td { background: var(--color-warning-soft); }
+.dashboard-orders-table tbody tr.is-blocked:hover th,
+.dashboard-orders-table tbody tr.is-blocked:hover td { background: #fdf1d8; }
 
-/* ===== PROCESS PANEL (reuses Production process identity colors) ===== */
-.dashboard-process-list { display: flex; max-height: 460px; flex-direction: column; overflow-y: auto; }
-.dashboard-process { padding: 10px 12px; border-bottom: 1px solid #f1f5f9; }
-.dashboard-process:last-child { border-bottom: 0; }
-.dashboard-process > header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.dashboard-process > header small { display: block; margin-top: 2px; overflow: hidden; color: var(--tsm-muted); font-size: 9.5px; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
-.dashboard-process > header strong { color: #20314a; font-size: 13px; font-weight: 900; font-variant-numeric: tabular-nums; }
-.dashboard-process > header strong.is-progress { color: #1557c5; }
-.dashboard-process > header strong.is-complete { color: #047857; }
-.dashboard-process > header strong.is-zero { color: #94a3b8; }
-.dashboard-process__steps { display: flex; margin-top: 8px; flex-direction: column; gap: 3px; }
-.dashboard-process__steps > div { display: grid; grid-template-columns: 42px minmax(0, 1fr) 40px; min-height: 20px; align-items: center; gap: 8px; }
-.dashboard-process__steps span { color: #57677d; font-size: 9.5px; font-weight: 800; letter-spacing: .04em; }
-.dashboard-process__steps i { display: block; height: 4px; overflow: hidden; background: #e5eaf1; border-radius: 99px; }
-.dashboard-process__steps b { display: block; height: 100%; background: var(--process-accent, var(--tsm-process-fallback)); border-radius: inherit; }
-.dashboard-process__steps strong { color: #415168; font-size: 9.5px; font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; }
+.dashboard-cell-empty { color: #b8c2cf; font-size: 13px; font-weight: 700; }
+
+.dashboard-pl-badge { display: inline-flex; height: 15px; margin-left: 7px; align-items: center; padding: 0 5px; border: 1px solid var(--tsm-line); border-radius: 3px; background: var(--tsm-surface-soft); color: #7c899b; font-size: 8.5px; font-weight: 800; letter-spacing: .03em; text-transform: uppercase; vertical-align: 1px; }
+.dashboard-pl-badge.is-empty { border-color: var(--color-warning); background: var(--color-warning); color: #ffffff; }
+
+.dashboard-progress { display: flex; width: 132px; margin: 0 auto; flex-direction: column; align-items: center; gap: 4px; }
+.dashboard-progress strong { color: #20314a; font-size: 11.5px; font-weight: 850; font-variant-numeric: tabular-nums; }
+.dashboard-progress strong.is-zero { color: #94a3b8; }
+.dashboard-progress strong.is-progress { color: #1557c5; }
+.dashboard-progress strong.is-complete { color: #047857; }
+.dashboard-progress i { display: block; width: 100%; height: 6px; overflow: hidden; background: #e4eaf2; border-radius: 99px; }
+.dashboard-progress b { display: block; height: 100%; background: #135fda; border-radius: inherit; }
+.dashboard-progress b.is-complete { background: #10b981; }
+.dashboard-progress b.is-zero { background: transparent; }
+
+/* ===== COMPACT ALERTS — a small supporting block, not the page's
+   protagonist: same severity language as before (icon chip + badge,
+   escalating to solid fill at high severity) at rail width, capped so a bad
+   day of many alerts never pushes the rest of the dashboard off-screen. */
+.dashboard-alerts-compact .panel-header small { color: #8b98aa; }
+.dashboard-alerts__empty { padding: 10px 12px; }
+.dashboard-alert-compact-list { display: flex; max-height: 280px; margin: 0; padding: 0; flex-direction: column; list-style: none; overflow-y: auto; }
+.dashboard-alert-compact { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 8px; padding: 8px 12px; border-bottom: 1px solid #f1f5f9; border-left: 3px solid var(--tsm-line-strong); }
+.dashboard-alert-compact:last-child { border-bottom: 0; }
+.dashboard-alert-compact__icon { display: flex; width: 18px; height: 18px; align-items: center; justify-content: center; flex: 0 0 auto; border-radius: 5px; background: var(--tsm-surface-soft); }
+.dashboard-alert-compact__icon svg { width: 12px; height: 12px; color: var(--tsm-muted); }
+.dashboard-alert-compact strong { display: block; color: #20314a; font-size: 10.5px; font-weight: 850; }
+.dashboard-alert-compact span:not(.dashboard-alert-compact__icon) { display: block; margin-top: 2px; color: var(--tsm-muted); font-size: 9.5px; font-weight: 650; line-height: 1.4; }
+.dashboard-alert-compact em { display: inline-flex; margin-top: 4px; min-height: 17px; align-items: center; padding: 0 6px; border: 1px solid var(--tsm-line); border-radius: 4px; background: var(--tsm-surface-soft); color: #526277; font-size: 8.5px; font-style: normal; font-weight: 850; letter-spacing: .05em; text-transform: uppercase; }
+.dashboard-alert-compact.is-high { border-left-color: var(--color-danger); background: #fffafa; }
+.dashboard-alert-compact.is-high .dashboard-alert-compact__icon { background: var(--color-danger); }
+.dashboard-alert-compact.is-high .dashboard-alert-compact__icon svg { color: #ffffff; }
+.dashboard-alert-compact.is-high em { border-color: var(--color-danger); background: var(--color-danger); color: #ffffff; }
+.dashboard-alert-compact.is-medium { border-left-color: var(--color-warning); }
+.dashboard-alert-compact.is-medium .dashboard-alert-compact__icon { background: var(--color-warning-soft); }
+.dashboard-alert-compact.is-medium .dashboard-alert-compact__icon svg { color: var(--color-warning); }
+.dashboard-alert-compact.is-low { border-left-color: var(--tsm-primary); }
+.dashboard-alert-compact.is-low .dashboard-alert-compact__icon { background: var(--tsm-primary-soft); }
+.dashboard-alert-compact.is-low .dashboard-alert-compact__icon svg { color: var(--tsm-primary); }
+
+/* ===== AVANCE POR PROCESO — real per-OT process progress (already returned
+   by the API) averaged into one bar per stage. Answers a different question
+   than the table ("where is the floor lagging" vs "how far is this OT"), so
+   it earns rail space instead of repeating the table's own column. Process
+   accent colors reused from the shared identity map (route stepper, matrix
+   header use the same ones) — never invented here. ===== */
+.dashboard-process-list { display: flex; flex-direction: column; gap: 7px; margin: 0; padding: 10px 12px; list-style: none; }
+.dashboard-process-list li { display: grid; grid-template-columns: 28px minmax(0, 1fr) 30px; align-items: center; gap: 8px; }
+.dashboard-process-list__code { color: var(--tsm-muted); font-size: 9px; font-weight: 850; letter-spacing: .04em; }
+.dashboard-process-list__track { height: 6px; overflow: hidden; background: #eef1f5; border-radius: 3px; }
+.dashboard-process-list__track b { display: block; height: 100%; border-radius: inherit; opacity: .85; }
+.dashboard-process-list__value { color: #415168; font-size: 9.5px; font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; }
+.dashboard-process-list__value.is-complete { color: #047857; }
+.dashboard-process-list__value.is-zero { color: #94a3b8; }
+
+/* ===== ABASTECIMIENTO (rail width) — same centered numeric convention as
+   the main table. ===== */
+.dashboard-supplies-table { table-layout: fixed; min-width: 0; }
+.dashboard-supplies-table th:first-child { width: 54%; }
+.dashboard-supplies-table thead th.is-num,
+.dashboard-supplies-table tbody td.is-num { text-align: center; }
+
+/* ===== LOADING SKELETON — mirrors real panel/row geometry, no invented data ===== */
+.dashboard-skeleton-rows { display: flex; padding: 10px 12px; flex-direction: column; gap: 6px; }
 
 /* ===== RESPONSIVE ===== */
 @media (max-width: 1180px) {
-  .dashboard-grid { grid-template-columns: minmax(0, 1fr); }
-  .dashboard-supplies { grid-column: auto; }
-  .dashboard-scroll { max-height: 300px; }
+  .dashboard-main { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 760px) {
+  .summary-strip.dashboard-command { grid-template-columns: minmax(0, 1fr); }
+  .summary-strip.dashboard-command > div { border-right: 0; border-bottom: 1px solid var(--tsm-line-inner); }
+  .summary-strip.dashboard-command > div:last-child { border-bottom: 0; }
+  .dashboard-meta-line { gap: 4px 14px; }
 }
