@@ -111,7 +111,7 @@
 .operational-matrix.is-focus-mode .production-matrix-scroll { flex: 1; max-height: none; }
 
 /* ===== 7. MATRIX ===== */
-.production-matrix-scroll { --matrix-head-row: 32px; min-width: 0; min-height: 0; flex: 1; max-height: calc(100vh - 330px); overflow: auto; outline: 0; overscroll-behavior: contain; scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: #94a3b8 #f1f5f9; }
+.production-matrix-scroll { --matrix-head-row: 32px; min-width: 0; min-height: 0; flex: 1; max-height: calc(100vh - 406px); overflow: auto; outline: 0; overscroll-behavior: contain; scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: #94a3b8 #f1f5f9; }
 .production-matrix-scroll::-webkit-scrollbar { width: 8px; height: 10px; }
 .production-matrix-scroll::-webkit-scrollbar-track { background: #f1f5f9; }
 .production-matrix-scroll::-webkit-scrollbar-thumb { border: 2px solid #f1f5f9; border-radius: 999px; background-color: #94a3b8; }
@@ -200,7 +200,7 @@
   .operational-matrix__toolbar { align-items: stretch; flex-direction: column; }
   .operational-matrix__actions { justify-content: flex-end; }
   .matrix-search { width: 100%; }
-  .production-matrix-scroll { max-height: calc(100vh - 300px); }
+  .production-matrix-scroll { max-height: calc(100vh - 376px); }
 }
 
 @media (max-width: 760px) {

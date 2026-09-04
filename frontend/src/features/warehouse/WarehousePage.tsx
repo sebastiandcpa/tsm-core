@@ -131,71 +131,60 @@ export function WarehousePage() {
       </header>
 
       {!selectedOrder && orders.length > 0 && (
-        <section className="summary-strip" aria-label="Resumen de abastecimiento del catálogo">
-          <div className="summary-cell summary-cell--dark">
+        <section className="warehouse-readout" aria-label="Resumen de abastecimiento del catálogo">
+          <div className="warehouse-readout__item warehouse-readout__item--primary">
             <span>OTs con requerimientos</span>
             <strong>{orders.length}</strong>
-            <small>{catalog.requirements} ítems de pernería</small>
           </div>
-          <div className="summary-cell is-warning">
-            <span><i aria-hidden="true" />Pendientes</span>
-            <strong>{catalog.pending}</strong>
-            <small>Sin gestión confirmada</small>
+          <div className="warehouse-readout__item">
+            <span>Pendientes</span>
+            <strong className="is-warning">{catalog.pending}</strong>
           </div>
-          <div className="summary-cell is-active">
-            <span><i aria-hidden="true" />En gestión</span>
-            <strong>{catalog.in_progress}</strong>
-            <small>En compra o comprado</small>
+          <div className="warehouse-readout__item">
+            <span>En gestión</span>
+            <strong className="is-active">{catalog.in_progress}</strong>
           </div>
-          <div className="summary-cell is-positive">
-            <span><i aria-hidden="true" />Disponibles</span>
-            <strong>{catalog.available}</strong>
-            <small>En almacén o despachado</small>
+          <div className="warehouse-readout__item">
+            <span>Disponibles</span>
+            <strong className="is-positive">{catalog.available}</strong>
           </div>
-          <div className={`summary-cell ${catalog.not_purchased > 0 ? 'summary-cell--attention is-danger' : ''}`}>
-            <span>{catalog.not_purchased > 0 && <i aria-hidden="true" />}No comprados</span>
-            <strong>{catalog.not_purchased}</strong>
-            <small>Excepción a resolver</small>
+          <div className={`warehouse-readout__item ${catalog.not_purchased > 0 ? 'is-danger' : ''}`}>
+            <span>No comprados</span>
+            <strong className={catalog.not_purchased > 0 ? 'is-danger' : ''}>{catalog.not_purchased}</strong>
           </div>
         </section>
       )}
 
       {selectedOrder && kpis && (
-        <section className="summary-strip" aria-label="Resumen de abastecimiento de la orden">
-          <div className="summary-cell summary-cell--dark">
+        <section className="warehouse-readout" aria-label="Resumen de abastecimiento de la orden">
+          <div className="warehouse-readout__item warehouse-readout__item--primary">
             <span>Avance abastecimiento</span>
             <strong>{kpis.progress.toFixed(1)}%</strong>
-            <small>{kpis.requirements} requerimientos</small>
           </div>
-          <div className="summary-cell is-warning">
-            <span><i aria-hidden="true" />Pendiente</span>
-            <strong>{kpis.pending}</strong>
-            <small>Sin gestión confirmada</small>
+          <div className="warehouse-readout__item">
+            <span>Pendiente</span>
+            <strong className="is-warning">{kpis.pending}</strong>
           </div>
-          <div className="summary-cell is-active">
-            <span><i aria-hidden="true" />En compra</span>
-            <strong>{kpis.in_purchase}</strong>
-            <small>Gestión iniciada</small>
+          <div className="warehouse-readout__item">
+            <span>En compra</span>
+            <strong className="is-active">{kpis.in_purchase}</strong>
           </div>
-          <div className="summary-cell is-active">
-            <span><i aria-hidden="true" />Comprado</span>
-            <strong>{kpis.purchased}</strong>
-            <small>Aún no disponible</small>
+          <div className="warehouse-readout__item">
+            <span>Comprado</span>
+            <strong className="is-active">{kpis.purchased}</strong>
           </div>
-          <div className="summary-cell is-positive">
-            <span><i aria-hidden="true" />Disponible</span>
-            <strong>{kpis.available}</strong>
-            <small>{kpis.dispatched} despachados</small>
+          <div className="warehouse-readout__item">
+            <span>Disponible</span>
+            <strong className="is-positive">{kpis.available}</strong>
           </div>
-          <div className={`summary-cell ${kpis.not_purchased > 0 ? 'summary-cell--attention is-danger' : ''}`}>
-            <span>{kpis.not_purchased > 0 && <i aria-hidden="true" />}No comprado</span>
-            <strong>{kpis.not_purchased}</strong>
-            <small>Excepción a resolver</small>
+          <div className={`warehouse-readout__item ${kpis.not_purchased > 0 ? 'is-danger' : ''}`}>
+            <span>No comprado</span>
+            <strong className={kpis.not_purchased > 0 ? 'is-danger' : ''}>{kpis.not_purchased}</strong>
           </div>
         </section>
       )}
 
-      <section className="workspace-panel" aria-label={selectedOrder ? 'Suministros de la orden' : 'Órdenes con requerimientos'}>
+      <section className="workspace-panel warehouse-panel" aria-label={selectedOrder ? 'Suministros de la orden' : 'Órdenes con requerimientos'}>
         <div className="workspace-toolbar">
           <div className="toolbar-group">
             <label className="toolbar-select">
@@ -312,9 +301,9 @@ export function WarehousePage() {
                 <tr>
                   <th scope="col">OT</th>
                   <th scope="col">Cliente</th>
-                  <th className="is-num" scope="col">Ítems</th>
-                  <th scope="col">Avance abastecimiento</th>
-                  <th className="is-num" scope="col">Avance producción</th>
+                  <th className="is-center" scope="col">Ítems</th>
+                  <th className="is-center" scope="col">Avance abastecimiento</th>
+                  <th className="is-center" scope="col">Avance producción</th>
                   <th className="is-center" scope="col">Estado almacén</th>
                 </tr>
               </thead>
@@ -334,8 +323,8 @@ export function WarehousePage() {
                           <small className="data-table__sub">{order.description}</small>
                         )}
                       </td>
-                      <td className="is-num">{order.requirements}</td>
-                      <td>
+                      <td className="is-center">{order.requirements}</td>
+                      <td className="is-center">
                         <div className="table-progress">
                           <strong className={progress >= 99.95 ? 'is-complete' : progress > 0 ? 'is-progress' : 'is-zero'}>
                             {progress.toFixed(1)}%
@@ -343,7 +332,7 @@ export function WarehousePage() {
                           <i aria-hidden="true"><b style={{ width: `${progress}%` }} /></i>
                         </div>
                       </td>
-                      <td className="is-num is-muted">{(order.production_progress ?? 0).toFixed(1)}%</td>
+                      <td className="is-center is-muted">{(order.production_progress ?? 0).toFixed(1)}%</td>
                       <td className="is-center"><StatusBadge status={order.warehouse_state} /></td>
                     </tr>
                   )
@@ -367,9 +356,9 @@ export function WarehousePage() {
                 <tr>
                   <th scope="col">Código</th>
                   <th scope="col">Descripción</th>
-                  <th className="is-num" scope="col">Cantidad</th>
+                  <th className="is-center" scope="col">Cantidad</th>
                   <th scope="col">Unidad</th>
-                  <th className="is-num" scope="col">Peso kg</th>
+                  <th className="is-center" scope="col">Peso kg</th>
                   <th scope="col">Packing List / site</th>
                   <th scope="col">Estado</th>
                 </tr>
@@ -379,9 +368,9 @@ export function WarehousePage() {
                   <tr key={supply.id}>
                     <th scope="row" className="warehouse-code">{supply.code || '—'}</th>
                     <td className="is-truncate is-muted" title={supply.description || undefined}>{supply.description || '—'}</td>
-                    <td className="is-num">{number.format(supply.quantity ?? 0)}</td>
+                    <td className="is-center">{number.format(supply.quantity ?? 0)}</td>
                     <td className="is-muted">{supply.unit || '—'}</td>
-                    <td className="is-num">{number.format(supply.weight_kg ?? 0)}</td>
+                    <td className="is-center">{number.format(supply.weight_kg ?? 0)}</td>
                     <td className="is-truncate is-muted">
                       {supply.pl || '—'}
                       <small className="data-table__sub">{supply.site || 'Sin site'}</small>

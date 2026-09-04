@@ -113,10 +113,6 @@ export function OrdersPage() {
     setPage(1)
   }
 
-  const share = (value: number) => (counts && counts.total > 0
-    ? `${Math.round((value / counts.total) * 100)}% del alcance`
-    : 'Sin referencia')
-
   return (
     <div className="page orders-page">
       <header className="page-header">
@@ -129,27 +125,20 @@ export function OrdersPage() {
         </span>
       </header>
 
-      <section className="summary-strip" aria-label="Resumen operativo del catálogo">
-        <div className="summary-cell summary-cell--dark">
+      <section className="orders-readout" aria-label="Resumen operativo del catálogo">
+        <div className="orders-readout__item orders-readout__item--primary">
           <span>Total órdenes</span>
           <strong>{counts ? counts.total : '—'}</strong>
-          <small>{search ? 'En la búsqueda actual' : 'En catálogo'}</small>
         </div>
         {STATES.map((state) => (
-          <div key={state} className={`summary-cell ${STATE_TONE[state]}`}>
-            <span><i aria-hidden="true" />{state}</span>
-            <strong>{counts ? counts.byState[state] : '—'}</strong>
-            <small>{counts ? share(counts.byState[state]) : 'Sin referencia'}</small>
+          <div key={state} className="orders-readout__item">
+            <span>{state}</span>
+            <strong className={STATE_TONE[state]}>{counts ? counts.byState[state] : '—'}</strong>
           </div>
         ))}
-        <div>
-          <span>Vista activa</span>
-          <strong>{status || 'Todas'}</strong>
-          <small>{meta ? `Página ${meta.page} de ${meta.total_pages || 1} · ${PAGE_SIZE} por página` : '—'}</small>
-        </div>
       </section>
 
-      <section className="workspace-panel" aria-label="Listado de órdenes de trabajo">
+      <section className="workspace-panel orders-panel" aria-label="Listado de órdenes de trabajo">
         <div className="workspace-toolbar">
           <div className="toolbar-tabs" role="tablist" aria-label="Filtro por estado">
             <button

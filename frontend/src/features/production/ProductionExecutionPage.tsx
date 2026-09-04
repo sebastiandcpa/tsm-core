@@ -51,30 +51,26 @@ export function ProductionExecutionPage() {
         <span className="page-header__note">{meta?.total ?? 0} órdenes en cola</span>
       </header>
 
-      <section className="summary-strip" aria-label="Resumen de la cola de fabricación">
-        <div className="summary-cell summary-cell--dark">
+      <section className="production-readout" aria-label="Resumen de la cola de fabricación">
+        <div className="production-readout__item production-readout__item--primary">
           <span>Órdenes disponibles</span>
           <strong>{summary.total}</strong>
-          <small>OTs visibles para fabricación</small>
         </div>
-        <div className="summary-cell is-active">
-          <span><i aria-hidden="true" />En proceso</span>
-          <strong>{summary.in_progress}</strong>
-          <small>Fabricación iniciada</small>
+        <div className="production-readout__item">
+          <span>En proceso</span>
+          <strong className="is-active">{summary.in_progress}</strong>
         </div>
-        <div className="summary-cell is-positive">
-          <span><i aria-hidden="true" />Preparadas</span>
-          <strong>{summary.prepared}</strong>
-          <small>Con Packing List</small>
+        <div className="production-readout__item">
+          <span>Preparadas</span>
+          <strong className="is-positive">{summary.prepared}</strong>
         </div>
-        <div className={`summary-cell ${summary.delayed > 0 ? 'summary-cell--attention is-danger' : ''}`}>
-          <span>{summary.delayed > 0 && <i aria-hidden="true" />}Fuera de fecha</span>
-          <strong>{summary.delayed}</strong>
-          <small>Requieren atención</small>
+        <div className={`production-readout__item ${summary.delayed > 0 ? 'is-danger' : ''}`}>
+          <span>Fuera de fecha</span>
+          <strong className={summary.delayed > 0 ? 'is-danger' : ''}>{summary.delayed}</strong>
         </div>
       </section>
 
-      <section className="workspace-panel" aria-label="Cola de fabricación">
+      <section className="workspace-panel production-panel" aria-label="Cola de fabricación">
         <form className="workspace-toolbar" onSubmit={submitSearch} role="search">
           <div className="toolbar-group">
             <label className="toolbar-search">
@@ -115,8 +111,8 @@ export function ProductionExecutionPage() {
                   <th scope="col">Descripción</th>
                   <th scope="col">Preparación</th>
                   <th scope="col">Ruta de fabricación</th>
-                  <th scope="col">Avance físico</th>
-                  <th className="is-num" scope="col">Kg av. / total</th>
+                  <th className="is-center" scope="col">Avance físico</th>
+                  <th className="is-center" scope="col">Kg av. / total</th>
                   <th scope="col">Término</th>
                   <th className="is-center" scope="col">Estado</th>
                 </tr>

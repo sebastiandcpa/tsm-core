@@ -81,7 +81,7 @@
 .icon-button svg { width: 16px; height: 16px; }
 
 /* ===== 5. DATA TABLE ===== */
-.data-table-scroll { min-width: 0; max-height: calc(100vh - 330px); overflow: auto; scrollbar-width: thin; scrollbar-color: #94a3b8 #f1f5f9; }
+.data-table-scroll { min-width: 0; max-height: calc(100vh - 406px); overflow: auto; scrollbar-width: thin; scrollbar-color: #94a3b8 #f1f5f9; }
 .data-table-scroll::-webkit-scrollbar { width: 8px; height: 10px; }
 .data-table-scroll::-webkit-scrollbar-track { background: #f1f5f9; }
 .data-table-scroll::-webkit-scrollbar-thumb { border: 2px solid #f1f5f9; border-radius: 999px; background-color: #94a3b8; }
@@ -218,7 +218,7 @@
 @media (max-width: 1024px) {
   .workspace-toolbar { align-items: stretch; flex-direction: column; }
   .toolbar-search { width: 100%; }
-  .data-table-scroll { max-height: calc(100vh - 300px); }
+  .data-table-scroll { max-height: calc(100vh - 376px); }
 }
 
 @media (max-width: 720px) {

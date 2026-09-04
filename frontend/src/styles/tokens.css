@@ -12,7 +12,8 @@
   --tsm-surface: #ffffff;
   --tsm-surface-soft: #f8fafc;
   --tsm-canvas: #f8fafc;
-  --tsm-topbar-height: 52px;
+  --tsm-topbar-height: 76px;
+  --tsm-nav-band-height: 52px;
   --tsm-radius-control: 6px;
   --tsm-radius-panel: 8px;
   --tsm-radius: 8px;
@@ -98,8 +99,8 @@
 
 * { box-sizing: border-box; }
 html, body, #root { width: 100%; height: 100%; margin: 0; }
-html { min-width: 320px; overflow: hidden; background: var(--color-canvas); }
-body { min-width: 320px; overflow: hidden; color: var(--color-text); background: var(--color-canvas); }
+html { min-width: 320px; overflow-x: hidden; background: var(--color-canvas); }
+body { min-width: 320px; overflow-x: hidden; color: var(--color-text); background: var(--color-canvas); }
 button, input, select { font: inherit; }
 a { color: inherit; }
 button, a { -webkit-tap-highlight-color: transparent; }

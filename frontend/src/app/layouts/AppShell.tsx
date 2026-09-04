@@ -19,6 +19,26 @@ const ROLE_LABELS: Record<string, string> = {
 
 const roleLabel = (key: string) => ROLE_LABELS[key] || key
 
+// Historical header (tsm-mes-piloto templates/base.html) paired a fixed
+// logo with a per-page eyebrow + title block. Routes here are the closest
+// current equivalent to that block's Jinja `page_title`; order matters so a
+// more specific prefix (tracking) is checked before its parent (production).
+const PAGE_TITLES: Array<[string, string]> = [
+  ['/dashboard', 'Dashboard operacional'],
+  ['/orders', 'Órdenes de trabajo'],
+  ['/production/tracking', 'Seguimiento de producción'],
+  ['/production', 'Ejecución de producción'],
+  ['/warehouse', 'Almacén'],
+  ['/reports', 'Reportes'],
+  ['/profile', 'Mi perfil'],
+  ['/settings', 'Gestión de accesos'],
+]
+
+function resolvePageTitle(pathname: string): string {
+  const match = PAGE_TITLES.find(([prefix]) => pathname === prefix || pathname.startsWith(`${prefix}/`))
+  return match ? match[1] : 'TSM Core'
+}
+
 interface AppShellProps {
   user: CurrentUser
   children: ReactNode
@@ -58,111 +78,37 @@ export function AppShell({ user, children }: AppShellProps) {
   const extraRoles = Math.max(user.roles.length - 1, 0)
   // Administration lives in the user menu, not in primary navigation.
   const canManageUsers = user.permissions.includes('users.manage')
+  const pageTitle = resolvePageTitle(location.pathname)
 
   return (
     <div className={`app-shell ${mobileNavOpen ? 'app-mobile-nav-open' : ''}`}>
-      <header className="app-topbar" aria-label="Navegación principal">
+      <header className="app-topbar" aria-label="Identidad y cuenta">
         <div className="app-topbar-inner">
-          <button
-            className="app-topbar-mobile-toggle"
-            type="button"
-            onClick={() => setMobileNavOpen((prev) => !prev)}
-            aria-label={mobileNavOpen ? 'Cerrar navegación' : 'Abrir navegación'}
-            aria-expanded={mobileNavOpen}
-          >
-            <Icon name={mobileNavOpen ? 'close' : 'menu'} />
-          </button>
-
-          <Link to="/dashboard" className="app-topbar-brand" aria-label="TSM Core — Ir al inicio">
-            <span className="app-topbar-brand__mark" aria-hidden="true" />
-            <span className="app-topbar-brand__name">
-              <strong>TSM</strong><span>Core</span>
-            </span>
-          </Link>
-
-          <nav className="app-primary-nav" aria-label="Módulos del sistema">
-            <NavLink
-              to="/dashboard"
-              className={({ isActive }) => `app-nav-link ${isActive ? 'is-active' : ''}`}
+          <div className="app-topbar-left">
+            <button
+              className="app-topbar-mobile-toggle"
+              type="button"
+              onClick={() => setMobileNavOpen((prev) => !prev)}
+              aria-label={mobileNavOpen ? 'Cerrar navegación' : 'Abrir navegación'}
+              aria-expanded={mobileNavOpen}
             >
-              <Icon name="grid" />
-              <span>Dashboard</span>
-            </NavLink>
+              <Icon name={mobileNavOpen ? 'close' : 'menu'} />
+            </button>
 
-            <NavLink
-              to="/orders"
-              className={({ isActive }) => `app-nav-link ${isActive ? 'is-active' : ''}`}
-            >
-              <Icon name="orders" />
-              <span>Órdenes</span>
-            </NavLink>
+            <Link to="/dashboard" className="app-topbar-brand" aria-label="TSM Core — Ir al inicio">
+              <span className="app-topbar-brand__mark" aria-hidden="true" />
+              <span className="app-topbar-brand__name">
+                <strong>TSM</strong><span>Core</span>
+              </span>
+            </Link>
 
-            <div className="app-nav-dropdown-wrap" ref={prodDropdownRef}>
-              <button
-                type="button"
-                className={`app-nav-link app-nav-dropdown-btn ${isProductionActive ? 'is-active' : ''} ${prodDropdownOpen ? 'is-open' : ''}`}
-                aria-haspopup="menu"
-                onClick={() => setProdDropdownOpen((prev) => !prev)}
-                aria-expanded={prodDropdownOpen}
-              >
-                <Icon name="factory" />
-                <span>Producción</span>
-                <Icon
-                  name="chevron"
-                  className={`app-nav-chevron ${prodDropdownOpen ? 'is-open' : ''}`}
-                  style={{ transform: prodDropdownOpen ? 'rotate(-90deg)' : 'rotate(90deg)' }}
-                />
-              </button>
+            <div className="app-topbar-divider" aria-hidden="true" />
 
-              {prodDropdownOpen && (
-                <div className="app-nav-popover" role="menu">
-                  <NavLink
-                    to="/production"
-                    end
-                    className={({ isActive }) => `app-nav-popover-item ${isActive ? 'is-active' : ''}`}
-                    role="menuitem"
-                    onClick={() => setProdDropdownOpen(false)}
-                  >
-                    <Icon name="factory" />
-                    <div>
-                      <strong>Ejecución</strong>
-                      <small>Entrar a fabricar una OT</small>
-                    </div>
-                  </NavLink>
-
-                  <NavLink
-                    to="/production/tracking"
-                    className={({ isActive }) => `app-nav-popover-item ${isActive ? 'is-active' : ''}`}
-                    role="menuitem"
-                    onClick={() => setProdDropdownOpen(false)}
-                  >
-                    <Icon name="activity" />
-                    <div>
-                      <strong>Seguimiento</strong>
-                      <small>Supervisión transversal</small>
-                    </div>
-                  </NavLink>
-                </div>
-              )}
+            <div className="app-topbar-context">
+              <span className="app-topbar-context__eyebrow">Sistema de Producción</span>
+              <span className="app-topbar-context__title">{pageTitle}</span>
             </div>
-
-            <NavLink
-              to="/warehouse"
-              className={({ isActive }) => `app-nav-link ${isActive ? 'is-active' : ''}`}
-            >
-              <Icon name="warehouse" />
-              <span>Almacén</span>
-            </NavLink>
-
-            <NavLink
-              to="/reports"
-              className={({ isActive }) => `app-nav-link ${isActive ? 'is-active' : ''}`}
-            >
-              <Icon name="report" />
-              <span>Reportes</span>
-            </NavLink>
-
-          </nav>
+          </div>
 
           <div className="app-topbar-tools">
             <div className="app-user" ref={userMenuRef}>
@@ -242,6 +188,88 @@ export function AppShell({ user, children }: AppShellProps) {
           </div>
         </div>
       </header>
+
+      <nav className="app-nav-bar" aria-label="Módulos del sistema">
+        <div className="app-nav-bar-inner">
+          <div className="app-primary-nav">
+            <NavLink
+              to="/dashboard"
+              className={({ isActive }) => `app-nav-link ${isActive ? 'is-active' : ''}`}
+            >
+              <span>Dashboard</span>
+            </NavLink>
+
+            <NavLink
+              to="/orders"
+              className={({ isActive }) => `app-nav-link ${isActive ? 'is-active' : ''}`}
+            >
+              <span>Órdenes</span>
+            </NavLink>
+
+            <div className="app-nav-dropdown-wrap" ref={prodDropdownRef}>
+              <button
+                type="button"
+                className={`app-nav-link app-nav-dropdown-btn ${isProductionActive ? 'is-active' : ''} ${prodDropdownOpen ? 'is-open' : ''}`}
+                aria-haspopup="menu"
+                onClick={() => setProdDropdownOpen((prev) => !prev)}
+                aria-expanded={prodDropdownOpen}
+              >
+                <span>Producción</span>
+                <Icon
+                  name="chevron"
+                  className={`app-nav-chevron ${prodDropdownOpen ? 'is-open' : ''}`}
+                  style={{ transform: prodDropdownOpen ? 'rotate(-90deg)' : 'rotate(90deg)' }}
+                />
+              </button>
+
+              {prodDropdownOpen && (
+                <div className="app-nav-popover" role="menu">
+                  <NavLink
+                    to="/production"
+                    end
+                    className={({ isActive }) => `app-nav-popover-item ${isActive ? 'is-active' : ''}`}
+                    role="menuitem"
+                    onClick={() => setProdDropdownOpen(false)}
+                  >
+                    <Icon name="factory" />
+                    <div>
+                      <strong>Ejecución</strong>
+                      <small>Entrar a fabricar una OT</small>
+                    </div>
+                  </NavLink>
+
+                  <NavLink
+                    to="/production/tracking"
+                    className={({ isActive }) => `app-nav-popover-item ${isActive ? 'is-active' : ''}`}
+                    role="menuitem"
+                    onClick={() => setProdDropdownOpen(false)}
+                  >
+                    <Icon name="activity" />
+                    <div>
+                      <strong>Seguimiento</strong>
+                      <small>Supervisión transversal</small>
+                    </div>
+                  </NavLink>
+                </div>
+              )}
+            </div>
+
+            <NavLink
+              to="/warehouse"
+              className={({ isActive }) => `app-nav-link ${isActive ? 'is-active' : ''}`}
+            >
+              <span>Almacén</span>
+            </NavLink>
+
+            <NavLink
+              to="/reports"
+              className={({ isActive }) => `app-nav-link ${isActive ? 'is-active' : ''}`}
+            >
+              <span>Reportes</span>
+            </NavLink>
+          </div>
+        </div>
+      </nav>
 
       {mobileNavOpen && (
         <div

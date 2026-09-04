@@ -1,6 +1,22 @@
-/* ===== ORDERS / CATÁLOGO OT — column geometry and OT identity only.
-   Page, strip, panel, toolbar, table and pagination come from workspace.css
-   (derived from the historical Producción layout). ===== */
+/* ===== ORDERS / CATÁLOGO OT — column geometry, OT identity, and a readout
+   strip that follows the Dashboard's instrument-panel language (one bordered
+   strip, internal dividers, dark hero cell) instead of the generic shared
+   summary-strip. Panel, toolbar, table and pagination chrome otherwise still
+   come from workspace.css. ===== */
+
+.orders-readout { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); overflow: hidden; border: 1px solid var(--tsm-line-panel); border-radius: var(--tsm-radius-workspace-panel); background: var(--tsm-surface); box-shadow: var(--tsm-shadow-panel); }
+.orders-readout__item { display: flex; min-width: 0; flex-direction: column; justify-content: center; gap: 4px; padding: 10px 16px; border-right: 1px solid var(--tsm-line-inner); }
+.orders-readout__item:last-child { border-right: 0; }
+.orders-readout__item span { overflow: hidden; color: #8794a7; font-size: 9px; font-weight: 850; letter-spacing: .09em; text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }
+.orders-readout__item strong { overflow: hidden; color: #20314a; font-size: 22px; font-weight: 850; letter-spacing: -.02em; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.orders-readout__item--primary { background: var(--tsm-ink); }
+.orders-readout__item--primary span { color: #94a3b8; }
+.orders-readout__item--primary strong { color: #ffffff; font-size: 26px; }
+.orders-readout__item strong.is-active { color: #1557c5; }
+.orders-readout__item strong.is-neutral { color: #64748b; }
+.orders-readout__item strong.is-positive { color: #059669; }
+
+.workspace-panel.orders-panel { border-top: 3px solid var(--tsm-primary); }
 
 .orders-search-form { flex-wrap: nowrap; }
 .orders-search__clear { display: grid; width: 22px; height: 22px; flex: 0 0 auto; place-items: center; border: 0; border-radius: 5px; background: transparent; color: #94a3b8; cursor: pointer; }
@@ -10,7 +26,7 @@
 .orders-table-placeholder { padding: 4px 0; }
 
 /* Table geometry — the catalog must fill the viewport, not float in padding */
-.orders-page .data-table-scroll { max-height: calc(100vh - 296px); }
+.orders-page .data-table-scroll { max-height: calc(100vh - 372px); }
 .orders-table { table-layout: fixed; min-width: 940px; }
 .orders-table tbody th,
 .orders-table tbody td { height: 46px; }
@@ -18,13 +34,16 @@
 .orders-col-client { width: 18%; overflow: hidden; color: #27364e; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
 .orders-col-desc { overflow: hidden; color: var(--color-text-soft); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .orders-col-dates { width: 150px; }
-.orders-col-progress { width: 168px; }
+.orders-col-progress { width: 168px; text-align: center; }
 .orders-col-status { width: 118px; text-align: center; }
 .orders-table thead .orders-col-progress,
 .orders-table thead .orders-col-status { text-align: center; }
+.orders-table tbody .orders-col-progress,
 .orders-table tbody .orders-col-status { text-align: center; }
+.orders-table tbody .orders-col-progress .table-progress { width: 132px; margin: 0 auto; align-items: center; }
+.orders-table tbody .orders-col-progress .table-progress i { width: 100%; }
 
-.orders-table tbody .orders-col-ot a { display: inline-flex; align-items: center; gap: 5px; color: #1557c5; font-size: 12.5px; font-weight: 900; letter-spacing: -.01em; text-decoration: none; }
+.orders-table tbody .orders-col-ot a { display: inline-flex; align-items: center; gap: 5px; color: #1557c5; font-size: 14.5px; font-weight: 900; letter-spacing: -.015em; text-decoration: none; }
 .orders-table tbody .orders-col-ot a:hover { color: #103f92; text-decoration: underline; }
 .orders-table tbody .orders-col-ot svg { width: 13px; height: 13px; opacity: 0; transition: opacity 120ms ease; }
 .orders-table tbody tr:hover .orders-col-ot svg { opacity: 1; }

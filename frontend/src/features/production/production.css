@@ -1,5 +1,25 @@
 /* ===== PRODUCTION QUEUE + TRACKING — extend the shared workspace vocabulary
-   (workspace.css) with the Production process identity language. ===== */
+   (workspace.css) with the Production process identity language and the
+   Dashboard/Órdenes readout-strip language for the summary metrics. ===== */
+
+/* ===== READOUT STRIP — same instrument-panel language as Dashboard/Órdenes:
+   one bordered strip, internal dividers, dark hero cell for the
+   authoritative count, semantic value color instead of a status dot. ===== */
+.production-readout { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); overflow: hidden; border: 1px solid var(--tsm-line-panel); border-radius: var(--tsm-radius-workspace-panel); background: var(--tsm-surface); box-shadow: var(--tsm-shadow-panel); }
+.production-readout__item { display: flex; min-width: 0; flex-direction: column; justify-content: center; gap: 4px; padding: 10px 16px; border-right: 1px solid var(--tsm-line-inner); }
+.production-readout__item:last-child { border-right: 0; }
+.production-readout__item span { overflow: hidden; color: #8794a7; font-size: 9px; font-weight: 850; letter-spacing: .09em; text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }
+.production-readout__item strong { overflow: hidden; color: #20314a; font-size: 22px; font-weight: 850; letter-spacing: -.02em; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.production-readout__item--primary { background: var(--tsm-ink); }
+.production-readout__item--primary span { color: #94a3b8; }
+.production-readout__item--primary strong { color: #ffffff; font-size: 26px; }
+.production-readout__item strong.is-active { color: #1557c5; }
+.production-readout__item strong.is-positive { color: #059669; }
+.production-readout__item.is-danger { background: var(--color-danger-soft); }
+.production-readout__item strong.is-danger { color: var(--color-danger); }
+
+.workspace-panel.production-panel { border-top: 3px solid var(--tsm-primary); }
+.tracking-workspace { border-top: 3px solid var(--tsm-primary); }
 
 /* ===== QUEUE TABLE — one OT per row, many OTs on screen ===== */
 .production-queue-table { table-layout: fixed; min-width: 1240px; }
@@ -9,12 +29,16 @@
 .queue-col-desc { width: 20%; }
 .queue-col-prep { width: 138px; }
 .queue-col-route { width: 230px; }
-.queue-col-progress { width: 122px; }
+.queue-col-progress { width: 122px; text-align: center; }
 .queue-col-weight { width: 132px; }
 .queue-col-date { width: 104px; }
 .queue-col-status { width: 118px; }
-.production-queue-table tbody .queue-col-weight { text-align: right; }
+.production-queue-table tbody .queue-col-weight { text-align: center; }
 .production-queue-table tbody .queue-col-status { text-align: center; }
+.production-queue-table tbody .queue-col-progress { text-align: center; }
+.production-queue-table tbody .queue-col-progress .table-progress { width: fit-content; margin: 0 auto; align-items: center; }
+.production-queue-table tbody .queue-col-progress .table-progress i { width: 68px; }
+.production-queue-table .data-table__ref { font-size: 14.5px; letter-spacing: -.015em; }
 .production-queue-table .queue-col-desc > span { display: block; }
 .queue-attention { display: inline-flex; margin-top: 4px; gap: 4px; flex-wrap: wrap; }
 .queue-attention em { font-style: normal; }
@@ -36,7 +60,7 @@
 .tracking-table .queue-col-weight { width: 116px; }
 .tracking-table .queue-col-date { width: 92px; }
 .tracking-table .queue-col-status { width: 104px; }
-.tracking-table-scroll { max-height: calc(100vh - 330px); }
+.tracking-table-scroll { max-height: calc(100vh - 406px); }
 .tracking-panel-empty { padding: 12px 14px; }
 
 /* ===== TRACKING WORKSPACE ===== */

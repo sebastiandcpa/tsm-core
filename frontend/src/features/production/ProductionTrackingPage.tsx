@@ -51,13 +51,6 @@ export function ProductionTrackingPage() {
     event.preventDefault(); setSearch(searchInput.trim())
   }
 
-  const metrics = [
-    ['OTs en proceso', data.summary.active_orders, 'Supervisión activa'],
-    ['Avance físico', `${data.summary.physical_progress.toFixed(1)}%`, `${number.format(data.summary.advanced_weight_kg)} de ${number.format(data.summary.total_weight_kg)} kg`],
-    ['Preparadas', data.summary.prepared_orders, 'Con Packing List'],
-    ['Fuera de fecha', data.summary.delayed_orders, 'Según término registrado'],
-  ] as const
-
   return (
     <section className="page tracking-page" aria-labelledby="tracking-title">
       <header className="page-header">
@@ -68,11 +61,24 @@ export function ProductionTrackingPage() {
         <span className="page-header__note">{data.meta.total_active} OTs activas</span>
       </header>
 
-      <section className="summary-strip" aria-label="Resumen de seguimiento">{metrics.map(([label, value, detail], index) => (
-        <div className={`summary-cell ${index === 0 ? 'summary-cell--dark' : ''} ${index === 3 && Number(value) > 0 ? 'summary-cell--attention is-danger' : ''}`} key={label}>
-          <span>{index === 3 && Number(value) > 0 && <i aria-hidden="true" />}{label}</span><strong>{value}</strong><small>{detail}</small>
+      <section className="production-readout" aria-label="Resumen de seguimiento">
+        <div className="production-readout__item production-readout__item--primary">
+          <span>OTs en proceso</span>
+          <strong>{data.summary.active_orders}</strong>
         </div>
-      ))}</section>
+        <div className="production-readout__item">
+          <span>Avance físico</span>
+          <strong className="is-active">{data.summary.physical_progress.toFixed(1)}%</strong>
+        </div>
+        <div className="production-readout__item">
+          <span>Preparadas</span>
+          <strong className="is-positive">{data.summary.prepared_orders}</strong>
+        </div>
+        <div className={`production-readout__item ${data.summary.delayed_orders > 0 ? 'is-danger' : ''}`}>
+          <span>Fuera de fecha</span>
+          <strong className={data.summary.delayed_orders > 0 ? 'is-danger' : ''}>{data.summary.delayed_orders}</strong>
+        </div>
+      </section>
 
       <div className="tracking-workspace">
         <section className="monitoring-panel" aria-label="Órdenes activas en seguimiento">
@@ -106,8 +112,8 @@ export function ProductionTrackingPage() {
                     <th scope="col">Descripción</th>
                     <th scope="col">Preparación</th>
                     <th scope="col">Ruta</th>
-                    <th scope="col">Avance</th>
-                    <th className="is-num" scope="col">Kg av. / total</th>
+                    <th className="is-center" scope="col">Avance</th>
+                    <th className="is-center" scope="col">Kg av. / total</th>
                     <th scope="col">Término</th>
                     <th className="is-center" scope="col">Estado</th>
                   </tr>
