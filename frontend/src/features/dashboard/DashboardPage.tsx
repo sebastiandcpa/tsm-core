@@ -77,14 +77,15 @@ function DashboardSkeleton() {
     <section className="page dashboard-page" aria-busy="true" aria-label="Cargando panel de control">
       <header className="page-header">
         <div>
-          <SkeletonBlock style={{ width: 220, height: 18 }} />
+          <SkeletonBlock style={{ width: 140, height: 23 }} />
+          <SkeletonBlock style={{ width: 280, height: 13, marginTop: 4 }} />
         </div>
-        <SkeletonBlock style={{ width: 170, height: 13 }} />
+        <SkeletonBlock style={{ width: 170, height: 30 }} />
       </header>
 
-      <section className="kpi-band" aria-hidden="true">
+      <section className="summary-strip" aria-hidden="true">
         {Array.from({ length: 6 }).map((_, index) => (
-          <div className="kpi" key={index}>
+          <div className="summary-cell" key={index}>
             <SkeletonBlock style={{ width: 92, height: 9 }} />
             <SkeletonBlock style={{ width: 46, height: 20 }} />
             <SkeletonBlock style={{ width: 108, height: 9 }} />
@@ -204,45 +205,49 @@ export function DashboardPage() {
     <section className="page dashboard-page" aria-labelledby="dashboard-title">
       <span className="sr-only" role="status" aria-live="polite">{announcement}</span>
 
-      <div className="page-bar">
-        <p className="page-bar__context" id="dashboard-title">Supervisión de OT activas, listas de empaque y abastecimiento.</p>
-        <span className="page-bar__hint" title="El panel se actualiza cada 15 segundos">
+      <header className="page-header">
+        <div>
+          <h1 className="page-title" id="dashboard-title">Dashboard</h1>
+          <p className="page-subtitle">Supervisión en tiempo real de planta, órdenes de trabajo y abastecimiento</p>
+        </div>
+        <span className="page-header__note" title="El panel se actualiza cada 15 segundos">
           <Icon name="refresh" /> Actualización automática
         </span>
-      </div>
+      </header>
 
-      {/* One KPI band: the four exception counters and the four weight
-          figures read as one instrument, not as eight cards. */}
-      <section className="kpi-band" aria-label="Estado operativo">
-        <div className="kpi kpi--scale">
+      {/* One KPI strip: the four exception counters and the two weight
+          figures read as one instrument, not as six unrelated cards. Same
+          shared primitive every module now uses (workspace.css). */}
+      <section className="summary-strip" aria-label="Estado operativo">
+        <div className="summary-cell summary-cell--dark">
           <span>OT activas</span>
           <strong>{summary.active_orders}</strong>
-          <em>en producción ahora</em>
+          <small>en producción ahora</small>
         </div>
-        <div className={`kpi ${readinessTone}`}>
-          <span>Sin Packing List</span>
+        <div className={`summary-cell ${readinessTone === 'is-blocking' ? 'is-warning' : 'is-positive'}`}>
+          <span><i aria-hidden="true" />Sin Packing List</span>
           <strong>{blockedOrders}<i>/{orders.length}</i></strong>
-          <em>{readinessCopy}</em>
+          <small>{readinessCopy}</small>
         </div>
-        <div className={`kpi ${supplyTone}`}>
-          <span>Abastecimiento pendiente</span>
+        <div className={`summary-cell ${supplyTone === 'is-blocking' ? 'is-warning' : 'is-positive'}`}>
+          <span><i aria-hidden="true" />Abastecimiento pendiente</span>
           <strong>{number.format(pendingSupplyItems)}<i>ítems</i></strong>
-          <em>{supplyCopy}</em>
+          <small>{supplyCopy}</small>
         </div>
-        <div className={`kpi ${delayedTone}`}>
-          <span>Fuera de fecha</span>
+        <div className={`summary-cell ${delayedTone === 'is-danger' ? 'is-danger' : 'is-positive'}`}>
+          <span><i aria-hidden="true" />Fuera de fecha</span>
           <strong>{summary.delayed_orders}</strong>
-          <em>{delayedCopy}</em>
+          <small>{delayedCopy}</small>
         </div>
-        <div className="kpi kpi--split">
+        <div className="summary-cell summary-cell--primary">
           <span>Avance físico</span>
           <strong>{kpis.physical_progress.toFixed(1)}<i>%</i></strong>
-          <em>{number.format(kpis.advanced_weight_kg)} de {number.format(kpis.advanced_weight_kg + pendingWeightKg)} kg</em>
+          <small>{number.format(kpis.advanced_weight_kg)} de {number.format(kpis.advanced_weight_kg + pendingWeightKg)} kg</small>
         </div>
-        <div className="kpi kpi--split">
+        <div className="summary-cell">
           <span>Despachado</span>
           <strong>{number.format(kpis.dispatched_kg)}<i>kg</i></strong>
-          <em>Pend. galvanizado {number.format(kpis.pending_galvanizing_kg)} kg</em>
+          <small>Pend. galvanizado {number.format(kpis.pending_galvanizing_kg)} kg</small>
         </div>
       </section>
 
@@ -259,11 +264,11 @@ export function DashboardPage() {
             <table className="data-table dashboard-orders-table">
               <thead>
                 <tr>
-                  <th scope="col">OT</th>
+                  <th className="is-center" scope="col">OT</th>
                   <th scope="col">Cliente / estructura</th>
                   <th className="is-center" scope="col">Avance físico</th>
                   <th className="is-num" scope="col">Kg avanzados / total</th>
-                  <th className="is-center" scope="col">Estado</th>
+                  <th className="is-center col-status" scope="col">Estado</th>
                 </tr>
               </thead>
               <tbody>
@@ -294,7 +299,7 @@ export function DashboardPage() {
                           ? <span className="dashboard-cell-empty">—</span>
                           : `${number.format(order.advanced_kg)} / ${number.format(order.weight_kg)}`}
                       </td>
-                      <td className="is-center"><StatusBadge status={order.state} /></td>
+                      <td className="is-center col-status"><StatusBadge status={order.state} /></td>
                     </tr>
                   )
                 })}

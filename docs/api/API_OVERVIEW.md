@@ -1,5 +1,27 @@
 # TSM Core — API Overview
 
+## Manual Production V1 lifecycle — 2026-09-05
+
+- GET `/api/v1/orders/<id>/lifecycle`: `ot.view`; state projections, OT version,
+  exact progress, readiness/reason and caller capabilities. `data: null` on
+  unsupported schemas (no runtime migration).
+- POST `/api/v1/orders/<id>/commands/complete-production`: Admin role AND
+  `production.complete`; explicit production termination at 100%.
+- POST `/api/v1/orders/<id>/commands/close`: Admin role AND `ot.close`; requires
+  production explicitly completed first.
+
+Both POSTs accept `{"expected_version": 1}` (OT version, not PL version), return
+`data` includes `replayed`, `version`, `stored_state`, `production_status` and
+`ot_status` from the committed transition; a satisfied retry returns `replayed:true` and
+does not append duplicate audit. Invalid body 400, missing auth 401, denied 403,
+invalid transition/stale version/schema 409. The UI reloads lifecycle after the
+committed receipt. Closed/completed execution reads expose false write capabilities.
+No Quality, Dispatch, Warehouse or Drive API expansion.
+
+Deployment prerequisite: install the additive RBAC grants from revision
+`20260905_0026` via the authorized migration workflow; do not turn on runtime
+schema repair as a workaround. No real database migration ran in this mission.
+
 ## Additive execution surface — 2026-09-05
 
 These routes supplement the historical inventory below, on existing api_v1_bp:

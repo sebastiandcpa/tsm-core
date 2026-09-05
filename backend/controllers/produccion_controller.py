@@ -11,6 +11,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import joinedload, selectinload
 from utils.auth import permission_required, scope_edit_required
+from utils.production_lifecycle_guard import production_write_guard
 
 from models.catalogo_ot import CatalogoOT
 from models.produccion import (
@@ -1016,6 +1017,7 @@ def obtener_pls(ot_id):
 @produccion_bp.post('/api/produccion/packing_lists')
 @login_required
 @scope_edit_required
+@production_write_guard('order', 'ot_id')
 def crear_pl():
     try:
         data = _get_json_object()
@@ -1101,6 +1103,7 @@ def crear_pl():
 @produccion_bp.put('/api/produccion/packing_lists/<int:pl_id>')
 @login_required
 @scope_edit_required
+@production_write_guard('packing', 'pl_id')
 def renombrar_pl(pl_id):
     try:
         data = _get_json_object()
@@ -1176,6 +1179,7 @@ def renombrar_pl(pl_id):
 @produccion_bp.put('/api/produccion/packing_lists/<int:pl_id>/periodo')
 @login_required
 @permission_required('production.edit')
+@production_write_guard('packing', 'pl_id')
 def actualizar_periodo_pl(pl_id):
     try:
         data = _get_json_object()
@@ -1253,6 +1257,7 @@ def actualizar_periodo_pl(pl_id):
 @produccion_bp.post('/api/produccion/packing_lists/reordenar')
 @login_required
 @scope_edit_required
+@production_write_guard('packing_order', 'orden')
 def reordenar_pls():
     try:
         data = _get_json_object()
@@ -1315,6 +1320,7 @@ def reordenar_pls():
 @produccion_bp.delete('/api/produccion/packing_lists/<int:pl_id>')
 @login_required
 @permission_required('production.edit')
+@production_write_guard('packing', 'pl_id')
 def eliminar_pl(pl_id):
     try:
         packing_list = db.session.get(
@@ -1517,7 +1523,7 @@ def _apply_process_sequence_rules(component, field_name, value, user_id):
         (code for code, field in LEGACY_PROCESS_FIELDS.items() if field == field_name),
         None,
     )
-    sequence = [code for code in _component_process_sequence(component) if code != 'des']
+    sequence = [code for code in _component_process_sequence(component) if code not in {'lib', 'des'}]
     if process_code not in sequence:
         return {}
 
@@ -1554,6 +1560,7 @@ def _apply_process_sequence_rules(component, field_name, value, user_id):
 @produccion_bp.post('/api/produccion/importar')
 @login_required
 @scope_edit_required
+@production_write_guard('packing', 'pl_id')
 def importar_excel():
     try:
         data = _get_json_object()
@@ -2033,6 +2040,7 @@ def obtener_ejecucion_componente(component_id):
 @produccion_bp.put('/api/produccion/avances/<int:progress_id>/ejecucion-retrospectiva')
 @login_required
 @permission_required('production.edit')
+@production_write_guard('progress', 'progress_id')
 def guardar_ejecucion_retrospectiva(progress_id):
     capabilities = get_schema_capabilities()
     if not capabilities.supports_v5_production_execution:
@@ -2233,6 +2241,7 @@ def obtener_avance_ot(ot_id):
 @produccion_bp.post('/api/produccion/actualizar_celda')
 @login_required
 @permission_required('production.edit')
+@production_write_guard('component', 'id')
 def actualizar_celda():
     try:
         data = _get_json_object()
@@ -2404,6 +2413,7 @@ def actualizar_celda():
 @produccion_bp.put('/api/produccion/ot/<int:ot_id>/configuracion-procesos')
 @login_required
 @permission_required('production.process.edit')
+@production_write_guard('order', 'ot_id')
 def actualizar_configuracion_procesos(ot_id):
     try:
         data = _get_json_object()

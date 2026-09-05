@@ -12,8 +12,8 @@
 .page-header { display: flex; min-height: 40px; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .page-eyebrow { display: block; margin: 0 0 2px; color: var(--tsm-fg-subtle); font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
 .page-header > div { min-width: 0; }
-.page-title { margin: 0; color: var(--tsm-fg-default); font-size: 24px; font-weight: 800; letter-spacing: -.022em; line-height: 1.15; }
-.page-subtitle { margin: 3px 0 0; color: var(--tsm-muted); font-size: 13px; font-weight: 400; }
+.page-title { margin: 0; color: var(--tsm-fg-default); font-size: 23px; font-weight: 750; letter-spacing: -.015em; line-height: 1.25; }
+.page-subtitle { margin: 4px 0 0; color: var(--tsm-fg-subtle); font-size: 13px; font-weight: 400; line-height: 1.4; }
 .page-header__actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .page-header__note { display: inline-flex; height: 30px; max-width: 340px; align-items: center; gap: 6px; padding: 0 10px; overflow: hidden; border: 1px solid var(--tsm-border); border-radius: var(--tsm-radius-control); background: var(--tsm-surface); color: var(--tsm-fg-subtle); font-size: var(--tsm-label-size); font-weight: var(--tsm-label-weight); letter-spacing: var(--tsm-label-tracking); text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }
 .page-header__note svg { width: 14px; height: 14px; }
@@ -47,6 +47,25 @@
 .summary-cell.is-warning span i { background: var(--tsm-warning-fg); }
 .summary-cell.is-danger span i { background: var(--tsm-danger-fg); }
 
+/* Tono también en el fondo de la celda: el punto solo alcanza para "hay una
+   categoría", el tinte de fondo es lo que hace visible una excepción real a
+   distancia (el mismo lenguaje que ya usaban Dashboard/Producción, ahora
+   compartido por toda franja de KPI del sistema). El color nunca informa
+   solo: el punto y la cifra siguen llevando el mismo dato. */
+.summary-cell.is-active { background: var(--tsm-bg-selected); }
+.summary-cell.is-active strong { color: var(--tsm-fg-brand); }
+.summary-cell.is-positive { background: var(--tsm-success-bg); }
+.summary-cell.is-positive strong { color: var(--tsm-success-fg); }
+.summary-cell.is-warning { background: var(--tsm-warning-bg); }
+.summary-cell.is-warning strong { color: var(--tsm-warning-fg); }
+.summary-cell.is-danger { background: var(--tsm-danger-bg); }
+.summary-cell.is-danger strong { color: var(--tsm-danger-fg); }
+
+/* Unidad secundaria en línea dentro de la cifra principal (ej. "7<i>/7</i>",
+   "45.2<i>%</i>"), un tono más clara que el número — el mismo recurso que ya
+   usaba el KPI del Dashboard, ahora parte del primitivo compartido. */
+.summary-cell strong i { margin-left: 2px; color: var(--tsm-fg-subtle); font-size: 12px; font-style: normal; font-weight: 650; }
+
 /* ===== 3. PANEL / SURFACE =====
    Cabecera de 46px con título legible: en un ERP el encabezado del panel se
    lee a distancia, no es una versalita de 9px. */
@@ -66,7 +85,9 @@
 .toolbar-search { display: inline-flex; width: 280px; height: 36px; max-width: 100%; align-items: center; gap: 8px; padding: 0 8px 0 10px; border: 1px solid var(--tsm-line-strong); border-radius: var(--tsm-radius-control); background: var(--tsm-surface); }
 .toolbar-search:focus-within { border-color: var(--tsm-primary); box-shadow: var(--focus-ring); }
 .toolbar-search svg { width: 15px; height: 15px; flex: 0 0 auto; color: var(--tsm-fg-subtle); }
-.toolbar-search input { width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--tsm-text); font-size: 13.5px; font-weight: 400; }
+.toolbar-search input { width: 100%; min-width: 0; border: 0; outline: none; box-shadow: none; background: transparent; color: var(--tsm-text); font-size: 13.5px; font-weight: 400; }
+.toolbar-search input:focus,
+.toolbar-search input:focus-visible { outline: none !important; box-shadow: none !important; }
 .toolbar-search input::placeholder { color: var(--tsm-fg-faint); font-weight: 400; }
 .toolbar-select { display: inline-flex; height: 36px; align-items: center; border: 1px solid var(--tsm-line-strong); border-radius: var(--tsm-radius-control); background: var(--tsm-surface); }
 .toolbar-select:focus-within { border-color: var(--tsm-primary); box-shadow: var(--focus-ring); }
@@ -255,8 +276,8 @@
 .back-link { display: inline-flex; align-items: center; gap: 6px; color: var(--color-text-soft); font-size: 11px; font-weight: 700; text-decoration: none; }
 .back-link:hover { color: var(--tsm-primary); }
 .back-link svg { width: 15px; height: 15px; }
-.object-header__title h1 { margin: 0; color: var(--tsm-fg-brand); font-size: 19px; font-weight: 850; letter-spacing: -.025em; line-height: 1.2; }
-.object-header__title p { margin: 3px 0 0; overflow: hidden; color: var(--tsm-muted); font-size: 11px; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
+.object-header__title h1 { margin: 0; color: var(--tsm-fg-brand); font-size: 21px; font-weight: 750; letter-spacing: -.014em; line-height: 1.25; }
+.object-header__title p { max-width: 640px; margin: 4px 0 0; overflow: hidden; color: var(--tsm-fg-subtle); font-size: 12.5px; font-weight: 400; line-height: 1.4; text-overflow: ellipsis; white-space: nowrap; }
 
 .object-header__meta { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); min-height: 66px; overflow: hidden; border: 1px solid var(--tsm-line-panel); border-radius: var(--tsm-radius-workspace-panel); background: var(--tsm-surface); box-shadow: var(--tsm-shadow-panel); }
 .meta-group { display: flex; min-width: 0; flex-direction: column; justify-content: center; padding: 10px 13px; border-right: 1px solid var(--tsm-line-inner); }
@@ -327,7 +348,7 @@
 /* OT workspace tab panels */
 .order-workspace-page .object-workspace > * { min-width: 0; }
 .domain-order-page .object-workspace > * { min-width: 0; }
-.domain-order-page__title > span { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 5px; color: var(--tsm-fg-subtle); font-size: 11.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.domain-order-page__title > span { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 7px; color: var(--tsm-fg-subtle); font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
 .domain-order-page__title > span svg { width: 14px; height: 14px; color: var(--tsm-fg-brand); }
 .order-overview { padding: 12px; }
 .order-overview__note { margin: 10px 0 0; color: var(--tsm-muted); font-size: 10px; font-weight: 650; line-height: 1.45; }
@@ -337,5 +358,6 @@
 .production-panel__route-meta span { color: var(--tsm-fg-subtle); font-size: var(--tsm-label-size); font-weight: var(--tsm-label-weight); letter-spacing: var(--tsm-label-tracking); text-transform: uppercase; }
 .production-panel__route-meta strong { overflow: hidden; color: var(--tsm-fg-default); font-size: 11px; font-weight: 850; text-overflow: ellipsis; white-space: nowrap; }
 
-/* Native selects inside tables carry a real mutation; make focus obvious. */
-.toolbar-select select:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+/* Native selects inside tables carry a real mutation; outer toolbar-select handles focus */
+.toolbar-select select:focus,
+.toolbar-select select:focus-visible { outline: none; box-shadow: none; }

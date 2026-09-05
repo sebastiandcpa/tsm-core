@@ -4,29 +4,6 @@
    The page grows and scrolls naturally with its content (no forced no-scroll
    composition, no hidden overflow). ===== */
 
-/* ===== COMMAND GROUP — one dominant scale metric (OT activas) plus the three
-   real exceptions that actually gate supervision (readiness, supply,
-   schedule), sized and toned by what the data says today — not six equal
-   cards. A slim meta line underneath carries the weight-based KPIs at a
-   deliberately lower visual weight: real numbers, secondary billing. ===== */
-.dashboard-command-group { display: flex; flex-direction: column; gap: 6px; }
-
-.summary-strip.dashboard-command { grid-auto-flow: unset; grid-template-columns: minmax(150px, 1fr) minmax(190px, 1.3fr) minmax(190px, 1.3fr) minmax(150px, 0.9fr); }
-.dashboard-command__exception strong small { margin-left: 3px; font-size: 12px; font-weight: 800; opacity: .5; }
-.dashboard-command__exception em { display: block; margin-top: 3px; overflow: hidden; font-size: 9.5px; font-weight: 700; font-style: normal; text-overflow: ellipsis; white-space: nowrap; }
-.dashboard-command__exception.is-blocking { background: var(--color-warning-soft); }
-.dashboard-command__exception.is-blocking strong, .dashboard-command__exception.is-blocking em { color: var(--color-warning); }
-.dashboard-command__exception.is-danger { background: var(--color-danger-soft); }
-.dashboard-command__exception.is-danger strong, .dashboard-command__exception.is-danger em { color: var(--color-danger); }
-.dashboard-command__exception.is-clear strong { color: var(--color-positive); }
-.dashboard-command__exception.is-clear em { color: var(--tsm-muted); }
-
-.dashboard-meta-line { display: flex; margin: 0; padding: 2px 4px; flex-wrap: wrap; gap: 5px 20px; }
-.dashboard-meta-line div { display: flex; align-items: baseline; gap: 6px; }
-.dashboard-meta-line dt { margin: 0; color: var(--tsm-fg-subtle); font-size: 9.5px; font-weight: 750; letter-spacing: .02em; }
-.dashboard-meta-line dd { margin: 0; color: var(--tsm-fg-default); font-size: 11px; font-weight: 800; font-variant-numeric: tabular-nums; }
-.dashboard-meta-line dd.is-warning { color: var(--color-warning); }
-
 /* ===== MAIN LAYOUT — Producción por OT is the dominant, unrivaled surface;
    everything else (alerts, process breakdown, abastecimiento) is a
    secondary rail that supports it instead of repeating it. ===== */
@@ -40,14 +17,14 @@
    badge; cells that have nothing to measure yet read as a calm "—" instead
    of repeating "Sin PL" in every column. 48px rows. Numeric/status/progress
    columns centered on the same axis as their header; identity stays left. */
-.dashboard-orders-table { table-layout: fixed; min-width: 640px; }
-.dashboard-orders-table thead th:first-child { width: 150px; }
+.dashboard-orders-table { table-layout: fixed; min-width: 680px; }
+.dashboard-orders-table thead th:first-child { width: 150px; text-align: center; }
 .dashboard-orders-table thead th:nth-child(3) { width: 190px; text-align: center; }
 .dashboard-orders-table thead th:nth-child(4) { width: 150px; text-align: center; }
-.dashboard-orders-table thead th:last-child { width: 110px; }
+.dashboard-orders-table thead th:last-child { width: 140px; text-align: center; padding-left: 8px; padding-right: 8px; }
 .dashboard-orders-table tbody th, .dashboard-orders-table tbody td { height: 48px; }
 .dashboard-orders-table tbody td:nth-child(4) { text-align: center; }
-.dashboard-orders-table tbody td:last-child { text-align: center; }
+.dashboard-orders-table tbody td:last-child { text-align: center; padding-left: 8px; padding-right: 8px; }
 .dashboard-orders-table .data-table__ref { font-size: 15px; letter-spacing: -.015em; }
 
 /* Row tint is reserved for a genuine minority exception — when every active
@@ -126,11 +103,4 @@
 /* ===== RESPONSIVE ===== */
 @media (max-width: 1180px) {
   .dashboard-main { grid-template-columns: minmax(0, 1fr); }
-}
-
-@media (max-width: 760px) {
-  .summary-strip.dashboard-command { grid-template-columns: minmax(0, 1fr); }
-  .summary-strip.dashboard-command > div { border-right: 0; border-bottom: 1px solid var(--tsm-line-inner); }
-  .summary-strip.dashboard-command > div:last-child { border-bottom: 0; }
-  .dashboard-meta-line { gap: 4px 14px; }
 }

@@ -1,6 +1,102 @@
 import { Fragment, type CSSProperties } from 'react'
 import type { ProductionProcessSummary } from '../types'
 import { processIdentity, stepNumber } from '../../../shared/ui/processIdentity'
+import { Icon } from '../../../shared/ui/Icon'
+
+interface ProductionRouteRibbonProps {
+  steps: Array<{ code: string; name: string }>
+  routeLabel: string
+}
+
+/**
+ * Ultra-compact 36px route & flow ribbon that sits cleanly above the matrix,
+ * replacing the historical 220px-tall panel and saving over 200px of vertical height.
+ */
+export function ProductionRouteRibbon({ steps, routeLabel }: ProductionRouteRibbonProps) {
+  return (
+    <div className="production-route-ribbon" aria-label="Ruta de fabricación">
+      <div className="production-route-ribbon__tag" title={routeLabel}>
+        <Icon name="production" size={13} />
+        <span>Ruta:</span>
+        <strong>{routeLabel}</strong>
+      </div>
+
+      <div className="production-route-ribbon__flow">
+        {steps.length === 0 && (
+          <span className="production-route-ribbon__empty">Sin secuencia registrada</span>
+        )}
+        {steps.map((step, index) => {
+          const identity = processIdentity(step.code, step.name)
+          return (
+            <Fragment key={step.code}>
+              <span
+                className="production-route-ribbon__step"
+                style={{ '--process-accent': identity.accent } as CSSProperties}
+                title={`${stepNumber(index)} · ${step.name}`}
+              >
+                <i className="production-route-ribbon__step-num">{stepNumber(index)}</i>
+                <span className="production-route-ribbon__step-name">{step.name}</span>
+              </span>
+              {index < steps.length - 1 && (
+                <span className="production-route-ribbon__sep" aria-hidden="true">→</span>
+              )}
+            </Fragment>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+interface ProductionProcessSidebarProps {
+  processes: ProductionProcessSummary[]
+}
+
+/**
+ * Compact per-process progress widget positioned in the left rail below
+ * Packing Lists / Sites, utilizing previously empty sidebar space.
+ */
+export function ProductionProcessSidebar({ processes }: ProductionProcessSidebarProps) {
+  return (
+    <article className="production-rail production-process-sidebar" aria-label="Avance global por proceso">
+      <header>
+        <p>Avance por proceso</p>
+        <span>{processes.length}</span>
+      </header>
+      <div className="production-process-sidebar__list">
+        {processes.length === 0 && (
+          <p className="production-rail__empty">Sin avances de proceso registrados.</p>
+        )}
+        {processes.map((process) => {
+          const identity = processIdentity(process.code, process.name)
+          const pct = Math.max(0, Math.min(process.progress, 100))
+          return (
+            <div
+              key={process.code}
+              className="production-process-sidebar__row"
+              style={{ '--process-accent': identity.accent } as CSSProperties}
+            >
+              <div className="production-process-sidebar__header">
+                <span className="production-process-sidebar__label" title={process.name}>
+                  {identity.short}
+                </span>
+                <strong className="production-process-sidebar__pct">
+                  {process.progress.toFixed(0)}%
+                </strong>
+              </div>
+              <div className="production-process-sidebar__track">
+                <div
+                  className="production-process-sidebar__bar"
+                  style={{ width: `${pct}%` }}
+                />
+              </div>
+            </div>
+          )
+        })}
+      </div>
+    </article>
+  )
+}
 
 interface ProductionRouteStripProps {
   steps: Array<{ code: string; name: string }>
@@ -8,55 +104,15 @@ interface ProductionRouteStripProps {
   routeNames: string[]
 }
 
-// Historical "REGLAS DE FLUJO" band: the numbered manufacturing sequence on the
-// left, and — instead of the legacy validation-alert panel, which has no
-// equivalent in the current API — the real per-process progress of the lot.
+/**
+ * Kept for backward compatibility if referenced elsewhere.
+ */
 export function ProductionRouteStrip({ steps, processes, routeNames }: ProductionRouteStripProps) {
   const routeLabel = routeNames.length > 0 ? routeNames.join(' · ') : 'Sin ruta asignada'
-
   return (
-    <section className="production-operation-strip" aria-label="Ruta de fabricación y avance por proceso">
-      <article className="production-panel production-flow-panel">
-        <header>
-          <p>Reglas de flujo</p>
-          <small title={routeLabel}>{routeLabel}</small>
-        </header>
-        <div className="production-flow">
-          {steps.length === 0 && <p className="production-panel__note">Esta orden no tiene procesos de ruta registrados.</p>}
-          {steps.map((step, index) => (
-            <Fragment key={step.code}>
-              <span
-                className="production-flow__step"
-                style={{ '--process-accent': processIdentity(step.code, step.name).accent } as CSSProperties}
-              >
-                <i>{stepNumber(index)}</i>
-                <small title={step.name}>{step.name}</small>
-              </span>
-              {index < steps.length - 1 && <b aria-hidden="true">→</b>}
-            </Fragment>
-          ))}
-        </div>
-      </article>
-
-      <article className="production-panel production-process-panel">
-        <header>
-          <p>Avance por proceso</p>
-          <small>Promedio de elementos</small>
-        </header>
-        <div className="production-process-list">
-          {processes.length === 0 && <p className="production-panel__note">Sin avances de proceso registrados.</p>}
-          {processes.map((process) => {
-            const identity = processIdentity(process.code, process.name)
-            return (
-              <div key={process.code} style={{ '--process-accent': identity.accent } as CSSProperties}>
-                <span title={process.name}>{identity.short}</span>
-                <i><b style={{ width: `${Math.max(0, Math.min(process.progress, 100))}%` }} /></i>
-                <strong>{process.progress.toFixed(0)}%</strong>
-              </div>
-            )
-          })}
-        </div>
-      </article>
-    </section>
+    <div className="production-route-strip-wrapper">
+      <ProductionRouteRibbon steps={steps} routeLabel={routeLabel} />
+    </div>
   )
 }
+

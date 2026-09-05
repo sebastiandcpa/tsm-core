@@ -68,7 +68,7 @@ export function OperationalMatrix({ processColumns, components, emptyMessage, on
           <label className="matrix-search">
             <Icon name="search" />
             <input
-              type="search"
+              type="text"
               value={query}
               placeholder="Buscar elemento"
               aria-label="Buscar elemento por marca o descripción"

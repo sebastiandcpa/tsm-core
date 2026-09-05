@@ -54,7 +54,112 @@
 .tracking-workspace.is-single-column { grid-template-columns: minmax(0, 1fr); }
 
 .monitoring-panel { display: grid; grid-template-rows: auto auto minmax(0, 1fr); overflow: hidden; min-width: 0; min-height: 0; border-right: 1px solid var(--tsm-line-inner); }
-.tracking-toolbar { background: var(--tsm-surface-soft); }
+.tracking-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: var(--tsm-surface-soft);
+  flex-wrap: wrap;
+}
+
+.tracking-toolbar .toolbar-search {
+  max-width: 440px;
+}
+
+.tracking-toolbar__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+
+.tracking-filter-select {
+  position: relative;
+  display: inline-flex;
+  height: 36px;
+  align-items: center;
+  gap: 7px;
+  padding: 0 10px 0 11px;
+  border: 1px solid var(--tsm-line-strong);
+  border-radius: var(--tsm-radius-control);
+  background: var(--tsm-surface);
+  cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease, box-shadow 140ms ease;
+}
+
+.tracking-filter-select:hover {
+  border-color: var(--tsm-border-selected);
+  background: var(--tsm-surface-soft);
+}
+
+.tracking-filter-select:focus-within {
+  border-color: var(--tsm-primary);
+  box-shadow: var(--focus-ring);
+  background: var(--tsm-surface);
+}
+
+.tracking-filter-select select {
+  height: 34px;
+  padding: 0 2px;
+  border: 0;
+  outline: none !important;
+  box-shadow: none !important;
+  background: transparent;
+  color: var(--tsm-fg-default);
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  appearance: none;
+}
+
+.tracking-filter-select select:focus,
+.tracking-filter-select select:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+.tracking-filter-select select option {
+  background: var(--tsm-surface);
+  color: var(--tsm-fg-default);
+  padding: 8px 12px;
+}
+
+.tracking-filter-select__icon {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 auto;
+  color: var(--tsm-fg-subtle);
+  transition: color 140ms ease;
+}
+
+.tracking-filter-select__chevron {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 auto;
+  color: var(--tsm-fg-subtle);
+  pointer-events: none;
+  transition: color 140ms ease;
+}
+
+.tracking-filter-select:hover .tracking-filter-select__icon,
+.tracking-filter-select:focus-within .tracking-filter-select__icon,
+.tracking-filter-select:hover .tracking-filter-select__chevron,
+.tracking-filter-select:focus-within .tracking-filter-select__chevron {
+  color: var(--tsm-fg-brand);
+}
+
+.tracking-apply-btn {
+  height: 36px;
+  padding: 0 16px;
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: -.01em;
+  border-radius: var(--tsm-radius-control);
+}
 
 /* Monitoring panel body (the supervisory table lives inside it) */
 .monitoring-panel > .data-table-scroll { min-height: 0; }

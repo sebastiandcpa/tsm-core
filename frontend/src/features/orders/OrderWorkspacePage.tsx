@@ -11,6 +11,7 @@ import { ProductionPanel } from '../production/components/ProductionPanel'
 import { SupplyPanel } from '../warehouse/components/SupplyPanel'
 import { PhotoReportDialog } from '../reports'
 import type { OrderSummary } from './types'
+import { ProductionLifecycleActions } from './ProductionLifecycleActions'
 
 const displayDate = (value: string | null) => value
   ? new Intl.DateTimeFormat('es-PE', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(`${value}T00:00:00Z`))
@@ -55,6 +56,7 @@ export function OrderWorkspacePage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<{ message: string; notFound: boolean } | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
+  const [productionLocked, setProductionLocked] = useState(false)
   const [photoReportOpen, setPhotoReportOpen] = useState(false)
 
   const canViewProduction = useCan('production.view')
@@ -174,32 +176,33 @@ export function OrderWorkspacePage() {
           ))}
         </div>
       </header>
+      <ProductionLifecycleActions key={order.id} orderId={order.id} reloadKey={reloadKey} onChanged={() => setReloadKey((key) => key + 1)} onLocked={setProductionLocked} />
 
       <section className="object-workspace" role="tabpanel" aria-label={`Sección ${activeTab}`}>
         {activeTab === 'resumen' && (
           <div className="surface order-overview">
             {/* No heading here: the active tab already names this section, and
                 the counters below are self-labelled. */}
-            <div className="metric-strip" role="group" aria-label="Contadores de la orden">
-              <div className="metric">
-                <span>Packing Lists</span>
+            <div className="summary-strip" role="group" aria-label="Contadores de la orden">
+              <div className={`summary-cell ${order.summary.packing_lists === 0 ? 'is-warning' : 'is-positive'}`}>
+                <span><i aria-hidden="true" />Packing Lists</span>
                 <strong>{order.summary.packing_lists}</strong>
               </div>
-              <div className="metric">
+              <div className="summary-cell summary-cell--dark">
                 <span>Elementos de fabricación</span>
                 <strong>{order.summary.fabrication_items}</strong>
               </div>
-              <div className="metric">
+              <div className="summary-cell">
                 <span>Líneas de suministro</span>
                 <strong>{order.summary.supply_items}</strong>
               </div>
-              <div className="metric">
+              <div className="summary-cell">
                 <span>Peso total</span>
-                <strong>{displayWeight(order.summary.total_weight_kg)} kg</strong>
+                <strong>{displayWeight(order.summary.total_weight_kg)}<i>kg</i></strong>
               </div>
-              <div className="metric">
+              <div className="summary-cell summary-cell--primary">
                 <span>Peso avanzado</span>
-                <strong>{displayWeight(order.summary.advanced_weight_kg)} kg</strong>
+                <strong>{displayWeight(order.summary.advanced_weight_kg)}<i>kg</i></strong>
               </div>
             </div>
             <p className="order-overview__note">
@@ -210,7 +213,7 @@ export function OrderWorkspacePage() {
           </div>
         )}
 
-        {activeTab === 'produccion' && <ProductionPanel key={order.id} orderId={order.id} onChanged={() => setReloadKey((key) => key + 1)} />}
+        {activeTab === 'produccion' && <ProductionPanel key={`${order.id}:${productionLocked}`} orderId={order.id} onChanged={() => setReloadKey((key) => key + 1)} />}
 
         {activeTab === 'abastecimiento' && <SupplyPanel key={order.id} otId={order.id} onChanged={() => setReloadKey((key) => key + 1)} />}
 

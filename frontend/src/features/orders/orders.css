@@ -2,13 +2,17 @@
 .orders-toolbar { justify-content: space-between; }
 .orders-search-form { flex: 1 1 480px; flex-wrap: nowrap; }
 .orders-search-form .toolbar-search { max-width: 560px; }
-.orders-search__clear { display: grid; width: 22px; height: 22px; flex: 0 0 auto; place-items: center; border: 0; border-radius: 5px; background: transparent; color: var(--tsm-fg-subtle); cursor: pointer; }
+.orders-search__clear { display: grid; width: 22px; height: 22px; flex: 0 0 auto; place-items: center; border: 0; border-radius: 5px; outline: none; background: transparent; color: var(--tsm-fg-subtle); cursor: pointer; }
 .orders-search__clear:hover { background: var(--tsm-bg-hover); color: var(--tsm-fg-default); }
+.orders-search__clear:focus { outline: none; }
+.orders-search__clear:focus:not(:focus-visible) { box-shadow: none; }
 .orders-search__clear svg { width: 13px; height: 13px; }
 
 .orders-view-toggle { display: inline-flex; flex: 0 0 auto; padding: 3px; border: 1px solid var(--tsm-border); border-radius: var(--tsm-radius-control); background: var(--tsm-bg-surface-sunken); }
-.orders-view-toggle button { display: inline-flex; min-height: 30px; align-items: center; gap: 6px; padding: 0 10px; border: 0; border-radius: 4px; background: transparent; color: var(--tsm-fg-subtle); cursor: pointer; font: inherit; font-size: 12.5px; font-weight: 600; }
-.orders-view-toggle button.is-active { background: var(--tsm-bg-surface); color: var(--tsm-fg-brand); box-shadow: var(--tsm-shadow-panel); }
+.orders-view-toggle button { display: inline-flex; min-height: 30px; align-items: center; gap: 6px; padding: 0 11px; border: 0; border-radius: 4px; background: transparent; color: var(--tsm-fg-subtle); cursor: pointer; font: inherit; font-size: 12.5px; font-weight: 600; transition: background 120ms ease, color 120ms ease, box-shadow 120ms ease; }
+.orders-view-toggle button:hover:not(.is-active) { color: var(--tsm-fg-default); }
+.orders-view-toggle button:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.orders-view-toggle button.is-active { background: var(--tsm-bg-surface); color: var(--tsm-fg-brand); font-weight: 650; box-shadow: var(--tsm-shadow-panel); }
 .orders-view-toggle svg { width: 14px; height: 14px; }
 
 /* Flujo cronológico continuo: izquierda → derecha y luego la siguiente fila. */
@@ -28,24 +32,20 @@
 .orders-card__progress.is-warehouse > i b { background: var(--tsm-info-fg); }
 .orders-card__foot { display: flex; justify-content: space-between; gap: 10px; margin-top: 12px; padding-top: 9px; border-top: 1px solid var(--tsm-border); color: var(--tsm-fg-subtle); font-size: 11.5px; }
 
-/* Vista de lista opcional. */
+/* Vista de lista opcional. Las columnas OT/Fecha/Progreso/Estado usan las
+   clases compartidas .col-ot/.col-date/.col-progress/.col-status
+   (data.css): un ancho y una alineación, no una copia por módulo. */
 .orders-page .data-table-scroll { max-height: calc(100vh - 220px); }
 .orders-table { table-layout: fixed; min-width: 1120px; }
-.orders-col-ot { width: 126px; }
 .orders-col-client { width: 16%; overflow: hidden; color: var(--tsm-fg-default); font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
 .orders-col-desc { overflow: hidden; color: var(--color-text-soft); font-weight: 420; text-overflow: ellipsis; white-space: nowrap; }
-.orders-col-date { width: 104px; }
-.orders-col-progress { width: 124px; text-align: left; }
-.orders-col-status { width: 112px; text-align: center; }
-.orders-table tbody .orders-col-date { color: var(--tsm-muted); font-size: 11px; font-weight: 450; white-space: nowrap; }
-.orders-table thead .orders-col-progress, .orders-table tbody .orders-col-progress { text-align: left; }
-.orders-table thead .orders-col-status, .orders-table tbody .orders-col-status { text-align: center; }
-.orders-table tbody .orders-col-progress .table-progress { width: 96px; }
-.orders-table tbody .orders-col-progress .table-progress i { width: 100%; }
-.orders-table tbody .orders-col-ot a { display: inline-flex; align-items: center; gap: 5px; border-radius: 4px; color: var(--tsm-fg-brand); font-size: 13.5px; font-weight: 620; text-decoration: none; }
-.orders-table tbody .orders-col-ot a:hover { color: var(--tsm-brand-strong); text-decoration: underline; }
-.orders-table tbody .orders-col-ot svg { width: 13px; height: 13px; opacity: 0; transition: opacity 120ms ease, transform 120ms ease; }
-.orders-table tbody tr:hover .orders-col-ot svg { opacity: 1; transform: translateX(2px); }
+.orders-table tbody .col-date { color: var(--tsm-muted); font-size: 11px; font-weight: 450; white-space: nowrap; }
+.orders-table tbody .col-progress .table-progress { width: 96px; }
+.orders-table tbody .col-progress .table-progress i { width: 100%; }
+.orders-table tbody .col-ot a { display: inline-flex; align-items: center; gap: 5px; border-radius: 4px; color: var(--tsm-fg-brand); font-size: 13.5px; font-weight: 620; text-decoration: none; }
+.orders-table tbody .col-ot a:hover { color: var(--tsm-brand-strong); text-decoration: underline; }
+.orders-table tbody .col-ot svg { width: 13px; height: 13px; opacity: 0; transition: opacity 120ms ease, transform 120ms ease; }
+.orders-table tbody tr:hover .col-ot svg { opacity: 1; transform: translateX(2px); }
 
 @media (min-width: 1500px) {
   .orders-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }

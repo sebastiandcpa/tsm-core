@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
 import { Icon } from '../../shared/ui/Icon'
+import { initialsOf } from '../../shared/ui/identity'
 import { AppMenu, NAV_ITEMS } from './AppSidebar'
 import { getTheme, toggleTheme, type Theme } from '../../shared/theme'
 import type { CurrentUser } from '../../shared/types'
@@ -18,14 +19,6 @@ const PAGE_TITLES: Array<[string, string]> = [
 function resolvePageTitle(pathname: string): string {
   const match = PAGE_TITLES.find(([prefix]) => pathname === prefix || pathname.startsWith(`${prefix}/`))
   return match ? match[1] : 'TSM Core'
-}
-
-/** Iniciales para el avatar: dos como máximo, siempre en mayúscula. */
-function initialsOf(displayName: string): string {
-  const parts = displayName.trim().split(/\s+/).filter(Boolean)
-  if (parts.length === 0) return '··'
-  if (parts.length === 1) return parts[0].slice(0, 2).toLocaleUpperCase('es')
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toLocaleUpperCase('es')
 }
 
 const ROLE_LABELS: Record<string, string> = {
@@ -107,7 +100,6 @@ export function AppShell({ user, children }: AppShellProps) {
   return (
     <div className={`app-shell${drawerOpen ? ' is-drawer-open' : ''}`}>
       <header className="appbar">
-        <span className="appbar__grid" aria-hidden="true"><Icon name="apps" /></span>
         {hasNav && (
           <button
             type="button"

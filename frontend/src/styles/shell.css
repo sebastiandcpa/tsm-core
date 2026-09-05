@@ -23,8 +23,8 @@
   height: var(--tsm-navbar-height);
   align-items: center;
   gap: var(--tsm-space-1);
-  padding: 0 var(--tsm-space-2) 0 6px;
-  background: var(--tsm-brand-solid);
+  padding: 0 var(--tsm-space-3) 0 var(--tsm-space-4);
+  background: var(--tsm-navbar-bg);
   color: var(--tsm-fg-inverse);
 }
 
@@ -41,16 +41,6 @@
   cursor: pointer;
   transition: background 120ms ease;
 }
-.appbar__grid {
-  display: grid;
-  width: var(--tsm-tap);
-  height: var(--tsm-tap);
-  flex: 0 0 auto;
-  place-items: center;
-  border-radius: var(--tsm-radius-control);
-  color: var(--tsm-fg-inverse);
-}
-.appbar__grid svg { width: 18px; height: 18px; }
 .appbar__apps:hover { background: var(--tsm-navbar-hover); }
 .appbar__apps:focus-visible { outline: none; box-shadow: 0 0 0 2px rgba(255, 255, 255, .7); }
 .appbar__apps svg { width: 18px; height: 18px; }
@@ -58,25 +48,27 @@
 .appbar__brand {
   display: flex;
   align-items: baseline;
-  gap: 7px;
-  padding: 0 var(--tsm-space-3) 0 6px;
-  font-size: 15px;
+  gap: 6px;
+  padding: 0 var(--tsm-space-4) 0 0;
+  margin-right: var(--tsm-space-2);
+  border-right: 1px solid rgba(255, 255, 255, .14);
+  font-size: 15.5px;
   font-weight: 700;
-  letter-spacing: -.01em;
+  letter-spacing: -.012em;
   white-space: nowrap;
 }
-.appbar__brand em { font-style: normal; font-size: 11.5px; font-weight: 500; opacity: .78; }
+.appbar__brand em { font-style: normal; font-size: 11px; font-weight: 600; letter-spacing: .01em; color: var(--tsm-navbar-fg); opacity: 1; }
 
 /* ---- Menú de módulos ---- */
-.appbar__menu { display: flex; min-width: 0; align-items: center; gap: 2px; overflow-x: auto; scrollbar-width: none; }
+.appbar__menu { display: flex; min-width: 0; align-items: center; gap: 3px; overflow-x: auto; scrollbar-width: none; }
 .appbar__menu::-webkit-scrollbar { display: none; }
 
 .appbar__item {
   display: flex;
-  height: var(--tsm-tap);
+  height: 32px;
   align-items: center;
   gap: 7px;
-  padding: 0 11px;
+  padding: 0 13px;
   border: 0;
   border-radius: var(--tsm-radius-control);
   background: transparent;
@@ -84,14 +76,14 @@
   cursor: pointer;
   font-family: inherit;
   font-size: 13.5px;
-  font-weight: 500;
+  font-weight: 550;
   text-decoration: none;
   white-space: nowrap;
   transition: background 120ms ease, color 120ms ease;
 }
 .appbar__item:hover { background: var(--tsm-navbar-hover); color: var(--tsm-fg-inverse); }
 .appbar__item:focus-visible { outline: none; box-shadow: 0 0 0 2px rgba(255, 255, 255, .7); }
-.appbar__item.is-active { background: var(--tsm-navbar-active); color: var(--tsm-fg-inverse); font-weight: 600; }
+.appbar__item.is-active { background: var(--tsm-navbar-active); color: var(--tsm-fg-inverse); font-weight: 650; }
 .appbar__item svg { width: 16px; height: 16px; flex: 0 0 auto; }
 
 /* La maqueta usa navegación tipográfica en escritorio; los iconos reaparecen
@@ -130,14 +122,21 @@
 .appbar__role .appbar__role-chevron { width: 13px; height: 13px; transition: transform 140ms ease; }
 .appbar__role .appbar__role-chevron.is-open { transform: rotate(180deg); }
 
-.appbar__role-menu { position: absolute; z-index: 80; top: calc(100% + 7px); right: 0; width: 288px; overflow: hidden; border: 1px solid var(--tsm-border); border-radius: var(--tsm-radius-workspace-panel); background: var(--tsm-bg-surface); color: var(--tsm-fg-default); box-shadow: var(--tsm-shadow-popover); }
-.appbar__role-menu > header { display: flex; min-height: 42px; align-items: center; justify-content: space-between; padding: 0 13px; border-bottom: 1px solid var(--tsm-border); background: var(--tsm-bg-surface-subtle); }
+/* 264px (antes 288px) queda más cerca del ancho real del disparador (máx.
+   210px): un menú visiblemente más ancho que su botón se lee como una caja
+   flotando, no como algo anclado a él. El caret hace ese anclaje explícito;
+   por eso el panel ya no recorta con overflow:hidden (el caret vive fuera de
+   su caja) y son la cabecera y la última fila las que redondean sus propias
+   esquinas para no asomar por encima del borde del panel. */
+.appbar__role-menu { position: absolute; z-index: 80; top: calc(100% + 9px); right: 0; width: 264px; border: 1px solid var(--tsm-border); border-radius: var(--tsm-radius-workspace-panel); background: var(--tsm-bg-surface); color: var(--tsm-fg-default); box-shadow: var(--tsm-shadow-popover); }
+.appbar__role-menu::before { content: ""; position: absolute; top: -6px; right: 14px; width: 11px; height: 11px; border: 1px solid var(--tsm-border); border-right: 0; border-bottom: 0; border-radius: 2px 0 0 0; background: var(--tsm-bg-surface); transform: rotate(45deg); }
+.appbar__role-menu > header { position: relative; display: flex; min-height: 42px; align-items: center; justify-content: space-between; padding: 0 14px; border-bottom: 1px solid var(--tsm-border); border-radius: var(--tsm-radius-workspace-panel) var(--tsm-radius-workspace-panel) 0 0; background: var(--tsm-bg-surface-subtle); }
 .appbar__role-menu > header span { color: var(--tsm-fg-subtle); font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
 .appbar__role-menu > header strong { display: grid; min-width: 22px; height: 22px; place-items: center; border-radius: 999px; background: var(--tsm-bg-selected); color: var(--tsm-fg-brand); font-size: 11px; }
-.appbar__role-menu > div { display: grid; grid-template-columns: 30px minmax(0, 1fr); align-items: center; gap: 9px; min-height: 49px; padding: 8px 12px; border-bottom: 1px solid var(--tsm-border); }
-.appbar__role-menu > div:last-child { border-bottom: 0; }
+.appbar__role-menu > div { display: grid; grid-template-columns: 28px minmax(0, 1fr); align-items: center; gap: 10px; min-height: 49px; padding: 8px 13px; border-bottom: 1px solid var(--tsm-border); }
+.appbar__role-menu > div:last-child { border-bottom: 0; border-radius: 0 0 var(--tsm-radius-workspace-panel) var(--tsm-radius-workspace-panel); }
 .appbar__role-menu > div.is-primary { background: var(--tsm-bg-selected); }
-.appbar__role-menu > div > span { display: grid; width: 28px; height: 28px; place-items: center; border-radius: 6px; background: var(--tsm-bg-surface-sunken); color: var(--tsm-fg-subtle); }
+.appbar__role-menu > div > span { display: grid; width: 28px; height: 28px; align-self: center; place-items: center; border-radius: 6px; background: var(--tsm-bg-surface-sunken); color: var(--tsm-fg-subtle); }
 .appbar__role-menu > div.is-primary > span { background: var(--tsm-brand-solid); color: var(--tsm-fg-inverse); }
 .appbar__role-menu > div svg { width: 15px; height: 15px; }
 .appbar__role-menu > div strong { display: block; overflow: hidden; font-size: 13px; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
@@ -206,7 +205,6 @@
 .appbar__scrim { position: fixed; z-index: 50; inset: 0; border: 0; padding: 0; background: var(--tsm-scrim); }
 
 @media (max-width: 900px) {
-  .appbar__grid { display: none; }
   .appbar__apps { display: grid; }
   .appbar__username { display: none; }
   .appbar__role-wrap { display: none; }

@@ -1,5 +1,29 @@
 # TSM Core — Security and RBAC
 
+## Production V1 confirmed RBAC — 2026-09-05
+
+Active normalized grants are a UNION, never exclusive roles. Admin alone now
+has OT administration/read plus `production.complete` and `ot.close`, alongside
+existing user/system management. It does NOT gain production execution or
+warehouse editing. Oficina alone retains production execution/scope but cannot
+manage users, complete production at OT level, or close OT. Admin + Oficina has
+both sets; Almacén remains responsible for supply, not scope. Authorization uses
+role keys/permissions, never display names. Lifecycle service checks both the
+Admin key and action permission; API/UI use the same policy.
+
+The canonical permission catalog adds two grants; existing identity initialization
+seeds them using its established mechanism. No real account or database was
+modified in this mission. Deployments must load the updated catalog before using
+new actions. Data-only Alembic revision `20260905_0026` adds only these six Admin
+OT grants, preserving other grants and user assignments; this is the deployment
+path when AUTO_REPAIR_PRODUCTION_SCHEMA=false. It was tested only on disposable
+SQLite; it was not applied to Neon. Its downgrade intentionally does not revoke
+grants that might have predated it. Existing legacy Admin→Admin+Oficina compatibility mapping is retained
+for unmapped legacy accounts, not imposed on explicitly assigned normalized roles.
+
+Tests: `test_production_lifecycle.py` covers pure Admin, pure Oficina, their union,
+Almacén, and terminal-OT mutation denial. See current [scope](../product/MES_SCOPE.md).
+
 ## Execution/RBAC delta — 2026-09-05
 
 The effective session permissions now come from PERMISSION_SEED for both login

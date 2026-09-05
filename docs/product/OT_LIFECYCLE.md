@@ -1,5 +1,46 @@
 # TSM Core — OT Lifecycle
 
+## Contrato vigente Production V1 — decisión confirmada 2026-09-05
+
+Esta sección reemplaza los TBD de cierre y propuestas de gates de las secciones
+históricas. No cambia retrospectivamente `estado` legacy ni introduce columnas.
+
+| Estado persistido V5 | Producción V1 | OT V1 | Acción disponible |
+|---|---|---|---|
+| NULL / estados activos existentes | IN_PROGRESS | ACTIVE | Al alcanzar 100%, Administrador puede terminar producción |
+| COMPLETADA | COMPLETED | ACTIVE | Administrador puede cerrar OT |
+| CERRADA | COMPLETED | CLOSED | Consulta; sin reapertura implícita |
+| CANCELADA | No ejecutable | CANCELLED | Sin terminación/cierre V1 |
+
+`COMPLETADA` se reutiliza como **producción terminada**, no como cierre de OT.
+100% no cambia estados automáticamente. Ambos comandos requieren rol técnico
+administrador activo y permiso específico (`production.complete` / `ot.close`).
+Oficina sola no puede ejecutar ninguno; Oficina + Admin recibe ambos conjuntos.
+
+La terminación calcula avance sin caché mediante el servicio existente, exige
+alcance de fabricación no vacío, porcentaje físico calculable de 100% (sin usar
+redondeo visual), cada componente a 100% y sesiones de fabricación cerradas.
+Los componentes sin kg no se inventan: una OT sin kg calculables no puede terminar;
+un componente pendiente no queda escondido por carecer de peso. Calidad (`lib`)
+y Despacho (`des`) quedan fuera del cálculo y de la continuidad de fabricación.
+
+Cerrar requiere COMPLETADA. La transacción bloquea primero OT, valida versión,
+cambia estado/version y agrega BitacoraOT con actor y transición. Repetir una
+acción ya satisfecha devuelve éxito sin segundo evento ni incremento; una
+versión obsoleta para una transición nueva es 409. Repetir terminación tras
+cierre tampoco reabre. No se cambia `estado` legacy ni se reinterpretan históricos.
+
+COMPLETADA/CERRADA/CANCELADA bloquean cambios de producción y alcance (también
+importaciones, celdas, retrospectiva, periodos, configuración y archivo legacy).
+No existe recuperación administrativa implementada. Almacén conserva su flujo;
+no se convierte el cierre V1 en un gate nuevo de Calidad, Despacho o Drive.
+
+Implementación: `services/production_lifecycle.py`, adaptador API y guard legacy.
+Requiere schema V5.5 existente y los permisos nuevos del catálogo. La revisión
+aditiva `20260905_0026` prepara esos grants para despliegues con auto-reparación
+desactivada; no añade columnas/tablas ni cambia asignaciones de usuarios.
+No se ejecutó en Neon ni se ejecutan migraciones desde estos endpoints HTTP.
+
 > **2026-09-05:** se conserva la separación entre lifecycle OT, estado de
 > proceso, estado de suministro, conformidad QA y despacho. La nueva ejecución
 > no cambia `CatalogoOT.estado` ni infiere `estado_operacional`. Finalizar un

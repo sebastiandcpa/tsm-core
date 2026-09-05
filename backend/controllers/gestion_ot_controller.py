@@ -12,6 +12,7 @@ from sqlalchemy import or_
 from sqlalchemy.exc import IntegrityError
 from werkzeug.utils import secure_filename
 from utils.auth import permission_required
+from utils.production_lifecycle_guard import production_write_guard
 from db_config import db
 from models.catalogo_ot import CatalogoOT
 from models.produccion import AsignacionPersonalProceso, AvanceElementoProceso, BitacoraOT, ComponenteOT, FotoSeguimiento, ImportacionPackingList, PackingList
@@ -84,6 +85,7 @@ def _validate_ot_payload(data):
 @gestion_ot_bp.route('/catalogo-ot/guardar', methods=['POST'])
 @login_required
 @permission_required('ot.edit')
+@production_write_guard('order_code', 'ot')
 def guardar_ot():
     try:
         data = _validate_ot_payload(request.get_json(silent=True))
@@ -125,6 +127,7 @@ def guardar_ot():
 @gestion_ot_bp.route('/catalogo-ot/eliminar/<int:id>', methods=['POST'])
 @login_required
 @permission_required('ot.archive')
+@production_write_guard('order', 'id')
 def eliminar_ot(id):
     try:
         payload = (request.get_json(silent=True) or {})
@@ -155,6 +158,7 @@ def eliminar_ot(id):
 @gestion_ot_bp.put('/api/produccion/ot/<int:id>/fecha-termino')
 @login_required
 @permission_required('ot.edit')
+@production_write_guard('order', 'id')
 def actualizar_fecha_termino(id):
     try:
         data = (request.get_json(silent=True) or {})

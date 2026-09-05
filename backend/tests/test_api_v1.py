@@ -78,8 +78,16 @@ def test_orders_requires_authentication(client):
     assert response.get_json()['error']['code'] == 'AUTHENTICATION_REQUIRED'
 
 
-def test_orders_requires_permission(client, login):
-    login('admin')
+def test_orders_requires_permission(app, client, login, ids):
+    from db_config import db
+    from models.usuario import Usuario, RolSistema
+    with app.app_context():
+        # Admin now explicitly owns OT administration in V1. Test a genuinely
+        # ungranted account instead of treating Admin as denied by definition.
+        role = RolSistema(clave='test_without_ot', nombre='Sin permisos OT', activo=True)
+        db.session.get(Usuario, ids['users']['viewer']).roles = [role]
+        db.session.commit()
+    login('viewer')
     response = client.get('/api/v1/orders')
 
     assert response.status_code == 403

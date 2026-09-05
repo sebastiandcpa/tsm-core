@@ -1,5 +1,23 @@
 # TSM Core — Alcance del MES (V3)
 
+## Decisión vigente: Production V1 — 2026-09-05 (segunda misión)
+
+Esta decisión reemplaza cualquier obligación de integrar otros dominios indicada
+en las secciones históricas siguientes. V1 incluye OT, alcance/PL, asignación,
+sesiones, avances, incidencias/correcciones justificadas, trazabilidad, terminación
+manual de producción y cierre manual administrativo de OT. Se conserva el soporte
+actual de Almacén, bajo sus propios permisos. Los roles son acumulables.
+
+FUERA DE V1 / FUTURO: Calidad (sin integración operativa ni gates), lifecycle de
+Despacho, planificación avanzada, inventario ERP, contabilidad, tesorería y RRHH.
+No hay inspecciones, NC, retrabajo ni liberación QA en este flujo. `lib` y `des`
+históricos se conservan, pero no cuentan ni condicionan la fabricación V1.
+No se amplía Drive. No se requieren esos módulos para completar o cerrar una OT.
+
+La captura mediada por Oficina ya implementada es el flujo V1 confirmado; no se
+añade autoservicio del operario ni se infiere identidad Usuario–Personal.
+Reglas de cierre: [OT Lifecycle](OT_LIFECYCLE.md).
+
 > **Decisión del propietario — 2026-09-05:** la carga/actualización del alcance
 > interno (Packing List) corresponde a Responsable MES / administrador del
 > sistema y Producción Oficina. Almacén consume ese alcance para abastecimiento,

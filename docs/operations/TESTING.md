@@ -1,5 +1,35 @@
 # TSM Core — Testing
 
+## Production V1 stabilization — 2026-09-05 (latest)
+
+Full suite after manual lifecycle/RBAC changes: **203 passed, 1 skipped**.
+Then the additive permission migration test and committed lifecycle receipt
+were added/verified in the final targeted lifecycle run (16 tests). The full
+suite count above predates that one additional test; it is not a claim of a
+second full run over the final 205 collected tests.
+
+Coverage: real HTTP Office assignment → start → pause → resume → quantities →
+finish → incident review/resolution → Admin production completion → Admin OT
+closure. Separate tests cover adjustments, repeated/stale requests, exact vs
+rounded progress, empty/unweighted scope, cancelled/closed OTs, legacy mutation
+bypasses, Admin-only/Oficina-only/multi-role/Almacén, and no Quality/Dispatch gate.
+The previously failing “Admin cannot view OTs” assertion was updated to use an
+actually ungranted account, retaining negative authorization coverage.
+
+The data-only revision `20260905_0026` was invoked twice on disposable SQLite
+via Alembic Operations, with runtime repair disabled afterward. Grants and
+API actions worked; user assignments and unrelated permissions were preserved.
+This does NOT verify the entire historical PostgreSQL migration chain.
+
+Each test command explicitly selected a newly created `tsm-v1-*` temporary
+directory and SQLite `TEST_DATABASE_URL`, after inspecting conftest. No Neon,
+Drive, actual OTs or real accounts were touched. Temporary test directories
+remain local and disposable. `npm run typecheck` and `npm run build` passed;
+the existing login-image warning remains. New lifecycle controls were not
+browser-tested in this mission. PostgreSQL concurrency is NOT VERIFIED.
+
+The following sections are the preceding reconstruction's historical results.
+
 ## Verificación de reconstrucción — 2026-09-05
 
 Resultado de ejecución completa: **188 passed, 1 skipped** (SQLite desechable).

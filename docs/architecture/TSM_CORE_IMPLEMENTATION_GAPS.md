@@ -1,5 +1,22 @@
 # TSM Core — Implementation Gaps
 
+## Production V1 handoff — 2026-09-05 (latest owner scope)
+
+Implemented: manual production completion and separate Admin OT closure,
+multi-role union, terminal production/scope write guards, explicit status/actions
+inside OT and Production workspaces. The existing execution engine is retained.
+Quality/Dispatch/advanced planning/ERP are OUT OF V1, not unfinished V1 gates.
+See [current lifecycle](../product/OT_LIFECYCLE.md) and [tests](../operations/TESTING.md).
+
+Next model: do not reopen subsystem expansion or redesign. First verify browser
+actions and concurrency on an isolated PostgreSQL copy. Review/apply data-only
+RBAC revision `20260905_0026` only through an authorized deployment workflow;
+Neon was not migrated. Runtime auto-repair is not a deployment workaround.
+No new columns/tables; no recovery/reopening path exists. Historical `estado`
+remains separate from V5 lifecycle. Scope revision publication remains a future
+improvement: current V1 rejects destructive reimports once history exists.
+Changes are left uncommitted; no push or production deployment was performed.
+
 ## Actualización de ejecución — 2026-09-05
 
 Esta verificación sustituye las afirmaciones históricas de “cero API/UI” y

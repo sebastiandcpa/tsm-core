@@ -1,5 +1,17 @@
 # TSM Core — Domain Model
 
+## Latest override: Production V1 confirmed — 2026-09-05
+
+The second owner mission resolves V1 completion/closure and defers Quality,
+Dispatch and advanced supply/planning. Current contract is now
+[OT Lifecycle](../product/OT_LIFECYCLE.md) and [V1 Scope](../product/MES_SCOPE.md),
+superseding closure TBD/gates below. `COMPLETADA` means explicit production
+completion while OT remains open; `CERRADA` is explicit Admin closure. Both
+actions are Admin-only, roles accumulate, and no Quality/Dispatch gate applies.
+Existing state column/version and BitacoraOT are reused; no new tables/columns.
+Data-only permission revision `20260905_0026` is prepared, not applied to Neon.
+The production execution service is retained, with shared OT-first locking.
+
 ## Reconstrucción contrastada con negocio — 2026-09-05
 
 Esta sección actualiza las afirmaciones de implementación fechadas el 04-09 que

@@ -4,7 +4,7 @@ from flask_login import current_user
 from sqlalchemy.exc import IntegrityError
 
 from db_config import db
-from models.catalogo_ot import CatalogoOT
+from models.catalogo_ot import CatalogoOT, CatalogoOTV5
 from models.produccion import (
     AvanceElementoProcesoV5, BitacoraOT, ComponenteOT, EventoProduccion,
     IncidenciaProduccion, PackingList, PersonalProduccion,
@@ -36,6 +36,10 @@ def _context(progress_id, lock=False):
     if progress is None:
         return None
     component = db.session.get(ComponenteOT, progress.componente_id)
+    if lock:
+        from services.production_lifecycle import lock_order
+        parent = db.session.get(PackingList, component.pl_id)
+        lock_order(parent.ot_id)
     packing = db.session.get(PackingList, component.pl_id, with_for_update=lock, populate_existing=True)
     order = db.session.get(CatalogoOT, packing.ot_id)
     if order is None or order.archivado or packing.archivado:
@@ -63,10 +67,12 @@ def register_execution_routes(bp, api_error, permission_required):
             return api_error('NOT_FOUND', 'El avance no está disponible.', 404)
         cursor = request.args.get('before_event_id', type=int)
         payload = execution_detail(progress_id, cursor)
+        packing = db.session.get(PackingList, db.session.get(ComponenteOT, payload['component_id']).pl_id)
+        writable = db.session.get(CatalogoOTV5, packing.ot_id).estado_operacional not in {'COMPLETADA', 'CERRADA', 'CANCELADA'}
         payload['capabilities'] = {
-            'edit': current_user.has_permission('production.edit'),
-            'assign': current_user.has_permission('production.personnel.assign'),
-            'incident': current_user.has_permission('production.incident.create'),
+            'edit': writable and current_user.has_permission('production.edit'),
+            'assign': writable and current_user.has_permission('production.personnel.assign'),
+            'incident': writable and current_user.has_permission('production.incident.create'),
         }
         return jsonify({'data': payload})
 

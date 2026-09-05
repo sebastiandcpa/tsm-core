@@ -84,9 +84,10 @@
   --tsm-scrim: rgba(15, 23, 42, .42);
   --tsm-scrollbar-thumb: #c3cad4;
   --tsm-scrollbar-thumb-hover: #a4adb9;
-  --tsm-navbar-fg: rgba(255, 255, 255, .86);
-  --tsm-navbar-hover: rgba(255, 255, 255, .14);
-  --tsm-navbar-active: rgba(255, 255, 255, .22);
+  --tsm-navbar-bg: #101b2d;
+  --tsm-navbar-fg: rgba(255, 255, 255, .82);
+  --tsm-navbar-hover: rgba(255, 255, 255, .1);
+  --tsm-navbar-active: rgba(255, 255, 255, .16);
 }
 
 /* ===================================================================
@@ -158,6 +159,7 @@
     --tsm-scrim: rgba(3, 6, 10, .6);
     --tsm-scrollbar-thumb: #3a4452;
     --tsm-scrollbar-thumb-hover: #4c586a;
+    --tsm-navbar-bg: #0c1420;
   }
 }
 
@@ -223,6 +225,7 @@
   --tsm-scrim: rgba(3, 6, 10, .6);
   --tsm-scrollbar-thumb: #3a4452;
   --tsm-scrollbar-thumb-hover: #4c586a;
+  --tsm-navbar-bg: #0c1420;
 }
 
 /* ===================================================================
@@ -375,6 +378,32 @@ button, a { -webkit-tap-highlight-color: transparent; }
    inacabada. */
 ::selection { background: var(--tsm-bg-selected); color: var(--tsm-fg-default); }
 input, textarea, [contenteditable] { caret-color: var(--tsm-brand-solid); }
+/* input[type="search"] pulls in a native cancel-button glyph the browser
+   renders in its own square, unstyled and duplicating our custom clear
+   buttons — every search field in the app is a controlled input, so this
+   chrome never carries information and is switched off everywhere. */
+input[type="search"]::-webkit-search-cancel-button,
+input[type="search"]::-webkit-search-decoration { -webkit-appearance: none; appearance: none; display: none; }
+input[type="search"] { -moz-appearance: textfield; }
+/* Buscadores y campos compuestos: el contenedor externo (.toolbar-search,
+   .matrix-search, etc.) ya gestiona el foco con :focus-within. El <input>
+   interior no debe dibujar ningún recuadro, contorno ni sombra interna. */
+.toolbar-search input,
+.toolbar-search input:focus,
+.toolbar-search input:focus-visible,
+.matrix-search input,
+.matrix-search input:focus,
+.matrix-search input:focus-visible,
+[role="search"] input,
+[role="search"] input:focus,
+[role="search"] input:focus-visible,
+input[type="search"]:focus,
+input[type="search"]:focus-visible,
+.toolbar-select select:focus,
+.toolbar-select select:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+}
 :root { accent-color: var(--tsm-brand-solid); }
 a { text-underline-offset: 2px; }
 * { scrollbar-width: thin; scrollbar-color: var(--tsm-scrollbar-thumb) transparent; }

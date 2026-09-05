@@ -5,7 +5,7 @@ import { ErrorState, SkeletonTable } from '../../../shared/ui/PageState'
 import { LotKpiStrip } from './LotKpiStrip'
 import { OperationalMatrix } from './OperationalMatrix'
 import { PackingListRail } from './PackingListRail'
-import { ProductionRouteStrip } from './ProductionRouteStrip'
+import { ProductionRouteRibbon, ProductionProcessSidebar } from './ProductionRouteStrip'
 import { ExecutionPanel } from './ExecutionPanel'
 import type { ProductionOrderWorkspace, ProductionProcessSummary } from '../types'
 
@@ -74,25 +74,21 @@ export function ProductionPanel({ orderId, onChanged }: ProductionPanelProps) {
 
   return (
     <section className="production-panel" aria-label="Ejecución de producción de la orden">
-      <div className="production-panel__route-meta">
-        <span>Ruta principal</span>
-        <strong title={routeLabel || undefined}>{routeLabel || 'Sin ruta asignada'}</strong>
-      </div>
-
-      <ProductionRouteStrip
-        steps={routeSteps}
-        processes={processSummaries}
-        routeNames={workspace.routes.map((route) => route.name)}
-      />
-
       <div className="production-workspace">
-        <PackingListRail
-          items={workspace.packing_lists}
-          activeId={selected?.id ?? null}
-          onSelect={(id) => { setExecutionId(null); setPackingListId(id) }}
-        />
+        <aside className="production-sidebar">
+          <PackingListRail
+            items={workspace.packing_lists}
+            activeId={selected?.id ?? null}
+            onSelect={(id) => { setExecutionId(null); setPackingListId(id) }}
+          />
+          <ProductionProcessSidebar processes={processSummaries} />
+        </aside>
 
         <section className="production-workspace__center" aria-label="Avance del lote seleccionado">
+          <ProductionRouteRibbon
+            steps={routeSteps}
+            routeLabel={routeLabel || 'Sin ruta asignada'}
+          />
           {selected && (
             <LotKpiStrip
               lot={selected}

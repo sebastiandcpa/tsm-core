@@ -91,26 +91,26 @@ export function SupplyPanel({ otId, onChanged }: SupplyPanelProps) {
   return (
     <section className="supply-panel" aria-label="Abastecimiento de la orden de trabajo">
       {kpis && (
-        <div className="metric-strip" role="group" aria-label="Indicadores de abastecimiento">
-          <div className="metric">
+        <div className="summary-strip" role="group" aria-label="Indicadores de abastecimiento">
+          <div className="summary-cell summary-cell--dark">
             <span>Requerimientos</span>
             <strong>{kpis.requirements}</strong>
           </div>
-          <div className="metric">
-            <span>Pendientes</span>
+          <div className={`summary-cell ${kpis.pending > 0 ? 'is-warning' : 'is-positive'}`}>
+            <span><i aria-hidden="true" />Pendientes</span>
             <strong>{kpis.pending}</strong>
           </div>
-          <div className="metric">
-            <span>En compra</span>
+          <div className="summary-cell is-active">
+            <span><i aria-hidden="true" />En compra</span>
             <strong>{kpis.in_purchase}</strong>
           </div>
-          <div className="metric">
-            <span>En almacén</span>
+          <div className="summary-cell is-positive">
+            <span><i aria-hidden="true" />En almacén</span>
             <strong>{kpis.available}</strong>
           </div>
-          <div className="metric">
+          <div className="summary-cell summary-cell--primary">
             <span>Avance abastecimiento</span>
-            <strong>{(kpis.progress ?? 0).toFixed(1)}%</strong>
+            <strong>{(kpis.progress ?? 0).toFixed(1)}<i>%</i></strong>
           </div>
         </div>
       )}

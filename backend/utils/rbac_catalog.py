@@ -5,6 +5,8 @@ PERMISSION_SEED = (
     ('ot.create', 'Crear órdenes de trabajo'),
     ('ot.edit', 'Editar órdenes de trabajo'),
     ('ot.archive', 'Archivar órdenes de trabajo'),
+    ('ot.close', 'Cerrar OT manualmente'),
+    ('production.complete', 'Marcar producción como terminada'),
     ('production.view', 'Consultar producción'),
     ('production.summary.view', 'Consultar resumen de producción'),
     ('production.edit', 'Registrar avances de producción'),
@@ -49,6 +51,7 @@ PERMISSION_SEED = (
 
 ROLE_SEED = (
     ('administrador_sistema', 'Administrador del sistema', (
+        'ot.view', 'ot.create', 'ot.edit', 'ot.archive', 'ot.close', 'production.complete',
         'users.manage', 'roles.manage', 'permissions.manage',
         'settings.manage', 'audit.view',
     )),

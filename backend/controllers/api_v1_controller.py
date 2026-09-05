@@ -25,6 +25,7 @@ from read_models.production_read_model import (
 from read_models.production_order_read_model import get_production_order_workspace
 from services.photo_report_builder import build_photo_report_html
 from controllers.production_execution_controller import register_execution_routes
+from controllers.production_lifecycle_controller import register_lifecycle_routes
 
 import controllers.reporte_fotografico_controller as photo_reports
 from controllers.reporte_fotografico_controller import (
@@ -69,6 +70,7 @@ def _current_permissions():
 
 
 register_execution_routes(api_v1_bp, api_error, api_permission_required)
+register_lifecycle_routes(api_v1_bp, api_error, api_permission_required)
 
 
 def _visible_legacy_routes(order):
@@ -152,6 +154,7 @@ def orders_collection():
             'total': result.total,
             'total_pages': result.total_pages,
         },
+        'summary': result.summary,
     })
 
 

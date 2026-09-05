@@ -123,6 +123,9 @@ export function SettingsPage() {
     ))
   }, [users, searchTerm])
 
+  // Derived, not fabricated: both read the same users[]/roles[] the page already fetched.
+  const multiRoleUsers = useMemo(() => users.filter((user) => user.roles.length > 1).length, [users])
+
   return (
     <div className="page settings-page">
       <header className="page-header">
@@ -169,6 +172,16 @@ export function SettingsPage() {
             <span>Planta</span>
             <strong>{stats.plant}</strong>
             <small>Producción planta</small>
+          </div>
+          <div className="summary-cell">
+            <span>Roles configurados</span>
+            <strong>{roles.length}</strong>
+            <small>Disponibles para asignar</small>
+          </div>
+          <div className="summary-cell">
+            <span>Multirol</span>
+            <strong>{multiRoleUsers}</strong>
+            <small>Con más de un rol</small>
           </div>
         </section>
       )}

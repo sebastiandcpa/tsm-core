@@ -109,6 +109,7 @@ class Usuario(db.Model, UserMixin):
 
     LEGACY_PERMISSION_FALLBACK = {
         'admin': {
+            'ot.view', 'ot.create', 'ot.edit', 'ot.archive', 'ot.close', 'production.complete',
             'users.manage', 'roles.manage', 'permissions.manage',
             'settings.manage', 'audit.view',
         },

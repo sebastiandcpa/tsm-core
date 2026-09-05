@@ -8,7 +8,8 @@ catalog instead of introducing a second progress formula for React.
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from datetime import date
 from typing import Any
 
 from sqlalchemy import func, or_, select
@@ -27,10 +28,47 @@ class OrderPage:
     page: int
     page_size: int
     total: int
+    summary: dict[str, int] = field(default_factory=dict)
 
     @property
     def total_pages(self) -> int:
         return max(1, math.ceil(self.total / self.page_size))
+
+
+def _catalog_status_summary() -> dict[str, int]:
+    """Catalog-wide status counts for the Orders list KPI strip.
+
+    One cheap query (no joins, ~200 rows today) over every non-archived OT.
+    "fuera_de_fecha" reuses mes_controller's exact in-progress + overdue
+    definition so Órdenes and Dashboard never disagree on what that means.
+    """
+    from controllers.mes_controller import _is_in_progress_state
+
+    today = date.today()
+    rows = db.session.execute(
+        select(CatalogoOT.estado, CatalogoOT.fecha_termino)
+        .where(CatalogoOT.archivado.is_(False))
+    ).all()
+
+    no_empezada = en_proceso = terminado = fuera_de_fecha = 0
+    for estado, fecha_termino in rows:
+        normalized = (estado or '').strip().lower()
+        if normalized == 'no empezado':
+            no_empezada += 1
+        elif normalized == 'en proceso':
+            en_proceso += 1
+        elif normalized == 'terminado':
+            terminado += 1
+        if _is_in_progress_state(estado) and fecha_termino is not None and fecha_termino < today:
+            fuera_de_fecha += 1
+
+    return {
+        'total': len(rows),
+        'no_empezada': no_empezada,
+        'en_proceso': en_proceso,
+        'terminado': terminado,
+        'fuera_de_fecha': fuera_de_fecha,
+    }
 
 
 def _iso_date(value):
@@ -126,7 +164,7 @@ def list_orders(*, page=1, page_size=DEFAULT_PAGE_SIZE, search='', status='') ->
         )
         for order in orders
     ]
-    return OrderPage(items, page, page_size, total)
+    return OrderPage(items, page, page_size, total, _catalog_status_summary())
 
 
 def get_order_summary(order_id: int) -> dict | None:

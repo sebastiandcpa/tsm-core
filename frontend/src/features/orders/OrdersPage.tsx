@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { getOrders } from './api'
+import { getOrders, type OrderCatalogSummary } from './api'
 import { ApiClientError } from '../../shared/api/client'
 import { Icon } from '../../shared/ui/Icon'
 import { EmptyState, ErrorState, SkeletonTable } from '../../shared/ui/PageState'
@@ -48,13 +48,14 @@ function CardProgress({ label, value, tone }: { label: string; value: number; to
 export function OrdersPage() {
   const [orders, setOrders] = useState<OrderListItem[]>([])
   const [meta, setMeta] = useState<PageMeta | null>(null)
+  const [summary, setSummary] = useState<OrderCatalogSummary | null>(null)
   const [page, setPage] = useState(1)
   const [searchInput, setSearchInput] = useState('')
   const [search, setSearch] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
-  const [view, setView] = useState<'cards' | 'table'>('cards')
+  const [view, setView] = useState<'cards' | 'table'>('table')
 
   useEffect(() => {
     const controller = new AbortController()
@@ -64,6 +65,7 @@ export function OrdersPage() {
       .then((response) => {
         setOrders(response.data)
         setMeta(response.meta)
+        setSummary(response.summary)
       })
       .catch((reason: unknown) => {
         if (reason instanceof DOMException && reason.name === 'AbortError') return
@@ -99,8 +101,37 @@ export function OrdersPage() {
           <h1 className="page-title">Órdenes de trabajo</h1>
           <p className="page-subtitle">Fabricación y abastecimiento de cada OT, de la más reciente a la más antigua</p>
         </div>
-        <span className="page-header__note"><Icon name="orders" /> {meta ? `${meta.total} órdenes` : 'Cargando catálogo'}</span>
       </header>
+
+      {summary && (
+        <section className="summary-strip" aria-label="Resumen del catálogo de órdenes">
+          <div className="summary-cell summary-cell--dark">
+            <span>Total OT</span>
+            <strong>{summary.total}</strong>
+            <small>Catálogo completo</small>
+          </div>
+          <div className="summary-cell">
+            <span>No empezada</span>
+            <strong>{summary.no_empezada}</strong>
+            <small>Sin fabricación iniciada</small>
+          </div>
+          <div className="summary-cell is-active">
+            <span><i aria-hidden="true" />En proceso</span>
+            <strong>{summary.en_proceso}</strong>
+            <small>Fabricación en curso</small>
+          </div>
+          <div className="summary-cell is-positive">
+            <span><i aria-hidden="true" />Terminada</span>
+            <strong>{summary.terminado}</strong>
+            <small>Fabricación completada</small>
+          </div>
+          <div className={`summary-cell ${summary.fuera_de_fecha > 0 ? 'is-danger' : ''}`}>
+            <span>{summary.fuera_de_fecha > 0 && <i aria-hidden="true" />}Fuera de fecha</span>
+            <strong>{summary.fuera_de_fecha}</strong>
+            <small>{summary.fuera_de_fecha > 0 ? 'En proceso y vencidas' : 'Al día'}</small>
+          </div>
+        </section>
+      )}
 
       <section className="workspace-panel orders-panel" aria-label="Órdenes de trabajo">
         <div className="workspace-toolbar orders-toolbar">
@@ -125,8 +156,8 @@ export function OrdersPage() {
           </form>
 
           <div className="orders-view-toggle" role="group" aria-label="Cambiar vista">
-            <button type="button" className={view === 'cards' ? 'is-active' : ''} aria-pressed={view === 'cards'} onClick={() => setView('cards')}><Icon name="dashboard" /> Tarjetas</button>
             <button type="button" className={view === 'table' ? 'is-active' : ''} aria-pressed={view === 'table'} onClick={() => setView('table')}><Icon name="menu" /> Lista</button>
+            <button type="button" className={view === 'cards' ? 'is-active' : ''} aria-pressed={view === 'cards'} onClick={() => setView('cards')}><Icon name="dashboard" /> Tarjetas</button>
           </div>
         </div>
 

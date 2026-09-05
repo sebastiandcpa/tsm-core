@@ -61,26 +61,31 @@ export function ProductionPage() {
         <span className="page-header__note"><Icon name="production" /> Seguimiento de planta</span>
       </header>
 
-      <section className="metric-strip" aria-label="Resumen de producción">
-        <div className="metric">
+      <section className="summary-strip" aria-label="Resumen de producción">
+        <div className="summary-cell summary-cell--dark">
           <span>OTs en proceso</span>
           <strong>{data.summary.active_orders}</strong>
+          <small>activas en planta</small>
         </div>
-        <div className="metric metric--accent">
+        <div className="summary-cell summary-cell--primary">
           <span>Avance físico</span>
-          <strong>{data.summary.physical_progress.toFixed(1)}%</strong>
+          <strong>{data.summary.physical_progress.toFixed(1)}<i>%</i></strong>
+          <small>{number.format(data.summary.advanced_weight_kg)} de {number.format(data.summary.total_weight_kg)} kg</small>
         </div>
-        <div className="metric metric--positive">
-          <span>Preparadas</span>
+        <div className="summary-cell is-positive">
+          <span><i aria-hidden="true" />Preparadas</span>
           <strong>{data.summary.prepared_orders}</strong>
+          <small>con Packing List</small>
         </div>
-        <div className={data.summary.delayed_orders > 0 ? 'metric metric--danger' : 'metric'}>
-          <span>Fuera de fecha</span>
+        <div className={`summary-cell ${data.summary.delayed_orders > 0 ? 'is-danger' : 'is-positive'}`}>
+          <span><i aria-hidden="true" />Fuera de fecha</span>
           <strong>{data.summary.delayed_orders}</strong>
+          <small>{data.summary.delayed_orders > 0 ? 'Requiere replanificación' : 'Al día'}</small>
         </div>
-        <div className="metric">
+        <div className="summary-cell">
           <span>Kg avanzados</span>
           <strong>{number.format(data.summary.advanced_weight_kg)}</strong>
+          <small>sobre {number.format(data.summary.total_weight_kg)} kg totales</small>
         </div>
       </section>
 
@@ -91,18 +96,30 @@ export function ProductionPage() {
             <small>{data.meta.filtered} de {data.meta.total_active}</small>
           </header>
           <form className="workspace-toolbar tracking-toolbar" onSubmit={submitSearch} role="search">
-            <label className="toolbar-search"><span className="sr-only">Buscar en Seguimiento</span><Icon name="search" />
+            <label className="toolbar-search">
+              <span className="sr-only">Buscar en Seguimiento</span>
+              <Icon name="search" />
               <input value={searchInput} onChange={(event) => setSearchInput(event.target.value)} maxLength={100} placeholder="Buscar por OT, cliente o descripción" />
+              {searchInput && (
+                <button type="button" className="orders-search__clear" onClick={() => { setSearchInput(''); setSearch('') }} aria-label="Limpiar búsqueda" title="Limpiar búsqueda">
+                  <Icon name="close" />
+                </button>
+              )}
             </label>
-            <label className="toolbar-select"><span className="sr-only">Filtrar alertas de seguimiento</span>
-              <select value={attention} onChange={(event) => setAttention(event.target.value as ProductionTrackingAttention)}>
-                <option value="all">Todas las OTs activas</option>
-                <option value="attention">Con alertas</option>
-                <option value="delayed">Fuera de fecha</option>
-                <option value="unprepared">Sin Packing List</option>
-              </select>
-            </label>
-            <button className="button button--primary" type="submit">Aplicar</button>
+            <div className="tracking-toolbar__actions">
+              <label className="toolbar-select tracking-filter-select">
+                <Icon name="filter" className="tracking-filter-select__icon" />
+                <span className="sr-only">Filtrar alertas de seguimiento</span>
+                <select value={attention} onChange={(event) => setAttention(event.target.value as ProductionTrackingAttention)}>
+                  <option value="all">Todas las OTs activas</option>
+                  <option value="attention">Con alertas</option>
+                  <option value="delayed">Fuera de fecha</option>
+                  <option value="unprepared">Sin Packing List</option>
+                </select>
+                <Icon name="chevronDown" className="tracking-filter-select__chevron" />
+              </label>
+              <button className="button button--primary tracking-apply-btn" type="submit">Aplicar</button>
+            </div>
           </form>
           {loading && <SkeletonTable rows={8} />}
           {!loading && error && <ErrorState message={error} retry={() => setReloadKey((key) => key + 1)} />}

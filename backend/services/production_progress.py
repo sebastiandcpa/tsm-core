@@ -2,7 +2,8 @@
 
 La fuente primaria es ``avance_elemento_proceso``. Para cada componente se
 calcula la suma de ``ratio_del_proceso * peso_del_proceso`` y se divide entre
-la suma de los pesos aplicables, excluyendo siempre Despacho (``des``). El
+la suma de los pesos aplicables, excluyendo Liberación (``lib``, fuera de V1)
+y Despacho (``des``). El
 ratio es ``cantidad_completada / cantidad`` limitado al intervalo ``[0, 1]``.
 
 El peso de un proceso se toma primero de ``ruta_procesos.peso``. Cuando ese
@@ -167,8 +168,8 @@ def component_production_progress(
     """Return one component's production progress as a percentage.
 
     Applicable normalized rows have absolute priority. Their ratios are
-    weighted by the selected route and then by each process default. ``des``
-    is excluded. Missing normalized quantities contribute zero while their
+    weighted by the selected route and then by each process default. ``lib``
+    and ``des`` are excluded in V1. Missing quantities contribute zero while their
     positive process weight remains in the denominator.
 
     Only when there is no applicable normalized row does the function call
@@ -201,7 +202,7 @@ def component_production_progress(
             continue
         if v5_route_weights is not None and code not in v5_route_weights:
             continue
-        if v5_route_weights is None and code == 'des':
+        if code in {'lib', 'des'}:
             continue
         weight = route_weights.get(code, _process_weight(process))
         if weight <= 0:

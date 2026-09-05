@@ -150,6 +150,11 @@ class ProductionExecutionService:
     @staticmethod
     def _progress(progress_id, *, lock=False):
         if lock:
+            # Same lock order as manual OT completion and HTTP scope writes.
+            from services.production_lifecycle import lock_order
+            reference = db.session.get(AvanceElementoProcesoV5, progress_id)
+            if reference is not None:
+                lock_order(ProductionExecutionService._ot_id(reference))
             progress = db.session.execute(
                 select(AvanceElementoProcesoV5)
                 .where(AvanceElementoProcesoV5.id == progress_id)

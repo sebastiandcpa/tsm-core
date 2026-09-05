@@ -68,7 +68,8 @@ def component_progress(component, weights, active_processes):
     weighted_progress = 0.0
     available_weight = 0.0
     for key, _, field, _, _ in PROCESS_DEFINITIONS:
-        if key == 'des' or not active_processes.get(key, False):
+        # Quality release and Dispatch are outside V1 production completion.
+        if key in {'lib', 'des'} or not active_processes.get(key, False):
             continue
         weight = max(float(weights.get(key, 0.0)), 0.0)
         if weight <= 0:

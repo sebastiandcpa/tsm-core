@@ -9,6 +9,7 @@ import { StatusBadge } from '../../shared/ui/StatusBadge'
 import { ProductionPanel } from '../production/components/ProductionPanel'
 import { SupplyPanel } from '../warehouse/components/SupplyPanel'
 import type { OrderSummary } from './types'
+import { ProductionLifecycleActions } from './ProductionLifecycleActions'
 
 type Domain = 'production' | 'warehouse'
 
@@ -51,6 +52,7 @@ export function OrderDomainPage({ domain }: { domain: Domain }) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
+  const [productionLocked, setProductionLocked] = useState(false)
   const config = DOMAIN_CONFIG[domain]
 
   useEffect(() => {
@@ -101,7 +103,8 @@ export function OrderDomainPage({ domain }: { domain: Domain }) {
       </header>
 
       <section className="object-workspace" aria-label={config.title}>
-        {domain === 'production' ? <ProductionPanel key={order.id} orderId={order.id} onChanged={() => setReloadKey((key) => key + 1)} /> : <SupplyPanel key={order.id} otId={order.id} onChanged={() => setReloadKey((key) => key + 1)} />}
+        {domain === 'production' && <ProductionLifecycleActions key={order.id} orderId={order.id} reloadKey={reloadKey} onChanged={() => setReloadKey((key) => key + 1)} onLocked={setProductionLocked} />}
+        {domain === 'production' ? <ProductionPanel key={`${order.id}:${productionLocked}`} orderId={order.id} onChanged={() => setReloadKey((key) => key + 1)} /> : <SupplyPanel key={order.id} otId={order.id} onChanged={() => setReloadKey((key) => key + 1)} />}
       </section>
     </article>
   )

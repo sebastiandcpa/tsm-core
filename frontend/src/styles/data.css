@@ -33,44 +33,24 @@
   .control-panel__right { width: 100%; margin-left: 0; justify-content: space-between; }
 }
 
-/* ===== FRANJA DE MÉTRICAS =====
-   Una lectura compacta, no una fila de tarjetas: un solo bloque con
-   divisores internos. Los números son el contenido. */
-.metric-strip {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-  overflow: hidden;
-  border: 1px solid var(--tsm-border);
-  border-radius: var(--tsm-radius-panel);
-  background: var(--tsm-bg-surface);
-  box-shadow: var(--tsm-shadow-panel);
-}
-.metric { display: flex; min-width: 0; flex-direction: column; gap: 2px; padding: 11px 15px; border-right: 1px solid var(--tsm-border); }
-.metric:last-child { border-right: 0; }
-.metric span { overflow: hidden; color: var(--tsm-fg-subtle); font-size: 12.5px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
-.metric strong { color: var(--tsm-fg-default); font-size: 24px; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; font-variant-numeric: tabular-nums; }
-.metric--accent strong { color: var(--tsm-fg-brand); }
-.metric--positive strong { color: var(--tsm-success-fg); }
-.metric--warning strong { color: var(--tsm-warning-fg); }
-.metric--danger strong { color: var(--tsm-danger-fg); }
-
-@media (max-width: 900px) {
-  .metric-strip { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .metric { border-right: 0; border-bottom: 1px solid var(--tsm-border); }
-  .metric:nth-child(odd) { border-right: 1px solid var(--tsm-border); }
-}
+/* Metric strips were unified into the shared .summary-strip/.summary-cell
+   primitive (workspace.css) so every module speaks the same KPI language. */
 
 /* ===== ROLES DE COLUMNA =====
    La alineación es un contrato: identificadores y texto a la izquierda,
    cantidades a la derecha, estado al centro. Cifras tabulares siempre. */
 .col-ot { width: 132px; }
 .col-num { width: 84px; text-align: right; font-variant-numeric: tabular-nums; }
-.col-progress { width: 138px; }
+.col-progress { width: 138px; text-align: center; }
 .col-status { width: 140px; text-align: center; }
 .col-date { width: 104px; color: var(--tsm-fg-subtle); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .data-table thead .col-num { text-align: right; }
 .data-table thead .col-status { text-align: center; }
+.data-table thead .col-progress { text-align: center; }
+/* La barra vive en su propia caja de ancho ajustado y centrada: sin esto,
+   un <div> flex dentro de una celda centrada no se mueve, ignora el
+   text-align del padre y queda pegado al borde izquierdo. */
+.col-progress .table-progress { width: fit-content; margin: 0 auto; align-items: center; }
 
 /* El número de OT es el ancla de lectura de toda tabla operativa: va en
    monoespaciada para que se compare de un vistazo entre filas. */
@@ -137,61 +117,5 @@
 .page-bar__hint { display: inline-flex; align-items: center; gap: 6px; color: var(--tsm-fg-subtle); font-size: 12px; font-weight: 500; }
 .page-bar__hint svg { width: 15px; height: 15px; }
 
-/* ===== TILES DE EXCEPCIÓN (antes "kpi-band") =====
-   Cada celda responde a una pregunta operativa y lleva una uña de color a
-   la izquierda cuando hay excepción. El color nunca va solo: siempre
-   acompaña a una cifra y a una frase que explica qué hacer. */
-/* 152px deja entrar las seis celdas en una sola fila desde ~980px: una fila
-   de cinco más una suelta lee como un error de maquetación. El mínimo se
-   queda por debajo del punto justo a propósito, porque calcularlo al límite
-   deja el número de columnas a merced del redondeo del ancho disponible. */
-.kpi-band {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(152px, 1fr));
-  gap: 10px;
-}
-.kpi {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  gap: 3px;
-  padding: 12px 14px;
-  border: 1px solid var(--tsm-border);
-  border-left: 3px solid var(--tsm-border-strong);
-  border-radius: var(--tsm-radius-panel);
-  background: var(--tsm-bg-surface);
-  box-shadow: var(--tsm-shadow-panel);
-}
-.kpi > span { overflow: hidden; color: var(--tsm-fg-subtle); font-size: 12.5px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
-.kpi > strong {
-  display: flex;
-  align-items: baseline;
-  gap: 4px;
-  color: var(--tsm-fg-default);
-  font-size: 27px;
-  font-weight: 800;
-  letter-spacing: -.02em;
-  line-height: 1.1;
-  font-variant-numeric: tabular-nums;
-}
-.kpi > strong > i { color: var(--tsm-fg-faint); font-size: 14px; font-style: normal; font-weight: 600; }
-.kpi > em { overflow: hidden; color: var(--tsm-fg-subtle); font-size: 12px; font-style: normal; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
-
-/* La celda de escala ancla la franja: cuánto hay corriendo. */
-.kpi--scale { border-left-color: var(--tsm-brand-solid); }
-.kpi--scale > strong { color: var(--tsm-fg-brand); }
-
-/* Tonos de excepción. */
-.kpi.is-positive { border-left-color: var(--tsm-success-fg); }
-.kpi.is-positive > strong { color: var(--tsm-success-fg); }
-.kpi.is-clear { border-left-color: var(--tsm-success-fg); }
-.kpi.is-warning { border-left-color: var(--tsm-warning-fg); }
-.kpi.is-warning > strong { color: var(--tsm-warning-fg); }
-.kpi.is-blocking { border-left-color: var(--tsm-warning-fg); }
-.kpi.is-blocking > strong { color: var(--tsm-warning-fg); }
-.kpi.is-danger { border-left-color: var(--tsm-danger-fg); }
-.kpi.is-danger > strong { color: var(--tsm-danger-fg); }
-
-@media (max-width: 720px) {
-  .kpi-band { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
+/* KPI tiles were unified into the shared .summary-strip/.summary-cell
+   primitive (workspace.css) so every module speaks the same KPI language. */

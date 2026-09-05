@@ -1,21 +1,6 @@
-/* ===== WAREHOUSE — extends the shared workspace vocabulary (workspace.css)
-   with the Dashboard/Órdenes/Producción readout-strip language. ===== */
-
-/* ===== READOUT STRIP ===== */
-.warehouse-readout { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); overflow: hidden; border: 1px solid var(--tsm-line-panel); border-radius: var(--tsm-radius-workspace-panel); background: var(--tsm-surface); box-shadow: var(--tsm-shadow-panel); }
-.warehouse-readout__item { display: flex; min-width: 0; flex-direction: column; justify-content: center; gap: 4px; padding: 10px 16px; border-right: 1px solid var(--tsm-line-inner); }
-.warehouse-readout__item:last-child { border-right: 0; }
-.warehouse-readout__item span { overflow: hidden; color: var(--tsm-fg-subtle); font-size: var(--tsm-label-size); font-weight: var(--tsm-label-weight); letter-spacing: var(--tsm-label-tracking); text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }
-.warehouse-readout__item strong { overflow: hidden; color: var(--tsm-fg-default); font-size: 22px; font-weight: 850; letter-spacing: -.02em; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.warehouse-readout__item--primary { background: var(--tsm-ink); }
-.warehouse-readout__item--primary span { color: var(--tsm-fg-subtle); }
-.warehouse-readout__item--primary strong { color: var(--tsm-bg-surface); font-size: 26px; }
-.warehouse-readout__item strong.is-active { color: var(--tsm-fg-brand); }
-.warehouse-readout__item strong.is-positive { color: var(--tsm-success-fg); }
-.warehouse-readout__item strong.is-warning { color: var(--color-warning); }
-.warehouse-readout__item.is-danger { background: var(--color-danger-soft); }
-.warehouse-readout__item strong.is-danger { color: var(--color-danger); }
-
+/* ===== WAREHOUSE — extends the shared workspace vocabulary (workspace.css).
+   KPI summary uses .summary-strip/.summary-cell (workspace.css), shared with
+   every other module. ===== */
 
 .warehouse-state-tabs { padding-block: 8px; background: var(--tsm-surface); }
 
@@ -26,8 +11,9 @@
 .warehouse-orders-table { table-layout: fixed; min-width: 880px; }
 .warehouse-orders-table th:first-child { width: 150px; }
 .warehouse-orders-table th:nth-child(3) { width: 130px; }
-.warehouse-orders-table th:nth-child(4) { width: 170px; }
-.warehouse-orders-table th:last-child { width: 130px; }
+.warehouse-orders-table th:nth-child(4),
+.warehouse-orders-table th:nth-child(5) { width: 170px; }
+.warehouse-orders-table th:last-child { width: 150px; }
 
 .warehouse-supplies-table { table-layout: fixed; min-width: 1020px; }
 .warehouse-supplies-table th:first-child { width: 120px; }

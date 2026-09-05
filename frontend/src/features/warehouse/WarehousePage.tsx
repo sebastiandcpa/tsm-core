@@ -75,26 +75,31 @@ export function WarehousePage() {
         <span className="page-header__note"><Icon name="warehouse" /> Avance de flujo</span>
       </header>
 
-      <section className="metric-strip" aria-label="Resumen de abastecimiento">
-        <div className="metric">
+      <section className="summary-strip" aria-label="Resumen de abastecimiento">
+        <div className="summary-cell summary-cell--dark">
           <span>Requerimientos</span>
           <strong>{totals.requirements}</strong>
+          <small>líneas registradas</small>
         </div>
-        <div className="metric">
-          <span>Pendientes</span>
+        <div className={`summary-cell ${totals.pending > 0 ? 'is-warning' : 'is-positive'}`}>
+          <span><i aria-hidden="true" />Pendientes</span>
           <strong>{totals.pending}</strong>
+          <small>{totals.pending > 0 ? 'sin gestionar todavía' : 'Todo gestionado'}</small>
         </div>
-        <div className="metric">
-          <span>En proceso</span>
+        <div className="summary-cell is-active">
+          <span><i aria-hidden="true" />En proceso</span>
           <strong>{totals.in_progress}</strong>
+          <small>en compra o tránsito</small>
         </div>
-        <div className="metric">
-          <span>En almacén</span>
+        <div className="summary-cell is-positive">
+          <span><i aria-hidden="true" />En almacén</span>
           <strong>{totals.available}</strong>
+          <small>disponibles para despacho</small>
         </div>
-        <div className="metric">
+        <div className={`summary-cell ${totals.not_purchased > 0 ? 'is-warning' : ''}`}>
           <span>No comprados</span>
           <strong>{totals.not_purchased}</strong>
+          <small>sin orden de compra</small>
         </div>
       </section>
 
@@ -157,7 +162,7 @@ export function WarehousePage() {
 
         {!loading && !error && visible.length > 0 && (
           <div className="data-table-scroll">
-            <table className="data-table">
+            <table className="data-table warehouse-orders-table">
               <thead>
                 <tr>
                   <th className="col-ot" scope="col">OT</th>
