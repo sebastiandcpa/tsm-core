@@ -9,6 +9,7 @@ interface OperationalMatrixProps {
   processColumns: ProductionOrderWorkspace['process_columns']
   components: ProductionOrderComponent[]
   emptyMessage: string
+  onExecute?: (progressId: number) => void
 }
 
 function progressState(progress: number | null): string {
@@ -21,7 +22,7 @@ function progressState(progress: number | null): string {
 // Historical production matrix: two sticky header levels (process group with its
 // identity rule + Prog / Real / % Av fields), frozen element identity block on
 // the left and the dark authoritative TOTAL column pinned to the right.
-export function OperationalMatrix({ processColumns, components, emptyMessage }: OperationalMatrixProps) {
+export function OperationalMatrix({ processColumns, components, emptyMessage, onExecute }: OperationalMatrixProps) {
   const [focusMode, setFocusMode] = useState(false)
   const [query, setQuery] = useState('')
 
@@ -139,7 +140,7 @@ export function OperationalMatrix({ processColumns, components, emptyMessage }: 
               <tr className="matrix-empty-row">
                 <td colSpan={7 + processColumns.length * 3}>
                   <div className="matrix-empty">
-                    <Icon name="grid" />
+                    <Icon name="dashboard" />
                     <strong>{query.trim() ? 'Sin coincidencias' : 'Matriz vacía'}</strong>
                     <span>{query.trim() ? 'Ningún elemento coincide con la búsqueda.' : emptyMessage}</span>
                   </div>
@@ -179,7 +180,13 @@ export function OperationalMatrix({ processColumns, components, emptyMessage }: 
                       <Fragment key={process.code}>
                         <td className="matrix-field">{component.quantity}</td>
                         <td className="matrix-field matrix-field--real">
-                          {cell.completed_quantity === null ? '—' : cell.completed_quantity}
+                          {cell.progress_id && onExecute ? (
+                            <button type="button" className="execution-cell"
+                              aria-label={`Ver ejecución de ${component.code}: ${process.name}`}
+                              onClick={() => { setFocusMode(false); onExecute(cell.progress_id!) }}>
+                              {cell.completed_quantity === null ? '—' : cell.completed_quantity}
+                            </button>
+                          ) : (cell.completed_quantity === null ? '—' : cell.completed_quantity)}
                         </td>
                         <td className={`matrix-field matrix-field--pct ${progressState(cell.progress)}`}>
                           {cell.progress === null ? '—' : `${cell.progress.toFixed(1)}%`}

@@ -1,5 +1,18 @@
 # Production OT React Parity Audit
 
+> **SUPERSEDED — historical record only.** Written when a legacy Jinja OT
+> editor at `/produccion/<id>` still existed alongside the new React read view.
+> That Jinja workspace no longer exists (`backend/templates/` was removed in
+> the React-only cutover); `/production/orders/:id` is now the only OT
+> workspace UI. The underlying legacy JSON mutation endpoints this audit lists
+> (`/api/produccion/...`) are still registered in the backend (verified
+> `backend/controllers/produccion_controller.py`), but nothing in the current
+> frontend calls them — see gap P0-01/P1-01..04 in
+> [`docs/architecture/TSM_CORE_IMPLEMENTATION_GAPS.md`](architecture/TSM_CORE_IMPLEMENTATION_GAPS.md).
+> This audit's parity-gate table is still useful evidence of exactly which
+> capabilities have no current UI at all. Current architecture doc:
+> [`docs/architecture/PRODUCTION_EXECUTION_ARCHITECTURE.md`](architecture/PRODUCTION_EXECUTION_ARCHITECTURE.md).
+
 ## Decision
 
 **NO-GO for final cutover; read parity is now PARTIAL.** The per-OT Production

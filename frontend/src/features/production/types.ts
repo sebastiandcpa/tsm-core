@@ -81,6 +81,7 @@ export interface ProductionTrackingData {
 }
 
 export interface ProductionOrderProcessCell {
+  progress_id?: number | null
   code: string
   name: string
   order: number

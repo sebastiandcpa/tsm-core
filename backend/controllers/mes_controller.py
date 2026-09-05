@@ -179,7 +179,7 @@ def _dashboard_catalog_summary():
     return {'active_orders': len(active), 'delayed_orders': len(delayed)}
 
 def _dashboard_operations_payload(dashboard):
-    return {'kpis': {'physical_progress': dashboard['kpis']['physical_progress'], 'advanced_weight_kg': dashboard['kpis']['advanced_weight_kg'], 'pending_galvanizing_kg': dashboard['kpis']['pending_galvanizing_kg'], 'dispatched_kg': dashboard['kpis']['dispatched_kg']}, 'orders': [{key: row[key] for key in ('id', 'ot', 'cliente', 'description', 'state', 'packing_lists', 'progress', 'advanced_kg', 'weight_kg')} for row in dashboard['orders']], 'processes': [{'id': row['id'], 'ot': row['ot'], 'cliente': row['cliente'], 'progress': row['progress'], 'processes': row['processes']} for row in dashboard['processes']], 'supplies': [dict(row) for row in dashboard['supplies']], 'alerts': dashboard['alerts']}
+    return {'kpis': {'physical_progress': dashboard['kpis']['physical_progress'], 'total_weight_kg': dashboard['kpis']['total_weight_kg'], 'advanced_weight_kg': dashboard['kpis']['advanced_weight_kg'], 'pending_galvanizing_kg': dashboard['kpis']['pending_galvanizing_kg'], 'dispatched_kg': dashboard['kpis']['dispatched_kg']}, 'orders': [{key: row[key] for key in ('id', 'ot', 'cliente', 'description', 'state', 'packing_lists', 'progress', 'advanced_kg', 'weight_kg')} for row in dashboard['orders']], 'processes': [{'id': row['id'], 'ot': row['ot'], 'cliente': row['cliente'], 'progress': row['progress'], 'processes': row['processes']} for row in dashboard['processes']], 'supplies': [dict(row) for row in dashboard['supplies']], 'alerts': dashboard['alerts']}
 
 def _cached_dashboard_value(key, builder):
     'Evita repetir las consultas pesadas para cada usuario del panel.'

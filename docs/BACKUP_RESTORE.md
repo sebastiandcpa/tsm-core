@@ -42,3 +42,26 @@ Si una migración falla, detenga nuevos despliegues, conserve los logs y restaur
 en una base nueva. Cambie `DATABASE_URL` y `MIGRATIONS_DATABASE_URL` solo después
 de verificar la copia. No
 sobrescriba la base fallida hasta entender la causa.
+
+## Responsabilidad y objetivos (agregado para preparación de producción Azure)
+
+> Status: TBD — ninguno de los valores de esta sección está decidido; se deja
+> documentado el hueco en vez de inventar un número.
+
+- **Responsable del backup:** TBD — el proveedor de PostgreSQL elegido
+  (ver [`operations/AZURE_CONTAINER_APPS.md`](operations/AZURE_CONTAINER_APPS.md)
+  "What stays external") puede ofrecer backups automáticos gestionados; si
+  se mantiene un proveedor externo (p. ej. Neon), confirmar su política real
+  de backup antes de asumir que este documento es la única capa de
+  protección. Si se migra a Azure Database for PostgreSQL, el dueño del
+  producto debe asignar explícitamente quién ejecuta/verifica los backups.
+- **Prueba de restauración:** el procedimiento de arriba está documentado
+  pero **no se ha ejecutado en este ciclo de trabajo** contra una base real
+  — requiere que exista primero un proveedor de base de datos de producción.
+  Ver [`operations/CLOUD_READINESS_GAPS.md`](operations/CLOUD_READINESS_GAPS.md) (P1).
+- **Retención:** TBD — decisión del dueño del producto, dependiente del
+  proveedor elegido.
+- **RPO (Recovery Point Objective) / RTO (Recovery Time Objective):** TBD —
+  no hay evidencia en este repositorio de un objetivo acordado. No inventar
+  un número aquí; documentarlo explícitamente en cuanto el dueño del
+  producto lo defina.

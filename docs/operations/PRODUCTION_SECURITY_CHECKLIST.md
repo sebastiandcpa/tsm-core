@@ -1,0 +1,60 @@
+# TSM Core — Production Security Checklist
+
+> Status: CURRENT · Last verified against source: 2026-09-04, as part of the
+> Azure production-readiness mission (PROD-READY-MASTER).
+> Full technical detail and evidence: [`../architecture/SECURITY_AND_RBAC.md`](../architecture/SECURITY_AND_RBAC.md)
+> (the permission authority — this document is the deployment-facing
+> checklist form of it, not a re-audit).
+>
+> **READY** = verified in code today, no action needed before deployment.
+> **REQUIRES CONFIG** = the mechanism exists; a deployment-time value must be
+> set correctly. **DEFERRED** = a real, known gap, explicitly not fixed as
+> part of this mission (scope discipline — see rationale per item).
+
+## READY
+
+| Item | Evidence |
+|---|---|
+| Password hashing | Werkzeug `generate_password_hash`/`check_password_hash` used consistently for login, creation, reset, self-service change |
+| Session cookie flags | `HttpOnly=True`, `SameSite=Lax` set unconditionally; `Secure` is env-driven (see REQUIRES CONFIG) |
+| CSRF protection | `CSRFProtect(app)` global; `/api/v1` is deliberately exempt (SPA same-origin fetch, relies on `SameSite=Lax` + session cookie); the 5 legacy blueprints remain CSRF-protected |
+| Anti-IDOR pattern | Every `/api/v1/<id>` route re-derives permission from the current session, never from a client-supplied scope; verified across orders/production/warehouse routes |
+| RBAC enforcement split (frontend vs. backend) | `test_security.py::test_only_admin_can_open_user_management` proves the SPA shell renders for non-admins while the underlying `/api/v1` call still 403s — the frontend gate is cosmetic by design, the backend gate is real |
+| Structured logging never exposes secrets | `_classify_database_error()` returns a fixed safe reason code, never the raw exception/connection string; verified by `test_database_error_classification_does_not_expose_details` |
+| No destructive startup behavior | `db.create_all()`/`db.drop_all()` do not appear in `app.py`; verified by `test_secret_key_has_no_source_fallback` (asserts absence in source) |
+| `SECRET_KEY` has no hardcoded fallback | App raises `RuntimeError` if unset; ≥32 chars enforced when `APP_ENV=production` |
+| Security response headers | `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` (camera/mic/geolocation denied) set unconditionally on every response |
+| `Strict-Transport-Security` | Set when `APP_ENV=production` and the request is genuinely HTTPS (via `request.is_secure`, which depends on `ProxyFix`/`TRUST_PROXY_HOPS` correctly reading the ingress's forwarded-proto header) |
+| Report/upload limits | Photo-report endpoint caps image count (BR-RPT-001) and rejects malformed image identifiers; upload size caps are env-configured, enforced application-side before any Google Drive API call |
+| Login rate limiting on the real auth endpoint | **Fixed in this mission** — `POST /api/v1/auth/login` now carries `@limiter.limit(LOGIN_RATE_LIMIT)` (default `5 per minute`, IP-keyed). Previously `LOGIN_RATE_LIMIT` was defined in `.env.example`/`.env.container.example` but never referenced by any route — see [`../architecture/BACKEND_ARCHITECTURE.md`](../architecture/BACKEND_ARCHITECTURE.md) for where this fits. Regression test: `backend/tests/test_mvp_hardening.py::test_api_login_is_rate_limited`. |
+| `/assets/*` never falls back to the SPA shell | Fixed in a prior session on this branch (`backend/app.py`'s `react_assets` route uses `send_from_directory`, matched by Werkzeug before the catch-all). Regression tests: `test_missing_asset_returns_404_not_the_spa_shell`, `test_real_built_asset_is_served_with_correct_type`. |
+
+## REQUIRES CONFIG (mechanism exists, deployment must set the value)
+
+| Item | Required value | Where |
+|---|---|---|
+| `SECRET_KEY` | Random, ≥32 chars, unique per environment | Platform secret |
+| `SESSION_COOKIE_SECURE` | `True` | Env var — `.env.container.example` already defaults this to `True` |
+| `WTF_CSRF_SSL_STRICT` | `True` | Env var — same file, already `True` |
+| `TRUST_PROXY_HOPS` | `1` behind exactly one reverse proxy (Azure Container Apps ingress) | Env var — verify against the actual ingress topology at deploy time; a wrong value either trusts a spoofable header or fails to see the real client |
+| `DATABASE_URL` / `MIGRATIONS_DATABASE_URL` | Real credentials, `sslmode=require` | Platform secret, never committed |
+| `CHECK_DATABASE_ON_STARTUP` | `True` recommended | Fails the container fast on bad DB config instead of serving traffic that will 503 |
+| `RATELIMIT_STORAGE_URI` | `memory://` only while **exactly one replica** runs | See [`AZURE_CONTAINER_APPS.md`](AZURE_CONTAINER_APPS.md) — this is the hard constraint blocking horizontal scaling until a shared store (Redis) is wired up |
+| Google Drive credentials | Only if photo/document features are used | Platform secret |
+
+## DEFERRED (real gaps, not fixed in this mission — scope discipline)
+
+| Item | Risk | Why deferred |
+|---|---|---|
+| No `Content-Security-Policy` header | Reduces defense-in-depth against injected script content if a stored-XSS vector is ever found elsewhere | Not present today; adding one requires enumerating every legitimate script/style/image source used by the SPA to avoid breaking it — a deliberate follow-up task, not a one-line safe fix |
+| Legacy `403` responses are HTML, not JSON | A JSON client calling a legacy blueprint route (not `/api/v1`) that returns 403 gets an HTML body it can't parse | Already tracked as a real gap in [`../architecture/BACKEND_ARCHITECTURE.md`](../architecture/BACKEND_ARCHITECTURE.md) and [`../architecture/TSM_CORE_IMPLEMENTATION_GAPS.md`](../architecture/TSM_CORE_IMPLEMENTATION_GAPS.md); fixing it touches every legacy blueprint's error path, out of scope for a hardening pass |
+| `ot.view` is a blanket grant, not scoped per-OT | Any user holding `ot.view` can view any OT by ID — matches current product intent (Operating Model §20.2 names per-OT scoping as aspirational), not an oversight, but worth knowing | Product decision, not a code defect — see [`../product/PRODUCT_DECISIONS_TBD.md`](../product/PRODUCT_DECISIONS_TBD.md) |
+| No `ALLOWED_HOSTS`-style Host-header allowlist | Flask/Werkzeug do not validate the `Host` header by default; a request with a forged `Host` could affect any host-header-derived behavior (none currently observed in this codebase beyond cosmetic use) | Azure Container Apps' own ingress is expected to be the actual edge here; revisit only if a concrete host-header-dependent behavior is added later |
+| Pre-existing legacy-route test debt (20 failing tests, see final report TEST RESULTS) | None of these are `/api/v1` or security-relevant — they test removed Jinja page contracts (`/catalogo-ot`, `/seguimiento/*`, `/produccion/*`, `/admin/*` GET/POST forms) | Explicitly out of scope: CLAUDE.md assigns test-debt repair to a separate, later mission ("B. Repair/migrate legacy tests") and forbids restoring Jinja to satisfy them |
+
+## Verdict inputs
+
+Nothing in DEFERRED blocks a first deployment to a temporary Azure hostname
+with no public custom domain and a single replica — see the final report's
+AZURE TEMP-HOST READY? line. The `RATELIMIT_STORAGE_URI` constraint blocks
+scaling past one replica, not the first deployment itself.

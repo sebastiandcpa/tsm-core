@@ -1,6 +1,52 @@
 from models.catalogo_ot import CatalogoOT
 
 
+def test_auth_context_matches_effective_catalog_permissions(app, client, login, ids):
+    from db_config import db
+    from models.usuario import Usuario, RolSistema
+    from utils.production_schema import ensure_production_storage_schema
+    from utils.rbac_catalog import PERMISSION_SEED
+    with app.app_context():
+        ensure_production_storage_schema()
+        user = db.session.get(Usuario, ids['users']['editor'])
+        user.roles.append(RolSistema.query.filter_by(clave='almacen').one())
+        db.session.commit()
+        expected = {key for key, _ in PERMISSION_SEED if user.has_permission(key)}
+    login('editor')
+    session_permissions = set(client.get('/api/v1/auth/me').get_json()['data']['user']['permissions'])
+    assert session_permissions == expected
+    assert {'production.personnel.assign', 'production.incident.create',
+            'warehouse.movements.create', 'reports.generate'} <= session_permissions
+    client.post('/api/v1/auth/logout')
+    authenticated = client.post('/api/v1/auth/login', json={'username': 'editor', 'password': 'valid-password'})
+    assert set(authenticated.get_json()['data']['user']['permissions']) == expected
+
+
+def test_normalized_roles_do_not_inherit_removed_legacy_privileges(app, ids):
+    from db_config import db
+    from models.usuario import Usuario, RolSistema
+    from utils.production_schema import ensure_production_storage_schema
+    with app.app_context():
+        ensure_production_storage_schema()
+        user = db.session.get(Usuario, ids['users']['admin'])
+        plant_role = RolSistema.query.filter_by(clave='produccion_planta').one()
+        user.roles = [plant_role]
+        db.session.commit()
+        assert user.rol == 'admin'  # A stale compatibility string must not re-grant access.
+        assert not user.has_permission('users.manage')
+        assert not user.has_role('admin', 'administrador_sistema')
+        assert user.has_permission('production.view')
+        from utils.production_schema import reset_production_schema_state
+        reset_production_schema_state()
+        ensure_production_storage_schema()
+        db.session.expire_all()
+        assert user.role_keys == {'produccion_planta'}
+        assert not user.has_permission('users.manage')
+        plant_role.activo = False
+        db.session.flush()
+        assert not user.has_permission('production.view')
+
+
 def test_auth_context_is_safe_when_unauthenticated(client):
     response = client.get('/api/v1/auth/me')
 

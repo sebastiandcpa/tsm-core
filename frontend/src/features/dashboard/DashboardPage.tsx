@@ -82,14 +82,15 @@ function DashboardSkeleton() {
         <SkeletonBlock style={{ width: 170, height: 13 }} />
       </header>
 
-      <div className="dashboard-command-group">
-        <section className="summary-strip dashboard-command">
-          <div><SkeletonBlock style={{ width: '50%', height: 9 }} /><SkeletonBlock style={{ width: '35%', height: 22, marginTop: 6 }} /></div>
-          <div><SkeletonBlock style={{ width: '60%', height: 9 }} /><SkeletonBlock style={{ width: '40%', height: 22, marginTop: 6 }} /></div>
-          <div><SkeletonBlock style={{ width: '55%', height: 9 }} /><SkeletonBlock style={{ width: '30%', height: 22, marginTop: 6 }} /></div>
-        </section>
-        <SkeletonBlock style={{ width: '46%', height: 11 }} />
-      </div>
+      <section className="kpi-band" aria-hidden="true">
+        {Array.from({ length: 6 }).map((_, index) => (
+          <div className="kpi" key={index}>
+            <SkeletonBlock style={{ width: 92, height: 9 }} />
+            <SkeletonBlock style={{ width: 46, height: 20 }} />
+            <SkeletonBlock style={{ width: 108, height: 9 }} />
+          </div>
+        ))}
+      </section>
 
       <div className="dashboard-main">
         <section className="workspace-panel dashboard-orders">
@@ -178,15 +179,23 @@ export function DashboardPage() {
   // "Requerimientos pendientes" alerts.
   const blockedOrders = orders.filter((order) => order.packing_lists === 0).length
   const blockedAll = orders.length > 0 && blockedOrders === orders.length
+  const readyOrders = orders.length - blockedOrders
   const pendingSupplyItems = supplies.reduce((sum, supply) => sum + supply.pending, 0)
+  const otsWithPendingSupply = supplies.filter((supply) => supply.pending > 0).length
+  const pendingWeightKg = Math.max(kpis.total_weight_kg - kpis.advanced_weight_kg, 0)
   const truncated = summary.active_orders > orders.length
 
   const readinessTone = blockedOrders === 0 ? 'is-clear' : 'is-blocking'
   const readinessCopy = blockedOrders === 0
-    ? 'Todas listas para fabricar'
+    ? `${readyOrders} listas para fabricar`
     : blockedAll
       ? 'Bloquea el inicio de fabricación'
-      : 'Bloquea el avance de estas OT'
+      : `Bloquea el avance · ${readyOrders} listas`
+
+  const supplyTone = pendingSupplyItems === 0 ? 'is-clear' : 'is-blocking'
+  const supplyCopy = pendingSupplyItems === 0
+    ? 'Todo disponible'
+    : `${otsWithPendingSupply} OT con pendientes`
 
   const delayedTone = summary.delayed_orders > 0 ? 'is-danger' : 'is-clear'
   const delayedCopy = summary.delayed_orders > 0 ? 'Requiere replanificación' : 'Al día'
@@ -195,41 +204,47 @@ export function DashboardPage() {
     <section className="page dashboard-page" aria-labelledby="dashboard-title">
       <span className="sr-only" role="status" aria-live="polite">{announcement}</span>
 
-      <header className="page-header">
-        <div>
-          <h1 className="page-title" id="dashboard-title">Dashboard operacional</h1>
-          <p className="page-subtitle">Supervisión de OT activas, listas de empaque y abastecimiento.</p>
-        </div>
-        <span className="page-header__note" title="El panel se actualiza cada 15 segundos">
+      <div className="page-bar">
+        <p className="page-bar__context" id="dashboard-title">Supervisión de OT activas, listas de empaque y abastecimiento.</p>
+        <span className="page-bar__hint" title="El panel se actualiza cada 15 segundos">
           <Icon name="refresh" /> Actualización automática
         </span>
-      </header>
-
-      <div className="dashboard-command-group">
-        <section className="summary-strip dashboard-command" aria-label="Estado operativo">
-          <div className="summary-cell--dark dashboard-command__scale">
-            <span>OT activas</span>
-            <strong>{summary.active_orders}</strong>
-            <small>en producción ahora</small>
-          </div>
-          <div className={`dashboard-command__exception ${readinessTone}`}>
-            <span>Sin Packing List</span>
-            <strong>{blockedOrders}<small>/{orders.length}</small></strong>
-            <em>{readinessCopy}</em>
-          </div>
-          <div className={`dashboard-command__exception ${delayedTone}`}>
-            <span>Fuera de fecha</span>
-            <strong>{summary.delayed_orders}</strong>
-            <em>{delayedCopy}</em>
-          </div>
-        </section>
-
-        <dl className="dashboard-meta-line" aria-label="Indicadores complementarios">
-          <div><dt>Avance físico</dt><dd>{kpis.physical_progress.toFixed(1)}%</dd></div>
-          <div><dt>Pendiente galvanizado</dt><dd>{number.format(kpis.pending_galvanizing_kg)} kg</dd></div>
-          <div><dt>Abastecimiento pendiente</dt><dd className={pendingSupplyItems > 0 ? 'is-warning' : ''}>{number.format(pendingSupplyItems)} ítems</dd></div>
-        </dl>
       </div>
+
+      {/* One KPI band: the four exception counters and the four weight
+          figures read as one instrument, not as eight cards. */}
+      <section className="kpi-band" aria-label="Estado operativo">
+        <div className="kpi kpi--scale">
+          <span>OT activas</span>
+          <strong>{summary.active_orders}</strong>
+          <em>en producción ahora</em>
+        </div>
+        <div className={`kpi ${readinessTone}`}>
+          <span>Sin Packing List</span>
+          <strong>{blockedOrders}<i>/{orders.length}</i></strong>
+          <em>{readinessCopy}</em>
+        </div>
+        <div className={`kpi ${supplyTone}`}>
+          <span>Abastecimiento pendiente</span>
+          <strong>{number.format(pendingSupplyItems)}<i>ítems</i></strong>
+          <em>{supplyCopy}</em>
+        </div>
+        <div className={`kpi ${delayedTone}`}>
+          <span>Fuera de fecha</span>
+          <strong>{summary.delayed_orders}</strong>
+          <em>{delayedCopy}</em>
+        </div>
+        <div className="kpi kpi--split">
+          <span>Avance físico</span>
+          <strong>{kpis.physical_progress.toFixed(1)}<i>%</i></strong>
+          <em>{number.format(kpis.advanced_weight_kg)} de {number.format(kpis.advanced_weight_kg + pendingWeightKg)} kg</em>
+        </div>
+        <div className="kpi kpi--split">
+          <span>Despachado</span>
+          <strong>{number.format(kpis.dispatched_kg)}<i>kg</i></strong>
+          <em>Pend. galvanizado {number.format(kpis.pending_galvanizing_kg)} kg</em>
+        </div>
+      </section>
 
       <div className="dashboard-main">
         <section className="workspace-panel dashboard-orders" aria-label="Producción por OT">

@@ -313,6 +313,13 @@ def _seed_identity_catalog(connection):
     }
     users = connection.execute(text('SELECT id, rol FROM usuarios')).all()
     for user_id, legacy_role in users:
+        # Backfill only unmapped legacy accounts. A later startup must not
+        # restore roles that an administrator deliberately removed.
+        if connection.execute(
+            text('SELECT 1 FROM usuario_roles WHERE usuario_id = :usuario_id LIMIT 1'),
+            {'usuario_id': user_id},
+        ).scalar():
+            continue
         for role_key in legacy_mapping.get(legacy_role, ()):
             role_id = role_ids[role_key]
             exists = connection.execute(

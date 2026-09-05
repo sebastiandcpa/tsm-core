@@ -1,4 +1,3 @@
-import re
 from pathlib import Path
 
 import pytest
@@ -35,6 +34,33 @@ def test_readiness_alias_checks_database(client):
     assert response.get_json() == {'status': 'ok', 'database': 'available'}
 
 
+def test_missing_asset_returns_404_not_the_spa_shell(client):
+    """Regression guard: /assets/* must never fall through to index.html."""
+    response = client.get('/assets/does-not-exist.js')
+
+    assert response.status_code == 404
+
+
+def test_real_built_asset_is_served_with_correct_type(client):
+    from app import _REACT_ASSETS
+
+    if not _REACT_ASSETS.is_dir():
+        pytest.skip('frontend/dist/assets is not built in this environment')
+
+    asset_files = [entry for entry in _REACT_ASSETS.iterdir() if entry.is_file()]
+    if not asset_files:
+        pytest.skip('frontend/dist/assets is empty in this environment')
+
+    sample = next((entry for entry in asset_files if entry.suffix == '.js'), asset_files[0])
+    response = client.get(f'/assets/{sample.name}')
+
+    assert response.status_code == 200
+    if sample.suffix == '.js':
+        assert 'javascript' in response.content_type
+    elif sample.suffix == '.css':
+        assert response.content_type.startswith('text/css')
+
+
 def test_https_csrf_keeps_request_logging_and_accepts_same_origin_referrer(
     app,
     client,
@@ -46,17 +72,16 @@ def test_https_csrf_keeps_request_logging_and_accepts_same_origin_referrer(
     previous_strict = app.config['WTF_CSRF_SSL_STRICT']
     app.config.update(WTF_CSRF_ENABLED=True, WTF_CSRF_SSL_STRICT=True)
     try:
-        login('admin')
-        page = client.get(
-            '/seguimiento/ot/2026-TEST',
-            base_url='https://localhost',
-        )
-        token_match = re.search(
-            r'<meta name="csrf-token" content="([^"]+)"',
-            page.get_data(as_text=True),
-        )
-        assert token_match is not None
-        csrf_token = token_match.group(1)
+        login('editor')
+        # Legacy mutations remain CSRF-protected even though Jinja token pages
+        # are retired. Generate a genuine signed token in an isolated context.
+        from flask import session
+        from flask_wtf.csrf import generate_csrf
+        with app.test_request_context(base_url='https://localhost'):
+            csrf_token = generate_csrf()
+            raw_token = session['csrf_token']
+        with client.session_transaction() as client_session:
+            client_session['csrf_token'] = raw_token
 
         rejected = client.put(
             f'/api/seguimiento/{ids["ot"]}/fotos',
@@ -86,13 +111,13 @@ def test_https_csrf_keeps_request_logging_and_accepts_same_origin_referrer(
         assert accepted.status_code == 200
 
         report_request = client.post(
-            '/reporte/generar',
-            data={'csrf_token': csrf_token, 'ot_id': ids['ot']},
-            headers={'Referer': 'https://localhost/reporte/seleccionar/1'},
+            f"/api/v1/production/orders/{ids['ot']}/photo-report",
+            json={'selected_images': []},
+            headers={'Referer': 'https://localhost/production/orders/1'},
             base_url='https://localhost',
         )
         assert report_request.status_code == 400
-        assert 'No se seleccionaron imágenes' in report_request.get_data(as_text=True)
+        assert report_request.get_json()['error']['code'] == 'MISSING_SELECTION'
     finally:
         app.config.update(
             WTF_CSRF_ENABLED=previous_enabled,
@@ -143,22 +168,32 @@ def test_database_error_classification_does_not_expose_details():
 def test_logout_requires_post_and_clears_session(client, login):
     login('viewer')
 
-    assert client.get('/logout').status_code in (404, 405)
-    response = client.post('/logout')
+    assert client.get('/api/v1/auth/logout').status_code in (404, 405)
+    response = client.post('/api/v1/auth/logout')
 
-    assert response.status_code == 302
-    assert client.get('/catalogo-ot').status_code == 302
+    assert response.status_code == 200
+    assert client.get('/api/v1/orders').status_code == 401
+    assert client.get('/api/v1/auth/me').get_json()['data']['authenticated'] is False
 
 
-def test_login_is_rate_limited(client):
+def test_retired_login_post_is_not_a_second_authentication_surface(client):
     responses = [
         client.post('/', data={'username': 'unknown', 'password': 'wrong'})
         for _ in range(6)
     ]
 
-    assert [response.status_code for response in responses[:5]] == [200] * 5
+    assert [response.status_code for response in responses] == [405] * 6
+    assert client.get('/api/v1/auth/me').get_json()['data']['authenticated'] is False
+
+
+def test_api_login_is_rate_limited(client):
+    payload = {'username': 'unknown', 'password': 'wrong'}
+    responses = [client.post('/api/v1/auth/login', json=payload) for _ in range(6)]
+
+    assert [response.status_code for response in responses[:5]] == [401] * 5
     assert responses[5].status_code == 429
     assert 'Retry-After' in responses[5].headers
+    assert responses[5].get_json()['success'] is False
 
 
 def test_ot_payload_is_fully_validated(client, login):

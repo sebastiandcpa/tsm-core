@@ -368,15 +368,18 @@ _REACT_DIST = REPO_ROOT / 'frontend' / 'dist'
 _REACT_INDEX = _REACT_DIST / 'index.html'
 _REACT_ASSETS = _REACT_DIST / 'assets'
 
-# Serve the hashed Vite build output (frontend/dist/assets/*) under /assets/.
-# This WSGI layer runs before Flask's URL dispatch, so a real asset file is
-# always resolved here first and never reaches the SPA catch-all route below.
-if _REACT_ASSETS.is_dir():
-    app.wsgi_app = WhiteNoise(
-        app.wsgi_app,
-        root=str(_REACT_ASSETS),
-        prefix='assets/',
-    )
+# Serve the hashed Vite build output (frontend/dist/assets/*) under /assets/
+# with a dedicated Flask route rather than a WhiteNoise WSGI mount.
+# WhiteNoise indexes its root directory once, at process startup: if
+# `npm run build` runs again while this process keeps running (or ran before
+# the first build existed), it silently keeps serving a stale file listing —
+# real assets 404 even though they exist on disk. `send_from_directory`
+# below re-reads the filesystem on every request, so a rebuild is visible
+# immediately with no restart required for asset serving specifically.
+@app.get('/assets/<path:filename>')
+def react_assets(filename):
+    from flask import send_from_directory
+    return send_from_directory(str(_REACT_ASSETS), filename)
 
 # Explicit allowlist of React Router client-side routes (see
 # frontend/src/app/router/AppRoutes.tsx). Anything not listed here — most
@@ -387,7 +390,7 @@ _SPA_ROUTE_PATTERN = re.compile(
     r'|dashboard'
     r'|orders(?:/[^/]+)?'
     r'|production(?:/tracking|/orders/[^/]+)?'
-    r'|warehouse'
+    r'|warehouse(?:/orders/[^/]+)?'
     r'|reports'
     r'|profile'
     r'|settings'

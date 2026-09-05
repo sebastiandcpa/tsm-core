@@ -8,6 +8,7 @@ export interface DashboardData {
   operations: {
     kpis: {
       physical_progress: number
+      total_weight_kg: number
       advanced_weight_kg: number
       pending_galvanizing_kg: number
       dispatched_kg: number

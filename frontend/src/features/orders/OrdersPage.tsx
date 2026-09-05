@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { getOrders } from './api'
 import { ApiClientError } from '../../shared/api/client'
@@ -10,25 +10,12 @@ import type { PageMeta } from '../../shared/types'
 
 const PAGE_SIZE = 25
 
-// Canonical OT states (controllers/gestion_ot_controller.ALLOWED_OT_STATES).
-const STATES = ['En Proceso', 'No Empezado', 'Terminado'] as const
-type State = (typeof STATES)[number]
-
-const STATE_TONE: Record<State, string> = {
-  'En Proceso': 'is-active',
-  'No Empezado': 'is-neutral',
-  Terminado: 'is-positive',
-}
-
 const dateFormatter = new Intl.DateTimeFormat('es-PE', {
-  day: '2-digit',
-  month: '2-digit',
-  year: 'numeric',
-  timeZone: 'UTC',
+  day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC',
 })
 
 function displayDate(value: string | null) {
-  return value ? dateFormatter.format(new Date(`${value}T00:00:00Z`)) : 'Sin fecha'
+  return value ? dateFormatter.format(new Date(`${value}T00:00:00Z`)) : '—'
 }
 
 function progressState(value: number) {
@@ -37,74 +24,66 @@ function progressState(value: number) {
   return 'is-zero'
 }
 
-interface ScopeCounts {
-  total: number
-  byState: Record<State, number>
+function ProgressCell({ value }: { value: number }) {
+  const clamped = Math.max(0, Math.min(value ?? 0, 100))
+  return (
+    <div className="table-progress">
+      <strong className={progressState(clamped)}>{clamped.toFixed(1)}%</strong>
+      <i aria-hidden="true"><b className={progressState(clamped)} style={{ width: `${clamped}%` }} /></i>
+    </div>
+  )
+}
+
+function CardProgress({ label, value, tone }: { label: string; value: number; tone: 'production' | 'warehouse' }) {
+  const clamped = Math.max(0, Math.min(value ?? 0, 100))
+  return (
+    <div className={`orders-card__progress is-${tone}`}>
+      <span>{label}</span>
+      <strong>{clamped.toFixed(1)}%</strong>
+      <i aria-hidden="true"><b style={{ width: `${clamped}%` }} /></i>
+    </div>
+  )
 }
 
 export function OrdersPage() {
   const [orders, setOrders] = useState<OrderListItem[]>([])
   const [meta, setMeta] = useState<PageMeta | null>(null)
-  const [counts, setCounts] = useState<ScopeCounts | null>(null)
   const [page, setPage] = useState(1)
   const [searchInput, setSearchInput] = useState('')
   const [search, setSearch] = useState('')
-  const [status, setStatus] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
+  const [view, setView] = useState<'cards' | 'table'>('cards')
 
   useEffect(() => {
     const controller = new AbortController()
     setLoading(true)
     setError(null)
-    getOrders({ page, pageSize: PAGE_SIZE, search, status }, controller.signal)
+    getOrders({ page, pageSize: PAGE_SIZE, search }, controller.signal)
       .then((response) => {
         setOrders(response.data)
         setMeta(response.meta)
       })
       .catch((reason: unknown) => {
         if (reason instanceof DOMException && reason.name === 'AbortError') return
-        setError(reason instanceof ApiClientError ? reason.message : 'Ocurrió un error inesperado al cargar las órdenes.')
+        setError(reason instanceof ApiClientError
+          ? reason.message
+          : 'Ocurrió un error inesperado al cargar las órdenes.')
       })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoading(false)
-      })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false) })
     return () => controller.abort()
-  }, [page, search, status, reloadKey])
+  }, [page, search, reloadKey])
 
-  // Real per-state counts for the active search scope. The catalog endpoint
-  // exposes no facets, so each count is the `meta.total` of the same endpoint
-  // filtered by state (page_size 1 — the rows are discarded).
-  useEffect(() => {
-    const controller = new AbortController()
-    setCounts(null)
-    Promise.all([
-      getOrders({ page: 1, pageSize: 1, search }, controller.signal),
-      ...STATES.map((state) => getOrders({ page: 1, pageSize: 1, search, status: state }, controller.signal)),
-    ])
-      .then(([all, ...byState]) => {
-        setCounts({
-          total: all.meta.total,
-          byState: STATES.reduce((acc, state, index) => {
-            acc[state] = byState[index].meta.total
-            return acc
-          }, {} as Record<State, number>),
-        })
-      })
-      .catch(() => { /* counts are supplementary: the table stays authoritative */ })
-    return () => controller.abort()
-  }, [search, reloadKey])
+  const recentOrders = useMemo(
+    () => [...orders].sort((left, right) => right.id - left.id),
+    [orders],
+  )
 
   function submitSearch(event: FormEvent) {
     event.preventDefault()
     setPage(1)
     setSearch(searchInput.trim())
-  }
-
-  function handleTabChange(newStatus: string) {
-    setStatus(newStatus)
-    setPage(1)
   }
 
   function clearSearch() {
@@ -117,53 +96,14 @@ export function OrdersPage() {
     <div className="page orders-page">
       <header className="page-header">
         <div>
-          <h1 className="page-title" id="orders-title">Órdenes de trabajo</h1>
-          <p className="page-subtitle">Catálogo centralizado de OTs</p>
+          <h1 className="page-title">Órdenes de trabajo</h1>
+          <p className="page-subtitle">Fabricación y abastecimiento de cada OT, de la más reciente a la más antigua</p>
         </div>
-        <span className="page-header__note">
-          {search ? `Búsqueda: "${search}"` : 'Catálogo completo'}
-        </span>
+        <span className="page-header__note"><Icon name="orders" /> {meta ? `${meta.total} órdenes` : 'Cargando catálogo'}</span>
       </header>
 
-      <section className="orders-readout" aria-label="Resumen operativo del catálogo">
-        <div className="orders-readout__item orders-readout__item--primary">
-          <span>Total órdenes</span>
-          <strong>{counts ? counts.total : '—'}</strong>
-        </div>
-        {STATES.map((state) => (
-          <div key={state} className="orders-readout__item">
-            <span>{state}</span>
-            <strong className={STATE_TONE[state]}>{counts ? counts.byState[state] : '—'}</strong>
-          </div>
-        ))}
-      </section>
-
-      <section className="workspace-panel orders-panel" aria-label="Listado de órdenes de trabajo">
-        <div className="workspace-toolbar">
-          <div className="toolbar-tabs" role="tablist" aria-label="Filtro por estado">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={!status}
-              className={`toolbar-tab ${!status ? 'is-active' : ''}`}
-              onClick={() => handleTabChange('')}
-            >
-              Todas {counts && <b>{counts.total}</b>}
-            </button>
-            {STATES.map((state) => (
-              <button
-                key={state}
-                type="button"
-                role="tab"
-                aria-selected={status === state}
-                className={`toolbar-tab ${status === state ? 'is-active' : ''}`}
-                onClick={() => handleTabChange(state)}
-              >
-                {state} {counts && <b>{counts.byState[state]}</b>}
-              </button>
-            ))}
-          </div>
-
+      <section className="workspace-panel orders-panel" aria-label="Órdenes de trabajo">
+        <div className="workspace-toolbar orders-toolbar">
           <form className="toolbar-group orders-search-form" onSubmit={submitSearch} role="search">
             <label className="toolbar-search">
               <Icon name="search" />
@@ -176,113 +116,80 @@ export function OrdersPage() {
                 aria-label="Buscar órdenes de trabajo"
               />
               {searchInput && (
-                <button
-                  type="button"
-                  className="orders-search__clear"
-                  onClick={clearSearch}
-                  aria-label="Limpiar búsqueda"
-                  title="Limpiar búsqueda"
-                >
+                <button type="button" className="orders-search__clear" onClick={clearSearch} aria-label="Limpiar búsqueda" title="Limpiar búsqueda">
                   <Icon name="close" />
                 </button>
               )}
             </label>
-            <button className="button button--primary orders-search__submit" type="submit">Buscar</button>
+            <button className="btn btn--primary" type="submit">Buscar</button>
           </form>
+
+          <div className="orders-view-toggle" role="group" aria-label="Cambiar vista">
+            <button type="button" className={view === 'cards' ? 'is-active' : ''} aria-pressed={view === 'cards'} onClick={() => setView('cards')}><Icon name="dashboard" /> Tarjetas</button>
+            <button type="button" className={view === 'table' ? 'is-active' : ''} aria-pressed={view === 'table'} onClick={() => setView('table')}><Icon name="menu" /> Lista</button>
+          </div>
         </div>
 
-        {loading && (
-          <div className="orders-table-placeholder">
-            <SkeletonTable rows={10} />
-          </div>
-        )}
+        {loading && <div className="table-placeholder"><SkeletonTable rows={10} /></div>}
 
-        {!loading && error && (
-          <ErrorState message={error} retry={() => setReloadKey((key) => key + 1)} />
-        )}
+        {!loading && error && <ErrorState message={error} retry={() => setReloadKey((key) => key + 1)} />}
 
-        {!loading && !error && orders.length === 0 && (
+        {!loading && !error && recentOrders.length === 0 && (
           <EmptyState
             title="No hay órdenes para mostrar"
-            message={search || status
-              ? 'Ninguna orden coincide con los filtros actuales.'
-              : 'No se encontraron órdenes registradas en el catálogo.'}
+            message={search ? 'Ninguna orden coincide con la búsqueda.' : 'No se encontraron órdenes registradas en el catálogo.'}
           />
         )}
 
-        {!loading && !error && orders.length > 0 && (
+        {!loading && !error && recentOrders.length > 0 && view === 'cards' && (
+          <div className="orders-grid" aria-label="Órdenes ordenadas por antigüedad">
+            {recentOrders.map((order) => (
+              <Link className="orders-card" to={`/orders/${order.id}`} key={order.id}>
+                <div className="orders-card__top">
+                  <strong>{order.number}</strong>
+                  <StatusBadge status={order.status} />
+                </div>
+                <b>{order.client || 'Sin cliente'}</b>
+                <p>{order.description || 'Sin descripción registrada'}</p>
+                <div className="orders-card__bars">
+                  <CardProgress label="Fabricación" value={order.progress.production} tone="production" />
+                  <CardProgress label="Abastecimiento" value={order.progress.warehouse} tone="warehouse" />
+                </div>
+                <div className="orders-card__foot">
+                  <span>Inicio {displayDate(order.dates.start)}</span>
+                  <span>Término {displayDate(order.dates.end)}</span>
+                </div>
+              </Link>
+            ))}
+          </div>
+        )}
+
+        {!loading && !error && recentOrders.length > 0 && view === 'table' && (
           <div className="data-table-scroll">
             <table className="data-table orders-table">
-              <thead>
-                <tr>
-                  <th className="orders-col-ot" scope="col">OT</th>
-                  <th className="orders-col-client" scope="col">Cliente</th>
-                  <th className="orders-col-desc" scope="col">Descripción</th>
-                  <th className="orders-col-dates" scope="col">Inicio / Término</th>
-                  <th className="orders-col-progress" scope="col">Avance producción</th>
-                  <th className="orders-col-status" scope="col">Estado</th>
+              <thead><tr><th className="col-ot" scope="col">OT</th><th className="orders-col-client" scope="col">Cliente</th><th className="orders-col-desc" scope="col">Descripción</th><th className="col-date" scope="col">Inicio</th><th className="col-date" scope="col">Término</th><th className="col-progress" scope="col">Fabricación</th><th className="col-progress" scope="col">Abastecimiento</th><th className="col-status" scope="col">Estado</th></tr></thead>
+              <tbody>{recentOrders.map((order) => (
+                <tr key={order.id}>
+                  <th scope="row" className="col-ot"><Link to={`/orders/${order.id}`} title={`Abrir OT ${order.number}`}>{order.number}<Icon name="chevron" /></Link></th>
+                  <td className="orders-col-client" title={order.client || undefined}>{order.client || '—'}</td>
+                  <td className="orders-col-desc" title={order.description || undefined}>{order.description || '—'}</td>
+                  <td className="col-date">{displayDate(order.dates.start)}</td>
+                  <td className="col-date">{displayDate(order.dates.end)}</td>
+                  <td className="col-progress"><ProgressCell value={order.progress.production} /></td>
+                  <td className="col-progress"><ProgressCell value={order.progress.warehouse} /></td>
+                  <td className="col-status"><StatusBadge status={order.status} /></td>
                 </tr>
-              </thead>
-              <tbody>
-                {orders.map((order) => {
-                  const progress = Math.max(0, Math.min(order.progress?.production ?? 0, 100))
-                  return (
-                    <tr key={order.id}>
-                      <th scope="row" className="orders-col-ot">
-                        <Link to={`/orders/${order.id}`} title={`Abrir OT ${order.number}`}>
-                          {order.number}
-                          <Icon name="chevron" />
-                        </Link>
-                      </th>
-                      <td className="orders-col-client" title={order.client || undefined}>
-                        {order.client || '—'}
-                      </td>
-                      <td className="orders-col-desc" title={order.description || undefined}>
-                        {order.description || '—'}
-                      </td>
-                      <td className="orders-col-dates">
-                        <span>{displayDate(order.dates.start)}</span>
-                        <span>{displayDate(order.dates.end)}</span>
-                      </td>
-                      <td className="orders-col-progress">
-                        <div className="table-progress">
-                          <strong className={progressState(progress)}>{progress.toFixed(1)}%</strong>
-                          <i aria-hidden="true"><b className={progressState(progress)} style={{ width: `${progress}%` }} /></i>
-                        </div>
-                      </td>
-                      <td className="orders-col-status">
-                        <StatusBadge status={order.status} />
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
+              ))}</tbody>
             </table>
           </div>
         )}
 
         {!loading && !error && meta && meta.total_pages > 1 && (
           <nav className="workspace-pagination" aria-label="Paginación de órdenes">
-            <span>
-              Página <strong>{meta.page}</strong> de <strong>{meta.total_pages}</strong> · {meta.total} órdenes
-            </span>
+            <span>Página <strong>{meta.page}</strong> de <strong>{meta.total_pages}</strong> · {meta.total} órdenes</span>
             <div>
-              <button
-                type="button"
-                className="button button--secondary"
-                disabled={page <= 1}
-                onClick={() => setPage((value) => value - 1)}
-              >
-                Anterior
-              </button>
-              <button
-                type="button"
-                className="button button--secondary"
-                disabled={page >= meta.total_pages}
-                onClick={() => setPage((value) => value + 1)}
-              >
-                Siguiente
-              </button>
+              <button type="button" className="btn btn--default" disabled={page <= 1} onClick={() => setPage((value) => value - 1)}><Icon name="chevron" style={{ transform: 'rotate(180deg)' }} />Anterior</button>
+              <button type="button" className="btn btn--default" disabled={page >= meta.total_pages} onClick={() => setPage((value) => value + 1)}>Siguiente<Icon name="chevron" /></button>
             </div>
           </nav>
         )}

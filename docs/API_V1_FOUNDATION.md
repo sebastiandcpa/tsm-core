@@ -1,5 +1,14 @@
 # API v1 Foundation
 
+> **SUPERSEDED — historical record only.** This document describes the Phase 1
+> read-only `/api/v1` boundary, before Dashboard/Warehouse/Reports/Users/Profile
+> gained real React screens and mutation endpoints (`PUT` supply state,
+> user create/update, password change, photo-report generation). "Mutations...
+> are out of Phase 1" is no longer true for those modules.
+> Current canonical doc: [`docs/architecture/API_ARCHITECTURE.md`](architecture/API_ARCHITECTURE.md)
+> and [`docs/api/API_OVERVIEW.md`](api/API_OVERVIEW.md).
+> The DTO conventions and error envelope described below are still accurate.
+
 ## Objective and boundary
 
 `/api/v1` is the stable HTTP/JSON boundary between the incremental React

@@ -8,19 +8,13 @@ from models.usuario import RolSistema, Usuario
 from utils.production_schema import ensure_production_storage_schema
 
 
-def test_dashboard_and_upcoming_modules_render_for_authenticated_users(client, login):
+def test_dashboard_api_exposes_operational_data_without_fake_modules(client, login):
     login('viewer')
 
-    dashboard = client.get('/mes/dashboard')
+    dashboard = client.get('/api/v1/dashboard')
     assert dashboard.status_code == 200
-    assert b'Dashboard General MES' in dashboard.data
-    assert b'Producci' in dashboard.data
-    assert b'id="app-topbar"' in dashboard.data
-    assert b'id="app-primary-nav"' in dashboard.data
-    assert b'id="dashboard-load-status"' not in dashboard.data
-    assert b'Cargando producci' in dashboard.data
-    assert b'data-refresh-interval="15000"' in dashboard.data
-    assert b'Actualizar dashboard' not in dashboard.data
+    assert dashboard.get_json()['data']['summary']['active_orders'] == 1
+    assert len(dashboard.get_json()['data']['operations']['orders']) == 1
 
     summary = client.get('/api/mes/dashboard/resumen')
     operations = client.get('/api/mes/dashboard/operacion')
@@ -30,8 +24,7 @@ def test_dashboard_and_upcoming_modules_render_for_authenticated_users(client, l
     assert len(operations.get_json()['orders']) == 1
 
     planning = client.get('/mes/modulo/planeamiento')
-    assert planning.status_code == 200
-    assert b'Pr\xc3\xb3ximamente' in planning.data
+    assert planning.status_code == 404  # Retired placeholder is not a working domain.
 
 
 def test_production_progress_endpoint_exposes_canonical_summary(client, login, ids):
@@ -91,15 +84,14 @@ def test_dashboard_excludes_orders_that_have_not_started(
     assert operations['supplies'] == []
 
 
-def test_profile_has_no_active_operational_module_or_decorative_summary(client, login):
+def test_profile_returns_own_identity_without_operational_or_sensitive_data(client, login):
     login('admin')
 
-    response = client.get('/mi-perfil')
+    response = client.get('/api/v1/profile')
 
     assert response.status_code == 200
-    assert b'mes-module-link is-active' not in response.data
-    assert b'profile-card' in response.data
-    assert b'RESUMEN DE CUENTA' not in response.data
+    assert response.get_json()['data']['username'] == 'admin'
+    assert set(response.get_json()['data']) == {'id', 'nombre', 'username', 'roles', 'activo'}
 
 
 def test_runtime_schema_keeps_unregistered_progress_nullable(app):
@@ -173,11 +165,9 @@ def test_warehouse_uses_only_fasteners_and_updates_state(
         supply_id = supply.id
 
     login('editor')
-    catalog = client.get('/mes/almacen')
+    catalog = client.get('/api/v1/warehouse/orders')
     assert catalog.status_code == 200
-    assert b'Cat\xc3\xa1logo de abastecimiento' in catalog.data
-    assert b'Avance producci\xc3\xb3n' in catalog.data
-    assert b'Avance almac\xc3\xa9n' in catalog.data
+    assert len(catalog.get_json()['data']) == 1
 
     production_components = client.get(
         f"/api/produccion/componentes/{ids['packing_list']}"
@@ -189,14 +179,11 @@ def test_warehouse_uses_only_fasteners_and_updates_state(
     assert 'P-TEMP-01' not in production_codes
     assert 'S-CORTE-01' not in production_codes
 
-    page = client.get(f"/mes/almacen?ot={ids['ot']}")
+    page = client.get(f"/api/v1/warehouse/orders/{ids['ot']}/supplies")
     assert page.status_code == 200
-    assert b'P-TEMP-01' in page.data
-    assert b'Pernos de template' in page.data
-    assert b'S-CORTE-01' not in page.data
-    assert b'warehouse-context-bar' in page.data
-    assert b'warehouse-chat-drawer' in page.data
-    assert b'compartido con Producci' in page.data
+    supplies = page.get_json()['data']['supplies']
+    assert [item['code'] for item in supplies] == ['P-TEMP-01']
+    assert supplies[0]['description'] == 'Pernos de template'
 
     message = client.post(
         '/api/mensajes/enviar',
@@ -215,7 +202,7 @@ def test_warehouse_uses_only_fasteners_and_updates_state(
 
     response = client.put(
         f'/api/mes/almacen/componentes/{supply_id}/estado',
-        json={'estado': 'En almacén'},
+        json={'estado': 'En almacén', 'expected_version': supplies[0]['pl_version']},
     )
     assert response.status_code == 200, response.get_json()
     assert response.get_json()['estado'] == 'En almacén'

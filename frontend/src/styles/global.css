@@ -13,593 +13,12 @@
 .surface { background: var(--tsm-surface); border: 1px solid var(--tsm-line-panel); border-radius: var(--tsm-radius-workspace-panel); box-shadow: var(--tsm-shadow-panel); }
 
 /* ===== EYEBROW ===== */
-.eyebrow { color: var(--color-muted) !important; font-size: 10px; font-weight: 650; letter-spacing: .02em; text-transform: uppercase; }
-
-/* ===== APP SHELL =====
-   Merged from styles/app.css (ARCH-F1) preserving the original cascade
-   order: shared foundation first, application shell second. */
-
-/* ===== APP SHELL — CLASSIC TSM CORE ===== */
-.app-shell {
-  min-height: 100vh;
-  display: flex;
-  flex-direction: column;
-  background: var(--tsm-canvas, #f8fafc);
-}
-
-/* ===== TOPBAR — two-band composition restored from the historical MES
-   shell (tsm-mes-piloto templates/base.html + _mes_navigation.html):
-   band 1 is a 76px identity bar (logo, divider, per-page eyebrow/title,
-   account), band 2 is a 52px sticky module-nav strip directly beneath it.
-   Only the visual grammar was ported — routes, session and permissions stay
-   the current React ones. ===== */
-.app-topbar {
-  position: sticky;
-  z-index: 1000;
-  top: 0;
-  height: var(--tsm-topbar-height, 76px);
-  border-top: 3px solid #1557b8;
-  border-bottom: 1px solid #e2e8f0;
-  background: #ffffff;
-  box-shadow: 0 1px 3px rgba(15, 23, 42, .05);
-}
-
-.app-topbar-inner {
-  display: flex;
-  width: 100%;
-  height: calc(var(--tsm-topbar-height, 76px) - 3px);
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  max-width: 1760px;
-  margin: 0 auto;
-  padding: 0 20px;
-  box-sizing: border-box;
-}
-
-.app-topbar-left {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  gap: 16px;
-}
-
-/* Brand — official TSM Core mark + product name.
-   The mark is a cropped, real derivation of the official 1024x1024 lockup
-   (backend/static/images/tsm_core_logo.png): the gear+monogram framed tight,
-   its own small "TSM CORE" caption still intact underneath as texture, saved
-   as tsm_core_mark.png. The crisp "TSM Core" text beside it remains the
-   legible product name at topbar scale. */
-.app-topbar-brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 11px;
-  text-decoration: none;
-  white-space: nowrap;
-}
-
-.app-topbar-brand__mark {
-  width: 44px;
-  height: 44px;
-  flex-shrink: 0;
-  border: 1px solid #e4e9f0;
-  border-radius: 8px;
-  background-color: #ffffff;
-  background-image: url('/static/images/tsm_core_mark.png');
-  background-position: center;
-  background-repeat: no-repeat;
-  background-size: 84%;
-  box-shadow: 0 1px 3px rgba(15, 23, 42, .05);
-  box-sizing: border-box;
-  transition: border-color 120ms ease, box-shadow 120ms ease;
-}
-
-.app-topbar-brand:hover .app-topbar-brand__mark {
-  border-color: #bcd6f7;
-  box-shadow: 0 2px 6px rgba(21, 87, 184, .14);
-}
-
-.app-topbar-brand__name {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 4px;
-  font-size: 16px;
-  letter-spacing: -0.025em;
-}
-
-.app-topbar-brand__name strong {
-  color: #17243a;
-  font-weight: 900;
-}
-
-.app-topbar-brand__name span {
-  color: #1557b8;
-  font-weight: 800;
-}
-
-.app-topbar-brand:hover .app-topbar-brand__name strong {
-  color: #1557b8;
-}
-
-.app-topbar-brand:focus-visible {
-  outline: none;
-  border-radius: 6px;
-  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.25);
-}
-
-/* Divider + per-page context (eyebrow/title) — the historical header's
-   second identity block, sitting to the right of the logo. */
-.app-topbar-divider {
-  width: 2px;
-  height: 36px;
-  flex-shrink: 0;
-  background: #e2e8f0;
-}
-
-.app-topbar-context {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  justify-content: center;
-}
-
-.app-topbar-context__eyebrow {
-  overflow: hidden;
-  color: #94a3b8;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: .14em;
-  text-overflow: ellipsis;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-
-.app-topbar-context__title {
-  margin-top: 2px;
-  overflow: hidden;
-  color: #1e293b;
-  font-size: 15px;
-  font-weight: 700;
-  line-height: 1.2;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* ===== MODULE NAV BAND — sticky directly under the identity bar, plain-text
-   tabs (no icons, no pill background), active tab carried by a 3px underline
-   flush with the band's own bottom rule. Centered like the historical
-   `.mes-module-nav-inner`. Deliberately NOT overflow:auto here (unlike the
-   historical version) — that clips the Producción dropdown popover, since
-   setting one overflow axis to auto forces the other to auto too. Five tabs
-   never need horizontal scroll at any width down to the mobile breakpoint,
-   so nothing is lost by leaving this a plain flex row. ===== */
-.app-nav-bar {
-  position: sticky;
-  z-index: 900;
-  top: var(--tsm-topbar-height, 76px);
-  border-bottom: 1px solid var(--tsm-line, #e2e8f0);
-  background: rgba(255, 255, 255, .97);
-  backdrop-filter: blur(12px);
-  box-shadow: 0 1px 2px rgba(15, 23, 42, .03);
-}
-
-.app-nav-bar-inner {
-  display: flex;
-  width: 100%;
-  max-width: 1760px;
-  height: var(--tsm-nav-band-height, 52px);
-  margin: 0 auto;
-  padding: 0 28px;
-  justify-content: center;
-}
-
-/* Primary Navigation — plain-text tabs spanning the band's full height, the
-   active tab underlined flush with the band's own bottom rule (the
-   historical MES nav read this way: no icons, no pill background, just
-   weight/color/underline carrying the state). */
-.app-primary-nav {
-  display: flex;
-  min-width: 0;
-  height: 100%;
-  align-items: stretch;
-  gap: 4px;
-}
-
-.app-nav-link {
-  position: relative;
-  display: inline-flex;
-  height: 100%;
-  align-items: center;
-  gap: 6px;
-  padding: 0 14px;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  background: transparent;
-  color: #55627a;
-  cursor: pointer;
-  font-size: 13px;
-  font-weight: 700;
-  font-family: inherit;
-  text-decoration: none;
-  white-space: nowrap;
-  transition: color 120ms ease, border-color 120ms ease;
-}
-
-.app-nav-link:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.22);
-}
-
-.app-nav-link:hover {
-  color: #1557b8;
-  border-bottom-color: #bcd6f7;
-}
-
-.app-nav-link.is-active {
-  color: #1557b8;
-  font-weight: 800;
-  border-bottom-color: #1557b8;
-}
-
-.app-nav-chevron {
-  color: #a3aebe;
-}
-
-.app-nav-link:hover .app-nav-chevron,
-.app-nav-link.is-active .app-nav-chevron {
-  color: #1557b8;
-}
-
-/* Dropdown trigger while its menu is open */
-.app-nav-dropdown-btn.is-open {
-  color: #1557b8;
-  border-bottom-color: #bcd6f7;
-}
-
-/* Navigation Dropdown */
-.app-nav-dropdown-wrap {
-  position: relative;
-  display: flex;
-  height: 100%;
-  align-items: center;
-}
-
-.app-nav-dropdown-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.app-nav-dropdown-btn .app-nav-chevron {
-  margin-left: -1px;
-}
-
-.app-nav-chevron {
-  width: 12px;
-  height: 12px;
-  color: #a3aebe;
-  transition: transform 140ms ease;
-}
-
-.app-nav-chevron.is-open {
-  transform: rotate(180deg);
-}
-
-.app-nav-popover {
-  position: absolute;
-  z-index: 1020;
-  top: calc(100% + 8px);
-  left: 0;
-  width: 248px;
-  padding: 8px;
-  border: 1px solid #dce3ec;
-  border-radius: 10px;
-  background: #ffffff;
-  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14);
-  display: grid;
-  gap: 2px;
-}
-
-.app-nav-popover-item {
-  display: grid;
-  min-height: 46px;
-  align-items: center;
-  grid-template-columns: 19px minmax(0, 1fr);
-  gap: 11px;
-  padding: 6px 11px;
-  border-radius: 8px;
-  color: #42536a;
-  text-decoration: none;
-  transition: background 120ms ease, color 120ms ease;
-}
-
-.app-nav-popover-item:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.22);
-}
-
-.app-nav-popover-item svg {
-  width: 17px;
-  height: 17px;
-  color: #8290a2;
-  transition: color 120ms ease;
-}
-
-.app-nav-popover-item:hover svg,
-.app-nav-popover-item.is-active svg {
-  color: #174f9d;
-}
-
-.app-nav-popover-item:hover,
-.app-nav-popover-item.is-active {
-  background: #f0f5fb;
-  color: #174f9d;
-}
-
-.app-nav-popover-item strong {
-  display: block;
-  font-size: 11.5px;
-  font-weight: 800;
-  color: inherit;
-}
-
-.app-nav-popover-item small {
-  display: block;
-  margin-top: 2px;
-  color: #7c899b;
-  font-size: 9.5px;
-  font-weight: 550;
-}
-
-/* User Profile Tool */
-.app-topbar-tools {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  gap: 8px;
-}
-
-.app-user {
-  position: relative;
-}
-
-.app-user-button {
-  display: grid;
-  height: 40px;
-  align-items: center;
-  grid-template-columns: 32px minmax(0, auto) 12px;
-  gap: 9px;
-  padding: 0 9px;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  background: transparent;
-  color: #334155;
-  cursor: pointer;
-  font-family: inherit;
-  transition: background 120ms ease, border-color 120ms ease;
-}
-
-.app-user-button:hover,
-.app-user-button[aria-expanded='true'] {
-  border-color: var(--tsm-line, #e2e8f0);
-  background: #f8fafc;
-}
-
-/* Dark navy avatar — matches the historical account button exactly
-   (bg-[#0f172a]), reused here from what used to be only the dropdown's
-   identity-card avatar. */
-.app-user-avatar {
-  display: grid;
-  width: 32px;
-  height: 32px;
-  place-items: center;
-  flex-shrink: 0;
-  border: 1px solid #1e293b;
-  border-radius: 50%;
-  background: #0f172a;
-  color: #ffffff;
-}
-
-.app-user-avatar svg {
-  width: 16px;
-  height: 16px;
-}
-
-.app-user-copy {
-  display: grid;
-  max-width: 172px;
-  text-align: left;
-}
-
-.app-user-copy strong,
-.app-user-copy small {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.app-user-copy strong {
-  color: #33415a;
-  font-size: 12px;
-  font-weight: 800;
-  line-height: 1.15;
-}
-
-.app-user-copy small {
-  margin-top: 1px;
-  color: #8794a7;
-  font-size: 9.5px;
-  font-weight: 700;
-  line-height: 1.2;
-}
-
-.app-user-chevron {
-  width: 12px;
-  height: 12px;
-  color: #a3aebe;
-  transition: transform 140ms ease;
-}
-
-.app-user-chevron.is-open {
-  transform: rotate(180deg);
-}
-
-.app-user-menu {
-  position: absolute;
-  z-index: 1030;
-  top: calc(100% + 8px);
-  right: 0;
-  width: 268px;
-  padding: 8px;
-  border: 1px solid #dce3ec;
-  border-radius: 10px;
-  background: #ffffff;
-  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14);
-}
-
-/* Identity block: a small centered profile card (avatar over name over
-   role), not a left-hugging icon+text row — it reads as the panel's header,
-   not another menu item. A soft tinted panel sets it apart from the rows below. */
-.app-user-menu-identity {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 4px;
-  padding: 16px 12px 13px;
-  border-radius: 8px;
-  background: #f8fafc;
-  text-align: center;
-}
-
-.app-user-menu-avatar {
-  display: grid;
-  width: 40px;
-  height: 40px;
-  place-items: center;
-  flex-shrink: 0;
-  border: 1px solid #1e293b;
-  border-radius: 50%;
-  background: #0f172a;
-  color: #ffffff;
-}
-
-.app-user-menu-avatar svg {
-  width: 19px;
-  height: 19px;
-}
-
-.app-user-menu-identity strong {
-  display: block;
-  max-width: 220px;
-  overflow: hidden;
-  color: #17243a;
-  font-size: 13px;
-  font-weight: 850;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.app-user-menu-identity small {
-  display: block;
-  max-width: 220px;
-  margin-top: 1px;
-  overflow: hidden;
-  color: #8794a7;
-  font-size: 9.5px;
-  font-weight: 700;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.app-user-menu-divider {
-  margin: 5px 2px;
-  border-top: 1px solid #e4e9f0;
-}
-
-/* Menu rows — 40px, icon + label, no browser-default link styling */
-.app-user-menu-item {
-  display: flex;
-  width: 100%;
-  min-height: 40px;
-  align-items: center;
-  gap: 10px;
-  padding: 0 11px;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: #42536a;
-  cursor: pointer;
-  font-family: inherit;
-  font-size: 11.5px;
-  font-weight: 750;
-  text-decoration: none;
-  transition: background 120ms ease, color 120ms ease;
-}
-
-.app-user-menu-item:hover,
-.app-user-menu-item.is-active {
-  background: #f0f5fb;
-  color: #174f9d;
-}
-
-.app-user-menu-item svg {
-  width: 16px;
-  height: 16px;
-  flex-shrink: 0;
-  color: #8290a2;
-}
-
-.app-user-menu-item:hover svg,
-.app-user-menu-item.is-active svg {
-  color: #174f9d;
-}
-
-.app-user-menu-logout {
-  display: flex;
-  width: 100%;
-  min-height: 40px;
-  align-items: center;
-  gap: 10px;
-  padding: 0 11px;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: #c43c45;
-  text-decoration: none;
-  font-size: 11.5px;
-  font-weight: 750;
-  font-family: inherit;
-  cursor: pointer;
-  box-sizing: border-box;
-  transition: background 120ms ease;
-}
-
-.app-user-menu-logout:hover {
-  background: #fff3f3;
-  color: #a5232d;
-}
-
-.app-user-menu-logout svg {
-  width: 16px;
-  height: 16px;
-}
-
-.app-topbar-mobile-toggle {
-  display: none;
-}
-
-/* ===== MAIN WORKSPACE ===== */
-.app-main {
-  width: 100%;
-  min-width: 0;
-  flex: 1;
-  max-width: 1560px;
-  margin: 0 auto;
-  padding: 14px 20px 26px;
-  background: var(--tsm-canvas, #f8fafc);
-  box-sizing: border-box;
-}
+.eyebrow { color: var(--color-muted) !important; font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+
+/* The application shell (sidebar, header, main column) lives in
+   styles/shell.css. The horizontal topbar + nav band it replaced was
+   removed here rather than left as dead rules.
+*/
 
 /* ===== PAGE STRUCTURES ===== */
 .page-stack {
@@ -623,18 +42,18 @@
 
 .tsm-page-heading h1 {
   margin: 0;
-  color: #17243a;
-  font-size: 19px;
-  font-weight: 850;
-  letter-spacing: -0.025em;
-  line-height: 1.2;
+  color: var(--tsm-fg-default);
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.022em;
+  line-height: 1.15;
 }
 
 .tsm-page-heading p {
   margin: 3px 0 0;
-  color: #64748b;
-  font-size: 11.5px;
-  font-weight: 550;
+  color: var(--tsm-fg-subtle);
+  font-size: 13px;
+  font-weight: 400;
 }
 
 /* ===== SHARED BUTTONS ===== */
@@ -644,11 +63,11 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: var(--control-height, 34px);
-  padding: 0 12px;
-  border-radius: var(--tsm-radius-control, 6px);
-  font-size: 11.5px;
-  font-weight: 700;
+  min-height: var(--control-height, 36px);
+  padding: 0 15px;
+  border-radius: var(--tsm-radius-control, 4px);
+  font-size: 13.5px;
+  font-weight: 600;
   font-family: inherit;
   line-height: 1;
   text-decoration: none;
@@ -666,34 +85,40 @@
 
 .button--primary,
 .tsm-button-primary {
-  border-color: #1e40af;
-  background: #1d4ed8;
-  color: #ffffff;
+  border-color: transparent;
+  background: var(--tsm-brand-solid);
+  color: var(--tsm-fg-inverse);
 }
 
 .button--primary:hover,
 .tsm-button-primary:hover {
-  background: #1e40af;
+  background: var(--tsm-brand-strong);
 }
 
 .button--secondary,
 .tsm-button-secondary {
-  border-color: #cbd5e1;
-  background: #ffffff;
-  color: #334155;
+  border-color: var(--tsm-border-strong);
+  background: var(--tsm-bg-surface);
+  color: var(--tsm-fg-default);
 }
 
 .button--secondary:hover,
 .tsm-button-secondary:hover {
-  border-color: #93c5fd;
-  background: #eff6ff;
-  color: #1d4ed8;
+  border-color: var(--tsm-border-selected);
+  background: var(--tsm-bg-selected);
+  color: var(--tsm-fg-brand);
 }
 
 .button:disabled,
 .tsm-button:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+.button:focus-visible,
+.tsm-button:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
 /* ===== PAGE STATE & SKELETONS ===== */
@@ -726,7 +151,7 @@
   margin: 0 0 8px;
   font-size: 15px;
   font-weight: 700;
-  color: #1e293b;
+  color: var(--tsm-fg-default);
 }
 
 .page-state p {
@@ -743,7 +168,7 @@
 }
 
 .skeleton-shimmer {
-  background: linear-gradient(90deg, #edf1f5 25%, #f7f9fa 50%, #edf1f5 75%);
+  background: linear-gradient(90deg, var(--tsm-bg-hover) 25%, var(--tsm-bg-surface-subtle) 50%, var(--tsm-bg-hover) 75%);
   background-size: 200% 100%;
   animation: shimmer 1.5s infinite ease-in-out;
   border-radius: 4px;
@@ -784,143 +209,3 @@
    overlay (React's own mechanism — the historical shell let its nav strip
    scroll horizontally instead, but a slide-out overlay is what the rest of
    this app already uses, so functionality wins over that one old detail). */
-@media (max-width: 1220px) {
-  .app-topbar-inner { gap: 12px; padding: 0 14px; }
-  .app-nav-bar-inner { padding: 0 14px; }
-  .app-user-copy small { display: none; }
-  .app-nav-link { padding: 0 11px; }
-}
-
-@media (max-width: 1080px) {
-  .app-topbar-divider,
-  .app-topbar-context { display: none; }
-  .app-user-copy { display: none; }
-  .app-nav-link { padding: 0 9px; font-size: 12px; }
-}
-
-@media (max-width: 899px) {
-  .app-topbar-brand__name { display: none; }
-
-  .app-topbar-mobile-toggle {
-    display: grid;
-    width: 32px;
-    height: 32px;
-    place-items: center;
-    border: 1px solid #d7dee8;
-    border-radius: 6px;
-    background: #ffffff;
-    color: #526176;
-    cursor: pointer;
-  }
-
-  .app-topbar-mobile-toggle svg {
-    width: 18px;
-    height: 18px;
-  }
-
-  /* The nav band's own row is replaced by the hamburger overlay below, but
-     it stays in the DOM (not display:none) so its position:fixed overlay
-     child can still escape and render — collapsing it to zero height/no
-     chrome is what actually hides it. */
-  .app-nav-bar {
-    height: 0;
-    min-height: 0;
-    overflow: visible;
-    border-bottom: 0;
-    box-shadow: none;
-    backdrop-filter: none;
-  }
-
-  .app-nav-bar-inner {
-    height: 0;
-    padding: 0;
-    overflow: visible;
-  }
-
-  .app-primary-nav {
-    display: none;
-  }
-
-  .app-mobile-nav-open .app-primary-nav {
-    display: flex;
-    position: fixed;
-    top: var(--tsm-topbar-height, 76px);
-    left: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 999;
-    background: #ffffff;
-    flex-direction: column;
-    padding: 14px 16px;
-    overflow-y: auto;
-    align-items: stretch;
-    gap: 6px;
-    box-shadow: 0 10px 30px rgba(15, 23, 42, 0.15);
-  }
-
-  .app-mobile-nav-open .app-nav-link {
-    height: 42px;
-    padding: 0 12px;
-    border-bottom: 0;
-    border-radius: 6px;
-    justify-content: space-between;
-    font-size: 13px;
-  }
-
-  .app-mobile-nav-open .app-nav-link.is-active {
-    background: #eef4fb;
-    color: #174f9d;
-    border-bottom: 0;
-  }
-
-  .app-mobile-nav-open .app-nav-link::after {
-    display: none;
-  }
-
-  .app-mobile-nav-open .app-nav-dropdown-wrap {
-    height: auto;
-  }
-
-  .app-mobile-nav-open .app-nav-popover {
-    position: static;
-    width: 100%;
-    margin-top: 4px;
-    box-shadow: none;
-    border: 1px solid #e2e8f0;
-  }
-
-  .app-mobile-nav-backdrop {
-    position: fixed;
-    inset: 0;
-    z-index: 990;
-    background: rgba(15, 23, 42, 0.4);
-  }
-
-  .app-main {
-    padding: 12px 14px 24px;
-  }
-}
-
-@media (max-width: 560px) {
-  .app-topbar-inner {
-    padding: 0 10px;
-    gap: 8px;
-  }
-
-  .app-user-copy {
-    display: none;
-  }
-
-  .app-user-button {
-    grid-template-columns: 32px;
-    padding: 0 3px;
-  }
-
-  .app-user-chevron {
-    display: none;
-  }
-
-  .app-main {
-    padding: 10px 10px 20px;
-  }
-}

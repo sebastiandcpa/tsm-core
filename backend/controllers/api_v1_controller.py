@@ -2,6 +2,7 @@
 
 import concurrent.futures
 import datetime
+import os
 import re
 from functools import wraps
 
@@ -13,7 +14,7 @@ from db_config import db
 from extensions import limiter
 from models.usuario import LEGACY_ROLE_ASSIGNMENTS, RolSistema, Usuario
 from utils.auth import permission_required as _page_permission_required
-from utils.rbac_catalog import ROLE_KEYS
+from utils.rbac_catalog import PERMISSION_SEED, ROLE_KEYS
 
 from read_models.order_read_model import MAX_PAGE_SIZE, get_order_summary, list_orders
 from read_models.production_read_model import (
@@ -23,6 +24,7 @@ from read_models.production_read_model import (
 )
 from read_models.production_order_read_model import get_production_order_workspace
 from services.photo_report_builder import build_photo_report_html
+from controllers.production_execution_controller import register_execution_routes
 
 import controllers.reporte_fotografico_controller as photo_reports
 from controllers.reporte_fotografico_controller import (
@@ -32,6 +34,8 @@ from controllers.reporte_fotografico_controller import (
 
 
 api_v1_bp = Blueprint('api_v1_bp', __name__, url_prefix='/api/v1')
+
+LOGIN_RATE_LIMIT = os.environ.get('LOGIN_RATE_LIMIT', '5 per minute')
 
 
 def api_error(code: str, message: str, status: int):
@@ -61,13 +65,10 @@ def api_permission_required(permission_key):
 
 
 def _current_permissions():
-    keys = (
-        'ot.view', 'ot.create', 'ot.edit',
-        'production.view', 'production.edit',
-        'production.summary.view',
-        'warehouse.view', 'reports.view', 'users.manage',
-    )
-    return [key for key in keys if current_user.has_permission(key)]
+    return _current_permissions_for(current_user)
+
+
+register_execution_routes(api_v1_bp, api_error, api_permission_required)
 
 
 def _visible_legacy_routes(order):
@@ -304,6 +305,7 @@ def production_tracking_resource():
 # ---------------------------------------------------------------------------
 
 @api_v1_bp.post('/auth/login')
+@limiter.limit(LOGIN_RATE_LIMIT)
 def api_login():
     data = request.get_json(silent=True) or {}
     username = str(data.get('username') or '').strip().lower()
@@ -353,13 +355,7 @@ def api_logout():
 
 
 def _current_permissions_for(user):
-    keys = (
-        'ot.view', 'ot.create', 'ot.edit',
-        'production.view', 'production.edit',
-        'production.summary.view',
-        'warehouse.view', 'reports.view', 'users.manage',
-    )
-    return [key for key in keys if user.has_permission(key)]
+    return [key for key, _label in PERMISSION_SEED if user.has_permission(key)]
 
 
 # ---------------------------------------------------------------------------

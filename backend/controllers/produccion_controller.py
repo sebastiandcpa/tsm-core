@@ -10,7 +10,7 @@ from flask_login import current_user, login_required
 from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import joinedload, selectinload
-from utils.auth import permission_required
+from utils.auth import permission_required, scope_edit_required
 
 from models.catalogo_ot import CatalogoOT
 from models.produccion import (
@@ -42,6 +42,7 @@ from services.production_execution_service import (
     ProductionExecutionError,
     ProductionExecutionService,
 )
+from services.scope_integrity import has_execution_history, has_operational_history
 
 
 produccion_bp = Blueprint('produccion_bp', __name__)
@@ -1014,7 +1015,7 @@ def obtener_pls(ot_id):
 
 @produccion_bp.post('/api/produccion/packing_lists')
 @login_required
-@permission_required('production.edit')
+@scope_edit_required
 def crear_pl():
     try:
         data = _get_json_object()
@@ -1099,7 +1100,7 @@ def crear_pl():
 
 @produccion_bp.put('/api/produccion/packing_lists/<int:pl_id>')
 @login_required
-@permission_required('production.edit')
+@scope_edit_required
 def renombrar_pl(pl_id):
     try:
         data = _get_json_object()
@@ -1251,7 +1252,7 @@ def actualizar_periodo_pl(pl_id):
 
 @produccion_bp.post('/api/produccion/packing_lists/reordenar')
 @login_required
-@permission_required('production.edit')
+@scope_edit_required
 def reordenar_pls():
     try:
         data = _get_json_object()
@@ -1552,7 +1553,7 @@ def _apply_process_sequence_rules(component, field_name, value, user_id):
 
 @produccion_bp.post('/api/produccion/importar')
 @login_required
-@permission_required('production.edit')
+@scope_edit_required
 def importar_excel():
     try:
         data = _get_json_object()
@@ -1722,6 +1723,12 @@ def importar_excel():
             ).all()
         ]
         previous_count = len(previous_component_ids)
+        if has_operational_history(previous_component_ids):
+            db.session.rollback()
+            return jsonify({'success': False, 'error': (
+                'El lote tiene historial operativo. No se puede reemplazar su alcance; '
+                'requiere una revisión que preserve la identidad de los componentes.'
+            )}), 409
         if previous_component_ids:
             AvanceElementoProceso.query.filter(
                 AvanceElementoProceso.componente_id.in_(
@@ -2289,6 +2296,16 @@ def actualizar_celda():
                 'error': 'El elemento cambió mientras se guardaba. Actualiza la pantalla.',
             }), 409
 
+        if has_execution_history([component.id]) and field_name in {
+            'cantidad', 'categoria', 'tipo', 'operario',
+            'hab_real', 'arm_real', 'sol_real', 'lim_real', 'lib_real',
+            'gal_real', 'are_real', 'pin_real', 'des_real',
+        }:
+            db.session.rollback()
+            return jsonify({'success': False, 'error': (
+                'El elemento tiene historial operativo. Usa los comandos de ejecución '
+                'para ajustar avances; los cambios de alcance requieren revisión.'
+            )}), 409
         validated_value = _validate_component_value(
             component,
             field_name,

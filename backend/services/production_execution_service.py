@@ -9,13 +9,21 @@ from __future__ import annotations
 
 from datetime import date, datetime, timezone
 from decimal import Decimal, InvalidOperation
+from contextvars import ContextVar
+from functools import wraps
+from hashlib import sha256
+from inspect import signature
+import json
 
 from sqlalchemy import select
 
 from db_config import db
+from models.catalogo_ot import CatalogoOT, CatalogoOTV5
+from models.usuario import Usuario
 from models.produccion import (
     AsignacionPersonalProcesoV5,
     AvanceElementoProcesoV5,
+    BitacoraOT,
     ComponenteOT,
     EventoProduccion,
     IncidenciaProduccion,
@@ -30,13 +38,70 @@ class ProductionExecutionError(ValueError):
     """An execution command violates the V5 state contract."""
 
 
+_command_context = ContextVar('production_command', default=None)
+
+
+def execution_command(target, *, returns_session=False):
+    """Serialize the aggregate and bind a retry key to the exact command/actor.
+
+    Uses the existing append-only event, not a second command/audit store.
+    The caller must roll back any failure (including a concurrent unique-key race).
+    """
+    def decorate(command):
+        contract = signature(command)
+
+        @wraps(command)
+        def execute(*args, **kwargs):
+            bound = contract.bind(*args, **kwargs)
+            bound.apply_defaults()
+            values = bound.arguments
+            key = values['idempotency_key']
+            if not isinstance(key, str) or not key.strip() or len(key) > 160:
+                raise ProductionExecutionError('La clave de reintento es obligatoria (máximo 160).')
+            _actor_name(values['actor_name'])
+            fingerprint = {
+                'name': command.__name__,
+                'digest': sha256(json.dumps(values, sort_keys=True, default=str).encode()).hexdigest(),
+            }
+            progress_id = values.get('progress_id')
+            if target == 'assignment':
+                assignment = ProductionExecutionService._assignment(values['assignment_id'])
+                progress_id = assignment.avance_id
+            elif target == 'session':
+                session = db.session.get(SesionPersonalProceso, values['session_id'])
+                if session is None:
+                    raise ProductionExecutionError('La sesión no existe.')
+                progress_id = ProductionExecutionService._assignment(session.asignacion_id).avance_id
+            progress = ProductionExecutionService._progress(progress_id, lock=True)
+            if target == 'assignment':
+                db.session.refresh(assignment)
+            elif target == 'session':
+                db.session.refresh(session)
+            existing = ProductionExecutionService._existing_event(key)
+            if existing:
+                if existing.avance_id != progress.id or existing.payload_json.get('_command') != fingerprint:
+                    raise ProductionExecutionError('La clave de reintento ya pertenece a otra solicitud.')
+                return db.session.get(SesionPersonalProceso, existing.sesion_id) if returns_session else existing
+            ProductionExecutionService._assert_operable(progress)
+            token = _command_context.set(fingerprint)
+            try:
+                return command(*args, **kwargs)
+            finally:
+                _command_context.reset(token)
+        return execute
+    return decorate
+
+
 def _utc_now():
     return datetime.now(timezone.utc)
 
 
 def _amount(value):
     try:
-        return Decimal(str(value))
+        result = Decimal(str(value))
+        if not result.is_finite():
+            raise ValueError('non-finite')
+        return result
     except (InvalidOperation, TypeError, ValueError) as exc:
         raise ProductionExecutionError('La cantidad debe ser numérica.') from exc
 
@@ -89,6 +154,7 @@ class ProductionExecutionService:
                 select(AvanceElementoProcesoV5)
                 .where(AvanceElementoProcesoV5.id == progress_id)
                 .with_for_update()
+                .execution_options(populate_existing=True)
             ).scalar_one_or_none()
         else:
             progress = db.session.get(AvanceElementoProcesoV5, progress_id)
@@ -110,6 +176,61 @@ class ProductionExecutionService:
         if packing is None:
             raise ProductionExecutionError('No se pudo resolver la OT del avance.')
         return packing.ot_id
+
+    @staticmethod
+    def _assert_operable(progress):
+        component = db.session.get(ComponenteOT, progress.componente_id)
+        packing = db.session.get(PackingList, component.pl_id) if component else None
+        order = db.session.get(CatalogoOT, packing.ot_id) if packing else None
+        if order is None or order.archivado or packing.archivado:
+            raise ProductionExecutionError('La OT o Packing List no está disponible.')
+        lifecycle = db.session.get(CatalogoOTV5, order.item)
+        if lifecycle.estado_operacional in {'COMPLETADA', 'CERRADA', 'CANCELADA'}:
+            raise ProductionExecutionError('La OT no admite ejecución en su estado operativo actual.')
+        if not progress.aplica or str(component.categoria or 'FABRICACION').upper() != 'FABRICACION':
+            raise ProductionExecutionError('El avance no pertenece al alcance de fabricación aplicable.')
+
+    @staticmethod
+    def _linked_session(progress, assignment_id, session_id, allowed_states):
+        session = db.session.get(SesionPersonalProceso, session_id) if session_id is not None else None
+        if session_id is not None and (session is None or session.estado not in allowed_states):
+            raise ProductionExecutionError('La sesión no permite esta operación.')
+        if session is not None:
+            if assignment_id is not None and assignment_id != session.asignacion_id:
+                raise ProductionExecutionError('La sesión no pertenece a la asignación.')
+            assignment_id = session.asignacion_id
+        if assignment_id is not None:
+            assignment = ProductionExecutionService._assignment(assignment_id)
+            if assignment.avance_id != progress.id or assignment.estado != 'ACTIVA':
+                raise ProductionExecutionError('La asignación no pertenece al avance o no está activa.')
+        return assignment_id, session
+
+    @staticmethod
+    def _sync_quantity(progress, user_id):
+        component = db.session.get(ComponenteOT, progress.componente_id)
+        process = db.session.get(ProcesoProduccionV5, progress.proceso_id)
+        field = ProductionExecutionService.LEGACY_PROCESS_FIELDS.get(str(process.codigo).lower())
+        if field:
+            setattr(component, field, progress.cantidad_completada)
+        progress.actualizado_por_id = user_id
+        progress.fecha_actualizacion = _utc_now()
+
+    @staticmethod
+    def _has_sessions(progress_id, states):
+        return SesionPersonalProceso.query.join(
+            AsignacionPersonalProcesoV5,
+            SesionPersonalProceso.asignacion_id == AsignacionPersonalProcesoV5.id,
+        ).filter(AsignacionPersonalProcesoV5.avance_id == progress_id,
+                 SesionPersonalProceso.estado.in_(states)).first() is not None
+
+    @staticmethod
+    def _audit(progress, message, user_id=None):
+        user = db.session.get(Usuario, user_id) if user_id else None
+        db.session.add(BitacoraOT(
+            ot_id=ProductionExecutionService._ot_id(progress),
+            usuario_id=user_id, usuario_nombre=user.nombre if user else None,
+            tipo='production_execution', mensaje=message,
+        ))
 
     @staticmethod
     def _existing_event(idempotency_key):
@@ -139,7 +260,7 @@ class ProductionExecutionService:
             tipo_evento=event_type,
             cantidad_delta=quantity_delta,
             motivo=reason,
-            payload_json=payload or {},
+            payload_json={**(payload or {}), **({'_command': _command_context.get()} if _command_context.get() else {})},
             usuario_id=user_id,
             actor_nombre=_actor_name(actor_name),
             idempotency_key=str(idempotency_key),
@@ -152,6 +273,7 @@ class ProductionExecutionService:
     @staticmethod
     def assign(progress_id, personnel_id, role, user_id=None, activate=True):
         progress = ProductionExecutionService._progress(progress_id, lock=True)
+        ProductionExecutionService._assert_operable(progress)
         person = db.session.get(PersonalProduccion, personnel_id)
         if person is None:
             raise ProductionExecutionError('La persona no existe.')
@@ -193,6 +315,7 @@ class ProductionExecutionService:
         )
         db.session.add(assignment)
         db.session.flush()
+        ProductionExecutionService._audit(progress, f'Asignación {assignment.id}: {person.nombre}, {role}, avance {progress.id}.', user_id)
         return assignment
 
     @staticmethod
@@ -266,6 +389,11 @@ class ProductionExecutionService:
             desired_role = desired_roles.get(assignment.personal_id)
             if desired_role == assignment.rol_trabajo:
                 continue
+            if SesionPersonalProceso.query.filter(
+                SesionPersonalProceso.asignacion_id == assignment.id,
+                SesionPersonalProceso.estado.in_({'ABIERTA', 'PAUSADA'}),
+            ).first():
+                raise ProductionExecutionError('Cierra la sesión antes de reemplazar la asignación.')
             assignment.estado = 'CANCELADA'
             assignment.vigente_hasta = registered_at
             ended.append(assignment.id)
@@ -302,6 +430,7 @@ class ProductionExecutionService:
         return active, {'created': created, 'ended': ended}
 
     @staticmethod
+    @execution_command('progress')
     def capture_retrospective_execution(
         progress_id,
         completed_quantity,
@@ -336,6 +465,8 @@ class ProductionExecutionService:
             raise ProductionExecutionError(
                 'El estado actual no permite captura retrospectiva.'
             )
+        if ProductionExecutionService._has_sessions(progress.id, {'ABIERTA', 'PAUSADA'}):
+            raise ProductionExecutionError('Cierra las sesiones antes de registrar una retrospectiva.')
         component = db.session.get(ComponenteOT, progress.componente_id)
         if component is None:
             raise ProductionExecutionError('El componente no existe.')
@@ -443,16 +574,27 @@ class ProductionExecutionService:
         return event
 
     @staticmethod
-    def finish_assignment(assignment_id, cancel=False):
+    def finish_assignment(assignment_id, cancel=False, user_id=None):
         assignment = ProductionExecutionService._assignment(assignment_id)
+        ProductionExecutionService._progress(assignment.avance_id, lock=True)
+        if SesionPersonalProceso.query.filter(
+            SesionPersonalProceso.asignacion_id == assignment.id,
+            SesionPersonalProceso.estado.in_({'ABIERTA', 'PAUSADA'}),
+        ).first():
+            raise ProductionExecutionError('Cierra la sesión antes de finalizar la asignación.')
         if assignment.estado not in ProductionExecutionService.ACTIVE_ASSIGNMENT_STATES:
             raise ProductionExecutionError('La asignación ya es terminal.')
         assignment.estado = 'CANCELADA' if cancel else 'COMPLETADA'
         assignment.vigente_hasta = _utc_now()
+        ProductionExecutionService._audit(
+            ProductionExecutionService._progress(assignment.avance_id),
+            f'Asignación {assignment.id}: {assignment.estado}.', user_id,
+        )
         db.session.flush()
         return assignment
 
     @staticmethod
+    @execution_command('assignment', returns_session=True)
     def open_session(
         assignment_id,
         idempotency_key,
@@ -502,6 +644,7 @@ class ProductionExecutionService:
         return session
 
     @staticmethod
+    @execution_command('session', returns_session=True)
     def pause_session(session_id, idempotency_key, actor_name, user_id=None, reason=None):
         session = db.session.get(SesionPersonalProceso, session_id)
         if session is None or session.estado != 'ABIERTA':
@@ -511,10 +654,11 @@ class ProductionExecutionService:
             return session
         assignment = ProductionExecutionService._assignment(session.asignacion_id)
         progress = ProductionExecutionService._progress(assignment.avance_id)
-        if progress.estado == 'COMPLETADO':
+        if progress.estado in {'COMPLETADO', 'OMITIDO', 'BLOQUEADO'}:
             raise ProductionExecutionError('Un paso completado no puede pausarse.')
         session.estado = 'PAUSADA'
-        progress.estado = 'PAUSADO'
+        db.session.flush()
+        progress.estado = 'EN_EJECUCION' if ProductionExecutionService._has_sessions(progress.id, {'ABIERTA'}) else 'PAUSADO'
         ProductionExecutionService._create_event(
             progress,
             'PROCESS_PAUSED',
@@ -528,6 +672,7 @@ class ProductionExecutionService:
         return session
 
     @staticmethod
+    @execution_command('session', returns_session=True)
     def resume_session(session_id, idempotency_key, actor_name, user_id=None):
         session = db.session.get(SesionPersonalProceso, session_id)
         if session is None or session.estado != 'PAUSADA':
@@ -537,7 +682,7 @@ class ProductionExecutionService:
             return session
         assignment = ProductionExecutionService._assignment(session.asignacion_id)
         progress = ProductionExecutionService._progress(assignment.avance_id)
-        if progress.estado == 'COMPLETADO':
+        if progress.estado in {'COMPLETADO', 'OMITIDO', 'BLOQUEADO'}:
             raise ProductionExecutionError('Un paso completado no puede reanudarse.')
         session.estado = 'ABIERTA'
         progress.estado = 'EN_EJECUCION'
@@ -553,39 +698,42 @@ class ProductionExecutionService:
         return session
 
     @staticmethod
-    def close_session(session_id, observation=None):
+    def close_session(session_id, observation=None, user_id=None):
         session = db.session.get(SesionPersonalProceso, session_id)
         if session is None or session.estado not in {'ABIERTA', 'PAUSADA'}:
             raise ProductionExecutionError('La sesión ya es terminal.')
         assignment = ProductionExecutionService._assignment(session.asignacion_id)
-        progress = ProductionExecutionService._progress(assignment.avance_id)
+        progress = ProductionExecutionService._progress(assignment.avance_id, lock=True)
         session.estado = 'CERRADA'
         session.fin = _utc_now()
         if observation:
             session.observacion = observation
-        if progress.estado != 'COMPLETADO':
-            progress.estado = 'PAUSADO'
         db.session.flush()
+        if progress.estado not in {'COMPLETADO', 'BLOQUEADO', 'OMITIDO'}:
+            progress.estado = 'EN_EJECUCION' if ProductionExecutionService._has_sessions(progress.id, {'ABIERTA'}) else 'PAUSADO'
+        ProductionExecutionService._audit(progress, f'Sesión {session.id} cerrada. {observation or ""}', user_id)
         return session
 
     @staticmethod
-    def annul_session(session_id, reason):
+    def annul_session(session_id, reason, user_id=None):
         session = db.session.get(SesionPersonalProceso, session_id)
         if session is None or session.estado in {'CERRADA', 'ANULADA'}:
             raise ProductionExecutionError('La sesión ya es terminal.')
         if not str(reason or '').strip():
             raise ProductionExecutionError('La anulación exige motivo.')
         assignment = ProductionExecutionService._assignment(session.asignacion_id)
-        progress = ProductionExecutionService._progress(assignment.avance_id)
+        progress = ProductionExecutionService._progress(assignment.avance_id, lock=True)
         session.estado = 'ANULADA'
         session.fin = _utc_now()
         session.observacion = str(reason).strip()
-        if progress.estado != 'COMPLETADO':
-            progress.estado = 'LISTO'
         db.session.flush()
+        if progress.estado not in {'COMPLETADO', 'BLOQUEADO', 'OMITIDO'}:
+            progress.estado = 'EN_EJECUCION' if ProductionExecutionService._has_sessions(progress.id, {'ABIERTA'}) else 'PAUSADO'
+        ProductionExecutionService._audit(progress, f'Sesión {session.id} anulada: {reason}', user_id)
         return session
 
     @staticmethod
+    @execution_command('progress')
     def record_progress(
         progress_id,
         quantity_delta,
@@ -605,10 +753,9 @@ class ProductionExecutionService:
         progress = ProductionExecutionService._progress(progress_id)
         if progress.estado in {'COMPLETADO', 'OMITIDO', 'BLOQUEADO'}:
             raise ProductionExecutionError('El paso no admite avance.')
-        if session_id is not None:
-            session = db.session.get(SesionPersonalProceso, session_id)
-            if session is None or session.estado != 'ABIERTA':
-                raise ProductionExecutionError('La sesión debe estar abierta.')
+        assignment_id, _ = ProductionExecutionService._linked_session(
+            progress, assignment_id, session_id, {'ABIERTA'}
+        )
         component = db.session.get(ComponenteOT, progress.componente_id)
         before = _integer_amount(progress.cantidad_completada or 0)
         after = before + delta
@@ -616,6 +763,7 @@ class ProductionExecutionService:
             raise ProductionExecutionError('El avance supera la cantidad requerida.')
         progress.cantidad_completada = after
         progress.estado = 'EN_EJECUCION'
+        ProductionExecutionService._sync_quantity(progress, user_id)
         return ProductionExecutionService._create_event(
             progress,
             'PRODUCTION_PROGRESS_RECORDED',
@@ -629,6 +777,7 @@ class ProductionExecutionService:
         )
 
     @staticmethod
+    @execution_command('progress')
     def adjust_progress(
         progress_id,
         new_quantity,
@@ -643,6 +792,10 @@ class ProductionExecutionService:
         if not str(reason or '').strip():
             raise ProductionExecutionError('El ajuste exige motivo.')
         progress = ProductionExecutionService._progress(progress_id)
+        if progress.estado in {'OMITIDO', 'BLOQUEADO'}:
+            raise ProductionExecutionError('El paso no admite ajuste.')
+        if ProductionExecutionService._has_sessions(progress.id, {'ABIERTA', 'PAUSADA'}):
+            raise ProductionExecutionError('Cierra las sesiones antes de ajustar el avance.')
         component = db.session.get(ComponenteOT, progress.componente_id)
         before = _integer_amount(progress.cantidad_completada or 0)
         after = _integer_amount(new_quantity)
@@ -653,6 +806,9 @@ class ProductionExecutionService:
             'COMPLETADO' if after == _integer_amount(component.cantidad)
             else ('EN_EJECUCION' if after > 0 else 'PENDIENTE')
         )
+        if progress.estado != 'COMPLETADO':
+            progress.fecha_fin = None
+        ProductionExecutionService._sync_quantity(progress, user_id)
         return ProductionExecutionService._create_event(
             progress,
             'PRODUCTION_ADJUSTED',
@@ -665,6 +821,7 @@ class ProductionExecutionService:
         )
 
     @staticmethod
+    @execution_command('progress')
     def complete_process(
         progress_id,
         idempotency_key,
@@ -678,18 +835,24 @@ class ProductionExecutionService:
         if existing:
             return existing
         progress = ProductionExecutionService._progress(progress_id)
+        if progress.estado in {'COMPLETADO', 'OMITIDO', 'BLOQUEADO'}:
+            raise ProductionExecutionError('El paso no admite finalización.')
         component = db.session.get(ComponenteOT, progress.componente_id)
         if component is None or _integer_amount(
             progress.cantidad_completada or 0
         ) < _integer_amount(component.cantidad):
             raise ProductionExecutionError('No se completó la cantidad requerida.')
-        if session_id is not None:
-            session = db.session.get(SesionPersonalProceso, session_id)
-            if session is None or session.estado not in {'ABIERTA', 'PAUSADA'}:
-                raise ProductionExecutionError('La sesión no permite finalizar.')
+        assignment_id, session = ProductionExecutionService._linked_session(
+            progress, assignment_id, session_id, {'ABIERTA', 'PAUSADA'}
+        )
+        if session is not None:
             session.estado = 'CERRADA'
             session.fin = _utc_now()
+        db.session.flush()
+        if ProductionExecutionService._has_sessions(progress.id, {'ABIERTA', 'PAUSADA'}):
+            raise ProductionExecutionError('Cierra las demás sesiones antes de finalizar el proceso.')
         progress.estado = 'COMPLETADO'
+        ProductionExecutionService._sync_quantity(progress, user_id)
         return ProductionExecutionService._create_event(
             progress,
             'PROCESS_COMPLETED',
@@ -721,6 +884,23 @@ class ProductionIncidentService:
             raise ProductionExecutionError('Severidad inválida.')
         if not str(description or '').strip():
             raise ProductionExecutionError('La incidencia exige descripción.')
+        order = db.session.get(CatalogoOT, ot_id)
+        if order is None or order.archivado:
+            raise ProductionExecutionError('La OT no está disponible.')
+        if not str(incident_type or '').strip():
+            raise ProductionExecutionError('La incidencia exige tipo.')
+        if progress_id is not None:
+            progress = ProductionExecutionService._progress(progress_id)
+            if ProductionExecutionService._ot_id(progress) != ot_id or (
+                component_id is not None and component_id != progress.componente_id
+            ):
+                raise ProductionExecutionError('El avance no pertenece a la OT/componente de la incidencia.')
+            component_id = progress.componente_id
+        if component_id is not None:
+            component = db.session.get(ComponenteOT, component_id)
+            packing = db.session.get(PackingList, component.pl_id) if component else None
+            if packing is None or packing.ot_id != ot_id:
+                raise ProductionExecutionError('El componente no pertenece a la OT de la incidencia.')
         incident = IncidenciaProduccion(
             ot_id=ot_id,
             componente_id=component_id,

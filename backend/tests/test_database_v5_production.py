@@ -363,7 +363,9 @@ def test_supervisor_adjustment_requires_reason_and_before_after(app, ids):
             progress_id, 3, 'Conteo verificado', 'adjust:ok', 'Supervisor'
         )
         db.session.commit()
-        assert event.payload_json == {'before': 0.0, 'after': 3.0}
+        assert event.payload_json['before'] == 0.0
+        assert event.payload_json['after'] == 3.0
+        assert event.payload_json['_command']['name'] == 'adjust_progress'
         assert event.actor_nombre == 'Supervisor'
 
 

@@ -1,5 +1,15 @@
 # Frontend Migration Map
 
+> **SUPERSEDED — historical record only.** Written mid-migration, before the
+> React-only cutover. Jinja/Flask-rendered screens no longer exist
+> (`backend/templates/` was removed; no controller calls `render_template`).
+> Every module listed here as LEGACY/BLOCKED/LATER (Dashboard, Warehouse,
+> Reports) is now a real React feature under `frontend/src/features/`, several
+> with real mutations (warehouse supply state, user management, profile
+> password change, photo report generation). Kept as a record of the migration
+> sequence. Current status: [`docs/product/MODULE_CATALOG.md`](product/MODULE_CATALOG.md)
+> and [`docs/CURRENT_VS_INTENDED.md`](CURRENT_VS_INTENDED.md).
+
 Status values describe the client migration only; existing Flask/Jinja screens
 remain operational until their replacement is accepted.
 

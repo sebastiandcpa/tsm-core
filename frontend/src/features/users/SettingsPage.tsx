@@ -16,7 +16,20 @@ interface UserForm {
 
 const emptyForm: UserForm = { nombre: '', username: '', password: '', activo: true, roles: [] }
 
+const INSTALLATION_MODULES = [
+  ['Órdenes de trabajo', 'Agregado principal del sistema', 'CORE', true],
+  ['Producción y progreso', 'Ejecución MES principal', 'CORE', true],
+  ['Almacén', 'Requerimientos y entregas internas', 'ACTIVO', true],
+  ['Reportes y exportación', 'Consume los modelos de lectura del core', 'ACTIVO', true],
+  ['Documentos y fotografías', 'Evidencia desacoplada de ejecución', 'PARCIAL', true],
+  ['Planeamiento', 'Priorización y programación', 'FUTURO', false],
+  ['Calidad', 'Inspección y liberación', 'FUTURO', false],
+  ['Logística', 'Despacho externo', 'FUTURO', false],
+  ['Inventario / Kardex', 'Requiere un ledger de existencias', 'FUTURO', false],
+] as const
+
 export function SettingsPage() {
+  const [view, setView] = useState<'users' | 'modules'>('users')
   const [users, setUsers] = useState<UserData[]>([])
   const [roles, setRoles] = useState<RoleOption[]>([])
   const [stats, setStats] = useState<SettingsStats | null>(null)
@@ -114,16 +127,22 @@ export function SettingsPage() {
     <div className="page settings-page">
       <header className="page-header">
         <div>
-          <h1 className="page-title">Gestión de accesos</h1>
-          <p className="page-subtitle">Usuarios, roles y estado de acceso al sistema</p>
+          <h1 className="page-title">Administración</h1>
+          <p className="page-subtitle">Usuarios, roles y módulos de la instalación</p>
         </div>
         <div className="page-header__actions">
-          <button type="button" className="button button--primary" onClick={() => handleOpenModal()}>
+          {view === 'users' && <button type="button" className="button button--primary" onClick={() => handleOpenModal()}>
             <Icon name="people" /> Crear usuario
-          </button>
+          </button>}
         </div>
       </header>
 
+      <div className="settings-views" role="tablist" aria-label="Secciones de administración">
+        <button type="button" role="tab" aria-selected={view === 'users'} className={view === 'users' ? 'is-active' : ''} onClick={() => setView('users')}>Usuarios</button>
+        <button type="button" role="tab" aria-selected={view === 'modules'} className={view === 'modules' ? 'is-active' : ''} onClick={() => setView('modules')}>Módulos</button>
+      </div>
+
+      {view === 'users' && <>
       {stats && (
         <section className="summary-strip" aria-label="Resumen de accesos">
           <div className="summary-cell summary-cell--dark">
@@ -210,7 +229,7 @@ export function SettingsPage() {
                     <td className="is-center"><StatusBadge status={user.activo ? 'Activo' : 'Inactivo'} /></td>
                     <td className="is-center">
                       <button type="button" className="button button--secondary settings-edit" onClick={() => handleOpenModal(user)}>
-                        Editar
+                        <Icon name="edit" /> Editar
                       </button>
                     </td>
                   </tr>
@@ -220,6 +239,26 @@ export function SettingsPage() {
           </div>
         )}
       </section>
+      </>}
+
+      {view === 'modules' && (
+        <section className="workspace-panel" aria-label="Módulos de la instalación">
+          <header className="panel-header">
+            <p>Módulos de la instalación</p>
+            <small>Estado funcional según las capacidades disponibles hoy</small>
+          </header>
+          <div className="settings-modules">
+            {INSTALLATION_MODULES.map(([name, description, status, enabled]) => (
+              <article className="settings-module" key={name}>
+                <span><strong>{name}</strong><small>{description}</small></span>
+                <em className={`chip ${status === 'FUTURO' ? 'chip--warning' : ''}`}>{status}</em>
+                <span className={`settings-module__state ${enabled ? 'is-on' : ''}`} aria-label={enabled ? 'Disponible' : 'No disponible'} aria-hidden="true" />
+              </article>
+            ))}
+          </div>
+          <p className="panel-note settings-modules__note">Esta vista refleja el alcance instalado; los módulos futuros permanecen visibles para conservar el mapa del sistema sin exponer acciones inexistentes.</p>
+        </section>
+      )}
 
       {isModalOpen && (
         <div className="workspace-modal" role="dialog" aria-modal="true" aria-label={editingUser ? 'Editar usuario' : 'Crear usuario'}>

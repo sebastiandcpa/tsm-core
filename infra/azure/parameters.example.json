@@ -1,0 +1,23 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "location": { "value": "REPLACE_ME_REGION" },
+    "namePrefix": { "value": "tsm-core" },
+    "containerImage": { "value": "ghcr.io/REPLACE_ME_ORG/tsm-core-api:REPLACE_ME_TAG" },
+    "targetPort": { "value": 8000 },
+    "cpuCores": { "value": "0.5" },
+    "memorySize": { "value": "1.0Gi" },
+    "minReplicas": { "value": 1 },
+    "maxReplicas": { "value": 1 },
+    "appEnv": { "value": "production" },
+    "trustProxyHops": { "value": 1 },
+    "secretKey": { "value": "REPLACE_ME_NEVER_COMMIT_A_REAL_VALUE" },
+    "databaseUrl": { "value": "REPLACE_ME_NEVER_COMMIT_A_REAL_VALUE" },
+    "migrationsDatabaseUrl": { "value": "REPLACE_ME_NEVER_COMMIT_A_REAL_VALUE" },
+    "googleCredentials": { "value": "" },
+    "registryServer": { "value": "" },
+    "registryUsername": { "value": "" },
+    "registryPassword": { "value": "" }
+  }
+}

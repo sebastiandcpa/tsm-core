@@ -237,6 +237,7 @@ export const DASHBOARD: DashboardData = {
   operations: {
     kpis: {
       physical_progress: 0,
+      total_weight_kg: 0,
       advanced_weight_kg: 0,
       pending_galvanizing_kg: 0,
       dispatched_kg: 0,

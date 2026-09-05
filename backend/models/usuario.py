@@ -116,6 +116,7 @@ class Usuario(db.Model, UserMixin):
             'ot.view', 'ot.create', 'ot.edit',
             'production.view', 'production.summary.view', 'production.edit',
             'production.process.edit', 'production.personnel.assign',
+            'production.incident.create',
             'warehouse.view', 'documents.view', 'documents.upload',
             'documents.publish', 'photos.view', 'photos.upload',
             'photos.publish', 'reports.view', 'reports.generate',
@@ -136,7 +137,7 @@ class Usuario(db.Model, UserMixin):
             for role in self.roles
             if role.activo
         }
-        if self.rol:
+        if not self.roles and self.rol:
             assigned.add(self.rol)
         return assigned
 
@@ -151,12 +152,22 @@ class Usuario(db.Model, UserMixin):
         return False
 
     def has_permission(self, permission_key):
+        # Legacy endpoint vocabulary is an alias, never an additional grant.
+        permission_key = {
+            'produccion.ver': 'production.view',
+            'produccion.editar': 'production.edit',
+            'reportes.generar': 'reports.generate',
+        }.get(permission_key, permission_key)
         for role in self.roles:
             if role.activo and any(
                     permission.clave in {permission_key, '*'}
                     for permission in role.permisos
             ):
                 return True
+        # Once normalized roles exist, stale rol='admin'/'editor' must not
+        # resurrect permissions removed or disabled by the administrator.
+        if self.roles:
+            return False
         fallback = self.LEGACY_PERMISSION_FALLBACK.get(self.rol, set())
         return '*' in fallback or permission_key in fallback
 

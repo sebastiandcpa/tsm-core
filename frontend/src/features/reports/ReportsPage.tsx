@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { ApiClientError } from '../../shared/api/client'
 import { getReportsOrders, type ReportOrder } from './api'
 import { Icon } from '../../shared/ui/Icon'
@@ -12,11 +13,13 @@ import './reports.css'
 // (POST /api/v1/production/orders/<id>/photo-report + GET /reporte/api/fotos/<id>).
 // The rest are listed as planned, never as if they worked.
 const PLANNED_REPORTS = [
-  'Avance de la OT',
-  'Elementos faltantes',
-  'Pendiente de galvanizado',
-  'Abastecimiento',
-]
+  ['Avance por OT', 'Avance físico y de almacén, por periodo y cliente.'],
+  ['Producción por proceso', 'Kg avanzados por proceso y por turno.'],
+  ['Atención de requerimientos', 'Tiempo de gestión y saldos por OT.'],
+  ['Trazabilidad de eventos', 'Historial auditable por OT, actor y dominio.'],
+  ['Trabajo por persona', 'Participación por asignación, sin duplicar componentes.'],
+  ['Packing List y revisiones', 'Revisiones confirmadas, superadas y advertencias.'],
+] as const
 
 export function ReportsPage() {
   const [orders, setOrders] = useState<ReportOrder[]>([])
@@ -59,7 +62,7 @@ export function ReportsPage() {
           <p className="page-subtitle">Generación de reportes por orden de trabajo</p>
         </div>
         <span className="page-header__note">
-          <Icon name="report" /> {canGenerate ? '1 reporte disponible' : 'Solo consulta'}
+          <Icon name="reports" /> {canGenerate ? '1 reporte disponible' : 'Solo consulta'}
         </span>
       </header>
 
@@ -70,7 +73,7 @@ export function ReportsPage() {
         </header>
         <div className="reports-capability-grid">
           <article className={`reports-capability ${canGenerate ? 'is-available' : 'is-locked'}`}>
-            <span className="reports-capability__icon"><Icon name="report" /></span>
+            <span className="reports-capability__icon"><Icon name="reports" /></span>
             <div>
               <strong>Reporte fotográfico</strong>
               <small>
@@ -84,12 +87,12 @@ export function ReportsPage() {
             </em>
           </article>
 
-          {PLANNED_REPORTS.map((label) => (
+          {PLANNED_REPORTS.map(([label, description]) => (
             <article className="reports-capability is-planned" key={label}>
-              <span className="reports-capability__icon"><Icon name="report" /></span>
+              <span className="reports-capability__icon"><Icon name="reports" /></span>
               <div>
                 <strong>{label}</strong>
-                <small>Sin generador implementado en esta versión.</small>
+                <small>{description}</small>
               </div>
               <em className="chip">Próximamente</em>
             </article>
@@ -144,7 +147,11 @@ export function ReportsPage() {
               <tbody>
                 {rows.map((order) => (
                   <tr key={order.id}>
-                    <th scope="row" className="reports-col-ot"><span className="data-table__ref">{order.number}</span></th>
+                    <th scope="row" className="reports-col-ot">
+                      <Link className="data-table__ref" to={`/production/orders/${order.id}`} title={`Abrir OT ${order.number}`}>
+                        {order.number}
+                      </Link>
+                    </th>
                     <td className="is-truncate">{order.client || '—'}</td>
                     <td className="is-truncate is-muted" title={order.description || undefined}>{order.description || '—'}</td>
                     <td className="is-center"><StatusBadge status={order.status} /></td>
@@ -156,7 +163,7 @@ export function ReportsPage() {
                           onClick={() => setPhotoReportOrder(order)}
                           title={`Generar reporte fotográfico de la OT ${order.number}`}
                         >
-                          <Icon name="report" /> Fotográfico
+                          <Icon name="reports" /> Fotográfico
                         </button>
                       ) : (
                         <span className="is-muted reports-no-action">Sin permiso</span>

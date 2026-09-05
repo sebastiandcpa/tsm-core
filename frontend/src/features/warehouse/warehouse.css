@@ -5,18 +5,17 @@
 .warehouse-readout { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); overflow: hidden; border: 1px solid var(--tsm-line-panel); border-radius: var(--tsm-radius-workspace-panel); background: var(--tsm-surface); box-shadow: var(--tsm-shadow-panel); }
 .warehouse-readout__item { display: flex; min-width: 0; flex-direction: column; justify-content: center; gap: 4px; padding: 10px 16px; border-right: 1px solid var(--tsm-line-inner); }
 .warehouse-readout__item:last-child { border-right: 0; }
-.warehouse-readout__item span { overflow: hidden; color: #8794a7; font-size: 9px; font-weight: 850; letter-spacing: .09em; text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }
-.warehouse-readout__item strong { overflow: hidden; color: #20314a; font-size: 22px; font-weight: 850; letter-spacing: -.02em; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.warehouse-readout__item span { overflow: hidden; color: var(--tsm-fg-subtle); font-size: var(--tsm-label-size); font-weight: var(--tsm-label-weight); letter-spacing: var(--tsm-label-tracking); text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }
+.warehouse-readout__item strong { overflow: hidden; color: var(--tsm-fg-default); font-size: 22px; font-weight: 850; letter-spacing: -.02em; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .warehouse-readout__item--primary { background: var(--tsm-ink); }
-.warehouse-readout__item--primary span { color: #94a3b8; }
-.warehouse-readout__item--primary strong { color: #ffffff; font-size: 26px; }
-.warehouse-readout__item strong.is-active { color: #1557c5; }
-.warehouse-readout__item strong.is-positive { color: #059669; }
+.warehouse-readout__item--primary span { color: var(--tsm-fg-subtle); }
+.warehouse-readout__item--primary strong { color: var(--tsm-bg-surface); font-size: 26px; }
+.warehouse-readout__item strong.is-active { color: var(--tsm-fg-brand); }
+.warehouse-readout__item strong.is-positive { color: var(--tsm-success-fg); }
 .warehouse-readout__item strong.is-warning { color: var(--color-warning); }
 .warehouse-readout__item.is-danger { background: var(--color-danger-soft); }
 .warehouse-readout__item strong.is-danger { color: var(--color-danger); }
 
-.workspace-panel.warehouse-panel { border-top: 3px solid var(--tsm-primary); }
 
 .warehouse-state-tabs { padding-block: 8px; background: var(--tsm-surface); }
 
@@ -37,7 +36,7 @@
 .warehouse-supplies-table th:nth-child(5) { width: 96px; }
 .warehouse-supplies-table th:nth-child(6) { width: 160px; }
 .warehouse-supplies-table th:last-child { width: 168px; }
-.warehouse-code { color: #172033; font-weight: 900; }
+.warehouse-code { color: var(--tsm-fg-default); font-weight: 900; }
 
 .warehouse-state-select { height: 32px; width: 100%; }
 .warehouse-state-select select { width: 100%; height: 30px; font-size: 11px; font-weight: 750; }

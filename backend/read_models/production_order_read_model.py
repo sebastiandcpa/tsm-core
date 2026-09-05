@@ -57,6 +57,7 @@ def _component_processes(component, work_order):
     if normalized:
         return [
             {
+                'progress_id': row.id,
                 'code': str(row.proceso.codigo).lower(),
                 'name': row.proceso.nombre,
                 'order': row.orden,
@@ -89,6 +90,7 @@ def _component_processes(component, work_order):
         field = PROCESS_BY_CODE.get(code, {}).get('field')
         completed = getattr(component, field, None) if field else None
         processes.append({
+            'progress_id': None,
             'code': code,
             'name': name,
             'order': order,

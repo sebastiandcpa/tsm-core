@@ -27,14 +27,14 @@ Calidad ni despachos logísticos formales.
 
 | Área | Fuente actual | Hallazgo principal |
 |---|---|---|
-| OT | [`models/catalogo_ot.py`](../models/catalogo_ot.py), [`controllers/gestion_ot_controller.py`](../controllers/gestion_ot_controller.py) | Tres estados de texto, concurrencia por versión y archivado lógico |
-| PL/Producción | [`models/produccion.py`](../models/produccion.py), [`controllers/produccion_controller.py`](../controllers/produccion_controller.py) | PL múltiple, importación reemplazante, rutas por componente y avance dual normalizado/legacy |
-| Progreso | [`utils/production_progress.py`](../utils/production_progress.py), [`utils/production_metrics.py`](../utils/production_metrics.py) | Avance OT ponderado por kg; fallback temporal a `*_real` |
-| Almacén | [`controllers/mes_controller.py`](../controllers/mes_controller.py), [`utils/warehouse_progress.py`](../utils/warehouse_progress.py) | Flujo por estados de `PERNERIA`; métrica no equivalente a inventario |
-| Personal | [`models/produccion.py`](../models/produccion.py), [`tests/test_production_personnel_period.py`](../tests/test_production_personnel_period.py) | Persona y asignación normalizadas, sin sesión ni evento de trabajo |
-| RBAC | [`models/usuario.py`](../models/usuario.py), [`utils/rbac_catalog.py`](../utils/rbac_catalog.py), [`utils/auth.py`](../utils/auth.py) | Roles/permisos normalizados conviven con rol/fallback legacy |
-| Evidencia | [`models/documento_seguimiento.py`](../models/documento_seguimiento.py), [`controllers/reporte_fotografico_controller.py`](../controllers/reporte_fotografico_controller.py) | Dominio todavía acoplado a identificadores de Google Drive |
-| Módulos futuros | [`controllers/mes_controller.py`](../controllers/mes_controller.py) | Planeamiento, Calidad, Logística y Comercial son páginas conceptuales |
+| OT | [`models/catalogo_ot.py`](../backend/models/catalogo_ot.py), [`controllers/gestion_ot_controller.py`](../backend/controllers/gestion_ot_controller.py) | Tres estados de texto, concurrencia por versión y archivado lógico |
+| PL/Producción | [`models/produccion.py`](../backend/models/produccion.py), [`controllers/produccion_controller.py`](../backend/controllers/produccion_controller.py) | PL múltiple, importación reemplazante, rutas por componente y avance dual normalizado/legacy |
+| Progreso | [`services/production_progress.py`](../backend/services/production_progress.py), [`services/production_metrics.py`](../backend/services/production_metrics.py) | Avance OT ponderado por kg; fallback temporal a `*_real` |
+| Almacén | [`controllers/mes_controller.py`](../backend/controllers/mes_controller.py), [`services/warehouse_progress.py`](../backend/services/warehouse_progress.py) | Flujo por estados de `PERNERIA`; métrica no equivalente a inventario |
+| Personal | [`models/produccion.py`](../backend/models/produccion.py), [`tests/test_production_personnel_period.py`](../backend/tests/test_production_personnel_period.py) | Persona y asignación normalizadas, sin sesión ni evento de trabajo |
+| RBAC | [`models/usuario.py`](../backend/models/usuario.py), [`utils/rbac_catalog.py`](../backend/utils/rbac_catalog.py), [`utils/auth.py`](../backend/utils/auth.py) | Roles/permisos normalizados conviven con rol/fallback legacy |
+| Evidencia | [`models/documento_seguimiento.py`](../backend/models/documento_seguimiento.py), [`controllers/reporte_fotografico_controller.py`](../backend/controllers/reporte_fotografico_controller.py) | Dominio todavía acoplado a identificadores de Google Drive |
+| Módulos futuros | [`controllers/mes_controller.py`](../backend/controllers/mes_controller.py) | Planeamiento, Calidad, Logística y Comercial son páginas conceptuales |
 
 La autorización actual es parcial: varios writes usan permisos atómicos, pero
 algunas páginas siguen protegidas solo por sesión y el alta de OT comparte el

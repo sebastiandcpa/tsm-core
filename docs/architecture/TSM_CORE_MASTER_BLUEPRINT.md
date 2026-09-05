@@ -26,7 +26,7 @@ trazabilidad cuelga de una OT. El producto responde tres preguntas operativas:
 
 ### Principios no negociables (heredados del Operating Model)
 
-- Un único servicio de progreso: nadie recalcula avance por su cuenta (`utils/production_progress.py`).
+- Un único servicio de progreso: nadie recalcula avance por su cuenta (`services/production_progress.py`).
 - Evidencia separada: asignar ≠ trabajar ≠ mutar ≠ configurar.
 - Inmutabilidad de lo publicado: revisión de PL y versión de ruta publicadas no se editan.
 - Nunca fabricar historia: no se inventan sesiones, eventos ni timestamps retrospectivos.
@@ -182,7 +182,7 @@ avance_agregado   = Σ(kg_componente × avance_componente) / Σ(kg_componente)
 
 Peso del paso: `ruta_version_procesos.peso` → `ruta_procesos.peso` → `procesos_produccion.peso_default`.
 Fallback legacy (`*_real`, `catalogo_ot.process_weights/active_processes`) solo cuando el componente no
-tiene ninguna fila normalizada aplicable. Implementación: `utils/production_progress.py` (única fuente).
+tiene ninguna fila normalizada aplicable. Implementación: `services/production_progress.py` (única fuente).
 
 ---
 
@@ -208,7 +208,7 @@ asignar `ruta_version_id` → crear `ProcessProgress` por componente y paso apli
 `open_session` · `pause_session` · `resume_session` · `record_progress(delta)` · `complete_process`
 · `adjust_progress` (excepcional, con motivo y before/after) · `close/annul_session`.
 Cada comando muta el agregado **y** anexa su evento en la misma transacción, con `idempotency_key`.
-Implementado en `utils/production_execution_service.py` (V5.5).
+Implementado en `services/production_execution_service.py` (V5.5).
 
 ### 6.5 Incidencia ≠ bloqueo
 Reportar incidencia crea `ProductionIssue ABIERTA` y **no** bloquea la OT. Bloquear es una decisión

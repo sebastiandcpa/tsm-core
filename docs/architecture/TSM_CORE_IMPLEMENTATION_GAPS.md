@@ -1,12 +1,65 @@
 # TSM Core — Implementation Gaps
 
+## Actualización de ejecución — 2026-09-05
+
+Esta verificación sustituye las afirmaciones históricas de “cero API/UI” y
+“servicio completo” en P0-01/P1-03/P1-04. Se detectaron y probaron fallos de
+reintentos/relaciones/estado antes de exponer comandos. Clasificación:
+
+| Gap | Estado actual | Qué queda |
+|---|---|---|
+| P0-01 | MITIGADO, no cerrado | API y React funcionales para Oficina; autoservicio/identidad/permisos de operario pendientes TBD-14/V3-06 |
+| P1-03 | MITIGADO | Reportar/revisar/resolver incidencia por proceso; no NC ni política automática de bloqueo |
+| P1-04 | MITIGADO | Asignar/finalizar asignación desde matriz; directorio existente, sin vinculación Usuario–Personal por nombre |
+| P1-01/P1-07 | ABIERTO con protección | Importación con historial se rechaza; falta publicar/consultar revisión no destructiva |
+| P0-02 | ABIERTO | Lifecycle no se activa por inferencia; autoridades y gates pendientes |
+| P2-05 | CERRADO para contratos API actuales | 20 pruebas legacy migradas; suite completa 188 pasan, 1 omitida V4 aislada |
+| QA/PCP/despacho formal | MISSING/PARTIAL | Contratos y decisiones en DOMAIN_MODEL, sin entidades especulativas |
+
+Verificación actual reproducible: `test_execution_api.py`,
+`test_execution_integrity.py`, pruebas V5/retrospectiva/API existentes,
+typecheck/build y vista local sintética. No se cambió el estado de Neon ni Drive.
+No declarar este trabajo listo para despliegue sin validar concurrencia en
+PostgreSQL aislado y compatibilidad V4 sobre copia. SQLite verde no lo sustituye.
+
+RBAC: se corrigieron listas incompletas de permisos de sesión y la resurrección
+de privilegios por fallback legacy/seed de usuarios ya mapeados; pruebas en
+`test_api_v1.py`. No se modificaron asignaciones en la base real.
+
 > **Propósito.** Diferencia entre lo que el producto **debe** hacer (`docs/diagrams/**`, Operating Model)
 > y lo que **hace hoy** (código en `main` + trabajo no commiteado de esta sesión).
 > Complemento de [Master Blueprint](TSM_CORE_MASTER_BLUEPRINT.md).
 >
-> **Evidencia:** Alembic hasta `20260830_0025` (V5.6) · `pytest -q` → **132 passed, 54 failed, 1 skipped**
-> · `npm run typecheck` + `npm run build` verdes.
+> **Evidencia:** Alembic hasta `20260830_0025` (V5.6, confirmado head en el re-audit del
+> 2026-09-04 — cadena lineal de 25 revisiones, sin ramas) · **153 tests colectados**
+> (`pytest --collect-only -q`, 2026-09-04; pass/fail real NO VERIFICADO en este re-audit —
+> requiere `TEST_DATABASE_URL` local confirmado, ver
+> [`../operations/TESTING.md`](../operations/TESTING.md)) · `npm run typecheck` + `npm run build` verdes.
 > **Este documento no autoriza** migraciones, DDL/DML, cambios de autorización ni V5.7.
+>
+> ---
+> **Re-auditoría 2026-09-04 — qué cambió desde la última verificación de este documento:**
+> - `tests/test_ui_consistency.py` y `tests/test_work_order_ux.py` (los 27 fallos de P2-05
+>   atribuidos a contratos Jinja retirados) **ya no existen** en `backend/tests/` — fueron
+>   eliminados, no reescritos. El conteo total de tests bajó de ~187 a 153 colectados.
+>   P2-05 debe releerse como "parcialmente resuelto por retiro", no como abierto sin cambios.
+> - Confirmado por inspección directa: `backend/templates/` no existe y ningún controlador
+>   llama `render_template` — el cutover React-only es un hecho verificado, no una
+>   declaración de intención.
+> - Confirmado por inspección directa: los 42 endpoints legacy bajo `/api/produccion/*`,
+>   `/api/mes/*`, `/api/seguimiento/*`, `/api/mensajes/*`, `/catalogo-ot/*`, `/reporte/api/*`
+>   **siguen registrados y vivos** (no fueron borrados, solo sus vistas Jinja) — confirma
+>   P2-02 exactamente como estaba descrito. Catálogo completo de rutas:
+>   [`../api/API_OVERVIEW.md`](../api/API_OVERVIEW.md).
+> - Corrección menor: `ProductionIncidentService` (P1-03) no es un archivo separado —
+>   vive en `backend/services/production_execution_service.py`, junto con
+>   `ProductionExecutionService`. Sigue sin tener ningún endpoint que lo llame.
+> - Nuevo trabajo visual no relacionado con estos gaps funcionales, ya commiteado: rediseño
+>   del header/nav (composición de dos bandas inspirada en el sistema histórico), rediseño
+>   del Dashboard (KPIs enriquecidos con datos reales ya existentes en el backend, sin
+>   inventar ninguno), pulido de botones/dropdowns/iconos en Orders/Production/Warehouse/
+>   Reports/Settings. Ninguno de estos cambios toca los gaps funcionales listados abajo.
+> ---
 
 ## Leyenda
 
@@ -54,7 +107,7 @@ ausente · `P2` deuda que frena evolución · `P3` cosmético/ordenado.
 - **INTENDED** (`SEQUENCE_OPERATOR_EXECUTION`, Operating Model §7.2): el operador ve su trabajo asignado y
   ejecuta comandos atómicos `start / pause / resume / progress / complete`, cada uno con sesión, evento e
   idempotencia.
-- **CURRENT**: `utils/production_execution_service.py` implementa **todos** esos comandos (V5.5). De ellos,
+- **CURRENT**: `services/production_execution_service.py` implementa **todos** esos comandos (V5.5). De ellos,
   solo `capture_retrospective_execution` está cableado, desde el endpoint legacy
   `PUT /api/produccion/avances/<id>/ejecucion-retrospectiva`. `/api/v1` no expone **ninguna** mutación de
   producción; el SPA es 100 % lectura en Producción.
@@ -117,7 +170,7 @@ existe desde V5.5 pero está vacía en la práctica porque P0-01 impide generarl
 ### P1-06 · Reporte fotográfico — **MITIGADO en esta sesión**
 
 `POST /api/v1/production/orders/<id>/photo-report` (permiso `reports.generate`),
-`GET /reporte/api/fotos/<ot_id>` y `utils/photo_report_builder.py` ya existían y funcionaban sin ninguna
+`GET /reporte/api/fotos/<ot_id>` y `services/photo_report_builder.py` ya existían y funcionaban sin ninguna
 superficie de usuario. Ahora hay un diálogo real (`features/reports/PhotoReportDialog.tsx`) que lista las
 fotografías de la OT, permite agrupar cada una por proceso (decisión del usuario, nada inferido),
 respeta el límite de 20 imágenes del backend y abre el HTML devuelto en una pestaña para imprimir/PDF.

@@ -126,17 +126,14 @@ def test_viewer_can_load_only_a_published_tracking_photo(
 
 
 def test_tracking_and_production_expose_the_new_photo_workflow(client, login, ids):
-    login('admin')
-
-    tracking_page = client.get('/seguimiento/ot/2026-TEST').get_data(as_text=True)
-    production_page = client.get(f"/produccion/{ids['ot']}").get_data(as_text=True)
-
-    assert 'Seleccionar fotografías' in tracking_page
-    assert 'Fotografías del avance' in tracking_page
-    assert 'data-tracking-view="photos"' in tracking_page
-    assert 'Seguimiento' in production_page
+    login('editor')
+    workspace = client.get(f"/api/v1/production/orders/{ids['ot']}")
+    assert workspace.status_code == 200
+    assert workspace.get_json()['data']['capabilities']['view_reports'] is True
+    report = client.post(f"/api/v1/production/orders/{ids['ot']}/photo-report", json={'selected_images': []})
+    assert report.status_code == 400  # Authorized; requires a real selection.
+    assert report.get_json()['error']['code'] == 'MISSING_SELECTION'
 
     login('viewer')
-    viewer_page = client.get('/seguimiento/ot/2026-TEST').get_data(as_text=True)
-    assert 'Seleccionar fotografías' not in viewer_page
-    assert 'Fotografías del avance' in viewer_page
+    assert client.get(f"/api/seguimiento/{ids['ot']}").status_code == 200
+    assert client.post(f"/api/v1/production/orders/{ids['ot']}/photo-report", json={'selected_images': []}).status_code == 403

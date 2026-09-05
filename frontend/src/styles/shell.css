@@ -1,0 +1,244 @@
+/* ===== TSM CORE — SHELL DE APLICACIÓN =====
+   Gramática de ERP de negocio: barra superior de marca con los módulos
+   como menú, y debajo el panel de control de cada pantalla (acción
+   primaria, migas de pan, búsqueda, paginador).
+
+   El riel lateral desapareció: en un ERP la navegación vive arriba y el
+   ancho completo queda para los datos. En móvil la misma lista se abre
+   como cajón. ===== */
+
+.app-shell {
+  display: flex;
+  min-height: 100%;
+  flex-direction: column;
+  background: var(--tsm-bg-canvas);
+}
+
+/* ===== BARRA DE APLICACIÓN ===== */
+.appbar {
+  position: sticky;
+  z-index: 40;
+  top: 0;
+  display: flex;
+  height: var(--tsm-navbar-height);
+  align-items: center;
+  gap: var(--tsm-space-1);
+  padding: 0 var(--tsm-space-2) 0 6px;
+  background: var(--tsm-brand-solid);
+  color: var(--tsm-fg-inverse);
+}
+
+.appbar__apps {
+  display: none;
+  width: var(--tsm-tap);
+  height: var(--tsm-tap);
+  flex: 0 0 auto;
+  place-items: center;
+  border: 0;
+  border-radius: var(--tsm-radius-control);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  transition: background 120ms ease;
+}
+.appbar__grid {
+  display: grid;
+  width: var(--tsm-tap);
+  height: var(--tsm-tap);
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: var(--tsm-radius-control);
+  color: var(--tsm-fg-inverse);
+}
+.appbar__grid svg { width: 18px; height: 18px; }
+.appbar__apps:hover { background: var(--tsm-navbar-hover); }
+.appbar__apps:focus-visible { outline: none; box-shadow: 0 0 0 2px rgba(255, 255, 255, .7); }
+.appbar__apps svg { width: 18px; height: 18px; }
+
+.appbar__brand {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  padding: 0 var(--tsm-space-3) 0 6px;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -.01em;
+  white-space: nowrap;
+}
+.appbar__brand em { font-style: normal; font-size: 11.5px; font-weight: 500; opacity: .78; }
+
+/* ---- Menú de módulos ---- */
+.appbar__menu { display: flex; min-width: 0; align-items: center; gap: 2px; overflow-x: auto; scrollbar-width: none; }
+.appbar__menu::-webkit-scrollbar { display: none; }
+
+.appbar__item {
+  display: flex;
+  height: var(--tsm-tap);
+  align-items: center;
+  gap: 7px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: var(--tsm-radius-control);
+  background: transparent;
+  color: var(--tsm-navbar-fg);
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background 120ms ease, color 120ms ease;
+}
+.appbar__item:hover { background: var(--tsm-navbar-hover); color: var(--tsm-fg-inverse); }
+.appbar__item:focus-visible { outline: none; box-shadow: 0 0 0 2px rgba(255, 255, 255, .7); }
+.appbar__item.is-active { background: var(--tsm-navbar-active); color: var(--tsm-fg-inverse); font-weight: 600; }
+.appbar__item svg { width: 16px; height: 16px; flex: 0 0 auto; }
+
+/* La maqueta usa navegación tipográfica en escritorio; los iconos reaparecen
+   en el cajón móvil, donde ayudan a reconocer cada módulo. */
+@media (min-width: 901px) {
+  .appbar__item svg { display: none; }
+}
+
+/* ---- Zona derecha ---- */
+.appbar__right { display: flex; align-items: center; gap: 2px; margin-left: auto; }
+
+.appbar__role-wrap { position: relative; flex: 0 0 auto; }
+.appbar__role {
+  display: inline-flex;
+  height: var(--tsm-tap);
+  max-width: 210px;
+  align-items: center;
+  gap: 7px;
+  padding: 0 9px;
+  overflow: hidden;
+  border-radius: var(--tsm-radius-control);
+  background: rgba(255, 255, 255, .16);
+  border: 0;
+  color: var(--tsm-fg-inverse);
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.appbar__role:hover, .appbar__role[aria-expanded="true"] { background: rgba(255, 255, 255, .24); }
+.appbar__role:focus-visible { outline: none; box-shadow: 0 0 0 2px rgba(255, 255, 255, .7); }
+.appbar__role svg { width: 15px; height: 15px; flex: 0 0 auto; opacity: .85; }
+.appbar__role span { overflow: hidden; text-overflow: ellipsis; }
+.appbar__role b { display: inline-flex; min-width: 20px; height: 18px; align-items: center; justify-content: center; padding: 0 5px; border-radius: 999px; background: rgba(255, 255, 255, .2); font-size: 10.5px; font-weight: 800; }
+.appbar__role .appbar__role-chevron { width: 13px; height: 13px; transition: transform 140ms ease; }
+.appbar__role .appbar__role-chevron.is-open { transform: rotate(180deg); }
+
+.appbar__role-menu { position: absolute; z-index: 80; top: calc(100% + 7px); right: 0; width: 288px; overflow: hidden; border: 1px solid var(--tsm-border); border-radius: var(--tsm-radius-workspace-panel); background: var(--tsm-bg-surface); color: var(--tsm-fg-default); box-shadow: var(--tsm-shadow-popover); }
+.appbar__role-menu > header { display: flex; min-height: 42px; align-items: center; justify-content: space-between; padding: 0 13px; border-bottom: 1px solid var(--tsm-border); background: var(--tsm-bg-surface-subtle); }
+.appbar__role-menu > header span { color: var(--tsm-fg-subtle); font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.appbar__role-menu > header strong { display: grid; min-width: 22px; height: 22px; place-items: center; border-radius: 999px; background: var(--tsm-bg-selected); color: var(--tsm-fg-brand); font-size: 11px; }
+.appbar__role-menu > div { display: grid; grid-template-columns: 30px minmax(0, 1fr); align-items: center; gap: 9px; min-height: 49px; padding: 8px 12px; border-bottom: 1px solid var(--tsm-border); }
+.appbar__role-menu > div:last-child { border-bottom: 0; }
+.appbar__role-menu > div.is-primary { background: var(--tsm-bg-selected); }
+.appbar__role-menu > div > span { display: grid; width: 28px; height: 28px; place-items: center; border-radius: 6px; background: var(--tsm-bg-surface-sunken); color: var(--tsm-fg-subtle); }
+.appbar__role-menu > div.is-primary > span { background: var(--tsm-brand-solid); color: var(--tsm-fg-inverse); }
+.appbar__role-menu > div svg { width: 15px; height: 15px; }
+.appbar__role-menu > div strong { display: block; overflow: hidden; font-size: 13px; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
+.appbar__role-menu > div small { display: block; margin-top: 1px; color: var(--tsm-fg-subtle); font-size: 11.5px; }
+
+.appbar__icon {
+  position: relative;
+  display: grid;
+  width: var(--tsm-tap);
+  height: var(--tsm-tap);
+  flex: 0 0 auto;
+  place-items: center;
+  border: 0;
+  border-radius: var(--tsm-radius-control);
+  background: transparent;
+  color: var(--tsm-fg-inverse);
+  cursor: pointer;
+  transition: background 120ms ease;
+}
+.appbar__icon:hover { background: var(--tsm-navbar-hover); }
+.appbar__icon:focus-visible { outline: none; box-shadow: 0 0 0 2px rgba(255, 255, 255, .7); }
+.appbar__icon svg { width: 17px; height: 17px; }
+
+.appbar__user {
+  display: flex;
+  height: var(--tsm-tap);
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px 0 5px;
+  margin-left: var(--tsm-space-1);
+  border: 0;
+  border-radius: var(--tsm-radius-pill);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font-family: inherit;
+  text-decoration: none;
+  transition: background 120ms ease;
+}
+.appbar__user:hover { background: var(--tsm-navbar-hover); }
+.appbar__user:focus-visible { outline: none; box-shadow: 0 0 0 2px rgba(255, 255, 255, .7); }
+.appbar__user.is-active { background: var(--tsm-navbar-active); }
+.appbar__avatar {
+  display: grid;
+  width: 26px;
+  height: 26px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: var(--tsm-radius-pill);
+  background: rgba(255, 255, 255, .92);
+  color: var(--tsm-brand-solid);
+  font-size: 11px;
+  font-weight: 800;
+}
+.appbar__username { font-size: 13px; font-weight: 500; white-space: nowrap; }
+
+/* ===== COLUMNA DE CONTENIDO ===== */
+.app-column { display: flex; min-width: 0; flex: 1; flex-direction: column; }
+.app-main { min-width: 0; flex: 1; padding: var(--tsm-space-4) var(--tsm-space-4) var(--tsm-space-6); }
+
+/* ===== PANEL DE CONTROL =====
+   Barra propia de cada pantalla, pegada bajo la barra de aplicación.
+   Las páginas la componen con .control-panel (ver workspace.css). */
+
+/* ===== CAJÓN MÓVIL ===== */
+.appbar__scrim { position: fixed; z-index: 50; inset: 0; border: 0; padding: 0; background: var(--tsm-scrim); }
+
+@media (max-width: 900px) {
+  .appbar__grid { display: none; }
+  .appbar__apps { display: grid; }
+  .appbar__username { display: none; }
+  .appbar__role-wrap { display: none; }
+
+  .appbar__menu {
+    position: fixed;
+    z-index: 60;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 244px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 2px;
+    padding: var(--tsm-space-3);
+    overflow-y: auto;
+    background: var(--tsm-bg-surface);
+    box-shadow: var(--tsm-shadow-popover);
+    transform: translateX(-100%);
+    transition: transform 200ms cubic-bezier(.4, 0, .2, 1);
+  }
+  .is-drawer-open .appbar__menu { transform: translateX(0); }
+
+  /* Dentro del cajón la barra ya no es azul: los ítems vuelven a la
+     paleta de superficie para que se lean sobre blanco. */
+  .appbar__menu .appbar__item { height: 42px; color: var(--tsm-fg-subtle); font-size: 14px; }
+  .appbar__menu .appbar__item:hover { background: var(--tsm-bg-hover); color: var(--tsm-fg-default); }
+  .appbar__menu .appbar__item.is-active { background: var(--tsm-bg-selected); color: var(--tsm-fg-brand); }
+
+  .app-main { padding: var(--tsm-space-3) var(--tsm-space-3) var(--tsm-space-5); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .appbar__menu, .appbar__item, .appbar__icon, .appbar__user { transition: none; }
+}

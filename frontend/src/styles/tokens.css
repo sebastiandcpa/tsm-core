@@ -1,111 +1,388 @@
+/* ===================================================================
+   TSM CORE — SISTEMA VISUAL "ERP DE PLANTA"
+
+   Gramática de ERP de negocio: lienzo claro, superficies blancas,
+   bordes de 1px, sombra mínima y controles grandes. El usuario final
+   es el operario y el supervisor en planta, no el analista: por eso el
+   tema claro es el predeterminado y los objetivos táctiles son de 36px.
+
+   El tema oscuro existe para turno noche y se resuelve SOLO por token.
+   Ningún componente define color dentro de un bloque de tema.
+
+   Los nombres semánticos son los mismos que ya consumía la app: este
+   archivo cambia valores, no contratos.
+   =================================================================== */
+
 :root {
   color-scheme: light;
-  --tsm-primary: #1d4ed8;
-  --tsm-primary-dark: #1e40af;
-  --tsm-primary-soft: #eff6ff;
-  --tsm-ink: #0f172a;
-  --tsm-text: #1e293b;
-  --tsm-text-soft: #475569;
-  --tsm-muted: #64748b;
-  --tsm-line: #e2e8f0;
-  --tsm-line-strong: #cbd5e1;
-  --tsm-surface: #ffffff;
-  --tsm-surface-soft: #f8fafc;
-  --tsm-canvas: #f8fafc;
-  --tsm-topbar-height: 76px;
-  --tsm-nav-band-height: 52px;
-  --tsm-radius-control: 6px;
+
+  /* ---- Superficies ---- */
+  --tsm-bg-canvas: #eef0f4;          /* el fondo de la aplicación */
+  --tsm-bg-surface: #ffffff;         /* paneles, tablas, tarjetas */
+  --tsm-bg-surface-subtle: #f7f8fa;  /* cabeceras de tabla, barras */
+  --tsm-bg-surface-sunken: #e8eaf0;  /* pistas de progreso, pozos */
+  --tsm-bg-track: #e0e4ea;
+  --tsm-bg-hover: #f1f3f7;
+  --tsm-bg-pressed: #e8ebf1;
+  --tsm-bg-selected: #e8f0fe;
+  --tsm-bg-disabled: #f2f4f7;
+
+  /* ---- Texto ---- */
+  --tsm-fg-default: #1c2430;
+  --tsm-fg-subtle: #626d7d;
+  --tsm-fg-faint: #8b95a4;
+  --tsm-fg-disabled: #a4adb9;
+  --tsm-fg-inverse: #ffffff;
+  --tsm-fg-brand: #1d4fbd;
+  --tsm-fg-selected: #1d4fbd;
+
+  /* ---- Bordes ---- */
+  --tsm-border: #e0e4ea;
+  --tsm-border-strong: #c3cad4;
+  --tsm-border-selected: #2f6fed;
+  --tsm-border-focus: #2f6fed;
+
+  /* ---- Marca ---- */
+  --tsm-brand-solid: #2f6fed;
+  --tsm-brand-strong: #2559c4;
+
+  /* ---- Semánticos: tríada fg / bg / border ---- */
+  --tsm-success-fg: #12805c;
+  --tsm-success-bg: #e3f6ee;
+  --tsm-success-border: #a5ddc7;
+  --tsm-warning-fg: #96590a;
+  --tsm-warning-bg: #fdf1dc;
+  --tsm-warning-border: #ecca8f;
+  --tsm-danger-fg: #bc2b2b;
+  --tsm-danger-bg: #fdeaea;
+  --tsm-danger-border: #f0b6b6;
+  --tsm-info-fg: #0b6f88;
+  --tsm-info-bg: #e2f4f9;
+  --tsm-info-border: #a3d8e6;
+  --tsm-alt-fg: #6b3fbe;
+  --tsm-alt-bg: #efe9fb;
+  --tsm-alt-border: #c9b6ee;
+
+  /* ---- Identidad de proceso ----
+     El mismo proceso usa el mismo acento en toda la app. */
+  --tsm-process-habilitado: #c2571a;
+  --tsm-process-armado: #1173b8;
+  --tsm-process-soldadura: #c73838;
+  --tsm-process-limpieza: #0f8f68;
+  --tsm-process-liberacion: #7a4fd0;
+  --tsm-process-galvanizado: #0d8b9c;
+  --tsm-process-pintura: #bf3c85;
+  --tsm-process-arenado: #5b6675;
+  --tsm-process-despacho: #41506a;
+  --tsm-process-fallback: #626d7d;
+
+  /* ---- Material ----
+     En claro la elevación es sombra; en oscuro pasa a ser tono. */
+  --tsm-shadow-panel: 0 1px 2px rgba(20, 28, 40, .07), 0 1px 1px rgba(20, 28, 40, .04);
+  --tsm-shadow-lift: 0 4px 12px rgba(20, 28, 40, .13);
+  --tsm-shadow-popover: 0 12px 32px rgba(20, 28, 40, .18);
+  --tsm-scrim: rgba(15, 23, 42, .42);
+  --tsm-scrollbar-thumb: #c3cad4;
+  --tsm-scrollbar-thumb-hover: #a4adb9;
+  --tsm-navbar-fg: rgba(255, 255, 255, .86);
+  --tsm-navbar-hover: rgba(255, 255, 255, .14);
+  --tsm-navbar-active: rgba(255, 255, 255, .22);
+}
+
+/* ===================================================================
+   TEMA OSCURO
+   Se redefinen únicamente los valores anteriores. La app estampa
+   data-theme explícitamente (claro por defecto), y la consulta de
+   medios cubre el caso en que todavía no se haya estampado nada.
+   =================================================================== */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+
+    --tsm-bg-canvas: #14171c;
+    --tsm-bg-surface: #1d2128;
+    --tsm-bg-surface-subtle: #232830;
+    --tsm-bg-surface-sunken: #101317;
+    --tsm-bg-track: #2e353f;
+    --tsm-bg-hover: #272d36;
+    --tsm-bg-pressed: #2f3641;
+    --tsm-bg-selected: #172a45;
+    --tsm-bg-disabled: #1f242b;
+
+    --tsm-fg-default: #e7eaf0;
+    --tsm-fg-subtle: #9aa4b2;
+    --tsm-fg-faint: #6d7684;
+    --tsm-fg-disabled: #5a6371;
+    --tsm-fg-inverse: #ffffff;
+    --tsm-fg-brand: #7fadff;
+    --tsm-fg-selected: #7fadff;
+
+    --tsm-border: #2e353f;
+    --tsm-border-strong: #454e5b;
+    --tsm-border-selected: #4c8dff;
+    --tsm-border-focus: #7fadff;
+
+    --tsm-brand-solid: #4c8dff;
+    --tsm-brand-strong: #3d7ae8;
+
+    --tsm-success-fg: #46cf9d;
+    --tsm-success-bg: #102a22;
+    --tsm-success-border: #1f5442;
+    --tsm-warning-fg: #f2b53c;
+    --tsm-warning-bg: #2a1f0c;
+    --tsm-warning-border: #574216;
+    --tsm-danger-fg: #ff8a8a;
+    --tsm-danger-bg: #2c1618;
+    --tsm-danger-border: #5f2d30;
+    --tsm-info-fg: #55c4de;
+    --tsm-info-bg: #102a31;
+    --tsm-info-border: #235561;
+    --tsm-alt-fg: #b795f5;
+    --tsm-alt-bg: #221a38;
+    --tsm-alt-border: #463569;
+
+    --tsm-process-habilitado: #ff9d4d;
+    --tsm-process-armado: #4db8f0;
+    --tsm-process-soldadura: #ff7a7a;
+    --tsm-process-limpieza: #3fd6a0;
+    --tsm-process-liberacion: #b18cf5;
+    --tsm-process-galvanizado: #3fd0e0;
+    --tsm-process-pintura: #f472b6;
+    --tsm-process-arenado: #94a3b8;
+    --tsm-process-despacho: #a9b7cc;
+    --tsm-process-fallback: #9aa4b2;
+
+    --tsm-shadow-panel: 0 1px 2px rgba(0, 0, 0, .4);
+    --tsm-shadow-lift: 0 6px 16px rgba(0, 0, 0, .5);
+    --tsm-shadow-popover: 0 16px 40px rgba(0, 0, 0, .6);
+    --tsm-scrim: rgba(3, 6, 10, .6);
+    --tsm-scrollbar-thumb: #3a4452;
+    --tsm-scrollbar-thumb-hover: #4c586a;
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --tsm-bg-canvas: #14171c;
+  --tsm-bg-surface: #1d2128;
+  --tsm-bg-surface-subtle: #232830;
+  --tsm-bg-surface-sunken: #101317;
+  --tsm-bg-track: #2e353f;
+  --tsm-bg-hover: #272d36;
+  --tsm-bg-pressed: #2f3641;
+  --tsm-bg-selected: #172a45;
+  --tsm-bg-disabled: #1f242b;
+
+  --tsm-fg-default: #e7eaf0;
+  --tsm-fg-subtle: #9aa4b2;
+  --tsm-fg-faint: #6d7684;
+  --tsm-fg-disabled: #5a6371;
+  --tsm-fg-inverse: #ffffff;
+  --tsm-fg-brand: #7fadff;
+  --tsm-fg-selected: #7fadff;
+
+  --tsm-border: #2e353f;
+  --tsm-border-strong: #454e5b;
+  --tsm-border-selected: #4c8dff;
+  --tsm-border-focus: #7fadff;
+
+  --tsm-brand-solid: #4c8dff;
+  --tsm-brand-strong: #3d7ae8;
+
+  --tsm-success-fg: #46cf9d;
+  --tsm-success-bg: #102a22;
+  --tsm-success-border: #1f5442;
+  --tsm-warning-fg: #f2b53c;
+  --tsm-warning-bg: #2a1f0c;
+  --tsm-warning-border: #574216;
+  --tsm-danger-fg: #ff8a8a;
+  --tsm-danger-bg: #2c1618;
+  --tsm-danger-border: #5f2d30;
+  --tsm-info-fg: #55c4de;
+  --tsm-info-bg: #102a31;
+  --tsm-info-border: #235561;
+  --tsm-alt-fg: #b795f5;
+  --tsm-alt-bg: #221a38;
+  --tsm-alt-border: #463569;
+
+  --tsm-process-habilitado: #ff9d4d;
+  --tsm-process-armado: #4db8f0;
+  --tsm-process-soldadura: #ff7a7a;
+  --tsm-process-limpieza: #3fd6a0;
+  --tsm-process-liberacion: #b18cf5;
+  --tsm-process-galvanizado: #3fd0e0;
+  --tsm-process-pintura: #f472b6;
+  --tsm-process-arenado: #94a3b8;
+  --tsm-process-despacho: #a9b7cc;
+  --tsm-process-fallback: #9aa4b2;
+
+  --tsm-shadow-panel: 0 1px 2px rgba(0, 0, 0, .4);
+  --tsm-shadow-lift: 0 6px 16px rgba(0, 0, 0, .5);
+  --tsm-shadow-popover: 0 16px 40px rgba(0, 0, 0, .6);
+  --tsm-scrim: rgba(3, 6, 10, .6);
+  --tsm-scrollbar-thumb: #3a4452;
+  --tsm-scrollbar-thumb-hover: #4c586a;
+}
+
+/* ===================================================================
+   ESCALA, DENSIDAD Y FORMA — idénticas en ambos temas
+   =================================================================== */
+:root {
+  /* Espaciado base 4px */
+  --tsm-space-1: 4px;
+  --tsm-space-2: 8px;
+  --tsm-space-3: 12px;
+  --tsm-space-4: 16px;
+  --tsm-space-5: 20px;
+  --tsm-space-6: 24px;
+  --tsm-space-8: 32px;
+
+  /* Densidad: respira más que la versión anterior porque se opera con
+     guantes sobre tablet, no con mouse de precisión. */
+  --tsm-row-height: 40px;
+  --tsm-row-height-relaxed: 46px;
+  --tsm-control-height: 32px;
+  --tsm-control-height-lg: 36px;
+  --tsm-tap: 36px;
+
+  /* Shell: barra superior de aplicación, sin riel lateral. */
+  --tsm-navbar-height: 46px;
+  --tsm-header-height: 46px;
+  --tsm-controlpanel-height: 52px;
+  /* Conservados: hay reglas heredadas que aún los referencian. */
+  --tsm-sidebar-width: 0px;
+  --tsm-sidebar-width-collapsed: 0px;
+
+  /* Micro-etiqueta: un solo tratamiento en toda la app. Sube de 9.5 a
+     11px porque la anterior era ilegible a un metro de distancia. */
+  --tsm-label-size: 11px;
+  --tsm-label-weight: 600;
+  --tsm-label-tracking: .02em;
+
+  --tsm-radius-control: 4px;
   --tsm-radius-panel: 8px;
   --tsm-radius: 8px;
-  --tsm-table-row-height: 54px;
-  --tsm-shadow-panel: 0 1px 3px rgba(15, 23, 42, 0.05);
-  --tsm-shadow-popover: 0 10px 24px rgba(15, 23, 42, 0.12);
+  --tsm-radius-workspace-panel: 8px;
+  --tsm-radius-pill: 999px;
 
-  /* Compatibility variables */
-  --topbar-height: var(--tsm-topbar-height);
+  /* ---- Tipografía ----
+     Figtree para interfaz (aperturas abiertas, legible a 12px);
+     DM Mono sólo para códigos y cifras que se comparan en columna. */
+  --tsm-font-ui: 'Figtree', 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+  --tsm-font-data: 'DM Mono', ui-monospace, Consolas, 'Courier New', monospace;
+
+  /* ---- Alias conservados ----
+     Toda regla existente sigue resolviendo contra la paleta de arriba. */
+  --tsm-primary: var(--tsm-brand-solid);
+  --tsm-primary-dark: var(--tsm-brand-strong);
+  --tsm-primary-soft: var(--tsm-bg-selected);
+  --tsm-ink: var(--tsm-fg-default);
+  --tsm-text: var(--tsm-fg-default);
+  --tsm-text-soft: var(--tsm-fg-subtle);
+  --tsm-muted: var(--tsm-fg-subtle);
+  --tsm-line: var(--tsm-border);
+  --tsm-line-strong: var(--tsm-border-strong);
+  --tsm-line-panel: var(--tsm-border);
+  --tsm-line-inner: var(--tsm-border);
+  --tsm-surface: var(--tsm-bg-surface);
+  --tsm-surface-soft: var(--tsm-bg-surface-subtle);
+  --tsm-surface-header: var(--tsm-bg-surface-subtle);
+  --tsm-canvas: var(--tsm-bg-canvas);
+  --tsm-table-row-height: var(--tsm-row-height);
+  --topbar-height: var(--tsm-navbar-height);
   --radius-control: var(--tsm-radius-control);
   --radius-panel: var(--tsm-radius-panel);
-  --radius-shell: 10px;
-  --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius-lg: 10px;
-  --surface-app: var(--tsm-canvas);
-  --surface-workspace: var(--tsm-canvas);
-  --surface-panel: var(--tsm-surface);
-  --surface-interactive: var(--tsm-surface-soft);
-  --border-subtle: var(--tsm-line);
-  --border-strong: var(--tsm-line-strong);
-  --text-primary: var(--tsm-ink);
-  --text-secondary: var(--tsm-text-soft);
-  --text-muted: var(--tsm-muted);
-  --primary: var(--tsm-primary);
-  --success: #059669;
-  --warning: #d97706;
-  --danger: #dc2626;
-  --color-canvas: var(--tsm-canvas);
-  --color-workspace: var(--tsm-canvas);
-  --color-surface: var(--tsm-surface);
-  --color-surface-soft: #f1f5f9;
-  --color-surface-raised: #ffffff;
-  --color-border: var(--tsm-line);
-  --color-border-strong: var(--tsm-line-strong);
-  --color-text: var(--tsm-ink);
-  --color-text-soft: var(--tsm-text-soft);
-  --color-muted: var(--tsm-muted);
-  --color-primary: var(--tsm-primary);
-  --color-primary-strong: var(--tsm-primary-dark);
-  --color-primary-soft: var(--tsm-primary-soft);
-  --color-positive: #059669;
-  --color-positive-soft: #ecfdf5;
-  --color-warning: #d97706;
-  --color-warning-soft: #fffbeb;
-  --color-danger: #dc2626;
-  --color-danger-soft: #fef2f2;
+  --radius-shell: var(--tsm-radius-panel);
+  --radius-sm: var(--tsm-radius-control);
+  --radius-md: var(--tsm-radius-panel);
+  --radius-lg: var(--tsm-radius-panel);
+  --surface-app: var(--tsm-bg-canvas);
+  --surface-workspace: var(--tsm-bg-canvas);
+  --surface-panel: var(--tsm-bg-surface);
+  --surface-interactive: var(--tsm-bg-surface-subtle);
+  --border-subtle: var(--tsm-border);
+  --border-strong: var(--tsm-border-strong);
+  --text-primary: var(--tsm-fg-default);
+  --text-secondary: var(--tsm-fg-subtle);
+  --text-muted: var(--tsm-fg-subtle);
+  --primary: var(--tsm-brand-solid);
+  --success: var(--tsm-success-fg);
+  --warning: var(--tsm-warning-fg);
+  --danger: var(--tsm-danger-fg);
+  --color-canvas: var(--tsm-bg-canvas);
+  --color-workspace: var(--tsm-bg-canvas);
+  --color-surface: var(--tsm-bg-surface);
+  --color-surface-soft: var(--tsm-bg-surface-subtle);
+  --color-surface-raised: var(--tsm-bg-surface);
+  --color-border: var(--tsm-border);
+  --color-border-strong: var(--tsm-border-strong);
+  --color-text: var(--tsm-fg-default);
+  --color-text-soft: var(--tsm-fg-subtle);
+  --color-muted: var(--tsm-fg-subtle);
+  --color-primary: var(--tsm-brand-solid);
+  --color-primary-strong: var(--tsm-brand-strong);
+  --color-primary-soft: var(--tsm-bg-selected);
+  --color-positive: var(--tsm-success-fg);
+  --color-positive-soft: var(--tsm-success-bg);
+  --color-positive-border: var(--tsm-success-border);
+  --color-warning: var(--tsm-warning-fg);
+  --color-warning-soft: var(--tsm-warning-bg);
+  --color-warning-border: var(--tsm-warning-border);
+  --color-danger: var(--tsm-danger-fg);
+  --color-danger-soft: var(--tsm-danger-bg);
+  --color-danger-border: var(--tsm-danger-border);
+  --color-info: var(--tsm-info-fg);
+  --color-info-border: var(--tsm-info-border);
+  --color-neutral-border: var(--tsm-border-strong);
 
-  /* Semantic status triads (text / soft background already above; border added here) */
-  --color-info: var(--color-primary);
-  --color-info-border: #bfdbfe;
-  --color-positive-border: #a7e7cc;
-  --color-warning-border: #fde68a;
-  --color-danger-border: #fecaca;
-  --color-neutral-border: var(--tsm-line-strong);
-
-  /* Process accent identity — the same manufacturing process uses the same
-     accent everywhere (route stepper, matrix header, KPI cards). */
-  --tsm-process-habilitado: #ea580c;
-  --tsm-process-armado: #0284c7;
-  --tsm-process-soldadura: #dc2626;
-  --tsm-process-limpieza: #10b981;
-  --tsm-process-liberacion: #8b5cf6;
-  --tsm-process-galvanizado: #06b6d4;
-  --tsm-process-pintura: #db2777;
-  --tsm-process-arenado: #475569;
-  --tsm-process-despacho: #1e293b;
-  --tsm-process-fallback: #64748b;
-
-  /* Production workspace surfaces (historical Producción panel framing) */
-  --tsm-line-panel: #dbe4ef;
-  --tsm-line-inner: #e5eaf1;
-  --tsm-surface-header: #fbfcfe;
-  --tsm-radius-workspace-panel: 9px;
-
-  --control-height: 36px;
+  --control-height: var(--tsm-control-height-lg);
   --shadow-surface: var(--tsm-shadow-panel);
-  --focus-ring: 0 0 0 2px rgba(37, 99, 235, 0.2);
-  font-family: 'Source Sans 3', 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+  --focus-ring: 0 0 0 3px color-mix(in srgb, var(--tsm-brand-solid) 30%, transparent);
+
+  font-family: var(--tsm-font-ui);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
 }
 
+/* ===================================================================
+   BASE
+   =================================================================== */
 * { box-sizing: border-box; }
 html, body, #root { width: 100%; height: 100%; margin: 0; }
 html { min-width: 320px; overflow-x: hidden; background: var(--color-canvas); }
-body { min-width: 320px; overflow-x: hidden; color: var(--color-text); background: var(--color-canvas); }
-button, input, select { font: inherit; }
+body {
+  min-width: 320px;
+  overflow-x: hidden;
+  color: var(--color-text);
+  background: var(--color-canvas);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+button, input, select, textarea { font: inherit; }
 a { color: inherit; }
 button, a { -webkit-tap-highlight-color: transparent; }
 :focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+
+/* Cifras que se comparan en columna: siempre tabulares. */
+.tnum, [class*="num"], td, th { font-variant-numeric: tabular-nums; }
+
+/* ===== SUPERFICIES DEL NAVEGADOR =====
+   Selección, cursor, scrollbars y controles nativos también llevan el
+   diseño; dejarlos por defecto es lo que hace que una app parezca
+   inacabada. */
+::selection { background: var(--tsm-bg-selected); color: var(--tsm-fg-default); }
+input, textarea, [contenteditable] { caret-color: var(--tsm-brand-solid); }
+:root { accent-color: var(--tsm-brand-solid); }
+a { text-underline-offset: 2px; }
+* { scrollbar-width: thin; scrollbar-color: var(--tsm-scrollbar-thumb) transparent; }
+*::-webkit-scrollbar { width: 10px; height: 10px; }
+*::-webkit-scrollbar-track { background: transparent; }
+*::-webkit-scrollbar-thumb { border: 2px solid transparent; border-radius: 999px; background-color: var(--tsm-scrollbar-thumb); background-clip: content-box; }
+*::-webkit-scrollbar-thumb:hover { background-color: var(--tsm-scrollbar-thumb-hover); }
+*::-webkit-scrollbar-corner { background: transparent; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }

@@ -125,7 +125,7 @@ export function PhotoReportDialog({ order, onClose }: { order: PhotoReportTarget
           {formError && <p className="settings-form-error" role="alert">{formError}</p>}
           {reportUrl && (
             <p className="photo-report-ready">
-              <Icon name="report" /> Reporte generado.{' '}
+              <Icon name="reports" /> Reporte generado.{' '}
               <a href={reportUrl} target="_blank" rel="noopener noreferrer">Abrir en una pestaña nueva</a>
             </p>
           )}
@@ -198,7 +198,7 @@ export function PhotoReportDialog({ order, onClose }: { order: PhotoReportTarget
                     >
                       {photo.thumbnail
                         ? <img src={photo.thumbnail} alt="" loading="lazy" />
-                        : <span className="photo-report-card__placeholder"><Icon name="report" /></span>}
+                        : <span className="photo-report-card__placeholder"><Icon name="reports" /></span>}
                       <strong>{photo.nombre}</strong>
                       {assigned && <em className="chip">{assigned}</em>}
                     </button>

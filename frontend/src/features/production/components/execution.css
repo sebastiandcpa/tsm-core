@@ -1,0 +1,22 @@
+.execution-cell { border: 0; border-bottom: 1px dotted currentColor; background: transparent; color: var(--tsm-fg-brand); cursor: pointer; min-width: 36px; min-height: 32px; font: inherit; }
+.execution-panel { margin-block: 20px; padding: 20px; border: 1px solid var(--tsm-border); border-radius: 10px; background: var(--tsm-bg-surface); scroll-margin-top: 80px; }
+.execution-panel h3, .execution-panel h4 { margin: 0 0 10px; }
+.execution-panel p { margin: 6px 0; }
+.execution-panel__header, .execution-row { display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; }
+.execution-panel__header { margin-bottom: 16px; }
+.execution-row { padding-block: 12px; border-bottom: 1px solid var(--tsm-border); }
+.execution-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.execution-panel button { font: inherit; font-size: 13px; min-height: 36px; padding: 7px 10px; border: 1px solid var(--tsm-border-strong); border-radius: 6px; color: inherit; background: transparent; cursor: pointer; }
+.execution-panel button:hover:not(:disabled) { background: var(--tsm-bg-hover); }
+.execution-panel button:disabled { opacity: .45; cursor: not-allowed; }
+.execution-panel input, .execution-panel select, .execution-panel textarea { display: block; width: 100%; font: inherit; padding: 8px; border: 1px solid var(--tsm-border-strong); border-radius: 5px; color: var(--tsm-fg-default); background: var(--tsm-bg-surface); }
+.execution-panel label { display: block; margin-block: 8px; font-size: 13px; }
+.execution-panel fieldset { border: 0; margin: 16px 0 0; padding: 0; }
+.execution-panel fieldset button { margin: 6px 6px 0 0; }
+.execution-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-block: 20px; }
+.execution-note { font-size: 13px; opacity: .8; }
+.execution-error { color: var(--tsm-danger-fg); }
+.execution-history { margin: 0; padding-left: 24px; font-size: 13px; }
+.execution-history li { padding-block: 8px; }
+.execution-panel details { margin-block: 16px; }
+@media (max-width: 900px) { .execution-grid { grid-template-columns: 1fr; } .execution-panel__header, .execution-row { flex-direction: column; } }

@@ -5,21 +5,7 @@
 /* ===== READOUT STRIP — same instrument-panel language as Dashboard/Órdenes:
    one bordered strip, internal dividers, dark hero cell for the
    authoritative count, semantic value color instead of a status dot. ===== */
-.production-readout { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); overflow: hidden; border: 1px solid var(--tsm-line-panel); border-radius: var(--tsm-radius-workspace-panel); background: var(--tsm-surface); box-shadow: var(--tsm-shadow-panel); }
-.production-readout__item { display: flex; min-width: 0; flex-direction: column; justify-content: center; gap: 4px; padding: 10px 16px; border-right: 1px solid var(--tsm-line-inner); }
-.production-readout__item:last-child { border-right: 0; }
-.production-readout__item span { overflow: hidden; color: #8794a7; font-size: 9px; font-weight: 850; letter-spacing: .09em; text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }
-.production-readout__item strong { overflow: hidden; color: #20314a; font-size: 22px; font-weight: 850; letter-spacing: -.02em; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.production-readout__item--primary { background: var(--tsm-ink); }
-.production-readout__item--primary span { color: #94a3b8; }
-.production-readout__item--primary strong { color: #ffffff; font-size: 26px; }
-.production-readout__item strong.is-active { color: #1557c5; }
-.production-readout__item strong.is-positive { color: #059669; }
-.production-readout__item.is-danger { background: var(--color-danger-soft); }
-.production-readout__item strong.is-danger { color: var(--color-danger); }
 
-.workspace-panel.production-panel { border-top: 3px solid var(--tsm-primary); }
-.tracking-workspace { border-top: 3px solid var(--tsm-primary); }
 
 /* ===== QUEUE TABLE — one OT per row, many OTs on screen ===== */
 .production-queue-table { table-layout: fixed; min-width: 1240px; }
@@ -44,9 +30,9 @@
 .queue-attention em { font-style: normal; }
 
 .queue-processes { display: flex; align-items: flex-start; gap: 4px; flex-wrap: wrap; }
-.queue-processes__empty { color: #94a3b8; font-size: 10px; font-weight: 700; }
-.queue-process { display: inline-flex; min-width: 32px; flex-direction: column; align-items: center; gap: 3px; color: #57677d; font-size: 9px; font-weight: 850; letter-spacing: .04em; }
-.queue-process i { display: block; width: 100%; height: 3px; overflow: hidden; background: #e5eaf1; border-radius: 99px; }
+.queue-processes__empty { color: var(--tsm-fg-subtle); font-size: 10px; font-weight: 700; }
+.queue-process { display: inline-flex; min-width: 32px; flex-direction: column; align-items: center; gap: 3px; color: var(--tsm-fg-subtle); font-size: 9px; font-weight: 850; letter-spacing: .04em; }
+.queue-process i { display: block; width: 100%; height: 3px; overflow: hidden; background: var(--tsm-border); border-radius: 99px; }
 .queue-process b { display: block; height: 100%; background: var(--process-accent, var(--tsm-process-fallback)); border-radius: inherit; }
 
 /* Supervisory table: same row component as the queue, tighter columns so many
@@ -60,7 +46,7 @@
 .tracking-table .queue-col-weight { width: 116px; }
 .tracking-table .queue-col-date { width: 92px; }
 .tracking-table .queue-col-status { width: 104px; }
-.tracking-table-scroll { max-height: calc(100vh - 406px); }
+.tracking-table-scroll { max-height: calc(100vh - 338px); }
 .tracking-panel-empty { padding: 12px 14px; }
 
 /* ===== TRACKING WORKSPACE ===== */
@@ -77,25 +63,25 @@
 .tracking-insights { display: flex; flex-direction: column; overflow-y: auto; background: var(--tsm-surface-soft); }
 .tracking-insight-panel { border-bottom: 1px solid var(--tsm-line-inner); background: var(--tsm-surface); }
 .tracking-insight-panel > .panel-header + * { padding: 10px 14px; }
-.tracking-process-summary article { padding: 8px 0; border-bottom: 1px solid #f1f5f9; }
+.tracking-process-summary article { padding: 8px 0; border-bottom: 1px solid var(--tsm-bg-hover); }
 .tracking-process-summary article:last-child { padding-bottom: 0; border-bottom: 0; }
 .tracking-process-summary article > div { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 5px; }
-.tracking-process-summary strong { color: #27364e; font-size: 10.5px; font-weight: 850; }
-.tracking-process-summary span { color: #1557c5; font-size: 10.5px; font-weight: 850; font-variant-numeric: tabular-nums; }
-.tracking-process-summary small { display: block; margin-top: 4px; color: #94a3b8; font-size: 9.5px; font-weight: 650; }
+.tracking-process-summary strong { color: var(--tsm-fg-default); font-size: 10.5px; font-weight: 850; }
+.tracking-process-summary span { color: var(--tsm-fg-brand); font-size: 10.5px; font-weight: 850; font-variant-numeric: tabular-nums; }
+.tracking-process-summary small { display: block; margin-top: 4px; color: var(--tsm-fg-subtle); font-size: 9.5px; font-weight: 650; }
 
-.tracking-alert-list article { display: flex; gap: 9px; padding: 9px 0; border-bottom: 1px solid #f1f5f9; }
+.tracking-alert-list article { display: flex; gap: 9px; padding: 9px 0; border-bottom: 1px solid var(--tsm-bg-hover); }
 .tracking-alert-list article:last-child { padding-bottom: 0; border-bottom: 0; }
 .tracking-alert-list article > i { width: 6px; height: 6px; flex-shrink: 0; margin-top: 4px; border-radius: 50%; background: var(--tsm-muted); }
 .tracking-alert-list article.is-high > i { background: var(--color-danger); }
 .tracking-alert-list article.is-medium > i { background: var(--color-warning); }
-.tracking-alert-list strong { display: block; margin-bottom: 2px; color: #27364e; font-size: 10.5px; font-weight: 850; }
+.tracking-alert-list strong { display: block; margin-bottom: 2px; color: var(--tsm-fg-default); font-size: 10.5px; font-weight: 850; }
 .tracking-alert-list span { color: var(--tsm-muted); font-size: 9.5px; font-weight: 650; line-height: 1.4; }
 
 .tracking-clear-state { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 20px 12px; text-align: center; }
-.tracking-clear-state svg { width: 20px; height: 20px; color: #cbd5e1; }
-.tracking-clear-state strong { color: #475569; font-size: 11px; font-weight: 850; }
-.tracking-clear-state span { color: #94a3b8; font-size: 10px; font-weight: 650; }
+.tracking-clear-state svg { width: 20px; height: 20px; color: var(--tsm-border-strong); }
+.tracking-clear-state strong { color: var(--tsm-fg-default); font-size: 11px; font-weight: 850; }
+.tracking-clear-state span { color: var(--tsm-fg-subtle); font-size: 10px; font-weight: 650; }
 
 /* ===== RESPONSIVE ===== */
 @media (max-width: 900px) {

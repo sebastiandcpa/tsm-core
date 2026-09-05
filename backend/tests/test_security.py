@@ -4,15 +4,15 @@ from werkzeug.security import check_password_hash
 
 
 def test_report_routes_require_authentication(client, ids):
-    page_routes = [
-        ('get', f"/reporte/seleccionar/{ids['ot']}"),
-        ('post', '/reporte/generar'),
+    api_routes = [
+        ('get', '/api/v1/reports/orders'),
+        ('post', f"/api/v1/production/orders/{ids['ot']}/photo-report"),
     ]
 
-    for method, route in page_routes:
+    for method, route in api_routes:
         response = getattr(client, method)(route)
-        assert response.status_code == 302
-        assert response.headers['Location'].startswith('/?next=')
+        assert response.status_code == 401
+        assert response.get_json()['error']['code'] == 'AUTHENTICATION_REQUIRED'
 
     for route in (
         f"/reporte/api/fotos/{ids['ot']}",
@@ -48,8 +48,8 @@ def test_viewer_cannot_modify_production_or_generate_reports(client, login, ids)
             json={'ot_id': ids['ot'], 'mensaje': 'No permitido'},
         ),
         client.post(
-            '/reporte/generar',
-            data={'ot_id': ids['ot'], 'selected_images': 'PROCESO::imagen'},
+            f"/api/v1/production/orders/{ids['ot']}/photo-report",
+            json={'selected_images': []},
         ),
     ]
 
@@ -116,11 +116,11 @@ def test_progress_cannot_exceed_component_quantity(client, login, ids):
 
 def test_report_image_count_is_limited(client, login, ids):
     login('editor')
-    selected_images = [f'PROCESO::imagen_{index}' for index in range(31)]
+    selected_images = [{'process_name': 'PROCESO', 'image_id': f'imagen_{index}'} for index in range(31)]
 
     response = client.post(
-        '/reporte/generar',
-        data={'ot_id': ids['ot'], 'selected_images': selected_images},
+        f"/api/v1/production/orders/{ids['ot']}/photo-report",
+        json={'selected_images': selected_images},
     )
 
     assert response.status_code == 413
@@ -130,77 +130,60 @@ def test_report_rejects_malformed_image_identifiers(client, login, ids):
     login('editor')
 
     response = client.post(
-        '/reporte/generar',
-        data={
-            'ot_id': ids['ot'],
-            'selected_images': 'PROCESO::<script>alert(1)</script>::PROCESO',
+        f"/api/v1/production/orders/{ids['ot']}/photo-report",
+        json={
+            'selected_images': [{'process_name': 'PROCESO', 'image_id': '<script>alert(1)</script>'}],
         },
     )
 
     assert response.status_code == 400
 
 
-def test_viewer_is_redirected_to_dedicated_tracking_view(client, login, ids):
+def test_viewer_reads_production_and_tracking_without_edit_capability(client, login, ids):
     login('viewer')
 
-    response = client.get(f"/produccion/{ids['ot']}")
-    assert response.status_code == 302
-    assert response.headers['Location'].endswith('/seguimiento/ot/2026-TEST')
-
-    legacy = client.get(f"/seguimiento/{ids['ot']}")
-    assert legacy.status_code == 302
-    assert legacy.headers['Location'].endswith('/seguimiento/ot/2026-TEST')
-
-    tracking = client.get('/seguimiento/ot/2026-TEST')
+    response = client.get(f"/api/v1/production/orders/{ids['ot']}")
+    assert response.status_code == 200
+    assert response.get_json()['data']['capabilities']['edit'] is False
+    assert response.get_json()['data']['capabilities']['view_tracking'] is True
+    tracking = client.get('/api/v1/production/tracking')
     assert tracking.status_code == 200
-    page = tracking.get_data(as_text=True)
-    assert 'tracking-page' in page
-    assert 'Avance por proceso' in page
-    assert 'Avance por lote' in page
-    assert 'Personal registrado' in page
-    assert 'id="tracking-activity-drawer"' in page
-    assert 'id="tracking-messages-tab"' in page
-    assert 'id="tracking-history-tab"' in page
-    assert 'Subir Excel' not in page
-    assert 'matriz-body' not in page
-    assert 'Abrir producción' not in page
+    assert 'processes' in tracking.get_json()['data']
+    assert 'orders' in tracking.get_json()['data']
 
 
 def test_editor_keeps_production_controls(client, login, ids):
     login('editor')
 
-    response = client.get(f"/produccion/{ids['ot']}")
+    response = client.get(f"/api/v1/production/orders/{ids['ot']}")
 
     assert response.status_code == 200
-    assert 'Importar Packing List' in response.get_data(as_text=True)
-    assert 'Modo lectura' not in response.get_data(as_text=True)
+    assert response.get_json()['data']['capabilities']['edit'] is True
+    assert 'production.edit' in client.get('/api/v1/auth/me').get_json()['data']['user']['permissions']
 
 
 def test_viewer_catalog_uses_explicit_read_only_actions(client, login):
     login('viewer')
 
-    response = client.get('/catalogo-ot')
-    page = response.get_data(as_text=True)
+    response = client.get('/api/v1/orders')
 
     assert response.status_code == 200
-    assert 'class="tsm-ot-link"' in page
-    assert 'data-tooltip="Ver OT"' not in page
-    assert '/ordenes/' in page
-    assert 'work-order-action-button is-primary' not in page
-    assert 'Editar OT' not in page
-    assert 'Archivar OT' not in page
-    assert '/reporte/seleccionar/' not in page
-    assert 'Documentación' not in page
+    assert len(response.get_json()['data']) == 1
+    permissions = client.get('/api/v1/auth/me').get_json()['data']['user']['permissions']
+    assert 'ot.view' in permissions
+    assert 'ot.edit' not in permissions
+    assert 'ot.archive' not in permissions
+    assert 'reports.generate' not in permissions
 
 
 def test_viewer_cannot_open_photographic_report(client, login, ids):
     login('viewer')
 
-    gallery = client.get(f"/reporte/seleccionar/{ids['ot']}")
+    report = client.post(f"/api/v1/production/orders/{ids['ot']}/photo-report", json={'selected_images': []})
     photos_api = client.get(f"/reporte/api/fotos/{ids['ot']}")
     count_api = client.get(f"/reporte/api/fotos/{ids['ot']}/conteo")
 
-    assert gallery.status_code == 403
+    assert report.status_code == 403
     assert photos_api.status_code == 403
     assert count_api.status_code == 403
 
@@ -224,17 +207,15 @@ def test_tracking_view_summarizes_progress_personnel_and_log(app, client, login,
         db.session.commit()
 
     login('viewer')
-    response = client.get('/seguimiento/ot/2026-TEST')
-    page = response.get_data(as_text=True)
+    response = client.get(f"/api/v1/production/orders/{ids['ot']}")
 
     assert response.status_code == 200
-    assert '50.0%' in page
-    assert 'Ana Operaria' in page
-    assert 'Avance validado en planta.' in page
+    assert response.get_json()['data']['components'][0]['progress'] == 50.0
 
     tracking = client.get(f"/api/seguimiento/{ids['ot']}")
     assert tracking.status_code == 200
     personnel = tracking.get_json()['personnel']
+    assert any(row['mensaje'] == 'Avance validado en planta.' for row in tracking.get_json()['manual_messages'])
     assert len(personnel) == 1
     assert personnel[0]['name'] == 'Ana Operaria'
     assert personnel[0]['component_count'] == 1
@@ -250,7 +231,7 @@ def test_tracking_view_summarizes_progress_personnel_and_log(app, client, login,
     }]
 
 
-def test_saved_production_personnel_is_returned_by_tracking(client, login, ids):
+def test_saved_personnel_is_preserved_against_destructive_legacy_replacement(client, login, ids):
     login('editor')
 
     first_save = client.post(
@@ -273,13 +254,14 @@ def test_saved_production_personnel_is_returned_by_tracking(client, login, ids):
             'expected_version': first_save.get_json()['version'],
         },
     )
-    assert second_save.status_code == 200
+    assert second_save.status_code == 409
+    assert 'historial operativo' in second_save.get_json()['error']
 
     tracking = client.get(f"/api/seguimiento/{ids['ot']}")
     assert tracking.status_code == 200
     personnel = tracking.get_json()['personnel']
     assert [person['name'] for person in personnel] == ['Ana Operaria']
-    assert personnel[0]['processes'] == 'Armado, Habilitado'
+    assert personnel[0]['processes'] == 'Habilitado'
 
 
 def test_messages_and_audit_history_are_returned_separately(app, client, login, ids):
@@ -345,28 +327,32 @@ def test_audit_event_cannot_be_deleted_from_messages(app, client, login, ids):
 def test_only_admin_can_open_user_management(client, login):
     for role in ('viewer', 'editor'):
         login(role)
-        assert client.get('/admin/usuarios').status_code == 403
+        assert client.get('/api/v1/users').status_code == 403
+        assert client.post('/api/v1/users', json={}).status_code == 403
 
     login('admin')
-    response = client.get('/admin/usuarios')
+    response = client.get('/api/v1/users')
     assert response.status_code == 200
-    assert 'Gestión de accesos' in response.get_data(as_text=True)
+    assert len(response.get_json()['data']['users']) == 3
 
 
 def test_admin_can_create_and_manage_user(app, client, login):
+    from utils.production_schema import ensure_production_storage_schema
+    with app.app_context():
+        ensure_production_storage_schema()
     login('admin')
 
     created = client.post(
-        '/admin/usuarios/crear',
-        data={
+        '/api/v1/users',
+        json={
             'nombre': 'Nuevo Lector',
             'username': 'nuevo.lector',
-            'rol': 'viewer',
+            'roles': ['produccion_planta'],
             'password': 'password-segura',
             'password_confirmation': 'password-segura',
         },
     )
-    assert created.status_code == 302
+    assert created.status_code == 201, created.get_json()
 
     with app.app_context():
         user = Usuario.query.filter_by(username='nuevo.lector').one()
@@ -376,17 +362,17 @@ def test_admin_can_create_and_manage_user(app, client, login):
         assert user.activo is True
         assert check_password_hash(user.password_hash, 'password-segura')
 
-    updated = client.post(
-        f'/admin/usuarios/{user_id}/actualizar',
-        data={
+    updated = client.put(
+        f'/api/v1/users/{user_id}',
+        json={
             'nombre': 'Nuevo Editor',
             'username': 'nuevo.editor',
-            'rol': 'editor',
-            'activo': '0',
-            'new_password': 'password-renovada',
+            'roles': ['produccion_oficina'],
+            'activo': False,
+            'password': 'password-renovada',
         },
     )
-    assert updated.status_code == 302
+    assert updated.status_code == 200, updated.get_json()
 
     with app.app_context():
         user = db_get_user(user_id)
@@ -402,16 +388,17 @@ def test_admin_can_create_and_manage_user(app, client, login):
 def test_admin_cannot_deactivate_own_account(app, client, login, ids):
     login('admin')
 
-    response = client.post(
-        f"/admin/usuarios/{ids['users']['admin']}/actualizar",
-        data={
+    response = client.put(
+        f"/api/v1/users/{ids['users']['admin']}",
+        json={
             'nombre': 'Admin',
             'username': 'admin',
-            'rol': 'admin',
-            'activo': '0',
+            'roles': ['administrador_sistema'],
+            'activo': False,
         },
     )
-    assert response.status_code == 302
+    assert response.status_code == 403
+    assert response.get_json()['error']['code'] == 'SELF_EDIT'
 
     with app.app_context():
         assert db_get_user(ids['users']['admin']).activo is True
@@ -425,9 +412,9 @@ def test_deactivated_user_session_is_rejected(app, client, login, ids):
         from db_config import db
         db.session.commit()
 
-    response = client.get('/catalogo-ot')
-    assert response.status_code == 302
-    assert response.headers['Location'].startswith('/?next=')
+    response = client.get('/api/v1/orders')
+    assert response.status_code == 401
+    assert response.get_json()['error']['code'] == 'AUTHENTICATION_REQUIRED'
 
 
 def db_get_component(component_id):

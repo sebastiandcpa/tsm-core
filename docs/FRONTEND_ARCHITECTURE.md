@@ -1,5 +1,13 @@
 # Frontend Architecture
 
+> **SUPERSEDED — historical record only.** This document describes the frontend
+> mid-migration, before the React-only cutover and the F1–F6 structural
+> migration (`frontend/src/{app,features,shared,styles}`). The `api/ components/
+> layouts/ pages/ routes/ types/` structure and the "Dashboard, Warehouse and
+> Reports remain explicit Flask links" statement below are no longer true.
+> Current canonical doc: [`docs/architecture/FRONTEND_ARCHITECTURE.md`](architecture/FRONTEND_ARCHITECTURE.md).
+> Kept for historical record of the incremental-migration phase.
+
 ## Why React, TypeScript and Vite
 
 The `frontend/` workspace establishes a typed client boundary without a risky

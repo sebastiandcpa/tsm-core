@@ -1,37 +1,18 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Link, NavLink, useLocation } from 'react-router-dom'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { NavLink, useLocation } from 'react-router-dom'
 import { Icon } from '../../shared/ui/Icon'
+import { AppMenu, NAV_ITEMS } from './AppSidebar'
+import { getTheme, toggleTheme, type Theme } from '../../shared/theme'
 import type { CurrentUser } from '../../shared/types'
 
-// utils/rbac_catalog.ROLE_SEED — the API returns role keys, not display names.
-const ROLE_LABELS: Record<string, string> = {
-  administrador_sistema: 'Administrador del sistema',
-  produccion_oficina: 'Producción Oficina',
-  produccion_planta: 'Producción Planta',
-  planeamiento: 'Planeamiento',
-  almacen: 'Almacén',
-  logistica: 'Logística',
-  calidad: 'Calidad',
-  comercial: 'Comercial',
-  gerencia: 'Gerencia',
-  administracion: 'Administración',
-}
-
-const roleLabel = (key: string) => ROLE_LABELS[key] || key
-
-// Historical header (tsm-mes-piloto templates/base.html) paired a fixed
-// logo with a per-page eyebrow + title block. Routes here are the closest
-// current equivalent to that block's Jinja `page_title`; order matters so a
-// more specific prefix (tracking) is checked before its parent (production).
 const PAGE_TITLES: Array<[string, string]> = [
-  ['/dashboard', 'Dashboard operacional'],
+  ['/dashboard', 'Dashboard'],
   ['/orders', 'Órdenes de trabajo'],
-  ['/production/tracking', 'Seguimiento de producción'],
-  ['/production', 'Ejecución de producción'],
+  ['/production', 'Producción'],
   ['/warehouse', 'Almacén'],
   ['/reports', 'Reportes'],
   ['/profile', 'Mi perfil'],
-  ['/settings', 'Gestión de accesos'],
+  ['/settings', 'Administración'],
 ]
 
 function resolvePageTitle(pathname: string): string {
@@ -39,247 +20,186 @@ function resolvePageTitle(pathname: string): string {
   return match ? match[1] : 'TSM Core'
 }
 
+/** Iniciales para el avatar: dos como máximo, siempre en mayúscula. */
+function initialsOf(displayName: string): string {
+  const parts = displayName.trim().split(/\s+/).filter(Boolean)
+  if (parts.length === 0) return '··'
+  if (parts.length === 1) return parts[0].slice(0, 2).toLocaleUpperCase('es')
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toLocaleUpperCase('es')
+}
+
+const ROLE_LABELS: Record<string, string> = {
+  administrador_sistema: 'Administrador del sistema',
+  produccion_oficina: 'Producción Oficina',
+  produccion_planta: 'Producción Planta',
+  planeamiento: 'Planeamiento',
+  almacen: 'Responsable de Almacén',
+  logistica: 'Logística',
+  calidad: 'Calidad',
+  comercial: 'Comercial',
+  gerencia: 'Gerencia',
+  administracion: 'Administración',
+}
+
 interface AppShellProps {
   user: CurrentUser
   children: ReactNode
 }
 
+/**
+ * Barra de aplicación superior + columna de contenido. Los dominios operativos
+ * permanecen visibles como módulos independientes, igual que en la maqueta de
+ * planta; por debajo de 900px la misma lista se abre como cajón.
+ */
 export function AppShell({ user, children }: AppShellProps) {
-  const [mobileNavOpen, setMobileNavOpen] = useState(false)
-  const [userMenuOpen, setUserMenuOpen] = useState(false)
-  const [prodDropdownOpen, setProdDropdownOpen] = useState(false)
+  const [drawerOpen, setDrawerOpen] = useState(false)
+  const [roleMenuOpen, setRoleMenuOpen] = useState(false)
+  const [theme, setThemeState] = useState<Theme>(() => getTheme())
+  const roleMenuRef = useRef<HTMLDivElement>(null)
   const location = useLocation()
-  const userMenuRef = useRef<HTMLDivElement>(null)
-  const prodDropdownRef = useRef<HTMLDivElement>(null)
 
-  // Close menus on route change
   useEffect(() => {
-    setMobileNavOpen(false)
-    setUserMenuOpen(false)
-    setProdDropdownOpen(false)
+    setDrawerOpen(false)
+    setRoleMenuOpen(false)
   }, [location.pathname])
 
-  // Close dropdowns on outside click
   useEffect(() => {
-    function handleClickOutside(e: MouseEvent) {
-      if (userMenuRef.current && !userMenuRef.current.contains(e.target as Node)) {
-        setUserMenuOpen(false)
-      }
-      if (prodDropdownRef.current && !prodDropdownRef.current.contains(e.target as Node)) {
-        setProdDropdownOpen(false)
+    document.title = `${resolvePageTitle(location.pathname)} · TSM Core`
+  }, [location.pathname])
+
+  // Escape cierra el cajón — un cajón sin salida de teclado es una trampa.
+  useEffect(() => {
+    if (!drawerOpen && !roleMenuOpen) return
+    function onKey(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        setDrawerOpen(false)
+        setRoleMenuOpen(false)
       }
     }
-    document.addEventListener('mousedown', handleClickOutside)
-    return () => document.removeEventListener('mousedown', handleClickOutside)
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [drawerOpen, roleMenuOpen])
+
+  useEffect(() => {
+    if (!roleMenuOpen) return
+    function closeRoleMenu(event: PointerEvent) {
+      if (!roleMenuRef.current?.contains(event.target as Node)) setRoleMenuOpen(false)
+    }
+    document.addEventListener('pointerdown', closeRoleMenu)
+    return () => document.removeEventListener('pointerdown', closeRoleMenu)
+  }, [roleMenuOpen])
+
+  const handleToggleTheme = useCallback(() => {
+    setThemeState(toggleTheme())
   }, [])
 
-  const isProductionActive = location.pathname.startsWith('/production')
-  const primaryRole = user.roles.length > 0 ? roleLabel(user.roles[0]) : 'Usuario'
-  const extraRoles = Math.max(user.roles.length - 1, 0)
-  // Administration lives in the user menu, not in primary navigation.
-  const canManageUsers = user.permissions.includes('users.manage')
-  const pageTitle = resolvePageTitle(location.pathname)
+  const handleLogout = useCallback(async () => {
+    try {
+      await fetch('/api/v1/auth/logout', { method: 'POST', credentials: 'include' })
+    } catch {
+      // proceed to reload regardless
+    }
+    window.location.reload()
+  }, [])
+
+  const hasNav = NAV_ITEMS.some((item) => user.permissions.includes(item.permission))
 
   return (
-    <div className={`app-shell ${mobileNavOpen ? 'app-mobile-nav-open' : ''}`}>
-      <header className="app-topbar" aria-label="Identidad y cuenta">
-        <div className="app-topbar-inner">
-          <div className="app-topbar-left">
-            <button
-              className="app-topbar-mobile-toggle"
-              type="button"
-              onClick={() => setMobileNavOpen((prev) => !prev)}
-              aria-label={mobileNavOpen ? 'Cerrar navegación' : 'Abrir navegación'}
-              aria-expanded={mobileNavOpen}
-            >
-              <Icon name={mobileNavOpen ? 'close' : 'menu'} />
-            </button>
+    <div className={`app-shell${drawerOpen ? ' is-drawer-open' : ''}`}>
+      <header className="appbar">
+        <span className="appbar__grid" aria-hidden="true"><Icon name="apps" /></span>
+        {hasNav && (
+          <button
+            type="button"
+            className="appbar__apps"
+            onClick={() => setDrawerOpen((previous) => !previous)}
+            aria-label={drawerOpen ? 'Cerrar navegación' : 'Abrir navegación'}
+            aria-expanded={drawerOpen}
+          >
+            <Icon name={drawerOpen ? 'close' : 'menu'} />
+          </button>
+        )}
 
-            <Link to="/dashboard" className="app-topbar-brand" aria-label="TSM Core — Ir al inicio">
-              <span className="app-topbar-brand__mark" aria-hidden="true" />
-              <span className="app-topbar-brand__name">
-                <strong>TSM</strong><span>Core</span>
-              </span>
-            </Link>
+        <span className="appbar__brand">
+          TSM Core <em>Planta</em>
+        </span>
 
-            <div className="app-topbar-divider" aria-hidden="true" />
+        <nav className="appbar__menu" aria-label="Módulos">
+          <AppMenu user={user} onNavigate={() => setDrawerOpen(false)} />
+        </nav>
 
-            <div className="app-topbar-context">
-              <span className="app-topbar-context__eyebrow">Sistema de Producción</span>
-              <span className="app-topbar-context__title">{pageTitle}</span>
-            </div>
-          </div>
-
-          <div className="app-topbar-tools">
-            <div className="app-user" ref={userMenuRef}>
+        <div className="appbar__right">
+          {user.roles[0] && (
+            <div className="appbar__role-wrap" ref={roleMenuRef}>
               <button
                 type="button"
-                className="app-user-button"
-                onClick={() => setUserMenuOpen((prev) => !prev)}
-                aria-label="Abrir menú de usuario"
-                aria-expanded={userMenuOpen}
+                className="appbar__role"
+                onClick={() => setRoleMenuOpen((open) => !open)}
+                aria-expanded={roleMenuOpen}
+                aria-haspopup="menu"
               >
-                <span className="app-user-avatar">
-                  <Icon name="user" />
-                </span>
-                <span className="app-user-copy">
-                  <strong>{user.display_name}</strong>
-                  <small title={primaryRole}>{primaryRole}</small>
-                </span>
-                <Icon
-                  name="chevron"
-                  className={`app-user-chevron ${userMenuOpen ? 'is-open' : ''}`}
-                  style={{ transform: userMenuOpen ? 'rotate(-90deg)' : 'rotate(90deg)' }}
-                />
+                <Icon name="people" />
+                <span>{ROLE_LABELS[user.roles[0]] || user.roles[0]}</span>
+                {user.roles.length > 1 && <b>+{user.roles.length - 1}</b>}
+                <Icon className={`appbar__role-chevron${roleMenuOpen ? ' is-open' : ''}`} name="chevronDown" />
               </button>
 
-              {userMenuOpen && (
-                <div className="app-user-menu" role="menu">
-                  <div className="app-user-menu-identity">
-                    <span className="app-user-menu-avatar"><Icon name="user" /></span>
-                    <div>
-                      <strong>{user.display_name}</strong>
-                      <small>{primaryRole}{extraRoles > 0 ? ` · +${extraRoles}` : ''}</small>
+              {roleMenuOpen && (
+                <div className="appbar__role-menu" role="menu" aria-label="Roles asignados">
+                  <header><span>Roles asignados</span><strong>{user.roles.length}</strong></header>
+                  {user.roles.map((role, index) => (
+                    <div className={index === 0 ? 'is-primary' : ''} role="menuitem" key={role}>
+                      <span><Icon name={index === 0 ? 'success' : 'profile'} /></span>
+                      <div><strong>{ROLE_LABELS[role] || role}</strong>{index === 0 && <small>Rol principal de la sesión</small>}</div>
                     </div>
-                  </div>
-                  <div className="app-user-menu-divider" />
-                  <NavLink
-                    to="/profile"
-                    className="app-user-menu-item"
-                    role="menuitem"
-                    onClick={() => setUserMenuOpen(false)}
-                  >
-                    <Icon name="user" />
-                    <span>Mi perfil</span>
-                  </NavLink>
-                  {canManageUsers && (
-                    <NavLink
-                      to="/settings"
-                      className="app-user-menu-item"
-                      role="menuitem"
-                      onClick={() => setUserMenuOpen(false)}
-                    >
-                      <Icon name="people" />
-                      <span>Gestión de accesos</span>
-                    </NavLink>
-                  )}
-                  <div className="app-user-menu-divider" />
-                  <button
-                    type="button"
-                    className="app-user-menu-logout"
-                    onClick={async () => {
-                      try {
-                        await fetch('/api/v1/auth/logout', {
-                          method: 'POST',
-                          credentials: 'include',
-                        })
-                      } catch {
-                        // proceed to reload regardless
-                      }
-                      window.location.reload()
-                    }}
-                  >
-                    <Icon name="arrow" style={{ transform: 'rotate(180deg)' }} />
-                    <span>Cerrar sesión</span>
-                  </button>
+                  ))}
                 </div>
               )}
             </div>
-          </div>
+          )}
+          <button
+            type="button"
+            className="appbar__icon"
+            onClick={handleToggleTheme}
+            aria-label={theme === 'dark' ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
+            title={theme === 'dark' ? 'Tema claro' : 'Tema oscuro'}
+          >
+            <Icon name={theme === 'dark' ? 'themeLight' : 'themeDark'} />
+          </button>
+
+          <NavLink
+            to="/profile"
+            className={({ isActive }) => `appbar__user ${isActive ? 'is-active' : ''}`}
+            title={user.display_name}
+          >
+            <span className="appbar__avatar" aria-hidden="true">{initialsOf(user.display_name)}</span>
+            <span className="appbar__username">{user.display_name}</span>
+          </NavLink>
+
+          <button
+            type="button"
+            className="appbar__icon"
+            onClick={handleLogout}
+            aria-label="Cerrar sesión"
+            title="Cerrar sesión"
+          >
+            <Icon name="logout" />
+          </button>
         </div>
       </header>
 
-      <nav className="app-nav-bar" aria-label="Módulos del sistema">
-        <div className="app-nav-bar-inner">
-          <div className="app-primary-nav">
-            <NavLink
-              to="/dashboard"
-              className={({ isActive }) => `app-nav-link ${isActive ? 'is-active' : ''}`}
-            >
-              <span>Dashboard</span>
-            </NavLink>
-
-            <NavLink
-              to="/orders"
-              className={({ isActive }) => `app-nav-link ${isActive ? 'is-active' : ''}`}
-            >
-              <span>Órdenes</span>
-            </NavLink>
-
-            <div className="app-nav-dropdown-wrap" ref={prodDropdownRef}>
-              <button
-                type="button"
-                className={`app-nav-link app-nav-dropdown-btn ${isProductionActive ? 'is-active' : ''} ${prodDropdownOpen ? 'is-open' : ''}`}
-                aria-haspopup="menu"
-                onClick={() => setProdDropdownOpen((prev) => !prev)}
-                aria-expanded={prodDropdownOpen}
-              >
-                <span>Producción</span>
-                <Icon
-                  name="chevron"
-                  className={`app-nav-chevron ${prodDropdownOpen ? 'is-open' : ''}`}
-                  style={{ transform: prodDropdownOpen ? 'rotate(-90deg)' : 'rotate(90deg)' }}
-                />
-              </button>
-
-              {prodDropdownOpen && (
-                <div className="app-nav-popover" role="menu">
-                  <NavLink
-                    to="/production"
-                    end
-                    className={({ isActive }) => `app-nav-popover-item ${isActive ? 'is-active' : ''}`}
-                    role="menuitem"
-                    onClick={() => setProdDropdownOpen(false)}
-                  >
-                    <Icon name="factory" />
-                    <div>
-                      <strong>Ejecución</strong>
-                      <small>Entrar a fabricar una OT</small>
-                    </div>
-                  </NavLink>
-
-                  <NavLink
-                    to="/production/tracking"
-                    className={({ isActive }) => `app-nav-popover-item ${isActive ? 'is-active' : ''}`}
-                    role="menuitem"
-                    onClick={() => setProdDropdownOpen(false)}
-                  >
-                    <Icon name="activity" />
-                    <div>
-                      <strong>Seguimiento</strong>
-                      <small>Supervisión transversal</small>
-                    </div>
-                  </NavLink>
-                </div>
-              )}
-            </div>
-
-            <NavLink
-              to="/warehouse"
-              className={({ isActive }) => `app-nav-link ${isActive ? 'is-active' : ''}`}
-            >
-              <span>Almacén</span>
-            </NavLink>
-
-            <NavLink
-              to="/reports"
-              className={({ isActive }) => `app-nav-link ${isActive ? 'is-active' : ''}`}
-            >
-              <span>Reportes</span>
-            </NavLink>
-          </div>
-        </div>
-      </nav>
-
-      {mobileNavOpen && (
-        <div
-          className="app-mobile-nav-backdrop"
-          onClick={() => setMobileNavOpen(false)}
-          aria-hidden="true"
+      {drawerOpen && (
+        <button
+          type="button"
+          className="appbar__scrim"
+          onClick={() => setDrawerOpen(false)}
+          aria-label="Cerrar navegación"
         />
       )}
 
-      <main className="app-main">{children}</main>
+      <div className="app-column">
+        <main className="app-main">{children}</main>
+      </div>
     </div>
   )
 }
