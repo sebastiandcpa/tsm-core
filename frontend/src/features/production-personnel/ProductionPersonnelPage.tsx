@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { ApiClientError } from '../../shared/api/client'
 import { Icon } from '../../shared/ui/Icon'
-import { ApiErrorState, EmptyState, SkeletonTable } from '../../shared/ui/PageState'
+import { ApiErrorNotice, ApiErrorState, EmptyState, SkeletonTable } from '../../shared/ui/PageState'
 import { StatusBadge } from '../../shared/ui/StatusBadge'
 import { useCan } from '../../shared/session'
 import {
@@ -9,45 +8,22 @@ import {
   getProductionPositions, updateProductionPerson, updateProductionPosition,
   type PersonnelPayload, type ProductionPerson, type ProductionPosition,
 } from './api'
+import {
+  buildPersonnelPayload, emptyPersonnelForm, personnelFormFrom,
+  selectPrincipal, selectSecondary, type PersonnelFormValue,
+} from './personnelForm'
 import './production-personnel.css'
 
 type StatusFilter = 'active' | 'inactive' | 'all'
-
-interface PersonForm {
-  nombre: string
-  activo: boolean
-  puestoPrincipalId: string
-  puestosSecundariosIds: number[]
-  jornal: string
-  horasBase: string
-}
-
-const emptyPersonForm: PersonForm = {
-  nombre: '', activo: true, puestoPrincipalId: '', puestosSecundariosIds: [], jornal: '', horasBase: '',
-}
-
-function personForm(person?: ProductionPerson): PersonForm {
-  if (!person) return emptyPersonForm
-  return {
-    nombre: person.nombre,
-    activo: person.activo,
-    puestoPrincipalId: person.puesto_principal ? String(person.puesto_principal.id) : '',
-    puestosSecundariosIds: person.puestos_secundarios.map((position) => position.id),
-    jornal: person.jornal_actual || '',
-    horasBase: person.horas_base_jornal || '',
-  }
-}
-
-function errorMessage(reason: unknown, fallback: string) {
-  return reason instanceof ApiClientError ? reason.message : fallback
-}
 
 export function ProductionPersonnelPage() {
   const canManageRates = useCan('production.personnel.rate.manage')
   const [people, setPeople] = useState<ProductionPerson[]>([])
   const [positions, setPositions] = useState<ProductionPosition[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<Error | null>(null)
+  const [peopleLoading, setPeopleLoading] = useState(true)
+  const [positionsLoading, setPositionsLoading] = useState(true)
+  const [peopleError, setPeopleError] = useState<Error | null>(null)
+  const [positionsError, setPositionsError] = useState<Error | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('active')
@@ -56,25 +32,30 @@ export function ProductionPersonnelPage() {
   const [positionModalOpen, setPositionModalOpen] = useState(false)
   const [editingPerson, setEditingPerson] = useState<ProductionPerson | null>(null)
   const [editingPosition, setEditingPosition] = useState<ProductionPosition | null>(null)
-  const [personData, setPersonData] = useState<PersonForm>(emptyPersonForm)
+  const [personData, setPersonData] = useState<PersonnelFormValue>(emptyPersonnelForm)
+  const [assignmentWarning, setAssignmentWarning] = useState('')
   const [positionData, setPositionData] = useState({ codigo: '', nombre: '', activo: true })
-  const [formError, setFormError] = useState<string | null>(null)
+  const [formError, setFormError] = useState<Error | null>(null)
   const [saving, setSaving] = useState(false)
 
   useEffect(() => {
     const controller = new AbortController()
-    setLoading(true)
-    setError(null)
-    Promise.all([getProductionPersonnel(controller.signal), getProductionPositions(controller.signal)])
-      .then(([personnelResponse, positionResponse]) => {
-        setPeople(personnelResponse.data)
-        setPositions(positionResponse.data)
-      })
+    setPeopleLoading(true); setPositionsLoading(true)
+    setPeopleError(null); setPositionsError(null)
+    getProductionPersonnel(controller.signal)
+      .then((response) => setPeople(response.data))
       .catch((reason: unknown) => {
         if (reason instanceof DOMException && reason.name === 'AbortError') return
-        setError(reason instanceof Error ? reason : new Error('No se pudo cargar el personal de producción.'))
+        setPeopleError(reason instanceof Error ? reason : new Error('No se pudo cargar el personal de producción.'))
       })
-      .finally(() => { if (!controller.signal.aborted) setLoading(false) })
+      .finally(() => { if (!controller.signal.aborted) setPeopleLoading(false) })
+    getProductionPositions(controller.signal)
+      .then((response) => setPositions(response.data))
+      .catch((reason: unknown) => {
+        if (reason instanceof DOMException && reason.name === 'AbortError') return
+        setPositionsError(reason instanceof Error ? reason : new Error('No se pudo cargar el catálogo de puestos.'))
+      })
+      .finally(() => { if (!controller.signal.aborted) setPositionsLoading(false) })
     return () => controller.abort()
   }, [reloadKey])
 
@@ -97,9 +78,26 @@ export function ProductionPersonnelPage() {
 
   const usablePositions = positions.filter((position) => position.activo)
 
+  useEffect(() => {
+    if (!personModalOpen || !editingPerson || positionsLoading || positionsError) return
+    const reconciled = personnelFormFrom(editingPerson, positions)
+    setPersonData((current) => ({
+      ...current,
+      puestoPrincipalId: reconciled.value.puestoPrincipalId,
+      puestosSecundariosIds: reconciled.value.puestosSecundariosIds,
+    }))
+    setAssignmentWarning(reconciled.inactiveAssignments.length
+      ? `Los puestos inactivos ${reconciled.inactiveAssignments.join(', ')} se excluyeron de la asignación. Selecciona únicamente puestos activos.`
+      : '')
+  }, [editingPerson, personModalOpen, positions, positionsError, positionsLoading])
+
   function openPersonModal(person?: ProductionPerson) {
     setEditingPerson(person || null)
-    setPersonData(personForm(person))
+    const initial = personnelFormFrom(person, positions)
+    setPersonData(initial.value)
+    setAssignmentWarning(initial.inactiveAssignments.length
+      ? `Los puestos inactivos ${initial.inactiveAssignments.join(', ')} se excluyeron de la asignación. Selecciona únicamente puestos activos.`
+      : '')
     setFormError(null)
     setPersonModalOpen(true)
   }
@@ -112,23 +110,13 @@ export function ProductionPersonnelPage() {
   }
 
   function personPayload(): PersonnelPayload {
-    const payload: PersonnelPayload = {
-      nombre: personData.nombre,
-      activo: personData.activo,
-      puesto_principal_id: personData.puestoPrincipalId ? Number(personData.puestoPrincipalId) : null,
-      puestos_secundarios_ids: personData.puestosSecundariosIds,
-    }
-    if (canManageRates && personData.jornal.trim() && personData.horasBase.trim()) {
-      payload.jornal_actual = personData.jornal.trim()
-      payload.horas_base_jornal = personData.horasBase.trim()
-    }
-    return payload
+    return buildPersonnelPayload(personData, canManageRates)
   }
 
   async function submitPerson(event: FormEvent) {
     event.preventDefault()
     if (personData.puestoPrincipalId && personData.puestosSecundariosIds.includes(Number(personData.puestoPrincipalId))) {
-      setFormError('El puesto principal no puede repetirse como secundario.')
+      setFormError(new Error('El puesto principal no puede repetirse como secundario.'))
       return
     }
     setSaving(true)
@@ -139,7 +127,7 @@ export function ProductionPersonnelPage() {
       setPersonModalOpen(false)
       setReloadKey((value) => value + 1)
     } catch (reason) {
-      setFormError(errorMessage(reason, 'No se pudo guardar el personal.'))
+      setFormError(reason instanceof Error ? reason : new Error('No se pudo guardar el personal.'))
     } finally {
       setSaving(false)
     }
@@ -150,28 +138,38 @@ export function ProductionPersonnelPage() {
     setSaving(true)
     setFormError(null)
     try {
-      if (editingPosition) {
-        await updateProductionPosition(editingPosition.id, positionData)
-      } else {
-        await createProductionPosition({ codigo: positionData.codigo, nombre: positionData.nombre })
-      }
+      const response = editingPosition
+        ? await updateProductionPosition(editingPosition.id, positionData)
+        : await createProductionPosition({ codigo: positionData.codigo, nombre: positionData.nombre })
+      setPositions((current) => [...current.filter((position) => position.id !== response.data.id), response.data]
+        .sort((left, right) => left.nombre.localeCompare(right.nombre, 'es')))
+      setPositionsError(null)
       setPositionModalOpen(false)
-      setReloadKey((value) => value + 1)
     } catch (reason) {
-      setFormError(errorMessage(reason, 'No se pudo guardar el puesto.'))
+      setFormError(reason instanceof Error ? reason : new Error('No se pudo guardar el puesto.'))
     } finally {
       setSaving(false)
     }
   }
 
   async function togglePosition(position: ProductionPosition) {
+    setSaving(true)
+    setFormError(null)
     try {
-      await updateProductionPosition(position.id, { activo: !position.activo })
+      const response = await updateProductionPosition(position.id, { activo: !position.activo })
+      setPositions((current) => current.map((item) => item.id === response.data.id ? response.data : item))
+      if (!response.data.activo) {
+        setPersonData((current) => ({
+          ...current,
+          puestoPrincipalId: current.puestoPrincipalId === String(response.data.id) ? '' : current.puestoPrincipalId,
+          puestosSecundariosIds: current.puestosSecundariosIds.filter((id) => id !== response.data.id),
+        }))
+        setAssignmentWarning(`El puesto ${response.data.nombre} quedó inactivo y fue retirado de la asignación pendiente.`)
+      }
       setPositionModalOpen(false)
-      setReloadKey((value) => value + 1)
     } catch (reason) {
-      setError(reason instanceof Error ? reason : new Error('No se pudo actualizar el puesto.'))
-    }
+      setFormError(reason instanceof Error ? reason : new Error('No se pudo actualizar el puesto.'))
+    } finally { setSaving(false) }
   }
 
   return (
@@ -188,20 +186,21 @@ export function ProductionPersonnelPage() {
       </header>
 
       <section className="summary-strip" aria-label="Resumen de personal de producción">
-        <div className="summary-cell summary-cell--dark"><span>Personal activo</span><strong>{summary.active}</strong><small>Disponible para producción</small></div>
-        <div className="summary-cell"><span>Personal inactivo</span><strong>{summary.inactive}</strong><small>Conservado en historial</small></div>
-        <div className="summary-cell is-active"><span>Puestos registrados</span><strong>{summary.positions}</strong><small>Catálogo de producción</small></div>
-        <div className="summary-cell"><span>Personal multipuesto</span><strong>{summary.multiPosition}</strong><small>Con puestos secundarios</small></div>
+        <div className="summary-cell summary-cell--dark"><span>Personal activo</span><strong>{peopleError || peopleLoading ? '—' : summary.active}</strong><small>{peopleError ? 'Datos no disponibles' : peopleLoading ? 'Cargando' : 'Disponible para producción'}</small></div>
+        <div className="summary-cell"><span>Personal inactivo</span><strong>{peopleError || peopleLoading ? '—' : summary.inactive}</strong><small>{peopleError ? 'Datos no disponibles' : peopleLoading ? 'Cargando' : 'Conservado en historial'}</small></div>
+        <div className="summary-cell is-active"><span>Puestos registrados</span><strong>{positionsError || positionsLoading ? '—' : summary.positions}</strong><small>{positionsError ? 'Catálogo no disponible' : positionsLoading ? 'Cargando' : 'Catálogo de producción'}</small></div>
+        <div className="summary-cell"><span>Personal multipuesto</span><strong>{peopleError || peopleLoading ? '—' : summary.multiPosition}</strong><small>{peopleError ? 'Datos no disponibles' : peopleLoading ? 'Cargando' : 'Con puestos secundarios'}</small></div>
       </section>
 
       <section className="workspace-panel" aria-label="Listado de personal de producción">
+        {positionsError && <div className="personnel-catalog-warning"><ApiErrorNotice error={positionsError} retry={() => setReloadKey((value) => value + 1)} /></div>}
         <div className="workspace-toolbar personnel-toolbar">
           <div className="toolbar-group">
             <label className="toolbar-search">
               <Icon name="search" />
               <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar por nombre" aria-label="Buscar personal" />
             </label>
-            <span className="toolbar-chip">{filteredPeople.length} de {people.length} personas</span>
+            <span className="toolbar-chip">{peopleError || peopleLoading ? '—' : `${filteredPeople.length} de ${people.length} personas`}</span>
           </div>
           <div className="personnel-toolbar__filters">
             <label className="toolbar-select"><span className="sr-only">Estado</span><select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as StatusFilter)}><option value="active">Activos</option><option value="inactive">Inactivos</option><option value="all">Todos</option></select><Icon name="chevronDown" /></label>
@@ -209,14 +208,14 @@ export function ProductionPersonnelPage() {
           </div>
         </div>
 
-        {loading && <SkeletonTable rows={6} />}
-        {!loading && error && <ApiErrorState error={error} retry={() => setReloadKey((value) => value + 1)} />}
-        {!loading && !error && filteredPeople.length === 0 && (
+        {peopleLoading && <SkeletonTable rows={6} />}
+        {!peopleLoading && peopleError && <ApiErrorState error={peopleError} retry={() => setReloadKey((value) => value + 1)} />}
+        {!peopleLoading && !peopleError && filteredPeople.length === 0 && (
           <div className="personnel-empty"><EmptyState title="No hay personal de producción registrado" message={people.length ? 'Ninguna persona coincide con los filtros seleccionados.' : 'Registra al primer integrante del equipo operativo.'} />
             {people.length === 0 && <button type="button" className="button button--primary" onClick={() => openPersonModal()}>Registrar primer personal</button>}
           </div>
         )}
-        {!loading && !error && filteredPeople.length > 0 && (
+        {!peopleLoading && !peopleError && filteredPeople.length > 0 && (
           <div className="data-table-scroll">
             <table className="data-table personnel-table">
               <thead><tr><th scope="col">Personal</th><th scope="col">Puesto principal</th><th scope="col">Puestos secundarios</th><th scope="col" className="is-center">Estado</th><th scope="col" className="is-center">Acciones</th></tr></thead>
@@ -232,28 +231,34 @@ export function ProductionPersonnelPage() {
         )}
       </section>
 
-      {personModalOpen && <div className="workspace-modal" role="dialog" aria-modal="true" aria-label={editingPerson ? 'Editar personal de producción' : 'Nuevo personal de producción'}>
+      {personModalOpen && !positionModalOpen && <div className="workspace-modal" role="dialog" aria-modal="true" aria-label={editingPerson ? 'Editar personal de producción' : 'Nuevo personal de producción'}>
         <div className="workspace-modal__dialog personnel-modal"><header className="workspace-modal__header"><h2>{editingPerson ? 'Editar personal' : 'Nuevo personal'}</h2><button type="button" className="icon-button" onClick={() => setPersonModalOpen(false)} aria-label="Cerrar"><Icon name="close" /></button></header>
           <form onSubmit={submitPerson}><div className="workspace-modal__body">
-            {formError && <p className="personnel-form-error" role="alert">{formError}</p>}
-            <div className="field"><label htmlFor="person-name">Nombre completo</label><input id="person-name" type="text" required value={personData.nombre} onChange={(event) => setPersonData({ ...personData, nombre: event.target.value })} /></div>
+            {formError && <ApiErrorNotice error={formError} />}
+            {assignmentWarning && <p className="personnel-assignment-warning" role="status">{assignmentWarning}</p>}
+            <div className="field"><label htmlFor="person-name">Nombre completo</label><input id="person-name" type="text" required maxLength={120} value={personData.nombre} onChange={(event) => setPersonData({ ...personData, nombre: event.target.value })} /></div>
             <label className="check-label"><input type="checkbox" checked={personData.activo} onChange={(event) => setPersonData({ ...personData, activo: event.target.checked })} /> Personal activo</label>
-            <div className="field"><label htmlFor="person-primary-position">Puesto principal</label><select id="person-primary-position" value={personData.puestoPrincipalId} onChange={(event) => setPersonData({ ...personData, puestoPrincipalId: event.target.value })}><option value="">Sin definir</option>{usablePositions.map((position) => <option key={position.id} value={position.id}>{position.nombre}</option>)}</select></div>
-            <div className="field"><label htmlFor="person-secondary-positions">Puestos secundarios</label><select id="person-secondary-positions" multiple value={personData.puestosSecundariosIds.map(String)} onChange={(event) => setPersonData({ ...personData, puestosSecundariosIds: Array.from(event.currentTarget.selectedOptions, (option) => Number(option.value)) })}>{usablePositions.filter((position) => String(position.id) !== personData.puestoPrincipalId).map((position) => <option key={position.id} value={position.id}>{position.nombre}</option>)}</select><small className="personnel-field-note">Usa Ctrl/Cmd para seleccionar más de un puesto.</small></div>
-            {canManageRates && <div className="personnel-financial-fields" aria-label="Configuración vigente de jornal"><div className="field"><label htmlFor="person-jornal">Jornal actual</label><input id="person-jornal" inputMode="decimal" value={personData.jornal} onChange={(event) => setPersonData({ ...personData, jornal: event.target.value })} placeholder="80.00" /></div><div className="field"><label htmlFor="person-base-hours">Horas base</label><input id="person-base-hours" inputMode="decimal" value={personData.horasBase} onChange={(event) => setPersonData({ ...personData, horasBase: event.target.value })} placeholder="8" /></div><small className="personnel-field-note">Configuración vigente; no muestra analítica ni costos históricos.</small></div>}
-          </div><footer className="workspace-modal__footer"><button type="button" className="button button--secondary" onClick={() => setPersonModalOpen(false)}>Cancelar</button><button type="submit" className="button button--primary" disabled={saving}>{saving ? 'Guardando…' : 'Guardar'}</button></footer></form>
+            {positionsLoading && <p className="personnel-catalog-empty" role="status">Cargando catálogo de puestos…</p>}
+            {!positionsLoading && positionsError && <ApiErrorNotice error={positionsError} retry={() => setReloadKey((value) => value + 1)} />}
+            {!positionsLoading && !positionsError && usablePositions.length === 0 && <div className="personnel-catalog-empty"><strong>No hay puestos activos disponibles.</strong><span>Crea o reactiva un puesto antes de asignarlo al personal.</span><button type="button" className="button button--secondary" onClick={() => openPositionModal()}>Gestionar puestos</button></div>}
+            {!positionsLoading && !positionsError && usablePositions.length > 0 && <>
+              <div className="field"><label htmlFor="person-primary-position">Puesto principal</label><select id="person-primary-position" value={personData.puestoPrincipalId} onChange={(event) => setPersonData((current) => selectPrincipal(current, event.target.value))}><option value="">Sin definir</option>{usablePositions.map((position) => <option key={position.id} value={position.id}>{position.nombre}</option>)}</select></div>
+              <fieldset className="personnel-position-checklist"><legend>Puestos secundarios</legend>{usablePositions.filter((position) => String(position.id) !== personData.puestoPrincipalId).map((position) => <label key={position.id}><input type="checkbox" checked={personData.puestosSecundariosIds.includes(position.id)} onChange={(event) => setPersonData((current) => selectSecondary(current, position.id, event.target.checked))} /><span><strong>{position.nombre}</strong><small>{position.codigo}</small></span></label>)}{usablePositions.length === 1 && personData.puestoPrincipalId && <p>El único puesto activo ya está seleccionado como principal.</p>}</fieldset>
+            </>}
+            {canManageRates && <div className="personnel-financial-fields" aria-label="Configuración vigente de jornal"><div className="field"><label htmlFor="person-jornal">Jornal actual</label><input id="person-jornal" type="number" min="0.01" step="0.01" required={Boolean(personData.horasBase.trim())} value={personData.jornal} onChange={(event) => setPersonData({ ...personData, jornal: event.target.value })} placeholder="80.00" /></div><div className="field"><label htmlFor="person-base-hours">Horas base</label><input id="person-base-hours" type="number" min="0.01" step="0.01" required={Boolean(personData.jornal.trim())} value={personData.horasBase} onChange={(event) => setPersonData({ ...personData, horasBase: event.target.value })} placeholder="8" /></div><small className="personnel-field-note">Configuración vigente; no muestra analítica ni costos históricos.</small></div>}
+          </div><footer className="workspace-modal__footer"><button type="button" className="button button--secondary" onClick={() => setPersonModalOpen(false)}>Cancelar</button><button type="submit" className="button button--primary" disabled={saving || positionsLoading || Boolean(positionsError)}>{saving ? 'Guardando…' : 'Guardar'}</button></footer></form>
         </div>
       </div>}
 
       {positionModalOpen && <div className="workspace-modal" role="dialog" aria-modal="true" aria-label={editingPosition ? 'Editar puesto de producción' : 'Nuevo puesto de producción'}>
         <div className="workspace-modal__dialog personnel-modal"><header className="workspace-modal__header"><h2>{editingPosition ? 'Editar puesto' : 'Gestionar puestos'}</h2><button type="button" className="icon-button" onClick={() => setPositionModalOpen(false)} aria-label="Cerrar"><Icon name="close" /></button></header>
-          <div className="personnel-position-list" aria-label="Puestos registrados">{positions.length === 0 ? <p>No hay puestos registrados.</p> : positions.map((position) => <div key={position.id}><span><strong>{position.nombre}</strong><small>{position.codigo}</small></span><StatusBadge status={position.activo ? 'Activo' : 'Inactivo'} /><button type="button" className="button button--secondary personnel-edit" onClick={() => openPositionModal(position)}><Icon name="edit" /> Editar</button></div>)}</div>
+          <div className="personnel-position-list" aria-label="Puestos registrados">{positionsLoading ? <p>Cargando catálogo de puestos…</p> : positionsError ? <ApiErrorNotice error={positionsError} retry={() => setReloadKey((value) => value + 1)} /> : positions.length === 0 ? <p>No hay puestos registrados.</p> : positions.map((position) => <div className="personnel-position-row" key={position.id}><span><strong>{position.nombre}</strong><small>{position.codigo}</small></span><StatusBadge status={position.activo ? 'Activo' : 'Inactivo'} /><button type="button" className="button button--secondary personnel-edit" onClick={() => openPositionModal(position)}><Icon name="edit" /> Editar</button></div>)}</div>
           <form onSubmit={submitPosition}><div className="workspace-modal__body">
-            {formError && <p className="personnel-form-error" role="alert">{formError}</p>}
-            <div className="field"><label htmlFor="position-code">Código</label><input id="position-code" type="text" required value={positionData.codigo} onChange={(event) => setPositionData({ ...positionData, codigo: event.target.value })} /></div>
-            <div className="field"><label htmlFor="position-name">Nombre</label><input id="position-name" type="text" required value={positionData.nombre} onChange={(event) => setPositionData({ ...positionData, nombre: event.target.value })} /></div>
+            {formError && <ApiErrorNotice error={formError} />}
+            <div className="field"><label htmlFor="position-code">Código</label><input id="position-code" type="text" required maxLength={40} value={positionData.codigo} onChange={(event) => setPositionData({ ...positionData, codigo: event.target.value.toUpperCase() })} /></div>
+            <div className="field"><label htmlFor="position-name">Nombre</label><input id="position-name" type="text" required maxLength={100} value={positionData.nombre} onChange={(event) => setPositionData({ ...positionData, nombre: event.target.value })} /></div>
             {editingPosition && <label className="check-label"><input type="checkbox" checked={positionData.activo} onChange={(event) => setPositionData({ ...positionData, activo: event.target.checked })} /> Puesto activo</label>}
-            {editingPosition && <button type="button" className="button button--secondary personnel-position-toggle" onClick={() => togglePosition(editingPosition)}>{editingPosition.activo ? 'Desactivar puesto' : 'Reactivar puesto'}</button>}
+            {editingPosition && <button type="button" className="button button--secondary personnel-position-toggle" disabled={saving} onClick={() => togglePosition(editingPosition)}>{editingPosition.activo ? 'Desactivar puesto' : 'Reactivar puesto'}</button>}
           </div><footer className="workspace-modal__footer"><button type="button" className="button button--secondary" onClick={() => setPositionModalOpen(false)}>Cancelar</button><button type="submit" className="button button--primary" disabled={saving}>{saving ? 'Guardando…' : 'Guardar'}</button></footer></form>
         </div>
       </div>}

@@ -5,6 +5,8 @@ most once per process/engine and never repairs or migrates the active database.
 """
 
 from dataclasses import dataclass
+import os
+import time
 from threading import Lock
 
 from sqlalchemy import inspect, text
@@ -17,6 +19,7 @@ V5_PACKING_LIST_REVISIONS_REVISION = '20260830_0021'
 V5_PRODUCTION_ROUTE_VERSIONS_REVISION = '20260830_0023'
 V5_PRODUCTION_EXECUTION_REVISION = '20260830_0024'
 V5_PRODUCTION_BACKFILL_REVISION = '20260830_0025'
+V6_PRODUCTION_LABOR_REVISION = '20260905_0027'
 
 
 @dataclass(frozen=True)
@@ -27,11 +30,29 @@ class SchemaCapabilities:
     supports_v5_production_route_versions: bool
     supports_v5_production_execution: bool
     supports_v5_production_backfill: bool
+    #: 20260905_0027: puestos_produccion, tareo and the personnel rate columns.
+    supports_v6_production_labor: bool
 
 
 _capabilities_lock = Lock()
 _cached_engine_id = None
 _cached_capabilities = None
+_cached_at = 0.0
+
+
+def _incomplete_ttl():
+    """Seconds an INCOMPLETE capability snapshot may be reused.
+
+    A migration applied while workers are running would otherwise leave every
+    process reporting the old revision until it is restarted.  A snapshot that
+    already has every capability is cached for the life of the engine, because
+    the revision only ever moves forward; an incomplete one is re-read after a
+    short interval so a fresh migration is picked up on its own.
+    """
+    try:
+        return max(0, int(os.environ.get('SCHEMA_CAPABILITY_TTL_SECONDS', '30')))
+    except (TypeError, ValueError):
+        return 30
 
 
 def _revision_key(revision):
@@ -75,26 +96,56 @@ def _read_capabilities(engine):
         supports_v5_production_backfill=_at_least(
             revision, V5_PRODUCTION_BACKFILL_REVISION
         ),
+        supports_v6_production_labor=_at_least(
+            revision, V6_PRODUCTION_LABOR_REVISION
+        ),
     )
+
+
+def _is_complete(capabilities):
+    return bool(capabilities) and all((
+        capabilities.supports_v5_foundations,
+        capabilities.supports_v5_packing_list_revisions,
+        capabilities.supports_v5_production_route_versions,
+        capabilities.supports_v5_production_execution,
+        capabilities.supports_v5_production_backfill,
+        capabilities.supports_v6_production_labor,
+    ))
+
+
+def _is_fresh(capabilities):
+    if _is_complete(capabilities):
+        return True
+    return (time.monotonic() - _cached_at) < _incomplete_ttl()
 
 
 def get_schema_capabilities():
     """Return capabilities cached for the active Flask-SQLAlchemy engine."""
-    global _cached_engine_id, _cached_capabilities
+    global _cached_engine_id, _cached_capabilities, _cached_at
     engine = db.engine
     engine_id = id(engine)
-    if _cached_engine_id == engine_id and _cached_capabilities is not None:
+    if (
+        _cached_engine_id == engine_id
+        and _cached_capabilities is not None
+        and _is_fresh(_cached_capabilities)
+    ):
         return _cached_capabilities
     with _capabilities_lock:
-        if _cached_engine_id != engine_id or _cached_capabilities is None:
+        if (
+            _cached_engine_id != engine_id
+            or _cached_capabilities is None
+            or not _is_fresh(_cached_capabilities)
+        ):
             _cached_capabilities = _read_capabilities(engine)
             _cached_engine_id = engine_id
+            _cached_at = time.monotonic()
     return _cached_capabilities
 
 
 def reset_schema_capabilities():
     """Clear the process cache when tests replace the active database."""
-    global _cached_engine_id, _cached_capabilities
+    global _cached_engine_id, _cached_capabilities, _cached_at
     with _capabilities_lock:
         _cached_engine_id = None
         _cached_capabilities = None
+        _cached_at = 0.0

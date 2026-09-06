@@ -16,9 +16,11 @@ export async function getReportsOrders(signal?: AbortSignal) {
   return getJson<ReportsOrdersResponse>('/api/v1/reports/orders', signal)
 }
 
-// The photographic report is a real, already implemented capability:
-//   GET  /reporte/api/fotos/<ot_id>                         (permiso reports.generate)
-//   POST /api/v1/production/orders/<id>/photo-report        (permiso reports.generate)
+// The photographic report is a real operational OT capability. These routes
+// are its current backend contract; visibility is not coupled to the separate
+// commercial reports screen or to its reports.generate presentation gate.
+//   GET  /reporte/api/fotos/<ot_id>
+//   POST /api/v1/production/orders/<id>/photo-report
 // The listing endpoint is a legacy route with its own {success, error} envelope,
 // so it is read here instead of through the /api/v1 helpers.
 

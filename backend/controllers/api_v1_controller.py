@@ -24,6 +24,9 @@ from read_models.production_read_model import (
     list_production_orders,
 )
 from read_models.production_order_read_model import get_production_order_workspace
+from read_models.dashboard_read_model import (
+    DashboardPeriodError, build_dashboard, resolve_period,
+)
 from services.photo_report_builder import build_photo_report_html
 from services.work_order_service import (
     WorkOrderConflict,
@@ -48,6 +51,11 @@ from controllers.reporte_fotografico_controller import (
 api_v1_bp = Blueprint('api_v1_bp', __name__, url_prefix='/api/v1')
 
 LOGIN_RATE_LIMIT = os.environ.get('LOGIN_RATE_LIMIT', '5 per minute')
+#: Client-side revalidation window; keeps a 4-8 user deployment from
+#: re-aggregating the whole period on a short polling loop.
+DASHBOARD_CLIENT_CACHE_SECONDS = max(
+    0, int(os.environ.get('DASHBOARD_CLIENT_CACHE_SECONDS', '30'))
+)
 
 
 def api_error(code: str, message: str, status: int):
@@ -291,25 +299,63 @@ def order_workspace_resource(order_id):
             return api_error('ORDER_NOT_FOUND', 'La orden solicitada no existe.', 404)
         tracking = _build_tracking_summary(order_id)
         documents = DocumentoSeguimiento.query.filter_by(ot_id=order_id).all()
+        uploaders = {
+            user.id: user.nombre for user in Usuario.query.filter(
+                Usuario.id.in_({
+                    document.actualizado_por_id for document in documents
+                    if document.actualizado_por_id
+                } or {0})
+            )
+        }
         documents_by_category = {
             category: [
                 {
                     'id': document.id,
+                    'category': document.categoria,
+                    'drive_file_id': document.drive_file_id,
                     'nombre': document.nombre,
+                    'name': document.nombre,
                     'mime_type': document.mime_type,
+                    'size': document.tamano,
+                    'folder_name': document.carpeta_nombre,
+                    'previewable': bool(document.es_previsualizable),
+                    'preview_url': (
+                        f'/api/seguimiento/documentos/{document.id}/contenido'
+                        if document.es_previsualizable else None
+                    ),
+                    'download_url': f'/api/seguimiento/documentos/{document.id}/descargar',
+                    'uploaded_by': uploaders.get(document.actualizado_por_id),
                     'fecha_actualizacion': document.fecha_actualizacion.isoformat(),
+                    'updated_at': document.fecha_actualizacion.isoformat(),
                 }
                 for document in documents if document.categoria == category
             ]
             for category in ('planos', 'otros')
         }
+        # A subsection that cannot be served by the live schema is reported as
+        # such instead of being silently emptied or failing the whole response.
+        section_errors = {}
+        if not tracking.get('personnel_positions_available', True):
+            section_errors['personnel_positions'] = {
+                'code': 'SCHEMA_REQUIRED',
+                'message': (
+                    'El catálogo de puestos requiere la revisión de base de '
+                    'datos 20260905_0027; el resto del seguimiento sí está '
+                    'disponible.'
+                ),
+            }
         return jsonify({'data': {
             'order': summary,
-            'tracking': tracking,
+            'tracking': {**tracking, 'section_errors': section_errors},
             'documents': documents_by_category,
+            'section_errors': section_errors,
             'capabilities': {
                 'edit_ot': current_user.has_permission('ot.edit'),
                 'open_production': current_user.has_permission('production.view'),
+                # Tracking content is mutated by production.edit only.
+                'manage_tracking': current_user.has_permission('production.edit'),
+                # Photo report stays a Reports action (docs/TRACEABILITY_MATRIX.md).
+                'generate_photo_report': current_user.has_permission('reports.generate'),
             },
         }})
     except ValueError:
@@ -537,29 +583,56 @@ def _current_permissions_for(user):
 @api_v1_bp.get('/dashboard')
 @api_permission_required('ot.view')
 def dashboard_data():
+    """Dashboard V2: real production analytics for one global period.
+
+    Consultation only - nothing here mutates or stores anything.  The legacy
+    catalog/operations payload is preserved under ``legacy`` so existing
+    consumers keep working while the SPA moves to the analytics contract.
+    """
+    try:
+        period = resolve_period(
+            request.args.get('from'), request.args.get('to')
+        )
+    except DashboardPeriodError as exc:
+        return api_error('INVALID_PERIOD', str(exc), 400)
+
+    # Confidential labor cost is Gerencia-only and is never one of the four
+    # universal KPIs.
+    include_confidential = current_user.has_permission('production.labor_cost.view')
+    try:
+        analytics = build_dashboard(period, include_confidential=include_confidential)
+    except Exception:
+        current_app.logger.exception('api_v1_dashboard_analytics_failed')
+        return api_error(
+            'DASHBOARD_UNAVAILABLE', 'No se pudo cargar el dashboard.', 500,
+        )
+
+    # The previous catalog/operations payload stays at the top level so existing
+    # consumers keep working while the SPA adopts the analytics contract.  It is
+    # supplementary: its failure must not take the analytics down with it.
+    legacy = {'summary': None, 'operations': None}
     try:
         from controllers.mes_controller import (
             _dashboard_catalog_summary,
             _build_dashboard_operations_payload,
             _cached_dashboard_value,
         )
-        summary = _cached_dashboard_value('summary', _dashboard_catalog_summary)
-        operations = _cached_dashboard_value(
-            'operations', _build_dashboard_operations_payload
-        )
-        return jsonify({
-            'data': {
-                'summary': summary,
-                'operations': operations,
-            },
-        })
+        legacy = {
+            'summary': _cached_dashboard_value('summary', _dashboard_catalog_summary),
+            'operations': _cached_dashboard_value(
+                'operations', _build_dashboard_operations_payload
+            ),
+        }
     except Exception:
-        current_app.logger.exception('api_v1_dashboard_failed')
-        return api_error(
-            'DASHBOARD_UNAVAILABLE',
-            'No se pudo cargar el dashboard.',
-            500,
-        )
+        current_app.logger.exception('api_v1_dashboard_legacy_failed')
+
+    response = jsonify({'data': {**analytics, **legacy}})
+    # A dashboard is a point-in-time read; let the client revalidate instead of
+    # polling a heavier aggregate every few seconds.
+    response.headers['Cache-Control'] = (
+        f'private, max-age={DASHBOARD_CLIENT_CACHE_SECONDS}'
+    )
+    return response
 
 
 # ---------------------------------------------------------------------------

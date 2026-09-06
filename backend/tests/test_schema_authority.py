@@ -156,3 +156,70 @@ def test_migrations_do_not_touch_the_frozen_tables(app):
             ):
                 offenders.append(f'{path.name}: new constraint/index on {table}')
     assert offenders == []
+
+
+def test_capabilities_are_read_from_the_runtime_engine(app):
+    """The readiness guard must inspect the database the app actually serves.
+
+    Runtime and migration targets are configured independently, so a guard that
+    read anything other than ``db.engine`` could report a laboratory's revision
+    while the application served an un-migrated database.
+    """
+    from utils.schema_capabilities import (
+        get_schema_capabilities, reset_schema_capabilities,
+    )
+
+    with app.app_context():
+        reset_schema_capabilities()
+        db.session.execute(db.text('DROP TABLE IF EXISTS alembic_version'))
+        db.session.commit()
+        # No alembic_version on the runtime engine => nothing is supported.
+        assert get_schema_capabilities().alembic_revision is None
+        assert get_schema_capabilities().supports_v5_foundations is False
+        reset_schema_capabilities()
+
+
+def test_incomplete_capabilities_are_rechecked_so_a_migration_is_noticed(app, monkeypatch):
+    """A migration applied while workers run must not stay invisible forever.
+
+    A complete snapshot is cached for the life of the engine because the
+    revision only moves forward; an incomplete one is re-read after a short
+    TTL, so a fresh migration is picked up without a restart.
+    """
+    from utils import schema_capabilities as capabilities_module
+
+    with app.app_context():
+        monkeypatch.setenv('SCHEMA_CAPABILITY_TTL_SECONDS', '0')
+        capabilities_module.reset_schema_capabilities()
+        db.session.execute(db.text('DROP TABLE IF EXISTS alembic_version'))
+        db.session.commit()
+        assert capabilities_module.get_schema_capabilities().supports_v5_foundations is False
+
+        # Simulate the migration landing underneath a running worker.
+        db.session.execute(db.text(
+            'CREATE TABLE alembic_version (version_num VARCHAR(32) NOT NULL)'
+        ))
+        db.session.execute(db.text(
+            "INSERT INTO alembic_version VALUES ('20260905_0027')"
+        ))
+        db.session.commit()
+
+        refreshed = capabilities_module.get_schema_capabilities()
+        assert refreshed.alembic_revision == '20260905_0027'
+        assert refreshed.supports_v5_foundations is True
+
+        db.session.execute(db.text('DROP TABLE IF EXISTS alembic_version'))
+        db.session.commit()
+        capabilities_module.reset_schema_capabilities()
+
+
+def test_schema_required_message_names_the_runtime_database(app):
+    """The operator must never have to guess which database is behind."""
+    from controllers.production_labor_controller import _schema_required_message
+
+    with app.app_context():
+        message = _schema_required_message()
+        assert '20260905_0027' in message
+        assert 'Base de datos en uso' in message
+        # Sanitized: a password can never reach the client.
+        assert 'password' not in message.lower()

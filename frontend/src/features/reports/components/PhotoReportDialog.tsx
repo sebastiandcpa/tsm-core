@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ApiClientError } from '../../../shared/api/client'
 import {
   MAX_REPORT_IMAGES,
   generatePhotoReport,
@@ -7,11 +6,12 @@ import {
   type OtPhoto,
 } from '../api'
 import { Icon } from '../../../shared/ui/Icon'
-import { EmptyState, ErrorState, LoadingState } from '../../../shared/ui/PageState'
+import { ApiErrorNotice, ApiErrorState, EmptyState, LoadingState } from '../../../shared/ui/PageState'
 
 export interface PhotoReportTarget {
   id: number
   number: string
+  client?: string | null
   description?: string | null
 }
 
@@ -27,8 +27,8 @@ const PROCESS_GROUPS = [
 export function PhotoReportDialog({ order, onClose }: { order: PhotoReportTarget; onClose: () => void }) {
   const [photos, setPhotos] = useState<OtPhoto[]>([])
   const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-  const [formError, setFormError] = useState<string | null>(null)
+  const [error, setError] = useState<Error | null>(null)
+  const [formError, setFormError] = useState<Error | null>(null)
   const [generating, setGenerating] = useState(false)
   const [reportUrl, setReportUrl] = useState<string | null>(null)
   const [activeGroup, setActiveGroup] = useState<string>(PROCESS_GROUPS[0])
@@ -44,7 +44,7 @@ export function PhotoReportDialog({ order, onClose }: { order: PhotoReportTarget
       .then(setPhotos)
       .catch((reason: unknown) => {
         if (reason instanceof DOMException && reason.name === 'AbortError') return
-        setError(reason instanceof ApiClientError ? reason.message : 'No se pudieron cargar las fotografías.')
+        setError(reason instanceof Error ? reason : new Error('No se pudieron cargar las fotografías.'))
       })
       .finally(() => { if (!controller.signal.aborted) setLoading(false) })
     return () => controller.abort()
@@ -103,7 +103,7 @@ export function PhotoReportDialog({ order, onClose }: { order: PhotoReportTarget
         window.open(url, '_blank', 'noopener')
       })
       .catch((reason: unknown) => {
-        setFormError(reason instanceof ApiClientError ? reason.message : 'No se pudo generar el reporte.')
+        setFormError(reason instanceof Error ? reason : new Error('No se pudo generar el reporte.'))
       })
       .finally(() => setGenerating(false))
   }
@@ -122,7 +122,7 @@ export function PhotoReportDialog({ order, onClose }: { order: PhotoReportTarget
         </header>
 
         <div className="workspace-modal__body">
-          {formError && <p className="settings-form-error" role="alert">{formError}</p>}
+          {formError && <ApiErrorNotice error={formError} />}
           {reportUrl && (
             <p className="photo-report-ready">
               <Icon name="reports" /> Reporte generado.{' '}
@@ -131,6 +131,10 @@ export function PhotoReportDialog({ order, onClose }: { order: PhotoReportTarget
           )}
 
           <div className="photo-report-fields">
+            <p className="photo-report-context">
+              <strong>{order.client || 'Sin cliente'}</strong>
+              <span>{order.description || 'Sin descripción registrada'}</span>
+            </p>
             <div className="field">
               <label htmlFor="photo-report-structure">Estructura / descripción</label>
               <input
@@ -176,7 +180,7 @@ export function PhotoReportDialog({ order, onClose }: { order: PhotoReportTarget
           </div>
 
           {loading && <LoadingState label="Consultando fotografías de la OT" />}
-          {!loading && error && <ErrorState message={error} />}
+          {!loading && error && <ApiErrorState error={error} />}
           {!loading && !error && photos.length === 0 && (
             <EmptyState
               title="Sin fotografías disponibles"

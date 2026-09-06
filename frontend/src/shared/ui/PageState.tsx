@@ -93,14 +93,35 @@ export function ErrorState({ title = 'No pudimos cargar esta vista', message, re
   )
 }
 
+function apiErrorPresentation(error: Error) {
+  const apiError = error instanceof ApiClientError ? error : null
+  const status = apiError?.status ?? 0
+  const code = apiError?.code ?? ''
+  const schemaRequired = code === 'SCHEMA_REQUIRED'
+  const versionConflict = status === 409 && (
+    /VERSION|STALE/.test(code)
+    || /versi[oó]n|actualiz(?:a|ar).*pantalla|modificad[oa] por otro/i.test(error.message)
+  )
+  if (schemaRequired) return { title: 'Actualización de base de datos requerida', kind: 'schema' }
+  if (status === 403) return { title: 'Acceso denegado', kind: 'forbidden' }
+  if (status === 404) return { title: 'Recurso no encontrado', kind: 'not-found' }
+  if (versionConflict) return { title: 'La información cambió', kind: 'version' }
+  if (status === 409) return { title: 'Conflicto de datos', kind: 'conflict' }
+  if (status === 413) return { title: 'Archivo demasiado grande', kind: 'size' }
+  if (status === 415) return { title: 'Tipo de archivo no admitido', kind: 'media' }
+  if (status >= 500) return { title: 'Servicio temporalmente no disponible', kind: 'server' }
+  return { title: 'No pudimos completar la solicitud', kind: 'request' }
+}
+
 export function ApiErrorState({ error, retry }: { error: Error; retry?: () => void }) {
-  const status = error instanceof ApiClientError ? error.status : 0
-  const title = status === 403
-    ? 'Acceso denegado'
-    : status === 409
-      ? 'La información cambió'
-      : status >= 500
-        ? 'Servicio temporalmente no disponible'
-        : 'No pudimos completar la solicitud'
+  const { title } = apiErrorPresentation(error)
   return <ErrorState title={title} message={error.message} retry={retry} />
+}
+
+export function ApiErrorNotice({ error, retry }: { error: Error; retry?: () => void }) {
+  const { title, kind } = apiErrorPresentation(error)
+  return <div className={`api-error-notice api-error-notice--${kind}`} role="alert">
+    <div><strong>{title}</strong><p>{error.message}</p></div>
+    {retry && <button type="button" className="button button--secondary" onClick={retry}>Reintentar</button>}
+  </div>
 }

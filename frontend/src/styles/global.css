@@ -167,6 +167,27 @@
   background: var(--color-danger-soft);
 }
 
+.api-error-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-danger-border);
+  border-radius: var(--tsm-radius-control);
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
+.api-error-notice > div { min-width: 0; }
+.api-error-notice strong { display: block; font-size: 11.5px; font-weight: 800; }
+.api-error-notice p { margin: 2px 0 0; color: inherit; font-size: 10.5px; line-height: 1.4; }
+.api-error-notice .button { flex: 0 0 auto; }
+.api-error-notice--schema,.api-error-notice--version,.api-error-notice--conflict {
+  border-color: var(--color-warning-border);
+  background: var(--color-warning-soft);
+  color: var(--color-warning);
+}
+
 .skeleton-shimmer {
   background: linear-gradient(90deg, var(--tsm-bg-hover) 25%, var(--tsm-bg-surface-subtle) 50%, var(--tsm-bg-hover) 75%);
   background-size: 200% 100%;

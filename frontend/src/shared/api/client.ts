@@ -121,6 +121,38 @@ export async function putJson<T>(path: string, payload: unknown, signal?: AbortS
   return body as T
 }
 
+export async function postFormData<T>(path: string, payload: FormData, signal?: AbortSignal): Promise<T> {
+  let response: Response
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { Accept: 'application/json' },
+      body: payload,
+      signal,
+    })
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') throw error
+    throw new ApiClientError(
+      'NETWORK_ERROR',
+      'No fue posible conectar con TSM Core.',
+      0,
+    )
+  }
+
+  const contentType = response.headers.get('content-type') || ''
+  const body = contentType.includes('application/json')
+    ? (await response.json()) as unknown
+    : null
+
+  if (!response.ok) {
+    const apiError = apiFailure(body)
+    throw new ApiClientError(apiError.code, apiError.message, response.status)
+  }
+
+  return body as T
+}
+
 function apiFailure(body: unknown) {
   const nested = body as ApiErrorBody | null
   const flat = body as { code?: string; error?: string; message?: string } | null

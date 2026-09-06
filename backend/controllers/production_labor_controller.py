@@ -25,10 +25,28 @@ from services.production_labor_service import (
 #: not exist yet.  That is a MISSING SCHEMA condition and must be reported as
 #: such: swallowing it into the generic 409 made a pending migration look like
 #: "ese personal ya está registrado", which is simply false.
-SCHEMA_REQUIRED_MESSAGE = (
-    'Personal de Producción y Tareo requieren la revisión de base de datos '
-    '20260905_0027, que aún no está aplicada en esta base de datos.'
-)
+SCHEMA_REQUIRED_REVISION = '20260905_0027'
+
+
+def _schema_required_message():
+    """Name the database that is actually missing the revision.
+
+    The runtime and migration targets are configured independently, so a
+    message that only says "esta base de datos" leaves the operator guessing
+    which one it means.  The sanitized target removes that ambiguity; the
+    password is never part of it.
+    """
+    try:
+        from utils.database_settings import describe
+        target = describe(str(db.engine.url.render_as_string(hide_password=True)))
+    except Exception:
+        target = None
+    suffix = f' Base de datos en uso: {target}.' if target else ''
+    return (
+        'Personal de Producción y Tareo requieren la revisión de base de datos '
+        f'{SCHEMA_REQUIRED_REVISION}, que aún no está aplicada en la base de '
+        f'datos que la aplicación está usando.{suffix}'
+    )
 
 
 def _is_missing_schema(error):
@@ -145,7 +163,7 @@ def register_labor_routes(bp, api_error, permission_required):
         except Exception as exc:
             db.session.rollback()
             if _is_missing_schema(exc):
-                return api_error('SCHEMA_REQUIRED', SCHEMA_REQUIRED_MESSAGE, 409)
+                return api_error('SCHEMA_REQUIRED', _schema_required_message(), 409)
             raise
         return jsonify({'data': [position.to_dict() for position in positions]})
 
@@ -170,7 +188,7 @@ def register_labor_routes(bp, api_error, permission_required):
         except Exception as exc:
             db.session.rollback()
             if _is_missing_schema(exc):
-                return api_error('SCHEMA_REQUIRED', SCHEMA_REQUIRED_MESSAGE, 409)
+                return api_error('SCHEMA_REQUIRED', _schema_required_message(), 409)
             return api_error('LABOR_POSITION_CONFLICT', 'No fue posible registrar el puesto.', 409)
 
     @bp.patch('/production/labor/positions/<int:position_id>')
@@ -203,7 +221,7 @@ def register_labor_routes(bp, api_error, permission_required):
         except Exception as exc:
             db.session.rollback()
             if _is_missing_schema(exc):
-                return api_error('SCHEMA_REQUIRED', SCHEMA_REQUIRED_MESSAGE, 409)
+                return api_error('SCHEMA_REQUIRED', _schema_required_message(), 409)
             return api_error('LABOR_POSITION_CONFLICT', 'No fue posible actualizar el puesto.', 409)
 
     @bp.get('/production/labor/personnel')
@@ -214,7 +232,7 @@ def register_labor_routes(bp, api_error, permission_required):
         except Exception as exc:
             db.session.rollback()
             if _is_missing_schema(exc):
-                return api_error('SCHEMA_REQUIRED', SCHEMA_REQUIRED_MESSAGE, 409)
+                return api_error('SCHEMA_REQUIRED', _schema_required_message(), 409)
             raise
         # The current rate is configuration and is returned to whoever may
         # maintain it. Historical OT labor cost stays behind labor_cost.view.
@@ -259,7 +277,7 @@ def register_labor_routes(bp, api_error, permission_required):
         except Exception as exc:
             db.session.rollback()
             if _is_missing_schema(exc):
-                return api_error('SCHEMA_REQUIRED', SCHEMA_REQUIRED_MESSAGE, 409)
+                return api_error('SCHEMA_REQUIRED', _schema_required_message(), 409)
             return api_error('LABOR_PERSONNEL_CONFLICT', 'No fue posible registrar el personal.', 409)
 
     @bp.patch('/production/labor/personnel/<int:personnel_id>')
@@ -284,7 +302,7 @@ def register_labor_routes(bp, api_error, permission_required):
         except Exception as exc:
             db.session.rollback()
             if _is_missing_schema(exc):
-                return api_error('SCHEMA_REQUIRED', SCHEMA_REQUIRED_MESSAGE, 409)
+                return api_error('SCHEMA_REQUIRED', _schema_required_message(), 409)
             return api_error('LABOR_PERSONNEL_CONFLICT', 'No fue posible actualizar el personal.', 409)
 
     @bp.get('/production/labor')
@@ -307,7 +325,7 @@ def register_labor_routes(bp, api_error, permission_required):
         except Exception as exc:
             db.session.rollback()
             if _is_missing_schema(exc):
-                return api_error('SCHEMA_REQUIRED', SCHEMA_REQUIRED_MESSAGE, 409)
+                return api_error('SCHEMA_REQUIRED', _schema_required_message(), 409)
             raise
         include_cost = current_user.has_permission(COST_VIEW)
         return jsonify({'data': [record.to_dict(include_cost=include_cost) for record in records]})
@@ -356,7 +374,7 @@ def register_labor_routes(bp, api_error, permission_required):
         except Exception as exc:
             db.session.rollback()
             if _is_missing_schema(exc):
-                return api_error('SCHEMA_REQUIRED', SCHEMA_REQUIRED_MESSAGE, 409)
+                return api_error('SCHEMA_REQUIRED', _schema_required_message(), 409)
             raise
         return jsonify({'data': {**metrics, 'man_hours': f"{metrics['man_hours']:.3f}"}})
 
@@ -371,7 +389,7 @@ def register_labor_routes(bp, api_error, permission_required):
         except Exception as exc:
             db.session.rollback()
             if _is_missing_schema(exc):
-                return api_error('SCHEMA_REQUIRED', SCHEMA_REQUIRED_MESSAGE, 409)
+                return api_error('SCHEMA_REQUIRED', _schema_required_message(), 409)
             raise
         return jsonify({'data': {
             'fecha_inicio_fabricacion': meta.fecha_inicio_fabricacion.isoformat() if meta and meta.fecha_inicio_fabricacion else None,
@@ -409,5 +427,5 @@ def register_labor_routes(bp, api_error, permission_required):
         except Exception as exc:
             db.session.rollback()
             if _is_missing_schema(exc):
-                return api_error('SCHEMA_REQUIRED', SCHEMA_REQUIRED_MESSAGE, 409)
+                return api_error('SCHEMA_REQUIRED', _schema_required_message(), 409)
             raise

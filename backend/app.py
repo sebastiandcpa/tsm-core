@@ -12,6 +12,7 @@ from flask_wtf.csrf import CSRFError, CSRFProtect
 from sqlalchemy import text
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import ArgumentError
+from utils.database_settings import apply_ssl_defaults, describe, engine_options
 from utils.logging_config import configure_structured_logging
 from werkzeug.middleware.proxy_fix import ProxyFix
 
@@ -200,15 +201,14 @@ app.config['RATELIMIT_STORAGE_URI'] = os.environ.get(
 app.config['RATELIMIT_HEADERS_ENABLED'] = True
 
 db_url = _normalize_database_url(os.environ.get('DATABASE_URL'))
+# Provider neutral: the target is whatever DATABASE_URL names.  A managed
+# PostgreSQL URL without an explicit sslmode gets one, and the pool is sized
+# and recycled for a managed server's idle timeouts.
+db_url = apply_ssl_defaults(db_url)
 
 app.config['SQLALCHEMY_DATABASE_URI'] = db_url
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
-app.config['SQLALCHEMY_ENGINE_OPTIONS'] = {
-    'pool_pre_ping': True,
-    'pool_recycle': 300,
-    'pool_size': max(1, int(os.environ.get('DB_POOL_SIZE', '5'))),
-    'max_overflow': max(0, int(os.environ.get('DB_MAX_OVERFLOW', '5'))),
-}
+app.config['SQLALCHEMY_ENGINE_OPTIONS'] = engine_options(db_url)
 
 db.init_app(app)
 migrate.init_app(app, db)

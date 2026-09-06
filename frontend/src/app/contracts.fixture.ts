@@ -231,44 +231,47 @@ export const REPORT_ORDER: ReportOrder = {
   status: '',
 }
 
-/** controllers/mes_controller._build_dashboard_operations_payload + _dashboard_catalog_summary */
+/** read_models/dashboard_read_model.build_dashboard */
 export const DASHBOARD: DashboardData = {
-  summary: { active_orders: 0, delayed_orders: 0 },
-  operations: {
-    kpis: {
-      physical_progress: 0,
-      total_weight_kg: 0,
-      advanced_weight_kg: 0,
-      pending_galvanizing_kg: 0,
-      dispatched_kg: 0,
-    },
-    orders: [{
-      id: 0,
-      ot: 'OT-0000',
-      cliente: '',
-      description: '-',
-      state: '',
-      packing_lists: 0,
-      progress: 0,
-      advanced_kg: 0,
-      weight_kg: 0,
-    }],
-    processes: [{
-      id: 0,
-      ot: 'OT-0000',
-      cliente: '',
-      progress: 0,
-      processes: [{ code: 'hab', name: 'Habilitado', progress: 0 }],
-    }],
-    supplies: [{
-      ot_id: 0,
-      ot: 'OT-0000',
-      cliente: '',
-      requirements: 0,
-      pending: 0,
-      purchased: 0,
-      available: 0,
-    }],
-    alerts: [{ level: 'low', title: '', detail: '' }],
+  period: { from: '2000-01-01', to: '2000-01-14' },
+  kpis: {
+    orders_in_fabrication: 0,
+    man_hours: '0.000',
+    participating_workers: 0,
+    delayed_orders: 0,
+  },
+  charts: {
+    man_hours_by_process: [{ process_id: 0, code: 'hab', name: 'Habilitado', man_hours: '0.000' }],
+    man_hours_by_order: [{ ot_id: 0, ot: 'OT-0000', client: null, man_hours: '0.000' }],
+  },
+  orders: [{
+    ot_id: 0,
+    ot: 'OT-0000',
+    client: null,
+    description: null,
+    status: null,
+    fabrication_start: null,
+    production_end: null,
+    calendar_days: null,
+    effective_days: 0,
+    worker_days: 0,
+    man_hours: '0.000',
+    participating_workers: 0,
+    physical_progress: null,
+    related_kg: null,
+    delayed: false,
+  }],
+  alerts: [{ code: 'DELAYED_ORDER', severity: 'alta', ot_id: 0, ot: 'OT-0000', message: '' }],
+  data_quality: {
+    tareo_available: true,
+    production_metadata_available: true,
+    required_revision: null,
+    orders_without_fabrication_dates: 0,
+    orders_without_production_end: 0,
+    notes: [],
+  },
+  confidential: {
+    labor_cost_total: '0.00',
+    labor_cost_by_order: [{ ot_id: 0, ot: 'OT-0000', labor_cost: '0.00' }],
   },
 }

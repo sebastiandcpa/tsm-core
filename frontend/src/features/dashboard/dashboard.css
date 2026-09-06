@@ -1,106 +1,158 @@
-/* ===== DASHBOARD — extends the shared workspace vocabulary (workspace.css).
-   Real operational data only: every value/bar below is returned or honestly
-   derived from /api/v1/dashboard — no invented metrics, no fake series.
-   The page grows and scrolls naturally with its content (no forced no-scroll
-   composition, no hidden overflow). ===== */
+/* Dashboard V2 consumes only real production analytics from /api/v1/dashboard.
+   Layout extends the shared workspace grammar without changing the app shell. */
+.dashboard-page { padding-bottom: var(--tsm-space-4); }
+.dashboard-header { align-items: flex-end; }
+.dashboard-period-wrap { display: flex; align-items: flex-end; gap: var(--tsm-space-2); }
+.dashboard-period-select { display: flex; min-width: 190px; flex-direction: column; gap: 5px; }
+.dashboard-period-select > span { color: var(--tsm-fg-subtle); font-size: var(--tsm-label-size); font-weight: var(--tsm-label-weight); letter-spacing: var(--tsm-label-tracking); text-transform: uppercase; }
+.dashboard-period-select select { width: 100%; height: var(--tsm-control-height-lg); padding: 0 32px 0 10px; border: 1px solid var(--tsm-border-strong); border-radius: var(--tsm-radius-control); outline: 0; background: var(--tsm-bg-surface); color: var(--tsm-fg-default); cursor: pointer; font-size: 13px; font-weight: 600; }
+.dashboard-period-select select:focus { border-color: var(--tsm-border-focus); box-shadow: var(--focus-ring); }
 
-/* ===== MAIN LAYOUT — Producción por OT is the dominant, unrivaled surface;
-   everything else (alerts, process breakdown, abastecimiento) is a
-   secondary rail that supports it instead of repeating it. ===== */
-.dashboard-main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); align-items: start; gap: 10px; }
-.dashboard-rail { display: flex; min-width: 0; flex-direction: column; gap: 10px; }
-.dashboard-empty { padding: 18px 12px; text-align: center; }
-.dashboard-panel-meta { display: inline-flex; align-items: center; gap: 10px; }
-.dashboard-panel-meta small { color: var(--tsm-fg-subtle); font-size: 9.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.dashboard-custom-period { border: 1px solid var(--tsm-border); border-radius: var(--tsm-radius-workspace-panel); }
+.dashboard-custom-period .toolbar-group { display: flex; align-items: flex-end; gap: var(--tsm-space-2); flex-wrap: wrap; }
+.dashboard-custom-period .field { width: 160px; }
+.dashboard-period-error { margin: 0; color: var(--tsm-danger-fg); font-size: 12px; font-weight: 600; }
+.dashboard-data-notes { display: grid; gap: var(--tsm-space-1); margin: 0; padding: 9px 12px; border: 1px solid var(--tsm-info-border); border-radius: var(--tsm-radius-control); background: var(--tsm-info-bg); color: var(--tsm-info-fg); list-style: none; }
+.dashboard-data-notes li { display: flex; align-items: flex-start; gap: 7px; font-size: 11.5px; line-height: 1.45; }
+.dashboard-data-notes svg { width: 14px; height: 14px; margin-top: 1px; }
 
-/* ===== PRODUCTION TABLE — PL readiness lives once, on the OT identity
-   badge; cells that have nothing to measure yet read as a calm "—" instead
-   of repeating "Sin PL" in every column. 48px rows. Numeric/status/progress
-   columns centered on the same axis as their header; identity stays left. */
-.dashboard-orders-table { table-layout: fixed; min-width: 680px; }
-.dashboard-orders-table thead th:first-child { width: 150px; text-align: center; }
-.dashboard-orders-table thead th:nth-child(3) { width: 190px; text-align: center; }
-.dashboard-orders-table thead th:nth-child(4) { width: 150px; text-align: center; }
-.dashboard-orders-table thead th:last-child { width: 140px; text-align: center; padding-left: 8px; padding-right: 8px; }
-.dashboard-orders-table tbody th, .dashboard-orders-table tbody td { height: 48px; }
-.dashboard-orders-table tbody td:nth-child(4) { text-align: center; }
-.dashboard-orders-table tbody td:last-child { text-align: center; padding-left: 8px; padding-right: 8px; }
-.dashboard-orders-table .data-table__ref { font-size: 15px; letter-spacing: -.015em; }
+/* KPI strip: four operational facts, never warehouse or physical-inventory headlines. */
+.dashboard-kpi-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--tsm-space-3); }
+.dashboard-kpi { min-height: 104px; justify-content: center; gap: 5px; padding: 14px 16px; border-top: 3px solid var(--tsm-border-strong); }
+.dashboard-kpi > span { color: var(--tsm-fg-subtle); font-size: var(--tsm-label-size); font-weight: var(--tsm-label-weight); letter-spacing: var(--tsm-label-tracking); text-transform: uppercase; }
+.dashboard-kpi > strong { display: flex; align-items: baseline; gap: 7px; color: var(--tsm-fg-default); font-family: var(--tsm-font-data); font-size: 29px; font-weight: 700; letter-spacing: -.04em; line-height: 1.1; }
+.dashboard-kpi > strong small { color: var(--tsm-fg-subtle); font-family: var(--tsm-font-ui); font-size: 12px; font-weight: 650; letter-spacing: 0; }
+.dashboard-kpi > small { color: var(--tsm-fg-faint); font-size: 11px; }
+.dashboard-kpi.is-primary { border-top-color: var(--tsm-brand-solid); }
+.dashboard-kpi.is-primary > strong { color: var(--tsm-fg-brand); }
+.dashboard-kpi.is-danger { border-top-color: var(--tsm-danger-fg); }
+.dashboard-kpi.is-danger > strong { color: var(--tsm-danger-fg); }
 
-/* Row tint is reserved for a genuine minority exception — when every active
-   OT is blocked the same way, painting every row teaches nothing, so the
-   page leaves rows neutral and lets the command strip carry that fact once. */
-.dashboard-orders-table tbody tr.is-blocked th,
-.dashboard-orders-table tbody tr.is-blocked td { background: var(--color-warning-soft); }
-.dashboard-orders-table tbody tr.is-blocked:hover th,
-.dashboard-orders-table tbody tr.is-blocked:hover td { background: var(--tsm-warning-bg); }
+/* Equal-weight analytical row. Both charts remain legible without a chart dependency. */
+.dashboard-chart-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--tsm-space-3); }
+.dashboard-chart-panel { min-height: 350px; }
+.dashboard-chart-panel .panel-header > div { min-width: 0; }
+.dashboard-chart-panel .panel-header small { display: block; margin-top: 1px; }
+.dashboard-chart-body { display: grid; min-height: 300px; padding: var(--tsm-space-3); place-items: center stretch; }
+.dashboard-chart-body > .page-state { min-height: 270px; }
 
-.dashboard-cell-empty { color: var(--tsm-border-strong); font-size: 13px; font-weight: 700; }
+.dashboard-donut-layout { display: grid; grid-template-columns: minmax(180px, .8fr) minmax(220px, 1.2fr); align-items: center; gap: var(--tsm-space-3); width: 100%; }
+.dashboard-donut { position: relative; width: min(100%, 238px); aspect-ratio: 1; justify-self: center; }
+.dashboard-donut svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.dashboard-donut circle { fill: none; stroke-width: 28; }
+.dashboard-donut__track { stroke: var(--tsm-bg-track); }
+.dashboard-donut__segment { cursor: default; transition: opacity 120ms ease, stroke-width 120ms ease; }
+.dashboard-donut__segment:hover,
+.dashboard-donut__segment:focus { opacity: .82; stroke-width: 32; outline: 0; }
+.dashboard-donut__total { position: absolute; inset: 50% auto auto 50%; display: flex; width: 108px; height: 108px; align-items: center; justify-content: center; flex-direction: column; transform: translate(-50%, -50%); text-align: center; pointer-events: none; }
+.dashboard-donut__total strong { color: var(--tsm-fg-default); font-family: var(--tsm-font-data); font-size: 21px; font-weight: 700; letter-spacing: -.04em; }
+.dashboard-donut__total span { margin-top: 2px; color: var(--tsm-fg-subtle); font-size: 10px; font-weight: 650; text-transform: uppercase; }
+.dashboard-donut-legend { display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; }
+.dashboard-donut-legend li { display: grid; grid-template-columns: 9px minmax(0, 1fr) auto 45px; align-items: center; gap: 8px; min-height: 27px; padding-bottom: 6px; border-bottom: 1px solid var(--tsm-border); }
+.dashboard-donut-legend li:last-child { padding-bottom: 0; border-bottom: 0; }
+.dashboard-donut-legend i { width: 9px; height: 9px; border-radius: 50%; }
+.dashboard-donut-legend span { overflow: hidden; color: var(--tsm-fg-default); font-size: 12px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.dashboard-donut-legend strong { color: var(--tsm-fg-default); font-family: var(--tsm-font-data); font-size: 11px; font-weight: 550; white-space: nowrap; }
+.dashboard-donut-legend small { color: var(--tsm-fg-subtle); font-family: var(--tsm-font-data); font-size: 10px; text-align: right; }
 
-.dashboard-pl-badge { display: inline-flex; height: 15px; margin-left: 7px; align-items: center; padding: 0 5px; border: 1px solid var(--tsm-line); border-radius: 3px; background: var(--tsm-surface-soft); color: var(--tsm-fg-subtle); font-size: var(--tsm-label-size); font-weight: var(--tsm-label-weight); letter-spacing: var(--tsm-label-tracking); text-transform: uppercase; vertical-align: 1px; }
-.dashboard-pl-badge.is-empty { border-color: var(--color-warning); background: var(--color-warning); color: var(--tsm-bg-surface); }
+.dashboard-bars { display: flex; width: 100%; min-width: 0; flex-direction: column; gap: var(--tsm-space-2); }
+.dashboard-bars ol { display: grid; gap: 9px; margin: 0; padding: 0; list-style: none; }
+.dashboard-bars li { display: grid; grid-template-columns: minmax(98px, 132px) minmax(100px, 1fr) 72px; align-items: center; gap: 9px; min-width: 0; }
+.dashboard-bars__label { min-width: 0; }
+.dashboard-bars__label strong,
+.dashboard-bars__label small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dashboard-bars__label strong { color: var(--tsm-fg-default); font-family: var(--tsm-font-data); font-size: 11.5px; font-weight: 600; }
+.dashboard-bars__label small { margin-top: 1px; color: var(--tsm-fg-faint); font-size: 10.5px; }
+.dashboard-bars__track { height: 14px; overflow: hidden; border-radius: 2px; background: var(--tsm-bg-track); }
+.dashboard-bars__track i { display: block; min-width: 2px; height: 100%; border-radius: inherit; background: var(--tsm-brand-solid); }
+.dashboard-bars__value { color: var(--tsm-fg-default); font-family: var(--tsm-font-data); font-size: 10.5px; font-weight: 550; text-align: right; white-space: nowrap; }
+.dashboard-bars .panel-note { margin: 3px 0 0; text-align: right; }
 
-.dashboard-progress { display: flex; width: 132px; margin: 0 auto; flex-direction: column; align-items: center; gap: 4px; }
-.dashboard-progress strong { color: var(--tsm-fg-default); font-size: 11.5px; font-weight: 850; font-variant-numeric: tabular-nums; }
-.dashboard-progress strong.is-zero { color: var(--tsm-fg-subtle); }
-.dashboard-progress strong.is-progress { color: var(--tsm-fg-brand); }
-.dashboard-progress strong.is-complete { color: var(--tsm-success-fg); }
-.dashboard-progress i { display: block; width: 100%; height: 6px; overflow: hidden; background: var(--tsm-bg-track); border-radius: 99px; }
-.dashboard-progress b { display: block; height: 100%; background: var(--tsm-fg-brand); border-radius: inherit; }
-.dashboard-progress b.is-complete { background: var(--tsm-success-fg); }
-.dashboard-progress b.is-zero { background: transparent; }
+/* OT detail stays full-width because it carries the highest information density. */
+.dashboard-production .panel-header > div { min-width: 0; }
+.dashboard-production .panel-header small { display: block; margin-top: 1px; }
+.dashboard-table-scroll { max-height: 510px; }
+.dashboard-production-table { min-width: 1160px; }
+.dashboard-production-table tbody th,
+.dashboard-production-table tbody td { height: 50px; }
+.dashboard-production-table tbody tr.is-delayed th,
+.dashboard-production-table tbody tr.is-delayed td { background: var(--tsm-danger-bg); }
+.dashboard-production-table tbody tr.is-delayed:hover th,
+.dashboard-production-table tbody tr.is-delayed:hover td { background: var(--tsm-danger-bg); }
+.dashboard-production-table .data-table__ref { font-size: 13px; }
+.dashboard-production-table small { margin-left: 3px; color: var(--tsm-fg-faint); font-size: 9.5px; font-weight: 550; white-space: nowrap; }
+.dashboard-production-table .data-table__sub { margin: 2px 0 0; }
+.dashboard-status-cell { display: flex; align-items: center; justify-content: center; gap: 5px; flex-wrap: wrap; }
+.dashboard-unknown { color: var(--tsm-fg-faint); font-style: italic; white-space: nowrap; }
+.dashboard-in-progress { color: var(--tsm-info-fg); font-size: 11.5px; font-weight: 650; white-space: nowrap; }
 
-/* ===== COMPACT ALERTS — a small supporting block, not the page's
-   protagonist: same severity language as before (icon chip + badge,
-   escalating to solid fill at high severity) at rail width, capped so a bad
-   day of many alerts never pushes the rest of the dashboard off-screen. */
-.dashboard-alerts-compact .panel-header small { color: var(--tsm-fg-subtle); }
-.dashboard-alerts__empty { padding: 10px 12px; }
-.dashboard-alert-compact-list { display: flex; max-height: 280px; margin: 0; padding: 0; flex-direction: column; list-style: none; overflow-y: auto; }
-.dashboard-alert-compact { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 11px 14px; border-bottom: 1px solid var(--tsm-border); }
-.dashboard-alert-compact:last-child { border-bottom: 0; }
-.dashboard-alert-compact__icon { display: flex; width: 26px; height: 26px; align-items: center; justify-content: center; flex: 0 0 auto; border-radius: var(--tsm-radius-control); background: var(--tsm-surface-soft); }
-.dashboard-alert-compact__icon svg { width: 14px; height: 14px; color: var(--tsm-muted); }
-.dashboard-alert-compact strong { display: block; color: var(--tsm-fg-default); font-size: 13.5px; font-weight: 600; }
-.dashboard-alert-compact span:not(.dashboard-alert-compact__icon) { display: block; margin-top: 1px; color: var(--tsm-muted); font-size: 12.5px; font-weight: 400; line-height: 1.4; }
-.dashboard-alert-compact em { display: inline-flex; min-height: 22px; align-items: center; padding: 0 9px; border: 1px solid var(--tsm-line); border-radius: var(--tsm-radius-pill); background: var(--tsm-surface-soft); color: var(--tsm-fg-subtle); font-size: 12px; font-style: normal; font-weight: 600; letter-spacing: 0; text-transform: none; white-space: nowrap; }
-.dashboard-alert-compact.is-high { background: var(--tsm-danger-bg); }
-.dashboard-alert-compact.is-high .dashboard-alert-compact__icon { background: var(--tsm-danger-border); }
-.dashboard-alert-compact.is-high .dashboard-alert-compact__icon svg { color: var(--tsm-danger-fg); }
-.dashboard-alert-compact.is-high em { border-color: var(--tsm-danger-border); background: var(--tsm-danger-bg); color: var(--tsm-danger-fg); }
+/* Alerts intentionally remain compact and secondary to the table and charts. */
+.dashboard-alerts .panel-header small { white-space: nowrap; }
+.dashboard-alerts-empty { margin: 0; padding: 14px; color: var(--tsm-fg-subtle); font-size: 12px; }
+.dashboard-alert-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 0; margin: 0; padding: 0; list-style: none; }
+.dashboard-alert { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 9px; min-height: 58px; padding: 9px 12px; border-right: 1px solid var(--tsm-border); border-bottom: 1px solid var(--tsm-border); }
+.dashboard-alert__icon { display: grid; width: 28px; height: 28px; border-radius: var(--tsm-radius-control); background: var(--tsm-bg-surface-subtle); color: var(--tsm-fg-subtle); place-items: center; }
+.dashboard-alert__icon svg { width: 14px; height: 14px; }
+.dashboard-alert div { min-width: 0; }
+.dashboard-alert div strong,
+.dashboard-alert div span { display: block; }
+.dashboard-alert div strong { margin-bottom: 1px; color: var(--tsm-fg-default); font-family: var(--tsm-font-data); font-size: 11px; }
+.dashboard-alert div span { color: var(--tsm-fg-subtle); font-size: 11.5px; line-height: 1.35; }
+.dashboard-alert em { padding: 2px 7px; border: 1px solid var(--tsm-border); border-radius: var(--tsm-radius-pill); color: var(--tsm-fg-subtle); font-size: 10px; font-style: normal; font-weight: 650; }
+.dashboard-alert.is-high { background: var(--tsm-danger-bg); }
+.dashboard-alert.is-high .dashboard-alert__icon { background: var(--tsm-danger-border); color: var(--tsm-danger-fg); }
+.dashboard-alert.is-high em { border-color: var(--tsm-danger-border); color: var(--tsm-danger-fg); }
+.dashboard-alert.is-medium .dashboard-alert__icon { background: var(--tsm-warning-bg); color: var(--tsm-warning-fg); }
+.dashboard-alert.is-medium em { border-color: var(--tsm-warning-border); color: var(--tsm-warning-fg); }
+.dashboard-alert.is-low .dashboard-alert__icon { background: var(--tsm-info-bg); color: var(--tsm-info-fg); }
 
-.dashboard-alert-compact.is-medium .dashboard-alert-compact__icon { background: var(--color-warning-soft); }
-.dashboard-alert-compact.is-medium .dashboard-alert-compact__icon svg { color: var(--color-warning); }
+.dashboard-confidential__body { display: grid; grid-template-columns: minmax(180px, .4fr) minmax(260px, 1fr); gap: var(--tsm-space-4); padding: var(--tsm-space-3) 14px; }
+.dashboard-confidential dl,
+.dashboard-confidential ol { margin: 0; padding: 0; }
+.dashboard-confidential dl div { display: flex; flex-direction: column; gap: 3px; }
+.dashboard-confidential dt { color: var(--tsm-fg-subtle); font-size: var(--tsm-label-size); text-transform: uppercase; }
+.dashboard-confidential dd { margin: 0; color: var(--tsm-fg-default); font-family: var(--tsm-font-data); font-size: 20px; font-weight: 650; }
+.dashboard-confidential ol { display: grid; gap: 5px; list-style: none; }
+.dashboard-confidential li { display: flex; justify-content: space-between; gap: var(--tsm-space-3); padding-bottom: 5px; border-bottom: 1px solid var(--tsm-border); font-size: 11.5px; }
+.dashboard-confidential li a { color: var(--tsm-fg-brand); font-family: var(--tsm-font-data); text-decoration: none; }
+.dashboard-confidential li strong { font-family: var(--tsm-font-data); font-weight: 550; }
+.dashboard-confidential .panel-note { margin: 0; padding: 14px; color: var(--tsm-fg-subtle); font-size: 12px; }
 
-.dashboard-alert-compact.is-low .dashboard-alert-compact__icon { background: var(--tsm-primary-soft); }
-.dashboard-alert-compact.is-low .dashboard-alert-compact__icon svg { color: var(--tsm-primary); }
-
-/* ===== AVANCE POR PROCESO — real per-OT process progress (already returned
-   by the API) averaged into one bar per stage. Answers a different question
-   than the table ("where is the floor lagging" vs "how far is this OT"), so
-   it earns rail space instead of repeating the table's own column. Process
-   accent colors reused from the shared identity map (route stepper, matrix
-   header use the same ones) — never invented here. ===== */
-.dashboard-process-list { display: flex; flex-direction: column; gap: 7px; margin: 0; padding: 10px 12px; list-style: none; }
-.dashboard-process-list li { display: grid; grid-template-columns: 28px minmax(0, 1fr) 30px; align-items: center; gap: 8px; }
-.dashboard-process-list__code { color: var(--tsm-muted); font-size: 9px; font-weight: 850; letter-spacing: .04em; }
-.dashboard-process-list__track { height: 6px; overflow: hidden; background: var(--tsm-bg-hover); border-radius: 3px; }
-.dashboard-process-list__track b { display: block; height: 100%; border-radius: inherit; opacity: .85; }
-.dashboard-process-list__value { color: var(--tsm-fg-default); font-size: 9.5px; font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; }
-.dashboard-process-list__value.is-complete { color: var(--tsm-success-fg); }
-.dashboard-process-list__value.is-zero { color: var(--tsm-fg-subtle); }
-
-/* ===== ABASTECIMIENTO (rail width) — same centered numeric convention as
-   the main table. ===== */
-.dashboard-supplies-table { table-layout: fixed; min-width: 0; }
-.dashboard-supplies-table th:first-child { width: 54%; }
-.dashboard-supplies-table thead th.is-num,
-.dashboard-supplies-table tbody td.is-num { text-align: center; }
-
-/* ===== LOADING SKELETON — mirrors real panel/row geometry, no invented data ===== */
 .dashboard-skeleton-rows { display: flex; padding: 10px 12px; flex-direction: column; gap: 6px; }
 
-/* ===== RESPONSIVE ===== */
-@media (max-width: 1180px) {
-  .dashboard-main { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 1024px) {
+  .dashboard-chart-grid { grid-template-columns: minmax(0, 1fr); }
+  .dashboard-chart-panel { min-height: 320px; }
+  .dashboard-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dashboard-table-scroll { max-height: none; }
+}
+
+@media (max-width: 640px) {
+  .dashboard-header { align-items: stretch; }
+  .dashboard-period-wrap { width: 100%; align-items: flex-end; }
+  .dashboard-period-select { min-width: 0; flex: 1 1 auto; }
+  .dashboard-period-wrap .button { flex: 0 0 auto; }
+  .dashboard-custom-period .toolbar-group { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+  .dashboard-custom-period .field { width: auto; }
+  .dashboard-custom-period .button { grid-column: 1 / -1; }
+  .dashboard-period-error { width: 100%; }
+  .dashboard-kpi { min-height: 92px; padding: 12px; }
+  .dashboard-kpi > strong { font-size: 24px; }
+  .dashboard-donut-layout { grid-template-columns: minmax(0, 1fr); }
+  .dashboard-donut { width: 205px; }
+  .dashboard-bars li { grid-template-columns: 90px minmax(70px, 1fr) 66px; gap: 7px; }
+  .dashboard-alert-list { grid-template-columns: minmax(0, 1fr); }
+  .dashboard-confidential__body { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 390px) {
+  .dashboard-period-wrap { align-items: stretch; flex-direction: column; }
+  .dashboard-period-wrap .button { width: 100%; }
+  .dashboard-kpi-grid { gap: var(--tsm-space-2); }
+  .dashboard-kpi > span { font-size: 10px; }
+  .dashboard-kpi > small { font-size: 9.5px; }
+  .dashboard-chart-body { padding: var(--tsm-space-2); }
+  .dashboard-donut-legend li { grid-template-columns: 9px minmax(0, 1fr) auto; }
+  .dashboard-donut-legend small { grid-column: 2; text-align: left; }
+  .dashboard-bars li { grid-template-columns: 78px minmax(52px, 1fr) 62px; }
 }

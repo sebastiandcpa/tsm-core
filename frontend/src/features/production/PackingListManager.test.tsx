@@ -1,0 +1,124 @@
+// @vitest-environment jsdom
+import { useState } from 'react'
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { hasCapability } from '../../shared/session'
+import type { CurrentUser } from '../../shared/types'
+import {
+  archivePackingList, createPackingList, importPackingList, renamePackingList,
+} from './api'
+import { PackingListManager } from './components/PackingListManager'
+import { PackingListRail } from './components/PackingListRail'
+import type { ProductionOrderWorkspace } from './types'
+
+const packingLists: ProductionOrderWorkspace['packing_lists'] = [{
+  id: 41, name: 'PL Principal', site: 'Taller', order: 0, version: 3, component_count: 2,
+}]
+
+const admin: CurrentUser = { id: 1, display_name: 'Admin', roles: ['administrador_sistema'], permissions: ['ot.view', 'users.manage'] }
+const office: CurrentUser = { id: 2, display_name: 'Oficina', roles: ['produccion_oficina'], permissions: ['ot.view', 'production.view', 'production.edit'] }
+const combined: CurrentUser = {
+  id: 3, display_name: 'Combinado', roles: ['administrador_sistema', 'produccion_oficina'],
+  permissions: [...new Set([...admin.permissions, ...office.permissions])],
+}
+
+function json(body: unknown, status = 200): Response {
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    headers: new Headers({ 'content-type': 'application/json' }),
+    json: async () => body,
+  } as Response
+}
+
+function Harness({ user }: { user: CurrentUser }) {
+  const [open, setOpen] = useState(false)
+  const canManage = hasCapability(user, 'production.edit')
+  return <>
+    <PackingListRail items={packingLists} activeId={41} onSelect={() => undefined}
+      canManage={canManage} onManage={() => setOpen(true)} />
+    {open && canManage && <PackingListManager orderId={7} orderNumber="2026-0007"
+      packingLists={packingLists} activeId={41} onClose={() => setOpen(false)} onChanged={() => undefined} />}
+  </>
+}
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
+
+describe('Packing List capability and controls', () => {
+  it('hides operational controls from administrator-only users', () => {
+    render(<Harness user={admin} />)
+    expect(screen.queryByRole('button', { name: 'Administrar Packing Lists' })).toBeNull()
+  })
+
+  for (const [label, user] of [['Production Office', office], ['combined roles', combined]] as const) {
+    it(`opens create and import controls for ${label}`, async () => {
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json({ success: true, rutas: [{ id: 1, codigo: 'R1', nombre: 'Estándar' }] })))
+      const actor = userEvent.setup()
+      const { container } = render(<Harness user={user} />)
+      await actor.click(screen.getByRole('button', { name: 'Administrar Packing Lists' }))
+      expect(await screen.findByRole('heading', { name: 'Nuevo Packing List' })).toBeTruthy()
+      expect(screen.getByRole('button', { name: 'Crear' })).toBeTruthy()
+      expect(screen.getByText('Seleccionar archivo Excel')).toBeTruthy()
+      expect(container.querySelector('input[type="file"][accept=".xlsx"]')).not.toBeNull()
+    })
+  }
+})
+
+describe('Packing List API integration', () => {
+  it('creates through the manager and requests a persisted workspace reload', async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).endsWith('/rutas')) return json({ success: true, rutas: [] })
+      if (init?.method === 'POST' && String(input).endsWith('/packing_lists')) return json({ success: true, pl: { id: 42 } }, 201)
+      throw new Error(`Solicitud inesperada: ${init?.method || 'GET'} ${String(input)}`)
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    const onChanged = vi.fn()
+    const actor = userEvent.setup()
+    render(<PackingListManager orderId={7} orderNumber="2026-0007" packingLists={packingLists}
+      activeId={41} onClose={() => undefined} onChanged={onChanged} />)
+
+    await actor.type(screen.getAllByLabelText('Nombre')[0], 'PL Nueva')
+    await actor.click(screen.getByRole('button', { name: 'Crear' }))
+
+    await waitFor(() => expect(onChanged).toHaveBeenCalledWith(42))
+    expect(fetchMock).toHaveBeenCalledWith('/api/produccion/packing_lists', expect.objectContaining({
+      method: 'POST', body: JSON.stringify({ ot_id: 7, nombre: 'PL Nueva' }),
+    }))
+  })
+
+  it('uses the existing create, rename, archive and versioned import endpoints', async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === 'POST' && String(input).endsWith('/packing_lists')) return json({ success: true, pl: { id: 42 } }, 201)
+      if (init?.method === 'POST' && String(input).endsWith('/importar')) return json({ success: true, message: 'OK', version: 4 })
+      return json({ success: true })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    await createPackingList(7, 'PL Nueva')
+    await renamePackingList(42, 'PL Renombrada')
+    await archivePackingList(42)
+    await importPackingList({
+      pl_id: 42,
+      expected_version: 3,
+      componentes: [{ marca: 'A-1', cantidad: 1 }],
+      import_meta: {
+        schema_version: 2, archivo: '2026-0007.xlsx', hoja: 'PL', site: 'Taller',
+        ruta_codigo: 'R1', ot_detectadas: ['2026-0007'], ot_diferencia_confirmada: false,
+        advertencias: [],
+      },
+    })
+
+    expect(fetchMock.mock.calls.map(([url, init]) => [String(url), init?.method])).toEqual([
+      ['/api/produccion/packing_lists', 'POST'],
+      ['/api/produccion/packing_lists/42', 'PUT'],
+      ['/api/produccion/packing_lists/42', 'DELETE'],
+      ['/api/produccion/importar', 'POST'],
+    ])
+    const importRequest = JSON.parse(String(fetchMock.mock.calls[3][1]?.body))
+    expect(importRequest).toMatchObject({ pl_id: 42, expected_version: 3 })
+  })
+})

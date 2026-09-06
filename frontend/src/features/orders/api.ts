@@ -1,5 +1,5 @@
-import { getJson, patchJson, postJson } from '../../shared/api/client'
-import type { OrderListItem, OrderSummary } from './types'
+import { getJson, patchJson, postFormData, postJson, putJson } from '../../shared/api/client'
+import type { OrderListItem, OrderSummary, OrderWorkspace, WorkspaceDocument, WorkspacePhoto } from './types'
 import type { PageMeta } from '../../shared/types'
 
 export interface OrderQuery {
@@ -56,4 +56,78 @@ export function createOrder(payload: OrderMutationPayload) {
 
 export function updateOrder(orderId: number, payload: OrderMutationPayload) {
   return patchJson<{ data: OrderSummary }>(`/api/v1/orders/${orderId}`, payload)
+}
+
+export async function getOrderWorkspace(orderId: number, signal?: AbortSignal) {
+  const response = await getJson<{ data: OrderWorkspace }>(
+    `/api/v1/orders/${orderId}/workspace`,
+    signal,
+  )
+  return response.data
+}
+
+function filePayload(file: File) {
+  const payload = new FormData()
+  payload.append('file', file)
+  return payload
+}
+
+export async function uploadAndPublishTrackingPhoto(
+  orderId: number,
+  file: File,
+  currentPhotos: WorkspacePhoto[],
+) {
+  const uploaded = await postFormData<{
+    success: boolean
+    photo: { id: string; nombre?: string; name?: string }
+  }>(`/api/seguimiento/${orderId}/fotos/subir`, filePayload(file))
+
+  const photoIds = currentPhotos
+    .map((photo) => photo.drive_file_id)
+    .filter((id): id is string => Boolean(id))
+  photoIds.push(String(uploaded.photo.id))
+
+  return putJson<{ success: boolean; photos: WorkspacePhoto[] }>(
+    `/api/seguimiento/${orderId}/fotos`,
+    { photos: [...new Set(photoIds)].map((id) => ({ id })) },
+  )
+}
+
+export function unpublishTrackingPhoto(
+  orderId: number,
+  photoId: WorkspacePhoto['id'],
+  currentPhotos: WorkspacePhoto[],
+) {
+  const photos = currentPhotos
+    .filter((photo) => photo.id !== photoId)
+    .map((photo) => photo.drive_file_id)
+    .filter((id): id is string => Boolean(id))
+    .map((id) => ({ id }))
+  return putJson<{ success: boolean; photos: WorkspacePhoto[] }>(
+    `/api/seguimiento/${orderId}/fotos`,
+    { photos },
+  )
+}
+
+export async function uploadAndPublishTrackingDocument(
+  orderId: number,
+  category: 'planos' | 'otros',
+  file: File,
+) {
+  const uploaded = await postFormData<{
+    success: boolean
+    file: { id: string }
+  }>(`/api/seguimiento/${orderId}/documentos/${category}/subir`, filePayload(file))
+
+  return putJson<{ success: boolean; document: WorkspaceDocument | null }>(
+    `/api/seguimiento/${orderId}/documentos/${category}`,
+    { file_id: uploaded.file.id },
+  )
+}
+
+export function unpublishTrackingDocument(orderId: number, category: 'planos' | 'otros') {
+  return putJson<{ success: boolean; document: null }>(
+    `/api/seguimiento/${orderId}/documentos/${category}`,
+    { file_id: '' },
+  )
 }

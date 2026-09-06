@@ -9,16 +9,19 @@ from flask import Blueprint, current_app, jsonify, redirect, request, send_file,
 from flask_login import current_user, login_required
 from googleapiclient.errors import HttpError
 from sqlalchemy import or_
+from sqlalchemy.orm import joinedload
 from sqlalchemy.exc import IntegrityError
 from werkzeug.utils import secure_filename
 from utils.auth import permission_required
 from utils.production_lifecycle_guard import production_write_guard
 from db_config import db
 from models.catalogo_ot import CatalogoOT
-from models.produccion import AsignacionPersonalProceso, AvanceElementoProceso, BitacoraOT, ComponenteOT, FotoSeguimiento, ImportacionPackingList, PackingList
+from models.usuario import Usuario
+from models.produccion import AsignacionPersonalProceso, AvanceElementoProceso, BitacoraOT, ComponenteOT, FotoSeguimiento, ImportacionPackingList, PackingList, PersonalProduccion
 from services.production_metrics import PROCESS_DEFINITIONS, clamped_ratio, process_settings, quantity_weighted_average
 from services.production_progress import component_production_progress, production_progress_summary_from_components
 from utils.production_schema import ensure_production_storage_schema
+from utils.schema_capabilities import get_schema_capabilities
 from utils.tracking_schema import TrackingSchemaError, ensure_tracking_storage_schema
 from services.warehouse_progress import warehouse_progress_summary, warehouse_work_order_state
 from services.work_order_service import (
@@ -158,6 +161,9 @@ def actualizar_fecha_termino(id):
 
 @gestion_ot_bp.route('/api/seguimiento/<int:id>')
 @login_required
+# Tracking consultation follows the OT Workspace rule: anyone who may
+# consult an OT may read its tracking content.
+@permission_required('ot.view')
 def seguimiento_data(id):
     work_order = db.session.get(CatalogoOT, id)
     if ((work_order is None) or work_order.archivado):
@@ -169,8 +175,17 @@ def seguimiento_data(id):
         return (jsonify({'success': False, 'error': 'No se pudo actualizar el seguimiento.'}), 500)
 
 def _tracking_photo_dict(photo):
+    """Real fotos_seguimiento metadata; nothing here is synthesized."""
     data = photo.to_dict()
     data['image_url'] = url_for('gestion_ot_bp.seguimiento_photo_image', photo_id=photo.id)
+    data['updated_at'] = (
+        photo.fecha_actualizacion.isoformat() if photo.fecha_actualizacion else None
+    )
+    uploader = (
+        db.session.get(Usuario, photo.actualizado_por_id)
+        if photo.actualizado_por_id else None
+    )
+    data['uploaded_by'] = uploader.nombre if uploader else None
     return data
 
 def _read_tracking_photo_upload(file_storage):
@@ -190,7 +205,9 @@ def _read_tracking_photo_upload(file_storage):
 
 @gestion_ot_bp.post('/api/seguimiento/<int:id>/fotos/subir')
 @login_required
-@permission_required('photos.upload')
+# Tracking mutation is an operational production action, never an
+# administrative one: only production.edit may change tracking content.
+@permission_required('production.edit')
 def subir_foto_seguimiento(id):
     ot = db.session.get(CatalogoOT, id)
     if ((ot is None) or ot.archivado):
@@ -233,7 +250,9 @@ def subir_foto_seguimiento(id):
 
 @gestion_ot_bp.put('/api/seguimiento/<int:id>/fotos')
 @login_required
-@permission_required('photos.publish')
+# Tracking mutation is an operational production action, never an
+# administrative one: only production.edit may change tracking content.
+@permission_required('production.edit')
 def guardar_fotos_seguimiento(id):
     try:
         ensure_tracking_storage_schema()
@@ -264,7 +283,13 @@ def guardar_fotos_seguimiento(id):
             selected_ids.append(image_id)
     try:
         if (not selected_ids):
-            FotoSeguimiento.query.filter_by(ot_id=id).delete(synchronize_session=False)
+            removed = FotoSeguimiento.query.filter_by(ot_id=id).delete(synchronize_session=False)
+            db.session.add(BitacoraOT(
+                ot_id=id, usuario_id=current_user.id,
+                usuario_nombre=getattr(current_user, 'nombre', f'Usuario {current_user.id}'),
+                mensaje=f'Retiró {removed} fotografía(s) de Seguimiento.',
+                tipo='audit',
+            ))
             db.session.commit()
             return jsonify({'success': True, 'photos': []})
         from controllers.reporte_fotografico_controller import get_drive_service, get_unique_images_for_ot
@@ -282,6 +307,15 @@ def guardar_fotos_seguimiento(id):
             image = available_by_id[image_id]
             image_name = str((image.get('name') or f'Fotografía {(order + 1)}')).strip()
             db.session.add(FotoSeguimiento(ot_id=id, drive_file_id=image_id, nombre=image_name[:255], orden=order, actualizado_por_id=current_user.id))
+        # Publishing replaces the whole selection, so the trace records the
+        # resulting state rather than a per-file diff.  Reuses bitacora_ot; no
+        # separate audit store exists or is needed.
+        db.session.add(BitacoraOT(
+            ot_id=id, usuario_id=current_user.id,
+            usuario_nombre=getattr(current_user, 'nombre', f'Usuario {current_user.id}'),
+            mensaje=f'Publicó {len(selected_ids)} fotografía(s) en Seguimiento.',
+            tipo='audit',
+        ))
         db.session.commit()
         saved_photos = FotoSeguimiento.query.filter_by(ot_id=id).order_by(FotoSeguimiento.orden.asc(), FotoSeguimiento.id.asc()).all()
         return jsonify({'success': True, 'photos': [_tracking_photo_dict(photo) for photo in saved_photos]})
@@ -292,6 +326,9 @@ def guardar_fotos_seguimiento(id):
 
 @gestion_ot_bp.get('/seguimiento/fotos/<int:photo_id>/imagen')
 @login_required
+# Tracking consultation follows the OT Workspace rule: anyone who may
+# consult an OT may read its tracking content.
+@permission_required('ot.view')
 def seguimiento_photo_image(photo_id):
     photo = db.session.get(FotoSeguimiento, photo_id)
     if (photo is None):
@@ -391,6 +428,49 @@ def _tracking_process_breakdown(components, active_processes, weights):
         breakdown.append({'key': key, 'name': name, 'progress': progress, 'status': status, 'accent_class': accent_class, 'active': is_active, 'weight': weights.get(key, 0), 'advanced_units': rounded_advanced_units, 'total_units': total_units, 'completed_count': completed_count, 'in_progress_count': in_progress_count, 'pending_count': pending_count, 'applicable_count': len(ratios)})
     return breakdown
 
+def _personnel_positions_available():
+    """True when revision 20260905_0027 (position catalog) is applied.
+
+    The domain model legitimately declares the 0027 relationship and columns;
+    this only reports whether the live database can serve them yet.
+    """
+    return bool(get_schema_capabilities().supports_v6_production_labor)
+
+
+def _tracking_assignments(component_ids):
+    """Load OT assignments with loader options the live schema can satisfy.
+
+    ``PersonalProduccion.puesto_principal`` is a ``lazy='joined'`` relationship
+    introduced by 20260905_0027, so the default eager load emits a LEFT JOIN on
+    ``puestos_produccion`` and selects three columns that do not exist before
+    that revision.  One eager join would otherwise fail the whole Workspace -
+    lots, photos, plans and documents included - for a subsection that is only
+    optional.  Below 0027 those attributes are simply not loaded; above it they
+    are, so consultation gains the principal position without any model change.
+    """
+    query = (
+        AsignacionPersonalProceso.query
+        .join(
+            AvanceElementoProceso,
+            AsignacionPersonalProceso.avance_id == AvanceElementoProceso.id,
+        )
+        .filter(AvanceElementoProceso.componente_id.in_(component_ids))
+    )
+    personnel_load = joinedload(AsignacionPersonalProceso.personal)
+    if _personnel_positions_available():
+        return query.options(
+            personnel_load.joinedload(PersonalProduccion.puesto_principal)
+        ).all()
+    # Each option is anchored on the personnel path: suppress the eager join
+    # and leave the 0027 columns out of the SELECT entirely.
+    return query.options(
+        personnel_load.noload(PersonalProduccion.puesto_principal),
+        personnel_load.defer(PersonalProduccion.puesto_principal_id),
+        personnel_load.defer(PersonalProduccion.jornal_actual),
+        personnel_load.defer(PersonalProduccion.horas_base_jornal),
+    ).all()
+
+
 def _build_tracking_summary(ot_id):
     ensure_tracking_storage_schema()
     ensure_production_storage_schema()
@@ -402,6 +482,11 @@ def _build_tracking_summary(ot_id):
     packing_list_ids = [packing_list.id for packing_list in packing_lists]
     components_by_pl = {packing_list_id: [] for packing_list_id in packing_list_ids}
     normalized_personnel = {}
+    # Position data only exists from revision 20260905_0027 onwards; the rest of
+    # the personnel subsection is available at every supported revision.
+    positions_available = _personnel_positions_available()
+    personnel_positions = {}
+    personnel_ids = {}
     all_components = []
     if packing_list_ids:
         all_components = ComponenteOT.query.filter(ComponenteOT.pl_id.in_(packing_list_ids)).order_by(ComponenteOT.pl_id.asc(), ComponenteOT.id.asc()).all()
@@ -409,12 +494,19 @@ def _build_tracking_summary(ot_id):
             components_by_pl[component.pl_id].append(component)
         component_ids = [component.id for component in all_components]
         if component_ids:
-            assignments = AsignacionPersonalProceso.query.join(AvanceElementoProceso, (AsignacionPersonalProceso.avance_id == AvanceElementoProceso.id)).filter(AvanceElementoProceso.componente_id.in_(component_ids)).all()
+            assignments = _tracking_assignments(component_ids)
             for assignment in assignments:
                 progress = assignment.avance
                 if ((progress is None) or (progress.proceso is None) or (assignment.personal is None)):
                     continue
                 normalized_personnel.setdefault(progress.componente_id, []).append((progress.proceso.codigo, assignment.personal.nombre, progress.fecha_inicio, progress.fecha_fin))
+                if positions_available:
+                    position = assignment.personal.puesto_principal
+                    if position is not None:
+                        personnel_positions[assignment.personal.nombre.casefold()] = {
+                            'id': position.id, 'nombre': position.nombre,
+                        }
+                personnel_ids[assignment.personal.nombre.casefold()] = assignment.personal.id
     process_ratios = {process[0]: [] for process in TRACKING_PROCESSES}
     personnel = {}
     lots = []
@@ -461,7 +553,8 @@ def _build_tracking_summary(ot_id):
         for element in entry['elements'].values():
             element_processes = [process_names.get(key, 'General') for key in sorted(element['process_keys'])]
             element_details.append({'id': element['id'], 'code': element['code'], 'brand': element['brand'], 'description': element['description'], 'lot': element['lot'], 'processes': ', '.join(element_processes), 'start_date': element['start_date'], 'end_date': element['end_date']})
-        personnel_list.append({'name': entry['name'], 'initials': (''.join((part[0] for part in entry['name'].split()[:2] if part)).upper() or 'OP'), 'processes': ', '.join(process_labels), 'component_count': len(element_details), 'lot_count': len(entry['lots']), 'elements': element_details})
+        key = entry['name'].casefold()
+        personnel_list.append({'id': personnel_ids.get(key), 'name': entry['name'], 'initials': (''.join((part[0] for part in entry['name'].split()[:2] if part)).upper() or 'OP'), 'processes': ', '.join(process_labels), 'component_count': len(element_details), 'lot_count': len(entry['lots']), 'assignment_count': len(element_details), 'principal_position': personnel_positions.get(key), 'elements': element_details})
     personnel_list.sort(key=(lambda entry: entry['name'].casefold()))
     processes = []
     for (key, name, _, _, accent_class) in TRACKING_PROCESSES:
@@ -485,4 +578,4 @@ def _build_tracking_summary(ot_id):
     manual_messages = BitacoraOT.query.filter((BitacoraOT.ot_id == ot_id), or_((BitacoraOT.tipo == 'manual'), BitacoraOT.tipo.is_(None))).order_by(BitacoraOT.fecha_creacion.desc()).limit(50).all()
     audit_events = BitacoraOT.query.filter_by(ot_id=ot_id, tipo='audit').order_by(BitacoraOT.fecha_creacion.desc()).limit(50).all()
     tracking_photos = FotoSeguimiento.query.filter_by(ot_id=ot_id).order_by(FotoSeguimiento.orden.asc(), FotoSeguimiento.id.asc()).all()
-    return {'overall_progress': overall_progress, 'total_weight_kg': production_summary['total_weight_kg'], 'advanced_weight_kg': production_summary['advanced_weight_kg'], 'unweighted_components': production_summary['unweighted_components'], 'component_count': len(component_progress_values), 'unit_count': sum((max(int((quantity or 0)), 0) for (_, quantity) in all_component_progress)), 'completed_count': sum(((progress >= 99.95) for progress in component_progress_values)), 'in_progress_count': sum(((0 < progress < 99.95) for progress in component_progress_values)), 'pending_count': sum(((progress <= 0) for progress in component_progress_values)), 'lot_count': len(packing_lists), 'lots': lots, 'processes': processes, 'personnel': personnel_list, 'photos': [_tracking_photo_dict(photo) for photo in tracking_photos], 'manual_messages': [message.to_dict() for message in manual_messages], 'audit_events': [_tracking_audit_dict(event) for event in audit_events]}
+    return {'overall_progress': overall_progress, 'total_weight_kg': production_summary['total_weight_kg'], 'advanced_weight_kg': production_summary['advanced_weight_kg'], 'unweighted_components': production_summary['unweighted_components'], 'component_count': len(component_progress_values), 'unit_count': sum((max(int((quantity or 0)), 0) for (_, quantity) in all_component_progress)), 'completed_count': sum(((progress >= 99.95) for progress in component_progress_values)), 'in_progress_count': sum(((0 < progress < 99.95) for progress in component_progress_values)), 'pending_count': sum(((progress <= 0) for progress in component_progress_values)), 'lot_count': len(packing_lists), 'lots': lots, 'processes': processes, 'personnel': personnel_list, 'personnel_positions_available': positions_available, 'personnel_positions_state': ('available' if positions_available else 'schema_required'), 'personnel_positions_required_revision': None if positions_available else '20260905_0027',  'photos': [_tracking_photo_dict(photo) for photo in tracking_photos], 'manual_messages': [message.to_dict() for message in manual_messages], 'audit_events': [_tracking_audit_dict(event) for event in audit_events]}

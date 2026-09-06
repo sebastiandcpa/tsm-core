@@ -326,7 +326,10 @@ def _get_selected_documents(ot_id):
 @documentos_seguimiento_bp.get(
     '/api/seguimiento/<int:ot_id>/documentos'
 )
+# Tracking consultation follows the OT Workspace rule: anyone who may
+# consult an OT may read its tracking content.
 @login_required
+@permission_required('ot.view')
 def listar_documentos(ot_id):
     try:
         if db.session.get(CatalogoOT, ot_id) is None:
@@ -355,8 +358,10 @@ def listar_documentos(ot_id):
 @documentos_seguimiento_bp.get(
     '/api/seguimiento/<int:ot_id>/documentos/<category>/candidatos'
 )
+# Tracking mutation is an operational production action, never an
+# administrative one: only production.edit may change tracking content.
 @login_required
-@permission_required('documents.upload')
+@permission_required('production.edit')
 def listar_candidatos(ot_id, category):
     try:
         config = _category_config(category)
@@ -403,8 +408,10 @@ def listar_candidatos(ot_id, category):
 @documentos_seguimiento_bp.post(
     '/api/seguimiento/<int:ot_id>/documentos/<category>/subir'
 )
+# Tracking mutation is an operational production action, never an
+# administrative one: only production.edit may change tracking content.
 @login_required
-@permission_required('documents.publish')
+@permission_required('production.edit')
 def subir_documento(ot_id, category):
     try:
         config = _category_config(category)
@@ -502,8 +509,10 @@ def subir_documento(ot_id, category):
 @documentos_seguimiento_bp.put(
     '/api/seguimiento/<int:ot_id>/documentos/<category>'
 )
+# Tracking mutation is an operational production action, never an
+# administrative one: only production.edit may change tracking content.
 @login_required
-@permission_required('documents.publish')
+@permission_required('production.edit')
 def guardar_documento(ot_id, category):
     try:
         config = _category_config(category)
@@ -705,7 +714,10 @@ def _load_drive_file(document):
 @documentos_seguimiento_bp.get(
     '/api/seguimiento/documentos/<int:document_id>/contenido'
 )
+# Tracking consultation follows the OT Workspace rule: anyone who may
+# consult an OT may read its tracking content.
 @login_required
+@permission_required('ot.view')
 def previsualizar_documento(document_id):
     document = db.session.get(DocumentoSeguimiento, document_id)
     if document is None:
@@ -743,7 +755,10 @@ def previsualizar_documento(document_id):
 @documentos_seguimiento_bp.get(
     '/api/seguimiento/documentos/<int:document_id>/descargar'
 )
+# Tracking consultation follows the OT Workspace rule: anyone who may
+# consult an OT may read its tracking content.
 @login_required
+@permission_required('ot.view')
 def descargar_documento(document_id):
     document = db.session.get(DocumentoSeguimiento, document_id)
     if document is None:

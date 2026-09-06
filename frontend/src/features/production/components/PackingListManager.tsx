@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react'
-import { ApiErrorState } from '../../../shared/ui/PageState'
+import { ApiErrorNotice } from '../../../shared/ui/PageState'
 import { Icon } from '../../../shared/ui/Icon'
 import {
   archivePackingList,
@@ -155,7 +155,7 @@ export function PackingListManager({
           <button type="button" className="icon-button" onClick={onClose} aria-label="Cerrar"><Icon name="close" /></button>
         </header>
         <div className="workspace-modal__body">
-          {error && <ApiErrorState error={error} />}
+          {error && <ApiErrorNotice error={error} />}
           {notice && <p className="packing-manager__notice" role="status">{notice}</p>}
 
           <section className="packing-manager__section" aria-labelledby="new-pl-heading">
