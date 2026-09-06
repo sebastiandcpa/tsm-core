@@ -46,18 +46,13 @@ def permission_required(permission):
 
 
 def scope_edit_required(fn):
-    """Accepted MES scope policy: Oficina or system administrator, not Warehouse.
-
-    This narrowly scoped compatibility rule does not grant production execution,
-    user administration or a wildcard permission to any other business role.
-    """
+    """Operational production writes are exclusively capability based."""
     @wraps(fn)
     def decorated_view(*args, **kwargs):
         if not current_user.is_authenticated:
             abort(401)
         _ensure_authorization_schema()
-        if not (current_user.has_permission('production.edit')
-                or current_user.has_role('administrador_sistema', 'admin')):
+        if not current_user.has_permission('production.edit'):
             abort(403)
         return fn(*args, **kwargs)
     return decorated_view

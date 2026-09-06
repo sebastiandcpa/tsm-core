@@ -1,6 +1,7 @@
 import { NavLink, useLocation } from 'react-router-dom'
 import { Icon, type IconName } from '../../shared/ui/Icon'
 import type { CurrentUser } from '../../shared/types'
+import { hasCapability } from '../../shared/session/policy'
 
 export interface NavItem {
   to: string
@@ -36,6 +37,7 @@ export const NAV_ITEMS: NavItem[] = [
     matchPrefix: true,
   },
   { to: '/production', label: 'Producción', icon: 'production', permission: 'production.view', matchPrefix: true },
+  { to: '/production-personnel', label: 'Personal de Producción', icon: 'people', permission: 'users.manage' },
   { to: '/warehouse', label: 'Almacén', icon: 'warehouse', permission: 'warehouse.view', matchPrefix: true },
   { to: '/reports', label: 'Reportes', icon: 'reports', permission: 'reports.view' },
 ]
@@ -51,8 +53,8 @@ interface AppMenuProps {
  * convierte en el cajón lateral.
  */
 export function AppMenu({ user, onNavigate }: AppMenuProps) {
-  const items = NAV_ITEMS.filter((item) => user.permissions.includes(item.permission))
-  const canManageUsers = user.permissions.includes('users.manage')
+  const items = NAV_ITEMS.filter((item) => hasCapability(user, item.permission))
+  const canManageUsers = hasCapability(user, 'users.manage')
   const { pathname } = useLocation()
 
   return (

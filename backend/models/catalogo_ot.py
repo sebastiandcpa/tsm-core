@@ -19,25 +19,12 @@ class CatalogoOT(db.Model):
         db.Index('ix_catalogo_ot_estado', 'estado'),
         db.Index('ix_catalogo_ot_archivado', 'archivado'),
         db.CheckConstraint('version >= 1', name='ck_catalogo_ot_version_positive'),
-        db.CheckConstraint(
-            'fecha_termino >= fecha_iniciado',
-            name='ck_catalogo_ot_periodo_programado',
-        ),
-        db.CheckConstraint(
-            "estado_operacional IS NULL OR estado_operacional IN "
-            "('BORRADOR','PREPARACION','EN_EJECUCION','EN_FINALIZACION',"
-            "'COMPLETADA','CERRADA','CANCELADA')",
-            name='ck_catalogo_ot_estado_operacional_v5',
-        ),
-        db.CheckConstraint(
-            "(estado_operacional = 'CANCELADA' AND motivo_cancelacion IS NOT NULL "
-            "AND cancelada_por_nombre IS NOT NULL AND fecha_cancelacion IS NOT NULL) "
-            "OR (estado_operacional IS DISTINCT FROM 'CANCELADA' "
-            "AND motivo_cancelacion IS NULL AND cancelada_por_id IS NULL "
-            "AND cancelada_por_nombre IS NULL AND fecha_cancelacion IS NULL)",
-            name='ck_catalogo_ot_cancelacion_v5',
-        ),
     )
+    # catalogo_ot is structurally frozen: exactly the 14 columns produced by
+    # revisions 0001..0014.  The V5 operational lifecycle lives in
+    # ``ot_ciclo_vida`` and fabrication dates in ``ot_produccion_meta``; the
+    # scheduled period is validated by the application, not by a constraint
+    # this table never received.
 
     item = db.Column(db.Integer, primary_key=True)
     ot = db.Column(db.String(50), unique=True, nullable=False)
@@ -108,23 +95,77 @@ class CatalogoOT(db.Model):
         self.fecha_actualizacion = utc_now()
 
 
-for _column in (
-    db.Column('estado_operacional', db.String(25), nullable=True),
-    db.Column('motivo_cancelacion', db.Text, nullable=True),
-    db.Column(
-        'cancelada_por_id', db.Integer,
-        db.ForeignKey('usuarios.id', ondelete='SET NULL'), nullable=True,
-    ),
-    db.Column('cancelada_por_nombre', db.String(160), nullable=True),
-    db.Column('fecha_cancelacion', db.DateTime, nullable=True),
-):
-    CatalogoOT.__table__.append_column(_column)
-
-
 class CatalogoOTV5(db.Model):
-    """V5 view of ``catalogo_ot``; use only after capability validation."""
+    """V5 operational lifecycle, normalized out of the frozen ``catalogo_ot``.
 
-    __table__ = CatalogoOT.__table__
+    A missing row means "no V5 lifecycle recorded" - exactly what a NULL
+    ``estado_operacional`` meant while these columns lived in the work-order
+    table.  Use only after ``supports_v5_foundations`` has been validated.
+    """
+
+    __tablename__ = 'ot_ciclo_vida'
+    __table_args__ = (
+        db.CheckConstraint(
+            "estado_operacional IS NULL OR estado_operacional IN "
+            "('BORRADOR','PREPARACION','EN_EJECUCION','EN_FINALIZACION',"
+            "'COMPLETADA','CERRADA','CANCELADA')",
+            name='ck_ot_ciclo_vida_estado',
+        ),
+        db.CheckConstraint(
+            "(estado_operacional = 'CANCELADA' AND motivo_cancelacion IS NOT NULL "
+            "AND cancelada_por_nombre IS NOT NULL AND fecha_cancelacion IS NOT NULL) "
+            "OR (estado_operacional IS DISTINCT FROM 'CANCELADA' "
+            "AND motivo_cancelacion IS NULL AND cancelada_por_id IS NULL "
+            "AND cancelada_por_nombre IS NULL AND fecha_cancelacion IS NULL)",
+            name='ck_ot_ciclo_vida_cancelacion',
+        ),
+        db.Index('ix_ot_ciclo_vida_estado', 'estado_operacional'),
+    )
+
+    ot_id = db.Column(
+        db.Integer,
+        db.ForeignKey('catalogo_ot.item', ondelete='CASCADE'),
+        primary_key=True,
+    )
+    estado_operacional = db.Column(db.String(25), nullable=True)
+    motivo_cancelacion = db.Column(db.Text, nullable=True)
+    cancelada_por_id = db.Column(
+        db.Integer,
+        db.ForeignKey('usuarios.id', ondelete='SET NULL'),
+        nullable=True,
+    )
+    cancelada_por_nombre = db.Column(db.String(160), nullable=True)
+    fecha_cancelacion = db.Column(db.DateTime, nullable=True)
+    fecha_actualizacion = db.Column(
+        db.DateTime, nullable=False, default=utc_now, onupdate=utc_now
+    )
+
+
+class OTProduccionMeta(db.Model):
+    """Optional production dates, deliberately outside the frozen OT table."""
+
+    __tablename__ = 'ot_produccion_meta'
+    __table_args__ = (
+        db.CheckConstraint(
+            'fecha_fin_produccion IS NULL OR fecha_inicio_fabricacion IS NULL '
+            'OR fecha_fin_produccion >= fecha_inicio_fabricacion',
+            name='ck_ot_produccion_meta_periodo',
+        ),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    ot_id = db.Column(
+        db.Integer,
+        db.ForeignKey('catalogo_ot.item', ondelete='CASCADE'),
+        nullable=False,
+        unique=True,
+    )
+    fecha_inicio_fabricacion = db.Column(db.Date, nullable=True)
+    fecha_fin_produccion = db.Column(db.Date, nullable=True)
+    fecha_creacion = db.Column(db.DateTime, nullable=False, default=utc_now)
+    fecha_actualizacion = db.Column(
+        db.DateTime, nullable=False, default=utc_now, onupdate=utc_now
+    )
 
 
 class SystemInstallation(db.Model):

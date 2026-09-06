@@ -12,6 +12,11 @@ PERMISSION_SEED = (
     ('production.edit', 'Registrar avances de producción'),
     ('production.process.edit', 'Configurar procesos y rutas'),
     ('production.personnel.assign', 'Asignar personal de producción'),
+    ('production.labor.view', 'Consultar tareo de producción'),
+    ('production.labor.manage', 'Registrar y corregir tareo de producción'),
+    ('production.labor_cost.view', 'Consultar costos de mano de obra'),
+    ('production.personnel.rate.manage',
+     'Configurar jornal y horas base del personal'),
     ('production.incident.create', 'Registrar incidencias de producción'),
     ('production.progress.view', 'Consultar avance operativo de producción'),
     ('messages.view', 'Consultar mensajes de órdenes de trabajo'),
@@ -51,19 +56,23 @@ PERMISSION_SEED = (
 
 ROLE_SEED = (
     ('administrador_sistema', 'Administrador del sistema', (
-        'ot.view', 'ot.create', 'ot.edit', 'ot.archive', 'ot.close', 'production.complete',
+        'ot.view', 'ot.create', 'ot.edit', 'ot.archive',
         'users.manage', 'roles.manage', 'permissions.manage',
         'settings.manage', 'audit.view',
+        # Personnel setup only: maintains the CURRENT jornal and base
+        # hours. Confidential labor-cost analytics stay with Gerencia
+        # through production.labor_cost.view.
+        'production.personnel.rate.manage',
     )),
     ('produccion_oficina', 'Producción Oficina', (
-        'ot.view', 'ot.create', 'ot.edit', 'ot.archive',
-        'production.view', 'production.summary.view', 'production.edit',
+        'ot.view',
+        'ot.close', 'production.complete', 'production.view', 'production.summary.view', 'production.edit',
         'production.process.edit', 'production.personnel.assign',
+        'production.labor.view', 'production.labor.manage',
         'production.incident.create', 'production.progress.view',
         'messages.view', 'messages.write',
-        'warehouse.view', 'documents.view', 'documents.upload',
+        'documents.view', 'documents.upload',
         'documents.publish', 'photos.view', 'photos.upload', 'photos.publish',
-        'reports.view', 'reports.generate', 'reports.export',
     )),
     ('produccion_planta', 'Producción Planta', (
         'ot.view', 'production.view', 'production.summary.view',
@@ -77,10 +86,9 @@ ROLE_SEED = (
         'reports.view', 'reports.export',
     )),
     ('almacen', 'Almacén', (
-        'ot.view', 'production.summary.view', 'warehouse.view',
-        'messages.view', 'messages.write',
+        'warehouse.view',
         'warehouse.movements.create', 'warehouse.kardex.view',
-        'warehouse.adjust', 'reports.view', 'reports.export',
+        'warehouse.adjust',
     )),
     ('logistica', 'Logística', (
         'ot.view', 'production.summary.view', 'warehouse.view',
@@ -97,20 +105,15 @@ ROLE_SEED = (
         'photos.view', 'photos.upload', 'reports.view', 'reports.export',
     )),
     ('comercial', 'Comercial', (
-        'ot.view', 'production.summary.view', 'documents.view',
-        'photos.view', 'messages.view', 'reports.view', 'reports.export',
+        'ot.view', 'documents.view', 'photos.view', 'messages.view',
+        'reports.view', 'reports.generate', 'reports.export',
     )),
     ('gerencia', 'Gerencia', (
-        'ot.view', 'production.summary.view', 'planning.view',
-        'production.progress.view', 'messages.view',
-        'warehouse.view', 'logistics.view', 'quality.view',
-        'documents.view', 'photos.view', 'reports.view', 'reports.export',
+        'ot.view', 'production.summary.view', 'documents.view', 'photos.view',
+        'production.labor.view', 'production.labor_cost.view',
     )),
     ('administracion', 'Administración', (
-        'ot.view', 'production.summary.view', 'planning.view',
-        'messages.view',
-        'warehouse.view', 'logistics.view', 'documents.view',
-        'reports.view', 'reports.export',
+        'ot.view', 'production.summary.view', 'documents.view', 'photos.view',
     )),
 )
 

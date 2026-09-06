@@ -1,0 +1,119 @@
+// @vitest-environment jsdom
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { MemoryRouter, useLocation } from 'react-router-dom'
+import { cleanup, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { AppMenu } from './layouts/AppSidebar'
+import { OrdersPage } from '../features/orders/OrdersPage'
+import { PackingListRail } from '../features/production/components/PackingListRail'
+import { SessionProvider, hasCapability } from '../shared/session'
+import type { CurrentUser } from '../shared/types'
+
+const adminPermissions = [
+  'ot.view', 'ot.create', 'ot.edit', 'ot.archive', 'users.manage',
+  'production.personnel.rate.manage',
+]
+const officePermissions = [
+  'ot.view', 'production.view', 'production.edit', 'production.process.edit',
+]
+
+function user(roles: string[], permissions: string[]): CurrentUser {
+  return { id: 1, display_name: 'Usuario de prueba', roles, permissions }
+}
+
+function menuText(currentUser: CurrentUser) {
+  return renderToStaticMarkup(<MemoryRouter initialEntries={['/orders']}><AppMenu user={currentUser} onNavigate={() => undefined} /></MemoryRouter>)
+}
+
+function packingRail(currentUser: CurrentUser) {
+  return renderToStaticMarkup(<PackingListRail items={[]} activeId={null} onSelect={() => undefined}
+    canManage={hasCapability(currentUser, 'production.edit')} onManage={() => undefined} />)
+}
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
+
+describe('capability union regression', () => {
+  it('keeps administrator-only and production-office-only surfaces separate', () => {
+    const admin = user(['administrador_sistema'], adminPermissions)
+    const office = user(['produccion_oficina'], officePermissions)
+    const adminMenu = menuText(admin)
+    const officeMenu = menuText(office)
+
+    expect(hasCapability(admin, 'ot.create')).toBe(true)
+    expect(hasCapability(admin, 'ot.edit')).toBe(true)
+    expect(hasCapability(admin, 'production.personnel.rate.manage')).toBe(true)
+    expect(hasCapability(admin, 'production.labor_cost.view')).toBe(false)
+    expect(adminMenu).toContain('Personal de Producción')
+    expect(adminMenu).toContain('Administración')
+    expect(adminMenu).not.toContain('href="/production"')
+    expect(packingRail(admin)).not.toContain('Gestionar')
+    expect(hasCapability(admin, 'production.edit')).toBe(false)
+    expect(hasCapability(admin, 'warehouse.view')).toBe(false)
+    expect(hasCapability(admin, 'reports.generate')).toBe(false)
+    expect(adminMenu).not.toContain('Almacén')
+    expect(adminMenu).not.toContain('Reportes')
+
+    expect(officeMenu).toContain('href="/production"')
+    expect(packingRail(office)).toContain('Gestionar')
+    expect(hasCapability(office, 'ot.create')).toBe(false)
+    expect(hasCapability(office, 'ot.edit')).toBe(false)
+    expect(hasCapability(office, 'warehouse.view')).toBe(false)
+    expect(hasCapability(office, 'reports.generate')).toBe(false)
+    expect(officeMenu).not.toContain('Personal de Producción')
+    expect(officeMenu).not.toContain('Administración')
+  })
+
+  it('uses the union for administrator plus production office', () => {
+    const combined = user(
+      ['administrador_sistema', 'produccion_oficina'],
+      [...new Set([...adminPermissions, ...officePermissions])],
+    )
+    const menu = menuText(combined)
+    expect(hasCapability(combined, 'ot.create')).toBe(true)
+    expect(hasCapability(combined, 'ot.edit')).toBe(true)
+    expect(menu).toContain('Personal de Producción')
+    expect(menu).toContain('Administración')
+    expect(menu).toContain('href="/production"')
+    expect(packingRail(combined)).toContain('Gestionar')
+    expect(hasCapability(combined, 'warehouse.view')).toBe(false)
+    expect(hasCapability(combined, 'reports.generate')).toBe(false)
+    expect(hasCapability(combined, 'production.labor_cost.view')).toBe(false)
+    expect(menu).not.toContain('Almacén')
+    expect(menu).not.toContain('Reportes')
+  })
+})
+
+describe('React OT navigation regression', () => {
+  it('clicks Nueva OT into the internal React route with no legacy request', async () => {
+    const admin = user(['administrador_sistema'], adminPermissions)
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      headers: new Headers({ 'content-type': 'application/json' }),
+      json: async () => ({ data: [], meta: { page: 1, page_size: 25, total: 0, total_pages: 0 }, summary: null }),
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    function CurrentPath() { return <output aria-label="ruta actual">{useLocation().pathname}</output> }
+
+    render(<MemoryRouter initialEntries={['/orders']}><SessionProvider user={admin}><OrdersPage /><CurrentPath /></SessionProvider></MemoryRouter>)
+    const createLink = screen.getByRole('link', { name: '+ Nueva OT' })
+    expect(createLink.getAttribute('href')).toBe('/orders/new')
+    await userEvent.click(createLink)
+    expect(screen.getByLabelText('ruta actual').textContent).toBe('/orders/new')
+    expect(fetchMock.mock.calls.every(([url]) => !String(url).includes('/catalogo-ot'))).toBe(true)
+  })
+
+  it('keeps edit inside the React route and REST mutation', () => {
+    const workspaceSource = readFileSync(resolve(process.cwd(), 'src/features/orders/OrderWorkspacePage.tsx'), 'utf8')
+    const apiSource = readFileSync(resolve(process.cwd(), 'src/features/orders/api.ts'), 'utf8')
+    expect(workspaceSource).toContain('to={`/orders/${order.id}/edit`}')
+    expect(workspaceSource).not.toContain('/catalogo-ot')
+    expect(apiSource).toContain('patchJson')
+    expect(apiSource).toContain('`/api/v1/orders/${orderId}`')
+  })
+})

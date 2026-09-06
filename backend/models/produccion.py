@@ -386,6 +386,14 @@ class PersonalProduccion(db.Model):
             name='uq_personal_produccion_nombre_clave',
         ),
         db.Index('ix_personal_produccion_activo_nombre', 'activo', 'nombre'),
+        db.CheckConstraint(
+            'jornal_actual IS NULL OR jornal_actual >= 0',
+            name='ck_personal_jornal_nonnegative',
+        ),
+        db.CheckConstraint(
+            'horas_base_jornal IS NULL OR horas_base_jornal > 0',
+            name='ck_personal_base_positive',
+        ),
     )
 
     id = db.Column(db.Integer, primary_key=True)
@@ -397,6 +405,15 @@ class PersonalProduccion(db.Model):
         default=True,
         server_default='true',
     )
+    puesto_principal_id = db.Column(
+        db.Integer,
+        db.ForeignKey('puestos_produccion.id', ondelete='RESTRICT'),
+        nullable=True,
+    )
+    # These values are deliberately personnel configuration, not payroll.
+    # Tareo stores its own immutable monetary snapshot when it is recorded.
+    jornal_actual = db.Column(db.Numeric(14, 2), nullable=True)
+    horas_base_jornal = db.Column(db.Numeric(8, 3), nullable=True)
     fecha_creacion = db.Column(
         db.DateTime,
         nullable=False,
@@ -414,10 +431,82 @@ class PersonalProduccion(db.Model):
         lazy=True,
         passive_deletes=True,
     )
+    puesto_principal = db.relationship(
+        'PuestoProduccion', foreign_keys=[puesto_principal_id], lazy='joined'
+    )
+    puestos_secundarios = db.relationship(
+        'PuestoProduccion',
+        secondary='personal_puestos_produccion',
+        lazy='select',
+    )
+
+    def to_dict(self, *, include_cost=False):
+        payload = {
+            'id': self.id,
+            'nombre': self.nombre,
+            'activo': self.activo,
+            'puesto_principal': (
+                self.puesto_principal.to_dict() if self.puesto_principal else None
+            ),
+            'puestos_secundarios': [
+                puesto.to_dict() for puesto in self.puestos_secundarios
+            ],
+        }
+        if include_cost:
+            payload.update({
+                'jornal_actual': _decimal_string(self.jornal_actual, 2),
+                'horas_base_jornal': _decimal_string(self.horas_base_jornal, 3),
+            })
+        return payload
+
+
+def _decimal_string(value, places):
+    """Serialize money and labor quantities without JSON float conversion."""
+    if value is None:
+        return None
+    quantizer = Decimal('1').scaleb(-places)
+    return format(Decimal(value).quantize(quantizer), f'.{places}f')
+
+
+personal_puestos_produccion = db.Table(
+    'personal_puestos_produccion',
+    db.Column(
+        'personal_id', db.Integer,
+        db.ForeignKey('personal_produccion.id', ondelete='CASCADE'),
+        primary_key=True,
+    ),
+    db.Column(
+        'puesto_id', db.Integer,
+        db.ForeignKey('puestos_produccion.id', ondelete='RESTRICT'),
+        primary_key=True,
+    ),
+)
+
+
+class PuestoProduccion(db.Model):
+    """Extensible personnel-position catalog, intentionally separate from processes."""
+
+    __tablename__ = 'puestos_produccion'
+    __table_args__ = (
+        db.UniqueConstraint('codigo', name='uq_puestos_produccion_codigo'),
+        db.Index('ix_puestos_produccion_activo_nombre', 'activo', 'nombre'),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    codigo = db.Column(db.String(40), nullable=False)
+    nombre = db.Column(db.String(100), nullable=False)
+    activo = db.Column(
+        db.Boolean, nullable=False, default=True, server_default='true'
+    )
+    fecha_creacion = db.Column(db.DateTime, nullable=False, default=utc_now)
+    fecha_actualizacion = db.Column(
+        db.DateTime, nullable=False, default=utc_now, onupdate=utc_now
+    )
 
     def to_dict(self):
         return {
             'id': self.id,
+            'codigo': self.codigo,
             'nombre': self.nombre,
             'activo': self.activo,
         }
@@ -1228,6 +1317,112 @@ class AsignacionPersonalProcesoV5(db.Model):
     """V5 responsibility view; assignment is not evidence of work."""
 
     __table__ = AsignacionPersonalProceso.__table__
+
+
+class RegistroTareoProduccion(db.Model):
+    """Validated labor allocated to one concrete component-process progress row.
+
+    This is not an assignment and must never be inferred from a work session.
+    Monetary values are snapshots so later personnel configuration changes cannot
+    rewrite already allocated production cost.
+    """
+
+    __tablename__ = 'registros_tareo_produccion'
+    __table_args__ = (
+        db.CheckConstraint('horas_trabajadas > 0', name='ck_tareo_horas_positive'),
+        db.CheckConstraint('jornal_snapshot >= 0', name='ck_tareo_jornal_nonnegative'),
+        db.CheckConstraint('horas_base_snapshot > 0', name='ck_tareo_base_positive'),
+        db.CheckConstraint('costo_hora_snapshot >= 0', name='ck_tareo_costo_hora_nonnegative'),
+        db.CheckConstraint('costo_mano_obra_snapshot >= 0', name='ck_tareo_costo_nonnegative'),
+        db.Index('ix_tareo_avance_fecha', 'avance_id', 'fecha_trabajo'),
+        db.Index('ix_tareo_personal_fecha', 'personal_id', 'fecha_trabajo'),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    avance_id = db.Column(
+        db.Integer,
+        db.ForeignKey('avance_elemento_proceso.id', ondelete='RESTRICT'),
+        nullable=False,
+    )
+    personal_id = db.Column(
+        db.Integer,
+        db.ForeignKey('personal_produccion.id', ondelete='RESTRICT'),
+        nullable=False,
+    )
+    puesto_ejecutado_id = db.Column(
+        db.Integer,
+        db.ForeignKey('puestos_produccion.id', ondelete='RESTRICT'),
+        nullable=False,
+    )
+    fecha_trabajo = db.Column(db.Date, nullable=False)
+    horas_trabajadas = db.Column(db.Numeric(10, 3), nullable=False)
+    nota = db.Column(db.Text, nullable=True)
+    origen = db.Column(
+        db.String(30), nullable=False, default='MANUAL_VALIDADO',
+        server_default='MANUAL_VALIDADO',
+    )
+    activo = db.Column(
+        db.Boolean, nullable=False, default=True, server_default='true'
+    )
+    jornal_snapshot = db.Column(db.Numeric(14, 2), nullable=False)
+    horas_base_snapshot = db.Column(db.Numeric(8, 3), nullable=False)
+    costo_hora_snapshot = db.Column(db.Numeric(14, 4), nullable=False)
+    costo_mano_obra_snapshot = db.Column(db.Numeric(14, 2), nullable=False)
+    creado_por_id = db.Column(
+        db.Integer, db.ForeignKey('usuarios.id', ondelete='SET NULL'), nullable=True
+    )
+    modificado_por_id = db.Column(
+        db.Integer, db.ForeignKey('usuarios.id', ondelete='SET NULL'), nullable=True
+    )
+    anulado_por_id = db.Column(
+        db.Integer, db.ForeignKey('usuarios.id', ondelete='SET NULL'), nullable=True
+    )
+    fecha_anulacion = db.Column(db.DateTime, nullable=True)
+    fecha_creacion = db.Column(db.DateTime, nullable=False, default=utc_now)
+    fecha_actualizacion = db.Column(
+        db.DateTime, nullable=False, default=utc_now, onupdate=utc_now
+    )
+
+    avance = db.relationship('AvanceElementoProceso', lazy='joined')
+    personal = db.relationship('PersonalProduccion', lazy='joined')
+    puesto_ejecutado = db.relationship('PuestoProduccion', lazy='joined')
+
+    def to_dict(self, *, include_cost=False):
+        progress = self.avance
+        component = (
+            db.session.get(ComponenteOT, progress.componente_id)
+            if progress is not None else None
+        )
+        payload = {
+            'id': self.id,
+            'avance_id': self.avance_id,
+            'personal': self.personal.to_dict() if self.personal else None,
+            'puesto_ejecutado': (
+                self.puesto_ejecutado.to_dict() if self.puesto_ejecutado else None
+            ),
+            'fecha_trabajo': self.fecha_trabajo.isoformat(),
+            'horas_trabajadas': _decimal_string(self.horas_trabajadas, 3),
+            'nota': self.nota,
+            'origen': self.origen,
+            'activo': self.activo,
+            'componente_id': progress.componente_id if progress else None,
+            'proceso_id': progress.proceso_id if progress else None,
+            'componente_marca': component.marca if component else None,
+            'fecha_creacion': self.fecha_creacion.isoformat() if self.fecha_creacion else None,
+            'fecha_actualizacion': (
+                self.fecha_actualizacion.isoformat() if self.fecha_actualizacion else None
+            ),
+        }
+        if include_cost:
+            payload.update({
+                'jornal_snapshot': _decimal_string(self.jornal_snapshot, 2),
+                'horas_base_snapshot': _decimal_string(self.horas_base_snapshot, 3),
+                'costo_hora_snapshot': _decimal_string(self.costo_hora_snapshot, 4),
+                'costo_mano_obra_snapshot': _decimal_string(
+                    self.costo_mano_obra_snapshot, 2
+                ),
+            })
+        return payload
 
 
 class SesionPersonalProceso(db.Model):

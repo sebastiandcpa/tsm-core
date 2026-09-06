@@ -20,6 +20,7 @@ export interface OrderListItem {
 }
 
 export interface OrderSummary extends OrderListItem {
+  version?: number
   site: string | null
   summary: {
     packing_lists: number

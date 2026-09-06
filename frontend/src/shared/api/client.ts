@@ -38,10 +38,10 @@ export async function getJson<T>(path: string, signal?: AbortSignal): Promise<T>
     : null
 
   if (!response.ok) {
-    const apiError = body as ApiErrorBody | null
+    const apiError = apiFailure(body)
     throw new ApiClientError(
-      apiError?.error?.code || 'UNEXPECTED_RESPONSE',
-      apiError?.error?.message || 'La solicitud no pudo completarse.',
+      apiError.code,
+      apiError.message,
       response.status,
     )
   }
@@ -74,10 +74,10 @@ export async function postJson<T>(path: string, payload: unknown, signal?: Abort
     : null
 
   if (!response.ok) {
-    const apiError = body as ApiErrorBody | null
+    const apiError = apiFailure(body)
     throw new ApiClientError(
-      apiError?.error?.code || 'UNEXPECTED_RESPONSE',
-      apiError?.error?.message || 'La solicitud no pudo completarse.',
+      apiError.code,
+      apiError.message,
       response.status,
     )
   }
@@ -110,13 +110,61 @@ export async function putJson<T>(path: string, payload: unknown, signal?: AbortS
     : null
 
   if (!response.ok) {
-    const apiError = body as ApiErrorBody | null
+    const apiError = apiFailure(body)
     throw new ApiClientError(
-      apiError?.error?.code || 'UNEXPECTED_RESPONSE',
-      apiError?.error?.message || 'La solicitud no pudo completarse.',
+      apiError.code,
+      apiError.message,
       response.status,
     )
   }
 
+  return body as T
+}
+
+function apiFailure(body: unknown) {
+  const nested = body as ApiErrorBody | null
+  const flat = body as { code?: string; error?: string; message?: string } | null
+  return {
+    code: nested?.error?.code || flat?.code || 'UNEXPECTED_RESPONSE',
+    message: nested?.error?.message || flat?.error || flat?.message || 'La solicitud no pudo completarse.',
+  }
+}
+
+export async function patchJson<T>(path: string, payload: unknown, signal?: AbortSignal): Promise<T> {
+  let response: Response
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, {
+      method: 'PATCH', credentials: 'include',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload), signal,
+    })
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') throw error
+    throw new ApiClientError('NETWORK_ERROR', 'No fue posible conectar con TSM Core.', 0)
+  }
+  const contentType = response.headers.get('content-type') || ''
+  const body = contentType.includes('application/json') ? (await response.json()) as unknown : null
+  if (!response.ok) {
+    const apiError = apiFailure(body)
+    throw new ApiClientError(apiError.code, apiError.message, response.status)
+  }
+  return body as T
+}
+
+export async function deleteJson<T>(path: string): Promise<T> {
+  let response: Response
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, {
+      method: 'DELETE', credentials: 'include', headers: { Accept: 'application/json' },
+    })
+  } catch {
+    throw new ApiClientError('NETWORK_ERROR', 'No fue posible conectar con TSM Core.', 0)
+  }
+  const contentType = response.headers.get('content-type') || ''
+  const body = contentType.includes('application/json') ? await response.json() as unknown : null
+  if (!response.ok) {
+    const apiError = apiFailure(body)
+    throw new ApiClientError(apiError.code, apiError.message, response.status)
+  }
   return body as T
 }

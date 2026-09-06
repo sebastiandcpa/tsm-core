@@ -5,16 +5,19 @@ interface PackingListRailProps {
   items: ProductionOrderWorkspace['packing_lists']
   activeId: number | null
   onSelect: (id: number) => void
+  canManage: boolean
+  onManage: () => void
 }
 
-// Historical Packing Lists / Sites rail. Read-only: the current API exposes no
-// create/import/reorder action, so none is rendered.
-export function PackingListRail({ items, activeId, onSelect }: PackingListRailProps) {
+export function PackingListRail({ items, activeId, onSelect, canManage, onManage }: PackingListRailProps) {
   return (
     <aside className="production-rail" aria-label="Packing Lists y sites de la orden">
       <header>
         <p>Packing Lists / Sites</p>
-        <span>{items.length}</span>
+        <div className="production-rail__heading-actions">
+          <span>{items.length}</span>
+          {canManage && <button type="button" onClick={onManage} aria-label="Administrar Packing Lists">Gestionar</button>}
+        </div>
       </header>
       <div className="production-rail__list">
         {items.length === 0 && (

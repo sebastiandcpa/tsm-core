@@ -1,5 +1,8 @@
 import { createContext, useContext, type ReactNode } from 'react'
 import type { CurrentUser } from '../types'
+import { hasCapability } from './policy'
+
+export { hasCapability } from './policy'
 
 // Single source of the authenticated session for pages that must hide actions
 // the backend would reject. Authorization itself stays server-side: this only
@@ -16,5 +19,5 @@ export function useSession(): CurrentUser | null {
 
 export function useCan(permission: string): boolean {
   const user = useContext(SessionContext)
-  return Boolean(user?.permissions?.includes(permission))
+  return hasCapability(user, permission)
 }

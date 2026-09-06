@@ -1,4 +1,4 @@
-import { getJson } from '../../shared/api/client'
+import { getJson, patchJson, postJson } from '../../shared/api/client'
 import type { OrderListItem, OrderSummary } from './types'
 import type { PageMeta } from '../../shared/types'
 
@@ -38,4 +38,22 @@ export async function getOrder(orderId: number, signal?: AbortSignal) {
     signal,
   )
   return response.data
+}
+
+export interface OrderMutationPayload {
+  ot: string
+  cliente: string
+  descripcion: string
+  fecha_iniciado: string
+  fecha_termino: string
+  estado: string
+  expected_version?: number
+}
+
+export function createOrder(payload: OrderMutationPayload) {
+  return postJson<{ data: OrderSummary }>('/api/v1/orders', payload)
+}
+
+export function updateOrder(orderId: number, payload: OrderMutationPayload) {
+  return patchJson<{ data: OrderSummary }>(`/api/v1/orders/${orderId}`, payload)
 }

@@ -18,6 +18,10 @@ os.environ['SECRET_KEY'] = 'test-only-secret-key'
 os.environ['APP_ENV'] = 'test'
 os.environ['CHECK_DATABASE_ON_STARTUP'] = 'False'
 os.environ['RATELIMIT_STORAGE_URI'] = 'memory://'
+# The suite builds its schema with db.create_all(), so it is the local
+# provisioning case the opt-in guard exists for.  Production and staging leave
+# AUTO_REPAIR_PRODUCTION_SCHEMA unset and let Alembic own the schema.
+os.environ['AUTO_REPAIR_PRODUCTION_SCHEMA'] = 'True'
 
 from app import app as flask_app
 from db_config import db

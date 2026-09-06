@@ -109,20 +109,19 @@ class Usuario(db.Model, UserMixin):
 
     LEGACY_PERMISSION_FALLBACK = {
         'admin': {
-            'ot.view', 'ot.create', 'ot.edit', 'ot.archive', 'ot.close', 'production.complete',
+            'ot.view', 'ot.create', 'ot.edit', 'ot.archive',
             'users.manage', 'roles.manage', 'permissions.manage',
             'settings.manage', 'audit.view',
         },
         'editor': {
-            'ot.view', 'ot.create', 'ot.edit',
+            'ot.view',
             'production.view', 'production.summary.view', 'production.edit',
             'production.process.edit', 'production.personnel.assign',
+            'production.labor.view', 'production.labor.manage',
             'production.incident.create',
-            'warehouse.view', 'documents.view', 'documents.upload',
+            'documents.view', 'documents.upload',
             'documents.publish', 'photos.view', 'photos.upload',
-            'photos.publish', 'reports.view', 'reports.generate',
-            'reports.export',
-            'produccion.ver', 'produccion.editar', 'reportes.generar',
+            'photos.publish', 'produccion.ver', 'produccion.editar',
         },
         'viewer': {
             'ot.view', 'production.view', 'production.summary.view',
@@ -182,7 +181,7 @@ class Usuario(db.Model, UserMixin):
 
 
 LEGACY_ROLE_ASSIGNMENTS = {
-    'admin': {'administrador_sistema', 'produccion_oficina'},
+    'admin': {'administrador_sistema'},
     'editor': {'produccion_oficina'},
     'viewer': {'produccion_planta'},
 }

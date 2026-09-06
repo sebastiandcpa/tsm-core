@@ -1,4 +1,4 @@
-import { getJson } from '../../shared/api/client'
+import { deleteJson, getJson, postJson, putJson } from '../../shared/api/client'
 import type {
   ProductionOrderListItem,
   ProductionOrderWorkspace,
@@ -72,4 +72,31 @@ export async function getProductionTracking(
     `/api/v1/production/tracking${suffix}`,
     signal,
   )
+}
+
+export function getProductionRoutes(signal?: AbortSignal) {
+  return getJson<{ success: boolean; rutas: Array<{ id: number; codigo: string; nombre: string }> }>('/api/produccion/rutas', signal)
+}
+
+export function createPackingList(orderId: number, name: string) {
+  return postJson<{ success: boolean; pl: { id: number } }>('/api/produccion/packing_lists', { ot_id: orderId, nombre: name })
+}
+
+export function renamePackingList(id: number, name: string) {
+  return putJson<{ success: boolean }>(`/api/produccion/packing_lists/${id}`, { nombre: name })
+}
+
+export function archivePackingList(id: number) {
+  return deleteJson<{ success: boolean }>(`/api/produccion/packing_lists/${id}`)
+}
+
+export interface PackingListImportPayload {
+  pl_id: number
+  expected_version: number
+  componentes: Array<Record<string, unknown>>
+  import_meta: { schema_version: number; archivo: string; hoja: string; site: string; ruta_codigo: string; ot_detectadas: string[]; ot_diferencia_confirmada: boolean; advertencias: string[] }
+}
+
+export function importPackingList(payload: PackingListImportPayload) {
+  return postJson<{ success: boolean; message: string; version: number }>('/api/produccion/importar', payload)
 }

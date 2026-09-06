@@ -117,14 +117,14 @@ def test_incident_api_keeps_trace_and_does_not_release_process(app, client, logi
         assert BitacoraOT.query.filter_by(tipo='production_incident').count() == 3
 
 
-def test_only_office_or_system_admin_can_load_scope(app, client, login, ids):
+def test_only_production_office_can_load_scope(app, client, login, ids):
     from models.usuario import Usuario, RolSistema
     from utils.production_schema import ensure_production_storage_schema
     with app.app_context():
         ensure_production_storage_schema()
         viewer = db.session.get(Usuario, ids['users']['viewer'])
         viewer.roles.append(RolSistema.query.filter_by(clave='almacen').one())
-        # Historical admin is seeded with Oficina too; test a pure system admin.
+        # A pure system administrator does not acquire operational Production.
         administrator = db.session.get(Usuario, ids['users']['admin'])
         administrator.roles = [RolSistema.query.filter_by(clave='administrador_sistema').one()]
         db.session.commit()
@@ -132,8 +132,8 @@ def test_only_office_or_system_admin_can_load_scope(app, client, login, ids):
     assert client.post('/api/produccion/packing_lists', json={'ot_id': ids['ot'], 'nombre': 'NO'}).status_code == 403
     login('admin')
     result = client.post('/api/produccion/packing_lists', json={'ot_id': ids['ot'], 'nombre': 'Alcance administrado'})
-    assert result.status_code == 201, result.get_json()
-    # Scope loading must not accidentally grant user admin fabrication access.
+    assert result.status_code == 403
+    # Scope loading must not accidentally grant system admin fabrication access.
     assert client.get('/api/v1/production/orders').status_code == 403
 
 

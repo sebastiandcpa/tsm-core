@@ -5,11 +5,13 @@ import { initialsOf } from '../../shared/ui/identity'
 import { AppMenu, NAV_ITEMS } from './AppSidebar'
 import { getTheme, toggleTheme, type Theme } from '../../shared/theme'
 import type { CurrentUser } from '../../shared/types'
+import { hasCapability } from '../../shared/session/policy'
 
 const PAGE_TITLES: Array<[string, string]> = [
   ['/dashboard', 'Dashboard'],
   ['/orders', 'Órdenes de trabajo'],
   ['/production', 'Producción'],
+  ['/production-personnel', 'Personal de Producción'],
   ['/warehouse', 'Almacén'],
   ['/reports', 'Reportes'],
   ['/profile', 'Mi perfil'],
@@ -95,11 +97,12 @@ export function AppShell({ user, children }: AppShellProps) {
     window.location.reload()
   }, [])
 
-  const hasNav = NAV_ITEMS.some((item) => user.permissions.includes(item.permission))
+  const hasNav = NAV_ITEMS.some((item) => hasCapability(user, item.permission))
 
   return (
     <div className={`app-shell${drawerOpen ? ' is-drawer-open' : ''}`}>
       <header className="appbar">
+        <div className="appbar__shell">
         {hasNav && (
           <button
             type="button"
@@ -177,6 +180,7 @@ export function AppShell({ user, children }: AppShellProps) {
           >
             <Icon name="logout" />
           </button>
+        </div>
         </div>
       </header>
 

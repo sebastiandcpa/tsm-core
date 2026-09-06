@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ApiClientError } from '../../../shared/api/client'
 import { getProductionOrder } from '../api'
-import { ErrorState, SkeletonTable } from '../../../shared/ui/PageState'
+import { ApiErrorState, SkeletonTable } from '../../../shared/ui/PageState'
 import { LotKpiStrip } from './LotKpiStrip'
 import { OperationalMatrix } from './OperationalMatrix'
 import { PackingListRail } from './PackingListRail'
 import { ProductionRouteRibbon, ProductionProcessSidebar } from './ProductionRouteStrip'
 import { ExecutionPanel } from './ExecutionPanel'
+import { PackingListManager } from './PackingListManager'
 import type { ProductionOrderWorkspace, ProductionProcessSummary } from '../types'
 
 interface ProductionPanelProps {
@@ -23,9 +23,10 @@ export function ProductionPanel({ orderId, onChanged }: ProductionPanelProps) {
   const [workspace, setWorkspace] = useState<ProductionOrderWorkspace | null>(null)
   const [packingListId, setPackingListId] = useState<number | undefined>()
   const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<Error | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
   const [executionId, setExecutionId] = useState<number | null>(null)
+  const [managerOpen, setManagerOpen] = useState(false)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -35,9 +36,9 @@ export function ProductionPanel({ orderId, onChanged }: ProductionPanelProps) {
       .then(setWorkspace)
       .catch((reason: unknown) => {
         if (reason instanceof DOMException && reason.name === 'AbortError') return
-        setError(reason instanceof ApiClientError
-          ? reason.message
-          : 'No se pudo cargar la información de producción de esta OT.')
+        setError(reason instanceof Error
+          ? reason
+          : new Error('No se pudo cargar la información de producción de esta OT.'))
       })
       .finally(() => { if (!controller.signal.aborted) setLoading(false) })
     return () => controller.abort()
@@ -66,7 +67,7 @@ export function ProductionPanel({ orderId, onChanged }: ProductionPanelProps) {
   }, [workspace])
 
   if (loading) return <SkeletonTable rows={8} />
-  if (error) return <ErrorState message={error} retry={() => setReloadKey((key) => key + 1)} />
+  if (error) return <ApiErrorState error={error} retry={() => setReloadKey((key) => key + 1)} />
   if (!workspace) return null
 
   const { selected_packing_list: selected } = workspace
@@ -80,6 +81,8 @@ export function ProductionPanel({ orderId, onChanged }: ProductionPanelProps) {
             items={workspace.packing_lists}
             activeId={selected?.id ?? null}
             onSelect={(id) => { setExecutionId(null); setPackingListId(id) }}
+            canManage={workspace.capabilities.edit}
+            onManage={() => setManagerOpen(true)}
           />
           <ProductionProcessSidebar processes={processSummaries} />
         </aside>
@@ -110,6 +113,18 @@ export function ProductionPanel({ orderId, onChanged }: ProductionPanelProps) {
             onClose={() => setExecutionId(null)} />}
         </section>
       </div>
+      {managerOpen && workspace.capabilities.edit && <PackingListManager
+        orderId={workspace.order.id}
+        orderNumber={workspace.order.number}
+        packingLists={workspace.packing_lists}
+        activeId={selected?.id ?? null}
+        onClose={() => setManagerOpen(false)}
+        onChanged={(selectedId) => {
+          setPackingListId(selectedId)
+          setReloadKey((key) => key + 1)
+          onChanged?.()
+        }}
+      />}
     </section>
   )
 }

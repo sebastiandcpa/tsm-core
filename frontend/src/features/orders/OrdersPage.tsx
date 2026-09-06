@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { getOrders, type OrderCatalogSummary } from './api'
-import { ApiClientError } from '../../shared/api/client'
 import { Icon } from '../../shared/ui/Icon'
-import { EmptyState, ErrorState, SkeletonTable } from '../../shared/ui/PageState'
+import { ApiErrorState, EmptyState, SkeletonTable } from '../../shared/ui/PageState'
 import { StatusBadge } from '../../shared/ui/StatusBadge'
 import type { OrderListItem } from './types'
 import type { PageMeta } from '../../shared/types'
+import { useCan } from '../../shared/session'
 
 const PAGE_SIZE = 25
 
@@ -46,6 +46,7 @@ function CardProgress({ label, value, tone }: { label: string; value: number; to
 }
 
 export function OrdersPage() {
+  const canCreateOt = useCan('ot.create')
   const [orders, setOrders] = useState<OrderListItem[]>([])
   const [meta, setMeta] = useState<PageMeta | null>(null)
   const [summary, setSummary] = useState<OrderCatalogSummary | null>(null)
@@ -53,7 +54,7 @@ export function OrdersPage() {
   const [searchInput, setSearchInput] = useState('')
   const [search, setSearch] = useState('')
   const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<Error | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
   const [view, setView] = useState<'cards' | 'table'>('table')
 
@@ -69,9 +70,9 @@ export function OrdersPage() {
       })
       .catch((reason: unknown) => {
         if (reason instanceof DOMException && reason.name === 'AbortError') return
-        setError(reason instanceof ApiClientError
-          ? reason.message
-          : 'Ocurrió un error inesperado al cargar las órdenes.')
+        setError(reason instanceof Error
+          ? reason
+          : new Error('Ocurrió un error inesperado al cargar las órdenes.'))
       })
       .finally(() => { if (!controller.signal.aborted) setLoading(false) })
     return () => controller.abort()
@@ -101,6 +102,7 @@ export function OrdersPage() {
           <h1 className="page-title">Órdenes de trabajo</h1>
           <p className="page-subtitle">Fabricación y abastecimiento de cada OT, de la más reciente a la más antigua</p>
         </div>
+        {canCreateOt && <Link className="button button--primary" to="/orders/new">+ Nueva OT</Link>}
       </header>
 
       {summary && (
@@ -163,7 +165,7 @@ export function OrdersPage() {
 
         {loading && <div className="table-placeholder"><SkeletonTable rows={10} /></div>}
 
-        {!loading && error && <ErrorState message={error} retry={() => setReloadKey((key) => key + 1)} />}
+        {!loading && error && <ApiErrorState error={error} retry={() => setReloadKey((key) => key + 1)} />}
 
         {!loading && !error && recentOrders.length === 0 && (
           <EmptyState

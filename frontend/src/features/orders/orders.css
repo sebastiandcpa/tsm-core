@@ -30,6 +30,25 @@
 .orders-card__progress > i { grid-column: 1 / -1; display: block; height: 7px; overflow: hidden; border-radius: 999px; background: var(--tsm-bg-surface-sunken); }
 .orders-card__progress > i b { display: block; height: 100%; border-radius: inherit; background: var(--tsm-brand-solid); }
 .orders-card__progress.is-warehouse > i b { background: var(--tsm-info-fg); }
+
+/* General OT detail: consultation only. The operational matrix lives in the
+   separate Production workspace. */
+.workspace-process-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+.workspace-process { border: 1px solid var(--tsm-border); border-radius: 10px; padding: 14px; background: var(--tsm-surface); }
+.workspace-process > div { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.workspace-process > b { display: block; margin: 13px 0 7px; font-size: 20px; }
+.workspace-list { display: grid; gap: 8px; }
+.workspace-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 14px; border-bottom: 1px solid var(--tsm-border); }
+.workspace-row small, .workspace-row span { color: var(--tsm-fg-muted); }
+.workspace-row > div { display: grid; gap: 3px; min-width: 180px; }
+.workspace-photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
+.workspace-photo-grid a { display: grid; gap: 6px; color: inherit; font-weight: 700; text-decoration: none; }
+.workspace-photo-grid img { aspect-ratio: 4 / 3; width: 100%; object-fit: cover; border-radius: 8px; background: var(--tsm-bg-muted); }
+@media (max-width: 720px) { .workspace-row { align-items: flex-start; flex-direction: column; } }
+.order-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; padding: 22px; }
+.order-form__wide, .order-form__actions { grid-column: 1 / -1; }
+.order-form__actions { display: flex; justify-content: flex-end; gap: 10px; border-top: 1px solid var(--tsm-border); padding-top: 18px; }
+@media (max-width: 720px) { .order-form { grid-template-columns: 1fr; } }
 .orders-card__foot { display: flex; justify-content: space-between; gap: 10px; margin-top: 12px; padding-top: 9px; border-top: 1px solid var(--tsm-border); color: var(--tsm-fg-subtle); font-size: 11.5px; }
 
 /* Vista de lista opcional. Las columnas OT/Fecha/Progreso/Estado usan las

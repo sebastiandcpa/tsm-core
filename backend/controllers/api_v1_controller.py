@@ -8,6 +8,7 @@ from functools import wraps
 
 from flask import Blueprint, current_app, jsonify, request
 from flask_login import current_user, login_user, logout_user
+from sqlalchemy.exc import IntegrityError
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from db_config import db
@@ -24,8 +25,18 @@ from read_models.production_read_model import (
 )
 from read_models.production_order_read_model import get_production_order_workspace
 from services.photo_report_builder import build_photo_report_html
+from services.work_order_service import (
+    WorkOrderConflict,
+    WorkOrderNotFound,
+    WorkOrderValidationError,
+    apply_work_order_update,
+    create_work_order,
+    lock_work_order_by_id,
+    validate_work_order_payload,
+)
 from controllers.production_execution_controller import register_execution_routes
 from controllers.production_lifecycle_controller import register_lifecycle_routes
+from controllers.production_labor_controller import register_labor_routes
 
 import controllers.reporte_fotografico_controller as photo_reports
 from controllers.reporte_fotografico_controller import (
@@ -71,6 +82,7 @@ def _current_permissions():
 
 register_execution_routes(api_v1_bp, api_error, api_permission_required)
 register_lifecycle_routes(api_v1_bp, api_error, api_permission_required)
+register_labor_routes(api_v1_bp, api_error, api_permission_required)
 
 
 def _visible_legacy_routes(order):
@@ -176,6 +188,135 @@ def order_resource(order_id):
         return api_error('ORDER_NOT_FOUND', 'La orden solicitada no existe.', 404)
     order['legacy_routes'] = _visible_legacy_routes(order)
     return jsonify({'data': order})
+
+
+def _order_resource_payload(order_id):
+    """Same resource shape the GET endpoint returns, for mutation responses."""
+    payload = get_order_summary(order_id)
+    if payload is None:
+        return None
+    payload['legacy_routes'] = _visible_legacy_routes(payload)
+    return payload
+
+
+def _work_order_failure(exc):
+    if isinstance(exc, WorkOrderNotFound):
+        return api_error('ORDER_NOT_FOUND', 'La orden solicitada no existe.', 404)
+    if isinstance(exc, WorkOrderConflict):
+        response, status = api_error(exc.code, exc.message, 409)
+        if exc.current_version is not None:
+            body = response.get_json()
+            body['error']['current_version'] = exc.current_version
+            response = jsonify(body)
+        return response, status
+    return api_error('INVALID_ORDER', str(exc), 400)
+
+
+@api_v1_bp.post('/orders')
+@api_permission_required('ot.create')
+def create_order_resource():
+    """Versioned OT creation; domain rules live in work_order_service."""
+    try:
+        payload = validate_work_order_payload(
+            request.get_json(silent=True), mode='create'
+        )
+        order = create_work_order(payload)
+        db.session.commit()
+    except (WorkOrderValidationError, WorkOrderConflict, WorkOrderNotFound) as exc:
+        db.session.rollback()
+        return _work_order_failure(exc)
+    except IntegrityError:
+        db.session.rollback()
+        return api_error(
+            'ORDER_CODE_EXISTS', 'Ya existe una OT con ese código.', 409
+        )
+    except Exception:
+        db.session.rollback()
+        current_app.logger.exception('api_v1_order_create_failed')
+        return api_error(
+            'ORDER_CREATE_FAILED', 'No se pudo crear la orden.', 500
+        )
+    return jsonify({'data': _order_resource_payload(order.item)}), 201
+
+
+@api_v1_bp.patch('/orders/<int:order_id>')
+@api_permission_required('ot.edit')
+def update_order_resource(order_id):
+    """Versioned OT edit under optimistic concurrency on catalogo_ot.version."""
+    try:
+        payload = validate_work_order_payload(
+            request.get_json(silent=True), mode='edit'
+        )
+        order = lock_work_order_by_id(order_id)
+        if order is None:
+            raise WorkOrderNotFound('La OT especificada no existe.')
+        # The OT code identifies the resource: the URL wins over the body.
+        if payload['ot'] != order.ot:
+            raise WorkOrderConflict(
+                'ORDER_CODE_IMMUTABLE',
+                'El código de OT no puede modificarse desde esta operación.',
+                current_version=int(order.version or 1),
+            )
+        apply_work_order_update(order, payload)
+        db.session.commit()
+    except (WorkOrderValidationError, WorkOrderConflict, WorkOrderNotFound) as exc:
+        db.session.rollback()
+        return _work_order_failure(exc)
+    except IntegrityError:
+        db.session.rollback()
+        return api_error(
+            'ORDER_CODE_EXISTS', 'Ya existe una OT con ese código.', 409
+        )
+    except Exception:
+        db.session.rollback()
+        current_app.logger.exception(
+            'api_v1_order_update_failed', extra={'ot_id': order_id}
+        )
+        return api_error(
+            'ORDER_UPDATE_FAILED', 'No se pudo actualizar la orden.', 500
+        )
+    return jsonify({'data': _order_resource_payload(order_id)})
+
+
+@api_v1_bp.get('/orders/<int:order_id>/workspace')
+@api_permission_required('ot.view')
+def order_workspace_resource(order_id):
+    """Read-only OT detail. Operational matrix stays under Production."""
+    try:
+        from controllers.gestion_ot_controller import _build_tracking_summary
+        from models.documento_seguimiento import DocumentoSeguimiento
+
+        summary = get_order_summary(order_id)
+        if summary is None:
+            return api_error('ORDER_NOT_FOUND', 'La orden solicitada no existe.', 404)
+        tracking = _build_tracking_summary(order_id)
+        documents = DocumentoSeguimiento.query.filter_by(ot_id=order_id).all()
+        documents_by_category = {
+            category: [
+                {
+                    'id': document.id,
+                    'nombre': document.nombre,
+                    'mime_type': document.mime_type,
+                    'fecha_actualizacion': document.fecha_actualizacion.isoformat(),
+                }
+                for document in documents if document.categoria == category
+            ]
+            for category in ('planos', 'otros')
+        }
+        return jsonify({'data': {
+            'order': summary,
+            'tracking': tracking,
+            'documents': documents_by_category,
+            'capabilities': {
+                'edit_ot': current_user.has_permission('ot.edit'),
+                'open_production': current_user.has_permission('production.view'),
+            },
+        }})
+    except ValueError:
+        return api_error('ORDER_NOT_FOUND', 'La orden solicitada no existe.', 404)
+    except Exception:
+        current_app.logger.exception('api_v1_order_workspace_failed', extra={'ot_id': order_id})
+        return api_error('ORDER_WORKSPACE_UNAVAILABLE', 'No se pudo cargar el detalle de la OT.', 500)
 
 
 @api_v1_bp.get('/production/orders')
@@ -357,8 +498,36 @@ def api_logout():
     return jsonify({'data': {'success': True}})
 
 
+#: Legacy endpoint vocabulary is normalized by ``Usuario.has_permission`` and
+#: grants nothing on its own, so it must never be advertised as a capability.
+_LEGACY_PERMISSION_ALIASES = frozenset({
+    'produccion.ver', 'produccion.editar', 'reportes.generar',
+})
+
+
 def _current_permissions_for(user):
-    return [key for key, _label in PERMISSION_SEED if user.has_permission(key)]
+    """Effective capability union actually honoured by the server.
+
+    Roles are additive, so this is the union across every active role.  The
+    canonical catalog is not the whole story: a permission an administrator
+    created through ``permissions.manage`` is enforced by ``has_permission``
+    but is absent from ``PERMISSION_SEED``.  Filtering by the catalog alone
+    under-reported those grants, leaving the client with a narrower capability
+    set than the API enforces.
+    """
+    effective = {
+        key for key, _label in PERMISSION_SEED if user.has_permission(key)
+    }
+    for role in getattr(user, 'roles', ()):
+        if not role.activo:
+            continue
+        for permission in role.permisos:
+            if permission.clave in _LEGACY_PERMISSION_ALIASES:
+                continue
+            if permission.clave == '*':
+                continue
+            effective.add(permission.clave)
+    return sorted(effective)
 
 
 # ---------------------------------------------------------------------------
@@ -398,7 +567,7 @@ def dashboard_data():
 # ---------------------------------------------------------------------------
 
 @api_v1_bp.get('/warehouse/orders')
-@api_permission_required('ot.view')
+@api_permission_required('warehouse.view')
 def warehouse_orders_collection():
     try:
         from controllers.mes_controller import _warehouse_orders
@@ -414,7 +583,7 @@ def warehouse_orders_collection():
 
 
 @api_v1_bp.get('/warehouse/orders/<int:order_id>/supplies')
-@api_permission_required('ot.view')
+@api_permission_required('warehouse.view')
 def warehouse_order_supplies(order_id):
     try:
         from controllers.mes_controller import _warehouse_supplies, _warehouse_kpis

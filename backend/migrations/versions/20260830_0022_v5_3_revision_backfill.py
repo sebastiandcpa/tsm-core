@@ -2,16 +2,76 @@
 
 Revision ID: 20260830_0022
 Revises: 20260830_0021
+
+Reconciled: this is the only revision in the chain that materializes a full
+snapshot of real component data, so it validates the live rows *before* it
+mutates anything.  A database that cannot produce a faithful snapshot aborts
+with a precise explanation instead of applying a partial backfill.  Existing
+components are never deleted, rebuilt or renumbered.
 """
 
 from alembic import op
 import sqlalchemy as sa
+
+from utils.migration_introspection import has_column, has_constraint
 
 
 revision = '20260830_0022'
 down_revision = '20260830_0021'
 branch_labels = None
 depends_on = None
+
+
+# Each probe returns the number of offending rows plus a sample identifier, so
+# the failure message points at real data instead of a generic constraint name.
+PREFLIGHT_PROBES = (
+    (
+        'componentes_ot sin packing list asociado',
+        """
+        SELECT count(*), min(c.id)
+        FROM componentes_ot c
+        LEFT JOIN packing_lists pl ON pl.id = c.pl_id
+        WHERE pl.id IS NULL
+        """,
+        'La revisión inmutable exige que todo elemento pertenezca a un '
+        'Packing List. Reasigna o depura estos elementos antes de migrar.',
+    ),
+    (
+        'componentes_ot sin marca',
+        """
+        SELECT count(*), min(id) FROM componentes_ot
+        WHERE marca IS NULL OR btrim(marca) = ''
+        """,
+        'packing_list_revision_items.marca es obligatorio. Completa la marca '
+        'de estos elementos antes de migrar.',
+    ),
+    (
+        'componentes_ot con cantidad inválida',
+        """
+        SELECT count(*), min(id) FROM componentes_ot
+        WHERE cantidad IS NULL OR cantidad < 0
+        """,
+        'packing_list_revision_items.cantidad debe ser un valor >= 0. '
+        'Corrige estas cantidades antes de migrar.',
+    ),
+)
+
+
+def _preflight(connection):
+    failures = []
+    for label, query, guidance in PREFLIGHT_PROBES:
+        total, sample = connection.execute(sa.text(query)).one()
+        if total:
+            failures.append(
+                f'- {label}: {total} fila(s) (ej. id={sample}). {guidance}'
+            )
+    if failures:
+        raise RuntimeError(
+            'La migración 20260830_0022 se detuvo ANTES de modificar datos '
+            'porque el estado real no permite construir una revisión fiel:\n'
+            + '\n'.join(failures)
+            + '\nNo se aplicó ningún cambio. Corrige los datos y reintenta.'
+        )
 
 
 def _backfill_sql():
@@ -101,36 +161,68 @@ def _backfill_sql():
           AND revision.metadata_json @> '{"v4_snapshot": true}'::jsonb
           AND item.clave_origen = 'V4_COMPONENT:' || component.id
           AND component.revision_item_id IS DISTINCT FROM item.id;
-
-        DO $$
-        BEGIN
-            IF EXISTS (
-                SELECT 1 FROM componentes_ot WHERE revision_item_id IS NULL
-            ) THEN
-                RAISE EXCEPTION 'V5.3 backfill left components without revision items';
-            END IF;
-        END $$;
     """
 
 
+def _assert_complete(connection):
+    total, sample = connection.execute(sa.text(
+        'SELECT count(*), min(id) FROM componentes_ot '
+        'WHERE revision_item_id IS NULL'
+    )).one()
+    if total:
+        raise RuntimeError(
+            'La migración 20260830_0022 dejó '
+            f'{total} elemento(s) sin revisión (ej. id={sample}). '
+            'La transacción se revierte completa; no hay aplicación parcial.'
+        )
+
+
 def upgrade():
-    op.add_column(
-        'componentes_ot',
-        sa.Column('revision_item_id', sa.Integer(), nullable=True),
-    )
-    op.create_foreign_key(
-        'fk_componentes_ot_revision_item',
-        'componentes_ot', 'packing_list_revision_items',
-        ['revision_item_id'], ['id'], ondelete='RESTRICT',
-    )
-    op.create_unique_constraint(
-        'uq_componentes_ot_revision_item',
-        'componentes_ot', ['revision_item_id'],
-    )
+    bind = op.get_bind()
+
+    # Validate first: nothing below this point runs on unusable data.
+    _preflight(bind)
+
+    if not has_column(bind, 'componentes_ot', 'revision_item_id'):
+        op.add_column(
+            'componentes_ot',
+            sa.Column('revision_item_id', sa.Integer(), nullable=True),
+        )
+    if not has_constraint(
+        bind, 'componentes_ot', 'fk_componentes_ot_revision_item'
+    ):
+        op.create_foreign_key(
+            'fk_componentes_ot_revision_item',
+            'componentes_ot', 'packing_list_revision_items',
+            ['revision_item_id'], ['id'], ondelete='RESTRICT',
+        )
+    if not has_constraint(
+        bind, 'componentes_ot', 'uq_componentes_ot_revision_item'
+    ):
+        op.create_unique_constraint(
+            'uq_componentes_ot_revision_item',
+            'componentes_ot', ['revision_item_id'],
+        )
+
     op.execute(_backfill_sql())
+    _assert_complete(bind)
 
 
 def downgrade():
-    op.drop_constraint('uq_componentes_ot_revision_item', 'componentes_ot', type_='unique')
-    op.drop_constraint('fk_componentes_ot_revision_item', 'componentes_ot', type_='foreignkey')
-    op.drop_column('componentes_ot', 'revision_item_id')
+    bind = op.get_bind()
+    if has_constraint(
+        bind, 'componentes_ot', 'uq_componentes_ot_revision_item'
+    ):
+        op.drop_constraint(
+            'uq_componentes_ot_revision_item', 'componentes_ot', type_='unique'
+        )
+    if has_constraint(
+        bind, 'componentes_ot', 'fk_componentes_ot_revision_item'
+    ):
+        op.drop_constraint(
+            'fk_componentes_ot_revision_item',
+            'componentes_ot',
+            type_='foreignkey',
+        )
+    if has_column(bind, 'componentes_ot', 'revision_item_id'):
+        op.drop_column('componentes_ot', 'revision_item_id')

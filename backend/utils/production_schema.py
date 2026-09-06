@@ -1,7 +1,16 @@
-"""Runtime guard for additive production schema changes.
+"""Opt-in local provisioning for the additive production schema.
 
-Alembic remains the source of truth. This compatibility guard creates additive
-production columns and tables when a request reaches an older database.
+Alembic is the schema authority.  This module used to run by default on every
+worker process and silently created tables, added columns, relaxed nullability
+and rewrote the whole RBAC matrix without ever touching ``alembic_version``.
+That is exactly how the production database drifted into a hybrid state that no
+revision described, so the behaviour is now deliberately constrained:
+
+* it is **opt-in** - ``AUTO_REPAIR_PRODUCTION_SCHEMA`` defaults to ``False``, so
+  production and staging never mutate their schema at startup;
+* it **never deletes** role permissions.  Grants are seeded only for a role that
+  has none at all, which happens on a freshly provisioned local database and
+  never on a migrated one.  RBAC changes belong to migrations.
 """
 
 import os
@@ -284,10 +293,14 @@ def _seed_identity_catalog(connection):
                 {'clave': role_key},
             ).scalar_one()
         role_ids[role_key] = role_id
-        connection.execute(
-            text('DELETE FROM rol_permisos WHERE rol_id = :rol_id'),
+        # RBAC data is migration-controlled.  Never delete existing grants and
+        # never re-assert the catalog over a role an administrator or a
+        # migration has already configured: only provision an empty one.
+        if connection.execute(
+            text('SELECT 1 FROM rol_permisos WHERE rol_id = :rol_id LIMIT 1'),
             {'rol_id': role_id},
-        )
+        ).scalar():
+            continue
         for permission_key in permissions:
             permission_id = permission_ids[permission_key]
             exists = connection.execute(
@@ -307,7 +320,7 @@ def _seed_identity_catalog(connection):
                 )
 
     legacy_mapping = {
-        'admin': ('administrador_sistema', 'produccion_oficina'),
+        'admin': ('administrador_sistema',),
         'editor': ('produccion_oficina',),
         'viewer': ('produccion_planta',),
     }
@@ -348,13 +361,11 @@ def ensure_production_storage_schema():
     if _ready_engine_id == engine_id:
         return
 
-    auto_repair_setting = os.environ.get('AUTO_REPAIR_PRODUCTION_SCHEMA')
-    if auto_repair_setting is None:
-        auto_repair_enabled = True
-    else:
-        auto_repair_enabled = auto_repair_setting.strip().lower() in {
-            '1', 'true', 'yes', 'on',
-        }
+    # Opt-in by default: Alembic owns the schema in production and staging.
+    auto_repair_setting = os.environ.get('AUTO_REPAIR_PRODUCTION_SCHEMA', '')
+    auto_repair_enabled = auto_repair_setting.strip().lower() in {
+        '1', 'true', 'yes', 'on',
+    }
     if not auto_repair_enabled:
         _ready_engine_id = engine_id
         return

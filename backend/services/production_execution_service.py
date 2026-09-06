@@ -18,8 +18,9 @@ import json
 from sqlalchemy import select
 
 from db_config import db
-from models.catalogo_ot import CatalogoOT, CatalogoOTV5
+from models.catalogo_ot import CatalogoOT
 from models.usuario import Usuario
+from services.production_lifecycle import is_closed_state, lifecycle_state
 from models.produccion import (
     AsignacionPersonalProcesoV5,
     AvanceElementoProcesoV5,
@@ -189,8 +190,7 @@ class ProductionExecutionService:
         order = db.session.get(CatalogoOT, packing.ot_id) if packing else None
         if order is None or order.archivado or packing.archivado:
             raise ProductionExecutionError('La OT o Packing List no está disponible.')
-        lifecycle = db.session.get(CatalogoOTV5, order.item)
-        if lifecycle.estado_operacional in {'COMPLETADA', 'CERRADA', 'CANCELADA'}:
+        if is_closed_state(lifecycle_state(order.item)):
             raise ProductionExecutionError('La OT no admite ejecución en su estado operativo actual.')
         if not progress.aplica or str(component.categoria or 'FABRICACION').upper() != 'FABRICACION':
             raise ProductionExecutionError('El avance no pertenece al alcance de fabricación aplicable.')

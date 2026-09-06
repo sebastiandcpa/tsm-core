@@ -272,6 +272,30 @@ app.register_blueprint(mes_bp)
 app.register_blueprint(api_v1_bp)
 csrf.exempt(api_v1_bp)
 
+# The React SPA is a JSON client with no CSRF-token contract; the accepted
+# pattern in this project is the exemption above, where session authentication
+# plus capability authorization (and the same-origin/Referrer checks below)
+# carry the protection instead of a form token.
+#
+# These endpoints predate /api/v1 but are consumed by the SPA exactly like it,
+# so they get the same treatment - individually, never blueprint-wide, so no
+# route gains an exemption it was not audited for.  Every one of them is a
+# JSON-only route already guarded by @login_required plus a capability check.
+SPA_JSON_ENDPOINTS = (
+    'produccion_bp.crear_pl',              # POST   /api/produccion/packing_lists
+    'produccion_bp.renombrar_pl',          # PUT    /api/produccion/packing_lists/<id>
+    'produccion_bp.eliminar_pl',           # DELETE /api/produccion/packing_lists/<id>
+    'produccion_bp.actualizar_periodo_pl',  # PUT   /api/produccion/packing_lists/<id>/periodo
+    'produccion_bp.reordenar_pls',         # POST   /api/produccion/packing_lists/reordenar
+    'produccion_bp.importar_excel',        # POST   /api/produccion/importar
+    'mes_bp.update_supply_state',          # PUT    /api/mes/almacen/componentes/<id>/estado
+)
+for _endpoint in SPA_JSON_ENDPOINTS:
+    view = app.view_functions.get(_endpoint)
+    if view is None:  # pragma: no cover - guards a renamed endpoint
+        raise RuntimeError(f'Endpoint {_endpoint} no existe; revisa SPA_JSON_ENDPOINTS.')
+    csrf.exempt(view)
+
 
 def _database_unavailable_reason():
     """Return None when PostgreSQL is reachable, otherwise a safe reason code."""

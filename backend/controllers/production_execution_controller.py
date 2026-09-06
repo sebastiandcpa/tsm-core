@@ -4,7 +4,7 @@ from flask_login import current_user
 from sqlalchemy.exc import IntegrityError
 
 from db_config import db
-from models.catalogo_ot import CatalogoOT, CatalogoOTV5
+from models.catalogo_ot import CatalogoOT
 from models.produccion import (
     AvanceElementoProcesoV5, BitacoraOT, ComponenteOT, EventoProduccion,
     IncidenciaProduccion, PackingList, PersonalProduccion,
@@ -14,6 +14,7 @@ from services.production_execution_service import (
     ProductionExecutionError, ProductionExecutionService as Execution,
     ProductionIncidentService as Incidents,
 )
+from services.production_lifecycle import is_closed_state, lifecycle_state
 from utils.schema_capabilities import get_schema_capabilities
 
 
@@ -68,7 +69,7 @@ def register_execution_routes(bp, api_error, permission_required):
         cursor = request.args.get('before_event_id', type=int)
         payload = execution_detail(progress_id, cursor)
         packing = db.session.get(PackingList, db.session.get(ComponenteOT, payload['component_id']).pl_id)
-        writable = db.session.get(CatalogoOTV5, packing.ot_id).estado_operacional not in {'COMPLETADA', 'CERRADA', 'CANCELADA'}
+        writable = not is_closed_state(lifecycle_state(packing.ot_id))
         payload['capabilities'] = {
             'edit': writable and current_user.has_permission('production.edit'),
             'assign': writable and current_user.has_permission('production.personnel.assign'),

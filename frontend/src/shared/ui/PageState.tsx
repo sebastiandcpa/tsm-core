@@ -1,4 +1,5 @@
 import { Icon } from './Icon'
+import { ApiClientError } from '../api/client'
 
 export function SkeletonBlock({ className = '', style }: { className?: string; style?: React.CSSProperties }) {
   return <div className={`skeleton-shimmer ${className}`} style={style} aria-hidden="true" />
@@ -92,3 +93,14 @@ export function ErrorState({ title = 'No pudimos cargar esta vista', message, re
   )
 }
 
+export function ApiErrorState({ error, retry }: { error: Error; retry?: () => void }) {
+  const status = error instanceof ApiClientError ? error.status : 0
+  const title = status === 403
+    ? 'Acceso denegado'
+    : status === 409
+      ? 'La información cambió'
+      : status >= 500
+        ? 'Servicio temporalmente no disponible'
+        : 'No pudimos completar la solicitud'
+  return <ErrorState title={title} message={error.message} retry={retry} />
+}

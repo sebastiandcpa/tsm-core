@@ -178,6 +178,9 @@ def get_order_summary(order_id: int) -> dict | None:
     payload = _order_dto(order, production, warehouse)
     sites = [site for site in production.get('sites', []) if site]
     payload.update({
+        # Optimistic concurrency token for the edit form; the collection DTO
+        # deliberately stays without it.
+        'version': int(order.version or 1),
         'site': sites[0] if sites else None,
         'summary': {
             'packing_lists': int(production.get('packing_lists') or 0),

@@ -1,0 +1,413 @@
+"""API adapter for validated production tareo and labor configuration."""
+
+import re
+import unicodedata
+
+from flask import jsonify, request
+from flask_login import current_user
+from sqlalchemy.exc import OperationalError, ProgrammingError
+
+from db_config import db
+from models.catalogo_ot import CatalogoOT, OTProduccionMeta
+from models.produccion import (
+    AvanceElementoProceso, ComponenteOT, PackingList, PersonalProduccion,
+    PuestoProduccion, RegistroTareoProduccion,
+)
+from services.production_lifecycle import is_closed_state, lifecycle_state
+from services.production_labor_service import (
+    MONEY, ProductionLaborError, ProductionLaborService, decimal_input, integer_input,
+    labor_metrics, work_date_input,
+)
+
+
+#: The tareo/positions surface is defined by revision 20260905_0027.  Until it
+#: is applied, the ORM legitimately selects columns and joins a table that do
+#: not exist yet.  That is a MISSING SCHEMA condition and must be reported as
+#: such: swallowing it into the generic 409 made a pending migration look like
+#: "ese personal ya está registrado", which is simply false.
+SCHEMA_REQUIRED_MESSAGE = (
+    'Personal de Producción y Tareo requieren la revisión de base de datos '
+    '20260905_0027, que aún no está aplicada en esta base de datos.'
+)
+
+
+def _is_missing_schema(error):
+    """True when the database rejected the statement for a missing object."""
+    if not isinstance(error, (ProgrammingError, OperationalError)):
+        return False
+    original = getattr(error, 'orig', None)
+    # PostgreSQL: 42P01 undefined_table, 42703 undefined_column.
+    pgcode = getattr(original, 'pgcode', None)
+    if pgcode in {'42P01', '42703'}:
+        return True
+    text = str(original or error).lower()
+    return (
+        'undefinedtable' in text
+        or 'undefinedcolumn' in text
+        or 'no such table' in text
+        or 'no such column' in text
+        or ('does not exist' in text and ('column' in text or 'relation' in text))
+    )
+
+
+def _payload():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        raise ProductionLaborError('Se requiere un objeto JSON.')
+    return data
+
+
+def _position_ids(value):
+    if not isinstance(value, list) or any(type(item) is not int or item < 1 for item in value):
+        raise ProductionLaborError('puestos_secundarios_ids debe ser una lista de identificadores.')
+    if len(value) != len(set(value)):
+        raise ProductionLaborError('puestos_secundarios_ids no puede contener duplicados.')
+    return value
+
+
+def _personnel_key(value):
+    normalized = unicodedata.normalize('NFKD', value)
+    normalized = ''.join(
+        character for character in normalized
+        if not unicodedata.combining(character)
+    )
+    return re.sub(r'\s+', ' ', normalized).strip().casefold()
+
+
+#: Maintaining a person's CURRENT jornal/base hours is personnel setup, not
+#: labor-cost analytics.  Administrator holds this; only Gerencia additionally
+#: holds production.labor_cost.view for historical OT cost figures.
+RATE_MANAGE = 'production.personnel.rate.manage'
+COST_VIEW = 'production.labor_cost.view'
+
+
+def _can_manage_rates():
+    return current_user.has_permission(RATE_MANAGE)
+
+
+def _can_see_personnel_rates():
+    return _can_manage_rates() or current_user.has_permission(COST_VIEW)
+
+
+def _configure_person(person, data, *, can_manage_cost):
+    financial = {'jornal_actual', 'horas_base_jornal'} & set(data)
+    if financial and not can_manage_cost:
+        raise PermissionError('No tienes permiso para configurar el jornal del personal.')
+    if 'nombre' in data:
+        name = data['nombre']
+        if not isinstance(name, str) or not name.strip() or len(name.strip()) > 120:
+            raise ProductionLaborError('nombre es obligatorio y admite hasta 120 caracteres.')
+        key = _personnel_key(name)
+        conflict = PersonalProduccion.query.filter(
+            PersonalProduccion.nombre_clave == key,
+            PersonalProduccion.id != person.id,
+        ).first()
+        if conflict is not None:
+            raise ProductionLaborError('Ese personal ya está registrado.')
+        person.nombre = name.strip()
+        person.nombre_clave = key
+    if 'puesto_principal_id' in data:
+        value = data['puesto_principal_id']
+        if value is None:
+            person.puesto_principal_id = None
+        else:
+            position = db.session.get(PuestoProduccion, integer_input(value, 'puesto_principal_id'))
+            if position is None or not position.activo:
+                raise ProductionLaborError('El puesto principal no está disponible.')
+            person.puesto_principal_id = position.id
+    if 'puestos_secundarios_ids' in data:
+        positions = [db.session.get(PuestoProduccion, position_id) for position_id in _position_ids(data['puestos_secundarios_ids'])]
+        if any(position is None or not position.activo for position in positions):
+            raise ProductionLaborError('Uno de los puestos secundarios no está disponible.')
+        if person.puesto_principal_id in {position.id for position in positions}:
+            raise ProductionLaborError('El puesto principal no puede repetirse como secundario.')
+        person.puestos_secundarios = positions
+    if person.puesto_principal_id in {position.id for position in person.puestos_secundarios}:
+        raise ProductionLaborError('El puesto principal no puede repetirse como secundario.')
+    if 'activo' in data:
+        if type(data['activo']) is not bool:
+            raise ProductionLaborError('activo debe ser booleano.')
+        person.activo = data['activo']
+    if financial:
+        jornal = data.get('jornal_actual', person.jornal_actual)
+        base_hours = data.get('horas_base_jornal', person.horas_base_jornal)
+        person.jornal_actual = decimal_input(jornal, 'jornal_actual', positive=True, scale=MONEY)
+        person.horas_base_jornal = decimal_input(base_hours, 'horas_base_jornal', positive=True)
+    return person
+
+
+def register_labor_routes(bp, api_error, permission_required):
+    @bp.get('/production/labor/positions')
+    @permission_required('users.manage')
+    def labor_positions():
+        try:
+            positions = PuestoProduccion.query.order_by(PuestoProduccion.nombre, PuestoProduccion.id).all()
+        except Exception as exc:
+            db.session.rollback()
+            if _is_missing_schema(exc):
+                return api_error('SCHEMA_REQUIRED', SCHEMA_REQUIRED_MESSAGE, 409)
+            raise
+        return jsonify({'data': [position.to_dict() for position in positions]})
+
+    @bp.post('/production/labor/positions')
+    @permission_required('users.manage')
+    def create_labor_position():
+        try:
+            data = _payload()
+            code = data.get('codigo')
+            name = data.get('nombre')
+            if not isinstance(code, str) or not code.strip() or len(code.strip()) > 40:
+                raise ProductionLaborError('codigo es obligatorio y admite hasta 40 caracteres.')
+            if not isinstance(name, str) or not name.strip() or len(name.strip()) > 100:
+                raise ProductionLaborError('nombre es obligatorio y admite hasta 100 caracteres.')
+            position = PuestoProduccion(codigo=code.strip().upper(), nombre=name.strip())
+            db.session.add(position)
+            db.session.commit()
+            return jsonify({'data': position.to_dict()}), 201
+        except ProductionLaborError as exc:
+            db.session.rollback()
+            return api_error('INVALID_LABOR', str(exc), 400)
+        except Exception as exc:
+            db.session.rollback()
+            if _is_missing_schema(exc):
+                return api_error('SCHEMA_REQUIRED', SCHEMA_REQUIRED_MESSAGE, 409)
+            return api_error('LABOR_POSITION_CONFLICT', 'No fue posible registrar el puesto.', 409)
+
+    @bp.patch('/production/labor/positions/<int:position_id>')
+    @permission_required('users.manage')
+    def update_labor_position(position_id):
+        try:
+            position = db.session.get(PuestoProduccion, position_id)
+            if position is None:
+                return api_error('NOT_FOUND', 'El puesto no existe.', 404)
+            data = _payload()
+            if 'nombre' in data:
+                name = data['nombre']
+                if not isinstance(name, str) or not name.strip() or len(name.strip()) > 100:
+                    raise ProductionLaborError('nombre es obligatorio y admite hasta 100 caracteres.')
+                position.nombre = name.strip()
+            if 'codigo' in data:
+                code = data['codigo']
+                if not isinstance(code, str) or not code.strip() or len(code.strip()) > 40:
+                    raise ProductionLaborError('codigo es obligatorio y admite hasta 40 caracteres.')
+                position.codigo = code.strip().upper()
+            if 'activo' in data:
+                if type(data['activo']) is not bool:
+                    raise ProductionLaborError('activo debe ser booleano.')
+                position.activo = data['activo']
+            db.session.commit()
+            return jsonify({'data': position.to_dict()})
+        except ProductionLaborError as exc:
+            db.session.rollback()
+            return api_error('INVALID_LABOR', str(exc), 400)
+        except Exception as exc:
+            db.session.rollback()
+            if _is_missing_schema(exc):
+                return api_error('SCHEMA_REQUIRED', SCHEMA_REQUIRED_MESSAGE, 409)
+            return api_error('LABOR_POSITION_CONFLICT', 'No fue posible actualizar el puesto.', 409)
+
+    @bp.get('/production/labor/personnel')
+    @permission_required('users.manage')
+    def labor_personnel():
+        try:
+            people = PersonalProduccion.query.order_by(PersonalProduccion.nombre, PersonalProduccion.id).all()
+        except Exception as exc:
+            db.session.rollback()
+            if _is_missing_schema(exc):
+                return api_error('SCHEMA_REQUIRED', SCHEMA_REQUIRED_MESSAGE, 409)
+            raise
+        # The current rate is configuration and is returned to whoever may
+        # maintain it. Historical OT labor cost stays behind labor_cost.view.
+        include_rate = _can_see_personnel_rates()
+        return jsonify({'data': [person.to_dict(include_cost=include_rate) for person in people]})
+
+    @bp.post('/production/labor/personnel')
+    @permission_required('users.manage')
+    def create_labor_personnel():
+        try:
+            data = _payload()
+            name = data.get('nombre')
+            if not isinstance(name, str) or not name.strip() or len(name.strip()) > 120:
+                raise ProductionLaborError('nombre es obligatorio y admite hasta 120 caracteres.')
+            key = _personnel_key(name)
+            person = PersonalProduccion.query.filter_by(nombre_clave=key).first()
+            if person is not None and person.activo:
+                return api_error('PERSONNEL_EXISTS', 'Ese personal ya está registrado.', 409)
+            created = person is None
+            if person is None:
+                person = PersonalProduccion(nombre=name.strip(), nombre_clave=key)
+                db.session.add(person)
+                db.session.flush()
+            else:
+                person.nombre = name.strip()
+                person.activo = True
+            _configure_person(
+                person, data,
+                can_manage_cost=_can_manage_rates(),
+            )
+            db.session.commit()
+            return jsonify({
+                'data': person.to_dict(include_cost=_can_see_personnel_rates()),
+                'created': created,
+            }), 201 if created else 200
+        except PermissionError as exc:
+            db.session.rollback()
+            return api_error('PERMISSION_DENIED', str(exc), 403)
+        except ProductionLaborError as exc:
+            db.session.rollback()
+            return api_error('INVALID_LABOR', str(exc), 400)
+        except Exception as exc:
+            db.session.rollback()
+            if _is_missing_schema(exc):
+                return api_error('SCHEMA_REQUIRED', SCHEMA_REQUIRED_MESSAGE, 409)
+            return api_error('LABOR_PERSONNEL_CONFLICT', 'No fue posible registrar el personal.', 409)
+
+    @bp.patch('/production/labor/personnel/<int:personnel_id>')
+    @permission_required('users.manage')
+    def configure_labor_personnel(personnel_id):
+        try:
+            person = db.session.get(PersonalProduccion, personnel_id)
+            if person is None:
+                return api_error('NOT_FOUND', 'El personal no existe.', 404)
+            _configure_person(
+                person, _payload(),
+                can_manage_cost=_can_manage_rates(),
+            )
+            db.session.commit()
+            return jsonify({'data': person.to_dict(include_cost=_can_see_personnel_rates())})
+        except PermissionError as exc:
+            db.session.rollback()
+            return api_error('PERMISSION_DENIED', str(exc), 403)
+        except ProductionLaborError as exc:
+            db.session.rollback()
+            return api_error('INVALID_LABOR', str(exc), 400)
+        except Exception as exc:
+            db.session.rollback()
+            if _is_missing_schema(exc):
+                return api_error('SCHEMA_REQUIRED', SCHEMA_REQUIRED_MESSAGE, 409)
+            return api_error('LABOR_PERSONNEL_CONFLICT', 'No fue posible actualizar el personal.', 409)
+
+    @bp.get('/production/labor')
+    @permission_required('production.labor.view')
+    def list_labor():
+        query = RegistroTareoProduccion.query
+        if request.args.get('include_void') != 'true':
+            query = query.filter(RegistroTareoProduccion.activo.is_(True))
+        progress_id = request.args.get('avance_id', type=int)
+        order_id = request.args.get('ot_id', type=int)
+        if progress_id:
+            query = query.filter(RegistroTareoProduccion.avance_id == progress_id)
+        if order_id:
+            query = (query.join(AvanceElementoProceso, RegistroTareoProduccion.avance_id == AvanceElementoProceso.id)
+                     .join(ComponenteOT, AvanceElementoProceso.componente_id == ComponenteOT.id)
+                     .join(PackingList, ComponenteOT.pl_id == PackingList.id)
+                     .filter(PackingList.ot_id == order_id))
+        try:
+            records = query.order_by(RegistroTareoProduccion.fecha_trabajo.desc(), RegistroTareoProduccion.id.desc()).all()
+        except Exception as exc:
+            db.session.rollback()
+            if _is_missing_schema(exc):
+                return api_error('SCHEMA_REQUIRED', SCHEMA_REQUIRED_MESSAGE, 409)
+            raise
+        include_cost = current_user.has_permission(COST_VIEW)
+        return jsonify({'data': [record.to_dict(include_cost=include_cost) for record in records]})
+
+    @bp.post('/production/labor')
+    @permission_required('production.labor.manage')
+    def create_labor():
+        try:
+            record = ProductionLaborService.create(_payload(), actor_id=current_user.id)
+            db.session.commit()
+            return jsonify({'data': record.to_dict(include_cost=current_user.has_permission(COST_VIEW))}), 201
+        except ProductionLaborError as exc:
+            db.session.rollback()
+            return api_error('INVALID_LABOR', str(exc), 409)
+
+    @bp.patch('/production/labor/<int:record_id>')
+    @permission_required('production.labor.manage')
+    def update_labor(record_id):
+        try:
+            record = ProductionLaborService.update(record_id, _payload(), actor_id=current_user.id)
+            db.session.commit()
+            return jsonify({'data': record.to_dict(include_cost=current_user.has_permission(COST_VIEW))})
+        except ProductionLaborError as exc:
+            db.session.rollback()
+            return api_error('INVALID_LABOR', str(exc), 409)
+
+    @bp.delete('/production/labor/<int:record_id>')
+    @permission_required('production.labor.manage')
+    def void_labor(record_id):
+        try:
+            record = ProductionLaborService.void(record_id, actor_id=current_user.id)
+            db.session.commit()
+            return jsonify({'data': record.to_dict(include_cost=current_user.has_permission(COST_VIEW))})
+        except ProductionLaborError as exc:
+            db.session.rollback()
+            return api_error('INVALID_LABOR', str(exc), 409)
+
+    @bp.get('/production/labor/metrics')
+    @permission_required('production.labor.view')
+    def labor_metric_summary():
+        try:
+            metrics = labor_metrics(
+                progress_id=request.args.get('avance_id', type=int),
+                order_id=request.args.get('ot_id', type=int),
+            )
+        except Exception as exc:
+            db.session.rollback()
+            if _is_missing_schema(exc):
+                return api_error('SCHEMA_REQUIRED', SCHEMA_REQUIRED_MESSAGE, 409)
+            raise
+        return jsonify({'data': {**metrics, 'man_hours': f"{metrics['man_hours']:.3f}"}})
+
+    @bp.get('/production/orders/<int:order_id>/fabrication-dates')
+    @permission_required('ot.view')
+    def fabrication_dates(order_id):
+        order = db.session.get(CatalogoOT, order_id)
+        if order is None or order.archivado:
+            return api_error('NOT_FOUND', 'La OT no está disponible.', 404)
+        try:
+            meta = OTProduccionMeta.query.filter_by(ot_id=order_id).first()
+        except Exception as exc:
+            db.session.rollback()
+            if _is_missing_schema(exc):
+                return api_error('SCHEMA_REQUIRED', SCHEMA_REQUIRED_MESSAGE, 409)
+            raise
+        return jsonify({'data': {
+            'fecha_inicio_fabricacion': meta.fecha_inicio_fabricacion.isoformat() if meta and meta.fecha_inicio_fabricacion else None,
+            'fecha_fin_produccion': meta.fecha_fin_produccion.isoformat() if meta and meta.fecha_fin_produccion else None,
+        }})
+
+    @bp.patch('/production/orders/<int:order_id>/fabrication-dates')
+    @permission_required('production.edit')
+    def update_fabrication_dates(order_id):
+        try:
+            order = db.session.get(CatalogoOT, order_id, with_for_update=True)
+            if order is None or order.archivado:
+                return api_error('NOT_FOUND', 'La OT no está disponible.', 404)
+            if is_closed_state(lifecycle_state(order.item)):
+                raise ProductionLaborError('La OT no admite modificar fechas de fabricación en su estado actual.')
+            data = _payload()
+            meta = OTProduccionMeta.query.filter_by(ot_id=order_id).with_for_update().first()
+            if meta is None:
+                meta = OTProduccionMeta(ot_id=order_id)
+                db.session.add(meta)
+            start = work_date_input(data['fecha_inicio_fabricacion'], 'fecha_inicio_fabricacion') if 'fecha_inicio_fabricacion' in data and data['fecha_inicio_fabricacion'] is not None else (None if 'fecha_inicio_fabricacion' in data else meta.fecha_inicio_fabricacion)
+            end = work_date_input(data['fecha_fin_produccion'], 'fecha_fin_produccion') if 'fecha_fin_produccion' in data and data['fecha_fin_produccion'] is not None else (None if 'fecha_fin_produccion' in data else meta.fecha_fin_produccion)
+            if end is not None and start is not None and end < start:
+                raise ProductionLaborError('fecha_fin_fabricacion no puede ser anterior al inicio.')
+            meta.fecha_inicio_fabricacion = start
+            meta.fecha_fin_produccion = end
+            db.session.commit()
+            return jsonify({'data': {
+                'fecha_inicio_fabricacion': start.isoformat() if start else None,
+                'fecha_fin_produccion': end.isoformat() if end else None,
+            }})
+        except ProductionLaborError as exc:
+            db.session.rollback()
+            return api_error('INVALID_FABRICATION_DATES', str(exc), 409)
+        except Exception as exc:
+            db.session.rollback()
+            if _is_missing_schema(exc):
+                return api_error('SCHEMA_REQUIRED', SCHEMA_REQUIRED_MESSAGE, 409)
+            raise

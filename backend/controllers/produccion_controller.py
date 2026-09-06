@@ -633,10 +633,25 @@ def _apply_packing_list_order(packing_lists, ordered_ids=None):
     # La restricción UNIQUE (ot_id, orden) exige liberar primero los valores
     # actuales. Usamos valores temporales positivos para respetar también el
     # CHECK que prohíbe órdenes negativos.
-    temporary_base = max(
+    #
+    # El máximo debe calcularse sobre TODAS las packing lists de la OT, no solo
+    # sobre las que se reordenan: al archivar, la lista archivada conserva un
+    # orden más alto y sigue participando del UNIQUE, de modo que un rango
+    # temporal basado únicamente en las restantes colisionaba con ella.
+    ot_ids = {packing_list.ot_id for packing_list in packing_lists}
+    highest = max(
         (packing_list.orden for packing_list in packing_lists),
         default=-1,
-    ) + len(ordered) + 1
+    )
+    if ot_ids:
+        stored_maximum = db.session.execute(
+            select(func.max(PackingList.orden)).where(
+                PackingList.ot_id.in_(ot_ids)
+            )
+        ).scalar_one_or_none()
+        if stored_maximum is not None:
+            highest = max(highest, int(stored_maximum))
+    temporary_base = highest + len(ordered) + 1
     for index, packing_list in enumerate(ordered):
         packing_list.orden = temporary_base + index
     db.session.flush()
@@ -998,6 +1013,7 @@ def crear_personal_produccion():
 
 @produccion_bp.get('/api/produccion/packing_lists/<int:ot_id>')
 @login_required
+@permission_required('production.view')
 def obtener_pls(ot_id):
     work_order = db.session.get(CatalogoOT, ot_id)
     if work_order is None or work_order.archivado:

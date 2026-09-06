@@ -42,10 +42,20 @@ def test_installation_is_a_singleton(app):
         db.session.rollback()
 
 
+def _lifecycle(work_order_code='2026-TEST'):
+    """Lifecycle row for an OT; catalogo_ot itself stays structurally frozen."""
+    order = CatalogoOT.query.filter_by(ot=work_order_code).one()
+    row = db.session.get(CatalogoOTV5, order.item)
+    if row is None:
+        row = CatalogoOTV5(ot_id=order.item)
+        db.session.add(row)
+        db.session.flush()
+    return row
+
+
 def test_operational_lifecycle_rejects_unknown_values(app):
     with app.app_context():
-        work_order = CatalogoOTV5.query.filter_by(ot='2026-TEST').one()
-        work_order.estado_operacional = 'ARCHIVADA'
+        _lifecycle().estado_operacional = 'ARCHIVADA'
         with pytest.raises(IntegrityError):
             db.session.commit()
         db.session.rollback()
@@ -53,18 +63,35 @@ def test_operational_lifecycle_rejects_unknown_values(app):
 
 def test_cancelled_work_order_requires_snapshot_and_reason(app):
     with app.app_context():
-        work_order = CatalogoOTV5.query.filter_by(ot='2026-TEST').one()
-        work_order.estado_operacional = 'CANCELADA'
+        _lifecycle().estado_operacional = 'CANCELADA'
         with pytest.raises(IntegrityError):
             db.session.commit()
         db.session.rollback()
 
-        work_order = CatalogoOTV5.query.filter_by(ot='2026-TEST').one()
-        work_order.estado_operacional = 'CANCELADA'
-        work_order.motivo_cancelacion = 'Cancelación sintética de prueba'
-        work_order.cancelada_por_nombre = 'Usuario de prueba'
-        work_order.fecha_cancelacion = datetime(2026, 8, 30, 12, 0)
+        lifecycle = _lifecycle()
+        lifecycle.estado_operacional = 'CANCELADA'
+        lifecycle.motivo_cancelacion = 'Cancelación sintética de prueba'
+        lifecycle.cancelada_por_nombre = 'Usuario de prueba'
+        lifecycle.fecha_cancelacion = datetime(2026, 8, 30, 12, 0)
         db.session.commit()
+
+
+def test_catalogo_ot_stays_structurally_frozen(app):
+    """The V5 lifecycle must never reappear as columns on the work order."""
+    with app.app_context():
+        columns = set(CatalogoOT.__table__.columns.keys())
+        assert columns == {
+            'item', 'ot', 'cliente', 'fecha_iniciado', 'fecha_termino',
+            'descripcion', 'estado', 'version', 'process_weights',
+            'active_processes', 'archivado', 'fecha_archivado',
+            'archivado_por_id', 'fecha_actualizacion',
+        }
+        for forbidden in (
+            'estado_operacional', 'motivo_cancelacion', 'cancelada_por_id',
+            'cancelada_por_nombre', 'fecha_cancelacion',
+        ):
+            assert forbidden not in columns
+        assert CatalogoOTV5.__tablename__ == 'ot_ciclo_vida'
 
 
 def test_import_revision_requires_an_import_record(app, ids):

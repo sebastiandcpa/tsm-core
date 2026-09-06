@@ -1,11 +1,11 @@
 import pytest
 from sqlalchemy import text
 from db_config import db
-from models.catalogo_ot import CatalogoOTV5
+from models.catalogo_ot import CatalogoOT, CatalogoOTV5
 from models.produccion import AvanceElementoProcesoV5, BitacoraOT, ComponenteOT, ProcesoProduccionV5
 from models.usuario import RolSistema, Usuario
 from services.production_execution_service import ProductionExecutionService as Execution
-from services.production_lifecycle import LifecycleError, transition
+from services.production_lifecycle import LifecycleError, lifecycle_row, transition
 from test_production_retrospective_execution import _retrospective_fixture
 from utils.production_schema import ensure_production_storage_schema
 from utils.schema_capabilities import reset_schema_capabilities
@@ -40,7 +40,7 @@ def command(client, ids, name, version=1):
 
 def test_explicit_completion_closure_and_repeated_requests(app, client, login, ids, lifecycle):
     fill(app, lifecycle)
-    login('admin')
+    login('editor')
     url = f'/api/v1/orders/{ids["ot"]}/lifecycle'
     data = client.get(url).get_json()['data']
     assert data['progress'] == 100 and data['production_status'] == 'IN_PROGRESS'
@@ -58,12 +58,12 @@ def test_explicit_completion_closure_and_repeated_requests(app, client, login, i
     assert receipt['replayed'] and receipt['ot_status'] == 'CLOSED' and receipt['version'] == 3
     assert client.get(url).get_json()['data']['ot_status'] == 'CLOSED'
     with app.app_context():
-        assert db.session.get(CatalogoOTV5, ids['ot']).version == 3
+        assert db.session.get(CatalogoOT, ids['ot']).version == 3
         assert BitacoraOT.query.filter_by(tipo='lifecycle').count() == 2
 
 
 def test_below_100_and_rounded_100_cannot_complete(app, client, login, ids, lifecycle):
-    login('admin')
+    login('editor')
     assert command(client, ids, 'complete-production').status_code == 409
     with app.app_context():
         db.session.get(ComponenteOT, ids['component']).cantidad = 100000
@@ -74,13 +74,13 @@ def test_below_100_and_rounded_100_cannot_complete(app, client, login, ids, life
         assert BitacoraOT.query.filter_by(tipo='lifecycle').count() == 0
 
 
-@pytest.mark.parametrize('roles,production,admin', [
-    (['administrador_sistema'], False, True),
-    (['produccion_oficina'], True, False),
+@pytest.mark.parametrize('roles,production,can_lifecycle', [
+    (['administrador_sistema'], False, False),
+    (['produccion_oficina'], True, True),
     (['administrador_sistema', 'produccion_oficina'], True, True),
     (['almacen'], False, False),
 ])
-def test_multi_role_union_and_admin_only_actions(app, client, login, ids, lifecycle, roles, production, admin):
+def test_multi_role_union_and_operational_lifecycle(app, client, login, ids, lifecycle, roles, production, can_lifecycle):
     with app.app_context():
         user = db.session.get(Usuario, ids['users']['admin'])
         user.roles = RolSistema.query.filter(RolSistema.clave.in_(roles)).all()
@@ -91,12 +91,12 @@ def test_multi_role_union_and_admin_only_actions(app, client, login, ids, lifecy
     permissions = set(user['permissions'])
     assert set(user['roles']) == set(roles)
     assert ('production.edit' in permissions) == production
-    assert ('users.manage' in permissions) == admin
-    assert ('ot.close' in permissions) == admin
-    assert ('production.complete' in permissions) == admin
+    assert ('users.manage' in permissions) == ('administrador_sistema' in roles)
+    assert ('ot.close' in permissions) == can_lifecycle
+    assert ('production.complete' in permissions) == can_lifecycle
     assert ('warehouse.movements.create' in permissions) == ('almacen' in roles)
-    assert command(client, ids, 'complete-production').status_code == (200 if admin else 403)
-    assert command(client, ids, 'close', 2).status_code == (200 if admin else 403)
+    assert command(client, ids, 'complete-production').status_code == (200 if can_lifecycle else 403)
+    assert command(client, ids, 'close', 2).status_code == (200 if can_lifecycle else 403)
 
 
 def test_live_work_must_be_finished_before_manual_completion(app, client, login, ids, lifecycle):
@@ -105,14 +105,14 @@ def test_live_work_must_be_finished_before_manual_completion(app, client, login,
         session = Execution.open_session(assignment.id, 'start-live', 'Oficina')
         Execution.record_progress(lifecycle[0], 4, 'record-live', 'Oficina', session_id=session.id)
         db.session.commit()
-    login('admin')
+    login('editor')
     assert command(client, ids, 'complete-production').status_code == 409
 
 
 @pytest.mark.parametrize('state', ['COMPLETADA', 'CERRADA'])
 def test_terminal_ot_blocks_legacy_and_new_production_writes(app, client, login, ids, lifecycle, state):
     with app.app_context():
-        db.session.get(CatalogoOTV5, ids['ot']).estado_operacional = state
+        lifecycle_row(ids['ot'], create=True).estado_operacional = state
         db.session.commit()
     login('editor')
     requests = [
@@ -141,19 +141,19 @@ def test_quality_and_dispatch_do_not_gate_production(app, client, login, ids, li
             db.session.add(AvanceElementoProcesoV5(componente_id=ids['component'], proceso_id=process.id,
                 orden=process.orden, aplica=True, cantidad_completada=0, estado='LISTO'))
         db.session.commit()
-    login('admin')
+    login('editor')
     assert command(client, ids, 'complete-production').status_code == 200
 
 
-def test_service_also_rejects_non_admin(app, ids, lifecycle):
+def test_service_rejects_users_without_lifecycle_capability(app, ids, lifecycle):
     fill(app, lifecycle)
     with app.app_context():
         with pytest.raises(PermissionError):
-            transition(ids['ot'], 'complete-production', db.session.get(Usuario, ids['users']['editor']), 1)
+            transition(ids['ot'], 'complete-production', db.session.get(Usuario, ids['users']['viewer']), 1)
         db.session.rollback()
 
 
-def test_end_to_end_office_execution_then_admin_completion_and_closure(client, login, ids, lifecycle):
+def test_end_to_end_office_execution_completion_and_closure(client, login, ids, lifecycle):
     login('editor')
     base = f'/api/v1/production/progress/{lifecycle[0]}'
     version = 1
@@ -177,8 +177,7 @@ def test_end_to_end_office_execution_then_admin_completion_and_closure(client, l
     execute('review-incident', incident_id=incident)
     execute('resolve-incident', incident_id=incident, resolution='Resuelto por Oficina')
     assert len(client.get(f'{base}/execution').get_json()['data']['events']) == 5
-    assert command(client, ids, 'complete-production').status_code == 403
-    login('admin')
+    assert command(client, ids, 'complete-production').status_code == 200
     assert command(client, ids, 'complete-production').status_code == 200
     assert command(client, ids, 'close', 2).status_code == 200
     login('editor')
@@ -194,11 +193,11 @@ def test_completion_requires_real_available_scope(app, client, login, ids, lifec
     with app.app_context():
         if case == 'cancelled':
             from datetime import datetime
-            order = db.session.get(CatalogoOTV5, ids['ot'])
-            order.estado_operacional = 'CANCELADA'
-            order.motivo_cancelacion = 'Prueba'
-            order.cancelada_por_nombre = 'Administrador'
-            order.fecha_cancelacion = datetime.now()
+            state = lifecycle_row(ids['ot'], create=True)
+            state.estado_operacional = 'CANCELADA'
+            state.motivo_cancelacion = 'Prueba'
+            state.cancelada_por_nombre = 'Administrador'
+            state.fecha_cancelacion = datetime.now()
         else:
             component = db.session.get(ComponenteOT, ids['component'])
             if case == 'empty':
@@ -207,7 +206,7 @@ def test_completion_requires_real_available_scope(app, client, login, ids, lifec
                 component.peso_total_kg = None
                 component.peso_unitario_kg = None
         db.session.commit()
-    login('admin')
+    login('editor')
     assert command(client, ids, 'complete-production').status_code == 409
 
 

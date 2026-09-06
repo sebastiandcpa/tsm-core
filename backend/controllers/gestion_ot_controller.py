@@ -21,10 +21,13 @@ from services.production_progress import component_production_progress, producti
 from utils.production_schema import ensure_production_storage_schema
 from utils.tracking_schema import TrackingSchemaError, ensure_tracking_storage_schema
 from services.warehouse_progress import warehouse_progress_summary, warehouse_work_order_state
+from services.work_order_service import (
+    ALLOWED_OT_STATES, OT_CODE_PATTERN, WorkOrderConflict, WorkOrderNotFound,
+    WorkOrderValidationError, apply_work_order_update, clean_text,
+    create_work_order, lock_work_order_by_code, validate_work_order_payload,
+)
 gestion_ot_bp = Blueprint('gestion_ot_bp', __name__, template_folder='../templates')
 LIMA_TIMEZONE = timezone(timedelta(hours=(- 5)), name='America/Lima')
-ALLOWED_OT_STATES = {'En Proceso', 'No Empezado', 'Terminado'}
-OT_CODE_PATTERN = re.compile('^[A-Z0-9][A-Z0-9._/-]{2,49}$')
 MAX_TRACKING_PHOTOS = max(1, int(os.environ.get('MAX_TRACKING_PHOTOS', '12')))
 MAX_TRACKING_PHOTO_UPLOAD_BYTES = max((512 * 1024), int(os.environ.get('MAX_TRACKING_PHOTO_UPLOAD_BYTES', str(((3 * 1024) * 1024)))))
 DRIVE_IMAGE_ID_PATTERN = re.compile('^[A-Za-z0-9_-]{1,150}$')
@@ -35,86 +38,46 @@ def _validation_error(message, status=400):
     return (jsonify({'success': False, 'error': message}), status)
 
 def _clean_text(value, field_name, *, required=False, max_length=255):
-    if (value is None):
-        value = ''
-    if (not isinstance(value, str)):
-        raise ValueError(f'{field_name} debe ser texto.')
-    value = value.strip()
-    if (required and (not value)):
-        raise ValueError(f'{field_name} es obligatorio.')
-    if (len(value) > max_length):
-        raise ValueError(f'{field_name} no puede superar {max_length} caracteres.')
-    return value
+    return clean_text(value, field_name, required=required, max_length=max_length)
 
 def _validate_ot_payload(data):
-    if (not isinstance(data, dict)):
+    """Legacy shape: the mode travels inside the body as ``modo``."""
+    if not isinstance(data, dict):
         raise ValueError('El cuerpo JSON es obligatorio y debe ser un objeto.')
-    modo = data.get('modo')
-    if (modo not in {'create', 'edit'}):
-        raise ValueError('El modo debe ser create o edit.')
-    ot_code = _clean_text(data.get('ot'), 'El código de OT', required=True, max_length=50).upper()
-    if (not OT_CODE_PATTERN.fullmatch(ot_code)):
-        raise ValueError('El código de OT solo admite letras, números, punto, guion, guion bajo o barra.')
-    cliente = _clean_text(data.get('cliente'), 'El cliente', required=True, max_length=100)
-    descripcion = _clean_text(data.get('descripcion'), 'La descripción', max_length=5000)
-    fecha_raw = _clean_text(data.get('fecha_iniciado'), 'La fecha de inicio', required=True, max_length=10)
-    try:
-        fecha_iniciado = date.fromisoformat(fecha_raw)
-    except ValueError as exc:
-        raise ValueError('La fecha de inicio debe tener formato AAAA-MM-DD y ser válida.') from exc
-    fecha_termino_raw = _clean_text(data.get('fecha_termino'), 'La fecha de término', required=True, max_length=10)
-    try:
-        fecha_termino = date.fromisoformat(fecha_termino_raw)
-    except ValueError as exc:
-        raise ValueError('La fecha de término debe tener formato AAAA-MM-DD y ser válida.') from exc
-    if (fecha_termino < fecha_iniciado):
-        raise ValueError('La fecha de término no puede ser anterior a la fecha de inicio.')
-    estado = _clean_text(data.get('estado'), 'El estado', required=True, max_length=30)
-    if (estado not in ALLOWED_OT_STATES):
-        raise ValueError('El estado indicado no está permitido.')
-    expected_version = None
-    if (modo == 'edit'):
-        try:
-            expected_version = int(data.get('expected_version'))
-        except (TypeError, ValueError):
-            raise ValueError('Actualiza el catálogo antes de editar esta OT.') from None
-        if (expected_version < 1):
-            raise ValueError('La versión de la OT no es válida.')
-    return {'modo': modo, 'ot': ot_code, 'cliente': cliente, 'fecha_iniciado': fecha_iniciado, 'fecha_termino': fecha_termino, 'descripcion': descripcion, 'estado': estado, 'expected_version': expected_version}
+    return validate_work_order_payload(data, mode=data.get('modo'))
 
 @gestion_ot_bp.route('/catalogo-ot/guardar', methods=['POST'])
 @login_required
-@permission_required('ot.edit')
 @production_write_guard('order_code', 'ot')
 def guardar_ot():
+    """Legacy mutation endpoint; the domain rules live in work_order_service."""
     try:
         data = _validate_ot_payload(request.get_json(silent=True))
         modo = data['modo']
-        if (modo == 'create'):
-            if CatalogoOT.query.filter_by(ot=data['ot']).first():
-                return _validation_error('Ya existe una OT con ese código.', 409)
-            nueva_ot = CatalogoOT(ot=data['ot'], cliente=data['cliente'], fecha_iniciado=data['fecha_iniciado'], fecha_termino=data['fecha_termino'], descripcion=data['descripcion'], estado=data['estado'])
-            db.session.add(nueva_ot)
+        required_permission = 'ot.create' if modo == 'create' else 'ot.edit'
+        if not current_user.has_permission(required_permission):
+            return _validation_error('No tienes permiso para guardar esta OT.', 403)
+        if modo == 'create':
+            saved_ot = create_work_order(data)
             msg = 'OT creada exitosamente.'
         else:
-            ot_editar = CatalogoOT.query.filter_by(ot=data['ot'], archivado=False).with_for_update().first()
-            if ot_editar:
-                if (int((ot_editar.version or 1)) != data['expected_version']):
-                    db.session.rollback()
-                    return (jsonify({'success': False, 'error': 'Otra persona modificó esta OT. Actualiza la página antes de guardar.', 'current_version': ot_editar.version}), 409)
-                ot_editar.cliente = data['cliente']
-                ot_editar.fecha_iniciado = data['fecha_iniciado']
-                ot_editar.fecha_termino = data['fecha_termino']
-                ot_editar.descripcion = data['descripcion']
-                ot_editar.estado = data['estado']
-                ot_editar.incrementar_version()
-                msg = 'OT actualizada exitosamente.'
-            else:
-                return (jsonify({'success': False, 'error': 'La OT especificada no existe.'}), 404)
+            saved_ot = apply_work_order_update(
+                lock_work_order_by_code(data['ot']), data
+            )
+            msg = 'OT actualizada exitosamente.'
         db.session.commit()
-        saved_ot = (nueva_ot if (modo == 'create') else ot_editar)
         return jsonify({'success': True, 'message': msg, 'version': saved_ot.version})
+    except WorkOrderNotFound:
+        db.session.rollback()
+        return (jsonify({'success': False, 'error': 'La OT especificada no existe.'}), 404)
+    except WorkOrderConflict as exc:
+        db.session.rollback()
+        body = {'success': False, 'error': exc.message}
+        if exc.current_version is not None:
+            body['current_version'] = exc.current_version
+        return (jsonify(body), 409)
     except ValueError as exc:
+        db.session.rollback()
         return _validation_error(str(exc))
     except IntegrityError:
         db.session.rollback()

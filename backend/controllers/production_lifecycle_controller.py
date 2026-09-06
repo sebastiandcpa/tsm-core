@@ -2,8 +2,10 @@
 from flask import current_app, jsonify, request
 from flask_login import current_user
 from db_config import db
-from models.catalogo_ot import CatalogoOTV5
-from services.production_lifecycle import LifecycleError, lifecycle_summary, transition
+from models.catalogo_ot import CatalogoOT
+from services.production_lifecycle import (
+    LifecycleError, lifecycle_state, lifecycle_summary, transition,
+)
 from utils.schema_capabilities import get_schema_capabilities
 
 
@@ -15,9 +17,8 @@ def register_lifecycle_routes(bp, api_error, permission_required):
             return jsonify({'data': None})
         try:
             data = lifecycle_summary(order_id)
-            admin = current_user.has_role('administrador_sistema', 'admin')
-            data['can_complete'] = admin and current_user.has_permission('production.complete')
-            data['can_close'] = admin and current_user.has_permission('ot.close')
+            data['can_complete'] = current_user.has_permission('production.complete')
+            data['can_close'] = current_user.has_permission('ot.close')
             return jsonify({'data': data})
         except LifecycleError as exc:
             return api_error('ORDER_NOT_FOUND', str(exc), 404)
@@ -32,10 +33,11 @@ def register_lifecycle_routes(bp, api_error, permission_required):
             return api_error('INVALID_REQUEST', 'Se requiere expected_version entero positivo.', 400)
         try:
             replayed = transition(order_id, command, current_user, data['expected_version'])
-            order = db.session.get(CatalogoOTV5, order_id)
+            order = db.session.get(CatalogoOT, order_id)
+            state = lifecycle_state(order_id)
             receipt = {'replayed': replayed, 'version': order.version,
-                'stored_state': order.estado_operacional, 'production_status': 'COMPLETED',
-                'ot_status': 'CLOSED' if order.estado_operacional == 'CERRADA' else 'ACTIVE'}
+                'stored_state': state, 'production_status': 'COMPLETED',
+                'ot_status': 'CLOSED' if state == 'CERRADA' else 'ACTIVE'}
             db.session.commit()
             from controllers.mes_controller import invalidate_dashboard_cache
             invalidate_dashboard_cache()
