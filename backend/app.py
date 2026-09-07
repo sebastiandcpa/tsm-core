@@ -8,7 +8,7 @@ from dotenv import load_dotenv
 from db_config import db
 from extensions import limiter, migrate
 from flask_login import LoginManager
-from flask_wtf.csrf import CSRFError, CSRFProtect
+from flask_wtf.csrf import CSRFError, CSRFProtect, generate_csrf
 from sqlalchemy import text
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import ArgumentError
@@ -368,6 +368,50 @@ def csrf_error(error):
     if _expects_json_response():
         return jsonify({'success': False, 'error': message, 'code': 'csrf_expired'}), 400
     return message, 400
+
+
+#: Cookie the SPA reads to obtain a CSRF token, and the header it must echo
+#: back.  Both names are conventional; the header is one of Flask-WTF's
+#: defaults (WTF_CSRF_HEADERS), so no extra configuration is required.
+CSRF_COOKIE_NAME = 'XSRF-TOKEN'
+CSRF_HEADER_NAME = 'X-CSRFToken'
+
+
+@app.after_request
+def issue_csrf_cookie(response):
+    """Publish a CSRF token the React client can read and echo back.
+
+    The legacy /api/seguimiento and /api/produccion mutations are deliberately
+    CSRF-protected (see tests/test_mvp_hardening.py), but the SPA had no way to
+    obtain a token, so every tracking upload failed with csrf_validation_failed.
+    Rather than exempting those routes - which would remove a protection the
+    project decided to keep - the token is published here and sent back by
+    frontend/src/shared/api/client.ts as a header.
+
+    The cookie is intentionally readable by JavaScript: it is the client half
+    of a double-submit pair, not a credential.  Session authentication stays in
+    the separate HttpOnly session cookie, and the token is still validated
+    server-side against the value signed into that session.
+    """
+    if (
+        request.method in ('GET', 'HEAD', 'OPTIONS')
+        # Static assets and probes have no client that reads the token, and
+        # generate_csrf() touches the session, so they are left alone.
+        and not request.path.startswith(('/assets/', '/static/', '/health'))
+    ):
+        try:
+            token = generate_csrf()
+        except Exception:  # pragma: no cover - only without a secret key
+            return response
+        response.set_cookie(
+            CSRF_COOKIE_NAME,
+            token,
+            secure=app.config['SESSION_COOKIE_SECURE'],
+            httponly=False,
+            samesite='Lax',
+            path='/',
+        )
+    return response
 
 
 @app.after_request

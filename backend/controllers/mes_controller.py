@@ -58,8 +58,21 @@ def _process_ratios(component):
         return normalized
     return {code: clamped_ratio(getattr(component, field), component.cantidad) for (code, _label, field, _weight, _color) in PROCESS_DEFINITIONS if (getattr(component, field, (- 1)) != (- 1))}
 
-def _production_snapshot(*, in_progress_only=False):
-    work_orders = CatalogoOT.query.filter_by(archivado=False).order_by(CatalogoOT.item.desc()).all()
+def _production_snapshot(*, in_progress_only=False, order_ids=None):
+    """Build the production snapshot, optionally for a subset of OTs.
+
+    ``order_ids`` exists so a paginated caller can pay for its own page
+    instead of the whole catalog. The aggregation below is unchanged; only
+    the set of work orders it starts from is narrowed, so a scoped call and
+    a full call always agree on any OT they share.
+    """
+    query = CatalogoOT.query.filter_by(archivado=False)
+    if order_ids is not None:
+        order_ids = tuple(dict.fromkeys(order_ids))
+        if not order_ids:
+            return {'work_orders': [], 'work_order_summaries': [], 'packing_lists': [], 'processes': [], 'supplies': [], 'pending_galvanizing_kg': 0.0, 'dispatched_kg': 0.0}
+        query = query.filter(CatalogoOT.item.in_(order_ids))
+    work_orders = query.order_by(CatalogoOT.item.desc()).all()
     if in_progress_only:
         work_orders = [work_order for work_order in work_orders if _is_in_progress_state(work_order.estado)]
     work_order_by_id = {work_order.item: work_order for work_order in work_orders}
@@ -201,8 +214,15 @@ def _build_dashboard_operations_payload():
 def _is_warehouse_component():
     return (func.upper(func.coalesce(ComponenteOT.categoria, 'FABRICACION')) == 'PERNERIA')
 
-def _warehouse_orders():
-    work_orders = db.session.execute(select(CatalogoOT).where(CatalogoOT.archivado.is_(False)).options(selectinload(CatalogoOT.packing_lists).selectinload(PackingList.componentes).selectinload(ComponenteOT.avances_proceso).joinedload(AvanceElementoProceso.proceso), selectinload(CatalogoOT.packing_lists).selectinload(PackingList.componentes).joinedload(ComponenteOT.ruta).selectinload(RutaProduccion.procesos).joinedload(RutaProceso.proceso)).order_by(CatalogoOT.item.desc())).scalars().unique().all()
+def _warehouse_orders(order_ids=None):
+    """Warehouse rows for every OT, or only for ``order_ids`` when given."""
+    statement = select(CatalogoOT).where(CatalogoOT.archivado.is_(False))
+    if order_ids is not None:
+        order_ids = tuple(dict.fromkeys(order_ids))
+        if not order_ids:
+            return []
+        statement = statement.where(CatalogoOT.item.in_(order_ids))
+    work_orders = db.session.execute(statement.options(selectinload(CatalogoOT.packing_lists).selectinload(PackingList.componentes).selectinload(ComponenteOT.avances_proceso).joinedload(AvanceElementoProceso.proceso), selectinload(CatalogoOT.packing_lists).selectinload(PackingList.componentes).joinedload(ComponenteOT.ruta).selectinload(RutaProduccion.procesos).joinedload(RutaProceso.proceso)).order_by(CatalogoOT.item.desc())).scalars().unique().all()
     production_summaries = production_progress_summaries(work_orders)
     orders = []
     for work_order in work_orders:

@@ -82,26 +82,29 @@ def _percentage(value) -> float:
         return 0.0
 
 
-def _progress_maps() -> tuple[dict[int, dict], dict[int, dict]]:
+def _progress_maps(order_ids) -> tuple[dict[int, dict], dict[int, dict]]:
+    """Production and warehouse rows for exactly the OTs being rendered.
+
+    Both snapshots used to be built for the whole catalog and then indexed by
+    id, so a 25-row page loaded every Packing List, component, progress row and
+    route in the database - twice. They are the single definition of each
+    progress figure, so they are still the source here; only their scope
+    changed, which is what ``order_ids`` narrows.
+    """
     # Local import avoids coupling application startup to the legacy MES
     # controller while we incrementally extract its read models.
-    from controllers.mes_controller import (
-        _cached_dashboard_value,
-        _production_snapshot,
-        _warehouse_orders,
-    )
+    from controllers.mes_controller import _production_snapshot, _warehouse_orders
 
-    production = _cached_dashboard_value(
-        'api-v1-orders-production',
-        lambda: {
-            row['id']: row
-            for row in _production_snapshot()['work_order_summaries']
-        },
-    )
-    warehouse = _cached_dashboard_value(
-        'api-v1-orders-warehouse',
-        lambda: {row['ot_id']: row for row in _warehouse_orders()},
-    )
+    order_ids = list(dict.fromkeys(order_ids))
+    if not order_ids:
+        return {}, {}
+    production = {
+        row['id']: row
+        for row in _production_snapshot(order_ids=order_ids)['work_order_summaries']
+    }
+    warehouse = {
+        row['ot_id']: row for row in _warehouse_orders(order_ids=order_ids)
+    }
     return production, warehouse
 
 
@@ -155,7 +158,9 @@ def list_orders(*, page=1, page_size=DEFAULT_PAGE_SIZE, search='', status='') ->
         .limit(page_size)
     ).scalars().all()
 
-    production_by_id, warehouse_by_id = _progress_maps()
+    production_by_id, warehouse_by_id = _progress_maps(
+        [order.item for order in orders]
+    )
     items = [
         _order_dto(
             order,
@@ -172,7 +177,7 @@ def get_order_summary(order_id: int) -> dict | None:
     if order is None or order.archivado:
         return None
 
-    production_by_id, warehouse_by_id = _progress_maps()
+    production_by_id, warehouse_by_id = _progress_maps([order.item])
     production = production_by_id.get(order.item, {})
     warehouse = warehouse_by_id.get(order.item, {})
     payload = _order_dto(order, production, warehouse)

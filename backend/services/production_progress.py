@@ -74,6 +74,99 @@ def _route_process_weights(component: Any) -> dict[str, float]:
     return weights
 
 
+#: Key of the request-scoped V5 route cache stored on ``flask.g``.
+_V5_CACHE_KEY = '_tsm_v5_route_process_weights'
+
+
+def _v5_route_cache():
+    """Return the per-request cache, or ``None`` outside a request.
+
+    Resolving the frozen V5 route of one component used to cost two queries
+    *per component*, which turned a 25-row Orders page into ~900 round trips.
+    The underlying data is immutable configuration - only the offline backfill
+    in ``services.production_backfill`` ever assigns ``ruta_version_id`` - so
+    it is read once per request and shared by every component.
+    """
+    try:
+        from flask import g, has_request_context
+    except ImportError:  # pragma: no cover - Flask is a hard dependency
+        return None
+    if not has_request_context():
+        return None
+    cache = getattr(g, _V5_CACHE_KEY, None)
+    if cache is None:
+        cache = {'versions': None, 'by_component': None}
+        setattr(g, _V5_CACHE_KEY, cache)
+    return cache
+
+
+def reset_v5_route_cache():
+    """Drop the request cache after a process that rewrites route versions."""
+    try:
+        from flask import g, has_request_context
+    except ImportError:  # pragma: no cover - Flask is a hard dependency
+        return
+    if has_request_context() and hasattr(g, _V5_CACHE_KEY):
+        delattr(g, _V5_CACHE_KEY)
+
+
+def _load_v5_component_versions():
+    """Map every V5-linked component to its frozen route version, in one query.
+
+    Only ``id`` and ``ruta_version_id`` are read, and only for rows that
+    actually carry a version, so the result stays small even when the
+    component table does not.
+    """
+    from sqlalchemy import select
+
+    from db_config import db
+    from models.produccion import ComponenteOT
+
+    table = ComponenteOT.__table__
+    version_column = table.c.ruta_version_id
+    rows = db.session.execute(
+        select(table.c.id, version_column).where(version_column.is_not(None))
+    ).all()
+    return {component_id: version_id for component_id, version_id in rows}
+
+
+def _load_v5_version_weights(version_ids):
+    """Load the process weights of several route versions in one query."""
+    from models.produccion import RutaVersionProceso
+
+    # ``RutaVersionProceso.proceso`` is already lazy='joined', so one statement
+    # brings every step together with its process definition.
+    steps = (
+        RutaVersionProceso.query
+        .filter(RutaVersionProceso.ruta_version_id.in_(version_ids))
+        .order_by(RutaVersionProceso.ruta_version_id, RutaVersionProceso.orden)
+        .all()
+    )
+    by_version: dict[Any, dict[str, float]] = {
+        version_id: {} for version_id in version_ids
+    }
+    for step in steps:
+        by_version[step.ruta_version_id].update(_step_weight(step))
+    return by_version
+
+
+def _step_weight(step) -> dict[str, float]:
+    """Return ``{code: weight}`` for one route-version step, or ``{}``."""
+    process = step.proceso
+    if not bool(getattr(process, 'cuenta_avance_fisico', True)):
+        return {}
+    code = _process_code(process)
+    if not code:
+        return {}
+    configured = getattr(step, 'peso', None)
+    value = (
+        _process_weight(process)
+        if configured is None
+        else (_finite_float(configured) or 0.0)
+    )
+    return {code: max(value, 0.0)}
+
+
 def _v5_route_process_weights(component: Any) -> dict[str, float] | None:
     """Return frozen V5 route weights when the active schema supports them.
 
@@ -94,6 +187,21 @@ def _v5_route_process_weights(component: Any) -> dict[str, float] | None:
 
         if not get_schema_capabilities().supports_v5_production_route_versions:
             return None
+
+        cache = _v5_route_cache()
+        if cache is not None:
+            if cache['by_component'] is None:
+                cache['by_component'] = _load_v5_component_versions()
+            version_id = cache['by_component'].get(component_id)
+            if version_id is None:
+                return None
+            if cache['versions'] is None:
+                cache['versions'] = _load_v5_version_weights(
+                    sorted(set(cache['by_component'].values()))
+                )
+            weights = cache['versions'].get(version_id)
+            return dict(weights) if weights is not None else {}
+
         component_v5 = db.session.get(ComponenteOTV5, component_id)
         if component_v5 is None or component_v5.ruta_version_id is None:
             return None

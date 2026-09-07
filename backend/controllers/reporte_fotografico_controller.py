@@ -281,6 +281,56 @@ def get_unique_images_for_ot(service, ot_code):
             unique_images.append(image)
     return (True, unique_images)
 
+def tracking_photos_for_ot(ot_id):
+    """Return the OT's published tracking photos straight from the database.
+
+    ``fotos_seguimiento`` already stores which Drive files belong to this OT,
+    so the report does not need to search Drive by folder name, list every
+    subfolder and page through their images on each request. The rows carry
+    the Drive ids; the bytes are still fetched from Drive when the report is
+    actually built.
+    """
+    from flask import url_for
+
+    from models.produccion import FotoSeguimiento
+
+    photos = (
+        FotoSeguimiento.query
+        .filter_by(ot_id=ot_id)
+        .order_by(FotoSeguimiento.orden.asc(), FotoSeguimiento.id.asc())
+        .all()
+    )
+    return [
+        {
+            'id': photo.drive_file_id,
+            'name': photo.nombre,
+            # Served from the stored Drive id through the existing image route
+            # rather than a Drive thumbnailLink obtained by listing folders.
+            'thumbnailLink': url_for(
+                'gestion_ot_bp.seguimiento_photo_image', photo_id=photo.id
+            ),
+            'source': 'tracking',
+        }
+        for photo in photos
+    ]
+
+
+def images_for_report(service, ot):
+    """Photos offered for an OT's report, preferring stored metadata.
+
+    Published tracking photos are the OT's own photographic record, so when
+    they exist they are the answer and Drive is never searched. Only an OT with
+    nothing published yet falls back to scanning its Drive folder, which is
+    what makes the first publication possible at all.
+    """
+    tracked = tracking_photos_for_ot(ot.item)
+    if tracked:
+        return True, tracked
+    if service is None:
+        return False, []
+    return get_unique_images_for_ot(service, str(ot.ot).strip())
+
+
 def download_drive_image(service, image_id, max_bytes=MAX_REPORT_IMAGE_BYTES):
     'Descarga una imagen de Drive con límites de MIME y tamaño.'
     metadata = service.files().get(fileId=image_id, fields='id,name,mimeType,size,parents', supportsAllDrives=True).execute()
@@ -452,6 +502,11 @@ def api_conteo_fotos_drive(ot_id):
     cached = _cached_photo_count(ot_id)
     if (cached is not None):
         return jsonify({**cached, 'cached': True})
+    tracked = tracking_photos_for_ot(ot_id)
+    if tracked:
+        payload = {'success': True, 'count': len(tracked), 'folder_found': True, 'ot': ot.ot}
+        _store_photo_count(ot_id, payload)
+        return jsonify({**payload, 'cached': False})
     service = get_drive_service()
     if (service is None):
         return (jsonify({'success': False, 'error': 'No fue posible conectar con Google Drive.'}), 503)
@@ -471,11 +526,12 @@ def api_obtener_fotos_drive(ot_id):
     ot = db.session.get(CatalogoOT, ot_id)
     if (ot is None):
         return (jsonify({'success': False, 'error': 'La OT no existe.'}), 404)
-    service = get_drive_service()
-    if (service is None):
+    tracked = tracking_photos_for_ot(ot_id)
+    service = None if tracked else get_drive_service()
+    if (not tracked and service is None):
         return (jsonify({'success': False, 'error': 'No fue posible conectar con Google Drive.'}), 503)
     try:
-        (folder_found, images) = get_unique_images_for_ot(service, str(ot.ot).strip())
+        (folder_found, images) = images_for_report(service, ot)
         if (not folder_found):
             return jsonify({'success': True, 'fotos': []})
         return jsonify({'success': True, 'fotos': [{'id': image['id'], 'nombre': (image.get('name') or 'Fotografía'), 'thumbnail': _thumbnail_url(image)} for image in images]})

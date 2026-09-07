@@ -330,6 +330,30 @@
 .production-matrix tbody tr:hover .matrix-field--pct.is-progress { background: var(--tsm-bg-selected); }
 .production-matrix tbody tr:hover .matrix-field--pct.is-complete { background: var(--tsm-success-bg); }
 
+/* Row action restored from the historical matrix. It is pinned immediately
+   before Total, so both controls remain reachable at every horizontal offset. */
+.matrix-col-actions { position: sticky; right: 84px; z-index: 24; width: 44px; min-width: 44px; padding: 0 !important; border-left: 1px solid var(--tsm-border-strong); background: var(--tsm-surface); color: var(--tsm-fg-brand); text-align: center; box-shadow: -2px 0 6px -3px rgba(15, 23, 42, .3); }
+.production-matrix thead .matrix-col-actions { z-index: 49; height: auto; background: var(--tsm-surface); }
+.production-matrix thead .matrix-col-actions svg { width: 15px; height: 15px; vertical-align: middle; }
+.production-matrix tbody .matrix-col-actions { border-bottom-color: var(--tsm-bg-hover); }
+.production-matrix tbody tr:hover .matrix-col-actions { background: var(--tsm-surface-soft); }
+.matrix-row-action { display: inline-grid; width: 30px; height: 30px; padding: 0; border: 1px solid transparent; border-radius: var(--tsm-radius-control); background: transparent; color: var(--tsm-fg-subtle); cursor: pointer; place-items: center; }
+.matrix-row-action:hover,
+.matrix-row-action[aria-expanded='true'] { border-color: var(--tsm-border-selected); background: var(--tsm-bg-selected); color: var(--tsm-fg-brand); }
+.matrix-row-action:focus-visible { outline: 0; box-shadow: var(--focus-ring); }
+.matrix-row-action svg { width: 16px; height: 16px; }
+
+/* Portalled to body: the menu cannot be clipped by the matrix scroll region. */
+.matrix-row-action-menu { position: fixed; z-index: 1250; display: flex; width: 224px; max-height: min(320px, calc(100vh - 16px)); flex-direction: column; overflow-y: auto; padding: 5px; border: 1px solid var(--tsm-border-strong); border-radius: var(--tsm-radius-control); background: var(--tsm-surface); box-shadow: var(--tsm-shadow-popover); }
+.matrix-row-action-menu > strong { padding: 5px 8px 7px; border-bottom: 1px solid var(--tsm-border); color: var(--tsm-fg-subtle); font-family: var(--tsm-font-data); font-size: 10px; font-weight: 650; letter-spacing: .04em; }
+.matrix-row-action-menu > button { display: grid; grid-template-columns: 18px minmax(0, 1fr); min-height: 34px; align-items: center; gap: 7px; padding: 5px 8px; border: 0; border-radius: 3px; background: transparent; color: var(--tsm-fg-default); cursor: pointer; font: inherit; font-size: 11px; text-align: left; }
+.matrix-row-action-menu > button:hover,
+.matrix-row-action-menu > button:focus-visible { outline: 0; background: var(--tsm-bg-selected); color: var(--tsm-fg-brand); }
+.matrix-row-action-menu > button svg { width: 14px; height: 14px; color: var(--tsm-fg-brand); }
+.matrix-row-action-menu > button span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.matrix-row-action-menu > button b { font-weight: 750; }
+.matrix-row-action-menu__empty { padding: 9px 8px; color: var(--tsm-fg-faint); font-size: 10.5px; }
+
 /* Dark authoritative TOTAL anchor */
 .matrix-col-total { position: sticky; right: 0; z-index: 22; width: 84px; min-width: 84px; border-left: 1px solid var(--tsm-fg-default); background: var(--tsm-ink); color: var(--tsm-bg-surface); text-align: center; box-shadow: -2px 0 8px -3px rgba(15, 23, 42, .35); }
 .production-matrix thead .matrix-col-total { z-index: 48; height: auto; background: var(--tsm-ink); box-shadow: inset 0 3px 0 0 var(--tsm-fg-brand), -2px 0 8px -3px rgba(15, 23, 42, .35); line-height: 1.1; }

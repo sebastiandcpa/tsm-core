@@ -1108,8 +1108,10 @@ def generate_photo_report(order_id):
                 'DRIVE_UNAVAILABLE', 'No fue posible conectar con Google Drive.', 503
             )
 
-        folder_found, available_images = photo_reports.get_unique_images_for_ot(
-            drive_service, str(ot_object.ot).strip(),
+        # The OT's own published photos define what this report may contain.
+        # Only an OT with nothing published falls back to scanning Drive.
+        folder_found, available_images = photo_reports.images_for_report(
+            drive_service, ot_object,
         )
         if not folder_found:
             return api_error(

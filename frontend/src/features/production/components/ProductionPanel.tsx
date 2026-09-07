@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { getProductionOrder } from '../api'
 import { ApiErrorState, SkeletonTable } from '../../../shared/ui/PageState'
 import { LotKpiStrip } from './LotKpiStrip'
-import { OperationalMatrix } from './OperationalMatrix'
+import { OperationalMatrix, type ProductionExecutionTarget } from './OperationalMatrix'
 import { PackingListRail } from './PackingListRail'
 import { ProductionRouteRibbon, ProductionProcessSidebar } from './ProductionRouteStrip'
 import { ExecutionPanel } from './ExecutionPanel'
@@ -25,7 +25,7 @@ export function ProductionPanel({ orderId, onChanged }: ProductionPanelProps) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<Error | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
-  const [executionId, setExecutionId] = useState<number | null>(null)
+  const [executionTarget, setExecutionTarget] = useState<ProductionExecutionTarget | null>(null)
   const [managerOpen, setManagerOpen] = useState(false)
 
   useEffect(() => {
@@ -80,7 +80,7 @@ export function ProductionPanel({ orderId, onChanged }: ProductionPanelProps) {
           <PackingListRail
             items={workspace.packing_lists}
             activeId={selected?.id ?? null}
-            onSelect={(id) => { setExecutionId(null); setPackingListId(id) }}
+            onSelect={(id) => { setExecutionTarget(null); setPackingListId(id) }}
             canManage={workspace.capabilities.edit}
             onManage={() => setManagerOpen(true)}
           />
@@ -100,7 +100,10 @@ export function ProductionPanel({ orderId, onChanged }: ProductionPanelProps) {
             />
           )}
           <OperationalMatrix
-            onExecute={(id) => setExecutionId(id)}
+            orderId={workspace.order.id}
+            packingListId={selected?.id ?? null}
+            canEdit={workspace.capabilities.edit}
+            onExecute={setExecutionTarget}
             processColumns={workspace.process_columns}
             components={workspace.components}
             emptyMessage={selected
@@ -108,9 +111,9 @@ export function ProductionPanel({ orderId, onChanged }: ProductionPanelProps) {
               : 'Selecciona un Packing List en el panel izquierdo para ver su matriz.'}
           />
           <p className="execution-note">Selecciona una cantidad en «Real» para consultar o registrar la ejecución de ese proceso. Los procesos sin una fila normalizada permanecen en consulta.</p>
-          {executionId && <ExecutionPanel key={executionId} progressId={executionId}
+          {executionTarget && <ExecutionPanel key={executionTarget.progressId} progressId={executionTarget.progressId}
             onChanged={() => { setReloadKey((key) => key + 1); onChanged?.() }}
-            onClose={() => setExecutionId(null)} />}
+            onClose={() => setExecutionTarget(null)} />}
         </section>
       </div>
       {managerOpen && workspace.capabilities.edit && <PackingListManager

@@ -9,7 +9,7 @@ from flask import Blueprint, current_app, jsonify, redirect, request, send_file,
 from flask_login import current_user, login_required
 from googleapiclient.errors import HttpError
 from sqlalchemy import or_
-from sqlalchemy.orm import joinedload
+from sqlalchemy.orm import joinedload, selectinload
 from sqlalchemy.exc import IntegrityError
 from werkzeug.utils import secure_filename
 from utils.auth import permission_required
@@ -17,7 +17,7 @@ from utils.production_lifecycle_guard import production_write_guard
 from db_config import db
 from models.catalogo_ot import CatalogoOT
 from models.usuario import Usuario
-from models.produccion import AsignacionPersonalProceso, AvanceElementoProceso, BitacoraOT, ComponenteOT, FotoSeguimiento, ImportacionPackingList, PackingList, PersonalProduccion
+from models.produccion import AsignacionPersonalProceso, AvanceElementoProceso, BitacoraOT, ComponenteOT, FotoSeguimiento, ImportacionPackingList, PackingList, PersonalProduccion, RutaProceso, RutaProduccion
 from services.production_metrics import PROCESS_DEFINITIONS, clamped_ratio, process_settings, quantity_weighted_average
 from services.production_progress import component_production_progress, production_progress_summary_from_components
 from utils.production_schema import ensure_production_storage_schema
@@ -291,6 +291,10 @@ def guardar_fotos_seguimiento(id):
                 tipo='audit',
             ))
             db.session.commit()
+            # The report's photo count now derives from fotos_seguimiento, so
+            # withdrawing every photo must drop the cached count too.
+            from controllers.reporte_fotografico_controller import invalidate_photo_count_cache
+            invalidate_photo_count_cache(id)
             return jsonify({'success': True, 'photos': []})
         from controllers.reporte_fotografico_controller import get_drive_service, get_unique_images_for_ot
         drive_service = get_drive_service()
@@ -317,6 +321,8 @@ def guardar_fotos_seguimiento(id):
             tipo='audit',
         ))
         db.session.commit()
+        from controllers.reporte_fotografico_controller import invalidate_photo_count_cache
+        invalidate_photo_count_cache(id)
         saved_photos = FotoSeguimiento.query.filter_by(ot_id=id).order_by(FotoSeguimiento.orden.asc(), FotoSeguimiento.id.asc()).all()
         return jsonify({'success': True, 'photos': [_tracking_photo_dict(photo) for photo in saved_photos]})
     except Exception as error:
@@ -489,7 +495,14 @@ def _build_tracking_summary(ot_id):
     personnel_ids = {}
     all_components = []
     if packing_list_ids:
-        all_components = ComponenteOT.query.filter(ComponenteOT.pl_id.in_(packing_list_ids)).order_by(ComponenteOT.pl_id.asc(), ComponenteOT.id.asc()).all()
+        # The physical-progress summary below reads every component's
+        # normalized progress rows and its route.  Without these eager
+        # loads each component lazy-loaded them one at a time, so a large
+        # OT cost hundreds of round trips to render one Workspace.
+        all_components = ComponenteOT.query.filter(ComponenteOT.pl_id.in_(packing_list_ids)).options(
+            selectinload(ComponenteOT.avances_proceso).joinedload(AvanceElementoProceso.proceso),
+            joinedload(ComponenteOT.ruta).selectinload(RutaProduccion.procesos).joinedload(RutaProceso.proceso),
+        ).order_by(ComponenteOT.pl_id.asc(), ComponenteOT.id.asc()).all()
         for component in all_components:
             components_by_pl[component.pl_id].append(component)
         component_ids = [component.id for component in all_components]

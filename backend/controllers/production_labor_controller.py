@@ -6,6 +6,7 @@ import unicodedata
 from flask import jsonify, request
 from flask_login import current_user
 from sqlalchemy.exc import OperationalError, ProgrammingError
+from sqlalchemy.orm import selectinload
 
 from db_config import db
 from models.catalogo_ot import CatalogoOT, OTProduccionMeta
@@ -14,6 +15,11 @@ from models.produccion import (
     PuestoProduccion, RegistroTareoProduccion,
 )
 from services.production_lifecycle import is_closed_state, lifecycle_state
+from services.personnel_directory import (
+    RecordNotFound, RecordReferenced, delete_person, delete_position,
+    has_references, personnel_reference_map, personnel_references,
+    position_reference_map, position_references,
+)
 from services.production_labor_service import (
     MONEY, ProductionLaborError, ProductionLaborService, decimal_input, integer_input,
     labor_metrics, work_date_input,
@@ -154,18 +160,66 @@ def _configure_person(person, data, *, can_manage_cost):
     return person
 
 
+#: Empty reference counts, so a record nobody points at still reports the
+#: same shape as one that is referenced.
+_NO_PERSONNEL_REFERENCES = {'assignments': 0, 'work_sessions': 0, 'tareo': 0}
+_NO_POSITION_REFERENCES = {'principal_of': 0, 'secondary_of': 0, 'tareo': 0}
+
+
+def _personnel_payload(person, references, *, include_cost):
+    """Serialize a person plus whether a permanent delete is allowed.
+
+    ``can_delete`` is the same rule the DELETE endpoint enforces, exposed so
+    the UI never offers an action the API would refuse.  The API remains the
+    authority: the check is repeated there against live data.
+    """
+    counts = references.get(person.id, _NO_PERSONNEL_REFERENCES)
+    payload = person.to_dict(include_cost=include_cost)
+    payload['references'] = dict(counts)
+    payload['can_delete'] = not has_references(counts)
+    return payload
+
+
+def _position_payload(position, references):
+    counts = references.get(position.id, _NO_POSITION_REFERENCES)
+    payload = position.to_dict()
+    payload['references'] = dict(counts)
+    payload['can_delete'] = not has_references(counts)
+    return payload
+
+
+def _one_personnel_payload(person, *, include_cost):
+    """Same shape as the list rows, for a single create/update response.
+
+    The SPA merges these responses straight into its table, so they must carry
+    the same ``can_delete`` contract or a freshly edited row would lose its
+    action.
+    """
+    return _personnel_payload(
+        person, {person.id: personnel_references(person.id)},
+        include_cost=include_cost,
+    )
+
+
+def _one_position_payload(position):
+    return _position_payload(position, {position.id: position_references(position.id)})
+
+
 def register_labor_routes(bp, api_error, permission_required):
     @bp.get('/production/labor/positions')
     @permission_required('users.manage')
     def labor_positions():
         try:
             positions = PuestoProduccion.query.order_by(PuestoProduccion.nombre, PuestoProduccion.id).all()
+            references = position_reference_map()
         except Exception as exc:
             db.session.rollback()
             if _is_missing_schema(exc):
                 return api_error('SCHEMA_REQUIRED', _schema_required_message(), 409)
             raise
-        return jsonify({'data': [position.to_dict() for position in positions]})
+        return jsonify({'data': [
+            _position_payload(position, references) for position in positions
+        ]})
 
     @bp.post('/production/labor/positions')
     @permission_required('users.manage')
@@ -181,7 +235,7 @@ def register_labor_routes(bp, api_error, permission_required):
             position = PuestoProduccion(codigo=code.strip().upper(), nombre=name.strip())
             db.session.add(position)
             db.session.commit()
-            return jsonify({'data': position.to_dict()}), 201
+            return jsonify({'data': _one_position_payload(position)}), 201
         except ProductionLaborError as exc:
             db.session.rollback()
             return api_error('INVALID_LABOR', str(exc), 400)
@@ -214,7 +268,7 @@ def register_labor_routes(bp, api_error, permission_required):
                     raise ProductionLaborError('activo debe ser booleano.')
                 position.activo = data['activo']
             db.session.commit()
-            return jsonify({'data': position.to_dict()})
+            return jsonify({'data': _one_position_payload(position)})
         except ProductionLaborError as exc:
             db.session.rollback()
             return api_error('INVALID_LABOR', str(exc), 400)
@@ -224,11 +278,47 @@ def register_labor_routes(bp, api_error, permission_required):
                 return api_error('SCHEMA_REQUIRED', _schema_required_message(), 409)
             return api_error('LABOR_POSITION_CONFLICT', 'No fue posible actualizar el puesto.', 409)
 
+    @bp.delete('/production/labor/positions/<int:position_id>')
+    @permission_required('users.manage')
+    def remove_labor_position(position_id):
+        """Delete a position nothing points at; refuse and explain otherwise.
+
+        A position that is somebody's principal or secondary post, or that
+        appears in tareo, is in use.  Deleting it would either break those
+        rows or silently rewrite a person's configuration, so the answer is
+        409 with the blocking counts and deactivation as the alternative.
+        """
+        try:
+            name = delete_position(position_id)
+            db.session.commit()
+        except RecordNotFound as exc:
+            db.session.rollback()
+            return api_error('NOT_FOUND', str(exc), 404)
+        except RecordReferenced as exc:
+            db.session.rollback()
+            response, status = api_error('POSITION_IN_USE', str(exc), 409)
+            body = response.get_json()
+            body['error']['references'] = exc.references
+            return jsonify(body), status
+        except Exception as exc:
+            db.session.rollback()
+            if _is_missing_schema(exc):
+                return api_error('SCHEMA_REQUIRED', _schema_required_message(), 409)
+            return api_error(
+                'LABOR_POSITION_CONFLICT', 'No fue posible eliminar el puesto.', 409
+            )
+        return jsonify({'data': {'id': position_id, 'nombre': name, 'deleted': True}})
+
     @bp.get('/production/labor/personnel')
     @permission_required('users.manage')
     def labor_personnel():
         try:
-            people = PersonalProduccion.query.order_by(PersonalProduccion.nombre, PersonalProduccion.id).all()
+            # puestos_secundarios is lazy='select', so listing without this
+            # option cost one extra query per person.
+            people = PersonalProduccion.query.options(
+                selectinload(PersonalProduccion.puestos_secundarios)
+            ).order_by(PersonalProduccion.nombre, PersonalProduccion.id).all()
+            references = personnel_reference_map()
         except Exception as exc:
             db.session.rollback()
             if _is_missing_schema(exc):
@@ -237,7 +327,10 @@ def register_labor_routes(bp, api_error, permission_required):
         # The current rate is configuration and is returned to whoever may
         # maintain it. Historical OT labor cost stays behind labor_cost.view.
         include_rate = _can_see_personnel_rates()
-        return jsonify({'data': [person.to_dict(include_cost=include_rate) for person in people]})
+        return jsonify({'data': [
+            _personnel_payload(person, references, include_cost=include_rate)
+            for person in people
+        ]})
 
     @bp.post('/production/labor/personnel')
     @permission_required('users.manage')
@@ -265,7 +358,9 @@ def register_labor_routes(bp, api_error, permission_required):
             )
             db.session.commit()
             return jsonify({
-                'data': person.to_dict(include_cost=_can_see_personnel_rates()),
+                'data': _one_personnel_payload(
+                    person, include_cost=_can_see_personnel_rates()
+                ),
                 'created': created,
             }), 201 if created else 200
         except PermissionError as exc:
@@ -292,7 +387,7 @@ def register_labor_routes(bp, api_error, permission_required):
                 can_manage_cost=_can_manage_rates(),
             )
             db.session.commit()
-            return jsonify({'data': person.to_dict(include_cost=_can_see_personnel_rates())})
+            return jsonify({'data': _one_personnel_payload(person, include_cost=_can_see_personnel_rates())})
         except PermissionError as exc:
             db.session.rollback()
             return api_error('PERMISSION_DENIED', str(exc), 403)
@@ -304,6 +399,38 @@ def register_labor_routes(bp, api_error, permission_required):
             if _is_missing_schema(exc):
                 return api_error('SCHEMA_REQUIRED', _schema_required_message(), 409)
             return api_error('LABOR_PERSONNEL_CONFLICT', 'No fue posible actualizar el personal.', 409)
+
+    @bp.delete('/production/labor/personnel/<int:personnel_id>')
+    @permission_required('users.manage')
+    def remove_labor_personnel(personnel_id):
+        """Delete a person who has no production history; refuse otherwise.
+
+        Tareo, process assignments and work sessions are audit-relevant
+        operational records.  When any of them names this person the delete is
+        refused with 409 and the caller is told to deactivate instead, which
+        preserves the history and only stops new assignments.  Nothing is
+        cascade-deleted here.
+        """
+        try:
+            name = delete_person(personnel_id)
+            db.session.commit()
+        except RecordNotFound as exc:
+            db.session.rollback()
+            return api_error('NOT_FOUND', str(exc), 404)
+        except RecordReferenced as exc:
+            db.session.rollback()
+            response, status = api_error('PERSONNEL_HAS_HISTORY', str(exc), 409)
+            body = response.get_json()
+            body['error']['references'] = exc.references
+            return jsonify(body), status
+        except Exception as exc:
+            db.session.rollback()
+            if _is_missing_schema(exc):
+                return api_error('SCHEMA_REQUIRED', _schema_required_message(), 409)
+            return api_error(
+                'LABOR_PERSONNEL_CONFLICT', 'No fue posible eliminar el personal.', 409
+            )
+        return jsonify({'data': {'id': personnel_id, 'nombre': name, 'deleted': True}})
 
     @bp.get('/production/labor')
     @permission_required('production.labor.view')

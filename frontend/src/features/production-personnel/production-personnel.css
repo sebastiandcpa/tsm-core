@@ -47,3 +47,47 @@
   .personnel-position-list > .personnel-position-row { grid-template-columns: minmax(0, 1fr) auto; }
   .personnel-position-list .personnel-edit { grid-column: 1 / -1; justify-self: start; }
 }
+
+/* Destructive action button. Defined with the shared danger tokens inside the
+   feature stylesheet so the global button set stays untouched. */
+.button--danger {
+  border-color: var(--tsm-danger-border);
+  background: var(--tsm-danger-bg);
+  color: var(--tsm-danger-fg);
+}
+
+.button--danger:hover:not(:disabled) {
+  border-color: var(--tsm-danger-fg);
+  background: var(--tsm-danger-fg);
+  color: var(--tsm-fg-inverse);
+}
+
+/* Row actions: edit / deactivate / delete, plus the locked marker shown when
+   production history makes a permanent delete impossible. */
+.personnel-row-actions {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.personnel-locked {
+  font-size: 0.78rem;
+  color: var(--tsm-fg-subtle);
+  border: 1px dashed var(--tsm-border-strong);
+  border-radius: 999px;
+  padding: 0.15rem 0.55rem;
+  cursor: help;
+}
+
+.personnel-action-notice {
+  margin: 0 0 0.75rem;
+  font-size: 0.85rem;
+  color: var(--tsm-fg-subtle);
+}
+
+.personnel-confirm__consequence {
+  font-size: 0.85rem;
+  color: var(--tsm-fg-subtle);
+}

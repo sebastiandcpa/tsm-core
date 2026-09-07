@@ -4,8 +4,9 @@ import { ApiErrorNotice, ApiErrorState, EmptyState, SkeletonTable } from '../../
 import { StatusBadge } from '../../shared/ui/StatusBadge'
 import { useCan } from '../../shared/session'
 import {
-  createProductionPerson, createProductionPosition, getProductionPersonnel,
-  getProductionPositions, updateProductionPerson, updateProductionPosition,
+  createProductionPerson, createProductionPosition, deleteProductionPerson,
+  deleteProductionPosition, getProductionPersonnel, getProductionPositions,
+  setProductionPersonActive, updateProductionPerson, updateProductionPosition,
   type PersonnelPayload, type ProductionPerson, type ProductionPosition,
 } from './api'
 import {
@@ -15,6 +16,41 @@ import {
 import './production-personnel.css'
 
 type StatusFilter = 'active' | 'inactive' | 'all'
+
+/**
+ * A pending destructive action, held until the operator confirms it.
+ *
+ * `kind` decides both the wording and the request: deactivating preserves all
+ * production history, deleting is only ever offered for a record the backend
+ * reported as unreferenced, and the backend checks again before obeying.
+ */
+type PendingAction =
+  | { kind: 'deactivate-person'; person: ProductionPerson }
+  | { kind: 'activate-person'; person: ProductionPerson }
+  | { kind: 'delete-person'; person: ProductionPerson }
+  | { kind: 'delete-position'; position: ProductionPosition }
+
+function personReferenceSummary(person: ProductionPerson): string {
+  const references = person.references
+  if (!references) return ''
+  const parts = [
+    references.tareo ? `${references.tareo} registro(s) de tareo` : '',
+    references.assignments ? `${references.assignments} asignación(es) de proceso` : '',
+    references.work_sessions ? `${references.work_sessions} sesión(es) de trabajo` : '',
+  ].filter(Boolean)
+  return parts.join(', ')
+}
+
+function positionReferenceSummary(position: ProductionPosition): string {
+  const references = position.references
+  if (!references) return ''
+  const parts = [
+    references.principal_of ? `${references.principal_of} persona(s) con este puesto principal` : '',
+    references.secondary_of ? `${references.secondary_of} persona(s) con este puesto secundario` : '',
+    references.tareo ? `${references.tareo} registro(s) de tareo` : '',
+  ].filter(Boolean)
+  return parts.join(', ')
+}
 
 export function ProductionPersonnelPage() {
   const canManageRates = useCan('production.personnel.rate.manage')
@@ -37,6 +73,9 @@ export function ProductionPersonnelPage() {
   const [positionData, setPositionData] = useState({ codigo: '', nombre: '', activo: true })
   const [formError, setFormError] = useState<Error | null>(null)
   const [saving, setSaving] = useState(false)
+  const [pendingAction, setPendingAction] = useState<PendingAction | null>(null)
+  const [actionError, setActionError] = useState<Error | null>(null)
+  const [actionNotice, setActionNotice] = useState('')
 
   useEffect(() => {
     const controller = new AbortController()
@@ -152,6 +191,43 @@ export function ProductionPersonnelPage() {
     }
   }
 
+  function requestAction(action: PendingAction) {
+    setActionError(null)
+    setPendingAction(action)
+  }
+
+  /**
+   * Run the confirmed action, then reload so the table and the KPI strip both
+   * reflect it. A 409 from the backend is shown as-is: it is the authoritative
+   * answer and it already explains what is blocking the deletion.
+   */
+  async function confirmAction() {
+    if (!pendingAction) return
+    setSaving(true)
+    setActionError(null)
+    try {
+      if (pendingAction.kind === 'delete-person') {
+        await deleteProductionPerson(pendingAction.person.id)
+        setActionNotice(`${pendingAction.person.nombre} se eliminó del directorio.`)
+      } else if (pendingAction.kind === 'delete-position') {
+        await deleteProductionPosition(pendingAction.position.id)
+        setActionNotice(`El puesto ${pendingAction.position.nombre} se eliminó del catálogo.`)
+      } else {
+        const active = pendingAction.kind === 'activate-person'
+        await setProductionPersonActive(pendingAction.person.id, active)
+        setActionNotice(active
+          ? `${pendingAction.person.nombre} volvió a estar disponible para producción.`
+          : `${pendingAction.person.nombre} quedó inactivo; su historial se conserva.`)
+      }
+      setPendingAction(null)
+      setReloadKey((value) => value + 1)
+    } catch (reason) {
+      setActionError(reason instanceof Error ? reason : new Error('No se pudo completar la acción.'))
+    } finally {
+      setSaving(false)
+    }
+  }
+
   async function togglePosition(position: ProductionPosition) {
     setSaving(true)
     setFormError(null)
@@ -193,6 +269,8 @@ export function ProductionPersonnelPage() {
       </section>
 
       <section className="workspace-panel" aria-label="Listado de personal de producción">
+        {actionNotice && <p className="personnel-action-notice" role="status">{actionNotice}</p>}
+        {actionError && !pendingAction && <div className="personnel-catalog-warning"><ApiErrorNotice error={actionError} /></div>}
         {positionsError && <div className="personnel-catalog-warning"><ApiErrorNotice error={positionsError} retry={() => setReloadKey((value) => value + 1)} /></div>}
         <div className="workspace-toolbar personnel-toolbar">
           <div className="toolbar-group">
@@ -224,12 +302,63 @@ export function ProductionPersonnelPage() {
                 <td>{person.puesto_principal ? person.puesto_principal.nombre : <span className="is-muted">Sin definir</span>}</td>
                 <td><div className="personnel-positions">{person.puestos_secundarios.length ? person.puestos_secundarios.map((position) => <span className="chip" key={position.id}>{position.nombre}</span>) : <span className="is-muted">—</span>}</div></td>
                 <td className="is-center"><StatusBadge status={person.activo ? 'Activo' : 'Inactivo'} /></td>
-                <td className="is-center"><button type="button" className="button button--secondary personnel-edit" onClick={() => openPersonModal(person)}><Icon name="edit" /> Editar</button></td>
+                <td className="is-center"><div className="personnel-row-actions">
+                  <button type="button" className="button button--secondary personnel-edit" onClick={() => openPersonModal(person)}><Icon name="edit" /> Editar</button>
+                  {person.activo
+                    ? <button type="button" className="button button--secondary" onClick={() => requestAction({ kind: 'deactivate-person', person })}>Desactivar</button>
+                    : <button type="button" className="button button--secondary" onClick={() => requestAction({ kind: 'activate-person', person })}>Reactivar</button>}
+                  {person.can_delete
+                    ? <button type="button" className="button button--danger" onClick={() => requestAction({ kind: 'delete-person', person })}>Eliminar</button>
+                    : <span className="personnel-locked" title={`Tiene historial de producción registrado: ${personReferenceSummary(person) || 'referencias operativas'}. Solo puede desactivarse.`}>Con historial</span>}
+                </div></td>
               </tr>)}</tbody>
             </table>
           </div>
         )}
       </section>
+
+      {pendingAction && <div className="workspace-modal" role="dialog" aria-modal="true" aria-label="Confirmar acción sobre el personal de producción">
+        <div className="workspace-modal__dialog personnel-modal personnel-confirm">
+          <header className="workspace-modal__header">
+            <h2>{pendingAction.kind === 'delete-person' ? 'Eliminar personal'
+              : pendingAction.kind === 'delete-position' ? 'Eliminar puesto'
+              : pendingAction.kind === 'deactivate-person' ? 'Desactivar personal'
+              : 'Reactivar personal'}</h2>
+            <button type="button" className="icon-button" onClick={() => setPendingAction(null)} aria-label="Cerrar"><Icon name="close" /></button>
+          </header>
+          <div className="workspace-modal__body">
+            {actionError && <ApiErrorNotice error={actionError} />}
+            {pendingAction.kind === 'delete-person' && <>
+              <p><strong>{pendingAction.person.nombre}</strong> se eliminará de forma permanente del directorio de personal de producción.</p>
+              <p className="personnel-confirm__consequence">Esta persona no tiene tareo, asignaciones de proceso ni sesiones de trabajo registradas, por lo que no se pierde ningún historial de producción. La acción no se puede deshacer.</p>
+            </>}
+            {pendingAction.kind === 'delete-position' && <>
+              <p>El puesto <strong>{pendingAction.position.nombre}</strong> ({pendingAction.position.codigo}) se eliminará de forma permanente del catálogo.</p>
+              <p className="personnel-confirm__consequence">Ningún trabajador lo tiene asignado y no aparece en tareo, por lo que no se altera ninguna configuración ni historial. La acción no se puede deshacer.</p>
+            </>}
+            {pendingAction.kind === 'deactivate-person' && <>
+              <p><strong>{pendingAction.person.nombre}</strong> dejará de estar disponible para nuevas asignaciones.</p>
+              <p className="personnel-confirm__consequence">Su historial de producción se conserva íntegro{personReferenceSummary(pendingAction.person) ? `: ${personReferenceSummary(pendingAction.person)}` : ''}. Puedes reactivarlo cuando quieras.</p>
+            </>}
+            {pendingAction.kind === 'activate-person' && (
+              <p><strong>{pendingAction.person.nombre}</strong> volverá a estar disponible para recibir nuevas asignaciones de producción.</p>
+            )}
+          </div>
+          <footer className="workspace-modal__footer">
+            <button type="button" className="button button--secondary" onClick={() => setPendingAction(null)}>Cancelar</button>
+            <button
+              type="button"
+              className={pendingAction.kind.startsWith('delete') ? 'button button--danger' : 'button button--primary'}
+              disabled={saving}
+              onClick={() => { void confirmAction() }}
+            >{saving ? 'Aplicando…'
+              : pendingAction.kind === 'delete-person' ? 'Eliminar definitivamente'
+              : pendingAction.kind === 'delete-position' ? 'Eliminar puesto'
+              : pendingAction.kind === 'deactivate-person' ? 'Desactivar'
+              : 'Reactivar'}</button>
+          </footer>
+        </div>
+      </div>}
 
       {personModalOpen && !positionModalOpen && <div className="workspace-modal" role="dialog" aria-modal="true" aria-label={editingPerson ? 'Editar personal de producción' : 'Nuevo personal de producción'}>
         <div className="workspace-modal__dialog personnel-modal"><header className="workspace-modal__header"><h2>{editingPerson ? 'Editar personal' : 'Nuevo personal'}</h2><button type="button" className="icon-button" onClick={() => setPersonModalOpen(false)} aria-label="Cerrar"><Icon name="close" /></button></header>
@@ -252,7 +381,9 @@ export function ProductionPersonnelPage() {
 
       {positionModalOpen && <div className="workspace-modal" role="dialog" aria-modal="true" aria-label={editingPosition ? 'Editar puesto de producción' : 'Nuevo puesto de producción'}>
         <div className="workspace-modal__dialog personnel-modal"><header className="workspace-modal__header"><h2>{editingPosition ? 'Editar puesto' : 'Gestionar puestos'}</h2><button type="button" className="icon-button" onClick={() => setPositionModalOpen(false)} aria-label="Cerrar"><Icon name="close" /></button></header>
-          <div className="personnel-position-list" aria-label="Puestos registrados">{positionsLoading ? <p>Cargando catálogo de puestos…</p> : positionsError ? <ApiErrorNotice error={positionsError} retry={() => setReloadKey((value) => value + 1)} /> : positions.length === 0 ? <p>No hay puestos registrados.</p> : positions.map((position) => <div className="personnel-position-row" key={position.id}><span><strong>{position.nombre}</strong><small>{position.codigo}</small></span><StatusBadge status={position.activo ? 'Activo' : 'Inactivo'} /><button type="button" className="button button--secondary personnel-edit" onClick={() => openPositionModal(position)}><Icon name="edit" /> Editar</button></div>)}</div>
+          <div className="personnel-position-list" aria-label="Puestos registrados">{positionsLoading ? <p>Cargando catálogo de puestos…</p> : positionsError ? <ApiErrorNotice error={positionsError} retry={() => setReloadKey((value) => value + 1)} /> : positions.length === 0 ? <p>No hay puestos registrados.</p> : positions.map((position) => <div className="personnel-position-row" key={position.id}><span><strong>{position.nombre}</strong><small>{position.codigo}</small></span><StatusBadge status={position.activo ? 'Activo' : 'Inactivo'} /><button type="button" className="button button--secondary personnel-edit" onClick={() => openPositionModal(position)}><Icon name="edit" /> Editar</button>{position.can_delete
+              ? <button type="button" className="button button--danger" onClick={() => requestAction({ kind: 'delete-position', position })}>Eliminar</button>
+              : <span className="personnel-locked" title={`En uso: ${positionReferenceSummary(position) || 'referencias operativas'}. Solo puede desactivarse.`}>En uso</span>}</div>)}</div>
           <form onSubmit={submitPosition}><div className="workspace-modal__body">
             {formError && <ApiErrorNotice error={formError} />}
             <div className="field"><label htmlFor="position-code">Código</label><input id="position-code" type="text" required maxLength={40} value={positionData.codigo} onChange={(event) => setPositionData({ ...positionData, codigo: event.target.value.toUpperCase() })} /></div>
