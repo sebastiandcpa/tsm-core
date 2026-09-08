@@ -1,14 +1,14 @@
-"""Runtime guard for the small tracking-publication storage tables.
+"""Read-only runtime guard for tracking-publication storage.
 
-Alembic migrations remain the source of truth. This compatibility guard safely
-repairs the two additive tables needed by the tracking UI when an existing
-database was deployed without running ``flask db upgrade``.
+Alembic is the sole schema authority. This guard only verifies that the
+historical tracking tables and required legacy columns exist; it never creates
+or alters database objects at application startup.
 """
 
 from threading import Lock
 
 from flask import current_app
-from sqlalchemy import inspect, text
+from sqlalchemy import inspect
 
 from db_config import db
 from models.catalogo_ot import CatalogoOT  # noqa: F401 - resolves FK metadata
@@ -17,7 +17,6 @@ from models.produccion import FotoSeguimiento
 from models.usuario import Usuario  # noqa: F401 - resolves FK metadata
 
 
-POSTGRES_ADVISORY_LOCK_ID = 724_026_817
 TRACKING_TABLES = (
     FotoSeguimiento.__table__,
     DocumentoSeguimiento.__table__,
@@ -28,18 +27,42 @@ _ready_engine_id = None
 
 
 class TrackingSchemaError(RuntimeError):
-    """Raised when the tracking storage cannot be inspected or repaired."""
+    """Raised when migration-owned tracking storage is unavailable."""
+
+
+def _is_pending_additive(column):
+    """Whether a column is only expected once a later revision is applied.
+
+    An additive nullable column carries the revision that introduces it. Until
+    that migration runs the column is genuinely absent, and the feature that
+    reads it is gated behind its schema capability, so its absence is not a
+    broken schema and must not take the whole tracking UI down.
+    """
+    return bool(column.info.get('pending_revision'))
 
 
 def _validate_tracking_columns(connection):
     inspector = inspect(connection)
+    available_tables = set(inspector.get_table_names())
+    missing_tables = [
+        table.name for table in TRACKING_TABLES
+        if table.name not in available_tables
+    ]
+    if missing_tables:
+        raise TrackingSchemaError(
+            'El esquema de seguimiento requiere migraciones pendientes '
+            f'({", ".join(sorted(missing_tables))}).'
+        )
     missing = {}
     for table in TRACKING_TABLES:
         available = {
             column['name']
             for column in inspector.get_columns(table.name)
         }
-        expected = {column.name for column in table.columns}
+        expected = {
+            column.name for column in table.columns
+            if not _is_pending_additive(column)
+        }
         absent = sorted(expected - available)
         if absent:
             missing[table.name] = absent
@@ -54,7 +77,7 @@ def _validate_tracking_columns(connection):
 
 
 def ensure_tracking_storage_schema():
-    """Create missing tracking tables once per process, without altering data."""
+    """Validate migration-owned tracking tables once per process/engine."""
     global _ready_engine_id
 
     engine = db.engine
@@ -66,29 +89,15 @@ def ensure_tracking_storage_schema():
         if _ready_engine_id == engine_id:
             return
 
-        created_tables = []
         try:
-            with engine.begin() as connection:
-                if connection.dialect.name == 'postgresql':
-                    connection.execute(
-                        text('SELECT pg_advisory_xact_lock(:lock_id)'),
-                        {'lock_id': POSTGRES_ADVISORY_LOCK_ID},
-                    )
-
-                existing_tables = set(inspect(connection).get_table_names())
-                for table in TRACKING_TABLES:
-                    if table.name in existing_tables:
-                        continue
-                    table.create(bind=connection, checkfirst=True)
-                    created_tables.append(table.name)
-
+            with engine.connect() as connection:
                 _validate_tracking_columns(connection)
         except TrackingSchemaError:
             current_app.logger.exception('tracking_schema_validation_failed')
             raise
         except Exception as error:
             current_app.logger.exception(
-                'tracking_schema_repair_failed exception_type=%s',
+                'tracking_schema_inspection_failed exception_type=%s',
                 type(error).__name__,
             )
             raise TrackingSchemaError(
@@ -96,11 +105,6 @@ def ensure_tracking_storage_schema():
             ) from error
 
         _ready_engine_id = engine_id
-        if created_tables:
-            current_app.logger.warning(
-                'tracking_schema_repaired created_tables=%s',
-                ','.join(created_tables),
-            )
 
 
 def reset_tracking_schema_state():

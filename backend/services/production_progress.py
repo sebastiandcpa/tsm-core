@@ -2,8 +2,9 @@
 
 La fuente primaria es ``avance_elemento_proceso``. Para cada componente se
 calcula la suma de ``ratio_del_proceso * peso_del_proceso`` y se divide entre
-la suma de los pesos aplicables, excluyendo Liberación (``lib``, fuera de V1)
-y Despacho (``des``). El
+la suma de los pesos físicos aplicables. Despacho (``des``) queda fuera porque
+su catálogo lo marca como no físico; Liberación (``lib``) solo participa
+cuando la OT posee una ruta manual que le asignó un peso explícito. El
 ratio es ``cantidad_completada / cantidad`` limitado al intervalo ``[0, 1]``.
 
 El peso de un proceso se toma primero de ``ruta_procesos.peso``. Cuando ese
@@ -25,6 +26,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Iterable
+from decimal import Decimal, InvalidOperation
 from typing import Any, TypedDict
 
 from services.production_metrics import component_progress, process_settings
@@ -47,20 +49,30 @@ def _finite_float(value: Any) -> float | None:
     return number if math.isfinite(number) else None
 
 
+def _finite_decimal(value: Any) -> Decimal | None:
+    try:
+        number = Decimal(str(value))
+    except (InvalidOperation, TypeError, ValueError):
+        return None
+    return number if number.is_finite() else None
+
+
 def _process_code(process: Any) -> str:
     return str(getattr(process, 'codigo', '') or '').strip().casefold()
 
 
-def _process_weight(process: Any) -> float:
-    value = _finite_float(getattr(process, 'peso_default', None))
-    return max(value or 0.0, 0.0)
+def _process_weight(process: Any) -> Decimal:
+    value = _finite_decimal(getattr(process, 'peso_default', None))
+    return max(value or Decimal('0'), Decimal('0'))
 
 
-def _route_process_weights(component: Any) -> dict[str, float]:
+def _route_process_weights(component: Any) -> dict[str, Decimal]:
     route = getattr(component, 'ruta', None)
-    weights: dict[str, float] = {}
+    weights: dict[str, Decimal] = {}
     for step in getattr(route, 'procesos', None) or ():
         process = getattr(step, 'proceso', None)
+        if not bool(getattr(process, 'cuenta_avance_fisico', True)):
+            continue
         code = _process_code(process)
         if not code:
             continue
@@ -68,9 +80,9 @@ def _route_process_weights(component: Any) -> dict[str, float]:
         value = (
             _process_weight(process)
             if configured is None
-            else (_finite_float(configured) or 0.0)
+            else (_finite_decimal(configured) or Decimal('0'))
         )
-        weights[code] = max(value, 0.0)
+        weights[code] = max(value, Decimal('0'))
     return weights
 
 
@@ -95,7 +107,7 @@ def _v5_route_cache():
         return None
     cache = getattr(g, _V5_CACHE_KEY, None)
     if cache is None:
-        cache = {'versions': None, 'by_component': None}
+        cache = {'versions': None, 'by_component': None, 'manual': None}
         setattr(g, _V5_CACHE_KEY, cache)
     return cache
 
@@ -142,7 +154,7 @@ def _load_v5_version_weights(version_ids):
         .order_by(RutaVersionProceso.ruta_version_id, RutaVersionProceso.orden)
         .all()
     )
-    by_version: dict[Any, dict[str, float]] = {
+    by_version: dict[Any, dict[str, Decimal]] = {
         version_id: {} for version_id in version_ids
     }
     for step in steps:
@@ -150,7 +162,37 @@ def _load_v5_version_weights(version_ids):
     return by_version
 
 
-def _step_weight(step) -> dict[str, float]:
+def _load_v5_manual_versions(version_ids):
+    """Return the subset of ``version_ids`` whose route is owned by one OT.
+
+    Ownership lives in ``rutas_produccion.ot_id`` (migration 20260907_0028).
+    It is read in a single statement for every version already in the request
+    cache, so no per-component route lookup is introduced.
+    """
+    from sqlalchemy import select
+
+    from db_config import db
+    from models.produccion import RutaProduccionOT, RutaVersion
+    from utils.schema_capabilities import get_schema_capabilities
+
+    if not version_ids:
+        return set()
+    if not getattr(
+        get_schema_capabilities(), 'supports_manual_ot_routes', False
+    ):
+        return set()
+    rows = db.session.execute(
+        select(RutaVersion.id)
+        .join(RutaProduccionOT, RutaProduccionOT.id == RutaVersion.ruta_id)
+        .where(
+            RutaVersion.id.in_(version_ids),
+            RutaProduccionOT.ot_id.is_not(None),
+        )
+    ).scalars().all()
+    return set(rows)
+
+
+def _step_weight(step) -> dict[str, Decimal]:
     """Return ``{code: weight}`` for one route-version step, or ``{}``."""
     process = step.proceso
     if not bool(getattr(process, 'cuenta_avance_fisico', True)):
@@ -162,17 +204,23 @@ def _step_weight(step) -> dict[str, float]:
     value = (
         _process_weight(process)
         if configured is None
-        else (_finite_float(configured) or 0.0)
+        else (_finite_decimal(configured) or Decimal('0'))
     )
-    return {code: max(value, 0.0)}
+    return {code: max(value, Decimal('0'))}
 
 
-def _v5_route_process_weights(component: Any) -> dict[str, float] | None:
+def _v5_route_process_weights(
+    component: Any,
+) -> tuple[dict[str, Decimal], bool] | None:
     """Return frozen V5 route weights when the active schema supports them.
 
     Imports stay local so the calculation helpers remain usable with plain
     test objects and without an application context.  ``None`` means that the
     compatibility path must keep using mutable V4 route configuration.
+
+    The boolean says whether the frozen version belongs to a route owned by
+    the OT: the only configuration in which an operator declared the quality
+    weight explicitly.
     """
     component_id = getattr(component, 'id', None)
     if component_id is None:
@@ -199,8 +247,13 @@ def _v5_route_process_weights(component: Any) -> dict[str, float] | None:
                 cache['versions'] = _load_v5_version_weights(
                     sorted(set(cache['by_component'].values()))
                 )
+            if cache['manual'] is None:
+                cache['manual'] = _load_v5_manual_versions(
+                    sorted(set(cache['by_component'].values()))
+                )
+            manual = version_id in cache['manual']
             weights = cache['versions'].get(version_id)
-            return dict(weights) if weights is not None else {}
+            return (dict(weights) if weights is not None else {}), manual
 
         component_v5 = db.session.get(ComponenteOTV5, component_id)
         if component_v5 is None or component_v5.ruta_version_id is None:
@@ -211,10 +264,11 @@ def _v5_route_process_weights(component: Any) -> dict[str, float] | None:
             .order_by(RutaVersionProceso.orden)
             .all()
         )
+        manual = bool(_load_v5_manual_versions([component_v5.ruta_version_id]))
     except (ImportError, RuntimeError):
         return None
 
-    weights: dict[str, float] = {}
+    weights: dict[str, Decimal] = {}
     for step in steps:
         process = step.proceso
         if not bool(getattr(process, 'cuenta_avance_fisico', True)):
@@ -226,18 +280,18 @@ def _v5_route_process_weights(component: Any) -> dict[str, float] | None:
         value = (
             _process_weight(process)
             if configured is None
-            else (_finite_float(configured) or 0.0)
+            else (_finite_decimal(configured) or Decimal('0'))
         )
-        weights[code] = max(value, 0.0)
-    return weights
+        weights[code] = max(value, Decimal('0'))
+    return weights, manual
 
 
-def _completed_ratio(value: Any, quantity: Any) -> float:
-    completed = _finite_float(value)
-    total = _finite_float(quantity)
+def _completed_ratio(value: Any, quantity: Any) -> Decimal:
+    completed = _finite_decimal(value)
+    total = _finite_decimal(quantity)
     if completed is None or total is None or total <= 0:
-        return 0.0
-    return max(0.0, min(completed / total, 1.0))
+        return Decimal('0')
+    return max(Decimal('0'), min(completed / total, Decimal('1')))
 
 
 def _component_work_order(component: Any, work_order: Any | None) -> Any | None:
@@ -276,8 +330,10 @@ def component_production_progress(
     """Return one component's production progress as a percentage.
 
     Applicable normalized rows have absolute priority. Their ratios are
-    weighted by the selected route and then by each process default. ``lib``
-    and ``des`` are excluded in V1. Missing quantities contribute zero while their
+    weighted by the selected route and then by each process default. Only
+    processes marked as physical participate; ``des`` is always excluded and
+    ``lib`` only counts inside a manual route owned by the OT. Missing
+    quantities contribute zero while their
     positive process weight remains in the denominator.
 
     Only when there is no applicable normalized row does the function call
@@ -295,14 +351,19 @@ def component_production_progress(
         weights, active_processes = process_settings(legacy_work_order)
         return component_progress(component, weights, active_processes)
 
-    v5_route_weights = _v5_route_process_weights(component)
+    v5_route = _v5_route_process_weights(component)
+    v5_route_weights = None if v5_route is None else v5_route[0]
+    # Liberación is a quality gate, not fabrication work, so it stays out of
+    # the denominator on legacy and seeded routes. It only participates when
+    # the OT owns a manual route whose operator gave it an explicit weight.
+    manual_route = bool(v5_route is not None and v5_route[1])
     route_weights = (
         v5_route_weights
         if v5_route_weights is not None
         else _route_process_weights(component)
     )
-    weighted_progress = 0.0
-    available_weight = 0.0
+    weighted_progress = Decimal('0')
+    available_weight = Decimal('0')
     for row in applicable_rows:
         process = getattr(row, 'proceso', None)
         code = _process_code(process)
@@ -310,10 +371,10 @@ def component_production_progress(
             continue
         if v5_route_weights is not None and code not in v5_route_weights:
             continue
-        if code in {'lib', 'des'}:
+        if code == 'des' or (code == 'lib' and not manual_route):
             continue
         weight = route_weights.get(code, _process_weight(process))
-        if weight <= 0:
+        if weight <= Decimal('0'):
             continue
         available_weight += weight
         weighted_progress += weight * _completed_ratio(
@@ -321,9 +382,9 @@ def component_production_progress(
             getattr(component, 'cantidad', None),
         )
 
-    if available_weight <= 0:
+    if available_weight <= Decimal('0'):
         return 0.0
-    return weighted_progress / available_weight * 100.0
+    return float(weighted_progress / available_weight * Decimal('100'))
 
 
 def production_progress_summary(

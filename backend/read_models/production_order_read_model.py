@@ -5,18 +5,23 @@ from __future__ import annotations
 from collections import OrderedDict
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import joinedload, selectinload
 
 from db_config import db
 from models.catalogo_ot import CatalogoOT
 from models.produccion import (
     AvanceElementoProceso,
+    AvanceElementoProcesoV5,
     ComponenteOT,
     PackingList,
+    ProcesoProduccionV5,
     RutaProceso,
     RutaProduccion,
+    RutaVersion,
+    RutaVersionProceso,
 )
+from services.manual_ot_route_service import ManualOTRouteService
 from services.production_metrics import PROCESS_DEFINITIONS, process_settings
 from services.production_progress import (
     component_production_progress,
@@ -24,6 +29,7 @@ from services.production_progress import (
     production_progress_summary,
     production_progress_summary_from_components,
 )
+from utils.schema_capabilities import get_schema_capabilities
 
 
 PROCESS_BY_CODE = {
@@ -46,7 +52,21 @@ def _percent(completed, quantity):
     return round(max(0.0, min(float(completed) / float(quantity), 1.0)) * 100, 1)
 
 
-def _component_processes(component, work_order):
+def _legacy_route_weights(component):
+    return {
+        step.proceso_id: _number(step.peso)
+        for step in (component.ruta.procesos if component.ruta else ())
+    }
+
+
+def _component_processes(
+    component, work_order, configured_steps=None, progress_metadata=None,
+):
+    configured = {
+        step['process_id']: step for step in (configured_steps or ())
+    }
+    legacy_weights = _legacy_route_weights(component)
+    metadata = progress_metadata or {}
     normalized = sorted(
         (
             row for row in (component.avances_proceso or ())
@@ -58,9 +78,16 @@ def _component_processes(component, work_order):
         return [
             {
                 'progress_id': row.id,
+                'process_id': row.proceso_id,
                 'code': str(row.proceso.codigo).lower(),
                 'name': row.proceso.nombre,
                 'order': row.orden,
+                'weight': (
+                    configured[row.proceso_id]['weight']
+                    if row.proceso_id in configured
+                    else legacy_weights.get(row.proceso_id)
+                ),
+                'state': metadata.get(row.id, {}).get('state', 'PENDIENTE'),
                 'completed_quantity': row.cantidad_completada,
                 'progress': _percent(row.cantidad_completada, component.cantidad),
                 'dates': {
@@ -74,26 +101,35 @@ def _component_processes(component, work_order):
     route_steps = component.ruta.procesos if component.ruta else ()
     if route_steps:
         process_codes = [
-            (str(step.proceso.codigo).lower(), step.proceso.nombre, step.orden)
+            (
+                str(step.proceso.codigo).lower(),
+                step.proceso.nombre,
+                step.orden,
+                _number(step.peso),
+                step.proceso_id,
+            )
             for step in route_steps
         ]
     else:
         _weights, active = process_settings(work_order)
         process_codes = [
-            (code, values['name'], index)
+            (code, values['name'], index, None, None)
             for index, (code, values) in enumerate(PROCESS_BY_CODE.items())
             if active.get(code, False)
         ]
 
     processes = []
-    for code, name, order in process_codes:
+    for code, name, order, weight, process_id in process_codes:
         field = PROCESS_BY_CODE.get(code, {}).get('field')
         completed = getattr(component, field, None) if field else None
         processes.append({
             'progress_id': None,
+            'process_id': process_id,
             'code': code,
             'name': name,
             'order': order,
+            'weight': weight,
+            'state': 'PENDIENTE',
             'completed_quantity': completed,
             'progress': _percent(completed, component.cantidad),
             'dates': {'start': None, 'end': None},
@@ -101,8 +137,12 @@ def _component_processes(component, work_order):
     return processes
 
 
-def _component_payload(component, work_order):
-    processes = _component_processes(component, work_order)
+def _component_payload(
+    component, work_order, configured_steps=None, progress_metadata=None,
+):
+    processes = _component_processes(
+        component, work_order, configured_steps, progress_metadata
+    )
     return {
         'id': component.id,
         'code': component.marca,
@@ -151,11 +191,126 @@ def _route_payload(rows):
         routes[route['id']] = {
             **route,
             'processes': [
-                {'code': process['code'], 'name': process['name']}
+                {
+                    'process_id': process.get('process_id'),
+                    'code': process['code'],
+                    'name': process['name'],
+                    'order': process['order'],
+                    'weight': process.get('weight'),
+                }
                 for process in row['processes']
             ],
         }
     return list(routes.values())
+
+
+def _step_payload(step):
+    return {
+        'id': step.id,
+        'process_id': step.proceso_id,
+        'code': str(step.proceso.codigo).lower(),
+        'name': step.proceso.nombre,
+        'order': step.orden,
+        'weight': _number(step.peso),
+    }
+
+
+def _version_payload(version):
+    if version is None:
+        return None
+    steps = [_step_payload(step) for step in sorted(version.pasos, key=lambda row: row.orden)]
+    return {
+        'id': version.id,
+        'number': version.numero_version,
+        'state': version.estado,
+        'total_weight': round(sum(step['weight'] or 0 for step in steps), 2),
+        'steps': steps,
+    }
+
+
+def _manual_route_configuration(
+    order_id, legacy_routes, legacy_executable, route, versions,
+    manual_supported,
+):
+    active = next(
+        (version for version in versions if version.estado == 'PUBLICADA' and version.es_actual),
+        None,
+    )
+    draft = next((version for version in versions if version.estado == 'BORRADOR'), None)
+    active_payload = _version_payload(active)
+    draft_payload = _version_payload(draft)
+    locked, lock_reason = ManualOTRouteService.lock_state(order_id)
+    catalog = (
+        ProcesoProduccionV5.query
+        .filter(
+            ProcesoProduccionV5.activo.is_(True),
+            ProcesoProduccionV5.cuenta_avance_fisico.is_(True),
+        )
+        .order_by(ProcesoProduccionV5.orden, ProcesoProduccionV5.id)
+        .all()
+        if manual_supported else []
+    )
+    if not manual_supported:
+        locked = True
+        lock_reason = 'La edición manual de rutas requiere la migración 20260907_0028.'
+
+    if route is not None:
+        display = active_payload or draft_payload
+        state = 'ACTIVE' if active_payload else 'DRAFT'
+        return {
+            'mode': 'MANUAL',
+            'schema_ready': manual_supported,
+            'state': state,
+            'route_id': route.id,
+            'code': route.codigo,
+            'name': route.nombre,
+            'steps': display['steps'] if display else [],
+            'total_weight': display['total_weight'] if display else 0,
+            'active_version': active_payload,
+            'draft_version': draft_payload,
+            'active_route_code': route.codigo if active_payload else None,
+            'executable': active_payload is not None,
+            'locked': locked,
+            'lock_reason': lock_reason,
+            'catalog': [
+                {
+                    'id': process.id,
+                    'code': str(process.codigo).lower(),
+                    'name': process.nombre,
+                }
+                for process in catalog
+            ],
+        }
+
+    legacy_steps = legacy_routes[0]['processes'] if len(legacy_routes) == 1 else []
+    return {
+        'mode': 'LEGACY' if legacy_routes else 'UNCONFIGURED',
+        'schema_ready': manual_supported,
+        'state': 'LEGACY' if legacy_routes else 'UNCONFIGURED',
+        'route_id': None,
+        'code': legacy_routes[0]['code'] if len(legacy_routes) == 1 else None,
+        'name': (
+            legacy_routes[0]['name']
+            if len(legacy_routes) == 1
+            else ('Configuración heredada múltiple' if legacy_routes else 'Sin ruta configurada')
+        ),
+        'steps': legacy_steps,
+        'total_weight': round(sum(step.get('weight') or 0 for step in legacy_steps), 2),
+        'active_version': None,
+        'draft_version': None,
+        'active_route_code': legacy_routes[0]['code'] if len(legacy_routes) == 1 else None,
+        'executable': legacy_executable,
+        'locked': locked,
+        'lock_reason': lock_reason,
+        'catalog': [
+            {
+                'id': process.id,
+                'code': str(process.codigo).lower(),
+                'name': process.nombre,
+            }
+            for process in catalog
+        ],
+    }
 
 
 def get_production_order_workspace(order_id: int, packing_list_id: int | None = None):
@@ -188,17 +343,85 @@ def get_production_order_workspace(order_id: int, packing_list_id: int | None = 
     elif packing_lists:
         selected = packing_lists[0]
 
+    all_components = [
+        component for packing_list in packing_lists for component in packing_list.componentes
+    ]
+    # The active owned version is loaded once and reused for every selected
+    # row; no per-component route lookup is introduced.
+    schema = get_schema_capabilities()
+    manual_supported = bool(
+        getattr(schema, 'supports_manual_ot_routes', False)
+    )
+    route = (
+        ManualOTRouteService.owned_route(order_id)
+        if manual_supported else None
+    )
+    versions = []
+    if route is not None:
+        versions = db.session.execute(
+            select(RutaVersion)
+            .where(RutaVersion.ruta_id == route.id)
+            .options(
+                selectinload(RutaVersion.pasos)
+                .joinedload(RutaVersionProceso.proceso)
+            )
+            .order_by(RutaVersion.numero_version.desc())
+        ).scalars().unique().all()
+    active_version = next(
+        (version for version in versions if version.estado == 'PUBLICADA' and version.es_actual),
+        None,
+    )
+    configured_steps = (
+        [_step_payload(step) for step in active_version.pasos]
+        if active_version is not None else None
+    )
     fabrication = [
         component
         for component in (selected.componentes if selected else ())
         if str(component.categoria or 'FABRICACION').strip().upper() == 'FABRICACION'
     ]
-    rows = [_component_payload(component, work_order) for component in fabrication]
+    progress_metadata = {
+        row.id: {
+            'state': row.estado,
+            'route_step_id': row.ruta_version_proceso_id,
+        }
+        for row in (
+            AvanceElementoProcesoV5.query
+            .join(
+                ComponenteOT,
+                ComponenteOT.id == AvanceElementoProcesoV5.componente_id,
+            )
+            .filter(
+                ComponenteOT.pl_id == selected.id,
+                func.upper(func.coalesce(
+                    ComponenteOT.categoria, 'FABRICACION'
+                )) == 'FABRICACION',
+            )
+            .all()
+            if selected is not None and schema.supports_v5_production_execution else []
+        )
+    }
+    rows = [
+        _component_payload(
+            component, work_order, configured_steps, progress_metadata
+        )
+        for component in fabrication
+    ]
     overall = production_progress_summary(work_order, packing_lists)
     selected_summary = production_progress_summary_from_components(work_order, fabrication)
-    all_components = [
-        component for packing_list in packing_lists for component in packing_list.componentes
-    ]
+    routes = _route_payload(rows)
+    route_configuration = _manual_route_configuration(
+        order_id,
+        routes,
+        any(
+            process.get('progress_id') is not None
+            for row in rows
+            for process in row['processes']
+        ),
+        route,
+        versions,
+        manual_supported,
+    )
 
     return {
         'order': {
@@ -250,7 +473,8 @@ def get_production_order_workspace(order_id: int, packing_list_id: int | None = 
             }
             if selected else None
         ),
-        'routes': _route_payload(rows),
+        'routes': routes,
+        'route_configuration': route_configuration,
         'process_columns': _process_columns(rows),
         'components': rows,
         'legacy_routes': {

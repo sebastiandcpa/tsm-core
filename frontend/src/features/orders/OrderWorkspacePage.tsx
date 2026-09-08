@@ -9,15 +9,24 @@ import { StatusBadge } from '../../shared/ui/StatusBadge'
 import { PhotoReportDialog } from '../reports'
 import {
   getOrderWorkspace,
+  publishTrackingDocuments,
+  publishTrackingPhotos,
   unpublishTrackingDocument,
   unpublishTrackingPhoto,
   uploadAndPublishTrackingDocument,
   uploadAndPublishTrackingPhoto,
 } from './api'
+import { DrivePicker, groupByDay } from './components/DrivePicker'
+import { DocumentPreviewModal } from './components/DocumentPreviewModal'
+import { formatBusinessDateTime } from '../../shared/businessTime'
+import { MediaWave } from './components/MediaWave'
+import { PhotoLightbox } from './components/PhotoLightbox'
 import type {
+  DrivePickerMode,
   OrderWorkspace,
   WorkspaceDocument,
   WorkspacePerson,
+  WorkspacePhoto,
   WorkspaceSectionError,
 } from './types'
 
@@ -83,9 +92,26 @@ function documentName(document: WorkspaceDocument) {
 
 function formatDate(value?: string | null) {
   if (!value) return null
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return value
-  return new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium', timeStyle: 'short' }).format(date)
+  // Operational instants are read against the plant's clock, not the viewer's.
+  return formatBusinessDateTime(value) || value
+}
+
+/** The instant a photograph is filed under, whatever it turned out to mean. */
+function photoDate(photo: WorkspacePhoto) {
+  return photo.effective_date || photo.capture_date || photo.updated_at
+}
+
+/**
+ * "Tomada 17 ago. 2026, 10:29 a. m." or "Subida 8 sep. 2026, 3:26 p. m."
+ *
+ * The card carries a single timestamp, so it has to say which one it is:
+ * without the word, a capture date and a publication date are indistinguishable
+ * and the gallery's ordering looks arbitrary.
+ */
+function photoMoment(photo: WorkspacePhoto) {
+  const moment = formatDate(photoDate(photo))
+  if (!moment) return null
+  return `${photo.date_source === 'capture' ? 'Tomada' : 'Subida'} ${moment}`
 }
 
 function positionName(person: WorkspacePerson) {
@@ -94,6 +120,28 @@ function positionName(person: WorkspacePerson) {
     return person.principal_position.name || person.principal_position.nombre || null
   }
   return person.position_name || person.position || null
+}
+
+function DriveSelectControl({
+  kind,
+  busy,
+  onOpen,
+}: {
+  kind: 'photo' | 'plan' | 'document'
+  busy: boolean
+  onOpen: (trigger: HTMLButtonElement) => void
+}) {
+  // Google Drive stays the file truth: this opens the OT's own Drive folder so
+  // an existing file can be published by reference instead of being uploaded
+  // again. Nothing is requested until the operator asks for it.
+  const label = kind === 'photo'
+    ? 'Seleccionar fotografías de Drive'
+    : kind === 'plan' ? 'Seleccionar plano de Drive' : 'Seleccionar documento de Drive'
+  // The element itself is handed over so the dialog can give focus back to it,
+  // the same way the production execution modal returns focus to its trigger.
+  return <button type="button" className="button button--secondary" disabled={busy} onClick={(event) => onOpen(event.currentTarget)} aria-label={label}>
+    <Icon name="orders" /> Seleccionar de Drive
+  </button>
 }
 
 function UploadControl({
@@ -128,7 +176,9 @@ function UploadControl({
       {selected ? selected.name : 'Ningún archivo seleccionado'}
     </span>
     <button type="button" className="button button--primary" disabled={busy || !selected} onClick={onUpload}>
-      {busy ? 'Subiendo…' : labels.upload}
+      {/* One pending signal only: the animated cascade. A trailing ellipsis
+          beside it read as a second indicator that never moved. */}
+      {busy ? <><MediaWave compact label={`Subiendo ${selected?.name || 'archivo'}`} /> Subiendo</> : labels.upload}
     </button>
   </div>
 }
@@ -166,7 +216,14 @@ export function OrderWorkspacePage() {
   const [planFile, setPlanFile] = useState<File | null>(null)
   const [otherFile, setOtherFile] = useState<File | null>(null)
   const [removeArmed, setRemoveArmed] = useState<string | null>(null)
-  const [photoReportOpen, setPhotoReportOpen] = useState(false)
+  const [photoReportOpen, setPhotoReportOpen] = useState<HTMLElement | null | true>(null)
+  const [drivePicker, setDrivePicker] = useState<{ mode: DrivePickerMode; trigger: HTMLButtonElement | null } | null>(null)
+  // A published photograph whose bytes Drive can no longer serve keeps its
+  // name and its actions behind a neutral placeholder instead of the browser's
+  // broken-image glyph.
+  const [brokenPhotos, setBrokenPhotos] = useState<string[]>([])
+  const [lightbox, setLightbox] = useState<{ photoId: WorkspacePhoto['id']; trigger: HTMLElement | null } | null>(null)
+  const [documentPreview, setDocumentPreview] = useState<{ document: WorkspaceDocument; trigger: HTMLElement | null } | null>(null)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -208,6 +265,32 @@ export function OrderWorkspacePage() {
     }
   }
 
+  async function mutatePhotos(
+    action: string,
+    successMessage: string,
+    operation: () => Promise<{ photos: WorkspacePhoto[] }>,
+  ) {
+    // Publishing and withdrawing both answer with the OT's resulting photo
+    // list, so the page applies it directly. Reloading the whole workspace to
+    // learn something the response already carried is the round trip that made
+    // "Retirar del seguimiento" feel slow.
+    setBusyAction(action)
+    setMutationError(null)
+    setNotice('')
+    setRemoveArmed(null)
+    try {
+      const result = await operation()
+      setData((current) => (current
+        ? { ...current, tracking: { ...current.tracking, photos: result.photos || [] } }
+        : current))
+      setNotice(successMessage)
+    } catch (reason) {
+      setMutationError(asError(reason, 'No se pudo actualizar el seguimiento de la OT.'))
+    } finally {
+      setBusyAction(null)
+    }
+  }
+
   function validateFile(file: File, kind: 'photo' | 'document') {
     const extension = `.${file.name.split('.').pop()?.toLowerCase() || ''}`
     const allowed = kind === 'photo'
@@ -229,9 +312,11 @@ export function OrderWorkspacePage() {
     if (!data || !photoFile) return
     const validationError = validateFile(photoFile, 'photo')
     if (validationError) { setMutationError(validationError); return }
-    void mutate('photo-upload', 'Fotografía publicada y seguimiento actualizado.', async () => {
-      await uploadAndPublishTrackingPhoto(numericOrderId, photoFile, data.tracking.photos)
+    const photos = data.tracking.photos
+    void mutatePhotos('photo-upload', 'Fotografía publicada y seguimiento actualizado.', async () => {
+      const result = await uploadAndPublishTrackingPhoto(numericOrderId, photoFile, photos)
       setPhotoFile(null)
+      return result
     })
   }
 
@@ -241,9 +326,38 @@ export function OrderWorkspacePage() {
     const validationError = validateFile(file, 'document')
     if (validationError) { setMutationError(validationError); return }
     void mutate(`${category}-upload`, `${category === 'planos' ? 'Plano' : 'Documento'} publicado y seguimiento actualizado.`, async () => {
-      await uploadAndPublishTrackingDocument(numericOrderId, category, file)
+      await uploadAndPublishTrackingDocument(
+        numericOrderId,
+        category,
+        file,
+        Boolean(data?.capabilities.tracking_documents_v2),
+      )
       if (category === 'planos') setPlanFile(null)
       else setOtherFile(null)
+    })
+  }
+
+  function publishFromDrive(mode: DrivePickerMode, driveFileIds: string[]) {
+    if (driveFileIds.length === 0) return
+    if (mode === 'photos') {
+      void mutatePhotos('photos-drive', 'Fotografías publicadas desde Google Drive.', async () => {
+        const result = await publishTrackingPhotos(numericOrderId, driveFileIds)
+        setBrokenPhotos([])
+        setDrivePicker(null)
+        return result
+      })
+      return
+    }
+    const category: DocumentCategory = mode === 'drawings' ? 'planos' : 'otros'
+    const noun = category === 'planos' ? 'Planos' : 'Documentos'
+    void mutate(`${category}-drive`, `${noun} publicados desde Google Drive.`, async () => {
+      await publishTrackingDocuments(
+        numericOrderId,
+        category,
+        driveFileIds,
+        Boolean(data?.capabilities.tracking_documents_v2),
+      )
+      setDrivePicker(null)
     })
   }
 
@@ -261,6 +375,11 @@ export function OrderWorkspacePage() {
   const { order, tracking, capabilities } = workspace
   const plans = documentRows(workspace.documents.planos)
   const otherDocuments = documentRows(workspace.documents.otros)
+  const publishedDriveIds: Record<DrivePickerMode, string[]> = {
+    photos: tracking.photos.map((photo) => photo.drive_file_id).filter((id): id is string => Boolean(id)),
+    drawings: plans.map((document) => document.drive_file_id).filter((id): id is string => Boolean(id)),
+    documents: otherDocuments.map((document) => document.drive_file_id).filter((id): id is string => Boolean(id)),
+  }
   const personnelError = sectionError(workspace, 'personnel')
   const personnelPositionError = namedSectionError(workspace, 'personnel_positions')
   const photosError = sectionError(workspace, 'photos')
@@ -318,33 +437,81 @@ export function OrderWorkspacePage() {
     </SectionBoundary>
   }
 
+  function photoCard(photo: WorkspacePhoto) {
+    const imageFailed = brokenPhotos.includes(String(photo.id))
+    const pending = busyAction === `photo-${photo.id}`
+    return <article className={`workspace-photo-card ${pending ? 'is-pending' : ''}`} key={photo.id} aria-busy={pending || undefined}>
+      {/* Opens inside TSM Core. A card shows the Drive-rendered preview; the
+          original is only fetched once the operator asks to see it. */}
+      <button
+        type="button"
+        className="workspace-photo-card__open"
+        onClick={(event) => setLightbox({ photoId: photo.id, trigger: event.currentTarget })}
+        aria-label={`Ver ${photo.name}`}
+      >
+        {imageFailed
+          ? <span className="workspace-photo-card__placeholder" data-testid={`workspace-photo-placeholder-${photo.id}`}>
+              <Icon name="box" /><small>Vista previa no disponible</small>
+            </span>
+          : <img
+              src={photo.thumbnail_url || photo.image_url}
+              alt={photo.name}
+              loading="lazy"
+              decoding="async"
+              onError={() => setBrokenPhotos((previous) => (
+                previous.includes(String(photo.id)) ? previous : [...previous, String(photo.id)]
+              ))}
+            />}
+        <strong>{photo.name}</strong>
+      </button>
+      {(photo.process || photo.context || photo.description) && <small>{photo.process || photo.context || photo.description}</small>}
+      {/* One timestamp, and a word saying what it is: a Timestamp-app
+          filename gives the moment of capture, anything else only reports
+          when the operator published it. */}
+      {(photoMoment(photo) || photo.uploaded_by) && <small>{photo.uploaded_by || 'Usuario no informado'}{photoMoment(photo) ? ` · ${photoMoment(photo)}` : ''}</small>}
+      {canManageTracking && photo.drive_file_id && <button type="button" className="workspace-remove" disabled={Boolean(busyAction)} onClick={() => {
+        const key = `photo-${photo.id}`
+        if (removeArmed !== key) { setRemoveArmed(key); return }
+        void mutatePhotos(key, 'Fotografía retirada del seguimiento.', () => unpublishTrackingPhoto(numericOrderId, photo.id, tracking.photos))
+      }}>{pending
+          ? <><MediaWave compact label={`Retirando ${photo.name}`} /> Retirando</>
+          : removeArmed === `photo-${photo.id}` ? 'Confirmar retiro' : 'Retirar del seguimiento'}</button>}
+    </article>
+  }
+
   function renderPhotos() {
+    // Photographs are the only tab with a chronological reading: they are
+    // grouped by the Peru day they belong to, newest first. The server decides
+    // what that day is — the instant in a Timestamp-app filename when there is
+    // one, the publication date otherwise — so publishing an August photograph
+    // in September does not move it to September.
+    const photoDays = groupByDay(tracking.photos, photoDate)
     return <SectionBoundary error={photosError} refreshing={refreshing} retry={retrySection}>
       <div className="workspace-section-stack">
         {(capabilities.generate_photo_report || canManageTracking) && <div className="workspace-section-toolbar">
-          {capabilities.generate_photo_report && <button type="button" className="button button--secondary" onClick={() => setPhotoReportOpen(true)}>
+          {capabilities.generate_photo_report && <button type="button" className="button button--secondary" onClick={(event) => setPhotoReportOpen(event.currentTarget)}>
             <Icon name="reports" /> Reporte fotográfico
           </button>}
-          {canManageTracking && <UploadControl kind="photo" selected={photoFile} busy={busyAction === 'photo-upload'} onSelect={(file) => { setPhotoFile(file); setMutationError(null); setNotice('') }} onUpload={uploadPhoto} />}
+          {canManageTracking && <div className="workspace-source-actions">
+            <DriveSelectControl kind="photo" busy={Boolean(busyAction)} onOpen={(trigger) => { setDrivePicker({ mode: 'photos', trigger }); setMutationError(null); setNotice('') }} />
+            <UploadControl kind="photo" selected={photoFile} busy={busyAction === 'photo-upload'} onSelect={(file) => { setPhotoFile(file); setMutationError(null); setNotice('') }} onUpload={uploadPhoto} />
+          </div>}
         </div>}
         {mutationError && <ApiErrorNotice error={mutationError} />}
         {notice && <p className="workspace-success" role="status"><Icon name="success" /> {notice}</p>}
         {tracking.photos.length === 0 ? (
           <EmptyState title="Sin fotografías publicadas" message="Esta OT todavía no tiene evidencia fotográfica publicada." />
-        ) : <div className="workspace-photo-grid">
-          {tracking.photos.map((photo) => <article className="workspace-photo-card" key={photo.id}>
-            <a href={photo.image_url} target="_blank" rel="noreferrer">
-              <img src={photo.image_url} alt={photo.name} loading="lazy" />
-              <strong>{photo.name}</strong>
-            </a>
-            {(photo.process || photo.context || photo.description) && <small>{photo.process || photo.context || photo.description}</small>}
-            {(photo.updated_at || photo.uploaded_by) && <small>{photo.uploaded_by || 'Usuario no informado'}{photo.updated_at ? ` · ${formatDate(photo.updated_at)}` : ''}</small>}
-            {canManageTracking && photo.drive_file_id && <button type="button" className="workspace-remove" disabled={Boolean(busyAction)} onClick={() => {
-              const key = `photo-${photo.id}`
-              if (removeArmed !== key) { setRemoveArmed(key); return }
-              void mutate(key, 'Fotografía retirada del seguimiento.', () => unpublishTrackingPhoto(numericOrderId, photo.id, tracking.photos))
-            }}>{removeArmed === `photo-${photo.id}` ? 'Confirmar retiro' : 'Retirar del seguimiento'}</button>}
-          </article>)}
+        ) : <div className="workspace-photo-days">
+          {photoDays.map((day) => {
+            const dayId = `photo-day-${day.key}`
+            return <section key={day.key} className="workspace-photo-day" aria-labelledby={dayId}>
+              <header className={`workspace-photo-day__header ${day.dated ? '' : 'is-undated'}`}>
+                <h3 className="workspace-photo-day__label" id={dayId}>{day.label}</h3>
+                <span className="workspace-photo-day__count">{day.items.length}</span>
+              </header>
+              <div className="workspace-photo-grid">{day.items.map(photoCard)}</div>
+            </section>
+          })}
         </div>}
       </div>
     </SectionBoundary>
@@ -358,11 +525,16 @@ export function OrderWorkspacePage() {
     return <SectionBoundary error={errorForSection} refreshing={refreshing} retry={retrySection}>
       <div className="workspace-section-stack">
         {canManageTracking && <div className="workspace-section-toolbar">
-          <UploadControl kind={isPlans ? 'plan' : 'document'} selected={currentFile} busy={busyAction === `${category}-upload`} onSelect={(file) => {
-            if (isPlans) setPlanFile(file)
-            else setOtherFile(file)
-            setMutationError(null); setNotice('')
-          }} onUpload={() => uploadDocument(category)} />
+          <div className="workspace-source-actions">
+            <DriveSelectControl kind={isPlans ? 'plan' : 'document'} busy={Boolean(busyAction)} onOpen={(trigger) => {
+              setDrivePicker({ mode: isPlans ? 'drawings' : 'documents', trigger }); setMutationError(null); setNotice('')
+            }} />
+            <UploadControl kind={isPlans ? 'plan' : 'document'} selected={currentFile} busy={busyAction === `${category}-upload`} onSelect={(file) => {
+              if (isPlans) setPlanFile(file)
+              else setOtherFile(file)
+              setMutationError(null); setNotice('')
+            }} onUpload={() => uploadDocument(category)} />
+          </div>
         </div>}
         {mutationError && <ApiErrorNotice error={mutationError} />}
         {notice && <p className="workspace-success" role="status"><Icon name="success" /> {notice}</p>}
@@ -372,7 +544,6 @@ export function OrderWorkspacePage() {
           {rows.map((document) => {
             const name = documentName(document)
             const updatedAt = formatDate(document.updated_at || document.fecha_actualizacion)
-            const previewUrl = document.preview_url || (document.previewable ? `/api/seguimiento/documentos/${document.id}/contenido` : null)
             const downloadUrl = document.download_url || `/api/seguimiento/documentos/${document.id}/descargar`
             return <article className="workspace-row workspace-document" key={document.id}>
               <Icon name="document" />
@@ -382,12 +553,14 @@ export function OrderWorkspacePage() {
                 {(updatedAt || document.uploaded_by || document.folder_name) && <small>{document.uploaded_by || document.folder_name || 'Usuario no informado'}{updatedAt ? ` · ${updatedAt}` : ''}</small>}
               </div>
               <div className="workspace-document__actions">
-                {previewUrl && <a className="button button--secondary" href={previewUrl} target="_blank" rel="noreferrer"><Icon name="view" /> Abrir</a>}
+                <button type="button" className="button button--secondary" onClick={(event) => {
+                  setDocumentPreview({ document, trigger: event.currentTarget })
+                }}><Icon name="view" /> Ver</button>
                 <a className="button button--secondary" href={downloadUrl}><Icon name="download" /> Descargar</a>
                 {canManageTracking && <button type="button" className="workspace-remove" disabled={Boolean(busyAction)} onClick={() => {
                   const key = `document-${category}-${document.id}`
                   if (removeArmed !== key) { setRemoveArmed(key); return }
-                  void mutate(key, `${isPlans ? 'Plano' : 'Documento'} retirado del seguimiento.`, () => unpublishTrackingDocument(numericOrderId, category))
+                  void mutate(key, `${isPlans ? 'Plano' : 'Documento'} retirado del seguimiento.`, () => unpublishTrackingDocument(numericOrderId, category, document.id))
                 }}>{removeArmed === `document-${category}-${document.id}` ? 'Confirmar retiro' : 'Retirar'}</button>}
               </div>
             </article>
@@ -422,9 +595,16 @@ export function OrderWorkspacePage() {
   }
 
   return <article className="page-stack order-workspace-page" aria-labelledby="order-title">
-    <header className="object-header">
-      <div className="object-header__nav"><Link className="back-link" to="/orders"><Icon name="back" /> Volver al catálogo</Link><StatusBadge status={order.status || 'Sin estado'} /></div>
+    {/* The catalogue link used to own a full row above the title, which cost a
+        row of height and put navigation where the OT's identity should be. It
+        is a secondary action, so it sits with the other header actions on the
+        right and the title starts at the top of the page. */}
+    <header className="object-header object-header--workspace">
       <div className="object-header__title"><h1 id="order-title">{order.number}</h1><p>{order.client || 'Sin cliente'} · {order.description || 'Sin descripción registrada'}</p></div>
+      <div className="object-header__aside">
+        <Link className="back-link" to="/orders"><Icon name="back" /> Volver al catálogo</Link>
+        <StatusBadge status={order.status || 'Sin estado'} />
+      </div>
       <div className="page-header__actions">
         <button type="button" className="button button--secondary" onClick={() => { setTab('activity'); setMutationError(null); setNotice('') }}><Icon name="activity" /> Actividad</button>
         {capabilities.edit_ot && <Link className="button button--secondary" to={`/orders/${order.id}/edit`}><Icon name="edit" /> Editar OT</Link>}
@@ -433,7 +613,9 @@ export function OrderWorkspacePage() {
     </header>
 
     <section className="summary-strip" aria-label="Indicadores de OT">
-      <div className="summary-cell summary-cell--primary"><span>Avance general</span><strong>{tracking.overall_progress.toFixed(1)}%</strong><ProgressBar value={tracking.overall_progress} label="Avance general" /></div>
+      {/* The bar carries its own label and value, which repeated the two lines
+          above it verbatim. The cell keeps them; the bar shows only the track. */}
+      <div className="summary-cell summary-cell--primary"><span>Avance general</span><strong>{tracking.overall_progress.toFixed(1)}%</strong><ProgressBar value={tracking.overall_progress} label="Avance general" showLabel={false} /></div>
       <div className="summary-cell"><span>Elementos</span><strong>{tracking.completed_count}<i>/{tracking.component_count}</i></strong><small>Completados / total</small></div>
       <div className="summary-cell"><span>Lotes</span><strong>{lotsError ? '—' : tracking.lot_count}</strong><small>{lotsError ? 'Datos no disponibles' : 'Registrados'}</small></div>
       <div className="summary-cell"><span>Personal</span><strong>{personnelError ? '—' : tracking.personnel.length}</strong><small>{personnelError ? 'Datos no disponibles' : 'Relacionado a la OT'}</small></div>
@@ -445,11 +627,40 @@ export function OrderWorkspacePage() {
       {tracking.processes.length > 0 ? <div className="workspace-process-grid">{tracking.processes.map((process) => <article key={process.key} className="workspace-process"><div><strong>{process.name}</strong><StatusBadge status={process.status} /></div><b>{process.progress.toFixed(1)}%</b><ProgressBar value={process.progress} label={process.name} /></article>)}</div> : <EmptyState title="Sin avance por proceso" message="No hay procesos aplicables o datos de avance para esta OT." />}
     </section>
 
-    <section className="surface">
+    <section className="surface workspace-tracking-surface">
       <div className="object-header__tabs" role="tablist">{TABS.map((entry) => <button type="button" role="tab" aria-selected={tab === entry.id} onClick={() => { setTab(entry.id); setMutationError(null); setNotice(''); setRemoveArmed(null) }} className={`object-tab ${tab === entry.id ? 'is-active' : ''}`} key={entry.id}>{entry.label}</button>)}</div>
       <div className="object-workspace" role="tabpanel">{content()}</div>
     </section>
 
-    {photoReportOpen && capabilities.generate_photo_report && <PhotoReportDialog order={{ id: order.id, number: order.number, client: order.client, description: order.description }} onClose={() => setPhotoReportOpen(false)} />}
+    {photoReportOpen && capabilities.generate_photo_report && <PhotoReportDialog
+      order={{ id: order.id, number: order.number, client: order.client, description: order.description }}
+      returnFocus={photoReportOpen === true ? null : photoReportOpen}
+      onClose={() => setPhotoReportOpen(null)}
+    />}
+
+    {lightbox && <PhotoLightbox
+      photos={tracking.photos}
+      startId={lightbox.photoId}
+      returnFocus={lightbox.trigger}
+      onClose={() => setLightbox(null)}
+    />}
+
+    {documentPreview && <DocumentPreviewModal
+      document={documentPreview.document}
+      returnFocus={documentPreview.trigger}
+      onClose={() => setDocumentPreview(null)}
+    />}
+
+    {drivePicker && canManageTracking && <DrivePicker
+      orderId={numericOrderId}
+      orderNumber={order.number}
+      mode={drivePicker.mode}
+      publishedIds={publishedDriveIds[drivePicker.mode]}
+      busy={Boolean(busyAction && busyAction.endsWith('-drive'))}
+      documentsV2={Boolean(capabilities.tracking_documents_v2)}
+      returnFocus={drivePicker.trigger}
+      onCancel={() => setDrivePicker(null)}
+      onConfirm={(driveFileIds) => publishFromDrive(drivePicker.mode, driveFileIds)}
+    />}
   </article>
 }

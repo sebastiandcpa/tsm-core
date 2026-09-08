@@ -1,13 +1,14 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { readFileSync } from 'node:fs'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { SessionProvider } from '../../shared/session'
 import type { CurrentUser } from '../../shared/types'
-import { uploadAndPublishTrackingPhoto } from './api'
+import { driveCandidatesPath, uploadAndPublishTrackingPhoto } from './api'
 import { OrderWorkspacePage } from './OrderWorkspacePage'
-import type { OrderWorkspace } from './types'
+import type { OrderWorkspace, WorkspaceDocument } from './types'
 
 const admin: CurrentUser = {
   id: 1, display_name: 'Admin', roles: ['administrador_sistema'], permissions: ['ot.view', 'ot.edit'],
@@ -59,7 +60,8 @@ function workspaceFor(user: CurrentUser): OrderWorkspace {
       }],
       photos: [{
         id: 91, drive_file_id: 'drive-photo-91', name: 'avance-armado.jpg',
-        image_url: '/seguimiento/fotos/91/imagen', process: 'Armado',
+        image_url: '/seguimiento/fotos/91/imagen',
+        thumbnail_url: '/seguimiento/fotos/91/miniatura', process: 'Armado',
         uploaded_by: 'Oficina Producción', updated_at: '2026-09-05T14:30:00',
       }],
       processes: [{ key: 'armado', name: 'Armado', progress: 75, status: 'En proceso', active: true }],
@@ -87,6 +89,7 @@ function workspaceFor(user: CurrentUser): OrderWorkspace {
       open_production: user.permissions.includes('production.view'),
       manage_tracking: user.permissions.includes('production.edit'),
       generate_photo_report: user.permissions.includes('reports.generate'),
+      tracking_documents_v2: true,
     },
   }
 }
@@ -136,11 +139,144 @@ describe('OT workspace real tracking DTO', () => {
 
     await actor.click(screen.getByRole('tab', { name: 'Planos' }))
     expect(screen.getByText('plano-general.pdf')).toBeTruthy()
-    expect(screen.getByRole('link', { name: /Abrir/ }).getAttribute('href')).toBe('/api/seguimiento/documentos/71/contenido')
+    await actor.click(screen.getByRole('button', { name: 'Ver' }))
+    const preview = screen.getByRole('dialog', { name: 'plano-general.pdf' })
+    expect(within(preview).getByTitle('Vista previa de plano-general.pdf').getAttribute('src'))
+      .toBe('/api/seguimiento/documentos/71/contenido')
+    expect(preview.querySelectorAll('a[target="_blank"]')).toHaveLength(0)
+    await actor.click(within(preview).getByRole('button', { name: 'Cerrar' }))
 
     await actor.click(screen.getByRole('tab', { name: 'Otros documentos' }))
     expect(screen.getByText('memoria-calculo.pdf')).toBeTruthy()
     expect(screen.getByRole('link', { name: /Descargar/ }).getAttribute('href')).toBe('/api/seguimiento/documentos/72/descargar')
+  })
+
+  it('renders every plan and generic document as document rows, never photo day groups', async () => {
+    const actor = userEvent.setup()
+    const workspace = workspaceFor(office)
+    workspace.documents.planos = [
+      ...(workspace.documents.planos as WorkspaceDocument[]),
+      {
+        id: 73, category: 'planos', drive_file_id: 'drive-plan-73',
+        name: 'detalle-base.dwg', mime_type: 'application/acad',
+        download_url: '/api/seguimiento/documentos/73/descargar',
+        updated_at: '2026-09-05T12:00:00',
+      },
+    ]
+    workspace.documents.otros = [
+      ...(workspace.documents.otros as WorkspaceDocument[]),
+      {
+        id: 74, category: 'otros', drive_file_id: 'drive-doc-74',
+        name: 'certificado.docx',
+        mime_type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        download_url: '/api/seguimiento/documentos/74/descargar',
+        updated_at: '2026-09-05T13:00:00',
+      },
+    ]
+    renderWorkspace(office, vi.fn().mockResolvedValue(json({ data: workspace })))
+    await screen.findByRole('heading', { name: '2026-0042' })
+
+    await actor.click(screen.getByRole('tab', { name: 'Planos' }))
+    expect(screen.getByText('plano-general.pdf')).toBeTruthy()
+    expect(screen.getByText('detalle-base.dwg')).toBeTruthy()
+    expect(screen.queryByText('Sin fecha registrada')).toBeNull()
+
+    await actor.click(screen.getByRole('tab', { name: 'Otros documentos' }))
+    expect(screen.getByText('memoria-calculo.pdf')).toBeTruthy()
+    expect(screen.getByText('certificado.docx')).toBeTruthy()
+    expect(screen.queryByText('Sin fecha registrada')).toBeNull()
+  })
+
+  it('keeps unsupported document formats in an internal metadata modal', async () => {
+    const actor = userEvent.setup()
+    const workspace = workspaceFor(office)
+    workspace.documents.planos = [{
+      id: 73, category: 'planos', drive_file_id: 'drive-plan-73',
+      name: 'detalle-base.dwg', mime_type: 'application/acad', size: 540300,
+      download_url: '/api/seguimiento/documentos/73/descargar',
+    }]
+    renderWorkspace(office, vi.fn().mockResolvedValue(json({ data: workspace })))
+    await screen.findByRole('heading', { name: '2026-0042' })
+    await actor.click(screen.getByRole('tab', { name: 'Planos' }))
+
+    const trigger = screen.getByRole('button', { name: 'Ver' })
+    await actor.click(trigger)
+    const modal = screen.getByRole('dialog', { name: 'detalle-base.dwg' })
+    expect(within(modal).getByText('Vista previa no disponible para este formato.')).toBeTruthy()
+    expect(within(modal).getByText('application/acad')).toBeTruthy()
+    expect(within(modal).getByRole('link', { name: /Descargar/ }).getAttribute('href'))
+      .toBe('/api/seguimiento/documentos/73/descargar')
+    expect(modal.querySelectorAll('iframe, img, a[target="_blank"]')).toHaveLength(0)
+
+    await actor.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(document.activeElement).toBe(trigger)
+  })
+
+  it('renders a published raster image inline without opening another tab', async () => {
+    const actor = userEvent.setup()
+    const open = vi.spyOn(window, 'open').mockImplementation(() => null)
+    const workspace = workspaceFor(office)
+    workspace.documents.otros = [{
+      id: 75, category: 'otros', drive_file_id: 'drive-doc-75',
+      name: 'croquis.png', mime_type: 'image/png', size: 80400, previewable: true,
+      preview_url: '/api/seguimiento/documentos/75/contenido',
+      download_url: '/api/seguimiento/documentos/75/descargar',
+    }]
+    renderWorkspace(office, vi.fn().mockResolvedValue(json({ data: workspace })))
+    await screen.findByRole('heading', { name: '2026-0042' })
+    await actor.click(screen.getByRole('tab', { name: 'Otros documentos' }))
+    await actor.click(screen.getByRole('button', { name: 'Ver' }))
+
+    const modal = screen.getByRole('dialog', { name: 'croquis.png' })
+    const image = within(modal).getByAltText('croquis.png')
+    expect(image.getAttribute('src')).toBe('/api/seguimiento/documentos/75/contenido')
+    expect(within(modal).getByRole('status', { name: 'Cargando vista previa de croquis.png' })).toBeTruthy()
+    fireEvent.load(image)
+    expect(within(modal).queryByRole('status')).toBeNull()
+    expect(open).not.toHaveBeenCalled()
+    open.mockRestore()
+  })
+
+  it('unlinks the exact document reference and leaves its sibling to the refreshed workspace', async () => {
+    const actor = userEvent.setup()
+    const initial = workspaceFor(office)
+    initial.documents.planos = [
+      ...(initial.documents.planos as WorkspaceDocument[]),
+      {
+        id: 73, category: 'planos', drive_file_id: 'drive-plan-73',
+        name: 'detalle-base.dwg', mime_type: 'application/acad',
+        download_url: '/api/seguimiento/documentos/73/descargar',
+      },
+    ]
+    const refreshed = workspaceFor(office)
+    let reads = 0
+    const calls: Array<[string, RequestInit | undefined]> = []
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      calls.push([url, init])
+      if (url.endsWith('/api/v1/orders/7/workspace')) {
+        reads += 1
+        return json({ data: reads === 1 ? initial : refreshed })
+      }
+      if (url.endsWith('/api/seguimiento/7/documentos/planos/73') && init?.method === 'DELETE') {
+        return json({ success: true, document_id: 73 })
+      }
+      throw new Error(`Solicitud inesperada: ${init?.method || 'GET'} ${url}`)
+    })
+    renderWorkspace(office, fetchMock)
+    await screen.findByRole('heading', { name: '2026-0042' })
+    await actor.click(screen.getByRole('tab', { name: 'Planos' }))
+
+    const row = screen.getByText('detalle-base.dwg').closest('article') as HTMLElement
+    await actor.click(within(row).getByRole('button', { name: 'Retirar' }))
+    await actor.click(within(row).getByRole('button', { name: 'Confirmar retiro' }))
+
+    await waitFor(() => expect(screen.queryByText('detalle-base.dwg')).toBeNull())
+    expect(screen.getByText('plano-general.pdf')).toBeTruthy()
+    expect(calls.some(([url, init]) => (
+      url.endsWith('/documentos/planos/73') && init?.method === 'DELETE'
+    ))).toBe(true)
   })
 
   it('keeps personnel visible with a schema warning and leaves other tabs usable', async () => {
@@ -213,8 +349,11 @@ describe('OT workspace capability union', () => {
 
     await actor.click(screen.getByRole('tab', { name: 'Fotografías' }))
     await actor.click(screen.getByRole('button', { name: 'Reporte fotográfico' }))
-    expect(await screen.findByText('evidencia-reporte.jpg')).toBeTruthy()
-    await actor.click(screen.getByRole('button', { name: /evidencia-reporte.jpg/ }))
+    // The selector is a process strip over a dense grid: the photograph is
+    // identified by its image, and the active process claims it on click.
+    const candidate = await screen.findByRole('button', { name: 'evidencia-reporte.jpg' })
+    expect(screen.getByRole('tab', { name: /MATERIA PRIMA/ }).getAttribute('aria-selected')).toBe('true')
+    await actor.click(candidate)
     await actor.click(screen.getByRole('button', { name: 'Generar reporte (1)' }))
 
     expect(await screen.findByText(/Reporte generado/)).toBeTruthy()
@@ -227,6 +366,40 @@ describe('OT workspace capability union', () => {
 })
 
 describe('Production Office tracking uploads', () => {
+  it('shows upload progress and ignores a duplicate submit while pending', async () => {
+    let resolveUpload: (value: Response) => void = () => {}
+    const calls: Array<[string, RequestInit | undefined]> = []
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      calls.push([url, init])
+      if ((!init?.method || init.method === 'GET') && url.endsWith('/api/v1/orders/7/workspace')) {
+        return Promise.resolve(json({ data: workspaceFor(office) }))
+      }
+      if (init?.method === 'POST' && url.endsWith('/fotos/subir')) {
+        return new Promise<Response>((resolve) => { resolveUpload = resolve })
+      }
+      if (init?.method === 'PUT' && url.endsWith('/fotos')) return Promise.resolve(json({ success: true, photos: [] }))
+      return Promise.reject(new Error(`Solicitud inesperada: ${init?.method || 'GET'} ${url}`))
+    })
+    const actor = userEvent.setup()
+    renderWorkspace(office, fetchMock)
+    await screen.findByRole('heading', { name: '2026-0042' })
+    await actor.click(screen.getByRole('tab', { name: 'Fotografías' }))
+    await actor.upload(
+      screen.getByLabelText('Seleccionar fotografía'),
+      new File(['photo'], 'pendiente.jpg', { type: 'image/jpeg' }),
+    )
+
+    const submit = screen.getByRole('button', { name: 'Subir fotografía' })
+    fireEvent.click(submit)
+    fireEvent.click(submit)
+    expect(await screen.findByRole('status', { name: 'Subiendo pendiente.jpg' })).toBeTruthy()
+    expect(calls.filter(([url, init]) => url.endsWith('/fotos/subir') && init?.method === 'POST')).toHaveLength(1)
+
+    resolveUpload(json({ success: true, photo: { id: 'uploaded-photo', nombre: 'pendiente.jpg' } }, 201))
+    expect(await screen.findByText('Fotografía publicada y seguimiento actualizado.')).toBeTruthy()
+  })
+
   it('uploads and publishes photo, plan and document, then refreshes the workspace and activity', async () => {
     const workspace = workspaceFor(office)
     const refreshedWorkspace = workspaceFor(office)
@@ -275,7 +448,10 @@ describe('Production Office tracking uploads', () => {
     await actor.click(screen.getByRole('button', { name: 'Subir documento' }))
     expect(await screen.findByText('Documento publicado y seguimiento actualizado.')).toBeTruthy()
 
-    expect(calls.filter(([url, init]) => (!init?.method || init.method === 'GET') && url.endsWith('/workspace'))).toHaveLength(4)
+    // Publishing a photograph answers with the OT's resulting photo list, so
+    // the page applies it instead of reloading the whole workspace. Only the
+    // two document publications still need a refresh.
+    expect(calls.filter(([url, init]) => (!init?.method || init.method === 'GET') && url.endsWith('/workspace'))).toHaveLength(3)
     await actor.click(screen.getByRole('button', { name: 'Actividad' }))
     expect(screen.getByText('Actividad refrescada después de publicar seguimiento.')).toBeTruthy()
     expect(calls.map(([url, init]) => [url, init?.method])).toEqual(expect.arrayContaining([
@@ -309,5 +485,516 @@ describe('Production Office tracking uploads', () => {
       new File(['photo'], 'avance.jpg', { type: 'image/jpeg' }),
       [],
     )).rejects.toMatchObject({ status, message })
+  })
+})
+
+
+describe('Google Drive selection across the three file tabs', () => {
+  const photoCandidates = {
+    success: true, category: 'fotos', label: 'Fotografías', presentation: 'gallery',
+    expected_folders: ['FOTOGRAFIAS'], folder_found: true, ot_folder_found: true,
+    category_folder_found: true, folder_id: 'ot-folder', folder_name: 'OT_2026-0042',
+    source_folders: [{ id: 'ot-folder', name: 'OT_2026-0042', location_label: 'OT_2026-0042' }],
+    max_photos: 12,
+    files: [
+      {
+        id: 'drive-photo-nuevo', name: 'izaje.jpg', mime_type: 'image/jpeg', size: 48211,
+        capture_date: '2026-09-08T10:15:00', thumbnail_url: 'https://drive.example/izaje',
+        folder_id: 'ot-folder', folder_name: 'OT_2026-0042', published: false,
+      },
+      {
+        id: 'drive-photo-91', name: 'avance-armado.jpg', mime_type: 'image/jpeg', size: 31004,
+        capture_date: '2026-09-07T09:00:00', thumbnail_url: 'https://drive.example/avance',
+        folder_id: 'ot-folder', folder_name: 'OT_2026-0042', published: true,
+      },
+    ],
+  }
+  const planCandidates = {
+    success: true, category: 'planos', label: 'Planos', presentation: 'documents',
+    expected_folders: ['PLANOS'], folder_found: true, ot_folder_found: true,
+    category_folder_found: true, folder_id: 'ot-folder', folder_name: 'OT_2026-0042',
+    source_folders: [{ id: 'plans-folder', name: 'PLANOS', location_label: 'PLANOS' }],
+    files: [
+      {
+        id: 'drive-plan-existente', name: 'plano-montaje.pdf', mime_type: 'application/pdf',
+        size: 120400, capture_date: null, modified_time: '2026-09-04T10:00:00Z',
+        previewable: true, folder_id: 'plans-folder', folder_name: 'PLANOS',
+        location_label: 'PLANOS', published: false,
+      },
+      {
+        id: 'drive-plan-revision', name: 'plano-revision-02.dwg', mime_type: 'application/acad',
+        size: 540300, capture_date: null, modified_time: '2026-09-05T10:00:00Z',
+        previewable: false, folder_id: 'plans-folder', folder_name: 'PLANOS',
+        location_label: 'PLANOS', published: false,
+      },
+    ],
+  }
+  const documentCandidates = {
+    ...planCandidates, category: 'otros', label: 'Otros documentos',
+    files: [
+      {
+        ...planCandidates.files[0], id: 'drive-doc-existente', name: 'metrados.xlsx',
+        mime_type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        previewable: false,
+      },
+      {
+        ...planCandidates.files[1], id: 'drive-doc-protocolo', name: 'protocolo-calidad.docx',
+        mime_type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        previewable: false,
+      },
+    ],
+  }
+
+  function driveFetch(user: CurrentUser) {
+    const calls: Array<[string, RequestInit | undefined]> = []
+    const mock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      calls.push([url, init])
+      if (url.endsWith('/api/v1/orders/7/workspace')) return json({ data: workspaceFor(user) })
+      if (url.endsWith(driveCandidatesPath(7, 'photos'))) return json(photoCandidates)
+      if (url.endsWith(driveCandidatesPath(7, 'drawings'))) return json(planCandidates)
+      if (url.endsWith(driveCandidatesPath(7, 'documents'))) return json(documentCandidates)
+      if (init?.method === 'PUT' && url.endsWith('/fotos')) return json({ success: true, photos: [] })
+      if (init?.method === 'PUT' && url.endsWith('/documentos/planos')) return json({ success: true, document: {} })
+      if (init?.method === 'PUT' && url.endsWith('/documentos/otros')) return json({ success: true, document: {} })
+      throw new Error(`Solicitud inesperada: ${init?.method || 'GET'} ${url}`)
+    })
+    return { calls, mock }
+  }
+
+  it('publishes an existing Drive photograph by reference and never uploads it again', async () => {
+    const { calls, mock } = driveFetch(office)
+    const actor = userEvent.setup()
+    renderWorkspace(office, mock)
+    await screen.findByRole('heading', { name: '2026-0042' })
+
+    await actor.click(screen.getByRole('tab', { name: 'Fotografías' }))
+    // Rendering a tab must not go to Drive; browsing is an explicit action.
+    expect(calls.some(([url]) => url.includes('/candidatos'))).toBe(false)
+
+    await actor.click(screen.getByRole('button', { name: 'Seleccionar fotografías de Drive' }))
+    expect(await screen.findByRole('button', { name: /izaje\.jpg/ })).toBeTruthy()
+    expect(calls.filter(([url]) => url.includes('/fotos/candidatos'))).toHaveLength(1)
+    // The picker is chronological: one heading per capture day, newest first.
+    const picker = within(screen.getByRole('dialog'))
+    expect(picker.getAllByRole('heading', { level: 3 }).map((node) => node.textContent))
+      .toEqual(['08/09/2026', '07/09/2026'])
+
+    await actor.click(screen.getByRole('button', { name: /izaje\.jpg/ }))
+    await actor.click(screen.getByRole('button', { name: 'Publicar 2 fotografías' }))
+    expect(await screen.findByText('Fotografías publicadas desde Google Drive.')).toBeTruthy()
+
+    const publish = calls.find(([url, init]) => url.endsWith('/fotos') && init?.method === 'PUT')
+    expect(JSON.parse(String(publish?.[1]?.body))).toEqual({
+      photos: [{ id: 'drive-photo-91' }, { id: 'drive-photo-nuevo' }],
+    })
+    expect(calls.some(([url, init]) => url.endsWith('/subir') && init?.method === 'POST')).toBe(false)
+  })
+
+  it.each([
+    ['Planos', 'Seleccionar plano de Drive', 'plano-montaje.pdf', 'plano-revision-02.dwg', ['drive-plan-existente', 'drive-plan-revision'], '/documentos/planos', 'Publicar 2 planos', 'Planos publicados desde Google Drive.'],
+    ['Otros documentos', 'Seleccionar documento de Drive', 'metrados.xlsx', 'protocolo-calidad.docx', ['drive-doc-existente', 'drive-doc-protocolo'], '/documentos/otros', 'Publicar 2 documentos', 'Documentos publicados desde Google Drive.'],
+  ])('publishes an existing Drive file from %s without date grouping', async (
+    tab, trigger, fileName, secondFileName, fileIds, path, confirm, message,
+  ) => {
+    const { calls, mock } = driveFetch(office)
+    const actor = userEvent.setup()
+    renderWorkspace(office, mock)
+    await screen.findByRole('heading', { name: '2026-0042' })
+
+    await actor.click(screen.getByRole('tab', { name: tab }))
+    await actor.click(screen.getByRole('button', { name: trigger }))
+    expect(await screen.findByRole('button', { name: new RegExp(fileName) })).toBeTruthy()
+    // Only Fotografías reads chronologically; a document list has no day headings.
+    expect(within(screen.getByRole('dialog')).queryAllByRole('heading', { level: 3 })).toHaveLength(0)
+
+    await actor.click(screen.getByRole('button', { name: new RegExp(fileName) }))
+    await actor.click(screen.getByRole('button', { name: new RegExp(secondFileName) }))
+    await actor.click(screen.getByRole('button', { name: confirm }))
+    expect(await screen.findByText(message)).toBeTruthy()
+
+    const publish = calls.find(([url, init]) => url.endsWith(path) && init?.method === 'PUT')
+    expect(JSON.parse(String(publish?.[1]?.body))).toEqual({ file_ids: fileIds })
+    expect(calls.some(([url, init]) => url.endsWith('/subir') && init?.method === 'POST')).toBe(false)
+  })
+
+  it('groups the published gallery by the day each photograph was taken', async () => {
+    const workspace = workspaceFor(office)
+    workspace.tracking.photos = [
+      { ...workspace.tracking.photos[0], capture_date: '2026-09-07T09:00:00' },
+      {
+        id: 92, drive_file_id: 'drive-photo-92', name: 'izaje.jpg',
+        image_url: '/seguimiento/fotos/92/imagen', capture_date: '2026-09-08T10:15:00',
+        updated_at: '2026-09-05T14:30:00',
+      },
+      {
+        id: 93, drive_file_id: 'drive-photo-93', name: 'sin-fecha.jpg',
+        image_url: '/seguimiento/fotos/93/imagen', updated_at: null,
+      },
+    ]
+    const actor = userEvent.setup()
+    renderWorkspace(office, vi.fn().mockResolvedValue(json({ data: workspace })))
+    await screen.findByRole('heading', { name: '2026-0042' })
+
+    await actor.click(screen.getByRole('tab', { name: 'Fotografías' }))
+    expect(screen.getAllByRole('heading', { level: 3 }).map((node) => node.textContent)).toEqual([
+      '08/09/2026', '07/09/2026', 'Sin fecha registrada',
+    ])
+  })
+
+  it('paints cards from previews and opens the photograph inside the page', async () => {
+    const open = vi.spyOn(window, 'open').mockImplementation(() => null)
+    const actor = userEvent.setup()
+    renderWorkspace(office)
+    await screen.findByRole('heading', { name: '2026-0042' })
+
+    await actor.click(screen.getByRole('tab', { name: 'Fotografías' }))
+    const card = screen.getByAltText('avance-armado.jpg')
+    // A card costs a Drive-rendered preview, never the original photograph.
+    expect(card.getAttribute('src')).toBe('/seguimiento/fotos/91/miniatura')
+    expect(card.getAttribute('loading')).toBe('lazy')
+    // Opening it must not leave TSM Core.
+    expect(document.querySelectorAll('.workspace-photo-card a[target="_blank"]')).toHaveLength(0)
+
+    await actor.click(screen.getByRole('button', { name: 'Ver avance-armado.jpg' }))
+
+    const viewer = await screen.findByRole('dialog', { name: 'avance-armado.jpg' })
+    expect(viewer.querySelector('.photo-lightbox__full')?.getAttribute('src'))
+      .toBe('/seguimiento/fotos/91/imagen')
+    expect(open).not.toHaveBeenCalled()
+    open.mockRestore()
+  })
+
+  it('withdraws a photograph without reloading the whole workspace', async () => {
+    const calls: Array<[string, RequestInit | undefined]> = []
+    const mock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      calls.push([url, init])
+      if (url.endsWith('/api/v1/orders/7/workspace')) return json({ data: workspaceFor(office) })
+      if (init?.method === 'PUT' && url.endsWith('/fotos')) return json({ success: true, photos: [] })
+      throw new Error(`Solicitud inesperada: ${init?.method || 'GET'} ${url}`)
+    })
+    const actor = userEvent.setup()
+    renderWorkspace(office, mock)
+    await screen.findByRole('heading', { name: '2026-0042' })
+
+    await actor.click(screen.getByRole('tab', { name: 'Fotografías' }))
+    await actor.click(screen.getByRole('button', { name: 'Retirar del seguimiento' }))
+    await actor.click(screen.getByRole('button', { name: 'Confirmar retiro' }))
+
+    expect(await screen.findByText('Fotografía retirada del seguimiento.')).toBeTruthy()
+    expect(screen.getByText('Sin fotografías publicadas')).toBeTruthy()
+    // Withdrawing is one PUT. The endpoint already answered with the resulting
+    // list, so reloading the workspace to learn it would be a wasted trip.
+    expect(calls.filter(([url, init]) => (!init?.method || init.method === 'GET') && url.endsWith('/workspace'))).toHaveLength(1)
+    expect(calls.filter(([, init]) => init?.method === 'PUT')).toHaveLength(1)
+  })
+
+  it('keeps the photograph visible while withdrawal is pending and after a failure', async () => {
+    let resolveWithdrawal: (value: Response) => void = () => {}
+    const calls: Array<[string, RequestInit | undefined]> = []
+    const mock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      calls.push([url, init])
+      if (url.endsWith('/api/v1/orders/7/workspace')) return Promise.resolve(json({ data: workspaceFor(office) }))
+      if (init?.method === 'PUT' && url.endsWith('/fotos')) {
+        return new Promise<Response>((resolve) => { resolveWithdrawal = resolve })
+      }
+      return Promise.reject(new Error(`Solicitud inesperada: ${init?.method || 'GET'} ${url}`))
+    })
+    const actor = userEvent.setup()
+    renderWorkspace(office, mock)
+    await screen.findByRole('heading', { name: '2026-0042' })
+    await actor.click(screen.getByRole('tab', { name: 'Fotografías' }))
+    await actor.click(screen.getByRole('button', { name: 'Retirar del seguimiento' }))
+    await actor.click(screen.getByRole('button', { name: 'Confirmar retiro' }))
+
+    const card = screen.getByText('avance-armado.jpg').closest('article') as HTMLElement
+    expect(card.getAttribute('aria-busy')).toBe('true')
+    expect(within(card).getByRole('status', { name: 'Retirando avance-armado.jpg' })).toBeTruthy()
+    expect(calls.filter(([, init]) => init?.method === 'PUT')).toHaveLength(1)
+
+    resolveWithdrawal(json({ success: false, error: 'Drive no respondió.' }, 502))
+    expect(await screen.findByText('Drive no respondió.')).toBeTruthy()
+    expect(screen.getByText('avance-armado.jpg')).toBeTruthy()
+    expect(calls.filter(([url]) => url.endsWith('/workspace'))).toHaveLength(1)
+  })
+
+  it('gives focus back to the tab control that opened the picker', async () => {
+    const { mock } = driveFetch(office)
+    const actor = userEvent.setup()
+    renderWorkspace(office, mock)
+    await screen.findByRole('heading', { name: '2026-0042' })
+
+    await actor.click(screen.getByRole('tab', { name: 'Fotografías' }))
+    const trigger = screen.getByRole('button', { name: 'Seleccionar fotografías de Drive' })
+    await actor.click(trigger)
+    const dialog = await screen.findByRole('dialog')
+    expect(document.activeElement).toBe(dialog)
+
+    await actor.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(document.activeElement).toBe(trigger)
+  })
+
+  it('keeps a published photograph usable when its image cannot be loaded', async () => {
+    const actor = userEvent.setup()
+    renderWorkspace(office)
+    await screen.findByRole('heading', { name: '2026-0042' })
+
+    await actor.click(screen.getByRole('tab', { name: 'Fotografías' }))
+    const image = screen.getByAltText('avance-armado.jpg')
+    fireEvent.error(image)
+
+    await waitFor(() => expect(screen.queryByAltText('avance-armado.jpg')).toBeNull())
+    expect(screen.getByTestId('workspace-photo-placeholder-91')).toBeTruthy()
+    // The row is still a real published reference: name and withdrawal remain.
+    expect(screen.getByText('avance-armado.jpg')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Retirar del seguimiento' })).toBeTruthy()
+  })
+
+  it('offers Drive selection on the three tabs only to who may change tracking', async () => {
+    const tabs: Array<[string, string]> = [
+      ['Fotografías', 'Seleccionar fotografías de Drive'],
+      ['Planos', 'Seleccionar plano de Drive'],
+      ['Otros documentos', 'Seleccionar documento de Drive'],
+    ]
+    const actor = userEvent.setup()
+    renderWorkspace(admin)
+    await screen.findByRole('heading', { name: '2026-0042' })
+    for (const [tab, label] of tabs) {
+      await actor.click(screen.getByRole('tab', { name: tab }))
+      expect(screen.queryByRole('button', { name: label })).toBeNull()
+    }
+
+    cleanup()
+    renderWorkspace(office)
+    await screen.findByRole('heading', { name: '2026-0042' })
+    for (const [tab, label] of tabs) {
+      await actor.click(screen.getByRole('tab', { name: tab }))
+      expect(screen.getByRole('button', { name: label })).toBeTruthy()
+    }
+  })
+})
+
+describe('waiting states and process cards', () => {
+  it('shows one compact cascade to the left of Retirando, and keeps the card', async () => {
+    const mock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      if (url.endsWith('/api/v1/orders/7/workspace')) return json({ data: workspaceFor(office) })
+      if (init?.method === 'PUT' && url.endsWith('/fotos')) return new Promise<Response>(() => {})
+      throw new Error(`Solicitud inesperada: ${url}`)
+    })
+    const actor = userEvent.setup()
+    renderWorkspace(office, mock)
+    await screen.findByRole('heading', { name: '2026-0042' })
+
+    await actor.click(screen.getByRole('tab', { name: 'Fotografías' }))
+    await actor.click(screen.getByRole('button', { name: 'Retirar del seguimiento' }))
+    await actor.click(screen.getByRole('button', { name: 'Confirmar retiro' }))
+
+    const pending = await screen.findByRole('button', { name: /Retirando/ })
+    const loaders = pending.querySelectorAll('.cascade-loader')
+    expect(loaders).toHaveLength(1)
+    expect(loaders[0].className).toContain('cascade-loader--compact')
+    expect(loaders[0].querySelectorAll('i')).toHaveLength(3)
+    // The loader leads, the label follows, and nothing trails it.
+    expect(pending.firstElementChild).toBe(loaders[0])
+    expect(pending.lastElementChild).toBe(loaders[0])
+    // The photograph stays on screen until the server confirms.
+    expect(screen.getByAltText('avance-armado.jpg')).toBeTruthy()
+  })
+
+  it('gives the process cards room without letting a badge escape', () => {
+    const css = readFileSync('src/features/orders/orders.css', 'utf8')
+
+    // Compact enough for six cards on a 1512px desktop, measured in the browser.
+    expect(css).toContain('.workspace-process-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 222px), 1fr)); gap: 12px; }')
+    expect(css).toContain('.workspace-process { display: flex; min-width: 0; min-height: 110px; flex-direction: column; padding: 13px;')
+    // A long process name wraps instead of pushing its badge over the border.
+    expect(css).toContain('justify-content: space-between; gap: 10px; flex-wrap: wrap;')
+    expect(css).toContain('.workspace-process > div > strong { min-width: 0; overflow-wrap: anywhere;')
+    expect(css).toContain('.workspace-process > div > .status-badge { flex: 0 0 auto; }')
+    expect(css).toContain('.workspace-process > b { display: block; margin: 9px 0 10px;')
+  })
+})
+
+describe('compact OT summary', () => {
+  it('keeps every indicator while shrinking the strip, scoped to this page', async () => {
+    const css = readFileSync('src/features/orders/orders.css', 'utf8')
+    const actor = userEvent.setup()
+    renderWorkspace(office)
+    await screen.findByRole('heading', { name: '2026-0042' })
+
+    // Values and the progress bar survive the compaction.
+    const strip = screen.getByLabelText('Indicadores de OT')
+    expect([...strip.querySelectorAll('.summary-cell > span')].map((node) => node.textContent))
+      .toEqual(['Avance general', 'Elementos', 'Lotes', 'Personal', 'Fotografías'])
+    expect(strip.textContent).toContain('62.5%')
+    expect(strip.querySelector('.progress-track')).toBeTruthy()
+
+    // .summary-strip is shared with seven other screens, so the compaction is
+    // scoped to the OT workspace rather than applied globally.
+    for (const rule of [
+      '.order-workspace-page .summary-strip { min-height: 0; }',
+      '.order-workspace-page .summary-strip > div { min-height: 0; padding: 6px 12px; }',
+      '.order-workspace-page .summary-strip strong { margin-top: 2px; font-size: 16px; }',
+    ]) {
+      expect(css).toContain(rule)
+    }
+    // Nothing unscoped was added: no bare .summary-strip rule in this stylesheet.
+    const lines = css.split(String.fromCharCode(10))
+    expect(lines.some((line) => line.startsWith('.summary-strip'))).toBe(false)
+  })
+
+  it('gives the process section a heading rule instead of browser defaults', () => {
+    const css = readFileSync('src/features/orders/orders.css', 'utf8')
+
+    // The panel had no .section-heading rule at all, so its h2 and p carried
+    // the browser's default margins — most of that panel's empty space.
+    expect(css).toContain('.order-workspace-page .surface > .section-heading h2 { margin: 0;')
+    expect(css).toContain('.order-workspace-page .surface > .section-heading p { margin: 3px 0 0;')
+    expect(css).toContain('.order-workspace-page .surface > .workspace-process-grid { padding: 10px 14px 14px; }')
+  })
+
+  it('leaves the accepted tabs and action row alone', () => {
+    const css = readFileSync('src/features/orders/orders.css', 'utf8')
+
+    expect(css).toContain('.workspace-section-toolbar { display: flex;')
+    expect(css).toContain('.workspace-source-actions { display: flex; min-width: 0; flex: 1 1 560px; align-items: center; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }')
+  })
+})
+
+describe('OT header, KPI strip and photograph dates', () => {
+  it('puts Volver al catálogo in the right-hand header area, not on its own row', async () => {
+    renderWorkspace(admin)
+    await screen.findByRole('heading', { name: '2026-0042' })
+
+    const back = screen.getByRole('link', { name: /Volver al catálogo/ })
+    const aside = back.closest('.object-header__aside')
+    expect(aside).toBeTruthy()
+    // The full-width navigation row above the title is gone, so the OT number
+    // is the first thing on the page.
+    expect(document.querySelector('.object-header__nav')).toBeNull()
+
+    const header = back.closest('.object-header')
+    expect(header?.className).toContain('object-header--workspace')
+    expect(header?.firstElementChild?.className).toContain('object-header__title')
+    // The status badge travels with it, on the right, not under the title.
+    expect(aside?.textContent).toContain('En Proceso')
+
+    // The other header actions stay where they were.
+    expect(screen.getByRole('button', { name: /Actividad/ })).toBeTruthy()
+    expect(screen.getByRole('link', { name: /Editar OT/ })).toBeTruthy()
+  })
+
+  it('right-aligns the header aside and stacks it cleanly when narrow', () => {
+    const css = readFileSync('src/features/orders/orders.css', 'utf8')
+
+    expect(css).toContain('.order-workspace-page .object-header--workspace { display: grid; grid-template-columns: minmax(0, 1fr) auto;')
+    expect(css).toContain('.order-workspace-page .object-header__aside { display: grid; grid-column: 2; justify-items: end;')
+    // Stacked, but still right-aligned, so it never reads as a heading and
+    // never lands on top of the status badge.
+    const narrow = css.slice(css.indexOf('  .order-workspace-page .object-header--workspace { grid-template-columns'))
+    expect(narrow).toContain('grid-template-columns: minmax(0, 1fr);')
+    expect(narrow.slice(0, 400)).toContain('.order-workspace-page .object-header__aside { grid-column: 1; }')
+  })
+
+  it('states Avance general once, with its value and its bar', async () => {
+    renderWorkspace(admin)
+    await screen.findByRole('heading', { name: '2026-0042' })
+
+    const strip = document.querySelector('.summary-strip') as HTMLElement
+    const cell = strip.querySelector('.summary-cell--primary') as HTMLElement
+    // The bar used to repeat the label and the figure printed right above it.
+    expect(within(cell).getAllByText('Avance general')).toHaveLength(1)
+    expect(within(cell).getAllByText('62.5%')).toHaveLength(1)
+    expect(cell.querySelectorAll('.progress-cell__label')).toHaveLength(0)
+
+    // The bar itself stays, and still announces both to assistive technology.
+    expect(cell.querySelector('.progress-track')).toBeTruthy()
+    expect(cell.querySelector('.progress-cell')?.getAttribute('aria-label')).toBe('Avance general: 62.5%')
+    // The other indicators are untouched.
+    for (const label of ['Elementos', 'Lotes', 'Personal', 'Fotografías']) {
+      expect(within(strip).getAllByText(label)).toHaveLength(1)
+    }
+  })
+
+  it('files a Timestamp-app photograph under its capture day and a plain one under its upload day', async () => {
+    const actor = userEvent.setup()
+    const workspace = workspaceFor(admin)
+    workspace.tracking.photos = [
+      {
+        id: 91, drive_file_id: 'drive-photo-91', name: '1786980558188.jpg',
+        image_url: '/seguimiento/fotos/91/imagen', thumbnail_url: '/seguimiento/fotos/91/miniatura',
+        uploaded_by: 'Sebastian DC',
+        updated_at: '2026-09-08T20:26:00+00:00',
+        effective_date: '2026-08-17T15:29:18.188000+00:00', date_source: 'capture',
+      },
+      {
+        id: 92, drive_file_id: 'drive-photo-92', name: 'd3d7a188-663b-433e-8776-1a2b3c4d5e6f.jpg',
+        image_url: '/seguimiento/fotos/92/imagen', thumbnail_url: '/seguimiento/fotos/92/miniatura',
+        uploaded_by: 'Sebastian DC',
+        updated_at: '2026-09-08T20:26:00+00:00',
+        effective_date: '2026-09-08T20:26:00+00:00', date_source: 'upload',
+      },
+    ]
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json({ data: workspace })))
+    render(
+      <MemoryRouter initialEntries={['/orders/7']}>
+        <SessionProvider user={admin}>
+          <Routes><Route path="/orders/:orderId" element={<OrderWorkspacePage />} /></Routes>
+        </SessionProvider>
+      </MemoryRouter>,
+    )
+    await screen.findByRole('heading', { name: '2026-0042' })
+    await actor.click(screen.getByRole('tab', { name: 'Fotografías' }))
+
+    // Two days, newest first: the August capture is not folded into the
+    // September publication just because that is when it reached TSM.
+    const days = [...document.querySelectorAll('.workspace-photo-day h3, .drive-picker__day h3')]
+      .map((node) => node.textContent)
+    expect(days).toEqual(['08/09/2026', '17/08/2026'])
+
+    // 15:29:18 UTC is 10:29 in Lima; 20:26 UTC is 3:26 p.m.
+    const taken = screen.getByText(/Tomada 17 ago\. 2026, 10:29/)
+    expect(taken.textContent).toContain('Sebastian DC')
+    expect(screen.getByText(/Subida 8 se\w*\.? 2026, 3:26/)).toBeTruthy()
+    // One instant per card, and the word that says which one it is.
+    expect(screen.queryByText(/Tomada 8 se\w*\.? 2026/)).toBeNull()
+    expect(screen.queryByText(/8:26/)).toBeNull()
+  })
+
+  it('reads instants against America/Lima instead of the viewer clock', () => {
+    const source = readFileSync('src/shared/businessTime.ts', 'utf8')
+
+    expect(source).toContain("export const BUSINESS_TIME_ZONE = 'America/Lima'")
+    expect(source).toContain('timeZone: BUSINESS_TIME_ZONE')
+    // The conversion is the browser's, from a real timezone database. Hour
+    // arithmetic here would break twice a year somewhere and lie in between.
+    expect(source).not.toContain('3600000')
+    expect(source).not.toContain('getTimezoneOffset')
+    expect(source).not.toContain('setHours')
+
+    const page = readFileSync('src/features/orders/OrderWorkspacePage.tsx', 'utf8')
+    expect(page).toContain('formatBusinessDateTime')
+    expect(page).not.toContain("new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium', timeStyle: 'short' })")
+  })
+
+  it('keeps one cascade and no ellipsis on every pending label', () => {
+    const page = readFileSync('src/features/orders/OrderWorkspacePage.tsx', 'utf8')
+    const picker = readFileSync('src/features/orders/components/DrivePicker.tsx', 'utf8')
+
+    // The dots are the pending signal; a trailing ellipsis beside them read as
+    // a second indicator that never moved.
+    expect(page).toContain('/> Subiendo</>')
+    expect(page).toContain('/> Retirando</>')
+    expect(picker).toContain('/> Publicando</>')
+    for (const source of [page, picker]) {
+      for (const word of ['Subiendo', 'Retirando', 'Publicando']) {
+        expect(source).not.toContain(word + '…')
+        expect(source).not.toContain(word + '...')
+      }
+    }
   })
 })

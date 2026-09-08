@@ -252,7 +252,7 @@
   border-radius: var(--tsm-radius-pill);
   font-size: 10.5px;
   font-weight: 700;
-  transition: all .2s ease;
+  transition: background-color 120ms ease-out, border-color 120ms ease-out, color 120ms ease-out;
 }
 .profile-sec-status-chip.is-idle {
   border: 1px solid var(--tsm-line);
@@ -306,7 +306,7 @@
   font-size: 10.5px;
   font-weight: 750;
   line-height: 1.4;
-  transition: all .2s ease;
+  transition: background-color 120ms ease-out, border-color 120ms ease-out, color 120ms ease-out;
 }
 .profile-pw-tag.is-verified {
   border: 1px solid #86efac;
@@ -339,7 +339,7 @@
 }
 .profile-pw-input-wrap input:focus {
   border-color: var(--tsm-brand-solid);
-  box-shadow: 0 0 0 3px var(--tsm-focus-ring);
+  box-shadow: var(--focus-ring);
 }
 .profile-pw-input-wrap.is-valid input {
   border-color: #10b981;
@@ -419,7 +419,7 @@
   font-size: 11px;
   font-weight: 600;
   line-height: 1.25;
-  transition: all .2s ease;
+  transition: background-color 120ms ease-out, border-color 120ms ease-out, color 120ms ease-out;
 }
 .profile-check-card.is-idle {
   border-color: var(--tsm-line);
@@ -464,7 +464,7 @@
   border-radius: 6px;
   font-size: 11.5px;
   font-weight: 700;
-  transition: all .2s ease;
+  transition: background-color 120ms ease-out, border-color 120ms ease-out, color 120ms ease-out;
 }
 .profile-match-banner.is-match {
   border: 1px solid rgba(16, 185, 129, .3);
@@ -511,7 +511,7 @@
   border-radius: var(--tsm-radius-control);
   font-size: 12.5px;
   font-weight: 750;
-  transition: all .2s ease;
+  transition: background-color 120ms ease-out, border-color 120ms ease-out, color 120ms ease-out, box-shadow 120ms ease-out;
 }
 .profile-sec-submit.is-ready {
   box-shadow: 0 2px 8px rgba(37, 99, 235, .25);

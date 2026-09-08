@@ -1,5 +1,13 @@
-import { getJson, patchJson, postFormData, postJson, putJson } from '../../shared/api/client'
-import type { OrderListItem, OrderSummary, OrderWorkspace, WorkspaceDocument, WorkspacePhoto } from './types'
+import { deleteJson, getJson, patchJson, postFormData, postJson, putJson } from '../../shared/api/client'
+import type {
+  DriveCandidateList,
+  DrivePickerMode,
+  OrderListItem,
+  OrderSummary,
+  OrderWorkspace,
+  WorkspaceDocument,
+  WorkspacePhoto,
+} from './types'
 import type { PageMeta } from '../../shared/types'
 
 export interface OrderQuery {
@@ -109,25 +117,81 @@ export function unpublishTrackingPhoto(
   )
 }
 
+/**
+ * Drive selection — the historical workflow restored for the three file tabs.
+ *
+ * The candidate listing is only requested when the operator opens the picker;
+ * a normal workspace render never reaches Google Drive. Publishing stores a
+ * reference, never the bytes: Drive stays the file truth and TSM Core keeps
+ * the metadata.
+ */
+const DOCUMENT_CATEGORY_BY_MODE: Record<Exclude<DrivePickerMode, 'photos'>, 'planos' | 'otros'> = {
+  drawings: 'planos',
+  documents: 'otros',
+}
+
+export function driveCandidatesPath(orderId: number, mode: DrivePickerMode) {
+  if (mode === 'photos') return `/api/seguimiento/${orderId}/fotos/candidatos`
+  return `/api/seguimiento/${orderId}/documentos/${DOCUMENT_CATEGORY_BY_MODE[mode]}/candidatos`
+}
+
+export function getDriveCandidates(orderId: number, mode: DrivePickerMode, signal?: AbortSignal) {
+  return getJson<DriveCandidateList>(driveCandidatesPath(orderId, mode), signal)
+}
+
+/** Publishes the whole photo selection; the endpoint replaces the set. */
+export function publishTrackingPhotos(orderId: number, driveFileIds: string[]) {
+  return putJson<{ success: boolean; photos: WorkspacePhoto[] }>(
+    `/api/seguimiento/${orderId}/fotos`,
+    { photos: [...new Set(driveFileIds)].map((id) => ({ id })) },
+  )
+}
+
+/** Appends existing Drive files; pre-0030 callers retain the scalar contract. */
+export function publishTrackingDocuments(
+  orderId: number,
+  category: 'planos' | 'otros',
+  driveFileIds: string[],
+  supportsV2 = true,
+) {
+  const uniqueIds = [...new Set(driveFileIds)]
+  return putJson<{
+    success: boolean
+    document?: WorkspaceDocument | null
+    documents?: WorkspaceDocument[]
+    created?: number
+    already_linked?: number
+  }>(
+    `/api/seguimiento/${orderId}/documentos/${category}`,
+    supportsV2 ? { file_ids: uniqueIds } : { file_id: uniqueIds[0] },
+  )
+}
+
 export async function uploadAndPublishTrackingDocument(
   orderId: number,
   category: 'planos' | 'otros',
   file: File,
+  supportsV2 = true,
 ) {
   const uploaded = await postFormData<{
     success: boolean
     file: { id: string }
   }>(`/api/seguimiento/${orderId}/documentos/${category}/subir`, filePayload(file))
 
-  return putJson<{ success: boolean; document: WorkspaceDocument | null }>(
-    `/api/seguimiento/${orderId}/documentos/${category}`,
-    { file_id: uploaded.file.id },
+  return publishTrackingDocuments(
+    orderId,
+    category,
+    [uploaded.file.id],
+    supportsV2,
   )
 }
 
-export function unpublishTrackingDocument(orderId: number, category: 'planos' | 'otros') {
-  return putJson<{ success: boolean; document: null }>(
-    `/api/seguimiento/${orderId}/documentos/${category}`,
-    { file_id: '' },
+export function unpublishTrackingDocument(
+  orderId: number,
+  category: 'planos' | 'otros',
+  documentId: WorkspaceDocument['id'],
+) {
+  return deleteJson<{ success: boolean; document_id: WorkspaceDocument['id'] }>(
+    `/api/seguimiento/${orderId}/documentos/${category}/${documentId}`,
   )
 }

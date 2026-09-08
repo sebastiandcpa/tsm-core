@@ -2,28 +2,37 @@
 import mimetypes
 import os
 import re
-import unicodedata
 from pathlib import Path
 
 import googleapiclient.http
 from googleapiclient.errors import HttpError
 from flask import Blueprint, current_app, jsonify, request, send_file, url_for
 from flask_login import current_user, login_required
+from sqlalchemy.exc import IntegrityError
 from werkzeug.utils import secure_filename
 
 from controllers.reporte_fotografico_controller import (
-    _list_drive_files,
     ensure_ot_category_folder,
     get_drive_service,
-    get_drive_subfolders,
-    get_ot_drive_folder,
     upload_drive_file,
 )
 from db_config import db
 from models.catalogo_ot import CatalogoOT
 from models.documento_seguimiento import DocumentoSeguimiento
 from models.produccion import BitacoraOT
+from services.drive_picker import (
+    DOCUMENT_CATEGORY_MODES,
+    GOOGLE_EXPORTABLE_MIME_TYPES,
+    expected_folder_names,
+    get_mode,
+    is_allowed_document,
+    is_previewable,
+    is_safe_preview_image,
+    list_ot_drive_candidates,
+    safe_size,
+)
 from utils.auth import permission_required
+from utils.schema_capabilities import get_schema_capabilities
 from utils.tracking_schema import (
     TrackingSchemaError,
     ensure_tracking_storage_schema,
@@ -50,39 +59,12 @@ MAX_DOCUMENT_UPLOAD_BYTES = max(
         )),
     ),
 )
-IMAGE_EXTENSIONS = {
-    '.jpg', '.jpeg', '.png', '.gif', '.webp', '.bmp', '.tif', '.tiff',
-    '.heic', '.heif', '.svg', '.avif',
-}
+#: Extensions this workspace accepts as a *new* upload. Selecting a file that
+#: already lives in Drive is governed by the picker instead, so a legacy
+#: document type stays selectable even when it can no longer be uploaded.
 ALLOWED_DOCUMENT_UPLOAD_EXTENSIONS = {
     '.pdf', '.doc', '.docx', '.xls', '.xlsx', '.ppt', '.pptx',
     '.dwg', '.dxf', '.txt', '.csv', '.zip', '.rar',
-}
-GOOGLE_EXPORTABLE_MIME_TYPES = {
-    'application/vnd.google-apps.document',
-    'application/vnd.google-apps.spreadsheet',
-    'application/vnd.google-apps.presentation',
-    'application/vnd.google-apps.drawing',
-}
-CATEGORY_CONFIG = {
-    'planos': {
-        'label': 'Planos',
-        'env_name': 'DRIVE_PLANOS_FOLDER_NAME',
-        'folder_names': (
-            'PLANOS',
-            'PLANOS_PRODUCCION',
-            'PLANOS DE PRODUCCION',
-        ),
-    },
-    'otros': {
-        'label': 'Otros documentos',
-        'env_name': 'DRIVE_OTROS_DOCUMENTOS_FOLDER_NAME',
-        'folder_names': (
-            'DOCUMENTOS',
-            'OTROS_DOCUMENTOS',
-            'OTROS DOCUMENTOS',
-        ),
-    },
 }
 
 
@@ -90,80 +72,24 @@ def _error(message, status=400):
     return jsonify({'success': False, 'error': message}), status
 
 
-def _normalize_name(value):
-    normalized = unicodedata.normalize('NFKD', str(value or ''))
-    normalized = ''.join(
-        character for character in normalized
-        if not unicodedata.combining(character)
-    )
-    return re.sub(r'[^A-Z0-9]+', '_', normalized.upper()).strip('_')
-
-
-def _category_config(category):
-    config = CATEGORY_CONFIG.get(category)
-    if config is None:
+def _category_mode(category):
+    """The Drive picker mode backing a stored tracking category."""
+    mode_key = DOCUMENT_CATEGORY_MODES.get(category)
+    if mode_key is None:
         raise ValueError('La categoría de documentos no es válida.')
-    return config
+    return get_mode(mode_key)
 
-
-def _expected_folder_names(category):
-    config = _category_config(category)
-    custom_name = str(os.environ.get(config['env_name']) or '').strip()
-    names = list(config['folder_names'])
-    if custom_name:
-        names.insert(0, custom_name)
-    return tuple(dict.fromkeys(names))
-
-
-def _find_ot_folder(service, ot_code):
-    """Localiza la carpeta de la OT dentro del contenedor anual configurado."""
-    return get_ot_drive_folder(service, ot_code)
-
-
-def _matching_category_folders(service, ot_folder_id, category):
-    expected = {
-        _normalize_name(name)
-        for name in _expected_folder_names(category)
-    }
-    return [
-        folder
-        for folder in get_drive_subfolders(service, ot_folder_id)
-        if _normalize_name(folder.get('name')) in expected
-    ]
 
 def _is_allowed_document(file_data):
-    name = str(file_data.get('name') or '').strip()
-    mime_type = str(file_data.get('mimeType') or '').strip().lower()
-    extension = Path(name).suffix.lower()
-
-    if not name or not file_data.get('id'):
-        return False
-    if mime_type.startswith('image/') or extension in IMAGE_EXTENSIONS:
-        return False
-    if mime_type in {
-        'application/vnd.google-apps.folder',
-        'application/vnd.google-apps.shortcut',
-    }:
-        return False
-    return True
+    return is_allowed_document(file_data)
 
 
 def _is_previewable(file_data):
-    mime_type = str(file_data.get('mimeType') or '')
-    name = str(file_data.get('name') or '')
-    return (
-            mime_type == 'application/pdf'
-            or mime_type in GOOGLE_EXPORTABLE_MIME_TYPES
-            or name.lower().endswith('.pdf')
-    )
+    return is_previewable(file_data)
 
 
 def _safe_size(value):
-    try:
-        parsed = int(value)
-    except (TypeError, ValueError):
-        return None
-    return parsed if parsed >= 0 else None
+    return safe_size(value)
 
 
 def _read_document_upload(file_storage):
@@ -194,92 +120,10 @@ def _read_document_upload(file_storage):
     return safe_name, mime_type, content
 
 
-def _list_documents_in_folder(service, folder_id):
-    query = (
-        f"'{folder_id}' in parents and "
-        "mimeType!='application/vnd.google-apps.folder' and trashed=false"
-    )
-    return _list_drive_files(
-        service,
-        query,
-        'id, name, mimeType, size, modifiedTime, parents',
-        order_by='name',
-    )
-
-
 def _list_candidates_for_ot(service, ot_code, category):
-    """Lista la carpeta temática nueva y conserva la raíz como respaldo legado."""
-    ot_folder_id, ot_folder_name = _find_ot_folder(service, ot_code)
-    if not ot_folder_id:
-        return {
-            'folder_found': False,
-            'ot_folder_found': False,
-            'category_folder_found': False,
-            'folder_id': None,
-            'folder_name': None,
-            'source_folders': [],
-            'files': [],
-        }
+    """Selectable Drive files for one document tab, via the shared picker."""
+    return list_ot_drive_candidates(service, ot_code, _category_mode(category).key)
 
-    category_folders = _matching_category_folders(
-        service,
-        ot_folder_id,
-        category,
-    )
-    if category_folders:
-        source_folders = [
-            {
-                'id': folder.get('id'),
-                'name': folder.get('name'),
-                'location_label': folder.get('name') or 'Subcarpeta',
-            }
-            for folder in category_folders
-            if folder.get('id')
-        ]
-    else:
-        source_folders = [
-            {
-                'id': ot_folder_id,
-                'name': ot_folder_name,
-                'location_label': 'Carpeta principal de la OT (estructura anterior)',
-            },
-        ]
-
-    candidates = []
-    seen_ids = set()
-    for source in source_folders:
-        for file_data in _list_documents_in_folder(service, source['id']):
-            if not _is_allowed_document(file_data):
-                continue
-            file_id = file_data.get('id')
-            if not file_id or file_id in seen_ids:
-                continue
-            seen_ids.add(file_id)
-            candidates.append({
-                'id': file_id,
-                'name': file_data['name'],
-                'mime_type': (
-                        file_data.get('mimeType')
-                        or 'application/octet-stream'
-                ),
-                'size': _safe_size(file_data.get('size')),
-                'modified_time': file_data.get('modifiedTime'),
-                'previewable': _is_previewable(file_data),
-                'folder_id': source['id'],
-                'folder_name': source['name'],
-                'location_label': source['location_label'],
-            })
-
-    candidates.sort(key=lambda item: str(item.get('name') or '').casefold())
-    return {
-        'folder_found': True,
-        'ot_folder_found': True,
-        'category_folder_found': bool(category_folders),
-        'folder_id': ot_folder_id,
-        'folder_name': ot_folder_name,
-        'source_folders': source_folders,
-        'files': candidates,
-    }
 
 def _document_payload(document):
     if document is None:
@@ -315,12 +159,48 @@ def _document_payload(document):
 
 def _get_selected_documents(ot_id):
     ensure_tracking_storage_schema()
-    documents = DocumentoSeguimiento.query.filter_by(ot_id=ot_id).all()
-    by_category = {document.categoria: document for document in documents}
-    return {
-        category: _document_payload(by_category.get(category))
-        for category in CATEGORY_CONFIG
+    documents = DocumentoSeguimiento.query.filter_by(ot_id=ot_id).order_by(
+        DocumentoSeguimiento.fecha_actualizacion.desc(),
+        DocumentoSeguimiento.id.desc(),
+    ).all()
+    by_category = {
+        category: [
+            document for document in documents
+            if document.categoria == category
+        ]
+        for category in DOCUMENT_CATEGORY_MODES
     }
+    if _supports_documents_v2():
+        return {
+            category: [_document_payload(document) for document in matches]
+            for category, matches in by_category.items()
+        }
+
+    # Pre-0030 compatibility is deliberately deterministic: newest update,
+    # then greatest stable reference ID. The old constraint normally permits
+    # one row, but a drifted database must never depend on unordered ``first``.
+    return {
+        category: _document_payload(matches[0] if matches else None)
+        for category, matches in by_category.items()
+    }
+
+
+def _supports_documents_v2():
+    return bool(getattr(
+        get_schema_capabilities(),
+        'supports_tracking_documents_v2',
+        False,
+    ))
+
+
+def _apply_candidate(document, candidate):
+    document.drive_file_id = candidate['id']
+    document.drive_folder_id = candidate['folder_id']
+    document.nombre = candidate['name']
+    document.mime_type = candidate['mime_type']
+    document.tamano = candidate['size']
+    document.carpeta_nombre = candidate['folder_name']
+    document.actualizado_por_id = current_user.id
 
 
 @documentos_seguimiento_bp.get(
@@ -336,6 +216,7 @@ def listar_documentos(ot_id):
             return _error('La OT no existe.', 404)
         return jsonify({
             'success': True,
+            'multi_file': _supports_documents_v2(),
             'documents': _get_selected_documents(ot_id),
         })
     except TrackingSchemaError:
@@ -364,7 +245,7 @@ def listar_documentos(ot_id):
 @permission_required('production.edit')
 def listar_candidatos(ot_id, category):
     try:
-        config = _category_config(category)
+        mode = _category_mode(category)
     except ValueError as error:
         return _error(str(error), 404)
 
@@ -390,11 +271,23 @@ def listar_candidatos(ot_id, category):
 
     try:
         result = _list_candidates_for_ot(service, str(ot.ot).strip(), category)
+        try:
+            ensure_tracking_storage_schema()
+            published_ids = {
+                drive_file_id for (drive_file_id,) in db.session.query(
+                    DocumentoSeguimiento.drive_file_id
+                ).filter_by(ot_id=ot_id, categoria=category).all()
+            }
+        except TrackingSchemaError:
+            published_ids = set()
+        for file_data in result.get('files', []):
+            file_data['published'] = file_data.get('id') in published_ids
         return jsonify({
             'success': True,
             'category': category,
-            'label': config['label'],
-            'expected_folders': list(_expected_folder_names(category)),
+            'label': mode.label,
+            'presentation': mode.presentation,
+            'expected_folders': list(expected_folder_names(mode.key)),
             **result,
         })
     except Exception:
@@ -414,7 +307,7 @@ def listar_candidatos(ot_id, category):
 @permission_required('production.edit')
 def subir_documento(ot_id, category):
     try:
-        config = _category_config(category)
+        mode = _category_mode(category)
     except ValueError as error:
         return _error(str(error), 404)
 
@@ -441,7 +334,7 @@ def subir_documento(ot_id, category):
         folder = ensure_ot_category_folder(
             service,
             str(ot.ot).strip(),
-            config['folder_names'][0],
+            mode.folder_names[0],
         )
         uploaded = upload_drive_file(
             service,
@@ -515,7 +408,7 @@ def subir_documento(ot_id, category):
 @permission_required('production.edit')
 def guardar_documento(ot_id, category):
     try:
-        config = _category_config(category)
+        mode = _category_mode(category)
     except ValueError as error:
         return _error(str(error), 404)
 
@@ -539,14 +432,8 @@ def guardar_documento(ot_id, category):
     if not isinstance(payload, dict):
         return _error('La selección enviada no es válida.')
 
-    raw_file_id = payload.get('file_id')
-    file_id = str(raw_file_id or '').strip()
     try:
         ensure_tracking_storage_schema()
-        selected = DocumentoSeguimiento.query.filter_by(
-            ot_id=ot_id,
-            categoria=category,
-        ).one_or_none()
     except TrackingSchemaError:
         db.session.rollback()
         return _error(
@@ -563,24 +450,47 @@ def guardar_documento(ot_id, category):
         )
         return _error('No fue posible consultar el documento publicado.', 500)
 
-    if not file_id:
-        if selected is not None:
-            previous_name = selected.nombre
-            db.session.delete(selected)
-            db.session.add(BitacoraOT(
-                ot_id=ot_id,
-                usuario_id=current_user.id,
-                usuario_nombre=getattr(current_user, 'nombre', 'Administrador'),
-                mensaje=f'Retiró {previous_name} de {config["label"]}.',
-                tipo='audit',
-            ))
-            db.session.commit()
-        return jsonify({
-            'success': True,
-            'document': None,
-        })
+    supports_v2 = _supports_documents_v2()
+    if supports_v2:
+        raw_ids = payload.get('file_ids')
+        if raw_ids is None and 'file_id' in payload:
+            raw_ids = [payload.get('file_id')]
+        if not isinstance(raw_ids, list):
+            return _error('La selección enviada no es válida.')
+        file_ids = list(dict.fromkeys(
+            str(file_id or '').strip() for file_id in raw_ids
+        ))
+        if not file_ids or any(not file_id for file_id in file_ids):
+            return _error(
+                'Selecciona al menos un archivo. Para retirar usa su referencia exacta.'
+            )
+        if len(file_ids) > 100:
+            return _error('Puedes vincular hasta 100 archivos por operación.')
+    else:
+        file_id = str(payload.get('file_id') or '').strip()
+        selected = DocumentoSeguimiento.query.filter_by(
+            ot_id=ot_id,
+            categoria=category,
+        ).order_by(
+            DocumentoSeguimiento.fecha_actualizacion.desc(),
+            DocumentoSeguimiento.id.desc(),
+        ).first()
+        if not file_id:
+            if selected is not None:
+                previous_name = selected.nombre
+                db.session.delete(selected)
+                db.session.add(BitacoraOT(
+                    ot_id=ot_id,
+                    usuario_id=current_user.id,
+                    usuario_nombre=getattr(current_user, 'nombre', 'Administrador'),
+                    mensaje=f'Retiró {previous_name} de {mode.label}.',
+                    tipo='audit',
+                ))
+                db.session.commit()
+            return jsonify({'success': True, 'document': None})
+        file_ids = [file_id]
 
-    if not DRIVE_ID_PATTERN.fullmatch(file_id):
+    if any(not DRIVE_ID_PATTERN.fullmatch(file_id) for file_id in file_ids):
         return _error('El identificador del archivo no es válido.')
 
     service = get_drive_service()
@@ -589,41 +499,63 @@ def guardar_documento(ot_id, category):
 
     try:
         result = _list_candidates_for_ot(service, str(ot.ot).strip(), category)
-        candidate = next(
-            (
-                file_data for file_data in result['files']
-                if file_data['id'] == file_id
-            ),
-            None,
-        )
-        if candidate is None:
+        candidates = {
+            file_data['id']: file_data for file_data in result['files']
+            if file_data.get('id') in file_ids
+        }
+        if len(candidates) != len(file_ids):
             return _error(
-                'El archivo no pertenece a la carpeta permitida o es una imagen.',
+                'Uno o más archivos no pertenecen a la carpeta permitida o son imágenes.',
                 400,
             )
 
+        if supports_v2:
+            existing = DocumentoSeguimiento.query.filter(
+                DocumentoSeguimiento.ot_id == ot_id,
+                DocumentoSeguimiento.categoria == category,
+                DocumentoSeguimiento.drive_file_id.in_(file_ids),
+            ).all()
+            existing_by_drive_id = {
+                document.drive_file_id: document for document in existing
+            }
+            linked = []
+            created_count = 0
+            for file_id in file_ids:
+                document = existing_by_drive_id.get(file_id)
+                if document is None:
+                    document = DocumentoSeguimiento(
+                        ot_id=ot_id,
+                        categoria=category,
+                    )
+                    _apply_candidate(document, candidates[file_id])
+                    db.session.add(document)
+                    db.session.add(BitacoraOT(
+                        ot_id=ot_id,
+                        usuario_id=current_user.id,
+                        usuario_nombre=getattr(current_user, 'nombre', 'Administrador'),
+                        mensaje=f'Publicó {candidates[file_id]["name"]} en {mode.label}.',
+                        tipo='audit',
+                    ))
+                    created_count += 1
+                linked.append(document)
+            db.session.commit()
+            return jsonify({
+                'success': True,
+                'documents': [_document_payload(document) for document in linked],
+                'created': created_count,
+                'already_linked': len(linked) - created_count,
+            })
+
+        candidate = candidates[file_ids[0]]
         if selected is None:
-            selected = DocumentoSeguimiento(
-                ot_id=ot_id,
-                categoria=category,
-            )
+            selected = DocumentoSeguimiento(ot_id=ot_id, categoria=category)
             db.session.add(selected)
-
-        selected.drive_file_id = candidate['id']
-        selected.drive_folder_id = candidate['folder_id']
-        selected.nombre = candidate['name']
-        selected.mime_type = candidate['mime_type']
-        selected.tamano = candidate['size']
-        selected.carpeta_nombre = candidate['folder_name']
-        selected.actualizado_por_id = current_user.id
-
+        _apply_candidate(selected, candidate)
         db.session.add(BitacoraOT(
             ot_id=ot_id,
             usuario_id=current_user.id,
             usuario_nombre=getattr(current_user, 'nombre', 'Administrador'),
-            mensaje=(
-                f'Publicó {candidate["name"]} en {config["label"]}.'
-            ),
+            mensaje=f'Publicó {candidate["name"]} en {mode.label}.',
             tipo='audit',
         ))
         db.session.commit()
@@ -631,6 +563,12 @@ def guardar_documento(ot_id, category):
             'success': True,
             'document': _document_payload(selected),
         })
+    except IntegrityError:
+        db.session.rollback()
+        return _error(
+            'Uno de los archivos ya fue vinculado por otra operación.',
+            409,
+        )
     except Exception as error:
         db.session.rollback()
         current_app.logger.exception(
@@ -639,6 +577,62 @@ def guardar_documento(ot_id, category):
             extra={'ot_id': ot_id, 'category': category},
         )
         return _error('No fue posible guardar el archivo seleccionado.', 500)
+
+
+@documentos_seguimiento_bp.delete(
+    '/api/seguimiento/<int:ot_id>/documentos/<category>/<int:document_id>'
+)
+@login_required
+@permission_required('production.edit')
+def retirar_documento(ot_id, category, document_id):
+    try:
+        mode = _category_mode(category)
+    except ValueError as error:
+        return _error(str(error), 404)
+
+    try:
+        ensure_tracking_storage_schema()
+        document = DocumentoSeguimiento.query.filter_by(
+            id=document_id,
+            ot_id=ot_id,
+            categoria=category,
+        ).one_or_none()
+        if document is None:
+            return _error('El documento vinculado no existe.', 404)
+
+        name = document.nombre
+        db.session.delete(document)
+        db.session.add(BitacoraOT(
+            ot_id=ot_id,
+            usuario_id=current_user.id,
+            usuario_nombre=getattr(current_user, 'nombre', 'Administrador'),
+            mensaje=f'Retiró {name} de {mode.label}.',
+            tipo='audit',
+        ))
+        db.session.commit()
+        return jsonify({
+            'success': True,
+            'document_id': document_id,
+        })
+    except TrackingSchemaError:
+        db.session.rollback()
+        return _error(
+            'No fue posible preparar el almacenamiento de documentos. '
+            'Vuelve a intentarlo en un momento.',
+            503,
+        )
+    except Exception as error:
+        db.session.rollback()
+        current_app.logger.exception(
+            'tracking_document_unlink_failed exception_type=%s',
+            type(error).__name__,
+            extra={
+                'ot_id': ot_id,
+                'category': category,
+                'document_id': document_id,
+            },
+        )
+        return _error('No fue posible retirar el documento del seguimiento.', 500)
 
 
 def _download_filename(name, mime_type):
@@ -653,7 +647,7 @@ def _download_filename(name, mime_type):
     return raw_name
 
 
-def _load_drive_file(document):
+def _load_drive_file(document, *, allow_preview_image=False):
     service = get_drive_service()
     if service is None:
         raise RuntimeError('No fue posible conectar con Google Drive.')
@@ -668,7 +662,9 @@ def _load_drive_file(document):
         raise FileNotFoundError('El archivo fue eliminado de Drive.')
     if document.drive_folder_id not in (metadata.get('parents') or []):
         raise PermissionError('El archivo ya no está en la carpeta permitida.')
-    if not _is_allowed_document(metadata):
+    if not _is_allowed_document(metadata) and not (
+        allow_preview_image and is_safe_preview_image(metadata)
+    ):
         raise PermissionError('El archivo no es un documento permitido.')
 
     declared_size = _safe_size(metadata.get('size'))
@@ -723,15 +719,20 @@ def previsualizar_documento(document_id):
     if document is None:
         return _error('El documento no existe.', 404)
     if not document.es_previsualizable:
-        return _error('La vista interna está disponible únicamente para PDF.', 415)
+        return _error('La vista interna está disponible para PDF e imágenes compatibles.', 415)
 
     try:
-        buffer, mime_type, output_name = _load_drive_file(document)
-        if mime_type != 'application/pdf':
-            return _error('La vista interna está disponible únicamente para PDF.', 415)
+        buffer, mime_type, output_name = _load_drive_file(
+            document,
+            allow_preview_image=True,
+        )
+        if mime_type != 'application/pdf' and mime_type not in {
+            'image/jpeg', 'image/png', 'image/webp', 'image/gif',
+        }:
+            return _error('La vista interna está disponible para PDF e imágenes compatibles.', 415)
         response = send_file(
             buffer,
-            mimetype='application/pdf',
+            mimetype=mime_type,
             download_name=output_name,
             as_attachment=False,
             conditional=True,
@@ -765,7 +766,10 @@ def descargar_documento(document_id):
         return _error('El documento no existe.', 404)
 
     try:
-        buffer, mime_type, output_name = _load_drive_file(document)
+        buffer, mime_type, output_name = _load_drive_file(
+            document,
+            allow_preview_image=True,
+        )
         return send_file(
             buffer,
             mimetype=mime_type,

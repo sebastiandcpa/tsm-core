@@ -120,19 +120,139 @@ def _load_drive_credential_data():
         current_app.logger.error('google_credentials_missing')
     return None
 
+#: What a caller should be told when Drive cannot serve a request. "Could not
+#: connect" was previously returned for both cases, which sent an operator
+#: looking for a network fault when in fact the process had no credentials at
+#: all — the two need different actions, so they get different sentences.
+DRIVE_NOT_CONFIGURED = (
+    'Google Drive no está configurado en este servidor: falta la credencial de '
+    'la cuenta de servicio.'
+)
+DRIVE_UNREACHABLE = 'No fue posible conectar con Google Drive.'
+_drive_unavailable = {'reason': None}
+
+
+def drive_unavailable_message():
+    """Why the last client build failed, in terms an operator can act on."""
+    return _drive_unavailable['reason'] or DRIVE_UNREACHABLE
+
+
+_drive_client_lock = threading.Lock()
+#: Credentials are process-wide on purpose: they hold the OAuth token, and
+#: sharing them is what stops every photograph from paying for a token exchange.
+_drive_credentials = {'fingerprint': None, 'credentials': None}
+#: The Drive client is NOT process-wide. ``googleapiclient`` drives it through an
+#: ``httplib2.Http``, which caches live TLS sockets in ``self.connections`` with
+#: no locking at all. Two Flask worker threads answering two <img> requests would
+#: then read and write the same socket, which is what produced
+#: DECRYPTION_FAILED_OR_BAD_RECORD_MAC, WRONG_VERSION_NUMBER and a connection
+#: closed underneath another thread. One client per thread keeps every socket
+#: confined to the thread that uses it.
+_drive_thread_state = threading.local()
+
+
+def _credential_fingerprint(credential_data):
+    """Identity of the configured service account, holding no secret material."""
+    return (
+        str(credential_data.get('client_email') or ''),
+        str(credential_data.get('private_key_id') or ''),
+    )
+
+
+def reset_drive_client_cache():
+    """Drop the memoised credentials and this thread's client; used by tests."""
+    with _drive_client_lock:
+        _drive_credentials.update({'fingerprint': None, 'credentials': None})
+    _drive_unavailable['reason'] = None
+    for attribute in ('fingerprint', 'service', 'session'):
+        if hasattr(_drive_thread_state, attribute):
+            delattr(_drive_thread_state, attribute)
+
+
+def _shared_credentials(credential_data, fingerprint):
+    """The one credentials object for this process, and therefore one token."""
+    with _drive_client_lock:
+        if (_drive_credentials['fingerprint'] == fingerprint
+                and _drive_credentials['credentials'] is not None):
+            return _drive_credentials['credentials']
+        credentials = google.oauth2.service_account.Credentials.from_service_account_info(
+            credential_data, scopes=SCOPES,
+        )
+        _drive_credentials.update({'fingerprint': fingerprint, 'credentials': credentials})
+        return credentials
+
+
+def _build_drive_client():
+    """Return ``(credentials, service)``: a shared token, a thread-owned transport.
+
+    Building the client costs a couple of milliseconds and no network — the
+    discovery document ships with the library — so doing it once per worker
+    thread is cheap. What must never be shared is the transport underneath it.
+    """
+    credential_data = _load_drive_credential_data()
+    if (credential_data is None):
+        _drive_unavailable['reason'] = DRIVE_NOT_CONFIGURED
+        return (None, None)
+    fingerprint = _credential_fingerprint(credential_data)
+    credentials = _shared_credentials(credential_data, fingerprint)
+    _drive_unavailable['reason'] = None
+
+    if (getattr(_drive_thread_state, 'fingerprint', None) == fingerprint
+            and getattr(_drive_thread_state, 'service', None) is not None):
+        return (credentials, _drive_thread_state.service)
+
+    service = googleapiclient.discovery.build(
+        'drive', 'v3', credentials=credentials, cache_discovery=False,
+    )
+    service_http = getattr(service, '_http', None)
+    if (service_http is not None):
+        service_http.timeout = DRIVE_HTTP_TIMEOUT_SECONDS
+    _drive_thread_state.fingerprint = fingerprint
+    _drive_thread_state.service = service
+    # A client rebuilt for a new fingerprint must not keep the old session.
+    _drive_thread_state.session = None
+    return (credentials, service)
+
+
+def get_drive_authorized_session():
+    """A requests session for thumbnailLink, owned by the calling thread.
+
+    ``requests.Session`` holds its own connection pool, so it carries the same
+    hazard as the httplib2 transport and is kept thread-local for the same
+    reason. The credentials it signs with are still the shared ones.
+    """
+    credentials = _build_drive_client()[0]
+    if credentials is None:
+        return None
+    session = getattr(_drive_thread_state, 'session', None)
+    if session is not None:
+        return session
+    from google.auth.transport.requests import AuthorizedSession
+
+    session = AuthorizedSession(credentials)
+    _drive_thread_state.session = session
+    return session
+
+
 def get_drive_service():
     try:
-        credential_data = _load_drive_credential_data()
-        if (credential_data is None):
-            return None
-        credentials = google.oauth2.service_account.Credentials.from_service_account_info(credential_data, scopes=SCOPES)
-        service = googleapiclient.discovery.build('drive', 'v3', credentials=credentials, cache_discovery=False)
-        service_http = getattr(service, '_http', None)
-        if (service_http is not None):
-            service_http.timeout = DRIVE_HTTP_TIMEOUT_SECONDS
-        return service
+        return _build_drive_client()[1]
     except Exception:
+        _drive_unavailable['reason'] = DRIVE_UNREACHABLE
         current_app.logger.exception('google_drive_client_creation_failed')
+        return None
+
+
+def get_drive_credentials():
+    """The service-account credentials behind the shared Drive client.
+
+    Needed to sign a ``thumbnailLink`` request, which is an ordinary HTTPS GET
+    rather than a Drive API method.
+    """
+    try:
+        return _build_drive_client()[0]
+    except Exception:
+        current_app.logger.exception('google_drive_credentials_unavailable')
         return None
 
 def get_parent_folder_by_ot(ot_code):
@@ -254,7 +374,10 @@ def get_drive_subfolders(service, parent_folder_id):
 def get_images_in_folder(service, folder_id):
     try:
         query = f"'{folder_id}' in parents and mimeType contains 'image/' and trashed=false"
-        return _list_drive_files(service, query, 'id, name, thumbnailLink, mimeType, size, parents', order_by='name')
+        # createdTime and the EXIF block travel with the listing so the picker
+        # can group photographs by the day they were taken without a second
+        # request per file.
+        return _list_drive_files(service, query, 'id, name, thumbnailLink, mimeType, size, parents, createdTime, modifiedTime, imageMediaMetadata(time)', order_by='name')
     except Exception:
         current_app.logger.exception('drive_image_list_failed', extra={'folder_id': folder_id})
         return []
@@ -304,9 +427,13 @@ def tracking_photos_for_ot(ot_id):
         {
             'id': photo.drive_file_id,
             'name': photo.nombre,
-            # Served from the stored Drive id through the existing image route
-            # rather than a Drive thumbnailLink obtained by listing folders.
+            # A selector shows previews, so this points at the thumbnail route
+            # rather than the full-image one: rendering a gallery must not pull
+            # the original bytes of every published photograph.
             'thumbnailLink': url_for(
+                'gestion_ot_bp.seguimiento_photo_thumbnail', photo_id=photo.id
+            ),
+            'imageLink': url_for(
                 'gestion_ot_bp.seguimiento_photo_image', photo_id=photo.id
             ),
             'source': 'tracking',

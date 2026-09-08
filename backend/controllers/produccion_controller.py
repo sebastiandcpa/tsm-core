@@ -21,6 +21,7 @@ from models.produccion import (
     AvanceElementoProcesoV5,
     BitacoraOT,
     ComponenteOT,
+    ComponenteOTV5,
     ImportacionPackingList,
     ImportacionPackingListV5,
     PackingList,
@@ -29,6 +30,9 @@ from models.produccion import (
     ProcesoProduccion,
     RutaProceso,
     RutaProduccion,
+    RutaProduccionOT,
+    RutaVersion,
+    RutaVersionProceso,
     utc_now,
 )
 from utils.production_schema import ensure_production_storage_schema
@@ -1412,6 +1416,22 @@ def listar_rutas_produccion():
 def _route_steps(route):
     if route is None:
         return []
+    current_version = (
+        RutaVersion.query.filter_by(
+            ruta_id=route.id,
+            estado='PUBLICADA',
+            es_actual=True,
+        ).one_or_none()
+        if get_schema_capabilities().supports_v5_production_route_versions
+        else None
+    )
+    if current_version is not None:
+        return (
+            RutaVersionProceso.query
+            .filter_by(ruta_version_id=current_version.id)
+            .order_by(RutaVersionProceso.orden.asc())
+            .all()
+        )
     return (
         RutaProceso.query.filter_by(ruta_id=route.id)
         .order_by(RutaProceso.orden.asc())
@@ -1459,6 +1479,11 @@ def _normalized_process_rows(component, route_steps, process_catalog, user_id):
         step.proceso.codigo: step.orden
         for step in route_steps
     }
+    route_version_steps = {
+        step.proceso.codigo: step.id
+        for step in route_steps
+        if getattr(step, 'ruta_version_id', None) is not None
+    }
     applicable = set(route_order)
     rows = []
     for process in process_catalog:
@@ -1470,14 +1495,22 @@ def _normalized_process_rows(component, route_steps, process_catalog, user_id):
             if is_applicable and legacy_value is not None
             else None
         )
-        rows.append(AvanceElementoProceso(
+        values = dict(
             componente_id=component.id,
             proceso_id=process.id,
             orden=route_order.get(process.codigo, process.orden),
             aplica=is_applicable,
             cantidad_completada=completed,
             actualizado_por_id=user_id,
-        ))
+        )
+        if get_schema_capabilities().supports_v5_production_execution:
+            values.update(
+                ruta_version_proceso_id=route_version_steps.get(process.codigo),
+                estado='PENDIENTE' if is_applicable else 'OMITIDO',
+            )
+            rows.append(AvanceElementoProcesoV5(**values))
+        else:
+            rows.append(AvanceElementoProceso(**values))
     return rows
 
 
@@ -1691,6 +1724,20 @@ def importar_excel():
 
         route = None
         route_steps = []
+        manual_routes_supported = bool(getattr(
+            get_schema_capabilities(), 'supports_manual_ot_routes', False
+        ))
+        if not import_metadata['ruta_codigo'] and manual_routes_supported:
+            owned_route = RutaProduccionOT.query.filter_by(
+                ot_id=work_order.item,
+                activo=True,
+            ).one_or_none()
+            if owned_route is not None and RutaVersion.query.filter_by(
+                ruta_id=owned_route.id,
+                estado='PUBLICADA',
+                es_actual=True,
+            ).first() is not None:
+                import_metadata['ruta_codigo'] = owned_route.codigo
         if import_metadata['ruta_codigo']:
             route = RutaProduccion.query.filter_by(
                 codigo=import_metadata['ruta_codigo'],
@@ -1700,6 +1747,19 @@ def importar_excel():
                 return jsonify({
                     'success': False,
                     'error': 'La ruta de fabricación seleccionada no existe.',
+                }), 400
+            route_owner = (
+                db.session.get(RutaProduccionOT, route.id)
+                if manual_routes_supported else None
+            )
+            if (
+                route_owner is not None
+                and route_owner.ot_id is not None
+                and route_owner.ot_id != work_order.item
+            ):
+                return jsonify({
+                    'success': False,
+                    'error': 'La ruta manual pertenece a otra OT.',
                 }), 400
             route_steps = _route_steps(route)
             if not route_steps:
@@ -1781,6 +1841,16 @@ def importar_excel():
             import_record_v5.fecha_resolucion = utc_now()
 
         new_components = []
+        route_version = (
+            RutaVersion.query.filter_by(
+                ruta_id=route.id,
+                estado='PUBLICADA',
+                es_actual=True,
+            ).one_or_none()
+            if route is not None
+            and get_schema_capabilities().supports_v5_production_route_versions
+            else None
+        )
         for component_data in validated_components:
             component_route = (
                 route
@@ -1803,6 +1873,15 @@ def importar_excel():
             db.session.add(component)
             new_components.append(component)
         db.session.flush()
+        if route_version is not None:
+            component_ids = [
+                component.id for component in new_components
+                if component.categoria == 'FABRICACION'
+            ]
+            for component_v5 in ComponenteOTV5.query.filter(
+                ComponenteOTV5.id.in_(component_ids)
+            ).all():
+                component_v5.ruta_version_id = route_version.id
 
         process_catalog = (
             ProcesoProduccion.query.filter_by(activo=True)

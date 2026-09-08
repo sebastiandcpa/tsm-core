@@ -18,10 +18,6 @@
   color: white;
 }
 
-.login-banner-content {
-  animation: loginContentEnter 0.8s ease-out;
-}
-
 .login-banner h1 {
   font-size: 2.5rem;
   font-weight: 700;
@@ -51,7 +47,6 @@
   border-radius: var(--radius-panel);
   box-shadow: var(--shadow-surface);
   padding: 2.5rem;
-  animation: loginPanelFade 0.5s ease-out;
   border: 1px solid var(--color-border);
 }
 
@@ -100,7 +95,7 @@
   background: var(--color-surface);
   color: var(--color-text);
   font-size: 0.875rem;
-  transition: all 0.2s;
+  transition: border-color 140ms ease-out, box-shadow 140ms ease-out;
 }
 
 .login-input-wrap input:focus {
@@ -145,7 +140,7 @@
   border-radius: var(--radius-control);
   font-weight: 500;
   cursor: pointer;
-  transition: background-color 0.2s;
+  transition: background-color 120ms ease-out;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -159,16 +154,6 @@
 .login-submit:disabled {
   opacity: 0.7;
   cursor: not-allowed;
-}
-
-@keyframes loginPanelFade {
-  from { opacity: 0; transform: translateY(10px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-@keyframes loginContentEnter {
-  from { opacity: 0; transform: translateX(-20px); }
-  to { opacity: 1; transform: translateX(0); }
 }
 
 @media (max-width: 768px) {

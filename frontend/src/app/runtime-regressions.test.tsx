@@ -7,7 +7,9 @@ import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AppMenu } from './layouts/AppSidebar'
+import { AppShell } from './layouts/AppShell'
 import { OrdersPage } from '../features/orders/OrdersPage'
+import { ProductionRouteRibbon } from '../features/production/components/ProductionRouteStrip'
 import { PackingListRail } from '../features/production/components/PackingListRail'
 import { SessionProvider, hasCapability } from '../shared/session'
 import type { CurrentUser } from '../shared/types'
@@ -51,6 +53,7 @@ describe('capability union regression', () => {
     expect(hasCapability(admin, 'production.labor_cost.view')).toBe(false)
     expect(adminMenu).toContain('Personal de Producción')
     expect(adminMenu).toContain('Administración')
+    expect(adminMenu).not.toContain('<svg')
     expect(adminMenu).not.toContain('href="/production"')
     expect(packingRail(admin)).not.toContain('Gestionar')
     expect(hasCapability(admin, 'production.edit')).toBe(false)
@@ -108,6 +111,18 @@ describe('React OT navigation regression', () => {
     expect(fetchMock.mock.calls.every(([url]) => !String(url).includes('/catalogo-ot'))).toBe(true)
   })
 
+  it('leads the production OT header with the title and no icon', () => {
+    const source = readFileSync(resolve(process.cwd(), 'src/features/orders/OrderDomainPage.tsx'), 'utf8')
+    const production = source.slice(source.indexOf('production: {'), source.indexOf('warehouse: {'))
+    const warehouse = source.slice(source.indexOf('warehouse: {'))
+
+    expect(production).toContain("title: 'Edición de fabricación'")
+    expect(production).not.toContain('icon:')
+    // Almacén keeps its glyph, so the header has to render one conditionally.
+    expect(warehouse).toContain("icon: 'warehouse'")
+    expect(source).toContain('{config.icon && <Icon name={config.icon} />}')
+  })
+
   it('keeps edit inside the React route and REST mutation', () => {
     const workspaceSource = readFileSync(resolve(process.cwd(), 'src/features/orders/OrderWorkspacePage.tsx'), 'utf8')
     const apiSource = readFileSync(resolve(process.cwd(), 'src/features/orders/api.ts'), 'utf8')
@@ -115,5 +130,49 @@ describe('React OT navigation regression', () => {
     expect(workspaceSource).not.toContain('/catalogo-ot')
     expect(apiSource).toContain('patchJson')
     expect(apiSource).toContain('`/api/v1/orders/${orderId}`')
+  })
+})
+
+describe('production route ribbon honesty', () => {
+  it('prints a configured total but never the empty one of a migrated OT', () => {
+    const legacy = renderToStaticMarkup(<ProductionRouteRibbon
+      routeLabel="Fabricación pintada" state="LEGACY" totalWeight={0}
+      steps={[{ code: 'hab', name: 'Habilitado', weight: null }]} />)
+    const manual = renderToStaticMarkup(<ProductionRouteRibbon
+      routeLabel="Ruta manual" state="ACTIVE" totalWeight={100}
+      steps={[{ code: 'hab', name: 'Habilitado', weight: 100 }]} />)
+
+    expect(legacy).toContain('Heredada')
+    expect(legacy).not.toContain('0.00%')
+    expect(manual).toContain('100.00%')
+  })
+})
+
+describe('AppShell brand header', () => {
+  it('renders light and dark logo assets without duplicate branding', () => {
+    const admin = user(['administrador_sistema'], adminPermissions)
+    const { container } = render(
+      <MemoryRouter initialEntries={['/dashboard']}>
+        <AppShell user={admin}><div>content</div></AppShell>
+      </MemoryRouter>
+    )
+
+    const brand = container.querySelector('.appbar__brand')
+    expect(brand).not.toBeNull()
+    expect(brand?.getAttribute('role')).toBe('img')
+    expect(brand?.getAttribute('aria-label')).toBe('TSM Core')
+    expect(brand?.textContent).toBe('')
+
+    const lightLogo = container.querySelector('.appbar__logo--light') as HTMLImageElement
+    const darkLogo = container.querySelector('.appbar__logo--dark') as HTMLImageElement
+
+    expect(lightLogo).not.toBeNull()
+    expect(darkLogo).not.toBeNull()
+    expect(lightLogo.getAttribute('src')).toContain('tsm-core-logo-light')
+    expect(darkLogo.getAttribute('src')).toContain('tsm-core-logo-dark')
+
+    expect(lightLogo.getAttribute('alt')).toBe('')
+    expect(darkLogo.getAttribute('alt')).toBe('')
+    expect(container.querySelector('.appbar__brand-desc')).toBeNull()
   })
 })

@@ -72,7 +72,7 @@
   line-height: 1;
   text-decoration: none;
   cursor: pointer;
-  transition: all 120ms ease;
+  transition: background-color 120ms ease-out, border-color 120ms ease-out, color 120ms ease-out, transform 100ms ease-out;
   border: 1px solid transparent;
   box-sizing: border-box;
 }

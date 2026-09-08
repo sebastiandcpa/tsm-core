@@ -74,8 +74,33 @@ export async function getProductionTracking(
   )
 }
 
-export function getProductionRoutes(signal?: AbortSignal) {
-  return getJson<{ success: boolean; rutas: Array<{ id: number; codigo: string; nombre: string }> }>('/api/produccion/rutas', signal)
+export interface ManualRouteDraftInput {
+  name: string
+  steps: Array<{ process_id: number; weight: string }>
+}
+
+export function saveManualProductionRoute(
+  orderId: number,
+  payload: ManualRouteDraftInput,
+) {
+  return putJson<{ data: {
+    route_id: number
+    route_code: string
+    version_id: number
+    version: number
+    state: string
+    total_weight: number
+  } }>(`/api/v1/production/orders/${orderId}/route`, payload)
+}
+
+export function activateManualProductionRoute(orderId: number) {
+  return postJson<{ data: {
+    route_id: number
+    route_code: string
+    version_id: number
+    version: number
+    state: string
+  } }>(`/api/v1/production/orders/${orderId}/route/activate`, {})
 }
 
 export function createPackingList(orderId: number, name: string) {

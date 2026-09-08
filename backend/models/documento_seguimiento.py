@@ -13,7 +13,8 @@ class DocumentoSeguimiento(db.Model):
         db.UniqueConstraint(
             'ot_id',
             'categoria',
-            name='uq_documentos_seguimiento_ot_categoria',
+            'drive_file_id',
+            name='uq_documentos_seguimiento_ot_categoria_drive_file',
         ),
         db.CheckConstraint(
             "categoria IN ('planos', 'otros')",
@@ -62,4 +63,10 @@ class DocumentoSeguimiento(db.Model):
                     'application/vnd.google-apps.drawing',
                 }
                 or self.nombre.lower().endswith('.pdf')
+                or self.mime_type in {
+                    'image/jpeg', 'image/png', 'image/webp', 'image/gif',
+                }
+                or self.nombre.lower().endswith(
+                    ('.jpg', '.jpeg', '.png', '.webp', '.gif')
+                )
         )

@@ -96,8 +96,10 @@ def test_gallery_uses_stored_drive_ids_without_searching_drive(
     photos = response.get_json()['fotos']
     assert [photo['id'] for photo in photos] == ['drive-photo-1', 'drive-photo-2']
     assert [photo['nombre'] for photo in photos] == ['avance-01.jpg', 'avance-02.jpg']
-    # The thumbnail resolves through the stored id, not a Drive folder listing.
-    assert photos[0]['thumbnail'].endswith('/imagen')
+    # The thumbnail resolves through the stored id, not a Drive folder listing,
+    # and points at the preview route: opening the selector must not pull the
+    # original bytes of every published photograph.
+    assert photos[0]['thumbnail'].endswith('/miniatura')
 
 
 def test_photo_count_uses_stored_metadata_without_searching_drive(

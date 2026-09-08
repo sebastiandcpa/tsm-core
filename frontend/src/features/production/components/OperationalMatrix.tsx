@@ -23,7 +23,8 @@ interface OperationalMatrixProps {
   components: ProductionOrderComponent[]
   emptyMessage: string
   canEdit: boolean
-  onExecute?: (target: ProductionExecutionTarget) => void
+  canExecute: boolean
+  onExecute?: (target: ProductionExecutionTarget, returnFocus: HTMLButtonElement) => void
 }
 
 interface OpenActionMenu {
@@ -40,6 +41,20 @@ function progressState(progress: number | null): string {
   return 'is-zero'
 }
 
+function processStatus(cell: ProductionOrderComponent['processes'][number]) {
+  if (cell.progress !== null && cell.progress >= 99.95) return 'Completo'
+  const labels: Record<string, string> = {
+    EN_EJECUCION: 'En ejecución',
+    PAUSADO: 'Pausado',
+    BLOQUEADO: 'Bloqueado',
+    COMPLETADO: 'Completo',
+    LISTO: 'Listo',
+    OMITIDO: 'Omitido',
+    PENDIENTE: 'Pendiente',
+  }
+  return labels[cell.state] ?? cell.state
+}
+
 // Historical production matrix: two sticky header levels (process group with its
 // identity rule + Prog / Real / % Av fields), frozen element identity block on
 // the left and the dark authoritative TOTAL column pinned to the right.
@@ -50,6 +65,7 @@ export function OperationalMatrix({
   components,
   emptyMessage,
   canEdit,
+  canExecute,
   onExecute,
 }: OperationalMatrixProps) {
   const [focusMode, setFocusMode] = useState(false)
@@ -142,8 +158,7 @@ export function OperationalMatrix({
     const trigger = event.currentTarget
     const rect = trigger.getBoundingClientRect()
     const width = 224
-    const editableProcesses = component.processes.filter((cell) => cell.progress_id !== null && cell.progress_id !== undefined)
-    const height = Math.min(editableProcesses.length, 8) * 34 + 42
+    const height = Math.min(component.processes.length, 8) * 46 + 48
     const left = Math.max(8, Math.min(rect.right - width, window.innerWidth - width - 8))
     const top = rect.bottom + height <= window.innerHeight - 8
       ? rect.bottom + 4
@@ -152,14 +167,15 @@ export function OperationalMatrix({
   }
 
   function execute(target: ProductionExecutionTarget) {
+    const returnFocus = actionMenu?.trigger
     setActionMenu(null)
     setFocusMode(false)
-    onExecute?.(target)
+    if (returnFocus) onExecute?.(target, returnFocus)
   }
 
   function navigateActionMenu(event: React.KeyboardEvent<HTMLDivElement>) {
     if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return
-    const items = Array.from(actionMenuRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? [])
+    const items = Array.from(actionMenuRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)') ?? [])
     if (items.length === 0) return
     event.preventDefault()
     const current = items.indexOf(document.activeElement as HTMLButtonElement)
@@ -173,6 +189,9 @@ export function OperationalMatrix({
     items[next]?.focus()
   }
 
+  // The column belongs to the user's production capability, never to the state
+  // of the route: an inherited route is still executed, and a process that has
+  // no progress row is disabled inside the menu rather than hiding it.
   const editableAction = canEdit && !!onExecute
 
   return (
@@ -295,16 +314,7 @@ export function OperationalMatrix({
                       <Fragment key={process.code}>
                         <td className="matrix-field">{component.quantity}</td>
                         <td className="matrix-field matrix-field--real">
-                          {cell.progress_id !== null && cell.progress_id !== undefined && onExecute ? (
-                            <button type="button" className="execution-cell"
-                              aria-label={`Ver ejecución de ${component.code}: ${process.name}`}
-                              onClick={() => {
-                                const target = executionTarget(component, cell)
-                                if (target) execute(target)
-                              }}>
-                              {cell.completed_quantity === null ? '—' : cell.completed_quantity}
-                            </button>
-                          ) : (cell.completed_quantity === null ? '—' : cell.completed_quantity)}
+                          {cell.completed_quantity === null ? '—' : cell.completed_quantity}
                         </td>
                         <td className={`matrix-field matrix-field--pct ${progressState(cell.progress)}`}>
                           {cell.progress === null ? '—' : `${cell.progress.toFixed(1)}%`}
@@ -342,19 +352,28 @@ export function OperationalMatrix({
         onKeyDown={navigateActionMenu}
       >
         <strong>{actionMenu.component.code}</strong>
-        {actionMenu.component.processes
-          .map((cell) => ({ cell, target: executionTarget(actionMenu.component, cell) }))
-          .filter((item): item is { cell: ProductionOrderComponent['processes'][number]; target: ProductionExecutionTarget } => item.target !== null)
-          .map(({ target }) => <button
+        {actionMenu.component.processes.map((cell, index) => {
+          const target = executionTarget(actionMenu.component, cell)
+          const complete = cell.progress !== null && cell.progress >= 99.95
+          const completed = cell.completed_quantity ?? 0
+          return <button
             type="button"
             role="menuitem"
-            key={target.progressId}
-            onClick={() => execute(target)}
+            key={`${cell.code}-${cell.order}`}
+            disabled={!canExecute || !target}
+            onClick={() => { if (target) execute(target) }}
           >
-            <Icon name="edit" />
-            <span>Registrar / editar <b>{target.processName}</b></span>
-          </button>)}
-        {!actionMenu.component.processes.some((cell) => cell.progress_id !== null && cell.progress_id !== undefined) && <span className="matrix-row-action-menu__empty">Sin procesos editables</span>}
+            <span className={`matrix-row-action-menu__status ${complete ? 'is-complete' : ''}`}>
+              {complete ? <Icon name="check" /> : String(index + 1).padStart(2, '0')}
+            </span>
+            <span>
+              <b>{cell.name}</b>
+              <small>{completed} / {actionMenu.component.quantity} · {processStatus(cell)}</small>
+            </span>
+          </button>
+        })}
+        {!canExecute && <span className="matrix-row-action-menu__empty">Ejecución no disponible para esta OT</span>}
+        {canExecute && !actionMenu.component.processes.some((cell) => cell.progress_id !== null && cell.progress_id !== undefined) && <span className="matrix-row-action-menu__empty">Sin procesos ejecutables</span>}
       </div>, document.body)}
     </section>
   )

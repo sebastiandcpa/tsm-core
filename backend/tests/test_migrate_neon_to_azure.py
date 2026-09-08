@@ -97,7 +97,11 @@ def _build_source(engine, *, revision='20260824_0014'):
                        "(4,'PL ACTIVO 3',0,NULL,NULL,'2026-01-04')"))
 
 
-def _build_target(engine, *, revision='20260905_0027'):
+#: The Alembic revision the Neon→Azure target is pinned at.
+MIGRATION_TARGET_REVISION = '20260905_0027'
+
+
+def _build_target(engine, *, revision=MIGRATION_TARGET_REVISION):
     with engine.begin() as c:
         c.execute(text('CREATE TABLE alembic_version (version_num VARCHAR(32))'))
         c.execute(text('INSERT INTO alembic_version VALUES (:r)'), {'r': revision})
@@ -603,13 +607,16 @@ def test_the_repair_touched_no_schema():
     """The fix lives in the migration tool, never in the Alembic chain.
 
     The historical normalization this tool applies must stay a property of the
-    tool: the moment it needs a migration edit, the constraint that the target
-    is already at 20260905_0027 has been broken.
+    tool: the moment it needs an edit to the chain the target already runs,
+    the constraint that the target is at 20260905_0027 has been broken.
 
     This assertion originally also forbade any frontend change, which was a
     scope boundary for that one task rather than a property of the migration.
-    A later task legitimately changed the SPA, so only the invariant that still
-    means something is checked here.
+    A later task legitimately changed the SPA, so that half was dropped. For
+    the same reason it no longer forbids a brand-new revision above the pinned
+    target: the tool still meets Azure at 0027, and forbidding every future
+    migration was never the invariant. Editing or deleting a revision at or
+    below 0027 still is.
     """
     import subprocess
     repo = pathlib.Path(__file__).resolve().parents[2]
@@ -617,10 +624,14 @@ def test_the_repair_touched_no_schema():
         ['git', 'status', '--short'], cwd=repo, capture_output=True, text=True,
     ).stdout
     for line in changed.splitlines():
-        path = line[3:].strip()
-        if not path:
+        status, path = line[:2].strip(), line[3:].strip()
+        if not path or 'migrations/versions/' not in path:
             continue
-        assert 'migrations/' not in path, 'Alembic tocado: ' + path
+        assert status == '??', 'Revisión existente tocada: ' + path
+        revision = pathlib.PurePosixPath(path).name
+        assert revision > MIGRATION_TARGET_REVISION, (
+            'Revisión nueva por debajo del objetivo de la herramienta: ' + path
+        )
 
 
 def test_a_value_already_present_on_the_source_is_never_overwritten():

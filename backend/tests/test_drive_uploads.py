@@ -69,7 +69,7 @@ def test_photos_are_read_only_from_fotografias_when_new_structure_exists(
     assert visited == ['photos']
 
 
-def test_admin_uploads_plan_to_canonical_drive_folder(
+def test_production_editor_uploads_plan_to_canonical_drive_folder(
     client,
     login,
     ids,
@@ -104,7 +104,7 @@ def test_admin_uploads_plan_to_canonical_drive_folder(
         }
 
     monkeypatch.setattr(document_controller, 'upload_drive_file', fake_upload)
-    login('admin')
+    login('editor')
 
     response = client.post(
         f'/api/seguimiento/{ids["ot"]}/documentos/planos/subir',
@@ -119,7 +119,7 @@ def test_admin_uploads_plan_to_canonical_drive_folder(
     assert uploaded['mime_type'] == 'application/pdf'
 
 
-def test_admin_publishes_uploaded_document(
+def test_production_editor_publishes_uploaded_document(
     app,
     client,
     login,
@@ -146,7 +146,7 @@ def test_admin_publishes_uploaded_document(
             'files': [candidate],
         },
     )
-    login('admin')
+    login('editor')
 
     response = client.put(
         f'/api/seguimiento/{ids["ot"]}/documentos/otros',
@@ -165,10 +165,10 @@ def test_admin_publishes_uploaded_document(
             categoria='otros',
         ).one()
         assert saved.drive_file_id == candidate['id']
-        assert saved.actualizado_por_id == ids['users']['admin']
+        assert saved.actualizado_por_id == ids['users']['editor']
 
 
-def test_admin_uploads_photo_to_fotografias(
+def test_production_editor_uploads_photo_to_fotografias(
     client,
     login,
     ids,
@@ -202,7 +202,7 @@ def test_admin_uploads_photo_to_fotografias(
         'invalidate_photo_count_cache',
         lambda ot_id: invalidated.append(ot_id),
     )
-    login('admin')
+    login('editor')
 
     response = client.post(
         f'/api/seguimiento/{ids["ot"]}/fotos/subir',

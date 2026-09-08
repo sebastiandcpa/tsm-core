@@ -152,7 +152,7 @@ function isoDate(value: unknown): string | null {
 export async function parsePackingListExcel(
   file: File,
   expectedOrder: string,
-  routeCode: string,
+  routeCode = '',
 ): Promise<PackingListPreview> {
   const { Workbook } = await import('exceljs')
   const workbook = new Workbook()
@@ -250,7 +250,6 @@ export async function parsePackingListExcel(
   if (!components.length) throw new Error('El Excel no contiene elementos válidos para importar.')
   const fabrication = components.filter((component) => component.categoria === 'FABRICACION')
   const supply = components.length - fabrication.length
-  if (fabrication.length && !routeCode) throw new Error('Selecciona la ruta de fabricación antes de validar el Excel.')
   if (!detectedOrderCodes.length) warnings.push('No se encontró un código OT dentro del archivo ni en su nombre.')
   const withoutWeight = fabrication.filter((component) => !(Number(component.peso_total_kg) > 0)).length
   if (withoutWeight) warnings.push(`${withoutWeight} elementos de fabricación no contienen peso total.`)

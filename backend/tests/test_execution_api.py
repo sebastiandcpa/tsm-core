@@ -78,6 +78,24 @@ def test_schema_guard_does_not_attempt_to_migrate(client, login, monkeypatch):
     assert response.get_json()['error']['code'] == 'SCHEMA_REQUIRED'
 
 
+def test_omitted_progress_is_not_an_execution_target(app, client, login, execution):
+    from models.produccion import AvanceElementoProcesoV5
+
+    progress_id, _ = execution
+    with app.app_context():
+        db.session.get(AvanceElementoProcesoV5, progress_id).aplica = False
+        db.session.commit()
+    login('editor')
+
+    response = client.get(f'/api/v1/production/progress/{progress_id}/execution')
+
+    assert response.status_code == 409
+    assert response.get_json()['error'] == {
+        'code': 'INVALID_EXECUTION',
+        'message': 'El avance no pertenece al alcance de fabricación aplicable.',
+    }
+
+
 def test_history_protects_legacy_scope_and_cell_overwrite(app, client, login, execution, ids):
     from services.production_execution_service import ProductionExecutionService
     from services.scope_integrity import has_operational_history

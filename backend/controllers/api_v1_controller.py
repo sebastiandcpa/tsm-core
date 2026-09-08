@@ -16,6 +16,7 @@ from extensions import limiter
 from models.usuario import LEGACY_ROLE_ASSIGNMENTS, RolSistema, Usuario
 from utils.auth import permission_required as _page_permission_required
 from utils.rbac_catalog import PERMISSION_SEED, ROLE_KEYS
+from utils.schema_capabilities import get_schema_capabilities
 
 from read_models.order_read_model import MAX_PAGE_SIZE, get_order_summary, list_orders
 from read_models.production_read_model import (
@@ -40,6 +41,7 @@ from services.work_order_service import (
 from controllers.production_execution_controller import register_execution_routes
 from controllers.production_lifecycle_controller import register_lifecycle_routes
 from controllers.production_labor_controller import register_labor_routes
+from controllers.production_route_controller import register_route_routes
 
 import controllers.reporte_fotografico_controller as photo_reports
 from controllers.reporte_fotografico_controller import (
@@ -91,6 +93,7 @@ def _current_permissions():
 register_execution_routes(api_v1_bp, api_error, api_permission_required)
 register_lifecycle_routes(api_v1_bp, api_error, api_permission_required)
 register_labor_routes(api_v1_bp, api_error, api_permission_required)
+register_route_routes(api_v1_bp, api_error, api_permission_required)
 
 
 def _visible_legacy_routes(order):
@@ -298,7 +301,11 @@ def order_workspace_resource(order_id):
         if summary is None:
             return api_error('ORDER_NOT_FOUND', 'La orden solicitada no existe.', 404)
         tracking = _build_tracking_summary(order_id)
-        documents = DocumentoSeguimiento.query.filter_by(ot_id=order_id).all()
+        schema_capabilities = get_schema_capabilities()
+        documents = DocumentoSeguimiento.query.filter_by(ot_id=order_id).order_by(
+            DocumentoSeguimiento.fecha_actualizacion.desc(),
+            DocumentoSeguimiento.id.desc(),
+        ).all()
         uploaders = {
             user.id: user.nombre for user in Usuario.query.filter(
                 Usuario.id.in_({
@@ -356,6 +363,11 @@ def order_workspace_resource(order_id):
                 'manage_tracking': current_user.has_permission('production.edit'),
                 # Photo report stays a Reports action (docs/TRACEABILITY_MATRIX.md).
                 'generate_photo_report': current_user.has_permission('reports.generate'),
+                'tracking_documents_v2': bool(getattr(
+                    schema_capabilities,
+                    'supports_tracking_documents_v2',
+                    False,
+                )),
             },
         }})
     except ValueError:
@@ -446,6 +458,15 @@ def production_order_resource(order_id):
     payload['capabilities'] = {
         'view': True,
         'edit': current_user.has_permission('production.edit'),
+        'execute': (
+            current_user.has_permission('production.edit')
+            and payload['route_configuration']['executable']
+            and get_schema_capabilities().supports_v5_production_execution
+        ),
+        'configure_route': (
+            current_user.has_permission('production.process.edit')
+            and not payload['route_configuration']['locked']
+        ),
         'view_tracking': (
             current_user.has_permission('production.summary.view')
             or current_user.has_permission('production.view')
@@ -1144,6 +1165,33 @@ def generate_photo_report(order_id):
                 'Una o más imágenes no pertenecen a la carpeta de esta OT.',
                 409,
             )
+
+        # A published photograph is stored as a reference: the row knows its
+        # Drive id and its name, never its MIME type or its size. The guards
+        # below need both, so Drive is asked about the *selected* files only —
+        # never about the folder they live in. Without this every OT that has
+        # published evidence failed its own report with INVALID_IMAGE_TYPE,
+        # because an absent mimeType can never start with "image/".
+        needs_metadata = [
+            image_id for image_id in drive_selected_ids
+            if not data_uri_by_id.get(image_id)
+            and not (
+                str(available_by_id[image_id].get('mimeType') or '')
+                and str(available_by_id[image_id].get('size') or '')
+            )
+        ]
+        if needs_metadata:
+            from services import drive_media
+            described = drive_media.describe_files(drive_service, needs_metadata)
+            for image_id, metadata in described.items():
+                available_by_id[image_id] = {**available_by_id[image_id], **metadata}
+            missing = [image_id for image_id in needs_metadata if image_id not in described]
+            if missing:
+                return api_error(
+                    'IMAGE_METADATA_UNAVAILABLE',
+                    'Google Drive no describió una de las fotografías seleccionadas.',
+                    502,
+                )
 
         client_images = {}
         client_total_bytes = 0

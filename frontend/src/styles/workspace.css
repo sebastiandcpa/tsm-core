@@ -92,6 +92,31 @@
 .toolbar-select { display: inline-flex; height: 36px; align-items: center; border: 1px solid var(--tsm-line-strong); border-radius: var(--tsm-radius-control); background: var(--tsm-surface); }
 .toolbar-select:focus-within { border-color: var(--tsm-primary); box-shadow: var(--focus-ring); }
 .toolbar-select select { height: 34px; max-width: 320px; padding: 0 10px; border: 0; outline: 0; background: transparent; color: var(--tsm-text); cursor: pointer; font-family: inherit; font-size: 13.5px; font-weight: 500; }
+.toolbar-select:has(svg) select,
+.toolbar-select:has(.icon) select {
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  appearance: none;
+  padding-right: 4px;
+}
+.toolbar-select:has(svg) select::-ms-expand,
+.toolbar-select:has(.icon) select::-ms-expand {
+  display: none;
+}
+.toolbar-select:has(svg),
+.toolbar-select:has(.icon) {
+  padding-right: 8px;
+}
+.toolbar-select select option {
+  padding: 8px 12px;
+  font-size: 13px;
+  background: var(--tsm-surface);
+  color: var(--tsm-fg-default);
+}
+.toolbar-select svg,
+.toolbar-select .icon {
+  pointer-events: none;
+}
 .toolbar-tabs { display: flex; min-width: 0; align-items: center; gap: 6px; flex-wrap: wrap; }
 .toolbar-tab { display: inline-flex; min-height: 36px; align-items: center; gap: 7px; padding: 0 13px; border: 1px solid var(--tsm-line-strong); border-radius: var(--tsm-radius-control); background: var(--tsm-surface); color: var(--tsm-fg-subtle); cursor: pointer; font-family: inherit; font-size: 13.5px; font-weight: 500; white-space: nowrap; transition: border-color 120ms ease, background 120ms ease, color 120ms ease; }
 .toolbar-tab:hover { border-color: var(--tsm-border-selected); background: var(--tsm-primary-soft); color: var(--tsm-fg-brand); }

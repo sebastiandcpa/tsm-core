@@ -156,3 +156,7 @@
   .dashboard-donut-legend small { grid-column: 2; text-align: left; }
   .dashboard-bars li { grid-template-columns: 78px minmax(52px, 1fr) 62px; }
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-donut__segment { transition-duration: 0s; }
+}

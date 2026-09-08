@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
+import logoLight from '../../assets/tsm-core-logo-light.png'
+import logoDark from '../../assets/tsm-core-logo-dark.png'
 import { Icon } from '../../shared/ui/Icon'
 import { initialsOf } from '../../shared/ui/identity'
 import { AppMenu, NAV_ITEMS } from './AppSidebar'
@@ -44,7 +46,7 @@ interface AppShellProps {
 /**
  * Barra de aplicación superior + columna de contenido. Los dominios operativos
  * permanecen visibles como módulos independientes, igual que en la maqueta de
- * planta; por debajo de 900px la misma lista se abre como cajón.
+ * planta; por debajo de 1120px la misma lista se abre como cajón.
  */
 export function AppShell({ user, children }: AppShellProps) {
   const [drawerOpen, setDrawerOpen] = useState(false)
@@ -110,16 +112,32 @@ export function AppShell({ user, children }: AppShellProps) {
             onClick={() => setDrawerOpen((previous) => !previous)}
             aria-label={drawerOpen ? 'Cerrar navegación' : 'Abrir navegación'}
             aria-expanded={drawerOpen}
+            aria-controls="app-navigation"
           >
             <Icon name={drawerOpen ? 'close' : 'menu'} />
           </button>
         )}
 
-        <span className="appbar__brand">
-          TSM Core <em>Planta</em>
+        <span className="appbar__brand" role="img" aria-label="TSM Core">
+          <img
+            src={logoLight}
+            alt=""
+            aria-hidden="true"
+            className="appbar__logo appbar__logo--light"
+            width={852}
+            height={757}
+          />
+          <img
+            src={logoDark}
+            alt=""
+            aria-hidden="true"
+            className="appbar__logo appbar__logo--dark"
+            width={815}
+            height={723}
+          />
         </span>
 
-        <nav className="appbar__menu" aria-label="Módulos">
+        <nav className="appbar__menu" id="app-navigation" aria-label="Módulos">
           <AppMenu user={user} onNavigate={() => setDrawerOpen(false)} />
         </nav>
 
@@ -131,21 +149,19 @@ export function AppShell({ user, children }: AppShellProps) {
                 className="appbar__role"
                 onClick={() => setRoleMenuOpen((open) => !open)}
                 aria-expanded={roleMenuOpen}
-                aria-haspopup="menu"
+                aria-controls="assigned-roles"
               >
-                <Icon name="people" />
                 <span>{ROLE_LABELS[user.roles[0]] || user.roles[0]}</span>
                 {user.roles.length > 1 && <b>+{user.roles.length - 1}</b>}
                 <Icon className={`appbar__role-chevron${roleMenuOpen ? ' is-open' : ''}`} name="chevronDown" />
               </button>
 
               {roleMenuOpen && (
-                <div className="appbar__role-menu" role="menu" aria-label="Roles asignados">
+                <div className="appbar__role-menu" id="assigned-roles" role="region" aria-label="Roles asignados">
                   <header><span>Roles asignados</span><strong>{user.roles.length}</strong></header>
-                  {user.roles.map((role, index) => (
-                    <div className={index === 0 ? 'is-primary' : ''} role="menuitem" key={role}>
-                      <span><Icon name={index === 0 ? 'success' : 'profile'} /></span>
-                      <div><strong>{ROLE_LABELS[role] || role}</strong>{index === 0 && <small>Rol principal de la sesión</small>}</div>
+                  {user.roles.map((role) => (
+                    <div key={role}>
+                      <div><strong>{ROLE_LABELS[role] || role}</strong></div>
                     </div>
                   ))}
                 </div>
@@ -166,6 +182,7 @@ export function AppShell({ user, children }: AppShellProps) {
             to="/profile"
             className={({ isActive }) => `appbar__user ${isActive ? 'is-active' : ''}`}
             title={user.display_name}
+            aria-label={`Abrir perfil de ${user.display_name}`}
           >
             <span className="appbar__avatar" aria-hidden="true">{initialsOf(user.display_name)}</span>
             <span className="appbar__username">{user.display_name}</span>

@@ -1,5 +1,56 @@
 .personnel-toolbar { justify-content: space-between; }
 .personnel-toolbar__filters { display: flex; gap: 8px; flex-wrap: wrap; }
+.personnel-toolbar__filters .toolbar-select {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 36px;
+  padding: 0 10px 0 12px;
+  cursor: pointer;
+}
+.personnel-toolbar__filters .toolbar-select:first-child {
+  min-width: 130px;
+}
+.personnel-toolbar__filters .toolbar-select:last-child {
+  min-width: 195px;
+}
+.personnel-toolbar__filters .toolbar-select select {
+  width: 100%;
+  flex: 1 1 auto;
+  height: 100%;
+  border: 0;
+  outline: none !important;
+  box-shadow: none !important;
+  background: transparent;
+  color: var(--tsm-fg-default);
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 0 4px 0 0;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  appearance: none;
+}
+.personnel-toolbar__filters .toolbar-select select option {
+  padding: 8px 12px;
+  font-size: 13px;
+  background: var(--tsm-surface);
+  color: var(--tsm-fg-default);
+}
+.personnel-toolbar__filters .toolbar-select select::-ms-expand {
+  display: none;
+}
+.personnel-toolbar__filters .toolbar-select svg,
+.personnel-toolbar__filters .toolbar-select .icon {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 auto;
+  color: var(--tsm-fg-subtle);
+  pointer-events: none;
+}
 .personnel-table { min-width: 960px; table-layout: fixed; }
 .personnel-table th:first-child { width: 22%; }
 .personnel-table th:nth-child(2) { width: 18%; }
@@ -41,8 +92,8 @@
 
 @media (max-width: 720px) {
   .personnel-toolbar { align-items: stretch; }
-  .personnel-toolbar__filters { width: 100%; }
-  .personnel-toolbar__filters .toolbar-select { flex: 1 1 180px; }
+  .personnel-toolbar__filters .toolbar-select { flex: 1 1 180px; justify-content: space-between; }
+  .personnel-toolbar__filters .toolbar-select select { flex: 1 1 auto; }
   .personnel-financial-fields { grid-template-columns: 1fr; }
   .personnel-position-list > .personnel-position-row { grid-template-columns: minmax(0, 1fr) auto; }
   .personnel-position-list .personnel-edit { grid-column: 1 / -1; justify-self: start; }

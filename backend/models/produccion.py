@@ -656,6 +656,26 @@ class FotoSeguimiento(db.Model):
         }
 
 
+FotoSeguimiento.__table__.append_column(db.Column(
+    # Fecha de captura EXIF leída de Drive al publicar. Vive en el mapper
+    # aditivo inferior para que un despliegue previo a 0029 siga leyendo las
+    # fotografías sin seleccionar una columna que todavía no existe.
+    'fecha_captura',
+    db.DateTime,
+    nullable=True,
+    info={'pending_revision': '20260908_0029'},
+))
+
+
+class FotoSeguimientoCaptura(db.Model):
+    """Vista 0029 de una fotografía publicada con su fecha de captura."""
+
+    __table__ = FotoSeguimiento.__table__
+
+    #: Mismo payload que el mapper previo; sólo cambian las columnas legibles.
+    to_dict = FotoSeguimiento.to_dict
+
+
 class ProcesoProduccion(db.Model):
     """Catálogo extensible de procesos productivos de la V2."""
 
@@ -728,7 +748,7 @@ class ProcesoProduccionV5(db.Model):
 
 
 class RutaProduccion(db.Model):
-    """Ruta reutilizable que define la secuencia válida de fabricación."""
+    """Ruta de fabricación; las rutas manuales V2 pertenecen a una sola OT."""
 
     __tablename__ = 'rutas_produccion'
     __table_args__ = (
@@ -772,6 +792,24 @@ class RutaProduccion(db.Model):
         if include_processes:
             payload['procesos'] = [step.to_dict() for step in self.procesos]
         return payload
+
+
+RutaProduccion.__table__.append_column(db.Column(
+    # NULL conserva rutas globales heredadas. Este campo vive en el mapper
+    # aditivo inferior para que un despliegue previo a 0028 aún pueda leer la
+    # ruta V4 sin seleccionar una columna que todavía no existe.
+    'ot_id',
+    db.Integer,
+    db.ForeignKey('catalogo_ot.item', ondelete='RESTRICT'),
+    nullable=True,
+    unique=True,
+))
+
+
+class RutaProduccionOT(db.Model):
+    """Vista 0028 de una ruta que puede pertenecer a una OT."""
+
+    __table__ = RutaProduccion.__table__
 
 
 class RutaProceso(db.Model):

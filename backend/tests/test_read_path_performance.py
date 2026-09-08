@@ -12,13 +12,14 @@ components, and ordinary reads must never touch Google Drive.
 """
 
 import pytest
-from sqlalchemy import event
+from sqlalchemy import event, insert
 
 from db_config import db
 from models.produccion import (
     AvanceElementoProceso, ComponenteOT, ProcesoProduccion,
 )
 from models.catalogo_ot import CatalogoOT
+from models.documento_seguimiento import DocumentoSeguimiento
 from datetime import date
 from decimal import Decimal
 
@@ -74,6 +75,86 @@ def _seed_components(app, ids, *, count):
         db.session.commit()
 
 
+def _seed_matrix_rows(app, ids, *, component_count, start_at=0):
+    """Add ten normalized processes per component with no operational history."""
+    with app.app_context():
+        processes = []
+        for index in range(10):
+            process = ProcesoProduccion.query.filter_by(
+                codigo=f'matrix{index:02d}'
+            ).one_or_none()
+            if process is None:
+                process = ProcesoProduccion(
+                    codigo=f'matrix{index:02d}',
+                    nombre=f'Proceso matriz {index}',
+                    orden=100 + index,
+                    peso_default=Decimal('10'),
+                    controla_cantidad=True,
+                )
+                db.session.add(process)
+            processes.append(process)
+        db.session.flush()
+
+        components = [
+            ComponenteOT(
+                pl_id=ids['packing_list'],
+                marca=f'MATRIX-{start_at + index:04d}',
+                cantidad=1,
+                descripcion=f'Fila grande {start_at + index}',
+                longitud='1000',
+                tipo='fabricacion',
+                categoria='FABRICACION',
+                peso_total_kg=Decimal('1'),
+                estado_suministro='No requerido',
+            )
+            for index in range(component_count)
+        ]
+        db.session.add_all(components)
+        db.session.flush()
+        db.session.execute(insert(AvanceElementoProceso), [
+            {
+                'componente_id': component.id,
+                'proceso_id': process.id,
+                'orden': order,
+                'aplica': True,
+                'cantidad_completada': None,
+            }
+            for component in components
+            for order, process in enumerate(processes)
+        ])
+        db.session.commit()
+
+
+def _request_statement_metrics(app, client, path):
+    metrics = {'count': 0, 'max_parameters': 0}
+    with app.app_context():
+        engine = db.engine
+
+    def parameter_count(parameters):
+        if parameters is None:
+            return 0
+        if isinstance(parameters, dict):
+            return len(parameters)
+        if isinstance(parameters, (list, tuple)):
+            if parameters and isinstance(parameters[0], (dict, list, tuple)):
+                return max(parameter_count(row) for row in parameters)
+            return len(parameters)
+        return 1
+
+    def record(_conn, _cursor, _statement, parameters, _context, _executemany):
+        metrics['count'] += 1
+        metrics['max_parameters'] = max(
+            metrics['max_parameters'], parameter_count(parameters)
+        )
+
+    event.listen(engine, 'before_cursor_execute', record)
+    try:
+        response = client.get(path)
+    finally:
+        event.remove(engine, 'before_cursor_execute', record)
+    return response, metrics
+
+
 def _count_for(app, client, ids, statements, path, *, components):
     _seed_components(app, ids, count=components)
     with statements as recorded:
@@ -117,6 +198,134 @@ def test_order_workspace_statement_count_does_not_grow_with_components(
 ):
     login('editor')
     path = f'/api/v1/orders/{ids["ot"]}/workspace'
+    small = _count_for(app, client, ids, statements, path, components=5)
+    large = _count_for(app, client, ids, statements, path, components=60)
+
+    assert large <= small, (small, large)
+    assert large < 50, large
+
+
+def test_order_workspace_document_queries_do_not_grow_with_document_count(
+    app, client, ids, login, statements,
+):
+    login('editor')
+    path = f'/api/v1/orders/{ids["ot"]}/workspace'
+
+    def add_documents(start, stop):
+        with app.app_context():
+            for index in range(start, stop):
+                db.session.add(DocumentoSeguimiento(
+                    ot_id=ids['ot'],
+                    categoria='planos',
+                    drive_file_id=f'perf-plan-{index}',
+                    drive_folder_id='plans-folder',
+                    nombre=f'plan-{index}.pdf',
+                    mime_type='application/pdf',
+                    carpeta_nombre='PLANOS',
+                    actualizado_por_id=ids['users']['editor'],
+                ))
+            db.session.commit()
+
+    add_documents(0, 1)
+    with statements as recorded:
+        assert client.get(path).status_code == 200
+    small = len(recorded)
+
+    add_documents(1, 50)
+    with statements as recorded:
+        response = client.get(path)
+    assert response.status_code == 200
+    large = len(recorded)
+
+    assert large <= small, (small, large)
+
+
+def test_production_workspace_statement_count_does_not_grow_with_components(
+    app, client, ids, login, statements,
+):
+    """The route configuration and process menu remain one batched snapshot."""
+    login('editor')
+    path = f'/api/v1/production/orders/{ids["ot"]}'
+    small = _count_for(app, client, ids, statements, path, components=5)
+    large = _count_for(app, client, ids, statements, path, components=60)
+
+    assert large <= small, (small, large)
+    assert large < 50, large
+
+
+def test_large_production_matrix_uses_bounded_relational_history_queries(
+    app, client, ids, login,
+):
+    """The OT read path must not expand every progress id into an IN clause.
+
+    The production incident had 1,791 progress rows. The previous history
+    guard materialized all of their ids, then queried an ORM entity whose
+    joined relationships also pulled a schema-newer personnel position table.
+    This exercises both the incident scale and a 5,000-row safety margin.
+    """
+    login('editor')
+    path = f'/api/v1/production/orders/{ids["ot"]}'
+    assert client.get(path).status_code == 200  # one-off test RBAC setup
+
+    _seed_matrix_rows(app, ids, component_count=180)
+    incident_response, incident = _request_statement_metrics(app, client, path)
+    assert incident_response.status_code == 200, incident_response.get_json()
+    incident_rows = incident_response.get_json()['data']['components']
+    assert sum(
+        process['progress_id'] is not None
+        for component in incident_rows
+        for process in component['processes']
+    ) == 1800
+
+    _seed_matrix_rows(app, ids, component_count=320, start_at=180)
+    large_response, large = _request_statement_metrics(app, client, path)
+    assert large_response.status_code == 200, large_response.get_json()
+    large_rows = large_response.get_json()['data']['components']
+    assert sum(
+        process['progress_id'] is not None
+        for component in large_rows
+        for process in component['processes']
+    ) == 5000
+
+    # SQLAlchemy batches select-in relationship loading at 500 parent keys.
+    # History checks themselves bind only the OT id and fixed evidence values.
+    assert incident['max_parameters'] <= 500, incident
+    assert large['max_parameters'] <= 500, large
+    assert incident['count'] < 25, incident
+    assert large['count'] < 25, large
+
+
+def test_manual_route_workspace_does_not_query_per_component(
+    app, client, ids, login, statements, monkeypatch,
+):
+    """The bound above is measured with the manual-route branch switched on.
+
+    ``alembic_version`` is absent under ``create_all``, so every capability
+    reads False and the plain workspace test only ever exercises the legacy
+    branch. The owned route, its versions, the process catalogue and the
+    per-row progress metadata are exactly the reads that could go per
+    component, so they are the ones that need the bound.
+    """
+    import utils.schema_capabilities as capabilities
+    from controllers import api_v1_controller
+    from read_models import production_order_read_model
+
+    class ManualRoutesAvailable:
+        supports_manual_ot_routes = True
+        supports_v5_production_route_versions = True
+        supports_v5_production_execution = True
+        supports_v5_foundations = True
+        supports_v6_production_labor = True
+
+    for module in (
+        capabilities, api_v1_controller, production_order_read_model,
+    ):
+        monkeypatch.setattr(
+            module, 'get_schema_capabilities', lambda: ManualRoutesAvailable()
+        )
+
+    login('editor')
+    path = f'/api/v1/production/orders/{ids["ot"]}'
     small = _count_for(app, client, ids, statements, path, components=5)
     large = _count_for(app, client, ids, statements, path, components=60)
 

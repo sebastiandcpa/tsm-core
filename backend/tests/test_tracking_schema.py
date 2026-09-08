@@ -1,3 +1,4 @@
+import pytest
 from sqlalchemy import inspect
 
 from db_config import db
@@ -6,10 +7,11 @@ from models.produccion import FotoSeguimiento
 from utils.tracking_schema import (
     ensure_tracking_storage_schema,
     reset_tracking_schema_state,
+    TrackingSchemaError,
 )
 
 
-def test_runtime_guard_repairs_missing_tracking_tables(
+def test_runtime_guard_reports_missing_tracking_tables_without_repairing_them(
     app,
     client,
     login,
@@ -22,13 +24,13 @@ def test_runtime_guard_repairs_missing_tracking_tables(
         reset_tracking_schema_state()
 
     login('admin')
-    assert client.get(f'/api/seguimiento/{ids["ot"]}').status_code == 200
     assert client.get(
         f'/api/seguimiento/{ids["ot"]}/documentos'
-    ).status_code == 200
+    ).status_code == 503
 
     with app.app_context():
-        ensure_tracking_storage_schema()
+        with pytest.raises(TrackingSchemaError):
+            ensure_tracking_storage_schema()
         table_names = set(inspect(db.engine).get_table_names())
-        assert 'documentos_seguimiento' in table_names
-        assert 'fotos_seguimiento' in table_names
+        assert 'documentos_seguimiento' not in table_names
+        assert 'fotos_seguimiento' not in table_names

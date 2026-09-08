@@ -20,6 +20,9 @@ V5_PRODUCTION_ROUTE_VERSIONS_REVISION = '20260830_0023'
 V5_PRODUCTION_EXECUTION_REVISION = '20260830_0024'
 V5_PRODUCTION_BACKFILL_REVISION = '20260830_0025'
 V6_PRODUCTION_LABOR_REVISION = '20260905_0027'
+MANUAL_OT_ROUTES_REVISION = '20260907_0028'
+TRACKING_PHOTO_CAPTURE_DATE_REVISION = '20260908_0029'
+TRACKING_DOCUMENTS_V2_REVISION = '20260908_0030'
 
 
 @dataclass(frozen=True)
@@ -32,6 +35,12 @@ class SchemaCapabilities:
     supports_v5_production_backfill: bool
     #: 20260905_0027: puestos_produccion, tareo and the personnel rate columns.
     supports_v6_production_labor: bool
+    #: 20260907_0028: rutas_produccion.ot_id ownership.
+    supports_manual_ot_routes: bool
+    #: 20260908_0029: fotos_seguimiento.fecha_captura.
+    supports_tracking_photo_capture_date: bool
+    #: 20260908_0030: multiple Drive references per OT/document category.
+    supports_tracking_documents_v2: bool
 
 
 _capabilities_lock = Lock()
@@ -99,6 +108,15 @@ def _read_capabilities(engine):
         supports_v6_production_labor=_at_least(
             revision, V6_PRODUCTION_LABOR_REVISION
         ),
+        supports_manual_ot_routes=_at_least(
+            revision, MANUAL_OT_ROUTES_REVISION
+        ),
+        supports_tracking_photo_capture_date=_at_least(
+            revision, TRACKING_PHOTO_CAPTURE_DATE_REVISION
+        ),
+        supports_tracking_documents_v2=_at_least(
+            revision, TRACKING_DOCUMENTS_V2_REVISION
+        ),
     )
 
 
@@ -110,6 +128,9 @@ def _is_complete(capabilities):
         capabilities.supports_v5_production_execution,
         capabilities.supports_v5_production_backfill,
         capabilities.supports_v6_production_labor,
+        capabilities.supports_manual_ot_routes,
+        capabilities.supports_tracking_photo_capture_date,
+        capabilities.supports_tracking_documents_v2,
     ))
 
 

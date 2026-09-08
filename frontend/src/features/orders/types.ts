@@ -75,12 +75,61 @@ export interface WorkspacePhoto {
   id: number | string
   drive_file_id?: string
   name: string
+  /** The original photograph; fetched only when the operator opens it. */
   image_url: string
+  /** Drive-rendered preview used by every card. */
+  thumbnail_url?: string | null
   description?: string | null
   context?: string | null
   process?: string | null
+  /** EXIF capture date read from Drive when the photo was published. */
+  capture_date?: string | null
+  /**
+   * The instant the gallery files this photograph under, UTC with an offset.
+   * The server resolves it: the moment encoded in a Timestamp-app filename
+   * when there is one, the TSM publication date otherwise.
+   */
+  effective_date?: string | null
+  /** Which of the two `effective_date` turned out to be. */
+  date_source?: 'capture' | 'upload'
   updated_at?: string | null
   uploaded_by?: string | null
+}
+
+/** The three OT file tabs, as understood by services/drive_picker. */
+export type DrivePickerMode = 'photos' | 'drawings' | 'documents'
+
+/** One file that already exists in the OT's Google Drive folder. */
+export interface DriveCandidate {
+  id: string
+  name: string
+  mime_type: string
+  size?: number | null
+  modified_time?: string | null
+  capture_date?: string | null
+  previewable?: boolean
+  thumbnail_url?: string | null
+  folder_id: string
+  folder_name?: string | null
+  location_label?: string | null
+  /** Already referenced by this OT's workspace. */
+  published?: boolean
+}
+
+export interface DriveCandidateList {
+  category: string
+  label: string
+  presentation: 'gallery' | 'documents'
+  expected_folders: string[]
+  folder_found: boolean
+  ot_folder_found: boolean
+  category_folder_found: boolean
+  folder_id: string | null
+  folder_name: string | null
+  source_folders: { id: string; name: string; location_label: string }[]
+  files: DriveCandidate[]
+  /** Publication cap, sent by the photo tab only. */
+  max_photos?: number
 }
 
 export interface WorkspaceDocument {
@@ -138,5 +187,7 @@ export interface OrderWorkspace {
     open_production: boolean
     manage_tracking?: boolean
     generate_photo_report?: boolean
+    /** 0030 applied: Planos/Otros use append-only multi-reference contracts. */
+    tracking_documents_v2?: boolean
   }
 }

@@ -1,5 +1,5 @@
 /* ===================================================================
-   TSM CORE — SISTEMA VISUAL "ERP DE PLANTA"
+   TSM CORE — SISTEMA VISUAL "METROLOGÍA DE PLANTA"
 
    Gramática de ERP de negocio: lienzo claro, superficies blancas,
    bordes de 1px, sombra mínima y controles grandes. El usuario final
@@ -17,37 +17,38 @@
   color-scheme: light;
 
   /* ---- Superficies ---- */
-  --tsm-bg-canvas: #eef0f4;          /* el fondo de la aplicación */
-  --tsm-bg-surface: #ffffff;         /* paneles, tablas, tarjetas */
-  --tsm-bg-surface-subtle: #f7f8fa;  /* cabeceras de tabla, barras */
-  --tsm-bg-surface-sunken: #e8eaf0;  /* pistas de progreso, pozos */
-  --tsm-bg-track: #e0e4ea;
-  --tsm-bg-hover: #f1f3f7;
-  --tsm-bg-pressed: #e8ebf1;
-  --tsm-bg-selected: #e8f0fe;
-  --tsm-bg-disabled: #f2f4f7;
+  --tsm-bg-canvas: #edf0f1;
+  --tsm-bg-surface: #fbfcfc;
+  --tsm-bg-surface-subtle: #f3f5f5;
+  --tsm-bg-surface-sunken: #e5e9eb;
+  --tsm-bg-track: #dce2e5;
+  --tsm-bg-hover: #f0f4f6;
+  --tsm-bg-pressed: #e5ecef;
+  --tsm-bg-selected: #e8f1f8;
+  --tsm-bg-disabled: #eef1f2;
 
   /* ---- Texto ---- */
-  --tsm-fg-default: #1c2430;
-  --tsm-fg-subtle: #626d7d;
-  --tsm-fg-faint: #8b95a4;
-  --tsm-fg-disabled: #a4adb9;
+  --tsm-fg-default: #1c262e;
+  --tsm-fg-subtle: #596873;
+  --tsm-fg-faint: #66757f;
+  --tsm-fg-disabled: #9aa5ab;
   --tsm-fg-inverse: #ffffff;
-  --tsm-fg-brand: #1d4fbd;
-  --tsm-fg-selected: #1d4fbd;
+  --tsm-fg-brand: #245b8d;
+  --tsm-fg-selected: #245b8d;
 
   /* ---- Bordes ---- */
-  --tsm-border: #e0e4ea;
-  --tsm-border-strong: #c3cad4;
-  --tsm-border-selected: #2f6fed;
-  --tsm-border-focus: #2f6fed;
+  --tsm-border: #d3dadd;
+  --tsm-border-strong: #aeb9bf;
+  --tsm-border-selected: #3973a8;
+  --tsm-border-focus: #3973a8;
 
   /* ---- Marca ---- */
-  --tsm-brand-solid: #2f6fed;
-  --tsm-brand-strong: #2559c4;
+  --tsm-brand-solid: #2e679f;
+  --tsm-brand-strong: #245580;
+  --tsm-brand-plate: #182832;
 
   /* ---- Semánticos: tríada fg / bg / border ---- */
-  --tsm-success-fg: #12805c;
+  --tsm-success-fg: #0f7755;
   --tsm-success-bg: #e3f6ee;
   --tsm-success-border: #a5ddc7;
   --tsm-warning-fg: #96590a;
@@ -65,12 +66,12 @@
 
   /* ---- Identidad de proceso ----
      El mismo proceso usa el mismo acento en toda la app. */
-  --tsm-process-habilitado: #c2571a;
+  --tsm-process-habilitado: #b94e12;
   --tsm-process-armado: #1173b8;
   --tsm-process-soldadura: #c73838;
-  --tsm-process-limpieza: #0f8f68;
+  --tsm-process-limpieza: #087b58;
   --tsm-process-liberacion: #7a4fd0;
-  --tsm-process-galvanizado: #0d8b9c;
+  --tsm-process-galvanizado: #087989;
   --tsm-process-pintura: #bf3c85;
   --tsm-process-arenado: #5b6675;
   --tsm-process-despacho: #41506a;
@@ -78,16 +79,16 @@
 
   /* ---- Material ----
      En claro la elevación es sombra; en oscuro pasa a ser tono. */
-  --tsm-shadow-panel: 0 1px 2px rgba(20, 28, 40, .07), 0 1px 1px rgba(20, 28, 40, .04);
-  --tsm-shadow-lift: 0 4px 12px rgba(20, 28, 40, .13);
-  --tsm-shadow-popover: 0 12px 32px rgba(20, 28, 40, .18);
+  --tsm-shadow-panel: 0 1px 2px rgba(24, 40, 50, .05);
+  --tsm-shadow-lift: 0 5px 16px rgba(24, 40, 50, .12);
+  --tsm-shadow-popover: 0 14px 36px rgba(24, 40, 50, .18);
   --tsm-scrim: rgba(15, 23, 42, .42);
-  --tsm-scrollbar-thumb: #c3cad4;
-  --tsm-scrollbar-thumb-hover: #a4adb9;
-  --tsm-navbar-bg: #101b2d;
-  --tsm-navbar-fg: rgba(255, 255, 255, .82);
-  --tsm-navbar-hover: rgba(255, 255, 255, .1);
-  --tsm-navbar-active: rgba(255, 255, 255, .16);
+  --tsm-scrollbar-thumb: #aeb9bf;
+  --tsm-scrollbar-thumb-hover: #87959e;
+  --tsm-navbar-bg: #f8f9f9;
+  --tsm-navbar-fg: #4c5b65;
+  --tsm-navbar-hover: #edf2f4;
+  --tsm-navbar-active: #e4eef6;
 }
 
 /* ===================================================================
@@ -159,7 +160,11 @@
     --tsm-scrim: rgba(3, 6, 10, .6);
     --tsm-scrollbar-thumb: #3a4452;
     --tsm-scrollbar-thumb-hover: #4c586a;
-    --tsm-navbar-bg: #0c1420;
+    --tsm-navbar-bg: #171e23;
+    --tsm-brand-plate: #0f1a20;
+    --tsm-navbar-fg: #bdc7ce;
+    --tsm-navbar-hover: #222c32;
+    --tsm-navbar-active: #203342;
   }
 }
 
@@ -225,7 +230,11 @@
   --tsm-scrim: rgba(3, 6, 10, .6);
   --tsm-scrollbar-thumb: #3a4452;
   --tsm-scrollbar-thumb-hover: #4c586a;
-  --tsm-navbar-bg: #0c1420;
+  --tsm-navbar-bg: #171e23;
+  --tsm-brand-plate: #0f1a20;
+  --tsm-navbar-fg: #bdc7ce;
+  --tsm-navbar-hover: #222c32;
+  --tsm-navbar-active: #203342;
 }
 
 /* ===================================================================
@@ -250,8 +259,8 @@
   --tsm-tap: 36px;
 
   /* Shell: barra superior de aplicación, sin riel lateral. */
-  --tsm-navbar-height: 46px;
-  --tsm-header-height: 46px;
+  --tsm-navbar-height: 58px;
+  --tsm-header-height: 58px;
   --tsm-controlpanel-height: 52px;
   /* Conservados: hay reglas heredadas que aún los referencian. */
   --tsm-sidebar-width: 0px;
@@ -264,16 +273,17 @@
   --tsm-label-tracking: .02em;
 
   --tsm-radius-control: 4px;
-  --tsm-radius-panel: 8px;
-  --tsm-radius: 8px;
-  --tsm-radius-workspace-panel: 8px;
+  --tsm-radius-panel: 6px;
+  --tsm-radius: 6px;
+  --tsm-radius-workspace-panel: 6px;
   --tsm-radius-pill: 999px;
 
   /* ---- Tipografía ----
-     Figtree para interfaz (aperturas abiertas, legible a 12px);
-     DM Mono sólo para códigos y cifras que se comparan en columna. */
-  --tsm-font-ui: 'Figtree', 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
-  --tsm-font-data: 'DM Mono', ui-monospace, Consolas, 'Courier New', monospace;
+     Inter resuelve interfaz y datos tabulares; Space Grotesk se reserva para
+     marca, títulos y cifras principales. */
+  --tsm-font-ui: 'Inter', 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+  --tsm-font-display: 'Space Grotesk', 'Inter', 'Segoe UI', sans-serif;
+  --tsm-font-data: 'Inter', 'Segoe UI', sans-serif;
 
   /* ---- Alias conservados ----
      Toda regla existente sigue resolviendo contra la paleta de arriba. */
@@ -341,7 +351,7 @@
 
   --control-height: var(--tsm-control-height-lg);
   --shadow-surface: var(--tsm-shadow-panel);
-  --focus-ring: 0 0 0 3px color-mix(in srgb, var(--tsm-brand-solid) 30%, transparent);
+  --focus-ring: 0 0 0 2px var(--tsm-bg-surface), 0 0 0 4px var(--tsm-border-focus);
 
   font-family: var(--tsm-font-ui);
   font-synthesis: none;
@@ -414,5 +424,6 @@ a { text-underline-offset: 2px; }
 *::-webkit-scrollbar-corner { background: transparent; }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
+  html:focus-within { scroll-behavior: auto; }
+  .skeleton-shimmer { animation: none; }
 }

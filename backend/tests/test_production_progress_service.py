@@ -77,6 +77,27 @@ def test_normalized_progress_prefers_route_weights_and_excludes_dispatch():
     assert component_production_progress(component) == pytest.approx(85.0)
 
 
+def test_weighted_route_example_contributes_exactly_45_percent():
+    habilitado = _process('hab', 0)
+    armado = _process('arm', 0)
+    soldadura = _process('sol', 0)
+    route = _object(procesos=[
+        _object(proceso=habilitado, peso=20),
+        _object(proceso=armado, peso=30),
+        _object(proceso=soldadura, peso=50),
+    ])
+    component = _component(
+        ruta=route,
+        avances_proceso=[
+            _row(habilitado, 10),
+            _row(armado, 5),
+            _row(soldadura, 2),
+        ],
+    )
+
+    assert component_production_progress(component) == 45.0
+
+
 def test_normalized_rows_have_priority_and_ratios_are_clamped():
     habilitado = _process('hab', 50)
     armado = _process('arm', 50)

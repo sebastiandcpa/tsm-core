@@ -1,12 +1,10 @@
 import { NavLink, useLocation } from 'react-router-dom'
-import { Icon, type IconName } from '../../shared/ui/Icon'
 import type { CurrentUser } from '../../shared/types'
 import { hasCapability } from '../../shared/session/policy'
 
 export interface NavItem {
   to: string
   label: string
-  icon: IconName
   /** Permission the backend enforces on this section's data. */
   permission: string
   /** Match nested routes (e.g. /orders/:id) as the same section. */
@@ -28,18 +26,17 @@ export interface NavItem {
  * posee el usuario. Ocultar el menú NO sustituye la autorización del backend.
  */
 export const NAV_ITEMS: NavItem[] = [
-  { to: '/dashboard', label: 'Dashboard', icon: 'dashboard', permission: 'ot.view' },
+  { to: '/dashboard', label: 'Dashboard', permission: 'ot.view' },
   {
     to: '/orders',
     label: 'Órdenes de trabajo',
-    icon: 'orders',
     permission: 'ot.view',
     matchPrefix: true,
   },
-  { to: '/production', label: 'Producción', icon: 'production', permission: 'production.view', matchPrefix: true },
-  { to: '/production-personnel', label: 'Personal de Producción', icon: 'people', permission: 'users.manage' },
-  { to: '/warehouse', label: 'Almacén', icon: 'warehouse', permission: 'warehouse.view', matchPrefix: true },
-  { to: '/reports', label: 'Reportes', icon: 'reports', permission: 'reports.view' },
+  { to: '/production', label: 'Producción', permission: 'production.view', matchPrefix: true },
+  { to: '/production-personnel', label: 'Personal de Producción', permission: 'users.manage' },
+  { to: '/warehouse', label: 'Almacén', permission: 'warehouse.view', matchPrefix: true },
+  { to: '/reports', label: 'Reportes', permission: 'reports.view' },
 ]
 
 interface AppMenuProps {
@@ -49,7 +46,7 @@ interface AppMenuProps {
 
 /**
  * Lista de módulos de la barra de aplicación. En escritorio se muestra en
- * horizontal dentro de la barra azul; por debajo de 900px la misma lista se
+ * horizontal dentro del riel claro; por debajo de 1120px la misma lista se
  * convierte en el cajón lateral.
  */
 export function AppMenu({ user, onNavigate }: AppMenuProps) {
@@ -71,7 +68,6 @@ export function AppMenu({ user, onNavigate }: AppMenuProps) {
             onClick={onNavigate}
             className={({ isActive }) => `appbar__item ${isActive || ownsCurrent ? 'is-active' : ''}`}
           >
-            <Icon name={item.icon} />
             <span>{item.label}</span>
           </NavLink>
         )
@@ -83,7 +79,6 @@ export function AppMenu({ user, onNavigate }: AppMenuProps) {
           onClick={onNavigate}
           className={({ isActive }) => `appbar__item ${isActive ? 'is-active' : ''}`}
         >
-          <Icon name="access" />
           <span>Administración</span>
         </NavLink>
       )}

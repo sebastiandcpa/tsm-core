@@ -1,0 +1,385 @@
+"""Single Google Drive browsing layer for the three OT workspace file tabs.
+
+Fotografías, Planos and Otros documentos all answer the same question — which
+files already live inside *this* OT's Drive structure — so they share one
+folder resolution, one listing call and one metadata normalisation.  A mode
+only decides which subfolder of the OT is read, which files are acceptable and
+how the tab presents them; authentication, paging, OT scoping and the
+candidate shape are written once, here.
+
+Drive stays the byte truth: nothing in this module downloads a file or copies
+its content anywhere.  It returns references and metadata only.
+"""
+
+from dataclasses import dataclass
+from datetime import datetime
+from pathlib import Path
+import os
+import re
+import unicodedata
+
+
+MODE_PHOTOS = 'photos'
+MODE_DRAWINGS = 'drawings'
+MODE_DOCUMENTS = 'documents'
+
+#: Browser-renderable images. The photo picker never offers anything else, so
+#: a PDF stored beside the photographs cannot be published as evidence.
+IMAGE_EXTENSIONS = {
+    '.jpg', '.jpeg', '.png', '.gif', '.webp', '.bmp', '.tif', '.tiff',
+    '.heic', '.heif', '.svg', '.avif',
+}
+DRIVE_FOLDER_MIME_TYPE = 'application/vnd.google-apps.folder'
+DRIVE_SHORTCUT_MIME_TYPE = 'application/vnd.google-apps.shortcut'
+GOOGLE_EXPORTABLE_MIME_TYPES = {
+    'application/vnd.google-apps.document',
+    'application/vnd.google-apps.spreadsheet',
+    'application/vnd.google-apps.presentation',
+    'application/vnd.google-apps.drawing',
+}
+
+
+@dataclass(frozen=True)
+class DrivePickerMode:
+    """What one workspace tab expects to find in the OT's Drive folder."""
+
+    key: str
+    label: str
+    #: Folder names tried inside the OT folder, best name first.
+    folder_names: tuple
+    #: Environment variable that may override the preferred folder name.
+    env_name: str
+    #: How the tab renders the result: a photo gallery or a document list.
+    presentation: str
+    #: Images belong to Fotografías only; the document tabs exclude them so a
+    #: photograph is never published as a technical drawing.
+    accepts_images: bool
+
+
+MODES = {
+    MODE_PHOTOS: DrivePickerMode(
+        key=MODE_PHOTOS,
+        label='Fotografías',
+        folder_names=('FOTOGRAFIAS',),
+        env_name='DRIVE_FOTOGRAFIAS_FOLDER_NAME',
+        presentation='gallery',
+        accepts_images=True,
+    ),
+    MODE_DRAWINGS: DrivePickerMode(
+        key=MODE_DRAWINGS,
+        label='Planos',
+        folder_names=('PLANOS', 'PLANOS_PRODUCCION', 'PLANOS DE PRODUCCION'),
+        env_name='DRIVE_PLANOS_FOLDER_NAME',
+        presentation='documents',
+        accepts_images=False,
+    ),
+    MODE_DOCUMENTS: DrivePickerMode(
+        key=MODE_DOCUMENTS,
+        label='Otros documentos',
+        folder_names=('DOCUMENTOS', 'OTROS_DOCUMENTOS', 'OTROS DOCUMENTOS'),
+        env_name='DRIVE_OTROS_DOCUMENTOS_FOLDER_NAME',
+        presentation='documents',
+        accepts_images=False,
+    ),
+}
+
+#: Tracking category stored in ``documentos_seguimiento`` for each document
+#: mode. Fotografías has its own table and is deliberately absent.
+DOCUMENT_CATEGORY_MODES = {
+    'planos': MODE_DRAWINGS,
+    'otros': MODE_DOCUMENTS,
+}
+
+
+def get_mode(mode_key):
+    mode = MODES.get(str(mode_key or ''))
+    if mode is None:
+        raise ValueError('La categoría de archivos de Drive no es válida.')
+    return mode
+
+
+def normalize_folder_name(value):
+    normalized = unicodedata.normalize('NFKD', str(value or ''))
+    normalized = ''.join(
+        character for character in normalized
+        if not unicodedata.combining(character)
+    )
+    return re.sub(r'[^A-Z0-9]+', '_', normalized.upper()).strip('_')
+
+
+def expected_folder_names(mode_key):
+    """Folder names accepted for a mode, with the env override first."""
+    mode = get_mode(mode_key)
+    custom_name = str(os.environ.get(mode.env_name) or '').strip()
+    names = list(mode.folder_names)
+    if custom_name:
+        names.insert(0, custom_name)
+    return tuple(dict.fromkeys(names))
+
+
+def matching_category_folders(service, ot_folder_id, mode_key):
+    from controllers.reporte_fotografico_controller import get_drive_subfolders
+
+    expected = {
+        normalize_folder_name(name)
+        for name in expected_folder_names(mode_key)
+    }
+    return [
+        folder
+        for folder in get_drive_subfolders(service, ot_folder_id)
+        if normalize_folder_name(folder.get('name')) in expected
+    ]
+
+
+def is_image(file_data):
+    name = str(file_data.get('name') or '').strip()
+    mime_type = str(file_data.get('mimeType') or '').strip().lower()
+    return (
+        mime_type.startswith('image/')
+        or Path(name).suffix.lower() in IMAGE_EXTENSIONS
+    )
+
+
+def is_allowed_document(file_data):
+    """A document candidate: named, real, not a folder/shortcut, not an image."""
+    name = str(file_data.get('name') or '').strip()
+    mime_type = str(file_data.get('mimeType') or '').strip().lower()
+
+    if not name or not file_data.get('id'):
+        return False
+    if is_image(file_data):
+        return False
+    return mime_type not in {DRIVE_FOLDER_MIME_TYPE, DRIVE_SHORTCUT_MIME_TYPE}
+
+
+def is_allowed_photo(file_data):
+    """A photo candidate: an actual image Drive can render as a thumbnail."""
+    if not str(file_data.get('name') or '').strip() or not file_data.get('id'):
+        return False
+    return is_image(file_data)
+
+
+def accepts(mode_key, file_data):
+    mode = get_mode(mode_key)
+    if mode.accepts_images:
+        return is_allowed_photo(file_data)
+    return is_allowed_document(file_data)
+
+
+def is_previewable(file_data):
+    mime_type = str(file_data.get('mimeType') or '').lower()
+    name = str(file_data.get('name') or '')
+    return (
+        mime_type == 'application/pdf'
+        or mime_type in GOOGLE_EXPORTABLE_MIME_TYPES
+        or name.lower().endswith('.pdf')
+        or mime_type in {'image/jpeg', 'image/png', 'image/webp', 'image/gif'}
+        or Path(name).suffix.lower() in {'.jpg', '.jpeg', '.png', '.webp', '.gif'}
+    )
+
+
+def is_safe_preview_image(file_data):
+    """Raster images are safe for the internal viewer; SVG is deliberately excluded."""
+    mime_type = str(file_data.get('mimeType') or '').lower()
+    suffix = Path(str(file_data.get('name') or '')).suffix.lower()
+    return (
+        mime_type in {'image/jpeg', 'image/png', 'image/webp', 'image/gif'}
+        or suffix in {'.jpg', '.jpeg', '.png', '.webp', '.gif'}
+    )
+
+
+def safe_size(value):
+    try:
+        parsed = int(value)
+    except (TypeError, ValueError):
+        return None
+    return parsed if parsed >= 0 else None
+
+
+def capture_datetime(file_data):
+    """When the photograph was taken, as a naive datetime, or ``None``.
+
+    EXIF capture time (``imageMediaMetadata.time``) is what an operator means
+    by the date of a photograph, so it wins.  ``createdTime`` is the honest
+    fallback for an image that carries no EXIF block; ``modifiedTime`` is never
+    used, because editing a file does not move the day it was taken.
+    """
+    metadata = file_data.get('imageMediaMetadata')
+    exif_time = metadata.get('time') if isinstance(metadata, dict) else None
+    if exif_time:
+        try:
+            return datetime.strptime(str(exif_time).strip(), '%Y:%m:%d %H:%M:%S')
+        except ValueError:
+            pass
+
+    created = str(file_data.get('createdTime') or '').strip()
+    if not created:
+        return None
+    try:
+        parsed = datetime.fromisoformat(created.replace('Z', '+00:00'))
+    except ValueError:
+        return None
+    if parsed.tzinfo is not None:
+        parsed = parsed.astimezone(tz=None).replace(tzinfo=None)
+    return parsed
+
+
+def normalize_candidate(file_data, source, mode_key):
+    """The one candidate shape every tab consumes."""
+    from controllers.reporte_fotografico_controller import _thumbnail_url
+
+    mode = get_mode(mode_key)
+    captured = capture_datetime(file_data) if mode.accepts_images else None
+    return {
+        'id': file_data['id'],
+        'name': file_data['name'],
+        'mime_type': file_data.get('mimeType') or 'application/octet-stream',
+        'size': safe_size(file_data.get('size')),
+        'modified_time': file_data.get('modifiedTime'),
+        'capture_date': captured.isoformat() if captured else None,
+        'previewable': is_previewable(file_data),
+        'thumbnail_url': _thumbnail_url(file_data) or None,
+        'folder_id': source['id'],
+        'folder_name': source['name'],
+        'location_label': source['location_label'],
+    }
+
+
+def _empty_result():
+    return {
+        'folder_found': False,
+        'ot_folder_found': False,
+        'category_folder_found': False,
+        'folder_id': None,
+        'folder_name': None,
+        'source_folders': [],
+        'files': [],
+    }
+
+
+def _list_photo_candidates(service, ot_code):
+    """Photographs offered by the picker.
+
+    Delegates to ``get_unique_images_for_ot`` on purpose: the publish endpoint
+    validates the operator's selection against that exact function, so reusing
+    it is what guarantees the picker can never offer a file the save would
+    reject.
+    """
+    from controllers.reporte_fotografico_controller import (
+        get_ot_drive_folder,
+        get_unique_images_for_ot,
+    )
+
+    ot_folder_id, ot_folder_name = get_ot_drive_folder(service, ot_code)
+    if not ot_folder_id:
+        return _empty_result(), []
+
+    folder_found, images = get_unique_images_for_ot(service, ot_code)
+    source = {
+        'id': ot_folder_id,
+        'name': ot_folder_name,
+        'location_label': ot_folder_name or 'Carpeta de la OT',
+    }
+    result = {
+        'folder_found': bool(folder_found),
+        'ot_folder_found': True,
+        'category_folder_found': bool(folder_found),
+        'folder_id': ot_folder_id,
+        'folder_name': ot_folder_name,
+        'source_folders': [source],
+    }
+    return result, [(image, source) for image in images]
+
+
+def _list_document_candidates(service, ot_code, mode_key):
+    """Documents offered by the picker for one of the two document tabs.
+
+    The themed subfolder is preferred; an OT migrated from the older layout
+    keeps its root folder as the fallback so its existing files stay
+    selectable.
+    """
+    from controllers.reporte_fotografico_controller import (
+        _list_drive_files,
+        get_ot_drive_folder,
+    )
+
+    ot_folder_id, ot_folder_name = get_ot_drive_folder(service, ot_code)
+    if not ot_folder_id:
+        return _empty_result(), []
+
+    category_folders = matching_category_folders(service, ot_folder_id, mode_key)
+    if category_folders:
+        source_folders = [
+            {
+                'id': folder.get('id'),
+                'name': folder.get('name'),
+                'location_label': folder.get('name') or 'Subcarpeta',
+            }
+            for folder in category_folders
+            if folder.get('id')
+        ]
+    else:
+        source_folders = [
+            {
+                'id': ot_folder_id,
+                'name': ot_folder_name,
+                'location_label': 'Carpeta principal de la OT (estructura anterior)',
+            },
+        ]
+
+    pairs = []
+    for source in source_folders:
+        query = (
+            f"'{source['id']}' in parents and "
+            f"mimeType!='{DRIVE_FOLDER_MIME_TYPE}' and trashed=false"
+        )
+        for file_data in _list_drive_files(
+            service,
+            query,
+            'id, name, mimeType, size, modifiedTime, parents',
+            order_by='name',
+        ):
+            pairs.append((file_data, source))
+
+    result = {
+        'folder_found': True,
+        'ot_folder_found': True,
+        'category_folder_found': bool(category_folders),
+        'folder_id': ot_folder_id,
+        'folder_name': ot_folder_name,
+        'source_folders': source_folders,
+    }
+    return result, pairs
+
+
+def list_ot_drive_candidates(service, ot_code, mode_key):
+    """Every selectable file inside one OT's Drive folder, for one tab.
+
+    The OT folder is resolved from the configured annual root, so a file
+    belonging to another OT is never reachable — a mode narrows the search, it
+    never widens it.
+    """
+    mode = get_mode(mode_key)
+    ot_code = str(ot_code or '').strip()
+
+    if mode.accepts_images:
+        result, pairs = _list_photo_candidates(service, ot_code)
+    else:
+        result, pairs = _list_document_candidates(service, ot_code, mode.key)
+    if not result.get('ot_folder_found'):
+        return result
+
+    candidates = []
+    seen_ids = set()
+    for file_data, source in pairs:
+        if not accepts(mode.key, file_data):
+            continue
+        file_id = file_data.get('id')
+        if not file_id or file_id in seen_ids:
+            continue
+        seen_ids.add(file_id)
+        candidates.append(normalize_candidate(file_data, source, mode.key))
+
+    candidates.sort(key=lambda item: str(item.get('name') or '').casefold())
+    result['files'] = candidates
+    return result

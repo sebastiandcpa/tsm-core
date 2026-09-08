@@ -82,12 +82,50 @@ export interface ProductionTrackingData {
 
 export interface ProductionOrderProcessCell {
   progress_id?: number | null
+  process_id: number | null
   code: string
   name: string
   order: number
+  weight: number | null
+  state: string
   completed_quantity: number | null
   progress: number | null
   dates: OrderDates
+}
+
+export interface ProductionRouteStep {
+  id?: number
+  process_id: number | null
+  code: string
+  name: string
+  order: number
+  weight: number | null
+}
+
+export interface ProductionRouteVersion {
+  id: number
+  number: number
+  state: string
+  total_weight: number
+  steps: ProductionRouteStep[]
+}
+
+export interface ProductionRouteConfiguration {
+  mode: 'MANUAL' | 'LEGACY' | 'UNCONFIGURED'
+  schema_ready: boolean
+  state: 'ACTIVE' | 'DRAFT' | 'LEGACY' | 'UNCONFIGURED'
+  route_id: number | null
+  code: string | null
+  name: string
+  steps: ProductionRouteStep[]
+  total_weight: number
+  active_version: ProductionRouteVersion | null
+  draft_version: ProductionRouteVersion | null
+  active_route_code: string | null
+  executable: boolean
+  locked: boolean
+  lock_reason: string | null
+  catalog: Array<{ id: number; code: string; name: string }>
 }
 
 export interface ProductionOrderComponent {
@@ -146,8 +184,15 @@ export interface ProductionOrderWorkspace {
     id: number
     code: string
     name: string
-    processes: Array<{ code: string; name: string }>
+    processes: Array<{
+      process_id: number | null
+      code: string
+      name: string
+      order: number
+      weight?: number | null
+    }>
   }>
+  route_configuration: ProductionRouteConfiguration
   process_columns: Array<{ code: string; name: string }>
   components: ProductionOrderComponent[]
   legacy_routes: {
@@ -158,6 +203,8 @@ export interface ProductionOrderWorkspace {
   capabilities: {
     view: boolean
     edit: boolean
+    execute: boolean
+    configure_route: boolean
     view_tracking: boolean
     view_reports: boolean
   }

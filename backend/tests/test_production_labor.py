@@ -87,6 +87,36 @@ def test_personnel_positions_and_validated_tareo_snapshot(app, ids):
         assert preserved.costo_mano_obra_snapshot == Decimal('50.00')
 
 
+def test_allocated_tareo_alone_counts_as_operational_history(app, ids, monkeypatch):
+    """Labour is evidence even when nothing else on the row has moved.
+
+    Tareo needs no assignment, no session, no completed quantity and no dates,
+    so an OT can hold validated cost while every other evidence check still
+    reports a blank component. The route-freeze and scope-replacement guards
+    both read this, and either one would otherwise rewrite the rows the cost
+    snapshots hang from.
+    """
+    import utils.schema_capabilities as capabilities
+    from services.scope_integrity import has_operational_history
+
+    class LaborAvailable:
+        supports_v6_production_labor = True
+        supports_v5_production_execution = False
+
+    monkeypatch.setattr(
+        capabilities, 'get_schema_capabilities', lambda: LaborAvailable()
+    )
+    context = _labor_setup(app, ids)
+    with app.app_context():
+        assert has_operational_history([ids['component']]) is False
+        ProductionLaborService.create(_record_values(context), actor_id=None)
+        db.session.commit()
+        progress = db.session.get(AvanceElementoProceso, context['progress'])
+        assert progress.cantidad_completada is None
+        assert progress.fecha_inicio is None and progress.fecha_fin is None
+        assert has_operational_history([ids['component']]) is True
+
+
 def test_tareo_update_multiple_contexts_and_inactive_personnel(app, ids):
     context = _labor_setup(app, ids)
     with app.app_context():

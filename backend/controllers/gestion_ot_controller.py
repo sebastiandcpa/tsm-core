@@ -17,12 +17,13 @@ from utils.production_lifecycle_guard import production_write_guard
 from db_config import db
 from models.catalogo_ot import CatalogoOT
 from models.usuario import Usuario
-from models.produccion import AsignacionPersonalProceso, AvanceElementoProceso, BitacoraOT, ComponenteOT, FotoSeguimiento, ImportacionPackingList, PackingList, PersonalProduccion, RutaProceso, RutaProduccion
+from models.produccion import AsignacionPersonalProceso, AvanceElementoProceso, BitacoraOT, ComponenteOT, FotoSeguimiento, FotoSeguimientoCaptura, ImportacionPackingList, PackingList, PersonalProduccion, RutaProceso, RutaProduccion
 from services.production_metrics import PROCESS_DEFINITIONS, clamped_ratio, process_settings, quantity_weighted_average
 from services.production_progress import component_production_progress, production_progress_summary_from_components
 from utils.production_schema import ensure_production_storage_schema
 from utils.schema_capabilities import get_schema_capabilities
 from utils.tracking_schema import TrackingSchemaError, ensure_tracking_storage_schema
+from services import photo_dates
 from services.warehouse_progress import warehouse_progress_summary, warehouse_work_order_state
 from services.work_order_service import (
     ALLOWED_OT_STATES, OT_CODE_PATTERN, WorkOrderConflict, WorkOrderNotFound,
@@ -174,13 +175,40 @@ def seguimiento_data(id):
         traceback.print_exc()
         return (jsonify({'success': False, 'error': 'No se pudo actualizar el seguimiento.'}), 500)
 
+def _tracking_photo_model():
+    """The mapper that may read fecha_captura, or the pre-0029 one.
+
+    Both map fotos_seguimiento. Selecting the capture-aware view against a
+    database that has not run 20260908_0029 would ask for a column that does
+    not exist yet, so the capability decides which one is safe.
+    """
+    if getattr(get_schema_capabilities(), 'supports_tracking_photo_capture_date', False):
+        return FotoSeguimientoCaptura
+    return FotoSeguimiento
+
+
 def _tracking_photo_dict(photo):
     """Real fotos_seguimiento metadata; nothing here is synthesized."""
     data = photo.to_dict()
     data['image_url'] = url_for('gestion_ot_bp.seguimiento_photo_image', photo_id=photo.id)
-    data['updated_at'] = (
-        photo.fecha_actualizacion.isoformat() if photo.fecha_actualizacion else None
+    # A gallery card shows a preview, so it must not pull the original bytes.
+    # The full image is fetched only when the operator opens the photograph.
+    data['thumbnail_url'] = url_for('gestion_ot_bp.seguimiento_photo_thumbnail', photo_id=photo.id)
+    # Every instant leaves here with its offset. The column is naive UTC, and a
+    # bare isoformat let the browser read 20:26 UTC as 20:26 local — the five
+    # hours an operator saw between publishing at 3:26 p.m. and the card.
+    data['updated_at'] = photo_dates.to_utc_iso(photo.fecha_actualizacion)
+    captured = getattr(photo, 'fecha_captura', None)
+    data['capture_date'] = photo_dates.to_utc_iso(captured)
+    # The day the gallery files this photograph under, and what that day means.
+    # A Timestamp-app name carries the exact moment of capture, so publishing an
+    # August photograph in September must not move it to September; any other
+    # name reports nothing, and the publication date is the honest answer.
+    effective, source = photo_dates.effective_photo_date(
+        photo.nombre, photo.fecha_actualizacion,
     )
+    data['effective_date'] = effective
+    data['date_source'] = source
     uploader = (
         db.session.get(Usuario, photo.actualizado_por_id)
         if photo.actualizado_por_id else None
@@ -248,6 +276,62 @@ def subir_foto_seguimiento(id):
         current_app.logger.exception('tracking_photo_upload_failed', extra={'ot_id': id})
         return _validation_error('No fue posible subir la fotografía a Google Drive.', 502)
 
+@gestion_ot_bp.get('/api/seguimiento/<int:id>/fotos/candidatos')
+@login_required
+# Tracking mutation is an operational production action, never an
+# administrative one: only production.edit may change tracking content.
+@permission_required('production.edit')
+def listar_candidatos_fotos(id):
+    """Photographs already stored in this OT's Drive folder.
+
+    Selecting an existing file is the historical workflow: Drive keeps the
+    bytes and the workspace only publishes a reference, so nothing is
+    downloaded or duplicated here. The list is the same one the publish
+    endpoint validates against, and it is scoped to this OT's folder alone.
+    """
+    from services.drive_picker import (
+        MODE_PHOTOS,
+        expected_folder_names,
+        get_mode,
+        list_ot_drive_candidates,
+    )
+
+    try:
+        ensure_tracking_storage_schema()
+        ot = db.session.get(CatalogoOT, id)
+    except TrackingSchemaError:
+        db.session.rollback()
+        return _validation_error('No fue posible preparar el almacenamiento de fotografías. Vuelve a intentarlo en un momento.', 503)
+    if ((ot is None) or ot.archivado):
+        return _validation_error('La OT no existe.', 404)
+
+    from controllers.reporte_fotografico_controller import get_drive_service
+    service = get_drive_service()
+    if (service is None):
+        return _validation_error('No fue posible conectar con Google Drive.', 503)
+
+    try:
+        result = list_ot_drive_candidates(service, str(ot.ot).strip(), MODE_PHOTOS)
+    except Exception:
+        current_app.logger.exception('tracking_photo_candidates_failed', extra={'ot_id': id})
+        return _validation_error('No fue posible consultar las fotografías de Drive.', 502)
+
+    published_ids = {photo.drive_file_id for photo in FotoSeguimiento.query.filter_by(ot_id=id).all()}
+    mode = get_mode(MODE_PHOTOS)
+    return jsonify({
+        'success': True,
+        'category': 'fotos',
+        'label': mode.label,
+        'presentation': mode.presentation,
+        'expected_folders': list(expected_folder_names(MODE_PHOTOS)),
+        'max_photos': MAX_TRACKING_PHOTOS,
+        **result,
+        'files': [
+            {**candidate, 'published': (candidate['id'] in published_ids)}
+            for candidate in result.get('files', [])
+        ],
+    })
+
 @gestion_ot_bp.put('/api/seguimiento/<int:id>/fotos')
 @login_required
 # Tracking mutation is an operational production action, never an
@@ -296,21 +380,45 @@ def guardar_fotos_seguimiento(id):
             from controllers.reporte_fotografico_controller import invalidate_photo_count_cache
             invalidate_photo_count_cache(id)
             return jsonify({'success': True, 'photos': []})
-        from controllers.reporte_fotografico_controller import get_drive_service, get_unique_images_for_ot
-        drive_service = get_drive_service()
-        if (drive_service is None):
-            return _validation_error('No fue posible conectar con Google Drive.', 503)
-        (folder_found, available_images) = get_unique_images_for_ot(drive_service, str(ot.ot).strip())
-        available_by_id = {str(image.get('id')): image for image in available_images if image.get('id')}
-        if (not folder_found):
-            return _validation_error('No se encontró la carpeta de fotografías de esta OT.', 404)
-        if any(((image_id not in available_by_id) for image_id in selected_ids)):
-            return _validation_error('Una de las fotografías ya no pertenece a la carpeta de esta OT.', 409)
+        published = {
+            photo.drive_file_id: photo
+            for photo in _tracking_photo_model().query.filter_by(ot_id=id).all()
+        }
+        # Withdrawing or reordering sends back a subset of what this OT already
+        # publishes. Those references were validated against Drive when they
+        # were published, so re-scanning the folder would only make removing a
+        # photograph as slow as adding one.
+        incoming_ids = [image_id for image_id in selected_ids if image_id not in published]
+        available_by_id = {}
+        if incoming_ids:
+            from controllers.reporte_fotografico_controller import get_drive_service, get_unique_images_for_ot
+            drive_service = get_drive_service()
+            if (drive_service is None):
+                return _validation_error('No fue posible conectar con Google Drive.', 503)
+            (folder_found, available_images) = get_unique_images_for_ot(drive_service, str(ot.ot).strip())
+            available_by_id = {str(image.get('id')): image for image in available_images if image.get('id')}
+            if (not folder_found):
+                return _validation_error('No se encontró la carpeta de fotografías de esta OT.', 404)
+            if any(((image_id not in available_by_id) for image_id in incoming_ids)):
+                return _validation_error('Una de las fotografías ya no pertenece a la carpeta de esta OT.', 409)
         FotoSeguimiento.query.filter_by(ot_id=id).delete(synchronize_session=False)
+        from services.drive_picker import capture_datetime
+        photo_model = _tracking_photo_model()
         for (order, image_id) in enumerate(selected_ids):
-            image = available_by_id[image_id]
-            image_name = str((image.get('name') or f'Fotografía {(order + 1)}')).strip()
-            db.session.add(FotoSeguimiento(ot_id=id, drive_file_id=image_id, nombre=image_name[:255], orden=order, actualizado_por_id=current_user.id))
+            previous = published.get(image_id)
+            image = available_by_id.get(image_id) or {}
+            image_name = str((image.get('name') or (previous.nombre if previous else '') or f'Fotografía {(order + 1)}')).strip()
+            photo = photo_model(ot_id=id, drive_file_id=image_id, nombre=image_name[:255], orden=order, actualizado_por_id=current_user.id)
+            if photo_model is FotoSeguimientoCaptura:
+                # Read from the same Drive listing the selection was validated
+                # against, so publishing never costs an extra request. An
+                # already published photograph keeps the date it was captured
+                # with; re-publishing must not silently erase it.
+                photo.fecha_captura = (
+                    capture_datetime(image) if image
+                    else getattr(previous, 'fecha_captura', None)
+                )
+            db.session.add(photo)
         # Publishing replaces the whole selection, so the trace records the
         # resulting state rather than a per-file diff.  Reuses bitacora_ot; no
         # separate audit store exists or is needed.
@@ -323,12 +431,72 @@ def guardar_fotos_seguimiento(id):
         db.session.commit()
         from controllers.reporte_fotografico_controller import invalidate_photo_count_cache
         invalidate_photo_count_cache(id)
-        saved_photos = FotoSeguimiento.query.filter_by(ot_id=id).order_by(FotoSeguimiento.orden.asc(), FotoSeguimiento.id.asc()).all()
+        saved_photos = photo_model.query.filter_by(ot_id=id).order_by(FotoSeguimiento.orden.asc(), FotoSeguimiento.id.asc()).all()
         return jsonify({'success': True, 'photos': [_tracking_photo_dict(photo) for photo in saved_photos]})
     except Exception as error:
         db.session.rollback()
         current_app.logger.exception('tracking_photos_save_failed exception_type=%s', type(error).__name__, extra={'ot_id': id})
         return (jsonify({'success': False, 'error': 'No fue posible guardar las fotografías de seguimiento.'}), 500)
+
+PHOTO_MEDIA_MAX_AGE = max(0, int(os.environ.get('TRACKING_PHOTO_MEDIA_MAX_AGE', str(24 * 3600))))
+
+
+def _photo_media_response(response, etag):
+    """Let the browser keep a photograph instead of asking Drive again.
+
+    A Drive file id names immutable content here — replacing a photograph
+    creates a new file with a new id — so the validator is stable and a second
+    view costs a 304 with no body, or nothing at all while the entry is fresh.
+    """
+    response.headers['Cache-Control'] = f'private, max-age={PHOTO_MEDIA_MAX_AGE}'
+    response.set_etag(etag.strip('W/"'), weak=True)
+    response.headers['X-Content-Type-Options'] = 'nosniff'
+    return response.make_conditional(request)
+
+
+@gestion_ot_bp.get('/seguimiento/fotos/<int:photo_id>/miniatura')
+@login_required
+# Tracking consultation follows the OT Workspace rule: anyone who may
+# consult an OT may read its tracking content.
+@permission_required('ot.view')
+def seguimiento_photo_thumbnail(photo_id):
+    """A gallery-sized preview, rendered by Drive rather than downloaded whole.
+
+    This is the endpoint every card uses. It costs one metadata call and one
+    small response instead of a chunked download of the original photograph.
+    """
+    from services import drive_media
+
+    photo = db.session.get(FotoSeguimiento, photo_id)
+    if (photo is None):
+        return ('Fotografía no encontrada.', 404)
+
+    size = drive_media.normalize_size(request.args.get('s'))
+    etag = drive_media.thumbnail_etag(photo.drive_file_id, size)
+    if etag.strip('W/"') in {tag.strip('W/"') for tag in request.if_none_match}:
+        return ('', 304, {'Cache-Control': f'private, max-age={PHOTO_MEDIA_MAX_AGE}', 'ETag': etag})
+
+    from controllers.reporte_fotografico_controller import drive_unavailable_message, get_drive_service
+    drive_service = get_drive_service()
+    if (drive_service is None):
+        # 503 is right either way, but the sentence says which of the two it is.
+        return (drive_unavailable_message(), 503)
+    try:
+        (payload, mime_type) = drive_media.fetch_thumbnail(drive_service, photo.drive_file_id, size)
+    except FileNotFoundError:
+        return ('La fotografía ya no está en Google Drive.', 404)
+    except drive_media.ThumbnailUnavailable as error:
+        # Honest, and cheap: the caller shows its neutral placeholder rather
+        # than falling back to downloading the original for a card.
+        current_app.logger.info('tracking_photo_thumbnail_unavailable photo_id=%s reason=%s', photo_id, error)
+        return ('La miniatura no está disponible.', 415)
+    except Exception:
+        current_app.logger.exception('tracking_photo_thumbnail_failed', extra={'photo_id': photo_id, 'ot_id': photo.ot_id})
+        return ('No fue posible cargar la miniatura.', 502)
+
+    response = send_file(io.BytesIO(payload), mimetype=mime_type, download_name=photo.nombre)
+    return _photo_media_response(response, etag)
+
 
 @gestion_ot_bp.get('/seguimiento/fotos/<int:photo_id>/imagen')
 @login_required
@@ -336,18 +504,27 @@ def guardar_fotos_seguimiento(id):
 # consult an OT may read its tracking content.
 @permission_required('ot.view')
 def seguimiento_photo_image(photo_id):
+    """The original photograph, fetched only when somebody opens it."""
+    from services import drive_media
+
     photo = db.session.get(FotoSeguimiento, photo_id)
     if (photo is None):
         return ('Fotografía no encontrada.', 404)
+
+    etag = drive_media.image_etag(photo.drive_file_id)
+    if etag.strip('W/"') in {tag.strip('W/"') for tag in request.if_none_match}:
+        return ('', 304, {'Cache-Control': f'private, max-age={PHOTO_MEDIA_MAX_AGE}', 'ETag': etag})
+
     try:
-        from controllers.reporte_fotografico_controller import download_drive_image, get_drive_service
+        from controllers.reporte_fotografico_controller import (
+            download_drive_image, drive_unavailable_message, get_drive_service,
+        )
         drive_service = get_drive_service()
         if (drive_service is None):
-            return ('No fue posible conectar con Google Drive.', 503)
+            return (drive_unavailable_message(), 503)
         (image_bytes, mime_type) = download_drive_image(drive_service, photo.drive_file_id)
-        response = send_file(io.BytesIO(image_bytes), mimetype=mime_type, download_name=photo.nombre, max_age=3600)
-        response.headers['Cache-Control'] = 'private, max-age=3600'
-        return response
+        response = send_file(io.BytesIO(image_bytes), mimetype=mime_type, download_name=photo.nombre)
+        return _photo_media_response(response, etag)
     except ValueError:
         return ('La fotografía no está disponible.', 422)
     except Exception:
@@ -590,5 +767,5 @@ def _build_tracking_summary(ot_id):
     component_progress_values = [progress for (progress, _) in all_component_progress]
     manual_messages = BitacoraOT.query.filter((BitacoraOT.ot_id == ot_id), or_((BitacoraOT.tipo == 'manual'), BitacoraOT.tipo.is_(None))).order_by(BitacoraOT.fecha_creacion.desc()).limit(50).all()
     audit_events = BitacoraOT.query.filter_by(ot_id=ot_id, tipo='audit').order_by(BitacoraOT.fecha_creacion.desc()).limit(50).all()
-    tracking_photos = FotoSeguimiento.query.filter_by(ot_id=ot_id).order_by(FotoSeguimiento.orden.asc(), FotoSeguimiento.id.asc()).all()
+    tracking_photos = _tracking_photo_model().query.filter_by(ot_id=ot_id).order_by(FotoSeguimiento.orden.asc(), FotoSeguimiento.id.asc()).all()
     return {'overall_progress': overall_progress, 'total_weight_kg': production_summary['total_weight_kg'], 'advanced_weight_kg': production_summary['advanced_weight_kg'], 'unweighted_components': production_summary['unweighted_components'], 'component_count': len(component_progress_values), 'unit_count': sum((max(int((quantity or 0)), 0) for (_, quantity) in all_component_progress)), 'completed_count': sum(((progress >= 99.95) for progress in component_progress_values)), 'in_progress_count': sum(((0 < progress < 99.95) for progress in component_progress_values)), 'pending_count': sum(((progress <= 0) for progress in component_progress_values)), 'lot_count': len(packing_lists), 'lots': lots, 'processes': processes, 'personnel': personnel_list, 'personnel_positions_available': positions_available, 'personnel_positions_state': ('available' if positions_available else 'schema_required'), 'personnel_positions_required_revision': None if positions_available else '20260905_0027',  'photos': [_tracking_photo_dict(photo) for photo in tracking_photos], 'manual_messages': [message.to_dict() for message in manual_messages], 'audit_events': [_tracking_audit_dict(event) for event in audit_events]}

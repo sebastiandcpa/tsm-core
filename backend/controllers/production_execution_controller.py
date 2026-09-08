@@ -64,8 +64,20 @@ def register_execution_routes(bp, api_error, permission_required):
     def execution_resource(progress_id):
         if not get_schema_capabilities().supports_v5_production_execution:
             return api_error('SCHEMA_REQUIRED', 'Ejecución requiere Database V5.5 o posterior.', 409)
-        if _context(progress_id) is None:
+        context = _context(progress_id)
+        if context is None:
             return api_error('NOT_FOUND', 'El avance no está disponible.', 404)
+        progress, _packing = context
+        component = db.session.get(ComponenteOT, progress.componente_id)
+        if (
+            not progress.aplica
+            or str(component.categoria or 'FABRICACION').upper() != 'FABRICACION'
+        ):
+            return api_error(
+                'INVALID_EXECUTION',
+                'El avance no pertenece al alcance de fabricación aplicable.',
+                409,
+            )
         cursor = request.args.get('before_event_id', type=int)
         payload = execution_detail(progress_id, cursor)
         packing = db.session.get(PackingList, db.session.get(ComponenteOT, payload['component_id']).pl_id)

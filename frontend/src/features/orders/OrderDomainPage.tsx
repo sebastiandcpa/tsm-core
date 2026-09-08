@@ -27,14 +27,14 @@ const DOMAIN_CONFIG: Record<Domain, {
   backLabel: string
   title: string
   progressLabel: string
-  icon: IconName
+  // Production leads with the title alone; Almacén keeps its glyph.
+  icon?: IconName
 }> = {
   production: {
     backTo: '/production',
     backLabel: 'Volver a Producción',
     title: 'Edición de fabricación',
     progressLabel: 'Avance de fabricación',
-    icon: 'production',
   },
   warehouse: {
     backTo: '/warehouse',
@@ -89,7 +89,7 @@ export function OrderDomainPage({ domain }: { domain: Domain }) {
         </div>
 
         <div className="object-header__title domain-order-page__title">
-          <span><Icon name={config.icon} /> {config.title}</span>
+          <span>{config.icon && <Icon name={config.icon} />}{config.title}</span>
           <h1 id="domain-order-title">{order.number}</h1>
           <p>{order.description || 'Sin descripción registrada'}</p>
         </div>

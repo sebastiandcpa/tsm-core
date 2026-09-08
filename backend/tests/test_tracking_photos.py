@@ -121,7 +121,17 @@ def test_viewer_can_load_only_a_published_tracking_photo(
     assert response.status_code == 200
     assert response.mimetype == 'image/jpeg'
     assert response.data == b'jpeg-test-content'
-    assert response.headers['Cache-Control'] == 'private, max-age=3600'
+    # The photograph is cached privately and revalidated by ETag, so a second
+    # view never downloads the original from Drive again.
+    assert response.headers['Cache-Control'] == 'private, max-age=86400'
+    assert response.headers['ETag']
+
+    revisit = client.get(
+        f'/seguimiento/fotos/{photo_id}/imagen',
+        headers={'If-None-Match': response.headers['ETag']},
+    )
+    assert revisit.status_code == 304
+    assert revisit.data == b''
     assert client.get('/seguimiento/fotos/999999/imagen').status_code == 404
 
 
