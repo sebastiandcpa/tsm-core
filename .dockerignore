@@ -30,3 +30,11 @@ coverage
 *.log
 *.tmp
 *.temp
+.agents
+.impeccable
+PRODUCT.md
+skills-lock.json
+backend/plan.json
+backend/result.json
+backend/static/images/tsm-core-logo-dark.png
+backend/static/images/tsm-core-logo-light.png
