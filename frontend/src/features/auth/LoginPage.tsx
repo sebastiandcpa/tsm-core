@@ -1,123 +1,319 @@
-import { useState } from 'react';
-import { loginUser } from './api';
-import { ApiClientError } from '../../shared/api/client';
-import './login.css';
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { ApiClientError } from '../../shared/api/client'
+import { Icon } from '../../shared/ui/Icon'
+import { changeRequiredPassword, loginUser, requestPasswordReset } from './api'
+import './login.css'
 
 interface LoginPageProps {
-  onLoginSuccess: () => void;
+  onLoginSuccess: () => void
+  initialMode?: 'login' | 'change-password'
 }
 
-export function LoginPage({ onLoginSuccess }: LoginPageProps) {
-  const [username, setUsername] = useState('');
-  const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
+type Feedback = { tone: 'error' | 'success' | 'info'; message: string } | null
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!username || !password) {
-      setError('Por favor, ingresa tu usuario y contraseña.');
-      return;
+function PasswordInput({ id, label, value, onChange, disabled, autoComplete }: {
+  id: string
+  label: string
+  value: string
+  onChange: (value: string) => void
+  disabled: boolean
+  autoComplete: string
+}) {
+  const [visible, setVisible] = useState(false)
+  return <div className="login-field">
+    <label htmlFor={id}>{label}</label>
+    <div className="login-input-wrap">
+      <input
+        id={id}
+        type={visible ? 'text' : 'password'}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        disabled={disabled}
+        autoComplete={autoComplete}
+        required
+      />
+      <button
+        type="button"
+        className="login-toggle-password"
+        onClick={() => setVisible((current) => !current)}
+        disabled={disabled}
+        aria-label={visible ? `Ocultar ${label.toLowerCase()}` : `Mostrar ${label.toLowerCase()}`}
+        aria-pressed={visible}
+      >
+        <Icon name={visible ? 'viewOff' : 'view'} size={18} />
+      </button>
+    </div>
+  </div>
+}
+
+function SubmitLabel({ busy, busyLabel, label }: { busy: boolean; busyLabel: string; label: string }) {
+  if (!busy) return <>{label}</>
+  return <>
+    <span className="login-cascade" aria-hidden="true"><i /><i /><i /></span>
+    {busyLabel}
+  </>
+}
+
+export function LoginPage({ onLoginSuccess, initialMode = 'login' }: LoginPageProps) {
+  const [mode, setMode] = useState<'login' | 'reset' | 'change-password'>(initialMode)
+  const [username, setUsername] = useState('')
+  const [password, setPassword] = useState('')
+  const [passwordConfirmation, setPasswordConfirmation] = useState('')
+  const [feedback, setFeedback] = useState<Feedback>(
+    initialMode === 'change-password'
+      ? { tone: 'info', message: 'Por seguridad, reemplaza la contraseña temporal antes de continuar.' }
+      : null,
+  )
+  const [isLoading, setIsLoading] = useState(false)
+  const resetInputRef = useRef<HTMLInputElement>(null)
+  const resetDialogRef = useRef<HTMLElement>(null)
+
+  useEffect(() => {
+    if (mode === 'reset') resetInputRef.current?.focus()
+  }, [mode])
+
+  useEffect(() => {
+    if (mode !== 'reset') return undefined
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !isLoading) {
+        setMode('login')
+        setFeedback(null)
+      }
+      if (event.key === 'Tab') {
+        const focusable = Array.from(resetDialogRef.current?.querySelectorAll<HTMLElement>(
+          'button:not(:disabled), input:not(:disabled)',
+        ) || [])
+        if (focusable.length === 0) return
+        const first = focusable[0]
+        const last = focusable[focusable.length - 1]
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault()
+          last.focus()
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault()
+          first.focus()
+        }
+      }
     }
+    window.addEventListener('keydown', closeOnEscape)
+    return () => window.removeEventListener('keydown', closeOnEscape)
+  }, [isLoading, mode])
 
-    setError(null);
-    setIsLoading(true);
-
+  const handleLogin = async (event: FormEvent) => {
+    event.preventDefault()
+    if (!username.trim() || !password) {
+      setFeedback({ tone: 'error', message: 'Ingresa tu usuario y contraseña.' })
+      return
+    }
+    setFeedback(null)
+    setIsLoading(true)
     try {
-      const auth = await loginUser(username, password);
-      if (auth.authenticated) {
-        onLoginSuccess();
-      } else {
-        setError('Las credenciales proporcionadas no son válidas.');
+      const auth = await loginUser(username, password)
+      if (auth.authenticated && auth.credential_change_required) {
+        setPassword('')
+        setMode('change-password')
+        setFeedback({ tone: 'info', message: 'Por seguridad, reemplaza la contraseña temporal antes de continuar.' })
+      } else if (auth.authenticated) {
+        onLoginSuccess()
       }
-    } catch (err) {
-      if (err instanceof ApiClientError) {
-        setError(err.message);
-      } else {
-        setError('Ocurrió un error inesperado al iniciar sesión.');
-      }
+    } catch (reason) {
+      setFeedback({
+        tone: 'error',
+        message: reason instanceof ApiClientError
+          ? reason.message
+          : 'No pudimos iniciar sesión en este momento. Inténtalo nuevamente.',
+      })
     } finally {
-      setIsLoading(false);
+      setIsLoading(false)
     }
-  };
+  }
 
-  return (
-    <div className="login-page">
-      <div className="login-banner">
-        <div className="login-banner-content">
-          <h1>TSM Core</h1>
-          <p>Technology for Smart Manufacturing</p>
+  const handleResetRequest = async (event: FormEvent) => {
+    event.preventDefault()
+    if (!username.trim()) {
+      setFeedback({ tone: 'error', message: 'Ingresa tu usuario.' })
+      return
+    }
+    setFeedback(null)
+    setIsLoading(true)
+    try {
+      const message = await requestPasswordReset(username)
+      setFeedback({ tone: 'success', message })
+    } catch (reason) {
+      setFeedback({
+        tone: 'error',
+        message: reason instanceof ApiClientError
+          ? reason.message
+          : 'No pudimos registrar la solicitud en este momento. Inténtalo nuevamente.',
+      })
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
+  const handlePasswordChange = async (event: FormEvent) => {
+    event.preventDefault()
+    setFeedback(null)
+    setIsLoading(true)
+    try {
+      await changeRequiredPassword(password, passwordConfirmation)
+      onLoginSuccess()
+    } catch (reason) {
+      setFeedback({
+        tone: 'error',
+        message: reason instanceof ApiClientError
+          ? reason.message
+          : 'No pudimos cambiar la contraseña en este momento.',
+      })
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
+  const showLogin = mode === 'login' || mode === 'reset'
+
+  return <main className="login-page">
+    <section className="login-brand" aria-label="TSM Core" aria-hidden={mode === 'reset'}>
+      <div className="login-brand__identity">
+        <div className="login-brand__mark">
+          <img src="/static/images/tsm_core_logo.png" alt="TSM Core" />
+        </div>
+        <div className="login-brand__copy">
+          <p className="login-brand__category">Sistema MES</p>
+          <p className="login-brand__description">Manufacturing Execution System</p>
+          <p className="login-brand__tagline">Technology for Smart Manufacturing</p>
         </div>
       </div>
-      <div className="login-content">
-        <div className="login-card">
-          <div className="login-header">
-            <h2>Iniciar Sesión</h2>
-            <p>Ingresa tus credenciales para continuar</p>
+      <p className="login-brand__context">Entorno operativo de fabricación</p>
+    </section>
+
+    <section className="login-content" aria-labelledby="login-title" aria-hidden={mode === 'reset'}>
+      <div className="login-card">
+        <header className="login-header">
+          <h1 id="login-title">{showLogin ? 'Bienvenido' : 'Crea una nueva contraseña'}</h1>
+          <p>{showLogin ? 'Inicia sesión para continuar' : 'Debe tener entre 8 y 128 caracteres'}</p>
+        </header>
+
+        <div className="login-feedback" aria-live="polite" aria-atomic="true">
+          {mode !== 'reset' && feedback && <p className={`login-notice is-${feedback.tone}`} role={feedback.tone === 'error' ? 'alert' : 'status'}>
+            {feedback.message}
+          </p>}
+        </div>
+
+        {showLogin ? <form className="login-form" onSubmit={handleLogin} aria-busy={isLoading}>
+          <div className="login-field">
+            <label htmlFor="username">Usuario</label>
+            <div className="login-input-wrap">
+              <input
+                id="username"
+                type="text"
+                value={username}
+                onChange={(event) => setUsername(event.target.value)}
+                disabled={isLoading}
+                autoFocus={mode === 'login'}
+                autoComplete="username"
+                required
+              />
+            </div>
           </div>
+          <PasswordInput
+            id="password"
+            label="Contraseña"
+            value={password}
+            onChange={setPassword}
+            disabled={isLoading}
+            autoComplete="current-password"
+          />
+          <button type="submit" className="login-submit" disabled={isLoading}>
+            <SubmitLabel busy={isLoading} busyLabel="Ingresando" label="Ingresar" />
+          </button>
+          <button
+            type="button"
+            className="login-reset-link"
+            onClick={() => { setFeedback(null); setMode('reset') }}
+            disabled={isLoading}
+          >
+            ¿Olvidaste tu contraseña?
+          </button>
+        </form> : <form className="login-form" onSubmit={handlePasswordChange} aria-busy={isLoading}>
+          <PasswordInput
+            id="new-password"
+            label="Nueva contraseña"
+            value={password}
+            onChange={setPassword}
+            disabled={isLoading}
+            autoComplete="new-password"
+          />
+          <PasswordInput
+            id="password-confirmation"
+            label="Confirmar contraseña"
+            value={passwordConfirmation}
+            onChange={setPasswordConfirmation}
+            disabled={isLoading}
+            autoComplete="new-password"
+          />
+          <button type="submit" className="login-submit" disabled={isLoading}>
+            <SubmitLabel busy={isLoading} busyLabel="Guardando" label="Guardar y continuar" />
+          </button>
+        </form>}
+      </div>
+    </section>
 
-          {error && <div className="login-error">{error}</div>}
-
-          <form className="login-form" onSubmit={handleSubmit}>
-            <div className="form-group">
-              <label htmlFor="username">Usuario</label>
-              <div className="login-input-wrap">
-                <input
-                  id="username"
-                  type="text"
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                  disabled={isLoading}
-                  autoFocus
-                  autoComplete="username"
-                />
-              </div>
+    {mode === 'reset' && <div className="login-modal" role="presentation" onMouseDown={(event) => {
+      if (event.target === event.currentTarget && !isLoading) { setMode('login'); setFeedback(null) }
+    }}>
+      <section ref={resetDialogRef} className="login-modal__dialog" role="dialog" aria-modal="true" aria-labelledby="reset-title">
+        <header>
+          <div>
+            <h2 id="reset-title">Solicitar restablecimiento de contraseña</h2>
+            <p>El administrador del sistema recibirá la solicitud.</p>
+          </div>
+          <button
+            type="button"
+            className="login-modal__close"
+            onClick={() => { setMode('login'); setFeedback(null) }}
+            disabled={isLoading}
+            aria-label="Cerrar solicitud"
+          >
+            <Icon name="close" size={18} />
+          </button>
+        </header>
+        <form onSubmit={handleResetRequest} aria-busy={isLoading}>
+          <div className="login-field">
+            <label htmlFor="reset-username">Usuario</label>
+            <div className="login-input-wrap">
+              <input
+                ref={resetInputRef}
+                id="reset-username"
+                type="text"
+                value={username}
+                onChange={(event) => setUsername(event.target.value)}
+                disabled={isLoading}
+                autoComplete="username"
+                required
+              />
             </div>
-
-            <div className="form-group">
-              <label htmlFor="password">Contraseña</label>
-              <div className="login-input-wrap">
-                <input
-                  id="password"
-                  type={showPassword ? 'text' : 'password'}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  disabled={isLoading}
-                  autoComplete="current-password"
-                />
-                <button
-                  type="button"
-                  className="login-toggle-password"
-                  onClick={() => setShowPassword(!showPassword)}
-                  tabIndex={-1}
-                  aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
-                >
-                  {showPassword ? (
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
-                      <line x1="1" y1="1" x2="23" y2="23"></line>
-                    </svg>
-                  ) : (
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
-                      <circle cx="12" cy="12" r="3"></circle>
-                    </svg>
-                  )}
-                </button>
-              </div>
-            </div>
-
+          </div>
+          <div className="login-feedback" aria-live="polite" aria-atomic="true">
+            {feedback && <p className={`login-notice is-${feedback.tone}`} role={feedback.tone === 'error' ? 'alert' : 'status'}>
+              {feedback.message}
+            </p>}
+          </div>
+          <footer>
             <button
-              type="submit"
-              className="login-submit"
+              type="button"
+              className="login-modal__cancel"
+              onClick={() => { setMode('login'); setFeedback(null) }}
               disabled={isLoading}
             >
-              {isLoading ? 'Iniciando...' : 'Ingresar'}
+              Cancelar
             </button>
-          </form>
-        </div>
-      </div>
-    </div>
-  );
+            <button type="submit" className="login-submit" disabled={isLoading}>
+              <SubmitLabel busy={isLoading} busyLabel="Registrando" label="Enviar solicitud" />
+            </button>
+          </footer>
+        </form>
+      </section>
+    </div>}
+  </main>
 }

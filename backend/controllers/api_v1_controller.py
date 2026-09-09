@@ -29,6 +29,15 @@ from read_models.dashboard_read_model import (
     DashboardPeriodError, build_dashboard, resolve_period,
 )
 from services.photo_report_builder import build_photo_report_html
+from services.auth_security_service import (
+    authenticate,
+    complete_admin_password_reset,
+    complete_required_password_change,
+    normalize_username,
+    password_change_required,
+    pending_password_reset_requests,
+    request_password_reset,
+)
 from services.work_order_service import (
     WorkOrderConflict,
     WorkOrderNotFound,
@@ -52,7 +61,22 @@ from controllers.reporte_fotografico_controller import (
 
 api_v1_bp = Blueprint('api_v1_bp', __name__, url_prefix='/api/v1')
 
-LOGIN_RATE_LIMIT = os.environ.get('LOGIN_RATE_LIMIT', '5 per minute')
+LOGIN_IP_RATE_LIMIT = os.environ.get(
+    'LOGIN_IP_RATE_LIMIT',
+    os.environ.get('LOGIN_RATE_LIMIT', '5 per minute'),
+)
+LOGIN_USERNAME_RATE_LIMIT = os.environ.get(
+    'LOGIN_USERNAME_RATE_LIMIT',
+    '10 per 15 minutes',
+)
+PASSWORD_RESET_IP_RATE_LIMIT = os.environ.get(
+    'PASSWORD_RESET_IP_RATE_LIMIT',
+    '5 per hour',
+)
+PASSWORD_RESET_USERNAME_RATE_LIMIT = os.environ.get(
+    'PASSWORD_RESET_USERNAME_RATE_LIMIT',
+    '3 per hour',
+)
 #: Client-side revalidation window; keeps a 4-8 user deployment from
 #: re-aggregating the whole period on a short polling loop.
 DASHBOARD_CLIENT_CACHE_SECONDS = max(
@@ -62,6 +86,32 @@ DASHBOARD_CLIENT_CACHE_SECONDS = max(
 
 def api_error(code: str, message: str, status: int):
     return jsonify({'error': {'code': code, 'message': message}}), status
+
+
+def _submitted_username_rate_key():
+    data = request.get_json(silent=True) or {}
+    return f'username:{normalize_username(data.get("username")) or "missing"}'
+
+
+@api_v1_bp.before_request
+def enforce_required_password_change():
+    """Keep an admin-reset session inside the password-change boundary."""
+    if not current_user.is_authenticated:
+        return None
+    if request.endpoint in {
+        'api_v1_bp.current_session',
+        'api_v1_bp.api_login',
+        'api_v1_bp.api_logout',
+        'api_v1_bp.change_required_password',
+    }:
+        return None
+    if password_change_required(current_user.id):
+        return api_error(
+            'PASSWORD_CHANGE_REQUIRED',
+            'Debes cambiar la contraseña temporal antes de continuar.',
+            403,
+        )
+    return None
 
 
 def api_permission_required(permission_key):
@@ -119,6 +169,7 @@ def current_session():
         response = jsonify({
             'data': {
                 'authenticated': True,
+                'credential_change_required': password_change_required(current_user.id),
                 'user': {
                     'id': current_user.id,
                     'display_name': current_user.nombre,
@@ -516,7 +567,8 @@ def production_tracking_resource():
 # ---------------------------------------------------------------------------
 
 @api_v1_bp.post('/auth/login')
-@limiter.limit(LOGIN_RATE_LIMIT)
+@limiter.limit(LOGIN_IP_RATE_LIMIT)
+@limiter.limit(LOGIN_USERNAME_RATE_LIMIT, key_func=_submitted_username_rate_key)
 def api_login():
     data = request.get_json(silent=True) or {}
     username = str(data.get('username') or '').strip().lower()
@@ -529,18 +581,28 @@ def api_login():
             400,
         )
 
-    user = Usuario.get_by_username(username)
-    if user is None or not check_password_hash(user.password_hash, password):
+    try:
+        result, user = authenticate(username, password)
+    except Exception:
+        db.session.rollback()
+        current_app.logger.exception('api_v1_login_security_state_failed')
+        return api_error(
+            'LOGIN_UNAVAILABLE',
+            'No pudimos iniciar sesión en este momento. Inténtalo nuevamente.',
+            500,
+        )
+
+    if result == 'invalid':
         return api_error(
             'INVALID_CREDENTIALS',
             'Usuario o contraseña incorrectos.',
             401,
         )
-    if not user.activo:
+    if result == 'locked':
         return api_error(
-            'ACCOUNT_DISABLED',
-            'Tu cuenta está desactivada. Contacta al administrador.',
-            403,
+            'LOGIN_LOCKED',
+            'Demasiados intentos. Inténtalo nuevamente en unos minutos.',
+            429,
         )
 
     login_user(user)
@@ -549,6 +611,7 @@ def api_login():
     return jsonify({
         'data': {
             'authenticated': True,
+            'credential_change_required': password_change_required(user.id),
             'user': {
                 'id': user.id,
                 'display_name': user.nombre,
@@ -562,6 +625,74 @@ def api_login():
 @api_v1_bp.post('/auth/logout')
 def api_logout():
     logout_user()
+    return jsonify({'data': {'success': True}})
+
+
+@api_v1_bp.post('/auth/password-reset-requests')
+@limiter.limit(PASSWORD_RESET_IP_RATE_LIMIT)
+@limiter.limit(
+    PASSWORD_RESET_USERNAME_RATE_LIMIT,
+    key_func=_submitted_username_rate_key,
+)
+def create_password_reset_request():
+    data = request.get_json(silent=True) or {}
+    username = normalize_username(data.get('username'))
+    if not username:
+        return api_error('MISSING_USERNAME', 'Ingresa tu usuario.', 400)
+    try:
+        request_password_reset(username)
+    except Exception:
+        db.session.rollback()
+        current_app.logger.exception('api_v1_password_reset_request_failed')
+        return api_error(
+            'PASSWORD_RESET_UNAVAILABLE',
+            'No pudimos registrar la solicitud en este momento. Inténtalo nuevamente.',
+            500,
+        )
+    return jsonify({
+        'data': {
+            'message': 'Si la cuenta existe, se registró una solicitud de restablecimiento.',
+        },
+    }), 202
+
+
+@api_v1_bp.get('/auth/password-reset-requests')
+@api_permission_required('users.manage')
+def list_password_reset_requests():
+    return jsonify({'data': {'requests': pending_password_reset_requests()}})
+
+
+@api_v1_bp.post('/auth/password-reset-requests/<int:request_id>/complete')
+@api_permission_required('users.manage')
+def admin_complete_password_reset(request_id):
+    data = request.get_json(silent=True) or {}
+    result, message = complete_admin_password_reset(
+        request_id,
+        str(data.get('password') or ''),
+        str(data.get('password_confirmation') or ''),
+        current_user.id,
+    )
+    if result == 'validation':
+        return api_error('VALIDATION', message, 400)
+    if result == 'not_found':
+        return api_error('RESET_REQUEST_NOT_FOUND', message, 404)
+    return jsonify({'data': {'success': True}})
+
+
+@api_v1_bp.post('/auth/password')
+def change_required_password():
+    if not current_user.is_authenticated:
+        return api_error('AUTHENTICATION_REQUIRED', 'Inicia sesión para continuar.', 401)
+    data = request.get_json(silent=True) or {}
+    result, message = complete_required_password_change(
+        current_user,
+        str(data.get('password') or ''),
+        str(data.get('password_confirmation') or ''),
+    )
+    if result == 'validation':
+        return api_error('VALIDATION', message, 400)
+    if result == 'not_required':
+        return api_error('PASSWORD_CHANGE_NOT_REQUIRED', message, 409)
     return jsonify({'data': {'success': True}})
 
 

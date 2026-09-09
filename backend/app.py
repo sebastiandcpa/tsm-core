@@ -175,7 +175,7 @@ if is_production and len(secret_key) < 32:
 app.config['SECRET_KEY'] = secret_key
 app.config['SESSION_COOKIE_PATH'] = '/'
 
-session_hours = max(1, int(os.environ.get('SESSION_LIFETIME_HOURS', '10')))
+session_hours = max(1, int(os.environ.get('SESSION_LIFETIME_HOURS', '8')))
 app.config['PERMANENT_SESSION_LIFETIME'] = timedelta(hours=session_hours)
 app.config['SESSION_REFRESH_EACH_REQUEST'] = True
 app.config['WTF_CSRF_TIME_LIMIT'] = session_hours * 60 * 60
@@ -247,6 +247,7 @@ def unauthorized():
 
 # --- AÑADIDO: Importamos los modelos DESPUÉS de inicializar la app ---
 from models.usuario import Usuario
+from models.auth_security import AuthLoginState, AuthPasswordResetRequest, AuthSecurityEvent
 from models.catalogo_ot import CatalogoOT
 from models.produccion import PackingList, ComponenteOT, BitacoraOT, FotoSeguimiento
 from models.documento_seguimiento import DocumentoSeguimiento
@@ -272,10 +273,11 @@ app.register_blueprint(mes_bp)
 app.register_blueprint(api_v1_bp)
 csrf.exempt(api_v1_bp)
 
-# The React SPA is a JSON client with no CSRF-token contract; the accepted
-# pattern in this project is the exemption above, where session authentication
-# plus capability authorization (and the same-origin/Referrer checks below)
-# carry the protection instead of a form token.
+# The v1 blueprint keeps its established JSON API exemption. Its browser
+# boundary is the HttpOnly SameSite session cookie plus JSON-only requests;
+# the SPA also echoes the published XSRF token even though this blueprint does
+# not currently validate it. Do not mistake Referrer-Policy response headers
+# for an Origin/Referer request check.
 #
 # These endpoints predate /api/v1 but are consumed by the SPA exactly like it,
 # so they get the same treatment - individually, never blueprint-wide, so no
@@ -357,7 +359,10 @@ def health():
 def ratelimit_exceeded(_error):
     message = 'Demasiados intentos. Espera un momento antes de volver a intentarlo.'
     if _expects_json_response():
-        return jsonify({'success': False, 'error': message}), 429
+        return jsonify({
+            'success': False,
+            'error': {'code': 'RATE_LIMITED', 'message': message},
+        }), 429
     return message, 429
 
 

@@ -1,6 +1,16 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { ApiClientError } from '../../shared/api/client'
-import { createUser, getUsers, updateUser, type RoleOption, type SettingsStats, type UserData } from './api'
+import {
+  completePasswordReset,
+  createUser,
+  getPasswordResetRequests,
+  getUsers,
+  updateUser,
+  type PasswordResetRequest,
+  type RoleOption,
+  type SettingsStats,
+  type UserData,
+} from './api'
 import { Icon } from '../../shared/ui/Icon'
 import { EmptyState, ErrorState, SkeletonTable } from '../../shared/ui/PageState'
 import { StatusBadge } from '../../shared/ui/StatusBadge'
@@ -29,7 +39,7 @@ const INSTALLATION_MODULES = [
 ] as const
 
 export function SettingsPage() {
-  const [view, setView] = useState<'users' | 'modules'>('users')
+  const [view, setView] = useState<'users' | 'resets' | 'modules'>('users')
   const [users, setUsers] = useState<UserData[]>([])
   const [roles, setRoles] = useState<RoleOption[]>([])
   const [stats, setStats] = useState<SettingsStats | null>(null)
@@ -41,6 +51,14 @@ export function SettingsPage() {
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [editingUser, setEditingUser] = useState<UserData | null>(null)
   const [formData, setFormData] = useState<UserForm>(emptyForm)
+  const [resetRequests, setResetRequests] = useState<PasswordResetRequest[]>([])
+  const [resetsLoading, setResetsLoading] = useState(true)
+  const [resetsError, setResetsError] = useState<string | null>(null)
+  const [selectedReset, setSelectedReset] = useState<PasswordResetRequest | null>(null)
+  const [temporaryPassword, setTemporaryPassword] = useState('')
+  const [temporaryPasswordConfirmation, setTemporaryPasswordConfirmation] = useState('')
+  const [resetFormError, setResetFormError] = useState<string | null>(null)
+  const [resetSubmitting, setResetSubmitting] = useState(false)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -57,6 +75,20 @@ export function SettingsPage() {
         setError(reason instanceof ApiClientError ? reason.message : 'No se pudieron cargar los usuarios.')
       })
       .finally(() => { if (!controller.signal.aborted) setLoading(false) })
+    return () => controller.abort()
+  }, [reloadKey])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    setResetsLoading(true)
+    setResetsError(null)
+    getPasswordResetRequests(controller.signal)
+      .then((response) => setResetRequests(response.data.requests))
+      .catch((reason: unknown) => {
+        if (reason instanceof DOMException && reason.name === 'AbortError') return
+        setResetsError(reason instanceof ApiClientError ? reason.message : 'No se pudieron cargar las solicitudes.')
+      })
+      .finally(() => { if (!controller.signal.aborted) setResetsLoading(false) })
     return () => controller.abort()
   }, [reloadKey])
 
@@ -115,6 +147,35 @@ export function SettingsPage() {
     }))
   }
 
+  function openReset(request: PasswordResetRequest) {
+    setSelectedReset(request)
+    setTemporaryPassword('')
+    setTemporaryPasswordConfirmation('')
+    setResetFormError(null)
+  }
+
+  function closeReset() {
+    if (resetSubmitting) return
+    setSelectedReset(null)
+    setResetFormError(null)
+  }
+
+  async function handleResetSubmit(event: FormEvent) {
+    event.preventDefault()
+    if (!selectedReset) return
+    setResetSubmitting(true)
+    setResetFormError(null)
+    try {
+      await completePasswordReset(selectedReset.id, temporaryPassword, temporaryPasswordConfirmation)
+      setSelectedReset(null)
+      setReloadKey((key) => key + 1)
+    } catch (reason) {
+      setResetFormError(reason instanceof ApiClientError ? reason.message : 'No se pudo completar el restablecimiento.')
+    } finally {
+      setResetSubmitting(false)
+    }
+  }
+
   const filteredUsers = useMemo(() => {
     const needle = searchTerm.trim().toLowerCase()
     if (!needle) return users
@@ -142,6 +203,7 @@ export function SettingsPage() {
 
       <div className="settings-views" role="tablist" aria-label="Secciones de administración">
         <button type="button" role="tab" aria-selected={view === 'users'} className={view === 'users' ? 'is-active' : ''} onClick={() => setView('users')}>Usuarios</button>
+        <button type="button" role="tab" aria-selected={view === 'resets'} className={view === 'resets' ? 'is-active' : ''} onClick={() => setView('resets')}>Restablecimientos{resetRequests.length > 0 ? ` (${resetRequests.length})` : ''}</button>
         <button type="button" role="tab" aria-selected={view === 'modules'} className={view === 'modules' ? 'is-active' : ''} onClick={() => setView('modules')}>Módulos</button>
       </div>
 
@@ -254,6 +316,34 @@ export function SettingsPage() {
       </section>
       </>}
 
+      {view === 'resets' && (
+        <section className="workspace-panel" aria-label="Solicitudes de restablecimiento">
+          <header className="panel-header">
+            <p>Restablecimientos pendientes</p>
+            <small>Las contraseñas existentes nunca se muestran</small>
+          </header>
+          {resetsLoading && <SkeletonTable rows={4} />}
+          {!resetsLoading && resetsError && <ErrorState message={resetsError} retry={() => setReloadKey((key) => key + 1)} />}
+          {!resetsLoading && !resetsError && resetRequests.length === 0 && (
+            <EmptyState title="Sin solicitudes pendientes" message="Las solicitudes internas aparecerán aquí para que un administrador las procese." />
+          )}
+          {!resetsLoading && !resetsError && resetRequests.length > 0 && (
+            <div className="data-table-scroll">
+              <table className="data-table settings-reset-table">
+                <thead><tr><th scope="col">Usuario</th><th scope="col">Solicitada</th><th className="is-center" scope="col">Acción</th></tr></thead>
+                <tbody>{resetRequests.map((request) => (
+                  <tr key={request.id}>
+                    <th scope="row">{request.username}</th>
+                    <td>{new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(request.requested_at))}</td>
+                    <td className="is-center"><button type="button" className="button button--primary" onClick={() => openReset(request)}>Procesar</button></td>
+                  </tr>
+                ))}</tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      )}
+
       {view === 'modules' && (
         <section className="workspace-panel" aria-label="Módulos de la instalación">
           <header className="panel-header">
@@ -345,6 +435,38 @@ export function SettingsPage() {
               <footer className="workspace-modal__footer">
                 <button type="button" className="button button--secondary" onClick={handleCloseModal}>Cancelar</button>
                 <button type="submit" className="button button--primary">Guardar</button>
+              </footer>
+            </form>
+          </div>
+        </div>
+      )}
+
+
+      {selectedReset && (
+        <div className="workspace-modal" role="dialog" aria-modal="true" aria-labelledby="reset-admin-title">
+          <div className="workspace-modal__dialog">
+            <header className="workspace-modal__header">
+              <div><h2 id="reset-admin-title">Restablecer contraseña</h2><p className="panel-note">Usuario: {selectedReset.username}</p></div>
+              <button type="button" className="icon-button" onClick={closeReset} disabled={resetSubmitting} aria-label="Cerrar">
+                <Icon name="close" />
+              </button>
+            </header>
+            <form onSubmit={handleResetSubmit}>
+              <div className="workspace-modal__body">
+                <p className="panel-note">Define una contraseña temporal. La persona deberá reemplazarla al iniciar sesión.</p>
+                {resetFormError && <p className="settings-form-error" role="alert">{resetFormError}</p>}
+                <div className="field">
+                  <label htmlFor="reset-temporary-password">Contraseña temporal</label>
+                  <input id="reset-temporary-password" type="password" minLength={8} maxLength={128} autoComplete="new-password" required disabled={resetSubmitting} value={temporaryPassword} onChange={(event) => setTemporaryPassword(event.target.value)} />
+                </div>
+                <div className="field">
+                  <label htmlFor="reset-temporary-password-confirmation">Confirmar contraseña</label>
+                  <input id="reset-temporary-password-confirmation" type="password" minLength={8} maxLength={128} autoComplete="new-password" required disabled={resetSubmitting} value={temporaryPasswordConfirmation} onChange={(event) => setTemporaryPasswordConfirmation(event.target.value)} />
+                </div>
+              </div>
+              <footer className="workspace-modal__footer">
+                <button type="button" className="button button--secondary" onClick={closeReset} disabled={resetSubmitting}>Cancelar</button>
+                <button type="submit" className="button button--primary" disabled={resetSubmitting}>{resetSubmitting ? 'Guardando…' : 'Guardar contraseña temporal'}</button>
               </footer>
             </form>
           </div>
