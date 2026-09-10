@@ -1,4 +1,4 @@
-export type DashboardPeriodPreset = '7d' | '14d' | '30d' | 'current-month' | 'previous-month' | 'custom'
+export type DashboardPeriodPreset = 'current' | '7d' | '14d' | '30d' | 'custom'
 
 export interface DashboardPeriodRange {
   from: string
@@ -6,11 +6,10 @@ export interface DashboardPeriodRange {
 }
 
 export const DASHBOARD_PERIODS: Array<{ value: DashboardPeriodPreset; label: string }> = [
+  { value: 'current', label: 'Estado actual' },
   { value: '7d', label: 'Últimos 7 días' },
   { value: '14d', label: 'Últimos 14 días' },
   { value: '30d', label: 'Últimos 30 días' },
-  { value: 'current-month', label: 'Mes actual' },
-  { value: 'previous-month', label: 'Mes anterior' },
   { value: 'custom', label: 'Personalizado' },
 ]
 
@@ -35,20 +34,14 @@ function subtractDays(value: Date, days: number) {
 
 export function periodRange(preset: Exclude<DashboardPeriodPreset, 'custom'>, today = new Date()): DashboardPeriodRange {
   const reference = localDate(today)
-  if (preset === 'current-month') {
-    return { from: formatLocalDate(new Date(reference.getFullYear(), reference.getMonth(), 1)), to: formatLocalDate(reference) }
-  }
-  if (preset === 'previous-month') {
-    const start = new Date(reference.getFullYear(), reference.getMonth() - 1, 1)
-    const end = new Date(reference.getFullYear(), reference.getMonth(), 0)
-    return { from: formatLocalDate(start), to: formatLocalDate(end) }
-  }
+  // “Estado actual” leaves every current-state metric unbounded. The hidden
+  // 14-day range remains only for the compact labor/activity section.
   const days = preset === '7d' ? 7 : preset === '30d' ? 30 : 14
   return { from: formatLocalDate(subtractDays(reference, days - 1)), to: formatLocalDate(reference) }
 }
 
 export function validPreset(value: string | null): DashboardPeriodPreset {
-  return value && PRESET_KEYS.has(value as DashboardPeriodPreset) ? value as DashboardPeriodPreset : '14d'
+  return value && PRESET_KEYS.has(value as DashboardPeriodPreset) ? value as DashboardPeriodPreset : 'current'
 }
 
 export function validIsoDate(value: string | null): value is string {
@@ -65,5 +58,5 @@ export function rangeFromQuery(
   today = new Date(),
 ): DashboardPeriodRange {
   if (preset === 'custom' && validIsoDate(from) && validIsoDate(to) && from <= to) return { from, to }
-  return periodRange(preset === 'custom' ? '14d' : preset, today)
+  return periodRange(preset === 'custom' ? 'current' : preset, today)
 }

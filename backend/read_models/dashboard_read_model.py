@@ -16,21 +16,29 @@ Vocabulary kept deliberately distinct:
 definition exists for it yet.
 """
 
+from collections import defaultdict
 from dataclasses import dataclass, field
-from datetime import date, timedelta
+from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal
 
 from sqlalchemy import String, func, or_, select
+from sqlalchemy.orm import joinedload, selectinload
 
 from db_config import db
-from models.catalogo_ot import CatalogoOT, OTProduccionMeta
+from models.catalogo_ot import CatalogoOT, CatalogoOTV5, OTProduccionMeta
+from models.documento_seguimiento import DocumentoSeguimiento
 from models.produccion import (
     AvanceElementoProceso,
+    BitacoraOT,
     ComponenteOT,
+    EventoProduccion,
+    FotoSeguimiento,
     PackingList,
     PersonalProduccion,
     ProcesoProduccion,
     RegistroTareoProduccion,
+    RutaProceso,
+    RutaProduccion,
 )
 from utils.schema_capabilities import get_schema_capabilities
 
@@ -40,6 +48,13 @@ DEFAULT_PERIOD_DAYS = 14
 #: Guard against an unbounded scan; the UI shows a top-N slice anyway.
 MAX_ORDER_ROWS = 200
 MAX_CHART_ROWS = 100
+MAX_ACTIVITY_ROWS = 100
+
+# Quality release, surface preparation and dispatch are intentionally outside
+# the seven production stages requested for this supervision surface. A custom
+# physical process (for example Materia Prima) is still included when it exists
+# in the real process catalog and is part of an OT route.
+DASHBOARD_PROCESS_EXCLUSIONS = frozenset({'lib', 'are', 'des'})
 
 
 class DashboardPeriodError(ValueError):
@@ -294,6 +309,560 @@ def _man_hours_by_order(period):
     ]
 
 
+def _man_hours_by_order_process(period):
+    """Real Tareo grouped by OT and process for the compact labor panel."""
+    scope = _tareo_scope(period)
+    statement = (
+        select(
+            CatalogoOT.item,
+            CatalogoOT.ot,
+            ProcesoProduccion.codigo,
+            ProcesoProduccion.nombre,
+            func.coalesce(func.sum(scope.c.horas), 0).label('man_hours'),
+        )
+        .select_from(scope)
+        .join(CatalogoOT, CatalogoOT.item == scope.c.ot_id)
+        .join(ProcesoProduccion, ProcesoProduccion.id == scope.c.proceso_id)
+        .group_by(
+            CatalogoOT.item, CatalogoOT.ot,
+            ProcesoProduccion.codigo, ProcesoProduccion.nombre,
+        )
+        .order_by(CatalogoOT.ot, ProcesoProduccion.codigo)
+    )
+    grouped = {}
+    for row in db.session.execute(statement):
+        order = grouped.setdefault(row.item, {
+            'ot_id': row.item, 'ot': row.ot, 'processes': [],
+        })
+        order['processes'].append({
+            'code': row.codigo,
+            'name': row.nombre,
+            'man_hours': _hours(row.man_hours),
+        })
+    return list(grouped.values())
+
+
+def _normalized_state(value):
+    return ' '.join(str(value or '').strip().casefold().split())
+
+
+def _is_active_order(catalog_state, lifecycle_state):
+    """Open/not-cancelled OT semantics, preserving the legacy fallback."""
+    if lifecycle_state in {'CERRADA', 'CANCELADA'}:
+        return False
+    if lifecycle_state is not None:
+        return True
+    return _normalized_state(catalog_state) == 'en proceso'
+
+
+def _is_production_complete(catalog_state, lifecycle_state, production_end):
+    return bool(
+        lifecycle_state in {'COMPLETADA', 'CERRADA'}
+        or production_end is not None
+        or _normalized_state(catalog_state) in {
+            'terminado', 'terminada', 'completado', 'completada',
+            'finalizado', 'finalizada',
+        }
+    )
+
+
+def _is_closed_order(catalog_state, lifecycle_state):
+    """OT closure is explicit and remains distinct from production completion."""
+    if lifecycle_state is not None:
+        return lifecycle_state == 'CERRADA'
+    return _normalized_state(catalog_state) in {'cerrado', 'cerrada'}
+
+
+def _iso_utc_timestamp(value):
+    """Serialize UTC database timestamps without producing a double suffix."""
+    if value.tzinfo is not None:
+        return value.astimezone(timezone.utc).isoformat(
+            timespec='seconds'
+        ).replace('+00:00', 'Z')
+    return f'{value.isoformat(timespec="seconds")}Z'
+
+
+def _completion_audits(order_ids):
+    """Latest explicit production-completion timestamp per OT, in one query."""
+    if not order_ids:
+        return {}
+    return {
+        ot_id: completed_at
+        for ot_id, completed_at in db.session.execute(
+            select(
+                BitacoraOT.ot_id,
+                func.max(BitacoraOT.fecha_creacion),
+            )
+            .where(
+                BitacoraOT.ot_id.in_(order_ids),
+                BitacoraOT.tipo == 'lifecycle',
+                BitacoraOT.mensaje.like('PRODUCTION_COMPLETED:%'),
+            )
+            .group_by(BitacoraOT.ot_id)
+        )
+    }
+
+
+def _ratio(completed, total):
+    try:
+        completed_value = float(completed or 0)
+        total_value = float(total or 0)
+    except (TypeError, ValueError):
+        return 0.0
+    if total_value <= 0:
+        return 0.0
+    return max(0.0, min(completed_value / total_value, 1.0))
+
+
+def _order_processes(work_order):
+    """Aggregate applicable component rows into one state per OT/process.
+
+    ``aplica = false`` is deliberately ignored, so manual-route “No aplica”
+    rows never enter either the counts or the percentage denominator.
+    """
+    grouped = defaultdict(lambda: {
+        'process_id': None, 'code': '', 'name': '', 'order': 0,
+        'completed_units': 0.0, 'total_units': 0.0,
+        'started': False, 'rows': 0, 'completed_rows': 0,
+    })
+    for packing_list in work_order.packing_lists:
+        if packing_list.archivado:
+            continue
+        for component in packing_list.componentes:
+            if str(component.categoria or 'FABRICACION').upper() != 'FABRICACION':
+                continue
+            for progress in component.avances_proceso:
+                process = progress.proceso
+                code = str(getattr(process, 'codigo', '') or '').strip().casefold()
+                if (
+                    not progress.aplica or process is None or not code
+                    or code in DASHBOARD_PROCESS_EXCLUSIONS
+                    or not bool(getattr(process, 'cuenta_avance_fisico', True))
+                ):
+                    continue
+                item = grouped[process.id]
+                item.update({
+                    'process_id': process.id,
+                    'code': code,
+                    'name': process.nombre,
+                    'order': int(process.orden or 0),
+                })
+                quantity = max(float(component.cantidad or 0), 0.0)
+                ratio = _ratio(progress.cantidad_completada, component.cantidad)
+                item['completed_units'] += quantity * ratio
+                item['total_units'] += quantity
+                item['rows'] += 1
+                item['completed_rows'] += int(ratio >= 1 - 1e-9)
+                item['started'] = bool(
+                    item['started'] or ratio > 0 or progress.fecha_inicio
+                )
+
+    processes = []
+    for item in grouped.values():
+        progress = (
+            item['completed_units'] / item['total_units'] * 100
+            if item['total_units'] > 0 else 0.0
+        )
+        if item['rows'] and item['completed_rows'] == item['rows']:
+            state = 'completed'
+        elif item['started']:
+            state = 'in_progress'
+        else:
+            state = 'not_started'
+        processes.append({
+            'process_id': item['process_id'],
+            'code': item['code'],
+            'name': item['name'],
+            'order': item['order'],
+            'status': state,
+            'progress': round(progress, 1),
+        })
+    return sorted(processes, key=lambda item: (item['order'], item['name']))
+
+
+def _current_stage(processes, production_complete):
+    if production_complete:
+        return 'Producción completa'
+    active = next(
+        (process for process in processes if process['status'] == 'in_progress'),
+        None,
+    )
+    if active:
+        return active['name']
+    pending = next(
+        (process for process in processes if process['status'] == 'not_started'),
+        None,
+    )
+    return pending['name'] if pending else 'Sin ruta aplicable'
+
+
+def _tracking_counts(order_ids, *, documents_available):
+    if not order_ids:
+        return {}, {}
+    photos = {
+        ot_id: int(count or 0)
+        for ot_id, count in db.session.execute(
+            select(FotoSeguimiento.ot_id, func.count(FotoSeguimiento.id))
+            .where(FotoSeguimiento.ot_id.in_(order_ids))
+            .group_by(FotoSeguimiento.ot_id)
+        )
+    }
+    documents = {}
+    if documents_available:
+        documents = {
+            ot_id: int(count or 0)
+            for ot_id, count in db.session.execute(
+                select(
+                    DocumentoSeguimiento.ot_id,
+                    func.count(DocumentoSeguimiento.id),
+                )
+                .where(DocumentoSeguimiento.ot_id.in_(order_ids))
+                .group_by(DocumentoSeguimiento.ot_id)
+            )
+        }
+    return photos, documents
+
+
+def _current_aggregates(orders):
+    active = [row for row in orders if row['active']]
+    process_groups = defaultdict(lambda: {
+        'process_id': None, 'code': '', 'name': '', 'order': 0,
+        'not_started': 0, 'in_progress': 0, 'completed': 0,
+        'progress_total': 0.0, 'orders': 0,
+    })
+    for order in active:
+        for process in order['processes']:
+            item = process_groups[process['process_id']]
+            item.update({key: process[key] for key in (
+                'process_id', 'code', 'name', 'order',
+            )})
+            item[process['status']] += 1
+            item['progress_total'] += process['progress']
+            item['orders'] += 1
+
+    process_status = []
+    for item in process_groups.values():
+        total = item['orders']
+        process_status.append({
+            'process_id': item['process_id'],
+            'code': item['code'],
+            'name': item['name'],
+            'order': item['order'],
+            'not_started': item['not_started'],
+            'in_progress': item['in_progress'],
+            'completed': item['completed'],
+            'total': total,
+            'average_progress': round(
+                item['progress_total'] / total if total else 0.0, 1
+            ),
+        })
+    process_status.sort(key=lambda item: (item['order'], item['name']))
+
+    distribution = {
+        'not_started': 0, 'between_1_49': 0,
+        'between_50_99': 0, 'completed': 0,
+    }
+    for order in active:
+        progress = order['progress']
+        if progress <= 0:
+            distribution['not_started'] += 1
+        elif progress < 50:
+            distribution['between_1_49'] += 1
+        elif progress < 99.95:
+            distribution['between_50_99'] += 1
+        else:
+            distribution['completed'] += 1
+
+    clients = defaultdict(int)
+    for order in active:
+        clients[order['client'] or 'Sin cliente'] += 1
+    client_rows = [
+        {'client': client, 'orders': count}
+        for client, count in sorted(
+            clients.items(), key=lambda item: (-item[1], item[0])
+        )[:10]
+    ]
+    average = (
+        sum(order['progress'] for order in active) / len(active)
+        if active else 0.0
+    )
+    return {
+        'kpis': {
+            'active_orders': len(active),
+            'average_progress': round(average, 1),
+            'in_production': sum(
+                order['production_started'] and not order['production_completed']
+                for order in active
+            ),
+            'production_completed': sum(
+                order['production_completed'] for order in active
+            ),
+            'pending_close': sum(
+                order['production_completed'] and not order['closed']
+                for order in active
+            ),
+            'with_tracking': sum(order['tracking_count'] > 0 for order in active),
+            'without_fabrication_start': sum(
+                order['fabrication_start'] is None for order in active
+            ),
+        },
+        'process_status': process_status,
+        'progress_distribution': {**distribution, 'total': len(active)},
+        'lowest_progress': sorted(
+            active, key=lambda row: (row['progress'], row['ot'])
+        )[:10],
+        'clients': client_rows,
+        'tracking': {
+            'photos_total': sum(order['photo_count'] for order in active),
+            'documents_total': sum(order['document_count'] for order in active),
+            'orders_with_tracking': sum(
+                order['tracking_count'] > 0 for order in active
+            ),
+            'by_process': [],
+            'process_breakdown_available': False,
+            'process_breakdown_note': (
+                'El registro actual vincula fotos y documentos con la OT, '
+                'pero todavía no guarda el proceso de cada archivo.'
+            ),
+        },
+    }
+
+
+def _current_dashboard(period, *, schema):
+    """Current-state supervision, intentionally independent of date filters."""
+    base_statement = (
+        select(CatalogoOT)
+        .where(CatalogoOT.archivado.is_(False))
+        .order_by(CatalogoOT.item.desc())
+    )
+    if not schema.supports_v5_foundations:
+        work_orders = db.session.execute(base_statement).scalars().all()
+        orders = [{
+            'ot_id': order.item,
+            'ot': order.ot,
+            'client': order.cliente,
+            'description': order.descripcion,
+            'status': order.estado,
+            'lifecycle_state': None,
+            'active': _is_active_order(order.estado, None),
+            'production_started': False,
+            'production_completed': _is_production_complete(
+                order.estado, None, None
+            ),
+            'closed': _is_closed_order(order.estado, None),
+            'fabrication_start': None,
+            'production_end': None,
+            'production_completed_at': None,
+            'production_completion_source': None,
+            'progress': 0.0,
+            'current_stage': 'Sin ruta aplicable',
+            'sites': [],
+            'photo_count': 0,
+            'document_count': 0,
+            'tracking_count': 0,
+            'man_hours_period': '0.000',
+            'processes': [],
+        } for order in work_orders]
+        return {
+            **_current_aggregates(orders),
+            'orders': orders,
+            'filters': {
+                'clients': sorted({row['client'] for row in orders if row['client']}),
+                'sites': [],
+            },
+            'truncated': False,
+        }
+
+    statement = base_statement.options(
+        selectinload(CatalogoOT.packing_lists)
+        .selectinload(PackingList.componentes)
+        .selectinload(ComponenteOT.avances_proceso)
+        .joinedload(AvanceElementoProceso.proceso),
+        selectinload(CatalogoOT.packing_lists)
+        .selectinload(PackingList.componentes)
+        .selectinload(ComponenteOT.ruta)
+        .selectinload(RutaProduccion.procesos)
+        .joinedload(RutaProceso.proceso),
+    )
+    work_orders = db.session.execute(statement).scalars().unique().all()
+    order_ids = [order.item for order in work_orders]
+    lifecycle = {
+        row.ot_id: row.estado_operacional
+        for row in db.session.execute(
+            select(CatalogoOTV5).where(CatalogoOTV5.ot_id.in_(order_ids))
+        ).scalars()
+    } if order_ids else {}
+    production_meta = {
+        row.ot_id: row
+        for row in db.session.execute(
+            select(OTProduccionMeta).where(OTProduccionMeta.ot_id.in_(order_ids))
+        ).scalars()
+    } if order_ids else {}
+    completion_audits = _completion_audits(order_ids)
+    photos, documents = _tracking_counts(
+        order_ids,
+        documents_available=schema.supports_tracking_documents_v2,
+    )
+    period_labor = _tareo_by_order(period) if schema.supports_v6_production_labor else {}
+    progress_by_order = _physical_progress(order_ids)
+
+    orders = []
+    for order in work_orders:
+        meta = production_meta.get(order.item)
+        lifecycle_state = lifecycle.get(order.item)
+        processes = _order_processes(order)
+        production_started = any(
+            process['status'] != 'not_started' for process in processes
+        )
+        production_end = meta.fecha_fin_produccion if meta else None
+        completion_audit = completion_audits.get(order.item)
+        production_complete = _is_production_complete(
+            order.estado, lifecycle_state, production_end
+        )
+        photo_count = photos.get(order.item, 0)
+        document_count = documents.get(order.item, 0)
+        sites = sorted({
+            packing_list.site
+            for packing_list in order.packing_lists
+            if not packing_list.archivado and packing_list.site
+        })
+        orders.append({
+            'ot_id': order.item,
+            'ot': order.ot,
+            'client': order.cliente,
+            'description': order.descripcion,
+            'status': order.estado,
+            'lifecycle_state': lifecycle_state,
+            'active': _is_active_order(order.estado, lifecycle_state),
+            'production_started': production_started,
+            'production_completed': production_complete,
+            'closed': _is_closed_order(order.estado, lifecycle_state),
+            'fabrication_start': (
+                meta.fecha_inicio_fabricacion.isoformat()
+                if meta and meta.fecha_inicio_fabricacion else None
+            ),
+            'production_end': (
+                production_end.isoformat() if production_end else None
+            ),
+            'production_completed_at': (
+                _iso_utc_timestamp(completion_audit)
+                if completion_audit else (
+                    production_end.isoformat() if production_end else None
+                )
+            ),
+            'production_completion_source': (
+                'lifecycle_event' if completion_audit else (
+                    'production_end_date' if production_end else None
+                )
+            ),
+            'progress': round(float(progress_by_order.get(order.item, 0)), 1),
+            'current_stage': _current_stage(processes, production_complete),
+            'sites': sites,
+            'photo_count': photo_count,
+            'document_count': document_count,
+            'tracking_count': photo_count + document_count,
+            'man_hours_period': _hours(
+                period_labor.get(order.item, {}).get('man_hours', 0)
+            ),
+            'processes': processes,
+        })
+
+    return {
+        **_current_aggregates(orders),
+        'orders': orders,
+        'filters': {
+            'clients': sorted({row['client'] for row in orders if row['client']}),
+            'sites': sorted({site for row in orders for site in row['sites']}),
+        },
+        'truncated': False,
+    }
+
+
+def _recent_production_activity(period, *, schema):
+    """Return persisted append-only production events for the selected period.
+
+    This is deliberately not reconstructed from current progress rows. The
+    bounded candidate set is presentation support, and ``truncated`` makes that
+    boundary explicit instead of silently implying a complete event archive.
+    """
+    if not schema.supports_v5_production_execution:
+        return {
+            'available': False,
+            'events': [],
+            'truncated': False,
+            'note': (
+                'La actividad reciente requiere el historial append-only de '
+                'ejecución de producción.'
+            ),
+        }
+
+    start_at = datetime.combine(period.start, time.min)
+    end_at = datetime.combine(period.end + timedelta(days=1), time.min)
+    supported_types = {
+        'PROCESS_STARTED': 'inició',
+        'PROCESS_PAUSED': 'pausó',
+        'PROCESS_RESUMED': 'reanudó',
+        'PRODUCTION_PROGRESS_RECORDED': 'registró avance en',
+        'PROCESS_COMPLETED': 'completó',
+        'PRODUCTION_ADJUSTED': 'ajustó',
+        'ISSUE_REPORTED': 'reportó una incidencia en',
+    }
+    statement = (
+        select(
+            EventoProduccion.id,
+            EventoProduccion.ot_id,
+            EventoProduccion.tipo_evento,
+            EventoProduccion.fecha_hora,
+            CatalogoOT.ot,
+            CatalogoOT.cliente,
+            ProcesoProduccion.codigo,
+            ProcesoProduccion.nombre,
+        )
+        .join(CatalogoOT, CatalogoOT.item == EventoProduccion.ot_id)
+        .join(
+            AvanceElementoProceso,
+            AvanceElementoProceso.id == EventoProduccion.avance_id,
+        )
+        .join(
+            ProcesoProduccion,
+            ProcesoProduccion.id == AvanceElementoProceso.proceso_id,
+        )
+        .where(
+            CatalogoOT.archivado.is_(False),
+            EventoProduccion.fecha_hora >= start_at,
+            EventoProduccion.fecha_hora < end_at,
+            EventoProduccion.tipo_evento.in_(supported_types),
+        )
+        .order_by(EventoProduccion.fecha_hora.desc(), EventoProduccion.id.desc())
+        .limit(MAX_ACTIVITY_ROWS + 1)
+    )
+    rows = list(db.session.execute(statement))
+    truncated = len(rows) > MAX_ACTIVITY_ROWS
+    events = []
+    for row in rows[:MAX_ACTIVITY_ROWS]:
+        verb = supported_types[row.tipo_evento]
+        events.append({
+            'id': row.id,
+            'ot_id': row.ot_id,
+            'ot': row.ot,
+            'client': row.cliente,
+            'event_type': row.tipo_evento,
+            'occurred_at': _iso_utc_timestamp(row.fecha_hora),
+            'process_code': row.codigo,
+            'process_name': row.nombre,
+            'message': f'{verb.capitalize()} {row.nombre}',
+        })
+    return {
+        'available': True,
+        'events': events,
+        'truncated': truncated,
+        'note': (
+            f'Se muestran los {MAX_ACTIVITY_ROWS} eventos más recientes del '
+            'período.' if truncated else None
+        ),
+    }
+
+
 def _related_kg(order_ids):
     """Packing-list/component weight related to each OT. One query.
 
@@ -437,7 +1006,8 @@ def build_dashboard(period, *, include_confidential=False, today=None):
     """
     reference = today or date.today()
     quality = DataQuality()
-    tareo_ready = _tareo_available()
+    schema = get_schema_capabilities()
+    tareo_ready = bool(schema.supports_v6_production_labor)
     if not tareo_ready:
         quality.tareo_available = False
         quality.production_metadata_available = False
@@ -456,12 +1026,13 @@ def build_dashboard(period, *, include_confidential=False, today=None):
         total_hours, total_workers = _period_totals(period)
         by_process = _man_hours_by_process(period)
         by_order = _man_hours_by_order(period)
+        by_order_process = _man_hours_by_order_process(period)
         kg_by_order = _related_kg(order_ids)
         progress_by_order = _physical_progress(order_ids)
     else:
         per_order, kg_by_order, progress_by_order = {}, {}, {}
         total_hours, total_workers = Decimal('0'), 0
-        by_process, by_order = [], []
+        by_process, by_order, by_order_process = [], [], []
 
     orders, alerts = [], []
     delayed_count = 0
@@ -547,6 +1118,7 @@ def build_dashboard(period, *, include_confidential=False, today=None):
                 ),
             })
 
+    current = _current_dashboard(period, schema=schema)
     payload = {
         'period': period.as_dict(),
         'kpis': {
@@ -558,10 +1130,17 @@ def build_dashboard(period, *, include_confidential=False, today=None):
         'charts': {
             'man_hours_by_process': by_process,
             'man_hours_by_order': by_order,
+            'man_hours_by_order_process': by_order_process,
         },
         'orders': orders,
         'alerts': alerts,
         'data_quality': quality.as_dict(),
+        'current': current,
+        'temporal': {
+            'recent_activity': _recent_production_activity(
+                period, schema=schema
+            ),
+        },
     }
     if include_confidential:
         payload['confidential'] = (

@@ -215,10 +215,10 @@ describe('lightbox media stage', () => {
     const css = readFileSync('src/features/orders/orders.css', 'utf8')
 
     // One centred row whose middle item is the photograph itself, so the arrows
-    // sit one 14px gap from the image on both sides. With the old fixed frame a
+    // sit one compact gap from the image on both sides. With the old fixed frame a
     // portrait shot pushed them 235px away and the navigation read as detached.
     expect(css).toContain('.photo-lightbox__stage { position: relative; display: flex;')
-    expect(css).toContain('justify-content: center; gap: 14px;')
+    expect(css).toContain('justify-content: center; gap: 10px;')
     expect(css).not.toContain('flex: 0 1 min(78%, 1120px)')
     expect(css).toContain('.photo-lightbox__frame { position: relative; display: grid; min-width: 240px;')
   })
@@ -242,19 +242,18 @@ describe('lightbox media stage', () => {
     expect(css).not.toContain('max-height: calc(100dvh - 98px)')
   })
 
-  it('keeps a discreet cue while the original replaces a readable preview', () => {
+  it('removes every loading cue as soon as a readable preview is visible', () => {
     renderLightbox()
     const dialog = screen.getByRole('dialog', { name: 'izaje.jpg' })
     const preview = dialog.querySelector<HTMLImageElement>('.photo-lightbox__preview')
 
     fireEvent.load(preview as HTMLImageElement)
-    // The stage is no longer blanked for the heavier request: the preview stays
-    // on screen and the original arriving behind it is a footnote.
+    // The original can keep loading behind the preview without leaving a
+    // residual three-dot control over a photograph that is already readable.
     expect(screen.queryByRole('status', { name: 'Preparando fotografía' })).toBeNull()
-    const refining = screen.getByRole('status', { name: 'Cargando la fotografía original' })
-    expect(refining.className).toContain('cascade-loader--compact')
-    expect(refining.closest('.photo-lightbox__refining')).toBeTruthy()
-    expect(document.querySelectorAll('.cascade-loader')).toHaveLength(1)
+    expect(screen.queryByRole('status', { name: 'Cargando la fotografía original' })).toBeNull()
+    expect(document.querySelectorAll('.cascade-loader')).toHaveLength(0)
+    expect(document.querySelector('.photo-lightbox__refining')).toBeNull()
 
     fireEvent.load(screen.getByAltText('izaje.jpg'))
     expect(screen.queryByRole('status', { name: 'Cargando la fotografía original' })).toBeNull()

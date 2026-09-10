@@ -23,6 +23,97 @@ export interface DashboardOrderHours {
   man_hours: string
 }
 
+export interface DashboardOrderProcessHours {
+  ot_id: number
+  ot: string
+  processes: Array<{
+    code: string
+    name: string
+    man_hours: string
+  }>
+}
+
+export type DashboardProcessState = 'not_started' | 'in_progress' | 'completed'
+
+export interface DashboardCurrentProcess {
+  process_id: number
+  code: string
+  name: string
+  order: number
+  status: DashboardProcessState
+  progress: number
+}
+
+export interface DashboardCurrentOrder {
+  ot_id: number
+  ot: string
+  client: string | null
+  description: string | null
+  status: string | null
+  lifecycle_state: string | null
+  active: boolean
+  production_started: boolean
+  production_completed: boolean
+  closed: boolean
+  fabrication_start: string | null
+  production_end: string | null
+  production_completed_at: string | null
+  production_completion_source: 'lifecycle_event' | 'production_end_date' | null
+  progress: number
+  current_stage: string
+  sites: string[]
+  photo_count: number
+  document_count: number
+  tracking_count: number
+  man_hours_period: string
+  processes: DashboardCurrentProcess[]
+}
+
+export interface DashboardProcessStatus {
+  process_id: number
+  code: string
+  name: string
+  order: number
+  not_started: number
+  in_progress: number
+  completed: number
+  total: number
+  average_progress: number
+}
+
+export interface DashboardCurrentData {
+  kpis: {
+    active_orders: number
+    average_progress: number
+    in_production: number
+    production_completed: number
+    pending_close: number
+    with_tracking: number
+    without_fabrication_start: number
+  }
+  process_status: DashboardProcessStatus[]
+  progress_distribution: {
+    not_started: number
+    between_1_49: number
+    between_50_99: number
+    completed: number
+    total: number
+  }
+  lowest_progress: DashboardCurrentOrder[]
+  clients: Array<{ client: string; orders: number }>
+  tracking: {
+    photos_total: number
+    documents_total: number
+    orders_with_tracking: number
+    by_process: Array<{ code: string; name: string; photos: number }>
+    process_breakdown_available: boolean
+    process_breakdown_note: string
+  }
+  orders: DashboardCurrentOrder[]
+  filters: { clients: string[]; sites: string[] }
+  truncated: boolean
+}
+
 export interface DashboardOrderRow {
   ot_id: number
   ot: string
@@ -70,6 +161,26 @@ export interface DashboardData {
   charts: {
     man_hours_by_process: DashboardProcessHours[]
     man_hours_by_order: DashboardOrderHours[]
+    man_hours_by_order_process: DashboardOrderProcessHours[]
+  }
+  current: DashboardCurrentData
+  temporal: {
+    recent_activity: {
+      available: boolean
+      events: Array<{
+        id: number
+        ot_id: number
+        ot: string
+        client: string | null
+        event_type: string
+        occurred_at: string
+        process_code: string
+        process_name: string
+        message: string
+      }>
+      truncated: boolean
+      note: string | null
+    }
   }
   orders: DashboardOrderRow[]
   alerts: DashboardAlert[]

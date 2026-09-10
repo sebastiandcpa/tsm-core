@@ -1,7 +1,7 @@
-import { useEffect, useState, type ChangeEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ApiClientError } from '../../shared/api/client'
-import { useCan } from '../../shared/session'
+import { useCan, useSession } from '../../shared/session'
 import { Icon } from '../../shared/ui/Icon'
 import { ApiErrorNotice, ApiErrorState, EmptyState, ErrorState, LoadingState, SkeletonObjectHeader } from '../../shared/ui/PageState'
 import { ProgressBar } from '../../shared/ui/ProgressBar'
@@ -9,12 +9,14 @@ import { StatusBadge } from '../../shared/ui/StatusBadge'
 import { PhotoReportDialog } from '../reports'
 import {
   getOrderWorkspace,
+  getOrderIncidents,
   publishTrackingDocuments,
   publishTrackingPhotos,
   unpublishTrackingDocument,
   unpublishTrackingPhoto,
   uploadAndPublishTrackingDocument,
   uploadAndPublishTrackingPhoto,
+  sendOrderMessage,
 } from './api'
 import { DrivePicker, groupByDay } from './components/DrivePicker'
 import { DocumentPreviewModal } from './components/DocumentPreviewModal'
@@ -23,22 +25,30 @@ import { MediaWave } from './components/MediaWave'
 import { PhotoLightbox } from './components/PhotoLightbox'
 import type {
   DrivePickerMode,
+  OrderIncident,
   OrderWorkspace,
   WorkspaceDocument,
   WorkspacePerson,
   WorkspacePhoto,
   WorkspaceSectionError,
+  WorkspaceEvent,
 } from './types'
 
-type Tab = 'lots' | 'personnel' | 'photos' | 'plans' | 'other' | 'activity'
+type Tab = 'lots' | 'personnel' | 'photos' | 'plans' | 'other' | 'messages' | 'history' | 'incidents'
 type DocumentCategory = 'planos' | 'otros'
 
-const TABS: { id: Exclude<Tab, 'activity'>; label: string }[] = [
+const TABS: { id: Tab; label: string }[] = [
   { id: 'lots', label: 'Avance por lote' },
   { id: 'personnel', label: 'Personal' },
   { id: 'photos', label: 'Fotografías' },
   { id: 'plans', label: 'Planos' },
   { id: 'other', label: 'Otros documentos' },
+]
+
+const COMMUNICATION_TABS: { id: 'messages' | 'history' | 'incidents'; label: string }[] = [
+  { id: 'messages', label: 'Mensajes' },
+  { id: 'history', label: 'Historial' },
+  { id: 'incidents', label: 'Incidencias' },
 ]
 
 const PHOTO_ACCEPT = 'image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp'
@@ -50,7 +60,9 @@ const SECTION_ALIASES: Record<Tab, string[]> = {
   photos: ['photos', 'fotografias'],
   plans: ['planos', 'plans'],
   other: ['otros', 'other_documents'],
-  activity: ['activity', 'actividad'],
+  messages: ['messages', 'mensajes', 'activity', 'actividad'],
+  history: ['history', 'historial', 'activity', 'actividad'],
+  incidents: ['incidents', 'incidencias'],
 }
 
 function asError(reason: unknown, fallback: string) {
@@ -202,9 +214,14 @@ function SectionBoundary({
 export function OrderWorkspacePage() {
   const { orderId } = useParams()
   const numericOrderId = Number(orderId)
+  const session = useSession()
   const canManageTracking = useCan('production.edit')
+  const canViewMessages = useCan('messages.view')
+  const canWriteMessages = useCan('messages.write')
   const [data, setData] = useState<OrderWorkspace | null>(null)
   const [tab, setTab] = useState<Tab>('lots')
+  const [activityOpen, setActivityOpen] = useState(false)
+  const [activityTab, setActivityTab] = useState<'messages' | 'history' | 'incidents'>('history')
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState<Error | null>(null)
@@ -224,13 +241,26 @@ export function OrderWorkspacePage() {
   const [brokenPhotos, setBrokenPhotos] = useState<string[]>([])
   const [lightbox, setLightbox] = useState<{ photoId: WorkspacePhoto['id']; trigger: HTMLElement | null } | null>(null)
   const [documentPreview, setDocumentPreview] = useState<{ document: WorkspaceDocument; trigger: HTMLElement | null } | null>(null)
+  const [messages, setMessages] = useState<WorkspaceEvent[]>([])
+  const [messageDraft, setMessageDraft] = useState('')
+  const [messageBusy, setMessageBusy] = useState(false)
+  const [messageError, setMessageError] = useState<Error | null>(null)
+  const [messageNotice, setMessageNotice] = useState('')
+  const [incidents, setIncidents] = useState<OrderIncident[]>([])
+  const [incidentsState, setIncidentsState] = useState<'idle' | 'loading' | 'success' | 'error'>('idle')
+  const [incidentsError, setIncidentsError] = useState<Error | null>(null)
+  const [incidentsReloadKey, setIncidentsReloadKey] = useState(0)
+  const incidentsAttemptedOrder = useRef<number | null>(null)
 
   useEffect(() => {
     const controller = new AbortController()
     setLoading(true)
     setError(null)
     getOrderWorkspace(numericOrderId, controller.signal)
-      .then(setData)
+      .then((workspace) => {
+        setData(workspace)
+        setMessages([...workspace.tracking.manual_messages].sort((left, right) => left.id - right.id))
+      })
       .catch((reason: unknown) => {
         if (!(reason instanceof DOMException && reason.name === 'AbortError')) {
           setError(asError(reason, 'No se pudo cargar el workspace de la OT.'))
@@ -239,6 +269,45 @@ export function OrderWorkspacePage() {
       .finally(() => { if (!controller.signal.aborted) setLoading(false) })
     return () => controller.abort()
   }, [numericOrderId, reloadKey])
+
+  useEffect(() => {
+    if (!activityOpen || activityTab !== 'incidents' || incidentsAttemptedOrder.current === numericOrderId) return
+    const controller = new AbortController()
+    incidentsAttemptedOrder.current = numericOrderId
+    setIncidentsState('loading')
+    setIncidentsError(null)
+    getOrderIncidents(numericOrderId, controller.signal)
+      .then((items) => {
+        setIncidents(items)
+        setIncidentsState('success')
+      })
+      .catch((reason: unknown) => {
+        if (!(reason instanceof DOMException && reason.name === 'AbortError')) {
+          setIncidentsError(asError(reason, 'No se pudieron cargar las incidencias de la OT.'))
+          setIncidentsState('error')
+        }
+      })
+    return () => controller.abort()
+  }, [activityOpen, activityTab, incidentsReloadKey, numericOrderId])
+
+  async function submitMessage(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const content = messageDraft.trim()
+    if (!content || messageBusy || !canWriteMessages) return
+    setMessageBusy(true)
+    setMessageError(null)
+    setMessageNotice('')
+    try {
+      const created = await sendOrderMessage(numericOrderId, content)
+      setMessages((current) => [...current, created])
+      setMessageDraft('')
+      setMessageNotice('Mensaje enviado.')
+    } catch (reason) {
+      setMessageError(asError(reason, 'No se pudo enviar el mensaje.'))
+    } finally {
+      setMessageBusy(false)
+    }
+  }
 
   async function refreshWorkspace() {
     setRefreshing(true)
@@ -367,6 +436,15 @@ export function OrderWorkspacePage() {
     })
   }
 
+  useEffect(() => {
+    if (!activityOpen) return
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') setActivityOpen(false)
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [activityOpen])
+
   if (loading) return <article className="page-stack order-workspace-page"><SkeletonObjectHeader /></article>
   if (error) return <ApiErrorState error={error} retry={() => setReloadKey((key) => key + 1)} />
   if (!data) return <ErrorState message="OT no encontrada." retry={() => setReloadKey((key) => key + 1)} />
@@ -393,14 +471,28 @@ export function OrderWorkspacePage() {
         {tracking.lots.map((lot) => <article className="workspace-row workspace-lot" key={lot.id}>
           <div className="workspace-lot__identity">
             <strong>{lot.name}</strong>
-            <small>{lot.site || 'Sin site registrado'} · {lot.component_count} elementos · {lot.unit_count} unidades</small>
+            <div className="workspace-lot__meta">
+              <small>{lot.site || 'Sin site registrado'}</small>
+              <small>{lot.component_count} elementos</small>
+              <small>{lot.unit_count} unidades</small>
+            </div>
           </div>
-          <StatusBadge status={lot.status} />
+          <div className="workspace-lot__state">
+            <span>Estado del lote</span>
+            <StatusBadge status={lot.status} />
+          </div>
           <div className="workspace-lot__progress">
-            <strong>{lot.progress.toFixed(1)}%</strong>
-            <ProgressBar value={lot.progress} label={`Avance ${lot.name}`} />
+            <div className="workspace-lot__progress-heading">
+              <span>Avance {lot.name}</span>
+              <strong>{lot.progress.toFixed(1)}%</strong>
+            </div>
+            <ProgressBar value={lot.progress} label={`Avance ${lot.name}`} showLabel={false} />
           </div>
-          <small>{lot.completed_count} completados · {lot.in_progress_count} en proceso · {lot.pending_count} pendientes</small>
+          <dl className="workspace-lot__summary" aria-label={`Resumen operativo de ${lot.name}`}>
+            <div><dt>completados</dt><dd>{lot.completed_count}</dd></div>
+            <div><dt>en proceso</dt><dd>{lot.in_progress_count}</dd></div>
+            <div><dt>pendientes</dt><dd>{lot.pending_count}</dd></div>
+          </dl>
           {lot.processes && lot.processes.length > 0 && <details className="workspace-lot__detail">
             <summary>Ver detalle</summary>
             <div className="workspace-lot__processes">
@@ -570,19 +662,104 @@ export function OrderWorkspacePage() {
     </SectionBoundary>
   }
 
-  function renderActivity() {
-    const events = [
-      ...tracking.manual_messages.map((event) => ({ ...event, source: 'manual' })),
-      ...tracking.audit_events.map((event) => ({ ...event, source: 'audit' })),
-    ]
-    return <SectionBoundary error={sectionError(workspace, 'activity')} refreshing={refreshing} retry={retrySection}>
-      {events.length === 0 ? <EmptyState title="Sin actividad registrada" message="Aún no hay movimientos en la bitácora de esta OT." /> : <div className="workspace-list">
-        {events.map((event) => <article className="workspace-row" key={`${event.source}-${event.id}`}>
-          <Icon name="activity" />
-          <div><strong>{event.mensaje}</strong><small>{event.fecha || event.fecha_creacion || 'Fecha no informada'}</small></div>
-        </article>)}
-      </div>}
+  function renderMessages() {
+    return <SectionBoundary error={sectionError(workspace, 'messages')} refreshing={refreshing} retry={retrySection}>
+      <div className="workspace-communication">
+        <header className="workspace-communication__heading">
+          <div><h3>Mensajes de la OT</h3><p>Conversación operativa en orden cronológico.</p></div>
+        </header>
+        {messages.length === 0 ? (
+          <EmptyState title="Sin mensajes" message="Todavía no se han registrado mensajes para esta OT." />
+        ) : <ol className="workspace-message-list" aria-label="Mensajes de la OT">
+          {messages.map((message) => <li key={message.id} className="workspace-message">
+            <div className="workspace-message__meta">
+              <strong>{message.usuario_nombre || 'Usuario no informado'}</strong>
+              <time>{message.fecha || formatDate(message.fecha_creacion) || 'Fecha no informada'}</time>
+            </div>
+            <p>{message.mensaje}</p>
+          </li>)}
+        </ol>}
+        {canWriteMessages && <form className="workspace-message-composer" onSubmit={submitMessage}>
+          <label htmlFor="order-message">Nuevo mensaje</label>
+          <textarea
+            id="order-message"
+            value={messageDraft}
+            maxLength={2000}
+            rows={3}
+            disabled={messageBusy}
+            onChange={(event) => { setMessageDraft(event.target.value); setMessageError(null); setMessageNotice('') }}
+            placeholder="Escribe una actualización para esta OT"
+          />
+          <div className="workspace-message-composer__footer">
+            <small>{session?.display_name ? `Se publicará como ${session.display_name}` : 'El autor quedará registrado'} · {messageDraft.length}/2000</small>
+            <button type="submit" className="button button--primary" disabled={messageBusy || !messageDraft.trim()}>
+              {messageBusy ? 'Enviando…' : 'Enviar mensaje'}
+            </button>
+          </div>
+          {messageError && <ApiErrorNotice error={messageError} />}
+          {messageNotice && <p className="workspace-success" role="status"><Icon name="success" /> {messageNotice}</p>}
+        </form>}
+      </div>
     </SectionBoundary>
+  }
+
+  function renderHistory() {
+    const events = [...tracking.audit_events].sort((left, right) => right.id - left.id)
+    return <SectionBoundary error={sectionError(workspace, 'history')} refreshing={refreshing} retry={retrySection}>
+      <div className="workspace-communication">
+        <header className="workspace-communication__heading">
+          <div><h3>Historial de la OT</h3><p>Registro de auditoría de solo lectura, más reciente primero.</p></div>
+        </header>
+        {events.length === 0 ? <EmptyState title="Sin historial" message="Aún no hay movimientos de auditoría registrados para esta OT." /> : (
+          <ol className="workspace-timeline" aria-label="Historial de auditoría">
+            {events.map((event) => <li key={event.id} className="workspace-timeline__item">
+              <span className="workspace-timeline__marker" aria-hidden="true"><Icon name="activity" /></span>
+              <div>
+                <strong>{event.mensaje}</strong>
+                <small>{event.usuario_nombre || 'Sistema'} · {event.fecha || formatDate(event.fecha_creacion) || 'Fecha no informada'}</small>
+              </div>
+            </li>)}
+          </ol>
+        )}
+      </div>
+    </SectionBoundary>
+  }
+
+  function renderIncidents() {
+    if (incidentsState === 'loading' || incidentsState === 'idle') {
+      return <div className="workspace-wave-state"><MediaWave label="Cargando incidencias de la OT" /><span aria-hidden="true">Cargando incidencias de la OT</span></div>
+    }
+    if (incidentsState === 'error' && incidentsError) {
+      return <ApiErrorState error={incidentsError} retry={() => {
+        incidentsAttemptedOrder.current = null
+        setIncidentsState('idle')
+        setIncidentsReloadKey((key) => key + 1)
+      }} />
+    }
+    return <div className="workspace-communication">
+      <header className="workspace-communication__heading">
+        <div><h3>Incidencias de producción</h3><p>Consulta de solo lectura, más reciente primero.</p></div>
+      </header>
+      {incidents.length === 0 ? <EmptyState title="Sin incidencias" message="No hay incidencias de producción asociadas a esta OT." /> : (
+        <ol className="workspace-incident-list" aria-label="Incidencias de producción">
+          {incidents.map((incident) => <li className="workspace-incident" key={incident.id}>
+            <div className="workspace-incident__topline">
+              <strong>{incident.type}</strong>
+              <div><span className={`workspace-severity workspace-severity--${incident.severity.toLowerCase()}`}>{incident.severity}</span><StatusBadge status={incident.state} /></div>
+            </div>
+            <p>{incident.description}</p>
+            <dl className="workspace-incident__context">
+              {incident.lot_name && <div><dt>Lote</dt><dd>{incident.lot_name}</dd></div>}
+              {incident.component_code && <div><dt>Elemento</dt><dd>{incident.component_code}</dd></div>}
+              {incident.process_name && <div><dt>Proceso</dt><dd>{incident.process_name}</dd></div>}
+              <div><dt>Reportó</dt><dd>{incident.reporter}</dd></div>
+              <div><dt>Fecha</dt><dd>{formatDate(incident.reported_at) || 'No informada'}</dd></div>
+            </dl>
+            {incident.resolution && <p className="workspace-incident__resolution"><strong>Resolución:</strong> {incident.resolution}</p>}
+          </li>)}
+        </ol>
+      )}
+    </div>
   }
 
   function content() {
@@ -590,26 +767,48 @@ export function OrderWorkspacePage() {
     if (tab === 'personnel') return renderPersonnel()
     if (tab === 'photos') return renderPhotos()
     if (tab === 'plans') return renderDocuments('planos')
-    if (tab === 'other') return renderDocuments('otros')
-    return renderActivity()
+    return renderDocuments('otros')
+  }
+
+  function activityContent() {
+    if (activityTab === 'messages') return renderMessages()
+    if (activityTab === 'history') return renderHistory()
+    return renderIncidents()
+  }
+
+  function selectActivityTab(nextTab: 'messages' | 'history' | 'incidents') {
+    setActivityTab(nextTab)
+    setMutationError(null)
+    setNotice('')
+    setRemoveArmed(null)
+  }
+
+  function selectTab(nextTab: Tab) {
+    setTab(nextTab)
+    setMutationError(null)
+    setNotice('')
+    setRemoveArmed(null)
   }
 
   return <article className="page-stack order-workspace-page" aria-labelledby="order-title">
-    {/* The catalogue link used to own a full row above the title, which cost a
-        row of height and put navigation where the OT's identity should be. It
-        is a secondary action, so it sits with the other header actions on the
-        right and the title starts at the top of the page. */}
     <header className="object-header object-header--workspace">
-      <div className="object-header__title"><h1 id="order-title">{order.number}</h1><p>{order.client || 'Sin cliente'} · {order.description || 'Sin descripción registrada'}</p></div>
-      <div className="object-header__aside">
-        <Link className="back-link" to="/orders"><Icon name="back" /> Volver al catálogo</Link>
-        <StatusBadge status={order.status || 'Sin estado'} />
+      <div className="object-header__main">
+        <div className="object-header__title"><h1 id="order-title">{order.number} <StatusBadge status={order.status || 'Sin estado'} /></h1><p>{order.client || 'Sin cliente'} · {order.description || 'Sin descripción registrada'}</p></div>
+        <div className="page-header__actions">
+          {capabilities.edit_ot && <Link className="button button--secondary" to={`/orders/${order.id}/edit`}><Icon name="edit" /> Editar OT</Link>}
+          {capabilities.open_production && <Link className="button button--primary" to={`/production/orders/${order.id}`}><Icon name="production" /> Abrir producción</Link>}
+        </div>
       </div>
-      <div className="page-header__actions">
-        <button type="button" className="button button--secondary" onClick={() => { setTab('activity'); setMutationError(null); setNotice('') }}><Icon name="activity" /> Actividad</button>
-        {capabilities.edit_ot && <Link className="button button--secondary" to={`/orders/${order.id}/edit`}><Icon name="edit" /> Editar OT</Link>}
-        {capabilities.open_production && <Link className="button button--primary" to={`/production/orders/${order.id}`}><Icon name="production" /> Abrir producción</Link>}
-      </div>
+      <aside className="object-header__aside" aria-label="Navegación de la OT">
+        <Link className="back-link object-header__back" to="/orders"><Icon name="back" /> Volver al catálogo</Link>
+        <button
+          type="button"
+          className={`button button--secondary object-header__activity ${activityOpen ? 'is-active' : ''}`}
+          aria-haspopup="dialog"
+          aria-expanded={activityOpen}
+          onClick={() => { if (!canViewMessages && activityTab === 'messages') setActivityTab('history'); setActivityOpen(true) }}
+        ><Icon name="message" /> Centro de actividad</button>
+      </aside>
     </header>
 
     <section className="summary-strip" aria-label="Indicadores de OT">
@@ -628,9 +827,22 @@ export function OrderWorkspacePage() {
     </section>
 
     <section className="surface workspace-tracking-surface">
-      <div className="object-header__tabs" role="tablist">{TABS.map((entry) => <button type="button" role="tab" aria-selected={tab === entry.id} onClick={() => { setTab(entry.id); setMutationError(null); setNotice(''); setRemoveArmed(null) }} className={`object-tab ${tab === entry.id ? 'is-active' : ''}`} key={entry.id}>{entry.label}</button>)}</div>
-      <div className="object-workspace" role="tabpanel">{content()}</div>
+      <div className="workspace-tabbar">
+        <div className="object-header__tabs workspace-tabbar__primary" role="tablist" aria-label="Contenido operativo">{TABS.map((entry) => <button id={`order-tab-${entry.id}`} type="button" role="tab" aria-controls="order-workspace-panel" aria-selected={tab === entry.id} onClick={() => selectTab(entry.id)} className={`object-tab ${tab === entry.id ? 'is-active' : ''}`} key={entry.id}>{entry.label}</button>)}</div>
+      </div>
+      <div id="order-workspace-panel" className="object-workspace" role="tabpanel" aria-labelledby={`order-tab-${tab}`}>{content()}</div>
     </section>
+
+    {activityOpen && <div className="activity-drawer" role="presentation" onClick={(event) => { if (event.target === event.currentTarget) setActivityOpen(false) }}>
+      <aside className="activity-drawer__panel" role="dialog" aria-modal="true" aria-labelledby="activity-drawer-title">
+        <header className="activity-drawer__header">
+          <h2 id="activity-drawer-title">Centro de actividad</h2>
+          <button type="button" className="activity-drawer__close" aria-label="Cerrar centro de actividad" onClick={() => setActivityOpen(false)}><Icon name="close" /></button>
+        </header>
+        <div className="activity-drawer__tabs" role="tablist" aria-label="Centro de actividad">{COMMUNICATION_TABS.filter((entry) => entry.id !== 'messages' || canViewMessages).map((entry) => <button id={`order-tab-${entry.id}`} type="button" role="tab" aria-controls="activity-drawer-panel" aria-selected={activityTab === entry.id} onClick={() => selectActivityTab(entry.id)} className={`object-tab ${activityTab === entry.id ? 'is-active' : ''}`} key={entry.id}>{entry.label}</button>)}</div>
+        <div id="activity-drawer-panel" className="activity-drawer__body" role="tabpanel" aria-labelledby={`order-tab-${activityTab}`}>{activityContent()}</div>
+      </aside>
+    </div>}
 
     {photoReportOpen && capabilities.generate_photo_report && <PhotoReportDialog
       order={{ id: order.id, number: order.number, client: order.client, description: order.description }}

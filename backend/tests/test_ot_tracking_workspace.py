@@ -11,13 +11,16 @@ controller may branch on a role label.
 """
 
 import io
+from datetime import date, datetime, timezone
 
 import pytest
 
 from db_config import db
 from models.catalogo_ot import CatalogoOT
 from models.documento_seguimiento import DocumentoSeguimiento
-from models.produccion import BitacoraOT, ComponenteOT, FotoSeguimiento, PackingList
+from models.produccion import (
+    BitacoraOT, ComponenteOT, FotoSeguimiento, IncidenciaProduccion, PackingList,
+)
 from models.usuario import RolSistema, Usuario
 from utils.production_schema import ensure_production_storage_schema
 
@@ -97,6 +100,77 @@ def test_unauthenticated_tracking_reads_are_rejected(client, ids):
         f"/api/v1/orders/{ids['ot']}/workspace"
     ).status_code == 401
     assert client.get(f"/api/seguimiento/{ids['ot']}").status_code in (401, 302)
+
+
+def test_order_incidents_are_scoped_newest_first_with_real_context(
+    app, client, ids, login
+):
+    _assign(app, ids, 'administrador_sistema')
+    with app.app_context():
+        other_order = CatalogoOT(
+            ot='2026-OTHER', cliente='Otro cliente', descripcion='Otra OT',
+            fecha_iniciado=date(2026, 8, 1),
+            fecha_termino=date(2026, 9, 1), estado='En Proceso',
+        )
+        db.session.add(other_order)
+        db.session.flush()
+        db.session.add_all([
+            IncidenciaProduccion(
+                ot_id=ids['ot'], componente_id=ids['component'],
+                tipo='CALIDAD', severidad='MEDIA', estado='ABIERTA',
+                descripcion='Incidencia anterior',
+                reportada_por_nombre='Rosa Quispe',
+                fecha_reporte=datetime(2026, 9, 1, 13, tzinfo=timezone.utc),
+            ),
+            IncidenciaProduccion(
+                ot_id=ids['ot'], componente_id=ids['component'],
+                tipo='SEGURIDAD', severidad='ALTA', estado='EN_REVISION',
+                descripcion='Incidencia reciente',
+                reportada_por_nombre='Luis Soto',
+                fecha_reporte=datetime(2026, 9, 2, 13, tzinfo=timezone.utc),
+            ),
+            IncidenciaProduccion(
+                ot_id=other_order.item, tipo='OTRA', severidad='BAJA',
+                estado='ABIERTA', descripcion='No pertenece a la OT consultada',
+                reportada_por_nombre='Otro usuario',
+                fecha_reporte=datetime(2026, 9, 3, 13, tzinfo=timezone.utc),
+            ),
+        ])
+        db.session.commit()
+
+    response = login('admin').get(f"/api/v1/orders/{ids['ot']}/incidents")
+    assert response.status_code == 200, response.get_data(as_text=True)
+    payload = response.get_json()
+    assert [item['description'] for item in payload['data']] == [
+        'Incidencia reciente', 'Incidencia anterior',
+    ]
+    assert all(item['order_id'] == ids['ot'] for item in payload['data'])
+    recent = payload['data'][0]
+    assert recent['lot_id'] == ids['packing_list']
+    assert recent['lot_name'] == 'PL DE PRUEBA'
+    assert recent['component_id'] == ids['component']
+    assert recent['component_code'] == 'TEST-001'
+    assert recent['type'] == 'SEGURIDAD'
+    assert recent['severity'] == 'ALTA'
+    assert recent['state'] == 'EN_REVISION'
+    assert recent['reporter'] == 'Luis Soto'
+    assert recent['reported_at'].startswith('2026-09-02T13:00:00')
+    assert payload['meta'] == {'count': 2, 'limit': 100}
+
+
+def test_order_incidents_empty_and_follow_ot_view(app, client, ids, login):
+    _assign(app, ids, 'administrador_sistema')
+    response = login('admin').get(f"/api/v1/orders/{ids['ot']}/incidents")
+    assert response.status_code == 200
+    assert response.get_json()['data'] == []
+
+    _assign(app, ids, 'almacen')
+    assert login('admin').get(
+        f"/api/v1/orders/{ids['ot']}/incidents"
+    ).status_code == 403
+    with client.session_transaction() as session:
+        session.clear()
+    assert client.get(f"/api/v1/orders/{ids['ot']}/incidents").status_code == 401
 
 
 # --------------------------------------------------------------------------

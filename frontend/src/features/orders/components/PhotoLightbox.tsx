@@ -189,13 +189,6 @@ export function PhotoLightbox({
               <MediaWave label="Preparando fotografía" className="photo-lightbox__wave" />
             </div>
           )}
-          {previewLoaded && !fullLoaded && !fullFailed && (
-            // The preview is already readable, so the original arriving behind it
-            // is a footnote rather than a reason to blank the stage.
-            <span className="photo-lightbox__refining">
-              <MediaWave compact label="Cargando la fotografía original" />
-            </span>
-          )}
           {preview && !fullLoaded && !previewFailed && (
             <img
               className={`photo-lightbox__preview ${previewLoaded ? 'is-ready' : ''}`}

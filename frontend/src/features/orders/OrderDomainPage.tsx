@@ -83,16 +83,31 @@ export function OrderDomainPage({ domain }: { domain: Domain }) {
   return (
     <article className={`page-stack domain-order-page domain-order-page--${domain}`} aria-labelledby="domain-order-title">
       <header className="object-header">
-        <div className="object-header__nav">
-          <Link className="back-link" to={config.backTo}><Icon name="back" /> {config.backLabel}</Link>
-          <StatusBadge status={order.status} />
-        </div>
-
-        <div className="object-header__title domain-order-page__title">
-          <span>{config.icon && <Icon name={config.icon} />}{config.title}</span>
-          <h1 id="domain-order-title">{order.number}</h1>
-          <p>{order.description || 'Sin descripción registrada'}</p>
-        </div>
+        {domain === 'production' ? <div className="production-edit-header">
+          <div className="object-header__title domain-order-page__title production-edit-header__title">
+            <span>{config.title}</span>
+            <div className="production-edit-header__identity">
+              <h1 id="domain-order-title">{order.number}</h1>
+              <span className="production-edit-header__status" aria-label={`Estado: ${order.status || 'Sin estado'}`}>
+                <StatusBadge status={order.status} />
+              </span>
+            </div>
+            <p>{order.description || 'Sin descripción registrada'}</p>
+          </div>
+          <Link className="button button--secondary production-edit-header__back" to={config.backTo}>
+            <Icon name="back" /> {config.backLabel}
+          </Link>
+        </div> : <>
+          <div className="object-header__nav">
+            <Link className="back-link" to={config.backTo}><Icon name="back" /> {config.backLabel}</Link>
+            <StatusBadge status={order.status} />
+          </div>
+          <div className="object-header__title domain-order-page__title">
+            <span>{config.icon && <Icon name={config.icon} />}{config.title}</span>
+            <h1 id="domain-order-title">{order.number}</h1>
+            <p>{order.description || 'Sin descripción registrada'}</p>
+          </div>
+        </>}
 
         <div className="object-header__meta">
           <div className="meta-group"><span className="meta-label">Cliente</span><strong className="meta-value">{order.client || 'Sin cliente'}</strong><small className="meta-subtext">{order.site || 'Sin site registrado'}</small></div>

@@ -25,6 +25,7 @@ from read_models.production_read_model import (
     list_production_orders,
 )
 from read_models.production_order_read_model import get_production_order_workspace
+from read_models.execution_read_model import order_incidents
 from read_models.dashboard_read_model import (
     DashboardPeriodError, build_dashboard, resolve_period,
 )
@@ -426,6 +427,29 @@ def order_workspace_resource(order_id):
     except Exception:
         current_app.logger.exception('api_v1_order_workspace_failed', extra={'ot_id': order_id})
         return api_error('ORDER_WORKSPACE_UNAVAILABLE', 'No se pudo cargar el detalle de la OT.', 500)
+
+
+@api_v1_bp.get('/orders/<int:order_id>/incidents')
+@api_permission_required('ot.view')
+def order_incidents_resource(order_id):
+    """Read-only production incidents for the OT consultation workspace."""
+    try:
+        if get_order_summary(order_id) is None:
+            return api_error('ORDER_NOT_FOUND', 'La orden solicitada no existe.', 404)
+        incidents = order_incidents(order_id)
+        return jsonify({
+            'data': incidents,
+            'meta': {'count': len(incidents), 'limit': 100},
+        })
+    except Exception:
+        current_app.logger.exception(
+            'api_v1_order_incidents_failed', extra={'ot_id': order_id}
+        )
+        return api_error(
+            'ORDER_INCIDENTS_UNAVAILABLE',
+            'No se pudieron cargar las incidencias de la OT.',
+            500,
+        )
 
 
 @api_v1_bp.get('/production/orders')

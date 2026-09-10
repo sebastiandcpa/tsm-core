@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ApiClientError, getJson, postJson } from '../../shared/api/client'
+import { Icon } from '../../shared/ui/Icon'
 
 interface Lifecycle {
   version: number
@@ -50,12 +51,22 @@ export function ProductionLifecycleActions({ orderId, reloadKey, onChanged, onLo
   }
 
   if (!data && !error) return null
-  return <section className="toolbar" aria-label="Cierre de producción y OT">
-    {data && <span>Producción: {data.production_status === 'COMPLETED' ? 'Terminada' : 'En curso'} · OT: {data.ot_status === 'CLOSED' ? 'Cerrada' : data.ot_status === 'CANCELLED' ? 'Cancelada' : 'Abierta'}</span>}
-    {data?.can_complete && data.ready_to_complete && !error && <button type="button" disabled={busy} onClick={() => run('complete-production')}>Marcar producción como terminada</button>}
-    {data?.can_close && data.production_status === 'COMPLETED' && data.ot_status === 'ACTIVE' && !error && <button type="button" disabled={busy} onClick={() => run('close')}>Cerrar OT</button>}
-    {data?.can_complete && data.production_status !== 'COMPLETED' && data.blocking_reason && <small>{data.blocking_reason}</small>}
-    {notice && <span role="status">{notice}</span>}
-    {error && <><span role="alert">{error}</span><button disabled={busy} onClick={() => setRetry((key) => key + 1)}>Recargar estado</button></>}
+  return <section className="production-lifecycle-panel" aria-label="Cierre de producción y OT">
+    <div className="production-lifecycle-panel__content">
+      {data && <div className="production-lifecycle-panel__summary">
+        <Icon name="info" />
+        <span>Producción: {data.production_status === 'COMPLETED' ? 'Terminada' : 'En curso'}</span>
+        <i aria-hidden="true">·</i>
+        <span>OT: {data.ot_status === 'CLOSED' ? 'Cerrada' : data.ot_status === 'CANCELLED' ? 'Cancelada' : 'Abierta'}</span>
+      </div>}
+      {data?.can_complete && data.production_status !== 'COMPLETED' && data.blocking_reason && <p>{data.blocking_reason}</p>}
+      {notice && <p role="status">{notice}</p>}
+      {error && <p role="alert">{error}</p>}
+    </div>
+    <div className="production-lifecycle-panel__actions">
+      {data?.can_complete && data.ready_to_complete && !error && <button className="button button--secondary" type="button" disabled={busy} onClick={() => run('complete-production')}>Marcar producción como terminada</button>}
+      {data?.can_close && data.production_status === 'COMPLETED' && data.ot_status === 'ACTIVE' && !error && <button className="button button--secondary" type="button" disabled={busy} onClick={() => run('close')}>Cerrar OT</button>}
+      {error && <button className="button button--secondary" type="button" disabled={busy} onClick={() => setRetry((key) => key + 1)}>Recargar estado</button>}
+    </div>
   </section>
 }

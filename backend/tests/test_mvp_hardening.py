@@ -187,13 +187,19 @@ def test_retired_login_post_is_not_a_second_authentication_surface(client):
 
 
 def test_api_login_is_rate_limited(client):
-    payload = {'username': 'unknown', 'password': 'wrong'}
-    responses = [client.post('/api/v1/auth/login', json=payload) for _ in range(6)]
+    responses = [
+        client.post('/api/v1/auth/login', json={
+            'username': f'unknown-{index}',
+            'password': 'wrong',
+        })
+        for index in range(6)
+    ]
 
     assert [response.status_code for response in responses[:5]] == [401] * 5
     assert responses[5].status_code == 429
     assert 'Retry-After' in responses[5].headers
     assert responses[5].get_json()['success'] is False
+    assert responses[5].get_json()['error']['code'] == 'RATE_LIMITED'
 
 
 def test_ot_payload_is_fully_validated(client, login):

@@ -14,14 +14,14 @@ const admin: CurrentUser = {
   id: 1, display_name: 'Admin', roles: ['administrador_sistema'], permissions: ['ot.view', 'ot.edit'],
 }
 const office: CurrentUser = {
-  id: 2, display_name: 'Oficina', roles: ['produccion_oficina'], permissions: ['ot.view', 'production.view', 'production.edit'],
+  id: 2, display_name: 'Oficina', roles: ['produccion_oficina'], permissions: ['ot.view', 'production.view', 'production.edit', 'messages.view', 'messages.write'],
 }
 const combined: CurrentUser = {
   id: 3, display_name: 'Admin Oficina', roles: ['administrador_sistema', 'produccion_oficina'],
   permissions: [...new Set([...admin.permissions, ...office.permissions])],
 }
 const commercial: CurrentUser = {
-  id: 4, display_name: 'Comercial', roles: ['comercial'], permissions: ['ot.view', 'reports.view', 'reports.generate'],
+  id: 4, display_name: 'Comercial', roles: ['comercial'], permissions: ['ot.view', 'messages.view', 'reports.view', 'reports.generate'],
 }
 const management: CurrentUser = {
   id: 5, display_name: 'Gerencia', roles: ['gerencia'], permissions: ['ot.view'],
@@ -127,7 +127,10 @@ describe('OT workspace real tracking DTO', () => {
     renderWorkspace(admin)
     expect(await screen.findByRole('heading', { name: '2026-0042' })).toBeTruthy()
     expect(screen.getByText('PL Nave Principal')).toBeTruthy()
-    expect(screen.getByText(/Taller 1 · 4 elementos · 8 unidades/)).toBeTruthy()
+    const lotMeta = document.querySelector('.workspace-lot__meta') as HTMLElement
+    expect(lotMeta.textContent).toContain('Taller 1')
+    expect(lotMeta.textContent).toContain('4 elementos')
+    expect(lotMeta.textContent).toContain('8 unidades')
 
     await actor.click(screen.getByRole('tab', { name: 'Personal' }))
     expect(screen.getByText('Rosa Quispe')).toBeTruthy()
@@ -452,7 +455,7 @@ describe('Production Office tracking uploads', () => {
     // the page applies it instead of reloading the whole workspace. Only the
     // two document publications still need a refresh.
     expect(calls.filter(([url, init]) => (!init?.method || init.method === 'GET') && url.endsWith('/workspace'))).toHaveLength(3)
-    await actor.click(screen.getByRole('button', { name: 'Actividad' }))
+    await actor.click(screen.getByRole('tab', { name: 'Historial' }))
     expect(screen.getByText('Actividad refrescada después de publicar seguimiento.')).toBeTruthy()
     expect(calls.map(([url, init]) => [url, init?.method])).toEqual(expect.arrayContaining([
       ['/api/seguimiento/7/fotos/subir', 'POST'],
@@ -879,12 +882,14 @@ describe('OT header, KPI strip and photograph dates', () => {
 
     const header = back.closest('.object-header')
     expect(header?.className).toContain('object-header--workspace')
-    expect(header?.firstElementChild?.className).toContain('object-header__title')
+    expect(header?.firstElementChild?.className).toContain('object-header__main')
+    expect(header?.firstElementChild?.firstElementChild?.className).toContain('object-header__title')
     // The status badge travels with it, on the right, not under the title.
     expect(aside?.textContent).toContain('En Proceso')
 
-    // The other header actions stay where they were.
-    expect(screen.getByRole('button', { name: /Actividad/ })).toBeTruthy()
+    // Communication is now a distinct tab group, not a duplicate header action.
+    expect(screen.getByRole('tab', { name: /Historial/ })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /Actividad/ })).toBeNull()
     expect(screen.getByRole('link', { name: /Editar OT/ })).toBeTruthy()
   })
 
@@ -892,12 +897,28 @@ describe('OT header, KPI strip and photograph dates', () => {
     const css = readFileSync('src/features/orders/orders.css', 'utf8')
 
     expect(css).toContain('.order-workspace-page .object-header--workspace { display: grid; grid-template-columns: minmax(0, 1fr) auto;')
-    expect(css).toContain('.order-workspace-page .object-header__aside { display: grid; grid-column: 2; justify-items: end;')
-    // Stacked, but still right-aligned, so it never reads as a heading and
-    // never lands on top of the status badge.
+    expect(css).toContain('.order-workspace-page .object-header__aside { display: flex; grid-column: 2;')
+    expect(css).toContain('.order-workspace-page .object-header__back { min-height: 36px; padding: 0 12px; border: 1px solid')
+    expect(css).toContain('.order-workspace-page .object-header__state { display: grid; min-width: 132px;')
+    // On narrow screens the two controls move below the identity without
+    // colliding, and on phones each gets its own full row.
     const narrow = css.slice(css.indexOf('  .order-workspace-page .object-header--workspace { grid-template-columns'))
     expect(narrow).toContain('grid-template-columns: minmax(0, 1fr);')
-    expect(narrow.slice(0, 400)).toContain('.order-workspace-page .object-header__aside { grid-column: 1; }')
+    expect(narrow.slice(0, 500)).toContain('.order-workspace-page .object-header__aside { grid-column: 1;')
+    expect(css).toContain('@media (max-width: 460px)')
+  })
+
+  it('separates lot identity, state, progress and the operational summary', async () => {
+    renderWorkspace(admin)
+    await screen.findByRole('heading', { name: '2026-0042' })
+
+    const lot = document.querySelector('.workspace-lot') as HTMLElement
+    expect(lot.querySelector('.workspace-lot__identity')?.textContent).toContain('PL Nave Principal')
+    expect(lot.querySelector('.workspace-lot__state')?.textContent).toContain('Estado del lote')
+    expect(lot.querySelector('.workspace-lot__progress')?.textContent).toContain('Avance PL Nave Principal')
+    expect(lot.querySelector('.workspace-lot__summary')?.textContent).toContain('completados')
+    expect(lot.querySelector('.workspace-lot__summary')?.textContent).toContain('en proceso')
+    expect(lot.querySelector('.workspace-lot__summary')?.textContent).toContain('pendientes')
   })
 
   it('states Avance general once, with its value and its bar', async () => {
@@ -996,5 +1017,161 @@ describe('OT header, KPI strip and photograph dates', () => {
         expect(source).not.toContain(word + '...')
       }
     }
+  })
+})
+
+describe('OT communication, audit and incidents', () => {
+  it('separates operational tabs from communication tabs and applies message RBAC', async () => {
+    renderWorkspace(admin)
+    await screen.findByRole('heading', { name: '2026-0042' })
+
+    expect(within(screen.getByRole('tablist', { name: 'Contenido operativo' })).getByRole('tab', { name: 'Avance por lote' })).toBeTruthy()
+    const communication = screen.getByRole('tablist', { name: 'Comunicación y auditoría' })
+    expect(within(communication).queryByRole('tab', { name: 'Mensajes' })).toBeNull()
+    expect(within(communication).getByRole('tab', { name: 'Historial' })).toBeTruthy()
+    expect(within(communication).getByRole('tab', { name: 'Incidencias' })).toBeTruthy()
+
+    cleanup()
+    renderWorkspace(commercial)
+    await screen.findByRole('heading', { name: '2026-0042' })
+    await userEvent.click(screen.getByRole('tab', { name: 'Mensajes' }))
+    expect(screen.getByText('Sin mensajes')).toBeTruthy()
+    expect(screen.queryByLabelText('Nuevo mensaje')).toBeNull()
+  })
+
+  it('loads existing messages and sends once while preserving the OT context', async () => {
+    const workspace = workspaceFor(office)
+    workspace.tracking.manual_messages = [
+      { id: 12, mensaje: 'Segundo mensaje', usuario_nombre: 'Rosa', fecha: '02/09/2026 09:00' },
+      { id: 11, mensaje: 'Primer mensaje', usuario_nombre: 'Luis', fecha: '01/09/2026 08:00' },
+    ]
+    let resolveSend: (value: Response) => void = () => {}
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      if (url.endsWith('/api/v1/orders/7/workspace')) return Promise.resolve(json({ data: workspace }))
+      if (url.endsWith('/api/mensajes/enviar') && init?.method === 'POST') {
+        return new Promise<Response>((resolve) => { resolveSend = resolve })
+      }
+      return Promise.reject(new Error(`Solicitud inesperada: ${init?.method || 'GET'} ${url}`))
+    })
+    const actor = userEvent.setup()
+    renderWorkspace(office, fetchMock)
+    await screen.findByRole('heading', { name: '2026-0042' })
+    await actor.click(screen.getByRole('tab', { name: 'Mensajes' }))
+
+    const existing = [...document.querySelectorAll('.workspace-message p')].map((item) => item.textContent)
+    expect(existing).toEqual(['Primer mensaje', 'Segundo mensaje'])
+    const composer = screen.getByLabelText('Nuevo mensaje')
+    await actor.type(composer, 'Avance coordinado con calidad')
+    const submit = screen.getByRole('button', { name: 'Enviar mensaje' })
+    fireEvent.click(submit)
+    fireEvent.click(submit)
+    expect(fetchMock.mock.calls.filter(([url, init]) => String(url).endsWith('/api/mensajes/enviar') && init?.method === 'POST')).toHaveLength(1)
+    expect(screen.getByRole('button', { name: 'Enviando…' }).hasAttribute('disabled')).toBe(true)
+
+    resolveSend(json({ success: true, mensaje: {
+      id: 13, mensaje: 'Avance coordinado con calidad', usuario_nombre: 'Oficina', fecha: '02/09/2026 10:00',
+    } }, 201))
+    expect(await screen.findByText('Mensaje enviado.')).toBeTruthy()
+    expect(screen.getByText('Avance coordinado con calidad')).toBeTruthy()
+    expect(screen.getByRole('heading', { name: '2026-0042' })).toBeTruthy()
+    expect((composer as HTMLTextAreaElement).value).toBe('')
+  })
+
+  it('shows a real send error and keeps the draft for retry', async () => {
+    const actor = userEvent.setup()
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      if (url.endsWith('/workspace')) return json({ data: workspaceFor(office) })
+      if (url.endsWith('/api/mensajes/enviar') && init?.method === 'POST') {
+        return json({ error: { code: 'MESSAGE_FAILED', message: 'No se pudo registrar el mensaje.' } }, 500)
+      }
+      throw new Error(`Solicitud inesperada: ${url}`)
+    })
+    renderWorkspace(office, fetchMock)
+    await screen.findByRole('heading', { name: '2026-0042' })
+    await actor.click(screen.getByRole('tab', { name: 'Mensajes' }))
+    const composer = screen.getByLabelText('Nuevo mensaje') as HTMLTextAreaElement
+    await actor.type(composer, 'Este texto no debe perderse')
+    await actor.click(screen.getByRole('button', { name: 'Enviar mensaje' }))
+    expect(await screen.findByText('No se pudo registrar el mensaje.')).toBeTruthy()
+    expect(composer.value).toBe('Este texto no debe perderse')
+  })
+
+  it('renders audit newest first and remains read-only, including its empty state', async () => {
+    const workspace = workspaceFor(admin)
+    workspace.tracking.audit_events = [
+      { id: 20, mensaje: 'Evento anterior', usuario_nombre: 'Sistema', fecha: '01/09/2026' },
+      { id: 22, mensaje: 'Evento reciente', usuario_nombre: 'Rosa', fecha: '02/09/2026' },
+    ]
+    const actor = userEvent.setup()
+    renderWorkspace(admin, vi.fn().mockResolvedValue(json({ data: workspace })))
+    await screen.findByRole('heading', { name: '2026-0042' })
+    await actor.click(screen.getByRole('tab', { name: 'Historial' }))
+    expect([...document.querySelectorAll('.workspace-timeline__item strong')].map((item) => item.textContent))
+      .toEqual(['Evento reciente', 'Evento anterior'])
+    expect(screen.queryByRole('button', { name: /Editar|Eliminar|Resolver/ })).toBeNull()
+
+    cleanup()
+    const empty = workspaceFor(admin)
+    empty.tracking.audit_events = []
+    renderWorkspace(admin, vi.fn().mockResolvedValue(json({ data: empty })))
+    await screen.findByRole('heading', { name: '2026-0042' })
+    await userEvent.click(screen.getByRole('tab', { name: 'Historial' }))
+    expect(screen.getByText('Sin historial')).toBeTruthy()
+  })
+
+  it('lazy-loads only this OT incidents and exposes real metadata read-only', async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url.endsWith('/workspace')) return json({ data: workspaceFor(admin) })
+      if (url.endsWith('/api/v1/orders/7/incidents')) return json({ data: [{
+        id: 9, order_id: 7, lot_id: 41, lot_name: 'PL Nave Principal', component_id: 81,
+        component_code: 'M-5', process_name: 'Soldado', type: 'Calidad', severity: 'ALTA',
+        state: 'ABIERTA', description: 'Cordón requiere revisión.', reporter: 'Rosa Quispe',
+        reported_at: '2026-09-07T15:00:00+00:00', resolution: null,
+      }] })
+      throw new Error(`Solicitud inesperada: ${url}`)
+    })
+    const actor = userEvent.setup()
+    renderWorkspace(admin, fetchMock)
+    await screen.findByRole('heading', { name: '2026-0042' })
+    expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith('/incidents'))).toBe(false)
+    await actor.click(screen.getByRole('tab', { name: 'Incidencias' }))
+    expect(await screen.findByText('Cordón requiere revisión.')).toBeTruthy()
+    expect(screen.getByText('PL Nave Principal')).toBeTruthy()
+    expect(screen.getByText('M-5')).toBeTruthy()
+    expect(screen.getByText('Soldado')).toBeTruthy()
+    expect(screen.getByText('Rosa Quispe')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /Crear|Editar|Resolver/ })).toBeNull()
+    expect(fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/api/v1/orders/7/incidents'))).toHaveLength(1)
+
+    await actor.click(screen.getByRole('tab', { name: 'Avance por lote' }))
+    await actor.click(screen.getByRole('tab', { name: 'Incidencias' }))
+    expect(screen.getByText('Cordón requiere revisión.')).toBeTruthy()
+    expect(fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/api/v1/orders/7/incidents'))).toHaveLength(1)
+  })
+
+  it('isolates incident loading failures and supports an empty retry result', async () => {
+    let incidentReads = 0
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url.endsWith('/workspace')) return json({ data: workspaceFor(admin) })
+      if (url.endsWith('/incidents')) {
+        incidentReads += 1
+        return incidentReads === 1
+          ? json({ error: { code: 'ORDER_INCIDENTS_UNAVAILABLE', message: 'No se pudieron cargar las incidencias de la OT.' } }, 500)
+          : json({ data: [] })
+      }
+      throw new Error(`Solicitud inesperada: ${url}`)
+    })
+    const actor = userEvent.setup()
+    renderWorkspace(admin, fetchMock)
+    await screen.findByRole('heading', { name: '2026-0042' })
+    await actor.click(screen.getByRole('tab', { name: 'Incidencias' }))
+    expect(await screen.findByText('No se pudieron cargar las incidencias de la OT.')).toBeTruthy()
+    expect(screen.getByRole('heading', { name: '2026-0042' })).toBeTruthy()
+    await actor.click(screen.getByRole('button', { name: /Reintentar/ }))
+    expect(await screen.findByText('Sin incidencias')).toBeTruthy()
   })
 })

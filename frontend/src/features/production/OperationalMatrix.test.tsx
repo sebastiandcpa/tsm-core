@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -123,8 +123,23 @@ function json(body: unknown, status = 200): Response {
 
 afterEach(() => {
   cleanup()
+  vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
+
+function viewportRect(left: number, top: number, width = 30, height = 30): DOMRect {
+  return {
+    x: left,
+    y: top,
+    left,
+    top,
+    right: left + width,
+    bottom: top + height,
+    width,
+    height,
+    toJSON: () => ({}),
+  } as DOMRect
+}
 
 describe('OperationalMatrix row actions', () => {
   it('shows one three-dot action per editable element without issuing per-row requests', async () => {
@@ -196,6 +211,87 @@ describe('OperationalMatrix row actions', () => {
 
     expect(screen.queryByRole('menu', { name: 'Acciones de M-6' })).toBeNull()
     expect(document.activeElement).toBe(trigger)
+  })
+
+  it('keeps only one menu, replaces it from the exact next row and closes on outside click', async () => {
+    const actor = userEvent.setup()
+    render(<OperationalMatrix orderId={77} packingListId={41} canEdit canExecute processColumns={processColumns}
+      components={[component(11, 'M-11'), component(12, 'M-12')]} emptyMessage="Sin elementos" onExecute={() => undefined} />)
+
+    const first = screen.getByRole('button', { name: 'Acciones del elemento M-11' })
+    const second = screen.getByRole('button', { name: 'Acciones del elemento M-12' })
+    vi.spyOn(first, 'getBoundingClientRect').mockReturnValue(viewportRect(700, 90))
+    vi.spyOn(second, 'getBoundingClientRect').mockReturnValue(viewportRect(640, 180))
+
+    await actor.click(first)
+    expect(await screen.findByRole('menu', { name: 'Acciones de M-11' })).toBeTruthy()
+    await actor.click(second)
+
+    expect(screen.queryByRole('menu', { name: 'Acciones de M-11' })).toBeNull()
+    expect(await screen.findByRole('menu', { name: 'Acciones de M-12' })).toBeTruthy()
+    expect(screen.getAllByRole('menu')).toHaveLength(1)
+
+    fireEvent.click(document.body)
+    expect(screen.queryByRole('menu')).toBeNull()
+  })
+
+  it('stays open and follows its trigger through captured vertical or horizontal scroll', async () => {
+    vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(1000)
+    vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(700)
+    const actor = userEvent.setup()
+    render(<OperationalMatrix orderId={77} packingListId={41} canEdit canExecute processColumns={processColumns}
+      components={[component(11, 'M-11')]} emptyMessage="Sin elementos" onExecute={() => undefined} />)
+
+    const trigger = screen.getByRole('button', { name: 'Acciones del elemento M-11' })
+    let rect = viewportRect(870, 100)
+    vi.spyOn(trigger, 'getBoundingClientRect').mockImplementation(() => rect)
+    await actor.click(trigger)
+    const menu = await screen.findByRole('menu', { name: 'Acciones de M-11' })
+    await waitFor(() => expect(menu.style.top).toBe('138px'))
+    expect(menu.style.left).toBe('676px')
+
+    fireEvent.wheel(window, { deltaY: 80 })
+    fireEvent.touchStart(document.body, { touches: [{ clientX: 500, clientY: 300 }] })
+    fireEvent.touchMove(document.body, { touches: [{ clientX: 500, clientY: 240 }] })
+    expect(screen.getByRole('menu', { name: 'Acciones de M-11' })).toBe(menu)
+
+    rect = viewportRect(700, 240)
+    fireEvent.scroll(window)
+
+    await waitFor(() => expect(menu.style.top).toBe('278px'))
+    expect(menu.style.left).toBe('506px')
+    expect(screen.getByRole('menu', { name: 'Acciones de M-11' })).toBe(menu)
+  })
+
+  it('opens above near the lower edge and clamps the right-aligned menu inside a narrow viewport', async () => {
+    vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(390)
+    vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(300)
+    const actor = userEvent.setup()
+    render(<OperationalMatrix orderId={77} packingListId={41} canEdit canExecute processColumns={processColumns}
+      components={[component(11, 'M-11')]} emptyMessage="Sin elementos" onExecute={() => undefined} />)
+
+    const trigger = screen.getByRole('button', { name: 'Acciones del elemento M-11' })
+    vi.spyOn(trigger, 'getBoundingClientRect').mockReturnValue(viewportRect(370, 270))
+    await actor.click(trigger)
+    const menu = await screen.findByRole('menu', { name: 'Acciones de M-11' })
+
+    await waitFor(() => expect(menu.dataset.placement).toBe('top'))
+    expect(menu.style.left).toBe('158px')
+    expect(menu.style.top).toBe('8px')
+    expect(menu.style.maxHeight).toBe('254px')
+  })
+
+  it('closes when filtering actually removes the origin row', async () => {
+    const actor = userEvent.setup()
+    render(<OperationalMatrix orderId={77} packingListId={41} canEdit canExecute processColumns={processColumns}
+      components={[component(11, 'M-11'), component(12, 'M-12')]} emptyMessage="Sin elementos" onExecute={() => undefined} />)
+
+    await actor.click(screen.getByRole('button', { name: 'Acciones del elemento M-11' }))
+    expect(await screen.findByRole('menu', { name: 'Acciones de M-11' })).toBeTruthy()
+    await actor.type(screen.getByRole('textbox', { name: 'Buscar elemento por marca o descripción' }), 'M-12')
+
+    await waitFor(() => expect(screen.queryByRole('menu', { name: 'Acciones de M-11' })).toBeNull())
+    expect(screen.queryByRole('button', { name: 'Acciones del elemento M-11' })).toBeNull()
   })
 
   it('keeps Actions beside Total with eight process groups and a non-overlapping sticky offset', () => {

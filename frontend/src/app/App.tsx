@@ -27,6 +27,9 @@ export default function App() {
   if (!auth.authenticated || !auth.user) return (
     <LoginPage onLoginSuccess={() => window.location.reload()} />
   )
+  if (auth.credential_change_required) return (
+    <LoginPage initialMode="change-password" onLoginSuccess={() => window.location.reload()} />
+  )
   return (
     <SessionProvider user={auth.user}>
       <AppShell user={auth.user}><ErrorBoundary><AppRoutes /></ErrorBoundary></AppShell>

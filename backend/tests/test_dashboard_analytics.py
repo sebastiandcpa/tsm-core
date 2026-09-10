@@ -6,16 +6,19 @@ distinct: calendar days, effective production days, worker-days and man-hours
 are four different questions with four different answers.
 """
 
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 
 import pytest
 
 from db_config import db
-from models.catalogo_ot import CatalogoOT, OTProduccionMeta
+from models.catalogo_ot import CatalogoOT, CatalogoOTV5, OTProduccionMeta
 from models.produccion import (
     AvanceElementoProceso,
+    BitacoraOT,
     ComponenteOT,
+    EventoProduccion,
+    FotoSeguimiento,
     PackingList,
     PersonalProduccion,
     ProcesoProduccion,
@@ -127,14 +130,28 @@ def production(app, ids):
             for code in ('hab', 'arm')
         }
         progress = {}
+        completion = {'hab': 10, 'arm': 5}
         for order_index, (code, process) in enumerate(processes.items()):
             row = AvanceElementoProceso(
                 componente_id=component.id, proceso_id=process.id,
-                orden=order_index, aplica=True, cantidad_completada=0,
+                orden=order_index, aplica=True,
+                cantidad_completada=completion[code],
             )
             db.session.add(row)
             db.session.flush()
             progress[code] = row
+
+        # A real manual-route "No aplica" row must never enter Dashboard
+        # process counts or percentages.
+        galvanizing = ProcesoProduccion.query.filter_by(codigo='gal').one()
+        db.session.add(AvanceElementoProceso(
+            componente_id=component.id, proceso_id=galvanizing.id,
+            orden=3, aplica=False, cantidad_completada=10,
+        ))
+        db.session.add(FotoSeguimiento(
+            ot_id=inside.item, drive_file_id='dashboard-real-photo',
+            nombre='avance-armado.jpg', orden=0,
+        ))
 
         # Ana: 3 records on 2 distinct dates. Luis: 1 record, 1 date.
         # => effective_days 2, worker_days 3, man_hours 4+4+2+3 = 13.
@@ -260,6 +277,180 @@ def test_the_frozen_scheduled_start_is_not_used_as_fabrication_start(
     with app.app_context():
         scheduled = db.session.get(CatalogoOT, production['inside']).fecha_iniciado
     assert order['fabrication_start'] != scheduled.isoformat()
+
+
+def test_current_state_is_not_restricted_by_the_temporal_window(
+    app, client, ids, login, production
+):
+    _assign(app, ids, 'administrador_sistema')
+    session = login('admin')
+    data = _dashboard(session, **{'from': '2026-01-01', 'to': '2026-01-31'})
+    current_codes = {order['ot'] for order in data['current']['orders']}
+    assert {'2026-IN', '2026-OUT'} <= current_codes
+    # Period-bound manufacturing rows remain empty for the same request.
+    assert data['orders'] == []
+
+
+def test_current_processes_exclude_no_aplica_and_keep_real_tracking(
+    app, client, ids, login, production
+):
+    _assign(app, ids, 'administrador_sistema')
+    session = login('admin')
+    current = _dashboard(session)['current']
+    order = next(row for row in current['orders'] if row['ot'] == '2026-IN')
+    by_code = {row['code']: row for row in order['processes']}
+    assert by_code['hab']['status'] == 'completed'
+    assert by_code['arm']['status'] == 'in_progress'
+    assert 'gal' not in by_code
+    assert order['production_started'] is True
+    assert order['photo_count'] == 1
+    assert order['tracking_count'] == 1
+    assert current['tracking']['process_breakdown_available'] is False
+    assert current['tracking']['by_process'] == []
+
+
+def test_current_kpis_and_distribution_use_the_same_active_population(
+    app, client, ids, login, production
+):
+    _assign(app, ids, 'administrador_sistema')
+    session = login('admin')
+    current = _dashboard(session)['current']
+    active = [order for order in current['orders'] if order['active']]
+    assert current['kpis']['active_orders'] == len(active)
+    assert current['kpis']['with_tracking'] == 1
+    assert current['kpis']['in_production'] >= 1
+    distribution = current['progress_distribution']
+    assert sum(distribution[key] for key in (
+        'not_started', 'between_1_49', 'between_50_99', 'completed',
+    )) == distribution['total'] == len(active)
+
+
+def test_production_completion_timestamp_and_pending_close_are_explicit(
+    app, client, ids, login, production
+):
+    _assign(app, ids, 'administrador_sistema')
+    completed_at = datetime(2026, 9, 5, 17, 30, 0)
+    with app.app_context():
+        inside_meta = OTProduccionMeta.query.filter_by(
+            ot_id=production['inside']
+        ).one()
+        inside_meta.fecha_fin_produccion = date(2026, 9, 5)
+        db.session.add_all([
+            CatalogoOTV5(
+                ot_id=production['inside'],
+                estado_operacional='COMPLETADA',
+            ),
+            CatalogoOTV5(
+                ot_id=production['outside'],
+                estado_operacional='CERRADA',
+            ),
+            BitacoraOT(
+                ot_id=production['inside'],
+                usuario_nombre='Supervisión',
+                tipo='lifecycle',
+                mensaje='PRODUCTION_COMPLETED: validación de dashboard',
+                fecha_creacion=completed_at,
+            ),
+        ])
+        db.session.commit()
+
+    current = _dashboard(login('admin'))['current']
+    inside = next(row for row in current['orders'] if row['ot'] == '2026-IN')
+    outside = next(row for row in current['orders'] if row['ot'] == '2026-OUT')
+    assert inside['production_completed'] is True
+    assert inside['closed'] is False
+    assert inside['production_completed_at'] == '2026-09-05T17:30:00Z'
+    assert inside['production_completion_source'] == 'lifecycle_event'
+    assert outside['production_completed'] is True
+    assert outside['closed'] is True
+    assert current['kpis']['pending_close'] == 1
+
+
+def test_recent_activity_uses_append_only_events_and_period_bounds(
+    app, client, ids, login, production
+):
+    _assign(app, ids, 'administrador_sistema')
+    with app.app_context():
+        advance = (
+            db.session.query(AvanceElementoProceso)
+            .join(ComponenteOT, ComponenteOT.id == AvanceElementoProceso.componente_id)
+            .join(PackingList, PackingList.id == ComponenteOT.pl_id)
+            .filter(PackingList.ot_id == production['inside'])
+            .first()
+        )
+        db.session.add_all([
+            EventoProduccion(
+                ot_id=production['inside'],
+                avance_id=advance.id,
+                tipo_evento='PROCESS_STARTED',
+                actor_nombre='Operador',
+                idempotency_key='dashboard-recent-inside',
+                fecha_hora=datetime(2026, 9, 5, 14, 42, 0),
+            ),
+            EventoProduccion(
+                ot_id=production['inside'],
+                avance_id=advance.id,
+                tipo_evento='PROCESS_COMPLETED',
+                actor_nombre='Operador',
+                idempotency_key='dashboard-recent-outside',
+                fecha_hora=datetime(2026, 8, 1, 10, 0, 0),
+            ),
+            EventoProduccion(
+                ot_id=production['inside'],
+                avance_id=advance.id,
+                tipo_evento='MIGRATION_SNAPSHOT',
+                actor_nombre='Sistema',
+                idempotency_key='dashboard-recent-snapshot',
+                fecha_hora=datetime(2026, 9, 5, 15, 0, 0),
+            ),
+        ])
+        db.session.commit()
+
+    data = _dashboard(
+        login('admin'), **{'from': '2026-09-01', 'to': '2026-09-06'}
+    )
+    activity = data['temporal']['recent_activity']
+    assert activity['available'] is True
+    assert [event['event_type'] for event in activity['events']] == [
+        'PROCESS_STARTED'
+    ]
+    assert activity['events'][0]['ot'] == '2026-IN'
+    assert activity['events'][0]['occurred_at'] == '2026-09-05T14:42:00Z'
+    assert activity['truncated'] is False
+
+
+def test_current_aggregates_do_not_drop_active_orders_after_five_hundred(
+    app, client, ids, login
+):
+    _assign(app, ids, 'administrador_sistema')
+    with app.app_context():
+        _declare_revision()
+        db.session.add_all([
+            CatalogoOT(
+                ot=f'SCALE-{index:04d}',
+                cliente='Cliente de escala',
+                estado='En Proceso',
+                fecha_iniciado=TODAY,
+                descripcion='Prueba de población exhaustiva',
+            )
+            for index in range(501)
+        ])
+        db.session.commit()
+
+    try:
+        session = login('admin')
+        current = _dashboard(session)['current']
+        active_codes = {
+            order['ot'] for order in current['orders'] if order['active']
+        }
+        assert {'SCALE-0000', 'SCALE-0500'} <= active_codes
+        assert current['kpis']['active_orders'] == len(active_codes)
+        assert current['progress_distribution']['total'] == len(active_codes)
+        assert 'Cliente de escala' in current['filters']['clients']
+        assert current['truncated'] is False
+    finally:
+        with app.app_context():
+            _clear_revision()
 
 
 # --------------------------------------------------------------------------

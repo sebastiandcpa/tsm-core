@@ -23,6 +23,7 @@ export interface CurrentUser {
 
 export interface AuthContext {
   authenticated: boolean
+  credential_change_required?: boolean
   user: CurrentUser | null
 }
 

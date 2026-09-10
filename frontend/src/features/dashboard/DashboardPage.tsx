@@ -1,12 +1,20 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { ApiClientError } from '../../shared/api/client'
 import { useCan } from '../../shared/session'
 import { Icon } from '../../shared/ui/Icon'
 import { ApiErrorNotice, ApiErrorState, EmptyState, SkeletonBlock } from '../../shared/ui/PageState'
 import { StatusBadge } from '../../shared/ui/StatusBadge'
-import { getDashboard, type DashboardAlert, type DashboardData, type DashboardOrderRow } from './api'
-import { ManHoursByOrderBars, ManHoursDonut } from './DashboardCharts'
+import { getDashboard, type DashboardCurrentOrder, type DashboardData, type DashboardProcessStatus } from './api'
+import {
+  AverageProcessBars,
+  ClientBars,
+  LaborByOrderProcess,
+  OrderProgressBars,
+  ProcessStatusBars,
+  ProgressDistributionDonut,
+  type ProcessFocus,
+  type ProgressRangeKey,
+} from './DashboardCharts'
 import {
   DASHBOARD_PERIODS,
   periodRange,
@@ -21,111 +29,221 @@ import './dashboard.css'
 const integer = new Intl.NumberFormat('es-PE', { maximumFractionDigits: 0 })
 const decimal = new Intl.NumberFormat('es-PE', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 const compactMoney = new Intl.NumberFormat('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-const date = new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium' })
 
-const ALERT_TONE: Record<string, { className: string; label: string; icon: 'warning' | 'timer' | 'info' }> = {
-  alta: { className: 'is-high', label: 'Alta', icon: 'warning' },
-  high: { className: 'is-high', label: 'Alta', icon: 'warning' },
-  media: { className: 'is-medium', label: 'Media', icon: 'timer' },
-  medium: { className: 'is-medium', label: 'Media', icon: 'timer' },
-  baja: { className: 'is-low', label: 'Baja', icon: 'info' },
-  low: { className: 'is-low', label: 'Baja', icon: 'info' },
+type OrderScope = 'all' | 'active' | 'production' | 'completed'
+const NO_CLIENT_FILTER = '__without_client__'
+
+interface ExplorationFilters {
+  process: ProcessFocus | null
+  progressRange: ProgressRangeKey | null
+  completionState: 'pending_close' | null
+}
+
+const emptyExploration: ExplorationFilters = {
+  process: null,
+  progressRange: null,
+  completionState: null,
 }
 
 function asError(reason: unknown) {
   return reason instanceof Error ? reason : new Error('No se pudo cargar el dashboard.')
 }
 
-function numeric(value: string | number | null | undefined) {
-  if (value === null || value === undefined || value === '') return null
-  const parsed = Number(value)
-  return Number.isFinite(parsed) ? parsed : null
-}
-
-function formatDate(value: string | null) {
-  if (!value) return null
-  const parts = value.split('-').map(Number)
-  if (parts.length !== 3) return value
-  const parsed = new Date(parts[0], parts[1] - 1, parts[2])
-  return Number.isNaN(parsed.getTime()) ? value : date.format(parsed)
-}
-
-function valueOrUnknown(value: string | number | null, suffix = '', decimals = false) {
-  const parsed = numeric(value)
-  if (parsed === null) return <span className="dashboard-unknown">Sin datos</span>
-  return <>{decimals ? decimal.format(parsed) : integer.format(parsed)}{suffix && <small>{suffix}</small>}</>
-}
-
-function DashboardKpi({ label, value, helper, tone = '' }: { label: string; value: ReactNode; helper: string; tone?: string }) {
-  return <article className={`dashboard-kpi workspace-panel ${tone}`}>
+function DashboardKpi({
+  label,
+  value,
+  helper,
+  tone = '',
+  onActivate,
+  pressed = false,
+}: {
+  label: string
+  value: ReactNode
+  helper: string
+  tone?: string
+  onActivate?: () => void
+  pressed?: boolean
+}) {
+  const content = <>
     <span>{label}</span>
     <strong>{value}</strong>
     <small>{helper}</small>
-  </article>
+  </>
+  if (onActivate) return <button type="button" className={`dashboard-kpi ${tone} is-actionable`} aria-pressed={pressed} onClick={onActivate}>{content}</button>
+  return <article className={`dashboard-kpi ${tone}`}>{content}</article>
 }
 
 function DashboardSkeleton() {
   return <section className="page dashboard-page" aria-busy="true" aria-label="Cargando dashboard">
-    <header className="page-header"><div><SkeletonBlock style={{ width: 140, height: 23 }} /><SkeletonBlock style={{ width: 280, height: 13, marginTop: 4 }} /></div><SkeletonBlock style={{ width: 360, height: 36 }} /></header>
-    <div className="dashboard-kpi-grid" aria-hidden="true">{Array.from({ length: 4 }).map((_, index) => <div className="dashboard-kpi workspace-panel" key={index}><SkeletonBlock style={{ width: 110, height: 10 }} /><SkeletonBlock style={{ width: 64, height: 24 }} /><SkeletonBlock style={{ width: 130, height: 10 }} /></div>)}</div>
-    <div className="dashboard-chart-grid" aria-hidden="true">{Array.from({ length: 2 }).map((_, index) => <section className="workspace-panel dashboard-chart-panel" key={index}><header className="panel-header"><SkeletonBlock style={{ width: 170, height: 13 }} /></header><SkeletonBlock style={{ height: 260, margin: 16 }} /></section>)}</div>
-    <section className="workspace-panel" aria-hidden="true"><header className="panel-header"><SkeletonBlock style={{ width: 210, height: 13 }} /></header><div className="dashboard-skeleton-rows">{Array.from({ length: 6 }).map((_, index) => <SkeletonBlock style={{ height: 42 }} key={index} />)}</div></section>
+    <header className="page-header dashboard-header"><div><SkeletonBlock style={{ width: 150, height: 25 }} /><SkeletonBlock style={{ width: 310, height: 13, marginTop: 6 }} /></div><SkeletonBlock style={{ width: 330, height: 36 }} /></header>
+    <SkeletonBlock style={{ height: 58 }} />
+    <section className="workspace-panel dashboard-now"><SkeletonBlock style={{ height: 38 }} /><div className="dashboard-now__grid">{Array.from({ length: 6 }).map((_, index) => <SkeletonBlock style={{ height: 76 }} key={index} />)}</div></section>
+    <div className="dashboard-kpi-grid" aria-hidden="true">{Array.from({ length: 6 }).map((_, index) => <div className="dashboard-kpi" key={index}><SkeletonBlock style={{ width: 100, height: 10 }} /><SkeletonBlock style={{ width: 62, height: 26 }} /><SkeletonBlock style={{ width: 125, height: 10 }} /></div>)}</div>
+    <div className="dashboard-primary-grid" aria-hidden="true"><SkeletonBlock style={{ height: 250 }} /><SkeletonBlock style={{ height: 250 }} /></div>
   </section>
 }
 
-function ProductionSummaryTable({ rows, tareoAvailable }: { rows: DashboardOrderRow[]; tareoAvailable: boolean }) {
-  const showProgress = rows.some((row) => row.physical_progress !== null)
-  const showKg = rows.some((row) => row.related_kg !== null)
-
-  if (rows.length === 0) {
-    return <EmptyState title="Sin OTs en fabricación" message="Ninguna OT con fechas reales de fabricación se cruza con el período seleccionado." />
+function summarize(orders: DashboardCurrentOrder[]) {
+  const processGroups = new Map<number, DashboardProcessStatus & { progressTotal: number }>()
+  for (const order of orders) {
+    for (const process of order.processes) {
+      const current = processGroups.get(process.process_id) || {
+        process_id: process.process_id,
+        code: process.code,
+        name: process.name,
+        order: process.order,
+        not_started: 0,
+        in_progress: 0,
+        completed: 0,
+        total: 0,
+        average_progress: 0,
+        progressTotal: 0,
+      }
+      current[process.status] += 1
+      current.total += 1
+      current.progressTotal += process.progress
+      current.average_progress = current.progressTotal / current.total
+      processGroups.set(process.process_id, current)
+    }
   }
+  const processStatus = Array.from(processGroups.values())
+    .map(({ progressTotal: _progressTotal, ...row }) => ({ ...row, average_progress: Math.round(row.average_progress * 10) / 10 }))
+    .sort((a, b) => a.order - b.order || a.name.localeCompare(b.name))
+  const distribution = {
+    not_started: 0,
+    between_1_49: 0,
+    between_50_99: 0,
+    completed: 0,
+    total: orders.length,
+  }
+  const clients = new Map<string, number>()
+  for (const order of orders) {
+    const clientKey = order.client || NO_CLIENT_FILTER
+    clients.set(clientKey, (clients.get(clientKey) || 0) + 1)
+    if (order.progress <= 0) distribution.not_started += 1
+    else if (order.progress < 50) distribution.between_1_49 += 1
+    else if (order.progress < 99.95) distribution.between_50_99 += 1
+    else distribution.completed += 1
+  }
+  return {
+    kpis: {
+      active_orders: orders.filter((order) => order.active).length,
+      average_progress: orders.length ? orders.reduce((sum, order) => sum + order.progress, 0) / orders.length : 0,
+      in_production: orders.filter((order) => order.production_started && !order.production_completed).length,
+      production_completed: orders.filter((order) => order.production_completed).length,
+      pending_close: orders.filter((order) => order.production_completed && !order.closed).length,
+      with_tracking: orders.filter((order) => order.tracking_count > 0).length,
+      without_fabrication_start: orders.filter((order) => order.active && !order.fabrication_start).length,
+    },
+    processStatus,
+    distribution,
+    lowest: [...orders].sort((a, b) => a.progress - b.progress || a.ot.localeCompare(b.ot)),
+    clients: Array.from(clients, ([clientKey, count]) => ({ clientKey, client: clientKey === NO_CLIENT_FILTER ? 'Sin cliente' : clientKey, orders: count }))
+      .sort((a, b) => b.orders - a.orders || a.client.localeCompare(b.client)),
+    photos: orders.reduce((sum, order) => sum + order.photo_count, 0),
+    documents: orders.reduce((sum, order) => sum + order.document_count, 0),
+  }
+}
 
+function progressMatches(order: DashboardCurrentOrder, focus: ProgressRangeKey) {
+  if (focus === 'not_started') return order.progress <= 0
+  if (focus === 'between_1_49') return order.progress > 0 && order.progress < 50
+  if (focus === 'between_50_99') return order.progress >= 50 && order.progress < 99.95
+  return order.progress >= 99.95
+}
+
+function ProductionNow({ rows, onViewAll }: { rows: DashboardCurrentOrder[]; onViewAll: () => void }) {
+  const visible = rows.slice(0, 6)
+  return <section className="workspace-panel dashboard-now" aria-labelledby="production-now-title">
+    <header className="panel-header dashboard-now__header">
+      <div><h2 id="production-now-title">OTs en producción ahora</h2><small>{rows.length ? `${rows.length} OTs con producción iniciada` : 'Estado actual de planta'}</small></div>
+      {rows.length > 6 && <button type="button" className="dashboard-inline-action" onClick={onViewAll}>Ver todas las OTs en producción</button>}
+    </header>
+    {visible.length === 0
+      ? <div className="dashboard-now__empty"><strong>No hay OTs produciéndose ahora</strong><span>La selección actual no contiene procesos iniciados pendientes de completar.</span></div>
+      : <div className="dashboard-now__grid">{visible.map((row) => <article className="dashboard-now-card" key={row.ot_id}>
+        <Link to={`/orders/${row.ot_id}`} aria-label={`Abrir ${row.ot}, ${decimal.format(row.progress)} por ciento, etapa ${row.current_stage}`}>
+          <span className="dashboard-now-card__top"><strong>{row.ot}</strong><small>En producción</small></span>
+          <span className="dashboard-now-card__client">{row.client || 'Sin cliente'}</span>
+          <span className="dashboard-now-card__stage"><b>{row.current_stage}</b><em>{decimal.format(row.progress)}%</em></span>
+          <span className="dashboard-now-card__progress"><i style={{ width: `${Math.max(0, Math.min(row.progress, 100))}%` }} /></span>
+          <span className="dashboard-now-card__tracking">{row.tracking_count > 0 ? `${row.photo_count} fotos · ${row.document_count} documentos` : 'Sin seguimiento disponible'}<b>Abrir OT</b></span>
+        </Link>
+      </article>)}</div>}
+  </section>
+}
+
+function completionMoment(value: string) {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    const [year, month, day] = value.split('-')
+    return `${day}/${month}/${year}`
+  }
+  const parsed = new Date(value)
+  if (Number.isNaN(parsed.getTime())) return value
+  return new Intl.DateTimeFormat('es-PE', {
+    day: '2-digit',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(parsed)
+}
+
+function RecentCompletions({ rows }: { rows: DashboardCurrentOrder[] }) {
+  if (!rows.length) return <p className="dashboard-temporal-empty">No hay finalizaciones auditables en este período para la selección actual.</p>
+  return <><ol className="dashboard-recent-list" aria-label="Completadas recientemente">
+    {rows.slice(0, 5).map((row) => <li key={row.ot_id}>
+      <Link to={`/orders/${row.ot_id}`} aria-label={`Abrir ${row.ot}, producción completada ${completionMoment(row.production_completed_at!)}`}>
+        <span><strong>{row.ot}</strong><small>{row.client || 'Sin cliente'}</small></span>
+        <time dateTime={row.production_completed_at!}>{completionMoment(row.production_completed_at!)}</time>
+        <b>{decimal.format(row.progress)}%</b>
+        <em>{row.closed ? 'OT cerrada' : 'Pendiente de cierre'}</em>
+      </Link>
+    </li>)}
+  </ol>{rows.length > 5 && <p className="dashboard-limit-note">Mostrando las 5 finalizaciones más recientes de {rows.length}.</p>}</>
+}
+
+type RecentActivityEvent = DashboardData['temporal']['recent_activity']['events'][number]
+
+function RecentActivity({ events, available, truncated, note }: { events: RecentActivityEvent[]; available: boolean; truncated: boolean; note: string | null }) {
+  if (!available) return <p className="dashboard-temporal-empty">Actividad reciente no disponible con el modelo instalado.</p>
+  return <div>
+    {events.length ? <ol className="dashboard-activity-list" aria-label="Actividad reciente">
+      {events.slice(0, 8).map((event) => <li key={event.id}>
+        <time dateTime={event.occurred_at}>{completionMoment(event.occurred_at)}</time>
+        <Link to={`/orders/${event.ot_id}`}>{event.ot}</Link>
+        <span>{event.message}</span>
+      </li>)}
+    </ol> : <p className="dashboard-temporal-empty">{truncated ? 'Ninguno de los 100 eventos más recientes coincide con la selección; podrían existir eventos anteriores en el período.' : 'No hay eventos de producción auditables en este período para la selección actual.'}</p>}
+    {events.length > 8 && <p className="dashboard-limit-note">Mostrando 8 de {events.length} eventos que coinciden con la selección.</p>}
+    {note && <p className="dashboard-temporal-note">{note}</p>}
+  </div>
+}
+
+function ProductionSummaryTable({ rows, tareoAvailable }: { rows: DashboardCurrentOrder[]; tareoAvailable: boolean }) {
+  if (!rows.length) return <EmptyState title="Sin OTs en esta vista" message="Quita el filtro de exploración o amplía la selección principal." />
+  const visible = rows.slice(0, 100)
   return <div className="data-table-scroll dashboard-table-scroll">
     <table className="data-table dashboard-production-table">
       <thead><tr>
         <th scope="col">OT</th>
-        <th scope="col">Cliente / estructura</th>
-        <th scope="col">Inicio fabricación</th>
-        <th scope="col">Fin producción</th>
-        {showProgress && <th className="is-center" scope="col">Avance</th>}
-        <th className="is-num" scope="col">Días calendario</th>
-        {tareoAvailable && <><th className="is-num" scope="col">Días efectivos</th><th className="is-num" scope="col">Worker-days</th><th className="is-num" scope="col">Horas-hombre</th><th className="is-num" scope="col">Personal</th></>}
-        {showKg && <th className="is-num" scope="col">Kg relacionados</th>}
-        <th className="is-center" scope="col">Estado / atraso</th>
+        <th scope="col">Cliente</th>
+        <th scope="col">Avance</th>
+        <th scope="col">Etapa actual</th>
+        <th className="is-num" scope="col">Seguimiento</th>
+        <th className="is-num" scope="col">HH período</th>
+        <th className="is-center" scope="col">Estado</th>
       </tr></thead>
-      <tbody>
-        {rows.map((row) => <tr key={row.ot_id} className={row.delayed ? 'is-delayed' : ''}>
-          <th scope="row"><Link className="data-table__ref" to={`/orders/${row.ot_id}`}>{row.ot}</Link></th>
-          <td className="is-truncate">{row.client || <span className="dashboard-unknown">Sin datos</span>}<small className="data-table__sub">{row.description || 'Sin descripción'}</small></td>
-          <td className="text-nowrap">{formatDate(row.fabrication_start) || <span className="dashboard-unknown">Sin datos</span>}</td>
-          <td className="text-nowrap">{formatDate(row.production_end) || <span className="dashboard-in-progress">En curso</span>}</td>
-          {showProgress && <td className="is-center">{valueOrUnknown(row.physical_progress, '%', true)}</td>}
-          <td className="is-num">{valueOrUnknown(row.calendar_days)}</td>
-          {tareoAvailable && <>
-            <td className="is-num">{valueOrUnknown(row.effective_days)}</td>
-            <td className="is-num">{valueOrUnknown(row.worker_days)}</td>
-            <td className="is-num">{valueOrUnknown(row.man_hours, ' HH', true)}</td>
-            <td className="is-num">{valueOrUnknown(row.participating_workers)}</td>
-          </>}
-          {showKg && <td className="is-num">{valueOrUnknown(row.related_kg, ' kg', true)}</td>}
-          <td className="is-center"><div className="dashboard-status-cell"><StatusBadge status={row.status || 'Sin estado'} />{row.delayed && <span className="chip chip--danger">Con atraso</span>}</div></td>
-        </tr>)}
-      </tbody>
+      <tbody>{visible.map((row) => <tr key={row.ot_id}>
+        <th scope="row"><Link className="data-table__ref" to={`/orders/${row.ot_id}`}>{row.ot}</Link><small className="data-table__sub">{row.sites.join(', ') || 'Sin site'}</small></th>
+        <td className="is-truncate">{row.client || <span className="dashboard-unknown">Sin cliente</span>}<small className="data-table__sub">{row.description || 'Sin descripción'}</small></td>
+        <td><div className="dashboard-table-progress"><span><i style={{ width: `${Math.max(0, Math.min(row.progress, 100))}%` }} /></span><strong>{decimal.format(row.progress)}%</strong></div></td>
+        <td>{row.current_stage}</td>
+        <td className="is-num">{row.tracking_count > 0 ? <span>{row.photo_count} fotos · {row.document_count} docs</span> : <span className="dashboard-unknown">Sin archivos</span>}</td>
+        <td className="is-num">{tareoAvailable ? `${decimal.format(Number(row.man_hours_period))} HH` : '—'}</td>
+        <td className="is-center"><StatusBadge status={row.lifecycle_state || row.status || 'Sin estado'} /></td>
+      </tr>)}</tbody>
     </table>
   </div>
-}
-
-function AlertRows({ alerts }: { alerts: DashboardAlert[] }) {
-  if (alerts.length === 0) return <p className="panel-note dashboard-alerts-empty">Sin alertas reales para el período seleccionado.</p>
-  return <ul className="dashboard-alert-list">{alerts.map((alert, index) => {
-    const tone = ALERT_TONE[alert.severity.toLowerCase()] || ALERT_TONE.baja
-    return <li className={`dashboard-alert ${tone.className}`} key={`${alert.code}-${alert.ot_id || 'global'}-${index}`}>
-      <span className="dashboard-alert__icon"><Icon name={tone.icon} /></span>
-      <div>{alert.ot && <strong>{alert.ot}</strong>}<span>{alert.message}</span></div>
-      <em>{tone.label}</em>
-    </li>
-  })}</ul>
 }
 
 export function DashboardPage() {
@@ -136,7 +254,11 @@ export function DashboardPage() {
   const [customFrom, setCustomFrom] = useState(range.from)
   const [customTo, setCustomTo] = useState(range.to)
   const [periodError, setPeriodError] = useState('')
-  const [data, setData] = useState<DashboardData | null>(null)
+  const [scope, setScope] = useState<OrderScope>('active')
+  const [client, setClient] = useState('')
+  const [site, setSite] = useState('')
+  const [exploration, setExploration] = useState<ExplorationFilters>(emptyExploration)
+  const [data, setData] = useState<Awaited<ReturnType<typeof getDashboard>> | null>(null)
   const [error, setError] = useState<Error | null>(null)
   const [loading, setLoading] = useState(true)
   const [refreshToken, setRefreshToken] = useState(0)
@@ -160,6 +282,37 @@ export function DashboardPage() {
       .finally(() => { if (!controller.signal.aborted) setLoading(false) })
     return () => controller.abort()
   }, [range.from, range.to, refreshToken])
+
+  const filteredOrders = useMemo(() => {
+    if (!data) return []
+    return data.current.orders.filter((order) => {
+      if (scope === 'active' && !order.active) return false
+      if (scope === 'production' && !(order.active && order.production_started && !order.production_completed)) return false
+      if (scope === 'completed' && !order.production_completed) return false
+      if (client === NO_CLIENT_FILTER && order.client) return false
+      if (client && client !== NO_CLIENT_FILTER && order.client !== client) return false
+      if (site && !order.sites.includes(site)) return false
+      return true
+    })
+  }, [client, data, scope, site])
+  const focusedOrders = useMemo(() => filteredOrders.filter((order) => {
+    if (exploration.process && !order.processes.some((process) => process.process_id === exploration.process!.processId && process.status === exploration.process!.status)) return false
+    if (exploration.progressRange && !progressMatches(order, exploration.progressRange)) return false
+    if (exploration.completionState === 'pending_close' && !(order.production_completed && !order.closed)) return false
+    return true
+  }), [exploration, filteredOrders])
+  const view = useMemo(() => summarize(filteredOrders), [filteredOrders])
+  const focusedView = useMemo(() => summarize(focusedOrders), [focusedOrders])
+  const productionNow = useMemo(() => filteredOrders
+    .filter((order) => order.active && order.production_started && !order.production_completed)
+    .sort((a, b) => a.progress - b.progress || a.ot.localeCompare(b.ot)), [filteredOrders])
+  const recentCompletions = useMemo(() => focusedOrders
+    .filter((order) => order.production_completed && order.production_completed_at && order.production_completed_at.slice(0, 10) >= range.from && order.production_completed_at.slice(0, 10) <= range.to)
+    .sort((a, b) => b.production_completed_at!.localeCompare(a.production_completed_at!)), [focusedOrders, range.from, range.to])
+  const recentActivity = useMemo(() => {
+    const focusedIds = new Set(focusedOrders.map((order) => order.ot_id))
+    return data?.temporal.recent_activity.events.filter((event) => focusedIds.has(event.ot_id)) || []
+  }, [data, focusedOrders])
 
   function updateUrl(nextPreset: DashboardPeriodPreset, nextRange: DashboardPeriodRange) {
     setSearchParams({ period: nextPreset, from: nextRange.from, to: nextRange.to }, { replace: true })
@@ -196,25 +349,57 @@ export function DashboardPage() {
     updateUrl('custom', nextRange)
   }
 
+  function clearExploration() {
+    setExploration({ ...emptyExploration })
+  }
+
+  function resetFilters() {
+    setScope('active')
+    setClient('')
+    setSite('')
+    clearExploration()
+  }
+
+  function showProductionSummary() {
+    setScope('production')
+    clearExploration()
+    const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
+    document.getElementById('production-summary-title')?.scrollIntoView({ behavior, block: 'start' })
+  }
+
   if (loading && !data) return <DashboardSkeleton />
   if (error && !data) return <ApiErrorState error={error} retry={() => setRefreshToken((token) => token + 1)} />
   if (!data) return null
 
   const tareoAvailable = data.data_quality.tareo_available
-  const productionAvailable = data.data_quality.production_metadata_available
   const unavailableMessage = !tareoAvailable
-    ? data.data_quality.notes[0] || 'Datos de tareo no disponibles en esta base.'
+    ? data.data_quality.notes[0] || 'Los datos de tareo no están disponibles en esta base.'
     : undefined
-  const schemaError = (!tareoAvailable || !productionAvailable)
-    ? new ApiClientError('SCHEMA_REQUIRED', unavailableMessage || 'Los metadatos de fabricación no están disponibles en esta base.', 503)
-    : null
+  const processFocus = exploration.process
+  const progressFocus = exploration.progressRange
+  const explorationActive = Boolean(processFocus || progressFocus || exploration.completionState)
+  const filtersChanged = scope !== 'active' || Boolean(client) || Boolean(site)
   const confidential = canViewLaborCost ? data.confidential : undefined
+  const focusedOrderIds = new Set(focusedOrders.map((order) => order.ot_id))
+  const contextualLabor = data.charts.man_hours_by_order_process.filter((row) => focusedOrderIds.has(row.ot_id))
+  const contextualCosts = confidential?.labor_cost_by_order.filter((row) => focusedOrderIds.has(row.ot_id)) || []
+  const contextualCostTotal = contextualCosts.reduce((sum, row) => sum + Number(row.labor_cost || 0), 0)
+  const hasLabor = tareoAvailable && contextualLabor.some((row) => row.processes.some((process) => Number(process.man_hours) > 0))
+  const trackingCoverage = focusedOrders.length ? focusedView.kpis.with_tracking / focusedOrders.length * 100 : 0
+  const processFocusName = processFocus ? view.processStatus.find((row) => row.process_id === processFocus.processId)?.name : null
+  const progressFocusLabel: Record<ProgressRangeKey, string> = {
+    not_started: 'Sin iniciar',
+    between_1_49: 'Avance 1–49%',
+    between_50_99: 'Avance 50–99%',
+    completed: 'Avance 100%',
+  }
+  const processStatusLabel = processFocus?.status === 'not_started' ? 'No iniciado' : processFocus?.status === 'in_progress' ? 'En proceso' : 'Completado'
 
   return <section className="page dashboard-page" aria-labelledby="dashboard-title" aria-busy={loading}>
     <header className="page-header dashboard-header">
-      <div><h1 className="page-title" id="dashboard-title">Dashboard</h1><p className="page-subtitle">Supervisión de fabricación y participación real de producción</p></div>
+      <div><h1 className="page-title" id="dashboard-title">Dashboard</h1><p className="page-subtitle">Centro de control de fabricación actual</p></div>
       <div className="dashboard-period-wrap">
-        <label className="dashboard-period-select"><span>Período</span><select aria-label="Período global" value={preset} onChange={(event) => selectPreset(event.target.value as DashboardPeriodPreset)}>{DASHBOARD_PERIODS.map((option) => <option value={option.value} key={option.value}>{option.label}</option>)}</select></label>
+        <label className="dashboard-period-select"><span>Período</span><select aria-label="Período de actividad" value={preset} onChange={(event) => selectPreset(event.target.value as DashboardPeriodPreset)}>{DASHBOARD_PERIODS.map((option) => <option value={option.value} key={option.value}>{option.label}</option>)}</select></label>
         <button type="button" className="button button--secondary" disabled={loading} onClick={() => setRefreshToken((token) => token + 1)}><Icon name="refresh" /> {loading ? 'Actualizando…' : 'Actualizar'}</button>
       </div>
     </header>
@@ -229,34 +414,98 @@ export function DashboardPage() {
     </div>}
 
     {error && <ApiErrorNotice error={error} retry={() => setRefreshToken((token) => token + 1)} />}
-    {schemaError && <ApiErrorNotice error={schemaError} />}
-    {data.data_quality.notes.length > 0 && !schemaError && <ul className="dashboard-data-notes">{data.data_quality.notes.map((note) => <li key={note}><Icon name="info" /> {note}</li>)}</ul>}
+    {data.data_quality.notes.length > 0 && <details className="dashboard-data-notes"><summary><Icon name="info" /> Calidad de datos · {data.data_quality.notes.length}</summary><ul>{data.data_quality.notes.map((note) => <li key={note}>{note}</li>)}</ul></details>}
 
-    <div className="dashboard-kpi-grid" aria-label="Indicadores del período">
-      <DashboardKpi label="OTs en fabricación" value={productionAvailable ? integer.format(data.kpis.orders_in_fabrication) : '—'} helper={productionAvailable ? 'En el período seleccionado' : 'Datos no disponibles'} />
-      <DashboardKpi label="Horas-hombre" value={tareoAvailable ? <>{decimal.format(Number(data.kpis.man_hours))}<small>HH</small></> : '—'} helper={tareoAvailable ? 'Tareo validado' : 'Datos de tareo no disponibles'} tone="is-primary" />
-      <DashboardKpi label="Personal participante" value={tareoAvailable ? integer.format(data.kpis.participating_workers) : '—'} helper={tareoAvailable ? 'Participación real en el período' : 'Datos de tareo no disponibles'} />
-      <DashboardKpi label="OTs con atraso" value={productionAvailable ? integer.format(data.kpis.delayed_orders) : '—'} helper={productionAvailable ? 'Según término programado' : 'Datos no disponibles'} tone={productionAvailable && data.kpis.delayed_orders > 0 ? 'is-danger' : ''} />
+    <div className="dashboard-filter-bar" aria-label="Filtros del dashboard">
+      <label><span>Estado OT</span><select aria-label="Estado de OT" value={scope} onChange={(event) => { setScope(event.target.value as OrderScope); clearExploration() }}><option value="all">Todas</option><option value="active">Activas</option><option value="production">En producción</option><option value="completed">Producción completada</option></select></label>
+      <label><span>Cliente</span><select aria-label="Cliente" value={client} onChange={(event) => { setClient(event.target.value); clearExploration() }}><option value="">Todos los clientes</option>{data.current.orders.some((order) => !order.client) && <option value={NO_CLIENT_FILTER}>Sin cliente</option>}{data.current.filters.clients.map((option) => <option key={option} value={option}>{option}</option>)}</select></label>
+      <label><span>Site</span><select aria-label="Site" value={site} onChange={(event) => { setSite(event.target.value); clearExploration() }}><option value="">Todos los sites</option>{data.current.filters.sites.map((option) => <option key={option} value={option}>{option}</option>)}</select></label>
+      <div className="dashboard-filter-result"><strong>{integer.format(filteredOrders.length)}</strong><span>OTs en vista</span></div>
+      <button type="button" className="button button--quiet" disabled={!filtersChanged && !explorationActive} onClick={resetFilters}>Restablecer</button>
     </div>
 
-    <div className="dashboard-chart-grid">
-      <section className="workspace-panel dashboard-chart-panel" aria-labelledby="process-hours-title"><header className="panel-header"><div><h2 id="process-hours-title">Horas-hombre por proceso</h2><small>{data.period.from} — {data.period.to}</small></div></header><div className="dashboard-chart-body"><ManHoursDonut rows={data.charts.man_hours_by_process} unavailableMessage={unavailableMessage} /></div></section>
-      <section className="workspace-panel dashboard-chart-panel" aria-labelledby="order-hours-title"><header className="panel-header"><div><h2 id="order-hours-title">Horas-hombre por OT</h2><small>Mayor consumo de horas en el período</small></div></header><div className="dashboard-chart-body"><ManHoursByOrderBars rows={data.charts.man_hours_by_order} unavailableMessage={unavailableMessage} /></div></section>
+    <div className="dashboard-kpi-grid" aria-label="Indicadores actuales">
+      <DashboardKpi label="OTs activas" value={integer.format(view.kpis.active_orders)} helper="Abiertas y no canceladas" tone="is-anchor" />
+      <DashboardKpi label="En producción" value={integer.format(view.kpis.in_production)} helper="Con algún proceso iniciado" tone="is-accent" />
+      <DashboardKpi label="Avance promedio" value={<>{decimal.format(view.kpis.average_progress)}<small>%</small></>} helper="De las OTs en vista" />
+      <DashboardKpi
+        label="Producción completa"
+        value={integer.format(view.kpis.production_completed)}
+        helper={`${integer.format(view.kpis.pending_close)} pendientes de cierre`}
+        tone={view.kpis.pending_close > 0 ? 'is-warning' : ''}
+        pressed={exploration.completionState === 'pending_close'}
+        onActivate={view.kpis.pending_close > 0 ? () => setExploration((current) => ({ ...current, completionState: current.completionState ? null : 'pending_close' })) : undefined}
+      />
+      <DashboardKpi label="Con seguimiento" value={integer.format(view.kpis.with_tracking)} helper="Con fotos o documentos" />
+      <DashboardKpi label="Sin fecha de inicio" value={integer.format(view.kpis.without_fabrication_start)} helper="Dato de fabricación pendiente" tone={view.kpis.without_fabrication_start > 0 ? 'is-warning' : ''} />
     </div>
 
-    <section className="workspace-panel dashboard-production" aria-labelledby="production-summary-title">
-      <header className="panel-header"><div><h2 id="production-summary-title">Resumen de producción por OT</h2><small>{data.orders.length} OTs en el período</small></div></header>
-      {productionAvailable ? <ProductionSummaryTable rows={data.orders} tareoAvailable={tareoAvailable} /> : <EmptyState title="Datos de fabricación no disponibles" message={unavailableMessage || 'La base actual no contiene los metadatos requeridos.'} />}
+    <ProductionNow rows={productionNow} onViewAll={showProductionSummary} />
+
+    {explorationActive && <div className="dashboard-exploration" aria-label="Filtros de exploración activos">
+      <span>Exploración</span>
+      <div className="dashboard-exploration__chips">
+        {processFocus && <button type="button" aria-label={`Quitar filtro ${processFocusName || 'Proceso'} ${processStatusLabel}`} onClick={() => setExploration((current) => ({ ...current, process: null }))}>{processFocusName || 'Proceso'} · {processStatusLabel}<i aria-hidden="true">×</i></button>}
+        {progressFocus && <button type="button" aria-label={`Quitar filtro ${progressFocusLabel[progressFocus]}`} onClick={() => setExploration((current) => ({ ...current, progressRange: null }))}>{progressFocusLabel[progressFocus]}<i aria-hidden="true">×</i></button>}
+        {exploration.completionState && <button type="button" aria-label="Quitar filtro pendiente de cierre" onClick={() => setExploration((current) => ({ ...current, completionState: null }))}>Pendiente de cierre<i aria-hidden="true">×</i></button>}
+      </div>
+      <small aria-live="polite">{focusedOrders.length} de {filteredOrders.length} OTs</small>
+      <button type="button" className="dashboard-exploration__clear" onClick={clearExploration}>Limpiar selección</button>
+    </div>}
+
+    <div className="dashboard-primary-grid">
+      <section className="workspace-panel dashboard-panel dashboard-process-panel" aria-labelledby="process-status-title">
+        <header className="panel-header"><div><h2 id="process-status-title">Estado por proceso</h2><small>Selecciona un segmento para enfocar OTs relacionadas</small></div></header>
+        <div className="dashboard-panel__body"><ProcessStatusBars rows={focusedView.processStatus} populationSize={focusedOrders.length} focus={processFocus} onFocus={(next) => setExploration((current) => ({ ...current, process: next }))} /></div>
+      </section>
+      <section className="workspace-panel dashboard-panel dashboard-distribution-panel" aria-labelledby="distribution-title">
+        <header className="panel-header"><div><h2 id="distribution-title">Distribución global</h2><small>100% de avance no cierra la OT</small></div></header>
+        <div className="dashboard-panel__body"><ProgressDistributionDonut distribution={focusedView.distribution} focus={progressFocus} onFocus={(next) => setExploration((current) => ({ ...current, progressRange: next }))} /></div>
+      </section>
+    </div>
+
+    <div className="dashboard-secondary-grid">
+      <section className="workspace-panel dashboard-panel" aria-labelledby="average-process-title"><header className="panel-header"><div><h2 id="average-process-title">Avance promedio por proceso</h2><small>Promedio real de la selección contextual</small></div></header><div className="dashboard-panel__body"><AverageProcessBars rows={focusedView.processStatus} /></div></section>
+      <section className="workspace-panel dashboard-panel" aria-labelledby="lowest-progress-title"><header className="panel-header"><div><h2 id="lowest-progress-title">OTs con menor avance</h2><small>5 prioridades · abre la OT para actuar</small></div></header><div className="dashboard-panel__body"><OrderProgressBars rows={focusedView.lowest} /></div></section>
+    </div>
+
+    <div className="dashboard-insights-grid">
+      <section className="workspace-panel dashboard-panel dashboard-tracking-panel" aria-labelledby="tracking-title">
+        <header className="panel-header"><div><h2 id="tracking-title">Seguimiento</h2><small>Archivos publicados por OT</small></div></header>
+        <div className="dashboard-tracking-compact">
+          <div className="dashboard-tracking-compact__lead"><strong>{focusedView.kpis.with_tracking} / {focusedOrders.length}</strong><span>OTs con seguimiento</span></div>
+          <p><strong>{integer.format(focusedView.photos)}</strong> fotos <i /> <strong>{integer.format(focusedView.documents)}</strong> documentos</p>
+          <div className="dashboard-tracking-compact__track" role="meter" aria-label={`${decimal.format(trackingCoverage)} por ciento de OTs con seguimiento`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={trackingCoverage}><i style={{ width: `${trackingCoverage}%` }} /></div>
+          <p className="dashboard-source-note"><Icon name="info" /> {data.current.tracking.process_breakdown_note}</p>
+        </div>
+      </section>
+      <section className="workspace-panel dashboard-panel" aria-labelledby="clients-title"><header className="panel-header"><div><h2 id="clients-title">OTs por cliente</h2><small>Top 5 · selecciona para aplicar el filtro global</small></div></header><div className="dashboard-panel__body"><ClientBars rows={focusedView.clients} total={focusedOrders.length} onSelect={(nextClient) => { setClient(nextClient); clearExploration() }} /></div></section>
+    </div>
+
+    <div className="dashboard-temporal-grid">
+      <section className="workspace-panel dashboard-panel" aria-labelledby="recent-completions-title">
+        <header className="panel-header"><div><h2 id="recent-completions-title">Completadas recientemente</h2><small>{range.from} — {range.to} · fin de producción real</small></div></header>
+        <RecentCompletions rows={recentCompletions} />
+      </section>
+      <section className="workspace-panel dashboard-panel" aria-labelledby="recent-activity-title">
+        <header className="panel-header"><div><h2 id="recent-activity-title">Actividad reciente</h2><small>{range.from} — {range.to} · eventos persistentes</small></div></header>
+        <RecentActivity events={recentActivity} available={data.temporal.recent_activity.available} truncated={data.temporal.recent_activity.truncated} note={data.temporal.recent_activity.note} />
+      </section>
+    </div>
+
+    <section className={`workspace-panel dashboard-panel dashboard-labor-panel ${hasLabor ? '' : 'is-empty'}`} aria-labelledby="labor-title">
+      <header className="panel-header"><div><h2 id="labor-title">Mano de obra</h2><small>{data.period.from} — {data.period.to} · solo esta métrica depende del período</small></div></header>
+      <div className="dashboard-panel__body"><LaborByOrderProcess rows={contextualLabor} unavailableMessage={unavailableMessage} /></div>
     </section>
 
-    <section className="workspace-panel dashboard-alerts" aria-labelledby="dashboard-alerts-title"><header className="panel-header"><h2 id="dashboard-alerts-title">Alertas / pendientes</h2><small>{data.alerts.length ? `${data.alerts.length} activas` : 'Sin alertas'}</small></header><AlertRows alerts={data.alerts} /></section>
+    <section className="workspace-panel dashboard-panel dashboard-production" aria-labelledby="production-summary-title">
+      <header className="panel-header"><div><h2 id="production-summary-title">Resumen de OTs</h2><small>{focusedOrders.length > 100 ? `Mostrando 100 de ${focusedOrders.length}` : `${focusedOrders.length} OTs`}{explorationActive ? ' · filtros de exploración aplicados' : ''}</small></div></header>
+      <ProductionSummaryTable rows={focusedOrders} tareoAvailable={tareoAvailable} />
+    </section>
 
-    {confidential && <section className="workspace-panel dashboard-confidential" aria-labelledby="labor-cost-title">
-      <header className="panel-header"><div><h2 id="labor-cost-title"><Icon name="access" /> Costo de mano de obra</h2><small>Información confidencial</small></div></header>
-      {confidential.available === false || confidential.labor_cost_total === null ? <p className="panel-note">Los costos de mano de obra no están disponibles en esta base.</p> : <div className="dashboard-confidential__body">
-        <dl><div><dt>Total del período</dt><dd>{compactMoney.format(Number(confidential.labor_cost_total))}</dd></div></dl>
-        {confidential.labor_cost_by_order.length > 0 && <ol>{confidential.labor_cost_by_order.slice(0, 8).map((row) => <li key={row.ot_id}><Link to={`/orders/${row.ot_id}`}>{row.ot}</Link><strong>{compactMoney.format(Number(row.labor_cost))}</strong></li>)}</ol>}
-      </div>}
+    {confidential && <section className="workspace-panel dashboard-panel dashboard-confidential" aria-labelledby="labor-cost-title">
+      <header className="panel-header"><div><h2 id="labor-cost-title"><Icon name="access" /> Costo de mano de obra</h2><small>Información confidencial · período seleccionado</small></div></header>
+      {confidential.available === false || confidential.labor_cost_total === null ? <p className="dashboard-compact-empty">Los costos de mano de obra no están disponibles en esta base.</p> : <><div className="dashboard-confidential__body"><dl><div><dt>Total de la selección</dt><dd>{compactMoney.format(contextualCostTotal)}</dd></div></dl>{contextualCosts.length > 0 && <ol>{contextualCosts.slice(0, 8).map((row) => <li key={row.ot_id}><Link to={`/orders/${row.ot_id}`}>{row.ot}</Link><strong>{compactMoney.format(Number(row.labor_cost))}</strong></li>)}</ol>}</div>{contextualCosts.length > 8 && <p className="dashboard-limit-note">Mostrando 8 de {contextualCosts.length} OTs con costo en la selección.</p>}</>}
     </section>}
   </section>
 }

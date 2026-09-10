@@ -19,6 +19,12 @@ export default defineConfig(({ mode }) => {
           target: env.VITE_DEV_PROXY_TARGET || 'http://127.0.0.1:5000',
           changeOrigin: true,
         },
+        // Login branding is owned by Flask's existing static asset catalog.
+        // Proxy it during Vite QA so development matches the production shell.
+        '/static': {
+          target: env.VITE_DEV_PROXY_TARGET || 'http://127.0.0.1:5000',
+          changeOrigin: true,
+        },
       },
     },
   }

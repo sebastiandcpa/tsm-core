@@ -5,7 +5,7 @@ import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SessionProvider } from '../../shared/session'
 import type { CurrentUser } from '../../shared/types'
-import type { DashboardData } from './api'
+import type { DashboardCurrentOrder, DashboardData } from './api'
 import { DashboardPage } from './DashboardPage'
 
 const dashboardUser: CurrentUser = {
@@ -15,97 +15,126 @@ const dashboardUser: CurrentUser = {
   permissions: ['ot.view'],
 }
 
+function currentOrder(overrides: Partial<DashboardCurrentOrder>): DashboardCurrentOrder {
+  return {
+    ot_id: 41,
+    ot: 'OT-2401',
+    client: 'Minera Sur',
+    description: 'Estructura nave principal',
+    status: 'En Proceso',
+    lifecycle_state: 'EN_EJECUCION',
+    active: true,
+    production_started: true,
+    production_completed: false,
+    closed: false,
+    fabrication_start: '2026-08-25',
+    production_end: null,
+    production_completed_at: null,
+    production_completion_source: null,
+    progress: 42.5,
+    current_stage: 'Armado',
+    sites: ['Planta Lima'],
+    photo_count: 4,
+    document_count: 2,
+    tracking_count: 6,
+    man_hours_period: '88.500',
+    processes: [
+      { process_id: 1, code: 'hab', name: 'Habilitado', order: 0, status: 'completed', progress: 100 },
+      { process_id: 2, code: 'arm', name: 'Armado', order: 1, status: 'in_progress', progress: 50 },
+    ],
+    ...overrides,
+  }
+}
+
+const orders = [
+  currentOrder({}),
+  currentOrder({
+    ot_id: 42,
+    ot: 'OT-2402',
+    client: 'Andes Steel',
+    description: 'Plataforma',
+    lifecycle_state: null,
+    fabrication_start: null,
+    progress: 0,
+    production_started: false,
+    current_stage: 'Habilitado',
+    sites: ['Site Sur'],
+    photo_count: 0,
+    document_count: 0,
+    tracking_count: 0,
+    man_hours_period: '0.000',
+    processes: [{ process_id: 1, code: 'hab', name: 'Habilitado', order: 0, status: 'not_started', progress: 0 }],
+  }),
+  currentOrder({
+    ot_id: 43,
+    ot: 'OT-2399',
+    client: 'Minera Sur',
+    lifecycle_state: 'CERRADA',
+    active: false,
+    production_started: true,
+    production_completed: true,
+    closed: true,
+    production_end: '2026-09-02',
+    production_completed_at: '2026-09-02T14:20:00Z',
+    production_completion_source: 'lifecycle_event',
+    progress: 100,
+    current_stage: 'Producción completa',
+    photo_count: 2,
+    document_count: 0,
+    tracking_count: 2,
+    processes: [{ process_id: 1, code: 'hab', name: 'Habilitado', order: 0, status: 'completed', progress: 100 }],
+  }),
+]
+
 const dashboardData: DashboardData = {
   period: { from: '2026-08-24', to: '2026-09-06' },
-  kpis: {
-    orders_in_fabrication: 3,
-    man_hours: '126.500',
-    participating_workers: 7,
-    delayed_orders: 1,
-  },
+  kpis: { orders_in_fabrication: 3, man_hours: '126.500', participating_workers: 7, delayed_orders: 1 },
   charts: {
-    man_hours_by_process: [
-      { process_id: 1, code: 'hab', name: 'Habilitado', man_hours: '80.000' },
-      { process_id: 2, code: 'sol', name: 'Soldadura', man_hours: '40.000' },
-      { process_id: 3, code: 'arm', name: 'Armado', man_hours: '6.500' },
-    ],
-    man_hours_by_order: [
-      { ot_id: 42, ot: 'OT-2402', client: null, man_hours: '38.000' },
-      { ot_id: 41, ot: 'OT-2401', client: 'Minera Sur', man_hours: '88.500' },
-    ],
-  },
-  orders: [
-    {
+    man_hours_by_process: [],
+    man_hours_by_order: [],
+    man_hours_by_order_process: [{
       ot_id: 41,
       ot: 'OT-2401',
-      client: 'Minera Sur',
-      description: 'Estructura nave principal',
-      status: 'En fabricación',
-      fabrication_start: '2026-08-25',
-      production_end: '2026-09-05',
-      calendar_days: 12,
-      effective_days: 9,
-      worker_days: 15,
-      man_hours: '88.500',
-      participating_workers: 5,
-      physical_progress: 42.5,
-      related_kg: 1234.5,
-      delayed: true,
-    },
-    {
-      ot_id: 42,
-      ot: 'OT-2402',
-      client: null,
-      description: null,
-      status: 'Programada',
-      fabrication_start: null,
-      production_end: null,
-      calendar_days: null,
-      effective_days: 0,
-      worker_days: 0,
-      man_hours: '0.000',
-      participating_workers: 0,
-      physical_progress: null,
-      related_kg: null,
-      delayed: false,
-    },
-  ],
-  alerts: [{ code: 'DELAYED_ORDER', severity: 'alta', ot_id: 41, ot: 'OT-2401', message: 'Superó el término programado.' }],
-  data_quality: {
-    tareo_available: true,
-    production_metadata_available: true,
-    required_revision: null,
-    orders_without_fabrication_dates: 1,
-    orders_without_production_end: 1,
-    notes: [],
+      processes: [
+        { code: 'hab', name: 'Habilitado', man_hours: '50.000' },
+        { code: 'arm', name: 'Armado', man_hours: '38.500' },
+      ],
+    }],
   },
+  current: {
+    kpis: { active_orders: 2, average_progress: 21.3, in_production: 1, production_completed: 0, pending_close: 0, with_tracking: 1, without_fabrication_start: 1 },
+    process_status: [],
+    progress_distribution: { not_started: 1, between_1_49: 1, between_50_99: 0, completed: 0, total: 2 },
+    lowest_progress: [],
+    clients: [],
+    tracking: { photos_total: 4, documents_total: 2, orders_with_tracking: 1, by_process: [], process_breakdown_available: false, process_breakdown_note: 'El registro actual vincula fotos y documentos con la OT, pero todavía no guarda el proceso de cada archivo.' },
+    orders,
+    filters: { clients: ['Andes Steel', 'Minera Sur'], sites: ['Planta Lima', 'Site Sur'] },
+    truncated: false,
+  },
+  temporal: {
+    recent_activity: {
+      available: true,
+      events: [{ id: 501, ot_id: 41, ot: 'OT-2401', client: 'Minera Sur', event_type: 'PROCESS_STARTED', occurred_at: '2026-09-06T14:42:00Z', process_code: 'arm', process_name: 'Armado', message: 'Inició Armado' }],
+      truncated: false,
+      note: null,
+    },
+  },
+  orders: [],
+  alerts: [],
+  data_quality: { tareo_available: true, production_metadata_available: true, required_revision: null, orders_without_fabrication_dates: 1, orders_without_production_end: 2, notes: [] },
 }
 
 function json(body: unknown, status = 200): Response {
-  return {
-    ok: status >= 200 && status < 300,
-    status,
-    headers: new Headers({ 'content-type': 'application/json' }),
-    json: async () => body,
-  } as Response
+  return { ok: status >= 200 && status < 300, status, headers: new Headers({ 'content-type': 'application/json' }), json: async () => body } as Response
 }
 
 function CurrentQuery() {
   return <output aria-label="URL query">{useLocation().search}</output>
 }
 
-function renderDashboard({
-  entry = '/dashboard',
-  user = dashboardUser,
-}: { entry?: string; user?: CurrentUser } = {}) {
-  return render(
-    <MemoryRouter initialEntries={[entry]}>
-      <SessionProvider user={user}>
-        <DashboardPage />
-        <CurrentQuery />
-      </SessionProvider>
-    </MemoryRouter>,
-  )
+function renderDashboard({ entry = '/dashboard', user = dashboardUser }: { entry?: string; user?: CurrentUser } = {}) {
+  return render(<MemoryRouter initialEntries={[entry]}><SessionProvider user={user}><DashboardPage /><CurrentQuery /></SessionProvider></MemoryRouter>)
 }
 
 function successfulFetch(data = dashboardData) {
@@ -114,8 +143,18 @@ function successfulFetch(data = dashboardData) {
   return fetchMock
 }
 
-function requestUrls(fetchMock: ReturnType<typeof vi.fn>) {
-  return fetchMock.mock.calls.map(([input]) => String(input))
+function withOrders(nextOrders: DashboardCurrentOrder[]): DashboardData {
+  return {
+    ...dashboardData,
+    current: {
+      ...dashboardData.current,
+      orders: nextOrders,
+      filters: {
+        clients: Array.from(new Set(nextOrders.map((order) => order.client).filter(Boolean) as string[])).sort(),
+        sites: Array.from(new Set(nextOrders.flatMap((order) => order.sites))).sort(),
+      },
+    },
+  }
 }
 
 beforeEach(() => {
@@ -129,195 +168,245 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-describe('DashboardPage period filter', () => {
-  it('defaults to the last 14 inclusive days and reflects the selection in the URL', async () => {
+describe('DashboardPage current-state analytics', () => {
+  it('defaults to Estado actual while keeping a bounded range only for temporal activity', async () => {
     const fetchMock = successfulFetch()
     renderDashboard()
-
     await screen.findByRole('heading', { name: 'Dashboard' })
-    expect(requestUrls(fetchMock)).toContain('/api/v1/dashboard?from=2026-08-24&to=2026-09-06')
-    await waitFor(() => expect(screen.getByLabelText('URL query').textContent).toBe('?period=14d&from=2026-08-24&to=2026-09-06'))
-    expect((screen.getByRole('combobox', { name: 'Período global' }) as HTMLSelectElement).value).toBe('14d')
+    expect(fetchMock).toHaveBeenCalledWith('/api/v1/dashboard?from=2026-08-24&to=2026-09-06', expect.objectContaining({ signal: expect.any(AbortSignal) }))
+    await waitFor(() => expect(screen.getByLabelText('URL query').textContent).toContain('period=current'))
+    expect((screen.getByRole('combobox', { name: 'Período de actividad' }) as HTMLSelectElement).value).toBe('current')
   })
 
-  it.each([
-    ['7d', '2026-08-31', '2026-09-06'],
-    ['30d', '2026-08-08', '2026-09-06'],
-    ['current-month', '2026-09-01', '2026-09-06'],
-    ['previous-month', '2026-08-01', '2026-08-31'],
-  ] as const)('loads preset %s through the single global range', async (preset, from, to) => {
-    const fetchMock = successfulFetch()
-    const actor = userEvent.setup()
-    renderDashboard()
-
-    await screen.findByRole('heading', { name: 'Dashboard' })
-    await actor.selectOptions(screen.getByRole('combobox', { name: 'Período global' }), preset)
-
-    await waitFor(() => expect(requestUrls(fetchMock)).toContain(`/api/v1/dashboard?from=${from}&to=${to}`))
-    expect(screen.getByLabelText('URL query').textContent).toContain(`period=${preset}&from=${from}&to=${to}`)
-  })
-
-  it('applies a valid custom range and prevents an inverted range', async () => {
-    const fetchMock = successfulFetch()
-    const actor = userEvent.setup()
-    renderDashboard()
-
-    await screen.findByRole('heading', { name: 'Dashboard' })
-    await actor.selectOptions(screen.getByRole('combobox', { name: 'Período global' }), 'custom')
-    const callsBeforeInvalidApply = fetchMock.mock.calls.length
-    await actor.clear(screen.getByLabelText('Desde'))
-    await actor.type(screen.getByLabelText('Desde'), '2026-09-05')
-    await actor.clear(screen.getByLabelText('Hasta'))
-    await actor.type(screen.getByLabelText('Hasta'), '2026-09-01')
-    await actor.click(screen.getByRole('button', { name: 'Aplicar' }))
-
-    expect(screen.getByRole('alert').textContent).toContain('Desde no puede ser posterior a Hasta.')
-    expect(fetchMock).toHaveBeenCalledTimes(callsBeforeInvalidApply)
-
-    await actor.clear(screen.getByLabelText('Desde'))
-    await actor.type(screen.getByLabelText('Desde'), '2026-08-10')
-    await actor.click(screen.getByRole('button', { name: 'Aplicar' }))
-
-    await waitFor(() => expect(requestUrls(fetchMock)).toContain('/api/v1/dashboard?from=2026-08-10&to=2026-09-01'))
-    expect(screen.getByLabelText('URL query').textContent).toContain('period=custom&from=2026-08-10&to=2026-09-01')
-  })
-
-  it('does not poll date-range analytics in the background', async () => {
-    const fetchMock = successfulFetch()
-    renderDashboard()
-
-    await screen.findByRole('heading', { name: 'Dashboard' })
-    expect(fetchMock).toHaveBeenCalledTimes(1)
-    await vi.advanceTimersByTimeAsync(60_000)
-    expect(fetchMock).toHaveBeenCalledTimes(1)
-  })
-})
-
-describe('DashboardPage production analytics', () => {
-  it('renders exactly the four real KPI concepts from the DTO', async () => {
+  it('renders six requested current KPIs and omits the old headline metrics', async () => {
     successfulFetch()
     const { container } = renderDashboard()
-
     await screen.findByRole('heading', { name: 'Dashboard' })
     const kpis = Array.from(container.querySelectorAll('.dashboard-kpi'))
-    expect(kpis).toHaveLength(4)
-    expect(within(kpis[0] as HTMLElement).getByText('3')).toBeTruthy()
-    expect(kpis[1]?.textContent).toMatch(/126[.,]5/)
-    expect(within(kpis[2] as HTMLElement).getByText('7')).toBeTruthy()
-    expect(within(kpis[3] as HTMLElement).getByText('1')).toBeTruthy()
-    expect(container.textContent).not.toMatch(/Pendiente galvanizado|Peso despachado/)
+    expect(kpis).toHaveLength(6)
+    expect(kpis.map((card) => card.querySelector('span')?.textContent)).toEqual([
+      'OTs activas', 'En producción', 'Avance promedio', 'Producción completa', 'Con seguimiento', 'Sin fecha de inicio',
+    ])
+    expect(container.textContent).not.toContain('Personal participante')
+    expect(container.textContent).not.toContain('OTs con atraso')
   })
 
-  it('derives donut percentages from real process hours and sorts real OT bars descending', async () => {
-    successfulFetch()
+  it('keeps current totals when the temporal period changes', async () => {
+    const fetchMock = successfulFetch()
+    const actor = userEvent.setup()
     renderDashboard()
-
-    expect(await screen.findByRole('img', { name: /Habilitado: 80[.,]0 horas-hombre, 63[.,]2 por ciento/ })).toBeTruthy()
-    expect(screen.getByRole('img', { name: /Soldadura: 40[.,]0 horas-hombre, 31[.,]6 por ciento/ })).toBeTruthy()
-    const bars = screen.getByRole('list', { name: 'Horas-hombre por OT' })
-    expect(Array.from(bars.querySelectorAll('.dashboard-bars__label strong')).map((node) => node.textContent)).toEqual(['OT-2401', 'OT-2402'])
-    expect(within(bars).getByRole('meter', { name: /OT-2401: 88[.,]5 horas-hombre/ })).toBeTruthy()
-  })
-
-  it('shows the real empty state instead of fake chart marks', async () => {
-    successfulFetch({
-      ...dashboardData,
-      kpis: { ...dashboardData.kpis, man_hours: '0.000', participating_workers: 0 },
-      charts: { man_hours_by_process: [], man_hours_by_order: [] },
-    })
-    renderDashboard()
-
-    expect((await screen.findAllByRole('heading', { name: 'Sin tareo registrado para este período' }))).toHaveLength(2)
-    expect(screen.queryByRole('meter')).toBeNull()
-    expect(document.querySelector('.dashboard-donut__segment')).toBeNull()
-  })
-
-  it('renders OT facts, keeps unknown distinct from zero, links to React workspaces, and uses backend alerts only', async () => {
-    successfulFetch()
-    const { container } = renderDashboard()
-
-    const orderLink = await screen.findByRole('link', { name: 'OT-2401' })
-    expect(orderLink.getAttribute('href')).toBe('/orders/41')
-    const firstRow = orderLink.closest('tr') as HTMLTableRowElement
-    expect(firstRow.textContent).toContain('Minera Sur')
-    expect(firstRow.textContent).toContain('Estructura nave principal')
-    expect(firstRow.textContent).toContain('12')
-    expect(firstRow.textContent).toMatch(/88[.,]5/)
-    expect(firstRow.textContent).toMatch(/1[.,]234[.,]5/)
-    expect(firstRow.textContent).toContain('Con atraso')
-
-    const secondRow = (await screen.findByRole('link', { name: 'OT-2402' })).closest('tr') as HTMLTableRowElement
-    expect(secondRow.textContent).toContain('Sin datos')
-    expect(secondRow.textContent).toContain('En curso')
-    expect(secondRow.textContent).toMatch(/0[.,]0 HH/)
-    expect(screen.getByText('Superó el término programado.')).toBeTruthy()
-    expect(container.textContent).not.toContain('Abastecimiento')
-    expect(container.textContent).not.toMatch(/OEE|Eficiencia|Productividad/)
-  })
-})
-
-describe('DashboardPage confidential and unavailable data', () => {
-  const confidentialData: DashboardData = {
-    ...dashboardData,
-    confidential: {
-      labor_cost_total: '7350.50',
-      labor_cost_by_order: [{ ot_id: 41, ot: 'OT-2401', labor_cost: '5200.25' }],
-    },
-  }
-
-  it('renders confidential labor cost only when the exact capability and field are both present', async () => {
-    successfulFetch(confidentialData)
-    renderDashboard({ user: { ...dashboardUser, roles: ['gerencia'], permissions: ['ot.view', 'production.labor_cost.view'] } })
-
-    expect(await screen.findByRole('heading', { name: /Costo de mano de obra/ })).toBeTruthy()
-    expect(screen.getByText(/7[.,]350[.,]50/)).toBeTruthy()
-    expect(screen.getByText(/5[.,]200[.,]25/)).toBeTruthy()
-  })
-
-  it('does not infer confidential access from the administrator role', async () => {
-    successfulFetch(confidentialData)
-    renderDashboard()
-
     await screen.findByRole('heading', { name: 'Dashboard' })
-    expect(screen.queryByRole('heading', { name: /Costo de mano de obra/ })).toBeNull()
-    expect(screen.queryByText(/7[.,]350[.,]50/)).toBeNull()
+    await actor.selectOptions(screen.getByRole('combobox', { name: 'Período de actividad' }), '7d')
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/v1/dashboard?from=2026-08-31&to=2026-09-06', expect.objectContaining({ signal: expect.any(AbortSignal) })))
+    expect(screen.getByText('OTs activas').closest('.dashboard-kpi')?.textContent).toContain('2')
   })
 
-  it('keeps available sections working and never presents unavailable schema data as zero', async () => {
-    successfulFetch({
-      ...dashboardData,
-      kpis: { orders_in_fabrication: 0, man_hours: '0.000', participating_workers: 0, delayed_orders: 0 },
-      charts: { man_hours_by_process: [], man_hours_by_order: [] },
-      orders: [],
-      data_quality: {
-        tareo_available: false,
-        production_metadata_available: false,
-        required_revision: '20260905_0027',
-        orders_without_fabrication_dates: 0,
-        orders_without_production_end: 0,
-        notes: ['Datos de tareo no disponibles en esta base. Se requiere la revisión 20260905_0027.'],
-      },
+  it('filters the complete surface by scope, client and site', async () => {
+    successfulFetch()
+    const actor = userEvent.setup()
+    renderDashboard()
+    await screen.findByRole('heading', { name: 'Dashboard' })
+    expect(screen.getByText('OTs en vista').parentElement?.textContent).toContain('2')
+    await actor.selectOptions(screen.getByRole('combobox', { name: 'Estado de OT' }), 'completed')
+    expect(screen.getByText('OTs en vista').parentElement?.textContent).toContain('1')
+    expect(screen.getByRole('link', { name: 'OT-2399' })).toBeTruthy()
+    await actor.selectOptions(screen.getByRole('combobox', { name: 'Estado de OT' }), 'all')
+    await actor.selectOptions(screen.getByRole('combobox', { name: 'Cliente' }), 'Andes Steel')
+    await actor.selectOptions(screen.getByRole('combobox', { name: 'Site' }), 'Site Sur')
+    const summary = screen.getByRole('heading', { name: 'Resumen de OTs' }).closest('section') as HTMLElement
+    expect(within(summary).getByRole('link', { name: 'OT-2402' })).toBeTruthy()
+    expect(within(summary).queryByRole('link', { name: 'OT-2401' })).toBeNull()
+  })
+
+  it('keeps KPIs first in focus order and follows with direct production workspace access', async () => {
+    successfulFetch()
+    const { container } = renderDashboard()
+    const heading = await screen.findByRole('heading', { name: 'OTs en producción ahora' })
+    const section = heading.closest('section') as HTMLElement
+    expect(within(section).getByRole('link', { name: /Abrir OT-2401, 42[.,]5 por ciento/ }).getAttribute('href')).toBe('/orders/41')
+    expect(within(section).getByText('Armado')).toBeTruthy()
+    expect(within(section).getByText('4 fotos · 2 documentos')).toBeTruthy()
+    const kpis = container.querySelector('.dashboard-kpi-grid') as HTMLElement
+    expect(kpis.compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('renders real process states and links attention bars to the OT workspace', async () => {
+    successfulFetch()
+    renderDashboard()
+    expect(await screen.findByRole('button', { name: /Habilitado · No iniciado: 1 OTs/ })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /Habilitado · Completado: 1 OTs/ })).toBeTruthy()
+    const attention = screen.getByRole('list', { name: 'OTs con menor avance' })
+    expect(within(attention).getByRole('link', { name: /Abrir OT-2402/ }).getAttribute('href')).toBe('/orders/42')
+  })
+
+  it('uses chart segments as accessible local filters for the operational summary', async () => {
+    successfulFetch()
+    const actor = userEvent.setup()
+    renderDashboard()
+    await actor.click(await screen.findByRole('button', { name: /Habilitado · No iniciado: 1 OTs/ }))
+    expect(screen.getByText('Exploración')).toBeTruthy()
+    expect(screen.getByText('1 de 2 OTs')).toBeTruthy()
+    const summary = screen.getByRole('heading', { name: 'Resumen de OTs' }).closest('section') as HTMLElement
+    expect(within(summary).getByRole('link', { name: 'OT-2402' })).toBeTruthy()
+    expect(within(summary).queryByRole('link', { name: 'OT-2401' })).toBeNull()
+    await actor.click(screen.getByRole('button', { name: 'Limpiar selección' }))
+    expect(within(summary).getByRole('link', { name: 'OT-2401' })).toBeTruthy()
+  })
+
+  it('distinguishes production complete from OT closed and exposes pending close as an exploration axis', async () => {
+    const pending = currentOrder({
+      ot_id: 44,
+      ot: 'OT-2404',
+      production_completed: true,
+      closed: false,
+      progress: 100,
+      production_end: '2026-09-05',
+      production_completed_at: '2026-09-05T17:30:00Z',
+      production_completion_source: 'lifecycle_event',
+      current_stage: 'Producción completa',
     })
-    const { container } = renderDashboard()
-
-    expect(await screen.findByText('Actualización de base de datos requerida')).toBeTruthy()
-    expect(screen.getAllByRole('heading', { name: 'Datos de tareo no disponibles' })).toHaveLength(2)
-    expect(screen.getByRole('heading', { name: 'Datos de fabricación no disponibles' })).toBeTruthy()
-    for (const card of Array.from(container.querySelectorAll('.dashboard-kpi'))) {
-      expect(within(card as HTMLElement).getByText('—')).toBeTruthy()
-    }
-    expect(screen.getByText('Superó el término programado.')).toBeTruthy()
+    successfulFetch(withOrders([...orders, pending]))
+    const actor = userEvent.setup()
+    renderDashboard()
+    await screen.findByRole('heading', { name: 'Dashboard' })
+    await actor.selectOptions(screen.getByRole('combobox', { name: 'Estado de OT' }), 'all')
+    const kpi = screen.getAllByText('Producción completa')[0].closest('.dashboard-kpi') as HTMLElement
+    expect(kpi.textContent).toContain('2')
+    expect(kpi.textContent).toContain('1 pendientes de cierre')
+    await actor.click(kpi)
+    expect(screen.getByRole('button', { name: 'Quitar filtro pendiente de cierre' })).toBeTruthy()
+    const summary = screen.getByRole('heading', { name: 'Resumen de OTs' }).closest('section') as HTMLElement
+    expect(within(summary).getByRole('link', { name: 'OT-2404' })).toBeTruthy()
+    expect(within(summary).queryByRole('link', { name: 'OT-2399' })).toBeNull()
   })
 
-  it.each([
-    [403, 'FORBIDDEN', 'No tiene acceso al dashboard.', 'Acceso denegado'],
-    [500, 'INTERNAL_ERROR', 'Fallo temporal del dashboard.', 'Servicio temporalmente no disponible'],
-  ])('presents an API %i as a failure, never as zero analytics', async (status, code, message, title) => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json({ error: { code, message } }, status)))
-    const { container } = renderDashboard()
+  it('combines process and progress exploration filters without mutating headline KPIs', async () => {
+    successfulFetch()
+    const actor = userEvent.setup()
+    renderDashboard()
+    const activeKpi = (await screen.findByText('OTs activas')).closest('.dashboard-kpi') as HTMLElement
+    expect(activeKpi.textContent).toContain('2')
+    await actor.click(screen.getByRole('button', { name: /Habilitado · No iniciado: 1 OTs/ }))
+    await actor.click(screen.getByRole('button', { name: /^Sin iniciar1$/ }))
+    expect(screen.getAllByRole('button', { name: /^Quitar filtro/ })).toHaveLength(2)
+    expect(screen.getByText('1 de 2 OTs')).toBeTruthy()
+    expect(activeKpi.textContent).toContain('2')
+  })
 
-    expect(await screen.findByRole('heading', { name: title })).toBeTruthy()
-    expect(screen.getByText(message)).toBeTruthy()
+  it('synchronizes a client chart selection with the visible global client filter', async () => {
+    successfulFetch()
+    const actor = userEvent.setup()
+    renderDashboard()
+    await actor.click(await screen.findByRole('button', { name: /Minera Sur · 1 OTs .*Aplicar filtro global de cliente/ }))
+    expect((screen.getByRole('combobox', { name: 'Cliente' }) as HTMLSelectElement).value).toBe('Minera Sur')
+    expect(screen.getByText('OTs en vista').parentElement?.textContent).toContain('1')
+  })
+
+  it('synchronizes the no-client chart row with a valid visible global option', async () => {
+    const noClient = currentOrder({ ot_id: 46, ot: 'OT-2406', client: null })
+    successfulFetch(withOrders([...orders, noClient]))
+    const actor = userEvent.setup()
+    renderDashboard()
+    await actor.click(await screen.findByRole('button', { name: /Sin cliente · 1 OTs .*Aplicar filtro global de cliente/ }))
+    const select = screen.getByRole('combobox', { name: 'Cliente' }) as HTMLSelectElement
+    expect(select.selectedOptions[0].textContent).toBe('Sin cliente')
+    const summary = screen.getByRole('heading', { name: 'Resumen de OTs' }).closest('section') as HTMLElement
+    expect(within(summary).getByRole('link', { name: 'OT-2406' })).toBeTruthy()
+    expect(within(summary).queryByRole('link', { name: 'OT-2401' })).toBeNull()
+  })
+
+  it('clears exploration filters when a global filter changes', async () => {
+    successfulFetch()
+    const actor = userEvent.setup()
+    renderDashboard()
+    await actor.click(await screen.findByRole('button', { name: /Habilitado · No iniciado: 1 OTs/ }))
+    expect(screen.getByRole('button', { name: /^Quitar filtro/ })).toBeTruthy()
+    await actor.selectOptions(screen.getByRole('combobox', { name: 'Cliente' }), 'Andes Steel')
+    expect(screen.queryByText('Exploración')).toBeNull()
+  })
+
+  it('shows recent completions only from a real completion timestamp inside the selected period', async () => {
+    const pending = currentOrder({
+      ot_id: 44,
+      ot: 'OT-2404',
+      production_completed: true,
+      closed: false,
+      progress: 100,
+      production_end: '2026-09-05',
+      production_completed_at: '2026-09-05T17:30:00Z',
+      production_completion_source: 'lifecycle_event',
+    })
+    const noTimestamp = currentOrder({ ot_id: 45, ot: 'OT-2405', production_completed: true, progress: 100 })
+    successfulFetch(withOrders([...orders, pending, noTimestamp]))
+    renderDashboard()
+    const recent = (await screen.findByRole('heading', { name: 'Completadas recientemente' })).closest('section') as HTMLElement
+    expect(within(recent).getByRole('link', { name: /Abrir OT-2404, producción completada/ })).toBeTruthy()
+    expect(within(recent).queryByText('OT-2405')).toBeNull()
+    expect(within(recent).getByText('Pendiente de cierre')).toBeTruthy()
+  })
+
+  it('uses an honest empty state when combined exploration yields no OTs', async () => {
+    const pending = currentOrder({
+      ot_id: 44,
+      ot: 'OT-2404',
+      production_completed: true,
+      closed: false,
+      progress: 100,
+      production_end: '2026-09-05',
+      production_completed_at: '2026-09-05T17:30:00Z',
+      production_completion_source: 'lifecycle_event',
+    })
+    successfulFetch(withOrders([...orders, pending]))
+    const actor = userEvent.setup()
+    renderDashboard()
+    await actor.click(await screen.findByRole('button', { name: /^Avance 1–49%1$/ }))
+    await actor.click(screen.getAllByText('Producción completa')[0].closest('.dashboard-kpi') as HTMLElement)
+    expect(screen.getByText('0 de 3 OTs')).toBeTruthy()
+    const processPanel = screen.getByRole('heading', { name: 'Estado por proceso' }).closest('section') as HTMLElement
+    expect(within(processPanel).getByText('Sin OTs en esta vista')).toBeTruthy()
+    expect(within(processPanel).queryByText('Sin ruta de fabricación')).toBeNull()
+  })
+
+  it('renders only persisted production activity from the API feed', async () => {
+    successfulFetch()
+    renderDashboard()
+    const activity = (await screen.findByRole('heading', { name: 'Actividad reciente' })).closest('section') as HTMLElement
+    expect(within(activity).getByRole('link', { name: 'OT-2401' })).toBeTruthy()
+    expect(within(activity).getByText('Inició Armado')).toBeTruthy()
+  })
+
+  it('supports keyboard activation and leaves zero-value donut ranges non-actionable', async () => {
+    successfulFetch()
+    const actor = userEvent.setup()
+    renderDashboard()
+    const segment = await screen.findByRole('button', { name: /Habilitado · No iniciado: 1 OTs/ })
+    segment.focus()
+    await actor.keyboard('{Enter}')
+    expect(segment.getAttribute('aria-pressed')).toBe('true')
+    expect((screen.getByRole('button', { name: /^Avance 50–99%0$/ }) as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.queryByRole('button', { name: /Avance 50–99% · 0 OTs/ })).toBeNull()
+  })
+
+  it('explains the honest tracking limitation instead of inventing photos by process', async () => {
+    successfulFetch()
+    renderDashboard()
+    expect(await screen.findByText(/todavía no guarda el proceso de cada archivo/)).toBeTruthy()
+    const tracking = screen.getByRole('heading', { name: 'Seguimiento' }).closest('section') as HTMLElement
+    expect(within(tracking).getByText('4')).toBeTruthy()
+    expect(within(tracking).getByText('2')).toBeTruthy()
+  })
+
+  it('keeps labor compact when Tareo is unavailable', async () => {
+    successfulFetch({ ...dashboardData, charts: { ...dashboardData.charts, man_hours_by_order_process: [] }, data_quality: { ...dashboardData.data_quality, tareo_available: false, notes: ['Tareo requiere una actualización de base.'] } })
+    renderDashboard()
+    expect(await screen.findByText('Sin HH validadas para el período.')).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Estado por proceso' })).toBeTruthy()
+  })
+
+  it('presents API failures as failures, never zero analytics', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json({ error: { code: 'INTERNAL_ERROR', message: 'Fallo temporal del dashboard.' } }, 500)))
+    const { container } = renderDashboard()
+    expect(await screen.findByRole('heading', { name: 'Servicio temporalmente no disponible' })).toBeTruthy()
     expect(container.querySelector('.dashboard-kpi')).toBeNull()
   })
 })

@@ -56,7 +56,10 @@
 | Variable | Required | Purpose | Secret? | Dev default | Production requirement |
 |---|---|---|---|---|---|
 | `RATELIMIT_STORAGE_URI` | No | Flask-Limiter backend | No | `memory://` | `memory://` is **only correct for a single running replica** — see [`CLOUD_READINESS_GAPS.md`](CLOUD_READINESS_GAPS.md). A shared store (Redis) is required before scaling past 1 replica; the `redis` package is already a backend dependency. |
-| `LOGIN_RATE_LIMIT` | No | Rate limit applied to `POST /api/v1/auth/login` | No | `5 per minute` | Keep or tighten |
+| `LOGIN_IP_RATE_LIMIT` | No | Per-IP limit applied to `POST /api/v1/auth/login` (`LOGIN_RATE_LIMIT` remains a compatibility alias) | No | `5 per minute` | Keep or tighten |
+| `LOGIN_USERNAME_RATE_LIMIT` | No | Per-normalized-username login limit | No | `10 per 15 minutes` | Requires shared storage when using multiple replicas |
+| `PASSWORD_RESET_IP_RATE_LIMIT` | No | Per-IP password-reset request limit | No | `5 per hour` | Requires shared storage when using multiple replicas |
+| `PASSWORD_RESET_USERNAME_RATE_LIMIT` | No | Per-normalized-username password-reset request limit | No | `3 per hour` | Requires shared storage when using multiple replicas |
 | `REPORT_RATE_LIMIT` | No | Rate limit applied to photo-report generation | No | `3 per minute` | Keep or tighten |
 
 ## Google Drive (photos/documents — optional feature)

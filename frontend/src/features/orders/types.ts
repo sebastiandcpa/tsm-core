@@ -151,9 +151,30 @@ export interface WorkspaceDocument {
 
 export interface WorkspaceEvent {
   id: number
+  ot_id?: number
+  usuario_id?: number | null
+  usuario_nombre?: string | null
+  tipo?: string | null
   mensaje: string
   fecha?: string
   fecha_creacion?: string
+}
+
+export interface OrderIncident {
+  id: number
+  order_id: number
+  lot_id: number | null
+  lot_name: string | null
+  component_id: number | null
+  component_code: string | null
+  process_name: string | null
+  type: string
+  severity: string
+  state: string
+  description: string
+  reporter: string
+  reported_at: string | null
+  resolution: string | null
 }
 
 export interface WorkspaceSectionError {

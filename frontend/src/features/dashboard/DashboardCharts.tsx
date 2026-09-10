@@ -1,100 +1,282 @@
-import { useId, useMemo } from 'react'
+import { useId, useMemo, useState, type CSSProperties, type KeyboardEvent } from 'react'
+import { Link } from 'react-router-dom'
 import { EmptyState } from '../../shared/ui/PageState'
 import { processIdentity } from '../../shared/ui/processIdentity'
-import type { DashboardOrderHours, DashboardProcessHours } from './api'
+import type {
+  DashboardCurrentOrder,
+  DashboardOrderProcessHours,
+  DashboardProcessState,
+  DashboardProcessStatus,
+} from './api'
 
+const integer = new Intl.NumberFormat('es-PE', { maximumFractionDigits: 0 })
 const decimal = new Intl.NumberFormat('es-PE', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 
-function hours(value: string | number | null | undefined) {
-  const parsed = Number(value)
-  return Number.isFinite(parsed) ? Math.max(parsed, 0) : 0
+const processStateLabels: Record<DashboardProcessState, string> = {
+  not_started: 'No iniciado',
+  in_progress: 'En proceso',
+  completed: 'Completado',
 }
 
-export function ManHoursDonut({ rows, unavailableMessage }: { rows: DashboardProcessHours[]; unavailableMessage?: string }) {
+export type ProgressRangeKey = 'not_started' | 'between_1_49' | 'between_50_99' | 'completed'
+
+export interface ProcessFocus {
+  processId: number
+  status: DashboardProcessState
+}
+
+function percentage(value: number) {
+  return Math.max(0, Math.min(Number.isFinite(value) ? value : 0, 100))
+}
+
+function variable(name: string, value: string | number): CSSProperties {
+  return { [name]: value } as CSSProperties
+}
+
+function activationKey(event: KeyboardEvent<SVGCircleElement>, action: () => void) {
+  if (event.key !== 'Enter' && event.key !== ' ') return
+  event.preventDefault()
+  action()
+}
+
+export function ProcessStatusBars({
+  rows,
+  populationSize,
+  focus,
+  onFocus,
+}: {
+  rows: DashboardProcessStatus[]
+  populationSize: number
+  focus: ProcessFocus | null
+  onFocus: (focus: ProcessFocus | null) => void
+}) {
+  const [hiddenStates, setHiddenStates] = useState<DashboardProcessState[]>([])
+  if (!rows.length) {
+    return populationSize === 0
+      ? <EmptyState title="Sin OTs en esta vista" message="Quita un filtro de exploración o cambia la selección global." />
+      : <EmptyState title="Sin ruta de fabricación" message="Las OTs de esta vista todavía no tienen procesos aplicables registrados." />
+  }
+
+  function toggleState(status: DashboardProcessState) {
+    setHiddenStates((current) => current.includes(status) ? current.filter((item) => item !== status) : [...current, status])
+  }
+
+  return <div className="dashboard-process-visual">
+    <div className="dashboard-process-legend" aria-label="Series de estado por proceso">
+      {(Object.keys(processStateLabels) as DashboardProcessState[]).map((status) => <button
+        type="button"
+        className={`is-${status.replace('_', '-')}`}
+        aria-pressed={!hiddenStates.includes(status)}
+        onClick={() => toggleState(status)}
+        key={status}
+      >{processStateLabels[status]}</button>)}
+    </div>
+    <div className="dashboard-process-stack" role="list" aria-label="Estado por proceso">
+      {rows.map((row) => {
+        const total = Math.max(row.total, 1)
+        return <div className="dashboard-process-stack__row" role="listitem" key={row.process_id}>
+          <div className="dashboard-process-stack__label"><strong title={row.name}>{row.name}</strong><span>{integer.format(row.total)} OTs</span></div>
+          <div className="dashboard-process-stack__track" aria-label={`Seleccionar estado de ${row.name}`}>
+            {(Object.keys(processStateLabels) as DashboardProcessState[]).map((status) => {
+              const count = row[status]
+              if (count <= 0) return null
+              const selected = focus?.processId === row.process_id && focus.status === status
+              const muted = Boolean(focus) && !selected
+              const hidden = hiddenStates.includes(status)
+              const label = `${row.name} · ${processStateLabels[status]}: ${count} OTs · ${decimal.format(count / total * 100)}% del proceso`
+              return <button
+                type="button"
+                className={`dashboard-chart-tooltip-control is-${status.replace('_', '-')} ${selected ? 'is-selected' : ''} ${muted ? 'is-muted' : ''} ${hidden ? 'is-series-hidden' : ''}`}
+                style={variable('--segment', `${count / total * 100}%`)}
+                data-tooltip={label}
+                aria-label={label}
+                aria-pressed={selected}
+                onClick={() => onFocus(selected ? null : { processId: row.process_id, status })}
+                key={status}
+              />
+            })}
+          </div>
+          <div className="dashboard-process-stack__counts" aria-hidden="true"><span>{row.not_started}</span><span>{row.in_progress}</span><span>{row.completed}</span></div>
+        </div>
+      })}
+    </div>
+  </div>
+}
+
+export function AverageProcessBars({ rows }: { rows: DashboardProcessStatus[] }) {
+  if (!rows.length) return <EmptyState title="Sin avance por proceso" message="No hay procesos aplicables en la selección actual." />
+  return <div className="dashboard-vertical-bars" role="list" aria-label="Avance promedio por proceso">
+    {rows.map((row) => {
+      const label = `${row.name} · ${decimal.format(row.average_progress)}% de avance promedio · ${row.total} OTs aplicables`
+      return <div className="dashboard-vertical-bar dashboard-chart-tooltip-control" role="listitem" tabIndex={0} data-tooltip={label} aria-label={label} key={row.process_id}>
+        <strong>{decimal.format(row.average_progress)}%</strong>
+        <div className="dashboard-vertical-bar__track">
+          <span role="meter" aria-label={`${row.name}: ${decimal.format(row.average_progress)} por ciento`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={row.average_progress} style={variable('--bar-value', `${percentage(row.average_progress)}%`)} />
+        </div>
+        <span title={row.name}>{row.code.toUpperCase()}</span>
+      </div>
+    })}
+  </div>
+}
+
+interface Distribution {
+  not_started: number
+  between_1_49: number
+  between_50_99: number
+  completed: number
+  total: number
+}
+
+const distributionLabels: Record<ProgressRangeKey, string> = {
+  not_started: 'Sin iniciar',
+  between_1_49: 'Avance 1–49%',
+  between_50_99: 'Avance 50–99%',
+  completed: 'Avance 100%',
+}
+
+export function ProgressDistributionDonut({
+  distribution,
+  focus,
+  onFocus,
+}: {
+  distribution: Distribution
+  focus: ProgressRangeKey | null
+  onFocus: (focus: ProgressRangeKey | null) => void
+}) {
   const titleId = useId()
   const descriptionId = useId()
-  const segments = useMemo(() => rows
-    .map((row) => ({ ...row, value: hours(row.man_hours), color: processIdentity(row.code, row.name).accent }))
-    .filter((row) => row.value > 0), [rows])
-  const total = segments.reduce((sum, row) => sum + row.value, 0)
+  const [hovered, setHovered] = useState<ProgressRangeKey | null>(null)
+  const total = distribution.total
+  const keys = Object.keys(distributionLabels) as ProgressRangeKey[]
+  const segments = useMemo(() => {
+    let offset = 0
+    return keys.map((key, index) => {
+      const value = distribution[key]
+      const share = total ? value / total * 100 : 0
+      const segment = { key, index, value, share, offset }
+      offset += share
+      return segment
+    })
+  }, [distribution, total])
+  if (!total) return <EmptyState title="Sin OTs en esta vista" message="Cambia los filtros para consultar otra población de órdenes." />
 
-  if (unavailableMessage) {
-    return <EmptyState title="Datos de tareo no disponibles" message={unavailableMessage} />
-  }
-  if (total <= 0) {
-    return <EmptyState title="Sin tareo registrado para este período" message="No hay horas-hombre validadas para distribuir por proceso." />
-  }
-
-  let accumulated = 0
-  return <div className="dashboard-donut-layout">
-    <div className="dashboard-donut">
-      <svg viewBox="0 0 220 220" role="img" aria-labelledby={`${titleId} ${descriptionId}`}>
-        <title id={titleId}>Horas-hombre por proceso</title>
-        <desc id={descriptionId}>{decimal.format(total)} horas-hombre distribuidas en {segments.length} procesos.</desc>
-        <circle className="dashboard-donut__track" cx="110" cy="110" r="72" pathLength="100" />
-        {segments.map((segment) => {
-          const percentage = segment.value / total * 100
-          const offset = -accumulated
-          accumulated += percentage
+  const activeTooltip = hovered || focus
+  return <div className="dashboard-distribution">
+    <div className="dashboard-distribution__chart">
+      <svg className="dashboard-distribution__donut" viewBox="0 0 42 42" role="group" aria-labelledby={`${titleId} ${descriptionId}`}>
+        <title id={titleId}>Distribución global de OTs por avance</title>
+        <desc id={descriptionId}>{segments.map((segment) => `${distributionLabels[segment.key]}: ${segment.value}`).join('. ')}</desc>
+        <circle className="dashboard-distribution__track" cx="21" cy="21" r="15.9155" />
+        {segments.filter((segment) => segment.value > 0).map((segment) => {
+          const selected = focus === segment.key
+          const muted = Boolean(hovered || focus) && hovered !== segment.key && !selected
+          const label = `${distributionLabels[segment.key]} · ${segment.value} OTs · ${decimal.format(segment.share)}% del conjunto`
+          const select = () => onFocus(selected ? null : segment.key)
           return <circle
-            className="dashboard-donut__segment"
-            key={`${segment.process_id}-${segment.code}`}
-            cx="110"
-            cy="110"
-            r="72"
+            className={`dashboard-distribution__segment range-${segment.index} ${selected ? 'is-selected' : ''} ${muted ? 'is-muted' : ''}`}
+            cx="21"
+            cy="21"
+            r="15.9155"
             pathLength="100"
-            stroke={segment.color}
-            strokeDasharray={`${percentage} ${100 - percentage}`}
-            strokeDashoffset={offset}
-            transform="rotate(-90 110 110)"
+            strokeDasharray={`${segment.share} ${100 - segment.share}`}
+            strokeDashoffset={-segment.offset}
+            role="button"
             tabIndex={0}
-            role="img"
-            aria-label={`${segment.name}: ${decimal.format(segment.value)} horas-hombre, ${decimal.format(percentage)} por ciento del total`}
-          ><title>{segment.name} · {decimal.format(segment.value)} HH · {decimal.format(percentage)}%</title></circle>
+            aria-label={`${label}. Seleccionar rango.`}
+            aria-pressed={selected}
+            onMouseEnter={() => setHovered(segment.key)}
+            onMouseLeave={() => setHovered(null)}
+            onFocus={() => setHovered(segment.key)}
+            onBlur={() => setHovered(null)}
+            onClick={select}
+            onKeyDown={(event) => activationKey(event, select)}
+            key={segment.key}
+          />
         })}
       </svg>
-      <div className="dashboard-donut__total" aria-hidden="true"><strong>{decimal.format(total)}</strong><span>HH totales</span></div>
+      <div className="dashboard-distribution__center" aria-hidden="true"><strong>{integer.format(total)}</strong><span>OTs</span></div>
+      {activeTooltip && <output className="dashboard-distribution__tooltip" aria-live="polite">
+        <strong>{distributionLabels[activeTooltip]}</strong>
+        <span>{distribution[activeTooltip]} OTs · {decimal.format(distribution[activeTooltip] / total * 100)}%</span>
+      </output>}
     </div>
-    <ul className="dashboard-donut-legend" aria-label="Detalle de horas-hombre por proceso">
-      {segments.map((segment) => {
-        const percentage = segment.value / total * 100
-        return <li key={`${segment.process_id}-${segment.code}`}>
-          <i style={{ background: segment.color }} aria-hidden="true" />
-          <span>{segment.name}</span>
-          <strong>{decimal.format(segment.value)} HH</strong>
-          <small>{decimal.format(percentage)}%</small>
-        </li>
-      })}
+    <ul className="dashboard-distribution__legend">
+      {segments.map((segment) => <li key={segment.key}><button
+        type="button"
+        className={focus === segment.key ? 'is-selected' : ''}
+        disabled={segment.value === 0}
+        aria-pressed={focus === segment.key}
+        onMouseEnter={() => setHovered(segment.key)}
+        onMouseLeave={() => setHovered(null)}
+        onFocus={() => setHovered(segment.key)}
+        onBlur={() => setHovered(null)}
+        onClick={() => onFocus(focus === segment.key ? null : segment.key)}
+      ><i className={`range-${segment.index}`} /><span>{distributionLabels[segment.key]}</span><strong>{segment.value}</strong></button></li>)}
     </ul>
   </div>
 }
 
-export function ManHoursByOrderBars({ rows, unavailableMessage }: { rows: DashboardOrderHours[]; unavailableMessage?: string }) {
-  const sorted = useMemo(() => rows
-    .map((row) => ({ ...row, value: hours(row.man_hours) }))
-    .filter((row) => row.value > 0)
-    .sort((left, right) => right.value - left.value || left.ot.localeCompare(right.ot))
-    .slice(0, 10), [rows])
-  const maximum = sorted[0]?.value || 0
-
-  if (unavailableMessage) {
-    return <EmptyState title="Datos de tareo no disponibles" message={unavailableMessage} />
-  }
-  if (sorted.length === 0) {
-    return <EmptyState title="Sin tareo registrado para este período" message="No hay horas-hombre validadas para comparar por OT." />
-  }
-
-  return <div className="dashboard-bars">
-    <span className="sr-only">Barras ordenadas de mayor a menor, mostrando como máximo diez órdenes.</span>
-    <ol aria-label="Horas-hombre por OT">
-      {sorted.map((row) => <li key={row.ot_id} data-hours={row.value}>
-        <div className="dashboard-bars__label"><strong>{row.ot}</strong><small>{row.client || 'Sin cliente'}</small></div>
-        <div className="dashboard-bars__track" role="meter" aria-label={`${row.ot}: ${decimal.format(row.value)} horas-hombre`} aria-valuemin={0} aria-valuemax={maximum} aria-valuenow={row.value} title={`${row.ot} · ${row.client || 'Sin cliente'} · ${decimal.format(row.value)} horas-hombre`}>
-          <i style={{ width: `${row.value / maximum * 100}%` }} />
-        </div>
-        <strong className="dashboard-bars__value">{decimal.format(row.value)} HH</strong>
+export function OrderProgressBars({ rows }: { rows: DashboardCurrentOrder[] }) {
+  const [expanded, setExpanded] = useState(false)
+  if (!rows.length) return <EmptyState title="Sin OTs para priorizar" message="No hay órdenes activas dentro de la selección actual." />
+  const visible = rows.slice(0, expanded ? 10 : 5)
+  return <div className="dashboard-ranked-wrap">
+    <ol className="dashboard-ranked-bars" aria-label="OTs con menor avance">
+      {visible.map((row) => <li key={row.ot_id}>
+        <Link to={`/orders/${row.ot_id}`} aria-label={`Abrir ${row.ot}, avance ${decimal.format(row.progress)} por ciento`}>
+          <span className="dashboard-ranked-bars__label"><strong>{row.ot}</strong><small>{row.client || 'Sin cliente'}</small></span>
+          <span className="dashboard-ranked-bars__track"><i style={variable('--bar-value', `${percentage(row.progress)}%`)} /></span>
+          <b>{decimal.format(row.progress)}%</b>
+        </Link>
       </li>)}
     </ol>
-    {rows.length > 10 && <p className="panel-note">Top 10 de {rows.length} OTs con tareo.</p>}
+    {rows.length > 5 && <button type="button" className="dashboard-inline-action" onClick={() => setExpanded((value) => !value)}>{expanded ? 'Ver menos' : rows.length > 10 ? 'Ver top 10' : 'Ver más'}</button>}
+    {expanded && rows.length > 10 && <p className="dashboard-limit-note">Mostrando las 10 OTs de menor avance de {rows.length}.</p>}
   </div>
+}
+
+export function ClientBars({ rows, total, onSelect }: { rows: Array<{ clientKey: string; client: string; orders: number }>; total: number; onSelect: (clientKey: string) => void }) {
+  const [expanded, setExpanded] = useState(false)
+  if (!rows.length) return <EmptyState title="Sin clientes en esta vista" message="No hay OTs que coincidan con los filtros." />
+  const max = Math.max(...rows.map((row) => row.orders), 1)
+  const visible = rows.slice(0, expanded ? 10 : 5)
+  return <div className="dashboard-client-wrap">
+    <ol className="dashboard-client-bars" aria-label="OTs por cliente">
+      {visible.map((row) => {
+        const share = total ? row.orders / total * 100 : 0
+        const label = `${row.client} · ${row.orders} OTs · ${decimal.format(share)}% del conjunto filtrado`
+        return <li key={row.clientKey}><button type="button" className="dashboard-client-bar dashboard-chart-tooltip-control" aria-label={`${label}. Aplicar filtro global de cliente`} data-tooltip={label} onClick={() => onSelect(row.clientKey)}>
+          <span title={row.client}>{row.client}</span>
+          <div><i role="meter" aria-label={`${row.client}: ${row.orders} OTs`} aria-valuemin={0} aria-valuemax={max} aria-valuenow={row.orders} style={variable('--bar-value', `${row.orders / max * 100}%`)} /></div>
+          <strong>{row.orders}</strong>
+        </button></li>
+      })}
+    </ol>
+    {rows.length > 5 && <button type="button" className="dashboard-inline-action" onClick={() => setExpanded((value) => !value)}>{expanded ? 'Ver menos' : rows.length > 10 ? 'Ver top 10' : 'Ver todos'}</button>}
+    {expanded && rows.length > 10 && <p className="dashboard-limit-note">Mostrando los 10 clientes con más OTs de {rows.length}.</p>}
+  </div>
+}
+
+export function LaborByOrderProcess({ rows, unavailableMessage }: { rows: DashboardOrderProcessHours[]; unavailableMessage?: string }) {
+  if (unavailableMessage) return <p className="dashboard-compact-empty">Sin HH validadas para el período.</p>
+  const normalized = rows.map((row) => ({
+    ...row,
+    processes: row.processes
+      .map((process) => ({ ...process, value: Math.max(Number(process.man_hours) || 0, 0) }))
+      .filter((process) => process.value > 0),
+  })).map((row) => ({ ...row, total: row.processes.reduce((sum, process) => sum + process.value, 0) }))
+    .filter((row) => row.total > 0)
+    .sort((a, b) => b.total - a.total)
+  if (!normalized.length) return <p className="dashboard-compact-empty">Sin HH validadas para el período.</p>
+  const max = Math.max(...normalized.map((row) => row.total), 1)
+  const visible = normalized.slice(0, 8)
+  return <div><div className="dashboard-labor-bars" role="list" aria-label="Horas-hombre por OT y proceso">
+    {visible.map((row) => <div className="dashboard-labor-bars__row" role="listitem" key={row.ot_id}>
+      <Link to={`/orders/${row.ot_id}`}>{row.ot}</Link>
+      <div className="dashboard-labor-bars__scale" style={variable('--order-total', `${row.total / max * 100}%`)}>
+        <div>{row.processes.map((process) => <i className="dashboard-chart-tooltip-control" tabIndex={0} aria-label={`${process.name}: ${decimal.format(process.value)} HH`} data-tooltip={`${process.name} · ${decimal.format(process.value)} HH`} key={process.code} style={{ width: `${process.value / row.total * 100}%`, background: processIdentity(process.code, process.name).accent }} />)}</div>
+      </div>
+      <strong>{decimal.format(row.total)} HH</strong>
+    </div>)}
+  </div>{normalized.length > 8 && <p className="dashboard-limit-note">Mostrando las 8 OTs con más HH de {normalized.length}.</p>}</div>
 }

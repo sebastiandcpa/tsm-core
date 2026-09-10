@@ -1,110 +1,216 @@
 # TSM Core — Dashboard Information Model
 
-> Status: CURRENT · Last verified against source: 2026-09-04
+> Status: CURRENT · Last verified against source: 2026-09-09
 > Primary source: `frontend/src/features/dashboard/DashboardPage.tsx`,
-> `frontend/src/features/dashboard/api.ts`, `backend/controllers/mes_controller.py`
->
-> Formulas are defined once in
-> [`KPI_AND_PROGRESS_DEFINITIONS.md`](KPI_AND_PROGRESS_DEFINITIONS.md) — this
-> document is about **composition and layout**, not formulas. Written because
-> Dashboard design is under active iteration and a future agent must not
-> re-derive or "improve" KPIs without reading this first.
+> `frontend/src/features/dashboard/api.ts`,
+> `backend/read_models/dashboard_read_model.py`
 
-## Design intent
+## Purpose
 
-The Dashboard is a **supervision surface**, not an analytics/marketing
-dashboard. Every element must help answer one of: what's happening now, what
-needs attention, which OTs can't advance, which are progressing, which are
-late, which are not production-ready. It deliberately does **not** use six
-identically-weighted KPI cards — hierarchy is asymmetric by design, driven by
-what the real data says is actually exceptional today.
+The Dashboard is a current-state production command surface. Its first blocks
+show compact KPIs and the active OTs whose production has actually started and
+has not been completed, followed by interactive analytics. It answers what
+is running now, how far it has advanced, where work is stopped, and which OTs
+need attention. Every displayed number traces to persisted OT, route,
+component/process, lifecycle, Tareo or tracking records.
 
-## Sections, top to bottom
+## Two time semantics
 
-### 1. Command strip (`.dashboard-command`)
+The endpoint returns both scopes in one response:
 
-Four cells, unequal width, not a uniform grid:
+- `current`: point-in-time OT, process, client, site and tracking facts. These
+  do not disappear when the period changes.
+- `period`, `kpis`, `charts`, `orders`: period-bound fabrication and Tareo
+  analytics retained for compatibility.
+- `temporal.recent_activity`: append-only production events inside the selected
+  inclusive date range.
 
-| Cell | Tone logic | Source |
-|---|---|---|
-| OT activas (dark, dominant) | Always neutral/dark — the scale-setting number | `summary.active_orders` |
-| Sin Packing List | `is-clear` if 0 blocked; `is-blocking` (amber) otherwise | Client-derived from `orders[]` |
-| Abastecimiento pendiente | `is-clear` if 0 pending; `is-blocking` otherwise | Client-derived from `supplies[]` |
-| Fuera de fecha | `is-clear` if 0; `is-danger` (red) otherwise | `summary.delayed_orders` |
+The default UI option is **Estado actual**. It keeps a bounded 14-day request
+range for labor, recent completions and recent activity; it never bounds
+current-state KPIs, current production, current-state charts or global filter
+options.
 
-Row-level warning color in the orders table is **conditional**: if every
-visible OT is blocked (100% lack a PL), no row gets painted — a
-universally-true condition carries no discriminating signal, so the command
-strip carries that fact once instead. Row tinting only fires for a genuine
-minority exception. This was a deliberate design decision, not an oversight
-— see the code comment in `DashboardPage.tsx` next to `blockedAll`.
+## Current-state population and filters
 
-### 2. Secondary meta-line (`.dashboard-meta-line`)
+`current.orders` contains the complete non-archived OT population. Each row
+carries its open/closed truth, production
+completion, physical progress, current stage, sites, tracking counts,
+period-bound HH and applicable process summaries.
 
-Smaller type, de-emphasized: avance físico, kg avanzado/pendiente, kg
-despachado, pendiente galvanizado. These are real numbers that are
-currently uninformative (mostly zero — see KPI doc §5) but will become
-meaningful once Packing Lists are imported; kept small rather than removed,
-because removing a metric that will matter later is worse than showing it
-quietly.
+The UI defaults to active OTs and can filter the whole current-state surface
+by:
 
-### 3. Producción por OT (main table, dominant surface)
+- all / active / in production / production completed;
+- client;
+- site.
 
-The primary, unrivaled data surface — occupies the majority of the viewport.
-Columns: OT (identity + PL-count badge), Cliente/Descripción, Avance físico
-(bar+%, or a calm "—" when there's nothing to measure because
-`packing_lists === 0`), Kg avanzado/total (or "—"), Estado. Capped at 12 rows
-server-side; a "N de M" note appears in the panel header when truncated.
+All six KPIs are recalculated from the global-filter population. Contextual
+charts, lists and the final table then receive the optional exploration axes
+described below. This keeps headline truth stable while a supervisor drills
+into a subset. The final table renders at most 100 rows and states that slice
+in its header; this presentation cap does not affect KPIs, charts or filters.
 
-### 4. Rail (secondary, non-dominant)
+## Global filters and exploration filters
 
-Three compact panels, in order:
+Global filters are the visible OT state, client and site selectors. They define
+the population used by the six KPIs and all downstream content. Selecting a
+client bar updates the visible client selector; there is no hidden client state.
+Changing a global filter clears the narrower exploration state.
 
-1. **Alertas** — real alerts from the backend (`operations.alerts[]`),
-   capped height with internal scroll so a bad day (many alerts) never
-   pushes the table below the fold.
-2. **Avance por proceso** — aggregated per-process progress (see KPI doc §3).
-   Shows an honest one-line empty state ("Ninguna OT activa tiene ruta de
-   fabricación cargada todavía") when every OT's `processes[]` is empty —
-   this is not a bug, it's what "no imported Packing Lists yet" looks like.
-3. **Abastecimiento por OT** — compact supply table, mirrors the same
-   OT-level supply rows behind the command strip's "Abastecimiento
-   pendiente" number.
+Exploration is a unified, composable object with three independent axes:
 
-**Deliberately removed:** a separate "Avance físico por OT" bar-chart panel
-that duplicated the main table's own progress column. Two panels showing the
-same per-OT number was flagged as redundant and merged into one.
+- one process plus its not-started / in-progress / completed state;
+- one OT progress range;
+- production completed but OT not closed (`pending_close`).
 
-## Every current KPI, with limitations (cross-reference table)
+Axes combine by intersection. Each active axis is rendered as a removable,
+keyboard-accessible chip, alongside the matching count and one `Limpiar
+selección` action. Contextual charts, attention lists, temporal lists and the
+summary table use global plus exploration filters; headline KPIs use global
+filters only.
 
-| KPI | Definition | Limitation |
-|---|---|---|
-| OT activas | KPI doc §2 | Uncapped count, but the table below it shows ≤12 rows |
-| Sin Packing List | KPI doc §2 | Computed only over the ≤12 visible rows, not all active OTs |
-| Abastecimiento pendiente (items + OT count) | KPI doc §2 | Same 12-row cap |
-| Fuera de fecha | KPI doc §2 | Simple date comparison, no calendar/grace period |
-| Avance físico | KPI doc §1, §2 | Reads 0% honestly when no OT has weight yet |
-| Kg avanzado / pendiente / despachado | KPI doc §2 | Same |
-| Pendiente galvanizado | KPI doc §2 | Same |
-| Avance por proceso (per stage) | KPI doc §3 | Derived from the same 12-row `processes[]` array — not a plant-wide aggregate if there are more than 12 active OTs |
+## Current production rail
 
-## What is NOT on the Dashboard, and why
+`OTs en producción ahora` follows the compact KPI strip. Its population is the
+selected OTs where `active = true`,
+`production_started = true` and `production_completed = false`. It renders at
+most six compact entries with OT, client, current stage, physical progress,
+tracking totals and the existing OT workspace route. If more than six match,
+the action applies the safe `En producción` filter so the full population is
+available in the final summary without expanding the rail indefinitely.
 
-- No chart/graph of any kind — the design system explicitly bans decorative
-  charts (`TSM_CORE_DESIGN_SYSTEM.md` §1: "Prohibido: ... gráficos
-  decorativos, métricas inventadas").
-- No cost/HH metrics — blocked on Tareo (not implemented).
-- No lifecycle-state breakdown (e.g. "3 en Preparación, 2 en Ejecución") —
-  the intended lifecycle isn't wired up (see
-  [`OT_LIFECYCLE.md`](OT_LIFECYCLE.md)); showing one would either use the
-  meaningless free-text `estado` or invent a state machine that doesn't run.
+## KPI strip
 
-## Extending this page safely
+| KPI | Definition |
+|---|---|
+| OTs activas | OTs open and not cancelled in the selected population |
+| Avance promedio | Arithmetic mean of the accepted physical-progress result per selected OT |
+| En producción | Selected OTs with at least one applicable process started and production not completed |
+| Producción completa | Explicit lifecycle completion, production end date, or accepted legacy finished state; this does not imply OT closure |
+| Con seguimiento | OTs with at least one published photo or linked document |
+| Sin fecha de inicio | Active OTs without `fecha_inicio_fabricacion` |
 
-Before adding a new metric: (1) confirm the value is already computed by an
-existing service/read model — do not add a new formula; if genuinely new,
-add it to `KPI_AND_PROGRESS_DEFINITIONS.md` first with its exact source; (2)
-confirm it degrades honestly to "—" or a real zero, never a fabricated
-placeholder, when the underlying data is empty; (3) decide its visual weight
-based on how exceptional/actionable it is today, not by defaulting to
-another equal-sized card.
+The previous headline cards for hours, participating workers and delayed OTs
+were removed. Labor remains available in a smaller period-bound section.
+When at least one completed-production OT remains open, the completion card
+shows the pending-close count and becomes an accessible exploration control.
+
+## Production complete versus closed
+
+These are separate facts. Production is complete when the explicit lifecycle
+state, persisted `fecha_fin_produccion`, or accepted legacy finished state says
+the fabrication work ended. An OT is closed only when its V5 lifecycle is
+`CERRADA` (or a compatible legacy closed state). A row can therefore be
+production-complete and still be active for administrative close-out. The
+`pending_close` KPI counts exactly `production_completed && !closed`.
+
+## Temporal intelligence
+
+**Completadas recientemente** shows at most five OTs from the contextual
+population whose real production-completion timestamp falls inside the
+selected period. Timestamp priority is the latest `BitacoraOT` lifecycle audit
+whose message starts with `PRODUCTION_COMPLETED:`; when that event is absent,
+the persisted `OTProduccionMeta.fecha_fin_produccion` date is used. Generic
+update timestamps, closure time, photos and Tareo are never substituted.
+
+**Actividad reciente** shows at most eight entries in the UI from the bounded
+API feed of append-only `EventoProduccion` facts. Supported event types are
+process start, pause, resume, progress, completion, production adjustment and
+reported issue. `MIGRATION_SNAPSHOT` is excluded because it is not operator
+activity. The endpoint retrieves up to 100 events in one joined query and
+returns an explicit `truncated` flag and note when more exist.
+
+No temporal trend chart is included. The persisted stream mixes distinct event
+types and the completion sources have different timestamp precision; forcing
+them into one trend would imply a single measure that the data does not have.
+
+## Charts and operational table
+
+1. **Estado por proceso** — compact 100% stacked horizontal bars with OT counts
+   for not started, in progress and completed. Series can be visually toggled;
+   selecting a real segment focuses the contextual lists and OT summary on the
+   matching process state.
+2. **Distribución global** — one compact interactive donut for 0%, 1–49%,
+   50–99% and 100% OT progress. Selecting a segment or its keyboard-accessible
+   legend focuses the contextual population. 100% progress never closes an OT
+   automatically.
+3. **Avance promedio por proceso** — low vertical bars computed from the real
+   per-OT process ratios. Hover and focus expose the full process name, average
+   and applicable-OT count.
+4. **OTs con menor avance** — five lowest-progress OTs initially, each linked
+   to its workspace; `Ver más` reveals up to ten on demand.
+5. **OTs por cliente** — horizontal top-five distribution with count and share
+   tooltips; selecting a row applies the visible global client filter and `Ver
+   todos` reveals up to ten on demand.
+6. **Seguimiento** — compact OT coverage, published photo/document totals and
+   one small progress track.
+7. **Mano de obra** — compact stacked HH by OT/process for the selected period;
+   an honest small empty state appears when validated Tareo is unavailable.
+8. **Resumen de OTs** — the actionable table with OT, client, progress, current
+   stage, tracking, period HH and status. It receives the optional local chart
+   focus without changing the six global KPIs or the source aggregates.
+
+Both interactive charts use the fully intersected global-plus-exploration
+population; when an intersection is empty they show the honest empty state and
+the visible chips remain available to remove an axis. Tooltips are available
+on pointer hover and keyboard focus. Interactive marks
+have explicit accessible names and selection state; non-actionable marks do not
+use a pointer cursor. A chart focus is always announced with the matching OT
+count and can be removed without resetting the global filters.
+
+## Density and first viewport
+
+The screen is a control surface, not a report. On a desktop first viewport the
+header, the global filters, the KPI strip, `OTs en producción ahora` and the
+start of the primary analysis are all reachable without scrolling:
+
+- KPI cards are ~98 px tall (~90 px under 640 px, ~103 px under 400 px when the
+  label wraps) and never grow into hero cards;
+- chart panel bodies are bounded at ~220–250 px;
+- `OTs en producción ahora` renders at most six ~82 px entries;
+- `Seguimiento` is a small coverage block, not a full-width photo card;
+- degraded sections collapse instead of reserving vertical space: with no
+  validated Tareo the labor panel shrinks to a single compact line.
+
+Layout steps at 1180 px (KPI columns), 1024 px (single-column analysis, the OT
+table scrolls inside its own container) and 640 px / 400 px. The page itself
+never scrolls horizontally at any of these widths.
+
+Colours, borders and states come from the shared token layer, so the whole
+surface follows the light/dark contract. The only dashboard-local values are
+the four `--dashboard-range-*` progress-scale steps declared on
+`.dashboard-page`; three of them alias existing tokens and the intermediate
+step is a neutral mid-tone chosen to stay legible on both the light and the
+dark surface.
+
+## Query and population integrity
+
+The current OT population is exhaustive and has no silent 500-row cap. Related
+lifecycle, production metadata, completion audits, tracking counts, physical
+progress and period labor are loaded in grouped queries rather than per-OT
+queries. The activity stream is intentionally bounded at 100 rows for one
+dashboard response and announces truncation explicitly. No schema migration or
+synthetic temporal record is required by this revision.
+
+## Process and tracking integrity
+
+Only normalized `avance_elemento_proceso` rows where `aplica = true` enter
+process counts and denominators. Manual-route “No aplica” rows are excluded.
+Quality release, surface preparation and dispatch remain outside this
+manufacturing summary. A custom physical process is shown only when it exists
+in the real process catalog and is present in an OT route.
+
+Published photos and documents are currently related to an OT, not to a
+production process. Therefore the Dashboard does not invent a “photos by
+process” split: it shows real OT-level totals and an explicit data-model note.
+When a process relation is persisted in the future, `current.tracking.by_process`
+is the extension point.
+
+## Empty and degraded states
+
+- Missing routes produce a composed “Sin ruta de fabricación” state.
+- Missing Tareo affects only the labor section, not current-state supervision.
+- Missing tracking displays zero real files, never sample marks.
+- API failures render an error state and never zero-valued analytics.
+- Pre-V5 schemas return a catalog-only current snapshot and explicitly report
+  unavailable production/Tareo capabilities.

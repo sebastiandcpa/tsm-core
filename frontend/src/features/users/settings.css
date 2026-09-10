@@ -11,6 +11,9 @@
 .settings-name { color: var(--tsm-fg-default); font-weight: 850; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .settings-roles { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
 .settings-edit { min-height: 28px; padding: 0 10px; font-size: 10.5px; }
+.settings-reset-table { min-width: 620px; }
+.settings-reset-table th:first-child { width: 34%; }
+.settings-reset-table th:last-child { width: 150px; }
 
 .settings-form-error { margin: 0; padding: 8px 10px; border: 1px solid var(--color-danger-border); border-radius: var(--tsm-radius-control); background: var(--color-danger-soft); color: var(--color-danger); font-size: 10.5px; font-weight: 750; }
 

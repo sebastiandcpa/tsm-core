@@ -76,8 +76,9 @@ store). `.env.container.example` already carries this exact caveat inline:
 *"Correcto solo mientras exista una unica replica del contenedor"* (correct
 only while a single container replica exists). With `memory://` and more
 than one replica, each replica enforces the rate limit independently — the
-effective limit becomes `limit × replica_count`, silently weakening both
-`LOGIN_RATE_LIMIT` and `REPORT_RATE_LIMIT`. **Do not set max replicas above
+effective limit becomes `limit × replica_count`, silently weakening
+`LOGIN_IP_RATE_LIMIT`, `LOGIN_USERNAME_RATE_LIMIT`, password-reset limits, and
+`REPORT_RATE_LIMIT`. **Do not set max replicas above
 1 until `RATELIMIT_STORAGE_URI` points at a shared store** (Redis — already
 a `backend/requirements.txt` dependency, not yet provisioned anywhere).
 Tracked as a P0-before-scaling item in [`CLOUD_READINESS_GAPS.md`](CLOUD_READINESS_GAPS.md).

@@ -3,8 +3,10 @@ import type {
   DriveCandidateList,
   DrivePickerMode,
   OrderListItem,
+  OrderIncident,
   OrderSummary,
   OrderWorkspace,
+  WorkspaceEvent,
   WorkspaceDocument,
   WorkspacePhoto,
 } from './types'
@@ -165,6 +167,22 @@ export function publishTrackingDocuments(
     `/api/seguimiento/${orderId}/documentos/${category}`,
     supportsV2 ? { file_ids: uniqueIds } : { file_id: uniqueIds[0] },
   )
+}
+
+export async function getOrderIncidents(orderId: number, signal?: AbortSignal) {
+  const response = await getJson<{ data: OrderIncident[] }>(
+    `/api/v1/orders/${orderId}/incidents`,
+    signal,
+  )
+  return response.data
+}
+
+export async function sendOrderMessage(orderId: number, message: string) {
+  const response = await postJson<{ success: boolean; mensaje: WorkspaceEvent }>(
+    '/api/mensajes/enviar',
+    { ot_id: orderId, mensaje: message },
+  )
+  return response.mensaje
 }
 
 export async function uploadAndPublishTrackingDocument(

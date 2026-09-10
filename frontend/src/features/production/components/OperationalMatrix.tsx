@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent } from 'react'
+import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { Icon } from '../../../shared/ui/Icon'
 import type { ProductionOrderComponent, ProductionOrderWorkspace } from '../types'
@@ -29,9 +29,24 @@ interface OperationalMatrixProps {
 
 interface OpenActionMenu {
   component: ProductionOrderComponent
+  trigger: HTMLButtonElement
+}
+
+interface ActionMenuPosition {
   left: number
   top: number
-  trigger: HTMLButtonElement
+  maxHeight: number
+  placement: 'top' | 'bottom'
+  originX: number
+}
+
+const ACTION_MENU_WIDTH = 224
+const ACTION_MENU_MAX_HEIGHT = 320
+const ACTION_MENU_GAP = 8
+const VIEWPORT_PADDING = 8
+
+function clamp(value: number, minimum: number, maximum: number) {
+  return Math.max(minimum, Math.min(value, maximum))
 }
 
 function progressState(progress: number | null): string {
@@ -71,7 +86,66 @@ export function OperationalMatrix({
   const [focusMode, setFocusMode] = useState(false)
   const [query, setQuery] = useState('')
   const [actionMenu, setActionMenu] = useState<OpenActionMenu | null>(null)
+  const [actionMenuPosition, setActionMenuPosition] = useState<ActionMenuPosition | null>(null)
   const actionMenuRef = useRef<HTMLDivElement>(null)
+  const actionMenuId = useId()
+
+  const positionActionMenu = useCallback(() => {
+    if (!actionMenu) return
+    if (!actionMenu.trigger.isConnected) {
+      setActionMenu(null)
+      setActionMenuPosition(null)
+      return
+    }
+
+    const triggerRect = actionMenu.trigger.getBoundingClientRect()
+    const menuRect = actionMenuRef.current?.getBoundingClientRect()
+    const viewportWidth = document.documentElement.clientWidth || window.innerWidth
+    const viewportHeight = document.documentElement.clientHeight || window.innerHeight
+    const width = Math.min(ACTION_MENU_WIDTH, viewportWidth - VIEWPORT_PADDING * 2)
+    const estimatedHeight = Math.min(
+      ACTION_MENU_MAX_HEIGHT,
+      actionMenu.component.processes.length * 46 + 48,
+    )
+    const desiredHeight = menuRect?.height ? Math.min(menuRect.height, ACTION_MENU_MAX_HEIGHT) : estimatedHeight
+    const availableBelow = Math.max(0, viewportHeight - VIEWPORT_PADDING - triggerRect.bottom - ACTION_MENU_GAP)
+    const availableAbove = Math.max(0, triggerRect.top - ACTION_MENU_GAP - VIEWPORT_PADDING)
+    const placement = availableBelow >= Math.min(desiredHeight, 160) || availableBelow >= availableAbove
+      ? 'bottom'
+      : 'top'
+    const availableHeight = placement === 'bottom' ? availableBelow : availableAbove
+    const maxHeight = Math.max(64, Math.min(ACTION_MENU_MAX_HEIGHT, availableHeight))
+    const renderedHeight = Math.min(desiredHeight, maxHeight)
+    const left = clamp(
+      triggerRect.right - width,
+      VIEWPORT_PADDING,
+      Math.max(VIEWPORT_PADDING, viewportWidth - width - VIEWPORT_PADDING),
+    )
+    const unclampedTop = placement === 'bottom'
+      ? triggerRect.bottom + ACTION_MENU_GAP
+      : triggerRect.top - ACTION_MENU_GAP - renderedHeight
+    const top = clamp(
+      unclampedTop,
+      VIEWPORT_PADDING,
+      Math.max(VIEWPORT_PADDING, viewportHeight - renderedHeight - VIEWPORT_PADDING),
+    )
+    const originX = clamp(
+      triggerRect.left + triggerRect.width / 2 - left,
+      12,
+      Math.max(12, width - 12),
+    )
+    const next: ActionMenuPosition = { left, top, maxHeight, placement, originX }
+    setActionMenuPosition((current) => (
+      current
+      && current.left === next.left
+      && current.top === next.top
+      && current.maxHeight === next.maxHeight
+      && current.placement === next.placement
+      && current.originX === next.originX
+        ? current
+        : next
+    ))
+  }, [actionMenu])
 
   useEffect(() => {
     if (!focusMode) return
@@ -84,29 +158,46 @@ export function OperationalMatrix({
 
   useEffect(() => {
     if (!actionMenu) return
-    const close = (event: Event) => {
+    const closeForOutsideClick = (event: MouseEvent) => {
       const target = event.target
       if (target instanceof Node && (actionMenuRef.current?.contains(target) || actionMenu.trigger.contains(target))) return
+      // Another row trigger owns replacement itself. Ignoring it here avoids a
+      // document-level click racing the new trigger's React handler.
+      if (target instanceof Element && target.closest('.matrix-row-action')) return
       setActionMenu(null)
+      setActionMenuPosition(null)
     }
-    const closeForScroll = () => setActionMenu(null)
     const closeForEscape = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return
       setActionMenu(null)
+      setActionMenuPosition(null)
       actionMenu.trigger.focus({ preventScroll: true })
     }
-    document.addEventListener('pointerdown', close)
+    let positionFrame: number | null = null
+    const schedulePosition = () => {
+      if (positionFrame !== null) return
+      positionFrame = window.requestAnimationFrame(() => {
+        positionFrame = null
+        positionActionMenu()
+      })
+    }
+    document.addEventListener('click', closeForOutsideClick)
     document.addEventListener('keydown', closeForEscape)
-    window.addEventListener('resize', closeForScroll)
-    window.addEventListener('scroll', closeForScroll, true)
+    window.addEventListener('resize', schedulePosition)
+    window.addEventListener('scroll', schedulePosition, true)
     actionMenuRef.current?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus({ preventScroll: true })
     return () => {
-      document.removeEventListener('pointerdown', close)
+      document.removeEventListener('click', closeForOutsideClick)
       document.removeEventListener('keydown', closeForEscape)
-      window.removeEventListener('resize', closeForScroll)
-      window.removeEventListener('scroll', closeForScroll, true)
+      window.removeEventListener('resize', schedulePosition)
+      window.removeEventListener('scroll', schedulePosition, true)
+      if (positionFrame !== null) window.cancelAnimationFrame(positionFrame)
     }
-  }, [actionMenu])
+  }, [actionMenu, positionActionMenu])
+
+  useLayoutEffect(() => {
+    if (actionMenu) positionActionMenu()
+  }, [actionMenu, positionActionMenu])
 
   const rows = useMemo(() => {
     const needle = query.trim().toLowerCase()
@@ -116,6 +207,13 @@ export function OperationalMatrix({
       || (component.description || '').toLowerCase().includes(needle)
     ))
   }, [components, query])
+
+  useEffect(() => {
+    if (actionMenu && !actionMenu.trigger.isConnected) {
+      setActionMenu(null)
+      setActionMenuPosition(null)
+    }
+  }, [actionMenu, rows])
 
   const cellsByComponent = useMemo(() => new Map(
     components.map((component) => [
@@ -153,22 +251,18 @@ export function OperationalMatrix({
   function openActionMenu(event: ReactMouseEvent<HTMLButtonElement>, component: ProductionOrderComponent) {
     if (actionMenu?.component.id === component.id) {
       setActionMenu(null)
+      setActionMenuPosition(null)
       return
     }
     const trigger = event.currentTarget
-    const rect = trigger.getBoundingClientRect()
-    const width = 224
-    const height = Math.min(component.processes.length, 8) * 46 + 48
-    const left = Math.max(8, Math.min(rect.right - width, window.innerWidth - width - 8))
-    const top = rect.bottom + height <= window.innerHeight - 8
-      ? rect.bottom + 4
-      : Math.max(8, rect.top - height - 4)
-    setActionMenu({ component, left, top, trigger })
+    setActionMenuPosition(null)
+    setActionMenu({ component, trigger })
   }
 
   function execute(target: ProductionExecutionTarget) {
     const returnFocus = actionMenu?.trigger
     setActionMenu(null)
+    setActionMenuPosition(null)
     setFocusMode(false)
     if (returnFocus) onExecute?.(target, returnFocus)
   }
@@ -329,6 +423,7 @@ export function OperationalMatrix({
                       aria-label={`Acciones del elemento ${component.code}`}
                       aria-haspopup="menu"
                       aria-expanded={actionMenu?.component.id === component.id}
+                      aria-controls={actionMenu?.component.id === component.id ? actionMenuId : undefined}
                       onClick={(event) => openActionMenu(event, component)}
                     >
                       <Icon name="more" />
@@ -345,10 +440,18 @@ export function OperationalMatrix({
       </div>
       {actionMenu && createPortal(<div
         ref={actionMenuRef}
+        id={actionMenuId}
         className="matrix-row-action-menu"
         role="menu"
         aria-label={`Acciones de ${actionMenu.component.code}`}
-        style={{ left: actionMenu.left, top: actionMenu.top }}
+        data-placement={actionMenuPosition?.placement}
+        style={{
+          left: actionMenuPosition?.left ?? VIEWPORT_PADDING,
+          top: actionMenuPosition?.top ?? VIEWPORT_PADDING,
+          maxHeight: actionMenuPosition?.maxHeight,
+          visibility: actionMenuPosition ? 'visible' : 'hidden',
+          '--matrix-menu-origin': `${actionMenuPosition?.originX ?? ACTION_MENU_WIDTH - 20}px ${actionMenuPosition?.placement === 'top' ? 'bottom' : 'top'}`,
+        } as CSSProperties}
         onKeyDown={navigateActionMenu}
       >
         <strong>{actionMenu.component.code}</strong>

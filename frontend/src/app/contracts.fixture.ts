@@ -269,7 +269,20 @@ export const DASHBOARD: DashboardData = {
   charts: {
     man_hours_by_process: [{ process_id: 0, code: 'hab', name: 'Habilitado', man_hours: '0.000' }],
     man_hours_by_order: [{ ot_id: 0, ot: 'OT-0000', client: null, man_hours: '0.000' }],
+    man_hours_by_order_process: [],
   },
+  current: {
+    kpis: { active_orders: 0, average_progress: 0, in_production: 0, production_completed: 0, pending_close: 0, with_tracking: 0, without_fabrication_start: 0 },
+    process_status: [],
+    progress_distribution: { not_started: 0, between_1_49: 0, between_50_99: 0, completed: 0, total: 0 },
+    lowest_progress: [],
+    clients: [],
+    tracking: { photos_total: 0, documents_total: 0, orders_with_tracking: 0, by_process: [], process_breakdown_available: false, process_breakdown_note: '' },
+    orders: [],
+    filters: { clients: [], sites: [] },
+    truncated: false,
+  },
+  temporal: { recent_activity: { available: false, events: [], truncated: false, note: null } },
   orders: [{
     ot_id: 0,
     ot: 'OT-0000',

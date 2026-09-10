@@ -69,3 +69,49 @@ def execution_detail(progress_id, before_event_id=None):
         } for i in incidents],
         'limits': {'assignments': 200, 'sessions': 200, 'incidents': 50, 'events': 50},
     }
+
+
+def order_incidents(order_id, limit=100):
+    """Return one OT's incidents with their existing production context.
+
+    The joins keep this read bounded to a single statement; nullable context is
+    preserved because production also permits OT-level incidents.
+    """
+    rows = db.session.query(
+        IncidenciaProduccion,
+        PackingList.id.label('lot_id'),
+        PackingList.nombre.label('lot_name'),
+        ComponenteOT.marca.label('component_code'),
+        ProcesoProduccionV5.nombre.label('process_name'),
+    ).outerjoin(
+        Progress, IncidenciaProduccion.avance_id == Progress.id,
+    ).outerjoin(
+        ComponenteOT,
+        IncidenciaProduccion.componente_id == ComponenteOT.id,
+    ).outerjoin(
+        PackingList, ComponenteOT.pl_id == PackingList.id,
+    ).outerjoin(
+        ProcesoProduccionV5, Progress.proceso_id == ProcesoProduccionV5.id,
+    ).filter(
+        IncidenciaProduccion.ot_id == order_id,
+    ).order_by(
+        IncidenciaProduccion.fecha_reporte.desc(),
+        IncidenciaProduccion.id.desc(),
+    ).limit(limit).all()
+
+    return [{
+        'id': incident.id,
+        'order_id': incident.ot_id,
+        'lot_id': lot_id,
+        'lot_name': lot_name,
+        'component_id': incident.componente_id,
+        'component_code': component_code,
+        'process_name': process_name,
+        'type': incident.tipo,
+        'severity': incident.severidad,
+        'state': incident.estado,
+        'description': incident.descripcion,
+        'reporter': incident.reportada_por_nombre,
+        'reported_at': _timestamp(incident.fecha_reporte),
+        'resolution': incident.resolucion,
+    } for incident, lot_id, lot_name, component_code, process_name in rows]
