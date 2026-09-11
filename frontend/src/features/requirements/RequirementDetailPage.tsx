@@ -202,30 +202,32 @@ export function RequirementDetailPage() {
           <h2 className="requirement-detail-toolbar__title">
             {isPurchase ? 'Productos' : 'Servicios'}
           </h2>
-          {/* Con muchas líneas conviene leer sólo el requerimiento y su lista:
-              el panel ocupa la pantalla sin cambiar nada de su contenido. */}
-          {requirement.detalles.length > 0 && (
-            <button
-              type="button"
-              className="button button--secondary requirement-detail-maximize"
-              aria-pressed={maximized}
-              onClick={() => setMaximized((value) => !value)}
-            >
-              <Icon name={maximized ? 'collapse' : 'expand'} />
-              {maximized ? ' Restaurar' : ' Maximizar'}
-            </button>
-          )}
-          {canStatus && requirement.total_detalles > 0 && (
-            <button
-              type="button"
-              className="button button--secondary"
-              disabled={alreadyComplete}
-              onClick={(event) => { setConfirmTrigger(event.currentTarget); setConfirmOpen(true) }}
-            >
-              <Icon name="check" />
-              {isPurchase ? ' Marcar todo como entregado' : ' Marcar todo como completado'}
-            </button>
-          )}
+          <div style={{ display: 'flex', gap: '12px' }}>
+            {canStatus && requirement.total_detalles > 0 && (
+              <button
+                type="button"
+                className="button button--secondary"
+                disabled={alreadyComplete}
+                onClick={(event) => { setConfirmTrigger(event.currentTarget); setConfirmOpen(true) }}
+              >
+                <Icon name="check" />
+                {isPurchase ? ' Marcar todo como entregado' : ' Marcar todo como completado'}
+              </button>
+            )}
+            {/* Con muchas líneas conviene leer sólo el requerimiento y su lista:
+                el panel ocupa la pantalla sin cambiar nada de su contenido. */}
+            {requirement.detalles.length > 0 && (
+              <button
+                type="button"
+                className="button button--secondary requirement-detail-maximize"
+                aria-pressed={maximized}
+                onClick={() => setMaximized((value) => !value)}
+              >
+                <Icon name={maximized ? 'collapse' : 'expand'} />
+                {maximized ? ' Restaurar' : ' Maximizar'}
+              </button>
+            )}
+          </div>
         </div>
 
         {requirement.detalles.length === 0 ? (

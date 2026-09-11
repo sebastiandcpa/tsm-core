@@ -315,8 +315,6 @@ def _render_header(ot: dict, logo_data_uri: str, product_name: str, organization
     else:
         logo_html = f'<strong>{_esc((product_name or DEFAULT_ORGANIZATION_NAME).upper())}</strong>'
 
-    generated_line = f'<div><strong>GENERADO:</strong> {_esc(generated_at)}</div>' if generated_at else ''
-
     return f'''
         <div class="header-box">
             <div class="header-logo">{logo_html}</div>
@@ -328,7 +326,6 @@ def _render_header(ot: dict, logo_data_uri: str, product_name: str, organization
                 <div><strong>CÓDIGO:</strong> {_esc(DOCUMENT_CODE)}</div>
                 <div><strong>VERSIÓN:</strong> {_esc(DOCUMENT_VERSION)}</div>
                 <div><strong>FECHA:</strong> {_esc(DOCUMENT_REVISION_DATE)}</div>
-                {generated_line}
             </div>
         </div>
 
@@ -397,18 +394,15 @@ def _render_process_block(index: int, proceso: dict) -> str:
 
 
 def _render_footer(organization_name: str, organization_website: str, organization_contact: str, product_name: str) -> str:
-    brand = _esc(organization_name or product_name or DEFAULT_ORGANIZATION_NAME)
-    website_url = _esc_http_url(organization_website, DEFAULT_ORGANIZATION_WEBSITE)
-    contact_line = f'{_esc(organization_contact)}<br>' if organization_contact else ''
-
     return f'''
         <div class="footer-spacer"></div>
         <div class="footer-wrapper">
             <table class="footer-table">
                 <tr>
-                    <td class="footer-brand">{brand}</td>
+                    <td class="footer-brand">TOP SOLUTION METAL S.A.C.</td>
                     <td class="footer-contact">
-                        {contact_line}Web: <a href="{website_url}">{website_url}</a>
+                        Planta: Urb. Fundo, Av. Chacra Cerro MZ c, Comas 15316<br>
+                        Web: www.topsolutionmetal.com | Email: roxana.cardenas@topsolutionmetal.com
                     </td>
                 </tr>
             </table>
