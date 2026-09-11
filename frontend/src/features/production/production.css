@@ -31,7 +31,7 @@
 
 .queue-processes { display: flex; align-items: flex-start; gap: 4px; flex-wrap: wrap; }
 .queue-processes__empty { color: var(--tsm-fg-subtle); font-size: 10px; font-weight: 700; }
-.queue-process { display: inline-flex; min-width: 32px; flex-direction: column; align-items: center; gap: 3px; color: var(--tsm-fg-subtle); font-size: 9px; font-weight: 850; letter-spacing: .04em; }
+.queue-process { display: inline-flex; min-width: 32px; flex-direction: column; align-items: center; gap: 3px; color: var(--tsm-fg-subtle); font-size: 10px; font-weight: 700; letter-spacing: .04em; }
 .queue-process i { display: block; width: 100%; height: 3px; overflow: hidden; background: var(--tsm-border); border-radius: 99px; }
 .queue-process b { display: block; height: 100%; background: var(--process-accent, var(--tsm-process-fallback)); border-radius: inherit; }
 
@@ -46,7 +46,7 @@
 .tracking-table .queue-col-weight { width: 116px; }
 .tracking-table .queue-col-date { width: 92px; }
 .tracking-table .queue-col-status { width: 104px; }
-.tracking-table-scroll { max-height: calc(100vh - 338px); }
+.tracking-table-scroll { max-height: max(320px, calc(100dvh - 338px)); }
 .tracking-panel-empty { padding: 12px 14px; }
 
 /* ===== TRACKING WORKSPACE ===== */
@@ -156,7 +156,7 @@
   height: 36px;
   padding: 0 16px;
   font-size: 13px;
-  font-weight: 650;
+  font-weight: 700;
   letter-spacing: -.01em;
   border-radius: var(--tsm-radius-control);
 }
@@ -171,22 +171,22 @@
 .tracking-process-summary article { padding: 8px 0; border-bottom: 1px solid var(--tsm-bg-hover); }
 .tracking-process-summary article:last-child { padding-bottom: 0; border-bottom: 0; }
 .tracking-process-summary article > div { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 5px; }
-.tracking-process-summary strong { color: var(--tsm-fg-default); font-size: 10.5px; font-weight: 850; }
-.tracking-process-summary span { color: var(--tsm-fg-brand); font-size: 10.5px; font-weight: 850; font-variant-numeric: tabular-nums; }
-.tracking-process-summary small { display: block; margin-top: 4px; color: var(--tsm-fg-subtle); font-size: 9.5px; font-weight: 650; }
+.tracking-process-summary strong { color: var(--tsm-fg-default); font-size: 10.5px; font-weight: 700; }
+.tracking-process-summary span { color: var(--tsm-fg-brand); font-size: 10.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.tracking-process-summary small { display: block; margin-top: 4px; color: var(--tsm-fg-subtle); font-size: 10.5px; font-weight: 700; }
 
 .tracking-alert-list article { display: flex; gap: 9px; padding: 9px 0; border-bottom: 1px solid var(--tsm-bg-hover); }
 .tracking-alert-list article:last-child { padding-bottom: 0; border-bottom: 0; }
 .tracking-alert-list article > i { width: 6px; height: 6px; flex-shrink: 0; margin-top: 4px; border-radius: 50%; background: var(--tsm-muted); }
 .tracking-alert-list article.is-high > i { background: var(--color-danger); }
 .tracking-alert-list article.is-medium > i { background: var(--color-warning); }
-.tracking-alert-list strong { display: block; margin-bottom: 2px; color: var(--tsm-fg-default); font-size: 10.5px; font-weight: 850; }
-.tracking-alert-list span { color: var(--tsm-muted); font-size: 9.5px; font-weight: 650; line-height: 1.4; }
+.tracking-alert-list strong { display: block; margin-bottom: 2px; color: var(--tsm-fg-default); font-size: 10.5px; font-weight: 700; }
+.tracking-alert-list span { color: var(--tsm-muted); font-size: 10.5px; font-weight: 700; line-height: 1.4; }
 
 .tracking-clear-state { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 20px 12px; text-align: center; }
 .tracking-clear-state svg { width: 20px; height: 20px; color: var(--tsm-border-strong); }
-.tracking-clear-state strong { color: var(--tsm-fg-default); font-size: 11px; font-weight: 850; }
-.tracking-clear-state span { color: var(--tsm-fg-subtle); font-size: 10px; font-weight: 650; }
+.tracking-clear-state strong { color: var(--tsm-fg-default); font-size: 11px; font-weight: 700; }
+.tracking-clear-state span { color: var(--tsm-fg-subtle); font-size: 10px; font-weight: 700; }
 
 /* ===== RESPONSIVE ===== */
 @media (max-width: 900px) {

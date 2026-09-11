@@ -25,6 +25,7 @@ import {
   type DashboardPeriodRange,
 } from './period'
 import './dashboard.css'
+import { orderPath } from '../orders/orderRef'
 
 const integer = new Intl.NumberFormat('es-PE', { maximumFractionDigits: 0 })
 const decimal = new Intl.NumberFormat('es-PE', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
@@ -162,7 +163,7 @@ function ProductionNow({ rows, onViewAll }: { rows: DashboardCurrentOrder[]; onV
     {visible.length === 0
       ? <div className="dashboard-now__empty"><strong>No hay OTs produciéndose ahora</strong><span>La selección actual no contiene procesos iniciados pendientes de completar.</span></div>
       : <div className="dashboard-now__grid">{visible.map((row) => <article className="dashboard-now-card" key={row.ot_id}>
-        <Link to={`/orders/${row.ot_id}`} aria-label={`Abrir ${row.ot}, ${decimal.format(row.progress)} por ciento, etapa ${row.current_stage}`}>
+        <Link to={orderPath(row.ot)} aria-label={`Abrir ${row.ot}, ${decimal.format(row.progress)} por ciento, etapa ${row.current_stage}`}>
           <span className="dashboard-now-card__top"><strong>{row.ot}</strong><small>En producción</small></span>
           <span className="dashboard-now-card__client">{row.client || 'Sin cliente'}</span>
           <span className="dashboard-now-card__stage"><b>{row.current_stage}</b><em>{decimal.format(row.progress)}%</em></span>
@@ -192,7 +193,7 @@ function RecentCompletions({ rows }: { rows: DashboardCurrentOrder[] }) {
   if (!rows.length) return <p className="dashboard-temporal-empty">No hay finalizaciones auditables en este período para la selección actual.</p>
   return <><ol className="dashboard-recent-list" aria-label="Completadas recientemente">
     {rows.slice(0, 5).map((row) => <li key={row.ot_id}>
-      <Link to={`/orders/${row.ot_id}`} aria-label={`Abrir ${row.ot}, producción completada ${completionMoment(row.production_completed_at!)}`}>
+      <Link to={orderPath(row.ot)} aria-label={`Abrir ${row.ot}, producción completada ${completionMoment(row.production_completed_at!)}`}>
         <span><strong>{row.ot}</strong><small>{row.client || 'Sin cliente'}</small></span>
         <time dateTime={row.production_completed_at!}>{completionMoment(row.production_completed_at!)}</time>
         <b>{decimal.format(row.progress)}%</b>
@@ -210,7 +211,7 @@ function RecentActivity({ events, available, truncated, note }: { events: Recent
     {events.length ? <ol className="dashboard-activity-list" aria-label="Actividad reciente">
       {events.slice(0, 8).map((event) => <li key={event.id}>
         <time dateTime={event.occurred_at}>{completionMoment(event.occurred_at)}</time>
-        <Link to={`/orders/${event.ot_id}`}>{event.ot}</Link>
+        <Link to={orderPath(event.ot)}>{event.ot}</Link>
         <span>{event.message}</span>
       </li>)}
     </ol> : <p className="dashboard-temporal-empty">{truncated ? 'Ninguno de los 100 eventos más recientes coincide con la selección; podrían existir eventos anteriores en el período.' : 'No hay eventos de producción auditables en este período para la selección actual.'}</p>}
@@ -234,7 +235,7 @@ function ProductionSummaryTable({ rows, tareoAvailable }: { rows: DashboardCurre
         <th className="is-center" scope="col">Estado</th>
       </tr></thead>
       <tbody>{visible.map((row) => <tr key={row.ot_id}>
-        <th scope="row"><Link className="data-table__ref" to={`/orders/${row.ot_id}`}>{row.ot}</Link><small className="data-table__sub">{row.sites.join(', ') || 'Sin site'}</small></th>
+        <th scope="row"><Link className="data-table__ref" to={orderPath(row.ot)}>{row.ot}</Link><small className="data-table__sub">{row.sites.join(', ') || 'Sin site'}</small></th>
         <td className="is-truncate">{row.client || <span className="dashboard-unknown">Sin cliente</span>}<small className="data-table__sub">{row.description || 'Sin descripción'}</small></td>
         <td><div className="dashboard-table-progress"><span><i style={{ width: `${Math.max(0, Math.min(row.progress, 100))}%` }} /></span><strong>{decimal.format(row.progress)}%</strong></div></td>
         <td>{row.current_stage}</td>
@@ -414,16 +415,6 @@ export function DashboardPage() {
     </div>}
 
     {error && <ApiErrorNotice error={error} retry={() => setRefreshToken((token) => token + 1)} />}
-    {data.data_quality.notes.length > 0 && <details className="dashboard-data-notes"><summary><Icon name="info" /> Calidad de datos · {data.data_quality.notes.length}</summary><ul>{data.data_quality.notes.map((note) => <li key={note}>{note}</li>)}</ul></details>}
-
-    <div className="dashboard-filter-bar" aria-label="Filtros del dashboard">
-      <label><span>Estado OT</span><select aria-label="Estado de OT" value={scope} onChange={(event) => { setScope(event.target.value as OrderScope); clearExploration() }}><option value="all">Todas</option><option value="active">Activas</option><option value="production">En producción</option><option value="completed">Producción completada</option></select></label>
-      <label><span>Cliente</span><select aria-label="Cliente" value={client} onChange={(event) => { setClient(event.target.value); clearExploration() }}><option value="">Todos los clientes</option>{data.current.orders.some((order) => !order.client) && <option value={NO_CLIENT_FILTER}>Sin cliente</option>}{data.current.filters.clients.map((option) => <option key={option} value={option}>{option}</option>)}</select></label>
-      <label><span>Site</span><select aria-label="Site" value={site} onChange={(event) => { setSite(event.target.value); clearExploration() }}><option value="">Todos los sites</option>{data.current.filters.sites.map((option) => <option key={option} value={option}>{option}</option>)}</select></label>
-      <div className="dashboard-filter-result"><strong>{integer.format(filteredOrders.length)}</strong><span>OTs en vista</span></div>
-      <button type="button" className="button button--quiet" disabled={!filtersChanged && !explorationActive} onClick={resetFilters}>Restablecer</button>
-    </div>
-
     <div className="dashboard-kpi-grid" aria-label="Indicadores actuales">
       <DashboardKpi label="OTs activas" value={integer.format(view.kpis.active_orders)} helper="Abiertas y no canceladas" tone="is-anchor" />
       <DashboardKpi label="En producción" value={integer.format(view.kpis.in_production)} helper="Con algún proceso iniciado" tone="is-accent" />
@@ -438,6 +429,22 @@ export function DashboardPage() {
       />
       <DashboardKpi label="Con seguimiento" value={integer.format(view.kpis.with_tracking)} helper="Con fotos o documentos" />
       <DashboardKpi label="Sin fecha de inicio" value={integer.format(view.kpis.without_fabrication_start)} helper="Dato de fabricación pendiente" tone={view.kpis.without_fabrication_start > 0 ? 'is-warning' : ''} />
+    </div>
+    <div className="dashboard-filter-bar" aria-label="Filtros del dashboard">
+      <label><span>Estado OT</span><select aria-label="Estado de OT" value={scope} onChange={(event) => { setScope(event.target.value as OrderScope); clearExploration() }}><option value="all">Todas</option><option value="active">Activas</option><option value="production">En producción</option><option value="completed">Producción completada</option></select></label>
+      <label><span>Cliente</span><select aria-label="Cliente" value={client} onChange={(event) => { setClient(event.target.value); clearExploration() }}><option value="">Todos los clientes</option>{data.current.orders.some((order) => !order.client) && <option value={NO_CLIENT_FILTER}>Sin cliente</option>}{data.current.filters.clients.map((option) => <option key={option} value={option}>{option}</option>)}</select></label>
+      <label><span>Site</span><select aria-label="Site" value={site} onChange={(event) => { setSite(event.target.value); clearExploration() }}><option value="">Todos los sites</option>{data.current.filters.sites.map((option) => <option key={option} value={option}>{option}</option>)}</select></label>
+      <div className="dashboard-filter-result"><strong>{integer.format(filteredOrders.length)}</strong><span>OTs en vista</span></div>
+      <button type="button" className="button button--quiet" disabled={!filtersChanged && !explorationActive} onClick={resetFilters}>Restablecer</button>
+      {/* La calidad de datos ocupaba una franja propia a todo el ancho para una
+          sola línea de texto. Vive aquí, plegada, y se despliega como popover
+          para que abrirla no empuje los KPI hacia abajo. */}
+      {data.data_quality.notes.length > 0 && (
+        <details className="dashboard-data-notes">
+          <summary><Icon name="info" /> Calidad de datos · {data.data_quality.notes.length}</summary>
+          <ul>{data.data_quality.notes.map((note) => <li key={note}>{note}</li>)}</ul>
+        </details>
+      )}
     </div>
 
     <ProductionNow rows={productionNow} onViewAll={showProductionSummary} />
@@ -505,7 +512,7 @@ export function DashboardPage() {
 
     {confidential && <section className="workspace-panel dashboard-panel dashboard-confidential" aria-labelledby="labor-cost-title">
       <header className="panel-header"><div><h2 id="labor-cost-title"><Icon name="access" /> Costo de mano de obra</h2><small>Información confidencial · período seleccionado</small></div></header>
-      {confidential.available === false || confidential.labor_cost_total === null ? <p className="dashboard-compact-empty">Los costos de mano de obra no están disponibles en esta base.</p> : <><div className="dashboard-confidential__body"><dl><div><dt>Total de la selección</dt><dd>{compactMoney.format(contextualCostTotal)}</dd></div></dl>{contextualCosts.length > 0 && <ol>{contextualCosts.slice(0, 8).map((row) => <li key={row.ot_id}><Link to={`/orders/${row.ot_id}`}>{row.ot}</Link><strong>{compactMoney.format(Number(row.labor_cost))}</strong></li>)}</ol>}</div>{contextualCosts.length > 8 && <p className="dashboard-limit-note">Mostrando 8 de {contextualCosts.length} OTs con costo en la selección.</p>}</>}
+      {confidential.available === false || confidential.labor_cost_total === null ? <p className="dashboard-compact-empty">Los costos de mano de obra no están disponibles en esta base.</p> : <><div className="dashboard-confidential__body"><dl><div><dt>Total de la selección</dt><dd>{compactMoney.format(contextualCostTotal)}</dd></div></dl>{contextualCosts.length > 0 && <ol>{contextualCosts.slice(0, 8).map((row) => <li key={row.ot_id}><Link to={orderPath(row.ot)}>{row.ot}</Link><strong>{compactMoney.format(Number(row.labor_cost))}</strong></li>)}</ol>}</div>{contextualCosts.length > 8 && <p className="dashboard-limit-note">Mostrando 8 de {contextualCosts.length} OTs con costo en la selección.</p>}</>}
     </section>}
   </section>
 }

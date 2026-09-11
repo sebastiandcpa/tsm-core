@@ -8,6 +8,7 @@ import { StatusBadge } from '../../shared/ui/StatusBadge'
 import { PhotoReportDialog } from './components/PhotoReportDialog'
 import { useCan } from '../../shared/session'
 import './reports.css'
+import { productionOrderPath } from '../orders/orderRef'
 
 // Only the photographic report has a real generator today
 // (POST /api/v1/production/orders/<id>/photo-report + GET /reporte/api/fotos/<id>).
@@ -148,7 +149,7 @@ export function ReportsPage() {
                 {rows.map((order) => (
                   <tr key={order.id}>
                     <th scope="row" className="reports-col-ot">
-                      <Link className="data-table__ref" to={`/production/orders/${order.id}`} title={`Abrir OT ${order.number}`}>
+                      <Link className="data-table__ref" to={productionOrderPath(order.number)} title={`Abrir OT ${order.number}`}>
                         {order.number}
                       </Link>
                     </th>

@@ -1,0 +1,446 @@
+{
+  "mode": "dry-run",
+  "source": {
+    "target": "postgresql://ep-long-bonus-aq7zs0ex-pooler.c-8.us-east-1.aws.neon.tech/neondb sslmode=require",
+    "revision": "20260824_0014"
+  },
+  "target": {
+    "target": "postgresql://tsm-core-pg-2026.postgres.database.azure.com:5432/tsm_core sslmode=require",
+    "revision": "20260905_0027"
+  },
+  "plan": {
+    "order": [
+      "personal_produccion",
+      "usuarios",
+      "catalogo_ot",
+      "bitacora_ot",
+      "documentos_seguimiento",
+      "fotos_seguimiento",
+      "packing_lists",
+      "importaciones_packing_list",
+      "componentes_ot",
+      "avance_elemento_proceso",
+      "movimientos_almacen",
+      "asignaciones_personal_proceso"
+    ],
+    "skipped_missing_on_target": [],
+    "preserved": [
+      "alembic_version",
+      "permisos_sistema",
+      "procesos_produccion",
+      "rol_permisos",
+      "roles_sistema",
+      "ruta_procesos",
+      "rutas_produccion",
+      "system_installation",
+      "system_modules"
+    ],
+    "columns": {
+      "asignaciones_personal_proceso": {
+        "copy": [
+          "id",
+          "avance_id",
+          "personal_id",
+          "asignado_por_id",
+          "fecha_creacion",
+          "fecha_actualizacion"
+        ],
+        "source_only": [],
+        "target_only": [
+          "rol_trabajo",
+          "estado",
+          "vigente_desde",
+          "vigente_hasta"
+        ]
+      },
+      "avance_elemento_proceso": {
+        "copy": [
+          "id",
+          "componente_id",
+          "proceso_id",
+          "orden",
+          "aplica",
+          "cantidad_completada",
+          "fecha_inicio",
+          "fecha_fin",
+          "actualizado_por_id",
+          "fecha_actualizacion"
+        ],
+        "source_only": [],
+        "target_only": [
+          "ruta_version_proceso_id",
+          "estado"
+        ]
+      },
+      "bitacora_ot": {
+        "copy": [
+          "id",
+          "ot_id",
+          "usuario_id",
+          "usuario_nombre",
+          "mensaje",
+          "tipo",
+          "fecha_creacion"
+        ],
+        "source_only": [],
+        "target_only": []
+      },
+      "catalogo_ot": {
+        "copy": [
+          "item",
+          "ot",
+          "cliente",
+          "fecha_iniciado",
+          "descripcion",
+          "estado",
+          "fecha_termino",
+          "version",
+          "process_weights",
+          "active_processes",
+          "archivado",
+          "fecha_archivado",
+          "archivado_por_id",
+          "fecha_actualizacion"
+        ],
+        "source_only": [],
+        "target_only": []
+      },
+      "componentes_ot": {
+        "copy": [
+          "id",
+          "pl_id",
+          "marca",
+          "cantidad",
+          "descripcion",
+          "longitud",
+          "categoria",
+          "subcategoria",
+          "unidad",
+          "ubicacion",
+          "perfil",
+          "material",
+          "longitud_mm",
+          "area_unitaria_m2",
+          "area_total_m2",
+          "peso_unitario_kg",
+          "peso_total_kg",
+          "fila_origen",
+          "ruta_id",
+          "importacion_id",
+          "tipo",
+          "estado_suministro",
+          "operario",
+          "fecha_realizacion",
+          "hab_real",
+          "arm_real",
+          "sol_real",
+          "lim_real",
+          "lib_real",
+          "gal_real",
+          "are_real",
+          "pin_real",
+          "des_real",
+          "alerta",
+          "fecha_inicio_real",
+          "fecha_termino_real"
+        ],
+        "source_only": [],
+        "target_only": [
+          "revision_item_id",
+          "ruta_version_id"
+        ]
+      },
+      "documentos_seguimiento": {
+        "copy": [
+          "id",
+          "ot_id",
+          "categoria",
+          "drive_file_id",
+          "drive_folder_id",
+          "nombre",
+          "mime_type",
+          "tamano",
+          "carpeta_nombre",
+          "actualizado_por_id",
+          "fecha_actualizacion"
+        ],
+        "source_only": [],
+        "target_only": []
+      },
+      "fotos_seguimiento": {
+        "copy": [
+          "id",
+          "ot_id",
+          "drive_file_id",
+          "nombre",
+          "orden",
+          "actualizado_por_id",
+          "fecha_actualizacion"
+        ],
+        "source_only": [],
+        "target_only": []
+      },
+      "importaciones_packing_list": {
+        "copy": [
+          "id",
+          "pl_id",
+          "archivo",
+          "hoja",
+          "ot_detectada",
+          "cantidad_items",
+          "advertencias",
+          "creado_por_id",
+          "fecha_creacion"
+        ],
+        "source_only": [],
+        "target_only": [
+          "estado",
+          "site_detectado",
+          "checksum",
+          "payload_normalizado",
+          "motivo_rechazo",
+          "fecha_resolucion"
+        ]
+      },
+      "movimientos_almacen": {
+        "copy": [
+          "id",
+          "componente_id",
+          "packing_list_id",
+          "ot_id",
+          "codigo",
+          "descripcion",
+          "cantidad",
+          "unidad",
+          "estado_anterior",
+          "estado_nuevo",
+          "usuario_id",
+          "usuario_nombre",
+          "fecha_creacion"
+        ],
+        "source_only": [],
+        "target_only": []
+      },
+      "packing_lists": {
+        "copy": [
+          "id",
+          "ot_id",
+          "nombre",
+          "site",
+          "orden",
+          "version",
+          "archivado",
+          "fecha_archivado",
+          "fecha_inicio_real",
+          "fecha_termino_real",
+          "archivado_por_id",
+          "fecha_creacion",
+          "fecha_actualizacion"
+        ],
+        "source_only": [],
+        "target_only": [
+          "estado"
+        ]
+      },
+      "personal_produccion": {
+        "copy": [
+          "id",
+          "nombre",
+          "nombre_clave",
+          "activo",
+          "fecha_creacion",
+          "fecha_actualizacion"
+        ],
+        "source_only": [],
+        "target_only": [
+          "puesto_principal_id",
+          "jornal_actual",
+          "horas_base_jornal"
+        ]
+      },
+      "usuarios": {
+        "copy": [
+          "id",
+          "username",
+          "password_hash",
+          "rol",
+          "activo",
+          "nombre"
+        ],
+        "source_only": [],
+        "target_only": []
+      }
+    }
+  },
+  "rbac": {
+    "mapped": 10,
+    "unmapped_source_roles": [],
+    "source_roles": [
+      "administracion",
+      "administrador_sistema",
+      "almacen",
+      "calidad",
+      "comercial",
+      "gerencia",
+      "logistica",
+      "planeamiento",
+      "produccion_oficina",
+      "produccion_planta"
+    ],
+    "target_roles": [
+      "administracion",
+      "administrador_sistema",
+      "almacen",
+      "calidad",
+      "comercial",
+      "gerencia",
+      "logistica",
+      "planeamiento",
+      "produccion_oficina",
+      "produccion_planta"
+    ]
+  },
+  "lookups": {
+    "procesos_produccion": {
+      "mapped": 9,
+      "missing": []
+    },
+    "rutas_produccion": {
+      "mapped": 2,
+      "missing": []
+    }
+  },
+  "source_counts": {
+    "asignaciones_personal_proceso": 0,
+    "avance_elemento_proceso": 5850,
+    "bitacora_ot": 110,
+    "catalogo_ot": 204,
+    "componentes_ot": 694,
+    "documentos_seguimiento": 1,
+    "fotos_seguimiento": 2,
+    "importaciones_packing_list": 9,
+    "movimientos_almacen": 0,
+    "packing_lists": 4,
+    "personal_produccion": 1,
+    "usuarios": 4
+  },
+  "target_pre_counts": {
+    "asignaciones_personal_proceso": 0,
+    "avance_elemento_proceso": 5850,
+    "bitacora_ot": 110,
+    "catalogo_ot": 204,
+    "componentes_ot": 694,
+    "documentos_seguimiento": 1,
+    "fotos_seguimiento": 2,
+    "importaciones_packing_list": 9,
+    "movimientos_almacen": 0,
+    "packing_lists": 4,
+    "personal_produccion": 1,
+    "usuarios": 4
+  },
+  "legacy_sentinels_normalized": {},
+  "target_preexisting_operational": {
+    "avance_elemento_proceso": 5850,
+    "bitacora_ot": 110,
+    "catalogo_ot": 204,
+    "componentes_ot": 694,
+    "documentos_seguimiento": 1,
+    "fotos_seguimiento": 2,
+    "importaciones_packing_list": 9,
+    "packing_lists": 4,
+    "personal_produccion": 1,
+    "usuarios": 4
+  },
+  "collisions": {
+    "avance_elemento_proceso": [
+      10747,
+      10748,
+      10749,
+      10750,
+      10751,
+      10752,
+      10753,
+      10754,
+      10755,
+      10756
+    ],
+    "bitacora_ot": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10
+    ],
+    "catalogo_ot": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10
+    ],
+    "componentes_ot": [
+      1336,
+      1337,
+      1338,
+      1339,
+      1340,
+      1341,
+      1342,
+      1343,
+      1344,
+      1345
+    ],
+    "documentos_seguimiento": [
+      1
+    ],
+    "fotos_seguimiento": [
+      1,
+      2
+    ],
+    "importaciones_packing_list": [
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12
+    ],
+    "packing_lists": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "personal_produccion": [
+      1
+    ],
+    "usuarios": [
+      1,
+      2,
+      3,
+      4
+    ]
+  },
+  "frozen_before": {
+    "catalogo_ot": 14,
+    "usuarios": 6
+  },
+  "blocking": [
+    "el destino ya contiene filas operativas",
+    "existen colisiones de clave primaria"
+  ],
+  "result": "BLOCKED"
+}

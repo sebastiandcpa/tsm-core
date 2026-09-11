@@ -3,8 +3,10 @@ import { Link } from 'react-router-dom'
 import { getWarehouseOrders, type WarehouseOrder } from './api'
 import { ApiClientError } from '../../shared/api/client'
 import { Icon } from '../../shared/ui/Icon'
+import { useTablistKeys, tabStop } from '../../shared/ui/useTablistKeys'
 import { EmptyState, ErrorState, SkeletonTable } from '../../shared/ui/PageState'
 import { StatusBadge } from '../../shared/ui/StatusBadge'
+import { warehouseOrderPath } from '../orders/orderRef'
 
 // utils/warehouse_progress.warehouse_work_order_state — derived, never invented.
 const ORDER_STATES = ['Pendiente', 'En proceso', 'Con observaciones', 'Completado', 'Sin pernería'] as const
@@ -24,6 +26,7 @@ function progressTone(value: number) {
 export function WarehousePage() {
   const [orders, setOrders] = useState<WarehouseOrder[]>([])
   const [search, setSearch] = useState('')
+  const tablistKeys = useTablistKeys()
   const [state, setState] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -105,10 +108,11 @@ export function WarehousePage() {
 
       <section className="workspace-panel" aria-label="Abastecimiento por orden de trabajo">
         <div className="workspace-toolbar">
-          <div className="toolbar-tabs" role="tablist" aria-label="Filtro por estado de almacén">
+          <div className="toolbar-tabs" role="tablist" aria-label="Filtro por estado de almacén" onKeyDown={tablistKeys}>
             <button
               type="button"
               role="tab"
+              tabIndex={tabStop(!state)}
               aria-selected={!state}
               className={`toolbar-tab ${!state ? 'is-active' : ''}`}
               onClick={() => setState('')}
@@ -120,6 +124,7 @@ export function WarehousePage() {
                 key={value}
                 type="button"
                 role="tab"
+                tabIndex={tabStop(state === value)}
                 aria-selected={state === value}
                 className={`toolbar-tab ${state === value ? 'is-active' : ''}`}
                 onClick={() => setState(value)}
@@ -180,7 +185,7 @@ export function WarehousePage() {
                   return (
                     <tr key={order.ot_id}>
                       <th scope="row" className="col-ot">
-                        <Link to={`/warehouse/orders/${order.ot_id}`} className="ref-link">
+                        <Link to={warehouseOrderPath(order.ot)} className="ref-link">
                           {order.ot}
                         </Link>
                       </th>

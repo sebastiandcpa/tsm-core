@@ -7,6 +7,7 @@ import { StatusBadge } from '../../shared/ui/StatusBadge'
 import type { OrderListItem } from './types'
 import type { PageMeta } from '../../shared/types'
 import { useCan } from '../../shared/session'
+import { orderPath } from './orderRef'
 
 const PAGE_SIZE = 25
 
@@ -52,6 +53,8 @@ export function OrdersPage() {
   const [summary, setSummary] = useState<OrderCatalogSummary | null>(null)
   const [page, setPage] = useState(1)
   const [searchInput, setSearchInput] = useState('')
+  const [startFrom, setStartFrom] = useState('')
+  const [startTo, setStartTo] = useState('')
   const [search, setSearch] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<Error | null>(null)
@@ -62,7 +65,7 @@ export function OrdersPage() {
     const controller = new AbortController()
     setLoading(true)
     setError(null)
-    getOrders({ page, pageSize: PAGE_SIZE, search }, controller.signal)
+    getOrders({ page, pageSize: PAGE_SIZE, search, startFrom, startTo }, controller.signal)
       .then((response) => {
         setOrders(response.data)
         setMeta(response.meta)
@@ -76,7 +79,7 @@ export function OrdersPage() {
       })
       .finally(() => { if (!controller.signal.aborted) setLoading(false) })
     return () => controller.abort()
-  }, [page, search, reloadKey])
+  }, [page, search, startFrom, startTo, reloadKey])
 
   const recentOrders = useMemo(
     () => [...orders].sort((left, right) => right.id - left.id),
@@ -154,8 +157,43 @@ export function OrdersPage() {
                 </button>
               )}
             </label>
-            <button className="btn btn--primary" type="submit">Buscar</button>
+            <button className="button button--primary" type="submit">Buscar</button>
           </form>
+
+          {/* Rango sobre la fecha de inicio de la OT. En una sola línea, a la
+              misma altura que el buscador y el conmutador de vista: apilar la
+              etiqueta sobre el campo lo dejaba descolgado del resto. */}
+          <div className="orders-date-range" role="group" aria-label="Filtrar por fecha de inicio">
+            <label className="orders-date-range__field">
+              <span>Desde</span>
+              <input
+                type="date"
+                value={startFrom}
+                max={startTo || undefined}
+                onChange={(event) => { setStartFrom(event.target.value); setPage(1) }}
+              />
+            </label>
+            <label className="orders-date-range__field">
+              <span>Hasta</span>
+              <input
+                type="date"
+                value={startTo}
+                min={startFrom || undefined}
+                onChange={(event) => { setStartTo(event.target.value); setPage(1) }}
+              />
+            </label>
+            {(startFrom || startTo) && (
+              <button
+                type="button"
+                className="orders-date-range__clear"
+                onClick={() => { setStartFrom(''); setStartTo(''); setPage(1) }}
+                aria-label="Limpiar el filtro de fechas"
+                title="Limpiar fechas"
+              >
+                <Icon name="close" />
+              </button>
+            )}
+          </div>
 
           <div className="orders-view-toggle" role="group" aria-label="Cambiar vista">
             <button type="button" className={view === 'table' ? 'is-active' : ''} aria-pressed={view === 'table'} onClick={() => setView('table')}><Icon name="menu" /> Lista</button>
@@ -169,15 +207,19 @@ export function OrdersPage() {
 
         {!loading && !error && recentOrders.length === 0 && (
           <EmptyState
-            title="No hay órdenes para mostrar"
-            message={search ? 'Ninguna orden coincide con la búsqueda.' : 'No se encontraron órdenes registradas en el catálogo.'}
+            icon={search ? 'search' : 'orders'}
+            title={search ? 'Sin resultados' : 'No hay órdenes para mostrar'}
+            message={search ? `Ninguna orden coincide con “${search}”.` : 'No se encontraron órdenes registradas en el catálogo.'}
+            action={search
+              ? <button type="button" className="button button--secondary" onClick={clearSearch}>Limpiar búsqueda</button>
+              : undefined}
           />
         )}
 
         {!loading && !error && recentOrders.length > 0 && view === 'cards' && (
           <div className="orders-grid" aria-label="Órdenes ordenadas por antigüedad">
             {recentOrders.map((order) => (
-              <Link className="orders-card" to={`/orders/${order.id}`} key={order.id}>
+              <Link className="orders-card" to={orderPath(order.number)} key={order.id}>
                 <div className="orders-card__top">
                   <strong>{order.number}</strong>
                   <StatusBadge status={order.status} />
@@ -203,7 +245,7 @@ export function OrdersPage() {
               <thead><tr><th className="col-ot" scope="col">OT</th><th className="orders-col-client" scope="col">Cliente</th><th className="orders-col-desc" scope="col">Descripción</th><th className="col-date" scope="col">Inicio</th><th className="col-date" scope="col">Término</th><th className="col-progress" scope="col">Fabricación</th><th className="col-progress" scope="col">Abastecimiento</th><th className="col-status" scope="col">Estado</th></tr></thead>
               <tbody>{recentOrders.map((order) => (
                 <tr key={order.id}>
-                  <th scope="row" className="col-ot"><Link to={`/orders/${order.id}`} title={`Abrir OT ${order.number}`}>{order.number}<Icon name="chevron" /></Link></th>
+                  <th scope="row" className="col-ot"><Link to={orderPath(order.number)} title={`Abrir OT ${order.number}`}>{order.number}<Icon name="chevron" /></Link></th>
                   <td className="orders-col-client" title={order.client || undefined}>{order.client || '—'}</td>
                   <td className="orders-col-desc" title={order.description || undefined}>{order.description || '—'}</td>
                   <td className="col-date">{displayDate(order.dates.start)}</td>
@@ -221,8 +263,8 @@ export function OrdersPage() {
           <nav className="workspace-pagination" aria-label="Paginación de órdenes">
             <span>Página <strong>{meta.page}</strong> de <strong>{meta.total_pages}</strong> · {meta.total} órdenes</span>
             <div>
-              <button type="button" className="btn btn--default" disabled={page <= 1} onClick={() => setPage((value) => value - 1)}><Icon name="chevron" style={{ transform: 'rotate(180deg)' }} />Anterior</button>
-              <button type="button" className="btn btn--default" disabled={page >= meta.total_pages} onClick={() => setPage((value) => value + 1)}>Siguiente<Icon name="chevron" /></button>
+              <button type="button" className="button button--secondary" disabled={page <= 1} onClick={() => setPage((value) => value - 1)}><Icon name="chevron" style={{ transform: 'rotate(180deg)' }} />Anterior</button>
+              <button type="button" className="button button--secondary" disabled={page >= meta.total_pages} onClick={() => setPage((value) => value + 1)}>Siguiente<Icon name="chevron" /></button>
             </div>
           </nav>
         )}

@@ -2668,6 +2668,13 @@ def eliminar_mensaje(msg_id):
                     'Los eventos del historial no se eliminan desde Mensajes.'
                 ),
             }), 403
+        # Cada quien retira lo que escribió. `messages.write` autoriza a
+        # participar en la conversación, no a borrar la de otra persona.
+        if message.usuario_id != current_user.id:
+            return jsonify({
+                'success': False,
+                'error': 'Solo puedes eliminar los mensajes que escribiste.',
+            }), 403
 
         db.session.delete(message)
         db.session.commit()

@@ -251,6 +251,7 @@ from models.auth_security import AuthLoginState, AuthPasswordResetRequest, AuthS
 from models.catalogo_ot import CatalogoOT
 from models.produccion import PackingList, ComponenteOT, BitacoraOT, FotoSeguimiento
 from models.documento_seguimiento import DocumentoSeguimiento
+from models.requerimiento import Requerimiento, RequerimientoDetalle
 
 @login_manager.user_loader
 def load_user(user_id):
@@ -461,8 +462,12 @@ _SPA_ROUTE_PATTERN = re.compile(
     r'^('
     r'login'
     r'|dashboard'
-    r'|orders(?:/[^/]+)?'
+    # `orders/<id>/edit` es una ruta real del router; sin ella, recargar la
+    # pantalla de edicion devolvia 404.
+    r'|orders(?:/new|/[^/]+(?:/edit)?)?'
     r'|production(?:/tracking|/orders/[^/]+)?'
+    r'|production-personnel'
+    r'|requirements(?:/new|/[^/]+(?:/edit)?)?'
     r'|warehouse(?:/orders/[^/]+)?'
     r'|reports'
     r'|profile'

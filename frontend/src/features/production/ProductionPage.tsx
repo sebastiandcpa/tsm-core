@@ -99,7 +99,7 @@ export function ProductionPage() {
             <label className="toolbar-search">
               <span className="sr-only">Buscar en Seguimiento</span>
               <Icon name="search" />
-              <input value={searchInput} onChange={(event) => setSearchInput(event.target.value)} maxLength={100} placeholder="Buscar por OT, cliente o descripción" />
+              <input type="text" value={searchInput} onChange={(event) => setSearchInput(event.target.value)} maxLength={100} placeholder="Buscar por OT, cliente o descripción" />
               {searchInput && (
                 <button type="button" className="orders-search__clear" onClick={() => { setSearchInput(''); setSearch('') }} aria-label="Limpiar búsqueda" title="Limpiar búsqueda">
                   <Icon name="close" />

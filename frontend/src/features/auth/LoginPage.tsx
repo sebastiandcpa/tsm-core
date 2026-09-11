@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import logoLight from '../../assets/tsm-core-logo-light.png'
+import logoDark from '../../assets/tsm-core-logo-dark.png'
 import { ApiClientError } from '../../shared/api/client'
 import { Icon } from '../../shared/ui/Icon'
 import { changeRequiredPassword, loginUser, requestPasswordReset } from './api'
@@ -175,8 +177,11 @@ export function LoginPage({ onLoginSuccess, initialMode = 'login' }: LoginPagePr
   return <main className="login-page">
     <section className="login-brand" aria-label="TSM Core" aria-hidden={mode === 'reset'}>
       <div className="login-brand__identity">
-        <div className="login-brand__mark">
-          <img src="/static/images/tsm_core_logo.png" alt="TSM Core" />
+        {/* El nombre accesible vive en el contenedor, como en el appbar: las dos
+            variantes son el mismo logo y no deben anunciarse por separado. */}
+        <div className="login-brand__mark" role="img" aria-label="TSM Core">
+          <img src={logoLight} alt="" aria-hidden="true" className="login-brand__logo login-brand__logo--light" />
+          <img src={logoDark} alt="" aria-hidden="true" className="login-brand__logo login-brand__logo--dark" />
         </div>
         <div className="login-brand__copy">
           <p className="login-brand__category">Sistema MES</p>

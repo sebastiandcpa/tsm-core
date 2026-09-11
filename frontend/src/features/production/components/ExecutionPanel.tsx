@@ -247,7 +247,7 @@ export function ExecutionPanel({ progressId, heading, titleId, onChanged, onClos
             {assignmentOpen && data.capabilities.assign && <fieldset id="execution-assignment-form" className="execution-expandable" disabled={busy || terminal}>
               <legend>Asignar personal existente</legend>
               <div className="execution-form-grid is-assignment">
-                <label><span>Buscar persona</span><input value={personSearch} onChange={(event) => { setPersonSearch(event.target.value); setPersonId('') }} /></label>
+                <label><span>Buscar persona</span><input type="text" value={personSearch} onChange={(event) => { setPersonSearch(event.target.value); setPersonId('') }} /></label>
                 <label><span>Persona</span><select value={personId} onChange={(event) => setPersonId(event.target.value)}><option value="">Seleccionar</option>{people.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}</select></label>
                 <label><span>Responsabilidad</span><select value={role} onChange={(event) => setRole(event.target.value)}><option>RESPONSABLE</option><option>APOYO</option></select></label>
               </div>
@@ -311,7 +311,7 @@ export function ExecutionPanel({ progressId, heading, titleId, onChanged, onClos
               {incidentOpen && <fieldset id="execution-new-incident" className="execution-expandable" disabled={busy}>
                 <legend>Nueva incidencia</legend>
                 <div className="execution-form-grid">
-                  <label><span>Tipo</span><input maxLength={60} value={incidentType} onChange={(event) => setIncidentType(event.target.value)} /></label>
+                  <label><span>Tipo</span><input type="text" maxLength={60} value={incidentType} onChange={(event) => setIncidentType(event.target.value)} /></label>
                   <label><span>Severidad</span><select value={severity} onChange={(event) => setSeverity(event.target.value)}>{['BAJA', 'MEDIA', 'ALTA', 'CRITICA'].map((value) => <option key={value}>{value}</option>)}</select></label>
                   <label className="is-wide"><span>Descripción</span><textarea rows={3} maxLength={2000} value={incidentDescription} onChange={(event) => setIncidentDescription(event.target.value)} /></label>
                 </div>

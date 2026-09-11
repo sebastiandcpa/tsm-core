@@ -8,6 +8,7 @@ import type {
   DashboardProcessState,
   DashboardProcessStatus,
 } from './api'
+import { orderPath } from '../orders/orderRef'
 
 const integer = new Intl.NumberFormat('es-PE', { maximumFractionDigits: 0 })
 const decimal = new Intl.NumberFormat('es-PE', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
@@ -223,7 +224,7 @@ export function OrderProgressBars({ rows }: { rows: DashboardCurrentOrder[] }) {
   return <div className="dashboard-ranked-wrap">
     <ol className="dashboard-ranked-bars" aria-label="OTs con menor avance">
       {visible.map((row) => <li key={row.ot_id}>
-        <Link to={`/orders/${row.ot_id}`} aria-label={`Abrir ${row.ot}, avance ${decimal.format(row.progress)} por ciento`}>
+        <Link to={orderPath(row.ot)} aria-label={`Abrir ${row.ot}, avance ${decimal.format(row.progress)} por ciento`}>
           <span className="dashboard-ranked-bars__label"><strong>{row.ot}</strong><small>{row.client || 'Sin cliente'}</small></span>
           <span className="dashboard-ranked-bars__track"><i style={variable('--bar-value', `${percentage(row.progress)}%`)} /></span>
           <b>{decimal.format(row.progress)}%</b>
@@ -272,7 +273,7 @@ export function LaborByOrderProcess({ rows, unavailableMessage }: { rows: Dashbo
   const visible = normalized.slice(0, 8)
   return <div><div className="dashboard-labor-bars" role="list" aria-label="Horas-hombre por OT y proceso">
     {visible.map((row) => <div className="dashboard-labor-bars__row" role="listitem" key={row.ot_id}>
-      <Link to={`/orders/${row.ot_id}`}>{row.ot}</Link>
+      <Link to={orderPath(row.ot)}>{row.ot}</Link>
       <div className="dashboard-labor-bars__scale" style={variable('--order-total', `${row.total / max * 100}%`)}>
         <div>{row.processes.map((process) => <i className="dashboard-chart-tooltip-control" tabIndex={0} aria-label={`${process.name}: ${decimal.format(process.value)} HH`} data-tooltip={`${process.name} · ${decimal.format(process.value)} HH`} key={process.code} style={{ width: `${process.value / row.total * 100}%`, background: processIdentity(process.code, process.name).accent }} />)}</div>
       </div>

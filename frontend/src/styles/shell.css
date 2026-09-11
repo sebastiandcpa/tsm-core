@@ -1,3 +1,33 @@
+/* Enlace de salto. Sin él, cada cambio de ruta obliga a quien navega con
+   teclado a recorrer toda la barra de módulos antes de llegar al contenido.
+   Sólo se muestra cuando recibe el foco. */
+.skip-link {
+  position: fixed;
+  z-index: 100;
+  top: 8px;
+  left: 8px;
+  display: inline-flex;
+  min-height: 40px;
+  align-items: center;
+  padding: 0 14px;
+  border: 1px solid var(--tsm-border-strong);
+  border-radius: var(--tsm-radius-control);
+  background: var(--tsm-bg-surface);
+  color: var(--tsm-fg-brand);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  box-shadow: var(--tsm-shadow-popover);
+  transform: translateY(calc(-100% - 16px));
+  transition: transform 120ms ease-out;
+}
+
+.skip-link:focus-visible { outline: none; box-shadow: var(--focus-ring), var(--tsm-shadow-popover); transform: translateY(0); }
+
+/* El contenido es destino de foco programático al cambiar de ruta; no debe
+   dibujar anillo por ello. */
+.app-main:focus { outline: none; }
+
 .app-shell {
   display: flex;
   min-height: 100%;
@@ -49,11 +79,21 @@
   align-items: center;
   min-width: 0;
   flex: 0 0 auto;
-  padding: 0 16px;
+  padding: 0 18px 0 26px;
+  border-radius: var(--tsm-radius-control);
   color: var(--tsm-fg-default);
+  cursor: pointer;
+  text-decoration: none;
   white-space: nowrap;
   user-select: none;
+  transition: opacity 120ms ease-out;
 }
+
+/* Ahora es un destino, así que necesita responder al puntero y al teclado.
+   Se atenúa en vez de pintar un fondo: la marca no debe comportarse como una
+   pestaña más del menú. */
+.appbar__brand:hover { opacity: .72; }
+.appbar__brand:focus-visible { outline: 2px solid var(--tsm-border-focus); outline-offset: -2px; box-shadow: none; }
 
 .appbar__logo {
   display: none;
@@ -82,17 +122,17 @@ html:not([data-theme="dark"]) .appbar__logo--dark,
   display: none;
 }
 
+/* El riel ya no desplaza: son tres grupos que caben siempre. El desbordamiento
+   tiene que quedar visible o recortaría los desplegables, que se posicionan
+   respecto a este contenedor. */
 .appbar__menu {
   display: flex;
   min-width: 0;
   align-items: center;
   gap: 3px;
   padding: 0 12px;
-  overflow-x: auto;
-  scrollbar-width: none;
+  overflow: visible;
 }
-
-.appbar__menu::-webkit-scrollbar { display: none; }
 
 .appbar__item {
   display: inline-flex;
@@ -107,7 +147,7 @@ html:not([data-theme="dark"]) .appbar__logo--dark,
   cursor: pointer;
   font-family: var(--tsm-font-ui);
   font-size: 12.5px;
-  font-weight: 550;
+  font-weight: 600;
   letter-spacing: -.005em;
   line-height: 1;
   text-decoration: none;
@@ -131,8 +171,117 @@ html:not([data-theme="dark"]) .appbar__logo--dark,
   border-color: color-mix(in srgb, var(--tsm-brand-solid) 28%, var(--tsm-border));
   background: var(--tsm-navbar-active);
   color: var(--tsm-fg-brand);
-  font-weight: 650;
+  font-weight: 700;
 }
+
+/* ---------------------------------------------------------------------------
+   Menú agrupado: Operaciones / Recursos / Gestión.
+
+   El riel horizontal listaba los nueve módulos uno detrás de otro y se
+   desbordaba. Tres grupos que despliegan sus módulos permitidos ocupan un
+   tercio del ancho y dejan sitio para crecer.
+   ------------------------------------------------------------------------ */
+.nav-groups {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 4px;
+}
+
+.nav-group { position: relative; flex: 0 0 auto; }
+
+.nav-group__trigger { gap: 7px; padding-inline: 11px; }
+.nav-group__glyph { width: 17px; height: 17px; flex: 0 0 auto; color: var(--tsm-fg-brand); }
+.nav-group__chevron {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 auto;
+  opacity: .6;
+  transition: transform 140ms ease-out;
+}
+.nav-group__chevron.is-open { transform: rotate(180deg); }
+.nav-group.is-open > .nav-group__trigger {
+  border-color: color-mix(in srgb, var(--tsm-brand-solid) 28%, var(--tsm-border));
+  background: var(--tsm-navbar-active);
+  color: var(--tsm-fg-brand);
+}
+
+.nav-group__panel {
+  position: absolute;
+  z-index: 50;
+  top: calc(100% + 7px);
+  left: 0;
+  display: grid;
+  width: max-content;
+  min-width: 268px;
+  max-width: min(340px, calc(100vw - 32px));
+  gap: 2px;
+  padding: 10px;
+  border: 1px solid var(--tsm-border);
+  border-radius: 10px;
+  background: var(--tsm-bg-surface);
+  box-shadow: var(--tsm-shadow-popover);
+}
+
+/* `display: grid` en una clase gana al `[hidden] { display: none }` del
+   navegador, así que el panel se quedaba abierto siempre. */
+.nav-group__panel[hidden] { display: none; }
+
+.nav-group__title {
+  margin: 2px 8px 6px;
+  color: var(--tsm-fg-subtle);
+  font-size: var(--tsm-label-size);
+  font-weight: var(--tsm-label-weight);
+  letter-spacing: var(--tsm-label-tracking);
+  text-transform: uppercase;
+}
+
+.nav-module {
+  display: grid;
+  grid-template-columns: 34px 1fr;
+  align-items: start;
+  gap: 10px;
+  padding: 8px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: inherit;
+  text-decoration: none;
+  transition: background-color 120ms ease-out, border-color 120ms ease-out;
+}
+
+.nav-module:hover { border-color: var(--tsm-border); background: var(--tsm-bg-hover); }
+.nav-module:focus-visible { outline: 2px solid var(--tsm-border-focus); outline-offset: 1px; }
+.nav-module.is-active {
+  border-color: color-mix(in srgb, var(--tsm-brand-solid) 30%, var(--tsm-border));
+  background: var(--tsm-bg-selected);
+}
+
+.nav-module__icon {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border-radius: 8px;
+  background: var(--tsm-bg-selected);
+  color: var(--tsm-fg-brand);
+}
+.nav-module__icon svg { width: 18px; height: 18px; }
+.nav-module.is-active .nav-module__icon { background: var(--tsm-brand-solid); color: var(--tsm-fg-inverse); }
+
+.nav-module__text { display: grid; gap: 2px; min-width: 0; }
+.nav-module__text > strong {
+  color: var(--tsm-fg-default);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.nav-module.is-active .nav-module__text > strong { color: var(--tsm-fg-brand); }
+.nav-module__text > small {
+  color: var(--tsm-fg-subtle);
+  font-size: 11.5px;
+  line-height: 1.35;
+}
+
 
 .appbar__right {
   display: flex;
@@ -144,6 +293,7 @@ html:not([data-theme="dark"]) .appbar__logo--dark,
 }
 
 .appbar__role-wrap { position: relative; flex: 0 0 auto; }
+.appbar__drawer-role { display: none; }
 
 .appbar__role {
   display: inline-flex;
@@ -204,7 +354,7 @@ html:not([data-theme="dark"]) .appbar__logo--dark,
 .appbar__role-menu > header span {
   color: var(--tsm-fg-subtle);
   font-size: 11px;
-  font-weight: 650;
+  font-weight: 700;
   letter-spacing: .025em;
   text-transform: uppercase;
 }
@@ -261,7 +411,7 @@ html:not([data-theme="dark"]) .appbar__logo--dark,
   place-items: center;
   border-radius: 3px;
   background: var(--tsm-brand-solid);
-  color: #fff;
+  color: var(--tsm-fg-inverse);
   font-family: var(--tsm-font-display);
   font-size: 10.5px;
   font-weight: 700;
@@ -287,6 +437,7 @@ html:not([data-theme="dark"]) .appbar__logo--dark,
   .is-drawer-open .appbar__apps { position: relative; z-index: 70; }
   .appbar__brand { align-self: stretch; margin-left: 8px; padding-inline: 10px; }
   .appbar__logo { height: 28px; }
+
   .appbar__role-wrap { display: none; }
 
   .appbar__menu {
@@ -300,7 +451,7 @@ html:not([data-theme="dark"]) .appbar__logo--dark,
     align-items: stretch;
     gap: 4px;
     padding: 70px 14px 18px;
-    overflow-y: auto;
+    overflow: hidden auto;
     visibility: hidden;
     border-right: 1px solid var(--tsm-border-strong);
     background: var(--tsm-bg-surface);
@@ -331,6 +482,36 @@ html:not([data-theme="dark"]) .appbar__logo--dark,
     font-size: 13.5px;
   }
 
+  .appbar__drawer-role { display: block; padding: 0 12px 10px; margin-bottom: 4px; border-bottom: 1px solid var(--tsm-border); }
+  .appbar__drawer-role > span { display: block; color: var(--tsm-fg-subtle); font-size: var(--tsm-label-size); font-weight: var(--tsm-label-weight); letter-spacing: var(--tsm-label-tracking); text-transform: uppercase; }
+  .appbar__drawer-role > strong { display: block; margin-top: 3px; color: var(--tsm-fg-default); font-size: 13px; font-weight: 600; }
+  .appbar__drawer-role > small { display: block; margin-top: 2px; color: var(--tsm-fg-subtle); font-size: 12px; }
+
+
+  /* En el cajón los grupos son secciones apiladas, no ventanas flotantes. */
+  .nav-groups { flex-direction: column; align-items: stretch; gap: 2px; }
+  .nav-group { width: 100%; }
+  .nav-group__trigger { width: 100%; height: 42px; justify-content: flex-start; }
+  .nav-group__trigger > span { flex: 1 1 auto; text-align: left; }
+  .nav-group__panel {
+    position: static;
+    width: auto;
+    min-width: 0;
+    max-width: none;
+    padding: 4px 0 8px 8px;
+    border: 0;
+    border-left: 1px solid var(--tsm-border);
+    border-radius: 0;
+    margin: 2px 0 4px 17px;
+    background: none;
+    box-shadow: none;
+  }
+  .nav-group__title { display: none; }
+  .nav-module__text > small { display: none; }
+  .nav-module { grid-template-columns: 28px 1fr; align-items: center; gap: 9px; padding: 7px 8px; }
+  .nav-module__icon { width: 28px; height: 28px; }
+  .nav-module__icon svg { width: 16px; height: 16px; }
+
   .appbar__menu .appbar__item:hover { border-color: var(--tsm-border); background: var(--tsm-bg-hover); color: var(--tsm-fg-default); }
   .appbar__menu .appbar__item.is-active { border-color: color-mix(in srgb, var(--tsm-brand-solid) 30%, var(--tsm-border)); background: var(--tsm-bg-selected); color: var(--tsm-fg-brand); }
   .app-main { padding: 18px 16px 40px; }
@@ -354,5 +535,6 @@ html:not([data-theme="dark"]) .appbar__logo--dark,
   .appbar__role,
   .appbar__role-chevron,
   .appbar__icon,
-  .appbar__user { transition-duration: 0s; }
+  .appbar__user,
+  .skip-link { transition-duration: 0s; }
 }

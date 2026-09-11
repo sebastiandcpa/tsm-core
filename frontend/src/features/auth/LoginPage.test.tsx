@@ -27,7 +27,15 @@ describe('LoginPage', () => {
     expect(screen.getByRole('heading', { name: 'Bienvenido' })).toBeTruthy()
     expect(screen.getByText('Sistema MES')).toBeTruthy()
     expect(screen.getByText('Technology for Smart Manufacturing')).toBeTruthy()
-    expect(screen.getByRole('img', { name: 'TSM Core' }).getAttribute('src')).toBe('/static/images/tsm_core_logo.png')
+    // El logo dejó de ser un único PNG con fondo blanco horneado: ahora lleva
+    // las dos variantes por tema que ya usaba el appbar, y el nombre accesible
+    // vive en el contenedor para no anunciarlo dos veces.
+    const mark = screen.getByRole('img', { name: 'TSM Core' })
+    const variants = mark.querySelectorAll('img.login-brand__logo')
+    expect(variants.length).toBe(2)
+    expect(mark.querySelector('.login-brand__logo--light')).toBeTruthy()
+    expect(mark.querySelector('.login-brand__logo--dark')).toBeTruthy()
+    variants.forEach((img) => expect(img.getAttribute('aria-hidden')).toBe('true'))
     expect(container.querySelector('.login-brand')).toBeTruthy()
     expect(container.querySelector('.login-card')).toBeTruthy()
   })

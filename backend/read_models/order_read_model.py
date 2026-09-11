@@ -7,6 +7,7 @@ catalog instead of introducing a second progress formula for React.
 
 from __future__ import annotations
 
+import datetime
 import math
 from dataclasses import dataclass, field
 from datetime import date
@@ -20,6 +21,24 @@ from models.catalogo_ot import CatalogoOT
 
 DEFAULT_PAGE_SIZE = 25
 MAX_PAGE_SIZE = 100
+
+
+# El catálogo se ordenaba por ``item`` (la PK), que no guarda relación con el
+# número de OT: bastaba con que una OT se registrara fuera de secuencia para
+# que apareciera 2026-0117, 2026-0097, 2026-0116.  El identificador de negocio
+# es ``ot`` con formato AAAA-NNNN.
+#
+# No se ordena por el texto a secas: si algún año el correlativo pasa de cuatro
+# dígitos, '2026-10000' quedaría por debajo de '2026-0999'.  Se ordena por año,
+# luego por longitud del correlativo y luego por el texto, que es el orden
+# numérico natural sin depender del relleno con ceros.  ``substr``/``length``
+# existen igual en PostgreSQL y en SQLite, que es lo que usan las pruebas.
+NATURAL_ORDER_BY = (
+    func.substr(CatalogoOT.ot, 1, 4).desc(),
+    func.length(CatalogoOT.ot).desc(),
+    CatalogoOT.ot.desc(),
+    CatalogoOT.item.desc(),
+)
 
 
 @dataclass(frozen=True)
@@ -128,7 +147,19 @@ def _order_dto(order, production: dict | None, warehouse: dict | None) -> dict:
     }
 
 
-def list_orders(*, page=1, page_size=DEFAULT_PAGE_SIZE, search='', status='') -> OrderPage:
+def _parse_iso_date(value):
+    """AAAA-MM-DD -> date, o None si viene vacío o mal formado."""
+    text = str(value or '').strip()[:10]
+    if not text:
+        return None
+    try:
+        return datetime.date.fromisoformat(text)
+    except ValueError:
+        return None
+
+
+def list_orders(*, page=1, page_size=DEFAULT_PAGE_SIZE, search='', status='',
+                start_from='', start_to='') -> OrderPage:
     statement = select(CatalogoOT).where(CatalogoOT.archivado.is_(False))
     count_statement = select(func.count(CatalogoOT.item)).where(
         CatalogoOT.archivado.is_(False)
@@ -150,10 +181,21 @@ def list_orders(*, page=1, page_size=DEFAULT_PAGE_SIZE, search='', status='') ->
         statement = statement.where(CatalogoOT.estado == normalized_status)
         count_statement = count_statement.where(CatalogoOT.estado == normalized_status)
 
+    # Rango sobre la fecha de inicio de la OT. Una fecha ilegible se ignora en
+    # vez de romper el listado: el filtro es una ayuda, no una precondición.
+    date_from = _parse_iso_date(start_from)
+    if date_from is not None:
+        statement = statement.where(CatalogoOT.fecha_iniciado >= date_from)
+        count_statement = count_statement.where(CatalogoOT.fecha_iniciado >= date_from)
+    date_to = _parse_iso_date(start_to)
+    if date_to is not None:
+        statement = statement.where(CatalogoOT.fecha_iniciado <= date_to)
+        count_statement = count_statement.where(CatalogoOT.fecha_iniciado <= date_to)
+
     total = int(db.session.scalar(count_statement) or 0)
     orders = db.session.execute(
         statement
-        .order_by(CatalogoOT.item.desc())
+        .order_by(*NATURAL_ORDER_BY)
         .offset((page - 1) * page_size)
         .limit(page_size)
     ).scalars().all()
@@ -170,6 +212,42 @@ def list_orders(*, page=1, page_size=DEFAULT_PAGE_SIZE, search='', status='') ->
         for order in orders
     ]
     return OrderPage(items, page, page_size, total, _catalog_status_summary())
+
+
+def resolve_order_ref(reference) -> dict | None:
+    """Traduce la referencia de una OT en la URL a su identidad real.
+
+    El identificador público de una OT es su número (AAAA-NNNN); el ``item`` es
+    la clave interna.  Se aceptan los dos para no romper los enlaces antiguos
+    del tipo ``/orders/90``: el frontend redirige a la forma canónica cuando lo
+    que recibió no era el número.
+
+    Devuelve ``{'id': ..., 'number': ...}`` o ``None`` si no existe o está
+    archivada.
+    """
+    text = str(reference or '').strip()
+    if not text:
+        return None
+
+    statement = select(CatalogoOT.item, CatalogoOT.ot).where(
+        CatalogoOT.archivado.is_(False)
+    )
+    # Un número de OT siempre lleva guion, así que un valor íntegramente
+    # numérico sólo puede ser la clave interna.
+    if text.isdigit():
+        item = int(text)
+        # ``item`` es un entero de 32 bits: un valor mayor no puede existir y
+        # además haría fallar la consulta en PostgreSQL.
+        if item > 2147483647:
+            return None
+        statement = statement.where(CatalogoOT.item == item)
+    else:
+        statement = statement.where(CatalogoOT.ot == text)
+
+    row = db.session.execute(statement).first()
+    if row is None:
+        return None
+    return {'id': int(row[0]), 'number': str(row[1])}
 
 
 def get_order_summary(order_id: int) -> dict | None:

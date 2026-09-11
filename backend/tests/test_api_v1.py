@@ -35,7 +35,10 @@ def test_normalized_roles_do_not_inherit_removed_legacy_privileges(app, ids):
         assert user.rol == 'admin'  # A stale compatibility string must not re-grant access.
         assert not user.has_permission('users.manage')
         assert not user.has_role('admin', 'administrador_sistema')
-        assert user.has_permission('production.view')
+        # Producción Planta sólo tiene Órdenes de trabajo en la matriz de
+        # acceso: es lo que su rol concede y lo único que concede.
+        assert user.has_permission('ot.view')
+        assert not user.has_permission('production.view')
         from utils.production_schema import reset_production_schema_state
         reset_production_schema_state()
         ensure_production_storage_schema()
@@ -44,7 +47,7 @@ def test_normalized_roles_do_not_inherit_removed_legacy_privileges(app, ids):
         assert not user.has_permission('users.manage')
         plant_role.activo = False
         db.session.flush()
-        assert not user.has_permission('production.view')
+        assert not user.has_permission('ot.view')
 
 
 def test_auth_context_is_safe_when_unauthenticated(client):

@@ -8,6 +8,7 @@ from functools import wraps
 
 from flask import Blueprint, current_app, jsonify, request
 from flask_login import current_user, login_user, logout_user
+from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from werkzeug.security import check_password_hash, generate_password_hash
 
@@ -18,7 +19,12 @@ from utils.auth import permission_required as _page_permission_required
 from utils.rbac_catalog import PERMISSION_SEED, ROLE_KEYS
 from utils.schema_capabilities import get_schema_capabilities
 
-from read_models.order_read_model import MAX_PAGE_SIZE, get_order_summary, list_orders
+from read_models.order_read_model import (
+    MAX_PAGE_SIZE,
+    get_order_summary,
+    list_orders,
+    resolve_order_ref,
+)
 from read_models.production_read_model import (
     TRACKING_ATTENTION_FILTERS,
     get_production_tracking,
@@ -52,6 +58,7 @@ from controllers.production_execution_controller import register_execution_route
 from controllers.production_lifecycle_controller import register_lifecycle_routes
 from controllers.production_labor_controller import register_labor_routes
 from controllers.production_route_controller import register_route_routes
+from controllers.requirements_controller import register_requirement_routes
 
 import controllers.reporte_fotografico_controller as photo_reports
 from controllers.reporte_fotografico_controller import (
@@ -145,6 +152,7 @@ register_execution_routes(api_v1_bp, api_error, api_permission_required)
 register_lifecycle_routes(api_v1_bp, api_error, api_permission_required)
 register_labor_routes(api_v1_bp, api_error, api_permission_required)
 register_route_routes(api_v1_bp, api_error, api_permission_required)
+register_requirement_routes(api_v1_bp, api_error, api_permission_required)
 
 
 def _visible_legacy_routes(order):
@@ -213,6 +221,8 @@ def orders_collection():
             page_size=page_size,
             search=search,
             status=request.args.get('status', ''),
+            start_from=request.args.get('start_from', ''),
+            start_to=request.args.get('start_to', ''),
         )
     except Exception:
         current_app.logger.exception('api_v1_orders_list_failed')
@@ -231,6 +241,27 @@ def orders_collection():
         },
         'summary': result.summary,
     })
+
+
+@api_v1_bp.get('/orders/<order_ref>/identity')
+@api_permission_required('ot.view')
+def order_identity_resource(order_ref):
+    """Identidad de una OT a partir de lo que venga en la URL del navegador.
+
+    Las rutas públicas del frontend usan el número de OT; el resto de la API
+    sigue trabajando con la clave interna.  Este endpoint es el único puente
+    entre ambas y es deliberadamente barato: una fila, sin calcular avances.
+    """
+    try:
+        identity = resolve_order_ref(order_ref)
+    except Exception:
+        current_app.logger.exception(
+            'api_v1_order_identity_failed', extra={'ot_ref': order_ref}
+        )
+        return api_error('ORDER_UNAVAILABLE', 'No se pudo resolver la orden.', 500)
+    if identity is None:
+        return api_error('ORDER_NOT_FOUND', 'La orden solicitada no existe.', 404)
+    return jsonify({'data': identity})
 
 
 @api_v1_bp.get('/orders/<int:order_id>')
@@ -495,7 +526,7 @@ def production_orders_collection():
 
 
 @api_v1_bp.get('/production/orders/<int:order_id>')
-@api_permission_required('production.view')
+@api_permission_required('production.order.view')
 def production_order_resource(order_id):
     packing_list_id = None
     if 'packing_list_id' in request.args:
@@ -757,7 +788,7 @@ def _current_permissions_for(user):
 # ---------------------------------------------------------------------------
 
 @api_v1_bp.get('/dashboard')
-@api_permission_required('ot.view')
+@api_permission_required('dashboard.view')
 def dashboard_data():
     """Dashboard V2: real production analytics for one global period.
 
@@ -1063,6 +1094,138 @@ def update_user(user_id):
         db.session.rollback()
         current_app.logger.exception('api_v1_update_user_failed')
         return api_error('UPDATE_FAILED', 'Error al actualizar el usuario.', 500)
+
+
+# Account plumbing dies with the account. Everything else that points at a user
+# is operational attribution — who created an OT, who reported an incident, who
+# was assigned to a process — and must survive, so deletion is refused instead
+# of letting the SET NULL rules quietly erase authorship.
+_ACCOUNT_ONLY_USER_TABLES = frozenset({
+    'usuario_roles',
+    'auth_login_state',
+    'auth_password_reset_requests',
+    'auth_security_events',
+})
+
+
+def _user_operational_references(user_id):
+    """Rows outside account plumbing that still attribute work to this user."""
+    references = {}
+    for table in db.metadata.sorted_tables:
+        if table.name in _ACCOUNT_ONLY_USER_TABLES:
+            continue
+        for column in table.columns:
+            if not any(
+                fk.column.table.name == 'usuarios' for fk in column.foreign_keys
+            ):
+                continue
+            total = (
+                db.session.query(func.count())
+                .select_from(table)
+                .filter(column == user_id)
+                .scalar()
+            ) or 0
+            if total:
+                references[f'{table.name}.{column.name}'] = int(total)
+    return references
+
+
+@api_v1_bp.get('/users/<int:user_id>/deletion-preview')
+@api_permission_required('users.manage')
+def user_deletion_preview(user_id):
+    """Tell the admin up front whether this account can be erased."""
+    user = db.session.get(Usuario, user_id)
+    if user is None:
+        return api_error('NOT_FOUND', 'Usuario no encontrado.', 404)
+    try:
+        references = _user_operational_references(user_id)
+    except Exception:
+        current_app.logger.exception('api_v1_user_deletion_preview_failed')
+        return api_error(
+            'DELETION_PREVIEW_FAILED',
+            'No se pudo verificar el historial del usuario.',
+            500,
+        )
+    return jsonify({
+        'data': {
+            'id': user.id,
+            'username': user.username,
+            'nombre': user.nombre,
+            'deletable': not references and user.id != current_user.id,
+            'is_self': user.id == current_user.id,
+            'reference_count': sum(references.values()),
+            'references': references,
+        },
+    })
+
+
+@api_v1_bp.delete('/users/<int:user_id>')
+@api_permission_required('users.manage')
+def delete_user(user_id):
+    """Erase an account outright.
+
+    This is not deactivation: it removes the credential and its role links for
+    good. It only applies to accounts that never touched operations (a typo, a
+    duplicate, a test account). Anything with production history keeps its
+    identity and must be deactivated instead.
+    """
+    user = db.session.get(Usuario, user_id)
+    if user is None:
+        return api_error('NOT_FOUND', 'Usuario no encontrado.', 404)
+
+    if user.id == current_user.id:
+        return api_error('SELF_DELETE', 'No puedes eliminar tu propia cuenta.', 403)
+
+    if user.has_role('administrador_sistema'):
+        remaining_admins = sum(
+            1
+            for candidate in Usuario.query.filter(Usuario.id != user_id).all()
+            if candidate.activo and candidate.has_role('administrador_sistema')
+        )
+        if remaining_admins == 0:
+            return api_error(
+                'LAST_ADMIN',
+                'No puedes eliminar al último administrador activo del sistema.',
+                409,
+            )
+
+    try:
+        references = _user_operational_references(user_id)
+        if references:
+            total = sum(references.values())
+            return api_error(
+                'USER_HAS_HISTORY',
+                'Este usuario tiene '
+                f'{total} referencia(s) en la operación (OT, producción, '
+                'documentos o mensajes). Eliminarlo borraría esa autoría: '
+                'desactívalo en su lugar.',
+                409,
+            )
+
+        username = user.username
+        nombre = user.nombre
+        user.roles = []
+        db.session.delete(user)
+        db.session.commit()
+        current_app.logger.info(
+            'api_v1_user_deleted',
+            extra={'deleted_username': username, 'actor_id': current_user.id},
+        )
+        return jsonify({
+            'data': {'id': user_id, 'username': username, 'nombre': nombre, 'deleted': True},
+        })
+    except IntegrityError:
+        db.session.rollback()
+        return api_error(
+            'USER_HAS_HISTORY',
+            'El usuario está referenciado por registros operativos: '
+            'desactívalo en su lugar.',
+            409,
+        )
+    except Exception:
+        db.session.rollback()
+        current_app.logger.exception('api_v1_delete_user_failed')
+        return api_error('DELETE_FAILED', 'Error al eliminar el usuario.', 500)
 
 
 # ---------------------------------------------------------------------------

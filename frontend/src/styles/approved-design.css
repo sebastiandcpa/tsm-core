@@ -16,11 +16,9 @@ h4,
 h5,
 h6,
 .page-title,
-.tsm-page-heading h1,
 .object-header__title h1,
 .summary-strip strong,
-.dashboard-kpi > strong,
-.dashboard-donut__total strong {
+.dashboard-kpi > strong {
   font-family: var(--tsm-font-display);
 }
 
@@ -29,8 +27,6 @@ input,
 select,
 textarea,
 .button,
-.btn,
-.tsm-button,
 .toolbar-tab,
 .icon-button,
 .data-table,
@@ -47,20 +43,18 @@ textarea,
 .page,
 .page-stack { gap: 16px; }
 
-.page-header,
-.tsm-page-header { min-height: 44px; align-items: flex-end; }
+.page-header { min-height: 44px; align-items: flex-end; }
 
 .page-eyebrow,
 .eyebrow {
   margin-bottom: 3px;
   color: var(--tsm-fg-subtle) !important;
   font-size: 10.5px;
-  font-weight: 650;
+  font-weight: 700;
   letter-spacing: .075em;
 }
 
-.page-title,
-.tsm-page-heading h1 {
+.page-title {
   color: var(--tsm-fg-default);
   font-size: 28px;
   font-weight: 600;
@@ -68,8 +62,7 @@ textarea,
   line-height: 1.12;
 }
 
-.page-subtitle,
-.tsm-page-heading p { max-width: 72ch; margin-top: 4px; color: var(--tsm-fg-subtle); font-size: 12.5px; line-height: 1.45; }
+.page-subtitle { max-width: 72ch; margin-top: 4px; color: var(--tsm-fg-subtle); font-size: 12.5px; line-height: 1.45; }
 
 .page-header__note {
   height: 32px;
@@ -120,14 +113,14 @@ textarea,
 
 .summary-strip { min-height: 74px; }
 .summary-strip > div { min-height: 74px; padding: 11px 13px 12px; border-color: var(--tsm-border); }
-.summary-strip span { color: var(--tsm-fg-subtle); font-size: 10px; font-weight: 650; letter-spacing: .055em; text-transform: uppercase; }
+.summary-strip span { color: var(--tsm-fg-subtle); font-size: 10px; font-weight: 700; letter-spacing: .055em; text-transform: uppercase; }
 .summary-strip span i { width: 5px; height: 5px; }
 .summary-strip strong { margin-top: 5px; font-size: 22px; font-weight: 600; letter-spacing: -.03em; }
 .summary-strip small { margin-top: 4px; color: var(--tsm-fg-subtle); font-size: 10.5px; font-weight: 500; }
 .summary-cell--dark { background: var(--tsm-brand-plate); }
 .summary-cell--dark span,
 .summary-cell--dark small { color: rgba(247, 249, 250, .66); }
-.summary-cell--dark strong { color: #fff; }
+.summary-cell--dark strong { color: var(--tsm-fg-on-plate); }
 .summary-cell.is-active { background: var(--tsm-bg-selected); }
 .summary-cell.is-positive { background: var(--tsm-success-bg); }
 .summary-cell.is-warning { background: var(--tsm-warning-bg); }
@@ -140,26 +133,72 @@ textarea,
   background: var(--tsm-bg-surface-subtle);
 }
 
+/* ===== CASILLAS =====
+   Sin estilo propio, la casilla se dibujaba con el cromo nativo del sistema:
+   borde gris oscuro que no corresponde a ningún token y que junto a los campos
+   de texto daba el aspecto "sombreado en negro". Se le da el mismo borde de 1px
+   que a cualquier campo, para que la entrada de datos se lea como una familia. */
+input[type="checkbox"] {
+  display: grid;
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+  margin: 0;
+  place-content: center;
+  border: 1px solid var(--tsm-border-strong);
+  border-radius: var(--tsm-radius-control);
+  background: var(--tsm-bg-surface);
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+  transition: background-color 120ms ease-out, border-color 120ms ease-out;
+}
+
+input[type="checkbox"]::after {
+  width: 9px;
+  height: 5px;
+  border: 2px solid var(--tsm-fg-inverse);
+  border-top: 0;
+  border-right: 0;
+  content: '';
+  opacity: 0;
+  transform: translateY(-1px) rotate(-45deg);
+}
+
+input[type="checkbox"]:hover:not(:disabled) { border-color: var(--tsm-border-selected); }
+input[type="checkbox"]:checked { border-color: var(--tsm-brand-solid); background: var(--tsm-brand-solid); }
+input[type="checkbox"]:checked::after { opacity: 1; }
+input[type="checkbox"]:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+input[type="checkbox"]:disabled { border-color: var(--tsm-border); background: var(--tsm-bg-disabled); cursor: not-allowed; }
+input[type="checkbox"]:disabled:checked { background: var(--tsm-fg-disabled); border-color: var(--tsm-fg-disabled); }
+
+/* Anything you type into carries the softer field radius. Buttons, tabs and
+   icon controls keep --tsm-radius-control, so the two families stay legible
+   as different things. */
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+select,
+textarea {
+  border-radius: var(--tsm-radius-field);
+}
+
 .toolbar-search,
 .matrix-search,
 .toolbar-select {
   height: 34px;
   border-color: var(--tsm-border-strong);
-  border-radius: var(--tsm-radius-control);
+  border-radius: var(--tsm-radius-field);
   background: var(--tsm-bg-surface);
 }
 
 .toolbar-search input,
 .matrix-search input,
-.toolbar-select select { color: var(--tsm-fg-default); font-size: 12.5px; font-weight: 450; }
+.toolbar-select select { color: var(--tsm-fg-default); font-size: 12.5px; font-weight: 500; }
 
 .toolbar-search:focus-within,
 .matrix-search:focus-within,
 .toolbar-select:focus-within { border-color: var(--tsm-border-focus); box-shadow: var(--focus-ring); }
 
-.button,
-.btn,
-.tsm-button {
+.button {
   min-height: 34px;
   padding-inline: 13px;
   border-radius: var(--tsm-radius-control);
@@ -169,31 +208,22 @@ textarea,
   transition: background-color 120ms ease-out, border-color 120ms ease-out, color 120ms ease-out, transform 100ms ease-out;
 }
 
-.button:active:not(:disabled),
-.btn:active:not(:disabled),
-.tsm-button:active:not(:disabled) { transform: translateY(1px); }
+.button:active:not(:disabled) { transform: translateY(1px); }
 
-.button--primary,
-.btn--primary,
-.tsm-button-primary { border-color: var(--tsm-brand-solid); background: var(--tsm-brand-solid); color: #fff; }
+.button--primary { border-color: var(--tsm-brand-solid); background: var(--tsm-brand-solid); color: var(--tsm-fg-inverse); }
 
-.button--primary:hover:not(:disabled),
-.btn--primary:hover:not(:disabled),
-.tsm-button-primary:hover:not(:disabled) { border-color: var(--tsm-brand-strong); background: var(--tsm-brand-strong); }
+.button--primary:hover:not(:disabled) { border-color: var(--tsm-brand-strong); background: var(--tsm-brand-strong); }
 
-.button--secondary,
-.btn--default,
-.tsm-button-secondary { border-color: var(--tsm-border-strong); background: var(--tsm-bg-surface); color: var(--tsm-fg-default); }
+.button--secondary { border-color: var(--tsm-border-strong); background: var(--tsm-bg-surface); color: var(--tsm-fg-default); }
 
-.button--secondary:hover:not(:disabled),
-.btn--default:hover:not(:disabled),
-.tsm-button-secondary:hover:not(:disabled) { border-color: var(--tsm-border-selected); background: var(--tsm-bg-selected); color: var(--tsm-fg-brand); }
+.button--secondary:hover:not(:disabled) { border-color: var(--tsm-border-selected); background: var(--tsm-bg-selected); color: var(--tsm-fg-brand); }
 
-.btn--subtle { border-color: transparent; background: transparent; color: var(--tsm-fg-subtle); }
-.btn--danger { border-color: var(--tsm-danger-border); background: var(--tsm-danger-bg); color: var(--tsm-danger-fg); }
-.button:disabled,
-.btn:disabled,
-.tsm-button:disabled { opacity: 1; border-color: var(--tsm-border); background: var(--tsm-bg-disabled); color: var(--tsm-fg-disabled); }
+.button--danger { border-color: var(--tsm-danger-border); background: var(--tsm-danger-bg); color: var(--tsm-danger-fg); }
+/* Acción destructiva. Vive con el resto de la jerarquía de botones: la usan
+   Administración y Personal de Producción, así que no puede depender de que
+   una hoja de feature concreta esté cargada. */
+.button--danger:hover:not(:disabled) { border-color: var(--tsm-danger-fg); background: var(--tsm-danger-fg); color: var(--tsm-fg-inverse); }
+.button:disabled { opacity: 1; border-color: var(--tsm-border); background: var(--tsm-bg-disabled); color: var(--tsm-fg-disabled); }
 
 .toolbar-tab,
 .object-tab,
@@ -201,22 +231,45 @@ textarea,
 .matrix-icon-button {
   border-radius: var(--tsm-radius-control);
   font-size: 12.5px;
-  font-weight: 550;
+  font-weight: 600;
 }
 
 .toolbar-tab.is-active,
 .object-tab.is-active { border-color: color-mix(in srgb, var(--tsm-brand-solid) 36%, var(--tsm-border)); background: var(--tsm-bg-selected); color: var(--tsm-fg-brand); box-shadow: inset 0 -2px 0 var(--tsm-brand-solid); }
 
 .orders-view-toggle { padding: 2px; border-color: var(--tsm-border); border-radius: 6px; background: var(--tsm-bg-surface-sunken); }
-.orders-view-toggle button { min-height: 30px; border-radius: 4px; font-size: 12px; font-weight: 550; }
+.orders-view-toggle button { min-height: 30px; border-radius: 4px; font-size: 12px; font-weight: 600; }
 .orders-view-toggle button.is-active { background: var(--tsm-bg-surface); color: var(--tsm-fg-brand); box-shadow: 0 1px 2px rgba(24, 40, 50, .08); }
 
 .data-table { background: var(--tsm-bg-surface); font-size: 12.5px; }
-.data-table thead th { height: 36px; padding: 7px 11px; border-bottom-color: var(--tsm-border-strong); background: var(--tsm-bg-surface-subtle); color: var(--tsm-fg-subtle); font-size: 10.5px; font-weight: 650; letter-spacing: .035em; text-transform: uppercase; }
+.data-table thead th { height: 36px; padding: 7px 11px; border-bottom-color: var(--tsm-border-strong); background: var(--tsm-bg-surface-subtle); color: var(--tsm-fg-subtle); font-size: 10.5px; font-weight: 700; letter-spacing: .035em; text-transform: uppercase; }
 .data-table tbody th,
 .data-table tbody td { height: 40px; padding: 7px 11px; border-bottom-color: var(--tsm-border); font-size: 12.5px; }
 .data-table tbody tr:hover th,
 .data-table tbody tr:hover td { background: var(--tsm-bg-hover); }
+
+/* ===== CELDA DE ACCIONES DE FILA =====
+   Los botones de una fila NUNCA se envuelven: al hacerlo la fila crecía al
+   doble o al triple de alto y cada tabla acababa con una densidad distinta.
+   Si no caben, se ensancha la columna, no se rompe la fila. Un solo alto de
+   control para todas las tablas de la aplicación. */
+.data-table .row-actions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+.data-table .row-actions .button {
+  min-height: 30px;
+  padding-inline: 10px;
+  flex: 0 0 auto;
+  gap: 5px;
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+.data-table .row-actions .button svg { width: 13px; height: 13px; }
 .data-table .data-table__ref,
 .orders-table tbody .col-ot a,
 .data-table .is-num,
@@ -225,7 +278,7 @@ textarea,
 .data-table__ref,
 .ref-link { color: var(--tsm-fg-brand); font-weight: 600; }
 .chip,
-.status-badge { border-radius: 3px; font-weight: 650; }
+.status-badge { border-radius: 3px; font-weight: 700; }
 
 .orders-grid { gap: 10px; padding: 12px; background: transparent; }
 .orders-card { border-color: var(--tsm-border); border-radius: var(--tsm-radius-panel); background: var(--tsm-bg-surface); box-shadow: none; }
@@ -235,30 +288,26 @@ textarea,
 /* Dense production safety: presentation only. Sticky positions and widths live
    in production-order.css and are deliberately not restated here. */
 .production-matrix { background: var(--tsm-bg-surface); font-variant-numeric: tabular-nums slashed-zero; }
-.production-matrix thead th { color: var(--tsm-fg-subtle); font-family: var(--tsm-font-ui); font-size: 10.5px; font-weight: 650; letter-spacing: .045em; }
+.production-matrix thead th { color: var(--tsm-fg-subtle); font-family: var(--tsm-font-ui); font-size: 10.5px; font-weight: 700; letter-spacing: .045em; }
 .production-matrix thead tr:first-child th { background: var(--tsm-bg-surface-subtle); }
 .production-matrix thead tr:last-child th { background: var(--tsm-bg-surface); }
 .production-matrix thead tr:first-child .matrix-col-total,
-.production-matrix thead tr:last-child .matrix-col-total { background: var(--tsm-brand-plate); color: #f7f9fa; }
+.production-matrix thead tr:last-child .matrix-col-total { background: var(--tsm-brand-plate); color: var(--tsm-fg-on-plate); }
 .production-matrix tbody th,
 .production-matrix tbody td { height: 46px; color: var(--tsm-fg-default); font-family: var(--tsm-font-ui); font-size: 11.5px; font-weight: 500; }
 .production-matrix tbody tr:hover th,
 .production-matrix tbody tr:hover td { background: var(--tsm-bg-hover); }
 .production-matrix .matrix-col-weight--total,
-.production-matrix .matrix-col-actions { box-shadow: -3px 0 7px -5px rgba(24, 40, 50, .6); }
+.production-matrix .matrix-col-actions { box-shadow: var(--tsm-shadow-divider-left); }
 .production-matrix .matrix-col-actions { background: var(--tsm-bg-surface); }
-.matrix-row-action { width: 32px; height: 32px; color: var(--tsm-fg-subtle); }
+.matrix-row-action { width: 36px; height: 36px; color: var(--tsm-fg-subtle); }
 .matrix-row-action:hover,
 .matrix-row-action[aria-expanded='true'] { border-color: var(--tsm-border-selected); background: var(--tsm-bg-selected); color: var(--tsm-fg-brand); }
 .matrix-row-action-menu { border-color: var(--tsm-border-strong); border-radius: var(--tsm-radius-panel); background: var(--tsm-bg-surface); box-shadow: var(--tsm-shadow-popover); }
-.matrix-total-head small { font-size: 9.5px; }
-.matrix-total-head strong { font-size: 10.5px; }
-.dashboard-kpi > strong,
-.dashboard-donut__total strong { letter-spacing: -.025em; }
+.dashboard-kpi > strong { letter-spacing: -.025em; }
 
 @media (max-width: 1120px) {
   .app-main { max-width: none; }
-  .dashboard-main { grid-template-columns: minmax(0, 1fr); }
   .workspace-toolbar { align-items: stretch; flex-direction: column; }
   .toolbar-search,
   .matrix-search { width: 100%; }
@@ -267,30 +316,25 @@ textarea,
 @media (max-width: 720px) {
   .page,
   .page-stack { gap: 12px; }
-  .page-title,
-  .tsm-page-heading h1 { font-size: 24px; }
+  .page-title { font-size: 24px; }
   .summary-strip { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .summary-strip > div { min-height: 68px; }
   .summary-strip strong { font-size: 20px; }
-  .page-header,
-  .tsm-page-header { align-items: flex-start; }
+  .page-header { align-items: flex-start; }
   .page-header__actions { width: 100%; }
-  .page-header__actions .button,
-  .page-header__actions .btn { flex: 1 1 auto; }
+  .page-header__actions .button { flex: 1 1 auto; }
 }
 
 @media (max-width: 420px) {
   .summary-strip { grid-template-columns: 1fr 1fr; }
-  .summary-strip span { font-size: 9.5px; }
+  .summary-strip span { font-size: 10.5px; }
   .summary-strip strong { font-size: 18px; }
   .data-table-scroll,
   .production-matrix-scroll { scrollbar-gutter: auto; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .button,
-  .btn,
-  .tsm-button { transform: none !important; transition-duration: 0s; }
+  .button { transform: none !important; transition-duration: 0s; }
   .progress-track > span,
   .production-process-sidebar__bar,
   .orders-table tbody .col-ot svg { transition-duration: 0s; }

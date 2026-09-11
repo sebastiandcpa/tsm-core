@@ -51,20 +51,20 @@
   color: var(--tsm-fg-subtle);
   pointer-events: none;
 }
-.personnel-table { min-width: 960px; table-layout: fixed; }
+.personnel-table { min-width: 1080px; table-layout: fixed; }
 .personnel-table th:first-child { width: 22%; }
 .personnel-table th:nth-child(2) { width: 18%; }
 .personnel-table th:nth-child(3) { width: 25%; }
 .personnel-table th:nth-child(4) { width: 108px; }
-.personnel-table th:last-child { width: 108px; }
-.personnel-name { overflow: hidden; color: var(--tsm-fg-default); font-weight: 750; text-overflow: ellipsis; white-space: nowrap; }
+.personnel-table th:last-child { width: 268px; }
+.personnel-name { overflow: hidden; color: var(--tsm-fg-default); font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
 .personnel-positions { display: flex; flex-wrap: wrap; gap: 4px; }
-.personnel-edit { min-height: 28px; padding: 0 10px; font-size: 11px; }
+.personnel-edit { /* tamaño en .row-actions */ }
 .personnel-empty { display: grid; justify-items: center; gap: 2px; }
 .personnel-empty > .button { margin: 0 0 18px; }
 .personnel-modal { width: min(540px, 96vw); }
 .personnel-catalog-warning { padding: 10px 12px 0; }
-.personnel-assignment-warning { margin: 0; padding: 8px 10px; border: 1px solid var(--color-warning-border); border-radius: var(--tsm-radius-control); background: var(--color-warning-soft); color: var(--color-warning); font-size: 10.5px; font-weight: 650; line-height: 1.4; }
+.personnel-assignment-warning { margin: 0; padding: 8px 10px; border: 1px solid var(--color-warning-border); border-radius: var(--tsm-radius-control); background: var(--color-warning-soft); color: var(--color-warning); font-size: 10.5px; font-weight: 700; line-height: 1.4; }
 .personnel-catalog-empty { display: flex; align-items: flex-start; flex-direction: column; gap: 5px; margin: 0; padding: 11px; border: 1px dashed var(--tsm-border); background: var(--tsm-surface-soft); color: var(--tsm-fg-subtle); font-size: 10.5px; }
 .personnel-catalog-empty strong { color: var(--tsm-fg-default); font-size: 11px; }
 .personnel-catalog-empty .button { margin-top: 3px; }
@@ -76,7 +76,7 @@
 .personnel-position-checklist span { min-width: 0; }
 .personnel-position-checklist strong,.personnel-position-checklist small { display: block; }
 .personnel-position-checklist strong { color: var(--tsm-fg-default); font-size: 11px; }
-.personnel-position-checklist small { margin-top: 1px; color: var(--tsm-fg-subtle); font-family: var(--tsm-font-data); font-size: 9.5px; }
+.personnel-position-checklist small { margin-top: 1px; color: var(--tsm-fg-subtle); font-family: var(--tsm-font-data); font-size: 10.5px; }
 .personnel-position-checklist > p { margin: 0; padding: 4px; color: var(--tsm-fg-subtle); font-size: 10.5px; }
 .personnel-financial-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding-top: 2px; }
 .personnel-field-note { color: var(--tsm-fg-subtle); font-size: 10px; }
@@ -86,7 +86,7 @@
 .personnel-position-list > .personnel-position-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px; min-height: 48px; padding: 7px 14px; border-bottom: 1px solid var(--tsm-border); }
 .personnel-position-list > .personnel-position-row:last-child { border-bottom: 0; }
 .personnel-position-row strong,.personnel-position-row small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.personnel-position-row strong { color: var(--tsm-fg-default); font-size: 12px; font-weight: 650; }
+.personnel-position-row strong { color: var(--tsm-fg-default); font-size: 12px; font-weight: 700; }
 .personnel-position-row small { color: var(--tsm-fg-subtle); font-family: var(--tsm-font-data); font-size: 10px; }
 .personnel-position-toggle { align-self: flex-start; color: var(--tsm-danger); }
 
@@ -99,37 +99,20 @@
   .personnel-position-list .personnel-edit { grid-column: 1 / -1; justify-self: start; }
 }
 
-/* Destructive action button. Defined with the shared danger tokens inside the
-   feature stylesheet so the global button set stays untouched. */
-.button--danger {
-  border-color: var(--tsm-danger-border);
-  background: var(--tsm-danger-bg);
-  color: var(--tsm-danger-fg);
-}
-
-.button--danger:hover:not(:disabled) {
-  border-color: var(--tsm-danger-fg);
-  background: var(--tsm-danger-fg);
-  color: var(--tsm-fg-inverse);
-}
-
-/* Row actions: edit / deactivate / delete, plus the locked marker shown when
-   production history makes a permanent delete impossible. */
-.personnel-row-actions {
-  display: flex;
-  gap: 0.4rem;
-  align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
-}
+/* Acciones de fila: editar / desactivar / eliminar, más el marcador de
+   bloqueo cuando el historial de producción impide el borrado.
+   El layout y el tamaño los da .row-actions; aquí sólo queda lo propio. */
+.personnel-row-actions { justify-content: flex-end; }
 
 .personnel-locked {
-  font-size: 0.78rem;
-  color: var(--tsm-fg-subtle);
+  flex: 0 0 auto;
+  padding: 3px 9px;
   border: 1px dashed var(--tsm-border-strong);
   border-radius: 999px;
-  padding: 0.15rem 0.55rem;
+  color: var(--tsm-fg-subtle);
   cursor: help;
+  font-size: 11px;
+  white-space: nowrap;
 }
 
 .personnel-action-notice {

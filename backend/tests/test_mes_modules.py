@@ -9,7 +9,9 @@ from utils.production_schema import ensure_production_storage_schema
 
 
 def test_dashboard_api_exposes_operational_data_without_fake_modules(client, login):
-    login('viewer')
+    # Producción Planta dejó de ver el Dashboard en la matriz de acceso; el
+    # contenido del endpoint se comprueba con un rol que sí lo tiene.
+    login('editor')
 
     dashboard = client.get('/api/v1/dashboard')
     assert dashboard.status_code == 200
@@ -28,7 +30,7 @@ def test_dashboard_api_exposes_operational_data_without_fake_modules(client, log
 
 
 def test_production_progress_endpoint_exposes_canonical_summary(client, login, ids):
-    login('viewer')
+    login('editor')
 
     response = client.get(f"/api/produccion/ot/{ids['ot']}/avance")
 
@@ -223,3 +225,65 @@ def test_warehouse_role_can_write_shared_ot_messages():
     warehouse_role = next(role for role in ROLE_SEED if role[0] == 'almacen')
     assert 'messages.view' in warehouse_role[2]
     assert 'messages.write' in warehouse_role[2]
+
+
+def test_message_delete_respects_authorship_and_audit(client, login, ids):
+    """Retirar un mensaje: sólo manuales, y sólo los propios salvo admin."""
+    from db_config import db
+    from models.produccion import BitacoraOT
+
+    editor = login('editor')
+    created = editor.post('/api/mensajes/enviar', json={
+        'ot_id': ids['ot'], 'mensaje': 'Mensaje del editor',
+    })
+    assert created.status_code == 200
+    message_id = created.get_json()['mensaje']['id']
+
+    # Un evento de auditoría nunca se borra desde Mensajes.
+    with client.application.app_context():
+        audit = BitacoraOT(
+            ot_id=ids['ot'], usuario_id=ids['users']['editor'],
+            usuario_nombre='Editor', mensaje='Evento de auditoría', tipo='audit',
+        )
+        db.session.add(audit)
+        db.session.commit()
+        audit_id = audit.id
+
+    assert editor.delete(f'/api/mensajes/eliminar/{audit_id}').status_code == 403
+
+    # Otro usuario con messages.write no puede borrar lo ajeno.
+    viewer = login('viewer')
+    assert viewer.delete(f'/api/mensajes/eliminar/{message_id}').status_code in (403,)
+
+    # El autor sí retira lo suyo.
+    editor = login('editor')
+    removed = editor.delete(f'/api/mensajes/eliminar/{message_id}')
+    assert removed.status_code == 200
+    assert removed.get_json()['success'] is True
+
+    with client.application.app_context():
+        assert db.session.get(BitacoraOT, message_id) is None
+        # La auditoría sigue intacta.
+        assert db.session.get(BitacoraOT, audit_id) is not None
+
+
+def test_message_delete_is_author_only(client, login, ids):
+    """Nadie retira la conversación de otro, ni siquiera un administrador.
+
+    En TSM Core los mensajes pertenecen a los roles operativos:
+    `administrador_sistema` no tiene `messages.write`, así que una vía de
+    moderación sería inalcanzable además de indeseable.
+    """
+    from db_config import db
+    from models.produccion import BitacoraOT
+
+    editor = login('editor')
+    created = editor.post('/api/mensajes/enviar', json={
+        'ot_id': ids['ot'], 'mensaje': 'Mensaje a moderar',
+    })
+    message_id = created.get_json()['mensaje']['id']
+
+    admin = login('admin')
+    assert admin.delete(f'/api/mensajes/eliminar/{message_id}').status_code == 403
+    with client.application.app_context():
+        assert db.session.get(BitacoraOT, message_id) is not None

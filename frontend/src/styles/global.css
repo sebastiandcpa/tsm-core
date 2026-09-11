@@ -27,38 +27,8 @@
   gap: 10px;
 }
 
-.tsm-page-header {
-  display: flex;
-  min-height: 40px;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 2px;
-}
-
-.tsm-page-heading {
-  min-width: 0;
-}
-
-.tsm-page-heading h1 {
-  margin: 0;
-  color: var(--tsm-fg-default);
-  font-size: 24px;
-  font-weight: 800;
-  letter-spacing: -0.022em;
-  line-height: 1.15;
-}
-
-.tsm-page-heading p {
-  margin: 3px 0 0;
-  color: var(--tsm-fg-subtle);
-  font-size: 13px;
-  font-weight: 400;
-}
-
 /* ===== SHARED BUTTONS ===== */
-.button,
-.tsm-button {
+.button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -77,46 +47,39 @@
   box-sizing: border-box;
 }
 
-.button svg,
-.tsm-button svg {
+.button svg {
   width: 15px;
   height: 15px;
 }
 
-.button--primary,
-.tsm-button-primary {
+.button--primary {
   border-color: transparent;
   background: var(--tsm-brand-solid);
   color: var(--tsm-fg-inverse);
 }
 
-.button--primary:hover,
-.tsm-button-primary:hover {
+.button--primary:hover {
   background: var(--tsm-brand-strong);
 }
 
-.button--secondary,
-.tsm-button-secondary {
+.button--secondary {
   border-color: var(--tsm-border-strong);
   background: var(--tsm-bg-surface);
   color: var(--tsm-fg-default);
 }
 
-.button--secondary:hover,
-.tsm-button-secondary:hover {
+.button--secondary:hover {
   border-color: var(--tsm-border-selected);
   background: var(--tsm-bg-selected);
   color: var(--tsm-fg-brand);
 }
 
-.button:disabled,
-.tsm-button:disabled {
+.button:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
 
-.button:focus-visible,
-.tsm-button:focus-visible {
+.button:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
 }
@@ -179,8 +142,8 @@
   color: var(--color-danger);
 }
 .api-error-notice > div { min-width: 0; }
-.api-error-notice strong { display: block; font-size: 11.5px; font-weight: 800; }
-.api-error-notice p { margin: 2px 0 0; color: inherit; font-size: 10.5px; line-height: 1.4; }
+.api-error-notice strong { display: block; font-size: 13px; font-weight: 700; }
+.api-error-notice p { margin: 2px 0 0; color: inherit; font-size: 12px; line-height: 1.45; }
 .api-error-notice .button { flex: 0 0 auto; }
 .api-error-notice--schema,.api-error-notice--version,.api-error-notice--conflict {
   border-color: var(--color-warning-border);

@@ -7,6 +7,7 @@ import {
   type WarehouseKPIs,
 } from '../api'
 import { Icon } from '../../../shared/ui/Icon'
+import { useTablistKeys, tabStop } from '../../../shared/ui/useTablistKeys'
 import { EmptyState, ErrorState, SkeletonTable } from '../../../shared/ui/PageState'
 import { StatusBadge } from '../../../shared/ui/StatusBadge'
 import { useCan } from '../../../shared/session'
@@ -33,6 +34,7 @@ interface SupplyPanelProps {
 export function SupplyPanel({ otId, onChanged }: SupplyPanelProps) {
   const [supplies, setSupplies] = useState<SupplyItem[]>([])
   const [kpis, setKpis] = useState<WarehouseKPIs | null>(null)
+  const tablistKeys = useTablistKeys()
   const [activeState, setActiveState] = useState<string>('Todos')
   const [searchTerm, setSearchTerm] = useState('')
   const [loading, setLoading] = useState(true)
@@ -116,10 +118,11 @@ export function SupplyPanel({ otId, onChanged }: SupplyPanelProps) {
       )}
 
       <div className="workspace-toolbar warehouse-state-tabs">
-        <div className="toolbar-tabs" role="tablist" aria-label="Filtro por estado de suministro">
+        <div className="toolbar-tabs" role="tablist" aria-label="Filtro por estado de suministro" onKeyDown={tablistKeys}>
           <button
             type="button"
             role="tab"
+            tabIndex={tabStop(activeState === 'Todos')}
             aria-selected={activeState === 'Todos'}
             className={`toolbar-tab ${activeState === 'Todos' ? 'is-active' : ''}`}
             onClick={() => setActiveState('Todos')}
@@ -131,6 +134,7 @@ export function SupplyPanel({ otId, onChanged }: SupplyPanelProps) {
               key={state}
               type="button"
               role="tab"
+              tabIndex={tabStop(activeState === state)}
               aria-selected={activeState === state}
               className={`toolbar-tab ${activeState === state ? 'is-active' : ''}`}
               onClick={() => setActiveState(state)}

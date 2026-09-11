@@ -13,11 +13,27 @@ from models.usuario import RolSistema, Usuario
 from utils.production_schema import ensure_production_storage_schema
 
 
-ADMIN_ONLY = ('ot.create', 'ot.edit', 'ot.archive', 'users.manage',
+# La matriz de acceso da a administrador_sistema los nueve módulos, así que
+# ya contiene todo lo de produccion_oficina. Lo que sigue siendo exclusivo del
+# administrador es la gestión de la instalación y los módulos que la oficina no
+# ve.
+ADMIN_ONLY = ('users.manage', 'roles.manage', 'permissions.manage',
+              'settings.manage', 'audit.view', 'warehouse.view',
+              'reports.view', 'requirements.delete',
               'production.personnel.rate.manage')
-OFFICE_ONLY = ('production.view', 'production.edit', 'production.process.edit',
-               'production.personnel.assign', 'production.labor.view',
-               'production.labor.manage', 'ot.close', 'production.complete')
+OFFICE = ('ot.create', 'ot.edit', 'ot.archive', 'ot.close',
+          'production.view', 'production.edit', 'production.process.edit',
+          'production.personnel.assign', 'production.labor.view',
+          'production.labor.manage', 'production.complete',
+          'production.order.view', 'requirements.create')
+
+# Pareja realmente disjunta con la que comprobar exclusividad y unión: ambos
+# roles comparten el seguimiento, pero Reportes es sólo de Comercial y
+# Requerimientos sólo de Logística.
+COMERCIAL_ONLY = ('reports.view', 'reports.generate', 'reports.export')
+LOGISTICA_ONLY = ('requirements.view', 'requirements.edit',
+                  'requirements.status', 'requirements.export',
+                  'logistics.view', 'logistics.dispatch.create')
 
 
 def _assign(app, ids, *role_keys):
@@ -42,8 +58,9 @@ def _me(client):
 
 
 @pytest.mark.parametrize('roles,granted,denied', [
-    (('administrador_sistema',), ADMIN_ONLY, OFFICE_ONLY),
-    (('produccion_oficina',), OFFICE_ONLY, ADMIN_ONLY),
+    (('comercial',), COMERCIAL_ONLY, LOGISTICA_ONLY),
+    (('logistica',), LOGISTICA_ONLY, COMERCIAL_ONLY),
+    (('produccion_oficina',), OFFICE, ADMIN_ONLY),
 ])
 def test_single_role_grants_only_its_own_capabilities(
     app, client, ids, login, roles, granted, denied
@@ -56,45 +73,51 @@ def test_single_role_grants_only_its_own_capabilities(
 
 
 def test_auth_me_returns_the_union_of_both_roles(app, client, ids, login):
-    expected = _assign(app, ids, 'administrador_sistema', 'produccion_oficina')
+    expected = _assign(app, ids, 'comercial', 'logistica')
     login('admin')
     user = _me(client)
 
-    assert sorted(user['roles']) == ['administrador_sistema', 'produccion_oficina']
+    assert sorted(user['roles']) == ['comercial', 'logistica']
     permissions = set(user['permissions'])
     # Every grant of either role is present simultaneously.
-    assert set(ADMIN_ONLY) <= permissions
-    assert set(OFFICE_ONLY) <= permissions
+    assert set(COMERCIAL_ONLY) <= permissions
+    assert set(LOGISTICA_ONLY) <= permissions
     # /auth/me advertises exactly what the union actually holds.
     assert permissions == expected
     # The union must not manufacture capabilities neither role has.
-    assert 'reports.generate' not in permissions
     assert 'warehouse.view' not in permissions
+    assert 'users.manage' not in permissions
+    assert 'production.order.view' not in permissions
     assert 'production.labor_cost.view' not in permissions
 
 
-def test_admin_alone_cannot_reach_the_packing_list_workflow(app, client, ids, login):
+def test_admin_reaches_every_module_of_the_matrix(app, client, ids, login):
+    """"Acceso a todo": el administrador ya no se queda fuera de producción."""
     _assign(app, ids, 'administrador_sistema')
     session = login('admin')
-    assert session.get(f"/api/produccion/packing_lists/{ids['ot']}").status_code == 403
-    assert session.post('/api/produccion/packing_lists', json={
-        'ot_id': ids['ot'], 'nombre': 'PL nuevo',
-    }).status_code == 403
-    assert session.get('/api/v1/production/orders').status_code == 403
+    assert session.get(f"/api/produccion/packing_lists/{ids['ot']}").status_code == 200
+    assert session.get('/api/v1/production/orders').status_code == 200
+    assert session.get('/api/v1/dashboard').status_code == 200
+    assert session.get('/api/v1/reports/orders').status_code == 200
 
 
-def test_office_alone_cannot_create_or_archive_work_orders(app, client, ids, login):
-    _assign(app, ids, 'produccion_oficina')
+def test_comercial_alone_cannot_reach_requirements(app, client, ids, login):
+    _assign(app, ids, 'comercial')
     session = login('admin')
-    created = session.post('/catalogo-ot/guardar', json={
-        'modo': 'create', 'ot': '2026-UNION-1', 'cliente': 'Cliente',
-        'fecha_iniciado': '2026-07-30', 'fecha_termino': '2026-08-30',
-        'descripcion': 'Sin permiso de creación', 'estado': 'No Empezado',
-    })
-    assert created.status_code == 403
-    assert session.post(f"/catalogo-ot/eliminar/{ids['ot']}", json={
-        'expected_version': 1,
-    }).status_code == 403
+    assert session.get('/api/v1/requirements').status_code == 403
+    # Ni el detalle editable de una OT, que la matriz le cierra.
+    assert session.get(
+        f"/api/v1/production/orders/{ids['ot']}"
+    ).status_code == 403
+
+
+def test_logistica_alone_cannot_reach_reports_or_warehouse(app, client, ids, login):
+    _assign(app, ids, 'logistica')
+    session = login('admin')
+    assert session.get('/api/v1/reports/orders').status_code == 403
+    assert session.get('/api/v1/warehouse/orders').status_code == 403
+    # Requerimientos sí, que es su módulo.
+    assert session.get('/api/v1/requirements').status_code == 200
 
 
 def test_union_grants_work_orders_and_packing_list_together(app, client, ids, login):
@@ -129,15 +152,16 @@ def test_union_grants_work_orders_and_packing_list_together(app, client, ids, lo
 def test_personnel_administration_belongs_to_the_administrator(app, client, ids, login):
     _assign(app, ids, 'produccion_oficina')
     office = login('admin')
+    # Personal de Producción es un módulo que la matriz cierra a la oficina.
     assert office.get('/api/v1/production/labor/personnel').status_code == 403
     assert office.get('/api/v1/production/labor/positions').status_code == 403
+    # El tareo sí es suyo.
+    assert office.get('/api/v1/production/labor').status_code == 200
 
     _assign(app, ids, 'administrador_sistema')
     admin = login('admin')
     assert admin.get('/api/v1/production/labor/personnel').status_code == 200
     assert admin.get('/api/v1/production/labor/positions').status_code == 200
-    # Tareo itself stays with Producción Oficina and Gerencia.
-    assert admin.get('/api/v1/production/labor').status_code == 403
 
 
 def test_union_reaches_personnel_and_tareo_at_once(app, client, ids, login):
@@ -145,7 +169,6 @@ def test_union_reaches_personnel_and_tareo_at_once(app, client, ids, login):
     session = login('admin')
     assert session.get('/api/v1/production/labor/personnel').status_code == 200
     assert session.get('/api/v1/production/labor/positions').status_code == 200
-    # production.labor.view comes from Producción Oficina.
     assert session.get('/api/v1/production/labor').status_code == 200
     # Confidential cost analytics remain out of the union: neither role has it.
     assert 'production.labor_cost.view' not in set(_me(session)['permissions'])
@@ -181,7 +204,7 @@ def test_auth_me_advertises_grants_outside_the_canonical_catalog(app, client, id
     assert 'custom.capability' in permissions
     # The union still carries both roles' catalog grants.
     assert set(ADMIN_ONLY) <= permissions
-    assert set(OFFICE_ONLY) <= permissions
+    assert set(OFFICE) <= permissions
 
 
 def test_auth_me_never_advertises_inert_legacy_aliases(app, client, ids, login):
@@ -204,6 +227,8 @@ def test_auth_me_never_advertises_inert_legacy_aliases(app, client, ids, login):
 
     login('admin')
     permissions = set(_me(client)['permissions'])
+    # El alias heredado nunca se anuncia como capacidad propia.
     assert 'produccion.ver' not in permissions
-    # The inert alias grants no production access either.
-    assert 'production.view' not in permissions
+    # Y no añade nada: `production.view` está porque el rol lo tiene en la
+    # matriz, no porque el alias lo conceda.
+    assert 'production.view' in permissions

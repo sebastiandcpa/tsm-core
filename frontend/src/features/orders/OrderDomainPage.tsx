@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { getOrder } from './api'
+import { productionOrderPath, useOrderRef, warehouseOrderPath } from './orderRef'
 import { ApiClientError } from '../../shared/api/client'
 import { Icon, type IconName } from '../../shared/ui/Icon'
 import { ErrorState, SkeletonObjectHeader } from '../../shared/ui/PageState'
@@ -10,6 +11,7 @@ import { ProductionPanel } from '../production/components/ProductionPanel'
 import { SupplyPanel } from '../warehouse/components/SupplyPanel'
 import type { OrderSummary } from './types'
 import { ProductionLifecycleActions } from './ProductionLifecycleActions'
+import { OrderActivityCenter } from './components/OrderActivityCenter'
 
 type Domain = 'production' | 'warehouse'
 
@@ -46,8 +48,14 @@ const DOMAIN_CONFIG: Record<Domain, {
 }
 
 export function OrderDomainPage({ domain }: { domain: Domain }) {
-  const { orderId } = useParams()
-  const numericId = Number(orderId)
+  const canonical = domain === 'production' ? productionOrderPath : warehouseOrderPath
+  const { id, error, retry } = useOrderRef(canonical)
+  if (error) return <ErrorState message={error.message} retry={retry} />
+  if (id === null) return <article className="page-stack domain-order-page"><SkeletonObjectHeader /></article>
+  return <OrderDomainView key={id} domain={domain} numericId={id} />
+}
+
+function OrderDomainView({ domain, numericId }: { domain: Domain; numericId: number }) {
   const [order, setOrder] = useState<OrderSummary | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -56,11 +64,6 @@ export function OrderDomainPage({ domain }: { domain: Domain }) {
   const config = DOMAIN_CONFIG[domain]
 
   useEffect(() => {
-    if (!Number.isInteger(numericId) || numericId <= 0) {
-      setError('La OT solicitada no es válida.')
-      setLoading(false)
-      return
-    }
     const controller = new AbortController()
     if (!order || order.id !== numericId) setLoading(true)
     setError(null)
@@ -120,6 +123,10 @@ export function OrderDomainPage({ domain }: { domain: Domain }) {
       <section className="object-workspace" aria-label={config.title}>
         {domain === 'production' && <ProductionLifecycleActions key={order.id} orderId={order.id} reloadKey={reloadKey} onChanged={() => setReloadKey((key) => key + 1)} onLocked={setProductionLocked} />}
         {domain === 'production' ? <ProductionPanel key={`${order.id}:${productionLocked}`} orderId={order.id} onChanged={() => setReloadKey((key) => key + 1)} /> : <SupplyPanel key={order.id} otId={order.id} onChanged={() => setReloadKey((key) => key + 1)} />}
+        {/* Mensajes, historial e incidencias también aquí: quien está editando
+            la fabricación necesita la conversación de la OT sin salir a
+            Seguimiento y volver. */}
+        {domain === 'production' && <OrderActivityCenter key={order.id} orderId={order.id} />}
       </section>
     </article>
   )

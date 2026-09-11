@@ -4,23 +4,41 @@
 .settings-table th:first-child { width: 24%; }
 .settings-table th:nth-child(2) { width: 18%; }
 .settings-table th:nth-child(4) { width: 120px; }
-.settings-table th:last-child { width: 110px; }
+.settings-table th:last-child { width: 232px; }
 .settings-table tbody td:nth-child(4),
 .settings-table tbody td:last-child { text-align: center; }
+/* La celda de acción usa gutters más estrechos que los 14px compartidos para
+   que los dos botones quepan sin empujar el scroller horizontal. */
+.settings-table thead th:last-child,
+.settings-table tbody td:last-child { padding-inline: 8px; }
 
-.settings-name { color: var(--tsm-fg-default); font-weight: 850; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.settings-name { color: var(--tsm-fg-default); font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .settings-roles { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
-.settings-edit { min-height: 28px; padding: 0 10px; font-size: 10.5px; }
+/* Both row actions live inside the fixed ACCIÓN column, so they stay
+   compact enough to sit side by side without spilling into Estado. */
+.settings-actions { /* layout y tamaño en .row-actions (approved-design.css) */ }
+/* La columna ACCIÓN es lo bastante ancha para que el par quepa sin encogerse:
+   antes medía 24px de alto con texto de 10px, el objetivo más pequeño de la
+   aplicación, en la fila que elimina cuentas. El tamaño del control lo fija
+   ahora .row-actions, compartido por todas las tablas. */
+/* Deletion is the irreversible sibling of deactivation, so it reads as danger
+   even at rest instead of only in the confirmation dialog. */
+.settings-actions .settings-delete { border-color: var(--tsm-danger-border); color: var(--tsm-danger-fg); }
+.settings-actions .settings-delete:hover:not(:disabled) { border-color: var(--tsm-danger-fg); background: var(--tsm-danger-fg); color: var(--tsm-fg-inverse); }
+.settings-reference-list { display: grid; max-height: 190px; margin: 10px 0 0; padding: 0; overflow-y: auto; gap: 2px; list-style: none; }
+.settings-reference-list li { display: flex; align-items: baseline; justify-content: space-between; padding: 5px 8px; border-radius: var(--tsm-radius-control); background: var(--tsm-surface-soft); gap: 12px; }
+.settings-reference-list span { color: var(--tsm-fg-muted); font-family: var(--tsm-font-mono, ui-monospace, monospace); font-size: 10.5px; }
+.settings-reference-list b { color: var(--tsm-fg-default); font-size: 11px; }
 .settings-reset-table { min-width: 620px; }
 .settings-reset-table th:first-child { width: 34%; }
 .settings-reset-table th:last-child { width: 150px; }
 
-.settings-form-error { margin: 0; padding: 8px 10px; border: 1px solid var(--color-danger-border); border-radius: var(--tsm-radius-control); background: var(--color-danger-soft); color: var(--color-danger); font-size: 10.5px; font-weight: 750; }
+.settings-form-error { margin: 0; padding: 8px 10px; border: 1px solid var(--color-danger-border); border-radius: var(--tsm-radius-control); background: var(--color-danger-soft); color: var(--color-danger); font-size: 10.5px; font-weight: 700; }
 
 .settings-role-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 12px; padding: 9px 10px; border: 1px solid var(--tsm-line); border-radius: var(--tsm-radius-control); background: var(--tsm-surface-soft); }
 
 .settings-views { display: inline-flex; align-self: flex-start; padding: 3px; border: 1px solid var(--tsm-border); border-radius: var(--tsm-radius-control); background: var(--tsm-bg-surface-sunken); }
-.settings-views button { min-height: 30px; padding: 0 14px; border: 0; border-radius: 4px; background: transparent; color: var(--tsm-fg-subtle); cursor: pointer; font: inherit; font-size: 12.5px; font-weight: 600; }
+.settings-views button { min-height: 32px; padding: 0 14px; border: 0; border-radius: 4px; background: transparent; color: var(--tsm-fg-subtle); cursor: pointer; font: inherit; font-size: 12.5px; font-weight: 600; }
 .settings-views button.is-active { background: var(--tsm-bg-surface); color: var(--tsm-fg-brand); box-shadow: var(--tsm-shadow-panel); }
 
 .settings-modules { display: flex; flex-direction: column; }
@@ -38,4 +56,22 @@
 
 @media (max-width: 620px) {
   .settings-role-grid { grid-template-columns: 1fr; }
+}
+
+
+/* ===== ANCLA DE FILA EN PANTALLA ESTRECHA =====
+   La primera columna deja de desplazarse para que la identidad de la fila
+   siga visible mientras se recorren las columnas de la derecha. */
+@media (max-width: 900px) {
+  .settings-table tbody th,
+  .settings-table tbody td:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 2;
+    background: var(--tsm-bg-surface);
+    box-shadow: var(--tsm-shadow-divider-right);
+  }
+  .settings-table thead th:first-child { background: var(--tsm-bg-surface-subtle); z-index: 3; }
+  .settings-table tbody tr:hover th,
+  .settings-table tbody tr:hover td:first-child { background: var(--tsm-bg-hover); }
 }

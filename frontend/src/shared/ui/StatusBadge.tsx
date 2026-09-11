@@ -5,7 +5,7 @@ type StatusTone = 'active' | 'positive' | 'warning' | 'danger' | 'neutral'
 // patterns are tested first so e.g. "Inactivo" doesn't match "activo".
 const DANGER = /vencid|atrasad|cancelad|anulad|rechazad|inactiv/i
 const WARNING = /pendient|observ|por vencer|incomplet|revisi/i
-const POSITIVE = /termin|complet|activo|liberad|conform|aprobad|despachad/i
+const POSITIVE = /termin|complet|activo|liberad|conform|aprobad|despachad|entregad/i
 const ACTIVE = /proceso|progreso|fabricand|ejecuci/i
 
 function resolveTone(status: string | null): StatusTone {

@@ -1,13 +1,17 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { ApiClientError } from '../../shared/api/client'
 import { useCan, useSession } from '../../shared/session'
 import { Icon } from '../../shared/ui/Icon'
 import { ApiErrorNotice, ApiErrorState, EmptyState, ErrorState, LoadingState, SkeletonObjectHeader } from '../../shared/ui/PageState'
 import { ProgressBar } from '../../shared/ui/ProgressBar'
 import { StatusBadge } from '../../shared/ui/StatusBadge'
+import { OrderMessageList } from './components/OrderMessageList'
+import { useDialogChrome } from '../../shared/ui/Modal'
+import { useTablistKeys, tabStop } from '../../shared/ui/useTablistKeys'
 import { PhotoReportDialog } from '../reports'
 import {
+  deleteOrderMessage,
   getOrderWorkspace,
   getOrderIncidents,
   publishTrackingDocuments,
@@ -18,6 +22,7 @@ import {
   uploadAndPublishTrackingPhoto,
   sendOrderMessage,
 } from './api'
+import { orderEditPath, orderPath, productionOrderPath, useOrderRef } from './orderRef'
 import { DrivePicker, groupByDay } from './components/DrivePicker'
 import { DocumentPreviewModal } from './components/DocumentPreviewModal'
 import { formatBusinessDateTime } from '../../shared/businessTime'
@@ -211,9 +216,19 @@ function SectionBoundary({
   return <>{children}</>
 }
 
+/**
+ * La URL de una OT es su número (AAAA-NNNN). Se resuelve aquí, una sola vez,
+ * y el resto de la pantalla sigue trabajando con la clave interna.
+ */
 export function OrderWorkspacePage() {
-  const { orderId } = useParams()
-  const numericOrderId = Number(orderId)
+  const { id, error, retry } = useOrderRef(orderPath)
+  if (error) return <ApiErrorState error={error} retry={retry} />
+  if (id === null) return <LoadingState label="Abriendo orden de trabajo" />
+  return <OrderWorkspaceView key={id} orderId={id} />
+}
+
+function OrderWorkspaceView({ orderId }: { orderId: number }) {
+  const numericOrderId = orderId
   const session = useSession()
   const canManageTracking = useCan('production.edit')
   const canViewMessages = useCan('messages.view')
@@ -221,6 +236,10 @@ export function OrderWorkspacePage() {
   const [data, setData] = useState<OrderWorkspace | null>(null)
   const [tab, setTab] = useState<Tab>('lots')
   const [activityOpen, setActivityOpen] = useState(false)
+  const [activityTrigger, setActivityTrigger] = useState<HTMLElement | null>(null)
+  const [deletingMessageId, setDeletingMessageId] = useState<number | null>(null)
+  const activityDialogRef = useRef<HTMLElement>(null)
+  const tablistKeys = useTablistKeys()
   const [activityTab, setActivityTab] = useState<'messages' | 'history' | 'incidents'>('history')
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
@@ -430,20 +449,35 @@ export function OrderWorkspacePage() {
     })
   }
 
+  async function removeMessage(message: WorkspaceEvent) {
+    if (deletingMessageId !== null) return
+    setDeletingMessageId(message.id)
+    setMessageError(null)
+    setMessageNotice('')
+    try {
+      await deleteOrderMessage(message.id)
+      await refreshWorkspace()
+      setMessageNotice('Mensaje eliminado.')
+    } catch (reason) {
+      setMessageError(asError(reason, 'No se pudo eliminar el mensaje.'))
+    } finally {
+      setDeletingMessageId(null)
+    }
+  }
+
   function retrySection() {
     void refreshWorkspace().catch((reason: unknown) => {
       setMutationError(asError(reason, 'No se pudo actualizar el seguimiento de la OT.'))
     })
   }
 
-  useEffect(() => {
-    if (!activityOpen) return
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') setActivityOpen(false)
-    }
-    document.addEventListener('keydown', onKeyDown)
-    return () => document.removeEventListener('keydown', onKeyDown)
-  }, [activityOpen])
+  // El cajón declaraba aria-modal sin atrapar el foco: el lector de pantalla
+  // ocultaba el resto de la página mientras el foco seguía en el disparador.
+  useDialogChrome(activityDialogRef, {
+    onClose: () => setActivityOpen(false),
+    returnFocus: activityTrigger,
+    active: activityOpen,
+  })
 
   if (loading) return <article className="page-stack order-workspace-page"><SkeletonObjectHeader /></article>
   if (error) return <ApiErrorState error={error} retry={() => setReloadKey((key) => key + 1)} />
@@ -668,17 +702,12 @@ export function OrderWorkspacePage() {
         <header className="workspace-communication__heading">
           <div><h3>Mensajes de la OT</h3><p>Conversación operativa en orden cronológico.</p></div>
         </header>
-        {messages.length === 0 ? (
-          <EmptyState title="Sin mensajes" message="Todavía no se han registrado mensajes para esta OT." />
-        ) : <ol className="workspace-message-list" aria-label="Mensajes de la OT">
-          {messages.map((message) => <li key={message.id} className="workspace-message">
-            <div className="workspace-message__meta">
-              <strong>{message.usuario_nombre || 'Usuario no informado'}</strong>
-              <time>{message.fecha || formatDate(message.fecha_creacion) || 'Fecha no informada'}</time>
-            </div>
-            <p>{message.mensaje}</p>
-          </li>)}
-        </ol>}
+        <OrderMessageList
+          messages={messages}
+          currentUserId={session?.id}
+          deletingId={deletingMessageId}
+          onDelete={canWriteMessages ? removeMessage : undefined}
+        />
         {canWriteMessages && <form className="workspace-message-composer" onSubmit={submitMessage}>
           <label htmlFor="order-message">Nuevo mensaje</label>
           <textarea
@@ -793,10 +822,10 @@ export function OrderWorkspacePage() {
   return <article className="page-stack order-workspace-page" aria-labelledby="order-title">
     <header className="object-header object-header--workspace">
       <div className="object-header__main">
-        <div className="object-header__title"><h1 id="order-title">{order.number} <StatusBadge status={order.status || 'Sin estado'} /></h1><p>{order.client || 'Sin cliente'} · {order.description || 'Sin descripción registrada'}</p></div>
+        <div className="object-header__title"><div className="object-header__identity"><h1 id="order-title">{order.number}</h1><StatusBadge status={order.status || 'Sin estado'} /></div><p>{order.client || 'Sin cliente'} · {order.description || 'Sin descripción registrada'}</p></div>
         <div className="page-header__actions">
-          {capabilities.edit_ot && <Link className="button button--secondary" to={`/orders/${order.id}/edit`}><Icon name="edit" /> Editar OT</Link>}
-          {capabilities.open_production && <Link className="button button--primary" to={`/production/orders/${order.id}`}><Icon name="production" /> Abrir producción</Link>}
+          {capabilities.edit_ot && <Link className="button button--secondary" to={orderEditPath(order.number)}><Icon name="edit" /> Editar OT</Link>}
+          {capabilities.open_production && <Link className="button button--primary" to={productionOrderPath(order.number)}><Icon name="production" /> Abrir producción</Link>}
         </div>
       </div>
       <aside className="object-header__aside" aria-label="Navegación de la OT">
@@ -806,7 +835,7 @@ export function OrderWorkspacePage() {
           className={`button button--secondary object-header__activity ${activityOpen ? 'is-active' : ''}`}
           aria-haspopup="dialog"
           aria-expanded={activityOpen}
-          onClick={() => { if (!canViewMessages && activityTab === 'messages') setActivityTab('history'); setActivityOpen(true) }}
+          onClick={(event) => { if (!canViewMessages && activityTab === 'messages') setActivityTab('history'); setActivityTrigger(event.currentTarget); setActivityOpen(true) }}
         ><Icon name="message" /> Centro de actividad</button>
       </aside>
     </header>
@@ -828,18 +857,18 @@ export function OrderWorkspacePage() {
 
     <section className="surface workspace-tracking-surface">
       <div className="workspace-tabbar">
-        <div className="object-header__tabs workspace-tabbar__primary" role="tablist" aria-label="Contenido operativo">{TABS.map((entry) => <button id={`order-tab-${entry.id}`} type="button" role="tab" aria-controls="order-workspace-panel" aria-selected={tab === entry.id} onClick={() => selectTab(entry.id)} className={`object-tab ${tab === entry.id ? 'is-active' : ''}`} key={entry.id}>{entry.label}</button>)}</div>
+        <div className="object-header__tabs workspace-tabbar__primary" role="tablist" aria-label="Contenido operativo" onKeyDown={tablistKeys}>{TABS.map((entry) => <button id={`order-tab-${entry.id}`} type="button" role="tab" tabIndex={tabStop(tab === entry.id)} aria-controls="order-workspace-panel" aria-selected={tab === entry.id} onClick={() => selectTab(entry.id)} className={`object-tab ${tab === entry.id ? 'is-active' : ''}`} key={entry.id}>{entry.label}</button>)}</div>
       </div>
       <div id="order-workspace-panel" className="object-workspace" role="tabpanel" aria-labelledby={`order-tab-${tab}`}>{content()}</div>
     </section>
 
     {activityOpen && <div className="activity-drawer" role="presentation" onClick={(event) => { if (event.target === event.currentTarget) setActivityOpen(false) }}>
-      <aside className="activity-drawer__panel" role="dialog" aria-modal="true" aria-labelledby="activity-drawer-title">
+      <aside ref={activityDialogRef} tabIndex={-1} className="activity-drawer__panel" role="dialog" aria-modal="true" aria-labelledby="activity-drawer-title">
         <header className="activity-drawer__header">
           <h2 id="activity-drawer-title">Centro de actividad</h2>
           <button type="button" className="activity-drawer__close" aria-label="Cerrar centro de actividad" onClick={() => setActivityOpen(false)}><Icon name="close" /></button>
         </header>
-        <div className="activity-drawer__tabs" role="tablist" aria-label="Centro de actividad">{COMMUNICATION_TABS.filter((entry) => entry.id !== 'messages' || canViewMessages).map((entry) => <button id={`order-tab-${entry.id}`} type="button" role="tab" aria-controls="activity-drawer-panel" aria-selected={activityTab === entry.id} onClick={() => selectActivityTab(entry.id)} className={`object-tab ${activityTab === entry.id ? 'is-active' : ''}`} key={entry.id}>{entry.label}</button>)}</div>
+        <div className="activity-drawer__tabs" role="tablist" aria-label="Centro de actividad" onKeyDown={tablistKeys}>{COMMUNICATION_TABS.filter((entry) => entry.id !== 'messages' || canViewMessages).map((entry) => <button id={`order-tab-${entry.id}`} type="button" role="tab" tabIndex={tabStop(activityTab === entry.id)} aria-controls="activity-drawer-panel" aria-selected={activityTab === entry.id} onClick={() => selectActivityTab(entry.id)} className={`object-tab ${activityTab === entry.id ? 'is-active' : ''}`} key={entry.id}>{entry.label}</button>)}</div>
         <div id="activity-drawer-panel" className="activity-drawer__body" role="tabpanel" aria-labelledby={`order-tab-${activityTab}`}>{activityContent()}</div>
       </aside>
     </div>}

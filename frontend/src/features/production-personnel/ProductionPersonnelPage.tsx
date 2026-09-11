@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Icon } from '../../shared/ui/Icon'
 import { ApiErrorNotice, ApiErrorState, EmptyState, SkeletonTable } from '../../shared/ui/PageState'
 import { StatusBadge } from '../../shared/ui/StatusBadge'
+import { Modal } from '../../shared/ui/Modal'
 import { useCan } from '../../shared/session'
 import {
   createProductionPerson, createProductionPosition, deleteProductionPerson,
@@ -302,7 +303,7 @@ export function ProductionPersonnelPage() {
                 <td>{person.puesto_principal ? person.puesto_principal.nombre : <span className="is-muted">Sin definir</span>}</td>
                 <td><div className="personnel-positions">{person.puestos_secundarios.length ? person.puestos_secundarios.map((position) => <span className="chip" key={position.id}>{position.nombre}</span>) : <span className="is-muted">—</span>}</div></td>
                 <td className="is-center"><StatusBadge status={person.activo ? 'Activo' : 'Inactivo'} /></td>
-                <td className="is-center"><div className="personnel-row-actions">
+                <td className="is-center"><div className="row-actions personnel-row-actions">
                   <button type="button" className="button button--secondary personnel-edit" onClick={() => openPersonModal(person)}><Icon name="edit" /> Editar</button>
                   {person.activo
                     ? <button type="button" className="button button--secondary" onClick={() => requestAction({ kind: 'deactivate-person', person })}>Desactivar</button>
@@ -317,8 +318,7 @@ export function ProductionPersonnelPage() {
         )}
       </section>
 
-      {pendingAction && <div className="workspace-modal" role="dialog" aria-modal="true" aria-label="Confirmar acción sobre el personal de producción">
-        <div className="workspace-modal__dialog personnel-modal personnel-confirm">
+      {pendingAction && <Modal onClose={() => setPendingAction(null)} busy={saving} label="Confirmar acción sobre el personal de producción" dialogClassName="personnel-modal personnel-confirm">
           <header className="workspace-modal__header">
             <h2>{pendingAction.kind === 'delete-person' ? 'Eliminar personal'
               : pendingAction.kind === 'delete-position' ? 'Eliminar puesto'
@@ -357,11 +357,10 @@ export function ProductionPersonnelPage() {
               : pendingAction.kind === 'deactivate-person' ? 'Desactivar'
               : 'Reactivar'}</button>
           </footer>
-        </div>
-      </div>}
+      </Modal>}
 
-      {personModalOpen && !positionModalOpen && <div className="workspace-modal" role="dialog" aria-modal="true" aria-label={editingPerson ? 'Editar personal de producción' : 'Nuevo personal de producción'}>
-        <div className="workspace-modal__dialog personnel-modal"><header className="workspace-modal__header"><h2>{editingPerson ? 'Editar personal' : 'Nuevo personal'}</h2><button type="button" className="icon-button" onClick={() => setPersonModalOpen(false)} aria-label="Cerrar"><Icon name="close" /></button></header>
+      {personModalOpen && !positionModalOpen && <Modal onClose={() => setPersonModalOpen(false)} busy={saving} label={editingPerson ? 'Editar personal de producción' : 'Nuevo personal de producción'} dialogClassName="personnel-modal">
+          <header className="workspace-modal__header"><h2>{editingPerson ? 'Editar personal' : 'Nuevo personal'}</h2><button type="button" className="icon-button" onClick={() => setPersonModalOpen(false)} aria-label="Cerrar"><Icon name="close" /></button></header>
           <form onSubmit={submitPerson}><div className="workspace-modal__body">
             {formError && <ApiErrorNotice error={formError} />}
             {assignmentWarning && <p className="personnel-assignment-warning" role="status">{assignmentWarning}</p>}
@@ -376,11 +375,10 @@ export function ProductionPersonnelPage() {
             </>}
             {canManageRates && <div className="personnel-financial-fields" aria-label="Configuración vigente de jornal"><div className="field"><label htmlFor="person-jornal">Jornal actual</label><input id="person-jornal" type="number" min="0.01" step="0.01" required={Boolean(personData.horasBase.trim())} value={personData.jornal} onChange={(event) => setPersonData({ ...personData, jornal: event.target.value })} placeholder="80.00" /></div><div className="field"><label htmlFor="person-base-hours">Horas base</label><input id="person-base-hours" type="number" min="0.01" step="0.01" required={Boolean(personData.jornal.trim())} value={personData.horasBase} onChange={(event) => setPersonData({ ...personData, horasBase: event.target.value })} placeholder="8" /></div><small className="personnel-field-note">Configuración vigente; no muestra analítica ni costos históricos.</small></div>}
           </div><footer className="workspace-modal__footer"><button type="button" className="button button--secondary" onClick={() => setPersonModalOpen(false)}>Cancelar</button><button type="submit" className="button button--primary" disabled={saving || positionsLoading || Boolean(positionsError)}>{saving ? 'Guardando…' : 'Guardar'}</button></footer></form>
-        </div>
-      </div>}
+      </Modal>}
 
-      {positionModalOpen && <div className="workspace-modal" role="dialog" aria-modal="true" aria-label={editingPosition ? 'Editar puesto de producción' : 'Nuevo puesto de producción'}>
-        <div className="workspace-modal__dialog personnel-modal"><header className="workspace-modal__header"><h2>{editingPosition ? 'Editar puesto' : 'Gestionar puestos'}</h2><button type="button" className="icon-button" onClick={() => setPositionModalOpen(false)} aria-label="Cerrar"><Icon name="close" /></button></header>
+      {positionModalOpen && <Modal onClose={() => setPositionModalOpen(false)} busy={saving} label={editingPosition ? 'Editar puesto de producción' : 'Nuevo puesto de producción'} dialogClassName="personnel-modal">
+          <header className="workspace-modal__header"><h2>{editingPosition ? 'Editar puesto' : 'Gestionar puestos'}</h2><button type="button" className="icon-button" onClick={() => setPositionModalOpen(false)} aria-label="Cerrar"><Icon name="close" /></button></header>
           <div className="personnel-position-list" aria-label="Puestos registrados">{positionsLoading ? <p>Cargando catálogo de puestos…</p> : positionsError ? <ApiErrorNotice error={positionsError} retry={() => setReloadKey((value) => value + 1)} /> : positions.length === 0 ? <p>No hay puestos registrados.</p> : positions.map((position) => <div className="personnel-position-row" key={position.id}><span><strong>{position.nombre}</strong><small>{position.codigo}</small></span><StatusBadge status={position.activo ? 'Activo' : 'Inactivo'} /><button type="button" className="button button--secondary personnel-edit" onClick={() => openPositionModal(position)}><Icon name="edit" /> Editar</button>{position.can_delete
               ? <button type="button" className="button button--danger" onClick={() => requestAction({ kind: 'delete-position', position })}>Eliminar</button>
               : <span className="personnel-locked" title={`En uso: ${positionReferenceSummary(position) || 'referencias operativas'}. Solo puede desactivarse.`}>En uso</span>}</div>)}</div>
@@ -391,8 +389,7 @@ export function ProductionPersonnelPage() {
             {editingPosition && <label className="check-label"><input type="checkbox" checked={positionData.activo} onChange={(event) => setPositionData({ ...positionData, activo: event.target.checked })} /> Puesto activo</label>}
             {editingPosition && <button type="button" className="button button--secondary personnel-position-toggle" disabled={saving} onClick={() => togglePosition(editingPosition)}>{editingPosition.activo ? 'Desactivar puesto' : 'Reactivar puesto'}</button>}
           </div><footer className="workspace-modal__footer"><button type="button" className="button button--secondary" onClick={() => setPositionModalOpen(false)}>Cancelar</button><button type="submit" className="button button--primary" disabled={saving}>{saving ? 'Guardando…' : 'Guardar'}</button></footer></form>
-        </div>
-      </div>}
+      </Modal>}
     </section>
   )
 }

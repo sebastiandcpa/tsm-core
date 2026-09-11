@@ -1,6 +1,10 @@
 """Catálogo canónico de roles y permisos del MES V2."""
 
 PERMISSION_SEED = (
+    # Dashboard tenía la misma llave que el catálogo de OTs. La matriz de
+    # acceso pide que Producción Planta vea las órdenes SIN ver el Dashboard,
+    # así que deja de ser el mismo permiso.
+    ('dashboard.view', 'Consultar el dashboard'),
     ('ot.view', 'Consultar órdenes de trabajo'),
     ('ot.create', 'Crear órdenes de trabajo'),
     ('ot.edit', 'Editar órdenes de trabajo'),
@@ -8,6 +12,11 @@ PERMISSION_SEED = (
     ('ot.close', 'Cerrar OT manualmente'),
     ('production.complete', 'Marcar producción como terminada'),
     ('production.view', 'Consultar producción'),
+    # Seguimiento (la cola de planta) y el espacio de trabajo por OT compartían
+    # `production.view`. Siete roles ven el seguimiento pero no deben entrar al
+    # detalle editable de una OT, así que el detalle tiene su propia llave.
+    ('production.order.view', 'Abrir la producción de una OT'),
+    ('production.tracking.view', 'Acceder al módulo Seguimiento / Producción'),
     ('production.summary.view', 'Consultar resumen de producción'),
     ('production.edit', 'Registrar avances de producción'),
     ('production.process.edit', 'Configurar procesos y rutas'),
@@ -47,6 +56,12 @@ PERMISSION_SEED = (
     ('client_portal.create', 'Crear enlaces de portal cliente'),
     ('client_portal.publish', 'Publicar en portal cliente'),
     ('client_portal.revoke', 'Revocar enlaces de portal cliente'),
+    ('requirements.view', 'Consultar requerimientos'),
+    ('requirements.create', 'Crear requerimientos'),
+    ('requirements.edit', 'Editar requerimientos'),
+    ('requirements.status', 'Actualizar estado de requerimientos'),
+    ('requirements.export', 'Exportar requerimientos a Excel'),
+    ('requirements.delete', 'Eliminar requerimientos'),
     ('users.manage', 'Gestionar usuarios'),
     ('roles.manage', 'Gestionar roles'),
     ('permissions.manage', 'Gestionar permisos'),
@@ -54,67 +69,189 @@ PERMISSION_SEED = (
     ('audit.view', 'Consultar auditoría'),
 )
 
+# Módulos visibles del sistema, en el orden y los grupos del menú superior.
+# Esta tupla es la definición única de "qué permiso hace visible cada módulo".
+#
+# Fuente: hoja "Matriz de acceso" de TSM_CORE_Permisos_Detallados_Completados,
+# que el proyecto declara fuente de verdad para VER cada módulo.
+MODULE_CATALOG = (
+    # (clave, etiqueta, permiso que da visibilidad, grupo)
+    ('dashboard', 'Dashboard', 'dashboard.view', 'operaciones'),
+    ('orders', 'Órdenes de trabajo', 'ot.view', 'operaciones'),
+    ('production', 'Seguimiento / Producción', 'production.tracking.view', 'operaciones'),
+    ('production_order', 'Producción por OT', 'production.order.view', 'operaciones'),
+    ('production_personnel', 'Personal de Producción', 'users.manage', 'recursos'),
+    ('warehouse', 'Almacén', 'warehouse.view', 'recursos'),
+    ('requirements', 'Requerimientos', 'requirements.view', 'recursos'),
+    ('reports', 'Reportes', 'reports.view', 'gestion'),
+    ('settings', 'Administración', 'users.manage', 'gestion'),
+)
+
+MODULE_GROUPS = (
+    ('operaciones', 'Operaciones'),
+    ('recursos', 'Recursos'),
+    ('gestion', 'Gestión'),
+)
+
+
+# Ver el seguimiento de planta: la cola, el avance, la mensajería y el material
+# publicado. La matriz lo trata como un único VER del módulo.
+_SEGUIMIENTO_VER = (
+    'production.view', 'production.summary.view', 'production.progress.view',
+    'messages.view', 'documents.view', 'photos.view',
+)
+
+# Casi todos los roles de consulta llevan la misma observación en el Excel:
+# "pueden ver todo y escribir mensajes". Escribir en la bitácora de la OT no es
+# editar producción, así que acompaña al VER y no a las acciones de edición.
+_SEGUIMIENTO_CONSULTA = _SEGUIMIENTO_VER + ('messages.write',)
+
+
 ROLE_SEED = (
+    # "Acceso a todo": los nueve módulos con las siete acciones en SÍ.
+    #
+    # Queda fuera a propósito `production.labor_cost.view`: el costo de mano de
+    # obra es información reservada a Gerencia por una decisión anterior del
+    # proyecto y el Excel no define ningún módulo de costos.
     ('administrador_sistema', 'Administrador del sistema', (
-        'ot.view', 'ot.create', 'ot.edit', 'ot.archive',
+        'dashboard.view',
+        'ot.view', 'ot.create', 'ot.edit', 'ot.close', 'ot.archive',
+        'production.view', 'production.summary.view', 'production.progress.view',
+        'production.edit', 'production.complete', 'production.incident.create',
+        'messages.view', 'messages.write',
+        'documents.view', 'documents.upload', 'documents.publish',
+        'photos.view', 'photos.upload', 'photos.publish',
+        'production.order.view', 'production.tracking.view', 'production.process.edit',
+        'production.personnel.assign',
+        'production.labor.view', 'production.labor.manage',
+        'production.personnel.rate.manage',
+        'warehouse.view', 'warehouse.movements.create',
+        'warehouse.kardex.view', 'warehouse.adjust',
+        'reports.view', 'reports.generate', 'reports.export',
+        'requirements.view', 'requirements.create', 'requirements.edit',
+        'requirements.status', 'requirements.export', 'requirements.delete',
         'users.manage', 'roles.manage', 'permissions.manage',
         'settings.manage', 'audit.view',
-        # Personnel setup only: maintains the CURRENT jornal and base
-        # hours. Confidential labor-cost analytics stay with Gerencia
-        # through production.labor_cost.view.
-        'production.personnel.rate.manage',
     )),
+
+    # "Puede hacer casi todo dado que él llenaría la información": órdenes,
+    # seguimiento, producción por OT y requerimientos. Sin Personal de
+    # Producción, sin Almacén, sin Reportes y sin Administración.
     ('produccion_oficina', 'Producción Oficina', (
-        'ot.view',
-        'ot.close', 'production.complete', 'production.view', 'production.summary.view', 'production.edit',
-        'production.process.edit', 'production.personnel.assign',
-        'production.labor.view', 'production.labor.manage',
-        'production.incident.create', 'production.progress.view',
+        'dashboard.view',
+        'ot.view', 'ot.create', 'ot.edit', 'ot.close', 'ot.archive',
+        'production.view', 'production.summary.view', 'production.progress.view',
+        'production.edit', 'production.complete', 'production.incident.create',
         'messages.view', 'messages.write',
-        'documents.view', 'documents.upload',
-        'documents.publish', 'photos.view', 'photos.upload', 'photos.publish',
+        'documents.view', 'documents.upload', 'documents.publish',
+        'photos.view', 'photos.upload', 'photos.publish',
+        'production.order.view', 'production.tracking.view', 'production.process.edit',
+        'production.personnel.assign',
+        'production.labor.view', 'production.labor.manage',
+        # Crear, editar, cambiar estado y exportar; eliminar queda en NO.
+        'requirements.view', 'requirements.create', 'requirements.edit',
+        'requirements.status', 'requirements.export',
     )),
+
+    # "Solo pueden ver las órdenes de trabajo para información, no más."
+    # Es el único rol al que la matriz cierra Dashboard y Seguimiento.
     ('produccion_planta', 'Producción Planta', (
-        'ot.view', 'production.view', 'production.summary.view',
-        'production.progress.view', 'messages.view',
-        'documents.view', 'photos.view', 'reports.view',
+        'ot.view',
     )),
-    ('planeamiento', 'Planeamiento', (
-        'ot.view', 'production.view', 'production.summary.view',
-        'production.progress.view', 'messages.view',
+
+    ('planeamiento', 'Planeamiento', _SEGUIMIENTO_CONSULTA + (
+        'dashboard.view', 'ot.view',
+        # Planeamiento no es un módulo de la matriz: sus permisos propios se
+        # conservan tal como estaban.
         'planning.view', 'planning.edit', 'planning.schedule.edit',
-        'reports.view', 'reports.export',
     )),
-    ('almacen', 'Almacén', (
-        'warehouse.view',
-        'warehouse.movements.create', 'warehouse.kardex.view',
-        'warehouse.adjust',
+
+    # El módulo Almacén "todavía no está operativo" y sus acciones figuran como
+    # N/A, no como NO: sus permisos de operación se conservan sin tocar.
+    ('almacen', 'Almacén', _SEGUIMIENTO_CONSULTA + (
+        'dashboard.view', 'ot.view',
+        'warehouse.view', 'warehouse.movements.create',
+        'warehouse.kardex.view', 'warehouse.adjust',
     )),
-    ('logistica', 'Logística', (
-        'ot.view', 'production.summary.view', 'warehouse.view',
-        'messages.view',
-        'logistics.view', 'logistics.dispatch.create',
-        'logistics.dispatch.edit', 'documents.view', 'documents.upload',
-        'reports.view', 'reports.export',
+
+    # Requerimientos: ver, editar, cambiar estado y exportar. Ni crear ni
+    # eliminar — "es para que miren los requerimientos de producción y cambien
+    # el estado si se compró".
+    ('logistica', 'Logística', _SEGUIMIENTO_CONSULTA + (
+        'dashboard.view', 'ot.view',
+        'requirements.view', 'requirements.edit',
+        'requirements.status', 'requirements.export',
+        'documents.upload',
+        'logistics.view', 'logistics.dispatch.create', 'logistics.dispatch.edit',
     )),
-    ('calidad', 'Calidad', (
-        'ot.view', 'production.view', 'production.summary.view',
-        'production.progress.view', 'messages.view',
+
+    ('calidad', 'Calidad', _SEGUIMIENTO_CONSULTA + (
+        'dashboard.view', 'ot.view',
+        'documents.upload', 'photos.upload',
         'quality.view', 'quality.inspect', 'quality.release',
-        'quality.documents.upload', 'documents.view', 'documents.upload',
-        'photos.view', 'photos.upload', 'reports.view', 'reports.export',
+        'quality.documents.upload',
     )),
-    ('comercial', 'Comercial', (
-        'ot.view', 'documents.view', 'photos.view', 'messages.view',
+
+    # Reportes: "puede ver toda la lista, crear reportes y exportar".
+    ('comercial', 'Comercial', _SEGUIMIENTO_CONSULTA + (
+        'dashboard.view', 'ot.view',
         'reports.view', 'reports.generate', 'reports.export',
     )),
-    ('gerencia', 'Gerencia', (
-        'ot.view', 'production.summary.view', 'documents.view', 'photos.view',
+
+    ('gerencia', 'Gerencia', _SEGUIMIENTO_CONSULTA + (
+        'dashboard.view', 'ot.view',
         'production.labor.view', 'production.labor_cost.view',
     )),
-    ('administracion', 'Administración', (
-        'ot.view', 'production.summary.view', 'documents.view', 'photos.view',
+
+    ('administracion', 'Administración', _SEGUIMIENTO_CONSULTA + (
+        'dashboard.view', 'ot.view',
     )),
 )
+
+
+
+# Permisos que la matriz del Excel gobierna, agrupados por el módulo al que
+# pertenecen. Es el alcance exacto que la sincronización puede conceder o
+# retirar: lo que no está aquí (planeamiento, logística, calidad, portal de
+# cliente, costos de mano de obra) pertenece a dominios que el Excel no
+# describe y se deja intacto.
+MODULE_PERMISSIONS = {
+    'dashboard': ('dashboard.view',),
+    'orders': ('ot.view', 'ot.create', 'ot.edit', 'ot.close', 'ot.archive'),
+    'production': (
+        'production.view', 'production.tracking.view',
+        'production.summary.view', 'production.progress.view',
+        'production.edit', 'production.complete', 'production.incident.create',
+        'messages.view', 'messages.write',
+        'documents.view', 'documents.upload', 'documents.publish',
+        'photos.view', 'photos.upload', 'photos.publish',
+    ),
+    'production_order': (
+        'production.order.view', 'production.process.edit',
+        'production.personnel.assign',
+        'production.labor.view', 'production.labor.manage',
+    ),
+    'production_personnel': (
+        'users.manage', 'production.personnel.rate.manage',
+    ),
+    'warehouse': (
+        'warehouse.view', 'warehouse.movements.create',
+        'warehouse.kardex.view', 'warehouse.adjust',
+    ),
+    'reports': ('reports.view', 'reports.generate', 'reports.export'),
+    'requirements': (
+        'requirements.view', 'requirements.create', 'requirements.edit',
+        'requirements.status', 'requirements.export', 'requirements.delete',
+    ),
+    'settings': (
+        'users.manage', 'roles.manage', 'permissions.manage',
+        'settings.manage', 'audit.view',
+    ),
+}
+
+MANAGED_PERMISSIONS = frozenset(
+    key for keys in MODULE_PERMISSIONS.values() for key in keys
+)
+
 
 ROLE_KEYS = frozenset(role[0] for role in ROLE_SEED)

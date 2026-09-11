@@ -11,28 +11,53 @@ import { ProfilePage } from '../../features/profile/ProfilePage'
 import { SettingsPage } from '../../features/users/SettingsPage'
 import { OrderDomainPage } from '../../features/orders/OrderDomainPage'
 import { ProductionPersonnelPage } from '../../features/production-personnel/ProductionPersonnelPage'
+import { RequirementsPage } from '../../features/requirements/RequirementsPage'
+import { RequirementFormPage } from '../../features/requirements/RequirementFormPage'
+import { RequirementDetailPage } from '../../features/requirements/RequirementDetailPage'
 import { OrderFormPage } from '../../features/orders/OrderFormPage'
-import { useCan } from '../../shared/session'
+import { useCan, useSession } from '../../shared/session'
+import { NAV_ITEMS } from '../layouts/AppSidebar'
 
 function RequirePermission({ permission, children }: { permission: string; children: ReactNode }) {
   return useCan(permission) ? children : <Navigate to="/profile" replace />
 }
 
+/**
+ * Destino de la raíz. Es el Dashboard para casi todo el mundo, pero Producción
+ * Planta no tiene acceso al Dashboard: enviarlo allí lo rebotaba a su perfil.
+ * Se resuelve al primer módulo que el usuario realmente tiene, igual que el
+ * logo de la barra.
+ */
+function HomeRedirect() {
+  const user = useSession()
+  const home = NAV_ITEMS.find((item) => user?.permissions.includes(item.permission))
+  return <Navigate to={home ? home.to : '/profile'} replace />
+}
+
 export function AppRoutes() {
   return <Routes>
-    <Route path="/" element={<Navigate to="/dashboard" replace />} />
-    <Route path="/dashboard" element={<RequirePermission permission="ot.view"><DashboardPage /></RequirePermission>} />
+    <Route path="/" element={<HomeRedirect />} />
+    <Route path="/dashboard" element={<RequirePermission permission="dashboard.view"><DashboardPage /></RequirePermission>} />
 
-    {/* One catalog, one per-OT workspace. */}
+    {/* One catalog, one per-OT workspace. `:orderId` es el NÚMERO de OT
+        (AAAA-NNNN), no la clave interna: es el identificador que la planta
+        reconoce. Un enlace antiguo por id se resuelve igual y se reemplaza
+        por su forma canónica — ver features/orders/orderRef.ts. */}
     <Route path="/orders" element={<RequirePermission permission="ot.view"><OrdersPage /></RequirePermission>} />
     <Route path="/orders/new" element={<RequirePermission permission="ot.create"><OrderFormPage mode="create" /></RequirePermission>} />
     <Route path="/orders/:orderId/edit" element={<RequirePermission permission="ot.edit"><OrderFormPage mode="edit" /></RequirePermission>} />
     <Route path="/orders/:orderId" element={<RequirePermission permission="ot.view"><OrderWorkspacePage /></RequirePermission>} />
 
-    <Route path="/production" element={<RequirePermission permission="production.view"><ProductionPage /></RequirePermission>} />
-    <Route path="/production/tracking" element={<RequirePermission permission="production.view"><Navigate to="/production" replace /></RequirePermission>} />
-    <Route path="/production/orders/:orderId" element={<RequirePermission permission="production.view"><OrderDomainPage domain="production" /></RequirePermission>} />
+    <Route path="/production" element={<RequirePermission permission="production.tracking.view"><ProductionPage /></RequirePermission>} />
+    <Route path="/production/tracking" element={<RequirePermission permission="production.tracking.view"><Navigate to="/production" replace /></RequirePermission>} />
+    <Route path="/production/orders/:orderId" element={<RequirePermission permission="production.order.view"><OrderDomainPage domain="production" /></RequirePermission>} />
     <Route path="/production-personnel" element={<RequirePermission permission="users.manage"><ProductionPersonnelPage /></RequirePermission>} />
+
+    {/* Un solo módulo para Compra y Servicio: el tipo es un filtro, no una ruta. */}
+    <Route path="/requirements" element={<RequirePermission permission="requirements.view"><RequirementsPage /></RequirePermission>} />
+    <Route path="/requirements/new" element={<RequirePermission permission="requirements.create"><RequirementFormPage mode="create" /></RequirePermission>} />
+    <Route path="/requirements/:requirementId/edit" element={<RequirePermission permission="requirements.edit"><RequirementFormPage mode="edit" /></RequirePermission>} />
+    <Route path="/requirements/:requirementId" element={<RequirePermission permission="requirements.view"><RequirementDetailPage /></RequirePermission>} />
 
     <Route path="/warehouse" element={<RequirePermission permission="warehouse.view"><WarehousePage /></RequirePermission>} />
     <Route path="/warehouse/orders/:orderId" element={<RequirePermission permission="warehouse.view"><OrderDomainPage domain="warehouse" /></RequirePermission>} />

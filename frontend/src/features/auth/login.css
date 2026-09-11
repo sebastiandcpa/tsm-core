@@ -19,7 +19,7 @@
   padding: clamp(2rem, 5vw, 4.5rem);
   overflow: hidden;
   border-right: 1px solid var(--tsm-border);
-  background: #fff;
+  background: var(--tsm-bg-surface);
 }
 
 .login-brand::before,
@@ -34,9 +34,9 @@
   right: -4rem;
   width: min(36vw, 31rem);
   height: min(36vw, 31rem);
-  border: 1px solid #dfe5e8;
+  border: 1px solid var(--tsm-border);
   border-radius: 50%;
-  box-shadow: 0 0 0 4rem #fff, 0 0 0 calc(4rem + 1px) #eef2f3;
+  box-shadow: 0 0 0 4rem var(--tsm-bg-surface), 0 0 0 calc(4rem + 1px) var(--tsm-bg-surface-subtle);
 }
 
 .login-brand::after {
@@ -69,11 +69,18 @@
   border-right: 1px solid var(--tsm-border);
 }
 
-.login-brand__mark img {
-  display: block;
+.login-brand__logo {
+  display: none;
   width: clamp(8.5rem, 14vw, 10.5rem);
   height: auto;
+  object-fit: contain;
 }
+
+/* Mismo criterio que el appbar: la variante se resuelve por data-theme, sin
+   parpadeo, porque el tema se estampa antes de pintar. */
+html:not([data-theme="dark"]) .login-brand__logo--light,
+[data-theme="light"] .login-brand__logo--light { display: block; }
+[data-theme="dark"] .login-brand__logo--dark { display: block; }
 
 .login-brand__copy { min-width: 0; }
 
@@ -83,7 +90,7 @@
   color: var(--tsm-brand-solid);
   font-family: var(--tsm-font-display);
   font-size: clamp(1.15rem, 2vw, 1.45rem);
-  font-weight: 750;
+  font-weight: 700;
   letter-spacing: -.01em;
 }
 
@@ -91,7 +98,7 @@
   margin-top: .3rem !important;
   color: var(--tsm-fg-subtle);
   font-size: .8rem;
-  font-weight: 650;
+  font-weight: 700;
   line-height: 1.4;
 }
 
@@ -109,7 +116,7 @@
   margin: 0;
   color: var(--tsm-fg-faint);
   font-size: .75rem;
-  font-weight: 650;
+  font-weight: 700;
   letter-spacing: .04em;
 }
 
@@ -158,7 +165,7 @@
 .login-field label {
   color: var(--tsm-fg-default);
   font-size: .8125rem;
-  font-weight: 650;
+  font-weight: 700;
 }
 
 .login-input-wrap {
@@ -285,7 +292,7 @@
   cursor: pointer;
   font: inherit;
   font-size: .8125rem;
-  font-weight: 650;
+  font-weight: 700;
   text-underline-offset: 3px;
 }
 
@@ -356,7 +363,7 @@
   cursor: pointer;
   font: inherit;
   font-size: .875rem;
-  font-weight: 650;
+  font-weight: 700;
 }
 
 @media (max-width: 56rem) {
@@ -379,7 +386,7 @@
   .login-brand::before, .login-brand::after, .login-brand__context { display: none; }
   .login-brand__identity { display: flex; width: 100%; align-items: center; justify-content: center; gap: .85rem; margin: 0; padding: 0; border: 0; }
   .login-brand__mark { min-height: 0; border: 0; }
-  .login-brand__mark img { width: 4rem; }
+  .login-brand__logo { width: 4rem; }
   .login-brand__copy { display: grid; gap: .1rem; }
   .login-brand__category { font-size: .875rem; }
   .login-brand__description { margin: 0 !important; font-size: .7rem; }

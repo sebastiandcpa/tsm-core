@@ -1,4 +1,4 @@
-import { getJson, postJson, putJson } from '../../shared/api/client'
+import { deleteJson, getJson, postJson, putJson } from '../../shared/api/client'
 
 export interface UserData {
   id: number
@@ -47,6 +47,25 @@ export async function createUser(payload: { nombre: string; username: string; pa
 
 export async function updateUser(id: number, payload: { nombre: string; username: string; activo: boolean; roles: string[]; password?: string }, signal?: AbortSignal) {
   return putJson<{ data: UserData }>(`/api/v1/users/${id}`, payload, signal)
+}
+
+export interface UserDeletionPreview {
+  id: number
+  username: string
+  nombre: string
+  deletable: boolean
+  is_self: boolean
+  reference_count: number
+  references: Record<string, number>
+}
+
+export async function getUserDeletionPreview(id: number, signal?: AbortSignal) {
+  return getJson<{ data: UserDeletionPreview }>(`/api/v1/users/${id}/deletion-preview`, signal)
+}
+
+/** Erases the account outright. Deactivation is the other, reversible path. */
+export async function deleteUser(id: number) {
+  return deleteJson<{ data: { id: number; username: string; deleted: boolean } }>(`/api/v1/users/${id}`)
 }
 
 export async function getPasswordResetRequests(signal?: AbortSignal) {

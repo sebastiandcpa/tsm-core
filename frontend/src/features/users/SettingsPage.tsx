@@ -3,16 +3,21 @@ import { ApiClientError } from '../../shared/api/client'
 import {
   completePasswordReset,
   createUser,
+  deleteUser,
   getPasswordResetRequests,
+  getUserDeletionPreview,
   getUsers,
   updateUser,
   type PasswordResetRequest,
+  type UserDeletionPreview,
   type RoleOption,
   type SettingsStats,
   type UserData,
 } from './api'
 import { Icon } from '../../shared/ui/Icon'
 import { EmptyState, ErrorState, SkeletonTable } from '../../shared/ui/PageState'
+import { Modal } from '../../shared/ui/Modal'
+import { useTablistKeys, tabStop } from '../../shared/ui/useTablistKeys'
 import { StatusBadge } from '../../shared/ui/StatusBadge'
 import './settings.css'
 
@@ -39,6 +44,7 @@ const INSTALLATION_MODULES = [
 ] as const
 
 export function SettingsPage() {
+  const tablistKeys = useTablistKeys()
   const [view, setView] = useState<'users' | 'resets' | 'modules'>('users')
   const [users, setUsers] = useState<UserData[]>([])
   const [roles, setRoles] = useState<RoleOption[]>([])
@@ -59,6 +65,10 @@ export function SettingsPage() {
   const [temporaryPasswordConfirmation, setTemporaryPasswordConfirmation] = useState('')
   const [resetFormError, setResetFormError] = useState<string | null>(null)
   const [resetSubmitting, setResetSubmitting] = useState(false)
+  const [deletionTarget, setDeletionTarget] = useState<UserData | null>(null)
+  const [deletionPreview, setDeletionPreview] = useState<UserDeletionPreview | null>(null)
+  const [deletionError, setDeletionError] = useState<string | null>(null)
+  const [deletionBusy, setDeletionBusy] = useState(false)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -108,6 +118,42 @@ export function SettingsPage() {
     setIsModalOpen(false)
     setEditingUser(null)
     setFormError(null)
+  }
+
+  async function handleOpenDeletion(user: UserData) {
+    setDeletionTarget(user)
+    setDeletionPreview(null)
+    setDeletionError(null)
+    setDeletionBusy(true)
+    try {
+      const response = await getUserDeletionPreview(user.id)
+      setDeletionPreview(response.data)
+    } catch (reason: unknown) {
+      setDeletionError(reason instanceof ApiClientError ? reason.message : 'No se pudo verificar el usuario.')
+    } finally {
+      setDeletionBusy(false)
+    }
+  }
+
+  function handleCloseDeletion() {
+    setDeletionTarget(null)
+    setDeletionPreview(null)
+    setDeletionError(null)
+    setDeletionBusy(false)
+  }
+
+  async function handleConfirmDeletion() {
+    if (!deletionTarget) return
+    setDeletionBusy(true)
+    setDeletionError(null)
+    try {
+      await deleteUser(deletionTarget.id)
+      setReloadKey((key) => key + 1)
+      handleCloseDeletion()
+    } catch (reason: unknown) {
+      setDeletionError(reason instanceof ApiClientError ? reason.message : 'No se pudo eliminar el usuario.')
+      setDeletionBusy(false)
+    }
   }
 
   function handleSubmit(event: FormEvent) {
@@ -201,10 +247,10 @@ export function SettingsPage() {
         </div>
       </header>
 
-      <div className="settings-views" role="tablist" aria-label="Secciones de administración">
-        <button type="button" role="tab" aria-selected={view === 'users'} className={view === 'users' ? 'is-active' : ''} onClick={() => setView('users')}>Usuarios</button>
-        <button type="button" role="tab" aria-selected={view === 'resets'} className={view === 'resets' ? 'is-active' : ''} onClick={() => setView('resets')}>Restablecimientos{resetRequests.length > 0 ? ` (${resetRequests.length})` : ''}</button>
-        <button type="button" role="tab" aria-selected={view === 'modules'} className={view === 'modules' ? 'is-active' : ''} onClick={() => setView('modules')}>Módulos</button>
+      <div className="settings-views" role="tablist" aria-label="Secciones de administración" onKeyDown={tablistKeys}>
+        <button type="button" role="tab" tabIndex={tabStop(view === 'users')} aria-selected={view === 'users'} className={view === 'users' ? 'is-active' : ''} onClick={() => setView('users')}>Usuarios</button>
+        <button type="button" role="tab" tabIndex={tabStop(view === 'resets')} aria-selected={view === 'resets'} className={view === 'resets' ? 'is-active' : ''} onClick={() => setView('resets')}>Restablecimientos{resetRequests.length > 0 ? ` (${resetRequests.length})` : ''}</button>
+        <button type="button" role="tab" tabIndex={tabStop(view === 'modules')} aria-selected={view === 'modules'} className={view === 'modules' ? 'is-active' : ''} onClick={() => setView('modules')}>Módulos</button>
       </div>
 
       {view === 'users' && <>
@@ -303,9 +349,18 @@ export function SettingsPage() {
                     </td>
                     <td className="is-center"><StatusBadge status={user.activo ? 'Activo' : 'Inactivo'} /></td>
                     <td className="is-center">
-                      <button type="button" className="button button--secondary settings-edit" onClick={() => handleOpenModal(user)}>
-                        <Icon name="edit" /> Editar
-                      </button>
+                      <div className="row-actions settings-actions">
+                        <button type="button" className="button button--secondary" onClick={() => handleOpenModal(user)}>
+                          <Icon name="edit" /> Editar
+                        </button>
+                        <button
+                          type="button"
+                          className="button button--secondary settings-delete"
+                          onClick={() => void handleOpenDeletion(user)}
+                        >
+                          <Icon name="close" /> Eliminar
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -364,8 +419,7 @@ export function SettingsPage() {
       )}
 
       {isModalOpen && (
-        <div className="workspace-modal" role="dialog" aria-modal="true" aria-label={editingUser ? 'Editar usuario' : 'Crear usuario'}>
-          <div className="workspace-modal__dialog">
+        <Modal onClose={handleCloseModal} label={editingUser ? 'Editar usuario' : 'Crear usuario'}>
             <header className="workspace-modal__header">
               <h2>{editingUser ? 'Editar usuario' : 'Crear usuario'}</h2>
               <button type="button" className="icon-button" onClick={handleCloseModal} aria-label="Cerrar">
@@ -437,14 +491,67 @@ export function SettingsPage() {
                 <button type="submit" className="button button--primary">Guardar</button>
               </footer>
             </form>
-          </div>
-        </div>
+        </Modal>
       )}
 
+      {deletionTarget && (
+        <Modal onClose={handleCloseDeletion} busy={deletionBusy} labelledBy="delete-user-title">
+            <header className="workspace-modal__header">
+              <div>
+                <h2 id="delete-user-title">Eliminar usuario</h2>
+                <p className="panel-note">{deletionTarget.nombre} · {deletionTarget.username}</p>
+              </div>
+              <button type="button" className="icon-button" onClick={handleCloseDeletion} disabled={deletionBusy} aria-label="Cerrar">
+                <Icon name="close" />
+              </button>
+            </header>
+            <div className="workspace-modal__body">
+              {deletionError && <p className="settings-form-error" role="alert">{deletionError}</p>}
+              {!deletionPreview && !deletionError && <p className="panel-note">Verificando el historial del usuario…</p>}
+              {deletionPreview?.deletable && (
+                <>
+                  <p className="panel-note">
+                    Esta cuenta no tiene registros operativos asociados. Se eliminará
+                    de forma permanente junto con sus roles y no podrá recuperarse.
+                  </p>
+                  <p className="panel-note">
+                    Si solo quieres retirarle el acceso conservando su historial,
+                    cierra esta ventana y desactívalo desde <strong>Editar</strong>.
+                  </p>
+                </>
+              )}
+              {deletionPreview && !deletionPreview.deletable && !deletionPreview.is_self && (
+                <>
+                  <p className="settings-form-error" role="alert">
+                    No se puede eliminar: esta cuenta tiene {deletionPreview.reference_count} referencia(s)
+                    en la operación. Borrarla eliminaría la autoría de ese trabajo.
+                  </p>
+                  <p className="panel-note">Desactívalo desde <strong>Editar</strong> para retirarle el acceso conservando su historial.</p>
+                  <ul className="settings-reference-list">
+                    {Object.entries(deletionPreview.references).map(([source, total]) => (
+                      <li key={source}><span>{source}</span><b>{total}</b></li>
+                    ))}
+                  </ul>
+                </>
+              )}
+              {deletionPreview?.is_self && (
+                <p className="settings-form-error" role="alert">No puedes eliminar tu propia cuenta.</p>
+              )}
+            </div>
+            <footer className="workspace-modal__footer">
+              <button type="button" className="button button--secondary" onClick={handleCloseDeletion} disabled={deletionBusy}>Cancelar</button>
+              <button
+                type="button"
+                className="button button--danger"
+                disabled={deletionBusy || !deletionPreview?.deletable}
+                onClick={() => void handleConfirmDeletion()}
+              >{deletionBusy ? 'Eliminando…' : 'Eliminar definitivamente'}</button>
+            </footer>
+        </Modal>
+      )}
 
       {selectedReset && (
-        <div className="workspace-modal" role="dialog" aria-modal="true" aria-labelledby="reset-admin-title">
-          <div className="workspace-modal__dialog">
+        <Modal onClose={closeReset} busy={resetSubmitting} labelledBy="reset-admin-title">
             <header className="workspace-modal__header">
               <div><h2 id="reset-admin-title">Restablecer contraseña</h2><p className="panel-note">Usuario: {selectedReset.username}</p></div>
               <button type="button" className="icon-button" onClick={closeReset} disabled={resetSubmitting} aria-label="Cerrar">
@@ -469,8 +576,7 @@ export function SettingsPage() {
                 <button type="submit" className="button button--primary" disabled={resetSubmitting}>{resetSubmitting ? 'Guardando…' : 'Guardar contraseña temporal'}</button>
               </footer>
             </form>
-          </div>
-        </div>
+        </Modal>
       )}
     </div>
   )

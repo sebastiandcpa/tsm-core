@@ -4,38 +4,6 @@
    de 4px en controles y 8px en paneles, etiquetas en castellano llano y
    nunca en versalitas diminutas. ===== */
 
-/* ===== PANEL DE CONTROL =====
-   Barra propia de cada pantalla: acción primaria a la izquierda (donde el
-   ojo llega primero), migas de pan, búsqueda y, a la derecha, paginador y
-   conmutador de vista. Es el patrón que hace predecible un ERP: siempre
-   está en el mismo sitio y siempre hace lo mismo. */
-.control-panel {
-  display: flex;
-  min-height: var(--tsm-controlpanel-height);
-  align-items: center;
-  gap: var(--tsm-space-3);
-  flex-wrap: wrap;
-  padding: 7px var(--tsm-space-4);
-  margin: calc(var(--tsm-space-4) * -1) calc(var(--tsm-space-4) * -1) 0;
-  border-bottom: 1px solid var(--tsm-border);
-  background: var(--tsm-bg-surface);
-}
-.control-panel__right { display: flex; align-items: center; gap: var(--tsm-space-3); margin-left: auto; flex-wrap: wrap; }
-
-.crumbs { display: flex; min-width: 0; align-items: center; gap: 7px; font-size: 14px; }
-.crumbs a { color: var(--tsm-fg-subtle); font-weight: 500; text-decoration: none; }
-.crumbs a:hover { color: var(--tsm-fg-brand); text-decoration: underline; text-underline-offset: 3px; }
-.crumbs i { color: var(--tsm-fg-faint); font-style: normal; }
-.crumbs b, .crumbs strong { color: var(--tsm-fg-default); font-weight: 700; letter-spacing: -.01em; }
-
-@media (max-width: 900px) {
-  .control-panel { margin: calc(var(--tsm-space-3) * -1) calc(var(--tsm-space-3) * -1) 0; padding: 7px var(--tsm-space-3); }
-  .control-panel__right { width: 100%; margin-left: 0; justify-content: space-between; }
-}
-
-/* Metric strips were unified into the shared .summary-strip/.summary-cell
-   primitive (workspace.css) so every module speaks the same KPI language. */
-
 /* ===== ROLES DE COLUMNA =====
    La alineación es un contrato: identificadores y texto a la izquierda,
    cantidades a la derecha, estado al centro. Cifras tabulares siempre. */
@@ -70,52 +38,6 @@
 .ref-link:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 
 .table-placeholder { padding: 4px 0; }
-
-/* ===== JERARQUÍA DE BOTONES =====
-   Un primario fuerte por área funcional. 36px de alto: se toca con guante
-   sobre tablet, no sólo con puntero. */
-.btn {
-  display: inline-flex;
-  min-height: var(--tsm-control-height-lg);
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  padding: 0 15px;
-  border: 1px solid transparent;
-  border-radius: var(--tsm-radius-control);
-  cursor: pointer;
-  font-family: inherit;
-  font-size: 13.5px;
-  font-weight: 600;
-  text-decoration: none;
-  white-space: nowrap;
-  transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
-}
-.btn svg { width: 16px; height: 16px; }
-.btn:focus-visible { outline: none; box-shadow: var(--focus-ring); }
-.btn:disabled { border-color: var(--tsm-border); background: var(--tsm-bg-disabled); color: var(--tsm-fg-disabled); cursor: not-allowed; }
-
-.btn--primary { border-color: transparent; background: var(--tsm-brand-solid); color: var(--tsm-fg-inverse); }
-.btn--primary:hover:not(:disabled) { background: var(--tsm-brand-strong); border-color: transparent; }
-
-.btn--default { border-color: var(--tsm-border-strong); background: var(--tsm-bg-surface); color: var(--tsm-fg-default); }
-.btn--default:hover:not(:disabled) { background: var(--tsm-bg-hover); border-color: var(--tsm-fg-faint); }
-
-.btn--subtle { background: transparent; color: var(--tsm-fg-subtle); font-weight: 500; }
-.btn--subtle:hover:not(:disabled) { background: var(--tsm-bg-hover); color: var(--tsm-fg-default); }
-
-.btn--danger { border-color: var(--tsm-danger-border); background: var(--tsm-danger-bg); color: var(--tsm-danger-fg); }
-.btn--danger:hover:not(:disabled) { background: var(--tsm-danger-bg); border-color: var(--tsm-danger-fg); }
-
-/* Sólo con nombre accesible y tooltip. */
-.btn--icon { width: var(--tsm-control-height-lg); min-height: var(--tsm-control-height-lg); padding: 0; }
-
-/* ===== BARRA DE ACCIÓN DE PÁGINA ===== */
-.page-bar { display: flex; min-height: 36px; align-items: center; justify-content: space-between; gap: var(--tsm-space-3); flex-wrap: wrap; }
-.page-bar__context { min-width: 0; color: var(--tsm-fg-subtle); font-size: 13px; font-weight: 500; }
-.page-bar__actions { display: flex; align-items: center; gap: var(--tsm-space-2); flex-wrap: wrap; }
-.page-bar__hint { display: inline-flex; align-items: center; gap: 6px; color: var(--tsm-fg-subtle); font-size: 12px; font-weight: 500; }
-.page-bar__hint svg { width: 15px; height: 15px; }
 
 /* KPI tiles were unified into the shared .summary-strip/.summary-cell
    primitive (workspace.css) so every module speaks the same KPI language. */

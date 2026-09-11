@@ -33,22 +33,39 @@ def test_final_role_matrix_and_additive_union(app, client, ids, login):
         )
         db.session.add_all([warehouse, commercial, management])
         db.session.commit()
+        # La matriz de acceso da los nueve módulos al administrador, así que
+        # ya no se queda fuera de producción ni de reportes.
         assert admin.has_permission('ot.create')
-        assert not admin.has_permission('production.view')
-        assert not admin.has_permission('reports.generate')
-        assert not admin.has_permission('production.labor_cost.view')
-        admin.roles.append(office_role)
-        db.session.commit()
         assert admin.has_permission('production.view')
-        assert not admin.has_permission('reports.generate')
+        assert admin.has_permission('production.order.view')
+        assert admin.has_permission('reports.generate')
+        assert admin.has_permission('warehouse.view')
+        # El costo de mano de obra sigue siendo exclusivo de Gerencia.
+        assert not admin.has_permission('production.labor_cost.view')
+
+        # La unión sigue siendo aditiva: añadir roles nunca quita nada.
+        antes = {
+            permiso.clave
+            for rol in admin.roles for permiso in rol.permisos
+        }
+        admin.roles.append(office_role)
         admin.roles.append(commercial_role)
         db.session.commit()
-        assert admin.has_permission('production.view')
-        assert admin.has_permission('reports.generate')
-        assert not admin.has_permission('warehouse.view')
-        assert warehouse.has_permission('warehouse.view') and not warehouse.has_permission('ot.view')
-        assert commercial.has_permission('reports.generate') and not commercial.has_permission('production.view')
-        assert management.has_permission('production.labor_cost.view') and not management.has_permission('production.edit')
+        for clave in antes:
+            assert admin.has_permission(clave)
+        assert not admin.has_permission('production.labor_cost.view')
+
+        # Cada rol por separado ve exactamente sus módulos.
+        assert warehouse.has_permission('warehouse.view')
+        assert warehouse.has_permission('ot.view')          # Órdenes: SÍ
+        assert not warehouse.has_permission('reports.view')  # Reportes: NO
+        assert commercial.has_permission('reports.generate')
+        assert commercial.has_permission('production.view')       # Seguimiento
+        assert not commercial.has_permission('production.order.view')
+        assert not commercial.has_permission('requirements.view')
+        assert management.has_permission('production.labor_cost.view')
+        assert not management.has_permission('production.edit')
+        assert not management.has_permission('reports.view')
 
     login('admin')
     # The assigned roles above are unioned at request time, rather than an
@@ -67,11 +84,11 @@ def test_administrator_configures_rates_without_labor_cost_visibility(app, clien
         management.roles = [_role('gerencia')]
         db.session.commit()
 
-        # Administrator maintains the CURRENT jornal/base hours...
+        # El administrador mantiene el jornal y las horas base...
         assert admin.has_permission('production.personnel.rate.manage')
-        # ...but never sees historical OT labor cost.
+        # ...pero nunca ve el costo de mano de obra de la OT. El Excel no
+        # define ningún módulo de costos, así que esa reserva se mantiene.
         assert not admin.has_permission('production.labor_cost.view')
-        assert not admin.has_permission('production.labor.view')
 
         # Gerencia is the only role with confidential labor-cost visibility and
         # cannot reconfigure personnel rates.
@@ -103,6 +120,6 @@ def test_administrator_can_set_and_read_personnel_rate(app, client, ids, login):
     assert listed.status_code == 200
     assert listed.get_json()['data'][0]['jornal_actual'] == '120.00'
 
-    # Tareo records remain gated by production.labor_cost.view, which the
-    # Administrator does not hold.
-    assert session.get('/api/v1/production/labor').status_code == 403
+    # El tareo entra en "Producción por OT", que la matriz concede al
+    # administrador; el costo sigue fuera.
+    assert session.get('/api/v1/production/labor').status_code == 200

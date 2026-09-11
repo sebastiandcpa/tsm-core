@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { NavLink, useLocation } from 'react-router-dom'
+import { Link, NavLink, useLocation } from 'react-router-dom'
 import logoLight from '../../assets/tsm-core-logo-light.png'
 import logoDark from '../../assets/tsm-core-logo-dark.png'
 import { Icon } from '../../shared/ui/Icon'
@@ -14,6 +14,7 @@ const PAGE_TITLES: Array<[string, string]> = [
   ['/orders', 'Órdenes de trabajo'],
   ['/production', 'Producción'],
   ['/production-personnel', 'Personal de Producción'],
+  ['/requirements', 'Requerimientos'],
   ['/warehouse', 'Almacén'],
   ['/reports', 'Reportes'],
   ['/profile', 'Mi perfil'],
@@ -53,6 +54,7 @@ export function AppShell({ user, children }: AppShellProps) {
   const [roleMenuOpen, setRoleMenuOpen] = useState(false)
   const [theme, setThemeState] = useState<Theme>(() => getTheme())
   const roleMenuRef = useRef<HTMLDivElement>(null)
+  const mainRef = useRef<HTMLElement>(null)
   const location = useLocation()
 
   useEffect(() => {
@@ -62,6 +64,19 @@ export function AppShell({ user, children }: AppShellProps) {
 
   useEffect(() => {
     document.title = `${resolvePageTitle(location.pathname)} · TSM Core`
+  }, [location.pathname])
+
+  // En una SPA el cambio de ruta no mueve el foco, así que quien navega con
+  // teclado o lector de pantalla se queda en el enlace del módulo y no recibe
+  // ningún aviso de que la página cambió. Se lleva el foco al contenido, sin
+  // desplazar la vista y sin hacerlo en el primer render.
+  const firstRender = useRef(true)
+  useEffect(() => {
+    if (firstRender.current) {
+      firstRender.current = false
+      return
+    }
+    mainRef.current?.focus({ preventScroll: true })
   }, [location.pathname])
 
   // Escape cierra el cajón — un cajón sin salida de teclado es una trampa.
@@ -94,15 +109,21 @@ export function AppShell({ user, children }: AppShellProps) {
     try {
       await fetch('/api/v1/auth/logout', { method: 'POST', credentials: 'include' })
     } catch {
-      // proceed to reload regardless
+      // se sale igual: la sesión del servidor ya puede estar cerrada
     }
-    window.location.reload()
+    // Se sale a la raíz pública, no se recarga la ruta protegida actual: la
+    // URL deja de mostrar `/production` y `replace` evita que Atrás la
+    // devuelva como entrada viva del historial.
+    window.location.replace('/')
   }, [])
 
   const hasNav = NAV_ITEMS.some((item) => hasCapability(user, item.permission))
+  // Primer módulo que el usuario realmente tiene; NAV_ITEMS empieza por Dashboard.
+  const home = NAV_ITEMS.find((item) => hasCapability(user, item.permission))
 
   return (
     <div className={`app-shell${drawerOpen ? ' is-drawer-open' : ''}`}>
+      <a className="skip-link" href="#main-content">Saltar al contenido</a>
       <header className="appbar">
         <div className="appbar__shell">
         {hasNav && (
@@ -118,7 +139,11 @@ export function AppShell({ user, children }: AppShellProps) {
           </button>
         )}
 
-        <span className="appbar__brand" role="img" aria-label="TSM Core">
+        {/* La marca vuelve al inicio, que es lo que un usuario espera al pulsar
+            el logo. El destino se toma de NAV_ITEMS: para casi todos es el
+            Dashboard, y para quien no tenga esa capacidad es el primer módulo
+            que sí posee, de modo que el logo nunca lleva a una ruta prohibida. */}
+        <Link className="appbar__brand" to={home ? home.to : '/profile'} aria-label={`TSM Core · Ir a ${home ? home.label : 'Mi perfil'}`}>
           <img
             src={logoLight}
             alt=""
@@ -135,9 +160,18 @@ export function AppShell({ user, children }: AppShellProps) {
             width={815}
             height={723}
           />
-        </span>
+        </Link>
 
         <nav className="appbar__menu" id="app-navigation" aria-label="Módulos">
+          {user.roles[0] && (
+            <div className="appbar__drawer-role">
+              <span>Rol asignado</span>
+              <strong>{ROLE_LABELS[user.roles[0]] || user.roles[0]}</strong>
+              {user.roles.length > 1 && (
+                <small>{user.roles.slice(1).map((role) => ROLE_LABELS[role] || role).join(' · ')}</small>
+              )}
+            </div>
+          )}
           <AppMenu user={user} onNavigate={() => setDrawerOpen(false)} />
         </nav>
 
@@ -210,8 +244,8 @@ export function AppShell({ user, children }: AppShellProps) {
         />
       )}
 
-      <div className="app-column">
-        <main className="app-main">{children}</main>
+      <div className="app-column" inert={drawerOpen || undefined}>
+        <main id="main-content" ref={mainRef} tabIndex={-1} className="app-main">{children}</main>
       </div>
     </div>
   )

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { StatusBadge } from '../../../shared/ui/StatusBadge'
 import type { ProductionOrderListItem } from '../types'
 import { processIdentity } from '../../../shared/ui/processIdentity'
+import { productionOrderPath } from '../../orders/orderRef'
 
 const number = new Intl.NumberFormat('es-PE', { maximumFractionDigits: 0 })
 const date = new Intl.DateTimeFormat('es-PE', {
@@ -31,7 +32,7 @@ export function ProductionQueueRow({ order }: { order: ProductionOrderListItem }
   return (
     <tr>
       <th scope="row" className="queue-col-ot">
-        <Link className="data-table__ref" to={`/production/orders/${order.id}`}>{order.number}</Link>
+        <Link className="data-table__ref" to={productionOrderPath(order.number)}>{order.number}</Link>
         <small className="data-table__sub">{order.client || 'Sin cliente'}</small>
       </th>
       <td className="queue-col-desc">

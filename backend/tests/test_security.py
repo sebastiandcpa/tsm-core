@@ -115,7 +115,7 @@ def test_progress_cannot_exceed_component_quantity(client, login, ids):
 
 
 def test_report_image_count_is_limited(client, login, ids):
-    login('editor')
+    login('admin')
     selected_images = [{'process_name': 'PROCESO', 'image_id': f'imagen_{index}'} for index in range(31)]
 
     response = client.post(
@@ -127,7 +127,7 @@ def test_report_image_count_is_limited(client, login, ids):
 
 
 def test_report_rejects_malformed_image_identifiers(client, login, ids):
-    login('editor')
+    login('admin')
 
     response = client.post(
         f"/api/v1/production/orders/{ids['ot']}/photo-report",
@@ -139,7 +139,46 @@ def test_report_rejects_malformed_image_identifiers(client, login, ids):
     assert response.status_code == 400
 
 
-def test_viewer_reads_production_and_tracking_without_edit_capability(client, login, ids):
+def _solo_lectura_de_fabricacion(app, ids):
+    """Configura un rol de consulta con acceso a Producción por OT.
+
+    Ningún rol de la matriz abre el detalle de fabricación sin poder editarlo,
+    de modo que la separación entre leer y editar se comprueba con un rol
+    configurado a propósito, como el que un administrador puede crear.
+    """
+    from db_config import db
+    from models.usuario import PermisoSistema, RolSistema, Usuario
+    from utils.production_schema import ensure_production_storage_schema
+
+    concedidos = (
+        'production.view', 'production.order.view', 'production.summary.view',
+        'production.progress.view', 'messages.view', 'documents.view',
+        'photos.view', 'ot.view',
+    )
+    with app.app_context():
+        ensure_production_storage_schema()
+        rol = RolSistema.query.filter_by(clave='consulta_fabricacion').first()
+        if rol is None:
+            rol = RolSistema(
+                clave='consulta_fabricacion',
+                nombre='Consulta de fabricación',
+                activo=True,
+            )
+            db.session.add(rol)
+        for clave in concedidos:
+            permiso = PermisoSistema.query.filter_by(clave=clave).first()
+            if permiso is None:
+                permiso = PermisoSistema(clave=clave, nombre=clave)
+                db.session.add(permiso)
+            if permiso not in rol.permisos:
+                rol.permisos.append(permiso)
+        usuario = db.session.get(Usuario, ids['users']['viewer'])
+        usuario.roles = [rol]
+        db.session.commit()
+
+
+def test_viewer_reads_production_and_tracking_without_edit_capability(app, client, login, ids):
+    _solo_lectura_de_fabricacion(app, ids)
     login('viewer')
 
     response = client.get(f"/api/v1/production/orders/{ids['ot']}")
@@ -206,6 +245,7 @@ def test_tracking_view_summarizes_progress_personnel_and_log(app, client, login,
         ))
         db.session.commit()
 
+    _solo_lectura_de_fabricacion(app, ids)
     login('viewer')
     response = client.get(f"/api/v1/production/orders/{ids['ot']}")
 
@@ -284,6 +324,7 @@ def test_messages_and_audit_history_are_returned_separately(app, client, login, 
         ])
         db.session.commit()
 
+    _solo_lectura_de_fabricacion(app, ids)
     login('viewer')
     messages = client.get(f"/api/mensajes/{ids['ot']}")
     tracking = client.get(f"/api/seguimiento/{ids['ot']}")

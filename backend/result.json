@@ -1,0 +1,542 @@
+{
+  "mode": "execute",
+  "source": {
+    "target": "postgresql://ep-long-bonus-aq7zs0ex-pooler.c-8.us-east-1.aws.neon.tech/neondb sslmode=require",
+    "revision": "20260824_0014"
+  },
+  "target": {
+    "target": "postgresql://tsm-core-pg-2026.postgres.database.azure.com:5432/tsm_core sslmode=require",
+    "revision": "20260905_0027"
+  },
+  "plan": {
+    "order": [
+      "personal_produccion",
+      "usuarios",
+      "catalogo_ot",
+      "bitacora_ot",
+      "documentos_seguimiento",
+      "fotos_seguimiento",
+      "packing_lists",
+      "importaciones_packing_list",
+      "componentes_ot",
+      "avance_elemento_proceso",
+      "movimientos_almacen",
+      "asignaciones_personal_proceso"
+    ],
+    "skipped_missing_on_target": [],
+    "preserved": [
+      "alembic_version",
+      "permisos_sistema",
+      "procesos_produccion",
+      "rol_permisos",
+      "roles_sistema",
+      "ruta_procesos",
+      "rutas_produccion",
+      "system_installation",
+      "system_modules"
+    ],
+    "columns": {
+      "asignaciones_personal_proceso": {
+        "copy": [
+          "id",
+          "avance_id",
+          "personal_id",
+          "asignado_por_id",
+          "fecha_creacion",
+          "fecha_actualizacion"
+        ],
+        "source_only": [],
+        "target_only": [
+          "rol_trabajo",
+          "estado",
+          "vigente_desde",
+          "vigente_hasta"
+        ]
+      },
+      "avance_elemento_proceso": {
+        "copy": [
+          "id",
+          "componente_id",
+          "proceso_id",
+          "orden",
+          "aplica",
+          "cantidad_completada",
+          "fecha_inicio",
+          "fecha_fin",
+          "actualizado_por_id",
+          "fecha_actualizacion"
+        ],
+        "source_only": [],
+        "target_only": [
+          "ruta_version_proceso_id",
+          "estado"
+        ]
+      },
+      "bitacora_ot": {
+        "copy": [
+          "id",
+          "ot_id",
+          "usuario_id",
+          "usuario_nombre",
+          "mensaje",
+          "tipo",
+          "fecha_creacion"
+        ],
+        "source_only": [],
+        "target_only": []
+      },
+      "catalogo_ot": {
+        "copy": [
+          "item",
+          "ot",
+          "cliente",
+          "fecha_iniciado",
+          "descripcion",
+          "estado",
+          "fecha_termino",
+          "version",
+          "process_weights",
+          "active_processes",
+          "archivado",
+          "fecha_archivado",
+          "archivado_por_id",
+          "fecha_actualizacion"
+        ],
+        "source_only": [],
+        "target_only": []
+      },
+      "componentes_ot": {
+        "copy": [
+          "id",
+          "pl_id",
+          "marca",
+          "cantidad",
+          "descripcion",
+          "longitud",
+          "categoria",
+          "subcategoria",
+          "unidad",
+          "ubicacion",
+          "perfil",
+          "material",
+          "longitud_mm",
+          "area_unitaria_m2",
+          "area_total_m2",
+          "peso_unitario_kg",
+          "peso_total_kg",
+          "fila_origen",
+          "ruta_id",
+          "importacion_id",
+          "tipo",
+          "estado_suministro",
+          "operario",
+          "fecha_realizacion",
+          "hab_real",
+          "arm_real",
+          "sol_real",
+          "lim_real",
+          "lib_real",
+          "gal_real",
+          "are_real",
+          "pin_real",
+          "des_real",
+          "alerta",
+          "fecha_inicio_real",
+          "fecha_termino_real"
+        ],
+        "source_only": [],
+        "target_only": [
+          "revision_item_id",
+          "ruta_version_id"
+        ]
+      },
+      "documentos_seguimiento": {
+        "copy": [
+          "id",
+          "ot_id",
+          "categoria",
+          "drive_file_id",
+          "drive_folder_id",
+          "nombre",
+          "mime_type",
+          "tamano",
+          "carpeta_nombre",
+          "actualizado_por_id",
+          "fecha_actualizacion"
+        ],
+        "source_only": [],
+        "target_only": []
+      },
+      "fotos_seguimiento": {
+        "copy": [
+          "id",
+          "ot_id",
+          "drive_file_id",
+          "nombre",
+          "orden",
+          "actualizado_por_id",
+          "fecha_actualizacion"
+        ],
+        "source_only": [],
+        "target_only": []
+      },
+      "importaciones_packing_list": {
+        "copy": [
+          "id",
+          "pl_id",
+          "archivo",
+          "hoja",
+          "ot_detectada",
+          "cantidad_items",
+          "advertencias",
+          "creado_por_id",
+          "fecha_creacion"
+        ],
+        "source_only": [],
+        "target_only": [
+          "estado",
+          "site_detectado",
+          "checksum",
+          "payload_normalizado",
+          "motivo_rechazo",
+          "fecha_resolucion"
+        ]
+      },
+      "movimientos_almacen": {
+        "copy": [
+          "id",
+          "componente_id",
+          "packing_list_id",
+          "ot_id",
+          "codigo",
+          "descripcion",
+          "cantidad",
+          "unidad",
+          "estado_anterior",
+          "estado_nuevo",
+          "usuario_id",
+          "usuario_nombre",
+          "fecha_creacion"
+        ],
+        "source_only": [],
+        "target_only": []
+      },
+      "packing_lists": {
+        "copy": [
+          "id",
+          "ot_id",
+          "nombre",
+          "site",
+          "orden",
+          "version",
+          "archivado",
+          "fecha_archivado",
+          "fecha_inicio_real",
+          "fecha_termino_real",
+          "archivado_por_id",
+          "fecha_creacion",
+          "fecha_actualizacion"
+        ],
+        "source_only": [],
+        "target_only": [
+          "estado"
+        ]
+      },
+      "personal_produccion": {
+        "copy": [
+          "id",
+          "nombre",
+          "nombre_clave",
+          "activo",
+          "fecha_creacion",
+          "fecha_actualizacion"
+        ],
+        "source_only": [],
+        "target_only": [
+          "puesto_principal_id",
+          "jornal_actual",
+          "horas_base_jornal"
+        ]
+      },
+      "usuarios": {
+        "copy": [
+          "id",
+          "username",
+          "password_hash",
+          "rol",
+          "activo",
+          "nombre"
+        ],
+        "source_only": [],
+        "target_only": []
+      }
+    }
+  },
+  "rbac": {
+    "mapped": 10,
+    "unmapped_source_roles": [],
+    "source_roles": [
+      "administracion",
+      "administrador_sistema",
+      "almacen",
+      "calidad",
+      "comercial",
+      "gerencia",
+      "logistica",
+      "planeamiento",
+      "produccion_oficina",
+      "produccion_planta"
+    ],
+    "target_roles": [
+      "administracion",
+      "administrador_sistema",
+      "almacen",
+      "calidad",
+      "comercial",
+      "gerencia",
+      "logistica",
+      "planeamiento",
+      "produccion_oficina",
+      "produccion_planta"
+    ]
+  },
+  "lookups": {
+    "procesos_produccion": {
+      "mapped": 9,
+      "missing": []
+    },
+    "rutas_produccion": {
+      "mapped": 2,
+      "missing": []
+    }
+  },
+  "source_counts": {
+    "asignaciones_personal_proceso": 0,
+    "avance_elemento_proceso": 5850,
+    "bitacora_ot": 110,
+    "catalogo_ot": 204,
+    "componentes_ot": 694,
+    "documentos_seguimiento": 1,
+    "fotos_seguimiento": 2,
+    "importaciones_packing_list": 9,
+    "movimientos_almacen": 0,
+    "packing_lists": 4,
+    "personal_produccion": 1,
+    "usuarios": 4
+  },
+  "target_pre_counts": {
+    "asignaciones_personal_proceso": 0,
+    "avance_elemento_proceso": 0,
+    "bitacora_ot": 0,
+    "catalogo_ot": 0,
+    "componentes_ot": 0,
+    "documentos_seguimiento": 0,
+    "fotos_seguimiento": 0,
+    "importaciones_packing_list": 0,
+    "movimientos_almacen": 0,
+    "packing_lists": 0,
+    "personal_produccion": 0,
+    "usuarios": 0
+  },
+  "legacy_sentinels_normalized": {},
+  "target_preexisting_operational": {},
+  "collisions": {},
+  "frozen_before": {
+    "catalogo_ot": 14,
+    "usuarios": 6
+  },
+  "copied": {
+    "personal_produccion": 1,
+    "usuarios": 4,
+    "catalogo_ot": 204,
+    "bitacora_ot": 110,
+    "documentos_seguimiento": 1,
+    "fotos_seguimiento": 2,
+    "packing_lists": 4,
+    "importaciones_packing_list": 9,
+    "componentes_ot": 694,
+    "avance_elemento_proceso": 5850,
+    "movimientos_almacen": 0,
+    "asignaciones_personal_proceso": 0
+  },
+  "user_roles_assigned": 7,
+  "user_roles_skipped": [],
+  "sequences": {
+    "asignaciones_personal_proceso": {
+      "sequence": "public.asignaciones_personal_proceso_id_seq",
+      "next_value": 1
+    },
+    "avance_elemento_proceso": {
+      "sequence": "public.avance_elemento_proceso_id_seq",
+      "next_value": 16597
+    },
+    "bitacora_ot": {
+      "sequence": "public.bitacora_ot_id_seq",
+      "next_value": 111
+    },
+    "catalogo_ot": {
+      "sequence": "public.catalogo_ot_item_seq",
+      "next_value": 212
+    },
+    "componentes_ot": {
+      "sequence": "public.componentes_ot_id_seq",
+      "next_value": 2030
+    },
+    "documentos_seguimiento": {
+      "sequence": "public.documentos_seguimiento_id_seq",
+      "next_value": 2
+    },
+    "fotos_seguimiento": {
+      "sequence": "public.fotos_seguimiento_id_seq",
+      "next_value": 3
+    },
+    "importaciones_packing_list": {
+      "sequence": "public.importaciones_packing_list_id_seq",
+      "next_value": 13
+    },
+    "movimientos_almacen": {
+      "sequence": "public.movimientos_almacen_id_seq",
+      "next_value": 1
+    },
+    "packing_lists": {
+      "sequence": "public.packing_lists_id_seq",
+      "next_value": 5
+    },
+    "personal_produccion": {
+      "sequence": "public.personal_produccion_id_seq",
+      "next_value": 2
+    },
+    "usuarios": {
+      "sequence": "public.usuarios_id_seq",
+      "next_value": 5
+    }
+  },
+  "validation": {
+    "tables": [
+      {
+        "table": "asignaciones_personal_proceso",
+        "source_count": 0,
+        "target_count": 0,
+        "difference": 0,
+        "result": "PASS"
+      },
+      {
+        "table": "avance_elemento_proceso",
+        "source_count": 5850,
+        "target_count": 5850,
+        "difference": 0,
+        "result": "PASS"
+      },
+      {
+        "table": "bitacora_ot",
+        "source_count": 110,
+        "target_count": 110,
+        "difference": 0,
+        "result": "PASS"
+      },
+      {
+        "table": "catalogo_ot",
+        "source_count": 204,
+        "target_count": 204,
+        "difference": 0,
+        "result": "PASS"
+      },
+      {
+        "table": "componentes_ot",
+        "source_count": 694,
+        "target_count": 694,
+        "difference": 0,
+        "result": "PASS"
+      },
+      {
+        "table": "documentos_seguimiento",
+        "source_count": 1,
+        "target_count": 1,
+        "difference": 0,
+        "result": "PASS"
+      },
+      {
+        "table": "fotos_seguimiento",
+        "source_count": 2,
+        "target_count": 2,
+        "difference": 0,
+        "result": "PASS"
+      },
+      {
+        "table": "importaciones_packing_list",
+        "source_count": 9,
+        "target_count": 9,
+        "difference": 0,
+        "result": "PASS"
+      },
+      {
+        "table": "movimientos_almacen",
+        "source_count": 0,
+        "target_count": 0,
+        "difference": 0,
+        "result": "PASS"
+      },
+      {
+        "table": "packing_lists",
+        "source_count": 4,
+        "target_count": 4,
+        "difference": 0,
+        "result": "PASS"
+      },
+      {
+        "table": "personal_produccion",
+        "source_count": 1,
+        "target_count": 1,
+        "difference": 0,
+        "result": "PASS"
+      },
+      {
+        "table": "usuarios",
+        "source_count": 4,
+        "target_count": 4,
+        "difference": 0,
+        "result": "PASS"
+      }
+    ],
+    "frozen": {
+      "catalogo_ot": {
+        "expected": 14,
+        "actual": 14,
+        "result": "PASS"
+      },
+      "usuarios": {
+        "expected": 6,
+        "actual": 6,
+        "result": "PASS"
+      }
+    },
+    "v6_tables": {
+      "puestos_produccion": {
+        "present": true,
+        "rows": 0,
+        "result": "PASS"
+      },
+      "personal_puestos_produccion": {
+        "present": true,
+        "rows": 0,
+        "result": "PASS"
+      },
+      "registros_tareo_produccion": {
+        "present": true,
+        "rows": 0,
+        "result": "PASS"
+      },
+      "ot_produccion_meta": {
+        "present": true,
+        "rows": 0,
+        "result": "PASS"
+      }
+    },
+    "orphans": {},
+    "duplicates": {},
+    "revision": "20260905_0027",
+    "orphan_total": 0,
+    "duplicate_total": 0
+  },
+  "result": "PASS"
+}

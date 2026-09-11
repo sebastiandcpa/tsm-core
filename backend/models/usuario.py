@@ -109,13 +109,19 @@ class Usuario(db.Model, UserMixin):
 
     LEGACY_PERMISSION_FALLBACK = {
         'admin': {
+            'dashboard.view',
             'ot.view', 'ot.create', 'ot.edit', 'ot.archive',
+            'production.view', 'production.order.view',
+            'warehouse.view', 'reports.view', 'reports.generate',
             'users.manage', 'roles.manage', 'permissions.manage',
             'settings.manage', 'audit.view',
+            'requirements.view', 'requirements.create', 'requirements.edit',
+            'requirements.status', 'requirements.export', 'requirements.delete',
         },
         'editor': {
-            'ot.view',
-            'production.view', 'production.summary.view', 'production.edit',
+            'dashboard.view', 'ot.view',
+            'production.view', 'production.order.view',
+            'production.summary.view', 'production.edit',
             'production.process.edit', 'production.personnel.assign',
             'production.labor.view', 'production.labor.manage',
             'production.incident.create',

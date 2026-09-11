@@ -6,6 +6,7 @@ import {
   type OtPhoto,
 } from '../api'
 import { Icon } from '../../../shared/ui/Icon'
+import { useTablistKeys } from '../../../shared/ui/useTablistKeys'
 import { ApiErrorNotice, ApiErrorState, EmptyState, LoadingState } from '../../../shared/ui/PageState'
 
 export interface PhotoReportTarget {
@@ -68,6 +69,7 @@ export function PhotoReportDialog({
   const [reportUrl, setReportUrl] = useState<string | null>(null)
   const [processes, setProcesses] = useState<ReportProcess[]>(seedProcesses)
   const [activeKey, setActiveKey] = useState('seed-0')
+  const tablistKeys = useTablistKeys()
   const [renaming, setRenaming] = useState<string | null>(null)
   const [brokenThumbnails, setBrokenThumbnails] = useState<string[]>([])
 
@@ -284,9 +286,10 @@ export function PhotoReportDialog({
         </div>
       </header>
 
-      <div className="report-process-strip" role="tablist" aria-label="Procesos del reporte">
+      <div className="report-process-strip" role="tablist" aria-label="Procesos del reporte" onKeyDown={tablistKeys}>
         {processes.map((process) => (renaming === process.key
           ? <input
+              type="text"
               key={process.key}
               className="report-process__input"
               defaultValue={process.name}

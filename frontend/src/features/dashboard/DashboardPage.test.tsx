@@ -223,7 +223,7 @@ describe('DashboardPage current-state analytics', () => {
     const { container } = renderDashboard()
     const heading = await screen.findByRole('heading', { name: 'OTs en producción ahora' })
     const section = heading.closest('section') as HTMLElement
-    expect(within(section).getByRole('link', { name: /Abrir OT-2401, 42[.,]5 por ciento/ }).getAttribute('href')).toBe('/orders/41')
+    expect(within(section).getByRole('link', { name: /Abrir OT-2401, 42[.,]5 por ciento/ }).getAttribute('href')).toBe('/orders/OT-2401')
     expect(within(section).getByText('Armado')).toBeTruthy()
     expect(within(section).getByText('4 fotos · 2 documentos')).toBeTruthy()
     const kpis = container.querySelector('.dashboard-kpi-grid') as HTMLElement
@@ -236,7 +236,7 @@ describe('DashboardPage current-state analytics', () => {
     expect(await screen.findByRole('button', { name: /Habilitado · No iniciado: 1 OTs/ })).toBeTruthy()
     expect(screen.getByRole('button', { name: /Habilitado · Completado: 1 OTs/ })).toBeTruthy()
     const attention = screen.getByRole('list', { name: 'OTs con menor avance' })
-    expect(within(attention).getByRole('link', { name: /Abrir OT-2402/ }).getAttribute('href')).toBe('/orders/42')
+    expect(within(attention).getByRole('link', { name: /Abrir OT-2402/ }).getAttribute('href')).toBe('/orders/OT-2402')
   })
 
   it('uses chart segments as accessible local filters for the operational summary', async () => {

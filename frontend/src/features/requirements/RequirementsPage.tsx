@@ -1,0 +1,271 @@
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { Link } from 'react-router-dom'
+import { Icon } from '../../shared/ui/Icon'
+import { ApiErrorState, EmptyState, SkeletonTable } from '../../shared/ui/PageState'
+import { StatusBadge } from '../../shared/ui/StatusBadge'
+import { useTablistKeys, tabStop } from '../../shared/ui/useTablistKeys'
+import { useCan } from '../../shared/session'
+import { listRequirements } from './api'
+import { STATUS_LABELS, TYPE_LABELS } from './types'
+import type { RequirementListMeta, RequirementSummary, RequirementType } from './types'
+import './requirements.css'
+
+type TypeFilter = '' | RequirementType
+
+const TYPE_TABS: { id: TypeFilter; label: string }[] = [
+  { id: '', label: 'Todos' },
+  { id: 'COMPRA', label: 'Compras' },
+  { id: 'SERVICIO', label: 'Servicios' },
+]
+
+const STATUS_FILTERS = [
+  { value: '', label: 'Todos los estados' },
+  { value: 'PENDIENTE', label: 'Pendiente' },
+  { value: 'EN_PROCESO', label: 'En proceso' },
+  { value: 'COMPLETADO', label: 'Completado' },
+]
+
+const PAGE_SIZE = 25
+
+/**
+ * Un solo módulo para los dos tipos.
+ *
+ * Compras y Servicios son una pestaña de filtro sobre la misma tabla, no dos
+ * listados paralelos: el operario busca «el requerimiento», no «el
+ * requerimiento de compra».
+ */
+export function RequirementsPage() {
+  const canCreate = useCan('requirements.create')
+  const tablistKeys = useTablistKeys()
+
+  const [tipo, setTipo] = useState<TypeFilter>('')
+  const [estado, setEstado] = useState('')
+  const [searchInput, setSearchInput] = useState('')
+  const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
+
+  const [items, setItems] = useState<RequirementSummary[]>([])
+  const [meta, setMeta] = useState<RequirementListMeta | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<Error | null>(null)
+  const [reloadKey, setReloadKey] = useState(0)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    setLoading(true)
+    setError(null)
+    listRequirements(
+      { q: search, tipo, estado, page, page_size: PAGE_SIZE }, controller.signal,
+    )
+      .then((response) => { setItems(response.data); setMeta(response.meta) })
+      .catch((reason: unknown) => {
+        if (reason instanceof DOMException && reason.name === 'AbortError') return
+        setError(reason instanceof Error ? reason : new Error('No se pudieron cargar los requerimientos.'))
+      })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false) })
+    return () => controller.abort()
+  }, [search, tipo, estado, page, reloadKey])
+
+  // Cambiar de pestaña o de filtro devuelve a la primera página: mantener la
+  // página 3 de un listado que ahora tiene una sola es desorientador.
+  function selectTipo(next: TypeFilter) {
+    setTipo(next)
+    setPage(1)
+  }
+
+  function submitSearch(event: FormEvent) {
+    event.preventDefault()
+    setSearch(searchInput)
+    setPage(1)
+  }
+
+  function clearSearch() {
+    setSearchInput('')
+    setSearch('')
+    setPage(1)
+  }
+
+  const emptyMessage = useMemo(() => {
+    if (search) return `Ninguna solicitud coincide con “${search}”.`
+    if (tipo === 'COMPRA') return 'Todavía no hay requerimientos de compra registrados.'
+    if (tipo === 'SERVICIO') return 'Todavía no hay requerimientos de servicio registrados.'
+    return 'Todavía no hay requerimientos registrados.'
+  }, [search, tipo])
+
+  return (
+    <div className="page requirements-page">
+      <header className="page-header">
+        <div>
+          <h1 className="page-title">Requerimientos</h1>
+          <p className="page-subtitle">Compras y servicios solicitados para las órdenes de trabajo</p>
+        </div>
+        {canCreate && (
+          <div className="page-header__actions">
+            <Link className="button button--primary" to="/requirements/new">
+              <Icon name="orders" /> Nuevo requerimiento
+            </Link>
+          </div>
+        )}
+      </header>
+
+      <section className="workspace-panel" aria-label="Listado de requerimientos">
+        <div className="workspace-toolbar requirements-toolbar">
+          <div
+            className="toolbar-tabs"
+            role="tablist"
+            aria-label="Filtro por tipo de requerimiento"
+            onKeyDown={tablistKeys}
+          >
+            {TYPE_TABS.map((tab) => (
+              <button
+                key={tab.id || 'todos'}
+                type="button"
+                role="tab"
+                tabIndex={tabStop(tipo === tab.id)}
+                aria-selected={tipo === tab.id}
+                className={`toolbar-tab ${tipo === tab.id ? 'is-active' : ''}`}
+                onClick={() => selectTipo(tab.id)}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          <form className="requirements-search" onSubmit={submitSearch} role="search">
+            <label className="toolbar-search">
+              <span className="sr-only">Buscar requerimientos</span>
+              <Icon name="search" />
+              <input
+                type="search"
+                value={searchInput}
+                placeholder="Número, OT, solicitante, producto o servicio"
+                onChange={(event) => setSearchInput(event.target.value)}
+              />
+              {searchInput && (
+                <button
+                  type="button"
+                  className="orders-search__clear"
+                  onClick={clearSearch}
+                  aria-label="Limpiar búsqueda"
+                >
+                  <Icon name="close" />
+                </button>
+              )}
+            </label>
+            <button type="submit" className="button button--secondary">Buscar</button>
+          </form>
+
+          <label className="toolbar-select">
+            <span className="sr-only">Filtrar por estado</span>
+            <select
+              value={estado}
+              onChange={(event) => { setEstado(event.target.value); setPage(1) }}
+            >
+              {STATUS_FILTERS.map((option) => (
+                <option key={option.value} value={option.value}>{option.label}</option>
+              ))}
+            </select>
+            <Icon name="chevronDown" />
+          </label>
+        </div>
+
+        {loading && <div className="table-placeholder"><SkeletonTable rows={8} /></div>}
+
+        {!loading && error && (
+          <ApiErrorState error={error} retry={() => setReloadKey((key) => key + 1)} />
+        )}
+
+        {!loading && !error && items.length === 0 && (
+          <EmptyState
+            icon={search ? 'search' : 'orders'}
+            title={search ? 'Sin resultados' : 'Sin requerimientos'}
+            message={emptyMessage}
+            action={search
+              ? <button type="button" className="button button--secondary" onClick={clearSearch}>Limpiar búsqueda</button>
+              : canCreate
+                ? <Link className="button button--primary" to="/requirements/new">Nuevo requerimiento</Link>
+                : undefined}
+          />
+        )}
+
+        {!loading && !error && items.length > 0 && (
+          <div className="data-table-scroll">
+            <table className="data-table requirements-table">
+              <thead>
+                <tr>
+                  <th scope="col" className="requirements-col-number">N.º</th>
+                  <th scope="col" className="col-date">Fecha</th>
+                  <th scope="col" className="requirements-col-type">Tipo</th>
+                  <th scope="col" className="requirements-col-ot">OT</th>
+                  <th scope="col" className="requirements-col-requester">Solicitante</th>
+                  <th scope="col">Resumen</th>
+                  <th scope="col" className="col-status">Estado</th>
+                  <th scope="col" className="requirements-col-action">Acción</th>
+                </tr>
+              </thead>
+              <tbody>
+                {items.map((item) => (
+                  <tr key={item.id}>
+                    <th scope="row" className="requirements-col-number">
+                      <Link className="ref-link" to={`/requirements/${item.id}`}>
+                        {item.numero}<Icon name="chevron" />
+                      </Link>
+                    </th>
+                    <td className="col-date">{item.fecha ?? '—'}</td>
+                    <td className="requirements-col-type">
+                      <span className={`chip requirement-type-chip is-${item.tipo.toLowerCase()}`}>
+                        {TYPE_LABELS[item.tipo]}
+                      </span>
+                    </td>
+                    <td className="requirements-col-ot">{item.ot_numero ?? '—'}</td>
+                    <td className="requirements-col-requester" title={item.solicitante_nombre ?? undefined}>
+                      {item.solicitante_nombre ?? '—'}
+                    </td>
+                    <td title={item.resumen}>{item.resumen}</td>
+                    <td className="col-status">
+                      <StatusBadge status={STATUS_LABELS[item.estado] ?? item.estado} />
+                    </td>
+                    <td className="requirements-col-action">
+                      <span className="row-actions">
+                        <Link className="button button--secondary" to={`/requirements/${item.id}`}>
+                          Ver
+                        </Link>
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {!loading && !error && meta && meta.total_pages > 1 && (
+          <nav className="workspace-pagination" aria-label="Paginación de requerimientos">
+            <span>
+              Página <strong>{meta.page}</strong> de <strong>{meta.total_pages}</strong>
+              {' · '}{meta.total} requerimientos
+            </span>
+            <div>
+              <button
+                type="button"
+                className="button button--secondary"
+                disabled={page <= 1}
+                onClick={() => setPage((value) => value - 1)}
+              >
+                <Icon name="chevron" style={{ transform: 'rotate(180deg)' }} />Anterior
+              </button>
+              <button
+                type="button"
+                className="button button--secondary"
+                disabled={page >= meta.total_pages}
+                onClick={() => setPage((value) => value + 1)}
+              >
+                Siguiente<Icon name="chevron" />
+              </button>
+            </div>
+          </nav>
+        )}
+      </section>
+    </div>
+  )
+}

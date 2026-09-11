@@ -1,10 +1,15 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
 import type { CurrentUser } from '../../shared/types'
 import { hasCapability } from '../../shared/session/policy'
+import { Icon, type IconName } from '../../shared/ui/Icon'
 
 export interface NavItem {
   to: string
   label: string
+  /** Una línea sobre qué se hace en el módulo; se muestra en el desplegable. */
+  description: string
+  icon: IconName
   /** Permission the backend enforces on this section's data. */
   permission: string
   /** Match nested routes (e.g. /orders/:id) as the same section. */
@@ -18,26 +23,139 @@ export interface NavItem {
   ownedPrefixes?: string[]
 }
 
+export interface NavGroup {
+  id: string
+  label: string
+  icon: IconName
+  items: NavItem[]
+}
+
 /**
- * Navegación canónica por módulos, alineada con la maqueta de planta. Cada
- * dominio conserva su destino superior y sigue filtrándose por capacidades.
+ * Navegación canónica, agrupada en Operaciones / Recursos / Gestión.
  *
- * La navegación es derivada, no fija: sólo aparece la entrada cuya capacidad
- * posee el usuario. Ocultar el menú NO sustituye la autorización del backend.
+ * Cada módulo declara el permiso que lo hace visible, y esos permisos son los
+ * mismos que `utils/rbac_catalog.MODULE_CATALOG` define en el backend: la
+ * matriz de acceso del proyecto es la única fuente. Un grupo sin ningún módulo
+ * permitido no se dibuja.
+ *
+ * La navegación es derivada, no fija. Ocultar el menú NO sustituye la
+ * autorización del backend, que sigue rechazando la petición igual.
  */
-export const NAV_ITEMS: NavItem[] = [
-  { to: '/dashboard', label: 'Dashboard', permission: 'ot.view' },
+export const NAV_GROUPS: NavGroup[] = [
   {
-    to: '/orders',
-    label: 'Órdenes de trabajo',
-    permission: 'ot.view',
-    matchPrefix: true,
+    id: 'operaciones',
+    label: 'Operaciones',
+    icon: 'activity',
+    items: [
+      {
+        to: '/dashboard',
+        label: 'Dashboard',
+        description: 'Indicadores y estado general de la operación.',
+        icon: 'dashboard',
+        permission: 'dashboard.view',
+      },
+      {
+        to: '/orders',
+        label: 'Órdenes de trabajo',
+        description: 'Consulta las órdenes de trabajo y su información.',
+        icon: 'orders',
+        permission: 'ot.view',
+        matchPrefix: true,
+      },
+      {
+        to: '/production',
+        label: 'Seguimiento / Producción',
+        description: 'Monitorea el avance de la producción por OT.',
+        icon: 'activity',
+        permission: 'production.tracking.view',
+      },
+      {
+        // El detalle de fabricación se abre eligiendo una OT en el
+        // seguimiento: no existe un catálogo propio de "producción por OT", y
+        // no se inventa uno. La entrada lleva a la cola y queda marcada
+        // mientras se está dentro del espacio de trabajo de una OT.
+        to: '/production',
+        label: 'Producción por OT',
+        description: 'Procesos y avance de fabricación por orden de trabajo.',
+        icon: 'production',
+        permission: 'production.order.view',
+        ownedPrefixes: ['/production/orders'],
+      },
+    ],
   },
-  { to: '/production', label: 'Producción', permission: 'production.view', matchPrefix: true },
-  { to: '/production-personnel', label: 'Personal de Producción', permission: 'users.manage' },
-  { to: '/warehouse', label: 'Almacén', permission: 'warehouse.view', matchPrefix: true },
-  { to: '/reports', label: 'Reportes', permission: 'reports.view' },
+  {
+    id: 'recursos',
+    label: 'Recursos',
+    icon: 'people',
+    items: [
+      {
+        to: '/production-personnel',
+        label: 'Personal de Producción',
+        description: 'Personal, turnos y asignaciones de producción.',
+        icon: 'people',
+        permission: 'users.manage',
+      },
+      {
+        to: '/warehouse',
+        label: 'Almacén',
+        description: 'Inventarios, insumos y movimientos de almacén.',
+        icon: 'warehouse',
+        permission: 'warehouse.view',
+        matchPrefix: true,
+      },
+      {
+        to: '/requirements',
+        label: 'Requerimientos',
+        description: 'Solicitudes internas de compra y servicio.',
+        icon: 'purchase',
+        permission: 'requirements.view',
+        matchPrefix: true,
+      },
+    ],
+  },
+  {
+    id: 'gestion',
+    label: 'Gestión',
+    icon: 'settings',
+    items: [
+      {
+        to: '/reports',
+        label: 'Reportes',
+        description: 'Información y reportes de la operación.',
+        icon: 'reports',
+        permission: 'reports.view',
+      },
+      {
+        to: '/settings',
+        label: 'Administración',
+        description: 'Usuarios, roles, permisos y configuración.',
+        icon: 'settings',
+        permission: 'users.manage',
+      },
+    ],
+  },
 ]
+
+/** Lista plana, en el mismo orden, para quien sólo necesita los destinos. */
+export const NAV_ITEMS: NavItem[] = NAV_GROUPS.flatMap((group) => group.items)
+
+/** Grupos con al menos un módulo permitido, ya filtrados. */
+export function visibleGroups(user: CurrentUser | null): NavGroup[] {
+  return NAV_GROUPS
+    .map((group) => ({
+      ...group,
+      items: group.items.filter((item) => hasCapability(user, item.permission)),
+    }))
+    .filter((group) => group.items.length > 0)
+}
+
+function owns(item: NavItem, pathname: string): boolean {
+  if (item.matchPrefix && (pathname === item.to || pathname.startsWith(`${item.to}/`))) return true
+  if (pathname === item.to) return true
+  return (item.ownedPrefixes || []).some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+  )
+}
 
 interface AppMenuProps {
   user: CurrentUser
@@ -45,43 +163,88 @@ interface AppMenuProps {
 }
 
 /**
- * Lista de módulos de la barra de aplicación. En escritorio se muestra en
- * horizontal dentro del riel claro; por debajo de 1120px la misma lista se
- * convierte en el cajón lateral.
+ * Menú de módulos de la barra de aplicación: tres grupos que despliegan sus
+ * módulos permitidos. Por debajo de 1120px el mismo marcado se convierte en el
+ * cajón lateral, donde los grupos se comportan como acordeón.
  */
 export function AppMenu({ user, onNavigate }: AppMenuProps) {
-  const items = NAV_ITEMS.filter((item) => hasCapability(user, item.permission))
-  const canManageUsers = hasCapability(user, 'users.manage')
+  const groups = visibleGroups(user)
   const { pathname } = useLocation()
+  const [openGroup, setOpenGroup] = useState<string | null>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
+
+  // Navegar cierra el desplegable: dejarlo abierto tapa la página recién
+  // abierta.
+  useEffect(() => { setOpenGroup(null) }, [pathname])
+
+  // Un desplegable sin salida de teclado es una trampa.
+  useEffect(() => {
+    if (openGroup === null) return
+    function onKey(event: KeyboardEvent) {
+      if (event.key === 'Escape') setOpenGroup(null)
+    }
+    function onPointer(event: PointerEvent) {
+      if (!menuRef.current?.contains(event.target as Node)) setOpenGroup(null)
+    }
+    document.addEventListener('keydown', onKey)
+    document.addEventListener('pointerdown', onPointer)
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      document.removeEventListener('pointerdown', onPointer)
+    }
+  }, [openGroup])
+
+  const toggle = useCallback((id: string) => {
+    setOpenGroup((current) => (current === id ? null : id))
+  }, [])
 
   return (
-    <>
-      {items.map((item) => {
-        const ownsCurrent = (item.ownedPrefixes || []).some(
-          (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
-        )
+    <div className="nav-groups" ref={menuRef}>
+      {groups.map((group) => {
+        const active = group.items.some((item) => owns(item, pathname))
+        const open = openGroup === group.id
         return (
-          <NavLink
-            key={item.to}
-            to={item.to}
-            end={!item.matchPrefix}
-            onClick={onNavigate}
-            className={({ isActive }) => `appbar__item ${isActive || ownsCurrent ? 'is-active' : ''}`}
-          >
-            <span>{item.label}</span>
-          </NavLink>
+          <div className={`nav-group${open ? ' is-open' : ''}`} key={group.id}>
+            <button
+              type="button"
+              id={`nav-group-${group.id}`}
+              className={`appbar__item nav-group__trigger ${active ? 'is-active' : ''}`}
+              aria-expanded={open}
+              aria-controls={`nav-panel-${group.id}`}
+              onClick={() => toggle(group.id)}
+            >
+              <Icon className="nav-group__glyph" name={group.icon} />
+              <span>{group.label}</span>
+              <Icon className={`nav-group__chevron${open ? ' is-open' : ''}`} name="chevronDown" />
+            </button>
+
+            <div
+              id={`nav-panel-${group.id}`}
+              className="nav-group__panel"
+              role="group"
+              aria-labelledby={`nav-group-${group.id}`}
+              hidden={!open}
+            >
+              <p className="nav-group__title">{group.label}</p>
+              {group.items.map((item) => (
+                <NavLink
+                  key={`${item.to}:${item.label}`}
+                  to={item.to}
+                  end={!item.matchPrefix}
+                  onClick={onNavigate}
+                  className={({ isActive }) => `nav-module ${isActive || owns(item, pathname) ? 'is-active' : ''}`}
+                >
+                  <span className="nav-module__icon" aria-hidden="true"><Icon name={item.icon} /></span>
+                  <span className="nav-module__text">
+                    <strong>{item.label}</strong>
+                    <small>{item.description}</small>
+                  </span>
+                </NavLink>
+              ))}
+            </div>
+          </div>
         )
       })}
-
-      {canManageUsers && (
-        <NavLink
-          to="/settings"
-          onClick={onNavigate}
-          className={({ isActive }) => `appbar__item ${isActive ? 'is-active' : ''}`}
-        >
-          <span>Administración</span>
-        </NavLink>
-      )}
-    </>
+    </div>
   )
 }

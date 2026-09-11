@@ -17,6 +17,9 @@ export interface OrderQuery {
   pageSize: number
   search?: string
   status?: string
+  /** Rango sobre la fecha de inicio de la OT (AAAA-MM-DD). */
+  startFrom?: string
+  startTo?: string
 }
 
 // Catalog-wide status counts (read_models/order_read_model._catalog_status_summary) —
@@ -36,6 +39,8 @@ export async function getOrders(query: OrderQuery, signal?: AbortSignal) {
   })
   if (query.search) params.set('search', query.search)
   if (query.status) params.set('status', query.status)
+  if (query.startFrom) params.set('start_from', query.startFrom)
+  if (query.startTo) params.set('start_to', query.startTo)
   return getJson<{ data: OrderListItem[]; meta: PageMeta; summary: OrderCatalogSummary }>(
     `/api/v1/orders?${params.toString()}`,
     signal,
@@ -183,6 +188,14 @@ export async function sendOrderMessage(orderId: number, message: string) {
     { ot_id: orderId, mensaje: message },
   )
   return response.mensaje
+}
+
+/**
+ * Retira un mensaje manual. El backend rechaza los eventos de auditoría y
+ * exige ser el autor (o administrador), así que esto nunca borra historial.
+ */
+export async function deleteOrderMessage(messageId: number) {
+  return deleteJson<{ success: boolean }>(`/api/mensajes/eliminar/${messageId}`)
 }
 
 export async function uploadAndPublishTrackingDocument(

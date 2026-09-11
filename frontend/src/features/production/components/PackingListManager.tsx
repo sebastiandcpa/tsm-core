@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react'
 import { ApiErrorNotice } from '../../../shared/ui/PageState'
 import { Icon } from '../../../shared/ui/Icon'
+import { Modal } from '../../../shared/ui/Modal'
 import {
   archivePackingList,
   createPackingList,
@@ -165,8 +166,7 @@ export function PackingListManager({
   const importBlockedByRoute = Boolean(preview && preview.fabricationCount > 0 && !activeRouteCode)
 
   return (
-    <div className="workspace-modal" role="dialog" aria-modal="true" aria-label="Administrar Packing Lists">
-      <div className="workspace-modal__dialog packing-manager">
+    <Modal onClose={onClose} busy={busy} label="Administrar Packing Lists" dialogClassName="packing-manager">
         <header className="workspace-modal__header">
           <div><h2>Packing List · OT {orderNumber}</h2><small>Alcance e importación de fabricación</small></div>
           <button type="button" className="icon-button" onClick={onClose} aria-label="Cerrar"><Icon name="close" /></button>
@@ -182,12 +182,12 @@ export function PackingListManager({
             </div>
 
             {createOpen && <form className="packing-manager__create" onSubmit={create}>
-              <label className="field"><span>Nombre del nuevo Packing List</span><input value={newName} maxLength={100} required onChange={(event) => setNewName(event.target.value)} placeholder="Ej. Torre principal" /></label>
+              <label className="field"><span>Nombre del nuevo Packing List</span><input type="text" value={newName} maxLength={100} required onChange={(event) => setNewName(event.target.value)} placeholder="Ej. Torre principal" /></label>
               <button className="button button--primary" disabled={busy || !newName.trim()}>Crear</button>
             </form>}
 
             {selected && <div className="packing-manager__identity">
-              <label className="field"><span>Nombre</span><input value={name} maxLength={100} onChange={(event) => setName(event.target.value)} /></label>
+              <label className="field"><span>Nombre</span><input type="text" value={name} maxLength={100} onChange={(event) => setName(event.target.value)} /></label>
               <button type="button" className="button button--secondary" disabled={busy || !name.trim() || name.trim() === selected.name} onClick={saveName}>Renombrar</button>
               <button type="button" className="packing-manager__archive" disabled={busy} onClick={archive}>{archiveArmed ? 'Confirmar archivo' : 'Archivar'}</button>
             </div>}
@@ -211,7 +211,7 @@ export function PackingListManager({
               >{routeAction}</button>
             </div>
 
-            <label className="field"><span>Site</span><input value={site} maxLength={100} onChange={(event) => setSite(event.target.value)} placeholder="Ubicación o frente" /></label>
+            <label className="field"><span>Site</span><input type="text" value={site} maxLength={100} onChange={(event) => setSite(event.target.value)} placeholder="Ubicación o frente" /></label>
 
             <div className="packing-manager__file-row">
               <label className={`button button--secondary packing-manager__file ${parsing ? 'is-disabled' : ''}`}>
@@ -234,7 +234,6 @@ export function PackingListManager({
           </section>}
         </div>
         <footer className="workspace-modal__footer"><button type="button" className="button button--secondary" onClick={onClose}>Cerrar</button></footer>
-      </div>
-    </div>
+    </Modal>
   )
 }

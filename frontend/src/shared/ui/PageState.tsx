@@ -1,4 +1,6 @@
+import type { ReactNode } from 'react'
 import { Icon } from './Icon'
+import type { IconName } from './Icon'
 import { ApiClientError } from '../api/client'
 
 export function SkeletonBlock({ className = '', style }: { className?: string; style?: React.CSSProperties }) {
@@ -73,11 +75,23 @@ export function LoadingState({ label = 'Cargando información' }: { label?: stri
   )
 }
 
-export function EmptyState({ title, message }: { title: string; message: string }) {
+export function EmptyState({ title, message, icon = 'orders', action }: {
+  title: string
+  message: string
+  /** Icono acorde a la vista: el catálogo no es lo único que puede estar vacío. */
+  icon?: IconName
+  /**
+   * Siguiente paso. Un estado vacío que no ofrece salida obliga al usuario a
+   * deducir qué hacer; varias vistas ya colgaban el botón fuera del bloque
+   * para suplirlo.
+   */
+  action?: ReactNode
+}) {
   return (
     <div className="page-state">
-      <span className="page-state__icon"><Icon name="orders" /></span>
+      <span className="page-state__icon"><Icon name={icon} /></span>
       <h2>{title}</h2><p>{message}</p>
+      {action && <div className="page-state__action">{action}</div>}
     </div>
   )
 }

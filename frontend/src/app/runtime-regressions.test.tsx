@@ -15,11 +15,13 @@ import { SessionProvider, hasCapability } from '../shared/session'
 import type { CurrentUser } from '../shared/types'
 
 const adminPermissions = [
+  'dashboard.view',
   'ot.view', 'ot.create', 'ot.edit', 'ot.archive', 'users.manage',
   'production.personnel.rate.manage',
 ]
 const officePermissions = [
-  'ot.view', 'production.view', 'production.edit', 'production.process.edit',
+  'dashboard.view',
+  'ot.view', 'production.view', 'production.tracking.view', 'production.edit', 'production.process.edit',
 ]
 
 function user(roles: string[], permissions: string[]): CurrentUser {
@@ -53,7 +55,12 @@ describe('capability union regression', () => {
     expect(hasCapability(admin, 'production.labor_cost.view')).toBe(false)
     expect(adminMenu).toContain('Personal de Producción')
     expect(adminMenu).toContain('Administración')
-    expect(adminMenu).not.toContain('<svg')
+    // El menú agrupado sólo dibuja los grupos que tienen algún módulo
+    // permitido: sin Almacén ni Reportes, Recursos y Gestión quedan con una
+    // sola entrada cada uno y Operaciones sin Producción.
+    expect(adminMenu).toContain('Operaciones')
+    expect(adminMenu).toContain('Recursos')
+    expect(adminMenu).toContain('Gestión')
     expect(adminMenu).not.toContain('href="/production"')
     expect(packingRail(admin)).not.toContain('Gestionar')
     expect(hasCapability(admin, 'production.edit')).toBe(false)
@@ -111,6 +118,30 @@ describe('React OT navigation regression', () => {
     expect(fetchMock.mock.calls.every(([url]) => !String(url).includes('/catalogo-ot'))).toBe(true)
   })
 
+  it('links a catalog row to the canonical OT URL, not to its database id', async () => {
+    const admin = user(['administrador_sistema'], adminPermissions)
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      headers: new Headers({ 'content-type': 'application/json' }),
+      json: async () => ({
+        data: [{
+          id: 90, number: '2026-0010', client: 'TELRAD', description: 'Estructuras',
+          status: 'Terminado', dates: { start: '2026-02-06', end: null },
+          progress: { production: 0, warehouse: 0 },
+        }],
+        meta: { page: 1, page_size: 25, total: 1, total_pages: 1 },
+        summary: null,
+      }),
+    }))
+
+    render(<MemoryRouter initialEntries={['/orders']}><SessionProvider user={admin}><OrdersPage /></SessionProvider></MemoryRouter>)
+
+    const link = await screen.findByRole('link', { name: /2026-0010/ })
+    expect(link.getAttribute('href')).toBe('/orders/2026-0010')
+    // El id interno (90) no debe aparecer en ninguna URL de la tabla.
+    expect(link.getAttribute('href')).not.toContain('90')
+  })
+
   it('leads the production OT header with the title and no icon', () => {
     const source = readFileSync(resolve(process.cwd(), 'src/features/orders/OrderDomainPage.tsx'), 'utf8')
     const production = source.slice(source.indexOf('production: {'), source.indexOf('warehouse: {'))
@@ -126,7 +157,9 @@ describe('React OT navigation regression', () => {
   it('keeps edit inside the React route and REST mutation', () => {
     const workspaceSource = readFileSync(resolve(process.cwd(), 'src/features/orders/OrderWorkspacePage.tsx'), 'utf8')
     const apiSource = readFileSync(resolve(process.cwd(), 'src/features/orders/api.ts'), 'utf8')
-    expect(workspaceSource).toContain('to={`/orders/${order.id}/edit`}')
+    // La URL pública de una OT es su número, no la clave interna.
+    expect(workspaceSource).toContain('to={orderEditPath(order.number)}')
+    expect(workspaceSource).not.toContain('`/orders/${order.id}')
     expect(workspaceSource).not.toContain('/catalogo-ot')
     expect(apiSource).toContain('patchJson')
     expect(apiSource).toContain('`/api/v1/orders/${orderId}`')
@@ -157,10 +190,13 @@ describe('AppShell brand header', () => {
       </MemoryRouter>
     )
 
+    // La marca dejó de ser un rótulo y pasó a ser el enlace al inicio, así que
+    // ya no lleva role="img": su nombre accesible describe el destino.
     const brand = container.querySelector('.appbar__brand')
     expect(brand).not.toBeNull()
-    expect(brand?.getAttribute('role')).toBe('img')
-    expect(brand?.getAttribute('aria-label')).toBe('TSM Core')
+    expect(brand?.tagName).toBe('A')
+    expect(brand?.getAttribute('href')).toBe('/dashboard')
+    expect(brand?.getAttribute('aria-label')).toBe('TSM Core · Ir a Dashboard')
     expect(brand?.textContent).toBe('')
 
     const lightLogo = container.querySelector('.appbar__logo--light') as HTMLImageElement

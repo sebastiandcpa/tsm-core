@@ -30,9 +30,15 @@
   /* ---- Texto ---- */
   --tsm-fg-default: #1c262e;
   --tsm-fg-subtle: #596873;
-  --tsm-fg-faint: #66757f;
+  --tsm-fg-faint: #616f79;
   --tsm-fg-disabled: #9aa5ab;
+  /* Texto sobre un relleno de acento sólido (marca, peligro, acento de
+     proceso). En oscuro los acentos se aclaran, así que este valor tiene que
+     oscurecerse con el tema: blanco sobre #4c8dff sólo alcanza 3.20:1. */
   --tsm-fg-inverse: #ffffff;
+  /* Texto sobre la placa oscura (--tsm-brand-plate). La placa es oscura en
+     ambos temas, así que este valor no cambia. */
+  --tsm-fg-on-plate: #f7f9fa;
   --tsm-fg-brand: #245b8d;
   --tsm-fg-selected: #245b8d;
 
@@ -82,6 +88,11 @@
   --tsm-shadow-panel: 0 1px 2px rgba(24, 40, 50, .05);
   --tsm-shadow-lift: 0 5px 16px rgba(24, 40, 50, .12);
   --tsm-shadow-popover: 0 14px 36px rgba(24, 40, 50, .18);
+  /* Borde de columna congelada. Una sombra de tinta sola desaparece sobre
+     superficie oscura, así que el token lleva SIEMPRE una línea sólida de 1px
+     y la sombra queda como refuerzo opcional. */
+  --tsm-shadow-divider-right: 1px 0 0 0 var(--tsm-border-strong), 4px 0 6px -4px rgba(24, 40, 50, .28);
+  --tsm-shadow-divider-left: -1px 0 0 0 var(--tsm-border-strong), -4px 0 6px -4px rgba(24, 40, 50, .28);
   --tsm-scrim: rgba(15, 23, 42, .42);
   --tsm-scrollbar-thumb: #aeb9bf;
   --tsm-scrollbar-thumb-hover: #87959e;
@@ -113,9 +124,10 @@
 
     --tsm-fg-default: #e7eaf0;
     --tsm-fg-subtle: #9aa4b2;
-    --tsm-fg-faint: #6d7684;
+    --tsm-fg-faint: #868f9e;
     --tsm-fg-disabled: #5a6371;
-    --tsm-fg-inverse: #ffffff;
+    --tsm-fg-inverse: #10141a;
+    --tsm-fg-on-plate: #f7f9fa;
     --tsm-fg-brand: #7fadff;
     --tsm-fg-selected: #7fadff;
 
@@ -157,11 +169,13 @@
     --tsm-shadow-panel: 0 1px 2px rgba(0, 0, 0, .4);
     --tsm-shadow-lift: 0 6px 16px rgba(0, 0, 0, .5);
     --tsm-shadow-popover: 0 16px 40px rgba(0, 0, 0, .6);
+    --tsm-shadow-divider-right: 1px 0 0 0 var(--tsm-border-strong), 4px 0 8px -4px rgba(0, 0, 0, .75);
+    --tsm-shadow-divider-left: -1px 0 0 0 var(--tsm-border-strong), -4px 0 8px -4px rgba(0, 0, 0, .75);
     --tsm-scrim: rgba(3, 6, 10, .6);
     --tsm-scrollbar-thumb: #3a4452;
     --tsm-scrollbar-thumb-hover: #4c586a;
     --tsm-navbar-bg: #171e23;
-    --tsm-brand-plate: #0f1a20;
+    --tsm-brand-plate: #2d3a48;
     --tsm-navbar-fg: #bdc7ce;
     --tsm-navbar-hover: #222c32;
     --tsm-navbar-active: #203342;
@@ -183,9 +197,10 @@
 
   --tsm-fg-default: #e7eaf0;
   --tsm-fg-subtle: #9aa4b2;
-  --tsm-fg-faint: #6d7684;
+  --tsm-fg-faint: #868f9e;
   --tsm-fg-disabled: #5a6371;
-  --tsm-fg-inverse: #ffffff;
+  --tsm-fg-inverse: #10141a;
+  --tsm-fg-on-plate: #f7f9fa;
   --tsm-fg-brand: #7fadff;
   --tsm-fg-selected: #7fadff;
 
@@ -227,11 +242,13 @@
   --tsm-shadow-panel: 0 1px 2px rgba(0, 0, 0, .4);
   --tsm-shadow-lift: 0 6px 16px rgba(0, 0, 0, .5);
   --tsm-shadow-popover: 0 16px 40px rgba(0, 0, 0, .6);
+  --tsm-shadow-divider-right: 1px 0 0 0 var(--tsm-border-strong), 4px 0 8px -4px rgba(0, 0, 0, .75);
+  --tsm-shadow-divider-left: -1px 0 0 0 var(--tsm-border-strong), -4px 0 8px -4px rgba(0, 0, 0, .75);
   --tsm-scrim: rgba(3, 6, 10, .6);
   --tsm-scrollbar-thumb: #3a4452;
   --tsm-scrollbar-thumb-hover: #4c586a;
   --tsm-navbar-bg: #171e23;
-  --tsm-brand-plate: #0f1a20;
+  --tsm-brand-plate: #2d3a48;
   --tsm-navbar-fg: #bdc7ce;
   --tsm-navbar-hover: #222c32;
   --tsm-navbar-active: #203342;
@@ -273,6 +290,9 @@
   --tsm-label-tracking: .02em;
 
   --tsm-radius-control: 4px;
+  /* Text entry only. Softer than the action controls so a field reads as a
+     place to write rather than something to press. */
+  --tsm-radius-field: 6px;
   --tsm-radius-panel: 6px;
   --tsm-radius: 6px;
   --tsm-radius-workspace-panel: 6px;
@@ -294,6 +314,16 @@
   --tsm-text: var(--tsm-fg-default);
   --tsm-text-soft: var(--tsm-fg-subtle);
   --tsm-muted: var(--tsm-fg-subtle);
+  /* Estos cuatro se consumían en hojas de feature sin estar declarados en
+     ninguna parte. Sin fallback, un color declarado así no se ignora: hereda, así
+     que todo el texto "apagado" del espacio de trabajo de OT se pintaba con la
+     tinta primaria y la jerarquía tipográfica desaparecía. `background` caía a
+     transparente y las miniaturas perdían su placa. Se declaran como alias de
+     los tokens que ya expresaban la intención. */
+  --tsm-fg-muted: var(--tsm-fg-subtle);
+  --tsm-bg-muted: var(--tsm-bg-surface-sunken);
+  --tsm-brand-soft: var(--tsm-bg-selected);
+  --tsm-danger: var(--tsm-danger-fg);
   --tsm-line: var(--tsm-border);
   --tsm-line-strong: var(--tsm-border-strong);
   --tsm-line-panel: var(--tsm-border);
@@ -380,7 +410,7 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 
 /* Cifras que se comparan en columna: siempre tabulares. */
-.tnum, [class*="num"], td, th { font-variant-numeric: tabular-nums; }
+[class*="num"], td, th { font-variant-numeric: tabular-nums; }
 
 /* ===== SUPERFICIES DEL NAVEGADOR =====
    Selección, cursor, scrollbars y controles nativos también llevan el

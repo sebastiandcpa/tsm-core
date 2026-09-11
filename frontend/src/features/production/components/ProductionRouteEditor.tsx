@@ -213,6 +213,7 @@ export function ProductionRouteEditor({
           <label className="field route-editor__name">
             <span>Nombre</span>
             <input
+              type="text"
               value={name}
               maxLength={100}
               disabled={busy || configuration.locked}
@@ -257,6 +258,7 @@ export function ProductionRouteEditor({
                       <label className="route-editor__weight">
                         <span className="sr-only">Peso de {step.name}</span>
                         <input
+                          type="text"
                           inputMode="decimal"
                           aria-label={`Peso de ${step.name}`}
                           value={step.weight}

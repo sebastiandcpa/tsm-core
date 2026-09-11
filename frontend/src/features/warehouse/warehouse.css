@@ -4,7 +4,6 @@
 
 .warehouse-state-tabs { padding-block: 8px; background: var(--tsm-surface); }
 
-.warehouse-ref { border: 0; padding: 0; background: none; cursor: pointer; font-family: inherit; }
 .warehouse-orders-table .data-table__ref,
 .warehouse-supplies-table .warehouse-code { font-size: 14.5px; letter-spacing: -.015em; }
 
@@ -22,7 +21,30 @@
 .warehouse-supplies-table th:nth-child(5) { width: 96px; }
 .warehouse-supplies-table th:nth-child(6) { width: 160px; }
 .warehouse-supplies-table th:last-child { width: 168px; }
-.warehouse-code { color: var(--tsm-fg-default); font-weight: 900; }
+.warehouse-code { color: var(--tsm-fg-default); font-weight: 700; }
 
-.warehouse-state-select { height: 32px; width: 100%; }
-.warehouse-state-select select { width: 100%; height: 30px; font-size: 11px; font-weight: 750; }
+.warehouse-state-select { height: 34px; width: 100%; }
+.warehouse-state-select select { width: 100%; height: 32px; font-size: 12px; font-weight: 700; }
+
+
+/* ===== ANCLA DE FILA EN PANTALLA ESTRECHA =====
+   La primera columna deja de desplazarse para que la identidad de la fila
+   siga visible mientras se recorren las columnas de la derecha. */
+@media (max-width: 900px) {
+  .warehouse-orders-table tbody th,
+  .warehouse-orders-table tbody td:first-child,
+  .warehouse-supplies-table tbody th,
+  .warehouse-supplies-table tbody td:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 2;
+    background: var(--tsm-bg-surface);
+    box-shadow: var(--tsm-shadow-divider-right);
+  }
+  .warehouse-orders-table thead th:first-child,
+  .warehouse-supplies-table thead th:first-child { background: var(--tsm-bg-surface-subtle); z-index: 3; }
+  .warehouse-orders-table tbody tr:hover th,
+  .warehouse-orders-table tbody tr:hover td:first-child,
+  .warehouse-supplies-table tbody tr:hover th,
+  .warehouse-supplies-table tbody tr:hover td:first-child { background: var(--tsm-bg-hover); }
+}
