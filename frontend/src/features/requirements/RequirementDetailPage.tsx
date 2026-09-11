@@ -29,6 +29,15 @@ export function RequirementDetailPage() {
   const [busyDetail, setBusyDetail] = useState<number | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
+  const [maximized, setMaximized] = useState(false)
+
+  // Escape sale de la vista maximizada, como en cualquier otra capa del sistema.
+  useEffect(() => {
+    if (!maximized) return
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') setMaximized(false) }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [maximized])
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [confirmTrigger, setConfirmTrigger] = useState<HTMLElement | null>(null)
   const [completing, setCompleting] = useState(false)
@@ -185,11 +194,27 @@ export function RequirementDetailPage() {
         </section>
       )}
 
-      <section className="workspace-panel" aria-label={isPurchase ? 'Productos solicitados' : 'Servicios solicitados'}>
+      <section
+        className={`workspace-panel requirement-detail-list ${maximized ? 'is-maximized' : ''}`}
+        aria-label={isPurchase ? 'Productos solicitados' : 'Servicios solicitados'}
+      >
         <div className="workspace-toolbar requirement-detail-toolbar">
           <h2 className="requirement-detail-toolbar__title">
             {isPurchase ? 'Productos' : 'Servicios'}
           </h2>
+          {/* Con muchas líneas conviene leer sólo el requerimiento y su lista:
+              el panel ocupa la pantalla sin cambiar nada de su contenido. */}
+          {requirement.detalles.length > 0 && (
+            <button
+              type="button"
+              className="button button--secondary requirement-detail-maximize"
+              aria-pressed={maximized}
+              onClick={() => setMaximized((value) => !value)}
+            >
+              <Icon name={maximized ? 'collapse' : 'expand'} />
+              {maximized ? ' Restaurar' : ' Maximizar'}
+            </button>
+          )}
           {canStatus && requirement.total_detalles > 0 && (
             <button
               type="button"
