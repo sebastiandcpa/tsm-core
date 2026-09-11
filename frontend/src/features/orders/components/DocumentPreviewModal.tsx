@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { Icon } from '../../../shared/ui/Icon'
 import type { WorkspaceDocument } from '../types'
-import { MediaWave } from './MediaWave'
+import { MediaWave } from '../../../shared/ui/MediaWave'
 
 const FOCUSABLE = [
   'button:not([disabled])',

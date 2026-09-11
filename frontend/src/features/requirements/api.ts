@@ -1,6 +1,8 @@
 import { deleteJson, getJson, patchJson, postJson, putJson } from '../../shared/api/client'
 import type {
+  CostCenterGroup,
   Requirement,
+  RequirementReference,
   RequirementDetailStatus,
   RequirementDraft,
   RequirementListResponse,
@@ -89,6 +91,28 @@ export function completeRequirement(id: number): Promise<{ data: Requirement }> 
 
 export function deleteRequirement(id: number): Promise<{ data: { id: number } }> {
   return deleteJson<{ data: { id: number } }>(`/api/v1/requirements/${id}`)
+}
+
+/**
+ * Resuelve lo que el usuario escribe en «OT / Centro de costo».
+ *
+ * La regla vive en el backend y el formulario la consulta: no hay una segunda
+ * validación en el cliente que pueda divergir. Un código desconocido llega
+ * como `ApiClientError` con el mensaje del dominio.
+ */
+export function resolveReference(
+  codigo: string, signal?: AbortSignal,
+): Promise<{ data: RequirementReference | null }> {
+  return getJson<{ data: RequirementReference | null }>(
+    `/api/v1/requirements/reference?codigo=${encodeURIComponent(codigo)}`, signal,
+  )
+}
+
+/** Catálogo de centros de costo, para sugerir códigos válidos al escribir. */
+export function listCostCenters(
+  signal?: AbortSignal,
+): Promise<{ data: CostCenterGroup[] }> {
+  return getJson<{ data: CostCenterGroup[] }>('/api/v1/cost-centers', signal)
 }
 
 /** URL de descarga; la sirve Flask como adjunto. */

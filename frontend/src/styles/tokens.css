@@ -16,6 +16,11 @@
 :root {
   color-scheme: light;
 
+  /* Punta del desplegable. No se puede interpolar una variable dentro de
+     url(), así que el color viaja en la propia imagen y el tema oscuro
+     redefine el token completo. */
+  --tsm-select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23667085' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+
   /* ---- Superficies ---- */
   --tsm-bg-canvas: #edf0f1;
   --tsm-bg-surface: #fbfcfc;
@@ -112,6 +117,8 @@
   :root:not([data-theme="light"]) {
     color-scheme: dark;
 
+    --tsm-select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239aa4b2' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+
     --tsm-bg-canvas: #14171c;
     --tsm-bg-surface: #1d2128;
     --tsm-bg-surface-subtle: #232830;
@@ -184,6 +191,8 @@
 
 :root[data-theme="dark"] {
   color-scheme: dark;
+
+  --tsm-select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239aa4b2' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 
   --tsm-bg-canvas: #14171c;
   --tsm-bg-surface: #1d2128;

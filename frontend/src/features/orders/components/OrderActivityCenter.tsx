@@ -1,16 +1,30 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { ApiClientError } from '../../../shared/api/client'
 import { Icon } from '../../../shared/ui/Icon'
-import {
-  ApiErrorNotice, ApiErrorState, EmptyState, LoadingState,
-} from '../../../shared/ui/PageState'
+import { ApiErrorNotice, ApiErrorState } from '../../../shared/ui/PageState'
+import { MediaWave } from '../../../shared/ui/MediaWave'
 import { useCan, useSession } from '../../../shared/session'
 import { useTablistKeys, tabStop } from '../../../shared/ui/useTablistKeys'
 import {
   deleteOrderMessage, getOrderIncidents, getOrderWorkspace, sendOrderMessage,
 } from '../api'
+import { OrderHistoryList } from './OrderHistoryList'
+import { OrderIncidentList } from './OrderIncidentList'
 import { OrderMessageList } from './OrderMessageList'
 import type { OrderIncident, WorkspaceEvent } from '../types'
+
+/**
+ * Señal de espera del Centro de actividad, idéntica a la del espacio de
+ * trabajo de la OT: la ola de tres puntos con su rótulo debajo.
+ */
+function ActivityWave({ label }: { label: string }) {
+  return (
+    <div className="workspace-wave-state">
+      <MediaWave label={label} />
+      <span aria-hidden="true">{label}</span>
+    </div>
+  )
+}
 
 type ActivityTab = 'messages' | 'history' | 'incidents'
 
@@ -26,9 +40,17 @@ const TABS: { id: ActivityTab; label: string }[] = [
  *
  * Es autónomo —pide sus propios datos— para poder montarse en cualquier
  * espacio de trabajo de la OT sin que la página anfitriona tenga que cargar el
- * seguimiento completo. Producción lo usa tal cual.
+ * seguimiento completo.
+ *
+ * `variant` sólo cambia el envoltorio: `section` es la tarjeta con su título,
+ * y `drawer` lo dibuja desnudo dentro del cajón flotante, cuyo encabezado ya
+ * nombra la superficie. El contenido, las peticiones y los permisos son los
+ * mismos en los dos casos.
  */
-export function OrderActivityCenter({ orderId }: { orderId: number }) {
+export function OrderActivityCenter({ orderId, variant = 'section' }: {
+  orderId: number
+  variant?: 'section' | 'drawer'
+}) {
   const session = useSession()
   const canViewMessages = useCan('messages.view')
   const canWriteMessages = useCan('messages.write')
@@ -127,42 +149,59 @@ export function OrderActivityCenter({ orderId }: { orderId: number }) {
     }
   }
 
-  if (loading) return <LoadingState label="Cargando actividad de la OT" />
+  // Misma señal de espera que el Centro de actividad del detalle de la OT: la
+  // ola de tres puntos, no los puntos genéricos de página.
+  if (loading) return <ActivityWave label="Cargando actividad de la OT" />
   if (error) return <ApiErrorState error={error} retry={() => setReloadKey((key) => key + 1)} />
 
   const visibleTabs = TABS.filter((entry) => entry.id !== 'messages' || canViewMessages)
+  const inDrawer = variant === 'drawer'
+
+  function tablist(listClassName: string, buttonClassName: string) {
+    return (
+      <div
+        className={listClassName}
+        role="tablist"
+        aria-label="Centro de actividad"
+        onKeyDown={tablistKeys}
+      >
+        {visibleTabs.map((entry) => (
+          <button
+            key={entry.id}
+            id={`activity-tab-${entry.id}`}
+            type="button"
+            role="tab"
+            tabIndex={tabStop(tab === entry.id)}
+            aria-selected={tab === entry.id}
+            aria-controls="activity-panel"
+            className={`${buttonClassName} ${tab === entry.id ? 'is-active' : ''}`}
+            onClick={() => selectTab(entry.id)}
+          >
+            {entry.label}
+          </button>
+        ))}
+      </div>
+    )
+  }
 
   return (
-    <section className="surface order-activity" aria-label="Centro de actividad de la OT">
-      <div className="workspace-toolbar order-activity__bar">
+    <section
+      className={inDrawer ? 'order-activity is-drawer' : 'surface order-activity'}
+      aria-label="Centro de actividad de la OT"
+    >
+      {/* Las pestañas del cajón son exactamente las del Centro de actividad
+          del detalle de la OT —`activity-drawer__tabs` con botones
+          `object-tab`—, para que las dos superficies se vean iguales y no
+          sólo parecidas. La variante de tarjeta conserva su barra con título. */}
+      {!inDrawer && <div className="workspace-toolbar order-activity__bar">
         <h2 className="order-activity__title">Centro de actividad</h2>
-        <div
-          className="toolbar-tabs"
-          role="tablist"
-          aria-label="Centro de actividad"
-          onKeyDown={tablistKeys}
-        >
-          {visibleTabs.map((entry) => (
-            <button
-              key={entry.id}
-              id={`activity-tab-${entry.id}`}
-              type="button"
-              role="tab"
-              tabIndex={tabStop(tab === entry.id)}
-              aria-selected={tab === entry.id}
-              aria-controls="activity-panel"
-              className={`toolbar-tab ${tab === entry.id ? 'is-active' : ''}`}
-              onClick={() => selectTab(entry.id)}
-            >
-              {entry.label}
-            </button>
-          ))}
-        </div>
-      </div>
+        {tablist('toolbar-tabs', 'toolbar-tab')}
+      </div>}
+      {inDrawer && tablist('activity-drawer__tabs', 'object-tab')}
 
       <div
         id="activity-panel"
-        className="order-activity__panel"
+        className={inDrawer ? 'order-activity__panel is-drawer' : 'order-activity__panel'}
         role="tabpanel"
         aria-labelledby={`activity-tab-${tab}`}
       >
@@ -171,6 +210,12 @@ export function OrderActivityCenter({ orderId }: { orderId: number }) {
 
         {tab === 'messages' && (
           <div className="workspace-communication">
+            <header className="workspace-communication__heading">
+              <div>
+                <h3>Mensajes de la OT</h3>
+                <p>Conversación operativa en orden cronológico.</p>
+              </div>
+            </header>
             <OrderMessageList
               messages={messages}
               currentUserId={session?.id}
@@ -206,29 +251,7 @@ export function OrderActivityCenter({ orderId }: { orderId: number }) {
           </div>
         )}
 
-        {tab === 'history' && (
-          <div className="workspace-communication">
-            {auditEvents.length === 0 ? (
-              <EmptyState
-                icon="activity"
-                title="Sin historial"
-                message="Todavía no hay eventos de auditoría registrados para esta OT."
-              />
-            ) : (
-              <ol className="workspace-message-list" aria-label="Historial de la OT">
-                {[...auditEvents].sort((left, right) => right.id - left.id).map((event) => (
-                  <li key={event.id} className="workspace-message is-audit">
-                    <div className="workspace-message__meta">
-                      <strong>{event.usuario_nombre || 'Sistema'}</strong>
-                      <time>{event.fecha || event.fecha_creacion || 'Fecha no informada'}</time>
-                    </div>
-                    <p>{event.mensaje}</p>
-                  </li>
-                ))}
-              </ol>
-            )}
-          </div>
-        )}
+        {tab === 'history' && <OrderHistoryList events={auditEvents} />}
 
         {tab === 'incidents' && (
           incidentsError
@@ -238,34 +261,8 @@ export function OrderActivityCenter({ orderId }: { orderId: number }) {
               setTab('incidents')
             }} />
             : incidents === null
-              ? <LoadingState label="Cargando incidencias de la OT" />
-              : incidents.length === 0
-                ? <EmptyState
-                  icon="warning"
-                  title="Sin incidencias"
-                  message="Esta OT no tiene incidencias registradas en producción."
-                />
-                : <ol className="workspace-incident-list" aria-label="Incidencias de la OT">
-                  {incidents.map((incident) => (
-                    <li key={incident.id} className="workspace-incident">
-                      <div className="workspace-message__meta">
-                        <strong>{incident.type || 'Incidencia'}</strong>
-                        <time>{incident.reported_at || 'Fecha no informada'}</time>
-                      </div>
-                      <p>{incident.description}</p>
-                      <dl className="workspace-incident__context">
-                        {incident.lot_name && <div><dt>Lote</dt><dd>{incident.lot_name}</dd></div>}
-                        {incident.component_code && <div><dt>Elemento</dt><dd>{incident.component_code}</dd></div>}
-                        {incident.process_name && <div><dt>Proceso</dt><dd>{incident.process_name}</dd></div>}
-                        {incident.reporter && <div><dt>Registró</dt><dd>{incident.reporter}</dd></div>}
-                        {incident.state && <div><dt>Estado</dt><dd>{incident.state}</dd></div>}
-                      </dl>
-                      {incident.resolution && (
-                        <p className="workspace-incident__resolution">{incident.resolution}</p>
-                      )}
-                    </li>
-                  ))}
-                </ol>
+              ? <ActivityWave label="Cargando incidencias de la OT" />
+              : <OrderIncidentList incidents={incidents} />
         )}
       </div>
     </section>

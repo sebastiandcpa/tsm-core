@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { Icon } from './Icon'
 import type { IconName } from './Icon'
 import { ApiClientError } from '../api/client'
+import { MediaWave } from './MediaWave'
 
 export function SkeletonBlock({ className = '', style }: { className?: string; style?: React.CSSProperties }) {
   return <div className={`skeleton-shimmer ${className}`} style={style} aria-hidden="true" />
@@ -66,11 +67,19 @@ export function SkeletonObjectHeader() {
   )
 }
 
+/**
+ * La espera de la aplicación.
+ *
+ * Una sola señal para todo: la ola de tres puntos que ya usaban las
+ * superficies de medios. Antes convivían dos —estos puntos y la ola— y en una
+ * misma pantalla del seguimiento de la OT se veían las dos a la vez según qué
+ * sección estuviera cargando.
+ */
 export function LoadingState({ label = 'Cargando información' }: { label?: string }) {
   return (
-    <div className="page-state page-state--loading" role="status">
-      <span className="loading-dots" aria-hidden="true"><i/><i/><i/></span>
-      <p>{label}</p>
+    <div className="page-state page-state--loading">
+      <MediaWave label={label} />
+      <p aria-hidden="true">{label}</p>
     </div>
   )
 }

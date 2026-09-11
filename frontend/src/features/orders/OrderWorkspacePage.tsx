@@ -6,7 +6,10 @@ import { Icon } from '../../shared/ui/Icon'
 import { ApiErrorNotice, ApiErrorState, EmptyState, ErrorState, LoadingState, SkeletonObjectHeader } from '../../shared/ui/PageState'
 import { ProgressBar } from '../../shared/ui/ProgressBar'
 import { StatusBadge } from '../../shared/ui/StatusBadge'
+import { OrderHistoryList } from './components/OrderHistoryList'
+import { OrderIncidentList } from './components/OrderIncidentList'
 import { OrderMessageList } from './components/OrderMessageList'
+import { PersonActivityRow } from './components/PersonActivityRow'
 import { useDialogChrome } from '../../shared/ui/Modal'
 import { useTablistKeys, tabStop } from '../../shared/ui/useTablistKeys'
 import { PhotoReportDialog } from '../reports'
@@ -26,14 +29,13 @@ import { orderEditPath, orderPath, productionOrderPath, useOrderRef } from './or
 import { DrivePicker, groupByDay } from './components/DrivePicker'
 import { DocumentPreviewModal } from './components/DocumentPreviewModal'
 import { formatBusinessDateTime } from '../../shared/businessTime'
-import { MediaWave } from './components/MediaWave'
+import { MediaWave } from '../../shared/ui/MediaWave'
 import { PhotoLightbox } from './components/PhotoLightbox'
 import type {
   DrivePickerMode,
   OrderIncident,
   OrderWorkspace,
   WorkspaceDocument,
-  WorkspacePerson,
   WorkspacePhoto,
   WorkspaceSectionError,
   WorkspaceEvent,
@@ -129,14 +131,6 @@ function photoMoment(photo: WorkspacePhoto) {
   const moment = formatDate(photoDate(photo))
   if (!moment) return null
   return `${photo.date_source === 'capture' ? 'Tomada' : 'Subida'} ${moment}`
-}
-
-function positionName(person: WorkspacePerson) {
-  if (typeof person.principal_position === 'string') return person.principal_position
-  if (person.principal_position && typeof person.principal_position === 'object') {
-    return person.principal_position.name || person.principal_position.nombre || null
-  }
-  return person.position_name || person.position || null
 }
 
 function DriveSelectControl({
@@ -547,17 +541,11 @@ function OrderWorkspaceView({ orderId }: { orderId: number }) {
       {tracking.personnel.length === 0 ? (
         <EmptyState title="Sin personal relacionado" message="No hay asignaciones de producción asociadas a esta OT." />
       ) : <div className="workspace-list">
-        {tracking.personnel.map((person, index) => <article className="workspace-row workspace-person" key={person.id || `${person.name}-${index}`}>
-          <span className="workspace-person__avatar" aria-hidden="true">
-            {person.name.split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase()}
-          </span>
-          <div>
-            <strong>{person.name}</strong>
-            <small>{positionName(person) || 'Sin puesto principal informado'}</small>
-          </div>
-          <span>{person.assignment_context || person.processes || 'Sin proceso asignado'}</span>
-          <small>{person.component_count ?? 0} elementos · {person.lot_count ?? 0} lotes</small>
-        </article>)}
+        {/* Resumen operativo por persona: rol, estado, sesión vigente y
+            elementos, con los datos que producción ya registra. */}
+        {tracking.personnel.map((person, index) => (
+          <PersonActivityRow key={person.id || `${person.name}-${index}`} person={person} />
+        ))}
       </div>}
       </div>
     </SectionBoundary>
@@ -733,24 +721,8 @@ function OrderWorkspaceView({ orderId }: { orderId: number }) {
   }
 
   function renderHistory() {
-    const events = [...tracking.audit_events].sort((left, right) => right.id - left.id)
     return <SectionBoundary error={sectionError(workspace, 'history')} refreshing={refreshing} retry={retrySection}>
-      <div className="workspace-communication">
-        <header className="workspace-communication__heading">
-          <div><h3>Historial de la OT</h3><p>Registro de auditoría de solo lectura, más reciente primero.</p></div>
-        </header>
-        {events.length === 0 ? <EmptyState title="Sin historial" message="Aún no hay movimientos de auditoría registrados para esta OT." /> : (
-          <ol className="workspace-timeline" aria-label="Historial de auditoría">
-            {events.map((event) => <li key={event.id} className="workspace-timeline__item">
-              <span className="workspace-timeline__marker" aria-hidden="true"><Icon name="activity" /></span>
-              <div>
-                <strong>{event.mensaje}</strong>
-                <small>{event.usuario_nombre || 'Sistema'} · {event.fecha || formatDate(event.fecha_creacion) || 'Fecha no informada'}</small>
-              </div>
-            </li>)}
-          </ol>
-        )}
-      </div>
+      <OrderHistoryList events={tracking.audit_events} />
     </SectionBoundary>
   }
 
@@ -765,30 +737,7 @@ function OrderWorkspaceView({ orderId }: { orderId: number }) {
         setIncidentsReloadKey((key) => key + 1)
       }} />
     }
-    return <div className="workspace-communication">
-      <header className="workspace-communication__heading">
-        <div><h3>Incidencias de producción</h3><p>Consulta de solo lectura, más reciente primero.</p></div>
-      </header>
-      {incidents.length === 0 ? <EmptyState title="Sin incidencias" message="No hay incidencias de producción asociadas a esta OT." /> : (
-        <ol className="workspace-incident-list" aria-label="Incidencias de producción">
-          {incidents.map((incident) => <li className="workspace-incident" key={incident.id}>
-            <div className="workspace-incident__topline">
-              <strong>{incident.type}</strong>
-              <div><span className={`workspace-severity workspace-severity--${incident.severity.toLowerCase()}`}>{incident.severity}</span><StatusBadge status={incident.state} /></div>
-            </div>
-            <p>{incident.description}</p>
-            <dl className="workspace-incident__context">
-              {incident.lot_name && <div><dt>Lote</dt><dd>{incident.lot_name}</dd></div>}
-              {incident.component_code && <div><dt>Elemento</dt><dd>{incident.component_code}</dd></div>}
-              {incident.process_name && <div><dt>Proceso</dt><dd>{incident.process_name}</dd></div>}
-              <div><dt>Reportó</dt><dd>{incident.reporter}</dd></div>
-              <div><dt>Fecha</dt><dd>{formatDate(incident.reported_at) || 'No informada'}</dd></div>
-            </dl>
-            {incident.resolution && <p className="workspace-incident__resolution"><strong>Resolución:</strong> {incident.resolution}</p>}
-          </li>)}
-        </ol>
-      )}
-    </div>
+    return <OrderIncidentList incidents={incidents} />
   }
 
   function content() {
@@ -825,7 +774,7 @@ function OrderWorkspaceView({ orderId }: { orderId: number }) {
         <div className="object-header__title"><div className="object-header__identity"><h1 id="order-title">{order.number}</h1><StatusBadge status={order.status || 'Sin estado'} /></div><p>{order.client || 'Sin cliente'} · {order.description || 'Sin descripción registrada'}</p></div>
         <div className="page-header__actions">
           {capabilities.edit_ot && <Link className="button button--secondary" to={orderEditPath(order.number)}><Icon name="edit" /> Editar OT</Link>}
-          {capabilities.open_production && <Link className="button button--primary" to={productionOrderPath(order.number)}><Icon name="production" /> Abrir producción</Link>}
+          {capabilities.open_production && <Link className="button button--primary" to={productionOrderPath(order.number)}>Abrir producción</Link>}
         </div>
       </div>
       <aside className="object-header__aside" aria-label="Navegación de la OT">

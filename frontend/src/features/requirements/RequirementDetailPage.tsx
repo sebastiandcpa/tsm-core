@@ -118,7 +118,12 @@ export function RequirementDetailPage() {
             <StatusBadge status={STATUS_LABELS[requirement.estado] ?? requirement.estado} />
           </div>
           <p className="page-subtitle">
-            {requirement.ot_numero ? `OT ${requirement.ot_numero}` : 'Sin OT asociada'}
+            {requirement.referencia_tipo === 'OT'
+              ? `OT ${requirement.referencia_codigo}`
+              : requirement.referencia_tipo === 'CENTRO_COSTO'
+                ? `Centro de costo ${requirement.centro_costo}`
+                + (requirement.centro_costo_area ? ` · ${requirement.centro_costo_area}` : '')
+                : 'Sin OT ni centro de costo'}
             {' · '}
             {requirement.solicitante_nombre || 'Sin solicitante'}
           </p>
@@ -160,7 +165,9 @@ export function RequirementDetailPage() {
           <span>Fecha</span><strong>{requirement.fecha ?? '—'}</strong>
         </div>
         <div className="summary-cell">
-          <span>OT</span><strong>{requirement.ot_numero ?? '—'}</strong>
+          <span>OT / Centro de costo</span>
+          <strong>{requirement.referencia_codigo ?? '—'}</strong>
+          {requirement.centro_costo_area && <small>{requirement.centro_costo_area}</small>}
         </div>
         <div className="summary-cell">
           <span>Solicitante</span><strong>{requirement.solicitante_nombre ?? '—'}</strong>

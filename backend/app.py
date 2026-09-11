@@ -136,10 +136,17 @@ app.config['PRODUCT_DOMAIN'] = os.environ.get(
     'https://tsmcore.com',
 ).strip()
 app.config['ORGANIZATION_NAME'] = os.environ.get('ORGANIZATION_NAME', '').strip()
-app.config['ORGANIZATION_LOGO_FILENAME'] = os.environ.get(
-    'ORGANIZATION_LOGO_FILENAME',
-    '',
-).strip()
+# Logotipo del encabezado del reporte fotográfico. El asset vive en el
+# repositorio (`static/images/`), así que el contenedor lo lleva consigo y no
+# depende de ninguna carpeta de la máquina; la variable de entorno sigue
+# permitiendo sustituirlo por el de otra organización.
+# Un valor vacío en el entorno significa «usa el del proyecto», no «sin
+# logotipo»: .env.example declara la clave vacía y así el reporte no se queda
+# sin marca sólo porque la variable exista.
+app.config['ORGANIZATION_LOGO_FILENAME'] = (
+    os.environ.get('ORGANIZATION_LOGO_FILENAME', '').strip()
+    or 'nuevologo.png'
+)
 if app.config['ORGANIZATION_LOGO_FILENAME']:
     app.config['ORGANIZATION_LOGO_FILENAME'] = os.path.basename(
         app.config['ORGANIZATION_LOGO_FILENAME']

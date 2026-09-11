@@ -10,12 +10,18 @@ from flask_login import current_user
 from sqlalchemy.exc import IntegrityError
 
 from db_config import db
-from models.requerimiento import TIPO_COMPRA, estado_final_de
+from models.requerimiento import (
+    REFERENCIA_CENTRO_COSTO,
+    REFERENCIA_OT,
+    TIPO_COMPRA,
+    estado_final_de,
+)
 from services import requirement_service
 from services.requirement_export_service import (
     RequirementExportError,
     RequirementExportService,
 )
+from utils import cost_centers
 
 
 def _detail_json(detalle, tipo):
@@ -39,6 +45,13 @@ def _requirement_json(requerimiento, *, include_details=True):
         'tipo': requerimiento.tipo,
         'ot_id': requerimiento.ot_id,
         'ot_numero': requerimiento.ot_numero,
+        # Imputación: OT o centro de costo, nunca las dos. `referencia_*` es
+        # lo que la SPA muestra; `ot_*` y `centro_costo` se conservan para no
+        # romper a quien ya lee esos campos.
+        'centro_costo': requerimiento.centro_costo,
+        'centro_costo_area': requerimiento.centro_costo_area,
+        'referencia_tipo': requerimiento.referencia_tipo,
+        'referencia_codigo': requerimiento.referencia_codigo,
         'solicitante_id': requerimiento.solicitante_id,
         'solicitante_nombre': requerimiento.solicitante_nombre,
         'observaciones': requerimiento.observaciones,
@@ -82,6 +95,45 @@ def register_requirement_routes(bp, api_error, permission_required):
             'No se pudo completar la operación sobre el requerimiento.',
             500,
         )
+
+    @bp.get('/cost-centers')
+    @permission_required('requirements.view')
+    def list_cost_centers():
+        """Catálogo de centros de costo, agrupado.
+
+        Existe para que el frontend no mantenga una segunda copia del
+        catálogo: la fuente de verdad es `utils/cost_centers.py`.
+        """
+        return jsonify({'data': cost_centers.as_payload()})
+
+    @bp.get('/requirements/reference')
+    @permission_required('requirements.view')
+    def resolve_requirement_reference():
+        """Resuelve lo que el usuario teclea en el campo OT / Centro de costo.
+
+        Una sola validación para los dos casos, la misma que se aplica al
+        guardar: el formulario no reimplementa la regla, la consulta.
+        """
+        codigo = (request.args.get('codigo') or '').strip()
+        if not codigo:
+            return jsonify({'data': None})
+        try:
+            order, centro = requirement_service.resolve_reference(codigo)
+        except requirement_service.RequirementError as exc:
+            return _handle(exc)
+        except Exception:
+            return _unexpected('reference')
+        if order is not None:
+            return jsonify({'data': {
+                'tipo': REFERENCIA_OT,
+                'codigo': order.ot,
+                'detalle': order.cliente or None,
+            }})
+        return jsonify({'data': {
+            'tipo': REFERENCIA_CENTRO_COSTO,
+            'codigo': centro,
+            'detalle': cost_centers.area_of(centro),
+        }})
 
     @bp.get('/requirements')
     @permission_required('requirements.view')

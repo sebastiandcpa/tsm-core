@@ -39,6 +39,7 @@ from services.photo_report_builder import build_photo_report_html
 from services.auth_security_service import (
     authenticate,
     complete_admin_password_reset,
+    last_successful_logins,
     complete_required_password_change,
     normalize_username,
     password_change_required,
@@ -950,6 +951,10 @@ def users_collection():
             'office': sum(u.has_role('produccion_oficina') for u in users),
             'plant': sum(u.has_role('produccion_planta') for u in users),
         }
+        # Último acceso: se deriva del registro de seguridad del propio login.
+        # Viaja sólo en esta respuesta, que ya exige `users.manage`, así que no
+        # queda expuesto a nadie más ni hace falta un permiso nuevo.
+        ultimo_acceso = last_successful_logins([u.id for u in users])
         return jsonify({
             'data': {
                 'users': [
@@ -959,6 +964,12 @@ def users_collection():
                         'username': u.username,
                         'activo': u.activo,
                         'roles': sorted(u.role_keys),
+                        # None = nunca inició sesión. No se rellena con una
+                        # fecha inventada para cuentas antiguas.
+                        'ultimo_acceso': (
+                            ultimo_acceso[u.id].isoformat()
+                            if u.id in ultimo_acceso else None
+                        ),
                     }
                     for u in users
                 ],

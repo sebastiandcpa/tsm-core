@@ -57,6 +57,10 @@ function stubOrderRequests() {
     const url = String(input)
     if (url === '/api/v1/orders/98') return json({ data: order })
     if (url === '/api/v1/orders/98/lifecycle') return json({ data: lifecycle })
+    // Lo que pide el Centro de actividad al abrirse.
+    if (url === '/api/v1/orders/98/workspace') {
+      return json({ data: { tracking: { manual_messages: [], audit_events: [] } } })
+    }
     throw new Error(`Solicitud inesperada: ${url}`)
   })
   vi.stubGlobal('fetch', fetchMock)
@@ -87,7 +91,11 @@ describe('production order edit header and lifecycle context', () => {
     const title = await screen.findByRole('heading', { name: '2026-0098' })
     const header = title.closest('.production-edit-header') as HTMLElement
     expect(header).toBeTruthy()
-    expect(within(header).getByText('Edición de fabricación')).toBeTruthy()
+    const crumbs = within(header).getByRole('navigation', { name: 'Ubicación' })
+    expect(Array.from(crumbs.children).map((node) => node.textContent))
+      .toEqual(['Seguimiento / Producción', '›', 'Producción por OT', '›', '2026-0098'])
+    expect(within(crumbs).getByRole('link', { name: 'Seguimiento / Producción' }).getAttribute('href'))
+      .toBe('/production')
     const state = within(header).getByLabelText('Estado: En Proceso')
     expect(within(state).getByText('En Proceso').classList.contains('status-badge--active')).toBe(true)
     expect(within(header).queryByText('Estado')).toBeNull()
@@ -111,5 +119,45 @@ describe('production order edit header and lifecycle context', () => {
     expect(panel.querySelector('.production-lifecycle-panel__summary')?.nextElementSibling).toBe(blockingReason)
     expect(within(panel).queryByRole('button', { name: 'Marcar producción como terminada' })).toBeNull()
     expect(within(panel).queryByRole('button', { name: 'Cerrar OT' })).toBeNull()
+  })
+
+  it('abre el Centro de actividad en un cajón flotante desde la cabecera', async () => {
+    stubOrderRequests()
+    const actor = userEvent.setup()
+    renderProductionPage()
+
+    const title = await screen.findByRole('heading', { name: '2026-0098' })
+    const header = title.closest('.production-edit-header') as HTMLElement
+    const aside = within(header).getByRole('complementary', { name: 'Navegación de la OT' })
+    const controls = Array.from(aside.children).map((node) => node.textContent?.trim())
+    expect(controls).toEqual(['Volver a Producción', 'Centro de actividad'])
+
+    // Nada de actividad desplegada bajo la matriz antes de pedirla.
+    expect(document.querySelector('.order-activity')).toBeNull()
+
+    const trigger = within(aside).getByRole('button', { name: /Centro de actividad/ })
+    expect(trigger.getAttribute('aria-haspopup')).toBe('dialog')
+    await actor.click(trigger)
+
+    const drawer = await screen.findByRole('dialog', { name: 'Centro de actividad' })
+    expect(drawer.classList.contains('activity-drawer__panel')).toBe(true)
+    // Una sola superficie de actividad: el cajón, no una copia inline.
+    expect(document.querySelectorAll('.order-activity')).toHaveLength(1)
+
+    await actor.click(within(drawer).getByRole('button', { name: 'Cerrar centro de actividad' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    // El foco vuelve al botón: el usuario sigue donde estaba.
+    expect(document.activeElement).toBe(trigger)
+  })
+
+  it('ya no deja el Centro de actividad al final de la página', async () => {
+    stubOrderRequests()
+    renderProductionPage()
+
+    await screen.findByRole('heading', { name: '2026-0098' })
+    const workspace = document.querySelector('.object-workspace') as HTMLElement
+    expect(workspace).toBeTruthy()
+    expect(workspace.querySelector('.order-activity')).toBeNull()
+    expect(document.getElementById('order-activity-center')).toBeNull()
   })
 })

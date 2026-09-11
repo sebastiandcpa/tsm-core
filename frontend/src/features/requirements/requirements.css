@@ -94,6 +94,41 @@
 
 .requirement-form-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
 
+/* Referencia OT / Centro de costo: el mismo espacio cambia de mensaje según
+   lo que el backend reconoce, sin mover el resto del formulario. */
+.requirement-reference__hint.is-resolved { color: var(--tsm-fg-brand); font-weight: 600; }
+.requirement-reference__hint.is-unknown { color: var(--tsm-danger-fg); font-weight: 600; }
+
+/* Guardar: relleno horizontal de progreso dentro del propio botón. */
+.requirement-save { position: relative; overflow: hidden; isolation: isolate; }
+.requirement-save__fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: 0;
+  background: rgba(255, 255, 255, .26);
+  transition: width 140ms linear;
+}
+.requirement-save__label { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 8px; }
+/* Deshabilitado para impedir el doble envío, pero sin el gris de un control
+   apagado: mientras guarda tiene que seguir leyéndose como acción en curso. */
+.requirement-save.is-saving:disabled {
+  border-color: var(--tsm-brand-solid);
+  background: var(--tsm-brand-solid);
+  color: var(--tsm-fg-inverse);
+  cursor: progress;
+}
+.requirement-save__spinner {
+  display: inline-block;
+  width: 13px;
+  height: 13px;
+  border: 2px solid rgba(255, 255, 255, .45);
+  border-top-color: var(--tsm-fg-inverse);
+  border-radius: 50%;
+  animation: requirement-save-spin 640ms linear infinite;
+}
+@keyframes requirement-save-spin { to { transform: rotate(360deg); } }
+
+
 /* ----- Editor de líneas ----- */
 .requirement-items {
   border: 1px solid var(--tsm-border);
@@ -120,7 +155,14 @@
   font-weight: 600;
 }
 .requirement-items__table { min-width: 760px; }
-.requirement-items__table.is-service { min-width: 620px; }
+/* Servicios: el alcance suele ser un texto largo y el nombre del servicio no,
+   así que la descripción es la columna dominante. `table-layout: fixed` es lo
+   que hace que los porcentajes manden sobre el contenido. */
+.requirement-items__table.is-service { min-width: 620px; table-layout: fixed; }
+.requirement-items__table.is-service th:nth-child(1) { width: 28%; }
+.requirement-items__table.is-service th:nth-child(2) { width: 57%; }
+.requirement-items__table.is-service th:nth-child(3) { width: 11%; }
+.requirement-items__table.is-service th:nth-child(4) { width: 4%; }
 .requirement-items__table tbody td { padding: 5px 8px; }
 .requirement-items__table input {
   width: 100%;
@@ -156,6 +198,13 @@
 .requirement-detail-table .toolbar-select { height: 32px; width: 100%; }
 .requirement-detail-table .toolbar-select select { height: 30px; width: 100%; font-size: 12px; }
 .requirement-observations-card .panel-body p { margin: 0; color: var(--tsm-fg-subtle); font-size: 12.5px; line-height: 1.5; }
+
+@media (prefers-reduced-motion: reduce) {
+  /* Sigue habiendo señal de que se está guardando (el relleno salta de tramo
+     en tramo y el texto cambia), pero sin animación continua. */
+  .requirement-save__fill { transition: none; }
+  .requirement-save__spinner { animation: none; }
+}
 
 @media (max-width: 1024px) {
   .requirement-header-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }

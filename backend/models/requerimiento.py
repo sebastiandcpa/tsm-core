@@ -10,6 +10,7 @@ general para ganar únicamente dos columnas nullable.
 from datetime import datetime, timezone
 
 from db_config import db
+from utils.cost_centers import area_of
 
 
 def utc_now():
@@ -21,6 +22,11 @@ def utc_now():
 TIPO_COMPRA = 'COMPRA'
 TIPO_SERVICIO = 'SERVICIO'
 TIPOS = (TIPO_COMPRA, TIPO_SERVICIO)
+
+#: Tipos de imputación de la cabecera. Un requerimiento se carga a una OT o a
+#: un centro de costo; la columna que esté rellena decide cuál.
+REFERENCIA_OT = 'OT'
+REFERENCIA_CENTRO_COSTO = 'CENTRO_COSTO'
 
 #: Estados de un detalle. El estado final depende del tipo: una compra se
 #: entrega y un servicio se completa. El resto del ciclo es común.
@@ -60,6 +66,13 @@ class Requerimiento(db.Model):
             "tipo IN ('COMPRA', 'SERVICIO')",
             name='ck_requerimientos_tipo',
         ),
+        # Un requerimiento se imputa a UNA cosa: o a una OT o a un centro de
+        # costo. La base lo impide en vez de confiar en que el servicio no se
+        # equivoque; ninguna de las dos también es válido (sin imputar).
+        db.CheckConstraint(
+            'ot_id IS NULL OR centro_costo IS NULL',
+            name='ck_requerimientos_referencia_unica',
+        ),
         db.Index('ix_requerimientos_tipo_fecha', 'tipo', 'fecha'),
     )
 
@@ -79,6 +92,12 @@ class Requerimiento(db.Model):
         nullable=True,
         index=True,
     )
+    #: Imputación alternativa a la OT: un código del catálogo de centros de
+    #: costo (`utils.cost_centers`). NO es una FK inventada hacia `catalogo_ot`:
+    #: un centro de costo no es una OT y guardarlo en `ot_id` habría falseado
+    #: la relación. Se almacena el código porque el catálogo es cerrado y vive
+    #: en código, no en una tabla.
+    centro_costo = db.Column(db.String(20), nullable=True, index=True)
     #: FK real al usuario solicitante.
     solicitante_id = db.Column(
         db.Integer,
@@ -128,6 +147,27 @@ class Requerimiento(db.Model):
     @property
     def ot_numero(self):
         return self.ot.ot if self.ot else None
+
+    @property
+    def centro_costo_area(self):
+        """Área del centro de costo imputado, según el catálogo."""
+        return area_of(self.centro_costo) if self.centro_costo else None
+
+    @property
+    def referencia_tipo(self):
+        """`OT`, `CENTRO_COSTO` o `None` si el requerimiento no se imputa."""
+        if self.ot_id is not None:
+            return REFERENCIA_OT
+        if self.centro_costo:
+            return REFERENCIA_CENTRO_COSTO
+        return None
+
+    @property
+    def referencia_codigo(self):
+        """Código imputado, con la misma forma que el usuario lo escribió."""
+        if self.ot_id is not None:
+            return self.ot_numero
+        return self.centro_costo or None
 
 
 class RequerimientoDetalle(db.Model):

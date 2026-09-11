@@ -27,8 +27,10 @@
 
 /* ===== 2. SUMMARY / IDENTITY STRIP ===== */
 .summary-strip { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); min-height: 66px; overflow: hidden; border: 1px solid var(--tsm-line-panel); border-radius: var(--tsm-radius-workspace-panel); background: var(--tsm-surface); box-shadow: var(--tsm-shadow-panel); }
-.summary-strip > div { display: flex; min-width: 0; flex-direction: column; justify-content: center; padding: 10px 13px; border-right: 1px solid var(--tsm-line-inner); }
-.summary-strip > div:last-child { border-right: 0; }
+.summary-strip > div,
+.summary-strip > button { display: flex; min-width: 0; flex-direction: column; justify-content: center; padding: 10px 13px; border-right: 1px solid var(--tsm-line-inner); }
+.summary-strip > div:last-child,
+.summary-strip > button:last-child { border-right: 0; }
 .summary-strip span { display: inline-flex; align-items: center; gap: 6px; color: var(--tsm-fg-subtle); font-size: var(--tsm-label-size); font-weight: var(--tsm-label-weight); letter-spacing: var(--tsm-label-tracking); text-transform: uppercase; }
 .summary-strip strong { display: block; margin-top: 5px; overflow: hidden; color: var(--tsm-fg-default); font-size: 19px; font-weight: 700; letter-spacing: -.02em; line-height: 1; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .summary-strip small { display: block; margin-top: 5px; overflow: hidden; color: var(--tsm-fg-subtle); font-size: 10.5px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
@@ -91,7 +93,7 @@
 .toolbar-search input::placeholder { color: var(--tsm-fg-faint); font-weight: 400; }
 .toolbar-select { display: inline-flex; height: 36px; align-items: center; border: 1px solid var(--tsm-line-strong); border-radius: var(--tsm-radius-control); background: var(--tsm-surface); }
 .toolbar-select:focus-within { border-color: var(--tsm-primary); box-shadow: var(--focus-ring); }
-.toolbar-select select { height: 34px; max-width: 320px; padding: 0 10px; border: 0; outline: 0; background: transparent; color: var(--tsm-text); cursor: pointer; font-family: inherit; font-size: 13.5px; font-weight: 500; }
+.toolbar-select select { height: 34px; max-width: 320px; padding: 0 10px; border: 0; outline: 0; background-color: transparent; color: var(--tsm-text); cursor: pointer; font-family: inherit; font-size: 13.5px; font-weight: 500; }
 .toolbar-select:has(svg) select,
 .toolbar-select:has(.icon) select {
   -webkit-appearance: none;
@@ -254,7 +256,7 @@
 /* ===== DENSE FORMS / MODAL ===== */
 .field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
 .field > label, .field > span, .field-label { color: var(--tsm-fg-subtle); font-size: var(--tsm-label-size); font-weight: var(--tsm-label-weight); letter-spacing: var(--tsm-label-tracking); text-transform: uppercase; }
-.field input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]), .field select, .field textarea { width: 100%; height: 36px; padding: 0 11px; border: 1px solid var(--tsm-line-strong); border-radius: var(--tsm-radius-field); outline: 0; background: var(--tsm-surface); color: var(--tsm-text); font-family: inherit; font-size: 11.5px; font-weight: 700; }
+.field input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]), .field select, .field textarea { width: 100%; height: 36px; padding: 0 11px; border: 1px solid var(--tsm-line-strong); border-radius: var(--tsm-radius-field); outline: 0; background-color: var(--tsm-surface); color: var(--tsm-text); font-family: inherit; font-size: 11.5px; font-weight: 700; }
 .field textarea { height: auto; min-height: 64px; padding: 8px 10px; resize: vertical; }
 .field input:focus, .field select:focus, .field textarea:focus { border-color: var(--tsm-primary); box-shadow: var(--focus-ring); }
 .check-label { display: inline-flex; align-items: center; gap: 7px; color: var(--tsm-fg-default); cursor: pointer; font-size: 11px; font-weight: 700; }
@@ -357,13 +359,10 @@
 .placeholder-workspace__status p { margin: 6px 0 0; color: var(--tsm-muted); font-size: 10.5px; font-weight: 700; line-height: 1.45; }
 .placeholder-status-badge { display: inline-flex; min-height: 20px; align-items: center; padding: 0 8px; border: 1px solid var(--color-warning-border); border-radius: 4px; background: var(--color-warning-soft); color: var(--color-warning); font-size: var(--tsm-label-size); font-weight: var(--tsm-label-weight); letter-spacing: var(--tsm-label-tracking); text-transform: uppercase; }
 
-/* Loading state dots (LoadingState had no styling of its own) */
-.page-state--loading .loading-dots { display: inline-flex; margin-bottom: 10px; gap: 5px; }
-.page-state--loading .loading-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--tsm-line-strong); animation: workspace-dot 1s ease-in-out infinite; }
-.page-state--loading .loading-dots i:nth-child(2) { animation-delay: .15s; }
-.page-state--loading .loading-dots i:nth-child(3) { animation-delay: .3s; }
-@keyframes workspace-dot { 0%, 100% { opacity: .35; } 50% { opacity: 1; background: var(--tsm-primary); } }
-@media (prefers-reduced-motion: reduce) { .page-state--loading .loading-dots i { animation: none; } }
+/* La espera es una sola en toda la aplicación: la ola de tres puntos
+   (`.cascade-loader`). Los puntos propios de este estado desaparecieron
+   porque convivían con ella en la misma pantalla. */
+.page-state--loading .cascade-loader { margin-bottom: 10px; }
 
 /* Skeletons and standalone states (previously unstyled call sites) */
 .skeleton-cards { display: flex; flex-direction: column; gap: 8px; padding: 12px; }

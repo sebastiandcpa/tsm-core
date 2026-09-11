@@ -10,10 +10,12 @@ from db_config import db
 from models.requerimiento import Requerimiento, RequerimientoDetalle
 from services import requirement_service
 from services.requirement_export_service import (
+    LOGO_PATH,
     PURCHASE_TEMPLATE,
     SERVICE_TEMPLATE,
     RequirementExportService,
 )
+from utils import cost_centers
 
 
 # ------------------------------------------------------------------ helpers
@@ -98,7 +100,12 @@ def test_rejects_invalid_date_and_unknown_ot(login, ids):
 
     bad_ot = purchase_payload(numero='REQ-002')
     bad_ot['ot_id'] = 999999
-    assert create(client, bad_ot).status_code == 400
+    rejected = create(client, bad_ot)
+    assert rejected.status_code == 400
+    # Ya no se afirma que falta la OT: el campo admite también centros de costo.
+    assert rejected.get_json()['error']['message'] == (
+        'No se encontró una OT ni un centro de costo con ese código.'
+    )
 
 
 def test_blank_rows_are_discarded(login, ids):
@@ -316,7 +323,6 @@ def test_purchase_export_writes_header_and_rows(app, login, ids):
     assert sheet['H9'].value == 'Plancha 3mm'
     assert sheet['I9'].value == 2.5
     assert sheet['J9'].value == 'm2'
-    assert sheet['O9'].value == 'PENDIENTE'
     # Segundo ítem en la fila siguiente.
     assert sheet['B10'].value == 2
     assert sheet['H10'].value == 'Electrodo 7018'
@@ -336,7 +342,6 @@ def test_service_export_writes_scope_column(app, login, ids):
     assert sheet['C9'].value == 'REQ-S01'
     assert sheet['H9'].value == 'Galvanizado'
     assert sheet['I9'].value == 'Inmersión en caliente'
-    assert sheet['L9'].value == 'PENDIENTE'
 
 
 def test_export_selects_template_by_type(app, login, ids):
@@ -391,6 +396,242 @@ def test_export_endpoint_returns_xlsx_attachment(login, ids):
     assert 'REQ_REQ-001.xlsx' in response.headers['Content-Disposition']
     # El adjunto abre correctamente con openpyxl.
     assert load_workbook(BytesIO(response.data)).active['E4'].value == 'REQ-001'
+
+
+def test_export_does_not_carry_the_status_column(app, login, ids):
+    """El estado se consulta en TSM Core; en el papel sólo repetía PENDIENTE."""
+    client = login('admin')
+    created = create(client, purchase_payload(numero='REQ-NOSTATUS', ot=ids['ot'])).get_json()['data']
+
+    sheet = _export(app, created['id'])[0].active
+    headers = [sheet.cell(row=8, column=column).value for column in range(2, 16)]
+    assert 'STATUS' not in [str(value).strip().upper() for value in headers if value]
+    # La última columna de la tabla pasa a ser COMPRA, y nada se desplazó.
+    assert sheet['B8'].value == 'ORDEN'
+    assert sheet['H8'].value == 'PRODUCTO'
+    assert sheet['O8'].value is None
+    assert sheet['H9'].value == 'Plancha 3mm'
+
+
+def test_service_export_does_not_carry_the_status_column(app, login, ids):
+    client = login('admin')
+    created = create(client, service_payload(numero='REQ-S-NOSTATUS', ot=ids['ot'])).get_json()['data']
+
+    sheet = _export(app, created['id'])[0].active
+    headers = [sheet.cell(row=8, column=column).value for column in range(2, 13)]
+    assert 'STATUS' not in [str(value).strip().upper() for value in headers if value]
+    assert sheet['L8'].value is None
+    assert sheet['I9'].value == 'Inmersión en caliente'
+
+
+@pytest.mark.parametrize('template', [PURCHASE_TEMPLATE, SERVICE_TEMPLATE])
+def test_logo_is_indented_inside_its_block_not_flush_left(template):
+    """Pegado al borde izquierdo se salía visualmente del recuadro."""
+    anchor = load_workbook(template).active._images[0].anchor
+    assert (anchor._from.col, anchor._from.row) == (1, 1)
+    assert anchor._from.colOff > 0
+    # Sigue dentro del bloque B2:C6: la sangría no lo empuja fuera.
+    assert round(anchor._from.colOff / 9525) + round(anchor.ext.cx / 9525) <= 135
+
+
+def _print_area_end(sheet):
+    area = sheet.print_area
+    reference = area[0] if isinstance(area, (list, tuple)) else (area or '')
+    if '!' in reference:
+        _, reference = reference.split('!', 1)
+    return reference.replace('$', '').split(':')[-1]
+
+
+def test_print_area_shrinks_with_the_removed_column(app, login, ids):
+    """El área de impresión no puede seguir abarcando una columna que ya no está."""
+    client = login('admin')
+    created = create(client, purchase_payload(numero='REQ-PRINT', ot=ids['ot'])).get_json()['data']
+
+    template_end = _print_area_end(load_workbook(PURCHASE_TEMPLATE).active)
+    exported_end = _print_area_end(_export(app, created['id'])[0].active)
+    # La plantilla imprime hasta P; sin la columna STATUS el área termina una
+    # columna antes y las filas no cambian.
+    assert template_end == 'P22'
+    assert exported_end == 'O22'
+
+# ------------------------------------------------- OT o centro de costo
+
+@pytest.mark.parametrize('codigo, area', [
+    ('CCO-002', 'PRODUCCIÓN'),
+    ('CCA-002', 'LOGÍSTICA'),
+    ('CCV-002', 'COMERCIAL'),
+])
+def test_purchase_accepts_a_cost_center_instead_of_an_ot(login, codigo, area):
+    client = login('admin')
+    payload = purchase_payload(numero=f'REQ-{codigo}')
+    payload['ot'] = codigo
+
+    data = create(client, payload).get_json()['data']
+    assert data['referencia_tipo'] == 'CENTRO_COSTO'
+    assert data['referencia_codigo'] == codigo
+    assert data['centro_costo_area'] == area
+    # El centro de costo NO se guarda como si fuera una OT.
+    assert data['ot_id'] is None
+    assert data['ot_numero'] is None
+
+
+def test_service_accepts_a_cost_center(login):
+    client = login('admin')
+    payload = service_payload(numero='REQ-S-CC')
+    payload['ot'] = 'CCO-002'
+
+    data = create(client, payload).get_json()['data']
+    assert data['referencia_tipo'] == 'CENTRO_COSTO'
+    assert data['centro_costo'] == 'CCO-002'
+
+
+def test_cost_center_code_is_normalized(login):
+    client = login('admin')
+    payload = purchase_payload(numero='REQ-NORM')
+    payload['ot'] = '  cco-002 '
+
+    data = create(client, payload).get_json()['data']
+    assert data['centro_costo'] == 'CCO-002'
+
+
+def test_code_outside_the_catalog_is_rejected(login):
+    """Tener forma de código no basta: debe existir en el catálogo."""
+    client = login('admin')
+    payload = purchase_payload(numero='REQ-FAKE')
+    payload['ot'] = 'CCO-999'
+
+    response = create(client, payload)
+    assert response.status_code == 400
+    assert response.get_json()['error']['message'] == (
+        'No se encontró una OT ni un centro de costo con ese código.'
+    )
+
+
+def test_an_ot_reference_still_wins_and_persists_as_a_foreign_key(login, ids):
+    client = login('admin')
+    payload = purchase_payload(numero='REQ-OT')
+    payload['ot'] = '2026-TEST'
+
+    data = create(client, payload).get_json()['data']
+    assert data['referencia_tipo'] == 'OT'
+    assert data['ot_id'] == ids['ot']
+    assert data['centro_costo'] is None
+
+
+def test_reference_is_optional(login):
+    client = login('admin')
+    payload = purchase_payload(numero='REQ-SIN-REF')
+    payload['ot'] = None
+
+    data = create(client, payload).get_json()['data']
+    assert data['referencia_tipo'] is None
+    assert data['ot_id'] is None
+    assert data['centro_costo'] is None
+
+
+def test_switching_the_reference_clears_the_previous_one(login, ids):
+    client = login('admin')
+    created = create(client, purchase_payload(numero='REQ-SW', ot=ids['ot'])).get_json()['data']
+
+    updated = client.put(
+        f"/api/v1/requirements/{created['id']}", json={'ot': 'CCA-006'},
+    ).get_json()['data']
+    assert updated['ot_id'] is None
+    assert updated['centro_costo'] == 'CCA-006'
+
+    back = client.put(
+        f"/api/v1/requirements/{created['id']}", json={'ot': '2026-TEST'},
+    ).get_json()['data']
+    assert back['centro_costo'] is None
+    assert back['ot_id'] == ids['ot']
+
+
+def test_reference_lookup_endpoint_resolves_both_kinds(login, ids):
+    client = login('admin')
+
+    ot = client.get('/api/v1/requirements/reference?codigo=2026-TEST').get_json()['data']
+    assert ot['tipo'] == 'OT'
+    assert ot['codigo'] == '2026-TEST'
+
+    centro = client.get('/api/v1/requirements/reference?codigo=cco-002').get_json()['data']
+    assert centro == {
+        'tipo': 'CENTRO_COSTO', 'codigo': 'CCO-002', 'detalle': 'PRODUCCIÓN',
+    }
+
+    assert client.get(
+        '/api/v1/requirements/reference?codigo=NO-EXISTE',
+    ).status_code == 400
+    assert client.get('/api/v1/requirements/reference?codigo=').get_json()['data'] is None
+
+
+def test_cost_center_catalog_endpoint_is_the_single_source(login):
+    client = login('admin')
+    response = client.get('/api/v1/cost-centers')
+    assert response.status_code == 200
+    grupos = response.get_json()['data']
+
+    assert [grupo['codigo'] for grupo in grupos] == [
+        'CC-OPERATIVO', 'CC-ADMINISTRATIVO', 'CC-VENTAS',
+    ]
+    codigos = [c['codigo'] for grupo in grupos for c in grupo['centros']]
+    assert codigos == [code for code, _, _ in cost_centers.COST_CENTERS]
+    assert len(codigos) == 16
+
+
+def test_export_prints_the_cost_center_code_in_the_ot_cc_column(app, login):
+    """La columna E se titula «OT / CC»: ahí va el código imputado."""
+    client = login('admin')
+    payload = purchase_payload(numero='REQ-CC-XLS')
+    payload['ot'] = 'CCO-002'
+    created = create(client, payload).get_json()['data']
+
+    sheet = _export(app, created['id'])[0].active
+    assert sheet['E8'].value == 'OT / CC'
+    assert sheet['E9'].value == 'CCO-002'
+
+
+def test_service_export_prints_the_cost_center_code(app, login):
+    client = login('admin')
+    payload = service_payload(numero='REQ-S-CC-XLS')
+    payload['ot'] = 'CCA-002'
+    created = create(client, payload).get_json()['data']
+
+    sheet = _export(app, created['id'])[0].active
+    assert sheet['E9'].value == 'CCA-002'
+
+
+# ------------------------------------------------------------------ logotipo
+
+def test_logo_asset_lives_in_the_repository():
+    """En Docker/Azure no existe ninguna carpeta personal desde la que leerlo."""
+    assert LOGO_PATH.exists(), 'Falta tssm.png junto a las plantillas'
+
+
+@pytest.mark.parametrize('template', [PURCHASE_TEMPLATE, SERVICE_TEMPLATE])
+def test_templates_carry_the_logo_anchored_at_b2(template):
+    sheet = load_workbook(template).active
+    assert len(sheet._images) == 1
+    anchor = sheet._images[0].anchor._from
+    # B2 en coordenadas base 0.
+    assert (anchor.col, anchor.row) == (1, 1)
+
+
+@pytest.mark.parametrize('payload_factory, numero', [
+    (purchase_payload, 'REQ-LOGO-C'),
+    (service_payload, 'REQ-LOGO-S'),
+])
+def test_generated_file_keeps_the_logo(app, login, ids, payload_factory, numero):
+    client = login('admin')
+    created = create(client, payload_factory(numero=numero, ot=ids['ot'])).get_json()['data']
+
+    sheet = _export(app, created['id'])[0].active
+    assert len(sheet._images) == 1
+    anchor = sheet._images[0].anchor
+    assert (anchor._from.col, anchor._from.row) == (1, 1)
+    # Proporción intacta: el alto es el del asset escalado, no un cuadrado.
+    assert round(anchor.ext.cx / 9525) == 90
+    assert round(anchor.ext.cy / 9525) == 92
+
 
 
 # --------------------------------------------------------------------- borrado

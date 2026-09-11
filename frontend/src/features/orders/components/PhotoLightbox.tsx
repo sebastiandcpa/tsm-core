@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { Icon } from '../../../shared/ui/Icon'
 import type { WorkspacePhoto } from '../types'
-import { MediaWave } from './MediaWave'
+import { MediaWave } from '../../../shared/ui/MediaWave'
 
 /**
  * The OT's photographs, opened inside TSM Core.

@@ -1,6 +1,7 @@
 from datetime import datetime, timedelta, timezone
 
 from flask import request
+from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from werkzeug.security import check_password_hash, generate_password_hash
 
@@ -12,6 +13,12 @@ from models.auth_security import (
 )
 from models.usuario import Usuario
 
+
+#: Evento que marca un inicio de sesión válido. Sólo se registra después de
+#: verificar la contraseña, así que es la única fuente honesta del último
+#: acceso: un intento fallido, un usuario inexistente o una petición normal de
+#: la API no lo producen.
+LOGIN_SUCCESS_EVENT = 'LOGIN_SUCCESS'
 
 LOCK_THRESHOLD = 3
 LOCK_DURATION = timedelta(minutes=15)
@@ -150,9 +157,45 @@ def authenticate(username, password):
         state.first_failed_at = None
         state.last_failed_at = None
         state.locked_until = None
-    _record_event('LOGIN_SUCCESS', normalized_username, user.id, now)
+    _record_event(LOGIN_SUCCESS_EVENT, normalized_username, user.id, now)
     db.session.commit()
     return 'success', user
+
+
+def last_successful_logins(user_ids=None):
+    """Último inicio de sesión de cada usuario, en UTC.
+
+    Se deriva del registro de seguridad que el propio login ya escribe
+    (`auth_security_events`), en vez de denormalizar una columna nueva en
+    `usuarios`: no hay dos estados que puedan divergir, no hace falta migrar y
+    las cuentas que ya iniciaron sesión muestran su fecha real desde el primer
+    día en lugar de «Nunca».
+
+    Devuelve `{user_id: datetime}`; quien nunca haya entrado sencillamente no
+    aparece en el diccionario. Nunca se inventa una fecha.
+    """
+    query = db.session.query(
+        AuthSecurityEvent.user_id,
+        func.max(AuthSecurityEvent.created_at),
+    ).filter(
+        AuthSecurityEvent.event_type == LOGIN_SUCCESS_EVENT,
+        AuthSecurityEvent.user_id.isnot(None),
+    )
+    if user_ids is not None:
+        user_ids = list(user_ids)
+        if not user_ids:
+            return {}
+        query = query.filter(AuthSecurityEvent.user_id.in_(user_ids))
+    return {
+        user_id: _aware_utc(moment)
+        for user_id, moment in query.group_by(AuthSecurityEvent.user_id).all()
+        if moment is not None
+    }
+
+
+def last_successful_login(user_id):
+    """Último inicio de sesión de un usuario, o `None` si nunca entró."""
+    return last_successful_logins([user_id]).get(user_id)
 
 
 def password_change_required(user_id):

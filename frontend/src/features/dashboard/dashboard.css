@@ -26,7 +26,7 @@
   border: 1px solid var(--tsm-border-strong);
   border-radius: var(--tsm-radius-control);
   outline: 0;
-  background: var(--tsm-bg-surface);
+  background-color: var(--tsm-bg-surface);
   color: var(--tsm-fg-default);
   cursor: pointer;
   font-size: 12.5px;
@@ -39,10 +39,13 @@
   max-width: 168px;
   min-width: 0;
   height: 100%;
-  padding: 0;
+  /* Hueco para la punta compartida (approved-design.css): el select vive
+     dentro del chip, sin borde propio, y la punta va pegada a su derecha. */
+  padding: 0 16px 0 0;
   border: 0;
   outline: 0;
-  background: transparent;
+  background-color: transparent;
+  background-position: right 0 center;
   color: var(--tsm-fg-default);
   cursor: pointer;
   font: inherit;

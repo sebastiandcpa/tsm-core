@@ -4,7 +4,7 @@ import { ApiErrorState, EmptyState } from '../../../shared/ui/PageState'
 import { getDriveCandidates } from '../api'
 import type { DriveCandidate, DriveCandidateList, DrivePickerMode } from '../types'
 import { businessDayKey, formatBusinessDay } from '../../../shared/businessTime'
-import { MediaWave } from './MediaWave'
+import { MediaWave } from '../../../shared/ui/MediaWave'
 
 /**
  * One Drive selection surface for the three OT file tabs.

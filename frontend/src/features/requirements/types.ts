@@ -13,6 +13,24 @@ export type RequirementDetailStatus =
 /** Estado general derivado por el backend. No existe «Aprobado». */
 export type RequirementStatus = 'PENDIENTE' | 'EN_PROCESO' | 'COMPLETADO'
 
+/** Imputación de la cabecera: una OT real o un centro de costo del catálogo. */
+export type RequirementReferenceType = 'OT' | 'CENTRO_COSTO'
+
+/** Respuesta de la resolución del campo OT / Centro de costo. */
+export interface RequirementReference {
+  tipo: RequirementReferenceType
+  codigo: string
+  /** Cliente de la OT o área del centro de costo. */
+  detalle: string | null
+}
+
+/** Catálogo de centros de costo; su fuente de verdad es el backend. */
+export interface CostCenterGroup {
+  codigo: string
+  nombre: string
+  centros: { codigo: string; area: string }[]
+}
+
 export interface RequirementDetail {
   id: number
   nombre: string
@@ -30,6 +48,10 @@ export interface RequirementSummary {
   tipo: RequirementType
   ot_id: number | null
   ot_numero: string | null
+  centro_costo: string | null
+  centro_costo_area: string | null
+  referencia_tipo: RequirementReferenceType | null
+  referencia_codigo: string | null
   solicitante_id: number | null
   solicitante_nombre: string | null
   observaciones: string | null
@@ -68,7 +90,11 @@ export interface RequirementDraft {
   numero: string
   fecha: string
   tipo: RequirementType
-  /** Número de OT tal y como lo escribe el usuario; el backend resuelve la FK. */
+  /**
+   * Lo que el usuario teclea en «OT / Centro de costo»: un número de OT o un
+   * código del catálogo. El backend decide cuál es y dónde se guarda; la clave
+   * conserva el nombre `ot` porque es la que espera la API.
+   */
   ot: string
   observaciones: string
   detalles: RequirementDetailDraft[]

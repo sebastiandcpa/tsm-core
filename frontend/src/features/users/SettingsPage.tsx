@@ -19,6 +19,7 @@ import { EmptyState, ErrorState, SkeletonTable } from '../../shared/ui/PageState
 import { Modal } from '../../shared/ui/Modal'
 import { useTablistKeys, tabStop } from '../../shared/ui/useTablistKeys'
 import { StatusBadge } from '../../shared/ui/StatusBadge'
+import { formatBusinessDateTime, formatRelativeBusinessTime } from '../../shared/businessTime'
 import './settings.css'
 
 interface UserForm {
@@ -332,6 +333,7 @@ export function SettingsPage() {
                   <th scope="col">Nombre</th>
                   <th scope="col">Usuario</th>
                   <th scope="col">Roles</th>
+                  <th scope="col">Último acceso</th>
                   <th className="is-center" scope="col">Estado</th>
                   <th className="is-center" scope="col">Acción</th>
                 </tr>
@@ -346,6 +348,15 @@ export function SettingsPage() {
                         {user.roles.length === 0 && <span className="chip">Sin rol asignado</span>}
                         {user.roles.map((role) => <span className="chip" key={role}>{role}</span>)}
                       </div>
+                    </td>
+                    {/* Último acceso al sistema. «Nunca» cuando la cuenta
+                        todavía no ha iniciado sesión; el título lleva el
+                        instante exacto, como en el resto de tablas. */}
+                    <td
+                      className={user.ultimo_acceso ? 'is-muted' : 'is-muted settings-never'}
+                      title={formatBusinessDateTime(user.ultimo_acceso) || undefined}
+                    >
+                      {formatRelativeBusinessTime(user.ultimo_acceso) || 'Nunca'}
                     </td>
                     <td className="is-center"><StatusBadge status={user.activo ? 'Activo' : 'Inactivo'} /></td>
                     <td className="is-center">
@@ -421,7 +432,17 @@ export function SettingsPage() {
       {isModalOpen && (
         <Modal onClose={handleCloseModal} label={editingUser ? 'Editar usuario' : 'Crear usuario'}>
             <header className="workspace-modal__header">
-              <h2>{editingUser ? 'Editar usuario' : 'Crear usuario'}</h2>
+              <div>
+                <h2>{editingUser ? 'Editar usuario' : 'Crear usuario'}</h2>
+                {/* Dato de consulta sobre la cuenta que se está editando, no un
+                    campo del formulario: el último acceso no se escribe a mano. */}
+                {editingUser && <p className="panel-note settings-last-access">
+                  Último inicio de sesión:{' '}
+                  <strong title={formatBusinessDateTime(editingUser.ultimo_acceso) || undefined}>
+                    {formatBusinessDateTime(editingUser.ultimo_acceso) || 'Nunca'}
+                  </strong>
+                </p>}
+              </div>
               <button type="button" className="icon-button" onClick={handleCloseModal} aria-label="Cerrar">
                 <Icon name="close" />
               </button>

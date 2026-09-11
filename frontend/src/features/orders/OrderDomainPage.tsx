@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getOrder } from './api'
 import { productionOrderPath, useOrderRef, warehouseOrderPath } from './orderRef'
@@ -11,7 +11,7 @@ import { ProductionPanel } from '../production/components/ProductionPanel'
 import { SupplyPanel } from '../warehouse/components/SupplyPanel'
 import type { OrderSummary } from './types'
 import { ProductionLifecycleActions } from './ProductionLifecycleActions'
-import { OrderActivityCenter } from './components/OrderActivityCenter'
+import { OrderActivityDrawer } from './components/OrderActivityDrawer'
 
 type Domain = 'production' | 'warehouse'
 
@@ -61,6 +61,10 @@ function OrderDomainView({ domain, numericId }: { domain: Domain; numericId: num
   const [error, setError] = useState<string | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
   const [productionLocked, setProductionLocked] = useState(false)
+  // El cajón de actividad se abre sobre la página: no mueve el scroll de la
+  // matriz ni navega a otra vista, y al cerrarse devuelve el foco al botón.
+  const [activityOpen, setActivityOpen] = useState(false)
+  const activityTrigger = useRef<HTMLButtonElement | null>(null)
   const config = DOMAIN_CONFIG[domain]
 
   useEffect(() => {
@@ -88,7 +92,16 @@ function OrderDomainView({ domain, numericId }: { domain: Domain; numericId: num
       <header className="object-header">
         {domain === 'production' ? <div className="production-edit-header">
           <div className="object-header__title domain-order-page__title production-edit-header__title">
-            <span>{config.title}</span>
+            {/* Producción por OT no es un módulo del menú: es el nivel interno
+                al que se llega desde Seguimiento. La jerarquía se explica aquí,
+                en contexto, y no como una segunda navegación. */}
+            <nav className="production-edit-header__crumbs" aria-label="Ubicación">
+              <Link to={config.backTo}>Seguimiento / Producción</Link>
+              <span aria-hidden="true">›</span>
+              <span>Producción por OT</span>
+              <span aria-hidden="true">›</span>
+              <span aria-current="page">{order.number}</span>
+            </nav>
             <div className="production-edit-header__identity">
               <h1 id="domain-order-title">{order.number}</h1>
               <span className="production-edit-header__status" aria-label={`Estado: ${order.status || 'Sin estado'}`}>
@@ -97,9 +110,22 @@ function OrderDomainView({ domain, numericId }: { domain: Domain; numericId: num
             </div>
             <p>{order.description || 'Sin descripción registrada'}</p>
           </div>
-          <Link className="button button--secondary production-edit-header__back" to={config.backTo}>
-            <Icon name="back" /> {config.backLabel}
-          </Link>
+          <aside className="production-edit-header__aside" aria-label="Navegación de la OT">
+            <Link className="button button--secondary production-edit-header__back" to={config.backTo}>
+              <Icon name="back" /> {config.backLabel}
+            </Link>
+            {/* Mismo patrón que el espacio de trabajo de la OT: la actividad
+                se abre en un cajón flotante, no desplegada bajo la matriz. */}
+            <button
+              type="button"
+              className={`button button--secondary production-edit-header__activity ${activityOpen ? 'is-active' : ''}`}
+              aria-haspopup="dialog"
+              aria-expanded={activityOpen}
+              onClick={(event) => { activityTrigger.current = event.currentTarget; setActivityOpen(true) }}
+            >
+              <Icon name="message" /> Centro de actividad
+            </button>
+          </aside>
         </div> : <>
           <div className="object-header__nav">
             <Link className="back-link" to={config.backTo}><Icon name="back" /> {config.backLabel}</Link>
@@ -123,11 +149,16 @@ function OrderDomainView({ domain, numericId }: { domain: Domain; numericId: num
       <section className="object-workspace" aria-label={config.title}>
         {domain === 'production' && <ProductionLifecycleActions key={order.id} orderId={order.id} reloadKey={reloadKey} onChanged={() => setReloadKey((key) => key + 1)} onLocked={setProductionLocked} />}
         {domain === 'production' ? <ProductionPanel key={`${order.id}:${productionLocked}`} orderId={order.id} onChanged={() => setReloadKey((key) => key + 1)} /> : <SupplyPanel key={order.id} otId={order.id} onChanged={() => setReloadKey((key) => key + 1)} />}
-        {/* Mensajes, historial e incidencias también aquí: quien está editando
-            la fabricación necesita la conversación de la OT sin salir a
-            Seguimiento y volver. */}
-        {domain === 'production' && <OrderActivityCenter key={order.id} orderId={order.id} />}
       </section>
+
+      {/* La actividad ya no se despliega bajo la matriz: quien la necesita la
+          abre desde la cabecera y sigue donde estaba al cerrarla. */}
+      {domain === 'production' && activityOpen && <OrderActivityDrawer
+        key={order.id}
+        orderId={order.id}
+        returnFocus={activityTrigger.current}
+        onClose={() => setActivityOpen(false)}
+      />}
     </article>
   )
 }

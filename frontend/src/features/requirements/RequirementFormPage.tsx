@@ -4,10 +4,19 @@ import { ApiClientError } from '../../shared/api/client'
 import { Icon } from '../../shared/ui/Icon'
 import { ApiErrorNotice, LoadingState } from '../../shared/ui/PageState'
 import { useSession } from '../../shared/session'
-import { createRequirement, getRequirement, updateRequirement } from './api'
+import {
+  createRequirement,
+  getRequirement,
+  resolveReference,
+  updateRequirement,
+} from './api'
 import { RequirementItemsEditor, emptyRow } from './components/RequirementItemsEditor'
 import { TYPE_LABELS } from './types'
-import type { RequirementDraft, RequirementType } from './types'
+import type {
+  RequirementDraft,
+  RequirementReference,
+  RequirementType,
+} from './types'
 import './requirements.css'
 
 interface RequirementFormPageProps {
@@ -32,6 +41,31 @@ function emptyDraft(): RequirementDraft {
 }
 
 /**
+ * Resolución del campo «OT / Centro de costo».
+ *
+ * `empty` = sin escribir; `checking` mientras se consulta; `resolved` con lo
+ * que el backend reconoció; `unknown` con su mensaje de error. No se
+ * reimplementa aquí la regla: se muestra lo que responde el dominio.
+ */
+type ReferenceState =
+  | { status: 'empty' }
+  | { status: 'checking' }
+  | { status: 'resolved'; reference: RequirementReference }
+  | { status: 'unknown'; message: string }
+
+/** Texto de apoyo bajo el campo, según lo que el backend reconoció. */
+function referenceLabel(reference: RequirementReference): string {
+  if (reference.tipo === 'OT') {
+    return reference.detalle
+      ? `OT ${reference.codigo} · ${reference.detalle}`
+      : `OT ${reference.codigo}`
+  }
+  return reference.detalle
+    ? `Centro de costo · ${reference.detalle}`
+    : `Centro de costo ${reference.codigo}`
+}
+
+/**
  * Una sola experiencia de creación y edición para los dos tipos.
  *
  * El tipo se elige primero porque determina qué columnas pide el detalle, pero
@@ -46,6 +80,8 @@ export function RequirementFormPage({ mode }: RequirementFormPageProps) {
   const [draft, setDraft] = useState<RequirementDraft>(emptyDraft)
   const [loading, setLoading] = useState(mode === 'edit')
   const [saving, setSaving] = useState(false)
+  const [progress, setProgress] = useState(0)
+  const [reference, setReference] = useState<ReferenceState>({ status: 'empty' })
   const [error, setError] = useState<Error | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
   const [invalidRows, setInvalidRows] = useState<Set<number>>(new Set())
@@ -60,7 +96,7 @@ export function RequirementFormPage({ mode }: RequirementFormPageProps) {
           numero: data.numero,
           fecha: data.fecha ?? today(),
           tipo: data.tipo,
-          ot: data.ot_numero ?? '',
+          ot: data.referencia_codigo ?? '',
           observaciones: data.observaciones ?? '',
           detalles: data.detalles.length > 0
             ? data.detalles.map((detalle) => ({
@@ -81,6 +117,54 @@ export function RequirementFormPage({ mode }: RequirementFormPageProps) {
       .finally(() => { if (!controller.signal.aborted) setLoading(false) })
     return () => controller.abort()
   }, [mode, requirementId])
+
+  // El campo no despliega el catálogo completo: se escribe el código y el
+  // backend dice qué es. La lista de centros de costo sigue existiendo como
+  // fuente de verdad del dominio, pero no se vuelca en la interfaz.
+
+  // Resolución de la referencia contra el backend, con espera para no lanzar
+  // una petición por tecla.
+  useEffect(() => {
+    const codigo = draft.ot.trim()
+    if (!codigo) {
+      setReference({ status: 'empty' })
+      return
+    }
+    const controller = new AbortController()
+    const timer = window.setTimeout(() => {
+      setReference({ status: 'checking' })
+      resolveReference(codigo, controller.signal)
+        .then(({ data }) => {
+          setReference(data
+            ? { status: 'resolved', reference: data }
+            : { status: 'empty' })
+        })
+        .catch((reason: unknown) => {
+          if (reason instanceof DOMException && reason.name === 'AbortError') return
+          setReference({
+            status: 'unknown',
+            message: reason instanceof ApiClientError
+              ? reason.message
+              : 'No se pudo verificar el código.',
+          })
+        })
+    }, 350)
+    return () => {
+      controller.abort()
+      window.clearTimeout(timer)
+    }
+  }, [draft.ot])
+
+  // Progreso del guardado. El backend no informa de avance real, así que la
+  // barra se acerca asintóticamente al 92% y sólo el éxito la completa: nunca
+  // afirma un porcentaje que no existe.
+  useEffect(() => {
+    if (!saving) return
+    const timer = window.setInterval(() => {
+      setProgress((current) => (current >= 92 ? current : current + (92 - current) * 0.12))
+    }, 120)
+    return () => window.clearInterval(timer)
+  }, [saving])
 
   const isPurchase = draft.tipo === 'COMPRA'
 
@@ -122,6 +206,12 @@ export function RequirementFormPage({ mode }: RequirementFormPageProps) {
       setFormError(`Agrega al menos un ${isPurchase ? 'producto' : 'servicio'}.`)
       return false
     }
+    // El campo es opcional, pero un código escrito y no reconocido no se envía
+    // a ciegas: el backend lo rechazaría igual y el usuario perdería el viaje.
+    if (reference.status === 'unknown') {
+      setFormError(reference.message)
+      return false
+    }
     return true
   }
 
@@ -130,18 +220,24 @@ export function RequirementFormPage({ mode }: RequirementFormPageProps) {
     if (saving) return // evita el doble envío
     if (!validate()) return
     setSaving(true)
+    setProgress(8)
     setFormError(null)
     try {
       const { data } = mode === 'edit' && requirementId
         ? await updateRequirement(Number(requirementId), draft)
         : await createRequirement(draft)
+      // El 100% sólo lo pinta una respuesta correcta; el salto se ve antes de
+      // cambiar de pantalla.
+      setProgress(100)
       navigate(`/requirements/${data.id}`, { replace: true })
     } catch (reason) {
       setFormError(reason instanceof ApiClientError
         ? reason.message
         : 'No se pudo guardar el requerimiento.')
-    } finally {
+      // Tras un error el formulario vuelve a estar disponible y se puede
+      // reintentar: nunca queda bloqueado.
       setSaving(false)
+      setProgress(0)
     }
   }
 
@@ -222,19 +318,28 @@ export function RequirementFormPage({ mode }: RequirementFormPageProps) {
               />
             </div>
 
-            <div className="field">
-              <label htmlFor={`${fieldId}-ot`}>OT</label>
+            <div className="field requirement-reference">
+              <label htmlFor={`${fieldId}-ot`}>OT / Centro de costo</label>
               <input
                 id={`${fieldId}-ot`}
                 type="text"
                 value={draft.ot}
                 disabled={saving}
-                placeholder="2026-0033"
+                placeholder="Ej. 2026-0098 o CCO-002"
+                autoComplete="off"
                 aria-describedby={`${fieldId}-ot-hint`}
+                aria-invalid={reference.status === 'unknown' || undefined}
                 onChange={(event) => setDraft((c) => ({ ...c, ot: event.target.value }))}
               />
-              <small id={`${fieldId}-ot-hint`} className="field-hint">
-                Número de la OT asociada. Opcional.
+              <small
+                id={`${fieldId}-ot-hint`}
+                className={`field-hint requirement-reference__hint is-${reference.status}`}
+                role={reference.status === 'unknown' ? 'alert' : 'status'}
+              >
+                {reference.status === 'empty' && 'Número de OT o código de centro de costo. Opcional.'}
+                {reference.status === 'checking' && 'Verificando…'}
+                {reference.status === 'resolved' && referenceLabel(reference.reference)}
+                {reference.status === 'unknown' && reference.message}
               </small>
             </div>
 
@@ -276,8 +381,24 @@ export function RequirementFormPage({ mode }: RequirementFormPageProps) {
 
         <div className="requirement-form-actions">
           <Link className="button button--secondary" to="/requirements">Cancelar</Link>
-          <button type="submit" className="button button--primary" disabled={saving}>
-            {saving ? 'Guardando…' : 'Guardar requerimiento'}
+          <button
+            type="submit"
+            className={`button button--primary requirement-save ${saving ? 'is-saving' : ''}`}
+            disabled={saving}
+            aria-busy={saving || undefined}
+          >
+            {/* Relleno horizontal: avanza mientras se espera y sólo llega al
+                100% cuando el backend responde. No es un porcentaje real y por
+                eso no se muestra ninguna cifra. */}
+            <span
+              className="requirement-save__fill"
+              style={{ width: `${saving ? progress : 0}%` }}
+              aria-hidden="true"
+            />
+            <span className="requirement-save__label">
+              {saving && <span className="requirement-save__spinner" aria-hidden="true" />}
+              {saving ? 'Guardando…' : 'Guardar requerimiento'}
+            </span>
           </button>
         </div>
       </form>

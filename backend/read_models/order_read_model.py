@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import Any
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import and_, func, or_, select
 
 from db_config import db
 from models.catalogo_ot import CatalogoOT
@@ -52,6 +52,36 @@ class OrderPage:
     @property
     def total_pages(self) -> int:
         return max(1, math.ceil(self.total / self.page_size))
+
+
+#: Valor del filtro que no corresponde a un estado sino a la regla de negocio
+#: «en proceso y con fecha de término vencida», la misma que cuenta el KPI.
+OVERDUE_FILTER = 'fuera_de_fecha'
+
+
+def _normalized_status(value) -> str:
+    return ' '.join(str(value or '').strip().lower().split())
+
+
+def _status_predicate(status):
+    """Predicado SQL del filtro de estado, o `None` si no hay filtro.
+
+    Devuelve un predicado equivalente al criterio con el que
+    ``_catalog_status_summary`` cuenta cada KPI, de modo que pulsar un KPI
+    muestre exactamente las OTs que ese número cuenta: comparación normalizada
+    para el estado y, para «fuera de fecha», en proceso más término vencido.
+    """
+    normalized = _normalized_status(status)
+    if not normalized:
+        return None
+    column = func.lower(func.trim(CatalogoOT.estado))
+    if normalized == OVERDUE_FILTER:
+        return and_(
+            column == 'en proceso',
+            CatalogoOT.fecha_termino.is_not(None),
+            CatalogoOT.fecha_termino < date.today(),
+        )
+    return column == normalized
 
 
 def _catalog_status_summary() -> dict[str, int]:
@@ -176,10 +206,10 @@ def list_orders(*, page=1, page_size=DEFAULT_PAGE_SIZE, search='', status='',
         statement = statement.where(predicate)
         count_statement = count_statement.where(predicate)
 
-    normalized_status = str(status or '').strip()
-    if normalized_status:
-        statement = statement.where(CatalogoOT.estado == normalized_status)
-        count_statement = count_statement.where(CatalogoOT.estado == normalized_status)
+    status_predicate = _status_predicate(status)
+    if status_predicate is not None:
+        statement = statement.where(status_predicate)
+        count_statement = count_statement.where(status_predicate)
 
     # Rango sobre la fecha de inicio de la OT. Una fecha ilegible se ignora en
     # vez de romper el listado: el filtro es una ayuda, no una precondición.

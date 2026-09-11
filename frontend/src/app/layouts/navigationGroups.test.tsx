@@ -66,11 +66,11 @@ afterEach(cleanup)
 
 
 describe('Estructura del menú', () => {
-  it('agrupa los nueve módulos en Operaciones, Recursos y Gestión', () => {
+  it('agrupa los ocho módulos en Operaciones, Recursos y Gestión', () => {
     expect(NAV_GROUPS.map((group) => group.label))
       .toEqual(['Operaciones', 'Recursos', 'Gestión'])
     expect(NAV_GROUPS.flatMap((group) => group.items.map((item) => item.label))).toEqual([
-      'Dashboard', 'Órdenes de trabajo', 'Seguimiento / Producción', 'Producción por OT',
+      'Dashboard', 'Órdenes de trabajo', 'Seguimiento / Producción',
       'Personal de Producción', 'Almacén', 'Requerimientos',
       'Reportes', 'Administración',
     ])
@@ -88,9 +88,17 @@ describe('Estructura del menú', () => {
 
 
 describe('Visibilidad por rol', () => {
-  it('Administrador del sistema ve los tres grupos y los nueve módulos', () => {
+  it('Administrador del sistema ve los tres grupos y los ocho módulos', () => {
     expect(groupsOf('administrador_sistema')).toEqual(['Operaciones', 'Recursos', 'Gestión'])
-    expect(modulesOf('administrador_sistema')).toHaveLength(9)
+    expect(modulesOf('administrador_sistema')).toHaveLength(8)
+  })
+
+  it('no ofrece Producción por OT como módulo propio del menú', () => {
+    // Producción por OT es el nivel interno de Seguimiento, no un módulo: el
+    // menú global no puede mostrar dos entradas de producción.
+    expect(modulesOf('administrador_sistema')).not.toContain('Producción por OT')
+    expect(modulesOf('administrador_sistema').filter((label) => /Producción/.test(label)))
+      .toEqual(['Seguimiento / Producción', 'Personal de Producción'])
   })
 
   it('Comercial ve Operaciones y Reportes, sin Recursos', () => {
@@ -107,11 +115,11 @@ describe('Visibilidad por rol', () => {
     ])
   })
 
-  it('Producción Oficina ve Producción por OT y Requerimientos', () => {
+  it('Producción Oficina ve Seguimiento / Producción y Requerimientos', () => {
     expect(groupsOf('produccion_oficina')).toEqual(['Operaciones', 'Recursos'])
     expect(modulesOf('produccion_oficina')).toEqual([
       'Dashboard', 'Órdenes de trabajo', 'Seguimiento / Producción',
-      'Producción por OT', 'Requerimientos',
+      'Requerimientos',
     ])
   })
 
@@ -170,5 +178,33 @@ describe('Comportamiento del desplegable', () => {
     )
     expect(screen.getByRole('button', { name: /Operaciones/ }).className).toContain('is-active')
     expect(screen.getByRole('button', { name: /Recursos/ }).className).not.toContain('is-active')
+  })
+})
+
+
+describe('Item activo dentro de Producción', () => {
+  function renderAt(path: string) {
+    return render(
+      <MemoryRouter initialEntries={[path]}>
+        <AppMenu user={user('administrador_sistema')} onNavigate={() => undefined} />
+      </MemoryRouter>,
+    )
+  }
+
+  async function activeModules(path: string): Promise<string[]> {
+    const actor = userEvent.setup()
+    renderAt(path)
+    await actor.click(screen.getByRole('button', { name: /Operaciones/ }))
+    return Array.from(document.querySelectorAll('.nav-module.is-active'))
+      .map((node) => node.querySelector('strong')?.textContent || '')
+  }
+
+  it('marca sólo Seguimiento / Producción en el listado', async () => {
+    expect(await activeModules('/production')).toEqual(['Seguimiento / Producción'])
+  })
+
+  it('marca sólo Seguimiento / Producción dentro de una OT de producción', async () => {
+    expect(await activeModules('/production/orders/2026-0098'))
+      .toEqual(['Seguimiento / Producción'])
   })
 })

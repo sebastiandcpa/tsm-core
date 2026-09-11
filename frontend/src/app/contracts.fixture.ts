@@ -244,7 +244,7 @@ export const WAREHOUSE_KPIS: WarehouseKPIs = {
 }
 
 /** controllers/api_v1_controller.users_collection */
-export const SETTINGS_USER: UserData = { id: 0, nombre: '', username: '', roles: [], activo: true }
+export const SETTINGS_USER: UserData = { id: 0, nombre: '', username: '', roles: [], activo: true, ultimo_acceso: null }
 export const SETTINGS_ROLE: RoleOption = { clave: 'produccion_oficina', nombre: 'Producción Oficina' }
 export const SETTINGS_STATS: SettingsStats = { total: 0, active: 0, admins: 0, office: 0, plant: 0 }
 

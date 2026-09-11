@@ -1,4 +1,90 @@
 /* ===== ÓRDENES DE TRABAJO ===== */
+/* ----- KPI del catálogo como filtros -----
+   Siguen siendo KPI: mismo tamaño, mismo tono, misma tipografía. Lo único que
+   se añade es el comportamiento de control —puntero, hover, foco— y una marca
+   sobria del seleccionado: una barra superior de acento más el fondo de
+   selección, sin convertirlos en botones genéricos. */
+.summary-cell--filter {
+  position: relative;
+  border: 0;
+  border-right: 1px solid var(--tsm-line-inner);
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+  transition: background-color 120ms ease;
+}
+.summary-cell--filter:hover { background: var(--tsm-bg-hover); }
+.summary-cell--filter:focus-visible { outline: none; box-shadow: inset var(--focus-ring); }
+.summary-cell--filter::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 3px;
+  background: var(--tsm-fg-brand);
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+.summary-cell--filter.is-selected::before { opacity: 1; }
+.summary-cell--filter.is-selected { background: var(--tsm-bg-selected); }
+.summary-cell--filter.is-selected strong { color: var(--tsm-fg-brand); }
+
+/* «Total OT» se dibuja sobre la plancha de marca y su texto es claro. Al
+   seleccionarlo NO puede heredar el fondo claro de selección: dejaría ese
+   texto claro sobre claro y «Catálogo completo» se volvía ilegible. Conserva
+   la plancha —en modo claro y en oscuro, ambos tonos vienen del token— y la
+   selección se marca con la barra de acento, que aquí es clara para destacar
+   sobre el fondo oscuro. */
+.summary-cell--filter.summary-cell--dark,
+.summary-cell--filter.summary-cell--dark:hover,
+.summary-cell--filter.summary-cell--dark.is-selected { background: var(--tsm-brand-plate); }
+/* La plancha sangra sobre el borde de la tira. Sin esto quedaba la línea clara
+   del contenedor por encima del bloque oscuro y parecía que a la tarjeta le
+   faltaba el borde superior. `overflow: hidden` de la tira recorta el sobrante
+   y conserva el redondeo de la esquina. */
+.summary-cell--filter.summary-cell--dark { margin: -1px 0 -1px -1px; padding-left: 14px; }
+.summary-cell--filter.summary-cell--dark:hover { filter: brightness(1.12); }
+/* Sobre la plancha oscura la barra de acento superior se confundiría con el
+   borde que falta; la selección se marca con un aro interior, que se lee como
+   deliberado. */
+.summary-cell--filter.summary-cell--dark::before { content: none; }
+.summary-cell--filter.summary-cell--dark.is-selected { box-shadow: inset 0 0 0 2px var(--tsm-fg-brand); }
+.summary-cell--filter.summary-cell--dark.is-selected strong { color: var(--tsm-fg-on-plate); }
+.summary-cell--filter.summary-cell--dark span,
+.summary-cell--filter.summary-cell--dark small,
+.summary-cell--filter.summary-cell--dark.is-selected span,
+.summary-cell--filter.summary-cell--dark.is-selected small { color: rgba(247, 249, 250, .82); }
+
+.orders-filter-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 0;
+  color: var(--tsm-fg-subtle);
+  font-size: 12px;
+}
+.orders-filter-note strong { color: var(--tsm-fg-default); }
+.orders-filter-note__clear {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border: 1px solid var(--tsm-border-strong);
+  border-radius: var(--tsm-radius-pill);
+  background: var(--tsm-bg-surface);
+  color: var(--tsm-fg-default);
+  cursor: pointer;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.orders-filter-note__clear:hover { border-color: var(--tsm-border-selected); color: var(--tsm-fg-brand); }
+.orders-filter-note__clear:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.orders-filter-note__clear svg { width: 12px; height: 12px; }
+
 .orders-toolbar { justify-content: space-between; }
 .orders-search-form { flex: 1 1 480px; flex-wrap: nowrap; }
 .orders-search-form .toolbar-search { max-width: 560px; }
@@ -39,8 +125,9 @@
 .order-workspace-page .object-header__main { display: grid; min-width: 0; gap: 12px; }
 .order-workspace-page .object-header__title h1 { display: inline-flex; align-items: center; gap: 10px; font-size: 24px; line-height: 1.1; }
 .order-workspace-page .object-header__title p { max-width: 76ch; margin-top: 5px; white-space: normal; text-wrap: pretty; }
-/* Both header buttons stretch to the widest label so they share one silhouette. */
-.order-workspace-page .object-header__aside { display: flex; grid-column: 2; flex-direction: column; align-items: stretch; gap: 10px; }
+/* Volver y Centro de actividad son acciones hermanas: van en la misma fila,
+   arriba a la derecha, no una debajo de la otra. */
+.order-workspace-page .object-header__aside { display: flex; grid-column: 2; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; }
 .order-workspace-page .object-header__activity { min-height: 36px; padding: 4px 14px; font-size: 11px; font-weight: 700; white-space: nowrap; justify-content: center; }
 .order-workspace-page .object-header__activity.is-active { border-color: var(--tsm-border-selected); background: var(--tsm-bg-selected); color: var(--tsm-fg-brand); }
 .order-workspace-page .object-header__activity svg { width: 15px; height: 15px; }
@@ -52,12 +139,13 @@
 
 @media (max-width: 720px) {
   .order-workspace-page .object-header--workspace { grid-template-columns: minmax(0, 1fr); }
-  .order-workspace-page .object-header__aside { grid-column: 1; align-items: stretch; max-width: 260px; }
+  .order-workspace-page .object-header__aside { grid-column: 1; justify-content: flex-start; max-width: 100%; }
   .order-workspace-page .object-header__back { flex: 0 0 auto; }
 }
 
 @media (max-width: 460px) {
-  .order-workspace-page .object-header__aside { align-items: stretch; }
+  /* En teléfono sí se apilan: dos botones no caben en una sola fila. */
+  .order-workspace-page .object-header__aside { flex-direction: column; align-items: stretch; }
   .order-workspace-page .object-header__back { justify-content: center; }
 }
 
@@ -174,6 +262,38 @@
 .workspace-person { justify-content: flex-start; }
 .workspace-person__avatar { display: grid; width: 34px; height: 34px; flex: 0 0 auto; place-items: center; border-radius: 50%; background: var(--tsm-bg-selected); color: var(--tsm-fg-brand) !important; font-size: 10px; font-weight: 700; }
 .workspace-person > div { flex: 1 1 auto; }
+
+/* Resumen operativo del personal: identidad, estado de ejecución y trabajo,
+   en la misma fila y sin salir del listado. */
+.workspace-person { flex-wrap: wrap; align-items: flex-start; }
+.workspace-person__identity { min-width: 190px; flex: 1 1 220px; }
+.workspace-person__state { min-width: 168px; flex: 0 1 200px; gap: 5px !important; }
+.workspace-person__state .status-badge { width: fit-content; }
+.workspace-person__work { min-width: 190px; flex: 1 1 240px; }
+.workspace-person__current { color: var(--tsm-fg-default) !important; font-weight: 700; }
+.workspace-person__units { color: var(--tsm-fg-brand) !important; font-weight: 600; }
+.workspace-person__roles { display: inline-flex; gap: 5px; flex-wrap: wrap; margin-top: 2px; }
+.workspace-person__role {
+  padding: 1px 7px;
+  border: 1px solid var(--tsm-border);
+  border-radius: var(--tsm-radius-pill);
+  background: var(--tsm-bg-surface-subtle);
+  color: var(--tsm-fg-subtle);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: .05em;
+}
+/* El responsable del proceso se distingue del apoyo, que es lo que el modal
+   de fabricación ya diferencia al asignar. */
+.workspace-person__role.is-responsable { border-color: var(--tsm-border-selected); background: var(--tsm-bg-selected); color: var(--tsm-fg-brand); }
+.workspace-person__detail { flex: 1 1 100%; margin-top: 2px; }
+.workspace-person__detail summary { width: fit-content; color: var(--tsm-fg-brand); cursor: pointer; font-size: 11px; font-weight: 700; }
+.workspace-person__detail summary:focus-visible { outline: none; border-radius: 4px; box-shadow: var(--focus-ring); }
+.workspace-person__elements { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 6px; margin: 8px 0 0; padding: 0; list-style: none; }
+.workspace-person__elements li { display: grid; gap: 2px; padding: 7px 9px; border: 1px solid var(--tsm-border); border-radius: 6px; background: var(--tsm-surface-soft); }
+.workspace-person__elements strong { color: var(--tsm-fg-default); font-size: 12px; }
+.workspace-person__elements span { color: var(--tsm-fg-subtle); font-size: 11px; }
+.workspace-person__elements small { color: var(--tsm-fg-subtle); font-size: 10.5px; }
 .workspace-photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
 .workspace-section-stack > .workspace-photo-grid { padding: 12px; }
 .workspace-source-actions { display: flex; min-width: 0; flex: 1 1 560px; align-items: center; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
@@ -417,9 +537,14 @@
 .workspace-wave-state > span { color: var(--tsm-fg-muted); font-size: 11px; font-weight: 700; letter-spacing: .02em; }
 
 .cascade-loader { --cascade-rise: -8px; display: inline-flex; height: 18px; align-items: center; justify-content: center; gap: 6px; }
-.cascade-loader > i { display: block; width: 10px; height: 10px; border-radius: 50%; background: var(--tsm-fg-brand); opacity: .4; animation: tsm-cascade .6s ease-in-out infinite alternate; }
-.cascade-loader > i:nth-child(2) { animation-delay: .2s; }
-.cascade-loader > i:nth-child(3) { animation-delay: .4s; }
+/* Ritmo de la ola. Antes era un ida y vuelta (`alternate`) de .6s: rápido y,
+   sobre todo, entrecortado, porque cada punto frenaba en seco al invertir el
+   sentido. Ahora es un ciclo completo y continuo de 1.4s —sube, baja y espera
+   su turno— con los tres desfasados por un sexto del ciclo, que es lo que
+   produce el recorrido de ola sin saltos. */
+.cascade-loader > i { display: block; width: 10px; height: 10px; border-radius: 50%; background: var(--tsm-fg-brand); opacity: .38; animation: tsm-cascade 1.4s cubic-bezier(.42, 0, .32, 1) infinite both; }
+.cascade-loader > i:nth-child(2) { animation-delay: .23s; }
+.cascade-loader > i:nth-child(3) { animation-delay: .46s; }
 .cascade-loader--compact { --cascade-rise: -5px; height: 11px; gap: 4px; vertical-align: middle; }
 .cascade-loader--compact > i { width: 5px; height: 5px; background: currentColor; }
 /* Dots plus one caption, centred: enough to say Drive is being read without a
@@ -427,19 +552,21 @@
 .drive-picker__loading { display: grid; width: 100%; justify-items: center; gap: 9px; padding: 26px 0; }
 .drive-picker__loading > span { color: var(--tsm-fg-subtle); font-size: 11px; font-weight: 700; }
 @keyframes tsm-cascade {
-  from { transform: translateY(0); opacity: .4; }
-  to { transform: translateY(var(--cascade-rise)); opacity: 1; }
+  0%, 60%, 100% { transform: translateY(0) scale(1); opacity: .38; }
+  30% { transform: translateY(var(--cascade-rise)) scale(1.06); opacity: 1; }
 }
 
 /* Reduced motion must not read as broken. The dots stop travelling, but they
    still fade and swell in the same 1-2-3 order, so the cue keeps saying "working"
    with no meaningful movement. */
 @keyframes tsm-cascade-quiet {
-  from { transform: scale(.82); opacity: .3; }
-  to { transform: scale(1); opacity: 1; }
+  0%, 60%, 100% { transform: scale(.82); opacity: .3; }
+  30% { transform: scale(1); opacity: 1; }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .summary-cell--filter,
+  .summary-cell--filter::before { transition: none; }
   .cascade-loader > i { animation-name: tsm-cascade-quiet; }
   .photo-lightbox__preview,
   .photo-lightbox__full,
@@ -531,10 +658,17 @@
 }
 
 /* ===== CENTRO DE ACTIVIDAD =====
-   Mensajes, historial e incidencias de la OT. En Seguimiento vive dentro del
-   cajón lateral; en el espacio de producción es un panel más de la página,
-   porque ahí se consulta mientras se edita la fabricación. */
+   Mensajes, historial e incidencias de la OT. Se consulta desde el cajón
+   lateral, tanto en Seguimiento como en Producción por OT; la variante
+   `is-drawer` es el mismo contenido sin tarjeta propia, porque el cajón ya
+   aporta superficie y encabezado. */
 .order-activity { overflow: hidden; }
+/* Dentro del cajón el contenido no lleva tarjeta propia ni relleno extra: las
+   pestañas usan `.activity-drawer__tabs` y el cuerpo hereda el relleno de
+   `.activity-drawer__body .workspace-communication`, exactamente como el
+   Centro de actividad del detalle de la OT. */
+.order-activity.is-drawer { display: flex; min-height: 0; height: 100%; flex-direction: column; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.order-activity.is-drawer .order-activity__panel.is-drawer { min-height: 0; flex: 1 1 auto; padding: 0; overflow-y: auto; }
 .order-activity__bar { justify-content: flex-start; gap: 14px; flex-wrap: wrap; }
 .order-activity__title {
   margin: 0;

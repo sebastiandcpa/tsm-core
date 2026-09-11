@@ -59,6 +59,40 @@ export interface WorkspaceLot {
   processes?: WorkspaceProcess[]
 }
 
+/**
+ * Estado operativo de una persona en la OT, derivado por el backend de lo que
+ * producción tiene registrado. No es un estado nuevo del dominio: `ASIGNADO`
+ * significa exactamente «tiene asignación activa y ninguna sesión abierta»,
+ * que no es lo mismo que estar trabajando.
+ */
+export type PersonOperationalState =
+  | 'EN_EJECUCION'
+  | 'PAUSADO'
+  | 'ASIGNADO'
+  | 'SIN_SESION_ACTIVA'
+  | 'SIN_REGISTRO'
+
+/** Sesión de trabajo vigente, tal como está registrada. */
+export interface PersonSession {
+  state: 'ABIERTA' | 'PAUSADA'
+  started_at: string | null
+  component_code?: string | null
+  process_name?: string | null
+  process_key?: string | null
+}
+
+/** Elemento en el que participa la persona, con su proceso y fechas. */
+export interface PersonElement {
+  id: number
+  code: string
+  brand?: string
+  description?: string
+  lot?: string
+  processes?: string
+  start_date?: string | null
+  end_date?: string | null
+}
+
 export interface WorkspacePerson {
   id?: number
   name: string
@@ -69,6 +103,22 @@ export interface WorkspacePerson {
   assignment_context?: string | null
   component_count?: number
   lot_count?: number
+  elements?: PersonElement[]
+  /** Roles de sus asignaciones activas: RESPONSABLE, APOYO. */
+  roles?: string[]
+  operational_state?: PersonOperationalState
+  active_assignments?: number
+  session_count?: number
+  current_session?: PersonSession | null
+  last_session_end?: string | null
+  /**
+   * Unidades que los eventos atribuyen explícitamente a sus sesiones. Lo que
+   * se registró sin sesión no se reparte: no habría evidencia de quién lo hizo.
+   */
+  recorded_units?: number
+  recorded_units_attributable?: boolean
+  /** Falso mientras el esquema no tenga la ejecución V5 registrada. */
+  execution_data_available?: boolean
 }
 
 export interface WorkspacePhoto {

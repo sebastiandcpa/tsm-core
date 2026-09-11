@@ -396,9 +396,12 @@ describe('cascade loader', () => {
     // to read as a wave. The earlier 5px rise with a .12s stagger looked static
     // in the real browser even though the animation was running.
     expect(css).toContain('@keyframes tsm-cascade')
-    expect(css).toContain('animation: tsm-cascade .6s ease-in-out infinite alternate')
-    expect(css).toContain('.cascade-loader > i:nth-child(2) { animation-delay: .2s; }')
-    expect(css).toContain('.cascade-loader > i:nth-child(3) { animation-delay: .4s; }')
+    // Ciclo completo y continuo: `alternate` frenaba cada punto al invertir.
+    expect(css).toContain('animation: tsm-cascade 1.4s cubic-bezier(.42, 0, .32, 1) infinite both')
+    expect(css).not.toContain('infinite alternate')
+    // Desfase de un sexto de ciclo: es lo que dibuja la ola.
+    expect(css).toContain('.cascade-loader > i:nth-child(2) { animation-delay: .23s; }')
+    expect(css).toContain('.cascade-loader > i:nth-child(3) { animation-delay: .46s; }')
     expect(css).toContain('--cascade-rise: -8px')
     expect(css).toContain('translateY(var(--cascade-rise))')
     // The bar the operator asked us to drop is gone from the stylesheet.
@@ -413,7 +416,7 @@ describe('cascade loader', () => {
     expect(reducedMotion).not.toContain('.cascade-loader > i { animation: none')
 
     const quiet = css.slice(css.indexOf('@keyframes tsm-cascade-quiet'))
-    const quietBody = quiet.slice(0, quiet.indexOf('to {') + 60)
+    const quietBody = quiet.slice(0, quiet.indexOf('@media'))
     expect(quietBody).toContain('opacity: .3')
     expect(quietBody).toContain('opacity: 1')
     expect(quietBody).toContain('scale(.82)')

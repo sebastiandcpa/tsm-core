@@ -59,3 +59,39 @@ export function businessDayKey(value?: string | Date | null) {
   const date = toDate(value)
   return date ? DAY_KEY.format(date) : null
 }
+
+const TIME = new Intl.DateTimeFormat('es-PE', {
+  hour: '2-digit',
+  minute: '2-digit',
+  timeZone: BUSINESS_TIME_ZONE,
+})
+
+/**
+ * Cercanía legible de un instante: "Hace 3 min", "Hoy, 08:31", "Ayer, 17:42"
+ * y, a partir de ahí, la fecha con su hora.
+ *
+ * El día se compara contra el calendario de planta (`businessDayKey`), no
+ * contra el del navegador: un acceso de las 23:30 en Lima no puede aparecer
+ * como «Ayer» para quien mire desde otro huso.
+ */
+export function formatRelativeBusinessTime(value?: string | Date | null) {
+  const date = toDate(value)
+  if (!date) return null
+
+  const minutes = Math.floor((Date.now() - date.getTime()) / 60000)
+  // Un instante en el futuro (relojes desfasados) no se narra como pasado.
+  if (minutes < 0) return `${formatBusinessDay(date)} ${TIME.format(date)}`
+  if (minutes < 1) return 'Hace un momento'
+  if (minutes < 60) return `Hace ${minutes} min`
+
+  const today = businessDayKey(new Date())
+  const day = businessDayKey(date)
+  if (day === today) {
+    const hours = Math.floor(minutes / 60)
+    return hours < 6 ? `Hace ${hours} h` : `Hoy, ${TIME.format(date)}`
+  }
+  const yesterday = businessDayKey(new Date(Date.now() - 86400000))
+  if (day === yesterday) return `Ayer, ${TIME.format(date)}`
+
+  return `${formatBusinessDay(date)} ${TIME.format(date)}`
+}

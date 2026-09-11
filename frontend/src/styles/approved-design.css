@@ -112,7 +112,8 @@ textarea,
 .panel-body { padding: 13px; }
 
 .summary-strip { min-height: 74px; }
-.summary-strip > div { min-height: 74px; padding: 11px 13px 12px; border-color: var(--tsm-border); }
+.summary-strip > div,
+.summary-strip > button { min-height: 74px; padding: 11px 13px 12px; border-color: var(--tsm-border); }
 .summary-strip span { color: var(--tsm-fg-subtle); font-size: 10px; font-weight: 700; letter-spacing: .055em; text-transform: uppercase; }
 .summary-strip span i { width: 5px; height: 5px; }
 .summary-strip strong { margin-top: 5px; font-size: 22px; font-weight: 600; letter-spacing: -.03em; }
@@ -197,6 +198,64 @@ textarea {
 .toolbar-search:focus-within,
 .matrix-search:focus-within,
 .toolbar-select:focus-within { border-color: var(--tsm-border-focus); box-shadow: var(--focus-ring); }
+
+/* ===== DESPLEGABLES =====
+   Fuente única del aspecto de todo <select> del sistema: filtros del
+   dashboard, barras de herramientas, formularios y tablas. Cada pantalla
+   decide su ancho y su sitio; el borde, el radio, la punta, el foco y el
+   hover se deciden aquí una sola vez, para que no vuelvan a divergir.
+
+   La punta es nuestra (la nativa de Windows es la que se veía tosca), así
+   que se apaga `appearance` y se reserva el espacio a la derecha. */
+select,
+.field select,
+.toolbar-select select {
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  appearance: none;
+  padding-right: 28px;
+  background-image: var(--tsm-select-chevron);
+  background-repeat: no-repeat;
+  background-position: right 9px center;
+  background-size: 13px 13px;
+  cursor: pointer;
+  transition: border-color 120ms ease-out, background-color 120ms ease-out, box-shadow 120ms ease-out;
+}
+
+select::-ms-expand { display: none; }
+
+select:hover:not(:disabled),
+.field select:hover:not(:disabled) { border-color: var(--tsm-border-selected); }
+
+select:focus-visible { border-color: var(--tsm-border-focus); box-shadow: var(--focus-ring); }
+
+select:disabled { cursor: not-allowed; opacity: .62; }
+
+/* El menú desplegado lo dibuja el sistema operativo: lo único que acepta es
+   el esquema de color (ya declarado en :root) y estos colores por opción. */
+select option,
+select optgroup {
+  padding: 7px 12px;
+  background: var(--tsm-bg-surface);
+  color: var(--tsm-fg-default);
+}
+
+select optgroup { font-weight: 700; }
+
+/* Los envoltorios responden al puntero igual que el control desnudo, para que
+   un filtro no se sienta distinto según la pantalla en la que esté. */
+.toolbar-select:hover:not(:focus-within),
+.dashboard-filter-bar label:hover:not(:focus-within),
+.dashboard-period-select:hover select:not(:disabled) { border-color: var(--tsm-border-selected); }
+
+/* Los envoltorios que ya dibujan su propia punta (.toolbar-select con icono,
+   el filtro de seguimiento) no deben mostrar dos. */
+.toolbar-select:has(svg) select,
+.toolbar-select:has(.icon) select,
+.tracking-filter-select select {
+  padding-right: 4px;
+  background-image: none;
+}
 
 .button {
   min-height: 34px;

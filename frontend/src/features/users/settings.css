@@ -75,3 +75,7 @@
   .settings-table tbody tr:hover th,
   .settings-table tbody tr:hover td:first-child { background: var(--tsm-bg-hover); }
 }
+
+/* Ausencia de acceso: se lee como dato faltante, no como una fecha más. */
+.settings-table .settings-never { color: var(--tsm-fg-disabled); }
+.settings-last-access { margin: 4px 0 0; }

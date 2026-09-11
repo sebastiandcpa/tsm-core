@@ -19,6 +19,11 @@ from io import BytesIO
 from pathlib import Path
 
 from openpyxl import load_workbook
+from openpyxl.drawing.image import Image as ExcelImage
+from openpyxl.drawing.spreadsheet_drawing import AnchorMarker, OneCellAnchor
+from openpyxl.drawing.xdr import XDRPositiveSize2D
+from openpyxl.utils import column_index_from_string, get_column_letter
+from openpyxl.utils.units import pixels_to_EMU
 
 from models.requerimiento import TIPO_COMPRA
 
@@ -28,6 +33,21 @@ TEMPLATE_DIR = Path(__file__).resolve().parent.parent / 'templates_excel' / 'req
 
 PURCHASE_TEMPLATE = TEMPLATE_DIR / 'plantilla_compra.xlsx'
 SERVICE_TEMPLATE = TEMPLATE_DIR / 'plantilla_servicio.xlsx'
+
+#: Logotipo del encabezado. Vive dentro del repositorio, junto a las
+#: plantillas, para que el contenedor lo lleve consigo: en runtime no existe
+#: ninguna carpeta personal desde la que leerlo.
+LOGO_PATH = TEMPLATE_DIR / 'tssm.png'
+#: Ambas plantillas reservan el bloque combinado B2:C6 para el logotipo.
+LOGO_ANCHOR = 'B2'
+#: Sangría dentro de ese bloque para que no quede pegado al borde izquierdo.
+#: El valor exacto de cada plantilla lo calcula `scripts/embed_requirement_logo`
+#: sobre el ancho real del bloque; aquí basta una sangría equivalente para el
+#: caso excepcional en que la plantilla llegue sin logotipo.
+LOGO_LEFT_OFFSET_PX = 20
+#: Alto en píxeles; el ancho se deriva de la proporción real del PNG para no
+#: deformarlo. Ver `scripts/embed_requirement_logo.py`.
+LOGO_HEIGHT_PX = 92
 
 #: Fila de encabezados y primera fila de datos, idénticas en ambas plantillas.
 HEADER_ROW = 8
@@ -44,6 +64,9 @@ PURCHASE_COLUMNS = {
     'orden': 'B',
     'numero': 'C',
     'fecha': 'D',
+    # La columna E se titula «OT / CC» en la propia plantilla: el formato ya
+    # contemplaba la imputación a centro de costo, así que el código va ahí y
+    # no se inventa una ubicación nueva.
     'ot': 'E',
     'solicitante': 'F',
     # G  = COD                  (fuera de alcance)
@@ -54,8 +77,13 @@ PURCHASE_COLUMNS = {
     # L  = LOGISTICO            (fuera de alcance)
     # M  = ATENCIÓN POR STOCK   (fuera de alcance)
     # N  = COMPRA               (fuera de alcance)
-    'estatus': 'O',
 }
+
+#: Columna «STATUS» de cada plantilla. Es la última de la tabla en las dos y se
+#: elimina del archivo generado: el estado se consulta en TSM Core y en el papel
+#: sólo repetía «PENDIENTE» en cada línea.
+PURCHASE_STATUS_COLUMN = 'O'
+SERVICE_STATUS_COLUMN = 'L'
 
 SERVICE_COLUMNS = {
     'orden': 'B',
@@ -68,15 +96,6 @@ SERVICE_COLUMNS = {
     'descripcion': 'I',
     # J  = FECHA DE ATENCION    (fuera de alcance)
     # K  = LOGISTICO            (fuera de alcance)
-    'estatus': 'L',
-}
-
-#: Etiqueta legible del estado dentro del Excel.
-STATUS_LABELS = {
-    'PENDIENTE': 'PENDIENTE',
-    'EN_PROCESO': 'EN PROCESO',
-    'ENTREGADO': 'ENTREGADO',
-    'COMPLETADO': 'COMPLETADO',
 }
 
 
@@ -104,12 +123,14 @@ class RequirementExportService:
     def export_purchase(cls, requerimiento):
         workbook, sheet = cls._load(PURCHASE_TEMPLATE)
         cls._write(sheet, requerimiento, PURCHASE_COLUMNS, purchase=True)
+        cls._drop_status_column(sheet, PURCHASE_STATUS_COLUMN)
         return cls._to_stream(workbook), cls._filename(requerimiento)
 
     @classmethod
     def export_service(cls, requerimiento):
         workbook, sheet = cls._load(SERVICE_TEMPLATE)
         cls._write(sheet, requerimiento, SERVICE_COLUMNS, purchase=False)
+        cls._drop_status_column(sheet, SERVICE_STATUS_COLUMN)
         return cls._to_stream(workbook), cls._filename(requerimiento)
 
     # ------------------------------------------------------------ privados
@@ -137,7 +158,37 @@ class RequirementExportService:
             raise RequirementExportError(
                 'La plantilla de Excel no pudo abrirse.'
             )
-        return workbook, workbook.active
+        sheet = workbook.active
+        RequirementExportService._ensure_logo(sheet)
+        return workbook, sheet
+
+    @staticmethod
+    def _ensure_logo(sheet):
+        """Garantiza que el archivo generado lleve el logotipo.
+
+        Las plantillas ya lo traen incrustado y openpyxl lo conserva al
+        cargarlas y guardarlas, así que en el camino normal esto no hace nada.
+        Se mantiene para que la exportación no dependa del estado de la
+        plantilla: si alguien la reemplaza por una sin logo, el documento
+        emitido sigue saliendo con él.
+        """
+        if sheet._images or not LOGO_PATH.exists():
+            return
+        image = ExcelImage(LOGO_PATH)
+        image.width = round(LOGO_HEIGHT_PX * image.width / image.height)
+        image.height = LOGO_HEIGHT_PX
+        image.anchor = OneCellAnchor(
+            _from=AnchorMarker(
+                col=column_index_from_string(LOGO_ANCHOR[0]) - 1,
+                colOff=pixels_to_EMU(LOGO_LEFT_OFFSET_PX),
+                row=int(LOGO_ANCHOR[1:]) - 1,
+                rowOff=0,
+            ),
+            ext=XDRPositiveSize2D(
+                pixels_to_EMU(image.width), pixels_to_EMU(image.height),
+            ),
+        )
+        sheet.add_image(image)
 
     @staticmethod
     def _to_stream(workbook):
@@ -182,6 +233,40 @@ class RequirementExportService:
         cls._extend_print_area(sheet, extra)
 
     @staticmethod
+    def _drop_status_column(sheet, column_letter):
+        """Elimina la columna «STATUS» del archivo generado.
+
+        Es la última columna de la tabla en las dos plantillas, así que
+        quitarla no desplaza ningún dato ni parte ninguna celda combinada (las
+        tres que existen quedan a su izquierda). La plantilla del repositorio
+        no se toca: esto ocurre sobre la copia en memoria.
+        """
+        index = column_index_from_string(column_letter)
+        sheet.delete_cols(index)
+        RequirementExportService._shrink_print_area(sheet, column_letter)
+
+    @staticmethod
+    def _shrink_print_area(sheet, removed_column):
+        """Recorta el área de impresión si terminaba en la columna eliminada."""
+        area = sheet.print_area
+        if not area:
+            return
+        reference = area[0] if isinstance(area, (list, tuple)) else area
+        if '!' in reference:
+            _, reference = reference.split('!', 1)
+        try:
+            start, end = reference.replace('$', '').split(':')
+            end_column = ''.join(ch for ch in end if ch.isalpha())
+            end_row = ''.join(ch for ch in end if ch.isdigit())
+        except (ValueError, IndexError):
+            return
+        removed = column_index_from_string(removed_column)
+        last = column_index_from_string(end_column)
+        if last < removed:
+            return
+        sheet.print_area = f'{start}:{get_column_letter(last - 1)}{end_row}'
+
+    @staticmethod
     def _extend_print_area(sheet, extra_rows):
         """Mantiene el área de impresión cubriendo las filas añadidas."""
         area = sheet.print_area
@@ -207,7 +292,11 @@ class RequirementExportService:
         all_columns = sorted(set(columns.values()))
         cls._ensure_rows(sheet, len(detalles), all_columns)
 
-        ot_numero = requerimiento.ot_numero or ''
+        # «OT / CC»: se imprime el código imputado, sea OT o centro de costo.
+        # El área del centro de costo NO se añade aquí: la celda es estrecha
+        # (≈14 caracteres) y la plantilla no tiene una columna para el área,
+        # así que meterla desbordaría el formato impreso.
+        referencia = requerimiento.referencia_codigo or ''
         solicitante = requerimiento.solicitante_nombre or (
             requerimiento.solicitante.nombre if requerimiento.solicitante else ''
         )
@@ -219,7 +308,7 @@ class RequirementExportService:
             # Se escribe un date real; el formato de la celda lo impone la
             # plantilla, que es la que manda sobre la presentación.
             sheet[f"{columns['fecha']}{row}"] = requerimiento.fecha
-            sheet[f"{columns['ot']}{row}"] = ot_numero
+            sheet[f"{columns['ot']}{row}"] = referencia
             sheet[f"{columns['solicitante']}{row}"] = solicitante
             sheet[f"{columns['nombre']}{row}"] = detalle.nombre or ''
             if purchase:
@@ -229,9 +318,6 @@ class RequirementExportService:
                 sheet[f"{columns['unidad']}{row}"] = detalle.unidad or ''
             else:
                 sheet[f"{columns['descripcion']}{row}"] = detalle.descripcion or ''
-            sheet[f"{columns['estatus']}{row}"] = STATUS_LABELS.get(
-                detalle.estatus, detalle.estatus or '',
-            )
 
         # Observaciones: la inspección de ambas plantillas confirmó que las
         # filas por debajo de la tabla están vacías y SIN formato, es decir que

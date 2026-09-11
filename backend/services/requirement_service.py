@@ -30,6 +30,7 @@ from models.requerimiento import (
     estado_final_de,
     estados_validos_de,
 )
+from utils import cost_centers
 
 MAX_PAGE_SIZE = 100
 DEFAULT_PAGE_SIZE = 25
@@ -111,22 +112,70 @@ def _parse_tipo(value):
     return tipo
 
 
-def _resolve_ot(value):
-    """Acepta el id de `catalogo_ot` o el número de OT; devuelve la entidad."""
+def resolve_reference(value):
+    """Resuelve la imputación del requerimiento: OT, centro de costo o nada.
+
+    Devuelve `(order, centro_costo)`, donde como mucho uno de los dos no es
+    `None`. El campo es opcional: un valor vacío devuelve `(None, None)`.
+
+    El orden importa. Primero se intenta la OT, porque un número de OT es el
+    caso habitual, y sólo si no existe se consulta el catálogo de centros de
+    costo. Un código que no es ninguna de las dos cosas se rechaza con un
+    mensaje que nombra las dos posibilidades, en vez del antiguo «La OT
+    indicada no existe», que mentía cuando el usuario escribía un CCO válido.
+    """
     if value in (None, '', 0):
-        return None
+        return None, None
+
+    order = _find_ot(value)
+    if order is not None:
+        return order, None
+
+    centro = cost_centers.find(value)
+    if centro is not None:
+        return None, centro[0]
+
+    raise RequirementError(
+        'REQUIREMENT_INVALID',
+        'No se encontró una OT ni un centro de costo con ese código.',
+    )
+
+
+def _find_ot(value):
+    """Acepta el id de `catalogo_ot` o el número de OT. `None` si no existe."""
     if isinstance(value, int) or (isinstance(value, str) and value.isdigit()):
         order = db.session.get(CatalogoOT, int(value))
         if order is not None:
             return order
-    order = CatalogoOT.query.filter(
+    return CatalogoOT.query.filter(
         func.lower(CatalogoOT.ot) == str(value).strip().lower()
     ).first()
-    if order is None:
-        raise RequirementError(
-            'REQUIREMENT_INVALID', 'La OT indicada no existe.',
-        )
-    return order
+
+
+def reference_from_payload(payload):
+    """Valor de imputación que trae la petición.
+
+    Se acepta `ot_id` (id o número, por compatibilidad con los clientes
+    anteriores) y `ot`, que es lo que envía la SPA actual. Gana el primero que
+    traiga algo: un `ot_id: null` acompañando a un `ot: "CCO-002"` significa
+    «sin OT, con centro de costo», no «sin imputación».
+    """
+    for key in ('ot_id', 'ot'):
+        value = payload.get(key)
+        if value not in (None, '', 0):
+            return value
+    return None
+
+
+def _apply_reference(requerimiento, value):
+    """Imputa el requerimiento, dejando la otra columna en NULL.
+
+    Las dos nunca conviven: la base lo impide con un CHECK y aquí se respeta
+    en vez de arrastrar la imputación anterior al cambiar de tipo de código.
+    """
+    order, centro = resolve_reference(value)
+    requerimiento.ot_id = order.item if order else None
+    requerimiento.centro_costo = centro
 
 
 def _is_blank_row(payload):
@@ -186,15 +235,15 @@ def create_requirement(payload, current_user):
     numero = _clean_text(payload.get('numero'), 'El número', required=True, max_length=50)
     _assert_unique_number(numero)
 
-    order = _resolve_ot(payload.get('ot_id') if 'ot_id' in payload else payload.get('ot'))
-
     requerimiento = Requerimiento(
         numero=numero,
         fecha=_parse_date(payload.get('fecha')),
         tipo=tipo,
-        ot_id=order.item if order else None,
         observaciones=_clean_text(payload.get('observaciones'), 'Las observaciones'),
     )
+    # `ot` conserva el nombre de la clave por compatibilidad con los clientes
+    # existentes, pero ahora transporta la referencia: OT o centro de costo.
+    _apply_reference(requerimiento, reference_from_payload(payload))
     _assign_requester(requerimiento, payload, current_user)
 
     rows = payload.get('detalles')
@@ -252,8 +301,7 @@ def update_requirement(requirement_id, payload, current_user):
             payload.get('observaciones'), 'Las observaciones',
         )
     if 'ot_id' in payload or 'ot' in payload:
-        order = _resolve_ot(payload.get('ot_id') if 'ot_id' in payload else payload.get('ot'))
-        requerimiento.ot_id = order.item if order else None
+        _apply_reference(requerimiento, reference_from_payload(payload))
     if 'solicitante_id' in payload:
         _assign_requester(requerimiento, payload, current_user)
 
@@ -383,6 +431,7 @@ def list_requirements(*, q=None, tipo=None, estado=None, fecha_desde=None,
         ).filter(or_(
             func.lower(Requerimiento.numero).like(needle),
             func.lower(CatalogoOT.ot).like(needle),
+            func.lower(Requerimiento.centro_costo).like(needle),
             func.lower(Requerimiento.solicitante_nombre).like(needle),
             func.lower(Usuario.nombre).like(needle),
             func.lower(RequerimientoDetalle.nombre).like(needle),

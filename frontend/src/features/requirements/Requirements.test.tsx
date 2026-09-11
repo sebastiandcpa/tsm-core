@@ -30,13 +30,17 @@ function json(body: unknown, status = 200): Response {
 
 const purchase: RequirementSummary = {
   id: 1, numero: 'REQ-001', fecha: '2026-09-10', tipo: 'COMPRA',
-  ot_id: 5, ot_numero: '2026-0033', solicitante_id: 7, solicitante_nombre: 'Sebastian DC',
+  ot_id: 5, ot_numero: '2026-0033', centro_costo: null, centro_costo_area: null,
+  referencia_tipo: 'OT', referencia_codigo: '2026-0033',
+  solicitante_id: 7, solicitante_nombre: 'Sebastian DC',
   observaciones: null, estado: 'PENDIENTE', total_detalles: 2, resumen: 'Plancha 3mm (+1)',
 }
 
 const service: RequirementSummary = {
   id: 2, numero: 'REQ-S01', fecha: '2026-09-09', tipo: 'SERVICIO',
-  ot_id: 5, ot_numero: '2026-0033', solicitante_id: 7, solicitante_nombre: 'Sebastian DC',
+  ot_id: 5, ot_numero: '2026-0033', centro_costo: null, centro_costo_area: null,
+  referencia_tipo: 'OT', referencia_codigo: '2026-0033',
+  solicitante_id: 7, solicitante_nombre: 'Sebastian DC',
   observaciones: null, estado: 'EN_PROCESO', total_detalles: 1, resumen: 'Galvanizado',
 }
 
@@ -78,6 +82,45 @@ function renderDetail(permissions = ALL_GRANTS) {
         </Routes>
       </MemoryRouter>
     </SessionProvider>,
+  )
+}
+
+const costCenterCatalog = [
+  { codigo: 'CC-OPERATIVO', nombre: 'Operativo', centros: [
+    { codigo: 'CCO-001', area: 'INGENIERÍA' },
+    { codigo: 'CCO-002', area: 'PRODUCCIÓN' },
+  ] },
+  { codigo: 'CC-ADMINISTRATIVO', nombre: 'Gastos administrativos', centros: [
+    { codigo: 'CCA-002', area: 'LOGÍSTICA' },
+  ] },
+]
+
+/**
+ * Stub del formulario: responde al catálogo y a la resolución de referencia,
+ * y delega en `onWrite` la petición de guardado. Las llamadas de apoyo no se
+ * confunden con el envío, que es lo que las pruebas verifican.
+ */
+function formFetch(options: {
+  reference?: (codigo: string) => Response
+  write?: () => Response
+} = {}) {
+  return vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input)
+    if (url === '/api/v1/cost-centers') return json({ data: costCenterCatalog })
+    if (url.startsWith('/api/v1/requirements/reference')) {
+      const codigo = decodeURIComponent(url.split('codigo=')[1] ?? '')
+      return options.reference ? options.reference(codigo) : json({ data: null })
+    }
+    if (init?.method === 'POST' || init?.method === 'PUT') {
+      return options.write ? options.write() : json({ data: purchaseDetail }, 201)
+    }
+    throw new Error(`Solicitud inesperada: ${url}`)
+  })
+}
+
+function writeCalls(fetchMock: ReturnType<typeof formFetch>) {
+  return fetchMock.mock.calls.filter(
+    ([, init]) => init?.method === 'POST' || init?.method === 'PUT',
   )
 }
 
@@ -183,7 +226,7 @@ describe('Requerimientos · listado', () => {
 
 describe('Requerimientos · formulario', () => {
   it('cambia las columnas del detalle según el tipo elegido', async () => {
-    vi.stubGlobal('fetch', vi.fn())
+    vi.stubGlobal('fetch', formFetch())
     const actor = userEvent.setup()
     renderForm()
 
@@ -201,7 +244,7 @@ describe('Requerimientos · formulario', () => {
   })
 
   it('agrega y elimina filas de detalle', async () => {
-    vi.stubGlobal('fetch', vi.fn())
+    vi.stubGlobal('fetch', formFetch())
     const actor = userEvent.setup()
     renderForm()
 
@@ -214,18 +257,18 @@ describe('Requerimientos · formulario', () => {
   })
 
   it('valida el número y la cantidad antes de enviar', async () => {
-    const fetchMock = vi.fn()
+    const fetchMock = formFetch()
     vi.stubGlobal('fetch', fetchMock)
     const actor = userEvent.setup()
     renderForm()
 
-    await actor.click(screen.getByRole('button', { name: 'Guardar requerimiento' }))
+    await actor.click(screen.getByRole('button', { name: /Guardar requerimiento/ }))
     expect((await screen.findByRole('alert')).textContent).toMatch(/número/i)
-    expect(fetchMock).not.toHaveBeenCalled()
+    expect(writeCalls(fetchMock)).toHaveLength(0)
   })
 
   it('envía el requerimiento y navega al detalle', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(json({ data: purchaseDetail }, 201))
+    const fetchMock = formFetch()
     vi.stubGlobal('fetch', fetchMock)
     const actor = userEvent.setup()
     renderForm()
@@ -233,10 +276,10 @@ describe('Requerimientos · formulario', () => {
     await actor.type(screen.getByLabelText('Número'), 'REQ-001')
     await actor.type(screen.getByLabelText(/Producto de la fila 1/), 'Plancha 3mm')
     await actor.type(screen.getByLabelText(/Cantidad de la fila 1/), '2.5')
-    await actor.click(screen.getByRole('button', { name: 'Guardar requerimiento' }))
+    await actor.click(screen.getByRole('button', { name: /Guardar requerimiento/ }))
 
     expect(await screen.findByRole('heading', { name: 'Detalle creado' })).toBeTruthy()
-    const body = JSON.parse(String(fetchMock.mock.calls.at(-1)?.[1]?.body))
+    const body = JSON.parse(String(writeCalls(fetchMock).at(-1)?.[1]?.body))
     expect(body.numero).toBe('REQ-001')
     expect(body.tipo).toBe('COMPRA')
     expect(body.detalles).toHaveLength(1)
@@ -360,5 +403,155 @@ describe('Requerimientos · detalle', () => {
 
     await screen.findByRole('heading', { name: 'REQ-001' })
     expect(screen.queryByRole('button', { name: /Eliminar/ })).toBeNull()
+  })
+})
+
+
+describe('Requerimientos · OT o centro de costo', () => {
+  it('muestra la OT y su cliente cuando el código es una OT real', async () => {
+    const fetchMock = formFetch({
+      reference: () => json({ data: { tipo: 'OT', codigo: '2026-0098', detalle: 'CENS' } }),
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    const actor = userEvent.setup()
+    renderForm()
+
+    await actor.type(screen.getByLabelText('OT / Centro de costo'), '2026-0098')
+    expect(await screen.findByText('OT 2026-0098 · CENS')).toBeTruthy()
+  })
+
+  it.each([
+    ['CCO-002', 'PRODUCCIÓN'],
+    ['CCA-002', 'LOGÍSTICA'],
+    ['CCV-002', 'COMERCIAL'],
+  ])('acepta el centro de costo %s y muestra su área', async (codigo, area) => {
+    const fetchMock = formFetch({
+      reference: (value) => json({
+        data: { tipo: 'CENTRO_COSTO', codigo: value.trim().toUpperCase(), detalle: area },
+      }),
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    const actor = userEvent.setup()
+    renderForm()
+
+    await actor.type(screen.getByLabelText('OT / Centro de costo'), codigo)
+    expect(await screen.findByText(`Centro de costo · ${area}`)).toBeTruthy()
+    // Nunca se afirma que falta la OT para un centro de costo válido.
+    expect(screen.queryByText(/La OT indicada no existe/)).toBeNull()
+  })
+
+  it('normaliza el código en minúsculas contra el backend', async () => {
+    const fetchMock = formFetch({
+      reference: () => json({
+        data: { tipo: 'CENTRO_COSTO', codigo: 'CCO-002', detalle: 'PRODUCCIÓN' },
+      }),
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    const actor = userEvent.setup()
+    renderForm()
+
+    await actor.type(screen.getByLabelText('OT / Centro de costo'), 'cco-002')
+    expect(await screen.findByText('Centro de costo · PRODUCCIÓN')).toBeTruthy()
+  })
+
+  it('muestra el error del dominio y no envía un código inexistente', async () => {
+    const fetchMock = formFetch({
+      reference: () => json({
+        error: {
+          code: 'REQUIREMENT_INVALID',
+          message: 'No se encontró una OT ni un centro de costo con ese código.',
+        },
+      }, 400),
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    const actor = userEvent.setup()
+    renderForm()
+
+    await actor.type(screen.getByLabelText('Número'), 'REQ-001')
+    await actor.type(screen.getByLabelText(/Producto de la fila 1/), 'Plancha 3mm')
+    await actor.type(screen.getByLabelText(/Cantidad de la fila 1/), '2.5')
+    await actor.type(screen.getByLabelText('OT / Centro de costo'), 'XX-000')
+
+    expect(await screen.findByText(
+      'No se encontró una OT ni un centro de costo con ese código.',
+    )).toBeTruthy()
+    await actor.click(screen.getByRole('button', { name: /Guardar requerimiento/ }))
+    expect(writeCalls(fetchMock)).toHaveLength(0)
+  })
+
+  it('no despliega el catálogo de centros de costo: se escribe el código', async () => {
+    vi.stubGlobal('fetch', formFetch())
+    renderForm()
+
+    const field = await screen.findByLabelText('OT / Centro de costo')
+    // Ni lista desplegable ni sugerencias del navegador: el campo es un
+    // input normal y quien valida es el backend.
+    expect(field.getAttribute('list')).toBeNull()
+    expect(field.getAttribute('autocomplete')).toBe('off')
+    expect(document.querySelectorAll('datalist')).toHaveLength(0)
+    expect(document.querySelector('select[id$="-ot"]')).toBeNull()
+  })
+})
+
+describe('Requerimientos · guardado', () => {
+  it('bloquea el botón, anuncia Guardando… y muestra progreso', async () => {
+    let resolveWrite: (value: Response) => void = () => undefined
+    const pending = new Promise<Response>((resolve) => { resolveWrite = resolve })
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      if (url === '/api/v1/cost-centers') return json({ data: costCenterCatalog })
+      if (url.startsWith('/api/v1/requirements/reference')) return json({ data: null })
+      if (init?.method === 'POST') return pending
+      throw new Error(`Solicitud inesperada: ${url}`)
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    const actor = userEvent.setup()
+    renderForm()
+
+    await actor.type(screen.getByLabelText('Número'), 'REQ-001')
+    await actor.type(screen.getByLabelText(/Producto de la fila 1/), 'Plancha 3mm')
+    await actor.type(screen.getByLabelText(/Cantidad de la fila 1/), '2.5')
+    await actor.click(screen.getByRole('button', { name: /Guardar requerimiento/ }))
+
+    const saving = await screen.findByRole('button', { name: /Guardando/ })
+    expect((saving as HTMLButtonElement).disabled).toBe(true)
+    expect(saving.getAttribute('aria-busy')).toBe('true')
+    expect(saving.querySelector('.requirement-save__fill')).toBeTruthy()
+    expect(saving.querySelector('.requirement-save__spinner')).toBeTruthy()
+
+    // Segundo clic mientras guarda: no puede producir un segundo envío.
+    await actor.click(saving)
+    expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(1)
+
+    resolveWrite(json({ data: purchaseDetail }, 201))
+    expect(await screen.findByRole('heading', { name: 'Detalle creado' })).toBeTruthy()
+  })
+
+  it('tras un error restaura el botón y permite reintentar', async () => {
+    let attempts = 0
+    const fetchMock = formFetch({
+      write: () => {
+        attempts += 1
+        return attempts === 1
+          ? json({ error: { code: 'REQUIREMENT_FAILED', message: 'No se pudo guardar.' } }, 500)
+          : json({ data: purchaseDetail }, 201)
+      },
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    const actor = userEvent.setup()
+    renderForm()
+
+    await actor.type(screen.getByLabelText('Número'), 'REQ-001')
+    await actor.type(screen.getByLabelText(/Producto de la fila 1/), 'Plancha 3mm')
+    await actor.type(screen.getByLabelText(/Cantidad de la fila 1/), '2.5')
+    await actor.click(screen.getByRole('button', { name: /Guardar requerimiento/ }))
+
+    // El formulario no queda bloqueado: el botón vuelve a su estado normal.
+    const retry = await screen.findByRole('button', { name: 'Guardar requerimiento' })
+    expect((retry as HTMLButtonElement).disabled).toBe(false)
+
+    await actor.click(retry)
+    expect(await screen.findByRole('heading', { name: 'Detalle creado' })).toBeTruthy()
+    expect(writeCalls(fetchMock)).toHaveLength(2)
   })
 })

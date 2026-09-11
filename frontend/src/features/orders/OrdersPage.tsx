@@ -46,6 +46,56 @@ function CardProgress({ label, value, tone }: { label: string; value: number; to
   )
 }
 
+/**
+ * Filtro de estado del catálogo. El valor viaja tal cual al backend como
+ * `status`: los tres primeros son el estado de la OT y `fuera_de_fecha` es la
+ * regla de negocio (en proceso + término vencido) que ya cuenta el KPI, no un
+ * estado almacenado.
+ */
+type StatusFilter = '' | 'No Empezado' | 'En Proceso' | 'Terminado' | 'fuera_de_fecha'
+
+/** Un KPI de la tira: su número, su texto y el filtro que aplica al pulsarlo. */
+interface CatalogKpi {
+  id: string
+  label: string
+  value: number
+  hint: string
+  filter: StatusFilter
+  /** Clases de tono que ya usaba la tira; el filtro no las cambia. */
+  tone?: string
+  dot?: boolean
+}
+
+function catalogKpis(summary: OrderCatalogSummary): CatalogKpi[] {
+  return [
+    {
+      id: 'total', label: 'Total OT', value: summary.total,
+      hint: 'Catálogo completo', filter: '', tone: 'summary-cell--dark',
+    },
+    {
+      id: 'no-empezada', label: 'No empezada', value: summary.no_empezada,
+      hint: 'Sin fabricación iniciada', filter: 'No Empezado',
+    },
+    {
+      id: 'en-proceso', label: 'En proceso', value: summary.en_proceso,
+      hint: 'Fabricación en curso', filter: 'En Proceso',
+      tone: 'is-active', dot: true,
+    },
+    {
+      id: 'terminada', label: 'Terminada', value: summary.terminado,
+      hint: 'Fabricación completada', filter: 'Terminado',
+      tone: 'is-positive', dot: true,
+    },
+    {
+      id: 'fuera-de-fecha', label: 'Fuera de fecha', value: summary.fuera_de_fecha,
+      hint: summary.fuera_de_fecha > 0 ? 'En proceso y vencidas' : 'Al día',
+      filter: 'fuera_de_fecha',
+      tone: summary.fuera_de_fecha > 0 ? 'is-danger' : undefined,
+      dot: summary.fuera_de_fecha > 0,
+    },
+  ]
+}
+
 export function OrdersPage() {
   const canCreateOt = useCan('ot.create')
   const [orders, setOrders] = useState<OrderListItem[]>([])
@@ -60,12 +110,13 @@ export function OrdersPage() {
   const [error, setError] = useState<Error | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
   const [view, setView] = useState<'cards' | 'table'>('table')
+  const [status, setStatus] = useState<StatusFilter>('')
 
   useEffect(() => {
     const controller = new AbortController()
     setLoading(true)
     setError(null)
-    getOrders({ page, pageSize: PAGE_SIZE, search, startFrom, startTo }, controller.signal)
+    getOrders({ page, pageSize: PAGE_SIZE, search, status, startFrom, startTo }, controller.signal)
       .then((response) => {
         setOrders(response.data)
         setMeta(response.meta)
@@ -79,12 +130,27 @@ export function OrdersPage() {
       })
       .finally(() => { if (!controller.signal.aborted) setLoading(false) })
     return () => controller.abort()
-  }, [page, search, startFrom, startTo, reloadKey])
+  }, [page, search, status, startFrom, startTo, reloadKey])
 
   const recentOrders = useMemo(
     () => [...orders].sort((left, right) => right.id - left.id),
     [orders],
   )
+
+  /**
+   * Un KPI es un filtro excluyente: volver a pulsar el activo (o pulsar
+   * «Total OT») lo quita. La búsqueda y el rango de fechas no se tocan: se
+   * combinan, que es lo que el usuario espera al acotar sobre lo que ya
+   * estaba viendo.
+   */
+  function applyStatus(next: StatusFilter) {
+    setStatus((current) => (current === next ? '' : next))
+    setPage(1)
+  }
+
+  const activeKpiLabel = summary
+    ? catalogKpis(summary).find((kpi) => kpi.filter === status)?.label ?? ''
+    : ''
 
   function submitSearch(event: FormEvent) {
     event.preventDefault()
@@ -109,33 +175,37 @@ export function OrdersPage() {
       </header>
 
       {summary && (
-        <section className="summary-strip" aria-label="Resumen del catálogo de órdenes">
-          <div className="summary-cell summary-cell--dark">
-            <span>Total OT</span>
-            <strong>{summary.total}</strong>
-            <small>Catálogo completo</small>
-          </div>
-          <div className="summary-cell">
-            <span>No empezada</span>
-            <strong>{summary.no_empezada}</strong>
-            <small>Sin fabricación iniciada</small>
-          </div>
-          <div className="summary-cell is-active">
-            <span><i aria-hidden="true" />En proceso</span>
-            <strong>{summary.en_proceso}</strong>
-            <small>Fabricación en curso</small>
-          </div>
-          <div className="summary-cell is-positive">
-            <span><i aria-hidden="true" />Terminada</span>
-            <strong>{summary.terminado}</strong>
-            <small>Fabricación completada</small>
-          </div>
-          <div className={`summary-cell ${summary.fuera_de_fecha > 0 ? 'is-danger' : ''}`}>
-            <span>{summary.fuera_de_fecha > 0 && <i aria-hidden="true" />}Fuera de fecha</span>
-            <strong>{summary.fuera_de_fecha}</strong>
-            <small>{summary.fuera_de_fecha > 0 ? 'En proceso y vencidas' : 'Al día'}</small>
-          </div>
+        <section className="summary-strip orders-kpis" aria-label="Resumen del catálogo de órdenes">
+          {/* Cada KPI filtra el listado. Los números NO cambian al filtrar:
+              los cuenta el backend sobre todo el catálogo y siguen siendo la
+              referencia contra la que se compara lo que se está viendo. */}
+          {catalogKpis(summary).map((kpi) => {
+            const selected = status === kpi.filter
+            return (
+              <button
+                key={kpi.id}
+                type="button"
+                className={`summary-cell summary-cell--filter ${kpi.tone ?? ''} ${selected ? 'is-selected' : ''}`}
+                aria-pressed={selected}
+                onClick={() => applyStatus(kpi.filter)}
+              >
+                <span>{kpi.dot && <i aria-hidden="true" />}{kpi.label}</span>
+                <strong>{kpi.value}</strong>
+                <small>{kpi.hint}</small>
+              </button>
+            )
+          })}
         </section>
+      )}
+
+      {status !== '' && (
+        <p className="orders-filter-note" role="status">
+          Mostrando solo <strong>{activeKpiLabel}</strong>
+          {search && <> · búsqueda «{search}»</>}
+          <button type="button" className="orders-filter-note__clear" onClick={() => applyStatus('')}>
+            <Icon name="close" /> Quitar filtro
+          </button>
+        </p>
       )}
 
       <section className="workspace-panel orders-panel" aria-label="Órdenes de trabajo">
@@ -207,12 +277,20 @@ export function OrdersPage() {
 
         {!loading && !error && recentOrders.length === 0 && (
           <EmptyState
-            icon={search ? 'search' : 'orders'}
-            title={search ? 'Sin resultados' : 'No hay órdenes para mostrar'}
-            message={search ? `Ninguna orden coincide con “${search}”.` : 'No se encontraron órdenes registradas en el catálogo.'}
-            action={search
-              ? <button type="button" className="button button--secondary" onClick={clearSearch}>Limpiar búsqueda</button>
-              : undefined}
+            icon={search || status ? 'search' : 'orders'}
+            title={search || status ? 'Sin resultados' : 'No hay órdenes para mostrar'}
+            message={status && search
+              ? `Ninguna orden ${activeKpiLabel.toLowerCase()} coincide con “${search}”.`
+              : status
+                ? `No hay órdenes en el estado ${activeKpiLabel.toLowerCase()} con los filtros aplicados.`
+                : search
+                  ? `Ninguna orden coincide con “${search}”.`
+                  : 'No se encontraron órdenes registradas en el catálogo.'}
+            action={status
+              ? <button type="button" className="button button--secondary" onClick={() => applyStatus('')}>Quitar el filtro de estado</button>
+              : search
+                ? <button type="button" className="button button--secondary" onClick={clearSearch}>Limpiar búsqueda</button>
+                : undefined}
           />
         )}
 

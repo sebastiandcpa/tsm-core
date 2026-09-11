@@ -63,23 +63,16 @@ export const NAV_GROUPS: NavGroup[] = [
         matchPrefix: true,
       },
       {
+        // Único módulo de producción del menú. "Producción por OT" no es un
+        // módulo aparte: es el nivel interno que se abre al elegir una OT en
+        // el seguimiento, así que sus rutas pertenecen a esta entrada y no
+        // encienden un segundo item.
         to: '/production',
         label: 'Seguimiento / Producción',
         description: 'Monitorea el avance de la producción por OT.',
         icon: 'activity',
         permission: 'production.tracking.view',
-      },
-      {
-        // El detalle de fabricación se abre eligiendo una OT en el
-        // seguimiento: no existe un catálogo propio de "producción por OT", y
-        // no se inventa uno. La entrada lleva a la cola y queda marcada
-        // mientras se está dentro del espacio de trabajo de una OT.
-        to: '/production',
-        label: 'Producción por OT',
-        description: 'Procesos y avance de fabricación por orden de trabajo.',
-        icon: 'production',
-        permission: 'production.order.view',
-        ownedPrefixes: ['/production/orders'],
+        ownedPrefixes: ['/production'],
       },
     ],
   },

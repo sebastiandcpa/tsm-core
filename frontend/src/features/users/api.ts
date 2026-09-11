@@ -6,6 +6,12 @@ export interface UserData {
   username: string
   roles: string[]
   activo: boolean
+  /**
+   * Último inicio de sesión de la cuenta, en UTC, o `null` si nunca entró.
+   * Lo sirve sólo `GET /api/v1/users`, que exige `users.manage`. No indica que
+   * el usuario esté conectado ahora: eso sería otro dato.
+   */
+  ultimo_acceso: string | null
 }
 
 // Keys mirror controllers/api_v1_controller.users_collection() exactly.

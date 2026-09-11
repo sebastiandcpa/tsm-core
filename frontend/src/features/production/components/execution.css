@@ -186,13 +186,14 @@
   padding: 7px 9px;
   border: 1px solid var(--tsm-border-strong);
   border-radius: var(--tsm-radius-control);
-  background: var(--tsm-bg-surface);
+  background-color: var(--tsm-bg-surface);
   color: var(--tsm-fg-default);
   caret-color: var(--tsm-fg-brand);
   font: inherit;
   font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
+.execution-panel select { padding-right: 26px; }
 .execution-panel textarea { min-height: 58px; resize: vertical; line-height: 1.4; }
 .execution-panel input:hover:not(:disabled),
 .execution-panel select:hover:not(:disabled),
@@ -202,7 +203,7 @@
 .execution-panel textarea:focus { outline: 0; border-color: var(--tsm-border-focus); box-shadow: var(--focus-ring); }
 .execution-panel input:disabled,
 .execution-panel select:disabled,
-.execution-panel textarea:disabled { background: var(--tsm-bg-disabled); color: var(--tsm-fg-disabled); }
+.execution-panel textarea:disabled { background-color: var(--tsm-bg-disabled); color: var(--tsm-fg-disabled); }
 
 .execution-expandable { margin-top: 10px !important; padding: 11px !important; border: 1px solid var(--tsm-border) !important; border-radius: 6px; background: var(--tsm-bg-surface-subtle); }
 .execution-expandable legend { padding: 0 5px; color: var(--tsm-fg-default); font-size: 10px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }

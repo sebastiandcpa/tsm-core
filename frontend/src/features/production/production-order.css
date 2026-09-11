@@ -350,6 +350,21 @@
 .production-edit-header__title > span { margin-bottom: 4px; }
 .production-edit-header__identity { display: flex; min-width: 0; align-items: center; gap: 12px; flex-wrap: wrap; }
 .production-edit-header__status { display: inline-flex; min-width: 0; align-items: center; }
+.production-edit-header__crumbs { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 4px; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--tsm-fg-subtle); }
+.production-edit-header__crumbs a { color: inherit; text-decoration: none; }
+.production-edit-header__crumbs a:hover { color: var(--tsm-fg-brand); text-decoration: underline; }
+.production-edit-header__crumbs a:focus-visible { outline: 0; border-radius: 4px; box-shadow: var(--focus-ring); }
+.production-edit-header__crumbs [aria-current="page"] { color: var(--tsm-fg-default); }
+/* Volver y Centro de actividad son acciones hermanas: comparten la fila
+   superior derecha en lugar de apilarse una debajo de la otra. */
+.production-edit-header__aside { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: flex-end; align-self: center; gap: 8px; }
+.production-edit-header__activity { min-height: 36px; gap: 7px; padding-inline: 12px; border-color: var(--tsm-border-strong); white-space: nowrap; justify-content: center; }
+.production-edit-header__activity:hover { border-color: var(--tsm-border-selected); background: var(--tsm-primary-soft); color: var(--tsm-fg-brand); }
+.production-edit-header__activity:focus-visible { outline: 0; box-shadow: var(--focus-ring); }
+/* Mientras el cajón está abierto el botón queda marcado, igual que en el
+   espacio de trabajo de la OT. */
+.production-edit-header__activity.is-active { border-color: var(--tsm-border-selected); background: var(--tsm-bg-selected); color: var(--tsm-fg-brand); }
+.production-edit-header__activity svg { width: 15px; height: 15px; }
 .production-edit-header__back { min-height: 36px; align-self: center; gap: 7px; padding-inline: 12px; border-color: var(--tsm-border-strong); white-space: nowrap; transition: border-color 120ms ease, background-color 120ms ease, color 120ms ease, transform 120ms cubic-bezier(.23, 1, .32, 1); }
 .production-edit-header__back:hover { border-color: var(--tsm-border-selected); background: var(--tsm-primary-soft); color: var(--tsm-fg-brand); }
 .production-edit-header__back:focus-visible { outline: 0; box-shadow: var(--focus-ring); }
@@ -447,6 +462,7 @@
 
 @media (max-width: 760px) {
   .production-edit-header { grid-template-columns: minmax(0, 1fr); }
+  .production-edit-header__aside { align-items: flex-start; justify-content: flex-start; }
   .production-edit-header__back { justify-self: start; }
   .production-lifecycle-panel { align-items: stretch; flex-direction: column; }
   .production-lifecycle-panel__actions { justify-content: flex-start; }
@@ -497,6 +513,9 @@
 
 @media (max-width: 480px) {
   .production-edit-header__identity { align-items: flex-start; flex-direction: column; gap: 5px; }
+  /* En teléfono sí se apilan: dos botones de 11px no caben en una fila. */
+  .production-edit-header__aside { flex-direction: column; align-items: stretch; width: 100%; }
   .production-edit-header__back { width: 100%; justify-content: center; }
+  .production-edit-header__activity { width: 100%; }
   .production-lifecycle-panel__actions .button { width: 100%; }
 }

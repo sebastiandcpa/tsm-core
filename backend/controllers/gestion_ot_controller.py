@@ -8,7 +8,7 @@ from pathlib import Path
 from flask import Blueprint, current_app, jsonify, redirect, request, send_file, url_for
 from flask_login import current_user, login_required
 from googleapiclient.errors import HttpError
-from sqlalchemy import or_
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import joinedload, selectinload
 from sqlalchemy.exc import IntegrityError
 from werkzeug.utils import secure_filename
@@ -17,7 +17,7 @@ from utils.production_lifecycle_guard import production_write_guard
 from db_config import db
 from models.catalogo_ot import CatalogoOT
 from models.usuario import Usuario
-from models.produccion import AsignacionPersonalProceso, AvanceElementoProceso, BitacoraOT, ComponenteOT, FotoSeguimiento, FotoSeguimientoCaptura, ImportacionPackingList, PackingList, PersonalProduccion, RutaProceso, RutaProduccion
+from models.produccion import AsignacionPersonalProceso, AsignacionPersonalProcesoV5, AvanceElementoProceso, BitacoraOT, ComponenteOT, EventoProduccion, FotoSeguimiento, FotoSeguimientoCaptura, ImportacionPackingList, PackingList, PersonalProduccion, RutaProceso, RutaProduccion, SesionPersonalProceso
 from services.production_metrics import PROCESS_DEFINITIONS, clamped_ratio, process_settings, quantity_weighted_average
 from services.production_progress import component_production_progress, production_progress_summary_from_components
 from utils.production_schema import ensure_production_storage_schema
@@ -654,6 +654,149 @@ def _tracking_assignments(component_ids):
     ).all()
 
 
+def _personnel_execution_activity(assignments):
+    """Actividad de ejecución de cada persona en la OT, tal como está registrada.
+
+    No calcula nada nuevo ni reparte producción: lee las mismas tablas que ya
+    alimentan el modal de fabricación —asignaciones V5, sesiones de trabajo y
+    eventos de producción— y las resume por persona.
+
+    Sobre la atribución de unidades: sólo se suman los eventos
+    ``PRODUCTION_PROGRESS_RECORDED`` que llevan ``sesion_id``, es decir los que
+    el propio registro vincula a una sesión y por tanto a una persona. Lo que
+    se registró sin sesión NO se reparte entre los asignados: quedaría
+    inventado. Por eso el resumen distingue las unidades atribuibles de las que
+    no lo son.
+
+    Devuelve ``{}`` mientras el esquema no tenga la ejecución V5: la
+    subsección de personal es opcional y no puede tumbar el resto del espacio
+    de trabajo, igual que ocurre con el catálogo de puestos.
+    """
+    if not assignments:
+        return {}
+    if not get_schema_capabilities().supports_v5_production_execution:
+        return {}
+
+    assignment_ids = [assignment.id for assignment in assignments]
+    # Rol y estado viven en columnas añadidas a la tabla por la V5; el mapeo
+    # que las expone es AsignacionPersonalProcesoV5.
+    detail = {
+        row.id: row
+        for row in db.session.execute(
+            select(
+                AsignacionPersonalProcesoV5.id,
+                AsignacionPersonalProcesoV5.rol_trabajo,
+                AsignacionPersonalProcesoV5.estado,
+            ).where(AsignacionPersonalProcesoV5.id.in_(assignment_ids))
+        ).all()
+    }
+    sessions = db.session.execute(
+        select(
+            SesionPersonalProceso.id,
+            SesionPersonalProceso.asignacion_id,
+            SesionPersonalProceso.estado,
+            SesionPersonalProceso.inicio,
+            SesionPersonalProceso.fin,
+        ).where(SesionPersonalProceso.asignacion_id.in_(assignment_ids))
+        .order_by(SesionPersonalProceso.inicio.desc())
+    ).all()
+    session_ids = [row.id for row in sessions]
+    units_by_session = {}
+    if session_ids:
+        units_by_session = {
+            row.sesion_id: float(row.total or 0)
+            for row in db.session.execute(
+                select(
+                    EventoProduccion.sesion_id,
+                    func.sum(EventoProduccion.cantidad_delta).label('total'),
+                ).where(
+                    EventoProduccion.sesion_id.in_(session_ids),
+                    EventoProduccion.tipo_evento == 'PRODUCTION_PROGRESS_RECORDED',
+                ).group_by(EventoProduccion.sesion_id)
+            ).all()
+        }
+
+    context = {}
+    for assignment in assignments:
+        progress = assignment.avance
+        if progress is None or assignment.personal is None:
+            continue
+        context[assignment.id] = {
+            'personnel_id': assignment.personal.id,
+            'component_id': progress.componente_id,
+            'process_key': progress.proceso.codigo if progress.proceso else None,
+        }
+
+    activity = {}
+
+    def _entry(personnel_id):
+        return activity.setdefault(personnel_id, {
+            'roles': set(), 'active_assignments': 0, 'session_count': 0,
+            'current_session': None, 'last_session_end': None,
+            'recorded_units': 0.0, 'attributed_sessions': 0,
+        })
+
+    for assignment_id, meta in context.items():
+        row = detail.get(assignment_id)
+        if row is None:
+            continue
+        entry = _entry(meta['personnel_id'])
+        state = (row.estado or '').upper()
+        if state in ('ACTIVA', 'PENDIENTE'):
+            entry['active_assignments'] += 1
+            if row.rol_trabajo:
+                entry['roles'].add(row.rol_trabajo.upper())
+
+    for row in sessions:
+        meta = context.get(row.asignacion_id)
+        if meta is None:
+            continue
+        entry = _entry(meta['personnel_id'])
+        entry['session_count'] += 1
+        state = (row.estado or '').upper()
+        # La sesión vigente es la que producción considera no terminal; el
+        # índice único garantiza que sólo hay una por asignación.
+        if state in ('ABIERTA', 'PAUSADA') and entry['current_session'] is None:
+            entry['current_session'] = {
+                'state': state,
+                'started_at': _isoformat_utc(row.inicio),
+                'component_id': meta['component_id'],
+                'process_key': meta['process_key'],
+            }
+        if row.fin is not None:
+            previous = entry['last_session_end']
+            current = _isoformat_utc(row.fin)
+            if previous is None or (current or '') > previous:
+                entry['last_session_end'] = current
+        units = units_by_session.get(row.id)
+        if units:
+            entry['recorded_units'] += units
+            entry['attributed_sessions'] += 1
+
+    return activity
+
+
+def _isoformat_utc(value):
+    """Timestamp en UTC; SQLite pierde la zona y estas columnas se guardan UTC."""
+    if value is None:
+        return None
+    return (value if value.tzinfo else value.replace(tzinfo=timezone.utc)).isoformat()
+
+
+def _operational_state(entry):
+    """Estado operativo de la persona, derivado sólo de lo registrado."""
+    if entry is None:
+        return 'SIN_REGISTRO'
+    session = entry.get('current_session')
+    if session is not None:
+        return 'EN_EJECUCION' if session['state'] == 'ABIERTA' else 'PAUSADO'
+    if entry.get('active_assignments'):
+        return 'ASIGNADO'
+    if entry.get('session_count'):
+        return 'SIN_SESION_ACTIVA'
+    return 'SIN_REGISTRO'
+
+
 def _build_tracking_summary(ot_id):
     ensure_tracking_storage_schema()
     ensure_production_storage_schema()
@@ -665,6 +808,10 @@ def _build_tracking_summary(ot_id):
     packing_list_ids = [packing_list.id for packing_list in packing_lists]
     components_by_pl = {packing_list_id: [] for packing_list_id in packing_list_ids}
     normalized_personnel = {}
+    personnel_activity = {}
+    execution_available = bool(
+        get_schema_capabilities().supports_v5_production_execution
+    )
     # Position data only exists from revision 20260905_0027 onwards; the rest of
     # the personnel subsection is available at every supported revision.
     positions_available = _personnel_positions_available()
@@ -685,6 +832,9 @@ def _build_tracking_summary(ot_id):
         component_ids = [component.id for component in all_components]
         if component_ids:
             assignments = _tracking_assignments(component_ids)
+            # Resumen operativo por persona a partir de la ejecución ya
+            # registrada; reutiliza estas mismas asignaciones.
+            personnel_activity = _personnel_execution_activity(assignments)
             for assignment in assignments:
                 progress = assignment.avance
                 if ((progress is None) or (progress.proceso is None) or (assignment.personal is None)):
@@ -737,6 +887,10 @@ def _build_tracking_summary(ot_id):
         lots.append({'id': packing_list.id, 'name': packing_list.nombre, 'progress': lot_progress, 'status': lot_status, 'component_count': len(fabrication), 'unit_count': sum((max((component.cantidad or 0), 0) for component in fabrication)), 'completed_count': completed_count, 'in_progress_count': in_progress_count, 'pending_count': pending_count, 'processes': _tracking_process_breakdown(fabrication, active_processes, weights)})
     process_names = {key: name for (key, name, _, _, _) in TRACKING_PROCESSES}
     personnel_list = []
+    component_codes = {
+        component.id: (component.marca or f'Elemento {component.id}')
+        for component in all_components
+    }
     for entry in personnel.values():
         process_labels = [process_names.get(key, 'General') for key in sorted(entry['processes'])]
         element_details = []
@@ -744,7 +898,28 @@ def _build_tracking_summary(ot_id):
             element_processes = [process_names.get(key, 'General') for key in sorted(element['process_keys'])]
             element_details.append({'id': element['id'], 'code': element['code'], 'brand': element['brand'], 'description': element['description'], 'lot': element['lot'], 'processes': ', '.join(element_processes), 'start_date': element['start_date'], 'end_date': element['end_date']})
         key = entry['name'].casefold()
-        personnel_list.append({'id': personnel_ids.get(key), 'name': entry['name'], 'initials': (''.join((part[0] for part in entry['name'].split()[:2] if part)).upper() or 'OP'), 'processes': ', '.join(process_labels), 'component_count': len(element_details), 'lot_count': len(entry['lots']), 'assignment_count': len(element_details), 'principal_position': personnel_positions.get(key), 'elements': element_details})
+        personnel_id = personnel_ids.get(key)
+        activity = personnel_activity.get(personnel_id) if personnel_id else None
+        current_session = dict(activity['current_session']) if activity and activity['current_session'] else None
+        if current_session is not None:
+            # El elemento y el proceso se nombran con los mismos catálogos que
+            # usa el resto del seguimiento; no se inventa ninguna etiqueta.
+            current_session['component_code'] = component_codes.get(current_session.pop('component_id'))
+            current_session['process_name'] = process_names.get(current_session['process_key'], 'General')
+        recorded_units = round(activity['recorded_units'], 2) if activity else 0.0
+        personnel_list.append({'id': personnel_id, 'name': entry['name'], 'initials': (''.join((part[0] for part in entry['name'].split()[:2] if part)).upper() or 'OP'), 'processes': ', '.join(process_labels), 'component_count': len(element_details), 'lot_count': len(entry['lots']), 'assignment_count': len(element_details), 'principal_position': personnel_positions.get(key), 'elements': element_details,
+            # Resumen operativo: rol, estado y sesión tal como están
+            # registrados. `recorded_units` sólo suma lo que los eventos
+            # atribuyen explícitamente a una sesión de esta persona.
+            'roles': sorted(activity['roles']) if activity else [],
+            'operational_state': _operational_state(activity),
+            'active_assignments': activity['active_assignments'] if activity else 0,
+            'session_count': activity['session_count'] if activity else 0,
+            'current_session': current_session,
+            'last_session_end': activity['last_session_end'] if activity else None,
+            'recorded_units': recorded_units,
+            'recorded_units_attributable': bool(activity and activity['attributed_sessions']),
+            'execution_data_available': execution_available})
     personnel_list.sort(key=(lambda entry: entry['name'].casefold()))
     processes = []
     for (key, name, _, _, accent_class) in TRACKING_PROCESSES:

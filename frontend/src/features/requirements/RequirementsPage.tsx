@@ -138,7 +138,7 @@ export function RequirementsPage() {
               <input
                 type="search"
                 value={searchInput}
-                placeholder="Número, OT, solicitante, producto o servicio"
+                placeholder="Número, OT o centro de costo, solicitante, producto o servicio"
                 onChange={(event) => setSearchInput(event.target.value)}
               />
               {searchInput && (
@@ -196,7 +196,7 @@ export function RequirementsPage() {
                   <th scope="col" className="requirements-col-number">N.º</th>
                   <th scope="col" className="col-date">Fecha</th>
                   <th scope="col" className="requirements-col-type">Tipo</th>
-                  <th scope="col" className="requirements-col-ot">OT</th>
+                  <th scope="col" className="requirements-col-ot">OT / CC</th>
                   <th scope="col" className="requirements-col-requester">Solicitante</th>
                   <th scope="col">Resumen</th>
                   <th scope="col" className="col-status">Estado</th>
@@ -217,7 +217,10 @@ export function RequirementsPage() {
                         {TYPE_LABELS[item.tipo]}
                       </span>
                     </td>
-                    <td className="requirements-col-ot">{item.ot_numero ?? '—'}</td>
+                    <td
+                      className="requirements-col-ot"
+                      title={item.centro_costo_area ?? undefined}
+                    >{item.referencia_codigo ?? '—'}</td>
                     <td className="requirements-col-requester" title={item.solicitante_nombre ?? undefined}>
                       {item.solicitante_nombre ?? '—'}
                     </td>
