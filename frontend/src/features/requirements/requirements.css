@@ -218,21 +218,82 @@
   .requirement-items__header { align-items: flex-start; flex-direction: column; gap: 8px; }
 }
 
-/* La tabla de productos tomaba casi toda la altura de la ventana, así que el
-   formulario seguía desplazándose mucho después de sus propios botones. Aquí
-   toma sólo el alto que queda libre bajo la cabecera y los campos, con tope:
-   la página termina en «Guardar requerimiento». */
-.requirement-form-page .data-table-scroll {
-  max-height: clamp(220px, calc(100dvh - 470px), 540px);
+/* ===== ALTO DE LA PÁGINA =====
+   La tabla usaba el alto genérico de `.data-table-scroll`, calculado sobre la
+   ventana. Al sumarse a la cabecera, la franja de datos y los botones, el
+   documento quedaba más alto que la pantalla: se podía seguir bajando mucho
+   después de que el contenido terminara.
+
+   Restar «lo que ocupa lo de arriba» con un número fijo sólo traslada el
+   problema a la siguiente pantalla que no mida eso. Aquí la página ocupa el
+   alto disponible y la tabla toma el que sobra, sin constantes: con pocas
+   filas conserva su altura natural, y con muchas se encoge y desplaza por
+   dentro en lugar de empujar la página. */
+.app-main:has(> .requirements-page),
+.app-main:has(> .requirement-detail-page),
+.app-main:has(> .requirement-form-page) {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  /* El hueco real bajo la barra superior, en tokens y no en un número
+     inventado. Sin este tope nada obliga a la tabla a encogerse: el contenedor
+     crecería con ella y la página volvería a desplazarse de más. */
+  max-height: calc(100dvh - var(--tsm-navbar-height));
+  /* Pantallas muy bajas: antes de recortar contenido, que se pueda alcanzar. */
+  overflow: auto;
 }
 
-@media (max-width: 760px) {
-  .requirement-form-page .data-table-scroll { max-height: clamp(200px, calc(100dvh - 420px), 480px); }
+.requirements-page,
+.requirement-detail-page,
+.requirement-form-page {
+  min-height: 0;
+  flex: 1 1 auto;
 }
 
-/* El detalle sufría el mismo desplazamiento de más que el formulario. */
-.requirement-detail-page .data-table-scroll {
-  max-height: clamp(220px, calc(100dvh - 430px), 560px);
+/* El formulario vive dentro de su propio <form>, que debe transmitir el alto
+   a la tabla. Columna con separación, igual que la rejilla que sustituye. */
+.requirement-form-page > form.page-stack {
+  display: flex;
+  min-height: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+}
+
+/* Sólo la tabla cede espacio. En una columna flexible todos los hijos se
+   encogen por omisión, y eso aplastaba la cabecera y la franja de datos:
+   perdían altura en lugar de conservarla. */
+.requirements-page > *,
+.requirement-detail-page > *,
+.requirement-form-page > form.page-stack > * {
+  flex-shrink: 0;
+}
+
+/* El panel crece hasta su contenido, nunca más allá del hueco disponible:
+   `flex-shrink` es lo que evita que empuje la página. */
+.requirements-page > .workspace-panel,
+.requirement-detail-page > .requirement-detail-list,
+.requirement-form-page .requirement-items {
+  display: flex;
+  min-height: 0;
+  flex: 0 1 auto;
+  flex-direction: column;
+}
+
+/* Dentro del panel, lo mismo: la barra de acciones y el paginador mantienen su
+   altura; la caja de la tabla es la única que cede. */
+.requirements-page > .workspace-panel > *,
+.requirement-detail-page > .requirement-detail-list > *,
+.requirement-form-page .requirement-items > * {
+  flex-shrink: 0;
+}
+
+.requirements-page > .workspace-panel > .data-table-scroll,
+.requirement-detail-page > .requirement-detail-list > .data-table-scroll,
+.requirement-form-page .requirement-items .data-table-scroll {
+  min-height: 132px;
+  max-height: none;
+  flex: 0 1 auto;
+  flex-shrink: 1;
 }
 
 /* Vista maximizada: sólo el requerimiento y su lista, sobre el resto de la
@@ -250,4 +311,12 @@
 .requirement-detail-list.is-maximized .data-table-scroll {
   max-height: none;
   flex: 1 1 auto;
+}
+
+/* Por debajo de 1120px `.workspace-toolbar` se apila en columna. En esa
+   dirección el `flex-basis: 260px` del buscador deja de ser un ancho y pasa a
+   ser un ALTO: el campo se estiraba a 260px y abría un hueco enorme entre los
+   filtros y la tabla. Medido en producción: la barra pasaba de 143px a 369px. */
+@media (max-width: 1120px) {
+  .requirements-toolbar .requirements-search { flex: 0 0 auto; width: 100%; }
 }

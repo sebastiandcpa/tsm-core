@@ -201,6 +201,36 @@ default_upload_mb = 50
 max_content_mb = max(1, int(os.environ.get('MAX_CONTENT_MB', str(default_upload_mb))))
 app.config['MAX_CONTENT_LENGTH'] = max_content_mb * 1024 * 1024
 app.config['MAX_FORM_MEMORY_SIZE'] = max_content_mb * 1024 * 1024
+
+
+def required_body_bytes_for_reports(report_total_bytes):
+    """Cuerpo HTTP que exige el presupuesto de imágenes del reporte.
+
+    Las fotografías editadas y las del equipo viajan como `data:` dentro del
+    JSON, así que los bytes que el reporte autoriza llegan en Base64: un tercio
+    más, más el envoltorio del propio JSON.
+
+    Existe porque los dos límites se fijan en variables distintas y pueden
+    separarse sin que nadie lo note: bajar `MAX_CONTENT_MB` por debajo de esto
+    hace que Werkzeug corte la petición ANTES de que el controlador pueda
+    explicar nada, y el usuario ve un 413 sin motivo sobre un reporte que el
+    servidor sí permite.
+    """
+    return int(report_total_bytes * 4 / 3) + (1024 * 1024)
+
+
+_report_total_bytes = max(
+    1, int(os.environ.get('MAX_REPORT_TOTAL_BYTES', str(32 * 1024 * 1024))),
+)
+_required_body_bytes = required_body_bytes_for_reports(_report_total_bytes)
+if app.config['MAX_CONTENT_LENGTH'] < _required_body_bytes:
+    app.logger.warning(
+        'max_content_below_report_budget max_content_mb=%s report_total_mb=%s '
+        'required_mb=%s',
+        max_content_mb,
+        round(_report_total_bytes / (1024 * 1024), 1),
+        round(_required_body_bytes / (1024 * 1024), 1),
+    )
 app.config['RATELIMIT_STORAGE_URI'] = os.environ.get(
     'RATELIMIT_STORAGE_URI',
     'memory://',
@@ -457,10 +487,40 @@ _REACT_ASSETS = _REACT_DIST / 'assets'
 # real assets 404 even though they exist on disk. `send_from_directory`
 # below re-reads the filesystem on every request, so a rebuild is visible
 # immediately with no restart required for asset serving specifically.
+#: Un año: el máximo que recomienda la especificación de HTTP para contenido
+#: que no va a cambiar nunca.
+IMMUTABLE_ASSET_MAX_AGE = 31536000
+
+#: Nombre con huella de contenido de Vite: `index-BlQVOHW5.js`.
+#:
+#: Sólo esos pueden cachearse para siempre, porque un cambio de contenido
+#: produce un nombre distinto. En la misma carpeta conviven `favicon.ico`,
+#: `favicon.png` y `apple-touch-icon.png`, que NO llevan huella: cachearlos un
+#: año significaría que un cambio de icono no llega nunca a quien ya visitó la
+#: aplicación.
+#: El guion queda FUERA de la clase de caracteres a propósito: con él dentro,
+#: `apple-touch-icon.png` pasaba por huella porque `touch-icon` son diez
+#: caracteres válidos repartidos en dos segmentos. La huella es un único
+#: segmento final de ocho caracteres o más.
+_HASHED_ASSET_PATTERN = re.compile(r'-[A-Za-z0-9_]{8,}\.[A-Za-z0-9]+$')
+
+
+def _is_content_hashed(filename):
+    return bool(_HASHED_ASSET_PATTERN.search(str(filename)))
+
+
 @app.get('/assets/<path:filename>')
 def react_assets(filename):
     from flask import send_from_directory
-    return send_from_directory(str(_REACT_ASSETS), filename)
+    response = send_from_directory(str(_REACT_ASSETS), filename)
+    if _is_content_hashed(filename):
+        # `immutable` le dice al navegador que ni siquiera revalide: sin esto
+        # cada carga gastaba una petición condicional por archivo sólo para
+        # recibir un 304.
+        response.headers['Cache-Control'] = (
+            f'public, max-age={IMMUTABLE_ASSET_MAX_AGE}, immutable'
+        )
+    return response
 
 # Explicit allowlist of React Router client-side routes (see
 # frontend/src/app/router/AppRoutes.tsx). Anything not listed here — most

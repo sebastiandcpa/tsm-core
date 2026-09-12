@@ -298,6 +298,22 @@ describe('Requerimientos · detalle', () => {
     expect(screen.getByRole('columnheader', { name: 'Cantidad' })).toBeTruthy()
   })
 
+  it('el campo de texto libre se llama «Nota», en el formulario y en el detalle', async () => {
+    // El dato sigue siendo `observaciones` en el modelo y en la API; lo que
+    // cambia es cómo lo llama el formato en pantalla y en el Excel.
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json({ data: purchaseDetail })))
+    renderDetail()
+
+    expect(await screen.findByRole('heading', { name: 'Nota' })).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: 'Observaciones' })).toBeNull()
+
+    cleanup()
+    vi.stubGlobal('fetch', formFetch())
+    renderForm()
+    expect(await screen.findByLabelText('Nota')).toBeTruthy()
+    expect(screen.queryByLabelText('Observaciones')).toBeNull()
+  })
+
   it('oculta cantidad y unidad en un servicio', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json({ data: serviceDetail })))
     renderDetail()

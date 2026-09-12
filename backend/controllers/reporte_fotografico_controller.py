@@ -25,6 +25,7 @@ import google.oauth2.service_account
 import googleapiclient.discovery
 import googleapiclient.http
 from models.catalogo_ot import CatalogoOT
+from services.drive_media import DRIVE_NUM_RETRIES
 SCOPES = ['https://www.googleapis.com/auth/drive.readonly', 'https://www.googleapis.com/auth/drive.file']
 reporte_bp = Blueprint('reporte_bp', __name__, template_folder='../templates')
 DRIVE_FOLDER_MIME_TYPE = 'application/vnd.google-apps.folder'
@@ -34,9 +35,22 @@ MAX_REPORT_LOCAL_IMAGES = max(0, int(os.environ.get('MAX_REPORT_LOCAL_IMAGES', '
 MAX_REPORT_IMAGE_BYTES = max((256 * 1024), int(os.environ.get('MAX_REPORT_IMAGE_BYTES', str(((4 * 1024) * 1024)))))
 MAX_REPORT_TOTAL_BYTES = max(MAX_REPORT_IMAGE_BYTES, int(os.environ.get('MAX_REPORT_TOTAL_BYTES', str(((32 * 1024) * 1024)))))
 MAX_REPORT_LOCAL_TOTAL_BYTES = max(MAX_REPORT_IMAGE_BYTES, int(os.environ.get('MAX_REPORT_LOCAL_TOTAL_BYTES', str(((8 * 1024) * 1024)))))
-MAX_REPORT_IMAGE_PIXELS = max(1000000, int(os.environ.get('MAX_REPORT_IMAGE_PIXELS', '16000000')))
+#: Techo de decodificación, no de cámara.
+#:
+#: Pillow mantiene varias copias del bitmap vivo mientras valida, rota y
+#: recorta, así que el coste en memoria de una fotografía es varias veces su
+#: número de píxeles. Medido en este proyecto: una imagen de 12,2 MP lleva el
+#: proceso de 100 MB a ~232 MB, y tres de 24,9 MP a la vez a ~682 MB, dentro de
+#: un contenedor de 1 GiB. 13 MP cubre con holgura lo que produce cualquier
+#: cámara de teléfono en planta (12,2 MP) y acota ese pico.
+MAX_REPORT_IMAGE_PIXELS = max(1000000, int(os.environ.get('MAX_REPORT_IMAGE_PIXELS', '13000000')))
 MAX_REPORT_TEXT_LENGTH = max(100, int(os.environ.get('MAX_REPORT_TEXT_LENGTH', '500')))
-REPORT_WORKERS = min(4, max(1, int(os.environ.get('REPORT_WORKERS', '3'))))
+#: Un solo hilo de imagen por reporte.
+#:
+#: En 0,5 vCPU el paralelismo no compra tiempo —no hay núcleos libres que
+#: ocupar— y en cambio multiplica por N el pico de memoria, porque N bitmaps
+#: conviven. Con 3 hilos, dos reportes simultáneos medían ~759 MB de 1 GiB.
+REPORT_WORKERS = min(4, max(1, int(os.environ.get('REPORT_WORKERS', '1'))))
 REPORT_OUTPUT_MAX_WIDTH = max(320, int(os.environ.get('REPORT_OUTPUT_MAX_WIDTH', '800')))
 REPORT_OUTPUT_JPEG_QUALITY = min(90, max(45, int(os.environ.get('REPORT_OUTPUT_JPEG_QUALITY', '82'))))
 MAX_REPORT_RENDERED_IMAGE_BYTES = max((128 * 1024), int(os.environ.get('MAX_REPORT_RENDERED_IMAGE_BYTES', str(((2 * 1024) * 1024)))))
@@ -51,6 +65,21 @@ PHOTO_COUNT_CACHE_TTL = max(0, int(os.environ.get('PHOTO_COUNT_CACHE_TTL', '300'
 PHOTO_COUNT_CACHE_MAX_ITEMS = max(1, int(os.environ.get('PHOTO_COUNT_CACHE_MAX_ITEMS', '500')))
 _photo_count_cache = {}
 _photo_count_cache_lock = threading.Lock()
+
+#: Vista de Drive de UNA OT: dónde está su carpeta y qué imágenes contiene.
+#:
+#: Abrir el selector costaba entre tres y cuatro viajes secuenciales a Drive
+#: —localizar la carpeta de la OT, listar sus subcarpetas y listar las
+#: imágenes—, y abrirlo dos veces seguidas los pagaba dos veces. La ventana es
+#: corta a propósito: es un acelerador para el uso inmediato, no una copia de
+#: Drive. Cualquier escritura sobre la carpeta de la OT la invalida en el acto,
+#: así que subir una fotografía nunca obliga a esperar el TTL para verla.
+DRIVE_LISTING_CACHE_TTL = max(0, int(os.environ.get('DRIVE_LISTING_CACHE_TTL', '60')))
+DRIVE_LISTING_CACHE_MAX_ITEMS = max(
+    1, int(os.environ.get('DRIVE_LISTING_CACHE_MAX_ITEMS', '200')),
+)
+_drive_listing_cache = {}
+_drive_listing_cache_lock = threading.Lock()
 if (Image is not None):
     Image.MAX_IMAGE_PIXELS = MAX_REPORT_IMAGE_PIXELS
 
@@ -279,7 +308,7 @@ def _list_drive_files(service, query, field_names, order_by=None):
             arguments['orderBy'] = order_by
         if page_token:
             arguments['pageToken'] = page_token
-        response = service.files().list(**arguments).execute()
+        response = service.files().list(**arguments).execute(num_retries=DRIVE_NUM_RETRIES)
         files.extend(response.get('files', []))
         page_token = response.get('nextPageToken')
         if (not page_token):
@@ -325,14 +354,24 @@ def drive_ot_folder_names(ot_code):
     return tuple(dict.fromkeys((name for name in (canonical_name, raw_name) if name)))
 
 def get_ot_drive_folder(service, ot_code):
-    'Localiza una OT dentro de su raíz anual configurada.'
+    """Localiza una OT dentro de su raíz anual configurada.
+
+    Sólo se memoriza un hallazgo: si la carpeta todavía no existe no se cachea
+    el «no está», porque el siguiente paso de varios flujos es precisamente
+    crearla y la respuesta caducada les haría creer que sigue ausente.
+    """
+    cached = _cached_drive_listing('folder', ot_code)
+    if cached is not None:
+        return cached
     parent_folder_id = get_parent_folder_by_ot(ot_code)
     if (not parent_folder_id):
         return (None, None)
     for folder_name in drive_ot_folder_names(ot_code):
         folder_id = get_drive_folder_id(service, folder_name, parent_folder_id)
         if folder_id:
-            return (folder_id, folder_name)
+            found = (folder_id, folder_name)
+            _store_drive_listing('folder', ot_code, found)
+            return found
     return (None, None)
 
 def ensure_drive_folder(service, folder_name, parent_folder_id):
@@ -356,6 +395,9 @@ def ensure_ot_category_folder(service, ot_code, category_folder_name):
     if (not category_name):
         raise ValueError('La categoría de Google Drive no es válida.')
     category_folder_id = ensure_drive_folder(service, category_name, ot_folder_id)
+    # Crear una carpeta cambia lo que el selector debe ofrecer, así que la
+    # vista memorizada de esta OT deja de ser válida aquí mismo.
+    invalidate_drive_listing_cache(ot_code)
     return {'ot_folder_id': ot_folder_id, 'ot_folder_name': ot_folder_name, 'category_folder_id': category_folder_id, 'category_folder_name': category_name}
 
 def upload_drive_file(service, folder_id, filename, mime_type, content):
@@ -383,7 +425,16 @@ def get_images_in_folder(service, folder_id):
         return []
 
 def get_unique_images_for_ot(service, ot_code):
-    'Obtiene imágenes de FOTOGRAFIAS con respaldo para carpetas antiguas.'
+    """Obtiene imágenes de FOTOGRAFIAS con respaldo para carpetas antiguas.
+
+    El resultado se memoriza por OT durante `DRIVE_LISTING_CACHE_TTL`. La lista
+    se copia al guardarla y al devolverla para que quien la reciba no pueda
+    alterar lo que verá el siguiente lector.
+    """
+    cached = _cached_drive_listing('images', ot_code)
+    if cached is not None:
+        (found, images) = cached
+        return (found, list(images))
     (ot_folder_id, _) = get_ot_drive_folder(service, ot_code)
     if (not ot_folder_id):
         return (False, [])
@@ -402,6 +453,7 @@ def get_unique_images_for_ot(service, ot_code):
         if (image_id and (image_id not in seen_ids)):
             seen_ids.add(image_id)
             unique_images.append(image)
+    _store_drive_listing('images', ot_code, (True, list(unique_images)))
     return (True, unique_images)
 
 def tracking_photos_for_ot(ot_id):
@@ -442,17 +494,18 @@ def tracking_photos_for_ot(ot_id):
     ]
 
 
-def images_for_report(service, ot):
-    """Photos offered for an OT's report, preferring stored metadata.
+def images_for_report(service, ot, scan_drive=True):
+    """Fotografías que ofrece el reporte: las de la carpeta de Drive de la OT.
 
-    Published tracking photos are the OT's own photographic record, so when
-    they exist they are the answer and Drive is never searched. Only an OT with
-    nothing published yet falls back to scanning its Drive folder, which is
-    what makes the first publication possible at all.
+    El reporte fotográfico y el seguimiento de la OT son cosas distintas. El
+    seguimiento guarda lo que alguien publicó desde TSM Core; el reporte
+    documenta lo que hay en la carpeta de Drive, que es donde planta sube las
+    fotografías. Responder con lo publicado hacía que las subidas directas a
+    Drive no aparecieran nunca en el selector.
+
+    `scan_drive` se conserva por compatibilidad con quien ya lo pasaba; la
+    carpeta se consulta igualmente.
     """
-    tracked = tracking_photos_for_ot(ot.item)
-    if tracked:
-        return True, tracked
     if service is None:
         return False, []
     return get_unique_images_for_ot(service, str(ot.ot).strip())
@@ -460,7 +513,7 @@ def images_for_report(service, ot):
 
 def download_drive_image(service, image_id, max_bytes=MAX_REPORT_IMAGE_BYTES):
     'Descarga una imagen de Drive con límites de MIME y tamaño.'
-    metadata = service.files().get(fileId=image_id, fields='id,name,mimeType,size,parents', supportsAllDrives=True).execute()
+    metadata = service.files().get(fileId=image_id, fields='id,name,mimeType,size,parents', supportsAllDrives=True).execute(num_retries=DRIVE_NUM_RETRIES)
     mime_type = str((metadata.get('mimeType') or ''))
     declared_size = int((metadata.get('size') or 0))
     if (not mime_type.startswith('image/')):
@@ -472,7 +525,7 @@ def download_drive_image(service, image_id, max_bytes=MAX_REPORT_IMAGE_BYTES):
     downloader = googleapiclient.http.MediaIoBaseDownload(buffer, media_request, chunksize=(512 * 1024))
     done = False
     while (not done):
-        (_, done) = downloader.next_chunk()
+        (_, done) = downloader.next_chunk(num_retries=DRIVE_NUM_RETRIES)
         if (buffer.tell() > max_bytes):
             raise ValueError('La imagen supera el tamaño permitido.')
     return (buffer.getvalue(), mime_type)
@@ -498,6 +551,65 @@ def invalidate_photo_count_cache(ot_id):
     with _photo_count_cache_lock:
         _photo_count_cache.pop(ot_id, None)
 
+
+def _drive_listing_key(kind, ot_code):
+    """Clave por OT, normalizada para que dos OT nunca se mezclen."""
+    return (kind, str(ot_code or '').strip().upper())
+
+
+def _cached_drive_listing(kind, ot_code):
+    if DRIVE_LISTING_CACHE_TTL <= 0:
+        return None
+    key = _drive_listing_key(kind, ot_code)
+    now = time.monotonic()
+    with _drive_listing_cache_lock:
+        entry = _drive_listing_cache.get(key)
+        if entry is None:
+            return None
+        if (now - entry['stored_at']) >= DRIVE_LISTING_CACHE_TTL:
+            _drive_listing_cache.pop(key, None)
+            return None
+        return entry['payload']
+
+
+def _store_drive_listing(kind, ot_code, payload):
+    if DRIVE_LISTING_CACHE_TTL <= 0:
+        return
+    key = _drive_listing_key(kind, ot_code)
+    with _drive_listing_cache_lock:
+        if (key not in _drive_listing_cache
+                and len(_drive_listing_cache) >= DRIVE_LISTING_CACHE_MAX_ITEMS):
+            oldest = min(
+                _drive_listing_cache,
+                key=lambda item: _drive_listing_cache[item]['stored_at'],
+            )
+            _drive_listing_cache.pop(oldest, None)
+        _drive_listing_cache[key] = {
+            'payload': payload, 'stored_at': time.monotonic(),
+        }
+
+
+def invalidate_drive_listing_cache(ot_code=None):
+    """Olvida la vista de Drive de una OT, o de todas si no se indica ninguna.
+
+    Se llama desde cualquier escritura que cambie lo que el selector debe
+    mostrar: subir una fotografía, subir un documento o crear una carpeta de
+    categoría. Es lo que evita que alguien suba una foto y tenga que esperar
+    el TTL para verla.
+    """
+    with _drive_listing_cache_lock:
+        if ot_code is None:
+            _drive_listing_cache.clear()
+            return
+        prefix = str(ot_code or '').strip().upper()
+        for key in [item for item in _drive_listing_cache if item[1] == prefix]:
+            _drive_listing_cache.pop(key, None)
+
+
+def reset_drive_listing_cache():
+    """Vacía la caché completa; lo usan las pruebas."""
+    invalidate_drive_listing_cache()
+
 def get_logo_base64():
     logo_filename = current_app.config.get('ORGANIZATION_LOGO_FILENAME', '')
     if (not logo_filename):
@@ -517,6 +629,19 @@ def get_logo_base64():
 def _thumbnail_url(image):
     thumbnail = str((image.get('thumbnailLink') or ''))
     return thumbnail.replace('=s220', '=s600')
+
+
+def _editable_image_url(image):
+    """La misma fotografía, pedida en grande.
+
+    Recortar sobre la miniatura de 600px y ampliar el trozo es lo que salía
+    pixelado: el recorte parte de aquí, que es lo más grande que Drive sirve
+    sin descargar el original.
+    """
+    thumbnail = str((image.get('thumbnailLink') or ''))
+    if not thumbnail:
+        return str(image.get('imageLink') or '')
+    return re.sub(r'=s\d+', '=s1600', thumbnail) if '=s' in thumbnail else thumbnail
 
 def _parse_selected_images(raw_keys):
     selected = []
@@ -653,15 +778,15 @@ def api_obtener_fotos_drive(ot_id):
     ot = db.session.get(CatalogoOT, ot_id)
     if (ot is None):
         return (jsonify({'success': False, 'error': 'La OT no existe.'}), 404)
-    tracked = tracking_photos_for_ot(ot_id)
-    service = None if tracked else get_drive_service()
-    if (not tracked and service is None):
+    # El selector muestra la carpeta de Drive de la OT, no el seguimiento.
+    service = get_drive_service()
+    if service is None:
         return (jsonify({'success': False, 'error': 'No fue posible conectar con Google Drive.'}), 503)
     try:
         (folder_found, images) = images_for_report(service, ot)
         if (not folder_found):
             return jsonify({'success': True, 'fotos': []})
-        return jsonify({'success': True, 'fotos': [{'id': image['id'], 'nombre': (image.get('name') or 'Fotografía'), 'thumbnail': _thumbnail_url(image)} for image in images]})
+        return jsonify({'success': True, 'fotos': [{'id': image['id'], 'nombre': (image.get('name') or 'Fotografía'), 'thumbnail': _thumbnail_url(image), 'imagen': _editable_image_url(image)} for image in images]})
     except Exception:
         current_app.logger.exception('photo_gallery_load_failed', extra={'ot_id': ot_id, 'ot_code': ot.ot})
         return (jsonify({'success': False, 'error': 'Ocurrió un error al consultar las fotografías.'}), 502)

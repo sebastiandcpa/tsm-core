@@ -27,13 +27,26 @@ export async function getReportsOrders(signal?: AbortSignal) {
 export interface OtPhoto {
   id: string
   nombre: string
+  /** Miniatura para la galería. */
   thumbnail: string | null
+  /**
+   * La misma fotografía en grande. Es la fuente del editor: recortar sobre la
+   * miniatura y ampliar el trozo es lo que salía pixelado.
+   */
+  imagen?: string | null
 }
 
 export interface PhotoReportSelection {
   process_name: string
   image_id: string
   image_label: string
+  /**
+   * Derivado temporal de la fotografía: recorte/rotación de una imagen de
+   * Drive, o una fotografía elegida del equipo (`image_id` con prefijo
+   * `local_`). Viaja sólo dentro de esta petición; el backend la decodifica en
+   * memoria (`_decode_client_image`) y nunca la guarda.
+   */
+  data_uri?: string
 }
 
 export interface PhotoReportResult {
@@ -45,10 +58,27 @@ export interface PhotoReportResult {
 /** Backend limit: controllers/reporte_fotografico_controller.MAX_REPORT_IMAGES */
 export const MAX_REPORT_IMAGES = 20
 
-export async function getOrderPhotos(orderId: number, signal?: AbortSignal): Promise<OtPhoto[]> {
+/** Límites del backend para la cabecera del documento:
+ *  `MAX_REPORT_TEXT_LENGTH` y `_MAX_REPORT_DATE_LENGTH`. */
+export const MAX_STRUCTURE_LENGTH = 500
+export const MAX_DATE_LENGTH = 20
+
+/**
+ * Fotografías que el reporte puede usar.
+ *
+ * Por defecto responde con lo publicado en el seguimiento de la OT, que es
+ * inmediato. `sync` es «Recargar Drive»: pide recorrer la carpeta de la OT
+ * para traer también lo que se subió a Drive sin pasar por TSM Core.
+ */
+export async function getOrderPhotos(
+  orderId: number,
+  signal?: AbortSignal,
+  options: { sync?: boolean } = {},
+): Promise<OtPhoto[]> {
+  const query = options.sync ? '?sync=1' : ''
   let response: Response
   try {
-    response = await fetch(`/reporte/api/fotos/${orderId}`, {
+    response = await fetch(`/reporte/api/fotos/${orderId}${query}`, {
       method: 'GET',
       credentials: 'include',
       headers: { Accept: 'application/json' },

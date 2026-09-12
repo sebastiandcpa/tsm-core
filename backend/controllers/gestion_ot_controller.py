@@ -32,7 +32,12 @@ from services.work_order_service import (
 )
 gestion_ot_bp = Blueprint('gestion_ot_bp', __name__, template_folder='../templates')
 LIMA_TIMEZONE = timezone(timedelta(hours=(- 5)), name='America/Lima')
-MAX_TRACKING_PHOTOS = max(1, int(os.environ.get('MAX_TRACKING_PHOTOS', '12')))
+#: Fotografías publicables en el seguimiento de una OT. Sin límite: una OT
+#: documenta lo que hizo falta documentar, y la galería ya agrupa por día,
+#: que es lo que hace manejable un conjunto grande. `MAX_TRACKING_PHOTOS`
+#: sigue existiendo como freno de operación: un valor mayor que cero vuelve
+#: a imponer un tope.
+MAX_TRACKING_PHOTOS = max(0, int(os.environ.get('MAX_TRACKING_PHOTOS', '0')))
 MAX_TRACKING_PHOTO_UPLOAD_BYTES = max((512 * 1024), int(os.environ.get('MAX_TRACKING_PHOTO_UPLOAD_BYTES', str(((3 * 1024) * 1024)))))
 DRIVE_IMAGE_ID_PATTERN = re.compile('^[A-Za-z0-9_-]{1,150}$')
 ALLOWED_TRACKING_PHOTO_EXTENSIONS = {'.jpg', '.jpeg', '.png', '.webp'}
@@ -62,11 +67,11 @@ def guardar_ot():
         if not current_user.has_permission(required_permission):
             return _validation_error('No tienes permiso para guardar esta OT.', 403)
         if modo == 'create':
-            saved_ot = create_work_order(data)
+            saved_ot = create_work_order(data, actor=current_user)
             msg = 'OT creada exitosamente.'
         else:
             saved_ot = apply_work_order_update(
-                lock_work_order_by_code(data['ot']), data
+                lock_work_order_by_code(data['ot']), data, actor=current_user
             )
             msg = 'OT actualizada exitosamente.'
         db.session.commit()
@@ -249,7 +254,7 @@ def subir_foto_seguimiento(id):
         return _validation_error(str(error), 413)
     except ValueError as error:
         return _validation_error(str(error))
-    from controllers.reporte_fotografico_controller import DRIVE_PHOTOS_FOLDER_NAME, ensure_ot_category_folder, get_drive_service, invalidate_photo_count_cache, upload_drive_file
+    from controllers.reporte_fotografico_controller import DRIVE_PHOTOS_FOLDER_NAME, ensure_ot_category_folder, get_drive_service, invalidate_drive_listing_cache, invalidate_photo_count_cache, upload_drive_file
     service = get_drive_service()
     if (service is None):
         return _validation_error('No fue posible conectar con Google Drive.', 503)
@@ -257,6 +262,9 @@ def subir_foto_seguimiento(id):
         folder = ensure_ot_category_folder(service, str(ot.ot).strip(), DRIVE_PHOTOS_FOLDER_NAME)
         uploaded = upload_drive_file(service, folder['category_folder_id'], filename, mime_type, content)
         invalidate_photo_count_cache(id)
+        # La fotografia recien subida debe verse en el selector de inmediato,
+        # no cuando expire el TTL de la vista memorizada de la OT.
+        invalidate_drive_listing_cache(str(ot.ot).strip())
         try:
             db.session.add(BitacoraOT(ot_id=id, usuario_id=current_user.id, usuario_nombre=getattr(current_user, 'nombre', 'Administrador'), mensaje=f'Subió {filename} a FOTOGRAFIAS en Google Drive.', tipo='audit'))
             db.session.commit()
@@ -324,7 +332,9 @@ def listar_candidatos_fotos(id):
         'label': mode.label,
         'presentation': mode.presentation,
         'expected_folders': list(expected_folder_names(MODE_PHOTOS)),
-        'max_photos': MAX_TRACKING_PHOTOS,
+        # Sin tope no se envía el campo: el selector lo interpreta como
+        # «sin límite» y no dibuja un contador contra un máximo que no existe.
+        **({'max_photos': MAX_TRACKING_PHOTOS} if MAX_TRACKING_PHOTOS else {}),
         **result,
         'files': [
             {**candidate, 'published': (candidate['id'] in published_ids)}
@@ -354,7 +364,7 @@ def guardar_fotos_seguimiento(id):
     if ((not isinstance(payload, dict)) or (not isinstance(payload.get('photos'), list))):
         return _validation_error('La selección de fotografías no es válida.')
     raw_photos = payload['photos']
-    if (len(raw_photos) > MAX_TRACKING_PHOTOS):
+    if (MAX_TRACKING_PHOTOS and (len(raw_photos) > MAX_TRACKING_PHOTOS)):
         return _validation_error(f'Solo puedes publicar hasta {MAX_TRACKING_PHOTOS} fotografías.', 413)
     selected_ids = []
     for item in raw_photos:
@@ -408,7 +418,20 @@ def guardar_fotos_seguimiento(id):
             previous = published.get(image_id)
             image = available_by_id.get(image_id) or {}
             image_name = str((image.get('name') or (previous.nombre if previous else '') or f'Fotografía {(order + 1)}')).strip()
-            photo = photo_model(ot_id=id, drive_file_id=image_id, nombre=image_name[:255], orden=order, actualizado_por_id=current_user.id)
+            # Publicar reemplaza la selección entera: las filas se borran y se
+            # vuelven a crear. Sellarlas todas con quien guarda le atribuiría el
+            # trabajo de los demás —cualquiera que reordenara o añadiera una
+            # foto se quedaba como autor de las once anteriores—, y además
+            # ataba esas cuentas a referencias que impedían darlas de baja.
+            # Una fotografía que ya estaba publicada conserva su autor y su
+            # fecha; sólo lo que entra ahora lleva el usuario actual.
+            autor = getattr(previous, 'actualizado_por_id', None) if previous else None
+            photo = photo_model(
+                ot_id=id, drive_file_id=image_id, nombre=image_name[:255], orden=order,
+                actualizado_por_id=(autor if autor is not None else current_user.id),
+            )
+            if previous is not None and previous.fecha_actualizacion is not None:
+                photo.fecha_actualizacion = previous.fecha_actualizacion
             if photo_model is FotoSeguimientoCaptura:
                 # Read from the same Drive listing the selection was validated
                 # against, so publishing never costs an extra request. An

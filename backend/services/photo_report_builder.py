@@ -307,7 +307,14 @@ def _report_css() -> str:
     """
 
 
-def _render_header(ot: dict, logo_data_uri: str, product_name: str, organization_name: str, generated_at: str) -> str:
+def _render_header(ot: dict, logo_data_uri: str, product_name: str, organization_name: str) -> str:
+    """Cabecera del formato.
+
+    El recuadro de control lleva exactamente tres datos —CÓDIGO, VERSIÓN y
+    FECHA— que son los del formato, no los de la impresión. La fecha en que
+    se generó el documento no forma parte de él: aparecía como una cuarta
+    línea «GENERADO» y se retiró, así que la cabecera ya no la recibe.
+    """
     logo_uri = _esc_data_uri(logo_data_uri)
     brand_alt = _esc(organization_name or product_name)
     if logo_uri:
@@ -440,6 +447,8 @@ def build_photo_report_html(
     ot: dict,
     processes: list,
     logo_data_uri: str = '',
+    # Se sigue aceptando porque el llamador la calcula, pero el formato no
+    # imprime la fecha de generación: su cabecera sólo lleva la del formato.
     generated_at: str = '',
     *,
     organization_name: str = DEFAULT_ORGANIZATION_NAME,
@@ -464,7 +473,7 @@ def build_photo_report_html(
     body_html = (
         _render_print_button()
         + '<div class="hoja-preview"><table class="main-wrapper">'
-        + f'<thead><tr><td>{_render_header(ot, logo_data_uri, product_name, organization_name, generated_at)}</td></tr></thead>'
+        + f'<thead><tr><td>{_render_header(ot, logo_data_uri, product_name, organization_name)}</td></tr></thead>'
         + f'<tbody><tr><td>{process_blocks}</td></tr></tbody>'
         + f'<tfoot><tr><td>{_render_footer(organization_name, organization_website, organization_contact, product_name)}</td></tr></tfoot>'
         + '</table></div>'

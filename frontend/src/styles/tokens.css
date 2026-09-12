@@ -417,6 +417,14 @@ a { color: inherit; }
 button, a { -webkit-tap-highlight-color: transparent; }
 :focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+/* Un `.sr-only` sin ancestro posicionado se ancla al documento: dentro de
+   una tabla con desplazamiento propio, sus etiquetas se quedaban en las
+   coordenadas de la fila SIN recortar y estiraban la página cientos de
+   píxeles de vacío. El contenedor con scroll pasa a ser su bloque
+   contenedor, que es lo que las mantiene dentro. */
+.data-table-scroll,
+.production-matrix-scroll,
+.toolbar-select { position: relative; }
 
 /* Cifras que se comparan en columna: siempre tabulares. */
 [class*="num"], td, th { font-variant-numeric: tabular-nums; }

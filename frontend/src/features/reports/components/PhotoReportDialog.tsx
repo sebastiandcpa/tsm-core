@@ -1,10 +1,21 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import {
+  MAX_DATE_LENGTH,
   MAX_REPORT_IMAGES,
+  MAX_STRUCTURE_LENGTH,
   generatePhotoReport,
   getOrderPhotos,
   type OtPhoto,
 } from '../api'
+import {
+  MAX_LOCAL_PHOTOS,
+  NO_EDIT,
+  type PhotoEdit,
+  isEdited,
+  nextLocalPhotoId,
+  readLocalPhoto,
+} from '../photoEditing'
+import { PhotoEditor, type PhotoEditorTarget } from './PhotoEditor'
 import { Icon } from '../../../shared/ui/Icon'
 import { useTablistKeys } from '../../../shared/ui/useTablistKeys'
 import { ApiErrorNotice, ApiErrorState, EmptyState, LoadingState } from '../../../shared/ui/PageState'
@@ -46,6 +57,25 @@ interface ReportProcess {
   photos: string[]
 }
 
+/**
+ * Fotografía añadida desde el equipo.
+ *
+ * Existe sólo mientras este diálogo está montado: no se sube a Drive, no se
+ * registra como documento de la OT y no llega a la base de datos. Al cerrar el
+ * reporte desaparece con el estado que la contiene.
+ */
+interface LocalPhoto {
+  id: string
+  nombre: string
+  dataUri: string
+}
+
+/** Derivado temporal de una fotografía: la instrucción y su resultado. */
+interface PhotoDerivative {
+  edit: PhotoEdit
+  dataUri: string
+}
+
 function seedProcesses(): ReportProcess[] {
   return PROCESS_SEED.map((name, index) => ({ key: `seed-${index}`, name, photos: [] }))
 }
@@ -72,6 +102,20 @@ export function PhotoReportDialog({
   const tablistKeys = useTablistKeys()
   const [renaming, setRenaming] = useState<string | null>(null)
   const [brokenThumbnails, setBrokenThumbnails] = useState<string[]>([])
+  const [localPhotos, setLocalPhotos] = useState<LocalPhoto[]>([])
+  const [derivatives, setDerivatives] = useState<Record<string, PhotoDerivative>>({})
+  const [editing, setEditing] = useState<string | null>(null)
+  const [reloading, setReloading] = useState(false)
+  // Cabecera del documento. Se envían tal cual al generar: el backend los
+  // usa para la descripción y la fecha impresas, sin tocar la OT.
+  const [structure, setStructure] = useState((order.description || '').slice(0, MAX_STRUCTURE_LENGTH))
+  const [reportDate, setReportDate] = useState('')
+  const [notice, setNotice] = useState<string | null>(null)
+  const fileInput = useRef<HTMLInputElement>(null)
+  // La recarga compara contra lo que hay ahora mismo, no contra lo que había
+  // cuando se creó el callback.
+  const photosRef = useRef<OtPhoto[]>([])
+  photosRef.current = photos
 
   useEffect(() => {
     const controller = new AbortController()
@@ -86,6 +130,52 @@ export function PhotoReportDialog({
       .finally(() => { if (!controller.signal.aborted) setLoading(false) })
     return () => controller.abort()
   }, [order.id])
+
+  /**
+   * Vuelve a preguntar a Drive por las fotografías de esta OT.
+   *
+   * Refresca únicamente la fuente del reporte: las fotografías añadidas desde
+   * el equipo, las ediciones temporales y las selecciones siguen donde
+   * estaban. Una fotografía que ya no existe en Drive se retira también de la
+   * selección, porque el reporte no podría incluirla.
+   */
+  const reloadDrive = useCallback(() => {
+    if (reloading) return
+    setReloading(true)
+    setNotice(null)
+    setFormError(null)
+    getOrderPhotos(order.id, undefined, { sync: true })
+      .then((fresh) => {
+        setError(null)
+        const current = photosRef.current
+        const known = new Set(current.map((photo) => photo.id))
+        const live = new Set(fresh.map((photo) => photo.id))
+        const survivors = current.filter((photo) => live.has(photo.id))
+        const newcomers = fresh.filter((photo) => !known.has(photo.id))
+        const added = newcomers.length
+        const removed = current.length - survivors.length
+
+        if (added > 0 || removed > 0) {
+          // Las nuevas se muestran primero: son el motivo de haber recargado.
+          setPhotos([...newcomers, ...survivors])
+        }
+        if (removed > 0) {
+          setProcesses((state) => state.map((process) => ({
+            ...process,
+            photos: process.photos.filter((id) => live.has(id) || id.startsWith('local_')),
+          })))
+        }
+        setNotice(added > 0
+          ? `${added} ${added === 1 ? 'fotografía nueva' : 'fotografías nuevas'} desde Drive.`
+          : 'La galería ya está al día con Drive.')
+      })
+      .catch((reason: unknown) => {
+        setFormError(reason instanceof Error
+          ? reason
+          : new Error('No se pudo consultar Google Drive.'))
+      })
+      .finally(() => setReloading(false))
+  }, [order.id, reloading])
 
   useEffect(() => () => { if (reportUrl) URL.revokeObjectURL(reportUrl) }, [reportUrl])
 
@@ -136,6 +226,94 @@ export function PhotoReportDialog({
   const selectedCount = ownerByPhoto.size
   const atLimit = selectedCount >= MAX_REPORT_IMAGES
   const active = processes.find((process) => process.key === activeKey) || processes[0]
+
+  // Las fotografías del equipo se muestran junto a las de Drive y se comportan
+  // igual; lo único que cambia es de dónde salen sus píxeles.
+  const gallery = useMemo<OtPhoto[]>(() => [
+    ...localPhotos.map((photo) => ({
+      id: photo.id, nombre: photo.nombre, thumbnail: photo.dataUri, imagen: photo.dataUri,
+    })),
+    ...photos,
+  ], [localPhotos, photos])
+
+  /** Fuente para editar: la fotografía en grande, no la miniatura. */
+  function sourceOf(photoId: string): string | null {
+    const local = localPhotos.find((photo) => photo.id === photoId)
+    if (local) return local.dataUri
+    const photo = photos.find((item) => item.id === photoId)
+    return photo?.imagen || photo?.thumbnail || null
+  }
+
+  /** Lo que se ve en la galería: el derivado si lo hay, si no el original. */
+  function displayOf(photo: OtPhoto): string | null {
+    return derivatives[photo.id]?.dataUri || photo.thumbnail
+  }
+
+  async function addLocalPhotos(files: FileList | null) {
+    if (!files || files.length === 0) return
+    setFormError(null)
+    setNotice(null)
+    const room = MAX_LOCAL_PHOTOS - localPhotos.length
+    if (room <= 0) {
+      setFormError(new Error(`Sólo se permiten ${MAX_LOCAL_PHOTOS} fotografías del equipo por reporte.`))
+      return
+    }
+
+    const accepted: LocalPhoto[] = []
+    const rejected: string[] = []
+    for (const file of Array.from(files).slice(0, room)) {
+      try {
+        const draft = await readLocalPhoto(file)
+        accepted.push({ id: nextLocalPhotoId(), nombre: file.name.slice(0, 100), dataUri: draft.dataUri })
+      } catch (reason) {
+        rejected.push(reason instanceof Error ? reason.message : `«${file.name}» no se pudo usar.`)
+      }
+    }
+
+    if (accepted.length > 0) {
+      setLocalPhotos((current) => [...accepted, ...current])
+      // Quedan dentro del proceso que está abierto, que es el que el usuario
+      // está documentando. Se pueden deseleccionar como cualquier otra.
+      setProcesses((current) => current.map((process) => {
+        if (process.key !== active.key) return process
+        const room2 = MAX_REPORT_IMAGES - (selectedCount + accepted.length)
+        const take = room2 >= 0 ? accepted : accepted.slice(0, Math.max(0, MAX_REPORT_IMAGES - selectedCount))
+        return { ...process, photos: [...process.photos, ...take.map((photo) => photo.id)] }
+      }))
+      setNotice(`${accepted.length} ${accepted.length === 1 ? 'fotografía añadida' : 'fotografías añadidas'} a ${active.name}.`)
+    }
+    if (files.length > room) {
+      rejected.push(`Sólo caben ${MAX_LOCAL_PHOTOS} fotografías del equipo por reporte.`)
+    }
+    if (rejected.length > 0) setFormError(new Error(rejected.join(' ')))
+  }
+
+  function applyEdit(photoId: string, edit: PhotoEdit, dataUri: string) {
+    setDerivatives((current) => {
+      const next = { ...current }
+      // Sin cambios no hay derivado: la fotografía vuelve a ser la original.
+      if (!isEdited(edit) || !dataUri) delete next[photoId]
+      else next[photoId] = { edit, dataUri }
+      return next
+    })
+    setEditing(null)
+  }
+
+  const editorTarget = useMemo<PhotoEditorTarget | null>(() => {
+    if (!editing) return null
+    const source = sourceOf(editing)
+    if (!source) return null
+    const photo = gallery.find((item) => item.id === editing)
+    return {
+      id: editing,
+      name: photo?.nombre || editing,
+      source,
+      remote: !editing.startsWith('local_'),
+    }
+    // `gallery` cubre a `photos` y `localPhotos`; `derivatives` no participa
+    // porque el editor siempre parte del original.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editing, gallery])
 
   function toggle(photoId: string) {
     const owner = ownerByPhoto.get(photoId)
@@ -193,16 +371,23 @@ export function PhotoReportDialog({
       setReportUrl(null)
     }
     const selected_images = processes.flatMap((process) => process.photos.map((photoId) => {
-      const photo = photos.find((item) => item.id === photoId)
+      const photo = gallery.find((item) => item.id === photoId)
+      const local = localPhotos.find((item) => item.id === photoId)
+      // El derivado manda sobre el original; una foto del equipo sin editar
+      // viaja tal cual se preparó al añadirla.
+      const dataUri = derivatives[photoId]?.dataUri || local?.dataUri
       return {
         process_name: process.name,
         image_id: photoId,
         image_label: (photo?.nombre || `Fotografía ${photoId}`).slice(0, 100),
+        ...(dataUri ? { data_uri: dataUri } : {}),
       }
     }))
     generatePhotoReport(order.id, {
       selected_images,
-      structure_custom: (order.description || '').slice(0, 500),
+      structure_custom: structure.trim().slice(0, MAX_STRUCTURE_LENGTH),
+      // Vacío significa «la fecha que ya tiene la OT»: no se inventa ninguna.
+      ...(reportDate.trim() ? { date_custom: reportDate.trim().slice(0, MAX_DATE_LENGTH) } : {}),
     })
       .then((result) => {
         const blob = new Blob([result.html_report], { type: 'text/html;charset=utf-8' })
@@ -224,7 +409,10 @@ export function PhotoReportDialog({
     const position = mine ? active.photos.indexOf(photo.id) + 1 : 0
     const takenElsewhere = Boolean(owner) && !mine
     const thumbnailFailed = brokenThumbnails.includes(photo.id)
-    return <li key={photo.id}>
+    const source = displayOf(photo)
+    const isLocal = photo.id.startsWith('local_')
+    const edited = Boolean(derivatives[photo.id])
+    return <li key={photo.id} className="report-photo-cell">
       <button
         type="button"
         className={`report-photo ${mine ? 'is-selected' : ''} ${takenElsewhere ? 'is-taken' : ''}`}
@@ -233,9 +421,9 @@ export function PhotoReportDialog({
         disabled={takenElsewhere || (!owner && atLimit)}
         title={takenElsewhere ? `${photo.nombre} · ya asignada a ${owner?.name}` : photo.nombre}
       >
-        {photo.thumbnail && !thumbnailFailed
+        {source && !thumbnailFailed
           ? <img
-              src={photo.thumbnail}
+              src={source}
               alt={photo.nombre}
               loading="lazy"
               decoding="async"
@@ -250,6 +438,20 @@ export function PhotoReportDialog({
         {mine && <span className="report-photo__badge" aria-hidden="true">{position}</span>}
         {takenElsewhere && <span className="report-photo__owner">{owner?.name}</span>}
       </button>
+      {(isLocal || edited) && (
+        <span className="report-photo__tag">
+          {isLocal ? (edited ? 'Del equipo · editada' : 'Del equipo') : 'Editada'}
+        </span>
+      )}
+      {/* Editar no altera la selección ni el proceso abierto: sólo abre el
+          editor sobre esta fotografía. */}
+      <button
+        type="button"
+        className="icon-button report-photo__edit"
+        onClick={() => setEditing(photo.id)}
+        aria-label={`Editar ${photo.nombre}`}
+        title={`Editar ${photo.nombre}`}
+      ><Icon name="edit" /></button>
     </li>
   }
 
@@ -277,6 +479,37 @@ export function PhotoReportDialog({
           <span className="toolbar-chip" role="status" aria-live="polite">
             {selectedCount} / {MAX_REPORT_IMAGES}
           </span>
+          <button
+            type="button"
+            className="toolbar-tab"
+            onClick={reloadDrive}
+            disabled={reloading}
+          >
+            <Icon name="refresh" /> {reloading ? 'Recargando…' : 'Recargar Drive'}
+          </button>
+          <button
+            type="button"
+            className="toolbar-tab"
+            onClick={() => fileInput.current?.click()}
+            disabled={localPhotos.length >= MAX_LOCAL_PHOTOS}
+            title={localPhotos.length >= MAX_LOCAL_PHOTOS
+              ? `Máximo ${MAX_LOCAL_PHOTOS} fotografías del equipo`
+              : undefined}
+          >
+            <Icon name="expand" /> Agregar foto
+          </button>
+          <input
+            ref={fileInput}
+            type="file"
+            className="sr-only"
+            accept="image/jpeg,image/png,image/webp"
+            multiple
+            aria-label="Agregar fotografía del equipo"
+            onChange={(event) => {
+              void addLocalPhotos(event.target.files)
+              event.target.value = ''
+            }}
+          />
           {selectedCount > 0 && (
             <button type="button" className="toolbar-tab" onClick={clearSelection}>Limpiar</button>
           )}
@@ -325,7 +558,32 @@ export function PhotoReportDialog({
       </div>
 
       <div className="workspace-modal__body report-body">
+        {/* Cabecera del documento. La OT no se modifica: esto es lo que se
+            imprime en este reporte. */}
+        <div className="report-meta">
+          <label className="field">
+            <span>Estructura</span>
+            <input
+              type="text"
+              value={structure}
+              maxLength={MAX_STRUCTURE_LENGTH}
+              placeholder="Descripción impresa en el reporte"
+              onChange={(event) => setStructure(event.target.value)}
+            />
+          </label>
+          <label className="field">
+            <span>Fecha de inicio</span>
+            <input
+              type="text"
+              value={reportDate}
+              maxLength={MAX_DATE_LENGTH}
+              placeholder="La de la OT"
+              onChange={(event) => setReportDate(event.target.value)}
+            />
+          </label>
+        </div>
         {formError && <ApiErrorNotice error={formError} />}
+        {notice && <p className="report-notice" role="status">{notice}</p>}
         {reportUrl && (
           <p className="photo-report-ready">
             <Icon name="reports" /> Reporte generado.{' '}
@@ -334,16 +592,26 @@ export function PhotoReportDialog({
         )}
         {loading && <LoadingState label="Consultando fotografías de la OT" />}
         {!loading && error && <ApiErrorState error={error} />}
-        {!loading && !error && photos.length === 0 && (
+        {!loading && !error && gallery.length === 0 && (
           <EmptyState
             title="Sin fotografías disponibles"
             message="Esta OT no tiene fotografías publicadas en su seguimiento."
           />
         )}
-        {!loading && !error && photos.length > 0 && (
-          <ul className="report-photo-grid">{photos.map(photoCard)}</ul>
+        {!loading && !error && gallery.length > 0 && (
+          <ul className="report-photo-grid">{gallery.map(photoCard)}</ul>
         )}
       </div>
+
+      {editorTarget && (
+        <PhotoEditor
+          key={editorTarget.id}
+          photo={editorTarget}
+          edit={derivatives[editorTarget.id]?.edit || NO_EDIT}
+          onCancel={() => setEditing(null)}
+          onApply={(edit, dataUri) => applyEdit(editorTarget.id, edit, dataUri)}
+        />
+      )}
 
       <footer className="workspace-modal__footer">
         <button type="button" className="button button--secondary" onClick={onClose} disabled={generating}>Cerrar</button>

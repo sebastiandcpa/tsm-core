@@ -356,11 +356,15 @@ export function DrivePicker({
       </div>
 
       <footer className="workspace-modal__footer">
-        {mode === 'photos' && maxPhotos !== undefined && (
+        {/* Sin tope el backend no envía `max_photos`: se sigue diciendo cuántas
+            van, pero sin un máximo que ya no existe. */}
+        {mode === 'photos' && (
           <span className={`toolbar-chip ${atLimit ? 'is-warning' : ''}`} role="status" aria-live="polite">
-            {atLimit
-              ? `Máximo alcanzado: ${selected.length} / ${maxPhotos}`
-              : `${selected.length} / ${maxPhotos} seleccionadas`}
+            {maxPhotos === undefined
+              ? `${selected.length} ${selected.length === 1 ? 'seleccionada' : 'seleccionadas'}`
+              : atLimit
+                ? `Máximo alcanzado: ${selected.length} / ${maxPhotos}`
+                : `${selected.length} / ${maxPhotos} seleccionadas`}
           </span>
         )}
         <button type="button" className="button button--secondary" onClick={onCancel} disabled={busy}>Cancelar</button>

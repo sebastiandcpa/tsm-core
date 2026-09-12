@@ -223,6 +223,40 @@ describe('DrivePicker states', () => {
   })
 })
 
+describe('DrivePicker sin tope de fotografías', () => {
+  it('deja seleccionar todas y cuenta sin máximo', async () => {
+    // El backend deja de enviar `max_photos` cuando no hay tope: una OT
+    // documenta lo que hizo falta, y la galería ya agrupa por día.
+    const { max_photos: _sinTope, ...sinLimite } = photoListing
+    stubDrive(sinLimite)
+    const actor = userEvent.setup()
+    renderPicker()
+
+    await screen.findByRole('button', { name: /izaje\.jpg/ })
+    await actor.click(screen.getByRole('button', { name: /izaje\.jpg/ }))
+    await actor.click(screen.getByRole('button', { name: /sin-fecha\.jpg/ }))
+    await actor.click(screen.getByRole('button', { name: /armado\.jpg/ }))
+
+    // Las tres entran: con el tope de 2 la tercera se quedaba fuera.
+    expect(screen.getByText('3 seleccionadas')).toBeTruthy()
+    expect(screen.queryByText(/Máximo alcanzado/)).toBeNull()
+    expect(screen.queryByText(/\/ \d+ seleccionadas/)).toBeNull()
+  })
+
+  it('sigue respetando el tope cuando el backend lo impone', async () => {
+    stubDrive(photoListing)
+    const actor = userEvent.setup()
+    renderPicker()
+
+    await screen.findByRole('button', { name: /izaje\.jpg/ })
+    await actor.click(screen.getByRole('button', { name: /izaje\.jpg/ }))
+    await actor.click(screen.getByRole('button', { name: /sin-fecha\.jpg/ }))
+    await actor.click(screen.getByRole('button', { name: /armado\.jpg/ }))
+
+    expect(screen.getByText('Máximo alcanzado: 2 / 2')).toBeTruthy()
+  })
+})
+
 describe('DrivePicker photo gallery', () => {
   it('replaces a thumbnail Drive cannot serve without losing the photograph', async () => {
     stubDrive(photoListing)

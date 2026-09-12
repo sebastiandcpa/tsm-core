@@ -485,21 +485,25 @@
   border-bottom: 1px solid var(--tsm-line-inner);
   background: var(--tsm-surface-soft);
 }
-.report-process { display: inline-flex; height: 30px; flex: 0 0 auto; align-items: center; border: 1px solid var(--tsm-border-strong); border-radius: 999px; background: var(--tsm-surface); transition: border-color 120ms ease, background-color 120ms ease; }
-.report-process > button { display: inline-flex; height: 100%; align-items: center; gap: 6px; padding: 0 12px; border: 0; border-radius: 999px; background: none; color: var(--tsm-fg-default); cursor: pointer; font: inherit; font-size: 11.5px; font-weight: 600; letter-spacing: .01em; white-space: nowrap; }
+.report-process { display: inline-flex; height: 30px; flex: 0 0 auto; align-items: center; border: 1px solid var(--tsm-border-strong); border-radius: 6px; background: var(--tsm-surface); transition: border-color 120ms ease, background-color 120ms ease; }
+.report-process > button { display: inline-flex; height: 100%; align-items: center; gap: 6px; padding: 0 12px; border: 0; border-radius: 6px; background: none; color: var(--tsm-fg-default); cursor: pointer; font: inherit; font-size: 11.5px; font-weight: 600; letter-spacing: .01em; white-space: nowrap; }
 .report-process.is-active { border-color: var(--tsm-fg-brand); background: var(--tsm-fg-brand); }
 .report-process.is-active > button { color: var(--tsm-surface); }
-.report-process em { min-width: 18px; padding: 1px 6px; border-radius: 999px; background: var(--tsm-bg-surface-sunken); color: var(--tsm-fg-subtle); font-size: 10.5px; font-style: normal; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
+/* El contador y el boton de quitar iban en pildora y circulo, y con el chip
+   ya rectangular (6px, el mismo radio que `.report-process__input`) eran lo
+   unico redondo que quedaba. Van al radio de control del sistema para que el
+   proceso se lea como un contenedor de texto y no como una etiqueta. */
+.report-process em { min-width: 18px; padding: 1px 6px; border-radius: var(--tsm-radius-control); background: var(--tsm-bg-surface-sunken); color: var(--tsm-fg-subtle); font-size: 10.5px; font-style: normal; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
 .report-process.is-active em { background: rgba(255, 255, 255, .22); color: var(--tsm-surface); }
-.report-process__remove { display: grid; width: 22px; height: 22px; place-items: center; margin-right: 4px; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; opacity: .5; }
+.report-process__remove { display: grid; width: 22px; height: 22px; place-items: center; margin-right: 4px; border: 0; border-radius: var(--tsm-radius-control); background: none; color: inherit; cursor: pointer; opacity: .5; }
 .report-process__remove:hover { opacity: 1; }
 .report-process__remove svg { width: 11px; height: 11px; }
 .report-process.is-active .report-process__remove { color: var(--tsm-surface); }
-.report-process__add { display: grid; width: 30px; height: 30px; flex: 0 0 auto; place-items: center; border: 1px dashed var(--tsm-border-strong); border-radius: 50%; background: var(--tsm-surface); color: var(--tsm-fg-subtle); cursor: pointer; }
+.report-process__add { display: grid; width: 30px; height: 30px; flex: 0 0 auto; place-items: center; border: 1px dashed var(--tsm-border-strong); border-radius: 6px; background: var(--tsm-surface); color: var(--tsm-fg-subtle); cursor: pointer; }
 .report-process__add:hover { border-color: var(--tsm-border-selected); background: var(--tsm-bg-selected); color: var(--tsm-fg-brand); }
 .report-process__add:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .report-process__add svg { width: 13px; height: 13px; }
-.report-process__input { height: 30px; flex: 0 0 auto; width: 160px; padding: 0 11px; border: 1px solid var(--tsm-fg-brand); border-radius: 999px; background: var(--tsm-bg-surface); color: var(--tsm-fg-default); font: inherit; font-size: 11.5px; font-weight: 600; }
+.report-process__input { height: 30px; flex: 0 0 auto; width: 160px; padding: 0 11px; border: 1px solid var(--tsm-fg-brand); border-radius: 6px; background: var(--tsm-bg-surface); color: var(--tsm-fg-default); font: inherit; font-size: 11.5px; font-weight: 600; }
 .report-body { padding: 14px; gap: 12px; }
 /* 132px daba siete columnas de miniatura ilegible. A 190px caen cinco en el
    dialogo y se distingue que hay en cada foto, que es el unico motivo por
@@ -516,6 +520,44 @@
 .report-photo.is-taken { cursor: not-allowed; filter: grayscale(1); opacity: .38; }
 .report-photo__badge { position: absolute; top: 6px; right: 6px; display: grid; width: 26px; height: 26px; place-items: center; border: 2px solid var(--tsm-bg-surface); border-radius: 50%; background: var(--tsm-brand-solid); color: var(--tsm-fg-inverse); font-size: 11.5px; font-weight: 700; font-variant-numeric: tabular-nums; box-shadow: var(--tsm-shadow-panel); }
 .report-photo__owner { position: absolute; right: 5px; bottom: 5px; left: 5px; overflow: hidden; padding: 3px 6px; border-radius: 4px; background: rgba(8, 12, 24, .78); color: #fff; font-size: 10.5px; font-weight: 600; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Cada tarjeta lleva su propia acción de edición, fuera del botón de
+   selección: un botón dentro de otro no es HTML válido, y editar no debe
+   cambiar la selección. */
+.report-photo-cell { position: relative; }
+.report-photo__edit { position: absolute; top: 6px; left: 6px; width: 26px; height: 26px; border: 1px solid var(--tsm-border); border-radius: 6px; background: rgba(255, 255, 255, .92); color: var(--tsm-fg-default); opacity: 0; transition: opacity 120ms ease, border-color 120ms ease; }
+.report-photo-cell:hover .report-photo__edit,
+.report-photo__edit:focus-visible { opacity: 1; }
+.report-photo__edit:hover { border-color: var(--tsm-border-selected); color: var(--tsm-fg-brand); }
+.report-photo__edit svg { width: 13px; height: 13px; }
+/* Origen y estado de la fotografía: de Drive, del equipo, o ya editada para
+   este reporte. */
+.report-photo__tag { position: absolute; bottom: 6px; left: 6px; padding: 2px 7px; border-radius: 999px; background: rgba(8, 12, 24, .78); color: #fff; font-size: 9.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; pointer-events: none; }
+.report-notice { margin: 0; padding: 7px 10px; border: 1px solid var(--tsm-border); border-radius: var(--tsm-radius-control); background: var(--tsm-bg-surface-subtle); color: var(--tsm-fg-subtle); font-size: 11px; font-weight: 600; }
+/* Cabecera editable del documento: lo que se imprime en ESTE reporte, no la
+   OT. Dos campos en una fila, del tamaño del resto del sistema. */
+.report-meta { display: flex; gap: 12px; flex-wrap: wrap; }
+.report-meta .field { min-width: 0; flex: 1 1 260px; }
+.report-meta .field:last-child { flex: 0 1 180px; }
+
+
+/* ===== EDITOR DE FOTOGRAFÍA (recorte y giro, sólo para este reporte) ===== */
+.photo-editor { z-index: 1300; }
+.photo-editor__dialog { width: min(860px, 96vw); max-height: min(92vh, 860px); }
+.photo-editor__body { display: flex; flex-direction: column; gap: 10px; padding: 14px; }
+.photo-editor__frame { position: relative; display: grid; place-items: center; overflow: hidden; min-height: 240px; max-height: min(58vh, 520px); border: 1px solid var(--tsm-border); border-radius: 8px; background: var(--tsm-bg-surface-sunken); cursor: crosshair; touch-action: none; }
+.photo-editor__frame img { display: block; max-width: 100%; max-height: min(58vh, 520px); user-select: none; transition: transform 140ms ease; }
+/* La imagen girada un cuarto de vuelta se sale de su caja si no se reserva
+   alto para su lado mayor. */
+.photo-editor__frame.is-turned img { max-width: min(58vh, 520px); }
+.photo-editor__crop { position: absolute; border: 2px solid var(--tsm-brand-solid); box-shadow: 0 0 0 9999px rgba(8, 12, 24, .45); pointer-events: none; }
+.photo-editor__hint { margin: 0; color: var(--tsm-fg-subtle); font-size: 11px; font-weight: 600; }
+.photo-editor__error { margin: 0; padding: 7px 10px; border: 1px solid var(--color-danger-border); border-radius: var(--tsm-radius-control); background: var(--color-danger-soft); color: var(--tsm-danger-fg); font-size: 11px; font-weight: 700; }
+.photo-editor__actions { flex-wrap: wrap; gap: 8px; }
+.photo-editor__actions .button svg { width: 13px; height: 13px; }
+/* Girar izquierda reutiliza el icono de recarga, reflejado. */
+.photo-editor__actions .button:first-child svg { transform: scaleX(-1); }
+.photo-editor__spacer { flex: 1 1 auto; }
 @media (max-width: 720px) {
   .photo-lightbox { padding: 0; }
   .photo-lightbox__dialog { width: 100vw; min-width: 0; max-width: none; height: 100dvh; max-height: none; border: 0; border-radius: 0; }
@@ -527,6 +569,12 @@
   .document-preview__dialog { width: 100vw; height: 100dvh; border-radius: 0; }
   .document-preview__stage--unsupported { padding: 18px; }
   .report-photo-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 9px; }
+  .photo-editor__dialog { width: 100vw; max-height: 100dvh; height: 100dvh; border-radius: 0; }
+  .photo-editor__frame { max-height: 46vh; }
+  .photo-editor__frame img { max-height: 46vh; }
+  .photo-editor__actions .button { flex: 1 1 auto; justify-content: center; }
+  /* En teléfono la acción de editar no depende del puntero. */
+  .report-photo__edit { opacity: 1; }
   .report-process-strip { padding: 8px 10px; }
 }
 

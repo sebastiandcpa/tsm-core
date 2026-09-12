@@ -376,6 +376,119 @@ def test_export_supports_more_than_ten_details(app, login, ids):
     assert sheet['H23'].border.bottom.style is not None
 
 
+def _table_columns(sheet):
+    """Columnas de la tabla, leídas de su fila de títulos (fila 8)."""
+    return [cell.column_letter for cell in sheet[8] if cell.value is not None]
+
+
+def _row_borders(sheet, row, columns):
+    return {
+        column: tuple(
+            getattr(sheet[f'{column}{row}'].border, side).style
+            for side in ('left', 'right', 'top', 'bottom')
+        )
+        for column in columns
+    }
+
+
+def test_added_rows_keep_the_borders_across_the_whole_table(app, login, ids):
+    """El formato de las filas nuevas abarca toda la tabla, no sólo lo escrito.
+
+    La tabla es más ancha que los datos que TSM Core rellena: COD, las columnas
+    logísticas y STATUS existen en el formato. Clonar sólo las columnas escritas
+    dejaba el resto sin bordes a partir del ítem 11 y la tabla salía partida.
+    """
+    client = login('admin')
+    for count in (11, 15, 20):
+        detalles = [
+            {'nombre': f'Item {index}', 'cantidad': '1', 'unidad': 'und'}
+            for index in range(1, count + 1)
+        ]
+        created = create(client, purchase_payload(
+            numero=f'REQ-{count}', ot=ids['ot'], detalles=detalles,
+        )).get_json()['data']
+
+        sheet = _export(app, created['id'])[0].active
+        columns = _table_columns(sheet)
+        model = _row_borders(sheet, 18, columns)
+        for row in range(19, 9 + count):
+            assert _row_borders(sheet, row, columns) == model, (count, row)
+        # Y siguen siendo bordes reales, no la ausencia de ellos.
+        assert all(all(side is not None for side in sides) for sides in model.values())
+
+
+def test_service_added_rows_keep_the_borders_across_the_whole_table(app, login, ids):
+    client = login('admin')
+    detalles = [{'nombre': f'Servicio {index}', 'descripcion': 'alcance'}
+                for index in range(1, 21)]
+    created = create(client, service_payload(
+        numero='REQ-SRV-20', ot=ids['ot'], detalles=detalles,
+    )).get_json()['data']
+
+    sheet = _export(app, created['id'])[0].active
+    columns = _table_columns(sheet)
+    model = _row_borders(sheet, 18, columns)
+    for row in range(19, 29):
+        assert _row_borders(sheet, row, columns) == model, row
+
+
+def test_ten_items_leave_the_template_table_untouched(app, login, ids):
+    """Con 10 ítems no se inserta ninguna fila: el archivo sale como siempre."""
+    client = login('admin')
+    detalles = [{'nombre': f'Item {index}', 'cantidad': '1', 'unidad': 'und'}
+                for index in range(1, 11)]
+    created = create(client, purchase_payload(
+        numero='REQ-10', ot=ids['ot'], detalles=detalles,
+    )).get_json()['data']
+
+    sheet = _export(app, created['id'])[0].active
+    assert sheet['B18'].value == 10
+    # La fila 19 sigue siendo la de debajo de la tabla, sin datos.
+    assert sheet['B19'].value is None
+
+
+def test_the_note_is_printed_below_the_table(app, login, ids):
+    """La nota va tres filas por debajo de donde termina la tabla."""
+    client = login('admin')
+    detalles = [{'nombre': f'Item {index}', 'cantidad': '1', 'unidad': 'und'}
+                for index in range(1, 14)]
+    created = create(client, {
+        **purchase_payload(numero='REQ-NOTA', ot=ids['ot'], detalles=detalles),
+        'observaciones': 'Entregar en almacén central.',
+    }).get_json()['data']
+
+    sheet = _export(app, created['id'])[0].active
+    # 13 ítems: la tabla termina en la fila 21 y la nota cae en la 24.
+    assert sheet['B24'].value == 'NOTA: Entregar en almacén central.'
+    assert 'OBSERVACIONES' not in (
+        ' '.join(str(cell.value) for row in sheet.iter_rows() for cell in row if cell.value)
+    ).upper()
+
+
+def test_the_note_label_is_printed_even_when_empty(app, login, ids):
+    """Es un campo del formato: en el papel existe aunque nadie lo rellene."""
+    client = login('admin')
+    created = create(client, {
+        **purchase_payload(numero='REQ-SIN-NOTA', ot=ids['ot']),
+        'observaciones': '',
+    }).get_json()['data']
+
+    sheet = _export(app, created['id'])[0].active
+    # Con pocos ítems la tabla ocupa sus 10 filas (9..18): la nota va en la 21.
+    assert sheet['B21'].value == 'NOTA:'
+
+
+def test_the_service_note_follows_its_own_table(app, login, ids):
+    client = login('admin')
+    created = create(client, {
+        **service_payload(numero='REQ-SRV-NOTA', ot=ids['ot']),
+        'observaciones': 'Coordinar con planta.',
+    }).get_json()['data']
+
+    sheet = _export(app, created['id'])[0].active
+    assert sheet['B21'].value == 'NOTA: Coordinar con planta.'
+
+
 def test_export_does_not_modify_the_repository_template(app, login, ids):
     before = PURCHASE_TEMPLATE.read_bytes()
     client = login('admin')

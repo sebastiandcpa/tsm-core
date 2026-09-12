@@ -84,22 +84,36 @@ def _login(client, user_id):
         session['_fresh'] = True
 
 
-def test_gallery_uses_stored_drive_ids_without_searching_drive(
+def test_the_gallery_lists_the_drive_folder_not_the_tracking(
     app, client, ids, reporter, published_photos, monkeypatch,
 ):
-    _forbid_drive(monkeypatch)
+    """El reporte documenta la carpeta de Drive, no el seguimiento de la OT.
+
+    Son dos cosas distintas: el seguimiento guarda lo que alguien publicó desde
+    TSM Core, y en la carpeta hay además lo que planta sube directamente. El
+    selector tiene que mostrar lo que hay en Drive.
+    """
+    monkeypatch.setattr(report_controller, 'get_drive_service', lambda: object())
+    monkeypatch.setattr(
+        report_controller, 'get_unique_images_for_ot',
+        lambda *_args: (True, [
+            {'id': 'drive-photo-1', 'name': 'avance-01.jpg',
+             'thumbnailLink': 'https://drive/1=s220'},
+            {'id': 'subida-a-mano', 'name': 'planta.jpg',
+             'thumbnailLink': 'https://drive/9=s220'},
+        ]),
+    )
     _login(client, reporter)
 
     response = client.get(f'/reporte/api/fotos/{ids["ot"]}')
 
     assert response.status_code == 200
     photos = response.get_json()['fotos']
-    assert [photo['id'] for photo in photos] == ['drive-photo-1', 'drive-photo-2']
-    assert [photo['nombre'] for photo in photos] == ['avance-01.jpg', 'avance-02.jpg']
-    # The thumbnail resolves through the stored id, not a Drive folder listing,
-    # and points at the preview route: opening the selector must not pull the
-    # original bytes of every published photograph.
-    assert photos[0]['thumbnail'].endswith('/miniatura')
+    # La subida directa a Drive aparece aunque no esté publicada.
+    assert [photo['id'] for photo in photos] == ['drive-photo-1', 'subida-a-mano']
+    # La miniatura para la galería y la imagen grande para el editor.
+    assert photos[0]['thumbnail'].endswith('=s600')
+    assert photos[0]['imagen'].endswith('=s1600')
 
 
 def test_photo_count_uses_stored_metadata_without_searching_drive(
@@ -119,14 +133,22 @@ def test_photo_count_uses_stored_metadata_without_searching_drive(
 def test_report_only_accepts_photos_belonging_to_that_ot(
     app, client, ids, reporter, published_photos, monkeypatch,
 ):
-    """A Drive id that is not this OT's photo is refused, from DB metadata."""
+    """A Drive id that is neither published nor in the OT's folder is refused.
+
+    La carpeta se recorre una sola vez, y sólo porque el id no estaba entre las
+    fotografías publicadas: un reporte normal sigue resolviéndose contra la
+    base de datos. Que la carpeta tampoco lo contenga es lo que confirma que la
+    imagen no es de esta OT.
+    """
+    scans = []
     monkeypatch.setattr(report_controller, 'get_drive_service', lambda: object())
-    monkeypatch.setattr(
-        report_controller, 'get_unique_images_for_ot',
-        lambda *_args: (_ for _ in ()).throw(
-            AssertionError('No debe buscar carpetas cuando la OT ya tiene fotos.')
-        ),
-    )
+
+    def scan(_service, ot_code):
+        scans.append(ot_code)
+        return True, [{'id': 'drive-photo-1', 'name': 'avance-01.jpg',
+                       'thumbnailLink': 'https://drive/1=s220'}]
+
+    monkeypatch.setattr(report_controller, 'get_unique_images_for_ot', scan)
     _login(client, reporter)
 
     response = client.post(
@@ -140,6 +162,45 @@ def test_report_only_accepts_photos_belonging_to_that_ot(
 
     assert response.status_code == 409
     assert response.get_json()['error']['code'] == 'IMAGE_NOT_OWNED'
+    assert len(scans) == 1
+
+
+def test_a_photo_only_in_the_drive_folder_can_be_reported(
+    app, client, ids, reporter, published_photos, monkeypatch,
+):
+    """Lo que el selector ofreció tras recargar, el reporte debe aceptarlo."""
+    monkeypatch.setattr(report_controller, 'get_drive_service', lambda: object())
+    monkeypatch.setattr(
+        report_controller, 'get_unique_images_for_ot',
+        lambda *_args: (True, [{'id': 'drive-photo-nueva', 'name': 'subida.jpg',
+                                'mimeType': 'image/jpeg', 'size': '2048',
+                                'thumbnailLink': 'https://drive/9=s220'}]),
+    )
+    descargas = []
+
+    def fake_download(_service, image_id, **_kwargs):
+        descargas.append(image_id)
+        import io as _io
+
+        from PIL import Image
+        buffer = _io.BytesIO()
+        Image.new('RGB', (64, 48), (90, 110, 130)).save(buffer, format='JPEG')
+        return buffer.getvalue(), 'image/jpeg'
+
+    monkeypatch.setattr(report_controller, 'download_drive_image', fake_download)
+    _login(client, reporter)
+
+    response = client.post(
+        f'/api/v1/production/orders/{ids["ot"]}/photo-report',
+        json={'selected_images': [{
+            'process_name': 'ARMADO',
+            'image_id': 'drive-photo-nueva',
+            'image_label': 'subida.jpg',
+        }]},
+    )
+
+    assert response.status_code == 200, response.get_data(as_text=True)
+    assert descargas == ['drive-photo-nueva']
 
 
 def test_an_ot_without_published_photos_still_falls_back_to_drive(

@@ -14,11 +14,13 @@ from werkzeug.utils import secure_filename
 from controllers.reporte_fotografico_controller import (
     ensure_ot_category_folder,
     get_drive_service,
+    invalidate_drive_listing_cache,
     upload_drive_file,
 )
 from db_config import db
 from models.catalogo_ot import CatalogoOT
 from models.documento_seguimiento import DocumentoSeguimiento
+from services.drive_media import DRIVE_NUM_RETRIES
 from models.produccion import BitacoraOT
 from services.drive_picker import (
     DOCUMENT_CATEGORY_MODES,
@@ -343,6 +345,10 @@ def subir_documento(ot_id, category):
             mime_type,
             content,
         )
+        # Un documento con formato de imagen entra en el listado cuando la OT
+        # no tiene carpeta FOTOGRAFIAS y se recorren sus subcarpetas, asi que
+        # esta subida tambien invalida la vista memorizada.
+        invalidate_drive_listing_cache(str(ot.ot).strip())
 
         try:
             db.session.add(BitacoraOT(
@@ -656,7 +662,7 @@ def _load_drive_file(document, *, allow_preview_image=False):
         fileId=document.drive_file_id,
         supportsAllDrives=True,
         fields='id, name, mimeType, size, parents, trashed',
-    ).execute()
+    ).execute(num_retries=DRIVE_NUM_RETRIES)
 
     if metadata.get('trashed'):
         raise FileNotFoundError('El archivo fue eliminado de Drive.')
@@ -700,7 +706,7 @@ def _load_drive_file(document, *, allow_preview_image=False):
     downloader = googleapiclient.http.MediaIoBaseDownload(buffer, media_request)
     done = False
     while not done:
-        _, done = downloader.next_chunk()
+        _, done = downloader.next_chunk(num_retries=DRIVE_NUM_RETRIES)
         if buffer.tell() > MAX_DOCUMENT_BYTES:
             raise ValueError('El archivo supera el tamaño permitido.')
     buffer.seek(0)

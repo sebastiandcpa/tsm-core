@@ -106,7 +106,7 @@ def drive(monkeypatch):
         def __init__(self, payload):
             self.payload = payload
 
-        def execute(self):
+        def execute(self, **_options):
             return self.payload
 
     class FakeService:
@@ -348,6 +348,24 @@ def _login_as(client, user_id):
         session['_fresh'] = True
 
 
+def _folder_with(monkeypatch, *file_ids):
+    """La carpeta de Drive de la OT, que es de donde sale el reporte.
+
+    El selector y el reporte ya no preguntan al seguimiento: documentan lo que
+    hay en la carpeta, así que las pruebas tienen que decir qué hay en ella.
+    """
+    from controllers import reporte_fotografico_controller as report_controller
+
+    monkeypatch.setattr(
+        report_controller, 'get_unique_images_for_ot',
+        lambda *_args: (True, [
+            {'id': file_id, 'name': f'{file_id}.jpg',
+             'thumbnailLink': f'https://lh3.example/{file_id}=s220'}
+            for file_id in file_ids
+        ]),
+    )
+
+
 def test_a_published_photograph_can_finally_be_put_in_a_report(
     app, client, ids, reporter, published, drive, monkeypatch,
 ):
@@ -358,6 +376,7 @@ def test_a_published_photograph_can_finally_be_put_in_a_report(
         api_v1_controller, 'build_photo_report_html',
         lambda *_args, **_kwargs: '<html><body>reporte</body></html>',
     )
+    _folder_with(monkeypatch, 'drive-photo-1', 'drive-photo-2')
     _login_as(client, reporter)
 
     response = client.post(
@@ -386,13 +405,15 @@ def test_the_report_still_refuses_a_file_that_is_not_an_image(
         def get(self, **kwargs):
             return self
 
-        def execute(self):
+        def execute(self, **_options):
             return {
                 'id': 'drive-photo-1', 'name': 'notas.pdf',
                 'mimeType': 'application/pdf', 'size': '2048',
             }
 
     monkeypatch.setattr(report_controller, 'get_drive_service', lambda: NotAnImage())
+    # El archivo está en la carpeta de la OT; lo que lo descalifica es su tipo.
+    _folder_with(monkeypatch, 'drive-photo-1')
     _login_as(client, reporter)
 
     response = client.post(

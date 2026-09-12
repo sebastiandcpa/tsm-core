@@ -57,6 +57,12 @@ TEMPLATE_ROWS = 10
 #: Celda del «Nº» bajo el título, verificada en ambos archivos.
 NUMBER_CELL = 'E4'
 
+#: La nota se imprime en la tercera fila por debajo de la tabla, con la
+#: etiqueta del formato. Antes se llamaba «observaciones» en la interfaz;
+#: el dato es el mismo, sólo cambió cómo se llama en el papel y en pantalla.
+NOTE_ROW_GAP = 3
+NOTE_LABEL = 'NOTA:'
+
 #: Mapping de columnas por tipo. Las columnas logísticas existen en el formato
 #: pero todavía no forman parte del alcance del módulo, así que se dejan como
 #: las define la plantilla: no se inventa información para rellenarlas.
@@ -212,6 +218,26 @@ class RequirementExportService:
         if source_height is not None:
             sheet.row_dimensions[target_row].height = source_height
 
+    @staticmethod
+    def _table_columns(sheet):
+        """Columnas que ocupa la tabla, leídas de su propia fila de títulos.
+
+        La tabla es más ancha que los datos que TSM Core escribe: COD, las
+        columnas logísticas y STATUS existen en el formato aunque el módulo no
+        las rellene. Clonar sólo las columnas escritas dejaba esas otras sin
+        bordes a partir del ítem 11, y la tabla se veía partida por la mitad.
+        """
+        used = [
+            cell.column for cell in sheet[HEADER_ROW]
+            if cell.value is not None or cell.border.left.style
+        ]
+        if not used:
+            return []
+        return [
+            get_column_letter(index)
+            for index in range(min(used), max(used) + 1)
+        ]
+
     @classmethod
     def _ensure_rows(cls, sheet, needed, columns):
         """Amplía la tabla más allá de las 10 filas preformateadas.
@@ -289,8 +315,7 @@ class RequirementExportService:
         sheet[NUMBER_CELL] = requerimiento.numero
 
         detalles = list(requerimiento.detalles)
-        all_columns = sorted(set(columns.values()))
-        cls._ensure_rows(sheet, len(detalles), all_columns)
+        cls._ensure_rows(sheet, len(detalles), cls._table_columns(sheet))
 
         # «OT / CC»: se imprime el código imputado, sea OT o centro de costo.
         # El área del centro de costo NO se añade aquí: la celda es estrecha
@@ -319,8 +344,42 @@ class RequirementExportService:
             else:
                 sheet[f"{columns['descripcion']}{row}"] = detalle.descripcion or ''
 
-        # Observaciones: la inspección de ambas plantillas confirmó que las
-        # filas por debajo de la tabla están vacías y SIN formato, es decir que
-        # no existe una zona destinada a observaciones. La implementación
-        # anterior escribía en B21, encima del formato. Aquí no se escriben:
-        # quedan registradas en TSM Core hasta que el formato defina un lugar.
+        cls._write_note(sheet, requerimiento, len(detalles))
+
+    @classmethod
+    def _write_note(cls, sheet, requerimiento, item_count):
+        """Escribe la nota del requerimiento debajo de la tabla.
+
+        Va en la primera columna de la tabla, tres filas por debajo de donde
+        ésta termina —que es la última fila preformateada o el último ítem, lo
+        que quede más abajo—, separada de ella para que no parezca una línea
+        más. Se escribe siempre la etiqueta: en el papel es un campo del
+        formato, esté o no relleno.
+        """
+        columns = cls._table_columns(sheet)
+        if not columns:
+            return
+        last_table_row = FIRST_DATA_ROW + max(item_count, TEMPLATE_ROWS) - 1
+        row = last_table_row + NOTE_ROW_GAP
+        texto = (requerimiento.observaciones or '').strip()
+        sheet[f'{columns[0]}{row}'] = f'{NOTE_LABEL} {texto}'.rstrip()
+        cls._include_row_in_print_area(sheet, row)
+
+    @staticmethod
+    def _include_row_in_print_area(sheet, row):
+        """Amplía el área de impresión si la fila indicada queda fuera."""
+        area = sheet.print_area
+        if not area:
+            return
+        reference = area[0] if isinstance(area, (list, tuple)) else area
+        if '!' in reference:
+            _, reference = reference.split('!', 1)
+        try:
+            start, end = reference.replace('$', '').split(':')
+            end_column = ''.join(ch for ch in end if ch.isalpha())
+            end_row = int(''.join(ch for ch in end if ch.isdigit()))
+        except (ValueError, IndexError):
+            return
+        if end_row >= row:
+            return
+        sheet.print_area = f'{start}:{end_column}{row}'

@@ -1,6 +1,11 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { getWarehouseOrders, type WarehouseOrder } from './api'
+import {
+  getWarehouseOrders,
+  type WarehouseCatalogSummary,
+  type WarehouseListMeta,
+  type WarehouseOrder,
+} from './api'
 import { ApiClientError } from '../../shared/api/client'
 import { Icon } from '../../shared/ui/Icon'
 import { useTablistKeys, tabStop } from '../../shared/ui/useTablistKeys'
@@ -23,11 +28,20 @@ function progressTone(value: number) {
  * both are shown side by side and never merged into one number.
  * Per-OT detail lives in the OT workspace's Abastecimiento tab.
  */
+const PAGE_SIZE = 25
+
 export function WarehousePage() {
   const [orders, setOrders] = useState<WarehouseOrder[]>([])
+  const [meta, setMeta] = useState<WarehouseListMeta | null>(null)
+  // Totales y contadores del catálogo COMPLETO: los calcula el servidor, no
+  // esta página. Reducirlos aquí daría las cifras de la página visible.
+  const [summary, setSummary] = useState<WarehouseCatalogSummary | null>(null)
+  const [facets, setFacets] = useState<Record<string, number>>({})
+  const [searchInput, setSearchInput] = useState('')
   const [search, setSearch] = useState('')
   const tablistKeys = useTablistKeys()
   const [state, setState] = useState('')
+  const [page, setPage] = useState(1)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
@@ -36,8 +50,15 @@ export function WarehousePage() {
     const controller = new AbortController()
     setLoading(true)
     setError(null)
-    getWarehouseOrders(controller.signal)
-      .then((response) => setOrders(response.data))
+    getWarehouseOrders(
+      { page, pageSize: PAGE_SIZE, search, state }, controller.signal,
+    )
+      .then((response) => {
+        setOrders(response.data)
+        setMeta(response.meta)
+        setSummary(response.summary)
+        setFacets(response.facets.states)
+      })
       .catch((reason: unknown) => {
         if (reason instanceof DOMException && reason.name === 'AbortError') return
         setError(reason instanceof ApiClientError
@@ -46,27 +67,31 @@ export function WarehousePage() {
       })
       .finally(() => { if (!controller.signal.aborted) setLoading(false) })
     return () => controller.abort()
-  }, [reloadKey])
+  }, [page, search, state, reloadKey])
 
-  // Catalog totals are plain sums of the per-OT counters the API returns.
-  const totals = useMemo(() => orders.reduce((acc, order) => ({
-    requirements: acc.requirements + (order.requirements || 0),
-    pending: acc.pending + (order.pending || 0),
-    in_progress: acc.in_progress + (order.in_progress || 0),
-    available: acc.available + (order.available || 0),
-    not_purchased: acc.not_purchased + (order.not_purchased || 0),
-  }), { requirements: 0, pending: 0, in_progress: 0, available: 0, not_purchased: 0 }), [orders])
+  // Cambiar de filtro o de búsqueda vuelve a la primera página: la página 7 de
+  // un filtro rara vez existe en el siguiente.
+  function applySearch(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setPage(1)
+    setSearch(searchInput.trim())
+  }
 
-  const visible = useMemo(() => {
-    const needle = search.trim().toLowerCase()
-    return orders.filter((order) => {
-      if (state && order.warehouse_state !== state) return false
-      if (!needle) return true
-      return order.ot.toLowerCase().includes(needle)
-        || (order.cliente || '').toLowerCase().includes(needle)
-        || (order.description || '').toLowerCase().includes(needle)
-    })
-  }, [orders, search, state])
+  function selectState(value: string) {
+    setPage(1)
+    setState(value)
+  }
+
+  // Los totales del catálogo los suma el servidor sobre todas las OT. Hasta
+  // que llega la primera respuesta se muestran en cero, no se inventan.
+  const totals = summary
+    ?? { requirements: 0, pending: 0, in_progress: 0, available: 0, not_purchased: 0 }
+
+  // La búsqueda y el filtro de estado los aplica el servidor, así que lo que
+  // llega ya es lo que se muestra.
+  const visible = orders
+  const catalogTotal = meta?.catalog_total ?? 0
+  const isFiltered = Boolean(search || state)
 
   return (
     <div className="page">
@@ -115,9 +140,9 @@ export function WarehousePage() {
               tabIndex={tabStop(!state)}
               aria-selected={!state}
               className={`toolbar-tab ${!state ? 'is-active' : ''}`}
-              onClick={() => setState('')}
+              onClick={() => selectState('')}
             >
-              Todas <b>{orders.length}</b>
+              Todas <b>{catalogTotal}</b>
             </button>
             {ORDER_STATES.map((value) => (
               <button
@@ -127,38 +152,40 @@ export function WarehousePage() {
                 tabIndex={tabStop(state === value)}
                 aria-selected={state === value}
                 className={`toolbar-tab ${state === value ? 'is-active' : ''}`}
-                onClick={() => setState(value)}
+                onClick={() => selectState(value)}
               >
-                {value} <b>{orders.filter((order) => order.warehouse_state === value).length}</b>
+                {value} <b>{facets[value] ?? 0}</b>
               </button>
             ))}
           </div>
 
-          <label className="toolbar-search">
-            <Icon name="search" />
-            <input
-              type="text"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Buscar OT, cliente o descripción"
-              maxLength={100}
-              aria-label="Buscar órdenes en almacén"
-            />
-          </label>
+          <form className="toolbar-group" onSubmit={applySearch} role="search">
+            <label className="toolbar-search">
+              <Icon name="search" />
+              <input
+                type="search"
+                value={searchInput}
+                onChange={(event) => setSearchInput(event.target.value)}
+                placeholder="Buscar OT, cliente o descripción"
+                maxLength={100}
+                aria-label="Buscar órdenes en almacén"
+              />
+            </label>
+          </form>
         </div>
 
         {loading && <div className="table-placeholder"><SkeletonTable rows={10} /></div>}
 
         {!loading && error && <ErrorState message={error} retry={() => setReloadKey((key) => key + 1)} />}
 
-        {!loading && !error && orders.length === 0 && (
+        {!loading && !error && visible.length === 0 && !isFiltered && (
           <EmptyState
             title="Sin requerimientos de almacén"
             message="Ninguna orden tiene líneas de abastecimiento registradas."
           />
         )}
 
-        {!loading && !error && orders.length > 0 && visible.length === 0 && (
+        {!loading && !error && visible.length === 0 && isFiltered && (
           <EmptyState
             title="Sin OTs para este filtro"
             message="Cambia el estado de almacén o el término de búsqueda."
@@ -215,6 +242,26 @@ export function WarehousePage() {
               </tbody>
             </table>
           </div>
+        )}
+
+        {!loading && !error && meta && meta.total_pages > 1 && (
+          <nav className="workspace-pagination" aria-label="Paginación de almacén">
+            <span>Página <strong>{meta.page}</strong> de <strong>{meta.total_pages}</strong> · {meta.total} OT</span>
+            <div>
+              <button
+                type="button"
+                className="button button--secondary"
+                disabled={page <= 1}
+                onClick={() => setPage((value) => value - 1)}
+              ><Icon name="chevron" style={{ transform: 'rotate(180deg)' }} />Anterior</button>
+              <button
+                type="button"
+                className="button button--secondary"
+                disabled={page >= meta.total_pages}
+                onClick={() => setPage((value) => value + 1)}
+              >Siguiente<Icon name="chevron" /></button>
+            </div>
+          </nav>
         )}
       </section>
     </div>

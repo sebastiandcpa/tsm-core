@@ -359,7 +359,9 @@ export function RequirementFormPage({ mode }: RequirementFormPageProps) {
             </div>
 
             <div className="field requirement-observations">
-              <label htmlFor={`${fieldId}-observaciones`}>Observaciones</label>
+              {/* El dato sigue llamándose `observaciones` en el modelo y en la API;
+                  en pantalla y en el papel el formato lo llama «Nota». */}
+              <label htmlFor={`${fieldId}-observaciones`}>Nota</label>
               <textarea
                 id={`${fieldId}-observaciones`}
                 value={draft.observaciones}

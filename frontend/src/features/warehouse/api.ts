@@ -31,8 +31,44 @@ export interface WarehouseOrder {
   warehouse_state: string
 }
 
+export interface WarehouseListMeta {
+  page: number
+  page_size: number
+  /** Filas que cumplen el filtro activo (no el catálogo entero). */
+  total: number
+  total_pages: number
+  /** OT del catálogo completo, con filtro o sin él. */
+  catalog_total: number
+}
+
+/**
+ * Sumas del catálogo COMPLETO, no de la página.
+ *
+ * Antes las reducía el cliente sobre la lista entera; ahora que la lista viene
+ * paginada, sumarlas en el cliente daría el total de la página y las tarjetas
+ * cambiarían de cifra al pasar de página.
+ */
+export interface WarehouseCatalogSummary {
+  requirements: number
+  pending: number
+  in_progress: number
+  available: number
+  not_purchased: number
+}
+
 export interface WarehouseOrdersResponse {
   data: WarehouseOrder[]
+  meta: WarehouseListMeta
+  summary: WarehouseCatalogSummary
+  /** Cuántas OT hay en cada estado, en todo el catálogo: el contador de las pestañas. */
+  facets: { states: Record<string, number> }
+}
+
+export interface WarehouseOrdersQuery {
+  page?: number
+  pageSize?: number
+  search?: string
+  state?: string
 }
 
 export interface SupplyItem {
@@ -76,8 +112,20 @@ export interface WarehouseSuppliesResponse {
   }
 }
 
-export async function getWarehouseOrders(signal?: AbortSignal) {
-  return getJson<WarehouseOrdersResponse>('/api/v1/warehouse/orders', signal)
+export async function getWarehouseOrders(
+  query: WarehouseOrdersQuery = {},
+  signal?: AbortSignal,
+) {
+  const params = new URLSearchParams()
+  if (query.page) params.set('page', String(query.page))
+  if (query.pageSize) params.set('page_size', String(query.pageSize))
+  if (query.search) params.set('search', query.search)
+  if (query.state) params.set('state', query.state)
+  const suffix = params.toString()
+  return getJson<WarehouseOrdersResponse>(
+    `/api/v1/warehouse/orders${suffix ? `?${suffix}` : ''}`,
+    signal,
+  )
 }
 
 export async function getWarehouseSupplies(otId: number, signal?: AbortSignal) {

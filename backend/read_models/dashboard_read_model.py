@@ -628,8 +628,13 @@ def _current_aggregates(orders):
     }
 
 
-def _current_dashboard(period, *, schema):
-    """Current-state supervision, intentionally independent of date filters."""
+def _current_dashboard(period, *, schema, physical_progress):
+    """Current-state supervision, intentionally independent of date filters.
+
+    ``physical_progress`` arrives already computed: it is the one map
+    ``build_dashboard`` builds for the whole non-archived catalog, and this
+    function used to rebuild it for the same set of OTs.
+    """
     base_statement = (
         select(CatalogoOT)
         .where(CatalogoOT.archivado.is_(False))
@@ -704,7 +709,7 @@ def _current_dashboard(period, *, schema):
         documents_available=schema.supports_tracking_documents_v2,
     )
     period_labor = _tareo_by_order(period) if schema.supports_v6_production_labor else {}
-    progress_by_order = _physical_progress(order_ids)
+    progress_by_order = physical_progress
 
     orders = []
     for order in work_orders:
@@ -890,8 +895,30 @@ def _related_kg(order_ids):
     }
 
 
+def _active_order_ids():
+    """Every OT the Dashboard can talk about: the non-archived catalog.
+
+    It is the superset of both consumers of the physical-progress map. The
+    period selection adds fabrication-date filters and a row cap on top of
+    this same ``archivado = false`` predicate, so an OT in the period is
+    always in this list.
+    """
+    return [
+        row[0] for row in db.session.execute(
+            select(CatalogoOT.item).where(CatalogoOT.archivado.is_(False))
+        )
+    ]
+
+
 def _physical_progress(order_ids):
-    """Reuse the MES physical-progress calculation; no competing formula."""
+    """Reuse the MES physical-progress calculation; no competing formula.
+
+    Each OT's percentage is derived from its own components alone, so the
+    result for one OT does not depend on which others travel in the same
+    batch. That is what makes it correct to compute the whole catalog once and
+    read the period's slice out of it, instead of hydrating the components
+    twice per request (see ``build_dashboard``).
+    """
     from services.production_progress import production_progress_summary_from_components
 
     if not order_ids:
@@ -902,6 +929,16 @@ def _physical_progress(order_ids):
         .where(
             PackingList.ot_id.in_(order_ids),
             PackingList.archivado.is_(False),
+        )
+        # `component_production_progress` lee `avances_proceso` de cada
+        # componente, y sin esto la relación se cargaba perezosamente: una
+        # sentencia por componente. Con el conjunto real (694 componentes) eso
+        # eran 694 viajes a la base para calcular un porcentaje. Es la misma
+        # estrategia que ya usan Órdenes y el Workspace de OT; `proceso` va
+        # explícito para no depender del lazy='joined' del mapper.
+        .options(
+            selectinload(ComponenteOT.avances_proceso)
+            .joinedload(AvanceElementoProceso.proceso)
         )
     ).all()
     grouped = {}
@@ -1021,6 +1058,19 @@ def build_dashboard(period, *, include_confidential=False, today=None):
     order_rows = _overlapping_orders(period) if tareo_ready else []
     order_ids = [row.item for row in order_rows]
 
+    # El avance físico se calculaba dos veces por petición: una aquí, para las
+    # OT del periodo, y otra dentro de `_current_dashboard`, para todo el
+    # catálogo. Eran los mismos componentes y las mismas filas de avance
+    # hidratados dos veces. Se calcula una sola vez sobre el conjunto mayor
+    # —el catálogo no archivado— y cada consumidor lee su parte: el periodo es
+    # siempre un subconjunto suyo, y el porcentaje de una OT no depende de con
+    # quién se calcule.
+    physical_progress = (
+        _physical_progress(_active_order_ids())
+        if schema.supports_v5_foundations
+        else {}
+    )
+
     if tareo_ready:
         per_order = _tareo_by_order(period)
         total_hours, total_workers = _period_totals(period)
@@ -1028,7 +1078,7 @@ def build_dashboard(period, *, include_confidential=False, today=None):
         by_order = _man_hours_by_order(period)
         by_order_process = _man_hours_by_order_process(period)
         kg_by_order = _related_kg(order_ids)
-        progress_by_order = _physical_progress(order_ids)
+        progress_by_order = physical_progress
     else:
         per_order, kg_by_order, progress_by_order = {}, {}, {}
         total_hours, total_workers = Decimal('0'), 0
@@ -1118,7 +1168,9 @@ def build_dashboard(period, *, include_confidential=False, today=None):
                 ),
             })
 
-    current = _current_dashboard(period, schema=schema)
+    current = _current_dashboard(
+        period, schema=schema, physical_progress=physical_progress,
+    )
     payload = {
         'period': period.as_dict(),
         'kpis': {

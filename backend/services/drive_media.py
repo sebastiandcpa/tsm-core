@@ -37,6 +37,18 @@ THUMBNAIL_HTTP_TIMEOUT_SECONDS = max(
     3, int(os.environ.get('DRIVE_THUMBNAIL_HTTP_TIMEOUT_SECONDS', '15')),
 )
 
+#: Reintentos de una llamada de LECTURA a Drive.
+#:
+#: ``google-api-python-client`` los aplica sólo a lo que de verdad es
+#: transitorio —429 y 5xx— con espera exponencial y jitter; un 404 o un permiso
+#: denegado no se reintentan nunca. Cero deja el comportamiento anterior.
+#:
+#: Deliberadamente NO se usa en `files().create()`: un alta que el servidor
+#: llegó a confirmar pero cuya respuesta se perdió se repetiría, y el resultado
+#: sería una carpeta o una fotografía duplicada en Drive. Ahí es preferible un
+#: error que el operador repite a mano.
+DRIVE_NUM_RETRIES = max(0, min(5, int(os.environ.get('DRIVE_NUM_RETRIES', '3'))))
+
 _cache = {}
 _cache_lock = threading.Lock()
 
@@ -141,7 +153,7 @@ def describe_files(service, file_ids):
                 fileId=file_id,
                 fields='id, name, mimeType, size, parents, trashed, thumbnailLink',
                 supportsAllDrives=True,
-            ).execute()
+            ).execute(num_retries=DRIVE_NUM_RETRIES)
         except Exception:
             # An unreadable file is simply not described; the caller decides
             # whether that is fatal for what it is doing.
@@ -163,7 +175,7 @@ def fetch_thumbnail(service, file_id, size, *, session_factory=None):
         fileId=file_id,
         fields='id, name, mimeType, size, trashed, thumbnailLink',
         supportsAllDrives=True,
-    ).execute()
+    ).execute(num_retries=DRIVE_NUM_RETRIES)
     if metadata.get('trashed'):
         raise FileNotFoundError('El archivo fue eliminado de Drive.')
     if not str(metadata.get('mimeType') or '').startswith('image/'):

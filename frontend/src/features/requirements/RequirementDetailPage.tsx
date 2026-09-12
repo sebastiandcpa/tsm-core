@@ -188,8 +188,8 @@ export function RequirementDetailPage() {
       </section>
 
       {requirement.observaciones && (
-        <section className="surface requirement-observations-card" aria-label="Observaciones">
-          <div className="panel-header"><h2>Observaciones</h2></div>
+        <section className="surface requirement-observations-card" aria-label="Nota">
+          <div className="panel-header"><h2>Nota</h2></div>
           <div className="panel-body"><p>{requirement.observaciones}</p></div>
         </section>
       )}

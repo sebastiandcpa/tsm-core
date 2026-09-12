@@ -40,10 +40,19 @@ def _as_float(value):
     except (TypeError, ValueError):
         return 0.0
 
-def _normalized_state(value):
-    'Normalize catalog states before using them in operational metrics.'
+def _normalized_text(value):
+    """Minúsculas sin acentos y sin espacios redundantes.
+
+    Es la misma normalización que ya aplica el buscador de Seguimiento
+    (`read_models.production_read_model._normalized`), extraída aquí para que
+    el buscador de almacén no traiga una tercera variante propia.
+    """
     text = ' '.join(str((value or '')).strip().split()).casefold()
     return ''.join((character for character in unicodedata.normalize('NFKD', text) if (not unicodedata.combining(character))))
+
+def _normalized_state(value):
+    'Normalize catalog states before using them in operational metrics.'
+    return _normalized_text(value)
 
 def _is_finished_state(value):
     return (_normalized_state(value) in {'terminado', 'terminada', 'completado', 'completada', 'finalizado', 'finalizada'})
@@ -240,6 +249,170 @@ def _warehouse_orders(order_ids=None):
         production_summary = production_summaries.get(work_order.item, {})
         orders.append({'ot_id': work_order.item, 'ot': work_order.ot, 'cliente': work_order.cliente, 'description': (work_order.descripcion or '-'), 'start': work_order.fecha_iniciado, 'end': work_order.fecha_termino, 'ot_state': work_order.estado, **warehouse_summary, 'packing_lists': len(supply_packing_lists), 'production_progress': round(_as_float(production_summary.get('progress')), 1), 'warehouse_state': warehouse_work_order_state(warehouse_summary)})
     return orders
+
+#: Tamaño de página del catálogo de almacén, alineado con el resto de listados.
+WAREHOUSE_PAGE_SIZE = 25
+WAREHOUSE_MAX_PAGE_SIZE = 100
+
+
+def _warehouse_catalog_rows():
+    """Fila de almacén de cada OT SIN calcular el avance de producción.
+
+    `_warehouse_orders` carga, por cada OT del catálogo, sus Packing Lists,
+    todos sus componentes, todas sus filas de avance y las rutas: sólo los
+    avances son varios miles de filas, y se hidratan enteros para acabar
+    mostrando un porcentaje por OT.
+
+    El estado de almacén, sus contadores y el buscador no dependen de nada de
+    eso: salen de los componentes de PERNERÍA. Esta función carga únicamente
+    eso —dos sentencias, sin avances y sin rutas—, de modo que los totales y
+    los contadores por estado se siguen calculando sobre el catálogo COMPLETO
+    y no sobre la página. El avance de producción se resuelve aparte, sólo
+    para las OT que la página va a mostrar.
+    """
+    work_orders = db.session.execute(
+        select(CatalogoOT)
+        .where(CatalogoOT.archivado.is_(False))
+        .order_by(CatalogoOT.item.desc())
+    ).scalars().all()
+
+    supplies_by_ot = defaultdict(list)
+    packing_lists_by_ot = defaultdict(set)
+    work_order_by_id = {work_order.item: work_order for work_order in work_orders}
+    if work_order_by_id:
+        rows = db.session.execute(
+            select(ComponenteOT, PackingList)
+            .join(PackingList, PackingList.id == ComponenteOT.pl_id)
+            .where(
+                PackingList.ot_id.in_(tuple(work_order_by_id)),
+                PackingList.archivado.is_(False),
+                _is_warehouse_component(),
+            )
+            # La ruta no participa en ninguna cifra de almacén.
+            .options(lazyload(ComponenteOT.ruta))
+        ).all()
+        for component, packing_list in rows:
+            work_order = work_order_by_id.get(packing_list.ot_id)
+            if work_order is None:
+                continue
+            supplies_by_ot[packing_list.ot_id].append(
+                _warehouse_supply_payload(component, packing_list, work_order)
+            )
+            packing_lists_by_ot[packing_list.ot_id].add(packing_list.id)
+
+    catalog = []
+    for work_order in work_orders:
+        supplies = supplies_by_ot.get(work_order.item, [])
+        warehouse_summary = warehouse_progress_summary(supplies)
+        catalog.append({
+            'ot_id': work_order.item,
+            'ot': work_order.ot,
+            'cliente': work_order.cliente,
+            'description': (work_order.descripcion or '-'),
+            'start': work_order.fecha_iniciado,
+            'end': work_order.fecha_termino,
+            'ot_state': work_order.estado,
+            **warehouse_summary,
+            'packing_lists': len(packing_lists_by_ot.get(work_order.item, ())),
+            'warehouse_state': warehouse_work_order_state(warehouse_summary),
+        })
+    return catalog
+
+
+def _warehouse_catalog_totals(rows):
+    """Sumas del catálogo completo, las mismas que el cliente reducía en JS."""
+    keys = ('requirements', 'pending', 'in_progress', 'available', 'not_purchased')
+    return {key: sum(int(row.get(key) or 0) for row in rows) for key in keys}
+
+
+def _warehouse_catalog_facets(rows):
+    """Cuántas OT hay en cada estado de almacén, en TODO el catálogo.
+
+    Es el contador de las pestañas. Contarlo sobre la página lo convertiría en
+    una cifra distinta cada vez que alguien pasa de página, así que se calcula
+    siempre sobre el catálogo entero, igual que hacía el cliente.
+    """
+    counts = defaultdict(int)
+    for row in rows:
+        counts[row['warehouse_state']] += 1
+    return dict(counts)
+
+
+def _warehouse_catalog_matches(row, needle):
+    if not needle:
+        return True
+    haystack = ' '.join(str(row.get(key) or '') for key in ('ot', 'cliente', 'description'))
+    return needle in _normalized_text(haystack)
+
+
+def _warehouse_catalog(*, page=1, page_size=WAREHOUSE_PAGE_SIZE, search='', state=''):
+    """Página del catálogo de almacén, con totales y facetas globales."""
+    rows = _warehouse_catalog_rows()
+    totals = _warehouse_catalog_totals(rows)
+    facets = _warehouse_catalog_facets(rows)
+
+    needle = _normalized_text(search)
+    selected_state = str(state or '').strip()
+    filtered = [
+        row for row in rows
+        if _warehouse_catalog_matches(row, needle)
+        and (not selected_state or row['warehouse_state'] == selected_state)
+    ]
+
+    page = max(1, int(page or 1))
+    page_size = min(WAREHOUSE_MAX_PAGE_SIZE, max(1, int(page_size or WAREHOUSE_PAGE_SIZE)))
+    total = len(filtered)
+    offset = (page - 1) * page_size
+    visible = filtered[offset:offset + page_size]
+
+    # El avance de producción es lo caro, y sólo se muestra en las filas
+    # visibles: se calcula para ellas y para nadie más.
+    progress = _warehouse_production_progress([row['ot_id'] for row in visible])
+    for row in visible:
+        row['production_progress'] = progress.get(row['ot_id'], 0.0)
+
+    return {
+        'data': visible,
+        'meta': {
+            'page': page,
+            'page_size': page_size,
+            'total': total,
+            'total_pages': max(1, -(-total // page_size)),
+            'catalog_total': len(rows),
+        },
+        'summary': totals,
+        'facets': {'states': facets},
+    }
+
+
+def _warehouse_production_progress(order_ids):
+    """Avance físico de producción de un puñado de OT, no del catálogo entero."""
+    order_ids = tuple(dict.fromkeys(order_ids))
+    if not order_ids:
+        return {}
+    work_orders = db.session.execute(
+        select(CatalogoOT)
+        .where(CatalogoOT.item.in_(order_ids))
+        .options(
+            selectinload(CatalogoOT.packing_lists)
+            .selectinload(PackingList.componentes)
+            .selectinload(ComponenteOT.avances_proceso)
+            .joinedload(AvanceElementoProceso.proceso),
+            selectinload(CatalogoOT.packing_lists)
+            .selectinload(PackingList.componentes)
+            .joinedload(ComponenteOT.ruta)
+            .selectinload(RutaProduccion.procesos)
+            .joinedload(RutaProceso.proceso),
+        )
+    ).scalars().unique().all()
+    summaries = production_progress_summaries(work_orders)
+    return {
+        work_order.item: round(
+            _as_float(summaries.get(work_order.item, {}).get('progress')), 1
+        )
+        for work_order in work_orders
+    }
+
 
 def _warehouse_supply_payload(component, packing_list, work_order):
     category = str((component.categoria or 'OTRO')).upper()

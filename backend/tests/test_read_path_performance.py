@@ -20,7 +20,7 @@ from models.produccion import (
 )
 from models.catalogo_ot import CatalogoOT
 from models.documento_seguimiento import DocumentoSeguimiento
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
 
@@ -439,3 +439,298 @@ def test_v5_route_weights_are_resolved_in_bulk_not_per_component(
     ]
     assert per_component == []
     assert len(recorded) < 50, len(recorded)
+
+
+# --- the Dashboard ----------------------------------------------------------
+
+class _SchemaFullyMigrated:
+    """Every capability the Dashboard branches on, reported as available.
+
+    The suite builds its schema with ``create_all`` and therefore has no
+    Alembic revision, so ``get_schema_capabilities`` reports every flag false
+    and the Dashboard takes its degraded branch - which never reaches the
+    physical-progress calculation at all.  Forcing the flags on is what makes
+    these tests exercise the path a migrated database actually runs.
+    """
+
+    alembic_revision = '20260911_0037'
+    supports_v5_foundations = True
+    supports_v5_packing_list_revisions = True
+    supports_v5_production_route_versions = True
+    supports_v5_production_execution = True
+    supports_v5_production_backfill = True
+    supports_v6_production_labor = True
+    supports_manual_ot_routes = True
+    supports_tracking_photo_capture_date = True
+    supports_tracking_documents_v2 = True
+
+
+@pytest.fixture()
+def migrated_schema(monkeypatch):
+    """Report a fully migrated schema to every module that asks."""
+    import read_models.dashboard_read_model as dashboard
+    import services.production_progress as progress
+    import utils.schema_capabilities as capabilities
+
+    for module in (capabilities, dashboard, progress):
+        if hasattr(module, 'get_schema_capabilities'):
+            monkeypatch.setattr(
+                module, 'get_schema_capabilities',
+                lambda: _SchemaFullyMigrated(),
+            )
+    return _SchemaFullyMigrated()
+
+
+@pytest.fixture()
+def order_in_fabrication(app, ids):
+    """Place the OT inside the Dashboard's period, which is what reaches the bug.
+
+    ``_overlapping_orders`` only returns OTs that carry
+    ``ot_produccion_meta.fecha_inicio_fabricacion``.  Without that row the
+    period query is empty, ``_physical_progress`` is called with no ids and
+    returns immediately - so a test written without this never executes the
+    code path it claims to protect.
+    """
+    from models.catalogo_ot import OTProduccionMeta
+
+    with app.app_context():
+        existing = OTProduccionMeta.query.filter_by(ot_id=ids['ot']).one_or_none()
+        if existing is None:
+            db.session.add(OTProduccionMeta(
+                ot_id=ids['ot'],
+                fecha_inicio_fabricacion=date.today() - timedelta(days=3),
+            ))
+            db.session.commit()
+    return ids['ot']
+
+
+def _dashboard_statements(app, client, ids, statements, *, components):
+    _seed_components(app, ids, count=components)
+    with statements as recorded:
+        response = client.get('/api/v1/dashboard')
+    assert response.status_code == 200, response.get_json()
+    return list(recorded)
+
+
+def test_dashboard_statement_count_does_not_grow_with_components(
+    app, client, ids, login, statements, migrated_schema, order_in_fabrication,
+):
+    """The Dashboard used to read ``avances_proceso`` one component at a time.
+
+    ``_physical_progress`` loaded the components without an eager-load option
+    and then asked each one for its progress rows, so a catalog of 694
+    components cost 694 extra round trips to compute a percentage.  Orders and
+    the OT Workspace were already fixed; this pins the same guarantee here.
+    """
+    login('editor')
+    # Warm-up: the suite's one-off RBAC seeding must not count as read traffic.
+    assert client.get('/api/v1/dashboard').status_code == 200
+
+    small = _dashboard_statements(app, client, ids, statements, components=5)
+    large = _dashboard_statements(app, client, ids, statements, components=60)
+
+    # 12x the components must not cost a single extra statement.
+    assert len(large) <= len(small), (len(small), len(large))
+    assert len(large) < 40, len(large)
+
+
+def test_dashboard_never_reads_progress_rows_one_component_at_a_time(
+    app, client, ids, login, statements, migrated_schema, order_in_fabrication,
+):
+    """Name the regression directly, so a future change cannot reintroduce it.
+
+    A per-component lazy load is recognisable in the SQL: SQLAlchemy emits the
+    bound parameter on the left, ``WHERE ? = avance_elemento_proceso.componente_id``
+    (``%(param_1)s`` on PostgreSQL - the right-hand side is what stays stable).
+    The eager-loaded form filters by ``componente_id IN (...)`` instead, so the
+    singular shape distinguishes the two without depending on a statement total
+    that may legitimately move.
+    """
+    login('editor')
+    assert client.get('/api/v1/dashboard').status_code == 200
+    _seed_components(app, ids, count=60)
+
+    with statements as recorded:
+        response = client.get('/api/v1/dashboard')
+    assert response.status_code == 200
+
+    per_component = [
+        statement for statement in recorded
+        if 'FROM avance_elemento_proceso' in statement
+        and '= avance_elemento_proceso.componente_id' in statement
+    ]
+    assert per_component == [], (
+        f'{len(per_component)} cargas perezosas por componente; '
+        'falta el selectinload en _physical_progress'
+    )
+
+
+# --- the Warehouse catalog --------------------------------------------------
+
+def test_warehouse_catalog_cost_does_not_grow_with_the_catalog(
+    app, client, ids, login, statements,
+):
+    """Un catálogo mayor no puede costar más: la página es lo que se paga.
+
+    El endpoint cargaba todas las OT no archivadas con sus Packing Lists, sus
+    componentes y todas sus filas de avance, para acabar mostrando una columna
+    de porcentaje por fila.  Ahora el avance de producción se resuelve sólo
+    para las OT de la página, así que ni las sentencias ni las filas devueltas
+    dependen del tamaño del catálogo.
+    """
+    from datetime import date as _date
+
+    from models.produccion import PackingList
+
+    def add_orders(count, offset):
+        with app.app_context():
+            process = ProcesoProduccion.query.filter_by(codigo='perfhab').one_or_none()
+            if process is None:
+                process = ProcesoProduccion(
+                    codigo='perfhab', nombre='Habilitado', orden=40,
+                    peso_default=Decimal('10'), controla_cantidad=True,
+                )
+                db.session.add(process)
+                db.session.flush()
+            for index in range(offset, offset + count):
+                work_order = CatalogoOT(
+                    ot=f'2026-P{index:04d}', cliente='CLIENTE',
+                    descripcion='Estructura', fecha_iniciado=_date(2026, 1, 1),
+                    estado='En Proceso',
+                )
+                db.session.add(work_order)
+                db.session.flush()
+                packing_list = PackingList(ot_id=work_order.item, nombre='PL', orden=0)
+                db.session.add(packing_list)
+                db.session.flush()
+                for number in range(4):
+                    component = ComponenteOT(
+                        pl_id=packing_list.id, marca=f'C{number}', cantidad=4,
+                        peso_total_kg=Decimal('10'),
+                        categoria='PERNERIA' if number == 0 else 'FABRICACION',
+                        estado_suministro='Pendiente' if number == 0 else 'No requerido',
+                    )
+                    db.session.add(component)
+                    db.session.flush()
+                    db.session.add(AvanceElementoProceso(
+                        componente_id=component.id, proceso_id=process.id,
+                        orden=0, aplica=True, cantidad_completada=2,
+                    ))
+            db.session.commit()
+
+    login('admin')
+    path = '/api/v1/warehouse/orders?page=1&page_size=10'
+    # Calentamiento: la siembra RBAC de la suite no es tráfico de lectura.
+    assert client.get(path).status_code == 200
+
+    add_orders(10, 0)
+    with statements as recorded:
+        small = client.get(path)
+    small_statements = len(recorded)
+    assert small.status_code == 200, small.get_json()
+
+    add_orders(60, 10)
+    with statements as recorded:
+        large = client.get(path)
+    large_statements = len(recorded)
+    assert large.status_code == 200
+
+    # 7x el catálogo, ni una sentencia más y la misma cantidad de filas.
+    assert large_statements <= small_statements, (small_statements, large_statements)
+    assert len(large.get_json()['data']) == 10
+    assert len(small.get_json()['data']) == 10
+    # Y el catálogo completo sigue estando contado, no truncado.
+    assert large.get_json()['meta']['catalog_total'] > small.get_json()['meta']['catalog_total']
+
+
+def test_dashboard_computes_physical_progress_once_per_request(
+    app, client, ids, login, migrated_schema, order_in_fabrication, monkeypatch,
+):
+    """El avance físico se calculaba dos veces por petición.
+
+    ``build_dashboard`` lo pedía para las OT del periodo y ``_current_dashboard``
+    lo volvía a pedir para todo el catálogo: los mismos componentes y las
+    mismas filas de avance hidratados dos veces. El periodo es un subconjunto
+    del catálogo no archivado y el porcentaje de una OT no depende del lote,
+    así que basta calcularlo una vez sobre el conjunto mayor.
+
+    Contar las invocaciones es lo que impide que una futura refactorización
+    vuelva a introducir el segundo cálculo sin que nadie lo note: no cambia el
+    JSON, sólo lo hace el doble de caro.
+    """
+    import read_models.dashboard_read_model as dashboard
+
+    calls = []
+    original = dashboard._physical_progress
+
+    def counted(order_ids, *args, **kwargs):
+        calls.append(len(order_ids) if order_ids is not None else None)
+        return original(order_ids, *args, **kwargs)
+
+    monkeypatch.setattr(dashboard, '_physical_progress', counted)
+    login('editor')
+    _seed_components(app, ids, count=20)
+
+    response = client.get('/api/v1/dashboard')
+    assert response.status_code == 200, response.get_json()
+    assert len(calls) == 1, (
+        f'_physical_progress se ejecutó {len(calls)} veces (lotes {calls}); '
+        'debe calcularse una sola vez por construcción del Dashboard'
+    )
+
+
+def test_dashboard_progress_covers_orders_outside_the_period(
+    app, client, ids, login, migrated_schema, order_in_fabrication,
+):
+    """El cálculo único se hace sobre el catálogo, no sobre el periodo.
+
+    Si alguien lo redujera al periodo para "ahorrar", las OT sin metadatos de
+    fabricación —que no entran en el periodo pero sí en el panel de estado
+    actual— perderían su avance y pasarían a mostrar 0 % en silencio.
+    """
+    from datetime import date as _date
+
+    from models.produccion import PackingList
+
+    with app.app_context():
+        outside = CatalogoOT(
+            ot='2026-FUERA', cliente='CLIENTE', descripcion='Sin metadatos',
+            fecha_iniciado=_date(2026, 1, 1), estado='En Proceso',
+        )
+        db.session.add(outside)
+        db.session.flush()
+        packing_list = PackingList(ot_id=outside.item, nombre='PL', orden=0)
+        db.session.add(packing_list)
+        db.session.flush()
+        process = ProcesoProduccion.query.filter_by(codigo='perfhab').one_or_none()
+        if process is None:
+            process = ProcesoProduccion(
+                codigo='perfhab', nombre='Habilitado', orden=40,
+                peso_default=Decimal('10'), controla_cantidad=True,
+            )
+            db.session.add(process)
+            db.session.flush()
+        component = ComponenteOT(
+            pl_id=packing_list.id, marca='FUERA-001', cantidad=4,
+            categoria='FABRICACION', peso_total_kg=Decimal('50'),
+        )
+        db.session.add(component)
+        db.session.flush()
+        db.session.add(AvanceElementoProceso(
+            componente_id=component.id, proceso_id=process.id,
+            orden=0, aplica=True, cantidad_completada=4,
+        ))
+        db.session.commit()
+        outside_id = outside.item
+
+    login('editor')
+    response = client.get('/api/v1/dashboard')
+    assert response.status_code == 200
+    current = response.get_json()['data']['current']
+
+    row = next(
+        (item for item in current['orders'] if item['ot_id'] == outside_id), None,
+    )
+    assert row is not None, 'la OT sin metadatos desapareció del estado actual'
+    # Su único proceso está completo: el avance debe reflejarlo, no salir en 0.
+    assert row['progress'] > 0, row

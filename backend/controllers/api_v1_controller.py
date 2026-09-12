@@ -442,7 +442,11 @@ def order_workspace_resource(order_id):
             'section_errors': section_errors,
             'capabilities': {
                 'edit_ot': current_user.has_permission('ot.edit'),
-                'open_production': current_user.has_permission('production.view'),
+                # El botón lleva a /production/orders/<id>, que exige
+                # `production.order.view`. Decidirlo con `production.view`
+                # —que tienen nueve roles— lo mostraba a quien luego era
+                # rebotado a su perfil: una acción ofrecida y negada.
+                'open_production': current_user.has_permission('production.order.view'),
                 # Tracking content is mutated by production.edit only.
                 'manage_tracking': current_user.has_permission('production.edit'),
                 # Photo report stays a Reports action (docs/TRACEABILITY_MATRIX.md).
@@ -850,10 +854,36 @@ def dashboard_data():
 @api_v1_bp.get('/warehouse/orders')
 @api_permission_required('warehouse.view')
 def warehouse_orders_collection():
+    """Catálogo de almacén paginado.
+
+    `summary` y `facets` se calculan siempre sobre el catálogo completo, no
+    sobre la página: son el total de requerimientos y el contador de cada
+    pestaña, y convertirlos en «los de esta página» los volvería una cifra
+    distinta según dónde estuviera el usuario.
+    """
+    from controllers.mes_controller import (
+        WAREHOUSE_MAX_PAGE_SIZE, WAREHOUSE_PAGE_SIZE, _warehouse_catalog,
+    )
+
+    page = _positive_integer('page', 1)
+    page_size = _positive_integer('page_size', WAREHOUSE_PAGE_SIZE)
+    if page is None or page_size is None or page_size > WAREHOUSE_MAX_PAGE_SIZE:
+        return api_error(
+            'INVALID_PAGINATION',
+            f'page y page_size deben ser enteros positivos; page_size máximo {WAREHOUSE_MAX_PAGE_SIZE}.',
+            400,
+        )
+    search = str(request.args.get('search') or '').strip()
+    if len(search) > 100:
+        return api_error('INVALID_SEARCH', 'La búsqueda admite hasta 100 caracteres.', 422)
+
     try:
-        from controllers.mes_controller import _warehouse_orders
-        orders = _warehouse_orders()
-        return jsonify({'data': orders})
+        payload = _warehouse_catalog(
+            page=page,
+            page_size=page_size,
+            search=search,
+            state=str(request.args.get('state') or '').strip(),
+        )
     except Exception:
         current_app.logger.exception('api_v1_warehouse_orders_failed')
         return api_error(
@@ -861,6 +891,7 @@ def warehouse_orders_collection():
             'No se pudo cargar el catálogo de almacén.',
             500,
         )
+    return jsonify(payload)
 
 
 @api_v1_bp.get('/warehouse/orders/<int:order_id>/supplies')

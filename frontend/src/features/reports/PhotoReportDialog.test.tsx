@@ -31,7 +31,7 @@ function stubBackend() {
   const mock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input)
     calls.push([url, init])
-    if (url.endsWith(`/reporte/api/fotos/${order.id}`)) return json({ success: true, fotos: photos })
+    if (url.includes(`/reporte/api/fotos/${order.id}`)) return json({ success: true, fotos: photos })
     if (url.endsWith('/photo-report') && init?.method === 'POST') {
       return json({ data: { html_report: '<html><body>Reporte</body></html>', image_count: 2, generated_at: '2026-09-08T10:00:00' } })
     }
@@ -119,7 +119,7 @@ describe('photographic report selector', () => {
 
     await actor.click(screen.getByRole('tab', { name: 'ARMADO' }))
     // The owning process is now part of the card, so it names itself.
-    const taken = screen.getByRole('button', { name: /habilitado-01\.jpg/ })
+    const taken = screen.getByRole('button', { name: /^habilitado-01\.jpg/ })
     expect(taken.hasAttribute('disabled')).toBe(true)
     expect(within(taken).getByText('HABILITADO')).toBeTruthy()
     // Its badge belongs to the process that owns it, not to the active one.
@@ -159,7 +159,9 @@ describe('photographic report selector', () => {
     await screen.findByRole('button', { name: 'habilitado-01.jpg' })
 
     await actor.click(screen.getByRole('button', { name: 'Añadir proceso' }))
-    const input = screen.getByRole('textbox')
+    // El diálogo tiene además los campos de cabecera del documento, así que el
+    // del nombre del proceso se pide por su etiqueta.
+    const input = screen.getByLabelText(/Nombre del proceso/)
     await actor.clear(input)
     await actor.type(input, 'montaje en obra')
     await actor.tab()
@@ -170,7 +172,7 @@ describe('photographic report selector', () => {
   it('refuses to submit twice and surfaces a backend validation error', async () => {
     const failing = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input)
-      if (url.endsWith(`/reporte/api/fotos/${order.id}`)) return json({ success: true, fotos: photos })
+      if (url.includes(`/reporte/api/fotos/${order.id}`)) return json({ success: true, fotos: photos })
       return json({ error: { code: 'INVALID_IMAGE_TYPE', message: 'Uno de los archivos seleccionados no es una imagen.' } }, 422)
     })
     vi.stubGlobal('fetch', failing)

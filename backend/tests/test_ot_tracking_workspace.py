@@ -396,3 +396,46 @@ def test_workspace_survives_a_missing_position_catalog(app, client, ids, login):
     # The rest of consultation is untouched.
     assert 'lots' in data['tracking'] and 'photos' in data['tracking']
     assert set(data['documents']) == {'planos', 'otros'}
+
+
+def test_open_production_is_offered_only_to_who_can_open_it(app, client, login, ids):
+    """El botón «Abrir producción» se ofrece con el permiso de su destino.
+
+    La ruta exige `production.order.view`. Decidirlo con `production.view` —que
+    tienen nueve roles— mostraba el botón a Comercial, Almacén o Calidad y les
+    devolvía su propio perfil al pulsarlo: una acción ofrecida y negada.
+    """
+    from models.usuario import PermisoSistema, RolSistema, Usuario
+    from utils.rbac_catalog import ROLE_SEED
+
+    def _con_rol(clave):
+        with app.app_context():
+            _, nombre, permisos = next(r for r in ROLE_SEED if r[0] == clave)
+            rol = RolSistema.query.filter_by(clave=clave).one_or_none()
+            if rol is None:
+                rol = RolSistema(clave=clave, nombre=nombre)
+                db.session.add(rol)
+            asignados = []
+            for key in permisos:
+                permiso = PermisoSistema.query.filter_by(clave=key).one_or_none()
+                if permiso is None:
+                    permiso = PermisoSistema(clave=key, nombre=key)
+                    db.session.add(permiso)
+                asignados.append(permiso)
+            rol.permisos = asignados
+            db.session.get(Usuario, ids['users']['viewer']).roles = [rol]
+            db.session.commit()
+        with client.session_transaction() as session:
+            session['_user_id'] = str(ids['users']['viewer'])
+            session['_fresh'] = True
+        # El botón vive en el espacio de trabajo de la OT, que Comercial sí abre.
+        respuesta = client.get(f"/api/v1/orders/{ids['ot']}/workspace")
+        assert respuesta.status_code == 200, respuesta.get_data(as_text=True)
+        return respuesta.get_json()['data']['capabilities']['open_production']
+
+    # Comercial consulta producción, pero no abre la de una OT.
+    assert _con_rol('comercial') is False
+    assert _con_rol('almacen') is False
+    # Quienes sí tienen la ruta siguen viendo el botón.
+    assert _con_rol('produccion_oficina') is True
+    assert _con_rol('administrador_sistema') is True

@@ -287,3 +287,140 @@ def test_message_delete_is_author_only(client, login, ids):
     assert admin.delete(f'/api/mensajes/eliminar/{message_id}').status_code == 403
     with client.application.app_context():
         assert db.session.get(BitacoraOT, message_id) is not None
+
+
+# --- Almacén: catálogo paginado ---------------------------------------------
+
+def _seed_warehouse_catalog(app, ids, *, orders):
+    """Crea ``orders`` OT extra, cada una con una línea de pernería."""
+    from datetime import date
+
+    with app.app_context():
+        for index in range(orders):
+            work_order = CatalogoOT(
+                ot=f'2026-W{index:03d}',
+                cliente=f'CLIENTE {index % 3}',
+                descripcion='Estructura de prueba',
+                fecha_iniciado=date(2026, 1, 1),
+                estado='En Proceso',
+            )
+            db.session.add(work_order)
+            db.session.flush()
+            packing_list = PackingList(
+                ot_id=work_order.item, nombre='PL-01', orden=0,
+            )
+            db.session.add(packing_list)
+            db.session.flush()
+            db.session.add(ComponenteOT(
+                pl_id=packing_list.id,
+                marca=f'PERNO-{index:03d}',
+                cantidad=10,
+                descripcion='Perno estructural',
+                categoria='PERNERIA',
+                unidad='UND',
+                tipo='suministro',
+                estado_suministro='Pendiente',
+            ))
+        db.session.commit()
+
+
+def _grant_warehouse(app, ids):
+    with app.app_context():
+        # El catálogo RBAC lo siembra la reparación de esquema, igual que en
+        # el resto de pruebas de este módulo; sin ella el rol no existe aún.
+        ensure_production_storage_schema()
+        editor = Usuario.query.filter_by(username='editor').one()
+        role = RolSistema.query.filter_by(clave='almacen').one()
+        if role not in editor.roles:
+            editor.roles.append(role)
+        db.session.commit()
+
+
+def test_warehouse_catalog_is_paginated_without_losing_any_order(
+    app, client, ids, login,
+):
+    """Recorrer las páginas devuelve el catálogo entero, sin huecos ni repetidos."""
+    _grant_warehouse(app, ids)
+    _seed_warehouse_catalog(app, ids, orders=30)
+    login('editor')
+
+    first = client.get('/api/v1/warehouse/orders?page=1&page_size=10')
+    assert first.status_code == 200, first.get_json()
+    body = first.get_json()
+    assert len(body['data']) == 10
+    assert body['meta']['page_size'] == 10
+    assert body['meta']['total_pages'] == body['meta']['total'] // 10 + (
+        1 if body['meta']['total'] % 10 else 0
+    )
+
+    seen = []
+    for page in range(1, body['meta']['total_pages'] + 1):
+        chunk = client.get(f'/api/v1/warehouse/orders?page={page}&page_size=10')
+        assert chunk.status_code == 200
+        seen.extend(row['ot_id'] for row in chunk.get_json()['data'])
+
+    assert len(seen) == body['meta']['total']
+    assert len(set(seen)) == len(seen), 'una OT apareció en dos páginas'
+
+
+def test_warehouse_totals_and_facets_describe_the_whole_catalog(
+    app, client, ids, login,
+):
+    """El resumen y los contadores no pueden encogerse al paginar.
+
+    Son las tarjetas superiores y el contador de cada pestaña: si se calculan
+    sobre la página, cambian de valor cada vez que alguien avanza, que es
+    precisamente la cifra falsa que la paginación no debe introducir.
+    """
+    _grant_warehouse(app, ids)
+    _seed_warehouse_catalog(app, ids, orders=30)
+    login('editor')
+
+    narrow = client.get('/api/v1/warehouse/orders?page=1&page_size=5').get_json()
+    wide = client.get('/api/v1/warehouse/orders?page=1&page_size=100').get_json()
+
+    assert len(narrow['data']) == 5
+    assert narrow['summary'] == wide['summary']
+    assert narrow['facets'] == wide['facets']
+    assert narrow['meta']['catalog_total'] == wide['meta']['catalog_total']
+    # Y coinciden con lo que se obtiene sumando el catálogo completo.
+    assert sum(narrow['facets']['states'].values()) == narrow['meta']['catalog_total']
+    assert narrow['summary']['requirements'] == sum(
+        row['requirements'] for row in wide['data']
+    )
+
+
+def test_warehouse_search_and_state_filter_run_over_the_whole_catalog(
+    app, client, ids, login,
+):
+    """Buscar en la página 1 debe encontrar una OT que vive en la página 3."""
+    _grant_warehouse(app, ids)
+    _seed_warehouse_catalog(app, ids, orders=30)
+    login('editor')
+
+    found = client.get('/api/v1/warehouse/orders?page=1&page_size=5&search=2026-W027')
+    assert found.status_code == 200
+    rows = found.get_json()['data']
+    assert [row['ot'] for row in rows] == ['2026-W027']
+    # Los contadores siguen describiendo el catálogo, no el resultado.
+    assert found.get_json()['meta']['catalog_total'] > 1
+    assert found.get_json()['meta']['total'] == 1
+
+    filtered = client.get('/api/v1/warehouse/orders?state=Pendiente&page_size=100')
+    assert filtered.status_code == 200
+    assert all(
+        row['warehouse_state'] == 'Pendiente' for row in filtered.get_json()['data']
+    )
+
+    absent = client.get('/api/v1/warehouse/orders?search=no-existe-esta-ot')
+    assert absent.status_code == 200
+    assert absent.get_json()['data'] == []
+    assert absent.get_json()['meta']['total'] == 0
+
+
+def test_warehouse_rejects_an_oversized_page(app, client, ids, login):
+    _grant_warehouse(app, ids)
+    login('editor')
+    response = client.get('/api/v1/warehouse/orders?page_size=5000')
+    assert response.status_code == 400
+    assert response.get_json()['error']['code'] == 'INVALID_PAGINATION'
