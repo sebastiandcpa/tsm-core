@@ -242,6 +242,9 @@ class BloqueoOT(db.Model):
         db.Integer, db.ForeignKey('usuarios.id', ondelete='SET NULL')
     )
     bloqueado_por_nombre = db.Column(db.String(160), nullable=True)
+    #: Quién pide la parada. Sin esto, el análisis de causas puede decir
+    #: «falta de material» pero no si lo reportó Almacén, Calidad o Producción.
+    area_solicitante = db.Column(db.String(60), nullable=True)
     fecha_bloqueo = db.Column(db.DateTime, nullable=False, default=utc_now)
     resuelto = db.Column(db.Boolean, nullable=False, default=False)
     resolucion = db.Column(db.Text, nullable=True)

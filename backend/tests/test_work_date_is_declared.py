@@ -16,7 +16,9 @@ from datetime import date, timedelta
 import pytest
 
 from db_config import db
-from models.produccion import AvanceElementoProceso, ComponenteOT, ProcesoProduccion
+from models.produccion import (
+    AvanceElementoProceso, AvanceElementoProcesoV5, ComponenteOT, ProcesoProduccion,
+)
 from utils.production_schema import ensure_production_storage_schema
 
 
@@ -46,9 +48,14 @@ def matrix(app, client, login, ids):
 
 
 def _progress(app, component_id, process_code):
+    """Se lee por la clase V5: es la única que expone `origen_fecha`.
+
+    Las columnas añadidas a la tabla después de declarar la clase base no
+    quedan mapeadas en ella; la V5, declarada después, las tiene todas.
+    """
     with app.app_context():
         process = ProcesoProduccion.query.filter_by(codigo=process_code).one()
-        return AvanceElementoProceso.query.filter_by(
+        return AvanceElementoProcesoV5.query.filter_by(
             componente_id=component_id, proceso_id=process.id,
         ).one()
 
@@ -143,3 +150,49 @@ def test_without_a_declared_date_the_previous_behaviour_is_kept(matrix, app, ids
 
     assert response.status_code == 200, response.get_json()
     assert _progress(app, ids['component'], 'hab').fecha_inicio == date.today()
+
+
+# --- de dónde salió la fecha -------------------------------------------------
+
+def test_a_declared_date_is_marked_as_declared(matrix, app, ids, migrated_schema):
+    """Una fecha declarada y una asumida no valen lo mismo.
+
+    Hasta ahora la fila no decía cuál era: el camino retrospectivo guardaba el
+    día del operador y la matriz el del servidor, en las mismas dos columnas y
+    sin ninguna marca que las distinguiera.
+    """
+    worked_on = date.today() - timedelta(days=1)
+
+    _update(
+        matrix, ids, field='hab_real', value=3, version=1,
+        fecha_trabajo=worked_on.isoformat(),
+    )
+
+    assert _progress(app, ids['component'], 'hab').origen_fecha == 'DECLARADA'
+
+
+def test_a_date_nobody_declared_is_marked_as_assumed(matrix, app, ids, migrated_schema):
+    _update(matrix, ids, field='hab_real', value=3, version=1)
+
+    assert _progress(app, ids['component'], 'hab').origen_fecha == 'ASUMIDA'
+
+
+def test_a_live_event_does_not_downgrade_a_declared_date(
+    matrix, app, ids, migrated_schema,
+):
+    """Si alguien indicó el día, un evento posterior no lo vuelve derivado."""
+    from db_config import db
+    from services.production_execution_service import _stamp_started
+
+    worked_on = date.today() - timedelta(days=2)
+    _update(
+        matrix, ids, field='hab_real', value=1, version=1,
+        fecha_trabajo=worked_on.isoformat(),
+    )
+
+    with app.app_context():
+        row = _progress(app, ids['component'], 'hab')
+        _stamp_started(row)
+        db.session.commit()
+
+    assert _progress(app, ids['component'], 'hab').origen_fecha == 'DECLARADA'

@@ -1566,7 +1566,11 @@ def _sync_normalized_process_progress(
     process = ProcesoProduccion.query.filter_by(codigo=process_code).first()
     if process is None:
         return
-    progress = AvanceElementoProceso.query.filter_by(
+    # Las dos clases comparten tabla; sólo la V5 expone las columnas que se
+    # añadieron después de declarar la base, y `origen_fecha` es una de ellas.
+    tracks_origin = get_schema_capabilities().supports_work_date_origin
+    model = AvanceElementoProcesoV5 if tracks_origin else AvanceElementoProceso
+    progress = model.query.filter_by(
         componente_id=component.id,
         proceso_id=process.id,
     ).one_or_none()
@@ -1575,11 +1579,19 @@ def _sync_normalized_process_progress(
 
     completed = None if value is None else max(int(value), 0)
     stamp = work_date or date.today()
+    # Una fecha declarada y una asumida no valen lo mismo, y hasta ahora la
+    # fila no decía cuál era: el camino retrospectivo guardaba el día del
+    # operador y la matriz el del servidor, en las mismas dos columnas.
+    origin = 'DECLARADA' if work_date else 'ASUMIDA'
     progress.cantidad_completada = completed
     if completed is not None and completed > 0 and progress.fecha_inicio is None:
         progress.fecha_inicio = stamp
+        if tracks_origin:
+            progress.origen_fecha = origin
     if completed is not None and completed >= max(component.cantidad or 0, 0):
         progress.fecha_fin = stamp
+        if tracks_origin:
+            progress.origen_fecha = origin
     elif completed is None or completed < max(component.cantidad or 0, 0):
         progress.fecha_fin = None
     progress.actualizado_por_id = user_id

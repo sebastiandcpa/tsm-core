@@ -55,6 +55,8 @@ from services.work_order_service import (
     lock_work_order_by_id,
     validate_work_order_payload,
 )
+from services import standby_service
+from services.standby_service import StandbyError
 from controllers.production_execution_controller import register_execution_routes
 from controllers.production_lifecycle_controller import register_lifecycle_routes
 from controllers.production_labor_controller import register_labor_routes
@@ -486,6 +488,97 @@ def order_incidents_resource(order_id):
             'No se pudieron cargar las incidencias de la OT.',
             500,
         )
+
+
+@api_v1_bp.get('/orders/<int:order_id>/standby')
+@api_permission_required('ot.view')
+def order_standby_collection(order_id):
+    """Paradas de la OT, abiertas y cerradas, con su duración derivada."""
+    if get_order_summary(order_id) is None:
+        return api_error('ORDER_NOT_FOUND', 'La orden solicitada no existe.', 404)
+    try:
+        rows = standby_service.standbys_for_order(order_id)
+    except Exception:
+        current_app.logger.exception(
+            'api_v1_order_standby_failed', extra={'ot_id': order_id}
+        )
+        return api_error(
+            'ORDER_STANDBY_UNAVAILABLE',
+            'No se pudieron cargar las paradas de la OT.',
+            500,
+        )
+    open_rows = [row for row in rows if not row.resuelto]
+    return jsonify({
+        'data': [standby_service.to_dict(row) for row in rows],
+        'meta': {
+            'count': len(rows),
+            'open': len(open_rows),
+            # Una OT puede estar en ejecución y detenida a la vez: esto es una
+            # condición, no un estado, y no reemplaza al operacional.
+            'on_standby': bool(open_rows),
+            'total_hours': round(
+                standby_service.total_standby_hours(order_id), 2
+            ),
+        },
+    })
+
+
+@api_v1_bp.post('/orders/<int:order_id>/standby')
+@api_permission_required('ot.edit')
+def open_order_standby(order_id):
+    """Detiene la OT sin cambiar su estado operacional."""
+    body = request.get_json(silent=True) or {}
+    try:
+        standby = standby_service.open_standby(
+            order_id,
+            motivo=body.get('motivo'),
+            actor=current_user,
+            severidad=str(body.get('severidad') or 'MEDIA').upper(),
+            alcance=str(body.get('alcance') or 'OT').upper(),
+            area_solicitante=body.get('area_solicitante'),
+        )
+        db.session.commit()
+    except StandbyError as exc:
+        db.session.rollback()
+        return api_error('INVALID_STANDBY', str(exc), 400)
+    except Exception:
+        db.session.rollback()
+        current_app.logger.exception(
+            'api_v1_order_standby_open_failed', extra={'ot_id': order_id}
+        )
+        return api_error(
+            'STANDBY_OPEN_FAILED', 'No se pudo registrar la parada.', 500
+        )
+    return jsonify({'data': standby_service.to_dict(standby)}), 201
+
+
+@api_v1_bp.post('/orders/<int:order_id>/standby/<int:standby_id>/resolve')
+@api_permission_required('ot.edit')
+def resolve_order_standby(order_id, standby_id):
+    body = request.get_json(silent=True) or {}
+    try:
+        standby = standby_service.close_standby(
+            standby_id, resolucion=body.get('resolucion'), actor=current_user,
+        )
+        if standby.ot_id != order_id:
+            db.session.rollback()
+            return api_error(
+                'STANDBY_NOT_FOUND', 'La parada no pertenece a esta OT.', 404
+            )
+        db.session.commit()
+    except StandbyError as exc:
+        db.session.rollback()
+        return api_error('INVALID_STANDBY', str(exc), 400)
+    except Exception:
+        db.session.rollback()
+        current_app.logger.exception(
+            'api_v1_order_standby_resolve_failed',
+            extra={'ot_id': order_id, 'standby_id': standby_id},
+        )
+        return api_error(
+            'STANDBY_RESOLVE_FAILED', 'No se pudo resolver la parada.', 500
+        )
+    return jsonify({'data': standby_service.to_dict(standby)})
 
 
 @api_v1_bp.get('/production/orders')

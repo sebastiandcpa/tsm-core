@@ -1255,6 +1255,12 @@ for _column in (
         default='PENDIENTE',
         server_default='PENDIENTE',
     ),
+    # De dónde sale `fecha_inicio`/`fecha_fin`: DECLARADA cuando alguien
+    # indicó el día, ASUMIDA cuando la interfaz ofreció hoy y se aceptó,
+    # DERIVADA cuando la puso un evento de ejecución desde su instante.
+    # NULL en todo lo anterior a la columna: su origen es desconocido, y
+    # etiquetarlo sería inventar una precisión que no existe.
+    db.Column('origen_fecha', db.String(12), nullable=True),
 ):
     AvanceElementoProceso.__table__.append_column(_column)
 

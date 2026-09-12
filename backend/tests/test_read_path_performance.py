@@ -453,7 +453,7 @@ class _SchemaFullyMigrated:
     these tests exercise the path a migrated database actually runs.
     """
 
-    alembic_revision = '20260911_0037'
+    alembic_revision = '20260912_0038'
     supports_v5_foundations = True
     supports_v5_packing_list_revisions = True
     supports_v5_production_route_versions = True
@@ -463,6 +463,7 @@ class _SchemaFullyMigrated:
     supports_manual_ot_routes = True
     supports_tracking_photo_capture_date = True
     supports_tracking_documents_v2 = True
+    supports_work_date_origin = True
 
 
 @pytest.fixture()

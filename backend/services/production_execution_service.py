@@ -19,6 +19,7 @@ from sqlalchemy import select
 
 from db_config import db
 from utils.plant_time import plant_day
+from utils.schema_capabilities import get_schema_capabilities
 from models.catalogo_ot import CatalogoOT
 from models.usuario import Usuario
 from services.production_lifecycle import is_closed_state, lifecycle_state
@@ -112,11 +113,25 @@ def _stamp_started(progress, instant=None):
     """
     if progress.fecha_inicio is None:
         progress.fecha_inicio = plant_day(instant)
+        _stamp_origin(progress, 'DERIVADA')
 
 
 def _stamp_finished(progress, instant=None):
     """Fecha el término real cuando el paso queda completo."""
     progress.fecha_fin = plant_day(instant)
+    _stamp_origin(progress, 'DERIVADA')
+
+
+def _stamp_origin(progress, origin):
+    """De dónde salió la fecha, si el esquema puede guardarlo.
+
+    Nunca degrada una fecha declarada: si alguien indicó el día, el evento en
+    vivo no lo convierte en derivado.
+    """
+    if not get_schema_capabilities().supports_work_date_origin:
+        return
+    if getattr(progress, 'origen_fecha', None) != 'DECLARADA':
+        progress.origen_fecha = origin
 
 
 def _amount(value):
@@ -547,6 +562,8 @@ class ProductionExecutionService:
         progress.cantidad_completada = quantity
         progress.fecha_inicio = start_date
         progress.fecha_fin = end_date
+        if start_date is not None or end_date is not None:
+            _stamp_origin(progress, 'DECLARADA')
         progress.actualizado_por_id = user_id
         progress.fecha_actualizacion = registered_at
         if required_quantity > 0 and quantity == required_quantity:
