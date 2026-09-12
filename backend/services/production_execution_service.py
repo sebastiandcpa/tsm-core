@@ -18,6 +18,7 @@ import json
 from sqlalchemy import select
 
 from db_config import db
+from utils.plant_time import plant_day
 from models.catalogo_ot import CatalogoOT
 from models.usuario import Usuario
 from services.production_lifecycle import is_closed_state, lifecycle_state
@@ -95,6 +96,27 @@ def execution_command(target, *, returns_session=False):
 
 def _utc_now():
     return datetime.now(timezone.utc)
+
+
+def _stamp_started(progress, instant=None):
+    """Fecha el inicio real del paso la primera vez que hay trabajo.
+
+    Los comandos en vivo no escribían estas dos columnas: sólo lo hacía la
+    captura retrospectiva. Un paso ejecutado desde la SPA quedaba con
+    ``fecha_inicio`` y ``fecha_fin`` en NULL, así que «cuándo empezó
+    realmente» no tenía respuesta para nada registrado en el momento, y la
+    adherencia al plan y la duración real eran incalculables.
+
+    Nunca se pisa un valor existente: si alguien ya declaró el día, el evento
+    en vivo no lo corrige.
+    """
+    if progress.fecha_inicio is None:
+        progress.fecha_inicio = plant_day(instant)
+
+
+def _stamp_finished(progress, instant=None):
+    """Fecha el término real cuando el paso queda completo."""
+    progress.fecha_fin = plant_day(instant)
 
 
 def _amount(value):
@@ -637,6 +659,7 @@ class ProductionExecutionService:
         db.session.add(session)
         db.session.flush()
         progress.estado = 'EN_EJECUCION'
+        _stamp_started(progress, session.inicio)
         ProductionExecutionService._create_event(
             progress,
             'PROCESS_STARTED',
@@ -768,6 +791,7 @@ class ProductionExecutionService:
             raise ProductionExecutionError('El avance supera la cantidad requerida.')
         progress.cantidad_completada = after
         progress.estado = 'EN_EJECUCION'
+        _stamp_started(progress)
         ProductionExecutionService._sync_quantity(progress, user_id)
         return ProductionExecutionService._create_event(
             progress,
@@ -857,6 +881,8 @@ class ProductionExecutionService:
         if ProductionExecutionService._has_sessions(progress.id, {'ABIERTA', 'PAUSADA'}):
             raise ProductionExecutionError('Cierra las demás sesiones antes de finalizar el proceso.')
         progress.estado = 'COMPLETADO'
+        _stamp_started(progress)
+        _stamp_finished(progress, session.fin if session is not None else None)
         ProductionExecutionService._sync_quantity(progress, user_id)
         return ProductionExecutionService._create_event(
             progress,
