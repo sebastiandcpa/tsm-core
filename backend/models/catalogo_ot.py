@@ -1,5 +1,7 @@
 from datetime import datetime, timezone
 
+from sqlalchemy import event
+
 from db_config import db
 from utils.schema_capabilities import get_schema_capabilities
 from services.production_metrics import (
@@ -277,3 +279,16 @@ class EventoAuditoria(db.Model):
     metadata_json = db.Column(db.JSON, nullable=False, default=dict)
     legacy_source_id = db.Column(db.String(120), nullable=True)
     fecha_creacion = db.Column(db.DateTime, nullable=False, default=utc_now)
+
+
+@event.listens_for(EventoAuditoria, 'before_update')
+@event.listens_for(EventoAuditoria, 'before_delete')
+def _prevent_audit_event_mutation(*_args):
+    """Un registro de auditoría editable no es un registro de auditoría.
+
+    ``eventos_produccion`` ya se protege así; esta tabla no lo hacía porque
+    nadie escribía en ella todavía. Ahora que es la fuente del historial de
+    reprogramaciones, cierres y cambios de prioridad, borrar o corregir una
+    fila destruiría exactamente lo que existe para conservar.
+    """
+    raise ValueError('Los eventos de auditoría son append-only.')

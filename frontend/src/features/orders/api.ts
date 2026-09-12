@@ -63,6 +63,12 @@ export interface OrderMutationPayload {
   fecha_termino: string
   estado: string
   expected_version?: number
+  /**
+   * Obligatorio cuando la edición mueve una fecha. El servidor lo guarda junto
+   * al valor anterior, que es lo que permite saber después cuál era el
+   * compromiso original y por qué dejó de serlo.
+   */
+  motivo?: string
 }
 
 export function createOrder(payload: OrderMutationPayload) {

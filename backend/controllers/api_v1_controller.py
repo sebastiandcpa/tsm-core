@@ -315,7 +315,7 @@ def create_order_resource():
         payload = validate_work_order_payload(
             request.get_json(silent=True), mode='create'
         )
-        order = create_work_order(payload)
+        order = create_work_order(payload, actor=current_user)
         db.session.commit()
     except (WorkOrderValidationError, WorkOrderConflict, WorkOrderNotFound) as exc:
         db.session.rollback()
@@ -352,7 +352,7 @@ def update_order_resource(order_id):
                 'El código de OT no puede modificarse desde esta operación.',
                 current_version=int(order.version or 1),
             )
-        apply_work_order_update(order, payload)
+        apply_work_order_update(order, payload, actor=current_user)
         db.session.commit()
     except (WorkOrderValidationError, WorkOrderConflict, WorkOrderNotFound) as exc:
         db.session.rollback()

@@ -25,10 +25,12 @@ from utils.schema_capabilities import get_schema_capabilities
 from utils.tracking_schema import TrackingSchemaError, ensure_tracking_storage_schema
 from services import photo_dates
 from services.warehouse_progress import warehouse_progress_summary, warehouse_work_order_state
+from services import audit_trail
 from services.work_order_service import (
     ALLOWED_OT_STATES, OT_CODE_PATTERN, WorkOrderConflict, WorkOrderNotFound,
     WorkOrderValidationError, apply_work_order_update, clean_text,
-    create_work_order, lock_work_order_by_code, validate_work_order_payload,
+    reprogramming_note, create_work_order, lock_work_order_by_code,
+    validate_work_order_payload,
 )
 gestion_ot_bp = Blueprint('gestion_ot_bp', __name__, template_folder='../templates')
 LIMA_TIMEZONE = timezone(timedelta(hours=(- 5)), name='America/Lima')
@@ -153,9 +155,34 @@ def actualizar_fecha_termino(id):
             return (jsonify({'success': False, 'error': 'La fecha debe tener formato AAAA-MM-DD.'}), 400)
         if (ot.fecha_iniciado and (new_date < ot.fecha_iniciado)):
             return (jsonify({'success': False, 'error': 'La fecha de término no puede ser anterior al inicio.'}), 400)
+        motivo = str(data.get('motivo') or '').strip()
+        if not motivo:
+            return _validation_error(
+                'Indica el motivo de la reprogramación: se conserva junto a la '
+                'fecha anterior para poder explicar después la desviación.', 400,
+            )
+        previous_date = ot.fecha_termino
+        if previous_date == new_date:
+            # Guardar la misma fecha no es una reprogramación; registrarla
+            # diluiría el conteo de las que sí lo son.
+            return jsonify({'success': True, 'fecha_termino': new_date.isoformat(), 'fecha_termino_display': new_date.strftime('%d/%m/%Y'), 'version': ot.version})
         ot.fecha_termino = new_date
         ot.incrementar_version()
-        db.session.add(BitacoraOT(ot_id=ot.item, usuario_id=current_user.id, usuario_nombre=getattr(current_user, 'nombre', f'Usuario {current_user.id}'), mensaje=(f"Actualizó la fecha de término a {new_date.strftime('%d/%m/%Y')}." if new_date else 'Quitó la fecha de término.'), tipo='audit'))
+        # Antes esto sólo dejaba «Actualizó la fecha de término a 15/09/2026»:
+        # el valor anterior no quedaba en ninguna parte y el compromiso
+        # original era irrecuperable desde la primera reprogramación.
+        audit_trail.record_change(
+            'OT_REPROGRAMADA',
+            entidad_tipo='catalogo_ot',
+            entidad_id=ot.item,
+            ot_id=ot.item,
+            before={'fecha_termino': previous_date},
+            after={'fecha_termino': new_date},
+            motivo=motivo,
+            actor=current_user,
+            metadata={'documento': (str(data.get('documento') or '').strip() or None)},
+            bitacora=reprogramming_note(previous_date, new_date),
+        )
         db.session.commit()
         return jsonify({'success': True, 'fecha_termino': (new_date.isoformat() if new_date else ''), 'fecha_termino_display': (new_date.strftime('%d/%m/%Y') if new_date else 'Sin fecha'), 'version': ot.version})
     except Exception:

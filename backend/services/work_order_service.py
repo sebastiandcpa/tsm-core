@@ -14,6 +14,7 @@ from datetime import date
 
 from db_config import db
 from models.catalogo_ot import CatalogoOT
+from services import audit_trail
 
 
 ALLOWED_OT_STATES = {'En Proceso', 'No Empezado', 'Terminado'}
@@ -130,10 +131,31 @@ def validate_work_order_payload(data, *, mode):
         'descripcion': descripcion,
         'estado': estado,
         'expected_version': expected_version,
+        'motivo': clean_text(data.get('motivo'), 'El motivo', max_length=2000),
     }
 
 
-def create_work_order(payload):
+#: Campos cuyo cambio exige explicación.
+#:
+#: Las dos fechas de ``catalogo_ot`` son transcripción del documento que originó
+#: la OT: ``fecha_iniciado`` es su fecha de inicio declarada y ``fecha_termino``
+#: el compromiso de entrega. Moverlas sin decir por qué es lo que convertía el
+#: cumplimiento en un número sin historia, porque el valor anterior no quedaba
+#: en ninguna parte.
+DATE_FIELDS = ('fecha_iniciado', 'fecha_termino')
+
+
+def _order_snapshot(order):
+    return {
+        'cliente': order.cliente,
+        'fecha_iniciado': order.fecha_iniciado,
+        'fecha_termino': order.fecha_termino,
+        'descripcion': order.descripcion,
+        'estado': order.estado,
+    }
+
+
+def create_work_order(payload, *, actor=None):
     """Create an OT, rejecting a duplicate code before touching the session."""
     if CatalogoOT.query.filter_by(ot=payload['ot']).first():
         raise WorkOrderConflict(
@@ -148,6 +170,23 @@ def create_work_order(payload):
         estado=payload['estado'],
     )
     db.session.add(order)
+    # Sin esto la OT no tiene ``item`` todavía y el evento nacería huérfano.
+    db.session.flush()
+
+    # Crear una OT no dejaba ningún rastro: ni bitácora, ni evento, ni fecha.
+    # No había forma de saber cuándo se creó una OT ni quién la creó, y
+    # ``catalogo_ot`` está congelada, así que la fecha de creación no puede ser
+    # una columna suya. El evento es quien la guarda hasta que exista
+    # ``ot_origen``, y seguirá siendo quien guarde el actor después.
+    audit_trail.record(
+        'OT_CREADA',
+        entidad_tipo='catalogo_ot',
+        entidad_id=order.item,
+        ot_id=order.item,
+        actor=actor,
+        despues=_order_snapshot(order),
+        metadata={'ot': order.ot},
+    )
     return order
 
 
@@ -165,11 +204,15 @@ def lock_work_order_by_id(order_id):
     return None if order is None or order.archivado else order
 
 
-def apply_work_order_update(order, payload):
+def apply_work_order_update(order, payload, *, actor=None):
     """Apply an edit under optimistic concurrency on ``catalogo_ot.version``.
 
     A stale ``expected_version`` never overwrites a concurrent edit: it raises
     and reports the version the caller must reload.
+
+    Toda edición deja evento de auditoría. Mover una fecha exige además un
+    motivo: es la diferencia entre poder decir «se reprogramó del 13 al 16 de
+    setiembre porque faltó material» y no poder decir siquiera que hubo un 13.
     """
     if order is None:
         raise WorkOrderNotFound('La OT especificada no existe.')
@@ -180,6 +223,17 @@ def apply_work_order_update(order, payload):
             'Otra persona modificó esta OT. Actualiza la página antes de guardar.',
             current_version=current_version,
         )
+
+    before = _order_snapshot(order)
+    dates_moved = [
+        field for field in DATE_FIELDS if before[field] != payload[field]
+    ]
+    if dates_moved and not payload.get('motivo'):
+        raise WorkOrderValidationError(
+            'Indica el motivo del cambio de fecha: se conserva junto al valor '
+            'anterior para poder explicar después la desviación.'
+        )
+
     # The OT code identifies the order and is never rewritten by an edit.
     order.cliente = payload['cliente']
     order.fecha_iniciado = payload['fecha_iniciado']
@@ -187,4 +241,43 @@ def apply_work_order_update(order, payload):
     order.descripcion = payload['descripcion']
     order.estado = payload['estado']
     order.incrementar_version()
+
+    after = _order_snapshot(order)
+    # Una reprogramación y una corrección de transcripción no son el mismo
+    # hecho aunque el formulario las guarde a la vez: la primera mueve un
+    # compromiso y la segunda arregla una copia mal hecha. Se registran por
+    # separado para que el indicador de reprogramaciones cuente sólo las
+    # primeras.
+    if before['fecha_termino'] != after['fecha_termino']:
+        audit_trail.record_change(
+            'OT_REPROGRAMADA',
+            entidad_tipo='catalogo_ot',
+            entidad_id=order.item,
+            ot_id=order.item,
+            before={'fecha_termino': before['fecha_termino']},
+            after={'fecha_termino': after['fecha_termino']},
+            motivo=payload['motivo'],
+            actor=actor,
+            bitacora=reprogramming_note(before['fecha_termino'], after['fecha_termino']),
+        )
+    documental = {
+        key: value for key, value in before.items() if key != 'fecha_termino'
+    }
+    audit_trail.record_change(
+        'OT_DOCUMENTO_CORREGIDO',
+        entidad_tipo='catalogo_ot',
+        entidad_id=order.item,
+        ot_id=order.item,
+        before=documental,
+        after={key: after[key] for key in documental},
+        motivo=payload['motivo'] or 'Edición de la OT.',
+        actor=actor,
+    )
     return order
+
+
+def reprogramming_note(previous, current):
+    """Línea legible que sustituye a la que sólo decía el valor nuevo."""
+    shown_previous = previous.strftime('%d/%m/%Y') if previous else 'sin fecha'
+    shown_current = current.strftime('%d/%m/%Y') if current else 'sin fecha'
+    return f'Reprogramó la fecha de término: {shown_previous} → {shown_current}.'

@@ -33,6 +33,31 @@ from utils.production_schema import reset_production_schema_state
 from utils.schema_capabilities import reset_schema_capabilities
 
 
+def _alembic_head():
+    """Revisión cabeza leída de ``migrations/versions``.
+
+    Escrita a mano se quedaría atrás en la primera migración nueva y el
+    fixture ``migrated_schema`` empezaría a sellar una revisión antigua sin
+    que nadie lo notara.
+    """
+    import re
+
+    versions = Path(__file__).resolve().parent.parent / 'migrations' / 'versions'
+    revisions = {}
+    for path in versions.glob('*.py'):
+        source = path.read_text(encoding='utf-8')
+        current = re.search(r"^revision\s*=\s*['\"]([^'\"]+)", source, re.M)
+        previous = re.search(r"^down_revision\s*=\s*['\"]([^'\"]+)", source, re.M)
+        if current:
+            revisions[current.group(1)] = previous.group(1) if previous else None
+    parents = {value for value in revisions.values() if value}
+    heads = sorted(key for key in revisions if key not in parents)
+    return heads[-1] if heads else None
+
+
+ALEMBIC_HEAD = _alembic_head()
+
+
 @pytest.fixture()
 def app():
     flask_app.config.update(
@@ -118,6 +143,42 @@ def ids(app):
                 for role in ('viewer', 'editor', 'admin')
             },
         }
+
+
+@pytest.fixture()
+def migrated_schema(app):
+    """Hace que el esquema de pruebas se declare migrado hasta la cabeza.
+
+    La suite construye su esquema con ``create_all()``, así que no existe
+    ``alembic_version`` y ``get_schema_capabilities()`` informa todas las
+    capacidades en falso.  Las tablas están —``create_all()`` las crea todas—
+    pero el código toma su rama degradada y nunca llega a usarlas.  Una prueba
+    escrita sin esto no ejerce el camino que corre una base real.
+
+    Se sella la revisión de verdad en lugar de parchear la función, para que la
+    capacidad se lea por el mismo camino que en producción, y se retira al
+    terminar: el archivo SQLite sobrevive entre pruebas y ``drop_all()`` no
+    conoce ``alembic_version``, así que dejarla sellada contaminaría al resto
+    de la suite.
+    """
+    from sqlalchemy import text
+
+    with app.app_context():
+        db.session.execute(text(
+            'CREATE TABLE IF NOT EXISTS alembic_version '
+            '(version_num VARCHAR(32) NOT NULL)'
+        ))
+        db.session.execute(text('DELETE FROM alembic_version'))
+        db.session.execute(text(
+            'INSERT INTO alembic_version (version_num) VALUES (:revision)'
+        ), {'revision': ALEMBIC_HEAD})
+        db.session.commit()
+        reset_schema_capabilities()
+    yield ALEMBIC_HEAD
+    with app.app_context():
+        db.session.execute(text('DROP TABLE IF EXISTS alembic_version'))
+        db.session.commit()
+        reset_schema_capabilities()
 
 
 @pytest.fixture()

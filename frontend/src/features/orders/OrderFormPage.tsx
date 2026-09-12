@@ -34,6 +34,10 @@ function OrderForm({ mode, orderId, orderRef }: {
 }) {
   const navigate = useNavigate()
   const [form, setForm] = useState<OrderMutationPayload>(emptyForm)
+  // Las fechas tal como se cargaron. Sin ellas no hay forma de distinguir
+  // «abrió el formulario y guardó» de «movió el compromiso», y es justo esa
+  // diferencia la que decide si hace falta explicar el cambio.
+  const [loadedDates, setLoadedDates] = useState({ start: '', end: '' })
   const [loading, setLoading] = useState(mode === 'edit')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<ApiClientError | Error | null>(null)
@@ -42,11 +46,14 @@ function OrderForm({ mode, orderId, orderRef }: {
     if (mode !== 'edit' || orderId === null) return
     const id = orderId
     const controller = new AbortController()
-    getOrder(id, controller.signal).then((order) => setForm({
-      ot: order.number, cliente: order.client || '', descripcion: order.description || '',
-      fecha_iniciado: order.dates.start || '', fecha_termino: order.dates.end || '',
-      estado: order.status || 'No Empezado', expected_version: order.version,
-    })).catch((reason: unknown) => {
+    getOrder(id, controller.signal).then((order) => {
+      setForm({
+        ot: order.number, cliente: order.client || '', descripcion: order.description || '',
+        fecha_iniciado: order.dates.start || '', fecha_termino: order.dates.end || '',
+        estado: order.status || 'No Empezado', expected_version: order.version,
+      })
+      setLoadedDates({ start: order.dates.start || '', end: order.dates.end || '' })
+    }).catch((reason: unknown) => {
       if (!(reason instanceof DOMException && reason.name === 'AbortError')) setError(reason instanceof Error ? reason : new Error('No se pudo cargar la OT.'))
     }).finally(() => { if (!controller.signal.aborted) setLoading(false) })
     return () => controller.abort()
@@ -63,6 +70,10 @@ function OrderForm({ mode, orderId, orderRef }: {
     } finally { setSaving(false) }
   }
 
+  const startMoved = mode === 'edit' && form.fecha_iniciado !== loadedDates.start
+  const endMoved = mode === 'edit' && form.fecha_termino !== loadedDates.end
+  const datesMoved = startMoved || endMoved
+
   if (loading) return <LoadingState label="Cargando orden de trabajo" />
   return <section className="page order-form-page" aria-labelledby="order-form-title">
     <header className="page-header"><div><Link className="back-link" to={mode === 'edit' ? orderPath(orderRef) : '/orders'}><Icon name="back" /> Volver</Link><h1 className="page-title" id="order-form-title">{mode === 'create' ? 'Nueva OT' : 'Editar OT'}</h1><p className="page-subtitle">Información general de la orden de trabajo</p></div></header>
@@ -74,6 +85,13 @@ function OrderForm({ mode, orderId, orderRef }: {
       <div className="field"><label htmlFor="order-start">Fecha de inicio</label><input id="order-start" type="date" required value={form.fecha_iniciado} onChange={(event) => setForm({ ...form, fecha_iniciado: event.target.value })} /></div>
       <div className="field"><label htmlFor="order-end">Fecha de término</label><input id="order-end" type="date" required min={form.fecha_iniciado || undefined} value={form.fecha_termino} onChange={(event) => setForm({ ...form, fecha_termino: event.target.value })} /></div>
       <div className="field"><label htmlFor="order-state">Estado</label><select id="order-state" value={form.estado} onChange={(event) => setForm({ ...form, estado: event.target.value })}><option>No Empezado</option><option>En Proceso</option><option>Terminado</option></select></div>
+      {datesMoved && <div className="field order-form__wide order-form__reason">
+        <label htmlFor="order-reason">{endMoved ? 'Motivo de la reprogramación' : 'Motivo del cambio de fecha'}</label>
+        <textarea id="order-reason" rows={2} required maxLength={2000} value={form.motivo || ''} placeholder={endMoved ? 'Por ejemplo: ampliación de alcance autorizada por el cliente.' : 'Por ejemplo: corrección de la fecha transcrita del documento.'} onChange={(event) => setForm({ ...form, motivo: event.target.value })} />
+        <p className="field__hint">{endMoved
+          ? `Se guarda junto a la fecha anterior (${loadedDates.end || 'sin fecha'}), de modo que el compromiso original siga siendo consultable.`
+          : `Se guarda junto a la fecha anterior (${loadedDates.start || 'sin fecha'}).`}</p>
+      </div>}
       <footer className="order-form__actions"><Link className="button button--secondary" to={mode === 'edit' ? orderPath(orderRef) : '/orders'}>Cancelar</Link><button className="button button--primary" disabled={saving}>{saving ? 'Guardando…' : mode === 'create' ? 'Crear OT' : 'Guardar cambios'}</button></footer>
     </form>
   </section>
