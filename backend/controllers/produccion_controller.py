@@ -1514,8 +1514,43 @@ def _normalized_process_rows(component, route_steps, process_catalog, user_id):
     return rows
 
 
-def _sync_normalized_process_progress(component, field_name, value, user_id):
-    """Replica una edición V1 en el avance normalizado durante la transición."""
+def _declared_work_date(raw):
+    """Día en que se hizo el trabajo, tal como lo declara quien registra.
+
+    Devuelve ``None`` cuando no se declara ninguna, y entonces el llamador
+    conserva el comportamiento anterior. Una fecha futura se rechaza: el
+    trabajo no se hizo mañana, así que es una errata, y dejarla pasar
+    contaminaría la duración real y cualquier indicador que dependa de ella.
+    """
+    text = str(raw or '').strip()
+    if not text:
+        return None
+    try:
+        declared = date.fromisoformat(text)
+    except ValueError:
+        raise ValidationError(
+            'La fecha de trabajo debe tener formato AAAA-MM-DD.'
+        ) from None
+    if declared > date.today():
+        raise ValidationError(
+            'La fecha de trabajo no puede ser futura.'
+        )
+    return declared
+
+
+def _sync_normalized_process_progress(
+    component, field_name, value, user_id, work_date=None,
+):
+    """Replica una edición V1 en el avance normalizado durante la transición.
+
+    ``work_date`` es el día en que se hizo el trabajo, declarado por quien
+    registra. Sin él, estas dos columnas guardaban ``date.today()``: la fecha
+    en que alguien tecleó la información, no la fecha en que ocurrió. Como el
+    registro de planta es retrospectivo, quedaban desplazadas de forma
+    sistemática, y además ``date.today()`` devuelve el día del servidor, que en
+    el contenedor es UTC: un avance registrado después de las 19:00 de Lima se
+    estampaba con la fecha del día siguiente.
+    """
     if field_name not in PROCESS_FIELDS:
         return
     process_code = next(
@@ -1539,11 +1574,12 @@ def _sync_normalized_process_progress(component, field_name, value, user_id):
         return
 
     completed = None if value is None else max(int(value), 0)
+    stamp = work_date or date.today()
     progress.cantidad_completada = completed
     if completed is not None and completed > 0 and progress.fecha_inicio is None:
-        progress.fecha_inicio = date.today()
+        progress.fecha_inicio = stamp
     if completed is not None and completed >= max(component.cantidad or 0, 0):
-        progress.fecha_fin = date.today()
+        progress.fecha_fin = stamp
     elif completed is None or completed < max(component.cantidad or 0, 0):
         progress.fecha_fin = None
     progress.actualizado_por_id = user_id
@@ -1564,7 +1600,7 @@ def _component_process_sequence(component):
     return ['hab', 'arm', 'sol', 'lim', 'lib', 'gal', 'are', 'pin', 'des']
 
 
-def _apply_process_sequence_rules(component, field_name, value, user_id):
+def _apply_process_sequence_rules(component, field_name, value, user_id, work_date=None):
     """Valida el flujo y eleva pasos previos que ya tenían avance."""
     if field_name == 'des_real' or value is None or int(value) <= 0:
         return {}
@@ -1601,6 +1637,7 @@ def _apply_process_sequence_rules(component, field_name, value, user_id):
                 previous_field,
                 int(value),
                 user_id,
+                work_date,
             )
             adjusted[previous_field] = int(value)
     return adjusted
@@ -2415,12 +2452,14 @@ def actualizar_celda():
             field_name,
             data.get('valor'),
         )
+        work_date = _declared_work_date(data.get('fecha_trabajo'))
         previous_value = getattr(component, field_name)
         adjusted_fields = _apply_process_sequence_rules(
             component,
             field_name,
             validated_value,
             current_user.id,
+            work_date,
         ) if field_name in PROCESS_FIELDS else {}
         if previous_value == validated_value and not adjusted_fields:
             if field_name == 'operario':
@@ -2445,6 +2484,7 @@ def actualizar_celda():
             field_name,
             validated_value,
             current_user.id,
+            work_date,
         )
         if field_name == 'operario':
             _sync_personnel_assignments(
