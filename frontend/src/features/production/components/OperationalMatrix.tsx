@@ -71,7 +71,7 @@ function processStatus(cell: ProductionOrderComponent['processes'][number]) {
 }
 
 // Historical production matrix: two sticky header levels (process group with its
-// identity rule + Prog / Real / % Av fields), frozen element identity block on
+// identity rule + Req. / Real / % Av fields), frozen element identity block on
 // the left and the dark authoritative TOTAL column pinned to the right.
 export function OperationalMatrix({
   orderId,
@@ -356,8 +356,8 @@ export function OperationalMatrix({
               <th className="matrix-col-weight matrix-col-weight--total" scope="col">Peso T. kg</th>
               {processColumns.map((process) => (
                 <Fragment key={process.code}>
-                  <th className="matrix-field" scope="col">Prog</th>
-                  <th className="matrix-field matrix-field--real" scope="col">Real</th>
+                  <th className="matrix-field" scope="col" title="Cantidad requerida del elemento para este proceso">Req.</th>
+                  <th className="matrix-field matrix-field--real" scope="col" title="Cantidad ya fabricada en este proceso">Real</th>
                   <th className="matrix-field matrix-field--pct" scope="col">% Av</th>
                 </Fragment>
               ))}

@@ -34,7 +34,7 @@ export const ORDER_LIST_ITEM: OrderListItem = {
   client: null,
   description: null,
   status: null,
-  dates: { start: null, end: null },
+  dates: { start: null, end: null, doc_start: null, doc_commitment: null },
   progress: { production: 0, warehouse: 0 },
 }
 

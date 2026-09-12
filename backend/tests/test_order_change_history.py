@@ -316,3 +316,22 @@ def test_the_log_line_now_says_where_the_date_came_from(
     assert len(entries) == before + 1
     assert '30/09/2026' in entries[-1].mensaje
     assert '20/10/2026' in entries[-1].mensaje
+
+
+# --- los nombres de las fechas -----------------------------------------------
+
+def test_the_api_names_what_each_date_is(app, client, login, ids, admin):
+    """`start` y `end` no dicen de qué fecha hablan.
+
+    Las dos son transcripción del documento que originó la OT: su fecha de
+    inicio declarada y su compromiso de entrega. Ni son un plan interno ni son
+    un hecho, y la tabla las rotulaba «Inicio» y «Término» como si lo fueran.
+    Los nombres antiguos se conservan mientras haya clientes que los lean.
+    """
+    session = login('admin')
+
+    dates = session.get(f"/api/v1/orders/{ids['ot']}").get_json()['data']['dates']
+
+    assert dates['doc_start'] == dates['start']
+    assert dates['doc_commitment'] == dates['end']
+    assert dates['doc_commitment'] == '2026-09-30'

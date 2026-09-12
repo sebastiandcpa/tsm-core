@@ -19,7 +19,10 @@ const order: OrderSummary = {
   client: 'CENS',
   description: 'SUMINISTRO DE TORRE AUTOSOPORTADA TRIANGULAR 48M',
   status: 'En Proceso',
-  dates: { start: '2026-07-21', end: '2027-02-24' },
+  dates: {
+    start: '2026-07-21', end: '2027-02-24',
+    doc_start: '2026-07-21', doc_commitment: '2027-02-24',
+  },
   progress: { production: 14.6, warehouse: 4.2 },
   site: null,
   summary: {

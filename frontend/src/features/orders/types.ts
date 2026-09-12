@@ -2,7 +2,7 @@
  * Orders (Catálogo OT) API contracts — mirrors utils/order_read_model.
  */
 
-import type { OrderDates } from '../../shared/types'
+import type { OrderDocumentDates } from '../../shared/types'
 
 export interface OrderProgress {
   production: number
@@ -15,7 +15,7 @@ export interface OrderListItem {
   client: string | null
   description: string | null
   status: string | null
-  dates: OrderDates
+  dates: OrderDocumentDates
   progress: OrderProgress
 }
 

@@ -115,7 +115,14 @@ def test_orders_returns_explicit_paginated_contract(client, login):
         'client': 'Cliente de prueba',
         'description': 'OT para pruebas de seguridad',
         'status': 'En Proceso',
-        'dates': {'start': '2026-07-30', 'end': '2026-09-30'},
+        # `start`/`end` no dicen de qué fecha hablan. Las dos son transcripción
+        # del documento que originó la OT —su inicio declarado y su compromiso
+        # de entrega—, y los nombres con apellido son los que lo declaran. Los
+        # antiguos siguen publicándose mientras haya clientes que los lean.
+        'dates': {
+            'start': '2026-07-30', 'end': '2026-09-30',
+            'doc_start': '2026-07-30', 'doc_commitment': '2026-09-30',
+        },
         'progress': {'production': 0.0, 'warehouse': 0.0},
     }
     serialized = str(payload).lower()

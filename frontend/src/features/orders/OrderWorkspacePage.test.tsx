@@ -39,7 +39,10 @@ function workspaceFor(user: CurrentUser): OrderWorkspace {
       description: 'Estructura nave principal',
       status: 'En Proceso',
       site: 'Taller Lima',
-      dates: { start: '2026-08-01', end: '2026-09-15' },
+      dates: {
+        start: '2026-08-01', end: '2026-09-15',
+        doc_start: '2026-08-01', doc_commitment: '2026-09-15',
+      },
       progress: { production: 62.5, warehouse: 40 },
       summary: { packing_lists: 1, fabrication_items: 4, supply_items: 2, total_weight_kg: 1200, advanced_weight_kg: 750 },
       legacy_routes: { orders: '/catalogo-ot', production: '/produccion/7' },

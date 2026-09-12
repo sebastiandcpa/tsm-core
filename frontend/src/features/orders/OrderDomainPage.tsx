@@ -140,7 +140,7 @@ function OrderDomainView({ domain, numericId }: { domain: Domain; numericId: num
 
         <div className="object-header__meta">
           <div className="meta-group"><span className="meta-label">Cliente</span><strong className="meta-value">{order.client || 'Sin cliente'}</strong><small className="meta-subtext">{order.site || 'Sin site registrado'}</small></div>
-          <div className="meta-group"><span className="meta-label">Periodo</span><strong className="meta-value">{displayDate(order.dates.start)}</strong><small className="meta-subtext">hasta {displayDate(order.dates.end)}</small></div>
+          <div className="meta-group"><span className="meta-label" title="Fechas declaradas en el documento que originó la OT">Periodo documental</span><strong className="meta-value">{displayDate(order.dates.doc_start)}</strong><small className="meta-subtext">compromiso {displayDate(order.dates.doc_commitment)}</small></div>
           <div className="meta-group"><span className="meta-label">Peso planificado</span><strong className="meta-value">{numberFormatter.format(order.summary.total_weight_kg)} kg</strong><small className="meta-subtext">{order.summary.fabrication_items} elementos de fabricación</small></div>
           <div className="meta-group meta-group--progress"><span className="meta-label">{config.progressLabel}</span><strong className="meta-value">{progress.toFixed(1)}%</strong><ProgressBar value={progress} label={config.progressLabel} /></div>
         </div>

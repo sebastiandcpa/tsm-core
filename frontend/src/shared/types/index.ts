@@ -27,9 +27,32 @@ export interface AuthContext {
   user: CurrentUser | null
 }
 
+/**
+ * Un par de fechas sin apellido.
+ *
+ * Lo usan los procesos de un elemento, donde `start` y `end` son las fechas
+ * **reales** del trabajo. No sirve para la OT: ahí las mismas dos claves
+ * significan otra cosa, y confundirlas es el origen de que el sistema tenga
+ * seis columnas distintas capaces de afirmar que una OT «empezó».
+ */
 export interface OrderDates {
   start: string | null
   end: string | null
+}
+
+/**
+ * Fechas de la OT, que son transcripción del documento que la originó: ni el
+ * inicio real de fabricación ni un plan interno.
+ */
+export interface OrderDocumentDates extends OrderDates {
+  /** @deprecated Sin apellido; dice «inicio» sin decir de qué. Usa `doc_start`. */
+  start: string | null
+  /** @deprecated Sin apellido. Usa `doc_commitment`. */
+  end: string | null
+  /** Fecha de inicio declarada en el documento de origen. */
+  doc_start: string | null
+  /** Fecha de término comprometida en el documento de origen. */
+  doc_commitment: string | null
 }
 
 export interface PageMeta {

@@ -309,8 +309,8 @@ export function OrdersPage() {
                   <CardProgress label="Abastecimiento" value={order.progress.warehouse} tone="warehouse" />
                 </div>
                 <div className="orders-card__foot">
-                  <span>Inicio {displayDate(order.dates.start)}</span>
-                  <span>Término {displayDate(order.dates.end)}</span>
+                  <span title="Inicio declarado en el documento de origen">Inicio doc. {displayDate(order.dates.doc_start)}</span>
+                  <span title="Término comprometido en el documento de origen">Compromiso {displayDate(order.dates.doc_commitment)}</span>
                 </div>
               </Link>
             ))}
@@ -320,14 +320,14 @@ export function OrdersPage() {
         {!loading && !error && recentOrders.length > 0 && view === 'table' && (
           <div className="data-table-scroll">
             <table className="data-table orders-table">
-              <thead><tr><th className="col-ot" scope="col">OT</th><th className="orders-col-client" scope="col">Cliente</th><th className="orders-col-desc" scope="col">Descripción</th><th className="col-date" scope="col">Inicio</th><th className="col-date" scope="col">Término</th><th className="col-progress" scope="col">Fabricación</th><th className="col-progress" scope="col">Abastecimiento</th><th className="col-status" scope="col">Estado</th></tr></thead>
+              <thead><tr><th className="col-ot" scope="col">OT</th><th className="orders-col-client" scope="col">Cliente</th><th className="orders-col-desc" scope="col">Descripción</th><th className="col-date" scope="col" title="Fecha de inicio declarada en el documento que originó la OT. No es el inicio real de fabricación.">Inicio doc.</th><th className="col-date" scope="col" title="Fecha de término comprometida en el documento que originó la OT.">Compromiso</th><th className="col-progress" scope="col">Fabricación</th><th className="col-progress" scope="col">Abastecimiento</th><th className="col-status" scope="col">Estado</th></tr></thead>
               <tbody>{recentOrders.map((order) => (
                 <tr key={order.id}>
                   <th scope="row" className="col-ot"><Link to={orderPath(order.number)} title={`Abrir OT ${order.number}`}>{order.number}<Icon name="chevron" /></Link></th>
                   <td className="orders-col-client" title={order.client || undefined}>{order.client || '—'}</td>
                   <td className="orders-col-desc" title={order.description || undefined}>{order.description || '—'}</td>
-                  <td className="col-date">{displayDate(order.dates.start)}</td>
-                  <td className="col-date">{displayDate(order.dates.end)}</td>
+                  <td className="col-date">{displayDate(order.dates.doc_start)}</td>
+                  <td className="col-date">{displayDate(order.dates.doc_commitment)}</td>
                   <td className="col-progress"><ProgressCell value={order.progress.production} /></td>
                   <td className="col-progress"><ProgressCell value={order.progress.warehouse} /></td>
                   <td className="col-status"><StatusBadge status={order.status} /></td>

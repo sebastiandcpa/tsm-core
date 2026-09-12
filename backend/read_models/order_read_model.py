@@ -166,9 +166,16 @@ def _order_dto(order, production: dict | None, warehouse: dict | None) -> dict:
         'client': order.cliente or None,
         'description': order.descripcion or None,
         'status': order.estado or None,
+        # `start`/`end` no dicen de qué fecha hablan, y son la transcripción
+        # del documento que originó la OT: su fecha de inicio declarada y su
+        # compromiso de entrega. Ni son un plan interno ni son un hecho. Los
+        # nombres con apellido son los oficiales; los antiguos se conservan
+        # mientras haya clientes que los lean.
         'dates': {
             'start': _iso_date(order.fecha_iniciado),
             'end': _iso_date(order.fecha_termino),
+            'doc_start': _iso_date(order.fecha_iniciado),
+            'doc_commitment': _iso_date(order.fecha_termino),
         },
         'progress': {
             'production': _percentage(production.get('progress')),
