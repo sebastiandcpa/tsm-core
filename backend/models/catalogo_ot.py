@@ -464,6 +464,15 @@ class BloqueoOT(db.Model):
             name='ck_bloqueos_ot_resolucion',
         ),
         db.Index('ix_bloqueos_ot_ot_fecha', 'ot_id', 'fecha_bloqueo'),
+        # Parcial: sirve a «¿esta OT está detenida ahora?», que es la consulta
+        # caliente. El índice completo de arriba sirve a la otra, «lista todas
+        # sus paradas por fecha». Lo creó la revisión 0020 y el modelo no lo
+        # declaraba, así que create_all() construía una tabla sin él.
+        db.Index(
+            'ix_bloqueos_ot_activos', 'ot_id', db.text('fecha_bloqueo DESC'),
+            postgresql_where=db.text('NOT resuelto'),
+            sqlite_where=db.text('NOT resuelto'),
+        ),
     )
 
     id = db.Column(db.Integer, primary_key=True)

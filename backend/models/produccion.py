@@ -802,8 +802,17 @@ RutaProduccion.__table__.append_column(db.Column(
     db.Integer,
     db.ForeignKey('catalogo_ot.item', ondelete='RESTRICT'),
     nullable=True,
-    unique=True,
 ))
+
+# La revision 0028 impone la unicidad con un indice unico, no con una
+# restriccion. Declararlo con su nombre real hace que modelo y base digan lo
+# mismo; `unique=True` en la columna pedia una restriccion sin nombre, que es
+# la misma garantia descrita de otra forma.
+db.Index(
+    'uq_rutas_produccion_ot',
+    RutaProduccion.__table__.c.ot_id,
+    unique=True,
+)
 
 
 class RutaProduccionOT(db.Model):
@@ -1104,6 +1113,17 @@ class PackingListRevisionItem(db.Model):
             name='ck_revision_item_fila_origen',
         ),
         db.CheckConstraint('cantidad >= 0', name='ck_revision_item_cantidad'),
+        # Los crea la revisión 0021. Sin declararlos aquí, el create_all() de
+        # las pruebas construye una tabla más débil que la real y una prueba
+        # puede insertar un peso negativo que producción rechazaría.
+        db.CheckConstraint(
+            'peso_unitario_kg IS NULL OR peso_unitario_kg >= 0',
+            name='ck_revision_item_peso_unitario',
+        ),
+        db.CheckConstraint(
+            'peso_total_kg IS NULL OR peso_total_kg >= 0',
+            name='ck_revision_item_peso_total',
+        ),
         db.CheckConstraint(
             "categoria IN ('FABRICACION','PERNERIA','SUMINISTRO','OTRO')",
             name='ck_revision_item_categoria',
@@ -1264,6 +1284,29 @@ for _column in (
 ):
     AvanceElementoProceso.__table__.append_column(_column)
 
+# Restricción de la revisión 0024 sobre una columna recién añadida. Se declara
+# aquí, y no en ``__table_args__``, porque la columna a la que se refiere no
+# existe todavía cuando se evalúa la clase.
+AvanceElementoProceso.__table__.append_constraint(db.CheckConstraint(
+    "estado IN ('PENDIENTE','LISTO','EN_EJECUCION','PAUSADO',"
+    "'BLOQUEADO','COMPLETADO','OMITIDO')",
+    name='ck_avance_estado_v5',
+))
+
+# ``ck_avance_omitido_v5`` —«aplica OR estado = 'OMITIDO'»— existe en la base
+# desde la 0024 y los datos reales lo cumplen: 849 filas no aplicables, todas
+# OMITIDO. Aun así NO se declara aquí, y la razón es de diseño, no un descuido.
+#
+# Este modelo sirve a los dos esquemas. La rama V4 de
+# ``produccion_controller`` crea la fila sin tocar ``estado`` —la columna ni
+# siquiera está mapeada en la clase base— y deja que aplique el server_default
+# 'PENDIENTE'. Con la restricción declarada, ``create_all()` la impondría
+# también sobre ese camino degradado y rompería 68 pruebas que ejercen
+# justamente la compatibilidad V4.
+#
+# La restricción es correcta donde importa: la base real la impone y el camino
+# V5 escribe 'OMITIDO' explícitamente.
+
 
 class AvanceElementoProcesoV5(db.Model):
     """V5 execution view tied to a frozen route step."""
@@ -1346,6 +1389,22 @@ for _column in (
     db.Column('vigente_hasta', db.DateTime(timezone=True), nullable=True),
 ):
     AsignacionPersonalProceso.__table__.append_column(_column)
+
+for _constraint in (
+    db.CheckConstraint(
+        "rol_trabajo IN ('RESPONSABLE','APOYO')", name='ck_asignacion_rol_trabajo',
+    ),
+    db.CheckConstraint(
+        "estado IN ('PENDIENTE','ACTIVA','COMPLETADA','CANCELADA')",
+        name='ck_asignacion_estado_v5',
+    ),
+    db.CheckConstraint(
+        'vigente_hasta IS NULL OR vigente_desde IS NULL '
+        'OR vigente_hasta >= vigente_desde',
+        name='ck_asignacion_vigencia',
+    ),
+):
+    AsignacionPersonalProceso.__table__.append_constraint(_constraint)
 
 db.Index(
     'uq_asignacion_personal_activa_v5',

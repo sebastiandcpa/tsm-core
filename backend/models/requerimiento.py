@@ -74,11 +74,16 @@ class Requerimiento(db.Model):
             name='ck_requerimientos_referencia_unica',
         ),
         db.Index('ix_requerimientos_tipo_fecha', 'tipo', 'fecha'),
+        # El nombre real de la restriccion unica que existe en la base.
+        # Declararla asi -en vez de `unique=True, index=True` en la columna-
+        # evita que el modelo pida ademas un segundo indice sobre `numero`:
+        # eso es lo que habia creado uno redundante junto al unico.
+        db.UniqueConstraint('numero', name='uq_requerimientos_numero'),
     )
 
     id = db.Column(db.Integer, primary_key=True)
     #: Lo teclea el usuario. La unicidad la garantiza la base, no el formulario.
-    numero = db.Column(db.String(50), unique=True, nullable=False, index=True)
+    numero = db.Column(db.String(50), nullable=False)
     #: DATE real; la implementación anterior guardaba texto y eso impedía
     #: ordenar, filtrar por rango y exportar la fecha como fecha.
     fecha = db.Column(db.Date, nullable=False, index=True)
