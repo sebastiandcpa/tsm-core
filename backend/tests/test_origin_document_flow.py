@@ -459,6 +459,123 @@ def test_missing_drive_credentials_have_an_actionable_document_error(monkeypatch
     )
 
 
+def _http_error(status, reason, message):
+    from googleapiclient.errors import HttpError
+    import httplib2
+    import json as _json
+
+    resp = httplib2.Response({'status': status})
+    body = _json.dumps({
+        'error': {'code': status, 'message': message, 'errors': [{'reason': reason, 'message': message}]},
+    }).encode()
+    return HttpError(resp, body, uri='https://www.googleapis.com/upload/drive/v3/files')
+
+
+def test_a_quota_exceeded_error_is_not_reported_as_missing_permission(monkeypatch):
+    """Drive devuelve 403 + storageQuotaExceeded con un mensaje en inglés que
+    habla de "permissions": si se leyera sólo el texto, se confundiría con
+    falta de permiso. La cuenta de servicio puede tener Editor en la carpeta
+    y aun así fallar por falta de cuota; el mensaje debe distinguirlo.
+    """
+    from controllers import reporte_fotografico_controller as drive_controller
+
+    monkeypatch.setattr(drive_controller, 'get_drive_service', lambda: object())
+    monkeypatch.setattr(
+        drive_controller, 'ensure_ot_category_folder',
+        lambda *_a, **_k: {
+            'ot_folder_id': 'ot-1', 'ot_folder_name': 'OT_2026-0133',
+            'category_folder_id': 'cat-1', 'category_folder_name': 'ORIGEN',
+        },
+    )
+
+    def subir(*_args, **_kwargs):
+        raise _http_error(
+            403, 'storageQuotaExceeded',
+            'The user does not have sufficient permissions for this file.',
+        )
+
+    monkeypatch.setattr(drive_controller, 'upload_drive_file', subir)
+
+    with pytest.raises(service.OriginDocumentStorageError) as captured:
+        service.store_in_drive('2026-0133', 'origen.pdf', b'%PDF-local')
+
+    assert captured.value.status == 507
+    assert 'permiso de Editor' not in str(captured.value)
+    assert 'cuota' in str(captured.value).lower()
+
+
+def test_a_real_permission_error_still_names_the_editor_role(monkeypatch):
+    from controllers import reporte_fotografico_controller as drive_controller
+
+    monkeypatch.setattr(drive_controller, 'get_drive_service', lambda: object())
+    monkeypatch.setattr(
+        drive_controller, 'ensure_ot_category_folder',
+        lambda *_a, **_k: {
+            'ot_folder_id': 'ot-1', 'ot_folder_name': 'OT_2026-0133',
+            'category_folder_id': 'cat-1', 'category_folder_name': 'ORIGEN',
+        },
+    )
+
+    def subir(*_args, **_kwargs):
+        raise _http_error(
+            403, 'insufficientFilePermissions', 'The user does not have sufficient permissions for this file.',
+        )
+
+    monkeypatch.setattr(drive_controller, 'upload_drive_file', subir)
+
+    with pytest.raises(service.OriginDocumentStorageError) as captured:
+        service.store_in_drive('2026-0133', 'origen.pdf', b'%PDF-local')
+
+    assert captured.value.status == 403
+    assert 'permiso de Editor' in str(captured.value)
+
+
+def test_a_missing_drive_folder_names_the_step_that_failed(monkeypatch):
+    from controllers import reporte_fotografico_controller as drive_controller
+
+    monkeypatch.setattr(drive_controller, 'get_drive_service', lambda: object())
+
+    def crear_carpeta(*_args, **_kwargs):
+        raise _http_error(404, 'notFound', 'File not found: cat-1.')
+
+    monkeypatch.setattr(drive_controller, 'ensure_ot_category_folder', crear_carpeta)
+
+    with pytest.raises(service.OriginDocumentStorageError) as captured:
+        service.store_in_drive('2026-0133', 'origen.pdf', b'%PDF-local')
+
+    assert captured.value.status == 404
+    assert 'crear la carpeta' in str(captured.value)
+
+
+def test_an_unrecognized_drive_failure_shows_the_real_message_not_a_guess(monkeypatch):
+    """Un 403 sin una razón de permiso reconocida no debe convertirse en
+    "permiso de Editor": eso sería exactamente el mismo error que este arreglo
+    corrige, con una razón distinta. Debe mostrarse lo que Drive dijo.
+    """
+    from controllers import reporte_fotografico_controller as drive_controller
+
+    monkeypatch.setattr(drive_controller, 'get_drive_service', lambda: object())
+    monkeypatch.setattr(
+        drive_controller, 'ensure_ot_category_folder',
+        lambda *_a, **_k: {
+            'ot_folder_id': 'ot-1', 'ot_folder_name': 'OT_2026-0133',
+            'category_folder_id': 'cat-1', 'category_folder_name': 'ORIGEN',
+        },
+    )
+
+    def subir(*_args, **_kwargs):
+        raise _http_error(403, 'rateLimitExceeded', 'User rate limit exceeded.')
+
+    monkeypatch.setattr(drive_controller, 'upload_drive_file', subir)
+
+    with pytest.raises(service.OriginDocumentStorageError) as captured:
+        service.store_in_drive('2026-0133', 'origen.pdf', b'%PDF-local')
+
+    assert captured.value.status == 403
+    assert 'permiso de Editor' not in str(captured.value)
+    assert 'User rate limit exceeded' in str(captured.value)
+
+
 def test_an_analysis_belongs_to_whoever_uploaded_it(
     app, client, login, ids, admin, migrated_schema, drive,
 ):

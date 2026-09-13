@@ -23,6 +23,7 @@ falla, el llamador revierte y la OT queda como estaba.
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import re
 import uuid
@@ -477,6 +478,83 @@ def documentary_commitment(documento):
     return validate_documental(documento.get('datos'))['doc_fecha_termino']
 
 
+#: Razones que Drive devuelve en un 403 cuando el problema es cuota o espacio,
+#: no permiso. El mensaje humano de Drive para estas ("The user does not have
+#: sufficient permissions for this file") suena a permiso aunque no lo sea, así
+#: que la razón estructurada manda, no el texto. Un límite de tasa
+#: (rateLimitExceeded) queda fuera a propósito: es transitorio, no falta de
+#: espacio, y etiquetarlo como cuota sería otra adivinanza incorrecta.
+_DRIVE_QUOTA_REASONS = {
+    'storageQuotaExceeded', 'quotaExceeded', 'teamDriveFileLimitExceeded',
+    'dailyLimitExceeded',
+}
+#: Razones de un 401/403 que sí son, de manera inequívoca, falta de permiso.
+_DRIVE_PERMISSION_REASONS = {
+    'insufficientFilePermissions', 'insufficientPermissions', 'forbidden',
+    'appNotAuthorizedToFile',
+}
+_DRIVE_NOT_FOUND_REASONS = {'notFound', 'fileNotFound'}
+
+
+def _drive_error_payload(error):
+    """``(razon, mensaje)`` del cuerpo JSON que devolvió Drive, si se pudo leer.
+
+    ``HttpError.content`` es JSON con la forma
+    ``{"error": {"message": "...", "errors": [{"reason": "...", ...}]}}``.
+    Si el error no trae ese cuerpo (por ejemplo, no vino de la API de Drive),
+    no se inventa nada: se devuelve ``(None, None)`` y quien llama cae al
+    mensaje de Python.
+    """
+    raw = getattr(error, 'content', None)
+    if not raw:
+        return None, None
+    try:
+        payload = json.loads(raw)
+    except (TypeError, ValueError):
+        return None, None
+    body = payload.get('error') if isinstance(payload, dict) else None
+    if not isinstance(body, dict):
+        return None, None
+    errors = body.get('errors')
+    reason = errors[0].get('reason') if errors and isinstance(errors[0], dict) else None
+    return reason, body.get('message')
+
+
+def _drive_storage_error(step, error):
+    """Traduce un fallo de Drive al mensaje más específico que se pueda sostener.
+
+    Un 403 de Drive no siempre es falta de permiso en la carpeta: cuota de
+    almacenamiento agotada y límite de tasa también llegan como 403, y con un
+    mensaje que en inglés suena igual de "permission". Afirmar "permiso de
+    Editor" para cualquier 401/403 ocultaba la causa real, así que se lee la
+    razón estructurada del cuerpo de Drive y sólo se habla de permiso cuando
+    la razón lo confirma; en cualquier otro caso se muestra lo que Drive
+    realmente dijo, no una adivinanza.
+    """
+    status = int(getattr(getattr(error, 'resp', None), 'status', 0) or 0)
+    reason, drive_message = _drive_error_payload(error)
+    detail = drive_message or reason or str(error) or 'sin detalle'
+
+    if status == 404 or reason in _DRIVE_NOT_FOUND_REASONS:
+        return OriginDocumentStorageError(
+            f'No se encontró la carpeta de Drive al intentar {step} ({detail}).', 404,
+        )
+    if reason in _DRIVE_QUOTA_REASONS:
+        return OriginDocumentStorageError(
+            f'Google Drive no tiene cuota o espacio disponible para {step} ({detail}).', 507,
+        )
+    if status in (401, 403) and reason in _DRIVE_PERMISSION_REASONS:
+        return OriginDocumentStorageError(
+            'La cuenta de servicio necesita permiso de Editor en la carpeta de Drive.',
+            403,
+        )
+    if status in (401, 403):
+        return OriginDocumentStorageError(
+            f'Google Drive rechazó la operación al intentar {step} ({detail}).', 403,
+        )
+    return OriginDocumentStorageError(f'No fue posible {step} ({detail}).', 502)
+
+
 def store_in_drive(ot_code, filename, content):
     """Sube el PDF a la carpeta de documentos de la OT. Devuelve sus metadatos.
 
@@ -498,21 +576,18 @@ def store_in_drive(ot_code, filename, content):
         )
     try:
         folder = ensure_ot_category_folder(service, ot_code, CARPETA_DRIVE)
+    except OriginDocumentStorageError:
+        raise
+    except Exception as error:
+        raise _drive_storage_error('crear la carpeta de la OT en Drive', error) from error
+    try:
         uploaded = upload_drive_file(
             service, folder['category_folder_id'], filename, 'application/pdf', content,
         )
     except OriginDocumentStorageError:
         raise
     except Exception as error:
-        status = int(getattr(getattr(error, 'resp', None), 'status', 0) or 0)
-        if status in {401, 403}:
-            raise OriginDocumentStorageError(
-                'La cuenta de servicio necesita permiso de Editor en la carpeta de Drive.',
-                403,
-            ) from error
-        raise OriginDocumentStorageError(
-            'No fue posible guardar el PDF en Google Drive.', 502,
-        ) from error
+        raise _drive_storage_error('subir el PDF a Drive', error) from error
     invalidate_drive_listing_cache(ot_code)
     return {
         'id': uploaded['id'],
