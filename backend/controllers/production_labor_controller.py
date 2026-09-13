@@ -15,6 +15,7 @@ from models.produccion import (
     PuestoProduccion, RegistroTareoProduccion,
 )
 from services import audit_trail
+from services.process_plan import process_plan
 from services.production_lifecycle import is_closed_state, lifecycle_state
 from services.personnel_directory import (
     RecordNotFound, RecordReferenced, delete_person, delete_position,
@@ -546,6 +547,27 @@ def register_labor_routes(bp, api_error, permission_required):
                 return api_error('SCHEMA_REQUIRED', _schema_required_message(), 409)
             raise
         return jsonify({'data': _plan_payload(plan)})
+
+    @bp.get('/production/orders/<int:order_id>/process-plan')
+    @permission_required('ot.view')
+    def order_process_plan(order_id):
+        """El plan de la OT proceso a proceso, sobre su alcance real.
+
+        Devuelve el alcance aunque no haya plan tecleado: una OT sin plan
+        tiene igualmente sus procesos por delante, y una lista vacía diría
+        que no hay nada que fabricar. Las fechas quedan en ``null`` mientras
+        nadie las escriba, que es lo que de verdad se sabe.
+        """
+        try:
+            plan = process_plan(order_id)
+        except Exception as exc:
+            db.session.rollback()
+            if _is_missing_schema(exc):
+                return api_error('SCHEMA_REQUIRED', _schema_required_message(), 409)
+            raise
+        if plan is None:
+            return api_error('NOT_FOUND', 'La OT no está disponible.', 404)
+        return jsonify({'data': plan})
 
     @bp.patch('/production/orders/<int:order_id>/plan-dates')
     @bp.patch('/production/orders/<int:order_id>/fabrication-dates')

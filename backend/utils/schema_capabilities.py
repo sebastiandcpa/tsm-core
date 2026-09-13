@@ -27,6 +27,7 @@ WORK_DATE_ORIGIN_REVISION = '20260912_0038'
 OT_ORIGEN_REVISION = '20260912_0039'
 OT_PLANIFICACION_REVISION = '20260912_0040'
 OT_FECHAS_DE_CIERRE_REVISION = '20260912_0041'
+OT_PLAN_PROCESO_REVISION = '20260912_0042'
 
 
 @dataclass(frozen=True)
@@ -63,6 +64,8 @@ class SchemaCapabilities:
     #: ``CatalogoOTV5``, así que leer una fila ya las exige. Sirve para poder
     #: informar la capacidad, no para elegir una rama degradada.
     supports_ot_fechas_de_cierre: bool = False
+    #: 20260912_0042: la tabla ot_plan_proceso, el plan por proceso.
+    supports_ot_plan_proceso: bool = False
 
 
 _capabilities_lock = Lock()
@@ -148,6 +151,9 @@ def _read_capabilities(engine):
         ),
         supports_ot_fechas_de_cierre=_at_least(
             revision, OT_FECHAS_DE_CIERRE_REVISION
+        ),
+        supports_ot_plan_proceso=_at_least(
+            revision, OT_PLAN_PROCESO_REVISION
         ),
     )
 

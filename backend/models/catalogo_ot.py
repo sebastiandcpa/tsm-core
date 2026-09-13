@@ -232,6 +232,84 @@ class OTPlanificacion(db.Model):
     )
 
 
+class OTPlanProceso(db.Model):
+    """El plan de fabricación de una OT, proceso a proceso.
+
+    ``ot_planificacion`` dice entre qué fechas se espera fabricar la OT
+    entera. Eso alcanza para filtrar un periodo, pero no para planificar: la
+    pregunta de taller es «¿qué entra a soldadura el lunes?», y la ventana
+    global de la OT no la contesta.
+
+    Nivel
+    -----
+
+    Una fila por **OT y proceso**: unas ocho por OT. Planificar por componente
+    serían entre 2.000 y 3.500 filas por OT —hay entre 252 y 442 componentes—
+    que nadie mantendría al día, y un plan que nadie mantiene es peor que no
+    tener plan. Si algún día hace falta bajar de nivel, se añade ``pl_id`` o
+    ``componente_id`` anulable sin migrar lo ya escrito.
+
+    Lo que deliberadamente NO guarda
+    --------------------------------
+
+    **La secuencia.** El orden de los procesos ya vive en
+    ``ruta_procesos.orden``. Copiarlo aquí crearía el día en que la ruta dice
+    una cosa y el plan otra sin que ninguna regla diga cuál manda. Se deriva al
+    leer.
+
+    **Los kg, como caso normal.** El peso del alcance sale del Packing List y
+    se calcula con la misma suma que ya usa el avance ponderado; persistirlo
+    sería una segunda cifra que se desincroniza en cuanto se corrige el PL. La
+    columna existe anulable porque la carga planificada lleva en la práctica un
+    margen sobre el peso nominal: NULL significa «todo el alcance del PL», y un
+    valor significa «se planificó esta carga», margen incluido.
+    """
+
+    __tablename__ = 'ot_plan_proceso'
+    __table_args__ = (
+        db.UniqueConstraint('ot_id', 'proceso_id', name='uq_ot_plan_proceso'),
+        db.CheckConstraint(
+            'plan_fin IS NULL OR plan_inicio IS NULL OR plan_fin >= plan_inicio',
+            name='ck_ot_plan_proceso_periodo',
+        ),
+        db.CheckConstraint(
+            'kg_planificados IS NULL OR kg_planificados >= 0',
+            name='ck_ot_plan_proceso_kg',
+        ),
+        db.Index('ix_ot_plan_proceso_inicio', 'plan_inicio'),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    ot_id = db.Column(
+        db.Integer,
+        db.ForeignKey('catalogo_ot.item', ondelete='CASCADE'),
+        nullable=False,
+    )
+    proceso_id = db.Column(
+        db.Integer,
+        db.ForeignKey('procesos_produccion.id', ondelete='RESTRICT'),
+        nullable=False,
+    )
+    plan_inicio = db.Column(db.Date, nullable=True)
+    plan_fin = db.Column(db.Date, nullable=True)
+    #: NULL = todo el alcance del Packing List. Ver la nota de la clase.
+    kg_planificados = db.Column(db.Numeric(14, 4), nullable=True)
+    fecha_creacion = db.Column(db.DateTime, nullable=False, default=utc_now)
+    fecha_actualizacion = db.Column(
+        db.DateTime, nullable=False, default=utc_now, onupdate=utc_now
+    )
+
+    def to_dict(self):
+        return {
+            'plan_inicio': self.plan_inicio.isoformat() if self.plan_inicio else None,
+            'plan_fin': self.plan_fin.isoformat() if self.plan_fin else None,
+            'kg_planificados': (
+                float(self.kg_planificados)
+                if self.kg_planificados is not None else None
+            ),
+        }
+
+
 class OTOrigen(db.Model):
     """De dónde viene la OT: cuándo se creó, qué documento la originó, qué prometió.
 
