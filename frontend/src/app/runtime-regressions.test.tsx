@@ -57,8 +57,8 @@ describe('capability union regression', () => {
     expect(adminMenu).toContain('Administración')
     // El menú agrupado sólo dibuja los grupos que tienen algún módulo
     // permitido: sin Almacén ni Reportes, Recursos y Gestión quedan con una
-    // sola entrada cada uno y Operaciones sin Producción.
-    expect(adminMenu).toContain('Operaciones')
+    // sola entrada cada uno; Producción no aparece como enlace directo porque
+    // este admin de prueba no tiene production.tracking.view.
     expect(adminMenu).toContain('Recursos')
     expect(adminMenu).toContain('Gestión')
     expect(adminMenu).not.toContain('href="/production"')

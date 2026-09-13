@@ -175,11 +175,9 @@ html:not([data-theme="dark"]) .appbar__logo--dark,
 }
 
 /* ---------------------------------------------------------------------------
-   Menú agrupado: Operaciones / Recursos / Gestión.
-
-   El riel horizontal listaba los nueve módulos uno detrás de otro y se
-   desbordaba. Tres grupos que despliegan sus módulos permitidos ocupan un
-   tercio del ancho y dejan sitio para crecer.
+   Menú principal: Dashboard, Órdenes de trabajo, Producción y Planeamiento
+   quedan como enlaces directos porque son las pantallas de uso diario; sólo
+   Recursos y Gestión, que reúnen pantallas secundarias, se despliegan.
    ------------------------------------------------------------------------ */
 .nav-groups {
   display: flex;
@@ -188,7 +186,14 @@ html:not([data-theme="dark"]) .appbar__logo--dark,
   gap: 4px;
 }
 
+.nav-toplevel { gap: 7px; padding-inline: 11px; }
+.nav-toplevel__glyph { width: 17px; height: 17px; flex: 0 0 auto; color: var(--tsm-fg-brand); }
+
 .nav-group { position: relative; flex: 0 0 auto; }
+
+/* Separa visualmente los enlaces directos de los desplegables de Recursos y
+   Gestión, sin depender de cuántos enlaces directos ve cada rol. */
+.nav-groups > .nav-group:first-of-type { margin-left: 6px; padding-left: 17px; border-left: 1px solid var(--tsm-border); }
 
 .nav-group__trigger { gap: 7px; padding-inline: 11px; }
 .nav-group__glyph { width: 17px; height: 17px; flex: 0 0 auto; color: var(--tsm-fg-brand); }
@@ -491,6 +496,12 @@ html:not([data-theme="dark"]) .appbar__logo--dark,
   /* En el cajón los grupos son secciones apiladas, no ventanas flotantes. */
   .nav-groups { flex-direction: column; align-items: stretch; gap: 2px; }
   .nav-group { width: 100%; }
+  .nav-groups > .nav-group:first-of-type {
+    margin: 6px 0 0;
+    padding: 8px 0 0;
+    border-left: 0;
+    border-top: 1px solid var(--tsm-border);
+  }
   .nav-group__trigger { width: 100%; height: 42px; justify-content: flex-start; }
   .nav-group__trigger > span { flex: 1 1 auto; text-align: left; }
   .nav-group__panel {

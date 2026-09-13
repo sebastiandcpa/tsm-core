@@ -3,7 +3,7 @@ import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it } from 'vitest'
-import { AppMenu, NAV_GROUPS, visibleGroups } from './AppSidebar'
+import { AppMenu, NAV_GROUPS, TOP_LEVEL_ITEMS, visibleGroups, visibleTopLevel } from './AppSidebar'
 import type { CurrentUser } from '../../shared/types'
 
 /**
@@ -55,6 +55,10 @@ function renderMenu(role: string) {
   )
 }
 
+function topLevelOf(role: string): string[] {
+  return visibleTopLevel(user(role)).map((item) => item.label)
+}
+
 function modulesOf(role: string): string[] {
   return visibleGroups(user(role)).flatMap((group) => group.items.map((item) => item.label))
 }
@@ -67,18 +71,25 @@ afterEach(cleanup)
 
 
 describe('Estructura del menú', () => {
-  it('agrupa los nueve módulos en Operaciones, Recursos y Gestión', () => {
-    expect(NAV_GROUPS.map((group) => group.label))
-      .toEqual(['Operaciones', 'Recursos', 'Gestión'])
+  it('expone Dashboard, Órdenes de trabajo, Producción y Planeamiento como enlaces directos', () => {
+    expect(TOP_LEVEL_ITEMS.map((item) => item.label)).toEqual([
+      'Dashboard', 'Órdenes de trabajo', 'Producción', 'Planeamiento',
+    ])
+  })
+
+  it('agrupa el resto de módulos en Recursos y Gestión', () => {
+    expect(NAV_GROUPS.map((group) => group.label)).toEqual(['Recursos', 'Gestión'])
     expect(NAV_GROUPS.flatMap((group) => group.items.map((item) => item.label))).toEqual([
-      'Dashboard', 'Órdenes de trabajo', 'Seguimiento / Producción',
-      'Planeamiento',
       'Personal de Producción', 'Almacén', 'Requerimientos',
       'Reportes', 'Administración',
     ])
   })
 
   it('cada módulo declara el permiso que lo hace visible', () => {
+    for (const item of TOP_LEVEL_ITEMS) {
+      expect(item.permission).toMatch(/^[a-z_]+(\.[a-z_]+)+$/)
+      expect(item.description.length).toBeGreaterThan(10)
+    }
     for (const group of NAV_GROUPS) {
       for (const item of group.items) {
         expect(item.permission).toMatch(/^[a-z_]+(\.[a-z_]+)+$/)
@@ -90,50 +101,51 @@ describe('Estructura del menú', () => {
 
 
 describe('Visibilidad por rol', () => {
-  it('Administrador del sistema ve los tres grupos y los nueve módulos', () => {
-    expect(groupsOf('administrador_sistema')).toEqual(['Operaciones', 'Recursos', 'Gestión'])
-    expect(modulesOf('administrador_sistema')).toHaveLength(9)
+  it('Administrador del sistema ve los cuatro enlaces directos, los dos grupos y los cinco módulos agrupados', () => {
+    expect(topLevelOf('administrador_sistema')).toEqual([
+      'Dashboard', 'Órdenes de trabajo', 'Producción', 'Planeamiento',
+    ])
+    expect(groupsOf('administrador_sistema')).toEqual(['Recursos', 'Gestión'])
+    expect(modulesOf('administrador_sistema')).toHaveLength(5)
   })
 
   it('no ofrece Producción por OT como módulo propio del menú', () => {
     // Producción por OT es el nivel interno de Seguimiento, no un módulo: el
     // menú global no puede mostrar dos entradas de producción.
-    expect(modulesOf('administrador_sistema')).not.toContain('Producción por OT')
+    expect(topLevelOf('administrador_sistema')).not.toContain('Producción por OT')
     expect(modulesOf('administrador_sistema').filter((label) => /Producción/.test(label)))
-      .toEqual(['Seguimiento / Producción', 'Personal de Producción'])
+      .toEqual(['Personal de Producción'])
   })
 
-  it('Comercial ve Operaciones y Reportes, sin Recursos', () => {
-    expect(groupsOf('comercial')).toEqual(['Operaciones', 'Gestión'])
-    expect(modulesOf('comercial')).toEqual([
-      'Dashboard', 'Órdenes de trabajo', 'Reportes',
-    ])
+  it('Comercial ve Dashboard y Órdenes de trabajo directos y Reportes en Gestión, sin Recursos', () => {
+    expect(topLevelOf('comercial')).toEqual(['Dashboard', 'Órdenes de trabajo'])
+    expect(groupsOf('comercial')).toEqual(['Gestión'])
+    expect(modulesOf('comercial')).toEqual(['Reportes'])
   })
 
   it('Logística ve Requerimientos dentro de Recursos, sin Almacén ni Reportes', () => {
-    expect(groupsOf('logistica')).toEqual(['Operaciones', 'Recursos'])
-    expect(modulesOf('logistica')).toEqual([
-      'Dashboard', 'Órdenes de trabajo', 'Requerimientos',
-    ])
+    expect(topLevelOf('logistica')).toEqual(['Dashboard', 'Órdenes de trabajo'])
+    expect(groupsOf('logistica')).toEqual(['Recursos'])
+    expect(modulesOf('logistica')).toEqual(['Requerimientos'])
   })
 
-  it('Producción Oficina ve Seguimiento / Producción y Requerimientos', () => {
-    expect(groupsOf('produccion_oficina')).toEqual(['Operaciones', 'Recursos'])
-    expect(modulesOf('produccion_oficina')).toEqual([
-      'Dashboard', 'Órdenes de trabajo', 'Seguimiento / Producción',
-      'Requerimientos',
+  it('Producción Oficina ve Producción como enlace directo y Requerimientos en Recursos', () => {
+    expect(topLevelOf('produccion_oficina')).toEqual([
+      'Dashboard', 'Órdenes de trabajo', 'Producción',
     ])
+    expect(groupsOf('produccion_oficina')).toEqual(['Recursos'])
+    expect(modulesOf('produccion_oficina')).toEqual(['Requerimientos'])
   })
 
-  it('Producción Planta sólo ve Órdenes de trabajo', () => {
+  it('Producción Planta sólo ve Órdenes de trabajo, sin grupos', () => {
     // Un grupo sin ningún módulo permitido no se dibuja.
-    expect(groupsOf('produccion_planta')).toEqual(['Operaciones'])
-    expect(modulesOf('produccion_planta')).toEqual(['Órdenes de trabajo'])
+    expect(topLevelOf('produccion_planta')).toEqual(['Órdenes de trabajo'])
+    expect(groupsOf('produccion_planta')).toEqual([])
   })
 
   it('no dibuja el grupo vacío en el marcado, no sólo en los datos', () => {
     renderMenu('produccion_planta')
-    expect(screen.getByRole('button', { name: /Operaciones/ })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Órdenes de trabajo' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: /Recursos/ })).toBeNull()
     expect(screen.queryByRole('button', { name: /Gestión/ })).toBeNull()
   })
@@ -172,41 +184,13 @@ describe('Comportamiento del desplegable', () => {
     expect(trigger.getAttribute('aria-expanded')).toBe('false')
   })
 
-  it('marca el grupo que contiene la ruta actual', () => {
+  it('marca el enlace directo de Producción como activo dentro de sus rutas', () => {
     render(
       <MemoryRouter initialEntries={['/production/orders/2026-0010']}>
         <AppMenu user={user('produccion_oficina')} onNavigate={() => undefined} />
       </MemoryRouter>,
     )
-    expect(screen.getByRole('button', { name: /Operaciones/ }).className).toContain('is-active')
-    expect(screen.getByRole('button', { name: /Recursos/ }).className).not.toContain('is-active')
-  })
-})
-
-
-describe('Item activo dentro de Producción', () => {
-  function renderAt(path: string) {
-    return render(
-      <MemoryRouter initialEntries={[path]}>
-        <AppMenu user={user('administrador_sistema')} onNavigate={() => undefined} />
-      </MemoryRouter>,
-    )
-  }
-
-  async function activeModules(path: string): Promise<string[]> {
-    const actor = userEvent.setup()
-    renderAt(path)
-    await actor.click(screen.getByRole('button', { name: /Operaciones/ }))
-    return Array.from(document.querySelectorAll('.nav-module.is-active'))
-      .map((node) => node.querySelector('strong')?.textContent || '')
-  }
-
-  it('marca sólo Seguimiento / Producción en el listado', async () => {
-    expect(await activeModules('/production')).toEqual(['Seguimiento / Producción'])
-  })
-
-  it('marca sólo Seguimiento / Producción dentro de una OT de producción', async () => {
-    expect(await activeModules('/production/orders/2026-0098'))
-      .toEqual(['Seguimiento / Producción'])
+    expect(screen.getByRole('link', { name: 'Producción' }).className).toContain('is-active')
+    expect(screen.queryByRole('button', { name: /Recursos/ })?.className || '').not.toContain('is-active')
   })
 })

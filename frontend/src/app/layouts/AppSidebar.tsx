@@ -31,58 +31,61 @@ export interface NavGroup {
 }
 
 /**
- * Navegación canónica, agrupada en Operaciones / Recursos / Gestión.
+ * Módulos de primer nivel: enlaces directos en la barra, sin desplegable.
+ * Son las cuatro pantallas de uso diario, así que quedan siempre visibles en
+ * vez de esconderse detrás de una categoría ("Operaciones") que no aportaba
+ * información.
  *
  * Cada módulo declara el permiso que lo hace visible, y esos permisos son los
  * mismos que `utils/rbac_catalog.MODULE_CATALOG` define en el backend: la
- * matriz de acceso del proyecto es la única fuente. Un grupo sin ningún módulo
- * permitido no se dibuja.
+ * matriz de acceso del proyecto es la única fuente. Ocultar el enlace NO
+ * sustituye la autorización del backend, que sigue rechazando la petición
+ * igual.
+ */
+export const TOP_LEVEL_ITEMS: NavItem[] = [
+  {
+    to: '/dashboard',
+    label: 'Dashboard',
+    description: 'Indicadores y estado general de la operación.',
+    icon: 'dashboard',
+    permission: 'dashboard.view',
+  },
+  {
+    to: '/orders',
+    label: 'Órdenes de trabajo',
+    description: 'Consulta las órdenes de trabajo y su información.',
+    icon: 'orders',
+    permission: 'ot.view',
+    matchPrefix: true,
+  },
+  {
+    // Único módulo de producción del menú. "Producción por OT" no es un
+    // módulo aparte: es el nivel interno que se abre al elegir una OT en
+    // el seguimiento, así que sus rutas pertenecen a esta entrada y no
+    // encienden un segundo item.
+    to: '/production',
+    label: 'Producción',
+    description: 'Monitorea el avance de la producción por OT.',
+    icon: 'activity',
+    permission: 'production.tracking.view',
+    ownedPrefixes: ['/production'],
+  },
+  {
+    to: '/planning',
+    label: 'Planeamiento',
+    description: 'Programa fechas, prioridades y carga por proceso.',
+    icon: 'calendar',
+    permission: 'planning.view',
+  },
+]
+
+/**
+ * Módulos secundarios, agrupados en Recursos / Gestión: cada uno reúne
+ * varias pantallas afines y se despliega desde un botón de la barra.
  *
- * La navegación es derivada, no fija. Ocultar el menú NO sustituye la
- * autorización del backend, que sigue rechazando la petición igual.
+ * Un grupo sin ningún módulo permitido no se dibuja.
  */
 export const NAV_GROUPS: NavGroup[] = [
-  {
-    id: 'operaciones',
-    label: 'Operaciones',
-    icon: 'activity',
-    items: [
-      {
-        to: '/dashboard',
-        label: 'Dashboard',
-        description: 'Indicadores y estado general de la operación.',
-        icon: 'dashboard',
-        permission: 'dashboard.view',
-      },
-      {
-        to: '/orders',
-        label: 'Órdenes de trabajo',
-        description: 'Consulta las órdenes de trabajo y su información.',
-        icon: 'orders',
-        permission: 'ot.view',
-        matchPrefix: true,
-      },
-      {
-        // Único módulo de producción del menú. "Producción por OT" no es un
-        // módulo aparte: es el nivel interno que se abre al elegir una OT en
-        // el seguimiento, así que sus rutas pertenecen a esta entrada y no
-        // encienden un segundo item.
-        to: '/production',
-        label: 'Seguimiento / Producción',
-        description: 'Monitorea el avance de la producción por OT.',
-        icon: 'activity',
-        permission: 'production.tracking.view',
-        ownedPrefixes: ['/production'],
-      },
-      {
-        to: '/planning',
-        label: 'Planeamiento',
-        description: 'Programa fechas, prioridades y carga por proceso.',
-        icon: 'calendar',
-        permission: 'planning.view',
-      },
-    ],
-  },
   {
     id: 'recursos',
     label: 'Recursos',
@@ -136,8 +139,13 @@ export const NAV_GROUPS: NavGroup[] = [
   },
 ]
 
-/** Lista plana, en el mismo orden, para quien sólo necesita los destinos. */
-export const NAV_ITEMS: NavItem[] = NAV_GROUPS.flatMap((group) => group.items)
+/** Lista plana, en el mismo orden en que aparecen en la barra. */
+export const NAV_ITEMS: NavItem[] = [...TOP_LEVEL_ITEMS, ...NAV_GROUPS.flatMap((group) => group.items)]
+
+/** Módulos de primer nivel que el usuario puede ver. */
+export function visibleTopLevel(user: CurrentUser | null): NavItem[] {
+  return TOP_LEVEL_ITEMS.filter((item) => hasCapability(user, item.permission))
+}
 
 /** Grupos con al menos un módulo permitido, ya filtrados. */
 export function visibleGroups(user: CurrentUser | null): NavGroup[] {
@@ -163,11 +171,13 @@ interface AppMenuProps {
 }
 
 /**
- * Menú de módulos de la barra de aplicación: tres grupos que despliegan sus
- * módulos permitidos. Por debajo de 1120px el mismo marcado se convierte en el
- * cajón lateral, donde los grupos se comportan como acordeón.
+ * Menú de módulos de la barra de aplicación: los cuatro módulos de uso diario
+ * como enlaces directos, seguidos de Recursos y Gestión como desplegables.
+ * Por debajo de 1120px el mismo marcado se convierte en el cajón lateral,
+ * donde los desplegables se comportan como acordeón.
  */
 export function AppMenu({ user, onNavigate }: AppMenuProps) {
+  const topLevel = visibleTopLevel(user)
   const groups = visibleGroups(user)
   const { pathname } = useLocation()
   const [openGroup, setOpenGroup] = useState<string | null>(null)
@@ -200,6 +210,18 @@ export function AppMenu({ user, onNavigate }: AppMenuProps) {
 
   return (
     <div className="nav-groups" ref={menuRef}>
+      {topLevel.map((item) => (
+        <NavLink
+          key={item.to}
+          to={item.to}
+          end={!item.matchPrefix}
+          onClick={onNavigate}
+          className={({ isActive }) => `appbar__item nav-toplevel ${isActive || owns(item, pathname) ? 'is-active' : ''}`}
+        >
+          <Icon className="nav-toplevel__glyph" name={item.icon} />
+          <span>{item.label}</span>
+        </NavLink>
+      ))}
       {groups.map((group) => {
         const active = group.items.some((item) => owns(item, pathname))
         const open = openGroup === group.id

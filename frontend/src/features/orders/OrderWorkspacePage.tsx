@@ -789,7 +789,6 @@ function OrderWorkspaceView({ orderId }: { orderId: number }) {
 
   return <article className="page-stack order-workspace-page ot-detail" aria-labelledby="order-title">
     <nav className="ot-detail__crumbs" aria-label="Ruta">
-      <span>Operaciones</span><span aria-hidden="true">›</span>
       <Link to="/orders">Órdenes de trabajo</Link><span aria-hidden="true">›</span>
       <span aria-current="page">{order.number}</span>
     </nav>
