@@ -410,6 +410,41 @@ class OTOrigen(db.Model):
         db.ForeignKey('documentos_seguimiento.id', ondelete='SET NULL'),
         nullable=True,
     )
+    # --- 20260913_0045: el resto de lo que declara el documento ------------
+    # Todo es transcripción documental, revisada por una persona antes de
+    # guardarse. Ninguna columna de aquí mueve planificación, avance, estado ni
+    # fechas reales: el término del documento y el término real coexisten.
+    #: El cliente tal como lo escribe el documento. Nunca sustituye a
+    #: ``catalogo_ot.cliente``, que es el cliente operativo.
+    cliente_documental = db.Column(db.String(160), nullable=True)
+    ruc_cliente = db.Column(db.String(20), nullable=True)
+    doc_presupuesto = db.Column(db.String(60), nullable=True)
+    doc_orden_compra = db.Column(db.String(80), nullable=True)
+    cantidad = db.Column(db.Integer, nullable=True)
+    suministro = db.Column(db.String(1000), nullable=True)
+    doc_fecha_inicio = db.Column(db.Date, nullable=True)
+    #: Alcance declarado. Tres estados: NULL es «el documento no lo dice»,
+    #: que no es lo mismo que NO.
+    alcance_tratamiento = db.Column(db.Boolean, nullable=True)
+    alcance_accesorios = db.Column(db.Boolean, nullable=True)
+    alcance_perneria = db.Column(db.Boolean, nullable=True)
+    alcance_plantilla = db.Column(db.Boolean, nullable=True)
+    alcance_pintura = db.Column(db.Boolean, nullable=True)
+    alcance_sistema = db.Column(db.Boolean, nullable=True)
+    alcance_montaje = db.Column(db.Boolean, nullable=True)
+    alcance_transporte = db.Column(db.Boolean, nullable=True)
+    #: NULL cuando el documento no lo informa; nunca cero.
+    peso_acero_kg = db.Column(db.Numeric(12, 2), nullable=True)
+    peso_perneria_kg = db.Column(db.Numeric(12, 2), nullable=True)
+    documento_cargado_por_id = db.Column(
+        db.Integer,
+        db.ForeignKey('usuarios.id', ondelete='SET NULL'),
+        nullable=True,
+    )
+    documento_cargado_por_nombre = db.Column(db.String(160), nullable=True)
+    documento_cargado_en = db.Column(db.DateTime, nullable=True)
+    #: Versión del analizador que propuso los datos confirmados.
+    analizador_version = db.Column(db.String(10), nullable=True)
     fecha_actualizacion = db.Column(
         db.DateTime, nullable=False, default=utc_now, onupdate=utc_now,
     )
@@ -437,6 +472,113 @@ class OTOrigen(db.Model):
             'lugar_entrega': self.lugar_entrega,
             'documento_id': self.documento_id,
         }
+
+    def documental_dict(self):
+        """Los campos documentales ampliados (revisión 0045)."""
+        def _day(value):
+            return value.isoformat() if value else None
+
+        def _kg(value):
+            return float(value) if value is not None else None
+
+        return {
+            'cliente_documental': self.cliente_documental,
+            'ruc_cliente': self.ruc_cliente,
+            'doc_presupuesto': self.doc_presupuesto,
+            'doc_orden_compra': self.doc_orden_compra,
+            'cantidad': self.cantidad,
+            'suministro': self.suministro,
+            'doc_fecha_inicio': _day(self.doc_fecha_inicio),
+            'doc_fecha_termino': _day(self.comp_termino_original),
+            'caracteristicas': {
+                nombre: getattr(self, f'alcance_{nombre}')
+                for nombre in ALCANCE_DOCUMENTAL
+            },
+            'peso_acero_kg': _kg(self.peso_acero_kg),
+            'peso_perneria_kg': _kg(self.peso_perneria_kg),
+            'documento_cargado_por': self.documento_cargado_por_nombre,
+            'documento_cargado_en': (
+                self.documento_cargado_en.isoformat() + 'Z'
+                if self.documento_cargado_en else None
+            ),
+            'analizador_version': self.analizador_version,
+        }
+
+
+#: Los indicadores de alcance del documento, en el orden en que los dibuja.
+ALCANCE_DOCUMENTAL = (
+    'tratamiento', 'accesorios', 'perneria', 'plantilla',
+    'pintura', 'sistema', 'montaje', 'transporte',
+)
+
+
+class OTSubOT(db.Model):
+    """Una fila de la tabla «Sub-OT» del documento de origen.
+
+    Es transcripción documental: no crea componentes, rutas ni avance.
+    """
+
+    __tablename__ = 'ot_sub_ot'
+    __table_args__ = (
+        db.UniqueConstraint('ot_id', 'orden', name='uq_ot_sub_ot_orden'),
+        db.CheckConstraint('orden >= 1', name='ck_ot_sub_ot_orden'),
+        db.CheckConstraint(
+            'cantidad IS NULL OR cantidad >= 0', name='ck_ot_sub_ot_cantidad',
+        ),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    ot_id = db.Column(
+        db.Integer,
+        db.ForeignKey('catalogo_ot.item', ondelete='CASCADE'),
+        nullable=False,
+    )
+    orden = db.Column(db.Integer, nullable=False)
+    numero = db.Column(db.String(40), nullable=True)
+    descripcion = db.Column(db.String(500), nullable=True)
+    cantidad = db.Column(db.Integer, nullable=True)
+
+    def to_dict(self):
+        return {
+            'numero': self.numero,
+            'descripcion': self.descripcion,
+            'cantidad': self.cantidad,
+        }
+
+
+class OTDocumentoAnalisis(db.Model):
+    """Un PDF analizado y todavía sin confirmar.
+
+    Guarda el archivo y la propuesta mientras una persona la revisa. No es un
+    documento de la OT: caduca, y al confirmarse el PDF pasa a Drive y a
+    ``documentos_seguimiento`` y esta fila se borra.
+    """
+
+    __tablename__ = 'ot_documento_analisis'
+    __table_args__ = (
+        db.Index('ix_ot_documento_analisis_expira_en', 'expira_en'),
+    )
+
+    id = db.Column(db.String(36), primary_key=True)
+    usuario_id = db.Column(
+        db.Integer,
+        db.ForeignKey('usuarios.id', ondelete='CASCADE'),
+        nullable=False,
+    )
+    #: La OT existente contra la que se comparó, o NULL en el alta.
+    ot_id = db.Column(
+        db.Integer,
+        db.ForeignKey('catalogo_ot.item', ondelete='CASCADE'),
+        nullable=True,
+    )
+    nombre_archivo = db.Column(db.String(255), nullable=False)
+    tamano = db.Column(db.Integer, nullable=False)
+    sha256 = db.Column(db.String(64), nullable=False)
+    contenido = db.Column(db.LargeBinary, nullable=False)
+    estado = db.Column(db.String(20), nullable=False)
+    resultado = db.Column(db.JSON, nullable=False)
+    creado_en = db.Column(db.DateTime, nullable=False, default=utc_now)
+    expira_en = db.Column(db.DateTime, nullable=False)
 
 
 @event.listens_for(OTOrigen, 'before_update')

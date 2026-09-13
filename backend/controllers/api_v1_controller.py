@@ -55,6 +55,15 @@ from services.work_order_service import (
     lock_work_order_by_id,
     validate_work_order_payload,
 )
+from services.ot_origin_document_service import (
+    OriginAnalysisExpired,
+    OriginDocumentError,
+    OriginDocumentSchemaError,
+    OriginDocumentStorageError,
+    analyze_upload,
+    confirm_origin_document,
+    documentary_commitment,
+)
 from services import standby_service
 from services.standby_service import StandbyError
 from controllers.production_execution_controller import register_execution_routes
@@ -276,6 +285,73 @@ def order_note_update(order_id):
     return jsonify({'data': note})
 
 
+@api_v1_bp.post('/orders/origin-document/analyses')
+def analyze_origin_document_resource():
+    """Analiza el PDF de origen y devuelve la propuesta para revisión.
+
+    No guarda nada en la OT: el PDF y la propuesta quedan en un borrador que
+    caduca. Lo que se guarda es lo que la persona confirma al crear o editar
+    la OT (``documento_origen`` en POST/PATCH ``/orders``).
+
+    Sin ``order_id`` es el alta y exige ``ot.create``; con ``order_id`` compara
+    contra la OT existente y exige ``ot.edit``.
+    """
+    if not current_user.is_authenticated:
+        return api_error('AUTHENTICATION_REQUIRED', 'Inicia sesión para continuar.', 401)
+    raw_order_id = str(request.form.get('order_id') or '').strip()
+    order_id = None
+    if raw_order_id:
+        if not raw_order_id.isdigit():
+            return api_error('INVALID_ORDER', 'La OT indicada no es válida.', 400)
+        order_id = int(raw_order_id)
+    required = 'ot.edit' if order_id is not None else 'ot.create'
+    if not current_user.has_permission(required):
+        return api_error(
+            'PERMISSION_DENIED', 'No tienes permiso para consultar este recurso.', 403,
+        )
+
+    upload = request.files.get('file')
+    if upload is None:
+        return api_error('FILE_REQUIRED', 'Selecciona el PDF de la OT.', 400)
+    from services.ot_origin_document_service import MAX_BYTES
+
+    try:
+        analysis = analyze_upload(
+            upload.filename, upload.stream.read(MAX_BYTES + 1),
+            actor=current_user, order_id=order_id,
+        )
+        db.session.commit()
+    except OriginDocumentSchemaError as error:
+        db.session.rollback()
+        return api_error('SCHEMA_REQUIRED', str(error), 409)
+    except OverflowError as error:
+        db.session.rollback()
+        return api_error('FILE_TOO_LARGE', str(error), 413)
+    except LookupError as error:
+        db.session.rollback()
+        return api_error('ORDER_NOT_FOUND', str(error), 404)
+    except OriginDocumentError as error:
+        db.session.rollback()
+        return api_error('INVALID_DOCUMENT', str(error), 422)
+    except Exception:
+        db.session.rollback()
+        current_app.logger.exception('api_v1_origin_document_analysis_failed')
+        return api_error(
+            'ANALYSIS_FAILED', 'No se pudo analizar el documento.', 500,
+        )
+    return jsonify({'data': analysis}), 201
+
+
+def _origin_document_failure(exc):
+    if isinstance(exc, OriginDocumentSchemaError):
+        return api_error('SCHEMA_REQUIRED', str(exc), 409)
+    if isinstance(exc, OriginAnalysisExpired):
+        return api_error('ORIGIN_ANALYSIS_EXPIRED', str(exc), 410)
+    if isinstance(exc, OriginDocumentStorageError):
+        return api_error('ORIGIN_DOCUMENT_STORAGE_FAILED', str(exc), exc.status)
+    return api_error('INVALID_ORIGIN_DOCUMENT', str(exc), 422)
+
+
 @api_v1_bp.get('/orders/<order_ref>/identity')
 @api_permission_required('ot.view')
 def order_identity_resource(order_ref):
@@ -342,13 +418,27 @@ def _work_order_failure(exc):
 @api_v1_bp.post('/orders')
 @api_permission_required('ot.create')
 def create_order_resource():
-    """Versioned OT creation; domain rules live in work_order_service."""
+    """Versioned OT creation; domain rules live in work_order_service.
+
+    Con ``documento_origen`` (``{analisis_id, datos}``) confirma además el PDF
+    revisado en la misma transacción: si Drive no lo guarda, la OT no se crea.
+    """
+    confirmed = None
     try:
-        payload = validate_work_order_payload(
-            request.get_json(silent=True), mode='create'
-        )
+        body = request.get_json(silent=True)
+        payload = validate_work_order_payload(body, mode='create')
+        documento = body.get('documento_origen') if isinstance(body, dict) else None
+        if documento is not None:
+            payload['doc_fecha_termino'] = documentary_commitment(documento)
         order = create_work_order(payload, actor=current_user)
+        if documento is not None:
+            confirmed = confirm_origin_document(
+                order, documento, actor=current_user, is_new=True,
+            )
         db.session.commit()
+    except (OriginDocumentError, OriginDocumentStorageError) as exc:
+        db.session.rollback()
+        return _origin_document_failure(exc)
     except (WorkOrderValidationError, WorkOrderConflict, WorkOrderNotFound) as exc:
         db.session.rollback()
         return _work_order_failure(exc)
@@ -363,17 +453,26 @@ def create_order_resource():
         return api_error(
             'ORDER_CREATE_FAILED', 'No se pudo crear la orden.', 500
         )
-    return jsonify({'data': _order_resource_payload(order.item)}), 201
+    return jsonify({
+        'data': _order_resource_payload(order.item),
+        'origin_document': confirmed,
+    }), 201
 
 
 @api_v1_bp.patch('/orders/<int:order_id>')
 @api_permission_required('ot.edit')
 def update_order_resource(order_id):
-    """Versioned OT edit under optimistic concurrency on catalogo_ot.version."""
+    """Versioned OT edit under optimistic concurrency on catalogo_ot.version.
+
+    Con ``documento_origen`` confirma el PDF cargado sobre la OT existente. Los
+    datos que llegan son los que la persona eligió tras ver las diferencias; el
+    término original, inmutable, nunca se reescribe.
+    """
+    confirmed = None
     try:
-        payload = validate_work_order_payload(
-            request.get_json(silent=True), mode='edit'
-        )
+        body = request.get_json(silent=True)
+        payload = validate_work_order_payload(body, mode='edit')
+        documento = body.get('documento_origen') if isinstance(body, dict) else None
         order = lock_work_order_by_id(order_id)
         if order is None:
             raise WorkOrderNotFound('La OT especificada no existe.')
@@ -385,7 +484,14 @@ def update_order_resource(order_id):
                 current_version=int(order.version or 1),
             )
         apply_work_order_update(order, payload, actor=current_user)
+        if documento is not None:
+            confirmed = confirm_origin_document(
+                order, documento, actor=current_user, is_new=False,
+            )
         db.session.commit()
+    except (OriginDocumentError, OriginDocumentStorageError) as exc:
+        db.session.rollback()
+        return _origin_document_failure(exc)
     except (WorkOrderValidationError, WorkOrderConflict, WorkOrderNotFound) as exc:
         db.session.rollback()
         return _work_order_failure(exc)
@@ -402,7 +508,10 @@ def update_order_resource(order_id):
         return api_error(
             'ORDER_UPDATE_FAILED', 'No se pudo actualizar la orden.', 500
         )
-    return jsonify({'data': _order_resource_payload(order_id)})
+    return jsonify({
+        'data': _order_resource_payload(order_id),
+        'origin_document': confirmed,
+    })
 
 
 @api_v1_bp.get('/orders/<int:order_id>/workspace')

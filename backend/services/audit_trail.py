@@ -56,6 +56,8 @@ ACCIONES = frozenset({
     'OT_CERRADA',
     # La nota operativa: contexto, no estado. Se guarda el texto anterior.
     'OT_NOTA_OPERATIVA_ACTUALIZADA',
+    # El PDF de origen confirmado tras revisión, con los datos que cambió.
+    'OT_DOCUMENTO_ORIGEN_CARGADO',
     'OT_REABIERTA',
     'OT_CANCELADA',
 })

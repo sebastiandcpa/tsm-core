@@ -517,6 +517,9 @@ def _tracking_counts(order_ids, *, documents_available):
                     func.count(DocumentoSeguimiento.id),
                 )
                 .where(DocumentoSeguimiento.ot_id.in_(order_ids))
+                # Evidencia de seguimiento: el PDF de origen (categoria origen)
+                # es documental y no cuenta como avance registrado.
+                .where(DocumentoSeguimiento.categoria.in_(('planos', 'otros')))
                 .group_by(DocumentoSeguimiento.ot_id)
             )
         }

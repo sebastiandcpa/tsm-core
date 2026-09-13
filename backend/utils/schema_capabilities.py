@@ -29,6 +29,7 @@ OT_PLANIFICACION_REVISION = '20260912_0040'
 OT_FECHAS_DE_CIERRE_REVISION = '20260912_0041'
 OT_PLAN_PROCESO_REVISION = '20260912_0042'
 OT_NOTA_OPERATIVA_REVISION = '20260913_0044'
+OT_DOCUMENTO_ORIGEN_REVISION = '20260913_0045'
 
 
 @dataclass(frozen=True)
@@ -69,6 +70,9 @@ class SchemaCapabilities:
     supports_ot_plan_proceso: bool = False
     #: 20260913_0044: ot_nota_operativa y el permiso ot.note.edit.
     supports_ot_nota_operativa: bool = False
+    #: 20260913_0045: documento de origen por PDF: campos documentales de
+    #: ot_origen, ot_sub_ot, ot_documento_analisis y la categoría «origen».
+    supports_ot_documento_origen: bool = False
 
 
 _capabilities_lock = Lock()
@@ -160,6 +164,9 @@ def _read_capabilities(engine):
         ),
         supports_ot_nota_operativa=_at_least(
             revision, OT_NOTA_OPERATIVA_REVISION
+        ),
+        supports_ot_documento_origen=_at_least(
+            revision, OT_DOCUMENTO_ORIGEN_REVISION,
         ),
     )
 

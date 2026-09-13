@@ -17,7 +17,9 @@ class DocumentoSeguimiento(db.Model):
             name='uq_documentos_seguimiento_ot_categoria_drive_file',
         ),
         db.CheckConstraint(
-            "categoria IN ('planos', 'otros')",
+            # «origen»: el PDF que originó la OT (revisión 0045). No aparece
+            # en las pestañas Planos/Otros, que filtran por su categoría.
+            "categoria IN ('planos', 'otros', 'origen')",
             name='ck_documentos_seguimiento_categoria',
         ),
         db.Index(

@@ -472,6 +472,7 @@ class _SchemaFullyMigrated:
     supports_ot_fechas_de_cierre = True
     supports_ot_plan_proceso = True
     supports_ot_nota_operativa = True
+    supports_ot_documento_origen = True
 
 
 @pytest.fixture()

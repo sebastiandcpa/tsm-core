@@ -376,10 +376,40 @@ def _order_origin(order_id):
     from models.catalogo_ot import OTOrigen
     from utils.schema_capabilities import get_schema_capabilities
 
-    if not get_schema_capabilities().supports_ot_origen:
+    capabilities = get_schema_capabilities()
+    if not capabilities.supports_ot_origen:
         return None
     origin = db.session.get(OTOrigen, order_id)
-    return origin.to_dict() if origin is not None else None
+    if origin is None:
+        return None
+    payload = origin.to_dict()
+    if not capabilities.supports_ot_documento_origen:
+        return payload
+
+    from models.catalogo_ot import OTSubOT
+    from models.documento_seguimiento import DocumentoSeguimiento
+
+    payload.update(origin.documental_dict())
+    payload['sub_ot'] = [
+        fila.to_dict() for fila in OTSubOT.query.filter_by(ot_id=order_id)
+        .order_by(OTSubOT.orden)
+    ]
+    documento = (
+        db.session.get(DocumentoSeguimiento, origin.documento_id)
+        if origin.documento_id else None
+    )
+    # El PDF original, servido por las mismas rutas que el resto de documentos
+    # de seguimiento: no hay un segundo sistema documental.
+    payload['documento'] = {
+        'id': documento.id,
+        'name': documento.nombre,
+        'mime_type': documento.mime_type,
+        'size': documento.tamano,
+        'previewable': bool(documento.es_previsualizable),
+        'preview_url': f'/api/seguimiento/documentos/{documento.id}/contenido',
+        'download_url': f'/api/seguimiento/documentos/{documento.id}/descargar',
+    } if documento is not None else None
+    return payload
 
 
 def _parse_iso_date(value):

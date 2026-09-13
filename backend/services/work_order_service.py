@@ -234,7 +234,9 @@ def _record_origin(order, payload, *, actor=None):
         doc_tipo=payload.get('doc_tipo') or None,
         doc_numero=payload.get('doc_numero') or None,
         doc_fecha_emision=payload.get('doc_fecha_emision'),
-        comp_termino_original=payload['fecha_termino'],
+        # Con documento de origen, el término original es el que declara el
+        # documento revisado; sin él, el de la OT, como hasta ahora.
+        comp_termino_original=payload.get('doc_fecha_termino') or payload['fecha_termino'],
         comp_termino_incierto=False,
         area_responsable=payload.get('area_responsable') or None,
         lugar_entrega=payload.get('lugar_entrega') or None,
