@@ -123,7 +123,20 @@ def test_orders_returns_explicit_paginated_contract(client, login):
             'start': '2026-07-30', 'end': '2026-09-30',
             'doc_start': '2026-07-30', 'doc_commitment': '2026-09-30',
         },
-        'progress': {'production': 0.0, 'warehouse': 0.0},
+        # El ciclo real, cada fecha con su fuente. Sin revisión sellada ninguna
+        # capacidad está disponible, así que todas llegan en blanco: es lo que
+        # se sabe, no un fallo.
+        'fechas': {
+            'fecha_creacion': None, 'fecha_creacion_estimada': False,
+            'fecha_inicio_fabricacion_real': None,
+            'fecha_fin_fabricacion_real': None,
+            'fecha_termino_documental': None,
+            'fecha_termino_documental_incierta': False,
+            'fecha_despacho_planificada': None, 'fecha_despacho_real': None,
+        },
+        'nota': None,
+        # Abastecimiento salió del listado; el recurso individual lo conserva.
+        'progress': {'production': 0.0},
     }
     serialized = str(payload).lower()
     assert 'password' not in serialized

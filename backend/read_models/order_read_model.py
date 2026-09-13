@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import Any
 
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import and_, case, func, or_, select
 
 from db_config import db
 from models.catalogo_ot import CatalogoOT
@@ -157,9 +157,190 @@ def _progress_maps(order_ids) -> tuple[dict[int, dict], dict[int, dict]]:
     return production, warehouse
 
 
-def _order_dto(order, production: dict | None, warehouse: dict | None) -> dict:
+#: Procesos que no son fabricación. Liberación es Calidad y Despacho es
+#: logística: ninguno marca que se empezó a fabricar. Es la misma frontera que
+#: usa ``production_lifecycle`` para decidir que la producción terminó.
+NON_FABRICATION_PROCESS_CODES = ('lib', 'des')
+DISPATCH_PROCESS_CODE = 'des'
+
+
+def _empty_dates() -> dict:
+    """Todas las fechas del ciclo en blanco: lo que se sabe de una OT sin datos."""
+    return {
+        'fecha_creacion': None,
+        'fecha_creacion_estimada': False,
+        'fecha_inicio_fabricacion_real': None,
+        'fecha_fin_fabricacion_real': None,
+        'fecha_termino_documental': None,
+        'fecha_termino_documental_incierta': False,
+        'fecha_despacho_planificada': None,
+        'fecha_despacho_real': None,
+    }
+
+
+def _iso_day(value):
+    """Un día en ISO. Un instante se reduce a su fecha, nunca a ``YYYY-MM-DDTHH``."""
+    if value is None:
+        return None
+    if isinstance(value, datetime.datetime):
+        value = value.date()
+    return value.isoformat()
+
+
+def _plant_date(instant):
+    """Instante UTC -> día de planta. 20:00 en Lima es el día siguiente en UTC."""
+    from utils.plant_time import plant_day
+
+    return plant_day(instant).isoformat() if instant is not None else None
+
+
+def _production_map(order_ids) -> dict[int, dict]:
+    """Avance de fabricación de las OT de la página, sin tocar Almacén.
+
+    El listado ya no muestra abastecimiento, así que no paga
+    ``_warehouse_orders``: esa lectura carga Packing Lists, componentes y
+    movimientos de cada OT sólo para una columna que ya no existe.
+    """
+    from controllers.mes_controller import _production_snapshot
+
+    order_ids = list(dict.fromkeys(order_ids))
+    if not order_ids:
+        return {}
+    return {
+        row['id']: row
+        for row in _production_snapshot(order_ids=order_ids)['work_order_summaries']
+    }
+
+
+def _lifecycle_extras(order_ids) -> dict[int, dict]:
+    """Las fechas del ciclo real y la nota vigente de un conjunto de OT.
+
+    Seis consultas agrupadas, sean 1 o 25 las OT: ninguna por fila. Cada fecha
+    sale de una sola fuente, y ninguna se deduce de otra:
+
+    * **Creación**: ``ot_origen.fecha_creacion_ot``, en día de planta. Si la
+      fila está marcada como estimada se publica la marca pero **no** el
+      valor: una fecha deducida del primer Packing List no es el día en que la
+      OT se creó.
+    * **Inicio de fabricación**: el primer ``fecha_inicio`` de un avance que
+      aplica, en un proceso de fabricación. Es el hecho que registran los
+      comandos de ejecución. ``packing_lists.fecha_inicio_real`` no es la
+      fuente: es una cabecera tecleada en la importación, no algo que ocurrió.
+    * **Término de fabricación**: ``ot_ciclo_vida.fecha_produccion_terminada``,
+      la transición explícita. Una OT al 100 % que nadie declaró terminada no
+      tiene término: todavía no terminó.
+    * **Término del documento**: ``ot_origen.comp_termino_original``,
+      inmutable. Una reprogramación no la mueve.
+    * **Despacho real**: el último ``fecha_fin`` de Despacho, **sólo si todo
+      lo despachable está completado**. Un despacho parcial no es la fecha de
+      despacho de la OT: en los datos reales hay OT con 116 de 1.135 unidades
+      despachadas y ocho filas ya fechadas.
+    * **Despacho planificado**: ``ot_planificacion.plan_despacho``.
+
+    Cada lectura va detrás de su capacidad: contra un esquema anterior la
+    fecha llega en blanco en vez de romper el listado.
+    """
+    from models.catalogo_ot import (
+        CatalogoOTV5, OTNotaOperativa, OTOrigen, OTPlanificacion,
+    )
+    from models.produccion import (
+        AvanceElementoProceso, ComponenteOT, PackingList, ProcesoProduccion,
+    )
+    from utils.schema_capabilities import get_schema_capabilities
+
+    order_ids = list(dict.fromkeys(order_ids))
+    extras = {
+        order_id: {'fechas': _empty_dates(), 'nota': None}
+        for order_id in order_ids
+    }
+    if not order_ids:
+        return extras
+    capabilities = get_schema_capabilities()
+
+    if capabilities.supports_ot_origen:
+        rows = db.session.execute(
+            select(
+                OTOrigen.ot_id, OTOrigen.fecha_creacion_ot,
+                OTOrigen.fecha_creacion_estimada,
+                OTOrigen.comp_termino_original, OTOrigen.comp_termino_incierto,
+            ).where(OTOrigen.ot_id.in_(order_ids))
+        ).all()
+        for order_id, created, estimated, doc_end, uncertain in rows:
+            fechas = extras[order_id]['fechas']
+            fechas['fecha_creacion_estimada'] = bool(estimated)
+            if created is not None and not estimated:
+                fechas['fecha_creacion'] = _plant_date(created)
+            fechas['fecha_termino_documental'] = _iso_day(doc_end)
+            fechas['fecha_termino_documental_incierta'] = bool(uncertain)
+
+    if capabilities.supports_ot_planificacion:
+        rows = db.session.execute(
+            select(OTPlanificacion.ot_id, OTPlanificacion.plan_despacho)
+            .where(OTPlanificacion.ot_id.in_(order_ids))
+        ).all()
+        for order_id, planned in rows:
+            extras[order_id]['fechas']['fecha_despacho_planificada'] = _iso_day(planned)
+
+    if capabilities.supports_ot_fechas_de_cierre:
+        rows = db.session.execute(
+            select(CatalogoOTV5.ot_id, CatalogoOTV5.fecha_produccion_terminada)
+            .where(CatalogoOTV5.ot_id.in_(order_ids))
+        ).all()
+        for order_id, finished in rows:
+            extras[order_id]['fechas']['fecha_fin_fabricacion_real'] = _plant_date(finished)
+
+    progress = AvanceElementoProceso.__table__
+
+    def progress_by_order(*columns):
+        return (
+            select(PackingList.ot_id, *columns)
+            .select_from(progress)
+            .join(ComponenteOT, ComponenteOT.id == progress.c.componente_id)
+            .join(PackingList, PackingList.id == ComponenteOT.pl_id)
+            .join(ProcesoProduccion, ProcesoProduccion.id == progress.c.proceso_id)
+            .where(
+                PackingList.ot_id.in_(order_ids),
+                PackingList.archivado.is_(False),
+                progress.c.aplica.is_(True),
+            )
+            .group_by(PackingList.ot_id)
+        )
+
+    started = db.session.execute(
+        progress_by_order(func.min(progress.c.fecha_inicio)).where(
+            ProcesoProduccion.codigo.not_in(NON_FABRICATION_PROCESS_CODES),
+            progress.c.fecha_inicio.is_not(None),
+        )
+    ).all()
+    for order_id, first_start in started:
+        extras[order_id]['fechas']['fecha_inicio_fabricacion_real'] = _iso_day(first_start)
+
+    # ``estado`` llega con la revisión 0024: sin ella no hay forma de saber que
+    # el despacho terminó, y se deja en blanco.
+    if capabilities.supports_v5_production_execution:
+        completed = case((progress.c.estado == 'COMPLETADO', 1), else_=0)
+        dispatched = db.session.execute(
+            progress_by_order(
+                func.count(), func.sum(completed), func.max(progress.c.fecha_fin),
+            ).where(ProcesoProduccion.codigo == DISPATCH_PROCESS_CODE)
+        ).all()
+        for order_id, applicable, done, last_end in dispatched:
+            if applicable and done == applicable and last_end is not None:
+                extras[order_id]['fechas']['fecha_despacho_real'] = _iso_day(last_end)
+
+    if capabilities.supports_ot_nota_operativa:
+        notes = OTNotaOperativa.query.filter(
+            OTNotaOperativa.ot_id.in_(order_ids)
+        ).all()
+        for note in notes:
+            extras[note.ot_id]['nota'] = note.to_dict()
+
+    return extras
+
+
+def _order_dto(order, production: dict | None, extras: dict | None = None) -> dict:
     production = production or {}
-    warehouse = warehouse or {}
+    extras = extras or {}
     return {
         'id': order.item,
         'number': order.ot,
@@ -177,9 +358,15 @@ def _order_dto(order, production: dict | None, warehouse: dict | None) -> dict:
             'doc_start': _iso_date(order.fecha_iniciado),
             'doc_commitment': _iso_date(order.fecha_termino),
         },
+        # El ciclo real de la OT, cada fecha con su fuente. Ver
+        # ``_lifecycle_extras``: ninguna se deduce de otra.
+        'fechas': extras.get('fechas') or _empty_dates(),
+        'nota': extras.get('nota'),
+        # Sólo fabricación. El abastecimiento salió del listado mientras
+        # Almacén no forme parte del flujo; el recurso individual lo conserva
+        # porque la vista de Almacén de una OT todavía lo lee.
         'progress': {
             'production': _percentage(production.get('progress')),
-            'warehouse': _percentage(warehouse.get('progress')),
         },
     }
 
@@ -248,14 +435,14 @@ def list_orders(*, page=1, page_size=DEFAULT_PAGE_SIZE, search='', status='',
         .limit(page_size)
     ).scalars().all()
 
-    production_by_id, warehouse_by_id = _progress_maps(
-        [order.item for order in orders]
-    )
+    order_ids = [order.item for order in orders]
+    production_by_id = _production_map(order_ids)
+    extras_by_id = _lifecycle_extras(order_ids)
     items = [
         _order_dto(
             order,
             production_by_id.get(order.item),
-            warehouse_by_id.get(order.item),
+            extras_by_id.get(order.item),
         )
         for order in orders
     ]
@@ -306,7 +493,10 @@ def get_order_summary(order_id: int) -> dict | None:
     production_by_id, warehouse_by_id = _progress_maps([order.item])
     production = production_by_id.get(order.item, {})
     warehouse = warehouse_by_id.get(order.item, {})
-    payload = _order_dto(order, production, warehouse)
+    payload = _order_dto(
+        order, production, _lifecycle_extras([order.item]).get(order.item),
+    )
+    payload['progress']['warehouse'] = _percentage(warehouse.get('progress'))
     sites = [site for site in production.get('sites', []) if site]
     payload.update({
         # Optimistic concurrency token for the edit form; the collection DTO

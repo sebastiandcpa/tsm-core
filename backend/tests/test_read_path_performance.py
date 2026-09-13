@@ -469,6 +469,9 @@ class _SchemaFullyMigrated:
     supports_work_date_origin = True
     supports_ot_origen = True
     supports_ot_planificacion = True
+    supports_ot_fechas_de_cierre = True
+    supports_ot_plan_proceso = True
+    supports_ot_nota_operativa = True
 
 
 @pytest.fixture()

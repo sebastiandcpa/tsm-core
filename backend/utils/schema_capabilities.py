@@ -28,6 +28,7 @@ OT_ORIGEN_REVISION = '20260912_0039'
 OT_PLANIFICACION_REVISION = '20260912_0040'
 OT_FECHAS_DE_CIERRE_REVISION = '20260912_0041'
 OT_PLAN_PROCESO_REVISION = '20260912_0042'
+OT_NOTA_OPERATIVA_REVISION = '20260913_0044'
 
 
 @dataclass(frozen=True)
@@ -66,6 +67,8 @@ class SchemaCapabilities:
     supports_ot_fechas_de_cierre: bool = False
     #: 20260912_0042: la tabla ot_plan_proceso, el plan por proceso.
     supports_ot_plan_proceso: bool = False
+    #: 20260913_0044: ot_nota_operativa y el permiso ot.note.edit.
+    supports_ot_nota_operativa: bool = False
 
 
 _capabilities_lock = Lock()
@@ -154,6 +157,9 @@ def _read_capabilities(engine):
         ),
         supports_ot_plan_proceso=_at_least(
             revision, OT_PLAN_PROCESO_REVISION
+        ),
+        supports_ot_nota_operativa=_at_least(
+            revision, OT_NOTA_OPERATIVA_REVISION
         ),
     )
 

@@ -54,6 +54,8 @@ ACCIONES = frozenset({
     'AVANCE_CORREGIDO_MANUAL',
     'ELEMENTO_LIBERADO',
     'OT_CERRADA',
+    # La nota operativa: contexto, no estado. Se guarda el texto anterior.
+    'OT_NOTA_OPERATIVA_ACTUALIZADA',
     'OT_REABIERTA',
     'OT_CANCELADA',
 })

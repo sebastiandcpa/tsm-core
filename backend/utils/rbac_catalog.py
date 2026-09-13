@@ -10,6 +10,9 @@ PERMISSION_SEED = (
     ('ot.edit', 'Editar órdenes de trabajo'),
     ('ot.archive', 'Archivar órdenes de trabajo'),
     ('ot.close', 'Cerrar OT manualmente'),
+    # Contexto operativo corto que se lee desde el listado. No es editar la OT:
+    # quien puede escribirlo no tiene por qué poder cambiar cliente o fechas.
+    ('ot.note.edit', 'Editar la nota operativa de una OT'),
     ('production.complete', 'Marcar producción como terminada'),
     ('production.view', 'Consultar producción'),
     # Seguimiento (la cola de planta) y el espacio de trabajo por OT compartían
@@ -115,7 +118,7 @@ ROLE_SEED = (
     # proyecto y el Excel no define ningún módulo de costos.
     ('administrador_sistema', 'Administrador del sistema', (
         'dashboard.view',
-        'ot.view', 'ot.create', 'ot.edit', 'ot.close', 'ot.archive',
+        'ot.view', 'ot.create', 'ot.edit', 'ot.close', 'ot.archive', 'ot.note.edit',
         'production.view', 'production.summary.view', 'production.progress.view',
         'production.edit', 'production.complete', 'production.incident.create',
         'messages.view', 'messages.write',
@@ -139,7 +142,7 @@ ROLE_SEED = (
     # Producción, sin Almacén, sin Reportes y sin Administración.
     ('produccion_oficina', 'Producción Oficina', (
         'dashboard.view',
-        'ot.view', 'ot.create', 'ot.edit', 'ot.close', 'ot.archive',
+        'ot.view', 'ot.create', 'ot.edit', 'ot.close', 'ot.archive', 'ot.note.edit',
         'production.view', 'production.summary.view', 'production.progress.view',
         'production.edit', 'production.complete', 'production.incident.create',
         'messages.view', 'messages.write',
@@ -217,7 +220,10 @@ ROLE_SEED = (
 # describe y se deja intacto.
 MODULE_PERMISSIONS = {
     'dashboard': ('dashboard.view',),
-    'orders': ('ot.view', 'ot.create', 'ot.edit', 'ot.close', 'ot.archive'),
+    'orders': (
+        'ot.view', 'ot.create', 'ot.edit', 'ot.close', 'ot.archive',
+        'ot.note.edit',
+    ),
     'production': (
         'production.view', 'production.tracking.view',
         'production.summary.view', 'production.progress.view',

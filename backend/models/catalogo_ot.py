@@ -310,6 +310,60 @@ class OTPlanProceso(db.Model):
         }
 
 
+class OTNotaOperativa(db.Model):
+    """La nota operativa vigente de una OT: qué está pasando ahora mismo.
+
+    Una frase corta —«Esperando perfiles de 3", se continúa con soportes»— que
+    se lee desde el listado sin entrar al detalle.
+
+    No es un estado: guardarla no cambia el estado, la prioridad, las fechas ni
+    el avance, y nada se infiere de lo que diga. Tampoco es la bitácora, que es
+    conversación que se acumula: aquí hay un único valor vigente. La historia
+    no se pierde, vive en ``eventos_auditoria`` con el texto anterior y el
+    nuevo. Sin nota, no hay fila.
+
+    Satélite 1:1 de la tabla congelada, como ``ot_ciclo_vida``. El nombre de
+    quien la escribió se guarda junto al id para que el listado no tenga que
+    unirse a ``usuarios`` por cada fila.
+    """
+
+    __tablename__ = 'ot_nota_operativa'
+    __table_args__ = (
+        # trim() existe igual en PostgreSQL y en SQLite; btrim() no.
+        db.CheckConstraint(
+            'length(trim(texto)) > 0', name='ck_ot_nota_operativa_texto',
+        ),
+    )
+
+    ot_id = db.Column(
+        db.Integer,
+        db.ForeignKey('catalogo_ot.item', ondelete='CASCADE'),
+        primary_key=True,
+    )
+    texto = db.Column(db.String(500), nullable=False)
+    actualizado_por_id = db.Column(
+        db.Integer,
+        db.ForeignKey('usuarios.id', ondelete='SET NULL'),
+        nullable=True,
+    )
+    actualizado_por_nombre = db.Column(db.String(160), nullable=True)
+    fecha_actualizacion = db.Column(
+        db.DateTime, nullable=False, default=utc_now, onupdate=utc_now
+    )
+
+    def to_dict(self):
+        momento = self.fecha_actualizacion
+        return {
+            'texto': self.texto,
+            'actualizada_por': self.actualizado_por_nombre,
+            # Instante UTC explícito: la pantalla lo muestra en hora de Lima.
+            'actualizada_en': (
+                momento.replace(tzinfo=timezone.utc).isoformat().replace('+00:00', 'Z')
+                if momento is not None else None
+            ),
+        }
+
+
 class OTOrigen(db.Model):
     """De dónde viene la OT: cuándo se creó, qué documento la originó, qué prometió.
 

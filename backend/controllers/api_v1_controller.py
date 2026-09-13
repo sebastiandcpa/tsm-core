@@ -246,6 +246,36 @@ def orders_collection():
     })
 
 
+@api_v1_bp.put('/orders/<int:order_id>/note')
+@api_permission_required('ot.note.edit')
+def order_note_update(order_id):
+    """Guarda la nota operativa vigente de una OT sin pasar por Editar OT.
+
+    Es contexto, no edición: por eso tiene su propio permiso y no toca el
+    estado, las fechas ni el avance. Un texto vacío quita la nota. Cada cambio
+    queda en la auditoría con el texto anterior.
+    """
+    from db_config import db as session_db
+    from services.order_note_service import (
+        OrderNoteError, OrderNoteSchemaError, update_note,
+    )
+
+    payload = request.get_json(silent=True) or {}
+    try:
+        note = update_note(order_id, payload.get('texto'), actor=current_user)
+        session_db.session.commit()
+    except OrderNoteSchemaError as error:
+        session_db.session.rollback()
+        return api_error('SCHEMA_REQUIRED', str(error), 409)
+    except LookupError as error:
+        session_db.session.rollback()
+        return api_error('NOT_FOUND', str(error), 404)
+    except OrderNoteError as error:
+        session_db.session.rollback()
+        return api_error('INVALID_NOTE', str(error), 422)
+    return jsonify({'data': note})
+
+
 @api_v1_bp.get('/orders/<order_ref>/identity')
 @api_permission_required('ot.view')
 def order_identity_resource(order_ref):
