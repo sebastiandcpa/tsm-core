@@ -74,6 +74,13 @@ export const NAV_GROUPS: NavGroup[] = [
         permission: 'production.tracking.view',
         ownedPrefixes: ['/production'],
       },
+      {
+        to: '/planning',
+        label: 'Planeamiento',
+        description: 'Programa fechas, prioridades y carga por proceso.',
+        icon: 'calendar',
+        permission: 'planning.view',
+      },
     ],
   },
   {

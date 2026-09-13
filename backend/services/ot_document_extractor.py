@@ -531,15 +531,17 @@ def _extraer_sub_ot(paginas):
     """Las filas de la tabla de Sub-OT, tantas como haya.
 
     Esta tabla se comporta distinto del resto del documento: **no dibuja los
-    divisores entre columnas**, así que una fila entera es una sola celda y las
-    tres cabeceras comparten otra. Las columnas se toman de la posición de los
-    textos de cabecera, y cada texto de una fila se asigna a la columna que
-    empieza a su izquierda.
+    divisores entre columnas**, y según la plantilla tampoco los de las filas.
+    En unos ejemplares cada fila es su propia celda; en otros todas las filas
+    viven dentro de un único rectángulo alto (OT 2026-0119), y una descripción
+    puede caer además en un recuadro propio más pequeño. Por eso las filas no se
+    toman de las celdas sino de las **líneas de texto**: textos a la misma altura
+    son la misma fila, y cada texto va a la columna que empieza a su izquierda.
 
-    El recorrido se limita a las celdas que tienen el mismo ancho que la
-    cabecera, que son las filas de esta tabla y sólo ellas. Sin esa cota, el
-    barrido seguiría hacia abajo y convertiría el bloque de alcance —«SI |
-    Accesorios | NO»— en Sub-OT inventadas.
+    El recorrido se limita a la zona de la tabla: las celdas contiguas bajo la
+    cabecera con su mismo ancho. Sin esa cota, el barrido seguiría hacia abajo y
+    convertiría el bloque de alcance —«SI | Accesorios | NO»— en Sub-OT
+    inventadas.
     """
     for pagina in paginas:
         cabecera = _celda_cabecera_sub_ot(pagina)
@@ -548,12 +550,26 @@ def _extraer_sub_ot(paginas):
         columnas = _columnas_sub_ot(pagina, cabecera)
         if columnas is None:
             continue
+        zona = _zona_sub_ot(pagina, cabecera)
+        if zona is None:
+            continue
         filas = []
-        for celda in _filas_bajo(pagina, cabecera):
-            fila = _fila_sub_ot(pagina, celda, columnas)
-            if fila is None:
-                break
-            filas.append(fila)
+        for linea in _lineas_en(pagina, cabecera, zona):
+            numero, descripcion, cantidad = _partes_sub_ot(linea, columnas)
+            if not numero and not cantidad and descripcion and filas:
+                # Una descripción larga partida en dos líneas: sigue su fila.
+                anterior = filas[-1]
+                anterior['descripcion'] = parse_texto(
+                    f"{anterior['descripcion'] or ''} {descripcion}"
+                )
+                continue
+            if not numero and not descripcion:
+                continue
+            filas.append({
+                'numero': parse_texto(numero),
+                'descripcion': parse_texto(descripcion),
+                'cantidad': parse_entero(cantidad),
+            })
         if filas:
             return filas
     return []
@@ -585,36 +601,64 @@ def _columnas_sub_ot(pagina, cabecera):
     return xs if xs == sorted(xs) else None
 
 
-def _filas_bajo(pagina, cabecera):
-    """Las celdas con el mismo ancho que la cabecera, de arriba abajo."""
-    # Se comparan por solapamiento y no por los bordes exactos: la cabecera se
-    # dibuja con el borde exterior de la tabla y las filas con el interior, que
-    # difieren varios puntos.
-    filas = [
-        celda for celda in pagina.celdas_con_texto
-        if celda.y1 <= cabecera.y0 + 2
-        and celda.solape_horizontal(cabecera) >= cabecera.ancho * 0.8
-    ]
-    return sorted(filas, key=lambda c: -c.y1)
+def _zona_sub_ot(pagina, cabecera):
+    """El alto que ocupa el cuerpo de la tabla: ``(y0, y1)`` o ``None``.
+
+    Las celdas con el ancho de la cabecera, encadenadas hacia abajo sin huecos
+    desde ella. Se comparan por solapamiento y no por los bordes exactos: la
+    cabecera se dibuja con el borde exterior de la tabla y las filas con el
+    interior, que difieren varios puntos.
+    """
+    anchas = sorted(
+        (
+            celda for celda in pagina.celdas
+            if celda.y1 <= cabecera.y0 + 2
+            and celda.alto >= MIN_ALTO_CELDA
+            and celda.solape_horizontal(cabecera) >= cabecera.ancho * 0.8
+        ),
+        key=lambda c: -c.y1,
+    )
+    borde = cabecera.y0
+    y0 = None
+    for celda in anchas:
+        if celda.y1 < borde - 3:
+            break
+        y0 = celda.y0 if y0 is None else min(y0, celda.y0)
+        borde = min(borde, celda.y0)
+    return None if y0 is None else (y0, cabecera.y0)
 
 
-def _fila_sub_ot(pagina, celda, columnas):
-    """Reparte los textos de una fila entre las columnas, o ``None`` si no lo es."""
+def _lineas_en(pagina, cabecera, zona):
+    """Los textos del cuerpo de la tabla agrupados por línea, de arriba abajo."""
+    y0, y1 = zona
+    textos = sorted(
+        (
+            (y, x, texto) for x, y, texto in pagina.runs
+            if cabecera.x0 - 2 <= x <= cabecera.x1 + 2
+            and y0 - 1 <= y + 2 <= y1 + 1
+        ),
+        key=lambda r: (-r[0], r[1]),
+    )
+    lineas = []
+    for y, x, texto in textos:
+        # Textos de una misma fila pueden diferir en décimas de punto de altura.
+        if lineas and abs(lineas[-1][0] - y) <= 3:
+            lineas[-1][1].append((x, texto))
+        else:
+            lineas.append((y, [(x, texto)]))
+    return [sorted(partes) for _, partes in lineas]
+
+
+def _partes_sub_ot(linea, columnas):
+    """Reparte los textos de una línea entre las tres columnas."""
     partes = ['', '', '']
-    for _, x, texto in pagina.runs_de(celda):
+    for x, texto in linea:
         indice = 0
         for posicion, inicio in enumerate(columnas):
             if x >= inicio - 3:
                 indice = posicion
         partes[indice] = (partes[indice] + ' ' + texto).strip()
-    numero, descripcion, cantidad = partes
-    if not numero and not descripcion:
-        return None
-    return {
-        'numero': parse_texto(numero),
-        'descripcion': parse_texto(descripcion),
-        'cantidad': parse_entero(cantidad),
-    }
+    return partes
 
 
 def extraer(content: bytes) -> Extraccion:

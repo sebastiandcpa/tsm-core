@@ -48,7 +48,7 @@ async function renderEditForm() {
       </Routes>
     </MemoryRouter>,
   )
-  await waitFor(() => expect(field('Fecha de término').value).toBe('2026-09-13'))
+  await waitFor(() => expect(field('Término de fabricación').value).toBe('2026-09-13'))
   return userEvent.setup({ delay: null })
 }
 
@@ -69,7 +69,7 @@ describe('motivo del cambio de fecha', () => {
   it('pide el motivo en cuanto se mueve la fecha de término', async () => {
     const actor = await renderEditForm()
 
-    await retype(actor, 'Fecha de término', '2026-09-16')
+    await retype(actor, 'Término de fabricación', '2026-09-16')
 
     const reason = await screen.findByLabelText('Motivo de la reprogramación')
     expect(reason.hasAttribute('required')).toBe(true)
@@ -80,7 +80,7 @@ describe('motivo del cambio de fecha', () => {
   it('distingue corregir el inicio de reprogramar el término', async () => {
     const actor = await renderEditForm()
 
-    await retype(actor, 'Fecha de inicio', '2026-09-10')
+    await retype(actor, 'Inicio de fabricación', '2026-09-10')
 
     expect(screen.getByLabelText('Motivo del cambio de fecha')).toBeTruthy()
     expect(screen.queryByLabelText('Motivo de la reprogramación')).toBeNull()
@@ -89,7 +89,7 @@ describe('motivo del cambio de fecha', () => {
   it('envía el motivo al servidor junto al cambio', async () => {
     const actor = await renderEditForm()
 
-    await retype(actor, 'Fecha de término', '2026-09-16')
+    await retype(actor, 'Término de fabricación', '2026-09-16')
     await actor.type(
       await screen.findByLabelText('Motivo de la reprogramación'),
       'Ampliación de alcance autorizada por el cliente.',
@@ -105,10 +105,10 @@ describe('motivo del cambio de fecha', () => {
   it('deja de pedirlo si la fecha vuelve a su valor original', async () => {
     const actor = await renderEditForm()
 
-    await retype(actor, 'Fecha de término', '2026-09-16')
+    await retype(actor, 'Término de fabricación', '2026-09-16')
     expect(await screen.findByLabelText('Motivo de la reprogramación')).toBeTruthy()
 
-    await retype(actor, 'Fecha de término', '2026-09-13')
+    await retype(actor, 'Término de fabricación', '2026-09-13')
 
     await waitFor(() => expect(screen.queryByLabelText(/^Motivo/)).toBeNull())
   })

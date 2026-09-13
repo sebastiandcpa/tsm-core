@@ -187,7 +187,7 @@
 .workspace-tabbar__communication .object-tab { background: var(--tsm-surface-soft); }
 .workspace-tabbar__communication .object-tab.is-active { background: var(--tsm-bg-selected); }
 .workspace-tracking-surface > .object-workspace { gap: 0; }
-.workspace-communication { display: grid; width: 100%; max-width: 960px; min-width: 0; gap: 0; padding: 0 16px 18px; }
+.workspace-communication { display: grid; width: 100%; min-width: 0; gap: 0; padding: 0 16px 18px; }
 .workspace-communication__heading { display: flex; min-height: 60px; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--tsm-border); }
 .workspace-communication__heading h3 { margin: 0; color: var(--tsm-fg-default); font-size: 13px; font-weight: 700; }
 .workspace-communication__heading p { margin: 3px 0 0; color: var(--tsm-fg-subtle); font-size: 10.5px; }
@@ -339,7 +339,7 @@
    clases compartidas .col-ot/.col-date/.col-progress/.col-status
    (data.css): un ancho y una alineación, no una copia por módulo. */
 .orders-page .data-table-scroll { max-height: max(320px, calc(100dvh - 220px)); }
-.orders-table { table-layout: fixed; min-width: 1120px; }
+.orders-table { table-layout: fixed; width: 100%; }
 .orders-col-client { width: 16%; overflow: hidden; color: var(--tsm-fg-default); font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
 .orders-col-desc { overflow: hidden; color: var(--color-text-soft); font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
 .orders-table tbody .col-date { color: var(--tsm-muted); font-size: 11px; font-weight: 500; white-space: nowrap; }
@@ -789,16 +789,52 @@
    Cinco fechas cortas (dd/mm/aa) caben sin desplazamiento horizontal en un
    escritorio normal; la descripción cede el ancho que falte.
    ------------------------------------------------------------------------ */
-.orders-table { min-width: 1080px; }
-.orders-table .orders-col-client { width: 13%; }
+/* Sin ancho mínimo: la tabla ocupa el contenedor y no desplaza a la derecha.
+   Las columnas fijas suman ~860px; cliente y descripción reparten el resto
+   y recortan con puntos suspensivos (el texto completo va en el título). */
+.orders-table .col-ot { width: 120px; }
+/* El número de OT no se parte en dos líneas: alargaba cada fila. */
+.orders-table tbody .col-ot a { white-space: nowrap; }
+.orders-table .col-status { width: 210px; padding-left: 8px; padding-right: 8px; }
+.orders-table td, .orders-table th { overflow: hidden; }
+.orders-table .orders-col-date,
+.orders-table .orders-col-progress { padding-left: 7px; padding-right: 7px; }
+.orders-table .orders-col-client { width: 11%; }
+/* Fechas, avance y estado: encabezado y contenido centrados sobre el mismo
+   eje. Cliente y descripción, que son texto, siguen a la izquierda. */
+.orders-table .orders-col-date,
+.orders-table .orders-col-progress,
+.orders-table .col-status,
+.orders-table thead th.col-status { text-align: center; }
+.orders-table thead th { white-space: nowrap; }
+/* OT: los números arrancan a la izquierda y el encabezado se centra sobre
+   ellos. El padding derecho, medido en pantalla, deja el centro del texto
+   del encabezado sobre el centro del número. */
+.orders-table .col-ot { text-align: left; }
+.orders-table thead th.col-ot { padding-right: 31px; text-align: center; }
+/* Estado: todos los estados comparten el mismo eje, midan lo que midan. El
+   icono de nota sale del flujo para no desplazar el centro del estado. */
+.orders-table .orders-status { position: relative; justify-content: center; }
+/* Sin transform: un transform convierte al icono en el contenedor del panel
+   «fixed» de la nota, que entonces desborda la tabla y la desplaza al abrirse. */
+.orders-table .orders-status .order-note {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 100%;
+  align-items: center;
+  margin-left: 4px;
+}
+.orders-table tbody td.col-status { overflow: visible; }
+.orders-table tbody .orders-col-progress .table-progress { align-items: center; }
+.orders-table tbody .orders-col-progress .table-progress strong { text-align: center; }
 .orders-table .orders-col-date {
-  width: 74px;
+  width: 88px;
   color: var(--tsm-fg-subtle);
   font-variant-numeric: tabular-nums;
-  text-align: left;
   white-space: nowrap;
 }
-.orders-table tbody .orders-col-date { font-size: 11.5px; font-weight: 500; line-height: 1.2; }
+.orders-table tbody .orders-col-date { font-size: 11px; font-weight: 500; line-height: 1.2; }
 .orders-table tbody .orders-col-date.is-empty { color: var(--tsm-fg-faint); }
 .orders-table .orders-col-dispatch small {
   display: block;
@@ -810,8 +846,8 @@
 }
 .orders-table .orders-col-dispatch small.is-real { color: var(--tsm-success-fg); }
 .orders-table .orders-col-dispatch small.is-planned { color: var(--tsm-fg-muted); }
-.orders-table .orders-col-progress { width: 92px; text-align: center; }
-.orders-table tbody .orders-col-progress .table-progress { width: 72px; margin: 0 auto; }
+.orders-table .orders-col-progress { width: 90px; }
+.orders-table tbody .orders-col-progress .table-progress { width: 100%; min-width: 0; margin: 0; }
 .orders-table tbody .orders-col-progress .table-progress i { width: 100%; }
 .orders-status { display: inline-flex; align-items: center; gap: 6px; }
 
@@ -932,7 +968,6 @@
 .origin-doc__current > span { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; overflow-wrap: anywhere; }
 .origin-doc__current svg { width: 14px; height: 14px; }
 .origin-doc__manual-head .field__hint { margin: 0; flex: 1 1 280px; }
-.origin-doc__prefilled { margin: 0; color: var(--tsm-fg-muted); font-size: 12px; }
 
 .origin-review { display: grid; gap: 14px; padding-top: 14px; border-top: 1px solid var(--tsm-border); }
 .origin-review__header h3 { margin: 0; font-size: 14px; }
@@ -1031,3 +1066,100 @@
 .order-origin__features li.is-unknown b { color: var(--tsm-fg-faint); font-weight: 500; }
 .order-origin__weights { display: grid; gap: 10px; margin: 0; }
 @media (max-width: 900px) { .order-origin__blocks { grid-template-columns: 1fr; } }
+
+/* Pantallas estrechas: antes que desplazar a la derecha, se retiran columnas.
+   Orden de columnas: 1 OT, 2 Cliente, 3 Descripción, 4 Creación, 5 Inicio fab.,
+   6 Fin fab., 7 Fin doc., 8 Despacho, 9 Fab., 10 Estado. */
+@media (max-width: 1180px) {
+  .orders-table tr > :nth-child(3) { display: none; }
+}
+@media (max-width: 900px) {
+  .orders-table tr > :nth-child(4),
+  .orders-table tr > :nth-child(6) { display: none; }
+}
+
+/* ------------------------------------------------------------------------
+   Detalle de la OT: migas, cabecera, pestañas con icono, indicadores y
+   resumen en dos paneles (resumen de la OT / documento de origen).
+   ------------------------------------------------------------------------ */
+.ot-detail { gap: 14px; }
+.ot-detail__crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--tsm-fg-muted); font-size: 12px; }
+.ot-detail__crumbs a { color: var(--tsm-fg-muted); text-decoration: none; }
+.ot-detail__crumbs a:hover { color: var(--tsm-fg-brand); text-decoration: underline; }
+.ot-detail__crumbs [aria-current] { color: var(--tsm-fg-default); font-weight: 600; }
+.ot-detail__header { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px 20px; }
+.ot-detail__identity { display: grid; gap: 4px; min-width: 0; }
+.ot-detail__title { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.ot-detail__title h1 { margin: 0; color: var(--tsm-fg-brand); font-size: 28px; font-weight: 700; letter-spacing: 0; }
+.ot-detail__identity p { margin: 0; color: var(--tsm-fg-muted); font-size: 13px; overflow-wrap: anywhere; }
+.ot-detail__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.ot-detail__actions .button { gap: 7px; }
+.ot-detail__tabs { display: flex; gap: 4px; overflow-x: auto; border-bottom: 1px solid var(--tsm-border); scrollbar-width: thin; }
+.ot-detail__tab {
+  display: inline-flex; flex: none; align-items: center; gap: 8px;
+  padding: 10px 14px; border: 0; border-bottom: 2px solid transparent;
+  background: none; color: var(--tsm-fg-muted); font: inherit; font-size: 13.5px; font-weight: 500; cursor: pointer;
+}
+.ot-detail__tab svg { width: 17px; height: 17px; }
+.ot-detail__tab:hover { color: var(--tsm-fg-default); }
+.ot-detail__tab.is-active { border-bottom-color: var(--tsm-fg-brand); color: var(--tsm-fg-brand); font-weight: 600; }
+.ot-detail__tab:focus-visible { outline: 2px solid var(--tsm-border-focus); outline-offset: -2px; }
+.ot-detail__kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+.ot-kpi { display: flex; gap: 12px; padding: 14px 16px; border: 1px solid var(--tsm-border); border-radius: var(--tsm-radius-panel); background: var(--tsm-bg-surface); min-width: 0; }
+.ot-kpi__icon { display: inline-grid; flex: none; place-items: center; width: 40px; height: 40px; border-radius: var(--tsm-radius-control); background: var(--tsm-bg-hover); color: var(--tsm-fg-brand); }
+.ot-kpi__icon svg { width: 20px; height: 20px; }
+.ot-kpi > div { display: grid; flex: 1; gap: 5px; align-content: start; min-width: 0; }
+.ot-kpi__label { color: var(--tsm-fg-subtle); font-size: 10.5px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; }
+.ot-kpi strong { color: var(--tsm-fg-default); font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ot-kpi strong i { color: var(--tsm-fg-subtle); font-style: normal; font-weight: 500; }
+.ot-kpi small { color: var(--tsm-fg-muted); font-size: 11.5px; }
+.ot-kpi > div > .status-badge, .ot-kpi > div > span.badge { justify-self: start; }
+.ot-detail__panel { min-width: 0; }
+.ot-detail__stack { display: grid; gap: 14px; }
+.ot-detail__summary { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-items: start; }
+.ot-card { display: grid; gap: 14px; padding: 16px 18px; }
+.ot-card__header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding-bottom: 12px; border-bottom: 1px solid var(--tsm-border); }
+.ot-card__header h2 { margin: 0; color: var(--tsm-fg-brand); font-size: 17px; font-weight: 700; }
+.ot-card__header p { margin: 0 0 0 auto; color: var(--tsm-fg-muted); font-size: 11.5px; }
+.ot-card__icon { display: inline-grid; place-items: center; color: var(--tsm-fg-brand); }
+.ot-card__icon svg { width: 22px; height: 22px; }
+.ot-card h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; color: var(--tsm-fg-brand); font-size: 14px; font-weight: 700; }
+.ot-card h3 svg { width: 16px; height: 16px; }
+.ot-summary__body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }
+.ot-summary__column + .ot-summary__column { padding-left: 20px; border-left: 1px solid var(--tsm-border); }
+@media (max-width: 720px) {
+  .ot-summary__body { grid-template-columns: 1fr; }
+  .ot-summary__column + .ot-summary__column { padding-left: 0; border-left: 0; }
+}
+.ot-rows { display: grid; margin: 0; }
+.ot-rows > div { display: grid; grid-template-columns: minmax(110px, 40%) minmax(0, 1fr); gap: 10px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--tsm-border); }
+.ot-rows dt { color: var(--tsm-fg-muted); font-size: 12.5px; }
+.ot-rows dd { margin: 0; color: var(--tsm-fg-default); font-size: 12.5px; overflow-wrap: anywhere; }
+.ot-rows dd strong { font-weight: 700; }
+.ot-origin__file { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--tsm-border); border-radius: var(--tsm-radius-control); }
+.ot-origin__pdf { display: inline-grid; flex: none; place-items: center; width: 34px; height: 40px; border-radius: 4px; background: var(--tsm-danger-fg); color: #fff; font-size: 10px; font-weight: 800; letter-spacing: 0.04em; }
+.ot-origin__file-text { display: grid; flex: 1 1 200px; gap: 2px; min-width: 0; }
+.ot-origin__file-text strong { font-size: 13px; overflow-wrap: anywhere; }
+.ot-origin__file-text small { color: var(--tsm-fg-muted); font-size: 11.5px; }
+.ot-origin__file-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.ot-origin__block { display: grid; gap: 4px; }
+.ot-origin__data { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; }
+@media (max-width: 720px) { .ot-origin__data { grid-template-columns: 1fr; } }
+.ot-origin__block-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.ot-origin__block-head a { color: var(--tsm-fg-brand); font-size: 12.5px; font-weight: 600; text-decoration: none; }
+.ot-origin__block-head a:hover { text-decoration: underline; }
+.ot-origin__table-wrap { overflow-x: auto; border: 1px solid var(--tsm-border); border-radius: var(--tsm-radius-control); }
+.ot-origin__table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.ot-origin__table th { padding: 7px 10px; background: var(--tsm-bg-surface-subtle, var(--tsm-bg-hover)); color: var(--tsm-fg-muted); font-size: 10.5px; font-weight: 700; letter-spacing: 0.05em; text-align: left; text-transform: uppercase; }
+.ot-origin__table td { padding: 7px 10px; border-top: 1px solid var(--tsm-border); }
+.ot-origin__table td:first-child, .ot-origin__table th:first-child { width: 44px; }
+.ot-origin__empty { color: var(--tsm-fg-muted); text-align: center; }
+.ot-origin__cards { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+@media (max-width: 720px) { .ot-origin__cards { grid-template-columns: 1fr; } }
+.ot-origin__card { padding: 12px 14px; border: 1px solid var(--tsm-border); border-radius: var(--tsm-radius-control); min-width: 0; }
+.ot-origin__features { display: grid; margin: 0; padding: 0; list-style: none; font-size: 12px; }
+.ot-origin__features li { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--tsm-border); }
+.ot-origin__features span { color: var(--tsm-fg-muted); }
+.ot-origin__features b { font-weight: 600; }
+.ot-origin__features li.is-yes b { color: var(--tsm-success-fg); }
+.ot-origin__features li.is-unknown b { color: var(--tsm-fg-subtle); font-weight: 500; }

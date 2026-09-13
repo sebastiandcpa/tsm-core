@@ -71,6 +71,7 @@ from controllers.production_lifecycle_controller import register_lifecycle_route
 from controllers.production_labor_controller import register_labor_routes
 from controllers.production_route_controller import register_route_routes
 from controllers.requirements_controller import register_requirement_routes
+from controllers.planning_controller import register_planning_routes
 
 import controllers.reporte_fotografico_controller as photo_reports
 from controllers.reporte_fotografico_controller import (
@@ -165,6 +166,7 @@ register_lifecycle_routes(api_v1_bp, api_error, api_permission_required)
 register_labor_routes(api_v1_bp, api_error, api_permission_required)
 register_route_routes(api_v1_bp, api_error, api_permission_required)
 register_requirement_routes(api_v1_bp, api_error, api_permission_required)
+register_planning_routes(api_v1_bp, api_error, api_permission_required)
 
 
 def _visible_legacy_routes(order):

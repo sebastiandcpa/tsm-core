@@ -76,9 +76,18 @@ export function OrderNoteIndicator({ orderId, orderNumber, note, canEdit, onSave
         triggerRef.current?.focus()
       }
     }
-    // Fijo a la ventana: si la página se desplaza, se cierra en vez de quedar
-    // flotando lejos de su fila.
-    const onScroll = () => setOpen(false)
+    // Fijo a la ventana: un desplazamiento lo vuelve a colocar junto a su
+    // icono. Cerrarlo en cualquier desplazamiento lo cerraba al abrirlo, porque
+    // pulsar el icono ya puede desplazar la tabla para mostrarlo. Sólo se
+    // cierra si el icono sale de la pantalla.
+    const onScroll = () => {
+      const rect = triggerRef.current?.getBoundingClientRect()
+      if (!rect || rect.bottom < 0 || rect.top > window.innerHeight) {
+        setOpen(false)
+        return
+      }
+      measure()
+    }
     document.addEventListener('mousedown', onPointer)
     document.addEventListener('keydown', onKey)
     window.addEventListener('scroll', onScroll, true)

@@ -190,6 +190,20 @@ describe('nota operativa', () => {
     expect(within(row).getByRole('button', { name: 'Nota de la OT 2026-0121' })).toBeTruthy()
   })
 
+  it('desplazar la tabla no cierra el editor recién abierto', async () => {
+    stub()
+    const actor = userEvent.setup()
+    renderOrders(['ot.view', 'ot.note.edit'])
+
+    const row = await rowOf('2026-0121')
+    await actor.click(within(row).getByRole('button', { name: 'Agregar nota a la OT 2026-0121' }))
+    // Pulsar el icono puede desplazar la tabla para mostrarlo.
+    row.closest('table')?.parentElement?.dispatchEvent(new Event('scroll'))
+    window.dispatchEvent(new Event('scroll'))
+
+    expect(screen.getByRole('dialog', { name: 'Agregar nota a la OT 2026-0121' })).toBeTruthy()
+  })
+
   it('cancelar no guarda nada', async () => {
     const fetchMock = stub()
     const actor = userEvent.setup()

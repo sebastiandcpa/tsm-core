@@ -134,9 +134,14 @@ describe('Nueva OT con documento de origen', () => {
     // Vacío no es NO: un peso sin informar queda en blanco, un NO sigue siendo NO.
     expect((within(review).getByLabelText('Peso acero kg') as HTMLInputElement).value).toBe('')
     expect((within(review).getByLabelText('Accesorios') as HTMLSelectElement).value).toBe('no')
-    // En el alta se sugieren los datos de la OT vacíos, a la vista.
-    expect(field('Código OT').value).toBe('2026-0133')
-    expect(field('Fecha de término').value).toBe('2026-09-13')
+    // Con PDF, código, cliente y descripción salen del documento: no se piden dos veces.
+    expect(screen.queryByLabelText('Código OT')).toBeNull()
+    expect(screen.queryByLabelText('Cliente')).toBeNull()
+    expect(screen.queryByLabelText('Estructura / descripción')).toBeNull()
+    // Las fechas de fabricación las pone la persona: el documento no las rellena.
+    expect(field('Inicio de fabricación').value).toBe('')
+    await actor.type(field('Inicio de fabricación'), '2026-09-14')
+    await actor.type(field('Término de fabricación'), '2026-09-18')
 
     const delivery = within(review).getByLabelText('Lugar de entrega')
     await actor.clear(delivery)
@@ -155,6 +160,11 @@ describe('Nueva OT con documento de origen', () => {
     expect(documento.datos.peso_acero_kg).toBe('850.5')
     expect(documento.datos.peso_perneria_kg).toBeNull()
     expect(body.doc_tipo).toBeUndefined()
+    expect(body.ot).toBe('2026-0133')
+    expect(body.cliente).toBe('MORA HOUSE CONSTRUCTOR S.A.C.')
+    expect(body.descripcion).toBe(proposal.suministro)
+    expect(body.fecha_iniciado).toBe('2026-09-14')
+    expect(body.fecha_termino).toBe('2026-09-18')
     expect(await screen.findByText('Detalle')).toBeTruthy()
   })
 
@@ -189,8 +199,8 @@ describe('Nueva OT con documento de origen', () => {
     await actor.click(screen.getByRole('button', { name: 'Crear OT sin documento' }))
     await actor.type(field('Código OT'), '2026-0140')
     await actor.type(field('Cliente'), 'CENS')
-    await actor.type(field('Fecha de inicio'), '2026-09-14')
-    await actor.type(field('Fecha de término'), '2026-09-20')
+    await actor.type(field('Inicio de fabricación'), '2026-09-14')
+    await actor.type(field('Término de fabricación'), '2026-09-20')
     await actor.type(field('Número'), 'OT-0140')
     await actor.click(screen.getByRole('button', { name: 'Crear OT' }))
 
@@ -237,7 +247,7 @@ describe('Editar OT con un PDF cargado después', () => {
       </MemoryRouter>,
     )
     const actor = userEvent.setup({ delay: null })
-    await waitFor(() => expect(field('Fecha de término').value).toBe('2026-09-13'))
+    await waitFor(() => expect(field('Término de fabricación').value).toBe('2026-09-13'))
 
     await actor.upload(field('Seleccionar PDF'), pdf())
     release()
@@ -295,7 +305,8 @@ describe('Documento de origen en el detalle de la OT', () => {
     const actor = userEvent.setup({ delay: null })
 
     const section = screen.getByRole('region', { name: 'Documento de origen' })
-    expect(section.textContent).toContain('Archivo PDF: 2026-0133.pdf · cargado por Producción Oficina · 13/09/2026 10:00')
+    expect(section.textContent).toContain('2026-0133.pdf')
+    expect(section.textContent).toContain('Cargado por Producción Oficina · 13/09/2026 10:00')
     for (const text of ['ORDEN DE TRABAJO', '11/09/2026', 'MORA HOUSE CONSTRUCTOR S.A.C.', 'TOP SOLUTION', 'PRODUCCION', '13/09/2026', '2026-0133-2']) {
       expect(section.textContent).toContain(text)
     }
@@ -306,7 +317,7 @@ describe('Documento de origen en el detalle de la OT', () => {
     expect(section.textContent).toMatch(/Peso acero850[,.]5 kg/)
     expect(section.textContent).toContain('Peso pernería—')
 
-    await actor.click(within(section).getByRole('button', { name: 'Ver PDF original' }))
+    await actor.click(within(section).getByRole('button', { name: 'Ver PDF' }))
     expect(onPreview).toHaveBeenCalledWith(expect.objectContaining({ id: 31, preview_url: '/api/seguimiento/documentos/31/contenido' }), expect.anything())
   })
 })

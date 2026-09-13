@@ -26,7 +26,7 @@ MATRIZ = {
     'administracion': {'dashboard', 'orders'},
     'administrador_sistema': {
         'dashboard', 'orders', 'production', 'production_order',
-        'production_personnel', 'warehouse', 'reports', 'requirements',
+        'planning', 'production_personnel', 'warehouse', 'reports', 'requirements',
         'settings',
     },
     'almacen': {'dashboard', 'orders', 'warehouse'},
@@ -34,7 +34,7 @@ MATRIZ = {
     'comercial': {'dashboard', 'orders', 'reports'},
     'gerencia': {'dashboard', 'orders'},
     'logistica': {'dashboard', 'orders', 'requirements'},
-    'planeamiento': {'dashboard', 'orders'},
+    'planeamiento': {'dashboard', 'orders', 'planning'},
     'produccion_oficina': {
         'dashboard', 'orders', 'production', 'production_order', 'requirements',
     },
@@ -49,11 +49,11 @@ def test_el_catalogo_cubre_los_diez_roles_de_la_matriz():
     assert set(GRANTS) == set(MATRIZ)
 
 
-def test_los_nueve_modulos_estan_repartidos_en_tres_grupos():
+def test_los_diez_modulos_estan_repartidos_en_tres_grupos():
     assert [group for group, _label in MODULE_GROUPS] == [
         'operaciones', 'recursos', 'gestion',
     ]
-    assert len(MODULE_CATALOG) == 9
+    assert len(MODULE_CATALOG) == 10
     grupos = {group for _k, _l, _p, group in MODULE_CATALOG}
     assert grupos == {'operaciones', 'recursos', 'gestion'}
 

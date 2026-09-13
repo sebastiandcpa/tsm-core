@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ApiClientError } from '../../shared/api/client'
 import { Icon } from '../../shared/ui/Icon'
@@ -51,13 +51,10 @@ function OrderForm({ mode, orderId, orderRef }: {
   const [originMode, setOriginMode] = useState<OriginMode>('choose')
   const [review, setReview] = useState<{ analysis: OriginDocumentAnalysis; data: OriginDocumentData } | null>(null)
   const [analyzing, setAnalyzing] = useState(false)
-  const [prefilled, setPrefilled] = useState<string[]>([])
   const [currentPreview, setCurrentPreview] = useState<{ document: WorkspaceDocument; trigger: HTMLElement | null } | null>(null)
   const [loading, setLoading] = useState(mode === 'edit')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<ApiClientError | Error | null>(null)
-  const formRef = useRef(form)
-  formRef.current = form
 
   useEffect(() => {
     if (mode !== 'edit' || orderId === null) return
@@ -86,33 +83,17 @@ function OrderForm({ mode, orderId, orderRef }: {
     setOriginMode('pdf')
     setAnalyzing(true)
     setReview(null)
-    setPrefilled([])
   }
 
   function acceptAnalysis(analysis: OriginDocumentAnalysis) {
     setAnalyzing(false)
     setReview({ analysis, data: initialReview(analysis) })
-    if (mode !== 'create') return
-    // En el alta se sugieren los datos de la OT que todavía están vacíos. Son
-    // visibles y editables antes de crear; nada que ya se escribió se pisa.
-    const proposal = analysis.propuesta
-    const current = formRef.current
-    const next = { ...current }
-    const filled: string[] = []
-    if (!current.ot.trim() && proposal.doc_numero) { next.ot = proposal.doc_numero.toUpperCase(); filled.push('Código OT') }
-    if (!current.cliente.trim() && proposal.cliente_documental) { next.cliente = proposal.cliente_documental.slice(0, 100); filled.push('Cliente') }
-    if (!current.descripcion.trim() && proposal.suministro) { next.descripcion = proposal.suministro; filled.push('Estructura / descripción') }
-    if (!current.fecha_iniciado && proposal.doc_fecha_inicio) { next.fecha_iniciado = proposal.doc_fecha_inicio; filled.push('Fecha de inicio') }
-    if (!current.fecha_termino && proposal.doc_fecha_termino) { next.fecha_termino = proposal.doc_fecha_termino; filled.push('Fecha de término') }
-    if (filled.length) setForm(next)
-    setPrefilled(filled)
   }
 
   function removeDocument() {
     setOriginMode('choose')
     setAnalyzing(false)
     setReview(null)
-    setPrefilled([])
   }
 
   async function submit(event: FormEvent) {
@@ -127,9 +108,23 @@ function OrderForm({ mode, orderId, orderRef }: {
         return
       }
       // Con documento, lo documental viaja revisado y completo; los cinco
-      // campos manuales no se envían para no competir con él.
+      // campos manuales no se envían para no competir con él. En el alta, el
+      // código, el cliente y la descripción de la OT son los del documento: no
+      // se piden dos veces. Una OT existente conserva los suyos.
+      const datos = review.data
+      const code = (datos.doc_numero || '').trim().toUpperCase()
+      const client = (datos.cliente_documental || '').trim()
+      if (mode === 'create' && (!code || !client)) {
+        setError(new Error('Completa el Número OT y el Cliente documental en la información detectada.'))
+        return
+      }
       payload = {
         ...form,
+        ...(mode === 'create' ? {
+          ot: code.slice(0, 50),
+          cliente: client.slice(0, 100),
+          descripcion: (datos.suministro || '').trim(),
+        } : {}),
         doc_tipo: undefined, doc_numero: undefined, doc_fecha_emision: undefined,
         area_responsable: undefined, lugar_entrega: undefined,
         documento_origen: { analisis_id: review.analysis.id, datos: review.data },
@@ -149,6 +144,9 @@ function OrderForm({ mode, orderId, orderRef }: {
   const endMoved = mode === 'edit' && form.fecha_termino !== loadedDates.end
   const datesMoved = startMoved || endMoved
   const currentDocument = origin?.documento ?? null
+  // Con un PDF analizado, código, cliente y descripción se revisan en la
+  // información detectada; aquí sólo quedan las fechas de fabricación y el estado.
+  const fromDocument = originMode === 'pdf' && review !== null
 
   const manualFields = <div className="order-form__origin-grid">
     <div className="field"><label htmlFor="order-doc-type">Tipo</label><input id="order-doc-type" type="text" maxLength={40} placeholder="ORDEN DE TRABAJO" value={form.doc_tipo || ''} onChange={(event) => setForm({ ...form, doc_tipo: event.target.value })} /></div>
@@ -201,19 +199,19 @@ function OrderForm({ mode, orderId, orderRef }: {
           {manualFields}
         </>}
 
-        {prefilled.length > 0 && <p className="origin-doc__prefilled" role="status">Completado desde el documento: {prefilled.join(', ')}. Revísalo antes de crear la OT.</p>}
-
         {originMode === 'pdf' && review && <OriginDocumentReview
           analysis={review.analysis}
           data={review.data}
           onChange={(data) => setReview({ analysis: review.analysis, data })}
         />}
       </fieldset>
+      {!fromDocument && <>
       <div className="field"><label htmlFor="order-code">Código OT</label><input id="order-code" type="text" required maxLength={50} value={form.ot} disabled={mode === 'edit'} onChange={(event) => setForm({ ...form, ot: event.target.value.toUpperCase() })} /></div>
       <div className="field"><label htmlFor="order-client">Cliente</label><input id="order-client" type="text" required maxLength={100} value={form.cliente} onChange={(event) => setForm({ ...form, cliente: event.target.value })} /></div>
       <div className="field order-form__wide"><label htmlFor="order-description">Estructura / descripción</label><textarea id="order-description" rows={4} maxLength={5000} value={form.descripcion} onChange={(event) => setForm({ ...form, descripcion: event.target.value })} /></div>
-      <div className="field"><label htmlFor="order-start">Fecha de inicio</label><input id="order-start" type="date" required value={form.fecha_iniciado} onChange={(event) => setForm({ ...form, fecha_iniciado: event.target.value })} /></div>
-      <div className="field"><label htmlFor="order-end">Fecha de término</label><input id="order-end" type="date" required min={form.fecha_iniciado || undefined} value={form.fecha_termino} onChange={(event) => setForm({ ...form, fecha_termino: event.target.value })} /></div>
+      </>}
+      <div className="field"><label htmlFor="order-start">Inicio de fabricación</label><input id="order-start" type="date" required value={form.fecha_iniciado} onChange={(event) => setForm({ ...form, fecha_iniciado: event.target.value })} /></div>
+      <div className="field"><label htmlFor="order-end">Término de fabricación</label><input id="order-end" type="date" required min={form.fecha_iniciado || undefined} value={form.fecha_termino} onChange={(event) => setForm({ ...form, fecha_termino: event.target.value })} /></div>
       <div className="field"><label htmlFor="order-state">Estado</label><select id="order-state" value={form.estado} onChange={(event) => setForm({ ...form, estado: event.target.value })}><option>No Empezado</option><option>En Proceso</option><option>Terminado</option></select></div>
       {datesMoved && <div className="field order-form__wide order-form__reason">
         <label htmlFor="order-reason">{endMoved ? 'Motivo de la reprogramación' : 'Motivo del cambio de fecha'}</label>

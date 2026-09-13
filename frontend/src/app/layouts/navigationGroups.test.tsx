@@ -15,6 +15,7 @@ const VER = {
   orders: 'ot.view',
   seguimiento: 'production.tracking.view',
   produccionPorOt: 'production.order.view',
+  planeamiento: 'planning.view',
   personal: 'users.manage',
   almacen: 'warehouse.view',
   requerimientos: 'requirements.view',
@@ -25,7 +26,7 @@ const VER = {
 /** Los módulos que la matriz concede a cada rol. */
 const MATRIZ: Record<string, string[]> = {
   administrador_sistema: [
-    VER.dashboard, VER.orders, VER.seguimiento, VER.produccionPorOt,
+    VER.dashboard, VER.orders, VER.seguimiento, VER.produccionPorOt, VER.planeamiento,
     VER.personal, VER.almacen, VER.reportes, VER.requerimientos,
   ],
   comercial: [VER.dashboard, VER.orders, VER.reportes],
@@ -66,11 +67,12 @@ afterEach(cleanup)
 
 
 describe('Estructura del menú', () => {
-  it('agrupa los ocho módulos en Operaciones, Recursos y Gestión', () => {
+  it('agrupa los nueve módulos en Operaciones, Recursos y Gestión', () => {
     expect(NAV_GROUPS.map((group) => group.label))
       .toEqual(['Operaciones', 'Recursos', 'Gestión'])
     expect(NAV_GROUPS.flatMap((group) => group.items.map((item) => item.label))).toEqual([
       'Dashboard', 'Órdenes de trabajo', 'Seguimiento / Producción',
+      'Planeamiento',
       'Personal de Producción', 'Almacén', 'Requerimientos',
       'Reportes', 'Administración',
     ])
@@ -88,9 +90,9 @@ describe('Estructura del menú', () => {
 
 
 describe('Visibilidad por rol', () => {
-  it('Administrador del sistema ve los tres grupos y los ocho módulos', () => {
+  it('Administrador del sistema ve los tres grupos y los nueve módulos', () => {
     expect(groupsOf('administrador_sistema')).toEqual(['Operaciones', 'Recursos', 'Gestión'])
-    expect(modulesOf('administrador_sistema')).toHaveLength(8)
+    expect(modulesOf('administrador_sistema')).toHaveLength(9)
   })
 
   it('no ofrece Producción por OT como módulo propio del menú', () => {

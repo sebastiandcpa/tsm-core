@@ -248,3 +248,64 @@ def test_only_confident_enough_fields_are_meant_to_prefill(analisis):
     assert analisis.campos['doc_numero'].utilizable is True
     assert analisis.campos['cliente_documental'].utilizable is True
     assert analisis.campos['ruc_cliente'].utilizable is False
+
+
+# --- Sub-OT en un único rectángulo (OT 2026-0119) -----------------------------
+
+PDF_0119 = Path(__file__).resolve().parent / 'fixtures' / 'ot_2026-0119.pdf'
+
+
+def test_sub_ot_rows_drawn_inside_one_tall_cell_are_still_separate_rows():
+    """En esta plantilla todas las filas viven en un solo rectángulo alto.
+
+    Leer «una celda = una fila» fundía las dos Sub-OT en una: números juntos,
+    la descripción de la primera perdida y cantidad 63 en lugar de 6 y 3.
+    """
+    analisis = extractor.extraer(PDF_0119.read_bytes())
+
+    assert [fila['numero'] for fila in analisis.sub_ot] == ['2026-0119-1', '2026-0119-2']
+    assert [fila['cantidad'] for fila in analisis.sub_ot] == [6, 3]
+    assert analisis.sub_ot[0]['descripcion'].startswith('Suministro de 06 TV')
+    assert analisis.sub_ot[0]['descripcion'].endswith('02 TV 42')
+    assert analisis.sub_ot[1]['descripcion'] == 'Suministro de 3 cercos, mallas y EEMM'
+
+
+def test_a_description_wrapped_onto_a_second_line_stays_in_its_row():
+    """Una línea sin número ni cantidad continúa la descripción de su fila."""
+    from io import BytesIO
+
+    from pypdf import PdfWriter
+    from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
+
+    textos = [
+        (45, 780, 'Num Sub OT'), (150, 780, 'Descripcion Sub OT'), (450, 780, 'Cantidad'),
+        (45, 750, '2026-0300-1'), (150, 750, 'POSTE DE 12 M'), (455, 750, '2'),
+        (150, 738, 'CON BASE Y PERNOS'),
+        (45, 720, '2026-0300-2'), (150, 720, 'CERCO PERIMETRICO'), (455, 720, '5'),
+    ]
+    operaciones = [
+        '40 772 500 22 re S',
+        '40 700 500 72 re S',
+    ] + [
+        f'BT /F1 8 Tf 1 0 0 1 {x} {y} Tm ({texto}) Tj ET' for x, y, texto in textos
+    ]
+    escritor = PdfWriter()
+    pagina = escritor.add_blank_page(width=595, height=842)
+    fuente = DictionaryObject({
+        NameObject('/Type'): NameObject('/Font'),
+        NameObject('/Subtype'): NameObject('/Type1'),
+        NameObject('/BaseFont'): NameObject('/Helvetica'),
+    })
+    pagina[NameObject('/Resources')] = DictionaryObject({
+        NameObject('/Font'): DictionaryObject({NameObject('/F1'): escritor._add_object(fuente)}),
+    })
+    flujo = DecodedStreamObject()
+    flujo.set_data(chr(10).join(operaciones).encode('latin-1'))
+    pagina[NameObject('/Contents')] = escritor._add_object(flujo)
+    buffer = BytesIO()
+    escritor.write(buffer)
+
+    assert extractor.extraer(buffer.getvalue()).sub_ot == [
+        {'numero': '2026-0300-1', 'descripcion': 'POSTE DE 12 M CON BASE Y PERNOS', 'cantidad': 2},
+        {'numero': '2026-0300-2', 'descripcion': 'CERCO PERIMETRICO', 'cantidad': 5},
+    ]

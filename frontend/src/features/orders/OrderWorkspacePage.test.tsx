@@ -124,16 +124,12 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-/**
- * Abre el Centro de actividad. Mensajes, Historial e Incidencias se movieron
- * de una tira en línea a este cajón lateral; lo que cada prueba verifica sobre
- * su contenido sigue siendo lo mismo.
- */
-async function openActivity(actor?: ReturnType<typeof userEvent.setup>) {
-  const trigger = screen.getByRole('button', { name: /Centro de actividad/ })
+/** Abre el cajón exclusivo de mensajería. */
+async function openMessaging(actor?: ReturnType<typeof userEvent.setup>) {
+  const trigger = screen.getByRole('button', { name: /Mensajería/ })
   if (actor) await actor.click(trigger)
   else await userEvent.click(trigger)
-  return screen.getByRole('tablist', { name: 'Centro de actividad' })
+  return screen.getByRole('dialog', { name: 'Mensajería' })
 }
 
 describe('OT workspace real tracking DTO', () => {
@@ -141,13 +137,14 @@ describe('OT workspace real tracking DTO', () => {
     const actor = userEvent.setup()
     renderWorkspace(admin)
     expect(await screen.findByRole('heading', { name: '2026-0042' })).toBeTruthy()
+    await actor.click(screen.getByRole('tab', { name: 'Avance de producción' }))
     expect(screen.getByText('PL Nave Principal')).toBeTruthy()
     const lotMeta = document.querySelector('.workspace-lot__meta') as HTMLElement
     expect(lotMeta.textContent).toContain('Taller 1')
     expect(lotMeta.textContent).toContain('4 elementos')
     expect(lotMeta.textContent).toContain('8 unidades')
 
-    await actor.click(screen.getByRole('tab', { name: 'Personal' }))
+    await actor.click(screen.getByRole('tab', { name: 'Personal asignado' }))
     expect(screen.getByText('Rosa Quispe')).toBeTruthy()
     expect(screen.getByText('Armadora')).toBeTruthy()
 
@@ -309,7 +306,7 @@ describe('OT workspace real tracking DTO', () => {
     renderWorkspace(admin, vi.fn().mockResolvedValue(json({ data: workspace })))
     await screen.findByRole('heading', { name: '2026-0042' })
 
-    await actor.click(screen.getByRole('tab', { name: 'Personal' }))
+    await actor.click(screen.getByRole('tab', { name: 'Personal asignado' }))
     expect(screen.getByText('Actualización de base de datos requerida')).toBeTruthy()
     expect(screen.getByText('Rosa Quispe')).toBeTruthy()
 
@@ -470,8 +467,7 @@ describe('Production Office tracking uploads', () => {
     // the page applies it instead of reloading the whole workspace. Only the
     // two document publications still need a refresh.
     expect(calls.filter(([url, init]) => (!init?.method || init.method === 'GET') && url.endsWith('/workspace'))).toHaveLength(3)
-    await openActivity(actor)
-    await actor.click(screen.getByRole('tab', { name: 'Historial' }))
+    await actor.click(screen.getByRole('tab', { name: 'Historial de cambios' }))
     expect(screen.getByText('Actividad refrescada después de publicar seguimiento.')).toBeTruthy()
     expect(calls.map(([url, init]) => [url, init?.method])).toEqual(expect.arrayContaining([
       ['/api/seguimiento/7/fotos/subir', 'POST'],
@@ -847,8 +843,8 @@ describe('compact OT summary', () => {
 
     // Values and the progress bar survive the compaction.
     const strip = screen.getByLabelText('Indicadores de OT')
-    expect([...strip.querySelectorAll('.summary-cell > span')].map((node) => node.textContent))
-      .toEqual(['Avance general', 'Elementos', 'Lotes', 'Personal', 'Fotografías'])
+    expect([...strip.querySelectorAll('.ot-kpi__label')].map((node) => node.textContent))
+      .toEqual(['Avance general', 'Estado actual', 'Elementos', 'Lotes', 'Personal'])
     expect(strip.textContent).toContain('62.5%')
     expect(strip.querySelector('.progress-track')).toBeTruthy()
 
@@ -890,25 +886,19 @@ describe('OT header, KPI strip and photograph dates', () => {
     await screen.findByRole('heading', { name: '2026-0042' })
 
     const back = screen.getByRole('link', { name: /Volver al catálogo/ })
-    const aside = back.closest('.object-header__aside')
+    const aside = back.closest('.ot-detail__actions')
     expect(aside).toBeTruthy()
-    // The full-width navigation row above the title is gone, so the OT number
-    // is the first thing on the page.
-    expect(document.querySelector('.object-header__nav')).toBeNull()
-
-    const header = back.closest('.object-header')
-    expect(header?.className).toContain('object-header--workspace')
-    expect(header?.firstElementChild?.className).toContain('object-header__main')
-    expect(header?.firstElementChild?.firstElementChild?.className).toContain('object-header__title')
+    const header = back.closest('.ot-detail__header')
+    expect(header).toBeTruthy()
     // El estado acompaña al número de OT en la fila de identidad, fuera del
     // <h1>: el nombre accesible del encabezado es la OT, no "OT + estado".
-    const identity = header?.querySelector('.object-header__identity')
+    const identity = header?.querySelector('.ot-detail__title')
     expect(identity?.querySelector('h1')?.textContent).toBe('2026-0042')
     expect(identity?.textContent).toContain('En Proceso')
     expect(aside?.textContent).not.toContain('En Proceso')
 
-    // La comunicación vive en el Centro de actividad, no como acción duplicada.
-    expect(screen.getByRole('button', { name: /Centro de actividad/ })).toBeTruthy()
+    // El acceso a mensajería respeta RBAC y no sustituye las pestañas operativas.
+    expect(screen.queryByRole('button', { name: /Mensajería/ })).toBeNull()
     expect(screen.queryByRole('button', { name: /^Actividad$/ })).toBeNull()
     expect(screen.getByRole('link', { name: /Editar OT/ })).toBeTruthy()
   })
@@ -930,6 +920,7 @@ describe('OT header, KPI strip and photograph dates', () => {
   it('separates lot identity, state, progress and the operational summary', async () => {
     renderWorkspace(admin)
     await screen.findByRole('heading', { name: '2026-0042' })
+    await userEvent.click(screen.getByRole('tab', { name: 'Avance de producción' }))
 
     const lot = document.querySelector('.workspace-lot') as HTMLElement
     expect(lot.querySelector('.workspace-lot__identity')?.textContent).toContain('PL Nave Principal')
@@ -944,8 +935,8 @@ describe('OT header, KPI strip and photograph dates', () => {
     renderWorkspace(admin)
     await screen.findByRole('heading', { name: '2026-0042' })
 
-    const strip = document.querySelector('.summary-strip') as HTMLElement
-    const cell = strip.querySelector('.summary-cell--primary') as HTMLElement
+    const strip = document.querySelector('.ot-detail__kpis') as HTMLElement
+    const cell = strip.querySelector('.ot-kpi') as HTMLElement
     // The bar used to repeat the label and the figure printed right above it.
     expect(within(cell).getAllByText('Avance general')).toHaveLength(1)
     expect(within(cell).getAllByText('62.5%')).toHaveLength(1)
@@ -963,7 +954,7 @@ describe('OT header, KPI strip and photograph dates', () => {
     expect(bar?.getAttribute('aria-valuenow')).toBe('62.5')
     expect(bar?.getAttribute('aria-valuetext')).toBe('62.5%')
     // The other indicators are untouched.
-    for (const label of ['Elementos', 'Lotes', 'Personal', 'Fotografías']) {
+    for (const label of ['Estado actual', 'Elementos', 'Lotes', 'Personal']) {
       expect(within(strip).getAllByText(label)).toHaveLength(1)
     }
   })
@@ -1048,21 +1039,27 @@ describe('OT header, KPI strip and photograph dates', () => {
 })
 
 describe('OT communication, audit and incidents', () => {
-  it('separates operational tabs from communication tabs and applies message RBAC', async () => {
+  it('uses the complete workspace width for summary, incidents and history', () => {
+    const css = readFileSync('src/features/orders/orders.css', 'utf8')
+
+    expect(css).toContain('.ot-detail__summary { display: grid; grid-template-columns: minmax(0, 1fr);')
+    expect(css).toContain('.workspace-communication { display: grid; width: 100%; min-width: 0;')
+    expect(css).not.toMatch(/\.workspace-communication\s*\{[^}]*max-width:/)
+  })
+
+  it('keeps messaging separate from audit and incidents and applies message RBAC', async () => {
     renderWorkspace(admin)
     await screen.findByRole('heading', { name: '2026-0042' })
 
-    expect(within(screen.getByRole('tablist', { name: 'Contenido operativo' })).getByRole('tab', { name: 'Avance por lote' })).toBeTruthy()
-    const communication = await openActivity()
-    expect(within(communication).queryByRole('tab', { name: 'Mensajes' })).toBeNull()
-    expect(within(communication).getByRole('tab', { name: 'Historial' })).toBeTruthy()
-    expect(within(communication).getByRole('tab', { name: 'Incidencias' })).toBeTruthy()
+    expect(within(screen.getByRole('tablist', { name: 'Contenido de la OT' })).getByRole('tab', { name: 'Avance de producción' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /Mensajería/ })).toBeNull()
 
     cleanup()
     renderWorkspace(commercial)
     await screen.findByRole('heading', { name: '2026-0042' })
-    await openActivity()
-    await userEvent.click(screen.getByRole('tab', { name: 'Mensajes' }))
+    const messaging = await openMessaging()
+    expect(within(messaging).queryByRole('tab')).toBeNull()
+    expect(within(messaging).queryByText(/Historial|Incidencias/)).toBeNull()
     expect(screen.getByText('Sin mensajes')).toBeTruthy()
     expect(screen.queryByLabelText('Nuevo mensaje')).toBeNull()
   })
@@ -1085,8 +1082,7 @@ describe('OT communication, audit and incidents', () => {
     const actor = userEvent.setup()
     renderWorkspace(office, fetchMock)
     await screen.findByRole('heading', { name: '2026-0042' })
-    await openActivity(actor)
-    await actor.click(screen.getByRole('tab', { name: 'Mensajes' }))
+    await openMessaging(actor)
 
     const existing = [...document.querySelectorAll('.workspace-message p')].map((item) => item.textContent)
     expect(existing).toEqual(['Primer mensaje', 'Segundo mensaje'])
@@ -1119,8 +1115,7 @@ describe('OT communication, audit and incidents', () => {
     })
     renderWorkspace(office, fetchMock)
     await screen.findByRole('heading', { name: '2026-0042' })
-    await openActivity(actor)
-    await actor.click(screen.getByRole('tab', { name: 'Mensajes' }))
+    await openMessaging(actor)
     const composer = screen.getByLabelText('Nuevo mensaje') as HTMLTextAreaElement
     await actor.type(composer, 'Este texto no debe perderse')
     await actor.click(screen.getByRole('button', { name: 'Enviar mensaje' }))
@@ -1137,8 +1132,7 @@ describe('OT communication, audit and incidents', () => {
     const actor = userEvent.setup()
     renderWorkspace(admin, vi.fn().mockResolvedValue(json({ data: workspace })))
     await screen.findByRole('heading', { name: '2026-0042' })
-    await openActivity(actor)
-    await actor.click(screen.getByRole('tab', { name: 'Historial' }))
+    await actor.click(screen.getByRole('tab', { name: 'Historial de cambios' }))
     expect([...document.querySelectorAll('.workspace-timeline__item strong')].map((item) => item.textContent))
       .toEqual(['Evento reciente', 'Evento anterior'])
     expect(screen.queryByRole('button', { name: /Editar|Eliminar|Resolver/ })).toBeNull()
@@ -1148,8 +1142,7 @@ describe('OT communication, audit and incidents', () => {
     empty.tracking.audit_events = []
     renderWorkspace(admin, vi.fn().mockResolvedValue(json({ data: empty })))
     await screen.findByRole('heading', { name: '2026-0042' })
-    await openActivity()
-    await userEvent.click(screen.getByRole('tab', { name: 'Historial' }))
+    await userEvent.click(screen.getByRole('tab', { name: 'Historial de cambios' }))
     expect(screen.getByText('Sin historial')).toBeTruthy()
   })
 
@@ -1169,18 +1162,17 @@ describe('OT communication, audit and incidents', () => {
     renderWorkspace(admin, fetchMock)
     await screen.findByRole('heading', { name: '2026-0042' })
     expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith('/incidents'))).toBe(false)
-    const drawer = (await openActivity(actor)).closest('.activity-drawer__panel') as HTMLElement
-    await actor.click(within(drawer).getByRole('tab', { name: 'Incidencias' }))
+    await actor.click(screen.getByRole('tab', { name: 'Incidencias' }))
+    const panel = screen.getByRole('tabpanel', { name: 'Incidencias' })
     expect(await screen.findByText('Cordón requiere revisión.')).toBeTruthy()
-    expect(within(drawer).getByText('PL Nave Principal')).toBeTruthy()
-    expect(within(drawer).getByText('M-5')).toBeTruthy()
-    expect(within(drawer).getByText('Soldado')).toBeTruthy()
+    expect(within(panel).getByText('PL Nave Principal')).toBeTruthy()
+    expect(within(panel).getByText('M-5')).toBeTruthy()
+    expect(within(panel).getByText('Soldado')).toBeTruthy()
     expect(screen.getByText('Rosa Quispe')).toBeTruthy()
     expect(screen.queryByRole('button', { name: /Crear|Editar|Resolver/ })).toBeNull()
     expect(fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/api/v1/orders/7/incidents'))).toHaveLength(1)
 
-    await actor.click(screen.getByRole('tab', { name: 'Avance por lote' }))
-    await openActivity(actor)
+    await actor.click(screen.getByRole('tab', { name: 'Avance de producción' }))
     await actor.click(screen.getByRole('tab', { name: 'Incidencias' }))
     expect(screen.getByText('Cordón requiere revisión.')).toBeTruthy()
     expect(fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/api/v1/orders/7/incidents'))).toHaveLength(1)
@@ -1202,7 +1194,6 @@ describe('OT communication, audit and incidents', () => {
     const actor = userEvent.setup()
     renderWorkspace(admin, fetchMock)
     await screen.findByRole('heading', { name: '2026-0042' })
-    await openActivity(actor)
     await actor.click(screen.getByRole('tab', { name: 'Incidencias' }))
     expect(await screen.findByText('No se pudieron cargar las incidencias de la OT.')).toBeTruthy()
     expect(screen.getByRole('heading', { name: '2026-0042' })).toBeTruthy()
