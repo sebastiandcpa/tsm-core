@@ -35,12 +35,26 @@ export const ORDER_LIST_ITEM: OrderListItem = {
   description: null,
   status: null,
   dates: { start: null, end: null, doc_start: null, doc_commitment: null },
-  progress: { production: 0, warehouse: 0 },
+  fechas: {
+    fecha_creacion: null,
+    fecha_creacion_estimada: false,
+    fecha_inicio_fabricacion_real: null,
+    fecha_fin_fabricacion_real: null,
+    fecha_termino_documental: null,
+    fecha_termino_documental_incierta: false,
+    fecha_despacho_planificada: null,
+    fecha_despacho_real: null,
+  },
+  nota: null,
+  // Sólo fabricación: el abastecimiento salió del listado.
+  progress: { production: 0 },
 }
 
 /** utils/order_read_model.get_order_summary */
 export const ORDER_SUMMARY: OrderSummary = {
   ...ORDER_LIST_ITEM,
+  // El recurso individual conserva el abastecimiento: lo lee la vista de Almacén.
+  progress: { production: 0, warehouse: 0 },
   site: null,
   summary: {
     packing_lists: 0,

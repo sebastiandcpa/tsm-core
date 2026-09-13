@@ -4,10 +4,11 @@ import { getOrders, type OrderCatalogSummary } from './api'
 import { Icon } from '../../shared/ui/Icon'
 import { ApiErrorState, EmptyState, SkeletonTable } from '../../shared/ui/PageState'
 import { StatusBadge } from '../../shared/ui/StatusBadge'
-import type { OrderListItem } from './types'
+import type { OrderLifecycleDates, OrderListItem, OrderNote } from './types'
 import type { PageMeta } from '../../shared/types'
 import { useCan } from '../../shared/session'
 import { orderPath } from './orderRef'
+import { OrderNoteIndicator } from './components/OrderNoteIndicator'
 
 const PAGE_SIZE = 25
 
@@ -17,6 +18,46 @@ const dateFormatter = new Intl.DateTimeFormat('es-PE', {
 
 function displayDate(value: string | null) {
   return value ? dateFormatter.format(new Date(`${value}T00:00:00Z`)) : '—'
+}
+
+const shortDateFormatter = new Intl.DateTimeFormat('es-PE', {
+  day: '2-digit', month: '2-digit', year: '2-digit', timeZone: 'UTC',
+})
+
+/** `dd/mm/aa`: cinco columnas de fecha caben sin desplazar la tabla. */
+function shortDate(value: string) {
+  return shortDateFormatter.format(new Date(`${value}T00:00:00Z`))
+}
+
+/** Una fecha del ciclo: corta en la celda, completa y con su significado en el título. */
+function DateCell({ value, meaning }: { value: string | null; meaning: string }) {
+  if (!value) return <td className="orders-col-date is-empty" title={`${meaning}: no consta`}>—</td>
+  return (
+    <td className="orders-col-date" title={`${meaning}: ${displayDate(value)}`}>
+      <time dateTime={value}>{shortDate(value)}</time>
+    </td>
+  )
+}
+
+/**
+ * Despacho real si ya ocurrió; si no, el planificado. Son dos conceptos
+ * distintos y la celda lo dice: una fecha prevista nunca se ve igual que una
+ * que ya pasó.
+ */
+function DispatchCell({ fechas }: { fechas?: OrderLifecycleDates }) {
+  const real = fechas?.fecha_despacho_real ?? null
+  const planned = fechas?.fecha_despacho_planificada ?? null
+  const value = real ?? planned
+  if (!value) return <td className="orders-col-date is-empty" title="Despacho: no consta">—</td>
+  return (
+    <td
+      className="orders-col-date orders-col-dispatch"
+      title={`${real ? 'Despacho real' : 'Despacho planificado'}: ${displayDate(value)}`}
+    >
+      <time dateTime={value}>{shortDate(value)}</time>
+      <small className={real ? 'is-real' : 'is-planned'}>{real ? 'Real' : 'Plan.'}</small>
+    </td>
+  )
 }
 
 function progressState(value: number) {
@@ -98,6 +139,8 @@ function catalogKpis(summary: OrderCatalogSummary): CatalogKpi[] {
 
 export function OrdersPage() {
   const canCreateOt = useCan('ot.create')
+  // Contexto operativo editable desde la fila; no es editar la OT.
+  const canEditNotes = useCan('ot.note.edit')
   const [orders, setOrders] = useState<OrderListItem[]>([])
   const [meta, setMeta] = useState<PageMeta | null>(null)
   const [summary, setSummary] = useState<OrderCatalogSummary | null>(null)
@@ -111,6 +154,13 @@ export function OrdersPage() {
   const [reloadKey, setReloadKey] = useState(0)
   const [view, setView] = useState<'cards' | 'table'>('table')
   const [status, setStatus] = useState<StatusFilter>('')
+
+  /** La nota guardada sustituye a la de su fila, sin recargar el listado. */
+  function applyNote(orderId: number, note: OrderNote | null) {
+    setOrders((current) => current.map((order) => (
+      order.id === orderId ? { ...order, nota: note } : order
+    )))
+  }
 
   useEffect(() => {
     const controller = new AbortController()
@@ -306,11 +356,10 @@ export function OrdersPage() {
                 <p>{order.description || 'Sin descripción registrada'}</p>
                 <div className="orders-card__bars">
                   <CardProgress label="Fabricación" value={order.progress.production} tone="production" />
-                  <CardProgress label="Abastecimiento" value={order.progress.warehouse} tone="warehouse" />
                 </div>
                 <div className="orders-card__foot">
-                  <span title="Inicio declarado en el documento de origen">Inicio doc. {displayDate(order.dates.doc_start)}</span>
-                  <span title="Término comprometido en el documento de origen">Compromiso {displayDate(order.dates.doc_commitment)}</span>
+                  <span title="Término declarado en el documento que originó la OT">Fin doc. {displayDate(order.fechas?.fecha_termino_documental ?? null)}</span>
+                  <span title="Día en que se declaró terminada la producción">Fin fab. {displayDate(order.fechas?.fecha_fin_fabricacion_real ?? null)}</span>
                 </div>
               </Link>
             ))}
@@ -320,19 +369,53 @@ export function OrdersPage() {
         {!loading && !error && recentOrders.length > 0 && view === 'table' && (
           <div className="data-table-scroll">
             <table className="data-table orders-table">
-              <thead><tr><th className="col-ot" scope="col">OT</th><th className="orders-col-client" scope="col">Cliente</th><th className="orders-col-desc" scope="col">Descripción</th><th className="col-date" scope="col" title="Fecha de inicio declarada en el documento que originó la OT. No es el inicio real de fabricación.">Inicio doc.</th><th className="col-date" scope="col" title="Fecha de término comprometida en el documento que originó la OT.">Compromiso</th><th className="col-progress" scope="col">Fabricación</th><th className="col-progress" scope="col">Abastecimiento</th><th className="col-status" scope="col">Estado</th></tr></thead>
-              <tbody>{recentOrders.map((order) => (
-                <tr key={order.id}>
-                  <th scope="row" className="col-ot"><Link to={orderPath(order.number)} title={`Abrir OT ${order.number}`}>{order.number}<Icon name="chevron" /></Link></th>
-                  <td className="orders-col-client" title={order.client || undefined}>{order.client || '—'}</td>
-                  <td className="orders-col-desc" title={order.description || undefined}>{order.description || '—'}</td>
-                  <td className="col-date">{displayDate(order.dates.doc_start)}</td>
-                  <td className="col-date">{displayDate(order.dates.doc_commitment)}</td>
-                  <td className="col-progress"><ProgressCell value={order.progress.production} /></td>
-                  <td className="col-progress"><ProgressCell value={order.progress.warehouse} /></td>
-                  <td className="col-status"><StatusBadge status={order.status} /></td>
+              <thead>
+                <tr>
+                  <th className="col-ot" scope="col">OT</th>
+                  <th className="orders-col-client" scope="col">Cliente</th>
+                  <th className="orders-col-desc" scope="col">Descripción</th>
+                  <th className="orders-col-date" scope="col" title="Día en que la OT se creó en el MES. No es la fecha del documento.">Creación</th>
+                  <th className="orders-col-date" scope="col" title="Primer avance real en un proceso de fabricación. No es la fecha planificada ni la del documento.">Inicio fab.</th>
+                  <th className="orders-col-date" scope="col" title="Día en que se declaró terminada la producción de la OT.">Fin fab.</th>
+                  <th className="orders-col-date" scope="col" title="Término declarado en el documento que originó la OT. Una reprogramación no lo cambia.">Fin doc.</th>
+                  <th className="orders-col-date" scope="col" title="Despacho real si ya ocurrió; si no, el planificado.">Despacho</th>
+                  <th className="orders-col-progress" scope="col" title="Avance de fabricación ponderado por peso.">Fab.</th>
+                  <th className="col-status" scope="col">Estado</th>
                 </tr>
-              ))}</tbody>
+              </thead>
+              <tbody>{recentOrders.map((order) => {
+                const fechas = order.fechas
+                return (
+                  <tr key={order.id}>
+                    <th scope="row" className="col-ot"><Link to={orderPath(order.number)} title={`Abrir OT ${order.number}`}>{order.number}<Icon name="chevron" /></Link></th>
+                    <td className="orders-col-client" title={order.client || undefined}>{order.client || '—'}</td>
+                    <td className="orders-col-desc" title={order.description || undefined}>{order.description || '—'}</td>
+                    <DateCell value={fechas?.fecha_creacion ?? null} meaning="Creación en el MES" />
+                    <DateCell value={fechas?.fecha_inicio_fabricacion_real ?? null} meaning="Inicio real de fabricación" />
+                    <DateCell value={fechas?.fecha_fin_fabricacion_real ?? null} meaning="Término real de fabricación" />
+                    <DateCell
+                      value={fechas?.fecha_termino_documental ?? null}
+                      meaning={fechas?.fecha_termino_documental_incierta
+                        ? 'Término del documento (incierto: la OT ya estaba reprogramada cuando se guardó)'
+                        : 'Término del documento'}
+                    />
+                    <DispatchCell fechas={fechas} />
+                    <td className="orders-col-progress"><ProgressCell value={order.progress.production} /></td>
+                    <td className="col-status">
+                      <span className="orders-status">
+                        <StatusBadge status={order.status} />
+                        <OrderNoteIndicator
+                          orderId={order.id}
+                          orderNumber={order.number}
+                          note={order.nota}
+                          canEdit={canEditNotes}
+                          onSaved={(note) => applyNote(order.id, note)}
+                        />
+                      </span>
+                    </td>
+                  </tr>
+                )
+              })}</tbody>
             </table>
           </div>
         )}

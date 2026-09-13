@@ -783,3 +783,108 @@
 }
 .workspace-incident__context dd { margin: 2px 0 0; color: var(--tsm-fg-default); font-size: 12px; font-weight: 600; }
 .workspace-incident__resolution { margin: 8px 0 0; padding-top: 7px; border-top: 1px solid var(--tsm-border); color: var(--tsm-fg-subtle); font-size: 12px; }
+
+/* ------------------------------------------------------------------------
+   Tabla principal: el ciclo real de la OT en diez columnas.
+   Cinco fechas cortas (dd/mm/aa) caben sin desplazamiento horizontal en un
+   escritorio normal; la descripción cede el ancho que falte.
+   ------------------------------------------------------------------------ */
+.orders-table { min-width: 1080px; }
+.orders-table .orders-col-client { width: 13%; }
+.orders-table .orders-col-date {
+  width: 74px;
+  color: var(--tsm-fg-subtle);
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+  white-space: nowrap;
+}
+.orders-table tbody .orders-col-date { font-size: 11.5px; font-weight: 500; line-height: 1.2; }
+.orders-table tbody .orders-col-date.is-empty { color: var(--tsm-fg-faint); }
+.orders-table .orders-col-dispatch small {
+  display: block;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  line-height: 1.1;
+  text-transform: uppercase;
+}
+.orders-table .orders-col-dispatch small.is-real { color: var(--tsm-success-fg); }
+.orders-table .orders-col-dispatch small.is-planned { color: var(--tsm-fg-muted); }
+.orders-table .orders-col-progress { width: 92px; text-align: center; }
+.orders-table tbody .orders-col-progress .table-progress { width: 72px; margin: 0 auto; }
+.orders-table tbody .orders-col-progress .table-progress i { width: 100%; }
+.orders-status { display: inline-flex; align-items: center; gap: 6px; }
+
+/* ------------------------------------------------------------------------
+   Nota operativa: contexto discreto junto al estado.
+   ------------------------------------------------------------------------ */
+.order-note { display: inline-flex; }
+.order-note__trigger {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--tsm-radius-control);
+  background: transparent;
+  color: var(--tsm-fg-brand);
+  cursor: pointer;
+  transition: opacity 120ms ease, background-color 120ms ease;
+}
+.order-note__trigger svg { width: 14px; height: 14px; }
+.order-note__trigger:hover { background: var(--tsm-bg-hover); }
+.order-note__trigger:focus-visible { outline: 2px solid var(--tsm-border-focus); outline-offset: 1px; }
+.order-note.is-empty .order-note__trigger { color: var(--tsm-fg-faint); opacity: 0; }
+.orders-table tbody tr:hover .order-note.is-empty .order-note__trigger,
+.order-note.is-empty .order-note__trigger:focus-visible,
+.order-note.is-empty .order-note__trigger[aria-expanded="true"] { opacity: 1; }
+
+.order-note__panel {
+  position: fixed;
+  z-index: 60;
+  display: grid;
+  gap: 6px;
+  width: 280px;
+  padding: 10px 12px;
+  border: 1px solid var(--tsm-border);
+  border-radius: var(--tsm-radius-panel);
+  background: var(--tsm-bg-surface);
+  box-shadow: var(--tsm-shadow-popover);
+  color: var(--tsm-fg-default);
+  font-size: 12.5px;
+  font-weight: 400;
+  line-height: 1.45;
+  text-align: left;
+  white-space: normal;
+}
+.order-note__panel > strong {
+  color: var(--tsm-fg-muted);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.order-note__panel form { display: grid; gap: 6px; }
+.order-note__text { overflow-wrap: anywhere; white-space: pre-wrap; }
+.order-note__label { color: var(--tsm-fg-muted); font-size: 11.5px; font-weight: 600; }
+.order-note__panel textarea {
+  width: 100%;
+  min-height: 64px;
+  padding: 6px 8px;
+  border: 1px solid var(--tsm-border-strong);
+  border-radius: var(--tsm-radius-field);
+  background: var(--tsm-bg-surface);
+  color: var(--tsm-fg-default);
+  font: inherit;
+  resize: vertical;
+}
+.order-note__panel textarea:focus-visible { outline: 2px solid var(--tsm-border-focus); outline-offset: 0; }
+.order-note__meta,
+.order-note__author { display: grid; gap: 1px; color: var(--tsm-fg-subtle); font-size: 11px; }
+.order-note__error { margin: 0; color: var(--tsm-danger-fg); font-size: 11.5px; }
+.order-note__actions { display: flex; justify-content: flex-end; gap: 6px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .order-note__trigger { transition: none; }
+}

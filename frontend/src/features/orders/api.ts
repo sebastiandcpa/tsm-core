@@ -4,6 +4,7 @@ import type {
   DrivePickerMode,
   OrderListItem,
   OrderIncident,
+  OrderNote,
   OrderSummary,
   OrderWorkspace,
   WorkspaceEvent,
@@ -45,6 +46,14 @@ export async function getOrders(query: OrderQuery, signal?: AbortSignal) {
     `/api/v1/orders?${params.toString()}`,
     signal,
   )
+}
+
+/**
+ * Guarda la nota operativa vigente de la OT. Un texto vacío la quita.
+ * No toca estado, fechas ni avance; el cambio queda en la auditoría.
+ */
+export function updateOrderNote(orderId: number, texto: string) {
+  return putJson<{ data: OrderNote | null }>(`/api/v1/orders/${orderId}/note`, { texto })
 }
 
 export async function getOrder(orderId: number, signal?: AbortSignal) {

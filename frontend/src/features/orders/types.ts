@@ -9,6 +9,36 @@ export interface OrderProgress {
   warehouse: number
 }
 
+/**
+ * El ciclo real de la OT, cada fecha con su fuente de verdad
+ * (read_models/order_read_model._lifecycle_extras). Ninguna se deduce de otra:
+ * `null` significa «no consta», nunca «hoy» ni una aproximación.
+ */
+export interface OrderLifecycleDates {
+  /** Día en que la OT se creó en el MES. También `null` cuando sólo hay una estimación. */
+  fecha_creacion: string | null
+  fecha_creacion_estimada: boolean
+  /** Primer avance real en un proceso de fabricación. */
+  fecha_inicio_fabricacion_real: string | null
+  /** Día en que se declaró terminada la producción. */
+  fecha_fin_fabricacion_real: string | null
+  /** Término declarado en el documento de origen. Una reprogramación no lo mueve. */
+  fecha_termino_documental: string | null
+  /** La OT ya estaba reprogramada cuando se guardó el término original. */
+  fecha_termino_documental_incierta: boolean
+  fecha_despacho_planificada: string | null
+  /** Sólo cuando todo lo despachable está despachado. */
+  fecha_despacho_real: string | null
+}
+
+/** Contexto operativo corto. No cambia estado, fechas ni avance. */
+export interface OrderNote {
+  texto: string
+  actualizada_por: string | null
+  /** Instante UTC en ISO 8601. */
+  actualizada_en: string | null
+}
+
 export interface OrderListItem {
   id: number
   number: string
@@ -16,7 +46,10 @@ export interface OrderListItem {
   description: string | null
   status: string | null
   dates: OrderDocumentDates
-  progress: OrderProgress
+  fechas?: OrderLifecycleDates
+  nota?: OrderNote | null
+  /** Sólo fabricación: el abastecimiento salió del listado. */
+  progress: Pick<OrderProgress, 'production'>
 }
 
 /**
@@ -40,6 +73,8 @@ export interface OrderOrigin {
 }
 
 export interface OrderSummary extends OrderListItem {
+  /** El recurso individual conserva el abastecimiento: lo lee la vista de Almacén. */
+  progress: OrderProgress
   version?: number
   origin?: OrderOrigin | null
   site: string | null

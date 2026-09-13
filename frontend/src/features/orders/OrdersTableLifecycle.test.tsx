@@ -1,0 +1,224 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { SessionProvider } from '../../shared/session'
+import type { CurrentUser } from '../../shared/types'
+import { OrdersPage } from './OrdersPage'
+
+/**
+ * La tabla principal de Órdenes de trabajo: el ciclo real de cada OT —cuándo
+ * nació, cuándo se empezó y terminó de fabricar, cuándo debía terminar según su
+ * documento y cuándo se despachó— y la nota operativa sin salir del listado.
+ */
+
+const summary = { total: 2, no_empezada: 0, en_proceso: 2, terminado: 0, fuera_de_fecha: 0 }
+
+const blankDates = {
+  fecha_creacion: null, fecha_creacion_estimada: false,
+  fecha_inicio_fabricacion_real: null, fecha_fin_fabricacion_real: null,
+  fecha_termino_documental: null, fecha_termino_documental_incierta: false,
+  fecha_despacho_planificada: null, fecha_despacho_real: null,
+}
+
+const note = {
+  texto: 'Esperando material para continuar soldadura.',
+  actualizada_por: 'Producción Oficina',
+  // 15:20 en Lima.
+  actualizada_en: '2026-09-12T20:20:00Z',
+}
+
+const inProgress = {
+  id: 120, number: '2026-0120', client: 'EQUANS', description: 'Estructura metálica',
+  status: 'En Proceso',
+  dates: { start: '2026-08-21', end: '2026-08-30', doc_start: '2026-08-21', doc_commitment: '2026-08-30' },
+  fechas: {
+    ...blankDates,
+    fecha_creacion: '2026-08-21',
+    fecha_inicio_fabricacion_real: '2026-08-24',
+    fecha_termino_documental: '2026-08-30',
+    fecha_despacho_planificada: '2026-09-18',
+  },
+  nota: note,
+  progress: { production: 65 },
+}
+
+const dispatched = {
+  id: 121, number: '2026-0121', client: 'CENS', description: 'Soportes',
+  status: 'En Proceso',
+  dates: { start: '2026-08-01', end: null, doc_start: '2026-08-01', doc_commitment: null },
+  fechas: { ...blankDates, fecha_despacho_planificada: '2026-09-18', fecha_despacho_real: '2026-09-19' },
+  nota: null,
+  progress: { production: 100 },
+}
+
+function response(body: unknown, status = 200): Response {
+  return {
+    ok: status < 400,
+    status,
+    headers: new Headers({ 'content-type': 'application/json' }),
+    json: async () => body,
+  } as Response
+}
+
+function stub(put: { body?: unknown; status?: number } = {}) {
+  const fetchMock = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+    if (init?.method === 'PUT') return response(put.body ?? { data: null }, put.status ?? 200)
+    return response({
+      data: [inProgress, dispatched],
+      meta: { page: 1, page_size: 25, total: 2, total_pages: 1 },
+      summary,
+    })
+  })
+  vi.stubGlobal('fetch', fetchMock)
+  return fetchMock
+}
+
+function renderOrders(permissions: string[]) {
+  const user: CurrentUser = {
+    id: 1, display_name: 'Sebastian DC', roles: ['produccion_oficina'], permissions,
+  }
+  return render(
+    <MemoryRouter initialEntries={['/orders']}>
+      <SessionProvider user={user}><OrdersPage /></SessionProvider>
+    </MemoryRouter>,
+  )
+}
+
+async function rowOf(number: string) {
+  const table = await screen.findByRole('table')
+  const header = await within(table).findByRole('rowheader', { name: new RegExp(number) })
+  return header.closest('tr') as HTMLTableRowElement
+}
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
+
+describe('tabla de Órdenes de trabajo', () => {
+  it('muestra las diez columnas del ciclo y ya no la de abastecimiento', async () => {
+    stub()
+    renderOrders(['ot.view'])
+
+    const table = await screen.findByRole('table')
+    const headers = within(table).getAllByRole('columnheader').map((cell) => cell.textContent?.trim())
+
+    expect(headers).toEqual([
+      'OT', 'Cliente', 'Descripción', 'Creación', 'Inicio fab.', 'Fin fab.',
+      'Fin doc.', 'Despacho', 'Fab.', 'Estado',
+    ])
+    expect(screen.queryByText('Abastecimiento')).toBeNull()
+  })
+
+  it('pone la fecha corta en la celda, la completa en el título y una raya cuando no consta', async () => {
+    stub()
+    renderOrders(['ot.view'])
+
+    const cells = within(await rowOf('2026-0120')).getAllByRole('cell')
+    // Cliente, Descripción, Creación, Inicio fab., Fin fab., Fin doc., Despacho, Fab., Estado
+    const [, , creation, start, end, docEnd] = cells
+
+    expect(creation.textContent).toBe('21/08/26')
+    expect(creation.getAttribute('title')).toContain('21/08/2026')
+    expect(start.textContent).toBe('24/08/26')
+    expect(end.textContent).toBe('—')
+    expect(end.getAttribute('title')).toContain('no consta')
+    expect(docEnd.textContent).toBe('30/08/26')
+  })
+
+  it('distingue un despacho planificado de uno real', async () => {
+    stub()
+    renderOrders(['ot.view'])
+
+    const planned = within(await rowOf('2026-0120')).getAllByRole('cell')[6]
+    const real = within(await rowOf('2026-0121')).getAllByRole('cell')[6]
+
+    expect(planned.textContent).toBe('18/09/26Plan.')
+    expect(planned.getAttribute('title')).toContain('Despacho planificado')
+    // Con ambas fechas manda la real, y la celda lo dice.
+    expect(real.textContent).toBe('19/09/26Real')
+    expect(real.getAttribute('title')).toContain('Despacho real')
+  })
+})
+
+describe('nota operativa', () => {
+  it('se lee al pasar el ratón, con su autor y la hora de Lima', async () => {
+    stub()
+    const actor = userEvent.setup()
+    renderOrders(['ot.view'])
+
+    const trigger = within(await rowOf('2026-0120')).getByRole('button', { name: 'Nota de la OT 2026-0120' })
+    await actor.hover(trigger)
+
+    const tip = await screen.findByRole('tooltip')
+    expect(tip.textContent).toContain(note.texto)
+    expect(tip.textContent).toContain('Producción Oficina')
+    expect(tip.textContent).toMatch(/12\/09\/2026.*15:20/)
+  })
+
+  it('sin nota y sin permiso no dibuja ningún indicador', async () => {
+    stub()
+    renderOrders(['ot.view'])
+
+    const row = await rowOf('2026-0121')
+
+    expect(within(row).queryByRole('button', { name: /nota/i })).toBeNull()
+  })
+
+  it('quien tiene permiso la escribe desde la fila y la fila se actualiza', async () => {
+    const saved = {
+      texto: 'Priorizar armado mañana en turno mañana.',
+      actualizada_por: 'Sebastian DC',
+      actualizada_en: '2026-09-13T14:00:00Z',
+    }
+    const fetchMock = stub({ body: { data: saved } })
+    const actor = userEvent.setup()
+    renderOrders(['ot.view', 'ot.note.edit'])
+
+    const row = await rowOf('2026-0121')
+    await actor.click(within(row).getByRole('button', { name: 'Agregar nota a la OT 2026-0121' }))
+    const dialog = screen.getByRole('dialog', { name: 'Agregar nota a la OT 2026-0121' })
+    await actor.type(within(dialog).getByLabelText('Mensaje general OT'), saved.texto)
+    await actor.click(within(dialog).getByRole('button', { name: 'Guardar' }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    const put = fetchMock.mock.calls.find(([, init]) => init?.method === 'PUT')
+    expect(String(put?.[0])).toBe('/api/v1/orders/121/note')
+    expect(JSON.parse(String(put?.[1]?.body))).toEqual({ texto: saved.texto })
+    expect(within(row).getByRole('button', { name: 'Nota de la OT 2026-0121' })).toBeTruthy()
+  })
+
+  it('cancelar no guarda nada', async () => {
+    const fetchMock = stub()
+    const actor = userEvent.setup()
+    renderOrders(['ot.view', 'ot.note.edit'])
+
+    const row = await rowOf('2026-0120')
+    await actor.click(within(row).getByRole('button', { name: 'Nota de la OT 2026-0120' }))
+    const dialog = screen.getByRole('dialog', { name: 'Nota de la OT 2026-0120' })
+    expect((within(dialog).getByLabelText('Mensaje general OT') as HTMLTextAreaElement).value).toBe(note.texto)
+    await actor.click(within(dialog).getByRole('button', { name: 'Cancelar' }))
+
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(false)
+  })
+
+  it('si el guardado falla, el editor sigue abierto y lo dice', async () => {
+    stub({
+      status: 403,
+      body: { success: false, error: { code: 'PERMISSION_DENIED', message: 'No tienes permiso para consultar este recurso.' } },
+    })
+    const actor = userEvent.setup()
+    renderOrders(['ot.view', 'ot.note.edit'])
+
+    const row = await rowOf('2026-0120')
+    await actor.click(within(row).getByRole('button', { name: 'Nota de la OT 2026-0120' }))
+    const dialog = screen.getByRole('dialog', { name: 'Nota de la OT 2026-0120' })
+    await actor.click(within(dialog).getByRole('button', { name: 'Guardar' }))
+
+    expect(await within(dialog).findByRole('alert')).toBeTruthy()
+    expect(screen.getByRole('dialog')).toBeTruthy()
+  })
+})
