@@ -108,3 +108,26 @@ def test_no_provider_hostname_is_hardcoded():
     ).read_text(encoding='utf-8')
     for provider_marker in ('neon.tech', 'postgres.database.azure.com', 'amazonaws'):
         assert provider_marker not in source
+
+
+def test_the_postgres_session_works_in_utc():
+    """PostgreSQL interpreta un instante sin zona en la zona de la SESIÓN.
+
+    Varias columnas son ``timestamptz`` y el código escribe UTC sin zona. Con
+    el servidor en America/Bogota —lo que se midió en el laboratorio— cada uno
+    de esos instantes se guardaba desplazado cinco horas: al releerla, una
+    parada abierta quedaba en el futuro y reportaba cero horas para siempre.
+
+    Fijarlo en la conexión no depende de cómo esté configurado el servidor
+    gestionado, que es justo lo que no controlamos.
+    """
+    options = engine_options('postgresql://user:pass@host/db')
+
+    assert options['connect_args']['options'] == '-c timezone=UTC'
+
+
+def test_sqlite_receives_no_timezone_option():
+    """SQLite no tiene zona de sesión; pasarle la opción sería un error."""
+    options = engine_options('sqlite:///local.db')
+
+    assert 'connect_args' not in options

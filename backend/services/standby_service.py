@@ -44,6 +44,24 @@ def _utc_now():
     return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
+def _naive_utc(moment):
+    """Un instante leído de la base, comparable con :func:`_utc_now`.
+
+    ``bloqueos_ot.fecha_bloqueo`` y ``fecha_resolucion`` son ``timestamptz`` en
+    PostgreSQL, y el driver devuelve datetimes **con zona** sin importar cómo
+    los declare el modelo. El resto del proyecto trabaja en UTC sin zona, así
+    que restar uno de otro lanzaba ``TypeError: can't subtract offset-naive and
+    offset-aware datetimes`` en cuanto alguien leía una parada.
+
+    No se ve en las pruebas porque SQLite devuelve el valor sin zona: es un
+    fallo que sólo existe contra la base real. Se normaliza a UTC sin zona, que
+    es la convención del proyecto, en vez de volver aware todo lo demás.
+    """
+    if moment is None or moment.tzinfo is None:
+        return moment
+    return moment.astimezone(timezone.utc).replace(tzinfo=None)
+
+
 def _require_schema():
     if not get_schema_capabilities().supports_v5_foundations:
         raise StandbyError(
@@ -143,8 +161,9 @@ def duration_hours(standby, *, now=None):
     Una parada abierta sigue contando: es el dato que hace visible el coste de
     dejarla sin resolver.
     """
-    end = standby.fecha_resolucion or (now or _utc_now())
-    return max(0.0, (end - standby.fecha_bloqueo).total_seconds() / 3600.0)
+    end = _naive_utc(standby.fecha_resolucion) or _naive_utc(now) or _utc_now()
+    inicio = _naive_utc(standby.fecha_bloqueo)
+    return max(0.0, (end - inicio).total_seconds() / 3600.0)
 
 
 def is_on_standby(order_id):
@@ -178,12 +197,12 @@ def total_standby_hours(order_id, *, since=None, until=None):
     """
     total = 0.0
     for standby in standbys_for_order(order_id):
-        start = standby.fecha_bloqueo
-        end = standby.fecha_resolucion or _utc_now()
+        start = _naive_utc(standby.fecha_bloqueo)
+        end = _naive_utc(standby.fecha_resolucion) or _utc_now()
         if since is not None:
-            start = max(start, since)
+            start = max(start, _naive_utc(since))
         if until is not None:
-            end = min(end, until)
+            end = min(end, _naive_utc(until))
         if end > start:
             total += (end - start).total_seconds() / 3600.0
     return total

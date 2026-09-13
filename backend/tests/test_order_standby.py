@@ -261,3 +261,70 @@ def test_reading_follows_ot_view_and_writing_follows_ot_edit(
 
     assert session.get(f"/api/v1/orders/{ids['ot']}/standby").status_code == 200
     assert _open(session, ids['ot']).status_code == 403
+
+
+# --- lo que SQLite esconde ----------------------------------------------------
+
+def test_an_open_standby_measured_against_a_plain_now(app, migrated_schema):
+    """El fallo que sólo existía contra la base real.
+
+    ``bloqueos_ot.fecha_bloqueo`` es ``timestamptz`` en PostgreSQL y el driver
+    devuelve el valor **con zona**, sin importar cómo lo declare el modelo. El
+    resto del proyecto trabaja en UTC sin zona, así que restar «ahora» de la
+    fecha de bloqueo lanzaba ``TypeError: can't subtract offset-naive and
+    offset-aware datetimes`` en cuanto alguien leía una parada abierta.
+
+    Una parada cerrada nunca falló —``aware - aware`` funciona—, así que el
+    caso que hay que cubrir es precisamente el mixto. SQLite devuelve el valor
+    sin zona y por eso ninguna prueba de extremo a extremo puede verlo: se
+    inyecta aquí el instante tal como llega del driver real.
+    """
+    from datetime import datetime, timedelta, timezone as tz
+
+    from services import standby_service
+
+    class _AwareOpenStandby:
+        # 08:00 en Lima (UTC-5) son las 13:00 UTC.
+        fecha_bloqueo = datetime(2026, 9, 11, 8, 0, tzinfo=tz(timedelta(hours=-5)))
+        fecha_resolucion = None
+
+    horas = standby_service.duration_hours(
+        _AwareOpenStandby(), now=datetime(2026, 9, 11, 18, 0),  # 18:00 UTC, sin zona
+    )
+
+    assert horas == 5.0
+
+
+def test_the_total_clips_against_a_window_that_carries_a_timezone(
+    app, ids, admin, migrated_schema,
+):
+    """El recorte compara la ventana con las fechas leídas de la base.
+
+    Es el otro lado del mismo fallo: basta con que quien llama pase un instante
+    con zona —lo natural si lo sacó de otra columna ``timestamptz``— para que
+    ``max()`` y ``min()`` revienten.
+    """
+    from datetime import datetime, timedelta, timezone as tz
+
+    from services import standby_service
+
+    with app.app_context():
+        actor = db.session.get(Usuario, ids['users']['admin'])
+        parada = standby_service.open_standby(
+            ids['ot'], motivo='Falta de material.', actor=actor,
+        )
+        db.session.flush()
+        standby_service.close_standby(
+            parada.id, resolucion='Llegó el material.', actor=actor,
+        )
+        # Se fijan las dos fechas para que la ventana sea comprobable.
+        parada.fecha_bloqueo = datetime(2026, 9, 11, 8, 0)
+        parada.fecha_resolucion = datetime(2026, 9, 11, 18, 0)
+        db.session.commit()
+
+        # La ventana empieza cuatro horas después del bloqueo: sólo cuentan seis.
+        horas = standby_service.total_standby_hours(
+            ids['ot'], since=datetime(2026, 9, 11, 7, 0, tzinfo=tz(timedelta(hours=-5))),
+        )
+
+    assert horas == 6.0

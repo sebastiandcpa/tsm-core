@@ -87,6 +87,20 @@ def engine_options(database_url, *, environ=None):
             'application_name': (
                 environ.get('DB_APPLICATION_NAME') or 'tsm-core'
             ),
+            # La sesión trabaja en UTC, como el resto del proyecto.
+            #
+            # Varias columnas son ``timestamptz`` y el código escribe instantes
+            # UTC sin zona (``utc_now()``). PostgreSQL interpreta un valor sin
+            # zona en la zona de la SESIÓN, no en UTC: con el servidor en
+            # America/Bogota —lo que se midió— cada uno de esos instantes se
+            # guardaba desplazado cinco horas, y al releerlo una parada abierta
+            # quedaba en el futuro y reportaba cero horas para siempre.
+            #
+            # Fijarlo en la conexión corrige de una vez todas esas columnas sin
+            # tocar el esquema ni los modelos, y no depende de cómo esté
+            # configurado el servidor gestionado. El día de planta se sigue
+            # derivando explícitamente en ``utils.plant_time``.
+            'options': '-c timezone=UTC',
         }
     return options
 
