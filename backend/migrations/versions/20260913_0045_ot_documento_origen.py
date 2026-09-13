@@ -29,6 +29,7 @@ No hay relleno: ninguna OT existente tiene estos datos y no se inventan.
 """
 
 from alembic import op
+import re
 import sqlalchemy as sa
 
 
@@ -42,6 +43,85 @@ ALCANCE = (
     'tratamiento', 'accesorios', 'perneria', 'plantilla',
     'pintura', 'sistema', 'montaje', 'transporte',
 )
+
+DOCUMENTOS_SEGUIMIENTO = 'documentos_seguimiento'
+CATEGORIA_CONSTRAINT = 'ck_documentos_seguimiento_categoria'
+CATEGORIAS_ANTERIORES = frozenset(('planos', 'otros'))
+CATEGORIAS_CON_ORIGEN = frozenset(('planos', 'otros', 'origen'))
+
+
+def _categoria_check_values(constraint):
+    """Return the allowed category values only for the category CHECK.
+
+    PostgreSQL and SQLAlchemy render equivalent CHECK expressions differently
+    (``IN`` versus ``ANY(ARRAY[...])``). The values and the referenced column
+    are consequently a safer historical identity than the constraint name.
+    A check with additional string literals is deliberately not matched: this
+    migration must never remove an unrelated business rule.
+    """
+    expression = str(constraint.get('sqltext') or '')
+    if not re.search(r'\bcategoria\b', expression, flags=re.IGNORECASE):
+        return None
+    if re.search(r'\b(?:and|or)\b', expression, flags=re.IGNORECASE):
+        return None
+    values = frozenset(
+        value.replace("''", "'").lower()
+        for value in re.findall(r"'((?:''|[^'])*)'", expression)
+    )
+    if values in (CATEGORIAS_ANTERIORES, CATEGORIAS_CON_ORIGEN):
+        return values
+    return None
+
+
+def _replace_categoria_check(allowed_values, previous_values):
+    """Converge the category constraint without relying on its old name."""
+    bind = op.get_bind()
+    all_checks = sa.inspect(bind).get_check_constraints(DOCUMENTOS_SEGUIMIENTO)
+    category_checks = [
+        constraint for constraint in all_checks
+        if _categoria_check_values(constraint) is not None
+    ]
+    current = [
+        constraint for constraint in category_checks
+        if _categoria_check_values(constraint) == allowed_values
+    ]
+    previous = [
+        constraint for constraint in category_checks
+        if _categoria_check_values(constraint) == previous_values
+    ]
+
+    # An equivalent constraint may already exist after a previous attempted
+    # upgrade. Keep it and only remove the now-redundant older restriction.
+    if current:
+        for constraint in previous:
+            op.drop_constraint(
+                constraint['name'], DOCUMENTOS_SEGUIMIENTO, type_='check',
+            )
+        return
+
+    # Do not commandeer the stable name if it happens to identify a different
+    # CHECK. That situation needs a human decision, not an unsafe drop.
+    collision = next(
+        (
+            constraint for constraint in all_checks
+            if constraint.get('name') == CATEGORIA_CONSTRAINT
+            and constraint not in previous
+        ),
+        None,
+    )
+    if collision:
+        raise RuntimeError(
+            f'{CATEGORIA_CONSTRAINT} existe pero no es el CHECK de categoria esperado.'
+        )
+
+    for constraint in previous:
+        op.drop_constraint(constraint['name'], DOCUMENTOS_SEGUIMIENTO, type_='check')
+    values_sql = ', '.join(f"'{value}'" for value in sorted(allowed_values))
+    op.create_check_constraint(
+        CATEGORIA_CONSTRAINT,
+        DOCUMENTOS_SEGUIMIENTO,
+        f'categoria IN ({values_sql})',
+    )
 
 
 def upgrade():
@@ -102,13 +182,7 @@ def upgrade():
         'ix_ot_documento_analisis_expira_en', 'ot_documento_analisis', ['expira_en'],
     )
 
-    op.drop_constraint(
-        'ck_documentos_seguimiento_categoria', 'documentos_seguimiento', type_='check',
-    )
-    op.create_check_constraint(
-        'ck_documentos_seguimiento_categoria', 'documentos_seguimiento',
-        "categoria IN ('planos', 'otros', 'origen')",
-    )
+    _replace_categoria_check(CATEGORIAS_CON_ORIGEN, CATEGORIAS_ANTERIORES)
 
 
 def downgrade():
@@ -124,13 +198,7 @@ def downgrade():
             f'Hay {pendientes} documentos de origen confirmados; no se bajan '
             'automáticamente para no perder la relación con sus OT.'
         )
-    op.drop_constraint(
-        'ck_documentos_seguimiento_categoria', 'documentos_seguimiento', type_='check',
-    )
-    op.create_check_constraint(
-        'ck_documentos_seguimiento_categoria', 'documentos_seguimiento',
-        "categoria IN ('planos', 'otros')",
-    )
+    _replace_categoria_check(CATEGORIAS_ANTERIORES, CATEGORIAS_CON_ORIGEN)
     op.drop_index('ix_ot_documento_analisis_expira_en', table_name='ot_documento_analisis')
     op.drop_table('ot_documento_analisis')
     op.drop_table('ot_sub_ot')
