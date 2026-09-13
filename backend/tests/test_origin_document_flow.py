@@ -439,6 +439,26 @@ def test_if_drive_fails_the_order_is_not_created(
         assert db.session.get(OTDocumentoAnalisis, analisis['id']) is not None
 
 
+def test_missing_drive_credentials_have_an_actionable_document_error(monkeypatch):
+    from controllers import reporte_fotografico_controller as drive_controller
+
+    monkeypatch.setattr(drive_controller, 'get_drive_service', lambda: None)
+    monkeypatch.setattr(
+        drive_controller,
+        'drive_unavailable_message',
+        lambda: drive_controller.DRIVE_NOT_CONFIGURED,
+    )
+
+    with pytest.raises(service.OriginDocumentStorageError) as captured:
+        service.store_in_drive('2026-0133', 'origen.pdf', b'%PDF-local')
+
+    assert captured.value.status == 503
+    assert str(captured.value) == (
+        'Google Drive no está configurado en este servidor: falta la credencial '
+        'de la cuenta de servicio.'
+    )
+
+
 def test_an_analysis_belongs_to_whoever_uploaded_it(
     app, client, login, ids, admin, migrated_schema, drive,
 ):

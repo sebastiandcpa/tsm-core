@@ -484,6 +484,7 @@ def store_in_drive(ot_code, filename, content):
     Drive, y para que las pruebas puedan sustituirlo sin red.
     """
     from controllers.reporte_fotografico_controller import (
+        drive_unavailable_message,
         ensure_ot_category_folder,
         get_drive_service,
         invalidate_drive_listing_cache,
@@ -493,7 +494,7 @@ def store_in_drive(ot_code, filename, content):
     service = get_drive_service()
     if service is None:
         raise OriginDocumentStorageError(
-            'No fue posible conectar con Google Drive.', 503,
+            drive_unavailable_message(), 503,
         )
     try:
         folder = ensure_ot_category_folder(service, ot_code, CARPETA_DRIVE)
