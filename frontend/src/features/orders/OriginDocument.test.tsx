@@ -280,34 +280,26 @@ describe('Editar OT con un PDF cargado después', () => {
 })
 
 describe('Documento de origen en el detalle de la OT', () => {
-  it('muestra lo confirmado, distingue «sin informar» de NO y abre el PDF original', async () => {
-    const onPreview = vi.fn()
+  it('muestra lo confirmado y distingue «sin informar» de NO, sin rastro del PDF que ya no se conserva', () => {
     render(<OrderOriginSection
       origin={{
         ot_id: 9, fecha_creacion_ot: null, fecha_creacion_estimada: false,
         doc_tipo: 'ORDEN DE TRABAJO', doc_numero: '2026-0133', doc_fecha_emision: '2026-09-11',
         comp_termino_original: '2026-09-13', comp_termino_incierto: false,
-        area_responsable: 'PRODUCCION', lugar_entrega: 'TOP SOLUTION', documento_id: 31,
+        area_responsable: 'PRODUCCION', lugar_entrega: 'TOP SOLUTION', documento_id: null,
         cliente_documental: 'MORA HOUSE CONSTRUCTOR S.A.C.', suministro: 'ADECUACION EN POSTES',
         doc_fecha_inicio: '2026-09-11', doc_fecha_termino: '2026-09-13',
         caracteristicas: { ...features, pintura: null },
         peso_acero_kg: 850.5, peso_perneria_kg: null,
         sub_ot: [{ numero: '2026-0133-1', descripcion: 'POSTES', cantidad: 1 }, { numero: '2026-0133-2', descripcion: 'BASES', cantidad: 4 }],
-        documento: {
-          id: 31, name: '2026-0133.pdf', mime_type: 'application/pdf', size: 51234, previewable: true,
-          preview_url: '/api/seguimiento/documentos/31/contenido', download_url: '/api/seguimiento/documentos/31/descargar',
-        },
+        documento: null,
         documento_cargado_por: 'Producción Oficina',
         documento_cargado_en: '2026-09-13T15:00:00Z',
       }}
-      onPreview={onPreview}
     />)
-    const actor = userEvent.setup({ delay: null })
 
     const section = screen.getByRole('region', { name: 'Documento de origen' })
-    expect(section.textContent).toContain('2026-0133.pdf')
-    expect(section.textContent).toContain('Cargado por Producción Oficina · 13/09/2026 10:00')
-    for (const text of ['ORDEN DE TRABAJO', '11/09/2026', 'MORA HOUSE CONSTRUCTOR S.A.C.', 'TOP SOLUTION', 'PRODUCCION', '13/09/2026', '2026-0133-2']) {
+    for (const text of ['ORDEN DE TRABAJO', '11/09/2026', 'MORA HOUSE CONSTRUCTOR S.A.C.', 'TOP SOLUTION', 'PRODUCCION', '2026-0133-2']) {
       expect(section.textContent).toContain(text)
     }
     const pintura = within(section).getByText('Pintura').closest('li') as HTMLElement
@@ -317,7 +309,9 @@ describe('Documento de origen en el detalle de la OT', () => {
     expect(section.textContent).toMatch(/Peso acero850[,.]5 kg/)
     expect(section.textContent).toContain('Peso pernería—')
 
-    await actor.click(within(section).getByRole('button', { name: 'Ver PDF' }))
-    expect(onPreview).toHaveBeenCalledWith(expect.objectContaining({ id: 31, preview_url: '/api/seguimiento/documentos/31/contenido' }), expect.anything())
+    // El PDF ya no se guarda: no hay "Ver PDF" ni el aviso de archivo pendiente.
+    expect(within(section).queryByRole('button', { name: 'Ver PDF' })).toBeNull()
+    expect(section.textContent).not.toContain('Sin archivo cargado')
+    expect(section.textContent).not.toContain('No se ha cargado el documento que originó la OT.')
   })
 })

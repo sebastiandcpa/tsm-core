@@ -1,12 +1,7 @@
 import { Link } from 'react-router-dom'
-import { Icon } from '../../../shared/ui/Icon'
-import type { OrderOrigin, WorkspaceDocument } from '../types'
+import type { OrderOrigin } from '../types'
 import { ORIGIN_FEATURES, describeOriginValue } from './OriginDocumentField'
 
-const stampFormatter = new Intl.DateTimeFormat('es-PE', {
-  day: '2-digit', month: '2-digit', year: 'numeric',
-  hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'America/Lima',
-})
 const weightFormatter = new Intl.NumberFormat('es-PE', { maximumFractionDigits: 2 })
 
 function text(value: unknown) {
@@ -21,20 +16,17 @@ function weight(value: number | string | null | undefined) {
 }
 
 /**
- * «Documento de origen» en el detalle de la OT: el PDF que la originó y lo que
- * declara, tal como se confirmó. Es documental: no cambia fechas reales,
- * avance ni estado.
+ * «Documento de origen» en el detalle de la OT: lo que un PDF declaró y se
+ * confirmó, tal como quedó revisado. El PDF en sí no se conserva —sólo sirvió
+ * para extraer estos datos—, así que aquí no hay nada que ver o descargar.
+ * Es documental: no cambia fechas reales, avance ni estado.
  */
-export function OrderOriginSection({ origin, editPath, onPreview }: {
+export function OrderOriginSection({ origin, editPath }: {
   origin: OrderOrigin | null | undefined
-  /** Editar OT, donde se carga o reemplaza el PDF. `null` sin permiso. */
+  /** Editar OT, donde se carga un PDF para (re)extraer estos datos. `null` sin permiso. */
   editPath?: string | null
-  onPreview: (document: WorkspaceDocument, trigger: HTMLElement | null) => void
 }) {
   const data: Partial<OrderOrigin> = origin ?? {}
-  const documento = data.documento ?? null
-  const loadedAt = data.documento_cargado_en ? new Date(data.documento_cargado_en) : null
-  const stamp = loadedAt && !Number.isNaN(loadedAt.getTime()) ? stampFormatter.format(loadedAt).replace(', ', ' ') : null
   const rows = data.sub_ot ?? []
 
   return (
@@ -42,33 +34,6 @@ export function OrderOriginSection({ origin, editPath, onPreview }: {
       <header className="ot-card__header">
         <h2 id="order-origin-title">Documento de origen</h2>
       </header>
-
-      <div className="ot-origin__file">
-        <span className="ot-origin__pdf" aria-hidden="true">PDF</span>
-        <div className="ot-origin__file-text">
-          <strong>{documento ? documento.name : 'Sin archivo cargado'}</strong>
-          <small>{documento
-            ? [data.documento_cargado_por ? `Cargado por ${data.documento_cargado_por}` : null, stamp].filter(Boolean).join(' · ') || 'Documento que originó la OT.'
-            : 'No se ha cargado el documento que originó la OT.'}</small>
-        </div>
-        <div className="ot-origin__file-actions">
-          <button
-            type="button"
-            className="button button--secondary"
-            disabled={!documento}
-            onClick={(event) => documento && onPreview({
-              id: documento.id,
-              name: documento.name,
-              mime_type: documento.mime_type,
-              size: documento.size,
-              previewable: documento.previewable,
-              preview_url: documento.preview_url,
-              download_url: documento.download_url,
-            }, event.currentTarget)}
-          ><Icon name="view" /> Ver PDF</button>
-          {editPath && <Link className="button button--secondary" to={editPath}><Icon name="download" /> {documento ? 'Reemplazar' : 'Cargar PDF'}</Link>}
-        </div>
-      </div>
 
       <div className="ot-origin__block">
         <h3>Datos del documento</h3>

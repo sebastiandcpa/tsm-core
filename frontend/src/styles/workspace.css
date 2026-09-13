@@ -239,11 +239,15 @@
    Base of the shared <ProgressBar> component. Moved here verbatim from
    production-order.css (ARCH-F1) so Orders no longer depends on the
    Production stylesheet; rules unchanged. */
-.progress-cell { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+/* Chrome's UA stylesheet gives role="progressbar" its own align-items:
+   flex-start, which beats a flex-column author default and collapses a
+   width-less track to 0px — the bar was there, just invisible. Stretch
+   overrides it; the track's own width:100% is a second guard either way. */
+.progress-cell { display: flex; flex-direction: column; align-items: stretch; gap: 4px; min-width: 0; }
 .progress-cell__label { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .progress-cell__label span { color: var(--color-muted); font-size: 10px; font-weight: 700; }
 .progress-cell__label strong { font-size: 12px; font-weight: 700; color: var(--tsm-ink); font-variant-numeric: tabular-nums; }
-.progress-track { position: relative; height: 5px; overflow: hidden; background: var(--color-border); border-radius: 999px; }
+.progress-track { position: relative; width: 100%; height: 5px; overflow: hidden; background: var(--color-border); border-radius: 999px; }
 .progress-track > span { display: block; width: 100%; height: 100%; background: var(--tsm-primary); border-radius: inherit; transform-origin: left center; transition: transform 200ms cubic-bezier(.22, 1, .36, 1); }
 
 /* ===== PAGINATION ===== */

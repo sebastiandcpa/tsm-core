@@ -764,7 +764,6 @@ function OrderWorkspaceView({ orderId }: { orderId: number }) {
         <OrderOriginSection
           origin={order.origin}
           editPath={capabilities.edit_ot ? orderEditPath(order.number) : null}
-          onPreview={(document, trigger) => setDocumentPreview({ document, trigger })}
         />
       </div>
     }

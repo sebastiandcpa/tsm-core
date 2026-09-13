@@ -174,6 +174,7 @@
 .workspace-process > .progress-cell { margin-top: auto; gap: 6px; }
 .workspace-process .progress-cell__label { min-width: 0; gap: 10px; }
 .workspace-process .progress-cell__label span { min-width: 0; overflow-wrap: anywhere; }
+.workspace-process .progress-track { height: 6px; }
 .workspace-list { display: grid; gap: 0; }
 .workspace-row { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: 14px; padding: 14px; border-bottom: 1px solid var(--tsm-border); }
 .workspace-row small, .workspace-row span { color: var(--tsm-fg-muted); }
@@ -1132,12 +1133,6 @@
 .ot-rows dt { color: var(--tsm-fg-muted); font-size: 12.5px; }
 .ot-rows dd { margin: 0; color: var(--tsm-fg-default); font-size: 12.5px; overflow-wrap: anywhere; }
 .ot-rows dd strong { font-weight: 700; }
-.ot-origin__file { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--tsm-border); border-radius: var(--tsm-radius-control); }
-.ot-origin__pdf { display: inline-grid; flex: none; place-items: center; width: 34px; height: 40px; border-radius: 4px; background: var(--tsm-danger-fg); color: #fff; font-size: 10px; font-weight: 800; letter-spacing: 0.04em; }
-.ot-origin__file-text { display: grid; flex: 1 1 200px; gap: 2px; min-width: 0; }
-.ot-origin__file-text strong { font-size: 13px; overflow-wrap: anywhere; }
-.ot-origin__file-text small { color: var(--tsm-fg-muted); font-size: 11.5px; }
-.ot-origin__file-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .ot-origin__block { display: grid; gap: 4px; }
 .ot-origin__data { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; }
 @media (max-width: 720px) { .ot-origin__data { grid-template-columns: 1fr; } }
