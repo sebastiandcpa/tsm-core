@@ -12,7 +12,7 @@ from decimal import Decimal
 import pytest
 
 from db_config import db
-from models.catalogo_ot import CatalogoOT, CatalogoOTV5, OTProduccionMeta
+from models.catalogo_ot import CatalogoOT, CatalogoOTV5, OTPlanificacion
 from models.produccion import (
     AvanceElementoProceso,
     BitacoraOT,
@@ -89,15 +89,15 @@ def production(app, ids):
         db.session.add_all([inside, outside])
         db.session.flush()
 
-        db.session.add(OTProduccionMeta(
+        db.session.add(OTPlanificacion(
             ot_id=inside.item,
-            fecha_inicio_fabricacion=TODAY - timedelta(days=5),
+            plan_inicio_fabricacion=TODAY - timedelta(days=5),
         ))
         # Finished long before the window: must be excluded by the overlap rule.
-        db.session.add(OTProduccionMeta(
+        db.session.add(OTPlanificacion(
             ot_id=outside.item,
-            fecha_inicio_fabricacion=TODAY - timedelta(days=180),
-            fecha_fin_produccion=TODAY - timedelta(days=120),
+            plan_inicio_fabricacion=TODAY - timedelta(days=180),
+            plan_termino_fabricacion=TODAY - timedelta(days=120),
         ))
 
         position = PuestoProduccion(codigo='HAB', nombre='Habilitador')
@@ -331,10 +331,10 @@ def test_production_completion_timestamp_and_pending_close_are_explicit(
     _assign(app, ids, 'administrador_sistema')
     completed_at = datetime(2026, 9, 5, 17, 30, 0)
     with app.app_context():
-        inside_meta = OTProduccionMeta.query.filter_by(
+        inside_meta = OTPlanificacion.query.filter_by(
             ot_id=production['inside']
         ).one()
-        inside_meta.fecha_fin_produccion = date(2026, 9, 5)
+        inside_meta.plan_termino_fabricacion = date(2026, 9, 5)
         db.session.add_all([
             CatalogoOTV5(
                 ot_id=production['inside'],

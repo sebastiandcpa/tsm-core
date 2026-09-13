@@ -327,6 +327,10 @@
 /* El motivo sólo aparece cuando se mueve una fecha, así que se marca: es un
    campo que nace de una decisión del usuario, no parte fija del formulario. */
 .order-form__reason { border-left: 3px solid var(--tsm-brand-solid); padding-left: 12px; }
+.order-form__origin { border: 1px solid var(--tsm-border); border-radius: var(--tsm-radius-control); padding: 14px 16px 16px; margin: 0; }
+.order-form__origin > legend { padding: 0 6px; color: var(--tsm-fg-muted); font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+.order-form__origin > .field__hint { margin: 0 0 12px; }
+.order-form__origin-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; }
 .field__hint { margin: 6px 0 0; color: var(--tsm-fg-subtle); font-size: 11.5px; line-height: 1.45; }
 @media (max-width: 720px) { .order-form { grid-template-columns: 1fr; } }
 .orders-card__foot { display: flex; justify-content: space-between; gap: 10px; margin-top: 12px; padding-top: 9px; border-top: 1px solid var(--tsm-border); color: var(--tsm-fg-subtle); font-size: 11.5px; }

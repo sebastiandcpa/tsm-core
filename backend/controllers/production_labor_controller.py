@@ -9,11 +9,12 @@ from sqlalchemy.exc import OperationalError, ProgrammingError
 from sqlalchemy.orm import selectinload
 
 from db_config import db
-from models.catalogo_ot import CatalogoOT, OTProduccionMeta
+from models.catalogo_ot import CatalogoOT, OTPlanificacion
 from models.produccion import (
     AvanceElementoProceso, ComponenteOT, PackingList, PersonalProduccion,
     PuestoProduccion, RegistroTareoProduccion,
 )
+from services import audit_trail
 from services.production_lifecycle import is_closed_state, lifecycle_state
 from services.personnel_directory import (
     RecordNotFound, RecordReferenced, delete_person, delete_position,
@@ -505,6 +506,32 @@ def register_labor_routes(bp, api_error, permission_required):
             raise
         return jsonify({'data': {**metrics, 'man_hours': f"{metrics['man_hours']:.3f}"}})
 
+    def _plan_payload(plan):
+        """Las claves con apellido, y las antiguas mientras alguien las lea.
+
+        Estas dos fechas no son un hecho: son la ventana en la que la planta
+        espera fabricar, y funcionan antes de que exista ningún avance. El
+        nombre ``fecha_inicio_fabricacion`` no lo decía.
+        """
+        start = plan.plan_inicio_fabricacion if plan else None
+        end = plan.plan_termino_fabricacion if plan else None
+        return {
+            'plan_inicio_fabricacion': start.isoformat() if start else None,
+            'plan_termino_fabricacion': end.isoformat() if end else None,
+            'fecha_inicio_fabricacion': start.isoformat() if start else None,
+            'fecha_fin_produccion': end.isoformat() if end else None,
+        }
+
+    def _plan_input(data, key, legacy_key, current):
+        """Ausente deja el valor; presente y nulo lo borra."""
+        for field in (key, legacy_key):
+            if field in data:
+                if data[field] is None:
+                    return None
+                return work_date_input(data[field], key)
+        return current
+
+    @bp.get('/production/orders/<int:order_id>/plan-dates')
     @bp.get('/production/orders/<int:order_id>/fabrication-dates')
     @permission_required('ot.view')
     def fabrication_dates(order_id):
@@ -512,17 +539,15 @@ def register_labor_routes(bp, api_error, permission_required):
         if order is None or order.archivado:
             return api_error('NOT_FOUND', 'La OT no está disponible.', 404)
         try:
-            meta = OTProduccionMeta.query.filter_by(ot_id=order_id).first()
+            plan = OTPlanificacion.query.filter_by(ot_id=order_id).first()
         except Exception as exc:
             db.session.rollback()
             if _is_missing_schema(exc):
                 return api_error('SCHEMA_REQUIRED', _schema_required_message(), 409)
             raise
-        return jsonify({'data': {
-            'fecha_inicio_fabricacion': meta.fecha_inicio_fabricacion.isoformat() if meta and meta.fecha_inicio_fabricacion else None,
-            'fecha_fin_produccion': meta.fecha_fin_produccion.isoformat() if meta and meta.fecha_fin_produccion else None,
-        }})
+        return jsonify({'data': _plan_payload(plan)})
 
+    @bp.patch('/production/orders/<int:order_id>/plan-dates')
     @bp.patch('/production/orders/<int:order_id>/fabrication-dates')
     @permission_required('production.edit')
     def update_fabrication_dates(order_id):
@@ -533,21 +558,40 @@ def register_labor_routes(bp, api_error, permission_required):
             if is_closed_state(lifecycle_state(order.item)):
                 raise ProductionLaborError('La OT no admite modificar fechas de fabricación en su estado actual.')
             data = _payload()
-            meta = OTProduccionMeta.query.filter_by(ot_id=order_id).with_for_update().first()
-            if meta is None:
-                meta = OTProduccionMeta(ot_id=order_id)
-                db.session.add(meta)
-            start = work_date_input(data['fecha_inicio_fabricacion'], 'fecha_inicio_fabricacion') if 'fecha_inicio_fabricacion' in data and data['fecha_inicio_fabricacion'] is not None else (None if 'fecha_inicio_fabricacion' in data else meta.fecha_inicio_fabricacion)
-            end = work_date_input(data['fecha_fin_produccion'], 'fecha_fin_produccion') if 'fecha_fin_produccion' in data and data['fecha_fin_produccion'] is not None else (None if 'fecha_fin_produccion' in data else meta.fecha_fin_produccion)
+            plan = OTPlanificacion.query.filter_by(ot_id=order_id).with_for_update().first()
+            if plan is None:
+                plan = OTPlanificacion(ot_id=order_id)
+                db.session.add(plan)
+            start = _plan_input(
+                data, 'plan_inicio_fabricacion', 'fecha_inicio_fabricacion',
+                plan.plan_inicio_fabricacion,
+            )
+            end = _plan_input(
+                data, 'plan_termino_fabricacion', 'fecha_fin_produccion',
+                plan.plan_termino_fabricacion,
+            )
             if end is not None and start is not None and end < start:
-                raise ProductionLaborError('fecha_fin_fabricacion no puede ser anterior al inicio.')
-            meta.fecha_inicio_fabricacion = start
-            meta.fecha_fin_produccion = end
+                raise ProductionLaborError('plan_termino_fabricacion no puede ser anterior al inicio.')
+            before = {
+                'plan_inicio_fabricacion': plan.plan_inicio_fabricacion,
+                'plan_termino_fabricacion': plan.plan_termino_fabricacion,
+            }
+            plan.plan_inicio_fabricacion = start
+            plan.plan_termino_fabricacion = end
+            audit_trail.record_change(
+                'OT_PLAN_MODIFICADO',
+                entidad_tipo='ot_planificacion',
+                entidad_id=order_id,
+                ot_id=order_id,
+                before=before,
+                after={
+                    'plan_inicio_fabricacion': start,
+                    'plan_termino_fabricacion': end,
+                },
+                actor=current_user,
+            )
             db.session.commit()
-            return jsonify({'data': {
-                'fecha_inicio_fabricacion': start.isoformat() if start else None,
-                'fecha_fin_produccion': end.isoformat() if end else None,
-            }})
+            return jsonify({'data': _plan_payload(plan)})
         except ProductionLaborError as exc:
             db.session.rollback()
             return api_error('INVALID_FABRICATION_DATES', str(exc), 409)

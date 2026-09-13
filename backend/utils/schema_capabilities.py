@@ -24,6 +24,8 @@ MANUAL_OT_ROUTES_REVISION = '20260907_0028'
 TRACKING_PHOTO_CAPTURE_DATE_REVISION = '20260908_0029'
 TRACKING_DOCUMENTS_V2_REVISION = '20260908_0030'
 WORK_DATE_ORIGIN_REVISION = '20260912_0038'
+OT_ORIGEN_REVISION = '20260912_0039'
+OT_PLANIFICACION_REVISION = '20260912_0040'
 
 
 @dataclass(frozen=True)
@@ -42,9 +44,19 @@ class SchemaCapabilities:
     supports_tracking_photo_capture_date: bool
     #: 20260908_0030: multiple Drive references per OT/document category.
     supports_tracking_documents_v2: bool
+    # A partir de aquí las banderas llevan valor por defecto: un doble de
+    # prueba escrito antes de que la capacidad existiera sigue construyéndose,
+    # y una capacidad todavía desconocida es, correctamente, falsa.
     #: 20260912_0038: bloqueos_ot.area_solicitante y
     #: avance_elemento_proceso.origen_fecha.
-    supports_work_date_origin: bool
+    supports_work_date_origin: bool = False
+    #: 20260912_0039: la tabla ot_origen.
+    supports_ot_origen: bool = False
+    #: 20260912_0040: ot_produccion_meta renombrada a ot_planificacion, con
+    #: prioridad, compromiso vigente y plan de despacho. A diferencia de las
+    #: demás, ésta no marca una capacidad opcional: es un renombre, y el código
+    #: que mapea el modelo exige la revisión. Sirve para poder informarlo.
+    supports_ot_planificacion: bool = False
 
 
 _capabilities_lock = Lock()
@@ -123,6 +135,10 @@ def _read_capabilities(engine):
         ),
         supports_work_date_origin=_at_least(
             revision, WORK_DATE_ORIGIN_REVISION
+        ),
+        supports_ot_origen=_at_least(revision, OT_ORIGEN_REVISION),
+        supports_ot_planificacion=_at_least(
+            revision, OT_PLANIFICACION_REVISION
         ),
     )
 

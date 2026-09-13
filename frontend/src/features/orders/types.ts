@@ -19,8 +19,29 @@ export interface OrderListItem {
   progress: OrderProgress
 }
 
+/**
+ * Lo que declara el documento que originó la OT, más el compromiso original
+ * inmutable. Sólo viaja en el recurso individual: el listado no lo necesita.
+ */
+export interface OrderOrigin {
+  ot_id: number
+  fecha_creacion_ot: string | null
+  /** La fecha se dedujo de un rastro indirecto y es posterior a la real. */
+  fecha_creacion_estimada: boolean
+  doc_tipo: string | null
+  doc_numero: string | null
+  doc_fecha_emision: string | null
+  comp_termino_original: string | null
+  /** La OT se reprogramó antes de que se guardara el original, que se perdió. */
+  comp_termino_incierto: boolean
+  area_responsable: string | null
+  lugar_entrega: string | null
+  documento_id: number | null
+}
+
 export interface OrderSummary extends OrderListItem {
   version?: number
+  origin?: OrderOrigin | null
   site: string | null
   summary: {
     packing_lists: number

@@ -184,6 +184,17 @@ def _order_dto(order, production: dict | None, warehouse: dict | None) -> dict:
     }
 
 
+def _order_origin(order_id):
+    """Origen registrado de la OT, o ``None`` si el esquema no lo guarda aún."""
+    from models.catalogo_ot import OTOrigen
+    from utils.schema_capabilities import get_schema_capabilities
+
+    if not get_schema_capabilities().supports_ot_origen:
+        return None
+    origin = db.session.get(OTOrigen, order_id)
+    return origin.to_dict() if origin is not None else None
+
+
 def _parse_iso_date(value):
     """AAAA-MM-DD -> date, o None si viene vacío o mal formado."""
     text = str(value or '').strip()[:10]
@@ -301,6 +312,10 @@ def get_order_summary(order_id: int) -> dict | None:
         # Optimistic concurrency token for the edit form; the collection DTO
         # deliberately stays without it.
         'version': int(order.version or 1),
+        # El documento que originó la OT, y el compromiso original inmutable.
+        # Sólo en el recurso individual: el listado no lo necesita y son cinco
+        # campos más por fila.
+        'origin': _order_origin(order.item),
         'site': sites[0] if sites else None,
         'summary': {
             'packing_lists': int(production.get('packing_lists') or 0),

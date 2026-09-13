@@ -143,15 +143,52 @@ class CatalogoOTV5(db.Model):
     )
 
 
-class OTProduccionMeta(db.Model):
-    """Optional production dates, deliberately outside the frozen OT table."""
+class PrioridadNivel(db.Model):
+    """Catálogo de prioridades. Las etiquetas son datos, no un enum.
 
-    __tablename__ = 'ot_produccion_meta'
+    Pasar de dos niveles a cuatro —o al revés— es insertar o borrar filas, no
+    alterar un CHECK ni migrar nada. El orden lo da el propio ``nivel``: menor
+    ordena primero, como una cola de planificador.
+    """
+
+    __tablename__ = 'prioridad_niveles'
+    __table_args__ = (
+        db.UniqueConstraint('etiqueta', name='uq_prioridad_niveles_etiqueta'),
+    )
+
+    nivel = db.Column(db.SmallInteger, primary_key=True)
+    etiqueta = db.Column(db.String(40), nullable=False)
+    tono = db.Column(db.String(20), nullable=False)
+
+    def to_dict(self):
+        return {'nivel': self.nivel, 'etiqueta': self.etiqueta, 'tono': self.tono}
+
+
+#: Prioridad de una OT que nadie ha priorizado. Vive aquí y no en el catálogo
+#: para que el código no dependa de qué filas estén sembradas.
+PRIORIDAD_POR_DEFECTO = 40
+
+
+class OTPlanificacion(db.Model):
+    """Lo que la planta decide hacer con la OT: cuándo, y con qué prioridad.
+
+    Antes se llamaba ``ot_produccion_meta`` y sus dos fechas no declaraban su
+    significado: el endpoint era ``fabrication-dates`` a secas. Su único
+    consumidor —el filtro de periodo del Dashboard— las usa como la ventana en
+    la que se espera fabricar, y funcionan antes de que exista ningún avance.
+    Eso es un plan, y el nombre ahora lo dice.
+
+    ``comp_termino_vigente`` es el compromiso reprogramado. Queda NULL mientras
+    no haya reprogramación, de modo que «esta OT nunca se reprogramó» sea un
+    hecho consultable y no una comparación de igualdad con el original.
+    """
+
+    __tablename__ = 'ot_planificacion'
     __table_args__ = (
         db.CheckConstraint(
-            'fecha_fin_produccion IS NULL OR fecha_inicio_fabricacion IS NULL '
-            'OR fecha_fin_produccion >= fecha_inicio_fabricacion',
-            name='ck_ot_produccion_meta_periodo',
+            'plan_termino_fabricacion IS NULL OR plan_inicio_fabricacion IS NULL '
+            'OR plan_termino_fabricacion >= plan_inicio_fabricacion',
+            name='ck_ot_planificacion_periodo',
         ),
     )
 
@@ -162,12 +199,118 @@ class OTProduccionMeta(db.Model):
         nullable=False,
         unique=True,
     )
-    fecha_inicio_fabricacion = db.Column(db.Date, nullable=True)
-    fecha_fin_produccion = db.Column(db.Date, nullable=True)
+    plan_inicio_fabricacion = db.Column(db.Date, nullable=True)
+    plan_termino_fabricacion = db.Column(db.Date, nullable=True)
+    comp_termino_vigente = db.Column(db.Date, nullable=True)
+    plan_despacho = db.Column(db.Date, nullable=True)
+    prioridad_nivel = db.Column(
+        db.SmallInteger,
+        db.ForeignKey('prioridad_niveles.nivel', ondelete='RESTRICT'),
+        nullable=False,
+        default=PRIORIDAD_POR_DEFECTO,
+        server_default=str(PRIORIDAD_POR_DEFECTO),
+    )
     fecha_creacion = db.Column(db.DateTime, nullable=False, default=utc_now)
     fecha_actualizacion = db.Column(
         db.DateTime, nullable=False, default=utc_now, onupdate=utc_now
     )
+
+
+class OTOrigen(db.Model):
+    """De dónde viene la OT: cuándo se creó, qué documento la originó, qué prometió.
+
+    Satélite 1:1 de la tabla congelada, como ``ot_ciclo_vida``. Una fila
+    ausente significa «origen no registrado», que es lo que valía para todas
+    las OT anteriores a esta tabla.
+
+    ``comp_termino_original`` es inmutable a propósito: es la única fecha
+    contra la que se puede medir el cumplimiento frente al cliente sin que una
+    reprogramación lo mejore por decreto. El compromiso que sí se mueve vive
+    aparte.
+    """
+
+    __tablename__ = 'ot_origen'
+    __table_args__ = (
+        db.Index('ix_ot_origen_doc_numero', 'doc_numero'),
+    )
+
+    ot_id = db.Column(
+        db.Integer,
+        db.ForeignKey('catalogo_ot.item', ondelete='CASCADE'),
+        primary_key=True,
+    )
+    fecha_creacion_ot = db.Column(db.DateTime, nullable=True)
+    #: La fecha se dedujo de un rastro indirecto y es posterior a la real.
+    #: Vale más la marca que el valor: un indicador calculado sobre una fecha
+    #: estimada debe poder decir que lo es.
+    fecha_creacion_estimada = db.Column(
+        db.Boolean, nullable=False, default=False, server_default='false',
+    )
+    doc_tipo = db.Column(db.String(40), nullable=True)
+    doc_numero = db.Column(db.String(80), nullable=True)
+    doc_fecha_emision = db.Column(db.Date, nullable=True)
+    comp_termino_original = db.Column(db.Date, nullable=True)
+    #: La OT ya había sido reprogramada antes de que existiera esta tabla, así
+    #: que lo copiado es el compromiso vigente y el original se perdió.
+    comp_termino_incierto = db.Column(
+        db.Boolean, nullable=False, default=False, server_default='false',
+    )
+    area_responsable = db.Column(db.String(60), nullable=True)
+    lugar_entrega = db.Column(db.String(120), nullable=True)
+    documento_id = db.Column(
+        db.Integer,
+        db.ForeignKey('documentos_seguimiento.id', ondelete='SET NULL'),
+        nullable=True,
+    )
+    fecha_actualizacion = db.Column(
+        db.DateTime, nullable=False, default=utc_now, onupdate=utc_now,
+    )
+
+    def to_dict(self):
+        return {
+            'ot_id': self.ot_id,
+            'fecha_creacion_ot': (
+                self.fecha_creacion_ot.isoformat()
+                if self.fecha_creacion_ot else None
+            ),
+            'fecha_creacion_estimada': bool(self.fecha_creacion_estimada),
+            'doc_tipo': self.doc_tipo,
+            'doc_numero': self.doc_numero,
+            'doc_fecha_emision': (
+                self.doc_fecha_emision.isoformat()
+                if self.doc_fecha_emision else None
+            ),
+            'comp_termino_original': (
+                self.comp_termino_original.isoformat()
+                if self.comp_termino_original else None
+            ),
+            'comp_termino_incierto': bool(self.comp_termino_incierto),
+            'area_responsable': self.area_responsable,
+            'lugar_entrega': self.lugar_entrega,
+            'documento_id': self.documento_id,
+        }
+
+
+@event.listens_for(OTOrigen, 'before_update')
+def _keep_the_original_commitment(_mapper, _connection, target):
+    """El compromiso original y la fecha de creación no se reescriben.
+
+    Es toda la razón de ser de esta tabla: si se pudieran corregir volveríamos
+    a no poder demostrar contra qué fecha se midió el cumplimiento, y con una
+    tabla más. El resto de columnas —documento, área, lugar de entrega— sí
+    admiten corrección, porque son transcripción y una transcripción se puede
+    hacer mal.
+    """
+    from sqlalchemy import inspect as sa_inspect
+
+    state = sa_inspect(target)
+    for column in ('comp_termino_original', 'fecha_creacion_ot'):
+        history = state.attrs[column].history
+        if history.has_changes() and history.deleted and history.deleted[0] is not None:
+            raise ValueError(
+                f'{column} es inmutable: registra el cambio como evento de '
+                f'auditoría en lugar de sobrescribirla.'
+            )
 
 
 class SystemInstallation(db.Model):

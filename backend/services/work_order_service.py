@@ -10,11 +10,12 @@ columns that already exist.
 """
 
 import re
-from datetime import date
+from datetime import date, datetime, timezone
 
 from db_config import db
-from models.catalogo_ot import CatalogoOT
+from models.catalogo_ot import CatalogoOT, OTOrigen
 from services import audit_trail
+from utils.schema_capabilities import get_schema_capabilities
 
 
 ALLOWED_OT_STATES = {'En Proceso', 'No Empezado', 'Terminado'}
@@ -132,7 +133,33 @@ def validate_work_order_payload(data, *, mode):
         'estado': estado,
         'expected_version': expected_version,
         'motivo': clean_text(data.get('motivo'), 'El motivo', max_length=2000),
+        # El formulario «ORDEN DE TRABAJO» trae estos datos y hasta ahora se
+        # descartaban enteros. Son opcionales: una OT puede darse de alta antes
+        # de tener el documento delante.
+        'doc_tipo': clean_text(data.get('doc_tipo'), 'El tipo de documento', max_length=40),
+        'doc_numero': clean_text(data.get('doc_numero'), 'El número de documento', max_length=80),
+        'doc_fecha_emision': _optional_date(
+            data.get('doc_fecha_emision'), 'La fecha de emisión del documento',
+        ),
+        'area_responsable': clean_text(
+            data.get('area_responsable'), 'El área responsable', max_length=60,
+        ),
+        'lugar_entrega': clean_text(
+            data.get('lugar_entrega'), 'El lugar de entrega', max_length=120,
+        ),
     }
+
+
+def _optional_date(raw, field_name):
+    value = clean_text(raw, field_name, max_length=10)
+    if not value:
+        return None
+    try:
+        return date.fromisoformat(value)
+    except ValueError:
+        raise WorkOrderValidationError(
+            f'{field_name} debe tener formato AAAA-MM-DD.'
+        ) from None
 
 
 #: Campos cuyo cambio exige explicación.
@@ -187,7 +214,81 @@ def create_work_order(payload, *, actor=None):
         despues=_order_snapshot(order),
         metadata={'ot': order.ot},
     )
+    _record_origin(order, payload, actor=actor)
     return order
+
+
+def _record_origin(order, payload, *, actor=None):
+    """Fija el origen de la OT: cuándo se creó y qué prometió el documento.
+
+    ``comp_termino_original`` se copia aquí una sola vez y no vuelve a tocarse.
+    Es la única fecha contra la que se puede medir el cumplimiento frente al
+    cliente sin que una reprogramación lo mejore por decreto.
+    """
+    if not get_schema_capabilities().supports_ot_origen:
+        return None
+    origin = OTOrigen(
+        ot_id=order.item,
+        fecha_creacion_ot=datetime.now(timezone.utc).replace(tzinfo=None),
+        fecha_creacion_estimada=False,
+        doc_tipo=payload.get('doc_tipo') or None,
+        doc_numero=payload.get('doc_numero') or None,
+        doc_fecha_emision=payload.get('doc_fecha_emision'),
+        comp_termino_original=payload['fecha_termino'],
+        comp_termino_incierto=False,
+        area_responsable=payload.get('area_responsable') or None,
+        lugar_entrega=payload.get('lugar_entrega') or None,
+    )
+    db.session.add(origin)
+    return origin
+
+
+def _complete_origin(order, payload, *, actor=None):
+    """Rellena lo que falte del documento de origen, sin pisar nada.
+
+    Una OT puede darse de alta antes de tener el documento delante, y sin esto
+    ese hueco sería permanente: el origen sólo se escribía en el alta.
+    Corregir un valor ya transcrito es otra cosa y necesita su propio camino
+    con motivo; aquí sólo se completa lo que está vacío.
+    """
+    if not get_schema_capabilities().supports_ot_origen:
+        return None
+    origin = db.session.get(OTOrigen, order.item)
+    if origin is None:
+        return None
+    filled = {}
+    for field in (
+        'doc_tipo', 'doc_numero', 'doc_fecha_emision',
+        'area_responsable', 'lugar_entrega',
+    ):
+        incoming = payload.get(field) or None
+        if incoming is not None and getattr(origin, field) is None:
+            setattr(origin, field, incoming)
+            filled[field] = incoming
+    if filled:
+        audit_trail.record(
+            'OT_DOCUMENTO_CORREGIDO',
+            entidad_tipo='ot_origen',
+            entidad_id=order.item,
+            ot_id=order.item,
+            motivo=payload.get('motivo') or 'Transcripción del documento de origen.',
+            actor=actor,
+            despues=filled,
+        )
+    return origin
+
+
+def original_commitment(order_id):
+    """Compromiso original y si es de fiar, o ``None`` si no se registró."""
+    if not get_schema_capabilities().supports_ot_origen:
+        return None
+    origin = db.session.get(OTOrigen, order_id)
+    if origin is None:
+        return None
+    return {
+        'fecha': origin.comp_termino_original,
+        'incierto': bool(origin.comp_termino_incierto),
+    }
 
 
 def lock_work_order_by_code(ot_code):
@@ -260,6 +361,7 @@ def apply_work_order_update(order, payload, *, actor=None):
             actor=actor,
             bitacora=reprogramming_note(before['fecha_termino'], after['fecha_termino']),
         )
+    _complete_origin(order, payload, actor=actor)
     documental = {
         key: value for key, value in before.items() if key != 'fecha_termino'
     }

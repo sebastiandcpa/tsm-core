@@ -417,7 +417,10 @@ def test_v5_route_weights_are_resolved_in_bulk_not_per_component(
     """
     import utils.schema_capabilities as capabilities
 
-    class RouteVersionsAvailable:
+    # Se declara el conjunto completo, no sólo la bandera que interesa: un
+    # doble con un único atributo revienta en cuanto otro lector pregunta por
+    # una capacidad distinta, y el fallo aparece lejos de aquí.
+    class RouteVersionsAvailable(_SchemaFullyMigrated):
         supports_v5_production_route_versions = True
 
     monkeypatch.setattr(
@@ -453,7 +456,7 @@ class _SchemaFullyMigrated:
     these tests exercise the path a migrated database actually runs.
     """
 
-    alembic_revision = '20260912_0038'
+    alembic_revision = '20260912_0040'
     supports_v5_foundations = True
     supports_v5_packing_list_revisions = True
     supports_v5_production_route_versions = True
@@ -464,6 +467,8 @@ class _SchemaFullyMigrated:
     supports_tracking_photo_capture_date = True
     supports_tracking_documents_v2 = True
     supports_work_date_origin = True
+    supports_ot_origen = True
+    supports_ot_planificacion = True
 
 
 @pytest.fixture()
@@ -487,19 +492,19 @@ def order_in_fabrication(app, ids):
     """Place the OT inside the Dashboard's period, which is what reaches the bug.
 
     ``_overlapping_orders`` only returns OTs that carry
-    ``ot_produccion_meta.fecha_inicio_fabricacion``.  Without that row the
+    ``ot_produccion_meta.plan_inicio_fabricacion``.  Without that row the
     period query is empty, ``_physical_progress`` is called with no ids and
     returns immediately - so a test written without this never executes the
     code path it claims to protect.
     """
-    from models.catalogo_ot import OTProduccionMeta
+    from models.catalogo_ot import OTPlanificacion
 
     with app.app_context():
-        existing = OTProduccionMeta.query.filter_by(ot_id=ids['ot']).one_or_none()
+        existing = OTPlanificacion.query.filter_by(ot_id=ids['ot']).one_or_none()
         if existing is None:
-            db.session.add(OTProduccionMeta(
+            db.session.add(OTPlanificacion(
                 ot_id=ids['ot'],
-                fecha_inicio_fabricacion=date.today() - timedelta(days=3),
+                plan_inicio_fabricacion=date.today() - timedelta(days=3),
             ))
             db.session.commit()
     return ids['ot']

@@ -69,6 +69,17 @@ export interface OrderMutationPayload {
    * compromiso original y por qué dejó de serlo.
    */
   motivo?: string
+  /**
+   * Documento que originó la OT. El formulario «ORDEN DE TRABAJO» trae los
+   * cinco y hasta ahora se descartaban enteros. Son opcionales: una OT puede
+   * darse de alta antes de tener el documento delante, y una edición posterior
+   * completa lo que quedó vacío.
+   */
+  doc_tipo?: string
+  doc_numero?: string
+  doc_fecha_emision?: string
+  area_responsable?: string
+  lugar_entrega?: string
 }
 
 export function createOrder(payload: OrderMutationPayload) {

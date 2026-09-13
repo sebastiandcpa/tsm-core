@@ -25,7 +25,7 @@ from sqlalchemy import String, func, or_, select
 from sqlalchemy.orm import joinedload, selectinload
 
 from db_config import db
-from models.catalogo_ot import CatalogoOT, CatalogoOTV5, OTProduccionMeta
+from models.catalogo_ot import CatalogoOT, CatalogoOTV5, OTPlanificacion
 from models.documento_seguimiento import DocumentoSeguimiento
 from models.produccion import (
     AvanceElementoProceso,
@@ -171,17 +171,17 @@ def _overlapping_orders(period):
             CatalogoOT.descripcion,
             CatalogoOT.estado,
             CatalogoOT.fecha_termino,
-            OTProduccionMeta.fecha_inicio_fabricacion,
-            OTProduccionMeta.fecha_fin_produccion,
+            OTPlanificacion.plan_inicio_fabricacion,
+            OTPlanificacion.plan_termino_fabricacion,
         )
-        .join(OTProduccionMeta, OTProduccionMeta.ot_id == CatalogoOT.item)
+        .join(OTPlanificacion, OTPlanificacion.ot_id == CatalogoOT.item)
         .where(
             CatalogoOT.archivado.is_(False),
-            OTProduccionMeta.fecha_inicio_fabricacion.isnot(None),
-            OTProduccionMeta.fecha_inicio_fabricacion <= period.end,
+            OTPlanificacion.plan_inicio_fabricacion.isnot(None),
+            OTPlanificacion.plan_inicio_fabricacion <= period.end,
             or_(
-                OTProduccionMeta.fecha_fin_produccion.is_(None),
-                OTProduccionMeta.fecha_fin_produccion >= period.start,
+                OTPlanificacion.plan_termino_fabricacion.is_(None),
+                OTPlanificacion.plan_termino_fabricacion >= period.start,
             ),
         )
         .order_by(CatalogoOT.item)
@@ -700,7 +700,7 @@ def _current_dashboard(period, *, schema, physical_progress):
     production_meta = {
         row.ot_id: row
         for row in db.session.execute(
-            select(OTProduccionMeta).where(OTProduccionMeta.ot_id.in_(order_ids))
+            select(OTPlanificacion).where(OTPlanificacion.ot_id.in_(order_ids))
         ).scalars()
     } if order_ids else {}
     completion_audits = _completion_audits(order_ids)
@@ -719,7 +719,7 @@ def _current_dashboard(period, *, schema, physical_progress):
         production_started = any(
             process['status'] != 'not_started' for process in processes
         )
-        production_end = meta.fecha_fin_produccion if meta else None
+        production_end = meta.plan_termino_fabricacion if meta else None
         completion_audit = completion_audits.get(order.item)
         production_complete = _is_production_complete(
             order.estado, lifecycle_state, production_end
@@ -743,8 +743,8 @@ def _current_dashboard(period, *, schema, physical_progress):
             'production_completed': production_complete,
             'closed': _is_closed_order(order.estado, lifecycle_state),
             'fabrication_start': (
-                meta.fecha_inicio_fabricacion.isoformat()
-                if meta and meta.fecha_inicio_fabricacion else None
+                meta.plan_inicio_fabricacion.isoformat()
+                if meta and meta.plan_inicio_fabricacion else None
             ),
             'production_end': (
                 production_end.isoformat() if production_end else None
@@ -1098,15 +1098,15 @@ def build_dashboard(period, *, include_confidential=False, today=None):
             'description': row.descripcion,
             'status': row.estado,
             'fabrication_start': (
-                row.fecha_inicio_fabricacion.isoformat()
-                if row.fecha_inicio_fabricacion else None
+                row.plan_inicio_fabricacion.isoformat()
+                if row.plan_inicio_fabricacion else None
             ),
             'production_end': (
-                row.fecha_fin_produccion.isoformat()
-                if row.fecha_fin_produccion else None
+                row.plan_termino_fabricacion.isoformat()
+                if row.plan_termino_fabricacion else None
             ),
             'calendar_days': _calendar_days(
-                row.fecha_inicio_fabricacion, row.fecha_fin_produccion,
+                row.plan_inicio_fabricacion, row.plan_termino_fabricacion,
                 period, reference,
             ),
             'effective_days': metrics.get('effective_days', 0),
@@ -1127,10 +1127,10 @@ def build_dashboard(period, *, include_confidential=False, today=None):
                     f'término programada ({row.fecha_termino}).'
                 ),
             })
-        if row.fecha_fin_produccion is None:
+        if row.plan_termino_fabricacion is None:
             quality.orders_without_production_end += 1
         # 100% physical progress is not completion: closure stays explicit.
-        if progress is not None and progress >= 99.95 and row.fecha_fin_produccion is None:
+        if progress is not None and progress >= 99.95 and row.plan_termino_fabricacion is None:
             alerts.append({
                 'code': 'PRODUCTION_COMPLETE_NOT_CLOSED', 'severity': 'media',
                 'ot_id': row.item, 'ot': row.ot,
@@ -1144,12 +1144,12 @@ def build_dashboard(period, *, include_confidential=False, today=None):
         missing_meta = db.session.execute(
             select(func.count(CatalogoOT.item))
             .select_from(CatalogoOT)
-            .outerjoin(OTProduccionMeta, OTProduccionMeta.ot_id == CatalogoOT.item)
+            .outerjoin(OTPlanificacion, OTPlanificacion.ot_id == CatalogoOT.item)
             .where(
                 CatalogoOT.archivado.is_(False),
                 or_(
-                    OTProduccionMeta.ot_id.is_(None),
-                    OTProduccionMeta.fecha_inicio_fabricacion.is_(None),
+                    OTPlanificacion.ot_id.is_(None),
+                    OTPlanificacion.plan_inicio_fabricacion.is_(None),
                 ),
             )
         ).scalar_one()
