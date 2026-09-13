@@ -26,6 +26,7 @@ TRACKING_DOCUMENTS_V2_REVISION = '20260908_0030'
 WORK_DATE_ORIGIN_REVISION = '20260912_0038'
 OT_ORIGEN_REVISION = '20260912_0039'
 OT_PLANIFICACION_REVISION = '20260912_0040'
+OT_FECHAS_DE_CIERRE_REVISION = '20260912_0041'
 
 
 @dataclass(frozen=True)
@@ -57,6 +58,11 @@ class SchemaCapabilities:
     #: demás, ésta no marca una capacidad opcional: es un renombre, y el código
     #: que mapea el modelo exige la revisión. Sirve para poder informarlo.
     supports_ot_planificacion: bool = False
+    #: 20260912_0041: ot_ciclo_vida.fecha_produccion_terminada y fecha_cierre.
+    #: Como la 0040, no es opcional: las columnas cuelgan directamente de
+    #: ``CatalogoOTV5``, así que leer una fila ya las exige. Sirve para poder
+    #: informar la capacidad, no para elegir una rama degradada.
+    supports_ot_fechas_de_cierre: bool = False
 
 
 _capabilities_lock = Lock()
@@ -139,6 +145,9 @@ def _read_capabilities(engine):
         supports_ot_origen=_at_least(revision, OT_ORIGEN_REVISION),
         supports_ot_planificacion=_at_least(
             revision, OT_PLANIFICACION_REVISION
+        ),
+        supports_ot_fechas_de_cierre=_at_least(
+            revision, OT_FECHAS_DE_CIERRE_REVISION
         ),
     )
 

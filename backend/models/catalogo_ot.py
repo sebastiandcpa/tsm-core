@@ -130,6 +130,22 @@ class CatalogoOTV5(db.Model):
         primary_key=True,
     )
     estado_operacional = db.Column(db.String(25), nullable=True)
+    # Cuándo ocurrió cada final. El estado dice en cuál está la OT; estas dos
+    # dicen desde cuándo, que es lo que hace falta para medir un plazo. Sin
+    # ellas «producción terminó tarde» sólo se podía contestar leyendo la
+    # bitácora a ojo, y «se cerró tarde» no se podía contestar en absoluto.
+    #
+    # Las escribe únicamente ``production_lifecycle.transition()``: son la
+    # marca del momento en que la transición ocurrió, no un dato que alguien
+    # teclee. Se guardan en UTC como ``fecha_cancelacion``, y el día de planta
+    # se deriva al mostrarlas.
+    #
+    # Sin CHECK que las ate al estado a propósito: la reapertura todavía no
+    # existe, y el día que exista una OT reabierta conservará la fecha en que
+    # su producción terminó la primera vez, que es justamente el dato que no
+    # queremos perder.
+    fecha_produccion_terminada = db.Column(db.DateTime, nullable=True)
+    fecha_cierre = db.Column(db.DateTime, nullable=True)
     motivo_cancelacion = db.Column(db.Text, nullable=True)
     cancelada_por_id = db.Column(
         db.Integer,

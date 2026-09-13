@@ -5,12 +5,14 @@ No automatic transitions, Quality/Dispatch gates, migrations or legacy backfill.
 Callers own commit/rollback. All production writes lock OT before child rows.
 """
 from db_config import db
-from models.catalogo_ot import CatalogoOT, CatalogoOTV5
+from models.catalogo_ot import CatalogoOT, CatalogoOTV5, utc_now
 from models.produccion import (
     AsignacionPersonalProcesoV5, AvanceElementoProcesoV5, BitacoraOT,
     ComponenteOT, PackingList, ProcesoProduccionV5, SesionPersonalProceso,
 )
+from services import audit_trail
 from services.production_progress import component_production_progress, production_progress_summary
+from utils.plant_time import plant_day
 from utils.schema_capabilities import get_schema_capabilities
 
 
@@ -95,7 +97,33 @@ def lifecycle_summary(order_id):
         'progress': summary['progress'],
         'ready_to_complete': reason is None and state not in {'COMPLETADA', 'CERRADA', 'CANCELADA'},
         'blocking_reason': reason,
+        # Desde cuándo, no sólo qué. Es lo que permite contrastar el final real
+        # contra el compromiso; el estado a secas no permite medir nada.
+        **closure_dates(order_id),
     }
+
+
+def closure_dates(order_id):
+    """Los dos finales de la OT en día de planta, o ``None`` si no ocurrieron.
+
+    Se publican como día y no como instante porque la pregunta que contestan
+    —«¿terminó dentro del compromiso?»— se hace contra fechas de calendario, y
+    porque un cierre a las 20:00 de Lima es el día siguiente en UTC: informar
+    el instante crudo adelantaría un día todos los finales del turno tarde.
+    """
+    if not get_schema_capabilities().supports_ot_fechas_de_cierre:
+        return {'production_completed_on': None, 'closed_on': None}
+    row = lifecycle_row(order_id)
+    return {
+        'production_completed_on': _plant_day(
+            getattr(row, 'fecha_produccion_terminada', None)
+        ),
+        'closed_on': _plant_day(getattr(row, 'fecha_cierre', None)),
+    }
+
+
+def _plant_day(instant):
+    return plant_day(instant).isoformat() if instant is not None else None
 
 
 def transition(order_id, command, actor, expected_version):
@@ -120,10 +148,31 @@ def transition(order_id, command, actor, expected_version):
             raise LifecycleError(summary['blocking_reason'] or 'La OT no permite terminar producción.')
     elif before != 'COMPLETADA':
         raise LifecycleError('Primero debes marcar explícitamente la producción como terminada.')
-    lifecycle_row(order_id, create=True).estado_operacional = target
+    row = lifecycle_row(order_id, create=True)
+    row.estado_operacional = target
+    # El momento del final, no sólo el hecho de que llegó. Lo escribe la
+    # transición y nadie más: es la marca de cuándo ocurrió, no un dato que se
+    # teclee. Se sella una sola vez —la transición es idempotente y más arriba
+    # ya volvió sin hacer nada si el estado era el de destino—, así que una
+    # reapertura futura no borrará cuándo terminó la producción la primera vez.
+    moment = utc_now()
+    if command == 'complete-production':
+        if row.fecha_produccion_terminada is None:
+            row.fecha_produccion_terminada = moment
+    elif row.fecha_cierre is None:
+        row.fecha_cierre = moment
     order.version = int(order.version or 1) + 1
     action = 'PRODUCTION_COMPLETED' if command == 'complete-production' else 'OT_CLOSED'
     db.session.add(BitacoraOT(ot_id=order_id, usuario_id=actor.id,
         usuario_nombre=actor.nombre, tipo='lifecycle',
         mensaje=f'{action}: {before or "SIN_ESTADO_V5"} → {target}. Acción manual.'))
+    # El cambio de estado es un cambio de atributo de la OT, así que además de
+    # la línea legible deja su evento: quién, cuándo, desde qué estado.
+    audit_trail.record(
+        'OT_CERRADA' if command == 'close' else 'OT_ESTADO_CAMBIADO',
+        entidad_tipo='ot_ciclo_vida', entidad_id=order_id, ot_id=order_id,
+        antes={'estado_operacional': before},
+        despues={'estado_operacional': target},
+        actor=actor,
+    )
     return False

@@ -11,6 +11,19 @@ interface Lifecycle {
   blocking_reason: string | null
   can_complete: boolean
   can_close: boolean
+  // Desde cuándo, no sólo qué. «Producción: Terminada» sin fecha obliga a
+  // abrir la bitácora para saber si se terminó dentro del compromiso.
+  production_completed_on: string | null
+  closed_on: string | null
+}
+
+const dayFormatter = new Intl.DateTimeFormat('es-PE', {
+  day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC',
+})
+
+/** El día ya viene en día de planta desde el servidor; aquí sólo se formatea. */
+function displayDay(value: string | null) {
+  return value ? dayFormatter.format(new Date(`${value}T00:00:00Z`)) : null
 }
 
 export function ProductionLifecycleActions({ orderId, reloadKey, onChanged, onLocked }: {
@@ -42,6 +55,9 @@ export function ProductionLifecycleActions({ orderId, reloadKey, onChanged, onLo
     try {
       const receipt = await postJson<{ data: Pick<Lifecycle, 'version' | 'stored_state' | 'production_status' | 'ot_status'> }>(`/api/v1/orders/${orderId}/commands/${command}`, { expected_version: data.version })
       setData({ ...data, ...receipt.data, ready_to_complete: false })
+      // El recibo del comando no trae las fechas del final; se vuelven a leer
+      // para que el panel las muestre sin esperar a la siguiente visita.
+      setRetry((key) => key + 1)
       onLocked(true)
       setNotice(receipt.data.ot_status === 'CLOSED' ? 'OT cerrada explícitamente.' : 'Producción terminada. La OT sigue abierta.')
       onChanged()
@@ -55,9 +71,11 @@ export function ProductionLifecycleActions({ orderId, reloadKey, onChanged, onLo
     <div className="production-lifecycle-panel__content">
       {data && <div className="production-lifecycle-panel__summary">
         <Icon name="info" />
-        <span>Producción: {data.production_status === 'COMPLETED' ? 'Terminada' : 'En curso'}</span>
+        <span>Producción: {data.production_status === 'COMPLETED' ? 'Terminada' : 'En curso'}{
+          displayDay(data.production_completed_on) && <> el {displayDay(data.production_completed_on)}</>}</span>
         <i aria-hidden="true">·</i>
-        <span>OT: {data.ot_status === 'CLOSED' ? 'Cerrada' : data.ot_status === 'CANCELLED' ? 'Cancelada' : 'Abierta'}</span>
+        <span>OT: {data.ot_status === 'CLOSED' ? 'Cerrada' : data.ot_status === 'CANCELLED' ? 'Cancelada' : 'Abierta'}{
+          displayDay(data.closed_on) && <> el {displayDay(data.closed_on)}</>}</span>
       </div>}
       {data?.can_complete && data.production_status !== 'COMPLETED' && data.blocking_reason && <p>{data.blocking_reason}</p>}
       {notice && <p role="status">{notice}</p>}

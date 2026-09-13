@@ -39,11 +39,13 @@ const lifecycle = {
   version: 3,
   production_status: 'ACTIVE',
   ot_status: 'ACTIVE',
-  stored_state: null,
+  stored_state: null as string | null,
   ready_to_complete: false,
   blocking_reason: 'Se requiere 100% de fabricación en todo el alcance y un avance físico calculable.',
   can_complete: true,
   can_close: false,
+  production_completed_on: null as string | null,
+  closed_on: null as string | null,
 }
 
 function json(body: unknown): Response {
@@ -55,11 +57,11 @@ function json(body: unknown): Response {
   } as Response
 }
 
-function stubOrderRequests() {
+function stubOrderRequests(lifecycleOverride: typeof lifecycle = lifecycle) {
   const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input)
     if (url === '/api/v1/orders/98') return json({ data: order })
-    if (url === '/api/v1/orders/98/lifecycle') return json({ data: lifecycle })
+    if (url === '/api/v1/orders/98/lifecycle') return json({ data: lifecycleOverride })
     // Lo que pide el Centro de actividad al abrirse.
     if (url === '/api/v1/orders/98/workspace') {
       return json({ data: { tracking: { manual_messages: [], audit_events: [] } } })
@@ -122,6 +124,21 @@ describe('production order edit header and lifecycle context', () => {
     expect(panel.querySelector('.production-lifecycle-panel__summary')?.nextElementSibling).toBe(blockingReason)
     expect(within(panel).queryByRole('button', { name: 'Marcar producción como terminada' })).toBeNull()
     expect(within(panel).queryByRole('button', { name: 'Cerrar OT' })).toBeNull()
+  })
+
+  it('dice desde cuándo terminó la producción y desde cuándo está cerrada la OT', async () => {
+    // «Producción: Terminada» sin fecha obliga a abrir la bitácora para saber
+    // si se terminó dentro del compromiso, que es la pregunta que se hace.
+    stubOrderRequests({
+      ...lifecycle, production_status: 'COMPLETED', ot_status: 'CLOSED',
+      stored_state: 'CERRADA', can_complete: false,
+      production_completed_on: '2026-09-03', closed_on: '2026-09-05',
+    })
+    renderProductionPage()
+
+    const panel = await screen.findByRole('region', { name: 'Cierre de producción y OT' })
+    expect(within(panel).getByText('Producción: Terminada el 03/09/2026')).toBeTruthy()
+    expect(within(panel).getByText('OT: Cerrada el 05/09/2026')).toBeTruthy()
   })
 
   it('abre el Centro de actividad en un cajón flotante desde la cabecera', async () => {
