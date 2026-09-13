@@ -1,14 +1,23 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ApiClientError } from '../../shared/api/client'
 import { Icon } from '../../shared/ui/Icon'
 import { ApiErrorState, LoadingState } from '../../shared/ui/PageState'
 import { createOrder, getOrder, updateOrder, type OrderMutationPayload } from './api'
 import { orderEditPath, orderPath, useOrderRef } from './orderRef'
+import { OriginDocumentReview, OriginDocumentUpload, initialReview } from './components/OriginDocumentField'
+import { DocumentPreviewModal } from './components/DocumentPreviewModal'
+import type { OrderOrigin, OriginDocumentAnalysis, OriginDocumentData, WorkspaceDocument } from './types'
 
 const emptyForm: OrderMutationPayload = {
   ot: '', cliente: '', descripcion: '', fecha_iniciado: '', fecha_termino: '', estado: 'No Empezado',
 }
+
+/**
+ * Cómo se completa el documento de origen: todavía sin elegir, desde el PDF
+ * (analizado y revisado) o a mano, como antes.
+ */
+type OriginMode = 'choose' | 'pdf' | 'manual'
 
 /**
  * En modo edición la URL trae el número de OT, no la clave interna: se
@@ -38,9 +47,17 @@ function OrderForm({ mode, orderId, orderRef }: {
   // «abrió el formulario y guardó» de «movió el compromiso», y es justo esa
   // diferencia la que decide si hace falta explicar el cambio.
   const [loadedDates, setLoadedDates] = useState({ start: '', end: '' })
+  const [origin, setOrigin] = useState<OrderOrigin | null>(null)
+  const [originMode, setOriginMode] = useState<OriginMode>('choose')
+  const [review, setReview] = useState<{ analysis: OriginDocumentAnalysis; data: OriginDocumentData } | null>(null)
+  const [analyzing, setAnalyzing] = useState(false)
+  const [prefilled, setPrefilled] = useState<string[]>([])
+  const [currentPreview, setCurrentPreview] = useState<{ document: WorkspaceDocument; trigger: HTMLElement | null } | null>(null)
   const [loading, setLoading] = useState(mode === 'edit')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<ApiClientError | Error | null>(null)
+  const formRef = useRef(form)
+  formRef.current = form
 
   useEffect(() => {
     if (mode !== 'edit' || orderId === null) return
@@ -57,6 +74,7 @@ function OrderForm({ mode, orderId, orderRef }: {
         area_responsable: order.origin?.area_responsable || '',
         lugar_entrega: order.origin?.lugar_entrega || '',
       })
+      setOrigin(order.origin ?? null)
       setLoadedDates({ start: order.dates.start || '', end: order.dates.end || '' })
     }).catch((reason: unknown) => {
       if (!(reason instanceof DOMException && reason.name === 'AbortError')) setError(reason instanceof Error ? reason : new Error('No se pudo cargar la OT.'))
@@ -64,10 +82,62 @@ function OrderForm({ mode, orderId, orderRef }: {
     return () => controller.abort()
   }, [mode, orderId])
 
+  function startAnalysis() {
+    setOriginMode('pdf')
+    setAnalyzing(true)
+    setReview(null)
+    setPrefilled([])
+  }
+
+  function acceptAnalysis(analysis: OriginDocumentAnalysis) {
+    setAnalyzing(false)
+    setReview({ analysis, data: initialReview(analysis) })
+    if (mode !== 'create') return
+    // En el alta se sugieren los datos de la OT que todavía están vacíos. Son
+    // visibles y editables antes de crear; nada que ya se escribió se pisa.
+    const proposal = analysis.propuesta
+    const current = formRef.current
+    const next = { ...current }
+    const filled: string[] = []
+    if (!current.ot.trim() && proposal.doc_numero) { next.ot = proposal.doc_numero.toUpperCase(); filled.push('Código OT') }
+    if (!current.cliente.trim() && proposal.cliente_documental) { next.cliente = proposal.cliente_documental.slice(0, 100); filled.push('Cliente') }
+    if (!current.descripcion.trim() && proposal.suministro) { next.descripcion = proposal.suministro; filled.push('Estructura / descripción') }
+    if (!current.fecha_iniciado && proposal.doc_fecha_inicio) { next.fecha_iniciado = proposal.doc_fecha_inicio; filled.push('Fecha de inicio') }
+    if (!current.fecha_termino && proposal.doc_fecha_termino) { next.fecha_termino = proposal.doc_fecha_termino; filled.push('Fecha de término') }
+    if (filled.length) setForm(next)
+    setPrefilled(filled)
+  }
+
+  function removeDocument() {
+    setOriginMode('choose')
+    setAnalyzing(false)
+    setReview(null)
+    setPrefilled([])
+  }
+
   async function submit(event: FormEvent) {
-    event.preventDefault(); setSaving(true); setError(null)
+    event.preventDefault()
+    setError(null)
+    let payload: OrderMutationPayload = form
+    if (originMode === 'pdf') {
+      if (!review) {
+        setError(new Error(analyzing
+          ? 'Espera a que termine el análisis del PDF antes de guardar.'
+          : 'El PDF no se pudo analizar. Reemplázalo, quítalo o continúa sin documento.'))
+        return
+      }
+      // Con documento, lo documental viaja revisado y completo; los cinco
+      // campos manuales no se envían para no competir con él.
+      payload = {
+        ...form,
+        doc_tipo: undefined, doc_numero: undefined, doc_fecha_emision: undefined,
+        area_responsable: undefined, lugar_entrega: undefined,
+        documento_origen: { analisis_id: review.analysis.id, datos: review.data },
+      }
+    }
+    setSaving(true)
     try {
-      const response = mode === 'create' ? await createOrder(form) : await updateOrder(orderId as number, form)
+      const response = mode === 'create' ? await createOrder(payload) : await updateOrder(orderId as number, payload)
       // La URL oficial de una OT es su número, también recién creada.
       navigate(orderPath(response.data.number), { replace: true })
     } catch (reason) {
@@ -78,28 +148,72 @@ function OrderForm({ mode, orderId, orderRef }: {
   const startMoved = mode === 'edit' && form.fecha_iniciado !== loadedDates.start
   const endMoved = mode === 'edit' && form.fecha_termino !== loadedDates.end
   const datesMoved = startMoved || endMoved
+  const currentDocument = origin?.documento ?? null
+
+  const manualFields = <div className="order-form__origin-grid">
+    <div className="field"><label htmlFor="order-doc-type">Tipo</label><input id="order-doc-type" type="text" maxLength={40} placeholder="ORDEN DE TRABAJO" value={form.doc_tipo || ''} onChange={(event) => setForm({ ...form, doc_tipo: event.target.value })} /></div>
+    <div className="field"><label htmlFor="order-doc-number">Número</label><input id="order-doc-number" type="text" maxLength={80} value={form.doc_numero || ''} onChange={(event) => setForm({ ...form, doc_numero: event.target.value })} /></div>
+    <div className="field"><label htmlFor="order-doc-date">Fecha de emisión</label><input id="order-doc-date" type="date" value={form.doc_fecha_emision || ''} onChange={(event) => setForm({ ...form, doc_fecha_emision: event.target.value })} /></div>
+    <div className="field"><label htmlFor="order-area">Área responsable</label><input id="order-area" type="text" maxLength={60} placeholder="PRODUCCIÓN" value={form.area_responsable || ''} onChange={(event) => setForm({ ...form, area_responsable: event.target.value })} /></div>
+    <div className="field"><label htmlFor="order-delivery">Lugar de entrega</label><input id="order-delivery" type="text" maxLength={120} value={form.lugar_entrega || ''} onChange={(event) => setForm({ ...form, lugar_entrega: event.target.value })} /></div>
+  </div>
+
+  const submitLabel = saving
+    ? 'Guardando…'
+    : originMode === 'pdf' && review
+      ? mode === 'create' ? 'Confirmar documento y crear OT' : 'Confirmar documento y guardar'
+      : mode === 'create' ? 'Crear OT' : 'Guardar cambios'
 
   if (loading) return <LoadingState label="Cargando orden de trabajo" />
   return <section className="page order-form-page" aria-labelledby="order-form-title">
     <header className="page-header"><div><Link className="back-link" to={mode === 'edit' ? orderPath(orderRef) : '/orders'}><Icon name="back" /> Volver</Link><h1 className="page-title" id="order-form-title">{mode === 'create' ? 'Nueva OT' : 'Editar OT'}</h1><p className="page-subtitle">Información general de la orden de trabajo</p></div></header>
     {error && <ApiErrorState error={error} />}
     <form className="surface order-form" onSubmit={submit}>
+      <fieldset className="order-form__origin order-form__wide">
+        <legend>Documento de origen</legend>
+        {mode === 'edit' && currentDocument && originMode !== 'pdf' && <div className="origin-doc__current">
+          <span><Icon name="document" /> Documento actual: <strong>{currentDocument.name}</strong></span>
+          <button type="button" className="button button--secondary" onClick={(event) => setCurrentPreview({
+            document: { ...currentDocument, id: currentDocument.id },
+            trigger: event.currentTarget,
+          })}><Icon name="view" /> Ver PDF</button>
+        </div>}
+
+        {originMode !== 'manual' && <OriginDocumentUpload
+          orderId={mode === 'edit' ? orderId : null}
+          intro={mode === 'create'
+            ? 'Sube el documento que originó la OT. El sistema extraerá la información y podrás revisarla antes de guardar.'
+            : currentDocument
+              ? 'Sube un PDF para reemplazar el documento actual. Se compara con los datos de la OT y nada se sobrescribe sin que lo elijas.'
+              : 'Sube el documento que originó la OT. Se compara con los datos actuales y nada se sobrescribe sin que lo elijas.'}
+          manualLabel={mode === 'create' ? 'Crear OT sin documento' : 'Editar sin documento'}
+          onManual={() => setOriginMode('manual')}
+          onAnalyzing={startAnalysis}
+          onAnalyzed={acceptAnalysis}
+          onRemoved={removeDocument}
+        />}
+
+        {originMode === 'manual' && <>
+          <div className="origin-doc__manual-head">
+            <p className="field__hint">Lo que declara el papel que originó la OT. Opcional: si todavía no lo tienes a mano, una edición posterior completa lo que falte.</p>
+            <button type="button" className="button button--secondary" onClick={() => setOriginMode('choose')}>Subir PDF en su lugar</button>
+          </div>
+          {manualFields}
+        </>}
+
+        {prefilled.length > 0 && <p className="origin-doc__prefilled" role="status">Completado desde el documento: {prefilled.join(', ')}. Revísalo antes de crear la OT.</p>}
+
+        {originMode === 'pdf' && review && <OriginDocumentReview
+          analysis={review.analysis}
+          data={review.data}
+          onChange={(data) => setReview({ analysis: review.analysis, data })}
+        />}
+      </fieldset>
       <div className="field"><label htmlFor="order-code">Código OT</label><input id="order-code" type="text" required maxLength={50} value={form.ot} disabled={mode === 'edit'} onChange={(event) => setForm({ ...form, ot: event.target.value.toUpperCase() })} /></div>
       <div className="field"><label htmlFor="order-client">Cliente</label><input id="order-client" type="text" required maxLength={100} value={form.cliente} onChange={(event) => setForm({ ...form, cliente: event.target.value })} /></div>
       <div className="field order-form__wide"><label htmlFor="order-description">Estructura / descripción</label><textarea id="order-description" rows={4} maxLength={5000} value={form.descripcion} onChange={(event) => setForm({ ...form, descripcion: event.target.value })} /></div>
       <div className="field"><label htmlFor="order-start">Fecha de inicio</label><input id="order-start" type="date" required value={form.fecha_iniciado} onChange={(event) => setForm({ ...form, fecha_iniciado: event.target.value })} /></div>
       <div className="field"><label htmlFor="order-end">Fecha de término</label><input id="order-end" type="date" required min={form.fecha_iniciado || undefined} value={form.fecha_termino} onChange={(event) => setForm({ ...form, fecha_termino: event.target.value })} /></div>
-      <fieldset className="order-form__origin order-form__wide">
-        <legend>Documento de origen</legend>
-        <p className="field__hint">Lo que declara el papel que originó la OT. Opcional: si todavía no lo tienes a mano, una edición posterior completa lo que falte.</p>
-        <div className="order-form__origin-grid">
-          <div className="field"><label htmlFor="order-doc-type">Tipo</label><input id="order-doc-type" type="text" maxLength={40} placeholder="ORDEN DE TRABAJO" value={form.doc_tipo || ''} onChange={(event) => setForm({ ...form, doc_tipo: event.target.value })} /></div>
-          <div className="field"><label htmlFor="order-doc-number">Número</label><input id="order-doc-number" type="text" maxLength={80} value={form.doc_numero || ''} onChange={(event) => setForm({ ...form, doc_numero: event.target.value })} /></div>
-          <div className="field"><label htmlFor="order-doc-date">Fecha de emisión</label><input id="order-doc-date" type="date" value={form.doc_fecha_emision || ''} onChange={(event) => setForm({ ...form, doc_fecha_emision: event.target.value })} /></div>
-          <div className="field"><label htmlFor="order-area">Área responsable</label><input id="order-area" type="text" maxLength={60} placeholder="PRODUCCIÓN" value={form.area_responsable || ''} onChange={(event) => setForm({ ...form, area_responsable: event.target.value })} /></div>
-          <div className="field"><label htmlFor="order-delivery">Lugar de entrega</label><input id="order-delivery" type="text" maxLength={120} value={form.lugar_entrega || ''} onChange={(event) => setForm({ ...form, lugar_entrega: event.target.value })} /></div>
-        </div>
-      </fieldset>
       <div className="field"><label htmlFor="order-state">Estado</label><select id="order-state" value={form.estado} onChange={(event) => setForm({ ...form, estado: event.target.value })}><option>No Empezado</option><option>En Proceso</option><option>Terminado</option></select></div>
       {datesMoved && <div className="field order-form__wide order-form__reason">
         <label htmlFor="order-reason">{endMoved ? 'Motivo de la reprogramación' : 'Motivo del cambio de fecha'}</label>
@@ -108,7 +222,12 @@ function OrderForm({ mode, orderId, orderRef }: {
           ? `Se guarda junto a la fecha anterior (${loadedDates.end || 'sin fecha'}), de modo que el compromiso original siga siendo consultable.`
           : `Se guarda junto a la fecha anterior (${loadedDates.start || 'sin fecha'}).`}</p>
       </div>}
-      <footer className="order-form__actions"><Link className="button button--secondary" to={mode === 'edit' ? orderPath(orderRef) : '/orders'}>Cancelar</Link><button className="button button--primary" disabled={saving}>{saving ? 'Guardando…' : mode === 'create' ? 'Crear OT' : 'Guardar cambios'}</button></footer>
+      <footer className="order-form__actions"><Link className="button button--secondary" to={mode === 'edit' ? orderPath(orderRef) : '/orders'}>Cancelar</Link><button className="button button--primary" disabled={saving || analyzing}>{submitLabel}</button></footer>
     </form>
+    {currentPreview && <DocumentPreviewModal
+      document={currentPreview.document}
+      returnFocus={currentPreview.trigger}
+      onClose={() => setCurrentPreview(null)}
+    />}
   </section>
 }

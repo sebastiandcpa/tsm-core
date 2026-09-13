@@ -28,6 +28,7 @@ import {
 import { orderEditPath, orderPath, productionOrderPath, useOrderRef } from './orderRef'
 import { DrivePicker, groupByDay } from './components/DrivePicker'
 import { DocumentPreviewModal } from './components/DocumentPreviewModal'
+import { OrderOriginSection } from './components/OrderOriginSection'
 import { formatBusinessDateTime } from '../../shared/businessTime'
 import { MediaWave } from '../../shared/ui/MediaWave'
 import { PhotoLightbox } from './components/PhotoLightbox'
@@ -798,6 +799,11 @@ function OrderWorkspaceView({ orderId }: { orderId: number }) {
       <div className="summary-cell"><span>Personal</span><strong>{personnelError ? '—' : tracking.personnel.length}</strong><small>{personnelError ? 'Datos no disponibles' : 'Relacionado a la OT'}</small></div>
       <div className="summary-cell"><span>Fotografías</span><strong>{photosError ? '—' : tracking.photos.length}</strong><small>{photosError ? 'Datos no disponibles' : 'Publicadas'}</small></div>
     </section>
+
+    <OrderOriginSection
+      origin={order.origin}
+      onPreview={(document, trigger) => setDocumentPreview({ document, trigger })}
+    />
 
     <section className="surface">
       <header className="section-heading"><div><h2>Avance por proceso</h2><p>Resumen de consulta; la matriz editable está en Producción.</p></div></header>

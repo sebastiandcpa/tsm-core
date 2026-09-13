@@ -56,7 +56,93 @@ export interface OrderListItem {
  * Lo que declara el documento que originó la OT, más el compromiso original
  * inmutable. Sólo viaja en el recurso individual: el listado no lo necesita.
  */
-export interface OrderOrigin {
+/** Tres estados: `null` es «el documento no lo dice», que no es NO. */
+export type TriState = boolean | null
+
+export interface OriginFeatures {
+  tratamiento: TriState
+  accesorios: TriState
+  perneria: TriState
+  plantilla: TriState
+  pintura: TriState
+  sistema: TriState
+  montaje: TriState
+  transporte: TriState
+}
+
+export interface OriginSubOt {
+  numero: string | null
+  descripcion: string | null
+  /** Texto mientras se edita; el servidor lo valida como entero. */
+  cantidad: number | string | null
+}
+
+/**
+ * Los datos documentales tal como se revisan y se confirman. Vacío es `null`:
+ * un peso sin informar no es cero y un indicador en blanco no es NO.
+ */
+export interface OriginDocumentData {
+  doc_tipo: string | null
+  doc_numero: string | null
+  doc_fecha_emision: string | null
+  cliente_documental: string | null
+  ruc_cliente: string | null
+  doc_presupuesto: string | null
+  doc_orden_compra: string | null
+  cantidad: number | string | null
+  suministro: string | null
+  lugar_entrega: string | null
+  area_responsable: string | null
+  doc_fecha_inicio: string | null
+  doc_fecha_termino: string | null
+  peso_acero_kg: number | string | null
+  peso_perneria_kg: number | string | null
+  caracteristicas: OriginFeatures
+  sub_ot: OriginSubOt[]
+}
+
+export interface OriginComparisonRow {
+  campo: string
+  etiqueta: string
+  actual: unknown
+  detectado: unknown
+  estado: 'IGUAL' | 'NUEVO' | 'DIFERENTE' | 'SIN_DATO' | 'NO_DETECTADO'
+}
+
+/** Un PDF analizado y todavía sin confirmar. Nada de la OT cambió aún. */
+export interface OriginDocumentAnalysis {
+  id: string
+  archivo: { nombre: string; tamano: number }
+  estado: 'ANALIZADO' | 'SIN_TEXTO'
+  aviso: string | null
+  analizador_version: string | null
+  paginas: number | null
+  propuesta: OriginDocumentData
+  /** Campos leídos con baja confianza, p. ej. por la errata «Cilente». */
+  revisar: string[]
+  order_id: number | null
+  expira_en: string
+  /** Sólo al cargar sobre una OT existente. */
+  actual: OriginDocumentData | null
+  comparacion: OriginComparisonRow[] | null
+}
+
+export interface OriginDocumentFile {
+  id: number
+  name: string
+  mime_type: string
+  size: number | null
+  previewable: boolean
+  preview_url: string | null
+  download_url: string | null
+}
+
+export interface OrderOrigin extends Partial<Omit<OriginDocumentData, 'doc_tipo' | 'doc_numero' | 'doc_fecha_emision' | 'area_responsable' | 'lugar_entrega'>> {
+  /** El PDF original en `documentos_seguimiento`, si se cargó uno. */
+  documento?: OriginDocumentFile | null
+  documento_cargado_por?: string | null
+  documento_cargado_en?: string | null
+  analizador_version?: string | null
   ot_id: number
   fecha_creacion_ot: string | null
   /** La fecha se dedujo de un rastro indirecto y es posterior a la real. */

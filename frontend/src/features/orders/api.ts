@@ -6,6 +6,8 @@ import type {
   OrderIncident,
   OrderNote,
   OrderSummary,
+  OriginDocumentAnalysis,
+  OriginDocumentData,
   OrderWorkspace,
   WorkspaceEvent,
   WorkspaceDocument,
@@ -89,6 +91,24 @@ export interface OrderMutationPayload {
   doc_fecha_emision?: string
   area_responsable?: string
   lugar_entrega?: string
+  /**
+   * El PDF de origen revisado. `datos` es lo que la persona confirmó, no la
+   * propuesta del analizador; si llega, los cinco campos manuales se omiten.
+   */
+  documento_origen?: { analisis_id: string; datos: OriginDocumentData }
+}
+
+/** Analiza el PDF de origen. Con `orderId` compara contra esa OT. No guarda nada en la OT. */
+export async function analyzeOriginDocument(file: File, orderId?: number | null, signal?: AbortSignal) {
+  const payload = new FormData()
+  payload.append('file', file)
+  if (orderId) payload.append('order_id', String(orderId))
+  const response = await postFormData<{ data: OriginDocumentAnalysis }>(
+    '/api/v1/orders/origin-document/analyses',
+    payload,
+    signal,
+  )
+  return response.data
 }
 
 export function createOrder(payload: OrderMutationPayload) {
