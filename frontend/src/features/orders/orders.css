@@ -160,7 +160,7 @@
 
 /* "Avance por proceso" had no heading rule at all, so it inherited the browser's
    default h2/p margins — which is most of the empty space in that panel. */
-.order-workspace-page .surface > .section-heading { padding: 12px 14px 0; }
+.order-workspace-page .surface > .section-heading { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px 16px; padding: 12px 14px 0; }
 .order-workspace-page .surface > .section-heading h2 { margin: 0; font-size: 13px; font-weight: 700; }
 .order-workspace-page .surface > .section-heading p { margin: 3px 0 0; color: var(--tsm-fg-subtle); font-size: 10.5px; }
 .order-workspace-page .surface > .workspace-process-grid { padding: 10px 14px 14px; }
