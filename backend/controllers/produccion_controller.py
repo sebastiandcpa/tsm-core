@@ -568,14 +568,28 @@ def _sync_personnel_assignments(component, canonical_value, user_id):
             if process is None:
                 # Los valores generales V1 se conservan solo en el espejo.
                 continue
-            progress = AvanceElementoProceso(
+            applies = process_key in _component_process_sequence(component)
+            values = dict(
                 componente_id=component.id,
                 proceso_id=process.id,
                 orden=process.orden,
-                aplica=process_key in _component_process_sequence(component),
+                aplica=applies,
                 cantidad_completada=None,
                 actualizado_por_id=user_id,
             )
+            # Sin la guarda, esto creaba la fila por la clase base, donde
+            # ``estado`` ni siquiera está mapeada: el INSERT omitía la columna
+            # y la base aplicaba su server_default 'PENDIENTE'. Con ``aplica``
+            # en falso eso viola ``ck_avance_omitido_v5`` —«aplica OR estado =
+            # 'OMITIDO'»—, que la base real impone desde la revisión 0024, así
+            # que la asignación fallaba con IntegrityError en cuanto tocaba un
+            # proceso que la pieza no atraviesa. Es la misma forma que ya usa
+            # ``_normalized_progress_rows``.
+            if get_schema_capabilities().supports_v5_production_execution:
+                values['estado'] = 'PENDIENTE' if applies else 'OMITIDO'
+                progress = AvanceElementoProcesoV5(**values)
+            else:
+                progress = AvanceElementoProceso(**values)
             db.session.add(progress)
             db.session.flush()
             progress_by_code[process_key] = progress
@@ -584,11 +598,21 @@ def _sync_personnel_assignments(component, canonical_value, user_id):
         if assignment_key in seen:
             continue
         seen.add(assignment_key)
-        db.session.add(AsignacionPersonalProceso(
+        assignment = dict(
             avance_id=progress.id,
             personal_id=person.id,
             asignado_por_id=user_id,
-        ))
+        )
+        # La asignación heredada dejaba ``vigente_desde`` en NULL, así que no
+        # constaba desde cuándo trabaja esa persona en la pieza. Las demás
+        # columnas V5 sí las cubría su server_default, pero ésta no tiene uno.
+        if get_schema_capabilities().supports_v5_production_execution:
+            db.session.add(AsignacionPersonalProcesoV5(
+                **assignment, rol_trabajo='RESPONSABLE', estado='ACTIVA',
+                vigente_desde=utc_now(),
+            ))
+        else:
+            db.session.add(AsignacionPersonalProceso(**assignment))
 
 
 def _packing_list_name(value):
