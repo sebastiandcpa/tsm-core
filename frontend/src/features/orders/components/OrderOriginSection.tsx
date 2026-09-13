@@ -40,7 +40,6 @@ export function OrderOriginSection({ origin, editPath, onPreview }: {
   return (
     <section className="surface ot-card ot-origin" aria-labelledby="order-origin-title">
       <header className="ot-card__header">
-        <span className="ot-card__icon"><Icon name="document" /></span>
         <h2 id="order-origin-title">Documento de origen</h2>
       </header>
 
@@ -72,7 +71,7 @@ export function OrderOriginSection({ origin, editPath, onPreview }: {
       </div>
 
       <div className="ot-origin__block">
-        <h3><Icon name="calendar" /> Datos del documento</h3>
+        <h3>Datos del documento</h3>
         <div className="ot-origin__data">
           <dl className="ot-rows">
             <div><dt>Tipo</dt><dd>{text(data.doc_tipo)}</dd></div>
@@ -89,7 +88,7 @@ export function OrderOriginSection({ origin, editPath, onPreview }: {
 
       <div className="ot-origin__block">
         <div className="ot-origin__block-head">
-          <h3><Icon name="apps" /> Sub-OT</h3>
+          <h3>Sub-OT</h3>
           {editPath && <Link to={editPath}>Gestionar Sub-OT</Link>}
         </div>
         <div className="ot-origin__table-wrap">
@@ -104,7 +103,7 @@ export function OrderOriginSection({ origin, editPath, onPreview }: {
 
       <div className="ot-origin__cards">
         <div className="ot-origin__card">
-          <h3><Icon name="settings" /> Características</h3>
+          <h3>Características</h3>
           <ul className="ot-origin__features">{ORIGIN_FEATURES.map(({ key, label }) => {
             const value = data.caracteristicas ? data.caracteristicas[key] : null
             return <li key={key} className={value === true ? 'is-yes' : value === false ? 'is-no' : 'is-unknown'}>
@@ -113,7 +112,7 @@ export function OrderOriginSection({ origin, editPath, onPreview }: {
           })}</ul>
         </div>
         <div className="ot-origin__card">
-          <h3><Icon name="weight" /> Pesos</h3>
+          <h3>Pesos</h3>
           <dl className="ot-rows">
             <div><dt>Peso acero</dt><dd>{weight(data.peso_acero_kg)}</dd></div>
             <div><dt>Peso pernería</dt><dd>{weight(data.peso_perneria_kg)}</dd></div>

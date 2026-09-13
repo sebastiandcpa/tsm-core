@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react'
-import { Icon } from '../../../shared/ui/Icon'
 import { StatusBadge } from '../../../shared/ui/StatusBadge'
 import type { OrderSummary } from '../types'
 
@@ -37,13 +36,12 @@ export function OrderSummaryPanel({ order }: { order: OrderSummary }) {
   return (
     <section className="surface ot-card" aria-labelledby="ot-summary-title">
       <header className="ot-card__header">
-        <span className="ot-card__icon"><Icon name="document" /></span>
         <h2 id="ot-summary-title">Resumen de la OT</h2>
         <p>Datos generales y fechas clave de la orden.</p>
       </header>
       <div className="ot-summary__body">
         <div className="ot-summary__column">
-          <h3><Icon name="document" /> Información general</h3>
+          <h3>Información general</h3>
           <Rows rows={[
             ['Código OT', <strong>{order.number}</strong>],
             ['Cliente', <strong>{order.client || '—'}</strong>],
@@ -56,7 +54,7 @@ export function OrderSummaryPanel({ order }: { order: OrderSummary }) {
           ]} />
         </div>
         <div className="ot-summary__column">
-          <h3><Icon name="calendar" /> Fechas clave</h3>
+          <h3>Fechas clave</h3>
           <Rows rows={[
             ['Fecha de creación', day(fechas?.fecha_creacion)],
             ['Inicio documental', day(origin?.doc_fecha_inicio)],
