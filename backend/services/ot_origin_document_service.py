@@ -6,9 +6,11 @@ El flujo tiene dos pasos y nunca uno solo:
    :mod:`services.ot_document_extractor` y se guarda, junto con la propuesta,
    en ``ot_documento_analisis``. Nada de la OT cambia. El análisis caduca.
 2. **Confirmar** (:func:`confirm_origin_document`). Llega lo que la persona
-   revisó y corrigió —no la propuesta—, el PDF se sube a Drive, se relaciona
-   con la OT en ``documentos_seguimiento`` (categoría ``origen``) y
-   ``ot_origen.documento_id`` pasa a apuntarlo. El análisis se borra.
+   revisó y corrigió —no la propuesta—, y esos datos estructurados se guardan
+   en ``ot_origen``/``ot_sub_ot``. El PDF sólo existió para que el analizador
+   extrajera esos datos: no se sube a ningún sitio ni queda relacionado con la
+   OT, y el análisis —única copia de sus bytes— se borra. ``documento_id``
+   queda en ``None``.
 
 Qué no hace nunca, porque no es documental: cambiar la planificación, las
 fechas reales, el avance, el despacho, el estado o la prioridad. El término del
@@ -16,14 +18,12 @@ documento vive en ``ot_origen`` y el término real en ``ot_ciclo_vida``; los dos
 coexisten. Tampoco toca ``catalogo_ot.cliente``: el cliente documental se
 guarda aparte.
 
-Nada hace commit: el llamador es dueño de la transacción. Si la subida a Drive
-falla, el llamador revierte y la OT queda como estaba.
+Nada hace commit: el llamador es dueño de la transacción.
 """
 
 from __future__ import annotations
 
 import hashlib
-import json
 import os
 import re
 import uuid
@@ -40,15 +40,10 @@ from models.catalogo_ot import (
     OTSubOT,
     utc_now,
 )
-from models.documento_seguimiento import DocumentoSeguimiento
 from services import audit_trail
 from services import ot_document_extractor as extractor
 from utils.schema_capabilities import get_schema_capabilities
 
-CATEGORIA = 'origen'
-#: Carpeta de Drive de la OT donde queda el PDF: la de documentos, que es la
-#: que ya existe en cada OT. No se crea un árbol documental aparte.
-CARPETA_DRIVE = 'DOCUMENTOS'
 ACCION = 'OT_DOCUMENTO_ORIGEN_CARGADO'
 #: Lo que dura un análisis sin confirmar. Suficiente para revisar con calma;
 #: no tanto como para que la tabla acumule PDF olvidados.
@@ -114,7 +109,10 @@ class OriginAnalysisExpired(OriginDocumentError):
 
 
 class OriginDocumentStorageError(RuntimeError):
-    """Drive no guardó el PDF. La transacción debe revertirse."""
+    """Ya no la levanta este módulo: el documento de origen no se almacena en
+    ningún sitio externo. Se conserva porque el controlador todavía la
+    captura junto a :class:`OriginDocumentError`.
+    """
 
     def __init__(self, message, status=502):
         super().__init__(message)
@@ -478,127 +476,6 @@ def documentary_commitment(documento):
     return validate_documental(documento.get('datos'))['doc_fecha_termino']
 
 
-#: Razones que Drive devuelve en un 403 cuando el problema es cuota o espacio,
-#: no permiso. El mensaje humano de Drive para estas ("The user does not have
-#: sufficient permissions for this file") suena a permiso aunque no lo sea, así
-#: que la razón estructurada manda, no el texto. Un límite de tasa
-#: (rateLimitExceeded) queda fuera a propósito: es transitorio, no falta de
-#: espacio, y etiquetarlo como cuota sería otra adivinanza incorrecta.
-_DRIVE_QUOTA_REASONS = {
-    'storageQuotaExceeded', 'quotaExceeded', 'teamDriveFileLimitExceeded',
-    'dailyLimitExceeded',
-}
-#: Razones de un 401/403 que sí son, de manera inequívoca, falta de permiso.
-_DRIVE_PERMISSION_REASONS = {
-    'insufficientFilePermissions', 'insufficientPermissions', 'forbidden',
-    'appNotAuthorizedToFile',
-}
-_DRIVE_NOT_FOUND_REASONS = {'notFound', 'fileNotFound'}
-
-
-def _drive_error_payload(error):
-    """``(razon, mensaje)`` del cuerpo JSON que devolvió Drive, si se pudo leer.
-
-    ``HttpError.content`` es JSON con la forma
-    ``{"error": {"message": "...", "errors": [{"reason": "...", ...}]}}``.
-    Si el error no trae ese cuerpo (por ejemplo, no vino de la API de Drive),
-    no se inventa nada: se devuelve ``(None, None)`` y quien llama cae al
-    mensaje de Python.
-    """
-    raw = getattr(error, 'content', None)
-    if not raw:
-        return None, None
-    try:
-        payload = json.loads(raw)
-    except (TypeError, ValueError):
-        return None, None
-    body = payload.get('error') if isinstance(payload, dict) else None
-    if not isinstance(body, dict):
-        return None, None
-    errors = body.get('errors')
-    reason = errors[0].get('reason') if errors and isinstance(errors[0], dict) else None
-    return reason, body.get('message')
-
-
-def _drive_storage_error(step, error):
-    """Traduce un fallo de Drive al mensaje más específico que se pueda sostener.
-
-    Un 403 de Drive no siempre es falta de permiso en la carpeta: cuota de
-    almacenamiento agotada y límite de tasa también llegan como 403, y con un
-    mensaje que en inglés suena igual de "permission". Afirmar "permiso de
-    Editor" para cualquier 401/403 ocultaba la causa real, así que se lee la
-    razón estructurada del cuerpo de Drive y sólo se habla de permiso cuando
-    la razón lo confirma; en cualquier otro caso se muestra lo que Drive
-    realmente dijo, no una adivinanza.
-    """
-    status = int(getattr(getattr(error, 'resp', None), 'status', 0) or 0)
-    reason, drive_message = _drive_error_payload(error)
-    detail = drive_message or reason or str(error) or 'sin detalle'
-
-    if status == 404 or reason in _DRIVE_NOT_FOUND_REASONS:
-        return OriginDocumentStorageError(
-            f'No se encontró la carpeta de Drive al intentar {step} ({detail}).', 404,
-        )
-    if reason in _DRIVE_QUOTA_REASONS:
-        return OriginDocumentStorageError(
-            f'Google Drive no tiene cuota o espacio disponible para {step} ({detail}).', 507,
-        )
-    if status in (401, 403) and reason in _DRIVE_PERMISSION_REASONS:
-        return OriginDocumentStorageError(
-            'La cuenta de servicio necesita permiso de Editor en la carpeta de Drive.',
-            403,
-        )
-    if status in (401, 403):
-        return OriginDocumentStorageError(
-            f'Google Drive rechazó la operación al intentar {step} ({detail}).', 403,
-        )
-    return OriginDocumentStorageError(f'No fue posible {step} ({detail}).', 502)
-
-
-def store_in_drive(ot_code, filename, content):
-    """Sube el PDF a la carpeta de documentos de la OT. Devuelve sus metadatos.
-
-    Se aísla aquí para que la confirmación no dependa de cómo se habla con
-    Drive, y para que las pruebas puedan sustituirlo sin red.
-    """
-    from controllers.reporte_fotografico_controller import (
-        drive_unavailable_message,
-        ensure_ot_category_folder,
-        get_drive_service,
-        invalidate_drive_listing_cache,
-        upload_drive_file,
-    )
-
-    service = get_drive_service()
-    if service is None:
-        raise OriginDocumentStorageError(
-            drive_unavailable_message(), 503,
-        )
-    try:
-        folder = ensure_ot_category_folder(service, ot_code, CARPETA_DRIVE)
-    except OriginDocumentStorageError:
-        raise
-    except Exception as error:
-        raise _drive_storage_error('crear la carpeta de la OT en Drive', error) from error
-    try:
-        uploaded = upload_drive_file(
-            service, folder['category_folder_id'], filename, 'application/pdf', content,
-        )
-    except OriginDocumentStorageError:
-        raise
-    except Exception as error:
-        raise _drive_storage_error('subir el PDF a Drive', error) from error
-    invalidate_drive_listing_cache(ot_code)
-    return {
-        'id': uploaded['id'],
-        'name': uploaded.get('name') or filename,
-        'mime_type': uploaded.get('mimeType') or 'application/pdf',
-        'size': int(uploaded.get('size') or len(content)),
-        'folder_id': folder['category_folder_id'],
-        'folder_name': folder['category_folder_name'],
-    }
-
-
 def _instantanea(origin, sub_ot):
     datos = {
         nombre: _valor_json(
@@ -623,11 +500,15 @@ def _como_json(limpio):
 
 
 def confirm_origin_document(order, documento, *, actor, is_new):
-    """Guarda lo revisado, sube el PDF y lo relaciona con la OT.
+    """Guarda lo revisado en ``ot_origen``/``ot_sub_ot``. El PDF no se conserva.
 
     ``documento`` es ``{'analisis_id': ..., 'datos': {...}}``. Los datos son
     los que la persona revisó; la propuesta del analizador sólo se usa para
-    dejar constancia de qué corrigió.
+    dejar constancia de qué corrigió. El PDF en sí sólo existió para que el
+    analizador extrajera estos datos: no se sube a ningún sitio, y el borrador
+    en ``ot_documento_analisis`` —la única copia de sus bytes— se borra al
+    confirmar. ``documento_id`` queda en ``None``: no hay un documento
+    almacenado que referenciar.
 
     Devuelve ``{'documento_id', 'conservados'}``. ``conservados`` lista lo
     que el documento decía distinto y no se aplicó porque la columna es
@@ -681,27 +562,12 @@ def confirm_origin_document(order, documento, *, actor, is_new):
     for orden, fila in enumerate(limpio['sub_ot'], 1):
         db.session.add(OTSubOT(ot_id=order.item, orden=orden, **fila))
 
-    # Drive al final: todo lo que podía rechazarse ya se validó.
-    subido = store_in_drive(
-        str(order.ot).strip(), analisis.nombre_archivo, analisis.contenido,
-    )
-    registro = DocumentoSeguimiento(
-        ot_id=order.item,
-        categoria=CATEGORIA,
-        drive_file_id=subido['id'],
-        drive_folder_id=subido['folder_id'],
-        nombre=subido['name'][:255],
-        mime_type=subido['mime_type'],
-        tamano=subido['size'],
-        carpeta_nombre=subido['folder_name'],
-        actualizado_por_id=getattr(actor, 'id', None),
-    )
-    db.session.add(registro)
-    db.session.flush()
-
     anterior_id = origin.documento_id
     nombre_actor = getattr(actor, 'nombre', None)
-    origin.documento_id = registro.id
+    # El PDF no se guarda en ningún sitio: sólo sirvió para extraer los datos
+    # de arriba. Cualquier documento que la OT tuviera referenciado antes deja
+    # de estarlo, porque ya no hay un sistema de almacenamiento detrás.
+    origin.documento_id = None
     origin.documento_cargado_por_id = getattr(actor, 'id', None)
     origin.documento_cargado_por_nombre = (
         str(nombre_actor)[:MAX_NOMBRE] if nombre_actor else None
@@ -731,7 +597,6 @@ def confirm_origin_document(order, documento, *, actor, is_new):
         despues={clave: despues[clave] for clave in cambiados},
         actor=actor,
         metadata={
-            'documento_id': registro.id,
             'documento_anterior_id': anterior_id,
             'archivo': analisis.nombre_archivo,
             'sha256': analisis.sha256,
@@ -744,4 +609,4 @@ def confirm_origin_document(order, documento, *, actor, is_new):
     )
     db.session.delete(analisis)
     db.session.flush()
-    return {'documento_id': registro.id, 'conservados': conservados}
+    return {'documento_id': None, 'conservados': conservados}

@@ -160,23 +160,14 @@ def admin(app, ids):
 
 
 @pytest.fixture()
-def drive(monkeypatch):
-    """Drive sin red: registra lo que se sube y devuelve metadatos creíbles."""
-    subidas = []
+def drive():
+    """El documento de origen ya no habla con Drive: no queda nada que subir.
 
-    def subir(ot_code, filename, content):
-        subidas.append({'ot': ot_code, 'nombre': filename, 'bytes': content})
-        return {
-            'id': f'drive-{len(subidas)}',
-            'name': filename,
-            'mime_type': 'application/pdf',
-            'size': len(content),
-            'folder_id': 'carpeta-documentos',
-            'folder_name': 'DOCUMENTOS',
-        }
-
-    monkeypatch.setattr(service, 'store_in_drive', subir)
-    return subidas
+    Se mantiene como lista vacía (en vez de borrarlo de cada firma de prueba)
+    para no tocar pruebas que sólo lo recibían para bloquear una llamada de
+    red que ya no puede ocurrir.
+    """
+    return []
 
 
 def _analizar(session, contenido, nombre='2026-0133.pdf', order_id=None):
@@ -418,13 +409,25 @@ def test_an_invalid_correction_is_refused_and_nothing_is_created(
         assert CatalogoOT.query.filter_by(ot='2026-0133').first() is None
 
 
-def test_if_drive_fails_the_order_is_not_created(
+def test_creating_an_order_with_pdf_never_touches_drive(
     app, login, ids, admin, migrated_schema, monkeypatch,
 ):
-    def caida(*_args):
-        raise service.OriginDocumentStorageError('No fue posible conectar con Google Drive.', 503)
+    """El documento de origen ya no pasa por Drive: ni credencial, ni carpeta,
+    ni subida. Sólo los datos estructurados llegan a ``ot_origen``, y el PDF
+    (el borrador en ``ot_documento_analisis``) se descarta al confirmar.
+    """
+    from controllers import reporte_fotografico_controller as drive_controller
 
-    monkeypatch.setattr(service, 'store_in_drive', caida)
+    def no_debe_llamarse(*_args, **_kwargs):
+        raise AssertionError('El documento de origen no debe llamar a Drive.')
+
+    monkeypatch.setattr(drive_controller, 'get_drive_service', no_debe_llamarse)
+    monkeypatch.setattr(drive_controller, 'ensure_ot_category_folder', no_debe_llamarse)
+    monkeypatch.setattr(drive_controller, 'upload_drive_file', no_debe_llamarse)
+    monkeypatch.delenv('GOOGLE_CREDENTIALS', raising=False)
+    monkeypatch.delenv('DRIVE_PARENT_FOLDER_ID', raising=False)
+    monkeypatch.delenv('DRIVE_PARENT_FOLDER_ID_2026', raising=False)
+
     session = login('admin')
     analisis = _analizar(session, PDF_REAL.read_bytes()).get_json()['data']
 
@@ -432,148 +435,83 @@ def test_if_drive_fails_the_order_is_not_created(
         documento_origen={'analisis_id': analisis['id'], 'datos': analisis['propuesta']},
     ))
 
-    assert response.status_code == 503
+    assert response.status_code == 201, response.get_json()
+    assert response.get_json()['origin_document'] == {'documento_id': None, 'conservados': []}
+    origin = response.get_json()['data']['origin']
+    assert origin['documento'] is None
+    assert origin['doc_numero'] == '2026-0133'
+    assert origin['sub_ot'][0]['numero'] == '2026-0133-1'
+    order_id = _order(app, '2026-0133')
     with app.app_context():
-        assert CatalogoOT.query.filter_by(ot='2026-0133').first() is None
-        # El análisis sigue ahí: se puede reintentar sin volver a subir.
-        assert db.session.get(OTDocumentoAnalisis, analisis['id']) is not None
+        assert db.session.get(OTOrigen, order_id).documento_id is None
+        assert DocumentoSeguimiento.query.filter_by(
+            ot_id=order_id, categoria='origen',
+        ).count() == 0
+        # El borrador ya no hace falta y se elimina al confirmar.
+        assert db.session.get(OTDocumentoAnalisis, analisis['id']) is None
 
 
-def test_missing_drive_credentials_have_an_actionable_document_error(monkeypatch):
+def test_editing_an_order_with_pdf_never_touches_drive_either(
+    app, login, ids, admin, migrated_schema, monkeypatch,
+):
     from controllers import reporte_fotografico_controller as drive_controller
 
-    monkeypatch.setattr(drive_controller, 'get_drive_service', lambda: None)
-    monkeypatch.setattr(
-        drive_controller,
-        'drive_unavailable_message',
-        lambda: drive_controller.DRIVE_NOT_CONFIGURED,
-    )
+    def no_debe_llamarse(*_args, **_kwargs):
+        raise AssertionError('El documento de origen no debe llamar a Drive.')
 
-    with pytest.raises(service.OriginDocumentStorageError) as captured:
-        service.store_in_drive('2026-0133', 'origen.pdf', b'%PDF-local')
+    monkeypatch.setattr(drive_controller, 'get_drive_service', no_debe_llamarse)
 
-    assert captured.value.status == 503
-    assert str(captured.value) == (
-        'Google Drive no está configurado en este servidor: falta la credencial '
-        'de la cuenta de servicio.'
-    )
+    session = login('admin')
+    created = session.post('/api/v1/orders', json=_alta()).get_json()['data']
+    data = _analizar(session, PDF_REAL.read_bytes(), order_id=created['id']).get_json()['data']
 
+    edit = session.patch(f'/api/v1/orders/{created["id"]}', json={
+        **_alta(), 'expected_version': created['version'],
+        'documento_origen': {'analisis_id': data['id'], 'datos': data['propuesta']},
+    })
 
-def _http_error(status, reason, message):
-    from googleapiclient.errors import HttpError
-    import httplib2
-    import json as _json
-
-    resp = httplib2.Response({'status': status})
-    body = _json.dumps({
-        'error': {'code': status, 'message': message, 'errors': [{'reason': reason, 'message': message}]},
-    }).encode()
-    return HttpError(resp, body, uri='https://www.googleapis.com/upload/drive/v3/files')
+    assert edit.status_code == 200, edit.get_json()
+    # El alta fijó el término original en el 20; el documento dice 13: se deja
+    # constancia, pero la columna inmutable no se reescribe. Ortogonal a Drive.
+    assert edit.get_json()['origin_document']['documento_id'] is None
+    assert edit.get_json()['data']['origin']['documento'] is None
+    with app.app_context():
+        assert db.session.get(OTOrigen, created['id']).documento_id is None
+        assert db.session.get(OTDocumentoAnalisis, data['id']) is None
 
 
-def test_a_quota_exceeded_error_is_not_reported_as_missing_permission(monkeypatch):
-    """Drive devuelve 403 + storageQuotaExceeded con un mensaje en inglés que
-    habla de "permissions": si se leyera sólo el texto, se confundiría con
-    falta de permiso. La cuenta de servicio puede tener Editor en la carpeta
-    y aun así fallar por falta de cuota; el mensaje debe distinguirlo.
+def test_an_order_with_pdf_replaces_a_legacy_stored_document_reference(
+    app, login, ids, admin, migrated_schema,
+):
+    """Una OT con un documento heredado (de cuando sí se guardaba en Drive)
+    deja de referenciarlo en cuanto se confirma un nuevo documento de origen:
+    ya no hay almacenamiento detrás que lo respalde.
     """
-    from controllers import reporte_fotografico_controller as drive_controller
-
-    monkeypatch.setattr(drive_controller, 'get_drive_service', lambda: object())
-    monkeypatch.setattr(
-        drive_controller, 'ensure_ot_category_folder',
-        lambda *_a, **_k: {
-            'ot_folder_id': 'ot-1', 'ot_folder_name': 'OT_2026-0133',
-            'category_folder_id': 'cat-1', 'category_folder_name': 'ORIGEN',
-        },
-    )
-
-    def subir(*_args, **_kwargs):
-        raise _http_error(
-            403, 'storageQuotaExceeded',
-            'The user does not have sufficient permissions for this file.',
+    session = login('admin')
+    created = session.post('/api/v1/orders', json=_alta()).get_json()['data']
+    order_id = created['id']
+    with app.app_context():
+        legado = DocumentoSeguimiento(
+            ot_id=order_id, categoria='origen', drive_file_id='legado-1',
+            drive_folder_id='carpeta-legado', carpeta_nombre='DOCUMENTOS',
+            nombre='legado.pdf', mime_type='application/pdf', tamano=10,
         )
+        db.session.add(legado)
+        db.session.flush()
+        origin = db.session.get(OTOrigen, order_id)
+        origin.documento_id = legado.id
+        db.session.commit()
 
-    monkeypatch.setattr(drive_controller, 'upload_drive_file', subir)
+    data = _analizar(session, PDF_REAL.read_bytes(), order_id=order_id).get_json()['data']
+    edit = session.patch(f'/api/v1/orders/{order_id}', json={
+        **_alta(), 'expected_version': created['version'],
+        'documento_origen': {'analisis_id': data['id'], 'datos': data['propuesta']},
+    })
 
-    with pytest.raises(service.OriginDocumentStorageError) as captured:
-        service.store_in_drive('2026-0133', 'origen.pdf', b'%PDF-local')
-
-    assert captured.value.status == 507
-    assert 'permiso de Editor' not in str(captured.value)
-    assert 'cuota' in str(captured.value).lower()
-
-
-def test_a_real_permission_error_still_names_the_editor_role(monkeypatch):
-    from controllers import reporte_fotografico_controller as drive_controller
-
-    monkeypatch.setattr(drive_controller, 'get_drive_service', lambda: object())
-    monkeypatch.setattr(
-        drive_controller, 'ensure_ot_category_folder',
-        lambda *_a, **_k: {
-            'ot_folder_id': 'ot-1', 'ot_folder_name': 'OT_2026-0133',
-            'category_folder_id': 'cat-1', 'category_folder_name': 'ORIGEN',
-        },
-    )
-
-    def subir(*_args, **_kwargs):
-        raise _http_error(
-            403, 'insufficientFilePermissions', 'The user does not have sufficient permissions for this file.',
-        )
-
-    monkeypatch.setattr(drive_controller, 'upload_drive_file', subir)
-
-    with pytest.raises(service.OriginDocumentStorageError) as captured:
-        service.store_in_drive('2026-0133', 'origen.pdf', b'%PDF-local')
-
-    assert captured.value.status == 403
-    assert 'permiso de Editor' in str(captured.value)
-
-
-def test_a_missing_drive_folder_names_the_step_that_failed(monkeypatch):
-    from controllers import reporte_fotografico_controller as drive_controller
-
-    monkeypatch.setattr(drive_controller, 'get_drive_service', lambda: object())
-
-    def crear_carpeta(*_args, **_kwargs):
-        raise _http_error(404, 'notFound', 'File not found: cat-1.')
-
-    monkeypatch.setattr(drive_controller, 'ensure_ot_category_folder', crear_carpeta)
-
-    with pytest.raises(service.OriginDocumentStorageError) as captured:
-        service.store_in_drive('2026-0133', 'origen.pdf', b'%PDF-local')
-
-    assert captured.value.status == 404
-    assert 'crear la carpeta' in str(captured.value)
-
-
-def test_an_unrecognized_drive_failure_shows_the_real_message_not_a_guess(monkeypatch):
-    """Un 403 sin una razón de permiso reconocida no debe convertirse en
-    "permiso de Editor": eso sería exactamente el mismo error que este arreglo
-    corrige, con una razón distinta. Debe mostrarse lo que Drive dijo.
-    """
-    from controllers import reporte_fotografico_controller as drive_controller
-
-    monkeypatch.setattr(drive_controller, 'get_drive_service', lambda: object())
-    monkeypatch.setattr(
-        drive_controller, 'ensure_ot_category_folder',
-        lambda *_a, **_k: {
-            'ot_folder_id': 'ot-1', 'ot_folder_name': 'OT_2026-0133',
-            'category_folder_id': 'cat-1', 'category_folder_name': 'ORIGEN',
-        },
-    )
-
-    def subir(*_args, **_kwargs):
-        raise _http_error(403, 'rateLimitExceeded', 'User rate limit exceeded.')
-
-    monkeypatch.setattr(drive_controller, 'upload_drive_file', subir)
-
-    with pytest.raises(service.OriginDocumentStorageError) as captured:
-        service.store_in_drive('2026-0133', 'origen.pdf', b'%PDF-local')
-
-    assert captured.value.status == 403
-    assert 'permiso de Editor' not in str(captured.value)
-    assert 'User rate limit exceeded' in str(captured.value)
+    assert edit.status_code == 200, edit.get_json()
+    assert edit.get_json()['data']['origin']['documento'] is None
+    with app.app_context():
+        assert db.session.get(OTOrigen, order_id).documento_id is None
 
 
 def test_an_analysis_belongs_to_whoever_uploaded_it(
@@ -676,33 +614,27 @@ def test_confirming_the_document_never_touches_operational_data(
 
 # --- 10. documento guardado y relacionado por documento_id --------------------
 
-def test_the_pdf_is_stored_once_and_linked_through_documento_id(
+def test_who_processed_the_document_is_still_recorded_without_storing_it(
     app, login, ids, admin, migrated_schema, drive,
 ):
+    """No guardar el PDF no significa perder de quién y cuándo: esa auditoría
+    no depende de Drive, así que se conserva aunque el archivo no se guarde.
+    """
     session = login('admin')
-    contenido = PDF_REAL.read_bytes()
-    analisis = _analizar(session, contenido).get_json()['data']
+    analisis = _analizar(session, PDF_REAL.read_bytes()).get_json()['data']
 
     response = session.post('/api/v1/orders', json=_alta(
         documento_origen={'analisis_id': analisis['id'], 'datos': analisis['propuesta']},
     ))
 
     assert response.status_code == 201, response.get_json()
-    assert drive == [{'ot': '2026-0133', 'nombre': '2026-0133.pdf', 'bytes': contenido}]
     origin = response.get_json()['data']['origin']
-    documento = origin['documento']
-    assert documento['name'] == '2026-0133.pdf'
-    assert documento['preview_url'] == f'/api/seguimiento/documentos/{documento["id"]}/contenido'
+    assert origin['documento'] is None
     assert origin['documento_cargado_por']
     assert origin['documento_cargado_en'].endswith('Z')
     order_id = _order(app, '2026-0133')
     with app.app_context():
-        registro = db.session.get(DocumentoSeguimiento, documento['id'])
-        assert registro.ot_id == order_id
-        assert registro.categoria == 'origen'
-        assert registro.drive_file_id == 'drive-1'
-        assert registro.actualizado_por_id == ids['users']['admin']
-        assert db.session.get(OTOrigen, order_id).documento_id == registro.id
+        assert db.session.get(OTOrigen, order_id).documento_id is None
         # El borrador ya no hace falta.
         assert db.session.get(OTDocumentoAnalisis, analisis['id']) is None
 

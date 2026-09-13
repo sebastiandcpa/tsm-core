@@ -422,8 +422,9 @@ def _work_order_failure(exc):
 def create_order_resource():
     """Versioned OT creation; domain rules live in work_order_service.
 
-    Con ``documento_origen`` (``{analisis_id, datos}``) confirma además el PDF
-    revisado en la misma transacción: si Drive no lo guarda, la OT no se crea.
+    Con ``documento_origen`` (``{analisis_id, datos}``) confirma además los
+    datos revisados del PDF en la misma transacción; el PDF en sí no se
+    almacena.
     """
     confirmed = None
     try:
