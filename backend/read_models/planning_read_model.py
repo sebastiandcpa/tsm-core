@@ -79,7 +79,7 @@ def planning_orders(*, page=1, page_size=25, search=''):
         'items': items,
         'meta': {
             'page': base.page, 'page_size': base.page_size,
-            'total': base.total, 'total_pages': base.pages,
+            'total': base.total, 'total_pages': base.total_pages,
         },
         'priorities': list(priorities.values()),
         'summary': {

@@ -63,6 +63,21 @@ def test_planning_board_is_guarded_by_planning_permission(
     assert login('viewer').get('/api/v1/planning/orders').status_code == 403
 
 
+def test_planning_board_returns_order_page_metadata(
+    client, login, planner, migrated_schema,
+):
+    response = login('admin').get('/api/v1/planning/orders?page=1&page_size=1')
+
+    assert response.status_code == 200, response.get_data(as_text=True)
+    meta = response.get_json()['data']['meta']
+    assert meta == {
+        'page': 1,
+        'page_size': 1,
+        'total': 1,
+        'total_pages': 1,
+    }
+
+
 def test_planner_can_save_dates_priority_and_get_a_version_conflict(
     app, client, login, ids, planner, routed_process, migrated_schema,
 ):
