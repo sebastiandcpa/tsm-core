@@ -522,6 +522,13 @@ def react_assets(filename):
         )
     return response
 
+
+@app.get('/favicon.ico')
+def favicon():
+    """Serve the conventional browser favicon path from the React build."""
+    from flask import send_from_directory
+    return send_from_directory(str(_REACT_ASSETS), 'favicon.ico')
+
 # Explicit allowlist of React Router client-side routes (see
 # frontend/src/app/router/AppRoutes.tsx). Anything not listed here — most
 # importantly /assets/* — must never be masked by the SPA fallback.

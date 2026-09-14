@@ -64,6 +64,15 @@ def test_assets_without_a_content_hash_stay_revalidated():
     assert _is_content_hashed('logo-v2.png') is False
 
 
+def test_conventional_favicon_path_is_served_and_revalidated(client):
+    response = client.get('/favicon.ico')
+
+    assert response.status_code == 200
+    assert response.mimetype in {'image/vnd.microsoft.icon', 'image/x-icon'}
+    assert response.data
+    assert 'immutable' not in response.headers.get('Cache-Control', '')
+
+
 # --- el límite global de cuerpo ---------------------------------------------
 
 def test_an_upload_just_below_the_limit_is_accepted(client, login, ids, monkeypatch):
