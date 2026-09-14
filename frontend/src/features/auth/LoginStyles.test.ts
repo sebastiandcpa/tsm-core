@@ -7,15 +7,17 @@ import { describe, expect, it } from 'vitest'
 describe('login responsive contract', () => {
   const css = readFileSync(resolve(process.cwd(), 'src/features/auth/login.css'), 'utf8')
 
-  it('uses the dynamic viewport and desktop split layout', () => {
+  it('uses a centered, light-only viewport', () => {
     expect(css).toContain('min-height: 100dvh')
-    expect(css).toContain('grid-template-areas: "brand auth"')
+    expect(css).toContain('place-items: center')
+    expect(css).toContain('color-scheme: light')
+    expect(css).toContain('--tsm-bg-surface: #ffffff')
   })
 
-  it('puts authentication first and removes overflow on mobile', () => {
-    expect(css).toContain('@media (max-width: 44rem)')
-    expect(css).toContain('grid-template-areas: "auth" "brand"')
-    expect(css).toContain('grid-template-columns: 1fr')
+  it('adapts the single-column form on mobile', () => {
+    expect(css).toContain('@media (max-width: 32rem)')
+    expect(css).toContain('.login-page { padding: 1rem; }')
+    expect(css).toContain('.login-card { padding: 1.5rem; box-shadow: none; }')
   })
 
   it('respects reduced-motion preferences', () => {

@@ -21,25 +21,17 @@ afterEach(() => {
 
 
 describe('LoginPage', () => {
-  it('uses the TSM Core split login composition', () => {
+  it('uses a focused light TSM Core login composition', () => {
     const { container } = render(<LoginPage onLoginSuccess={vi.fn()} />)
 
     expect(screen.getByRole('heading', { name: 'Bienvenido' })).toBeTruthy()
-    expect(screen.getByText('Sistema MES')).toBeTruthy()
-    expect(screen.getByText('Technology for Smart Manufacturing')).toBeTruthy()
-    expect(screen.getByRole('heading', { name: 'Del documento de origen al avance de planta.' })).toBeTruthy()
-    expect(screen.getByRole('list', { name: 'Flujo operativo' }).children).toHaveLength(4)
-    expect(screen.getByText('Acceso restringido a personal autorizado')).toBeTruthy()
-    expect(screen.getByRole('button', { name: /Cambiar a tema/ })).toBeTruthy()
-    // El logo dejó de ser un único PNG con fondo blanco horneado: ahora lleva
-    // las dos variantes por tema que ya usaba el appbar, y el nombre accesible
-    // vive en el contenedor para no anunciarlo dos veces.
+    expect(screen.getByText('Manufacturing Execution System')).toBeTruthy()
+    expect(screen.queryByText('Del documento de origen al avance de planta.')).toBeNull()
+    expect(screen.queryByText('Acceso restringido a personal autorizado')).toBeNull()
+    expect(screen.queryByRole('button', { name: /Cambiar a tema/ })).toBeNull()
     const mark = screen.getByRole('img', { name: 'TSM Core' })
-    const variants = mark.querySelectorAll('img.login-brand__logo')
-    expect(variants.length).toBe(2)
-    expect(mark.querySelector('.login-brand__logo--light')).toBeTruthy()
-    expect(mark.querySelector('.login-brand__logo--dark')).toBeTruthy()
-    variants.forEach((img) => expect(img.getAttribute('aria-hidden')).toBe('true'))
+    expect(mark.querySelectorAll('img.login-brand__logo')).toHaveLength(1)
+    expect(mark.querySelector('img')?.getAttribute('aria-hidden')).toBe('true')
     expect(container.querySelector('.login-brand')).toBeTruthy()
     expect(container.querySelector('.login-card')).toBeTruthy()
   })

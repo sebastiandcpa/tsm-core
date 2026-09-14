@@ -65,8 +65,11 @@ describe('ProfilePage', () => {
     expect(await screen.findByText('Contraseña actualizada correctamente.')).toBeTruthy()
   })
 
-  it('evita guardar los mismos datos de cuenta y habilita el botón al editar', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response({ data: PROFILE })))
+  it('conserva roles con la respuesta parcial y confirma el guardado en una notificación', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(response({ data: PROFILE }))
+      .mockResolvedValueOnce(response({ data: { id: 17, nombre: 'Sebastian DC Jr.', username: 'sebastian' } }))
+    vi.stubGlobal('fetch', fetchMock)
     const actor = userEvent.setup()
     render(<ProfilePage />)
 
@@ -75,5 +78,11 @@ describe('ProfilePage', () => {
     expect(save.disabled).toBe(true)
     await actor.type(screen.getByLabelText('Nombre'), ' Jr.')
     expect(save.disabled).toBe(false)
+    await actor.click(save)
+
+    expect((await screen.findByRole('status')).textContent).toContain('Los cambios se hicieron correctamente.')
+    expect(screen.getByRole('heading', { name: 'Sebastian DC Jr.' })).toBeTruthy()
+    expect(screen.getByText('Administrador del sistema')).toBeTruthy()
+    expect(screen.queryByText('No pudimos cargar esta vista')).toBeNull()
   })
 })

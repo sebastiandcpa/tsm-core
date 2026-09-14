@@ -15,7 +15,7 @@
   border: 1px solid var(--tsm-border);
   border-radius: 6px;
   background: var(--tsm-brand-plate);
-  color: var(--tsm-fg-inverse);
+  color: var(--tsm-fg-on-plate);
 }
 
 .profile-hero__identity {
@@ -31,10 +31,10 @@
   height: 52px;
   flex: 0 0 52px;
   place-items: center;
-  border: 1px solid color-mix(in srgb, var(--tsm-fg-inverse) 24%, transparent);
+  border: 1px solid color-mix(in srgb, var(--tsm-fg-on-plate) 24%, transparent);
   border-radius: 50%;
-  background: color-mix(in srgb, var(--tsm-fg-inverse) 10%, transparent);
-  color: var(--tsm-fg-inverse);
+  background: color-mix(in srgb, var(--tsm-fg-on-plate) 10%, transparent);
+  color: var(--tsm-fg-on-plate);
   font-family: var(--tsm-font-display);
   font-size: 16px;
   font-weight: 700;
@@ -43,7 +43,7 @@
 .profile-hero h2 {
   margin: 0;
   overflow: hidden;
-  color: var(--tsm-fg-inverse);
+  color: var(--tsm-fg-on-plate);
   font-family: var(--tsm-font-display);
   font-size: 22px;
   letter-spacing: -.025em;
@@ -55,7 +55,7 @@
 .profile-hero__identity p {
   margin: 6px 0 0;
   overflow: hidden;
-  color: color-mix(in srgb, var(--tsm-fg-inverse) 68%, transparent);
+  color: color-mix(in srgb, var(--tsm-fg-on-plate) 72%, transparent);
   font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -71,11 +71,11 @@
 .profile-hero__facts div {
   min-width: 112px;
   padding: 3px 18px;
-  border-left: 1px solid color-mix(in srgb, var(--tsm-fg-inverse) 20%, transparent);
+  border-left: 1px solid color-mix(in srgb, var(--tsm-fg-on-plate) 20%, transparent);
 }
 
 .profile-hero__facts dt {
-  color: color-mix(in srgb, var(--tsm-fg-inverse) 52%, transparent);
+  color: color-mix(in srgb, var(--tsm-fg-on-plate) 64%, transparent);
   font-size: 10px;
   font-weight: 700;
   letter-spacing: .06em;
@@ -87,7 +87,7 @@
   align-items: center;
   gap: 7px;
   margin: 7px 0 0;
-  color: var(--tsm-fg-inverse);
+  color: var(--tsm-fg-on-plate);
   font-size: 13px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -102,6 +102,44 @@
 }
 
 .profile-state-dot.is-inactive { background: var(--tsm-danger-fg); }
+
+.profile-toast {
+  position: fixed;
+  z-index: 70;
+  top: calc(var(--tsm-navbar-height) + 16px);
+  right: 18px;
+  display: flex;
+  width: min(22rem, calc(100vw - 32px));
+  min-height: 52px;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border: 1px solid var(--tsm-success-border);
+  border-radius: 6px;
+  background: var(--tsm-bg-surface);
+  color: var(--tsm-fg-default);
+  font-size: 12.5px;
+  font-weight: 650;
+  line-height: 1.4;
+  box-shadow: var(--tsm-shadow-popover);
+  animation: profile-toast-in 160ms cubic-bezier(.16, 1, .3, 1);
+}
+
+.profile-toast__icon {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--tsm-success-bg);
+  color: var(--tsm-success-fg);
+}
+
+@keyframes profile-toast-in {
+  from { opacity: 0; transform: translateY(-8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
 
 .profile-grid {
   display: grid;
@@ -338,12 +376,14 @@
 }
 
 @media (max-width: 420px) {
+  .profile-toast { top: calc(var(--tsm-navbar-height) + 10px); right: 10px; }
   .profile-hero { padding: 17px; }
   .profile-avatar { width: 44px; height: 44px; flex-basis: 44px; }
   .profile-hero h2 { font-size: 19px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .profile-toast { animation: none; }
   .profile-password-input button,
   .profile-strength__track span { transition: none; }
 }

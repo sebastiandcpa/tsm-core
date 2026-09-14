@@ -29,6 +29,7 @@ export function ProfilePage() {
   const [nombre, setNombre] = useState('')
   const [username, setUsername] = useState('')
   const [profileFeedback, setProfileFeedback] = useState<Feedback>(null)
+  const [profileToast, setProfileToast] = useState<string | null>(null)
   const [savingProfile, setSavingProfile] = useState(false)
   const [currentPassword, setCurrentPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
@@ -82,6 +83,12 @@ export function ProfilePage() {
     return () => controller.abort()
   }, [reloadKey])
 
+  useEffect(() => {
+    if (!profileToast) return undefined
+    const timeout = window.setTimeout(() => setProfileToast(null), 3000)
+    return () => window.clearTimeout(timeout)
+  }, [profileToast])
+
   async function handleSaveProfile(event: FormEvent) {
     event.preventDefault()
     if (savingProfile) return
@@ -89,8 +96,11 @@ export function ProfilePage() {
     setSavingProfile(true)
     try {
       const response = await updateProfile({ nombre, username })
-      setProfile(response.data)
-      setProfileFeedback({ tone: 'ok', message: 'Perfil actualizado correctamente.' })
+      // PUT /profile devuelve sólo la identidad editable. Conservamos roles y
+      // estado, que pertenecen al GET, para no reemplazar el perfil por una
+      // respuesta parcial y provocar el error boundary.
+      setProfile((current) => current ? { ...current, ...response.data } : current)
+      setProfileToast('Los cambios se hicieron correctamente.')
     } catch (reason) {
       setProfileFeedback({
         tone: 'error',
@@ -137,6 +147,12 @@ export function ProfilePage() {
 
   return (
     <div className="page profile-page">
+      {profileToast && (
+        <div className="profile-toast" role="status" aria-live="polite">
+          <span className="profile-toast__icon"><Icon name="check" size={16} /></span>
+          <span>{profileToast}</span>
+        </div>
+      )}
       <header className="page-header">
         <div>
           <h1 className="page-title">Mi perfil</h1>

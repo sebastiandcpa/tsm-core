@@ -1,9 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import logoLight from '../../assets/tsm-core-logo-light.png'
-import logoDark from '../../assets/tsm-core-logo-dark.png'
 import { ApiClientError } from '../../shared/api/client'
 import { Icon } from '../../shared/ui/Icon'
-import { getTheme, toggleTheme, type Theme } from '../../shared/theme'
 import { changeRequiredPassword, loginUser, requestPasswordReset } from './api'
 import './login.css'
 
@@ -58,7 +56,6 @@ function SubmitLabel({ busy, busyLabel, label }: { busy: boolean; busyLabel: str
 }
 
 export function LoginPage({ onLoginSuccess, initialMode = 'login' }: LoginPageProps) {
-  const [theme, setTheme] = useState<Theme>(() => getTheme())
   const [mode, setMode] = useState<'login' | 'reset' | 'change-password'>(initialMode)
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
@@ -177,48 +174,14 @@ export function LoginPage({ onLoginSuccess, initialMode = 'login' }: LoginPagePr
   const showLogin = mode === 'login' || mode === 'reset'
 
   return <main className="login-page">
-    <button
-      type="button"
-      className="login-theme-toggle"
-      onClick={() => setTheme(toggleTheme())}
-      aria-label={theme === 'dark' ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
-      title={theme === 'dark' ? 'Tema claro' : 'Tema oscuro'}
-    >
-      <Icon name={theme === 'dark' ? 'themeLight' : 'themeDark'} />
-    </button>
-
-    <section className="login-brand" aria-label="TSM Core" aria-hidden={mode === 'reset'}>
-      <div className="login-brand__top">
-        <div className="login-brand__identity">
-          {/* El nombre accesible vive en el contenedor, como en el appbar: las dos
-              variantes son el mismo logo y no deben anunciarse por separado. */}
-          <div className="login-brand__mark" role="img" aria-label="TSM Core">
-            <img src={logoLight} alt="" aria-hidden="true" className="login-brand__logo login-brand__logo--light" />
-            <img src={logoDark} alt="" aria-hidden="true" className="login-brand__logo login-brand__logo--dark" />
-          </div>
-          <div className="login-brand__copy">
-            <p className="login-brand__category">Sistema MES</p>
-            <p className="login-brand__description">Manufacturing Execution System</p>
-            <p className="login-brand__tagline">Technology for Smart Manufacturing</p>
-          </div>
-        </div>
-
-        <div className="login-brand__statement">
-          <h2>Del documento de origen al avance de planta.</h2>
-          <p>Órdenes, producción y recursos conectados en un mismo entorno operativo.</p>
-        </div>
-      </div>
-
-      <ol className="login-brand__flow" aria-label="Flujo operativo">
-        <li><span>01</span><strong>Planificar</strong></li>
-        <li><span>02</span><strong>Fabricar</strong></li>
-        <li><span>03</span><strong>Verificar</strong></li>
-        <li><span>04</span><strong>Despachar</strong></li>
-      </ol>
-    </section>
-
     <section className="login-content" aria-labelledby="login-title" aria-hidden={mode === 'reset'}>
-      <div className="login-card">
+      <div className="login-shell">
+        <div className="login-brand" role="img" aria-label="TSM Core">
+          <img src={logoLight} alt="" aria-hidden="true" className="login-brand__logo" />
+          <p>Manufacturing Execution System</p>
+        </div>
+
+        <div className="login-card">
         <header className="login-header">
           <h1 id="login-title">{showLogin ? 'Bienvenido' : 'Crea una nueva contraseña'}</h1>
           <p>{showLogin ? 'Ingresa a tu espacio de trabajo' : 'Debe tener entre 8 y 128 caracteres'}</p>
@@ -265,7 +228,6 @@ export function LoginPage({ onLoginSuccess, initialMode = 'login' }: LoginPagePr
           >
             ¿Olvidaste tu contraseña?
           </button>
-          <p className="login-security-note"><Icon name="access" /> Acceso restringido a personal autorizado</p>
         </form> : <form className="login-form" onSubmit={handlePasswordChange} aria-busy={isLoading}>
           <PasswordInput
             id="new-password"
@@ -287,6 +249,7 @@ export function LoginPage({ onLoginSuccess, initialMode = 'login' }: LoginPagePr
             <SubmitLabel busy={isLoading} busyLabel="Guardando" label="Guardar y continuar" />
           </button>
         </form>}
+        </div>
       </div>
     </section>
 
