@@ -176,10 +176,10 @@ export function LoginPage({ onLoginSuccess, initialMode = 'login' }: LoginPagePr
   return <main className="login-page">
     <section className="login-content" aria-labelledby="login-title" aria-hidden={mode === 'reset'}>
       <div className="login-shell">
-        <div className="login-brand" role="img" aria-label="TSM Core">
+        <aside className="login-brand" role="img" aria-label="TSM Core">
           <img src={logoLight} alt="" aria-hidden="true" className="login-brand__logo" />
           <p>Manufacturing Execution System</p>
-        </div>
+        </aside>
 
         <div className="login-card">
         <header className="login-header">
