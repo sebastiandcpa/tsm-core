@@ -131,6 +131,23 @@ def test_the_creation_date_is_the_plant_day_it_was_created(
     assert fechas['fecha_creacion'] == '2026-08-21'
 
 
+def test_document_start_is_the_business_creation_date(
+    app, client, login, ids, admin, migrated_schema,
+):
+    """El inicio confirmado del PDF manda sobre la fecha técnica del registro."""
+    with app.app_context():
+        origen = _origen(ids['ot'])
+        origen.fecha_creacion_ot = datetime(2026, 8, 22, 2, 0)
+        origen.fecha_creacion_estimada = False
+        origen.doc_fecha_inicio = date(2026, 9, 2)
+        db.session.commit()
+
+    fechas = _row(login('admin'), ids['ot'])['fechas']
+
+    assert fechas['fecha_creacion'] == '2026-09-02'
+    assert fechas['fecha_creacion_estimada'] is False
+
+
 def test_an_estimated_creation_date_is_not_passed_off_as_the_real_one(
     app, client, login, ids, admin, migrated_schema,
 ):

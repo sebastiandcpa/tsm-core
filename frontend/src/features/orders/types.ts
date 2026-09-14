@@ -15,7 +15,7 @@ export interface OrderProgress {
  * `null` significa «no consta», nunca «hoy» ni una aproximación.
  */
 export interface OrderLifecycleDates {
-  /** Día en que la OT se creó en el MES. También `null` cuando sólo hay una estimación. */
+  /** Inicio declarado en el documento; en registros antiguos, creación técnica no estimada. */
   fecha_creacion: string | null
   fecha_creacion_estimada: boolean
   /** Primer avance real en un proceso de fabricación. */

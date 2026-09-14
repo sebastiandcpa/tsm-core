@@ -6,11 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { OrderFormPage } from './OrderFormPage'
 
 /**
- * El servidor dejó de aceptar un cambio de fecha sin explicación: guarda el
- * motivo junto al valor anterior, que es lo que permite saber después cuál era
- * el compromiso original. El formulario tiene que pedirlo —y sólo cuando de
- * verdad se movió una fecha, para que corregir una descripción no arrastre un
- * campo obligatorio que no viene a cuento.
+ * Reprogramar el término exige una explicación; corregir el inicio permite una
+ * nota opcional. En ambos casos el formulario conserva visible la fecha previa.
  */
 
 const order = {
@@ -82,7 +79,7 @@ describe('motivo del cambio de fecha', () => {
 
     await retype(actor, 'Inicio de fabricación', '2026-09-10')
 
-    expect(screen.getByLabelText('Motivo del cambio de fecha')).toBeTruthy()
+    expect(screen.getByLabelText('Motivo del cambio de fecha').hasAttribute('required')).toBe(false)
     expect(screen.queryByLabelText('Motivo de la reprogramación')).toBeNull()
   })
 

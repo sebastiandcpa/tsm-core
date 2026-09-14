@@ -56,11 +56,10 @@ export function OrderSummaryPanel({ order }: { order: OrderSummary }) {
         <div className="ot-summary__column">
           <h3>Fechas clave</h3>
           <Rows rows={[
-            ['Fecha de creación', day(fechas?.fecha_creacion)],
-            ['Inicio documental', day(origin?.doc_fecha_inicio)],
+            ['Creación', day(origin?.doc_fecha_inicio ?? fechas?.fecha_creacion)],
             ['Término documental', day(fechas?.fecha_termino_documental ?? origin?.comp_termino_original)],
-            ['Inicio fabricación', day(order.dates.start)],
-            ['Término fabricación', day(order.dates.end)],
+            ['Inicio fabricación', day(fechas?.fecha_inicio_fabricacion_real)],
+            ['Término fabricación', day(fechas?.fecha_fin_fabricacion_real)],
             ['Fecha de despacho', dispatch],
           ]} />
         </div>

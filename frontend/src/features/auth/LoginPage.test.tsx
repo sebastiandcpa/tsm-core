@@ -91,6 +91,7 @@ describe('LoginPage', () => {
     const dialog = screen.getByRole('dialog', { name: 'Solicitar restablecimiento de contraseña' })
     expect(within(dialog).getByLabelText('Usuario')).toBe(document.activeElement)
     expect(within(dialog).getByRole('button', { name: 'Cerrar solicitud' })).toBeTruthy()
+    expect(within(dialog).queryByText(/administrador del sistema/i)).toBeNull()
   })
 
   it('shows the generic reset confirmation', async () => {

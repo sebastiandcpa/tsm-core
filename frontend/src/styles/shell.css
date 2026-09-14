@@ -26,7 +26,11 @@
 
 /* El contenido es destino de foco programático al cambiar de ruta; no debe
    dibujar anillo por ello. */
-.app-main:focus { outline: none; }
+.app-main:focus,
+.app-main:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
 
 .app-shell {
   display: flex;

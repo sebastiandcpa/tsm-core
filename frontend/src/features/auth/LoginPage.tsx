@@ -262,10 +262,7 @@ export function LoginPage({ onLoginSuccess, initialMode = 'login' }: LoginPagePr
     }}>
       <section ref={resetDialogRef} className="login-modal__dialog" role="dialog" aria-modal="true" aria-labelledby="reset-title">
         <header>
-          <div>
-            <h2 id="reset-title">Solicitar restablecimiento de contraseña</h2>
-            <p>El administrador del sistema recibirá la solicitud.</p>
-          </div>
+          <h2 id="reset-title">Solicitar restablecimiento de contraseña</h2>
           <button
             type="button"
             className="login-modal__close"

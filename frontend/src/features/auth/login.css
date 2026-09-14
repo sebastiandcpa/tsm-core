@@ -292,8 +292,6 @@
   line-height: 1.25;
 }
 
-.login-modal__dialog header p { margin: .4rem 0 0; color: var(--tsm-fg-subtle); font-size: .8125rem; }
-
 .login-modal__close {
   display: grid;
   width: 2rem;

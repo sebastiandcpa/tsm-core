@@ -162,16 +162,6 @@ def _optional_date(raw, field_name):
         ) from None
 
 
-#: Campos cuyo cambio exige explicación.
-#:
-#: Las dos fechas de ``catalogo_ot`` son transcripción del documento que originó
-#: la OT: ``fecha_iniciado`` es su fecha de inicio declarada y ``fecha_termino``
-#: el compromiso de entrega. Moverlas sin decir por qué es lo que convertía el
-#: cumplimiento en un número sin historia, porque el valor anterior no quedaba
-#: en ninguna parte.
-DATE_FIELDS = ('fecha_iniciado', 'fecha_termino')
-
-
 def _order_snapshot(order):
     return {
         'cliente': order.cliente,
@@ -313,9 +303,9 @@ def apply_work_order_update(order, payload, *, actor=None):
     A stale ``expected_version`` never overwrites a concurrent edit: it raises
     and reports the version the caller must reload.
 
-    Toda edición deja evento de auditoría. Mover una fecha exige además un
-    motivo: es la diferencia entre poder decir «se reprogramó del 13 al 16 de
-    setiembre porque faltó material» y no poder decir siquiera que hubo un 13.
+    Toda edición deja evento de auditoría. Mover el término exige además un
+    motivo porque reprograma el compromiso; corregir el inicio puede explicarse,
+    pero la explicación es opcional y el valor anterior igual queda auditado.
     """
     if order is None:
         raise WorkOrderNotFound('La OT especificada no existe.')
@@ -328,12 +318,10 @@ def apply_work_order_update(order, payload, *, actor=None):
         )
 
     before = _order_snapshot(order)
-    dates_moved = [
-        field for field in DATE_FIELDS if before[field] != payload[field]
-    ]
-    if dates_moved and not payload.get('motivo'):
+    end_moved = before['fecha_termino'] != payload['fecha_termino']
+    if end_moved and not payload.get('motivo'):
         raise WorkOrderValidationError(
-            'Indica el motivo del cambio de fecha: se conserva junto al valor '
+            'Indica el motivo de la reprogramación: se conserva junto al valor '
             'anterior para poder explicar después la desviación.'
         )
 

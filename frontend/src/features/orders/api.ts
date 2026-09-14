@@ -75,9 +75,8 @@ export interface OrderMutationPayload {
   estado: string
   expected_version?: number
   /**
-   * Obligatorio cuando la edición mueve una fecha. El servidor lo guarda junto
-   * al valor anterior, que es lo que permite saber después cuál era el
-   * compromiso original y por qué dejó de serlo.
+   * Obligatorio al reprogramar el término; opcional al corregir el inicio. El
+   * servidor lo guarda junto al valor anterior cuando se proporciona.
    */
   motivo?: string
   /**

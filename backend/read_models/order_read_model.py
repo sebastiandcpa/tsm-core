@@ -218,10 +218,10 @@ def _lifecycle_extras(order_ids) -> dict[int, dict]:
     Seis consultas agrupadas, sean 1 o 25 las OT: ninguna por fila. Cada fecha
     sale de una sola fuente, y ninguna se deduce de otra:
 
-    * **Creación**: ``ot_origen.fecha_creacion_ot``, en día de planta. Si la
-      fila está marcada como estimada se publica la marca pero **no** el
-      valor: una fecha deducida del primer Packing List no es el día en que la
-      OT se creó.
+    * **Creación**: ``ot_origen.doc_fecha_inicio``, la fecha de inicio declarada
+      en el documento de origen. Es la misma fecha que el negocio reconoce como
+      creación de la OT. Para registros antiguos sin ese dato se conserva como
+      respaldo ``fecha_creacion_ot`` (día de planta), salvo que sea estimada.
     * **Inicio de fabricación**: el primer ``fecha_inicio`` de un avance que
       aplica, en un proceso de fabricación. Es el hecho que registran los
       comandos de ejecución. ``packing_lists.fecha_inicio_real`` no es la
@@ -262,13 +262,17 @@ def _lifecycle_extras(order_ids) -> dict[int, dict]:
             select(
                 OTOrigen.ot_id, OTOrigen.fecha_creacion_ot,
                 OTOrigen.fecha_creacion_estimada,
+                OTOrigen.doc_fecha_inicio,
                 OTOrigen.comp_termino_original, OTOrigen.comp_termino_incierto,
             ).where(OTOrigen.ot_id.in_(order_ids))
         ).all()
-        for order_id, created, estimated, doc_end, uncertain in rows:
+        for order_id, created, estimated, doc_start, doc_end, uncertain in rows:
             fechas = extras[order_id]['fechas']
             fechas['fecha_creacion_estimada'] = bool(estimated)
-            if created is not None and not estimated:
+            if doc_start is not None:
+                fechas['fecha_creacion'] = _iso_day(doc_start)
+                fechas['fecha_creacion_estimada'] = False
+            elif created is not None and not estimated:
                 fechas['fecha_creacion'] = _plant_date(created)
             fechas['fecha_termino_documental'] = _iso_day(doc_end)
             fechas['fecha_termino_documental_incierta'] = bool(uncertain)

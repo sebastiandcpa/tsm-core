@@ -102,6 +102,28 @@ def test_moving_the_end_date_without_a_reason_is_refused(
     assert _events(app, 'OT_REPROGRAMADA') == []
 
 
+def test_correcting_the_start_date_without_a_reason_is_allowed(
+    app, client, login, ids, admin, migrated_schema,
+):
+    session = login('admin')
+    order = session.get(f"/api/v1/orders/{ids['ot']}").get_json()['data']
+
+    response = session.patch(
+        f"/api/v1/orders/{ids['ot']}",
+        json=_payload(
+            ot=order['number'],
+            fecha_iniciado='2026-09-02',
+            expected_version=order['version'],
+        ),
+    )
+
+    assert response.status_code == 200, response.get_data(as_text=True)
+    with app.app_context():
+        assert db.session.get(
+            CatalogoOT, ids['ot']
+        ).fecha_iniciado.isoformat() == '2026-09-02'
+
+
 def test_a_reprogramming_keeps_the_previous_date_and_the_reason(
     app, client, login, ids, admin, migrated_schema,
 ):

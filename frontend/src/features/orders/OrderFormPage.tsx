@@ -215,10 +215,10 @@ function OrderForm({ mode, orderId, orderRef }: {
       <div className="field"><label htmlFor="order-state">Estado</label><select id="order-state" value={form.estado} onChange={(event) => setForm({ ...form, estado: event.target.value })}><option>No Empezado</option><option>En Proceso</option><option>Terminado</option></select></div>
       {datesMoved && <div className="field order-form__wide order-form__reason">
         <label htmlFor="order-reason">{endMoved ? 'Motivo de la reprogramación' : 'Motivo del cambio de fecha'}</label>
-        <textarea id="order-reason" rows={2} required maxLength={2000} value={form.motivo || ''} placeholder={endMoved ? 'Por ejemplo: ampliación de alcance autorizada por el cliente.' : 'Por ejemplo: corrección de la fecha transcrita del documento.'} onChange={(event) => setForm({ ...form, motivo: event.target.value })} />
+        <textarea id="order-reason" rows={2} required={endMoved} maxLength={2000} value={form.motivo || ''} placeholder={endMoved ? 'Por ejemplo: ampliación de alcance autorizada por el cliente.' : 'Opcional: explica por qué se corrigió la fecha.'} onChange={(event) => setForm({ ...form, motivo: event.target.value })} />
         <p className="field__hint">{endMoved
           ? `Se guarda junto a la fecha anterior (${loadedDates.end || 'sin fecha'}), de modo que el compromiso original siga siendo consultable.`
-          : `Se guarda junto a la fecha anterior (${loadedDates.start || 'sin fecha'}).`}</p>
+          : `La fecha anterior era ${loadedDates.start || 'sin fecha'}. El motivo es opcional.`}</p>
       </div>}
       <footer className="order-form__actions"><Link className="button button--secondary" to={mode === 'edit' ? orderPath(orderRef) : '/orders'}>Cancelar</Link><button className="button button--primary" disabled={saving || analyzing}>{submitLabel}</button></footer>
     </form>
