@@ -100,6 +100,17 @@ afterEach(() => {
 })
 
 describe('tabla de Órdenes de trabajo', () => {
+  it('conserva el orden natural por número que entrega el servidor', async () => {
+    stub()
+    renderOrders(['ot.view'])
+
+    const table = await screen.findByRole('table')
+    const numbers = within(table).getAllByRole('rowheader').map((cell) => cell.textContent?.trim())
+
+    // Las PK van 120, 121; reordenarlas por id invertiría incorrectamente la página.
+    expect(numbers).toEqual(['2026-0120', '2026-0121'])
+  })
+
   it('muestra las diez columnas del ciclo y ya no la de abastecimiento', async () => {
     stub()
     renderOrders(['ot.view'])

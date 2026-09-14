@@ -529,6 +529,9 @@ class BitacoraOT(db.Model):
         db.ForeignKey('usuarios.id', ondelete='SET NULL'),
         nullable=True,
     )
+    # Snapshot histórico: el nombre que tenía el autor al publicar. No se
+    # deriva de ``usuarios`` al leer, porque renombrar o crear una cuenta no
+    # debe reescribir quién firmó un mensaje anterior.
     usuario_nombre = db.Column(db.String(100))
     mensaje = db.Column(db.Text, nullable=False)
     tipo = db.Column(db.String(50), nullable=False, default='manual')

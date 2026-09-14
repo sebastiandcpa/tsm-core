@@ -264,6 +264,33 @@ def test_warehouse_role_can_write_shared_ot_messages():
     assert 'messages.write' in warehouse_role[2]
 
 
+def test_message_keeps_the_author_name_snapshot_after_account_rename(
+    app, client, login, ids,
+):
+    """La firma histórica no se resuelve desde el nombre actual del perfil."""
+    from db_config import db
+    from models.usuario import Usuario
+
+    editor = login('editor')
+    created = editor.post('/api/mensajes/enviar', json={
+        'ot_id': ids['ot'], 'mensaje': 'Luis debe arreglar eso',
+    })
+    assert created.status_code == 200
+    message = created.get_json()['mensaje']
+    original_name = message['usuario_nombre']
+
+    with app.app_context():
+        user = db.session.get(Usuario, ids['users']['editor'])
+        user.nombre = 'Luis'
+        db.session.commit()
+
+    listed = editor.get(f"/api/mensajes/{ids['ot']}")
+    assert listed.status_code == 200
+    persisted = next(row for row in listed.get_json() if row['id'] == message['id'])
+    assert persisted['usuario_nombre'] == original_name
+    assert persisted['usuario_nombre'] != 'Luis'
+
+
 def test_message_delete_respects_authorship_and_audit(client, login, ids):
     """Retirar un mensaje: sólo manuales, y sólo los propios salvo admin."""
     from db_config import db

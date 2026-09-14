@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { getOrders, type OrderCatalogSummary } from './api'
 import { Icon } from '../../shared/ui/Icon'
@@ -182,10 +182,10 @@ export function OrdersPage() {
     return () => controller.abort()
   }, [page, search, status, startFrom, startTo, reloadKey])
 
-  const recentOrders = useMemo(
-    () => [...orders].sort((left, right) => right.id - left.id),
-    [orders],
-  )
+  // El backend pagina y ordena por el número público de OT (AAAA-NNNN).
+  // Reordenar aquí por la PK interna rompe esa secuencia cuando las OTs se
+  // importan fuera de orden, por ejemplo colocando 2026-0097 antes de 0101.
+  const recentOrders = orders
 
   /**
    * Un KPI es un filtro excluyente: volver a pulsar el activo (o pulsar
