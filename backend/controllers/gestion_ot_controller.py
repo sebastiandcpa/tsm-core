@@ -18,8 +18,11 @@ from db_config import db
 from models.catalogo_ot import CatalogoOT
 from models.usuario import Usuario
 from models.produccion import AsignacionPersonalProceso, AsignacionPersonalProcesoV5, AvanceElementoProceso, BitacoraOT, ComponenteOT, EventoProduccion, FotoSeguimiento, FotoSeguimientoCaptura, ImportacionPackingList, PackingList, PersonalProduccion, RutaProceso, RutaProduccion, SesionPersonalProceso
-from services.production_metrics import PROCESS_DEFINITIONS, clamped_ratio, process_settings, quantity_weighted_average
-from services.production_progress import component_production_progress, production_progress_summary_from_components
+from services.production_metrics import PROCESS_DEFINITIONS, process_settings
+from services.production_progress import (
+    component_process_progress, component_production_progress,
+    component_weight_kg, production_progress_summary_from_components,
+)
 from utils.production_schema import ensure_production_storage_schema
 from utils.schema_capabilities import get_schema_capabilities
 from utils.tracking_schema import TrackingSchemaError, ensure_tracking_storage_schema
@@ -582,9 +585,6 @@ def seguimiento_photo_image(photo_id):
         return ('No fue posible cargar la fotografía.', 502)
 TRACKING_PROCESSES = PROCESS_DEFINITIONS
 
-def _clamped_ratio(value, quantity):
-    return clamped_ratio(value, quantity)
-
 def _component_progress(component, weights=None, active_processes=None):
     work_order = component.packing_list.ot_rel
     return component_production_progress(component, work_order)
@@ -620,35 +620,59 @@ def _tracking_audit_dict(event):
     return data
 
 def _tracking_process_breakdown(components, active_processes, weights):
-    'Build the exact per-process state used by each tracking lot.'
+    """Build process state with the same kg contract used by the OT."""
     breakdown = []
-    for (key, name, field, _, accent_class) in TRACKING_PROCESSES:
-        is_active = bool(active_processes.get(key, False))
-        ratios = []
+    for (key, name, _field, _, accent_class) in TRACKING_PROCESSES:
+        configured_active = bool(active_processes.get(key, False))
+        weighted_progress = 0.0
+        total_weight_kg = 0.0
+        advanced_weight_kg = 0.0
+        unweighted_components = 0
         advanced_units = 0.0
         total_units = 0
         completed_count = 0
         in_progress_count = 0
         pending_count = 0
+        not_applicable_count = 0
         for component in components:
             quantity = max(int((component.cantidad or 0)), 0)
-            ratio = _clamped_ratio(getattr(component, field), quantity)
-            if (ratio is None):
+            process_progress = component_process_progress(component, key)
+            if process_progress is None:
+                not_applicable_count += 1
                 continue
-            ratios.append(((ratio * 100.0), quantity))
+            ratio = process_progress / 100.0
             total_units += quantity
             advanced_units += (ratio * quantity)
+            component_weight = component_weight_kg(component)
+            if component_weight is None:
+                unweighted_components += 1
+            else:
+                total_weight_kg += component_weight
+                advanced_weight_kg += component_weight * ratio
+                weighted_progress += component_weight * process_progress
             if (ratio >= 0.9995):
                 completed_count += 1
             elif (ratio > 0):
                 in_progress_count += 1
             else:
                 pending_count += 1
-        progress = (round(quantity_weighted_average(ratios), 1) if (ratios and is_active) else 0.0)
+        applicable_count = completed_count + in_progress_count + pending_count
+        # A frozen/manual route is more authoritative than the legacy OT
+        # switch. If at least one normalized row applies, the process is active
+        # for this scope even when the compatibility flag says otherwise.
+        is_active = configured_active or applicable_count > 0
+        progress = (
+            round(weighted_progress / total_weight_kg, 1)
+            if total_weight_kg > 0 and is_active else 0.0
+        )
         if (not is_active):
             status = 'No aplica'
-        elif (not ratios):
+        elif not applicable_count and not_applicable_count:
+            status = 'No aplica'
+        elif not applicable_count:
             status = 'Sin datos'
+        elif total_weight_kg <= 0:
+            status = 'Sin peso'
         elif (progress >= 99.95):
             status = 'Completado'
         elif (progress > 0):
@@ -658,7 +682,7 @@ def _tracking_process_breakdown(components, active_processes, weights):
         rounded_advanced_units = round(advanced_units, 1)
         if rounded_advanced_units.is_integer():
             rounded_advanced_units = int(rounded_advanced_units)
-        breakdown.append({'key': key, 'name': name, 'progress': progress, 'status': status, 'accent_class': accent_class, 'active': is_active, 'weight': weights.get(key, 0), 'advanced_units': rounded_advanced_units, 'total_units': total_units, 'completed_count': completed_count, 'in_progress_count': in_progress_count, 'pending_count': pending_count, 'applicable_count': len(ratios)})
+        breakdown.append({'key': key, 'name': name, 'progress': progress, 'status': status, 'accent_class': accent_class, 'active': is_active, 'weight': weights.get(key, 0), 'advanced_units': rounded_advanced_units, 'total_units': total_units, 'total_weight_kg': round(total_weight_kg, 2), 'advanced_weight_kg': round(advanced_weight_kg, 2), 'unweighted_components': unweighted_components, 'completed_count': completed_count, 'in_progress_count': in_progress_count, 'pending_count': pending_count, 'applicable_count': applicable_count})
     return breakdown
 
 def _personnel_positions_available():
@@ -897,21 +921,22 @@ def _build_tracking_summary(ot_id):
                             'id': position.id, 'nombre': position.nombre,
                         }
                 personnel_ids[assignment.personal.nombre.casefold()] = assignment.personal.id
-    process_ratios = {process[0]: [] for process in TRACKING_PROCESSES}
     personnel = {}
     lots = []
     all_component_progress = []
     for packing_list in packing_lists:
         components = components_by_pl.get(packing_list.id, [])
-        fabrication = [component for component in components if (component.tipo in ('fab', 'fabricacion'))]
+        fabrication = [
+            component for component in components
+            if str(component.categoria or 'FABRICACION').strip().upper()
+            == 'FABRICACION'
+        ]
         component_progress = [_component_progress(component, weights, active_processes) for component in fabrication]
-        progress_with_quantity = [(progress, component.cantidad) for (progress, component) in zip(component_progress, fabrication)]
-        all_component_progress.extend(progress_with_quantity)
+        all_component_progress.extend(
+            (progress, component.cantidad)
+            for progress, component in zip(component_progress, fabrication)
+        )
         for component in fabrication:
-            for (key, _, field, _, _) in TRACKING_PROCESSES:
-                ratio = _clamped_ratio(getattr(component, field), component.cantidad)
-                if (ratio is not None):
-                    process_ratios[key].append(((ratio * 100.0), component.cantidad))
             personnel_rows = normalized_personnel.get(component.id)
             if (not personnel_rows):
                 personnel_rows = [(process_key, operator_name, component.fecha_inicio_real, (component.fecha_termino_real or component.fecha_realizacion)) for (process_key, operator_name) in _operator_assignments(component.operario)]
@@ -922,19 +947,24 @@ def _build_tracking_summary(ot_id):
                 entry['lots'].add(packing_list.nombre)
                 element_detail = entry['elements'].setdefault(component.id, {'id': component.id, 'code': (component.marca or f'Elemento {component.id}'), 'brand': (component.marca or ''), 'description': (component.descripcion or 'Sin descripción registrada'), 'lot': packing_list.nombre, 'start_date': (process_start.isoformat() if process_start else None), 'end_date': (process_end.isoformat() if process_end else None), 'process_keys': set()})
                 element_detail['process_keys'].add(process_key)
-        lot_progress = (round(quantity_weighted_average(progress_with_quantity), 1) if component_progress else 0.0)
+        lot_summary = production_progress_summary_from_components(
+            work_order, fabrication,
+        )
+        lot_progress = round(lot_summary['progress'], 1)
         completed_count = sum(((progress >= 99.95) for progress in component_progress))
         in_progress_count = sum(((0 < progress < 99.95) for progress in component_progress))
         pending_count = sum(((progress <= 0) for progress in component_progress))
         if (not component_progress):
             lot_status = 'Sin datos'
+        elif lot_summary['total_weight_kg'] <= 0:
+            lot_status = 'Sin peso'
         elif (completed_count == len(component_progress)):
             lot_status = 'Completado'
         elif (lot_progress > 0):
             lot_status = 'En proceso'
         else:
             lot_status = 'Pendiente'
-        lots.append({'id': packing_list.id, 'name': packing_list.nombre, 'progress': lot_progress, 'status': lot_status, 'component_count': len(fabrication), 'unit_count': sum((max((component.cantidad or 0), 0) for component in fabrication)), 'completed_count': completed_count, 'in_progress_count': in_progress_count, 'pending_count': pending_count, 'processes': _tracking_process_breakdown(fabrication, active_processes, weights)})
+        lots.append({'id': packing_list.id, 'name': packing_list.nombre, 'progress': lot_progress, 'status': lot_status, 'component_count': len(fabrication), 'unit_count': sum((max((component.cantidad or 0), 0) for component in fabrication)), 'total_weight_kg': round(lot_summary['total_weight_kg'], 2), 'advanced_weight_kg': round(lot_summary['advanced_weight_kg'], 2), 'unweighted_components': lot_summary['unweighted_components'], 'completed_count': completed_count, 'in_progress_count': in_progress_count, 'pending_count': pending_count, 'processes': _tracking_process_breakdown(fabrication, active_processes, weights)})
     process_names = {key: name for (key, name, _, _, _) in TRACKING_PROCESSES}
     personnel_list = []
     component_codes = {
@@ -971,22 +1001,14 @@ def _build_tracking_summary(ot_id):
             'recorded_units_attributable': bool(activity and activity['attributed_sessions']),
             'execution_data_available': execution_available})
     personnel_list.sort(key=(lambda entry: entry['name'].casefold()))
-    processes = []
-    for (key, name, _, _, accent_class) in TRACKING_PROCESSES:
-        ratios = process_ratios[key]
-        is_active = bool(active_processes.get(key, False))
-        progress = (round(quantity_weighted_average(ratios), 1) if (ratios and is_active) else 0.0)
-        if (not is_active):
-            status = 'No aplica'
-        elif (not ratios):
-            status = 'Sin datos'
-        elif (progress >= 99.95):
-            status = 'Completado'
-        elif (progress > 0):
-            status = 'En proceso'
-        else:
-            status = 'Pendiente'
-        processes.append({'key': key, 'name': name, 'progress': progress, 'status': status, 'accent_class': accent_class, 'active': is_active, 'weight': weights.get(key, 0)})
+    all_fabrication = [
+        component for component in all_components
+        if str(component.categoria or 'FABRICACION').strip().upper()
+        == 'FABRICACION'
+    ]
+    processes = _tracking_process_breakdown(
+        all_fabrication, active_processes, weights,
+    )
     production_summary = production_progress_summary_from_components(work_order, all_components)
     overall_progress = round(production_summary['progress'], 1)
     component_progress_values = [progress for (progress, _) in all_component_progress]

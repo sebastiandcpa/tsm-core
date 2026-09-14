@@ -160,6 +160,7 @@ export interface ProductionOrderWorkspace {
     total_weight_kg: number
     advanced_weight_kg: number
     unweighted_components: number
+    integrity_issues: number
     packing_lists: number
     fabrication_items: number
     supply_items: number
@@ -195,6 +196,15 @@ export interface ProductionOrderWorkspace {
   route_configuration: ProductionRouteConfiguration
   process_columns: Array<{ code: string; name: string }>
   components: ProductionOrderComponent[]
+  progress_issues: Array<{
+    component_id: number
+    component_code: string
+    packing_list_id: number
+    packing_list_name: string | null
+    missing_weight: boolean
+    missing_route: boolean
+    missing_processes: string[]
+  }>
   legacy_routes: {
     workspace: string
     tracking: string

@@ -1,7 +1,12 @@
 import pytest
 
 from db_config import db
-from models.produccion import AvanceElementoProcesoV5, EventoProduccion, SesionPersonalProceso
+from models.produccion import (
+    AvanceElementoProcesoV5,
+    EventoProduccion,
+    ProcesoProduccionV5,
+    SesionPersonalProceso,
+)
 from services.production_execution_service import ProductionExecutionError, ProductionExecutionService as Execution
 from test_production_retrospective_execution import _retrospective_fixture
 
@@ -47,6 +52,44 @@ def test_cross_component_session_cannot_record_or_complete(app, ids):
                 method(*args, session_id=session_id)
             db.session.rollback()
         assert db.session.get(SesionPersonalProceso, session_id).estado == 'ABIERTA'
+
+
+def test_physical_progress_is_monotone_across_consecutive_processes(app, ids):
+    first_id, _ = _retrospective_fixture(app, ids)
+    with app.app_context():
+        first = db.session.get(AvanceElementoProcesoV5, first_id)
+        process = ProcesoProduccionV5(
+            codigo='next-step',
+            nombre='Proceso posterior',
+            orden=91,
+            peso_default=50,
+            controla_cantidad=True,
+            activo=True,
+            cuenta_avance_fisico=True,
+        )
+        db.session.add(process)
+        db.session.flush()
+        later = AvanceElementoProcesoV5(
+            componente_id=first.componente_id,
+            proceso_id=process.id,
+            orden=process.orden,
+            aplica=True,
+            cantidad_completada=0,
+            estado='LISTO',
+        )
+        db.session.add(later)
+        db.session.flush()
+        later_id = later.id
+        db.session.commit()
+
+        with pytest.raises(ProductionExecutionError, match='proceso anterior'):
+            Execution.record_progress(later_id, 1, 'later-too-far', 'Supervisor')
+        db.session.rollback()
+
+        Execution.record_progress(first_id, 2, 'first-two', 'Supervisor')
+        Execution.record_progress(later_id, 1, 'later-one', 'Supervisor')
+        with pytest.raises(ProductionExecutionError, match='proceso posterior'):
+            Execution.adjust_progress(first_id, 0, 'Conteo corregido', 'first-zero', 'Supervisor')
 
 
 @pytest.mark.parametrize('quantity', ['NaN', 'Infinity', '-Infinity', True, '1.5'])

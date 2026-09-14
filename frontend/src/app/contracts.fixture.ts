@@ -87,6 +87,7 @@ export const PRODUCTION_ORDER_WORKSPACE: ProductionOrderWorkspace = {
     total_weight_kg: 0,
     advanced_weight_kg: 0,
     unweighted_components: 0,
+    integrity_issues: 0,
     packing_lists: 0,
     fabrication_items: 0,
     supply_items: 0,
@@ -151,6 +152,7 @@ export const PRODUCTION_ORDER_WORKSPACE: ProductionOrderWorkspace = {
       dates: { start: null, end: null },
     }],
   }],
+  progress_issues: [],
   legacy_routes: { workspace: '/produccion/0', tracking: '/seguimiento/ot/OT-0000' },
   capabilities: { view: true, edit: false, execute: false, configure_route: false, view_tracking: false, view_reports: false },
 }

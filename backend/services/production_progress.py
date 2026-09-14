@@ -29,7 +29,9 @@ from collections.abc import Iterable
 from decimal import Decimal, InvalidOperation
 from typing import Any, TypedDict
 
-from services.production_metrics import component_progress, process_settings
+from services.production_metrics import (
+    PROCESS_DEFINITIONS, component_progress, process_settings,
+)
 
 
 class ProductionProgressSummary(TypedDict):
@@ -39,6 +41,14 @@ class ProductionProgressSummary(TypedDict):
     total_weight_kg: float
     advanced_weight_kg: float
     unweighted_components: int
+
+
+class ComponentProgressIntegrity(TypedDict):
+    mode: str
+    calculable: bool
+    missing_route: bool
+    expected_processes: list[str]
+    missing_processes: list[str]
 
 
 def _finite_float(value: Any) -> float | None:
@@ -323,6 +333,148 @@ def component_weight_kg(component: Any) -> float | None:
     return calculated if calculated > 0 else None
 
 
+def _normalized_progress_context(component: Any):
+    """Return rows and the authoritative physical route for one component."""
+    rows = [
+        row
+        for row in (getattr(component, 'avances_proceso', None) or ())
+        if bool(getattr(row, 'aplica', False))
+    ]
+    if not rows:
+        return rows, {}, {}, False
+
+    v5_route = _v5_route_process_weights(component)
+    manual_route = bool(v5_route is not None and v5_route[1])
+    route_weights = (
+        v5_route[0] if v5_route is not None
+        else _route_process_weights(component)
+    )
+    has_authoritative_route = bool(route_weights)
+    # Plain objects keep the calculation helper usable outside SQLAlchemy.
+    # For persisted legacy data without a frozen route, reconstruct the known
+    # canonical steps so absent rows remain pending. Extensible custom steps
+    # can only use the explicit rows, and are reported as missing a route.
+    if not route_weights and getattr(component, 'id', None) is None:
+        route_weights = {
+            _process_code(row.proceso): _process_weight(row.proceso)
+            for row in rows if getattr(row, 'proceso', None) is not None
+        }
+    elif not route_weights:
+        work_order = _component_work_order(component, None)
+        legacy_weights, active_processes = process_settings(work_order)
+        row_processes = {
+            _process_code(row.proceso): row.proceso
+            for row in rows
+            if getattr(row, 'proceso', None) is not None
+        }
+        canonical_codes = {item[0] for item in PROCESS_DEFINITIONS}
+        if any(code not in canonical_codes for code in row_processes):
+            # Extensible/custom processes have no legacy column from which a
+            # missing route could be reconstructed. Keep their explicit rows
+            # executable, while still reporting ``missing_route`` to callers.
+            route_weights = {
+                code: _process_weight(process)
+                for code, process in sorted(
+                    row_processes.items(),
+                    key=lambda item: getattr(item[1], 'orden', 0),
+                )
+            }
+        else:
+            route_weights = {
+                code: _finite_decimal(legacy_weights.get(code)) or Decimal('0')
+                for code, _name, _field, _weight, _accent in PROCESS_DEFINITIONS
+                if active_processes.get(code, False)
+            }
+    expected = {
+        code: weight for code, weight in route_weights.items()
+        if weight > Decimal('0')
+        and code != 'des'
+        and (code != 'lib' or manual_route)
+    }
+    by_code = {
+        _process_code(row.proceso): row
+        for row in rows
+        if getattr(row, 'proceso', None) is not None
+    }
+    return rows, expected, by_code, has_authoritative_route
+
+
+def component_progress_integrity(component: Any) -> ComponentProgressIntegrity:
+    """Describe whether normalized progress covers its physical route."""
+    rows, expected, by_code, has_route = _normalized_progress_context(component)
+    if not rows:
+        work_order = _component_work_order(component, None)
+        weights, active_processes = process_settings(work_order)
+        legacy_expected = [
+            code
+            for code, _name, _field, _weight, _accent in PROCESS_DEFINITIONS
+            if code not in {'lib', 'des'}
+            and active_processes.get(code, False)
+            and (_finite_decimal(weights.get(code)) or Decimal('0')) > 0
+        ]
+        fields = {
+            code: field
+            for code, _name, field, _weight, _accent in PROCESS_DEFINITIONS
+        }
+        return {
+            'mode': 'LEGACY', 'calculable': True, 'missing_route': False,
+            'expected_processes': legacy_expected,
+            'missing_processes': [
+                code for code in legacy_expected
+                if getattr(component, fields[code], None) is None
+            ],
+        }
+    missing_route = not has_route
+    missing = [code for code in expected if code not in by_code]
+    return {
+        'mode': 'NORMALIZED',
+        'calculable': bool(expected),
+        'missing_route': missing_route,
+        'expected_processes': list(expected),
+        'missing_processes': missing,
+    }
+
+
+def component_process_progress(
+    component: Any,
+    process_code: str,
+    work_order: Any | None = None,
+) -> float | None:
+    """Return one process percentage, preserving N/A versus missing data.
+
+    ``None`` means the process does not apply (or the persisted route is not
+    calculable). A missing quantity in an applicable step is 0%, never absent.
+    """
+    code = str(process_code or '').strip().casefold()
+    rows, expected, by_code, _has_route = _normalized_progress_context(component)
+    if rows:
+        if code not in expected:
+            return None
+        row = by_code.get(code)
+        return float(
+            _completed_ratio(
+                getattr(row, 'cantidad_completada', None) if row else None,
+                getattr(component, 'cantidad', None),
+            ) * Decimal('100')
+        )
+
+    legacy_work_order = _component_work_order(component, work_order)
+    _weights, active_processes = process_settings(legacy_work_order)
+    if not active_processes.get(code, False):
+        return None
+    field = next(
+        (field for key, _name, field, _weight, _accent in PROCESS_DEFINITIONS
+         if key == code),
+        None,
+    )
+    if field is None:
+        return None
+    value = getattr(component, field, None)
+    if value == -1:
+        return None
+    return float(_completed_ratio(value, getattr(component, 'cantidad', None)) * Decimal('100'))
+
+
 def component_production_progress(
     component: Any,
     work_order: Any | None = None,
@@ -341,44 +493,22 @@ def component_production_progress(
     work order's ``process_weights`` and ``active_processes``.
     """
 
-    applicable_rows = [
-        row
-        for row in (getattr(component, 'avances_proceso', None) or ())
-        if bool(getattr(row, 'aplica', False))
-    ]
+    applicable_rows, route_weights, rows_by_code, _has_route = (
+        _normalized_progress_context(component)
+    )
     if not applicable_rows:
         legacy_work_order = _component_work_order(component, work_order)
         weights, active_processes = process_settings(legacy_work_order)
         return component_progress(component, weights, active_processes)
 
-    v5_route = _v5_route_process_weights(component)
-    v5_route_weights = None if v5_route is None else v5_route[0]
-    # Liberación is a quality gate, not fabrication work, so it stays out of
-    # the denominator on legacy and seeded routes. It only participates when
-    # the OT owns a manual route whose operator gave it an explicit weight.
-    manual_route = bool(v5_route is not None and v5_route[1])
-    route_weights = (
-        v5_route_weights
-        if v5_route_weights is not None
-        else _route_process_weights(component)
-    )
+    if not route_weights:
+        return 0.0
     weighted_progress = Decimal('0')
-    available_weight = Decimal('0')
-    for row in applicable_rows:
-        process = getattr(row, 'proceso', None)
-        code = _process_code(process)
-        if not code:
-            continue
-        if v5_route_weights is not None and code not in v5_route_weights:
-            continue
-        if code == 'des' or (code == 'lib' and not manual_route):
-            continue
-        weight = route_weights.get(code, _process_weight(process))
-        if weight <= Decimal('0'):
-            continue
-        available_weight += weight
+    available_weight = sum(route_weights.values(), Decimal('0'))
+    for code, weight in route_weights.items():
+        row = rows_by_code.get(code)
         weighted_progress += weight * _completed_ratio(
-            getattr(row, 'cantidad_completada', None),
+            getattr(row, 'cantidad_completada', None) if row else None,
             getattr(component, 'cantidad', None),
         )
 

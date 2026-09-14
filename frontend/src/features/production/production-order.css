@@ -7,6 +7,20 @@
 .production-panel > header { display: flex; min-height: 34px; align-items: center; justify-content: space-between; gap: 8px; padding: 0 11px; border-bottom: 1px solid var(--tsm-bg-hover); background: var(--tsm-surface-header); }
 .production-panel > header p { margin: 0; color: var(--tsm-fg-subtle); font-size: var(--tsm-label-size); font-weight: var(--tsm-label-weight); letter-spacing: var(--tsm-label-tracking); text-transform: uppercase; }
 .production-panel > header small { min-width: 0; overflow: hidden; color: var(--tsm-fg-subtle); font-size: 10.5px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.production-integrity { border-bottom: 1px solid var(--tsm-warning-border); background: var(--tsm-warning-bg); color: var(--tsm-warning-fg); }
+.production-integrity > summary { display: flex; min-height: 46px; align-items: center; gap: 9px; padding: 8px 12px; cursor: pointer; list-style: none; }
+.production-integrity > summary::-webkit-details-marker { display: none; }
+.production-integrity > summary > svg { width: 17px; height: 17px; flex: 0 0 auto; }
+.production-integrity > summary span { min-width: 0; }
+.production-integrity > summary strong,.production-integrity > summary small { display: block; }
+.production-integrity > summary strong { font-size: 11px; }
+.production-integrity > summary small { margin-top: 2px; color: var(--tsm-fg-subtle); font-size: 10px; font-weight: 600; }
+.production-integrity > ul { display: grid; max-height: 170px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 6px; margin: 0; padding: 0 12px 10px 38px; overflow-y: auto; list-style: none; }
+.production-integrity li { min-width: 0; padding: 7px 9px; border: 1px solid var(--tsm-warning-border); border-radius: 6px; background: var(--tsm-surface); }
+.production-integrity li strong,.production-integrity li span,.production-integrity li small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.production-integrity li strong { color: var(--tsm-fg-default); font-size: 11px; }
+.production-integrity li span { margin-top: 2px; color: var(--tsm-fg-subtle); font-size: 10px; }
+.production-integrity li small { margin-top: 3px; font-size: 10px; font-weight: 700; }
 /* Cinta compacta de ruta de fabricación (36px) sobre la matriz */
 .production-route-ribbon {
   display: flex;

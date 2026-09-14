@@ -24,6 +24,7 @@ from models.produccion import (
 from services.manual_ot_route_service import ManualOTRouteService
 from services.production_metrics import PROCESS_DEFINITIONS, process_settings
 from services.production_progress import (
+    component_progress_integrity,
     component_production_progress,
     component_weight_kg,
     production_progress_summary,
@@ -75,28 +76,98 @@ def _component_processes(
         key=lambda row: row.orden,
     )
     if normalized:
-        return [
-            {
+        normalized_by_process = {row.proceso_id: row for row in normalized}
+        expected_steps = list(configured.values())
+        if not expected_steps and component.ruta:
+            expected_steps = [
+                {
+                    'process_id': step.proceso_id,
+                    'code': str(step.proceso.codigo).lower(),
+                    'name': step.proceso.nombre,
+                    'order': step.orden,
+                    'weight': _number(step.peso),
+                }
+                for step in component.ruta.procesos
+                if bool(getattr(step.proceso, 'cuenta_avance_fisico', True))
+            ]
+        if not expected_steps:
+            integrity = component_progress_integrity(component)
+            normalized_by_code = {
+                str(row.proceso.codigo).lower(): row for row in normalized
+            }
+            configured_weights, _active = process_settings(work_order)
+            canonical_order = {
+                code: index
+                for index, (code, *_rest) in enumerate(PROCESS_DEFINITIONS)
+            }
+            expected_steps = [
+                {
+                    'process_id': (
+                        normalized_by_code[code].proceso_id
+                        if code in normalized_by_code else None
+                    ),
+                    'code': code,
+                    'name': (
+                        normalized_by_code[code].proceso.nombre
+                        if code in normalized_by_code
+                        else PROCESS_BY_CODE.get(code, {}).get('name', code.upper())
+                    ),
+                    'order': (
+                        normalized_by_code[code].orden
+                        if code in normalized_by_code
+                        else canonical_order.get(code, 999)
+                    ),
+                    'weight': configured_weights.get(code),
+                }
+                for code in integrity['expected_processes']
+            ]
+
+        processes = []
+        expected_process_ids = set()
+        for step in sorted(expected_steps, key=lambda item: item['order']):
+            process_id = step['process_id']
+            expected_process_ids.add(process_id)
+            row = normalized_by_process.get(process_id)
+            completed = row.cantidad_completada if row is not None else None
+            processes.append({
+                'progress_id': row.id if row is not None else None,
+                'process_id': process_id,
+                'code': step['code'],
+                'name': step['name'],
+                'order': step['order'],
+                'weight': step.get('weight'),
+                'state': (
+                    metadata.get(row.id, {}).get('state', 'PENDIENTE')
+                    if row is not None else 'PENDIENTE'
+                ),
+                'completed_quantity': completed,
+                # The step applies by virtue of the route. No row/value means
+                # pending work (0%), not N/A and not a missing denominator.
+                'progress': _percent(completed, component.cantidad) or 0.0,
+                'dates': {
+                    'start': _date(row.fecha_inicio) if row is not None else None,
+                    'end': _date(row.fecha_fin) if row is not None else None,
+                },
+            })
+        for row in normalized:
+            if row.proceso_id in expected_process_ids:
+                continue
+            processes.append({
                 'progress_id': row.id,
                 'process_id': row.proceso_id,
                 'code': str(row.proceso.codigo).lower(),
                 'name': row.proceso.nombre,
                 'order': row.orden,
-                'weight': (
-                    configured[row.proceso_id]['weight']
-                    if row.proceso_id in configured
-                    else legacy_weights.get(row.proceso_id)
-                ),
+                'weight': legacy_weights.get(row.proceso_id),
                 'state': metadata.get(row.id, {}).get('state', 'PENDIENTE'),
                 'completed_quantity': row.cantidad_completada,
-                'progress': _percent(row.cantidad_completada, component.cantidad),
+                'progress': _percent(row.cantidad_completada, component.cantidad) or 0.0,
                 'dates': {
                     'start': _date(row.fecha_inicio),
                     'end': _date(row.fecha_fin),
                 },
-            }
-            for row in normalized
-        ]
+            })
+        return sorted(processes, key=lambda item: item['order'])
 
     route_steps = component.ruta.procesos if component.ruta else ()
     if route_steps:
@@ -122,6 +193,7 @@ def _component_processes(
     for code, name, order, weight, process_id in process_codes:
         field = PROCESS_BY_CODE.get(code, {}).get('field')
         completed = getattr(component, field, None) if field else None
+        explicit_na = completed == -1
         processes.append({
             'progress_id': None,
             'process_id': process_id,
@@ -129,9 +201,12 @@ def _component_processes(
             'name': name,
             'order': order,
             'weight': weight,
-            'state': 'PENDIENTE',
-            'completed_quantity': completed,
-            'progress': _percent(completed, component.cantidad),
+            'state': 'OMITIDO' if explicit_na else 'PENDIENTE',
+            'completed_quantity': None if explicit_na else completed,
+            'progress': (
+                None if explicit_na
+                else (_percent(completed, component.cantidad) or 0.0)
+            ),
             'dates': {'start': None, 'end': None},
         })
     return processes
@@ -346,6 +421,30 @@ def get_production_order_workspace(order_id: int, packing_list_id: int | None = 
     all_components = [
         component for packing_list in packing_lists for component in packing_list.componentes
     ]
+    all_fabrication = [
+        component for component in all_components
+        if str(component.categoria or 'FABRICACION').strip().upper() == 'FABRICACION'
+    ]
+    packing_list_by_id = {item.id: item for item in packing_lists}
+    progress_issues = []
+    for component in all_fabrication:
+        integrity = component_progress_integrity(component)
+        missing_weight = component_weight_kg(component) is None
+        missing_processes = integrity['missing_processes']
+        if not (missing_weight or integrity['missing_route'] or missing_processes):
+            continue
+        component_packing_list = packing_list_by_id.get(component.pl_id)
+        progress_issues.append({
+            'component_id': component.id,
+            'component_code': component.marca,
+            'packing_list_id': component.pl_id,
+            'packing_list_name': (
+                component_packing_list.nombre if component_packing_list else None
+            ),
+            'missing_weight': missing_weight,
+            'missing_route': integrity['missing_route'],
+            'missing_processes': missing_processes,
+        })
     # The active owned version is loaded once and reused for every selected
     # row; no per-component route lookup is introduced.
     schema = get_schema_capabilities()
@@ -441,6 +540,7 @@ def get_production_order_workspace(order_id: int, packing_list_id: int | None = 
             'total_weight_kg': round(overall['total_weight_kg'], 2),
             'advanced_weight_kg': round(overall['advanced_weight_kg'], 2),
             'unweighted_components': overall['unweighted_components'],
+            'integrity_issues': len(progress_issues),
             'packing_lists': len(packing_lists),
             'fabrication_items': sum(
                 1 for item in all_components
@@ -477,6 +577,10 @@ def get_production_order_workspace(order_id: int, packing_list_id: int | None = 
         'route_configuration': route_configuration,
         'process_columns': _process_columns(rows),
         'components': rows,
+        # This list intentionally covers every active Packing List, not only
+        # the selected one. Otherwise a clean-looking lot could hide elements
+        # excluded from the OT denominator elsewhere in the same order.
+        'progress_issues': progress_issues,
         'legacy_routes': {
             'workspace': f'/produccion/{work_order.item}',
             'tracking': f'/seguimiento/ot/{work_order.ot}',

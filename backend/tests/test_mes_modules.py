@@ -5,6 +5,7 @@ from db_config import db
 from models.catalogo_ot import CatalogoOT
 from models.produccion import ComponenteOT, MovimientoAlmacen, PackingList
 from models.usuario import RolSistema, Usuario
+from read_models.production_order_read_model import get_production_order_workspace
 from utils.production_schema import ensure_production_storage_schema
 
 
@@ -44,6 +45,42 @@ def test_production_progress_endpoint_exposes_canonical_summary(client, login, i
             'unweighted_components': 1,
         },
     }
+
+
+def test_production_workspace_locates_progress_issues_across_all_packing_lists(
+    app, ids,
+):
+    with app.app_context():
+        secondary = PackingList(
+            ot_id=ids['ot'], nombre='PL SECUNDARIA', orden=2,
+        )
+        db.session.add(secondary)
+        db.session.flush()
+        db.session.add(ComponenteOT(
+            pl_id=secondary.id,
+            marca='SIN-PESO-02',
+            cantidad=2,
+            descripcion='Elemento incompleto fuera del lote seleccionado',
+            longitud='1000',
+            tipo='fabricacion',
+            estado_suministro='No requerido',
+        ))
+        db.session.commit()
+
+        workspace = get_production_order_workspace(
+            ids['ot'], ids['packing_list']
+        )
+
+        issue = next(
+            item for item in workspace['progress_issues']
+            if item['component_code'] == 'SIN-PESO-02'
+        )
+        assert issue['packing_list_name'] == 'PL SECUNDARIA'
+        assert issue['missing_weight'] is True
+        assert issue['missing_processes']
+        assert workspace['summary']['integrity_issues'] == len(
+            workspace['progress_issues']
+        )
 
 
 def test_dashboard_normalizes_finished_state_and_excludes_it(

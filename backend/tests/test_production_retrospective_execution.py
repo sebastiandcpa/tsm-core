@@ -23,8 +23,21 @@ from services.production_execution_service import (
 def _retrospective_fixture(app, ids, *, quantity=4):
     with app.app_context():
         component = db.session.get(ComponenteOT, ids['component'])
-        component.cantidad = quantity
         process_number = ProcesoProduccionV5.query.count() + 1
+        if component.avances_proceso:
+            component = ComponenteOT(
+                pl_id=component.pl_id,
+                marca=f'TEST-{process_number:03d}',
+                cantidad=quantity,
+                descripcion='Componente aislado para ejecución retrospectiva',
+                longitud='1000',
+                tipo='fabricacion',
+                estado_suministro='No requerido',
+            )
+            db.session.add(component)
+            db.session.flush()
+        else:
+            component.cantidad = quantity
         process = ProcesoProduccionV5(
             codigo=f'retro{process_number}',
             nombre='Proceso retrospectivo',
@@ -264,18 +277,19 @@ def test_retrospective_endpoint_returns_normalized_team_without_sessions(
     with app.app_context():
         component = db.session.get(ComponenteOT, ids['component'])
         version = db.session.get(PackingList, component.pl_id).version
+    request_payload = {
+        'expected_version': version,
+        'completed_quantity': 4,
+        'real_start': '2026-08-05',
+        'real_end': '2026-08-07',
+        'responsible_personnel_id': people[0],
+        'support_personnel_ids': people[1:3],
+        'observation': 'Parte diario consolidado',
+        'idempotency_key': 'retro:endpoint:one',
+    }
     response = client.put(
         f'/api/produccion/avances/{progress_id}/ejecucion-retrospectiva',
-        json={
-            'expected_version': version,
-            'completed_quantity': 4,
-            'real_start': '2026-08-05',
-            'real_end': '2026-08-07',
-            'responsible_personnel_id': people[0],
-            'support_personnel_ids': people[1:3],
-            'observation': 'Parte diario consolidado',
-            'idempotency_key': 'retro:endpoint:one',
-        },
+        json=request_payload,
     )
     assert response.status_code == 200
     payload = response.get_json()
@@ -288,6 +302,15 @@ def test_retrospective_endpoint_returns_normalized_team_without_sessions(
     assert process['completed_quantity'] == 4
     assert process['responsible']['personnel_id'] == people[0]
     assert len(process['support']) == 2
+    first_version = payload['version']
+
+    replay = client.put(
+        f'/api/produccion/avances/{progress_id}/ejecucion-retrospectiva',
+        json=request_payload,
+    )
+    assert replay.status_code == 200
+    assert replay.get_json()['event_id'] == payload['event_id']
+    assert replay.get_json()['version'] == first_version
     with app.app_context():
         assert SesionPersonalProceso.query.count() == 0
         assert EventoProduccion.query.filter_by(

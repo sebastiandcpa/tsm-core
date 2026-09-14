@@ -74,9 +74,13 @@ def component_progress(component, weights, active_processes):
         weight = max(float(weights.get(key, 0.0)), 0.0)
         if weight <= 0:
             continue
-        ratio = clamped_ratio(getattr(component, field), component.cantidad)
-        if ratio is None:
+        value = getattr(component, field)
+        # ``-1`` is the legacy, explicit N/A marker. ``None`` is different:
+        # the process applies but nobody has recorded it, so it remains in the
+        # denominator as pending work instead of inflating the component.
+        if value == -1:
             continue
+        ratio = clamped_ratio(value, component.cantidad) or 0.0
         weighted_progress += ratio * weight
         available_weight += weight
     return (weighted_progress / available_weight * 100.0) if available_weight else 0.0

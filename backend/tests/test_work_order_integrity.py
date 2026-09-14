@@ -1,3 +1,5 @@
+import pytest
+
 from db_config import db
 from controllers.gestion_ot_controller import _build_tracking_summary
 from models.catalogo_ot import CatalogoOT
@@ -108,10 +110,14 @@ def test_tracking_overall_progress_uses_canonical_weighted_kg_contract(app, ids)
 
         tracking = _build_tracking_summary(ids['ot'])
         hab = next(process for process in tracking['processes'] if process['key'] == 'hab')
-        assert hab['progress'] == 10.0
-        assert tracking['overall_progress'] == 90.0
+        assert hab['progress'] == 90.0
+        # HAB is only 12/82 of the active physical route. The missing ARM,
+        # SOL, LIM and GAL values remain pending instead of disappearing from
+        # the denominator, and the resulting component progress is then kg
+        # weighted across the OT.
+        assert tracking['overall_progress'] == 13.2
         assert tracking['total_weight_kg'] == 100.0
-        assert tracking['advanced_weight_kg'] == 90.0
+        assert tracking['advanced_weight_kg'] == pytest.approx(13.1707, abs=0.001)
         assert tracking['unit_count'] == 100
 
 
@@ -120,6 +126,7 @@ def test_tracking_lot_exposes_exact_progress_by_process(app, ids):
         component = db.session.get(ComponenteOT, ids['component'])
         component.hab_real = 5
         component.arm_real = 10
+        component.peso_total_kg = 100
         db.session.commit()
 
         tracking = _build_tracking_summary(ids['ot'])
@@ -144,6 +151,9 @@ def test_tracking_lot_exposes_exact_progress_by_process(app, ids):
             'in_progress_count': 1,
             'pending_count': 0,
             'applicable_count': 1,
+            'total_weight_kg': 100.0,
+            'advanced_weight_kg': 50.0,
+            'unweighted_components': 0,
         }
         assert processes['arm']['progress'] == 100.0
         assert processes['arm']['status'] == 'Completado'

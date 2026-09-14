@@ -199,7 +199,7 @@ def test_v2_import_rejects_another_ot_and_syncs_legacy_progress(
         assert RutaProduccion.query.count() == 2
 
 
-def test_process_sequence_auto_adjusts_only_registered_previous_steps(
+def test_process_sequence_rejects_later_quantity_above_previous_step(
         app,
         client,
         login,
@@ -218,15 +218,17 @@ def test_process_sequence_auto_adjusts_only_registered_previous_steps(
             'valor': value,
             'expected_version': version,
         })
-        assert response.status_code == 200, response.get_json()
+        if field_name == 'sol_real':
+            assert response.status_code == 400, response.get_json()
+        else:
+            assert response.status_code == 200, response.get_json()
 
-    assert response.get_json()['adjusted_fields'] == {'arm_real': 8}
     with app.app_context():
         component = db.session.get(ComponenteOT, ids['component'])
-        assert (component.hab_real, component.arm_real, component.sol_real) == (10, 8, 8)
+        assert (component.hab_real, component.arm_real, component.sol_real) == (10, 4, None)
 
 
-def test_process_sequence_allows_skipping_an_unregistered_step(
+def test_process_sequence_treats_an_unregistered_previous_step_as_pending(
         app,
         client,
         login,
@@ -246,11 +248,40 @@ def test_process_sequence_allows_skipping_an_unregistered_step(
         'valor': 8,
         'expected_version': 2,
     })
-    assert sold.status_code == 200, sold.get_json()
-    assert sold.get_json()['adjusted_fields'] == {}
+    assert sold.status_code == 400, sold.get_json()
+    assert 'Armado' in sold.get_json()['error']
     with app.app_context():
         component = db.session.get(ComponenteOT, ids['component'])
         assert component.arm_real is None
+
+
+def test_process_sequence_rejects_clearing_a_step_with_later_progress(
+    app, client, login, ids,
+):
+    login('editor')
+    for field_name, value, version in (
+        ('hab_real', 8, 1),
+        ('arm_real', 5, 2),
+    ):
+        response = client.post('/api/produccion/actualizar_celda', json={
+            'id': ids['component'],
+            'campo': field_name,
+            'valor': value,
+            'expected_version': version,
+        })
+        assert response.status_code == 200, response.get_json()
+
+    cleared = client.post('/api/produccion/actualizar_celda', json={
+        'id': ids['component'],
+        'campo': 'hab_real',
+        'valor': None,
+        'expected_version': 3,
+    })
+    assert cleared.status_code == 400
+    assert 'Armado' in cleared.get_json()['error']
+    with app.app_context():
+        component = db.session.get(ComponenteOT, ids['component'])
+        assert (component.hab_real, component.arm_real) == (8, 5)
 
 
 def test_component_real_period_is_validated_and_serialized(

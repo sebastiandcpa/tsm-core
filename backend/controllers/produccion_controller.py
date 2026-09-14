@@ -1637,8 +1637,8 @@ def _component_process_sequence(component):
 
 
 def _apply_process_sequence_rules(component, field_name, value, user_id, work_date=None):
-    """Valida el flujo y eleva pasos previos que ya tenían avance."""
-    if field_name == 'des_real' or value is None or int(value) <= 0:
+    """Keep quantities monotone without silently rewriting earlier steps."""
+    if field_name in {'lib_real', 'des_real'}:
         return {}
     process_code = next(
         (code for code, field in LEGACY_PROCESS_FIELDS.items() if field == field_name),
@@ -1649,34 +1649,26 @@ def _apply_process_sequence_rules(component, field_name, value, user_id, work_da
         return {}
 
     position = sequence.index(process_code)
+    target = max(int(value or 0), 0)
     for later_code in sequence[position + 1:]:
         later_field = LEGACY_PROCESS_FIELDS[later_code]
         later_value = getattr(component, later_field)
-        if later_value is not None and int(later_value) > int(value):
+        if later_value is not None and int(later_value) > target:
             raise ValidationError(
-                f'{PROCESS_NAMES[process_code]} no puede quedar en {value}: '
+                f'{PROCESS_NAMES[process_code]} no puede quedar en {target}: '
                 f'{PROCESS_NAMES[later_code]} ya registra {later_value}.'
             )
 
-    adjusted = {}
     for previous_code in sequence[:position]:
         previous_field = LEGACY_PROCESS_FIELDS[previous_code]
         previous_value = getattr(component, previous_field)
-        # Un proceso vacío/0 puede omitirse. Solo un avance positivo ya
-        # informado participa en la regla de continuidad.
-        if previous_value is None or int(previous_value) <= 0:
-            continue
-        if int(previous_value) < int(value):
-            setattr(component, previous_field, int(value))
-            _sync_normalized_process_progress(
-                component,
-                previous_field,
-                int(value),
-                user_id,
-                work_date,
+        completed = max(int(previous_value or 0), 0)
+        if completed < target:
+            raise ValidationError(
+                f'{PROCESS_NAMES[previous_code]} registra {completed}: '
+                f'no se puede avanzar {PROCESS_NAMES[process_code]} a {target}.'
             )
-            adjusted[previous_field] = int(value)
-    return adjusted
+    return {}
 
 
 @produccion_bp.post('/api/produccion/importar')
@@ -2240,14 +2232,6 @@ def guardar_ejecucion_retrospectiva(progress_id):
                 'success': False,
                 'error': 'La Packing List no está disponible.',
             }), 409
-        if int(packing_list.version or 1) != expected_version:
-            db.session.rollback()
-            return jsonify({
-                'success': False,
-                'error': 'Otra persona modificó esta Packing List. Recarga la ejecución.',
-                'current_version': packing_list.version,
-            }), 409
-
         real_start = _coerce_optional_date(
             data.get('real_start'), 'real_start'
         )
@@ -2278,13 +2262,30 @@ def guardar_ejecucion_retrospectiva(progress_id):
             160,
             required=True,
         )
+        completed_quantity = _coerce_int(
+            data.get('completed_quantity'),
+            'completed_quantity',
+            minimum=0,
+        )
+        # A response can be lost after commit. Resolve that exact retry before
+        # rejecting its now-stale Packing List version; the service decorator
+        # still verifies actor, target and payload fingerprint.
+        retry_event = ProductionExecutionService._existing_event(
+            idempotency_key
+        )
+        if (
+            int(packing_list.version or 1) != expected_version
+            and retry_event is None
+        ):
+            db.session.rollback()
+            return jsonify({
+                'success': False,
+                'error': 'Otra persona modificó esta Packing List. Recarga la ejecución.',
+                'current_version': packing_list.version,
+            }), 409
         event = ProductionExecutionService.capture_retrospective_execution(
             progress_id,
-            _coerce_int(
-                data.get('completed_quantity'),
-                'completed_quantity',
-                minimum=0,
-            ),
+            completed_quantity,
             real_start,
             real_end,
             responsible_id,
@@ -2294,7 +2295,8 @@ def guardar_ejecucion_retrospectiva(progress_id):
             user_id=current_user.id,
             observation=observation,
         )
-        packing_list.incrementar_version()
+        if retry_event is None:
+            packing_list.incrementar_version()
         db.session.commit()
         _invalidate_operational_dashboard_cache()
         execution = _serialize_component_execution(component.id)

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { getProductionOrder } from '../api'
 import { ApiErrorState, SkeletonTable } from '../../../shared/ui/PageState'
+import { Icon } from '../../../shared/ui/Icon'
 import { LotKpiStrip } from './LotKpiStrip'
 import { OperationalMatrix, type ProductionExecutionTarget } from './OperationalMatrix'
 import { PackingListRail } from './PackingListRail'
@@ -50,16 +51,22 @@ export function ProductionPanel({ orderId, onChanged }: ProductionPanelProps) {
     return () => controller.abort()
   }, [orderId, packingListId, reloadKey])
 
-  // Derived, not fetched: the workspace only exposes per-component process
-  // cells, so the route panel's per-process progress is a mean of real cell
-  // values (no cells recorded for a process yet => 0%, not fabricated).
+  // The process strip uses the same physical contract as the OT: each cell is
+  // weighted by the component kg. A hundred light pieces must not hide one
+  // heavy element still pending.
   const processSummaries = useMemo<ProductionProcessSummary[]>(() => {
     if (!workspace || workspace.process_columns.length === 0) return []
     return workspace.process_columns.map((process) => {
-      const values = workspace.components
-        .map((component) => component.processes.find((cell) => cell.code === process.code)?.progress)
-        .filter((value): value is number => value !== null && value !== undefined)
-      const progress = values.length > 0 ? values.reduce((sum, value) => sum + value, 0) / values.length : 0
+      let weighted = 0
+      let totalWeight = 0
+      for (const component of workspace.components) {
+        const value = component.processes.find((cell) => cell.code === process.code)?.progress
+        const weight = component.total_weight_kg
+        if (value === null || value === undefined || weight === null || weight <= 0) continue
+        weighted += value * weight
+        totalWeight += weight
+      }
+      const progress = totalWeight > 0 ? weighted / totalWeight : 0
       return { code: process.code, name: process.name, progress }
     })
   }, [workspace])
@@ -73,6 +80,35 @@ export function ProductionPanel({ orderId, onChanged }: ProductionPanelProps) {
 
   return (
     <section className="production-panel" aria-label="Ejecución de producción de la orden">
+      {workspace.progress_issues.length > 0 && (
+        <details className="production-integrity" open>
+          <summary>
+            <Icon name="warning" />
+            <span>
+              <strong>{workspace.progress_issues.length} elementos requieren revisión</strong>
+              <small>El avance no inventa pesos ni descarta procesos pendientes.</small>
+            </span>
+          </summary>
+          <ul>
+            {workspace.progress_issues.map((issue) => {
+              const reasons = [
+                issue.missing_weight ? 'sin peso válido' : null,
+                issue.missing_route ? 'sin ruta publicada' : null,
+                issue.missing_processes.length > 0
+                  ? `procesos sin registro: ${issue.missing_processes.map((code) => code.toUpperCase()).join(', ')}`
+                  : null,
+              ].filter(Boolean)
+              return (
+                <li key={issue.component_id}>
+                  <strong>{issue.component_code}</strong>
+                  <span>{issue.packing_list_name ?? `Packing List ${issue.packing_list_id}`}</span>
+                  <small>{reasons.join(' · ')}</small>
+                </li>
+              )
+            })}
+          </ul>
+        </details>
+      )}
       <div className="production-workspace">
         <aside className="production-sidebar">
           <PackingListRail

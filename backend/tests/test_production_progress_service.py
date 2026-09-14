@@ -4,6 +4,7 @@ import pytest
 
 from services.production_metrics import PROCESS_DEFINITIONS
 from services.production_progress import (
+    component_progress_integrity,
     component_production_progress,
     component_weight_kg,
     production_progress_summaries,
@@ -144,6 +145,46 @@ def test_legacy_fallback_runs_only_without_an_applicable_normalized_row():
 
     component.avances_proceso = [_row(habilitado, None)]
     assert component_production_progress(component, work_order) == 0.0
+
+
+def test_missing_legacy_value_remains_pending_but_explicit_na_is_excluded():
+    work_order = _work_order(
+        active_processes={
+            code: code in {'hab', 'arm'} for code, *_ in PROCESS_DEFINITIONS
+        },
+        process_weights={
+            code: {'hab': 20, 'arm': 80}.get(code, 0)
+            for code, *_ in PROCESS_DEFINITIONS
+        },
+    )
+    component = _component(hab_real=10, arm_real=None)
+
+    assert component_production_progress(component, work_order) == 20.0
+
+    component.arm_real = -1
+    assert component_production_progress(component, work_order) == 100.0
+
+
+def test_missing_normalized_route_step_stays_in_denominator_and_is_reported():
+    habilitado = _process('hab', 20)
+    armado = _process('arm', 80)
+    route = _object(procesos=[
+        _object(proceso=habilitado, peso=20),
+        _object(proceso=armado, peso=80),
+    ])
+    component = _component(
+        ruta=route,
+        avances_proceso=[_row(habilitado, 10)],
+    )
+
+    assert component_production_progress(component) == 20.0
+    assert component_progress_integrity(component) == {
+        'mode': 'NORMALIZED',
+        'calculable': True,
+        'missing_route': False,
+        'expected_processes': ['hab', 'arm'],
+        'missing_processes': ['arm'],
+    }
 
 
 @pytest.mark.parametrize(

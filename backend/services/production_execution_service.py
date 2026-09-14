@@ -23,6 +23,7 @@ from utils.schema_capabilities import get_schema_capabilities
 from models.catalogo_ot import CatalogoOT
 from models.usuario import Usuario
 from services.production_lifecycle import is_closed_state, lifecycle_state
+from services.production_progress import component_progress_integrity
 from models.produccion import (
     AsignacionPersonalProcesoV5,
     AvanceElementoProcesoV5,
@@ -256,6 +257,81 @@ class ProductionExecutionService:
             setattr(component, field, progress.cantidad_completada)
         progress.actualizado_por_id = user_id
         progress.fecha_actualizacion = _utc_now()
+
+    @staticmethod
+    def _enforce_precedence(progress, new_quantity):
+        """Keep every fabrication quantity monotone along the route.
+
+        Work may overlap, but a later process can never exceed an earlier one.
+        Missing applicable rows are zero, not an escape hatch. Quality release
+        and dispatch remain separate gates and do not participate here.
+        """
+        component = db.session.get(ComponenteOT, progress.componente_id)
+        if component is None:
+            raise ProductionExecutionError('El componente no existe.')
+        process = db.session.get(ProcesoProduccionV5, progress.proceso_id)
+        current_code = str(getattr(process, 'codigo', '') or '').casefold()
+        if current_code in {'lib', 'des'}:
+            return
+
+        rows = (
+            AvanceElementoProcesoV5.query
+            .filter_by(componente_id=component.id, aplica=True)
+            .order_by(AvanceElementoProcesoV5.orden, AvanceElementoProcesoV5.id)
+            .all()
+        )
+        by_code = {}
+        explicit_order = []
+        for row in rows:
+            row_process = db.session.get(ProcesoProduccionV5, row.proceso_id)
+            code = str(getattr(row_process, 'codigo', '') or '').casefold()
+            if not code:
+                continue
+            by_code[code] = row
+            if (
+                code not in {'lib', 'des'}
+                and bool(getattr(row_process, 'cuenta_avance_fisico', True))
+            ):
+                explicit_order.append(code)
+
+        integrity = component_progress_integrity(component)
+        expected = [
+            code for code in integrity['expected_processes']
+            if code not in {'lib', 'des'}
+        ]
+        if integrity['mode'] == 'NORMALIZED' and not integrity['calculable']:
+            # Older normalized records may point to a draft/version while the
+            # capability cache is unavailable. Their explicit ordered rows
+            # still provide a safe monotone sequence; the read model reports
+            # the missing route so it can be repaired without halting work.
+            expected = explicit_order
+        if current_code not in expected:
+            raise ProductionExecutionError(
+                'El proceso no pertenece a la ruta física vigente del elemento.'
+            )
+
+        target = _integer_amount(new_quantity)
+        position = expected.index(current_code)
+        for code in expected[:position]:
+            previous = by_code.get(code)
+            completed = _integer_amount(
+                previous.cantidad_completada or 0
+            ) if previous is not None else 0
+            if completed < target:
+                raise ProductionExecutionError(
+                    f'El proceso anterior {code.upper()} registra {completed}; '
+                    f'no puede avanzarse {current_code.upper()} a {target}.'
+                )
+        for code in expected[position + 1:]:
+            later = by_code.get(code)
+            completed = _integer_amount(
+                later.cantidad_completada or 0
+            ) if later is not None else 0
+            if completed > target:
+                raise ProductionExecutionError(
+                    f'El proceso posterior {code.upper()} ya registra {completed}; '
+                    f'{current_code.upper()} no puede reducirse a {target}.'
+                )
 
     @staticmethod
     def _has_sessions(progress_id, states):
@@ -527,6 +603,7 @@ class ProductionExecutionService:
             raise ProductionExecutionError(
                 'Para registrar término real debe completarse la cantidad requerida.'
             )
+        ProductionExecutionService._enforce_precedence(progress, quantity)
 
         historical_assignments = list(
             AsignacionPersonalProcesoV5.query.filter_by(
@@ -806,6 +883,7 @@ class ProductionExecutionService:
         after = before + delta
         if component is None or after > _integer_amount(component.cantidad):
             raise ProductionExecutionError('El avance supera la cantidad requerida.')
+        ProductionExecutionService._enforce_precedence(progress, after)
         progress.cantidad_completada = after
         progress.estado = 'EN_EJECUCION'
         _stamp_started(progress)
@@ -847,6 +925,7 @@ class ProductionExecutionService:
         after = _integer_amount(new_quantity)
         if after < 0 or component is None or after > _integer_amount(component.cantidad):
             raise ProductionExecutionError('Cantidad ajustada fuera de rango.')
+        ProductionExecutionService._enforce_precedence(progress, after)
         progress.cantidad_completada = after
         progress.estado = (
             'COMPLETADO' if after == _integer_amount(component.cantidad)
@@ -888,6 +967,9 @@ class ProductionExecutionService:
             progress.cantidad_completada or 0
         ) < _integer_amount(component.cantidad):
             raise ProductionExecutionError('No se completó la cantidad requerida.')
+        ProductionExecutionService._enforce_precedence(
+            progress, progress.cantidad_completada or 0,
+        )
         assignment_id, session = ProductionExecutionService._linked_session(
             progress, assignment_id, session_id, {'ABIERTA', 'PAUSADA'}
         )

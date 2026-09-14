@@ -81,6 +81,7 @@ function workspace(edit: boolean): ProductionOrderWorkspace {
       total_weight_kg: 343.5,
       advanced_weight_kg: 0,
       unweighted_components: 0,
+      integrity_issues: 0,
       packing_lists: 1,
       fabrication_items: 1,
       supply_items: 0,
@@ -107,6 +108,7 @@ function workspace(edit: boolean): ProductionOrderWorkspace {
     },
     process_columns: processColumns,
     components: [component(9, 'M-6')],
+    progress_issues: [],
     legacy_routes: { workspace: '/produccion/77', tracking: '/seguimiento/ot/2026-0077' },
     capabilities: { view: true, edit, execute: edit, configure_route: edit, view_tracking: true, view_reports: true },
   }
@@ -316,6 +318,38 @@ describe('OperationalMatrix row actions', () => {
 })
 
 describe('ProductionPanel execution integration', () => {
+  it('weights the process strip by kg and exposes integrity issues from every Packing List', async () => {
+    const payload = workspace(true)
+    const heavy = component(9, 'PESADO')
+    heavy.total_weight_kg = 90
+    heavy.processes = heavy.processes.map((cell) => ({
+      ...cell,
+      progress: cell.code === 'hab' ? 100 : 0,
+    }))
+    const light = component(10, 'LIVIANO')
+    light.total_weight_kg = 10
+    payload.components = [heavy, light]
+    payload.summary.integrity_issues = 1
+    payload.progress_issues = [{
+      component_id: 55,
+      component_code: 'SIN-PESO-OTRA-PL',
+      packing_list_id: 42,
+      packing_list_name: 'PL Secundaria',
+      missing_weight: true,
+      missing_route: false,
+      missing_processes: ['arm'],
+    }]
+    vi.stubGlobal('fetch', vi.fn(async () => json({ data: payload })))
+
+    render(<ProductionPanel orderId={77} />)
+
+    const processRail = await screen.findByRole('article', { name: 'Avance global por proceso' })
+    expect(within(processRail).getByText('90%')).toBeTruthy()
+    expect(screen.getByText('SIN-PESO-OTRA-PL')).toBeTruthy()
+    expect(screen.getByText('PL Secundaria')).toBeTruthy()
+    expect(screen.getByText(/sin peso válido.*ARM/)).toBeTruthy()
+  })
+
   it('opens the centered operation modal after choosing a row process and adds no request per rendered row', async () => {
     const execution = {
       progress_id: 901,
