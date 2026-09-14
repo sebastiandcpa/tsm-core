@@ -146,7 +146,7 @@ html:not([data-theme="dark"]) .appbar__logo--dark,
   color: var(--tsm-navbar-fg);
   cursor: pointer;
   font-family: var(--tsm-font-ui);
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 600;
   letter-spacing: -.005em;
   line-height: 1;
@@ -230,7 +230,7 @@ html:not([data-theme="dark"]) .appbar__logo--dark,
   font-size: var(--tsm-label-size);
   font-weight: var(--tsm-label-weight);
   letter-spacing: var(--tsm-label-tracking);
-  text-transform: uppercase;
+  text-transform: none;
 }
 
 .nav-module {
@@ -353,7 +353,7 @@ html:not([data-theme="dark"]) .appbar__logo--dark,
   font-size: 11px;
   font-weight: 700;
   letter-spacing: .025em;
-  text-transform: uppercase;
+  text-transform: none;
 }
 
 .appbar__role-menu > header strong { color: var(--tsm-fg-brand); font-size: 11px; font-weight: 700; }
@@ -419,7 +419,7 @@ html:not([data-theme="dark"]) .appbar__logo--dark,
 .app-main { min-width: 0; flex: 1; padding: 22px 24px 48px; }
 .appbar__scrim { position: fixed; z-index: 39; inset: 0; border: 0; padding: 0; background: var(--tsm-scrim); }
 
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .appbar__item:hover {
     border-color: var(--tsm-border);
     background: var(--tsm-navbar-hover);
@@ -472,10 +472,10 @@ html:not([data-theme="dark"]) .appbar__logo--dark,
     top: 22px;
     left: 16px;
     color: var(--tsm-fg-subtle);
-    content: 'MÓDULOS';
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: .12em;
+    content: 'Módulos';
+    font-size: var(--tsm-type-caption);
+    font-weight: 600;
+    letter-spacing: .02em;
   }
 
   .is-drawer-open .appbar__menu { visibility: visible; transform: translateX(0); transition-delay: 0s; }
@@ -490,7 +490,7 @@ html:not([data-theme="dark"]) .appbar__logo--dark,
   }
 
   .appbar__drawer-role { display: block; padding: 0 12px 10px; margin-bottom: 4px; border-bottom: 1px solid var(--tsm-border); }
-  .appbar__drawer-role > span { display: block; color: var(--tsm-fg-subtle); font-size: var(--tsm-label-size); font-weight: var(--tsm-label-weight); letter-spacing: var(--tsm-label-tracking); text-transform: uppercase; }
+  .appbar__drawer-role > span { display: block; color: var(--tsm-fg-subtle); font-size: var(--tsm-label-size); font-weight: var(--tsm-label-weight); letter-spacing: var(--tsm-label-tracking); text-transform: none; }
   .appbar__drawer-role > strong { display: block; margin-top: 3px; color: var(--tsm-fg-default); font-size: 13px; font-weight: 600; }
   .appbar__drawer-role > small { display: block; margin-top: 2px; color: var(--tsm-fg-subtle); font-size: 12px; }
 

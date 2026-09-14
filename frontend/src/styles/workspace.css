@@ -1,6 +1,6 @@
 /* ===== TSM CORE — SHARED WORKSPACE STRUCTURE =====
    One structural vocabulary for every module, taken from the Production
-   workspace: cold canvas, white bordered panels, uppercase tracked
+   workspace: cold canvas, white bordered panels, compact sentence-case
    micro-labels, 36px controls, 6px control radius, 9px panel radius,
    tabular numerals, table-first density.
    Module stylesheets should extend these classes, never restate them. */
@@ -10,28 +10,28 @@
 
 /* ===== 1. COMPACT PAGE HEADER ===== */
 .page-header { display: flex; min-height: 40px; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.page-eyebrow { display: block; margin: 0 0 2px; color: var(--tsm-fg-subtle); font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+.page-eyebrow { display: block; margin: 0 0 2px; color: var(--tsm-fg-subtle); font-size: var(--tsm-type-caption); font-weight: 600; letter-spacing: .01em; text-transform: none; }
 .page-header > div { min-width: 0; }
 .page-title { margin: 0; color: var(--tsm-fg-default); font-size: 23px; font-weight: 700; letter-spacing: -.015em; line-height: 1.25; }
 .page-subtitle { margin: 4px 0 0; color: var(--tsm-fg-subtle); font-size: 13px; font-weight: 400; line-height: 1.4; }
 .page-header__actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.page-header__note { display: inline-flex; height: 30px; max-width: 340px; align-items: center; gap: 6px; padding: 0 10px; overflow: hidden; border: 1px solid var(--tsm-border); border-radius: var(--tsm-radius-control); background: var(--tsm-surface); color: var(--tsm-fg-subtle); font-size: var(--tsm-label-size); font-weight: var(--tsm-label-weight); letter-spacing: var(--tsm-label-tracking); text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }
+.page-header__note { display: inline-flex; height: 30px; max-width: 340px; align-items: center; gap: 6px; padding: 0 10px; overflow: hidden; border: 1px solid var(--tsm-border); border-radius: var(--tsm-radius-control); background: var(--tsm-surface); color: var(--tsm-fg-subtle); font-size: var(--tsm-label-size); font-weight: var(--tsm-label-weight); letter-spacing: var(--tsm-label-tracking); text-overflow: ellipsis; text-transform: none; white-space: nowrap; }
 .page-header__note svg { width: 14px; height: 14px; }
 
 /* ===== 1b. CONTEXT BAND (44px, Production OT toolbar grammar) ===== */
 .context-band { display: flex; min-height: 44px; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .context-band__group { display: flex; min-width: 0; align-items: center; gap: 8px; flex-wrap: wrap; }
-.context-chip { display: inline-flex; height: 34px; align-items: center; gap: 7px; padding: 0 10px; border: 1px solid var(--tsm-border); border-radius: var(--tsm-radius-control); background: var(--tsm-surface); color: var(--tsm-fg-subtle); font-size: var(--tsm-label-size); font-weight: var(--tsm-label-weight); letter-spacing: var(--tsm-label-tracking); text-transform: uppercase; white-space: nowrap; }
+.context-chip { display: inline-flex; height: 34px; align-items: center; gap: 7px; padding: 0 10px; border: 1px solid var(--tsm-border); border-radius: var(--tsm-radius-control); background: var(--tsm-surface); color: var(--tsm-fg-subtle); font-size: var(--tsm-label-size); font-weight: var(--tsm-label-weight); letter-spacing: var(--tsm-label-tracking); text-transform: none; white-space: nowrap; }
 .context-chip strong { color: var(--tsm-fg-default); font-size: 10.5px; font-weight: 700; letter-spacing: 0; text-transform: none; font-variant-numeric: tabular-nums; }
 .context-band .button { min-height: 34px; font-size: 11px; }
 
 /* ===== 2. SUMMARY / IDENTITY STRIP ===== */
-.summary-strip { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); min-height: 66px; overflow: hidden; border: 1px solid var(--tsm-line-panel); border-radius: var(--tsm-radius-workspace-panel); background: var(--tsm-surface); box-shadow: var(--tsm-shadow-panel); }
+.summary-strip { display: grid; grid-auto-flow: column dense; grid-auto-columns: minmax(0, 1fr); min-height: 66px; overflow: hidden; border: 1px solid var(--tsm-line-panel); border-radius: var(--tsm-radius-workspace-panel); background: var(--tsm-surface); box-shadow: var(--tsm-shadow-panel); }
 .summary-strip > div,
 .summary-strip > button { display: flex; min-width: 0; flex-direction: column; justify-content: center; padding: 10px 13px; border-right: 1px solid var(--tsm-line-inner); }
 .summary-strip > div:last-child,
 .summary-strip > button:last-child { border-right: 0; }
-.summary-strip span { display: inline-flex; align-items: center; gap: 6px; color: var(--tsm-fg-subtle); font-size: var(--tsm-label-size); font-weight: var(--tsm-label-weight); letter-spacing: var(--tsm-label-tracking); text-transform: uppercase; }
+.summary-strip span { display: inline-flex; align-items: center; gap: 6px; color: var(--tsm-fg-subtle); font-size: var(--tsm-label-size); font-weight: var(--tsm-label-weight); letter-spacing: var(--tsm-label-tracking); text-transform: none; }
 .summary-strip strong { display: block; margin-top: 5px; overflow: hidden; color: var(--tsm-fg-default); font-size: 19px; font-weight: 700; letter-spacing: -.02em; line-height: 1; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .summary-strip small { display: block; margin-top: 5px; overflow: hidden; color: var(--tsm-fg-subtle); font-size: 10.5px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
 .summary-cell--primary strong { color: var(--tsm-fg-brand); }
@@ -259,7 +259,7 @@
 
 /* ===== DENSE FORMS / MODAL ===== */
 .field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
-.field > label, .field > span, .field-label { color: var(--tsm-fg-subtle); font-size: var(--tsm-label-size); font-weight: var(--tsm-label-weight); letter-spacing: var(--tsm-label-tracking); text-transform: uppercase; }
+.field > label, .field > span, .field-label { color: var(--tsm-fg-subtle); font-size: var(--tsm-label-size); font-weight: var(--tsm-label-weight); letter-spacing: var(--tsm-label-tracking); text-transform: none; }
 .field input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]), .field select, .field textarea { width: 100%; height: 36px; padding: 0 11px; border: 1px solid var(--tsm-line-strong); border-radius: var(--tsm-radius-field); outline: 0; background-color: var(--tsm-surface); color: var(--tsm-text); font-family: inherit; font-size: 11.5px; font-weight: 700; }
 .field textarea { height: auto; min-height: 64px; padding: 8px 10px; resize: vertical; }
 .field input:focus, .field select:focus, .field textarea:focus { border-color: var(--tsm-primary); box-shadow: var(--focus-ring); }

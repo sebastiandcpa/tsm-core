@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useId, useMemo, useState, type CSSProperties, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ApiClientError } from '../../shared/api/client'
 import { Icon } from '../../shared/ui/Icon'
@@ -394,7 +394,7 @@ export function RequirementFormPage({ mode }: RequirementFormPageProps) {
                 eso no se muestra ninguna cifra. */}
             <span
               className="requirement-save__fill"
-              style={{ width: `${saving ? progress : 0}%` }}
+              style={{ '--save-progress': (saving ? progress : 0) / 100 } as CSSProperties}
               aria-hidden="true"
             />
             <span className="requirement-save__label">

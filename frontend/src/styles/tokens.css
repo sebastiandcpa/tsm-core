@@ -294,9 +294,9 @@
 
   /* Micro-etiqueta: un solo tratamiento en toda la app. Sube de 9.5 a
      11px porque la anterior era ilegible a un metro de distancia. */
-  --tsm-label-size: 11px;
+  --tsm-label-size: 11.5px;
   --tsm-label-weight: 600;
-  --tsm-label-tracking: .02em;
+  --tsm-label-tracking: .01em;
 
   --tsm-radius-control: 4px;
   /* Text entry only. Softer than the action controls so a field reads as a
@@ -308,11 +308,18 @@
   --tsm-radius-pill: 999px;
 
   /* ---- Tipografía ----
-     Inter resuelve interfaz y datos tabulares; Space Grotesk se reserva para
-     marca, títulos y cifras principales. */
-  --tsm-font-ui: 'Inter', 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
-  --tsm-font-display: 'Space Grotesk', 'Inter', 'Segoe UI', sans-serif;
-  --tsm-font-data: 'Inter', 'Segoe UI', sans-serif;
+     Outfit aporta una voz más propia sin perder lectura operativa; Space
+     Grotesk se reserva para títulos y cifras principales. */
+  --tsm-font-ui: 'Outfit', 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+  --tsm-font-display: 'Space Grotesk', 'Outfit', 'Segoe UI', sans-serif;
+  --tsm-font-data: 'Outfit', 'Segoe UI', sans-serif;
+  --tsm-type-title: clamp(1.5rem, 1.15rem + .8vw, 1.875rem);
+  --tsm-type-section: 1rem;
+  --tsm-type-body: .875rem;
+  --tsm-type-caption: .75rem;
+  --tsm-leading-tight: 1.18;
+  --tsm-leading-body: 1.5;
+  --tsm-leading-copy: 1.58;
 
   /* ---- Alias conservados ----
      Toda regla existente sigue resolviendo contra la paleta de arriba. */
@@ -409,8 +416,9 @@ body {
   color: var(--color-text);
   background: var(--color-canvas);
   font-size: 14px;
-  line-height: 1.5;
+  line-height: var(--tsm-leading-body);
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 button, input, select, textarea { font: inherit; }
 a { color: inherit; }
@@ -428,6 +436,8 @@ button, a { -webkit-tap-highlight-color: transparent; }
 
 /* Cifras que se comparan en columna: siempre tabulares. */
 [class*="num"], td, th { font-variant-numeric: tabular-nums; }
+h1, h2, h3, h4, h5, h6 { text-wrap: balance; }
+p, li, dd { text-wrap: pretty; }
 
 /* ===== SUPERFICIES DEL NAVEGADOR =====
    Selección, cursor, scrollbars y controles nativos también llevan el

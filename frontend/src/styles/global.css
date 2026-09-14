@@ -13,7 +13,7 @@
 .surface { background: var(--tsm-surface); border: 1px solid var(--tsm-line-panel); border-radius: var(--tsm-radius-workspace-panel); box-shadow: var(--tsm-shadow-panel); }
 
 /* ===== EYEBROW ===== */
-.eyebrow { color: var(--color-muted) !important; font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+.eyebrow { color: var(--color-muted) !important; font-size: var(--tsm-type-caption); font-weight: 600; letter-spacing: .01em; text-transform: none; }
 
 /* The application shell (sidebar, header, main column) lives in
    styles/shell.css. The horizontal topbar + nav band it replaced was
