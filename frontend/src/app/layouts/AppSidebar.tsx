@@ -66,7 +66,7 @@ export const TOP_LEVEL_ITEMS: NavItem[] = [
     to: '/production',
     label: 'Producción',
     description: 'Monitorea el avance de la producción por OT.',
-    icon: 'activity',
+    icon: 'production',
     permission: 'production.tracking.view',
     ownedPrefixes: ['/production'],
   },
@@ -218,7 +218,6 @@ export function AppMenu({ user, onNavigate }: AppMenuProps) {
           onClick={onNavigate}
           className={({ isActive }) => `appbar__item nav-toplevel ${isActive || owns(item, pathname) ? 'is-active' : ''}`}
         >
-          <Icon className="nav-toplevel__glyph" name={item.icon} />
           <span>{item.label}</span>
         </NavLink>
       ))}
@@ -235,7 +234,6 @@ export function AppMenu({ user, onNavigate }: AppMenuProps) {
               aria-controls={`nav-panel-${group.id}`}
               onClick={() => toggle(group.id)}
             >
-              <Icon className="nav-group__glyph" name={group.icon} />
               <span>{group.label}</span>
               <Icon className={`nav-group__chevron${open ? ' is-open' : ''}`} name="chevronDown" />
             </button>

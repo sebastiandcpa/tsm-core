@@ -27,6 +27,10 @@ describe('LoginPage', () => {
     expect(screen.getByRole('heading', { name: 'Bienvenido' })).toBeTruthy()
     expect(screen.getByText('Sistema MES')).toBeTruthy()
     expect(screen.getByText('Technology for Smart Manufacturing')).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Del documento de origen al avance de planta.' })).toBeTruthy()
+    expect(screen.getByRole('list', { name: 'Flujo operativo' }).children).toHaveLength(4)
+    expect(screen.getByText('Acceso restringido a personal autorizado')).toBeTruthy()
+    expect(screen.getByRole('button', { name: /Cambiar a tema/ })).toBeTruthy()
     // El logo dejó de ser un único PNG con fondo blanco horneado: ahora lleva
     // las dos variantes por tema que ya usaba el appbar, y el nombre accesible
     // vive en el contenedor para no anunciarlo dos veces.

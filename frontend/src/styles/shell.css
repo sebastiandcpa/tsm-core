@@ -136,7 +136,7 @@ html:not([data-theme="dark"]) .appbar__logo--dark,
 
 .appbar__item {
   display: inline-flex;
-  height: 36px;
+  height: 34px;
   align-items: center;
   justify-content: center;
   padding: 0 12px;
@@ -153,12 +153,6 @@ html:not([data-theme="dark"]) .appbar__logo--dark,
   text-decoration: none;
   white-space: nowrap;
   transition: background-color 120ms ease-out, border-color 120ms ease-out, color 120ms ease-out;
-}
-
-.appbar__item:hover {
-  border-color: var(--tsm-border);
-  background: var(--tsm-navbar-hover);
-  color: var(--tsm-fg-default);
 }
 
 .appbar__item:focus-visible {
@@ -186,8 +180,7 @@ html:not([data-theme="dark"]) .appbar__logo--dark,
   gap: 4px;
 }
 
-.nav-toplevel { gap: 7px; padding-inline: 11px; }
-.nav-toplevel__glyph { width: 17px; height: 17px; flex: 0 0 auto; color: var(--tsm-fg-brand); }
+.nav-toplevel { padding-inline: 11px; }
 
 .nav-group { position: relative; flex: 0 0 auto; }
 
@@ -195,8 +188,7 @@ html:not([data-theme="dark"]) .appbar__logo--dark,
    Gestión, sin depender de cuántos enlaces directos ve cada rol. */
 .nav-groups > .nav-group:first-of-type { margin-left: 6px; padding-left: 17px; border-left: 1px solid var(--tsm-border); }
 
-.nav-group__trigger { gap: 7px; padding-inline: 11px; }
-.nav-group__glyph { width: 17px; height: 17px; flex: 0 0 auto; color: var(--tsm-fg-brand); }
+.nav-group__trigger { gap: 5px; padding-inline: 11px; }
 .nav-group__chevron {
   width: 14px;
   height: 14px;
@@ -383,9 +375,9 @@ html:not([data-theme="dark"]) .appbar__logo--dark,
   transition: background-color 120ms ease-out, border-color 120ms ease-out, color 120ms ease-out;
 }
 
-.appbar__icon:hover { border-color: var(--tsm-border); background: var(--tsm-navbar-hover); color: var(--tsm-fg-default); }
 .appbar__icon:focus-visible { outline: 2px solid var(--tsm-border-focus); outline-offset: 1px; box-shadow: none; }
 .appbar__icon svg { width: 17px; height: 17px; }
+.appbar__icon:active { transform: scale(.96); }
 
 .appbar__user {
   display: flex;
@@ -404,7 +396,6 @@ html:not([data-theme="dark"]) .appbar__logo--dark,
   transition: background-color 120ms ease-out, border-color 120ms ease-out;
 }
 
-.appbar__user:hover,
 .appbar__user.is-active { border-color: var(--tsm-border); background: var(--tsm-navbar-hover); }
 .appbar__user:focus-visible { outline: 2px solid var(--tsm-border-focus); outline-offset: 1px; box-shadow: none; }
 
@@ -427,6 +418,17 @@ html:not([data-theme="dark"]) .appbar__logo--dark,
 .app-column { display: flex; min-width: 0; flex: 1; flex-direction: column; }
 .app-main { min-width: 0; flex: 1; padding: 22px 24px 48px; }
 .appbar__scrim { position: fixed; z-index: 39; inset: 0; border: 0; padding: 0; background: var(--tsm-scrim); }
+
+@media (hover: hover) {
+  .appbar__item:hover {
+    border-color: var(--tsm-border);
+    background: var(--tsm-navbar-hover);
+    color: var(--tsm-fg-default);
+  }
+
+  .appbar__icon:hover { border-color: var(--tsm-border); background: var(--tsm-navbar-hover); color: var(--tsm-fg-default); }
+  .appbar__user:hover { border-color: var(--tsm-border); background: var(--tsm-navbar-hover); }
+}
 
 @media (max-width: 1280px) {
   .appbar__brand { padding-inline: 12px; }
@@ -548,4 +550,5 @@ html:not([data-theme="dark"]) .appbar__logo--dark,
   .appbar__icon,
   .appbar__user,
   .skip-link { transition-duration: 0s; }
+  .appbar__icon:active { transform: none; }
 }

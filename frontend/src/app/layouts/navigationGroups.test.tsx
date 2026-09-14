@@ -77,6 +77,14 @@ describe('Estructura del menú', () => {
     ])
   })
 
+  it('mantiene el primer nivel textual y reserva iconos para destinos internos', () => {
+    const { container } = renderMenu('administrador_sistema')
+    expect(TOP_LEVEL_ITEMS.find((item) => item.label === 'Producción')?.icon).toBe('production')
+    expect(container.querySelectorAll('.nav-toplevel svg')).toHaveLength(0)
+    expect(container.querySelectorAll('.nav-group__trigger svg')).toHaveLength(2)
+    expect(container.querySelectorAll('.nav-group__trigger .nav-group__chevron')).toHaveLength(2)
+  })
+
   it('agrupa el resto de módulos en Recursos y Gestión', () => {
     expect(NAV_GROUPS.map((group) => group.label)).toEqual(['Recursos', 'Gestión'])
     expect(NAV_GROUPS.flatMap((group) => group.items.map((item) => item.label))).toEqual([
