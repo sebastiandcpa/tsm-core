@@ -784,7 +784,7 @@ function OrderWorkspaceView({ orderId }: { orderId: number }) {
     setRemoveArmed(null)
   }
 
-  const productionStart = order.fechas?.fecha_inicio_fabricacion_real
+  const productionStart = order.fechas?.fecha_inicio_fabricacion_configurada
   const kpiDate = (value: string) => new Intl.DateTimeFormat('es-PE', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${value}T00:00:00Z`))
 
   return <article className="page-stack order-workspace-page ot-detail" aria-labelledby="order-title">

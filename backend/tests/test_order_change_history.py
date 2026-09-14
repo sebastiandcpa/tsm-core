@@ -13,7 +13,7 @@ fecha se mueve sin que queden el antes, el después y el motivo.
 import pytest
 
 from db_config import db
-from models.catalogo_ot import CatalogoOT, EventoAuditoria
+from models.catalogo_ot import CatalogoOT, EventoAuditoria, OTOrigen
 from models.produccion import BitacoraOT
 from models.usuario import RolSistema, Usuario
 from utils.production_schema import ensure_production_storage_schema
@@ -99,6 +99,30 @@ def test_moving_the_end_date_without_a_reason_is_refused(
         assert db.session.get(
             CatalogoOT, ids['ot']
         ).fecha_termino.isoformat() == '2026-09-30'
+    assert _events(app, 'OT_REPROGRAMADA') == []
+
+
+def test_first_fabrication_end_does_not_require_a_reprogramming_reason(
+    app, client, login, ids, admin, migrated_schema,
+):
+    """La copia del fin documental no cuenta como término de fabricación."""
+    with app.app_context():
+        order = db.session.get(CatalogoOT, ids['ot'])
+        origin = db.session.get(OTOrigen, ids['ot'])
+        origin.comp_termino_original = order.fecha_termino
+        db.session.commit()
+
+    session = login('admin')
+    order = session.get(f"/api/v1/orders/{ids['ot']}").get_json()['data']
+    response = session.patch(
+        f"/api/v1/orders/{ids['ot']}",
+        json=_payload(
+            ot=order['number'], fecha_termino='2026-10-15',
+            expected_version=order['version'],
+        ),
+    )
+
+    assert response.status_code == 200, response.get_data(as_text=True)
     assert _events(app, 'OT_REPROGRAMADA') == []
 
 

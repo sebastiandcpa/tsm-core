@@ -22,6 +22,10 @@ export interface OrderLifecycleDates {
   fecha_inicio_fabricacion_real: string | null
   /** Día en que se declaró terminada la producción. */
   fecha_fin_fabricacion_real: string | null
+  /** Inicio definido desde Editar OT. */
+  fecha_inicio_fabricacion_configurada: string | null
+  /** Término opcional definido desde Editar OT. */
+  fecha_fin_fabricacion_configurada: string | null
   /** Término declarado en el documento de origen. Una reprogramación no lo mueve. */
   fecha_termino_documental: string | null
   /** La OT ya estaba reprogramada cuando se guardó el término original. */

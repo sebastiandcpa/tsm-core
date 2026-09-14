@@ -21,12 +21,14 @@ const order = {
 }
 
 let sent: Array<Record<string, unknown>> = []
+let responseOrder: Record<string, unknown> = order
 
 beforeEach(() => {
   sent = []
+  responseOrder = order
   vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: RequestInit) => {
     if (init?.method === 'PATCH') sent.push(JSON.parse(String(init.body)))
-    return new Response(JSON.stringify({ data: order }), {
+    return new Response(JSON.stringify({ data: responseOrder }), {
       status: 200, headers: { 'Content-Type': 'application/json' },
     })
   }))
@@ -36,7 +38,7 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 
 const field = (label: string) => screen.getByLabelText(label) as HTMLInputElement
 
-async function renderEditForm() {
+async function renderEditForm(expectedEnd = '2026-09-13') {
   render(
     <MemoryRouter initialEntries={[`/orders/${order.number}/edit`]}>
       <Routes>
@@ -45,7 +47,7 @@ async function renderEditForm() {
       </Routes>
     </MemoryRouter>,
   )
-  await waitFor(() => expect(field('Término de fabricación').value).toBe('2026-09-13'))
+  await waitFor(() => expect(field('Término de fabricación').value).toBe(expectedEnd))
   return userEvent.setup({ delay: null })
 }
 
@@ -108,5 +110,32 @@ describe('motivo del cambio de fecha', () => {
     await retype(actor, 'Término de fabricación', '2026-09-13')
 
     await waitFor(() => expect(screen.queryByLabelText(/^Motivo/)).toBeNull())
+  })
+
+  it('permite dejar el término vacío sin exigir motivo', async () => {
+    const actor = await renderEditForm()
+
+    await actor.clear(field('Término de fabricación'))
+    const reason = await screen.findByLabelText('Motivo del cambio de fecha')
+
+    expect(reason.hasAttribute('required')).toBe(false)
+    await actor.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0].fecha_termino).toBe('')
+  })
+
+  it('abre con el inicio configurado y el término documental vacío', async () => {
+    responseOrder = {
+      ...order,
+      fechas: {
+        fecha_inicio_fabricacion_configurada: '2026-09-09',
+        fecha_fin_fabricacion_configurada: null,
+      },
+    }
+
+    await renderEditForm('')
+
+    expect(field('Inicio de fabricación').value).toBe('2026-09-09')
+    expect(field('Término de fabricación').value).toBe('')
   })
 })

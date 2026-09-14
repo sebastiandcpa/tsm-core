@@ -391,8 +391,8 @@ export function OrdersPage() {
                     <td className="orders-col-client" title={order.client || undefined}>{order.client || '—'}</td>
                     <td className="orders-col-desc" title={order.description || undefined}>{order.description || '—'}</td>
                     <DateCell value={fechas?.fecha_creacion ?? null} meaning="Creación en el MES" />
-                    <DateCell value={fechas?.fecha_inicio_fabricacion_real ?? null} meaning="Inicio real de fabricación" />
-                    <DateCell value={fechas?.fecha_fin_fabricacion_real ?? null} meaning="Término real de fabricación" />
+                    <DateCell value={fechas?.fecha_inicio_fabricacion_configurada ?? null} meaning="Inicio de fabricación configurado" />
+                    <DateCell value={fechas?.fecha_fin_fabricacion_configurada ?? null} meaning="Término de fabricación configurado" />
                     <DateCell
                       value={fechas?.fecha_termino_documental ?? null}
                       meaning={fechas?.fecha_termino_documental_incierta

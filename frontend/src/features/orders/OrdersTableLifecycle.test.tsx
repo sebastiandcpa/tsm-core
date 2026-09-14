@@ -18,6 +18,7 @@ const summary = { total: 2, no_empezada: 0, en_proceso: 2, terminado: 0, fuera_d
 const blankDates = {
   fecha_creacion: null, fecha_creacion_estimada: false,
   fecha_inicio_fabricacion_real: null, fecha_fin_fabricacion_real: null,
+  fecha_inicio_fabricacion_configurada: null, fecha_fin_fabricacion_configurada: null,
   fecha_termino_documental: null, fecha_termino_documental_incierta: false,
   fecha_despacho_planificada: null, fecha_despacho_real: null,
 }
@@ -37,6 +38,7 @@ const inProgress = {
     ...blankDates,
     fecha_creacion: '2026-08-21',
     fecha_inicio_fabricacion_real: '2026-08-24',
+    fecha_inicio_fabricacion_configurada: '2026-08-21',
     fecha_termino_documental: '2026-08-30',
     fecha_despacho_planificada: '2026-09-18',
   },
@@ -122,7 +124,7 @@ describe('tabla de Órdenes de trabajo', () => {
 
     expect(creation.textContent).toBe('21/08/26')
     expect(creation.getAttribute('title')).toContain('21/08/2026')
-    expect(start.textContent).toBe('24/08/26')
+    expect(start.textContent).toBe('21/08/26')
     expect(end.textContent).toBe('—')
     expect(end.getAttribute('title')).toContain('no consta')
     expect(docEnd.textContent).toBe('30/08/26')

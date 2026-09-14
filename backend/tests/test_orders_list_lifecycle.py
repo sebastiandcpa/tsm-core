@@ -27,6 +27,7 @@ from utils.production_schema import ensure_production_storage_schema
 CLAVES_FECHAS = {
     'fecha_creacion', 'fecha_creacion_estimada',
     'fecha_inicio_fabricacion_real', 'fecha_fin_fabricacion_real',
+    'fecha_inicio_fabricacion_configurada', 'fecha_fin_fabricacion_configurada',
     'fecha_termino_documental', 'fecha_termino_documental_incierta',
     'fecha_despacho_planificada', 'fecha_despacho_real',
 }
@@ -84,14 +85,17 @@ def _origen(order_id):
 
 # --- la forma ----------------------------------------------------------------
 
-def test_an_order_with_nothing_recorded_shows_every_date_blank(
+def test_configured_dates_do_not_create_real_lifecycle_dates(
     app, client, login, ids, admin, migrated_schema,
 ):
-    """Lo que se sabe de una OT sin datos es nada, y así tiene que llegar."""
+    """Editar OT configura fechas, pero no inventa hechos de ejecución."""
     row = _row(login('admin'), ids['ot'])
 
     assert set(row['fechas']) == CLAVES_FECHAS
-    assert all(valor in (None, False) for valor in row['fechas'].values())
+    assert row['fechas']['fecha_inicio_fabricacion_configurada'] == '2026-07-30'
+    assert row['fechas']['fecha_fin_fabricacion_configurada'] == '2026-09-30'
+    assert row['fechas']['fecha_inicio_fabricacion_real'] is None
+    assert row['fechas']['fecha_fin_fabricacion_real'] is None
     assert row['nota'] is None
 
 
@@ -228,6 +232,20 @@ def test_the_document_end_date_survives_a_reprogramming(
 
     assert fechas['fecha_termino_documental'] == '2026-09-13'
     assert fechas['fecha_termino_documental_incierta'] is False
+
+
+def test_document_end_is_not_presented_as_fabrication_end(
+    app, client, login, ids, admin, migrated_schema,
+):
+    with app.app_context():
+        order = db.session.get(CatalogoOT, ids['ot'])
+        _origen(ids['ot']).comp_termino_original = order.fecha_termino
+        db.session.commit()
+
+    fechas = _row(login('admin'), ids['ot'])['fechas']
+
+    assert fechas['fecha_termino_documental'] == '2026-09-30'
+    assert fechas['fecha_fin_fabricacion_configurada'] is None
 
 
 def test_an_uncertain_document_end_date_is_shown_with_its_flag(

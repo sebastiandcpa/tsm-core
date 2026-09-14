@@ -95,11 +95,8 @@ def validate_work_order_payload(data, *, mode):
         data.get('fecha_iniciado'), 'La fecha de inicio',
         'La fecha de inicio debe tener formato AAAA-MM-DD y ser válida.',
     )
-    fecha_termino = _required_date(
-        data.get('fecha_termino'), 'La fecha de término',
-        'La fecha de término debe tener formato AAAA-MM-DD y ser válida.',
-    )
-    if fecha_termino < fecha_iniciado:
+    fecha_termino = _optional_date(data.get('fecha_termino'), 'La fecha de término')
+    if fecha_termino is not None and fecha_termino < fecha_iniciado:
         raise WorkOrderValidationError(
             'La fecha de término no puede ser anterior a la fecha de inicio.'
         )
@@ -170,6 +167,16 @@ def _order_snapshot(order):
         'descripcion': order.descripcion,
         'estado': order.estado,
     }
+
+
+def _configured_fabrication_end(order):
+    """Término manual, excluyendo la copia documental del flujo anterior."""
+    if order.fecha_termino is None or not get_schema_capabilities().supports_ot_origen:
+        return order.fecha_termino
+    origin = db.session.get(OTOrigen, order.item)
+    if origin is not None and origin.comp_termino_original == order.fecha_termino:
+        return None
+    return order.fecha_termino
 
 
 def create_work_order(payload, *, actor=None):
@@ -318,8 +325,9 @@ def apply_work_order_update(order, payload, *, actor=None):
         )
 
     before = _order_snapshot(order)
-    end_moved = before['fecha_termino'] != payload['fecha_termino']
-    if end_moved and not payload.get('motivo'):
+    previous_fabrication_end = _configured_fabrication_end(order)
+    end_moved = previous_fabrication_end != payload['fecha_termino']
+    if end_moved and previous_fabrication_end is not None and payload['fecha_termino'] is not None and not payload.get('motivo'):
         raise WorkOrderValidationError(
             'Indica el motivo de la reprogramación: se conserva junto al valor '
             'anterior para poder explicar después la desviación.'
@@ -339,17 +347,17 @@ def apply_work_order_update(order, payload, *, actor=None):
     # compromiso y la segunda arregla una copia mal hecha. Se registran por
     # separado para que el indicador de reprogramaciones cuente sólo las
     # primeras.
-    if before['fecha_termino'] != after['fecha_termino']:
+    if previous_fabrication_end is not None and previous_fabrication_end != after['fecha_termino']:
         audit_trail.record_change(
             'OT_REPROGRAMADA',
             entidad_tipo='catalogo_ot',
             entidad_id=order.item,
             ot_id=order.item,
-            before={'fecha_termino': before['fecha_termino']},
+            before={'fecha_termino': previous_fabrication_end},
             after={'fecha_termino': after['fecha_termino']},
             motivo=payload['motivo'],
             actor=actor,
-            bitacora=reprogramming_note(before['fecha_termino'], after['fecha_termino']),
+            bitacora=reprogramming_note(previous_fabrication_end, after['fecha_termino']),
         )
     _complete_origin(order, payload, actor=actor)
     documental = {

@@ -40,6 +40,8 @@ export const ORDER_LIST_ITEM: OrderListItem = {
     fecha_creacion_estimada: false,
     fecha_inicio_fabricacion_real: null,
     fecha_fin_fabricacion_real: null,
+    fecha_inicio_fabricacion_configurada: null,
+    fecha_fin_fabricacion_configurada: null,
     fecha_termino_documental: null,
     fecha_termino_documental_incierta: false,
     fecha_despacho_planificada: null,

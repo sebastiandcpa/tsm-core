@@ -79,6 +79,18 @@ def test_create_order_returns_201_and_the_order_resource(app, client, ids, login
         assert stored.version == 1
 
 
+def test_create_order_allows_an_empty_fabrication_end(app, client, ids, login):
+    _assign(app, ids, 'administrador_sistema')
+    session = login('admin')
+
+    response = session.post(
+        '/api/v1/orders', json=_payload('2026-REST-OPEN', fecha_termino=''),
+    )
+
+    assert response.status_code == 201, response.get_data(as_text=True)
+    assert response.get_json()['data']['dates']['end'] is None
+
+
 def test_create_order_rejects_a_duplicate_code(app, client, ids, login):
     _assign(app, ids, 'administrador_sistema')
     session = login('admin')

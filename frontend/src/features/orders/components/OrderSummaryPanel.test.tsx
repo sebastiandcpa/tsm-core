@@ -17,6 +17,8 @@ const order = {
     fecha_creacion_estimada: false,
     fecha_inicio_fabricacion_real: null,
     fecha_fin_fabricacion_real: null,
+    fecha_inicio_fabricacion_configurada: '2026-09-09',
+    fecha_fin_fabricacion_configurada: null,
     fecha_termino_documental: '2026-09-15',
     fecha_termino_documental_incierta: false,
     fecha_despacho_planificada: null,
@@ -36,7 +38,7 @@ describe('fechas del resumen de la OT', () => {
 
     expect(rows).toContainEqual({ label: 'Creación', value: '02/09/2026' })
     expect(rows).not.toContainEqual(expect.objectContaining({ label: 'Inicio documental' }))
-    expect(rows).toContainEqual({ label: 'Inicio fabricación', value: '—' })
+    expect(rows).toContainEqual({ label: 'Inicio fabricación', value: '09/09/2026' })
     expect(rows).toContainEqual({ label: 'Término fabricación', value: '—' })
     expect(rows).toContainEqual({ label: 'Término documental', value: '15/09/2026' })
   })

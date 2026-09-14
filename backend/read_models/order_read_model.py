@@ -171,6 +171,8 @@ def _empty_dates() -> dict:
         'fecha_creacion_estimada': False,
         'fecha_inicio_fabricacion_real': None,
         'fecha_fin_fabricacion_real': None,
+        'fecha_inicio_fabricacion_configurada': None,
+        'fecha_fin_fabricacion_configurada': None,
         'fecha_termino_documental': None,
         'fecha_termino_documental_incierta': False,
         'fecha_despacho_planificada': None,
@@ -345,6 +347,16 @@ def _lifecycle_extras(order_ids) -> dict[int, dict]:
 def _order_dto(order, production: dict | None, extras: dict | None = None) -> dict:
     production = production or {}
     extras = extras or {}
+    fechas = extras.get('fechas') or _empty_dates()
+    fechas['fecha_inicio_fabricacion_configurada'] = _iso_date(order.fecha_iniciado)
+    # El flujo anterior copiaba el término documental en la fecha genérica de
+    # la OT. Mientras ambos valores coincidan, no es un término de fabricación
+    # informado y debe seguir viéndose vacío.
+    document_end = fechas.get('fecha_termino_documental')
+    configured_end = _iso_date(order.fecha_termino)
+    fechas['fecha_fin_fabricacion_configurada'] = (
+        None if document_end and configured_end == document_end else configured_end
+    )
     return {
         'id': order.item,
         'number': order.ot,
@@ -364,7 +376,7 @@ def _order_dto(order, production: dict | None, extras: dict | None = None) -> di
         },
         # El ciclo real de la OT, cada fecha con su fuente. Ver
         # ``_lifecycle_extras``: ninguna se deduce de otra.
-        'fechas': extras.get('fechas') or _empty_dates(),
+        'fechas': fechas,
         'nota': extras.get('nota'),
         # Sólo fabricación. El abastecimiento salió del listado mientras
         # Almacén no forme parte del flujo; el recurso individual lo conserva

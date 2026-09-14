@@ -130,6 +130,8 @@ def test_orders_returns_explicit_paginated_contract(client, login):
             'fecha_creacion': None, 'fecha_creacion_estimada': False,
             'fecha_inicio_fabricacion_real': None,
             'fecha_fin_fabricacion_real': None,
+            'fecha_inicio_fabricacion_configurada': '2026-07-30',
+            'fecha_fin_fabricacion_configurada': '2026-09-30',
             'fecha_termino_documental': None,
             'fecha_termino_documental_incierta': False,
             'fecha_despacho_planificada': None, 'fecha_despacho_real': None,

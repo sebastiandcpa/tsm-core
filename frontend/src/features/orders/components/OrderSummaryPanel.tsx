@@ -58,8 +58,8 @@ export function OrderSummaryPanel({ order }: { order: OrderSummary }) {
           <Rows rows={[
             ['Creación', day(origin?.doc_fecha_inicio ?? fechas?.fecha_creacion)],
             ['Término documental', day(fechas?.fecha_termino_documental ?? origin?.comp_termino_original)],
-            ['Inicio fabricación', day(fechas?.fecha_inicio_fabricacion_real)],
-            ['Término fabricación', day(fechas?.fecha_fin_fabricacion_real)],
+            ['Inicio fabricación', day(fechas?.fecha_inicio_fabricacion_configurada)],
+            ['Término fabricación', day(fechas?.fecha_fin_fabricacion_configurada)],
             ['Fecha de despacho', dispatch],
           ]} />
         </div>
