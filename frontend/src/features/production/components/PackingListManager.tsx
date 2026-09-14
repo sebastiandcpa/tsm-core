@@ -6,7 +6,7 @@ import {
   archivePackingList,
   createPackingList,
   importPackingList,
-  renamePackingList,
+  updatePackingListIdentity,
 } from '../api'
 import { parsePackingListExcel, type PackingListPreview } from '../packingListExcel'
 import type { ProductionOrderWorkspace, ProductionRouteConfiguration } from '../types'
@@ -86,15 +86,15 @@ export function PackingListManager({
     } finally { setBusy(false) }
   }
 
-  async function saveName() {
+  async function saveIdentity() {
     if (!selected || !name.trim()) return
     setBusy(true); setError(null); setNotice('')
     try {
-      await renamePackingList(selected.id, name.trim())
-      setNotice('Nombre actualizado.')
+      await updatePackingListIdentity(selected.id, name.trim(), site.trim())
+      setNotice('Estructura y site actualizados.')
       onChanged(selected.id)
     } catch (reason) {
-      setError(reason instanceof Error ? reason : new Error('No se pudo renombrar el Packing List.'))
+      setError(reason instanceof Error ? reason : new Error('No se pudieron guardar los datos del Packing List.'))
     } finally { setBusy(false) }
   }
 
@@ -187,9 +187,14 @@ export function PackingListManager({
             </form>}
 
             {selected && <div className="packing-manager__identity">
-              <label className="field"><span>Nombre</span><input type="text" value={name} maxLength={100} onChange={(event) => setName(event.target.value)} /></label>
-              <button type="button" className="button button--secondary" disabled={busy || !name.trim() || name.trim() === selected.name} onClick={saveName}>Renombrar</button>
-              <button type="button" className="packing-manager__archive" disabled={busy} onClick={archive}>{archiveArmed ? 'Confirmar archivo' : 'Archivar'}</button>
+              <div className="packing-manager__identity-fields">
+                <label className="field"><span>Nombre de la estructura</span><input type="text" value={name} maxLength={100} onChange={(event) => setName(event.target.value)} /></label>
+                <label className="field"><span>Site</span><input type="text" value={site} maxLength={100} onChange={(event) => setSite(event.target.value)} placeholder="Ubicación o frente" /></label>
+              </div>
+              <div className="packing-manager__identity-actions">
+                <button type="button" className="button button--secondary" disabled={busy || !name.trim() || (name.trim() === selected.name && site.trim() === (selected.site ?? ''))} onClick={saveIdentity}>Guardar datos</button>
+                <button type="button" className="packing-manager__archive" disabled={busy} onClick={archive}>{archiveArmed ? 'Confirmar archivo' : 'Archivar'}</button>
+              </div>
             </div>}
           </section>
 
@@ -210,8 +215,6 @@ export function PackingListManager({
                 onClick={(event) => onConfigureRoute(event.currentTarget)}
               >{routeAction}</button>
             </div>
-
-            <label className="field"><span>Site</span><input type="text" value={site} maxLength={100} onChange={(event) => setSite(event.target.value)} placeholder="Ubicación o frente" /></label>
 
             <div className="packing-manager__file-row">
               <label className={`button button--secondary packing-manager__file ${parsing ? 'is-disabled' : ''}`}>

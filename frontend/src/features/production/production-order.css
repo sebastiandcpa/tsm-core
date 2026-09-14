@@ -138,8 +138,11 @@
 .packing-manager__scope { padding-bottom: 18px; }
 .packing-manager__import { padding-top: 18px; border-top: 1px solid var(--tsm-border); }
 .packing-manager__import h3 { margin: 0; color: var(--tsm-fg-default); font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
-.packing-manager__selector,.packing-manager__identity,.packing-manager__create { display: flex; align-items: end; gap: 8px; }
-.packing-manager__selector .field,.packing-manager__identity .field,.packing-manager__create .field { min-width: 0; flex: 1 1 auto; }
+.packing-manager__selector,.packing-manager__create { display: flex; align-items: end; gap: 8px; }
+.packing-manager__selector .field,.packing-manager__create .field { min-width: 0; flex: 1 1 auto; }
+.packing-manager__identity { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 12px; }
+.packing-manager__identity-fields { display: grid; gap: 10px; min-width: 0; }
+.packing-manager__identity-actions { display: flex; align-items: center; gap: 10px; padding-bottom: 1px; }
 .packing-manager__create { padding: 10px; background: var(--tsm-surface-soft); }
 .packing-manager__archive { min-height: 32px; padding: 0 5px; border: 0; background: transparent; color: var(--tsm-fg-subtle); cursor: pointer; font: inherit; font-size: 10.5px; font-weight: 700; text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 3px; }
 .packing-manager__archive:hover:not(:disabled) { color: var(--tsm-danger-fg); text-decoration-color: currentColor; }
@@ -174,6 +177,10 @@
 .packing-manager__confirm { display: flex; align-items: flex-start; gap: 8px; color: var(--tsm-warning-fg); font-size: 10.5px; font-weight: 700; line-height: 1.4; }
 .packing-manager__route-block { margin: 0; color: var(--tsm-warning-fg); font-size: 10.5px; font-weight: 700; }
 .packing-manager__apply { display: flex; justify-content: flex-end; }
+@media (max-width: 620px) {
+  .packing-manager__identity { grid-template-columns: 1fr; }
+  .packing-manager__identity-actions { justify-content: space-between; }
+}
 
 /* Widget de avance por proceso en la columna lateral */
 .production-process-sidebar__list {

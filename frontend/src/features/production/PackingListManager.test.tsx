@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { hasCapability } from '../../shared/session'
 import type { CurrentUser } from '../../shared/types'
 import {
-  archivePackingList, createPackingList, importPackingList, renamePackingList,
+  archivePackingList, createPackingList, importPackingList, updatePackingListIdentity,
 } from './api'
 import { PackingListManager } from './components/PackingListManager'
 import { PackingListRail } from './components/PackingListRail'
@@ -144,7 +144,7 @@ describe('Packing List API integration', () => {
     expect((screen.getByRole('button', { name: 'Importar' }) as HTMLButtonElement).disabled).toBe(false)
   })
 
-  it('uses the existing create, rename, archive and versioned import endpoints', async () => {
+  it('uses the existing create, identity, archive and versioned import endpoints', async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       if (init?.method === 'POST' && String(input).endsWith('/packing_lists')) return json({ success: true, pl: { id: 42 } }, 201)
       if (init?.method === 'POST' && String(input).endsWith('/importar')) return json({ success: true, message: 'OK', version: 4 })
@@ -153,7 +153,7 @@ describe('Packing List API integration', () => {
     vi.stubGlobal('fetch', fetchMock)
 
     await createPackingList(7, 'PL Nueva')
-    await renamePackingList(42, 'PL Renombrada')
+    await updatePackingListIdentity(42, 'PL Renombrada', 'Frente norte')
     await archivePackingList(42)
     await importPackingList({
       pl_id: 42,
@@ -174,5 +174,25 @@ describe('Packing List API integration', () => {
     ])
     const importRequest = JSON.parse(String(fetchMock.mock.calls[3][1]?.body))
     expect(importRequest).toMatchObject({ pl_id: 42, expected_version: 3 })
+  })
+
+  it('saves a clean structure name and its site together', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(json({ success: true }))
+    vi.stubGlobal('fetch', fetchMock)
+    const actor = userEvent.setup()
+    render(<PackingListManager orderId={7} orderNumber="2026-0007" packingLists={packingLists}
+      activeId={41} route={activeRoute} canConfigureRoute onConfigureRoute={() => undefined}
+      onClose={() => undefined} onChanged={() => undefined} />)
+
+    await actor.clear(screen.getByLabelText('Nombre de la estructura'))
+    await actor.type(screen.getByLabelText('Nombre de la estructura'), 'Estructura principal')
+    await actor.clear(screen.getByLabelText('Site'))
+    await actor.type(screen.getByLabelText('Site'), 'Frente norte')
+    await actor.click(screen.getByRole('button', { name: 'Guardar datos' }))
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/produccion/packing_lists/41', expect.objectContaining({
+      method: 'PUT',
+      body: JSON.stringify({ nombre: 'Estructura principal', site: 'Frente norte' }),
+    })))
   })
 })

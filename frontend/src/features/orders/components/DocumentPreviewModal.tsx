@@ -97,13 +97,18 @@ export function DocumentPreviewModal({
     >
       <header className="workspace-modal__header document-preview__header">
         <div className="document-preview__identity">
-          <p className="page-eyebrow">Vista interna</p>
+          <span className="media-viewer__kind">{file.category === 'planos' ? 'Plano' : 'Documento'}</span>
           <h2 id={titleId}>{name}</h2>
           <small>{file.mime_type || 'Tipo no informado'} · {formatSize(file.size)}</small>
         </div>
-        <button type="button" className="icon-button" onClick={onClose} aria-label="Cerrar vista previa">
-          <Icon name="close" />
-        </button>
+        <div className="media-viewer__actions">
+          <a className="media-viewer__download" href={downloadUrl} download>
+            <Icon name="download" /> Descargar
+          </a>
+          <button type="button" className="icon-button" onClick={onClose} aria-label="Cerrar vista previa">
+            <Icon name="close" />
+          </button>
+        </div>
       </header>
 
       <div className={`document-preview__stage document-preview__stage--${kind}`}>
@@ -143,9 +148,6 @@ export function DocumentPreviewModal({
 
       <footer className="workspace-modal__footer document-preview__footer">
         <button type="button" className="button button--secondary" onClick={onClose}>Cerrar</button>
-        <a className="button button--primary" href={downloadUrl} download>
-          <Icon name="download" /> Descargar
-        </a>
       </footer>
     </div>
   </div>

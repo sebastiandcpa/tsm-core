@@ -161,15 +161,21 @@ export function PhotoLightbox({
     >
       <header className="photo-lightbox__header">
         <div className="photo-lightbox__identity">
+          <span className="media-viewer__kind">Fotografía</span>
           <strong id={titleId}>{photo.name}</strong>
           <small>
             {captured ? `Capturada ${captured}` : 'Sin fecha de captura registrada'}
             {total > 1 ? ` · ${index + 1} de ${total}` : ''}
           </small>
         </div>
-        <button type="button" className="icon-button" onClick={onClose} aria-label="Cerrar">
-          <Icon name="close" />
-        </button>
+        <div className="media-viewer__actions">
+          <a className="media-viewer__download" href={photo.image_url} download>
+            <Icon name="download" /> Descargar
+          </a>
+          <button type="button" className="icon-button" onClick={onClose} aria-label="Cerrar">
+            <Icon name="close" />
+          </button>
+        </div>
       </header>
 
       <div className="photo-lightbox__stage">

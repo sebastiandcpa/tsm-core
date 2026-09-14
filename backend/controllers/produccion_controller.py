@@ -1152,6 +1152,10 @@ def renombrar_pl(pl_id):
     try:
         data = _get_json_object()
         new_name = _packing_list_name(data.get('nombre'))
+        # El site es contexto operativo del Packing List, no parte de su
+        # identidad. Se actualiza junto con el nombre para que una estructura
+        # pueda conservar un nombre limpio aunque cambie de frente o ubicación.
+        new_site = _coerce_text(data.get('site'), 'site', 150) or None
         packing_list = db.session.get(
             PackingList,
             pl_id,
@@ -1174,14 +1178,23 @@ def renombrar_pl(pl_id):
             }), 409
 
         previous_name = packing_list.nombre
-        if previous_name == new_name:
+        previous_site = packing_list.site
+        if previous_name == new_name and previous_site == new_site:
             return jsonify({
                 'success': True,
                 'pl': packing_list.to_dict(),
             })
 
         packing_list.nombre = new_name
+        packing_list.site = new_site
         packing_list.incrementar_version()
+        changes = []
+        if previous_name != new_name:
+            changes.append(f'nombre de {previous_name} a {new_name}')
+        if previous_site != new_site:
+            changes.append(
+                f"site de {previous_site or 'sin informar'} a {new_site or 'sin informar'}"
+            )
         db.session.add(BitacoraOT(
             ot_id=packing_list.ot_id,
             usuario_id=current_user.id,
@@ -1190,9 +1203,7 @@ def renombrar_pl(pl_id):
                 'nombre',
                 f'Usuario {current_user.id}',
             ),
-            mensaje=(
-                f'Renombró la packing list {previous_name} a {new_name}.'
-            ),
+            mensaje=f"Actualizó la packing list {new_name}: {'; '.join(changes)}.",
             tipo='audit',
         ))
         db.session.commit()

@@ -4,7 +4,7 @@ frontend/src/features/production/api.ts issues plain JSON fetches with
 ``credentials: 'include'`` and no CSRF token:
 
     POST   /api/produccion/packing_lists          {ot_id, nombre}
-    PUT    /api/produccion/packing_lists/<id>     {nombre}
+    PUT    /api/produccion/packing_lists/<id>     {nombre, site}
     DELETE /api/produccion/packing_lists/<id>
     POST   /api/produccion/importar               {pl_id, expected_version,
                                                    componentes, import_meta}
@@ -86,11 +86,13 @@ def test_packing_list_rename_and_archive_without_a_csrf_token(app, client, ids, 
 
     renamed = session.put(
         f'/api/produccion/packing_lists/{packing_list_id}',
-        json={'nombre': 'PL ya renombrada'},
+        json={'nombre': 'PL ya renombrada', 'site': 'Frente norte'},
     )
     assert renamed.status_code == 200, renamed.get_data(as_text=True)
     with app.app_context():
-        assert db.session.get(PackingList, packing_list_id).nombre == 'PL YA RENOMBRADA'
+        packing_list = db.session.get(PackingList, packing_list_id)
+        assert packing_list.nombre == 'PL YA RENOMBRADA'
+        assert packing_list.site == 'Frente norte'
 
     archived = session.delete(f'/api/produccion/packing_lists/{packing_list_id}')
     assert archived.status_code == 200, archived.get_data(as_text=True)

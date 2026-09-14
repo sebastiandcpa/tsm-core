@@ -96,13 +96,13 @@ describe('inline photo viewer', () => {
     expect(preloaded.some((url) => url.endsWith('/imagen'))).toBe(false)
   })
 
-  it('stays inside the application instead of opening a browser tab', () => {
+  it('stays inside the application and offers the original for download', () => {
     const open = vi.spyOn(window, 'open').mockImplementation(() => null)
     renderLightbox()
 
     const dialog = screen.getByRole('dialog')
     expect(dialog.querySelectorAll('a[target="_blank"]')).toHaveLength(0)
-    expect(dialog.querySelectorAll('a[href]')).toHaveLength(0)
+    expect(screen.getByRole('link', { name: 'Descargar' }).getAttribute('href')).toBe('/seguimiento/fotos/91/imagen')
     expect(open).not.toHaveBeenCalled()
     open.mockRestore()
   })

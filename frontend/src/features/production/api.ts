@@ -107,8 +107,11 @@ export function createPackingList(orderId: number, name: string) {
   return postJson<{ success: boolean; pl: { id: number } }>('/api/produccion/packing_lists', { ot_id: orderId, nombre: name })
 }
 
-export function renamePackingList(id: number, name: string) {
-  return putJson<{ success: boolean }>(`/api/produccion/packing_lists/${id}`, { nombre: name })
+export function updatePackingListIdentity(id: number, name: string, site: string) {
+  return putJson<{ success: boolean }>(`/api/produccion/packing_lists/${id}`, {
+    nombre: name,
+    site,
+  })
 }
 
 export function archivePackingList(id: number) {
