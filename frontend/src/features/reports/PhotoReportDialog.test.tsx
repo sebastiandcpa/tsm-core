@@ -68,8 +68,22 @@ describe('photographic report selector', () => {
     expect(screen.getByRole('tab', { name: 'MATERIA PRIMA' }).getAttribute('aria-selected')).toBe('true')
 
     expect(await screen.findByRole('button', { name: 'habilitado-01.jpg' })).toBeTruthy()
+    const addPhoto = screen.getByRole('button', { name: 'Agregar foto' })
+    expect(addPhoto.classList.contains('report-add-photo')).toBe(true)
+    expect(addPhoto.querySelector('svg')?.innerHTML).toContain('M11.35 22H6')
     // The interface teaches the flow by itself; no wizard instructions.
     expect(screen.queryByText(/Asigna el proceso y luego elige/)).toBeNull()
+  })
+
+  it('deja vacía la fecha opcional sin sugerir texto de la OT', async () => {
+    stubBackend()
+    renderDialog()
+
+    const date = await screen.findByLabelText('Fecha de inicio') as HTMLInputElement
+
+    expect(date.value).toBe('')
+    expect(date.getAttribute('placeholder')).toBeNull()
+    expect(screen.queryByText('La de la OT')).toBeNull()
   })
 
   it('reads only previews, never the original photographs', async () => {

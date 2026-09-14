@@ -50,10 +50,12 @@ const ICONS = {
   search: 'search',
   filter: 'list-filter',
   download: 'download',
+  documentAdd: 'file-plus-2',
   edit: 'pencil',
   refresh: 'refresh-cw',
   external: 'external-link',
   view: 'eye',
+  viewOff: 'eye-off',
 
   // Domain
   activity: 'activity',

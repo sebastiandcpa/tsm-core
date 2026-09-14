@@ -489,14 +489,14 @@ export function PhotoReportDialog({
           </button>
           <button
             type="button"
-            className="toolbar-tab"
+            className="toolbar-tab report-add-photo"
             onClick={() => fileInput.current?.click()}
             disabled={localPhotos.length >= MAX_LOCAL_PHOTOS}
             title={localPhotos.length >= MAX_LOCAL_PHOTOS
               ? `Máximo ${MAX_LOCAL_PHOTOS} fotografías del equipo`
               : undefined}
           >
-            <Icon name="expand" /> Agregar foto
+            <Icon name="documentAdd" /> Agregar foto
           </button>
           <input
             ref={fileInput}
@@ -577,7 +577,6 @@ export function PhotoReportDialog({
               type="text"
               value={reportDate}
               maxLength={MAX_DATE_LENGTH}
-              placeholder="La de la OT"
               onChange={(event) => setReportDate(event.target.value)}
             />
           </label>
