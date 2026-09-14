@@ -296,6 +296,11 @@ def test_workspace_reports_every_tracking_section_from_real_rows(
     packing_list_id = session.post('/api/produccion/packing_lists', json={
         'ot_id': order_id, 'nombre': 'Lote seguimiento',
     }).get_json()['pl']['id']
+    identity_response = session.put(
+        f'/api/produccion/packing_lists/{packing_list_id}',
+        json={'nombre': 'Lote seguimiento', 'site': 'Argo Mango'},
+    )
+    assert identity_response.status_code == 200
 
     with app.app_context():
         # Components and tracking evidence, written through the real models.
@@ -334,6 +339,7 @@ def test_workspace_reports_every_tracking_section_from_real_rows(
     lot = tracking['lots'][0]
     assert lot['component_count'] == 1
     assert lot['id'] == packing_list_id
+    assert lot['site'] == 'Argo Mango'
     assert 'progress' in lot and 'processes' in lot
     assert tracking['lot_count'] == 1
 

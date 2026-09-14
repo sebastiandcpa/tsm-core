@@ -964,7 +964,27 @@ def _build_tracking_summary(ot_id):
             lot_status = 'En proceso'
         else:
             lot_status = 'Pendiente'
-        lots.append({'id': packing_list.id, 'name': packing_list.nombre, 'progress': lot_progress, 'status': lot_status, 'component_count': len(fabrication), 'unit_count': sum((max((component.cantidad or 0), 0) for component in fabrication)), 'total_weight_kg': round(lot_summary['total_weight_kg'], 2), 'advanced_weight_kg': round(lot_summary['advanced_weight_kg'], 2), 'unweighted_components': lot_summary['unweighted_components'], 'completed_count': completed_count, 'in_progress_count': in_progress_count, 'pending_count': pending_count, 'processes': _tracking_process_breakdown(fabrication, active_processes, weights)})
+        lots.append({
+            'id': packing_list.id,
+            'name': packing_list.nombre,
+            'site': packing_list.site,
+            'progress': lot_progress,
+            'status': lot_status,
+            'component_count': len(fabrication),
+            'unit_count': sum(
+                max((component.cantidad or 0), 0)
+                for component in fabrication
+            ),
+            'total_weight_kg': round(lot_summary['total_weight_kg'], 2),
+            'advanced_weight_kg': round(lot_summary['advanced_weight_kg'], 2),
+            'unweighted_components': lot_summary['unweighted_components'],
+            'completed_count': completed_count,
+            'in_progress_count': in_progress_count,
+            'pending_count': pending_count,
+            'processes': _tracking_process_breakdown(
+                fabrication, active_processes, weights,
+            ),
+        })
     process_names = {key: name for (key, name, _, _, _) in TRACKING_PROCESSES}
     personnel_list = []
     component_codes = {

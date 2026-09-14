@@ -525,9 +525,15 @@ def react_assets(filename):
 
 @app.get('/favicon.ico')
 def favicon():
-    """Serve the conventional browser favicon path from the React build."""
+    """Serve the current Vite-built icon at the conventional browser path."""
     from flask import send_from_directory
-    return send_from_directory(str(_REACT_ASSETS), 'favicon.ico')
+    candidates = sorted(
+        _REACT_ASSETS.glob('favicon-*.ico'),
+        key=lambda path: path.stat().st_mtime,
+        reverse=True,
+    )
+    filename = candidates[0].name if candidates else 'favicon.ico'
+    return send_from_directory(str(_REACT_ASSETS), filename)
 
 # Explicit allowlist of React Router client-side routes (see
 # frontend/src/app/router/AppRoutes.tsx). Anything not listed here — most
