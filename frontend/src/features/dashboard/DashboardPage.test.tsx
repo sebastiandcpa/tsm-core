@@ -211,7 +211,8 @@ describe('DashboardPage current-state analytics', () => {
     expect(screen.getByText('OTs en vista').parentElement?.textContent).toContain('1')
     expect(screen.getByRole('link', { name: 'OT-2399' })).toBeTruthy()
     await actor.selectOptions(screen.getByRole('combobox', { name: 'Estado de OT' }), 'all')
-    await actor.selectOptions(screen.getByRole('combobox', { name: 'Cliente' }), 'Andes Steel')
+    await actor.click(screen.getByRole('combobox', { name: 'Cliente' }))
+    await actor.click(within(screen.getByRole('listbox', { name: 'Opciones de Cliente' })).getByRole('option', { name: 'Andes Steel' }))
     await actor.selectOptions(screen.getByRole('combobox', { name: 'Site' }), 'Site Sur')
     const summary = screen.getByRole('heading', { name: 'Resumen de OTs' }).closest('section') as HTMLElement
     expect(within(summary).getByRole('link', { name: 'OT-2402' })).toBeTruthy()
@@ -298,7 +299,7 @@ describe('DashboardPage current-state analytics', () => {
     const actor = userEvent.setup()
     renderDashboard()
     await actor.click(await screen.findByRole('button', { name: /Minera Sur · 1 OTs .*Aplicar filtro global de cliente/ }))
-    expect((screen.getByRole('combobox', { name: 'Cliente' }) as HTMLSelectElement).value).toBe('Minera Sur')
+    expect(screen.getByRole('combobox', { name: 'Cliente' }).textContent).toContain('Minera Sur')
     expect(screen.getByText('OTs en vista').parentElement?.textContent).toContain('1')
   })
 
@@ -308,8 +309,7 @@ describe('DashboardPage current-state analytics', () => {
     const actor = userEvent.setup()
     renderDashboard()
     await actor.click(await screen.findByRole('button', { name: /Sin cliente · 1 OTs .*Aplicar filtro global de cliente/ }))
-    const select = screen.getByRole('combobox', { name: 'Cliente' }) as HTMLSelectElement
-    expect(select.selectedOptions[0].textContent).toBe('Sin cliente')
+    expect(screen.getByRole('combobox', { name: 'Cliente' }).textContent).toContain('Sin cliente')
     const summary = screen.getByRole('heading', { name: 'Resumen de OTs' }).closest('section') as HTMLElement
     expect(within(summary).getByRole('link', { name: 'OT-2406' })).toBeTruthy()
     expect(within(summary).queryByRole('link', { name: 'OT-2401' })).toBeNull()
@@ -321,7 +321,8 @@ describe('DashboardPage current-state analytics', () => {
     renderDashboard()
     await actor.click(await screen.findByRole('button', { name: /Habilitado · No iniciado: 1 OTs/ }))
     expect(screen.getByRole('button', { name: /^Quitar filtro/ })).toBeTruthy()
-    await actor.selectOptions(screen.getByRole('combobox', { name: 'Cliente' }), 'Andes Steel')
+    await actor.click(screen.getByRole('combobox', { name: 'Cliente' }))
+    await actor.click(within(screen.getByRole('listbox', { name: 'Opciones de Cliente' })).getByRole('option', { name: 'Andes Steel' }))
     expect(screen.queryByText('Exploración')).toBeNull()
   })
 

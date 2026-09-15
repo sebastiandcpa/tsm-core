@@ -13,7 +13,7 @@ fecha se mueve sin que queden el antes, el después y el motivo.
 import pytest
 
 from db_config import db
-from models.catalogo_ot import CatalogoOT, EventoAuditoria, OTOrigen
+from models.catalogo_ot import CatalogoOT, EventoAuditoria, OTOrigen, OTPlanificacion
 from models.produccion import BitacoraOT
 from models.usuario import RolSistema, Usuario
 from utils.production_schema import ensure_production_storage_schema
@@ -137,6 +137,7 @@ def test_correcting_the_start_date_without_a_reason_is_allowed(
         json=_payload(
             ot=order['number'],
             fecha_iniciado='2026-09-02',
+            fecha_termino=order['dates']['end'] or '',
             expected_version=order['version'],
         ),
     )
@@ -146,6 +147,9 @@ def test_correcting_the_start_date_without_a_reason_is_allowed(
         assert db.session.get(
             CatalogoOT, ids['ot']
         ).fecha_iniciado.isoformat() == '2026-09-02'
+        assert OTPlanificacion.query.filter_by(
+            ot_id=ids['ot']
+        ).one().plan_inicio_fabricacion.isoformat() == '2026-09-02'
 
 
 def test_a_reprogramming_keeps_the_previous_date_and_the_reason(

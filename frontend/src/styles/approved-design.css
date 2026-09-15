@@ -265,6 +265,7 @@ select optgroup { font-weight: 700; }
    un filtro no se sienta distinto según la pantalla en la que esté. */
 .toolbar-select:hover:not(:focus-within),
 .dashboard-filter-bar label:hover:not(:focus-within),
+.dashboard-filter-control:hover:not(:focus-within),
 .dashboard-period-select:hover select:not(:disabled) { border-color: var(--tsm-border-selected); }
 
 /* Los envoltorios que ya dibujan su propia punta (.toolbar-select con icono,

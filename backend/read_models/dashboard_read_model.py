@@ -1143,23 +1143,19 @@ def build_dashboard(period, *, include_confidential=False, today=None):
                 ),
             })
 
+    current = _current_dashboard(
+        period, schema=schema, physical_progress=physical_progress,
+    )
+
     if tareo_ready:
-        missing_meta = db.session.execute(
-            select(func.count(CatalogoOT.item))
-            .select_from(CatalogoOT)
-            .outerjoin(OTPlanificacion, OTPlanificacion.ot_id == CatalogoOT.item)
-            .where(
-                CatalogoOT.archivado.is_(False),
-                or_(
-                    OTPlanificacion.ot_id.is_(None),
-                    OTPlanificacion.plan_inicio_fabricacion.is_(None),
-                ),
-            )
-        ).scalar_one()
-        quality.orders_without_fabrication_dates = int(missing_meta or 0)
+        # La advertencia vive en el Dashboard de estado actual, por lo que su
+        # cifra debe usar la misma población de OTs activas que el indicador.
+        # Contar todo el catálogo hacía que una vista de 3 OTs informara 126.
+        missing_meta = current['kpis']['without_fabrication_start']
+        quality.orders_without_fabrication_dates = missing_meta
         if missing_meta:
             quality.notes.append(
-                f'{missing_meta} OT no tienen fecha de inicio de fabricación '
+                f'{missing_meta} OT activas no tienen fecha de inicio de fabricación '
                 'registrada y no pueden ubicarse en el periodo.'
             )
             alerts.append({
@@ -1171,9 +1167,6 @@ def build_dashboard(period, *, include_confidential=False, today=None):
                 ),
             })
 
-    current = _current_dashboard(
-        period, schema=schema, physical_progress=physical_progress,
-    )
     payload = {
         'period': period.as_dict(),
         'kpis': {

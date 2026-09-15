@@ -586,6 +586,9 @@ def test_missing_fabrication_metadata_is_reported_not_invented(
     quality = data['data_quality']
     # The conftest OT has no ot_produccion_meta row at all.
     assert quality['orders_without_fabrication_dates'] >= 1
+    assert quality['orders_without_fabrication_dates'] == (
+        data['current']['kpis']['without_fabrication_start']
+    )
     assert quality['tareo_available'] is True
     assert any('fecha de inicio de fabricación' in note for note in quality['notes'])
     assert any(

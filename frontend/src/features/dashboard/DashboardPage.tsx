@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useCan } from '../../shared/session'
 import { Icon } from '../../shared/ui/Icon'
@@ -48,6 +48,117 @@ const emptyExploration: ExplorationFilters = {
 
 function asError(reason: unknown) {
   return reason instanceof Error ? reason : new Error('No se pudo cargar el dashboard.')
+}
+
+interface DashboardFilterOption {
+  value: string
+  label: string
+}
+
+function DashboardMenuFilter({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string
+  value: string
+  options: DashboardFilterOption[]
+  onChange: (value: string) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const selectedIndex = Math.max(0, options.findIndex((option) => option.value === value))
+  const [activeIndex, setActiveIndex] = useState(selectedIndex)
+  const rootRef = useRef<HTMLDivElement>(null)
+  const listRef = useRef<HTMLDivElement>(null)
+  const listId = useId()
+  const selected = options[selectedIndex]
+
+  useEffect(() => {
+    if (!open) return
+    const closeOutside = (event: PointerEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false)
+    }
+    document.addEventListener('pointerdown', closeOutside)
+    return () => document.removeEventListener('pointerdown', closeOutside)
+  }, [open])
+
+  useEffect(() => {
+    if (!open) return
+    const activeOption = listRef.current
+      ?.querySelector<HTMLElement>(`[data-option-index="${activeIndex}"]`)
+    activeOption?.scrollIntoView?.({ block: 'nearest' })
+  }, [activeIndex, open])
+
+  const choose = (nextValue: string) => {
+    onChange(nextValue)
+    setOpen(false)
+  }
+
+  const handleKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>) => {
+    if (event.key === 'Escape' && open) {
+      event.preventDefault()
+      setOpen(false)
+      return
+    }
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp' || event.key === 'Home' || event.key === 'End') {
+      event.preventDefault()
+      setOpen(true)
+      setActiveIndex((current) => {
+        if (!open) return selectedIndex
+        if (event.key === 'Home') return 0
+        if (event.key === 'End') return options.length - 1
+        const delta = event.key === 'ArrowDown' ? 1 : -1
+        return Math.min(options.length - 1, Math.max(0, current + delta))
+      })
+      return
+    }
+    if (open && (event.key === 'Enter' || event.key === ' ')) {
+      event.preventDefault()
+      choose(options[activeIndex]?.value ?? value)
+    }
+  }
+
+  return <div
+    className="dashboard-filter-control dashboard-filter-control--menu"
+    ref={rootRef}
+    onBlur={(event) => {
+      if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOpen(false)
+    }}
+  >
+    <span>{label}</span>
+    <button
+      type="button"
+      className="dashboard-filter-trigger"
+      role="combobox"
+      aria-label={label}
+      aria-controls={listId}
+      aria-expanded={open}
+      aria-haspopup="listbox"
+      aria-activedescendant={open ? `${listId}-option-${activeIndex}` : undefined}
+      onClick={() => {
+        setActiveIndex(selectedIndex)
+        setOpen((current) => !current)
+      }}
+      onKeyDown={handleKeyDown}
+    >
+      <span className="dashboard-filter-trigger__value">{selected?.label ?? ''}</span>
+      <Icon name="chevronDown" />
+    </button>
+    {open && <div className="dashboard-filter-menu" id={listId} role="listbox" aria-label={`Opciones de ${label}`} ref={listRef}>
+      {options.map((option, index) => <button
+        type="button"
+        className={`dashboard-filter-option${index === activeIndex ? ' is-active' : ''}`}
+        id={`${listId}-option-${index}`}
+        role="option"
+        aria-selected={option.value === value}
+        data-option-index={index}
+        key={option.value || 'all'}
+        onMouseEnter={() => setActiveIndex(index)}
+        onClick={() => choose(option.value)}
+      >{option.label}</button>)}
+    </div>}
+  </div>
 }
 
 function DashboardKpi({
@@ -387,6 +498,7 @@ export function DashboardPage() {
   const contextualCostTotal = contextualCosts.reduce((sum, row) => sum + Number(row.labor_cost || 0), 0)
   const hasLabor = tareoAvailable && contextualLabor.some((row) => row.processes.some((process) => Number(process.man_hours) > 0))
   const trackingCoverage = focusedOrders.length ? focusedView.kpis.with_tracking / focusedOrders.length * 100 : 0
+  const dataQualityCount = data.data_quality.orders_without_fabrication_dates || data.data_quality.notes.length
   const processFocusName = processFocus ? view.processStatus.find((row) => row.process_id === processFocus.processId)?.name : null
   const progressFocusLabel: Record<ProgressRangeKey, string> = {
     not_started: 'Sin iniciar',
@@ -432,7 +544,18 @@ export function DashboardPage() {
     </div>
     <div className="dashboard-filter-bar" aria-label="Filtros del dashboard">
       <label><span>Estado OT</span><select aria-label="Estado de OT" value={scope} onChange={(event) => { setScope(event.target.value as OrderScope); clearExploration() }}><option value="all">Todas</option><option value="active">Activas</option><option value="production">En producción</option><option value="completed">Producción completada</option></select></label>
-      <label><span>Cliente</span><select aria-label="Cliente" value={client} onChange={(event) => { setClient(event.target.value); clearExploration() }}><option value="">Todos los clientes</option>{data.current.orders.some((order) => !order.client) && <option value={NO_CLIENT_FILTER}>Sin cliente</option>}{data.current.filters.clients.map((option) => <option key={option} value={option}>{option}</option>)}</select></label>
+      <DashboardMenuFilter
+        label="Cliente"
+        value={client}
+        options={[
+          { value: '', label: 'Todos los clientes' },
+          ...(data.current.orders.some((order) => !order.client)
+            ? [{ value: NO_CLIENT_FILTER, label: 'Sin cliente' }]
+            : []),
+          ...data.current.filters.clients.map((option) => ({ value: option, label: option })),
+        ]}
+        onChange={(nextClient) => { setClient(nextClient); clearExploration() }}
+      />
       <label><span>Site</span><select aria-label="Site" value={site} onChange={(event) => { setSite(event.target.value); clearExploration() }}><option value="">Todos los sites</option>{data.current.filters.sites.map((option) => <option key={option} value={option}>{option}</option>)}</select></label>
       <div className="dashboard-filter-result"><strong>{integer.format(filteredOrders.length)}</strong><span>OTs en vista</span></div>
       <button type="button" className="button button--quiet" disabled={!filtersChanged && !explorationActive} onClick={resetFilters}>Restablecer</button>
@@ -441,7 +564,7 @@ export function DashboardPage() {
           para que abrirla no empuje los KPI hacia abajo. */}
       {data.data_quality.notes.length > 0 && (
         <details className="dashboard-data-notes">
-          <summary><Icon name="info" /> Calidad de datos · {data.data_quality.notes.length}</summary>
+          <summary><Icon name="info" /> Calidad de datos · {dataQualityCount}</summary>
           <ul>{data.data_quality.notes.map((note) => <li key={note}>{note}</li>)}</ul>
         </details>
       )}

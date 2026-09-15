@@ -5,15 +5,16 @@ REST endpoints (``POST /api/v1/orders``, ``PATCH /api/v1/orders/<id>``) route
 through this module, so the validation, the duplicate rule and the optimistic
 concurrency semantics exist exactly once.
 
-``catalogo_ot`` is structurally frozen: this service only reads and writes the
-columns that already exist.
+``catalogo_ot`` is structurally frozen: this service only reads and writes its
+existing columns, while mirroring an explicit fabrication-start correction to
+the normalized planning record consumed by the Dashboard.
 """
 
 import re
 from datetime import date, datetime, timezone
 
 from db_config import db
-from models.catalogo_ot import CatalogoOT, OTOrigen
+from models.catalogo_ot import CatalogoOT, OTOrigen, OTPlanificacion
 from services import audit_trail
 from utils.schema_capabilities import get_schema_capabilities
 
@@ -179,6 +180,37 @@ def _configured_fabrication_end(order):
     return order.fecha_termino
 
 
+def _sync_configured_fabrication_start(order, previous_start, *, actor=None, reason=''):
+    """Keep the Dashboard plan aligned with an explicit OT start correction.
+
+    The edit form names ``catalogo_ot.fecha_iniciado`` as the configured
+    fabrication start.  Planning owns the normalized value consumed by the
+    Dashboard, so changing that field must update both representations.
+    """
+    if (
+        previous_start == order.fecha_iniciado
+        or not get_schema_capabilities().supports_ot_planificacion
+    ):
+        return
+    plan = OTPlanificacion.query.filter_by(ot_id=order.item).with_for_update().first()
+    if plan is None:
+        plan = OTPlanificacion(ot_id=order.item)
+        db.session.add(plan)
+        db.session.flush()
+    previous_plan_start = plan.plan_inicio_fabricacion
+    plan.plan_inicio_fabricacion = order.fecha_iniciado
+    audit_trail.record_change(
+        'OT_PLAN_MODIFICADO',
+        entidad_tipo='ot_planificacion',
+        entidad_id=order.item,
+        ot_id=order.item,
+        before={'plan_inicio_fabricacion': previous_plan_start},
+        after={'plan_inicio_fabricacion': order.fecha_iniciado},
+        motivo=reason or 'Corrección del inicio de fabricación desde la OT.',
+        actor=actor,
+    )
+
+
 def create_work_order(payload, *, actor=None):
     """Create an OT, rejecting a duplicate code before touching the session."""
     if CatalogoOT.query.filter_by(ot=payload['ot']).first():
@@ -342,6 +374,12 @@ def apply_work_order_update(order, payload, *, actor=None):
     order.incrementar_version()
 
     after = _order_snapshot(order)
+    _sync_configured_fabrication_start(
+        order,
+        before['fecha_iniciado'],
+        actor=actor,
+        reason=payload['motivo'],
+    )
     # Una reprogramación y una corrección de transcripción no son el mismo
     # hecho aunque el formulario las guarde a la vez: la primera mueve un
     # compromiso y la segunda arregla una copia mal hecha. Se registran por
