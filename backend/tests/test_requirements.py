@@ -71,6 +71,18 @@ def test_creates_purchase_requirement_with_details(login, ids):
     assert data['estado'] == 'PENDIENTE'
 
 
+def test_requester_name_can_differ_from_the_account_that_registers(login, ids):
+    client = login('admin')
+    payload = purchase_payload(numero='REQ-SOLICITANTE', ot=ids['ot'])
+    payload['solicitante_nombre'] = 'Almacén · Turno A'
+
+    created = create(client, payload).get_json()['data']
+    # La cuenta sigue siendo la que registra, pero el papel muestra al
+    # solicitante indicado por quien lo crea.
+    assert created['solicitante_id'] == ids['users']['admin']
+    assert created['solicitante_nombre'] == 'Almacén · Turno A'
+
+
 def test_creates_service_requirement_without_quantity(login, ids):
     client = login('admin')
     response = create(client, service_payload(ot=ids['ot']))
@@ -151,6 +163,21 @@ def test_update_adds_modifies_and_removes_details(login, ids):
     assert conservado['nombre'] == 'Plancha 6mm'
     # El segundo detalle original desapareció al no venir en la carga.
     assert 'Electrodo 7018' not in [d['nombre'] for d in data['detalles']]
+
+
+def test_update_allows_changing_the_visible_requester_name(login, ids):
+    client = login('admin')
+    created = create(client, purchase_payload(numero='REQ-SOL-EDIT', ot=ids['ot'])).get_json()['data']
+
+    response = client.put(
+        f"/api/v1/requirements/{created['id']}",
+        json={'solicitante_nombre': 'Luis · Mantenimiento'},
+    )
+
+    assert response.status_code == 200
+    updated = response.get_json()['data']
+    assert updated['solicitante_id'] == ids['users']['admin']
+    assert updated['solicitante_nombre'] == 'Luis · Mantenimiento'
 
 
 def test_update_rolls_back_completely_when_a_row_fails(app, login, ids):
@@ -448,7 +475,7 @@ def test_ten_items_leave_the_template_table_untouched(app, login, ids):
 
 
 def test_the_note_is_printed_below_the_table(app, login, ids):
-    """La nota va tres filas por debajo de donde termina la tabla."""
+    """La nota va dos filas por debajo de donde termina la tabla."""
     client = login('admin')
     detalles = [{'nombre': f'Item {index}', 'cantidad': '1', 'unidad': 'und'}
                 for index in range(1, 14)]
@@ -458,8 +485,8 @@ def test_the_note_is_printed_below_the_table(app, login, ids):
     }).get_json()['data']
 
     sheet = _export(app, created['id'])[0].active
-    # 13 ítems: la tabla termina en la fila 21 y la nota cae en la 24.
-    assert sheet['B24'].value == 'NOTA: Entregar en almacén central.'
+    # 13 ítems: la tabla termina en la fila 21 y la nota cae en la 23.
+    assert sheet['B23'].value == 'NOTA: Entregar en almacén central.'
     assert 'OBSERVACIONES' not in (
         ' '.join(str(cell.value) for row in sheet.iter_rows() for cell in row if cell.value)
     ).upper()
@@ -474,8 +501,8 @@ def test_the_note_label_is_printed_even_when_empty(app, login, ids):
     }).get_json()['data']
 
     sheet = _export(app, created['id'])[0].active
-    # Con pocos ítems la tabla ocupa sus 10 filas (9..18): la nota va en la 21.
-    assert sheet['B21'].value == 'NOTA:'
+    # Con pocos ítems la tabla ocupa sus 10 filas (9..18): la nota va en la 20.
+    assert sheet['B20'].value == 'NOTA:'
 
 
 def test_the_service_note_follows_its_own_table(app, login, ids):
@@ -486,7 +513,7 @@ def test_the_service_note_follows_its_own_table(app, login, ids):
     }).get_json()['data']
 
     sheet = _export(app, created['id'])[0].active
-    assert sheet['B21'].value == 'NOTA: Coordinar con planta.'
+    assert sheet['B20'].value == 'NOTA: Coordinar con planta.'
 
 
 def test_export_does_not_modify_the_repository_template(app, login, ids):

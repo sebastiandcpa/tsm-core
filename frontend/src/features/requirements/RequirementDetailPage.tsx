@@ -241,7 +241,7 @@ export function RequirementDetailPage() {
           />
         ) : (
           <div className="data-table-scroll">
-            <table className="data-table requirement-detail-table">
+            <table className={`data-table requirement-detail-table ${isPurchase ? 'is-purchase' : 'is-service'}`}>
               <thead>
                 <tr>
                   <th scope="col" className="requirement-detail-table__order">#</th>

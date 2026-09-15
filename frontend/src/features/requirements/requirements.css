@@ -157,7 +157,15 @@
   font-size: 15px;
   font-weight: 600;
 }
-.requirement-items__table { min-width: 760px; }
+.requirement-items__table { min-width: 920px; table-layout: fixed; }
+/* En compra el producto es el dato operativo a identificar. Cantidad y unidad
+   son datos breves, por eso reciben medidas fijas y no compiten con el texto. */
+.requirement-items__table.is-purchase th:nth-child(1) { width: 44%; }
+.requirement-items__table.is-purchase th:nth-child(2) { width: 30%; }
+.requirement-items__table.is-purchase th:nth-child(3) { width: 84px; }
+.requirement-items__table.is-purchase th:nth-child(4) { width: 70px; }
+.requirement-items__table.is-purchase th:nth-child(5) { width: 150px; }
+.requirement-items__table.is-purchase th:nth-child(6) { width: 56px; }
 /* Servicios: el alcance suele ser un texto largo y el nombre del servicio no,
    así que la descripción es la columna dominante. `table-layout: fixed` es lo
    que hace que los porcentajes manden sobre el contenido. */
@@ -195,9 +203,22 @@
   font-size: 15px;
   font-weight: 600;
 }
-.requirement-detail-table { table-layout: fixed; min-width: 820px; }
+.requirement-detail-table { table-layout: fixed; min-width: 920px; }
 .requirement-detail-table__order { width: 52px; text-align: center; }
 .requirement-detail-table tbody td { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.requirement-detail-table.is-purchase th:nth-child(2) { width: 44%; }
+.requirement-detail-table.is-purchase th:nth-child(3) { width: 30%; }
+.requirement-detail-table.is-purchase th:nth-child(4) { width: 84px; }
+.requirement-detail-table.is-purchase th:nth-child(5) { width: 70px; }
+.requirement-detail-table.is-purchase th:nth-child(6) { width: 150px; }
+/* El producto no se recorta: una fila puede ganar altura para mostrar el dato
+   completo, mientras que la especificación conserva la densidad de tabla. */
+.requirement-detail-table.is-purchase tbody td:nth-child(2) {
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .requirement-detail-table .toolbar-select { height: 32px; width: 100%; }
 .requirement-detail-table .toolbar-select select { height: 30px; width: 100%; font-size: 12px; }
 .requirement-observations-card .panel-body p { margin: 0; color: var(--tsm-fg-subtle); font-size: 12.5px; line-height: 1.5; }
@@ -297,6 +318,13 @@
   max-height: none;
   flex: 0 1 auto;
   flex-shrink: 1;
+}
+
+/* Una sola línea debe medir lo que mide una sola línea. El mínimo alto se
+   conserva para listado y formulario, donde hay una fila disponible para
+   continuar escribiendo. */
+.requirement-detail-page > .requirement-detail-list > .data-table-scroll {
+  min-height: 0;
 }
 
 /* Vista maximizada: sólo el requerimiento y su lista, sobre el resto de la

@@ -259,7 +259,12 @@ def create_requirement(payload, current_user):
 
 
 def _assign_requester(requerimiento, payload, current_user):
-    """El solicitante es el usuario autenticado salvo indicación explícita."""
+    """Registra la cuenta que crea y el nombre visible del solicitante.
+
+    La cuenta autenticada conserva la trazabilidad del documento. El nombre
+    visible puede representar a otra persona o área que hizo la solicitud,
+    por lo que no se fuerza a coincidir con el perfil que la registra.
+    """
     requested_id = payload.get('solicitante_id')
     if requested_id:
         from models.usuario import Usuario
@@ -270,10 +275,14 @@ def _assign_requester(requerimiento, payload, current_user):
             )
         requerimiento.solicitante_id = user.id
         requerimiento.solicitante_nombre = user.nombre
-        return
     if requerimiento.solicitante_id is None and current_user is not None:
         requerimiento.solicitante_id = current_user.id
         requerimiento.solicitante_nombre = current_user.nombre
+    requested_name = _clean_text(
+        payload.get('solicitante_nombre'), 'El solicitante', max_length=160,
+    )
+    if requested_name:
+        requerimiento.solicitante_nombre = requested_name
 
 
 def update_requirement(requirement_id, payload, current_user):
@@ -302,7 +311,7 @@ def update_requirement(requirement_id, payload, current_user):
         )
     if 'ot_id' in payload or 'ot' in payload:
         _apply_reference(requerimiento, reference_from_payload(payload))
-    if 'solicitante_id' in payload:
+    if 'solicitante_id' in payload or 'solicitante_nombre' in payload:
         _assign_requester(requerimiento, payload, current_user)
 
     # Cambiar de tipo reinterpreta los estados terminales de cada detalle, así

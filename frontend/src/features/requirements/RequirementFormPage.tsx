@@ -27,13 +27,12 @@ function today(): string {
   return new Date().toISOString().slice(0, 10)
 }
 
-// El solicitante no forma parte del borrador: lo asigna el backend con el
-// usuario autenticado. El formulario sólo lo muestra.
-function emptyDraft(): RequirementDraft {
+function emptyDraft(solicitanteNombre = ''): RequirementDraft {
   return {
     numero: '',
     fecha: today(),
     tipo: 'COMPRA',
+    solicitante_nombre: solicitanteNombre,
     ot: '',
     observaciones: '',
     detalles: [emptyRow()],
@@ -77,7 +76,7 @@ export function RequirementFormPage({ mode }: RequirementFormPageProps) {
   const user = useSession()
   const fieldId = useId()
 
-  const [draft, setDraft] = useState<RequirementDraft>(emptyDraft)
+  const [draft, setDraft] = useState<RequirementDraft>(() => emptyDraft(user?.display_name ?? ''))
   const [loading, setLoading] = useState(mode === 'edit')
   const [saving, setSaving] = useState(false)
   const [progress, setProgress] = useState(0)
@@ -96,6 +95,7 @@ export function RequirementFormPage({ mode }: RequirementFormPageProps) {
           numero: data.numero,
           fecha: data.fecha ?? today(),
           tipo: data.tipo,
+          solicitante_nombre: data.solicitante_nombre ?? user?.display_name ?? '',
           ot: data.referencia_codigo ?? '',
           observaciones: data.observaciones ?? '',
           detalles: data.detalles.length > 0
@@ -348,13 +348,16 @@ export function RequirementFormPage({ mode }: RequirementFormPageProps) {
               <input
                 id={`${fieldId}-solicitante`}
                 type="text"
-                value={user?.display_name ?? ''}
-                readOnly
-                disabled
+                value={draft.solicitante_nombre}
+                maxLength={160}
+                disabled={saving}
                 aria-describedby={`${fieldId}-solicitante-hint`}
+                onChange={(event) => setDraft((current) => ({
+                  ...current, solicitante_nombre: event.target.value,
+                }))}
               />
               <small id={`${fieldId}-solicitante-hint`} className="field-hint">
-                Se registra con tu usuario.
+                Puedes indicar el nombre de quien solicita el requerimiento.
               </small>
             </div>
 

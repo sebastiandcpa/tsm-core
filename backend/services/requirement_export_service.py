@@ -57,10 +57,10 @@ TEMPLATE_ROWS = 10
 #: Celda del «Nº» bajo el título, verificada en ambos archivos.
 NUMBER_CELL = 'E4'
 
-#: La nota se imprime en la tercera fila por debajo de la tabla, con la
+#: La nota se imprime dos filas por debajo de la tabla, con la
 #: etiqueta del formato. Antes se llamaba «observaciones» en la interfaz;
 #: el dato es el mismo, sólo cambió cómo se llama en el papel y en pantalla.
-NOTE_ROW_GAP = 3
+NOTE_ROW_GAP = 2
 NOTE_LABEL = 'NOTA:'
 
 #: Mapping de columnas por tipo. Las columnas logísticas existen en el formato
@@ -350,7 +350,7 @@ class RequirementExportService:
     def _write_note(cls, sheet, requerimiento, item_count):
         """Escribe la nota del requerimiento debajo de la tabla.
 
-        Va en la primera columna de la tabla, tres filas por debajo de donde
+        Va en la primera columna de la tabla, dos filas por debajo de donde
         ésta termina —que es la última fila preformateada o el último ítem, lo
         que quede más abajo—, separada de ella para que no parezca una línea
         más. Se escribe siempre la etiqueta: en el papel es un campo del

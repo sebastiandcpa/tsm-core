@@ -85,6 +85,7 @@ export function RequirementItemsEditor({
                       id={`${fieldId}-nombre-${index}`}
                       type="text"
                       value={row.nombre}
+                      title={row.nombre || undefined}
                       maxLength={255}
                       disabled={disabled}
                       aria-invalid={invalid || undefined}

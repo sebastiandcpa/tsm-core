@@ -284,6 +284,25 @@ describe('Requerimientos · formulario', () => {
     expect(body.tipo).toBe('COMPRA')
     expect(body.detalles).toHaveLength(1)
   })
+
+  it('permite registrar un solicitante distinto de la cuenta activa', async () => {
+    const fetchMock = formFetch()
+    vi.stubGlobal('fetch', fetchMock)
+    const actor = userEvent.setup()
+    renderForm()
+
+    const requester = screen.getByLabelText('Solicitante') as HTMLInputElement
+    expect(requester.disabled).toBe(false)
+    await actor.clear(requester)
+    await actor.type(requester, 'Luis · Mantenimiento')
+    await actor.type(screen.getByLabelText('Número'), 'REQ-SOL-001')
+    await actor.type(screen.getByLabelText(/Producto de la fila 1/), 'Plancha 3mm')
+    await actor.type(screen.getByLabelText(/Cantidad de la fila 1/), '2')
+    await actor.click(screen.getByRole('button', { name: /Guardar requerimiento/ }))
+
+    const body = JSON.parse(String(writeCalls(fetchMock).at(-1)?.[1]?.body))
+    expect(body.solicitante_nombre).toBe('Luis · Mantenimiento')
+  })
 })
 
 

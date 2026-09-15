@@ -51,6 +51,7 @@ function serializeDraft(draft: RequirementDraft) {
     numero: draft.numero.trim(),
     fecha: draft.fecha,
     tipo: draft.tipo,
+    solicitante_nombre: draft.solicitante_nombre.trim() || null,
     ot: draft.ot.trim() || null,
     observaciones: draft.observaciones.trim() || null,
     detalles: draft.detalles

@@ -90,6 +90,8 @@ export interface RequirementDraft {
   numero: string
   fecha: string
   tipo: RequirementType
+  /** Nombre que aparecerá en el requerimiento; puede diferir de la cuenta que lo registra. */
+  solicitante_nombre: string
   /**
    * Lo que el usuario teclea en «OT / Centro de costo»: un número de OT o un
    * código del catálogo. El backend decide cuál es y dónde se guarda; la clave
