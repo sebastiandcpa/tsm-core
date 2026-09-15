@@ -57,11 +57,13 @@ interface DashboardFilterOption {
 
 function DashboardMenuFilter({
   label,
+  ariaLabel = label,
   value,
   options,
   onChange,
 }: {
   label: string
+  ariaLabel?: string
   value: string
   options: DashboardFilterOption[]
   onChange: (value: string) => void
@@ -131,7 +133,7 @@ function DashboardMenuFilter({
       type="button"
       className="dashboard-filter-trigger"
       role="combobox"
-      aria-label={label}
+      aria-label={ariaLabel}
       aria-controls={listId}
       aria-expanded={open}
       aria-haspopup="listbox"
@@ -145,7 +147,7 @@ function DashboardMenuFilter({
       <span className="dashboard-filter-trigger__value">{selected?.label ?? ''}</span>
       <Icon name="chevronDown" />
     </button>
-    {open && <div className="dashboard-filter-menu" id={listId} role="listbox" aria-label={`Opciones de ${label}`} ref={listRef}>
+    {open && <div className="dashboard-filter-menu" id={listId} role="listbox" aria-label={`Opciones de ${ariaLabel}`} ref={listRef}>
       {options.map((option, index) => <button
         type="button"
         className={`dashboard-filter-option${index === activeIndex ? ' is-active' : ''}`}
@@ -543,7 +545,18 @@ export function DashboardPage() {
       <DashboardKpi label="Sin fecha de inicio" value={integer.format(view.kpis.without_fabrication_start)} helper="Dato de fabricación pendiente" tone={view.kpis.without_fabrication_start > 0 ? 'is-warning' : ''} />
     </div>
     <div className="dashboard-filter-bar" aria-label="Filtros del dashboard">
-      <label><span>Estado OT</span><select aria-label="Estado de OT" value={scope} onChange={(event) => { setScope(event.target.value as OrderScope); clearExploration() }}><option value="all">Todas</option><option value="active">Activas</option><option value="production">En producción</option><option value="completed">Producción completada</option></select></label>
+      <DashboardMenuFilter
+        label="Estado OT"
+        ariaLabel="Estado de OT"
+        value={scope}
+        options={[
+          { value: 'all', label: 'Todas' },
+          { value: 'active', label: 'Activas' },
+          { value: 'production', label: 'En producción' },
+          { value: 'completed', label: 'Producción completada' },
+        ]}
+        onChange={(nextScope) => { setScope(nextScope as OrderScope); clearExploration() }}
+      />
       <DashboardMenuFilter
         label="Cliente"
         value={client}
@@ -556,7 +569,15 @@ export function DashboardPage() {
         ]}
         onChange={(nextClient) => { setClient(nextClient); clearExploration() }}
       />
-      <label><span>Site</span><select aria-label="Site" value={site} onChange={(event) => { setSite(event.target.value); clearExploration() }}><option value="">Todos los sites</option>{data.current.filters.sites.map((option) => <option key={option} value={option}>{option}</option>)}</select></label>
+      <DashboardMenuFilter
+        label="Site"
+        value={site}
+        options={[
+          { value: '', label: 'Todos los sites' },
+          ...data.current.filters.sites.map((option) => ({ value: option, label: option })),
+        ]}
+        onChange={(nextSite) => { setSite(nextSite); clearExploration() }}
+      />
       <div className="dashboard-filter-result"><strong>{integer.format(filteredOrders.length)}</strong><span>OTs en vista</span></div>
       <button type="button" className="button button--quiet" disabled={!filtersChanged && !explorationActive} onClick={resetFilters}>Restablecer</button>
       {/* La calidad de datos ocupaba una franja propia a todo el ancho para una
