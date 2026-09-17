@@ -473,8 +473,8 @@ html:not([data-theme="dark"]) .appbar__logo--dark,
 
   .appbar__menu::before {
     position: absolute;
-    top: 22px;
-    left: 16px;
+    top: 24px;
+    left: 58px;
     color: var(--tsm-fg-subtle);
     content: 'Módulos';
     font-size: var(--tsm-type-caption);
@@ -544,6 +544,10 @@ html:not([data-theme="dark"]) .appbar__logo--dark,
   .appbar__user { width: 40px; height: 44px; }
   .appbar__avatar { width: 28px; height: 28px; }
   .app-main { padding: 14px 10px 32px; }
+}
+
+@media (max-width: 560px) {
+  .is-drawer-open .appbar__right { visibility: hidden; }
 }
 
 @media (prefers-reduced-motion: reduce) {
