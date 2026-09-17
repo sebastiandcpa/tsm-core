@@ -318,10 +318,44 @@ export function PhotoEditor({
     }))
   }
 
+  /**
+   * Un recorte que ocupa todo el ancho (o todo el alto) no se puede arrastrar:
+   * no le queda margen hacia ningún lado y parece que la selección se trabó.
+   * Al imponer una proporción se deja holgura para que siempre pueda moverse;
+   * quien quiera el máximo lo consigue estirando las manijas.
+   */
+  const MARGIN = 0.9
+
+  function withMargin(rect: CropRect): CropRect {
+    if (rect.width < 0.995 && rect.height < 0.995) return rect
+    const width = rect.width * MARGIN
+    const height = rect.height * MARGIN
+    return {
+      width,
+      height,
+      x: rect.x + (rect.width - width) / 2,
+      y: rect.y + (rect.height - height) / 2,
+    }
+  }
+
+  /** El recorte más grande con esa proporción que cabe en la imagen. */
+  function largestForRatio(value: number): CropRect {
+    const widthFirst = !view || view.width / view.height <= value
+    const width = widthFirst ? 1 : ((view!.height * value) / view!.width)
+    const height = widthFirst && view ? ((view.width / value) / view.height) : 1
+    return { x: (1 - width) / 2, y: (1 - height) / 2, width, height }
+  }
+
   function selectAspect(id: string) {
     setAspect(id)
     const next = ASPECTS.find((item) => item.id === id)?.value ?? null
-    if (!next || !draft.crop || !view) return
+    if (!next || !view) return
+    // Sin recorte previo, la proporción encuadra la foto en lugar de no hacer
+    // nada: elegirla ya es pedir ese encuadre.
+    if (!draft.crop) {
+      setDraft((current) => ({ ...current, crop: clampCrop(withMargin(largestForRatio(next))) }))
+      return
+    }
     // Reencuadra lo ya seleccionado en lugar de obligar a dibujarlo otra vez.
     const crop = draft.crop
     const pixelWidth = crop.width * view.width
@@ -329,31 +363,22 @@ export function PhotoEditor({
     const fitted = height <= 1
       ? { ...crop, height }
       : { ...crop, width: (crop.height * view.height * next) / view.width }
+    const framed = withMargin(fitted)
     setDraft((current) => ({
       ...current,
       crop: clampCrop({
-        ...fitted,
-        x: Math.min(fitted.x, 1 - Math.min(fitted.width, 1)),
-        y: Math.min(fitted.y, 1 - Math.min(fitted.height, 1)),
+        ...framed,
+        x: Math.min(Math.max(framed.x, 0), 1 - Math.min(framed.width, 1)),
+        y: Math.min(Math.max(framed.y, 0), 1 - Math.min(framed.height, 1)),
       }),
     }))
   }
 
-  /** Encuadre centrado del tamaño máximo posible para la proporción elegida. */
+  /** Encuadre centrado, con holgura suficiente para poder reubicarlo. */
   function centerCrop() {
     if (!view) return
-    const next = ratio
-    if (!next) {
-      setDraft((current) => ({ ...current, crop: { x: 0.1, y: 0.1, width: 0.8, height: 0.8 } }))
-      return
-    }
-    const widthFirst = view.width / view.height <= next
-    const width = widthFirst ? 1 : ((view.height * next) / view.width)
-    const height = widthFirst ? ((view.width / next) / view.height) : 1
-    setDraft((current) => ({
-      ...current,
-      crop: clampCrop({ x: (1 - width) / 2, y: (1 - height) / 2, width, height }),
-    }))
+    const framed = ratio ? withMargin(largestForRatio(ratio)) : { x: 0.1, y: 0.1, width: 0.8, height: 0.8 }
+    setDraft((current) => ({ ...current, crop: clampCrop(framed) }))
   }
 
   function apply() {

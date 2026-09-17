@@ -5,6 +5,8 @@ import {
   MAX_STRUCTURE_LENGTH,
   generatePhotoReport,
   getOrderPhotos,
+  getOrderProcessScope,
+  type OrderScopeProcess,
   type OtPhoto,
 } from '../api'
 import {
@@ -78,6 +80,29 @@ interface PhotoDerivative {
 
 function seedProcesses(): ReportProcess[] {
   return PROCESS_SEED.map((name, index) => ({ key: `seed-${index}`, name, photos: [] }))
+}
+
+/**
+ * Pestañas a partir del alcance real de la OT.
+ *
+ * La lista fija de diez procesos obligaba a cerrar a mano los que la OT no
+ * recorre: una que sólo pasa por habilitado, armado, soldadura, limpieza y
+ * galvanizado mostraba cinco pestañas de más. El alcance sale del Packing List
+ * confirmado, en el orden de la ruta.
+ *
+ * MATERIA PRIMA encabeza siempre: no es un proceso de la ruta sino el material
+ * con el que la OT empieza, y todo reporte lo documenta.
+ */
+function scopedProcesses(scope: OrderScopeProcess[]): ReportProcess[] {
+  const ordered = scope
+    .slice()
+    .sort((a, b) => a.order - b.order)
+    .map((item) => ({
+      key: `scope-${item.process_id}`,
+      name: item.name.toLocaleUpperCase('es'),
+      photos: [] as string[],
+    }))
+  return [{ key: 'seed-0', name: 'MATERIA PRIMA', photos: [] }, ...ordered]
 }
 
 export function PhotoReportDialog({
@@ -176,6 +201,25 @@ export function PhotoReportDialog({
       })
       .finally(() => setReloading(false))
   }, [order.id, reloading])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    getOrderProcessScope(order.id, controller.signal)
+      .then((scope) => {
+        if (controller.signal.aborted || scope.length === 0) return
+        // Sólo mientras nadie haya tocado las pestañas: el alcance llega al
+        // abrir, antes de que se asigne ninguna fotografía.
+        setProcesses((current) => (
+          current.every((process) => process.photos.length === 0 && process.key.startsWith('seed-'))
+            ? scopedProcesses(scope)
+            : current
+        ))
+      })
+      .catch(() => {
+        // Sin alcance disponible se mantiene la lista completa.
+      })
+    return () => controller.abort()
+  }, [order.id])
 
   useEffect(() => () => { if (reportUrl) URL.revokeObjectURL(reportUrl) }, [reportUrl])
 

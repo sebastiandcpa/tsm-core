@@ -16,6 +16,27 @@ export async function getReportsOrders(signal?: AbortSignal) {
   return getJson<ReportsOrdersResponse>('/api/v1/reports/orders', signal)
 }
 
+export interface OrderScopeProcess {
+  process_id: number
+  code: string
+  name: string
+  order: number
+}
+
+/**
+ * Procesos que la OT realmente recorre, en el orden de su ruta.
+ *
+ * Es el mismo alcance que usa el plan por proceso: sale del Packing List
+ * confirmado de la OT, no de una lista fija. Una OT que no pasa por Arenado no
+ * tiene por qué mostrar esa pestaña en el reporte fotográfico.
+ */
+export async function getOrderProcessScope(orderId: number, signal?: AbortSignal) {
+  const response = await getJson<{ data: { items: OrderScopeProcess[] } }>(
+    `/api/v1/production/orders/${orderId}/process-plan`, signal,
+  )
+  return response.data.items || []
+}
+
 // The photographic report is a real operational OT capability. These routes
 // are its current backend contract; visibility is not coupled to the separate
 // commercial reports screen or to its reports.generate presentation gate.
