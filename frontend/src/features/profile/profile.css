@@ -208,7 +208,6 @@
 .profile-roles li:first-child { padding-top: 2px; }
 .profile-roles li:last-child { border-bottom: 0; }
 .profile-roles li.is-empty { min-height: 36px; color: var(--tsm-fg-faint); font-size: 12px; }
-.profile-roles li svg { flex: 0 0 auto; color: var(--tsm-fg-brand); }
 .profile-roles strong { display: block; color: var(--tsm-fg-default); font-size: 12.5px; font-weight: 700; }
 .profile-roles small { display: block; margin-top: 3px; color: var(--tsm-fg-subtle); font-size: 10.5px; }
 .profile-roles-note { margin-top: 12px; line-height: 1.5; }
@@ -222,7 +221,6 @@
   gap: 12px;
 }
 
-.profile-security-header > svg { color: var(--tsm-fg-brand); }
 .profile-security-form { gap: 15px; }
 
 .profile-password-field {
@@ -277,28 +275,79 @@
   font-size: 10.5px;
 }
 
-.profile-strength__label strong { color: var(--tsm-fg-default); font-weight: 700; }
+/* El tono viaja por un solo token: barra, aguja y valor cambian juntos en vez
+   de colorearse cada uno por su cuenta. */
+.profile-strength { --tone: var(--tsm-border-strong); }
+.profile-strength[data-tone="weak"] { --tone: var(--tsm-danger-fg); }
+.profile-strength[data-tone="fair"] { --tone: var(--tsm-warning-fg); }
+.profile-strength[data-tone="good"] { --tone: var(--tsm-info-fg); }
+.profile-strength[data-tone="strong"] { --tone: var(--tsm-success-fg); }
 
+.profile-strength__label strong {
+  color: var(--tone);
+  font-weight: 700;
+  transition: color 240ms ease-out;
+}
+.profile-strength[data-tone="idle"] .profile-strength__label strong { color: var(--tsm-fg-subtle); }
+
+/* Escala graduada, no barra de carga: la pista lleva una marca en cada uno de
+   los cinco requisitos, así el relleno se lee contra hitos concretos. */
 .profile-strength__track {
+  position: relative;
   width: 100%;
-  height: 4px;
-  overflow: hidden;
-  border-radius: 2px;
-  background: var(--tsm-bg-surface-sunken);
+  height: 6px;
+  overflow: visible;
+  border-radius: 3px;
+  background:
+    repeating-linear-gradient(
+      to right,
+      transparent 0 calc(20% - 1px),
+      var(--tsm-border) calc(20% - 1px) 20%
+    ),
+    var(--tsm-bg-surface-sunken);
 }
 
-.profile-strength__track span {
-  display: block;
-  height: 100%;
-  background: var(--tsm-warning-fg);
-  transition: background-color 140ms ease-out;
+/* El avance se anima con transform, no con ancho: así el navegador no rehace
+   la maquetación en cada pulsación. El salto de 20 en 20 era lo que se sentía
+   plano; ahora interpola con una salida exponencial y el color acompaña algo
+   más lento. */
+.profile-strength__fill {
+  position: absolute;
+  inset: 0;
+  border-radius: 3px;
+  background: var(--tone);
+  transform: scaleX(var(--ratio, 0));
+  transform-origin: left center;
+  transition: transform 320ms cubic-bezier(.2, .8, .2, 1), background-color 260ms ease-out;
 }
 
-.profile-strength__track span[data-score="0"] { background: transparent; }
-.profile-strength__track span[data-score="1"],
-.profile-strength__track span[data-score="2"] { background: var(--tsm-danger-fg); }
-.profile-strength__track span[data-score="4"] { background: var(--tsm-info-fg); }
-.profile-strength__track span[data-score="5"] { background: var(--tsm-success-fg); }
+/* Aguja en la cabeza del relleno, como la de un instrumento de medida. Ocupa
+   toda la pista y se desplaza con la misma curva, de modo que el borde derecho
+   marca siempre el valor. */
+.profile-strength__needle {
+  position: absolute;
+  top: -3px;
+  right: 0;
+  bottom: -3px;
+  left: 0;
+  opacity: .85;
+  transform: translateX(calc((var(--ratio, 0) - 1) * 100%));
+  transition: transform 320ms cubic-bezier(.2, .8, .2, 1), opacity 200ms ease-out;
+}
+
+.profile-strength__needle::after {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--tone);
+  content: '';
+  transition: background-color 260ms ease-out;
+}
+
+.profile-strength[data-tone="idle"] .profile-strength__needle { opacity: 0; }
 
 .profile-requirements {
   display: flex;
@@ -317,9 +366,63 @@
   font-size: 10.5px;
 }
 
+.profile-requirements li { transition: color 200ms ease-out; }
 .profile-requirements li svg { color: var(--tsm-fg-faint); }
+.profile-requirements__mark {
+  display: inline-flex;
+  transition: transform 220ms cubic-bezier(.2, .8, .2, 1);
+}
 .profile-requirements li.is-met { color: var(--tsm-success-fg); }
 .profile-requirements li.is-met svg { color: var(--tsm-success-fg); }
+.profile-requirements li.is-met .profile-requirements__mark { transform: scale(1.12); }
+
+/* Módulos con acceso: lista navegable, misma gramática que el resto de listas
+   del perfil (hairline, tono de superficie, sin tarjetas flotantes). */
+.profile-modules {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(216px, 1fr));
+  gap: 0 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.profile-modules li { border-top: 1px solid var(--tsm-border); }
+/* Las dos primeras filas abren la lista: sin línea encima. */
+.profile-modules li:nth-child(-n + 2) { border-top: 0; }
+
+.profile-modules a {
+  display: grid;
+  min-height: 44px;
+  align-content: center;
+  gap: 1px;
+  padding: 7px 10px;
+  border-radius: var(--tsm-radius-control);
+  color: inherit;
+  text-decoration: none;
+  transition: background-color 140ms ease-out;
+}
+
+.profile-modules a:hover { background: var(--tsm-bg-hover); }
+.profile-modules a:hover strong { color: var(--tsm-fg-brand); }
+.profile-modules a:focus-visible { outline: 2px solid var(--tsm-border-focus); outline-offset: 1px; }
+
+.profile-modules strong {
+  overflow: hidden;
+  transition: color 140ms ease-out;
+  color: var(--tsm-fg-default);
+  font-size: 12.5px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.profile-modules small {
+  overflow: hidden;
+  color: var(--tsm-fg-subtle);
+  font-size: 10.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 
 .profile-password-match {
   display: inline-flex;
@@ -354,7 +457,6 @@
   line-height: 1.4;
 }
 
-.profile-security-footer p svg { flex: 0 0 auto; color: var(--tsm-fg-brand); }
 
 @media (hover: hover) {
   .profile-password-input button:hover { background: var(--tsm-bg-hover); color: var(--tsm-fg-default); }
@@ -384,6 +486,15 @@
 
 @media (prefers-reduced-motion: reduce) {
   .profile-toast { animation: none; }
+  .profile-modules a,
   .profile-password-input button,
-  .profile-strength__track span { transition: none; }
+  .profile-requirements li,
+  .profile-requirements__mark,
+  .profile-strength__label strong { transition: none; }
+  /* El medidor no se congela: su desplazamiento es la respuesta a lo que se
+     escribe, no decoración. Con movimiento reducido recorre lo mismo en un
+     tramo corto y sin curva. */
+  .profile-strength__needle,
+  .profile-strength__fill { transition: transform 120ms linear; }
+  .profile-requirements li.is-met .profile-requirements__mark { transform: none; }
 }

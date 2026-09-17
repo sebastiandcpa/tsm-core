@@ -1,8 +1,12 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState, type CSSProperties, type FormEvent } from 'react'
+import { Link } from 'react-router-dom'
 import { ApiClientError } from '../../shared/api/client'
 import { ErrorState, LoadingState } from '../../shared/ui/PageState'
 import { Icon } from '../../shared/ui/Icon'
 import { initialsOf } from '../../shared/ui/identity'
+import { NAV_ITEMS } from '../../app/layouts/AppSidebar'
+import { useSession } from '../../shared/session'
+import { hasCapability } from '../../shared/session/policy'
 import { getProfile, updatePassword, updateProfile, type ProfileData } from './api'
 import './profile.css'
 
@@ -22,6 +26,14 @@ const ROLE_LABELS: Record<string, string> = {
 type Feedback = { tone: 'ok' | 'error'; message: string } | null
 
 export function ProfilePage() {
+  /**
+   * Módulos que la sesión realmente puede abrir, calculados con la misma lista
+   * que dibuja la navegación. Es la consecuencia concreta de los roles que el
+   * perfil ya muestra; no se inventa ningún dato ni se consulta nada nuevo.
+   */
+  const session = useSession()
+  const modules = NAV_ITEMS.filter((item) => hasCapability(session, item.permission))
+
   const [profile, setProfile] = useState<ProfileData | null>(null)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -49,6 +61,33 @@ export function ProfilePage() {
   ]
   const strengthScore = requirements.filter((item) => item.met).length
   const allCriteriaMet = strengthScore === requirements.length
+  /**
+   * Avance continuo del medidor.
+   *
+   * Contar sólo requisitos cumplidos daba cinco saltos de 20%: la primera
+   * letra ya satisfacía "una minúscula" y la barra pegaba un brinco. Aquí la
+   * longitud aporta avance en cada pulsación y los requisitos pesan según lo
+   * escrito hasta ahora, de modo que la barra se llena de a poco. Cumplidos
+   * los cinco requisitos llega exactamente al 100%.
+   */
+  const lengthProgress = Math.min(newPassword.length / 12, 1)
+  const varietyProgress = strengthScore / requirements.length
+  // Los requisitos no pesan completo hasta que la contraseña tiene cuerpo.
+  const varietyWeight = Math.min(newPassword.length / 8, 1)
+  const strengthRatio = newPassword.length === 0
+    ? 0
+    : allCriteriaMet
+      ? 1
+      : Math.min(0.94, lengthProgress * 0.5 + varietyProgress * varietyWeight * 0.5)
+  const strengthTone = !newPassword
+    ? 'idle'
+    : strengthScore <= 2
+      ? 'weak'
+      : strengthScore === 3
+        ? 'fair'
+        : strengthScore === 4
+          ? 'good'
+          : 'strong'
   const isTypingNew = newPassword.length > 0
   const isTypingConfirm = confirmPassword.length > 0
   const passwordsMatch = isTypingConfirm && newPassword === confirmPassword
@@ -177,6 +216,12 @@ export function ProfilePage() {
             <dt>Cuenta</dt>
             <dd>#{profile.id}</dd>
           </div>
+          {modules.length > 0 && (
+            <div>
+              <dt>Módulos</dt>
+              <dd>{modules.length}</dd>
+            </div>
+          )}
         </dl>
       </section>
 
@@ -221,7 +266,6 @@ export function ProfilePage() {
                       <strong>{ROLE_LABELS[role] || role}</strong>
                       <small>{index === 0 ? 'Rol principal' : 'Rol adicional'}</small>
                     </div>
-                    <Icon name={index === 0 ? 'check' : 'access'} size={16} />
                   </li>
                 ))}
               </ul>
@@ -230,6 +274,27 @@ export function ProfilePage() {
               </p>
             </div>
           </section>
+
+          {modules.length > 0 && (
+            <section className="workspace-panel" aria-label="Módulos con acceso">
+              <header className="panel-header">
+                <p>Módulos con acceso</p>
+                <small>{modules.length} de {NAV_ITEMS.length}</small>
+              </header>
+              <div className="panel-body">
+                <ul className="profile-modules">
+                  {modules.map((module) => (
+                    <li key={module.to}>
+                      <Link to={module.to}>
+                        <strong>{module.label}</strong>
+                        <small>{module.description}</small>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </section>
+          )}
         </div>
 
         <section className="workspace-panel profile-security-panel" aria-label="Seguridad de la cuenta">
@@ -238,12 +303,10 @@ export function ProfilePage() {
               <p>Seguridad de la cuenta</p>
               <small>Actualiza tu contraseña de acceso</small>
             </div>
-            <Icon name="access" size={17} />
           </header>
           <form className="panel-body profile-form profile-security-form" onSubmit={handleChangePassword}>
             {passwordFeedback && (
               <p className={`profile-feedback is-${passwordFeedback.tone}`} role="status">
-                <Icon name={passwordFeedback.tone === 'ok' ? 'check' : 'warning'} size={14} />
                 {passwordFeedback.message}
               </p>
             )}
@@ -268,15 +331,22 @@ export function ProfilePage() {
               autoComplete="new-password"
             />
 
-            <div className="profile-strength" aria-live="polite">
+            <div className="profile-strength" data-tone={strengthTone} aria-live="polite">
               <div className="profile-strength__label"><span>Seguridad</span><strong>{strengthLabel}</strong></div>
-              <div className="profile-strength__track" aria-hidden="true">
-                <span style={{ width: `${strengthScore * 20}%` }} data-score={strengthScore} />
+              <div
+                className="profile-strength__track"
+                aria-hidden="true"
+                style={{ '--ratio': strengthRatio.toFixed(3) } as CSSProperties}
+              >
+                <span className="profile-strength__fill" />
+                <span className="profile-strength__needle" />
               </div>
               <ul className="profile-requirements" aria-label="Requisitos de contraseña">
                 {requirements.map((requirement) => (
                   <li className={isTypingNew && requirement.met ? 'is-met' : ''} key={requirement.label}>
-                    <Icon name={isTypingNew && requirement.met ? 'check' : 'close'} size={13} />
+                    <span className="profile-requirements__mark" aria-hidden="true">
+                      <Icon name={isTypingNew && requirement.met ? 'check' : 'close'} size={13} />
+                    </span>
                     {requirement.label}
                   </li>
                 ))}
@@ -294,13 +364,12 @@ export function ProfilePage() {
             />
             {isTypingConfirm && (
               <p className={`profile-password-match ${passwordsMatch ? 'is-match' : 'is-mismatch'}`}>
-                <Icon name={passwordsMatch ? 'check' : 'warning'} size={13} />
                 {passwordsMatch ? 'Las contraseñas coinciden.' : 'Las contraseñas aún no coinciden.'}
               </p>
             )}
 
             <footer className="profile-security-footer">
-              <p><Icon name="access" size={14} />La contraseña protege todos tus módulos asignados.</p>
+              <p>La contraseña protege todos tus módulos asignados.</p>
               <button type="submit" className="button button--primary" disabled={!canSubmitPassword}>
                 {savingPassword ? 'Actualizando…' : 'Actualizar contraseña'}
               </button>
