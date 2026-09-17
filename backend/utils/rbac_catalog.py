@@ -65,6 +65,10 @@ PERMISSION_SEED = (
     ('requirements.status', 'Actualizar estado de requerimientos'),
     ('requirements.export', 'Exportar requerimientos a Excel'),
     ('requirements.delete', 'Eliminar requerimientos'),
+    # Control de asistencia: módulo independiente del MES (ingresos y salidas
+    # del personal). No se cuelga de `users.manage` para poder concederlo a
+    # RR. HH. sin entregar la administración de usuarios.
+    ('attendance.view', 'Consultar control de asistencia'),
     ('users.manage', 'Gestionar usuarios'),
     ('roles.manage', 'Gestionar roles'),
     ('permissions.manage', 'Gestionar permisos'),
@@ -85,6 +89,7 @@ MODULE_CATALOG = (
     ('production_order', 'Producción por OT', 'production.order.view', 'operaciones'),
     ('planning', 'Planeamiento', 'planning.view', 'operaciones'),
     ('production_personnel', 'Personal de Producción', 'users.manage', 'recursos'),
+    ('attendance', 'Control de asistencia', 'attendance.view', 'recursos'),
     ('warehouse', 'Almacén', 'warehouse.view', 'recursos'),
     ('requirements', 'Requerimientos', 'requirements.view', 'recursos'),
     ('reports', 'Reportes', 'reports.view', 'gestion'),
@@ -135,6 +140,7 @@ ROLE_SEED = (
         'reports.view', 'reports.generate', 'reports.export',
         'requirements.view', 'requirements.create', 'requirements.edit',
         'requirements.status', 'requirements.export', 'requirements.delete',
+        'attendance.view',
         'users.manage', 'roles.manage', 'permissions.manage',
         'settings.manage', 'audit.view',
     )),
@@ -242,6 +248,7 @@ MODULE_PERMISSIONS = {
     'production_personnel': (
         'users.manage', 'production.personnel.rate.manage',
     ),
+    'attendance': ('attendance.view',),
     'warehouse': (
         'warehouse.view', 'warehouse.movements.create',
         'warehouse.kardex.view', 'warehouse.adjust',

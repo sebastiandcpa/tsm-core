@@ -1,0 +1,90 @@
+import type { AttendanceEvent, AttendancePerson, PresenceRow, PresenceStatus } from './types'
+
+/** Clave local AAAA-MM-DD: la jornada se corta a medianoche de planta. */
+export function dayKey(value: Date | string): string {
+  const date = typeof value === 'string' ? new Date(value) : value
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${date.getFullYear()}-${month}-${day}`
+}
+
+export function formatTime(value: string | Date): string {
+  const date = typeof value === 'string' ? new Date(value) : value
+  return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
+}
+
+/**
+ * Estado del día por persona a partir de los eventos originales.
+ *
+ * - Sin eventos hoy → sin registro.
+ * - Última marcación IN → en planta; la salida queda vacía aunque haya
+ *   salidas intermedias (almuerzo), porque ahora está dentro.
+ * - Última marcación OUT → fuera de planta, con la hora de esa salida.
+ *
+ * El ingreso mostrado es siempre el primero del día: nunca se reemplaza.
+ */
+export function derivePresence(
+  people: AttendancePerson[],
+  events: AttendanceEvent[],
+  today: Date,
+): PresenceRow[] {
+  const key = dayKey(today)
+  const byPerson = new Map<number, AttendanceEvent[]>()
+  for (const event of events) {
+    if (dayKey(event.occurredAt) !== key) continue
+    const list = byPerson.get(event.personId)
+    if (list) list.push(event)
+    else byPerson.set(event.personId, [event])
+  }
+
+  return people.filter((person) => person.active).map((person) => {
+    const list = (byPerson.get(person.id) || [])
+      .slice()
+      .sort((a, b) => a.occurredAt.localeCompare(b.occurredAt))
+    if (list.length === 0) {
+      return { person, status: 'NO_RECORD', firstIn: null, lastOut: null, lastEventAt: null, eventCount: 0 }
+    }
+    const last = list[list.length - 1]
+    const firstIn = list.find((event) => event.eventType === 'IN')?.occurredAt ?? null
+    const status: PresenceStatus = last.eventType === 'IN' ? 'IN_PLANT' : 'LEFT'
+    return {
+      person,
+      status,
+      firstIn,
+      lastOut: status === 'LEFT' ? last.occurredAt : null,
+      lastEventAt: last.occurredAt,
+      eventCount: list.length,
+    }
+  })
+}
+
+/**
+ * Orden de cada zona: lo más reciente arriba en las zonas con movimiento
+ * (quien acaba de llegar o salir aparece primero), alfabético en la de
+ * sin registro.
+ */
+export function sortLane(rows: PresenceRow[], status: PresenceStatus): PresenceRow[] {
+  const copy = rows.slice()
+  if (status === 'NO_RECORD') return copy.sort((a, b) => a.person.name.localeCompare(b.person.name, 'es'))
+  return copy.sort((a, b) => (b.lastEventAt || '').localeCompare(a.lastEventAt || ''))
+}
+
+/** Tiempo dentro de planta sumando pares IN→OUT; el tramo abierto corre hasta `now`. */
+export function presenceMinutes(events: AttendanceEvent[], now: Date): number {
+  let total = 0
+  let openedAt: number | null = null
+  for (const event of events.slice().sort((a, b) => a.occurredAt.localeCompare(b.occurredAt))) {
+    const at = new Date(event.occurredAt).getTime()
+    if (event.eventType === 'IN' && openedAt === null) openedAt = at
+    if (event.eventType === 'OUT' && openedAt !== null) {
+      total += at - openedAt
+      openedAt = null
+    }
+  }
+  if (openedAt !== null) total += Math.max(0, now.getTime() - openedAt)
+  return Math.round(total / 60000)
+}
+
+export function normalizeText(value: string): string {
+  return value.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+}

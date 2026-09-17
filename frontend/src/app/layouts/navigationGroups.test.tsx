@@ -17,6 +17,7 @@ const VER = {
   produccionPorOt: 'production.order.view',
   planeamiento: 'planning.view',
   personal: 'users.manage',
+  asistencia: 'attendance.view',
   almacen: 'warehouse.view',
   requerimientos: 'requirements.view',
   reportes: 'reports.view',
@@ -27,7 +28,7 @@ const VER = {
 const MATRIZ: Record<string, string[]> = {
   administrador_sistema: [
     VER.dashboard, VER.orders, VER.seguimiento, VER.produccionPorOt, VER.planeamiento,
-    VER.personal, VER.almacen, VER.reportes, VER.requerimientos,
+    VER.personal, VER.asistencia, VER.almacen, VER.reportes, VER.requerimientos,
   ],
   comercial: [VER.dashboard, VER.orders, VER.reportes],
   logistica: [VER.dashboard, VER.orders, VER.requerimientos],
@@ -88,7 +89,7 @@ describe('Estructura del menú', () => {
   it('agrupa el resto de módulos en Recursos y Gestión', () => {
     expect(NAV_GROUPS.map((group) => group.label)).toEqual(['Recursos', 'Gestión'])
     expect(NAV_GROUPS.flatMap((group) => group.items.map((item) => item.label))).toEqual([
-      'Personal de Producción', 'Almacén', 'Requerimientos',
+      'Personal de Producción', 'Control de asistencia', 'Almacén', 'Requerimientos',
       'Reportes', 'Administración',
     ])
   })
@@ -109,12 +110,12 @@ describe('Estructura del menú', () => {
 
 
 describe('Visibilidad por rol', () => {
-  it('Administrador del sistema ve los cuatro enlaces directos, los dos grupos y los cinco módulos agrupados', () => {
+  it('Administrador del sistema ve los cuatro enlaces directos, los dos grupos y los seis módulos agrupados', () => {
     expect(topLevelOf('administrador_sistema')).toEqual([
       'Dashboard', 'Órdenes de trabajo', 'Producción', 'Planeamiento',
     ])
     expect(groupsOf('administrador_sistema')).toEqual(['Recursos', 'Gestión'])
-    expect(modulesOf('administrador_sistema')).toHaveLength(5)
+    expect(modulesOf('administrador_sistema')).toHaveLength(6)
   })
 
   it('no ofrece Producción por OT como módulo propio del menú', () => {

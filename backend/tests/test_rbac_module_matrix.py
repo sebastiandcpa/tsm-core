@@ -26,8 +26,8 @@ MATRIZ = {
     'administracion': {'dashboard', 'orders'},
     'administrador_sistema': {
         'dashboard', 'orders', 'production', 'production_order',
-        'planning', 'production_personnel', 'warehouse', 'reports', 'requirements',
-        'settings',
+        'planning', 'production_personnel', 'attendance', 'warehouse', 'reports',
+        'requirements', 'settings',
     },
     'almacen': {'dashboard', 'orders', 'warehouse'},
     'calidad': {'dashboard', 'orders'},
@@ -53,7 +53,7 @@ def test_los_diez_modulos_estan_repartidos_en_tres_grupos():
     assert [group for group, _label in MODULE_GROUPS] == [
         'operaciones', 'recursos', 'gestion',
     ]
-    assert len(MODULE_CATALOG) == 10
+    assert len(MODULE_CATALOG) == 11
     grupos = {group for _k, _l, _p, group in MODULE_CATALOG}
     assert grupos == {'operaciones', 'recursos', 'gestion'}
 

@@ -99,6 +99,15 @@ export const NAV_GROUPS: NavGroup[] = [
         permission: 'users.manage',
       },
       {
+        // Módulo independiente del MES: permiso propio, hoy concedido sólo al
+        // administrador del sistema (utils/rbac_catalog.MODULE_CATALOG).
+        to: '/attendance',
+        label: 'Control de asistencia',
+        description: 'Ingresos y salidas del personal en tiempo real.',
+        icon: 'clock',
+        permission: 'attendance.view',
+      },
+      {
         to: '/warehouse',
         label: 'Almacén',
         description: 'Inventarios, insumos y movimientos de almacén.',

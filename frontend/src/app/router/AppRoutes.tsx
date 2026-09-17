@@ -16,6 +16,8 @@ import { PlanningPage } from '../../features/planning/PlanningPage'
 import { RequirementFormPage } from '../../features/requirements/RequirementFormPage'
 import { RequirementDetailPage } from '../../features/requirements/RequirementDetailPage'
 import { OrderFormPage } from '../../features/orders/OrderFormPage'
+import { AttendancePage } from '../../features/attendance/AttendancePage'
+import { ATTENDANCE_VIEW_PERMISSION } from '../../features/attendance/types'
 import { useCan, useSession } from '../../shared/session'
 import { NAV_ITEMS } from '../layouts/AppSidebar'
 
@@ -53,6 +55,8 @@ export function AppRoutes() {
     <Route path="/production/tracking" element={<RequirePermission permission="production.tracking.view"><Navigate to="/production" replace /></RequirePermission>} />
     <Route path="/production/orders/:orderId" element={<RequirePermission permission="production.order.view"><OrderDomainPage domain="production" /></RequirePermission>} />
     <Route path="/production-personnel" element={<RequirePermission permission="users.manage"><ProductionPersonnelPage /></RequirePermission>} />
+    {/* Control de asistencia: módulo independiente del MES (sin OT ni procesos). */}
+    <Route path="/attendance" element={<RequirePermission permission={ATTENDANCE_VIEW_PERMISSION}><AttendancePage /></RequirePermission>} />
     <Route path="/planning" element={<RequirePermission permission="planning.view"><PlanningPage /></RequirePermission>} />
 
     {/* Un solo módulo para Compra y Servicio: el tipo es un filtro, no una ruta. */}

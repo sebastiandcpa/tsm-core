@@ -14,6 +14,7 @@ const PAGE_TITLES: Array<[string, string]> = [
   ['/orders', 'Órdenes de trabajo'],
   ['/production', 'Producción'],
   ['/production-personnel', 'Personal de Producción'],
+  ['/attendance', 'Control de asistencia'],
   ['/requirements', 'Requerimientos'],
   ['/warehouse', 'Almacén'],
   ['/reports', 'Reportes'],

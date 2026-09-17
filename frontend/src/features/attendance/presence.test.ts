@@ -1,0 +1,54 @@
+import { describe, expect, it } from 'vitest'
+import { derivePresence, presenceMinutes } from './presence'
+import type { AttendanceEvent, AttendanceEventType, AttendancePerson } from './types'
+
+const today = new Date(2026, 8, 17, 16, 30)
+
+function person(id: number, name: string): AttendancePerson {
+  return { id, hikvisionPersonId: String(id), name, document: '00000000', group: 'OFFICE_SAC', active: true }
+}
+
+function mark(personId: number, time: string, eventType: AttendanceEventType, day = 17): AttendanceEvent {
+  const [hours, minutes] = time.split(':').map(Number)
+  const at = new Date(2026, 8, day, hours, minutes).toISOString()
+  return { id: `${personId}-${day}-${time}`, personId, deviceId: 1, hikvisionEventId: 0, occurredAt: at, eventType, receivedAt: at }
+}
+
+describe('derivePresence', () => {
+  const people = [person(1, 'A'), person(2, 'B'), person(3, 'C')]
+
+  it('conserva el primer ingreso y deja la salida vacía mientras la persona está dentro', () => {
+    const rows = derivePresence(people, [
+      mark(1, '07:12', 'IN'), mark(1, '12:03', 'OUT'), mark(1, '13:01', 'IN'),
+    ], today)
+    const row = rows.find((item) => item.person.id === 1)!
+    expect(row.status).toBe('IN_PLANT')
+    expect(new Date(row.firstIn!).getHours()).toBe(7)
+    expect(row.lastOut).toBeNull()
+    expect(row.eventCount).toBe(3)
+  })
+
+  it('muestra ingreso y salida final cuando la última marcación es una salida', () => {
+    const rows = derivePresence(people, [
+      mark(2, '07:12', 'IN'), mark(2, '16:10', 'OUT'),
+    ], today)
+    const row = rows.find((item) => item.person.id === 2)!
+    expect(row.status).toBe('LEFT')
+    expect(new Date(row.firstIn!).getMinutes()).toBe(12)
+    expect(new Date(row.lastOut!).getMinutes()).toBe(10)
+  })
+
+  it('ignora marcaciones de otro día', () => {
+    const rows = derivePresence(people, [mark(3, '07:00', 'IN', 16)], today)
+    expect(rows.find((item) => item.person.id === 3)!.status).toBe('NO_RECORD')
+  })
+})
+
+describe('presenceMinutes', () => {
+  it('suma los tramos cerrados y el tramo abierto hasta ahora', () => {
+    const minutes = presenceMinutes([
+      mark(1, '07:00', 'IN'), mark(1, '12:00', 'OUT'), mark(1, '13:00', 'IN'),
+    ], today)
+    expect(minutes).toBe(5 * 60 + 3 * 60 + 30)
+  })
+})
