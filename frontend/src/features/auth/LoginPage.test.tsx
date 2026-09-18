@@ -43,7 +43,7 @@ describe('LoginPage', () => {
     expect(screen.getByLabelText('Contraseña').getAttribute('autocomplete')).toBe('current-password')
   })
 
-  it('shows one cascade loading state and disables submission', async () => {
+  it('fills the button as a gauge while verifying and disables submission', async () => {
     vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => undefined)))
     const user = userEvent.setup()
     const { container } = render(<LoginPage onLoginSuccess={vi.fn()} />)
@@ -51,10 +51,65 @@ describe('LoginPage', () => {
     await user.type(screen.getByLabelText('Contraseña'), 'secret')
     await user.click(screen.getByRole('button', { name: 'Ingresar' }))
 
-    expect((screen.getByRole('button', { name: 'Ingresando' }) as HTMLButtonElement).disabled).toBe(true)
-    expect(screen.queryByText('Ingresando...')).toBeNull()
-    expect(container.querySelectorAll('.login-cascade')).toHaveLength(1)
-    expect(container.querySelectorAll('.login-cascade i')).toHaveLength(3)
+    const button = screen.getByRole('button', { name: 'Verificando acceso' }) as HTMLButtonElement
+    expect(button.disabled).toBe(true)
+    expect(button.classList.contains('is-pending')).toBe(true)
+    expect(container.querySelectorAll('.login-submit__fill')).toHaveLength(1)
+    // El medidor avanza pero no finge haber terminado.
+    expect(Number(button.style.getPropertyValue('--fill'))).toBeGreaterThan(0)
+    expect(Number(button.style.getPropertyValue('--fill'))).toBeLessThan(1)
+    expect(screen.getByRole('status').textContent).toBe('Verificando acceso')
+  })
+
+  it('completes the gauge, confirms access and only then enters', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(200, {
+      data: { authenticated: true, credential_change_required: false, user: { id: 1, display_name: 'Ana', roles: [], permissions: [] } },
+    })))
+    const onLoginSuccess = vi.fn()
+    const user = userEvent.setup()
+    render(<LoginPage onLoginSuccess={onLoginSuccess} />)
+    await user.type(screen.getByLabelText('Usuario'), 'viewer')
+    await user.type(screen.getByLabelText('Contraseña'), 'secret')
+    await user.click(screen.getByRole('button', { name: 'Ingresar' }))
+
+    const button = await screen.findByRole('button', { name: 'Acceso aprobado' }) as HTMLButtonElement
+    expect(button.classList.contains('is-success')).toBe(true)
+    expect(button.style.getPropertyValue('--fill')).toBe('1')
+    // La contraseña no queda en el campo durante la confirmación.
+    expect((screen.getByLabelText('Contraseña') as HTMLInputElement).value).toBe('')
+    expect(onLoginSuccess).not.toHaveBeenCalled()
+    await waitFor(() => expect(onLoginSuccess).toHaveBeenCalledTimes(1), { timeout: 2000 })
+  })
+
+  it('clears and refocuses the password after a failed attempt', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(401, {
+      error: { code: 'INVALID_CREDENTIALS', message: 'Usuario o contraseña incorrectos.' },
+    })))
+    const user = userEvent.setup()
+    render(<LoginPage onLoginSuccess={vi.fn()} />)
+    await user.type(screen.getByLabelText('Usuario'), 'viewer')
+    await user.type(screen.getByLabelText('Contraseña'), 'wrong')
+    await user.click(screen.getByRole('button', { name: 'Ingresar' }))
+
+    await screen.findByRole('alert')
+    const password = screen.getByLabelText('Contraseña') as HTMLInputElement
+    expect(password.value).toBe('')
+    expect((screen.getByLabelText('Usuario') as HTMLInputElement).value).toBe('viewer')
+    await waitFor(() => expect(document.activeElement).toBe(password))
+    const button = screen.getByRole('button', { name: 'Ingresar' }) as HTMLButtonElement
+    expect(button.disabled).toBe(false)
+    expect(button.style.getPropertyValue('--fill')).toBe('0')
+  })
+
+  it('warns when Caps Lock is on while typing a password', async () => {
+    const user = userEvent.setup()
+    render(<LoginPage onLoginSuccess={vi.fn()} />)
+    const password = screen.getByLabelText('Contraseña')
+    await user.click(password)
+    await user.keyboard('{CapsLock}a')
+
+    const hint = await screen.findByText('Bloq Mayús está activado')
+    expect(password.getAttribute('aria-describedby')).toBe(hint.id)
   })
 
   it('shows the safe invalid credentials message from the API', async () => {

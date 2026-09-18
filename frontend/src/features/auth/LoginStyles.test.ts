@@ -16,12 +16,12 @@ describe('login responsive contract', () => {
 
   it('adapts the single-column form on mobile', () => {
     expect(css).toContain('@media (max-width: 32rem)')
-    expect(css).toContain('.login-page { padding: 1rem; }')
+    expect(css).toContain('.login-page { padding: 0; }')
     expect(css).toContain('.login-card { padding: 1.5rem; box-shadow: none; }')
   })
 
   it('respects reduced-motion preferences', () => {
     expect(css).toContain('@media (prefers-reduced-motion: reduce)')
-    expect(css).toContain('.login-cascade i { animation: none; }')
+    expect(css).toContain('.login-submit__label,')
   })
 })

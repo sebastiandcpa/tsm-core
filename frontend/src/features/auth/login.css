@@ -21,6 +21,9 @@
   --tsm-success-border: #acd8c8;
   --tsm-success-bg: #f0faf6;
   --tsm-success-fg: #126a4d;
+  --tsm-success-solid: #0f7755;
+  --tsm-success-strong: #0b5c42;
+  --tsm-warning-fg: #8a5208;
   --tsm-info-border: #b4d5e0;
   --tsm-info-bg: #f0f8fb;
   --tsm-info-fg: #0a617c;
@@ -125,7 +128,7 @@
   line-height: 1.5;
 }
 
-.login-form { display: grid; gap: 1rem; }
+.login-form { position: relative; display: grid; gap: 1rem; }
 .login-field { display: grid; gap: .45rem; }
 
 .login-field label {
@@ -209,15 +212,27 @@
 .login-notice.is-success { border-color: var(--tsm-success-border); background: var(--tsm-success-bg); color: var(--tsm-success-fg); }
 .login-notice.is-info { border-color: var(--tsm-info-border); background: var(--tsm-info-bg); color: var(--tsm-info-fg); }
 
+.login-caps {
+  margin: 0;
+  color: var(--tsm-warning-fg);
+  font-size: .75rem;
+  font-weight: 600;
+}
+
+/* ===== ENVÍO COMO MEDIDOR =====
+   La barra es una lámina del ancho del botón que se desplaza desde la
+   izquierda: sólo se anima `transform`, y su borde derecho claro marca el
+   avance como la aguja de un instrumento. */
 .login-submit {
+  position: relative;
   display: inline-flex;
   width: 100%;
   min-height: 2.875rem;
   align-items: center;
   justify-content: center;
-  gap: .65rem;
   margin-top: .4rem;
   padding: 0 1rem;
+  overflow: hidden;
   border: 1px solid var(--tsm-brand-solid);
   border-radius: 4px;
   background: var(--tsm-brand-solid);
@@ -226,21 +241,60 @@
   font: inherit;
   font-size: .875rem;
   font-weight: 700;
-  transition: background-color 140ms ease-out, border-color 140ms ease-out, transform 140ms ease-out;
+  isolation: isolate;
+  transition: background-color 220ms ease-out, border-color 220ms ease-out, transform 140ms ease-out;
+}
+
+.login-submit__fill {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: var(--tsm-brand-strong);
+  box-shadow: inset -2px 0 0 rgba(255, 255, 255, .55);
+  transform: translateX(calc((var(--fill, 0) - 1) * 100%));
+  transition: transform var(--fill-ms, 200ms) var(--fill-ease, ease-out), background-color 220ms ease-out, box-shadow 220ms ease-out;
+}
+
+.login-submit__label {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  font-variant-numeric: tabular-nums;
+  animation: login-label-in 200ms cubic-bezier(.16, 1, .3, 1);
+}
+
+@keyframes login-label-in {
+  from { opacity: 0; transform: translateY(3px); }
+  to { opacity: 1; transform: none; }
+}
+
+.login-submit__check {
+  width: 1rem;
+  height: 1rem;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 16;
+  stroke-dashoffset: 0;
+  animation: login-check-draw 320ms 80ms cubic-bezier(.16, 1, .3, 1) both;
+}
+
+@keyframes login-check-draw {
+  from { stroke-dashoffset: 16; }
+  to { stroke-dashoffset: 0; }
 }
 
 .login-submit:active:not(:disabled) { transform: scale(.98); }
 .login-submit:disabled { cursor: not-allowed; opacity: .7; }
+/* Trabajando o aprobado no es «deshabilitado»: el botón conserva su color. */
+.login-submit.is-pending:disabled { cursor: progress; opacity: 1; }
+.login-submit.is-success:disabled { cursor: default; opacity: 1; }
 
-.login-cascade { display: inline-flex; align-items: flex-end; gap: 2px; }
-.login-cascade i { width: 3px; height: 7px; border-radius: 1px; background: currentColor; animation: login-cascade 720ms ease-in-out infinite alternate; }
-.login-cascade i:nth-child(2) { height: 10px; animation-delay: 100ms; }
-.login-cascade i:nth-child(3) { height: 13px; animation-delay: 200ms; }
-
-@keyframes login-cascade {
-  from { opacity: .35; transform: scaleY(.6); }
-  to { opacity: 1; transform: scaleY(1); }
-}
+.login-submit.is-success { border-color: var(--tsm-success-solid); background: var(--tsm-success-solid); }
+.login-submit.is-success .login-submit__fill { background: var(--tsm-success-strong); box-shadow: none; }
 
 .login-reset-link {
   justify-self: center;
@@ -352,7 +406,11 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .login-cascade i { animation: none; }
+  /* La barra comunica progreso real, no es decoración: se conserva, sin
+     rebote de color ni desplazamientos del texto. */
+  .login-submit__fill { transition: transform var(--fill-ms, 200ms) var(--fill-ease, ease-out); }
+  .login-submit__label,
+  .login-submit__check { animation: none; }
   .login-submit { transition: none; }
   .login-submit:active:not(:disabled) { transform: none; }
 }

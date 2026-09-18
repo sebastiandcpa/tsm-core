@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type Ref } from 'react'
 import loginArtwork from '../../assets/login-industrial-steel.jpg'
 import logoDark from '../../assets/tsm-core-logo-dark.png'
 import { ApiClientError } from '../../shared/api/client'
@@ -12,26 +12,53 @@ interface LoginPageProps {
 }
 
 type Feedback = { tone: 'error' | 'success' | 'info'; message: string } | null
+type SubmitPhase = 'idle' | 'pending' | 'success'
 
-function PasswordInput({ id, label, value, onChange, disabled, autoComplete }: {
+/** Tiempo que se ve la confirmación antes de entrar al sistema. */
+const SUCCESS_HOLD_MS = 700
+const SUCCESS_HOLD_REDUCED_MS = 500
+
+function prefersReducedMotion() {
+  return typeof window !== 'undefined'
+    && typeof window.matchMedia === 'function'
+    && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+
+function wait(ms: number) {
+  return new Promise<void>((resolve) => { window.setTimeout(resolve, ms) })
+}
+
+function PasswordInput({ id, label, value, onChange, disabled, autoComplete, inputRef }: {
   id: string
   label: string
   value: string
   onChange: (value: string) => void
   disabled: boolean
   autoComplete: string
+  inputRef?: Ref<HTMLInputElement>
 }) {
   const [visible, setVisible] = useState(false)
+  const [capsLock, setCapsLock] = useState(false)
+  const hintId = `${id}-caps`
+  const readCapsLock = (event: ReactKeyboardEvent<HTMLInputElement>) => {
+    if (typeof event.getModifierState === 'function') setCapsLock(event.getModifierState('CapsLock'))
+  }
   return <div className="login-field">
     <label htmlFor={id}>{label}</label>
     <div className="login-input-wrap">
       <input
+        ref={inputRef}
         id={id}
         type={visible ? 'text' : 'password'}
         value={value}
         onChange={(event) => onChange(event.target.value)}
+        onKeyDown={readCapsLock}
+        onKeyUp={readCapsLock}
+        onBlur={() => setCapsLock(false)}
         disabled={disabled}
         autoComplete={autoComplete}
+        aria-describedby={capsLock ? hintId : undefined}
+        spellCheck={false}
         required
       />
       <button
@@ -45,15 +72,53 @@ function PasswordInput({ id, label, value, onChange, disabled, autoComplete }: {
         <Icon name={visible ? 'viewOff' : 'view'} size={18} />
       </button>
     </div>
+    {capsLock && <p id={hintId} className="login-caps">Bloq Mayús está activado</p>}
   </div>
 }
 
-function SubmitLabel({ busy, busyLabel, label }: { busy: boolean; busyLabel: string; label: string }) {
-  if (!busy) return <>{label}</>
-  return <>
-    <span className="login-cascade" aria-hidden="true"><i /><i /><i /></span>
-    {busyLabel}
-  </>
+/**
+ * Botón de envío que funciona como medidor: la barra avanza de izquierda a
+ * derecha mientras el servidor responde y sólo se completa con la respuesta.
+ * El avance intermedio es asintótico: nunca muestra un 100% que no ocurrió.
+ */
+function SubmitGauge({ phase, label, pendingLabel, successLabel }: {
+  phase: SubmitPhase
+  label: string
+  pendingLabel: string
+  successLabel?: string
+}) {
+  const [fill, setFill] = useState({ value: 0, ms: 200, ease: 'ease-out' })
+
+  useEffect(() => {
+    if (phase === 'idle') {
+      setFill({ value: 0, ms: 220, ease: 'cubic-bezier(.4, 0, .2, 1)' })
+      return undefined
+    }
+    if (phase === 'success') {
+      setFill({ value: 1, ms: 320, ease: 'cubic-bezier(.16, 1, .3, 1)' })
+      return undefined
+    }
+    // Una sola curva continua: arranca rápido y se frena al acercarse al 92%.
+    setFill({ value: 0.92, ms: 6000, ease: 'cubic-bezier(.08, .82, .17, 1)' })
+    return undefined
+  }, [phase])
+
+  const text = phase === 'pending' ? pendingLabel : phase === 'success' && successLabel ? successLabel : label
+  const style = {
+    '--fill': fill.value,
+    '--fill-ms': `${fill.ms}ms`,
+    '--fill-ease': fill.ease,
+  } as CSSProperties
+
+  return <button type="submit" className={`login-submit is-${phase}`} disabled={phase !== 'idle'} style={style}>
+    <span className="login-submit__fill" aria-hidden="true" />
+    <span className="login-submit__label" key={text}>
+      {phase === 'success' && successLabel && <svg className="login-submit__check" viewBox="0 0 16 16" aria-hidden="true">
+        <path d="M3.2 8.4 6.5 11.6 12.8 4.6" />
+      </svg>}
+      {text}
+    </span>
+  </button>
 }
 
 export function LoginPage({ onLoginSuccess, initialMode = 'login' }: LoginPageProps) {
@@ -67,7 +132,9 @@ export function LoginPage({ onLoginSuccess, initialMode = 'login' }: LoginPagePr
       : null,
   )
   const [isLoading, setIsLoading] = useState(false)
+  const [phase, setPhase] = useState<SubmitPhase>('idle')
   const resetInputRef = useRef<HTMLInputElement>(null)
+  const passwordInputRef = useRef<HTMLInputElement>(null)
   const resetDialogRef = useRef<HTMLElement>(null)
 
   useEffect(() => {
@@ -109,14 +176,24 @@ export function LoginPage({ onLoginSuccess, initialMode = 'login' }: LoginPagePr
     }
     setFeedback(null)
     setIsLoading(true)
+    setPhase('pending')
     try {
       const auth = await loginUser(username, password)
       if (auth.authenticated && auth.credential_change_required) {
         setPassword('')
         setMode('change-password')
         setFeedback({ tone: 'info', message: 'Por seguridad, reemplaza la contraseña temporal antes de continuar.' })
+        setPhase('idle')
+        setIsLoading(false)
       } else if (auth.authenticated) {
+        // La contraseña no se queda en memoria mientras se ve la confirmación.
+        setPassword('')
+        setPhase('success')
+        await wait(prefersReducedMotion() ? SUCCESS_HOLD_REDUCED_MS : SUCCESS_HOLD_MS)
         onLoginSuccess()
+      } else {
+        setPhase('idle')
+        setIsLoading(false)
       }
     } catch (reason) {
       setFeedback({
@@ -125,8 +202,11 @@ export function LoginPage({ onLoginSuccess, initialMode = 'login' }: LoginPagePr
           ? reason.message
           : 'No pudimos iniciar sesión en este momento. Inténtalo nuevamente.',
       })
-    } finally {
+      // Tras un intento fallido la contraseña se escribe de nuevo desde cero.
+      setPassword('')
+      setPhase('idle')
       setIsLoading(false)
+      window.setTimeout(() => passwordInputRef.current?.focus(), 0)
     }
   }
 
@@ -157,8 +237,13 @@ export function LoginPage({ onLoginSuccess, initialMode = 'login' }: LoginPagePr
     event.preventDefault()
     setFeedback(null)
     setIsLoading(true)
+    setPhase('pending')
     try {
       await changeRequiredPassword(password, passwordConfirmation)
+      setPassword('')
+      setPasswordConfirmation('')
+      setPhase('success')
+      await wait(prefersReducedMotion() ? SUCCESS_HOLD_REDUCED_MS : SUCCESS_HOLD_MS)
       onLoginSuccess()
     } catch (reason) {
       setFeedback({
@@ -167,7 +252,7 @@ export function LoginPage({ onLoginSuccess, initialMode = 'login' }: LoginPagePr
           ? reason.message
           : 'No pudimos cambiar la contraseña en este momento.',
       })
-    } finally {
+      setPhase('idle')
       setIsLoading(false)
     }
   }
@@ -220,10 +305,12 @@ export function LoginPage({ onLoginSuccess, initialMode = 'login' }: LoginPagePr
             onChange={setPassword}
             disabled={isLoading}
             autoComplete="current-password"
+            inputRef={passwordInputRef}
           />
-          <button type="submit" className="login-submit" disabled={isLoading}>
-            <SubmitLabel busy={isLoading} busyLabel="Ingresando" label="Ingresar" />
-          </button>
+          <SubmitGauge phase={phase} label="Ingresar" pendingLabel="Verificando acceso" successLabel="Acceso aprobado" />
+          <span className="sr-only" role="status">
+            {phase === 'pending' ? 'Verificando acceso' : phase === 'success' ? 'Acceso aprobado' : ''}
+          </span>
           <button
             type="button"
             className="login-reset-link"
@@ -249,9 +336,10 @@ export function LoginPage({ onLoginSuccess, initialMode = 'login' }: LoginPagePr
             disabled={isLoading}
             autoComplete="new-password"
           />
-          <button type="submit" className="login-submit" disabled={isLoading}>
-            <SubmitLabel busy={isLoading} busyLabel="Guardando" label="Guardar y continuar" />
-          </button>
+          <SubmitGauge phase={phase} label="Guardar y continuar" pendingLabel="Guardando" successLabel="Contraseña actualizada" />
+          <span className="sr-only" role="status">
+            {phase === 'pending' ? 'Guardando contraseña' : phase === 'success' ? 'Contraseña actualizada' : ''}
+          </span>
         </form>}
         </div>
       </div>
@@ -303,9 +391,7 @@ export function LoginPage({ onLoginSuccess, initialMode = 'login' }: LoginPagePr
             >
               Cancelar
             </button>
-            <button type="submit" className="login-submit" disabled={isLoading}>
-              <SubmitLabel busy={isLoading} busyLabel="Registrando" label="Enviar solicitud" />
-            </button>
+            <SubmitGauge phase={isLoading ? 'pending' : 'idle'} label="Enviar solicitud" pendingLabel="Registrando" />
           </footer>
         </form>
       </section>
