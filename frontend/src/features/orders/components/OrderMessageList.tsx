@@ -34,7 +34,7 @@ export function OrderMessageList({
   emptyMessage = 'Todavía no se han registrado mensajes para esta OT.',
 }: OrderMessageListProps) {
   if (messages.length === 0) {
-    return <EmptyState icon="message" title="Sin mensajes" message={emptyMessage} />
+    return <EmptyState icon={null} title="Sin mensajes" message={emptyMessage} />
   }
 
   return (
@@ -46,7 +46,7 @@ export function OrderMessageList({
         const removable = Boolean(onDelete) && own
         const busy = deletingId === message.id
         return (
-          <li key={message.id} className="workspace-message">
+          <li key={message.id} className={`workspace-message${own ? ' is-own' : ''}`}>
             <div className="workspace-message__meta">
               <strong>{message.usuario_nombre || 'Usuario no informado'}</strong>
               <time>{displayDate(message)}</time>

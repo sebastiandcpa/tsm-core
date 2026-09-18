@@ -167,7 +167,7 @@ describe('Último acceso en Administración', () => {
 
     const idle = screen.getByRole('row', { name: /Iván Inactivo/ })
     expect(within(idle).getByText('Ausente')).toBeTruthy()
-    expect(within(idle).getByText('Sin uso hace 40 min')).toBeTruthy()
+    expect(within(idle).getByText('· hace 40 min')).toBeTruthy()
 
     // Desconectado: su última señal, no el último inicio de sesión.
     const offline = screen.getByRole('row', { name: /Dora Desconectada/ })

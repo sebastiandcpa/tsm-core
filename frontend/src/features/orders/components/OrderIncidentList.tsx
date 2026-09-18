@@ -22,7 +22,7 @@ export function OrderIncidentList({ incidents }: { incidents: OrderIncident[] })
       </header>
       {incidents.length === 0 ? (
         <EmptyState
-          icon="warning"
+          icon={null}
           title="Sin incidencias"
           message="No hay incidencias de producción asociadas a esta OT."
         />

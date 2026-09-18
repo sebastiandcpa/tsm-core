@@ -10,10 +10,10 @@ function minutesSince(value: string | null | undefined) {
 }
 
 function idleLabel(minutes: number | null) {
-  if (minutes === null) return 'Página abierta sin uso'
-  if (minutes < 60) return `Sin uso hace ${minutes} min`
+  if (minutes === null) return 'sin uso'
+  if (minutes < 60) return `hace ${minutes} min`
   const hours = Math.floor(minutes / 60)
-  return `Sin uso hace ${hours} h`
+  return `hace ${hours} h`
 }
 
 /**
@@ -39,7 +39,7 @@ export function UserPresenceCell({ user }: { user: UserData }) {
       <span className="presence">
         <i className="presence-dot is-inactivo" aria-hidden="true" />
         <span className="presence__label" title={`Tiene la página abierta. Última actividad: ${formatBusinessDateTime(presence?.desde) || '—'}`}>Ausente</span>
-        <small>{idleLabel(minutesSince(presence?.desde))}</small>
+        <small>· {idleLabel(minutesSince(presence?.desde))}</small>
       </span>
     )
   }

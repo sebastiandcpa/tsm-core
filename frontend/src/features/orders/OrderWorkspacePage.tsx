@@ -466,6 +466,16 @@ function OrderWorkspaceView({ orderId }: { orderId: number }) {
     })
   }
 
+  // Como un chat: al abrir o al llegar un mensaje, se ve lo más reciente abajo.
+  useEffect(() => {
+    if (!activityOpen) return
+    const frame = window.requestAnimationFrame(() => {
+      const list = activityDialogRef.current?.querySelector<HTMLElement>('.activity-drawer__body')
+      if (list) list.scrollTop = list.scrollHeight
+    })
+    return () => window.cancelAnimationFrame(frame)
+  }, [activityOpen, data])
+
   // El cajón declaraba aria-modal sin atrapar el foco: el lector de pantalla
   // ocultaba el resto de la página mientras el foco seguía en el disparador.
   useDialogChrome(activityDialogRef, {
@@ -823,7 +833,7 @@ function OrderWorkspaceView({ orderId }: { orderId: number }) {
 
     <div id="order-workspace-panel" className="ot-detail__panel" role="tabpanel" aria-labelledby={`order-tab-${tab}`}>{content()}</div>
 
-    {activityOpen && <div className="activity-drawer" role="presentation" onClick={(event) => { if (event.target === event.currentTarget) setActivityOpen(false) }}>
+    {activityOpen && <div className="activity-drawer activity-drawer--chat" role="presentation" onClick={(event) => { if (event.target === event.currentTarget) setActivityOpen(false) }}>
       <aside ref={activityDialogRef} tabIndex={-1} className="activity-drawer__panel" role="dialog" aria-modal="true" aria-labelledby="activity-drawer-title">
         <header className="activity-drawer__header">
           <h2 id="activity-drawer-title">Mensajería</h2>

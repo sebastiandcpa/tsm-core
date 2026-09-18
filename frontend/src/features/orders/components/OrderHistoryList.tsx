@@ -76,7 +76,7 @@ export function OrderHistoryList({ events }: { events: WorkspaceEvent[] }) {
         </div>
       </header>
       {entries.length === 0 ? (
-        <EmptyState icon="activity" title="Sin historial" message="Aún no hay movimientos de auditoría registrados para esta OT." />
+        <EmptyState icon={null} title="Sin historial" message="Aún no hay movimientos de auditoría registrados para esta OT." />
       ) : (
         <>
           <ol className="workspace-timeline" aria-label="Historial de auditoría">

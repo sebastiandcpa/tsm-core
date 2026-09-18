@@ -713,6 +713,55 @@
   .activity-drawer__panel { width: 100%; border-left: 0; }
 }
 
+/* ===== MENSAJERÍA DE LA OT COMO VENTANA DE CHAT =====
+   Una ventana flotante abajo a la derecha, como un chat de mensajería: no
+   cubre el encabezado ni oscurece la OT. Los mensajes propios van a la
+   derecha en azul; la redacción queda fija al pie. */
+.activity-drawer--chat {
+  inset: auto 24px 24px auto;
+  display: block;
+  background: none;
+  animation: none;
+}
+.activity-drawer--chat .activity-drawer__panel {
+  width: 380px;
+  height: min(580px, calc(100dvh - 112px));
+  border: 1px solid var(--tsm-border);
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 18px 48px rgba(15, 23, 42, .24), 0 2px 8px rgba(15, 23, 42, .12);
+  animation: activity-chat-rise 180ms cubic-bezier(.23, 1, .32, 1);
+}
+.activity-drawer--chat .activity-drawer__header { padding: 10px 10px 10px 16px; background: var(--tsm-brand-solid); border-bottom: 0; }
+.activity-drawer--chat .activity-drawer__header h2 { color: var(--tsm-fg-inverse); font-size: 13.5px; letter-spacing: 0; text-transform: none; }
+.activity-drawer--chat .activity-drawer__close { color: var(--tsm-fg-inverse); }
+.activity-drawer--chat .activity-drawer__close:hover { border-color: transparent; background: rgba(255, 255, 255, .16); color: var(--tsm-fg-inverse); }
+.activity-drawer--chat .activity-drawer__body { display: flex; flex-direction: column; overflow-y: auto; background: var(--tsm-surface-soft); }
+.activity-drawer--chat .activity-drawer__body .workspace-communication { display: flex; min-height: 100%; flex: 1 0 auto; flex-direction: column; padding: 0; }
+.activity-drawer--chat .workspace-communication__heading { display: none; }
+.activity-drawer--chat .workspace-message-list { flex: 1 0 auto; align-content: end; gap: 8px; padding: 14px 12px; }
+.activity-drawer--chat .workspace-message { justify-self: start; max-width: 84%; gap: 3px; padding: 8px 11px; border: 1px solid var(--tsm-border); border-radius: 12px 12px 12px 4px; background: var(--tsm-bg-surface); }
+.activity-drawer--chat .workspace-message.is-own { justify-self: end; border-color: transparent; border-radius: 12px 12px 4px 12px; background: var(--tsm-brand-solid); }
+.activity-drawer--chat .workspace-message.is-own p,
+.activity-drawer--chat .workspace-message.is-own .workspace-message__meta strong,
+.activity-drawer--chat .workspace-message.is-own .workspace-message__meta time,
+.activity-drawer--chat .workspace-message.is-own .workspace-message__remove { color: rgba(255, 255, 255, .92); }
+.activity-drawer--chat .page-state { flex: 1 0 auto; justify-content: center; padding: 28px 20px; }
+.activity-drawer--chat .workspace-message-composer { position: sticky; bottom: 0; margin: 0; padding: 10px 12px 12px; border: 0; border-top: 1px solid var(--tsm-border); border-radius: 0; background: var(--tsm-bg-surface); }
+.activity-drawer--chat .workspace-message-composer > label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+.activity-drawer--chat .workspace-message-composer textarea { min-height: 44px; max-height: 120px; resize: none; }
+
+@keyframes activity-chat-rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+
+@media (max-width: 620px) {
+  .activity-drawer--chat { inset: auto 0 0 0; }
+  .activity-drawer--chat .activity-drawer__panel { width: 100%; height: min(80dvh, 620px); border-radius: 12px 12px 0 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .activity-drawer--chat .activity-drawer__panel { animation: none; }
+}
+
 /* ===== RANGO DE FECHAS DEL CATÁLOGO =====
    Filtra por fecha de inicio de la OT. Va en una sola línea de 34px, la misma
    que el buscador y el conmutador de vista, para que los tres queden alineados
