@@ -186,8 +186,9 @@ export function LoginArtwork() {
       <rect y="788" width="800" height="212" fill="#0b151c" />
       <path d="M0 789H800" stroke="#2c4455" strokeWidth="2" />
 
-      {/* Torre, operarios y chispas: desplazados a la derecha para dejar libre la marca. */}
-      <g transform="translate(48 0)">
+      {/* Torre, operarios y chispas vistos desde más atrás: escala 0,72 anclada al
+          suelo, con el eje algo a la derecha para dejar libre la marca. */}
+      <g transform="translate(146.56 221.2) scale(.72)">
       {/* Domo del radar sobre la plataforma */}
       <g className="login-art__dome">
         <circle cx="360" cy="262" r="64" fill="url(#login-dome)" />
@@ -234,7 +235,7 @@ export function LoginArtwork() {
 
       </g>
 
-      <g transform="translate(48 0)">
+      <g transform="translate(146.56 221.2) scale(.72)">
       {/* Operarios */}
       <Welder />
       <Trestle />
