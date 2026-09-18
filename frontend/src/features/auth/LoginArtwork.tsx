@@ -38,12 +38,17 @@ const WELD_HIGH_SPARKS: Spark[] = [
 const WINDOWS = [34, 78, 150, 194, 266, 310, 382, 426, 498, 542, 614, 658, 730]
 
 const SKIN = '#b98a6a'
-const TROUSERS = '#27394a'
-const SLEEVE = '#2f4a5c'
-const VEST = '#e0a33a'
+// Uniforme de planta: camisa azul marino, jean con cinta reflectiva en la
+// basta, mandil de cuero, casco azul con careta y botas de seguridad claras.
+const TROUSERS = '#4a6891'
+const SLEEVE = '#223a6b'
+const SHIRT = '#26427a'
+const APRON = '#8c6a47'
+const APRON_STRAP = '#5e4630'
+const HELMET = '#2f6fd0'
 const REFLECT = '#e6eef2'
 const GLOVE = '#7a6346'
-const BOOT = '#141d24'
+const BOOT = '#c9b48f'
 
 function readMotionPreference() {
   try {
@@ -77,11 +82,16 @@ function StandingWelder() {
     <rect x="-19" y="-6" width="15" height="6" rx="2" fill={BOOT} />
     <rect x="3" y="-6" width="15" height="6" rx="2" fill={BOOT} />
     <path d="M-15 -52L-14 -5H-5L-1 -42L3 -5H12L14 -52Z" fill={TROUSERS} />
-    <path d="M-16 -97Q-18 -72 -15 -50H15Q18 -72 16 -97Q0 -103 -16 -97Z" fill={VEST} />
-    <path d="M-15 -67H15M-15 -58H15" stroke={REFLECT} strokeWidth="2.6" />
+    <path d="M-14 -14H-5M3 -14H12" stroke={REFLECT} strokeWidth="2.4" />
+    <path d="M-16 -97Q-18 -72 -15 -50H15Q18 -72 16 -97Q0 -103 -16 -97Z" fill={SHIRT} />
+    <path d="M-9 -91L-4 -101M9 -91L4 -101" stroke={APRON_STRAP} strokeWidth="2" />
+    <path d="M-10 -91H10L13 -52L12 -20H-12L-13 -52Z" fill={APRON} />
+    <path d="M-13 -60H13" stroke={APRON_STRAP} strokeWidth="1.6" />
     <rect x="-5" y="-106" width="10" height="9" fill={SKIN} />
     <circle cx="-1" cy="-114" r="9.5" fill={SKIN} />
-    <path d="M6 -124Q-6 -130 -14 -120L-15 -104Q-7 -101 0 -106Z" fill="#33495a" />
+    <path d="M6 -124Q-6 -130 -14 -120L-15 -104Q-7 -101 0 -106Z" fill="#1f2a36" />
+    <path d="M-12 -119Q-1 -134 10 -119Z" fill={HELMET} />
+    <path d="M-15 -119H12" stroke={HELMET} strokeWidth="2.4" strokeLinecap="round" />
     <rect className="login-art__visor" x="-15" y="-119" width="6" height="7" rx="1.2" fill="#f6b64a" opacity=".55" />
     <g className="login-art__tool login-art__tool--torch-high">
       <path d="M11 -92L-10 -84L-40 -86" stroke={SLEEVE} strokeWidth="8" strokeLinecap="round" strokeLinejoin="round" fill="none" />
@@ -109,10 +119,15 @@ function Welder() {
     <path d="M-6 -42L2 -6H-8L-16 -40Z" fill={TROUSERS} />
     <path d="M-10 -44L22 -38L24 -4H16L14 -30L-12 -34Z" fill={TROUSERS} />
     <rect x="14" y="-6" width="16" height="6" rx="2" fill={BOOT} />
-    <path d="M-16 -42Q-10 -64 2 -86L22 -80Q14 -60 8 -38Z" fill={VEST} />
-    <path d="M-12 -58L14 -52M-9 -50L12 -45" stroke={REFLECT} strokeWidth="2.6" />
+    <path d="M16 -14L25 -15" stroke={REFLECT} strokeWidth="2.4" />
+    <path d="M-16 -42Q-10 -64 2 -86L22 -80Q14 -60 8 -38Z" fill={SHIRT} />
+    <path d="M6 -80L14 -90" stroke={APRON_STRAP} strokeWidth="2" />
+    <path d="M6 -79L21 -75Q15 -58 11 -39L-1 -41Z" fill={APRON} />
+    <path d="M-6 -41L20 -37L22 -27L-4 -31Z" fill={APRON} />
     <circle cx="16" cy="-96" r="9.5" fill={SKIN} />
-    <path d="M8 -104Q18 -110 27 -101L28 -86Q20 -84 14 -88Z" fill="#33495a" />
+    <path d="M8 -104Q18 -110 27 -101L28 -86Q20 -84 14 -88Z" fill="#1f2a36" />
+    <path d="M6 -101Q16 -116 27 -101Z" fill={HELMET} />
+    <path d="M4 -101H30" stroke={HELMET} strokeWidth="2.4" strokeLinecap="round" />
     <rect className="login-art__visor" x="20" y="-99" width="6" height="7" rx="1.2" fill="#f6b64a" opacity=".55" />
     <g className="login-art__tool login-art__tool--torch">
       <path d="M6 -80L22 -66L40 -72" stroke={SLEEVE} strokeWidth="8" strokeLinecap="round" strokeLinejoin="round" fill="none" />
