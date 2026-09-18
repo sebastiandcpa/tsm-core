@@ -65,10 +65,10 @@
   content: '';
 }
 
-/* ===== ESCENA DE MONTAJE =====
-   Estática por defecto. `.is-animated` la pone en marcha: el carro recorre la
-   pluma, la viga sube y baja con un leve balanceo, la soldadura chispea y la
-   baliza parpadea. Todo se mueve con transform y opacity. */
+/* ===== ESCENA DE FABRICACIÓN =====
+   Estática por defecto. `.is-animated` la pone en marcha: el soldador recorre
+   el nudo, la amoladora vibra, saltan chispas y la nave respira. Todo se
+   mueve con transform y opacity. */
 .login-art {
   position: absolute;
   z-index: -2;
@@ -79,27 +79,23 @@
 
 .login-art__window { fill: #e8a83e; opacity: .22; }
 .login-art__spark { fill: #ffd27a; opacity: 0; }
-.login-art__weld-glow { opacity: .75; transform-box: fill-box; transform-origin: center; }
-.login-art__trolley,
-.login-art__load,
-.login-art__beam,
+.login-art__glow { opacity: .7; transform-box: fill-box; transform-origin: center; }
+.login-art__glow--grind { opacity: .35; }
+.login-art__tool { transform-box: view-box; }
 .login-art__haze { transform-box: view-box; }
-.login-art__beam { transform-origin: 431px 354px; }
 
-.login-art.is-animated .login-art__trolley { animation: login-trolley 18s cubic-bezier(.45, 0, .55, 1) infinite alternate; }
-.login-art.is-animated .login-art__load { animation: login-hoist 11s cubic-bezier(.45, 0, .55, 1) infinite alternate; }
-.login-art.is-animated .login-art__beam { animation: login-sway 5.5s ease-in-out infinite alternate; }
-.login-art.is-animated .login-art__weld-glow { animation: login-weld 1.3s ease-in-out infinite; }
+.login-art.is-animated .login-art__glow--weld { animation: login-arc 1.2s ease-in-out infinite; }
+.login-art.is-animated .login-art__glow--grind { animation: login-arc .5s ease-in-out infinite; }
+.login-art.is-animated .login-art__visor { animation: login-arc 1.2s ease-in-out infinite; }
 .login-art.is-animated .login-art__spark { animation: login-spark 1.1s cubic-bezier(.2, .7, .4, 1) infinite; }
-.login-art.is-animated .login-art__beacon { animation: login-beacon 2.4s steps(1, end) infinite; }
+.login-art.is-animated .login-art__sparks--grind .login-art__spark { animation-duration: .7s; }
+.login-art.is-animated .login-art__tool--torch { animation: login-torch 3.2s ease-in-out infinite alternate; }
+.login-art.is-animated .login-art__tool--grinder { animation: login-grinder .16s linear infinite alternate; }
 .login-art.is-animated .login-art__haze { animation: login-haze 26s ease-in-out infinite alternate; }
 .login-art.is-animated .login-art__window:nth-child(3n) { animation: login-window 7s ease-in-out infinite alternate; }
 
-@keyframes login-trolley { from { transform: translateX(-28px); } to { transform: translateX(46px); } }
-@keyframes login-hoist { from { transform: translateY(18px); } to { transform: translateY(-46px); } }
-@keyframes login-sway { from { transform: rotate(-1.6deg); } to { transform: rotate(1.6deg); } }
-@keyframes login-weld {
-  0%, 100% { opacity: .5; transform: scale(.85); }
+@keyframes login-arc {
+  0%, 100% { opacity: .45; transform: scale(.85); }
   40% { opacity: 1; transform: scale(1.12); }
   60% { opacity: .7; transform: scale(.95); }
 }
@@ -108,7 +104,8 @@
   12% { opacity: 1; }
   100% { opacity: 0; transform: translate(var(--dx), calc(var(--dy) + 14px)); }
 }
-@keyframes login-beacon { 0% { opacity: 1; } 50% { opacity: .2; } }
+@keyframes login-torch { from { transform: translate(0, 0); } to { transform: translate(1.5px, 3px); } }
+@keyframes login-grinder { from { transform: translate(-.6px, .4px); } to { transform: translate(.6px, -.4px); } }
 @keyframes login-haze { from { transform: translateX(-30px); } to { transform: translateX(30px); } }
 @keyframes login-window { from { opacity: .22; } to { opacity: .42; } }
 
