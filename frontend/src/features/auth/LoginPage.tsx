@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type Ref } from 'react'
 import loginArtwork from '../../assets/login-industrial-steel.jpg'
 import logoDark from '../../assets/tsm-core-logo-dark.png'
+import logoLight from '../../assets/tsm-core-logo-light.png'
 import { ApiClientError } from '../../shared/api/client'
 import { Icon } from '../../shared/ui/Icon'
 import { changeRequiredPassword, loginUser, requestPasswordReset } from './api'
@@ -266,6 +267,7 @@ export function LoginPage({ onLoginSuccess, initialMode = 'login' }: LoginPagePr
           <img src={loginArtwork} alt="" aria-hidden="true" className="login-brand__art" />
           <div className="login-brand__identity">
             <img src={logoDark} alt="" aria-hidden="true" className="login-brand__logo" />
+            <img src={logoLight} alt="" aria-hidden="true" className="login-brand__logo-compact" />
             <p>Manufacturing Execution System</p>
           </div>
         </aside>
