@@ -3,7 +3,7 @@ import { useEffect, useState, type CSSProperties } from 'react'
 /**
  * Escena del login: una torre triangular de celosía en fabricación en el
  * patio de la planta. Un soldador arrodillado une un nudo de la pata izquierda
- * y otro operario amola la pata derecha. Es estática por defecto; el botón
+ * y otro, sobre un caballete, suelda el tramo superior de la pata derecha. Es estática por defecto; el botón
  * «Animar» la pone en marcha y la preferencia queda en este navegador.
  */
 
@@ -13,9 +13,9 @@ const LEVELS = [790, 700, 615, 535, 470, 410]
 const legLeft = (y: number) => 270 + ((790 - y) / 380) * 48
 const legRight = (y: number) => 430 - ((790 - y) / 380) * 48
 
-/** Punto de soldadura y punto de contacto del disco, en coordenadas de la escena. */
+/** Puntos de soldadura en coordenadas de la escena: nudo bajo y nudo del tramo superior. */
 const WELD = { x: 274, y: 704 }
-const GRIND = { x: 430, y: 722 }
+const WELD_HIGH = { x: 414, y: 618 }
 
 type Spark = [dx: number, dy: number, delay: number]
 
@@ -23,11 +23,10 @@ const WELD_SPARKS: Spark[] = [
   [-20, -14, 0], [-26, 6, 0.16], [-12, 20, 0.34], [10, 22, 0.1],
   [22, 2, 0.46], [16, -18, 0.26], [-4, -24, 0.58], [26, 12, 0.72],
 ]
-// La amoladora proyecta las chispas hacia abajo y lejos del operario.
-const GRIND_SPARKS: Spark[] = [
-  [-30, 26, 0], [-44, 18, 0.1], [-22, 38, 0.2], [-52, 30, 0.3],
-  [-36, 44, 0.4], [-18, 30, 0.5], [-48, 8, 0.6], [-28, 50, 0.7],
-  [-58, 22, 0.8], [-40, 34, 0.9],
+// En el nudo alto las chispas caen: dominan los desplazamientos hacia abajo.
+const WELD_HIGH_SPARKS: Spark[] = [
+  [-16, 18, 0.05], [-24, 34, 0.22], [-6, 40, 0.4], [12, 30, 0.14],
+  [20, 12, 0.52], [8, -14, 0.3], [-14, -10, 0.66], [2, 48, 0.84],
 ]
 
 const WINDOWS = [34, 78, 150, 194, 266, 310, 382, 426, 498, 542, 614, 658, 730]
@@ -63,28 +62,36 @@ function Sparks({ origin, sparks, className }: { origin: { x: number; y: number 
   </g>
 }
 
-/** Operario de pie con amoladora angular; origen en el centro de los pies. */
-function Grinder() {
-  return <g className="login-art__worker" transform="translate(505 790)">
+/**
+ * Soldador de pie sobre un caballete, trabajando el nudo del tramo superior;
+ * origen en el centro de los pies, sobre la tabla del caballete.
+ */
+function StandingWelder() {
+  return <g className="login-art__worker" transform="translate(482 700)">
     <rect x="-19" y="-6" width="15" height="6" rx="2" fill={BOOT} />
     <rect x="3" y="-6" width="15" height="6" rx="2" fill={BOOT} />
     <path d="M-15 -52L-14 -5H-5L-1 -42L3 -5H12L14 -52Z" fill={TROUSERS} />
     <path d="M-16 -97Q-18 -72 -15 -50H15Q18 -72 16 -97Q0 -103 -16 -97Z" fill={VEST} />
     <path d="M-15 -67H15M-15 -58H15" stroke={REFLECT} strokeWidth="2.6" />
     <rect x="-5" y="-106" width="10" height="9" fill={SKIN} />
-    <circle cx="0" cy="-114" r="9.5" fill={SKIN} />
-    <path d="M-11 -116Q-11 -128 0 -129Q11 -128 11 -116Z" fill="#eef3f6" />
-    <path d="M-14 -116H13" stroke="#eef3f6" strokeWidth="3" strokeLinecap="round" />
-    <g className="login-art__tool login-art__tool--grinder">
-      <path d="M11 -92L-8 -76L-40 -72" stroke={SLEEVE} strokeWidth="8" strokeLinecap="round" strokeLinejoin="round" fill="none" />
-      <path d="M-12 -92L-26 -74L-44 -64" stroke={SLEEVE} strokeWidth="8" strokeLinecap="round" strokeLinejoin="round" fill="none" />
-      <rect x="-64" y="-73" width="26" height="9" rx="3.5" fill="#5d7282" />
-      <rect x="-70" y="-78" width="9" height="19" rx="2" fill="#46596a" />
-      <path d="M-66 -80A11 11 0 0 0 -66 -56" stroke="#8ea4b3" strokeWidth="3" fill="none" />
-      <circle cx="-73" cy="-68" r="8.5" fill="#9db6c7" opacity=".9" />
-      <circle cx="-40" cy="-72" r="4.6" fill={GLOVE} />
-      <circle cx="-44" cy="-64" r="4.6" fill={GLOVE} />
+    <circle cx="-1" cy="-114" r="9.5" fill={SKIN} />
+    <path d="M6 -124Q-6 -130 -14 -120L-15 -104Q-7 -101 0 -106Z" fill="#33495a" />
+    <rect className="login-art__visor" x="-15" y="-119" width="6" height="7" rx="1.2" fill="#f6b64a" opacity=".55" />
+    <g className="login-art__tool login-art__tool--torch-high">
+      <path d="M11 -92L-10 -84L-40 -86" stroke={SLEEVE} strokeWidth="8" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+      <path d="M-12 -92L-28 -80L-46 -80" stroke={SLEEVE} strokeWidth="8" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+      <path d="M-48 -80L-68 -82" stroke="#9db6c7" strokeWidth="3" strokeLinecap="round" />
+      <circle cx="-40" cy="-86" r="4.4" fill={GLOVE} />
+      <circle cx="-46" cy="-80" r="4.6" fill={GLOVE} />
     </g>
+  </g>
+}
+
+/** Caballete de trabajo bajo el soldador del tramo superior. */
+function Trestle() {
+  return <g className="login-art__trestle">
+    <path d="M452 706L446 790M516 706L522 790M450 736L518 772M518 736L450 772" stroke="#3e5566" strokeWidth="3.5" strokeLinecap="round" />
+    <rect x="440" y="700" width="86" height="7" rx="1.5" fill="#6f8ea6" />
   </g>
 }
 
@@ -203,13 +210,14 @@ export function LoginArtwork() {
 
       {/* Operarios */}
       <Welder />
-      <Grinder />
+      <Trestle />
+      <StandingWelder />
 
       {/* Arco de soldadura y chispas */}
       <circle className="login-art__glow login-art__glow--weld" cx={WELD.x} cy={WELD.y} r="34" fill="url(#login-arc-glow)" />
-      <circle className="login-art__glow login-art__glow--grind" cx={GRIND.x} cy={GRIND.y} r="24" fill="url(#login-arc-glow)" />
+      <circle className="login-art__glow login-art__glow--high" cx={WELD_HIGH.x} cy={WELD_HIGH.y} r="30" fill="url(#login-arc-glow)" />
       <Sparks origin={WELD} sparks={WELD_SPARKS} className="login-art__sparks" />
-      <Sparks origin={GRIND} sparks={GRIND_SPARKS} className="login-art__sparks login-art__sparks--grind" />
+      <Sparks origin={WELD_HIGH} sparks={WELD_HIGH_SPARKS} className="login-art__sparks login-art__sparks--high" />
     </svg>
 
     <button

@@ -72,8 +72,9 @@ function PasswordInput({ id, label, value, onChange, disabled, autoComplete, inp
       >
         <Icon name={visible ? 'viewOff' : 'view'} size={18} />
       </button>
+      {/* Dentro del campo y en posición absoluta: aparecer no mueve el formulario. */}
+      {capsLock && <span id={hintId} className="login-caps">Bloq Mayús activado</span>}
     </div>
-    {capsLock && <p id={hintId} className="login-caps">Bloq Mayús está activado</p>}
   </div>
 }
 

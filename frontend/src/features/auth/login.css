@@ -67,7 +67,7 @@
 
 /* ===== ESCENA DE FABRICACIÓN =====
    Estática por defecto. `.is-animated` la pone en marcha: el soldador recorre
-   el nudo, la amoladora vibra, saltan chispas y la nave respira. Todo se
+   los nudos, saltan chispas y la nave respira. Todo se
    mueve con transform y opacity. */
 .login-art {
   position: absolute;
@@ -80,17 +80,17 @@
 .login-art__window { fill: #e8a83e; opacity: .22; }
 .login-art__spark { fill: #ffd27a; opacity: 0; }
 .login-art__glow { opacity: .7; transform-box: fill-box; transform-origin: center; }
-.login-art__glow--grind { opacity: .35; }
+.login-art__glow--high { opacity: .6; }
 .login-art__tool { transform-box: view-box; }
 .login-art__haze { transform-box: view-box; }
 
 .login-art.is-animated .login-art__glow--weld { animation: login-arc 1.2s ease-in-out infinite; }
-.login-art.is-animated .login-art__glow--grind { animation: login-arc .5s ease-in-out infinite; }
+.login-art.is-animated .login-art__glow--high { animation: login-arc 1.2s ease-in-out .45s infinite; }
 .login-art.is-animated .login-art__visor { animation: login-arc 1.2s ease-in-out infinite; }
 .login-art.is-animated .login-art__spark { animation: login-spark 1.1s cubic-bezier(.2, .7, .4, 1) infinite; }
-.login-art.is-animated .login-art__sparks--grind .login-art__spark { animation-duration: .7s; }
+.login-art.is-animated .login-art__sparks--high .login-art__spark { animation-duration: 1.3s; }
 .login-art.is-animated .login-art__tool--torch { animation: login-torch 3.2s ease-in-out infinite alternate; }
-.login-art.is-animated .login-art__tool--grinder { animation: login-grinder .16s linear infinite alternate; }
+.login-art.is-animated .login-art__tool--torch-high { animation: login-torch-high 3.6s ease-in-out infinite alternate; }
 .login-art.is-animated .login-art__haze { animation: login-haze 26s ease-in-out infinite alternate; }
 .login-art.is-animated .login-art__window:nth-child(3n) { animation: login-window 7s ease-in-out infinite alternate; }
 
@@ -105,7 +105,7 @@
   100% { opacity: 0; transform: translate(var(--dx), calc(var(--dy) + 14px)); }
 }
 @keyframes login-torch { from { transform: translate(0, 0); } to { transform: translate(1.5px, 3px); } }
-@keyframes login-grinder { from { transform: translate(-.6px, .4px); } to { transform: translate(.6px, -.4px); } }
+@keyframes login-torch-high { from { transform: translate(0, 0); } to { transform: translate(-1px, 3.5px); } }
 @keyframes login-haze { from { transform: translateX(-30px); } to { transform: translateX(30px); } }
 @keyframes login-window { from { opacity: .22; } to { opacity: .42; } }
 
@@ -147,13 +147,13 @@
   position: relative;
   display: grid;
   justify-items: start;
-  gap: .6rem;
-  padding: clamp(2rem, 4vw, 3.5rem);
+  gap: .45rem;
+  padding: clamp(1.5rem, 2.6vw, 2.25rem);
 }
 
 .login-brand__logo {
   display: block;
-  width: clamp(7.5rem, 10vw, 9.5rem);
+  width: clamp(5.25rem, 6.5vw, 6.5rem);
   max-width: 100%;
   height: auto;
   object-fit: contain;
@@ -175,10 +175,10 @@
 .login-card {
   position: relative;
   width: calc(100% - 4rem);
-  max-width: 27rem;
+  max-width: 25rem;
   align-self: center;
   justify-self: center;
-  padding: 2.5rem 2.25rem 2rem;
+  padding: 2rem 2rem 1.6rem;
   border: 1px solid #d3dadd;
   border-radius: 6px;
   background: var(--tsm-bg-surface);
@@ -186,13 +186,13 @@
 }
 
 
-.login-header { margin-bottom: 1.75rem; text-align: center; }
+.login-header { margin-bottom: 1.35rem; text-align: center; }
 
 .login-header h1 {
   margin: 0;
   color: var(--tsm-fg-default);
   font-family: var(--tsm-font-display);
-  font-size: clamp(1.7rem, 6vw, 2rem);
+  font-size: clamp(1.55rem, 5vw, 1.75rem);
   font-weight: 700;
   letter-spacing: -.03em;
   line-height: 1.15;
@@ -205,8 +205,8 @@
   line-height: 1.5;
 }
 
-.login-form { position: relative; display: grid; gap: 1rem; }
-.login-field { display: grid; gap: .45rem; }
+.login-form { position: relative; display: grid; gap: .85rem; }
+.login-field { display: grid; gap: .35rem; }
 
 .login-field label {
   color: var(--tsm-fg-default);
@@ -223,7 +223,7 @@
 .login-input-wrap input {
   width: 100%;
   min-width: 0;
-  height: 2.875rem;
+  height: 2.5rem;
   padding: 0 .85rem;
   border: 1px solid var(--tsm-border-strong);
   border-radius: 4px;
@@ -252,8 +252,8 @@
   position: absolute;
   right: .3rem;
   display: grid;
-  width: 2.25rem;
-  height: 2.25rem;
+  width: 2rem;
+  height: 2rem;
   padding: 0;
   place-items: center;
   border: 0;
@@ -290,11 +290,19 @@
 .login-notice.is-info { border-color: var(--tsm-info-border); background: var(--tsm-info-bg); color: var(--tsm-info-fg); }
 
 .login-caps {
-  margin: 0;
+  position: absolute;
+  right: 2.6rem;
+  padding: .15rem .45rem;
+  border-radius: 999px;
+  background: #fdf1dc;
   color: var(--tsm-warning-fg);
-  font-size: .75rem;
-  font-weight: 600;
+  font-size: .6875rem;
+  font-weight: 700;
+  pointer-events: none;
+  white-space: nowrap;
 }
+
+.login-input-wrap:has(.login-caps) input { padding-right: 10rem; }
 
 /* ===== ENVÍO COMO MEDIDOR =====
    La barra es una lámina del ancho del botón que se desplaza desde la
@@ -304,7 +312,7 @@
   position: relative;
   display: inline-flex;
   width: 100%;
-  min-height: 2.875rem;
+  min-height: 2.625rem;
   align-items: center;
   justify-content: center;
   margin-top: .4rem;

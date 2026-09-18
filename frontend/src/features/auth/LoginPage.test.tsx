@@ -108,7 +108,7 @@ describe('LoginPage', () => {
     await user.click(password)
     await user.keyboard('{CapsLock}a')
 
-    const hint = await screen.findByText('Bloq Mayús está activado')
+    const hint = await screen.findByText('Bloq Mayús activado')
     expect(password.getAttribute('aria-describedby')).toBe(hint.id)
   })
 
