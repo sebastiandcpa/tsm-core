@@ -547,6 +547,8 @@ _SPA_ROUTE_PATTERN = re.compile(
     r'|orders(?:/new|/[^/]+(?:/edit)?)?'
     r'|production(?:/tracking|/orders/[^/]+)?'
     r'|production-personnel'
+    r'|planning'
+    r'|attendance'
     r'|requirements(?:/new|/[^/]+(?:/edit)?)?'
     r'|warehouse(?:/orders/[^/]+)?'
     r'|reports'
