@@ -40,15 +40,15 @@ const WINDOWS = [34, 78, 150, 194, 266, 310, 382, 426, 498, 542, 614, 658, 730]
 const SKIN = '#b98a6a'
 // Uniforme de planta: camisa azul marino, jean con cinta reflectiva en la
 // basta, mandil de cuero, casco azul con careta y botas de seguridad claras.
-const TROUSERS = '#4a6891'
+const TROUSERS = '#33445e'
 const SLEEVE = '#223a6b'
 const SHIRT = '#26427a'
-const APRON = '#8c6a47'
-const APRON_STRAP = '#5e4630'
-const HELMET = '#2f6fd0'
-const REFLECT = '#e6eef2'
-const GLOVE = '#7a6346'
-const BOOT = '#c9b48f'
+const APRON = '#6a5a4a'
+const APRON_STRAP = '#4a3f35'
+const HELMET = '#3a62a0'
+const REFLECT = '#aebbc4'
+const GLOVE = '#5f5448'
+const BOOT = '#8f846f'
 
 function readMotionPreference() {
   try {
