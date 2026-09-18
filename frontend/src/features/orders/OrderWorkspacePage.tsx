@@ -152,7 +152,7 @@ function DriveSelectControl({
   // The element itself is handed over so the dialog can give focus back to it,
   // the same way the production execution modal returns focus to its trigger.
   return <button type="button" className="button button--secondary" disabled={busy} onClick={(event) => onOpen(event.currentTarget)} aria-label={label}>
-    <Icon name="orders" /> Seleccionar de Drive
+    Seleccionar de Drive
   </button>
 }
 
@@ -181,7 +181,7 @@ function UploadControl({
 
   return <div className="workspace-upload" aria-label={labels.upload}>
     <label className={`button button--secondary workspace-upload__picker ${busy ? 'is-disabled' : ''}`}>
-      <Icon name="document" /> {labels.choose}
+      {labels.choose}
       <input type="file" accept={labels.accept} disabled={busy} onChange={select} aria-label={labels.choose} />
     </label>
     <span className="workspace-upload__filename" title={selected?.name}>
@@ -495,7 +495,7 @@ function OrderWorkspaceView({ orderId }: { orderId: number }) {
   function renderLots() {
     return <SectionBoundary error={lotsError} refreshing={refreshing} retry={retrySection}>
       {tracking.lots.length === 0 ? (
-        <EmptyState title="Sin lotes registrados" message="Esta OT todavía no tiene Packing Lists activos." />
+        <EmptyState icon={null} title="Sin lotes registrados" message="Esta OT todavía no tiene Packing Lists activos." />
       ) : <div className="workspace-list workspace-lot-list">
         {tracking.lots.map((lot) => <article className="workspace-row workspace-lot" key={lot.id}>
           <div className="workspace-lot__identity">
@@ -540,7 +540,7 @@ function OrderWorkspaceView({ orderId }: { orderId: number }) {
       <div className="workspace-section-stack">
       {personnelPositionError && <ApiErrorNotice error={personnelPositionError} />}
       {tracking.personnel.length === 0 ? (
-        <EmptyState title="Sin personal relacionado" message="No hay asignaciones de producción asociadas a esta OT." />
+        <EmptyState icon={null} title="Sin personal relacionado" message="No hay asignaciones de producción asociadas a esta OT." />
       ) : <div className="workspace-list">
         {/* Resumen operativo por persona: rol, estado, sesión vigente y
             elementos, con los datos que producción ya registra. */}
@@ -615,7 +615,7 @@ function OrderWorkspaceView({ orderId }: { orderId: number }) {
         {mutationError && <ApiErrorNotice error={mutationError} />}
         {notice && <p className="workspace-success" role="status"><Icon name="success" /> {notice}</p>}
         {tracking.photos.length === 0 ? (
-          <EmptyState title="Sin fotografías publicadas" message="Esta OT todavía no tiene evidencia fotográfica publicada." />
+          <EmptyState icon={null} title="Sin fotografías publicadas" message="Esta OT todavía no tiene evidencia fotográfica publicada." />
         ) : <div className="workspace-photo-days">
           {photoDays.map((day) => {
             const dayId = `photo-day-${day.key}`
@@ -654,7 +654,7 @@ function OrderWorkspaceView({ orderId }: { orderId: number }) {
         {mutationError && <ApiErrorNotice error={mutationError} />}
         {notice && <p className="workspace-success" role="status"><Icon name="success" /> {notice}</p>}
         {rows.length === 0 ? (
-          <EmptyState title={isPlans ? 'Sin planos publicados' : 'Sin otros documentos'} message={isPlans ? 'Esta OT todavía no tiene planos publicados.' : 'Esta OT todavía no tiene documentos generales publicados.'} />
+          <EmptyState icon={null} title={isPlans ? 'Sin planos publicados' : 'Sin otros documentos'} message={isPlans ? 'Esta OT todavía no tiene planos publicados.' : 'Esta OT todavía no tiene documentos generales publicados.'} />
         ) : <div className="workspace-list">
           {rows.map((document) => {
             const name = documentName(document)
@@ -748,7 +748,7 @@ function OrderWorkspaceView({ orderId }: { orderId: number }) {
           <div><h2>Avance por proceso</h2><p>Resumen de consulta; la matriz editable está en Producción.</p></div>
           {capabilities.open_production && <Link className="button button--primary" to={productionOrderPath(order.number)}>Abrir producción</Link>}
         </header>
-        {tracking.processes.length > 0 ? <div className="workspace-process-grid">{tracking.processes.map((process) => <article key={process.key} className="workspace-process"><div><strong>{process.name}</strong><StatusBadge status={process.status} /></div><b>{process.progress.toFixed(1)}%</b><ProgressBar value={process.progress} label={process.name} showLabel={false} /></article>)}</div> : <EmptyState title="Sin avance por proceso" message="No hay procesos aplicables o datos de avance para esta OT." />}
+        {tracking.processes.length > 0 ? <div className="workspace-process-grid">{tracking.processes.map((process) => <article key={process.key} className="workspace-process"><div><strong>{process.name}</strong><StatusBadge status={process.status} /></div><b>{process.progress.toFixed(1)}%</b><ProgressBar value={process.progress} label={process.name} showLabel={false} /></article>)}</div> : <EmptyState icon={null} title="Sin avance por proceso" message="No hay procesos aplicables o datos de avance para esta OT." />}
       </section>
       <section className="surface workspace-tracking-surface">
         <header className="section-heading"><div><h2>Avance por lote</h2></div></header>
@@ -814,11 +814,11 @@ function OrderWorkspaceView({ orderId }: { orderId: number }) {
     <div className="ot-detail__tabs" role="tablist" aria-label="Contenido de la OT" onKeyDown={tablistKeys}>{TABS.map((entry) => <button id={`order-tab-${entry.id}`} type="button" role="tab" tabIndex={tabStop(tab === entry.id)} aria-controls="order-workspace-panel" aria-selected={tab === entry.id} onClick={() => selectTab(entry.id)} className={`ot-detail__tab ${tab === entry.id ? 'is-active' : ''}`} key={entry.id}>{entry.label}</button>)}</div>
 
     <section className="ot-detail__kpis" aria-label="Indicadores de OT">
-      <div className="ot-kpi"><span className="ot-kpi__icon"><Icon name="reports" /></span><div><span className="ot-kpi__label">Avance general</span><strong>{tracking.overall_progress.toFixed(1)}%</strong><ProgressBar value={tracking.overall_progress} label="Avance general" showLabel={false} /></div></div>
-      <div className="ot-kpi"><span className="ot-kpi__icon"><Icon name="timer" /></span><div><span className="ot-kpi__label">Estado actual</span><StatusBadge status={order.status || 'Sin estado'} /><small>{productionStart ? `Inicio de producción ${kpiDate(productionStart)}` : 'Sin inicio de producción'}</small></div></div>
-      <div className="ot-kpi"><span className="ot-kpi__icon"><Icon name="box" /></span><div><span className="ot-kpi__label">Elementos</span><strong>{tracking.completed_count}<i> / {tracking.component_count}</i></strong><small>Completados / total</small></div></div>
-      <div className="ot-kpi"><span className="ot-kpi__icon"><Icon name="apps" /></span><div><span className="ot-kpi__label">Lotes</span><strong>{lotsError ? '—' : tracking.lot_count}</strong><small>{lotsError ? 'Datos no disponibles' : 'Registrados'}</small></div></div>
-      <div className="ot-kpi"><span className="ot-kpi__icon"><Icon name="people" /></span><div><span className="ot-kpi__label">Personal</span><strong>{personnelError ? '—' : tracking.personnel.length}</strong><small>{personnelError ? 'Datos no disponibles' : 'Relacionado a la OT'}</small></div></div>
+      <div className="ot-kpi"><div><span className="ot-kpi__label">Avance general</span><strong>{tracking.overall_progress.toFixed(1)}%</strong><ProgressBar value={tracking.overall_progress} label="Avance general" showLabel={false} /></div></div>
+      <div className="ot-kpi"><div><span className="ot-kpi__label">Estado actual</span><StatusBadge status={order.status || 'Sin estado'} /><small>{productionStart ? `Inicio de producción ${kpiDate(productionStart)}` : 'Sin inicio de producción'}</small></div></div>
+      <div className="ot-kpi"><div><span className="ot-kpi__label">Elementos</span><strong>{tracking.completed_count}<i> / {tracking.component_count}</i></strong><small>Completados / total</small></div></div>
+      <div className="ot-kpi"><div><span className="ot-kpi__label">Lotes</span><strong>{lotsError ? '—' : tracking.lot_count}</strong><small>{lotsError ? 'Datos no disponibles' : 'Registrados'}</small></div></div>
+      <div className="ot-kpi"><div><span className="ot-kpi__label">Personal</span><strong>{personnelError ? '—' : tracking.personnel.length}</strong><small>{personnelError ? 'Datos no disponibles' : 'Relacionado a la OT'}</small></div></div>
     </section>
 
     <div id="order-workspace-panel" className="ot-detail__panel" role="tabpanel" aria-labelledby={`order-tab-${tab}`}>{content()}</div>

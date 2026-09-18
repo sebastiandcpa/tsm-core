@@ -1164,8 +1164,6 @@
 .ot-detail__tab:focus-visible { outline: 2px solid var(--tsm-border-focus); outline-offset: -2px; }
 .ot-detail__kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
 .ot-kpi { display: flex; gap: 12px; padding: 14px 16px; border: 1px solid var(--tsm-border); border-radius: var(--tsm-radius-panel); background: var(--tsm-bg-surface); min-width: 0; }
-.ot-kpi__icon { display: inline-grid; flex: none; place-items: center; width: 40px; height: 40px; border-radius: var(--tsm-radius-control); background: var(--tsm-bg-hover); color: var(--tsm-fg-brand); }
-.ot-kpi__icon svg { width: 20px; height: 20px; }
 .ot-kpi > div { display: grid; flex: 1; gap: 5px; align-content: start; min-width: 0; }
 .ot-kpi__label { color: var(--tsm-fg-subtle); font-size: 10.5px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; }
 .ot-kpi strong { color: var(--tsm-fg-default); font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }

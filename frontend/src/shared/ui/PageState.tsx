@@ -87,8 +87,8 @@ export function LoadingState({ label = 'Cargando información' }: { label?: stri
 export function EmptyState({ title, message, icon = 'orders', action }: {
   title: string
   message: string
-  /** Icono acorde a la vista: el catálogo no es lo único que puede estar vacío. */
-  icon?: IconName
+  /** Icono acorde a la vista; `null` lo omite en vistas que prescinden de él. */
+  icon?: IconName | null
   /**
    * Siguiente paso. Un estado vacío que no ofrece salida obliga al usuario a
    * deducir qué hacer; varias vistas ya colgaban el botón fuera del bloque
@@ -98,7 +98,7 @@ export function EmptyState({ title, message, icon = 'orders', action }: {
 }) {
   return (
     <div className="page-state">
-      <span className="page-state__icon"><Icon name={icon} /></span>
+      {icon && <span className="page-state__icon"><Icon name={icon} /></span>}
       <h2>{title}</h2><p>{message}</p>
       {action && <div className="page-state__action">{action}</div>}
     </div>
