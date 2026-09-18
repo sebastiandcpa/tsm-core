@@ -46,11 +46,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1.05fr) minmax(30rem, .95fr);
   min-height: 100dvh;
-  /* Banco de medición: lienzo mineral con retícula fina detrás del formulario. */
-  background:
-    linear-gradient(rgba(24, 40, 50, .035) 1px, transparent 1px) 0 0 / 24px 24px,
-    linear-gradient(90deg, rgba(24, 40, 50, .035) 1px, transparent 1px) 0 0 / 24px 24px,
-    #edf0f1;
+  background: var(--tsm-bg-surface);
 }
 
 .login-brand {
@@ -65,82 +61,19 @@
   position: absolute;
   z-index: -1;
   inset: 0;
-  background: linear-gradient(180deg, rgba(10, 20, 27, .6), transparent 28%, transparent 78%, rgba(10, 20, 27, .45));
+  background: linear-gradient(180deg, rgba(10, 20, 27, .72), rgba(10, 20, 27, .28) 34%, rgba(10, 20, 27, .18) 70%, rgba(10, 20, 27, .5));
   content: '';
 }
 
-/* ===== LÁMINA TÉCNICA ANIMADA ===== */
-.login-art {
+.login-brand__art {
   position: absolute;
   z-index: -2;
   inset: 0;
   width: 100%;
   height: 100%;
-  color: #9fd0ff;
-}
-
-.login-art__grid-minor { stroke: rgba(160, 200, 230, .05); stroke-width: 1; }
-.login-art__grid-major { stroke: rgba(160, 200, 230, .1); stroke-width: 1; }
-
-.login-art__draw path,
-.login-art__draw circle {
-  fill: none;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
-  animation: login-art-draw 1.9s cubic-bezier(.65, 0, .35, 1) forwards;
-}
-
-.login-art__ground { stroke: rgba(200, 222, 238, .34); stroke-width: 1.2; }
-.login-art__structure { stroke: #8fbde6; stroke-width: 2; }
-.login-art__structure.is-late path { animation-delay: .45s; }
-.login-art__detail { stroke: rgba(200, 222, 238, .42); stroke-width: 1.1; }
-.login-art__detail path,
-.login-art__detail circle { animation-delay: .9s; }
-
-@keyframes login-art-draw { to { stroke-dashoffset: 0; } }
-
-.login-art__signal path {
-  fill: none;
-  stroke: #8fbde6;
-  stroke-width: 1.6;
-  stroke-linecap: round;
-  opacity: 0;
-  animation: login-art-signal 3.6s ease-out 2s infinite;
-}
-.login-art__signal path:nth-child(2) { animation-delay: 2.35s; }
-.login-art__signal path:nth-child(3) { animation-delay: 2.7s; }
-
-@keyframes login-art-signal {
-  0% { opacity: 0; }
-  20% { opacity: .85; }
-  60%, 100% { opacity: 0; }
-}
-
-.login-art__welds circle {
-  fill: #f2b54d;
-  opacity: .2;
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: login-art-weld 3.4s ease-in-out infinite;
-}
-
-@keyframes login-art-weld {
-  0%, 100% { opacity: .15; transform: scale(.7); }
-  12% { opacity: 1; transform: scale(1.25); }
-  30% { opacity: .35; transform: scale(.9); }
-}
-
-.login-art__scan {
-  color: #b5dcff;
-  animation: login-art-scan 9s cubic-bezier(.45, 0, .55, 1) 1.2s infinite alternate both;
-}
-.login-art__scan path { stroke: #b5dcff; stroke-width: 2; }
-
-@keyframes login-art-scan {
-  from { transform: translateY(900px); }
-  to { transform: translateY(190px); }
+  object-fit: cover;
+  object-position: center;
+  filter: saturate(.5) brightness(.82) contrast(1.04);
 }
 
 .login-brand__identity {
@@ -170,8 +103,8 @@
 }
 
 /* ===== FORMULARIO ENMARCADO =====
-   Panel blanco con marcas de registro en las esquinas, como la lámina de un
-   plano: encierra el formulario y lo vuelve el centro del lado derecho. */
+   El lado derecho queda blanco y el formulario vive en un rectángulo con
+   borde y sombra baja, que lo separa sin cambiar el color de alrededor. */
 .login-card {
   position: relative;
   width: calc(100% - 4rem);
@@ -182,25 +115,9 @@
   border: 1px solid #d3dadd;
   border-radius: 6px;
   background: var(--tsm-bg-surface);
-  box-shadow: 0 1px 2px rgba(24, 40, 50, .06), 0 18px 44px rgba(24, 40, 50, .1);
+  box-shadow: 0 1px 2px rgba(24, 40, 50, .05), 0 14px 36px rgba(24, 40, 50, .08);
 }
 
-.login-card::before {
-  --mark: #182832;
-  position: absolute;
-  inset: -14px;
-  background:
-    linear-gradient(var(--mark), var(--mark)) top left / 22px 2px no-repeat,
-    linear-gradient(var(--mark), var(--mark)) top left / 2px 22px no-repeat,
-    linear-gradient(var(--mark), var(--mark)) top right / 22px 2px no-repeat,
-    linear-gradient(var(--mark), var(--mark)) top right / 2px 22px no-repeat,
-    linear-gradient(var(--mark), var(--mark)) bottom left / 22px 2px no-repeat,
-    linear-gradient(var(--mark), var(--mark)) bottom left / 2px 22px no-repeat,
-    linear-gradient(var(--mark), var(--mark)) bottom right / 22px 2px no-repeat,
-    linear-gradient(var(--mark), var(--mark)) bottom right / 2px 22px no-repeat;
-  content: '';
-  pointer-events: none;
-}
 
 .login-header { margin-bottom: 1.75rem; text-align: center; }
 
@@ -484,7 +401,6 @@
     align-content: center;
     gap: 0;
     padding: 2rem 0;
-    background: var(--tsm-bg-surface);
   }
   .login-brand {
     min-height: 0;
@@ -492,7 +408,7 @@
     background: transparent;
   }
   .login-brand::after,
-  .login-art,
+  .login-brand__art,
   .login-brand__logo { display: none; }
   .login-brand__identity { justify-items: center; gap: .4rem; padding: 0 1.5rem; }
   .login-brand__logo-compact {
@@ -510,7 +426,6 @@
     border-radius: 0;
     box-shadow: none;
   }
-  .login-card::before { display: none; }
 }
 
 @media (max-width: 32rem) {
@@ -523,12 +438,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  /* La lámina aparece ya dibujada y sólo conserva la medición, más lenta. */
-  .login-art__draw path,
-  .login-art__draw circle { animation: none; stroke-dashoffset: 0; }
-  .login-art__signal path { animation: none; opacity: .4; }
-  .login-art__welds circle { animation: none; opacity: .7; }
-  .login-art__scan { animation-duration: 18s; }
   /* La barra comunica progreso real, no es decoración: se conserva, sin
      rebote de color ni desplazamientos del texto. */
   .login-submit__fill { transition: transform var(--fill-ms, 200ms) var(--fill-ease, ease-out); }
