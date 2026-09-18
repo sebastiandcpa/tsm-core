@@ -2,7 +2,8 @@ import os
 import re
 from datetime import timedelta
 from pathlib import Path
-from flask import Flask, jsonify, redirect, request, url_for
+from flask import Flask, g, jsonify, redirect, request, url_for
+from flask.sessions import SecureCookieSessionInterface
 from whitenoise import WhiteNoise
 from dotenv import load_dotenv
 from db_config import db
@@ -185,6 +186,24 @@ app.config['SESSION_COOKIE_PATH'] = '/'
 session_hours = max(1, int(os.environ.get('SESSION_LIFETIME_HOURS', '8')))
 app.config['PERMANENT_SESSION_LIFETIME'] = timedelta(hours=session_hours)
 app.config['SESSION_REFRESH_EACH_REQUEST'] = True
+
+
+class _PresenceAwareSessionInterface(SecureCookieSessionInterface):
+    """Sesión deslizante que no se renueva con el pulso de presencia.
+
+    ``SESSION_REFRESH_EACH_REQUEST`` extiende el vencimiento con cada petición.
+    El pulso de ``/api/v1/auth/presence`` marca ``g.keep_session_expiry`` para
+    que una pestaña olvidada no mantenga la sesión abierta indefinidamente: la
+    sesión sigue venciendo a las ``SESSION_LIFETIME_HOURS`` sin uso real.
+    """
+
+    def should_set_cookie(self, app, session):
+        if g.get('keep_session_expiry') and not session.modified:
+            return False
+        return super().should_set_cookie(app, session)
+
+
+app.session_interface = _PresenceAwareSessionInterface()
 app.config['WTF_CSRF_TIME_LIMIT'] = session_hours * 60 * 60
 app.config['WTF_CSRF_SSL_STRICT'] = os.environ.get(
     'WTF_CSRF_SSL_STRICT',
@@ -284,7 +303,7 @@ def unauthorized():
 
 # --- AÑADIDO: Importamos los modelos DESPUÉS de inicializar la app ---
 from models.usuario import Usuario
-from models.auth_security import AuthLoginState, AuthPasswordResetRequest, AuthSecurityEvent
+from models.auth_security import AuthLoginState, AuthPasswordResetRequest, AuthSecurityEvent, AuthUserPresence
 from models.catalogo_ot import CatalogoOT
 from models.produccion import PackingList, ComponenteOT, BitacoraOT, FotoSeguimiento
 from models.documento_seguimiento import DocumentoSeguimiento

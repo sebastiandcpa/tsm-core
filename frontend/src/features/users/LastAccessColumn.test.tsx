@@ -85,7 +85,7 @@ describe('Último acceso en Administración', () => {
     renderSettings()
 
     const headers = (await screen.findAllByRole('columnheader')).map((node) => node.textContent)
-    expect(headers).toEqual(['Nombre', 'Usuario', 'Roles', 'Último acceso', 'Estado', 'Acción'])
+    expect(headers).toEqual(['Nombre', 'Usuario', 'Roles', 'Conexión', 'Estado', 'Acción'])
   })
 
   it('dice «Nunca» cuando la cuenta jamás inició sesión', async () => {
@@ -152,5 +152,28 @@ describe('Último acceso en Administración', () => {
     await screen.findByRole('row', { name: /Sebastian DC/ })
     expect(screen.queryByText(/En línea/i)).toBeNull()
     expect(screen.queryByText(/Conectado/i)).toBeNull()
+  })
+
+  it('distingue a quien usa el sistema de quien sólo dejó la página abierta', async () => {
+    stub([
+      person({ id: 1, nombre: 'Ana Activa', username: 'ana', presencia: { estado: 'activo', desde: isoMinutesAgo(1) } }),
+      person({ id: 2, nombre: 'Iván Inactivo', username: 'ivan', presencia: { estado: 'inactivo', desde: isoMinutesAgo(40) } }),
+      person({ id: 3, nombre: 'Dora Desconectada', username: 'dora', ultimo_acceso: isoMinutesAgo(300), presencia: { estado: 'desconectado', desde: isoMinutesAgo(120) } }),
+    ])
+    renderSettings()
+
+    const active = await screen.findByRole('row', { name: /Ana Activa/ })
+    expect(within(active).getByText('Activo ahora')).toBeTruthy()
+
+    const idle = screen.getByRole('row', { name: /Iván Inactivo/ })
+    expect(within(idle).getByText('Ausente')).toBeTruthy()
+    expect(within(idle).getByText('Sin uso hace 40 min')).toBeTruthy()
+
+    // Desconectado: su última señal, no el último inicio de sesión.
+    const offline = screen.getByRole('row', { name: /Dora Desconectada/ })
+    expect(within(offline).getByText('Hace 2 h')).toBeTruthy()
+
+    expect(screen.getByText('1 activo ahora')).toBeTruthy()
+    expect(screen.getByText('1 ausente')).toBeTruthy()
   })
 })

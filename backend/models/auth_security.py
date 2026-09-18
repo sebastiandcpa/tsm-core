@@ -72,3 +72,30 @@ class AuthSecurityEvent(db.Model):
     user_agent_summary = db.Column(db.String(255), nullable=True)
     event_type = db.Column(db.String(50), nullable=False, index=True)
     created_at = db.Column(db.DateTime(timezone=True), nullable=False, index=True)
+
+
+class AuthUserPresence(db.Model):
+    """Última señal de vida de la aplicación abierta por cada usuario.
+
+    Una sola fila por usuario que se sobrescribe; no es un historial. La
+    escribe el pulso liviano del SPA (``POST /api/v1/auth/presence``) y sólo
+    sirve para que Administración distinga quién está usando el sistema de
+    quién dejó la pestaña abierta.
+    """
+
+    __tablename__ = 'auth_user_presence'
+
+    user_id = db.Column(
+        db.Integer,
+        db.ForeignKey('usuarios.id', ondelete='CASCADE'),
+        primary_key=True,
+    )
+    last_seen_at = db.Column(db.DateTime(timezone=True), nullable=False)
+    last_interaction_at = db.Column(db.DateTime(timezone=True), nullable=True)
+    tab_visible = db.Column(
+        db.Boolean,
+        nullable=False,
+        default=True,
+        server_default='true',
+    )
+    signed_out_at = db.Column(db.DateTime(timezone=True), nullable=True)

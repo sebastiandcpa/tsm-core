@@ -8,6 +8,7 @@ import { AppMenu, NAV_ITEMS } from './AppSidebar'
 import { getTheme, toggleTheme, type Theme } from '../../shared/theme'
 import type { CurrentUser } from '../../shared/types'
 import { hasCapability } from '../../shared/session/policy'
+import { usePresenceHeartbeat } from '../../shared/session/usePresenceHeartbeat'
 
 const PAGE_TITLES: Array<[string, string]> = [
   ['/dashboard', 'Dashboard'],
@@ -57,6 +58,9 @@ export function AppShell({ user, children }: AppShellProps) {
   const roleMenuRef = useRef<HTMLDivElement>(null)
   const mainRef = useRef<HTMLElement>(null)
   const location = useLocation()
+  // Pulso de presencia para Administración. Fuera en pruebas: los tests
+  // cuentan las llamadas a fetch y no deben ver este tráfico de fondo.
+  usePresenceHeartbeat(import.meta.env.MODE !== 'test')
 
   useEffect(() => {
     setDrawerOpen(false)

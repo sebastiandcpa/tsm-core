@@ -19,7 +19,8 @@ import { EmptyState, ErrorState, SkeletonTable } from '../../shared/ui/PageState
 import { Modal } from '../../shared/ui/Modal'
 import { useTablistKeys, tabStop } from '../../shared/ui/useTablistKeys'
 import { StatusBadge } from '../../shared/ui/StatusBadge'
-import { formatBusinessDateTime, formatRelativeBusinessTime } from '../../shared/businessTime'
+import { formatBusinessDateTime } from '../../shared/businessTime'
+import { UserPresenceCell, presenceCounts } from './UserPresenceCell'
 import './settings.css'
 
 interface UserForm {
@@ -88,6 +89,26 @@ export function SettingsPage() {
       .finally(() => { if (!controller.signal.aborted) setLoading(false) })
     return () => controller.abort()
   }, [reloadKey])
+
+  // Refresco silencioso de la conexión: cada 2 min, sólo con la lista a la
+  // vista y la pestaña visible. Sin esqueleto ni parpadeo; si falla, se
+  // conserva lo que ya se ve.
+  useEffect(() => {
+    if (view !== 'users') return
+    let controller: AbortController | null = null
+    const timer = window.setInterval(() => {
+      if (document.visibilityState !== 'visible') return
+      controller?.abort()
+      controller = new AbortController()
+      getUsers(controller.signal)
+        .then((response) => setUsers(response.data.users))
+        .catch(() => { /* se reintenta en el próximo ciclo */ })
+    }, 2 * 60 * 1000)
+    return () => {
+      window.clearInterval(timer)
+      controller?.abort()
+    }
+  }, [view])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -231,6 +252,8 @@ export function SettingsPage() {
     ))
   }, [users, searchTerm])
 
+  const online = useMemo(() => presenceCounts(users), [users])
+
   // Derived, not fabricated: both read the same users[]/roles[] the page already fetched.
   const multiRoleUsers = useMemo(() => users.filter((user) => user.roles.length > 1).length, [users])
 
@@ -311,6 +334,12 @@ export function SettingsPage() {
             <span className="toolbar-chip">
               {searchTerm.trim() ? `${filteredUsers.length} de ${users.length} usuarios` : `${users.length} usuarios`}
             </span>
+            {online.total > 0 && (
+              <span className="toolbar-chip settings-online" title="Activo ahora: usó el sistema en los últimos 5 minutos. Ausente: tiene la página abierta pero no la está usando.">
+                {online.activo > 0 && <span><i className="presence-dot is-activo" aria-hidden="true" />{online.activo} {online.activo === 1 ? 'activo ahora' : 'activos ahora'}</span>}
+                {online.inactivo > 0 && <span><i className="presence-dot is-inactivo" aria-hidden="true" />{online.inactivo} {online.inactivo === 1 ? 'ausente' : 'ausentes'}</span>}
+              </span>
+            )}
           </div>
         </div>
 
@@ -333,7 +362,7 @@ export function SettingsPage() {
                   <th scope="col">Nombre</th>
                   <th scope="col">Usuario</th>
                   <th scope="col">Roles</th>
-                  <th scope="col">Último acceso</th>
+                  <th scope="col">Conexión</th>
                   <th className="is-center" scope="col">Estado</th>
                   <th className="is-center" scope="col">Acción</th>
                 </tr>
@@ -349,15 +378,10 @@ export function SettingsPage() {
                         {user.roles.map((role) => <span className="chip" key={role}>{role}</span>)}
                       </div>
                     </td>
-                    {/* Último acceso al sistema. «Nunca» cuando la cuenta
-                        todavía no ha iniciado sesión; el título lleva el
-                        instante exacto, como en el resto de tablas. */}
-                    <td
-                      className={user.ultimo_acceso ? 'is-muted' : 'is-muted settings-never'}
-                      title={formatBusinessDateTime(user.ultimo_acceso) || undefined}
-                    >
-                      {formatRelativeBusinessTime(user.ultimo_acceso) || 'Nunca'}
-                    </td>
+                    {/* Conexión: activo ahora, página abierta sin uso o
+                        desconectado con su última señal. «Nunca» cuando la
+                        cuenta todavía no ha iniciado sesión. */}
+                    <td><UserPresenceCell user={user} /></td>
                     <td className="is-center"><StatusBadge status={user.activo ? 'Activo' : 'Inactivo'} /></td>
                     <td className="is-center">
                       <div className="row-actions settings-actions">

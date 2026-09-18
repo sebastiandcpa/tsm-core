@@ -6,7 +6,7 @@ import os
 import re
 from functools import wraps
 
-from flask import Blueprint, current_app, jsonify, request
+from flask import Blueprint, current_app, g, jsonify, request
 from flask_login import current_user, login_user, logout_user
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
@@ -14,6 +14,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 from db_config import db
 from extensions import limiter
+from models.auth_security import AuthUserPresence
 from models.usuario import LEGACY_ROLE_ASSIGNMENTS, RolSistema, Usuario
 from utils.auth import permission_required as _page_permission_required
 from utils.rbac_catalog import PERMISSION_SEED, ROLE_KEYS
@@ -65,6 +66,11 @@ from services.ot_origin_document_service import (
     documentary_commitment,
 )
 from services import standby_service
+from services.user_presence_service import (
+    presence_by_user,
+    record_heartbeat,
+    record_sign_out,
+)
 from services.standby_service import StandbyError
 from controllers.production_execution_controller import register_execution_routes
 from controllers.production_lifecycle_controller import register_lifecycle_routes
@@ -919,8 +925,39 @@ def api_login():
 
 @api_v1_bp.post('/auth/logout')
 def api_logout():
+    if current_user.is_authenticated:
+        try:
+            record_sign_out(current_user.id)
+        except Exception:
+            # La presencia es informativa: nunca impide cerrar sesión.
+            db.session.rollback()
+            current_app.logger.exception('api_v1_presence_sign_out_failed')
     logout_user()
     return jsonify({'data': {'success': True}})
+
+
+@api_v1_bp.post('/auth/presence')
+def api_presence_heartbeat():
+    """Pulso liviano del SPA: la aplicación sigue abierta.
+
+    Responde 204 sin cuerpo y no renueva la cookie de sesión (ver
+    ``_PresenceAwareSessionInterface`` en app.py): una pestaña olvidada no
+    debe mantener viva la sesión más allá de su vencimiento normal.
+    """
+    if not current_user.is_authenticated:
+        return api_error('UNAUTHENTICATED', 'Sesión no iniciada.', 401)
+    g.keep_session_expiry = True
+    data = request.get_json(silent=True) or {}
+    try:
+        idle_seconds = int(data.get('idle_seconds') or 0)
+    except (TypeError, ValueError):
+        idle_seconds = 0
+    try:
+        record_heartbeat(current_user.id, idle_seconds, data.get('visible', True))
+    except Exception:
+        db.session.rollback()
+        current_app.logger.exception('api_v1_presence_heartbeat_failed')
+    return '', 204
 
 
 @api_v1_bp.post('/auth/password-reset-requests')
@@ -1221,6 +1258,9 @@ def users_collection():
         # Viaja sólo en esta respuesta, que ya exige `users.manage`, así que no
         # queda expuesto a nadie más ni hace falta un permiso nuevo.
         ultimo_acceso = last_successful_logins([u.id for u in users])
+        # Presencia: activo ahora / pestaña abierta sin uso / desconectado.
+        # Misma respuesta protegida, una consulta más.
+        presencia = presence_by_user([u.id for u in users])
         return jsonify({
             'data': {
                 'users': [
@@ -1236,6 +1276,7 @@ def users_collection():
                             ultimo_acceso[u.id].isoformat()
                             if u.id in ultimo_acceso else None
                         ),
+                        'presencia': presencia[u.id],
                     }
                     for u in users
                 ],
@@ -1382,6 +1423,7 @@ _ACCOUNT_ONLY_USER_TABLES = frozenset({
     'auth_login_state',
     'auth_password_reset_requests',
     'auth_security_events',
+    'auth_user_presence',
 })
 
 
@@ -1482,6 +1524,9 @@ def delete_user(user_id):
         username = user.username
         nombre = user.nombre
         user.roles = []
+        AuthUserPresence.query.filter_by(user_id=user_id).delete(
+            synchronize_session=False
+        )
         db.session.delete(user)
         db.session.commit()
         current_app.logger.info(

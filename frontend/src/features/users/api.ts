@@ -12,6 +12,21 @@ export interface UserData {
    * el usuario esté conectado ahora: eso sería otro dato.
    */
   ultimo_acceso: string | null
+  /**
+   * Presencia calculada por el servidor a partir del pulso del SPA:
+   * `activo` = usó el sistema en los últimos 5 min; `inactivo` = la pestaña
+   * sigue abierta pero nadie la toca (desde = última interacción);
+   * `desconectado` = sin pulso (desde = última señal o cierre de sesión).
+   * Opcional para tolerar un backend anterior al despliegue.
+   */
+  presencia?: UserPresence
+}
+
+export type PresenceState = 'activo' | 'inactivo' | 'desconectado'
+
+export interface UserPresence {
+  estado: PresenceState
+  desde: string | null
 }
 
 // Keys mirror controllers/api_v1_controller.users_collection() exactly.
