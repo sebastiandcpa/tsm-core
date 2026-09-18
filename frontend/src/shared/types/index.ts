@@ -11,6 +11,10 @@ export interface ApiErrorBody {
   error: {
     code: string
     message: string
+    /** Login: intentos que quedan antes del bloqueo temporal. */
+    remaining_attempts?: number
+    /** Login bloqueado: segundos hasta poder intentar de nuevo. */
+    retry_after_seconds?: number
   }
 }
 

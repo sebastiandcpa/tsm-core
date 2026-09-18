@@ -138,6 +138,27 @@ describe('LoginPage', () => {
     expect((await screen.findByRole('alert')).textContent).toContain('Demasiados intentos')
   })
 
+  it('counts down the lock and blocks only the locked username', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(429, {
+      error: { code: 'LOGIN_LOCKED', message: 'Demasiados intentos fallidos.', retry_after_seconds: 900 },
+    })))
+    const user = userEvent.setup()
+    render(<LoginPage onLoginSuccess={vi.fn()} />)
+    await user.type(screen.getByLabelText('Usuario'), 'viewer')
+    await user.type(screen.getByLabelText('Contraseña'), 'wrong')
+    await user.click(screen.getByRole('button', { name: 'Ingresar' }))
+
+    const alert = await screen.findByRole('alert')
+    expect(alert.textContent).toContain('Podrás intentarlo nuevamente en 15:00')
+    expect(alert.textContent).toContain('15 minutos')
+    const submit = screen.getByRole('button', { name: 'Ingresar' }) as HTMLButtonElement
+    expect(submit.disabled).toBe(true)
+
+    await user.type(screen.getByLabelText('Usuario'), '2')
+    expect(submit.disabled).toBe(false)
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
   it('opens an accessible forgot-password dialog', async () => {
     const user = userEvent.setup()
     render(<LoginPage onLoginSuccess={vi.fn()} />)

@@ -2,6 +2,7 @@
 
 import concurrent.futures
 import datetime
+import math
 import os
 import re
 from functools import wraps
@@ -883,7 +884,7 @@ def api_login():
         )
 
     try:
-        result, user = authenticate(username, password)
+        result, user, info = authenticate(username, password)
     except Exception:
         db.session.rollback()
         current_app.logger.exception('api_v1_login_security_state_failed')
@@ -894,17 +895,28 @@ def api_login():
         )
 
     if result == 'invalid':
-        return api_error(
-            'INVALID_CREDENTIALS',
-            'Usuario o contraseña incorrectos.',
-            401,
-        )
+        remaining = info['remaining_attempts']
+        return jsonify({'error': {
+            'code': 'INVALID_CREDENTIALS',
+            'message': (
+                'Usuario o contraseña incorrectos. '
+                + ('Te queda 1 intento.' if remaining == 1 else f'Te quedan {remaining} intentos.')
+            ),
+            'remaining_attempts': remaining,
+        }}), 401
     if result == 'locked':
-        return api_error(
-            'LOGIN_LOCKED',
-            'Demasiados intentos. Inténtalo nuevamente en unos minutos.',
-            429,
-        )
+        retry_after = info['retry_after_seconds']
+        minutes = math.ceil(retry_after / 60)
+        response = jsonify({'error': {
+            'code': 'LOGIN_LOCKED',
+            'message': (
+                'Demasiados intentos fallidos. Podrás intentarlo nuevamente en '
+                + ('1 minuto.' if minutes == 1 else f'{minutes} minutos.')
+            ),
+            'retry_after_seconds': retry_after,
+        }})
+        response.headers['Retry-After'] = str(retry_after)
+        return response, 429
 
     login_user(user)
     from flask import session

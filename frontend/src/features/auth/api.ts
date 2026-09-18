@@ -26,10 +26,12 @@ export async function loginUser(username: string, password: string): Promise<Aut
 
   if (!response.ok) {
     const apiError = body as ApiErrorBody | null
+    const { remaining_attempts: remainingAttempts, retry_after_seconds: retryAfterSeconds } = apiError?.error ?? {}
     throw new ApiClientError(
       apiError?.error?.code || 'UNEXPECTED_RESPONSE',
       apiError?.error?.message || 'La solicitud no pudo completarse.',
       response.status,
+      { remainingAttempts, retryAfterSeconds },
     )
   }
 

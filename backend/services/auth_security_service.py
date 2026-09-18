@@ -1,3 +1,4 @@
+import math
 from datetime import datetime, timedelta, timezone
 
 from flask import request
@@ -112,8 +113,19 @@ def _clear_expired_lock(state, now):
     state.locked_until = None
 
 
+def _retry_after_seconds(locked_until, now):
+    """Segundos enteros hasta que termina el bloqueo, nunca menos de 1."""
+    return max(1, math.ceil((locked_until - now).total_seconds()))
+
+
 def authenticate(username, password):
-    """Return ``(result, user)`` and persist the complete security decision."""
+    """Return ``(result, user, info)`` and persist the complete security decision.
+
+    ``info`` lleva lo que el formulario puede mostrar sin revelar nada de la
+    cuenta: ``remaining_attempts`` tras un fallo y ``retry_after_seconds``
+    durante un bloqueo. El contador es por nombre de usuario enviado, exista o
+    no la cuenta, así que un usuario inexistente recibe exactamente lo mismo.
+    """
     normalized_username = normalize_username(username)
     now = utc_now()
     state = _state_for_update(normalized_username)
@@ -123,7 +135,7 @@ def authenticate(username, password):
         if locked_until is not None and locked_until > now:
             _record_event('LOGIN_LOCKED', normalized_username, state.user_id, now)
             db.session.commit()
-            return 'locked', None
+            return 'locked', None, {'retry_after_seconds': _retry_after_seconds(locked_until, now)}
 
     user = Usuario.get_by_username(normalized_username)
     candidate_hash = (
@@ -143,13 +155,15 @@ def authenticate(username, password):
         state.last_failed_at = now
         event_type = 'LOGIN_FAILED'
         result = 'invalid'
+        info = {'remaining_attempts': max(0, LOCK_THRESHOLD - state.failed_attempts)}
         if state.failed_attempts >= LOCK_THRESHOLD:
             state.locked_until = now + LOCK_DURATION
             event_type = 'LOGIN_LOCKED'
             result = 'locked'
+            info = {'retry_after_seconds': _retry_after_seconds(state.locked_until, now)}
         _record_event(event_type, normalized_username, state.user_id, now)
         db.session.commit()
-        return result, None
+        return result, None, info
 
     if state is not None:
         state.user_id = user.id
@@ -159,7 +173,7 @@ def authenticate(username, password):
         state.locked_until = None
     _record_event(LOGIN_SUCCESS_EVENT, normalized_username, user.id, now)
     db.session.commit()
-    return 'success', user
+    return 'success', user, {}
 
 
 def last_successful_logins(user_ids=None):

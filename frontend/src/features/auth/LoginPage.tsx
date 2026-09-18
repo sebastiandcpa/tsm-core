@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type Ref } from 'react'
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type Ref } from 'react'
 import logoDark from '../../assets/tsm-core-logo-dark.png'
 import logoLight from '../../assets/tsm-core-logo-light.png'
 import { ApiClientError } from '../../shared/api/client'
@@ -13,6 +13,36 @@ interface LoginPageProps {
 }
 
 type Feedback = { tone: 'error' | 'success' | 'info'; message: string } | null
+/** Bloqueo temporal informado por el servidor para un usuario concreto. */
+type LoginLock = { username: string; until: number } | null
+
+function formatCountdown(ms: number) {
+  const total = Math.max(0, Math.ceil(ms / 1000))
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`
+}
+
+/** Aviso de bloqueo con la cuenta regresiva hasta el próximo intento. */
+function LockNotice({ lock, onExpire }: { lock: NonNullable<LoginLock>; onExpire: () => void }) {
+  const [now, setNow] = useState(() => Date.now())
+  const remaining = lock.until - now
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1000)
+    return () => window.clearInterval(timer)
+  }, [lock.until])
+
+  useEffect(() => {
+    if (remaining <= 0) onExpire()
+  }, [remaining, onExpire])
+
+  const minutes = Math.max(1, Math.ceil(remaining / 60000))
+  return <p className="login-notice is-error login-lock" role="alert">
+    <span>Demasiados intentos fallidos.</span>
+    {/* El reloj cambia cada segundo: se muestra, pero no se anuncia en cada tic. */}
+    <span aria-hidden="true">Podrás intentarlo nuevamente en <time className="login-lock__clock">{formatCountdown(remaining)}</time></span>
+    <span className="sr-only">Podrás intentarlo nuevamente en {minutes === 1 ? '1 minuto' : `${minutes} minutos`}.</span>
+  </p>
+}
 type SubmitPhase = 'idle' | 'pending' | 'success'
 
 /** Tiempo que se ve la confirmación antes de entrar al sistema. */
@@ -83,11 +113,12 @@ function PasswordInput({ id, label, value, onChange, disabled, autoComplete, inp
  * derecha mientras el servidor responde y sólo se completa con la respuesta.
  * El avance intermedio es asintótico: nunca muestra un 100% que no ocurrió.
  */
-function SubmitGauge({ phase, label, pendingLabel, successLabel }: {
+function SubmitGauge({ phase, label, pendingLabel, successLabel, blocked = false }: {
   phase: SubmitPhase
   label: string
   pendingLabel: string
   successLabel?: string
+  blocked?: boolean
 }) {
   const [fill, setFill] = useState({ value: 0, ms: 200, ease: 'ease-out' })
 
@@ -112,7 +143,7 @@ function SubmitGauge({ phase, label, pendingLabel, successLabel }: {
     '--fill-ease': fill.ease,
   } as CSSProperties
 
-  return <button type="submit" className={`login-submit is-${phase}`} disabled={phase !== 'idle'} style={style}>
+  return <button type="submit" className={`login-submit is-${phase}`} disabled={phase !== 'idle' || blocked} style={style}>
     <span className="login-submit__fill" aria-hidden="true" />
     <span className="login-submit__label" key={text}>
       {phase === 'success' && successLabel && <svg className="login-submit__check" viewBox="0 0 16 16" aria-hidden="true">
@@ -135,6 +166,13 @@ export function LoginPage({ onLoginSuccess, initialMode = 'login' }: LoginPagePr
   )
   const [isLoading, setIsLoading] = useState(false)
   const [phase, setPhase] = useState<SubmitPhase>('idle')
+  const [lock, setLock] = useState<LoginLock>(null)
+  // El bloqueo es por usuario: con otro nombre se puede intentar enseguida.
+  const activeLock = lock && lock.username === username.trim().toLowerCase() ? lock : null
+  const clearLock = useCallback(() => {
+    setLock(null)
+    setFeedback({ tone: 'info', message: 'Ya puedes intentarlo nuevamente.' })
+  }, [])
   const resetInputRef = useRef<HTMLInputElement>(null)
   const passwordInputRef = useRef<HTMLInputElement>(null)
   const resetDialogRef = useRef<HTMLElement>(null)
@@ -172,6 +210,7 @@ export function LoginPage({ onLoginSuccess, initialMode = 'login' }: LoginPagePr
 
   const handleLogin = async (event: FormEvent) => {
     event.preventDefault()
+    if (activeLock) return
     if (!username.trim() || !password) {
       setFeedback({ tone: 'error', message: 'Ingresa tu usuario y contraseña.' })
       return
@@ -198,12 +237,20 @@ export function LoginPage({ onLoginSuccess, initialMode = 'login' }: LoginPagePr
         setIsLoading(false)
       }
     } catch (reason) {
-      setFeedback({
-        tone: 'error',
-        message: reason instanceof ApiClientError
-          ? reason.message
-          : 'No pudimos iniciar sesión en este momento. Inténtalo nuevamente.',
-      })
+      const retryAfter = reason instanceof ApiClientError && reason.code === 'LOGIN_LOCKED'
+        ? Number(reason.details.retryAfterSeconds)
+        : NaN
+      if (Number.isFinite(retryAfter) && retryAfter > 0) {
+        setLock({ username: username.trim().toLowerCase(), until: Date.now() + retryAfter * 1000 })
+        setFeedback(null)
+      } else {
+        setFeedback({
+          tone: 'error',
+          message: reason instanceof ApiClientError
+            ? reason.message
+            : 'No pudimos iniciar sesión en este momento. Inténtalo nuevamente.',
+        })
+      }
       // Tras un intento fallido la contraseña se escribe de nuevo desde cero.
       setPassword('')
       setPhase('idle')
@@ -280,9 +327,11 @@ export function LoginPage({ onLoginSuccess, initialMode = 'login' }: LoginPagePr
         </header>
 
         <div className="login-feedback" aria-live="polite" aria-atomic="true">
-          {mode !== 'reset' && feedback && <p className={`login-notice is-${feedback.tone}`} role={feedback.tone === 'error' ? 'alert' : 'status'}>
-            {feedback.message}
-          </p>}
+          {mode === 'login' && activeLock
+            ? <LockNotice lock={activeLock} onExpire={clearLock} />
+            : mode !== 'reset' && feedback && <p className={`login-notice is-${feedback.tone}`} role={feedback.tone === 'error' ? 'alert' : 'status'}>
+              {feedback.message}
+            </p>}
         </div>
 
         {showLogin ? <form className="login-form" onSubmit={handleLogin} aria-busy={isLoading}>
@@ -310,7 +359,7 @@ export function LoginPage({ onLoginSuccess, initialMode = 'login' }: LoginPagePr
             autoComplete="current-password"
             inputRef={passwordInputRef}
           />
-          <SubmitGauge phase={phase} label="Ingresar" pendingLabel="Verificando acceso" successLabel="Acceso aprobado" />
+          <SubmitGauge phase={phase} label="Ingresar" pendingLabel="Verificando acceso" successLabel="Acceso aprobado" blocked={activeLock !== null} />
           <span className="sr-only" role="status">
             {phase === 'pending' ? 'Verificando acceso' : phase === 'success' ? 'Acceso aprobado' : ''}
           </span>

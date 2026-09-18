@@ -280,6 +280,39 @@
 
 .login-feedback:empty { display: none; }
 
+/* El aviso del formulario flota sobre la tarjeta: aparecer o desaparecer no
+   cambia su altura ni desplaza los campos. */
+.login-card > .login-feedback {
+  position: absolute;
+  z-index: 5;
+  right: 0;
+  bottom: calc(100% + .75rem);
+  left: 0;
+}
+.login-card > .login-feedback .login-notice {
+  margin: 0;
+  box-shadow: 0 8px 24px rgba(24, 40, 50, .14);
+  animation: login-notice-in 220ms cubic-bezier(.2, .7, .3, 1);
+}
+@keyframes login-notice-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Sin espacio sobre la tarjeta (pantalla baja o móvil) el aviso se fija arriba
+   de la ventana. */
+@media (max-width: 48rem), (max-height: 44rem) {
+  .login-card > .login-feedback {
+    position: fixed;
+    top: 1rem;
+    right: 1rem;
+    bottom: auto;
+    left: 1rem;
+    max-width: 25rem;
+    margin: 0 auto;
+  }
+}
+
 .login-notice {
   margin: 0 0 1rem;
   padding: .7rem .8rem;
@@ -293,6 +326,10 @@
 .login-notice.is-error { border-color: var(--tsm-danger-border); background: var(--tsm-danger-bg); color: var(--tsm-danger-fg); }
 .login-notice.is-success { border-color: var(--tsm-success-border); background: var(--tsm-success-bg); color: var(--tsm-success-fg); }
 .login-notice.is-info { border-color: var(--tsm-info-border); background: var(--tsm-info-bg); color: var(--tsm-info-fg); }
+
+.login-lock { display: grid; gap: .15rem; }
+.login-lock span:not(.sr-only) { display: block; }
+.login-lock__clock { font-size: .9375rem; font-weight: 800; font-variant-numeric: tabular-nums; }
 
 .login-caps {
   min-height: 1.05rem;
@@ -517,6 +554,7 @@
   /* La barra comunica progreso real, no es decoración: se conserva, sin
      rebote de color ni desplazamientos del texto. */
   .login-submit__fill { transition: transform var(--fill-ms, 200ms) var(--fill-ease, ease-out); }
+  .login-card > .login-feedback .login-notice { animation: none; }
   .login-submit__label,
   .login-submit__check { animation: none; }
   .login-submit { transition: none; }

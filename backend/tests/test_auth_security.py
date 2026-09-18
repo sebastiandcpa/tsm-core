@@ -36,9 +36,29 @@ def test_unknown_user_and_wrong_password_share_response(client):
     assert unknown.get_json() == wrong_password.get_json() == {
         'error': {
             'code': 'INVALID_CREDENTIALS',
-            'message': 'Usuario o contraseña incorrectos.',
+            'message': 'Usuario o contraseña incorrectos. Te quedan 2 intentos.',
+            'remaining_attempts': 2,
         },
     }
+
+
+def test_failed_attempts_count_down_then_report_lock_time(client):
+    first = _login(client, 'viewer', 'wrong-password').get_json()['error']
+    second = _login(client, 'viewer', 'wrong-password').get_json()['error']
+    locked = _login(client, 'viewer', 'wrong-password')
+
+    assert first['remaining_attempts'] == 2
+    assert second['remaining_attempts'] == 1
+    assert second['message'] == 'Usuario o contraseña incorrectos. Te queda 1 intento.'
+    body = locked.get_json()['error']
+    assert body['code'] == 'LOGIN_LOCKED'
+    assert 895 <= body['retry_after_seconds'] <= 900
+    assert body['message'] == 'Demasiados intentos fallidos. Podrás intentarlo nuevamente en 15 minutos.'
+    assert locked.headers['Retry-After'] == str(body['retry_after_seconds'])
+
+    retry = _login(client, 'viewer', 'valid-password').get_json()['error']
+    assert retry['code'] == 'LOGIN_LOCKED'
+    assert 0 < retry['retry_after_seconds'] <= body['retry_after_seconds']
 
 
 def test_failed_attempt_increments_persistent_counter(client, app):
