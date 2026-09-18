@@ -147,7 +147,9 @@
   position: relative;
   display: grid;
   justify-items: start;
-  gap: .45rem;
+  width: fit-content;
+  justify-items: center;
+  gap: .4rem;
   padding: clamp(1.5rem, 2.6vw, 2.25rem);
 }
 
@@ -162,11 +164,14 @@
 .login-brand__logo-compact { display: none; }
 
 .login-brand p {
+  max-width: 6.5rem;
   margin: 0;
   color: rgba(247, 249, 250, .82);
-  font-size: .78rem;
+  font-size: .625rem;
   font-weight: 600;
-  letter-spacing: .025em;
+  letter-spacing: .03em;
+  line-height: 1.3;
+  text-align: center;
 }
 
 /* ===== FORMULARIO ENMARCADO =====
@@ -178,7 +183,7 @@
   max-width: 25rem;
   align-self: center;
   justify-self: center;
-  padding: 2rem 2rem 1.6rem;
+  padding: 2.75rem 2rem 2.4rem;
   border: 1px solid #d3dadd;
   border-radius: 6px;
   background: var(--tsm-bg-surface);
@@ -487,13 +492,13 @@
   .login-art,
   .login-art-toggle,
   .login-brand__logo { display: none; }
-  .login-brand__identity { justify-items: center; gap: .4rem; padding: 0 1.5rem; }
+  .login-brand__identity { width: auto; justify-items: center; gap: .4rem; padding: 0 1.5rem; }
   .login-brand__logo-compact {
     display: block;
     width: 6.5rem;
     height: auto;
   }
-  .login-brand p { color: var(--tsm-fg-subtle); font-size: .72rem; }
+  .login-brand p { max-width: none; color: var(--tsm-fg-subtle); font-size: .72rem; }
   .login-card {
     max-width: 30rem;
     justify-self: center;
