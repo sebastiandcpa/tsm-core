@@ -188,6 +188,19 @@ describe('LoginPage', () => {
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
   })
 
+  it('keeps the assembly scene still until the viewer asks for motion', async () => {
+    window.localStorage.removeItem('tsm.loginMotion')
+    const user = userEvent.setup()
+    const { container } = render(<LoginPage onLoginSuccess={vi.fn()} />)
+    const scene = container.querySelector('.login-art') as SVGElement
+    expect(scene.classList.contains('is-animated')).toBe(false)
+
+    await user.click(screen.getByRole('button', { name: 'Animar' }))
+    expect(scene.classList.contains('is-animated')).toBe(true)
+    expect(screen.getByRole('button', { name: 'Pausar' }).getAttribute('aria-pressed')).toBe('true')
+    expect(window.localStorage.getItem('tsm.loginMotion')).toBe('on')
+  })
+
   it('renders the forced password change state', () => {
     render(<LoginPage initialMode="change-password" onLoginSuccess={vi.fn()} />)
 

@@ -65,16 +65,86 @@
   content: '';
 }
 
-.login-brand__art {
+/* ===== ESCENA DE MONTAJE =====
+   Estática por defecto. `.is-animated` la pone en marcha: el carro recorre la
+   pluma, la viga sube y baja con un leve balanceo, la soldadura chispea y la
+   baliza parpadea. Todo se mueve con transform y opacity. */
+.login-art {
   position: absolute;
   z-index: -2;
   inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: cover;
-  object-position: center;
-  filter: saturate(.5) brightness(.82) contrast(1.04);
 }
+
+.login-art__window { fill: #e8a83e; opacity: .22; }
+.login-art__spark { fill: #ffd27a; opacity: 0; }
+.login-art__weld-glow { opacity: .75; transform-box: fill-box; transform-origin: center; }
+.login-art__trolley,
+.login-art__load,
+.login-art__beam,
+.login-art__haze { transform-box: view-box; }
+.login-art__beam { transform-origin: 431px 354px; }
+
+.login-art.is-animated .login-art__trolley { animation: login-trolley 18s cubic-bezier(.45, 0, .55, 1) infinite alternate; }
+.login-art.is-animated .login-art__load { animation: login-hoist 11s cubic-bezier(.45, 0, .55, 1) infinite alternate; }
+.login-art.is-animated .login-art__beam { animation: login-sway 5.5s ease-in-out infinite alternate; }
+.login-art.is-animated .login-art__weld-glow { animation: login-weld 1.3s ease-in-out infinite; }
+.login-art.is-animated .login-art__spark { animation: login-spark 1.1s cubic-bezier(.2, .7, .4, 1) infinite; }
+.login-art.is-animated .login-art__beacon { animation: login-beacon 2.4s steps(1, end) infinite; }
+.login-art.is-animated .login-art__haze { animation: login-haze 26s ease-in-out infinite alternate; }
+.login-art.is-animated .login-art__window:nth-child(3n) { animation: login-window 7s ease-in-out infinite alternate; }
+
+@keyframes login-trolley { from { transform: translateX(-28px); } to { transform: translateX(46px); } }
+@keyframes login-hoist { from { transform: translateY(18px); } to { transform: translateY(-46px); } }
+@keyframes login-sway { from { transform: rotate(-1.6deg); } to { transform: rotate(1.6deg); } }
+@keyframes login-weld {
+  0%, 100% { opacity: .5; transform: scale(.85); }
+  40% { opacity: 1; transform: scale(1.12); }
+  60% { opacity: .7; transform: scale(.95); }
+}
+@keyframes login-spark {
+  0% { opacity: 0; transform: translate(0, 0); }
+  12% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--dx), calc(var(--dy) + 14px)); }
+}
+@keyframes login-beacon { 0% { opacity: 1; } 50% { opacity: .2; } }
+@keyframes login-haze { from { transform: translateX(-30px); } to { transform: translateX(30px); } }
+@keyframes login-window { from { opacity: .22; } to { opacity: .42; } }
+
+.login-art-toggle {
+  position: absolute;
+  z-index: 2;
+  right: clamp(1rem, 2.5vw, 1.75rem);
+  bottom: clamp(1rem, 2.5vw, 1.75rem);
+  display: inline-flex;
+  min-height: 2.25rem;
+  align-items: center;
+  gap: .45rem;
+  padding: 0 .85rem 0 .7rem;
+  border: 1px solid rgba(255, 255, 255, .22);
+  border-radius: 999px;
+  background: rgba(10, 20, 27, .62);
+  color: #f4f7f8;
+  cursor: pointer;
+  font: inherit;
+  font-size: .78rem;
+  font-weight: 600;
+  transition: background-color 160ms ease-out, border-color 160ms ease-out;
+}
+
+.login-art-toggle svg {
+  width: .9rem;
+  height: .9rem;
+  fill: currentColor;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.login-art-toggle[aria-pressed='true'] svg { fill: none; }
+.login-art-toggle:focus-visible { outline: 2px solid #9fd0ff; outline-offset: 2px; }
 
 .login-brand__identity {
   position: relative;
@@ -392,6 +462,7 @@
   .login-modal__close:hover:not(:disabled) { background: var(--tsm-bg-hover); color: var(--tsm-fg-default); }
   .login-submit:hover:not(:disabled) { border-color: var(--tsm-brand-strong); background: var(--tsm-brand-strong); }
   .login-reset-link:hover:not(:disabled) { text-decoration: underline; }
+  .login-art-toggle:hover { border-color: rgba(255, 255, 255, .42); background: rgba(10, 20, 27, .8); }
 }
 
 @media (max-width: 48rem) {
@@ -408,7 +479,8 @@
     background: transparent;
   }
   .login-brand::after,
-  .login-brand__art,
+  .login-art,
+  .login-art-toggle,
   .login-brand__logo { display: none; }
   .login-brand__identity { justify-items: center; gap: .4rem; padding: 0 1.5rem; }
   .login-brand__logo-compact {

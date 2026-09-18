@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type Ref } from 'react'
-import loginArtwork from '../../assets/login-industrial-steel.jpg'
 import logoDark from '../../assets/tsm-core-logo-dark.png'
 import logoLight from '../../assets/tsm-core-logo-light.png'
 import { ApiClientError } from '../../shared/api/client'
 import { Icon } from '../../shared/ui/Icon'
 import { changeRequiredPassword, loginUser, requestPasswordReset } from './api'
+import { LoginArtwork } from './LoginArtwork'
 import './login.css'
 
 interface LoginPageProps {
@@ -263,9 +263,9 @@ export function LoginPage({ onLoginSuccess, initialMode = 'login' }: LoginPagePr
   return <main className="login-page">
     <section className="login-content" aria-labelledby="login-title" aria-hidden={mode === 'reset'}>
       <div className="login-shell">
-        <aside className="login-brand" role="img" aria-label="TSM Core">
-          <img src={loginArtwork} alt="" aria-hidden="true" className="login-brand__art" />
-          <div className="login-brand__identity">
+        <aside className="login-brand">
+          <LoginArtwork />
+          <div className="login-brand__identity" role="img" aria-label="TSM Core">
             <img src={logoDark} alt="" aria-hidden="true" className="login-brand__logo" />
             <img src={logoLight} alt="" aria-hidden="true" className="login-brand__logo-compact" />
             <p>Manufacturing Execution System</p>
