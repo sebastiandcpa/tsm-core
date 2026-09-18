@@ -12,9 +12,11 @@
 .settings-table tbody tr { height: 52px; }
 .settings-table tbody th,
 .settings-table tbody td { vertical-align: middle; }
-.settings-table tbody td:nth-child(5),
-.settings-table tbody td:last-child { text-align: center; }
-.settings-table thead th:nth-child(5) { text-align: center; }
+/* Todas las columnas centradas: encabezado y contenido comparten eje. */
+.data-table.settings-table thead th,
+.data-table.settings-table tbody th,
+.data-table.settings-table tbody td { text-align: center; }
+.settings-table .settings-roles { justify-content: center; }
 /* La celda de acción usa gutters más estrechos que los 14px compartidos para
    que los dos botones quepan sin empujar el scroller horizontal. */
 .settings-table thead th:last-child,
