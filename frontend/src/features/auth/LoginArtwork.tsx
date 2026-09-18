@@ -185,7 +185,6 @@ export function LoginArtwork() {
       {/* Patio */}
       <rect y="788" width="800" height="212" fill="#0b151c" />
       <path d="M0 789H800" stroke="#2c4455" strokeWidth="2" />
-      <path d="M332 790h36v10h-36zM448 790h36v10h-36z" fill="#24394a" />
 
       {/* Torre, operarios y chispas: desplazados a la derecha para dejar libre la marca. */}
       <g transform="translate(48 0)">
@@ -233,19 +232,6 @@ export function LoginArtwork() {
         <path d="M266 312H454M266 321H454" stroke={WHITE} strokeWidth="2" />
       </g>
 
-      </g>
-
-      {/* Material en el patio */}
-      <g className="login-art__stock">
-        {[[64, 872], [106, 872], [148, 872], [85, 836], [127, 836]].map(([cx, cy]) => (
-          <g key={`${cx}-${cy}`}>
-            <circle cx={cx} cy={cy} r="20" fill="#2c4453" stroke="#6f8ea6" strokeWidth="2" />
-            <circle cx={cx} cy={cy} r="12.5" fill="#0d1a22" />
-          </g>
-        ))}
-        {[[600, 846], [654, 846], [627, 804]].map(([x, y]) => (
-          <path key={`${x}-${y}`} d={`M${x} ${y}h44v7h-18v26h18v7h-44v-7h18v-26h-18z`} fill="#6f8ea6" stroke="#9db6c7" strokeWidth="1" />
-        ))}
       </g>
 
       <g transform="translate(48 0)">
