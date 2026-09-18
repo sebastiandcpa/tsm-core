@@ -130,7 +130,7 @@ describe('Nueva OT con documento de origen', () => {
     const review = screen.getByRole('region', { name: 'Información detectada' })
     expect((within(review).getByLabelText('Número OT') as HTMLInputElement).value).toBe('2026-0133')
     expect((within(review).getByLabelText('Lugar de entrega') as HTMLInputElement).value).toBe('TOP SOLUTION')
-    expect(within(review).getByText('Revisar: leído con poca certeza')).toBeTruthy()
+    expect(within(review).getAllByText('Revisar este dato')[0]).toBeTruthy()
     // Vacío no es NO: un peso sin informar queda en blanco, un NO sigue siendo NO.
     expect((within(review).getByLabelText('Peso acero kg') as HTMLInputElement).value).toBe('')
     expect((within(review).getByLabelText('Accesorios') as HTMLSelectElement).value).toBe('no')

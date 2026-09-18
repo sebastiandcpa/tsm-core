@@ -17,8 +17,8 @@ const PLANNED_REPORTS = [
   ['Avance por OT', 'Avance físico y de almacén, por periodo y cliente.'],
   ['Producción por proceso', 'Kg avanzados por proceso y por turno.'],
   ['Atención de requerimientos', 'Tiempo de gestión y saldos por OT.'],
-  ['Trazabilidad de eventos', 'Historial auditable por OT, actor y dominio.'],
-  ['Trabajo por persona', 'Participación por asignación, sin duplicar componentes.'],
+  ['Trazabilidad de eventos', 'Historial de cambios por OT y usuario.'],
+  ['Trabajo por persona', 'Horas y procesos por trabajador.'],
   ['Packing List y revisiones', 'Revisiones confirmadas, superadas y advertencias.'],
 ] as const
 
@@ -70,7 +70,7 @@ export function ReportsPage() {
       <section className="workspace-panel reports-capabilities" aria-label="Capacidades de reporte">
         <header className="panel-header">
           <p>Capacidades de reporte</p>
-          <small>{canGenerate ? 'Selecciona una OT en la tabla para generar' : 'Requiere permiso reports.generate'}</small>
+          <small>{canGenerate ? 'Selecciona una OT en la tabla para generar' : 'No tienes permiso para generar reportes'}</small>
         </header>
         <div className="reports-capability-grid">
           <article className={`reports-capability ${canGenerate ? 'is-available' : 'is-locked'}`}>

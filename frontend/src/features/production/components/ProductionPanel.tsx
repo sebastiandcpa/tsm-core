@@ -86,7 +86,7 @@ export function ProductionPanel({ orderId, onChanged }: ProductionPanelProps) {
             <Icon name="warning" />
             <span>
               <strong>{workspace.progress_issues.length} elementos requieren revisión</strong>
-              <small>El avance no inventa pesos ni descarta procesos pendientes.</small>
+              <small>Revisa los pesos y procesos de estos elementos.</small>
             </span>
           </summary>
           <ul>

@@ -624,8 +624,7 @@ def _current_aggregates(orders):
             'by_process': [],
             'process_breakdown_available': False,
             'process_breakdown_note': (
-                'El registro actual vincula fotos y documentos con la OT, '
-                'pero todavía no guarda el proceso de cada archivo.'
+                'Las fotos y documentos se registran por OT, sin detalle por proceso.'
             ),
         },
     }
@@ -1162,7 +1161,7 @@ def build_dashboard(period, *, include_confidential=False, today=None):
                 'code': 'MISSING_FABRICATION_DATES', 'severity': 'media',
                 'ot_id': None, 'ot': None,
                 'message': (
-                    f'{missing_meta} OT sin metadatos de producción; su avance '
+                    f'{missing_meta} OT sin fecha de inicio de fabricación; su avance '
                     'no aparece en el análisis por periodo.'
                 ),
             })

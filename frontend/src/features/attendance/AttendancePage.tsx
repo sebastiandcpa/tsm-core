@@ -232,7 +232,7 @@ export function AttendancePage() {
 
       <footer className="att-foot">
         <span className="att-foot__note">
-          Prototipo · datos de demostración y hora simulada. Las marcaciones reales llegarán desde el agente local del {device.model}.
+          Datos de demostración. Las marcaciones se obtendrán del equipo {device.model}.
         </span>
         <div className="att-foot__actions">
           <button type="button" className="att-foot__button" onClick={() => data.setRunning(!data.running)}>

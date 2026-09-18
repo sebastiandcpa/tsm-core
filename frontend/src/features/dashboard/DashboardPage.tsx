@@ -303,7 +303,7 @@ function completionMoment(value: string) {
 }
 
 function RecentCompletions({ rows }: { rows: DashboardCurrentOrder[] }) {
-  if (!rows.length) return <p className="dashboard-temporal-empty">No hay finalizaciones auditables en este período para la selección actual.</p>
+  if (!rows.length) return <p className="dashboard-temporal-empty">No hay OT finalizadas en este período.</p>
   return <><ol className="dashboard-recent-list" aria-label="Completadas recientemente">
     {rows.slice(0, 5).map((row) => <li key={row.ot_id}>
       <Link to={orderPath(row.ot)} aria-label={`Abrir ${row.ot}, producción completada ${completionMoment(row.production_completed_at!)}`}>
@@ -319,7 +319,7 @@ function RecentCompletions({ rows }: { rows: DashboardCurrentOrder[] }) {
 type RecentActivityEvent = DashboardData['temporal']['recent_activity']['events'][number]
 
 function RecentActivity({ events, available, truncated, note }: { events: RecentActivityEvent[]; available: boolean; truncated: boolean; note: string | null }) {
-  if (!available) return <p className="dashboard-temporal-empty">Actividad reciente no disponible con el modelo instalado.</p>
+  if (!available) return <p className="dashboard-temporal-empty">Actividad reciente no disponible.</p>
   return <div>
     {events.length ? <ol className="dashboard-activity-list" aria-label="Actividad reciente">
       {events.slice(0, 8).map((event) => <li key={event.id}>
@@ -327,7 +327,7 @@ function RecentActivity({ events, available, truncated, note }: { events: Recent
         <Link to={orderPath(event.ot)}>{event.ot}</Link>
         <span>{event.message}</span>
       </li>)}
-    </ol> : <p className="dashboard-temporal-empty">{truncated ? 'Ninguno de los 100 eventos más recientes coincide con la selección; podrían existir eventos anteriores en el período.' : 'No hay eventos de producción auditables en este período para la selección actual.'}</p>}
+    </ol> : <p className="dashboard-temporal-empty">{truncated ? 'Ninguno de los 100 eventos más recientes coincide con la selección; podrían existir eventos anteriores en el período.' : 'No hay eventos de producción en este período.'}</p>}
     {events.length > 8 && <p className="dashboard-limit-note">Mostrando 8 de {events.length} eventos que coinciden con la selección.</p>}
     {note && <p className="dashboard-temporal-note">{note}</p>}
   </div>
@@ -512,7 +512,7 @@ export function DashboardPage() {
 
   return <section className="page dashboard-page" aria-labelledby="dashboard-title" aria-busy={loading}>
     <header className="page-header dashboard-header">
-      <div><h1 className="page-title" id="dashboard-title">Dashboard</h1><p className="page-subtitle">Centro de control de fabricación actual</p></div>
+      <div><h1 className="page-title" id="dashboard-title">Dashboard</h1><p className="page-subtitle">Estado actual de la fabricación</p></div>
       <div className="dashboard-period-wrap">
         <label className="dashboard-period-select"><span>Período</span><select aria-label="Período de actividad" value={preset} onChange={(event) => selectPreset(event.target.value as DashboardPeriodPreset)}>{DASHBOARD_PERIODS.map((option) => <option value={option.value} key={option.value}>{option.label}</option>)}</select></label>
         <button type="button" className="button button--secondary" disabled={loading} onClick={() => setRefreshToken((token) => token + 1)}><Icon name="refresh" /> {loading ? 'Actualizando…' : 'Actualizar'}</button>
@@ -616,7 +616,7 @@ export function DashboardPage() {
     </div>
 
     <div className="dashboard-secondary-grid">
-      <section className="workspace-panel dashboard-panel" aria-labelledby="average-process-title"><header className="panel-header"><div><h2 id="average-process-title">Avance promedio por proceso</h2><small>Promedio real de la selección contextual</small></div></header><div className="dashboard-panel__body"><AverageProcessBars rows={focusedView.processStatus} /></div></section>
+      <section className="workspace-panel dashboard-panel" aria-labelledby="average-process-title"><header className="panel-header"><div><h2 id="average-process-title">Avance promedio por proceso</h2><small>Promedio de la selección</small></div></header><div className="dashboard-panel__body"><AverageProcessBars rows={focusedView.processStatus} /></div></section>
       <section className="workspace-panel dashboard-panel" aria-labelledby="lowest-progress-title"><header className="panel-header"><div><h2 id="lowest-progress-title">OTs con menor avance</h2><small>5 prioridades · abre la OT para actuar</small></div></header><div className="dashboard-panel__body"><OrderProgressBars rows={focusedView.lowest} /></div></section>
     </div>
 
@@ -635,17 +635,17 @@ export function DashboardPage() {
 
     <div className="dashboard-temporal-grid">
       <section className="workspace-panel dashboard-panel" aria-labelledby="recent-completions-title">
-        <header className="panel-header"><div><h2 id="recent-completions-title">Completadas recientemente</h2><small>{range.from} — {range.to} · fin de producción real</small></div></header>
+        <header className="panel-header"><div><h2 id="recent-completions-title">Completadas recientemente</h2><small>{range.from} al {range.to}</small></div></header>
         <RecentCompletions rows={recentCompletions} />
       </section>
       <section className="workspace-panel dashboard-panel" aria-labelledby="recent-activity-title">
-        <header className="panel-header"><div><h2 id="recent-activity-title">Actividad reciente</h2><small>{range.from} — {range.to} · eventos persistentes</small></div></header>
+        <header className="panel-header"><div><h2 id="recent-activity-title">Actividad reciente</h2><small>{range.from} al {range.to}</small></div></header>
         <RecentActivity events={recentActivity} available={data.temporal.recent_activity.available} truncated={data.temporal.recent_activity.truncated} note={data.temporal.recent_activity.note} />
       </section>
     </div>
 
     <section className={`workspace-panel dashboard-panel dashboard-labor-panel ${hasLabor ? '' : 'is-empty'}`} aria-labelledby="labor-title">
-      <header className="panel-header"><div><h2 id="labor-title">Mano de obra</h2><small>{data.period.from} — {data.period.to} · solo esta métrica depende del período</small></div></header>
+      <header className="panel-header"><div><h2 id="labor-title">Mano de obra</h2><small>{data.period.from} al {data.period.to}</small></div></header>
       <div className="dashboard-panel__body"><LaborByOrderProcess rows={contextualLabor} unavailableMessage={unavailableMessage} /></div>
     </section>
 

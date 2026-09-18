@@ -200,7 +200,7 @@ function OrderForm({ mode, orderId, orderRef }: {
 
         {originMode === 'manual' && <>
           <div className="origin-doc__manual-head">
-            <p className="field__hint">Lo que declara el papel que originó la OT. Opcional: si todavía no lo tienes a mano, una edición posterior completa lo que falte.</p>
+            <p className="field__hint">Datos del documento que originó la OT. Opcional, puedes completarlos después.</p>
             <button type="button" className="button button--secondary" onClick={() => setOriginMode('choose')}>Subir PDF en su lugar</button>
           </div>
           {manualFields}

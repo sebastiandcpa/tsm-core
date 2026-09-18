@@ -162,7 +162,7 @@ export function ProductionPage() {
             <header className="panel-header"><p>Alertas activas</p><small>{data.alerts.length} activas</small></header>
             {data.alerts.length > 0 ? <div className="tracking-alert-list">{data.alerts.map((alert, index) => (
               <article className={`is-${alert.level}`} key={`${alert.title}-${index}`}><i /><div><strong>{alert.title}</strong><span>{alert.detail}</span></div></article>
-            ))}</div> : <div className="tracking-clear-state"><Icon name="activity" /><strong>Sin alertas activas</strong><span>No hay incidencias derivadas de los datos actuales.</span></div>}
+            ))}</div> : <div className="tracking-clear-state"><Icon name="activity" /><strong>Sin alertas activas</strong><span>No hay incidencias por ahora.</span></div>}
           </section>
         </aside>}
       </div>

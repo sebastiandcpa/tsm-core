@@ -314,7 +314,7 @@ export function OriginDocumentReview({ analysis, data, onChange }: {
             : spec.kind === 'integer' ? <input type="text" inputMode="numeric" placeholder="Sin informar" {...common} />
               : spec.kind === 'decimal' ? <input type="text" inputMode="decimal" placeholder="Sin informar" {...common} />
                 : <input type="text" maxLength={spec.maxLength} {...common} />}
-        {flagged.has(spec.key) && <small className="origin-review__flag">Revisar: leído con poca certeza</small>}
+        {flagged.has(spec.key) && <small className="origin-review__flag">Revisar este dato</small>}
         {diff && !locked && <DiffNote
           diff={diff}
           current={value}
@@ -378,7 +378,7 @@ export function OriginDocumentReview({ analysis, data, onChange }: {
 
       <fieldset className="origin-review__group">
         <legend>Características</legend>
-        <p className="field__hint">«Sin informar» no significa NO: es lo que queda cuando el documento deja la casilla en blanco.</p>
+        <p className="field__hint">"Sin informar" indica que el documento dejó la casilla en blanco.</p>
         <div className="origin-review__grid origin-review__grid--features">{ORIGIN_FEATURES.map(({ key, label }) => {
           const id = `${baseId}-feature-${key}`
           const value = data.caracteristicas[key]
@@ -404,7 +404,7 @@ export function OriginDocumentReview({ analysis, data, onChange }: {
 
       <fieldset className="origin-review__group">
         <legend>Pesos</legend>
-        <p className="field__hint">Vacío es «no informado», no cero.</p>
+        <p className="field__hint">Déjalo vacío si el documento no lo indica.</p>
         <div className="origin-review__grid">{WEIGHTS.map(renderField)}</div>
       </fieldset>
     </section>

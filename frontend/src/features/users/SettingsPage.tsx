@@ -34,15 +34,15 @@ interface UserForm {
 const emptyForm: UserForm = { nombre: '', username: '', password: '', activo: true, roles: [] }
 
 const INSTALLATION_MODULES = [
-  ['Órdenes de trabajo', 'Agregado principal del sistema', 'CORE', true],
-  ['Producción y progreso', 'Ejecución MES principal', 'CORE', true],
+  ['Órdenes de trabajo', 'Registro y seguimiento de OT', 'ACTIVO', true],
+  ['Producción y progreso', 'Avance por proceso y personal', 'ACTIVO', true],
   ['Almacén', 'Requerimientos y entregas internas', 'ACTIVO', true],
-  ['Reportes y exportación', 'Consume los modelos de lectura del core', 'ACTIVO', true],
-  ['Documentos y fotografías', 'Evidencia desacoplada de ejecución', 'PARCIAL', true],
-  ['Planeamiento', 'Priorización y programación', 'FUTURO', false],
-  ['Calidad', 'Inspección y liberación', 'FUTURO', false],
-  ['Logística', 'Despacho externo', 'FUTURO', false],
-  ['Inventario / Kardex', 'Requiere un ledger de existencias', 'FUTURO', false],
+  ['Reportes y exportación', 'Reportes fotográficos y exportaciones', 'ACTIVO', true],
+  ['Documentos y fotografías', 'Planos, documentos y fotos por OT', 'ACTIVO', true],
+  ['Planeamiento', 'Priorización y programación', 'ACTIVO', true],
+  ['Calidad', 'Inspección y liberación', 'PRÓXIMO', false],
+  ['Logística', 'Despacho externo', 'PRÓXIMO', false],
+  ['Inventario / Kardex', 'Control de existencias', 'PRÓXIMO', false],
 ] as const
 
 export function SettingsPage() {
@@ -438,18 +438,18 @@ export function SettingsPage() {
         <section className="workspace-panel" aria-label="Módulos de la instalación">
           <header className="panel-header">
             <p>Módulos de la instalación</p>
-            <small>Estado funcional según las capacidades disponibles hoy</small>
+            <small>Módulos habilitados en esta instalación</small>
           </header>
           <div className="settings-modules">
             {INSTALLATION_MODULES.map(([name, description, status, enabled]) => (
               <article className="settings-module" key={name}>
                 <span><strong>{name}</strong><small>{description}</small></span>
-                <em className={`chip ${status === 'FUTURO' ? 'chip--warning' : ''}`}>{status}</em>
+                <em className={`chip ${status === 'PRÓXIMO' ? 'chip--warning' : ''}`}>{status}</em>
                 <span className={`settings-module__state ${enabled ? 'is-on' : ''}`} aria-label={enabled ? 'Disponible' : 'No disponible'} aria-hidden="true" />
               </article>
             ))}
           </div>
-          <p className="panel-note settings-modules__note">Esta vista refleja el alcance instalado; los módulos futuros permanecen visibles para conservar el mapa del sistema sin exponer acciones inexistentes.</p>
+          <p className="panel-note settings-modules__note">Los módulos marcados como próximos aún no están disponibles.</p>
         </section>
       )}
 

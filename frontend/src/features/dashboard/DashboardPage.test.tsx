@@ -107,7 +107,7 @@ const dashboardData: DashboardData = {
     progress_distribution: { not_started: 1, between_1_49: 1, between_50_99: 0, completed: 0, total: 2 },
     lowest_progress: [],
     clients: [],
-    tracking: { photos_total: 4, documents_total: 2, orders_with_tracking: 1, by_process: [], process_breakdown_available: false, process_breakdown_note: 'El registro actual vincula fotos y documentos con la OT, pero todavía no guarda el proceso de cada archivo.' },
+    tracking: { photos_total: 4, documents_total: 2, orders_with_tracking: 1, by_process: [], process_breakdown_available: false, process_breakdown_note: 'Las fotos y documentos se registran por OT, sin detalle por proceso.' },
     orders,
     filters: { clients: ['Andes Steel', 'Minera Sur'], sites: ['Planta Lima', 'Site Sur'] },
     truncated: false,
@@ -395,7 +395,7 @@ describe('DashboardPage current-state analytics', () => {
   it('explains the honest tracking limitation instead of inventing photos by process', async () => {
     successfulFetch()
     renderDashboard()
-    expect(await screen.findByText(/todavía no guarda el proceso de cada archivo/)).toBeTruthy()
+    expect(await screen.findByText(/sin detalle por proceso/)).toBeTruthy()
     const tracking = screen.getByRole('heading', { name: 'Seguimiento' }).closest('section') as HTMLElement
     expect(within(tracking).getByText('4')).toBeTruthy()
     expect(within(tracking).getByText('2')).toBeTruthy()

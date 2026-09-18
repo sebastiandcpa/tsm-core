@@ -375,7 +375,7 @@ export function OrdersPage() {
                   <th className="orders-col-client" scope="col">Cliente</th>
                   <th className="orders-col-desc" scope="col">Descripción</th>
                   <th className="orders-col-date" scope="col" title="Inicio declarado en el documento de origen de la OT.">Creación</th>
-                  <th className="orders-col-date" scope="col" title="Primer avance real en un proceso de fabricación. No es la fecha planificada ni la del documento.">Inicio fab.</th>
+                  <th className="orders-col-date" scope="col" title="Fecha del primer avance registrado en fabricación.">Inicio fab.</th>
                   <th className="orders-col-date" scope="col" title="Día en que se declaró terminada la producción de la OT.">Fin fab.</th>
                   <th className="orders-col-date" scope="col" title="Término declarado en el documento que originó la OT. Una reprogramación no lo cambia.">Fin doc.</th>
                   <th className="orders-col-date" scope="col" title="Despacho real si ya ocurrió; si no, el planificado.">Despacho</th>

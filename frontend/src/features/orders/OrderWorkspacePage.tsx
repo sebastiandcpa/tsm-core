@@ -276,7 +276,7 @@ function OrderWorkspaceView({ orderId }: { orderId: number }) {
       })
       .catch((reason: unknown) => {
         if (!(reason instanceof DOMException && reason.name === 'AbortError')) {
-          setError(asError(reason, 'No se pudo cargar el workspace de la OT.'))
+          setError(asError(reason, 'No se pudo cargar la OT.'))
         }
       })
       .finally(() => { if (!controller.signal.aborted) setLoading(false) })

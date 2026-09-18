@@ -113,7 +113,7 @@ function PlanningEditor({ detail, onClose, onSaved }: {
         {notice && <p className="workspace-success" role="status"><Icon name="success" /> {notice}</p>}
 
         <form className="planning-form" onSubmit={submitPlan}>
-          <header><h3>Plan general</h3><p>Intención interna de fabricación y despacho.</p></header>
+          <header><h3>Plan general</h3><p>Prioridades de fabricación y despacho.</p></header>
           <div className="planning-form__grid">
             <label><span>Inicio de fabricación</span><input type="date" value={plan.start} disabled={!canEdit || Boolean(busy)} onChange={(e) => setPlan({ ...plan, start: e.target.value })} /></label>
             <label><span>Término de fabricación</span><input type="date" value={plan.end} disabled={!canEdit || Boolean(busy)} onChange={(e) => setPlan({ ...plan, end: e.target.value })} /></label>
