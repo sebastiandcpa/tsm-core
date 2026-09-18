@@ -1882,7 +1882,7 @@ def generate_photo_report(order_id):
             return api_error(
                 'LOCAL_TOTAL_SIZE_EXCEEDED', 'Las imágenes locales superan el límite total permitido.', 413
             )
-        if estimated_total_bytes > photo_reports.MAX_REPORT_TOTAL_BYTES:
+        if estimated_total_bytes > photo_reports.MAX_REPORT_SOURCE_TOTAL_BYTES:
             return api_error(
                 'TOTAL_SIZE_EXCEEDED', 'El conjunto de imágenes supera el tamaño total permitido.', 413
             )

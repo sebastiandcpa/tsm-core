@@ -116,7 +116,12 @@ def test_progress_cannot_exceed_component_quantity(client, login, ids):
 
 def test_report_image_count_is_limited(client, login, ids):
     login('admin')
-    selected_images = [{'process_name': 'PROCESO', 'image_id': f'imagen_{index}'} for index in range(31)]
+    from controllers.reporte_fotografico_controller import MAX_REPORT_IMAGES
+
+    selected_images = [
+        {'process_name': 'PROCESO', 'image_id': f'imagen_{index}'}
+        for index in range(MAX_REPORT_IMAGES + 1)
+    ]
 
     response = client.post(
         f"/api/v1/production/orders/{ids['ot']}/photo-report",

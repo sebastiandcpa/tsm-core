@@ -30,10 +30,14 @@ SCOPES = ['https://www.googleapis.com/auth/drive.readonly', 'https://www.googlea
 reporte_bp = Blueprint('reporte_bp', __name__, template_folder='../templates')
 DRIVE_FOLDER_MIME_TYPE = 'application/vnd.google-apps.folder'
 DRIVE_PHOTOS_FOLDER_NAME = 'FOTOGRAFIAS'
-MAX_REPORT_IMAGES = max(1, int(os.environ.get('MAX_REPORT_IMAGES', '20')))
+MAX_REPORT_IMAGES = max(1, int(os.environ.get('MAX_REPORT_IMAGES', '40')))
 MAX_REPORT_LOCAL_IMAGES = max(0, int(os.environ.get('MAX_REPORT_LOCAL_IMAGES', '4')))
 MAX_REPORT_IMAGE_BYTES = max((256 * 1024), int(os.environ.get('MAX_REPORT_IMAGE_BYTES', str(((4 * 1024) * 1024)))))
 MAX_REPORT_TOTAL_BYTES = max(MAX_REPORT_IMAGE_BYTES, int(os.environ.get('MAX_REPORT_TOTAL_BYTES', str(((32 * 1024) * 1024)))))
+#: Suma de los originales que el servidor descarga de Drive. No viaja en el
+#: cuerpo de la petición, así que no depende de MAX_CONTENT_MB: cada imagen se
+#: procesa y se reduce por separado, y el pico de memoria lo fija REPORT_WORKERS.
+MAX_REPORT_SOURCE_TOTAL_BYTES = max(MAX_REPORT_TOTAL_BYTES, int(os.environ.get('MAX_REPORT_SOURCE_TOTAL_BYTES', str(((160 * 1024) * 1024)))))
 MAX_REPORT_LOCAL_TOTAL_BYTES = max(MAX_REPORT_IMAGE_BYTES, int(os.environ.get('MAX_REPORT_LOCAL_TOTAL_BYTES', str(((8 * 1024) * 1024)))))
 #: Techo de decodificación, no de cámara.
 #:
@@ -45,11 +49,12 @@ MAX_REPORT_LOCAL_TOTAL_BYTES = max(MAX_REPORT_IMAGE_BYTES, int(os.environ.get('M
 #: cámara de teléfono en planta (12,2 MP) y acota ese pico.
 MAX_REPORT_IMAGE_PIXELS = max(1000000, int(os.environ.get('MAX_REPORT_IMAGE_PIXELS', '13000000')))
 MAX_REPORT_TEXT_LENGTH = max(100, int(os.environ.get('MAX_REPORT_TEXT_LENGTH', '500')))
-#: Un solo hilo de imagen por reporte.
+#: Hilos de imagen por reporte.
 #:
-#: En 0,5 vCPU el paralelismo no compra tiempo —no hay núcleos libres que
-#: ocupar— y en cambio multiplica por N el pico de memoria, porque N bitmaps
-#: conviven. Con 3 hilos, dos reportes simultáneos medían ~759 MB de 1 GiB.
+#: Casi todo el tiempo es espera de red contra Drive, así que varios hilos
+#: acortan el reporte aunque haya poca CPU. Cada hilo suma un bitmap vivo al
+#: pico de memoria: con 3 hilos, dos reportes simultáneos medían ~759 MB, así
+#: que 3 requiere un contenedor de 1,5 GiB o más. Por defecto 1.
 REPORT_WORKERS = min(4, max(1, int(os.environ.get('REPORT_WORKERS', '1'))))
 REPORT_OUTPUT_MAX_WIDTH = max(320, int(os.environ.get('REPORT_OUTPUT_MAX_WIDTH', '800')))
 REPORT_OUTPUT_JPEG_QUALITY = min(90, max(45, int(os.environ.get('REPORT_OUTPUT_JPEG_QUALITY', '82'))))

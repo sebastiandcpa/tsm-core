@@ -77,7 +77,7 @@ export interface PhotoReportResult {
 }
 
 /** Backend limit: controllers/reporte_fotografico_controller.MAX_REPORT_IMAGES */
-export const MAX_REPORT_IMAGES = 20
+export const MAX_REPORT_IMAGES = 40
 
 /** Límites del backend para la cabecera del documento:
  *  `MAX_REPORT_TEXT_LENGTH` y `_MAX_REPORT_DATE_LENGTH`. */

@@ -3,6 +3,7 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PhotoReportDialog } from './components/PhotoReportDialog'
+import { MAX_REPORT_IMAGES } from './api'
 
 const order = {
   id: 184,
@@ -113,12 +114,12 @@ describe('photographic report selector', () => {
     const second = screen.getByRole('button', { name: 'armado-01.jpg' })
     await actor.click(second)
     expect(within(second).getByText('2')).toBeTruthy()
-    expect(screen.getByRole('status').textContent).toBe('2 / 20')
+    expect(screen.getByRole('status').textContent).toBe(`2 / ${MAX_REPORT_IMAGES}`)
 
     // Deselecting renumbers what is left, so the badges always read 1..n.
     await actor.click(first)
     expect(within(second).getByText('1')).toBeTruthy()
-    expect(screen.getByRole('status').textContent).toBe('1 / 20')
+    expect(screen.getByRole('status').textContent).toBe(`1 / ${MAX_REPORT_IMAGES}`)
   })
 
   it('binds a photograph to exactly one process and shows which one owns it', async () => {

@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PhotoReportDialog } from './components/PhotoReportDialog'
+import { MAX_REPORT_IMAGES } from './api'
 import { MAX_LOCAL_PHOTOS, isCrossOrigin, renderEdit, sniffImageMime } from './photoEditing'
 
 /**
@@ -184,7 +185,7 @@ describe('Reporte fotográfico · recargar Drive', () => {
     await screen.findByText('1 fotografía nueva desde Drive.')
 
     // Dos seleccionadas (Drive + equipo), la del equipo sigue ahí y editada.
-    expect(screen.getByText('2 / 20')).toBeTruthy()
+    expect(screen.getByText(`2 / ${MAX_REPORT_IMAGES}`)).toBeTruthy()
     expect(screen.getByRole('button', { name: /^obra\.jpg$/ })).toBeTruthy()
     expect(screen.getByText('Del equipo · editada')).toBeTruthy()
   })
@@ -224,7 +225,7 @@ describe('Reporte fotográfico · fotografía del equipo', () => {
 
     expect(await screen.findByText('1 fotografía añadida a ARMADO.')).toBeTruthy()
     expect(screen.getByText('Del equipo')).toBeTruthy()
-    expect(screen.getByText('1 / 20')).toBeTruthy()
+    expect(screen.getByText(`1 / ${MAX_REPORT_IMAGES}`)).toBeTruthy()
     const armado = screen.getByRole('tab', { name: /ARMADO/ })
     expect(armado.textContent).toContain('1')
   })
@@ -236,10 +237,10 @@ describe('Reporte fotográfico · fotografía del equipo', () => {
     renderDialog()
     await screen.findByRole('button', { name: '(habilitado-01.jpg)'.slice(1, -1) })
     await actor.upload(screen.getByLabelText('Agregar fotografía del equipo'), jpegFile())
-    await screen.findByText('1 / 20')
+    await screen.findByText(`1 / ${MAX_REPORT_IMAGES}`)
 
     await actor.click(screen.getByRole('button', { name: /^obra\.jpg$/ }))
-    expect(screen.getByText('0 / 20')).toBeTruthy()
+    expect(screen.getByText(`0 / ${MAX_REPORT_IMAGES}`)).toBeTruthy()
   })
 
   it('rechaza un archivo que no es una imagen real, pese a su extensión', async () => {
@@ -253,7 +254,7 @@ describe('Reporte fotográfico · fotografía del equipo', () => {
     await actor.upload(screen.getByLabelText('Agregar fotografía del equipo'), fake)
 
     expect(await screen.findByText(/no es una imagen JPEG, PNG o WEBP/)).toBeTruthy()
-    expect(screen.getByText('0 / 20')).toBeTruthy()
+    expect(screen.getByText(`0 / ${MAX_REPORT_IMAGES}`)).toBeTruthy()
   })
 
   it('no admite más fotografías del equipo que el límite del backend', async () => {
@@ -270,8 +271,8 @@ describe('Reporte fotográfico · fotografía del equipo', () => {
     expect((screen.getByRole('button', { name: /Agregar foto/ }) as HTMLButtonElement).disabled).toBe(true)
   })
 
-  it('respeta el límite de 20 imágenes del reporte', async () => {
-    const many = Array.from({ length: 21 }, (_, index) => ({
+  it('respeta el límite de imágenes del reporte', async () => {
+    const many = Array.from({ length: MAX_REPORT_IMAGES + 1 }, (_, index) => ({
       id: `drive-${index}`, nombre: `foto-${index}.jpg`,
       thumbnail: `https://drive/${index}=s600`, imagen: `https://drive/${index}=s1600`,
     }))
@@ -284,13 +285,13 @@ describe('Reporte fotográfico · fotografía del equipo', () => {
     renderDialog()
     await screen.findByRole('button', { name: /^foto-0\.jpg$/ })
 
-    for (let index = 0; index < 20; index += 1) {
+    for (let index = 0; index < MAX_REPORT_IMAGES; index += 1) {
       await actor.click(screen.getByRole('button', { name: `foto-${index}.jpg` }))
     }
-    expect(screen.getByText('20 / 20')).toBeTruthy()
-    // La 21 ya no es seleccionable.
-    expect((screen.getByRole('button', { name: 'foto-20.jpg' }) as HTMLButtonElement).disabled).toBe(true)
-  })
+    expect(screen.getByText(`${MAX_REPORT_IMAGES} / ${MAX_REPORT_IMAGES}`)).toBeTruthy()
+    // La siguiente ya no es seleccionable.
+    expect((screen.getByRole('button', { name: `foto-${MAX_REPORT_IMAGES}.jpg` }) as HTMLButtonElement).disabled).toBe(true)
+  }, 20_000)
 })
 
 
@@ -312,7 +313,7 @@ describe('Reporte fotográfico · editor', () => {
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Aplicar' })).toBeNull())
     expect(screen.getByText('Editada')).toBeTruthy()
     // Ni la selección previa ni el proceso abierto se movieron.
-    expect(screen.getByText('1 / 20')).toBeTruthy()
+    expect(screen.getByText(`1 / ${MAX_REPORT_IMAGES}`)).toBeTruthy()
     expect(screen.getByRole('tab', { name: /ARMADO/ }).getAttribute('aria-selected')).toBe('true')
   })
 
@@ -459,7 +460,7 @@ describe('Reporte fotográfico · generación', () => {
     await screen.findByRole('button', { name: '(habilitado-01.jpg)'.slice(1, -1) })
     // Nada sobrevive: ni la foto del equipo ni su selección.
     expect(screen.queryByText('Del equipo')).toBeNull()
-    expect(screen.getByText('0 / 20')).toBeTruthy()
+    expect(screen.getByText(`0 / ${MAX_REPORT_IMAGES}`)).toBeTruthy()
   })
 })
 
