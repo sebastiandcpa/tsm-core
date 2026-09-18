@@ -85,7 +85,7 @@ describe('Último acceso en Administración', () => {
     renderSettings()
 
     const headers = (await screen.findAllByRole('columnheader')).map((node) => node.textContent)
-    expect(headers).toEqual(['Nombre', 'Usuario', 'Roles', 'Conexión', 'Estado', 'Acción'])
+    expect(headers).toEqual(['Nombre', 'Usuario', 'Roles', 'Conexión', 'Último ingreso', 'Estado', 'Acción'])
   })
 
   it('dice «Nunca» cuando la cuenta jamás inició sesión', async () => {

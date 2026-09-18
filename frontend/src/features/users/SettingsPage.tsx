@@ -363,6 +363,7 @@ export function SettingsPage() {
                   <th scope="col">Usuario</th>
                   <th scope="col">Roles</th>
                   <th scope="col">Conexión</th>
+                  <th scope="col">Último ingreso</th>
                   <th className="is-center" scope="col">Estado</th>
                   <th className="is-center" scope="col">Acción</th>
                 </tr>
@@ -382,6 +383,8 @@ export function SettingsPage() {
                         desconectado con su última señal. «Nunca» cuando la
                         cuenta todavía no ha iniciado sesión. */}
                     <td><UserPresenceCell user={user} /></td>
+                    {/* Fecha exacta del último inicio de sesión; «—» si nunca entró. */}
+                    <td className="settings-last-login">{formatBusinessDateTime(user.ultimo_acceso) || '—'}</td>
                     <td className="is-center"><StatusBadge status={user.activo ? 'Activo' : 'Inactivo'} /></td>
                     <td className="is-center">
                       <div className="row-actions settings-actions">

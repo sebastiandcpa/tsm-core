@@ -1,17 +1,16 @@
 /* ===== SETTINGS / ACCESOS — extends the shared workspace vocabulary ===== */
 
-.settings-table { table-layout: fixed; min-width: 960px; }
-/* Con todo centrado, una tabla a lo ancho de monitores grandes separa
-   demasiado las columnas: se limita a un ancho de lectura y se centra. */
-.data-table.settings-table { max-width: 1120px; margin-inline: auto; }
+.settings-table { table-layout: fixed; min-width: 1080px; }
 /* Anchos equilibrados: nombre y roles se reparten el espacio libre; conexión,
    estado y acción tienen ancho fijo para que sus contenidos caigan siempre en
    la misma vertical. Todas las filas tienen la misma altura. */
-.settings-table th:first-child { width: 22%; }
-.settings-table th:nth-child(2) { width: 15%; }
+.settings-table th:first-child { width: 18%; }
+.settings-table th:nth-child(2) { width: 12%; }
 .settings-table th:nth-child(4) { width: 196px; }
-.settings-table th:nth-child(5) { width: 112px; }
+.settings-table th:nth-child(5) { width: 156px; }
+.settings-table th:nth-child(6) { width: 108px; }
 .settings-table th:last-child { width: 212px; }
+.settings-last-login { color: var(--tsm-fg-subtle); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .settings-table tbody tr { height: 52px; }
 .settings-table tbody th,
 .settings-table tbody td { vertical-align: middle; }
