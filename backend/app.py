@@ -482,6 +482,9 @@ def set_security_headers(response):
     response.headers.setdefault('X-Frame-Options', 'SAMEORIGIN')
     response.headers.setdefault('Referrer-Policy', 'strict-origin-when-cross-origin')
     response.headers.setdefault('Permissions-Policy', 'camera=(), microphone=(), geolocation=()')
+    # La aplicación es de uso interno: ninguna respuesta (páginas, API,
+    # imágenes) debe indexarse, archivarse ni mostrarse como resultado.
+    response.headers.setdefault('X-Robots-Tag', 'noindex, nofollow, noarchive, nosnippet')
     if is_production and request.is_secure:
         response.headers.setdefault(
             'Strict-Transport-Security',

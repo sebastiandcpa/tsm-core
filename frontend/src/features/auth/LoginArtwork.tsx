@@ -135,7 +135,6 @@ function Welder() {
       <path d="M40 -74L52 -86" stroke="#9db6c7" strokeWidth="3" strokeLinecap="round" />
       <circle cx="40" cy="-73" r="4.6" fill={GLOVE} />
       <circle cx="43" cy="-80" r="4.2" fill={GLOVE} />
-      <path d="M-40 -2Q-70 -6 -86 4" stroke="#44596a" strokeWidth="2" fill="none" />
     </g>
   </g>
 }

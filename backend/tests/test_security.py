@@ -473,3 +473,9 @@ def db_get_user(user_id):
     from db_config import db
 
     return db.session.get(Usuario, user_id)
+
+
+def test_every_response_asks_search_engines_not_to_index(client):
+    for path in ('/login', '/api/v1/auth/me', '/health/live'):
+        response = client.get(path)
+        assert response.headers['X-Robots-Tag'] == 'noindex, nofollow, noarchive, nosnippet'
