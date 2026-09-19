@@ -92,7 +92,6 @@ function StandingWelder() {
     <path d="M6 -124Q-6 -130 -14 -120L-15 -104Q-7 -101 0 -106Z" fill="#1f2a36" />
     <path d="M-12 -119Q-1 -134 10 -119Z" fill={HELMET} />
     <path d="M-15 -119H12" stroke={HELMET} strokeWidth="2.4" strokeLinecap="round" />
-    <rect className="login-art__visor" x="-15" y="-119" width="6" height="7" rx="1.2" fill="#f6b64a" opacity=".55" />
     <g className="login-art__tool login-art__tool--torch-high">
       <path d="M11 -92L-10 -84L-40 -86" stroke={SLEEVE} strokeWidth="8" strokeLinecap="round" strokeLinejoin="round" fill="none" />
       <path d="M-12 -92L-28 -80L-46 -80" stroke={SLEEVE} strokeWidth="8" strokeLinecap="round" strokeLinejoin="round" fill="none" />
@@ -128,7 +127,6 @@ function Welder() {
     <path d="M8 -104Q18 -110 27 -101L28 -86Q20 -84 14 -88Z" fill="#1f2a36" />
     <path d="M6 -101Q16 -116 27 -101Z" fill={HELMET} />
     <path d="M4 -101H30" stroke={HELMET} strokeWidth="2.4" strokeLinecap="round" />
-    <rect className="login-art__visor" x="20" y="-99" width="6" height="7" rx="1.2" fill="#f6b64a" opacity=".55" />
     <g className="login-art__tool login-art__tool--torch">
       <path d="M6 -80L22 -66L40 -72" stroke={SLEEVE} strokeWidth="8" strokeLinecap="round" strokeLinejoin="round" fill="none" />
       <path d="M16 -84L30 -76L42 -80" stroke={SLEEVE} strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" fill="none" />

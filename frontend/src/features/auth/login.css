@@ -86,7 +86,6 @@
 
 .login-art.is-animated .login-art__glow--weld { animation: login-arc 1.2s ease-in-out infinite; }
 .login-art.is-animated .login-art__glow--high { animation: login-arc 1.2s ease-in-out .45s infinite; }
-.login-art.is-animated .login-art__visor { animation: login-arc 1.2s ease-in-out infinite; }
 .login-art.is-animated .login-art__spark { animation: login-spark 1.1s cubic-bezier(.2, .7, .4, 1) infinite; }
 .login-art.is-animated .login-art__sparks--high .login-art__spark { animation-duration: 1.3s; }
 .login-art.is-animated .login-art__tool--torch { animation: login-torch 3.2s ease-in-out infinite alternate; }
