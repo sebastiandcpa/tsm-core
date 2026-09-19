@@ -22,6 +22,6 @@ describe('login responsive contract', () => {
 
   it('respects reduced-motion preferences', () => {
     expect(css).toContain('@media (prefers-reduced-motion: reduce)')
-    expect(css).toContain('.login-submit__label,')
+    expect(css).toContain('.login-submit__label { animation: none; }')
   })
 })

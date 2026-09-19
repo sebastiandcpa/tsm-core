@@ -145,11 +145,14 @@ function SubmitGauge({ phase, label, pendingLabel, successLabel, blocked = false
 
   return <button type="submit" className={`login-submit is-${phase}`} disabled={phase !== 'idle' || blocked} style={style}>
     <span className="login-submit__fill" aria-hidden="true" />
+    {/* Aprobado: un destello cruza la barra completa y la flecha avanza, como
+        una puerta que se abre, en lugar de un visto genérico. */}
+    {phase === 'success' && successLabel && <span className="login-submit__sheen" aria-hidden="true" />}
     <span className="login-submit__label" key={text}>
-      {phase === 'success' && successLabel && <svg className="login-submit__check" viewBox="0 0 16 16" aria-hidden="true">
-        <path d="M3.2 8.4 6.5 11.6 12.8 4.6" />
-      </svg>}
       {text}
+      {phase === 'success' && successLabel && <svg className="login-submit__enter" viewBox="0 0 16 16" aria-hidden="true">
+        <path d="M2.5 8h10M8.5 4l4 4-4 4" />
+      </svg>}
     </span>
   </button>
 }

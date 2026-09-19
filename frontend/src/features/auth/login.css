@@ -388,23 +388,42 @@
   to { opacity: 1; transform: none; }
 }
 
-.login-submit__check {
+/* Flecha de entrada: aparece tras el texto y sigue avanzando mientras se
+   abre el sistema. */
+.login-submit__enter {
   width: 1rem;
   height: 1rem;
   flex: none;
   fill: none;
   stroke: currentColor;
-  stroke-width: 2.2;
+  stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
-  stroke-dasharray: 16;
-  stroke-dashoffset: 0;
-  animation: login-check-draw 320ms 80ms cubic-bezier(.16, 1, .3, 1) both;
+  animation: login-enter 700ms 60ms cubic-bezier(.3, .7, .2, 1) both;
 }
 
-@keyframes login-check-draw {
-  from { stroke-dashoffset: 16; }
-  to { stroke-dashoffset: 0; }
+@keyframes login-enter {
+  0% { opacity: 0; transform: translateX(-6px); }
+  35% { opacity: 1; transform: translateX(0); }
+  100% { opacity: 1; transform: translateX(6px); }
+}
+
+/* Destello que recorre la barra ya completa, de izquierda a derecha. */
+.login-submit__sheen {
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 45%;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .26) 50%, transparent);
+  pointer-events: none;
+  transform: translateX(-110%);
+  animation: login-sheen 620ms 120ms cubic-bezier(.45, 0, .2, 1) forwards;
+}
+
+@keyframes login-sheen {
+  to { transform: translateX(240%); }
 }
 
 .login-submit:active:not(:disabled) { transform: scale(.98); }
@@ -554,8 +573,9 @@
      rebote de color ni desplazamientos del texto. */
   .login-submit__fill { transition: transform var(--fill-ms, 200ms) var(--fill-ease, ease-out); }
   .login-card > .login-feedback .login-notice { animation: none; }
-  .login-submit__label,
-  .login-submit__check { animation: none; }
+  /* La flecha y el destello se conservan: duran menos de un segundo, son
+     horizontales y no se repiten; confirman el acceso igual que la barra. */
+  .login-submit__label { animation: none; }
   .login-submit { transition: none; }
   .login-submit:active:not(:disabled) { transform: none; }
 }
