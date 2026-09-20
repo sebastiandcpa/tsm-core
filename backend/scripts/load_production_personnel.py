@@ -115,9 +115,12 @@ def resolve_collisions(people):
     ambas lo están— y la otra se informa para corregirla en el Excel, porque
     elegir por nosotros cuál de las dos es la buena sería inventar un dato.
     """
+    # Se agrupa por las palabras del nombre, no por el texto: "Curitima
+    # Murayari, Jorge Miguel" y "Curitima Murayari Jorge Miguel" sólo se
+    # diferencian en una coma y son la misma persona escrita dos veces.
     by_key = {}
     for person in people:
-        by_key.setdefault(person['clave'], []).append(person)
+        by_key.setdefault(frozenset(_tokens(person['clave'])), []).append(person)
 
     kept, skipped = [], []
     for duplicates in by_key.values():
@@ -165,6 +168,43 @@ def sync_positions(connection, people, *, commit):
     return resolved, created
 
 
+def _tokens(key):
+    return {token.strip(',.') for token in key.split() if token.strip(',.')}
+
+
+def match_short_names(people, current):
+    """Empareja al que ya estaba escrito en corto con su fila del Excel.
+
+    El MES dejaba escribir "Nilton Rubina" en una asignación de OT; el Excel lo
+    llama "Rubina Reynoso, Nilton Aquiles". Son la misma persona y el nombre
+    normalizado no los reconoce, así que sin esto la carga crearía un duplicado
+    y dejaría huérfano al original, que es el que tiene la historia.
+
+    Se empareja sólo cuando el nombre corto está contenido en uno —y sólo uno—
+    del Excel. Si encaja en dos, no se decide por nadie: dos personas distintas
+    pueden compartir apellido, y elegir a ciegas mezclaría sus historias.
+    """
+    by_code = {}
+    ambiguous = {}
+    for row in current.values():
+        if row.codigo_trabajador:
+            continue
+        short = _tokens(row.nombre_clave)
+        if not short:
+            continue
+        hits = [
+            person for person in people
+            if short < _tokens(person['clave'])
+        ]
+        if len(hits) == 1:
+            by_code[hits[0]['codigo']] = row
+        elif len(hits) > 1:
+            ambiguous[row.id] = (
+                row.nombre, [person['codigo'] for person in hits]
+            )
+    return by_code, ambiguous
+
+
 def sync_people(connection, people, positions, *, commit):
     """Adopta, actualiza o crea cada persona, sin tocar su historia."""
     current = {}
@@ -180,10 +220,20 @@ def sync_people(connection, people, positions, *, commit):
         for row in current.values() if row.codigo_trabajador
     }
     by_key = {row.nombre_clave: row for row in current.values()}
+    by_short, ambiguous = match_short_names(people, current)
 
-    report = {'creados': [], 'adoptados': [], 'actualizados': []}
+    report = {
+        'creados': [], 'adoptados': [], 'actualizados': [],
+        'ambiguos': ambiguous, 'intocables': set(ambiguous),
+    }
     for person in people:
-        existing = by_code.get(person['codigo']) or by_key.get(person['clave'])
+        existing = (
+            by_code.get(person['codigo'])
+            or by_key.get(person['clave'])
+            or by_short.get(person['codigo'])
+        )
+        if existing is not None:
+            report['intocables'].add(existing.id)
         values = {
             'nombre': person['nombre'],
             'nombre_clave': person['clave'],
@@ -237,7 +287,7 @@ def sync_people(connection, people, positions, *, commit):
     return report
 
 
-def retire_informal_records(connection, *, commit):
+def retire_informal_records(connection, *, commit, keep=()):
     """Da de baja las fichas sueltas que el directorio del Excel reemplaza.
 
     Antes del tareo, una persona podía nacer de escribir su nombre en una
@@ -249,6 +299,9 @@ def retire_informal_records(connection, *, commit):
     tareo. Una ficha con historia se conserva tal cual, porque desactivarla
     escondería trabajo que sí ocurrió. Y desactivar no es borrar: la ficha
     sigue ahí y se puede reactivar desde la pantalla de personal.
+
+    ``keep`` protege a las que el Excel sí reconoció —las que se adoptaron y
+    las que quedaron en duda—: ésas no son fichas sueltas, son la misma gente.
     """
     candidates = list(connection.execute(text(
         """SELECT p.id, p.nombre FROM personal_produccion p
@@ -259,6 +312,7 @@ def retire_informal_records(connection, *, commit):
                               WHERE t.personal_id = p.id)
            ORDER BY p.id"""
     )))
+    candidates = [row for row in candidates if row.id not in set(keep)]
     if commit and candidates:
         connection.execute(
             text(
@@ -302,7 +356,9 @@ def main(argv=None):
         positions, created = sync_positions(connection, kept, commit=args.commit)
         report = sync_people(connection, kept, positions, commit=args.commit)
         retired = (
-            retire_informal_records(connection, commit=args.commit)
+            retire_informal_records(
+                connection, commit=args.commit, keep=report['intocables'],
+            )
             if args.retire_informal else []
         )
         if args.commit:
@@ -321,6 +377,10 @@ def main(argv=None):
     for line in report['adoptados']:
         print(f'  ~ {line}')
     print(f"Personas actualizadas: {len(report['actualizados'])}")
+    if report['ambiguos']:
+        print(f"\nEn duda, no se tocan: {len(report['ambiguos'])}")
+        for name, codes in report['ambiguos'].values():
+            print(f"  ? {name} encaja con {', '.join(codes)}")
     if args.retire_informal:
         print(f'\nFichas sueltas desactivadas: {len(retired)}')
         for line in retired:
