@@ -92,20 +92,24 @@ MODULE_CATALOG = (
     ('production', 'Seguimiento / Producción', 'production.tracking.view', 'operaciones'),
     ('production_order', 'Producción por OT', 'production.order.view', 'operaciones'),
     ('planning', 'Planeamiento', 'planning.view', 'operaciones'),
-    ('production_personnel', 'Personal de Producción', 'users.manage', 'recursos'),
-    ('attendance', 'Control de asistencia', 'attendance.view', 'recursos'),
+    ('production_personnel', 'Personal de Producción', 'users.manage', 'personal'),
+    ('attendance', 'Control de asistencia', 'attendance.view', 'personal'),
     # Tareo: horas por OT y proceso. Lo ve quien puede consultarlas; el
     # costo de esas horas vive aparte, en production.labor_cost.view.
-    ('labor', 'Tareo de producción', 'production.labor.view', 'recursos'),
-    ('warehouse', 'Almacén', 'warehouse.view', 'recursos'),
-    ('requirements', 'Requerimientos', 'requirements.view', 'recursos'),
+    ('labor', 'Tareo de producción', 'production.labor.view', 'personal'),
+    ('warehouse', 'Almacén', 'warehouse.view', 'materiales'),
+    ('requirements', 'Requerimientos', 'requirements.view', 'materiales'),
     ('reports', 'Reportes', 'reports.view', 'gestion'),
     ('settings', 'Administración', 'users.manage', 'gestion'),
 )
 
+# "Recursos" reunía personal, asistencia, tareo, almacén y requerimientos en
+# la misma gaveta, y esas cinco pantallas no se parecen: tres hablan de gente y
+# dos de material. Se separan por el área que las usa.
 MODULE_GROUPS = (
     ('operaciones', 'Operaciones'),
-    ('recursos', 'Recursos'),
+    ('personal', 'Personal'),
+    ('materiales', 'Materiales'),
     ('gestion', 'Gestión'),
 )
 

@@ -18,6 +18,7 @@ const VER = {
   planeamiento: 'planning.view',
   personal: 'users.manage',
   asistencia: 'attendance.view',
+  tareo: 'production.labor.view',
   almacen: 'warehouse.view',
   requerimientos: 'requirements.view',
   reportes: 'reports.view',
@@ -28,15 +29,17 @@ const VER = {
 const MATRIZ: Record<string, string[]> = {
   administrador_sistema: [
     VER.dashboard, VER.orders, VER.seguimiento, VER.produccionPorOt, VER.planeamiento,
-    VER.personal, VER.asistencia, VER.almacen, VER.reportes, VER.requerimientos,
+    VER.personal, VER.asistencia, VER.tareo, VER.almacen, VER.reportes,
+    VER.requerimientos,
   ],
-  comercial: [VER.dashboard, VER.orders, VER.reportes],
+  // Comercial cotiza contra las horas ya gastadas, así que alcanza el tareo.
+  comercial: [VER.dashboard, VER.orders, VER.reportes, VER.tareo],
   logistica: [VER.dashboard, VER.orders, VER.requerimientos],
   produccion_oficina: [
     VER.dashboard, VER.orders, VER.seguimiento, VER.produccionPorOt,
     VER.requerimientos,
   ],
-  produccion_planta: [VER.orders],
+  produccion_planta: [VER.orders, VER.tareo],
 }
 
 function user(role: string): CurrentUser {
@@ -82,15 +85,20 @@ describe('Estructura del menú', () => {
     const { container } = renderMenu('administrador_sistema')
     expect(TOP_LEVEL_ITEMS.find((item) => item.label === 'Producción')?.icon).toBe('production')
     expect(container.querySelectorAll('.nav-toplevel svg')).toHaveLength(0)
-    expect(container.querySelectorAll('.nav-group__trigger svg')).toHaveLength(2)
-    expect(container.querySelectorAll('.nav-group__trigger .nav-group__chevron')).toHaveLength(2)
+    expect(container.querySelectorAll('.nav-group__trigger svg')).toHaveLength(3)
+    expect(container.querySelectorAll('.nav-group__trigger .nav-group__chevron')).toHaveLength(3)
   })
 
-  it('agrupa el resto de módulos en Recursos y Gestión', () => {
-    expect(NAV_GROUPS.map((group) => group.label)).toEqual(['Recursos', 'Gestión'])
-    expect(NAV_GROUPS.flatMap((group) => group.items.map((item) => item.label))).toEqual([
-      'Personal de Producción', 'Control de asistencia', 'Tareo de producción',
-      'Almacén', 'Requerimientos', 'Reportes', 'Administración',
+  it('separa gente de material en vez de una sola gaveta', () => {
+    // "Recursos" mezclaba personal, asistencia, tareo, almacén y
+    // requerimientos: quien busca las horas de un trabajador y quien busca un
+    // insumo no están haciendo el mismo trabajo.
+    expect(NAV_GROUPS.map((group) => group.label))
+      .toEqual(['Personal', 'Materiales', 'Gestión'])
+    expect(NAV_GROUPS.map((group) => group.items.map((item) => item.label))).toEqual([
+      ['Personal de Producción', 'Control de asistencia', 'Tareo de producción'],
+      ['Almacén', 'Requerimientos'],
+      ['Reportes', 'Administración'],
     ])
   })
 
@@ -110,12 +118,13 @@ describe('Estructura del menú', () => {
 
 
 describe('Visibilidad por rol', () => {
-  it('Administrador del sistema ve los cuatro enlaces directos, los dos grupos y los seis módulos agrupados', () => {
+  it('Administrador del sistema ve los cuatro enlaces directos y los tres grupos', () => {
     expect(topLevelOf('administrador_sistema')).toEqual([
       'Dashboard', 'Órdenes de trabajo', 'Producción', 'Planeamiento',
     ])
-    expect(groupsOf('administrador_sistema')).toEqual(['Recursos', 'Gestión'])
-    expect(modulesOf('administrador_sistema')).toHaveLength(6)
+    expect(groupsOf('administrador_sistema'))
+      .toEqual(['Personal', 'Materiales', 'Gestión'])
+    expect(modulesOf('administrador_sistema')).toHaveLength(7)
   })
 
   it('no ofrece Producción por OT como módulo propio del menú', () => {
@@ -126,36 +135,40 @@ describe('Visibilidad por rol', () => {
       .toEqual(['Personal de Producción'])
   })
 
-  it('Comercial ve Dashboard y Órdenes de trabajo directos y Reportes en Gestión, sin Recursos', () => {
+  it('Comercial ve el tareo en Personal y Reportes en Gestión, sin Materiales', () => {
     expect(topLevelOf('comercial')).toEqual(['Dashboard', 'Órdenes de trabajo'])
-    expect(groupsOf('comercial')).toEqual(['Gestión'])
-    expect(modulesOf('comercial')).toEqual(['Reportes'])
+    expect(groupsOf('comercial')).toEqual(['Personal', 'Gestión'])
+    expect(modulesOf('comercial')).toEqual(['Tareo de producción', 'Reportes'])
   })
 
-  it('Logística ve Requerimientos dentro de Recursos, sin Almacén ni Reportes', () => {
+  it('Logística ve Requerimientos en Materiales, sin Almacén ni Reportes', () => {
     expect(topLevelOf('logistica')).toEqual(['Dashboard', 'Órdenes de trabajo'])
-    expect(groupsOf('logistica')).toEqual(['Recursos'])
+    expect(groupsOf('logistica')).toEqual(['Materiales'])
     expect(modulesOf('logistica')).toEqual(['Requerimientos'])
   })
 
-  it('Producción Oficina ve Producción como enlace directo y Requerimientos en Recursos', () => {
+  it('Producción Oficina ve Producción directo y Requerimientos en Materiales', () => {
     expect(topLevelOf('produccion_oficina')).toEqual([
       'Dashboard', 'Órdenes de trabajo', 'Producción',
     ])
-    expect(groupsOf('produccion_oficina')).toEqual(['Recursos'])
+    // Sin Personal: el tareo no le pertenece.
+    expect(groupsOf('produccion_oficina')).toEqual(['Materiales'])
     expect(modulesOf('produccion_oficina')).toEqual(['Requerimientos'])
   })
 
-  it('Producción Planta sólo ve Órdenes de trabajo, sin grupos', () => {
-    // Un grupo sin ningún módulo permitido no se dibuja.
+  it('Producción Planta llega al tareo y a nada más', () => {
+    // Es quien lo llena al cierre del turno; sin esta entrada la pantalla no
+    // existiría para él.
     expect(topLevelOf('produccion_planta')).toEqual(['Órdenes de trabajo'])
-    expect(groupsOf('produccion_planta')).toEqual([])
+    expect(groupsOf('produccion_planta')).toEqual(['Personal'])
+    expect(modulesOf('produccion_planta')).toEqual(['Tareo de producción'])
   })
 
   it('no dibuja el grupo vacío en el marcado, no sólo en los datos', () => {
+    // Un grupo sin ningún módulo permitido no se dibuja.
     renderMenu('produccion_planta')
     expect(screen.getByRole('link', { name: 'Órdenes de trabajo' })).toBeTruthy()
-    expect(screen.queryByRole('button', { name: /Recursos/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Materiales/ })).toBeNull()
     expect(screen.queryByRole('button', { name: /Gestión/ })).toBeNull()
   })
 })
@@ -166,13 +179,13 @@ describe('Comportamiento del desplegable', () => {
     const actor = userEvent.setup()
     renderMenu('produccion_oficina')
 
-    const trigger = screen.getByRole('button', { name: /Recursos/ })
+    const trigger = screen.getByRole('button', { name: /Materiales/ })
     expect(trigger.getAttribute('aria-expanded')).toBe('false')
 
     await actor.click(trigger)
     expect(trigger.getAttribute('aria-expanded')).toBe('true')
 
-    const panel = screen.getByRole('group', { name: 'Recursos' })
+    const panel = screen.getByRole('group', { name: 'Materiales' })
     expect(within(panel).getByRole('link', { name: /Requerimientos/ }).getAttribute('href'))
       .toBe('/requirements')
     // Producción Oficina no tiene Personal ni Almacén: el grupo existe, pero

@@ -80,15 +80,20 @@ export const TOP_LEVEL_ITEMS: NavItem[] = [
 ]
 
 /**
- * Módulos secundarios, agrupados en Recursos / Gestión: cada uno reúne
- * varias pantallas afines y se despliega desde un botón de la barra.
+ * Módulos secundarios, agrupados por el área que los usa.
+ *
+ * "Recursos" reunía personal, asistencia, tareo, almacén y requerimientos en
+ * la misma gaveta, y esas cinco pantallas no se parecen: tres hablan de gente
+ * y dos de material. Quien busca las horas de un trabajador y quien busca un
+ * insumo no están haciendo el mismo trabajo, así que ahora cada uno abre su
+ * propio menú.
  *
  * Un grupo sin ningún módulo permitido no se dibuja.
  */
 export const NAV_GROUPS: NavGroup[] = [
   {
-    id: 'recursos',
-    label: 'Recursos',
+    id: 'personal',
+    label: 'Personal',
     icon: 'people',
     items: [
       {
@@ -116,6 +121,14 @@ export const NAV_GROUPS: NavGroup[] = [
         icon: 'timer',
         permission: 'production.labor.view',
       },
+    ],
+  },
+  {
+    // Lo que entra y sale del taller: lo que hay guardado y lo que se pide.
+    id: 'materiales',
+    label: 'Materiales',
+    icon: 'warehouse',
+    items: [
       {
         to: '/warehouse',
         label: 'Almacén',
@@ -190,7 +203,8 @@ interface AppMenuProps {
 
 /**
  * Menú de módulos de la barra de aplicación: los cuatro módulos de uso diario
- * como enlaces directos, seguidos de Recursos y Gestión como desplegables.
+ * como enlaces directos, seguidos de Personal, Materiales y Gestión como
+ * desplegables.
  * Por debajo de 1120px el mismo marcado se convierte en el cajón lateral,
  * donde los desplegables se comportan como acordeón.
  */

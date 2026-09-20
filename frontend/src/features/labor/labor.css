@@ -310,3 +310,32 @@
   min-height: var(--labor-control);
   padding-inline: 10px;
 }
+
+/* ===== CONFIRMAR EL RETIRO DE HORAS =====
+   Quitar horas es irreversible y se hace de pie. El diálogo nombra a quién y
+   en qué OT antes de borrarlas, porque el aviso del navegador no lo decía y
+   se confundía con las alertas del propio navegador. */
+.labor-confirm {
+  max-width: 460px;
+}
+
+.labor-confirm .workspace-modal__body p {
+  margin: 0 0 10px;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.labor-confirm__consequence {
+  color: var(--tsm-fg-subtle);
+  font-size: 14px;
+}
+
+.labor-confirm__error {
+  color: var(--tsm-danger-fg);
+  font-weight: 600;
+}
+
+.labor-confirm .workspace-modal__footer .button {
+  min-height: 44px;
+  padding-inline: 18px;
+}

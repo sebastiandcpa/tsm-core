@@ -31,10 +31,12 @@ MATRIZ = {
     },
     'almacen': {'dashboard', 'orders', 'warehouse'},
     'calidad': {'dashboard', 'orders'},
-    'comercial': {'dashboard', 'orders', 'reports'},
+    # Comercial y Planeamiento cotizan y programan contra las horas ya
+    # gastadas, así que alcanzan el tareo y su costo.
+    'comercial': {'dashboard', 'orders', 'reports', 'labor'},
     'gerencia': {'dashboard', 'orders', 'labor'},
     'logistica': {'dashboard', 'orders', 'requirements'},
-    'planeamiento': {'dashboard', 'orders', 'planning'},
+    'planeamiento': {'dashboard', 'orders', 'planning', 'labor'},
     # Sin 'labor': las horas del personal quedan entre Gerencia y planta.
     'produccion_oficina': {
         'dashboard', 'orders', 'production', 'production_order', 'requirements',
@@ -52,13 +54,19 @@ def test_el_catalogo_cubre_los_diez_roles_de_la_matriz():
     assert set(GRANTS) == set(MATRIZ)
 
 
-def test_los_diez_modulos_estan_repartidos_en_tres_grupos():
+def test_los_modulos_estan_repartidos_por_area():
+    """Gente y material no comparten gaveta: son búsquedas distintas."""
     assert [group for group, _label in MODULE_GROUPS] == [
-        'operaciones', 'recursos', 'gestion',
+        'operaciones', 'personal', 'materiales', 'gestion',
     ]
     assert len(MODULE_CATALOG) == 12
-    grupos = {group for _k, _l, _p, group in MODULE_CATALOG}
-    assert grupos == {'operaciones', 'recursos', 'gestion'}
+    por_grupo = {}
+    for key, _label, _permission, group in MODULE_CATALOG:
+        por_grupo.setdefault(group, set()).add(key)
+    assert por_grupo['personal'] == {
+        'production_personnel', 'attendance', 'labor',
+    }
+    assert por_grupo['materiales'] == {'warehouse', 'requirements'}
 
 
 @pytest.mark.parametrize('rol', sorted(MATRIZ))

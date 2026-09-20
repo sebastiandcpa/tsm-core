@@ -3,6 +3,7 @@ import { ApiClientError } from '../../shared/api/client'
 import { businessDayKey } from '../../shared/businessTime'
 import { useCan } from '../../shared/session'
 import { Icon } from '../../shared/ui/Icon'
+import { Modal } from '../../shared/ui/Modal'
 import { EmptyState, ErrorState, LoadingState } from '../../shared/ui/PageState'
 import {
   createLaborRecord, getLaborDay, getLaborDifferences, getLaborRoster, removeLaborRecord,
@@ -11,6 +12,15 @@ import {
 } from './api'
 import { suggestedProcessIds } from './processSuggestion'
 import './labor.css'
+
+interface PendingRemoval {
+  id: number
+  horas: string
+  persona: string
+  destino: string
+  proceso: string | null
+  returnFocus: HTMLButtonElement
+}
 
 /** Atajos de la jornada de planta; escribir el número sigue siendo posible. */
 const QUICK_HOURS = ['2', '4', '6', '8']
@@ -79,6 +89,11 @@ export function LaborPage() {
      horas extra: para entonces la persona aún no llegó a ocho y el reparto
      automático las guardaría como jornada. */
   const [hourType, setHourType] = useState<'' | HourType>('')
+  /* Quitar horas es irreversible y se hace de pie, con prisa. El aviso del
+     navegador no decía de quién eran ni en qué OT, y se confunde con las
+     alertas del propio navegador; éste las nombra antes de borrarlas. */
+  const [pendingRemoval, setPendingRemoval] = useState<PendingRemoval | null>(null)
+  const [removalError, setRemovalError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
   const [confirmation, setConfirmation] = useState<string | null>(null)
@@ -258,17 +273,17 @@ export function LaborPage() {
     }
   }
 
-  async function remove(id: number, label: string) {
-    if (!window.confirm(`¿Quitar ${label}?`)) return
+  async function remove(id: number) {
     setRemovingId(id)
-    setFormError(null)
+    setRemovalError(null)
     try {
       await removeLaborRecord(id)
       await loadDay(date)
       await loadDifferences(date)
       setConfirmation('Se quitó el registro.')
+      setPendingRemoval(null)
     } catch (reason) {
-      setFormError(
+      setRemovalError(
         reason instanceof ApiClientError ? reason.message : 'No se pudo quitar el registro.',
       )
     } finally {
@@ -486,12 +501,19 @@ export function LaborPage() {
                       type="button"
                       className="labor-entry__remove"
                       disabled={removingId === record.id}
-                      onClick={() => remove(
-                        record.id,
-                        record.centro_costo
-                          ? `${hoursLabel(record.horas_trabajadas)} de ${total.nombre} en ${centreNames.get(record.centro_costo) || record.centro_costo}`
-                          : `${hoursLabel(record.horas_trabajadas)} de ${total.nombre} en la OT ${orderNames.get(record.ot_id || 0) || ''}`,
-                      )}
+                      onClick={(event) => {
+                        setRemovalError(null)
+                        setPendingRemoval({
+                          id: record.id,
+                          horas: hoursLabel(record.horas_trabajadas),
+                          persona: total.nombre || 'esta persona',
+                          destino: record.centro_costo
+                            ? (centreNames.get(record.centro_costo) || record.centro_costo)
+                            : `la OT ${orderNames.get(record.ot_id || 0) || ''}`,
+                          proceso: record.proceso_nombre,
+                          returnFocus: event.currentTarget,
+                        })
+                      }}
                     >Quitar</button>}
                   </li>
                 ))}
@@ -533,5 +555,52 @@ export function LaborPage() {
         ))}
       </ul>
     </section>}
+
+    {pendingRemoval && <Modal
+      onClose={() => setPendingRemoval(null)}
+      returnFocus={pendingRemoval.returnFocus}
+      busy={removingId === pendingRemoval.id}
+      labelledBy="labor-remove-title"
+      dialogClassName="labor-confirm"
+    >
+      <header className="workspace-modal__header">
+        <h2 id="labor-remove-title">Quitar horas</h2>
+        <button
+          type="button"
+          className="icon-button"
+          onClick={() => setPendingRemoval(null)}
+          aria-label="Cerrar"
+        ><Icon name="close" /></button>
+      </header>
+      <div className="workspace-modal__body">
+        <p>
+          Se quitarán <strong>{pendingRemoval.horas}</strong> de{' '}
+          <strong>{pendingRemoval.persona}</strong> en {pendingRemoval.destino}
+          {pendingRemoval.proceso ? `, proceso ${pendingRemoval.proceso}` : ''}.
+        </p>
+        <p className="labor-confirm__consequence">
+          Esas horas dejan de contar para la OT y para su costo. El registro no
+          se borra del historial, pero volver a cargarlas es registrarlas de
+          nuevo.
+        </p>
+        {removalError && <p className="labor-confirm__error" role="alert">
+          {removalError}
+        </p>}
+      </div>
+      <footer className="workspace-modal__footer">
+        <button
+          type="button"
+          className="button button--secondary"
+          onClick={() => setPendingRemoval(null)}
+          disabled={removingId === pendingRemoval.id}
+        >Cancelar</button>
+        <button
+          type="button"
+          className="button button--danger"
+          onClick={() => remove(pendingRemoval.id)}
+          disabled={removingId === pendingRemoval.id}
+        >{removingId === pendingRemoval.id ? 'Quitando…' : 'Quitar horas'}</button>
+      </footer>
+    </Modal>}
   </div>
 }

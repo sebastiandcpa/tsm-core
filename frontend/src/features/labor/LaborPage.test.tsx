@@ -92,7 +92,7 @@ function json(body: unknown, status = 200): Response {
   } as Response
 }
 
-function mockApi(day: unknown = emptyDay) {
+function mockApi(day: unknown = emptyDay, deleteFailure = false) {
   const created: unknown[] = []
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input)
@@ -103,7 +103,11 @@ function mockApi(day: unknown = emptyDay) {
       return json({ data: { registros: [{ id: 900 }] } }, 201)
     }
     if (url.includes('/labor/daily')) return json({ data: day })
-    if (init?.method === 'DELETE') return json({ data: { id: 501 } })
+    if (init?.method === 'DELETE') {
+      return deleteFailure
+        ? json({ error: { code: 'INVALID_LABOR', message: 'La OT ya está cerrada.' } }, 409)
+        : json({ data: { id: 501 } })
+    }
     throw new Error(`fetch inesperado: ${url}`)
   })
   vi.stubGlobal('fetch', fetchMock)
@@ -335,5 +339,67 @@ describe('la lista de trabajadores separa las dos líneas', () => {
     // Genaro es de Telecom y Ana de Grating; cada quien bajo su título.
     expect(within(groups[0]).getByRole('option', { name: /Genaro Capcha/ })).toBeTruthy()
     expect(within(groups[1]).getByRole('option', { name: /Ana Ruiz/ })).toBeTruthy()
+  })
+})
+
+describe('quitar horas se confirma dentro de la aplicación', () => {
+  it('nombra a quién y en qué OT antes de borrarlas', async () => {
+    const actor = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    const { fetchMock } = mockApi(filledDay)
+    renderPage()
+
+    await screen.findByRole('heading', { name: 'Agregar horas' })
+    await actor.click(screen.getAllByRole('button', { name: 'Quitar' })[0])
+
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText(/Genaro Capcha/)).toBeTruthy()
+    expect(within(dialog).getByText(/2026-0126/)).toBeTruthy()
+    // Nada se borra mientras el diálogo sigue abierto.
+    expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'DELETE')).toBe(false)
+  })
+
+  it('cancelar deja el registro intacto', async () => {
+    const actor = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    const { fetchMock } = mockApi(filledDay)
+    renderPage()
+
+    await screen.findByRole('heading', { name: 'Agregar horas' })
+    const trigger = screen.getAllByRole('button', { name: 'Quitar' })[0]
+    await actor.click(trigger)
+    await actor.click(await screen.findByRole('button', { name: 'Cancelar' }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'DELETE')).toBe(false)
+    expect(document.activeElement).toBe(trigger)
+  })
+
+  it('confirmar llama al servidor una sola vez', async () => {
+    const actor = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    const { fetchMock } = mockApi(filledDay)
+    renderPage()
+
+    await screen.findByRole('heading', { name: 'Agregar horas' })
+    await actor.click(screen.getAllByRole('button', { name: 'Quitar' })[0])
+    await actor.click(await screen.findByRole('button', { name: 'Quitar horas' }))
+
+    await waitFor(() => expect(
+      fetchMock.mock.calls.filter(([, init]) => init?.method === 'DELETE'),
+    ).toHaveLength(1))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
+  it('si el servidor rechaza el retiro, explica el problema dentro del diálogo', async () => {
+    const actor = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    mockApi(filledDay, true)
+    renderPage()
+
+    await screen.findByRole('heading', { name: 'Agregar horas' })
+    await actor.click(screen.getAllByRole('button', { name: 'Quitar' })[0])
+    await actor.click(await screen.findByRole('button', { name: 'Quitar horas' }))
+
+    const dialog = await screen.findByRole('dialog')
+    expect((await within(dialog).findByRole('alert')).textContent).toContain('La OT ya está cerrada.')
+    expect((screen.getByRole('button', { name: 'Quitar horas' }) as HTMLButtonElement).disabled)
+      .toBe(false)
   })
 })

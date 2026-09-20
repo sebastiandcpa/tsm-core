@@ -40,8 +40,9 @@ def test_final_role_matrix_and_additive_union(app, client, ids, login):
         assert admin.has_permission('production.order.view')
         assert admin.has_permission('reports.generate')
         assert admin.has_permission('warehouse.view')
-        # El costo de mano de obra sigue siendo exclusivo de Gerencia.
-        assert not admin.has_permission('production.labor_cost.view')
+        # El administrador registra las horas en planta y responde por lo que
+        # cuestan, así que también ve su costo.
+        assert admin.has_permission('production.labor_cost.view')
 
         # La unión sigue siendo aditiva: añadir roles nunca quita nada.
         antes = {
@@ -53,7 +54,11 @@ def test_final_role_matrix_and_additive_union(app, client, ids, login):
         db.session.commit()
         for clave in antes:
             assert admin.has_permission(clave)
-        assert not admin.has_permission('production.labor_cost.view')
+        # Producción Oficina no aporta nada de tareo, y la unión no lo inventa.
+        assert not office_role.permisos or not any(
+            permiso.clave.startswith('production.labor')
+            for permiso in office_role.permisos
+        )
 
         # Cada rol por separado ve exactamente sus módulos.
         assert warehouse.has_permission('warehouse.view')
@@ -74,8 +79,13 @@ def test_final_role_matrix_and_additive_union(app, client, ids, login):
     assert client.get('/api/v1/orders/1/workspace').status_code == 200
 
 
-def test_administrator_configures_rates_without_labor_cost_visibility(app, client, ids, login):
-    """Personnel setup and confidential cost analytics are separate capabilities."""
+def test_administrator_configures_rates_and_sees_labor_cost(app, client, ids, login):
+    """Mantener el jornal y ver el costo son capacidades distintas.
+
+    Siguen separadas: Gerencia ve el costo sin poder tocar los jornales. Lo
+    que cambió es que el administrador tiene ambas, porque es quien carga las
+    horas y quien responde por lo que cuestan.
+    """
     with app.app_context():
         ensure_production_storage_schema()
         admin = db.session.get(Usuario, ids['users']['admin'])
@@ -84,14 +94,11 @@ def test_administrator_configures_rates_without_labor_cost_visibility(app, clien
         management.roles = [_role('gerencia')]
         db.session.commit()
 
-        # El administrador mantiene el jornal y las horas base...
+        # El administrador mantiene el jornal y las horas base, y ve el costo.
         assert admin.has_permission('production.personnel.rate.manage')
-        # ...pero nunca ve el costo de mano de obra de la OT. El Excel no
-        # define ningún módulo de costos, así que esa reserva se mantiene.
-        assert not admin.has_permission('production.labor_cost.view')
+        assert admin.has_permission('production.labor_cost.view')
 
-        # Gerencia is the only role with confidential labor-cost visibility and
-        # cannot reconfigure personnel rates.
+        # Gerencia ve el costo sin poder reconfigurar los jornales.
         assert management.has_permission('production.labor_cost.view')
         assert not management.has_permission('production.personnel.rate.manage')
         assert not management.has_permission('production.edit')
