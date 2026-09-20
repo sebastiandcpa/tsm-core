@@ -111,7 +111,7 @@ describe('tabla de Órdenes de trabajo', () => {
     expect(numbers).toEqual(['2026-0120', '2026-0121'])
   })
 
-  it('muestra las diez columnas del ciclo y ya no la de abastecimiento', async () => {
+  it('agrupa las fechas del ciclo sin perder ninguna de las diez columnas', async () => {
     stub()
     renderOrders(['ot.view'])
 
@@ -119,9 +119,10 @@ describe('tabla de Órdenes de trabajo', () => {
     const headers = within(table).getAllByRole('columnheader').map((cell) => cell.textContent?.trim())
 
     expect(headers).toEqual([
-      'OT', 'Cliente', 'Descripción', 'Creación', 'Inicio fab.', 'Fin fab.',
-      'Fin doc.', 'Despacho', 'Fab.', 'Estado',
+      'OT', 'Cliente', 'Descripción', 'Cronología', 'Fab.', 'Estado',
+      'Creación', 'Inicio fab.', 'Fin fab.', 'Fin doc.', 'Despacho',
     ])
+    expect(within(table).getByRole('columnheader', { name: 'Cronología' }).getAttribute('colspan')).toBe('5')
     expect(screen.queryByText('Abastecimiento')).toBeNull()
   })
 

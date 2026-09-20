@@ -71,17 +71,29 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+async function openPersonActions(
+  actor: ReturnType<typeof userEvent.setup>,
+  row: HTMLElement,
+  name: string,
+) {
+  await actor.click(within(row).getByRole('button', { name: `Acciones para ${name}` }))
+  return screen.findByRole('menu', { name: `Acciones para ${name}` })
+}
+
 describe('acciones seguras sobre personal y puestos', () => {
   it('ofrece eliminar solo a quien no tiene historial de produccion', async () => {
+    const actor = userEvent.setup()
     mountWith([cleanPerson, historicPerson], [usedPosition, unusedPosition])
     const clean = await screen.findByRole('row', { name: /Miguel Munoz/ })
     const historic = await screen.findByRole('row', { name: /Rosa Medina/ })
 
-    expect(within(clean).getByRole('button', { name: 'Eliminar' })).toBeTruthy()
-    expect(within(historic).queryByRole('button', { name: 'Eliminar' })).toBeNull()
-    // The reason is visible instead of an action that would be refused.
-    expect(within(historic).getByText('Con historial')).toBeTruthy()
-    expect(within(historic).getByRole('button', { name: 'Desactivar' })).toBeTruthy()
+    const cleanMenu = await openPersonActions(actor, clean, 'Miguel Munoz')
+    expect(within(cleanMenu).getByRole('menuitem', { name: 'Eliminar' })).toBeTruthy()
+
+    const historicMenu = await openPersonActions(actor, historic, 'Rosa Medina')
+    expect(within(historicMenu).queryByRole('menuitem', { name: 'Eliminar' })).toBeNull()
+    expect(within(historicMenu).getByText('Historial protegido')).toBeTruthy()
+    expect(within(historicMenu).getByRole('menuitem', { name: 'Desactivar' })).toBeTruthy()
   })
 
   it('exige confirmacion explicita y explica la consecuencia antes de eliminar', async () => {
@@ -89,7 +101,8 @@ describe('acciones seguras sobre personal y puestos', () => {
     const { calls } = mountWith([cleanPerson], [unusedPosition])
     const row = await screen.findByRole('row', { name: /Miguel Munoz/ })
 
-    await actor.click(within(row).getByRole('button', { name: 'Eliminar' }))
+    const actions = await openPersonActions(actor, row, 'Miguel Munoz')
+    await actor.click(within(actions).getByRole('menuitem', { name: 'Eliminar' }))
     const dialog = await screen.findByRole('dialog', { name: /Confirmar/ })
     expect(within(dialog).getByText(/se eliminará de forma permanente/)).toBeTruthy()
     expect(within(dialog).getByText(/no se pierde ningún historial/)).toBeTruthy()
@@ -107,11 +120,29 @@ describe('acciones seguras sobre personal y puestos', () => {
     const { calls } = mountWith([cleanPerson], [unusedPosition])
     const row = await screen.findByRole('row', { name: /Miguel Munoz/ })
 
-    await actor.click(within(row).getByRole('button', { name: 'Eliminar' }))
+    const actions = await openPersonActions(actor, row, 'Miguel Munoz')
+    await actor.click(within(actions).getByRole('menuitem', { name: 'Eliminar' }))
     const dialog = await screen.findByRole('dialog', { name: /Confirmar/ })
     await actor.click(within(dialog).getByRole('button', { name: 'Cancelar' }))
 
     expect(calls.some((call) => call.method === 'DELETE')).toBe(false)
+  })
+
+  it('recorre el menú compacto con flechas y devuelve el foco al cerrarlo', async () => {
+    const actor = userEvent.setup()
+    mountWith([cleanPerson], [unusedPosition])
+    const row = await screen.findByRole('row', { name: /Miguel Munoz/ })
+    const trigger = within(row).getByRole('button', { name: 'Acciones para Miguel Munoz' })
+
+    await actor.click(trigger)
+    const menu = await screen.findByRole('menu', { name: 'Acciones para Miguel Munoz' })
+    expect(document.activeElement).toBe(within(menu).getByRole('menuitem', { name: 'Editar personal' }))
+    await actor.keyboard('{ArrowDown}')
+    expect(document.activeElement).toBe(within(menu).getByRole('menuitem', { name: 'Desactivar' }))
+    await actor.keyboard('{Escape}')
+
+    expect(screen.queryByRole('menu', { name: 'Acciones para Miguel Munoz' })).toBeNull()
+    expect(document.activeElement).toBe(trigger)
   })
 
   it('desactivar envia activo=false y anuncia que se conserva el historial', async () => {
@@ -121,7 +152,8 @@ describe('acciones seguras sobre personal y puestos', () => {
     })
     const row = await screen.findByRole('row', { name: /Rosa Medina/ })
 
-    await actor.click(within(row).getByRole('button', { name: 'Desactivar' }))
+    const actions = await openPersonActions(actor, row, 'Rosa Medina')
+    await actor.click(within(actions).getByRole('menuitem', { name: 'Desactivar' }))
     const dialog = await screen.findByRole('dialog', { name: /Confirmar/ })
     expect(within(dialog).getByText(/historial de producción se conserva/)).toBeTruthy()
 
@@ -143,7 +175,8 @@ describe('acciones seguras sobre personal y puestos', () => {
       }, 409),
     })
     const row = await screen.findByRole('row', { name: /Miguel Munoz/ })
-    await actor.click(within(row).getByRole('button', { name: 'Eliminar' }))
+    const actions = await openPersonActions(actor, row, 'Miguel Munoz')
+    await actor.click(within(actions).getByRole('menuitem', { name: 'Eliminar' }))
     const dialog = await screen.findByRole('dialog', { name: /Confirmar/ })
     await actor.click(within(dialog).getByRole('button', { name: 'Eliminar definitivamente' }))
 

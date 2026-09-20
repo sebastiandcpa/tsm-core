@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react'
+import { createPortal } from 'react-dom'
 import { Icon } from '../../shared/ui/Icon'
 import { FilterMenu, type FilterMenuOption } from '../../shared/ui/FilterMenu'
 import { ApiErrorNotice, ApiErrorState, EmptyState, SkeletonTable } from '../../shared/ui/PageState'
@@ -35,6 +36,105 @@ function lineLabel(line?: string | null) {
   if (line.toLocaleUpperCase('es') === 'PRODUCCION') return 'Producción'
   const detail = line.toLocaleLowerCase('es')
   return `Producción · ${detail.charAt(0).toLocaleUpperCase('es')}${detail.slice(1)}`
+}
+
+function PersonnelActionMenu({
+  person,
+  onEdit,
+  onToggleActive,
+  onDelete,
+}: {
+  person: ProductionPerson
+  onEdit: () => void
+  onToggleActive: () => void
+  onDelete: () => void
+}) {
+  const [open, setOpen] = useState(false)
+  const [placement, setPlacement] = useState({ top: 0, left: 0 })
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+    const closeOutside = (event: PointerEvent) => {
+      const target = event.target as Node
+      if (!triggerRef.current?.contains(target) && !menuRef.current?.contains(target)) setOpen(false)
+    }
+    const closeOnViewportChange = () => setOpen(false)
+    document.addEventListener('pointerdown', closeOutside)
+    window.addEventListener('resize', closeOnViewportChange)
+    window.addEventListener('scroll', closeOnViewportChange, true)
+    return () => {
+      document.removeEventListener('pointerdown', closeOutside)
+      window.removeEventListener('resize', closeOnViewportChange)
+      window.removeEventListener('scroll', closeOnViewportChange, true)
+    }
+  }, [open])
+
+  useEffect(() => {
+    if (!open) return
+    menuRef.current?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus({ preventScroll: true })
+  }, [open])
+
+  function openMenu() {
+    const rect = triggerRef.current?.getBoundingClientRect()
+    if (rect) {
+      const width = 182
+      const estimatedHeight = person.can_delete ? 112 : 132
+      const below = window.innerHeight - rect.bottom
+      setPlacement({
+        top: below >= estimatedHeight + 8 ? rect.bottom + 4 : Math.max(8, rect.top - estimatedHeight - 4),
+        left: Math.max(8, Math.min(window.innerWidth - width - 8, rect.right - width)),
+      })
+    }
+    setOpen(true)
+  }
+
+  function run(action: () => void) {
+    setOpen(false)
+    action()
+  }
+
+  function handleMenuKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      setOpen(false)
+      triggerRef.current?.focus({ preventScroll: true })
+      return
+    }
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
+    event.preventDefault()
+    const items = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'))
+    const current = items.indexOf(document.activeElement as HTMLButtonElement)
+    const delta = event.key === 'ArrowDown' ? 1 : -1
+    items[(current + delta + items.length) % items.length]?.focus({ preventScroll: true })
+  }
+
+  return <>
+    <button
+      ref={triggerRef}
+      type="button"
+      className="personnel-action-trigger"
+      aria-label={`Acciones para ${person.nombre}`}
+      aria-haspopup="menu"
+      aria-expanded={open}
+      onClick={() => open ? setOpen(false) : openMenu()}
+    ><Icon name="more" /></button>
+    {open && createPortal(<div
+      ref={menuRef}
+      className="personnel-action-menu"
+      role="menu"
+      aria-label={`Acciones para ${person.nombre}`}
+      style={{ top: placement.top, left: placement.left }}
+      onKeyDown={handleMenuKeyDown}
+    >
+      <button type="button" role="menuitem" onClick={() => run(onEdit)}><Icon name="edit" /> Editar personal</button>
+      <button type="button" role="menuitem" onClick={() => run(onToggleActive)}>{person.activo ? 'Desactivar' : 'Reactivar'}</button>
+      {person.can_delete
+        ? <button type="button" role="menuitem" className="is-danger" onClick={() => run(onDelete)}>Eliminar</button>
+        : <p title={`Tiene historial de producción registrado: ${personReferenceSummary(person) || 'referencias operativas'}. Solo puede desactivarse.`}><strong>Historial protegido</strong><span>Este registro no se puede eliminar.</span></p>}
+    </div>, document.body)}
+  </>
 }
 
 /**
@@ -320,7 +420,7 @@ export function ProductionPersonnelPage() {
         </div>
       </header>
 
-      <section className="summary-strip" aria-label="Resumen de personal de producción">
+      <section className="summary-strip personnel-summary" aria-label="Resumen de personal de producción">
         <div className="summary-cell summary-cell--dark"><span>Personal activo</span><strong>{peopleError || peopleLoading ? '—' : summary.active}</strong><small>{peopleError ? 'Datos no disponibles' : peopleLoading ? 'Cargando' : 'Disponible para producción'}</small></div>
         <div className="summary-cell"><span>Personal inactivo</span><strong>{peopleError || peopleLoading ? '—' : summary.inactive}</strong><small>{peopleError ? 'Datos no disponibles' : peopleLoading ? 'Cargando' : 'Conservado en historial'}</small></div>
         <div className="summary-cell is-active"><span>Puestos registrados</span><strong>{positionsError || positionsLoading ? '—' : summary.positions}</strong><small>{positionsError ? 'Catálogo no disponible' : positionsLoading ? 'Cargando' : 'Catálogo de producción'}</small></div>
@@ -329,11 +429,8 @@ export function ProductionPersonnelPage() {
 
       <section className="workspace-panel" aria-label="Listado de personal de producción">
         <header className="panel-header personnel-panel-header">
-          <div>
-            <h2>Directorio y asignaciones</h2>
-            <small>Consulta quién está disponible y qué puestos puede cubrir.</small>
-          </div>
-          <strong>{peopleError || peopleLoading ? '—' : filteredPeople.length}<span> visibles</span></strong>
+          <h2>Directorio operativo</h2>
+          <span>{peopleError || peopleLoading ? 'Datos no disponibles' : `${filteredPeople.length} de ${people.length} personas`}</span>
         </header>
         {actionNotice && <p className="personnel-action-notice" role="status">{actionNotice}</p>}
         {actionError && !pendingAction && <div className="personnel-catalog-warning"><ApiErrorNotice error={actionError} /></div>}
@@ -351,7 +448,6 @@ export function ProductionPersonnelPage() {
             <FilterMenu label="Puesto" value={positionFilter} options={positionOptions} onChange={setPositionFilter} />
             {filtersChanged && <button type="button" className="button button--secondary personnel-clear-filters" onClick={resetFilters}>Limpiar</button>}
           </div>
-          <span className="personnel-result-count">{peopleError || peopleLoading ? 'Datos no disponibles' : `${filteredPeople.length} de ${people.length} personas`}</span>
         </div>
 
         {peopleLoading && <SkeletonTable rows={6} />}
@@ -364,7 +460,7 @@ export function ProductionPersonnelPage() {
         {!peopleLoading && !peopleError && filteredPeople.length > 0 && (
           <div className="data-table-scroll">
             <table className="data-table personnel-table">
-              <thead><tr><th scope="col">Personal</th><th scope="col">Puesto principal</th><th scope="col">Cobertura adicional</th><th scope="col" className="is-center">Disponibilidad</th><th scope="col" className="is-center">Acciones</th></tr></thead>
+              <thead><tr><th scope="col">Personal</th><th scope="col">Puesto principal</th><th scope="col">Cobertura adicional</th><th scope="col" className="is-center">Disponibilidad</th><th scope="col" className="is-center"><span className="sr-only">Acciones</span></th></tr></thead>
               <tbody>{filteredPeople.map((person) => <tr key={person.id}>
                 <th scope="row"><div className="personnel-identity"><span className="personnel-identity__mark" aria-hidden="true">{initials(person.nombre)}</span><span><strong>{person.nombre}</strong><small>{lineLabel(person.linea)}</small></span></div></th>
                 <td>{person.puesto_principal ? <div className="personnel-primary-position"><strong>{person.puesto_principal.nombre}</strong><small>{person.puesto_principal.codigo}</small></div> : <span className="personnel-unassigned">Puesto por definir</span>}</td>
@@ -377,15 +473,12 @@ export function ProductionPersonnelPage() {
                   >+{person.puestos_secundarios.length - 2}</span>}
                 </> : <span className="is-muted">—</span>}</div></td>
                 <td className="is-center"><StatusBadge status={person.activo ? 'Activo' : 'Inactivo'} /></td>
-                <td className="is-center"><div className="row-actions personnel-row-actions">
-                  <button type="button" className="button button--secondary personnel-edit" onClick={() => openPersonModal(person)}><Icon name="edit" /> Editar</button>
-                  {person.activo
-                    ? <button type="button" className="button button--secondary" onClick={() => requestAction({ kind: 'deactivate-person', person })}>Desactivar</button>
-                    : <button type="button" className="button button--secondary" onClick={() => requestAction({ kind: 'activate-person', person })}>Reactivar</button>}
-                  {person.can_delete
-                    ? <button type="button" className="button button--danger" onClick={() => requestAction({ kind: 'delete-person', person })}>Eliminar</button>
-                    : <span className="personnel-locked" title={`Tiene historial de producción registrado: ${personReferenceSummary(person) || 'referencias operativas'}. Solo puede desactivarse.`}>Con historial</span>}
-                </div></td>
+                <td className="is-center"><PersonnelActionMenu
+                  person={person}
+                  onEdit={() => openPersonModal(person)}
+                  onToggleActive={() => requestAction({ kind: person.activo ? 'deactivate-person' : 'activate-person', person })}
+                  onDelete={() => requestAction({ kind: 'delete-person', person })}
+                /></td>
               </tr>)}</tbody>
             </table>
           </div>

@@ -230,11 +230,6 @@ export function OrdersPage() {
   }
 
   const hasActiveFilters = Boolean(status || search || startFrom || startTo)
-  const visibleResultLabel = loading
-    ? 'Actualizando catálogo…'
-    : meta
-      ? `${meta.total} ${meta.total === 1 ? 'orden encontrada' : 'órdenes encontradas'}`
-      : 'Consulta operativa de órdenes'
 
   return (
     <div className="page orders-page" aria-labelledby="orders-title">
@@ -272,70 +267,77 @@ export function OrdersPage() {
 
       <section className="workspace-panel orders-panel" aria-labelledby="orders-catalog-title">
         <header className="orders-catalog-header">
-          <div>
+          <div className="orders-catalog-heading">
             <h2 id="orders-catalog-title">Catálogo operativo</h2>
-            <p aria-live="polite">{visibleResultLabel}</p>
+            <p aria-live="polite">
+              {loading
+                ? 'Actualizando catálogo…'
+                : meta
+                  ? <><strong>{meta.total}</strong> {meta.total === 1 ? 'orden encontrada' : 'órdenes encontradas'}</>
+                  : 'Consulta operativa de órdenes'}
+            </p>
           </div>
+
+          <div className="orders-toolbar" aria-label="Buscar y filtrar órdenes">
+            <form className="orders-search-form" onSubmit={submitSearch} role="search">
+              <label className="toolbar-search">
+                <Icon name="search" />
+                <input
+                  type="text"
+                  value={searchInput}
+                  onChange={(event) => setSearchInput(event.target.value)}
+                  placeholder="Buscar por OT, cliente o descripción"
+                  maxLength={100}
+                  aria-label="Buscar órdenes de trabajo"
+                />
+                {searchInput && (
+                  <button type="button" className="orders-search__clear" onClick={clearSearch} aria-label="Limpiar búsqueda" title="Limpiar búsqueda">
+                    <Icon name="close" />
+                  </button>
+                )}
+              </label>
+              <button className="button button--primary" type="submit">Buscar</button>
+            </form>
+
+            <div className="orders-date-range" role="group" aria-label="Filtrar por fecha de inicio">
+              <span className="orders-date-range__legend"><Icon name="calendar" /> Inicio OT</span>
+              <label className="orders-date-range__field">
+                <span>Desde</span>
+                <input
+                  type="date"
+                  value={startFrom}
+                  max={startTo || undefined}
+                  onChange={(event) => { setStartFrom(event.target.value); setPage(1) }}
+                />
+              </label>
+              <label className="orders-date-range__field">
+                <span>Hasta</span>
+                <input
+                  type="date"
+                  value={startTo}
+                  min={startFrom || undefined}
+                  onChange={(event) => { setStartTo(event.target.value); setPage(1) }}
+                />
+              </label>
+              {(startFrom || startTo) && (
+                <button
+                  type="button"
+                  className="orders-date-range__clear"
+                  onClick={clearDateRange}
+                  aria-label="Limpiar el filtro de fechas"
+                  title="Limpiar fechas"
+                >
+                  <Icon name="close" />
+                </button>
+              )}
+            </div>
+          </div>
+
           <div className="orders-view-toggle" role="group" aria-label="Cambiar vista">
             <button type="button" className={view === 'table' ? 'is-active' : ''} aria-pressed={view === 'table'} onClick={() => setView('table')}><Icon name="menu" /> Lista</button>
             <button type="button" className={view === 'cards' ? 'is-active' : ''} aria-pressed={view === 'cards'} onClick={() => setView('cards')}><Icon name="dashboard" /> Tarjetas</button>
           </div>
         </header>
-
-        <div className="orders-toolbar" aria-label="Buscar y filtrar órdenes">
-          <form className="orders-search-form" onSubmit={submitSearch} role="search">
-            <label className="toolbar-search">
-              <Icon name="search" />
-              <input
-                type="text"
-                value={searchInput}
-                onChange={(event) => setSearchInput(event.target.value)}
-                placeholder="Buscar por OT, cliente o descripción"
-                maxLength={100}
-                aria-label="Buscar órdenes de trabajo"
-              />
-              {searchInput && (
-                <button type="button" className="orders-search__clear" onClick={clearSearch} aria-label="Limpiar búsqueda" title="Limpiar búsqueda">
-                  <Icon name="close" />
-                </button>
-              )}
-            </label>
-            <button className="button button--primary" type="submit">Buscar</button>
-          </form>
-
-          <div className="orders-date-range" role="group" aria-label="Filtrar por fecha de inicio">
-            <span className="orders-date-range__legend"><Icon name="calendar" /> Inicio OT</span>
-            <label className="orders-date-range__field">
-              <span>Desde</span>
-              <input
-                type="date"
-                value={startFrom}
-                max={startTo || undefined}
-                onChange={(event) => { setStartFrom(event.target.value); setPage(1) }}
-              />
-            </label>
-            <label className="orders-date-range__field">
-              <span>Hasta</span>
-              <input
-                type="date"
-                value={startTo}
-                min={startFrom || undefined}
-                onChange={(event) => { setStartTo(event.target.value); setPage(1) }}
-              />
-            </label>
-            {(startFrom || startTo) && (
-              <button
-                type="button"
-                className="orders-date-range__clear"
-                onClick={clearDateRange}
-                aria-label="Limpiar el filtro de fechas"
-                title="Limpiar fechas"
-              >
-                <Icon name="close" />
-              </button>
-            )}
-          </div>
-        </div>
 
         {hasActiveFilters && (
           <div className="orders-active-filters" aria-label="Filtros activos">
@@ -404,17 +406,20 @@ export function OrdersPage() {
           <div className="data-table-scroll" role="region" tabIndex={0} aria-label="Tabla de órdenes; desplázate horizontalmente para consultar todas las columnas">
             <table className="data-table orders-table" aria-label="Catálogo de órdenes de trabajo">
               <thead>
-                <tr>
-                  <th className="col-ot" scope="col">OT</th>
-                  <th className="orders-col-client" scope="col">Cliente</th>
-                  <th className="orders-col-desc" scope="col">Descripción</th>
+                <tr className="orders-table__groups">
+                  <th className="col-ot" scope="col" rowSpan={2}>OT</th>
+                  <th className="orders-col-client" scope="col" rowSpan={2}>Cliente</th>
+                  <th className="orders-col-desc" scope="col" rowSpan={2}>Descripción</th>
+                  <th className="orders-table__timeline" scope="colgroup" colSpan={5}><Icon name="calendar" /> Cronología</th>
+                  <th className="orders-col-progress" scope="col" rowSpan={2} title="Avance de fabricación ponderado por peso.">Fab.</th>
+                  <th className="col-status" scope="col" rowSpan={2}>Estado</th>
+                </tr>
+                <tr className="orders-table__columns">
                   <th className="orders-col-date" scope="col" title="Inicio declarado en el documento de origen de la OT.">Creación</th>
                   <th className="orders-col-date" scope="col" title="Fecha del primer avance registrado en fabricación.">Inicio fab.</th>
                   <th className="orders-col-date" scope="col" title="Día en que se declaró terminada la producción de la OT.">Fin fab.</th>
                   <th className="orders-col-date" scope="col" title="Término declarado en el documento que originó la OT. Una reprogramación no lo cambia.">Fin doc.</th>
                   <th className="orders-col-date" scope="col" title="Despacho real si ya ocurrió; si no, el planificado.">Despacho</th>
-                  <th className="orders-col-progress" scope="col" title="Avance de fabricación ponderado por peso.">Fab.</th>
-                  <th className="col-status" scope="col">Estado</th>
                 </tr>
               </thead>
               <tbody>{recentOrders.map((order) => {
