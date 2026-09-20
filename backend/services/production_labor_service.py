@@ -175,11 +175,12 @@ class ProductionLaborService:
 
     @classmethod
     def _guard_duplicate(cls, *, personnel_id, work_date, order_id, process_id,
-                         hour_type, exclude_id=None):
-        """La misma persona, día, OT, proceso y tipo no se registra dos veces.
+                         hour_type, cost_center=None, exclude_id=None):
+        """La misma persona, día, destino y tipo no se registra dos veces.
 
-        En el papel el duplicado pasa inadvertido y duplica el costo de la OT.
-        Corregir horas es editar la fila existente, no añadir otra.
+        El destino es la OT con su proceso, o el centro de costo. En el papel
+        el duplicado pasa inadvertido y duplica el costo de la OT. Corregir
+        horas es editar la fila existente, no añadir otra.
         """
         query = RegistroTareoProduccion.query.filter_by(
             activo=True,
@@ -187,6 +188,7 @@ class ProductionLaborService:
             fecha_trabajo=work_date,
             ot_id=order_id,
             proceso_id=process_id,
+            centro_costo=cost_center,
             tipo_hora=hour_type,
             # Sólo entre registros de planta: el tareo por elemento distingue
             # dos filas del mismo día por su avance, y ahí no hay duplicado.
@@ -196,7 +198,7 @@ class ProductionLaborService:
             query = query.filter(RegistroTareoProduccion.id != exclude_id)
         if query.first() is not None:
             raise ProductionLaborError(
-                'Esa persona ya tiene horas registradas en esa OT y proceso ese día. '
+                'Esa persona ya tiene horas registradas en ese destino ese día. '
                 'Corrige el registro existente en lugar de agregar otro.'
             )
 
@@ -273,7 +275,7 @@ class ProductionLaborService:
         if progress_id is None:
             cls._guard_duplicate(
                 personnel_id=personnel_id, work_date=work_date, order_id=order_id,
-                process_id=process_id, hour_type=hour_type,
+                process_id=process_id, hour_type=hour_type, cost_center=cost_center,
             )
         cls._guard_daily_total(
             personnel_id=personnel_id, work_date=work_date, hours=worked_hours,
@@ -363,7 +365,8 @@ class ProductionLaborService:
         if progress_id is None:
             cls._guard_duplicate(
                 personnel_id=new_person_id, work_date=work_date, order_id=order_id,
-                process_id=process_id, hour_type=hour_type, exclude_id=record.id,
+                process_id=process_id, hour_type=hour_type, cost_center=cost_center,
+                exclude_id=record.id,
             )
         cls._guard_daily_total(
             personnel_id=new_person_id, work_date=work_date, hours=worked_hours,

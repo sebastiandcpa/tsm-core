@@ -206,6 +206,10 @@ class OTPlanificacion(db.Model):
             'OR plan_termino_fabricacion >= plan_inicio_fabricacion',
             name='ck_ot_planificacion_periodo',
         ),
+        db.CheckConstraint(
+            'horas_hombre_previstas IS NULL OR horas_hombre_previstas > 0',
+            name='ck_ot_plan_hh_previstas_positive',
+        ),
     )
 
     id = db.Column(db.Integer, primary_key=True)

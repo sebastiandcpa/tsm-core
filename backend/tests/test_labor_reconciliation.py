@@ -74,6 +74,22 @@ def test_trabajo_registrado_sin_horas_aparece_como_alerta(app, ids):
         assert daily_differences(WORK_DATE, now=NOW)['trabajo_sin_tareo'] == []
 
 
+def test_el_turno_de_la_tarde_cuenta_en_su_dia_de_planta(app, ids):
+    context = _setup(app, ids)
+    with app.app_context():
+        # 21:00 de Lima del 21 son las 02:00 UTC del 22: sigue siendo el día 21
+        # en la planta, y ahí es donde debe mirarse su tareo.
+        db.session.add(_session(
+            context, started=datetime(2026, 9, 22, 2, 0, tzinfo=timezone.utc),
+        ))
+        db.session.commit()
+
+        del_21 = daily_differences(date(2026, 9, 21), now=datetime(2026, 9, 22, 3, 0, tzinfo=timezone.utc))
+        del_22 = daily_differences(date(2026, 9, 22), now=datetime(2026, 9, 22, 3, 0, tzinfo=timezone.utc))
+        assert [row['nombre'] for row in del_21['trabajo_sin_tareo']] == ['Jose Lamper']
+        assert del_22['trabajo_sin_tareo'] == []
+
+
 def test_horas_en_una_ot_sin_asignacion_se_señalan(app, ids):
     context = _setup(app, ids)
     with app.app_context():

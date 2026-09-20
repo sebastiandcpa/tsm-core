@@ -21,10 +21,11 @@ ADMIN_ONLY = ('users.manage', 'roles.manage', 'permissions.manage',
               'settings.manage', 'audit.view', 'warehouse.view',
               'reports.view', 'requirements.delete',
               'production.personnel.rate.manage')
+# Sin tareo: por decisión del proyecto las horas del personal se coordinan
+# sólo entre Gerencia y el coordinador de planta, y la oficina no participa.
 OFFICE = ('ot.create', 'ot.edit', 'ot.archive', 'ot.close',
           'production.view', 'production.edit', 'production.process.edit',
-          'production.personnel.assign', 'production.labor.view',
-          'production.labor.manage', 'production.complete',
+          'production.personnel.assign', 'production.complete',
           'production.order.view', 'requirements.create')
 
 # Pareja realmente disjunta con la que comprobar exclusividad y unión: ambos
@@ -155,8 +156,8 @@ def test_personnel_administration_belongs_to_the_administrator(app, client, ids,
     # Personal de Producción es un módulo que la matriz cierra a la oficina.
     assert office.get('/api/v1/production/labor/personnel').status_code == 403
     assert office.get('/api/v1/production/labor/positions').status_code == 403
-    # El tareo sí es suyo.
-    assert office.get('/api/v1/production/labor').status_code == 200
+    # El tareo tampoco: las horas quedan entre Gerencia y planta.
+    assert office.get('/api/v1/production/labor').status_code == 403
 
     _assign(app, ids, 'administrador_sistema')
     admin = login('admin')

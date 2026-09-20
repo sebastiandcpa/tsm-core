@@ -87,6 +87,14 @@ export function LaborPage() {
     return getLaborDay(key, signal).then(setDay)
   }, [])
 
+  /* Las alertas se releen tras cada cambio: registrar las horas que faltaban
+     es justamente lo que las resuelve, y dejarlas viejas haría dudar de si el
+     registro sirvió. Si fallan, la pantalla sigue funcionando sin ellas. */
+  const loadDifferences = useCallback((key: string, signal?: AbortSignal) => {
+    if (!canAudit) return Promise.resolve()
+    return getLaborDifferences(key, signal).then(setDifferences).catch(() => {})
+  }, [canAudit])
+
   useEffect(() => {
     const controller = new AbortController()
     setLoading(true)
@@ -95,9 +103,7 @@ export function LaborPage() {
       getLaborRoster(controller.signal).then(setRoster),
       loadDay(date, controller.signal),
       // Las diferencias son de gestión: quien llena las horas no las ve.
-      canAudit
-        ? getLaborDifferences(date, controller.signal).then(setDifferences).catch(() => {})
-        : Promise.resolve(),
+      loadDifferences(date, controller.signal),
     ])
       .then(() => setLoading(false))
       .catch((reason: unknown) => {
@@ -106,7 +112,7 @@ export function LaborPage() {
         setLoading(false)
       })
     return () => controller.abort()
-  }, [canAudit, date, loadDay, reloadKey])
+  }, [date, loadDay, loadDifferences, reloadKey])
 
   const people = roster?.personal ?? []
   const processes = roster?.procesos ?? []
@@ -205,6 +211,7 @@ export function LaborPage() {
         horas_trabajadas: hours,
       })
       await loadDay(date)
+      await loadDifferences(date)
       const person = people.find((item) => item.id === Number(personId))
       const detail = split && split.overtime > 0
         ? ` (${hoursLabel(String(split.regular))} de jornal y ${hoursLabel(String(split.overtime))} extra)`
@@ -237,6 +244,7 @@ export function LaborPage() {
     try {
       await removeLaborRecord(id)
       await loadDay(date)
+      await loadDifferences(date)
       setConfirmation('Se quitó el registro.')
     } catch (reason) {
       setFormError(

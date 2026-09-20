@@ -9,7 +9,7 @@ Cada diferencia es una alerta: señala algo que mirar, nunca impide registrar
 ni cerrar el día.
 """
 
-from datetime import timedelta, timezone
+from datetime import datetime, time, timedelta, timezone
 
 from sqlalchemy import func, select
 
@@ -20,6 +20,7 @@ from models.produccion import (
     PersonalProduccion, RegistroTareoProduccion, SesionPersonalProceso,
 )
 from services.production_lifecycle import is_closed_state, lifecycle_state
+from utils.plant_time import PLANT_UTC_OFFSET
 
 #: Una sesión que lleva más de esto abierta ya no mide trabajo: mide que
 #: alguien no la cerró. En la OT 2026-0126 había sesiones de 59 horas.
@@ -34,9 +35,17 @@ def _aware_utc(value):
 
 
 def _day_bounds(work_date):
-    """Inicio y fin del día de planta, para comparar contra marcas de tiempo."""
-    start = func.date(SesionPersonalProceso.inicio)
-    return start == work_date
+    """La sesión cae dentro del día **de planta**, no del día UTC.
+
+    El turno se queda hasta las 21:00 de Lima, que en UTC ya es el día
+    siguiente: comparar la fecha UTC mandaba el trabajo de la tarde al día
+    equivocado y lo hacía aparecer como jornada sin tareo.
+    """
+    start = datetime.combine(work_date, time.min, tzinfo=timezone.utc) - PLANT_UTC_OFFSET
+    return (
+        (SesionPersonalProceso.inicio >= start)
+        & (SesionPersonalProceso.inicio < start + timedelta(days=1))
+    )
 
 
 def _tareo_people(work_date):
