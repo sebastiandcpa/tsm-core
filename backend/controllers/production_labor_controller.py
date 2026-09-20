@@ -10,9 +10,10 @@ from sqlalchemy.orm import selectinload
 
 from db_config import db
 from models.catalogo_ot import CatalogoOT, OTPlanificacion
+from models.catalogo_ot import CatalogoOTV5
 from models.produccion import (
     AvanceElementoProceso, ComponenteOT, PackingList, PersonalProduccion,
-    PuestoProduccion, RegistroTareoProduccion,
+    ProcesoProduccion, PuestoProduccion, RegistroTareoProduccion,
 )
 from services import audit_trail
 from services.process_plan import process_plan
@@ -23,8 +24,8 @@ from services.personnel_directory import (
     position_reference_map, position_references,
 )
 from services.production_labor_service import (
-    MONEY, ProductionLaborError, ProductionLaborService, decimal_input, integer_input,
-    labor_metrics, work_date_input,
+    MONEY, ProductionLaborError, ProductionLaborService, daily_labor, decimal_input,
+    integer_input, labor_metrics, work_date_input,
 )
 
 
@@ -115,6 +116,15 @@ def _can_see_personnel_rates():
     return _can_manage_rates() or current_user.has_permission(COST_VIEW)
 
 
+def _identity_text(value, field, limit):
+    """Texto corto de identidad; vacío se guarda como ausente, no como ''."""
+    if value is None:
+        return None
+    if not isinstance(value, str) or len(value.strip()) > limit:
+        raise ProductionLaborError(f'{field} admite hasta {limit} caracteres.')
+    return value.strip() or None
+
+
 def _configure_person(person, data, *, can_manage_cost):
     financial = {'jornal_actual', 'horas_base_jornal'} & set(data)
     if financial and not can_manage_cost:
@@ -150,6 +160,27 @@ def _configure_person(person, data, *, can_manage_cost):
         person.puestos_secundarios = positions
     if person.puesto_principal_id in {position.id for position in person.puestos_secundarios}:
         raise ProductionLaborError('El puesto principal no puede repetirse como secundario.')
+    # Identidad laboral: el código es la clave estable del trabajador —la misma
+    # que ya usa el tareo en planta— y por eso no puede repetirse.
+    if 'codigo_trabajador' in data:
+        person.codigo_trabajador = _identity_text(
+            data['codigo_trabajador'], 'codigo_trabajador', 20,
+        )
+        if person.codigo_trabajador is not None:
+            conflict = PersonalProduccion.query.filter(
+                PersonalProduccion.codigo_trabajador == person.codigo_trabajador,
+                PersonalProduccion.id != person.id,
+            ).first()
+            if conflict is not None:
+                raise ProductionLaborError(
+                    f'El código {person.codigo_trabajador} ya pertenece a otra persona.'
+                )
+    if 'documento_identidad' in data:
+        person.documento_identidad = _identity_text(
+            data['documento_identidad'], 'documento_identidad', 20,
+        )
+    if 'linea' in data:
+        person.linea = _identity_text(data['linea'], 'linea', 30)
     if 'activo' in data:
         if type(data['activo']) is not bool:
             raise ProductionLaborError('activo debe ser booleano.')
@@ -445,10 +476,15 @@ def register_labor_routes(bp, api_error, permission_required):
         if progress_id:
             query = query.filter(RegistroTareoProduccion.avance_id == progress_id)
         if order_id:
-            query = (query.join(AvanceElementoProceso, RegistroTareoProduccion.avance_id == AvanceElementoProceso.id)
-                     .join(ComponenteOT, AvanceElementoProceso.componente_id == ComponenteOT.id)
-                     .join(PackingList, ComponenteOT.pl_id == PackingList.id)
-                     .filter(PackingList.ot_id == order_id))
+            query = query.filter(RegistroTareoProduccion.ot_id == order_id)
+        work_date = request.args.get('fecha')
+        if work_date:
+            try:
+                query = query.filter(
+                    RegistroTareoProduccion.fecha_trabajo == work_date_input(work_date, 'fecha')
+                )
+            except ProductionLaborError as exc:
+                return api_error('INVALID_LABOR', str(exc), 400)
         try:
             records = query.order_by(RegistroTareoProduccion.fecha_trabajo.desc(), RegistroTareoProduccion.id.desc()).all()
         except Exception as exc:
@@ -491,6 +527,104 @@ def register_labor_routes(bp, api_error, permission_required):
         except ProductionLaborError as exc:
             db.session.rollback()
             return api_error('INVALID_LABOR', str(exc), 409)
+
+    @bp.get('/production/labor/roster')
+    @permission_required('production.labor.view')
+    def labor_roster():
+        """Todo lo que la pantalla de tareo necesita elegir, en una sola llamada.
+
+        Va sin dinero: quien registra horas en planta no ve jornales ni costos,
+        que siguen detrás de ``production.labor_cost.view``.
+        """
+        try:
+            people = (
+                PersonalProduccion.query
+                .filter_by(activo=True)
+                .order_by(PersonalProduccion.nombre, PersonalProduccion.id)
+                .all()
+            )
+            processes = (
+                ProcesoProduccion.query
+                .filter_by(activo=True)
+                .order_by(ProcesoProduccion.orden, ProcesoProduccion.nombre)
+                .all()
+            )
+            states = dict(
+                db.session.query(CatalogoOTV5.ot_id, CatalogoOTV5.estado_operacional).all()
+            )
+            orders = (
+                CatalogoOT.query
+                .filter(CatalogoOT.archivado.is_(False))
+                .order_by(CatalogoOT.ot.desc())
+                .all()
+            )
+        except Exception as exc:
+            db.session.rollback()
+            if _is_missing_schema(exc):
+                return api_error('SCHEMA_REQUIRED', _schema_required_message(), 409)
+            raise
+
+        # Las OT en proceso primero, que son las que la planta va a tocar hoy;
+        # las demás quedan debajo, disponibles pero fuera del camino.
+        available = []
+        for order in orders:
+            state = states.get(order.item)
+            if is_closed_state(state):
+                continue
+            # El ciclo de vida V5 manda; una OT que nunca lo recibió conserva su
+            # estado histórico y no se le inventa uno.
+            in_progress = (
+                state == 'EN_PROCESO' if state
+                else (order.estado or '').strip().lower() == 'en proceso'
+            )
+            available.append({
+                'id': order.item,
+                'ot': order.ot,
+                'cliente': order.cliente,
+                'descripcion': order.descripcion,
+                'estado_operacional': state,
+                'estado': order.estado,
+                'en_proceso': in_progress,
+            })
+        available.sort(key=lambda row: (not row['en_proceso'], row['ot'] or ''))
+
+        return jsonify({'data': {
+            'personal': [{
+                'id': person.id,
+                'nombre': person.nombre,
+                'codigo_trabajador': person.codigo_trabajador,
+                'linea': person.linea,
+                'puesto_principal': (
+                    person.puesto_principal.to_dict() if person.puesto_principal else None
+                ),
+            } for person in people],
+            'procesos': [{
+                'id': process.id, 'codigo': process.codigo, 'nombre': process.nombre,
+            } for process in processes],
+            'ots': available,
+        }})
+
+    @bp.get('/production/labor/daily')
+    @permission_required('production.labor.view')
+    def labor_daily():
+        """Lo registrado un día y el total por persona, para cerrar el turno."""
+        try:
+            work_date = work_date_input(request.args.get('fecha'), 'fecha')
+        except ProductionLaborError as exc:
+            return api_error('INVALID_LABOR', str(exc), 400)
+        try:
+            records, totals = daily_labor(work_date)
+        except Exception as exc:
+            db.session.rollback()
+            if _is_missing_schema(exc):
+                return api_error('SCHEMA_REQUIRED', _schema_required_message(), 409)
+            raise
+        include_cost = current_user.has_permission(COST_VIEW)
+        return jsonify({'data': {
+            'fecha': work_date.isoformat(),
+            'registros': [record.to_dict(include_cost=include_cost) for record in records],
+            'totales_por_persona': totals,
+        }})
 
     @bp.get('/production/labor/metrics')
     @permission_required('production.labor.view')

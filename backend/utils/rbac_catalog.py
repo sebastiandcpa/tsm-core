@@ -90,6 +90,9 @@ MODULE_CATALOG = (
     ('planning', 'Planeamiento', 'planning.view', 'operaciones'),
     ('production_personnel', 'Personal de Producción', 'users.manage', 'recursos'),
     ('attendance', 'Control de asistencia', 'attendance.view', 'recursos'),
+    # Tareo: horas por OT y proceso. Lo ve quien puede consultarlas; el
+    # costo de esas horas vive aparte, en production.labor_cost.view.
+    ('labor', 'Tareo de producción', 'production.labor.view', 'recursos'),
     ('warehouse', 'Almacén', 'warehouse.view', 'recursos'),
     ('requirements', 'Requerimientos', 'requirements.view', 'recursos'),
     ('reports', 'Reportes', 'reports.view', 'gestion'),
@@ -166,8 +169,14 @@ ROLE_SEED = (
 
     # "Solo pueden ver las órdenes de trabajo para información, no más."
     # Es el único rol al que la matriz cierra Dashboard y Seguimiento.
+    #
+    # El tareo diario es la excepción acordada: el coordinador de planta es
+    # quien sabe qué hizo cada trabajador, así que registra y consulta horas.
+    # El costo de esas horas sigue fuera: `production.labor_cost.view` no le
+    # pertenece, y sin él no ve jornales ni soles en ninguna respuesta.
     ('produccion_planta', 'Producción Planta', (
         'ot.view',
+        'production.labor.view', 'production.labor.manage',
     )),
 
     ('planeamiento', 'Planeamiento', _SEGUIMIENTO_CONSULTA + (

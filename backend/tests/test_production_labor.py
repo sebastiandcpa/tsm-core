@@ -190,6 +190,8 @@ def test_labor_metrics_count_effective_days_worker_days_and_hours(app, ids):
             'effective_days': 2,
             'worker_days': 3,
             'man_hours': Decimal('10.000'),
+            # Todas las personas de esta prueba tienen jornal cargado.
+            'unpriced_records': 0,
         }
         assert first.activo is True
 

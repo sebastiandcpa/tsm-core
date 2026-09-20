@@ -386,6 +386,9 @@ class PersonalProduccion(db.Model):
             name='uq_personal_produccion_nombre_clave',
         ),
         db.Index('ix_personal_produccion_activo_nombre', 'activo', 'nombre'),
+        db.Index(
+            'uq_personal_produccion_codigo', 'codigo_trabajador', unique=True,
+        ),
         db.CheckConstraint(
             'jornal_actual IS NULL OR jornal_actual >= 0',
             name='ck_personal_jornal_nonnegative',
@@ -399,6 +402,15 @@ class PersonalProduccion(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     nombre = db.Column(db.String(120), nullable=False)
     nombre_clave = db.Column(db.String(160), nullable=False)
+    #: Clave de negocio estable del trabajador —la que ya usa el tareo en
+    #: planta—. Es nula mientras el directorio termina de completarse: el
+    #: nombre normalizado no sirve como clave por homónimos y tildes.
+    codigo_trabajador = db.Column(db.String(20), nullable=True)
+    documento_identidad = db.Column(db.String(20), nullable=True)
+    #: Línea a la que pertenece la persona (TELECOM, GRATING). No condiciona a
+    #: qué OT puede imputar horas: alguien de una línea puede apoyar a la otra,
+    #: y el reporte necesita poder decirlo.
+    linea = db.Column(db.String(30), nullable=True)
     activo = db.Column(
         db.Boolean,
         nullable=False,
@@ -444,6 +456,9 @@ class PersonalProduccion(db.Model):
         payload = {
             'id': self.id,
             'nombre': self.nombre,
+            'codigo_trabajador': self.codigo_trabajador,
+            'documento_identidad': self.documento_identidad,
+            'linea': self.linea,
             'activo': self.activo,
             'puesto_principal': (
                 self.puesto_principal.to_dict() if self.puesto_principal else None
@@ -1440,15 +1455,33 @@ class RegistroTareoProduccion(db.Model):
         db.CheckConstraint('horas_base_snapshot > 0', name='ck_tareo_base_positive'),
         db.CheckConstraint('costo_hora_snapshot >= 0', name='ck_tareo_costo_hora_nonnegative'),
         db.CheckConstraint('costo_mano_obra_snapshot >= 0', name='ck_tareo_costo_nonnegative'),
+        db.CheckConstraint(
+            'avance_id IS NOT NULL OR ot_id IS NOT NULL', name='ck_tareo_destino',
+        ),
+        db.CheckConstraint("tipo_hora IN ('JORNAL','H.S.')", name='ck_tareo_tipo_hora'),
+        db.CheckConstraint('factor_recargo > 0', name='ck_tareo_factor_positive'),
         db.Index('ix_tareo_avance_fecha', 'avance_id', 'fecha_trabajo'),
         db.Index('ix_tareo_personal_fecha', 'personal_id', 'fecha_trabajo'),
+        db.Index('ix_tareo_ot_fecha', 'ot_id', 'fecha_trabajo'),
     )
 
     id = db.Column(db.Integer, primary_key=True)
+    #: Elemento + proceso concretos. Nulo cuando el registro nace del tareo
+    #: diario de planta, donde se conoce la OT y el proceso pero no el elemento.
     avance_id = db.Column(
         db.Integer,
         db.ForeignKey('avance_elemento_proceso.id', ondelete='RESTRICT'),
-        nullable=False,
+        nullable=True,
+    )
+    #: OT a la que se imputan las horas. Siempre presente: es la pregunta que
+    #: el tareo responde.
+    ot_id = db.Column(
+        db.Integer, db.ForeignKey('catalogo_ot.item', ondelete='RESTRICT'), nullable=True,
+    )
+    proceso_id = db.Column(
+        db.Integer,
+        db.ForeignKey('procesos_produccion.id', ondelete='RESTRICT'),
+        nullable=True,
     )
     personal_id = db.Column(
         db.Integer,
@@ -1462,6 +1495,14 @@ class RegistroTareoProduccion(db.Model):
     )
     fecha_trabajo = db.Column(db.Date, nullable=False)
     horas_trabajadas = db.Column(db.Numeric(10, 3), nullable=False)
+    #: JORNAL u H.S. Ambas pagan igual, pero la planilla las separa.
+    tipo_hora = db.Column(
+        db.String(12), nullable=False, default='JORNAL', server_default='JORNAL',
+    )
+    #: Recargo aplicado al costo, nunca a las horas: 1.00 normal, 1.50 domingo.
+    factor_recargo = db.Column(
+        db.Numeric(5, 2), nullable=False, default=Decimal('1.00'), server_default='1.00',
+    )
     nota = db.Column(db.Text, nullable=True)
     origen = db.Column(
         db.String(30), nullable=False, default='MANUAL_VALIDADO',
@@ -1470,10 +1511,12 @@ class RegistroTareoProduccion(db.Model):
     activo = db.Column(
         db.Boolean, nullable=False, default=True, server_default='true'
     )
-    jornal_snapshot = db.Column(db.Numeric(14, 2), nullable=False)
-    horas_base_snapshot = db.Column(db.Numeric(8, 3), nullable=False)
-    costo_hora_snapshot = db.Column(db.Numeric(14, 4), nullable=False)
-    costo_mano_obra_snapshot = db.Column(db.Numeric(14, 2), nullable=False)
+    # Nulos cuando la persona todavía no tiene jornal cargado: las horas se
+    # registran igual y el registro queda pendiente de valorizar.
+    jornal_snapshot = db.Column(db.Numeric(14, 2), nullable=True)
+    horas_base_snapshot = db.Column(db.Numeric(8, 3), nullable=True)
+    costo_hora_snapshot = db.Column(db.Numeric(14, 4), nullable=True)
+    costo_mano_obra_snapshot = db.Column(db.Numeric(14, 2), nullable=True)
     creado_por_id = db.Column(
         db.Integer, db.ForeignKey('usuarios.id', ondelete='SET NULL'), nullable=True
     )
@@ -1492,6 +1535,7 @@ class RegistroTareoProduccion(db.Model):
     avance = db.relationship('AvanceElementoProceso', lazy='joined')
     personal = db.relationship('PersonalProduccion', lazy='joined')
     puesto_ejecutado = db.relationship('PuestoProduccion', lazy='joined')
+    proceso = db.relationship('ProcesoProduccion', lazy='joined')
 
     def to_dict(self, *, include_cost=False):
         progress = self.avance
@@ -1508,12 +1552,21 @@ class RegistroTareoProduccion(db.Model):
             ),
             'fecha_trabajo': self.fecha_trabajo.isoformat(),
             'horas_trabajadas': _decimal_string(self.horas_trabajadas, 3),
+            'tipo_hora': self.tipo_hora,
+            'factor_recargo': _decimal_string(self.factor_recargo, 2),
             'nota': self.nota,
             'origen': self.origen,
             'activo': self.activo,
+            'ot_id': self.ot_id,
             'componente_id': progress.componente_id if progress else None,
-            'proceso_id': progress.proceso_id if progress else None,
+            # El proceso propio manda; el del avance queda como respaldo para
+            # las filas que nacieron imputadas a un elemento concreto.
+            'proceso_id': self.proceso_id or (progress.proceso_id if progress else None),
+            'proceso_nombre': self.proceso.nombre if self.proceso else None,
             'componente_marca': component.marca if component else None,
+            #: Horas registradas que todavía no tienen costo porque a la
+            #: persona le falta el jornal: el reporte debe poder decirlo.
+            'pendiente_valorizar': self.costo_mano_obra_snapshot is None,
             'fecha_creacion': self.fecha_creacion.isoformat() if self.fecha_creacion else None,
             'fecha_actualizacion': (
                 self.fecha_actualizacion.isoformat() if self.fecha_actualizacion else None

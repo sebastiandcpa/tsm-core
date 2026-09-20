@@ -26,19 +26,22 @@ MATRIZ = {
     'administracion': {'dashboard', 'orders'},
     'administrador_sistema': {
         'dashboard', 'orders', 'production', 'production_order',
-        'planning', 'production_personnel', 'attendance', 'warehouse', 'reports',
-        'requirements', 'settings',
+        'planning', 'production_personnel', 'attendance', 'labor', 'warehouse',
+        'reports', 'requirements', 'settings',
     },
     'almacen': {'dashboard', 'orders', 'warehouse'},
     'calidad': {'dashboard', 'orders'},
     'comercial': {'dashboard', 'orders', 'reports'},
-    'gerencia': {'dashboard', 'orders'},
+    'gerencia': {'dashboard', 'orders', 'labor'},
     'logistica': {'dashboard', 'orders', 'requirements'},
     'planeamiento': {'dashboard', 'orders', 'planning'},
     'produccion_oficina': {
-        'dashboard', 'orders', 'production', 'production_order', 'requirements',
+        'dashboard', 'orders', 'production', 'production_order', 'labor',
+        'requirements',
     },
-    'produccion_planta': {'orders'},
+    # El coordinador de planta registra el tareo diario: es quien sabe qué hizo
+    # cada trabajador. El costo de esas horas sigue fuera de su alcance.
+    'produccion_planta': {'orders', 'labor'},
 }
 
 VISIBILIDAD = {key: permission for key, _label, permission, _group in MODULE_CATALOG}
@@ -53,7 +56,7 @@ def test_los_diez_modulos_estan_repartidos_en_tres_grupos():
     assert [group for group, _label in MODULE_GROUPS] == [
         'operaciones', 'recursos', 'gestion',
     ]
-    assert len(MODULE_CATALOG) == 11
+    assert len(MODULE_CATALOG) == 12
     grupos = {group for _k, _l, _p, group in MODULE_CATALOG}
     assert grupos == {'operaciones', 'recursos', 'gestion'}
 

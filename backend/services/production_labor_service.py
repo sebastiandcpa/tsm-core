@@ -8,13 +8,37 @@ from models.catalogo_ot import CatalogoOT
 from services.production_lifecycle import is_closed_state, lifecycle_state
 from models.produccion import (
     AvanceElementoProceso, ComponenteOT, PackingList, PersonalProduccion,
-    PuestoProduccion, RegistroTareoProduccion, utc_now,
+    ProcesoProduccion, PuestoProduccion, RegistroTareoProduccion, utc_now,
 )
 
 
 MONEY = Decimal('0.01')
 HOURS = Decimal('0.001')
 HOURLY = Decimal('0.0001')
+
+#: Tipos de hora que la planilla distingue. Ambas pagan igual; el domingo sí
+#: lleva recargo, y por eso el factor depende de la fecha, no del tipo.
+HOUR_TYPES = ('JORNAL', 'H.S.')
+SUNDAY_SURCHARGE = Decimal('1.50')
+NORMAL_SURCHARGE = Decimal('1.00')
+#: Tope duro por persona y día. No es la jornada esperada —la planta se queda
+#: hasta tarde— sino el límite a partir del cual la cifra sólo puede ser un
+#: error de digitación: ni siquiera de 7:00 a 21:00 se llega a 16 horas.
+MAX_HOURS_PER_DAY = Decimal('16')
+
+
+def surcharge_for(work_date):
+    """1.50 el domingo, 1.00 el resto. Multiplica el costo, nunca las horas."""
+    return SUNDAY_SURCHARGE if work_date.weekday() == 6 else NORMAL_SURCHARGE
+
+
+def hour_type_input(value, field='tipo_hora'):
+    if value is None:
+        return 'JORNAL'
+    normalized = str(value).strip().upper()
+    if normalized not in HOUR_TYPES:
+        raise ProductionLaborError(f'{field} debe ser JORNAL o H.S.')
+    return normalized
 
 
 class ProductionLaborError(ValueError):
@@ -69,6 +93,91 @@ class ProductionLaborService:
         return progress, component, packing, order
 
     @staticmethod
+    def _order(order_id, *, writable=False):
+        """OT destino del tareo diario, sin exigir elemento ni avance."""
+        order = db.session.get(CatalogoOT, order_id, with_for_update=writable)
+        if order is None or order.archivado:
+            raise ProductionLaborError('La OT no está disponible.')
+        if writable and is_closed_state(lifecycle_state(order.item)):
+            raise ProductionLaborError('La OT no admite registrar tareo en su estado actual.')
+        return order
+
+    @staticmethod
+    def _process(process_id):
+        process = db.session.get(ProcesoProduccion, process_id)
+        if process is None or not process.activo:
+            raise ProductionLaborError('El proceso no está disponible.')
+        return process
+
+    @classmethod
+    def _destination(cls, values, *, current=None):
+        """Resuelve el destino: avance concreto, u OT + proceso de planta.
+
+        Son dos caminos legítimos de la misma imputación. El de planta conoce
+        persona, OT, proceso, fecha y horas; el elemento no siempre se sabe y
+        no se inventa.
+        """
+        progress_id = values.get('avance_id', current.avance_id if current else None)
+        order_id = values.get('ot_id', current.ot_id if current else None)
+        process_id = values.get('proceso_id', current.proceso_id if current else None)
+        if progress_id is not None:
+            progress, _component, packing, order = cls._context(
+                integer_input(progress_id, 'avance_id'), writable=True,
+            )
+            return progress.id, packing.ot_id, progress.proceso_id
+        if order_id is None:
+            raise ProductionLaborError('Indica la OT o el avance al que imputar las horas.')
+        order = cls._order(integer_input(order_id, 'ot_id'), writable=True)
+        if process_id is None:
+            raise ProductionLaborError('proceso_id es obligatorio al imputar a una OT.')
+        process = cls._process(integer_input(process_id, 'proceso_id'))
+        return None, order.item, process.id
+
+    @classmethod
+    def _guard_duplicate(cls, *, personnel_id, work_date, order_id, process_id,
+                         hour_type, exclude_id=None):
+        """La misma persona, día, OT, proceso y tipo no se registra dos veces.
+
+        En el papel el duplicado pasa inadvertido y duplica el costo de la OT.
+        Corregir horas es editar la fila existente, no añadir otra.
+        """
+        query = RegistroTareoProduccion.query.filter_by(
+            activo=True,
+            personal_id=personnel_id,
+            fecha_trabajo=work_date,
+            ot_id=order_id,
+            proceso_id=process_id,
+            tipo_hora=hour_type,
+            # Sólo entre registros de planta: el tareo por elemento distingue
+            # dos filas del mismo día por su avance, y ahí no hay duplicado.
+            avance_id=None,
+        )
+        if exclude_id is not None:
+            query = query.filter(RegistroTareoProduccion.id != exclude_id)
+        if query.first() is not None:
+            raise ProductionLaborError(
+                'Esa persona ya tiene horas registradas en esa OT y proceso ese día. '
+                'Corrige el registro existente en lugar de agregar otro.'
+            )
+
+    @classmethod
+    def _guard_daily_total(cls, *, personnel_id, work_date, hours, exclude_id=None):
+        query = RegistroTareoProduccion.query.filter_by(
+            activo=True, personal_id=personnel_id, fecha_trabajo=work_date,
+        )
+        if exclude_id is not None:
+            query = query.filter(RegistroTareoProduccion.id != exclude_id)
+        total = sum(
+            (Decimal(record.horas_trabajadas) for record in query.all()), Decimal('0'),
+        ) + hours
+        if total > MAX_HOURS_PER_DAY:
+            raise ProductionLaborError(
+                f'El total del día para esa persona llegaría a {total} horas. '
+                f'Revisa las horas: el máximo admitido es {MAX_HOURS_PER_DAY}.'
+            )
+        return total
+
+    @staticmethod
     def _person(personnel_id, *, active_required=True):
         person = db.session.get(PersonalProduccion, personnel_id)
         if person is None:
@@ -89,29 +198,56 @@ class ProductionLaborService:
         return position
 
     @staticmethod
-    def _snapshots(person, worked_hours):
+    def _snapshots(person, worked_hours, surcharge=NORMAL_SURCHARGE):
+        """Fotos monetarias del registro, o nulas si la persona no tiene tarifa.
+
+        Sin jornal cargado las horas se registran igual y quedan pendientes de
+        valorizar: perder el hecho trabajado es peor que no poder costearlo
+        todavía, y el listado señala esas filas para completarlas.
+        """
+        if person.jornal_actual is None or person.horas_base_jornal is None:
+            return None, None, None, None
         jornal = decimal_input(person.jornal_actual, 'jornal actual', positive=True, scale=MONEY)
         base_hours = decimal_input(person.horas_base_jornal, 'horas base del jornal', positive=True)
-        hourly_cost = (jornal / base_hours).quantize(HOURLY, rounding=ROUND_HALF_UP)
+        hourly_cost = (jornal / base_hours * surcharge).quantize(HOURLY, rounding=ROUND_HALF_UP)
         labor_cost = (hourly_cost * worked_hours).quantize(MONEY, rounding=ROUND_HALF_UP)
         return jornal, base_hours, hourly_cost, labor_cost
 
     @classmethod
     def create(cls, values, *, actor_id):
-        progress_id = integer_input(values.get('avance_id'), 'avance_id')
         personnel_id = integer_input(values.get('personal_id'), 'personal_id')
-        position_id = integer_input(values.get('puesto_ejecutado_id'), 'puesto_ejecutado_id')
         work_date = work_date_input(values.get('fecha_trabajo'))
         worked_hours = decimal_input(values.get('horas_trabajadas'), 'horas_trabajadas', positive=True)
+        hour_type = hour_type_input(values.get('tipo_hora'))
         note = cls._note(values.get('nota'))
-        cls._context(progress_id, writable=True)
+        progress_id, order_id, process_id = cls._destination(values)
         person = cls._person(personnel_id)
-        cls._position(person, position_id)
-        jornal, base_hours, hourly_cost, labor_cost = cls._snapshots(person, worked_hours)
+        # El puesto ejecutado es normalmente el principal de la persona; sólo se
+        # envía cuando ese día hizo otro trabajo.
+        position_id = values.get('puesto_ejecutado_id') or person.puesto_principal_id
+        if position_id is None:
+            raise ProductionLaborError(
+                'La persona no tiene puesto principal: asígnaselo antes de registrar horas.'
+            )
+        cls._position(person, integer_input(position_id, 'puesto_ejecutado_id'))
+        if progress_id is None:
+            cls._guard_duplicate(
+                personnel_id=personnel_id, work_date=work_date, order_id=order_id,
+                process_id=process_id, hour_type=hour_type,
+            )
+        cls._guard_daily_total(
+            personnel_id=personnel_id, work_date=work_date, hours=worked_hours,
+        )
+        surcharge = surcharge_for(work_date)
+        jornal, base_hours, hourly_cost, labor_cost = cls._snapshots(
+            person, worked_hours, surcharge,
+        )
         record = RegistroTareoProduccion(
-            avance_id=progress_id, personal_id=personnel_id,
+            avance_id=progress_id, ot_id=order_id, proceso_id=process_id,
+            personal_id=personnel_id,
             puesto_ejecutado_id=position_id, fecha_trabajo=work_date,
-            horas_trabajadas=worked_hours, nota=note,
+            horas_trabajadas=worked_hours, tipo_hora=hour_type,
+            factor_recargo=surcharge, nota=note,
             origen='MANUAL_VALIDADO', jornal_snapshot=jornal,
             horas_base_snapshot=base_hours, costo_hora_snapshot=hourly_cost,
             costo_mano_obra_snapshot=labor_cost, creado_por_id=actor_id,
@@ -125,29 +261,54 @@ class ProductionLaborService:
         record = db.session.get(RegistroTareoProduccion, record_id)
         if record is None or not record.activo:
             raise ProductionLaborError('El registro de tareo no está disponible.')
-        new_progress_id = values.get('avance_id', record.avance_id)
         new_person_id = values.get('personal_id', record.personal_id)
         new_position_id = values.get('puesto_ejecutado_id', record.puesto_ejecutado_id)
-        cls._context(integer_input(new_progress_id, 'avance_id'), writable=True)
+        progress_id, order_id, process_id = cls._destination(values, current=record)
         person = cls._person(integer_input(new_person_id, 'personal_id'))
         cls._position(person, integer_input(new_position_id, 'puesto_ejecutado_id'))
         worked_hours = (
             decimal_input(values['horas_trabajadas'], 'horas_trabajadas', positive=True)
             if 'horas_trabajadas' in values else Decimal(record.horas_trabajadas)
         )
+        hour_type = (
+            hour_type_input(values['tipo_hora']) if 'tipo_hora' in values
+            else record.tipo_hora
+        )
+        work_date = (
+            work_date_input(values['fecha_trabajo']) if 'fecha_trabajo' in values
+            else record.fecha_trabajo
+        )
+        if progress_id is None:
+            cls._guard_duplicate(
+                personnel_id=new_person_id, work_date=work_date, order_id=order_id,
+                process_id=process_id, hour_type=hour_type, exclude_id=record.id,
+            )
+        cls._guard_daily_total(
+            personnel_id=new_person_id, work_date=work_date, hours=worked_hours,
+            exclude_id=record.id,
+        )
         personnel_changed = new_person_id != record.personal_id
-        record.avance_id = new_progress_id
+        record.avance_id = progress_id
+        record.ot_id = order_id
+        record.proceso_id = process_id
         record.personal_id = new_person_id
         record.puesto_ejecutado_id = new_position_id
         record.horas_trabajadas = worked_hours
-        if 'fecha_trabajo' in values:
-            record.fecha_trabajo = work_date_input(values['fecha_trabajo'])
+        record.tipo_hora = hour_type
+        # Corregir la fecha puede cambiar el recargo: un traslado al domingo
+        # vale 1.5 y de vuelta al lunes deja de valerlo.
+        date_changed = work_date != record.fecha_trabajo
+        record.fecha_trabajo = work_date
+        if date_changed:
+            record.factor_recargo = surcharge_for(work_date)
         if 'nota' in values:
             record.nota = cls._note(values['nota'])
         # Correcting the person is a material correction, so it snapshots that
         # person's current valid configuration. Ordinary later pay changes do not.
-        if personnel_changed:
-            jornal, base_hours, hourly_cost, labor_cost = cls._snapshots(person, worked_hours)
+        if personnel_changed or date_changed or record.costo_hora_snapshot is None:
+            jornal, base_hours, hourly_cost, labor_cost = cls._snapshots(
+                person, worked_hours, Decimal(record.factor_recargo),
+            )
             record.jornal_snapshot = jornal
             record.horas_base_snapshot = base_hours
             record.costo_hora_snapshot = hourly_cost
@@ -173,7 +334,10 @@ class ProductionLaborService:
         record = db.session.get(RegistroTareoProduccion, record_id)
         if record is None or not record.activo:
             raise ProductionLaborError('El registro de tareo no está disponible.')
-        cls._context(record.avance_id, writable=True)
+        if record.avance_id is not None:
+            cls._context(record.avance_id, writable=True)
+        elif record.ot_id is not None:
+            cls._order(record.ot_id, writable=True)
         record.activo = False
         record.anulado_por_id = actor_id
         record.modificado_por_id = actor_id
@@ -187,10 +351,9 @@ def labor_metrics(*, progress_id=None, order_id=None):
     if progress_id is not None:
         query = query.filter(RegistroTareoProduccion.avance_id == progress_id)
     if order_id is not None:
-        query = (query.join(AvanceElementoProceso, RegistroTareoProduccion.avance_id == AvanceElementoProceso.id)
-                 .join(ComponenteOT, AvanceElementoProceso.componente_id == ComponenteOT.id)
-                 .join(PackingList, ComponenteOT.pl_id == PackingList.id)
-                 .filter(PackingList.ot_id == order_id))
+        # La OT vive en la propia fila desde que el tareo puede imputarse sin
+        # elemento; las filas antiguas la recibieron en la migración.
+        query = query.filter(RegistroTareoProduccion.ot_id == order_id)
     records = query.all()
     dates = {record.fecha_trabajo for record in records}
     worker_dates = {(record.personal_id, record.fecha_trabajo) for record in records}
@@ -199,4 +362,32 @@ def labor_metrics(*, progress_id=None, order_id=None):
         'effective_days': len(dates),
         'worker_days': len(worker_dates),
         'man_hours': man_hours.quantize(HOURS, rounding=ROUND_HALF_UP),
+        #: Horas ya registradas que todavía no tienen costo por falta de jornal.
+        'unpriced_records': sum(
+            1 for record in records if record.costo_mano_obra_snapshot is None
+        ),
     }
+
+
+def daily_labor(work_date):
+    """Lo registrado un día, con el total por persona para confirmarlo en voz alta."""
+    records = (
+        RegistroTareoProduccion.query
+        .filter_by(activo=True, fecha_trabajo=work_date)
+        .order_by(RegistroTareoProduccion.id)
+        .all()
+    )
+    totals = {}
+    for record in records:
+        entry = totals.setdefault(record.personal_id, {
+            'personal_id': record.personal_id,
+            'nombre': record.personal.nombre if record.personal else None,
+            'horas': Decimal('0'),
+            'registros': 0,
+        })
+        entry['horas'] += Decimal(record.horas_trabajadas)
+        entry['registros'] += 1
+    return records, [
+        {**entry, 'horas': format(entry['horas'].quantize(HOURS), '.3f')}
+        for entry in sorted(totals.values(), key=lambda item: item['nombre'] or '')
+    ]
