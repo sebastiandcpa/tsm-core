@@ -9,6 +9,7 @@ import {
   JORNAL_HOURS_PER_DAY, LABOR_MANAGE_PERMISSION,
   type LaborDay, type LaborRoster,
 } from './api'
+import { suggestedProcessIds } from './processSuggestion'
 import './labor.css'
 
 /** Atajos de la jornada de planta; escribir el número sigue siendo posible. */
@@ -115,6 +116,20 @@ export function LaborPage() {
     [orders],
   )
   const pending = records.filter((record) => record.pendiente_valorizar).length
+
+  /* El puesto de la persona sugiere su proceso —un armador hace armado— y
+     esos procesos suben al principio de la lista. El resto sigue disponible:
+     es una ayuda para no buscar, no una restricción. */
+  const selectedPerson = useMemo(
+    () => people.find((person) => person.id === Number(personId)) || null,
+    [people, personId],
+  )
+  const suggestedIds = useMemo(
+    () => new Set(suggestedProcessIds(selectedPerson, processes)),
+    [selectedPerson, processes],
+  )
+  const suggestedProcesses = processes.filter((process) => suggestedIds.has(process.id))
+  const otherProcesses = processes.filter((process) => !suggestedIds.has(process.id))
 
   /** Jornal ya registrado hoy por la persona elegida: define el reparto. */
   const shiftUsed = useMemo(() => {
@@ -270,9 +285,20 @@ export function LaborPage() {
         <span>3 · Proceso</span>
         <select value={processId} onChange={(event) => setProcessId(event.target.value)}>
           <option value="">Elige el proceso</option>
-          {processes.map((process) => (
-            <option key={process.id} value={process.id}>{process.nombre}</option>
-          ))}
+          {suggestedProcesses.length > 0 && <optgroup label={`Por su puesto (${selectedPerson?.puesto_principal?.nombre || 'puesto'})`}>
+            {suggestedProcesses.map((process) => (
+              <option key={process.id} value={process.id}>{process.nombre}</option>
+            ))}
+          </optgroup>}
+          {suggestedProcesses.length > 0
+            ? <optgroup label="Otros procesos">
+              {otherProcesses.map((process) => (
+                <option key={process.id} value={process.id}>{process.nombre}</option>
+              ))}
+            </optgroup>
+            : processes.map((process) => (
+              <option key={process.id} value={process.id}>{process.nombre}</option>
+            ))}
         </select>
       </label>
 

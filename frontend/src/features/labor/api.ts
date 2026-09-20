@@ -12,6 +12,7 @@ export interface LaborPerson {
   codigo_trabajador: string | null
   linea: string | null
   puesto_principal: { id: number; nombre: string } | null
+  puestos_secundarios: { id: number; nombre: string }[]
 }
 
 export interface LaborProcess {

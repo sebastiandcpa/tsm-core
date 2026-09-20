@@ -561,6 +561,7 @@ def register_labor_routes(bp, api_error, permission_required):
             people = (
                 PersonalProduccion.query
                 .filter_by(activo=True)
+                .options(selectinload(PersonalProduccion.puestos_secundarios))
                 .order_by(PersonalProduccion.nombre, PersonalProduccion.id)
                 .all()
             )
@@ -618,6 +619,11 @@ def register_labor_routes(bp, api_error, permission_required):
                 'puesto_principal': (
                     person.puesto_principal.to_dict() if person.puesto_principal else None
                 ),
+                # El tareo sugiere procesos por el puesto, y alguien habilitado
+                # en dos oficios debe ver los dos.
+                'puestos_secundarios': [
+                    puesto.to_dict() for puesto in person.puestos_secundarios
+                ],
             } for person in people],
             'procesos': [{
                 'id': process.id, 'codigo': process.codigo, 'nombre': process.nombre,
