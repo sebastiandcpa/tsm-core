@@ -132,6 +132,25 @@ def main():
             print('  filas:', connection.execute(text(
                 'SELECT count(*) FROM registros_tareo_produccion'
             )).scalar())
+            # El dashboard lee la OT y el proceso de la propia fila y sólo cae
+            # al camino por elemento cuando faltan. Si esas columnas no
+            # existieran, el tablero respondería error a todo el mundo, así que
+            # la consulta se ejerce aquí antes de que la abra alguien.
+            try:
+                connection.execute(text(
+                    """SELECT coalesce(t.ot_id, pl.ot_id) AS ot_id,
+                              t.centro_costo, t.tipo_hora, t.factor_recargo,
+                              coalesce(t.proceso_id, a.proceso_id) AS proceso_id,
+                              sum(t.horas_trabajadas) AS horas
+                         FROM registros_tareo_produccion t
+                         LEFT JOIN avance_elemento_proceso a ON a.id = t.avance_id
+                         LEFT JOIN componentes_ot c ON c.id = a.componente_id
+                         LEFT JOIN packing_lists pl ON pl.id = c.pl_id
+                        GROUP BY 1, 2, 3, 4, 5"""
+                )).all()
+                print('  consulta del dashboard: correcta')
+            except Exception as exc:  # pragma: no cover - diagnóstico
+                print(f'  consulta del dashboard: FALLA -> {exc}')
         else:
             print('  la tabla todavía no existe')
 
