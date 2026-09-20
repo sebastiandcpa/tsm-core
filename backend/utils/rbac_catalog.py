@@ -126,9 +126,9 @@ _SEGUIMIENTO_CONSULTA = _SEGUIMIENTO_VER + ('messages.write',)
 ROLE_SEED = (
     # "Acceso a todo": los nueve módulos con las siete acciones en SÍ.
     #
-    # Queda fuera a propósito `production.labor_cost.view`: el costo de mano de
-    # obra es información reservada a Gerencia por una decisión anterior del
-    # proyecto y el Excel no define ningún módulo de costos.
+    # El costo de mano de obra entra aquí junto con el tareo: quien administra
+    # el sistema es quien registra las horas en planta y quien responde por lo
+    # que cuestan, y no podía ver el resultado de lo que él mismo carga.
     ('administrador_sistema', 'Administrador del sistema', (
         'dashboard.view',
         'ot.view', 'ot.create', 'ot.edit', 'ot.close', 'ot.archive', 'ot.note.edit',
@@ -140,7 +140,7 @@ ROLE_SEED = (
         'production.order.view', 'production.tracking.view', 'production.process.edit',
         'production.personnel.assign',
         'production.labor.view', 'production.labor.manage',
-        'production.labor.audit',
+        'production.labor_cost.view', 'production.labor.audit',
         'production.personnel.rate.manage',
         'planning.view', 'planning.edit', 'planning.schedule.edit',
         'warehouse.view', 'warehouse.movements.create',
@@ -185,11 +185,17 @@ ROLE_SEED = (
         'production.labor.view', 'production.labor.manage',
     )),
 
+    # Planeamiento y Comercial consultan el tareo y su costo: son quienes
+    # cotizan y programan, y sin saber cuántas horas costó una OT parecida
+    # estarían presupuestando a ciegas. Consultan y revisan diferencias; las
+    # horas las carga la planta.
     ('planeamiento', 'Planeamiento', _SEGUIMIENTO_CONSULTA + (
         'dashboard.view', 'ot.view',
         # Planeamiento no es un módulo de la matriz: sus permisos propios se
         # conservan tal como estaban.
         'planning.view', 'planning.edit', 'planning.schedule.edit',
+        'production.labor.view', 'production.labor_cost.view',
+        'production.labor.audit',
     )),
 
     # El módulo Almacén "todavía no está operativo" y sus acciones figuran como
@@ -222,6 +228,8 @@ ROLE_SEED = (
     ('comercial', 'Comercial', _SEGUIMIENTO_CONSULTA + (
         'dashboard.view', 'ot.view',
         'reports.view', 'reports.generate', 'reports.export',
+        'production.labor.view', 'production.labor_cost.view',
+        'production.labor.audit',
     )),
 
     ('gerencia', 'Gerencia', _SEGUIMIENTO_CONSULTA + (

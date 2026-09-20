@@ -302,10 +302,15 @@ class ProductionLaborService:
     def register_day_hours(cls, values, *, actor_id):
         """Registro de planta: horas de una persona en una OT y proceso.
 
-        El tipo no se pregunta. Las primeras 8 horas del día son jornal y el
-        resto, horas suplementarias; si la carga cruza ese límite se guardan
-        las dos filas que corresponden, que es lo que la planilla necesita
-        ver separado.
+        Normalmente el tipo no se pregunta: las primeras 8 horas del día son
+        jornal y el resto, horas suplementarias; si la carga cruza ese límite
+        se guardan las dos filas que corresponden, que es lo que la planilla
+        necesita ver separado.
+
+        Cuando llega ``tipo_hora``, manda lo que dice el usuario. Hace falta
+        porque el turno se registra a las cuatro de la tarde y las horas extra
+        aparecen después: al volver a completarlas, el reparto automático las
+        contaría como jornada y no como extra.
         """
         personnel_id = integer_input(values.get('personal_id'), 'personal_id')
         work_date = work_date_input(values.get('fecha_trabajo'))
@@ -316,8 +321,13 @@ class ProductionLaborService:
             personnel_id=personnel_id, work_date=work_date, hours=worked_hours,
         )
         _progress_id, order_id, process_id, cost_center = cls._destination(values)
+        requested = values.get('tipo_hora')
+        split = (
+            [(hour_type_input(requested), worked_hours)] if requested
+            else split_day_hours(personnel_id, work_date, worked_hours)
+        )
         records = []
-        for hour_type, hours in split_day_hours(personnel_id, work_date, worked_hours):
+        for hour_type, hours in split:
             existing = RegistroTareoProduccion.query.filter_by(
                 activo=True, personal_id=personnel_id, fecha_trabajo=work_date,
                 ot_id=order_id, proceso_id=process_id, tipo_hora=hour_type,
@@ -453,6 +463,136 @@ def labor_metrics(*, progress_id=None, order_id=None):
         'unpriced_records': sum(
             1 for record in records if record.costo_mano_obra_snapshot is None
         ),
+    }
+
+
+def _hours_text(value):
+    return format(Decimal(value or 0).quantize(HOURS, rounding=ROUND_HALF_UP), 'f')
+
+
+def _money_text(value):
+    if value is None:
+        return None
+    return format(Decimal(value).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP), 'f')
+
+
+def order_labor_breakdown(order_id, *, include_cost):
+    """Qué se gastó en una OT, abierto por proceso y por persona.
+
+    El tareo es la única fuente de horas pagadas, así que esta es la lectura
+    real del esfuerzo puesto en la orden. Las horas van separadas en jornal y
+    suplementarias porque se pagan distinto y porque ver sólo el total esconde
+    justamente lo que encarece una OT.
+
+    ``include_cost`` decide si la respuesta lleva dinero. No es un detalle de
+    presentación: quien registra en planta no puede ver jornales, y la forma de
+    garantizarlo es que el costo no salga del servidor.
+    """
+    records = (
+        RegistroTareoProduccion.query
+        .filter_by(activo=True, ot_id=order_id)
+        .all()
+    )
+    processes = {
+        process.id: process.nombre
+        for process in ProcesoProduccion.query.all()
+    }
+    people = {
+        person.id: person
+        for person in PersonalProduccion.query.all()
+    }
+
+    by_process, by_person = {}, {}
+    unpriced_hours, unpriced_records = Decimal('0'), 0
+    for record in records:
+        hours = Decimal(record.horas_trabajadas)
+        cost = record.costo_mano_obra_snapshot
+        if cost is None:
+            unpriced_hours += hours
+            unpriced_records += 1
+
+        process = by_process.setdefault(record.proceso_id, {
+            'jornal': Decimal('0'), 'extra': Decimal('0'),
+            'costo': Decimal('0'), 'personas': set(), 'fechas': set(),
+        })
+        person = by_person.setdefault(record.personal_id, {
+            'jornal': Decimal('0'), 'extra': Decimal('0'),
+            'costo': Decimal('0'), 'fechas': set(), 'procesos': set(),
+        })
+        for bucket in (process, person):
+            bucket['extra' if record.tipo_hora == 'H.S.' else 'jornal'] += hours
+            bucket['costo'] += Decimal(cost or 0)
+            bucket['fechas'].add(record.fecha_trabajo)
+        process['personas'].add(record.personal_id)
+        person['procesos'].add(record.proceso_id)
+
+    def _row(bucket):
+        total = bucket['jornal'] + bucket['extra']
+        row = {
+            'horas_jornal': _hours_text(bucket['jornal']),
+            'horas_extra': _hours_text(bucket['extra']),
+            'horas_total': _hours_text(total),
+            'dias': len(bucket['fechas']),
+        }
+        if include_cost:
+            row['costo'] = _money_text(bucket['costo'])
+        return row
+
+    process_rows = sorted(
+        (
+            {
+                'proceso_id': process_id,
+                'proceso': processes.get(process_id) or 'Sin proceso',
+                'personas': len(bucket['personas']),
+                **_row(bucket),
+            }
+            for process_id, bucket in by_process.items()
+        ),
+        key=lambda row: Decimal(row['horas_total']), reverse=True,
+    )
+    person_rows = sorted(
+        (
+            {
+                'personal_id': person_id,
+                'nombre': (
+                    people[person_id].nombre if person_id in people
+                    else 'Persona retirada'
+                ),
+                'puesto': (
+                    people[person_id].puesto_principal.nombre
+                    if person_id in people and people[person_id].puesto_principal
+                    else None
+                ),
+                'procesos': len(bucket['procesos']),
+                **_row(bucket),
+            }
+            for person_id, bucket in by_person.items()
+        ),
+        key=lambda row: Decimal(row['horas_total']), reverse=True,
+    )
+
+    totals = {
+        'jornal': sum((bucket['jornal'] for bucket in by_process.values()), Decimal('0')),
+        'extra': sum((bucket['extra'] for bucket in by_process.values()), Decimal('0')),
+        'costo': sum((bucket['costo'] for bucket in by_process.values()), Decimal('0')),
+        'fechas': {record.fecha_trabajo for record in records},
+    }
+    return {
+        'procesos': process_rows,
+        'personas': person_rows,
+        'totales': {
+            **_row(totals),
+            'personas': len(by_person),
+            'procesos': len(by_process),
+        },
+        'incluye_costo': include_cost,
+        # Horas ya trabajadas que todavía no valen nada porque a esa persona le
+        # falta el jornal. Se dicen aparte para que el total no aparente ser un
+        # costo completo cuando no lo es.
+        'sin_valorizar': {
+            'horas': _hours_text(unpriced_hours),
+            'registros': unpriced_records,
+        },
     }
 
 

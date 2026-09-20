@@ -30,6 +30,7 @@ import { DrivePicker, groupByDay } from './components/DrivePicker'
 import { DocumentPreviewModal } from './components/DocumentPreviewModal'
 import { OrderOriginSection } from './components/OrderOriginSection'
 import { OrderLaborCard } from './components/OrderLaborCard'
+import { OrderLaborTab } from '../labor/OrderLaborTab'
 import { OrderSummaryPanel } from './components/OrderSummaryPanel'
 import { formatBusinessDateTime } from '../../shared/businessTime'
 import { MediaWave } from '../../shared/ui/MediaWave'
@@ -44,7 +45,7 @@ import type {
   WorkspaceEvent,
 } from './types'
 
-type Tab = 'summary' | 'production' | 'lots' | 'personnel' | 'photos' | 'plans' | 'other' | 'messages' | 'history' | 'incidents'
+type Tab = 'summary' | 'production' | 'lots' | 'personnel' | 'labor' | 'photos' | 'plans' | 'other' | 'messages' | 'history' | 'incidents'
 type DocumentCategory = 'planos' | 'otros'
 
 const TABS: { id: Tab; label: string }[] = [
@@ -52,6 +53,9 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'production', label: 'Avance de producción' },
   { id: 'photos', label: 'Fotografías' },
   { id: 'personnel', label: 'Personal asignado' },
+  // Quién está asignado y cuántas horas costó son preguntas distintas: la
+  // asignación es responsabilidad, el tareo es esfuerzo pagado.
+  { id: 'labor', label: 'Horas hombre' },
   { id: 'plans', label: 'Planos' },
   { id: 'other', label: 'Otros documentos' },
   { id: 'incidents', label: 'Incidencias' },
@@ -69,6 +73,7 @@ const SECTION_ALIASES: Record<Tab, string[]> = {
   production: ['lots', 'avance_por_lote'],
   lots: ['lots', 'avance_por_lote'],
   personnel: ['personnel', 'personal'],
+  labor: ['labor', 'tareo', 'horas'],
   photos: ['photos', 'fotografias'],
   plans: ['planos', 'plans'],
   other: ['otros', 'other_documents'],
@@ -232,6 +237,9 @@ function OrderWorkspaceView({ orderId }: { orderId: number }) {
   const canManageTracking = useCan('production.edit')
   const canViewMessages = useCan('messages.view')
   const canViewLabor = useCan('production.labor.view')
+  // La pestaña de horas no se muestra deshabilitada a quien no puede verla:
+  // simplemente no existe para él, igual que el resto de su contenido.
+  const visibleTabs = TABS.filter((entry) => entry.id !== 'labor' || canViewLabor)
   const canWriteMessages = useCan('messages.write')
   const [data, setData] = useState<OrderWorkspace | null>(null)
   const [tab, setTab] = useState<Tab>('summary')
@@ -803,6 +811,13 @@ function OrderWorkspaceView({ orderId }: { orderId: number }) {
       </div>
     }
     if (tab === 'production' || tab === 'lots') return renderProduction()
+    // El permiso se vuelve a consultar aquí: la pestaña puede alcanzarse por
+    // un enlace directo sin haber pasado por la lista que la esconde.
+    if (tab === 'labor' && canViewLabor) {
+      return <section className="surface workspace-tracking-surface">
+        <div className="object-workspace"><OrderLaborTab orderId={order.id} /></div>
+      </section>
+    }
     const body = tab === 'personnel' ? renderPersonnel()
       : tab === 'photos' ? renderPhotos()
         : tab === 'plans' ? renderDocuments('planos')
@@ -846,7 +861,7 @@ function OrderWorkspaceView({ orderId }: { orderId: number }) {
       </div>
     </header>
 
-    <div className="ot-detail__tabs" role="tablist" aria-label="Contenido de la OT" onKeyDown={tablistKeys}>{TABS.map((entry) => <button id={`order-tab-${entry.id}`} type="button" role="tab" tabIndex={tabStop(tab === entry.id)} aria-controls="order-workspace-panel" aria-selected={tab === entry.id} onClick={() => selectTab(entry.id)} className={`ot-detail__tab ${tab === entry.id ? 'is-active' : ''}`} key={entry.id}>{entry.label}</button>)}</div>
+    <div className="ot-detail__tabs" role="tablist" aria-label="Contenido de la OT" onKeyDown={tablistKeys}>{visibleTabs.map((entry) => <button id={`order-tab-${entry.id}`} type="button" role="tab" tabIndex={tabStop(tab === entry.id)} aria-controls="order-workspace-panel" aria-selected={tab === entry.id} onClick={() => selectTab(entry.id)} className={`ot-detail__tab ${tab === entry.id ? 'is-active' : ''}`} key={entry.id}>{entry.label}</button>)}</div>
 
     <section className="ot-detail__kpis" aria-label="Indicadores de OT">
       <div className="ot-kpi"><div><span className="ot-kpi__label">Avance general</span><strong>{tracking.overall_progress.toFixed(1)}%</strong><ProgressBar value={tracking.overall_progress} label="Avance general" showLabel={false} /></div></div>

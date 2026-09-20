@@ -1213,3 +1213,22 @@ describe('OT communication, audit and incidents', () => {
     expect(await screen.findByText('Sin incidencias')).toBeTruthy()
   })
 })
+
+describe('pestaña de horas hombre', () => {
+  const conTareo: CurrentUser = {
+    id: 6, display_name: 'Planeamiento', roles: ['planeamiento'],
+    permissions: ['ot.view', 'production.labor.view', 'production.labor_cost.view'],
+  }
+
+  it('aparece para quien puede consultar el tareo', async () => {
+    renderWorkspace(conTareo)
+    expect(await screen.findByRole('tab', { name: 'Horas hombre' })).toBeTruthy()
+  })
+
+  it('no existe para quien no puede verlo', async () => {
+    // No se muestra deshabilitada: para ese rol la pestaña no está.
+    renderWorkspace(office)
+    await screen.findByRole('tab', { name: 'Resumen' })
+    expect(screen.queryByRole('tab', { name: 'Horas hombre' })).toBeNull()
+  })
+})

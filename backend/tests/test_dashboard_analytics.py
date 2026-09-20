@@ -666,11 +666,10 @@ def test_warehouse_alone_has_no_dashboard(app, client, ids, login, production):
 
 
 @pytest.mark.parametrize('roles', [
-    ('administrador_sistema',),
     ('produccion_oficina',),
-    ('comercial',),
     ('administracion',),
-    ('administrador_sistema', 'produccion_oficina'),
+    ('logistica',),
+    ('calidad',),
 ])
 def test_confidential_labor_cost_is_withheld_without_the_capability(
     app, client, ids, login, roles, production
@@ -685,10 +684,19 @@ def test_confidential_labor_cost_is_withheld_without_the_capability(
         assert not any('cost' in key for key in order)
 
 
+@pytest.mark.parametrize('roles', [
+    ('gerencia',),
+    # El administrador registra las horas y responde por lo que cuestan;
+    # Comercial y Planeamiento cotizan contra ellas. Los tres ven el costo.
+    ('administrador_sistema',),
+    ('comercial',),
+    ('planeamiento',),
+    ('administrador_sistema', 'produccion_oficina'),
+])
 def test_gerencia_receives_the_confidential_labor_cost(
-    app, client, ids, login, production
+    app, client, ids, login, production, roles
 ):
-    _assign(app, ids, 'gerencia')
+    _assign(app, ids, *roles)
     session = login('admin')
     data = _dashboard(session, **{'from': '2026-08-24', 'to': '2026-09-06'})
     confidential = data['confidential']

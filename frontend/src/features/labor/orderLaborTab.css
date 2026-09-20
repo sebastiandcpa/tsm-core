@@ -1,0 +1,159 @@
+/* ===== HORAS HOMBRE DE UNA OT =====
+   Es una pantalla de lectura, no de captura: se abre para responder "cuánto
+   esfuerzo costó esta orden". Por eso manda la tabla y no la tarjeta, y por
+   eso las cifras van alineadas a la derecha y tabulares: una columna de horas
+   sólo se compara de un vistazo si los dígitos caen unos sobre otros. */
+
+.labor-tab {
+  display: grid;
+  gap: 24px;
+}
+
+/* ===== CIFRAS DE CABECERA ===== */
+.labor-tab__kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+}
+
+.labor-tab__kpi {
+  display: grid;
+  gap: 4px;
+  padding: 14px 16px;
+  border: 1px solid var(--tsm-border);
+  border-radius: var(--tsm-radius-control);
+  background: var(--tsm-bg-surface-subtle);
+}
+
+.labor-tab__kpi span {
+  color: var(--tsm-fg-subtle);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.labor-tab__kpi strong {
+  color: var(--tsm-fg-default);
+  font-size: 26px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.labor-tab__kpi small {
+  color: var(--tsm-fg-subtle);
+  font-size: 13px;
+}
+
+/* ===== AVISOS ===== */
+.labor-tab__notice {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--tsm-border);
+  border-radius: var(--tsm-radius-control);
+  background: var(--tsm-bg-surface-subtle);
+  color: var(--tsm-fg-subtle);
+  font-size: 14px;
+}
+
+.labor-tab__notice--warn {
+  border-color: var(--tsm-warning-border);
+  background: var(--tsm-warning-bg);
+  color: var(--tsm-fg-default);
+}
+
+.labor-tab__notice--error {
+  border-color: var(--tsm-danger-border);
+  background: var(--tsm-danger-bg);
+  color: var(--tsm-danger-fg);
+}
+
+/* ===== TABLAS ===== */
+.labor-tab__table-wrap {
+  display: grid;
+  gap: 10px;
+  /* La tabla se desborda en pantallas angostas en vez de romper la página. */
+  overflow-x: auto;
+}
+
+.labor-tab__table-wrap h3 {
+  margin: 0;
+  color: var(--tsm-fg-default);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.labor-tab__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.labor-tab__table th,
+.labor-tab__table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--tsm-border);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.labor-tab__table thead th {
+  color: var(--tsm-fg-subtle);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.labor-tab__table tbody th {
+  color: var(--tsm-fg-default);
+  font-weight: 600;
+}
+
+.labor-tab__table tbody tr:hover {
+  background: var(--tsm-bg-hover);
+}
+
+.labor-tab__table tfoot th,
+.labor-tab__table tfoot td {
+  border-top: 2px solid var(--tsm-border-strong);
+  border-bottom: none;
+  color: var(--tsm-fg-default);
+  font-weight: 700;
+}
+
+/* Va calificado por la tabla porque `.labor-tab__table td` gana por
+   especificidad y dejaría las cifras a la izquierda, que es justo lo que
+   impide compararlas de un vistazo. */
+.labor-tab__table .labor-tab__number {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.labor-tab__table .labor-tab__number--strong {
+  font-weight: 700;
+}
+
+/* ===== VACÍO ===== */
+.labor-tab__empty {
+  display: grid;
+  gap: 6px;
+  padding: 32px 24px;
+  border: 1px dashed var(--tsm-border-strong);
+  border-radius: var(--tsm-radius-control);
+  text-align: center;
+}
+
+.labor-tab__empty h3 {
+  margin: 0;
+  color: var(--tsm-fg-default);
+  font-size: 17px;
+}
+
+.labor-tab__empty p {
+  max-width: 52ch;
+  margin: 0 auto;
+  color: var(--tsm-fg-subtle);
+  font-size: 14px;
+}

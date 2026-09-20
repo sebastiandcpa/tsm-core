@@ -7,7 +7,7 @@ import { EmptyState, ErrorState, LoadingState } from '../../shared/ui/PageState'
 import {
   createLaborRecord, getLaborDay, getLaborDifferences, getLaborRoster, removeLaborRecord,
   JORNAL_HOURS_PER_DAY, LABOR_AUDIT_PERMISSION, LABOR_MANAGE_PERMISSION,
-  type LaborDay, type LaborDifferences, type LaborRoster,
+  type HourType, type LaborDay, type LaborDifferences, type LaborRoster,
 } from './api'
 import { suggestedProcessIds } from './processSuggestion'
 import './labor.css'
@@ -74,6 +74,11 @@ export function LaborPage() {
   const [orderId, setOrderId] = useState('')
   const [processId, setProcessId] = useState('')
   const [hours, setHours] = useState('')
+  /* Vacío deja que el servidor reparta la jornada, que es lo normal al cierre
+     del turno. Se elige a mano cuando se vuelve más tarde a completar las
+     horas extra: para entonces la persona aún no llegó a ocho y el reparto
+     automático las guardaría como jornada. */
+  const [hourType, setHourType] = useState<'' | HourType>('')
   const [saving, setSaving] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
   const [confirmation, setConfirmation] = useState<string | null>(null)
@@ -171,10 +176,10 @@ export function LaborPage() {
      Se muestra antes de guardar para que nadie tenga que marcarlo a mano. */
   const split = useMemo(() => {
     const typed = Number(hours)
-    if (!personId || !Number.isFinite(typed) || typed <= 0) return null
+    if (hourType || !personId || !Number.isFinite(typed) || typed <= 0) return null
     const regular = Math.max(0, Math.min(typed, JORNAL_HOURS_PER_DAY - shiftUsed))
     return { regular, overtime: typed - regular }
-  }, [hours, personId, shiftUsed])
+  }, [hourType, hours, personId, shiftUsed])
 
   /** Lo registrado hoy por cada persona, para leerlo junto a su nombre. */
   const recordsByPerson = useMemo(() => {
@@ -209,13 +214,16 @@ export function LaborPage() {
           : { ot_id: Number(orderId), proceso_id: Number(processId) }),
         fecha_trabajo: date,
         horas_trabajadas: hours,
+        ...(hourType ? { tipo_hora: hourType } : {}),
       })
       await loadDay(date)
       await loadDifferences(date)
       const person = people.find((item) => item.id === Number(personId))
-      const detail = split && split.overtime > 0
-        ? ` (${hoursLabel(String(split.regular))} de jornal y ${hoursLabel(String(split.overtime))} extra)`
-        : ''
+      const detail = hourType === 'H.S.' ? ' como horas extra'
+        : hourType === 'JORNAL' ? ' como jornal'
+          : split && split.overtime > 0
+            ? ` (${hoursLabel(String(split.regular))} de jornal y ${hoursLabel(String(split.overtime))} extra)`
+            : ''
       setConfirmation(
         costCentre
           ? `Se guardaron ${hoursLabel(hours)} de ${person?.nombre || 'la persona'} en ${centreNames.get(costCentre) || costCentre}${detail}.`
@@ -370,7 +378,27 @@ export function LaborPage() {
             onClick={() => setHours((value) => String(Math.min(MAX_HOURS, (Number(value) || 0) + 1)))}
           >+</button>
         </div>
-        {/* El tipo de hora no se pregunta: se calcula y se anuncia. */}
+        {/* Normalmente el tipo se calcula y se anuncia. El botón de horas
+            extra existe para la segunda vuelta del día, cuando las extra se
+            completan y el reparto automático las tomaría por jornada. */}
+        <div className="labor-type" role="group" aria-label="Tipo de hora">
+          <button
+            type="button"
+            className={`labor-chip labor-chip--wide ${hourType === '' ? 'is-active' : ''}`}
+            aria-pressed={hourType === ''}
+            onClick={() => setHourType('')}
+          >Jornada normal</button>
+          <button
+            type="button"
+            className={`labor-chip labor-chip--wide ${hourType === 'H.S.' ? 'is-active' : ''}`}
+            aria-pressed={hourType === 'H.S.'}
+            onClick={() => setHourType('H.S.')}
+          >Horas extra (H.S.)</button>
+        </div>
+        {hourType === 'H.S.' && <p className="labor-split" aria-live="polite">
+          Se guardarán <strong>{hours ? hoursLabel(hours) : 'las horas'}</strong> como
+          horas extra, sin tocar su jornada.
+        </p>}
         {split && <p className="labor-split" aria-live="polite">
           {split.overtime > 0
             ? <>Se guardarán <strong>{hoursLabel(String(split.regular))}</strong> de jornal y <strong>{hoursLabel(String(split.overtime))}</strong> como horas extra.</>

@@ -6,6 +6,7 @@ import unicodedata
 
 from flask import jsonify, request
 from flask_login import current_user
+from sqlalchemy import case
 from sqlalchemy.exc import OperationalError, ProgrammingError
 from sqlalchemy.orm import selectinload
 
@@ -27,7 +28,8 @@ from services.personnel_directory import (
 from services.labor_reconciliation import daily_differences
 from services.production_labor_service import (
     COST_CENTERS, MONEY, ProductionLaborError, ProductionLaborService, daily_labor,
-    decimal_input, integer_input, labor_metrics, work_date_input,
+    decimal_input, integer_input, labor_metrics, order_labor_breakdown,
+    work_date_input,
 )
 
 
@@ -514,7 +516,10 @@ def register_labor_routes(bp, api_error, permission_required):
         """Carga del cierre de turno: una sola cifra de horas por OT y proceso.
 
         El servidor la reparte entre jornal y horas extra según la jornada de
-        8 horas, de modo que quien registra no tiene que decidirlo.
+        8 horas, de modo que quien registra no tiene que decidirlo. Si el
+        pedido trae ``tipo_hora``, manda esa elección: las horas extra suelen
+        completarse más tarde, cuando el reparto automático ya las contaría
+        como jornada.
         """
         try:
             records = ProductionLaborService.register_day_hours(
@@ -560,11 +565,20 @@ def register_labor_routes(bp, api_error, permission_required):
         que siguen detrás de ``production.labor_cost.view``.
         """
         try:
+            # Telecom primero y Grating al final: la línea que trabaja el MES
+            # es la que el coordinador busca casi siempre, y hacerlo bajar por
+            # una lista alfabética de más de cincuenta nombres para llegar a
+            # ella es trabajo que la pantalla puede ahorrarle.
+            by_line = case(
+                (PersonalProduccion.linea == 'TELECOM', 0),
+                (PersonalProduccion.linea == 'GRATING', 2),
+                else_=1,
+            )
             people = (
                 PersonalProduccion.query
                 .filter_by(activo=True)
                 .options(selectinload(PersonalProduccion.puestos_secundarios))
-                .order_by(PersonalProduccion.nombre, PersonalProduccion.id)
+                .order_by(by_line, PersonalProduccion.nombre, PersonalProduccion.id)
                 .all()
             )
             processes = (
@@ -698,6 +712,33 @@ def register_labor_routes(bp, api_error, permission_required):
                 return api_error('SCHEMA_REQUIRED', _schema_required_message(), 409)
             raise
         return jsonify({'data': {**metrics, 'man_hours': f"{metrics['man_hours']:.3f}"}})
+
+    @bp.get('/production/labor/orders/<int:order_id>/breakdown')
+    @permission_required('production.labor.view')
+    def labor_order_breakdown(order_id):
+        """El esfuerzo puesto en una OT, abierto por proceso y por persona.
+
+        El dinero sólo viaja si quien pregunta puede verlo: en planta se
+        registran horas y no se conocen jornales, y esa frontera se sostiene
+        no enviando el costo, no ocultándolo en la pantalla.
+        """
+        try:
+            breakdown = order_labor_breakdown(
+                order_id, include_cost=current_user.has_permission(COST_VIEW),
+            )
+        except Exception as exc:
+            db.session.rollback()
+            if _is_missing_schema(exc):
+                return api_error('SCHEMA_REQUIRED', _schema_required_message(), 409)
+            raise
+        plan = OTPlanificacion.query.filter_by(ot_id=order_id).first()
+        planned = plan.horas_hombre_previstas if plan else None
+        return jsonify({'data': {
+            **breakdown,
+            'horas_hombre_previstas': (
+                f'{planned:.2f}' if planned is not None else None
+            ),
+        }})
 
     def _plan_payload(plan):
         """Las claves con apellido, y las antiguas mientras alguien las lea.

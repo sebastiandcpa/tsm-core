@@ -89,7 +89,10 @@ def test_auth_me_returns_the_union_of_both_roles(app, client, ids, login):
     assert 'warehouse.view' not in permissions
     assert 'users.manage' not in permissions
     assert 'production.order.view' not in permissions
-    assert 'production.labor_cost.view' not in permissions
+    # Comercial cotiza, así que sí trae el costo de mano de obra; Logística no
+    # aporta nada de tareo y la unión no se lo inventa por su cuenta.
+    assert 'production.labor_cost.view' in permissions
+    assert 'production.labor.manage' not in permissions
 
 
 def test_admin_reaches_every_module_of_the_matrix(app, client, ids, login):
@@ -171,8 +174,9 @@ def test_union_reaches_personnel_and_tareo_at_once(app, client, ids, login):
     assert session.get('/api/v1/production/labor/personnel').status_code == 200
     assert session.get('/api/v1/production/labor/positions').status_code == 200
     assert session.get('/api/v1/production/labor').status_code == 200
-    # Confidential cost analytics remain out of the union: neither role has it.
-    assert 'production.labor_cost.view' not in set(_me(session)['permissions'])
+    # El costo lo aporta el administrador, que es quien registra las horas y
+    # responde por lo que cuestan. Producción Oficina no aporta nada de tareo.
+    assert 'production.labor_cost.view' in set(_me(session)['permissions'])
 
 
 def test_auth_me_advertises_grants_outside_the_canonical_catalog(app, client, ids, login):

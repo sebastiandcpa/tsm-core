@@ -83,6 +83,12 @@ export interface NewLaborRecord {
   proceso_id?: number
   fecha_trabajo: string
   horas_trabajadas: string
+  /**
+   * Ausente deja que el servidor reparta la jornada. Presente manda: las horas
+   * extra se completan más tarde, cuando el reparto automático todavía las
+   * contaría como jornada.
+   */
+  tipo_hora?: HourType
   nota?: string
 }
 
@@ -127,6 +133,48 @@ export interface LaborDifferences {
 export function getLaborDifferences(date: string, signal?: AbortSignal): Promise<LaborDifferences> {
   return getJson<{ data: LaborDifferences }>(
     `/api/v1/production/labor/differences?fecha=${encodeURIComponent(date)}`, signal,
+  ).then((response) => response.data)
+}
+
+/**
+ * Una fila del desglose de una OT. El costo sólo llega cuando quien pregunta
+ * puede verlo: en planta se registran horas y no se conocen jornales.
+ */
+export interface LaborBreakdownRow {
+  horas_jornal: string
+  horas_extra: string
+  horas_total: string
+  dias: number
+  costo?: string | null
+}
+
+export interface LaborProcessRow extends LaborBreakdownRow {
+  proceso_id: number | null
+  proceso: string
+  personas: number
+}
+
+export interface LaborPersonRow extends LaborBreakdownRow {
+  personal_id: number
+  nombre: string
+  puesto: string | null
+  procesos: number
+}
+
+export interface LaborOrderBreakdown {
+  procesos: LaborProcessRow[]
+  personas: LaborPersonRow[]
+  totales: LaborBreakdownRow & { personas: number; procesos: number }
+  incluye_costo: boolean
+  sin_valorizar: { horas: string; registros: number }
+  horas_hombre_previstas: string | null
+}
+
+export function getOrderLaborBreakdown(
+  orderId: number, signal?: AbortSignal,
+): Promise<LaborOrderBreakdown> {
+  return getJson<{ data: LaborOrderBreakdown }>(
+    `/api/v1/production/labor/orders/${orderId}/breakdown`, signal,
   ).then((response) => response.data)
 }
 

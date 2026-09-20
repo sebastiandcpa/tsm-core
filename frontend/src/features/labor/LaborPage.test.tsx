@@ -266,3 +266,59 @@ describe('Tareo diario', () => {
     expect(screen.queryByRole('button', { name: 'Quitar' })).toBeNull()
   })
 })
+
+describe('horas extra fuera de la jornada', () => {
+  it('manda el tipo elegido en vez de dejar que el servidor reparta', async () => {
+    const actor = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    const { created } = mockApi()
+    renderPage()
+
+    await screen.findByRole('heading', { name: 'Agregar horas' })
+    await actor.selectOptions(screen.getByLabelText(/Trabajador/), '11')
+    await actor.selectOptions(screen.getByLabelText(/Orden de trabajo/), '101')
+    await actor.selectOptions(screen.getByLabelText(/Proceso/), '3')
+    await actor.click(screen.getByRole('button', { name: 'Horas extra (H.S.)' }))
+    await actor.click(screen.getByRole('button', { name: '2 h' }))
+    await actor.click(screen.getByRole('button', { name: 'Guardar horas' }))
+
+    await waitFor(() => expect(created).toHaveLength(1))
+    // Sin esto el reparto automático las contaría como jornada, porque la
+    // persona todavía no llegó a sus ocho horas.
+    expect(created[0]).toMatchObject({ tipo_hora: 'H.S.', horas_trabajadas: '2' })
+  })
+
+  it('por defecto el tipo lo sigue decidiendo el servidor', async () => {
+    const actor = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    const { created } = mockApi()
+    renderPage()
+
+    await screen.findByRole('heading', { name: 'Agregar horas' })
+    expect(
+      screen.getByRole('button', { name: 'Jornada normal' })
+        .getAttribute('aria-pressed'),
+    ).toBe('true')
+    await actor.selectOptions(screen.getByLabelText(/Trabajador/), '11')
+    await actor.selectOptions(screen.getByLabelText(/Orden de trabajo/), '101')
+    await actor.selectOptions(screen.getByLabelText(/Proceso/), '3')
+    await actor.click(screen.getByRole('button', { name: '4 h' }))
+    await actor.click(screen.getByRole('button', { name: 'Guardar horas' }))
+
+    await waitFor(() => expect(created).toHaveLength(1))
+    expect(created[0]).not.toHaveProperty('tipo_hora')
+  })
+
+  it('anuncia que las horas irán como extra antes de guardarlas', async () => {
+    const actor = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    mockApi()
+    renderPage()
+
+    await screen.findByRole('heading', { name: 'Agregar horas' })
+    await actor.selectOptions(screen.getByLabelText(/Trabajador/), '11')
+    await actor.click(screen.getByRole('button', { name: 'Horas extra (H.S.)' }))
+    await actor.click(screen.getByRole('button', { name: '2 h' }))
+
+    expect(screen.getByText(/como\s+horas extra, sin tocar su jornada/)).toBeTruthy()
+    // Y deja de ofrecer el reparto, que ya no aplica.
+    expect(screen.queryByText(/de jornal\./)).toBeNull()
+  })
+})

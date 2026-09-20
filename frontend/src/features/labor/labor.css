@@ -293,3 +293,20 @@
   .labor-entry__hours { grid-column: 1; }
   .labor-entry__remove { grid-column: 2; justify-self: end; }
 }
+
+/* ===== TIPO DE HORA =====
+   Dos opciones, no un menú: al cierre del turno se guarda la jornada normal y
+   más tarde se vuelve sólo para completar las extra. Cuál está elegida se lee
+   sin abrir nada, que es lo que evita marcar como extra una jornada entera. */
+.labor-type {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.labor-chip--wide {
+  width: 100%;
+  min-height: var(--labor-control);
+  padding-inline: 10px;
+}
