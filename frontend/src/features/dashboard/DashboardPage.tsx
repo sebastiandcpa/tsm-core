@@ -1,7 +1,8 @@
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useCan } from '../../shared/session'
 import { Icon } from '../../shared/ui/Icon'
+import { FilterMenu } from '../../shared/ui/FilterMenu'
 import { ApiErrorNotice, ApiErrorState, EmptyState, SkeletonBlock } from '../../shared/ui/PageState'
 import { StatusBadge } from '../../shared/ui/StatusBadge'
 import { getDashboard, type DashboardCurrentOrder, type DashboardData, type DashboardProcessStatus } from './api'
@@ -48,119 +49,6 @@ const emptyExploration: ExplorationFilters = {
 
 function asError(reason: unknown) {
   return reason instanceof Error ? reason : new Error('No se pudo cargar el dashboard.')
-}
-
-interface DashboardFilterOption {
-  value: string
-  label: string
-}
-
-function DashboardMenuFilter({
-  label,
-  ariaLabel = label,
-  value,
-  options,
-  onChange,
-}: {
-  label: string
-  ariaLabel?: string
-  value: string
-  options: DashboardFilterOption[]
-  onChange: (value: string) => void
-}) {
-  const [open, setOpen] = useState(false)
-  const selectedIndex = Math.max(0, options.findIndex((option) => option.value === value))
-  const [activeIndex, setActiveIndex] = useState(selectedIndex)
-  const rootRef = useRef<HTMLDivElement>(null)
-  const listRef = useRef<HTMLDivElement>(null)
-  const listId = useId()
-  const selected = options[selectedIndex]
-
-  useEffect(() => {
-    if (!open) return
-    const closeOutside = (event: PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false)
-    }
-    document.addEventListener('pointerdown', closeOutside)
-    return () => document.removeEventListener('pointerdown', closeOutside)
-  }, [open])
-
-  useEffect(() => {
-    if (!open) return
-    const activeOption = listRef.current
-      ?.querySelector<HTMLElement>(`[data-option-index="${activeIndex}"]`)
-    activeOption?.scrollIntoView?.({ block: 'nearest' })
-  }, [activeIndex, open])
-
-  const choose = (nextValue: string) => {
-    onChange(nextValue)
-    setOpen(false)
-  }
-
-  const handleKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>) => {
-    if (event.key === 'Escape' && open) {
-      event.preventDefault()
-      setOpen(false)
-      return
-    }
-    if (event.key === 'ArrowDown' || event.key === 'ArrowUp' || event.key === 'Home' || event.key === 'End') {
-      event.preventDefault()
-      setOpen(true)
-      setActiveIndex((current) => {
-        if (!open) return selectedIndex
-        if (event.key === 'Home') return 0
-        if (event.key === 'End') return options.length - 1
-        const delta = event.key === 'ArrowDown' ? 1 : -1
-        return Math.min(options.length - 1, Math.max(0, current + delta))
-      })
-      return
-    }
-    if (open && (event.key === 'Enter' || event.key === ' ')) {
-      event.preventDefault()
-      choose(options[activeIndex]?.value ?? value)
-    }
-  }
-
-  return <div
-    className="dashboard-filter-control dashboard-filter-control--menu"
-    ref={rootRef}
-    onBlur={(event) => {
-      if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOpen(false)
-    }}
-  >
-    <span>{label}</span>
-    <button
-      type="button"
-      className="dashboard-filter-trigger"
-      role="combobox"
-      aria-label={ariaLabel}
-      aria-controls={listId}
-      aria-expanded={open}
-      aria-haspopup="listbox"
-      aria-activedescendant={open ? `${listId}-option-${activeIndex}` : undefined}
-      onClick={() => {
-        setActiveIndex(selectedIndex)
-        setOpen((current) => !current)
-      }}
-      onKeyDown={handleKeyDown}
-    >
-      <span className="dashboard-filter-trigger__value">{selected?.label ?? ''}</span>
-      <Icon name="chevronDown" />
-    </button>
-    {open && <div className="dashboard-filter-menu" id={listId} role="listbox" aria-label={`Opciones de ${ariaLabel}`} ref={listRef}>
-      {options.map((option, index) => <button
-        type="button"
-        className={`dashboard-filter-option${index === activeIndex ? ' is-active' : ''}`}
-        id={`${listId}-option-${index}`}
-        role="option"
-        aria-selected={option.value === value}
-        data-option-index={index}
-        key={option.value || 'all'}
-        onMouseEnter={() => setActiveIndex(index)}
-        onClick={() => choose(option.value)}
-      >{option.label}</button>)}
-    </div>}
-  </div>
 }
 
 function DashboardKpi({
@@ -546,7 +434,7 @@ export function DashboardPage() {
       <DashboardKpi label="Sin fecha de inicio" value={integer.format(view.kpis.without_fabrication_start)} helper="Dato de fabricación pendiente" tone={view.kpis.without_fabrication_start > 0 ? 'is-warning' : ''} />
     </div>
     <div className="dashboard-filter-bar" aria-label="Filtros del dashboard">
-      <DashboardMenuFilter
+      <FilterMenu
         label="Estado OT"
         ariaLabel="Estado de OT"
         value={scope}
@@ -558,7 +446,7 @@ export function DashboardPage() {
         ]}
         onChange={(nextScope) => { setScope(nextScope as OrderScope); clearExploration() }}
       />
-      <DashboardMenuFilter
+      <FilterMenu
         label="Cliente"
         value={client}
         options={[
@@ -570,7 +458,7 @@ export function DashboardPage() {
         ]}
         onChange={(nextClient) => { setClient(nextClient); clearExploration() }}
       />
-      <DashboardMenuFilter
+      <FilterMenu
         label="Site"
         value={site}
         options={[

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Icon } from '../../shared/ui/Icon'
+import { FilterMenu, type FilterMenuOption } from '../../shared/ui/FilterMenu'
 import { ApiErrorNotice, ApiErrorState, EmptyState, SkeletonTable } from '../../shared/ui/PageState'
 import { StatusBadge } from '../../shared/ui/StatusBadge'
 import { Modal } from '../../shared/ui/Modal'
@@ -18,6 +19,23 @@ import './production-personnel.css'
 
 type StatusFilter = 'active' | 'inactive' | 'all'
 type LineFilter = 'produccion' | 'grating' | 'all'
+
+function initials(name: string) {
+  return name
+    .split(/[\s,]+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toLocaleUpperCase('es'))
+    .join('')
+}
+
+function lineLabel(line?: string | null) {
+  if (line === 'GRATING') return 'Grating'
+  if (!line) return 'Producción · línea pendiente'
+  if (line.toLocaleUpperCase('es') === 'PRODUCCION') return 'Producción'
+  const detail = line.toLocaleLowerCase('es')
+  return `Producción · ${detail.charAt(0).toLocaleUpperCase('es')}${detail.slice(1)}`
+}
 
 /**
  * A pending destructive action, held until the operator confirms it.
@@ -130,6 +148,33 @@ export function ProductionPersonnelPage() {
   }), [people, positions])
 
   const usablePositions = positions.filter((position) => position.activo)
+  const filtersChanged = Boolean(search.trim()) || lineFilter !== 'produccion'
+    || statusFilter !== 'active' || positionFilter !== 'all'
+
+  const lineOptions: FilterMenuOption[] = [
+    { value: 'produccion', label: 'Producción' },
+    { value: 'grating', label: 'Grating' },
+    { value: 'all', label: 'Todas' },
+  ]
+  const statusOptions: FilterMenuOption[] = [
+    { value: 'active', label: 'Activos' },
+    { value: 'inactive', label: 'Inactivos' },
+    { value: 'all', label: 'Todos' },
+  ]
+  const positionOptions: FilterMenuOption[] = [
+    { value: 'all', label: 'Todos los puestos' },
+    ...positions.map((position) => ({
+      value: String(position.id),
+      label: `${position.nombre}${position.activo ? '' : ' · Inactivo'}`,
+    })),
+  ]
+
+  function resetFilters() {
+    setSearch('')
+    setLineFilter('produccion')
+    setStatusFilter('active')
+    setPositionFilter('all')
+  }
 
   useEffect(() => {
     if (!personModalOpen || !editingPerson || positionsLoading || positionsError) return
@@ -266,8 +311,8 @@ export function ProductionPersonnelPage() {
     <section className="page production-personnel-page" aria-label="Personal de producción">
       <header className="page-header">
         <div>
-          <h1 className="page-title">Personal de Producción</h1>
-          <p className="page-subtitle">Gestión del personal operativo y puestos de producción</p>
+          <h1 className="page-title">Equipo de planta</h1>
+          <p className="page-subtitle">Disponibilidad, puestos y asignaciones del personal operativo</p>
         </div>
         <div className="page-header__actions">
           <button type="button" className="button button--secondary" onClick={() => openPositionModal()}><Icon name="settings" /> Gestionar puestos</button>
@@ -283,39 +328,54 @@ export function ProductionPersonnelPage() {
       </section>
 
       <section className="workspace-panel" aria-label="Listado de personal de producción">
+        <header className="panel-header personnel-panel-header">
+          <div>
+            <h2>Directorio y asignaciones</h2>
+            <small>Consulta quién está disponible y qué puestos puede cubrir.</small>
+          </div>
+          <strong>{peopleError || peopleLoading ? '—' : filteredPeople.length}<span> visibles</span></strong>
+        </header>
         {actionNotice && <p className="personnel-action-notice" role="status">{actionNotice}</p>}
         {actionError && !pendingAction && <div className="personnel-catalog-warning"><ApiErrorNotice error={actionError} /></div>}
         {positionsError && <div className="personnel-catalog-warning"><ApiErrorNotice error={positionsError} retry={() => setReloadKey((value) => value + 1)} /></div>}
         <div className="workspace-toolbar personnel-toolbar">
-          <div className="toolbar-group">
+          <div className="personnel-toolbar__search">
             <label className="toolbar-search">
               <Icon name="search" />
-              <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar por nombre" aria-label="Buscar personal" />
+              <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Nombre del operario" aria-label="Buscar personal" />
             </label>
-            <span className="toolbar-chip">{peopleError || peopleLoading ? '—' : `${filteredPeople.length} de ${people.length} personas`}</span>
           </div>
           <div className="personnel-toolbar__filters">
-            <label className="toolbar-select"><span className="sr-only">Línea</span><select value={lineFilter} onChange={(event) => setLineFilter(event.target.value as LineFilter)}><option value="produccion">Producción</option><option value="grating">Grating</option><option value="all">Todas las líneas</option></select><Icon name="chevronDown" /></label>
-            <label className="toolbar-select"><span className="sr-only">Estado</span><select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as StatusFilter)}><option value="active">Activos</option><option value="inactive">Inactivos</option><option value="all">Todos</option></select><Icon name="chevronDown" /></label>
-            <label className="toolbar-select"><span className="sr-only">Puesto</span><select value={positionFilter} onChange={(event) => setPositionFilter(event.target.value)}><option value="all">Todos los puestos</option>{positions.map((position) => <option key={position.id} value={position.id}>{position.nombre}{position.activo ? '' : ' (Inactivo)'}</option>)}</select><Icon name="chevronDown" /></label>
+            <FilterMenu label="Línea" value={lineFilter} options={lineOptions} onChange={(value) => setLineFilter(value as LineFilter)} />
+            <FilterMenu label="Estado" value={statusFilter} options={statusOptions} onChange={(value) => setStatusFilter(value as StatusFilter)} />
+            <FilterMenu label="Puesto" value={positionFilter} options={positionOptions} onChange={setPositionFilter} />
+            {filtersChanged && <button type="button" className="button button--secondary personnel-clear-filters" onClick={resetFilters}>Limpiar</button>}
           </div>
+          <span className="personnel-result-count">{peopleError || peopleLoading ? 'Datos no disponibles' : `${filteredPeople.length} de ${people.length} personas`}</span>
         </div>
 
         {peopleLoading && <SkeletonTable rows={6} />}
         {!peopleLoading && peopleError && <ApiErrorState error={peopleError} retry={() => setReloadKey((value) => value + 1)} />}
         {!peopleLoading && !peopleError && filteredPeople.length === 0 && (
-          <div className="personnel-empty"><EmptyState title="No hay personal de producción registrado" message={people.length ? 'Ninguna persona coincide con los filtros seleccionados.' : 'Registra al primer integrante del equipo operativo.'} />
+          <div className="personnel-empty"><EmptyState title={people.length ? 'Sin coincidencias' : 'No hay personal de producción registrado'} message={people.length ? 'Ajusta la búsqueda o limpia los filtros para ver más personas.' : 'Registra al primer integrante del equipo operativo.'} />
             {people.length === 0 && <button type="button" className="button button--primary" onClick={() => openPersonModal()}>Registrar primer personal</button>}
           </div>
         )}
         {!peopleLoading && !peopleError && filteredPeople.length > 0 && (
           <div className="data-table-scroll">
             <table className="data-table personnel-table">
-              <thead><tr><th scope="col">Personal</th><th scope="col">Puesto principal</th><th scope="col">Puestos secundarios</th><th scope="col" className="is-center">Estado</th><th scope="col" className="is-center">Acciones</th></tr></thead>
+              <thead><tr><th scope="col">Personal</th><th scope="col">Puesto principal</th><th scope="col">Cobertura adicional</th><th scope="col" className="is-center">Disponibilidad</th><th scope="col" className="is-center">Acciones</th></tr></thead>
               <tbody>{filteredPeople.map((person) => <tr key={person.id}>
-                <th scope="row" className="personnel-name">{person.nombre}</th>
-                <td>{person.puesto_principal ? person.puesto_principal.nombre : <span className="is-muted">Sin definir</span>}</td>
-                <td><div className="personnel-positions">{person.puestos_secundarios.length ? person.puestos_secundarios.map((position) => <span className="chip" key={position.id}>{position.nombre}</span>) : <span className="is-muted">—</span>}</div></td>
+                <th scope="row"><div className="personnel-identity"><span className="personnel-identity__mark" aria-hidden="true">{initials(person.nombre)}</span><span><strong>{person.nombre}</strong><small>{lineLabel(person.linea)}</small></span></div></th>
+                <td>{person.puesto_principal ? <div className="personnel-primary-position"><strong>{person.puesto_principal.nombre}</strong><small>{person.puesto_principal.codigo}</small></div> : <span className="personnel-unassigned">Puesto por definir</span>}</td>
+                <td><div className="personnel-positions">{person.puestos_secundarios.length ? <>
+                  {person.puestos_secundarios.slice(0, 2).map((position) => <span className="chip" key={position.id}>{position.nombre}</span>)}
+                  {person.puestos_secundarios.length > 2 && <span
+                    className="chip personnel-positions__more"
+                    title={person.puestos_secundarios.slice(2).map((position) => position.nombre).join(', ')}
+                    aria-label={`${person.puestos_secundarios.length - 2} puestos adicionales`}
+                  >+{person.puestos_secundarios.length - 2}</span>}
+                </> : <span className="is-muted">—</span>}</div></td>
                 <td className="is-center"><StatusBadge status={person.activo ? 'Activo' : 'Inactivo'} /></td>
                 <td className="is-center"><div className="row-actions personnel-row-actions">
                   <button type="button" className="button button--secondary personnel-edit" onClick={() => openPersonModal(person)}><Icon name="edit" /> Editar</button>

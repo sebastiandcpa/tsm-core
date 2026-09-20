@@ -6,6 +6,7 @@
 .requirements-toolbar { flex-wrap: wrap; gap: 10px; }
 .requirements-search { display: flex; align-items: center; gap: 8px; flex: 1 1 260px; min-width: 0; }
 .requirements-search .toolbar-search { flex: 1 1 auto; min-width: 0; }
+.requirements-status-filter { height: 34px; }
 
 .requirements-table { table-layout: fixed; min-width: 1000px; }
 .requirements-col-number { width: 136px; }

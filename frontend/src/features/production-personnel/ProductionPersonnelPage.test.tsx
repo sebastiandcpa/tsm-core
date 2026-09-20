@@ -139,12 +139,17 @@ describe('filtro por línea', () => {
     render(<SessionProvider user={admin}><ProductionPersonnelPage /></SessionProvider>)
   }
 
+  async function chooseLine(actor: ReturnType<typeof userEvent.setup>, option: string) {
+    await actor.click(screen.getByRole('combobox', { name: /Línea/ }))
+    await actor.click(screen.getByRole('option', { name: option }))
+  }
+
   it('arranca en Producción y deja Grating fuera de la vista', async () => {
     mount()
     expect(await screen.findByText('Lamper Torres, Jose')).toBeTruthy()
     // Grating apoya de vez en cuando; verla mezclada todos los días estorba.
     expect(screen.queryByText('Zuta Vilca, Edinson')).toBeNull()
-    expect((screen.getByLabelText('Línea') as HTMLSelectElement).value).toBe('produccion')
+    expect(screen.getByRole('combobox', { name: /Línea/ }).textContent).toContain('Producción')
   })
 
   it('quien no tiene línea cargada no desaparece', async () => {
@@ -157,7 +162,7 @@ describe('filtro por línea', () => {
     const actor = userEvent.setup()
     mount()
     await screen.findByText('Lamper Torres, Jose')
-    await actor.selectOptions(screen.getByLabelText('Línea'), 'grating')
+    await chooseLine(actor, 'Grating')
 
     expect(screen.getByText('Zuta Vilca, Edinson')).toBeTruthy()
     expect(screen.queryByText('Lamper Torres, Jose')).toBeNull()
@@ -167,9 +172,22 @@ describe('filtro por línea', () => {
     const actor = userEvent.setup()
     mount()
     await screen.findByText('Lamper Torres, Jose')
-    await actor.selectOptions(screen.getByLabelText('Línea'), 'all')
+    await chooseLine(actor, 'Todas')
 
     expect(screen.getByText('Zuta Vilca, Edinson')).toBeTruthy()
     expect(screen.getByText('Sin Linea, Alguien')).toBeTruthy()
+  })
+
+  it('permite recorrer el filtro con teclado y mantiene la selección visible', async () => {
+    const actor = userEvent.setup()
+    mount()
+    await screen.findByText('Lamper Torres, Jose')
+
+    const filter = screen.getByRole('combobox', { name: /Línea/ })
+    filter.focus()
+    await actor.keyboard('{ArrowDown}{ArrowDown}{Enter}')
+
+    expect(filter.textContent).toContain('Grating')
+    expect(screen.getByText('Zuta Vilca, Edinson')).toBeTruthy()
   })
 })

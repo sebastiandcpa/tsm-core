@@ -98,7 +98,7 @@ export function WarehousePage() {
       <header className="page-header">
         <div>
           <h1 className="page-title">Almacén</h1>
-          <p className="page-subtitle">Requerimientos, entregas internas y saldos pendientes por OT</p>
+          <p className="page-subtitle">Qué se solicitó, qué se entregó y qué sigue pendiente por OT</p>
         </div>
         <span className="page-header__note"><Icon name="warehouse" /> Avance de flujo</span>
       </header>

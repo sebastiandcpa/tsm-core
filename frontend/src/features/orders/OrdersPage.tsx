@@ -214,12 +214,34 @@ export function OrdersPage() {
     setPage(1)
   }
 
+  function clearDateRange() {
+    setStartFrom('')
+    setStartTo('')
+    setPage(1)
+  }
+
+  function resetFilters() {
+    setStatus('')
+    setSearchInput('')
+    setSearch('')
+    setStartFrom('')
+    setStartTo('')
+    setPage(1)
+  }
+
+  const hasActiveFilters = Boolean(status || search || startFrom || startTo)
+  const visibleResultLabel = loading
+    ? 'Actualizando catálogo…'
+    : meta
+      ? `${meta.total} ${meta.total === 1 ? 'orden encontrada' : 'órdenes encontradas'}`
+      : 'Consulta operativa de órdenes'
+
   return (
-    <div className="page orders-page">
-      <header className="page-header">
+    <div className="page orders-page" aria-labelledby="orders-title">
+      <header className="page-header orders-header">
         <div>
-          <h1 className="page-title">Órdenes de trabajo</h1>
-          <p className="page-subtitle">Fabricación y abastecimiento de cada OT, de la más reciente a la más antigua</p>
+          <h1 className="page-title" id="orders-title">Órdenes de trabajo</h1>
+          <p className="page-subtitle">Seguimiento de plazos, avance y estado del catálogo operativo</p>
         </div>
         {canCreateOt && <Link className="button button--primary" to="/orders/new">+ Nueva OT</Link>}
       </header>
@@ -248,19 +270,20 @@ export function OrdersPage() {
         </section>
       )}
 
-      {status !== '' && (
-        <p className="orders-filter-note" role="status">
-          Mostrando solo <strong>{activeKpiLabel}</strong>
-          {search && <> · búsqueda «{search}»</>}
-          <button type="button" className="orders-filter-note__clear" onClick={() => applyStatus('')}>
-            <Icon name="close" /> Quitar filtro
-          </button>
-        </p>
-      )}
+      <section className="workspace-panel orders-panel" aria-labelledby="orders-catalog-title">
+        <header className="orders-catalog-header">
+          <div>
+            <h2 id="orders-catalog-title">Catálogo operativo</h2>
+            <p aria-live="polite">{visibleResultLabel}</p>
+          </div>
+          <div className="orders-view-toggle" role="group" aria-label="Cambiar vista">
+            <button type="button" className={view === 'table' ? 'is-active' : ''} aria-pressed={view === 'table'} onClick={() => setView('table')}><Icon name="menu" /> Lista</button>
+            <button type="button" className={view === 'cards' ? 'is-active' : ''} aria-pressed={view === 'cards'} onClick={() => setView('cards')}><Icon name="dashboard" /> Tarjetas</button>
+          </div>
+        </header>
 
-      <section className="workspace-panel orders-panel" aria-label="Órdenes de trabajo">
-        <div className="workspace-toolbar orders-toolbar">
-          <form className="toolbar-group orders-search-form" onSubmit={submitSearch} role="search">
+        <div className="orders-toolbar" aria-label="Buscar y filtrar órdenes">
+          <form className="orders-search-form" onSubmit={submitSearch} role="search">
             <label className="toolbar-search">
               <Icon name="search" />
               <input
@@ -280,10 +303,8 @@ export function OrdersPage() {
             <button className="button button--primary" type="submit">Buscar</button>
           </form>
 
-          {/* Rango sobre la fecha de inicio de la OT. En una sola línea, a la
-              misma altura que el buscador y el conmutador de vista: apilar la
-              etiqueta sobre el campo lo dejaba descolgado del resto. */}
           <div className="orders-date-range" role="group" aria-label="Filtrar por fecha de inicio">
+            <span className="orders-date-range__legend"><Icon name="calendar" /> Inicio OT</span>
             <label className="orders-date-range__field">
               <span>Desde</span>
               <input
@@ -306,7 +327,7 @@ export function OrdersPage() {
               <button
                 type="button"
                 className="orders-date-range__clear"
-                onClick={() => { setStartFrom(''); setStartTo(''); setPage(1) }}
+                onClick={clearDateRange}
                 aria-label="Limpiar el filtro de fechas"
                 title="Limpiar fechas"
               >
@@ -314,12 +335,31 @@ export function OrdersPage() {
               </button>
             )}
           </div>
-
-          <div className="orders-view-toggle" role="group" aria-label="Cambiar vista">
-            <button type="button" className={view === 'table' ? 'is-active' : ''} aria-pressed={view === 'table'} onClick={() => setView('table')}><Icon name="menu" /> Lista</button>
-            <button type="button" className={view === 'cards' ? 'is-active' : ''} aria-pressed={view === 'cards'} onClick={() => setView('cards')}><Icon name="dashboard" /> Tarjetas</button>
-          </div>
         </div>
+
+        {hasActiveFilters && (
+          <div className="orders-active-filters" aria-label="Filtros activos">
+            <span className="orders-active-filters__label"><Icon name="filter" /> Filtros activos</span>
+            <div className="orders-active-filters__chips">
+              {status && (
+                <button type="button" onClick={() => applyStatus('')} aria-label={`Quitar filtro ${activeKpiLabel}`}>
+                  Estado · {activeKpiLabel}<Icon name="close" />
+                </button>
+              )}
+              {search && (
+                <button type="button" onClick={clearSearch} aria-label={`Quitar búsqueda ${search}`}>
+                  Búsqueda · {search}<Icon name="close" />
+                </button>
+              )}
+              {(startFrom || startTo) && (
+                <button type="button" onClick={clearDateRange} aria-label="Quitar rango de fecha de inicio">
+                  Inicio · {startFrom ? displayDate(startFrom) : 'sin límite'} – {startTo ? displayDate(startTo) : 'sin límite'}<Icon name="close" />
+                </button>
+              )}
+            </div>
+            <button type="button" className="orders-active-filters__reset" onClick={resetFilters}>Restablecer</button>
+          </div>
+        )}
 
         {loading && <div className="table-placeholder"><SkeletonTable rows={10} /></div>}
 
@@ -327,25 +367,19 @@ export function OrdersPage() {
 
         {!loading && !error && recentOrders.length === 0 && (
           <EmptyState
-            icon={search || status ? 'search' : 'orders'}
-            title={search || status ? 'Sin resultados' : 'No hay órdenes para mostrar'}
-            message={status && search
-              ? `Ninguna orden ${activeKpiLabel.toLowerCase()} coincide con “${search}”.`
-              : status
-                ? `No hay órdenes en el estado ${activeKpiLabel.toLowerCase()} con los filtros aplicados.`
-                : search
-                  ? `Ninguna orden coincide con “${search}”.`
-                  : 'No se encontraron órdenes registradas en el catálogo.'}
-            action={status
-              ? <button type="button" className="button button--secondary" onClick={() => applyStatus('')}>Quitar el filtro de estado</button>
-              : search
-                ? <button type="button" className="button button--secondary" onClick={clearSearch}>Limpiar búsqueda</button>
-                : undefined}
+            icon={hasActiveFilters ? 'search' : 'orders'}
+            title={hasActiveFilters ? 'Sin resultados' : 'No hay órdenes para mostrar'}
+            message={hasActiveFilters
+              ? 'No hay órdenes que coincidan con los filtros aplicados.'
+              : 'No se encontraron órdenes registradas en el catálogo.'}
+            action={hasActiveFilters
+              ? <button type="button" className="button button--secondary" onClick={resetFilters}>Restablecer filtros</button>
+              : undefined}
           />
         )}
 
         {!loading && !error && recentOrders.length > 0 && view === 'cards' && (
-          <div className="orders-grid" aria-label="Órdenes ordenadas por antigüedad">
+          <div className="orders-grid" aria-label="Catálogo de órdenes">
             {recentOrders.map((order) => (
               <Link className="orders-card" to={orderPath(order.number)} key={order.id}>
                 <div className="orders-card__top">
@@ -367,8 +401,8 @@ export function OrdersPage() {
         )}
 
         {!loading && !error && recentOrders.length > 0 && view === 'table' && (
-          <div className="data-table-scroll">
-            <table className="data-table orders-table">
+          <div className="data-table-scroll" role="region" tabIndex={0} aria-label="Tabla de órdenes; desplázate horizontalmente para consultar todas las columnas">
+            <table className="data-table orders-table" aria-label="Catálogo de órdenes de trabajo">
               <thead>
                 <tr>
                   <th className="col-ot" scope="col">OT</th>

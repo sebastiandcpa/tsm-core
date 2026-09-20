@@ -195,7 +195,7 @@ export function ProfilePage() {
       <header className="page-header">
         <div>
           <h1 className="page-title">Mi perfil</h1>
-          <p className="page-subtitle">Administra tu identidad y la seguridad de tu cuenta</p>
+          <p className="page-subtitle">Actualiza tus datos y protege el acceso a tu cuenta</p>
         </div>
       </header>
 

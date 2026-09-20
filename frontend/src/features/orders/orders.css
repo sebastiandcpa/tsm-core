@@ -1,4 +1,8 @@
 /* ===== ÓRDENES DE TRABAJO ===== */
+.orders-page { gap: 10px; padding-bottom: var(--tsm-space-5); }
+.orders-header { min-height: 48px; align-items: flex-end; }
+.summary-strip.orders-kpis { grid-auto-flow: initial; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+
 /* ----- KPI del catálogo como filtros -----
    Siguen siendo KPI: mismo tamaño, mismo tono, misma tipografía. Lo único que
    se añade es el comportamiento de control —puntero, hover, foco— y una marca
@@ -46,54 +50,98 @@
 .summary-cell--filter.summary-cell--dark.is-selected span,
 .summary-cell--filter.summary-cell--dark.is-selected small { color: rgba(247, 249, 250, .82); }
 
-.orders-filter-note {
+.orders-panel { overflow: hidden; }
+.orders-catalog-header {
   display: flex;
+  min-height: 54px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 18px;
+  padding: 9px 12px 9px 14px;
+  border-bottom: 1px solid var(--tsm-border);
+  background: var(--tsm-bg-surface);
+}
+.orders-catalog-header > div:first-child { min-width: 0; }
+.orders-catalog-header h2 {
+  margin: 0;
+  color: var(--tsm-fg-default);
+  font-family: var(--tsm-font-display);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -.015em;
+  line-height: 1.2;
+}
+.orders-catalog-header p { margin: 3px 0 0; color: var(--tsm-fg-subtle); font-size: 11.5px; line-height: 1.35; }
+
+.orders-toolbar {
+  display: grid;
+  grid-template-columns: minmax(300px, 1fr) auto;
   align-items: center;
   gap: 8px;
-  flex-wrap: wrap;
-  margin: 0;
-  color: var(--tsm-fg-subtle);
-  font-size: 12px;
+  padding: 7px 8px;
+  border-bottom: 1px solid var(--tsm-border);
+  background: var(--tsm-bg-surface-subtle);
 }
-.orders-filter-note strong { color: var(--tsm-fg-default); }
-.orders-filter-note__clear {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 3px 8px;
-  border: 1px solid var(--tsm-border-strong);
-  border-radius: var(--tsm-radius-pill);
-  background: var(--tsm-bg-surface);
-  color: var(--tsm-fg-default);
-  cursor: pointer;
-  font: inherit;
-  font-size: 11.5px;
-  font-weight: 600;
-}
-.orders-filter-note__clear:hover { border-color: var(--tsm-border-selected); color: var(--tsm-fg-brand); }
-.orders-filter-note__clear:focus-visible { outline: none; box-shadow: var(--focus-ring); }
-.orders-filter-note__clear svg { width: 12px; height: 12px; }
-
-.orders-toolbar { justify-content: space-between; }
-.orders-search-form { flex: 1 1 480px; flex-wrap: nowrap; }
-.orders-search-form .toolbar-search { max-width: 560px; }
+.orders-search-form { display: flex; min-width: 0; align-items: center; gap: 6px; }
+.orders-search-form .toolbar-search { min-width: 220px; max-width: 620px; flex: 1 1 auto; }
+.orders-search-form .button { min-height: 32px; padding-inline: 11px; }
 .orders-search__clear { display: grid; width: 22px; height: 22px; flex: 0 0 auto; place-items: center; border: 0; border-radius: 5px; outline: none; background: transparent; color: var(--tsm-fg-subtle); cursor: pointer; }
 .orders-search__clear:hover { background: var(--tsm-bg-hover); color: var(--tsm-fg-default); }
-.orders-search__clear:focus { outline: none; }
+.orders-search__clear:focus-visible { box-shadow: var(--focus-ring); }
 .orders-search__clear:focus:not(:focus-visible) { box-shadow: none; }
 .orders-search__clear svg { width: 13px; height: 13px; }
 
 .orders-view-toggle { display: inline-flex; flex: 0 0 auto; padding: 3px; border: 1px solid var(--tsm-border); border-radius: var(--tsm-radius-control); background: var(--tsm-bg-surface-sunken); }
-.orders-view-toggle button { display: inline-flex; min-height: 30px; align-items: center; gap: 6px; padding: 0 11px; border: 0; border-radius: 4px; background: transparent; color: var(--tsm-fg-subtle); cursor: pointer; font: inherit; font-size: 12.5px; font-weight: 600; transition: background 120ms ease, color 120ms ease, box-shadow 120ms ease; }
+.orders-view-toggle button { display: inline-flex; min-height: 30px; align-items: center; gap: 6px; padding: 0 11px; border: 0; border-radius: 4px; background: transparent; color: var(--tsm-fg-subtle); cursor: pointer; font: inherit; font-size: 12px; font-weight: 600; transition: background-color 120ms ease, color 120ms ease, box-shadow 120ms ease, transform 120ms cubic-bezier(.23, 1, .32, 1); }
 .orders-view-toggle button:hover:not(.is-active) { color: var(--tsm-fg-default); }
 .orders-view-toggle button:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.orders-view-toggle button:active { transform: scale(.97); }
 .orders-view-toggle button.is-active { background: var(--tsm-bg-surface); color: var(--tsm-fg-brand); font-weight: 700; box-shadow: var(--tsm-shadow-panel); }
 .orders-view-toggle svg { width: 14px; height: 14px; }
 
+.orders-active-filters {
+  display: flex;
+  min-height: 39px;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--tsm-border);
+  background: var(--tsm-bg-surface);
+}
+.orders-active-filters__label { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 5px; color: var(--tsm-fg-subtle); font-size: 10.5px; font-weight: 650; }
+.orders-active-filters__label svg { width: 13px; height: 13px; }
+.orders-active-filters__chips { display: flex; min-width: 0; flex: 1 1 auto; align-items: center; gap: 5px; flex-wrap: wrap; }
+.orders-active-filters__chips button {
+  display: inline-flex;
+  max-width: min(340px, 100%);
+  min-height: 27px;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  overflow: hidden;
+  border: 1px solid var(--tsm-border-selected);
+  border-radius: var(--tsm-radius-control);
+  background: var(--tsm-bg-selected);
+  color: var(--tsm-fg-brand);
+  cursor: pointer;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: border-color 120ms ease, background-color 120ms ease, transform 120ms cubic-bezier(.23, 1, .32, 1);
+}
+.orders-active-filters__chips button svg { width: 11px; height: 11px; flex: 0 0 auto; }
+.orders-active-filters__chips button:hover { border-color: var(--tsm-fg-brand); background: var(--tsm-brand-soft); }
+.orders-active-filters__chips button:focus-visible,
+.orders-active-filters__reset:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.orders-active-filters__chips button:active { transform: scale(.98); }
+.orders-active-filters__reset { min-height: 28px; flex: 0 0 auto; padding: 0 7px; border: 1px solid transparent; border-radius: var(--tsm-radius-control); background: transparent; color: var(--tsm-fg-brand); cursor: pointer; font: inherit; font-size: 11px; font-weight: 650; }
+.orders-active-filters__reset:hover { border-color: var(--tsm-border); background: var(--tsm-bg-hover); }
+
 /* Flujo cronológico continuo: izquierda → derecha y luego la siguiente fila. */
 .orders-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(248px, 1fr)); gap: 12px; padding: 16px; background: var(--tsm-bg-canvas); }
-.orders-card { display: flex; min-width: 0; min-height: 238px; flex-direction: column; padding: 13px 14px 12px; border: 1px solid var(--tsm-border); border-radius: var(--tsm-radius-workspace-panel); background: var(--tsm-bg-surface); box-shadow: var(--tsm-shadow-panel); color: inherit; text-decoration: none; transition: transform 140ms ease, box-shadow 140ms ease, border-color 140ms ease; }
-.orders-card:hover { border-color: var(--tsm-border-strong); box-shadow: var(--tsm-shadow-lift); transform: translateY(-1px); }
+.orders-card { display: flex; min-width: 0; min-height: 220px; flex-direction: column; padding: 13px 14px 12px; border: 1px solid var(--tsm-border); border-radius: var(--tsm-radius-workspace-panel); background: var(--tsm-bg-surface); color: inherit; text-decoration: none; transition: transform 140ms cubic-bezier(.23, 1, .32, 1), box-shadow 140ms ease, border-color 140ms ease; }
 .orders-card:focus-visible { outline: none; box-shadow: var(--focus-ring), var(--tsm-shadow-lift); }
 .orders-card__top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .orders-card__top > strong { overflow: hidden; color: var(--tsm-fg-brand); font-family: var(--tsm-font-data); font-size: 13.5px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
@@ -102,7 +150,7 @@
 .orders-card__bars { display: grid; gap: 9px; margin-top: auto; }
 .orders-card__progress { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; color: var(--tsm-fg-subtle); font-size: 12px; }
 .orders-card__progress > strong { color: var(--tsm-fg-default); font-size: 12px; font-variant-numeric: tabular-nums; }
-.orders-card__progress > i { grid-column: 1 / -1; display: block; height: 7px; overflow: hidden; border-radius: 999px; background: var(--tsm-bg-surface-sunken); }
+.orders-card__progress > i { grid-column: 1 / -1; display: block; height: 6px; overflow: hidden; border-radius: 2px; background: var(--tsm-bg-surface-sunken); }
 .orders-card__progress > i b { display: block; height: 100%; border-radius: inherit; background: var(--tsm-brand-solid); }
 .orders-card__progress.is-warehouse > i b { background: var(--tsm-info-fg); }
 
@@ -402,8 +450,9 @@
 /* Vista de lista opcional. Las columnas OT/Fecha/Progreso/Estado usan las
    clases compartidas .col-ot/.col-date/.col-progress/.col-status
    (data.css): un ancho y una alineación, no una copia por módulo. */
-.orders-page .data-table-scroll { max-height: max(320px, calc(100dvh - 220px)); }
-.orders-table { table-layout: fixed; width: 100%; }
+.orders-page .data-table-scroll { max-height: max(320px, calc(100dvh - 350px)); outline: none; }
+.orders-page .data-table-scroll:focus-visible { box-shadow: inset var(--focus-ring); }
+.orders-table { table-layout: fixed; width: 100%; min-width: 1100px; }
 .orders-col-client { width: 16%; overflow: hidden; color: var(--tsm-fg-default); font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
 .orders-col-desc { overflow: hidden; color: var(--color-text-soft); font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
 .orders-table tbody .col-date { color: var(--tsm-muted); font-size: 11px; font-weight: 500; white-space: nowrap; }
@@ -422,11 +471,37 @@
   .orders-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 
+@media (max-width: 1180px) {
+  .summary-strip.orders-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .summary-strip.orders-kpis > button { border-bottom: 1px solid var(--tsm-border); }
+  .summary-strip.orders-kpis > button:nth-child(3n) { border-right: 0; }
+  .summary-strip.orders-kpis > button:nth-last-child(-n + 2) { border-bottom: 0; }
+}
+
 @media (max-width: 760px) {
-  .orders-search-form { flex-basis: 100%; flex-wrap: wrap; }
+  .orders-header { align-items: flex-start; }
+  .orders-catalog-header { align-items: stretch; flex-direction: column; }
+  .orders-search-form { width: 100%; }
   .orders-view-toggle { width: 100%; }
   .orders-view-toggle button { flex: 1; justify-content: center; }
+  .orders-active-filters { align-items: flex-start; flex-wrap: wrap; }
+  .orders-active-filters__chips { flex-basis: calc(100% - 110px); }
+  .orders-active-filters__reset { margin-left: auto; }
+  .orders-page .data-table-scroll { max-height: none; }
   .orders-grid { grid-template-columns: 1fr; padding: 12px; }
+}
+
+@media (max-width: 640px) {
+  .summary-strip.orders-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .summary-strip.orders-kpis > button,
+  .summary-strip.orders-kpis > button:nth-child(3n) { border-right: 1px solid var(--tsm-border); border-bottom: 1px solid var(--tsm-border); }
+  .summary-strip.orders-kpis > button:nth-child(2n) { border-right: 0; }
+  .summary-strip.orders-kpis > button:last-child { border-bottom: 0; }
+  .orders-search-form .toolbar-search { min-width: 0; }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .orders-card:hover { border-color: var(--tsm-border-strong); box-shadow: var(--tsm-shadow-lift); transform: translateY(-1px); }
 }
 
 /* Drive picker — shared by Fotografías, Planos y Otros documentos. */
@@ -750,6 +825,12 @@
 @media (prefers-reduced-motion: reduce) {
   .summary-cell--filter,
   .summary-cell--filter::before { transition: none; }
+  .orders-card,
+  .orders-view-toggle button,
+  .orders-active-filters__chips button { transition: none; }
+  .orders-card:hover,
+  .orders-view-toggle button:active,
+  .orders-active-filters__chips button:active { transform: none; }
   .cascade-loader > i { animation-name: tsm-cascade-quiet; }
   .photo-lightbox__preview,
   .photo-lightbox__full,
@@ -834,13 +915,10 @@
    animaciones»: son movimientos de menos de 200 ms, en un solo eje y sin
    repetición, y sin ellos el chat aparece y desaparece de golpe. */
 
-/* ===== RANGO DE FECHAS DEL CATÁLOGO =====
-   Filtra por fecha de inicio de la OT. Va en una sola línea de 34px, la misma
-   que el buscador y el conmutador de vista, para que los tres queden alineados
-   sobre el mismo eje en lugar de escalonados. */
+/* ===== RANGO DE FECHAS DEL CATÁLOGO ===== */
 .orders-date-range {
   display: inline-flex;
-  height: 34px;
+  min-height: 32px;
   align-items: stretch;
   flex: 0 0 auto;
   overflow: hidden;
@@ -849,6 +927,19 @@
   background: var(--tsm-bg-surface);
 }
 .orders-date-range:focus-within { border-color: var(--tsm-border-focus); box-shadow: var(--focus-ring); }
+.orders-date-range__legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 8px;
+  border-right: 1px solid var(--tsm-border);
+  background: var(--tsm-bg-surface-sunken);
+  color: var(--tsm-fg-subtle);
+  font-size: 10.5px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.orders-date-range__legend svg { width: 13px; height: 13px; }
 .orders-date-range__field { display: inline-flex; align-items: center; gap: 6px; padding: 0 9px; min-width: 0; }
 .orders-date-range__field + .orders-date-range__field { border-left: 1px solid var(--tsm-border); }
 .orders-date-range__field > span {
@@ -888,9 +979,20 @@
 .orders-date-range__clear svg { width: 14px; height: 14px; }
 
 @media (max-width: 900px) {
-  .orders-date-range { width: 100%; }
+  .orders-toolbar { grid-template-columns: 1fr; }
+  .orders-date-range { width: fit-content; max-width: 100%; }
   .orders-date-range__field { flex: 1 1 auto; }
   .orders-date-range__field input { width: 100%; }
+}
+
+@media (max-width: 480px) {
+  .orders-date-range { width: 100%; }
+  .orders-date-range__legend { width: 32px; justify-content: center; padding: 0; font-size: 0; }
+  .orders-date-range__field { gap: 4px; padding-inline: 6px; }
+  .orders-date-range__field > span { font-size: 9.5px; }
+  .orders-active-filters__label,
+  .orders-active-filters__chips { flex-basis: 100%; }
+  .orders-active-filters__chips button { max-width: 100%; }
 }
 
 /* ===== CENTRO DE ACTIVIDAD =====
@@ -1246,17 +1348,6 @@
 .order-origin__features li.is-unknown b { color: var(--tsm-fg-faint); font-weight: 500; }
 .order-origin__weights { display: grid; gap: 10px; margin: 0; }
 @media (max-width: 900px) { .order-origin__blocks { grid-template-columns: 1fr; } }
-
-/* Pantallas estrechas: antes que desplazar a la derecha, se retiran columnas.
-   Orden de columnas: 1 OT, 2 Cliente, 3 Descripción, 4 Creación, 5 Inicio fab.,
-   6 Fin fab., 7 Fin doc., 8 Despacho, 9 Fab., 10 Estado. */
-@media (max-width: 1180px) {
-  .orders-table tr > :nth-child(3) { display: none; }
-}
-@media (max-width: 900px) {
-  .orders-table tr > :nth-child(4),
-  .orders-table tr > :nth-child(6) { display: none; }
-}
 
 /* ------------------------------------------------------------------------
    Detalle de la OT: migas, cabecera, pestañas con icono, indicadores y

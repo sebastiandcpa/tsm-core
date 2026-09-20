@@ -171,7 +171,7 @@ function OrderForm({ mode, orderId, orderRef }: {
 
   if (loading) return <LoadingState label="Cargando orden de trabajo" />
   return <section className="page order-form-page" aria-labelledby="order-form-title">
-    <header className="page-header"><div><Link className="back-link" to={mode === 'edit' ? orderPath(orderRef) : '/orders'}><Icon name="back" /> Volver</Link><h1 className="page-title" id="order-form-title">{mode === 'create' ? 'Nueva OT' : 'Editar OT'}</h1><p className="page-subtitle">Información general de la orden de trabajo</p></div></header>
+    <header className="page-header"><div><Link className="back-link" to={mode === 'edit' ? orderPath(orderRef) : '/orders'}><Icon name="back" /> Volver</Link><h1 className="page-title" id="order-form-title">{mode === 'create' ? 'Nueva OT' : 'Editar OT'}</h1><p className="page-subtitle">Cliente, alcance, fechas y estado que identifican esta orden</p></div></header>
     {error && <ApiErrorState error={error} />}
     <form className="surface order-form" onSubmit={submit}>
       <fieldset className="order-form__origin order-form__wide">

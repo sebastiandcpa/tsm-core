@@ -174,8 +174,8 @@ html:not([data-theme="dark"]) .appbar__logo--dark,
 
 /* ---------------------------------------------------------------------------
    Menú principal: Dashboard, Órdenes de trabajo, Producción y Planeamiento
-   quedan como enlaces directos porque son las pantallas de uso diario; sólo
-   Recursos y Gestión, que reúnen pantallas secundarias, se despliegan.
+   quedan como enlaces directos porque son las pantallas de uso diario;
+   Personal, Materiales y Gestión reúnen las herramientas secundarias.
    ------------------------------------------------------------------------ */
 .nav-groups {
   display: flex;
@@ -188,8 +188,8 @@ html:not([data-theme="dark"]) .appbar__logo--dark,
 
 .nav-group { position: relative; flex: 0 0 auto; }
 
-/* Separa visualmente los enlaces directos de los desplegables de Recursos y
-   Gestión, sin depender de cuántos enlaces directos ve cada rol. */
+/* Separa los accesos diarios de las herramientas agrupadas sin depender de
+   cuántos enlaces directos ve cada rol. */
 .nav-groups > .nav-group:first-of-type { margin-left: 6px; padding-left: 17px; border-left: 1px solid var(--tsm-border); }
 
 .nav-group__trigger { gap: 5px; padding-inline: 11px; }
@@ -213,15 +213,15 @@ html:not([data-theme="dark"]) .appbar__logo--dark,
   top: calc(100% + 7px);
   left: 0;
   display: grid;
-  width: max-content;
-  min-width: 268px;
-  max-width: min(340px, calc(100vw - 32px));
-  gap: 2px;
-  padding: 10px;
-  border: 1px solid var(--tsm-border);
-  border-radius: 10px;
+  width: min(316px, calc(100vw - 32px));
+  gap: 0;
+  overflow: hidden;
+  padding: 6px;
+  border: 1px solid var(--tsm-border-strong);
+  border-radius: var(--tsm-radius-panel);
   background: var(--tsm-bg-surface);
   box-shadow: var(--tsm-shadow-popover);
+  transform-origin: top left;
 }
 
 /* `display: grid` en una clase gana al `[hidden] { display: none }` del
@@ -229,7 +229,10 @@ html:not([data-theme="dark"]) .appbar__logo--dark,
 .nav-group__panel[hidden] { display: none; }
 
 .nav-group__title {
-  margin: 2px 8px 6px;
+  margin: -6px -6px 4px;
+  padding: 9px 12px 8px;
+  border-bottom: 1px solid var(--tsm-border);
+  background: var(--tsm-bg-surface-subtle);
   color: var(--tsm-fg-subtle);
   font-size: var(--tsm-label-size);
   font-weight: var(--tsm-label-weight);
@@ -239,48 +242,51 @@ html:not([data-theme="dark"]) .appbar__logo--dark,
 
 .nav-module {
   display: grid;
-  grid-template-columns: 34px 1fr;
-  align-items: start;
-  gap: 10px;
-  padding: 8px;
-  border: 1px solid transparent;
-  border-radius: 8px;
+  grid-template-columns: 30px 1fr;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 8px;
+  border: 0;
+  border-bottom: 1px solid var(--tsm-border);
+  border-radius: var(--tsm-radius-control);
   color: inherit;
   text-decoration: none;
-  transition: background-color 120ms ease-out, border-color 120ms ease-out;
+  transition: background-color 120ms cubic-bezier(.23, 1, .32, 1), color 120ms ease-out;
 }
 
-.nav-module:hover { border-color: var(--tsm-border); background: var(--tsm-bg-hover); }
+.nav-module:last-child { border-bottom-color: transparent; }
+.nav-module:hover { background: var(--tsm-bg-hover); }
 .nav-module:focus-visible { outline: 2px solid var(--tsm-border-focus); outline-offset: 1px; }
 .nav-module.is-active {
-  border-color: color-mix(in srgb, var(--tsm-brand-solid) 30%, var(--tsm-border));
   background: var(--tsm-bg-selected);
 }
 
 .nav-module__icon {
   display: grid;
-  width: 34px;
-  height: 34px;
+  width: 30px;
+  height: 30px;
   place-items: center;
-  border-radius: 8px;
-  background: var(--tsm-bg-selected);
+  border: 1px solid var(--tsm-border);
+  border-radius: var(--tsm-radius-control);
+  background: var(--tsm-bg-surface-subtle);
   color: var(--tsm-fg-brand);
 }
-.nav-module__icon svg { width: 18px; height: 18px; }
+.nav-module__icon svg { width: 16px; height: 16px; }
 .nav-module.is-active .nav-module__icon { background: var(--tsm-brand-solid); color: var(--tsm-fg-inverse); }
 
 .nav-module__text { display: grid; gap: 2px; min-width: 0; }
 .nav-module__text > strong {
   color: var(--tsm-fg-default);
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 600;
   line-height: 1.25;
 }
 .nav-module.is-active .nav-module__text > strong { color: var(--tsm-fg-brand); }
 .nav-module__text > small {
   color: var(--tsm-fg-subtle);
-  font-size: 11.5px;
-  line-height: 1.35;
+  font-size: 11px;
+  line-height: 1.4;
+  text-wrap: pretty;
 }
 
 

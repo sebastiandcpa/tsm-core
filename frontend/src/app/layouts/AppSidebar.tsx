@@ -99,7 +99,7 @@ export const NAV_GROUPS: NavGroup[] = [
       {
         to: '/production-personnel',
         label: 'Personal de Producción',
-        description: 'Personal, turnos y asignaciones de producción.',
+        description: 'Altas, puestos, jornales y disponibilidad del equipo.',
         icon: 'people',
         permission: 'users.manage',
       },
@@ -108,7 +108,7 @@ export const NAV_GROUPS: NavGroup[] = [
         // administrador del sistema (utils/rbac_catalog.MODULE_CATALOG).
         to: '/attendance',
         label: 'Control de asistencia',
-        description: 'Ingresos y salidas del personal en tiempo real.',
+        description: 'Presencia, últimas marcaciones y alertas de la jornada.',
         icon: 'clock',
         permission: 'attendance.view',
       },
@@ -117,7 +117,7 @@ export const NAV_GROUPS: NavGroup[] = [
         // y proceso. El costo de esas horas vive detrás de otro permiso.
         to: '/labor',
         label: 'Tareo de producción',
-        description: 'Horas trabajadas por OT y proceso, día a día.',
+        description: 'Distribuye las horas del turno entre OT y procesos.',
         icon: 'timer',
         permission: 'production.labor.view',
       },
@@ -132,7 +132,7 @@ export const NAV_GROUPS: NavGroup[] = [
       {
         to: '/warehouse',
         label: 'Almacén',
-        description: 'Inventarios, insumos y movimientos de almacén.',
+        description: 'Saldos, entregas y movimientos de materiales por OT.',
         icon: 'warehouse',
         permission: 'warehouse.view',
         matchPrefix: true,
@@ -140,7 +140,7 @@ export const NAV_GROUPS: NavGroup[] = [
       {
         to: '/requirements',
         label: 'Requerimientos',
-        description: 'Solicitudes internas de compra y servicio.',
+        description: 'Compras y servicios pendientes, con su estado actual.',
         icon: 'purchase',
         permission: 'requirements.view',
         matchPrefix: true,
@@ -155,14 +155,14 @@ export const NAV_GROUPS: NavGroup[] = [
       {
         to: '/reports',
         label: 'Reportes',
-        description: 'Información y reportes de la operación.',
+        description: 'Genera entregables con el avance documentado de cada OT.',
         icon: 'reports',
         permission: 'reports.view',
       },
       {
         to: '/settings',
         label: 'Administración',
-        description: 'Usuarios, roles, permisos y configuración.',
+        description: 'Accesos, roles, permisos y módulos habilitados.',
         icon: 'settings',
         permission: 'users.manage',
       },

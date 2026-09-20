@@ -262,7 +262,7 @@ export function SettingsPage() {
       <header className="page-header">
         <div>
           <h1 className="page-title">Administración</h1>
-          <p className="page-subtitle">Usuarios, roles y módulos de la instalación</p>
+          <p className="page-subtitle">Controla quién entra, qué puede hacer y qué módulos tiene disponibles</p>
         </div>
         <div className="page-header__actions">
           {view === 'users' && <button type="button" className="button button--primary" onClick={() => handleOpenModal()}>

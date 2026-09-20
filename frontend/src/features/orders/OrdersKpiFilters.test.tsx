@@ -70,6 +70,16 @@ afterEach(() => {
 
 
 describe('KPI del catálogo como filtros', () => {
+  it('separa el propósito de la página del nombre del módulo', async () => {
+    stub()
+    renderOrders()
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Órdenes de trabajo' })).toBeTruthy()
+    expect(screen.getByText('Seguimiento de plazos, avance y estado del catálogo operativo')).toBeTruthy()
+    expect(screen.queryByText('Fabricación y abastecimiento de cada OT, de la más reciente a la más antigua')).toBeNull()
+    expect(await screen.findByRole('heading', { level: 2, name: 'Catálogo operativo' })).toBeTruthy()
+  })
+
   it('cada KPI es un control accesible, no un texto decorativo', async () => {
     stub()
     renderOrders()
@@ -202,5 +212,34 @@ describe('KPI del catálogo como filtros', () => {
     await actor.click(screen.getByRole('button', { name: /Tarjetas/ }))
     expect(within(strip).getAllByRole('button')[2].getAttribute('aria-pressed')).toBe('true')
     expect(lastQuery(fetchMock).get('status')).toBe('En Proceso')
+  })
+
+  it('expone los filtros activos y permite restablecerlos juntos', async () => {
+    const fetchMock = stub()
+    const actor = userEvent.setup()
+    renderOrders()
+
+    const strip = await screen.findByLabelText('Resumen del catálogo de órdenes')
+    await actor.click(within(strip).getAllByRole('button')[2])
+    await actor.type(screen.getByLabelText('Buscar órdenes de trabajo'), 'CENS')
+    await actor.click(screen.getByRole('button', { name: 'Buscar' }))
+
+    const range = screen.getByRole('group', { name: 'Filtrar por fecha de inicio' })
+    const inputs = Array.from(range.querySelectorAll('input'))
+    await actor.type(inputs[0], '2026-02-01')
+
+    const active = await screen.findByLabelText('Filtros activos')
+    expect(within(active).getByRole('button', { name: 'Quitar filtro En proceso' })).toBeTruthy()
+    expect(within(active).getByRole('button', { name: 'Quitar búsqueda CENS' })).toBeTruthy()
+    expect(within(active).getByRole('button', { name: 'Quitar rango de fecha de inicio' })).toBeTruthy()
+
+    await actor.click(within(active).getByRole('button', { name: 'Restablecer' }))
+    await waitFor(() => {
+      const query = lastQuery(fetchMock)
+      expect(query.get('status')).toBeNull()
+      expect(query.get('search')).toBeNull()
+      expect(query.get('start_from')).toBeNull()
+    })
+    expect(screen.queryByLabelText('Filtros activos')).toBeNull()
   })
 })

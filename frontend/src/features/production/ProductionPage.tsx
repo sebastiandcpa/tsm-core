@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { ApiClientError } from '../../shared/api/client'
 import { getProductionTracking } from './api'
 import { Icon } from '../../shared/ui/Icon'
+import { FilterMenu } from '../../shared/ui/FilterMenu'
 import { EmptyState, ErrorState, SkeletonTable } from '../../shared/ui/PageState'
 import { ProductionQueueRow } from './components/ProductionQueueRow'
 import type {
@@ -25,6 +26,12 @@ const emptyData: ProductionTrackingData = {
 }
 
 const number = new Intl.NumberFormat('es-PE', { maximumFractionDigits: 1 })
+const ATTENTION_FILTERS = [
+  { value: 'all', label: 'Todas las OTs' },
+  { value: 'attention', label: 'Con alertas' },
+  { value: 'delayed', label: 'Fuera de fecha' },
+  { value: 'unprepared', label: 'Sin Packing List' },
+]
 
 export function ProductionPage() {
   const [data, setData] = useState(emptyData)
@@ -56,7 +63,7 @@ export function ProductionPage() {
       <header className="page-header">
         <div>
           <h1 className="page-title">Producción</h1>
-          <p className="page-subtitle">Trabajo activo, rutas de fabricación y avance físico por orden</p>
+          <p className="page-subtitle">Rutas activas, avance físico y bloqueos que requieren atención</p>
         </div>
         <span className="page-header__note"><Icon name="production" /> Seguimiento de planta</span>
       </header>
@@ -107,17 +114,14 @@ export function ProductionPage() {
               )}
             </label>
             <div className="tracking-toolbar__actions">
-              <label className="toolbar-select tracking-filter-select">
-                <Icon name="filter" className="tracking-filter-select__icon" />
-                <span className="sr-only">Filtrar alertas de seguimiento</span>
-                <select value={attention} onChange={(event) => setAttention(event.target.value as ProductionTrackingAttention)}>
-                  <option value="all">Todas las OTs activas</option>
-                  <option value="attention">Con alertas</option>
-                  <option value="delayed">Fuera de fecha</option>
-                  <option value="unprepared">Sin Packing List</option>
-                </select>
-                <Icon name="chevronDown" className="tracking-filter-select__chevron" />
-              </label>
+              <FilterMenu
+                className="tracking-filter-menu"
+                label="Alerta"
+                ariaLabel="Filtrar alertas de seguimiento"
+                value={attention}
+                options={ATTENTION_FILTERS}
+                onChange={(value) => setAttention(value as ProductionTrackingAttention)}
+              />
               <button className="button button--primary tracking-apply-btn" type="submit">Aplicar</button>
             </div>
           </form>

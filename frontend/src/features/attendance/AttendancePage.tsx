@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Icon } from '../../shared/ui/Icon'
+import { FilterMenu } from '../../shared/ui/FilterMenu'
 import { tabStop, useTablistKeys } from '../../shared/ui/useTablistKeys'
 import { AttendanceToasts, type AttendanceToast } from './components/AttendanceToasts'
 import { MovementFeed } from './components/MovementFeed'
@@ -12,7 +13,7 @@ import './attendance.css'
 
 const STATUSES: PresenceStatus[] = ['IN_PLANT', 'LEFT', 'NO_RECORD']
 const STATUS_FILTERS: Array<{ value: '' | PresenceStatus; label: string }> = [
-  { value: '', label: 'Estado: todos' },
+  { value: '', label: 'Todos' },
   { value: 'IN_PLANT', label: 'En planta' },
   { value: 'LEFT', label: 'Fuera de planta' },
   { value: 'NO_RECORD', label: 'Sin registro' },
@@ -132,7 +133,7 @@ export function AttendancePage() {
       <header className="att-head">
         <div className="att-head__title">
           <h1 className="page-title">Control de asistencia</h1>
-          <p className="page-subtitle">Visualiza en tiempo real los ingresos y salidas del personal.</p>
+          <p className="page-subtitle">Quién está en planta, desde cuándo y con qué marcación</p>
         </div>
 
         <div className="att-now">
@@ -191,12 +192,14 @@ export function AttendancePage() {
               onChange={(event) => setSearch(event.target.value)}
             />
           </label>
-          <label className="toolbar-select att-status">
-            <span className="sr-only">Filtrar por estado</span>
-            <select value={status} onChange={(event) => setStatus(event.target.value as '' | PresenceStatus)}>
-              {STATUS_FILTERS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-            </select>
-          </label>
+          <FilterMenu
+            className="att-status"
+            label="Estado"
+            ariaLabel="Filtrar asistencia por estado"
+            value={status}
+            options={STATUS_FILTERS}
+            onChange={(value) => setStatus(value as '' | PresenceStatus)}
+          />
           {hasFilters && (
             <button
               type="button"

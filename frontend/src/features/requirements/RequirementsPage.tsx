@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { Icon } from '../../shared/ui/Icon'
+import { FilterMenu } from '../../shared/ui/FilterMenu'
 import { ApiErrorState, EmptyState, SkeletonTable } from '../../shared/ui/PageState'
 import { StatusBadge } from '../../shared/ui/StatusBadge'
 import { useTablistKeys, tabStop } from '../../shared/ui/useTablistKeys'
@@ -19,7 +20,7 @@ const TYPE_TABS: { id: TypeFilter; label: string }[] = [
 ]
 
 const STATUS_FILTERS = [
-  { value: '', label: 'Todos los estados' },
+  { value: '', label: 'Todos' },
   { value: 'PENDIENTE', label: 'Pendiente' },
   { value: 'EN_PROCESO', label: 'En proceso' },
   { value: 'COMPLETADO', label: 'Completado' },
@@ -97,7 +98,7 @@ export function RequirementsPage() {
       <header className="page-header">
         <div>
           <h1 className="page-title">Requerimientos</h1>
-          <p className="page-subtitle">Compras y servicios solicitados para las órdenes de trabajo</p>
+          <p className="page-subtitle">Sigue lo que falta comprar o contratar para cada OT</p>
         </div>
         {canCreate && (
           <div className="page-header__actions">
@@ -155,18 +156,14 @@ export function RequirementsPage() {
             <button type="submit" className="button button--secondary">Buscar</button>
           </form>
 
-          <label className="toolbar-select">
-            <span className="sr-only">Filtrar por estado</span>
-            <select
-              value={estado}
-              onChange={(event) => { setEstado(event.target.value); setPage(1) }}
-            >
-              {STATUS_FILTERS.map((option) => (
-                <option key={option.value} value={option.value}>{option.label}</option>
-              ))}
-            </select>
-            <Icon name="chevronDown" />
-          </label>
+          <FilterMenu
+            className="requirements-status-filter"
+            label="Estado"
+            ariaLabel="Filtrar requerimientos por estado"
+            value={estado}
+            options={STATUS_FILTERS}
+            onChange={(value) => { setEstado(value); setPage(1) }}
+          />
         </div>
 
         {loading && <div className="table-placeholder"><SkeletonTable rows={8} /></div>}

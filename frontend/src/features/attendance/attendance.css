@@ -175,7 +175,7 @@
 .att-toolbar__filters { display: flex; align-items: center; gap: 8px; flex: 1 1 360px; justify-content: flex-end; min-width: 0; }
 .att-search { flex: 0 1 320px; min-width: 0; }
 .att-search input { width: 100%; }
-.att-status { flex: 0 0 auto; }
+.att-status { flex: 0 0 auto; height: 34px; }
 .att-clear {
   height: 34px;
   padding: 0 8px;

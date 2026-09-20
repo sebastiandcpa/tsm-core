@@ -60,7 +60,7 @@ export function ReportsPage() {
       <header className="page-header">
         <div>
           <h1 className="page-title">Reportes operativos</h1>
-          <p className="page-subtitle">Generación de reportes por orden de trabajo</p>
+          <p className="page-subtitle">Convierte el avance registrado en entregables listos para revisar</p>
         </div>
         <span className="page-header__note">
           <Icon name="reports" /> {canGenerate ? '1 reporte disponible' : 'Solo consulta'}
