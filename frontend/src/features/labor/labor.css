@@ -1,0 +1,266 @@
+/* ===== TAREO DIARIO =====
+   La pantalla se llena de pie, al cierre del turno, y la llena gente que no
+   usa una computadora todos los días. De ahí las tres reglas de esta hoja:
+   una sola columna, texto grande y controles que se tocan con el dedo (48px
+   de alto mínimo, el tamaño de un pulgar). Nada depende del color solo. */
+
+.labor-page {
+  --labor-control: 52px;
+  max-width: 720px;
+  margin: 0 auto;
+  gap: 16px;
+}
+
+/* ===== DÍA ===== */
+.labor-day {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+}
+
+.labor-day__step {
+  min-height: var(--labor-control);
+  padding-inline: 14px;
+  font-size: 14px;
+}
+
+.labor-day__current {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  text-align: center;
+}
+
+.labor-day__current strong {
+  color: var(--tsm-fg-default);
+  font-size: 19px;
+  font-weight: 700;
+}
+
+/* En español sólo va en mayúscula la primera letra: «Lunes 21 de setiembre»,
+   no «Lunes 21 De Setiembre», que es lo que hace `capitalize`. */
+.labor-day__current strong::first-letter { text-transform: uppercase; }
+
+.labor-day__current input {
+  min-height: 38px;
+  padding: 0 10px;
+  border: 1px solid var(--tsm-border);
+  border-radius: var(--tsm-radius-control);
+  background: var(--tsm-bg-surface);
+  color: var(--tsm-fg-subtle);
+  font: inherit;
+  font-size: 14px;
+}
+
+/* ===== FORMULARIO ===== */
+.labor-form {
+  display: grid;
+  gap: 16px;
+  padding: 18px;
+}
+
+.labor-form h2 {
+  margin: 0;
+  color: var(--tsm-fg-default);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.labor-field { display: grid; gap: 7px; }
+
+/* El número de paso es parte de la etiqueta: dice en qué orden se llena. */
+.labor-field > span {
+  color: var(--tsm-fg-default);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.labor-field select {
+  width: 100%;
+  min-height: var(--labor-control);
+  padding: 0 12px;
+  border: 1px solid var(--tsm-border-strong);
+  border-radius: var(--tsm-radius-control);
+  background: var(--tsm-bg-surface);
+  color: var(--tsm-fg-default);
+  font: inherit;
+  font-size: 16px;
+}
+
+.labor-field select:focus-visible,
+.labor-hours input:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+
+/* ===== HORAS =====
+   Tres formas de poner el mismo número: los botones grandes, el teclado, o
+   un atajo de la jornada. Ninguna obliga a apuntar con precisión. */
+.labor-hours__row {
+  display: grid;
+  grid-template-columns: var(--labor-control) minmax(0, 1fr) var(--labor-control);
+  gap: 10px;
+}
+
+.labor-hours__step {
+  min-height: var(--labor-control);
+  border: 1px solid var(--tsm-border-strong);
+  border-radius: var(--tsm-radius-control);
+  background: var(--tsm-bg-surface-subtle);
+  color: var(--tsm-fg-default);
+  cursor: pointer;
+  font: inherit;
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.labor-hours__step:hover { background: var(--tsm-bg-hover); }
+
+.labor-hours input {
+  width: 100%;
+  min-height: var(--labor-control);
+  padding: 0 12px;
+  border: 1px solid var(--tsm-border-strong);
+  border-radius: var(--tsm-radius-control);
+  background: var(--tsm-bg-surface);
+  color: var(--tsm-fg-default);
+  font: inherit;
+  font-size: 22px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.labor-hours__quick { display: flex; gap: 8px; flex-wrap: wrap; }
+
+.labor-chip {
+  min-height: 42px;
+  padding: 0 16px;
+  border: 1px solid var(--tsm-border);
+  border-radius: var(--tsm-radius-pill);
+  background: var(--tsm-bg-surface);
+  color: var(--tsm-fg-subtle);
+  cursor: pointer;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.labor-chip.is-active {
+  border-color: var(--tsm-brand-solid);
+  background: var(--tsm-bg-selected);
+  color: var(--tsm-fg-brand);
+}
+
+/* ===== REPARTO DE LA JORNADA =====
+   El tipo de hora no se pregunta: se calcula con la jornada de 8 horas y se
+   dice antes de guardar, para que el número que queda registrado no sorprenda
+   a nadie. */
+.labor-split {
+  margin: 0;
+  padding: 10px 12px;
+  border-left: 3px solid var(--tsm-brand-solid);
+  border-radius: 0 var(--tsm-radius-control) var(--tsm-radius-control) 0;
+  background: var(--tsm-bg-selected);
+  color: var(--tsm-fg-default);
+  font-size: 14.5px;
+  line-height: 1.45;
+}
+
+.labor-split strong { font-weight: 700; font-variant-numeric: tabular-nums; }
+
+.labor-save { min-height: 56px; font-size: 17px; }
+
+/* ===== AVISOS =====
+   El texto dice qué pasó; el color sólo acompaña. */
+.labor-message {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid;
+  border-radius: var(--tsm-radius-control);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.labor-message.is-error {
+  border-color: var(--tsm-danger-border);
+  background: var(--tsm-danger-bg);
+  color: var(--tsm-danger-fg);
+}
+
+.labor-message.is-ok {
+  border-color: var(--tsm-success-border);
+  background: var(--tsm-success-bg);
+  color: var(--tsm-success-fg);
+}
+
+/* ===== LO REGISTRADO ===== */
+.labor-list { padding: 18px; }
+
+.labor-list > header { display: grid; gap: 4px; margin-bottom: 14px; }
+.labor-list h2 { margin: 0; color: var(--tsm-fg-default); font-size: 18px; font-weight: 700; }
+.labor-list > header p { margin: 0; color: var(--tsm-fg-subtle); font-size: 15px; }
+.labor-list > header strong { color: var(--tsm-fg-default); font-size: 17px; }
+.labor-list > header em { color: var(--tsm-warning-fg); font-style: normal; font-weight: 600; }
+
+.labor-people { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
+
+.labor-people > li {
+  padding: 12px 14px;
+  border: 1px solid var(--tsm-border);
+  border-radius: var(--tsm-radius-control);
+  background: var(--tsm-bg-surface-subtle);
+}
+
+/* El nombre y su total del día se leen juntos: es lo que se canta en voz
+   alta para confirmar con el trabajador antes de cerrar. */
+.labor-person {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.labor-person strong { color: var(--tsm-fg-default); font-size: 17px; }
+.labor-person__total { color: var(--tsm-fg-default); font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+.labor-entries { display: grid; gap: 6px; margin: 10px 0 0; padding: 0; list-style: none; }
+
+.labor-entries > li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: var(--tsm-radius-control);
+  background: var(--tsm-bg-surface);
+}
+
+.labor-entry__ot { color: var(--tsm-fg-default); font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.labor-entry__process { overflow: hidden; color: var(--tsm-fg-subtle); font-size: 14px; text-overflow: ellipsis; white-space: nowrap; }
+.labor-entry__hours { color: var(--tsm-fg-default); font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.labor-entry__hours em { color: var(--tsm-warning-fg); font-size: 13px; font-style: normal; font-weight: 600; }
+
+.labor-entry__remove {
+  min-height: 38px;
+  padding: 0 12px;
+  border: 1px solid var(--tsm-border);
+  border-radius: var(--tsm-radius-control);
+  background: var(--tsm-bg-surface);
+  color: var(--tsm-danger-fg);
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.labor-entry__remove:hover:not(:disabled) { border-color: var(--tsm-danger-fg); background: var(--tsm-danger-bg); }
+
+/* En el celular, que es donde se llena en planta, los pasos ocupan todo el
+   ancho y el día se apila para no encoger los botones. */
+@media (max-width: 560px) {
+  .labor-day { grid-template-columns: 1fr 1fr; }
+  .labor-day__current { grid-column: 1 / -1; order: -1; }
+  .labor-entries > li { grid-template-columns: auto minmax(0, 1fr); row-gap: 6px; }
+  .labor-entry__hours { grid-column: 1; }
+  .labor-entry__remove { grid-column: 2; justify-self: end; }
+}

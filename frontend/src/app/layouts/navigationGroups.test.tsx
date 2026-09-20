@@ -89,8 +89,8 @@ describe('Estructura del menú', () => {
   it('agrupa el resto de módulos en Recursos y Gestión', () => {
     expect(NAV_GROUPS.map((group) => group.label)).toEqual(['Recursos', 'Gestión'])
     expect(NAV_GROUPS.flatMap((group) => group.items.map((item) => item.label))).toEqual([
-      'Personal de Producción', 'Control de asistencia', 'Almacén', 'Requerimientos',
-      'Reportes', 'Administración',
+      'Personal de Producción', 'Control de asistencia', 'Tareo de producción',
+      'Almacén', 'Requerimientos', 'Reportes', 'Administración',
     ])
   })
 

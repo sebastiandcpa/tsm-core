@@ -19,6 +19,10 @@ HOURLY = Decimal('0.0001')
 #: Tipos de hora que la planilla distingue. Ambas pagan igual; el domingo sí
 #: lleva recargo, y por eso el factor depende de la fecha, no del tipo.
 HOUR_TYPES = ('JORNAL', 'H.S.')
+#: La jornada es de 8 horas: lo que una persona trabaja por encima de eso en
+#: el mismo día son horas suplementarias. La regla vive aquí y no en la
+#: pantalla, para que nadie tenga que acordarse de marcarlo.
+JORNAL_HOURS_PER_DAY = Decimal('8')
 SUNDAY_SURCHARGE = Decimal('1.50')
 NORMAL_SURCHARGE = Decimal('1.00')
 #: Tope duro por persona y día. No es la jornada esperada —la planta se queda
@@ -257,6 +261,46 @@ class ProductionLaborService:
         return record
 
     @classmethod
+    def register_day_hours(cls, values, *, actor_id):
+        """Registro de planta: horas de una persona en una OT y proceso.
+
+        El tipo no se pregunta. Las primeras 8 horas del día son jornal y el
+        resto, horas suplementarias; si la carga cruza ese límite se guardan
+        las dos filas que corresponden, que es lo que la planilla necesita
+        ver separado.
+        """
+        personnel_id = integer_input(values.get('personal_id'), 'personal_id')
+        work_date = work_date_input(values.get('fecha_trabajo'))
+        worked_hours = decimal_input(
+            values.get('horas_trabajadas'), 'horas_trabajadas', positive=True,
+        )
+        cls._guard_daily_total(
+            personnel_id=personnel_id, work_date=work_date, hours=worked_hours,
+        )
+        _progress_id, order_id, process_id = cls._destination(values)
+        records = []
+        for hour_type, hours in split_day_hours(personnel_id, work_date, worked_hours):
+            existing = RegistroTareoProduccion.query.filter_by(
+                activo=True, personal_id=personnel_id, fecha_trabajo=work_date,
+                ot_id=order_id, proceso_id=process_id, tipo_hora=hour_type,
+                avance_id=None,
+            ).first()
+            if existing is not None:
+                # Volver a cargar la misma OT y proceso el mismo día es sumar
+                # horas a lo ya registrado, no abrir otra fila igual.
+                records.append(cls.update(
+                    existing.id,
+                    {'horas_trabajadas': Decimal(existing.horas_trabajadas) + hours},
+                    actor_id=actor_id,
+                ))
+                continue
+            records.append(cls.create(
+                {**values, 'horas_trabajadas': hours, 'tipo_hora': hour_type},
+                actor_id=actor_id,
+            ))
+        return records
+
+    @classmethod
     def update(cls, record_id, values, *, actor_id):
         record = db.session.get(RegistroTareoProduccion, record_id)
         if record is None or not record.activo:
@@ -367,6 +411,28 @@ def labor_metrics(*, progress_id=None, order_id=None):
             1 for record in records if record.costo_mano_obra_snapshot is None
         ),
     }
+
+
+def split_day_hours(personnel_id, work_date, hours):
+    """Reparte `hours` en jornal y horas extra según lo ya registrado ese día.
+
+    Devuelve una lista de `(tipo_hora, horas)` sin ceros: si la persona ya
+    completó su jornada, todo lo nuevo es H.S.
+    """
+    already = sum(
+        (
+            Decimal(record.horas_trabajadas)
+            for record in RegistroTareoProduccion.query.filter_by(
+                activo=True, personal_id=personnel_id,
+                fecha_trabajo=work_date, tipo_hora='JORNAL',
+            ).all()
+        ),
+        Decimal('0'),
+    )
+    remaining_shift = max(Decimal('0'), JORNAL_HOURS_PER_DAY - already)
+    regular = min(hours, remaining_shift)
+    overtime = hours - regular
+    return [pair for pair in (('JORNAL', regular), ('H.S.', overtime)) if pair[1] > 0]
 
 
 def daily_labor(work_date):

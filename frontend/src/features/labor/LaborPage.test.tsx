@@ -1,0 +1,200 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { SessionProvider } from '../../shared/session'
+import type { CurrentUser } from '../../shared/types'
+import { LaborPage } from './LaborPage'
+
+const coordinator: CurrentUser = {
+  id: 7,
+  display_name: 'Coordinador de planta',
+  roles: ['produccion_planta'],
+  permissions: ['ot.view', 'production.labor.view', 'production.labor.manage'],
+}
+
+const viewer: CurrentUser = {
+  id: 8,
+  display_name: 'Gerencia',
+  roles: ['gerencia'],
+  permissions: ['production.labor.view'],
+}
+
+const roster = {
+  personal: [
+    {
+      id: 11, nombre: 'Genaro Capcha', codigo_trabajador: '131', linea: 'TELECOM',
+      puesto_principal: { id: 2, nombre: 'Armador' },
+    },
+    {
+      id: 12, nombre: 'Ana Ruiz', codigo_trabajador: '064', linea: 'GRATING',
+      puesto_principal: { id: 2, nombre: 'Armador' },
+    },
+  ],
+  procesos: [
+    { id: 3, codigo: 'ARM', nombre: 'Armado' },
+    { id: 4, codigo: 'SOL', nombre: 'Soldado' },
+  ],
+  ots: [
+    { id: 101, ot: '2026-0126', cliente: 'CORFAMET', descripcion: 'Monopolo', en_proceso: true },
+    { id: 102, ot: '2025-0208', cliente: 'OTRO', descripcion: 'Torre', en_proceso: false },
+  ],
+}
+
+const emptyDay = { fecha: '2026-09-21', registros: [], totales_por_persona: [] }
+
+const filledDay = {
+  fecha: '2026-09-21',
+  registros: [
+    {
+      id: 501, ot_id: 101, proceso_id: 3, proceso_nombre: 'Armado',
+      personal: { id: 11, nombre: 'Genaro Capcha' }, fecha_trabajo: '2026-09-21',
+      horas_trabajadas: '6.000', tipo_hora: 'JORNAL' as const, nota: null,
+      pendiente_valorizar: false,
+    },
+    {
+      id: 502, ot_id: 102, proceso_id: 4, proceso_nombre: 'Soldado',
+      personal: { id: 11, nombre: 'Genaro Capcha' }, fecha_trabajo: '2026-09-21',
+      horas_trabajadas: '3.000', tipo_hora: 'H.S.' as const, nota: null,
+      pendiente_valorizar: true,
+    },
+  ],
+  totales_por_persona: [
+    { personal_id: 11, nombre: 'Genaro Capcha', horas: '9.000', registros: 2 },
+  ],
+}
+
+function json(body: unknown, status = 200): Response {
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    headers: new Headers({ 'content-type': 'application/json' }),
+    json: async () => body,
+  } as Response
+}
+
+function mockApi(day: unknown = emptyDay) {
+  const created: unknown[] = []
+  const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input)
+    if (url.includes('/labor/roster')) return json({ data: roster })
+    if (url.includes('/labor/daily') && init?.method === 'POST') {
+      created.push(JSON.parse(String(init.body)))
+      return json({ data: { registros: [{ id: 900 }] } }, 201)
+    }
+    if (url.includes('/labor/daily')) return json({ data: day })
+    if (init?.method === 'DELETE') return json({ data: { id: 501 } })
+    throw new Error(`fetch inesperado: ${url}`)
+  })
+  vi.stubGlobal('fetch', fetchMock)
+  return { created, fetchMock }
+}
+
+function renderPage(user: CurrentUser = coordinator) {
+  return render(
+    <SessionProvider user={user}><LaborPage /></SessionProvider>,
+  )
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  vi.setSystemTime(new Date('2026-09-21T15:00:00-05:00'))
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+  cleanup()
+  vi.unstubAllGlobals()
+})
+
+describe('Tareo diario', () => {
+  it('registra en cuatro pasos y deja lista a la persona para su siguiente OT', async () => {
+    const { created } = mockApi()
+    const actor = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    renderPage()
+
+    await screen.findByRole('heading', { name: 'Agregar horas' })
+    await actor.selectOptions(screen.getByLabelText(/Trabajador/), '11')
+    await actor.selectOptions(screen.getByLabelText(/Orden de trabajo/), '101')
+    await actor.selectOptions(screen.getByLabelText(/Proceso/), '3')
+    await actor.click(screen.getByRole('button', { name: '6 h' }))
+    await actor.click(screen.getByRole('button', { name: 'Guardar horas' }))
+
+    await waitFor(() => expect(created).toHaveLength(1))
+    // El tipo de hora no viaja: lo decide el servidor con la jornada de 8 h.
+    expect(created[0]).toEqual({
+      personal_id: 11,
+      ot_id: 101,
+      proceso_id: 3,
+      fecha_trabajo: '2026-09-21',
+      horas_trabajadas: '6',
+    })
+
+    // El trabajador sigue elegido —casi siempre tiene otra OT el mismo día— y
+    // la OT, el proceso y las horas quedan en blanco para la siguiente.
+    expect((screen.getByLabelText(/Trabajador/) as HTMLSelectElement).value).toBe('11')
+    expect((screen.getByLabelText(/Orden de trabajo/) as HTMLSelectElement).value).toBe('')
+    expect((screen.getByLabelText(/Proceso/) as HTMLSelectElement).value).toBe('')
+    expect((screen.getByLabelText('4 · Horas') as HTMLInputElement).value).toBe('')
+    expect((await screen.findByRole('status')).textContent).toContain('Se guardaron 6 h de Genaro Capcha')
+  })
+
+  it('anuncia el reparto entre jornal y horas extra antes de guardar', async () => {
+    mockApi(filledDay)
+    const actor = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    renderPage()
+
+    await screen.findByRole('heading', { name: 'Agregar horas' })
+    // Genaro ya tiene 6 h de jornal ese día; 4 h más cruzan la jornada.
+    await actor.selectOptions(screen.getByLabelText(/Trabajador/), '11')
+    await actor.click(screen.getByRole('button', { name: '4 h' }))
+
+    expect(screen.getByText(/Se guardarán/).textContent)
+      .toBe('Se guardarán 2 h de jornal y 2 h como horas extra.')
+  })
+
+  it('ofrece primero las OT en proceso', async () => {
+    mockApi()
+    renderPage()
+
+    const select = await screen.findByLabelText(/Orden de trabajo/)
+    const groups = within(select).getAllByRole('group')
+    expect(groups.map((group) => group.getAttribute('label'))).toEqual(['En proceso', 'Otras OT'])
+    expect(within(groups[0]).getByRole('option').textContent).toContain('2026-0126')
+  })
+
+  it('suma y avisa antes de llamar al servidor cuando faltan datos', async () => {
+    const { created } = mockApi()
+    const actor = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    renderPage()
+
+    await screen.findByRole('heading', { name: 'Agregar horas' })
+    await actor.selectOptions(screen.getByLabelText(/Trabajador/), '11')
+    await actor.click(screen.getByRole('button', { name: 'Guardar horas' }))
+
+    expect((await screen.findByRole('alert')).textContent)
+      .toBe('Completa trabajador, OT, proceso y horas.')
+    expect(created).toHaveLength(0)
+  })
+
+  it('muestra el total del día por persona y marca lo que falta valorizar', async () => {
+    mockApi(filledDay)
+    renderPage()
+
+    expect(await screen.findByText('Genaro Capcha')).toBeTruthy()
+    // El total de la persona y el del día coinciden con un solo trabajador.
+    expect(screen.getAllByText('9 h')).toHaveLength(2)
+    expect(screen.getByText(/1 persona · 2 registros/)).toBeTruthy()
+    expect(screen.getByText(/1 sin valorizar/)).toBeTruthy()
+    expect(screen.getByText('extra')).toBeTruthy()
+  })
+
+  it('sin permiso de registrar sólo deja consultar', async () => {
+    mockApi(filledDay)
+    renderPage(viewer)
+
+    await screen.findByText('Genaro Capcha')
+    expect(screen.queryByRole('heading', { name: 'Agregar horas' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Quitar' })).toBeNull()
+  })
+})

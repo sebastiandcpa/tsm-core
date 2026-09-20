@@ -14,7 +14,7 @@ from models.produccion import (
 )
 from services.production_labor_service import (
     ProductionLaborError, ProductionLaborService, daily_labor, labor_metrics,
-    surcharge_for,
+    split_day_hours, surcharge_for,
 )
 
 
@@ -70,6 +70,55 @@ def test_horas_se_imputan_a_la_ot_y_al_proceso_sin_elemento(app, ids):
         assert Decimal(record.costo_hora_snapshot) == Decimal('10.0000')
         assert Decimal(record.costo_mano_obra_snapshot) == Decimal('60.00')
         assert labor_metrics(order_id=ids['ot'])['man_hours'] == Decimal('6.000')
+
+
+def test_la_jornada_de_8_horas_separa_sola_el_jornal_de_las_extras(app, ids):
+    context = _plant_setup(app)
+    with app.app_context():
+        # Primera carga del día: 6 horas, todas dentro de la jornada.
+        primero = ProductionLaborService.register_day_hours(
+            _values(context, ids['ot'], horas_trabajadas='6'),
+            actor_id=ids['users']['editor'],
+        )
+        db.session.commit()
+        assert [(r.tipo_hora, str(Decimal(r.horas_trabajadas))) for r in primero] == [
+            ('JORNAL', '6.000'),
+        ]
+
+        # La segunda carga cruza las 8: completa la jornada y abre las extras.
+        # Al ser la misma OT y proceso, el jornal suma sobre la fila que ya
+        # existía en vez de repetirla.
+        segundo = ProductionLaborService.register_day_hours(
+            _values(context, ids['ot'], horas_trabajadas='4'),
+            actor_id=ids['users']['editor'],
+        )
+        db.session.commit()
+        assert [(r.tipo_hora, str(Decimal(r.horas_trabajadas))) for r in segundo] == [
+            ('JORNAL', '8.000'), ('H.S.', '2.000'),
+        ]
+
+        # Con la jornada ya completa, todo lo que sigue es hora extra.
+        tercero = ProductionLaborService.register_day_hours(
+            _values(context, ids['ot'], horas_trabajadas='1'),
+            actor_id=ids['users']['editor'],
+        )
+        db.session.commit()
+        assert [(r.tipo_hora, str(Decimal(r.horas_trabajadas))) for r in tercero] == [
+            ('H.S.', '3.000'),
+        ]
+
+        records, totals = daily_labor(date(2026, 9, 21))
+        # Dos filas, no cinco: una de jornal y una de extras.
+        assert len(records) == 2
+        assert totals[0]['horas'] == '11.000'
+
+
+def test_el_reparto_no_inventa_filas_vacias(app, ids):
+    context = _plant_setup(app)
+    with app.app_context():
+        assert split_day_hours(context['person'], date(2026, 9, 21), Decimal('8')) == [
+            ('JORNAL', Decimal('8')),
+        ]
 
 
 def test_la_ot_es_obligatoria_y_el_proceso_tambien(app, ids):

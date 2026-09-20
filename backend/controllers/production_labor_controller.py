@@ -506,6 +506,27 @@ def register_labor_routes(bp, api_error, permission_required):
             db.session.rollback()
             return api_error('INVALID_LABOR', str(exc), 409)
 
+    @bp.post('/production/labor/daily')
+    @permission_required('production.labor.manage')
+    def create_daily_labor():
+        """Carga del cierre de turno: una sola cifra de horas por OT y proceso.
+
+        El servidor la reparte entre jornal y horas extra según la jornada de
+        8 horas, de modo que quien registra no tiene que decidirlo.
+        """
+        try:
+            records = ProductionLaborService.register_day_hours(
+                _payload(), actor_id=current_user.id,
+            )
+            db.session.commit()
+            include_cost = current_user.has_permission(COST_VIEW)
+            return jsonify({'data': {
+                'registros': [record.to_dict(include_cost=include_cost) for record in records],
+            }}), 201
+        except ProductionLaborError as exc:
+            db.session.rollback()
+            return api_error('INVALID_LABOR', str(exc), 409)
+
     @bp.patch('/production/labor/<int:record_id>')
     @permission_required('production.labor.manage')
     def update_labor(record_id):

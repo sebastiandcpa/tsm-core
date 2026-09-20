@@ -108,6 +108,15 @@ export const NAV_GROUPS: NavGroup[] = [
         permission: 'attendance.view',
       },
       {
+        // Lo llena el coordinador de planta al cierre del turno: horas por OT
+        // y proceso. El costo de esas horas vive detrás de otro permiso.
+        to: '/labor',
+        label: 'Tareo de producción',
+        description: 'Horas trabajadas por OT y proceso, día a día.',
+        icon: 'timer',
+        permission: 'production.labor.view',
+      },
+      {
         to: '/warehouse',
         label: 'Almacén',
         description: 'Inventarios, insumos y movimientos de almacén.',

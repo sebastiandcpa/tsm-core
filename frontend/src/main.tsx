@@ -11,6 +11,7 @@ import './features/orders/orders.css'
 import './features/production/production.css'
 import './features/production/production-order.css'
 import './features/planning/planning.css'
+import './features/labor/labor.css'
 // Warehouse styles are now used by the OT workspace's Abastecimiento tab and
 // by the catalog's supply view, so they load globally rather than per page.
 import './features/warehouse/warehouse.css'
