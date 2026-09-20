@@ -27,6 +27,10 @@ PERMISSION_SEED = (
     ('production.labor.view', 'Consultar tareo de producción'),
     ('production.labor.manage', 'Registrar y corregir tareo de producción'),
     ('production.labor_cost.view', 'Consultar costos de mano de obra'),
+    # Comparar lo que producción registró contra lo que el tareo declara. Es
+    # una revisión de gestión, no una herramienta de planta: quien llena las
+    # horas no tiene por qué verse auditado mientras las llena.
+    ('production.labor.audit', 'Revisar diferencias entre producción y tareo'),
     ('production.personnel.rate.manage',
      'Configurar jornal y horas base del personal'),
     ('production.incident.create', 'Registrar incidencias de producción'),
@@ -136,6 +140,7 @@ ROLE_SEED = (
         'production.order.view', 'production.tracking.view', 'production.process.edit',
         'production.personnel.assign',
         'production.labor.view', 'production.labor.manage',
+        'production.labor.audit',
         'production.personnel.rate.manage',
         'planning.view', 'planning.edit', 'planning.schedule.edit',
         'warehouse.view', 'warehouse.movements.create',
@@ -161,7 +166,8 @@ ROLE_SEED = (
         'photos.view', 'photos.upload', 'photos.publish',
         'production.order.view', 'production.tracking.view', 'production.process.edit',
         'production.personnel.assign',
-        'production.labor.view', 'production.labor.manage',
+        # Sin tareo: las horas del personal se coordinan sólo entre Gerencia y
+        # el coordinador de planta, y Producción Oficina no participa de eso.
         # Crear, editar, cambiar estado y exportar; eliminar queda en NO.
         'requirements.view', 'requirements.create', 'requirements.edit',
         'requirements.status', 'requirements.export',
@@ -221,6 +227,7 @@ ROLE_SEED = (
     ('gerencia', 'Gerencia', _SEGUIMIENTO_CONSULTA + (
         'dashboard.view', 'ot.view',
         'production.labor.view', 'production.labor_cost.view',
+        'production.labor.audit',
     )),
 
     ('administracion', 'Administración', _SEGUIMIENTO_CONSULTA + (

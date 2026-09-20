@@ -219,6 +219,9 @@ class OTPlanificacion(db.Model):
     plan_termino_fabricacion = db.Column(db.Date, nullable=True)
     comp_termino_vigente = db.Column(db.Date, nullable=True)
     plan_despacho = db.Column(db.Date, nullable=True)
+    #: HH con que se cotizó la OT, cuando se conocen. Nula mientras nadie las
+    #: cargue: sin este dato no hay contra qué comparar, y no se supone uno.
+    horas_hombre_previstas = db.Column(db.Numeric(12, 2), nullable=True)
     prioridad_nivel = db.Column(
         db.SmallInteger,
         db.ForeignKey('prioridad_niveles.nivel', ondelete='RESTRICT'),

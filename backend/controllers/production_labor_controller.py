@@ -1,5 +1,6 @@
 """API adapter for validated production tareo and labor configuration."""
 
+import datetime
 import re
 import unicodedata
 
@@ -23,6 +24,7 @@ from services.personnel_directory import (
     has_references, personnel_reference_map, personnel_references,
     position_reference_map, position_references,
 )
+from services.labor_reconciliation import daily_differences
 from services.production_labor_service import (
     MONEY, ProductionLaborError, ProductionLaborService, daily_labor, decimal_input,
     integer_input, labor_metrics, work_date_input,
@@ -652,6 +654,30 @@ def register_labor_routes(bp, api_error, permission_required):
             'registros': [record.to_dict(include_cost=include_cost) for record in records],
             'totales_por_persona': totals,
         }})
+
+    @bp.get('/production/labor/differences')
+    @permission_required('production.labor.audit')
+    def labor_differences():
+        """Alertas del día: lo que producción y el tareo no dicen igual.
+
+        Son avisos, no bloqueos: nada impide registrar ni cerrar el día. El
+        permiso es propio porque quien llena las horas no tiene por qué verse
+        auditado mientras las llena.
+        """
+        try:
+            work_date = work_date_input(request.args.get('fecha'), 'fecha')
+        except ProductionLaborError as exc:
+            return api_error('INVALID_LABOR', str(exc), 400)
+        try:
+            differences = daily_differences(work_date, now=datetime.datetime.now(
+                datetime.timezone.utc,
+            ))
+        except Exception as exc:
+            db.session.rollback()
+            if _is_missing_schema(exc):
+                return api_error('SCHEMA_REQUIRED', _schema_required_message(), 409)
+            raise
+        return jsonify({'data': differences})
 
     @bp.get('/production/labor/metrics')
     @permission_required('production.labor.view')

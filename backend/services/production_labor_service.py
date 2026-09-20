@@ -19,6 +19,13 @@ HOURLY = Decimal('0.0001')
 #: Tipos de hora que la planilla distingue. Ambas pagan igual; el domingo sí
 #: lleva recargo, y por eso el factor depende de la fecha, no del tipo.
 HOUR_TYPES = ('JORNAL', 'H.S.')
+#: Destinos que no son una OT. La planta ya los usa en su registro de papel:
+#: son horas reales --limpieza, orden, mantenimiento-- que no pertenecen a
+#: ningun trabajo vendido y no deben cargarse a uno.
+COST_CENTERS = {
+    'CCO-002': 'Actividades generales de planta',
+}
+
 #: La jornada es de 8 horas: lo que una persona trabaja por encima de eso en
 #: el mismo día son horas suplementarias. La regla vive aquí y no en la
 #: pantalla, para que nadie tenga que acordarse de marcarlo.
@@ -34,6 +41,15 @@ MAX_HOURS_PER_DAY = Decimal('16')
 def surcharge_for(work_date):
     """1.50 el domingo, 1.00 el resto. Multiplica el costo, nunca las horas."""
     return SUNDAY_SURCHARGE if work_date.weekday() == 6 else NORMAL_SURCHARGE
+
+
+def cost_center_input(value, field='centro_costo'):
+    if value is None:
+        return None
+    normalized = str(value).strip().upper()
+    if normalized not in COST_CENTERS:
+        raise ProductionLaborError(f'{field} no pertenece al catalogo de centros de costo.')
+    return normalized
 
 
 def hour_type_input(value, field='tipo_hora'):
@@ -115,27 +131,47 @@ class ProductionLaborService:
 
     @classmethod
     def _destination(cls, values, *, current=None):
-        """Resuelve el destino: avance concreto, u OT + proceso de planta.
+        """Resuelve el destino: avance, OT + proceso, o centro de costo.
 
-        Son dos caminos legítimos de la misma imputación. El de planta conoce
+        Son tres caminos legítimos de la misma imputación. El de planta conoce
         persona, OT, proceso, fecha y horas; el elemento no siempre se sabe y
-        no se inventa.
+        no se inventa. Y hay horas que no pertenecen a ninguna OT: van a un
+        centro de costo en lugar de cargarse a un trabajo que no las consumió.
+
+        Devuelve ``(avance_id, ot_id, proceso_id, centro_costo)``.
         """
         progress_id = values.get('avance_id', current.avance_id if current else None)
         order_id = values.get('ot_id', current.ot_id if current else None)
         process_id = values.get('proceso_id', current.proceso_id if current else None)
+        cost_center = cost_center_input(
+            values.get('centro_costo', current.centro_costo if current else None)
+        )
+        if cost_center is not None:
+            if order_id is not None:
+                raise ProductionLaborError(
+                    'Las horas van a una OT o a un centro de costo, no a los dos.'
+                )
+            # El proceso queda opcional: limpiar la nave no es un proceso de
+            # fabricación y no se le inventa uno.
+            resolved_process = (
+                cls._process(integer_input(process_id, 'proceso_id')).id
+                if process_id is not None else None
+            )
+            return None, None, resolved_process, cost_center
         if progress_id is not None:
             progress, _component, packing, order = cls._context(
                 integer_input(progress_id, 'avance_id'), writable=True,
             )
-            return progress.id, packing.ot_id, progress.proceso_id
+            return progress.id, packing.ot_id, progress.proceso_id, None
         if order_id is None:
-            raise ProductionLaborError('Indica la OT o el avance al que imputar las horas.')
+            raise ProductionLaborError(
+                'Indica la OT, el centro de costo o el avance al que imputar las horas.'
+            )
         order = cls._order(integer_input(order_id, 'ot_id'), writable=True)
         if process_id is None:
             raise ProductionLaborError('proceso_id es obligatorio al imputar a una OT.')
         process = cls._process(integer_input(process_id, 'proceso_id'))
-        return None, order.item, process.id
+        return None, order.item, process.id, None
 
     @classmethod
     def _guard_duplicate(cls, *, personnel_id, work_date, order_id, process_id,
@@ -224,7 +260,7 @@ class ProductionLaborService:
         worked_hours = decimal_input(values.get('horas_trabajadas'), 'horas_trabajadas', positive=True)
         hour_type = hour_type_input(values.get('tipo_hora'))
         note = cls._note(values.get('nota'))
-        progress_id, order_id, process_id = cls._destination(values)
+        progress_id, order_id, process_id, cost_center = cls._destination(values)
         person = cls._person(personnel_id)
         # El puesto ejecutado es normalmente el principal de la persona; sólo se
         # envía cuando ese día hizo otro trabajo.
@@ -248,7 +284,7 @@ class ProductionLaborService:
         )
         record = RegistroTareoProduccion(
             avance_id=progress_id, ot_id=order_id, proceso_id=process_id,
-            personal_id=personnel_id,
+            centro_costo=cost_center, personal_id=personnel_id,
             puesto_ejecutado_id=position_id, fecha_trabajo=work_date,
             horas_trabajadas=worked_hours, tipo_hora=hour_type,
             factor_recargo=surcharge, nota=note,
@@ -277,13 +313,13 @@ class ProductionLaborService:
         cls._guard_daily_total(
             personnel_id=personnel_id, work_date=work_date, hours=worked_hours,
         )
-        _progress_id, order_id, process_id = cls._destination(values)
+        _progress_id, order_id, process_id, cost_center = cls._destination(values)
         records = []
         for hour_type, hours in split_day_hours(personnel_id, work_date, worked_hours):
             existing = RegistroTareoProduccion.query.filter_by(
                 activo=True, personal_id=personnel_id, fecha_trabajo=work_date,
                 ot_id=order_id, proceso_id=process_id, tipo_hora=hour_type,
-                avance_id=None,
+                centro_costo=cost_center, avance_id=None,
             ).first()
             if existing is not None:
                 # Volver a cargar la misma OT y proceso el mismo día es sumar
@@ -307,7 +343,9 @@ class ProductionLaborService:
             raise ProductionLaborError('El registro de tareo no está disponible.')
         new_person_id = values.get('personal_id', record.personal_id)
         new_position_id = values.get('puesto_ejecutado_id', record.puesto_ejecutado_id)
-        progress_id, order_id, process_id = cls._destination(values, current=record)
+        progress_id, order_id, process_id, cost_center = cls._destination(
+            values, current=record,
+        )
         person = cls._person(integer_input(new_person_id, 'personal_id'))
         cls._position(person, integer_input(new_position_id, 'puesto_ejecutado_id'))
         worked_hours = (
@@ -335,6 +373,7 @@ class ProductionLaborService:
         record.avance_id = progress_id
         record.ot_id = order_id
         record.proceso_id = process_id
+        record.centro_costo = cost_center
         record.personal_id = new_person_id
         record.puesto_ejecutado_id = new_position_id
         record.horas_trabajadas = worked_hours
@@ -382,6 +421,7 @@ class ProductionLaborService:
             cls._context(record.avance_id, writable=True)
         elif record.ot_id is not None:
             cls._order(record.ot_id, writable=True)
+        # Un centro de costo no tiene ciclo de vida que consultar.
         record.activo = False
         record.anulado_por_id = actor_id
         record.modificado_por_id = actor_id

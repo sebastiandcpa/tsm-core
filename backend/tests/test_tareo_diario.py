@@ -290,6 +290,52 @@ def test_el_coordinador_de_planta_registra_horas_y_no_ve_dinero(app, client, ids
     assert 'costo_mano_obra_snapshot' not in body['registros'][0]
 
 
+def test_las_horas_sin_ot_van_a_un_centro_de_costo(app, ids):
+    context = _plant_setup(app)
+    with app.app_context():
+        # Limpieza de nave: horas reales que no pertenecen a ninguna OT.
+        registros = ProductionLaborService.register_day_hours({
+            'personal_id': context['person'],
+            'centro_costo': 'CCO-002',
+            'fecha_trabajo': '2026-09-21',
+            'horas_trabajadas': '4',
+        }, actor_id=ids['users']['editor'])
+        db.session.commit()
+        assert len(registros) == 1
+        registro = registros[0]
+        assert registro.centro_costo == 'CCO-002'
+        assert registro.ot_id is None
+        assert registro.proceso_id is None
+        # Esas horas no se cargan a ninguna OT.
+        assert labor_metrics(order_id=ids['ot'])['man_hours'] == Decimal('0.000')
+
+        # Un centro de costo que no existe se rechaza en lugar de guardarse.
+        try:
+            ProductionLaborService.register_day_hours({
+                'personal_id': context['person'], 'centro_costo': 'INVENTADO',
+                'fecha_trabajo': '2026-09-21', 'horas_trabajadas': '1',
+            }, actor_id=ids['users']['editor'])
+        except ProductionLaborError as exc:
+            assert 'centro' in str(exc).lower()
+        else:  # pragma: no cover
+            raise AssertionError('se aceptó un centro de costo inexistente')
+
+
+def test_no_se_imputa_a_una_ot_y_a_un_centro_de_costo_a_la_vez(app, ids):
+    context = _plant_setup(app)
+    with app.app_context():
+        try:
+            ProductionLaborService.register_day_hours({
+                'personal_id': context['person'], 'ot_id': ids['ot'],
+                'centro_costo': 'CCO-002', 'proceso_id': context['process'],
+                'fecha_trabajo': '2026-09-21', 'horas_trabajadas': '3',
+            }, actor_id=ids['users']['editor'])
+        except ProductionLaborError as exc:
+            assert 'no a los dos' in str(exc)
+        else:  # pragma: no cover
+            raise AssertionError('se imputaron las mismas horas a dos destinos')
+
+
 def test_una_ot_archivada_no_admite_tareo(app, ids):
     context = _plant_setup(app)
     with app.app_context():

@@ -1456,13 +1456,15 @@ class RegistroTareoProduccion(db.Model):
         db.CheckConstraint('costo_hora_snapshot >= 0', name='ck_tareo_costo_hora_nonnegative'),
         db.CheckConstraint('costo_mano_obra_snapshot >= 0', name='ck_tareo_costo_nonnegative'),
         db.CheckConstraint(
-            'avance_id IS NOT NULL OR ot_id IS NOT NULL', name='ck_tareo_destino',
+            'avance_id IS NOT NULL OR ot_id IS NOT NULL OR centro_costo IS NOT NULL',
+            name='ck_tareo_destino',
         ),
         db.CheckConstraint("tipo_hora IN ('JORNAL','H.S.')", name='ck_tareo_tipo_hora'),
         db.CheckConstraint('factor_recargo > 0', name='ck_tareo_factor_positive'),
         db.Index('ix_tareo_avance_fecha', 'avance_id', 'fecha_trabajo'),
         db.Index('ix_tareo_personal_fecha', 'personal_id', 'fecha_trabajo'),
         db.Index('ix_tareo_ot_fecha', 'ot_id', 'fecha_trabajo'),
+        db.Index('ix_tareo_centro_costo_fecha', 'centro_costo', 'fecha_trabajo'),
     )
 
     id = db.Column(db.Integer, primary_key=True)
@@ -1483,6 +1485,10 @@ class RegistroTareoProduccion(db.Model):
         db.ForeignKey('procesos_produccion.id', ondelete='RESTRICT'),
         nullable=True,
     )
+    #: Destino de las horas que no pertenecen a ninguna OT —limpieza, orden,
+    #: mantenimiento—. Excluyente con la OT: unas horas se gastan en un
+    #: trabajo o en el otro, nunca en los dos.
+    centro_costo = db.Column(db.String(20), nullable=True)
     personal_id = db.Column(
         db.Integer,
         db.ForeignKey('personal_produccion.id', ondelete='RESTRICT'),
@@ -1558,6 +1564,7 @@ class RegistroTareoProduccion(db.Model):
             'origen': self.origen,
             'activo': self.activo,
             'ot_id': self.ot_id,
+            'centro_costo': self.centro_costo,
             'componente_id': progress.componente_id if progress else None,
             # El proceso propio manda; el del avance queda como respaldo para
             # las filas que nacieron imputadas a un elemento concreto.

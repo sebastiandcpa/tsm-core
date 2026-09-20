@@ -40,6 +40,7 @@ from models.produccion import (
     RutaProceso,
     RutaProduccion,
 )
+from services.production_labor_service import COST_CENTERS
 from utils.schema_capabilities import get_schema_capabilities
 
 
@@ -191,25 +192,47 @@ def _overlapping_orders(period):
 
 
 def _tareo_scope(period):
-    """Tareo rows joined to their OT, restricted to the period. One query."""
+    """Filas de tareo del período, con su OT y proceso. Una sola consulta.
+
+    La OT y el proceso se leen de la propia fila. Antes se deducían recorriendo
+    elemento -> packing list -> OT, y ese camino dejaba fuera todo el tareo de
+    planta, que se imputa a la OT sin conocer el elemento: el dashboard habría
+    seguido mostrando cero por más horas que registrara el coordinador.
+
+    Las filas de un centro de costo entran con ``ot_id`` nulo. Son horas reales
+    que no pertenecen a ninguna OT, así que cuentan en los totales del período
+    y quedan fuera de los cortes por OT, que es donde no deben aparecer.
+    """
     return (
         select(
-            PackingList.ot_id.label('ot_id'),
+            func.coalesce(
+                RegistroTareoProduccion.ot_id, PackingList.ot_id,
+            ).label('ot_id'),
+            RegistroTareoProduccion.centro_costo.label('centro_costo'),
             RegistroTareoProduccion.personal_id.label('personal_id'),
             RegistroTareoProduccion.fecha_trabajo.label('fecha_trabajo'),
             RegistroTareoProduccion.horas_trabajadas.label('horas'),
-            AvanceElementoProceso.proceso_id.label('proceso_id'),
+            RegistroTareoProduccion.tipo_hora.label('tipo_hora'),
+            RegistroTareoProduccion.costo_mano_obra_snapshot.label('costo'),
+            func.coalesce(
+                RegistroTareoProduccion.proceso_id, AvanceElementoProceso.proceso_id,
+            ).label('proceso_id'),
         )
         .select_from(RegistroTareoProduccion)
+        # Uniones opcionales: el tareo de planta no tiene avance, y el que sí
+        # lo tiene conserva por ahí su OT aunque la columna esté vacía. Ningún
+        # registro se pierde por el camino que haya usado para nacer.
         .join(
             AvanceElementoProceso,
             AvanceElementoProceso.id == RegistroTareoProduccion.avance_id,
+            isouter=True,
         )
         .join(
             ComponenteOT,
             ComponenteOT.id == AvanceElementoProceso.componente_id,
+            isouter=True,
         )
-        .join(PackingList, PackingList.id == ComponenteOT.pl_id)
+        .join(PackingList, PackingList.id == ComponenteOT.pl_id, isouter=True)
         .where(
             RegistroTareoProduccion.activo.is_(True),
             RegistroTareoProduccion.fecha_trabajo >= period.start,
@@ -217,6 +240,46 @@ def _tareo_scope(period):
         )
         .subquery()
     )
+
+
+def _labor_quality(period):
+    """Lo que el período dice de sí mismo: extras, sin valorizar y no-OT.
+
+    Son tres cifras que el Excel nunca pudo dar y que se leen antes que
+    cualquier gráfico: cuánto se fue en horas extra, cuántas horas siguen sin
+    costo porque a alguien le falta el jornal, y cuánto trabajo no perteneció
+    a ninguna OT.
+    """
+    scope = _tareo_scope(period)
+    overtime = db.session.execute(select(
+        func.coalesce(func.sum(scope.c.horas), 0)
+    ).where(scope.c.tipo_hora == 'H.S.')).scalar()
+    unpriced = db.session.execute(select(
+        func.coalesce(func.sum(scope.c.horas), 0),
+        func.count(),
+    ).where(scope.c.costo.is_(None))).one()
+    centers = db.session.execute(
+        select(
+            scope.c.centro_costo,
+            func.coalesce(func.sum(scope.c.horas), 0).label('horas'),
+        )
+        .where(scope.c.centro_costo.isnot(None))
+        .group_by(scope.c.centro_costo)
+        .order_by(func.coalesce(func.sum(scope.c.horas), 0).desc())
+    ).all()
+    return {
+        'overtime_hours': _hours(overtime),
+        'unpriced_hours': _hours(unpriced[0]),
+        'unpriced_records': int(unpriced[1] or 0),
+        'cost_center_hours': [
+            {
+                'code': row.centro_costo,
+                'name': COST_CENTERS.get(row.centro_costo, row.centro_costo),
+                'man_hours': _hours(row.horas),
+            }
+            for row in centers
+        ],
+    }
 
 
 def _tareo_by_order(period):
@@ -1179,6 +1242,14 @@ def build_dashboard(period, *, include_confidential=False, today=None):
             'man_hours_by_order': by_order,
             'man_hours_by_order_process': by_order_process,
         },
+        # Lo que el propio registro dice de su calidad: horas extra, horas sin
+        # valorizar y trabajo ajeno a toda OT. No es un gráfico, es la letra
+        # chica que decide si los gráficos se pueden creer.
+        'labor_quality': (
+            _labor_quality(period) if tareo_ready
+            else {'overtime_hours': None, 'unpriced_hours': None,
+                  'unpriced_records': 0, 'cost_center_hours': []}
+        ),
         'orders': orders,
         'alerts': alerts,
         'data_quality': quality.as_dict(),
