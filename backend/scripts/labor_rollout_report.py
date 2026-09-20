@@ -85,6 +85,24 @@ def main():
         for row in _rows(connection, 'SELECT clave, nombre FROM roles_sistema ORDER BY clave'):
             print(f'  {row[0]:<24} {row[1]}')
 
+        # Quién ve las horas y quién ve lo que cuestan. Se lee de la base y no
+        # del catálogo: el catálogo gobierna una base nueva, y en la que ya
+        # existe un permiso concedido antes sigue ahí hasta que se retire.
+        _section('Quién alcanza el tareo')
+        granted = _rows(
+            connection,
+            """SELECT r.clave, string_agg(p.clave, ', ' ORDER BY p.clave)
+               FROM roles_sistema r
+               JOIN rol_permisos rp ON rp.rol_id = r.id
+               JOIN permisos_sistema p ON p.id = rp.permiso_id
+               WHERE p.clave LIKE 'production.labor%'
+               GROUP BY r.clave ORDER BY r.clave""",
+        )
+        for row in granted:
+            print(f'  {row[0]:<24} {row[1]}')
+        if not granted:
+            print('  nadie')
+
         _section('Personal de producción')
         total, activos = connection.execute(text(
             'SELECT count(*), count(*) FILTER (WHERE activo) FROM personal_produccion'
