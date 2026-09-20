@@ -29,6 +29,10 @@ export interface ProductionPerson {
   activo: boolean
   puesto_principal: ProductionPosition | null
   puestos_secundarios: ProductionPosition[]
+  /** Clave de negocio del trabajador, la que la planta escribe en el papel. */
+  codigo_trabajador?: string | null
+  /** TELECOM o GRATING. No limita a qué OT puede imputar horas. */
+  linea?: string | null
   jornal_actual?: string | null
   horas_base_jornal?: string | null
   /** False when the person has production history; deactivate instead. */

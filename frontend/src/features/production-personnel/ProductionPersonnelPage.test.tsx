@@ -121,3 +121,55 @@ describe('ProductionPersonnelPage', () => {
     expect(screen.queryByText('No hay puestos registrados.')).toBeNull()
   })
 })
+
+describe('filtro por línea', () => {
+  const people = [
+    { id: 1, nombre: 'Lamper Torres, Jose', activo: true, linea: 'TELECOM', puesto_principal: positions[1], puestos_secundarios: [] },
+    { id: 2, nombre: 'Zuta Vilca, Edinson', activo: true, linea: 'GRATING', puesto_principal: positions[1], puestos_secundarios: [] },
+    { id: 3, nombre: 'Sin Linea, Alguien', activo: true, linea: null, puesto_principal: positions[1], puestos_secundarios: [] },
+  ]
+
+  function mount() {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => (
+      String(input).includes('/positions')
+        ? json({ data: positions })
+        : json({ data: people })
+    ))
+    vi.stubGlobal('fetch', fetchMock)
+    render(<SessionProvider user={admin}><ProductionPersonnelPage /></SessionProvider>)
+  }
+
+  it('arranca en Producción y deja Grating fuera de la vista', async () => {
+    mount()
+    expect(await screen.findByText('Lamper Torres, Jose')).toBeTruthy()
+    // Grating apoya de vez en cuando; verla mezclada todos los días estorba.
+    expect(screen.queryByText('Zuta Vilca, Edinson')).toBeNull()
+    expect((screen.getByLabelText('Línea') as HTMLSelectElement).value).toBe('produccion')
+  })
+
+  it('quien no tiene línea cargada no desaparece', async () => {
+    mount()
+    // Dejarlo fuera de los dos filtros lo volvería imposible de encontrar.
+    expect(await screen.findByText('Sin Linea, Alguien')).toBeTruthy()
+  })
+
+  it('deja ver Grating cuando se pide', async () => {
+    const actor = userEvent.setup()
+    mount()
+    await screen.findByText('Lamper Torres, Jose')
+    await actor.selectOptions(screen.getByLabelText('Línea'), 'grating')
+
+    expect(screen.getByText('Zuta Vilca, Edinson')).toBeTruthy()
+    expect(screen.queryByText('Lamper Torres, Jose')).toBeNull()
+  })
+
+  it('con todas las líneas muestra a los tres', async () => {
+    const actor = userEvent.setup()
+    mount()
+    await screen.findByText('Lamper Torres, Jose')
+    await actor.selectOptions(screen.getByLabelText('Línea'), 'all')
+
+    expect(screen.getByText('Zuta Vilca, Edinson')).toBeTruthy()
+    expect(screen.getByText('Sin Linea, Alguien')).toBeTruthy()
+  })
+})

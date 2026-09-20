@@ -17,6 +17,7 @@ import {
 import './production-personnel.css'
 
 type StatusFilter = 'active' | 'inactive' | 'all'
+type LineFilter = 'produccion' | 'grating' | 'all'
 
 /**
  * A pending destructive action, held until the operator confirms it.
@@ -65,6 +66,10 @@ export function ProductionPersonnelPage() {
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('active')
   const [positionFilter, setPositionFilter] = useState('all')
+  /* Arranca en Producción a propósito: Grating es la línea de pisos y apoya de
+     vez en cuando, así que verla mezclada todos los días estorba más de lo que
+     ayuda. Sigue a un clic de distancia. */
+  const [lineFilter, setLineFilter] = useState<LineFilter>('produccion')
   const [personModalOpen, setPersonModalOpen] = useState(false)
   const [positionModalOpen, setPositionModalOpen] = useState(false)
   const [editingPerson, setEditingPerson] = useState<ProductionPerson | null>(null)
@@ -105,9 +110,17 @@ export function ProductionPersonnelPage() {
       const statusMatches = statusFilter === 'all' || (statusFilter === 'active' ? person.activo : !person.activo)
       const positionMatches = positionFilter === 'all' || [person.puesto_principal, ...person.puestos_secundarios]
         .some((position) => position?.id === Number(positionFilter))
-      return statusMatches && positionMatches && (!term || person.nombre.toLocaleLowerCase('es').includes(term))
+      const lineMatches = lineFilter === 'all' || (
+        lineFilter === 'grating'
+          ? person.linea === 'GRATING'
+          // Quien no tiene línea cargada acompaña a Producción: dejarlo fuera
+          // de los dos filtros lo volvería invisible en la vista de siempre.
+          : person.linea !== 'GRATING'
+      )
+      return statusMatches && positionMatches && lineMatches
+        && (!term || person.nombre.toLocaleLowerCase('es').includes(term))
     })
-  }, [people, positionFilter, search, statusFilter])
+  }, [lineFilter, people, positionFilter, search, statusFilter])
 
   const summary = useMemo(() => ({
     active: people.filter((person) => person.activo).length,
@@ -282,6 +295,7 @@ export function ProductionPersonnelPage() {
             <span className="toolbar-chip">{peopleError || peopleLoading ? '—' : `${filteredPeople.length} de ${people.length} personas`}</span>
           </div>
           <div className="personnel-toolbar__filters">
+            <label className="toolbar-select"><span className="sr-only">Línea</span><select value={lineFilter} onChange={(event) => setLineFilter(event.target.value as LineFilter)}><option value="produccion">Producción</option><option value="grating">Grating</option><option value="all">Todas las líneas</option></select><Icon name="chevronDown" /></label>
             <label className="toolbar-select"><span className="sr-only">Estado</span><select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as StatusFilter)}><option value="active">Activos</option><option value="inactive">Inactivos</option><option value="all">Todos</option></select><Icon name="chevronDown" /></label>
             <label className="toolbar-select"><span className="sr-only">Puesto</span><select value={positionFilter} onChange={(event) => setPositionFilter(event.target.value)}><option value="all">Todos los puestos</option>{positions.map((position) => <option key={position.id} value={position.id}>{position.nombre}{position.activo ? '' : ' (Inactivo)'}</option>)}</select><Icon name="chevronDown" /></label>
           </div>

@@ -322,3 +322,18 @@ describe('horas extra fuera de la jornada', () => {
     expect(screen.queryByText(/de jornal\./)).toBeNull()
   })
 })
+
+describe('la lista de trabajadores separa las dos líneas', () => {
+  it('pone Producción arriba y Grating abajo', async () => {
+    mockApi()
+    renderPage()
+
+    await screen.findByRole('heading', { name: 'Agregar horas' })
+    const select = screen.getByLabelText(/Trabajador/) as HTMLSelectElement
+    const groups = Array.from(select.querySelectorAll('optgroup'))
+    expect(groups.map((group) => group.label)).toEqual(['Producción', 'Grating'])
+    // Genaro es de Telecom y Ana de Grating; cada quien bajo su título.
+    expect(within(groups[0]).getByRole('option', { name: /Genaro Capcha/ })).toBeTruthy()
+    expect(within(groups[1]).getByRole('option', { name: /Ana Ruiz/ })).toBeTruthy()
+  })
+})

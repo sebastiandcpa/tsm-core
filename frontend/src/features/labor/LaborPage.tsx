@@ -181,6 +181,19 @@ export function LaborPage() {
     return { regular, overtime: typed - regular }
   }, [hourType, hours, personId, shiftUsed])
 
+  /* La lista llega ya ordenada por línea; aquí sólo se corta en grupos para
+     que el título se vea. Un grupo vacío no se dibuja. */
+  const peopleByLine = useMemo(() => {
+    const grating = people.filter((person) => person.linea === 'GRATING')
+    // Quien no tiene línea cargada acompaña a producción: dejarlo fuera de
+    // ambos grupos lo volvería imposible de elegir.
+    const production = people.filter((person) => person.linea !== 'GRATING')
+    return [
+      { label: 'Producción', members: production },
+      { label: 'Grating', members: grating },
+    ].filter((group) => group.members.length > 0)
+  }, [people])
+
   /** Lo registrado hoy por cada persona, para leerlo junto a su nombre. */
   const recordsByPerson = useMemo(() => {
     const grouped = new Map<number, typeof records>()
@@ -298,10 +311,17 @@ export function LaborPage() {
         <span>1 · Trabajador</span>
         <select value={personId} onChange={(event) => setPersonId(event.target.value)}>
           <option value="">Elige a la persona</option>
-          {people.map((person) => (
-            <option key={person.id} value={person.id}>
-              {person.nombre}{person.codigo_trabajador ? ` · ${person.codigo_trabajador}` : ''}
-            </option>
+          {/* Producción arriba y Grating abajo, separados por su título: la
+              línea de pisos apoya de vez en cuando, y mezclarla obligaba a
+              leer cincuenta nombres para encontrar a los de todos los días. */}
+          {peopleByLine.map(({ label, members }) => (
+            <optgroup key={label} label={label}>
+              {members.map((person) => (
+                <option key={person.id} value={person.id}>
+                  {person.nombre}{person.codigo_trabajador ? ` · ${person.codigo_trabajador}` : ''}
+                </option>
+              ))}
+            </optgroup>
           ))}
         </select>
       </label>
