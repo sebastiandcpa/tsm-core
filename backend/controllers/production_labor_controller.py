@@ -26,8 +26,8 @@ from services.personnel_directory import (
 )
 from services.labor_reconciliation import daily_differences
 from services.production_labor_service import (
-    MONEY, ProductionLaborError, ProductionLaborService, daily_labor, decimal_input,
-    integer_input, labor_metrics, work_date_input,
+    COST_CENTERS, MONEY, ProductionLaborError, ProductionLaborService, daily_labor,
+    decimal_input, integer_input, labor_metrics, work_date_input,
 )
 
 
@@ -631,6 +631,11 @@ def register_labor_routes(bp, api_error, permission_required):
                 'id': process.id, 'codigo': process.codigo, 'nombre': process.nombre,
             } for process in processes],
             'ots': available,
+            # Destinos para las horas que no pertenecen a ninguna OT.
+            'centros_costo': [
+                {'codigo': code, 'nombre': name}
+                for code, name in sorted(COST_CENTERS.items())
+            ],
         }})
 
     @bp.get('/production/labor/daily')
@@ -703,11 +708,17 @@ def register_labor_routes(bp, api_error, permission_required):
         """
         start = plan.plan_inicio_fabricacion if plan else None
         end = plan.plan_termino_fabricacion if plan else None
+        planned_hours = plan.horas_hombre_previstas if plan else None
         return {
             'plan_inicio_fabricacion': start.isoformat() if start else None,
             'plan_termino_fabricacion': end.isoformat() if end else None,
             'fecha_inicio_fabricacion': start.isoformat() if start else None,
             'fecha_fin_produccion': end.isoformat() if end else None,
+            # HH con que se cotizó la OT. Nula mientras nadie las cargue: sin
+            # ese número no hay contra qué comparar y no se inventa uno.
+            'horas_hombre_previstas': (
+                f'{planned_hours:.2f}' if planned_hours is not None else None
+            ),
         }
 
     def _plan_input(data, key, legacy_key, current):
@@ -781,12 +792,23 @@ def register_labor_routes(bp, api_error, permission_required):
             )
             if end is not None and start is not None and end < start:
                 raise ProductionLaborError('plan_termino_fabricacion no puede ser anterior al inicio.')
+            planned_hours = plan.horas_hombre_previstas
+            if 'horas_hombre_previstas' in data:
+                raw = data['horas_hombre_previstas']
+                planned_hours = (
+                    None if raw is None
+                    else decimal_input(
+                        raw, 'horas_hombre_previstas', positive=True, scale=MONEY,
+                    )
+                )
             before = {
                 'plan_inicio_fabricacion': plan.plan_inicio_fabricacion,
                 'plan_termino_fabricacion': plan.plan_termino_fabricacion,
+                'horas_hombre_previstas': plan.horas_hombre_previstas,
             }
             plan.plan_inicio_fabricacion = start
             plan.plan_termino_fabricacion = end
+            plan.horas_hombre_previstas = planned_hours
             audit_trail.record_change(
                 'OT_PLAN_MODIFICADO',
                 entidad_tipo='ot_planificacion',
@@ -796,6 +818,7 @@ def register_labor_routes(bp, api_error, permission_required):
                 after={
                     'plan_inicio_fabricacion': start,
                     'plan_termino_fabricacion': end,
+                    'horas_hombre_previstas': planned_hours,
                 },
                 actor=current_user,
             )

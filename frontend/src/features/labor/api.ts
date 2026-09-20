@@ -3,6 +3,8 @@ import { deleteJson, getJson, postJson } from '../../shared/api/client'
 /** Permiso que hace visible el módulo; registrar exige además `.manage`. */
 export const LABOR_VIEW_PERMISSION = 'production.labor.view'
 export const LABOR_MANAGE_PERMISSION = 'production.labor.manage'
+/** Revisión de diferencias: gestión, no planta. */
+export const LABOR_AUDIT_PERMISSION = 'production.labor.audit'
 
 export type HourType = 'JORNAL' | 'H.S.'
 
@@ -29,15 +31,23 @@ export interface LaborOrder {
   en_proceso: boolean
 }
 
+/** Destino de las horas que no pertenecen a ninguna OT. */
+export interface LaborCostCentre {
+  codigo: string
+  nombre: string
+}
+
 export interface LaborRoster {
   personal: LaborPerson[]
   procesos: LaborProcess[]
   ots: LaborOrder[]
+  centros_costo: LaborCostCentre[]
 }
 
 export interface LaborRecord {
   id: number
   ot_id: number | null
+  centro_costo: string | null
   proceso_id: number | null
   proceso_nombre: string | null
   personal: { id: number; nombre: string } | null
@@ -67,8 +77,10 @@ El servidor la reparte entre jornal y horas extra con la jornada de 8 horas,
 así que la pantalla no pregunta algo que se puede deducir. */
 export interface NewLaborRecord {
   personal_id: number
-  ot_id: number
-  proceso_id: number
+  /** La OT, o el centro de costo cuando el trabajo no pertenece a ninguna. */
+  ot_id?: number
+  centro_costo?: string
+  proceso_id?: number
   fecha_trabajo: string
   horas_trabajadas: string
   nota?: string
@@ -92,6 +104,30 @@ export function createLaborRecord(payload: NewLaborRecord): Promise<LaborRecord[
   return postJson<{ data: { registros: LaborRecord[] } }>(
     '/api/v1/production/labor/daily', payload,
   ).then((response) => response.data.registros)
+}
+
+export interface LaborDifference {
+  nombre?: string | null
+  ot?: string | null
+  horas?: string
+  horas_abierta?: number | null
+  sesiones?: number
+  motivo: string
+}
+
+export interface LaborDifferences {
+  fecha: string
+  trabajo_sin_tareo: LaborDifference[]
+  horas_sin_asignacion: LaborDifference[]
+  sesiones_abiertas: LaborDifference[]
+  horas_en_ot_cerrada: LaborDifference[]
+  total: number
+}
+
+export function getLaborDifferences(date: string, signal?: AbortSignal): Promise<LaborDifferences> {
+  return getJson<{ data: LaborDifferences }>(
+    `/api/v1/production/labor/differences?fecha=${encodeURIComponent(date)}`, signal,
+  ).then((response) => response.data)
 }
 
 /** Anula el registro: la fila deja de contar, pero no se borra del historial. */

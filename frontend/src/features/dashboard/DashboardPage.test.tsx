@@ -89,6 +89,14 @@ const orders = [
 const dashboardData: DashboardData = {
   period: { from: '2026-08-24', to: '2026-09-06' },
   kpis: { orders_in_fabrication: 3, man_hours: '126.500', participating_workers: 7, delayed_orders: 1 },
+  labor_quality: {
+    overtime_hours: '18.000',
+    unpriced_hours: '6.000',
+    unpriced_records: 2,
+    cost_center_hours: [
+      { code: 'CCO-002', name: 'Actividades generales de planta', man_hours: '9.000' },
+    ],
+  },
   charts: {
     man_hours_by_process: [],
     man_hours_by_order: [],

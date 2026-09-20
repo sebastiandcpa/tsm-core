@@ -20,6 +20,13 @@ const viewer: CurrentUser = {
   permissions: ['production.labor.view'],
 }
 
+const manager: CurrentUser = {
+  id: 9,
+  display_name: 'Gerencia',
+  roles: ['gerencia'],
+  permissions: ['production.labor.view', 'production.labor.audit'],
+}
+
 const roster = {
   personal: [
     {
@@ -39,6 +46,18 @@ const roster = {
     { id: 101, ot: '2026-0126', cliente: 'CORFAMET', descripcion: 'Monopolo', en_proceso: true },
     { id: 102, ot: '2025-0208', cliente: 'OTRO', descripcion: 'Torre', en_proceso: false },
   ],
+  centros_costo: [{ codigo: 'CCO-002', nombre: 'Actividades generales de planta' }],
+}
+
+const differences = {
+  fecha: '2026-09-21',
+  trabajo_sin_tareo: [
+    { nombre: 'Jose Lamper', sesiones: 1, motivo: 'Trabajó según producción y no tiene horas registradas.' },
+  ],
+  horas_sin_asignacion: [],
+  sesiones_abiertas: [],
+  horas_en_ot_cerrada: [],
+  total: 1,
 }
 
 const emptyDay = { fecha: '2026-09-21', registros: [], totales_por_persona: [] }
@@ -78,6 +97,7 @@ function mockApi(day: unknown = emptyDay) {
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input)
     if (url.includes('/labor/roster')) return json({ data: roster })
+    if (url.includes('/labor/differences')) return json({ data: differences })
     if (url.includes('/labor/daily') && init?.method === 'POST') {
       created.push(JSON.parse(String(init.body)))
       return json({ data: { registros: [{ id: 900 }] } }, 201)
@@ -159,7 +179,8 @@ describe('Tareo diario', () => {
 
     const select = await screen.findByLabelText(/Orden de trabajo/)
     const groups = within(select).getAllByRole('group')
-    expect(groups.map((group) => group.getAttribute('label'))).toEqual(['En proceso', 'Otras OT'])
+    expect(groups.map((group) => group.getAttribute('label')))
+      .toEqual(['En proceso', 'Otras OT', 'Sin OT'])
     expect(within(groups[0]).getByRole('option').textContent).toContain('2026-0126')
   })
 
@@ -187,6 +208,53 @@ describe('Tareo diario', () => {
     expect(screen.getByText(/1 persona · 2 registros/)).toBeTruthy()
     expect(screen.getByText(/1 sin valorizar/)).toBeTruthy()
     expect(screen.getByText('extra')).toBeTruthy()
+  })
+
+  it('imputa a un centro de costo las horas que no son de ninguna OT', async () => {
+    const { created } = mockApi()
+    const actor = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    renderPage()
+
+    await screen.findByRole('heading', { name: 'Agregar horas' })
+    await actor.selectOptions(screen.getByLabelText(/Trabajador/), '11')
+    await actor.selectOptions(screen.getByLabelText(/Orden de trabajo/), 'cc:CCO-002')
+
+    // Limpiar la nave no es un proceso de fabricación: el paso desaparece.
+    expect(screen.queryByLabelText(/Proceso/)).toBeNull()
+
+    await actor.click(screen.getByRole('button', { name: '4 h' }))
+    await actor.click(screen.getByRole('button', { name: 'Guardar horas' }))
+
+    await waitFor(() => expect(created).toHaveLength(1))
+    expect(created[0]).toEqual({
+      personal_id: 11,
+      centro_costo: 'CCO-002',
+      fecha_trabajo: '2026-09-21',
+      horas_trabajadas: '4',
+    })
+  })
+
+  it('avisa cuántas personas faltan por registrar', async () => {
+    mockApi(filledDay)
+    renderPage()
+
+    // El catálogo tiene dos personas y sólo una cargó horas.
+    const pending = await screen.findByText(/por registrar/)
+    expect(pending.textContent).toBe('Falta 1 persona por registrar.')
+  })
+
+  it('las diferencias son de gestión: planta no las ve', async () => {
+    mockApi(filledDay)
+    const { unmount } = renderPage()
+    await screen.findByText('Genaro Capcha')
+    expect(screen.queryByRole('heading', { name: 'Diferencias del día' })).toBeNull()
+    unmount()
+
+    mockApi(filledDay)
+    renderPage(manager)
+    expect(await screen.findByRole('heading', { name: 'Diferencias del día' })).toBeTruthy()
+    expect(screen.getByText('Jose Lamper')).toBeTruthy()
+    expect(screen.getByText(/no impiden registrar/)).toBeTruthy()
   })
 
   it('sin permiso de registrar sólo deja consultar', async () => {

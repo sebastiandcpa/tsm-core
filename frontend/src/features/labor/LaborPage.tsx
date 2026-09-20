@@ -5,9 +5,9 @@ import { useCan } from '../../shared/session'
 import { Icon } from '../../shared/ui/Icon'
 import { EmptyState, ErrorState, LoadingState } from '../../shared/ui/PageState'
 import {
-  createLaborRecord, getLaborDay, getLaborRoster, removeLaborRecord,
-  JORNAL_HOURS_PER_DAY, LABOR_MANAGE_PERMISSION,
-  type LaborDay, type LaborRoster,
+  createLaborRecord, getLaborDay, getLaborDifferences, getLaborRoster, removeLaborRecord,
+  JORNAL_HOURS_PER_DAY, LABOR_AUDIT_PERMISSION, LABOR_MANAGE_PERMISSION,
+  type LaborDay, type LaborDifferences, type LaborRoster,
 } from './api'
 import { suggestedProcessIds } from './processSuggestion'
 import './labor.css'
@@ -56,12 +56,17 @@ function hoursLabel(value: string): string {
  * qué OT, qué proceso y cuántas horas—. Tras guardar, la persona queda
  * elegida: lo normal es que la misma haya estado en dos o tres OT el día.
  */
+/** Prefijo que distingue un centro de costo de una OT en el mismo selector. */
+const COST_CENTRE_PREFIX = 'cc:'
+
 export function LaborPage() {
   const canManage = useCan(LABOR_MANAGE_PERMISSION)
+  const canAudit = useCan(LABOR_AUDIT_PERMISSION)
   const today = businessDayKey(new Date()) || ''
   const [date, setDate] = useState(today)
   const [roster, setRoster] = useState<LaborRoster | null>(null)
   const [day, setDay] = useState<LaborDay | null>(null)
+  const [differences, setDifferences] = useState<LaborDifferences | null>(null)
   const [loadError, setLoadError] = useState<Error | null>(null)
   const [loading, setLoading] = useState(true)
 
@@ -89,6 +94,10 @@ export function LaborPage() {
     Promise.all([
       getLaborRoster(controller.signal).then(setRoster),
       loadDay(date, controller.signal),
+      // Las diferencias son de gestión: quien llena las horas no las ve.
+      canAudit
+        ? getLaborDifferences(date, controller.signal).then(setDifferences).catch(() => {})
+        : Promise.resolve(),
     ])
       .then(() => setLoading(false))
       .catch((reason: unknown) => {
@@ -97,11 +106,12 @@ export function LaborPage() {
         setLoading(false)
       })
     return () => controller.abort()
-  }, [date, loadDay, reloadKey])
+  }, [canAudit, date, loadDay, reloadKey])
 
   const people = roster?.personal ?? []
   const processes = roster?.procesos ?? []
   const orders = roster?.ots ?? []
+  const costCentres = roster?.centros_costo ?? []
   const activeOrders = useMemo(() => orders.filter((order) => order.en_proceso), [orders])
   const otherOrders = useMemo(() => orders.filter((order) => !order.en_proceso), [orders])
 
@@ -115,6 +125,18 @@ export function LaborPage() {
     () => new Map(orders.map((order) => [order.id, order.ot])),
     [orders],
   )
+  const centreNames = useMemo(
+    () => new Map(costCentres.map((centre) => [centre.codigo, centre.nombre])),
+    [costCentres],
+  )
+  const costCentre = orderId.startsWith(COST_CENTRE_PREFIX)
+    ? orderId.slice(COST_CENTRE_PREFIX.length)
+    : null
+  const destinationName = costCentre
+    ? costCentre
+    : orderNames.get(Number(orderId)) || ''
+  /** Quién falta por registrar hoy: personal activo menos el ya cargado. */
+  const pendingPeople = Math.max(0, people.length - totals.length)
   const pending = records.filter((record) => record.pendiente_valorizar).length
 
   /* El puesto de la persona sugiere su proceso —un armador hace armado— y
@@ -162,7 +184,8 @@ export function LaborPage() {
     event.preventDefault()
     setFormError(null)
     setConfirmation(null)
-    if (!personId || !orderId || !processId || !hours) {
+    const toCostCentre = orderId.startsWith(COST_CENTRE_PREFIX)
+    if (!personId || !orderId || (!toCostCentre && !processId) || !hours) {
       setFormError('Completa trabajador, OT, proceso y horas.')
       return
     }
@@ -175,8 +198,9 @@ export function LaborPage() {
     try {
       await createLaborRecord({
         personal_id: Number(personId),
-        ot_id: Number(orderId),
-        proceso_id: Number(processId),
+        ...(costCentre
+          ? { centro_costo: costCentre }
+          : { ot_id: Number(orderId), proceso_id: Number(processId) }),
         fecha_trabajo: date,
         horas_trabajadas: hours,
       })
@@ -186,7 +210,9 @@ export function LaborPage() {
         ? ` (${hoursLabel(String(split.regular))} de jornal y ${hoursLabel(String(split.overtime))} extra)`
         : ''
       setConfirmation(
-        `Se guardaron ${hoursLabel(hours)} de ${person?.nombre || 'la persona'} en la OT ${orderNames.get(Number(orderId)) || ''}${detail}.`,
+        costCentre
+          ? `Se guardaron ${hoursLabel(hours)} de ${person?.nombre || 'la persona'} en ${centreNames.get(costCentre) || costCentre}${detail}.`
+          : `Se guardaron ${hoursLabel(hours)} de ${person?.nombre || 'la persona'} en la OT ${destinationName}${detail}.`,
       )
       // La persona sigue elegida: casi siempre tiene otra OT ese mismo día.
       setOrderId('')
@@ -278,10 +304,18 @@ export function LaborPage() {
               <option key={order.id} value={order.id}>{order.ot} · {order.cliente}</option>
             ))}
           </optgroup>}
+          {/* Trabajo que no pertenece a ninguna OT: limpieza, orden, apoyo. */}
+          {costCentres.length > 0 && <optgroup label="Sin OT">
+            {costCentres.map((centre) => (
+              <option key={centre.codigo} value={`${COST_CENTRE_PREFIX}${centre.codigo}`}>
+                {centre.nombre} · {centre.codigo}
+              </option>
+            ))}
+          </optgroup>}
         </select>
       </label>
 
-      <label className="labor-field">
+      {!costCentre && <label className="labor-field">
         <span>3 · Proceso</span>
         <select value={processId} onChange={(event) => setProcessId(event.target.value)}>
           <option value="">Elige el proceso</option>
@@ -300,10 +334,10 @@ export function LaborPage() {
               <option key={process.id} value={process.id}>{process.nombre}</option>
             ))}
         </select>
-      </label>
+      </label>}
 
       <div className="labor-field labor-hours">
-        <span id="labor-hours-label">4 · Horas</span>
+        <span id="labor-hours-label">{costCentre ? '3' : '4'} · Horas</span>
         <div className="labor-hours__row">
           <button
             type="button"
@@ -361,6 +395,11 @@ export function LaborPage() {
           <strong>{hoursLabel(String(dayHours))}</strong> · {plural(totals.length, 'persona', 'personas')} · {plural(records.length, 'registro', 'registros')}
           {pending > 0 && <em> · {pending} sin valorizar</em>}
         </p>
+        {/* Lo que falta es tan importante como lo cargado: es la señal de que
+            el recorrido de las 4 p.m. quedó a medias. */}
+        {canManage && pendingPeople > 0 && <p className="labor-pending">
+          {pendingPeople === 1 ? 'Falta' : 'Faltan'} {plural(pendingPeople, 'persona', 'personas')} por registrar.
+        </p>}
       </header>
 
       {records.length === 0
@@ -375,8 +414,14 @@ export function LaborPage() {
               <ul className="labor-entries">
                 {(recordsByPerson.get(total.personal_id) || []).map((record) => (
                   <li key={record.id}>
-                    <span className="labor-entry__ot">{orderNames.get(record.ot_id || 0) || 'OT'}</span>
-                    <span className="labor-entry__process">{record.proceso_nombre || 'Sin proceso'}</span>
+                    <span className="labor-entry__ot">
+                      {record.centro_costo || orderNames.get(record.ot_id || 0) || 'OT'}
+                    </span>
+                    <span className="labor-entry__process">
+                      {record.centro_costo
+                        ? centreNames.get(record.centro_costo) || 'Sin OT'
+                        : record.proceso_nombre || 'Sin proceso'}
+                    </span>
                     <span className="labor-entry__hours">
                       {hoursLabel(record.horas_trabajadas)}
                       {record.tipo_hora === 'H.S.' && <em> extra</em>}
@@ -387,7 +432,9 @@ export function LaborPage() {
                       disabled={removingId === record.id}
                       onClick={() => remove(
                         record.id,
-                        `${hoursLabel(record.horas_trabajadas)} de ${total.nombre} en la OT ${orderNames.get(record.ot_id || 0) || ''}`,
+                        record.centro_costo
+                          ? `${hoursLabel(record.horas_trabajadas)} de ${total.nombre} en ${centreNames.get(record.centro_costo) || record.centro_costo}`
+                          : `${hoursLabel(record.horas_trabajadas)} de ${total.nombre} en la OT ${orderNames.get(record.ot_id || 0) || ''}`,
                       )}
                     >Quitar</button>}
                   </li>
@@ -397,5 +444,38 @@ export function LaborPage() {
           ))}
         </ul>}
     </section>
+
+    {canAudit && differences && differences.total > 0 && <section className="surface labor-alerts">
+      <header>
+        <h2>Diferencias del día</h2>
+        <p>Son avisos para revisar, no impiden registrar ni cerrar el día.</p>
+      </header>
+      <ul>
+        {differences.trabajo_sin_tareo.map((row) => (
+          <li key={`sin-tareo-${row.nombre}`}>
+            <strong>{row.nombre}</strong>
+            <span>{row.motivo}</span>
+          </li>
+        ))}
+        {differences.horas_sin_asignacion.map((row) => (
+          <li key={`sin-asignacion-${row.nombre}-${row.ot}`}>
+            <strong>{row.nombre} · OT {row.ot}</strong>
+            <span>{row.motivo}</span>
+          </li>
+        ))}
+        {differences.sesiones_abiertas.map((row, index) => (
+          <li key={`sesion-${index}`}>
+            <strong>{row.nombre} · OT {row.ot}</strong>
+            <span>{row.motivo} Lleva {row.horas_abierta} h abierta.</span>
+          </li>
+        ))}
+        {differences.horas_en_ot_cerrada.map((row) => (
+          <li key={`cerrada-${row.ot}`}>
+            <strong>OT {row.ot}</strong>
+            <span>{row.motivo}</span>
+          </li>
+        ))}
+      </ul>
+    </section>}
   </div>
 }

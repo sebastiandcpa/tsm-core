@@ -498,6 +498,7 @@ export function DashboardPage() {
   const contextualLabor = data.charts.man_hours_by_order_process.filter((row) => focusedOrderIds.has(row.ot_id))
   const contextualCosts = confidential?.labor_cost_by_order.filter((row) => focusedOrderIds.has(row.ot_id)) || []
   const contextualCostTotal = contextualCosts.reduce((sum, row) => sum + Number(row.labor_cost || 0), 0)
+  const laborQuality = data.labor_quality
   const hasLabor = tareoAvailable && contextualLabor.some((row) => row.processes.some((process) => Number(process.man_hours) > 0))
   const trackingCoverage = focusedOrders.length ? focusedView.kpis.with_tracking / focusedOrders.length * 100 : 0
   const dataQualityCount = data.data_quality.orders_without_fabrication_dates || data.data_quality.notes.length
@@ -647,6 +648,24 @@ export function DashboardPage() {
     <section className={`workspace-panel dashboard-panel dashboard-labor-panel ${hasLabor ? '' : 'is-empty'}`} aria-labelledby="labor-title">
       <header className="panel-header"><div><h2 id="labor-title">Mano de obra</h2><small>{data.period.from} al {data.period.to}</small></div></header>
       <div className="dashboard-panel__body"><LaborByOrderProcess rows={contextualLabor} unavailableMessage={unavailableMessage} /></div>
+      {/* La letra chica del período: sin ella los gráficos se leen como si
+          todas las horas estuvieran completas y valorizadas. */}
+      {tareoAvailable && laborQuality && <ul className="dashboard-labor-quality">
+        <li>
+          <strong>{decimal.format(Number(laborQuality.overtime_hours || 0))} HH</strong>
+          <span>en horas extra</span>
+        </li>
+        <li className={laborQuality.unpriced_records > 0 ? 'is-warning' : ''}>
+          <strong>{decimal.format(Number(laborQuality.unpriced_hours || 0))} HH</strong>
+          <span>sin valorizar{laborQuality.unpriced_records > 0 ? ` · falta el jornal en ${laborQuality.unpriced_records}` : ''}</span>
+        </li>
+        {laborQuality.cost_center_hours.map((centre) => (
+          <li key={centre.code}>
+            <strong>{decimal.format(Number(centre.man_hours))} HH</strong>
+            <span>{centre.name}</span>
+          </li>
+        ))}
+      </ul>}
     </section>
 
     <section className="workspace-panel dashboard-panel dashboard-production" aria-labelledby="production-summary-title">

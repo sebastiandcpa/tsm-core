@@ -289,6 +289,12 @@ export const DASHBOARD: DashboardData = {
     man_hours_by_order: [{ ot_id: 0, ot: 'OT-0000', client: null, man_hours: '0.000' }],
     man_hours_by_order_process: [],
   },
+  labor_quality: {
+    overtime_hours: '0.000',
+    unpriced_hours: '0.000',
+    unpriced_records: 0,
+    cost_center_hours: [{ code: 'CCO-002', name: 'Actividades generales de planta', man_hours: '0.000' }],
+  },
   current: {
     kpis: { active_orders: 0, average_progress: 0, in_production: 0, production_completed: 0, pending_close: 0, with_tracking: 0, without_fabrication_start: 0 },
     process_status: [],

@@ -163,6 +163,13 @@ export interface DashboardData {
     man_hours_by_order: DashboardOrderHours[]
     man_hours_by_order_process: DashboardOrderProcessHours[]
   }
+  /** Lo que el propio registro dice de su calidad. Sin dinero. */
+  labor_quality: {
+    overtime_hours: string | null
+    unpriced_hours: string | null
+    unpriced_records: number
+    cost_center_hours: Array<{ code: string; name: string; man_hours: string }>
+  }
   current: DashboardCurrentData
   temporal: {
     recent_activity: {

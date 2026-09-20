@@ -255,6 +255,35 @@
 
 .labor-entry__remove:hover:not(:disabled) { border-color: var(--tsm-danger-fg); background: var(--tsm-danger-bg); }
 
+/* Lo que falta por registrar se lee junto al total, en ámbar: no es un error,
+   es trabajo pendiente del recorrido. */
+.labor-pending {
+  margin: 0;
+  color: var(--tsm-warning-fg);
+  font-size: 14.5px;
+  font-weight: 600;
+}
+
+/* ===== DIFERENCIAS =====
+   Alertas de gestión: enumeran lo que producción y el tareo no dicen igual,
+   sin corregir nada. Quien llena las horas no ve este bloque. */
+.labor-alerts { padding: 18px; border-left: 3px solid var(--tsm-warning-fg); }
+.labor-alerts > header { display: grid; gap: 4px; margin-bottom: 12px; }
+.labor-alerts h2 { margin: 0; color: var(--tsm-fg-default); font-size: 17px; font-weight: 700; }
+.labor-alerts > header p { margin: 0; color: var(--tsm-fg-subtle); font-size: 14px; }
+.labor-alerts ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+
+.labor-alerts li {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: var(--tsm-radius-control);
+  background: var(--tsm-bg-surface-subtle);
+}
+
+.labor-alerts strong { color: var(--tsm-fg-default); font-size: 14.5px; }
+.labor-alerts span { color: var(--tsm-fg-subtle); font-size: 13.5px; line-height: 1.45; }
+
 /* En el celular, que es donde se llena en planta, los pasos ocupan todo el
    ancho y el día se apila para no encoger los botones. */
 @media (max-width: 560px) {

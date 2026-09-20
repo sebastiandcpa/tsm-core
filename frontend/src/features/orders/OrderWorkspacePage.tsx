@@ -29,6 +29,7 @@ import { orderEditPath, orderPath, productionOrderPath, useOrderRef } from './or
 import { DrivePicker, groupByDay } from './components/DrivePicker'
 import { DocumentPreviewModal } from './components/DocumentPreviewModal'
 import { OrderOriginSection } from './components/OrderOriginSection'
+import { OrderLaborCard } from './components/OrderLaborCard'
 import { OrderSummaryPanel } from './components/OrderSummaryPanel'
 import { formatBusinessDateTime } from '../../shared/businessTime'
 import { MediaWave } from '../../shared/ui/MediaWave'
@@ -230,6 +231,7 @@ function OrderWorkspaceView({ orderId }: { orderId: number }) {
   const session = useSession()
   const canManageTracking = useCan('production.edit')
   const canViewMessages = useCan('messages.view')
+  const canViewLabor = useCan('production.labor.view')
   const canWriteMessages = useCan('messages.write')
   const [data, setData] = useState<OrderWorkspace | null>(null)
   const [tab, setTab] = useState<Tab>('summary')
@@ -791,6 +793,9 @@ function OrderWorkspaceView({ orderId }: { orderId: number }) {
     if (tab === 'summary') {
       return <div className="ot-detail__summary">
         <OrderSummaryPanel order={order} />
+        {/* Las horas del tareo viven en el resumen: son consecuencia de la OT,
+            no un módulo aparte. Quien no puede consultarlas no las ve. */}
+        {canViewLabor && <OrderLaborCard orderId={order.id} />}
         <OrderOriginSection
           origin={order.origin}
           editPath={capabilities.edit_ot ? orderEditPath(order.number) : null}
