@@ -40,6 +40,13 @@ interface DialogChromeOptions {
    * montado, como el cajón del Centro de actividad.
    */
   active?: boolean
+  /**
+   * Falso para una superficie que no bloquea la página, como la ventana de
+   * chat de la OT: no se congela el scroll de fondo —hacerlo quita la barra de
+   * desplazamiento y desplaza toda la pantalla— ni se atrapa el tabulador.
+   * Escape, el foco inicial y la devolución del foco se mantienen.
+   */
+  modal?: boolean
 }
 
 /**
@@ -50,7 +57,7 @@ interface DialogChromeOptions {
  */
 export function useDialogChrome<T extends HTMLElement>(
   dialog: React.RefObject<T | null>,
-  { onClose, returnFocus, busy = false, active = true }: DialogChromeOptions,
+  { onClose, returnFocus, busy = false, active = true, modal = true }: DialogChromeOptions,
 ) {
   // El cierre y el elemento de retorno se leen desde una ref para que el
   // efecto no se vuelva a montar en cada render del padre: remontarlo movería
@@ -61,7 +68,7 @@ export function useDialogChrome<T extends HTMLElement>(
   useEffect(() => {
     if (!active) return
     const previousOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
+    if (modal) document.body.style.overflow = 'hidden'
     dialog.current?.focus({ preventScroll: true })
 
     function handleKey(event: KeyboardEvent) {
@@ -71,7 +78,7 @@ export function useDialogChrome<T extends HTMLElement>(
         latest.current.onClose()
         return
       }
-      if (event.key !== 'Tab' || !dialog.current) return
+      if (event.key !== 'Tab' || !modal || !dialog.current) return
       const items = Array.from(dialog.current.querySelectorAll<HTMLElement>(FOCUSABLE))
       if (!items.length) return
       const first = items[0]
@@ -93,11 +100,11 @@ export function useDialogChrome<T extends HTMLElement>(
     document.addEventListener('keydown', handleKey)
     return () => {
       document.removeEventListener('keydown', handleKey)
-      document.body.style.overflow = previousOverflow
+      if (modal) document.body.style.overflow = previousOverflow
       latest.current.returnFocus?.focus({ preventScroll: true })
     }
     // Se monta y desmonta con el diálogo, no con cada cambio de sus props.
-  }, [dialog, active])
+  }, [dialog, active, modal])
 }
 
 interface ModalProps extends DialogChromeOptions {

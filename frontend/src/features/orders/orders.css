@@ -253,17 +253,23 @@
 .workspace-lot__processes { display: grid !important; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 6px !important; margin-top: 10px; }
 .workspace-lot__processes > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 8px; padding: 7px 8px; border: 1px solid var(--tsm-border); border-radius: 6px; background: var(--tsm-surface-soft); }
 .workspace-lot__processes .status-badge { grid-column: 1 / -1; width: fit-content; }
-.workspace-person { justify-content: flex-start; }
-.workspace-person__avatar { display: grid; width: 34px; height: 34px; flex: 0 0 auto; place-items: center; border-radius: 50%; background: var(--tsm-bg-selected); color: var(--tsm-fg-brand) !important; font-size: 10px; font-weight: 700; }
-.workspace-person > div { flex: 1 1 auto; }
-
-/* Resumen operativo del personal: identidad, estado de ejecución y trabajo,
-   en la misma fila y sin salir del listado. */
-.workspace-person { flex-wrap: wrap; align-items: flex-start; }
-.workspace-person__identity { min-width: 190px; flex: 1 1 220px; }
-.workspace-person__state { min-width: 168px; flex: 0 1 200px; gap: 5px !important; }
+/* Resumen operativo del personal: identidad, estado de ejecución y trabajo
+   en columnas fijas, de modo que los mismos datos caen siempre en la misma
+   vertical de una fila a otra y el ancho sobrante lo ocupa el trabajo. */
+.workspace-person {
+  display: grid;
+  grid-template-columns: 34px minmax(180px, .82fr) minmax(150px, .62fr) minmax(220px, 1.2fr);
+  grid-template-areas: 'avatar identity state work' '. detail detail detail';
+  align-items: start;
+  gap: 0 18px;
+  padding: 14px 16px;
+}
+.workspace-person__avatar { grid-area: avatar; display: grid; width: 34px; height: 34px; place-items: center; margin-top: 1px; border-radius: 50%; background: var(--tsm-bg-selected); color: var(--tsm-fg-brand) !important; font-size: 10px; font-weight: 700; }
+.workspace-person > div { min-width: 0; }
+.workspace-person__identity { grid-area: identity; }
+.workspace-person__state { grid-area: state; gap: 5px !important; }
 .workspace-person__state .status-badge { width: fit-content; }
-.workspace-person__work { min-width: 190px; flex: 1 1 240px; }
+.workspace-person__work { grid-area: work; }
 .workspace-person__current { color: var(--tsm-fg-default) !important; font-weight: 700; }
 .workspace-person__units { color: var(--tsm-fg-brand) !important; font-weight: 600; }
 .workspace-person__roles { display: inline-flex; gap: 5px; flex-wrap: wrap; margin-top: 2px; }
@@ -280,14 +286,54 @@
 /* El responsable del proceso se distingue del apoyo, que es lo que el modal
    de fabricación ya diferencia al asignar. */
 .workspace-person__role.is-responsable { border-color: var(--tsm-border-selected); background: var(--tsm-bg-selected); color: var(--tsm-fg-brand); }
-.workspace-person__detail { flex: 1 1 100%; margin-top: 2px; }
-.workspace-person__detail summary { width: fit-content; color: var(--tsm-fg-brand); cursor: pointer; font-size: 11px; font-weight: 700; }
-.workspace-person__detail summary:focus-visible { outline: none; border-radius: 4px; box-shadow: var(--focus-ring); }
-.workspace-person__elements { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 6px; margin: 8px 0 0; padding: 0; list-style: none; }
-.workspace-person__elements li { display: grid; gap: 2px; padding: 7px 9px; border: 1px solid var(--tsm-border); border-radius: 6px; background: var(--tsm-surface-soft); }
-.workspace-person__elements strong { color: var(--tsm-fg-default); font-size: 12px; }
-.workspace-person__elements span { color: var(--tsm-fg-subtle); font-size: 11px; }
-.workspace-person__elements small { color: var(--tsm-fg-subtle); font-size: 10.5px; }
+/* «Ver actividad» es un control discreto, no un bloque: cerrado ocupa una
+   línea y abierto lista los elementos en fichas de una sola línea. */
+.workspace-person__detail { grid-area: detail; margin-top: 10px; }
+.workspace-person__detail summary {
+  display: inline-flex;
+  width: fit-content;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px 3px 8px;
+  border: 1px solid var(--tsm-border);
+  border-radius: var(--tsm-radius-pill);
+  background: var(--tsm-bg-surface);
+  color: var(--tsm-fg-subtle);
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 600;
+  list-style: none;
+  transition: border-color 120ms ease, color 120ms ease, background-color 120ms ease;
+}
+.workspace-person__detail summary::-webkit-details-marker { display: none; }
+.workspace-person__detail summary::before {
+  width: 0;
+  height: 0;
+  border: 4px solid transparent;
+  border-left-color: currentColor;
+  content: '';
+  transition: transform 140ms ease;
+}
+.workspace-person__detail[open] summary { border-color: var(--tsm-border-selected); background: var(--tsm-bg-selected); color: var(--tsm-fg-brand); }
+.workspace-person__detail[open] summary::before { transform: rotate(90deg) translateX(-1px); }
+.workspace-person__detail summary:hover { border-color: var(--tsm-line-strong); color: var(--tsm-fg-default); }
+.workspace-person__detail summary:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.workspace-person__elements { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 4px 10px; margin: 8px 0 0; padding: 0; list-style: none; }
+.workspace-person__elements li { display: flex; align-items: baseline; gap: 8px; min-width: 0; padding: 5px 10px; border-radius: 6px; background: var(--tsm-surface-soft); }
+.workspace-person__elements strong { flex: none; color: var(--tsm-fg-default); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.workspace-person__elements span { overflow: hidden; color: var(--tsm-fg-subtle); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.workspace-person__elements small { margin-left: auto; flex: none; color: var(--tsm-fg-faint, var(--tsm-fg-subtle)); font-size: 10.5px; }
+/* En pantalla estrecha las tres columnas se apilan bajo el nombre, sin perder
+   el orden de lectura: quién, en qué estado y sobre qué trabaja. */
+@media (max-width: 900px) {
+  .workspace-person {
+    grid-template-columns: 34px minmax(0, 1fr);
+    grid-template-areas: 'avatar identity' 'state state' 'work work' 'detail detail';
+    gap: 10px 14px;
+  }
+  .workspace-person__detail { margin-top: 0; }
+}
+
 .workspace-photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
 .workspace-section-stack > .workspace-photo-grid { padding: 12px; }
 .workspace-source-actions { display: flex; min-width: 0; flex: 1 1 560px; align-items: center; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }

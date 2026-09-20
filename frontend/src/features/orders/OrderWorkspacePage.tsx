@@ -476,12 +476,15 @@ function OrderWorkspaceView({ orderId }: { orderId: number }) {
     return () => window.cancelAnimationFrame(frame)
   }, [activityOpen, data])
 
-  // El cajón declaraba aria-modal sin atrapar el foco: el lector de pantalla
-  // ocultaba el resto de la página mientras el foco seguía en el disparador.
+  // La ventana de chat toma el foco al abrirse y lo devuelve al cerrarse, pero
+  // no se declara modal: la OT sigue disponible detrás mientras se escribe.
   useDialogChrome(activityDialogRef, {
     onClose: () => setActivityOpen(false),
     returnFocus: activityTrigger,
     active: activityOpen,
+    // Ventana de chat: la OT sigue usable detrás, así que no se congela el
+    // scroll —eso desplazaba la página entera al abrirla— ni se atrapa Tab.
+    modal: false,
   })
 
   if (loading) return <article className="page-stack order-workspace-page"><SkeletonObjectHeader /></article>
@@ -834,7 +837,7 @@ function OrderWorkspaceView({ orderId }: { orderId: number }) {
     <div id="order-workspace-panel" className="ot-detail__panel" role="tabpanel" aria-labelledby={`order-tab-${tab}`}>{content()}</div>
 
     {activityOpen && <div className="activity-drawer activity-drawer--chat" role="presentation" onClick={(event) => { if (event.target === event.currentTarget) setActivityOpen(false) }}>
-      <aside ref={activityDialogRef} tabIndex={-1} className="activity-drawer__panel" role="dialog" aria-modal="true" aria-labelledby="activity-drawer-title">
+      <aside ref={activityDialogRef} tabIndex={-1} className="activity-drawer__panel" role="dialog" aria-labelledby="activity-drawer-title">
         <header className="activity-drawer__header">
           <h2 id="activity-drawer-title">Mensajería</h2>
           <button type="button" className="activity-drawer__close" aria-label="Cerrar mensajería" onClick={() => setActivityOpen(false)}><Icon name="close" /></button>

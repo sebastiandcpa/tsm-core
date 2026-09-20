@@ -1064,6 +1064,18 @@ describe('OT communication, audit and incidents', () => {
     expect(screen.queryByLabelText('Nuevo mensaje')).toBeNull()
   })
 
+  it('keeps the page scrollable while the chat window is open', async () => {
+    const actor = userEvent.setup()
+    renderWorkspace(office)
+    await screen.findByRole('heading', { name: '2026-0042' })
+    await openMessaging(actor)
+
+    // Congelar el fondo quitaba la barra de desplazamiento y desplazaba toda
+    // la pantalla al abrir el chat, que es una ventana flotante, no un modal.
+    expect(document.body.style.overflow).toBe('')
+    expect(screen.getByRole('dialog', { name: 'Mensajería' }).getAttribute('aria-modal')).toBeNull()
+  })
+
   it('loads existing messages and sends once while preserving the OT context', async () => {
     const workspace = workspaceFor(office)
     workspace.tracking.manual_messages = [
