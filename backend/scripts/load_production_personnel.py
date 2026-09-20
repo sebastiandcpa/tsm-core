@@ -237,11 +237,49 @@ def sync_people(connection, people, positions, *, commit):
     return report
 
 
+def retire_informal_records(connection, *, commit):
+    """Da de baja las fichas sueltas que el directorio del Excel reemplaza.
+
+    Antes del tareo, una persona podía nacer de escribir su nombre en una
+    asignación de OT. Esas fichas quedan sin código de trabajador y, cuando el
+    Excel trae a la misma persona con su nombre completo, la planta terminaría
+    viendo dos veces al mismo trabajador en la lista.
+
+    Sólo se desactivan las que no tienen ninguna referencia: ni asignaciones ni
+    tareo. Una ficha con historia se conserva tal cual, porque desactivarla
+    escondería trabajo que sí ocurrió. Y desactivar no es borrar: la ficha
+    sigue ahí y se puede reactivar desde la pantalla de personal.
+    """
+    candidates = list(connection.execute(text(
+        """SELECT p.id, p.nombre FROM personal_produccion p
+           WHERE p.activo AND p.codigo_trabajador IS NULL
+             AND NOT EXISTS (SELECT 1 FROM asignaciones_personal_proceso a
+                              WHERE a.personal_id = p.id)
+             AND NOT EXISTS (SELECT 1 FROM registros_tareo_produccion t
+                              WHERE t.personal_id = p.id)
+           ORDER BY p.id"""
+    )))
+    if commit and candidates:
+        connection.execute(
+            text(
+                'UPDATE personal_produccion SET activo = false, '
+                ' fecha_actualizacion = CURRENT_TIMESTAMP '
+                'WHERE id = ANY(:ids)'
+            ),
+            {'ids': [row.id for row in candidates]},
+        )
+    return [f'{row.id} {row.nombre}' for row in candidates]
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--excel', required=True)
     parser.add_argument('--database-url', default=os.environ.get('DATABASE_URL'))
     parser.add_argument('--commit', action='store_true')
+    parser.add_argument(
+        '--retire-informal', action='store_true',
+        help='Desactiva las fichas sin código que no tienen ninguna referencia.',
+    )
     args = parser.parse_args(argv)
 
     if not args.database_url:
@@ -263,6 +301,10 @@ def main(argv=None):
     try:
         positions, created = sync_positions(connection, kept, commit=args.commit)
         report = sync_people(connection, kept, positions, commit=args.commit)
+        retired = (
+            retire_informal_records(connection, commit=args.commit)
+            if args.retire_informal else []
+        )
         if args.commit:
             transaction.commit()
         else:
@@ -279,6 +321,10 @@ def main(argv=None):
     for line in report['adoptados']:
         print(f'  ~ {line}')
     print(f"Personas actualizadas: {len(report['actualizados'])}")
+    if args.retire_informal:
+        print(f'\nFichas sueltas desactivadas: {len(retired)}')
+        for line in retired:
+            print(f'  - {line}')
     if not args.commit:
         print('\nSIMULACIÓN: no se escribió nada. Repite con --commit.')
     return 0
