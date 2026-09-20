@@ -8,11 +8,13 @@
   color: var(--tsm-fg-default);
 }
 
-.personnel-summary {
+.production-personnel-page .summary-strip.personnel-summary {
   grid-auto-flow: row;
   grid-auto-columns: auto;
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
+.production-personnel-page .summary-strip.personnel-summary > div { border-right: 1px solid var(--tsm-border); }
+.production-personnel-page .summary-strip.personnel-summary > div:last-child { border-right: 0; }
 
 .personnel-panel-header { min-height: 40px; padding-block: 6px; }
 .personnel-panel-header > span { font-family: var(--tsm-font-data); font-size: 10.5px; font-variant-numeric: tabular-nums; }
@@ -127,9 +129,9 @@
 .personnel-position-toggle { align-self: flex-start; color: var(--tsm-danger); }
 
 @media (max-width: 760px) {
-  .personnel-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .personnel-summary > :nth-child(2n) { border-right: 0; }
-  .personnel-summary > :nth-child(-n + 2) { border-bottom: 1px solid var(--tsm-border); }
+  .production-personnel-page .summary-strip.personnel-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .production-personnel-page .summary-strip.personnel-summary > :nth-child(2n) { border-right: 0; }
+  .production-personnel-page .summary-strip.personnel-summary > :nth-child(-n + 2) { border-bottom: 1px solid var(--tsm-border); }
   .personnel-toolbar { grid-template-columns: minmax(0, 1fr); align-items: stretch; }
   .personnel-toolbar__filters { align-items: stretch; }
   .personnel-toolbar__filters .filter-menu { flex: 1 1 170px; justify-content: space-between; }
