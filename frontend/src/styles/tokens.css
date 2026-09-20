@@ -409,7 +409,9 @@
    =================================================================== */
 * { box-sizing: border-box; }
 html, body, #root { width: 100%; height: 100%; margin: 0; }
-html { min-width: 320px; overflow-x: hidden; background: var(--color-canvas); }
+/* El canal de la barra de desplazamiento se reserva siempre: cuando un modal
+   congela el fondo, la barra desaparecía y toda la página se corría. */
+html { min-width: 320px; overflow-x: hidden; background: var(--color-canvas); scrollbar-gutter: stable; }
 body {
   min-width: 320px;
   overflow-x: hidden;

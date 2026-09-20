@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { ApiClientError } from '../../shared/api/client'
 import { useCan, useSession } from '../../shared/session'
@@ -56,6 +56,9 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'incidents', label: 'Incidencias' },
   { id: 'history', label: 'Historial de cambios' },
 ]
+
+/** Debe coincidir con la animación de salida de la ventana de chat. */
+const CHAT_EXIT_MS = 150
 
 const PHOTO_ACCEPT = 'image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp'
 const DOCUMENT_ACCEPT = '.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.dwg,.dxf,.txt,.csv,.zip,.rar'
@@ -231,6 +234,9 @@ function OrderWorkspaceView({ orderId }: { orderId: number }) {
   const [data, setData] = useState<OrderWorkspace | null>(null)
   const [tab, setTab] = useState<Tab>('summary')
   const [activityOpen, setActivityOpen] = useState(false)
+  // La ventana sigue montada mientras se retira, para que el cierre tenga la
+  // misma animación que la apertura en lugar de desaparecer de golpe.
+  const [activityClosing, setActivityClosing] = useState(false)
   const [activityTrigger, setActivityTrigger] = useState<HTMLElement | null>(null)
   const [deletingMessageId, setDeletingMessageId] = useState<number | null>(null)
   const activityDialogRef = useRef<HTMLElement>(null)
@@ -466,6 +472,17 @@ function OrderWorkspaceView({ orderId }: { orderId: number }) {
     })
   }
 
+  const closeActivity = useCallback(() => setActivityClosing(true), [])
+
+  useEffect(() => {
+    if (!activityClosing) return undefined
+    const timer = window.setTimeout(() => {
+      setActivityClosing(false)
+      setActivityOpen(false)
+    }, CHAT_EXIT_MS)
+    return () => window.clearTimeout(timer)
+  }, [activityClosing])
+
   // Como un chat: al abrir o al llegar un mensaje, se ve lo más reciente abajo.
   useEffect(() => {
     if (!activityOpen) return
@@ -479,9 +496,9 @@ function OrderWorkspaceView({ orderId }: { orderId: number }) {
   // La ventana de chat toma el foco al abrirse y lo devuelve al cerrarse, pero
   // no se declara modal: la OT sigue disponible detrás mientras se escribe.
   useDialogChrome(activityDialogRef, {
-    onClose: () => setActivityOpen(false),
+    onClose: closeActivity,
     returnFocus: activityTrigger,
-    active: activityOpen,
+    active: activityOpen && !activityClosing,
     // Ventana de chat: la OT sigue usable detrás, así que no se congela el
     // scroll —eso desplazaba la página entera al abrirla— ni se atrapa Tab.
     modal: false,
@@ -818,7 +835,7 @@ function OrderWorkspaceView({ orderId }: { orderId: number }) {
           className={`button button--primary object-header__activity ${activityOpen ? 'is-active' : ''}`}
           aria-haspopup="dialog"
           aria-expanded={activityOpen}
-          onClick={(event) => { setActivityTrigger(event.currentTarget); setActivityOpen(true) }}
+          onClick={(event) => { setActivityTrigger(event.currentTarget); setActivityClosing(false); setActivityOpen(true) }}
         >Mensajería</button>}
         <Link className="button button--secondary" to="/orders"><Icon name="back" /> Volver al catálogo</Link>
       </div>
@@ -836,11 +853,11 @@ function OrderWorkspaceView({ orderId }: { orderId: number }) {
 
     <div id="order-workspace-panel" className="ot-detail__panel" role="tabpanel" aria-labelledby={`order-tab-${tab}`}>{content()}</div>
 
-    {activityOpen && <div className="activity-drawer activity-drawer--chat" role="presentation" onClick={(event) => { if (event.target === event.currentTarget) setActivityOpen(false) }}>
+    {activityOpen && <div className={`activity-drawer activity-drawer--chat ${activityClosing ? 'is-closing' : ''}`} role="presentation" onClick={(event) => { if (event.target === event.currentTarget) closeActivity() }}>
       <aside ref={activityDialogRef} tabIndex={-1} className="activity-drawer__panel" role="dialog" aria-labelledby="activity-drawer-title">
         <header className="activity-drawer__header">
           <h2 id="activity-drawer-title">Mensajería</h2>
-          <button type="button" className="activity-drawer__close" aria-label="Cerrar mensajería" onClick={() => setActivityOpen(false)}><Icon name="close" /></button>
+          <button type="button" className="activity-drawer__close" aria-label="Cerrar mensajería" onClick={closeActivity}><Icon name="close" /></button>
         </header>
         <div className="activity-drawer__body">{renderMessages()}</div>
       </aside>

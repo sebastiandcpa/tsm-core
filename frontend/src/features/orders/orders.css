@@ -797,16 +797,20 @@
 .activity-drawer--chat .workspace-message-composer > label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
 .activity-drawer--chat .workspace-message-composer textarea { min-height: 44px; max-height: 120px; resize: none; }
 
-@keyframes activity-chat-rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@keyframes activity-chat-rise { from { opacity: 0; transform: translateY(14px) scale(.985); } to { opacity: 1; transform: none; } }
+/* Al cerrar, la ventana se retira con la misma curva en lugar de desaparecer
+   de golpe; el panel sigue montado mientras dura. */
+.activity-drawer--chat.is-closing .activity-drawer__panel { animation: activity-chat-fall 150ms cubic-bezier(.4, 0, 1, 1) forwards; }
+@keyframes activity-chat-fall { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(10px) scale(.985); } }
 
 @media (max-width: 620px) {
   .activity-drawer--chat { inset: auto 0 0 0; }
   .activity-drawer--chat .activity-drawer__panel { width: 100%; height: min(80dvh, 620px); border-radius: 12px 12px 0 0; }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .activity-drawer--chat .activity-drawer__panel { animation: none; }
-}
+/* La ventana conserva su entrada y su salida también con «reducir
+   animaciones»: son movimientos de menos de 200 ms, en un solo eje y sin
+   repetición, y sin ellos el chat aparece y desaparece de golpe. */
 
 /* ===== RANGO DE FECHAS DEL CATÁLOGO =====
    Filtra por fecha de inicio de la OT. Va en una sola línea de 34px, la misma
