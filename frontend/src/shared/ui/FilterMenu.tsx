@@ -43,8 +43,6 @@ export function FilterMenu({
   const triggerRef = useRef<HTMLButtonElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
   const listId = useId()
-  const labelId = useId()
-  const valueId = useId()
   const typeahead = useRef({ value: '', at: 0 })
   const selected = options[selectedIndex]
 
@@ -114,14 +112,13 @@ export function FilterMenu({
       if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOpen(false)
     }}
   >
-    <span className="filter-menu__label" id={labelId}>{label}</span>
+    <span className="filter-menu__label">{label}</span>
     <button
       ref={triggerRef}
       type="button"
       className="filter-menu__trigger"
       role="combobox"
-      aria-label={ariaLabel === label ? undefined : `${ariaLabel}: ${selected?.label ?? ''}`}
-      aria-labelledby={ariaLabel === label ? `${labelId} ${valueId}` : undefined}
+      aria-label={ariaLabel}
       aria-controls={listId}
       aria-expanded={open}
       aria-haspopup="listbox"
@@ -133,7 +130,7 @@ export function FilterMenu({
       }}
       onKeyDown={handleKeyDown}
     >
-      <span className="filter-menu__value" id={valueId}>{selected?.label ?? ''}</span>
+      <span className="filter-menu__value">{selected?.label ?? ''}</span>
       <Icon name="chevronDown" />
     </button>
     {open && <div

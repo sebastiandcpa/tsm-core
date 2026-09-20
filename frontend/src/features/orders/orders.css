@@ -1,7 +1,7 @@
 /* ===== ÓRDENES DE TRABAJO ===== */
 .orders-page { gap: 10px; padding-bottom: var(--tsm-space-5); }
 .orders-header { min-height: 48px; align-items: flex-end; }
-.summary-strip.orders-kpis { grid-auto-flow: initial; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.orders-page .summary-strip.orders-kpis { grid-auto-flow: initial; grid-template-columns: repeat(5, minmax(0, 1fr)); }
 
 /* ----- KPI del catálogo como filtros -----
    Siguen siendo KPI: mismo tamaño, mismo tono, misma tipografía. Lo único que
@@ -472,10 +472,10 @@
 }
 
 @media (max-width: 1180px) {
-  .summary-strip.orders-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .summary-strip.orders-kpis > button { border-bottom: 1px solid var(--tsm-border); }
-  .summary-strip.orders-kpis > button:nth-child(3n) { border-right: 0; }
-  .summary-strip.orders-kpis > button:nth-last-child(-n + 2) { border-bottom: 0; }
+  .orders-page .summary-strip.orders-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .orders-page .summary-strip.orders-kpis > button { border-bottom: 1px solid var(--tsm-border); }
+  .orders-page .summary-strip.orders-kpis > button:nth-child(3n) { border-right: 0; }
+  .orders-page .summary-strip.orders-kpis > button:nth-last-child(-n + 2) { border-bottom: 0; }
 }
 
 @media (max-width: 760px) {
@@ -492,11 +492,11 @@
 }
 
 @media (max-width: 640px) {
-  .summary-strip.orders-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .summary-strip.orders-kpis > button,
-  .summary-strip.orders-kpis > button:nth-child(3n) { border-right: 1px solid var(--tsm-border); border-bottom: 1px solid var(--tsm-border); }
-  .summary-strip.orders-kpis > button:nth-child(2n) { border-right: 0; }
-  .summary-strip.orders-kpis > button:last-child { border-bottom: 0; }
+  .orders-page .summary-strip.orders-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .orders-page .summary-strip.orders-kpis > button,
+  .orders-page .summary-strip.orders-kpis > button:nth-child(3n) { border-right: 1px solid var(--tsm-border); border-bottom: 1px solid var(--tsm-border); }
+  .orders-page .summary-strip.orders-kpis > button:nth-child(2n) { border-right: 0; }
+  .orders-page .summary-strip.orders-kpis > button:last-child { border-bottom: 0; }
   .orders-search-form .toolbar-search { min-width: 0; }
 }
 
