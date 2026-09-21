@@ -300,7 +300,7 @@ export function OrdersPage() {
             </form>
 
             <div className="orders-date-range" role="group" aria-label="Filtrar por fecha de inicio">
-              <span className="orders-date-range__legend"><Icon name="calendar" /> Inicio OT</span>
+              <span className="orders-date-range__legend">Inicio OT</span>
               <label className="orders-date-range__field">
                 <span>Desde</span>
                 <input
@@ -407,19 +407,21 @@ export function OrdersPage() {
             <table className="data-table orders-table" aria-label="Catálogo de órdenes de trabajo">
               <thead>
                 <tr className="orders-table__groups">
-                  <th className="col-ot" scope="col" rowSpan={2}>OT</th>
-                  <th className="orders-col-client" scope="col" rowSpan={2}>Cliente</th>
-                  <th className="orders-col-desc" scope="col" rowSpan={2}>Descripción</th>
+                  <th scope="colgroup" colSpan={3}>Identificación</th>
                   <th className="orders-table__timeline" scope="colgroup" colSpan={5}>Cronograma</th>
-                  <th className="orders-col-progress" scope="col" rowSpan={2} title="Avance de fabricación ponderado por peso.">Fab.</th>
-                  <th className="col-status" scope="col" rowSpan={2}>Estado</th>
+                  <th scope="colgroup" colSpan={2}>Seguimiento</th>
                 </tr>
                 <tr className="orders-table__columns">
+                  <th className="col-ot" scope="col">OT</th>
+                  <th className="orders-col-client" scope="col">Cliente</th>
+                  <th className="orders-col-desc" scope="col">Descripción</th>
                   <th className="orders-col-date" scope="col" title="Inicio declarado en el documento de origen de la OT.">Creación</th>
                   <th className="orders-col-date" scope="col" title="Fecha del primer avance registrado en fabricación.">Inicio fab.</th>
                   <th className="orders-col-date" scope="col" title="Día en que se declaró terminada la producción de la OT.">Fin fab.</th>
                   <th className="orders-col-date" scope="col" title="Término declarado en el documento que originó la OT. Una reprogramación no lo cambia.">Fin doc.</th>
                   <th className="orders-col-date" scope="col" title="Despacho real si ya ocurrió; si no, el planificado.">Despacho</th>
+                  <th className="orders-col-progress" scope="col" title="Avance de fabricación ponderado por peso.">Fab.</th>
+                  <th className="col-status" scope="col">Estado</th>
                 </tr>
               </thead>
               <tbody>{recentOrders.map((order) => {

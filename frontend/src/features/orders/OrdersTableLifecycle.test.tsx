@@ -119,10 +119,12 @@ describe('tabla de Órdenes de trabajo', () => {
     const headers = within(table).getAllByRole('columnheader').map((cell) => cell.textContent?.trim())
 
     expect(headers).toEqual([
-      'OT', 'Cliente', 'Descripción', 'Cronograma', 'Fab.', 'Estado',
-      'Creación', 'Inicio fab.', 'Fin fab.', 'Fin doc.', 'Despacho',
+      'Identificación', 'Cronograma', 'Seguimiento',
+      'OT', 'Cliente', 'Descripción', 'Creación', 'Inicio fab.', 'Fin fab.', 'Fin doc.', 'Despacho', 'Fab.', 'Estado',
     ])
+    expect(within(table).getByRole('columnheader', { name: 'Identificación' }).getAttribute('colspan')).toBe('3')
     expect(within(table).getByRole('columnheader', { name: 'Cronograma' }).getAttribute('colspan')).toBe('5')
+    expect(within(table).getByRole('columnheader', { name: 'Seguimiento' }).getAttribute('colspan')).toBe('2')
     expect(screen.queryByText('Abastecimiento')).toBeNull()
   })
 
