@@ -155,11 +155,11 @@ function progressMatches(order: DashboardCurrentOrder, focus: ProgressRangeKey) 
 }
 
 function ProductionNow({ rows, onViewAll }: { rows: DashboardCurrentOrder[]; onViewAll: () => void }) {
-  const visible = rows.slice(0, 6)
+  const visible = rows.slice(0, 3)
   return <section className="workspace-panel dashboard-now" aria-labelledby="production-now-title">
     <header className="panel-header dashboard-now__header">
       <div><h2 id="production-now-title">OTs en producción ahora</h2><small>{rows.length ? `${rows.length} OTs con producción iniciada` : 'Estado actual de planta'}</small></div>
-      {rows.length > 6 && <button type="button" className="dashboard-inline-action" onClick={onViewAll}>Ver todas las OTs en producción</button>}
+      {rows.length > 3 && <button type="button" className="dashboard-inline-action" onClick={onViewAll}>Ver todas las OTs en producción</button>}
     </header>
     {visible.length === 0
       ? <div className="dashboard-now__empty"><strong>No hay OTs produciéndose ahora</strong><span>La selección actual no contiene procesos iniciados pendientes de completar.</span></div>
@@ -402,20 +402,8 @@ export function DashboardPage() {
   return <section className="page dashboard-page" aria-labelledby="dashboard-title" aria-busy={loading}>
     <header className="page-header dashboard-header">
       <div><h1 className="page-title" id="dashboard-title">Dashboard</h1><p className="page-subtitle">Estado actual de la fabricación</p></div>
-      <div className="dashboard-period-wrap">
-        <label className="dashboard-period-select"><span>Período</span><select aria-label="Período de actividad" value={preset} onChange={(event) => selectPreset(event.target.value as DashboardPeriodPreset)}>{DASHBOARD_PERIODS.map((option) => <option value={option.value} key={option.value}>{option.label}</option>)}</select></label>
-        <button type="button" className="button button--secondary" disabled={loading} onClick={() => setRefreshToken((token) => token + 1)}><Icon name="refresh" /> {loading ? 'Actualizando…' : 'Actualizar'}</button>
-      </div>
+      <button type="button" className="button button--secondary" disabled={loading} onClick={() => setRefreshToken((token) => token + 1)}><Icon name="refresh" /> {loading ? 'Actualizando…' : 'Actualizar'}</button>
     </header>
-
-    {preset === 'custom' && <div className="workspace-toolbar dashboard-custom-period">
-      <div className="toolbar-group">
-        <label className="field"><span className="field-label">Desde</span><input type="date" value={customFrom} onChange={(event) => setCustomFrom(event.target.value)} /></label>
-        <label className="field"><span className="field-label">Hasta</span><input type="date" value={customTo} onChange={(event) => setCustomTo(event.target.value)} /></label>
-        <button type="button" className="button button--primary" onClick={applyCustomPeriod}>Aplicar</button>
-      </div>
-      {periodError && <p className="dashboard-period-error" role="alert">{periodError}</p>}
-    </div>}
 
     {error && <ApiErrorNotice error={error} retry={() => setRefreshToken((token) => token + 1)} />}
     <div className="dashboard-kpi-grid" aria-label="Indicadores actuales">
@@ -498,62 +486,72 @@ export function DashboardPage() {
         <header className="panel-header"><div><h2 id="process-status-title">Estado por proceso</h2><small>Selecciona un segmento para enfocar OTs relacionadas</small></div></header>
         <div className="dashboard-panel__body"><ProcessStatusBars rows={focusedView.processStatus} populationSize={focusedOrders.length} focus={processFocus} onFocus={(next) => setExploration((current) => ({ ...current, process: next }))} /></div>
       </section>
-      <section className="workspace-panel dashboard-panel dashboard-distribution-panel" aria-labelledby="distribution-title">
-        <header className="panel-header"><div><h2 id="distribution-title">Distribución global</h2><small>100% de avance no cierra la OT</small></div></header>
-        <div className="dashboard-panel__body"><ProgressDistributionDonut distribution={focusedView.distribution} focus={progressFocus} onFocus={(next) => setExploration((current) => ({ ...current, progressRange: next }))} /></div>
-      </section>
+      <section className="workspace-panel dashboard-panel" aria-labelledby="lowest-progress-title"><header className="panel-header"><div><h2 id="lowest-progress-title">OTs con menor avance</h2><small>Las 5 OTs con menor avance · abre una para revisar</small></div></header><div className="dashboard-panel__body"><OrderProgressBars rows={focusedView.lowest} /></div></section>
     </div>
 
-    <div className="dashboard-secondary-grid">
+    <div className="dashboard-analysis-grid">
       <section className="workspace-panel dashboard-panel" aria-labelledby="average-process-title"><header className="panel-header"><div><h2 id="average-process-title">Avance promedio por proceso</h2><small>Promedio de la selección</small></div></header><div className="dashboard-panel__body"><AverageProcessBars rows={focusedView.processStatus} /></div></section>
-      <section className="workspace-panel dashboard-panel" aria-labelledby="lowest-progress-title"><header className="panel-header"><div><h2 id="lowest-progress-title">OTs con menor avance</h2><small>5 prioridades · abre la OT para actuar</small></div></header><div className="dashboard-panel__body"><OrderProgressBars rows={focusedView.lowest} /></div></section>
-    </div>
-
-    <div className="dashboard-insights-grid">
-      <section className="workspace-panel dashboard-panel dashboard-tracking-panel" aria-labelledby="tracking-title">
-        <header className="panel-header"><div><h2 id="tracking-title">Seguimiento</h2><small>Archivos publicados por OT</small></div></header>
-        <div className="dashboard-tracking-compact">
-          <div className="dashboard-tracking-compact__lead"><strong>{focusedView.kpis.with_tracking} / {focusedOrders.length}</strong><span>OTs con seguimiento</span></div>
-          <p><strong>{integer.format(focusedView.photos)}</strong> fotos <i /> <strong>{integer.format(focusedView.documents)}</strong> documentos</p>
-          <div className="dashboard-tracking-compact__track" role="meter" aria-label={`${decimal.format(trackingCoverage)} por ciento de OTs con seguimiento`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={trackingCoverage}><i style={{ width: `${trackingCoverage}%` }} /></div>
-          <p className="dashboard-source-note"><Icon name="info" /> {data.current.tracking.process_breakdown_note}</p>
-        </div>
+      <section className="workspace-panel dashboard-panel dashboard-distribution-panel" aria-labelledby="distribution-title">
+        <header className="panel-header"><div><h2 id="distribution-title">Distribución de avance</h2><small>OTs de la selección actual</small></div></header>
+        <div className="dashboard-panel__body"><ProgressDistributionDonut distribution={focusedView.distribution} focus={progressFocus} onFocus={(next) => setExploration((current) => ({ ...current, progressRange: next }))} /></div>
       </section>
       <section className="workspace-panel dashboard-panel" aria-labelledby="clients-title"><header className="panel-header"><div><h2 id="clients-title">OTs por cliente</h2><small>Top 5 · selecciona para aplicar el filtro global</small></div></header><div className="dashboard-panel__body"><ClientBars rows={focusedView.clients} total={focusedOrders.length} onSelect={(nextClient) => { setClient(nextClient); clearExploration() }} /></div></section>
     </div>
 
-    <div className="dashboard-temporal-grid">
-      <section className="workspace-panel dashboard-panel" aria-labelledby="recent-completions-title">
-        <header className="panel-header"><div><h2 id="recent-completions-title">Completadas recientemente</h2><small>{range.from} al {range.to}</small></div></header>
-        <RecentCompletions rows={recentCompletions} />
-      </section>
-      <section className="workspace-panel dashboard-panel" aria-labelledby="recent-activity-title">
-        <header className="panel-header"><div><h2 id="recent-activity-title">Actividad reciente</h2><small>{range.from} al {range.to}</small></div></header>
-        <RecentActivity events={recentActivity} available={data.temporal.recent_activity.available} truncated={data.temporal.recent_activity.truncated} note={data.temporal.recent_activity.note} />
-      </section>
-    </div>
+    <section className="workspace-panel dashboard-panel dashboard-tracking-strip" aria-labelledby="tracking-title">
+      <header className="panel-header"><div><h2 id="tracking-title">Seguimiento</h2><small>Archivos publicados en la selección</small></div></header>
+      <div className="dashboard-tracking-compact">
+        <div className="dashboard-tracking-compact__lead"><strong>{focusedView.kpis.with_tracking} / {focusedOrders.length}</strong><span>OTs con seguimiento</span></div>
+        <p><strong>{integer.format(focusedView.photos)}</strong> fotos <i /> <strong>{integer.format(focusedView.documents)}</strong> documentos</p>
+        <div className="dashboard-tracking-compact__meter"><span>{decimal.format(trackingCoverage)}% de cobertura</span><div className="dashboard-tracking-compact__track" role="meter" aria-label={`${decimal.format(trackingCoverage)} por ciento de OTs con seguimiento`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={trackingCoverage}><i style={{ width: `${trackingCoverage}%` }} /></div></div>
+        <p className="dashboard-source-note"><Icon name="info" /> {data.current.tracking.process_breakdown_note}</p>
+      </div>
+    </section>
 
-    <section className={`workspace-panel dashboard-panel dashboard-labor-panel ${hasLabor ? '' : 'is-empty'}`} aria-labelledby="labor-title">
-      <header className="panel-header"><div><h2 id="labor-title">Mano de obra</h2><small>{data.period.from} al {data.period.to}</small></div></header>
-      <div className="dashboard-panel__body"><LaborByOrderProcess rows={contextualLabor} unavailableMessage={unavailableMessage} /></div>
-      {/* La letra chica del período: sin ella los gráficos se leen como si
-          todas las horas estuvieran completas y valorizadas. */}
-      {tareoAvailable && laborQuality && <ul className="dashboard-labor-quality">
-        <li>
-          <strong>{decimal.format(Number(laborQuality.overtime_hours || 0))} HH</strong>
-          <span>en horas extra</span>
-        </li>
-        <li className={laborQuality.unpriced_records > 0 ? 'is-warning' : ''}>
-          <strong>{decimal.format(Number(laborQuality.unpriced_hours || 0))} HH</strong>
-          <span>sin valorizar{laborQuality.unpriced_records > 0 ? ` · falta el jornal en ${laborQuality.unpriced_records}` : ''}</span>
-        </li>
-        {laborQuality.cost_center_hours.map((centre) => (
-          <li key={centre.code}>
-            <strong>{decimal.format(Number(centre.man_hours))} HH</strong>
-            <span>{centre.name}</span>
-          </li>
-        ))}
-      </ul>}
+    <section className="dashboard-period-section" aria-labelledby="period-results-title">
+      <header className="dashboard-section-header">
+        <div><h2 id="period-results-title">Resultados del período</h2><p>Actividad, horas y costos dentro de las fechas seleccionadas</p></div>
+        <div className="dashboard-period-wrap">
+          <label className="dashboard-period-select"><span>Período</span><select aria-label="Período de actividad" value={preset} onChange={(event) => selectPreset(event.target.value as DashboardPeriodPreset)}>{DASHBOARD_PERIODS.map((option) => <option value={option.value} key={option.value}>{option.label}</option>)}</select></label>
+        </div>
+      </header>
+
+      {preset === 'custom' && <div className="workspace-toolbar dashboard-custom-period">
+        <div className="toolbar-group">
+          <label className="field"><span className="field-label">Desde</span><input type="date" value={customFrom} onChange={(event) => setCustomFrom(event.target.value)} /></label>
+          <label className="field"><span className="field-label">Hasta</span><input type="date" value={customTo} onChange={(event) => setCustomTo(event.target.value)} /></label>
+          <button type="button" className="button button--primary" onClick={applyCustomPeriod}>Aplicar</button>
+        </div>
+        {periodError && <p className="dashboard-period-error" role="alert">{periodError}</p>}
+      </div>}
+
+      <div className={`dashboard-period-metrics ${confidential ? 'has-cost' : ''}`}>
+        <section className={`workspace-panel dashboard-panel dashboard-labor-panel ${hasLabor ? '' : 'is-empty'}`} aria-labelledby="labor-title">
+          <header className="panel-header"><div><h2 id="labor-title">Mano de obra</h2><small>{data.period.from} al {data.period.to}</small></div></header>
+          <div className="dashboard-panel__body"><LaborByOrderProcess rows={contextualLabor} unavailableMessage={unavailableMessage} /></div>
+          {tareoAvailable && laborQuality && <ul className="dashboard-labor-quality">
+            <li><strong>{decimal.format(Number(laborQuality.overtime_hours || 0))} HH</strong><span>en horas extra · período completo</span></li>
+            <li className={laborQuality.unpriced_records > 0 ? 'is-warning' : ''}><strong>{decimal.format(Number(laborQuality.unpriced_hours || 0))} HH</strong><span>sin valorizar · período completo{laborQuality.unpriced_records > 0 ? ` · falta el jornal en ${laborQuality.unpriced_records}` : ''}</span></li>
+            {laborQuality.cost_center_hours.map((centre) => <li key={centre.code}><strong>{decimal.format(Number(centre.man_hours))} HH</strong><span>{centre.name} · período completo</span></li>)}
+          </ul>}
+        </section>
+
+        {confidential && <section className="workspace-panel dashboard-panel dashboard-confidential" aria-labelledby="labor-cost-title">
+          <header className="panel-header"><div><h2 id="labor-cost-title"><Icon name="access" /> Costo de mano de obra</h2><small>Información confidencial · período seleccionado</small></div></header>
+          {confidential.available === false || confidential.labor_cost_total === null ? <p className="dashboard-compact-empty">Los costos de mano de obra no están disponibles en esta base.</p> : <><div className="dashboard-confidential__body"><dl><div><dt>Total de la selección</dt><dd>{compactMoney.format(contextualCostTotal)}</dd></div></dl>{contextualCosts.length > 0 && <ol>{contextualCosts.slice(0, 8).map((row) => <li key={row.ot_id}><Link to={orderPath(row.ot)}>{row.ot}</Link><strong>{compactMoney.format(Number(row.labor_cost))}</strong></li>)}</ol>}</div>{contextualCosts.length > 8 && <p className="dashboard-limit-note">Mostrando 8 de {contextualCosts.length} OTs con costo en la selección.</p>}</>}
+        </section>}
+      </div>
+
+      <div className="dashboard-temporal-grid">
+        <section className="workspace-panel dashboard-panel" aria-labelledby="recent-activity-title">
+          <header className="panel-header"><div><h2 id="recent-activity-title">Actividad reciente</h2><small>{range.from} al {range.to}</small></div></header>
+          <RecentActivity events={recentActivity} available={data.temporal.recent_activity.available} truncated={data.temporal.recent_activity.truncated} note={data.temporal.recent_activity.note} />
+        </section>
+        <section className="workspace-panel dashboard-panel" aria-labelledby="recent-completions-title">
+          <header className="panel-header"><div><h2 id="recent-completions-title">Completadas recientemente</h2><small>{range.from} al {range.to} · según filtros activos</small></div></header>
+          <RecentCompletions rows={recentCompletions} />
+        </section>
+      </div>
     </section>
 
     <section className="workspace-panel dashboard-panel dashboard-production" aria-labelledby="production-summary-title">
@@ -561,9 +559,5 @@ export function DashboardPage() {
       <ProductionSummaryTable rows={focusedOrders} tareoAvailable={tareoAvailable} />
     </section>
 
-    {confidential && <section className="workspace-panel dashboard-panel dashboard-confidential" aria-labelledby="labor-cost-title">
-      <header className="panel-header"><div><h2 id="labor-cost-title"><Icon name="access" /> Costo de mano de obra</h2><small>Información confidencial · período seleccionado</small></div></header>
-      {confidential.available === false || confidential.labor_cost_total === null ? <p className="dashboard-compact-empty">Los costos de mano de obra no están disponibles en esta base.</p> : <><div className="dashboard-confidential__body"><dl><div><dt>Total de la selección</dt><dd>{compactMoney.format(contextualCostTotal)}</dd></div></dl>{contextualCosts.length > 0 && <ol>{contextualCosts.slice(0, 8).map((row) => <li key={row.ot_id}><Link to={orderPath(row.ot)}>{row.ot}</Link><strong>{compactMoney.format(Number(row.labor_cost))}</strong></li>)}</ol>}</div>{contextualCosts.length > 8 && <p className="dashboard-limit-note">Mostrando 8 de {contextualCosts.length} OTs con costo en la selección.</p>}</>}
-    </section>}
   </section>
 }

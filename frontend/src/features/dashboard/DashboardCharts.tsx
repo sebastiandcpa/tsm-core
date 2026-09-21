@@ -165,7 +165,7 @@ export function ProgressDistributionDonut({
   return <div className="dashboard-distribution">
     <div className="dashboard-distribution__chart">
       <svg className="dashboard-distribution__donut" viewBox="0 0 42 42" role="group" aria-labelledby={`${titleId} ${descriptionId}`}>
-        <title id={titleId}>Distribución global de OTs por avance</title>
+        <title id={titleId}>Distribución de OTs por avance en la selección actual</title>
         <desc id={descriptionId}>{segments.map((segment) => `${distributionLabels[segment.key]}: ${segment.value}`).join('. ')}</desc>
         <circle className="dashboard-distribution__track" cx="21" cy="21" r="15.9155" />
         {segments.filter((segment) => segment.value > 0).map((segment) => {
