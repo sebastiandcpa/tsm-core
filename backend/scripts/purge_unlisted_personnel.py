@@ -6,11 +6,16 @@ trabajador no vino de ahí: son fichas escritas a mano durante las pruebas,
 antes de que existiera el tareo. No representan a nadie de la planta.
 
 Esto BORRA de verdad, y arrastra lo que esas fichas tocaron: sus asignaciones
-a procesos, sus sesiones de trabajo y los eventos de producción que nacieron de
-ellas. Es irreversible y por eso hay que pedirlo dos veces.
+a procesos y sus sesiones de trabajo. Es irreversible y por eso hay que pedirlo
+dos veces.
 
 La frontera es el código de trabajador, no el nombre ni la actividad: alguien
 del Excel con OT a cuestas no se toca jamás, por mucho que se le parezca.
+
+Los eventos de producción quedan fuera del alcance. La base los protege con un
+disparador que rechaza cualquier borrado: son la bitácora de lo que ocurrió y
+ese guardián existe para que nadie la reescriba. Una ficha con eventos se
+informa y se deja quieta; desactivar esa protección no es tarea de un script.
 
 Uso (desde ``backend/``)::
 
@@ -91,14 +96,23 @@ def main(argv=None):
             transaction.rollback()
             return 0
 
-        ids = [row.id for row in targets]
+        # La bitácora manda: una ficha con eventos no se puede desarmar sin
+        # reescribir lo que ocurrió, así que se queda.
+        blocked = [row for row in targets if row.eventos]
+        for row in blocked:
+            print(f'\n  SE CONSERVA {row.id} {row.nombre}: tiene '
+                  f'{row.eventos} eventos de producción y la bitácora está '
+                  f'protegida contra borrados.')
+
+        ids = [row.id for row in targets if not row.eventos]
+        if not ids:
+            print('\nNada que borrar: todo lo demás tiene bitácora.')
+            transaction.rollback()
+            return 0
+
         # En orden de dependencia: lo que apunta a la asignación primero, la
         # asignación después, y la persona al final.
         steps = (
-            ('eventos de producción',
-             """DELETE FROM eventos_produccion WHERE asignacion_id IN
-                  (SELECT id FROM asignaciones_personal_proceso
-                    WHERE personal_id = ANY(:ids))"""),
             ('sesiones de trabajo',
              """DELETE FROM sesiones_personal_proceso WHERE asignacion_id IN
                   (SELECT id FROM asignaciones_personal_proceso
