@@ -405,6 +405,14 @@ export function OrdersPage() {
         {!loading && !error && recentOrders.length > 0 && view === 'table' && (
           <div className="data-table-scroll" role="region" tabIndex={0} aria-label="Tabla de órdenes; desplázate horizontalmente para consultar todas las columnas">
             <table className="data-table orders-table" aria-label="Catálogo de órdenes de trabajo">
+              <colgroup>
+                <col className="orders-table__col-ot" />
+                <col className="orders-table__col-client" />
+                <col className="orders-table__col-description" />
+                <col className="orders-table__col-date" span={5} />
+                <col className="orders-table__col-progress" />
+                <col className="orders-table__col-status" />
+              </colgroup>
               <thead>
                 <tr className="orders-table__groups">
                   <th scope="colgroup" colSpan={3}>Identificación</th>

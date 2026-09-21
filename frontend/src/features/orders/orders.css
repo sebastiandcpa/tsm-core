@@ -481,7 +481,12 @@
    (data.css): un ancho y una alineación, no una copia por módulo. */
 .orders-page .data-table-scroll { max-height: max(320px, calc(100dvh - 350px)); outline: none; }
 .orders-page .data-table-scroll:focus-visible { box-shadow: inset var(--focus-ring); }
-.orders-table { table-layout: fixed; width: 100%; min-width: 1140px; }
+.orders-table { table-layout: fixed; width: 100%; min-width: 1040px; }
+.orders-table__col-ot { width: 96px; }
+.orders-table__col-client { width: 140px; }
+.orders-table__col-date { width: 80px; }
+.orders-table__col-progress { width: 82px; }
+.orders-table__col-status { width: 166px; }
 .orders-table thead .orders-table__groups th {
   top: 0;
   z-index: 7;
@@ -1143,17 +1148,15 @@
    Cinco fechas cortas (dd/mm/aa) caben sin desplazamiento horizontal en un
    escritorio normal; la descripción cede el ancho que falte.
    ------------------------------------------------------------------------ */
-/* Sin ancho mínimo: la tabla ocupa el contenedor y no desplaza a la derecha.
-   Las columnas fijas suman ~860px; cliente y descripción reparten el resto
-   y recortan con puntos suspensivos (el texto completo va en el título). */
-.orders-table .col-ot { width: 120px; }
+/* Las columnas operativas tienen anchos explícitos en el colgroup. La
+   descripción absorbe todo el espacio restante y evita el desplazamiento
+   horizontal en escritorio. */
 /* El número de OT no se parte en dos líneas: alargaba cada fila. */
 .orders-table tbody .col-ot a { white-space: nowrap; }
-.orders-table .col-status { width: 210px; padding-left: 8px; padding-right: 8px; }
+.orders-table .col-status { padding-left: 8px; padding-right: 8px; }
 .orders-table td, .orders-table th { overflow: hidden; }
 .orders-table .orders-col-date,
 .orders-table .orders-col-progress { padding-left: 7px; padding-right: 7px; }
-.orders-table .orders-col-client { width: 11%; }
 /* Fechas, avance y estado: encabezado y contenido centrados sobre el mismo
    eje. Cliente y descripción, que son texto, siguen a la izquierda. */
 .orders-table .orders-col-date,
@@ -1183,7 +1186,6 @@
 .orders-table tbody .orders-col-progress .table-progress { align-items: center; }
 .orders-table tbody .orders-col-progress .table-progress strong { text-align: center; }
 .orders-table .orders-col-date {
-  width: 88px;
   color: var(--tsm-fg-subtle);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -1200,7 +1202,6 @@
 }
 .orders-table .orders-col-dispatch small.is-real { color: var(--tsm-success-fg); }
 .orders-table .orders-col-dispatch small.is-planned { color: var(--tsm-fg-muted); }
-.orders-table .orders-col-progress { width: 90px; }
 .orders-table tbody .orders-col-progress .table-progress { width: 100%; min-width: 0; margin: 0; }
 .orders-table tbody .orders-col-progress .table-progress i { width: 100%; }
 .orders-status { display: inline-flex; align-items: center; gap: 6px; }

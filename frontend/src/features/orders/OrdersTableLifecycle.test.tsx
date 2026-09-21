@@ -117,6 +117,10 @@ describe('tabla de Órdenes de trabajo', () => {
 
     const table = await screen.findByRole('table')
     const headers = within(table).getAllByRole('columnheader').map((cell) => cell.textContent?.trim())
+    const columns = Array.from(table.querySelectorAll('colgroup col')).map((column) => ({
+      className: column.className,
+      span: column.getAttribute('span') || '1',
+    }))
 
     expect(headers).toEqual([
       'Identificación', 'Cronograma', 'Seguimiento',
@@ -125,6 +129,14 @@ describe('tabla de Órdenes de trabajo', () => {
     expect(within(table).getByRole('columnheader', { name: 'Identificación' }).getAttribute('colspan')).toBe('3')
     expect(within(table).getByRole('columnheader', { name: 'Cronograma' }).getAttribute('colspan')).toBe('5')
     expect(within(table).getByRole('columnheader', { name: 'Seguimiento' }).getAttribute('colspan')).toBe('2')
+    expect(columns).toEqual([
+      { className: 'orders-table__col-ot', span: '1' },
+      { className: 'orders-table__col-client', span: '1' },
+      { className: 'orders-table__col-description', span: '1' },
+      { className: 'orders-table__col-date', span: '5' },
+      { className: 'orders-table__col-progress', span: '1' },
+      { className: 'orders-table__col-status', span: '1' },
+    ])
     expect(screen.queryByText('Abastecimiento')).toBeNull()
   })
 
