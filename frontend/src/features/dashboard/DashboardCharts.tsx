@@ -22,6 +22,18 @@ const processStateLabels: Record<DashboardProcessState, string> = {
 
 export type ProgressRangeKey = 'not_started' | 'between_1_49' | 'between_50_99' | 'completed'
 
+/**
+ * Ausencia declarada dentro de un panel del período.
+ *
+ * Una sola línea gris se leía como contenido a medio cargar. El estado vacío
+ * se nombra (qué falta) y se explica (por qué), sobre una superficie hundida
+ * que lo distingue de un bloque con datos. Sin icono: estos bloques conviven
+ * con el costo confidencial, que no admite decoración.
+ */
+export function BlockEmpty({ title, message }: { title: string; message: string }) {
+  return <p className="dashboard-block-empty"><strong>{title}</strong><span>{message}</span></p>
+}
+
 export interface ProcessFocus {
   processId: number
   status: DashboardProcessState
@@ -260,7 +272,7 @@ export function ClientBars({ rows, total, onSelect }: { rows: Array<{ clientKey:
 }
 
 export function LaborByOrderProcess({ rows, unavailableMessage }: { rows: DashboardOrderProcessHours[]; unavailableMessage?: string }) {
-  if (unavailableMessage) return <p className="dashboard-compact-empty">Sin HH validadas para el período.</p>
+  if (unavailableMessage) return <BlockEmpty title="Sin HH validadas para el período." message={unavailableMessage} />
   const normalized = rows.map((row) => ({
     ...row,
     processes: row.processes
@@ -269,7 +281,7 @@ export function LaborByOrderProcess({ rows, unavailableMessage }: { rows: Dashbo
   })).map((row) => ({ ...row, total: row.processes.reduce((sum, process) => sum + process.value, 0) }))
     .filter((row) => row.total > 0)
     .sort((a, b) => b.total - a.total)
-  if (!normalized.length) return <p className="dashboard-compact-empty">Sin HH validadas para el período.</p>
+  if (!normalized.length) return <BlockEmpty title="Sin HH validadas para el período." message="Ninguna OT de la selección tiene horas de tareo registradas en estas fechas." />
   const max = Math.max(...normalized.map((row) => row.total), 1)
   const visible = normalized.slice(0, 8)
   return <div><div className="dashboard-labor-bars" role="list" aria-label="Horas-hombre por OT y proceso">
@@ -284,7 +296,7 @@ export function LaborByOrderProcess({ rows, unavailableMessage }: { rows: Dashbo
 }
 
 export function LaborCostByDay({ rows }: { rows: Array<{ date: string; labor_cost: number }> }) {
-  if (!rows.length) return <p className="dashboard-compact-empty">Sin costos valorizados en el período.</p>
+  if (!rows.length) return <BlockEmpty title="Sin costos valorizados en el período." message="Ningún día de la selección tiene jornal aplicado a las horas registradas." />
   const visible = rows.slice(-31)
   const max = Math.max(...visible.map((row) => row.labor_cost), 1)
   return <div className="dashboard-cost-days-wrap">

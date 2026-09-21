@@ -8,6 +8,7 @@ import { StatusBadge } from '../../shared/ui/StatusBadge'
 import { getDashboard, type DashboardCurrentOrder, type DashboardData, type DashboardProcessStatus } from './api'
 import {
   AverageProcessBars,
+  BlockEmpty,
   ClientBars,
   LaborByOrderProcess,
   LaborCostByDay,
@@ -32,6 +33,29 @@ import { orderPath } from '../orders/orderRef'
 const integer = new Intl.NumberFormat('es-PE', { maximumFractionDigits: 0 })
 const decimal = new Intl.NumberFormat('es-PE', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 const compactMoney = new Intl.NumberFormat('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const shortDay = new Intl.DateTimeFormat('es-PE', { day: 'numeric', month: 'short', timeZone: 'UTC' })
+const shortDayYear = new Intl.DateTimeFormat('es-PE', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
+
+/**
+ * El período se enunciaba cuatro veces, en ISO crudo, dentro de cada panel.
+ * Vive una sola vez en la cabecera de la sección y en lenguaje legible; los
+ * paneles recuperan su subtítulo para explicar qué miden.
+ */
+function periodLabel(from: string, to: string) {
+  const start = new Date(`${from}T00:00:00Z`)
+  const end = new Date(`${to}T00:00:00Z`)
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return `${from} al ${to}`
+  if (from === to) return shortDayYear.format(start)
+  const sameYear = from.slice(0, 4) === to.slice(0, 4)
+  return `${(sameYear ? shortDay : shortDayYear).format(start)} – ${shortDayYear.format(end)}`
+}
+
+function periodDays(from: string, to: string) {
+  const start = Date.parse(`${from}T00:00:00Z`)
+  const end = Date.parse(`${to}T00:00:00Z`)
+  if (Number.isNaN(start) || Number.isNaN(end) || end < start) return null
+  return Math.round((end - start) / 86400000) + 1
+}
 
 type OrderScope = 'all' | 'active' | 'production' | 'completed'
 const NO_CLIENT_FILTER = '__without_client__'
@@ -192,14 +216,14 @@ function completionMoment(value: string) {
 }
 
 function RecentCompletions({ rows }: { rows: DashboardCurrentOrder[] }) {
-  if (!rows.length) return <p className="dashboard-temporal-empty">No hay OT finalizadas en este período.</p>
+  if (!rows.length) return <BlockEmpty title="No hay OT finalizadas en este período." message="Ninguna OT de la selección registró fin de producción dentro de estas fechas." />
   return <><ol className="dashboard-recent-list" aria-label="Completadas recientemente">
     {rows.slice(0, 5).map((row) => <li key={row.ot_id}>
       <Link to={orderPath(row.ot)} aria-label={`Abrir ${row.ot}, producción completada ${completionMoment(row.production_completed_at!)}`}>
         <span><strong>{row.ot}</strong><small>{row.client || 'Sin cliente'}</small></span>
         <time dateTime={row.production_completed_at!}>{completionMoment(row.production_completed_at!)}</time>
         <b>{decimal.format(row.progress)}%</b>
-        <em>{row.closed ? 'OT cerrada' : 'Pendiente de cierre'}</em>
+        <em className={row.closed ? 'is-closed' : 'is-pending'}>{row.closed ? 'OT cerrada' : 'Pendiente de cierre'}</em>
       </Link>
     </li>)}
   </ol>{rows.length > 5 && <p className="dashboard-limit-note">Mostrando las 5 finalizaciones más recientes de {rows.length}.</p>}</>
@@ -208,15 +232,17 @@ function RecentCompletions({ rows }: { rows: DashboardCurrentOrder[] }) {
 type RecentActivityEvent = DashboardData['temporal']['recent_activity']['events'][number]
 
 function RecentActivity({ events, available, truncated, note }: { events: RecentActivityEvent[]; available: boolean; truncated: boolean; note: string | null }) {
-  if (!available) return <p className="dashboard-temporal-empty">Actividad reciente no disponible.</p>
-  return <div>
+  if (!available) return <BlockEmpty title="Actividad reciente no disponible." message="Esta base no expone el registro de eventos de producción." />
+  return <div className="dashboard-activity-block">
     {events.length ? <ol className="dashboard-activity-list" aria-label="Actividad reciente">
       {events.slice(0, 8).map((event) => <li key={event.id}>
         <time dateTime={event.occurred_at}>{completionMoment(event.occurred_at)}</time>
         <Link to={orderPath(event.ot)}>{event.ot}</Link>
-        <span>{event.message}</span>
+        <span title={event.message}>{event.message}</span>
       </li>)}
-    </ol> : <p className="dashboard-temporal-empty">{truncated ? 'Ninguno de los 100 eventos más recientes coincide con la selección; podrían existir eventos anteriores en el período.' : 'No hay eventos de producción en este período.'}</p>}
+    </ol> : truncated
+      ? <BlockEmpty title="Sin coincidencias entre los eventos recientes." message="Ninguno de los 100 eventos más recientes coincide con la selección; podrían existir eventos anteriores en el período." />
+      : <BlockEmpty title="No hay eventos de producción en este período." message="Los eventos aparecen cuando un proceso se inicia o se completa dentro de estas fechas." />}
     {events.length > 8 && <p className="dashboard-limit-note">Mostrando 8 de {events.length} eventos que coinciden con la selección.</p>}
     {note && <p className="dashboard-temporal-note">{note}</p>}
   </div>
@@ -406,6 +432,8 @@ export function DashboardPage() {
     completed: 'Avance 100%',
   }
   const processStatusLabel = processFocus?.status === 'not_started' ? 'No iniciado' : processFocus?.status === 'in_progress' ? 'En proceso' : 'Completado'
+  const periodSpan = periodLabel(range.from, range.to)
+  const periodDayCount = periodDays(range.from, range.to)
 
   return <section className="page dashboard-page" aria-labelledby="dashboard-title" aria-busy={loading}>
     <header className="page-header dashboard-header">
@@ -518,7 +546,14 @@ export function DashboardPage() {
 
     <section className="dashboard-period-section" aria-labelledby="period-results-title">
       <header className="dashboard-section-header">
-        <div><h2 id="period-results-title">Resultados del período</h2><p>Actividad, horas y costos dentro de las fechas seleccionadas</p></div>
+        <div>
+          <h2 id="period-results-title">Resultados del período</h2>
+          <p className="dashboard-period-meta">
+            <strong>{periodSpan}</strong>
+            {periodDayCount !== null && <span>{integer.format(periodDayCount)} {periodDayCount === 1 ? 'día' : 'días'}</span>}
+            <span>Horas, costo y movimiento registrados en estas fechas</span>
+          </p>
+        </div>
         <div className="dashboard-period-wrap">
           <label className="dashboard-period-select"><span>Período</span><select aria-label="Período de actividad" value={preset} onChange={(event) => selectPreset(event.target.value as DashboardPeriodPreset)}>{DASHBOARD_PERIODS.map((option) => <option value={option.value} key={option.value}>{option.label}</option>)}</select></label>
         </div>
@@ -533,30 +568,56 @@ export function DashboardPage() {
         {periodError && <p className="dashboard-period-error" role="alert">{periodError}</p>}
       </div>}
 
-      <div className={`dashboard-period-metrics ${confidential ? 'has-cost' : ''}`}>
+      <div className={`dashboard-period-rail dashboard-period-metrics ${confidential ? 'has-cost' : ''}`}>
         <section className={`workspace-panel dashboard-panel dashboard-labor-panel ${hasLabor ? '' : 'is-empty'}`} aria-labelledby="labor-title">
-          <header className="panel-header"><div><h2 id="labor-title">Mano de obra</h2><small>{data.period.from} al {data.period.to}</small></div></header>
+          <header className="panel-header"><div><h2 id="labor-title">Mano de obra</h2><small>Horas-hombre validadas por OT y proceso</small></div></header>
           <div className="dashboard-panel__body"><LaborByOrderProcess rows={contextualLabor} unavailableMessage={unavailableMessage} /></div>
-          {tareoAvailable && laborQuality && <ul className="dashboard-labor-quality">
-            <li><strong>{decimal.format(Number(laborQuality.overtime_hours || 0))} HH</strong><span>en horas extra · período completo</span></li>
-            <li className={laborQuality.unpriced_records > 0 ? 'is-warning' : ''}><strong>{decimal.format(Number(laborQuality.unpriced_hours || 0))} HH</strong><span>sin valorizar · período completo{laborQuality.unpriced_records > 0 ? ` · falta el jornal en ${laborQuality.unpriced_records}` : ''}</span></li>
-            {laborQuality.cost_center_hours.map((centre) => <li key={centre.code}><strong>{decimal.format(Number(centre.man_hours))} HH</strong><span>{centre.name} · período completo</span></li>)}
-          </ul>}
+          {tareoAvailable && laborQuality && <div className="dashboard-labor-quality">
+            <ul aria-label="Indicadores de horas del período completo">
+              <li>
+                <span>Horas extra</span>
+                <strong>{decimal.format(Number(laborQuality.overtime_hours || 0))}<i>HH</i></strong>
+              </li>
+              <li className={laborQuality.unpriced_records > 0 ? 'is-warning' : ''}>
+                <span>Sin valorizar</span>
+                <strong>{decimal.format(Number(laborQuality.unpriced_hours || 0))}<i>HH</i></strong>
+                {laborQuality.unpriced_records > 0 && <em>Falta el jornal en {integer.format(laborQuality.unpriced_records)}</em>}
+              </li>
+              {laborQuality.cost_center_hours.map((centre) => <li key={centre.code}>
+                <span title={centre.name}>{centre.name}</span>
+                <strong>{decimal.format(Number(centre.man_hours))}<i>HH</i></strong>
+              </li>)}
+            </ul>
+            <p>Totales del período completo, sin los filtros de exploración aplicados arriba.</p>
+          </div>}
         </section>
 
         {confidential && <section className="workspace-panel dashboard-panel dashboard-confidential" aria-labelledby="labor-cost-title">
-          <header className="panel-header"><div><h2 id="labor-cost-title">Costo de mano de obra</h2><small>Información confidencial · período seleccionado</small></div></header>
-          {confidential.available === false || confidential.labor_cost_total === null ? <p className="dashboard-compact-empty">Los costos de mano de obra no están disponibles en esta base.</p> : <><div className="dashboard-confidential__body"><dl><div><dt>Total de la selección</dt><dd>{compactMoney.format(contextualCostTotal)}</dd></div></dl><div className="dashboard-confidential__chart"><strong>Costo diario</strong><span>Días con costo valorizado</span><LaborCostByDay rows={contextualDailyCost} /></div>{contextualCosts.length > 0 && <ol>{contextualCosts.slice(0, 8).map((row) => <li key={row.ot_id}><Link to={orderPath(row.ot)}>{row.ot}</Link><strong>{compactMoney.format(Number(row.labor_cost))}</strong></li>)}</ol>}</div>{contextualCosts.length > 8 && <p className="dashboard-limit-note">Mostrando 8 de {contextualCosts.length} OTs con costo en la selección.</p>}</>}
+          <header className="panel-header"><div><h2 id="labor-cost-title">Costo de mano de obra</h2><small>Información confidencial</small></div></header>
+          {confidential.available === false || confidential.labor_cost_total === null
+            ? <BlockEmpty title="Los costos de mano de obra no están disponibles en esta base." message="Las horas se siguen mostrando; el jornal que las valoriza no está configurado." />
+            : <><div className="dashboard-confidential__body">
+              <dl><div><dt>Total de la selección</dt><dd>{compactMoney.format(contextualCostTotal)}</dd></div></dl>
+              <div className="dashboard-confidential__chart">
+                <strong>Costo diario</strong>
+                <span>Días con costo valorizado</span>
+                <LaborCostByDay rows={contextualDailyCost} />
+              </div>
+              {contextualCosts.length > 0 && <div className="dashboard-confidential__orders">
+                <strong>Por OT</strong>
+                <ol>{contextualCosts.slice(0, 8).map((row) => <li key={row.ot_id}><Link to={orderPath(row.ot)}>{row.ot}</Link><strong>{compactMoney.format(Number(row.labor_cost))}</strong></li>)}</ol>
+              </div>}
+            </div>{contextualCosts.length > 8 && <p className="dashboard-limit-note">Mostrando 8 de {contextualCosts.length} OTs con costo en la selección.</p>}</>}
         </section>}
       </div>
 
-      <div className="dashboard-temporal-grid">
+      <div className="dashboard-period-rail dashboard-temporal-grid">
         <section className="workspace-panel dashboard-panel" aria-labelledby="recent-activity-title">
-          <header className="panel-header"><div><h2 id="recent-activity-title">Actividad reciente</h2><small>{range.from} al {range.to}</small></div></header>
+          <header className="panel-header"><div><h2 id="recent-activity-title">Actividad reciente</h2><small>Eventos de producción persistidos</small></div></header>
           <RecentActivity events={recentActivity} available={data.temporal.recent_activity.available} truncated={data.temporal.recent_activity.truncated} note={data.temporal.recent_activity.note} />
         </section>
         <section className="workspace-panel dashboard-panel" aria-labelledby="recent-completions-title">
-          <header className="panel-header"><div><h2 id="recent-completions-title">Completadas recientemente</h2><small>{range.from} al {range.to} · según filtros activos</small></div></header>
+          <header className="panel-header"><div><h2 id="recent-completions-title">Completadas recientemente</h2><small>Fin de producción según filtros activos</small></div></header>
           <RecentCompletions rows={recentCompletions} />
         </section>
       </div>

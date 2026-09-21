@@ -327,29 +327,65 @@
 .dashboard-client-bars i { display: block; width: var(--bar-value); min-width: 2px; height: 100%; background: var(--tsm-brand-solid); }
 .dashboard-client-bars strong { color: var(--tsm-fg-default); font-family: var(--tsm-font-data); font-size: var(--dashboard-chart-value-size); font-weight: 700; line-height: 1.25; text-align: right; font-variant-numeric: tabular-nums; }
 
-.dashboard-temporal-grid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(340px, 2fr); gap: 10px; }
+/* ===== RIEL DEL PERIODO =====
+   Las dos parejas -mano de obra + costo, actividad + completadas- comparten
+   una sola envolvente con divisor interno, como los rieles de instrumentos
+   del resto del sistema. Antes eran cuatro paneles sueltos bajo un titulo
+   comun y la agrupacion habia que deducirla del orden. */
+.dashboard-period-rail {
+  overflow: hidden;
+  gap: 1px;
+  border: 1px solid var(--tsm-border);
+  border-radius: var(--tsm-radius-workspace-panel);
+  background: var(--tsm-border);
+  box-shadow: var(--tsm-shadow-panel);
+}
+.dashboard-period-rail > .workspace-panel { border: 0; border-radius: 0; box-shadow: none; }
+
+.dashboard-temporal-grid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(340px, 2fr); }
 .dashboard-recent-list,
 .dashboard-activity-list { display: grid; margin: 0; padding: 5px 11px 8px; list-style: none; }
 .dashboard-recent-list li + li,
 .dashboard-activity-list li + li { border-top: 1px solid var(--tsm-border); }
-.dashboard-recent-list a { display: grid; min-height: 42px; grid-template-columns: minmax(100px, 1fr) auto auto; align-items: center; gap: 10px; padding: 5px 2px; color: inherit; text-decoration: none; }
+.dashboard-recent-list a { display: grid; min-height: 44px; grid-template-columns: minmax(100px, 1fr) auto auto; grid-template-rows: auto auto; align-items: center; gap: 2px 10px; padding: 6px 2px; color: inherit; text-decoration: none; }
 .dashboard-recent-list a:hover { background: var(--tsm-bg-hover); }
 .dashboard-recent-list a:focus-visible { outline: 2px solid var(--tsm-border-focus); outline-offset: 1px; }
-.dashboard-recent-list span { min-width: 0; }
+.dashboard-recent-list span { min-width: 0; grid-row: 1 / span 2; }
+.dashboard-recent-list time { grid-area: 1 / 2; }
+.dashboard-recent-list b { grid-area: 1 / 3; }
 .dashboard-recent-list span strong,
 .dashboard-recent-list span small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dashboard-recent-list span strong { color: var(--tsm-fg-brand); font-family: var(--tsm-font-data); font-size: 10.5px; }
 .dashboard-recent-list span small { margin-top: 1px; color: var(--tsm-fg-faint); font-size: 10.5px; }
 .dashboard-recent-list time { color: var(--tsm-fg-subtle); font-family: var(--tsm-font-data); font-size: 10.5px; white-space: nowrap; }
 .dashboard-recent-list b { color: var(--tsm-fg-default); font-family: var(--tsm-font-data); font-size: 10.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.dashboard-recent-list em { grid-column: 2 / -1; margin-top: -9px; color: var(--tsm-warning-fg); font-size: 10.5px; font-style: normal; text-align: right; }
+.dashboard-recent-list em { grid-area: 2 / 2 / 3 / -1; font-size: 10.5px; font-style: normal; font-weight: 600; text-align: right; }
+.dashboard-recent-list em.is-pending { color: var(--tsm-warning-fg); }
+.dashboard-recent-list em.is-closed { color: var(--tsm-success-fg); }
 .dashboard-activity-list li { display: grid; min-height: 34px; grid-template-columns: 96px 70px minmax(0, 1fr); align-items: center; gap: 8px; padding: 4px 2px; }
 .dashboard-activity-list time { color: var(--tsm-fg-faint); font-family: var(--tsm-font-data); font-size: 10.5px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .dashboard-activity-list a { padding-block: 5px; margin-block: -5px; overflow: hidden; color: var(--tsm-fg-brand); font-family: var(--tsm-font-data); font-size: 10.5px; font-weight: 700; text-overflow: ellipsis; text-decoration: none; white-space: nowrap; }
 .dashboard-activity-list a:hover { text-decoration: underline; text-underline-offset: 2px; }
 .dashboard-activity-list a:focus-visible { outline: 2px solid var(--tsm-border-focus); outline-offset: 1px; }
 .dashboard-activity-list span { overflow: hidden; color: var(--tsm-fg-subtle); font-size: 10.5px; text-overflow: ellipsis; white-space: nowrap; }
-.dashboard-temporal-empty { display: grid; min-height: 82px; align-content: center; margin: 0; padding: 12px 13px; color: var(--tsm-fg-subtle); font-size: 10.5px; }
+/* Ausencia declarada: titulo que nombra lo que falta y una linea que lo
+   explica, sobre superficie hundida para que no se lea como un panel a medio
+   cargar. Sin icono, en la misma gramatica de los cuatro bloques. */
+.dashboard-block-empty {
+  display: grid;
+  align-content: center;
+  min-height: 76px;
+  gap: 3px;
+  margin: 0;
+  padding: 13px;
+  background: var(--tsm-bg-surface-subtle);
+}
+.dashboard-block-empty strong { color: var(--tsm-fg-default); font-size: 12px; font-weight: 700; line-height: 1.3; }
+.dashboard-block-empty span { max-width: 62ch; color: var(--tsm-fg-subtle); font-size: 11.5px; line-height: 1.4; }
+/* En el cuerpo acolchado de un panel el estado sangra hasta los bordes: la
+   superficie hundida solo se lee como estado si llega a las divisiones. */
+.dashboard-panel__body > .dashboard-block-empty { margin: -9px -12px -10px; }
+.dashboard-confidential__chart > .dashboard-block-empty { min-height: 64px; margin-top: 5px; padding: 11px; border: 1px solid var(--tsm-border); border-radius: var(--tsm-radius-control); }
 .dashboard-temporal-note { margin: 0; padding: 0 13px 8px; color: var(--tsm-fg-faint); font-size: 10.5px; }
 .dashboard-limit-note { margin: 0; padding: 1px 13px 8px; color: var(--tsm-fg-faint); font-size: 10.5px; line-height: 1.35; }
 
@@ -374,15 +410,24 @@
 .dashboard-section-header > div:first-child { min-width: 0; }
 .dashboard-section-header h2 { margin: 0; color: var(--tsm-fg-default); font-family: var(--tsm-font-display); font-size: 17px; font-weight: 650; letter-spacing: -.02em; }
 .dashboard-section-header p { margin: 3px 0 0; color: var(--tsm-fg-subtle); font-size: 11.5px; }
-.dashboard-period-metrics { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+/* El periodo se enuncia una vez, aqui, y los paneles quedan libres para decir
+   que miden en lugar de repetir las mismas dos fechas cuatro veces. */
+.dashboard-period-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.dashboard-period-meta strong { color: var(--tsm-fg-default); font-family: var(--tsm-font-data); font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.dashboard-period-meta span { display: flex; align-items: center; gap: 8px; }
+.dashboard-period-meta span::before { width: 1px; height: 11px; background: var(--tsm-border-strong); content: ''; }
+.dashboard-period-metrics { display: grid; grid-template-columns: minmax(0, 1fr); }
 .dashboard-period-metrics.has-cost { grid-template-columns: minmax(0, 13fr) minmax(330px, 7fr); }
 .dashboard-period-metrics.has-cost .dashboard-confidential__body { grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 12px; }
 
-.dashboard-labor-panel .dashboard-panel__body { min-height: 76px; }
+/* El cuerpo ocupa lo que la pareja de paneles deja libre: con datos las
+   barras quedan centradas y sin datos la superficie del estado vacío llega
+   hasta la franja de indicadores, en vez de dejar una banda blanca muerta. */
+.dashboard-labor-panel .dashboard-panel__body { min-height: 76px; flex: 1 1 auto; }
 .dashboard-labor-panel.is-empty .panel-header { min-height: 38px; }
-.dashboard-labor-panel.is-empty .dashboard-panel__body { min-height: 48px; padding-block: 6px; }
-.dashboard-compact-empty { display: grid; min-height: 38px; margin: 0; color: var(--tsm-fg-subtle); font-size: 11px; place-items: center start; }
-.dashboard-labor-bars { display: grid; gap: 7px; }
+.dashboard-labor-panel.is-empty .dashboard-panel__body { min-height: 0; padding: 0; }
+.dashboard-labor-panel.is-empty .dashboard-panel__body > .dashboard-block-empty { margin: 0; }
+.dashboard-labor-bars { display: grid; align-content: center; gap: 7px; }
 .dashboard-labor-bars__row { display: grid; grid-template-columns: 115px minmax(140px, 1fr) 72px; align-items: center; gap: 10px; }
 .dashboard-labor-bars__row > a { overflow: hidden; color: var(--tsm-fg-brand); font-family: var(--tsm-font-data); font-size: var(--dashboard-chart-label-size); font-weight: 700; line-height: 1.25; text-overflow: ellipsis; text-decoration: none; }
 .dashboard-labor-bars__row > a { padding-block: 5px; margin-block: -5px; }
@@ -412,8 +457,10 @@
 .dashboard-confidential dt { color: var(--tsm-fg-subtle); font-size: var(--tsm-label-size); text-transform: uppercase; }
 .dashboard-confidential dd { margin: 0; color: var(--tsm-fg-default); font-family: var(--tsm-font-data); font-size: 20px; font-weight: 700; }
 .dashboard-confidential__chart { display: grid; min-width: 0; gap: 2px; }
-.dashboard-confidential__chart > strong { color: var(--tsm-fg-default); font-size: 11.5px; font-weight: 650; }
+.dashboard-confidential__chart > strong,
+.dashboard-confidential__orders > strong { color: var(--tsm-fg-default); font-size: 11.5px; font-weight: 650; }
 .dashboard-confidential__chart > span { color: var(--tsm-fg-subtle); font-size: 10.5px; }
+.dashboard-confidential__orders { display: grid; min-width: 0; gap: 6px; }
 .dashboard-cost-days-wrap { min-width: 0; margin-top: 5px; }
 .dashboard-cost-days { display: grid; min-height: 112px; grid-auto-flow: column; grid-auto-columns: minmax(25px, 1fr); align-items: end; gap: 4px; overflow-x: auto; padding: 4px 1px 0; border-bottom: 1px solid var(--tsm-border-strong); }
 .dashboard-cost-day { display: grid; height: 106px; min-width: 25px; grid-template-rows: minmax(46px, 1fr) 18px; gap: 4px; text-align: center; }
@@ -486,6 +533,19 @@
   .dashboard-distribution__legend { width: min(100%, 280px); margin-inline: auto; }
   .dashboard-labor-bars__row { grid-template-columns: 88px minmax(80px, 1fr) 65px; gap: 7px; }
   .dashboard-confidential__body { grid-template-columns: minmax(0, 1fr); }
+  .dashboard-period-meta { display: grid; justify-items: start; gap: 3px; }
+  .dashboard-period-meta span::before { display: none; }
+  /* Dos columnas exactas: la fila impar completa la retícula con borde, no
+     con una celda vacía de relleno. */
+  .dashboard-labor-quality ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dashboard-labor-quality li { min-width: 0; }
+  .dashboard-labor-quality li + li { border-left: 0; }
+  .dashboard-labor-quality li:nth-child(odd) { border-right: 1px solid var(--tsm-border); }
+  .dashboard-labor-quality li:nth-child(n + 3) { border-top: 1px solid var(--tsm-border); }
+  /* El mensaje del evento se lee entero en dos líneas antes que recortado en
+     una sola columna de 120 px. */
+  .dashboard-activity-list li { grid-template-columns: auto minmax(0, 1fr); gap: 2px 8px; }
+  .dashboard-activity-list span { grid-column: 1 / -1; overflow: visible; line-height: 1.35; text-overflow: clip; white-space: normal; }
   .dashboard-exploration { align-items: flex-start; flex-wrap: wrap; }
   .dashboard-exploration > small { width: 100%; margin-left: 0; }
 }
@@ -503,7 +563,7 @@
   .dashboard-ranked-bars a { grid-template-columns: 91px minmax(60px, 1fr) 43px; gap: 6px; }
   .dashboard-client-bar { grid-template-columns: 100px minmax(70px, 1fr) 28px; }
   .dashboard-recent-list a { grid-template-columns: minmax(85px, 1fr) auto auto; gap: 7px; }
-  .dashboard-activity-list li { grid-template-columns: 82px 56px minmax(0, 1fr); gap: 6px; }
+  .dashboard-activity-list li { grid-template-columns: auto minmax(0, 1fr); gap: 2px 6px; }
   .dashboard-chart-tooltip-control::after { max-width: 180px; }
 }
 
@@ -521,17 +581,14 @@
    Horas extra, horas sin valorizar y trabajo que no pertenece a ninguna OT.
    Van con el panel de mano de obra porque deciden si sus cifras se pueden
    leer como completas. */
-.dashboard-labor-quality {
-  display: flex;
-  gap: 18px;
-  flex-wrap: wrap;
-  margin: 0;
-  padding: 10px 14px 14px;
-  list-style: none;
-}
-
-.dashboard-labor-quality li { display: grid; gap: 1px; }
-.dashboard-labor-quality strong { color: var(--tsm-fg-default); font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.dashboard-labor-quality span { color: var(--tsm-fg-subtle); font-size: 11.5px; }
+.dashboard-labor-quality { margin-top: auto; border-top: 1px solid var(--tsm-border); background: var(--tsm-bg-surface-subtle); }
+.dashboard-labor-quality ul { display: flex; margin: 0; padding: 0; flex-wrap: wrap; list-style: none; }
+.dashboard-labor-quality li { display: grid; min-width: 118px; flex: 0 1 auto; align-content: start; gap: 2px; padding: 9px 14px; }
+.dashboard-labor-quality li + li { border-left: 1px solid var(--tsm-border); }
+.dashboard-labor-quality span { overflow: hidden; color: var(--tsm-fg-subtle); font-size: 10.5px; font-weight: 700; letter-spacing: .04em; text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }
+.dashboard-labor-quality strong { display: flex; align-items: baseline; gap: 4px; color: var(--tsm-fg-default); font-family: var(--tsm-font-data); font-size: 16px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.dashboard-labor-quality strong i { color: var(--tsm-fg-faint); font-size: 10.5px; font-style: normal; font-weight: 700; }
+.dashboard-labor-quality em { color: var(--tsm-warning-fg); font-size: 10.5px; font-style: normal; font-weight: 600; }
 .dashboard-labor-quality .is-warning strong,
-.dashboard-labor-quality .is-warning span { color: var(--tsm-warning-fg); }
+.dashboard-labor-quality .is-warning strong i { color: var(--tsm-warning-fg); }
+.dashboard-labor-quality > p { margin: 0; padding: 0 14px 10px; color: var(--tsm-fg-faint); font-size: 10.5px; line-height: 1.35; }
