@@ -339,3 +339,155 @@
   min-height: 44px;
   padding-inline: 18px;
 }
+
+/* ===== ELEGIR ENTRE MUCHOS, EN UN TELÉFONO =====
+   El desplegable nativo abre los cincuenta nombres a pantalla completa y hay
+   que desplazarse hasta dar con el correcto. Aquí la lista vive dentro del
+   formulario, con altura tope y su propio desplazamiento, así que nunca tapa
+   el resto ni deja al dedo perdido en medio del navegador. */
+.labor-picker {
+  display: grid;
+  gap: 6px;
+}
+
+.labor-picker__label {
+  color: var(--tsm-fg-default);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.labor-picker__trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-height: var(--labor-control);
+  padding: 8px 14px;
+  border: 1px solid var(--tsm-border-strong);
+  border-radius: var(--tsm-radius-control);
+  background: var(--tsm-bg-surface);
+  color: var(--tsm-fg-subtle);
+  font: inherit;
+  font-size: 17px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.labor-picker__trigger.is-filled {
+  border-color: var(--tsm-fg-brand);
+  color: var(--tsm-fg-default);
+  font-weight: 600;
+}
+
+.labor-picker__trigger svg {
+  flex: none;
+  color: var(--tsm-fg-subtle);
+}
+
+.labor-picker__value {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.labor-picker__value small {
+  color: var(--tsm-fg-subtle);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.labor-picker__panel {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--tsm-border-strong);
+  border-radius: var(--tsm-radius-control);
+  background: var(--tsm-bg-surface-subtle);
+}
+
+.labor-picker__search {
+  width: 100%;
+  min-height: var(--labor-control);
+  padding-inline: 14px;
+  border: 1px solid var(--tsm-border-strong);
+  border-radius: var(--tsm-radius-control);
+  background: var(--tsm-bg-surface);
+  color: var(--tsm-fg-default);
+  font: inherit;
+  /* 16px o más: menos que eso y el teléfono hace zoom al enfocar el campo. */
+  font-size: 17px;
+}
+
+.labor-picker__list {
+  /* Unas seis filas: suficiente para elegir sin adueñarse de la pantalla. */
+  max-height: 46vh;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  overscroll-behavior: contain;
+}
+
+.labor-picker__list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.labor-picker__group {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: 0;
+  padding: 8px 4px 4px;
+  background: var(--tsm-bg-surface-subtle);
+  color: var(--tsm-fg-subtle);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.labor-picker__option {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-height: var(--labor-control);
+  padding: 8px 12px;
+  border: 1px solid transparent;
+  border-radius: var(--tsm-radius-control);
+  background: none;
+  color: var(--tsm-fg-default);
+  font: inherit;
+  font-size: 17px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.labor-picker__option:hover,
+.labor-picker__option:focus-visible {
+  background: var(--tsm-bg-hover);
+}
+
+.labor-picker__option.is-active {
+  border-color: var(--tsm-fg-brand);
+  background: var(--tsm-bg-selected);
+  font-weight: 700;
+}
+
+.labor-picker__option small {
+  flex: none;
+  color: var(--tsm-fg-subtle);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.labor-picker__empty {
+  padding: 16px 12px;
+  color: var(--tsm-fg-subtle);
+  font-size: 15px;
+  text-align: center;
+}

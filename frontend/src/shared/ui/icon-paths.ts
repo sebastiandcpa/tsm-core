@@ -23,6 +23,7 @@ export const ICON_PATHS = {
   chevron: '<path d="m9 18 6-6-6-6" />', // lucide: chevron-right
   chevronDown: '<path d="m6 9 6 6 6-6" />', // lucide: chevron-down
   chevronLeft: '<path d="m15 18-6-6 6-6" />', // lucide: chevron-left
+  chevronUp: '<path d="m18 15-6-6-6 6" />', // lucide: chevron-up
   sort: '<path d="m21 16-4 4-4-4" /><path d="M17 20V4" /><path d="m3 8 4-4 4 4" /><path d="M7 4v16" />', // lucide: arrow-up-down
   search: '<path d="m21 21-4.34-4.34" /><circle cx="11" cy="11" r="8" />', // lucide: search
   filter: '<path d="M2 5h20" /><path d="M6 12h12" /><path d="M9 19h6" />', // lucide: list-filter

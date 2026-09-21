@@ -114,6 +114,20 @@ function mockApi(day: unknown = emptyDay, deleteFailure = false) {
   return { created, fetchMock }
 }
 
+type Actor = ReturnType<typeof userEvent.setup>
+
+/** Abre el buscador, escribe lo justo y elige. Es el gesto real en planta. */
+async function pick(actor: Actor, field: RegExp, query: string, option: RegExp) {
+  await actor.click(screen.getByRole('button', { name: field }))
+  await actor.type(screen.getByRole('searchbox'), query)
+  await actor.click(screen.getByRole('option', { name: option }))
+}
+
+/** Lo que el botón del buscador muestra hoy: su elección o el marcador. */
+function chosen(field: RegExp): string {
+  return screen.getByRole('button', { name: field }).textContent || ''
+}
+
 function renderPage(user: CurrentUser = coordinator) {
   return render(
     <SessionProvider user={user}><LaborPage /></SessionProvider>,
@@ -138,8 +152,8 @@ describe('Tareo diario', () => {
     renderPage()
 
     await screen.findByRole('heading', { name: 'Agregar horas' })
-    await actor.selectOptions(screen.getByLabelText(/Trabajador/), '11')
-    await actor.selectOptions(screen.getByLabelText(/Orden de trabajo/), '101')
+    await pick(actor, /Trabajador/, 'genaro', /Genaro/)
+    await pick(actor, /Orden de trabajo/, '0126', /2026-0126/)
     await actor.selectOptions(screen.getByLabelText(/Proceso/), '3')
     await actor.click(screen.getByRole('button', { name: '6 h' }))
     await actor.click(screen.getByRole('button', { name: 'Guardar horas' }))
@@ -156,8 +170,8 @@ describe('Tareo diario', () => {
 
     // El trabajador sigue elegido —casi siempre tiene otra OT el mismo día— y
     // la OT, el proceso y las horas quedan en blanco para la siguiente.
-    expect((screen.getByLabelText(/Trabajador/) as HTMLSelectElement).value).toBe('11')
-    expect((screen.getByLabelText(/Orden de trabajo/) as HTMLSelectElement).value).toBe('')
+    expect(chosen(/Trabajador/)).toContain('Genaro')
+    expect(chosen(/Orden de trabajo/)).toContain('Elige la OT')
     expect((screen.getByLabelText(/Proceso/) as HTMLSelectElement).value).toBe('')
     expect((screen.getByLabelText('4 · Horas') as HTMLInputElement).value).toBe('')
     expect((await screen.findByRole('status')).textContent).toContain('Se guardaron 6 h de Genaro Capcha')
@@ -170,7 +184,7 @@ describe('Tareo diario', () => {
 
     await screen.findByRole('heading', { name: 'Agregar horas' })
     // Genaro ya tiene 6 h de jornal ese día; 4 h más cruzan la jornada.
-    await actor.selectOptions(screen.getByLabelText(/Trabajador/), '11')
+    await pick(actor, /Trabajador/, 'genaro', /Genaro/)
     await actor.click(screen.getByRole('button', { name: '4 h' }))
 
     expect(screen.getByText(/Se guardarán/).textContent)
@@ -178,14 +192,57 @@ describe('Tareo diario', () => {
   })
 
   it('ofrece primero las OT en proceso', async () => {
+    const actor = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
     mockApi()
     renderPage()
 
-    const select = await screen.findByLabelText(/Orden de trabajo/)
-    const groups = within(select).getAllByRole('group')
-    expect(groups.map((group) => group.getAttribute('label')))
+    await screen.findByRole('heading', { name: 'Agregar horas' })
+    await actor.click(screen.getByRole('button', { name: /Orden de trabajo/ }))
+
+    const list = screen.getByRole('listbox')
+    expect(Array.from(list.querySelectorAll('p')).map((title) => title.textContent))
       .toEqual(['En proceso', 'Otras OT', 'Sin OT'])
-    expect(within(groups[0]).getByRole('option').textContent).toContain('2026-0126')
+    // La primera de la lista es la que la planta va a tocar hoy.
+    expect(within(list).getAllByRole('option')[0].textContent).toContain('2026-0126')
+  })
+
+  it('el buscador deja la lista en un solo candidato', async () => {
+    const actor = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    mockApi()
+    renderPage()
+
+    await screen.findByRole('heading', { name: 'Agregar horas' })
+    await actor.click(screen.getByRole('button', { name: /Trabajador/ }))
+    // Se busca por el código del papel igual que por el nombre.
+    await actor.type(screen.getByRole('searchbox'), '131')
+
+    const options = within(screen.getByRole('listbox')).getAllByRole('option')
+    expect(options).toHaveLength(1)
+    expect(options[0].textContent).toContain('Genaro')
+  })
+
+  it('encuentra aunque se escriba sin tildes', async () => {
+    const actor = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    mockApi()
+    renderPage()
+
+    await screen.findByRole('heading', { name: 'Agregar horas' })
+    await actor.click(screen.getByRole('button', { name: /Trabajador/ }))
+    await actor.type(screen.getByRole('searchbox'), 'ruiz')
+
+    expect(within(screen.getByRole('listbox')).getAllByRole('option')).toHaveLength(1)
+  })
+
+  it('avisa cuando no encuentra a nadie en vez de dejar la lista vacía', async () => {
+    const actor = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    mockApi()
+    renderPage()
+
+    await screen.findByRole('heading', { name: 'Agregar horas' })
+    await actor.click(screen.getByRole('button', { name: /Trabajador/ }))
+    await actor.type(screen.getByRole('searchbox'), 'zzzz')
+
+    expect(screen.getByText(/Nadie con ese nombre/)).toBeTruthy()
   })
 
   it('suma y avisa antes de llamar al servidor cuando faltan datos', async () => {
@@ -194,7 +251,7 @@ describe('Tareo diario', () => {
     renderPage()
 
     await screen.findByRole('heading', { name: 'Agregar horas' })
-    await actor.selectOptions(screen.getByLabelText(/Trabajador/), '11')
+    await pick(actor, /Trabajador/, 'genaro', /Genaro/)
     await actor.click(screen.getByRole('button', { name: 'Guardar horas' }))
 
     expect((await screen.findByRole('alert')).textContent)
@@ -220,8 +277,8 @@ describe('Tareo diario', () => {
     renderPage()
 
     await screen.findByRole('heading', { name: 'Agregar horas' })
-    await actor.selectOptions(screen.getByLabelText(/Trabajador/), '11')
-    await actor.selectOptions(screen.getByLabelText(/Orden de trabajo/), 'cc:CCO-002')
+    await pick(actor, /Trabajador/, 'genaro', /Genaro/)
+    await pick(actor, /Orden de trabajo/, 'generales', /Actividades generales/)
 
     // Limpiar la nave no es un proceso de fabricación: el paso desaparece.
     expect(screen.queryByLabelText(/Proceso/)).toBeNull()
@@ -278,8 +335,8 @@ describe('horas extra fuera de la jornada', () => {
     renderPage()
 
     await screen.findByRole('heading', { name: 'Agregar horas' })
-    await actor.selectOptions(screen.getByLabelText(/Trabajador/), '11')
-    await actor.selectOptions(screen.getByLabelText(/Orden de trabajo/), '101')
+    await pick(actor, /Trabajador/, 'genaro', /Genaro/)
+    await pick(actor, /Orden de trabajo/, '0126', /2026-0126/)
     await actor.selectOptions(screen.getByLabelText(/Proceso/), '3')
     await actor.click(screen.getByRole('button', { name: 'Horas extra (H.S.)' }))
     await actor.click(screen.getByRole('button', { name: '2 h' }))
@@ -301,8 +358,8 @@ describe('horas extra fuera de la jornada', () => {
       screen.getByRole('button', { name: 'Jornada normal' })
         .getAttribute('aria-pressed'),
     ).toBe('true')
-    await actor.selectOptions(screen.getByLabelText(/Trabajador/), '11')
-    await actor.selectOptions(screen.getByLabelText(/Orden de trabajo/), '101')
+    await pick(actor, /Trabajador/, 'genaro', /Genaro/)
+    await pick(actor, /Orden de trabajo/, '0126', /2026-0126/)
     await actor.selectOptions(screen.getByLabelText(/Proceso/), '3')
     await actor.click(screen.getByRole('button', { name: '4 h' }))
     await actor.click(screen.getByRole('button', { name: 'Guardar horas' }))
@@ -317,7 +374,7 @@ describe('horas extra fuera de la jornada', () => {
     renderPage()
 
     await screen.findByRole('heading', { name: 'Agregar horas' })
-    await actor.selectOptions(screen.getByLabelText(/Trabajador/), '11')
+    await pick(actor, /Trabajador/, 'genaro', /Genaro/)
     await actor.click(screen.getByRole('button', { name: 'Horas extra (H.S.)' }))
     await actor.click(screen.getByRole('button', { name: '2 h' }))
 
@@ -329,16 +386,20 @@ describe('horas extra fuera de la jornada', () => {
 
 describe('la lista de trabajadores separa las dos líneas', () => {
   it('pone Producción arriba y Grating abajo', async () => {
+    const actor = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
     mockApi()
     renderPage()
 
     await screen.findByRole('heading', { name: 'Agregar horas' })
-    const select = screen.getByLabelText(/Trabajador/) as HTMLSelectElement
-    const groups = Array.from(select.querySelectorAll('optgroup'))
-    expect(groups.map((group) => group.label)).toEqual(['Producción', 'Grating'])
+    await actor.click(screen.getByRole('button', { name: /Trabajador/ }))
+
+    const list = screen.getByRole('listbox')
+    expect(Array.from(list.querySelectorAll('p')).map((title) => title.textContent))
+      .toEqual(['Producción', 'Grating'])
     // Genaro es de Telecom y Ana de Grating; cada quien bajo su título.
-    expect(within(groups[0]).getByRole('option', { name: /Genaro Capcha/ })).toBeTruthy()
-    expect(within(groups[1]).getByRole('option', { name: /Ana Ruiz/ })).toBeTruthy()
+    const options = within(list).getAllByRole('option')
+    expect(options[0].textContent).toContain('Genaro')
+    expect(options[1].textContent).toContain('Ana')
   })
 })
 

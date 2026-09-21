@@ -11,7 +11,24 @@ import {
   type HourType, type LaborDay, type LaborDifferences, type LaborRoster,
 } from './api'
 import { suggestedProcessIds } from './processSuggestion'
+import { SearchablePicker, type PickerOption } from './SearchablePicker'
 import './labor.css'
+
+/**
+ * Nombre corto para la lista: "Lamper Torres, Jose Ali" se lee "Lamper, Jose".
+ *
+ * El Excel escribe apellidos y nombres completos, y en un teléfono eso ocupa
+ * dos líneas y hace lenta la lectura. Se recorta sólo cuando la coma separa
+ * apellidos de nombres; sin coma no hay forma de saber dónde termina uno y
+ * empieza el otro, así que se deja entero antes que equivocarse de persona.
+ */
+function shortName(full: string): string {
+  const [surnames, given] = full.split(',')
+  if (!given) return full.trim()
+  const surname = surnames.trim().split(/\s+/)[0]
+  const name = given.trim().split(/\s+/)[0]
+  return surname && name ? `${surname}, ${name}` : full.trim()
+}
 
 interface PendingRemoval {
   id: number
@@ -98,7 +115,7 @@ export function LaborPage() {
   const [formError, setFormError] = useState<string | null>(null)
   const [confirmation, setConfirmation] = useState<string | null>(null)
   const [removingId, setRemovingId] = useState<number | null>(null)
-  const orderRef = useRef<HTMLSelectElement>(null)
+  const orderRef = useRef<HTMLButtonElement>(null)
 
   const [reloadKey, setReloadKey] = useState(0)
   const reload = useCallback(() => setReloadKey((value) => value + 1), [])
@@ -196,6 +213,22 @@ export function LaborPage() {
     return { regular, overtime: typed - regular }
   }, [hourType, hours, personId, shiftUsed])
 
+  const orderOptions = useMemo<PickerOption[]>(() => [
+    ...activeOrders.map((order) => ({
+      value: String(order.id), label: order.ot, hint: order.cliente,
+      group: 'En proceso',
+    })),
+    ...otherOrders.map((order) => ({
+      value: String(order.id), label: order.ot, hint: order.cliente,
+      group: 'Otras OT',
+    })),
+    // Trabajo que no pertenece a ninguna OT: limpieza, orden, apoyo.
+    ...costCentres.map((centre) => ({
+      value: `${COST_CENTRE_PREFIX}${centre.codigo}`,
+      label: centre.nombre, hint: centre.codigo, group: 'Sin OT',
+    })),
+  ], [activeOrders, costCentres, otherOrders])
+
   /* La lista llega ya ordenada por línea; aquí sólo se corta en grupos para
      que el título se vea. Un grupo vacío no se dibuja. */
   const peopleByLine = useMemo(() => {
@@ -208,6 +241,18 @@ export function LaborPage() {
       { label: 'Grating', members: grating },
     ].filter((group) => group.members.length > 0)
   }, [people])
+
+  const peopleOptions = useMemo<PickerOption[]>(
+    () => peopleByLine.flatMap(({ label, members }) => members.map((person) => ({
+      value: String(person.id),
+      label: shortName(person.nombre),
+      hint: person.codigo_trabajador || null,
+      // El nombre completo sigue siendo buscable aunque se muestre corto.
+      search: person.nombre,
+      group: label,
+    }))),
+    [peopleByLine],
+  )
 
   /** Lo registrado hoy por cada persona, para leerlo junto a su nombre. */
   const recordsByPerson = useMemo(() => {
@@ -322,49 +367,31 @@ export function LaborPage() {
     {canManage && <form className="surface labor-form" onSubmit={submit} noValidate>
       <h2>Agregar horas</h2>
 
-      <label className="labor-field">
-        <span>1 · Trabajador</span>
-        <select value={personId} onChange={(event) => setPersonId(event.target.value)}>
-          <option value="">Elige a la persona</option>
-          {/* Producción arriba y Grating abajo, separados por su título: la
-              línea de pisos apoya de vez en cuando, y mezclarla obligaba a
-              leer cincuenta nombres para encontrar a los de todos los días. */}
-          {peopleByLine.map(({ label, members }) => (
-            <optgroup key={label} label={label}>
-              {members.map((person) => (
-                <option key={person.id} value={person.id}>
-                  {person.nombre}{person.codigo_trabajador ? ` · ${person.codigo_trabajador}` : ''}
-                </option>
-              ))}
-            </optgroup>
-          ))}
-        </select>
-      </label>
+      {/* Producción arriba y Grating abajo: la línea de pisos apoya de vez en
+          cuando, y mezclarla obligaba a leer cincuenta nombres para encontrar
+          a los de todos los días. */}
+      <SearchablePicker
+        id="labor-person"
+        label="1 · Trabajador"
+        placeholder="Elige a la persona"
+        searchLabel="Escribe el nombre o el código"
+        emptyLabel="Nadie con ese nombre ni ese código."
+        value={personId}
+        onChange={setPersonId}
+        options={peopleOptions}
+      />
 
-      <label className="labor-field">
-        <span>2 · Orden de trabajo</span>
-        <select ref={orderRef} value={orderId} onChange={(event) => setOrderId(event.target.value)}>
-          <option value="">Elige la OT</option>
-          {activeOrders.length > 0 && <optgroup label="En proceso">
-            {activeOrders.map((order) => (
-              <option key={order.id} value={order.id}>{order.ot} · {order.cliente}</option>
-            ))}
-          </optgroup>}
-          {otherOrders.length > 0 && <optgroup label="Otras OT">
-            {otherOrders.map((order) => (
-              <option key={order.id} value={order.id}>{order.ot} · {order.cliente}</option>
-            ))}
-          </optgroup>}
-          {/* Trabajo que no pertenece a ninguna OT: limpieza, orden, apoyo. */}
-          {costCentres.length > 0 && <optgroup label="Sin OT">
-            {costCentres.map((centre) => (
-              <option key={centre.codigo} value={`${COST_CENTRE_PREFIX}${centre.codigo}`}>
-                {centre.nombre} · {centre.codigo}
-              </option>
-            ))}
-          </optgroup>}
-        </select>
-      </label>
+      <SearchablePicker
+        ref={orderRef}
+        id="labor-order"
+        label="2 · Orden de trabajo"
+        placeholder="Elige la OT"
+        searchLabel="Escribe el número o el cliente"
+        emptyLabel="Ninguna OT con ese número ni ese cliente."
+        value={orderId}
+        onChange={setOrderId}
+        options={orderOptions}
+      />
 
       {!costCentre && <label className="labor-field">
         <span>3 · Proceso</span>
