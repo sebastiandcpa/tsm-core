@@ -115,6 +115,7 @@ html:not([data-theme="dark"]) .appbar__logo--light,
 
 [data-theme="dark"] .appbar__logo--dark {
   display: block;
+  filter: brightness(0) invert(1);
 }
 
 [data-theme="dark"] .appbar__logo--light {
