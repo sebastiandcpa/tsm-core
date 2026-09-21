@@ -410,7 +410,7 @@ export function OrdersPage() {
                   <th className="col-ot" scope="col" rowSpan={2}>OT</th>
                   <th className="orders-col-client" scope="col" rowSpan={2}>Cliente</th>
                   <th className="orders-col-desc" scope="col" rowSpan={2}>Descripción</th>
-                  <th className="orders-table__timeline" scope="colgroup" colSpan={5}><Icon name="calendar" /> Cronología</th>
+                  <th className="orders-table__timeline" scope="colgroup" colSpan={5}>Cronograma</th>
                   <th className="orders-col-progress" scope="col" rowSpan={2} title="Avance de fabricación ponderado por peso.">Fab.</th>
                   <th className="col-status" scope="col" rowSpan={2}>Estado</th>
                 </tr>

@@ -451,7 +451,16 @@
 /* One restrained wave language for media fetches and mutations. */
 @media (max-width: 1100px) { .workspace-lot { grid-template-areas: "identity state" "progress summary" "detail detail"; grid-template-columns: minmax(0, 1fr) minmax(260px, .9fr); } }
 @media (max-width: 720px) { .workspace-row { align-items: flex-start; flex-direction: column; } .workspace-tabbar { align-items: stretch; flex-direction: column; } .workspace-tabbar__communication { margin-left: 0; padding-top: 10px; padding-left: 0; border-top: 1px solid var(--tsm-line-strong); border-left: 0; } .workspace-communication { padding-inline: 12px; } .workspace-message__meta, .workspace-message-composer__footer { align-items: flex-start; flex-direction: column; } .workspace-message-composer__footer .button { width: 100%; justify-content: center; } .workspace-lot { display: grid; grid-template-areas: "identity" "state" "progress" "summary" "detail"; grid-template-columns: minmax(0, 1fr); width: 100%; gap: 14px; } .workspace-lot__state { grid-template-columns: auto 1fr; align-items: center; justify-items: start; } .workspace-lot__summary { width: 100%; } .workspace-lot__summary > div:first-child { border-left: 0; padding-left: 0; } .workspace-lot__detail { width: 100%; } .workspace-upload { width: 100%; justify-content: stretch; } .workspace-upload__filename { max-width: none; flex: 1 1 100%; } .workspace-document__actions { width: 100%; justify-content: flex-start; flex-wrap: wrap; } }
-.order-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; padding: 22px; }
+.order-form-header { align-items: flex-end; }
+.order-form-header__back {
+  min-height: 36px;
+  flex: 0 0 auto;
+  justify-content: center;
+  border-color: var(--tsm-border-strong);
+  background: var(--tsm-bg-surface);
+}
+.order-form-header__back svg { width: 15px; height: 15px; }
+.order-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; padding: 22px; border-color: var(--tsm-border-strong); }
 .order-form__wide, .order-form__actions { grid-column: 1 / -1; }
 .order-form__actions { display: flex; justify-content: flex-end; gap: 10px; border-top: 1px solid var(--tsm-border); padding-top: 18px; }
 /* El motivo sólo aparece cuando se mueve una fecha, así que se marca: es un
@@ -464,7 +473,7 @@
 .field__hint { margin: 6px 0 0; color: var(--tsm-fg-subtle); font-size: 11.5px; line-height: 1.45; }
 .field__label { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .field__optional { color: var(--tsm-fg-subtle); font-size: 11.5px; font-weight: 500; }
-@media (max-width: 720px) { .order-form { grid-template-columns: 1fr; } }
+@media (max-width: 720px) { .order-form-header { align-items: stretch; } .order-form-header__back { width: 100%; } .order-form { grid-template-columns: 1fr; } }
 .orders-card__foot { display: flex; justify-content: space-between; gap: 10px; margin-top: 12px; padding-top: 9px; border-top: 1px solid var(--tsm-border); color: var(--tsm-fg-subtle); font-size: 11.5px; }
 
 /* Vista de lista opcional. Las columnas OT/Fecha/Progreso/Estado usan las
@@ -489,11 +498,20 @@
 }
 .orders-table thead .orders-table__groups th[rowspan] { background: var(--tsm-bg-surface-subtle); font-size: 11px; letter-spacing: .015em; text-transform: none; }
 .orders-table thead .orders-table__columns th { top: 28px; z-index: 6; height: 33px; background: var(--tsm-bg-surface-subtle); }
-.orders-table__timeline { border-inline: 1px solid var(--tsm-border-strong); text-align: center !important; }
-.orders-table__timeline svg { width: 12px; height: 12px; margin-right: 5px; vertical-align: -2px; }
-.orders-table__columns > :first-child,
-.orders-table tbody > tr > :nth-child(4),
-.orders-table tbody > tr > :nth-child(9) { border-left: 1px solid var(--tsm-border); }
+.orders-table thead th,
+.orders-table tbody th,
+.orders-table tbody td { border-right: 1px solid var(--tsm-border); }
+.orders-table thead tr > :last-child,
+.orders-table tbody tr > :last-child { border-right: 0; }
+.orders-table__timeline {
+  border-left-color: var(--tsm-border-strong) !important;
+  border-right-color: var(--tsm-border-strong) !important;
+  text-align: center !important;
+}
+.orders-table thead .orders-table__groups > :nth-child(3),
+.orders-table thead .orders-table__columns > :last-child,
+.orders-table tbody > tr > :nth-child(3),
+.orders-table tbody > tr > :nth-child(8) { border-right-color: var(--tsm-border-strong); }
 .orders-col-client { width: 16%; overflow: hidden; color: var(--tsm-fg-default); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .orders-col-desc { overflow: hidden; color: var(--color-text-soft); font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
 .orders-table tbody tr:nth-child(even) > th,

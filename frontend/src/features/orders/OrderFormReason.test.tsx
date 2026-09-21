@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -57,6 +57,16 @@ async function retype(actor: ReturnType<typeof userEvent.setup>, label: string, 
 }
 
 describe('motivo del cambio de fecha', () => {
+  it('muestra el regreso como botón al final de la cabecera', async () => {
+    await renderEditForm()
+
+    const header = screen.getByRole('heading', { name: 'Editar OT' }).closest('header') as HTMLElement
+    const back = within(header).getByRole('link', { name: 'Volver a la OT' })
+
+    expect(back.classList.contains('button--secondary')).toBe(true)
+    expect(header.lastElementChild).toBe(back)
+  })
+
   it('no pide motivo mientras las fechas no se muevan', async () => {
     const actor = await renderEditForm()
 
