@@ -12,6 +12,7 @@ import { orderPath } from '../orders/orderRef'
 
 const integer = new Intl.NumberFormat('es-PE', { maximumFractionDigits: 0 })
 const decimal = new Intl.NumberFormat('es-PE', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+const money = new Intl.NumberFormat('es-PE', { style: 'currency', currency: 'PEN', maximumFractionDigits: 0 })
 
 const processStateLabels: Record<DashboardProcessState, string> = {
   not_started: 'No iniciado',
@@ -280,4 +281,23 @@ export function LaborByOrderProcess({ rows, unavailableMessage }: { rows: Dashbo
       <strong>{decimal.format(row.total)} HH</strong>
     </div>)}
   </div>{normalized.length > 8 && <p className="dashboard-limit-note">Mostrando las 8 OTs con más HH de {normalized.length}.</p>}</div>
+}
+
+export function LaborCostByDay({ rows }: { rows: Array<{ date: string; labor_cost: number }> }) {
+  if (!rows.length) return <p className="dashboard-compact-empty">Sin costos valorizados en el período.</p>
+  const visible = rows.slice(-31)
+  const max = Math.max(...visible.map((row) => row.labor_cost), 1)
+  return <div className="dashboard-cost-days-wrap">
+    <div className="dashboard-cost-days" role="list" aria-label="Costo diario de mano de obra">
+      {visible.map((row) => {
+        const [year, month, day] = row.date.split('-')
+        const label = `${day}/${month}/${year}: ${money.format(row.labor_cost)}`
+        return <div className="dashboard-cost-day dashboard-chart-tooltip-control" role="listitem" tabIndex={0} aria-label={label} data-tooltip={label} key={row.date}>
+          <div><i style={variable('--bar-value', `${row.labor_cost / max * 100}%`)} /></div>
+          <time dateTime={row.date}>{day}/{month}</time>
+        </div>
+      })}
+    </div>
+    {rows.length > 31 && <p className="dashboard-limit-note">Mostrando los 31 días con costo más recientes de {rows.length}.</p>}
+  </div>
 }

@@ -10,6 +10,7 @@ import {
   AverageProcessBars,
   ClientBars,
   LaborByOrderProcess,
+  LaborCostByDay,
   OrderProgressBars,
   ProcessStatusBars,
   ProgressDistributionDonut,
@@ -386,6 +387,13 @@ export function DashboardPage() {
   const contextualLabor = data.charts.man_hours_by_order_process.filter((row) => focusedOrderIds.has(row.ot_id))
   const contextualCosts = confidential?.labor_cost_by_order.filter((row) => focusedOrderIds.has(row.ot_id)) || []
   const contextualCostTotal = contextualCosts.reduce((sum, row) => sum + Number(row.labor_cost || 0), 0)
+  const contextualDailyCost = Array.from(
+    (confidential?.labor_cost_by_day || []).reduce((costs, row) => {
+      if (focusedOrderIds.has(row.ot_id)) costs.set(row.date, (costs.get(row.date) || 0) + Number(row.labor_cost || 0))
+      return costs
+    }, new Map<string, number>()),
+    ([date, labor_cost]) => ({ date, labor_cost }),
+  ).sort((a, b) => a.date.localeCompare(b.date))
   const laborQuality = data.labor_quality
   const hasLabor = tareoAvailable && contextualLabor.some((row) => row.processes.some((process) => Number(process.man_hours) > 0))
   const trackingCoverage = focusedOrders.length ? focusedView.kpis.with_tracking / focusedOrders.length * 100 : 0
@@ -537,8 +545,8 @@ export function DashboardPage() {
         </section>
 
         {confidential && <section className="workspace-panel dashboard-panel dashboard-confidential" aria-labelledby="labor-cost-title">
-          <header className="panel-header"><div><h2 id="labor-cost-title"><Icon name="access" /> Costo de mano de obra</h2><small>Información confidencial · período seleccionado</small></div></header>
-          {confidential.available === false || confidential.labor_cost_total === null ? <p className="dashboard-compact-empty">Los costos de mano de obra no están disponibles en esta base.</p> : <><div className="dashboard-confidential__body"><dl><div><dt>Total de la selección</dt><dd>{compactMoney.format(contextualCostTotal)}</dd></div></dl>{contextualCosts.length > 0 && <ol>{contextualCosts.slice(0, 8).map((row) => <li key={row.ot_id}><Link to={orderPath(row.ot)}>{row.ot}</Link><strong>{compactMoney.format(Number(row.labor_cost))}</strong></li>)}</ol>}</div>{contextualCosts.length > 8 && <p className="dashboard-limit-note">Mostrando 8 de {contextualCosts.length} OTs con costo en la selección.</p>}</>}
+          <header className="panel-header"><div><h2 id="labor-cost-title">Costo de mano de obra</h2><small>Información confidencial · período seleccionado</small></div></header>
+          {confidential.available === false || confidential.labor_cost_total === null ? <p className="dashboard-compact-empty">Los costos de mano de obra no están disponibles en esta base.</p> : <><div className="dashboard-confidential__body"><dl><div><dt>Total de la selección</dt><dd>{compactMoney.format(contextualCostTotal)}</dd></div></dl><div className="dashboard-confidential__chart"><strong>Costo diario</strong><span>Días con costo valorizado</span><LaborCostByDay rows={contextualDailyCost} /></div>{contextualCosts.length > 0 && <ol>{contextualCosts.slice(0, 8).map((row) => <li key={row.ot_id}><Link to={orderPath(row.ot)}>{row.ot}</Link><strong>{compactMoney.format(Number(row.labor_cost))}</strong></li>)}</ol>}</div>{contextualCosts.length > 8 && <p className="dashboard-limit-note">Mostrando 8 de {contextualCosts.length} OTs con costo en la selección.</p>}</>}
         </section>}
       </div>
 

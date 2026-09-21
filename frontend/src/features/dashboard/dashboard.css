@@ -411,6 +411,15 @@
 .dashboard-confidential dl div { display: flex; flex-direction: column; gap: 3px; }
 .dashboard-confidential dt { color: var(--tsm-fg-subtle); font-size: var(--tsm-label-size); text-transform: uppercase; }
 .dashboard-confidential dd { margin: 0; color: var(--tsm-fg-default); font-family: var(--tsm-font-data); font-size: 20px; font-weight: 700; }
+.dashboard-confidential__chart { display: grid; min-width: 0; gap: 2px; }
+.dashboard-confidential__chart > strong { color: var(--tsm-fg-default); font-size: 11.5px; font-weight: 650; }
+.dashboard-confidential__chart > span { color: var(--tsm-fg-subtle); font-size: 10.5px; }
+.dashboard-cost-days-wrap { min-width: 0; margin-top: 5px; }
+.dashboard-cost-days { display: grid; min-height: 112px; grid-auto-flow: column; grid-auto-columns: minmax(25px, 1fr); align-items: end; gap: 4px; overflow-x: auto; padding: 4px 1px 0; border-bottom: 1px solid var(--tsm-border-strong); }
+.dashboard-cost-day { display: grid; height: 106px; min-width: 25px; grid-template-rows: minmax(46px, 1fr) 18px; gap: 4px; text-align: center; }
+.dashboard-cost-day > div { position: relative; overflow: hidden; border-radius: 2px 2px 0 0; background: var(--tsm-bg-track); }
+.dashboard-cost-day i { position: absolute; inset: auto 0 0; min-height: 2px; height: var(--bar-value); border-radius: 2px 2px 0 0; background: var(--tsm-brand-solid); transform-origin: bottom; animation: dashboard-rise-in 420ms cubic-bezier(.2, .8, .2, 1) both; }
+.dashboard-cost-day time { color: var(--tsm-fg-subtle); font-family: var(--tsm-font-data); font-size: 9.5px; font-variant-numeric: tabular-nums; }
 .dashboard-confidential ol { display: grid; gap: 5px; list-style: none; }
 .dashboard-confidential li { display: flex; justify-content: space-between; gap: var(--tsm-space-3); padding-bottom: 5px; border-bottom: 1px solid var(--tsm-border); font-size: 11.5px; }
 .dashboard-confidential li a { color: var(--tsm-fg-brand); font-family: var(--tsm-font-data); text-decoration: none; }

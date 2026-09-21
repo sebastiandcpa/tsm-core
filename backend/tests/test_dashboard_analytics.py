@@ -705,6 +705,10 @@ def test_gerencia_receives_the_confidential_labor_cost(
     by_order = confidential['labor_cost_by_order']
     assert [row['ot'] for row in by_order] == ['2026-IN']
     assert by_order[0]['labor_cost'] == '195.00'
+    assert confidential['labor_cost_by_day'] == [
+        {'date': '2026-09-03', 'ot_id': ids['inside'], 'labor_cost': '30.00'},
+        {'date': '2026-09-05', 'ot_id': ids['inside'], 'labor_cost': '165.00'},
+    ]
     # Cost is never promoted into the universal KPIs.
     assert set(data['kpis']) == {
         'orders_in_fabrication', 'man_hours', 'participating_workers',

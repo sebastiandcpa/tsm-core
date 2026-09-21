@@ -147,6 +147,11 @@ export interface DashboardConfidential {
     ot: string
     labor_cost: string
   }>
+  labor_cost_by_day: Array<{
+    date: string
+    ot_id: number
+    labor_cost: string
+  }>
   available?: boolean
 }
 

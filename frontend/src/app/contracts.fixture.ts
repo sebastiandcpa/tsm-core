@@ -336,5 +336,6 @@ export const DASHBOARD: DashboardData = {
   confidential: {
     labor_cost_total: '0.00',
     labor_cost_by_order: [{ ot_id: 0, ot: 'OT-0000', labor_cost: '0.00' }],
+    labor_cost_by_day: [{ date: '2026-09-05', ot_id: 0, labor_cost: '0.00' }],
   },
 }

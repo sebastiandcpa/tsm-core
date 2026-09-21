@@ -1063,6 +1063,7 @@ def _confidential_costs(period, order_ids):
     scope = (
         select(
             PackingList.ot_id.label('ot_id'),
+            RegistroTareoProduccion.fecha_trabajo.label('fecha_trabajo'),
             RegistroTareoProduccion.costo_mano_obra_snapshot.label('costo'),
         )
         .select_from(RegistroTareoProduccion)
@@ -1076,6 +1077,7 @@ def _confidential_costs(period, order_ids):
             RegistroTareoProduccion.activo.is_(True),
             RegistroTareoProduccion.fecha_trabajo >= period.start,
             RegistroTareoProduccion.fecha_trabajo <= period.end,
+            PackingList.ot_id.in_(order_ids),
         )
         .subquery()
     )
@@ -1089,12 +1091,27 @@ def _confidential_costs(period, order_ids):
         .group_by(CatalogoOT.item, CatalogoOT.ot)
         .order_by(func.coalesce(func.sum(scope.c.costo), 0).desc())
     ).all()
+    daily_rows = db.session.execute(
+        select(
+            scope.c.fecha_trabajo,
+            scope.c.ot_id,
+            func.sum(scope.c.costo).label('total'),
+        )
+        .where(scope.c.costo.is_not(None))
+        .group_by(scope.c.fecha_trabajo, scope.c.ot_id)
+        .order_by(scope.c.fecha_trabajo, scope.c.ot_id)
+    ).all()
     total = sum((_decimal(row.total) for row in rows), Decimal('0'))
     return {
         'labor_cost_total': _money(total),
         'labor_cost_by_order': [
             {'ot_id': row.item, 'ot': row.ot, 'labor_cost': _money(row.total)}
             for row in rows
+        ],
+        'labor_cost_by_day': [
+            {'date': row.fecha_trabajo.isoformat(), 'ot_id': row.ot_id,
+             'labor_cost': _money(row.total)}
+            for row in daily_rows
         ],
     }
 
@@ -1264,6 +1281,7 @@ def build_dashboard(period, *, include_confidential=False, today=None):
         payload['confidential'] = (
             _confidential_costs(period, order_ids) if tareo_ready
             else {'labor_cost_total': None, 'labor_cost_by_order': [],
+                  'labor_cost_by_day': [],
                   'available': False}
         )
     return payload
