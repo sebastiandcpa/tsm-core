@@ -14,6 +14,7 @@ const PAGE_TITLES: Array<[string, string]> = [
   ['/dashboard', 'Dashboard'],
   ['/orders', 'Órdenes de trabajo'],
   ['/production', 'Producción'],
+  ['/planning', 'Planeamiento'],
   ['/production-personnel', 'Personal de Producción'],
   ['/attendance', 'Control de asistencia'],
   ['/labor', 'Tareo de producción'],
@@ -167,6 +168,8 @@ export function AppShell({ user, children }: AppShellProps) {
             height={723}
           />
         </Link>
+
+        <span className="appbar__current-module">{resolvePageTitle(location.pathname)}</span>
 
         <nav className="appbar__menu" id="app-navigation" aria-label="Módulos">
           {user.roles[0] && (
