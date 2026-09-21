@@ -380,6 +380,19 @@ describe('DashboardPage current-state analytics', () => {
     expect(within(processPanel).queryByText('Sin ruta de fabricación')).toBeNull()
   })
 
+  it('keeps both process charts quiet when the selection has no manufacturing route', async () => {
+    successfulFetch(withOrders([currentOrder({ processes: [] })]))
+    renderDashboard()
+
+    const statusPanel = (await screen.findByRole('heading', { name: 'Estado por proceso' })).closest('section') as HTMLElement
+    const averagePanel = screen.getByRole('heading', { name: 'Avance promedio por proceso' }).closest('section') as HTMLElement
+
+    expect(within(statusPanel).getByText('Sin ruta de fabricación')).toBeTruthy()
+    expect(within(averagePanel).getByText('Sin avance por proceso')).toBeTruthy()
+    expect(statusPanel.querySelector('.page-state__icon')).toBeNull()
+    expect(averagePanel.querySelector('.page-state__icon')).toBeNull()
+  })
+
   it('renders only persisted production activity from the API feed', async () => {
     successfulFetch()
     renderDashboard()

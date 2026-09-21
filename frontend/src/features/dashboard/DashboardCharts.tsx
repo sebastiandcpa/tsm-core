@@ -54,8 +54,8 @@ export function ProcessStatusBars({
   const [hiddenStates, setHiddenStates] = useState<DashboardProcessState[]>([])
   if (!rows.length) {
     return populationSize === 0
-      ? <EmptyState title="Sin OTs en esta vista" message="Quita un filtro de exploración o cambia la selección global." />
-      : <EmptyState title="Sin ruta de fabricación" message="Las OTs de esta vista todavía no tienen procesos aplicables registrados." />
+      ? <EmptyState icon={null} title="Sin OTs en esta vista" message="Quita un filtro de exploración o cambia la selección global." />
+      : <EmptyState icon={null} title="Sin ruta de fabricación" message="Las OTs de esta vista todavía no tienen procesos aplicables registrados." />
   }
 
   function toggleState(status: DashboardProcessState) {
@@ -105,7 +105,7 @@ export function ProcessStatusBars({
 }
 
 export function AverageProcessBars({ rows }: { rows: DashboardProcessStatus[] }) {
-  if (!rows.length) return <EmptyState title="Sin avance por proceso" message="No hay procesos aplicables en la selección actual." />
+  if (!rows.length) return <EmptyState icon={null} title="Sin avance por proceso" message="No hay procesos aplicables en la selección actual." />
   return <div className="dashboard-vertical-bars" role="list" aria-label="Avance promedio por proceso">
     {rows.map((row) => {
       const label = `${row.name} · ${decimal.format(row.average_progress)}% de avance promedio · ${row.total} OTs aplicables`
