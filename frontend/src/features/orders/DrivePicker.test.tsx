@@ -424,7 +424,9 @@ describe('DrivePicker helpers', () => {
 
 describe('cascade loader', () => {
   it('staggers three dots and holds them still under reduced motion', () => {
-    const css = readFileSync('src/features/orders/orders.css', 'utf8')
+    // La primitiva vive con los estados de página: el splash "Validando
+    // sesión" la usa antes de que exista el chunk autenticado.
+    const css = readFileSync('src/styles/workspace.css', 'utf8')
 
     // A dot must travel far enough, and late enough after the one before it,
     // to read as a wave. The earlier 5px rise with a .12s stagger looked static

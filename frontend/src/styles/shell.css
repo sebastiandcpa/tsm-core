@@ -99,33 +99,20 @@
 .appbar__brand:hover { opacity: .72; }
 .appbar__brand:focus-visible { outline: 2px solid var(--tsm-border-focus); outline-offset: -2px; box-shadow: none; }
 
+/* Una sola marca en el DOM: AppShell elige el origen según el tema, así que
+   ya no hacen falta cuatro reglas de display para tapar la variante que no
+   toca —ni descargar las dos para mostrar una. */
 .appbar__logo {
-  display: none;
+  display: block;
   width: auto;
   height: 40px;
   flex: 0 0 auto;
   object-fit: contain;
 }
 
-/* Integración nativa con data-theme para cambio inmediato sin lag ni salto */
-html:not([data-theme="dark"]) .appbar__logo--light,
-[data-theme="light"] .appbar__logo--light {
-  display: block;
-}
-
-[data-theme="dark"] .appbar__logo--dark {
-  display: block;
-  filter: brightness(0) invert(1);
-}
-
-[data-theme="dark"] .appbar__logo--light {
-  display: none;
-}
-
-html:not([data-theme="dark"]) .appbar__logo--dark,
-[data-theme="light"] .appbar__logo--dark {
-  display: none;
-}
+/* En oscuro la marca se lee como silueta blanca, que es como el sistema la
+   venía mostrando. */
+[data-theme="dark"] .appbar__logo--dark { filter: brightness(0) invert(1); }
 
 /* El riel ya no desplaza: son tres grupos que caben siempre. El desbordamiento
    tiene que quedar visible o recortaría los desplegables, que se posicionan

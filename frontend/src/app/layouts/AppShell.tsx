@@ -151,21 +151,17 @@ export function AppShell({ user, children }: AppShellProps) {
             Dashboard, y para quien no tenga esa capacidad es el primer módulo
             que sí posee, de modo que el logo nunca lleva a una ruta prohibida. */}
         <Link className="appbar__brand" to={home ? home.to : '/profile'} aria-label={`TSM Core · Ir a ${home ? home.label : 'Mi perfil'}`}>
+          {/* Una sola marca en el DOM. Antes convivían las dos variantes con
+              una oculta por CSS, así que el navegador descargaba ambas en cada
+              carga para mostrar una. El tema ya es estado de este componente,
+              de modo que basta elegir el origen. */}
           <img
-            src={logoLight}
+            src={theme === 'dark' ? logoDark : logoLight}
             alt=""
             aria-hidden="true"
-            className="appbar__logo appbar__logo--light"
-            width={852}
-            height={757}
-          />
-          <img
-            src={logoDark}
-            alt=""
-            aria-hidden="true"
-            className="appbar__logo appbar__logo--dark"
-            width={815}
-            height={723}
+            className={`appbar__logo appbar__logo--${theme === 'dark' ? 'dark' : 'light'}`}
+            width={360}
+            height={theme === 'dark' ? 319 : 320}
           />
         </Link>
 

@@ -1,0 +1,67 @@
+/* TSM CORE — BASE DE LA CAPA DE IDENTIDAD
+   La parte de `approved-design.css` que necesita también la ruta pública:
+   el login, el splash "Validando sesión" y ErrorState se pintan antes de que
+   exista sesión, y por tanto antes de que exista el chunk autenticado.
+
+   Son reglas de base —tipografía del documento y jerarquía de botones— y
+   ninguna hoja de feature las redefine, así que adelantarlas en la cascada no
+   cambia quién gana en el resto de la aplicación. */
+
+body {
+  font-family: var(--tsm-font-ui);
+  font-size: var(--tsm-type-body);
+  line-height: var(--tsm-leading-body);
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+.page-title,
+.object-header__title h1,
+.summary-strip strong,
+.dashboard-kpi > strong {
+  font-family: var(--tsm-font-display);
+}
+
+button,
+input,
+select,
+textarea,
+.button,
+.toolbar-tab,
+.icon-button,
+.data-table,
+.production-matrix {
+  font-family: var(--tsm-font-ui);
+}
+
+.button {
+  min-height: 34px;
+  padding-inline: 13px;
+  border-radius: var(--tsm-radius-control);
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0;
+  transition: background-color 120ms ease-out, border-color 120ms ease-out, color 120ms ease-out, transform 100ms ease-out;
+}
+
+.button:active:not(:disabled) { transform: scale(.98); }
+
+.button--primary { border-color: var(--tsm-brand-solid); background: var(--tsm-brand-solid); color: var(--tsm-fg-inverse); }
+
+.button--primary:hover:not(:disabled) { border-color: var(--tsm-brand-strong); background: var(--tsm-brand-strong); }
+
+.button--secondary { border-color: var(--tsm-border-strong); background: var(--tsm-bg-surface); color: var(--tsm-fg-default); }
+
+.button--secondary:hover:not(:disabled) { border-color: var(--tsm-border-selected); background: var(--tsm-bg-selected); color: var(--tsm-fg-brand); }
+
+.button--danger { border-color: var(--tsm-danger-border); background: var(--tsm-danger-bg); color: var(--tsm-danger-fg); }
+/* Acción destructiva. Vive con el resto de la jerarquía de botones: la usan
+   Administración y Personal de Producción, así que no puede depender de que
+   una hoja de feature concreta esté cargada. */
+.button--danger:hover:not(:disabled) { border-color: var(--tsm-danger-fg); background: var(--tsm-danger-fg); color: var(--tsm-fg-inverse); }
+.button:disabled { opacity: 1; border-color: var(--tsm-border); background: var(--tsm-bg-disabled); color: var(--tsm-fg-disabled); }
+

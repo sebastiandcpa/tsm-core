@@ -863,40 +863,15 @@
   .report-identity { max-width: min(54vw, 360px); }
 }
 
-/* Cascade loader: three dots rising in sequence, the one waiting cue for media. */
 /* Waiting cue inside the activity centre: the same cascade the media surfaces
    use, so a pending fetch reads identically wherever it happens. */
 .workspace-wave-state { display: grid; justify-items: center; padding: 34px 18px; gap: 10px; }
 .workspace-wave-state > span { color: var(--tsm-fg-muted); font-size: 11px; font-weight: 700; letter-spacing: .02em; }
 
-.cascade-loader { --cascade-rise: -8px; display: inline-flex; height: 18px; align-items: center; justify-content: center; gap: 6px; }
-/* Ritmo de la ola. Antes era un ida y vuelta (`alternate`) de .6s: rápido y,
-   sobre todo, entrecortado, porque cada punto frenaba en seco al invertir el
-   sentido. Ahora es un ciclo completo y continuo de 1.4s —sube, baja y espera
-   su turno— con los tres desfasados por un sexto del ciclo, que es lo que
-   produce el recorrido de ola sin saltos. */
-.cascade-loader > i { display: block; width: 10px; height: 10px; border-radius: 50%; background: var(--tsm-fg-brand); opacity: .38; animation: tsm-cascade 1.4s cubic-bezier(.42, 0, .32, 1) infinite both; }
-.cascade-loader > i:nth-child(2) { animation-delay: .23s; }
-.cascade-loader > i:nth-child(3) { animation-delay: .46s; }
-.cascade-loader--compact { --cascade-rise: -5px; height: 11px; gap: 4px; vertical-align: middle; }
-.cascade-loader--compact > i { width: 5px; height: 5px; background: currentColor; }
 /* Dots plus one caption, centred: enough to say Drive is being read without a
    shimmer grid or a progress bar that would be inventing a percentage. */
 .drive-picker__loading { display: grid; width: 100%; justify-items: center; gap: 9px; padding: 26px 0; }
 .drive-picker__loading > span { color: var(--tsm-fg-subtle); font-size: 11px; font-weight: 700; }
-@keyframes tsm-cascade {
-  0%, 60%, 100% { transform: translateY(0) scale(1); opacity: .38; }
-  30% { transform: translateY(var(--cascade-rise)) scale(1.06); opacity: 1; }
-}
-
-/* Reduced motion must not read as broken. The dots stop travelling, but they
-   still fade and swell in the same 1-2-3 order, so the cue keeps saying "working"
-   with no meaningful movement. */
-@keyframes tsm-cascade-quiet {
-  0%, 60%, 100% { transform: scale(.82); opacity: .3; }
-  30% { transform: scale(1); opacity: 1; }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .summary-cell--filter,
   .summary-cell--filter::before { transition: none; }
@@ -906,7 +881,6 @@
   .orders-card:hover,
   .orders-view-toggle button:active,
   .orders-active-filters__chips button:active { transform: none; }
-  .cascade-loader > i { animation-name: tsm-cascade-quiet; }
   .photo-lightbox__preview,
   .photo-lightbox__full,
   .photo-lightbox__step,

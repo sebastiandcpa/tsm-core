@@ -17,7 +17,31 @@ describe('login responsive contract', () => {
   it('adapts the single-column form on mobile', () => {
     expect(css).toContain('@media (max-width: 32rem)')
     expect(css).toContain('.login-page { padding: 0; }')
-    expect(css).toContain('.login-card { padding: 1.5rem; box-shadow: none; }')
+    expect(css).toContain('.login-card { padding: 1.5rem; }')
+  })
+
+  // El contenedor y su fondo compartían el mismo token, así que la tarjeta la
+  // sostenían una hairline y una sombra de 36 px en vez del tono. El
+  // formulario se apoya en el lienzo y el marco ya no existe en ningún ancho.
+  it('leaves the form on the canvas instead of framing it', () => {
+    const card = css.slice(css.indexOf('.login-card {'), css.indexOf('.login-header {'))
+    expect(card).not.toContain('box-shadow')
+    expect(card).not.toContain('border:')
+    expect(card).not.toContain('border-radius')
+  })
+
+  // El login se queda en claro a propósito, pero el pin vivía sólo en el
+  // contenedor y el documento de alrededor seguía oscuro con data-theme=dark.
+  it('pins the whole document to light while the login is mounted', () => {
+    expect(css).toContain("html[data-surface='login']")
+  })
+
+  // Por debajo de 16 px Safari en iOS hace zoom al enfocar un campo.
+  it('keeps touch fields at 16px and 44px targets', () => {
+    expect(css).toContain('@media (pointer: coarse)')
+    const touch = css.slice(css.indexOf('@media (pointer: coarse)'))
+    expect(touch).toContain('font-size: 1rem')
+    expect(touch).toContain('2.75rem')
   })
 
   it('respects reduced-motion preferences', () => {

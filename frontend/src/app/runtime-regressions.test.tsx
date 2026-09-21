@@ -200,16 +200,17 @@ describe('AppShell brand header', () => {
     expect(brand?.getAttribute('aria-label')).toBe('TSM Core · Ir a Dashboard')
     expect(brand?.textContent).toBe('')
 
-    const lightLogo = container.querySelector('.appbar__logo--light') as HTMLImageElement
-    const darkLogo = container.querySelector('.appbar__logo--dark') as HTMLImageElement
+    // Antes había dos <img>, una oculta por CSS, y el navegador descargaba las
+    // dos variantes en cada carga para mostrar una. Ahora AppShell elige el
+    // origen según el tema y sólo una marca llega al DOM.
+    const logos = container.querySelectorAll('img.appbar__logo')
+    expect(logos).toHaveLength(1)
 
-    expect(lightLogo).not.toBeNull()
-    expect(darkLogo).not.toBeNull()
-    expect(lightLogo.getAttribute('src')).toContain('tsm-core-logo-light')
-    expect(darkLogo.getAttribute('src')).toContain('tsm-core-logo-dark')
-
-    expect(lightLogo.getAttribute('alt')).toBe('')
-    expect(darkLogo.getAttribute('alt')).toBe('')
+    const logo = logos[0] as HTMLImageElement
+    expect(logo.getAttribute('src')).toContain('tsm-core-logo-light')
+    expect(logo.className).toContain('appbar__logo--light')
+    expect(logo.getAttribute('alt')).toBe('')
+    expect(container.querySelector('.appbar__logo--dark')).toBeNull()
     expect(container.querySelector('.appbar__brand-desc')).toBeNull()
   })
 })

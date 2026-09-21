@@ -296,8 +296,11 @@ describe('Producción por OT y detalle de OT comparten diseño', () => {
     expect(await screen.findByText('Mensaje propio')).toBeTruthy()
   })
 
+  // La ola es una primitiva compartida: MediaWave la usa también en el splash
+  // de sesión, que se pinta sin sesión y sin el chunk autenticado. Por eso su
+  // definición vive con los estados de página, no con Órdenes.
   it('la ola es la misma pieza compartida y su ritmo es pausado', () => {
-    const css = readFileSync('src/features/orders/orders.css', 'utf8')
+    const css = readFileSync('src/styles/workspace.css', 'utf8')
     expect(css).toContain('animation: tsm-cascade 1.4s cubic-bezier(.42, 0, .32, 1) infinite both')
     expect(css).toContain('.cascade-loader > i:nth-child(2) { animation-delay: .23s; }')
     expect(css).toContain('.cascade-loader > i:nth-child(3) { animation-delay: .46s; }')

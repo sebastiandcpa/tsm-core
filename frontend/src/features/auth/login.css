@@ -1,3 +1,14 @@
+/* El login se queda en claro a propósito: se usa en planta y en oficina con
+   luz de día (ver shared/theme.ts). Ese pin vivía sólo en `.login-page`, así
+   que con `data-theme="dark"` el documento de alrededor seguía oscuro y la
+   pantalla quedaba como una losa blanca sobre casi negro. `LoginPage` marca
+   el documento mientras está montado y aquí se completa el pin. */
+html[data-surface='login'],
+html[data-surface='login'] body {
+  background: #ffffff;
+  color-scheme: light;
+}
+
 .login-page {
   --tsm-bg-canvas: #f1f4f5;
   --tsm-bg-surface: #ffffff;
@@ -160,7 +171,9 @@
   object-fit: contain;
 }
 
-.login-brand__logo-compact { display: none; }
+/* <picture> envuelve la marca sólo para elegir variante; no debe introducir
+   una caja intermedia en la retícula de la identidad. */
+.login-brand__identity picture { display: contents; }
 
 .login-brand p {
   max-width: 6.5rem;
@@ -173,9 +186,12 @@
   text-align: center;
 }
 
-/* ===== FORMULARIO ENMARCADO =====
-   El lado derecho queda blanco y el formulario vive en un rectángulo con
-   borde y sombra baja, que lo separa sin cambiar el color de alrededor. */
+/* ===== FORMULARIO SOBRE EL LIENZO =====
+   El contenedor y el fondo compartían el mismo token, así que la tarjeta no
+   se separaba por tono: lo hacían una hairline y una sombra de 36 px, contra
+   la Hairline-First Rule del sistema. El corte con la ilustración ya separa
+   los dos lados; el formulario se apoya directo, como ya hacía en móvil.
+   `position: relative` se mantiene: el aviso flotante se ancla aquí. */
 .login-card {
   position: relative;
   width: calc(100% - 4rem);
@@ -183,10 +199,6 @@
   align-self: center;
   justify-self: center;
   padding: 3.25rem 2.25rem 3rem;
-  border: 1px solid #d3dadd;
-  border-radius: 6px;
-  background: var(--tsm-bg-surface);
-  box-shadow: 0 1px 2px rgba(24, 40, 50, .05), 0 14px 36px rgba(24, 40, 50, .08);
 }
 
 
@@ -240,9 +252,14 @@
   transition: border-color 140ms ease-out, box-shadow 140ms ease-out, background-color 140ms ease-out;
 }
 
+/* Los dos controles centrales de la pantalla tenían el indicador más flojo:
+   un halo al 14% frente al anillo de doble contraste de los botones. Ahora
+   comparten el mismo anillo, que es además lo que especifica DESIGN.md. */
 .login-input-wrap input:focus-visible {
   border-color: var(--tsm-border-focus);
-  box-shadow: 0 0 0 3px rgba(11, 103, 150, .14);
+  outline: 2px solid var(--tsm-border-focus);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--tsm-bg-surface);
 }
 
 .login-input-wrap input:disabled {
@@ -449,6 +466,24 @@
   text-underline-offset: 3px;
 }
 
+/* En puntero grueso los campos suben a 16 px —por debajo de eso Safari en
+   iOS hace zoom al viewport al enfocarlos y obliga a pellizcar para volver—
+   y los controles llegan a los 44 px de WCAG 2.5.5. En planta se usa con
+   guantes: el ojito de 32 px era el que más costaba acertar. */
+@media (pointer: coarse) {
+  .login-input-wrap input { height: 2.75rem; font-size: 1rem; }
+  .login-input-wrap:has(.login-toggle-password) input { padding-right: 3.5rem; }
+  .login-toggle-password { width: 2.75rem; height: 2.75rem; }
+  .login-submit { min-height: 2.75rem; }
+  .login-reset-link {
+    display: inline-flex;
+    min-height: 2.75rem;
+    align-items: center;
+    padding-inline: .75rem;
+  }
+  .login-modal__close { width: 2.75rem; height: 2.75rem; }
+}
+
 .login-modal {
   position: fixed;
   z-index: 30;
@@ -539,31 +574,22 @@
   }
   .login-brand::after,
   .login-art,
-  .login-art-toggle,
-  .login-brand__logo { display: none; }
+  .login-art-toggle { display: none; }
   .login-brand__identity { width: auto; justify-items: center; gap: .4rem; padding: 0 1.5rem; }
-  .login-brand__logo-compact {
-    display: block;
-    width: 6.5rem;
-    height: auto;
-  }
+  .login-brand__logo { width: 6.5rem; }
   .login-brand p { max-width: none; color: var(--tsm-fg-subtle); font-size: .72rem; }
   .login-card {
+    width: 100%;
     max-width: 30rem;
     justify-self: center;
-    width: 100%;
     padding: 1.75rem 2rem 1rem;
-    border: 0;
-    border-radius: 0;
-    box-shadow: none;
   }
 }
 
 @media (max-width: 32rem) {
   .login-page { padding: 0; }
   .login-shell { gap: 0; }
-  .login-brand__logo { width: 7.5rem; }
-  .login-card { padding: 1.5rem; box-shadow: none; }
+  .login-card { padding: 1.5rem; }
   .login-modal__dialog footer { flex-direction: column-reverse; }
   .login-modal__dialog footer .login-submit { width: 100%; }
 }

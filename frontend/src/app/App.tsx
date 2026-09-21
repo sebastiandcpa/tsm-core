@@ -1,14 +1,15 @@
-import { useEffect, useState } from 'react'
+import { Suspense, lazy, useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { getCurrentSession } from '../features/auth/api'
 import { ApiClientError } from '../shared/api/client'
-import { ErrorBoundary } from '../shared/ui/ErrorBoundary'
 import { ErrorState, LoadingState } from '../shared/ui/PageState'
-import { AppShell } from './layouts/AppShell'
-import { AppRoutes } from './router/AppRoutes'
 import type { AuthContext } from '../shared/types'
 import { LoginPage } from '../features/auth/LoginPage'
-import { SessionProvider } from '../shared/session'
+
+/* El shell y las rutas viajan en su propio chunk: la entrada pública ya no
+   arrastra el MES completo para dibujar el formulario de acceso. El login se
+   queda estático porque es lo primero que hay que pintar. */
+const AuthenticatedApp = lazy(() => import('./AuthenticatedApp'))
 
 /** Destino por defecto tras iniciar sesión. */
 const HOME_PATH = '/'
@@ -56,8 +57,8 @@ export default function App() {
     <PublicEntry initialMode="change-password" />
   )
   return (
-    <SessionProvider user={auth.user}>
-      <AppShell user={auth.user}><ErrorBoundary><AppRoutes /></ErrorBoundary></AppShell>
-    </SessionProvider>
+    <Suspense fallback={<div className="standalone-state"><LoadingState label="Abriendo el espacio de trabajo" /></div>}>
+      <AuthenticatedApp user={auth.user} />
+    </Suspense>
   )
 }

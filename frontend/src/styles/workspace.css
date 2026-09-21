@@ -390,3 +390,37 @@
 /* Native selects inside tables carry a real mutation; outer toolbar-select handles focus */
 .toolbar-select select:focus,
 .toolbar-select select:focus-visible { outline: none; box-shadow: none; }
+
+/* ===== CASCADE LOADER =====
+   La única señal de espera del sistema. Vivía en orders.css, pero MediaWave la
+   usa también en el splash "Validando sesión", que se pinta antes de que
+   exista sesión y por tanto antes de que el chunk autenticado exista. Vive
+   aquí, con el resto de los estados de página. */
+.cascade-loader { --cascade-rise: -8px; display: inline-flex; height: 18px; align-items: center; justify-content: center; gap: 6px; }
+/* Ritmo de la ola. Antes era un ida y vuelta (`alternate`) de .6s: rápido y,
+   sobre todo, entrecortado, porque cada punto frenaba en seco al invertir el
+   sentido. Ahora es un ciclo completo y continuo de 1.4s —sube, baja y espera
+   su turno— con los tres desfasados por un sexto del ciclo, que es lo que
+   produce el recorrido de ola sin saltos. */
+.cascade-loader > i { display: block; width: 10px; height: 10px; border-radius: 50%; background: var(--tsm-fg-brand); opacity: .38; animation: tsm-cascade 1.4s cubic-bezier(.42, 0, .32, 1) infinite both; }
+.cascade-loader > i:nth-child(2) { animation-delay: .23s; }
+.cascade-loader > i:nth-child(3) { animation-delay: .46s; }
+.cascade-loader--compact { --cascade-rise: -5px; height: 11px; gap: 4px; vertical-align: middle; }
+.cascade-loader--compact > i { width: 5px; height: 5px; background: currentColor; }
+
+@keyframes tsm-cascade {
+  0%, 60%, 100% { transform: translateY(0) scale(1); opacity: .38; }
+  30% { transform: translateY(var(--cascade-rise)) scale(1.06); opacity: 1; }
+}
+
+/* Reduced motion must not read as broken. The dots stop travelling, but they
+   still fade and swell in the same 1-2-3 order, so the cue keeps saying "working"
+   with no meaningful movement. */
+@keyframes tsm-cascade-quiet {
+  0%, 60%, 100% { transform: scale(.82); opacity: .3; }
+  30% { transform: scale(1); opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cascade-loader > i { animation-name: tsm-cascade-quiet; }
+}

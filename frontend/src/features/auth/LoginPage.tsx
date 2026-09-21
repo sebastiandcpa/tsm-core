@@ -13,6 +13,12 @@ interface LoginPageProps {
 }
 
 type Feedback = { tone: 'error' | 'success' | 'info'; message: string } | null
+/** Campo señalado por la validación propia del formulario. */
+type InvalidField = 'username' | 'password' | 'new-password' | 'password-confirmation' | 'reset-username' | null
+
+/** Id del aviso, para que el campo señalado lo cite con aria-describedby. */
+const FEEDBACK_ID = 'login-feedback-message'
+const RESET_FEEDBACK_ID = 'login-reset-feedback-message'
 /** Bloqueo temporal informado por el servidor para un usuario concreto. */
 type LoginLock = { username: string; until: number } | null
 
@@ -59,7 +65,7 @@ function wait(ms: number) {
   return new Promise<void>((resolve) => { window.setTimeout(resolve, ms) })
 }
 
-function PasswordInput({ id, label, value, onChange, disabled, autoComplete, inputRef }: {
+function PasswordInput({ id, label, value, onChange, disabled, autoComplete, inputRef, invalid = false }: {
   id: string
   label: string
   value: string
@@ -67,6 +73,7 @@ function PasswordInput({ id, label, value, onChange, disabled, autoComplete, inp
   disabled: boolean
   autoComplete: string
   inputRef?: Ref<HTMLInputElement>
+  invalid?: boolean
 }) {
   const [visible, setVisible] = useState(false)
   const [capsLock, setCapsLock] = useState(false)
@@ -88,7 +95,8 @@ function PasswordInput({ id, label, value, onChange, disabled, autoComplete, inp
         onBlur={() => setCapsLock(false)}
         disabled={disabled}
         autoComplete={autoComplete}
-        aria-describedby={capsLock ? hintId : undefined}
+        aria-invalid={invalid || undefined}
+        aria-describedby={[capsLock ? hintId : null, invalid ? FEEDBACK_ID : null].filter(Boolean).join(' ') || undefined}
         spellCheck={false}
         required
       />
@@ -167,6 +175,7 @@ export function LoginPage({ onLoginSuccess, initialMode = 'login' }: LoginPagePr
       ? { tone: 'info', message: 'Por seguridad, reemplaza la contraseña temporal antes de continuar.' }
       : null,
   )
+  const [invalidField, setInvalidField] = useState<InvalidField>(null)
   const [isLoading, setIsLoading] = useState(false)
   const [phase, setPhase] = useState<SubmitPhase>('idle')
   const [lock, setLock] = useState<LoginLock>(null)
@@ -179,6 +188,19 @@ export function LoginPage({ onLoginSuccess, initialMode = 'login' }: LoginPagePr
   const resetInputRef = useRef<HTMLInputElement>(null)
   const passwordInputRef = useRef<HTMLInputElement>(null)
   const resetDialogRef = useRef<HTMLElement>(null)
+
+  /* El login se queda en claro aunque el usuario tenga el tema oscuro (ver
+     shared/theme.ts). El pin vivía sólo en `.login-page`, así que el html y
+     el body seguían oscuros detrás: una losa blanca sobre casi negro. */
+  useEffect(() => {
+    const root = document.documentElement
+    const previous = root.getAttribute('data-surface')
+    root.setAttribute('data-surface', 'login')
+    return () => {
+      if (previous === null) root.removeAttribute('data-surface')
+      else root.setAttribute('data-surface', previous)
+    }
+  }, [])
 
   useEffect(() => {
     if (mode === 'reset') resetInputRef.current?.focus()
@@ -211,13 +233,30 @@ export function LoginPage({ onLoginSuccess, initialMode = 'login' }: LoginPagePr
     return () => window.removeEventListener('keydown', closeOnEscape)
   }, [isLoading, mode])
 
+  /**
+   * Señala el campo que falta con el vocabulario del producto.
+   *
+   * El formulario llevaba `required` sin `noValidate`, así que la validación
+   * nativa del navegador se disparaba antes del submit y este handler nunca
+   * llegaba a ejecutarse: el mensaje de abajo era código muerto y el usuario
+   * veía la burbuja del navegador, sin estilo y en su idioma. Ahora el
+   * formulario valida aquí y `required` queda sólo como semántica para las
+   * tecnologías de asistencia.
+   */
+  const rejectField = useCallback((field: NonNullable<InvalidField>, message: string) => {
+    setInvalidField(field)
+    setFeedback({ tone: 'error', message })
+    window.setTimeout(() => document.getElementById(field)?.focus(), 0)
+  }, [])
+
   const handleLogin = async (event: FormEvent) => {
     event.preventDefault()
     if (activeLock) return
     if (!username.trim() || !password) {
-      setFeedback({ tone: 'error', message: 'Ingresa tu usuario y contraseña.' })
+      rejectField(!username.trim() ? 'username' : 'password', 'Ingresa tu usuario y contraseña.')
       return
     }
+    setInvalidField(null)
     setFeedback(null)
     setIsLoading(true)
     setPhase('pending')
@@ -265,9 +304,10 @@ export function LoginPage({ onLoginSuccess, initialMode = 'login' }: LoginPagePr
   const handleResetRequest = async (event: FormEvent) => {
     event.preventDefault()
     if (!username.trim()) {
-      setFeedback({ tone: 'error', message: 'Ingresa tu usuario.' })
+      rejectField('reset-username', 'Ingresa tu usuario.')
       return
     }
+    setInvalidField(null)
     setFeedback(null)
     setIsLoading(true)
     try {
@@ -287,6 +327,11 @@ export function LoginPage({ onLoginSuccess, initialMode = 'login' }: LoginPagePr
 
   const handlePasswordChange = async (event: FormEvent) => {
     event.preventDefault()
+    if (!password || !passwordConfirmation) {
+      rejectField(!password ? 'new-password' : 'password-confirmation', 'Completa ambos campos para cambiar la contraseña.')
+      return
+    }
+    setInvalidField(null)
     setFeedback(null)
     setIsLoading(true)
     setPhase('pending')
@@ -317,8 +362,15 @@ export function LoginPage({ onLoginSuccess, initialMode = 'login' }: LoginPagePr
         <aside className="login-brand">
           <LoginArtwork />
           <div className="login-brand__identity" role="img" aria-label="TSM Core">
-            <img src={logoDark} alt="" aria-hidden="true" className="login-brand__logo" />
-            <img src={logoLight} alt="" aria-hidden="true" className="login-brand__logo-compact" />
+            {/* Dos <img> con una oculta por CSS descargaban las dos variantes
+                siempre. <picture> deja que el navegador pida sólo la que
+                corresponde al ancho. El corte replica el de login.css: por
+                encima va la marca sobre fondo oscuro, por debajo la oscura
+                sobre blanco. */}
+            <picture>
+              <source srcSet={logoLight} media="(max-width: 768px)" width={360} height={320} />
+              <img src={logoDark} alt="" aria-hidden="true" className="login-brand__logo" width={360} height={319} />
+            </picture>
             <p>Manufacturing Execution System</p>
           </div>
         </aside>
@@ -332,12 +384,12 @@ export function LoginPage({ onLoginSuccess, initialMode = 'login' }: LoginPagePr
         <div className="login-feedback" aria-live="polite" aria-atomic="true">
           {mode === 'login' && activeLock
             ? <LockNotice lock={activeLock} onExpire={clearLock} />
-            : mode !== 'reset' && feedback && <p className={`login-notice is-${feedback.tone}`} role={feedback.tone === 'error' ? 'alert' : 'status'}>
+            : mode !== 'reset' && feedback && <p id={FEEDBACK_ID} className={`login-notice is-${feedback.tone}`} role={feedback.tone === 'error' ? 'alert' : 'status'}>
               {feedback.message}
             </p>}
         </div>
 
-        {showLogin ? <form className="login-form" onSubmit={handleLogin} aria-busy={isLoading}>
+        {showLogin ? <form className="login-form" onSubmit={handleLogin} aria-busy={isLoading} noValidate>
           <div className="login-field">
             <label htmlFor="username">Usuario</label>
             <div className="login-input-wrap">
@@ -345,10 +397,12 @@ export function LoginPage({ onLoginSuccess, initialMode = 'login' }: LoginPagePr
                 id="username"
                 type="text"
                 value={username}
-                onChange={(event) => setUsername(event.target.value)}
+                onChange={(event) => { setUsername(event.target.value); setInvalidField(null) }}
                 disabled={isLoading}
                 autoFocus={mode === 'login'}
                 autoComplete="username"
+                aria-invalid={invalidField === 'username' || undefined}
+                aria-describedby={invalidField === 'username' ? FEEDBACK_ID : undefined}
                 required
               />
             </div>
@@ -357,10 +411,11 @@ export function LoginPage({ onLoginSuccess, initialMode = 'login' }: LoginPagePr
             id="password"
             label="Contraseña"
             value={password}
-            onChange={setPassword}
+            onChange={(value) => { setPassword(value); setInvalidField(null) }}
             disabled={isLoading}
             autoComplete="current-password"
             inputRef={passwordInputRef}
+            invalid={invalidField === 'password'}
           />
           <SubmitGauge phase={phase} label="Ingresar" pendingLabel="Verificando acceso" successLabel="Acceso aprobado" blocked={activeLock !== null} />
           <span className="sr-only" role="status">
@@ -374,22 +429,24 @@ export function LoginPage({ onLoginSuccess, initialMode = 'login' }: LoginPagePr
           >
             ¿Olvidaste tu contraseña?
           </button>
-        </form> : <form className="login-form" onSubmit={handlePasswordChange} aria-busy={isLoading}>
+        </form> : <form className="login-form" onSubmit={handlePasswordChange} aria-busy={isLoading} noValidate>
           <PasswordInput
             id="new-password"
             label="Nueva contraseña"
             value={password}
-            onChange={setPassword}
+            onChange={(value) => { setPassword(value); setInvalidField(null) }}
             disabled={isLoading}
             autoComplete="new-password"
+            invalid={invalidField === 'new-password'}
           />
           <PasswordInput
             id="password-confirmation"
             label="Confirmar contraseña"
             value={passwordConfirmation}
-            onChange={setPasswordConfirmation}
+            onChange={(value) => { setPasswordConfirmation(value); setInvalidField(null) }}
             disabled={isLoading}
             autoComplete="new-password"
+            invalid={invalidField === 'password-confirmation'}
           />
           <SubmitGauge phase={phase} label="Guardar y continuar" pendingLabel="Guardando" successLabel="Contraseña actualizada" />
           <span className="sr-only" role="status">
@@ -416,7 +473,7 @@ export function LoginPage({ onLoginSuccess, initialMode = 'login' }: LoginPagePr
             <Icon name="close" size={18} />
           </button>
         </header>
-        <form onSubmit={handleResetRequest} aria-busy={isLoading}>
+        <form onSubmit={handleResetRequest} aria-busy={isLoading} noValidate>
           <div className="login-field">
             <label htmlFor="reset-username">Usuario</label>
             <div className="login-input-wrap">
@@ -425,15 +482,17 @@ export function LoginPage({ onLoginSuccess, initialMode = 'login' }: LoginPagePr
                 id="reset-username"
                 type="text"
                 value={username}
-                onChange={(event) => setUsername(event.target.value)}
+                onChange={(event) => { setUsername(event.target.value); setInvalidField(null) }}
                 disabled={isLoading}
                 autoComplete="username"
+                aria-invalid={invalidField === 'reset-username' || undefined}
+                aria-describedby={invalidField === 'reset-username' ? RESET_FEEDBACK_ID : undefined}
                 required
               />
             </div>
           </div>
           <div className="login-feedback" aria-live="polite" aria-atomic="true">
-            {feedback && <p className={`login-notice is-${feedback.tone}`} role={feedback.tone === 'error' ? 'alert' : 'status'}>
+            {feedback && <p id={RESET_FEEDBACK_ID} className={`login-notice is-${feedback.tone}`} role={feedback.tone === 'error' ? 'alert' : 'status'}>
               {feedback.message}
             </p>}
           </div>
