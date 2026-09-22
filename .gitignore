@@ -52,3 +52,10 @@ credentials.json
 *.tmp
 *.temp
 .pip-audit-cache/
+
+# Padron real de asistencia: lleva nombres de personas, no va al repositorio.
+backend/scripts/roster_groups.csv
+backend/scripts/attendance_agent_state.json
+
+# Volcados de base de datos: llevan datos reales.
+backups/

@@ -1,0 +1,15 @@
+grupo,area,nombre
+# Plantilla para classify_attendance_roster.py
+#
+# grupo : uno de GRATING, PRODUCTION, OFFICE_SAC, OFFICE_GROUP. Decide el
+#         horario con el que se calculan el jornal y las horas suplementarias.
+# area  : el nombre que usa la planilla. Es documentacion; no se guarda.
+# nombre: como figura en la planilla. El orden de apellidos y nombres da igual,
+#         y se tolera que venga recortado.
+#
+# El archivo real se llama roster_groups.csv y esta fuera de git: lleva
+# nombres de personas.
+GRATING,OBREROS GRATING-PLANILLA,APELLIDO1 APELLIDO2 NOMBRE1
+PRODUCTION,OBREROS TSM-RHP,APELLIDO1 APELLIDO2 NOMBRE1 NOMBRE2
+OFFICE_SAC,ADMINISTRATIVOS PLANILLA,APELLIDO1 APELLIDO2 NOMBRE1
+OFFICE_GROUP,RHP ADM-TELECOM,APELLIDO1 APELLIDO2 NOMBRE1

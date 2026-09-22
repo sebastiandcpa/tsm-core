@@ -105,6 +105,7 @@ Index with CURRENT/INTENDED scope per diagram:
 | [CLOUD_COST_GUARDS.md](operations/CLOUD_COST_GUARDS.md) | Which Azure resources are required vs. optional vs. avoid-for-now? |
 | [PRODUCTION_READINESS_CHECKLIST.md](operations/PRODUCTION_READINESS_CHECKLIST.md) | One checklist across every readiness category, PASS/NOT VERIFIED/BLOCKED |
 | [CLOUD_READINESS_GAPS.md](operations/CLOUD_READINESS_GAPS.md) | Prioritized (P0–P2) gaps before/around a first cloud deployment |
+| [ATTENDANCE_HIKVISION_INTEGRATION.md](ATTENDANCE_HIKVISION_INTEGRATION.md) | How do I connect the Hikvision DS-K1T342 terminal to the attendance module? |
 
 ## Design
 
