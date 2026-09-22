@@ -15,6 +15,7 @@ from models.asistencia import AttendanceDevice, AttendanceEvent, AttendancePerso
 from models.usuario import PermisoSistema, RolSistema, Usuario
 from services import attendance_service
 from utils.plant_time import PLANT_UTC_OFFSET, plant_day
+from utils.rbac_catalog import ROLE_SEED
 
 
 @pytest.fixture()
@@ -41,7 +42,7 @@ def attendance_admin(app, client):
         permissions = []
         for key, label in (
             ('attendance.view', 'Consultar control de asistencia'),
-            ('attendance.manage', 'Administrar padrón y terminales de asistencia'),
+            ('attendance.manage', 'Administrar personal y terminales de asistencia'),
         ):
             permission = PermisoSistema.query.filter_by(clave=key).first()
             if permission is None:
@@ -585,3 +586,26 @@ def test_history_reports_days_without_marking(client, attendance_admin, app, ter
     assert recorded['first_in'] is not None
     assert recorded['last_out'] is not None
     assert any(row['first_in'] is None for row in rows)
+
+
+def test_only_three_roles_can_open_the_module():
+    """Asistencia la ven Gerencia, Administración y el administrador del sistema.
+
+    Es una decisión del dueño del sistema, no una consecuencia de cómo quedó
+    armada la semilla: quien entró, a qué hora y cuántas horas extras hizo es
+    información de personal. Si mañana alguien agrega el permiso a un rol
+    operativo "para que consulte", esta prueba lo dice.
+    """
+    readers = {
+        key for key, _name, permissions in ROLE_SEED
+        if 'attendance.view' in permissions
+    }
+    assert readers == {'administrador_sistema', 'gerencia', 'administracion'}
+
+    # Emparejar personas y emitir tokens del agente sigue siendo configuración:
+    # se mira, no se administra, desde Gerencia y Administración.
+    managers = {
+        key for key, _name, permissions in ROLE_SEED
+        if 'attendance.manage' in permissions
+    }
+    assert managers == {'administrador_sistema'}

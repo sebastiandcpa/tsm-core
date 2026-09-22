@@ -93,7 +93,8 @@ export const STATUS_LABELS: Record<PresenceStatus, string> = {
 
 /**
  * Permiso de visibilidad del módulo, declarado en `utils/rbac_catalog`
- * (MODULE_CATALOG) y concedido al administrador del sistema. Las acciones
+ * (MODULE_CATALOG) y concedido a Gerencia, Administración y el administrador
+ * del sistema. Las acciones
  * posteriores —exportación, corrección de marcaciones— estrenarán sus propias
  * llaves cuando existan esas pantallas.
  */

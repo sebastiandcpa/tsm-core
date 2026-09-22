@@ -462,7 +462,7 @@ def ingest(device, payload):
             rejected.append({
                 'hikvision_person_id': item['hikvision_person_id'],
                 'code': 'PERSON_NOT_REGISTERED',
-                'message': 'La persona no está en el padrón de asistencia.',
+                'message': 'La persona no está registrada en control de asistencia.',
             })
             continue
         if not person.active:

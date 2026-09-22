@@ -76,7 +76,7 @@ PERMISSION_SEED = (
     # Padrón y terminales: quien empareja a una persona con su employeeNo del
     # equipo y emite el token del agente. Es configuración del módulo, no
     # lectura del tablero, y por eso va aparte de `attendance.view`.
-    ('attendance.manage', 'Administrar padrón y terminales de asistencia'),
+    ('attendance.manage', 'Administrar personal y terminales de asistencia'),
     ('users.manage', 'Gestionar usuarios'),
     ('roles.manage', 'Gestionar roles'),
     ('permissions.manage', 'Gestionar permisos'),
@@ -240,14 +240,21 @@ ROLE_SEED = (
         'production.labor.audit',
     )),
 
+    # Control de asistencia lo ven Gerencia y Administración además del
+    # administrador del sistema, y nadie más: quién entró, a qué hora y
+    # cuántas horas extras hizo es información de personal, no de planta.
+    # Administrar el padrón y los terminales (`attendance.manage`) sigue
+    # siendo del administrador del sistema.
     ('gerencia', 'Gerencia', _SEGUIMIENTO_CONSULTA + (
         'dashboard.view', 'ot.view',
         'production.labor.view', 'production.labor_cost.view',
         'production.labor.audit',
+        'attendance.view',
     )),
 
     ('administracion', 'Administración', _SEGUIMIENTO_CONSULTA + (
         'dashboard.view', 'ot.view',
+        'attendance.view',
     )),
 )
 

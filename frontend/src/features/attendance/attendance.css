@@ -69,6 +69,30 @@
 .attendance-link.is-online { color: var(--att-in); }
 .attendance-link.is-offline { color: var(--tsm-danger-fg); }
 
+/* ----- Aviso de terminal sin comunicación -----
+   El servidor conoce la hora del último contacto, pero no la causa. La
+   pantalla informa ese hecho y dice qué revisar. */
+.attendance-outage {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--tsm-warning-border);
+  border-radius: var(--tsm-radius-control);
+  background: var(--tsm-warning-bg);
+  color: var(--tsm-warning-fg);
+}
+.attendance-outage > svg { flex: 0 0 auto; margin-top: 1px; }
+.attendance-outage > div { min-width: 0; flex: 1; }
+.attendance-outage strong { display: block; font-size: 13px; font-weight: 700; }
+.attendance-outage p {
+  margin: 2px 0 0;
+  color: inherit;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.attendance-outage .button { flex: 0 0 auto; align-self: center; }
+
 /* ----- Tablero: la tabla manda, el feed acompaña ----- */
 .attendance-board {
   display: grid;
@@ -89,7 +113,7 @@
   margin-left: auto;
 }
 
-/* ----- Tabla del padrón ----- */
+/* ----- Tabla del personal ----- */
 .attendance-table th.is-time,
 .attendance-table td.is-time {
   text-align: right;
@@ -104,7 +128,7 @@
 .attendance-table tr.is-in td.is-time:first-of-type { color: var(--tsm-fg-default); font-weight: 600; }
 .attendance-table tr.is-none th[scope="row"] { opacity: .78; }
 
-/* Tardanza y horas suplementarias son hechos, no faltas: se señalan con el
+/* Tardanza y horas extras son hechos, no faltas: se señalan con el
    color de aviso y con texto —«30 min tarde»—, nunca sólo con color, que no
    llega a quien no lo distingue. */
 .attendance-late { color: var(--att-none); font-weight: 600; }

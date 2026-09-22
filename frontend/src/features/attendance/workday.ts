@@ -1,7 +1,7 @@
 import type { AttendanceEvent, AttendanceGroup } from './types'
 
 /**
- * Jornal y horas suplementarias a partir de las marcaciones del terminal.
+ * Jornal y horas extras a partir de las marcaciones del terminal.
  *
  * Esto es **lectura de la puerta, no planilla**. El registro autoritativo de
  * horas sigue siendo el tareo, que dice qué hizo cada persona y contra qué OT;
@@ -17,7 +17,7 @@ import type { AttendanceEvent, AttendanceGroup } from './types'
  *   descuenta sólo lo que caiga dentro de un tramo efectivamente presente: si
  *   la persona marcó salida a las 12:00 y reingreso a las 13:00, el hueco ya
  *   está fuera y no se descuenta dos veces.
- * - Las horas suplementarias empiezan a la hora de salida del horario: 16:00
+ * - Las horas extras empiezan a la hora de salida del horario: 16:00
  *   en planta, 18:30 en oficina. Quien entra tarde no genera H.S. antes de esa
  *   hora, sólo menos jornal —entrar 9:00 y salir 19:00 son 6 h de jornal y 3
  *   de H.S.

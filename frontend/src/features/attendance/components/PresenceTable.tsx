@@ -14,23 +14,23 @@ const STATUS_TONE: Record<PresenceStatus, string> = {
 }
 
 /**
- * El padrón del día, en la misma tabla operativa que el resto del sistema.
+ * El personal del día, en la misma tabla operativa que el resto del sistema.
  *
  * Cada fila muestra el ingreso inicial, la salida vigente y cómo se reparte el
- * tiempo entre jornal y horas suplementarias. Las marcaciones intermedias
+ * tiempo entre jornal y horas extras. Las marcaciones intermedias
  * —refrigerio, salidas de trámite— viven en el detalle, porque en la fila
  * competirían con el dato que se busca de un vistazo. La salida queda vacía
  * mientras la persona siga dentro: es información, no un hueco.
  *
  * Memoizada y alimentada con un reloj de minutos: las horas se muestran en
- * minutos, así que redibujar el padrón entero una vez por segundo sólo
+ * minutos, así que redibujar la tabla entera una vez por segundo sólo
  * gastaría trabajo.
  */
 export const PresenceTable = memo(function PresenceTable({
   rows, hours, onOpen,
 }: {
   rows: PresenceRow[]
-  /** Jornal y H.S. ya calculados por la página, indexados por persona. */
+  /** Jornal y horas extras ya calculados por la página, por persona. */
   hours: Map<number, WorkdayHours>
   onOpen: (personId: number, trigger: HTMLElement) => void
 }) {
@@ -44,7 +44,7 @@ export const PresenceTable = memo(function PresenceTable({
             <th scope="col" className="is-time">Ingreso</th>
             <th scope="col" className="is-time">Salida</th>
             <th scope="col" className="is-time">Jornal</th>
-            <th scope="col" className="is-time">H. S.</th>
+            <th scope="col" className="is-time">H. extras</th>
             <th scope="col" className="col-status">Estado</th>
           </tr>
         </thead>

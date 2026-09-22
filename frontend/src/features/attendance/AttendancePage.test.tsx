@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AttendancePage } from './AttendancePage'
 
@@ -50,7 +51,7 @@ describe('AttendancePage', () => {
     expect(screen.queryByRole('table')).toBeNull()
   })
 
-  it('muestra el padrón y la marcación que entregó el terminal', async () => {
+  it('muestra el personal y la marcación que entregó el terminal', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => json(snapshot({
       people: [{
         id: 1,
@@ -87,17 +88,20 @@ describe('AttendancePage', () => {
 
     render(<AttendancePage />)
     await waitFor(() => {
-      // Aparece en la tabla del padrón y en el feed de movimientos.
+      // Aparece en la tabla del personal y en el feed de movimientos.
       expect(screen.getAllByText('Persona Registrada').length).toBe(2)
     })
-    expect(screen.getByText('Puerta principal')).toBeTruthy()
+    // El terminal se identifica por marca y modelo; el nombre del alta y su
+    // ubicación acompañan, que es lo que «Puerta principal» a secas no decía.
+    expect(screen.getByText('Hikvision DS-K1T342')).toBeTruthy()
+    expect(screen.getByText(/Conectado · Puerta principal · Ingreso principal/)).toBeTruthy()
     expect(screen.getAllByText('En planta').length).toBeGreaterThan(0)
   })
 
-  it('reparte el tiempo del turno entre jornal y horas suplementarias', async () => {
+  it('reparte el tiempo del turno entre jornal y horas extras', async () => {
     // Producción: entra 07:00 y sale 18:00 en hora de planta (UTC−5). De 7 a
     // 16 hay 9 h de reloj menos el refrigerio de 12 a 13 → 8 h de jornal, y de
-    // 16 a 18 → 2 h suplementarias.
+    // 16 a 18 → 2 h extras.
     const day = new Date()
     const marcar = (hour: number, minute: number) => {
       const at = new Date(day)
@@ -135,6 +139,69 @@ describe('AttendancePage', () => {
       expect(screen.getAllByText('8 h').length).toBeGreaterThan(0)
       expect(screen.getAllByText('2 h').length).toBeGreaterThan(0)
     }
+  })
+
+  it('dice desde cuándo el terminal dejó de entregar, no sólo que está caído', async () => {
+    const silentSince = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString()
+    vi.stubGlobal('fetch', vi.fn(async () => json(snapshot({
+      people: [{
+        id: 1, hikvision_person_id: '1001', name: 'Persona Registrada',
+        document: '12345678', group: 'PRODUCTION', position: '', active: true,
+      }],
+      devices: [{
+        id: 1, name: 'Puerta principal', model: 'DS-K1T342EX-PE',
+        location: 'Ingreso principal', serial_number: null, status: 'OFFLINE',
+        active: true, paired: true,
+        last_seen_at: silentSince, last_event_at: silentSince,
+      }],
+    }))))
+
+    render(<AttendancePage />)
+    await waitFor(() => {
+      expect(screen.getAllByText(/sin comunicación desde las/i).length).toBeGreaterThan(0)
+    })
+    expect(screen.getByText(/No se puede saber desde aquí si falló la PC/i)).toBeTruthy()
+    expect(screen.getByText(/leerá las marcaciones pendientes/i)).toBeTruthy()
+  })
+
+  it('filtra la tabla al pulsar un KPI y la suelta al volver a pulsarlo', async () => {
+    const at = (hour: number) => {
+      const when = new Date()
+      when.setHours(hour, 0, 0, 0)
+      return when.toISOString()
+    }
+    vi.stubGlobal('fetch', vi.fn(async () => json(snapshot({
+      people: [
+        { id: 1, hikvision_person_id: '1001', name: 'Dentro Planta',
+          document: '1', group: 'PRODUCTION', position: '', active: true },
+        { id: 2, hikvision_person_id: '1002', name: 'Nunca Marco',
+          document: '2', group: 'PRODUCTION', position: '', active: true },
+      ],
+      events: [{
+        id: '1', person_id: 1, device_id: 1, hikvision_event_id: 1,
+        occurred_at: at(7), event_type: 'IN', received_at: at(7), source: 'DEVICE',
+      }],
+      devices: [{
+        id: 1, name: 'Puerta principal', model: 'DS-K1T342', location: '',
+        serial_number: null, status: 'ONLINE', active: true, paired: true,
+        last_seen_at: at(7), last_event_at: at(7),
+      }],
+    }))))
+
+    render(<AttendancePage />)
+    await waitFor(() => {
+      expect(screen.getAllByText('Dentro Planta').length).toBeGreaterThan(0)
+    })
+    expect(screen.getByText('Nunca Marco')).toBeTruthy()
+
+    const kpi = screen.getByRole('button', { name: /En planta/ })
+    await userEvent.click(kpi)
+    expect(kpi.getAttribute('aria-pressed')).toBe('true')
+    expect(screen.queryByText('Nunca Marco')).toBeNull()
+
+    await userEvent.click(kpi)
+    expect(kpi.getAttribute('aria-pressed')).toBe('false')
+    expect(screen.getByText('Nunca Marco')).toBeTruthy()
   })
 
   it('no deja el tablero en blanco cuando la API falla', async () => {

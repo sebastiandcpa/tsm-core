@@ -3,6 +3,7 @@ import { Icon } from '../../../shared/ui/Icon'
 import { useDialogChrome } from '../../../shared/ui/Modal'
 import { initialsOf } from '../../../shared/ui/identity'
 import { getPersonHistory } from '../api'
+import { deviceLabel } from '../device'
 import { dayKey, formatTime } from '../presence'
 import { formatHours, workdayHours } from '../workday'
 import {
@@ -68,7 +69,7 @@ export function PersonDrawer({
     return () => { active = false; controller.abort() }
   }, [person.id])
 
-  // Jornal y H.S. con el horario del grupo de la persona (ver `workday.ts`).
+  // Jornal y horas extras con el horario del grupo (ver `workday.ts`).
   const worked = workdayHours(today, person.group, now, now)
 
   return (
@@ -117,18 +118,18 @@ export function PersonDrawer({
             <div><dt>Salida</dt><dd>{row.lastOut ? formatTime(row.lastOut) : '—'}</dd></div>
             <div><dt>Jornal</dt><dd>{formatHours(worked.jornalMinutes)}</dd></div>
             <div>
-              <dt>Horas suplementarias</dt>
+              <dt>Horas extras</dt>
               <dd className={worked.overtimeMinutes > 0 ? 'attendance-overtime' : undefined}>
                 {formatHours(worked.overtimeMinutes)}
               </dd>
             </div>
           </dl>
 
-          {/* El horario aplicado va junto a las cifras: una hora suplementaria
-              que nadie puede explicar no sirve para decidir nada. */}
+          {/* El horario aplicado va junto a las cifras: una hora extra que
+              nadie puede explicar no sirve para decidir nada. */}
           <p className="attendance-drawer__rule">
             {worked.schedule.label}
-            {!worked.scheduled && ' · hoy sin jornal programado: todo cuenta como suplementario'}
+            {!worked.scheduled && ' · hoy sin jornal programado: todo cuenta como hora extra'}
             {worked.lateMinutes > 0 && ` · ingresó ${formatHours(worked.lateMinutes)} tarde`}
           </p>
 
@@ -143,7 +144,10 @@ export function PersonDrawer({
                       <time dateTime={event.occurredAt}>{formatTime(event.occurredAt)}</time>
                       <span className="attendance-timeline__node" aria-hidden="true" />
                       <strong>{event.eventType === 'IN' ? 'Ingreso' : 'Salida'}</strong>
-                      <small>{devices.get(event.deviceId)?.name || 'Terminal'}</small>
+                      <small>{(() => {
+                        const device = devices.get(event.deviceId)
+                        return device ? deviceLabel(device) : 'Terminal'
+                      })()}</small>
                     </li>
                   ))}
                 </ol>

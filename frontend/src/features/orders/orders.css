@@ -22,52 +22,9 @@
 .orders-page .orders-kpis strong { font-size: 27px; font-weight: 650; }
 .orders-page .orders-kpis small { margin-top: 6px; }
 
-/* ----- KPI del catálogo como filtros -----
-   Siguen siendo KPI: mismo tamaño, mismo tono, misma tipografía. Lo único que
-   se añade es el comportamiento de control —puntero, hover, foco— y una marca
-   sobria del seleccionado: un subrayado interior más el fondo de
-   selección, sin convertirlos en botones genéricos. */
-.summary-cell--filter {
-  position: relative;
-  border: 0;
-  border-right: 1px solid var(--tsm-line-inner);
-  border-radius: 0;
-  background: transparent;
-  color: inherit;
-  cursor: pointer;
-  font: inherit;
-  text-align: left;
-  transition: background-color 120ms ease;
-}
-.summary-cell--filter:hover { background: var(--tsm-bg-hover); }
-.summary-cell--filter:focus-visible { outline: none; box-shadow: inset var(--focus-ring); }
-.summary-cell--filter.is-selected { background: var(--tsm-bg-selected); box-shadow: inset 0 -2px var(--tsm-fg-brand); }
-.summary-cell--filter.is-selected strong { color: var(--tsm-fg-brand); }
-
-/* «Total OT» se dibuja sobre la plancha de marca y su texto es claro. Al
-   seleccionarlo NO puede heredar el fondo claro de selección: dejaría ese
-   texto claro sobre claro y «Catálogo completo» se volvía ilegible. Conserva
-   la plancha —en modo claro y en oscuro, ambos tonos vienen del token— y la
-   selección se marca con la barra de acento, que aquí es clara para destacar
-   sobre el fondo oscuro. */
-.summary-cell--filter.summary-cell--dark,
-.summary-cell--filter.summary-cell--dark:hover,
-.summary-cell--filter.summary-cell--dark.is-selected { background: var(--tsm-brand-plate); }
-/* La plancha sangra sobre el borde de la tira. Sin esto quedaba la línea clara
-   del contenedor por encima del bloque oscuro y parecía que a la tarjeta le
-   faltaba el borde superior. `overflow: hidden` de la tira recorta el sobrante
-   y conserva el redondeo de la esquina. */
-.summary-cell--filter.summary-cell--dark { margin: 0; padding-left: 14px; }
-.summary-cell--filter.summary-cell--dark:hover { filter: brightness(1.12); }
-/* Sobre la plancha oscura la barra de acento superior se confundiría con el
-   borde que falta; la selección se marca con un aro interior, que se lee como
-   deliberado. */
-.summary-cell--filter.summary-cell--dark.is-selected { box-shadow: inset 0 0 0 2px var(--tsm-fg-brand); }
-.summary-cell--filter.summary-cell--dark.is-selected strong { color: var(--tsm-fg-on-plate); }
-.summary-cell--filter.summary-cell--dark span,
-.summary-cell--filter.summary-cell--dark small,
-.summary-cell--filter.summary-cell--dark.is-selected span,
-.summary-cell--filter.summary-cell--dark.is-selected small { color: rgba(247, 249, 250, .82); }
+/* Los KPI de esta tira son filtros: el comportamiento compartido vive en
+   styles/workspace.css (.summary-cell--filter), que es de donde lo toman
+   también Control de asistencia y cualquier otra franja que lo estrene. */
 
 .orders-panel { overflow: hidden; border-color: var(--tsm-border-strong); }
 .orders-catalog-header {

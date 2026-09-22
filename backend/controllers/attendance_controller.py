@@ -237,7 +237,7 @@ def register_attendance_routes(bp, api_error, permission_required):
         person = db.session.get(AttendancePerson, person_id)
         if person is None:
             return api_error(
-                'PERSON_NOT_FOUND', 'La persona no está en el padrón.', 404
+                'PERSON_NOT_FOUND', 'La persona no está registrada en control de asistencia.', 404
             )
         try:
             days = max(1, min(30, int(request.args.get('days', 5))))
@@ -282,7 +282,7 @@ def register_attendance_routes(bp, api_error, permission_required):
         ).first():
             return api_error(
                 'PERSON_ALREADY_REGISTERED',
-                f'El empleado {values["hikvision_person_id"]} ya está en el padrón.',
+                f'El empleado {values["hikvision_person_id"]} ya está registrado en control de asistencia.',
                 409,
             )
         person = AttendancePerson(**values)
@@ -307,7 +307,7 @@ def register_attendance_routes(bp, api_error, permission_required):
         person = db.session.get(AttendancePerson, person_id)
         if person is None:
             return api_error(
-                'PERSON_NOT_FOUND', 'La persona no está en el padrón.', 404
+                'PERSON_NOT_FOUND', 'La persona no está registrada en control de asistencia.', 404
             )
         try:
             values = attendance_service.validate_person_payload(
@@ -322,7 +322,7 @@ def register_attendance_routes(bp, api_error, permission_required):
         if clash is not None:
             return api_error(
                 'PERSON_ALREADY_REGISTERED',
-                f'El empleado {values["hikvision_person_id"]} ya está en el padrón.',
+                f'El empleado {values["hikvision_person_id"]} ya está registrado en control de asistencia.',
                 409,
             )
         for key, value in values.items():
@@ -355,7 +355,7 @@ def register_attendance_routes(bp, api_error, permission_required):
         ):
             return api_error(
                 'PERMISSION_DENIED',
-                'No tienes permiso para administrar el padrón de asistencia.',
+                'No tienes permiso para administrar el personal de asistencia.',
                 403,
             )
 
@@ -404,7 +404,7 @@ def register_attendance_routes(bp, api_error, permission_required):
             db.session.rollback()
             return api_error(
                 'PERSON_CONFLICT',
-                'El padrón cambió durante la sincronización. Reintenta.',
+                'El personal registrado cambió durante la sincronización. Reintenta.',
                 409,
             )
         return jsonify({'data': {

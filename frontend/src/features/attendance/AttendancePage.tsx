@@ -5,6 +5,7 @@ import { ApiErrorNotice, ApiErrorState, EmptyState, SkeletonTable } from '../../
 import { MovementFeed } from './components/MovementFeed'
 import { PersonDrawer } from './components/PersonDrawer'
 import { PresenceTable } from './components/PresenceTable'
+import { deviceLabel, deviceWhere, offlineCause } from './device'
 import { dayKey, derivePresence, normalizeText } from './presence'
 import { formatHours, workdayHours, type WorkdayHours } from './workday'
 import { GROUP_LABELS, GROUP_ORDER, type AttendanceGroup, type PresenceStatus } from './types'
@@ -18,6 +19,17 @@ const STATUS_OPTIONS: FilterMenuOption[] = [
   { value: 'IN_PLANT', label: 'En planta' },
   { value: 'LEFT', label: 'Fuera de planta' },
   { value: 'NO_RECORD', label: 'Sin registro' },
+]
+
+/**
+ * Los tres estados de la jornada, como KPI que además filtran la tabla: la
+ * misma mecánica de la tira de Órdenes de trabajo. Se pulsa el número y la
+ * lista queda en ese estado; se vuelve a pulsar y se suelta.
+ */
+const STATUS_KPIS: { id: PresenceStatus; label: string; hint: string; tone?: string }[] = [
+  { id: 'IN_PLANT', label: 'En planta', hint: 'Con ingreso vigente', tone: 'summary-cell--dark' },
+  { id: 'LEFT', label: 'Fuera de planta', hint: 'Ya registraron su salida' },
+  { id: 'NO_RECORD', label: 'Sin registro hoy', hint: 'Del personal activo' },
 ]
 
 /** Cuántas marcaciones muestra la columna lateral antes de cortar. */
@@ -34,12 +46,12 @@ function syncedLabel(from: Date | null, now: Date): string {
 /**
  * Control de asistencia · jornada en curso.
  *
- * Lee `/api/v1/attendance/today`: personas del padrón y marcaciones que
- * entregó el terminal de la puerta. Independiente del MES: no consulta ni
+ * Lee `/api/v1/attendance/today`: el personal registrado y las marcaciones
+ * que entregó el terminal de la puerta. Independiente del MES: no consulta ni
  * escribe OT, procesos ni asignaciones.
  *
- * La pantalla no inventa nada. Si el padrón está vacío o el terminal todavía
- * no entregó nada, eso es lo que muestra: un módulo sin conectar se ve como
+ * La pantalla no inventa nada. Si no hay nadie registrado o el terminal
+ * todavía no entregó nada, eso es lo que muestra: un módulo sin conectar se ve como
  * un módulo sin conectar, con el paso siguiente a la vista.
  */
 export function AttendancePage() {
@@ -63,12 +75,6 @@ export function AttendancePage() {
     [people, events, todayKey],
   )
 
-  const counts = useMemo(() => ({
-    IN_PLANT: presence.filter((row) => row.status === 'IN_PLANT').length,
-    LEFT: presence.filter((row) => row.status === 'LEFT').length,
-    NO_RECORD: presence.filter((row) => row.status === 'NO_RECORD').length,
-  }), [presence])
-
   const groupCounts = useMemo(() => {
     const totals = new Map<AttendanceGroup, number>()
     for (const person of people) totals.set(person.group, (totals.get(person.group) || 0) + 1)
@@ -86,14 +92,32 @@ export function AttendancePage() {
       || person.hikvisionPersonId.includes(query)
   }, [peopleById, group, query])
 
-  const rows = useMemo(() => presence
-    .filter((row) => matches(row.person.id))
+  // Lo que el grupo y la búsqueda dejan a la vista. El estado no entra aquí:
+  // es justamente lo que eligen los KPI, y sus números tienen que seguir
+  // sumando el total de lo que se está mirando aunque haya uno seleccionado.
+  const visible = useMemo(
+    () => presence.filter((row) => matches(row.person.id)),
+    [presence, matches],
+  )
+
+  const counts = useMemo(() => ({
+    IN_PLANT: visible.filter((row) => row.status === 'IN_PLANT').length,
+    LEFT: visible.filter((row) => row.status === 'LEFT').length,
+    NO_RECORD: visible.filter((row) => row.status === 'NO_RECORD').length,
+  }), [visible])
+
+  const applyStatus = useCallback(
+    (next: PresenceStatus) => setStatus((current) => (current === next ? 'all' : next)),
+    [],
+  )
+
+  const rows = useMemo(() => visible
     .filter((row) => status === 'all' || row.status === status)
     .sort((left, right) => {
       const byStatus = STATUS_ORDER.indexOf(left.status) - STATUS_ORDER.indexOf(right.status)
       if (byStatus !== 0) return byStatus
       return left.person.name.localeCompare(right.person.name, 'es')
-    }), [presence, matches, status])
+    }), [visible, status])
 
   const feed = useMemo(() => events
     .filter((event) => matches(event.personId))
@@ -102,7 +126,7 @@ export function AttendancePage() {
     .slice(0, FEED_LIMIT),
   [events, matches])
 
-  // Las horas se muestran en minutos: el padrón y el detalle se redibujan una
+  // Las horas se muestran en minutos: la tabla y el detalle se redibujan una
   // vez por minuto, no con cada tic del reloj de la cabecera.
   const minuteMark = Math.floor(now.getTime() / 60_000)
   const minuteNow = useMemo(() => new Date(minuteMark * 60_000), [minuteMark])
@@ -122,9 +146,9 @@ export function AttendancePage() {
   }, [events])
 
   /**
-   * Jornal y horas suplementarias de cada persona según el horario de su
-   * grupo (ver `workday.ts`). Se calcula aquí una sola vez porque lo necesitan
-   * la tabla y el resumen del día.
+   * Jornal y horas extras de cada persona según el horario de su grupo (ver
+   * `workday.ts`). Se calcula aquí una sola vez porque lo necesitan la tabla
+   * y el resumen del día.
    */
   const hoursByPerson = useMemo(() => {
     const computed = new Map<number, WorkdayHours>()
@@ -150,6 +174,10 @@ export function AttendancePage() {
 
   const online = devices.filter((device) => device.status === 'ONLINE')
   const terminal = online[0] || devices[0] || null
+  // Por qué no entrega: el hecho comprobable, desde cuándo, y qué revisar.
+  const outage = terminal && terminal.status === 'OFFLINE'
+    ? offlineCause(terminal, minuteNow)
+    : null
   const hasFilters = Boolean(group || search) || status !== 'all'
   const unconnected = !loading && !error && people.length === 0 && devices.length === 0
 
@@ -192,35 +220,38 @@ export function AttendancePage() {
       </header>
 
       <section className="summary-strip attendance-summary" aria-label="Resumen de la jornada">
-        <div className="summary-cell summary-cell--dark">
-          <span>En planta</span>
-          <strong>{loading || error ? '—' : counts.IN_PLANT}</strong>
-          <small>{error ? 'Datos no disponibles' : 'Con ingreso vigente'}</small>
-        </div>
+        {STATUS_KPIS.map((kpi) => {
+          const selected = status === kpi.id
+          return (
+            <button
+              key={kpi.id}
+              type="button"
+              className={`summary-cell summary-cell--filter ${kpi.tone ?? ''}${selected ? ' is-selected' : ''}`}
+              aria-pressed={selected}
+              onClick={() => applyStatus(kpi.id)}
+            >
+              <span>{kpi.label}</span>
+              <strong>{loading || error ? '—' : counts[kpi.id]}</strong>
+              <small>{error ? 'Datos no disponibles' : kpi.hint}</small>
+            </button>
+          )
+        })}
         <div className="summary-cell">
-          <span>Fuera de planta</span>
-          <strong>{loading || error ? '—' : counts.LEFT}</strong>
-          <small>{error ? 'Datos no disponibles' : 'Ya registraron su salida'}</small>
-        </div>
-        <div className="summary-cell">
-          <span>Sin registro hoy</span>
-          <strong>{loading || error ? '—' : counts.NO_RECORD}</strong>
-          <small>{error ? 'Datos no disponibles' : 'Del padrón activo'}</small>
-        </div>
-        <div className="summary-cell">
-          <span>Horas suplementarias</span>
+          <span>Horas extras de hoy</span>
           <strong>{loading || error ? '—' : formatHours(overtimeTotal)}</strong>
-          <small>{error ? 'Datos no disponibles' : 'Acumuladas hoy, todo el padrón'}</small>
+          <small>{error ? 'Datos no disponibles' : 'Acumuladas hoy, todo el personal'}</small>
         </div>
         <div className="summary-cell attendance-summary__device">
           <span>Terminal</span>
-          <strong>{terminal ? terminal.name : 'Sin registrar'}</strong>
+          <strong>{terminal ? deviceLabel(terminal) : 'Sin registrar'}</strong>
           <small>
             {terminal
               ? <span className={`attendance-link ${terminal.status === 'ONLINE' ? 'is-online' : 'is-offline'}`}>
                   <span className="attendance-link__dot" aria-hidden="true" />
-                  {terminal.status === 'ONLINE' ? 'Conectado' : 'Sin conexión'}
-                  {devices.length > 1 ? ` · ${online.length}/${devices.length}` : ` · ${terminal.model}`}
+                  {terminal.status === 'ONLINE'
+                    ? `Conectado · ${deviceWhere(terminal)}`
+                    : `Sin conexión · ${outage?.summary}`}
+                  {devices.length > 1 ? ` · ${online.length}/${devices.length}` : ''}
                 </span>
               : 'Ningún equipo dado de alta'}
           </small>
@@ -231,15 +262,34 @@ export function AttendancePage() {
         <ApiErrorNotice error={staleError} retry={refresh} />
       )}
 
+      {/* Un terminal callado no es un error de la pantalla: es el equipo que
+          dejó de entregar. Se dice desde cuándo y qué revisar, porque «sin
+          conexión» a secas obliga a adivinar. */}
+      {terminal && outage && (
+        <div className="attendance-outage" role="status">
+          <Icon name="alert" />
+          <div>
+            <strong>{deviceLabel(terminal)} sin conexión{deviceWhere(terminal) ? ` · ${deviceWhere(terminal)}` : ''}</strong>
+            <p>{outage.detail}</p>
+          </div>
+          <button
+            type="button"
+            className="button button--secondary"
+            onClick={refresh}
+            disabled={refreshing}
+          >Reintentar</button>
+        </div>
+      )}
+
       {unconnected ? (
         <section className="workspace-panel">
           <EmptyState
             icon="clock"
             title="El control de asistencia todavía no está conectado"
             message={
-              'No hay terminales dados de alta ni personas en el padrón. Registra el '
-              + 'equipo de la puerta, empareja a cada persona con su número de empleado '
-              + 'y el agente empezará a entregar las marcaciones.'
+              'No hay terminales dados de alta ni personal registrado. El administrador '
+              + 'del sistema debe registrar el equipo de la puerta y emparejar a cada '
+              + 'persona con su número de empleado para recibir las marcaciones.'
             }
           />
         </section>
@@ -296,10 +346,10 @@ export function AttendancePage() {
             {!loading && !error && rows.length === 0 && (
               <EmptyState
                 icon="people"
-                title={people.length ? 'Sin coincidencias' : 'El padrón está vacío'}
+                title={people.length ? 'Sin coincidencias' : 'Todavía no hay personal registrado'}
                 message={people.length
                   ? 'Ajusta la búsqueda o limpia los filtros para ver más personas.'
-                  : 'Registra a las personas del terminal para que sus marcaciones se atribuyan.'}
+                  : 'El administrador del sistema debe registrar al personal del terminal para atribuir sus marcaciones.'}
               />
             )}
             {!loading && !error && rows.length > 0 && (

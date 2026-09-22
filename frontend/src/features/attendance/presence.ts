@@ -73,7 +73,7 @@ export function sortLane(rows: PresenceRow[], status: PresenceStatus): PresenceR
 /**
  * Tiempo dentro de planta sumando pares IN→OUT; el tramo abierto corre hasta
  * `now`. Es permanencia bruta: no descuenta refrigerio ni separa jornal de
- * horas suplementarias. Para eso está `workdayHours`.
+ * horas extras. Para eso está `workdayHours`.
  */
 export function presenceMinutes(events: AttendanceEvent[], now: Date): number {
   const total = presenceSegments(events, now)
