@@ -1,0 +1,587 @@
+"""Control de asistencia: lectura del día e ingesta del terminal Hikvision.
+
+Lo que estas pruebas protegen es la conexión con el equipo de la puerta: que
+una reentrega del agente no duplique marcaciones, que una persona ajena al
+padrón no se invente sola, y que el sentido de la marcación salga del terminal
+cuando el terminal lo dice y de la alternancia de la jornada cuando no.
+"""
+
+from datetime import datetime, timedelta
+
+import pytest
+
+from db_config import db
+from models.asistencia import AttendanceDevice, AttendanceEvent, AttendancePerson
+from models.usuario import PermisoSistema, RolSistema, Usuario
+from services import attendance_service
+from utils.plant_time import PLANT_UTC_OFFSET, plant_day
+
+
+@pytest.fixture()
+def attendance_admin(app, client):
+    """Sesión con los dos permisos del módulo.
+
+    El fallback legado de ``rol='admin'`` no los incluye a propósito: el
+    módulo se publicó con RBAC V2 y su llave se concede por rol, no por el
+    selector antiguo. La prueba entra por el mismo camino que la instalación.
+    """
+    with app.app_context():
+        user = Usuario(
+            username='asistencia',
+            nombre='Control de asistencia',
+            rol='viewer',
+            activo=True,
+            password_hash='x',
+        )
+        db.session.add(user)
+        db.session.flush()
+        role = RolSistema(
+            clave='rol_asistencia', nombre='Asistencia', activo=True,
+        )
+        permissions = []
+        for key, label in (
+            ('attendance.view', 'Consultar control de asistencia'),
+            ('attendance.manage', 'Administrar padrón y terminales de asistencia'),
+        ):
+            permission = PermisoSistema.query.filter_by(clave=key).first()
+            if permission is None:
+                permission = PermisoSistema(clave=key, nombre=label)
+                db.session.add(permission)
+            permissions.append(permission)
+        db.session.add(role)
+        role.permisos = permissions
+        user.roles = [role]
+        db.session.commit()
+        user_id = user.id
+
+    with client.session_transaction() as session:
+        session['_user_id'] = str(user_id)
+        session['_fresh'] = True
+    return client
+
+
+def _plant_iso(day, hour, minute):
+    """Hora local de planta en ISO con desfase explícito, como la envía el equipo."""
+    offset_hours = int(PLANT_UTC_OFFSET.total_seconds() // 3600)
+    sign = '+' if offset_hours >= 0 else '-'
+    return (
+        f'{day.isoformat()}T{hour:02d}:{minute:02d}:00'
+        f'{sign}{abs(offset_hours):02d}:00'
+    )
+
+
+@pytest.fixture()
+def terminal(app, migrated_schema):
+    """Un terminal dado de alta, con su token de agente ya emitido."""
+    with app.app_context():
+        device = AttendanceDevice(
+            name='Puerta principal',
+            model='DS-K1T342',
+            location='Ingreso principal',
+            serial_number='DS-K1T342-TEST',
+            active=True,
+        )
+        token = attendance_service.issue_ingest_token(device)
+        db.session.add(device)
+        person = AttendancePerson(
+            hikvision_person_id='1001',
+            name='Persona de prueba',
+            document='00000001',
+            attendance_group='PRODUCTION',
+            position='Operario',
+            active=True,
+        )
+        db.session.add(person)
+        db.session.commit()
+        return {'token': token, 'device_id': device.id, 'person_id': person.id}
+
+
+def _auth(terminal):
+    return {'X-TSM-Attendance-Token': terminal['token']}
+
+
+# --------------------------------------------------------------------- lectura
+
+def test_today_requires_permission(client, login, migrated_schema):
+    login('viewer')
+    response = client.get('/api/v1/attendance/today')
+    assert response.status_code == 403
+
+
+def test_today_is_empty_before_any_marking(attendance_admin, migrated_schema):
+    response = attendance_admin.get('/api/v1/attendance/today')
+    assert response.status_code == 200
+    data = response.get_json()['data']
+    assert data['people'] == []
+    assert data['events'] == []
+    assert data['devices'] == []
+    assert data['date'] == plant_day().isoformat()
+
+
+def test_today_without_migration_reports_schema_requirement(attendance_admin):
+    response = attendance_admin.get('/api/v1/attendance/today')
+    assert response.status_code == 409
+    assert response.get_json()['error']['code'] == 'SCHEMA_REQUIRED'
+
+
+# --------------------------------------------------------------------- ingesta
+
+def test_ingest_requires_a_device_token(client, terminal):
+    response = client.post('/api/v1/attendance/events', json={'events': []})
+    assert response.status_code == 401
+    assert response.get_json()['error']['code'] == 'DEVICE_TOKEN_REQUIRED'
+
+
+def test_ingest_rejects_an_unknown_token(client, terminal):
+    response = client.post(
+        '/api/v1/attendance/events',
+        json={'events': []},
+        headers={'X-TSM-Attendance-Token': 'no-es-el-token'},
+    )
+    assert response.status_code == 401
+    assert response.get_json()['error']['code'] == 'DEVICE_TOKEN_INVALID'
+
+
+def test_the_terminal_can_deliver_with_basic_credentials(client, app, terminal):
+    """El firmware que no manda cabeceras propias sí suele admitir Basic."""
+    import base64
+    day = plant_day()
+    credential = base64.b64encode(
+        f'tsm:{terminal["token"]}'.encode('utf-8')
+    ).decode('ascii')
+    response = client.post('/api/v1/attendance/events', json={'events': [{
+        'hikvision_person_id': '1001',
+        'occurred_at': _plant_iso(day, 7, 5),
+        'hikvision_event_id': 9501,
+        'event_type': 'IN',
+    }]}, headers={'Authorization': f'Basic {credential}'})
+    assert response.status_code == 201
+    with app.app_context():
+        assert AttendanceEvent.query.count() == 1
+
+
+def test_basic_credentials_also_work_with_the_token_as_user(client, terminal):
+    import base64
+    credential = base64.b64encode(
+        f'{terminal["token"]}:x'.encode('utf-8')
+    ).decode('ascii')
+    response = client.post(
+        '/api/v1/attendance/events', json={'events': []},
+        headers={'Authorization': f'Basic {credential}'},
+    )
+    assert response.status_code == 200
+
+
+def test_the_hook_url_carries_the_token_for_a_terminal_that_pushes_alone(
+    client, app, terminal,
+):
+    """Último recurso: la pantalla HTTP Listening no deja poner cabeceras."""
+    day = plant_day()
+    response = client.post(
+        f'/api/v1/attendance/events/hook/{terminal["token"]}',
+        json={
+            'dateTime': _plant_iso(day, 7, 30),
+            'AccessControllerEvent': {
+                'majorEventType': 5, 'subEventType': 75,
+                'employeeNoString': '1001', 'serialNo': 9600,
+                'attendanceStatus': 'checkIn',
+            },
+        },
+    )
+    assert response.status_code == 201
+    with app.app_context():
+        assert AttendanceEvent.query.one().hikvision_event_id == 9600
+
+
+def test_the_hook_url_rejects_a_token_that_is_not_a_terminal(client, terminal):
+    response = client.post(
+        '/api/v1/attendance/events/hook/no-es-el-token', json={'events': []},
+    )
+    assert response.status_code == 401
+    assert response.get_json()['error']['code'] == 'DEVICE_TOKEN_INVALID'
+
+
+def test_empty_delivery_is_a_heartbeat(client, app, terminal):
+    response = client.post(
+        '/api/v1/attendance/events', json={'events': []}, headers=_auth(terminal)
+    )
+    assert response.status_code == 200
+    assert response.get_json()['data']['accepted'] == 0
+    with app.app_context():
+        device = db.session.get(AttendanceDevice, terminal['device_id'])
+        assert device.last_seen_at is not None
+        assert device.last_event_at is None
+
+
+def test_isapi_event_becomes_a_marking(client, app, terminal):
+    day = plant_day()
+    payload = {
+        'eventType': 'AccessControllerEvent',
+        'dateTime': _plant_iso(day, 7, 12),
+        'AccessControllerEvent': {
+            'majorEventType': 5,
+            'subEventType': 75,
+            'employeeNoString': '1001',
+            'serialNo': 5231,
+            'attendanceStatus': 'checkIn',
+            'name': 'Persona de prueba',
+        },
+    }
+    response = client.post(
+        '/api/v1/attendance/events', json=payload, headers=_auth(terminal)
+    )
+    assert response.status_code == 201
+    data = response.get_json()['data']
+    assert data['accepted'] == 1
+    assert data['events'][0]['event_type'] == 'IN'
+
+    with app.app_context():
+        event = AttendanceEvent.query.one()
+        assert event.hikvision_event_id == 5231
+        assert event.person_id == terminal['person_id']
+        assert event.source == 'DEVICE'
+        # 07:12 de planta es 12:12 UTC con el desfase peruano.
+        assert event.occurred_at == datetime.combine(
+            day, datetime.min.time()
+        ) + timedelta(hours=7, minutes=12) - PLANT_UTC_OFFSET
+
+
+def test_redelivery_of_the_same_serial_does_not_duplicate(client, app, terminal):
+    day = plant_day()
+    payload = {'events': [{
+        'hikvision_person_id': '1001',
+        'occurred_at': _plant_iso(day, 7, 12),
+        'hikvision_event_id': 9001,
+        'event_type': 'IN',
+    }]}
+    first = client.post(
+        '/api/v1/attendance/events', json=payload, headers=_auth(terminal)
+    )
+    second = client.post(
+        '/api/v1/attendance/events', json=payload, headers=_auth(terminal)
+    )
+    assert first.get_json()['data']['accepted'] == 1
+    assert second.get_json()['data']['accepted'] == 0
+    assert second.get_json()['data']['duplicated'] == 1
+    with app.app_context():
+        assert AttendanceEvent.query.count() == 1
+
+
+def test_a_marking_without_serial_is_not_duplicated_on_retry(client, app, terminal):
+    """Sin ``serialNo`` la llave de la tabla no protege; el servicio sí."""
+    day = plant_day()
+    payload = {'events': [{
+        'hikvision_person_id': '1001',
+        'occurred_at': _plant_iso(day, 7, 20),
+        'event_type': 'IN',
+    }]}
+    client.post('/api/v1/attendance/events', json=payload, headers=_auth(terminal))
+    second = client.post(
+        '/api/v1/attendance/events', json=payload, headers=_auth(terminal)
+    )
+    assert second.get_json()['data']['duplicated'] == 1
+    with app.app_context():
+        assert AttendanceEvent.query.count() == 1
+
+
+def test_an_inactive_person_can_still_mark(client, app, terminal):
+    """Una baja no borra hechos: su marcación se registra y se informa.
+
+    Rechazarla escondería justo la señal que importa —alguien dado de baja
+    volvió a marcar— y perdería el historial anterior a la baja al reimportar.
+    """
+    with app.app_context():
+        person = AttendancePerson.query.filter_by(hikvision_person_id='1001').one()
+        person.active = False
+        db.session.commit()
+
+    day = plant_day()
+    response = client.post('/api/v1/attendance/events', json={'events': [{
+        'hikvision_person_id': '1001',
+        'occurred_at': _plant_iso(day, 7, 3),
+        'hikvision_event_id': 9700,
+        'event_type': 'IN',
+    }]}, headers=_auth(terminal))
+    assert response.status_code == 201
+    data = response.get_json()['data']
+    assert data['accepted'] == 1
+    assert data['rejected'] == []
+    assert data['inactive_marked'] == ['1001']
+    with app.app_context():
+        assert AttendanceEvent.query.count() == 1
+
+
+def test_an_inactive_person_stays_out_of_the_day_board(client, attendance_admin, app, terminal):
+    """Registrada sí, visible no: el tablero del día es de quien trabaja."""
+    day = plant_day()
+    client.post('/api/v1/attendance/events', json={'events': [{
+        'hikvision_person_id': '1001',
+        'occurred_at': _plant_iso(day, 7, 3),
+        'hikvision_event_id': 9701,
+        'event_type': 'IN',
+    }]}, headers=_auth(terminal))
+    with app.app_context():
+        person = AttendancePerson.query.filter_by(hikvision_person_id='1001').one()
+        person.active = False
+        db.session.commit()
+
+    data = attendance_admin.get('/api/v1/attendance/today').get_json()['data']
+    assert data['people'] == []
+    assert data['events'] == []
+
+
+def test_unknown_employee_is_rejected_not_invented(client, app, terminal):
+    day = plant_day()
+    response = client.post('/api/v1/attendance/events', json={'events': [{
+        'hikvision_person_id': '9999',
+        'occurred_at': _plant_iso(day, 7, 30),
+        'hikvision_event_id': 9100,
+    }]}, headers=_auth(terminal))
+    assert response.status_code == 200
+    rejected = response.get_json()['data']['rejected']
+    assert rejected[0]['code'] == 'PERSON_NOT_REGISTERED'
+    assert rejected[0]['hikvision_person_id'] == '9999'
+    with app.app_context():
+        assert AttendanceEvent.query.count() == 0
+        assert AttendancePerson.query.count() == 1
+
+
+def test_denied_authentication_is_not_a_marking(client, app, terminal):
+    """Un rostro no reconocido (subtipo 76 fuera del set) no entra al histórico."""
+    day = plant_day()
+    response = client.post('/api/v1/attendance/events', json={'events': [{
+        'AccessControllerEvent': {
+            'majorEventType': 5,
+            'subEventType': 27,  # autenticación fallida
+            'employeeNoString': '1001',
+            'serialNo': 9200,
+        },
+        'dateTime': _plant_iso(day, 7, 40),
+    }]}, headers=_auth(terminal))
+    assert response.status_code == 200
+    assert response.get_json()['data']['accepted'] == 0
+    with app.app_context():
+        assert AttendanceEvent.query.count() == 0
+
+
+def test_a_door_event_without_a_person_does_not_break_the_delivery(client, app, terminal):
+    """La búsqueda AcsEvent mezcla eventos sin empleado; no deben tumbar el lote."""
+    day = plant_day()
+    response = client.post('/api/v1/attendance/events', json={'events': [
+        {'major': 5, 'minor': 4, 'time': _plant_iso(day, 7, 0), 'doorNo': 1},
+        {
+            'major': 5,
+            'minor': 75,
+            'time': _plant_iso(day, 7, 15),
+            'employeeNoString': '1001',
+            'serialNo': 9300,
+            'attendanceStatus': 'checkIn',
+        },
+    ]}, headers=_auth(terminal))
+    assert response.status_code == 201
+    assert response.get_json()['data']['accepted'] == 1
+    with app.app_context():
+        assert AttendanceEvent.query.count() == 1
+
+
+def test_event_type_alternates_when_the_terminal_does_not_say(client, app, terminal):
+    """Sin ``attendanceStatus`` el sentido sale de la jornada, no de un azar."""
+    day = plant_day()
+    for index, (serial, hour) in enumerate([(1, 7), (2, 12), (3, 13)]):
+        client.post('/api/v1/attendance/events', json={'events': [{
+            'hikvision_person_id': '1001',
+            'occurred_at': _plant_iso(day, hour, index),
+            'hikvision_event_id': serial,
+        }]}, headers=_auth(terminal))
+    with app.app_context():
+        types = [
+            event.event_type for event in AttendanceEvent.query.order_by(
+                AttendanceEvent.occurred_at.asc()
+            ).all()
+        ]
+        assert types == ['IN', 'OUT', 'IN']
+
+
+def test_alternation_also_holds_inside_a_single_batch(client, app, terminal):
+    """El agente entrega en lotes: la alternancia no puede depender de ello."""
+    day = plant_day()
+    client.post('/api/v1/attendance/events', json={'events': [
+        {'hikvision_person_id': '1001', 'occurred_at': _plant_iso(day, 7, 0),
+         'hikvision_event_id': 9401},
+        {'hikvision_person_id': '1001', 'occurred_at': _plant_iso(day, 12, 5),
+         'hikvision_event_id': 9402},
+        {'hikvision_person_id': '1001', 'occurred_at': _plant_iso(day, 13, 2),
+         'hikvision_event_id': 9403},
+        {'hikvision_person_id': '1001', 'occurred_at': _plant_iso(day, 17, 30),
+         'hikvision_event_id': 9404},
+    ]}, headers=_auth(terminal))
+    with app.app_context():
+        types = [event.event_type for event in AttendanceEvent.query.order_by(
+            AttendanceEvent.occurred_at.asc()
+        ).all()]
+        assert types == ['IN', 'OUT', 'IN', 'OUT']
+
+
+def test_today_returns_the_marking_the_terminal_delivered(client, attendance_admin, terminal):
+    day = plant_day()
+    client.post('/api/v1/attendance/events', json={'events': [{
+        'hikvision_person_id': '1001',
+        'occurred_at': _plant_iso(day, 6, 55),
+        'hikvision_event_id': 7001,
+        'event_type': 'IN',
+    }]}, headers=_auth(terminal))
+
+    data = attendance_admin.get('/api/v1/attendance/today').get_json()['data']
+    assert [person['hikvision_person_id'] for person in data['people']] == ['1001']
+    assert len(data['events']) == 1
+    assert data['events'][0]['event_type'] == 'IN'
+    assert data['devices'][0]['status'] == 'ONLINE'
+    assert data['devices'][0]['paired'] is True
+
+
+# ---------------------------------------------------------------------- padrón
+
+def test_roster_sync_upserts_without_touching_history(attendance_admin, app, terminal):
+    response = attendance_admin.post('/api/v1/attendance/people/sync', json={'people': [
+        {
+            'hikvision_person_id': '1001',
+            'name': 'Persona de prueba',
+            'attendance_group': 'PRODUCTION',
+            'position': 'Operario soldador',
+        },
+        {
+            'hikvision_person_id': '1002',
+            'name': 'Segunda persona',
+            'attendance_group': 'OFFICE_SAC',
+        },
+    ]})
+    assert response.status_code == 200
+    data = response.get_json()['data']
+    assert (data['created'], data['updated'], data['total']) == (1, 1, 2)
+    with app.app_context():
+        person = AttendancePerson.query.filter_by(hikvision_person_id='1001').one()
+        assert person.id == terminal['person_id']
+        assert person.position == 'Operario soldador'
+
+
+def test_roster_infers_the_group_from_the_production_directory(
+    attendance_admin, app, migrated_schema,
+):
+    """El área no viaja en el evento: sale del directorio que ya la tiene.
+
+    Producción sabe quién es GRATING y quién TELECOM. Quien no esté en ese
+    directorio es de oficina por descarte.
+    """
+    from models.produccion import PersonalProduccion
+
+    with app.app_context():
+        db.session.add_all([
+            PersonalProduccion(
+                nombre='Carlos Arana Vega', nombre_clave='carlos arana vega',
+                linea='GRATING', activo=True,
+            ),
+            PersonalProduccion(
+                nombre='Luis Ramos Soto', nombre_clave='luis ramos soto',
+                linea='TELECOM', activo=True,
+            ),
+        ])
+        db.session.commit()
+
+    response = attendance_admin.post('/api/v1/attendance/people/sync', json={
+        'infer_group': True,
+        'office_group': 'OFFICE_SAC',
+        'people': [
+            # El terminal escribe «APELLIDOS, Nombres»: el orden no debe
+            # impedir el emparejamiento.
+            {'hikvision_person_id': '2001', 'name': 'ARANA VEGA, Carlos'},
+            {'hikvision_person_id': '2002', 'name': 'Luis Ramos Soto'},
+            {'hikvision_person_id': '2003', 'name': 'Ana Lopez Diaz'},
+        ],
+    })
+    assert response.status_code == 200
+    data = response.get_json()['data']
+    assert data['inferred_from_production'] == 2
+    assert data['inferred_as_office'] == 1
+
+    with app.app_context():
+        groups = {
+            person.hikvision_person_id: person.attendance_group
+            for person in AttendancePerson.query.all()
+        }
+        assert groups['2001'] == 'GRATING'
+        assert groups['2002'] == 'PRODUCTION'
+        assert groups['2003'] == 'OFFICE_SAC'
+
+
+def test_an_explicit_group_wins_over_the_inference(
+    attendance_admin, app, migrated_schema,
+):
+    from models.produccion import PersonalProduccion
+
+    with app.app_context():
+        db.session.add(PersonalProduccion(
+            nombre='Carlos Arana Vega', nombre_clave='carlos arana vega',
+            linea='GRATING', activo=True,
+        ))
+        db.session.commit()
+
+    attendance_admin.post('/api/v1/attendance/people/sync', json={
+        'infer_group': True,
+        'people': [{
+            'hikvision_person_id': '2001',
+            'name': 'Carlos Arana Vega',
+            'attendance_group': 'OFFICE_GROUP',
+        }],
+    })
+    with app.app_context():
+        person = AttendancePerson.query.filter_by(
+            hikvision_person_id='2001'
+        ).one()
+        assert person.attendance_group == 'OFFICE_GROUP'
+
+
+def test_roster_rejects_an_unknown_group(attendance_admin, migrated_schema):
+    response = attendance_admin.post('/api/v1/attendance/people', json={
+        'hikvision_person_id': '2001',
+        'name': 'Alguien',
+        'attendance_group': 'VENTAS',
+    })
+    assert response.status_code == 422
+    assert response.get_json()['error']['code'] == 'GROUP_INVALID'
+
+
+def test_agent_session_confirms_the_pairing(client, terminal):
+    response = client.get('/api/v1/attendance/agent/session', headers=_auth(terminal))
+    assert response.status_code == 200
+    data = response.get_json()['data']
+    assert data['device']['name'] == 'Puerta principal'
+    assert data['device']['model'] == 'DS-K1T342'
+
+
+def test_history_reports_days_without_marking(client, attendance_admin, app, terminal):
+    yesterday = plant_day() - timedelta(days=1)
+    if yesterday.weekday() == 6:
+        yesterday -= timedelta(days=1)
+    client.post('/api/v1/attendance/events', json={'events': [
+        {
+            'hikvision_person_id': '1001',
+            'occurred_at': _plant_iso(yesterday, 7, 5),
+            'hikvision_event_id': 8001,
+            'event_type': 'IN',
+        },
+        {
+            'hikvision_person_id': '1001',
+            'occurred_at': _plant_iso(yesterday, 17, 10),
+            'hikvision_event_id': 8002,
+            'event_type': 'OUT',
+        },
+    ]}, headers=_auth(terminal))
+
+    rows = attendance_admin.get(
+        f'/api/v1/attendance/people/{terminal["person_id"]}/history?days=3'
+    ).get_json()['data']
+    assert len(rows) == 3
+    recorded = next(row for row in rows if row['date'] == yesterday.isoformat())
+    assert recorded['first_in'] is not None
+    assert recorded['last_out'] is not None
+    assert any(row['first_in'] is None for row in rows)

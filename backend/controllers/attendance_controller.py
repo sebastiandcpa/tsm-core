@@ -1,0 +1,575 @@
+"""Control de asistencia — frontera HTTP del módulo.
+
+Dos públicos distintos comparten este prefijo:
+
+- **La pantalla**, con sesión de Flask-Login y permiso ``attendance.view`` para
+  leer, ``attendance.manage`` para administrar padrón y terminales.
+- **El agente del terminal**, que no tiene sesión. Se autentica con el token
+  que se le emitió al equipo (``X-TSM-Attendance-Token`` o
+  ``Authorization: Bearer``) y sólo puede entregar marcaciones y consultar su
+  propia identidad.
+
+El token viaja en cabecera, nunca en la URL: una URL queda en logs, en el
+historial del navegador y en los proxies del camino.
+"""
+
+import base64
+import binascii
+from datetime import date, timezone
+
+from flask import current_app, jsonify, request
+from flask_login import current_user
+from sqlalchemy.exc import IntegrityError
+
+from db_config import db
+from extensions import limiter
+from models.asistencia import (
+    ATTENDANCE_GROUPS,
+    AttendanceDevice,
+    AttendancePerson,
+    utc_now,
+)
+from services import attendance_service
+from services.attendance_service import AttendanceError
+from utils.plant_time import plant_day
+from utils.schema_capabilities import get_schema_capabilities
+
+
+#: Un agente que entrega cada pocos segundos, con margen para reintentos y
+#: para más de una puerta. Lo suficientemente alto como para no estorbar y lo
+#: suficientemente bajo como para que un token filtrado no inunde la tabla.
+INGEST_RATE_LIMIT = '120 per minute'
+
+SCHEMA_MESSAGE = (
+    'El control de asistencia requiere Database 20260922_0055 o posterior.'
+)
+
+
+def _iso(value):
+    if value is None:
+        return None
+    moment = value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+    return moment.isoformat()
+
+
+def _person_json(person, last_event_at=None):
+    """Una persona del padrón.
+
+    ``last_event_at`` sólo viaja en el listado completo: es lo que permite
+    distinguir a quien ya no trabaja —lleva semanas sin marcar— de quien
+    simplemente no vino hoy. Se pasa desde fuera para no consultar una vez por
+    persona.
+    """
+    return {
+        'id': person.id,
+        'hikvision_person_id': person.hikvision_person_id,
+        'name': person.name,
+        'document': person.document or '',
+        'group': person.attendance_group,
+        'position': person.position,
+        'active': bool(person.active),
+        'last_event_at': _iso(last_event_at),
+    }
+
+
+def _event_json(event):
+    return {
+        'id': str(event.id),
+        'person_id': event.person_id,
+        'device_id': event.device_id,
+        'hikvision_event_id': event.hikvision_event_id,
+        'occurred_at': _iso(event.occurred_at),
+        'event_type': event.event_type,
+        'received_at': _iso(event.received_at),
+        'source': event.source,
+    }
+
+
+def _device_json(device, now=None):
+    """Estado publicado de un terminal.
+
+    ``ONLINE`` no es un campo guardado: es la respuesta a «¿habló el agente
+    hace poco?». Un equipo que no reporta en el doble del intervalo de entrega
+    está, para la pantalla, sin conexión.
+    """
+    reference = now or utc_now()
+    silence = (
+        (reference - device.last_seen_at).total_seconds()
+        if device.last_seen_at else None
+    )
+    return {
+        'id': device.id,
+        'name': device.name,
+        'model': device.model,
+        'location': device.location or '',
+        'serial_number': device.serial_number,
+        'status': 'ONLINE' if silence is not None and silence <= 180 else 'OFFLINE',
+        'active': bool(device.active),
+        'paired': bool(device.ingest_token_hash),
+        'last_seen_at': _iso(device.last_seen_at),
+        'last_event_at': _iso(device.last_event_at),
+    }
+
+
+def _requested_day():
+    raw = (request.args.get('date') or '').strip()
+    if not raw:
+        return plant_day()
+    try:
+        return date.fromisoformat(raw)
+    except ValueError:
+        raise AttendanceError(
+            'DATE_INVALID', 'La fecha debe tener el formato AAAA-MM-DD.', 400
+        ) from None
+
+
+def _basic_candidates(authorization):
+    """Token dentro de una credencial Basic, venga como usuario o como clave.
+
+    La pantalla «HTTP Listening» del terminal no deja añadir cabeceras, pero
+    parte del firmware sí admite usuario y contraseña para el host de destino.
+    Quien lo configure no tiene por qué saber en cuál de los dos campos va el
+    token, así que se prueban los dos.
+    """
+    try:
+        raw = base64.b64decode(authorization[6:].strip(), validate=True)
+    except (binascii.Error, ValueError):
+        return ()
+    try:
+        decoded = raw.decode('utf-8')
+    except UnicodeDecodeError:
+        return ()
+    user, separator, password = decoded.partition(':')
+    if not separator:
+        return (decoded.strip(),) if decoded.strip() else ()
+    return tuple(value for value in (password.strip(), user.strip()) if value)
+
+
+def _token_candidates():
+    """Tokens que trae la petición, en orden de preferencia.
+
+    Son varios porque cada emisor tiene sus límites: el agente manda una
+    cabecera propia, una integración manda ``Bearer`` y el terminal —que no
+    puede mandar cabeceras— sólo puede ofrecer Basic o la URL.
+    """
+    header = request.headers.get('X-TSM-Attendance-Token', '').strip()
+    if header:
+        return (header,)
+    authorization = request.headers.get('Authorization', '').strip()
+    if authorization.lower().startswith('bearer '):
+        token = authorization[7:].strip()
+        return (token,) if token else ()
+    if authorization.lower().startswith('basic '):
+        return _basic_candidates(authorization)
+    return ()
+
+
+def _bearer_token():
+    candidates = _token_candidates()
+    return candidates[0] if candidates else ''
+
+
+def register_attendance_routes(bp, api_error, permission_required):
+    def schema_guard():
+        if get_schema_capabilities().supports_attendance:
+            return None
+        return api_error('SCHEMA_REQUIRED', SCHEMA_MESSAGE, 409)
+
+    def failure(error):
+        return api_error(error.code, error.message, error.status)
+
+    def authenticated_device(path_token=None):
+        """Terminal dueño del token, o el error que corresponde.
+
+        ``path_token`` sólo llega por la ruta de enganche, que existe para el
+        firmware que no puede mandar cabeceras de ninguna forma.
+        """
+        candidates = (path_token,) if path_token else _token_candidates()
+        candidates = tuple(token for token in candidates if token)
+        if not candidates:
+            raise AttendanceError(
+                'DEVICE_TOKEN_REQUIRED',
+                'Falta el token del terminal.',
+                401,
+            )
+        for token in candidates:
+            device = attendance_service.device_from_token(token)
+            if device is not None:
+                return device
+        raise AttendanceError(
+            'DEVICE_TOKEN_INVALID',
+            'El token no corresponde a ningún terminal activo.',
+            401,
+        )
+
+    # ---------------------------------------------------------------- lectura
+
+    @bp.get('/attendance/today')
+    @permission_required('attendance.view')
+    def attendance_today():
+        blocked = schema_guard()
+        if blocked:
+            return blocked
+        try:
+            day = _requested_day()
+        except AttendanceError as error:
+            return failure(error)
+
+        include_inactive = request.args.get('include_inactive') == 'true'
+        people, events, devices = attendance_service.day_snapshot(
+            day, include_inactive=include_inactive
+        )
+        now = utc_now()
+        return jsonify({'data': {
+            'date': day.isoformat(),
+            'server_time': _iso(now),
+            'people': [_person_json(person) for person in people],
+            'events': [_event_json(event) for event in events],
+            'devices': [_device_json(device, now) for device in devices],
+        }})
+
+    @bp.get('/attendance/people/<int:person_id>/history')
+    @permission_required('attendance.view')
+    def attendance_person_history(person_id):
+        blocked = schema_guard()
+        if blocked:
+            return blocked
+        person = db.session.get(AttendancePerson, person_id)
+        if person is None:
+            return api_error(
+                'PERSON_NOT_FOUND', 'La persona no está en el padrón.', 404
+            )
+        try:
+            days = max(1, min(30, int(request.args.get('days', 5))))
+        except (TypeError, ValueError):
+            days = 5
+        history = attendance_service.person_history(person, plant_day(), days)
+        return jsonify({'data': [{
+            'date': row['date'],
+            'first_in': _iso(row['first_in']),
+            'last_out': _iso(row['last_out']),
+            'event_count': row['event_count'],
+        } for row in history]})
+
+    # ---------------------------------------------------------------- padrón
+
+    @bp.get('/attendance/people')
+    @permission_required('attendance.view')
+    def attendance_people():
+        blocked = schema_guard()
+        if blocked:
+            return blocked
+        people = attendance_service.list_people(include_inactive=True)
+        last_seen = attendance_service.last_event_by_person()
+        return jsonify({'data': [
+            _person_json(person, last_seen.get(person.id)) for person in people
+        ]})
+
+    @bp.post('/attendance/people')
+    @permission_required('attendance.manage')
+    def attendance_create_person():
+        blocked = schema_guard()
+        if blocked:
+            return blocked
+        try:
+            values = attendance_service.validate_person_payload(
+                request.get_json(silent=True)
+            )
+        except AttendanceError as error:
+            return failure(error)
+        if AttendancePerson.query.filter_by(
+            hikvision_person_id=values['hikvision_person_id']
+        ).first():
+            return api_error(
+                'PERSON_ALREADY_REGISTERED',
+                f'El empleado {values["hikvision_person_id"]} ya está en el padrón.',
+                409,
+            )
+        person = AttendancePerson(**values)
+        db.session.add(person)
+        try:
+            db.session.commit()
+        except IntegrityError:
+            db.session.rollback()
+            return api_error(
+                'PERSON_CONFLICT',
+                'Otra operación registró a esa persona. Recarga la pantalla.',
+                409,
+            )
+        return jsonify({'data': _person_json(person)}), 201
+
+    @bp.patch('/attendance/people/<int:person_id>')
+    @permission_required('attendance.manage')
+    def attendance_update_person(person_id):
+        blocked = schema_guard()
+        if blocked:
+            return blocked
+        person = db.session.get(AttendancePerson, person_id)
+        if person is None:
+            return api_error(
+                'PERSON_NOT_FOUND', 'La persona no está en el padrón.', 404
+            )
+        try:
+            values = attendance_service.validate_person_payload(
+                request.get_json(silent=True), existing=person
+            )
+        except AttendanceError as error:
+            return failure(error)
+        clash = AttendancePerson.query.filter(
+            AttendancePerson.hikvision_person_id == values['hikvision_person_id'],
+            AttendancePerson.id != person.id,
+        ).first()
+        if clash is not None:
+            return api_error(
+                'PERSON_ALREADY_REGISTERED',
+                f'El empleado {values["hikvision_person_id"]} ya está en el padrón.',
+                409,
+            )
+        for key, value in values.items():
+            setattr(person, key, value)
+        db.session.commit()
+        return jsonify({'data': _person_json(person)})
+
+    @bp.post('/attendance/people/sync')
+    def attendance_sync_people():
+        """Concilia el padrón con la lista de usuarios del terminal.
+
+        La usa el agente cuando trae los usuarios del equipo, y también un
+        administrador desde la pantalla. Nunca borra a nadie: una persona que
+        ya no está en el terminal se marca inactiva desde el padrón, porque
+        borrarla arrastraría su historial de marcaciones.
+        """
+        blocked = schema_guard()
+        if blocked:
+            return blocked
+
+        device = None
+        if _bearer_token():
+            try:
+                device = authenticated_device()
+            except AttendanceError as error:
+                return failure(error)
+        elif not (
+            current_user.is_authenticated
+            and current_user.has_permission('attendance.manage')
+        ):
+            return api_error(
+                'PERMISSION_DENIED',
+                'No tienes permiso para administrar el padrón de asistencia.',
+                403,
+            )
+
+        body = request.get_json(silent=True)
+        rows = body.get('people') if isinstance(body, dict) else None
+        if not isinstance(rows, list):
+            return api_error(
+                'PAYLOAD_INVALID', 'Envía «people» como lista.', 400
+            )
+
+        # Clasificación por descarte: producción ya sabe quién es de GRATING y
+        # quién de TELECOM, así que el área se deduce de ahí y quien no esté en
+        # ese directorio es de oficina. Es opcional y sólo actúa sobre las
+        # personas que llegan sin grupo declarado.
+        infer = bool(body.get('infer_group'))
+        office_group = str(body.get('office_group') or 'OFFICE_SAC').upper()
+        if infer and office_group not in ATTENDANCE_GROUPS:
+            return api_error(
+                'GROUP_INVALID',
+                f'«office_group» debe ser uno de: {", ".join(ATTENDANCE_GROUPS)}.',
+                422,
+            )
+        index = attendance_service.production_group_index() if infer else {}
+
+        created = updated = 0
+        inferred = {'produccion': 0, 'descarte': 0}
+        try:
+            for row in rows:
+                if infer and isinstance(row, dict) and not row.get('attendance_group'):
+                    group, source = attendance_service.infer_group(
+                        row.get('name'), index, office_group,
+                    )
+                    row = {**row, 'attendance_group': group}
+                    inferred[source] += 1
+                values = attendance_service.validate_person_payload(row)
+                _, was_created = attendance_service.upsert_person(values)
+                created += int(was_created)
+                updated += int(not was_created)
+            if device is not None:
+                attendance_service.touch_device(device)
+            db.session.commit()
+        except AttendanceError as error:
+            db.session.rollback()
+            return failure(error)
+        except IntegrityError:
+            db.session.rollback()
+            return api_error(
+                'PERSON_CONFLICT',
+                'El padrón cambió durante la sincronización. Reintenta.',
+                409,
+            )
+        return jsonify({'data': {
+            'created': created,
+            'updated': updated,
+            'total': created + updated,
+            'inferred_from_production': inferred['produccion'],
+            'inferred_as_office': inferred['descarte'],
+        }})
+
+    # ------------------------------------------------------------- terminales
+
+    @bp.get('/attendance/devices')
+    @permission_required('attendance.view')
+    def attendance_devices():
+        blocked = schema_guard()
+        if blocked:
+            return blocked
+        now = utc_now()
+        devices = AttendanceDevice.query.order_by(AttendanceDevice.name.asc()).all()
+        return jsonify({
+            'data': [_device_json(device, now) for device in devices]
+        })
+
+    @bp.post('/attendance/devices')
+    @permission_required('attendance.manage')
+    def attendance_create_device():
+        """Da de alta un terminal y devuelve su token **una sola vez**."""
+        blocked = schema_guard()
+        if blocked:
+            return blocked
+        body = request.get_json(silent=True) or {}
+        name = str(body.get('name') or '').strip()
+        if not name:
+            return api_error(
+                'DEVICE_NAME_REQUIRED', 'Indica el nombre del terminal.', 422
+            )
+        device = AttendanceDevice(
+            name=name,
+            model=str(body.get('model') or 'DS-K1T342').strip(),
+            location=str(body.get('location') or '').strip(),
+            serial_number=str(body.get('serial_number') or '').strip() or None,
+            ip_address=str(body.get('ip_address') or '').strip() or None,
+            active=True,
+        )
+        token = attendance_service.issue_ingest_token(device)
+        db.session.add(device)
+        try:
+            db.session.commit()
+        except IntegrityError:
+            db.session.rollback()
+            return api_error(
+                'DEVICE_SERIAL_TAKEN',
+                'Ya existe un terminal con ese número de serie.',
+                409,
+            )
+        return jsonify({
+            'data': _device_json(device),
+            # Se muestra una vez: sólo se guarda su hash.
+            'ingest_token': token,
+        }), 201
+
+    @bp.post('/attendance/devices/<int:device_id>/token')
+    @permission_required('attendance.manage')
+    def attendance_rotate_device_token(device_id):
+        blocked = schema_guard()
+        if blocked:
+            return blocked
+        device = db.session.get(AttendanceDevice, device_id)
+        if device is None:
+            return api_error('DEVICE_NOT_FOUND', 'El terminal no existe.', 404)
+        token = attendance_service.issue_ingest_token(device)
+        db.session.commit()
+        return jsonify({'data': _device_json(device), 'ingest_token': token})
+
+    # ---------------------------------------------------------------- agente
+
+    @bp.get('/attendance/agent/session')
+    def attendance_agent_session():
+        """Comprobación de conexión del agente: qué terminal es y desde cuándo.
+
+        Existe para que instalar el agente tenga una respuesta inmediata —«el
+        token sirve, soy la puerta principal»— en vez de tener que esperar a la
+        primera marcación real para descubrir que algo estaba mal.
+        """
+        blocked = schema_guard()
+        if blocked:
+            return blocked
+        try:
+            device = authenticated_device()
+        except AttendanceError as error:
+            return failure(error)
+        attendance_service.touch_device(device)
+        db.session.commit()
+        return jsonify({'data': {
+            'device': _device_json(device),
+            'server_time': _iso(utc_now()),
+            'groups': list(ATTENDANCE_GROUPS),
+        }})
+
+    def _ingest(path_token=None):
+        """Entrega de marcaciones del terminal. Idempotente y sin sesión.
+
+        Una entrega vacía es un latido válido: confirma que el agente sigue
+        vivo aunque nadie haya marcado.
+        """
+        blocked = schema_guard()
+        if blocked:
+            return blocked
+        try:
+            device = authenticated_device(path_token)
+            result = attendance_service.ingest(device, request.get_json(silent=True))
+            db.session.commit()
+        except AttendanceError as error:
+            db.session.rollback()
+            return failure(error)
+        except IntegrityError:
+            db.session.rollback()
+            # La llave natural del terminal ya tenía ese evento: otra entrega
+            # simultánea ganó la carrera. No es un fallo del agente.
+            return jsonify({'data': {
+                'accepted': 0, 'duplicated': 0, 'rejected': [],
+                'conflict': True,
+            }}), 200
+        except Exception:
+            db.session.rollback()
+            current_app.logger.exception(
+                'attendance_ingest_failed', extra={'device_id': device.id},
+            )
+            return api_error(
+                'INGEST_FAILED', 'No se pudieron registrar las marcaciones.', 500
+            )
+
+        if result['rejected']:
+            current_app.logger.warning(
+                'attendance_ingest_rejected device_id=%s count=%s',
+                device.id,
+                len(result['rejected']),
+            )
+        return jsonify({'data': {
+            'accepted': len(result['accepted']),
+            'duplicated': result['duplicated'],
+            'rejected': result['rejected'],
+            # Gente dada de baja que volvió a marcar: hay que revisarla.
+            'inactive_marked': result.get('reactivated', []),
+            'events': [_event_json(event) for event in result['accepted']],
+        }}), 201 if result['accepted'] else 200
+
+    @bp.post('/attendance/events')
+    @limiter.limit(INGEST_RATE_LIMIT)
+    def attendance_ingest_events():
+        return _ingest()
+
+    @bp.post('/attendance/events/hook/<token>')
+    @limiter.limit(INGEST_RATE_LIMIT)
+    def attendance_ingest_hook(token):
+        """Entrega con el token en la URL, para el terminal que empuja solo.
+
+        La pantalla «HTTP Listening» del DS-K1T342 sólo pide dirección, puerto
+        y ruta: no hay dónde escribir una cabecera. Sin esta ruta, el equipo no
+        podría entregar por sí mismo y haría falta un PC encendido siempre.
+
+        **Esta URL es el secreto.** Exige HTTPS —en claro viaja en los logs de
+        cualquier proxy del camino— y se invalida reemitiendo el token del
+        terminal. Se prefiere la cabecera siempre que el firmware la permita;
+        esto es el último recurso, no el camino normal.
+        """
+        return _ingest(path_token=token)

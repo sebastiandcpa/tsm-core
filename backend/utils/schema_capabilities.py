@@ -30,6 +30,7 @@ OT_FECHAS_DE_CIERRE_REVISION = '20260912_0041'
 OT_PLAN_PROCESO_REVISION = '20260912_0042'
 OT_NOTA_OPERATIVA_REVISION = '20260913_0044'
 OT_DOCUMENTO_ORIGEN_REVISION = '20260913_0045'
+ATTENDANCE_REVISION = '20260922_0055'
 
 
 @dataclass(frozen=True)
@@ -73,6 +74,9 @@ class SchemaCapabilities:
     #: 20260913_0045: documento de origen por PDF: campos documentales de
     #: ot_origen, ot_sub_ot, ot_documento_analisis y la categoría «origen».
     supports_ot_documento_origen: bool = False
+    #: 20260922_0055: attendance_people, attendance_devices y
+    #: attendance_events, el padrón y las marcaciones del terminal Hikvision.
+    supports_attendance: bool = False
 
 
 _capabilities_lock = Lock()
@@ -168,6 +172,7 @@ def _read_capabilities(engine):
         supports_ot_documento_origen=_at_least(
             revision, OT_DOCUMENTO_ORIGEN_REVISION,
         ),
+        supports_attendance=_at_least(revision, ATTENDANCE_REVISION),
     )
 
 

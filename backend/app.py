@@ -308,6 +308,7 @@ from models.catalogo_ot import CatalogoOT
 from models.produccion import PackingList, ComponenteOT, BitacoraOT, FotoSeguimiento
 from models.documento_seguimiento import DocumentoSeguimiento
 from models.requerimiento import Requerimiento, RequerimientoDetalle
+from models.asistencia import AttendanceDevice, AttendanceEvent, AttendancePerson
 
 @login_manager.user_loader
 def load_user(user_id):

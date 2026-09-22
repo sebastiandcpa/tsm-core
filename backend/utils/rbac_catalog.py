@@ -73,6 +73,10 @@ PERMISSION_SEED = (
     # del personal). No se cuelga de `users.manage` para poder concederlo a
     # RR. HH. sin entregar la administración de usuarios.
     ('attendance.view', 'Consultar control de asistencia'),
+    # Padrón y terminales: quien empareja a una persona con su employeeNo del
+    # equipo y emite el token del agente. Es configuración del módulo, no
+    # lectura del tablero, y por eso va aparte de `attendance.view`.
+    ('attendance.manage', 'Administrar padrón y terminales de asistencia'),
     ('users.manage', 'Gestionar usuarios'),
     ('roles.manage', 'Gestionar roles'),
     ('permissions.manage', 'Gestionar permisos'),
@@ -152,7 +156,7 @@ ROLE_SEED = (
         'reports.view', 'reports.generate', 'reports.export',
         'requirements.view', 'requirements.create', 'requirements.edit',
         'requirements.status', 'requirements.export', 'requirements.delete',
-        'attendance.view',
+        'attendance.view', 'attendance.manage',
         'users.manage', 'roles.manage', 'permissions.manage',
         'settings.manage', 'audit.view',
     )),
@@ -276,7 +280,7 @@ MODULE_PERMISSIONS = {
     'production_personnel': (
         'users.manage', 'production.personnel.rate.manage',
     ),
-    'attendance': ('attendance.view',),
+    'attendance': ('attendance.view', 'attendance.manage'),
     'warehouse': (
         'warehouse.view', 'warehouse.movements.create',
         'warehouse.kardex.view', 'warehouse.adjust',
