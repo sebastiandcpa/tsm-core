@@ -1,21 +1,18 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Icon } from '../../../shared/ui/Icon'
 import { useDialogChrome } from '../../../shared/ui/Modal'
 import { initialsOf } from '../../../shared/ui/identity'
-import { buildHistory } from '../mockData'
-import { dayKey, formatTime, presenceMinutes } from '../presence'
+import { getPersonHistory } from '../api'
+import { dayKey, formatTime } from '../presence'
+import { formatHours, workdayHours } from '../workday'
 import {
   GROUP_LABELS, STATUS_LABELS,
-  type AttendanceDevice, type AttendanceEvent, type PresenceRow,
+  type AttendanceDayRecord, type AttendanceDevice, type AttendanceEvent, type PresenceRow,
 } from '../types'
 
 const STATUS_CLASS = { IN_PLANT: 'is-in', LEFT: 'is-out', NO_RECORD: 'is-none' } as const
 
-function formatDuration(minutes: number): string {
-  const hours = Math.floor(minutes / 60)
-  const rest = minutes % 60
-  return hours > 0 ? `${hours} h ${String(rest).padStart(2, '0')} min` : `${rest} min`
-}
+const HISTORY_DAYS = 5
 
 function formatDay(key: string): { weekday: string; date: string } {
   const [year, month, day] = key.split('-').map(Number)
@@ -28,14 +25,15 @@ function formatDay(key: string): { weekday: string; date: string } {
 
 /**
  * Detalle de una persona sin salir de la vista: todas las marcaciones de hoy
- * (incluidas las intermedias) y las últimas jornadas.
+ * —incluidas las intermedias que la tabla resume— y las últimas jornadas, que
+ * el servidor calcula sobre el histórico real.
  */
 export function PersonDrawer({
-  row, events, device, now, onClose, returnFocus,
+  row, events, devices, now, onClose, returnFocus,
 }: {
   row: PresenceRow
   events: AttendanceEvent[]
-  device: AttendanceDevice
+  devices: Map<number, AttendanceDevice>
   now: Date
   onClose: () => void
   returnFocus?: HTMLElement | null
@@ -49,91 +47,141 @@ export function PersonDrawer({
     return events
       .filter((event) => event.personId === person.id && dayKey(event.occurredAt) === key)
       .sort((a, b) => a.occurredAt.localeCompare(b.occurredAt))
-  }, [events, person.id, now])
+    // `now` cambia cada segundo; sólo interesa el cambio de jornada.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [events, person.id, dayKey(now)])
 
-  // Las jornadas anteriores no cambian mientras el cajón está abierto: se
-  // calculan una vez por persona, no en cada segundo del reloj.
-  const [openedAt] = useState(now)
-  const history = useMemo(() => buildHistory(person, openedAt), [person, openedAt])
-  const minutes = presenceMinutes(today, now)
+  const [history, setHistory] = useState<AttendanceDayRecord[] | null>(null)
+  const [historyError, setHistoryError] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    const controller = new AbortController()
+    setHistory(null)
+    setHistoryError(false)
+    getPersonHistory(person.id, HISTORY_DAYS, controller.signal)
+      .then((rows) => { if (active) setHistory(rows) })
+      .catch((reason) => {
+        if (!active || (reason instanceof DOMException && reason.name === 'AbortError')) return
+        setHistoryError(true)
+      })
+    return () => { active = false; controller.abort() }
+  }, [person.id])
+
+  // Jornal y H.S. con el horario del grupo de la persona (ver `workday.ts`).
+  const worked = workdayHours(today, person.group, now, now)
 
   return (
     <div
-      className="att-drawer"
+      className="attendance-drawer"
       role="presentation"
       onClick={(event) => { if (event.target === event.currentTarget) onClose() }}
     >
       <aside
         ref={dialog}
         tabIndex={-1}
-        className="att-drawer__panel"
+        className="attendance-drawer__panel"
         role="dialog"
         aria-modal="true"
-        aria-labelledby="att-drawer-title"
+        aria-labelledby="attendance-drawer-title"
       >
-        <header className="att-drawer__head">
-          <span className={`att-avatar att-avatar--lg ${STATUS_CLASS[row.status]}`} aria-hidden="true">
+        <header className="attendance-drawer__head">
+          <span className={`attendance-avatar ${STATUS_CLASS[row.status]}`} aria-hidden="true">
             {initialsOf(person.name)}
           </span>
-          <div className="att-drawer__who">
-            <h2 id="att-drawer-title">{person.name}</h2>
+          <div className="attendance-drawer__who">
+            <h2 id="attendance-drawer-title">{person.name}</h2>
             <p>{GROUP_LABELS[person.group]}{person.position ? ` · ${person.position}` : ''}</p>
-            <p className="att-drawer__doc">DNI {person.document}</p>
+            <p className="attendance-drawer__meta">
+              Empleado {person.hikvisionPersonId}
+              {person.document ? ` · DNI ${person.document}` : ''}
+            </p>
           </div>
-          <button type="button" className="att-drawer__close" onClick={onClose} aria-label="Cerrar detalle">
-            <Icon name="close" />
-          </button>
+          <button
+            type="button"
+            className="attendance-drawer__close"
+            onClick={onClose}
+            aria-label="Cerrar detalle"
+          ><Icon name="close" /></button>
         </header>
 
-        <div className="att-drawer__body">
-          <div className={`att-drawer__state ${STATUS_CLASS[row.status]}`}>
-            <span className="att-lane__dot" aria-hidden="true" />
+        <div className="attendance-drawer__body">
+          <div className={`attendance-drawer__state ${STATUS_CLASS[row.status]}`}>
+            <span className="attendance-state__dot" aria-hidden="true" />
             <strong>{STATUS_LABELS[row.status]}</strong>
             {row.lastEventAt && <span>desde {formatTime(row.lastEventAt)}</span>}
           </div>
 
-          <dl className="att-drawer__pair">
+          <dl className="attendance-drawer__pair">
             <div><dt>Ingreso</dt><dd>{row.firstIn ? formatTime(row.firstIn) : '—'}</dd></div>
-            <div><dt>Salida</dt><dd className={row.lastOut ? '' : 'is-empty'}>{row.lastOut ? formatTime(row.lastOut) : '—'}</dd></div>
-            <div><dt>Permanencia</dt><dd className="is-soft">{today.length ? formatDuration(minutes) : '—'}</dd></div>
+            <div><dt>Salida</dt><dd>{row.lastOut ? formatTime(row.lastOut) : '—'}</dd></div>
+            <div><dt>Jornal</dt><dd>{formatHours(worked.jornalMinutes)}</dd></div>
+            <div>
+              <dt>Horas suplementarias</dt>
+              <dd className={worked.overtimeMinutes > 0 ? 'attendance-overtime' : undefined}>
+                {formatHours(worked.overtimeMinutes)}
+              </dd>
+            </div>
           </dl>
 
-          <section className="att-drawer__section" aria-labelledby="att-drawer-today">
-            <h3 id="att-drawer-today">Hoy</h3>
+          {/* El horario aplicado va junto a las cifras: una hora suplementaria
+              que nadie puede explicar no sirve para decidir nada. */}
+          <p className="attendance-drawer__rule">
+            {worked.schedule.label}
+            {!worked.scheduled && ' · hoy sin jornal programado: todo cuenta como suplementario'}
+            {worked.lateMinutes > 0 && ` · ingresó ${formatHours(worked.lateMinutes)} tarde`}
+          </p>
+
+          <section className="attendance-drawer__section" aria-labelledby="attendance-drawer-today">
+            <h3 id="attendance-drawer-today">Marcaciones de hoy</h3>
             {today.length === 0
-              ? <p className="att-lane__empty">Sin marcaciones registradas hoy.</p>
+              ? <p className="panel-note">Sin marcaciones registradas hoy.</p>
               : (
-                <ol className="att-timeline">
+                <ol className="attendance-timeline">
                   {today.map((event) => (
                     <li key={event.id} className={event.eventType === 'IN' ? 'is-in' : 'is-out'}>
                       <time dateTime={event.occurredAt}>{formatTime(event.occurredAt)}</time>
-                      <span className="att-timeline__node" aria-hidden="true" />
+                      <span className="attendance-timeline__node" aria-hidden="true" />
                       <strong>{event.eventType === 'IN' ? 'Ingreso' : 'Salida'}</strong>
-                      <small>{device.name}</small>
+                      <small>{devices.get(event.deviceId)?.name || 'Terminal'}</small>
                     </li>
                   ))}
                 </ol>
               )}
           </section>
 
-          <section className="att-drawer__section" aria-labelledby="att-drawer-history">
-            <h3 id="att-drawer-history">Últimos días</h3>
-            <ul className="att-history">
-              {history.map((record) => {
-                const day = formatDay(record.date)
-                return (
-                  <li key={record.date}>
-                    <span className="att-history__day"><small>{day.weekday}</small>{day.date}</span>
-                    {record.firstIn
-                      ? <>
-                          <span className="att-history__time"><small>Ingreso</small>{record.firstIn}</span>
-                          <span className="att-history__time"><small>Salida</small>{record.lastOut ?? '—'}</span>
-                        </>
-                      : <span className="att-history__none">Sin registro</span>}
-                  </li>
-                )
-              })}
-            </ul>
+          <section className="attendance-drawer__section" aria-labelledby="attendance-drawer-history">
+            <h3 id="attendance-drawer-history">Últimas jornadas</h3>
+            {historyError && <p className="panel-note">No se pudo consultar el historial.</p>}
+            {!historyError && history === null && <p className="panel-note">Consultando historial…</p>}
+            {!historyError && history !== null && history.length === 0 && (
+              <p className="panel-note">Todavía no hay jornadas anteriores registradas.</p>
+            )}
+            {!historyError && history !== null && history.length > 0 && (
+              <ul className="attendance-history">
+                {history.map((record) => {
+                  const day = formatDay(record.date)
+                  return (
+                    <li key={record.date}>
+                      <span className="attendance-history__day">
+                        <small>{day.weekday}</small>{day.date}
+                      </span>
+                      {record.firstIn
+                        ? <>
+                            <span className="attendance-history__time">
+                              <small>Ingreso</small>{formatTime(record.firstIn)}
+                            </span>
+                            <span className="attendance-history__time">
+                              <small>Salida</small>
+                              {record.lastOut ? formatTime(record.lastOut) : '—'}
+                            </span>
+                          </>
+                        : <span className="attendance-history__none">Sin registro</span>}
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
           </section>
         </div>
       </aside>

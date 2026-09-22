@@ -1,103 +1,101 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { AttendanceDevice, AttendanceEvent, AttendancePerson } from './types'
-import { DEMO_DEVICE_ID, DEMO_START, atDay, buildSeed, pickNextMark } from './mockData'
+import { getAttendanceToday, type AttendanceSnapshot } from './api'
 
-/** Intervalo de actualización previsto contra la API real. */
+/** Cada cuánto se vuelve a pedir la jornada. */
 export const REFRESH_INTERVAL_MS = 30_000
 
-const FIRST_LIVE_DELAY_MS = 2_500
-const LIVE_INTERVAL_MS = 9_000
+const EMPTY: AttendanceSnapshot = {
+  date: '',
+  serverTime: '',
+  people: [],
+  events: [],
+  devices: [],
+}
 
 export interface AttendanceToday {
-  people: AttendancePerson[]
-  events: AttendanceEvent[]
-  /** Eventos llegados después de la carga inicial (disparan avisos). */
-  seedCount: number
-  device: AttendanceDevice
+  snapshot: AttendanceSnapshot
+  /** Reloj de pared: avanza solo, sin depender de la red. */
   now: Date
-  lastSyncAt: Date
-  running: boolean
-  setRunning: (running: boolean) => void
-  simulateNext: () => void
+  /** Momento de la última respuesta aceptada del servidor. */
+  lastSyncAt: Date | null
+  loading: boolean
+  /** Fallo de la carga inicial: la pantalla no tiene nada que mostrar. */
+  error: Error | null
+  /**
+   * Fallo de una actualización posterior. Se separa del anterior a propósito:
+   * perder un sondeo no debe borrar el tablero que ya está en pantalla, sólo
+   * avisar de que lo que se ve puede haber envejecido.
+   */
+  staleError: Error | null
+  refreshing: boolean
+  refresh: () => void
 }
 
 /**
- * Fuente de datos del día.
+ * Jornada en curso, leída de `/api/v1/attendance/today`.
  *
- * PROTOTIPO: simula el agente local (Hikvision → agente → API) sobre una hora
- * de demostración que avanza en tiempo real. La versión conectada consultará
- * `GET /api/v1/attendance/today` cada REFRESH_INTERVAL_MS y devolverá la misma
- * forma, de modo que la página no cambia.
+ * Sondea en vez de mantener una conexión abierta: las marcaciones llegan al
+ * servidor por el agente del terminal, que ya entrega en lotes de segundos, y
+ * media docena de pantallas abiertas no justifican un canal permanente.
  */
 export function useAttendanceToday(): AttendanceToday {
-  const [origin] = useState(() => {
-    const base = atDay(new Date(), DEMO_START)
-    return { base: base.getTime(), mountedAt: Date.now(), seed: buildSeed(base) }
-  })
-  const demoNow = useCallback(
-    () => new Date(origin.base + (Date.now() - origin.mountedAt)),
-    [origin],
-  )
+  const [snapshot, setSnapshot] = useState<AttendanceSnapshot>(EMPTY)
+  const [now, setNow] = useState(() => new Date())
+  const [lastSyncAt, setLastSyncAt] = useState<Date | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<Error | null>(null)
+  const [staleError, setStaleError] = useState<Error | null>(null)
+  const [refreshing, setRefreshing] = useState(false)
+  const [reloadKey, setReloadKey] = useState(0)
 
-  const [now, setNow] = useState(() => new Date(origin.base))
-  const [events, setEvents] = useState<AttendanceEvent[]>(origin.seed.events)
-  const [lastSyncAt, setLastSyncAt] = useState(() => new Date(origin.base))
-  const [running, setRunning] = useState(true)
-
-  const eventsRef = useRef(events)
-  const scriptIndex = useRef(0)
-  const nextHikvisionId = useRef(origin.seed.nextHikvisionId)
+  const loaded = useRef(false)
 
   useEffect(() => {
-    const timer = window.setInterval(() => setNow(demoNow()), 1000)
+    const timer = window.setInterval(() => setNow(new Date()), 1000)
     return () => window.clearInterval(timer)
-  }, [demoNow])
-
-  const simulateNext = useCallback(() => {
-    const at = demoNow()
-    const next = pickNextMark(origin.seed.people, eventsRef.current, at, scriptIndex.current)
-    setLastSyncAt(at)
-    if (!next) return
-    scriptIndex.current = next.scriptIndex
-    const hikvisionEventId = nextHikvisionId.current
-    nextHikvisionId.current += 1
-    const event: AttendanceEvent = {
-      id: `live-${hikvisionEventId}`,
-      personId: next.person.id,
-      deviceId: DEMO_DEVICE_ID,
-      hikvisionEventId,
-      occurredAt: at.toISOString(),
-      eventType: next.type,
-      receivedAt: at.toISOString(),
-    }
-    // Deduplicación equivalente a UNIQUE(device_id, hikvision_event_id).
-    if (eventsRef.current.some((item) => item.deviceId === event.deviceId && item.hikvisionEventId === event.hikvisionEventId)) return
-    eventsRef.current = [...eventsRef.current, event]
-    setEvents(eventsRef.current)
-  }, [demoNow, origin])
+  }, [])
 
   useEffect(() => {
-    if (!running) return
-    let interval = 0
-    const first = window.setTimeout(() => {
-      simulateNext()
-      interval = window.setInterval(simulateNext, LIVE_INTERVAL_MS)
-    }, FIRST_LIVE_DELAY_MS)
-    return () => {
-      window.clearTimeout(first)
-      window.clearInterval(interval)
-    }
-  }, [running, simulateNext])
+    let active = true
+    const controller = new AbortController()
 
-  return {
-    people: origin.seed.people,
-    events,
-    seedCount: origin.seed.events.length,
-    device: { ...origin.seed.device, lastSeenAt: lastSyncAt.toISOString() },
-    now,
-    lastSyncAt,
-    running,
-    setRunning,
-    simulateNext,
-  }
+    async function load(initial: boolean) {
+      if (!active) return
+      if (initial) setLoading(true)
+      else setRefreshing(true)
+      try {
+        const data = await getAttendanceToday(controller.signal)
+        if (!active) return
+        setSnapshot(data)
+        setLastSyncAt(new Date())
+        setError(null)
+        setStaleError(null)
+        loaded.current = true
+      } catch (reason) {
+        if (!active || (reason instanceof DOMException && reason.name === 'AbortError')) return
+        const failure = reason instanceof Error
+          ? reason
+          : new Error('No se pudo consultar el control de asistencia.')
+        if (loaded.current) setStaleError(failure)
+        else setError(failure)
+      } finally {
+        if (active) {
+          setLoading(false)
+          setRefreshing(false)
+        }
+      }
+    }
+
+    load(!loaded.current)
+    const timer = window.setInterval(() => load(false), REFRESH_INTERVAL_MS)
+    return () => {
+      active = false
+      controller.abort()
+      window.clearInterval(timer)
+    }
+  }, [reloadKey])
+
+  const refresh = useCallback(() => setReloadKey((value) => value + 1), [])
+
+  return { snapshot, now, lastSyncAt, loading, error, staleError, refreshing, refresh }
 }

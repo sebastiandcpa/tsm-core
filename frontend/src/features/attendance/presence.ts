@@ -1,4 +1,5 @@
 import type { AttendanceEvent, AttendancePerson, PresenceRow, PresenceStatus } from './types'
+import { presenceSegments } from './workday'
 
 /** Clave local AAAA-MM-DD: la jornada se corta a medianoche de planta. */
 export function dayKey(value: Date | string): string {
@@ -69,19 +70,14 @@ export function sortLane(rows: PresenceRow[], status: PresenceStatus): PresenceR
   return copy.sort((a, b) => (b.lastEventAt || '').localeCompare(a.lastEventAt || ''))
 }
 
-/** Tiempo dentro de planta sumando pares IN→OUT; el tramo abierto corre hasta `now`. */
+/**
+ * Tiempo dentro de planta sumando pares IN→OUT; el tramo abierto corre hasta
+ * `now`. Es permanencia bruta: no descuenta refrigerio ni separa jornal de
+ * horas suplementarias. Para eso está `workdayHours`.
+ */
 export function presenceMinutes(events: AttendanceEvent[], now: Date): number {
-  let total = 0
-  let openedAt: number | null = null
-  for (const event of events.slice().sort((a, b) => a.occurredAt.localeCompare(b.occurredAt))) {
-    const at = new Date(event.occurredAt).getTime()
-    if (event.eventType === 'IN' && openedAt === null) openedAt = at
-    if (event.eventType === 'OUT' && openedAt !== null) {
-      total += at - openedAt
-      openedAt = null
-    }
-  }
-  if (openedAt !== null) total += Math.max(0, now.getTime() - openedAt)
+  const total = presenceSegments(events, now)
+    .reduce((sum, [from, to]) => sum + (to - from), 0)
   return Math.round(total / 60000)
 }
 

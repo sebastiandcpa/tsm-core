@@ -1,91 +1,78 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { Icon } from '../../shared/ui/Icon'
-import { FilterMenu } from '../../shared/ui/FilterMenu'
-import { tabStop, useTablistKeys } from '../../shared/ui/useTablistKeys'
-import { AttendanceToasts, type AttendanceToast } from './components/AttendanceToasts'
+import { FilterMenu, type FilterMenuOption } from '../../shared/ui/FilterMenu'
+import { ApiErrorNotice, ApiErrorState, EmptyState, SkeletonTable } from '../../shared/ui/PageState'
 import { MovementFeed } from './components/MovementFeed'
 import { PersonDrawer } from './components/PersonDrawer'
-import { PresenceLane } from './components/PresenceLane'
-import { dayKey, derivePresence, normalizeText, sortLane } from './presence'
+import { PresenceTable } from './components/PresenceTable'
+import { dayKey, derivePresence, normalizeText } from './presence'
+import { formatHours, workdayHours, type WorkdayHours } from './workday'
 import { GROUP_LABELS, GROUP_ORDER, type AttendanceGroup, type PresenceStatus } from './types'
 import { useAttendanceToday } from './useAttendanceToday'
 import './attendance.css'
 
-const STATUSES: PresenceStatus[] = ['IN_PLANT', 'LEFT', 'NO_RECORD']
-const STATUS_FILTERS: Array<{ value: '' | PresenceStatus; label: string }> = [
-  { value: '', label: 'Todos' },
+const STATUS_ORDER: PresenceStatus[] = ['IN_PLANT', 'LEFT', 'NO_RECORD']
+
+const STATUS_OPTIONS: FilterMenuOption[] = [
+  { value: 'all', label: 'Todos los estados' },
   { value: 'IN_PLANT', label: 'En planta' },
   { value: 'LEFT', label: 'Fuera de planta' },
   { value: 'NO_RECORD', label: 'Sin registro' },
 ]
 
-/** Pestañas previstas del módulo; en esta fase sólo existe Hoy. */
-const MODULE_TABS = ['Hoy', 'Historial', 'Movimientos', 'Reportes', 'Configuración']
+/** Cuántas marcaciones muestra la columna lateral antes de cortar. */
+const FEED_LIMIT = 60
 
-/** Una marcación se resalta durante este tiempo tras llegar. */
-const FRESH_WINDOW_MS = 25_000
-const MAX_TOASTS = 4
-
-function agoLabel(from: Date, now: Date): string {
+function syncedLabel(from: Date | null, now: Date): string {
+  if (!from) return 'Sin sincronizar'
   const seconds = Math.max(0, Math.round((now.getTime() - from.getTime()) / 1000))
-  if (seconds < 5) return 'Actualizado ahora'
+  if (seconds < 10) return 'Actualizado ahora'
   if (seconds < 60) return `Actualizado hace ${seconds} s`
   return `Actualizado hace ${Math.round(seconds / 60)} min`
 }
 
 /**
- * Control de asistencia · Hoy.
+ * Control de asistencia · jornada en curso.
  *
- * Consola de presencia: el ojo debe encontrar de inmediato quién está, quién
- * se fue y quién no marcó. Independiente del MES: no lee ni escribe OT,
- * procesos ni asignaciones.
+ * Lee `/api/v1/attendance/today`: personas del padrón y marcaciones que
+ * entregó el terminal de la puerta. Independiente del MES: no consulta ni
+ * escribe OT, procesos ni asignaciones.
+ *
+ * La pantalla no inventa nada. Si el padrón está vacío o el terminal todavía
+ * no entregó nada, eso es lo que muestra: un módulo sin conectar se ve como
+ * un módulo sin conectar, con el paso siguiente a la vista.
  */
 export function AttendancePage() {
-  const data = useAttendanceToday()
-  const { people, events, now, device, seedCount } = data
-  const tablistKeys = useTablistKeys()
+  const { snapshot, now, lastSyncAt, loading, error, staleError, refreshing, refresh } =
+    useAttendanceToday()
+  const { people, events, devices } = snapshot
 
   const [group, setGroup] = useState<'' | AttendanceGroup>('')
-  const [status, setStatus] = useState<'' | PresenceStatus>('')
+  const [status, setStatus] = useState<'all' | PresenceStatus>('all')
   const [search, setSearch] = useState('')
   const [openPerson, setOpenPerson] = useState<{ id: number; trigger: HTMLElement | null } | null>(null)
-  const [toasts, setToasts] = useState<AttendanceToast[]>([])
 
   const peopleById = useMemo(() => new Map(people.map((person) => [person.id, person])), [people])
-  const todayKey = dayKey(now)
+  const devicesById = useMemo(() => new Map(devices.map((device) => [device.id, device])), [devices])
+  const todayKey = snapshot.date || dayKey(now)
 
-  // Cada evento que llega después de la carga inicial genera un aviso.
-  const announced = useRef(seedCount)
-  useEffect(() => {
-    if (events.length <= announced.current) return
-    const fresh = events.slice(announced.current)
-    announced.current = events.length
-    setToasts((current) => [
-      ...fresh.map((event) => ({
-        id: event.id,
-        name: peopleById.get(event.personId)?.name || 'Persona',
-        type: event.eventType,
-        occurredAt: event.occurredAt,
-        deviceName: device.name,
-      })).reverse(),
-      ...current,
-    ].slice(0, MAX_TOASTS))
-  }, [events, peopleById, device.name])
-
-  const dismissToast = useCallback((id: string) => {
-    setToasts((current) => current.filter((toast) => toast.id !== id))
-  }, [])
-
-  // Se recalcula por evento o cambio de jornada, no en cada segundo del reloj.
+  // El estado del día depende de las marcaciones, no del reloj: se recalcula
+  // cuando llega un evento o cambia la jornada, no una vez por segundo.
   const presence = useMemo(
     () => derivePresence(people, events, new Date(`${todayKey}T12:00:00`)),
     [people, events, todayKey],
   )
 
+  const counts = useMemo(() => ({
+    IN_PLANT: presence.filter((row) => row.status === 'IN_PLANT').length,
+    LEFT: presence.filter((row) => row.status === 'LEFT').length,
+    NO_RECORD: presence.filter((row) => row.status === 'NO_RECORD').length,
+  }), [presence])
+
   const groupCounts = useMemo(() => {
-    const counts = new Map<AttendanceGroup, number>()
-    for (const person of people) counts.set(person.group, (counts.get(person.group) || 0) + 1)
-    return counts
+    const totals = new Map<AttendanceGroup, number>()
+    for (const person of people) totals.set(person.group, (totals.get(person.group) || 0) + 1)
+    return totals
   }, [people])
 
   const query = normalizeText(search.trim())
@@ -94,172 +81,259 @@ export function AttendancePage() {
     if (!person) return false
     if (group && person.group !== group) return false
     if (!query) return true
-    return normalizeText(person.name).includes(query) || person.document.includes(query)
+    return normalizeText(person.name).includes(query)
+      || person.document.includes(query)
+      || person.hikvisionPersonId.includes(query)
   }, [peopleById, group, query])
 
-  const filtered = useMemo(() => presence.filter((row) => matches(row.person.id)), [presence, matches])
-  const lanes = useMemo(() => STATUSES
-    .filter((value) => !status || value === status)
-    .map((value) => ({ status: value, rows: sortLane(filtered.filter((row) => row.status === value), value) })),
-  [filtered, status])
+  const rows = useMemo(() => presence
+    .filter((row) => matches(row.person.id))
+    .filter((row) => status === 'all' || row.status === status)
+    .sort((left, right) => {
+      const byStatus = STATUS_ORDER.indexOf(left.status) - STATUS_ORDER.indexOf(right.status)
+      if (byStatus !== 0) return byStatus
+      return left.person.name.localeCompare(right.person.name, 'es')
+    }), [presence, matches, status])
 
   const feed = useMemo(() => events
-    .filter((event) => dayKey(event.occurredAt) === todayKey && matches(event.personId))
+    .filter((event) => matches(event.personId))
+    .slice()
     .sort((a, b) => b.occurredAt.localeCompare(a.occurredAt))
-    .slice(0, 60),
-  [events, todayKey, matches])
+    .slice(0, FEED_LIMIT),
+  [events, matches])
 
-  const freshEventIds = useMemo(() => new Set(events
-    .slice(seedCount)
-    .filter((event) => now.getTime() - new Date(event.occurredAt).getTime() < FRESH_WINDOW_MS)
-    .map((event) => event.id)), [events, seedCount, now])
-  const freshPeople = useMemo(() => new Set(events
-    .filter((event) => freshEventIds.has(event.id))
-    .map((event) => event.personId)), [events, freshEventIds])
+  // Las horas se muestran en minutos: el padrón y el detalle se redibujan una
+  // vez por minuto, no con cada tic del reloj de la cabecera.
+  const minuteMark = Math.floor(now.getTime() / 60_000)
+  const minuteNow = useMemo(() => new Date(minuteMark * 60_000), [minuteMark])
+
+  // Mediodía de la jornada mostrada: fija el día de calendario sin que el
+  // cambio de hora de la cabecera lo mueva.
+  const dayDate = useMemo(() => new Date(`${todayKey}T12:00:00`), [todayKey])
+
+  const eventsByPerson = useMemo(() => {
+    const grouped = new Map<number, typeof events>()
+    for (const event of events) {
+      const list = grouped.get(event.personId)
+      if (list) list.push(event)
+      else grouped.set(event.personId, [event])
+    }
+    return grouped
+  }, [events])
+
+  /**
+   * Jornal y horas suplementarias de cada persona según el horario de su
+   * grupo (ver `workday.ts`). Se calcula aquí una sola vez porque lo necesitan
+   * la tabla y el resumen del día.
+   */
+  const hoursByPerson = useMemo(() => {
+    const computed = new Map<number, WorkdayHours>()
+    for (const row of presence) {
+      computed.set(row.person.id, workdayHours(
+        eventsByPerson.get(row.person.id) || [], row.person.group, dayDate, minuteNow,
+      ))
+    }
+    return computed
+  }, [presence, eventsByPerson, dayDate, minuteNow])
+
+  const overtimeTotal = useMemo(
+    () => Array.from(hoursByPerson.values())
+      .reduce((total, worked) => total + worked.overtimeMinutes, 0),
+    [hoursByPerson],
+  )
 
   const openRow = openPerson ? presence.find((row) => row.person.id === openPerson.id) : undefined
-  const onOpen = useCallback((id: number, trigger: HTMLElement) => setOpenPerson({ id, trigger }), [])
+  const onOpen = useCallback(
+    (id: number, trigger: HTMLElement) => setOpenPerson({ id, trigger }),
+    [],
+  )
 
-  const weekday = now.toLocaleDateString('es-PE', { weekday: 'long' })
-  const longDate = now.toLocaleDateString('es-PE', { day: 'numeric', month: 'long', year: 'numeric' })
-  const hours = String(now.getHours()).padStart(2, '0')
-  const minutes = String(now.getMinutes()).padStart(2, '0')
-  const seconds = String(now.getSeconds()).padStart(2, '0')
-  const online = device.status === 'ONLINE'
-  const hasFilters = Boolean(group || status || search)
+  const online = devices.filter((device) => device.status === 'ONLINE')
+  const terminal = online[0] || devices[0] || null
+  const hasFilters = Boolean(group || search) || status !== 'all'
+  const unconnected = !loading && !error && people.length === 0 && devices.length === 0
+
+  const groupOptions: FilterMenuOption[] = [
+    { value: '', label: 'Todos los grupos' },
+    ...GROUP_ORDER.map((id) => ({
+      value: id,
+      label: `${GROUP_LABELS[id]} · ${groupCounts.get(id) || 0}`,
+    })),
+  ]
+
+  const longDate = now.toLocaleDateString('es-PE', {
+    weekday: 'long', day: 'numeric', month: 'long',
+  })
+  const clock = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
 
   return (
-    <div className="page attendance-page">
-      <header className="att-head">
-        <div className="att-head__title">
+    <section className="page attendance-page" aria-label="Control de asistencia">
+      <header className="page-header">
+        <div>
           <h1 className="page-title">Control de asistencia</h1>
-          <p className="page-subtitle">Quién está en planta, desde cuándo y con qué marcación</p>
-        </div>
-
-        <div className="att-now">
-          <div className="att-now__date">
-            <span>{weekday}</span>
-            <span>{longDate}</span>
-          </div>
-          <time className="att-now__clock" dateTime={now.toISOString()} aria-label={`Hora actual ${hours}:${minutes}`}>
-            {hours}<span className="att-now__colon">:</span>{minutes}<small>{seconds}</small>
-          </time>
-          <p className={`att-device ${online ? 'is-online' : 'is-offline'}`}>
-            <span className="att-device__dot" aria-hidden="true" />
-            <span>{device.name}</span>
-            <span className="att-device__model">{device.model}</span>
-            <span className="att-device__state">{online ? 'Conectado' : 'Sin conexión'}</span>
+          <p className="page-subtitle">
+            Quién está en planta hoy, desde cuándo y con qué marcación
           </p>
+        </div>
+        <div className="page-header__actions attendance-header__actions">
+          <p className="attendance-when">
+            <span className="attendance-when__date">{longDate}</span>
+            <time className="attendance-when__clock" dateTime={now.toISOString()}>{clock}</time>
+          </p>
+          <button
+            type="button"
+            className="button button--secondary"
+            onClick={refresh}
+            disabled={refreshing}
+          >
+            <Icon name="refresh" /> {refreshing ? 'Actualizando' : 'Actualizar'}
+          </button>
         </div>
       </header>
 
-      <nav className="att-tabs" aria-label="Secciones de asistencia">
-        {MODULE_TABS.map((tab, index) => (
-          index === 0
-            ? <span key={tab} className="att-tabs__item is-active" aria-current="page">{tab}</span>
-            : <span key={tab} className="att-tabs__item is-disabled" aria-disabled="true" title="Próximamente">{tab}</span>
-        ))}
-      </nav>
-
-      <div className="att-toolbar">
-        <div className="att-groups" role="tablist" aria-label="Filtrar por grupo" onKeyDown={tablistKeys}>
-          {[{ id: '' as const, label: 'Todos', count: people.length },
-            ...GROUP_ORDER.map((id) => ({ id, label: GROUP_LABELS[id], count: groupCounts.get(id) || 0 }))]
-            .map((tab) => (
-              <button
-                key={tab.id || 'all'}
-                type="button"
-                role="tab"
-                aria-selected={group === tab.id}
-                tabIndex={tabStop(group === tab.id)}
-                className={`att-groups__item${group === tab.id ? ' is-active' : ''}`}
-                onClick={() => setGroup(tab.id)}
-              >
-                {tab.label}
-                <span className="att-groups__count">{tab.count}</span>
-              </button>
-            ))}
+      <section className="summary-strip attendance-summary" aria-label="Resumen de la jornada">
+        <div className="summary-cell summary-cell--dark">
+          <span>En planta</span>
+          <strong>{loading || error ? '—' : counts.IN_PLANT}</strong>
+          <small>{error ? 'Datos no disponibles' : 'Con ingreso vigente'}</small>
         </div>
+        <div className="summary-cell">
+          <span>Fuera de planta</span>
+          <strong>{loading || error ? '—' : counts.LEFT}</strong>
+          <small>{error ? 'Datos no disponibles' : 'Ya registraron su salida'}</small>
+        </div>
+        <div className="summary-cell">
+          <span>Sin registro hoy</span>
+          <strong>{loading || error ? '—' : counts.NO_RECORD}</strong>
+          <small>{error ? 'Datos no disponibles' : 'Del padrón activo'}</small>
+        </div>
+        <div className="summary-cell">
+          <span>Horas suplementarias</span>
+          <strong>{loading || error ? '—' : formatHours(overtimeTotal)}</strong>
+          <small>{error ? 'Datos no disponibles' : 'Acumuladas hoy, todo el padrón'}</small>
+        </div>
+        <div className="summary-cell attendance-summary__device">
+          <span>Terminal</span>
+          <strong>{terminal ? terminal.name : 'Sin registrar'}</strong>
+          <small>
+            {terminal
+              ? <span className={`attendance-link ${terminal.status === 'ONLINE' ? 'is-online' : 'is-offline'}`}>
+                  <span className="attendance-link__dot" aria-hidden="true" />
+                  {terminal.status === 'ONLINE' ? 'Conectado' : 'Sin conexión'}
+                  {devices.length > 1 ? ` · ${online.length}/${devices.length}` : ` · ${terminal.model}`}
+                </span>
+              : 'Ningún equipo dado de alta'}
+          </small>
+        </div>
+      </section>
 
-        <div className="att-toolbar__filters">
-          <label className="toolbar-search att-search">
-            <span className="sr-only">Buscar por nombre o DNI</span>
-            <Icon name="search" />
-            <input
-              type="search"
-              value={search}
-              placeholder="Buscar por nombre o DNI"
-              onChange={(event) => setSearch(event.target.value)}
-            />
-          </label>
-          <FilterMenu
-            className="att-status"
-            label="Estado"
-            ariaLabel="Filtrar asistencia por estado"
-            value={status}
-            options={STATUS_FILTERS}
-            onChange={(value) => setStatus(value as '' | PresenceStatus)}
+      {staleError && (
+        <ApiErrorNotice error={staleError} retry={refresh} />
+      )}
+
+      {unconnected ? (
+        <section className="workspace-panel">
+          <EmptyState
+            icon="clock"
+            title="El control de asistencia todavía no está conectado"
+            message={
+              'No hay terminales dados de alta ni personas en el padrón. Registra el '
+              + 'equipo de la puerta, empareja a cada persona con su número de empleado '
+              + 'y el agente empezará a entregar las marcaciones.'
+            }
           />
-          {hasFilters && (
-            <button
-              type="button"
-              className="att-clear"
-              onClick={() => { setGroup(''); setStatus(''); setSearch('') }}
-            >Limpiar</button>
-          )}
-        </div>
-      </div>
+        </section>
+      ) : (
+        <div className="attendance-board">
+          <section className="workspace-panel" aria-label="Personal de la jornada">
+            <header className="panel-header">
+              <h2>Personal de la jornada</h2>
+              <span>
+                {error || loading
+                  ? 'Datos no disponibles'
+                  : `${rows.length} de ${people.length} personas`}
+              </span>
+            </header>
 
-      <div className="att-board">
-        <div className={`att-lanes${lanes.length === 1 ? ' is-single' : ''}`}>
-          {lanes.map((lane) => (
-            <PresenceLane
-              key={lane.status}
-              status={lane.status}
-              rows={lane.rows}
-              freshIds={freshPeople}
-              onOpen={onOpen}
-              single={lanes.length === 1}
-              filtered={Boolean(group || query)}
-            />
-          ))}
-        </div>
-        <MovementFeed
-          events={feed}
-          people={peopleById}
-          freshEventIds={freshEventIds}
-          syncedAgo={agoLabel(data.lastSyncAt, now)}
-          onOpen={onOpen}
-        />
-      </div>
+            <div className="workspace-toolbar attendance-toolbar">
+              <label className="toolbar-search">
+                <span className="sr-only">Buscar por nombre, DNI o número de empleado</span>
+                <Icon name="search" />
+                <input
+                  type="search"
+                  value={search}
+                  placeholder="Nombre, DNI o empleado"
+                  onChange={(event) => setSearch(event.target.value)}
+                />
+              </label>
+              <div className="attendance-toolbar__filters">
+                <FilterMenu
+                  label="Grupo"
+                  ariaLabel="Filtrar asistencia por grupo"
+                  value={group}
+                  options={groupOptions}
+                  onChange={(value) => setGroup(value as '' | AttendanceGroup)}
+                />
+                <FilterMenu
+                  label="Estado"
+                  ariaLabel="Filtrar asistencia por estado"
+                  value={status}
+                  options={STATUS_OPTIONS}
+                  onChange={(value) => setStatus(value as 'all' | PresenceStatus)}
+                />
+                {hasFilters && (
+                  <button
+                    type="button"
+                    className="button button--secondary"
+                    onClick={() => { setGroup(''); setStatus('all'); setSearch('') }}
+                  >Limpiar</button>
+                )}
+              </div>
+            </div>
 
-      <footer className="att-foot">
-        <span className="att-foot__note">
-          Datos de demostración. Las marcaciones se obtendrán del equipo {device.model}.
-        </span>
-        <div className="att-foot__actions">
-          <button type="button" className="att-foot__button" onClick={() => data.setRunning(!data.running)}>
-            {data.running ? 'Pausar simulación' : 'Reanudar simulación'}
-          </button>
-          <button type="button" className="att-foot__button" onClick={data.simulateNext}>
-            Simular marcación
-          </button>
+            {loading && <SkeletonTable rows={8} />}
+            {!loading && error && <ApiErrorState error={error} retry={refresh} />}
+            {!loading && !error && rows.length === 0 && (
+              <EmptyState
+                icon="people"
+                title={people.length ? 'Sin coincidencias' : 'El padrón está vacío'}
+                message={people.length
+                  ? 'Ajusta la búsqueda o limpia los filtros para ver más personas.'
+                  : 'Registra a las personas del terminal para que sus marcaciones se atribuyan.'}
+              />
+            )}
+            {!loading && !error && rows.length > 0 && (
+              <PresenceTable rows={rows} hours={hoursByPerson} onOpen={onOpen} />
+            )}
+          </section>
+
+          <aside className="workspace-panel attendance-side" aria-label="Movimientos de hoy">
+            <header className="panel-header">
+              <h2>Movimientos de hoy</h2>
+              <span className={`attendance-sync${refreshing ? ' is-busy' : ''}`}>
+                {syncedLabel(lastSyncAt, now)}
+              </span>
+            </header>
+            <div className="attendance-side__body">
+              {loading
+                ? <SkeletonTable rows={5} />
+                : <MovementFeed events={feed} people={peopleById} onOpen={onOpen} />}
+            </div>
+          </aside>
         </div>
-      </footer>
+      )}
 
       {openRow && (
         <PersonDrawer
           key={openRow.person.id}
           row={openRow}
           events={events}
-          device={device}
-          now={now}
+          devices={devicesById}
+          now={minuteNow}
           onClose={() => setOpenPerson(null)}
           returnFocus={openPerson?.trigger}
         />
       )}
-
-      <AttendanceToasts toasts={toasts} onDismiss={dismissToast} />
-    </div>
+    </section>
   )
 }

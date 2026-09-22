@@ -1,10 +1,11 @@
 /**
  * Control de asistencia — contratos del módulo.
  *
- * Reflejan las tablas conceptuales `attendance_people`, `attendance_devices`
- * y `attendance_events`. El módulo es independiente del MES: una persona aquí
- * sólo marca asistencia; no se relaciona con OT, procesos ni asignaciones.
- * No se guarda biometría ni fotografía: sólo la marcación.
+ * Reflejan las tablas `attendance_people`, `attendance_devices` y
+ * `attendance_events` que publica `/api/v1/attendance`. El módulo es
+ * independiente del MES: una persona aquí sólo marca asistencia; no se
+ * relaciona con OT, procesos ni asignaciones. No se guarda biometría ni
+ * fotografía: sólo la marcación.
  */
 
 export type AttendanceGroup = 'OFFICE_SAC' | 'OFFICE_GROUP' | 'PRODUCTION' | 'GRATING'
@@ -27,8 +28,17 @@ export interface AttendanceDevice {
   name: string
   model: string
   location: string
+  serialNumber: string | null
+  /**
+   * ONLINE mientras el agente del terminal siga reportando. No es un campo
+   * guardado: lo resuelve el servidor contra el último contacto, de modo que
+   * un equipo caído se distingue de una jornada sin movimiento.
+   */
   status: 'ONLINE' | 'OFFLINE'
-  lastSeenAt: string
+  /** Ya tiene token de agente emitido: está listo para entregar marcaciones. */
+  paired: boolean
+  lastSeenAt: string | null
+  lastEventAt: string | null
 }
 
 /** Evento original del dispositivo. Es histórico: nunca se modifica. */
@@ -36,8 +46,12 @@ export interface AttendanceEvent {
   id: string
   personId: number
   deviceId: number
-  /** Único por dispositivo: UNIQUE(device_id, hikvision_event_id). */
-  hikvisionEventId: number
+  /**
+   * `serialNo` del terminal. Único por dispositivo
+   * —UNIQUE(device_id, hikvision_event_id)—: es lo que hace idempotente la
+   * reentrega de un rango. Nulo en una corrección administrativa.
+   */
+  hikvisionEventId: number | null
   occurredAt: string
   eventType: AttendanceEventType
   receivedAt: string
@@ -79,8 +93,8 @@ export const STATUS_LABELS: Record<PresenceStatus, string> = {
 
 /**
  * Permiso de visibilidad del módulo, declarado en `utils/rbac_catalog`
- * (MODULE_CATALOG) y concedido únicamente al administrador del sistema. Las
- * acciones posteriores —historial, exportación, configuración— estrenarán sus
- * propias llaves cuando existan esas pantallas.
+ * (MODULE_CATALOG) y concedido al administrador del sistema. Las acciones
+ * posteriores —exportación, corrección de marcaciones— estrenarán sus propias
+ * llaves cuando existan esas pantallas.
  */
 export const ATTENDANCE_VIEW_PERMISSION = 'attendance.view'
