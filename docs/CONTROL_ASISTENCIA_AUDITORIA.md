@@ -38,6 +38,12 @@ La sincronización solicitada desde Terminales se ejecuta cuando el agente vuelv
 
 No intercambiar el destino local y Azure: tienen bases independientes. No copiar ni reimportar marcaciones entre ellas sin verificar antes cuál es la fuente que se desea operar.
 
+### Corrección de operación en tsmcore.com
+
+Se confirmó que el dominio apunta al Container App de Azure. La configuración de esta laptop debe usar `TSM_API_BASE=https://tsmcore.com` y un token emitido para el terminal de esa base. La vinculación y recuperación de las marcaciones del 22 de septiembre fueron autorizadas expresamente por el usuario.
+
+Se corrigió también el rango de consulta ISAPI: el cursor conserva hora de planta corregida, pero al consultar debe convertirse al reloj y la zona declarados por el terminal. Solo corregir los eventos de respuesta dejaba fuera marcaciones nuevas cuando el equipo declaraba UTC+8. Una prueba protege esta conversión inversa.
+
 ## Hallazgos y límites
 
 - Fallo comprobado de código: error HTTP temporal cerraba el agente. No se dispone del log de la desconexión original para atribuirle ese incidente concreto.

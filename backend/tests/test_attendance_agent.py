@@ -64,3 +64,13 @@ def test_failed_delivery_preserves_cursor(monkeypatch):
     with pytest.raises(agent.ApiError):
         agent.run_once(Mock(), api)
     save.assert_not_called()
+
+
+def test_query_converts_corrected_cursor_back_to_terminal_clock(monkeypatch):
+    from datetime import timedelta, timezone
+    monkeypatch.setattr(agent, 'load_state', lambda: {'last_event_time': '2026-09-22T17:44:00-05:00'})
+    collect = Mock(return_value=[])
+    monkeypatch.setattr(agent, 'collect', collect)
+    agent.run_once(Mock(), Mock(), relabel=True, skew=435, query_offset=timezone(timedelta(hours=8)))
+    start = collect.call_args.args[1]
+    assert start.isoformat() == '2026-09-22T17:50:15+08:00'

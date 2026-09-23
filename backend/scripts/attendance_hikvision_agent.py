@@ -507,7 +507,7 @@ def sync_roster(terminal, api, office_group, sync_request=None):
     return result['total']
 
 
-def run_once(terminal, api, since=None, verbose=True, relabel=False, skew=0):
+def run_once(terminal, api, since=None, verbose=True, relabel=False, skew=0, query_offset=None):
     offset = plant_offset()
     state = load_state()
     now = datetime.now(offset)
@@ -521,7 +521,15 @@ def run_once(terminal, api, since=None, verbose=True, relabel=False, skew=0):
     else:
         start = now - timedelta(hours=COLD_START_HOURS)
 
-    raw = collect(terminal, start, now)
+    # El cursor está corregido a hora de planta; ISAPI filtra usando el reloj
+    # y la zona declarados por el terminal. Deshacer ambas correcciones al
+    # consultar evita dejar fuera las marcaciones posteriores al cursor.
+    query_start = start + timedelta(seconds=skew)
+    query_end = now + timedelta(seconds=skew)
+    if relabel and query_offset is not None:
+        query_start = query_start.replace(tzinfo=query_offset)
+        query_end = query_end.replace(tzinfo=query_offset)
+    raw = collect(terminal, query_start, query_end)
     if relabel or abs(skew) >= MIN_SKEW_SECONDS:
         # `relabel` arregla la etiqueta de zona; el adelanto se resta aunque la
         # etiqueta ya sea correcta.
@@ -614,7 +622,6 @@ def main(argv=None):
             # None por firmware sin endpoint de reloj, o por una caída de red.
             if args.check:
                 terminal.search_users(0)
-                announce_clock(clock_status, detail)
                 api.status('CONNECTED')
                 print('Conexión con TSM Core y Hikvision comprobada.')
                 return 0
@@ -635,7 +642,8 @@ def main(argv=None):
                     print('[aviso] Sincronización pendiente; se reintentará.', file=sys.stderr)
             if not args.sync_roster:
                 run_once(terminal, api, since, relabel=clock_status == 'relabel',
-                         skew=0 if args.raw_time else detail.get('skew_seconds', 0))
+                         skew=0 if args.raw_time else detail.get('skew_seconds', 0),
+                         query_offset=timezone(detail['declared_offset']) if detail.get('declared_offset') is not None else None)
             api.status('SYNC_ERROR' if sync_failed else 'CONNECTED')
             since = None  # el --since sólo aplica a la primera pasada
             failures = 0
