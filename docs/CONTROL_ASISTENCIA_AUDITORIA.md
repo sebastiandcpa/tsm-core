@@ -49,7 +49,7 @@ La sincronización solicitada desde Terminales se ejecuta cuando el agente vuelv
 
 1. En el equipo que alcanza al Hikvision, ejecutar `backend/scripts/configure_attendance_agent.py`. Solicita el token y la contraseña de forma oculta; guarda `.env.attendance`, excluido de Git.
 2. Ejecutar `backend/scripts/start_attendance_agent.ps1`. Inicia el proceso independiente de la consola; los registros quedan junto al script como `attendance_agent.log` y `attendance_agent_error.log` (excluidos de Git).
-3. Opcionalmente, `-InstallStartup` registra el inicio al entrar en Windows. La laptop debe seguir encendida, conectada a la red del terminal y con acceso al destino de TSM Core.
+3. `-InstallStartup` registra una tarea al entrar en Windows y la inicia enseguida. El supervisor reinicia el agente si termina; el propio agente reintenta mientras la red de planta no esté disponible. La laptop debe estar encendida para entregar marcaciones.
 4. Verificar en Terminales un contacto reciente y diagnóstico de conexión. Si cambia una credencial, actualizar el archivo privado; el agente lo relee en cada intento.
 
 No intercambiar el destino local y Azure: tienen bases independientes. No copiar ni reimportar marcaciones entre ellas sin verificar antes cuál es la fuente que se desea operar.
