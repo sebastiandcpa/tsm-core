@@ -14,6 +14,10 @@ import './attendance.css'
 import { ATTENDANCE_VIEWS, AttendanceDevices, AttendancePeople, AttendanceReport, type AttendanceView } from './AttendanceViews'
 import { AttendanceExports } from './AttendanceExports'
 
+const VIEW_ICONS: Record<AttendanceView, 'clock' | 'calendar' | 'reports' | 'people' | 'activity' | 'warning'> = {
+  today: 'clock', history: 'calendar', exports: 'reports', people: 'people', devices: 'activity', incidents: 'warning',
+}
+
 const STATUS_ORDER: PresenceStatus[] = ['IN_PLANT', 'LEFT', 'NO_RECORD']
 
 const STATUS_OPTIONS: FilterMenuOption[] = [
@@ -223,7 +227,7 @@ export function AttendancePage() {
       </header>
 
       <nav className="attendance-nav" aria-label="Vistas de asistencia">
-        {ATTENDANCE_VIEWS.map(([id, label]) => <button key={id} type="button" aria-current={view === id ? 'page' : undefined} onClick={() => setView(id)}>{label}</button>)}
+        {ATTENDANCE_VIEWS.map(([id, label]) => <button key={id} type="button" aria-current={view === id ? 'page' : undefined} onClick={() => setView(id)}><Icon name={VIEW_ICONS[id]} size={16} />{label}</button>)}
       </nav>
       {view === 'history' && <AttendanceReport key="history" />}
       {view === 'exports' && <AttendanceExports />}

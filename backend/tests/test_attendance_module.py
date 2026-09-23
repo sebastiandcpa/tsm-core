@@ -621,11 +621,17 @@ def test_range_history_retains_inactive_marks_and_excludes_missing_from_incident
     path = f'/api/v1/attendance/history?from={day}&to={day}'
     data = attendance_admin.get(path).get_json()['data']
     assert data['total'] == 2
+    assert data['summary']['people'] == 2
+    assert data['summary']['statuses']['COMPLETE'] == 1
+    assert data['daily'][0]['total'] == 2
     recorded = next(row for row in data['rows'] if row['person_id'] == terminal['person_id'])
     assert recorded['status'] == 'COMPLETE'
     assert recorded['jornal_minutes'] + recorded['overtime_minutes'] == 540
     assert attendance_admin.get(path + '&incidents=true').get_json()['data']['rows'] == []
-    assert attendance_admin.get(path + '&page_size=1&page=2').get_json()['data']['page'] == 2
+    second_page = attendance_admin.get(path + '&page_size=1&page=2').get_json()['data']
+    assert second_page['page'] == 2
+    assert second_page['summary'] == data['summary']
+    assert second_page['daily'] == data['daily']
 
 
 def test_range_history_rejects_unbounded_ranges(attendance_admin, terminal):

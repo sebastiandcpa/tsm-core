@@ -2,8 +2,10 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { deleteJson, getJson, patchJson, postJson } from '../../shared/api/client'
 import { useCan } from '../../shared/session'
 import { ApiErrorNotice, EmptyState, SkeletonTable } from '../../shared/ui/PageState'
+import { Icon } from '../../shared/ui/Icon'
 import { GROUP_LABELS, GROUP_ORDER, type AttendanceGroup } from './types'
 import { formatHours } from './workday'
+import { DailyStatusChart, DistributionBars, InsightStrip, StateTag, type DailyStatus, type DistributionItem, type VisualTone } from './AttendanceVisuals'
 
 export type AttendanceView = 'today' | 'history' | 'people' | 'devices' | 'incidents' | 'exports'
 export const ATTENDANCE_VIEWS: [AttendanceView, string][] = [
@@ -27,7 +29,10 @@ interface DayRow {
   first_in: string | null; last_out: string | null; jornal_minutes: number
   overtime_minutes: number; late_minutes: number; status: string; issues: string[]; provisional: boolean
 }
-interface Report { rows: DayRow[]; total: number; page: number; page_size: number }
+interface Report { rows: DayRow[]; total: number; page: number; page_size: number
+  summary?: { statuses: Record<string, number>; issues: Record<string, number>; people: number }
+  daily?: DailyStatus[]
+}
 const STATES: Record<string, string> = {
   NO_RECORD: 'Sin registro', UNSCHEDULED: 'Sin jornada programada', OPEN: 'En curso',
   COMPLETE: 'Completa', INCOMPLETE: 'Marcaciones incompletas',
@@ -41,11 +46,14 @@ const DIAGNOSTICS: Record<string, string> = {
   SYNC_ERROR: 'No se pudo sincronizar el personal',
 }
 const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
+const recentStart = () => { const day = new Date(`${today()}T12:00:00Z`); day.setUTCDate(day.getUTCDate() - 6); return day.toISOString().slice(0, 10) }
 const stamp = (value: string | null, clockOnly = false) => value ? new Date(value).toLocaleString('es-PE', {
   timeZone: 'America/Lima', ...(clockOnly ? {} : { day: '2-digit', month: '2-digit', year: 'numeric' }),
   hour: '2-digit', minute: '2-digit', hour12: false,
 }) : '—'
 const pendingSync = (device: Device) => Boolean(device.sync_requested_at && (!device.sync_completed_at || device.sync_completed_at < device.sync_requested_at))
+const stateTone = (status: string): VisualTone => status === 'COMPLETE' ? 'green'
+  : status === 'OPEN' ? 'blue' : status === 'UNSCHEDULED' ? 'neutral' : 'amber'
 
 function useResource<T>(path: string) {
   const [data, setData] = useState<T | null>(null)
@@ -81,7 +89,7 @@ function GroupSelect({ value, onChange }: { value: string; onChange: (value: str
 }
 
 export function AttendanceReport({ incidents = false }: { incidents?: boolean }) {
-  const [from, setFrom] = useState(today)
+  const [from, setFrom] = useState(recentStart)
   const [to, setTo] = useState(today)
   const [group, setGroup] = useState('')
   const [search, setSearch] = useState('')
@@ -92,12 +100,18 @@ export function AttendanceReport({ incidents = false }: { incidents?: boolean })
   const { data, loading, error, refresh } = useResource<Report>(`/api/v1/attendance/history?${params}`)
   const change = (setter: (value: string) => void) => (value: string) => { setter(value); setPage(1) }
   const title = incidents ? 'Incidencias por revisar' : 'Histórico de asistencia'
+  const summary = data?.summary
+  const statusCounts = summary?.statuses || {}
+  const issueCounts = summary?.issues || {}
+  const issueItems: DistributionItem[] = Object.entries(ISSUES).map(([key, label]) => ({
+    key, label, value: issueCounts[key] || 0, tone: key === 'LATE' ? 'blue' : 'amber',
+  }))
   return <section className="workspace-panel attendance-register" aria-label={title}>
-    <header className="panel-header"><h2>{title}</h2><button className="button button--secondary" onClick={refresh} disabled={loading}>Actualizar lista</button></header>
+    <header className="panel-header attendance-register__head"><div className="attendance-register__heading"><Icon name={incidents ? 'warning' : 'calendar'} size={19} /><h2>{title}</h2></div><button className="button button--secondary" onClick={refresh} disabled={loading}><Icon name="refresh" size={15} />Actualizar lista</button></header>
     <p className="attendance-register__note">{incidents
       ? 'Revisión de marcaciones incompletas e ingresos tardíos según el horario actual, con 5 minutos de tolerancia. Sin registro no significa ausencia.'
       : 'Consulta hasta 31 días por rango. Las horas en curso son provisionales; en jornadas pasadas sin salida solo se suman tramos completos.'} Hora de Perú.</p>
-    <div className="attendance-register__filters">
+    <div className="attendance-register__filters attendance-register__filters--bar">
       <label>Desde<input type="date" value={from} max={to} onChange={event => change(setFrom)(event.target.value)} /></label>
       <label>Hasta<input type="date" value={to} min={from} max={today()} onChange={event => change(setTo)(event.target.value)} /></label>
       <label>Buscar personal<input type="search" value={search} placeholder="Nombre, documento o código" onChange={event => change(setSearch)(event.target.value)} /></label>
@@ -109,15 +123,30 @@ export function AttendanceReport({ incidents = false }: { incidents?: boolean })
     </div>
     {error && <ApiErrorNotice error={error} retry={refresh} />}
     {loading && <SkeletonTable rows={6} />}
+    {!loading && data && <InsightStrip label={incidents ? 'Resumen de incidencias' : 'Resumen del histórico'} items={incidents ? [
+      { label: 'Jornadas por revisar', value: data.total, icon: 'warning' },
+      { label: 'Personas', value: summary?.people ?? '—', icon: 'people' },
+      { label: 'Falta salida', value: issueCounts.MISSING_OUT ?? 0, icon: 'clock' },
+      { label: 'Ingresos tardíos', value: issueCounts.LATE ?? 0, icon: 'timer', tone: 'blue' },
+    ] : [
+      { label: 'Jornadas', value: data.total, icon: 'calendar' },
+      { label: 'Completas', value: statusCounts.COMPLETE ?? 0, icon: 'check', tone: 'green' },
+      { label: 'En curso', value: statusCounts.OPEN ?? 0, icon: 'clock', tone: 'blue' },
+      { label: 'Incompletas', value: statusCounts.INCOMPLETE ?? 0, icon: 'warning', tone: 'amber' },
+      { label: 'Sin registro', value: statusCounts.NO_RECORD ?? 0, icon: 'alert', hint: 'Por verificar' },
+    ]} />}
+    {!loading && data && data.total > 0 && (incidents
+      ? <section className="attendance-chart-panel" aria-label="Tipos de incidencia"><header className="attendance-chart-panel__head"><div><h3>Tipos de incidencia</h3><p>En todo el rango y filtros seleccionados · elige un tipo para filtrar</p></div><Icon name="filter" size={18} /></header><DistributionBars label="Distribución de incidencias" items={issueItems} selected={status} onSelect={key => { setStatus(current => current === key ? '' : key); setPage(1) }} /></section>
+      : <DailyStatusChart days={data.daily || []} />)}
     {!loading && data && !data.rows.length && <EmptyState title={incidents ? 'Sin incidencias en este rango' : 'Sin jornadas para mostrar'} message="Prueba otro rango de fechas o cambia los filtros." />}
     {!!data?.rows.length && <div className="data-table-scroll" role="region" aria-label={title} tabIndex={0}>
-      <table className="data-table"><thead><tr><th>Fecha</th><th>Personal</th><th>Grupo</th><th>Ingreso</th><th>Salida</th><th>Jornal</th><th>Horas extras</th><th>{incidents ? 'Por revisar' : 'Estado'}</th></tr></thead>
+      <table className="data-table attendance-data-table"><thead><tr><th>Fecha</th><th>Personal</th><th>Grupo</th><th>Ingreso</th><th>Salida</th><th className="is-number">Jornal</th><th className="is-number">Horas extras</th><th>{incidents ? 'Por revisar' : 'Estado'}</th></tr></thead>
         <tbody>{data.rows.map(row => <tr key={`${row.date}-${row.person_id}`}>
-          <td><time dateTime={row.date}>{row.date.split('-').reverse().join('/')}</time></td><td>{row.name}</td><td>{GROUP_LABELS[row.group]}</td>
+          <td><time className="attendance-date" dateTime={row.date}>{row.date.split('-').reverse().join('/')}</time></td><td className="attendance-person-name">{row.name}</td><td>{GROUP_LABELS[row.group]}</td>
           <td>{stamp(row.first_in, true)}</td><td>{stamp(row.last_out, true)}</td>
-          <td>{formatHours(row.jornal_minutes)}{row.provisional && <small className="attendance-register__secondary">Provisional</small>}</td>
-          <td>{formatHours(row.overtime_minutes)}</td>
-          <td>{incidents ? row.issues.map(issue => <span className="attendance-register__issue" key={issue}>{ISSUES[issue]}{issue === 'LATE' ? ` · ${row.late_minutes} min` : ''}</span>) : STATES[row.status]}</td>
+          <td className="is-number">{formatHours(row.jornal_minutes)}{row.provisional && <small className="attendance-register__secondary">Provisional</small>}</td>
+          <td className="is-number">{formatHours(row.overtime_minutes)}</td>
+          <td>{incidents ? <div className="attendance-tag-list">{row.issues.map(issue => <StateTag tone={issue === 'LATE' ? 'blue' : 'amber'} key={issue}>{ISSUES[issue]}{issue === 'LATE' ? ` · ${row.late_minutes} min` : ''}</StateTag>)}</div> : <StateTag tone={stateTone(row.status)}>{STATES[row.status] || row.status}</StateTag>}</td>
         </tr>)}</tbody></table>
     </div>}
     {data && <footer className="attendance-register__pagination" aria-label="Paginación">
@@ -147,9 +176,11 @@ export function AttendancePeople() {
   const [shiftStart, setShiftStart] = useState(today)
   const [shiftEnd, setShiftEnd] = useState('')
   const [shiftEditingId, setShiftEditingId] = useState<number | null>(null)
-  const rows = data?.filter(person => (!group || person.group === group)
-    && (active === 'all' || person.active === (active === 'active'))
+  const baseRows = data?.filter(person => (active === 'all' || person.active === (active === 'active'))
     && `${person.name} ${person.document} ${person.hikvision_person_id}`.toLocaleLowerCase().includes(search.toLocaleLowerCase())) || []
+  const rows = baseRows.filter(person => !group || person.group === group)
+  const groupItems: DistributionItem[] = GROUP_ORDER.map(key => ({ key, label: GROUP_LABELS[key],
+    value: baseRows.filter(person => person.group === key).length, tone: 'blue' }))
   async function save(event: FormEvent) {
     event.preventDefault()
     if (!editing) return
@@ -187,7 +218,7 @@ export function AttendancePeople() {
     } catch (reason) { setSaveError(reason as Error) } finally { setSaving(false) }
   }
   return <section className="workspace-panel attendance-register" aria-label="Personal de asistencia">
-    <header className="panel-header"><h2>Personal</h2><button className="button button--secondary" disabled={loading} onClick={refresh}>Actualizar lista</button></header>
+    <header className="panel-header attendance-register__head"><div className="attendance-register__heading"><Icon name="people" size={19} /><h2>Personal</h2></div><button className="button button--secondary" disabled={loading} onClick={refresh}><Icon name="refresh" size={15} />Actualizar lista</button></header>
     <p className="attendance-register__note">Personal registrado en el control de asistencia. {canManage ? 'Puedes editar sus datos y solicitar la sincronización desde Terminales.' : 'Consulta de datos; la edición y sincronización corresponden al administrador del sistema.'}</p>
     {notice && <p role="status" className="attendance-register__note">{notice}</p>}
     {editing && <form ref={formRef} tabIndex={-1} className="attendance-person-form" onSubmit={save} aria-label={`Editar a ${editing.name}`}>
@@ -219,17 +250,24 @@ export function AttendancePeople() {
       {saveError && <ApiErrorNotice error={saveError} />}
       <div className="attendance-register__pagination"><button className="button button--primary" disabled={saving}>{saving ? 'Guardando…' : shiftEditingId ? 'Actualizar turno' : 'Agregar turno'}</button>{shiftEditingId && <button type="button" className="button button--secondary" onClick={() => { setShiftEditingId(null); setShiftEnd('') }}>Cancelar edición</button>}</div>
     </form>}
-    <div className="attendance-register__filters">
+    <div className="attendance-register__filters attendance-register__filters--bar">
       <label>Buscar personal<input type="search" placeholder="Nombre, documento o código" value={search} onChange={event => setSearch(event.target.value)} /></label>
       <GroupSelect value={group} onChange={setGroup} />
       <label>Estado<select value={active} onChange={event => setActive(event.target.value)}><option value="all">Todos</option><option value="active">Activos</option><option value="inactive">Inactivos</option></select></label>
     </div>
     {error && <ApiErrorNotice error={error} retry={refresh} />}
     {loading && <SkeletonTable rows={6} />}
+    {!loading && data && <InsightStrip label="Resumen del personal filtrado" items={[
+      { label: 'Personas', value: rows.length, icon: 'people' },
+      { label: 'Activos', value: rows.filter(person => person.active).length, icon: 'check', tone: 'green' },
+      { label: 'Inactivos', value: rows.filter(person => !person.active).length, icon: 'viewOff' },
+      { label: 'Con turno configurado', value: rows.filter(person => person.shift_assignments?.length).length, icon: 'clock', tone: 'blue' },
+    ]} />}
+    {!loading && !!baseRows.length && <section className="attendance-chart-panel" aria-label="Personal por grupo"><header className="attendance-chart-panel__head"><div><h3>Personal por grupo</h3><p>Según la búsqueda y el estado · elige un grupo para filtrar la tabla</p></div><Icon name="filter" size={18} /></header><DistributionBars items={groupItems} label="Distribución de personal por grupo" selected={group} onSelect={key => setGroup(current => current === key ? '' : key)} /></section>}
     {!loading && data && !rows.length && <EmptyState title="Sin personal para mostrar" message="Cambia los filtros o solicita la sincronización desde Terminales." />}
-    {!!rows.length && <div className="data-table-scroll" role="region" aria-label="Lista de personal" tabIndex={0}><table className="data-table">
+    {!!rows.length && <div className="data-table-scroll" role="region" aria-label="Lista de personal" tabIndex={0}><table className="data-table attendance-data-table">
       <thead><tr><th>Personal</th><th>Documento</th><th>Grupo</th><th>Puesto</th><th>Empresa / contrato</th><th>Turno de reporte</th><th>Estado</th><th>Última marcación</th>{canManage && <th>Acciones</th>}</tr></thead>
-      <tbody>{rows.map(person => <tr key={person.id}><td>{person.name}<small className="attendance-register__secondary">Código {person.hikvision_person_id}</small></td><td>{person.document || '—'}</td><td>{GROUP_LABELS[person.group]}</td><td>{person.position || '—'}</td><td>{person.report_company || 'Sin clasificar'}<small className="attendance-register__secondary">{person.report_contract || 'Sin contrato asignado'}</small></td><td>{person.shift_assignments?.length ? `${person.shift_assignments.length} periodo(s) nocturno(s)` : 'Horario del grupo'}</td><td>{person.active ? 'Activo' : 'Inactivo'}</td><td>{stamp(person.last_event_at)}</td>{canManage && <td><button className="button button--secondary" aria-label={`Editar a ${person.name}`} disabled={saving} onClick={() => { setEditing({ ...person }); setShiftEditingId(null); setShiftEnd(''); setSaveError(null); setNotice('') }}>Editar<span className="sr-only"> a {person.name}</span></button></td>}</tr>)}</tbody>
+      <tbody>{rows.map(person => <tr key={person.id}><td className="attendance-person-name">{person.name}<small className="attendance-register__secondary">Código {person.hikvision_person_id}</small></td><td>{person.document || '—'}</td><td>{GROUP_LABELS[person.group]}</td><td>{person.position || '—'}</td><td>{person.report_company || 'Sin clasificar'}<small className="attendance-register__secondary">{person.report_contract || 'Sin contrato asignado'}</small></td><td>{person.shift_assignments?.length ? <StateTag tone="blue">{person.shift_assignments.length} periodo(s) nocturno(s)</StateTag> : 'Horario del grupo'}</td><td><StateTag tone={person.active ? 'green' : 'neutral'}>{person.active ? 'Activo' : 'Inactivo'}</StateTag></td><td>{stamp(person.last_event_at)}</td>{canManage && <td><button className="button button--secondary" aria-label={`Editar a ${person.name}`} disabled={saving} onClick={() => { setEditing({ ...person }); setShiftEditingId(null); setShiftEnd(''); setSaveError(null); setNotice('') }}><Icon name="edit" size={14} />Editar<span className="sr-only"> a {person.name}</span></button></td>}</tr>)}</tbody>
     </table></div>}
   </section>
 }
@@ -248,21 +286,27 @@ export function AttendanceDevices() {
     } catch (reason) { setActionError(reason as Error) } finally { setBusy(null) }
   }
   return <section className="workspace-panel attendance-register" aria-label="Terminales de asistencia">
-    <header className="panel-header"><h2>Terminales</h2><button className="button button--secondary" disabled={loading} onClick={refresh}>Actualizar lista</button></header>
+    <header className="panel-header attendance-register__head"><div className="attendance-register__heading"><Icon name="activity" size={19} /><h2>Terminales</h2></div><button className="button button--secondary" disabled={loading} onClick={refresh}><Icon name="refresh" size={15} />Actualizar lista</button></header>
     <p className="attendance-register__note">Una fila por equipo. El último contacto corresponde a una lectura entregada por el agente. Si un terminal deja de reportar, las marcaciones pueden estar pendientes de entrega.</p>
     {notice && <p className="attendance-register__note" role="status">{notice}</p>}
     {(error || actionError) && <ApiErrorNotice error={(error || actionError)!} retry={refresh} />}
     {loading && <SkeletonTable rows={3} />}
+    {!loading && data && <InsightStrip label="Estado de los terminales" items={[
+      { label: 'Equipos', value: data.length, icon: 'activity' },
+      { label: 'Conectados', value: data.filter(device => device.active && device.status === 'ONLINE').length, icon: 'check', tone: 'green' },
+      { label: 'Sin conexión', value: data.filter(device => device.active && device.status !== 'ONLINE').length, icon: 'warning', tone: 'amber' },
+      { label: 'Sincronización pendiente', value: data.filter(pendingSync).length, icon: 'refresh', tone: 'blue' },
+    ]} />}
     {!loading && data?.length === 0 && <EmptyState title="Sin terminales registrados" message="El administrador del sistema debe registrar y vincular el equipo Hikvision." />}
-    {!!data?.length && <div className="data-table-scroll" role="region" aria-label="Lista de terminales" tabIndex={0}><table className="data-table">
+    {!!data?.length && <div className="data-table-scroll" role="region" aria-label="Lista de terminales" tabIndex={0}><table className="data-table attendance-data-table">
       <thead><tr><th>Equipo</th><th>Ubicación</th><th>Último contacto</th><th>Última marcación</th><th>Estado</th><th>Diagnóstico del agente</th><th>Personal</th></tr></thead>
       <tbody>{data.map(device => <tr key={device.id}>
-        <td>{device.name}<small className="attendance-register__secondary">Hikvision · {device.model}</small></td><td>{device.location || 'Sin ubicación'}</td>
+        <td className="attendance-person-name">{device.name}<small className="attendance-register__secondary">Hikvision · {device.model}</small></td><td>{device.location || 'Sin ubicación'}</td>
         <td>{stamp(device.last_seen_at)}</td><td>{stamp(device.last_event_at)}</td>
-        <td>{!device.active ? 'Inactivo' : device.status === 'ONLINE' ? 'Conectado' : 'Sin conexión'}</td>
+        <td><StateTag tone={!device.active ? 'neutral' : device.status === 'ONLINE' ? 'green' : 'amber'}>{!device.active ? 'Inactivo' : device.status === 'ONLINE' ? 'Conectado' : 'Sin conexión'}</StateTag></td>
         <td>{device.agent_status ? DIAGNOSTICS[device.agent_status] || 'Sin diagnóstico' : device.paired ? 'Esperando reporte del agente' : 'Pendiente de vincular'}<small className="attendance-register__secondary">{device.agent_reported_at ? `Reportado: ${stamp(device.agent_reported_at)}` : 'Requiere el agente actualizado'}</small></td>
         <td>{pendingSync(device) ? 'Sincronización pendiente' : device.sync_completed_at ? `Sincronizado: ${stamp(device.sync_completed_at)}` : 'Sin sincronización solicitada'}
-          {canManage && <button className="button button--secondary attendance-register__sync" disabled={busy !== null || pendingSync(device) || !device.active || !device.paired} onClick={() => void sync(device)}>{busy === device.id ? 'Solicitando…' : 'Sincronizar personal'}</button>}
+          {canManage && <button className="button button--secondary attendance-register__sync" disabled={busy !== null || pendingSync(device) || !device.active || !device.paired} onClick={() => void sync(device)}><Icon name="refresh" size={14} />{busy === device.id ? 'Solicitando…' : 'Sincronizar personal'}</button>}
         </td>
       </tr>)}</tbody></table></div>}
   </section>

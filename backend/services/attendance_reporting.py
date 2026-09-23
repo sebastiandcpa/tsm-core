@@ -117,6 +117,22 @@ def history_report(args, now=None):
                 continue
             rows.append(row)
         day -= timedelta(days=1)
+    statuses = defaultdict(int)
+    issues = defaultdict(int)
+    daily = {}
+    for row in rows:
+        statuses[row['status']] += 1
+        for issue in row['issues']:
+            issues[issue] += 1
+        bucket = daily.setdefault(row['date'], {'date': row['date'], 'total': 0, 'complete': 0,
+                                                'incomplete': 0, 'no_record': 0, 'open': 0,
+                                                'unscheduled': 0})
+        bucket['total'] += 1
+        bucket[{'COMPLETE': 'complete', 'INCOMPLETE': 'incomplete',
+                'NO_RECORD': 'no_record', 'OPEN': 'open',
+                'UNSCHEDULED': 'unscheduled'}[row['status']]] += 1
     return {'rows': rows[(page - 1) * size:page * size], 'total': len(rows),
             'page': page, 'page_size': size, 'from': start.isoformat(), 'to': end.isoformat(),
-            'server_time': iso(now)}
+            'server_time': iso(now), 'summary': {'statuses': dict(statuses), 'issues': dict(issues),
+                                                'people': len({row['person_id'] for row in rows})},
+            'daily': [daily[key] for key in sorted(daily)]}
