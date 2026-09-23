@@ -33,3 +33,12 @@ it('ignora la carga inicial y muestra las marcaciones nuevas una por vez durante
   act(() => vi.advanceTimersByTime(5_000))
   expect(result.current.current).toBeNull()
 })
+
+it('no anuncia correcciones administrativas como movimientos del terminal', () => {
+  vi.useFakeTimers()
+  vi.setSystemTime(new Date('2026-09-23T16:04:30-05:00'))
+  const first = [event('1', 'IN', 0)]
+  const { result, rerender } = renderHook(({ events }) => useMovementNoticeQueue('2026-09-23', true, true, events, people), { initialProps: { events: first } })
+  rerender({ events: [...first, { ...event('2', 'OUT', 4), hikvisionEventId: null }] })
+  expect(result.current.current).toBeNull()
+})

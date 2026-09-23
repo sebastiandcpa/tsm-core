@@ -3,7 +3,6 @@ import { deleteJson, getJson, postJson } from '../../shared/api/client'
 import { useCan } from '../../shared/session'
 import { ApiErrorNotice } from '../../shared/ui/PageState'
 import { Icon } from '../../shared/ui/Icon'
-import { AttendanceHeading } from './AttendanceGlyph'
 import type { DailyStatus } from './AttendanceVisuals'
 
 /**
@@ -139,9 +138,7 @@ export function AttendanceCalendar() {
     .reduce((total, day) => total + day.incomplete + day.no_record, 0)
 
   return <section className="workspace-panel attendance-register attendance-calendar-panel" aria-label="Calendario de asistencia">
-    <header className="panel-header attendance-register__head">
-      <AttendanceHeading glyph="calendario" tone="alt">Calendario</AttendanceHeading>
-    </header>
+    <h2 className="sr-only">Calendario de asistencia</h2>
 
     {/* La banda del mes: aquí el color sí manda, porque es la pieza que ordena
         toda la vista y la que se busca primero al entrar. */}

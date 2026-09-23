@@ -4,7 +4,6 @@ import { ApiErrorNotice, EmptyState, SkeletonTable } from '../../shared/ui/PageS
 import { Icon } from '../../shared/ui/Icon'
 import { GROUP_LABELS, GROUP_ORDER } from './types'
 import { DailyHoursChart, InsightStrip, StateTag, type DailyHours, type VisualTone } from './AttendanceVisuals'
-import { AttendanceHeading } from './AttendanceGlyph'
 import {
   downloadReport, reportCsv, reportHours, reportXlsx, REPORT_ISSUES,
   SHIFT_NAMES, type AttendanceExport,
@@ -99,7 +98,7 @@ export function AttendanceExports() {
 
 
   return <section className="workspace-panel attendance-register" aria-label="Reportes de asistencia">
-    <header className="panel-header attendance-register__head"><AttendanceHeading glyph="reportes" tone="brand">Reportes de asistencia</AttendanceHeading></header>
+    <h2 className="sr-only">Reportes de asistencia</h2>
     <p className="attendance-register__note">Jornal, horas extras y trabajo en domingo o feriado según las reglas del reporte anterior. Puedes consultar hasta 31 días. Las marcaciones originales se conservan y “sin registro” queda pendiente de verificar.</p>
     <form onSubmit={generate}>
       <div className="attendance-register__filters attendance-register__filters--bar">

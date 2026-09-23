@@ -67,12 +67,18 @@ function soundPreference(): boolean {
   catch { return false }
 }
 
+/** El aviso audible pertenece al tablero fijo de planta, no a una consulta móvil. */
+function supportsPlantSound(): boolean {
+  return typeof window.matchMedia !== 'function'
+    || window.matchMedia('(hover: hover) and (pointer: fine)').matches
+}
+
 function syncedLabel(from: Date | null, now: Date): string {
-  if (!from) return 'Sin sincronizar'
+  if (!from) return 'Sin datos'
   const seconds = Math.max(0, Math.round((now.getTime() - from.getTime()) / 1000))
-  if (seconds < 10) return 'Actualizado ahora'
-  if (seconds < 60) return `Actualizado hace ${seconds} s`
-  return `Actualizado hace ${Math.round(seconds / 60)} min`
+  if (seconds < 10) return 'Al día'
+  if (seconds < 60) return `Hace ${seconds} s`
+  return `Hace ${Math.round(seconds / 60)} min`
 }
 
 /**
@@ -121,10 +127,11 @@ export function AttendancePage() {
     const notice = movementNotices.current
     if (!notice || notice.id === lastNoticeId.current) return
     lastNoticeId.current = notice.id
-    if (soundEnabled) playMovementSound(notice.type)
+    if (soundEnabled && supportsPlantSound() && document.visibilityState === 'visible') playMovementSound(notice.type)
   }, [movementNotices.current, soundEnabled])
 
   const toggleSound = async () => {
+    if (!supportsPlantSound()) return
     if (!soundEnabled && !(await enableMovementSound())) {
       setSoundUnavailable(true)
       return
@@ -312,25 +319,21 @@ export function AttendancePage() {
               type="button"
               className={`attendance-device-chip ${terminal.status === 'ONLINE' ? 'is-online' : 'is-offline'}`}
               onClick={() => setView('devices')}
-              title={deviceWhere(terminal)}
+              title={`${deviceLabel(terminal)} · ${deviceWhere(terminal)} · ${terminal.status === 'ONLINE' ? 'Conectado' : 'Sin conexión'}`}
+              aria-label={`${deviceLabel(terminal)}, ${terminal.status === 'ONLINE' ? 'conectado' : 'sin conexión'}. Ver terminales`}
             >
               <span className="attendance-device-chip__dot" aria-hidden="true" />
-              <span>
-                <strong>{deviceLabel(terminal)}</strong>
-                <small>{terminal.status === 'ONLINE'
-                  ? `Entregando · ${deviceWhere(terminal)}`
-                  : `Sin conexión · ${outage?.summary ?? ''}`}
-                  {devices.length > 1 ? ` · ${online.length}/${devices.length} equipos` : ''}</small>
-              </span>
+              <span>{devices.length > 1 ? `Terminales · ${online.length}/${devices.length}` : `Hikvision · ${terminal.status === 'ONLINE' ? 'En línea' : 'Sin conexión'}`}</span>
             </button>
           )}
-          {view === 'today' && <button
+          {view === 'today' && supportsPlantSound() && <button
             type="button"
             className="button button--secondary attendance-sound-toggle"
             aria-pressed={soundEnabled}
-            title={soundUnavailable ? 'Este navegador no permite reproducir sonido' : 'Sonido breve para cada nuevo ingreso o salida'}
+            aria-label={soundUnavailable ? 'Sonido no disponible' : soundEnabled ? 'Desactivar sonido' : 'Activar sonido'}
+            title={soundUnavailable ? 'Este navegador no permite reproducir sonido' : soundEnabled ? 'Desactivar sonido de marcaciones' : 'Activar sonido de marcaciones'}
             onClick={() => { void toggleSound() }}
-          ><Icon name={soundEnabled ? 'soundOn' : 'soundOff'} size={16} />{soundUnavailable ? 'Sonido no disponible' : soundEnabled ? 'Sonido activado' : 'Activar sonido'}</button>}
+          ><Icon name={soundEnabled ? 'soundOn' : 'soundOff'} size={17} /></button>}
           {view === 'today' && <button
             type="button"
             className="button button--secondary"

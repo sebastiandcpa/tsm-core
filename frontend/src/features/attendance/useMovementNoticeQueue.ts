@@ -33,7 +33,7 @@ export function useMovementNoticeQueue(
       return
     }
 
-    const recent = events.filter(event => !seen.current!.ids.has(event.id))
+    const recent = events.filter(event => !seen.current!.ids.has(event.id) && event.hikvisionEventId !== null)
       .filter(event => {
         const age = Date.now() - Date.parse(event.occurredAt)
         return age >= -60_000 && age <= RECENT_MS

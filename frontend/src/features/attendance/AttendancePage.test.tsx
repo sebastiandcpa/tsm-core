@@ -57,8 +57,16 @@ describe('AttendancePage', () => {
     const toggle = screen.getByRole('button', { name: 'Activar sonido' })
     expect(toggle.getAttribute('aria-pressed')).toBe('false')
     await userEvent.click(toggle)
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Sonido activado' }).getAttribute('aria-pressed')).toBe('true'))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Desactivar sonido' }).getAttribute('aria-pressed')).toBe('true'))
     expect(localStorage.getItem('tsm.attendance.sound')).toBe('on')
+  })
+
+  it('no ofrece sonido en un navegador táctil', () => {
+    localStorage.setItem('tsm.attendance.sound', 'on')
+    vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: false })))
+    vi.stubGlobal('fetch', vi.fn(async () => json(snapshot())))
+    render(<AttendancePage />)
+    expect(screen.queryByRole('button', { name: 'Desactivar sonido' })).toBeNull()
   })
 
   it('oculta los terminales a quien solo consulta asistencia', async () => {
@@ -133,10 +141,11 @@ describe('AttendancePage', () => {
       // Aparece en la tabla del personal y en el feed de movimientos.
       expect(screen.getAllByText('Persona Registrada').length).toBe(2)
     })
-    // El terminal se identifica por marca y modelo; el nombre del alta y su
-    // ubicación acompañan, que es lo que «Puerta principal» a secas no decía.
-    expect(screen.getByText('Hikvision DS-K1T342')).toBeTruthy()
-    expect(screen.getByText(/Entregando · Puerta principal · Ingreso principal/)).toBeTruthy()
+    // La cabecera queda compacta; el nombre completo y la ubicación siguen
+    // disponibles para lectores de pantalla y al pasar el cursor.
+    const deviceButton = screen.getByRole('button', { name: /Hikvision DS-K1T342, conectado/ })
+    expect(deviceButton.textContent).toBe('Hikvision · En línea')
+    expect(deviceButton.getAttribute('title')).toContain('Puerta principal · Ingreso principal')
     expect(screen.getAllByText('En planta').length).toBeGreaterThan(0)
     expect(screen.getByRole('button', { name: 'Terminales' })).toBeTruthy()
   })

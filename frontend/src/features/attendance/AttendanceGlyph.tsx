@@ -65,24 +65,5 @@ export function AttendanceGlyph({ name, size = 17 }: { name: AttendanceGlyphName
   )
 }
 
-/**
- * Acento de cada vista. No es decoración: es la señal de en qué parte del
- * módulo está uno —operación, sistema, calendario, revisión— y aparece sólo
- * en dos sitios, la pestaña activa y la cabecera del panel, para que siga
- * significando algo.
- */
+/** Acento de navegación de cada vista. */
 export type AttendanceTone = 'brand' | 'info' | 'alt' | 'warning'
-
-/** Cabecera de panel: el glifo de la vista en su placa, y el título. */
-export function AttendanceHeading({ glyph, tone, children }: {
-  glyph: AttendanceGlyphName
-  tone: AttendanceTone
-  children: React.ReactNode
-}) {
-  return (
-    <div className={`attendance-register__heading is-${tone}`}>
-      <span className="attendance-glyph-chip"><AttendanceGlyph name={glyph} size={18} /></span>
-      <h2>{children}</h2>
-    </div>
-  )
-}
