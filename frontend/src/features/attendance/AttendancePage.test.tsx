@@ -56,6 +56,17 @@ describe('AttendancePage', () => {
     expect(screen.queryByText('Hikvision DS-K1T342')).toBeNull()
   })
 
+  it('deja a RR. HH. el módulo entero menos los terminales', async () => {
+    // Es el reparto que pidió el dueño del sistema: RR. HH. lleva el padrón,
+    // el calendario y las justificaciones, pero un token del agente mal
+    // rotado deja marcaciones sin entregar, y eso es soporte.
+    vi.stubGlobal('fetch', vi.fn(async () => json(snapshot())))
+    render(<SessionProvider user={{ id: 3, display_name: 'Recursos Humanos', roles: ['recursos_humanos'], permissions: ['attendance.view', 'attendance.manage', 'attendance.justify'] }}><AttendancePage /></SessionProvider>)
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Personal' })).toBeTruthy())
+    expect(screen.getByRole('button', { name: 'Calendario' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Terminales' })).toBeNull()
+  })
+
   it('declara el módulo sin conectar en vez de dibujar un tablero vacío', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => json(snapshot())))
     render(<AttendancePage />)
@@ -101,7 +112,7 @@ describe('AttendancePage', () => {
       }],
     }))))
 
-    render(<SessionProvider user={{ id: 1, display_name: 'Admin', roles: ['administrador_sistema'], permissions: ['attendance.view', 'attendance.manage'] }}><AttendancePage /></SessionProvider>)
+    render(<SessionProvider user={{ id: 1, display_name: 'Admin', roles: ['administrador_sistema'], permissions: ['attendance.view', 'attendance.manage', 'attendance.devices.manage'] }}><AttendancePage /></SessionProvider>)
     await waitFor(() => {
       // Aparece en la tabla del personal y en el feed de movimientos.
       expect(screen.getAllByText('Persona Registrada').length).toBe(2)

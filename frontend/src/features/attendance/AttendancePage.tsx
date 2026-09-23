@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react'
 import { Icon } from '../../shared/ui/Icon'
-import { useCan, useSession } from '../../shared/session'
+import { useCan } from '../../shared/session'
 import { FilterMenu, type FilterMenuOption } from '../../shared/ui/FilterMenu'
 import { ApiErrorNotice, ApiErrorState, EmptyState, SkeletonTable } from '../../shared/ui/PageState'
 import { MovementFeed } from './components/MovementFeed'
@@ -10,7 +10,10 @@ import { deviceLabel, deviceWhere, offlineCause } from './device'
 import { dayKey, derivePresence, normalizeText } from './presence'
 import { formatHours, shiftShape, workdayHours, type ShiftShape, type WorkdayHours } from './workday'
 import { shiftAxis } from './AttendanceVisuals'
-import { GROUP_LABELS, GROUP_ORDER, type AttendanceGroup, type PresenceStatus } from './types'
+import {
+  ATTENDANCE_DEVICES_PERMISSION, GROUP_LABELS, GROUP_ORDER,
+  type AttendanceGroup, type PresenceStatus,
+} from './types'
 import { useAttendanceToday } from './useAttendanceToday'
 import { useMovementNoticeQueue } from './useMovementNoticeQueue'
 import './attendance.css'
@@ -78,8 +81,7 @@ function syncedLabel(from: Date | null, now: Date): string {
  */
 export function AttendancePage() {
   const [view, setView] = useState<AttendanceView>('today')
-  const session = useSession()
-  const canSeeDevices = useCan('attendance.manage') && Boolean(session?.roles.includes('administrador_sistema'))
+  const canSeeDevices = useCan(ATTENDANCE_DEVICES_PERMISSION)
   const { snapshot, now, lastSyncAt, loading, error, staleError, refreshing, refresh } =
     useAttendanceToday()
   const { people, events, devices } = snapshot

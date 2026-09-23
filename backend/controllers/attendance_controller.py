@@ -3,7 +3,9 @@
 Dos públicos distintos comparten este prefijo:
 
 - **La pantalla**, con sesión de Flask-Login y permiso ``attendance.view`` para
-  leer, ``attendance.manage`` para administrar padrón y terminales.
+  leer, ``attendance.manage`` para administrar padrón, turnos y feriados,
+  ``attendance.justify`` para cerrar una jornada con su motivo y
+  ``attendance.devices.manage`` para los terminales.
 - **El agente del terminal**, que no tiene sesión. Se autentica con el token
   que se le emitió al equipo (``X-TSM-Attendance-Token`` o
   ``Authorization: Bearer``) y sólo puede entregar marcaciones y consultar su
@@ -685,10 +687,8 @@ def register_attendance_routes(bp, api_error, permission_required):
     # ------------------------------------------------------------- terminales
 
     @bp.get('/attendance/devices')
-    @permission_required('attendance.manage')
+    @permission_required('attendance.devices.manage')
     def attendance_devices():
-        if not current_user.has_role('administrador_sistema'):
-            return api_error('PERMISSION_DENIED', 'Solo el administrador del sistema puede ver los terminales.', 403)
         blocked = schema_guard()
         if blocked:
             return blocked
@@ -699,7 +699,7 @@ def register_attendance_routes(bp, api_error, permission_required):
         })
 
     @bp.post('/attendance/devices')
-    @permission_required('attendance.manage')
+    @permission_required('attendance.devices.manage')
     def attendance_create_device():
         """Da de alta un terminal y devuelve su token **una sola vez**."""
         blocked = schema_guard()
@@ -737,7 +737,7 @@ def register_attendance_routes(bp, api_error, permission_required):
         }), 201
 
     @bp.post('/attendance/devices/<int:device_id>/token')
-    @permission_required('attendance.manage')
+    @permission_required('attendance.devices.manage')
     def attendance_rotate_device_token(device_id):
         blocked = schema_guard()
         if blocked:
@@ -752,7 +752,7 @@ def register_attendance_routes(bp, api_error, permission_required):
     # ---------------------------------------------------------------- agente
 
     @bp.post('/attendance/devices/<int:device_id>/sync')
-    @permission_required('attendance.manage')
+    @permission_required('attendance.devices.manage')
     def attendance_request_sync(device_id):
         blocked = schema_guard()
         if blocked:

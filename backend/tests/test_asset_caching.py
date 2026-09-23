@@ -30,7 +30,7 @@ def _built(pattern):
     return names[0]
 
 
-@pytest.mark.parametrize('pattern', ('index-*.js', 'index-*.css'))
+@pytest.mark.parametrize('pattern', ('index-*.js', 'index-*.css', 'AuthenticatedApp-*.js'))
 def test_hashed_assets_are_cached_forever(client, pattern):
     name = _built(pattern)
     response = client.get(f'/assets/{name}')
@@ -57,12 +57,22 @@ def test_assets_without_a_content_hash_stay_revalidated():
     assert _is_content_hashed('index-BlQVOHW5.js') is True
     assert _is_content_hashed('exceljs.min-CHFnwBeF.js') is True
     assert _is_content_hashed('tsm-core-logo-dark-B4VwR9sB.png') is True
+    # La huella es base64url y puede llevar guion, dentro o al final. Estos
+    # tres son nombres reales de un build: cuando el guion quedó fuera del
+    # patrón, la hoja de estilos principal se servía con `no-cache` y el
+    # navegador volvía a pedirla en cada carga.
+    assert _is_content_hashed('index-DQcf-JVw.css') is True
+    assert _is_content_hashed('AuthenticatedApp-BBwxorW-.css') is True
+    assert _is_content_hashed('exceljs.min-DYP-VwaA.js') is True
 
     assert _is_content_hashed('favicon.ico') is False
     assert _is_content_hashed('favicon.png') is False
     assert _is_content_hashed('apple-touch-icon.png') is False
     # Un sufijo corto no es una huella de Vite.
     assert _is_content_hashed('logo-v2.png') is False
+    # Un nombre con guiones tampoco: `touch-icon` son once caracteres válidos,
+    # pero no son los ocho exactos que escribe Vite.
+    assert _is_content_hashed('apple-touch-icon-grande.png') is False
 
 
 def test_conventional_favicon_path_is_served_and_revalidated(client):

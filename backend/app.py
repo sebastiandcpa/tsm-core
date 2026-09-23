@@ -14,6 +14,7 @@ from sqlalchemy import text
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import ArgumentError
 from utils.database_settings import apply_ssl_defaults, describe, engine_options
+from utils.http_compression import install_compression
 from utils.logging_config import configure_structured_logging
 from werkzeug.middleware.proxy_fix import ProxyFix
 
@@ -269,6 +270,10 @@ app.config['SQLALCHEMY_ENGINE_OPTIONS'] = engine_options(db_url)
 db.init_app(app)
 migrate.init_app(app, db)
 limiter.init_app(app)
+# Primero en registrarse, último en ejecutarse: Flask llama los
+# `after_request` en orden inverso, y comprimir tiene que ser el paso
+# final, cuando el cuerpo y las cabeceras ya no van a cambiar.
+install_compression(app)
 configure_structured_logging(app)
 csrf = CSRFProtect(app)
 if is_production and app.config['RATELIMIT_STORAGE_URI'] == 'memory://':
@@ -521,11 +526,17 @@ IMMUTABLE_ASSET_MAX_AGE = 31536000
 #: `favicon.png` y `apple-touch-icon.png`, que NO llevan huella: cachearlos un
 #: año significaría que un cambio de icono no llega nunca a quien ya visitó la
 #: aplicación.
-#: El guion queda FUERA de la clase de caracteres a propósito: con él dentro,
-#: `apple-touch-icon.png` pasaba por huella porque `touch-icon` son diez
-#: caracteres válidos repartidos en dos segmentos. La huella es un único
-#: segmento final de ocho caracteres o más.
-_HASHED_ASSET_PATTERN = re.compile(r'-[A-Za-z0-9_]{8,}\.[A-Za-z0-9]+$')
+#:
+#: La huella es base64url, así que puede contener guion: `index-DQcf-JVw.css`
+#: y `AuthenticatedApp-BBwxorW-.css` son nombres reales de este build. Por eso
+#: el guion va DENTRO de la clase de caracteres y la longitud es EXACTA, no
+#: «ocho o más»: con el guion dentro y longitud abierta, `apple-touch-icon.png`
+#: volvería a pasar por huella porque `touch-icon` son once caracteres válidos.
+#: Con longitud exacta no hay ambigüedad: `-touch-ic` no termina en punto.
+VITE_CONTENT_HASH_LENGTH = 8
+_HASHED_ASSET_PATTERN = re.compile(
+    r'-[A-Za-z0-9_-]{%d}\.[A-Za-z0-9]+$' % VITE_CONTENT_HASH_LENGTH
+)
 
 
 def _is_content_hashed(filename):

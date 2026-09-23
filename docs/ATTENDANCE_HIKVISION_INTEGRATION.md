@@ -68,7 +68,18 @@ cd backend
 ```
 
 Crea `attendance_devices`, `attendance_people` y `attendance_events`, y
-concede `attendance.manage` al administrador del sistema.
+reparte los permisos del módulo entre los cuatro roles que lo tocan:
+
+| Rol | Ve | Padrón, turnos y feriados | Justifica jornadas | Terminales |
+|---|---|---|---|---|
+| Administrador del sistema | sí | sí | sí | sí |
+| Recursos Humanos | sí | sí | sí | no |
+| Administración | sí | no | no | no |
+| Gerencia | sí | no | no | no |
+
+Administración es la jefatura de RR. HH.: revisa el registro de horas, así que
+no lo escribe. Los terminales quedan fuera de RR. HH. porque rotar mal el token
+del agente deja marcaciones sin entregar, y eso es soporte, no personal.
 
 Hasta que se aplique, la API responde `409 SCHEMA_REQUIRED` y la pantalla lo
 dice con todas sus letras en vez de fallar.
@@ -78,7 +89,7 @@ dice con todas sus letras en vez de fallar.
 ## 4. Dar de alta el terminal
 
 ```
-POST /api/v1/attendance/devices          (sesión con attendance.manage)
+POST /api/v1/attendance/devices          (sesión con attendance.devices.manage)
 {
   "name": "Puerta principal",
   "model": "DS-K1T342",
@@ -639,12 +650,15 @@ persona, ese diccionario es lo que se muda a la base de datos.
 | GET | `/api/v1/attendance/today` | `attendance.view` |
 | GET | `/api/v1/attendance/people` | `attendance.view` |
 | GET | `/api/v1/attendance/people/<id>/history?days=N` | `attendance.view` |
-| GET | `/api/v1/attendance/devices` | `attendance.view` |
+| GET | `/api/v1/attendance/report/holidays` | `attendance.view` |
+| POST | `/api/v1/attendance/report/holidays` | `attendance.manage` |
 | POST | `/api/v1/attendance/people` | `attendance.manage` |
 | PATCH | `/api/v1/attendance/people/<id>` | `attendance.manage` |
 | POST | `/api/v1/attendance/people/sync` | `attendance.manage` o token |
-| POST | `/api/v1/attendance/devices` | `attendance.manage` |
-| POST | `/api/v1/attendance/devices/<id>/token` | `attendance.manage` |
+| PUT | `/api/v1/attendance/people/<id>/justifications/<día>` | `attendance.justify` |
+| GET | `/api/v1/attendance/devices` | `attendance.devices.manage` |
+| POST | `/api/v1/attendance/devices` | `attendance.devices.manage` |
+| POST | `/api/v1/attendance/devices/<id>/token` | `attendance.devices.manage` |
 | GET | `/api/v1/attendance/agent/session` | token del terminal |
 | POST | `/api/v1/attendance/events` | token del terminal |
 | POST | `/api/v1/attendance/events/hook/<token>` | el token va en la URL |

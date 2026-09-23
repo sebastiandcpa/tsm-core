@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { getAttendanceToday, type AttendanceSnapshot } from './api'
+import { pollWhileVisible } from './polling'
 
 /** Cada cuánto se vuelve a pedir la jornada. */
 export const REFRESH_INTERVAL_MS = 30_000
@@ -88,11 +89,11 @@ export function useAttendanceToday(): AttendanceToday {
     }
 
     load(!loaded.current)
-    const timer = window.setInterval(() => load(false), REFRESH_INTERVAL_MS)
+    const stopPolling = pollWhileVisible(() => load(false), REFRESH_INTERVAL_MS)
     return () => {
       active = false
       controller.abort()
-      window.clearInterval(timer)
+      stopPolling()
     }
   }, [reloadKey])
 

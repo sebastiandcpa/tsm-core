@@ -66,7 +66,7 @@ it('consulta el histórico por rango y reinicia la página al cambiar filtros', 
 it('muestra cada terminal y evita duplicar una sincronización pendiente', async () => {
   const device = { id: 1, name: 'Ingreso principal', model: 'DS-K1T342', location: 'Planta', active: true, paired: true, status: 'OFFLINE', agent_status: 'UNREACHABLE', last_seen_at: null, last_event_at: null, sync_requested_at: '2026-09-22T12:00:00Z', sync_completed_at: null }
   vi.stubGlobal('fetch', vi.fn(async (_path: RequestInfo | URL, _options?: RequestInit) => response([device, { ...device, id: 2, name: 'Ingreso oficina', status: 'ONLINE', sync_requested_at: null }])))
-  render(<SessionProvider user={{ id: 1, display_name: 'Admin', roles: [], permissions: ['attendance.manage'] }}><AttendanceDevices /></SessionProvider>)
+  render(<SessionProvider user={{ id: 1, display_name: 'Admin', roles: [], permissions: ['attendance.devices.manage'] }}><AttendanceDevices /></SessionProvider>)
   await screen.findByText('Ingreso principal')
   expect(screen.getByText('Ingreso oficina')).toBeTruthy()
   expect((screen.getAllByRole('button', { name: 'Sincronizar personal' })[0] as HTMLButtonElement).disabled).toBe(true)

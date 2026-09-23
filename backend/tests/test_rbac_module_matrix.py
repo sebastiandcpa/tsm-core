@@ -23,7 +23,7 @@ from utils.rbac_catalog import (
 
 # ROL -> módulos con VER = SÍ. Transcripción literal de la matriz.
 MATRIZ = {
-    'administracion': {'dashboard', 'orders'},
+    'administracion': {'dashboard', 'orders', 'attendance'},
     'administrador_sistema': {
         'dashboard', 'orders', 'production', 'production_order',
         'planning', 'production_personnel', 'attendance', 'labor', 'warehouse',
@@ -34,7 +34,7 @@ MATRIZ = {
     # Comercial y Planeamiento cotizan y programan contra las horas ya
     # gastadas, así que alcanzan el tareo y su costo.
     'comercial': {'dashboard', 'orders', 'reports', 'labor'},
-    'gerencia': {'dashboard', 'orders', 'labor'},
+    'gerencia': {'dashboard', 'orders', 'labor', 'attendance'},
     'logistica': {'dashboard', 'orders', 'requirements'},
     'planeamiento': {'dashboard', 'orders', 'planning', 'labor'},
     # Sin 'labor': las horas del personal quedan entre Gerencia y planta.
@@ -44,13 +44,16 @@ MATRIZ = {
     # El coordinador de planta registra el tareo diario: es quien sabe qué hizo
     # cada trabajador. El costo de esas horas sigue fuera de su alcance.
     'produccion_planta': {'orders', 'labor'},
+    # RR. HH. existe para una sola pantalla. Que la lista sea de un elemento no
+    # es un olvido: la operación del taller no es asunto suyo.
+    'recursos_humanos': {'attendance'},
 }
 
 VISIBILIDAD = {key: permission for key, _label, permission, _group in MODULE_CATALOG}
 GRANTS = {key: set(permissions) for key, _name, permissions in ROLE_SEED}
 
 
-def test_el_catalogo_cubre_los_diez_roles_de_la_matriz():
+def test_el_catalogo_cubre_los_roles_de_la_matriz():
     assert set(GRANTS) == set(MATRIZ)
 
 

@@ -5,8 +5,10 @@ import { ApiErrorNotice, EmptyState, SkeletonTable } from '../../shared/ui/PageS
 import { Icon } from '../../shared/ui/Icon'
 import { Modal } from '../../shared/ui/Modal'
 import { JustifyForm } from './components/JustifyForm'
+import { pollWhileVisible } from './polling'
 import {
-  ATTENDANCE_JUSTIFY_PERMISSION, GROUP_LABELS, GROUP_ORDER, JUSTIFICATION_LABELS,
+  ATTENDANCE_DEVICES_PERMISSION, ATTENDANCE_JUSTIFY_PERMISSION,
+  GROUP_LABELS, GROUP_ORDER, JUSTIFICATION_LABELS,
   type AttendanceGroup, type AttendanceJustification, type JustificationReason,
 } from './types'
 import { formatHours } from './workday'
@@ -84,8 +86,8 @@ function useResource<T>(path: string) {
       } finally { inFlight = false; if (!abort.signal.aborted) setLoading(false) }
     }
     void load()
-    const interval = window.setInterval(() => { void load() }, 30_000)
-    return () => { abort.abort(); window.clearInterval(interval) }
+    const stopPolling = pollWhileVisible(() => { void load() }, 30_000)
+    return () => { abort.abort(); stopPolling() }
   }, [path, version])
   return { data, error, loading, refresh: () => setVersion(value => value + 1) }
 }
@@ -316,7 +318,7 @@ export function AttendancePeople() {
 
 export function AttendanceDevices() {
   const { data, loading, error, refresh } = useResource<Device[]>('/api/v1/attendance/devices')
-  const canManage = useCan('attendance.manage')
+  const canManage = useCan(ATTENDANCE_DEVICES_PERMISSION)
   const [busy, setBusy] = useState<number | null>(null)
   const [actionError, setActionError] = useState<Error | null>(null)
   const [notice, setNotice] = useState('')

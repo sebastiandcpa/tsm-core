@@ -104,8 +104,11 @@ export const NAV_GROUPS: NavGroup[] = [
         permission: 'users.manage',
       },
       {
-        // Módulo independiente del MES: permiso propio, hoy concedido sólo al
-        // administrador del sistema (utils/rbac_catalog.MODULE_CATALOG).
+        // Módulo independiente del MES: permiso propio, concedido a RR. HH.,
+        // Gerencia, Administración y el administrador del sistema
+        // (utils/rbac_catalog.MODULE_CATALOG). Para RR. HH. es su única
+        // pantalla, así que también es su destino al entrar: HomeRedirect
+        // resuelve al primer módulo que el usuario realmente tiene.
         to: '/attendance',
         label: 'Control de asistencia',
         description: 'Presencia, últimas marcaciones y alertas de la jornada.',

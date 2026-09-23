@@ -73,14 +73,20 @@ PERMISSION_SEED = (
     # del personal). No se cuelga de `users.manage` para poder concederlo a
     # RR. HH. sin entregar la administración de usuarios.
     ('attendance.view', 'Consultar control de asistencia'),
-    # Padrón y terminales: quien empareja a una persona con su employeeNo del
-    # equipo y emite el token del agente. Es configuración del módulo, no
-    # lectura del tablero, y por eso va aparte de `attendance.view`.
-    ('attendance.manage', 'Administrar personal y terminales de asistencia'),
+    # Padrón, turnos y feriados: quien empareja a una persona con su
+    # employeeNo del equipo, le asigna jornada y marca los días no laborables.
+    # Es configuración del módulo, no lectura del tablero, y por eso va
+    # aparte de `attendance.view`.
+    ('attendance.manage', 'Administrar padrón, turnos y feriados de asistencia'),
     # Justificar una jornada —obra, permiso, vacaciones— es el trabajo diario de
     # RR. HH., no configuración del módulo: estrena su propia llave para poder
-    # dársela a Administración sin entregarle el padrón ni los terminales.
+    # dársela sin entregar el padrón ni los terminales.
     ('attendance.justify', 'Justificar jornadas de asistencia'),
+    # El terminal es la única pieza del módulo que no es trabajo de oficina:
+    # dar de alta un equipo o rotar el token del agente deja marcaciones sin
+    # entregar si sale mal. Se separa de `attendance.manage` para que RR. HH.
+    # administre padrón, turnos y feriados sin poder tocar los equipos.
+    ('attendance.devices.manage', 'Administrar terminales de asistencia'),
     ('users.manage', 'Gestionar usuarios'),
     ('roles.manage', 'Gestionar roles'),
     ('permissions.manage', 'Gestionar permisos'),
@@ -161,6 +167,7 @@ ROLE_SEED = (
         'requirements.view', 'requirements.create', 'requirements.edit',
         'requirements.status', 'requirements.export', 'requirements.delete',
         'attendance.view', 'attendance.manage', 'attendance.justify',
+        'attendance.devices.manage',
         'users.manage', 'roles.manage', 'permissions.manage',
         'settings.manage', 'audit.view',
     )),
@@ -244,11 +251,10 @@ ROLE_SEED = (
         'production.labor.audit',
     )),
 
-    # Control de asistencia lo ven Gerencia y Administración además del
-    # administrador del sistema, y nadie más: quién entró, a qué hora y
+    # Control de asistencia lo ven Gerencia, Administración y RR. HH. además
+    # del administrador del sistema, y nadie más: quién entró, a qué hora y
     # cuántas horas extras hizo es información de personal, no de planta.
-    # Administrar el padrón y los terminales (`attendance.manage`) sigue
-    # siendo del administrador del sistema.
+    # Gerencia y Administración miran; RR. HH. es quien escribe.
     ('gerencia', 'Gerencia', _SEGUIMIENTO_CONSULTA + (
         'dashboard.view', 'ot.view',
         'production.labor.view', 'production.labor_cost.view',
@@ -256,9 +262,23 @@ ROLE_SEED = (
         'attendance.view',
     )),
 
+    # Administración es la jefatura de RR. HH.: revisa lo que RR. HH. registra
+    # y por eso sólo lee. Justificar una jornada corrige el registro de horas
+    # de una persona; quien supervisa ese registro no debería poder cambiarlo
+    # sin dejar de ser control.
     ('administracion', 'Administración', _SEGUIMIENTO_CONSULTA + (
         'dashboard.view', 'ot.view',
-        'attendance.view', 'attendance.justify',
+        'attendance.view',
+    )),
+
+    # Recursos Humanos existe para una sola pantalla: control de asistencia.
+    # Dentro de ella hace el trabajo completo —padrón, turnos, feriados y
+    # justificación de jornadas— y fuera de ella no ve nada, ni el dashboard
+    # ni las órdenes de trabajo: la operación del taller no es asunto suyo.
+    # Los terminales quedan fuera (`attendance.devices.manage`): un token mal
+    # rotado deja de entregar marcaciones y eso es soporte, no personal.
+    ('recursos_humanos', 'Recursos Humanos', (
+        'attendance.view', 'attendance.manage', 'attendance.justify',
     )),
 )
 
@@ -291,7 +311,10 @@ MODULE_PERMISSIONS = {
     'production_personnel': (
         'users.manage', 'production.personnel.rate.manage',
     ),
-    'attendance': ('attendance.view', 'attendance.manage', 'attendance.justify'),
+    'attendance': (
+        'attendance.view', 'attendance.manage', 'attendance.justify',
+        'attendance.devices.manage',
+    ),
     'warehouse': (
         'warehouse.view', 'warehouse.movements.create',
         'warehouse.kardex.view', 'warehouse.adjust',

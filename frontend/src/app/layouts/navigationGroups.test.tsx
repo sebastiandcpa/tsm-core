@@ -40,6 +40,8 @@ const MATRIZ: Record<string, string[]> = {
     VER.requerimientos,
   ],
   produccion_planta: [VER.orders, VER.tareo],
+  // RR. HH. existe para una sola pantalla.
+  recursos_humanos: [VER.asistencia],
 }
 
 function user(role: string): CurrentUser {
@@ -162,6 +164,15 @@ describe('Visibilidad por rol', () => {
     expect(topLevelOf('produccion_planta')).toEqual(['Órdenes de trabajo'])
     expect(groupsOf('produccion_planta')).toEqual(['Personal'])
     expect(modulesOf('produccion_planta')).toEqual(['Tareo de producción'])
+  })
+
+  it('RR. HH. entra a Control de asistencia y a nada más', () => {
+    // El menú completo de RR. HH. es una entrada. Si alguna vez aparece otra,
+    // es que un permiso se coló en el rol: la operación del taller no es
+    // asunto suyo.
+    expect(topLevelOf('recursos_humanos')).toEqual([])
+    expect(groupsOf('recursos_humanos')).toEqual(['Personal'])
+    expect(modulesOf('recursos_humanos')).toEqual(['Control de asistencia'])
   })
 
   it('no dibuja el grupo vacío en el marcado, no sólo en los datos', () => {

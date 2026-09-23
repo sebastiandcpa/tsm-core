@@ -133,15 +133,21 @@ export const STATUS_LABELS: Record<PresenceStatus, string> = {
 
 /**
  * Permiso de visibilidad del módulo, declarado en `utils/rbac_catalog`
- * (MODULE_CATALOG) y concedido a Gerencia, Administración y el administrador
- * del sistema. Las acciones
- * posteriores —exportación, corrección de marcaciones— estrenarán sus propias
- * llaves cuando existan esas pantallas.
+ * (MODULE_CATALOG) y concedido a RR. HH., Gerencia, Administración y el
+ * administrador del sistema. Gerencia y Administración se quedan aquí: miran
+ * el módulo sin poder cambiarlo.
  */
 export const ATTENDANCE_VIEW_PERMISSION = 'attendance.view'
 
 /**
  * Cerrar una jornada con su motivo. Es el trabajo diario de RR. HH. y por eso
- * va aparte de `attendance.manage`, que administra padrón y terminales.
+ * va aparte de `attendance.manage`, que lleva padrón, turnos y feriados.
  */
 export const ATTENDANCE_JUSTIFY_PERMISSION = 'attendance.justify'
+
+/**
+ * Los terminales. Dar de alta un equipo o rotar el token del agente deja
+ * marcaciones sin entregar si sale mal: es soporte, no personal, y por eso
+ * RR. HH. administra el resto del módulo sin llegar a esta pestaña.
+ */
+export const ATTENDANCE_DEVICES_PERMISSION = 'attendance.devices.manage'

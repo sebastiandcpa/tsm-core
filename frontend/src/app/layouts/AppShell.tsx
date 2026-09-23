@@ -41,6 +41,7 @@ const ROLE_LABELS: Record<string, string> = {
   comercial: 'Comercial',
   gerencia: 'Gerencia',
   administracion: 'Administración',
+  recursos_humanos: 'Recursos Humanos',
 }
 
 interface AppShellProps {

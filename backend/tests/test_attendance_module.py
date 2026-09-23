@@ -20,7 +20,7 @@ from utils.rbac_catalog import ROLE_SEED
 
 @pytest.fixture()
 def attendance_admin(app, client):
-    """Sesión con los dos permisos del módulo.
+    """Sesión del administrador del sistema: el módulo entero, terminales incluidos.
 
     El fallback legado de ``rol='admin'`` no los incluye a propósito: el
     módulo se publicó con RBAC V2 y su llave se concede por rol, no por el
@@ -42,7 +42,8 @@ def attendance_admin(app, client):
         permissions = []
         for key, label in (
             ('attendance.view', 'Consultar control de asistencia'),
-            ('attendance.manage', 'Administrar personal y terminales de asistencia'),
+            ('attendance.manage', 'Administrar padrón, turnos y feriados de asistencia'),
+            ('attendance.devices.manage', 'Administrar terminales de asistencia'),
         ):
             permission = PermisoSistema.query.filter_by(clave=key).first()
             if permission is None:
@@ -63,14 +64,14 @@ def attendance_admin(app, client):
 
 @pytest.fixture()
 def rrhh(app, client):
-    """Sesión de Administración: consulta y justifica, pero no administra.
+    """Sesión de RR. HH.: consulta y justifica, sin tocar los terminales.
 
     Es el reparto que estrena el módulo: quien cierra una jornada no necesita
-    tocar el padrón ni los terminales.
+    dar de alta un equipo ni rotar el token del agente.
     """
     with app.app_context():
         user = Usuario(
-            username='rrhh', nombre='Administración', rol='viewer',
+            username='rrhh', nombre='Recursos Humanos', rol='viewer',
             activo=True, password_hash='x',
         )
         db.session.add(user)
@@ -644,17 +645,50 @@ def test_attendance_reader_cannot_request_sync(client, login, terminal):
     assert client.post(f'/api/v1/attendance/devices/{terminal["device_id"]}/sync', json={}).status_code == 403
 
 
-def test_only_system_administrator_can_list_devices(attendance_admin, client, app, terminal):
-    # Tener el permiso de gestión en otro rol no revela la configuración de equipos.
-    assert client.get('/api/v1/attendance/devices').status_code == 403
+def test_managing_the_roster_does_not_reveal_the_terminals(app, client, terminal):
+    """RR. HH. lleva el padrón; la configuración de los equipos no es suya.
+
+    El token del agente vive en esta pantalla: rotarlo mal deja marcaciones sin
+    entregar. Por eso los terminales tienen su propia llave y no viajan con
+    `attendance.manage`.
+    """
     with app.app_context():
-        user = Usuario.query.filter_by(username='asistencia').one()
-        role = RolSistema(clave='administrador_sistema', nombre='Administrador del sistema', activo=True)
-        role.permisos = list(user.roles[0].permisos)
+        user = Usuario(
+            username='padron', nombre='Recursos Humanos', rol='viewer',
+            activo=True, password_hash='x',
+        )
+        db.session.add(user)
+        db.session.flush()
+        role = RolSistema(clave='rol_padron', nombre='Padrón', activo=True)
+        permissions = []
+        for key, label in (
+            ('attendance.view', 'Consultar control de asistencia'),
+            ('attendance.manage', 'Administrar padrón, turnos y feriados de asistencia'),
+        ):
+            permission = PermisoSistema.query.filter_by(clave=key).first()
+            if permission is None:
+                permission = PermisoSistema(clave=key, nombre=label)
+                db.session.add(permission)
+            permissions.append(permission)
         db.session.add(role)
-        user.roles.append(role)
+        role.permisos = permissions
+        user.roles = [role]
         db.session.commit()
-    response = client.get('/api/v1/attendance/devices')
+        user_id = user.id
+    with client.session_transaction() as session:
+        session['_user_id'] = str(user_id)
+        session['_fresh'] = True
+
+    assert client.get('/api/v1/attendance/devices').status_code == 403
+    assert client.post(
+        f'/api/v1/attendance/devices/{terminal["device_id"]}/token', json={},
+    ).status_code == 403
+    # El padrón sí: es la parte del módulo que sí le toca.
+    assert client.get('/api/v1/attendance/people').status_code == 200
+
+
+def test_the_system_administrator_lists_the_terminals(attendance_admin, terminal):
+    response = attendance_admin.get('/api/v1/attendance/devices')
     assert response.status_code == 200
     assert response.get_json()['data'][0]['id'] == terminal['device_id']
 
@@ -733,8 +767,8 @@ def test_history_reports_days_without_marking(client, attendance_admin, app, ter
     assert any(row['first_in'] is None for row in rows)
 
 
-def test_only_three_roles_can_open_the_module():
-    """Asistencia la ven Gerencia, Administración y el administrador del sistema.
+def test_only_four_roles_can_open_the_module():
+    """Asistencia la ven RR. HH., Gerencia, Administración y el administrador.
 
     Es una decisión del dueño del sistema, no una consecuencia de cómo quedó
     armada la semilla: quien entró, a qué hora y cuántas horas extras hizo es
@@ -745,15 +779,90 @@ def test_only_three_roles_can_open_the_module():
         key for key, _name, permissions in ROLE_SEED
         if 'attendance.view' in permissions
     }
-    assert readers == {'administrador_sistema', 'gerencia', 'administracion'}
+    assert readers == {
+        'administrador_sistema', 'gerencia', 'administracion', 'recursos_humanos',
+    }
 
-    # Emparejar personas y emitir tokens del agente sigue siendo configuración:
-    # se mira, no se administra, desde Gerencia y Administración.
+    # Padrón, turnos y feriados los lleva RR. HH.; Gerencia y Administración
+    # miran el módulo sin poder cambiarlo.
     managers = {
         key for key, _name, permissions in ROLE_SEED
         if 'attendance.manage' in permissions
     }
-    assert managers == {'administrador_sistema'}
+    assert managers == {'administrador_sistema', 'recursos_humanos'}
+
+    # Justificar una jornada corrige el registro de horas de una persona.
+    # Administración supervisa ese registro, así que no lo escribe.
+    writers = {
+        key for key, _name, permissions in ROLE_SEED
+        if 'attendance.justify' in permissions
+    }
+    assert writers == {'administrador_sistema', 'recursos_humanos'}
+
+    # El terminal es lo único que RR. HH. no toca: un token mal rotado deja
+    # marcaciones sin entregar, y eso es soporte.
+    operators = {
+        key for key, _name, permissions in ROLE_SEED
+        if 'attendance.devices.manage' in permissions
+    }
+    assert operators == {'administrador_sistema'}
+
+
+def test_the_seeded_hr_role_reaches_exactly_its_own_module(app, client, terminal):
+    """El rol real, tal como lo instala la semilla, contra la API real.
+
+    Las demás pruebas del módulo arman roles a medida para aislar un permiso.
+    Ésta no: toma `recursos_humanos` de ROLE_SEED con los permisos exactos que
+    la migración concede, y comprueba las cuatro fronteras que definen el
+    puesto —lee, lleva el padrón, justifica, y no toca ni los terminales ni el
+    resto del sistema—. Es el camino que recorre la persona real.
+    """
+    _clave, nombre, permisos = next(
+        role for role in ROLE_SEED if role[0] == 'recursos_humanos'
+    )
+    with app.app_context():
+        user = Usuario(
+            username='rrhh_real', nombre='Recursos Humanos', rol='viewer',
+            activo=True, password_hash='x',
+        )
+        db.session.add(user)
+        db.session.flush()
+        role = RolSistema(clave='recursos_humanos', nombre=nombre, activo=True)
+        db.session.add(role)
+        db.session.flush()
+        for clave in permisos:
+            permission = PermisoSistema.query.filter_by(clave=clave).first()
+            if permission is None:
+                permission = PermisoSistema(clave=clave, nombre=clave)
+                db.session.add(permission)
+                db.session.flush()
+            role.permisos.append(permission)
+        user.roles = [role]
+        db.session.commit()
+        user_id = user.id
+    with client.session_transaction() as session:
+        session['_user_id'] = str(user_id)
+        session['_fresh'] = True
+
+    # Lo suyo: el tablero, el padrón y cerrar una jornada con su motivo.
+    assert client.get('/api/v1/attendance/today').status_code == 200
+    assert client.get('/api/v1/attendance/people').status_code == 200
+    assert client.put(
+        f'/api/v1/attendance/people/{terminal["person_id"]}'
+        f'/justifications/{plant_day().isoformat()}',
+        json={'reason': 'OBRA', 'note': 'Montaje', 'jornal_minutes': 480},
+    ).status_code == 200
+
+    # Lo que no: los terminales, y el resto del sistema.
+    assert client.get('/api/v1/attendance/devices').status_code == 403
+    assert client.get('/api/v1/orders').status_code in (403, 404)
+
+    # Y el contexto que abre la sesión dice lo mismo que la API: el menú
+    # del navegador se dibuja con estos permisos, así que RR. HH. no ve
+    # aparecer ninguna otra pantalla.
+    contexto = client.get('/api/v1/auth/me').get_json()['data']['user']
+    assert contexto['roles'] == ['recursos_humanos']
+    assert set(contexto['permissions']) == set(permisos)
 
 
 # -------------------------------------------------------------- justificación
