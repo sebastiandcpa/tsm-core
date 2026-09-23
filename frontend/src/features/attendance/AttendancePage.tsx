@@ -424,6 +424,19 @@ export function AttendancePage() {
         </section>
       ) : (
         <div className="attendance-board">
+          <aside className="workspace-panel attendance-side" aria-label="Movimientos de hoy">
+            <header className="panel-header">
+              <h2>Movimientos de hoy</h2>
+              <span className={`attendance-sync${refreshing ? ' is-busy' : ''}`}>
+                {syncedLabel(lastSyncAt, now)}
+              </span>
+            </header>
+            <div className="attendance-side__body">
+              {loading
+                ? <SkeletonTable rows={5} />
+                : <MovementFeed events={feed} people={peopleById} onOpen={onOpen} />}
+            </div>
+          </aside>
           <section className="workspace-panel" aria-label="Personal de la jornada">
             <header className="panel-header">
               <h2>Personal de la jornada</h2>
@@ -485,20 +498,6 @@ export function AttendancePage() {
               />
             )}
           </section>
-
-          <aside className="workspace-panel attendance-side" aria-label="Movimientos de hoy">
-            <header className="panel-header">
-              <h2>Movimientos de hoy</h2>
-              <span className={`attendance-sync${refreshing ? ' is-busy' : ''}`}>
-                {syncedLabel(lastSyncAt, now)}
-              </span>
-            </header>
-            <div className="attendance-side__body">
-              {loading
-                ? <SkeletonTable rows={5} />
-                : <MovementFeed events={feed} people={peopleById} onOpen={onOpen} />}
-            </div>
-          </aside>
         </div>
       )}
 
