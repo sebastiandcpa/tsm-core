@@ -1251,6 +1251,7 @@ button.attendance-distribution__row:focus-visible { outline: 2px solid var(--tsm
 @media (min-width: 721px) {
   .attendance-page .attendance-table thead th.is-time,
   .attendance-page .attendance-table tbody td.is-time { padding-right: 12px; text-align: right; }
+  .attendance-page .attendance-table tbody td.col-status { text-align: center; }
 }
 @media (min-width: 721px) and (max-width: 1180px) {
   .attendance-table th:nth-child(1) { width: 30%; }
