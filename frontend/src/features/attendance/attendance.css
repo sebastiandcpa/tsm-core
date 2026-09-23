@@ -1,11 +1,5 @@
-/* ===== CONTROL DE ASISTENCIA
-   La pantalla no estrena lenguaje visual: reutiliza el del resto del sistema
-   —.page-header, .summary-strip, .workspace-panel, .data-table— y sólo añade
-   lo que esas piezas no cubren: el par ingreso/salida, el estado de presencia,
-   el feed lateral de marcaciones y el cajón de detalle.
-
-   Todo resuelve contra tokens, así que el tema oscuro no necesita reglas
-   propias. ===== */
+/* ===== CONTROL DE ASISTENCIA =====
+   Identidad operativa propia sobre los componentes y tokens compartidos. */
 
 /* Paleta del módulo.
 
@@ -1217,4 +1211,189 @@ button.attendance-distribution__row:focus-visible { outline: 2px solid var(--tsm
 }
 @media (max-width: 500px) {
   .attendance-drawer__sections { display: block; }
+}
+
+/* ===== REVISIÓN DEL MÓDULO =====
+   La densidad cambia con el espacio disponible; ningún dato obliga a mover
+   la página horizontalmente. Los encabezados siguen en el DOM al usar fichas. */
+.attendance-page { --att-hairline: var(--tsm-line-inner); }
+.attendance-page .attendance-nav {
+  border-radius: 8px;
+  background: var(--tsm-bg-surface);
+}
+.attendance-page .attendance-nav button { border-radius: 6px; font-weight: 650; }
+.attendance-page .attendance-nav .attendance-glyph { width: 19px; height: 19px; color: var(--tone-fg); }
+.attendance-page .attendance-glyph-chip { width: 34px; height: 34px; border-radius: 7px; }
+.attendance-page .attendance-register__heading h2 { letter-spacing: -.025em; }
+
+.attendance-register .data-table,
+.attendance-page .attendance-table { width: 100%; min-width: 0 !important; table-layout: fixed; }
+.attendance-page .data-table-scroll { overflow-x: hidden; }
+.attendance-data-table--history,
+.attendance-data-table--people,
+.attendance-data-table--exports,
+.attendance-data-table--devices { min-width: 0 !important; }
+.attendance-data-table td,
+.attendance-data-table th { overflow-wrap: anywhere; vertical-align: middle; }
+.attendance-data-table thead th { white-space: normal; line-height: 1.2; }
+.attendance-data-table .row-actions .button { max-width: 100%; white-space: normal; text-align: left; }
+.attendance-data-table .attendance-tag { white-space: normal; }
+.attendance-data-table--history .att-col-date { width: 9%; }
+.attendance-data-table--history .att-col-person { width: 20%; }
+.attendance-data-table--history .att-col-time { width: 8%; }
+.attendance-data-table--history .att-col-hours { width: 10%; }
+.attendance-data-table--history .att-col-status { width: 18%; }
+.attendance-data-table--history .att-col-action { width: 13%; }
+.attendance-data-table--people .att-col-person { width: 17%; }
+.attendance-data-table--people .att-col-document { width: 9%; }
+.attendance-data-table--people .att-col-group { width: 9%; }
+.attendance-data-table--people .att-col-position { width: 10%; }
+.attendance-data-table--people .att-col-company { width: 13%; }
+.attendance-data-table--people .att-col-shift { width: 13%; }
+.attendance-data-table--people .att-col-people-status { width: 8%; }
+.attendance-data-table--people .att-col-last { width: 11%; }
+.attendance-data-table--people .att-col-action { width: 10%; }
+.attendance-data-table--exports .att-col-date { width: 8%; }
+.attendance-data-table--exports .att-col-person { width: 16%; }
+.attendance-data-table--exports .att-col-company { width: 14%; }
+.attendance-data-table--exports .att-col-shift { width: 10%; }
+.attendance-data-table--exports .att-col-time { width: 7%; }
+.attendance-data-table--exports .att-col-hours { width: 7%; }
+.attendance-data-table--exports .att-col-special { width: 9%; }
+.attendance-data-table--exports .att-col-status { width: 15%; }
+.attendance-data-table--devices .att-col-device { width: 15%; }
+.attendance-data-table--devices .att-col-location { width: 11%; }
+.attendance-data-table--devices .att-col-contact { width: 11%; }
+.attendance-data-table--devices .att-col-people-status { width: 9%; }
+.attendance-data-table--devices .att-col-diagnostic { width: 16%; }
+.attendance-data-table--devices .att-col-sync { width: 15%; }
+.attendance-data-table--devices .att-col-device-action { width: 12%; }
+
+/* Calendario como una única hoja de trabajo, con divisiones constantes. */
+.attendance-calendar__band {
+  margin: 16px 16px 8px;
+  padding: 16px 18px;
+  border: 1px solid var(--tsm-border);
+  border-color: var(--tsm-border-selected);
+  border-radius: 7px;
+  background: var(--tsm-bg-surface-subtle);
+  color: var(--tsm-fg-default);
+}
+.attendance-calendar__month strong { min-width: 215px; font-family: var(--tsm-font-data); font-size: 23px; font-weight: 700; text-align: left; }
+.attendance-calendar__month button { width: 34px; height: 34px; border-color: var(--tsm-border); border-radius: 6px; background: var(--tsm-bg-surface); }
+.attendance-calendar__month button:hover { background: var(--tsm-bg-hover); }
+.attendance-calendar__month button:focus-visible { outline-color: var(--tsm-border-focus); }
+.attendance-calendar__now { border-radius: 6px !important; }
+.attendance-calendar__summary { gap: 8px; }
+.attendance-calendar__summary span { min-height: 34px; align-items: center; gap: 6px; padding: 4px 10px; border: 1px solid var(--tsm-border); border-radius: 5px; background: var(--tsm-bg-surface); color: var(--tsm-fg-subtle); }
+.attendance-calendar__summary strong { color: var(--tsm-fg-default); }
+.attendance-calendar__summary .is-review { border-color: var(--tsm-warning-border); background: var(--tsm-warning-bg); }
+.attendance-calendar__summary .is-review strong { color: var(--tsm-warning-fg); }
+.attendance-calendar { grid-template-columns: minmax(0, 1fr) minmax(240px, 280px); gap: 16px; }
+.attendance-calendar__grid { gap: 0; overflow: hidden; border: 1px solid var(--tsm-border); border-radius: 7px; background: var(--tsm-border); }
+.attendance-calendar__weekday { padding: 10px 12px; border-bottom: 1px solid var(--tsm-border); background: var(--tsm-bg-surface-subtle); color: var(--tsm-fg-subtle); font-size: 11px; text-transform: uppercase; letter-spacing: .07em; }
+.attendance-calendar__blank { min-height: 98px; background: var(--tsm-bg-surface-subtle); }
+.attendance-calendar__day { min-height: 98px; gap: 5px; margin: 0 -1px -1px 0; padding: 10px 11px 17px; border-radius: 0; box-shadow: none; }
+.attendance-calendar__day.is-selected { z-index: 1; border-color: var(--tsm-border-selected); box-shadow: inset 0 0 0 2px var(--tsm-border-selected); }
+.attendance-calendar__day.is-today .attendance-calendar__number { border-radius: 5px; }
+.attendance-calendar__number { font-family: var(--tsm-font-data); font-size: 16px; }
+.attendance-calendar__holiday { padding: 2px 5px; border-radius: 3px; }
+.attendance-calendar__meter { right: 11px; bottom: 8px; left: 11px; height: 3px; border-radius: 0; }
+.attendance-calendar__detail { position: sticky; top: 12px; border-radius: 7px; background: var(--tsm-bg-surface); }
+.attendance-calendar__detail h3 { font-size: 17px; }
+.attendance-calendar__figures { gap: 0; border: 1px solid var(--tsm-border); border-radius: 5px; overflow: hidden; }
+.attendance-calendar__figures > div { padding: 12px; border: 0; border-radius: 0; }
+.attendance-calendar__figures > div:nth-child(odd) { border-right: 1px solid var(--tsm-border); }
+.attendance-calendar__figures > div:nth-child(-n+2) { border-bottom: 1px solid var(--tsm-border); }
+
+@media (max-width: 1450px) {
+  .attendance-data-table--people,
+  .attendance-data-table--exports,
+  .attendance-data-table--devices { display: block; }
+  .attendance-data-table--people colgroup, .attendance-data-table--exports colgroup, .attendance-data-table--devices colgroup { display: none; }
+  .attendance-data-table--people thead, .attendance-data-table--exports thead, .attendance-data-table--devices thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .attendance-data-table--people tbody, .attendance-data-table--exports tbody, .attendance-data-table--devices tbody { display: grid; gap: 8px; padding: 10px; }
+  .attendance-data-table--people tr, .attendance-data-table--exports tr, .attendance-data-table--devices tr { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 12px; padding: 10px 14px; border: 1px solid var(--tsm-border); border-radius: 6px; background: var(--tsm-bg-surface); }
+  .attendance-data-table--people td, .attendance-data-table--exports td, .attendance-data-table--devices td { display: block; height: auto !important; min-width: 0; padding: 7px 0 !important; border: 0; text-align: left !important; white-space: normal !important; }
+  .attendance-data-table--people td::before, .attendance-data-table--exports td::before, .attendance-data-table--devices td::before { display: block; margin-bottom: 3px; color: var(--tsm-fg-subtle); font-size: 10px; font-weight: 700; line-height: 1.3; text-transform: uppercase; letter-spacing: .05em; }
+  .attendance-data-table--people td:first-child, .attendance-data-table--devices td:first-child { grid-column: 1 / -1; padding-bottom: 11px !important; border-bottom: 1px solid var(--tsm-line-inner); }
+  .attendance-data-table--exports td:nth-child(2) { grid-column: span 3; }
+  .attendance-data-table--people td:nth-child(1)::before, .attendance-data-table--exports td:nth-child(2)::before { content: 'Personal'; }
+  .attendance-data-table--people td:nth-child(2)::before { content: 'Documento'; }
+  .attendance-data-table--people td:nth-child(3)::before { content: 'Grupo'; }
+  .attendance-data-table--people td:nth-child(4)::before { content: 'Puesto'; }
+  .attendance-data-table--people td:nth-child(5)::before, .attendance-data-table--exports td:nth-child(3)::before { content: 'Empresa / contrato'; }
+  .attendance-data-table--people td:nth-child(6)::before { content: 'Turno de reporte'; }
+  .attendance-data-table--people td:nth-child(7)::before, .attendance-data-table--exports td:nth-child(10)::before, .attendance-data-table--devices td:nth-child(5)::before { content: 'Estado'; }
+  .attendance-data-table--people td:nth-child(8)::before, .attendance-data-table--devices td:nth-child(4)::before { content: 'Última marcación'; }
+  .attendance-data-table--people td:nth-child(9)::before, .attendance-data-table--devices td:nth-child(8)::before { content: 'Acciones'; }
+  .attendance-data-table--exports td:nth-child(1)::before { content: 'Fecha'; }
+  .attendance-data-table--exports td:nth-child(4)::before { content: 'Turno'; }
+  .attendance-data-table--exports td:nth-child(5)::before { content: 'Ingreso'; }
+  .attendance-data-table--exports td:nth-child(6)::before { content: 'Salida'; }
+  .attendance-data-table--exports td:nth-child(7)::before { content: 'Jornal'; }
+  .attendance-data-table--exports td:nth-child(8)::before { content: 'Extras'; }
+  .attendance-data-table--exports td:nth-child(9)::before { content: 'Domingo / feriado'; }
+  .attendance-data-table--devices td:nth-child(1)::before { content: 'Equipo'; }
+  .attendance-data-table--devices td:nth-child(2)::before { content: 'Ubicación'; }
+  .attendance-data-table--devices td:nth-child(3)::before { content: 'Último contacto'; }
+  .attendance-data-table--devices td:nth-child(6)::before { content: 'Diagnóstico del agente'; }
+  .attendance-data-table--devices td:nth-child(7)::before { content: 'Personal del equipo'; }
+}
+@media (max-width: 1100px) {
+  .attendance-data-table--history { display: block; }
+  .attendance-data-table--history colgroup { display: none; }
+  .attendance-data-table--history thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .attendance-data-table--history tbody { display: grid; gap: 8px; padding: 10px; }
+  .attendance-data-table--history tr { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 12px; padding: 10px 14px; border: 1px solid var(--tsm-border); border-radius: 6px; background: var(--tsm-bg-surface); }
+  .attendance-data-table--history td { display: block; height: auto !important; min-width: 0; padding: 7px 0 !important; border: 0; text-align: left !important; white-space: normal !important; }
+  .attendance-data-table--history td::before { display: block; margin-bottom: 3px; color: var(--tsm-fg-subtle); font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
+  .attendance-data-table--history td:nth-child(2) { grid-column: span 2; }
+  .attendance-data-table--history td:nth-child(1)::before { content: 'Fecha'; }
+  .attendance-data-table--history td:nth-child(2)::before { content: 'Personal'; }
+  .attendance-data-table--history td:nth-child(3)::before { content: 'Ingreso'; }
+  .attendance-data-table--history td:nth-child(4)::before { content: 'Salida'; }
+  .attendance-data-table--history td:nth-child(5)::before { content: 'Jornal'; }
+  .attendance-data-table--history td:nth-child(6)::before { content: 'Horas extras'; }
+  .attendance-data-table--history td:nth-child(7)::before { content: 'Estado / revisión'; }
+  .attendance-data-table--history td:nth-child(8)::before { content: 'Acciones'; }
+  .attendance-calendar { grid-template-columns: minmax(0, 1fr); }
+  .attendance-calendar__detail { position: static; }
+}
+@media (max-width: 760px) {
+  .attendance-data-table--history tr, .attendance-data-table--people tr, .attendance-data-table--exports tr, .attendance-data-table--devices tr { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .attendance-data-table--history td:nth-child(2) { grid-column: span 1; }
+  .attendance-data-table--people td:first-child, .attendance-data-table--exports td:nth-child(2), .attendance-data-table--devices td:first-child { grid-column: 1 / -1; }
+  .attendance-calendar__band { margin-inline: 10px; padding: 12px; }
+  .attendance-calendar__month { flex-wrap: wrap; }
+  .attendance-calendar__month strong { min-width: 0; font-size: 18px; }
+  .attendance-calendar__summary { width: 100%; }
+  .attendance-calendar__summary span { flex: 1 1 110px; }
+  .attendance-calendar__grid { gap: 0; }
+  .attendance-calendar__weekday { padding: 7px 3px; text-align: center; font-size: 9px; }
+  .attendance-calendar__blank, .attendance-calendar__day { min-height: 60px; }
+  .attendance-calendar__day { padding: 6px 5px 12px; }
+  .attendance-calendar__number { font-size: 13px; }
+  .attendance-calendar__holiday, .attendance-calendar__counts { display: none; }
+  .attendance-calendar__day.is-holiday::after { position: absolute; top: 8px; right: 5px; width: 5px; height: 5px; border-radius: 50%; background: var(--tsm-warning-fg); content: ''; }
+  .attendance-calendar__meter { right: 5px; bottom: 5px; left: 5px; }
+  .attendance-calendar__legend { flex-wrap: wrap; }
+}
+@media (max-width: 720px) {
+  .attendance-page .attendance-board .data-table-scroll { max-height: none; }
+  .attendance-table { display: block; }
+  .attendance-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .attendance-table tbody { display: grid; gap: 8px; padding: 10px; }
+  .attendance-table tr { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; padding: 12px; border: 1px solid var(--tsm-border); border-radius: 6px; }
+  .attendance-table th[scope='row'] { display: block; grid-column: 1 / -1; padding: 0 0 6px; border: 0; }
+  .attendance-table .attendance-identity strong, .attendance-table .attendance-identity small { overflow: visible; white-space: normal; }
+  .attendance-table td { display: block; height: auto !important; min-width: 0; padding: 5px 0; border: 0; text-align: left !important; white-space: normal !important; }
+  .attendance-table td::before { display: block; margin-bottom: 2px; color: var(--tsm-fg-subtle); font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
+  .attendance-table td:nth-of-type(2)::before { content: 'Ingreso'; }
+  .attendance-table td:nth-of-type(3)::before { content: 'Salida'; }
+  .attendance-table td:nth-of-type(4)::before { content: 'Jornal'; }
+  .attendance-table td:nth-of-type(5)::before { content: 'Horas extras'; }
+  .attendance-table td.col-status { grid-column: 1 / -1; }
+  .attendance-table td.col-status::before { content: 'Estado'; }
+  .attendance-table td.col-shift { display: none; }
 }

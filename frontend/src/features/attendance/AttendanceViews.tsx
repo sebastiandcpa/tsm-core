@@ -155,13 +155,8 @@ export function AttendanceReport({ incidents = false }: { incidents?: boolean })
     {!loading && data && !data.rows.length && <EmptyState title={incidents ? 'Sin incidencias en este rango' : 'Sin jornadas para mostrar'} message="Prueba otro rango de fechas o cambia los filtros." />}
     {!!data?.rows.length && <div className="data-table-scroll" role="region" aria-label={title} tabIndex={0}>
       <table className="data-table attendance-data-table attendance-data-table--history"><colgroup><col className="att-col-date" /><col className="att-col-person" /><col className="att-col-time" /><col className="att-col-time" /><col className="att-col-hours" /><col className="att-col-hours" /><col className="att-col-status" />{canJustify && <col className="att-col-action" />}</colgroup><thead><tr><th>Fecha</th><th>Personal</th><th>Ingreso</th><th>Salida</th><th className="is-number">Jornal</th><th className="is-number">Horas extras</th><th>{incidents ? 'Por revisar' : 'Estado'}</th>{canJustify && <th>Acciones</th>}</tr></thead>
-        <tbody>{data.rows.map((row, index) => <tr key={`${row.date}-${row.person_id}`}>
-          {/* La fecha se escribe sólo cuando cambia: repetirla en cada fila
-              convierte la primera columna en una pared de texto idéntico y
-              esconde justamente el corte entre un día y el siguiente. */}
-          <td>{index === 0 || data.rows[index - 1].date !== row.date
-            ? <time className="attendance-date" dateTime={row.date}>{row.date.split('-').reverse().join('/')}</time>
-            : <span className="sr-only">{row.date.split('-').reverse().join('/')}</span>}</td>
+        <tbody>{data.rows.map(row => <tr key={`${row.date}-${row.person_id}`}>
+          <td><time className="attendance-date" dateTime={row.date}>{row.date.split('-').reverse().join('/')}</time></td>
           <td className="attendance-person-name">{row.name}<small className="attendance-register__secondary">{GROUP_LABELS[row.group]}</small></td>
           <td>{stamp(row.first_in, true)}</td><td>{stamp(row.last_out, true)}</td>
           <td className="is-number">{formatHours(row.jornal_minutes)}{row.provisional && <>{' '}<abbr className="attendance-provisional" title="Jornada en curso: la cifra todavía puede cambiar">prov.</abbr></>}{row.manual_hours && <>{' '}<abbr className="attendance-provisional" title="Horas cargadas a mano al justificar la jornada, no leídas del terminal">a mano</abbr></>}</td>
