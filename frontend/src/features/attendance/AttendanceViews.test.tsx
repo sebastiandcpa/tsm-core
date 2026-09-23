@@ -23,6 +23,7 @@ it('guarda los datos administrativos con el permiso de administración', async (
   vi.stubGlobal('fetch', fetcher)
   render(<SessionProvider user={{ id: 1, display_name: 'Admin', roles: [], permissions: ['attendance.manage'] }}><AttendancePeople /></SessionProvider>)
   await userEvent.click(await screen.findByRole('button', { name: /Editar a Persona/ }))
+  expect(screen.getByRole('form', { name: /Editar a Persona/ }).closest('tr')?.previousElementSibling?.textContent).toContain('Persona de prueba')
   await userEvent.clear(screen.getByLabelText('Puesto'))
   await userEvent.type(screen.getByLabelText('Puesto'), 'Soldador')
   await userEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }))

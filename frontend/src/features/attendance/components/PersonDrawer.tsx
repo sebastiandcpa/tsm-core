@@ -19,6 +19,12 @@ const STATUS_CLASS = {
 } as const
 
 const HISTORY_DAYS = 5
+const HISTORY_AXIS = ['06:00', '12:00', '18:00', '00:00', '06:00']
+
+function historyPosition(day: string, timestamp: string): number {
+  const start = Date.parse(`${day}T06:00:00-05:00`)
+  return Math.max(0, Math.min(100, (Date.parse(timestamp) - start) / 864_000))
+}
 
 function formatDay(key: string): { weekday: string; date: string } {
   const [year, month, day] = key.split('-').map(Number)
@@ -221,11 +227,23 @@ export function PersonDrawer({
               <ul className="attendance-history">
                 {history.map((record) => {
                   const day = formatDay(record.date)
+                  const start = record.firstIn ? historyPosition(record.date, record.firstIn) : 0
+                  const end = record.lastOut ? historyPosition(record.date, record.lastOut) : start
                   return (
                     <li key={record.date}>
                       <span className="attendance-history__day">
                         <small>{day.weekday}</small>{day.date}
                       </span>
+                      <div className="attendance-history__journey" aria-label={record.firstIn
+                        ? `Primera marcación ${formatTime(record.firstIn)}${record.lastOut ? `, última ${formatTime(record.lastOut)}` : ', sin salida registrada'}`
+                        : 'Sin marcaciones registradas'}>
+                        <div className="attendance-history__axis" aria-hidden="true">{HISTORY_AXIS.map((tick, index) => <span key={index}>{tick}</span>)}</div>
+                        <div className="attendance-history__track" aria-hidden="true">
+                          {record.firstIn && <span className="attendance-history__range" style={{ left: `${start}%`, width: `${Math.max(end - start, 0)}%` }} />}
+                          {record.firstIn && <span className="attendance-history__marker" style={{ left: `${start}%` }} />}
+                          {record.lastOut && <span className="attendance-history__marker is-out" style={{ left: `${end}%` }} />}
+                        </div>
+                      </div>
                       {record.firstIn
                         ? <>
                             <span className="attendance-history__time">

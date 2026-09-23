@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from 'react'
 import { Icon } from '../../shared/ui/Icon'
+import { useCan, useSession } from '../../shared/session'
 import { FilterMenu, type FilterMenuOption } from '../../shared/ui/FilterMenu'
 import { ApiErrorNotice, ApiErrorState, EmptyState, SkeletonTable } from '../../shared/ui/PageState'
 import { MovementFeed } from './components/MovementFeed'
@@ -76,6 +77,8 @@ function syncedLabel(from: Date | null, now: Date): string {
  */
 export function AttendancePage() {
   const [view, setView] = useState<AttendanceView>('today')
+  const session = useSession()
+  const canSeeDevices = useCan('attendance.manage') && Boolean(session?.roles.includes('administrador_sistema'))
   const { snapshot, now, lastSyncAt, loading, error, staleError, refreshing, refresh } =
     useAttendanceToday()
   const { people, events, devices } = snapshot
@@ -260,7 +263,7 @@ export function AttendancePage() {
             <span className="attendance-when__date">{longDate}</span>
             <time className="attendance-when__clock" dateTime={now.toISOString()}>{clock}</time>
           </p>
-          {view === 'today' && terminal && (
+          {view === 'today' && canSeeDevices && terminal && (
             <button
               type="button"
               className={`attendance-device-chip ${terminal.status === 'ONLINE' ? 'is-online' : 'is-offline'}`}
@@ -289,7 +292,7 @@ export function AttendancePage() {
       </header>
 
       <nav className="attendance-nav" aria-label="Vistas de asistencia">
-        {ATTENDANCE_VIEWS.map(([id, label]) => (
+        {ATTENDANCE_VIEWS.filter(([id]) => id !== 'devices' || canSeeDevices).map(([id, label]) => (
           <button
             key={id}
             type="button"
@@ -304,7 +307,7 @@ export function AttendancePage() {
       {view === 'exports' && <AttendanceExports />}
       {view === 'incidents' && <AttendanceReport key="incidents" incidents />}
       {view === 'people' && <AttendancePeople />}
-      {view === 'devices' && <AttendanceDevices />}
+      {view === 'devices' && canSeeDevices && <AttendanceDevices />}
       {view === 'today' && <>
 
       {/* Cuatro cifras de la jornada, todas del mismo tipo —gente— y todas

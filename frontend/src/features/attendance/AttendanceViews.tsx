@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { Fragment, useEffect, useRef, useState, type FormEvent } from 'react'
 import { deleteJson, getJson, patchJson, postJson } from '../../shared/api/client'
 import { useCan } from '../../shared/session'
 import { ApiErrorNotice, EmptyState, SkeletonTable } from '../../shared/ui/PageState'
@@ -131,29 +131,6 @@ export function AttendanceReport({ incidents = false }: { incidents?: boolean })
         {Object.entries(incidents ? ISSUES : STATES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
       </select></label>
     </div>
-    {justifying && <div className="attendance-justify-panel">
-      <h3>{justifying.name} · {justifying.date.split('-').reverse().join('/')}</h3>
-      <JustifyForm
-        personId={justifying.person_id}
-        personName={justifying.name}
-        day={justifying.date}
-        current={justifying.justification
-          ? {
-              personId: justifying.person_id,
-              day: justifying.date,
-              reason: justifying.justification.reason,
-              note: justifying.justification.note,
-              jornalMinutes: justifying.justification.jornal_minutes,
-              overtimeMinutes: justifying.justification.overtime_minutes,
-              manual: justifying.manual_hours,
-              registeredBy: null,
-              updatedAt: null,
-            } as AttendanceJustification
-          : undefined}
-        onDone={() => { setJustifying(null); refresh() }}
-      />
-      <button type="button" className="button button--secondary" onClick={() => setJustifying(null)}>Cerrar</button>
-    </div>}
     {error && <ApiErrorNotice error={error} retry={refresh} />}
     {loading && <SkeletonTable rows={6} />}
     {!loading && data && <InsightStrip label={incidents ? 'Resumen de incidencias' : 'Resumen del histórico'} items={incidents ? [
@@ -173,8 +150,8 @@ export function AttendanceReport({ incidents = false }: { incidents?: boolean })
       : <DailyStatusChart days={data.daily || []} />)}
     {!loading && data && !data.rows.length && <EmptyState title={incidents ? 'Sin incidencias en este rango' : 'Sin jornadas para mostrar'} message="Prueba otro rango de fechas o cambia los filtros." />}
     {!!data?.rows.length && <div className="data-table-scroll" role="region" aria-label={title} tabIndex={0}>
-      <table className="data-table attendance-data-table"><thead><tr><th>Fecha</th><th>Personal</th><th>Ingreso</th><th>Salida</th><th className="is-number">Jornal</th><th className="is-number">Horas extras</th><th>{incidents ? 'Por revisar' : 'Estado'}</th>{canJustify && <th>Acciones</th>}</tr></thead>
-        <tbody>{data.rows.map((row, index) => <tr key={`${row.date}-${row.person_id}`}>
+      <table className="data-table attendance-data-table attendance-data-table--history"><colgroup><col className="att-col-date" /><col className="att-col-person" /><col className="att-col-time" /><col className="att-col-time" /><col className="att-col-hours" /><col className="att-col-hours" /><col className="att-col-status" />{canJustify && <col className="att-col-action" />}</colgroup><thead><tr><th>Fecha</th><th>Personal</th><th>Ingreso</th><th>Salida</th><th className="is-number">Jornal</th><th className="is-number">Horas extras</th><th>{incidents ? 'Por revisar' : 'Estado'}</th>{canJustify && <th>Acciones</th>}</tr></thead>
+        <tbody>{data.rows.map((row, index) => <Fragment key={`${row.date}-${row.person_id}`}><tr className={justifying?.date === row.date && justifying.person_id === row.person_id ? 'is-editing' : undefined}>
           {/* La fecha se escribe sólo cuando cambia: repetirla en cada fila
               convierte la primera columna en una pared de texto idéntico y
               esconde justamente el corte entre un día y el siguiente. */}
@@ -193,7 +170,17 @@ export function AttendanceReport({ incidents = false }: { incidents?: boolean })
             {row.justification?.note && <small className="attendance-register__secondary">{row.justification.note}</small>}
           </td>
           {canJustify && <td className="row-actions"><button className="button button--secondary" onClick={() => setJustifying(row)} aria-label={`Justificar la jornada de ${row.name}`}><Icon name="edit" size={14} />{row.justification ? 'Cambiar motivo' : 'Justificar'}</button></td>}
-        </tr>)}</tbody></table>
+        </tr>{justifying?.date === row.date && justifying.person_id === row.person_id && <tr className="attendance-expanded-row"><td colSpan={canJustify ? 8 : 7}><div className="attendance-justify-panel">
+          <div className="attendance-expanded-row__head"><h3>{row.name} · {row.date.split('-').reverse().join('/')}</h3><button type="button" className="button button--secondary" onClick={() => setJustifying(null)}>Cerrar</button></div>
+          <JustifyForm personId={row.person_id} personName={row.name} day={row.date}
+            current={row.justification ? {
+              personId: row.person_id, day: row.date, reason: row.justification.reason,
+              note: row.justification.note, jornalMinutes: row.justification.jornal_minutes,
+              overtimeMinutes: row.justification.overtime_minutes, manual: row.manual_hours,
+              registeredBy: null, updatedAt: null,
+            } as AttendanceJustification : undefined}
+            onDone={() => { setJustifying(null); refresh() }} />
+        </div></td></tr>}</Fragment>)}</tbody></table>
     </div>}
     {data && <footer className="attendance-register__pagination" aria-label="Paginación">
       <span role="status">{data.total} jornadas · Página {page} de {Math.max(1, Math.ceil(data.total / data.page_size))}</span>
@@ -267,35 +254,6 @@ export function AttendancePeople() {
     <header className="panel-header attendance-register__head"><AttendanceHeading glyph="personal" tone="brand">Personal</AttendanceHeading><button className="button button--secondary" disabled={loading} onClick={refresh}><Icon name="refresh" size={15} />Actualizar lista</button></header>
     <p className="attendance-register__note">Personal registrado en el control de asistencia. {canManage ? 'Puedes editar sus datos y solicitar la sincronización desde Terminales.' : 'Consulta de datos; la edición y sincronización corresponden al administrador del sistema.'}</p>
     {notice && <p role="status" className="attendance-register__note">{notice}</p>}
-    {editing && <form ref={formRef} tabIndex={-1} className="attendance-person-form" onSubmit={save} aria-label={`Editar a ${editing.name}`}>
-      <h3>Editar personal · {editing.hikvision_person_id}</h3>
-      <div className="attendance-register__filters">
-        <label>Nombre<input required maxLength={120} value={editing.name} onChange={event => setEditing({ ...editing, name: event.target.value })} /></label>
-        <label>Documento<input maxLength={20} value={editing.document} onChange={event => setEditing({ ...editing, document: event.target.value })} /></label>
-        <label>Grupo<select value={editing.group} onChange={event => setEditing({ ...editing, group: event.target.value as AttendanceGroup })}>{GROUP_ORDER.map(value => <option key={value} value={value}>{GROUP_LABELS[value]}</option>)}</select></label>
-        <label>Puesto<input maxLength={120} value={editing.position || ''} onChange={event => setEditing({ ...editing, position: event.target.value })} /></label>
-        <label>Empresa para reporte<input maxLength={120} value={editing.report_company || ''} onChange={event => setEditing({ ...editing, report_company: event.target.value })} /></label>
-        <label>Contrato para reporte<input maxLength={80} value={editing.report_contract || ''} onChange={event => setEditing({ ...editing, report_contract: event.target.value })} /></label>
-        <label>Estado<select value={String(editing.active)} onChange={event => setEditing({ ...editing, active: event.target.value === 'true' })}><option value="true">Activo</option><option value="false">Inactivo</option></select></label>
-      </div>
-      {saveError && <ApiErrorNotice error={saveError} />}
-      <div className="attendance-register__pagination"><button className="button button--primary" disabled={saving}>{saving ? 'Guardando…' : 'Guardar cambios'}</button><button type="button" className="button button--secondary" disabled={saving} onClick={() => setEditing(null)}>Cancelar</button></div>
-    </form>}
-    {editing && <form className="attendance-person-form" onSubmit={saveShift} aria-label={`Turno de ${editing.name}`}>
-      <h3>Turnos nocturnos · {editing.name}</h3>
-      <p className="attendance-register__note">Indica la vigencia del turno. Fuera de estas fechas se aplica el horario habitual del grupo. Los periodos no pueden superponerse.</p>
-      {!!editing.shift_assignments?.length && <ul className="attendance-shift-list">{editing.shift_assignments.map(shift => <li key={shift.id}>
-        <span>{shift.shift_code === 'NIGHT_19_04' ? '19:00–04:00' : '18:00–03:00'} · {shift.starts_on} a {shift.ends_on || 'sin fecha de fin'}</span>
-        <span className="attendance-shift-actions"><button type="button" className="button button--secondary" disabled={saving} onClick={() => { setShiftEditingId(shift.id); setShiftCode(shift.shift_code); setShiftStart(shift.starts_on); setShiftEnd(shift.ends_on || '') }}>Editar periodo</button><button type="button" className="button button--secondary" disabled={saving} onClick={() => void removeShift(shift)}>Quitar</button></span>
-      </li>)}</ul>}
-      <div className="attendance-register__filters">
-        <label>Turno<select value={shiftCode} onChange={event => setShiftCode(event.target.value as ShiftAssignment['shift_code'])}><option value="NIGHT_19_04">19:00–04:00</option><option value="NIGHT_18_03">18:00–03:00</option></select></label>
-        <label>Desde<input type="date" required value={shiftStart} onChange={event => setShiftStart(event.target.value)} /></label>
-        <label>Hasta, opcional<input type="date" min={shiftStart} value={shiftEnd} onChange={event => setShiftEnd(event.target.value)} /></label>
-      </div>
-      {saveError && <ApiErrorNotice error={saveError} />}
-      <div className="attendance-register__pagination"><button className="button button--primary" disabled={saving}>{saving ? 'Guardando…' : shiftEditingId ? 'Actualizar turno' : 'Agregar turno'}</button>{shiftEditingId && <button type="button" className="button button--secondary" onClick={() => { setShiftEditingId(null); setShiftEnd('') }}>Cancelar edición</button>}</div>
-    </form>}
     <div className="attendance-register__filters attendance-register__filters--bar">
       <label>Buscar personal<input type="search" placeholder="Nombre, documento o código" value={search} onChange={event => setSearch(event.target.value)} /></label>
       <GroupSelect value={group} onChange={setGroup} />
@@ -311,9 +269,39 @@ export function AttendancePeople() {
     ]} />}
     {!loading && !!baseRows.length && <section className="attendance-chart-panel" aria-label="Personal por grupo"><header className="attendance-chart-panel__head"><div><h3>Personal por grupo</h3><p>Elige un grupo para filtrar la tabla</p></div></header><DistributionBars items={groupItems} label="Distribución de personal por grupo" selected={group} onSelect={key => setGroup(current => current === key ? '' : key)} /></section>}
     {!loading && data && !rows.length && <EmptyState title="Sin personal para mostrar" message="Cambia los filtros o solicita la sincronización desde Terminales." />}
-    {!!rows.length && <div className="data-table-scroll" role="region" aria-label="Lista de personal" tabIndex={0}><table className="data-table attendance-data-table">
+    {!!rows.length && <div className="data-table-scroll" role="region" aria-label="Lista de personal" tabIndex={0}><table className="data-table attendance-data-table attendance-data-table--people"><colgroup><col className="att-col-person" /><col className="att-col-document" /><col className="att-col-group" /><col className="att-col-position" /><col className="att-col-company" /><col className="att-col-shift" /><col className="att-col-people-status" /><col className="att-col-last" />{canManage && <col className="att-col-action" />}</colgroup>
       <thead><tr><th>Personal</th><th>Documento</th><th>Grupo</th><th>Puesto</th><th>Empresa / contrato</th><th>Turno de reporte</th><th>Estado</th><th>Última marcación</th>{canManage && <th>Acciones</th>}</tr></thead>
-      <tbody>{rows.map(person => <tr key={person.id}><td className="attendance-person-name">{person.name}<small className="attendance-register__secondary">Código {person.hikvision_person_id}</small></td><td>{person.document || '—'}</td><td>{GROUP_LABELS[person.group]}</td><td>{person.position || '—'}</td><td>{person.report_company || 'Sin clasificar'}<small className="attendance-register__secondary">{person.report_contract || 'Sin contrato asignado'}</small></td><td>{person.shift_assignments?.length ? <StateTag tone="blue">{person.shift_assignments.length} periodo(s) nocturno(s)</StateTag> : 'Horario del grupo'}</td><td><StateTag tone={person.active ? 'green' : 'neutral'}>{person.active ? 'Activo' : 'Inactivo'}</StateTag></td><td>{stamp(person.last_event_at)}</td>{canManage && <td className="row-actions"><button className="button button--secondary" aria-label={`Editar a ${person.name}`} disabled={saving} onClick={() => { setEditing({ ...person }); setShiftEditingId(null); setShiftEnd(''); setSaveError(null); setNotice('') }}><Icon name="edit" size={14} />Editar<span className="sr-only"> a {person.name}</span></button></td>}</tr>)}</tbody>
+      <tbody>{rows.map(person => <Fragment key={person.id}><tr className={editing?.id === person.id ? 'is-editing' : undefined}><td className="attendance-person-name">{person.name}<small className="attendance-register__secondary">Código {person.hikvision_person_id}</small></td><td>{person.document || '—'}</td><td>{GROUP_LABELS[person.group]}</td><td>{person.position || '—'}</td><td>{person.report_company || 'Sin clasificar'}<small className="attendance-register__secondary">{person.report_contract || 'Sin contrato asignado'}</small></td><td>{person.shift_assignments?.length ? <StateTag tone="blue">{person.shift_assignments.length} periodo(s) nocturno(s)</StateTag> : 'Horario del grupo'}</td><td><StateTag tone={person.active ? 'green' : 'neutral'}>{person.active ? 'Activo' : 'Inactivo'}</StateTag></td><td>{stamp(person.last_event_at)}</td>{canManage && <td className="row-actions"><button className="button button--secondary" aria-label={`Editar a ${person.name}`} disabled={saving} onClick={() => { setEditing({ ...person }); setShiftEditingId(null); setShiftEnd(''); setSaveError(null); setNotice('') }}><Icon name="edit" size={14} />Editar<span className="sr-only"> a {person.name}</span></button></td>}</tr>{editing && editing.id === person.id && <tr className="attendance-expanded-row"><td colSpan={canManage ? 9 : 8}><div className="attendance-person-editor">
+    <form ref={formRef} tabIndex={-1} className="attendance-person-form" onSubmit={save} aria-label={`Editar a ${editing.name}`}>
+      <h3>Editar personal · {editing.hikvision_person_id}</h3>
+      <div className="attendance-register__filters">
+        <label>Nombre<input required maxLength={120} value={editing.name} onChange={event => setEditing({ ...editing, name: event.target.value })} /></label>
+        <label>Documento<input maxLength={20} value={editing.document} onChange={event => setEditing({ ...editing, document: event.target.value })} /></label>
+        <label>Grupo<select value={editing.group} onChange={event => setEditing({ ...editing, group: event.target.value as AttendanceGroup })}>{GROUP_ORDER.map(value => <option key={value} value={value}>{GROUP_LABELS[value]}</option>)}</select></label>
+        <label>Puesto<input maxLength={120} value={editing.position || ''} onChange={event => setEditing({ ...editing, position: event.target.value })} /></label>
+        <label>Empresa para reporte<input maxLength={120} value={editing.report_company || ''} onChange={event => setEditing({ ...editing, report_company: event.target.value })} /></label>
+        <label>Contrato para reporte<input maxLength={80} value={editing.report_contract || ''} onChange={event => setEditing({ ...editing, report_contract: event.target.value })} /></label>
+        <label>Estado<select value={String(editing.active)} onChange={event => setEditing({ ...editing, active: event.target.value === 'true' })}><option value="true">Activo</option><option value="false">Inactivo</option></select></label>
+      </div>
+      {saveError && <ApiErrorNotice error={saveError} />}
+      <div className="attendance-register__pagination"><button className="button button--primary" disabled={saving}>{saving ? 'Guardando…' : 'Guardar cambios'}</button><button type="button" className="button button--secondary" disabled={saving} onClick={() => setEditing(null)}>Cancelar</button></div>
+    </form>
+    <form className="attendance-person-form" onSubmit={saveShift} aria-label={`Turno de ${editing.name}`}>
+      <h3>Turnos nocturnos · {editing.name}</h3>
+      <p className="attendance-register__note">Indica la vigencia del turno. Fuera de estas fechas se aplica el horario habitual del grupo. Los periodos no pueden superponerse.</p>
+      {!!editing.shift_assignments?.length && <ul className="attendance-shift-list">{editing.shift_assignments.map(shift => <li key={shift.id}>
+        <span>{shift.shift_code === 'NIGHT_19_04' ? '19:00–04:00' : '18:00–03:00'} · {shift.starts_on} a {shift.ends_on || 'sin fecha de fin'}</span>
+        <span className="attendance-shift-actions"><button type="button" className="button button--secondary" disabled={saving} onClick={() => { setShiftEditingId(shift.id); setShiftCode(shift.shift_code); setShiftStart(shift.starts_on); setShiftEnd(shift.ends_on || '') }}>Editar periodo</button><button type="button" className="button button--secondary" disabled={saving} onClick={() => void removeShift(shift)}>Quitar</button></span>
+      </li>)}</ul>}
+      <div className="attendance-register__filters">
+        <label>Turno<select value={shiftCode} onChange={event => setShiftCode(event.target.value as ShiftAssignment['shift_code'])}><option value="NIGHT_19_04">19:00–04:00</option><option value="NIGHT_18_03">18:00–03:00</option></select></label>
+        <label>Desde<input type="date" required value={shiftStart} onChange={event => setShiftStart(event.target.value)} /></label>
+        <label>Hasta, opcional<input type="date" min={shiftStart} value={shiftEnd} onChange={event => setShiftEnd(event.target.value)} /></label>
+      </div>
+      {saveError && <ApiErrorNotice error={saveError} />}
+      <div className="attendance-register__pagination"><button className="button button--primary" disabled={saving}>{saving ? 'Guardando…' : shiftEditingId ? 'Actualizar turno' : 'Agregar turno'}</button>{shiftEditingId && <button type="button" className="button button--secondary" onClick={() => { setShiftEditingId(null); setShiftEnd('') }}>Cancelar edición</button>}</div>
+    </form>
+    </div></td></tr>}</Fragment>)}</tbody>
     </table></div>}
   </section>
 }
@@ -344,7 +332,7 @@ export function AttendanceDevices() {
       { label: 'Sincronización pendiente', value: data.filter(pendingSync).length },
     ]} />}
     {!loading && data?.length === 0 && <EmptyState title="Sin terminales registrados" message="El administrador del sistema debe registrar y vincular el equipo Hikvision." />}
-    {!!data?.length && <div className="data-table-scroll" role="region" aria-label="Lista de terminales" tabIndex={0}><table className="data-table attendance-data-table">
+    {!!data?.length && <div className="data-table-scroll" role="region" aria-label="Lista de terminales" tabIndex={0}><table className="data-table attendance-data-table attendance-data-table--devices"><colgroup><col className="att-col-device" /><col className="att-col-location" /><col className="att-col-contact" /><col className="att-col-contact" /><col className="att-col-people-status" /><col className="att-col-diagnostic" /><col className="att-col-sync" />{canManage && <col className="att-col-device-action" />}</colgroup>
       <thead><tr><th>Equipo</th><th>Ubicación</th><th>Último contacto</th><th>Última marcación</th><th>Estado</th><th>Diagnóstico del agente</th><th>Personal del equipo</th>{canManage && <th>Acciones</th>}</tr></thead>
       <tbody>{data.map(device => <tr key={device.id}>
         <td className="attendance-person-name">{device.name}<small className="attendance-register__secondary">Hikvision · {device.model}</small></td><td>{device.location || 'Sin ubicación'}</td>

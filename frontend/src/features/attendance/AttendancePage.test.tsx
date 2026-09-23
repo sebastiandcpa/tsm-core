@@ -3,6 +3,7 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AttendancePage } from './AttendancePage'
+import { SessionProvider } from '../../shared/session'
 
 /**
  * Lo que estas pruebas protegen es que la pantalla no invente nada.
@@ -44,6 +45,17 @@ afterEach(() => {
 })
 
 describe('AttendancePage', () => {
+  it('oculta los terminales a quien solo consulta asistencia', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => json(snapshot({ devices: [{
+      id: 1, name: 'Puerta principal', model: 'DS-K1T342', location: 'Ingreso',
+      status: 'ONLINE', active: true, paired: true, last_seen_at: null, last_event_at: null,
+    }] }))))
+    render(<SessionProvider user={{ id: 2, display_name: 'Gerencia', roles: ['gerencia'], permissions: ['attendance.view'] }}><AttendancePage /></SessionProvider>)
+    await waitFor(() => expect(screen.getByText(/todavía no hay personal registrado/i)).toBeTruthy())
+    expect(screen.queryByRole('button', { name: 'Terminales' })).toBeNull()
+    expect(screen.queryByText('Hikvision DS-K1T342')).toBeNull()
+  })
+
   it('declara el módulo sin conectar en vez de dibujar un tablero vacío', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => json(snapshot())))
     render(<AttendancePage />)
@@ -51,6 +63,7 @@ describe('AttendancePage', () => {
       expect(screen.getByText(/todavía no está conectado/i)).toBeTruthy()
     })
     expect(screen.queryByRole('table')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Terminales' })).toBeNull()
   })
 
   it('muestra el personal y la marcación que entregó el terminal', async () => {
@@ -88,7 +101,7 @@ describe('AttendancePage', () => {
       }],
     }))))
 
-    render(<AttendancePage />)
+    render(<SessionProvider user={{ id: 1, display_name: 'Admin', roles: ['administrador_sistema'], permissions: ['attendance.view', 'attendance.manage'] }}><AttendancePage /></SessionProvider>)
     await waitFor(() => {
       // Aparece en la tabla del personal y en el feed de movimientos.
       expect(screen.getAllByText('Persona Registrada').length).toBe(2)
@@ -98,6 +111,7 @@ describe('AttendancePage', () => {
     expect(screen.getByText('Hikvision DS-K1T342')).toBeTruthy()
     expect(screen.getByText(/Entregando · Puerta principal · Ingreso principal/)).toBeTruthy()
     expect(screen.getAllByText('En planta').length).toBeGreaterThan(0)
+    expect(screen.getByRole('button', { name: 'Terminales' })).toBeTruthy()
   })
 
   it('reparte el tiempo del turno entre jornal y horas extras', async () => {

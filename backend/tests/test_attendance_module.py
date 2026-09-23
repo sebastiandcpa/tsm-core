@@ -644,6 +644,21 @@ def test_attendance_reader_cannot_request_sync(client, login, terminal):
     assert client.post(f'/api/v1/attendance/devices/{terminal["device_id"]}/sync', json={}).status_code == 403
 
 
+def test_only_system_administrator_can_list_devices(attendance_admin, client, app, terminal):
+    # Tener el permiso de gestión en otro rol no revela la configuración de equipos.
+    assert client.get('/api/v1/attendance/devices').status_code == 403
+    with app.app_context():
+        user = Usuario.query.filter_by(username='asistencia').one()
+        role = RolSistema(clave='administrador_sistema', nombre='Administrador del sistema', activo=True)
+        role.permisos = list(user.roles[0].permisos)
+        db.session.add(role)
+        user.roles.append(role)
+        db.session.commit()
+    response = client.get('/api/v1/attendance/devices')
+    assert response.status_code == 200
+    assert response.get_json()['data'][0]['id'] == terminal['device_id']
+
+
 def test_range_history_retains_inactive_marks_and_excludes_missing_from_incidents(attendance_admin, client, app, terminal):
     day = plant_day() - timedelta(days=1)
     client.post('/api/v1/attendance/events', headers=_auth(terminal), json={'events': [

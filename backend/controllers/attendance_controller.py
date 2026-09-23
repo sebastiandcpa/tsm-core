@@ -685,8 +685,10 @@ def register_attendance_routes(bp, api_error, permission_required):
     # ------------------------------------------------------------- terminales
 
     @bp.get('/attendance/devices')
-    @permission_required('attendance.view')
+    @permission_required('attendance.manage')
     def attendance_devices():
+        if not current_user.has_role('administrador_sistema'):
+            return api_error('PERMISSION_DENIED', 'Solo el administrador del sistema puede ver los terminales.', 403)
         blocked = schema_guard()
         if blocked:
             return blocked
