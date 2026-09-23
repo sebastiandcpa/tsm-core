@@ -765,8 +765,10 @@ button.attendance-distribution__row:focus-visible { outline: 2px solid var(--tsm
 .attendance-drawer__pair {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(2, max-content);
   gap: 1px;
   margin: 12px 0 0;
+  min-height: max-content;
   overflow: hidden;
   border: 1px solid var(--tsm-line-panel);
   border-radius: var(--tsm-radius-control);
