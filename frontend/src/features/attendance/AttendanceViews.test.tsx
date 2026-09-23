@@ -23,7 +23,9 @@ it('guarda los datos administrativos con el permiso de administración', async (
   vi.stubGlobal('fetch', fetcher)
   render(<SessionProvider user={{ id: 1, display_name: 'Admin', roles: [], permissions: ['attendance.manage'] }}><AttendancePeople /></SessionProvider>)
   await userEvent.click(await screen.findByRole('button', { name: /Editar a Persona/ }))
-  expect(screen.getByRole('form', { name: /Editar a Persona/ }).closest('tr')?.previousElementSibling?.textContent).toContain('Persona de prueba')
+  expect(screen.getByRole('dialog', { name: /Persona de prueba/ })).toBeTruthy()
+  expect(screen.getByRole('form', { name: /Editar a Persona/ }).closest('table')).toBeNull()
+  expect(screen.getByRole('table').querySelectorAll('tbody tr')).toHaveLength(1)
   await userEvent.clear(screen.getByLabelText('Puesto'))
   await userEvent.type(screen.getByLabelText('Puesto'), 'Soldador')
   await userEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }))
@@ -32,6 +34,19 @@ it('guarda los datos administrativos con el permiso de administración', async (
     const [path, options] = call as unknown as [string, RequestInit]
     return path.endsWith('/people/1') && options.method === 'PATCH' && String(options.body).includes('Soldador')
   })).toBe(true)
+})
+
+it.each([false, true])('abre la justificación de %s en una ventana sin mover filas', async (incidents) => {
+  const date = '2026-09-23'
+  const row = { date, person_id: 1, name: 'Persona de prueba', group: 'PRODUCTION',
+    first_in: null, last_out: null, jornal_minutes: 0, overtime_minutes: 0, late_minutes: 0,
+    status: 'INCOMPLETE', issues: ['MISSING_OUT'], provisional: false, justification: null, manual_hours: false }
+  vi.stubGlobal('fetch', vi.fn(async () => response({ rows: [row], total: 1, page: 1, page_size: 50 })))
+  render(<SessionProvider user={{ id: 1, display_name: 'Administración', roles: ['administracion'], permissions: ['attendance.view', 'attendance.justify'] }}><AttendanceReport incidents={incidents} /></SessionProvider>)
+  await userEvent.click(await screen.findByRole('button', { name: /Justificar la jornada de Persona/ }))
+  expect(screen.getByRole('dialog', { name: /Persona de prueba/ })).toBeTruthy()
+  expect(screen.getByRole('form', { name: /Justificar la jornada de Persona/ }).closest('table')).toBeNull()
+  expect(screen.getByRole('table').querySelectorAll('tbody tr')).toHaveLength(1)
 })
 
 it('consulta el histórico por rango y reinicia la página al cambiar filtros', async () => {

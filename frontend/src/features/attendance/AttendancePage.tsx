@@ -12,6 +12,7 @@ import { formatHours, shiftShape, workdayHours, type ShiftShape, type WorkdayHou
 import { shiftAxis } from './AttendanceVisuals'
 import { GROUP_LABELS, GROUP_ORDER, type AttendanceGroup, type PresenceStatus } from './types'
 import { useAttendanceToday } from './useAttendanceToday'
+import { useMovementNoticeQueue } from './useMovementNoticeQueue'
 import './attendance.css'
 import { ATTENDANCE_VIEWS, AttendanceDevices, AttendancePeople, AttendanceReport, type AttendanceView } from './AttendanceViews'
 import { AttendanceExports } from './AttendanceExports'
@@ -91,6 +92,7 @@ export function AttendancePage() {
   const peopleById = useMemo(() => new Map(people.map((person) => [person.id, person])), [people])
   const devicesById = useMemo(() => new Map(devices.map((device) => [device.id, device])), [devices])
   const todayKey = snapshot.date || dayKey(now)
+  const movementNotices = useMovementNoticeQueue(snapshot.date, !loading && !error, view === 'today', events, peopleById)
 
   // El estado del día depende de las marcaciones, no del reloj: se recalcula
   // cuando llega un evento o cambia la jornada, no una vez por segundo.
@@ -461,6 +463,11 @@ export function AttendancePage() {
           returnFocus={openPerson?.trigger}
         />
       )}
+      {movementNotices.current && <div key={movementNotices.current.id} className={`attendance-movement-notice ${movementNotices.current.type === 'OUT' ? 'is-out' : 'is-in'}`} role="status" aria-live="polite" aria-atomic="true">
+        <span className="attendance-movement-notice__mark" aria-hidden="true"><Icon name={movementNotices.current.type === 'OUT' ? 'logout' : 'forward'} size={17} /></span>
+        <span className="attendance-movement-notice__copy"><strong>{movementNotices.current.name}</strong> {movementNotices.current.type === 'OUT' ? 'salió' : 'ingresó'} a las {movementNotices.current.time}</span>
+        {movementNotices.pending > 0 && <small>{movementNotices.pending} en espera</small>}
+      </div>}
       </>}
     </section>
   )
