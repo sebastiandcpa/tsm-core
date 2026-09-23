@@ -6,7 +6,8 @@
 | --- | --- | --- |
 | Hoy | Presencia y marcaciones del día, filtros de KPI | Consulta |
 | Histórico | Rango de hasta 31 días, personal/grupo/estado, ingreso, salida, jornal y horas extras, páginas de 50 filas | Consulta |
-| Personal | Activos e inactivos, documento, grupo, puesto, última marcación | Editar datos administrativos |
+| Reportes | Cálculo basado en reportetsm, vista previa y descargas Excel/CSV con jornal, extras y domingo/feriado | Configurar calendario de feriados |
+| Personal | Activos e inactivos, documento, grupo, puesto, empresa/contrato del reporte, turnos nocturnos con vigencia y última marcación | Editar datos administrativos y turnos |
 | Terminales | Una fila por equipo, modelo, ubicación, contacto, marcación y diagnóstico fechado | Solicitar sincronización de personal |
 | Incidencias | Falta ingreso/salida, ingresos consecutivos y tardanza según el horario actual | Consulta de pendientes de revisión |
 
@@ -20,6 +21,21 @@ Gerencia y Administración tienen lectura. Las mutaciones requieren `attendance.
 - Se conserva el histórico de personal inactivo. No se inventan días sin registro anteriores al alta del personal.
 - Los cálculos usan el **grupo actual** y los horarios existentes: planta lunes–sábado 07:00–16:00, oficinas lunes–viernes 08:30–18:30, refrigerio 12:00–13:00, tolerancia 5 minutos. No hay todavía versiones históricas de horarios, vacaciones, permisos, feriados ni turnos nocturnos.
 - No se aplican descuentos, sanciones ni aprobación de horas extras. Resolver incidencias con observaciones y auditoría requiere definir esas reglas del negocio.
+
+## Reporte basado en la herramienta anterior
+
+Fuente revisada: [reportetsm](https://github.com/sebastianxx230/reportetsm). La pestaña **Reportes** aplica sus reglas a las marcaciones guardadas por TSM Core, sin modificar los eventos. Excel incluye RESUMEN, TAREO GLOBAL, MARCACIONES, ANOMALIAS y REGLAS; CSV incluye el resumen. Hasta 31 días por descarga.
+
+- Turno diurno general: lunes a sábado 07:00–16:00, jornal de 8 h y refrigerio 12:00–13:00. Es el horario del reporte anterior para todos los grupos, distinto al cálculo de la vista diaria para oficinas. Los turnos 19:00–04:00 y 18:00–03:00 se asignan por persona y fechas; la salida de madrugada pertenece a la fecha de ingreso.
+- Marcaciones del mismo sentido dentro de tres minutos: se señalan y se excluyen del cálculo. Se conservan en la hoja MARCACIONES.
+- Ingreso antes del inicio: no suma. Ingreso tardío: se ajusta al inicio de hora si pasaron 0–15 minutos, a media hora si pasaron 16–35, o a la hora siguiente si pasaron más de 35. Una tardanza superior a 15 minutos se señala para revisión.
+- Se descuenta la intersección con el refrigerio solo cuando la última salida es más de 30 minutos después de su fin. Con 10 minutos o menos faltantes se reconoce el jornal completo; si no, se redondea hacia abajo a media hora y no se generan extras.
+- Extras: 1–34 minutos no suman, 35–50 suman media hora, 51–59 suman una hora; máximo 6 h por jornada.
+- Los domingos y feriados configurados se suman por separado. La migración 0058 registra únicamente el 2 y 3 de abril de 2026 que aparecen en la fuente; el administrador mantiene el calendario.
+- Empresa y contrato quedan vacíos hasta que el administrador los configure por persona. No se importan correspondencias por similitud de nombres, porque podrían atribuir horas a otra persona. Tampoco se asignan por nombre los turnos nocturnos del archivo anterior.
+- La hoja no convierte automáticamente días sin marca en ausencias. Se indican como pendientes de verificar. Los resultados son cálculos de reporte, sin aprobación de extras ni descuentos de nómina.
+
+La migración 0058 agrega dos campos opcionales al personal y tablas nuevas para turnos y feriados. No modifica marcaciones históricas. Para usar Reportes en Neon o Azure hay que aplicar esa migración a cada base autorizada antes de desplegar el código que la requiere.
 
 ## Recuperación del agente
 

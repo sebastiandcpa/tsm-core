@@ -1,19 +1,21 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { getJson, patchJson, postJson } from '../../shared/api/client'
+import { deleteJson, getJson, patchJson, postJson } from '../../shared/api/client'
 import { useCan } from '../../shared/session'
 import { ApiErrorNotice, EmptyState, SkeletonTable } from '../../shared/ui/PageState'
 import { GROUP_LABELS, GROUP_ORDER, type AttendanceGroup } from './types'
 import { formatHours } from './workday'
 
-export type AttendanceView = 'today' | 'history' | 'people' | 'devices' | 'incidents'
+export type AttendanceView = 'today' | 'history' | 'people' | 'devices' | 'incidents' | 'exports'
 export const ATTENDANCE_VIEWS: [AttendanceView, string][] = [
-  ['today', 'Hoy'], ['history', 'Histórico'], ['people', 'Personal'],
+  ['today', 'Hoy'], ['history', 'Histórico'], ['exports', 'Reportes'], ['people', 'Personal'],
   ['devices', 'Terminales'], ['incidents', 'Incidencias'],
 ]
 interface Person {
   id: number; name: string; hikvision_person_id: string; document: string
   group: AttendanceGroup; position: string | null; active: boolean; last_event_at: string | null
+  report_company: string; report_contract: string; shift_assignments: ShiftAssignment[]
 }
+interface ShiftAssignment { id: number; shift_code: 'NIGHT_19_04' | 'NIGHT_18_03'; starts_on: string; ends_on: string | null }
 interface Device {
   id: number; name: string; model: string; location: string; active: boolean; paired: boolean
   status: 'ONLINE' | 'OFFLINE'; last_seen_at: string | null; last_event_at: string | null
@@ -141,6 +143,10 @@ export function AttendancePeople() {
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<Error | null>(null)
   const [notice, setNotice] = useState('')
+  const [shiftCode, setShiftCode] = useState<ShiftAssignment['shift_code']>('NIGHT_19_04')
+  const [shiftStart, setShiftStart] = useState(today)
+  const [shiftEnd, setShiftEnd] = useState('')
+  const [shiftEditingId, setShiftEditingId] = useState<number | null>(null)
   const rows = data?.filter(person => (!group || person.group === group)
     && (active === 'all' || person.active === (active === 'active'))
     && `${person.name} ${person.document} ${person.hikvision_person_id}`.toLocaleLowerCase().includes(search.toLocaleLowerCase())) || []
@@ -152,8 +158,32 @@ export function AttendancePeople() {
       await patchJson(`/api/v1/attendance/people/${editing.id}`, {
         name: editing.name, document: editing.document, attendance_group: editing.group,
         position: editing.position, active: editing.active,
+        report_company: editing.report_company, report_contract: editing.report_contract,
       })
       setEditing(null); setNotice('Datos del personal guardados.'); refresh()
+    } catch (reason) { setSaveError(reason as Error) } finally { setSaving(false) }
+  }
+  async function saveShift(event: FormEvent) {
+    event.preventDefault()
+    if (!editing) return
+    setSaving(true); setSaveError(null)
+    const path = `/api/v1/attendance/people/${editing.id}/shifts`
+    const payload = { shift_code: shiftCode, starts_on: shiftStart, ends_on: shiftEnd || null }
+    try {
+      if (shiftEditingId) await patchJson(`${path}/${shiftEditingId}`, payload)
+      else await postJson(path, payload)
+      setNotice('Turno guardado. El reporte lo aplicará a las fechas indicadas.')
+      setShiftEditingId(null); setShiftEnd(''); refresh()
+      setEditing(null)
+    } catch (reason) { setSaveError(reason as Error) } finally { setSaving(false) }
+  }
+  async function removeShift(shift: ShiftAssignment) {
+    if (!editing) return
+    setSaving(true); setSaveError(null)
+    try {
+      await deleteJson(`/api/v1/attendance/people/${editing.id}/shifts/${shift.id}`)
+      setEditing({ ...editing, shift_assignments: editing.shift_assignments.filter(item => item.id !== shift.id) })
+      setShiftEditingId(null); setNotice('Turno quitado. Se aplicará el horario habitual del grupo.'); refresh()
     } catch (reason) { setSaveError(reason as Error) } finally { setSaving(false) }
   }
   return <section className="workspace-panel attendance-register" aria-label="Personal de asistencia">
@@ -167,10 +197,27 @@ export function AttendancePeople() {
         <label>Documento<input maxLength={20} value={editing.document} onChange={event => setEditing({ ...editing, document: event.target.value })} /></label>
         <label>Grupo<select value={editing.group} onChange={event => setEditing({ ...editing, group: event.target.value as AttendanceGroup })}>{GROUP_ORDER.map(value => <option key={value} value={value}>{GROUP_LABELS[value]}</option>)}</select></label>
         <label>Puesto<input maxLength={120} value={editing.position || ''} onChange={event => setEditing({ ...editing, position: event.target.value })} /></label>
+        <label>Empresa para reporte<input maxLength={120} value={editing.report_company || ''} onChange={event => setEditing({ ...editing, report_company: event.target.value })} /></label>
+        <label>Contrato para reporte<input maxLength={80} value={editing.report_contract || ''} onChange={event => setEditing({ ...editing, report_contract: event.target.value })} /></label>
         <label>Estado<select value={String(editing.active)} onChange={event => setEditing({ ...editing, active: event.target.value === 'true' })}><option value="true">Activo</option><option value="false">Inactivo</option></select></label>
       </div>
       {saveError && <ApiErrorNotice error={saveError} />}
       <div className="attendance-register__pagination"><button className="button button--primary" disabled={saving}>{saving ? 'Guardando…' : 'Guardar cambios'}</button><button type="button" className="button button--secondary" disabled={saving} onClick={() => setEditing(null)}>Cancelar</button></div>
+    </form>}
+    {editing && <form className="attendance-person-form" onSubmit={saveShift} aria-label={`Turno de ${editing.name}`}>
+      <h3>Turnos nocturnos · {editing.name}</h3>
+      <p className="attendance-register__note">Indica la vigencia del turno. Fuera de estas fechas se aplica el horario habitual del grupo. Los periodos no pueden superponerse.</p>
+      {!!editing.shift_assignments?.length && <ul className="attendance-shift-list">{editing.shift_assignments.map(shift => <li key={shift.id}>
+        <span>{shift.shift_code === 'NIGHT_19_04' ? '19:00–04:00' : '18:00–03:00'} · {shift.starts_on} a {shift.ends_on || 'sin fecha de fin'}</span>
+        <span className="attendance-shift-actions"><button type="button" className="button button--secondary" disabled={saving} onClick={() => { setShiftEditingId(shift.id); setShiftCode(shift.shift_code); setShiftStart(shift.starts_on); setShiftEnd(shift.ends_on || '') }}>Editar periodo</button><button type="button" className="button button--secondary" disabled={saving} onClick={() => void removeShift(shift)}>Quitar</button></span>
+      </li>)}</ul>}
+      <div className="attendance-register__filters">
+        <label>Turno<select value={shiftCode} onChange={event => setShiftCode(event.target.value as ShiftAssignment['shift_code'])}><option value="NIGHT_19_04">19:00–04:00</option><option value="NIGHT_18_03">18:00–03:00</option></select></label>
+        <label>Desde<input type="date" required value={shiftStart} onChange={event => setShiftStart(event.target.value)} /></label>
+        <label>Hasta, opcional<input type="date" min={shiftStart} value={shiftEnd} onChange={event => setShiftEnd(event.target.value)} /></label>
+      </div>
+      {saveError && <ApiErrorNotice error={saveError} />}
+      <div className="attendance-register__pagination"><button className="button button--primary" disabled={saving}>{saving ? 'Guardando…' : shiftEditingId ? 'Actualizar turno' : 'Agregar turno'}</button>{shiftEditingId && <button type="button" className="button button--secondary" onClick={() => { setShiftEditingId(null); setShiftEnd('') }}>Cancelar edición</button>}</div>
     </form>}
     <div className="attendance-register__filters">
       <label>Buscar personal<input type="search" placeholder="Nombre, documento o código" value={search} onChange={event => setSearch(event.target.value)} /></label>
@@ -181,8 +228,8 @@ export function AttendancePeople() {
     {loading && <SkeletonTable rows={6} />}
     {!loading && data && !rows.length && <EmptyState title="Sin personal para mostrar" message="Cambia los filtros o solicita la sincronización desde Terminales." />}
     {!!rows.length && <div className="data-table-scroll" role="region" aria-label="Lista de personal" tabIndex={0}><table className="data-table">
-      <thead><tr><th>Personal</th><th>Documento</th><th>Grupo</th><th>Puesto</th><th>Estado</th><th>Última marcación</th>{canManage && <th>Acciones</th>}</tr></thead>
-      <tbody>{rows.map(person => <tr key={person.id}><td>{person.name}<small className="attendance-register__secondary">Código {person.hikvision_person_id}</small></td><td>{person.document || '—'}</td><td>{GROUP_LABELS[person.group]}</td><td>{person.position || '—'}</td><td>{person.active ? 'Activo' : 'Inactivo'}</td><td>{stamp(person.last_event_at)}</td>{canManage && <td><button className="button button--secondary" aria-label={`Editar a ${person.name}`} disabled={saving} onClick={() => { setEditing({ ...person }); setSaveError(null); setNotice('') }}>Editar<span className="sr-only"> a {person.name}</span></button></td>}</tr>)}</tbody>
+      <thead><tr><th>Personal</th><th>Documento</th><th>Grupo</th><th>Puesto</th><th>Empresa / contrato</th><th>Turno de reporte</th><th>Estado</th><th>Última marcación</th>{canManage && <th>Acciones</th>}</tr></thead>
+      <tbody>{rows.map(person => <tr key={person.id}><td>{person.name}<small className="attendance-register__secondary">Código {person.hikvision_person_id}</small></td><td>{person.document || '—'}</td><td>{GROUP_LABELS[person.group]}</td><td>{person.position || '—'}</td><td>{person.report_company || 'Sin clasificar'}<small className="attendance-register__secondary">{person.report_contract || 'Sin contrato asignado'}</small></td><td>{person.shift_assignments?.length ? `${person.shift_assignments.length} periodo(s) nocturno(s)` : 'Horario del grupo'}</td><td>{person.active ? 'Activo' : 'Inactivo'}</td><td>{stamp(person.last_event_at)}</td>{canManage && <td><button className="button button--secondary" aria-label={`Editar a ${person.name}`} disabled={saving} onClick={() => { setEditing({ ...person }); setShiftEditingId(null); setShiftEnd(''); setSaveError(null); setNotice('') }}>Editar<span className="sr-only"> a {person.name}</span></button></td>}</tr>)}</tbody>
     </table></div>}
   </section>
 }

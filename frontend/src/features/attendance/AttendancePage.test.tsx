@@ -21,7 +21,9 @@ function json(body: unknown, status = 200): Response {
   } as Response
 }
 
-const today = new Date().toISOString().slice(0, 10)
+const today = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'America/Lima', year: 'numeric', month: '2-digit', day: '2-digit',
+}).format(new Date())
 
 function snapshot(overrides: Record<string, unknown> = {}) {
   return {

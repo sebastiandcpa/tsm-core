@@ -12,6 +12,7 @@ import { GROUP_LABELS, GROUP_ORDER, type AttendanceGroup, type PresenceStatus } 
 import { useAttendanceToday } from './useAttendanceToday'
 import './attendance.css'
 import { ATTENDANCE_VIEWS, AttendanceDevices, AttendancePeople, AttendanceReport, type AttendanceView } from './AttendanceViews'
+import { AttendanceExports } from './AttendanceExports'
 
 const STATUS_ORDER: PresenceStatus[] = ['IN_PLANT', 'LEFT', 'NO_RECORD']
 
@@ -225,6 +226,7 @@ export function AttendancePage() {
         {ATTENDANCE_VIEWS.map(([id, label]) => <button key={id} type="button" aria-current={view === id ? 'page' : undefined} onClick={() => setView(id)}>{label}</button>)}
       </nav>
       {view === 'history' && <AttendanceReport key="history" />}
+      {view === 'exports' && <AttendanceExports />}
       {view === 'incidents' && <AttendanceReport key="incidents" incidents />}
       {view === 'people' && <AttendancePeople />}
       {view === 'devices' && <AttendanceDevices />}

@@ -96,6 +96,8 @@ class AttendancePerson(db.Model):
     document = db.Column(db.String(20), nullable=False, default='')
     attendance_group = db.Column(db.String(20), nullable=False)
     position = db.Column(db.String(120), nullable=True)
+    report_company = db.Column(db.String(120), nullable=True)
+    report_contract = db.Column(db.String(80), nullable=True)
     #: Una persona inactiva conserva su historial y deja de aparecer en el
     #: tablero del día. Sus marcaciones pasadas no se tocan.
     active = db.Column(db.Boolean, nullable=False, default=True)
@@ -105,6 +107,32 @@ class AttendancePerson(db.Model):
     )
 
     events = db.relationship('AttendanceEvent', back_populates='person')
+    shift_assignments = db.relationship('AttendanceShiftAssignment', back_populates='person', order_by='AttendanceShiftAssignment.starts_on')
+
+
+class AttendanceShiftAssignment(db.Model):
+    """Turno nocturno de una persona durante un rango de fechas de jornada."""
+
+    __tablename__ = 'attendance_shift_assignments'
+    __table_args__ = (
+        db.CheckConstraint("shift_code IN ('NIGHT_19_04', 'NIGHT_18_03')", name='ck_attendance_shift_code'),
+        db.CheckConstraint('ends_on IS NULL OR ends_on >= starts_on', name='ck_attendance_shift_dates'),
+        db.Index('ix_attendance_shift_person_dates', 'person_id', 'starts_on', 'ends_on'),
+    )
+    id = db.Column(db.Integer, primary_key=True)
+    person_id = db.Column(db.Integer, db.ForeignKey('attendance_people.id', ondelete='RESTRICT'), nullable=False)
+    shift_code = db.Column(db.String(20), nullable=False)
+    starts_on = db.Column(db.Date, nullable=False)
+    ends_on = db.Column(db.Date, nullable=True)
+    person = db.relationship('AttendancePerson', back_populates='shift_assignments')
+
+
+class AttendanceReportHoliday(db.Model):
+    """Día marcado expresamente como feriado en reportes de asistencia."""
+
+    __tablename__ = 'attendance_report_holidays'
+    day = db.Column(db.Date, primary_key=True)
+    name = db.Column(db.String(120), nullable=False)
 
 
 class AttendanceEvent(db.Model):

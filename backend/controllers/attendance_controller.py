@@ -20,6 +20,7 @@ from datetime import date, timezone
 from flask import current_app, jsonify, request
 from flask_login import current_user
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import selectinload
 
 from db_config import db
 from extensions import limiter
@@ -27,6 +28,8 @@ from models.asistencia import (
     ATTENDANCE_GROUPS,
     AttendanceDevice,
     AttendancePerson,
+    AttendanceShiftAssignment,
+    AttendanceReportHoliday,
     utc_now,
 )
 from services import attendance_service
@@ -41,7 +44,7 @@ from utils.schema_capabilities import get_schema_capabilities
 INGEST_RATE_LIMIT = '120 per minute'
 
 SCHEMA_MESSAGE = (
-    'El control de asistencia requiere Database 20260922_0057 o posterior.'
+    'El control de asistencia requiere Database 20260922_0058 o posterior.'
 )
 
 
@@ -69,7 +72,51 @@ def _person_json(person, last_event_at=None):
         'position': person.position,
         'active': bool(person.active),
         'last_event_at': _iso(last_event_at),
+        'report_company': person.report_company or '',
+        'report_contract': person.report_contract or '',
     }
+
+
+def _report_fields(body):
+    values = {}
+    for field, limit in (('report_company', 120), ('report_contract', 80)):
+        if field in body:
+            value = str(body[field] or '').strip()
+            if len(value) > limit:
+                raise AttendanceError('REPORT_FIELD_INVALID', 'Revisa la longitud de empresa y contrato.', 422)
+            values[field] = value or None
+    return values
+
+
+def _shift_json(shift):
+    return {'id': shift.id, 'person_id': shift.person_id, 'shift_code': shift.shift_code,
+            'starts_on': shift.starts_on.isoformat(),
+            'ends_on': shift.ends_on.isoformat() if shift.ends_on else None}
+
+
+def _shift_values(body):
+    if not isinstance(body, dict):
+        raise AttendanceError('SHIFT_INVALID', 'Indica el turno y sus fechas.', 400)
+    code = body.get('shift_code')
+    if code not in ('NIGHT_19_04', 'NIGHT_18_03'):
+        raise AttendanceError('SHIFT_INVALID', 'Selecciona un turno nocturno válido.', 422)
+    try:
+        start = date.fromisoformat(body.get('starts_on', ''))
+        end = date.fromisoformat(body['ends_on']) if body.get('ends_on') else None
+    except (TypeError, ValueError):
+        raise AttendanceError('SHIFT_INVALID', 'Revisa las fechas de inicio y fin.', 422) from None
+    if end and end < start:
+        raise AttendanceError('SHIFT_INVALID', 'El fin del turno debe ser igual o posterior al inicio.', 422)
+    return {'shift_code': code, 'starts_on': start, 'ends_on': end}
+
+
+def _reject_shift_overlap(person_id, values, excluded_id=None):
+    rows = AttendanceShiftAssignment.query.filter_by(person_id=person_id).all()
+    for item in rows:
+        if item.id == excluded_id:
+            continue
+        if item.starts_on <= (values['ends_on'] or date.max) and values['starts_on'] <= (item.ends_on or date.max):
+            raise AttendanceError('SHIFT_OVERLAP', 'La persona ya tiene un turno nocturno en esas fechas.', 409)
 
 
 def _event_json(event):
@@ -208,6 +255,72 @@ def register_attendance_routes(bp, api_error, permission_required):
 
     # ---------------------------------------------------------------- lectura
 
+    @bp.get('/attendance/report')
+    @permission_required('attendance.view')
+    def attendance_report():
+        blocked = schema_guard()
+        if blocked:
+            return blocked
+        from services.attendance_legacy_report import build_report
+        try:
+            data = build_report(request.args)
+            # Marcaciones originales en una lista propia; el resumen no repite
+            # los eventos en cada fila del JSON descargado.
+            marks = [mark for row in data['rows'] for mark in row.pop('marks')]
+            data['marks'] = marks
+            return jsonify({'data': data})
+        except AttendanceError as error:
+            return failure(error)
+
+    @bp.get('/attendance/report/holidays')
+    @permission_required('attendance.view')
+    def attendance_holidays():
+        blocked = schema_guard()
+        if blocked:
+            return blocked
+        return jsonify({'data': [{'date': row.day.isoformat(), 'name': row.name}
+                                 for row in AttendanceReportHoliday.query.order_by(AttendanceReportHoliday.day).all()]})
+
+    @bp.post('/attendance/report/holidays')
+    @permission_required('attendance.manage')
+    def attendance_save_holiday():
+        blocked = schema_guard()
+        if blocked:
+            return blocked
+        body = request.get_json(silent=True) or {}
+        try:
+            day = date.fromisoformat(body.get('date', ''))
+        except (TypeError, ValueError):
+            return api_error('HOLIDAY_INVALID', 'Indica una fecha válida.', 422)
+        name = str(body.get('name') or '').strip()
+        if not name or len(name) > 120:
+            return api_error('HOLIDAY_INVALID', 'Indica el nombre del día.', 422)
+        item = db.session.get(AttendanceReportHoliday, day)
+        if item is None:
+            item = AttendanceReportHoliday(day=day, name=name)
+            db.session.add(item)
+        else:
+            item.name = name
+        db.session.commit()
+        return jsonify({'data': {'date': day.isoformat(), 'name': name}})
+
+    @bp.delete('/attendance/report/holidays/<string:day>')
+    @permission_required('attendance.manage')
+    def attendance_remove_holiday(day):
+        blocked = schema_guard()
+        if blocked:
+            return blocked
+        try:
+            parsed = date.fromisoformat(day)
+        except ValueError:
+            return api_error('HOLIDAY_INVALID', 'Indica una fecha válida.', 422)
+        item = db.session.get(AttendanceReportHoliday, parsed)
+        if item is None:
+            return api_error('HOLIDAY_NOT_FOUND', 'El día no está en el calendario.', 404)
+        db.session.delete(item)
+        db.session.commit()
+        return jsonify({'data': {'date': parsed.isoformat()}})
+
     @bp.get('/attendance/history')
     @permission_required('attendance.view')
     def attendance_history():
@@ -275,10 +388,12 @@ def register_attendance_routes(bp, api_error, permission_required):
         blocked = schema_guard()
         if blocked:
             return blocked
-        people = attendance_service.list_people(include_inactive=True)
+        people = AttendancePerson.query.options(selectinload(AttendancePerson.shift_assignments)).order_by(AttendancePerson.name).all()
         last_seen = attendance_service.last_event_by_person()
         return jsonify({'data': [
-            _person_json(person, last_seen.get(person.id)) for person in people
+            {**_person_json(person, last_seen.get(person.id)),
+             'shift_assignments': [_shift_json(shift) for shift in person.shift_assignments]}
+            for person in people
         ]})
 
     @bp.post('/attendance/people')
@@ -288,9 +403,9 @@ def register_attendance_routes(bp, api_error, permission_required):
         if blocked:
             return blocked
         try:
-            values = attendance_service.validate_person_payload(
-                request.get_json(silent=True)
-            )
+            body = request.get_json(silent=True)
+            values = attendance_service.validate_person_payload(body)
+            values.update(_report_fields(body))
         except AttendanceError as error:
             return failure(error)
         if AttendancePerson.query.filter_by(
@@ -326,9 +441,9 @@ def register_attendance_routes(bp, api_error, permission_required):
                 'PERSON_NOT_FOUND', 'La persona no está registrada en control de asistencia.', 404
             )
         try:
-            values = attendance_service.validate_person_payload(
-                request.get_json(silent=True), existing=person
-            )
+            body = request.get_json(silent=True)
+            values = attendance_service.validate_person_payload(body, existing=person)
+            values.update(_report_fields(body))
         except AttendanceError as error:
             return failure(error)
         clash = AttendancePerson.query.filter(
@@ -345,6 +460,56 @@ def register_attendance_routes(bp, api_error, permission_required):
             setattr(person, key, value)
         db.session.commit()
         return jsonify({'data': _person_json(person)})
+
+    @bp.post('/attendance/people/<int:person_id>/shifts')
+    @permission_required('attendance.manage')
+    def attendance_assign_shift(person_id):
+        blocked = schema_guard()
+        if blocked:
+            return blocked
+        if db.session.get(AttendancePerson, person_id) is None:
+            return api_error('PERSON_NOT_FOUND', 'La persona no está registrada.', 404)
+        try:
+            values = _shift_values(request.get_json(silent=True))
+            _reject_shift_overlap(person_id, values)
+        except AttendanceError as error:
+            return failure(error)
+        item = AttendanceShiftAssignment(person_id=person_id, **values)
+        db.session.add(item)
+        db.session.commit()
+        return jsonify({'data': _shift_json(item)}), 201
+
+    @bp.patch('/attendance/people/<int:person_id>/shifts/<int:shift_id>')
+    @permission_required('attendance.manage')
+    def attendance_update_shift(person_id, shift_id):
+        blocked = schema_guard()
+        if blocked:
+            return blocked
+        item = db.session.get(AttendanceShiftAssignment, shift_id)
+        if item is None or item.person_id != person_id:
+            return api_error('SHIFT_NOT_FOUND', 'El turno no existe.', 404)
+        try:
+            values = _shift_values(request.get_json(silent=True))
+            _reject_shift_overlap(person_id, values, shift_id)
+        except AttendanceError as error:
+            return failure(error)
+        for key, value in values.items():
+            setattr(item, key, value)
+        db.session.commit()
+        return jsonify({'data': _shift_json(item)})
+
+    @bp.delete('/attendance/people/<int:person_id>/shifts/<int:shift_id>')
+    @permission_required('attendance.manage')
+    def attendance_remove_shift(person_id, shift_id):
+        blocked = schema_guard()
+        if blocked:
+            return blocked
+        item = db.session.get(AttendanceShiftAssignment, shift_id)
+        if item is None or item.person_id != person_id:
+            return api_error('SHIFT_NOT_FOUND', 'El turno no existe.', 404)
+        db.session.delete(item)
+        db.session.commit()
+        return jsonify({'data': {'id': shift_id}})
 
     @bp.post('/attendance/people/sync')
     def attendance_sync_people():
