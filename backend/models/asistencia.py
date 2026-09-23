@@ -127,6 +127,77 @@ class AttendanceShiftAssignment(db.Model):
     person = db.relationship('AttendancePerson', back_populates='shift_assignments')
 
 
+#: Por qué una persona no marcó, o marcó incompleto. No son estados del
+#: sistema: son las razones que RR. HH. usa para cerrar una jornada.
+ATTENDANCE_JUSTIFICATION_REASONS = (
+    'OBRA', 'COMISION', 'PERMISO', 'VACACIONES', 'DESCANSO_MEDICO', 'FALTA', 'OTRO',
+)
+
+#: Motivos en los que la persona **sí trabajó**, sólo que lejos del terminal.
+#: Son los únicos que admiten horas cargadas a mano: nadie trabaja durante sus
+#: vacaciones, y dejar cargar horas ahí convierte el reporte en ficción.
+ATTENDANCE_WORKED_ELSEWHERE = ('OBRA', 'COMISION')
+
+
+class AttendanceJustification(db.Model):
+    """Por qué una jornada no tiene marcaciones, y qué se trabajó ese día.
+
+    Existe porque la lectura de la puerta no alcanza: quien se fue a obra
+    trabajó, pero el terminal no lo vio, y sin esto el tablero lo acusa de
+    faltar. Una justificación no toca ninguna marcación —``attendance_events``
+    sigue siendo el registro intacto del equipo—: se guarda al lado, con quién
+    la registró y cuándo.
+
+    Las horas que trae, cuando las trae, son **cargadas a mano**. Se informan
+    siempre como tales y nunca se mezclan con lo que entregó el terminal.
+    """
+
+    __tablename__ = 'attendance_justifications'
+    __table_args__ = (
+        db.UniqueConstraint('person_id', 'day', name='uq_attendance_justification_day'),
+        db.CheckConstraint(
+            "reason IN ('OBRA', 'COMISION', 'PERMISO', 'VACACIONES', "
+            "'DESCANSO_MEDICO', 'FALTA', 'OTRO')",
+            name='ck_attendance_justification_reason',
+        ),
+        db.CheckConstraint(
+            'jornal_minutes >= 0 AND jornal_minutes <= 1440 '
+            'AND overtime_minutes >= 0 AND overtime_minutes <= 1440',
+            name='ck_attendance_justification_minutes',
+        ),
+        db.Index('ix_attendance_justifications_day', 'day'),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    person_id = db.Column(
+        db.Integer,
+        db.ForeignKey('attendance_people.id', ondelete='RESTRICT'),
+        nullable=False,
+    )
+    #: Día de jornada de planta, no instante: una justificación cubre el día.
+    day = db.Column(db.Date, nullable=False)
+    reason = db.Column(db.String(20), nullable=False)
+    note = db.Column(db.String(500), nullable=False, default='')
+    jornal_minutes = db.Column(db.Integer, nullable=False, default=0)
+    overtime_minutes = db.Column(db.Integer, nullable=False, default=0)
+    #: Quién responde por el dato. Es lo que separa un registro de una opinión.
+    created_by = db.Column(
+        db.Integer, db.ForeignKey('usuarios.id', ondelete='SET NULL'), nullable=True,
+    )
+    created_at = db.Column(db.DateTime, nullable=False, default=utc_now)
+    updated_at = db.Column(
+        db.DateTime, nullable=False, default=utc_now, onupdate=utc_now
+    )
+
+    person = db.relationship('AttendancePerson')
+    #: Quién la registró. Se conserva el registro aunque el usuario se borre.
+    author = db.relationship('Usuario', foreign_keys=[created_by])
+
+    @property
+    def worked_elsewhere(self):
+        return self.reason in ATTENDANCE_WORKED_ELSEWHERE
+
+
 class AttendanceReportHoliday(db.Model):
     """Día marcado expresamente como feriado en reportes de asistencia."""
 

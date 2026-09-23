@@ -3,7 +3,9 @@ from datetime import date, datetime, time, timedelta, timezone
 from collections import defaultdict
 
 from models.asistencia import ATTENDANCE_GROUPS, AttendancePerson, utc_now
-from services.attendance_service import AttendanceError, day_bounds, events_between
+from services.attendance_service import (
+    AttendanceError, day_bounds, events_between, justifications_between,
+)
 from utils.plant_time import PLANT_UTC_OFFSET, plant_day
 
 
@@ -11,7 +13,7 @@ def iso(value):
     return value.replace(tzinfo=timezone.utc).isoformat() if value else None
 
 
-def summarize(person, day, events, now):
+def summarize(person, day, events, now, justification=None):
     office = person.attendance_group.startswith('OFFICE')
     scheduled = day.weekday() < (5 if office else 6)
     midnight = datetime.combine(day, time.min) - PLANT_UTC_OFFSET
@@ -63,13 +65,35 @@ def summarize(person, day, events, now):
         status = 'INCOMPLETE'
     else:
         status = 'OPEN' if opened else 'COMPLETE'
-    return {
+    overtime = worked - jornal
+    row = {
         'date': day.isoformat(), 'person_id': person.id, 'name': person.name,
         'group': person.attendance_group, 'first_in': iso(first_in),
         'last_out': iso(last_out), 'event_count': len(events), 'status': status,
-        'jornal_minutes': jornal, 'overtime_minutes': worked - jornal,
+        'jornal_minutes': jornal, 'overtime_minutes': overtime,
         'late_minutes': late, 'issues': sorted(set(issues)), 'provisional': provisional,
+        'justification': None, 'manual_hours': False,
     }
+    if justification is None:
+        return row
+
+    # La jornada está explicada: deja de pedir revisión. Las marcaciones y las
+    # horas leídas del terminal no se tocan —siguen en la fila—; lo que cambia
+    # es que ya no se cuenta como pendiente y, si la persona trabajó fuera,
+    # que las horas cargadas a mano se suman a lo que sí marchó.
+    row['justification'] = {
+        'reason': justification.reason,
+        'note': justification.note or '',
+        'jornal_minutes': justification.jornal_minutes,
+        'overtime_minutes': justification.overtime_minutes,
+    }
+    row['status'] = 'JUSTIFIED'
+    row['issues'] = []
+    if justification.jornal_minutes or justification.overtime_minutes:
+        row['manual_hours'] = True
+        row['jornal_minutes'] = jornal + justification.jornal_minutes
+        row['overtime_minutes'] = overtime + justification.overtime_minutes
+    return row
 
 
 def history_report(args, now=None):
@@ -99,16 +123,20 @@ def history_report(args, now=None):
     grouped = defaultdict(list)
     for event in events_between(lower, min(upper, now + timedelta(microseconds=1)), [p.id for p in people]):
         grouped[(event.person_id, plant_day(event.occurred_at))].append(event)
+    justified = justifications_between(start, end, [p.id for p in people])
     rows = []
     day = end
     while day >= start:
         for person in people:
             events = grouped[(person.id, day)]
+            excuse = justified.get((person.id, day))
             # Imported historical marks remain visible. Do not invent missing days
             # before registration or for inactive staff.
-            if not events and (not person.active or day < plant_day(person.created_at)):
+            if not events and excuse is None and (
+                not person.active or day < plant_day(person.created_at)
+            ):
                 continue
-            row = summarize(person, day, events, now)
+            row = summarize(person, day, events, now, excuse)
             if args.get('incidents') == 'true' and not row['issues']:
                 continue
             if args.get('status') and row['status'] != args['status']:
@@ -126,11 +154,11 @@ def history_report(args, now=None):
             issues[issue] += 1
         bucket = daily.setdefault(row['date'], {'date': row['date'], 'total': 0, 'complete': 0,
                                                 'incomplete': 0, 'no_record': 0, 'open': 0,
-                                                'unscheduled': 0})
+                                                'unscheduled': 0, 'justified': 0})
         bucket['total'] += 1
         bucket[{'COMPLETE': 'complete', 'INCOMPLETE': 'incomplete',
                 'NO_RECORD': 'no_record', 'OPEN': 'open',
-                'UNSCHEDULED': 'unscheduled'}[row['status']]] += 1
+                'UNSCHEDULED': 'unscheduled', 'JUSTIFIED': 'justified'}[row['status']]] += 1
     return {'rows': rows[(page - 1) * size:page * size], 'total': len(rows),
             'page': page, 'page_size': size, 'from': start.isoformat(), 'to': end.isoformat(),
             'server_time': iso(now), 'summary': {'statuses': dict(statuses), 'issues': dict(issues),

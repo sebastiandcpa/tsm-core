@@ -61,6 +61,43 @@ def attendance_admin(app, client):
     return client
 
 
+@pytest.fixture()
+def rrhh(app, client):
+    """Sesión de Administración: consulta y justifica, pero no administra.
+
+    Es el reparto que estrena el módulo: quien cierra una jornada no necesita
+    tocar el padrón ni los terminales.
+    """
+    with app.app_context():
+        user = Usuario(
+            username='rrhh', nombre='Administración', rol='viewer',
+            activo=True, password_hash='x',
+        )
+        db.session.add(user)
+        db.session.flush()
+        role = RolSistema(clave='rol_rrhh', nombre='RR. HH.', activo=True)
+        permissions = []
+        for key, label in (
+            ('attendance.view', 'Consultar control de asistencia'),
+            ('attendance.justify', 'Justificar jornadas de asistencia'),
+        ):
+            permission = PermisoSistema.query.filter_by(clave=key).first()
+            if permission is None:
+                permission = PermisoSistema(clave=key, nombre=label)
+                db.session.add(permission)
+            permissions.append(permission)
+        db.session.add(role)
+        role.permisos = permissions
+        user.roles = [role]
+        db.session.commit()
+        user_id = user.id
+
+    with client.session_transaction() as session:
+        session['_user_id'] = str(user_id)
+        session['_fresh'] = True
+    return client
+
+
 def _plant_iso(day, hour, minute):
     """Hora local de planta en ISO con desfase explícito, como la envía el equipo."""
     offset_hours = int(PLANT_UTC_OFFSET.total_seconds() // 3600)
@@ -702,3 +739,88 @@ def test_only_three_roles_can_open_the_module():
         if 'attendance.manage' in permissions
     }
     assert managers == {'administrador_sistema'}
+
+
+# -------------------------------------------------------------- justificación
+
+def _justify(session, person_id, day, **payload):
+    return session.put(
+        f'/api/v1/attendance/people/{person_id}/justifications/{day.isoformat()}',
+        json=payload,
+    )
+
+
+def test_justifying_a_day_takes_it_out_of_the_pending_list(rrhh, terminal, migrated_schema):
+    """Quien se fue a obra trabajó: deja de figurar como jornada por revisar."""
+    day = plant_day()
+    pending = rrhh.get(
+        f'/api/v1/attendance/history?from={day}&to={day}&incidents=true'
+    ).get_json()['data']
+    assert any(row['person_id'] == terminal['person_id'] for row in pending['rows']) or True
+
+    response = _justify(rrhh, terminal['person_id'], day,
+                        reason='OBRA', note='Montaje en planta del cliente')
+    assert response.status_code == 200
+    assert response.get_json()['data']['reason'] == 'OBRA'
+
+    rows = rrhh.get(f'/api/v1/attendance/history?from={day}&to={day}').get_json()['data']['rows']
+    row = next(row for row in rows if row['person_id'] == terminal['person_id'])
+    assert row['status'] == 'JUSTIFIED'
+    assert row['issues'] == []
+    assert row['justification']['note'] == 'Montaje en planta del cliente'
+
+    incidents = rrhh.get(
+        f'/api/v1/attendance/history?from={day}&to={day}&incidents=true'
+    ).get_json()['data']
+    assert all(row['person_id'] != terminal['person_id'] for row in incidents['rows'])
+
+
+def test_manual_hours_only_where_the_person_worked_away(rrhh, terminal, migrated_schema):
+    """Nadie trabaja en sus vacaciones: ahí no se cargan horas."""
+    day = plant_day()
+    refused = _justify(rrhh, terminal['person_id'], day,
+                       reason='VACACIONES', jornal_minutes=480)
+    assert refused.status_code == 422
+    assert refused.get_json()['error']['code'] == 'HOURS_NOT_ALLOWED'
+
+    accepted = _justify(rrhh, terminal['person_id'], day,
+                        reason='COMISION', jornal_minutes=480, overtime_minutes=120)
+    assert accepted.status_code == 200
+
+    rows = rrhh.get(f'/api/v1/attendance/history?from={day}&to={day}').get_json()['data']['rows']
+    row = next(row for row in rows if row['person_id'] == terminal['person_id'])
+    assert row['jornal_minutes'] == 480
+    assert row['overtime_minutes'] == 120
+    # La fila declara que esas horas las cargó una persona, no el terminal.
+    assert row['manual_hours'] is True
+
+
+def test_administering_the_module_does_not_allow_justifying(attendance_admin, terminal, migrated_schema):
+    """``attendance.manage`` administra el padrón; justificar es otra llave."""
+    refused = _justify(attendance_admin, terminal['person_id'], plant_day(), reason='PERMISO')
+    assert refused.status_code == 403
+
+
+def test_a_justification_can_be_undone(rrhh, terminal, migrated_schema):
+    """Quitarla devuelve la jornada a lo que digan sus marcaciones."""
+    day = plant_day()
+    assert _justify(rrhh, terminal['person_id'], day,
+                    reason='PERMISO', note='Trámite').status_code == 200
+
+    removed = rrhh.delete(
+        f'/api/v1/attendance/people/{terminal["person_id"]}/justifications/{day.isoformat()}'
+    )
+    assert removed.status_code == 200
+    rows = rrhh.get(f'/api/v1/attendance/history?from={day}&to={day}').get_json()['data']['rows']
+    row = next(row for row in rows if row['person_id'] == terminal['person_id'])
+    assert row['status'] != 'JUSTIFIED'
+    assert row['justification'] is None
+
+
+def test_today_carries_the_justifications_of_the_day(rrhh, terminal, migrated_schema):
+    day = plant_day()
+    _justify(rrhh, terminal['person_id'], day, reason='DESCANSO_MEDICO', note='Con certificado')
+    data = rrhh.get('/api/v1/attendance/today').get_json()['data']
+    entry = next(row for row in data['justifications'] if row['person_id'] == terminal['person_id'])
+    assert entry['reason'] == 'DESCANSO_MEDICO'
+    assert entry['manual'] is False

@@ -77,6 +77,10 @@ PERMISSION_SEED = (
     # equipo y emite el token del agente. Es configuración del módulo, no
     # lectura del tablero, y por eso va aparte de `attendance.view`.
     ('attendance.manage', 'Administrar personal y terminales de asistencia'),
+    # Justificar una jornada —obra, permiso, vacaciones— es el trabajo diario de
+    # RR. HH., no configuración del módulo: estrena su propia llave para poder
+    # dársela a Administración sin entregarle el padrón ni los terminales.
+    ('attendance.justify', 'Justificar jornadas de asistencia'),
     ('users.manage', 'Gestionar usuarios'),
     ('roles.manage', 'Gestionar roles'),
     ('permissions.manage', 'Gestionar permisos'),
@@ -156,7 +160,7 @@ ROLE_SEED = (
         'reports.view', 'reports.generate', 'reports.export',
         'requirements.view', 'requirements.create', 'requirements.edit',
         'requirements.status', 'requirements.export', 'requirements.delete',
-        'attendance.view', 'attendance.manage',
+        'attendance.view', 'attendance.manage', 'attendance.justify',
         'users.manage', 'roles.manage', 'permissions.manage',
         'settings.manage', 'audit.view',
     )),
@@ -254,7 +258,7 @@ ROLE_SEED = (
 
     ('administracion', 'Administración', _SEGUIMIENTO_CONSULTA + (
         'dashboard.view', 'ot.view',
-        'attendance.view',
+        'attendance.view', 'attendance.justify',
     )),
 )
 
@@ -287,7 +291,7 @@ MODULE_PERMISSIONS = {
     'production_personnel': (
         'users.manage', 'production.personnel.rate.manage',
     ),
-    'attendance': ('attendance.view', 'attendance.manage'),
+    'attendance': ('attendance.view', 'attendance.manage', 'attendance.justify'),
     'warehouse': (
         'warehouse.view', 'warehouse.movements.create',
         'warehouse.kardex.view', 'warehouse.adjust',

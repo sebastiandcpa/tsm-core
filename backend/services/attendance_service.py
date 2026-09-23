@@ -37,8 +37,11 @@ from db_config import db
 from models.asistencia import (
     ATTENDANCE_EVENT_TYPES,
     ATTENDANCE_GROUPS,
+    ATTENDANCE_JUSTIFICATION_REASONS,
+    ATTENDANCE_WORKED_ELSEWHERE,
     AttendanceDevice,
     AttendanceEvent,
+    AttendanceJustification,
     AttendancePerson,
     utc_now,
 )
@@ -709,3 +712,104 @@ def upsert_person(values):
             setattr(person, key, value)
     db.session.flush()
     return person, created
+
+
+# ---------------------------------------------------------------------------
+# Justificación de jornadas
+#
+# Una justificación no corrige una marcación: la explica. Por eso vive en su
+# propia tabla, guarda quién la registró y nunca escribe en
+# ``attendance_events``, que sigue siendo lo que entregó el equipo.
+# ---------------------------------------------------------------------------
+
+#: Tope de horas que se pueden cargar a mano en un día. No es una regla
+#: laboral: es el freno para que un error de tipeo no meta 100 horas.
+MAX_MANUAL_MINUTES = 16 * 60
+
+
+def validate_justification_payload(data):
+    """Valida el motivo, la nota y las horas cargadas a mano."""
+    if not isinstance(data, dict):
+        raise AttendanceError('PAYLOAD_INVALID', 'El cuerpo debe ser un objeto JSON.', 400)
+
+    reason = _clean(data.get('reason')).upper()
+    if reason not in ATTENDANCE_JUSTIFICATION_REASONS:
+        raise AttendanceError(
+            'REASON_INVALID',
+            f'Motivo no reconocido. Usa uno de: {", ".join(ATTENDANCE_JUSTIFICATION_REASONS)}.',
+            422,
+        )
+
+    note = _clean(data.get('note'))
+    if len(note) > 500:
+        raise AttendanceError('NOTE_TOO_LONG', 'La nota no puede pasar de 500 caracteres.', 422)
+
+    def minutes(key):
+        value = data.get(key) or 0
+        try:
+            value = int(value)
+        except (TypeError, ValueError):
+            raise AttendanceError('HOURS_INVALID', 'Las horas deben ser un número de minutos.', 422) from None
+        if value < 0 or value > MAX_MANUAL_MINUTES:
+            raise AttendanceError(
+                'HOURS_INVALID',
+                f'Las horas cargadas a mano van de 0 a {MAX_MANUAL_MINUTES // 60} h.',
+                422,
+            )
+        return value
+
+    jornal = minutes('jornal_minutes')
+    overtime = minutes('overtime_minutes')
+
+    # Nadie trabaja durante sus vacaciones: aceptar horas ahí convertiría el
+    # reporte en ficción, y el reporte es lo que se firma.
+    if reason not in ATTENDANCE_WORKED_ELSEWHERE and (jornal or overtime):
+        raise AttendanceError(
+            'HOURS_NOT_ALLOWED',
+            'Sólo se pueden cargar horas cuando la persona trabajó fuera de planta '
+            '(obra o comisión).',
+            422,
+        )
+
+    return {'reason': reason, 'note': note,
+            'jornal_minutes': jornal, 'overtime_minutes': overtime}
+
+
+def save_justification(person, day, values, user_id=None):
+    """Crea o reemplaza la justificación de esa persona en ese día."""
+    record = AttendanceJustification.query.filter_by(
+        person_id=person.id, day=day,
+    ).first()
+    if record is None:
+        record = AttendanceJustification(person_id=person.id, day=day, created_by=user_id)
+        db.session.add(record)
+    record.reason = values['reason']
+    record.note = values['note']
+    record.jornal_minutes = values['jornal_minutes']
+    record.overtime_minutes = values['overtime_minutes']
+    record.created_by = user_id or record.created_by
+    db.session.commit()
+    return record
+
+
+def remove_justification(person_id, day):
+    record = AttendanceJustification.query.filter_by(person_id=person_id, day=day).first()
+    if record is None:
+        raise AttendanceError(
+            'JUSTIFICATION_NOT_FOUND', 'Esa jornada no tiene justificación.', 404,
+        )
+    db.session.delete(record)
+    db.session.commit()
+
+
+def justifications_between(start_day, end_day, person_ids=None):
+    """``{(person_id, day): registro}`` del rango, para cruzar con las jornadas."""
+    query = AttendanceJustification.query.filter(
+        AttendanceJustification.day >= start_day,
+        AttendanceJustification.day <= end_day,
+    )
+    if person_ids is not None:
+        if not person_ids:
+            return {}
+        query = query.filter(AttendanceJustification.person_id.in_(person_ids))
+    return {(row.person_id, row.day): row for row in query.all()}

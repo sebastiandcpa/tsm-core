@@ -132,6 +132,25 @@ def _event_json(event):
     }
 
 
+def _justification_json(record):
+    """Una jornada explicada: motivo, nota y —si trabajó fuera— sus horas.
+
+    ``manual`` viaja siempre para que la pantalla pueda decir que esas horas
+    las cargó una persona y no el terminal.
+    """
+    return {
+        'person_id': record.person_id,
+        'day': record.day.isoformat(),
+        'reason': record.reason,
+        'note': record.note or '',
+        'jornal_minutes': record.jornal_minutes,
+        'overtime_minutes': record.overtime_minutes,
+        'manual': bool(record.jornal_minutes or record.overtime_minutes),
+        'registered_by': record.author.nombre if record.author else None,
+        'updated_at': _iso(record.updated_at),
+    }
+
+
 def _device_json(device, now=None):
     """Estado publicado de un terminal.
 
@@ -349,13 +368,75 @@ def register_attendance_routes(bp, api_error, permission_required):
             day, include_inactive=include_inactive
         )
         now = utc_now()
+        justified = attendance_service.justifications_between(
+            day, day, [person.id for person in people],
+        )
         return jsonify({'data': {
             'date': day.isoformat(),
             'server_time': _iso(now),
             'people': [_person_json(person) for person in people],
             'events': [_event_json(event) for event in events],
             'devices': [_device_json(device, now) for device in devices],
+            'justifications': [_justification_json(row) for row in justified.values()],
         }})
+
+    @bp.get('/attendance/justifications')
+    @permission_required('attendance.view')
+    def attendance_justifications():
+        blocked = schema_guard()
+        if blocked:
+            return blocked
+        try:
+            start = date.fromisoformat(request.args.get('from') or plant_day().isoformat())
+            end = date.fromisoformat(request.args.get('to') or start.isoformat())
+        except (TypeError, ValueError):
+            return api_error('RANGE_INVALID', 'Revisa las fechas del rango.', 422)
+        if end < start or (end - start).days > 366:
+            return api_error('RANGE_INVALID', 'Elige un rango de hasta un año.', 422)
+        rows = attendance_service.justifications_between(start, end)
+        return jsonify({'data': [_justification_json(row) for row in rows.values()]})
+
+    @bp.put('/attendance/people/<int:person_id>/justifications/<string:day>')
+    @permission_required('attendance.justify')
+    def attendance_save_justification(person_id, day):
+        blocked = schema_guard()
+        if blocked:
+            return blocked
+        person = db.session.get(AttendancePerson, person_id)
+        if person is None:
+            return api_error(
+                'PERSON_NOT_FOUND', 'La persona no está registrada en control de asistencia.', 404,
+            )
+        try:
+            parsed = date.fromisoformat(day)
+        except ValueError:
+            return api_error('DAY_INVALID', 'Indica una fecha válida.', 422)
+        try:
+            values = attendance_service.validate_justification_payload(
+                request.get_json(silent=True) or {}
+            )
+            record = attendance_service.save_justification(
+                person, parsed, values, getattr(current_user, 'id', None),
+            )
+        except AttendanceError as error:
+            return failure(error)
+        return jsonify({'data': _justification_json(record)})
+
+    @bp.delete('/attendance/people/<int:person_id>/justifications/<string:day>')
+    @permission_required('attendance.justify')
+    def attendance_remove_justification(person_id, day):
+        blocked = schema_guard()
+        if blocked:
+            return blocked
+        try:
+            parsed = date.fromisoformat(day)
+        except ValueError:
+            return api_error('DAY_INVALID', 'Indica una fecha válida.', 422)
+        try:
+            attendance_service.remove_justification(person_id, parsed)
+        except AttendanceError as error:
+            return failure(error)
+        return jsonify({'data': {'person_id': person_id, 'day': parsed.isoformat()}})
 
     @bp.get('/attendance/people/<int:person_id>/history')
     @permission_required('attendance.view')
