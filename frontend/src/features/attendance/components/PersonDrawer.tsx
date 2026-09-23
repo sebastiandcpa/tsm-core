@@ -1,17 +1,22 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Icon } from '../../../shared/ui/Icon'
+import { useCan } from '../../../shared/session'
 import { useDialogChrome } from '../../../shared/ui/Modal'
 import { initialsOf } from '../../../shared/ui/identity'
 import { getPersonHistory } from '../api'
 import { deviceLabel } from '../device'
 import { dayKey, formatTime } from '../presence'
-import { formatHours, workdayHours } from '../workday'
+import { formatHours, shiftShape, workdayHours } from '../workday'
+import { ShiftBar, ShiftScale, shiftAxis } from '../AttendanceVisuals'
+import { JustifyForm } from './JustifyForm'
 import {
-  GROUP_LABELS, STATUS_LABELS,
+  ATTENDANCE_JUSTIFY_PERMISSION, GROUP_LABELS, JUSTIFICATION_LABELS, STATUS_LABELS,
   type AttendanceDayRecord, type AttendanceDevice, type AttendanceEvent, type PresenceRow,
 } from '../types'
 
-const STATUS_CLASS = { IN_PLANT: 'is-in', LEFT: 'is-out', NO_RECORD: 'is-none' } as const
+const STATUS_CLASS = {
+  IN_PLANT: 'is-in', LEFT: 'is-out', NO_RECORD: 'is-none', JUSTIFIED: 'is-justified',
+} as const
 
 const HISTORY_DAYS = 5
 
@@ -30,15 +35,21 @@ function formatDay(key: string): { weekday: string; date: string } {
  * el servidor calcula sobre el histórico real.
  */
 export function PersonDrawer({
-  row, events, devices, now, onClose, returnFocus,
+  row, events, devices, now, day, onChanged, onClose, returnFocus,
 }: {
   row: PresenceRow
   events: AttendanceEvent[]
   devices: Map<number, AttendanceDevice>
   now: Date
+  /** Jornada mostrada, `AAAA-MM-DD`: es la que se justifica. */
+  day: string
+  /** Se llama cuando la justificación cambió y el tablero debe releerse. */
+  onChanged: () => void
   onClose: () => void
   returnFocus?: HTMLElement | null
 }) {
+  const canJustify = useCan(ATTENDANCE_JUSTIFY_PERMISSION)
+  const [justifying, setJustifying] = useState(false)
   const dialog = useRef<HTMLElement>(null)
   useDialogChrome(dialog, { onClose, returnFocus })
   const { person } = row
@@ -71,6 +82,9 @@ export function PersonDrawer({
 
   // Jornal y horas extras con el horario del grupo (ver `workday.ts`).
   const worked = workdayHours(today, person.group, now, now)
+  const shape = shiftShape(today, person.group, now, now)
+  const nowMinutes = now.getHours() * 60 + now.getMinutes()
+  const axis = shiftAxis(nowMinutes)
 
   return (
     <div
@@ -113,6 +127,19 @@ export function PersonDrawer({
             {row.lastEventAt && <span>desde {formatTime(row.lastEventAt)}</span>}
           </div>
 
+          {/* La misma barra de la tabla, con su eje: el detalle abre desde
+              una fila y conviene que lo primero que se vea sea lo mismo que
+              se estaba mirando. */}
+          <div className="attendance-drawer__shift">
+            <ShiftScale axis={axis} />
+            <ShiftBar
+              axis={axis}
+              shape={shape}
+              now={nowMinutes}
+              label={`Jornada de ${person.name}`}
+            />
+          </div>
+
           <dl className="attendance-drawer__pair">
             <div><dt>Ingreso</dt><dd>{row.firstIn ? formatTime(row.firstIn) : '—'}</dd></div>
             <div><dt>Salida</dt><dd>{row.lastOut ? formatTime(row.lastOut) : '—'}</dd></div>
@@ -124,6 +151,35 @@ export function PersonDrawer({
               </dd>
             </div>
           </dl>
+
+          {/* El motivo, cuando la jornada ya está explicada: es lo primero
+              que se busca al abrir a alguien que no marcó. */}
+          {row.justification && (
+            <div className="attendance-drawer__excuse">
+              <strong>{JUSTIFICATION_LABELS[row.justification.reason]}</strong>
+              {row.justification.note && <p>{row.justification.note}</p>}
+              <small>
+                {row.justification.manual
+                  ? `Horas cargadas a mano: ${formatHours(row.justification.jornalMinutes)} de jornal`
+                  : 'Sin horas cargadas'}
+                {row.justification.registeredBy ? ` · ${row.justification.registeredBy}` : ''}
+              </small>
+            </div>
+          )}
+
+          {canJustify && (justifying
+            ? <JustifyForm
+                personId={person.id}
+                personName={person.name}
+                day={day}
+                current={row.justification}
+                onDone={() => { setJustifying(false); onChanged() }}
+              />
+            : <button
+                type="button"
+                className="button button--secondary attendance-drawer__justify"
+                onClick={() => setJustifying(true)}
+              >{row.justification ? 'Cambiar el motivo' : 'Justificar la jornada'}</button>)}
 
           {/* El horario aplicado va junto a las cifras: una hora extra que
               nadie puede explicar no sirve para decidir nada. */}

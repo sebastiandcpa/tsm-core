@@ -1,9 +1,9 @@
 import { memo } from 'react'
-import { initialsOf } from '../../../shared/ui/identity'
 import { formatTime } from '../presence'
-import { formatHours, type WorkdayHours } from '../workday'
+import { formatHours, type ShiftShape, type WorkdayHours } from '../workday'
+import { ShiftBar, ShiftScale, type ShiftAxis } from '../AttendanceVisuals'
 import {
-  GROUP_LABELS, STATUS_LABELS,
+  GROUP_LABELS, JUSTIFICATION_LABELS, STATUS_LABELS,
   type PresenceRow, type PresenceStatus,
 } from '../types'
 
@@ -11,27 +11,43 @@ const STATUS_TONE: Record<PresenceStatus, string> = {
   IN_PLANT: 'is-in',
   LEFT: 'is-out',
   NO_RECORD: 'is-none',
+  JUSTIFIED: 'is-justified',
+}
+
+/** Lo que la barra dice en palabras, para quien no la ve. */
+function shiftSummary(row: PresenceRow, worked: WorkdayHours | undefined): string {
+  if (!row.firstIn) return 'Sin marcaciones hoy'
+  const parts = [`Ingreso ${formatTime(row.firstIn)}`]
+  parts.push(row.lastOut ? `salida ${formatTime(row.lastOut)}` : 'sigue dentro')
+  if (worked && worked.jornalMinutes > 0) parts.push(`${formatHours(worked.jornalMinutes)} de jornal`)
+  if (worked && worked.overtimeMinutes > 0) parts.push(`${formatHours(worked.overtimeMinutes)} extras`)
+  return parts.join(', ')
 }
 
 /**
  * El personal del día, en la misma tabla operativa que el resto del sistema.
  *
- * Cada fila muestra el ingreso inicial, la salida vigente y cómo se reparte el
- * tiempo entre jornal y horas extras. Las marcaciones intermedias
- * —refrigerio, salidas de trámite— viven en el detalle, porque en la fila
- * competirían con el dato que se busca de un vistazo. La salida queda vacía
- * mientras la persona siga dentro: es información, no un hueco.
+ * Además de las cifras, cada fila dibuja su jornada sobre un reloj común: es
+ * lo que convierte una lista de horas en un turno que se lee de un vistazo
+ * —quién entró tarde, quién sigue dentro, quién se quedó después de la hora—.
+ * Las marcaciones intermedias —refrigerio, salidas de trámite— viven en el
+ * detalle; en la fila competirían con el dato que se busca de un vistazo.
  *
  * Memoizada y alimentada con un reloj de minutos: las horas se muestran en
  * minutos, así que redibujar la tabla entera una vez por segundo sólo
  * gastaría trabajo.
  */
 export const PresenceTable = memo(function PresenceTable({
-  rows, hours, onOpen,
+  rows, hours, shapes, axis, nowMinutes, onOpen,
 }: {
   rows: PresenceRow[]
   /** Jornal y horas extras ya calculados por la página, por persona. */
   hours: Map<number, WorkdayHours>
+  /** Tramos de la jornada por persona, para la barra. */
+  shapes: Map<number, ShiftShape>
+  /** Ventana de reloj común a todas las filas. */
+  axis: ShiftAxis
+  nowMinutes: number
   onOpen: (personId: number, trigger: HTMLElement) => void
 }) {
   return (
@@ -40,17 +56,20 @@ export const PresenceTable = memo(function PresenceTable({
         <thead>
           <tr>
             <th scope="col">Personal</th>
-            <th scope="col">Grupo</th>
+            <th scope="col" className="col-shift">
+              Jornada<ShiftScale axis={axis} />
+            </th>
             <th scope="col" className="is-time">Ingreso</th>
             <th scope="col" className="is-time">Salida</th>
             <th scope="col" className="is-time">Jornal</th>
-            <th scope="col" className="is-time">H. extras</th>
+            <th scope="col" className="is-time">Horas extras</th>
             <th scope="col" className="col-status">Estado</th>
           </tr>
         </thead>
         <tbody>
           {rows.map((row) => {
             const worked = hours.get(row.person.id)
+            const shape = shapes.get(row.person.id)
             const late = worked?.lateMinutes || 0
             const overtime = worked?.overtimeMinutes || 0
             return (
@@ -62,16 +81,23 @@ export const PresenceTable = memo(function PresenceTable({
                     aria-label={`${row.person.name}. Ver detalle de asistencia`}
                     onClick={(event) => onOpen(row.person.id, event.currentTarget)}
                   >
-                    <span className="attendance-identity__mark" aria-hidden="true">
-                      {initialsOf(row.person.name)}
-                    </span>
-                    <span>
-                      <strong>{row.person.name}</strong>
-                      <small>{row.person.position || `Empleado ${row.person.hikvisionPersonId}`}</small>
-                    </span>
+                    <strong>{row.person.name}</strong>
+                    <small>
+                      {GROUP_LABELS[row.person.group]}
+                      {row.person.position ? ` · ${row.person.position}` : ''}
+                    </small>
                   </button>
                 </th>
-                <td><span className="chip">{GROUP_LABELS[row.person.group]}</span></td>
+                <td className="col-shift">
+                  {shape && (
+                    <ShiftBar
+                      axis={axis}
+                      shape={shape}
+                      now={nowMinutes}
+                      label={shiftSummary(row, worked)}
+                    />
+                  )}
+                </td>
                 <td className="is-time">
                   {row.firstIn
                     ? <span className={late ? 'attendance-late' : undefined}>
@@ -94,9 +120,17 @@ export const PresenceTable = memo(function PresenceTable({
                     : <span className="is-empty">—</span>}
                 </td>
                 <td className="col-status">
-                  <span className={`attendance-state ${STATUS_TONE[row.status]}`}>
+                  {/* Con motivo registrado, el estado ES el motivo: quien se
+                      fue a obra no es un «sin registro» que alguien deba ir a
+                      averiguar. La nota viaja en el título. */}
+                  <span
+                    className={`attendance-state ${STATUS_TONE[row.status]}`}
+                    title={row.justification?.note || undefined}
+                  >
                     <span className="attendance-state__dot" aria-hidden="true" />
-                    {STATUS_LABELS[row.status]}
+                    {row.justification
+                      ? JUSTIFICATION_LABELS[row.justification.reason]
+                      : STATUS_LABELS[row.status]}
                   </span>
                 </td>
               </tr>

@@ -57,12 +57,51 @@ export interface AttendanceEvent {
   receivedAt: string
 }
 
-export type PresenceStatus = 'IN_PLANT' | 'LEFT' | 'NO_RECORD'
+export type PresenceStatus = 'IN_PLANT' | 'LEFT' | 'NO_RECORD' | 'JUSTIFIED'
+
+/**
+ * Por qué una jornada no tiene marcaciones, o las tiene incompletas.
+ *
+ * Las dos primeras son trabajo fuera de planta —ahí sí se pueden cargar horas
+ * a mano—; el resto explican una ausencia y no llevan horas. La lista la
+ * gobierna el servidor (`models/asistencia.py`).
+ */
+export type JustificationReason =
+  | 'OBRA' | 'COMISION' | 'PERMISO' | 'VACACIONES' | 'DESCANSO_MEDICO' | 'FALTA' | 'OTRO'
+
+export const JUSTIFICATION_LABELS: Record<JustificationReason, string> = {
+  OBRA: 'En obra',
+  COMISION: 'Comisión de servicio',
+  PERMISO: 'Permiso',
+  VACACIONES: 'Vacaciones',
+  DESCANSO_MEDICO: 'Descanso médico',
+  FALTA: 'Falta',
+  OTRO: 'Otro motivo',
+}
+
+/** Motivos en los que la persona trabajó, sólo que lejos del terminal. */
+export const WORKED_ELSEWHERE: JustificationReason[] = ['OBRA', 'COMISION']
+
+export interface AttendanceJustification {
+  personId: number
+  day: string
+  reason: JustificationReason
+  note: string
+  /** Horas cargadas a mano. Cero cuando el motivo no admite horas. */
+  jornalMinutes: number
+  overtimeMinutes: number
+  /** Trae horas cargadas por una persona, no leídas del terminal. */
+  manual: boolean
+  registeredBy: string | null
+  updatedAt: string | null
+}
 
 /** Vista del día de una persona: ingreso inicial y salida actual/final. */
 export interface PresenceRow {
   person: AttendancePerson
   status: PresenceStatus
+  /** La jornada explicada, si alguien la justificó. */
+  justification?: AttendanceJustification
   firstIn: string | null
   /** Sólo existe cuando la última marcación del día es una salida. */
   lastOut: string | null
@@ -89,6 +128,7 @@ export const STATUS_LABELS: Record<PresenceStatus, string> = {
   IN_PLANT: 'En planta',
   LEFT: 'Fuera de planta',
   NO_RECORD: 'Sin registro hoy',
+  JUSTIFIED: 'Justificada',
 }
 
 /**
@@ -99,3 +139,9 @@ export const STATUS_LABELS: Record<PresenceStatus, string> = {
  * llaves cuando existan esas pantallas.
  */
 export const ATTENDANCE_VIEW_PERMISSION = 'attendance.view'
+
+/**
+ * Cerrar una jornada con su motivo. Es el trabajo diario de RR. HH. y por eso
+ * va aparte de `attendance.manage`, que administra padrón y terminales.
+ */
+export const ATTENDANCE_JUSTIFY_PERMISSION = 'attendance.justify'

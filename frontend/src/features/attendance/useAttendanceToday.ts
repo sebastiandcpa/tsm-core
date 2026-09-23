@@ -10,6 +10,7 @@ const EMPTY: AttendanceSnapshot = {
   people: [],
   events: [],
   devices: [],
+  justifications: [],
 }
 
 export interface AttendanceToday {

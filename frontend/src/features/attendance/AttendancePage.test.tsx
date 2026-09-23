@@ -96,7 +96,7 @@ describe('AttendancePage', () => {
     // El terminal se identifica por marca y modelo; el nombre del alta y su
     // ubicación acompañan, que es lo que «Puerta principal» a secas no decía.
     expect(screen.getByText('Hikvision DS-K1T342')).toBeTruthy()
-    expect(screen.getByText(/Conectado · Puerta principal · Ingreso principal/)).toBeTruthy()
+    expect(screen.getByText(/Entregando · Puerta principal · Ingreso principal/)).toBeTruthy()
     expect(screen.getAllByText('En planta').length).toBeGreaterThan(0)
   })
 
@@ -160,10 +160,11 @@ describe('AttendancePage', () => {
 
     render(<AttendancePage />)
     await waitFor(() => {
-      expect(screen.getAllByText(/sin comunicación desde las/i).length).toBeGreaterThan(0)
+      expect(screen.getAllByText(/sin conexión/i).length).toBeGreaterThan(0)
     })
-    expect(screen.getByText(/No se puede saber desde aquí si falló la PC/i)).toBeTruthy()
-    expect(screen.getByText(/leerá las marcaciones pendientes/i)).toBeTruthy()
+    // El hecho comprobable —desde cuándo— y qué pasa con lo que no llegó.
+    expect(screen.getByText(/Último contacto a las/i)).toBeTruthy()
+    expect(screen.getByText(/Las marcaciones no se pierden/i)).toBeTruthy()
   })
 
   it('filtra la tabla al pulsar un KPI y la suelta al volver a pulsarlo', async () => {
@@ -204,6 +205,31 @@ describe('AttendancePage', () => {
     await userEvent.click(kpi)
     expect(kpi.getAttribute('aria-pressed')).toBe('false')
     expect(screen.getByText('Nunca Marco')).toBeTruthy()
+  })
+
+  it('muestra el motivo en vez de acusar de falta a quien se fue a obra', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => json(snapshot({
+      people: [{
+        id: 7, hikvision_person_id: '1007', name: 'Persona En Obra',
+        document: '12345678', group: 'PRODUCTION', position: 'Armador', active: true,
+      }],
+      justifications: [{
+        person_id: 7, day: today, reason: 'OBRA', note: 'Montaje en planta del cliente',
+        jornal_minutes: 480, overtime_minutes: 0, manual: true,
+        registered_by: 'Administración', updated_at: `${today}T12:00:00+00:00`,
+      }],
+    }))))
+
+    render(<AttendancePage />)
+    await waitFor(() => {
+      expect(screen.getAllByText('Persona En Obra').length).toBeGreaterThan(0)
+    })
+    // La fila lleva el motivo, no «sin registro».
+    expect(screen.getByText('En obra')).toBeTruthy()
+    expect(screen.queryByText('Sin registro hoy', { selector: '.attendance-state' })).toBeNull()
+    // Y la cifra de justificadas la cuenta.
+    const kpi = screen.getByRole('button', { name: /Justificadas/ })
+    expect(kpi.textContent).toContain('1')
   })
 
   it('no deja el tablero en blanco cuando la API falla', async () => {

@@ -65,17 +65,16 @@ export function offlineCause(device: AttendanceDevice, now: Date): DeviceOutage 
   if (!device.lastSeenAt) {
     return {
       summary: 'nunca reportó',
-      detail: 'El agente todavía no se ha conectado ni una vez desde la PC de planta. '
-        + 'Revisa que esté instalado y corriendo con el token de este equipo.',
+      detail: 'El agente nunca se ha conectado desde la PC de planta. Revisa que esté '
+        + 'instalado y corriendo con el token de este equipo.',
     }
   }
   const last = new Date(device.lastSeenAt)
   const clock = `${String(last.getHours()).padStart(2, '0')}:${String(last.getMinutes()).padStart(2, '0')}`
   return {
-    summary: `sin comunicación desde las ${clock}, ${sinceLabel(device.lastSeenAt, now)}`,
-    detail: `El último contacto fue a las ${clock} (${sinceLabel(device.lastSeenAt, now)}). `
-      + 'No se puede saber desde aquí si falló la PC, el agente o la red. Revisa que '
-      + 'la PC de planta esté encendida, que el agente siga activo y que pueda '
-      + 'acceder al terminal. Si el agente recupera la conexión, leerá las marcaciones pendientes.',
+    summary: sinceLabel(device.lastSeenAt, now),
+    detail: `Último contacto a las ${clock}, ${sinceLabel(device.lastSeenAt, now)}. `
+      + 'Las marcaciones no se pierden: el terminal las guarda y entran solas cuando el '
+      + 'agente vuelva. Revisa la PC de planta.',
   }
 }

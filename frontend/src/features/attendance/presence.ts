@@ -1,4 +1,6 @@
-import type { AttendanceEvent, AttendancePerson, PresenceRow, PresenceStatus } from './types'
+import type {
+  AttendanceEvent, AttendanceJustification, AttendancePerson, PresenceRow, PresenceStatus,
+} from './types'
 import { presenceSegments } from './workday'
 
 /** Clave local AAAA-MM-DD: la jornada se corta a medianoche de planta. */
@@ -17,6 +19,8 @@ export function formatTime(value: string | Date): string {
 /**
  * Estado del día por persona a partir de los eventos originales.
  *
+ * - Sin eventos hoy y con justificación → jornada justificada: quien está en
+ *   obra trabajó, y mostrarlo como «sin registro» era acusarlo de faltar.
  * - Sin eventos hoy → sin registro.
  * - Última marcación IN → en planta; la salida queda vacía aunque haya
  *   salidas intermedias (almuerzo), porque ahora está dentro.
@@ -28,8 +32,12 @@ export function derivePresence(
   people: AttendancePerson[],
   events: AttendanceEvent[],
   today: Date,
+  justifications: AttendanceJustification[] = [],
 ): PresenceRow[] {
   const key = dayKey(today)
+  const excuses = new Map(
+    justifications.filter((item) => item.day === key).map((item) => [item.personId, item]),
+  )
   const byPerson = new Map<number, AttendanceEvent[]>()
   for (const event of events) {
     if (dayKey(event.occurredAt) !== key) continue
@@ -42,8 +50,17 @@ export function derivePresence(
     const list = (byPerson.get(person.id) || [])
       .slice()
       .sort((a, b) => a.occurredAt.localeCompare(b.occurredAt))
+    const justification = excuses.get(person.id)
     if (list.length === 0) {
-      return { person, status: 'NO_RECORD', firstIn: null, lastOut: null, lastEventAt: null, eventCount: 0 }
+      return {
+        person,
+        status: justification ? 'JUSTIFIED' : 'NO_RECORD',
+        justification,
+        firstIn: null,
+        lastOut: null,
+        lastEventAt: null,
+        eventCount: 0,
+      }
     }
     const last = list[list.length - 1]
     const firstIn = list.find((event) => event.eventType === 'IN')?.occurredAt ?? null
@@ -51,6 +68,7 @@ export function derivePresence(
     return {
       person,
       status,
+      justification,
       firstIn,
       lastOut: status === 'LEFT' ? last.occurredAt : null,
       lastEventAt: last.occurredAt,

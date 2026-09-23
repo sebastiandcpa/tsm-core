@@ -1,25 +1,101 @@
 import type { CSSProperties, ReactNode } from 'react'
-import { Icon, type IconName } from '../../shared/ui/Icon'
+import type { ShiftShape } from './workday'
 
 export interface Insight {
   label: string
   value: string | number
   hint?: string
-  icon: IconName
+  /**
+   * Tono del número. Se reserva para lo que pide una acción —jornadas
+   * incompletas, equipos callados—: si se colorean los cinco, ninguno destaca
+   * y la tira se vuelve decoración.
+   */
   tone?: 'blue' | 'green' | 'amber'
 }
 
+/**
+ * Tira de cifras de una vista. Misma retícula que `.summary-strip` del resto
+ * del sistema: primera celda oscura con el total, el resto plano.
+ */
 export function InsightStrip({ items, label }: { items: Insight[]; label: string }) {
   return <div className="summary-strip attendance-insights" role="group" aria-label={label} style={{ '--attendance-insight-count': items.length } as CSSProperties}>
     {items.map((item, index) => <div className={`summary-cell attendance-insight ${index === 0 ? 'summary-cell--dark' : ''} ${item.tone ? `is-${item.tone}` : ''}`} key={item.label}>
-      <span className="attendance-insight__label"><Icon name={item.icon} size={15} />{item.label}</span>
+      <span className="attendance-insight__label">{item.label}</span>
       <strong>{item.value}</strong>
       {item.hint && <small>{item.hint}</small>}
     </div>)}
   </div>
 }
 
-export type VisualTone = 'green' | 'blue' | 'amber' | 'neutral' | 'muted' | 'red'
+/** Ventana de reloj que comparten todas las barras de jornada, en minutos. */
+export interface ShiftAxis { from: number; to: number }
+
+/**
+ * El eje arranca antes del turno más temprano (7:00 en planta) y llega hasta
+ * bien entrada la tarde, o hasta la hora actual si ya la pasó: así la barra de
+ * quien sigue dentro nunca toca el borde y se distingue de una salida real.
+ */
+export function shiftAxis(nowMinutes: number): ShiftAxis {
+  return { from: 6 * 60, to: Math.min(24 * 60, Math.max(20 * 60, nowMinutes + 45)) }
+}
+
+const clock = (minutes: number) =>
+  `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(Math.round(minutes) % 60).padStart(2, '0')}`
+
+function ticksOf(axis: ShiftAxis): number[] {
+  const ticks: number[] = []
+  for (let minute = Math.ceil(axis.from / 180) * 180; minute < axis.to; minute += 180) ticks.push(minute)
+  return ticks
+}
+
+const place = (axis: ShiftAxis, minute: number) =>
+  `${((Math.min(Math.max(minute, axis.from), axis.to) - axis.from) / (axis.to - axis.from)) * 100}%`
+
+/** Rótulos del eje, para la cabecera de la columna. */
+export function ShiftScale({ axis }: { axis: ShiftAxis }) {
+  return <span className="shift-scale" aria-hidden="true">
+    {ticksOf(axis).map(minute => <span key={minute} style={{ left: place(axis, minute) }}>{clock(minute)}</span>)}
+  </span>
+}
+
+/**
+ * La jornada de una persona dibujada sobre el reloj del día.
+ *
+ * Las cifras exactas viven en las columnas de al lado; esto responde otra
+ * pregunta, la que una tabla de horas no contesta: cómo fue el día. Una barra
+ * que empieza tarde es una tardanza, una que llega hasta el borde derecho es
+ * alguien que sigue dentro, y el tramo azul después de la hora de salida son
+ * las horas extras. Como el eje es el mismo en todas las filas, comparar dos
+ * personas no exige leer ningún número.
+ */
+export function ShiftBar({ axis, shape, now, label }: {
+  axis: ShiftAxis
+  shape: ShiftShape
+  /** Minutos desde medianoche, para la marca de «ahora». */
+  now: number
+  label: string
+}) {
+  const width = (from: number, to: number) =>
+    `${((Math.min(to, axis.to) - Math.max(from, axis.from)) / (axis.to - axis.from)) * 100}%`
+  return <span className="shift-bar" role="img" aria-label={label}>
+    <span className="shift-bar__track">
+      {shape.window && <span
+        className="shift-bar__window"
+        style={{ left: place(axis, shape.window.from), width: width(shape.window.from, shape.window.to) }}
+      />}
+      {shape.bands.filter(band => band.to > axis.from && band.from < axis.to).map(band => <span
+        key={`${band.from}-${band.kind}`}
+        className={`shift-bar__band is-${band.kind.toLowerCase()}`}
+        style={{ left: place(axis, band.from), width: width(band.from, band.to) }}
+      />)}
+      {now > axis.from && now < axis.to && (
+        <span className="shift-bar__now" style={{ left: place(axis, now) }} />
+      )}
+    </span>
+  </span>
+}
+
+export type VisualTone = 'green' | 'blue' | 'amber' | 'neutral' | 'muted' | 'red' | 'violet'
 
 export function StateTag({ tone, children }: { tone: VisualTone; children: ReactNode }) {
   return <span className={`attendance-tag is-${tone}`}><span className="attendance-tag__dot" aria-hidden="true" />{children}</span>
@@ -77,7 +153,7 @@ export function DailyStatusChart({ days }: { days: DailyStatus[] }) {
   const visible = days.slice(-14)
   if (!visible.length) return null
   return <section className="attendance-chart-panel" aria-label="Estado de jornadas por fecha">
-    <header className="attendance-chart-panel__head"><div><h3>Jornadas por fecha</h3><p>Últimas {visible.length} fechas del rango · toda la selección</p></div><Icon name="activity" size={18} /></header>
+    <header className="attendance-chart-panel__head"><div><h3>Jornadas por fecha</h3><p>Últimas {visible.length} fechas del rango · toda la selección</p></div></header>
     <div className="attendance-chart-legend" aria-hidden="true">{statusSegments.filter(segment => days.some(day => day[segment.key])).map(segment => <span key={segment.key}><i className={`is-${segment.tone}`} />{segment.label}</span>)}</div>
     <div className="attendance-daily-bars">{visible.map(day => <div className="attendance-daily-bars__row" key={day.date} aria-label={`${day.date}: ${day.complete} completas, ${day.open} en curso, ${day.incomplete} incompletas, ${day.no_record} sin registro, ${day.unscheduled} sin jornada`}>
       <time dateTime={day.date}>{day.date.slice(8)}/{day.date.slice(5, 7)}</time>
@@ -94,7 +170,7 @@ export function DailyHoursChart({ days, format }: { days: DailyHours[]; format: 
   if (!visible.length) return null
   const max = Math.max(1, ...visible.map(day => day.jornal + day.extras + day.special))
   return <section className="attendance-chart-panel" aria-label="Horas reportadas por fecha">
-    <header className="attendance-chart-panel__head"><div><h3>Horas por fecha</h3><p>Últimas {visible.length} fechas del rango · toda la selección</p></div><Icon name="reports" size={18} /></header>
+    <header className="attendance-chart-panel__head"><div><h3>Horas por fecha</h3><p>Últimas {visible.length} fechas del rango · toda la selección</p></div></header>
     <div className="attendance-chart-legend" aria-hidden="true"><span><i className="is-green" />Jornal</span><span><i className="is-blue" />Extras</span><span><i className="is-amber" />Domingo / feriado</span></div>
     <div className="attendance-daily-bars">{visible.map(day => {
       const total = day.jornal + day.extras + day.special

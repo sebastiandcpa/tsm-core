@@ -1,10 +1,12 @@
-import { getJson } from '../../shared/api/client'
+import { deleteJson, getJson, putJson } from '../../shared/api/client'
 import type {
   AttendanceDayRecord,
   AttendanceDevice,
   AttendanceEvent,
   AttendanceGroup,
+  AttendanceJustification,
   AttendancePerson,
+  JustificationReason,
 } from './types'
 
 /**
@@ -50,12 +52,25 @@ interface DeviceDto {
   last_event_at: string | null
 }
 
+interface JustificationDto {
+  person_id: number
+  day: string
+  reason: JustificationReason
+  note: string
+  jornal_minutes: number
+  overtime_minutes: number
+  manual: boolean
+  registered_by: string | null
+  updated_at: string | null
+}
+
 interface TodayDto {
   date: string
   server_time: string
   people: PersonDto[]
   events: EventDto[]
   devices: DeviceDto[]
+  justifications?: JustificationDto[]
 }
 
 export interface AttendanceSnapshot {
@@ -64,6 +79,21 @@ export interface AttendanceSnapshot {
   people: AttendancePerson[]
   events: AttendanceEvent[]
   devices: AttendanceDevice[]
+  justifications: AttendanceJustification[]
+}
+
+export function toJustification(dto: JustificationDto): AttendanceJustification {
+  return {
+    personId: dto.person_id,
+    day: dto.day,
+    reason: dto.reason,
+    note: dto.note || '',
+    jornalMinutes: dto.jornal_minutes,
+    overtimeMinutes: dto.overtime_minutes,
+    manual: dto.manual,
+    registeredBy: dto.registered_by,
+    updatedAt: dto.updated_at,
+  }
 }
 
 function toPerson(dto: PersonDto): AttendancePerson {
@@ -112,7 +142,37 @@ export async function getAttendanceToday(signal?: AbortSignal): Promise<Attendan
     people: response.data.people.map(toPerson),
     events: response.data.events.map(toEvent),
     devices: response.data.devices.map(toDevice),
+    justifications: (response.data.justifications || []).map(toJustification),
   }
+}
+
+/**
+ * Guarda el motivo de una jornada. Es un PUT sobre (persona, día): una jornada
+ * tiene una explicación o no la tiene, y volver a enviarla la reemplaza.
+ *
+ * Las horas viajan en minutos y sólo cuando el motivo las admite; el servidor
+ * rechaza lo demás y nunca escribe una marcación: la lectura del terminal
+ * queda intacta.
+ */
+export async function saveJustification(
+  personId: number,
+  day: string,
+  body: { reason: JustificationReason; note: string; jornalMinutes: number; overtimeMinutes: number },
+): Promise<AttendanceJustification> {
+  const response = await putJson<{ data: JustificationDto }>(
+    `/api/v1/attendance/people/${personId}/justifications/${day}`,
+    {
+      reason: body.reason,
+      note: body.note,
+      jornal_minutes: body.jornalMinutes,
+      overtime_minutes: body.overtimeMinutes,
+    },
+  )
+  return toJustification(response.data)
+}
+
+export async function removeJustification(personId: number, day: string): Promise<void> {
+  await deleteJson(`/api/v1/attendance/people/${personId}/justifications/${day}`)
 }
 
 export async function getPersonHistory(

@@ -7,35 +7,49 @@ import { PersonDrawer } from './components/PersonDrawer'
 import { PresenceTable } from './components/PresenceTable'
 import { deviceLabel, deviceWhere, offlineCause } from './device'
 import { dayKey, derivePresence, normalizeText } from './presence'
-import { formatHours, workdayHours, type WorkdayHours } from './workday'
+import { formatHours, shiftShape, workdayHours, type ShiftShape, type WorkdayHours } from './workday'
+import { shiftAxis } from './AttendanceVisuals'
 import { GROUP_LABELS, GROUP_ORDER, type AttendanceGroup, type PresenceStatus } from './types'
 import { useAttendanceToday } from './useAttendanceToday'
 import './attendance.css'
 import { ATTENDANCE_VIEWS, AttendanceDevices, AttendancePeople, AttendanceReport, type AttendanceView } from './AttendanceViews'
 import { AttendanceExports } from './AttendanceExports'
+import { AttendanceCalendar } from './AttendanceCalendar'
+import { AttendanceGlyph, type AttendanceGlyphName, type AttendanceTone } from './AttendanceGlyph'
 
-const VIEW_ICONS: Record<AttendanceView, 'clock' | 'calendar' | 'reports' | 'people' | 'activity' | 'warning'> = {
-  today: 'clock', history: 'calendar', exports: 'reports', people: 'people', devices: 'activity', incidents: 'warning',
+/** Glifo y acento de cada vista. Ver `AttendanceGlyph`. */
+const VIEW_GLYPHS: Record<AttendanceView, AttendanceGlyphName> = {
+  today: 'jornada', history: 'historico', calendar: 'calendario', exports: 'reportes',
+  people: 'personal', devices: 'terminal', incidents: 'incidencia',
 }
 
-const STATUS_ORDER: PresenceStatus[] = ['IN_PLANT', 'LEFT', 'NO_RECORD']
+const VIEW_TONES: Record<AttendanceView, AttendanceTone> = {
+  today: 'brand', history: 'info', calendar: 'alt', exports: 'brand',
+  people: 'brand', devices: 'info', incidents: 'warning',
+}
 
-const STATUS_OPTIONS: FilterMenuOption[] = [
-  { value: 'all', label: 'Todos los estados' },
-  { value: 'IN_PLANT', label: 'En planta' },
-  { value: 'LEFT', label: 'Fuera de planta' },
-  { value: 'NO_RECORD', label: 'Sin registro' },
-]
+const STATUS_ORDER: PresenceStatus[] = ['IN_PLANT', 'LEFT', 'NO_RECORD', 'JUSTIFIED']
 
 /**
- * Los tres estados de la jornada, como KPI que además filtran la tabla: la
- * misma mecánica de la tira de Órdenes de trabajo. Se pulsa el número y la
- * lista queda en ese estado; se vuelve a pulsar y se suelta.
+ * Lo que la tira de cifras puede dejar a la vista. Cada celda es un KPI y a la
+ * vez el filtro de la tabla —la misma mecánica de Órdenes de trabajo—: se
+ * pulsa el número y la lista queda en eso; se vuelve a pulsar y se suelta.
  */
-const STATUS_KPIS: { id: PresenceStatus; label: string; hint: string; tone?: string }[] = [
-  { id: 'IN_PLANT', label: 'En planta', hint: 'Con ingreso vigente', tone: 'summary-cell--dark' },
-  { id: 'LEFT', label: 'Fuera de planta', hint: 'Ya registraron su salida' },
-  { id: 'NO_RECORD', label: 'Sin registro hoy', hint: 'Del personal activo' },
+type AttendanceFocus = 'all' | PresenceStatus | 'OVERTIME'
+
+const FOCUS_KPIS: {
+  id: Exclude<AttendanceFocus, 'all'>
+  label: string
+  hint: string
+  /** El mismo punto de color que lleva la fila en la tabla. */
+  dot: string
+  tone?: string
+}[] = [
+  { id: 'IN_PLANT', label: 'En planta', hint: 'Con ingreso vigente', dot: 'is-in', tone: 'summary-cell--dark' },
+  { id: 'LEFT', label: 'Fuera de planta', hint: 'Ya registraron su salida', dot: 'is-out' },
+  { id: 'NO_RECORD', label: 'Sin registro hoy', hint: 'Del personal activo', dot: 'is-none' },
+  { id: 'JUSTIFIED', label: 'Justificadas', hint: 'Obra, permiso o descanso', dot: 'is-justified' },
+  { id: 'OVERTIME', label: 'Horas extras', hint: 'Acumuladas hoy', dot: 'is-extra' },
 ]
 
 /** Cuántas marcaciones muestra la columna lateral antes de cortar. */
@@ -67,7 +81,7 @@ export function AttendancePage() {
   const { people, events, devices } = snapshot
 
   const [group, setGroup] = useState<'' | AttendanceGroup>('')
-  const [status, setStatus] = useState<'all' | PresenceStatus>('all')
+  const [focus, setFocus] = useState<AttendanceFocus>('all')
   const [search, setSearch] = useState('')
   const [openPerson, setOpenPerson] = useState<{ id: number; trigger: HTMLElement | null } | null>(null)
 
@@ -78,8 +92,8 @@ export function AttendancePage() {
   // El estado del día depende de las marcaciones, no del reloj: se recalcula
   // cuando llega un evento o cambia la jornada, no una vez por segundo.
   const presence = useMemo(
-    () => derivePresence(people, events, new Date(`${todayKey}T12:00:00`)),
-    [people, events, todayKey],
+    () => derivePresence(people, events, new Date(`${todayKey}T12:00:00`), snapshot.justifications),
+    [people, events, todayKey, snapshot.justifications],
   )
 
   const groupCounts = useMemo(() => {
@@ -98,40 +112,6 @@ export function AttendancePage() {
       || person.document.includes(query)
       || person.hikvisionPersonId.includes(query)
   }, [peopleById, group, query])
-
-  // Lo que el grupo y la búsqueda dejan a la vista. El estado no entra aquí:
-  // es justamente lo que eligen los KPI, y sus números tienen que seguir
-  // sumando el total de lo que se está mirando aunque haya uno seleccionado.
-  const visible = useMemo(
-    () => presence.filter((row) => matches(row.person.id)),
-    [presence, matches],
-  )
-
-  const counts = useMemo(() => ({
-    IN_PLANT: visible.filter((row) => row.status === 'IN_PLANT').length,
-    LEFT: visible.filter((row) => row.status === 'LEFT').length,
-    NO_RECORD: visible.filter((row) => row.status === 'NO_RECORD').length,
-  }), [visible])
-
-  const applyStatus = useCallback(
-    (next: PresenceStatus) => setStatus((current) => (current === next ? 'all' : next)),
-    [],
-  )
-
-  const rows = useMemo(() => visible
-    .filter((row) => status === 'all' || row.status === status)
-    .sort((left, right) => {
-      const byStatus = STATUS_ORDER.indexOf(left.status) - STATUS_ORDER.indexOf(right.status)
-      if (byStatus !== 0) return byStatus
-      return left.person.name.localeCompare(right.person.name, 'es')
-    }), [visible, status])
-
-  const feed = useMemo(() => events
-    .filter((event) => matches(event.personId))
-    .slice()
-    .sort((a, b) => b.occurredAt.localeCompare(a.occurredAt))
-    .slice(0, FEED_LIMIT),
-  [events, matches])
 
   // Las horas se muestran en minutos: la tabla y el detalle se redibujan una
   // vez por minuto, no con cada tic del reloj de la cabecera.
@@ -153,9 +133,9 @@ export function AttendancePage() {
   }, [events])
 
   /**
-   * Jornal y horas extras de cada persona según el horario de su grupo (ver
-   * `workday.ts`). Se calcula aquí una sola vez porque lo necesitan la tabla
-   * y el resumen del día.
+   * Jornal, horas extras y forma de la jornada de cada persona según el
+   * horario de su grupo (ver `workday.ts`). Se calculan aquí una sola vez
+   * porque los necesitan la tabla, los filtros y el resumen del día.
    */
   const hoursByPerson = useMemo(() => {
     const computed = new Map<number, WorkdayHours>()
@@ -167,11 +147,76 @@ export function AttendancePage() {
     return computed
   }, [presence, eventsByPerson, dayDate, minuteNow])
 
+  const shapesByPerson = useMemo(() => {
+    const computed = new Map<number, ShiftShape>()
+    for (const row of presence) {
+      computed.set(row.person.id, shiftShape(
+        eventsByPerson.get(row.person.id) || [], row.person.group, dayDate, minuteNow,
+      ))
+    }
+    return computed
+  }, [presence, eventsByPerson, dayDate, minuteNow])
+
   const overtimeTotal = useMemo(
     () => Array.from(hoursByPerson.values())
       .reduce((total, worked) => total + worked.overtimeMinutes, 0),
     [hoursByPerson],
   )
+
+  // Eje común de las barras y marca de «ahora», en minutos desde medianoche.
+  const nowMinutes = minuteNow.getHours() * 60 + minuteNow.getMinutes()
+  const axis = useMemo(() => shiftAxis(nowMinutes), [nowMinutes])
+
+  // Lo que el grupo y la búsqueda dejan a la vista. El estado no entra aquí:
+  // es justamente lo que eligen los KPI, y sus números tienen que seguir
+  // sumando el total de lo que se está mirando aunque haya uno seleccionado.
+  const visible = useMemo(
+    () => presence.filter((row) => matches(row.person.id)),
+    [presence, matches],
+  )
+
+  const withOvertime = useCallback(
+    (personId: number) => (hoursByPerson.get(personId)?.overtimeMinutes || 0) > 0,
+    [hoursByPerson],
+  )
+
+  const counts = useMemo(() => ({
+    IN_PLANT: visible.filter((row) => row.status === 'IN_PLANT').length,
+    LEFT: visible.filter((row) => row.status === 'LEFT').length,
+    NO_RECORD: visible.filter((row) => row.status === 'NO_RECORD').length,
+    JUSTIFIED: visible.filter((row) => row.justification).length,
+    OVERTIME: formatHours(visible
+      .filter((row) => withOvertime(row.person.id))
+      .reduce((total, row) => total + (hoursByPerson.get(row.person.id)?.overtimeMinutes || 0), 0)),
+  }), [visible, withOvertime, hoursByPerson])
+
+  const applyFocus = useCallback(
+    (next: Exclude<AttendanceFocus, 'all'>) =>
+      setFocus((current) => (current === next ? 'all' : next)),
+    [],
+  )
+
+  const rows = useMemo(() => visible
+    .filter((row) => {
+      if (focus === 'all') return true
+      if (focus === 'OVERTIME') return withOvertime(row.person.id)
+      // «Justificadas» cuenta a quien tiene motivo registrado, haya marcado o
+      // no: alguien puede haber entrado y salido antes para irse a obra.
+      if (focus === 'JUSTIFIED') return Boolean(row.justification)
+      return row.status === focus
+    })
+    .sort((left, right) => {
+      const byStatus = STATUS_ORDER.indexOf(left.status) - STATUS_ORDER.indexOf(right.status)
+      if (byStatus !== 0) return byStatus
+      return left.person.name.localeCompare(right.person.name, 'es')
+    }), [visible, focus, withOvertime])
+
+  const feed = useMemo(() => events
+    .filter((event) => matches(event.personId))
+    .slice()
+    .sort((a, b) => b.occurredAt.localeCompare(a.occurredAt))
+    .slice(0, FEED_LIMIT),
+  [events, matches])
 
   const openRow = openPerson ? presence.find((row) => row.person.id === openPerson.id) : undefined
   const onOpen = useCallback(
@@ -185,7 +230,7 @@ export function AttendancePage() {
   const outage = terminal && terminal.status === 'OFFLINE'
     ? offlineCause(terminal, minuteNow)
     : null
-  const hasFilters = Boolean(group || search) || status !== 'all'
+  const hasFilters = Boolean(group || search) || focus !== 'all'
   const unconnected = !loading && !error && people.length === 0 && devices.length === 0
 
   const groupOptions: FilterMenuOption[] = [
@@ -215,6 +260,23 @@ export function AttendancePage() {
             <span className="attendance-when__date">{longDate}</span>
             <time className="attendance-when__clock" dateTime={now.toISOString()}>{clock}</time>
           </p>
+          {view === 'today' && terminal && (
+            <button
+              type="button"
+              className={`attendance-device-chip ${terminal.status === 'ONLINE' ? 'is-online' : 'is-offline'}`}
+              onClick={() => setView('devices')}
+              title={deviceWhere(terminal)}
+            >
+              <span className="attendance-device-chip__dot" aria-hidden="true" />
+              <span>
+                <strong>{deviceLabel(terminal)}</strong>
+                <small>{terminal.status === 'ONLINE'
+                  ? `Entregando · ${deviceWhere(terminal)}`
+                  : `Sin conexión · ${outage?.summary ?? ''}`}
+                  {devices.length > 1 ? ` · ${online.length}/${devices.length} equipos` : ''}</small>
+              </span>
+            </button>
+          )}
           {view === 'today' && <button
             type="button"
             className="button button--secondary"
@@ -227,52 +289,45 @@ export function AttendancePage() {
       </header>
 
       <nav className="attendance-nav" aria-label="Vistas de asistencia">
-        {ATTENDANCE_VIEWS.map(([id, label]) => <button key={id} type="button" aria-current={view === id ? 'page' : undefined} onClick={() => setView(id)}><Icon name={VIEW_ICONS[id]} size={16} />{label}</button>)}
+        {ATTENDANCE_VIEWS.map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            className={`is-${VIEW_TONES[id]}`}
+            aria-current={view === id ? 'page' : undefined}
+            onClick={() => setView(id)}
+          ><AttendanceGlyph name={VIEW_GLYPHS[id]} />{label}</button>
+        ))}
       </nav>
       {view === 'history' && <AttendanceReport key="history" />}
+      {view === 'calendar' && <AttendanceCalendar />}
       {view === 'exports' && <AttendanceExports />}
       {view === 'incidents' && <AttendanceReport key="incidents" incidents />}
       {view === 'people' && <AttendancePeople />}
       {view === 'devices' && <AttendanceDevices />}
       {view === 'today' && <>
 
+      {/* Cuatro cifras de la jornada, todas del mismo tipo —gente— y todas
+          filtros de la tabla. El estado del terminal no vive aquí: no es una
+          medida del turno sino de la instalación, y mezclarlo obligaba a
+          recortar el modelo del equipo dentro de una celda de KPI. */}
       <section className="summary-strip attendance-summary" aria-label="Resumen de la jornada">
-        {STATUS_KPIS.map((kpi) => {
-          const selected = status === kpi.id
+        {FOCUS_KPIS.map((kpi) => {
+          const selected = focus === kpi.id
           return (
             <button
               key={kpi.id}
               type="button"
               className={`summary-cell summary-cell--filter ${kpi.tone ?? ''}${selected ? ' is-selected' : ''}`}
               aria-pressed={selected}
-              onClick={() => applyStatus(kpi.id)}
+              onClick={() => applyFocus(kpi.id)}
             >
-              <span>{kpi.label}</span>
+              <span><i className={kpi.dot} aria-hidden="true" />{kpi.label}</span>
               <strong>{loading || error ? '—' : counts[kpi.id]}</strong>
               <small>{error ? 'Datos no disponibles' : kpi.hint}</small>
             </button>
           )
         })}
-        <div className="summary-cell">
-          <span>Horas extras de hoy</span>
-          <strong>{loading || error ? '—' : formatHours(overtimeTotal)}</strong>
-          <small>{error ? 'Datos no disponibles' : 'Acumuladas hoy, todo el personal'}</small>
-        </div>
-        <div className="summary-cell attendance-summary__device">
-          <span>Terminal</span>
-          <strong>{terminal ? deviceLabel(terminal) : 'Sin registrar'}</strong>
-          <small>
-            {terminal
-              ? <span className={`attendance-link ${terminal.status === 'ONLINE' ? 'is-online' : 'is-offline'}`}>
-                  <span className="attendance-link__dot" aria-hidden="true" />
-                  {terminal.status === 'ONLINE'
-                    ? `Conectado · ${deviceWhere(terminal)}`
-                    : `Sin conexión · ${outage?.summary}`}
-                  {devices.length > 1 ? ` · ${online.length}/${devices.length}` : ''}
-                </span>
-              : 'Ningún equipo dado de alta'}
-          </small>
-        </div>
       </section>
 
       {staleError && (
@@ -341,18 +396,11 @@ export function AttendancePage() {
                   options={groupOptions}
                   onChange={(value) => setGroup(value as '' | AttendanceGroup)}
                 />
-                <FilterMenu
-                  label="Estado"
-                  ariaLabel="Filtrar asistencia por estado"
-                  value={status}
-                  options={STATUS_OPTIONS}
-                  onChange={(value) => setStatus(value as 'all' | PresenceStatus)}
-                />
                 {hasFilters && (
                   <button
                     type="button"
                     className="button button--secondary"
-                    onClick={() => { setGroup(''); setStatus('all'); setSearch('') }}
+                    onClick={() => { setGroup(''); setFocus('all'); setSearch('') }}
                   >Limpiar</button>
                 )}
               </div>
@@ -370,7 +418,14 @@ export function AttendancePage() {
               />
             )}
             {!loading && !error && rows.length > 0 && (
-              <PresenceTable rows={rows} hours={hoursByPerson} onOpen={onOpen} />
+              <PresenceTable
+                rows={rows}
+                hours={hoursByPerson}
+                shapes={shapesByPerson}
+                axis={axis}
+                nowMinutes={nowMinutes}
+                onOpen={onOpen}
+              />
             )}
           </section>
 
@@ -397,6 +452,8 @@ export function AttendancePage() {
           events={events}
           devices={devicesById}
           now={minuteNow}
+          day={todayKey}
+          onChanged={refresh}
           onClose={() => setOpenPerson(null)}
           returnFocus={openPerson?.trigger}
         />

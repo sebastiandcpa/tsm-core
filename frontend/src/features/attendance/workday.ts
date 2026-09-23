@@ -167,11 +167,81 @@ export function workdayHours(
   }
 }
 
-/** `8 h 30` / `45 min` / `—`. Compacto porque vive en una celda de tabla. */
+/**
+ * `8 h` / `7 h 49 min` / `45 min` / `—`.
+ *
+ * El minuto lleva su unidad. Sin ella «3 h 01» se lee como una hora decimal o
+ * como un reloj, y en una columna de horas trabajadas esa duda cuesta.
+ */
 export function formatHours(minutes: number): string {
   if (minutes <= 0) return '—'
   const hours = Math.floor(minutes / 60)
   const rest = minutes % 60
   if (hours === 0) return `${rest} min`
-  return rest === 0 ? `${hours} h` : `${hours} h ${String(rest).padStart(2, '0')}`
+  return rest === 0 ? `${hours} h` : `${hours} h ${rest} min`
+}
+
+/** Minutos desde medianoche de una marcación, en hora local de planta. */
+function minutesOfDay(at: number, day: Date): number {
+  const midnight = new Date(day)
+  midnight.setHours(0, 0, 0, 0)
+  return (at - midnight.getTime()) / 60_000
+}
+
+/** Un tramo dentro de la jornada, ya separado en jornal y extras. */
+export interface ShiftBand {
+  /** Minutos desde medianoche. */
+  from: number
+  to: number
+  kind: 'JORNAL' | 'EXTRA'
+}
+
+export interface ShiftShape {
+  bands: ShiftBand[]
+  /** Ventana con horario programado; vacía en un día sin jornal. */
+  window: { from: number; to: number } | null
+  /** El último tramo sigue abierto: la persona no ha marcado salida. */
+  open: boolean
+}
+
+/**
+ * La jornada de una persona como tramos sobre el reloj del día.
+ *
+ * Es la misma lectura que ya hace `workdayHours`, pero conservando *cuándo*
+ * ocurrió cada tramo en vez de cuánto sumó: es lo que permite dibujar la
+ * jornada y comparar dos filas de un vistazo —quién entró tarde, quién sigue
+ * dentro, quién se quedó después de la hora de salida—.
+ *
+ * El refrigerio no se recorta del dibujo: la persona estuvo físicamente dentro
+ * y el descuento ya está en las cifras de jornal. Dibujar un hueco que las
+ * marcaciones no registran sería inventar un dato.
+ */
+export function shiftShape(
+  events: AttendanceEvent[],
+  group: AttendanceGroup,
+  day: Date,
+  now: Date,
+): ShiftShape {
+  const schedule = SCHEDULES[group]
+  const scheduled = schedule.workdays.includes(day.getDay())
+  const segments = presenceSegments(events, now)
+  const bands: ShiftBand[] = []
+
+  for (const [from, to] of segments) {
+    const start = minutesOfDay(from, day)
+    const end = minutesOfDay(to, day)
+    if (end <= start) continue
+    const cut = scheduled ? Math.min(Math.max(schedule.end, start), end) : start
+    if (cut > start) bands.push({ from: start, to: cut, kind: 'JORNAL' })
+    if (end > cut) bands.push({ from: cut, to: end, kind: 'EXTRA' })
+  }
+
+  const last = events.length
+    ? events.slice().sort((a, b) => a.occurredAt.localeCompare(b.occurredAt)).at(-1)
+    : undefined
+  return {
+    bands,
+    window: scheduled ? { from: schedule.start, to: schedule.end } : null,
+    open: last?.eventType === 'IN',
+  }
 }

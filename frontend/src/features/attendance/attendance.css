@@ -24,38 +24,105 @@
   --att-none: var(--tsm-warning-fg);
   --att-none-bg: var(--tsm-warning-bg);
   --att-none-border: var(--tsm-warning-border);
+  /* Justificada: ni logro ni pendiente, explicada. Estrena su propio tono
+     para no confundirse con «fuera de planta», que es azul. */
+  --att-excused: var(--tsm-alt-fg);
+  --att-excused-bg: var(--tsm-alt-bg);
+  --att-excused-border: var(--tsm-alt-border);
 
   display: flex;
   flex-direction: column;
   gap: var(--tsm-space-4);
 }
 
-/* ----- Cabecera: fecha y hora como contexto, no como espectáculo ----- */
-.attendance-nav { display: flex; gap: var(--tsm-space-4); overflow-x: auto; border-bottom: 1px solid var(--tsm-border); }
-.attendance-nav button { display: inline-flex; align-items: center; gap: 7px; appearance: none; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--tsm-fg-subtle); padding: 12px 4px; font: inherit; cursor: pointer; white-space: nowrap; }
-.attendance-nav button[aria-current] { color: var(--tsm-fg-default); border-bottom-color: currentColor; font-weight: 600; }
-.attendance-nav button:hover { color: var(--tsm-fg-default); }
-.attendance-nav button:focus-visible { outline: 2px solid var(--tsm-fg-default); outline-offset: -3px; }
-.attendance-register__filters { display: flex; flex-wrap: wrap; gap: var(--tsm-space-4); padding: 16px; align-items: end; }
+/* ----- Acentos del módulo -----
+   Cuatro tonos, uno por familia de vista: operación, sistema, calendario y
+   revisión. Aparecen en dos sitios y en ninguno más —la pestaña activa y la
+   placa del título—, para que sigan diciendo dónde está uno en vez de
+   convertirse en decoración. */
+.attendance-page .is-brand { --tone-fg: var(--tsm-fg-brand); --tone-bg: var(--tsm-bg-selected); }
+.attendance-page .is-info { --tone-fg: var(--tsm-info-fg); --tone-bg: var(--tsm-info-bg); }
+.attendance-page .is-alt { --tone-fg: var(--tsm-alt-fg); --tone-bg: var(--tsm-alt-bg); }
+.attendance-page .is-warning { --tone-fg: var(--tsm-warning-fg); --tone-bg: var(--tsm-warning-bg); }
+
+/* ----- Navegación del módulo -----
+   Control segmentado sobre una bandeja, no pestañas subrayadas: son siete
+   vistas y con el subrayado la fila se leía como el borde de otro panel. */
+.attendance-nav {
+  display: flex;
+  gap: 3px;
+  overflow-x: auto;
+  padding: 4px;
+  border: 1px solid var(--tsm-border);
+  border-radius: 12px;
+  background: var(--tsm-bg-surface-subtle);
+  scrollbar-width: thin;
+}
+.attendance-nav button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 13px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  appearance: none;
+  background: transparent;
+  color: var(--tsm-fg-subtle);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+.attendance-nav .attendance-glyph { flex: none; color: var(--tsm-fg-faint); transition: color 120ms ease; }
+.attendance-nav button:hover { background: var(--tsm-bg-hover); color: var(--tsm-fg-default); }
+.attendance-nav button:hover .attendance-glyph { color: var(--tone-fg); }
+.attendance-nav button[aria-current] {
+  border-color: var(--tsm-border);
+  background: var(--tsm-bg-surface);
+  color: var(--tsm-fg-default);
+  box-shadow: inset 0 -2px 0 var(--tone-fg), var(--tsm-shadow-panel);
+}
+.attendance-nav button[aria-current] .attendance-glyph { color: var(--tone-fg); }
+.attendance-nav button:focus-visible { outline: 2px solid var(--tsm-border-focus); outline-offset: -1px; }
+@media (prefers-reduced-motion: reduce) {
+  .attendance-nav button, .attendance-nav .attendance-glyph { transition: none; }
+}
+.attendance-register__filters { display: flex; flex-wrap: wrap; gap: 10px 14px; padding: 12px 16px; align-items: end; }
 .attendance-register__filters--bar { border-block: 1px solid var(--tsm-line-inner); background: var(--tsm-bg-surface-subtle); }
-.attendance-register__filters label { display: flex; flex-direction: column; gap: 6px; font-size: var(--tsm-type-caption); min-width: 150px; }
-.attendance-register__filters input, .attendance-register__filters select { min-height: 38px; padding: 8px 10px; border: 1px solid var(--tsm-border); border-radius: var(--tsm-radius-control); background: var(--tsm-bg-surface); color: var(--tsm-fg-default); font: inherit; max-width: 100%; }
+.attendance-register__filters label { display: flex; flex-direction: column; gap: 5px; min-width: 150px; color: var(--tsm-fg-subtle); font-size: var(--tsm-type-caption); font-weight: 600; }
+.attendance-register__filters input, .attendance-register__filters select { min-height: 34px; max-width: 100%; padding: 6px 10px; border: 1px solid var(--tsm-border); border-radius: var(--tsm-radius-control); background: var(--tsm-bg-surface); color: var(--tsm-fg-default); font: inherit; font-size: 12.5px; font-weight: 400; }
 .attendance-register__filters input:focus-visible, .attendance-register__filters select:focus-visible { outline: 2px solid var(--tsm-border-focus); outline-offset: 1px; }
 .attendance-register__note { margin: 0; padding: 12px 16px; color: var(--tsm-fg-subtle); font-size: var(--tsm-type-caption); line-height: 1.6; max-width: 85ch; }
 .attendance-register__note summary { cursor: pointer; }
 .attendance-register__secondary, .attendance-register__issue { display: block; }
 .attendance-register__secondary { margin-top: 4px; color: var(--tsm-fg-subtle); font-size: var(--tsm-type-caption); }
+/* «Provisional» ocupaba un renglón propio dentro de una celda numérica y
+   rompía la alineación de la columna; como marca en línea acompaña a la cifra
+   sin desalinearla, y el título explica qué significa. */
+.attendance-provisional { margin-left: 6px; color: var(--tsm-fg-faint); font-size: 10.5px; font-weight: 600; text-decoration: none; }
 .attendance-register__pagination { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding: 16px; }
 .attendance-register__pagination > span { margin-right: auto; color: var(--tsm-fg-subtle); }
-.attendance-register__sync { display: block; margin-top: 8px; }
 .attendance-person-form { margin: 12px 16px; border: 1px solid var(--tsm-border); border-radius: var(--tsm-radius-control); background: var(--tsm-bg-surface-subtle); }
 .attendance-person-form h3 { margin: 16px 16px 0; font-family: var(--tsm-font-display); font-size: 15px; }
 .attendance-register .data-table td { font-variant-numeric: tabular-nums; }
 .attendance-register .data-table { min-width: 1040px; }
 .attendance-register .data-table td { min-width: 100px; }
 .attendance-register .data-table td:nth-child(2) { min-width: 180px; }
-.attendance-register__heading { display: inline-flex; align-items: center; gap: 9px; min-width: 0; }
-.attendance-register__heading .icon { color: var(--tsm-fg-brand); flex: none; }
+.attendance-register__heading { display: inline-flex; align-items: center; gap: 10px; min-width: 0; }
+.attendance-register__heading .icon { color: var(--tone-fg, var(--tsm-fg-brand)); flex: none; }
+.attendance-glyph-chip {
+  display: inline-flex;
+  width: 30px;
+  height: 30px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9px;
+  background: var(--tone-bg);
+  color: var(--tone-fg);
+}
 .attendance-register__head .button { display: inline-flex; align-items: center; gap: 6px; }
 .attendance-register__head .button .icon { flex: none; }
 .attendance-person-name { color: var(--tsm-fg-default); font-weight: 600; }
@@ -69,11 +136,16 @@
 .attendance-tag.is-blue { border-color: var(--tsm-info-border); background: var(--tsm-info-bg); color: var(--tsm-info-fg); }
 .attendance-tag.is-amber { border-color: var(--tsm-warning-border); background: var(--tsm-warning-bg); color: var(--tsm-warning-fg); }
 .attendance-tag.is-red { border-color: var(--tsm-danger-border); background: var(--tsm-danger-bg); color: var(--tsm-danger-fg); }
+.attendance-tag.is-violet { border-color: var(--tsm-alt-border); background: var(--tsm-alt-bg); color: var(--tsm-alt-fg); }
+/* El formulario de justificación abierto desde una fila de la tabla. */
+.attendance-justify-panel { margin: 12px 16px; padding: 12px 14px 14px; border: 1px solid var(--tsm-alt-border); border-radius: var(--tsm-radius-control); background: var(--tsm-bg-surface); }
+.attendance-justify-panel h3 { margin: 0; color: var(--tsm-fg-default); font-family: var(--tsm-font-display); font-size: 14px; }
+.attendance-justify-panel .attendance-justify { margin-top: 10px; }
+.attendance-justify-panel > .button { margin-top: 10px; }
 .attendance-page .attendance-insights { grid-auto-flow: row; grid-template-columns: repeat(var(--attendance-insight-count), minmax(0, 1fr)); margin: 14px 16px; box-shadow: none; }
 .attendance-page .attendance-insights > :nth-child(3n) { border-right: 1px solid var(--tsm-line-inner); }
 .attendance-page .attendance-insights > :last-child { border-right: 0; }
 .attendance-insight__label { white-space: nowrap; }
-.attendance-insight__label .icon { flex: none; }
 .attendance-insight.is-blue strong { color: var(--tsm-info-fg); }
 .attendance-insight.is-green strong { color: var(--tsm-success-fg); }
 .attendance-insight.is-amber strong { color: var(--tsm-warning-fg); }
@@ -95,7 +167,7 @@
 .attendance-daily-bars__row { display: grid; grid-template-columns: 44px minmax(0, 1fr) 66px; align-items: center; gap: 10px; min-height: 20px; font-size: 11.5px; }
 .attendance-daily-bars__row time { color: var(--tsm-fg-subtle); font-variant-numeric: tabular-nums; }
 .attendance-daily-bars__row strong { text-align: right; font-size: 11.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.attendance-daily-bars__track { display: flex; height: 10px; overflow: hidden; border-radius: 2px; background: var(--tsm-bg-track); }
+.attendance-daily-bars__track { display: flex; height: 8px; overflow: hidden; border-radius: 2px; background: var(--tsm-bg-track); }
 .attendance-daily-bars__track > span { height: 100%; }
 .attendance-daily-bars__filled { display: flex; width: var(--bar-width); height: 100%; }
 .attendance-distribution { display: grid; gap: 4px; margin-top: 12px; }
@@ -105,7 +177,7 @@ button.attendance-distribution__row:hover { background: var(--tsm-bg-hover); }
 button.attendance-distribution__row[aria-pressed="true"] { border-color: var(--tsm-border-focus); background: var(--tsm-bg-selected); }
 button.attendance-distribution__row:focus-visible { outline: 2px solid var(--tsm-border-focus); outline-offset: 1px; }
 .attendance-distribution__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.attendance-distribution__track { display: block; height: 8px; overflow: hidden; border-radius: 2px; background: var(--tsm-bg-track); }
+.attendance-distribution__track { display: block; height: 7px; overflow: hidden; border-radius: 2px; background: var(--tsm-bg-track); }
 .attendance-distribution__track > span { display: block; min-width: 0; height: 100%; }
 .attendance-distribution__row strong { text-align: right; font-size: 12px; font-variant-numeric: tabular-nums; }
 @media (max-width: 600px) {
@@ -135,7 +207,15 @@ button.attendance-distribution__row:focus-visible { outline: 2px solid var(--tsm
   letter-spacing: -.02em;
 }
 
-/* ----- Resumen ----- */
+/* ----- Resumen -----
+   Cada cifra lleva el mismo punto de color con el que la tabla marca esa
+   misma gente: la tira y la lista hablan del mismo estado. */
+.attendance-summary .summary-cell span i.is-in { background: var(--att-in); }
+.attendance-summary .summary-cell span i.is-out { background: var(--att-out); }
+.attendance-summary .summary-cell span i.is-none { background: var(--att-none); }
+.attendance-summary .summary-cell span i.is-extra { background: var(--att-out); }
+.attendance-summary .summary-cell span i.is-justified { background: var(--att-excused); }
+
 .attendance-summary__device strong {
   font-size: 15px;
   letter-spacing: -.01em;
@@ -149,6 +229,54 @@ button.attendance-distribution__row:focus-visible { outline: 2px solid var(--tsm
 }
 .attendance-link.is-online { color: var(--att-in); }
 .attendance-link.is-offline { color: var(--tsm-danger-fg); }
+
+/* ----- Estado del terminal -----
+   Es el estado de la instalación, no una cifra de la jornada: vive en la
+   cabecera, junto a la hora, y lleva al detalle del equipo. */
+.attendance-device-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 320px;
+  min-height: 38px;
+  padding: 5px 12px 5px 10px;
+  border: 1px solid var(--tsm-border);
+  border-radius: var(--tsm-radius-control);
+  background: var(--tsm-bg-surface);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.attendance-device-chip:hover { background: var(--tsm-bg-hover); }
+.attendance-device-chip:focus-visible { outline: 2px solid var(--tsm-border-focus); outline-offset: 1px; }
+.attendance-device-chip > span { min-width: 0; }
+.attendance-device-chip strong {
+  display: block;
+  overflow: hidden;
+  color: var(--tsm-fg-default);
+  font-size: 12px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.attendance-device-chip small {
+  display: block;
+  overflow: hidden;
+  color: var(--tsm-fg-subtle);
+  font-size: 10.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.attendance-device-chip__dot {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 50%;
+  background: currentColor;
+}
+.attendance-device-chip.is-online .attendance-device-chip__dot { background: var(--att-in); }
+.attendance-device-chip.is-offline .attendance-device-chip__dot { background: var(--att-none); }
 
 /* ----- Aviso de terminal sin comunicación -----
    El servidor conoce la hora del último contacto, pero no la causa. La
@@ -174,15 +302,32 @@ button.attendance-distribution__row:focus-visible { outline: 2px solid var(--tsm
 }
 .attendance-outage .button { flex: 0 0 auto; align-self: center; }
 
-/* ----- Tablero: la tabla manda, el feed acompaña ----- */
+/* ----- Tablero: la tabla manda, el feed acompaña -----
+   Las dos columnas miden lo mismo y cada una desplaza por dentro. Antes la
+   tabla se cortaba a una altura y el feed a otra, y debajo del panel corto
+   quedaba un hueco de lienzo del alto de la diferencia. */
 .attendance-board {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 300px;
-  align-items: start;
+  align-items: stretch;
   gap: var(--tsm-space-4);
+  /* Alto explícito, no máximo: es lo que hace que las dos columnas midan igual
+     y desplacen por dentro en vez de estirarse con el contenido. */
+  height: clamp(420px, calc(100dvh - 300px), 980px);
 }
-.attendance-side { max-height: 640px; }
-.attendance-side__body { min-height: 0; overflow-y: auto; padding: 4px 0 8px; }
+.attendance-board > .workspace-panel {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
+}
+.attendance-page .attendance-board .data-table-scroll {
+  min-height: 0;
+  max-height: none;
+  flex: 1 1 auto;
+}
+.attendance-side { max-height: none; }
+.attendance-side__body { min-height: 0; flex: 1 1 auto; overflow-y: auto; padding: 4px 0 8px; }
 .attendance-sync { color: var(--tsm-fg-subtle); font-variant-numeric: tabular-nums; }
 .attendance-sync.is-busy { color: var(--tsm-fg-brand); }
 
@@ -223,11 +368,13 @@ button.attendance-distribution__row:focus-visible { outline: 2px solid var(--tsm
 }
 .attendance-overtime { color: var(--att-out); font-weight: 700; }
 
+/* El nombre es el ancla de la fila. Las iniciales en un círculo no añadían
+   información —no hay foto detrás— y comían el ancho que ahora usa la barra
+   de la jornada. */
 .attendance-identity {
-  display: flex;
-  align-items: center;
-  gap: 9px;
+  display: block;
   width: 100%;
+  min-width: 0;
   padding: 0;
   border: 0;
   background: none;
@@ -238,7 +385,6 @@ button.attendance-distribution__row:focus-visible { outline: 2px solid var(--tsm
 }
 .attendance-identity:hover strong { color: var(--tsm-fg-brand); text-decoration: underline; text-underline-offset: 2px; }
 .attendance-identity:focus-visible { outline: 2px solid var(--tsm-border-focus); outline-offset: 2px; border-radius: var(--tsm-radius-control); }
-.attendance-identity > span:last-child { min-width: 0; }
 .attendance-identity strong {
   display: block;
   overflow: hidden;
@@ -273,6 +419,52 @@ button.attendance-distribution__row:focus-visible { outline: 2px solid var(--tsm
   letter-spacing: .02em;
 }
 
+/* ----- La jornada como barra -----
+   Un mismo eje para todas las filas: así la posición significa hora y dos
+   personas se comparan sin leer un número. Verde es jornal, azul es lo que
+   pasó de la hora de salida, la franja clara es el horario del grupo y la
+   línea vertical es ahora. El color nunca va solo: las horas exactas están
+   en las columnas de al lado y la barra lleva su resumen en `aria-label`. */
+.attendance-table th.col-shift { min-width: 190px; }
+.attendance-table td.col-shift { padding-right: 18px; }
+.shift-scale {
+  position: relative;
+  display: block;
+  height: 12px;
+  margin-top: 2px;
+  color: var(--tsm-fg-faint);
+  font-size: 9.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.shift-scale > span { position: absolute; top: 0; transform: translateX(-50%); }
+.shift-bar { display: block; padding: 4px 0; }
+.shift-bar__track {
+  position: relative;
+  display: block;
+  height: 9px;
+  border-radius: 2px;
+  background: var(--tsm-bg-track);
+}
+.shift-bar__window {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 2px;
+  background: var(--tsm-bg-selected);
+}
+.shift-bar__band { position: absolute; top: 0; bottom: 0; border-radius: 2px; }
+.shift-bar__band.is-jornal { background: var(--att-in); }
+.shift-bar__band.is-extra { background: var(--att-out); }
+.shift-bar__now {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 1px;
+  background: var(--tsm-fg-default);
+  opacity: .45;
+}
+
 /* Estado de presencia: misma familia que .status-badge, con el punto que ya
    usa el resto del sistema para "hay señal / no hay señal". */
 .attendance-state {
@@ -302,6 +494,61 @@ button.attendance-distribution__row:focus-visible { outline: 2px solid var(--tsm
   background: var(--att-none-bg);
   color: var(--att-none);
 }
+.attendance-state.is-justified {
+  border-color: var(--att-excused-border);
+  background: var(--att-excused-bg);
+  color: var(--att-excused);
+}
+
+/* ----- Jornada justificada -----
+   El motivo por el que alguien no marchó, y el formulario para ponerlo. Vive
+   en el cajón de la persona porque es ahí donde se ve el problema. */
+.attendance-drawer__excuse {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border: 1px solid var(--att-excused-border);
+  border-radius: var(--tsm-radius-control);
+  background: var(--att-excused-bg);
+}
+.attendance-drawer__excuse strong { display: block; color: var(--att-excused); font-size: 12.5px; font-weight: 700; }
+.attendance-drawer__excuse p { margin: 4px 0 0; color: var(--tsm-fg-default); font-size: 12px; line-height: 1.45; }
+.attendance-drawer__excuse small { display: block; margin-top: 6px; color: var(--tsm-fg-subtle); font-size: 10.5px; }
+.attendance-drawer__justify { width: 100%; margin-top: 12px; }
+
+.attendance-justify {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid var(--tsm-border);
+  border-radius: var(--tsm-radius-control);
+  background: var(--tsm-bg-surface-subtle);
+}
+.attendance-justify label { display: flex; flex-direction: column; gap: 5px; color: var(--tsm-fg-subtle); font-size: var(--tsm-type-caption); font-weight: 600; }
+.attendance-justify select,
+.attendance-justify input,
+.attendance-justify textarea {
+  min-height: 34px;
+  padding: 7px 10px;
+  border: 1px solid var(--tsm-border);
+  border-radius: var(--tsm-radius-control);
+  background: var(--tsm-bg-surface);
+  color: var(--tsm-fg-default);
+  font: inherit;
+  font-size: 12.5px;
+  resize: vertical;
+}
+.attendance-justify__hours { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.attendance-justify__hours p {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--tsm-fg-subtle);
+  font-size: 10.5px;
+  line-height: 1.45;
+}
+.attendance-justify__actions { display: flex; gap: 8px; }
+.attendance-justify__actions .button { flex: 1; }
 
 /* ----- Movimientos ----- */
 .attendance-feed { margin: 0; padding: 0 10px; list-style: none; }
@@ -352,7 +599,27 @@ button.attendance-distribution__row:focus-visible { outline: 2px solid var(--tsm
   color: var(--tsm-fg-subtle);
   font-size: 11px;
 }
-.attendance-move__type { font-size: 11px; font-weight: 700; }
+.attendance-move__type { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 700; }
+.attendance-move__type svg { flex: none; }
+/* Corte por hora: una línea con la hora encima del tramo, para que la ráfaga
+   de la entrada o de la salida se vea como tal y no como sesenta filas. */
+.attendance-feed__hour {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 6px 4px;
+  color: var(--tsm-fg-faint);
+  font-size: 10.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.attendance-feed__hour::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--tsm-line-inner);
+}
+.attendance-feed li:first-child.attendance-feed__hour { padding-top: 2px; }
 .attendance-move.is-in .attendance-move__type { color: var(--att-in); }
 .attendance-move.is-out .attendance-move__type { color: var(--att-out); }
 
@@ -512,16 +779,326 @@ button.attendance-distribution__row:focus-visible { outline: 2px solid var(--tsm
 .attendance-history__none { color: var(--tsm-fg-faint); }
 
 /* ----- Adaptación ----- */
-.attendance-report-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0; }
-.attendance-report-calendar { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--tsm-line-panel); }
-.attendance-report-calendar summary { cursor: pointer; font-weight: 650; }
-.attendance-report-calendar__form { display: flex; align-items: end; flex-wrap: wrap; gap: 12px; margin-top: 14px; }
-.attendance-holiday-list, .attendance-shift-list { list-style: none; margin: 12px 0; padding: 0; }
-.attendance-holiday-list li, .attendance-shift-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--tsm-line-inner); }
+.attendance-report-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 14px 16px; }
+/* El bloque de cierre del panel: con el borde superior separando y su propio
+   aire abajo, en vez de quedar pegado al filo de la tarjeta. */
+.attendance-report-calendar {
+  margin-top: 4px;
+  padding: 14px 16px 16px;
+  border-top: 1px solid var(--tsm-line-panel);
+}
+.attendance-report-calendar .attendance-register__note { padding: 0; }
+/* ===== CALENDARIO DEL MES =====
+   Excepción de estilo acordada con el dueño del sistema: el resto del MES es
+   deliberadamente sobrio, y este calendario puede tener más color. La regla
+   que se mantiene es que **el color siempre significa algo** y nunca va solo:
+   ámbar es feriado, verde es jornada completa, violeta es domingo sin jornada
+   programada, y cada uno lleva su texto al lado. Todo sale de los tokens, así
+   que el tema oscuro no necesita reglas propias. */
+
+/* ----- Banda del mes -----
+   Es lo primero que se busca al entrar, así que es lo único que se pinta
+   fuerte: un barrido de marca con el mes, la navegación y el resumen. */
+.attendance-calendar__band {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin: 14px 16px 6px;
+  padding: 14px 18px;
+  border-radius: var(--tsm-radius-workspace-panel);
+  background:
+    radial-gradient(120% 180% at 88% 0%, rgba(255, 255, 255, .16), transparent 60%),
+    linear-gradient(112deg, var(--tsm-brand-plate) 0%, var(--tsm-brand-solid) 58%, var(--tsm-process-liberacion) 145%);
+  color: var(--tsm-fg-on-plate);
+}
+.attendance-calendar__month { display: flex; align-items: center; gap: 10px; }
+.attendance-calendar__month strong {
+  min-width: 176px;
+  font-family: var(--tsm-font-display);
+  font-size: 19px;
+  font-weight: 650;
+  letter-spacing: -.02em;
+  text-align: center;
+}
+.attendance-calendar__month button {
+  display: inline-flex;
+  width: 32px;
+  height: 32px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, .28);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .1);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+.attendance-calendar__month button:hover { background: rgba(255, 255, 255, .22); }
+.attendance-calendar__month button:focus-visible { outline: 2px solid var(--tsm-fg-on-plate); outline-offset: 2px; }
+.attendance-calendar__now {
+  width: auto !important;
+  height: 32px !important;
+  padding: 0 14px !important;
+  border-radius: var(--tsm-radius-pill) !important;
+  font-size: 12px;
+  font-weight: 700;
+}
+.attendance-calendar__summary {
+  display: flex;
+  gap: 18px;
+  flex-wrap: wrap;
+  margin: 0;
+  font-size: 11.5px;
+}
+.attendance-calendar__summary span { display: flex; align-items: baseline; gap: 5px; color: rgba(247, 249, 250, .78); }
+.attendance-calendar__summary strong {
+  font-family: var(--tsm-font-data, var(--tsm-font-ui));
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--tsm-fg-on-plate);
+  font-variant-numeric: tabular-nums;
+}
+.attendance-calendar__summary .is-review strong { color: #ffd479; }
+
+/* ----- Retícula del mes ----- */
+.attendance-calendar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 286px;
+  align-items: start;
+  gap: 16px;
+  padding: 4px 16px 16px;
+}
+.attendance-calendar__grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+.attendance-calendar__weekday {
+  padding: 2px 6px 6px;
+  color: var(--tsm-fg-brand);
+  font-size: var(--tsm-type-caption);
+  font-weight: 700;
+}
+.attendance-calendar__weekday:last-of-type { color: var(--tsm-alt-fg); }
+.attendance-calendar__blank { min-height: 82px; }
+.attendance-calendar__day {
+  position: relative;
+  display: flex;
+  min-height: 82px;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 9px 12px;
+  border: 1px solid var(--tsm-border);
+  border-radius: 10px;
+  background: var(--tsm-bg-surface);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+.attendance-calendar__day:hover { border-color: var(--tsm-border-selected); background: var(--tsm-bg-hover); }
+.attendance-calendar__day:focus-visible { outline: 2px solid var(--tsm-border-focus); outline-offset: 2px; }
+
+/* Domingo: no es una excepción que revisar, es la regla de la semana. Por eso
+   lleva un tinte propio y no el tono de aviso. */
+.attendance-calendar__day.is-sunday {
+  border-color: var(--tsm-alt-border);
+  background: var(--tsm-alt-bg);
+}
+.attendance-calendar__day.is-sunday .attendance-calendar__number { color: var(--tsm-alt-fg); }
+
+.attendance-calendar__day.is-holiday {
+  border-color: var(--tsm-warning-border);
+  background: var(--tsm-warning-bg);
+}
+.attendance-calendar__day.is-holiday .attendance-calendar__number { color: var(--tsm-warning-fg); }
+
+/* Hoy lleva el número en un disco de marca: se encuentra sin leer nada. */
+.attendance-calendar__day.is-today .attendance-calendar__number {
+  display: inline-flex;
+  width: 22px;
+  height: 22px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--tsm-brand-solid);
+  color: var(--tsm-fg-inverse);
+}
+.attendance-calendar__day.is-selected {
+  border-color: var(--tsm-border-selected);
+  box-shadow: 0 0 0 2px var(--tsm-bg-selected), var(--tsm-shadow-panel);
+}
+.attendance-calendar__number {
+  color: var(--tsm-fg-default);
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.attendance-calendar__holiday {
+  overflow: hidden;
+  width: fit-content;
+  max-width: 100%;
+  padding: 1px 7px;
+  border-radius: var(--tsm-radius-pill);
+  background: var(--tsm-warning-fg);
+  color: var(--tsm-bg-surface);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.5;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.attendance-calendar__counts {
+  margin-top: auto;
+  color: var(--tsm-fg-subtle);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+}
+.attendance-calendar__counts em {
+  display: block;
+  color: var(--tsm-warning-fg);
+  font-style: normal;
+  font-weight: 700;
+}
+/* La proporción del día al pie de la celda: completas, por revisar y el
+   resto. Es el mismo dato del texto, en la forma que se compara sin leer. */
+.attendance-calendar__meter {
+  position: absolute;
+  right: 9px;
+  bottom: 7px;
+  left: 9px;
+  display: flex;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--tsm-bg-track);
+}
+.attendance-calendar__meter > span { height: 100%; }
+.attendance-calendar__meter .is-complete { background: var(--tsm-success-fg); }
+.attendance-calendar__meter .is-review { background: var(--tsm-warning-fg); }
+.attendance-calendar__meter .is-rest { background: var(--tsm-border-strong); }
+
+/* ----- Detalle del día elegido ----- */
+.attendance-calendar__detail {
+  padding: 14px 16px 16px;
+  border: 1px solid var(--tsm-border);
+  border-radius: var(--tsm-radius-workspace-panel);
+  background:
+    linear-gradient(180deg, var(--tsm-bg-selected) 0%, transparent 96px),
+    var(--tsm-bg-surface);
+}
+.attendance-calendar__detail h3 {
+  margin: 0 0 8px;
+  color: var(--tsm-fg-default);
+  font-family: var(--tsm-font-display);
+  font-size: 14px;
+  font-weight: 600;
+}
+.attendance-calendar__detail h3::first-letter { text-transform: uppercase; }
+.attendance-calendar__detail .attendance-register__note { padding: 0; }
+.attendance-calendar__detail > .button { width: 100%; margin-top: 12px; }
+.attendance-calendar__badge {
+  display: inline-block;
+  margin: 0 0 10px;
+  padding: 3px 10px;
+  border-radius: var(--tsm-radius-pill);
+  background: var(--tsm-warning-fg);
+  color: var(--tsm-bg-surface);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.attendance-calendar__figures {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 14px 0 0;
+}
+.attendance-calendar__figures > div {
+  padding: 8px 10px;
+  border: 1px solid var(--tsm-border);
+  border-radius: 9px;
+  background: var(--tsm-bg-surface);
+}
+.attendance-calendar__figures .is-complete { border-color: var(--tsm-success-border); background: var(--tsm-success-bg); }
+.attendance-calendar__figures .is-review { border-color: var(--tsm-warning-border); background: var(--tsm-warning-bg); }
+.attendance-calendar__figures dt { color: var(--tsm-fg-subtle); font-size: var(--tsm-type-caption); font-weight: 600; }
+.attendance-calendar__figures dd {
+  margin: 2px 0 0;
+  color: var(--tsm-fg-default);
+  font-size: 19px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.attendance-calendar__figures .is-complete dd { color: var(--tsm-success-fg); }
+.attendance-calendar__figures .is-review dd { color: var(--tsm-warning-fg); }
+.attendance-calendar__form { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+.attendance-calendar__form label { display: flex; flex-direction: column; gap: 5px; color: var(--tsm-fg-subtle); font-size: var(--tsm-type-caption); font-weight: 600; }
+.attendance-calendar__form input {
+  min-height: 34px;
+  padding: 6px 10px;
+  border: 1px solid var(--tsm-border);
+  border-radius: var(--tsm-radius-control);
+  background: var(--tsm-bg-surface);
+  color: var(--tsm-fg-default);
+  font: inherit;
+  font-size: 12.5px;
+}
+.attendance-calendar__form .button { width: 100%; }
+
+/* ----- Leyenda ----- */
+.attendance-calendar__legend { display: flex; align-items: center; gap: 6px; padding-top: 0; }
+.attendance-calendar__legend span {
+  width: 11px;
+  height: 11px;
+  margin-left: 10px;
+  border: 1px solid var(--tsm-border);
+  border-radius: 4px;
+}
+.attendance-calendar__legend span:first-child { margin-left: 0; }
+.attendance-calendar__legend .is-holiday { border-color: var(--tsm-warning-border); background: var(--tsm-warning-bg); }
+.attendance-calendar__legend .is-sunday { border-color: var(--tsm-alt-border); background: var(--tsm-alt-bg); }
+.attendance-calendar__legend .is-today { border-color: var(--tsm-brand-solid); background: var(--tsm-brand-solid); }
+
+@media (max-width: 1000px) {
+  .attendance-calendar { grid-template-columns: minmax(0, 1fr); }
+  .attendance-calendar__day { min-height: 66px; }
+}
+@media (max-width: 720px) {
+  .attendance-calendar__band { margin-inline: 10px; padding: 12px; }
+  .attendance-calendar__month strong { min-width: 0; font-size: 16px; }
+  .attendance-calendar__grid { gap: 4px; }
+  .attendance-calendar__day { min-height: 56px; padding: 5px 6px 10px; }
+  .attendance-calendar__holiday, .attendance-calendar__counts { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .attendance-calendar__day, .attendance-calendar__month button { transition: none; }
+}
+
+.attendance-shift-list { list-style: none; margin: 12px 0; padding: 0; }
+.attendance-shift-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--tsm-line-inner); }
 .attendance-shift-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.attendance-drawer__shift { margin: 2px 0 14px; }
+
+/* Con poco ancho la barra sería ilegible y comería el espacio de las horas,
+   que es el dato exacto: se retira y la tabla queda en sus cifras. */
+@media (max-width: 980px) {
+  .attendance-table th.col-shift,
+  .attendance-table td.col-shift { display: none; }
+}
+/* En una columna el alto compartido pierde sentido: cada panel vuelve a medir
+   lo que ocupa y el desplazamiento es el de la página. */
 @media (max-width: 1180px) {
-  .attendance-board { grid-template-columns: minmax(0, 1fr); }
-  .attendance-side { max-height: none; }
+  .attendance-board {
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
+  }
+  .attendance-page .attendance-board .data-table-scroll { max-height: max(320px, calc(100dvh - 338px)); }
+  .attendance-side__body { max-height: 520px; }
 }
 @media (max-width: 900px) {
   .attendance-page .attendance-insights { grid-template-columns: repeat(2, minmax(0, 1fr)); }
