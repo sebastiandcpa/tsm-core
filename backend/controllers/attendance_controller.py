@@ -41,7 +41,7 @@ from utils.schema_capabilities import get_schema_capabilities
 INGEST_RATE_LIMIT = '120 per minute'
 
 SCHEMA_MESSAGE = (
-    'El control de asistencia requiere Database 20260922_0055 o posterior.'
+    'El control de asistencia requiere Database 20260922_0057 o posterior.'
 )
 
 
@@ -108,6 +108,10 @@ def _device_json(device, now=None):
         'paired': bool(device.ingest_token_hash),
         'last_seen_at': _iso(device.last_seen_at),
         'last_event_at': _iso(device.last_event_at),
+        'sync_requested_at': _iso(device.sync_requested_at),
+        'sync_completed_at': _iso(device.sync_completed_at),
+        'agent_status': device.agent_status,
+        'agent_reported_at': _iso(device.agent_reported_at),
     }
 
 
@@ -203,6 +207,18 @@ def register_attendance_routes(bp, api_error, permission_required):
         )
 
     # ---------------------------------------------------------------- lectura
+
+    @bp.get('/attendance/history')
+    @permission_required('attendance.view')
+    def attendance_history():
+        blocked = schema_guard()
+        if blocked:
+            return blocked
+        from services.attendance_reporting import history_report
+        try:
+            return jsonify({'data': history_report(request.args)})
+        except AttendanceError as error:
+            return failure(error)
 
     @bp.get('/attendance/today')
     @permission_required('attendance.view')
@@ -384,18 +400,23 @@ def register_attendance_routes(bp, api_error, permission_required):
         inferred = {'produccion': 0, 'descarte': 0}
         try:
             for row in rows:
-                if infer and isinstance(row, dict) and not row.get('attendance_group'):
+                existing = AttendancePerson.query.filter_by(
+                    hikvision_person_id=str(row.get('hikvision_person_id', ''))
+                ).first() if isinstance(row, dict) else None
+                if infer and existing is None and isinstance(row, dict) and not row.get('attendance_group'):
                     group, source = attendance_service.infer_group(
                         row.get('name'), index, office_group,
                     )
                     row = {**row, 'attendance_group': group}
                     inferred[source] += 1
-                values = attendance_service.validate_person_payload(row)
+                values = attendance_service.validate_person_payload(row, existing=existing)
                 _, was_created = attendance_service.upsert_person(values)
                 created += int(was_created)
                 updated += int(not was_created)
             if device is not None:
                 attendance_service.touch_device(device)
+                if body.get('sync_request') == _iso(device.sync_requested_at) and device.sync_requested_at:
+                    device.sync_completed_at = utc_now()
             db.session.commit()
         except AttendanceError as error:
             db.session.rollback()
@@ -482,6 +503,39 @@ def register_attendance_routes(bp, api_error, permission_required):
 
     # ---------------------------------------------------------------- agente
 
+    @bp.post('/attendance/devices/<int:device_id>/sync')
+    @permission_required('attendance.manage')
+    def attendance_request_sync(device_id):
+        blocked = schema_guard()
+        if blocked:
+            return blocked
+        device = db.session.get(AttendanceDevice, device_id)
+        if device is None or not device.active:
+            return api_error('DEVICE_NOT_FOUND', 'El terminal activo no existe.', 404)
+        if not device.sync_requested_at or (device.sync_completed_at and device.sync_completed_at >= device.sync_requested_at):
+            device.sync_requested_at = utc_now()
+        db.session.commit()
+        return jsonify({'data': _device_json(device)}), 202
+
+    @bp.post('/attendance/agent/status')
+    @limiter.limit(INGEST_RATE_LIMIT)
+    def attendance_agent_status():
+        blocked = schema_guard()
+        if blocked:
+            return blocked
+        try:
+            device = authenticated_device()
+        except AttendanceError as error:
+            return failure(error)
+        body = request.get_json(silent=True)
+        status = body.get('status') if isinstance(body, dict) else None
+        if status not in ('CONNECTED', 'UNREACHABLE', 'AUTH_FAILED', 'CLOCK_ERROR', 'SYNC_ERROR'):
+            return api_error('STATUS_INVALID', 'El diagnóstico no es válido.', 400)
+        device.agent_status = status
+        device.agent_reported_at = utc_now()
+        db.session.commit()
+        return jsonify({'data': _device_json(device)})
+
     @bp.get('/attendance/agent/session')
     def attendance_agent_session():
         """Comprobación de conexión del agente: qué terminal es y desde cuándo.
@@ -497,8 +551,6 @@ def register_attendance_routes(bp, api_error, permission_required):
             device = authenticated_device()
         except AttendanceError as error:
             return failure(error)
-        attendance_service.touch_device(device)
-        db.session.commit()
         return jsonify({'data': {
             'device': _device_json(device),
             'server_time': _iso(utc_now()),

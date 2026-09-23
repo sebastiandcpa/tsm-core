@@ -227,6 +227,14 @@ class Terminal:
 # TSM Core
 # ---------------------------------------------------------------------------
 
+class ApiError(RuntimeError):
+    def __init__(self, status):
+        self.status = status
+        hint = 'Revisa el token del agente.' if status in (401, 403) else 'Se reintentará la conexión.'
+        message = f'TSM Core respondió HTTP {status}.' if status else 'TSM Core no responde.'
+        super().__init__(f'{message} {hint}')
+
+
 class CoreApi:
     #: Generoso a propósito: una importación histórica manda lotes de cientos
     #: de marcaciones y, contra una base remota, veinte segundos se agotan a
@@ -252,10 +260,10 @@ class CoreApi:
             with urllib.request.urlopen(request, timeout=self.timeout) as response:
                 return json.loads(response.read().decode('utf-8', 'replace'))
         except urllib.error.HTTPError as error:
-            body = error.read().decode('utf-8', 'replace')
-            raise SystemExit(
-                f'TSM Core respondió {error.code} a {method} {path}: {body}'
-            ) from None
+            # Nunca imprimir el cuerpo: un proxy puede devolver credenciales.
+            raise ApiError(error.code) from None
+        except (urllib.error.URLError, TimeoutError, ConnectionError):
+            raise ApiError(0) from None
 
     def session(self):
         return self._call('GET', '/api/v1/attendance/agent/session')
@@ -263,11 +271,15 @@ class CoreApi:
     def deliver(self, events):
         return self._call('POST', '/api/v1/attendance/events', {'events': events})
 
-    def sync_roster(self, people, office_group):
+    def status(self, status):
+        return self._call('POST', '/api/v1/attendance/agent/status', {'status': status})
+
+    def sync_roster(self, people, office_group, sync_request=None):
         return self._call('POST', '/api/v1/attendance/people/sync', {
             'people': people,
             'infer_group': True,
             'office_group': office_group,
+            'sync_request': sync_request,
         })
 
 
@@ -286,9 +298,11 @@ def load_state():
 
 def save_state(state):
     try:
-        STATE_FILE.write_text(
+        temporary = STATE_FILE.with_suffix('.tmp')
+        temporary.write_text(
             json.dumps(state, indent=2, ensure_ascii=False), encoding='utf-8',
         )
+        temporary.replace(STATE_FILE)
     except OSError as error:  # pragma: no cover - disco del PC de planta
         print(f'[aviso] no se pudo guardar el cursor: {error}', file=sys.stderr)
 
@@ -456,7 +470,7 @@ def retime_to_plant(events, skew_seconds=0, relabel=True):
     return retimed
 
 
-def sync_roster(terminal, api, office_group):
+def sync_roster(terminal, api, office_group, sync_request=None):
     """Lleva el padrón del terminal a TSM Core, clasificado por descarte.
 
     El área no viaja en el evento ni la sabe el equipo: la deduce el servidor
@@ -486,12 +500,8 @@ def sync_roster(terminal, api, office_group):
             continue
         people.append({'hikvision_person_id': employee, 'name': name})
 
-    if not people:
-        print('El terminal no tiene usuarios registrados.')
-        return 0
-
-    result = api.sync_roster(people, office_group)['data']
-    print(f'Padrón: {result["created"]} nueva(s), {result["updated"]} actualizada(s).')
+    result = api.sync_roster(people, office_group, sync_request)['data']
+    print(f'Personal: {result["created"]} nueva(s), {result["updated"]} actualizada(s).')
     print(f'  clasificadas por producción: {result["inferred_from_production"]}')
     print(f'  a {office_group} por descarte: {result["inferred_as_office"]}')
     return result['total']
@@ -558,6 +568,7 @@ def run_once(terminal, api, since=None, verbose=True, relabel=False, skew=0):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument('--once', action='store_true', help='una pasada y salir')
+    parser.add_argument('--env-file', help='archivo privado de configuración; se recarga al reintentar')
     parser.add_argument('--check', action='store_true',
                         help='validar el token y la conexión, sin leer eventos')
     parser.add_argument('--since', help='recuperar desde una fecha (AAAA-MM-DD)')
@@ -575,62 +586,92 @@ def main(argv=None):
                         help='segundos entre pasadas (por defecto 30)')
     args = parser.parse_args(argv)
 
-    api = CoreApi(
-        env('TSM_API_BASE', 'http://localhost:5000'),
-        env('TSM_ATTENDANCE_TOKEN', required=True),
-    )
-    session = api.session()['data']
-    print(
-        f'Conectado a TSM Core como «{session["device"]["name"]}» '
-        f'({session["device"]["model"]}).'
-    )
-    terminal = Terminal(
-        env('HIK_HOST', required=True),
-        env('HIK_USER', 'admin'),
-        env('HIK_PASSWORD', required=True),
-        scheme=env('HIK_SCHEME', 'http'),
-    )
-
-    clock_status, clock_detail = inspect_clock(terminal)
-    announce_clock(clock_status, clock_detail)
-    if clock_status == 'wrong' and not args.force:
-        raise SystemExit(
-            'Detenido: el reloj del terminal está mal puesto. Corrígelo, o '
-            'repite con --force si sabes lo que haces.'
-        )
-    relabel = clock_status == 'relabel'
-    skew = 0 if args.raw_time else clock_detail.get('skew_seconds', 0)
-
-    # `--check` cierra aquí: ya confirmó las dos conexiones y el estado del
-    # reloj, que es todo lo que hay que saber antes de dejarlo corriendo.
-    if args.check:
-        return 0
-
-    if args.sync_roster:
-        sync_roster(terminal, api, args.office_group)
-        return 0
-
     since = None
     if args.since:
         since = datetime.fromisoformat(args.since).replace(tzinfo=plant_offset())
 
-    if args.once:
-        run_once(terminal, api, since, relabel=relabel, skew=skew)
-        return 0
-
-    print(f'Entregando cada {args.interval} s. Ctrl+C para detener.')
+    single = args.once or args.check or args.sync_roster
+    failures = 0
+    announced = False
+    print(f'Entregando cada {max(5, args.interval)} s. Ctrl+C para detener.')
     while True:
+        api = None
         try:
-            run_once(terminal, api, since, relabel=relabel, skew=skew)
+            if args.env_file:
+                load_config(args.env_file)
+            api = CoreApi(env('TSM_API_BASE', 'http://localhost:5000'), env('TSM_ATTENDANCE_TOKEN', required=True))
+            session = api.session()['data']
+            terminal = Terminal(env('HIK_HOST', required=True), env('HIK_USER', 'admin'),
+                                env('HIK_PASSWORD', required=True), scheme=env('HIK_SCHEME', 'http'))
+            clock_status, detail = inspect_clock(terminal)
+            if not announced or failures:
+                announce_clock(clock_status, detail)
+                announced = True
+            if clock_status == 'wrong' and not args.force:
+                api.status('CLOCK_ERROR')
+                raise RuntimeError('El reloj del terminal requiere corrección. Se volverá a comprobar.')
+            # Leer usuarios prueba también la autenticación: clock() puede devolver
+            # None por firmware sin endpoint de reloj, o por una caída de red.
+            if args.check:
+                terminal.search_users(0)
+                announce_clock(clock_status, detail)
+                api.status('CONNECTED')
+                print('Conexión con TSM Core y Hikvision comprobada.')
+                return 0
+            device = session['device']
+            sync_failed = False
+            pending = device.get('sync_requested_at')
+            if pending and device.get('sync_completed_at') and device['sync_completed_at'] >= pending:
+                pending = None
+            if args.sync_roster or pending:
+                try:
+                    sync_roster(terminal, api, args.office_group, pending)
+                except ApiError:
+                    sync_failed = True
+                    api.status('SYNC_ERROR')
+                    if args.sync_roster:
+                        raise
+                    # Una validación de personal no debe detener las marcaciones.
+                    print('[aviso] Sincronización pendiente; se reintentará.', file=sys.stderr)
+            if not args.sync_roster:
+                run_once(terminal, api, since, relabel=clock_status == 'relabel',
+                         skew=0 if args.raw_time else detail.get('skew_seconds', 0))
+            api.status('SYNC_ERROR' if sync_failed else 'CONNECTED')
             since = None  # el --since sólo aplica a la primera pasada
+            failures = 0
+            if single:
+                return 0
         except KeyboardInterrupt:
             print('\nDetenido.')
             return 0
-        except SystemExit:
-            raise
         except Exception as error:  # pragma: no cover - red de planta
-            print(f'[error] {type(error).__name__}: {error}', file=sys.stderr)
-        time.sleep(max(5, args.interval))
+            failures += 1
+            if isinstance(error, urllib.error.HTTPError):
+                code = 'AUTH_FAILED' if error.code in (401, 403) else 'UNREACHABLE'
+                message = 'Hikvision rechazó las credenciales.' if code == 'AUTH_FAILED' else 'Hikvision no responde correctamente.'
+            elif isinstance(error, (urllib.error.URLError, OSError)):
+                code, message = 'UNREACHABLE', 'No se pudo conectar. Revisa la red y la alimentación del terminal.'
+            else:
+                code, message = None, str(error) if isinstance(error, (ApiError, RuntimeError)) else 'No se pudo completar la lectura.'
+            if api and code:
+                try:
+                    api.status(code)
+                except Exception:
+                    pass
+            print(f'[error] {message}', file=sys.stderr)
+            if single:
+                return 1
+        delay = max(5, args.interval) if not failures else min(300, max(5, args.interval) * 2 ** min(failures - 1, 4))
+        time.sleep(delay)
+
+
+def load_config(path):
+    """Formato KEY=value, sin ejecutar comandos ni imprimir secretos."""
+    allowed = {'TSM_API_BASE', 'TSM_ATTENDANCE_TOKEN', 'HIK_HOST', 'HIK_USER', 'HIK_PASSWORD', 'HIK_SCHEME', 'PLANT_UTC_OFFSET_HOURS'}
+    for line in Path(path).read_text(encoding='utf-8-sig').splitlines():
+        key, separator, value = line.partition('=')
+        if separator and key.strip() in allowed:
+            os.environ[key.strip()] = value.strip().strip('\"\'')
 
 
 if __name__ == '__main__':

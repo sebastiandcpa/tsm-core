@@ -64,6 +64,10 @@ class AttendanceDevice(db.Model):
     last_seen_at = db.Column(db.DateTime, nullable=True)
     #: Marcación más reciente aceptada de este terminal.
     last_event_at = db.Column(db.DateTime, nullable=True)
+    sync_requested_at = db.Column(db.DateTime, nullable=True)
+    sync_completed_at = db.Column(db.DateTime, nullable=True)
+    agent_status = db.Column(db.String(30), nullable=True)
+    agent_reported_at = db.Column(db.DateTime, nullable=True)
     created_at = db.Column(db.DateTime, nullable=False, default=utc_now)
 
     events = db.relationship('AttendanceEvent', back_populates='device')

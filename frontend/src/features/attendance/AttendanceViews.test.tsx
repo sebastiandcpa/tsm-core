@@ -1,0 +1,57 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, expect, it, vi } from 'vitest'
+import { AttendanceDevices, AttendancePeople, AttendanceReport } from './AttendanceViews'
+import { SessionProvider } from '../../shared/session'
+
+const response = (data: unknown) => ({ ok: true, status: 200, headers: new Headers({ 'content-type': 'application/json' }), json: async () => ({ data }) }) as Response
+const person = { id: 1, name: 'Persona de prueba', hikvision_person_id: '1001', document: '', group: 'PRODUCTION', position: 'Operario', active: true, last_event_at: null }
+afterEach(() => { cleanup(); vi.unstubAllGlobals() })
+
+it('permite consultar personal sin ofrecer edición al lector', async () => {
+  vi.stubGlobal('fetch', vi.fn(async (_path: RequestInfo | URL, _options?: RequestInit) => response([person])))
+  render(<AttendancePeople />)
+  await screen.findByText('Persona de prueba')
+  expect(screen.queryByRole('button', { name: /Editar/ })).toBeNull()
+  await userEvent.selectOptions(screen.getByLabelText('Estado'), 'inactive')
+  expect(screen.queryByText('Persona de prueba')).toBeNull()
+})
+
+it('guarda los datos administrativos con el permiso de administración', async () => {
+  const fetcher = vi.fn(async (_path: RequestInfo | URL, _options?: RequestInit) => response([person]))
+  vi.stubGlobal('fetch', fetcher)
+  render(<SessionProvider user={{ id: 1, display_name: 'Admin', roles: [], permissions: ['attendance.manage'] }}><AttendancePeople /></SessionProvider>)
+  await userEvent.click(await screen.findByRole('button', { name: /Editar a Persona/ }))
+  await userEvent.clear(screen.getByLabelText('Puesto'))
+  await userEvent.type(screen.getByLabelText('Puesto'), 'Soldador')
+  await userEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+  await screen.findByText('Datos del personal guardados.')
+  expect(fetcher.mock.calls.some(call => {
+    const [path, options] = call as unknown as [string, RequestInit]
+    return path.endsWith('/people/1') && options.method === 'PATCH' && String(options.body).includes('Soldador')
+  })).toBe(true)
+})
+
+it('consulta el histórico por rango y reinicia la página al cambiar filtros', async () => {
+  const fetcher = vi.fn(async (_path: RequestInfo | URL, _options?: RequestInit) => response({ rows: [], total: 80, page: 1, page_size: 50 }))
+  vi.stubGlobal('fetch', fetcher)
+  render(<AttendanceReport />)
+  await screen.findByText('Sin jornadas para mostrar')
+  await userEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
+  await waitFor(() => expect(String(fetcher.mock.lastCall?.[0])).toContain('page=2'))
+  await userEvent.selectOptions(screen.getByLabelText('Grupo'), 'PRODUCTION')
+  await waitFor(() => {
+    expect(String(fetcher.mock.lastCall?.[0])).toContain('page=1')
+    expect(String(fetcher.mock.lastCall?.[0])).toContain('group=PRODUCTION')
+  })
+})
+
+it('muestra cada terminal y evita duplicar una sincronización pendiente', async () => {
+  const device = { id: 1, name: 'Ingreso principal', model: 'DS-K1T342', location: 'Planta', active: true, paired: true, status: 'OFFLINE', agent_status: 'UNREACHABLE', last_seen_at: null, last_event_at: null, sync_requested_at: '2026-09-22T12:00:00Z', sync_completed_at: null }
+  vi.stubGlobal('fetch', vi.fn(async (_path: RequestInfo | URL, _options?: RequestInit) => response([device, { ...device, id: 2, name: 'Ingreso oficina', status: 'ONLINE', sync_requested_at: null }])))
+  render(<SessionProvider user={{ id: 1, display_name: 'Admin', roles: [], permissions: ['attendance.manage'] }}><AttendanceDevices /></SessionProvider>)
+  await screen.findByText('Ingreso principal')
+  expect(screen.getByText('Ingreso oficina')).toBeTruthy()
+  expect((screen.getAllByRole('button', { name: 'Sincronizar personal' })[0] as HTMLButtonElement).disabled).toBe(true)
+})

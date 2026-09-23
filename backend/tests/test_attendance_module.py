@@ -557,6 +557,93 @@ def test_agent_session_confirms_the_pairing(client, terminal):
     data = response.get_json()['data']
     assert data['device']['name'] == 'Puerta principal'
     assert data['device']['model'] == 'DS-K1T342'
+    assert data['device']['last_seen_at'] is None
+
+
+def test_sync_preserves_administrative_fields(client, app, terminal):
+    with app.app_context():
+        person = db.session.get(AttendancePerson, terminal['person_id'])
+        person.active = False
+        db.session.commit()
+    response = client.post('/api/v1/attendance/people/sync', headers=_auth(terminal), json={
+        'people': [{'hikvision_person_id': '1001', 'name': 'Nombre del equipo'}],
+        'infer_group': True,
+    })
+    assert response.status_code == 200
+    with app.app_context():
+        person = db.session.get(AttendancePerson, terminal['person_id'])
+        assert person.document == '00000001'
+        assert person.position == 'Operario'
+        assert person.attendance_group == 'PRODUCTION'
+        assert person.active is False
+
+
+def test_sync_request_acknowledges_only_matching_command(attendance_admin, client, terminal):
+    path = f'/api/v1/attendance/devices/{terminal["device_id"]}/sync'
+    response = attendance_admin.post(path, json={})
+    assert response.status_code == 202
+    command = response.get_json()['data']['sync_requested_at']
+    assert attendance_admin.post(path, json={}).get_json()['data']['sync_requested_at'] == command
+    body = {'people': [], 'sync_request': 'old-command'}
+    client.post('/api/v1/attendance/people/sync', headers=_auth(terminal), json=body)
+    assert client.get('/api/v1/attendance/agent/session', headers=_auth(terminal)).get_json()['data']['device']['sync_completed_at'] is None
+    body['sync_request'] = command
+    assert client.post('/api/v1/attendance/people/sync', headers=_auth(terminal), json=body).status_code == 200
+    assert client.get('/api/v1/attendance/agent/session', headers=_auth(terminal)).get_json()['data']['device']['sync_completed_at'] is not None
+
+
+def test_agent_status_requires_token_and_does_not_fake_contact(client, terminal):
+    assert client.post('/api/v1/attendance/agent/status', json={'status': 'UNREACHABLE'}).status_code == 401
+    response = client.post('/api/v1/attendance/agent/status', headers=_auth(terminal), json={'status': 'UNREACHABLE'})
+    assert response.status_code == 200
+    device = response.get_json()['data']
+    assert device['agent_status'] == 'UNREACHABLE'
+    assert device['status'] == 'OFFLINE'
+    assert device['last_seen_at'] is None
+
+
+def test_attendance_reader_cannot_request_sync(client, login, terminal):
+    login('viewer')
+    assert client.post(f'/api/v1/attendance/devices/{terminal["device_id"]}/sync', json={}).status_code == 403
+
+
+def test_range_history_retains_inactive_marks_and_excludes_missing_from_incidents(attendance_admin, client, app, terminal):
+    day = plant_day() - timedelta(days=1)
+    client.post('/api/v1/attendance/events', headers=_auth(terminal), json={'events': [
+        {'hikvision_person_id': '1001', 'occurred_at': _plant_iso(day, 7, 0), 'hikvision_event_id': 9101, 'event_type': 'IN'},
+        {'hikvision_person_id': '1001', 'occurred_at': _plant_iso(day, 17, 0), 'hikvision_event_id': 9102, 'event_type': 'OUT'},
+    ]})
+    with app.app_context():
+        person = db.session.get(AttendancePerson, terminal['person_id'])
+        person.active = False
+        db.session.add(AttendancePerson(hikvision_person_id='never-marked', name='Sin registro', attendance_group='PRODUCTION', created_at=datetime(2020, 1, 1)))
+        db.session.commit()
+    path = f'/api/v1/attendance/history?from={day}&to={day}'
+    data = attendance_admin.get(path).get_json()['data']
+    assert data['total'] == 2
+    recorded = next(row for row in data['rows'] if row['person_id'] == terminal['person_id'])
+    assert recorded['status'] == 'COMPLETE'
+    assert recorded['jornal_minutes'] + recorded['overtime_minutes'] == 540
+    assert attendance_admin.get(path + '&incidents=true').get_json()['data']['rows'] == []
+    assert attendance_admin.get(path + '&page_size=1&page=2').get_json()['data']['page'] == 2
+
+
+def test_range_history_rejects_unbounded_ranges(attendance_admin, terminal):
+    end = plant_day()
+    start = end - timedelta(days=31)
+    assert attendance_admin.get(f'/api/v1/attendance/history?from={start}&to={end}').status_code == 400
+
+
+def test_past_open_jornada_does_not_accrue_until_now():
+    from types import SimpleNamespace
+    from services.attendance_reporting import summarize
+    person = SimpleNamespace(id=1, name='Prueba', attendance_group='PRODUCTION')
+    day = datetime(2026, 9, 21).date()
+    event = SimpleNamespace(event_type='IN', occurred_at=datetime(2026, 9, 21, 12))
+    row = summarize(person, day, [event], datetime(2026, 9, 22, 20))
+    assert row['status'] == 'INCOMPLETE'
+    assert row['issues'] == ['MISSING_OUT']
+    assert row['jornal_minutes'] == row['overtime_minutes'] == 0
 
 
 def test_history_reports_days_without_marking(client, attendance_admin, app, terminal):

@@ -11,6 +11,7 @@ import { formatHours, workdayHours, type WorkdayHours } from './workday'
 import { GROUP_LABELS, GROUP_ORDER, type AttendanceGroup, type PresenceStatus } from './types'
 import { useAttendanceToday } from './useAttendanceToday'
 import './attendance.css'
+import { ATTENDANCE_VIEWS, AttendanceDevices, AttendancePeople, AttendanceReport, type AttendanceView } from './AttendanceViews'
 
 const STATUS_ORDER: PresenceStatus[] = ['IN_PLANT', 'LEFT', 'NO_RECORD']
 
@@ -55,6 +56,7 @@ function syncedLabel(from: Date | null, now: Date): string {
  * un módulo sin conectar, con el paso siguiente a la vista.
  */
 export function AttendancePage() {
+  const [view, setView] = useState<AttendanceView>('today')
   const { snapshot, now, lastSyncAt, loading, error, staleError, refreshing, refresh } =
     useAttendanceToday()
   const { people, events, devices } = snapshot
@@ -200,7 +202,7 @@ export function AttendancePage() {
         <div>
           <h1 className="page-title">Control de asistencia</h1>
           <p className="page-subtitle">
-            Quién está en planta hoy, desde cuándo y con qué marcación
+            {view === 'today' ? 'Quién está en planta hoy, desde cuándo y con qué marcación' : 'Jornadas, personal y conexión de los equipos de asistencia'}
           </p>
         </div>
         <div className="page-header__actions attendance-header__actions">
@@ -208,16 +210,25 @@ export function AttendancePage() {
             <span className="attendance-when__date">{longDate}</span>
             <time className="attendance-when__clock" dateTime={now.toISOString()}>{clock}</time>
           </p>
-          <button
+          {view === 'today' && <button
             type="button"
             className="button button--secondary"
             onClick={refresh}
             disabled={refreshing}
           >
             <Icon name="refresh" /> {refreshing ? 'Actualizando' : 'Actualizar'}
-          </button>
+          </button>}
         </div>
       </header>
+
+      <nav className="attendance-nav" aria-label="Vistas de asistencia">
+        {ATTENDANCE_VIEWS.map(([id, label]) => <button key={id} type="button" aria-current={view === id ? 'page' : undefined} onClick={() => setView(id)}>{label}</button>)}
+      </nav>
+      {view === 'history' && <AttendanceReport key="history" />}
+      {view === 'incidents' && <AttendanceReport key="incidents" incidents />}
+      {view === 'people' && <AttendancePeople />}
+      {view === 'devices' && <AttendanceDevices />}
+      {view === 'today' && <>
 
       <section className="summary-strip attendance-summary" aria-label="Resumen de la jornada">
         {STATUS_KPIS.map((kpi) => {
@@ -384,6 +395,7 @@ export function AttendancePage() {
           returnFocus={openPerson?.trigger}
         />
       )}
+      </>}
     </section>
   )
 }

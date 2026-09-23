@@ -1,0 +1,122 @@
+"""Lectura por jornadas, sin modificar marcaciones ni declarar ausencias."""
+from datetime import date, datetime, time, timedelta, timezone
+from collections import defaultdict
+
+from models.asistencia import ATTENDANCE_GROUPS, AttendancePerson, utc_now
+from services.attendance_service import AttendanceError, day_bounds, events_between
+from utils.plant_time import PLANT_UTC_OFFSET, plant_day
+
+
+def iso(value):
+    return value.replace(tzinfo=timezone.utc).isoformat() if value else None
+
+
+def summarize(person, day, events, now):
+    office = person.attendance_group.startswith('OFFICE')
+    scheduled = day.weekday() < (5 if office else 6)
+    midnight = datetime.combine(day, time.min) - PLANT_UTC_OFFSET
+    start = midnight + timedelta(minutes=510 if office else 420)
+    close = midnight + timedelta(minutes=1110 if office else 960)
+    lunch_start, lunch_end = midnight + timedelta(hours=12), midnight + timedelta(hours=13)
+    opened = None
+    segments, issues = [], []
+    first_in = last_out = None
+    for event in events:
+        at = event.occurred_at
+        if event.event_type == 'IN':
+            first_in = first_in or at
+            if opened is not None:
+                issues.append('REPEATED_IN')
+            else:
+                opened = at
+        else:
+            last_out = at
+            if opened is None:
+                issues.append('MISSING_IN')
+            else:
+                segments.append((opened, at))
+                opened = None
+    provisional = opened is not None or bool(issues)
+    if opened is not None:
+        if day == plant_day(now):
+            segments.append((opened, max(opened, now)))
+        if day < plant_day(now) or now > close:
+            issues.append('MISSING_OUT')
+    late = max(0, int((first_in - start).total_seconds() // 60)) if first_in and scheduled else 0
+    if late <= 5:
+        late = 0
+    if late:
+        issues.append('LATE')
+
+    def minutes(a, b):
+        if b <= a:
+            return 0
+        lunch = max(0, (min(b, lunch_end) - max(a, lunch_start)).total_seconds())
+        return max(0, ((b - a).total_seconds() - lunch) / 60)
+
+    worked = int(sum(minutes(a, b) for a, b in segments) + .5)
+    regular = int(sum(minutes(a, min(b, close)) for a, b in segments) + .5)
+    jornal = min(regular, 540 if office else 480) if scheduled else 0
+    if not events:
+        status = 'NO_RECORD' if scheduled else 'UNSCHEDULED'
+    elif any(issue != 'LATE' for issue in issues):
+        status = 'INCOMPLETE'
+    else:
+        status = 'OPEN' if opened else 'COMPLETE'
+    return {
+        'date': day.isoformat(), 'person_id': person.id, 'name': person.name,
+        'group': person.attendance_group, 'first_in': iso(first_in),
+        'last_out': iso(last_out), 'event_count': len(events), 'status': status,
+        'jornal_minutes': jornal, 'overtime_minutes': worked - jornal,
+        'late_minutes': late, 'issues': sorted(set(issues)), 'provisional': provisional,
+    }
+
+
+def history_report(args, now=None):
+    now = now or utc_now()
+    today = plant_day(now)
+    try:
+        start = date.fromisoformat(args.get('from') or today.isoformat())
+        end = date.fromisoformat(args.get('to') or today.isoformat())
+        page = int(args.get('page', 1))
+        size = int(args.get('page_size', 50))
+    except (ValueError, TypeError):
+        raise AttendanceError('RANGE_INVALID', 'Revisa las fechas y la página solicitada.') from None
+    if end < start or (end - start).days > 30 or end > today or page < 1 or not 1 <= size <= 100:
+        raise AttendanceError('RANGE_INVALID', 'Elige hasta 31 días, sin fechas futuras, y una página válida.')
+    group = args.get('group', '')
+    if group and group not in ATTENDANCE_GROUPS:
+        raise AttendanceError('GROUP_INVALID', 'El grupo no es válido.')
+    query = AttendancePerson.query
+    if group:
+        query = query.filter_by(attendance_group=group)
+    people = query.order_by(AttendancePerson.name, AttendancePerson.id).all()
+    search = str(args.get('search', '')).strip().casefold()
+    if search:
+        people = [p for p in people if search in f'{p.name} {p.document} {p.hikvision_person_id}'.casefold()]
+    lower, _ = day_bounds(start)
+    _, upper = day_bounds(end)
+    grouped = defaultdict(list)
+    for event in events_between(lower, min(upper, now + timedelta(microseconds=1)), [p.id for p in people]):
+        grouped[(event.person_id, plant_day(event.occurred_at))].append(event)
+    rows = []
+    day = end
+    while day >= start:
+        for person in people:
+            events = grouped[(person.id, day)]
+            # Imported historical marks remain visible. Do not invent missing days
+            # before registration or for inactive staff.
+            if not events and (not person.active or day < plant_day(person.created_at)):
+                continue
+            row = summarize(person, day, events, now)
+            if args.get('incidents') == 'true' and not row['issues']:
+                continue
+            if args.get('status') and row['status'] != args['status']:
+                continue
+            if args.get('issue') and args['issue'] not in row['issues']:
+                continue
+            rows.append(row)
+        day -= timedelta(days=1)
+    return {'rows': rows[(page - 1) * size:page * size], 'total': len(rows),
+            'page': page, 'page_size': size, 'from': start.isoformat(), 'to': end.isoformat(),
+            'server_time': iso(now)}
