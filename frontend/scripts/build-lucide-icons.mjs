@@ -44,6 +44,7 @@ const ICONS = {
   chevron: 'chevron-right',
   chevronDown: 'chevron-down',
   chevronLeft: 'chevron-left',
+  chevronUp: 'chevron-up',
   sort: 'arrow-up-down',
 
   // Data / actions
@@ -53,6 +54,8 @@ const ICONS = {
   documentAdd: 'file-plus-2',
   edit: 'pencil',
   refresh: 'refresh-cw',
+  soundOn: 'volume-2',
+  soundOff: 'volume-x',
   external: 'external-link',
   view: 'eye',
   viewOff: 'eye-off',
@@ -73,6 +76,7 @@ const ICONS = {
   // Status
   warning: 'triangle-alert',
   alert: 'circle-alert',
+  message: 'message-circle',
   info: 'info',
   check: 'check',
   success: 'circle-check',

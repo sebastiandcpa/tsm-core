@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Icon } from '../../shared/ui/Icon'
 import { useCan } from '../../shared/session'
 import { FilterMenu, type FilterMenuOption } from '../../shared/ui/FilterMenu'
@@ -16,6 +16,7 @@ import {
 } from './types'
 import { useAttendanceToday } from './useAttendanceToday'
 import { useMovementNoticeQueue } from './useMovementNoticeQueue'
+import { enableMovementSound, playMovementSound } from './movementSound'
 import './attendance.css'
 import { ATTENDANCE_VIEWS, AttendanceDevices, AttendancePeople, AttendanceReport, type AttendanceView } from './AttendanceViews'
 import { AttendanceExports } from './AttendanceExports'
@@ -59,6 +60,12 @@ const FOCUS_KPIS: {
 
 /** Cuántas marcaciones muestra la columna lateral antes de cortar. */
 const FEED_LIMIT = 60
+const SOUND_PREFERENCE_KEY = 'tsm.attendance.sound'
+
+function soundPreference(): boolean {
+  try { return localStorage.getItem(SOUND_PREFERENCE_KEY) === 'on' }
+  catch { return false }
+}
 
 function syncedLabel(from: Date | null, now: Date): string {
   if (!from) return 'Sin sincronizar'
@@ -90,11 +97,44 @@ export function AttendancePage() {
   const [focus, setFocus] = useState<AttendanceFocus>('all')
   const [search, setSearch] = useState('')
   const [openPerson, setOpenPerson] = useState<{ id: number; trigger: HTMLElement | null } | null>(null)
+  const [soundEnabled, setSoundEnabled] = useState(soundPreference)
+  const [soundUnavailable, setSoundUnavailable] = useState(false)
 
   const peopleById = useMemo(() => new Map(people.map((person) => [person.id, person])), [people])
   const devicesById = useMemo(() => new Map(devices.map((device) => [device.id, device])), [devices])
   const todayKey = snapshot.date || dayKey(now)
   const movementNotices = useMovementNoticeQueue(snapshot.date, !loading && !error, view === 'today', events, peopleById)
+  const lastNoticeId = useRef<string | null>(null)
+
+  useEffect(() => {
+    if (!soundEnabled) return
+    const unlock = () => { void enableMovementSound() }
+    window.addEventListener('pointerdown', unlock, { once: true })
+    window.addEventListener('keydown', unlock, { once: true })
+    return () => {
+      window.removeEventListener('pointerdown', unlock)
+      window.removeEventListener('keydown', unlock)
+    }
+  }, [soundEnabled])
+
+  useEffect(() => {
+    const notice = movementNotices.current
+    if (!notice || notice.id === lastNoticeId.current) return
+    lastNoticeId.current = notice.id
+    if (soundEnabled) playMovementSound(notice.type)
+  }, [movementNotices.current, soundEnabled])
+
+  const toggleSound = async () => {
+    if (!soundEnabled && !(await enableMovementSound())) {
+      setSoundUnavailable(true)
+      return
+    }
+    const next = !soundEnabled
+    setSoundEnabled(next)
+    setSoundUnavailable(false)
+    try { localStorage.setItem(SOUND_PREFERENCE_KEY, next ? 'on' : 'off') }
+    catch { /* El sonido sigue activo durante esta sesión. */ }
+  }
 
   // El estado del día depende de las marcaciones, no del reloj: se recalcula
   // cuando llega un evento o cambia la jornada, no una vez por segundo.
@@ -284,6 +324,13 @@ export function AttendancePage() {
               </span>
             </button>
           )}
+          {view === 'today' && <button
+            type="button"
+            className="button button--secondary attendance-sound-toggle"
+            aria-pressed={soundEnabled}
+            title={soundUnavailable ? 'Este navegador no permite reproducir sonido' : 'Sonido breve para cada nuevo ingreso o salida'}
+            onClick={() => { void toggleSound() }}
+          ><Icon name={soundEnabled ? 'soundOn' : 'soundOff'} size={16} />{soundUnavailable ? 'Sonido no disponible' : soundEnabled ? 'Sonido activado' : 'Activar sonido'}</button>}
           {view === 'today' && <button
             type="button"
             className="button button--secondary"

@@ -218,6 +218,7 @@ button.attendance-distribution__row:focus-visible { outline: 2px solid var(--tsm
   .attendance-nav { gap: 16px; }
 }
 .attendance-header__actions { align-items: center; gap: var(--tsm-space-4); }
+.attendance-sound-toggle { gap: 6px; white-space: nowrap; }
 .attendance-when {
   display: flex;
   align-items: baseline;
@@ -715,7 +716,7 @@ button.attendance-distribution__row:focus-visible { outline: 2px solid var(--tsm
 }
 .attendance-drawer__head {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 12px;
   padding: 16px 18px;
   border-bottom: 1px solid var(--tsm-line-inner);
@@ -743,20 +744,22 @@ button.attendance-distribution__row:focus-visible { outline: 2px solid var(--tsm
   cursor: pointer;
 }
 .attendance-drawer__close:hover { border-color: var(--tsm-border); background: var(--tsm-bg-hover); }
-.attendance-drawer__body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); align-content: start; gap: 0 24px; min-height: 0; overflow-y: auto; padding: 18px 22px 24px; }
-.attendance-drawer__state, .attendance-drawer__shift, .attendance-drawer__pair, .attendance-drawer__excuse, .attendance-drawer__justify, .attendance-drawer__rule, .attendance-drawer__body > .attendance-justify { grid-column: 1 / -1; }
+.attendance-drawer__body { min-height: 0; overflow-y: auto; padding: 16px 22px 24px; }
+.attendance-drawer__sections { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); gap: 24px; align-items: start; }
 
 .attendance-drawer__state {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 9px 12px;
+  flex: none;
+  gap: 6px;
+  padding: 6px 9px;
   border: 1px solid var(--tsm-border);
   border-radius: var(--tsm-radius-control);
   background: var(--tsm-bg-surface-subtle);
-  font-size: 12.5px;
+  font-size: 11px;
+  white-space: nowrap;
 }
-.attendance-drawer__state strong { font-size: 13px; }
+.attendance-drawer__state strong { font-size: 11px; }
 .attendance-drawer__state span:last-child { color: var(--tsm-fg-subtle); font-variant-numeric: tabular-nums; }
 .attendance-drawer__state.is-in { border-color: var(--att-in-border); background: var(--att-in-bg); color: var(--att-in); }
 .attendance-drawer__state.is-out { border-color: var(--att-out-border); background: var(--att-out-bg); color: var(--att-out); }
@@ -765,10 +768,8 @@ button.attendance-distribution__row:focus-visible { outline: 2px solid var(--tsm
 .attendance-drawer__pair {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-template-rows: repeat(2, max-content);
   gap: 1px;
   margin: 12px 0 0;
-  min-height: max-content;
   overflow: hidden;
   border: 1px solid var(--tsm-line-panel);
   border-radius: var(--tsm-radius-control);
@@ -788,6 +789,7 @@ button.attendance-distribution__row:focus-visible { outline: 2px solid var(--tsm
   font-variant-numeric: tabular-nums;
   letter-spacing: -.02em;
 }
+.attendance-drawer__justify { display: inline-flex; margin-top: 14px; }
 
 /* La regla aplicada, en voz baja y pegada a las cifras que explica. */
 .attendance-drawer__rule {
@@ -1205,4 +1207,14 @@ button.attendance-distribution__row:focus-visible { outline: 2px solid var(--tsm
   .attendance-drawer__body { display: block; padding: 14px; }
   .attendance-history li { grid-template-columns: 46px 52px minmax(0, 1fr) 52px; gap: 5px; }
   .attendance-history__axis { font-size: 8px; }
+}
+@media (max-width: 540px) {
+  .attendance-drawer__head { display: grid; grid-template-columns: 40px minmax(0, 1fr) 30px; gap: 6px 10px; }
+  .attendance-drawer__head .attendance-avatar { grid-column: 1; grid-row: 1; align-self: start; }
+  .attendance-drawer__who { grid-column: 2; grid-row: 1; }
+  .attendance-drawer__close { grid-column: 3; grid-row: 1; }
+  .attendance-drawer__state { grid-column: 2 / 4; grid-row: 2; justify-self: end; }
+}
+@media (max-width: 500px) {
+  .attendance-drawer__sections { display: block; }
 }

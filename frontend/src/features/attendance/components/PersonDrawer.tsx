@@ -122,9 +122,14 @@ export function PersonDrawer({
             <h2 id="attendance-drawer-title">{person.name}</h2>
             <p>{GROUP_LABELS[person.group]}{person.position ? ` · ${person.position}` : ''}</p>
             <p className="attendance-drawer__meta">
-              Empleado {person.hikvisionPersonId}
+              Código {person.hikvisionPersonId}
               {person.document ? ` · DNI ${person.document}` : ''}
             </p>
+          </div>
+          <div className={`attendance-drawer__state ${STATUS_CLASS[row.status]}`}>
+            <span className="attendance-state__dot" aria-hidden="true" />
+            <strong>{STATUS_LABELS[row.status]}</strong>
+            {row.lastEventAt && <span>desde {formatTime(row.lastEventAt)}</span>}
           </div>
           <button
             type="button"
@@ -135,12 +140,6 @@ export function PersonDrawer({
         </header>
 
         <div className="attendance-drawer__body">
-          <div className={`attendance-drawer__state ${STATUS_CLASS[row.status]}`}>
-            <span className="attendance-state__dot" aria-hidden="true" />
-            <strong>{STATUS_LABELS[row.status]}</strong>
-            {row.lastEventAt && <span>desde {formatTime(row.lastEventAt)}</span>}
-          </div>
-
           {/* La misma barra de la tabla, con su eje: el detalle abre desde
               una fila y conviene que lo primero que se vea sea lo mismo que
               se estaba mirando. */}
@@ -203,6 +202,7 @@ export function PersonDrawer({
             {worked.lateMinutes > 0 && ` · ingresó ${formatHours(worked.lateMinutes)} tarde`}
           </p>
 
+          <div className="attendance-drawer__sections">
           <section className="attendance-drawer__section" aria-labelledby="attendance-drawer-today">
             <h3 id="attendance-drawer-today">Marcaciones de hoy</h3>
             {today.length === 0
@@ -266,6 +266,7 @@ export function PersonDrawer({
               </ul>
             )}
           </section>
+          </div>
         </div>
       </aside>
     </div>
