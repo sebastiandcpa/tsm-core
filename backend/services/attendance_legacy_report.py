@@ -45,10 +45,14 @@ def plant_window(day):
     return day_window(BUILTIN_DEFAULTS['PLANT'], day)
 
 
-def report_day(person, day, events, window, holiday, now):
+def report_day(person, day, events, window, holiday, now, count_open=False):
     """Una jornada con las reglas de reportetsm sobre el horario de la persona.
 
     ``events`` son las marcaciones ya leídas en su jornada (``Mark``).
+
+    Con ``count_open`` la jornada en curso suma hasta ``now`` —quien entró a
+    las 7:00 lleva 6 h a las 14:00—; la cifra queda provisional. Sin él, sólo
+    cuentan los tramos cerrados, como en el reporte descargable.
     """
     start, close = window.start, window.end
     lunch_start, lunch_end, goal = window.break_start, window.break_end, window.jornal_minutes
@@ -92,9 +96,12 @@ def report_day(person, day, events, window, holiday, now):
     else:
         late = 0
 
-    raw = round(sum((out_at - in_at).total_seconds() for in_at, out_at in sessions) / 60)
+    counted, until = sessions, last_out
+    if count_open and opened and current and now > opened:
+        counted, until = sessions + [(opened, now)], now
+    raw = round(sum((out_at - in_at).total_seconds() for in_at, out_at in counted) / 60)
     effective, lunch_overlap = 0, 0
-    for in_at, out_at in sessions:
+    for in_at, out_at in counted:
         # Sin jornada programada no hay hora de ingreso contra la que ajustar:
         # cuenta desde que llegó.
         adjusted = max(in_at, start) if scheduled else in_at
@@ -106,7 +113,7 @@ def report_day(person, day, events, window, holiday, now):
             effective += (out_at - adjusted).total_seconds() / 60
             if lunch_start is not None:
                 lunch_overlap += max(0, (min(out_at, lunch_end) - max(adjusted, lunch_start)).total_seconds() / 60)
-    if lunch_end is not None and last_out and last_out > lunch_end + timedelta(minutes=30):
+    if lunch_end is not None and until and until > lunch_end + timedelta(minutes=30):
         effective -= lunch_overlap
     effective = max(0, round(effective))
 
@@ -144,12 +151,13 @@ def report_day(person, day, events, window, holiday, now):
         'raw_minutes': raw, 'effective_minutes': effective,
         'jornal_minutes': jornal, 'overtime_minutes': overtime,
         'special_minutes': special_minutes, 'late_minutes': late,
+        'goal_minutes': goal if scheduled else 0,
         'issues': sorted(set(issues)), 'status': status,
         'provisional': bool(opened), 'marks': marks,
     }
 
 
-def build_report(args, now=None):
+def build_report(args, now=None, count_open=False):
     now = now or utc_now()
     start, end, group = report_range(args, now)
     query = AttendancePerson.query
@@ -183,7 +191,9 @@ def build_report(args, now=None):
             day_events = grouped[(person.id, day)]
             if not day_events and (not person.active or day < plant_day(person.created_at)):
                 continue
-            rows.append(report_day(person, day, day_events, book.window(person, day), day in holidays, now))
+            rows.append(report_day(
+                person, day, day_events, book.window(person, day), day in holidays, now, count_open,
+            ))
     if len(rows) > 10000:
         raise AttendanceError('REPORT_TOO_LARGE', 'Reduce el rango o filtra por grupo o persona.')
     return {'from': start.isoformat(), 'to': end.isoformat(), 'generated_at': iso(now),

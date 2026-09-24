@@ -1458,3 +1458,107 @@ button.attendance-distribution__row:focus-visible { outline: 2px solid var(--tsm
 @media (hover: none), (pointer: coarse) {
   .attendance-sound-toggle { display: none; }
 }
+
+/* Tareo: persona × día, como la hoja de pago. La tabla se desplaza sola en
+   horizontal; la columna del colaborador queda fija para no perder la fila. */
+.attendance-timesheet { margin: 0 16px 12px; overflow: auto; max-height: min(70vh, 900px); border: 1px solid var(--tsm-line-panel); border-radius: var(--tsm-radius-control); background: var(--tsm-bg-surface); }
+.attendance-timesheet__table { border-collapse: separate; border-spacing: 0; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.attendance-timesheet__table th,
+.attendance-timesheet__table td { padding: 0; border-right: 1px solid var(--tsm-line-inner); border-bottom: 1px solid var(--tsm-line-inner); text-align: center; white-space: nowrap; }
+.attendance-timesheet__table thead th { position: sticky; top: 0; z-index: 2; padding: 6px 4px; background: var(--tsm-bg-surface-subtle); color: var(--tsm-fg-subtle); font-weight: 600; }
+.attendance-timesheet__table thead tr + tr th { top: 44px; padding: 3px 4px; font-size: 11px; }
+.attendance-timesheet__table thead th span { display: block; color: var(--tsm-fg-default); }
+.attendance-timesheet__table thead th small { display: block; font-size: 10px; }
+.attendance-timesheet__who { position: sticky; left: 0; z-index: 1; min-width: 230px; max-width: 260px; padding: 6px 10px !important; background: var(--tsm-bg-surface); text-align: left !important; white-space: normal !important; }
+thead .attendance-timesheet__who { z-index: 3; }
+.attendance-timesheet__who span { display: block; color: var(--tsm-fg-default); font-weight: 600; line-height: 1.25; }
+.attendance-timesheet__who small { display: block; color: var(--tsm-fg-subtle); font-size: 11px; font-weight: 400; }
+.attendance-timesheet__table tr.has-review .attendance-timesheet__who { box-shadow: inset 3px 0 0 var(--tsm-warning-fg); }
+.attendance-timesheet__table tr.has-review .attendance-timesheet__who small { color: var(--tsm-warning-fg); }
+.attendance-timesheet__table td { min-width: 38px; height: 34px; }
+.attendance-timesheet__table td > button { width: 100%; height: 100%; min-height: 34px; padding: 0 4px; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.attendance-timesheet__table td > button:hover { background: var(--tsm-bg-hover); }
+.attendance-timesheet__table td > button:focus-visible { outline: 2px solid var(--tsm-border-focus); outline-offset: -2px; }
+.attendance-timesheet__table td.is-extra { color: var(--tsm-info-fg); }
+.attendance-timesheet__table .is-special { background: var(--tsm-bg-surface-sunken); }
+.attendance-timesheet__table td.is-off { color: var(--tsm-fg-faint); }
+.attendance-timesheet__table .is-total { min-width: 64px; padding: 0 8px; background: var(--tsm-bg-surface-subtle); color: var(--tsm-fg-default); font-weight: 700; }
+@media (max-width: 600px) {
+  .attendance-timesheet { margin-inline: 8px; }
+  .attendance-timesheet__who { min-width: 150px; }
+}
+.attendance-timesheet__table tr.attendance-timesheet__block th { position: sticky; left: 0; padding: 6px 10px; background: var(--tsm-bg-muted); color: var(--tsm-fg-default); font-size: 11px; font-weight: 700; letter-spacing: .06em; text-align: left; text-transform: uppercase; }
+
+/* Horas del día: lo que marcó, el motivo y las horas que se pagan. */
+.attendance-day-hours section { padding: 10px 0; border-bottom: 1px solid var(--tsm-line-inner); }
+.attendance-day-hours h3 { margin: 0 0 8px; font-family: var(--tsm-font-display); font-size: 14px; }
+.attendance-day-hours .attendance-register__filters { padding: 0; }
+.attendance-day-hours__facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0; }
+.attendance-day-hours__facts dt { color: var(--tsm-fg-subtle); font-size: var(--tsm-type-caption); }
+.attendance-day-hours__facts dd { margin: 2px 0 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+.attendance-day-hours__issues { margin: 8px 0 0; color: var(--tsm-warning-fg); font-weight: 600; }
+.attendance-day-hours__reason { margin: 0 0 8px; }
+.attendance-day-hours__reason small { color: var(--tsm-fg-subtle); }
+.attendance-day-hours__quick { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.attendance-day-hours__note { display: flex; flex-direction: column; gap: 5px; margin-top: 10px; color: var(--tsm-fg-subtle); font-size: var(--tsm-type-caption); font-weight: 600; }
+.attendance-day-hours__note textarea { width: 100%; resize: vertical; }
+@media (max-width: 600px) { .attendance-day-hours__facts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.attendance-timesheet__table .attendance-timesheet__name { display: block; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; color: var(--tsm-fg-default); font: inherit; font-weight: 600; line-height: 1.25; text-align: left; cursor: pointer; appearance: none; }
+.attendance-timesheet__table .attendance-timesheet__name:hover { color: var(--tsm-fg-brand); text-decoration: underline; }
+.attendance-timesheet__name:focus-visible { outline: 2px solid var(--tsm-border-focus); outline-offset: 2px; }
+.attendance-timesheet__inactive { color: var(--tsm-danger-fg); font-weight: 700; }
+
+/* Tareo · estados de la celda. Lo que hay que corregir se ve fuerte; lo
+   explicado, suave. Un día ajustado a mano vuelve a verse normal, con una marca
+   en la esquina que avisa que la cifra se cambió. */
+.attendance-timesheet__table td.is-review { background: var(--tsm-warning-bg); color: var(--tsm-warning-fg); font-weight: 700; }
+.attendance-timesheet__table td.is-no-record { background: var(--tsm-danger-bg); color: var(--tsm-danger-fg); font-weight: 600; }
+.attendance-timesheet__table td.is-late { background: var(--tsm-info-bg); }
+.attendance-timesheet__table td.is-open { background: var(--tsm-info-bg); color: var(--tsm-info-fg); font-style: italic; font-weight: 600; }
+.attendance-timesheet__table td.is-justified { background: var(--tsm-alt-bg); color: var(--tsm-alt-fg); font-weight: 600; }
+.attendance-timesheet__table td.is-adjusted { position: relative; color: var(--tsm-fg-default); font-weight: 700; }
+.attendance-timesheet__table td.is-adjusted::after { content: ''; position: absolute; top: 0; right: 0; border-style: solid; border-width: 0 9px 9px 0; border-color: transparent var(--tsm-success-fg) transparent transparent; pointer-events: none; }
+/* Intenso sólo lo que se filtró en la leyenda: es lo que se está corrigiendo. */
+.attendance-timesheet__table td.is-focused.is-review { background: color-mix(in srgb, var(--tsm-warning-fg) 26%, var(--tsm-bg-surface)); font-weight: 800; box-shadow: inset 0 0 0 1px var(--tsm-warning-border); }
+.attendance-timesheet__table td.is-focused.is-no-record { background: color-mix(in srgb, var(--tsm-danger-fg) 22%, var(--tsm-bg-surface)); font-weight: 800; box-shadow: inset 0 0 0 1px var(--tsm-danger-border); }
+.attendance-timesheet__table td.is-focused.is-late,
+.attendance-timesheet__table td.is-focused.is-open { background: color-mix(in srgb, var(--tsm-info-fg) 24%, var(--tsm-bg-surface)); color: var(--tsm-info-fg); font-weight: 800; box-shadow: inset 0 0 0 1px var(--tsm-info-border); }
+.attendance-timesheet__table td.is-focused.is-justified { background: color-mix(in srgb, var(--tsm-alt-fg) 26%, var(--tsm-bg-surface)); font-weight: 800; box-shadow: inset 0 0 0 1px var(--tsm-alt-border); }
+.attendance-timesheet__table td.is-focused.is-adjusted { background: color-mix(in srgb, var(--tsm-success-fg) 18%, var(--tsm-bg-surface)); box-shadow: inset 0 0 0 1px var(--tsm-success-border); }
+.attendance-timesheet__table td.is-dim { opacity: .28; }
+
+/* «Mostrar solo incidencias» alineada con los campos, no con sus rótulos. */
+.attendance-register__filters .attendance-timesheet__toggle { flex-direction: row; align-items: center; align-self: flex-end; gap: 8px; min-width: 0; min-height: 34px; color: var(--tsm-fg-default); font-size: 12.5px; }
+.attendance-register__filters .attendance-timesheet__toggle input[type='checkbox'] { width: 16px; height: 16px; min-height: 0; flex: none; margin: 0; padding: 0; accent-color: var(--tsm-fg-brand); }
+
+/* La leyenda es el filtro: se pulsan uno o varios estados. */
+.attendance-timesheet__legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 0 16px 10px; color: var(--tsm-fg-subtle); font-size: var(--tsm-type-caption); }
+.attendance-timesheet__legend-title { margin-right: 2px; color: var(--tsm-fg-default); font-weight: 700; }
+.attendance-timesheet__legend button { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 4px 10px; border: 1px solid var(--tsm-border); border-radius: 999px; background: var(--tsm-bg-surface); color: var(--tsm-fg-default); font: inherit; cursor: pointer; }
+.attendance-timesheet__legend button:hover { border-color: var(--tsm-border-strong); }
+.attendance-timesheet__legend button[aria-pressed='true'] { border-color: var(--tsm-fg-brand); background: var(--tsm-bg-selected); color: var(--tsm-fg-selected); font-weight: 700; }
+.attendance-timesheet__legend button strong { min-width: 18px; padding: 0 5px; border-radius: 999px; background: var(--tsm-bg-muted); font-variant-numeric: tabular-nums; text-align: center; }
+.attendance-timesheet__legend button:focus-visible { outline: 2px solid var(--tsm-border-focus); outline-offset: 2px; }
+.attendance-timesheet__legend-static { display: inline-flex; align-items: center; gap: 6px; padding: 0 6px; }
+.attendance-timesheet__legend-clear { border-style: dashed !important; }
+.attendance-timesheet__legend i { width: 12px; height: 12px; border: 1px solid var(--tsm-line-inner); border-radius: 3px; }
+.attendance-timesheet__legend i.is-review { background: color-mix(in srgb, var(--tsm-warning-fg) 40%, var(--tsm-bg-surface)); border-color: var(--tsm-warning-fg); }
+.attendance-timesheet__legend i.is-no-record { background: color-mix(in srgb, var(--tsm-danger-fg) 36%, var(--tsm-bg-surface)); border-color: var(--tsm-danger-fg); }
+.attendance-timesheet__legend i.is-late,
+.attendance-timesheet__legend i.is-open { background: color-mix(in srgb, var(--tsm-info-fg) 26%, var(--tsm-bg-surface)); border-color: var(--tsm-info-border); }
+.attendance-timesheet__legend i.is-justified { background: color-mix(in srgb, var(--tsm-alt-fg) 28%, var(--tsm-bg-surface)); border-color: var(--tsm-alt-border); }
+.attendance-timesheet__legend i.is-adjusted { position: relative; background: var(--tsm-bg-surface); }
+.attendance-timesheet__legend i.is-adjusted::after { content: ''; position: absolute; top: -1px; right: -1px; border-style: solid; border-width: 0 7px 7px 0; border-color: transparent var(--tsm-success-fg) transparent transparent; }
+.attendance-timesheet__legend i.is-special { background: var(--tsm-bg-surface-sunken); }
+
+/* Estado de una persona desde el tareo. */
+.attendance-person-status { display: grid; gap: 16px; }
+.attendance-person-status__who { display: flex; align-items: center; gap: 12px; }
+.attendance-person-status__who .attendance-avatar { width: 44px; height: 44px; flex: none; font-size: 14px; }
+.attendance-person-status__who strong { display: block; font-size: 15px; }
+.attendance-person-status__chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.attendance-person-status__chips span { padding: 2px 8px; border: 1px solid var(--tsm-line-inner); border-radius: 999px; background: var(--tsm-bg-surface-subtle); color: var(--tsm-fg-subtle); font-size: 11.5px; }
+.attendance-person-status__chips .is-active { border-color: var(--tsm-success-border); background: var(--tsm-success-bg); color: var(--tsm-success-fg); font-weight: 700; }
+.attendance-person-status__chips .is-inactive { border-color: var(--tsm-danger-border); background: var(--tsm-danger-bg); color: var(--tsm-danger-fg); font-weight: 700; }
+.attendance-person-status__facts { display: grid; gap: 6px; margin: 0; padding: 12px 14px 12px 30px; border: 1px solid var(--tsm-line-inner); border-radius: var(--tsm-radius-control); background: var(--tsm-bg-surface-subtle); color: var(--tsm-fg-muted); font-size: 13px; line-height: 1.45; }
+.attendance-person-status__actions { display: flex; justify-content: flex-end; gap: 8px; }

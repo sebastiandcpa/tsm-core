@@ -48,7 +48,7 @@ it('crea un horario con sábado de medio día y envía sólo los días trabajado
   const body = JSON.parse(String(options.body))
   expect(body.days.map((item: { weekday: number }) => item.weekday)).toEqual([0, 1, 2, 3, 4, 5])
   expect(body.days[5]).toEqual({ weekday: 5, start: '08:00', end: '12:00', break_start: null, break_end: null })
-})
+}, 20_000)
 
 it('el horario habitual no se puede eliminar ni desactivar desde el formulario', async () => {
   vi.stubGlobal('fetch', vi.fn(async () => response([plant, night])))

@@ -1,0 +1,108 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, expect, it, vi } from 'vitest'
+import { AttendanceTimesheet, fortnightRange, hoursOf, weekRange } from './AttendanceTimesheet'
+import { SessionProvider } from '../../shared/session'
+
+const response = (data: unknown) => ({ ok: true, status: 200, headers: new Headers({ 'content-type': 'application/json' }), json: async () => ({ data }) }) as Response
+afterEach(() => { cleanup(); vi.unstubAllGlobals() })
+
+const cell = (overrides: Record<string, unknown> = {}) => ({
+  jornal_minutes: 480, overtime_minutes: 180, special_minutes: 0, late_minutes: 0, goal_minutes: 480, adjustment: null,
+  first_in: '2026-09-21T12:00:00+00:00', last_out: '2026-09-22T00:00:00+00:00',
+  issues: [], scheduled: true, holiday: false, provisional: false, manual: false,
+  state: 'OK', justification: null, ...overrides,
+})
+const sheet = {
+  from: '2026-09-21', to: '2026-09-23',
+  days: [
+    { date: '2026-09-21', weekday: 0, sunday: false, holiday: false },
+    { date: '2026-09-22', weekday: 1, sunday: false, holiday: false },
+    { date: '2026-09-23', weekday: 2, sunday: false, holiday: false },
+  ],
+  people: [{
+    person_id: 1, code: '1001', name: 'Lamper Torres, Jose Ali', group: 'PRODUCTION', active: true, payroll_type: 'PLANILLA', review: 2,
+    totals: { jornal_minutes: 960, overtime_minutes: 180, special_minutes: 0 },
+    days: {
+      '2026-09-21': cell(),
+      '2026-09-22': cell({ overtime_minutes: 0, issues: ['MISSING_OUT'], state: 'REVIEW', last_out: null }),
+      '2026-09-23': cell({ jornal_minutes: 0, overtime_minutes: 0, state: 'NO_RECORD', first_in: null, last_out: null }),
+    },
+  }, {
+    person_id: 2, code: '1002', name: 'Cabrera Carlos, David', group: 'PRODUCTION', active: true, payroll_type: 'RHP', review: 0,
+    totals: { jornal_minutes: 480, overtime_minutes: 0, special_minutes: 0 },
+    days: { '2026-09-21': cell({ overtime_minutes: 0, justification: { reason: 'OBRA', note: '', jornal_minutes: 480, overtime_minutes: 0, registered_by: 'Sebastián' }, state: 'JUSTIFIED' }) },
+  }],
+  summary: { people: 2, to_review: 1, cells_to_review: 2, jornal_minutes: 1440, overtime_minutes: 180, special_minutes: 0 },
+}
+
+it('calcula la quincena y la semana sin pasar de hoy', () => {
+  expect(fortnightRange('2026-09-24')).toEqual(['2026-09-16', '2026-09-24'])
+  expect(fortnightRange('2026-09-10')).toEqual(['2026-09-01', '2026-09-10'])
+  expect(fortnightRange('2026-02-20')).toEqual(['2026-02-16', '2026-02-20'])
+  expect(weekRange('2026-09-24')).toEqual(['2026-09-21', '2026-09-24'])
+  expect([hoursOf(480), hoursOf(450), hoursOf(30), hoursOf(0)]).toEqual(['8', '7.5', '0.5', ''])
+})
+
+it('abre por defecto los obreros de Telecom y pinta lo que hay que revisar', async () => {
+  const fetcher = vi.fn(async (_path: RequestInfo | URL, _options?: RequestInit) => response(sheet))
+  vi.stubGlobal('fetch', fetcher)
+  render(<AttendanceTimesheet />)
+  await screen.findByText('Lamper Torres, Jose Ali')
+  expect(String(fetcher.mock.calls[0][0])).toContain('group=PRODUCTION')
+  expect((screen.getByLabelText('Periodo') as HTMLSelectElement).value).toBe('week')
+  expect(screen.getByLabelText('Desde')).toBeTruthy()
+  expect((screen.getByLabelText('Grupo') as HTMLSelectElement).selectedOptions[0].textContent).toBe('Producción (obreros Telecom)')
+  expect(screen.getByText('s/m').closest('td')?.className).toContain('is-no-record')
+  const obra = screen.getAllByTitle(/Cabrera .* Lun 21\/09 · En obra/)
+  expect(obra[0].className).toContain('is-justified')
+  expect(obra[0].textContent).toBe('8')
+  expect(screen.getByText('2 por revisar · Código 1001')).toBeTruthy()
+  expect(screen.getByText('Planilla')).toBeTruthy()
+  expect(screen.getByText('Recibo por honorarios')).toBeTruthy()
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Mostrar solo incidencias' }))
+  expect(screen.queryByText('Cabrera Carlos, David')).toBeNull()
+})
+
+it('la celda abre las horas del día: lo marcado, el motivo y las horas que se pagan', async () => {
+  const fetcher = vi.fn(async (_path: RequestInfo | URL, _options?: RequestInit) => response(sheet))
+  vi.stubGlobal('fetch', fetcher)
+  render(<SessionProvider user={{ id: 1, display_name: 'RR. HH.', roles: [], permissions: ['attendance.view', 'attendance.justify'] }}><AttendanceTimesheet /></SessionProvider>)
+  await userEvent.click(await screen.findByRole('button', { name: /Lamper Torres, Jose Ali · Mar 22\/09 .*Falta salida/ }))
+  const dialog = screen.getByRole('dialog', { name: /Lamper Torres, Jose Ali · Mar 22\/09/ })
+  expect(within(dialog).getByText('Lo que marcó el terminal')).toBeTruthy()
+  expect(within(dialog).getByText('Nadie registró un motivo para este día.')).toBeTruthy()
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Jornal completo (8 h)' }))
+  await userEvent.type(within(dialog).getByLabelText('Nota'), 'Salió 16:00 según supervisor')
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Guardar horas' }))
+  const [path, options] = fetcher.mock.calls.find(([, init]) => init?.method === 'PUT') as [string, RequestInit]
+  expect(path).toContain('/api/v1/attendance/people/1/timesheet/2026-09-22')
+  expect(JSON.parse(String(options.body))).toEqual({ jornal_minutes: 480, overtime_minutes: 0, note: 'Salió 16:00 según supervisor' })
+}, 20_000)
+
+it('quien administra desactiva a una persona desde su nombre', async () => {
+  const fetcher = vi.fn(async (_path: RequestInfo | URL, _options?: RequestInit) => response(sheet))
+  vi.stubGlobal('fetch', fetcher)
+  render(<SessionProvider user={{ id: 1, display_name: 'RR. HH.', roles: [], permissions: ['attendance.view', 'attendance.manage'] }}><AttendanceTimesheet /></SessionProvider>)
+  await userEvent.click(await screen.findByRole('button', { name: 'Estado de Cabrera Carlos, David' }))
+  await userEvent.click(within(screen.getByRole('dialog', { name: 'Cabrera Carlos, David' })).getByRole('button', { name: 'Desactivar persona' }))
+  const [path, options] = fetcher.mock.calls.find(([, init]) => init?.method === 'PATCH') as [string, RequestInit]
+  expect(path).toContain('/api/v1/attendance/people/2')
+  expect(JSON.parse(String(options.body))).toEqual({ active: false })
+}, 20_000)
+
+it('la leyenda filtra: deja solo a quienes tienen ese estado y apaga lo demás', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => response(sheet)))
+  render(<AttendanceTimesheet />)
+  await screen.findByText('Cabrera Carlos, David')
+  const noRecord = screen.getByRole('button', { name: /Sin marcaciones \(s\/m\)/ })
+  expect(noRecord.textContent).toContain('1')
+  await userEvent.click(noRecord)
+  expect(noRecord.getAttribute('aria-pressed')).toBe('true')
+  expect(screen.queryByText('Cabrera Carlos, David')).toBeNull()
+  expect(screen.getByText('s/m').closest('td')?.className).toContain('is-focused')
+  expect(screen.getAllByTitle(/Lamper .* Lun 21\/09/)[0].className).toContain('is-dim')
+  await userEvent.click(screen.getByRole('button', { name: 'Ver todo' }))
+  expect(screen.getByText('Cabrera Carlos, David')).toBeTruthy()
+})

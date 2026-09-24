@@ -1,7 +1,7 @@
-/** Ocho símbolos de asistencia con el mismo peso y una pequeña placa de color. */
+/** Nueve símbolos de asistencia con el mismo peso y una pequeña placa de color. */
 
 export type AttendanceGlyphName =
-  | 'jornada' | 'historico' | 'calendario' | 'reportes'
+  | 'jornada' | 'tareo' | 'historico' | 'calendario' | 'reportes'
   | 'personal' | 'horario' | 'terminal' | 'incidencia'
 
 const PATHS: Record<AttendanceGlyphName, React.ReactNode> = {
@@ -9,6 +9,11 @@ const PATHS: Record<AttendanceGlyphName, React.ReactNode> = {
     <circle cx="10" cy="10" r="7.2" />
     <path d="M10 5.7v4.5l3.1 1.9" strokeWidth="2" />
     <circle cx="10" cy="10" r=".8" fill="currentColor" stroke="none" />
+  </>,
+
+  tareo: <>
+    <rect x="2.9" y="3.2" width="14.2" height="13.6" rx="1.8" />
+    <path d="M2.9 7.6h14.2M7.6 7.6v9.2M12.3 7.6v9.2M2.9 12.2h14.2" />
   </>,
 
   historico: <>

@@ -20,18 +20,19 @@ import { enableMovementSound, playMovementSound } from './movementSound'
 import './attendance.css'
 import { ATTENDANCE_VIEWS, AttendanceDevices, AttendancePeople, AttendanceReport, type AttendanceView } from './AttendanceViews'
 import { AttendanceSchedules } from './AttendanceSchedules'
+import { AttendanceTimesheet } from './AttendanceTimesheet'
 import { AttendanceExports } from './AttendanceExports'
 import { AttendanceCalendar } from './AttendanceCalendar'
 import { AttendanceGlyph, type AttendanceGlyphName, type AttendanceTone } from './AttendanceGlyph'
 
 /** Glifo y acento de cada vista. Ver `AttendanceGlyph`. */
 const VIEW_GLYPHS: Record<AttendanceView, AttendanceGlyphName> = {
-  today: 'jornada', history: 'historico', calendar: 'calendario', exports: 'reportes',
+  today: 'jornada', timesheet: 'tareo', history: 'historico', calendar: 'calendario', exports: 'reportes',
   people: 'personal', schedules: 'horario', devices: 'terminal', incidents: 'incidencia',
 }
 
 const VIEW_TONES: Record<AttendanceView, AttendanceTone> = {
-  today: 'brand', history: 'info', calendar: 'alt', exports: 'brand',
+  today: 'brand', timesheet: 'brand', history: 'info', calendar: 'alt', exports: 'brand',
   people: 'brand', schedules: 'alt', devices: 'info', incidents: 'warning',
 }
 
@@ -360,6 +361,7 @@ export function AttendancePage() {
           ><AttendanceGlyph name={VIEW_GLYPHS[id]} />{label}</button>
         ))}
       </nav>
+      {view === 'timesheet' && <AttendanceTimesheet />}
       {view === 'history' && <AttendanceReport key="history" />}
       {view === 'calendar' && <AttendanceCalendar />}
       {view === 'exports' && <AttendanceExports />}

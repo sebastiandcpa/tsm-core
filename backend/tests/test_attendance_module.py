@@ -348,6 +348,23 @@ def test_an_inactive_person_can_still_mark(client, app, terminal):
     assert data['inactive_marked'] == ['1001']
     with app.app_context():
         assert AttendanceEvent.query.count() == 1
+        # Volvió: una marcación reciente lo reactiva.
+        assert AttendancePerson.query.filter_by(hikvision_person_id='1001').one().active is True
+
+
+def test_redelivering_old_marks_does_not_reactivate_anyone(client, app, terminal):
+    with app.app_context():
+        person = AttendancePerson.query.filter_by(hikvision_person_id='1001').one()
+        person.active = False
+        db.session.commit()
+    old_day = plant_day() - timedelta(days=10)
+    response = client.post('/api/v1/attendance/events', json={'events': [{
+        'hikvision_person_id': '1001', 'occurred_at': _plant_iso(old_day, 7, 3),
+        'hikvision_event_id': 9750, 'event_type': 'IN',
+    }]}, headers=_auth(terminal))
+    assert response.get_json()['data']['accepted'] == 1
+    with app.app_context():
+        assert AttendancePerson.query.filter_by(hikvision_person_id='1001').one().active is False
 
 
 def test_an_inactive_person_stays_out_of_the_day_board(client, attendance_admin, app, terminal):
@@ -948,3 +965,18 @@ def test_today_carries_the_justifications_of_the_day(rrhh, terminal, migrated_sc
     entry = next(row for row in data['justifications'] if row['person_id'] == terminal['person_id'])
     assert entry['reason'] == 'DESCANSO_MEDICO'
     assert entry['manual'] is False
+
+
+def test_a_repeated_mark_does_not_reactivate(client, app, terminal):
+    day = plant_day()
+    mark = {'hikvision_person_id': '1001', 'occurred_at': _plant_iso(day, 7, 3),
+            'hikvision_event_id': 9760, 'event_type': 'IN'}
+    client.post('/api/v1/attendance/events', json={'events': [mark]}, headers=_auth(terminal))
+    with app.app_context():
+        person = AttendancePerson.query.filter_by(hikvision_person_id='1001').one()
+        person.active = False
+        db.session.commit()
+    again = client.post('/api/v1/attendance/events', json={'events': [mark]}, headers=_auth(terminal))
+    assert again.get_json()['data']['duplicated'] == 1
+    with app.app_context():
+        assert AttendancePerson.query.filter_by(hikvision_person_id='1001').one().active is False

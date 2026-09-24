@@ -15,15 +15,17 @@ import { formatHours } from './workday'
 import { DailyStatusChart, DistributionBars, InsightStrip, StateTag, type DailyStatus, type DistributionItem, type VisualTone } from './AttendanceVisuals'
 import type { Schedule } from './AttendanceSchedules'
 
-export type AttendanceView = 'today' | 'history' | 'calendar' | 'people' | 'schedules' | 'devices' | 'incidents' | 'exports'
+export type AttendanceView = 'today' | 'timesheet' | 'history' | 'calendar' | 'people' | 'schedules' | 'devices' | 'incidents' | 'exports'
 export const ATTENDANCE_VIEWS: [AttendanceView, string][] = [
-  ['today', 'Hoy'], ['history', 'Histórico'], ['calendar', 'Calendario'], ['exports', 'Reportes'],
+  ['today', 'Hoy'], ['timesheet', 'Tareo'], ['history', 'Histórico'], ['calendar', 'Calendario'], ['exports', 'Reportes'],
   ['people', 'Personal'], ['schedules', 'Horarios'], ['devices', 'Terminales'], ['incidents', 'Incidencias'],
 ]
 interface Person {
   id: number; name: string; hikvision_person_id: string; document: string
   group: AttendanceGroup; position: string | null; active: boolean; last_event_at: string | null
   report_company: string; report_contract: string; shift_assignments: ShiftAssignment[]
+  payroll_type: 'PLANILLA' | 'RHP' | null; worker_category: 'OBRERO' | 'EMPLEADO' | 'VIGILANTE' | null
+  birth_date: string | null
   /** Horario que le rige hoy: el asignado o el habitual de su grupo. */
   current_schedule: string
 }
@@ -63,6 +65,9 @@ const stamp = (value: string | null, clockOnly = false) => value ? new Date(valu
   timeZone: 'America/Lima', ...(clockOnly ? {} : { day: '2-digit', month: '2-digit', year: 'numeric' }),
   hour: '2-digit', minute: '2-digit', hour12: false,
 }) : '—'
+const PAYROLL_LABELS = { PLANILLA: 'Planilla', RHP: 'Recibo por honorarios' }
+const CATEGORY_LABELS = { OBRERO: 'Obrero', EMPLEADO: 'Empleado', VIGILANTE: 'Vigilante' }
+const birthday = (value: string | null) => value ? `${value.slice(8)}/${value.slice(5, 7)}/${value.slice(0, 4)}` : ''
 const pendingSync = (device: Device) => Boolean(device.sync_requested_at && (!device.sync_completed_at || device.sync_completed_at < device.sync_requested_at))
 const stateTone = (status: string): VisualTone => status === 'COMPLETE' ? 'green'
   : status === 'OPEN' ? 'blue' : status === 'UNSCHEDULED' ? 'neutral'
@@ -229,6 +234,8 @@ export function AttendancePeople() {
         name: editing.name, document: editing.document, attendance_group: editing.group,
         position: editing.position, active: editing.active,
         report_company: editing.report_company, report_contract: editing.report_contract,
+        payroll_type: editing.payroll_type || '', worker_category: editing.worker_category || '',
+        birth_date: editing.birth_date || '',
       })
       setEditing(null); setNotice('Datos del personal guardados.'); refresh()
     } catch (reason) { setSaveError(reason as Error) } finally { setSaving(false) }
@@ -277,8 +284,8 @@ export function AttendancePeople() {
     {!loading && !!baseRows.length && <section className="attendance-chart-panel" aria-label="Personal por grupo"><header className="attendance-chart-panel__head"><div><h3>Personal por grupo</h3><p>Elige un grupo para filtrar la tabla</p></div></header><DistributionBars items={groupItems} label="Distribución de personal por grupo" selected={group} onSelect={key => setGroup(current => current === key ? '' : key)} /></section>}
     {!loading && data && !rows.length && <EmptyState title="Sin personal para mostrar" message="Cambia los filtros o solicita la sincronización desde Terminales." />}
     {!!rows.length && <div className="data-table-scroll" role="region" aria-label="Lista de personal" tabIndex={0}><table className={`data-table attendance-data-table attendance-data-table--people${canManage ? ' attendance-data-table--with-actions' : ''}`}><colgroup><col className="att-col-person" /><col className="att-col-document" /><col className="att-col-group" /><col className="att-col-position" /><col className="att-col-company" /><col className="att-col-shift" /><col className="att-col-people-status" /><col className="att-col-last" />{canManage && <col className="att-col-action" />}</colgroup>
-      <thead><tr><th>Personal</th><th>Documento</th><th>Grupo</th><th>Puesto</th><th>Empresa / contrato</th><th>Horario</th><th>Estado</th><th>Última marcación</th>{canManage && <th>Acciones</th>}</tr></thead>
-      <tbody>{rows.map(person => <tr key={person.id}><td className="attendance-person-name">{person.name}<small className="attendance-register__secondary">Código {person.hikvision_person_id}</small></td><td>{person.document || '—'}</td><td>{GROUP_LABELS[person.group]}</td><td>{person.position || '—'}</td><td>{person.report_company || 'Sin clasificar'}<small className="attendance-register__secondary">{person.report_contract || 'Sin contrato asignado'}</small></td><td>{person.current_schedule || '—'}<small className="attendance-register__secondary">{person.shift_assignments?.length ? `${person.shift_assignments.length} periodo(s) asignado(s)` : 'Habitual del grupo'}</small></td><td><StateTag tone={person.active ? 'green' : 'neutral'}>{person.active ? 'Activo' : 'Inactivo'}</StateTag></td><td>{stamp(person.last_event_at)}</td>{canManage && <td className="row-actions"><button className="button button--secondary" aria-label={`Editar a ${person.name}`} disabled={saving} onClick={(event) => { editTrigger.current = event.currentTarget; setEditing({ ...person }); setShiftEditingId(null); setShiftEnd(''); setScheduleId(null); setSaveError(null); setNotice('') }}><Icon name="edit" size={14} />Editar<span className="sr-only"> a {person.name}</span></button></td>}</tr>)}</tbody>
+      <thead><tr><th>Personal</th><th>Documento</th><th>Grupo</th><th>Puesto</th><th>Empresa / modalidad</th><th>Horario</th><th>Estado</th><th>Última marcación</th>{canManage && <th>Acciones</th>}</tr></thead>
+      <tbody>{rows.map(person => <tr key={person.id}><td className="attendance-person-name">{person.name}<small className="attendance-register__secondary">Código {person.hikvision_person_id}</small></td><td>{person.document || '—'}</td><td>{GROUP_LABELS[person.group]}</td><td>{person.position || '—'}</td><td>{person.report_company || 'Sin clasificar'}<small className="attendance-register__secondary">{[person.payroll_type && PAYROLL_LABELS[person.payroll_type], person.worker_category && CATEGORY_LABELS[person.worker_category]].filter(Boolean).join(' · ') || person.report_contract || 'Sin modalidad registrada'}{person.birth_date ? ` · Cumpleaños ${birthday(person.birth_date).slice(0, 5)}` : ''}</small></td><td>{person.current_schedule || '—'}<small className="attendance-register__secondary">{person.shift_assignments?.length ? `${person.shift_assignments.length} periodo(s) asignado(s)` : 'Habitual del grupo'}</small></td><td><StateTag tone={person.active ? 'green' : 'neutral'}>{person.active ? 'Activo' : 'Inactivo'}</StateTag></td><td>{stamp(person.last_event_at)}</td>{canManage && <td className="row-actions"><button className="button button--secondary" aria-label={`Editar a ${person.name}`} disabled={saving} onClick={(event) => { editTrigger.current = event.currentTarget; setEditing({ ...person }); setShiftEditingId(null); setShiftEnd(''); setScheduleId(null); setSaveError(null); setNotice('') }}><Icon name="edit" size={14} />Editar<span className="sr-only"> a {person.name}</span></button></td>}</tr>)}</tbody>
     </table></div>}
     {editing && <Modal onClose={() => setEditing(null)} returnFocus={editTrigger.current} busy={saving} labelledBy="attendance-person-editor-title" dialogClassName="attendance-editor-dialog attendance-editor-dialog--person">
       <header className="workspace-modal__header"><h2 id="attendance-person-editor-title">{editing.name} · {editing.hikvision_person_id}</h2><button type="button" className="attendance-editor-dialog__close" aria-label="Cerrar formulario" disabled={saving} onClick={() => setEditing(null)}><Icon name="close" size={16} /></button></header>
@@ -292,6 +299,9 @@ export function AttendancePeople() {
         <label>Puesto<input maxLength={120} value={editing.position || ''} onChange={event => setEditing({ ...editing, position: event.target.value })} /></label>
         <label>Empresa para reporte<input maxLength={120} value={editing.report_company || ''} onChange={event => setEditing({ ...editing, report_company: event.target.value })} /></label>
         <label>Contrato para reporte<input maxLength={80} value={editing.report_contract || ''} onChange={event => setEditing({ ...editing, report_contract: event.target.value })} /></label>
+        <label>Modalidad<select value={editing.payroll_type || ''} onChange={event => setEditing({ ...editing, payroll_type: (event.target.value || null) as Person['payroll_type'] })}><option value="">Sin registrar</option><option value="PLANILLA">Planilla</option><option value="RHP">Recibo por honorarios</option></select></label>
+        <label>Categoría<select value={editing.worker_category || ''} onChange={event => setEditing({ ...editing, worker_category: (event.target.value || null) as Person['worker_category'] })}><option value="">Sin registrar</option><option value="OBRERO">Obrero</option><option value="EMPLEADO">Empleado</option><option value="VIGILANTE">Vigilante</option></select></label>
+        <label>Cumpleaños<input type="date" value={editing.birth_date || ''} max={today()} onChange={event => setEditing({ ...editing, birth_date: event.target.value || null })} /></label>
         <label>Estado<select value={String(editing.active)} onChange={event => setEditing({ ...editing, active: event.target.value === 'true' })}><option value="true">Activo</option><option value="false">Inactivo</option></select></label>
       </div>
       {saveError && <ApiErrorNotice error={saveError} />}

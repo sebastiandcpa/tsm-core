@@ -87,6 +87,14 @@ class AttendancePerson(db.Model):
             "attendance_group IN ('OFFICE_SAC', 'OFFICE_GROUP', 'PRODUCTION', 'GRATING')",
             name='ck_attendance_people_group',
         ),
+        db.CheckConstraint(
+            "payroll_type IS NULL OR payroll_type IN ('PLANILLA', 'RHP')",
+            name='ck_attendance_people_payroll',
+        ),
+        db.CheckConstraint(
+            "worker_category IS NULL OR worker_category IN ('OBRERO', 'EMPLEADO', 'VIGILANTE')",
+            name='ck_attendance_people_category',
+        ),
         db.Index('ix_attendance_people_group', 'attendance_group', 'active'),
     )
 
@@ -98,6 +106,13 @@ class AttendancePerson(db.Model):
     position = db.Column(db.String(120), nullable=True)
     report_company = db.Column(db.String(120), nullable=True)
     report_contract = db.Column(db.String(80), nullable=True)
+    #: Planilla o recibo por honorarios. Ordena el tareo: planilla primero.
+    payroll_type = db.Column(db.String(10), nullable=True)
+    #: Obrero, empleado o vigilante, como la clasifica RR. HH.
+    worker_category = db.Column(db.String(12), nullable=True)
+    #: Sólo día y mes importan para el aviso de cumpleaños; se guarda la fecha
+    #: completa porque es como la lleva RR. HH.
+    birth_date = db.Column(db.Date, nullable=True)
     #: Una persona inactiva conserva su historial y deja de aparecer en el
     #: tablero del día. Sus marcaciones pasadas no se tocan.
     active = db.Column(db.Boolean, nullable=False, default=True)
@@ -291,6 +306,53 @@ class AttendanceJustification(db.Model):
     @property
     def worked_elsewhere(self):
         return self.reason in ATTENDANCE_WORKED_ELSEWHERE
+
+
+#: Modalidad de pago y categoría del personal.
+ATTENDANCE_PAYROLL_TYPES = ('PLANILLA', 'RHP')
+ATTENDANCE_WORKER_CATEGORIES = ('OBRERO', 'EMPLEADO', 'VIGILANTE')
+
+
+class AttendanceTimesheetAdjustment(db.Model):
+    """Horas del tareo que RR. HH. fijó a mano para una persona y un día.
+
+    El tareo se calcula de las marcaciones; esto lo reemplaza para ese día
+    cuando la lectura de la puerta no alcanza —olvidó marcar la salida, estuvo
+    de vacaciones pagadas—. Las marcaciones no se tocan: el ajuste vive al
+    lado, con lo que decía el cálculo en ese momento, quién lo cambió y cuándo.
+    En domingo y feriado las horas extras son las del dominical.
+    """
+
+    __tablename__ = 'attendance_timesheet_adjustments'
+    __table_args__ = (
+        db.UniqueConstraint('person_id', 'day', name='uq_attendance_timesheet_adjustment_day'),
+        db.CheckConstraint(
+            'jornal_minutes >= 0 AND jornal_minutes <= 1440 '
+            'AND overtime_minutes >= 0 AND overtime_minutes <= 1440',
+            name='ck_attendance_timesheet_adjustment_minutes',
+        ),
+        db.Index('ix_attendance_timesheet_adjustments_day', 'day'),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    person_id = db.Column(
+        db.Integer, db.ForeignKey('attendance_people.id', ondelete='RESTRICT'), nullable=False,
+    )
+    day = db.Column(db.Date, nullable=False)
+    jornal_minutes = db.Column(db.Integer, nullable=False, default=0)
+    overtime_minutes = db.Column(db.Integer, nullable=False, default=0)
+    #: Lo que decía el cálculo al ajustar: es la mitad de «de cuánto a cuánto».
+    calculated_jornal_minutes = db.Column(db.Integer, nullable=False, default=0)
+    calculated_overtime_minutes = db.Column(db.Integer, nullable=False, default=0)
+    note = db.Column(db.String(500), nullable=False, default='')
+    updated_by = db.Column(
+        db.Integer, db.ForeignKey('usuarios.id', ondelete='SET NULL'), nullable=True,
+    )
+    created_at = db.Column(db.DateTime, nullable=False, default=utc_now)
+    updated_at = db.Column(db.DateTime, nullable=False, default=utc_now, onupdate=utc_now)
+
+    person = db.relationship('AttendancePerson')
+    author = db.relationship('Usuario', foreign_keys=[updated_by])
 
 
 class AttendanceReportHoliday(db.Model):

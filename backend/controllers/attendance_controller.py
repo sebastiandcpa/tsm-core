@@ -28,6 +28,8 @@ from db_config import db
 from extensions import limiter
 from models.asistencia import (
     ATTENDANCE_GROUPS,
+    ATTENDANCE_PAYROLL_TYPES,
+    ATTENDANCE_WORKER_CATEGORIES,
     AttendanceDevice,
     AttendancePerson,
     AttendanceSchedule,
@@ -54,7 +56,7 @@ from utils.schema_capabilities import get_schema_capabilities
 INGEST_RATE_LIMIT = '120 per minute'
 
 SCHEMA_MESSAGE = (
-    'El control de asistencia requiere Database 20260924_0061 o posterior.'
+    'El control de asistencia requiere Database 20260924_0062 o posterior.'
 )
 
 
@@ -84,6 +86,9 @@ def _person_json(person, last_event_at=None):
         'last_event_at': _iso(last_event_at),
         'report_company': person.report_company or '',
         'report_contract': person.report_contract or '',
+        'payroll_type': person.payroll_type,
+        'worker_category': person.worker_category,
+        'birth_date': person.birth_date.isoformat() if person.birth_date else None,
     }
 
 
@@ -95,6 +100,24 @@ def _report_fields(body):
             if len(value) > limit:
                 raise AttendanceError('REPORT_FIELD_INVALID', 'Revisa la longitud de empresa y contrato.', 422)
             values[field] = value or None
+    for field, allowed, label in (
+        ('payroll_type', ATTENDANCE_PAYROLL_TYPES, 'la modalidad'),
+        ('worker_category', ATTENDANCE_WORKER_CATEGORIES, 'la categoría'),
+    ):
+        if field in body:
+            value = str(body[field] or '').strip().upper() or None
+            if value is not None and value not in allowed:
+                raise AttendanceError('PROFILE_FIELD_INVALID', f'Revisa {label}.', 422)
+            values[field] = value
+    if 'birth_date' in body:
+        raw = str(body['birth_date'] or '').strip()
+        try:
+            born = date.fromisoformat(raw) if raw else None
+        except ValueError:
+            raise AttendanceError('PROFILE_FIELD_INVALID', 'Revisa la fecha de cumpleaños.', 422) from None
+        if born and not date(1900, 1, 1) <= born <= plant_day():
+            raise AttendanceError('PROFILE_FIELD_INVALID', 'Revisa la fecha de cumpleaños.', 422)
+        values['birth_date'] = born
     return values
 
 
@@ -307,6 +330,53 @@ def register_attendance_routes(bp, api_error, permission_required):
             return jsonify({'data': data})
         except AttendanceError as error:
             return failure(error)
+
+    @bp.get('/attendance/timesheet')
+    @permission_required('attendance.view')
+    def attendance_timesheet():
+        blocked = schema_guard()
+        if blocked:
+            return blocked
+        from services.attendance_timesheet import build_timesheet
+        try:
+            return jsonify({'data': build_timesheet(request.args)})
+        except AttendanceError as error:
+            return failure(error)
+
+    @bp.put('/attendance/people/<int:person_id>/timesheet/<string:day>')
+    @permission_required('attendance.justify')
+    def attendance_save_timesheet_adjustment(person_id, day):
+        blocked = schema_guard()
+        if blocked:
+            return blocked
+        from services.attendance_timesheet import save_adjustment
+        person = db.session.get(AttendancePerson, person_id)
+        if person is None:
+            return api_error('PERSON_NOT_FOUND', 'La persona no está registrada en control de asistencia.', 404)
+        try:
+            record = save_adjustment(
+                person, day, request.get_json(silent=True), getattr(current_user, 'id', None),
+            )
+        except AttendanceError as error:
+            db.session.rollback()
+            return failure(error)
+        db.session.commit()
+        from services.attendance_timesheet import adjustment_json
+        return jsonify({'data': adjustment_json(record)})
+
+    @bp.delete('/attendance/people/<int:person_id>/timesheet/<string:day>')
+    @permission_required('attendance.justify')
+    def attendance_remove_timesheet_adjustment(person_id, day):
+        blocked = schema_guard()
+        if blocked:
+            return blocked
+        from services.attendance_timesheet import remove_adjustment
+        try:
+            remove_adjustment(person_id, day)
+        except AttendanceError as error:
+            return failure(error)
+        db.session.commit()
+        return jsonify({'data': {'person_id': person_id, 'day': day}})
 
     @bp.get('/attendance/report/holidays')
     @permission_required('attendance.view')

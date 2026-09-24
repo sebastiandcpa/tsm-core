@@ -80,6 +80,11 @@ DEFAULT_GRANTED_SUBEVENTS = (1, 21, 38, 75, 76, 977)
 #: son marcaciones.
 ISAPI_EVENT_MAJOR = 5
 
+#: Una marcación de alguien dado de baja lo reactiva sólo si es de este
+#: lapso: la entrega en vivo del agente. Reimportar semanas viejas no revive a
+#: quien ya se fue.
+REACTIVATION_WINDOW = timedelta(hours=24)
+
 #: Tope de eventos por entrega. El agente pagina; una entrega enorme sólo
 #: alarga la transacción y el bloqueo.
 MAX_EVENTS_PER_BATCH = 500
@@ -521,14 +526,14 @@ def ingest(device, payload):
                 'message': 'La persona no está registrada en control de asistencia.',
             })
             continue
+        occurred_at = parse_device_time(item['occurred_at'])
         if not person.active:
             # Se registra igual. Una marcación es un hecho que ocurrió, y estar
             # inactivo sólo significa «no lo esperes hoy en el tablero», no que
-            # su historial deje de existir. Además, que alguien inactivo marque
-            # es precisamente la señal de que volvió: rechazarla la escondería.
+            # su historial deje de existir. Que alguien dado de baja marque es
+            # la señal de que volvió: si la marcación es reciente, vuelve a
+            # estar activo. Una reentrega del historial no reactiva a nadie.
             reactivated.add(person.hikvision_person_id)
-
-        occurred_at = parse_device_time(item['occurred_at'])
         serial = item['hikvision_event_id']
         if serial is not None:
             if serial in seen_serials:
@@ -552,6 +557,10 @@ def ingest(device, payload):
             seen_moments.add((person.id, occurred_at))
 
         declared = item['event_type']
+        # Sólo una marcación nueva y reciente reactiva: una repetida ya se
+        # descartó arriba y no cuenta como regreso.
+        if not person.active and occurred_at >= utc_now() - REACTIVATION_WINDOW:
+            person.active = True
         accepted.append(AttendanceEvent(
             person_id=person.id,
             device_id=device.id,
