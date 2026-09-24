@@ -125,6 +125,34 @@ def test_marks_saved_before_the_fix_are_read_again_by_shift(app, terminal):
         ]
 
 
+def test_marking_the_exit_twice_does_not_open_a_new_workday(client, app, terminal):
+    """El caso reportado: salió 18:58 y volvió a pasar el dedo 18:59. La
+    segunda es la misma salida, no un ingreso sin salida."""
+    _deliver(client, terminal, [(MONDAY, 7, 0, None), (MONDAY, 16, 58, None), (MONDAY, 16, 59, None)])
+    with app.app_context():
+        stored = [event.event_type for event in AttendanceEvent.query.order_by(AttendanceEvent.occurred_at)]
+        assert stored == ['IN', 'OUT', 'OUT']
+    row = _history(app, MONDAY)[(MONDAY.isoformat(), terminal['person_id'])]
+    assert row['status'] == 'COMPLETE'
+    assert 'MISSING_OUT' not in row['issues']
+
+
+def test_a_repeat_stored_as_an_entry_is_read_again_as_the_exit(app, terminal):
+    """Lo guardado antes de la corrección: la repetida quedó como ingreso."""
+    with app.app_context():
+        for index, (at, kind) in enumerate([
+            (_utc(MONDAY, 8, 11), 'OUT'), (_utc(MONDAY, 18, 58), 'OUT'), (_utc(MONDAY, 18, 59), 'OUT'),
+        ]):
+            db.session.add(AttendanceEvent(
+                person_id=terminal['person_id'], device_id=terminal['device_id'],
+                hikvision_event_id=200 + index, occurred_at=at, event_type=kind,
+            ))
+        db.session.commit()
+    row = _history(app, MONDAY)[(MONDAY.isoformat(), terminal['person_id'])]
+    assert 'MISSING_OUT' not in row['issues']
+    assert row['status'] == 'COMPLETE'
+
+
 def test_a_declared_direction_is_never_rewritten(client, app, terminal):
     _assign(app, terminal['person_id'], _night())
     tuesday = MONDAY + timedelta(days=1)

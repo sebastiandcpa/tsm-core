@@ -1529,6 +1529,7 @@ thead .attendance-timesheet__who { z-index: 3; }
 
 /* «Mostrar solo incidencias» alineada con los campos, no con sus rótulos. */
 .attendance-register__filters .attendance-timesheet__toggle { flex-direction: row; align-items: center; align-self: flex-end; gap: 8px; min-width: 0; min-height: 34px; color: var(--tsm-fg-default); font-size: 12.5px; }
+.attendance-register__filters .attendance-timesheet__apply { min-height: 34px; margin-left: -6px; white-space: nowrap; }
 .attendance-register__filters .attendance-timesheet__toggle input[type='checkbox'] { width: 16px; height: 16px; min-height: 0; flex: none; margin: 0; padding: 0; accent-color: var(--tsm-fg-brand); }
 
 /* La leyenda es el filtro: se pulsan uno o varios estados. */

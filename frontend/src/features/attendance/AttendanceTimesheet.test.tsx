@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, it, vi } from 'vitest'
 import { AttendanceTimesheet, fortnightRange, hoursOf, weekRange } from './AttendanceTimesheet'
@@ -53,7 +53,7 @@ it('abre por defecto los obreros de Telecom y pinta lo que hay que revisar', asy
   expect(String(fetcher.mock.calls[0][0])).toContain('group=PRODUCTION')
   expect((screen.getByLabelText('Periodo') as HTMLSelectElement).value).toBe('week')
   expect(screen.getByLabelText('Desde')).toBeTruthy()
-  expect((screen.getByLabelText('Grupo') as HTMLSelectElement).selectedOptions[0].textContent).toBe('Producción (obreros Telecom)')
+  expect((screen.getByLabelText('Grupo') as HTMLSelectElement).selectedOptions[0].textContent).toBe('Producción')
   expect(screen.getByText('s/m').closest('td')?.className).toContain('is-no-record')
   const obra = screen.getAllByTitle(/Cabrera .* Lun 21\/09 · En obra/)
   expect(obra[0].className).toContain('is-justified')
@@ -105,4 +105,37 @@ it('la leyenda filtra: deja solo a quienes tienen ese estado y apaga lo demás',
   expect(screen.getAllByTitle(/Lamper .* Lun 21\/09/)[0].className).toContain('is-dim')
   await userEvent.click(screen.getByRole('button', { name: 'Ver todo' }))
   expect(screen.getByText('Cabrera Carlos, David')).toBeTruthy()
+})
+
+it('las fechas se aplican juntas con «Aplicar», no al elegir cada una', async () => {
+  const fetcher = vi.fn(async (_path: RequestInfo | URL, _options?: RequestInit) => response(sheet))
+  vi.stubGlobal('fetch', fetcher)
+  render(<AttendanceTimesheet />)
+  await screen.findByText('Lamper Torres, Jose Ali')
+  const calls = fetcher.mock.calls.length
+  const apply = screen.getByRole('button', { name: 'Aplicar' }) as HTMLButtonElement
+  expect(apply.disabled).toBe(true)
+  fireEvent.change(screen.getByLabelText('Desde'), { target: { value: '2026-09-01' } })
+  fireEvent.change(screen.getByLabelText('Hasta'), { target: { value: '2026-09-15' } })
+  expect(fetcher.mock.calls.length).toBe(calls)
+  await userEvent.click(apply)
+  await screen.findByText('Lamper Torres, Jose Ali')
+  const last = String(fetcher.mock.calls[fetcher.mock.calls.length - 1][0])
+  expect(last).toContain('from=2026-09-01')
+  expect(last).toContain('to=2026-09-15')
+  expect((screen.getByLabelText('Periodo') as HTMLSelectElement).value).toBe('custom')
+}, 20_000)
+
+it('el ajuste a mano dice quién lo cambió y por qué, sin la cifra calculada', async () => {
+  const adjusted = structuredClone(sheet)
+  adjusted.people[0].days['2026-09-22'] = cell({ state: 'ADJUSTED', adjustment: {
+    jornal_minutes: 480, overtime_minutes: 0, calculated_jornal_minutes: 0, calculated_overtime_minutes: 0,
+    note: 'Olvidó marcar', updated_by: 'Sebastian', updated_at: '2026-09-24T20:01:00+00:00',
+  } })
+  vi.stubGlobal('fetch', vi.fn(async () => response(adjusted)))
+  render(<AttendanceTimesheet />)
+  await screen.findByText('Lamper Torres, Jose Ali')
+  const title = screen.getAllByTitle(/Lamper .* Mar 22\/09/)[0].getAttribute('title') || ''
+  expect(title).toContain('Ajustado a mano por Sebastian: Olvidó marcar')
+  expect(title).not.toContain('calculado')
 })

@@ -71,3 +71,24 @@ it('muestra cada terminal y evita duplicar una sincronización pendiente', async
   expect(screen.getByText('Ingreso oficina')).toBeTruthy()
   expect((screen.getAllByRole('button', { name: 'Sincronizar personal' })[0] as HTMLButtonElement).disabled).toBe(true)
 })
+
+it('guarda la modalidad, la categoría y el cumpleaños', async () => {
+  const fetcher = vi.fn(async (_path: RequestInfo | URL, _options?: RequestInit) => response([person]))
+  vi.stubGlobal('fetch', fetcher)
+  render(<SessionProvider user={{ id: 1, display_name: 'Admin', roles: [], permissions: ['attendance.manage'] }}><AttendancePeople /></SessionProvider>)
+  await userEvent.click(await screen.findByRole('button', { name: /Editar a Persona/ }))
+  await userEvent.selectOptions(screen.getByLabelText('Modalidad'), 'PLANILLA')
+  await userEvent.selectOptions(screen.getByLabelText('Categoría'), 'OBRERO')
+  await userEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+  await screen.findByText('Datos del personal guardados.')
+  const [, options] = fetcher.mock.calls.find(([, init]) => init?.method === 'PATCH') as [string, RequestInit]
+  expect(JSON.parse(String(options.body))).toMatchObject({ payroll_type: 'PLANILLA', worker_category: 'OBRERO' })
+}, 20_000)
+
+it('la modalidad se ve en la tabla aunque no haya empresa cargada', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => response([{ ...person, payroll_type: 'RHP', worker_category: 'EMPLEADO', report_company: '' }])))
+  render(<AttendancePeople />)
+  const row = (await screen.findByText('Persona de prueba')).closest('tr') as HTMLElement
+  expect(row.textContent).toContain('Recibo por honorarios')
+  expect(row.textContent).not.toContain('Sin clasificar')
+}, 20_000)

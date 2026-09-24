@@ -5,7 +5,7 @@ from collections import defaultdict
 from models.asistencia import ATTENDANCE_GROUPS, AttendancePerson, utc_now
 from services.attendance_schedules import (
     ScheduleBook, attribute_marks, day_window, events_window, is_current,
-    BUILTIN_DEFAULTS, scope_for_group,
+    BUILTIN_DEFAULTS, REPEAT_WINDOW, scope_for_group,
 )
 from services.attendance_service import (
     AttendanceError, events_between, justifications_between,
@@ -31,8 +31,13 @@ def summarize(person, day, events, now, justification=None, window=None):
     opened = None
     segments, issues = [], []
     first_in = last_out = None
+    previous = None
     for event in events:
         at = event.occurred_at
+        # La misma marcación dos veces seguidas no abre ni cierra otro tramo.
+        if previous and previous.event_type == event.event_type and at - previous.occurred_at <= REPEAT_WINDOW:
+            continue
+        previous = event
         if event.event_type == 'IN':
             first_in = first_in or at
             if opened is not None:

@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useRef, useState, type FormEvent } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { deleteJson, patchJson, putJson } from '../../shared/api/client'
 import { useCan } from '../../shared/session'
 import { ApiErrorNotice, EmptyState, SkeletonTable } from '../../shared/ui/PageState'
@@ -126,9 +126,7 @@ function describe(person: TimesheetPerson, date: string, cell: TimesheetCell | u
   if (cell.state === 'NO_RECORD') parts.push('Sin marcaciones en un día programado')
   for (const issue of cell.issues) parts.push(issue === 'LATE' ? `Ingreso tardío · ${cell.late_minutes} min` : ISSUES[issue] || issue)
   if (cell.adjustment) {
-    const { calculated_jornal_minutes: j, calculated_overtime_minutes: hs } = cell.adjustment
-    parts.push(`Ajustado a mano${cell.adjustment.updated_by ? ` por ${cell.adjustment.updated_by}` : ''}: calculado ${hoursOf(j) || '0'} + ${hoursOf(hs) || '0'}`)
-    if (cell.adjustment.note) parts.push(cell.adjustment.note)
+    parts.push(`Ajustado a mano${cell.adjustment.updated_by ? ` por ${cell.adjustment.updated_by}` : ''}${cell.adjustment.note ? `: ${cell.adjustment.note}` : ''}`)
   }
   if (cell.manual) parts.push('Horas cargadas a mano')
   if (cell.provisional) parts.push('Jornada en curso')
@@ -318,7 +316,13 @@ export function AttendanceTimesheet() {
     if (next === 'week') setRange(weekRange(today()))
     if (next === 'fortnight') setRange(fortnightRange(today()))
   }
-  const setDates = (next: [string, string]) => { setPeriod('custom'); setRange(next) }
+  // Las fechas se escriben primero y se aplican juntas: elegir «Desde» no
+  // debe recargar la tabla antes de haber elegido «Hasta».
+  const [draft, setDraft] = useState<[string, string]>(range)
+  useEffect(() => { setDraft(range) }, [range])
+  const pending = draft[0] !== range[0] || draft[1] !== range[1]
+  const draftValid = !!draft[0] && !!draft[1] && draft[0] <= draft[1] && draft[1] <= today()
+  const applyDates = () => { if (draftValid) { setPeriod('custom'); setRange(draft) } }
   const [search, setSearch] = useState('')
   const [onlyReview, setOnlyReview] = useState(false)
   const [focus, setFocus] = useState<CellState[]>([])
@@ -347,10 +351,9 @@ export function AttendanceTimesheet() {
 
   return <section className="workspace-panel attendance-register" aria-label="Tareo">
     <h2 className="sr-only">Tareo</h2>
-    <p className="attendance-register__note">Horas por persona y día leídas del marcador, con el horario de cada uno y las reglas del reporte: jornal y horas extras en medias horas, domingo y feriado aparte como dominical. En color lo que hay que revisar; «s/m» es un día programado sin marcaciones, no una falta. {canJustify ? 'Pulsa una celda para ver sus marcaciones, leer el motivo y fijar las horas del día.' : ''} Hora de Perú.</p>
     <div className="attendance-register__filters attendance-register__filters--bar">
       <label>Grupo<select value={group} onChange={event => setGroup(event.target.value)}>
-        {GROUP_ORDER.map(item => <option key={item} value={item}>{item === 'PRODUCTION' ? 'Producción (obreros Telecom)' : GROUP_LABELS[item]}</option>)}
+        {GROUP_ORDER.map(item => <option key={item} value={item}>{GROUP_LABELS[item]}</option>)}
         <option value="">Todos los grupos</option>
       </select></label>
       <label>Periodo<select value={period} onChange={event => choosePeriod(event.target.value as Period)}>
@@ -358,8 +361,9 @@ export function AttendanceTimesheet() {
         <option value="fortnight">Quincena en curso</option>
         <option value="custom">Fechas elegidas</option>
       </select></label>
-      <label>Desde<input type="date" value={from} max={to} onChange={event => event.target.value && setDates([event.target.value, to])} /></label>
-      <label>Hasta<input type="date" value={to} min={from} max={today()} onChange={event => event.target.value && setDates([from, event.target.value])} /></label>
+      <label>Desde<input type="date" value={draft[0]} max={draft[1] || today()} onChange={event => setDraft([event.target.value, draft[1]])} onKeyDown={event => { if (event.key === 'Enter') applyDates() }} /></label>
+      <label>Hasta<input type="date" value={draft[1]} min={draft[0]} max={today()} onChange={event => setDraft([draft[0], event.target.value])} onKeyDown={event => { if (event.key === 'Enter') applyDates() }} /></label>
+      <button type="button" className="button button--primary attendance-timesheet__apply" disabled={!pending || !draftValid} onClick={applyDates}>Aplicar</button>
       <label>Buscar personal<input type="search" value={search} placeholder="Nombre o código" onChange={event => setSearch(event.target.value)} /></label>
       <label className="attendance-timesheet__toggle"><input type="checkbox" checked={onlyReview} onChange={event => setOnlyReview(event.target.checked)} />Mostrar solo incidencias</label>
       <button className="button button--secondary attendance-register__refresh" onClick={refresh} disabled={loading}><Icon name="refresh" size={15} />Actualizar</button>
@@ -398,7 +402,7 @@ export function AttendanceTimesheet() {
         </thead>
         <tbody>{people.map((person, index) => <Fragment key={person.person_id}>
           {(index === 0 || (people[index - 1].payroll_type === 'PLANILLA') !== (person.payroll_type === 'PLANILLA')) && <tr className="attendance-timesheet__block">
-            <th scope="rowgroup" colSpan={data.days.length * 2 + 4}>{person.payroll_type === 'PLANILLA' ? 'Planilla' : person.payroll_type === 'RHP' ? 'Recibo por honorarios' : 'Recibo por honorarios y sin modalidad registrada'}</th>
+            <th scope="rowgroup" colSpan={data.days.length * 2 + 4}>{person.payroll_type === 'PLANILLA' ? 'Planilla' : person.payroll_type === 'RHP' ? 'Recibo por honorarios' : 'Recibo por honorarios'}</th>
           </tr>}
           <tr className={person.review ? 'has-review' : undefined}>
           <th scope="row" className="attendance-timesheet__who">

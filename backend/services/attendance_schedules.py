@@ -52,6 +52,11 @@ CARRY_AFTER_END = timedelta(hours=6)
 #: del día y pasa a ser la salida de una jornada que seguía abierta.
 EARLY_ARRIVAL = timedelta(hours=2)
 
+#: Dos marcaciones de una persona dentro de este lapso son la misma: quien
+#: pasa el dedo dos veces al salir no vuelve a entrar. Es el mismo margen con
+#: el que el reporte aparta las repetidas.
+REPEAT_WINDOW = timedelta(minutes=3)
+
 WEEKDAY_NAMES = ('Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom')
 
 
@@ -260,6 +265,7 @@ def attribute_marks(person, events, book):
     """
     marks = []
     last_type = {}
+    last_counted = {}
     for event in sorted(events, key=lambda item: (item.occurred_at, item.id or 0)):
         calendar_day = plant_day(event.occurred_at)
         previous = calendar_day - timedelta(days=1)
@@ -274,8 +280,14 @@ def attribute_marks(person, events, book):
             target = previous
         if getattr(event, 'direction_inferred', None) is False:
             kind = event.event_type
+            last_counted[target] = event.occurred_at
+        elif target in last_counted and event.occurred_at - last_counted[target] <= REPEAT_WINDOW:
+            # Marcó dos veces seguidas: es la misma marcación, no un ingreso
+            # nuevo. Con el mismo sentido el reporte la aparta como repetida.
+            kind = last_type[target]
         else:
             kind = 'OUT' if last_type.get(target) == 'IN' else 'IN'
+            last_counted[target] = event.occurred_at
         last_type[target] = kind
         marks.append(Mark(event=event, workday=target, event_type=kind))
     return marks
