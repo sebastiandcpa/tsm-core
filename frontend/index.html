@@ -21,7 +21,6 @@
     <link data-app-icon rel="apple-touch-icon" href="/src/assets/apple-touch-icon.png" />
     <script>
       (function () {
-        var publicPage = /^(www\.)?tsmcore\.com$/.test(location.hostname) && location.pathname === '/';
         var landingView = location.pathname === '/' && location.hostname !== 'app.tsmcore.com';
         if (landingView) {
           document.querySelectorAll('[data-app-icon]').forEach(function (element) { element.remove(); });
@@ -35,23 +34,14 @@
           landingTouchIcon.href = '/assets/apple-touch-icon.png';
           document.head.appendChild(landingTouchIcon);
         }
-        if (publicPage) {
-          var heroPreload = document.createElement('link');
-          heroPreload.rel = 'preload';
-          heroPreload.as = 'image';
-          heroPreload.href = '/assets/hero-acero-chispas-ai-1200.webp';
-          heroPreload.imageSrcset = '/assets/hero-acero-chispas-ai-600.webp 600w, /assets/hero-acero-chispas-ai-1200.webp 1200w';
-          heroPreload.imageSizes = '(min-width: 1000px) 50vw, 100vw';
-          document.head.appendChild(heroPreload);
-        }
         function meta(key, value) {
           var element = document.createElement('meta');
           element.name = key;
           element.content = value;
           document.head.appendChild(element);
         }
-        meta('theme-color', publicPage ? '#0a0c0b' : '#182832');
-        if (!publicPage) {
+        meta('theme-color', landingView ? '#f3f0e8' : '#182832');
+        if (!landingView) {
           document.title = 'Acceso | TSM Core';
           document.querySelectorAll('[data-public-meta]').forEach(function (element) { element.remove(); });
           meta('robots', 'noindex, nofollow, noarchive, nosnippet');

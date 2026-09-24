@@ -1,16 +1,17 @@
 /* Tipografía propia de la superficie pública, autohospedada como el resto del
    proyecto. Vive en este módulo y no en main.tsx a propósito: la landing viaja
    en su propio chunk, así que quien entra al MES no descarga ni un byte. */
-import '@fontsource/archivo/latin-400.css'
-import '@fontsource/archivo/latin-500.css'
-import '@fontsource/archivo/latin-700.css'
-import '@fontsource/archivo/latin-800.css'
+import '@fontsource/manrope/latin-400.css'
+import '@fontsource/manrope/latin-500.css'
+import '@fontsource/manrope/latin-600.css'
+import '@fontsource/manrope/latin-700.css'
 import '@fontsource/barlow-condensed/latin-500.css'
 import '@fontsource/barlow-condensed/latin-700.css'
-import flujoFabricacion from './media/flujo-fabricacion-ai.webp'
-import trazabilidad from './media/trazabilidad-ai.webp'
-import componentes from './media/componentes-acero-ai.webp'
-import landingMark from './media/tsm-core-landing-mark.svg'
+import torreVentada from './media/torre-ventada-ai.webp'
+import planchaCuerpo from './media/plancha-cuerpo-proceso-ai.webp'
+import componentesTorre from './media/componentes-torre-ruta-ai.webp'
+import appLogoLight from '../../assets/tsm-core-logo-light.png'
+import appLogoDark from '../../assets/tsm-core-logo-dark.png'
 import { loginHref } from '../../shared/hosts'
 import './landing.css'
 
@@ -88,8 +89,8 @@ const MESA_FUNCTIONS: Capability[] = [
   },
   {
     name: 'Gestión de mano de obra',
-    text: 'Quién trabajó, en qué proceso, cuánto tiempo, y qué costó realmente esa hora sobre la orden.',
-    coverage: 'full',
+    text: 'Quién participó, en qué proceso y durante cuánto tiempo, con los registros vinculados a la orden.',
+    coverage: 'partial',
   },
   {
     name: 'Gestión de calidad',
@@ -158,9 +159,10 @@ const ADJACENT_FUNCTIONS: Capability[] = [
 const YEAR = new Date().getFullYear()
 
 const SECTIONS = [
-  { id: 'que-es', label: 'Qué es un MES' },
-  { id: 'alcance', label: 'Alcance' },
-  { id: 'sin-mes', label: 'Sin MES' },
+  { id: 'flujo', label: 'Cómo funciona' },
+  { id: 'beneficios', label: 'Beneficios' },
+  { id: 'capacidades', label: 'Qué opera hoy' },
+  { id: 'alcance', label: 'Mapa MES' },
 ] as const
 
 function CapabilityRow({ capability }: { capability: Capability }) {
@@ -182,9 +184,8 @@ export function LandingPage() {
       <a className="landing__skip" href="#inicio">Saltar al contenido</a>
       <header className="landing__masthead">
         <div className="landing__shell landing__masthead-inner">
-          <a className="landing__brand" href="#inicio">
-            <img src={landingMark} alt="" width="36" height="36" />
-            <span className="landing__wordmark">TSM<span>Core</span></span>
+          <a className="landing__brand" href="#inicio" aria-label="TSM Core · Volver al inicio">
+            <img src={appLogoLight} alt="" width="88" height="78" />
           </a>
           <nav className="landing__masthead-nav" aria-label="Secciones">
             {SECTIONS.map((section) => (
@@ -193,18 +194,12 @@ export function LandingPage() {
               </a>
             ))}
           </nav>
-          {/* Salto de dominio: el acceso vive en `app.tsmcore.com`, así que no
-              puede ser una navegación del router. En local se queda en
-              `/login` del mismo origen. */}
           <a className="landing__action landing__action--primary" href={loginHref()}>
             Ingresar
           </a>
         </div>
       </header>
 
-      {/* En móvil el menú superior desaparece y esta fila lo sustituye: la
-          página mide muchas pantallas de alto y no puede quedarse sin
-          referencia de dónde está el visitante. */}
       <nav className="landing__shell landing__anchors" aria-label="Secciones">
         {SECTIONS.map((section) => (
           <a href={`#${section.id}`} key={section.id}>
@@ -215,212 +210,177 @@ export function LandingPage() {
 
       <main id="inicio" tabIndex={-1}>
         <section className="landing__hero" aria-labelledby="landing-headline">
-          <div className="landing__hero-grid">
+          <div className="landing__shell landing__hero-grid">
             <div className="landing__hero-copy">
               <h1 className="landing__headline" id="landing-headline">
-                Lo que ocurre en planta,
-                {' '}
-                <em>registrado mientras ocurre.</em>
+                La planta avanza. <em>La orden debe contarlo.</em>
               </h1>
+              <div className="landing__route" aria-label="El recorrido de una orden en TSM Core">
+                <span>Orden</span><span>Componentes</span><span>Procesos</span><span>Registros</span>
+              </div>
               <p className="landing__lede">
-                TSM Core es un <strong>MES</strong> —Manufacturing Execution System— para operaciones
-                metalmecánicas. Toma la orden de trabajo como raíz y sigue cada componente, cada
-                proceso y cada persona hasta el despacho.
+                TSM Core une la orden de trabajo, el Packing List y los procesos de fabricación.
+                Así, el avance puede consultarse con el componente y el registro que lo explican.
               </p>
               <div className="landing__hero-actions">
-                <a className="landing__action landing__action--primary landing__action--lg" href="#que-es">
-                  Qué es un MES
+                <a className="landing__action landing__action--primary landing__action--lg" href="#flujo">
+                  Ver cómo funciona
                 </a>
-                <a className="landing__action landing__action--ghost landing__action--lg" href="#alcance">
-                  Ver el alcance
+                <a className="landing__action landing__action--ghost landing__action--lg" href="#capacidades">
+                  Qué opera hoy
                 </a>
               </div>
+              <p className="landing__hero-definition">MES para fabricación metalmecánica · de la OT al seguimiento operativo.</p>
             </div>
-            <div className="landing__hero-shot landing__shot landing__shot--left-fade">
+            <figure className="landing__hero-visual">
               <img
-                src="/assets/hero-acero-chispas-ai-1200.webp"
-                srcSet="/assets/hero-acero-chispas-ai-600.webp 600w, /assets/hero-acero-chispas-ai-1200.webp 1200w"
-                sizes="(min-width: 1000px) 50vw, 100vw"
-                alt="Chispas de esmerilado sobre una pieza de acero en un taller oscuro."
+                src={torreVentada}
+                alt="Referencia visual de una torre ventada de celosía con cables de viento anclados."
                 loading="eager"
                 decoding="async"
                 fetchPriority="high"
-                width="1200"
-                height="800"
+                width="1024"
+                height="1536"
               />
-            </div>
+              <figcaption>Torre ventada · visual conceptual</figcaption>
+            </figure>
           </div>
         </section>
 
-        <section className="landing__section" id="que-es" aria-labelledby="landing-que-es">
+        <section className="landing__section landing__section--intro" id="que-es" aria-labelledby="landing-que-es">
           <div className="landing__shell">
-            <div className="landing__split">
-              <div>
-                <h2 className="landing__section-title" id="landing-que-es">
-                  Entre el plan y la máquina <em>hay un vacío.</em>
-                </h2>
-                <p className="landing__prose">
-                  La planificación decide qué hay que fabricar y para cuándo. La máquina corta,
-                  suelda y pinta. Entre esas dos capas está lo que de verdad pasó: qué componente
-                  entró a qué proceso, quién lo hizo, cuándo y en qué estado quedó.
-                </p>
-                <p className="landing__prose">
-                  En la mayoría de plantas ese vacío lo llenan un cuaderno, un grupo de mensajes y
-                  la memoria de dos o tres personas.{' '}
-                  <strong>Un MES es la capa que lo registra</strong>, en el momento en que ocurre.
-                </p>
-              </div>
-              <div className="landing__shot landing__shot--art">
-                <img
-                  src={flujoFabricacion}
-                  alt="Ilustración de un recorrido de fabricación marcado en verde entre estaciones metálicas."
-                  loading="lazy"
-                  decoding="async"
-                  width="1672"
-                  height="941"
-                />
-              </div>
+            <div className="landing__intro-copy">
+              <h2 className="landing__section-title" id="landing-que-es">El plan dice qué fabricar. La planta necesita saber qué pasó.</h2>
+              <p className="landing__prose">Un MES conecta la planificación con la ejecución. Conserva la relación entre orden, componente, proceso y registro para que el seguimiento parta del trabajo documentado.</p>
+              <p className="landing__prose">TSM Core ocupa esa capa para operaciones metalmecánicas. La orden sigue siendo la referencia común cuando el trabajo cambia de puesto, proceso o responsable.</p>
             </div>
-
-            <div className="landing__stack">
-              <div className="landing__layer">
-                <div className="landing__layer-name">
-                  <span className="landing__layer-level">Nivel 4</span>
-                  <span className="landing__layer-title">Planificación</span>
-                </div>
-                <p className="landing__layer-text">
-                  ERP. Qué se fabrica, para qué cliente, con qué materiales y para cuándo.
-                </p>
-              </div>
-              <div className="landing__layer landing__layer--focus">
-                <div className="landing__layer-name">
-                  <span className="landing__layer-level">Nivel 3</span>
-                  <span className="landing__layer-title">Ejecución</span>
-                </div>
-                <p className="landing__layer-text">
-                  <strong>El MES. Aquí vive TSM Core.</strong> Qué componente está en qué proceso,
-                  quién lo trabaja, cuánto lleva avanzado y qué evidencia lo respalda.
-                </p>
-              </div>
-              <div className="landing__layer">
-                <div className="landing__layer-name">
-                  <span className="landing__layer-level">Niveles 0–2</span>
-                  <span className="landing__layer-title">Planta</span>
-                </div>
-                <p className="landing__layer-text">
-                  Las máquinas, los puestos de trabajo y la gente que ejecuta el turno.
-                </p>
-              </div>
+            <div className="landing__mes-bridge" aria-label="Relación entre planificación y ejecución">
+              <div><span>Planificación</span><h3>El trabajo previsto</h3><p>Orden, componentes y ruta de procesos.</p></div>
+              <div className="landing__mes-bridge-center"><strong>MES</strong><span>Conecta el plan con el registro</span></div>
+              <div><span>Planta</span><h3>El trabajo registrado</h3><p>Avance, incidencias y evidencia en contexto.</p></div>
             </div>
           </div>
         </section>
 
-        <div className="landing__shot landing__shot--band landing__band" aria-hidden="true">
-          <img src={componentes} alt="" loading="lazy" decoding="async" width="1600" height="534" />
-        </div>
-
-        <section className="landing__section landing__section--field" id="alcance" aria-labelledby="landing-alcance">
+        <section className="landing__section landing__section--flow" id="flujo" aria-labelledby="landing-flujo">
           <div className="landing__shell">
-            <h2 className="landing__section-title" id="landing-alcance">
-              Todo lo que <em>abarca un MES.</em>
-            </h2>
-            <p className="landing__prose">
-              El modelo funcional MESA define once funciones para un MES, y en los bordes aparecen
-              otras que comparte con el ERP y el almacén. Esta es la disciplina completa.
-            </p>
-            <p className="landing__prose">
-              La tercera columna dice qué opera TSM Core hoy.{' '}
-              <strong>Se declara así a propósito:</strong> un sistema que presume de cubrirlo todo
-              no es un sistema, es un folleto.
-            </p>
-
-            <div className="landing__matrix" role="table" aria-label="Funciones de un MES y cobertura de TSM Core">
-              <div className="landing__matrix-head" role="row">
-                <span className="landing__tag" role="columnheader">Función</span>
-                <span className="landing__tag" role="columnheader">Qué resuelve</span>
-                <span className="landing__tag" role="columnheader">En TSM Core</span>
-              </div>
-
-              <div className="landing__matrix-group" role="rowgroup" aria-label="Modelo funcional MESA">
-                <span className="landing__tag">Modelo funcional MESA · once funciones</span>
-                {MESA_FUNCTIONS.map((capability) => (
-                  <CapabilityRow capability={capability} key={capability.name} />
-                ))}
-              </div>
-
-              <div className="landing__matrix-group" role="rowgroup" aria-label="Frontera con ERP, almacén y máquina">
-                <span className="landing__tag">Frontera con ERP, almacén y máquina</span>
-                {ADJACENT_FUNCTIONS.map((capability) => (
-                  <CapabilityRow capability={capability} key={capability.name} />
-                ))}
-              </div>
+            <div className="landing__section-heading">
+              <h2 className="landing__section-title" id="landing-flujo">De la OT al registro de ejecución.</h2>
+              <p className="landing__prose">Cada dato conserva su lugar en la fabricación. El flujo va de la estructura de la orden al avance consultable, sin separar el proceso de su contexto.</p>
+            </div>
+            <figure className="landing__photo-panel landing__photo-panel--flow">
+              <img src={componentesTorre} alt="Ángulos, barras, placa base y módulos de celosía de una torre ventada dispuestos en un taller; referencia conceptual." loading="lazy" decoding="async" width="1672" height="941" />
+              <figcaption><strong>Los componentes forman una estructura.</strong><span>La OT relaciona materiales, ruta de fabricación y avance consultable.</span></figcaption>
+            </figure>
+            <div className="landing__schedule" aria-label="Secuencia conceptual de procesos, sin fechas ni duraciones reales">
+              <div className="landing__schedule-intro"><span>SECUENCIA DE TRABAJO</span><h3>El cronograma necesita datos de planta.</h3><p>El plan indica el orden. Los registros muestran qué proceso avanzó y qué queda por revisar.</p><small>Esquema conceptual, sin fechas ni duraciones reales.</small></div>
+              <div className="landing__schedule-bars" aria-hidden="true"><div><span>Corte</span><i /></div><div><span>Armado</span><i /></div><div><span>Soldadura</span><i /></div><div><span>Verificación</span><i /></div></div>
+            </div>
+            <div className="landing__flow-steps">
+              <article><h3>Orden de trabajo</h3><p>Identifica el trabajo y concentra su estado.</p></article>
+              <article><h3>Packing List</h3><p>Desglosa los componentes que forman parte de la orden.</p></article>
+              <article><h3>Ruta de procesos</h3><p>Relaciona cada componente con las etapas de fabricación.</p></article>
+              <article><h3>Seguimiento</h3><p>Consulta avance, registros e incidencias en su contexto.</p></article>
             </div>
           </div>
         </section>
 
-        <section className="landing__section" id="sin-mes" aria-labelledby="landing-sin-mes">
-          <div className="landing__shell landing__split">
-            <div>
-              <h2 className="landing__section-title" id="landing-sin-mes">
-                Sin registro, la planta <em>funciona de memoria.</em>
-              </h2>
-              <ul className="landing__losses">
-                <li>
-                  Saber en qué proceso está una OT <strong>exige preguntarle a alguien</strong> que
-                  estuvo ahí.
-                </li>
-                <li>
-                  El avance se reconstruye al cierre, con los datos ya fríos y{' '}
-                  <strong>en disputa</strong>.
-                </li>
-                <li>
-                  Las horas trabajadas se estiman, y <strong>lo que costó realmente una OT</strong>{' '}
-                  no se sabe.
-                </li>
-                <li>
-                  La trazabilidad depende de que <strong>una persona concreta recuerde</strong> lo
-                  que hizo.
-                </li>
-              </ul>
+        <section className="landing__section landing__section--benefits" id="beneficios" aria-labelledby="landing-beneficios">
+          <div className="landing__shell">
+            <div className="landing__section-heading">
+              <h2 className="landing__section-title" id="landing-beneficios">Una estructura se fabrica por partes. Su seguimiento también.</h2>
+              <p className="landing__prose">Un cuerpo plegado y una torre ventada exigen materiales, piezas y procesos distintos. Las imágenes muestran esos trabajos como referencia; el beneficio del MES es mantener su avance vinculado a la OT.</p>
             </div>
-            <div className="landing__shot landing__shot--art">
-              <img
-                src={trazabilidad}
-                alt="Ilustración de piezas mecanizadas conectadas por una ruta verde de trazabilidad."
-                loading="lazy"
-                decoding="async"
-                width="1672"
-                height="941"
-              />
+            <div className="landing__benefit-row">
+              <div className="landing__benefit-image"><img src={planchaCuerpo} alt="Planchas estructurales, pieza plegada y cuerpo poligonal de monopolo en un taller metalmecánico; referencia conceptual." loading="lazy" decoding="async" width="1672" height="941" /></div>
+              <div className="landing__benefit-copy"><h3>Del plano al cuerpo plegado, cada etapa importa.</h3><p>Una OT deja de ser solo un estado general. El seguimiento por componente y proceso permite situar el avance de piezas como las de un monopolo sin perder la relación con el trabajo completo.</p><span>Visibilidad por componente</span></div>
+            </div>
+            <div className="landing__benefit-row landing__benefit-row--reverse">
+              <div className="landing__materials" aria-label="Familias de suministros de una torre ventada"><span>Requerimiento de una OT</span><strong>Planchas estructurales</strong><strong>Ángulos y barras</strong><strong>Pernería y arandelas</strong><strong>Cables y herrajes</strong></div>
+              <div className="landing__benefit-copy"><h3>El suministro también pertenece a una orden.</h3><p>Pernería y herrajes pueden condicionar el trabajo de una torre ventada. TSM Core permite consultar el estado operativo de suministros vinculados a la OT, sin presentarlo como inventario formal.</p><span>Abastecimiento con contexto</span></div>
+            </div>
+            <p className="landing__visual-note">Las fotos representan componentes metalmecánicos de forma conceptual; no muestran una OT específica ni una conexión certificada.</p>
+          </div>
+        </section>
+
+        <section className="landing__section landing__section--capabilities" id="capacidades" aria-labelledby="landing-capacidades">
+          <div className="landing__shell">
+            <div className="landing__section-heading">
+              <h2 className="landing__section-title" id="landing-capacidades">Lo que TSM Core opera hoy.</h2>
+              <p className="landing__prose">La cobertura actual se concentra en la orden y su ejecución. Estas funciones son el punto de partida real del producto.</p>
+            </div>
+            <div className="landing__capability-list">
+              <article><h3>Orden y Packing List</h3><p>Catálogo, vista por OT y estructura de componentes y procesos para consultar el trabajo en su contexto.</p></article>
+              <article><h3>Ejecución por proceso</h3><p>Asignaciones, sesiones, avance e incidencias según permisos y flujos disponibles.</p></article>
+              <article><h3>Seguimiento operativo</h3><p>Vistas de producción, panel de supervisión y alertas a partir de registros existentes.</p></article>
+              <article><h3>Abastecimiento por OT</h3><p>Consulta y actualización del estado de suministros operativos, sin sustituir un sistema de inventario.</p></article>
+              <article><h3>Evidencia fotográfica</h3><p>Consulta y generación de reportes por OT cuando la integración de archivos está configurada.</p></article>
+            </div>
+          </div>
+        </section>
+
+        <section className="landing__section landing__section--scope" id="alcance" aria-labelledby="landing-alcance">
+          <div className="landing__shell">
+            <div className="landing__section-heading">
+              <h2 className="landing__section-title" id="landing-alcance">El mapa completo del MES. Y nuestra cobertura real.</h2>
+              <p className="landing__prose">La disciplina abarca más que la ejecución por OT. Este mapa separa lo que resuelve cada función de lo que TSM Core incluye hoy.</p>
+            </div>
+            <div className="landing__scope-key" aria-label="Estados de cobertura"><span data-state="full">Operativo</span><span data-state="partial">Parcial</span><span data-state="none">No incluido</span></div>
+            <details className="landing__scope-details">
+              <summary>Explorar las funciones del MES y la cobertura de TSM Core <span aria-hidden="true">↗</span></summary>
+              <div className="landing__matrix" role="table" aria-label="Funciones de un MES y cobertura de TSM Core">
+                <div className="landing__matrix-head" role="row">
+                  <span role="columnheader">Función</span>
+                  <span role="columnheader">Qué resuelve</span>
+                  <span role="columnheader">En TSM Core</span>
+                </div>
+                <div className="landing__matrix-group" role="rowgroup" aria-label="Modelo funcional MESA">
+                  <span className="landing__matrix-group-title">Modelo funcional MESA</span>
+                  {MESA_FUNCTIONS.map((capability) => <CapabilityRow capability={capability} key={capability.name} />)}
+                </div>
+                <div className="landing__matrix-group" role="rowgroup" aria-label="Frontera con ERP, almacén y máquina">
+                  <span className="landing__matrix-group-title">Frontera con ERP, almacén y máquina</span>
+                  {ADJACENT_FUNCTIONS.map((capability) => <CapabilityRow capability={capability} key={capability.name} />)}
+                </div>
+              </div>
+            </details>
+          </div>
+        </section>
+
+        <section className="landing__closing" aria-labelledby="landing-cierre">
+          <div className="landing__shell landing__closing-inner">
+            <h2 id="landing-cierre">Menos reconstruir el pasado. Más claridad para la siguiente decisión.</h2>
+            <div className="landing__closing-copy">
+              <p>El registro útil es el que conserva su relación con la orden, el componente y el proceso. Ese es el trabajo que TSM Core ayuda a seguir.</p>
+              <a className="landing__action landing__action--light" href="#flujo">Recorrer el flujo</a>
             </div>
           </div>
         </section>
       </main>
 
       <footer className="landing__footer">
-        <div className="landing__shell">
-          <div className="landing__footer-top">
-            <div className="landing__footer-identity">
-              <div className="landing__footer-brand">
-                <img src={landingMark} alt="" width="42" height="42" />
-                <span className="landing__wordmark">TSM<span>Core</span></span>
-              </div>
-              <p className="landing__footer-tagline">
-                Technology for Smart Manufacturing.<br />
-                Ejecución metalmecánica con contexto.
-              </p>
-            </div>
-            <a className="landing__footer-back" href="#inicio">
-              Volver al inicio
-              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none">
-                <path d="M3 13 13 3M6 3h7v7" stroke="currentColor" strokeWidth="1.5" />
-              </svg>
+        <div className="landing__shell landing__footer-main">
+          <div className="landing__footer-identity">
+            <a className="landing__footer-logo" href="#inicio" aria-label="TSM Core · Volver al inicio">
+              <img src={appLogoDark} alt="" width="100" height="89" />
             </a>
+            <p>Technology for Smart Manufacturing.</p>
+            <strong>Fabricación conectada a su orden de trabajo.</strong>
           </div>
-          <div className="landing__footer-bottom">
-            <span>© {YEAR} TSM Core. Todos los derechos reservados.</span>
-            <span>Software propietario. Acceso restringido. Los datos operativos pertenecen a la empresa que los registra.</span>
+          <nav className="landing__footer-nav" aria-label="Navegación del pie">
+            <span>Explorar</span>
+            {SECTIONS.map((section) => (
+              <a href={`#${section.id}`} key={section.id}>{section.label}</a>
+            ))}
+          </nav>
+          <div className="landing__footer-access">
+            <span>Aplicación</span>
+            <p>Acceso para el personal autorizado de la operación.</p>
+            <a href={loginHref()}>Ingresar a TSM Core <span aria-hidden="true">↗</span></a>
           </div>
+        </div>
+        <div className="landing__shell landing__footer-bottom">
+          <span>© {YEAR} TSM Core · Software propietario.</span>
         </div>
       </footer>
     </div>

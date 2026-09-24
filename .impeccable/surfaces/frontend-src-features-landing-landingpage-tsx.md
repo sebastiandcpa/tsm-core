@@ -2,33 +2,25 @@
 version: 1
 slug: "frontend-src-features-landing-landingpage-tsx"
 primary_target: "frontend/src/features/landing/LandingPage.tsx"
-related_targets: ["frontend/src/app/App.tsx","frontend/src/features/landing/landing.css","frontend/src/features/landing/media/PROCEDENCIA.md"]
+related_targets: ["frontend/src/features/landing/landing.css", "frontend/src/features/landing/media/PROCEDENCIA.md"]
 ---
 
-Superficie pública de tsmcore.com, modo Persuade. Doble audiencia: empresas metalmecánicas que evalúan un MES, y el propio equipo que necesita entender qué es y qué abarca. El único acceso al sistema vive en la barra superior; la página no repite el botón más abajo.
+Superficie pública de tsmcore.com, modo Persuade. Presenta TSM Core como MES para fabricación metalmecánica y explica la relación entre OT, Packing List, componentes, procesos y registros. Distingue siempre las funciones de la disciplina MES de la cobertura operativa actual del producto. La matriz completa conserva sus estados conservadores, accesible en un panel desplegable. No inventar métricas, clientes, testimonios ni pantallas del sistema.
 
-Contenido permitido: definición de MES, el modelo funcional MESA de once funciones, las funciones de frontera con ERP, almacén y máquina, fotografías originales generadas para la página sin marcas de terceros y visuales abstractos generados con IA. Prohibido: clientes, métricas, cifras de cualquier tipo, testimonios, capturas con datos reales, y toda mención a Top Solution Metal. TSM significa Technology for Smart Manufacturing; el sistema no lleva nombre de empresa.
+El usuario pidió un rebranding integral de esta landing. El lenguaje actual combina papel mineral `#F3F0E8`, grafito `#182421`, azul técnico `#2E679F` y cobre `#B75B2B`. Barlow Condensed lleva titulares y nombre de marca; Manrope lleva el cuerpo. Hay tres fotos conceptuales generadas para esta página: torre ventada de portada, componentes de torre en el flujo y planchas/cuerpo plegado en beneficios. El resto de las visualizaciones (plan versus planta, cronograma y suministros) son HTML/CSS, sin capturas fingidas. La procedencia de las fotos está en `media/PROCEDENCIA.md`.
 
-La landing usa un símbolo vectorial propio en verde y blanco junto al nombre TSM Core. El mismo símbolo identifica el login, la barra de la aplicación y el favicon; sobre superficies claras se apoya en una placa oscura para conservar el trazo blanco.
+La landing usa el mismo logotipo completo de engranaje que la aplicación, recoloreado en cobre para esta superficie. El pie oscuro presenta el logo junto a navegación y acceso para personal autorizado. El login, app.tsmcore.com y las pantallas internas conservan el azul original. No tocar asistencia: otro colaborador trabaja esa área.
 
-Regla estructural que no se negocia: **el alcance de la disciplina y la cobertura de este producto son dos columnas separadas.** La matriz enseña las diecisiete funciones completas y declara por cada una si TSM Core la opera, la cubre parcialmente o no la incluye. Ante la duda, el estado baja: almacén y calidad figuran como "No incluido" porque no existe modelo ni controlador propio en `backend/`, aunque haya vista en el frontend. Esa columna es lo único de la página que afirma algo sobre el producto y el dueño debe validarla.
-
-Cero cifras, incluidas las que no llevan dígitos: una fila de siluetas encendidas y apagadas es un conteo y una tasa. Se eliminó por eso.
-
-El pie cierra de forma concisa con el aviso de derechos: software propietario, acceso restringido y titularidad de la información operativa. Si existe una razón social registrada, debe sustituir a «TSM Core» como titular del copyright.
-
-La procedencia de las imágenes creadas para la página se registra en `media/PROCEDENCIA.md`. Reemplazarlas por material del taller propio cuando exista.
+La página usa como referencias concretas las planchas estructurales, barras, ángulos, pernería, arandelas, cable y herrajes de una torre ventada y un monopolo plegado. Las imágenes son conceptuales, no una OT concreta ni una conexión certificada. Evitar atribuir gestión de inventario completo, costes laborales, tiempos o resultados que el producto no acredita.
 
 ## Direction contract
 
-THESIS: El lenguaje material del taller a un lado y el mapa completo de la disciplina al otro. Rechaza la página de producto hecha de secciones con capturas de pantalla y testimonios.
+THESIS: Un editorial de fabricación que une la materia física con los datos necesarios para seguir cada orden.
 
-OWN-WORLD: Negro, verde y blanco, fijado por el cliente. Campo #0A0C0B con placas #141816; blanco #FFFFFF lleva lo importante y es el fondo de la acción primaria; verde de cancha #00A651 en marcas y #12C462 cuando es texto. Archivo sostiene la lectura y los titulares; el wordmark usa Barlow Condensed para distinguir la identidad. Radios de 2 px, píldora en botones. Fotografía industrial original en hero y banda, sin marcas; dos visuales abstractos de IA usan metal oscuro y una ruta verde sin fingir capturas ni datos.
+OWN-WORLD: Papel mineral, tipografía condensada amplia, paneles de grafito y azul, fotografía industrial usada con moderación, información explicada mediante diagramas accesibles del propio frontend.
 
-STORY: El visitante entiende qué abarca un MES, ve declarado qué cubre TSM Core hoy y qué no, y entra al sistema desde la barra superior.
+STORY: Primero la promesa de una orden legible, después qué conecta un MES, luego la ruta de OT a registro, beneficios en monopolos y torres, funciones reales y mapa completo de la disciplina.
 
-FIRST VIEWPORT: Mitad izquierda, titular en versalitas a dos líneas con la segunda en lima, lede y dos acciones que llevan a las secciones. Mitad derecha, foto de esmerilado a sangre hasta el borde de la ventana, con velo hacia el fondo en su borde izquierdo.
+FIRST VIEWPORT: Titular y acciones a la izquierda, torre ventada conceptual a la derecha; acceso a la aplicación en la barra superior.
 
-FORM: Sala de control, índice 7 de mi lista de 7, seed 784b36a2.
-
-FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance
+FINISH: Verificación visual en escritorio y móvil, construcción de frontend y detector de diseño.
