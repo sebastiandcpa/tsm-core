@@ -81,6 +81,7 @@
 .appbar__brand {
   display: flex;
   align-items: center;
+  gap: 8px;
   min-width: 0;
   flex: 0 0 auto;
   padding: 0 20px 0 0;
@@ -99,20 +100,28 @@
 .appbar__brand:hover { opacity: .72; }
 .appbar__brand:focus-visible { outline: 2px solid var(--tsm-border-focus); outline-offset: -2px; box-shadow: none; }
 
-/* Una sola marca en el DOM: AppShell elige el origen según el tema, así que
-   ya no hacen falta cuatro reglas de display para tapar la variante que no
-   toca —ni descargar las dos para mostrar una. */
+.appbar__logo-plate {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  place-items: center;
+  border-radius: 2px;
+  background: #0a0c0b;
+}
 .appbar__logo {
   display: block;
-  width: auto;
-  height: 40px;
-  flex: 0 0 auto;
-  object-fit: contain;
+  width: 28px;
+  height: 28px;
 }
-
-/* En oscuro la marca se lee como silueta blanca, que es como el sistema la
-   venía mostrando. */
-[data-theme="dark"] .appbar__logo--dark { filter: brightness(0) invert(1); }
+.appbar__wordmark {
+  font-family: var(--tsm-font-display);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -.015em;
+  text-transform: uppercase;
+}
+.appbar__wordmark strong { color: var(--tsm-fg-brand); font-weight: 700; }
 
 /* El riel ya no desplaza: son tres grupos que caben siempre. El desbordamiento
    tiene que quedar visible o recortaría los desplegables, que se posicionan

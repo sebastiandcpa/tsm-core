@@ -27,6 +27,16 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 public/
+!frontend/public/
+frontend/public/*
+!frontend/public/assets/
+frontend/public/assets/*
+!frontend/public/assets/tsm-core-mark.svg
+!frontend/public/assets/og-tsm-core.jpg
+!frontend/public/assets/hero-acero-chispas-ai-*.webp
+!frontend/public/assets/apple-touch-icon.png
+!frontend/public/assets/favicon.png
+!frontend/public/assets/favicon.ico
 
 # IDE / OS
 .vscode/

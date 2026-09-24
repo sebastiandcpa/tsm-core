@@ -87,7 +87,12 @@ def compress_response(response):
     mimetype = (response.mimetype or '').lower()
     if mimetype not in COMPRESSIBLE_TYPES:
         return response
-    response.headers.add('Vary', 'Accept-Encoding')
+    # `vary.add` y no `headers.add`: el segundo escribe una SEGUNDA línea
+    # `Vary`, y quien la lea después —la sesión de Flask, que añade `Cookie`
+    # cuando ya terminaron los `after_request`— sólo ve la primera y reescribe
+    # la cabecera entera, borrando esta. `vary` mantiene una sola línea con
+    # todos los nombres, así que el orden en que se añaden deja de importar.
+    response.vary.add('Accept-Encoding')
 
     if response.status_code != 200:
         return response

@@ -5,10 +5,12 @@ import '@fontsource/archivo/latin-400.css'
 import '@fontsource/archivo/latin-500.css'
 import '@fontsource/archivo/latin-700.css'
 import '@fontsource/archivo/latin-800.css'
-import esmerilado from './media/esmerilado-chispas.jpg'
-import corteCnc from './media/corte-cnc.jpg'
-import medicion from './media/medicion-estructura.jpg'
-import componentes from './media/componentes-mecanizados.jpg'
+import '@fontsource/barlow-condensed/latin-500.css'
+import '@fontsource/barlow-condensed/latin-700.css'
+import flujoFabricacion from './media/flujo-fabricacion-ai.webp'
+import trazabilidad from './media/trazabilidad-ai.webp'
+import componentes from './media/componentes-acero-ai.webp'
+import landingMark from './media/tsm-core-landing-mark.svg'
 import { loginHref } from '../../shared/hosts'
 import './landing.css'
 
@@ -30,9 +32,8 @@ import './landing.css'
  * formas que *parecen* no ser cifras: una fila de diez siluetas con ocho
  * encendidas es un conteo y una tasa de asistencia, aunque no lleve dígitos.
  *
- * La fotografía es de stock con licencia comercial, no de una planta de TSM.
- * Su procedencia está en `media/PROCEDENCIA.md` y debe reemplazarse por
- * material propio cuando exista.
+ * Las fotografías y visuales son creaciones para esta landing. Su procedencia
+ * y límites de representación están en `media/PROCEDENCIA.md`.
  */
 
 /**
@@ -44,8 +45,9 @@ import './landing.css'
  * a propósito: ante la duda, baja el estado en vez de subirlo.
  *
  * Los estados de abajo se contrastaron contra `backend/models/` y
- * `backend/controllers/`. Almacén y calidad no tienen ni modelo ni controlador
- * propio, así que bajan a `none` aunque exista una vista en el frontend.
+ * `backend/controllers/`. Almacén sí tiene `MovimientoAlmacen`, pero la
+ * cobertura visible no acredita la función completa de inventario y reservas;
+ * calidad no tiene modelo propio. Ambos quedan conservadoramente en `none`.
  */
 type Coverage = 'full' | 'partial' | 'none'
 
@@ -62,7 +64,7 @@ const MESA_FUNCTIONS: Capability[] = [
   {
     name: 'Asignación y estado de recursos',
     text: 'Qué personas, puestos y herramientas están disponibles, a qué trabajo están asignados y en qué estado se encuentran.',
-    coverage: 'full',
+    coverage: 'partial',
   },
   {
     name: 'Programación detallada',
@@ -77,7 +79,7 @@ const MESA_FUNCTIONS: Capability[] = [
   {
     name: 'Control de documentos',
     text: 'Planos, instrucciones, certificados y registros vigentes junto a la orden que los necesita, en su versión correcta.',
-    coverage: 'full',
+    coverage: 'partial',
   },
   {
     name: 'Recolección de datos',
@@ -107,7 +109,7 @@ const MESA_FUNCTIONS: Capability[] = [
   {
     name: 'Trazabilidad y genealogía',
     text: 'La historia completa de una pieza: de qué material salió, por qué procesos pasó, quién la tocó y cuándo.',
-    coverage: 'full',
+    coverage: 'partial',
   },
   {
     name: 'Análisis de desempeño',
@@ -124,9 +126,9 @@ const ADJACENT_FUNCTIONS: Capability[] = [
     coverage: 'none',
   },
   {
-    name: 'Requerimientos y compras',
+    name: 'Requerimientos operativos',
     text: 'Qué hace falta para ejecutar la orden, quién lo pidió, en qué estado va y qué bloquea la producción.',
-    coverage: 'full',
+    coverage: 'partial',
   },
   {
     name: 'Logística y despacho',
@@ -163,10 +165,11 @@ const SECTIONS = [
 
 function CapabilityRow({ capability }: { capability: Capability }) {
   return (
-    <div className="landing__matrix-row">
-      <div className="landing__matrix-name">{capability.name}</div>
-      <p className="landing__matrix-text">{capability.text}</p>
-      <span className="landing__coverage" data-state={capability.coverage}>
+    <div className="landing__matrix-row" role="row">
+      <div className="landing__matrix-name" role="rowheader">{capability.name}</div>
+      <p className="landing__matrix-text" role="cell">{capability.text}</p>
+      <span className="landing__coverage" data-state={capability.coverage} role="cell">
+        <span className="landing__coverage-prefix">En TSM Core: </span>
         {COVERAGE_LABEL[capability.coverage]}
       </span>
     </div>
@@ -176,10 +179,12 @@ function CapabilityRow({ capability }: { capability: Capability }) {
 export function LandingPage() {
   return (
     <div className="landing">
+      <a className="landing__skip" href="#inicio">Saltar al contenido</a>
       <header className="landing__masthead">
         <div className="landing__shell landing__masthead-inner">
           <a className="landing__brand" href="#inicio">
-            TSM Core
+            <img src={landingMark} alt="" width="36" height="36" />
+            <span className="landing__wordmark">TSM<span>Core</span></span>
           </a>
           <nav className="landing__masthead-nav" aria-label="Secciones">
             {SECTIONS.map((section) => (
@@ -208,12 +213,13 @@ export function LandingPage() {
         ))}
       </nav>
 
-      <main id="inicio">
+      <main id="inicio" tabIndex={-1}>
         <section className="landing__hero" aria-labelledby="landing-headline">
           <div className="landing__hero-grid">
             <div className="landing__hero-copy">
               <h1 className="landing__headline" id="landing-headline">
                 Lo que ocurre en planta,
+                {' '}
                 <em>registrado mientras ocurre.</em>
               </h1>
               <p className="landing__lede">
@@ -232,10 +238,15 @@ export function LandingPage() {
             </div>
             <div className="landing__hero-shot landing__shot landing__shot--left-fade">
               <img
-                src={esmerilado}
-                alt="Operario con careta de protección esmerilando una viga de acero; las chispas saltan sobre el banco de trabajo."
+                src="/assets/hero-acero-chispas-ai-1200.webp"
+                srcSet="/assets/hero-acero-chispas-ai-600.webp 600w, /assets/hero-acero-chispas-ai-1200.webp 1200w"
+                sizes="(min-width: 1000px) 50vw, 100vw"
+                alt="Chispas de esmerilado sobre una pieza de acero en un taller oscuro."
                 loading="eager"
                 decoding="async"
+                fetchPriority="high"
+                width="1200"
+                height="800"
               />
             </div>
           </div>
@@ -259,12 +270,14 @@ export function LandingPage() {
                   <strong>Un MES es la capa que lo registra</strong>, en el momento en que ocurre.
                 </p>
               </div>
-              <div className="landing__shot">
+              <div className="landing__shot landing__shot--art">
                 <img
-                  src={corteCnc}
-                  alt="Cabezal de una máquina de corte por control numérico trabajando sobre una plancha de acero."
+                  src={flujoFabricacion}
+                  alt="Ilustración de un recorrido de fabricación marcado en verde entre estaciones metálicas."
                   loading="lazy"
                   decoding="async"
+                  width="1672"
+                  height="941"
                 />
               </div>
             </div>
@@ -303,7 +316,7 @@ export function LandingPage() {
         </section>
 
         <div className="landing__shot landing__shot--band landing__band" aria-hidden="true">
-          <img src={componentes} alt="" loading="lazy" decoding="async" />
+          <img src={componentes} alt="" loading="lazy" decoding="async" width="1600" height="534" />
         </div>
 
         <section className="landing__section landing__section--field" id="alcance" aria-labelledby="landing-alcance">
@@ -321,26 +334,26 @@ export function LandingPage() {
               no es un sistema, es un folleto.
             </p>
 
-            <div className="landing__matrix">
-              <div className="landing__matrix-head">
-                <span className="landing__tag">Función</span>
-                <span className="landing__tag">Qué resuelve</span>
-                <span className="landing__tag">En TSM Core</span>
+            <div className="landing__matrix" role="table" aria-label="Funciones de un MES y cobertura de TSM Core">
+              <div className="landing__matrix-head" role="row">
+                <span className="landing__tag" role="columnheader">Función</span>
+                <span className="landing__tag" role="columnheader">Qué resuelve</span>
+                <span className="landing__tag" role="columnheader">En TSM Core</span>
               </div>
 
-              <div className="landing__matrix-group">
+              <div className="landing__matrix-group" role="rowgroup" aria-label="Modelo funcional MESA">
                 <span className="landing__tag">Modelo funcional MESA · once funciones</span>
+                {MESA_FUNCTIONS.map((capability) => (
+                  <CapabilityRow capability={capability} key={capability.name} />
+                ))}
               </div>
-              {MESA_FUNCTIONS.map((capability) => (
-                <CapabilityRow capability={capability} key={capability.name} />
-              ))}
 
-              <div className="landing__matrix-group">
+              <div className="landing__matrix-group" role="rowgroup" aria-label="Frontera con ERP, almacén y máquina">
                 <span className="landing__tag">Frontera con ERP, almacén y máquina</span>
+                {ADJACENT_FUNCTIONS.map((capability) => (
+                  <CapabilityRow capability={capability} key={capability.name} />
+                ))}
               </div>
-              {ADJACENT_FUNCTIONS.map((capability) => (
-                <CapabilityRow capability={capability} key={capability.name} />
-              ))}
             </div>
           </div>
         </section>
@@ -369,16 +382,15 @@ export function LandingPage() {
                   que hizo.
                 </li>
               </ul>
-              <p className="landing__close-note">
-                El acceso a TSM Core está restringido al personal autorizado de la operación.
-              </p>
             </div>
-            <div className="landing__shot">
+            <div className="landing__shot landing__shot--art">
               <img
-                src={medicion}
-                alt="Operario midiendo con flexómetro una estructura metálica sobre la mesa de armado."
+                src={trazabilidad}
+                alt="Ilustración de piezas mecanizadas conectadas por una ruta verde de trazabilidad."
                 loading="lazy"
                 decoding="async"
+                width="1672"
+                height="941"
               />
             </div>
           </div>
@@ -388,34 +400,26 @@ export function LandingPage() {
       <footer className="landing__footer">
         <div className="landing__shell">
           <div className="landing__footer-top">
-            <div>
-              <div className="landing__footer-name">TSM Core</div>
+            <div className="landing__footer-identity">
+              <div className="landing__footer-brand">
+                <img src={landingMark} alt="" width="42" height="42" />
+                <span className="landing__wordmark">TSM<span>Core</span></span>
+              </div>
               <p className="landing__footer-tagline">
-                Technology for Smart Manufacturing. Sistema de ejecución de manufactura para
-                operaciones metalmecánicas.
+                Technology for Smart Manufacturing.<br />
+                Ejecución metalmecánica con contexto.
               </p>
             </div>
-            <div className="landing__rights">
-              <p>
-                <strong>TSM Core es software propietario.</strong> Su código fuente, su base de
-                datos, su diseño de interfaz y su documentación son obra protegida. Queda
-                prohibida su reproducción, distribución, descompilación o uso derivado sin
-                autorización escrita del titular.
-              </p>
-              <p>
-                El acceso está restringido al personal autorizado de la operación. Las
-                credenciales son personales e intransferibles, y toda sesión queda registrada.
-              </p>
-              <p>
-                La información operativa que el sistema almacena —órdenes, clientes, personal
-                e histórico de producción— pertenece a la empresa que lo opera y no se cede a
-                terceros.
-              </p>
-            </div>
+            <a className="landing__footer-back" href="#inicio">
+              Volver al inicio
+              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none">
+                <path d="M3 13 13 3M6 3h7v7" stroke="currentColor" strokeWidth="1.5" />
+              </svg>
+            </a>
           </div>
           <div className="landing__footer-bottom">
             <span>© {YEAR} TSM Core. Todos los derechos reservados.</span>
-            <span>Fotografía de taller bajo licencia Unsplash.</span>
+            <span>Software propietario. Acceso restringido. Los datos operativos pertenecen a la empresa que los registra.</span>
           </div>
         </div>
       </footer>

@@ -40,6 +40,36 @@ class JsonFormatter(logging.Formatter):
         return json.dumps(payload, ensure_ascii=False)
 
 
+#: Parámetros de ruta cuyo valor es una credencial y no debe quedar escrito.
+#:
+#: Existe por `POST /api/v1/attendance/events/hook/<token>`. La pantalla «HTTP
+#: Listening» del terminal Hikvision no permite escribir cabeceras, así que el
+#: token del equipo viaja en la URL —el propio controlador lo documenta como
+#: «esta URL es el secreto»—. El registro estructurado escribía `request.path`
+#: tal cual, de modo que cada entrega del terminal, que son continuas, dejaba
+#: el token en claro en la salida estándar y en cualquier agregador detrás.
+#:
+#: El nombre del parámetro es lo que se mira, no la ruta: una ruta nueva con un
+#: `<token>` queda cubierta sin que nadie tenga que acordarse de esta lista.
+SECRET_VIEW_ARGS = frozenset({'token'})
+
+REDACTED = '<redacted>'
+
+
+def loggable_path(path, view_args=None):
+    """`path` con los valores secretos sustituidos.
+
+    Se sustituye el valor, no el segmento por posición: así la ruta sigue
+    siendo legible —se ve *qué* se pidió— sin llevar la credencial.
+    """
+    if not view_args:
+        return path
+    for name, value in view_args.items():
+        if name in SECRET_VIEW_ARGS and value:
+            path = path.replace(str(value), REDACTED)
+    return path
+
+
 def configure_structured_logging(app):
     handler = logging.StreamHandler()
     handler.setFormatter(JsonFormatter())
@@ -70,7 +100,7 @@ def configure_structured_logging(app):
             'request_completed',
             extra={
                 'method': request.method,
-                'path': request.path,
+                'path': loggable_path(request.path, request.view_args),
                 'status': response.status_code,
                 'duration_ms': duration_ms,
             },

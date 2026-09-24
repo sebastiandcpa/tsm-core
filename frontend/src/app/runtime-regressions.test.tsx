@@ -183,7 +183,7 @@ describe('production route ribbon honesty', () => {
 })
 
 describe('AppShell brand header', () => {
-  it('renders light and dark logo assets without duplicate branding', () => {
+  it('renders the shared mark and a single wordmark', () => {
     const admin = user(['administrador_sistema'], adminPermissions)
     const { container } = render(
       <MemoryRouter initialEntries={['/dashboard']}>
@@ -198,19 +198,15 @@ describe('AppShell brand header', () => {
     expect(brand?.tagName).toBe('A')
     expect(brand?.getAttribute('href')).toBe('/dashboard')
     expect(brand?.getAttribute('aria-label')).toBe('TSM Core · Ir a Dashboard')
-    expect(brand?.textContent).toBe('')
+    expect(brand?.textContent).toBe('TSM Core')
 
-    // Antes había dos <img>, una oculta por CSS, y el navegador descargaba las
-    // dos variantes en cada carga para mostrar una. Ahora AppShell elige el
-    // origen según el tema y sólo una marca llega al DOM.
     const logos = container.querySelectorAll('img.appbar__logo')
     expect(logos).toHaveLength(1)
 
     const logo = logos[0] as HTMLImageElement
-    expect(logo.getAttribute('src')).toContain('tsm-core-logo-light')
-    expect(logo.className).toContain('appbar__logo--light')
+    expect(logo.getAttribute('src')).toMatch(/^data:image\/svg\+xml/)
     expect(logo.getAttribute('alt')).toBe('')
-    expect(container.querySelector('.appbar__logo--dark')).toBeNull()
+    expect(container.querySelectorAll('.appbar__wordmark')).toHaveLength(1)
     expect(container.querySelector('.appbar__brand-desc')).toBeNull()
   })
 })

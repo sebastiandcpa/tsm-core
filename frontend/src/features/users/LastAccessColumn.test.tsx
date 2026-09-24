@@ -112,7 +112,8 @@ describe('Último acceso en Administración', () => {
   it('usa el mismo formateador del proyecto para cada distancia', () => {
     // Una sola implementación de formato: la de shared/businessTime.
     expect(formatRelativeBusinessTime(isoMinutesAgo(2))).toBe('Hace 2 min')
-    expect(formatRelativeBusinessTime(isoMinutesAgo(120))).toBe('Hace 2 h')
+    // Dos horas pueden caer ayer si la suite corre después de medianoche en Lima.
+    expect(formatRelativeBusinessTime(isoMinutesAgo(120))).toMatch(/^(Hace 2 h|Ayer, )/)
     expect(formatRelativeBusinessTime(null)).toBeNull()
     const older = formatRelativeBusinessTime(new Date(Date.now() - 5 * 86400000))
     expect(older).toMatch(/^\d{2}\/\d{2}\/\d{4} /)
@@ -155,10 +156,11 @@ describe('Último acceso en Administración', () => {
   })
 
   it('distingue a quien usa el sistema de quien sólo dejó la página abierta', async () => {
+    const offlineSince = isoMinutesAgo(120)
     stub([
       person({ id: 1, nombre: 'Ana Activa', username: 'ana', presencia: { estado: 'activo', desde: isoMinutesAgo(1) } }),
       person({ id: 2, nombre: 'Iván Inactivo', username: 'ivan', presencia: { estado: 'inactivo', desde: isoMinutesAgo(40) } }),
-      person({ id: 3, nombre: 'Dora Desconectada', username: 'dora', ultimo_acceso: isoMinutesAgo(300), presencia: { estado: 'desconectado', desde: isoMinutesAgo(120) } }),
+      person({ id: 3, nombre: 'Dora Desconectada', username: 'dora', ultimo_acceso: isoMinutesAgo(300), presencia: { estado: 'desconectado', desde: offlineSince } }),
     ])
     renderSettings()
 
@@ -171,7 +173,7 @@ describe('Último acceso en Administración', () => {
 
     // Desconectado: su última señal, no el último inicio de sesión.
     const offline = screen.getByRole('row', { name: /Dora Desconectada/ })
-    expect(within(offline).getByText('Hace 2 h')).toBeTruthy()
+    expect(within(offline).getByText(formatRelativeBusinessTime(offlineSince)!)).toBeTruthy()
 
     expect(screen.getByText('1 activo ahora')).toBeTruthy()
     expect(screen.getByText('1 ausente')).toBeTruthy()

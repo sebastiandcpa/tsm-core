@@ -158,25 +158,42 @@ html[data-surface='login'] body {
   display: grid;
   justify-items: start;
   width: fit-content;
-  justify-items: center;
-  gap: .4rem;
+  gap: .55rem;
   padding: clamp(1.5rem, 2.6vw, 2.25rem);
 }
 
+.login-brand__wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: .65rem;
+  color: #fff;
+  font-family: var(--tsm-font-display);
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: .025em;
+  line-height: 1;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.login-brand__wordmark strong { color: #48d988; font-weight: 700; }
+.login-brand__symbol {
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  flex: none;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, .18);
+  border-radius: 2px;
+  background: #0a0c0b;
+}
 .login-brand__logo {
   display: block;
-  width: clamp(5.25rem, 6.5vw, 6.5rem);
-  max-width: 100%;
-  height: auto;
-  object-fit: contain;
+  width: 2rem;
+  height: 2rem;
 }
 
-/* <picture> envuelve la marca sólo para elegir variante; no debe introducir
-   una caja intermedia en la retícula de la identidad. */
-.login-brand__identity picture { display: contents; }
-
 .login-brand p {
-  max-width: 6.5rem;
+  max-width: none;
   margin: 0;
   color: rgba(247, 249, 250, .82);
   font-size: .625rem;
@@ -576,7 +593,8 @@ html[data-surface='login'] body {
   .login-art,
   .login-art-toggle { display: none; }
   .login-brand__identity { width: auto; justify-items: center; gap: .4rem; padding: 0 1.5rem; }
-  .login-brand__logo { width: 6.5rem; }
+  .login-brand__wordmark { color: var(--tsm-fg-default); }
+  .login-brand__wordmark strong { color: #087d3c; }
   .login-brand p { max-width: none; color: var(--tsm-fg-subtle); font-size: .72rem; }
   .login-card {
     width: 100%;

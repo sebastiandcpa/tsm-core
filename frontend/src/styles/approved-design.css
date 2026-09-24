@@ -397,6 +397,8 @@ select optgroup { font-weight: 700; }
 .orders-card { border-color: var(--tsm-border); border-radius: var(--tsm-radius-panel); background: var(--tsm-bg-surface); box-shadow: none; }
 .orders-card:hover { border-color: var(--tsm-border-selected); background: var(--tsm-bg-hover); box-shadow: none; transform: none; }
 .workspace-modal__dialog { border-radius: var(--tsm-radius-panel); }
+.workspace-modal__dialog { max-height: min(720px, calc(100dvh - 2rem)); }
+.workspace-modal__footer { flex-wrap: wrap; }
 
 /* Dense production safety: presentation only. Sticky positions and widths live
    in production-order.css and are deliberately not restated here. */
@@ -450,6 +452,14 @@ select optgroup { font-weight: 700; }
   .summary-strip strong { font-size: 18px; }
   .data-table-scroll,
   .production-matrix-scroll { scrollbar-gutter: auto; }
+}
+
+@media (pointer: coarse) {
+  .field input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+  .field select,
+  .field textarea { min-height: 44px; font-size: 16px; }
+  .workspace-modal__footer .button,
+  .workspace-modal__header .icon-button { min-height: 44px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

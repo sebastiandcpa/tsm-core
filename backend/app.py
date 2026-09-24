@@ -16,6 +16,15 @@ from sqlalchemy.exc import ArgumentError
 from utils.database_settings import apply_ssl_defaults, describe, engine_options
 from utils.http_compression import install_compression
 from utils.logging_config import configure_structured_logging
+from utils.security_headers import (
+    content_security_policy,
+    inline_script_hashes,
+    is_public_host,
+    public_hosts,
+    robots_tag,
+    robots_txt,
+    sitemap_xml,
+)
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 PROJECT_ROOT = Path(__file__).resolve().parent
@@ -429,6 +438,76 @@ def ratelimit_exceeded(_error):
     return message, 429
 
 
+#: Errores que los blueprints heredados producen con `abort()`, y que hasta
+#: ahora salían como la página HTML por omisión de Werkzeug.
+#:
+#: Los controladores de `/api/v1` ya devuelven JSON por su cuenta; los que
+#: preceden a `/api/v1` —`/api/produccion`, `/api/seguimiento`, `/reporte/api`—
+#: usan `permission_required`, que llama a `abort(403)`. El cliente del SPA
+#: espera JSON y recibía HTML, así que el mensaje real del fallo se perdía y la
+#: interfaz sólo podía enseñar un error genérico.
+#:
+#: El reparto lo decide `_expects_json_response()`: una navegación normal del
+#: navegador sigue recibiendo la página de siempre.
+_JSON_ERROR_CONTRACT = {
+    403: ('FORBIDDEN', 'No tienes permiso para realizar esta operación.'),
+    404: ('NOT_FOUND', 'El recurso solicitado no existe.'),
+    405: ('METHOD_NOT_ALLOWED', 'La operación no está permitida en esta ruta.'),
+}
+#: `413` queda deliberadamente fuera. Los controladores que tienen un límite
+#: propio —fotos de seguimiento, reporte fotográfico— ya devuelven su propio
+#: 413 con el motivo concreto («supera N MB», «formato no admitido»), y esos
+#: cuerpos están cubiertos por pruebas. Un manejador global no los tocaría
+#: (Flask sólo atiende excepciones lanzadas, no códigos devueltos), pero sí
+#: cambiaría el único 413 que queda —el de Werkzeug al pasarse de
+#: `MAX_CONTENT_LENGTH`— sin que nadie lo haya pedido.
+
+
+def _json_error_response(status):
+    code, message = _JSON_ERROR_CONTRACT[status]
+    return jsonify({
+        'success': False,
+        'error': {'code': code, 'message': message},
+    }), status
+
+
+def _register_json_error_handler(status):
+    @app.errorhandler(status)
+    def handler(error):
+        if _expects_json_response():
+            return _json_error_response(status)
+        # Werkzeug ya sabe pintar su propia página; devolver la excepción deja
+        # intacto el cuerpo HTML que recibía el navegador antes de este cambio.
+        return error.get_response()
+
+    handler.__name__ = f'json_error_{status}'
+
+
+for _status in _JSON_ERROR_CONTRACT:
+    _register_json_error_handler(_status)
+
+
+@app.errorhandler(500)
+def internal_error(_error):
+    """Nunca describe el fallo: sólo dice que ocurrió y en qué formato.
+
+    El detalle ya está en el registro estructurado con su `request_id`, que es
+    donde puede leerlo quien opera el sistema. Repetirlo en la respuesta sería
+    contarle al cliente cómo está construido el servidor por dentro.
+
+    El argumento puede ser la excepción original —no una `HTTPException`—
+    cuando Flask atiende un fallo no controlado, así que no se le pide nada:
+    la respuesta se construye desde cero en los dos formatos.
+    """
+    message = 'Ocurrió un error inesperado. Vuelve a intentarlo.'
+    if _expects_json_response():
+        return jsonify({
+            'success': False,
+            'error': {'code': 'INTERNAL_ERROR', 'message': message},
+        }), 500
+    return message, 500
+
+
 @app.errorhandler(CSRFError)
 def csrf_error(error):
     message = 'Tu sesión de seguridad venció. Actualiza la página e inténtalo nuevamente.'
@@ -482,15 +561,69 @@ def issue_csrf_cookie(response):
     return response
 
 
+#: Hosts que sí deben indexarse. Se resuelve una vez al arrancar: la variable
+#: no cambia durante la vida del proceso y así cada respuesta no vuelve a
+#: parsear la lista.
+PUBLIC_LANDING_HOSTS = public_hosts()
+
+#: `False` publica la política en modo informe (`...-Report-Only`), que registra
+#: en la consola del navegador lo que habría bloqueado sin bloquear nada. Es la
+#: vía para estrenar la política en un entorno real antes de aplicarla.
+CSP_ENFORCED = not _env_flag('CSP_REPORT_ONLY')
+CSP_ENABLED = _env_flag('CSP_ENABLED', default=True)
+
+_csp_cache = {'signature': None, 'policy': None}
+
+
+def _current_csp():
+    """Política vigente, recalculada sólo si el `index.html` del build cambió.
+
+    La firma es `(existe, mtime, tamaño)`: un `npm run build` nuevo cambia el
+    hash del script del tema, y sin reconocerlo la política quedaría bloqueando
+    el script que ella misma autorizaba antes.
+    """
+    try:
+        stat = _REACT_INDEX.stat()
+        signature = (True, stat.st_mtime_ns, stat.st_size)
+    except OSError:
+        signature = (False, 0, 0)
+
+    if _csp_cache['signature'] != signature:
+        _csp_cache['policy'] = content_security_policy(
+            inline_script_hashes(_REACT_INDEX),
+            upgrade_insecure=is_production,
+        )
+        _csp_cache['signature'] = signature
+    return _csp_cache['policy']
+
+
 @app.after_request
 def set_security_headers(response):
     response.headers.setdefault('X-Content-Type-Options', 'nosniff')
     response.headers.setdefault('X-Frame-Options', 'SAMEORIGIN')
     response.headers.setdefault('Referrer-Policy', 'strict-origin-when-cross-origin')
     response.headers.setdefault('Permissions-Policy', 'camera=(), microphone=(), geolocation=()')
-    # La aplicación es de uso interno: ninguna respuesta (páginas, API,
-    # imágenes) debe indexarse, archivarse ni mostrarse como resultado.
-    response.headers.setdefault('X-Robots-Tag', 'noindex, nofollow, noarchive, nosnippet')
+    if CSP_ENABLED:
+        header = (
+            'Content-Security-Policy' if CSP_ENFORCED
+            else 'Content-Security-Policy-Report-Only'
+        )
+        response.headers.setdefault(header, _current_csp())
+    # El espacio de trabajo es de uso interno: ninguna respuesta (páginas, API,
+    # imágenes) debe indexarse, archivarse ni mostrarse como resultado. Las
+    # únicas excepciones son la raíz del host público de la landing y los
+    # recursos que esa página referencia.
+    if PUBLIC_LANDING_HOSTS:
+        # Con el reparto activo la respuesta depende del `Host`, así que una
+        # caché compartida no puede reutilizar la de un dominio para el otro.
+        # Para el navegador es inocuo: su caché ya es por origen.
+        response.vary.add('Host')
+    tag = robots_tag(
+        public=is_public_host(request.host, PUBLIC_LANDING_HOSTS),
+        path=request.path,
+    )
+    if tag:
+        response.headers.setdefault('X-Robots-Tag', tag)
     if is_production and request.is_secure:
         response.headers.setdefault(
             'Strict-Transport-Security',
@@ -612,12 +745,47 @@ def _is_spa_route(path: str) -> bool:
 #: Esa cabecera sólo se lee *después* de descargar la página; robots.txt evita
 #: el rastreo de entrada. Hasta ahora /robots.txt respondía 404, que los
 #: buscadores interpretan como "puedes rastrear todo".
-_ROBOTS_TXT = 'User-agent: *\nDisallow: /\n'
+def _public_base_url():
+    """Origen absoluto del host público, para las URL que deben serlo.
+
+    `robots.txt` y el sitemap exigen URL absolutas. Se construye con el `Host`
+    de la petición —ya resuelto por ProxyFix— y no con `PRODUCT_DOMAIN`: el
+    reparto lo decide el `Host`, así que usar otra fuente podría anunciar un
+    dominio distinto del que respondió.
+    """
+    scheme = 'https' if (is_production or request.is_secure) else request.scheme
+    return f'{scheme}://{request.host}'
 
 
 @app.route('/robots.txt')
-def robots_txt():
-    return Response(_ROBOTS_TXT, mimetype='text/plain')
+def robots_txt_resource():
+    """El cuerpo depende del `Host`.
+
+    El dominio del espacio de trabajo sigue cerrado por completo; el de la
+    landing permite la raíz y cierra la superficie de aplicación. `Vary: Host`
+    lo pone `set_security_headers` para todas las respuestas.
+    """
+    public = is_public_host(request.host, PUBLIC_LANDING_HOSTS)
+    body = robots_txt(
+        public=public,
+        sitemap_url=f'{_public_base_url()}/sitemap.xml' if public else None,
+    )
+    return Response(body, mimetype='text/plain')
+
+
+@app.route('/sitemap.xml')
+def sitemap_xml_resource():
+    """Sitemap del host público. En el dominio privado no existe: 404.
+
+    Lleva una sola URL, la landing, porque es la única página pública que hay.
+    No se declara `lastmod`: la fecha real sería la del despliegue del build y
+    no se puede conocer aquí con certeza, y un `lastmod` inventado es peor que
+    ninguno porque el buscador se lo cree.
+    """
+    if not is_public_host(request.host, PUBLIC_LANDING_HOSTS):
+        from flask import abort
+        abort(404)
+    return Response(sitemap_xml(_public_base_url()), mimetype='application/xml')
 
 
 @app.route('/')

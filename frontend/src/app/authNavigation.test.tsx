@@ -39,12 +39,12 @@ afterEach(() => {
 
 
 describe('La pantalla pública descarta la ruta protegida', () => {
-  it('deja la URL en la raíz cuando la sesión cerrada estaba en /production', async () => {
+  it('deja la URL en /login cuando la sesión cerrada estaba en /production', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(anonymous))
     renderApp('/production')
 
     await screen.findByLabelText('Usuario')
-    await waitFor(() => expect(screen.getByTestId('pathname').textContent).toBe('/'))
+    await waitFor(() => expect(screen.getByTestId('pathname').textContent).toBe('/login'))
   })
 
   it('tampoco conserva el detalle de una OT como destino pendiente', async () => {
@@ -52,7 +52,7 @@ describe('La pantalla pública descarta la ruta protegida', () => {
     renderApp('/orders/2026-0010')
 
     await screen.findByLabelText('Usuario')
-    await waitFor(() => expect(screen.getByTestId('pathname').textContent).toBe('/'))
+    await waitFor(() => expect(screen.getByTestId('pathname').textContent).toBe('/login'))
     // No queda ningún rastro del destino protegido al que se intentó entrar.
     expect(screen.getByTestId('pathname').textContent).not.toContain('orders')
   })

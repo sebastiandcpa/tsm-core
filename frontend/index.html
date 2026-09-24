@@ -3,14 +3,45 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#182832" />
-    <title>TSM Core</title>
-    <meta name="robots" content="noindex, nofollow, noarchive, nosnippet" />
-    <link rel="icon" href="/src/assets/favicon.ico" sizes="any" />
-    <link rel="icon" type="image/png" href="/src/assets/favicon.png" sizes="64x64" />
-    <link rel="apple-touch-icon" href="/src/assets/apple-touch-icon.png" />
+    <title>TSM Core | MES para fabricación metalmecánica</title>
+    <meta data-public-meta name="description" content="TSM Core registra la ejecución de órdenes de trabajo, componentes, procesos y personas en operaciones metalmecánicas. Conoce qué abarca un MES y la cobertura actual del sistema." />
+    <meta data-public-meta property="og:type" content="website" />
+    <meta data-public-meta property="og:locale" content="es_PE" />
+    <meta data-public-meta property="og:title" content="TSM Core | MES para fabricación metalmecánica" />
+    <meta data-public-meta property="og:description" content="Conoce qué abarca un MES y la cobertura actual de TSM Core para operaciones metalmecánicas." />
+    <meta data-public-meta property="og:url" content="https://tsmcore.com/" />
+    <meta data-public-meta property="og:image" content="https://tsmcore.com/assets/og-tsm-core.jpg" />
+    <meta data-public-meta property="og:image:width" content="1200" />
+    <meta data-public-meta property="og:image:height" content="630" />
+    <meta data-public-meta property="og:image:alt" content="Chispas sobre acero en un taller metalmecánico" />
+    <meta data-public-meta name="twitter:card" content="summary_large_image" />
+    <link data-public-meta rel="canonical" href="https://tsmcore.com/" />
+    <link rel="icon" type="image/svg+xml" href="/assets/tsm-core-mark.svg" />
+    <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />
     <script>
       (function () {
+        var publicPage = /^(www\.)?tsmcore\.com$/.test(location.hostname) && location.pathname === '/';
+        if (publicPage) {
+          var heroPreload = document.createElement('link');
+          heroPreload.rel = 'preload';
+          heroPreload.as = 'image';
+          heroPreload.href = '/assets/hero-acero-chispas-ai-1200.webp';
+          heroPreload.imageSrcset = '/assets/hero-acero-chispas-ai-600.webp 600w, /assets/hero-acero-chispas-ai-1200.webp 1200w';
+          heroPreload.imageSizes = '(min-width: 1000px) 50vw, 100vw';
+          document.head.appendChild(heroPreload);
+        }
+        function meta(key, value) {
+          var element = document.createElement('meta');
+          element.name = key;
+          element.content = value;
+          document.head.appendChild(element);
+        }
+        meta('theme-color', publicPage ? '#0a0c0b' : '#182832');
+        if (!publicPage) {
+          document.title = 'Acceso | TSM Core';
+          document.querySelectorAll('[data-public-meta]').forEach(function (element) { element.remove(); });
+          meta('robots', 'noindex, nofollow, noarchive, nosnippet');
+        }
         try {
           var stored = localStorage.getItem('tsm.theme');
           document.documentElement.setAttribute('data-theme', stored === 'dark' ? 'dark' : 'light');

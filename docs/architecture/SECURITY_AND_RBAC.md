@@ -167,17 +167,122 @@ explicit limit today: `/health/live` and `/health` are `@limiter.exempt`
 (irrelevant, since there's no default to exempt from), and the photo-report
 endpoint (`POST /api/v1/production/orders/<id>/photo-report`) carries an
 explicit `@limiter.limit(REPORT_RATE_LIMIT, ...)`, default `'3 per minute'`,
-configurable via the `REPORT_RATE_LIMIT` env var. **Login has no rate
-limit** — worth flagging as a hardening item, not fixed here.
+configurable via the `REPORT_RATE_LIMIT` env var.
+
+**Login rate limiting has since been added** and this paragraph's earlier claim
+that it was missing is obsolete (re-verified 2026-09-24 against
+`controllers/api_v1_controller.py`): `POST /api/v1/auth/login` carries two
+limits, one keyed on the client address (`LOGIN_IP_RATE_LIMIT`) and one on the
+*submitted* username (`LOGIN_USERNAME_RATE_LIMIT`), so rotating source
+addresses does not buy extra guesses against one account.
+`POST /api/v1/auth/password-reset-requests` carries the same pair, and the
+attendance ingest routes carry `INGEST_RATE_LIMIT`. Independently of the rate
+limiter, `services/auth_security_service.py` locks an account for 15 minutes
+after 3 failures (`LOCK_THRESHOLD`/`LOCK_DURATION`), counts failures **per
+submitted username whether or not the account exists**, and verifies a dummy
+hash when it does not — so neither the timing nor the response body
+distinguishes a real account from an invented one.
 
 ## Security headers (verified, `app.py` response hook)
 
 `X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff`,
 `Referrer-Policy: strict-origin-when-cross-origin` set unconditionally.
 `Strict-Transport-Security` is set only when `is_production and
-request.is_secure`. **No `Content-Security-Policy` header is set** — not
-present in `app.py`'s response hook; worth a deliberate decision if this
-matters for the deployment target.
+request.is_secure`.
+
+`Content-Security-Policy` **is** set, built in
+[`utils/security_headers.py`](../../backend/utils/security_headers.py) and
+published by the same `app.py` hook. The policy is enumerated from what the
+SPA actually uses, so the parts that look lax are load-bearing, not oversights:
+
+- `script-src 'self' 'sha256-…'` — deliberately **no `'unsafe-inline'`**. The
+  only inline script is the theme/meta block in the built `index.html`, and it
+  is authorized by hash. The hash is read from `frontend/dist/index.html` at
+  request time and recomputed when that file's mtime/size changes, so
+  `npm run build` needs no backend change. Two hashes are published per inline
+  script when the file has CRLF endings (the HTML parser normalizes newlines
+  before the digest is computed; publishing both removes the guesswork).
+- `style-src 'self' 'unsafe-inline'` and `img-src 'self' data: blob:` — the
+  photographic report opens as a `blob:` document, which **inherits this
+  policy**, and it carries an inline `<style>` plus `data:` images. Tightening
+  `style-src` silently un-styles the report.
+- `frame-src 'self' blob:` — the PDF preview is an `<iframe>` over a local blob.
+- `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`,
+  `frame-ancestors 'self'`, `connect-src 'self'`.
+
+`CSP_REPORT_ONLY=True` switches to `Content-Security-Policy-Report-Only` (log
+what would break without breaking it); `CSP_ENABLED=False` removes the header.
+
+## Search-engine exposure (`X-Robots-Tag`, `/robots.txt`)
+
+The workspace is private and every response carries
+`X-Robots-Tag: noindex, nofollow, noarchive, nosnippet`, with `/robots.txt`
+returning `Disallow: /`.
+
+Since the domain split (`tsmcore.com` = public landing,
+`app.tsmcore.com` = workspace, one container, decided by `Host`) that blanket
+rule also suppressed the public landing, whose built `index.html` ships a
+canonical URL, description and `og:*` tags that only make sense if the page can
+be indexed. The split is now **host-aware but opt-in**: with
+`PUBLIC_LANDING_HOST` unset the behavior is exactly the historical one (nothing
+indexable). Set it to `tsmcore.com` and that host's `/` — plus `/assets/*`, so
+the `og:image` is fetchable and indexable — drops the `noindex` header, and its
+`/robots.txt` allows `/` while disallowing every application path. The
+workspace host is unaffected either way. Responses carry `Vary: Host`, since a
+shared cache must not serve one domain's answer to the other.
+
+### One `Vary` header, three contributors
+
+`Vary` is written by three layers at three different moments: `Host` in
+`set_security_headers`, `Accept-Encoding` in `utils/http_compression.py` (the
+last `after_request`), and `Cookie` by Flask's session handling, which runs
+*after* every `after_request`. They must all land on a **single** `Vary` line.
+
+`response.headers.add('Vary', …)` writes a *second* header line, and whatever
+reads it next sees only the first and rewrites the whole header — silently
+dropping the other. Adding `Host` did exactly that to `Accept-Encoding`, which
+would have let a shared cache hand a gzipped body to a client that never asked
+for one. `http_compression.py` now uses `response.vary.add(…)` like the others,
+which keeps one merged line and makes the ordering irrelevant.
+`test_every_vary_condition_survives_on_one_header` is the guard; nothing else
+in the suite would have caught it.
+
+## Error bodies (`app.py` error handlers)
+
+`403`, `404` and `405` answer JSON — `{"success": false, "error": {"code",
+"message"}}` — when `_expects_json_response()` (an `/api/` or `/reporte/api/`
+path, an `XMLHttpRequest`, or a JSON `Accept`), and otherwise return Werkzeug's
+own HTML page exactly as before. This matters for the pre-`/api/v1`
+blueprints, whose `permission_required` calls `abort(403)`: the SPA used to get
+an HTML body it could not parse and could only show a generic error. `500`
+returns a fixed message in either format and never the exception — the detail
+stays in the structured log under its `request_id`. `413` is deliberately not
+handled globally (the controllers with their own size/format limits already
+return a specific 413 body). Covered by
+`backend/tests/test_json_error_contract.py`, including the half that must not
+change: a browser navigation still gets HTML.
+
+## Credentials in logs
+
+`utils/logging_config.py` logs `request.path` on every request. Any route
+parameter named `token` is replaced with `<redacted>` first
+(`SECRET_VIEW_ARGS`/`loggable_path`).
+
+This is not hypothetical. `POST /api/v1/attendance/events/hook/<token>` carries
+the attendance terminal's ingest token **in the URL**, because the DS-K1T342's
+"HTTP Listening" screen has no field for a header — the controller's own
+docstring calls that URL "el secreto". Before this redaction, every delivery
+from the terminal (continuous, one per marking) wrote the live device token in
+cleartext to stdout and therefore into whatever aggregator collects it, where
+it long outlives the request. Reproduced and then covered by
+`backend/tests/test_log_redaction.py`. The token itself is stored only as a
+`generate_password_hash` digest (`AttendanceDevice.ingest_token_hash`), so the
+log was the one place it appeared in the clear. Rotating it means reissuing the
+device token.
+
+The query string is not logged at all, so a secret in a query parameter would
+not be recorded; client-supplied `X-Request-ID` is truncated to 100 characters
+and JSON-encoded, so it cannot inject log lines or response headers.
 
 ## Anti-IDOR pattern
 
