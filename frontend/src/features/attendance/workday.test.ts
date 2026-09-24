@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import type { AttendanceEvent, AttendanceEventType } from './types'
-import { LATE_TOLERANCE_MINUTES, workdayHours } from './workday'
+import type { AttendanceEvent, AttendanceEventType, DaySchedule } from './types'
+import { LATE_TOLERANCE_MINUTES, shiftShape, workdayHours } from './workday'
+import { shiftAxis } from './AttendanceVisuals'
 
 /** Martes 22 de setiembre de 2026: día laborable para planta y para oficina. */
 const TUESDAY = new Date(2026, 8, 22)
@@ -163,5 +164,53 @@ describe('workdayHours · oficina', () => {
     )
     expect(hours.scheduled).toBe(false)
     expect(hours.overtimeMinutes).toBe(3 * 60)
+  })
+})
+
+describe('workdayHours · horario de la persona', () => {
+  /** Turno 19:00–04:00 del martes, con refrigerio 00:00–01:00, en hora local. */
+  const WEDNESDAY = new Date(2026, 8, 23)
+  const night: DaySchedule = {
+    workday: '2026-09-22', name: 'Noche 19:00–04:00', label: 'Noche 19:00–04:00 · 19:00–04:00',
+    scheduled: true,
+    start: at(TUESDAY, '19:00').toISOString(), end: at(WEDNESDAY, '04:00').toISOString(),
+    breakStart: at(WEDNESDAY, '00:00').toISOString(), breakEnd: at(WEDNESDAY, '01:00').toISOString(),
+    jornalMinutes: 8 * 60,
+  }
+
+  it('el turno noche es una sola jornada: la salida de madrugada la cierra', () => {
+    const hours = workdayHours(
+      [mark(TUESDAY, '19:00', 'IN'), mark(WEDNESDAY, '04:30', 'OUT')],
+      night, TUESDAY, at(WEDNESDAY, '09:00'),
+    )
+    expect(hours.jornalMinutes).toBe(8 * 60)
+    expect(hours.overtimeMinutes).toBe(30)
+    expect(hours.lateMinutes).toBe(0)
+    expect(hours.label).toBe(night.label)
+  })
+
+  it('la barra del turno noche se dibuja cruzando la medianoche', () => {
+    const shape = shiftShape([mark(TUESDAY, '19:00', 'IN'), mark(WEDNESDAY, '04:30', 'OUT')], night, TUESDAY, at(WEDNESDAY, '09:00'))
+    expect(shape.window).toEqual({ from: 19 * 60, to: 28 * 60 })
+    expect(shape.bands).toEqual([
+      { from: 19 * 60, to: 28 * 60, kind: 'JORNAL' },
+      { from: 28 * 60, to: 28 * 60 + 30, kind: 'EXTRA' },
+    ])
+    const axis = shiftAxis(9 * 60, [shape])
+    expect(axis.from).toBe(6 * 60)
+    expect(axis.to).toBe(29 * 60)
+  })
+
+  it('un horario propio corre la hora de tardanza', () => {
+    const personal: DaySchedule = {
+      workday: '2026-09-22', name: 'Planta 08:00–17:00', label: 'Planta 08:00–17:00 · 08:00–17:00', scheduled: true,
+      start: at(TUESDAY, '08:00').toISOString(), end: at(TUESDAY, '17:00').toISOString(),
+      breakStart: at(TUESDAY, '12:00').toISOString(), breakEnd: at(TUESDAY, '13:00').toISOString(),
+      jornalMinutes: 8 * 60,
+    }
+    const hours = workdayHours([mark(TUESDAY, '08:00', 'IN'), mark(TUESDAY, '17:00', 'OUT')], personal, TUESDAY, at(TUESDAY, '18:00'))
+    expect(hours.lateMinutes).toBe(0)
+    expect(hours.jornalMinutes).toBe(8 * 60)
+    expect(hours.overtimeMinutes).toBe(0)
   })
 })

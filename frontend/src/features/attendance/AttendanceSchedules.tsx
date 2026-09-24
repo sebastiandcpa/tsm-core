@@ -1,0 +1,220 @@
+import { useRef, useState, type FormEvent } from 'react'
+import { deleteJson, patchJson, postJson } from '../../shared/api/client'
+import { useCan } from '../../shared/session'
+import { ApiErrorNotice, EmptyState, SkeletonTable } from '../../shared/ui/PageState'
+import { Icon } from '../../shared/ui/Icon'
+import { Modal } from '../../shared/ui/Modal'
+import { StateTag } from './AttendanceVisuals'
+import { useResource } from './AttendanceViews'
+import { formatHours } from './workday'
+
+/** Un horario del catálogo, como lo publica `/api/v1/attendance/schedules`. */
+export interface ScheduleDay {
+  /** 0 = lunes … 6 = domingo. */
+  weekday: number
+  start: string
+  end: string
+  break_start: string | null
+  break_end: string | null
+  jornal_minutes: number
+  crosses_midnight: boolean
+}
+
+export interface Schedule {
+  id: number
+  name: string
+  default_scope: 'PLANT' | 'OFFICE' | null
+  active: boolean
+  summary: string
+  assigned_people: number
+  days: ScheduleDay[]
+}
+
+const WEEKDAYS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo']
+const SCOPE_LABELS = { PLANT: 'Habitual de planta', OFFICE: 'Habitual de oficina' }
+
+interface DraftDay {
+  works: boolean
+  start: string
+  end: string
+  hasBreak: boolean
+  breakStart: string
+  breakEnd: string
+}
+
+interface Draft {
+  id: number | null
+  name: string
+  active: boolean
+  defaultScope: Schedule['default_scope']
+  days: DraftDay[]
+}
+
+const minutesOf = (value: string) => {
+  const [hours, minutes] = value.split(':').map(Number)
+  return hours * 60 + minutes
+}
+
+/**
+ * Jornal que calculará el servidor si no se indica otro: la franja menos el
+ * refrigerio. Se muestra en el formulario para que un error de tipeo —una
+ * salida a las 6:30 en vez de 18:30— se vea antes de guardar.
+ */
+function draftJornal(day: DraftDay): number | null {
+  if (!day.start || !day.end || day.start === day.end) return null
+  const span = (minutesOf(day.end) - minutesOf(day.start) + 1440) % 1440
+  const rest = day.hasBreak && day.breakStart && day.breakEnd
+    ? (minutesOf(day.breakEnd) - minutesOf(day.breakStart) + 1440) % 1440
+    : 0
+  return Math.max(0, span - rest)
+}
+
+function emptyDraft(): Draft {
+  return {
+    id: null, name: '', active: true, defaultScope: null,
+    days: WEEKDAYS.map((_, weekday) => ({
+      works: weekday < 5, start: '08:00', end: '17:00',
+      hasBreak: true, breakStart: '12:00', breakEnd: '13:00',
+    })),
+  }
+}
+
+function toDraft(schedule: Schedule): Draft {
+  const base = emptyDraft()
+  return {
+    id: schedule.id,
+    name: schedule.name,
+    active: schedule.active,
+    defaultScope: schedule.default_scope,
+    days: base.days.map((fallback, weekday) => {
+      const day = schedule.days.find(item => item.weekday === weekday)
+      return day ? {
+        works: true, start: day.start, end: day.end,
+        hasBreak: day.break_start !== null,
+        breakStart: day.break_start ?? fallback.breakStart,
+        breakEnd: day.break_end ?? fallback.breakEnd,
+      } : { ...fallback, works: false }
+    }),
+  }
+}
+
+/**
+ * Catálogo de horarios: los habituales de planta y oficina, los turnos
+ * nocturnos y las excepciones de cada persona (quien entra a las 8:00, quien
+ * viene el sábado sólo por la mañana). Se asignan por persona en Personal.
+ */
+export function AttendanceSchedules() {
+  const { data, loading, error, refresh } = useResource<Schedule[]>('/api/v1/attendance/schedules')
+  const canManage = useCan('attendance.manage')
+  const [draft, setDraft] = useState<Draft | null>(null)
+  const [saving, setSaving] = useState(false)
+  const [saveError, setSaveError] = useState<Error | null>(null)
+  const [notice, setNotice] = useState('')
+  const trigger = useRef<HTMLElement | null>(null)
+
+  const open = (next: Draft, element: HTMLElement) => {
+    trigger.current = element
+    setDraft(next); setSaveError(null); setNotice('')
+  }
+  const setDay = (weekday: number, patch: Partial<DraftDay>) => setDraft(current => current && {
+    ...current, days: current.days.map((day, index) => index === weekday ? { ...day, ...patch } : day),
+  })
+  /** Al marcar un día nuevo se copia la franja del día trabajado anterior. */
+  const toggleDay = (weekday: number, works: boolean) => {
+    if (!draft) return
+    const previous = draft.days.slice(0, weekday).reverse().find(day => day.works)
+    setDay(weekday, works && previous ? { ...previous, works } : { works })
+  }
+
+  async function save(event: FormEvent) {
+    event.preventDefault()
+    if (!draft) return
+    setSaving(true); setSaveError(null)
+    const body = {
+      name: draft.name,
+      active: draft.active,
+      days: draft.days.flatMap((day, weekday) => day.works ? [{
+        weekday, start: day.start, end: day.end,
+        break_start: day.hasBreak ? day.breakStart : null,
+        break_end: day.hasBreak ? day.breakEnd : null,
+      }] : []),
+    }
+    try {
+      if (draft.id) await patchJson(`/api/v1/attendance/schedules/${draft.id}`, body)
+      else await postJson('/api/v1/attendance/schedules', body)
+      setNotice(`Horario «${draft.name}» guardado. Las jornadas que lo usan se recalculan con él.`)
+      setDraft(null); refresh()
+    } catch (reason) { setSaveError(reason as Error) } finally { setSaving(false) }
+  }
+
+  async function remove() {
+    if (!draft?.id) return
+    setSaving(true); setSaveError(null)
+    try {
+      await deleteJson(`/api/v1/attendance/schedules/${draft.id}`)
+      setNotice(`Horario «${draft.name}» eliminado.`)
+      setDraft(null); refresh()
+    } catch (reason) { setSaveError(reason as Error) } finally { setSaving(false) }
+  }
+
+  return <section className="workspace-panel attendance-register" aria-label="Horarios de trabajo">
+    <h2 className="sr-only">Horarios de trabajo</h2>
+    <div className="attendance-register__intro">
+      <p className="attendance-register__note">Quien no tiene un horario asignado trabaja con el habitual de su grupo. Los horarios especiales —turno noche, ingreso a otra hora, sábado medio día— se asignan por persona en Personal. Un turno que termina de madrugada cuenta como una sola jornada, la del día en que empezó.</p>
+      {canManage && <button className="button button--primary" onClick={event => open(emptyDraft(), event.currentTarget)}><Icon name="clock" size={15} />Nuevo horario</button>}
+    </div>
+    {notice && <p role="status" className="attendance-register__note">{notice}</p>}
+    {error && <ApiErrorNotice error={error} retry={refresh} />}
+    {loading && <SkeletonTable rows={4} />}
+    {!loading && data && !data.length && <EmptyState title="Sin horarios registrados" message="Se aplican los horarios habituales de planta y oficina." />}
+    {!!data?.length && <div className="data-table-scroll" role="region" aria-label="Lista de horarios" tabIndex={0}>
+      <table className={`data-table attendance-data-table attendance-data-table--schedules${canManage ? ' attendance-data-table--with-actions' : ''}`}>
+        <colgroup><col className="att-col-person" /><col className="att-col-schedule-days" /><col className="att-col-hours" /><col className="att-col-people-status" />{canManage && <col className="att-col-action" />}</colgroup>
+        <thead><tr><th>Horario</th><th>Días y horas</th><th className="is-number">Personas asignadas</th><th>Estado</th>{canManage && <th>Acciones</th>}</tr></thead>
+        <tbody>{data.map(schedule => <tr key={schedule.id}>
+          <td className="attendance-person-name">{schedule.name}<small className="attendance-register__secondary">{schedule.default_scope ? SCOPE_LABELS[schedule.default_scope] : 'Asignado por persona'}</small></td>
+          <td>{schedule.summary}{schedule.days.some(day => day.crosses_midnight) && <small className="attendance-register__secondary">Termina al día siguiente</small>}</td>
+          <td className="is-number">{schedule.default_scope ? '—' : schedule.assigned_people}</td>
+          <td><StateTag tone={schedule.active ? 'green' : 'neutral'}>{schedule.active ? 'Activo' : 'Inactivo'}</StateTag></td>
+          {canManage && <td className="row-actions"><button className="button button--secondary" aria-label={`Editar ${schedule.name}`} onClick={event => open(toDraft(schedule), event.currentTarget)}><Icon name="edit" size={14} />Editar<span className="sr-only"> {schedule.name}</span></button></td>}
+        </tr>)}</tbody>
+      </table>
+    </div>}
+    {draft && <Modal onClose={() => setDraft(null)} returnFocus={trigger.current} busy={saving} labelledBy="attendance-schedule-editor-title" dialogClassName="attendance-editor-dialog attendance-editor-dialog--schedule">
+      <header className="workspace-modal__header"><h2 id="attendance-schedule-editor-title">{draft.id ? `Editar ${draft.name}` : 'Nuevo horario'}</h2><button type="button" className="attendance-editor-dialog__close" aria-label="Cerrar formulario" disabled={saving} onClick={() => setDraft(null)}><Icon name="close" size={16} /></button></header>
+      <div className="workspace-modal__body">
+        <form className="attendance-person-form" onSubmit={save} aria-label="Datos del horario">
+          <div className="attendance-register__filters">
+            <label>Nombre<input required maxLength={80} value={draft.name} placeholder="Ej. Planta 08:00–17:00" onChange={event => setDraft({ ...draft, name: event.target.value })} /></label>
+            {!draft.defaultScope && <label>Estado<select value={String(draft.active)} onChange={event => setDraft({ ...draft, active: event.target.value === 'true' })}><option value="true">Activo</option><option value="false">Inactivo</option></select></label>}
+          </div>
+          {draft.defaultScope && <p className="attendance-register__note">Es el {SCOPE_LABELS[draft.defaultScope].toLowerCase()}: rige a todo el grupo que no tenga otro horario asignado. Cambiarlo recalcula también sus jornadas pasadas.</p>}
+          <table className="attendance-schedule-days">
+            <thead><tr><th>Día</th><th>Entrada</th><th>Salida</th><th>Refrigerio</th><th className="is-number">Jornal</th></tr></thead>
+            <tbody>{draft.days.map((day, weekday) => {
+              const jornal = day.works ? draftJornal(day) : null
+              return <tr key={weekday} className={day.works ? undefined : 'is-off'}>
+                <th scope="row"><label className="attendance-schedule-days__day"><input type="checkbox" checked={day.works} onChange={event => toggleDay(weekday, event.target.checked)} />{WEEKDAYS[weekday]}</label></th>
+                <td><input type="time" aria-label={`Entrada del ${WEEKDAYS[weekday]}`} required={day.works} disabled={!day.works} value={day.start} onChange={event => setDay(weekday, { start: event.target.value })} /></td>
+                <td><input type="time" aria-label={`Salida del ${WEEKDAYS[weekday]}`} required={day.works} disabled={!day.works} value={day.end} onChange={event => setDay(weekday, { end: event.target.value })} />{day.works && day.end && day.start && day.end <= day.start && <small className="attendance-register__secondary">día siguiente</small>}</td>
+                <td><span className="attendance-schedule-days__break">
+                  <input type="checkbox" aria-label={`Refrigerio el ${WEEKDAYS[weekday]}`} disabled={!day.works} checked={day.hasBreak} onChange={event => setDay(weekday, { hasBreak: event.target.checked })} />
+                  <input type="time" aria-label={`Inicio de refrigerio del ${WEEKDAYS[weekday]}`} disabled={!day.works || !day.hasBreak} required={day.works && day.hasBreak} value={day.breakStart} onChange={event => setDay(weekday, { breakStart: event.target.value })} />
+                  <input type="time" aria-label={`Fin de refrigerio del ${WEEKDAYS[weekday]}`} disabled={!day.works || !day.hasBreak} required={day.works && day.hasBreak} value={day.breakEnd} onChange={event => setDay(weekday, { breakEnd: event.target.value })} />
+                </span></td>
+                <td className="is-number">{day.works ? (jornal === null ? '—' : formatHours(jornal)) : 'Descanso'}</td>
+              </tr>
+            })}</tbody>
+          </table>
+          <p className="attendance-register__note">Lo trabajado después de la salida es hora extra. Un día sin marcar es día de descanso: lo que se trabaje ese día cuenta completo como hora extra.</p>
+          {saveError && <ApiErrorNotice error={saveError} />}
+          <div className="attendance-register__pagination">
+            <button className="button button--primary" disabled={saving || !draft.days.some(day => day.works)}>{saving ? 'Guardando…' : 'Guardar horario'}</button>
+            <button type="button" className="button button--secondary" disabled={saving} onClick={() => setDraft(null)}>Cancelar</button>
+            {draft.id && !draft.defaultScope && <button type="button" className="button button--secondary" disabled={saving} onClick={() => void remove()}>Eliminar horario</button>}
+          </div>
+        </form>
+      </div>
+    </Modal>}
+  </section>
+}

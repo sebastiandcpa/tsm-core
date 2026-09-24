@@ -1,4 +1,4 @@
-import type { AttendanceEvent, AttendanceGroup } from './types'
+import type { AttendanceEvent, AttendanceGroup, DaySchedule } from './types'
 
 /**
  * Jornal y horas extras a partir de las marcaciones del terminal.
@@ -11,8 +11,12 @@ import type { AttendanceEvent, AttendanceGroup } from './types'
  *
  * Reglas (confirmadas por el responsable del proceso):
  *
- * - Planta —producción y grating— trabaja de lunes a sábado, 7:00 a 16:00.
- * - Oficina trabaja de lunes a viernes, 8:30 a 18:30.
+ * - Cada persona se calcula con su horario (`DaySchedule`), que resuelve el
+ *   servidor: el que tenga asignado o el habitual de su grupo. Sin él rigen
+ *   los habituales: planta —producción y grating— de lunes a sábado, 7:00 a
+ *   16:00, y oficina de lunes a viernes, 8:30 a 18:30.
+ * - Un turno que cruza la medianoche es una sola jornada: la salida de las
+ *   04:00 cierra la del día en que entró.
  * - El refrigerio es de 12:00 a 13:00 y no se cuenta como trabajado. Se
  *   descuenta sólo lo que caiga dentro de un tramo efectivamente presente: si
  *   la persona marcó salida a las 12:00 y reingreso a las 13:00, el hueco ya
@@ -88,9 +92,21 @@ export interface WorkdayHours {
   overtimeMinutes: number
   /** Minutos de retraso sobre la hora de ingreso; 0 si llegó a tiempo. */
   lateMinutes: number
-  /** False cuando el día no tiene horario para ese grupo (domingo, etc.). */
+  /** False cuando el día no tiene jornada programada (domingo, etc.). */
   scheduled: boolean
-  schedule: WorkSchedule
+  /** Horario aplicado, para mostrarlo junto a las cifras. */
+  label: string
+}
+
+/** Lo que el horario le pide a la persona en esa jornada, en milisegundos. */
+interface ResolvedSchedule {
+  start: number
+  end: number
+  breakStart: number | null
+  breakEnd: number | null
+  jornal: number
+  scheduled: boolean
+  label: string
 }
 
 function atMinutes(day: Date, minutes: number): number {
@@ -99,7 +115,36 @@ function atMinutes(day: Date, minutes: number): number {
   return at.getTime()
 }
 
-function overlap(fromA: number, toA: number, fromB: number, toB: number): number {
+/**
+ * El horario de la jornada: el que manda el servidor para esa persona o, si
+ * sólo se conoce el grupo, el habitual del grupo.
+ */
+function resolveSchedule(schedule: DaySchedule | AttendanceGroup, day: Date): ResolvedSchedule {
+  if (typeof schedule !== 'string') {
+    return {
+      start: Date.parse(schedule.start),
+      end: Date.parse(schedule.end),
+      breakStart: schedule.breakStart ? Date.parse(schedule.breakStart) : null,
+      breakEnd: schedule.breakEnd ? Date.parse(schedule.breakEnd) : null,
+      jornal: schedule.jornalMinutes,
+      scheduled: schedule.scheduled,
+      label: schedule.label,
+    }
+  }
+  const usual = SCHEDULES[schedule]
+  return {
+    start: atMinutes(day, usual.start),
+    end: atMinutes(day, usual.end),
+    breakStart: atMinutes(day, usual.breakStart),
+    breakEnd: atMinutes(day, usual.breakEnd),
+    jornal: usual.jornal,
+    scheduled: usual.workdays.includes(day.getDay()),
+    label: usual.label,
+  }
+}
+
+function overlap(fromA: number, toA: number, fromB: number | null, toB: number | null): number {
+  if (fromB === null || toB === null) return 0
   return Math.max(0, Math.min(toA, toB) - Math.max(fromA, fromB))
 }
 
@@ -125,45 +170,43 @@ export function presenceSegments(
   return segments
 }
 
+/**
+ * `schedule` es el horario de la persona en esa jornada; si sólo se pasa el
+ * grupo, rige el habitual del grupo en `day`.
+ */
 export function workdayHours(
   events: AttendanceEvent[],
-  group: AttendanceGroup,
+  schedule: DaySchedule | AttendanceGroup,
   day: Date,
   now: Date,
 ): WorkdayHours {
-  const schedule = SCHEDULES[group]
+  const plan = resolveSchedule(schedule, day)
   const segments = presenceSegments(events, now)
-  const closesAt = atMinutes(day, schedule.end)
-  const breakFrom = atMinutes(day, schedule.breakStart)
-  const breakTo = atMinutes(day, schedule.breakEnd)
 
   let beforeClose = 0
   let afterClose = 0
   for (const [from, to] of segments) {
-    const dayEnd = Math.min(to, closesAt)
-    if (dayEnd > from) beforeClose += (dayEnd - from) - overlap(from, dayEnd, breakFrom, breakTo)
-    const extraFrom = Math.max(from, closesAt)
-    if (to > extraFrom) afterClose += (to - extraFrom) - overlap(extraFrom, to, breakFrom, breakTo)
+    const dayEnd = Math.min(to, plan.end)
+    if (dayEnd > from) beforeClose += (dayEnd - from) - overlap(from, dayEnd, plan.breakStart, plan.breakEnd)
+    const extraFrom = Math.max(from, plan.end)
+    if (to > extraFrom) afterClose += (to - extraFrom) - overlap(extraFrom, to, plan.breakStart, plan.breakEnd)
   }
 
-  const scheduled = schedule.workdays.includes(day.getDay())
   const worked = Math.round((beforeClose + afterClose) / 60_000)
   const regular = Math.round(beforeClose / 60_000)
-  const jornal = scheduled ? Math.min(regular, schedule.jornal) : 0
+  const jornal = plan.scheduled ? Math.min(regular, plan.jornal) : 0
 
   const firstIn = segments.length ? segments[0][0] : null
-  const openedMinutes = firstIn === null
-    ? 0
-    : Math.round((firstIn - atMinutes(day, schedule.start)) / 60_000)
-  const lateMinutes = scheduled && openedMinutes > LATE_TOLERANCE_MINUTES ? openedMinutes : 0
+  const openedMinutes = firstIn === null ? 0 : Math.round((firstIn - plan.start) / 60_000)
+  const lateMinutes = plan.scheduled && openedMinutes > LATE_TOLERANCE_MINUTES ? openedMinutes : 0
 
   return {
     workedMinutes: worked,
     jornalMinutes: jornal,
     overtimeMinutes: worked - jornal,
     lateMinutes,
-    scheduled,
-    schedule,
+    scheduled: plan.scheduled,
+    label: plan.label,
   }
 }
 
@@ -181,7 +224,11 @@ export function formatHours(minutes: number): string {
   return rest === 0 ? `${hours} h` : `${hours} h ${rest} min`
 }
 
-/** Minutos desde medianoche de una marcación, en hora local de planta. */
+/**
+ * Minutos de un instante desde la medianoche de `day`, en hora local de
+ * planta. Puede ser negativo —el ingreso de anoche de un turno noche, visto
+ * desde el tablero de hoy— o pasar de 1440 —su salida de madrugada—.
+ */
 function minutesOfDay(at: number, day: Date): number {
   const midnight = new Date(day)
   midnight.setHours(0, 0, 0, 0)
@@ -215,23 +262,27 @@ export interface ShiftShape {
  * El refrigerio no se recorta del dibujo: la persona estuvo físicamente dentro
  * y el descuento ya está en las cifras de jornal. Dibujar un hueco que las
  * marcaciones no registran sería inventar un dato.
+ *
+ * Los minutos se cuentan desde la medianoche de `day`, el día del tablero,
+ * aunque la jornada de la persona haya empezado ayer: así todas las filas
+ * comparten el mismo eje.
  */
 export function shiftShape(
   events: AttendanceEvent[],
-  group: AttendanceGroup,
+  schedule: DaySchedule | AttendanceGroup,
   day: Date,
   now: Date,
 ): ShiftShape {
-  const schedule = SCHEDULES[group]
-  const scheduled = schedule.workdays.includes(day.getDay())
+  const plan = resolveSchedule(schedule, day)
   const segments = presenceSegments(events, now)
   const bands: ShiftBand[] = []
+  const close = minutesOfDay(plan.end, day)
 
   for (const [from, to] of segments) {
     const start = minutesOfDay(from, day)
     const end = minutesOfDay(to, day)
     if (end <= start) continue
-    const cut = scheduled ? Math.min(Math.max(schedule.end, start), end) : start
+    const cut = plan.scheduled ? Math.min(Math.max(close, start), end) : start
     if (cut > start) bands.push({ from: start, to: cut, kind: 'JORNAL' })
     if (end > cut) bands.push({ from: cut, to: end, kind: 'EXTRA' })
   }
@@ -241,7 +292,7 @@ export function shiftShape(
     : undefined
   return {
     bands,
-    window: scheduled ? { from: schedule.start, to: schedule.end } : null,
+    window: plan.scheduled ? { from: minutesOfDay(plan.start, day), to: close } : null,
     open: last?.eventType === 'IN',
   }
 }

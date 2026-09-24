@@ -34,13 +34,31 @@ export interface ShiftAxis { from: number; to: number }
  * El eje arranca antes del turno más temprano (7:00 en planta) y llega hasta
  * bien entrada la tarde, o hasta la hora actual si ya la pasó: así la barra de
  * quien sigue dentro nunca toca el borde y se distingue de una salida real.
+ *
+ * Si en la vista hay un turno noche el eje se estira hasta abarcarlo: hacia
+ * atrás, el ingreso de anoche, y hacia adelante, la salida de madrugada.
  */
-export function shiftAxis(nowMinutes: number): ShiftAxis {
-  return { from: 6 * 60, to: Math.min(24 * 60, Math.max(20 * 60, nowMinutes + 45)) }
+export function shiftAxis(nowMinutes: number, shapes: ShiftShape[] = []): ShiftAxis {
+  let from = 6 * 60
+  let to = Math.min(24 * 60, Math.max(20 * 60, nowMinutes + 45))
+  let night = false
+  for (const shape of shapes) {
+    const edges = [...shape.bands, ...(shape.window ? [shape.window] : [])]
+    for (const edge of edges) {
+      from = Math.min(from, edge.from)
+      if (edge.to > 24 * 60) night = true
+      to = Math.max(to, edge.to)
+    }
+  }
+  // Sin turno noche el eje no pasa de medianoche, como siempre; con él, llega
+  // a la hora en punto siguiente a la última salida.
+  return { from: Math.floor(from / 60) * 60, to: night ? Math.ceil(to / 60) * 60 : Math.min(to, 24 * 60) }
 }
 
-const clock = (minutes: number) =>
-  `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(Math.round(minutes) % 60).padStart(2, '0')}`
+const clock = (minutes: number) => {
+  const inDay = ((Math.round(minutes) % 1440) + 1440) % 1440
+  return `${String(Math.floor(inDay / 60)).padStart(2, '0')}:${String(inDay % 60).padStart(2, '0')}`
+}
 
 function ticksOf(axis: ShiftAxis): number[] {
   const ticks: number[] = []

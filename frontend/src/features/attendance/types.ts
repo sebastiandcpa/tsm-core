@@ -13,6 +13,25 @@ export type AttendanceGroup = 'OFFICE_SAC' | 'OFFICE_GROUP' | 'PRODUCTION' | 'GR
 /** BREAK_OUT / BREAK_IN quedan reservados para una fase posterior. */
 export type AttendanceEventType = 'IN' | 'OUT'
 
+/**
+ * Horario de una persona en la jornada que se muestra, ya resuelto por el
+ * servidor: su horario asignado o, si no tiene, el habitual de su grupo.
+ * Los instantes son absolutos, así un turno de 19:00 a 04:00 termina al día
+ * siguiente sin que la pantalla tenga que adivinarlo.
+ */
+export interface DaySchedule {
+  /** Jornada, `AAAA-MM-DD`. De madrugada, la del turno noche de ayer. */
+  workday: string
+  name: string
+  label: string
+  scheduled: boolean
+  start: string
+  end: string
+  breakStart: string | null
+  breakEnd: string | null
+  jornalMinutes: number
+}
+
 export interface AttendancePerson {
   id: number
   hikvisionPersonId: string
@@ -21,6 +40,8 @@ export interface AttendancePerson {
   group: AttendanceGroup
   position?: string
   active: boolean
+  /** Sólo en el tablero del día. */
+  schedule?: DaySchedule
 }
 
 export interface AttendanceDevice {
@@ -53,8 +74,11 @@ export interface AttendanceEvent {
    */
   hikvisionEventId: number | null
   occurredAt: string
+  /** Sentido leído en su jornada: la salida de madrugada del turno noche es salida. */
   eventType: AttendanceEventType
   receivedAt: string
+  /** Jornada a la que pertenece, `AAAA-MM-DD`; no siempre su día de calendario. */
+  workday?: string | null
 }
 
 export type PresenceStatus = 'IN_PLANT' | 'LEFT' | 'NO_RECORD' | 'JUSTIFIED'

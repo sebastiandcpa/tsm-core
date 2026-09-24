@@ -4,15 +4,18 @@ Las cifras son un reporte calculado. Las marcaciones originales permanecen
 intactas y los días sin marca se dejan pendientes de verificación.
 """
 from collections import defaultdict
-from datetime import date, datetime, time, timedelta
+from datetime import date, timedelta
 
 from models.asistencia import (
     ATTENDANCE_GROUPS, AttendanceEvent, AttendancePerson,
-    AttendanceReportHoliday, AttendanceShiftAssignment, utc_now,
+    AttendanceReportHoliday, utc_now,
 )
-from services.attendance_service import AttendanceError, day_bounds
+from services.attendance_schedules import (
+    BUILTIN_DEFAULTS, ScheduleBook, attribute_marks, day_window, events_window, is_current,
+)
+from services.attendance_service import AttendanceError
 from services.attendance_reporting import iso
-from utils.plant_time import PLANT_UTC_OFFSET, plant_day
+from utils.plant_time import plant_day
 
 
 def report_range(args, now=None):
@@ -31,32 +34,26 @@ def report_range(args, now=None):
     return start, end, group
 
 
-def shift_for(person, day, assignments):
-    for item in assignments.get(person.id, ()):
-        if item.starts_on <= day and (item.ends_on is None or day <= item.ends_on):
-            return item.shift_code
-    # reportetsm usa 07:00–16:00 para todos salvo turnos nocturnos asignados.
-    return 'DAY_PLANT'
-
-
-def shift_window(day, code):
-    midnight = datetime.combine(day, time.min) - PLANT_UTC_OFFSET
-    if code == 'NIGHT_19_04':
-        return midnight + timedelta(hours=19), midnight + timedelta(days=1, hours=4), midnight + timedelta(days=1), midnight + timedelta(days=1, hours=1), 480
-    if code == 'NIGHT_18_03':
-        return midnight + timedelta(hours=18), midnight + timedelta(days=1, hours=3), midnight + timedelta(hours=23), midnight + timedelta(days=1), 480
-    return midnight + timedelta(hours=7), midnight + timedelta(hours=16), midnight + timedelta(hours=12), midnight + timedelta(hours=13), 480
-
-
 def rounded_extra(minutes):
     """Herramienta anterior: 1–34→0, 35–50→30, 51–59→60."""
     whole, rest = divmod(max(0, minutes), 60)
     return whole * 60 + (60 if rest >= 51 else 30 if rest >= 35 else 0)
 
 
-def report_day(person, day, events, code, holiday, now):
-    start, close, lunch_start, lunch_end, goal = shift_window(day, code)
-    scheduled = day.weekday() < 6
+def plant_window(day):
+    """Horario habitual de planta: el que aplicaba la herramienta anterior."""
+    return day_window(BUILTIN_DEFAULTS['PLANT'], day)
+
+
+def report_day(person, day, events, window, holiday, now):
+    """Una jornada con las reglas de reportetsm sobre el horario de la persona.
+
+    ``events`` son las marcaciones ya leídas en su jornada (``Mark``).
+    """
+    start, close = window.start, window.end
+    lunch_start, lunch_end, goal = window.break_start, window.break_end, window.jornal_minutes
+    scheduled = window.scheduled
+    current = is_current(window, now)
     marks, issues, sessions = [], [], []
     opened = None
     first_in = last_out = None
@@ -87,7 +84,7 @@ def report_day(person, day, events, code, holiday, now):
             else:
                 sessions.append((opened, event.occurred_at))
                 opened = None
-    if opened and (day < plant_day(now) or now > close):
+    if opened and (not current or now > close):
         issues.append('MISSING_OUT')
     late = max(0, int((first_in - start).total_seconds() // 60)) if first_in and scheduled and not holiday else 0
     if late > 15:
@@ -98,15 +95,18 @@ def report_day(person, day, events, code, holiday, now):
     raw = round(sum((out_at - in_at).total_seconds() for in_at, out_at in sessions) / 60)
     effective, lunch_overlap = 0, 0
     for in_at, out_at in sessions:
-        adjusted = max(in_at, start)
-        if adjusted > start:
+        # Sin jornada programada no hay hora de ingreso contra la que ajustar:
+        # cuenta desde que llegó.
+        adjusted = max(in_at, start) if scheduled else in_at
+        if scheduled and adjusted > start:
             elapsed = int((adjusted - start).total_seconds() // 60)
             hour, minute = divmod(elapsed, 60)
             adjusted = start + timedelta(minutes=hour * 60 + (0 if minute <= 15 else 30 if minute <= 35 else 60))
         if out_at > adjusted:
             effective += (out_at - adjusted).total_seconds() / 60
-            lunch_overlap += max(0, (min(out_at, lunch_end) - max(adjusted, lunch_start)).total_seconds() / 60)
-    if last_out and last_out > lunch_end + timedelta(minutes=30):
+            if lunch_start is not None:
+                lunch_overlap += max(0, (min(out_at, lunch_end) - max(adjusted, lunch_start)).total_seconds() / 60)
+    if lunch_end is not None and last_out and last_out > lunch_end + timedelta(minutes=30):
         effective -= lunch_overlap
     effective = max(0, round(effective))
 
@@ -128,7 +128,7 @@ def report_day(person, day, events, code, holiday, now):
         status = 'NO_RECORD' if scheduled and not holiday else 'UNSCHEDULED'
     elif any(issue not in ('LATE', 'DUPLICATE_MARK') for issue in issues):
         status = 'INCOMPLETE'
-    elif opened and day == plant_day(now) and now <= close:
+    elif opened and current and now <= close:
         status = 'OPEN'
     elif not sessions:
         status = 'INCOMPLETE'
@@ -138,7 +138,8 @@ def report_day(person, day, events, code, holiday, now):
         'date': day.isoformat(), 'person_id': person.id, 'person_code': person.hikvision_person_id,
         'name': person.name, 'group': person.attendance_group,
         'company': person.report_company or '', 'contract': person.report_contract or '',
-        'shift': code, 'holiday': holiday, 'scheduled': scheduled,
+        'shift': window.label if scheduled else f'{window.schedule_name} · sin jornada programada',
+        'holiday': holiday, 'scheduled': scheduled,
         'first_in': iso(first_in), 'last_out': iso(last_out), 'event_count': len(events),
         'raw_minutes': raw, 'effective_minutes': effective,
         'jornal_minutes': jornal, 'overtime_minutes': overtime,
@@ -159,29 +160,22 @@ def build_report(args, now=None):
     if search:
         people = [p for p in people if search in f'{p.name} {p.document} {p.hikvision_person_id}'.casefold()]
     ids = [p.id for p in people]
-    assignments = defaultdict(list)
-    if ids:
-        for item in AttendanceShiftAssignment.query.filter(AttendanceShiftAssignment.person_id.in_(ids), AttendanceShiftAssignment.starts_on <= end).all():
-            assignments[item.person_id].append(item)
+    book = ScheduleBook(ids, start - timedelta(days=2), end + timedelta(days=1))
     holidays = {row.day: row.name for row in AttendanceReportHoliday.query.filter(
         AttendanceReportHoliday.day >= start, AttendanceReportHoliday.day <= end).all()}
-    lower, _ = day_bounds(start)
-    _, upper = day_bounds(end + timedelta(days=1))
+    lower, upper = events_window(start, end)
     events = AttendanceEvent.query.filter(
         AttendanceEvent.person_id.in_(ids), AttendanceEvent.occurred_at >= lower,
         AttendanceEvent.occurred_at < min(upper, now + timedelta(microseconds=1)),
     ).order_by(AttendanceEvent.occurred_at, AttendanceEvent.id).all() if ids else []
-    grouped = defaultdict(list)
-    people_by_id = {person.id: person for person in people}
+    by_person = defaultdict(list)
     for event in events:
-        person = people_by_id[event.person_id]
-        local = event.occurred_at + PLANT_UTC_OFFSET
-        day = local.date()
-        previous = day - timedelta(days=1)
-        if local.hour < 12 and shift_for(person, previous, assignments).startswith('NIGHT_'):
-            day = previous
-        if start <= day <= end:
-            grouped[(person.id, day)].append(event)
+        by_person[event.person_id].append(event)
+    grouped = defaultdict(list)
+    for person in people:
+        for mark in attribute_marks(person, by_person[person.id], book):
+            if start <= mark.workday <= end:
+                grouped[(person.id, mark.workday)].append(mark)
     days = [start + timedelta(days=n) for n in range((end - start).days + 1)]
     rows = []
     for person in people:
@@ -189,7 +183,7 @@ def build_report(args, now=None):
             day_events = grouped[(person.id, day)]
             if not day_events and (not person.active or day < plant_day(person.created_at)):
                 continue
-            rows.append(report_day(person, day, day_events, shift_for(person, day, assignments), day in holidays, now))
+            rows.append(report_day(person, day, day_events, book.window(person, day), day in holidays, now))
     if len(rows) > 10000:
         raise AttendanceError('REPORT_TOO_LARGE', 'Reduce el rango o filtra por grupo o persona.')
     return {'from': start.isoformat(), 'to': end.isoformat(), 'generated_at': iso(now),

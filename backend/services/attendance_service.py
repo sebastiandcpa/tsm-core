@@ -12,10 +12,13 @@ cada evento trae ``attendanceStatus`` (``checkIn``/``checkOut``/``breakIn``/
 del equipo. Cuando no lo está, el evento llega con ``undefined`` y el sentido
 hay que deducirlo, porque el terminal sólo sabe que alguien autenticó.
 
-La deducción es la alternancia dentro de la jornada de planta: si la última
-marcación del día fue un ingreso, la siguiente es una salida; si no hubo
-ninguna, es un ingreso. Es la misma regla que ya usa la pantalla para leer el
-estado de una persona, así que el tablero y el terminal no pueden discrepar.
+La deducción es la alternancia dentro de la jornada de la persona: si la
+última marcación de la jornada fue un ingreso, la siguiente es una salida; si
+no hubo ninguna, es un ingreso. La jornada la decide su horario, no la
+medianoche (ver ``services.attendance_schedules``): la salida de las 04:00 de
+un turno noche cierra la jornada del día anterior. Es la misma regla con la
+que el tablero y los reportes leen las marcaciones, así que no pueden
+discrepar.
 
 Sobre la hora
 -------------
@@ -44,6 +47,11 @@ from models.asistencia import (
     AttendanceJustification,
     AttendancePerson,
     utc_now,
+)
+from services.attendance_schedules import (
+    ScheduleBook,
+    attribute_marks,
+    events_window,
 )
 from utils.plant_time import PLANT_UTC_OFFSET, plant_day
 
@@ -168,57 +176,83 @@ def last_event_by_person():
     return {person_id: last for person_id, last in rows}
 
 
-def day_snapshot(day, include_inactive=False):
-    """Padrón, marcaciones y terminales de una jornada de planta."""
+def day_snapshot(day, include_inactive=False, now=None):
+    """Padrón, marcaciones y terminales de una jornada.
+
+    Cada persona se muestra en la jornada que está viviendo: la de ``day``,
+    salvo que ``day`` sea hoy y siga, de madrugada, en el turno noche que
+    empezó ayer. Las marcaciones llegan leídas en su jornada (``Mark``), con el
+    sentido que les corresponde en ella.
+
+    Devuelve ``(people, marks, devices, windows)``; ``windows`` es el horario
+    de cada persona en la jornada mostrada.
+    """
+    now = now or utc_now()
     people = list_people(include_inactive=include_inactive)
-    start, end = day_bounds(day)
-    events = events_between(start, end, [person.id for person in people])
+    ids = [person.id for person in people]
+    book = ScheduleBook(ids, day - timedelta(days=2), day + timedelta(days=1))
+    today = plant_day(now)
+    workdays = {
+        person.id: book.current_workday(person, now) if day == today else day
+        for person in people
+    }
+    lower, upper = events_window(min(workdays.values(), default=day), day)
+    grouped = {}
+    for event in events_between(lower, upper, ids):
+        grouped.setdefault(event.person_id, []).append(event)
+    marks = []
+    for person in people:
+        marks.extend(
+            mark for mark in attribute_marks(person, grouped.get(person.id, []), book)
+            if mark.workday == workdays[person.id]
+        )
+    windows = {person.id: book.window(person, workdays[person.id]) for person in people}
     devices = AttendanceDevice.query.order_by(AttendanceDevice.name.asc()).all()
-    return people, events, devices
+    return people, marks, devices, windows
 
 
 def person_history(person, until_day, days=5):
-    """Últimas jornadas con marcación de una persona, la más reciente primero.
+    """Últimas jornadas de una persona, la más reciente primero.
 
     Se recorre hacia atrás desde el día anterior a ``until_day`` y se devuelven
-    los días naturales, con o sin registro: un día sin marcaciones es
-    información —faltó, o marcó en otra puerta—, no una fila que se esconde.
-    El domingo se omite porque la planta no trabaja.
+    las jornadas programadas, con o sin registro: una jornada sin marcaciones
+    es información —faltó, o marcó en otra puerta—, no una fila que se
+    esconde. Un día sin jornada programada sólo aparece si trabajó.
     """
     if days <= 0:
         return []
     first_day = until_day - timedelta(days=days * 2)
-    start, _ = day_bounds(first_day)
-    _, end = day_bounds(until_day - timedelta(days=1))
+    book = ScheduleBook([person.id], first_day - timedelta(days=2), until_day)
+    lower, upper = events_window(first_day, until_day - timedelta(days=1))
     rows = AttendanceEvent.query.filter(
         AttendanceEvent.person_id == person.id,
-        AttendanceEvent.occurred_at >= start,
-        AttendanceEvent.occurred_at < end,
-    ).order_by(AttendanceEvent.occurred_at.asc()).all()
+        AttendanceEvent.occurred_at >= lower,
+        AttendanceEvent.occurred_at < upper,
+    ).all()
 
     by_day = {}
-    for event in rows:
-        by_day.setdefault(to_plant_day(event.occurred_at), []).append(event)
+    for mark in attribute_marks(person, rows, book):
+        by_day.setdefault(mark.workday, []).append(mark)
 
     history = []
     cursor = until_day
     while len(history) < days and cursor > first_day:
         cursor -= timedelta(days=1)
-        if cursor.weekday() == 6:  # domingo
+        day_marks = by_day.get(cursor, [])
+        if not day_marks and not book.window(person, cursor).scheduled:
             continue
-        day_events = by_day.get(cursor, [])
         first_in = next(
-            (item for item in day_events if item.event_type == 'IN'), None
+            (item for item in day_marks if item.event_type == 'IN'), None
         )
         last_out = next(
-            (item for item in reversed(day_events) if item.event_type == 'OUT'),
+            (item for item in reversed(day_marks) if item.event_type == 'OUT'),
             None,
         )
         history.append({
             'date': cursor.isoformat(),
             'first_in': first_in.occurred_at if first_in else None,
             'last_out': last_out.occurred_at if last_out else None,
-            'event_count': len(day_events),
+            'event_count': len(day_marks),
         })
     return history
 
@@ -407,14 +441,37 @@ def _already_registered(device_id, person_id, occurred_at):
     ).first() is not None
 
 
-def _last_event_before(person_id, moment, day_start):
-    return AttendanceEvent.query.filter(
-        AttendanceEvent.person_id == person_id,
-        AttendanceEvent.occurred_at >= day_start,
-        AttendanceEvent.occurred_at <= moment,
-    ).order_by(
-        AttendanceEvent.occurred_at.desc(), AttendanceEvent.id.desc()
-    ).first()
+def _infer_directions(new_events, people):
+    """Sentido de las marcaciones que el terminal no declaró.
+
+    Se lee cada persona en su jornada —con la misma regla que el tablero y los
+    reportes (``services.attendance_schedules``)— junto con lo que ya tenía
+    guardado alrededor. Una sola consulta por persona, no por marcación: en una
+    importación histórica son miles de eventos contra una base remota.
+    """
+    by_person = {}
+    for event in new_events:
+        by_person.setdefault(event.person_id, []).append(event)
+    pending = {
+        person_id: items for person_id, items in by_person.items()
+        if any(item.direction_inferred for item in items)
+    }
+    if not pending:
+        return
+    days = [plant_day(event.occurred_at) for items in pending.values() for event in items]
+    book = ScheduleBook(list(pending), min(days) - timedelta(days=2), max(days) + timedelta(days=1))
+    lower, _ = events_window(min(days), max(days))
+    upper = max(event.occurred_at for items in pending.values() for event in items)
+    for person_id, items in pending.items():
+        stored = AttendanceEvent.query.filter(
+            AttendanceEvent.person_id == person_id,
+            AttendanceEvent.occurred_at >= lower,
+            AttendanceEvent.occurred_at <= upper,
+        ).all()
+        incoming = {id(event) for event in items}
+        for mark in attribute_marks(people[person_id], stored + items, book):
+            if id(mark.event) in incoming and mark.event.direction_inferred:
+                mark.event.event_type = mark.event_type
 
 
 def ingest(device, payload):
@@ -436,6 +493,7 @@ def ingest(device, payload):
         for person in AttendancePerson.query.all()
     }
     seen_serials = set()
+    seen_moments = set()
     # Los seriales que este terminal ya tiene, resueltos de una vez. Preguntar
     # por cada evento costaba un viaje a la base por marcación: contra una base
     # remota, eso convierte una importación de un mes en una espera de veinte
@@ -453,11 +511,6 @@ def ingest(device, payload):
                 AttendanceEvent.hikvision_event_id.in_(batch_serials),
             ).all()
         }
-    # Última marcación conocida por (persona, jornada), para no consultar la
-    # base una vez por evento. En una importación histórica son miles de
-    # eventos y, contra una base remota, ese ida y vuelta por evento es la
-    # diferencia entre tres minutos y un tiempo de espera agotado.
-    last_by_day = {}
 
     for item in events:
         person = known.get(item['hikvision_person_id'])
@@ -485,7 +538,9 @@ def ingest(device, payload):
                 duplicated += 1
                 continue
             seen_serials.add(serial)
-        elif _already_registered(device.id, person.id, occurred_at):
+        elif (person.id, occurred_at) in seen_moments or _already_registered(
+            device.id, person.id, occurred_at,
+        ):
             # Sin ``serialNo`` la llave natural no existe y la restricción de
             # la tabla no puede proteger nada. Un reintento del agente tras un
             # tiempo de espera agotado duplicaría la marcación, así que el
@@ -493,38 +548,23 @@ def ingest(device, payload):
             # como la misma marcación.
             duplicated += 1
             continue
+        else:
+            seen_moments.add((person.id, occurred_at))
 
-        event_type = item['event_type']
-        day = to_plant_day(occurred_at)
-        cache_key = (person.id, day)
-        if event_type is None:
-            cached = last_by_day.get(cache_key)
-            # La caché sólo vale si lo que recuerda es anterior a este evento.
-            # Una entrega desordenada cae a la consulta, que sí sabe mirar
-            # hacia atrás desde un instante concreto.
-            if cached is None or cached[0] > occurred_at:
-                day_start, _ = day_bounds(day)
-                previous = _last_event_before(person.id, occurred_at, day_start)
-                cached = (
-                    (previous.occurred_at, previous.event_type)
-                    if previous else (None, None)
-                )
-            event_type = 'OUT' if cached[1] == 'IN' else 'IN'
-
-        event = AttendanceEvent(
+        declared = item['event_type']
+        accepted.append(AttendanceEvent(
             person_id=person.id,
             device_id=device.id,
             hikvision_event_id=serial,
             occurred_at=occurred_at,
-            event_type=event_type,
+            event_type=declared or 'IN',
+            direction_inferred=declared is None,
             received_at=utc_now(),
             source='DEVICE',
-        )
-        db.session.add(event)
-        accepted.append(event)
-        previous_known = last_by_day.get(cache_key)
-        if previous_known is None or previous_known[0] is None or previous_known[0] <= occurred_at:
-            last_by_day[cache_key] = (occurred_at, event_type)
+        ))
+
+    _infer_directions(accepted, {person.id: person for person in known.values()})
+    db.session.add_all(accepted)
 
     # El máximo, no el último del lote: una importación histórica llega en
     # orden cronológico, pero una reentrega puede traer el orden que quiera y

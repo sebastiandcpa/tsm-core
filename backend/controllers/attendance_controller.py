@@ -30,11 +30,19 @@ from models.asistencia import (
     ATTENDANCE_GROUPS,
     AttendanceDevice,
     AttendancePerson,
+    AttendanceSchedule,
+    AttendanceScheduleDay,
     AttendanceShiftAssignment,
     AttendanceReportHoliday,
     utc_now,
 )
 from services import attendance_service
+from services.attendance_schedules import (
+    ScheduleBook,
+    schedule_json,
+    validate_schedule_payload,
+    window_json,
+)
 from services.attendance_service import AttendanceError
 from utils.plant_time import plant_day
 from utils.schema_capabilities import get_schema_capabilities
@@ -46,7 +54,7 @@ from utils.schema_capabilities import get_schema_capabilities
 INGEST_RATE_LIMIT = '120 per minute'
 
 SCHEMA_MESSAGE = (
-    'El control de asistencia requiere Database 20260922_0058 o posterior.'
+    'El control de asistencia requiere Database 20260924_0061 o posterior.'
 )
 
 
@@ -91,25 +99,30 @@ def _report_fields(body):
 
 
 def _shift_json(shift):
-    return {'id': shift.id, 'person_id': shift.person_id, 'shift_code': shift.shift_code,
+    return {'id': shift.id, 'person_id': shift.person_id, 'schedule_id': shift.schedule_id,
+            'schedule_name': shift.schedule.name if shift.schedule else '',
             'starts_on': shift.starts_on.isoformat(),
             'ends_on': shift.ends_on.isoformat() if shift.ends_on else None}
 
 
 def _shift_values(body):
     if not isinstance(body, dict):
-        raise AttendanceError('SHIFT_INVALID', 'Indica el turno y sus fechas.', 400)
-    code = body.get('shift_code')
-    if code not in ('NIGHT_19_04', 'NIGHT_18_03'):
-        raise AttendanceError('SHIFT_INVALID', 'Selecciona un turno nocturno válido.', 422)
+        raise AttendanceError('SHIFT_INVALID', 'Indica el horario y sus fechas.', 400)
+    schedule_id = body.get('schedule_id')
+    schedule = (
+        db.session.get(AttendanceSchedule, schedule_id)
+        if isinstance(schedule_id, int) and not isinstance(schedule_id, bool) else None
+    )
+    if schedule is None or not schedule.active:
+        raise AttendanceError('SHIFT_INVALID', 'Selecciona un horario activo.', 422)
     try:
         start = date.fromisoformat(body.get('starts_on', ''))
         end = date.fromisoformat(body['ends_on']) if body.get('ends_on') else None
     except (TypeError, ValueError):
         raise AttendanceError('SHIFT_INVALID', 'Revisa las fechas de inicio y fin.', 422) from None
     if end and end < start:
-        raise AttendanceError('SHIFT_INVALID', 'El fin del turno debe ser igual o posterior al inicio.', 422)
-    return {'shift_code': code, 'starts_on': start, 'ends_on': end}
+        raise AttendanceError('SHIFT_INVALID', 'El fin del horario debe ser igual o posterior al inicio.', 422)
+    return {'schedule_id': schedule.id, 'starts_on': start, 'ends_on': end}
 
 
 def _reject_shift_overlap(person_id, values, excluded_id=None):
@@ -118,17 +131,19 @@ def _reject_shift_overlap(person_id, values, excluded_id=None):
         if item.id == excluded_id:
             continue
         if item.starts_on <= (values['ends_on'] or date.max) and values['starts_on'] <= (item.ends_on or date.max):
-            raise AttendanceError('SHIFT_OVERLAP', 'La persona ya tiene un turno nocturno en esas fechas.', 409)
+            raise AttendanceError('SHIFT_OVERLAP', 'La persona ya tiene un horario asignado en esas fechas.', 409)
 
 
-def _event_json(event):
+def _event_json(event, mark=None):
+    """Una marcación. Con ``mark``, leída en su jornada y con su sentido en ella."""
     return {
         'id': str(event.id),
         'person_id': event.person_id,
         'device_id': event.device_id,
         'hikvision_event_id': event.hikvision_event_id,
         'occurred_at': _iso(event.occurred_at),
-        'event_type': event.event_type,
+        'event_type': mark.event_type if mark else event.event_type,
+        'workday': mark.workday.isoformat() if mark else None,
         'received_at': _iso(event.received_at),
         'source': event.source,
     }
@@ -366,18 +381,27 @@ def register_attendance_routes(bp, api_error, permission_required):
             return failure(error)
 
         include_inactive = request.args.get('include_inactive') == 'true'
-        people, events, devices = attendance_service.day_snapshot(
-            day, include_inactive=include_inactive
-        )
         now = utc_now()
-        justified = attendance_service.justifications_between(
-            day, day, [person.id for person in people],
+        people, marks, devices, windows = attendance_service.day_snapshot(
+            day, include_inactive=include_inactive, now=now,
         )
+        # Cada persona se muestra en su jornada: de madrugada, la del turno
+        # noche de ayer. Su justificación es la de esa jornada.
+        workdays = {window.day for window in windows.values()} or {day}
+        justified = {
+            key: row for key, row in attendance_service.justifications_between(
+                min(workdays), max(workdays), [person.id for person in people],
+            ).items()
+            if key[0] in windows and windows[key[0]].day == key[1]
+        }
         return jsonify({'data': {
             'date': day.isoformat(),
             'server_time': _iso(now),
-            'people': [_person_json(person) for person in people],
-            'events': [_event_json(event) for event in events],
+            'people': [
+                {**_person_json(person), 'schedule': window_json(windows[person.id])}
+                for person in people
+            ],
+            'events': [_event_json(mark.event, mark) for mark in marks],
             'devices': [_device_json(device, now) for device in devices],
             'justifications': [_justification_json(row) for row in justified.values()],
         }})
@@ -471,13 +495,108 @@ def register_attendance_routes(bp, api_error, permission_required):
         blocked = schema_guard()
         if blocked:
             return blocked
-        people = AttendancePerson.query.options(selectinload(AttendancePerson.shift_assignments)).order_by(AttendancePerson.name).all()
+        people = AttendancePerson.query.options(
+            selectinload(AttendancePerson.shift_assignments).selectinload(AttendanceShiftAssignment.schedule)
+        ).order_by(AttendancePerson.name).all()
         last_seen = attendance_service.last_event_by_person()
+        today = plant_day()
+        book = ScheduleBook([person.id for person in people], today, today)
         return jsonify({'data': [
             {**_person_json(person, last_seen.get(person.id)),
+             'current_schedule': book.schedule_for(person, today).name,
              'shift_assignments': [_shift_json(shift) for shift in person.shift_assignments]}
             for person in people
         ]})
+
+    # -------------------------------------------------------------- horarios
+
+    @bp.get('/attendance/schedules')
+    @permission_required('attendance.view')
+    def attendance_schedules():
+        blocked = schema_guard()
+        if blocked:
+            return blocked
+        schedules = AttendanceSchedule.query.options(
+            selectinload(AttendanceSchedule.days)
+        ).order_by(AttendanceSchedule.default_scope.is_(None), AttendanceSchedule.name).all()
+        counts = dict(db.session.query(
+            AttendanceShiftAssignment.schedule_id,
+            db.func.count(db.distinct(AttendanceShiftAssignment.person_id)),
+        ).group_by(AttendanceShiftAssignment.schedule_id).all())
+        return jsonify({'data': [schedule_json(item, counts.get(item.id, 0)) for item in schedules]})
+
+    def _save_schedule(schedule, values):
+        clash = AttendanceSchedule.query.filter(
+            db.func.lower(AttendanceSchedule.name) == values['name'].lower(),
+            AttendanceSchedule.id != (schedule.id or 0),
+        ).first()
+        if clash is not None:
+            raise AttendanceError('SCHEDULE_NAME_TAKEN', 'Ya existe un horario con ese nombre.', 409)
+        if schedule.default_scope and not values['active']:
+            raise AttendanceError(
+                'SCHEDULE_DEFAULT', 'El horario habitual de un grupo no se puede desactivar.', 422,
+            )
+        schedule.name = values['name']
+        schedule.active = values['active']
+        schedule.days = [AttendanceScheduleDay(**day) for day in values['days']]
+
+    @bp.post('/attendance/schedules')
+    @permission_required('attendance.manage')
+    def attendance_create_schedule():
+        blocked = schema_guard()
+        if blocked:
+            return blocked
+        schedule = AttendanceSchedule()
+        try:
+            _save_schedule(schedule, validate_schedule_payload(request.get_json(silent=True)))
+        except AttendanceError as error:
+            return failure(error)
+        db.session.add(schedule)
+        db.session.commit()
+        return jsonify({'data': schedule_json(schedule)}), 201
+
+    @bp.patch('/attendance/schedules/<int:schedule_id>')
+    @permission_required('attendance.manage')
+    def attendance_update_schedule(schedule_id):
+        blocked = schema_guard()
+        if blocked:
+            return blocked
+        schedule = db.session.get(AttendanceSchedule, schedule_id)
+        if schedule is None:
+            return api_error('SCHEDULE_NOT_FOUND', 'El horario no existe.', 404)
+        try:
+            values = validate_schedule_payload(request.get_json(silent=True))
+            # Los días viejos salen antes de escribir los nuevos: la llave
+            # (horario, día) no admite que convivan un instante.
+            schedule.days = []
+            db.session.flush()
+            _save_schedule(schedule, values)
+        except AttendanceError as error:
+            db.session.rollback()
+            return failure(error)
+        db.session.commit()
+        return jsonify({'data': schedule_json(schedule)})
+
+    @bp.delete('/attendance/schedules/<int:schedule_id>')
+    @permission_required('attendance.manage')
+    def attendance_remove_schedule(schedule_id):
+        blocked = schema_guard()
+        if blocked:
+            return blocked
+        schedule = db.session.get(AttendanceSchedule, schedule_id)
+        if schedule is None:
+            return api_error('SCHEDULE_NOT_FOUND', 'El horario no existe.', 404)
+        if schedule.default_scope:
+            return api_error('SCHEDULE_DEFAULT', 'El horario habitual de un grupo no se puede eliminar.', 422)
+        if AttendanceShiftAssignment.query.filter_by(schedule_id=schedule.id).first() is not None:
+            return api_error(
+                'SCHEDULE_IN_USE',
+                'Hay personal con este horario asignado. Quita las asignaciones o desactívalo.',
+                409,
+            )
+        db.session.delete(schedule)
+        db.session.commit()
+        return jsonify({'data': {'id': schedule_id}})
 
     @bp.post('/attendance/people')
     @permission_required('attendance.manage')

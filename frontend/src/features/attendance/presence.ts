@@ -3,7 +3,7 @@ import type {
 } from './types'
 import { presenceSegments } from './workday'
 
-/** Clave local AAAA-MM-DD: la jornada se corta a medianoche de planta. */
+/** Clave local AAAA-MM-DD del día de calendario de un instante. */
 export function dayKey(value: Date | string): string {
   const date = typeof value === 'string' ? new Date(value) : value
   const month = String(date.getMonth() + 1).padStart(2, '0')
@@ -27,6 +27,10 @@ export function formatTime(value: string | Date): string {
  * - Última marcación OUT → fuera de planta, con la hora de esa salida.
  *
  * El ingreso mostrado es siempre el primero del día: nunca se reemplaza.
+ *
+ * Cada persona se lee en su jornada (`person.schedule.workday`): de
+ * madrugada, quien tiene turno noche sigue en la de ayer, y su salida de las
+ * 04:00 le pertenece aunque su día de calendario sea otro.
  */
 export function derivePresence(
   people: AttendancePerson[],
@@ -36,11 +40,14 @@ export function derivePresence(
 ): PresenceRow[] {
   const key = dayKey(today)
   const excuses = new Map(
-    justifications.filter((item) => item.day === key).map((item) => [item.personId, item]),
+    justifications
+      .filter((item) => item.day === (people.find((person) => person.id === item.personId)?.schedule?.workday ?? key))
+      .map((item) => [item.personId, item]),
   )
+  const workdays = new Map(people.map((person) => [person.id, person.schedule?.workday ?? key]))
   const byPerson = new Map<number, AttendanceEvent[]>()
   for (const event of events) {
-    if (dayKey(event.occurredAt) !== key) continue
+    if ((event.workday ?? dayKey(event.occurredAt)) !== workdays.get(event.personId)) continue
     const list = byPerson.get(event.personId)
     if (list) list.push(event)
     else byPerson.set(event.personId, [event])

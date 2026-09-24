@@ -110,21 +110,116 @@ class AttendancePerson(db.Model):
     shift_assignments = db.relationship('AttendanceShiftAssignment', back_populates='person', order_by='AttendanceShiftAssignment.starts_on')
 
 
+#: Horario que rige a quien no tiene uno asignado para esa fecha. Planta cubre
+#: producción y grating; oficina, los dos grupos de oficina.
+ATTENDANCE_SCHEDULE_SCOPES = ('PLANT', 'OFFICE')
+
+
+class AttendanceSchedule(db.Model):
+    """Un horario de trabajo: qué días se trabaja y en qué franja.
+
+    Es un catálogo que administra RR. HH. Los dos horarios con
+    ``default_scope`` son los habituales —planta y oficina—; el resto son
+    turnos nocturnos o excepciones individuales (quien entra a las 8:00 en vez
+    de a las 7:00, quien viene el sábado sólo por la mañana) y se asignan por
+    persona con vigencia.
+
+    Cambiar un horario cambia el cálculo de todas las jornadas que lo usan,
+    también las pasadas. Para un cambio que rige desde una fecha se crea otro
+    horario y se asigna desde esa fecha.
+    """
+
+    __tablename__ = 'attendance_schedules'
+    __table_args__ = (
+        db.CheckConstraint(
+            "default_scope IS NULL OR default_scope IN ('PLANT', 'OFFICE')",
+            name='ck_attendance_schedule_scope',
+        ),
+        db.UniqueConstraint('name', name='uq_attendance_schedule_name'),
+        db.UniqueConstraint('default_scope', name='uq_attendance_schedule_scope'),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(80), nullable=False)
+    default_scope = db.Column(db.String(10), nullable=True)
+    active = db.Column(db.Boolean, nullable=False, default=True)
+    created_at = db.Column(db.DateTime, nullable=False, default=utc_now)
+    updated_at = db.Column(db.DateTime, nullable=False, default=utc_now, onupdate=utc_now)
+
+    days = db.relationship(
+        'AttendanceScheduleDay', back_populates='schedule',
+        cascade='all, delete-orphan', order_by='AttendanceScheduleDay.weekday',
+    )
+
+
+class AttendanceScheduleDay(db.Model):
+    """La franja de un día de la semana dentro de un horario.
+
+    Los minutos se cuentan desde la medianoche del día de la jornada. Una
+    salida menor o igual a la entrada cae al día siguiente: así se escribe un
+    turno de 19:00 a 04:00. El refrigerio sigue la misma regla. Un día de la
+    semana sin fila no tiene jornada programada.
+    """
+
+    __tablename__ = 'attendance_schedule_days'
+    __table_args__ = (
+        db.UniqueConstraint('schedule_id', 'weekday', name='uq_attendance_schedule_weekday'),
+        db.CheckConstraint('weekday >= 0 AND weekday <= 6', name='ck_attendance_schedule_weekday'),
+        db.CheckConstraint(
+            'start_minute >= 0 AND start_minute < 1440 AND end_minute >= 0 AND end_minute < 1440',
+            name='ck_attendance_schedule_minutes',
+        ),
+        db.CheckConstraint(
+            '(break_start_minute IS NULL AND break_end_minute IS NULL) OR '
+            '(break_start_minute >= 0 AND break_start_minute < 1440 '
+            'AND break_end_minute >= 0 AND break_end_minute < 1440)',
+            name='ck_attendance_schedule_break',
+        ),
+        db.CheckConstraint(
+            'jornal_minutes >= 0 AND jornal_minutes <= 1440',
+            name='ck_attendance_schedule_jornal',
+        ),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    schedule_id = db.Column(
+        db.Integer, db.ForeignKey('attendance_schedules.id', ondelete='CASCADE'), nullable=False,
+    )
+    #: 0 = lunes … 6 = domingo, como ``date.weekday()``.
+    weekday = db.Column(db.Integer, nullable=False)
+    start_minute = db.Column(db.Integer, nullable=False)
+    end_minute = db.Column(db.Integer, nullable=False)
+    break_start_minute = db.Column(db.Integer, nullable=True)
+    break_end_minute = db.Column(db.Integer, nullable=True)
+    #: Tope de jornal del día. Lo trabajado por encima es hora extra.
+    jornal_minutes = db.Column(db.Integer, nullable=False)
+
+    schedule = db.relationship('AttendanceSchedule', back_populates='days')
+
+
 class AttendanceShiftAssignment(db.Model):
-    """Turno nocturno de una persona durante un rango de fechas de jornada."""
+    """Horario de una persona durante un rango de fechas de jornada.
+
+    Fuera de los rangos asignados rige el horario habitual de su grupo.
+    ``shift_code`` es el turno nocturno fijo de la versión anterior; se
+    conserva sólo como rastro de lo que se migró a ``schedule_id``.
+    """
 
     __tablename__ = 'attendance_shift_assignments'
     __table_args__ = (
-        db.CheckConstraint("shift_code IN ('NIGHT_19_04', 'NIGHT_18_03')", name='ck_attendance_shift_code'),
         db.CheckConstraint('ends_on IS NULL OR ends_on >= starts_on', name='ck_attendance_shift_dates'),
         db.Index('ix_attendance_shift_person_dates', 'person_id', 'starts_on', 'ends_on'),
     )
     id = db.Column(db.Integer, primary_key=True)
     person_id = db.Column(db.Integer, db.ForeignKey('attendance_people.id', ondelete='RESTRICT'), nullable=False)
-    shift_code = db.Column(db.String(20), nullable=False)
+    schedule_id = db.Column(
+        db.Integer, db.ForeignKey('attendance_schedules.id', ondelete='RESTRICT'), nullable=False,
+    )
+    shift_code = db.Column(db.String(20), nullable=True)
     starts_on = db.Column(db.Date, nullable=False)
     ends_on = db.Column(db.Date, nullable=True)
     person = db.relationship('AttendancePerson', back_populates='shift_assignments')
+    schedule = db.relationship('AttendanceSchedule')
 
 
 #: Por qué una persona no marcó, o marcó incompleto. No son estados del
@@ -249,6 +344,10 @@ class AttendanceEvent(db.Model):
     #: el retraso del agente sin tocar el hecho registrado.
     received_at = db.Column(db.DateTime, nullable=False, default=utc_now)
     source = db.Column(db.String(10), nullable=False, default='DEVICE')
+    #: False cuando el terminal declaró el sentido y True cuando se dedujo por
+    #: alternancia. Nulo en las marcaciones anteriores a esta columna: esas se
+    #: dedujeron por día de calendario y se vuelven a leer por jornada.
+    direction_inferred = db.Column(db.Boolean, nullable=True)
 
     person = db.relationship('AttendancePerson', back_populates='events')
     device = db.relationship('AttendanceDevice', back_populates='events')

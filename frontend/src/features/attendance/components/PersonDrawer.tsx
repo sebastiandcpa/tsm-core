@@ -68,14 +68,11 @@ export function PersonDrawer({
   useDialogChrome(dialog, { onClose, returnFocus })
   const { person } = row
 
-  const today = useMemo(() => {
-    const key = dayKey(now)
-    return events
-      .filter((event) => event.personId === person.id && dayKey(event.occurredAt) === key)
-      .sort((a, b) => a.occurredAt.localeCompare(b.occurredAt))
-    // `now` cambia cada segundo; sólo interesa el cambio de jornada.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [events, person.id, dayKey(now)])
+  // Las marcaciones de su jornada, que de madrugada puede ser la de ayer.
+  const workday = person.schedule?.workday ?? day
+  const today = useMemo(() => events
+    .filter((event) => event.personId === person.id && (event.workday ?? dayKey(event.occurredAt)) === workday)
+    .sort((a, b) => a.occurredAt.localeCompare(b.occurredAt)), [events, person.id, workday])
 
   const [history, setHistory] = useState<AttendanceDayRecord[] | null>(null)
   const [historyError, setHistoryError] = useState(false)
@@ -94,11 +91,12 @@ export function PersonDrawer({
     return () => { active = false; controller.abort() }
   }, [person.id])
 
-  // Jornal y horas extras con el horario del grupo (ver `workday.ts`).
-  const worked = workdayHours(today, person.group, now, now)
-  const shape = shiftShape(today, person.group, now, now)
-  const nowMinutes = now.getHours() * 60 + now.getMinutes()
-  const axis = shiftAxis(nowMinutes)
+  // Jornal y horas extras con el horario de la persona (ver `workday.ts`).
+  const boardDay = useMemo(() => new Date(`${day}T12:00:00`), [day])
+  const worked = workdayHours(today, person.schedule ?? person.group, boardDay, now)
+  const shape = shiftShape(today, person.schedule ?? person.group, boardDay, now)
+  const nowMinutes = Math.round((now.getTime() - new Date(`${day}T00:00:00`).getTime()) / 60_000)
+  const axis = shiftAxis(nowMinutes, [shape])
 
   return (
     <div
@@ -184,7 +182,7 @@ export function PersonDrawer({
             ? <JustifyForm
                 personId={person.id}
                 personName={person.name}
-                day={day}
+                day={workday}
                 current={row.justification}
                 onDone={() => { setJustifying(false); onChanged() }}
               />
@@ -197,7 +195,7 @@ export function PersonDrawer({
           {/* El horario aplicado va junto a las cifras: una hora extra que
               nadie puede explicar no sirve para decidir nada. */}
           <p className="attendance-drawer__rule">
-            {worked.schedule.label}
+            {worked.label}
             {!worked.scheduled && ' · hoy sin jornal programado: todo cuenta como hora extra'}
             {worked.lateMinutes > 0 && ` · ingresó ${formatHours(worked.lateMinutes)} tarde`}
           </p>

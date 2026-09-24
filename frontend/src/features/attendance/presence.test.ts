@@ -42,6 +42,26 @@ describe('derivePresence', () => {
     const rows = derivePresence(people, [mark(3, '07:00', 'IN', 16)], today)
     expect(rows.find((item) => item.person.id === 3)!.status).toBe('NO_RECORD')
   })
+
+  it('de madrugada, quien tiene turno noche sigue en la jornada que empezó ayer', () => {
+    const nightWorker: AttendancePerson = {
+      ...person(4, 'D'),
+      schedule: {
+        workday: '2026-09-16', name: 'Noche', label: 'Noche · 19:00–04:00', scheduled: true,
+        start: '', end: '', breakStart: null, breakEnd: null, jornalMinutes: 480,
+      },
+    }
+    const entry = { ...mark(4, '19:00', 'IN', 16), workday: '2026-09-16' }
+    const rows = derivePresence([nightWorker], [entry], today)
+    expect(rows[0].status).toBe('IN_PLANT')
+    expect(rows[0].firstIn).toBe(entry.occurredAt)
+  })
+
+  it('la salida de madrugada cuenta en la jornada del turno, no en la de su día', () => {
+    const exit = { ...mark(1, '04:00', 'OUT'), workday: '2026-09-16' }
+    const rows = derivePresence(people, [exit], today)
+    expect(rows.find((item) => item.person.id === 1)!.status).toBe('NO_RECORD')
+  })
 })
 
 describe('presenceMinutes', () => {

@@ -7,7 +7,8 @@
 | Hoy | Presencia y marcaciones del día, filtros de KPI | Consulta |
 | Histórico | Rango de hasta 31 días, personal/grupo/estado, ingreso, salida, jornal y horas extras, páginas de 50 filas | Consulta |
 | Reportes | Cálculo basado en reportetsm, vista previa y descargas Excel/CSV con jornal, extras y domingo/feriado | Configurar calendario de feriados |
-| Personal | Activos e inactivos, documento, grupo, puesto, empresa/contrato del reporte, turnos nocturnos con vigencia y última marcación | Editar datos administrativos y turnos |
+| Personal | Activos e inactivos, documento, grupo, puesto, empresa/contrato del reporte, horario vigente, horarios asignados con vigencia y última marcación | Editar datos administrativos y asignar horarios |
+| Horarios | Catálogo de horarios: habituales de planta y oficina, turnos nocturnos y excepciones por persona, con franja y refrigerio por día de la semana | Crear, editar, desactivar y eliminar horarios sin uso |
 | Terminales | Una fila por equipo, modelo, ubicación, contacto, marcación y diagnóstico fechado | Solicitar sincronización de personal |
 | Incidencias | Falta ingreso/salida, ingresos consecutivos y tardanza según el horario actual | Consulta de pendientes de revisión |
 
@@ -19,14 +20,15 @@ Gerencia y Administración tienen lectura. Las mutaciones requieren `attendance.
 - Sin registro no se considera ausencia y no genera una incidencia automática.
 - Una entrada aún abierta hoy se calcula hasta el momento de consulta. Una jornada pasada sin salida solo suma los tramos cerrados y queda provisional.
 - Se conserva el histórico de personal inactivo. No se inventan días sin registro anteriores al alta del personal.
-- Los cálculos usan el **grupo actual** y los horarios existentes: planta lunes–sábado 07:00–16:00, oficinas lunes–viernes 08:30–18:30, refrigerio 12:00–13:00, tolerancia 5 minutos. No hay todavía versiones históricas de horarios, vacaciones, permisos, feriados ni turnos nocturnos.
+- Cada persona se calcula con **su horario** (migración 0061): el asignado con vigencia o, si no tiene, el habitual de su grupo —planta lunes–sábado 07:00–16:00, oficinas lunes–viernes 08:30–18:30, refrigerio 12:00–13:00—. Tolerancia de tardanza: 5 minutos. Editar un horario recalcula también las jornadas pasadas que lo usan; un cambio que rige desde una fecha se hace con un horario nuevo asignado desde esa fecha.
+- La jornada no corta a medianoche. Una marcación pertenece al día anterior si ese día el horario cruzaba la medianoche y cae antes de su salida más 6 horas, o si esa jornada quedó abierta y la marcación es anterior al ingreso programado menos 2 horas. El sentido deducido se vuelve a leer dentro de la jornada; el que declaró el terminal se respeta. Nada de esto modifica marcaciones guardadas.
 - No se aplican descuentos, sanciones ni aprobación de horas extras. Resolver incidencias con observaciones y auditoría requiere definir esas reglas del negocio.
 
 ## Reporte basado en la herramienta anterior
 
 Fuente revisada: [reportetsm](https://github.com/sebastianxx230/reportetsm). La pestaña **Reportes** aplica sus reglas a las marcaciones guardadas por TSM Core, sin modificar los eventos. Excel incluye RESUMEN, TAREO GLOBAL, MARCACIONES, ANOMALIAS y REGLAS; CSV incluye el resumen. Hasta 31 días por descarga.
 
-- Turno diurno general: lunes a sábado 07:00–16:00, jornal de 8 h y refrigerio 12:00–13:00. Es el horario del reporte anterior para todos los grupos, distinto al cálculo de la vista diaria para oficinas. Los turnos 19:00–04:00 y 18:00–03:00 se asignan por persona y fechas; la salida de madrugada pertenece a la fecha de ingreso.
+- Horario: el de cada persona, igual que en la vista diaria. La herramienta anterior aplicaba 07:00–16:00 a todos los grupos; desde la migración 0061 oficina se calcula con su horario (jornal de 9 h) y un día sin jornada programada, como el sábado de oficina, cuenta todo como extra. Los turnos nocturnos son horarios asignados por persona y fechas; la salida de madrugada pertenece a la fecha de ingreso.
 - Marcaciones del mismo sentido dentro de tres minutos: se señalan y se excluyen del cálculo. Se conservan en la hoja MARCACIONES.
 - Ingreso antes del inicio: no suma. Ingreso tardío: se ajusta al inicio de hora si pasaron 0–15 minutos, a media hora si pasaron 16–35, o a la hora siguiente si pasaron más de 35. Una tardanza superior a 15 minutos se señala para revisión.
 - Se descuenta la intersección con el refrigerio solo cuando la última salida es más de 30 minutos después de su fin. Con 10 minutos o menos faltantes se reconoce el jornal completo; si no, se redondea hacia abajo a media hora y no se generan extras.

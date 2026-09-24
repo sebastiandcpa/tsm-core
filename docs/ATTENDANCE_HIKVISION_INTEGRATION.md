@@ -571,15 +571,22 @@ ilegal no son asistencia. La lista se amplía sin tocar código con
 
 **Sentido de la marcación.** Si el equipo está en modo asistencia manda su
 `attendanceStatus` (`checkIn`/`breakIn` → IN, `checkOut`/`breakOut` → OUT).
-Si no lo está, el sentido se deduce por alternancia dentro de la jornada de
-planta: sin marcación previa es un ingreso; tras un ingreso, una salida. Es la
-misma regla con la que la pantalla lee el estado de cada persona, así que
-tablero y terminal no pueden discrepar.
+Si no lo está, el sentido se deduce por alternancia dentro de la jornada de la
+persona: sin marcación previa es un ingreso; tras un ingreso, una salida. La
+guarda `direction_inferred`: las deducidas se vuelven a leer por jornada al
+consultarlas, las declaradas nunca se cambian. Es la misma regla con la que la
+pantalla lee el estado de cada persona, así que tablero y terminal no pueden
+discrepar.
 
 **Hora.** El terminal marca en hora local. La API guarda UTC. Un evento con
 desfase explícito se convierte; uno sin desfase se interpreta en hora de
-planta (`PLANT_UTC_OFFSET_HOURS`, −5 por defecto). La jornada corta a
-medianoche de planta.
+planta (`PLANT_UTC_OFFSET_HOURS`, −5 por defecto).
+
+**Jornada.** No corta a medianoche: la decide el horario de la persona
+(`services/attendance_schedules.py`). La salida de madrugada de un turno que
+cruza la medianoche —19:00 a 04:00— cierra la jornada del día en que entró, y
+quien trabajó de corrido pasada la medianoche cierra la suya antes de su
+siguiente ingreso programado.
 
 **Persona desconocida.** Se rechaza con `PERSON_NOT_REGISTERED` y su
 `employeeNo`. No se crea a nadie automáticamente: un padrón que se inventa

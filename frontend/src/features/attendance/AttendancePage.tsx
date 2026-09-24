@@ -19,6 +19,7 @@ import { useMovementNoticeQueue } from './useMovementNoticeQueue'
 import { enableMovementSound, playMovementSound } from './movementSound'
 import './attendance.css'
 import { ATTENDANCE_VIEWS, AttendanceDevices, AttendancePeople, AttendanceReport, type AttendanceView } from './AttendanceViews'
+import { AttendanceSchedules } from './AttendanceSchedules'
 import { AttendanceExports } from './AttendanceExports'
 import { AttendanceCalendar } from './AttendanceCalendar'
 import { AttendanceGlyph, type AttendanceGlyphName, type AttendanceTone } from './AttendanceGlyph'
@@ -26,12 +27,12 @@ import { AttendanceGlyph, type AttendanceGlyphName, type AttendanceTone } from '
 /** Glifo y acento de cada vista. Ver `AttendanceGlyph`. */
 const VIEW_GLYPHS: Record<AttendanceView, AttendanceGlyphName> = {
   today: 'jornada', history: 'historico', calendar: 'calendario', exports: 'reportes',
-  people: 'personal', devices: 'terminal', incidents: 'incidencia',
+  people: 'personal', schedules: 'horario', devices: 'terminal', incidents: 'incidencia',
 }
 
 const VIEW_TONES: Record<AttendanceView, AttendanceTone> = {
   today: 'brand', history: 'info', calendar: 'alt', exports: 'brand',
-  people: 'brand', devices: 'info', incidents: 'warning',
+  people: 'brand', schedules: 'alt', devices: 'info', incidents: 'warning',
 }
 
 const STATUS_ORDER: PresenceStatus[] = ['IN_PLANT', 'LEFT', 'NO_RECORD', 'JUSTIFIED']
@@ -195,7 +196,7 @@ export function AttendancePage() {
     const computed = new Map<number, WorkdayHours>()
     for (const row of presence) {
       computed.set(row.person.id, workdayHours(
-        eventsByPerson.get(row.person.id) || [], row.person.group, dayDate, minuteNow,
+        eventsByPerson.get(row.person.id) || [], row.person.schedule ?? row.person.group, dayDate, minuteNow,
       ))
     }
     return computed
@@ -205,7 +206,7 @@ export function AttendancePage() {
     const computed = new Map<number, ShiftShape>()
     for (const row of presence) {
       computed.set(row.person.id, shiftShape(
-        eventsByPerson.get(row.person.id) || [], row.person.group, dayDate, minuteNow,
+        eventsByPerson.get(row.person.id) || [], row.person.schedule ?? row.person.group, dayDate, minuteNow,
       ))
     }
     return computed
@@ -219,7 +220,10 @@ export function AttendancePage() {
 
   // Eje común de las barras y marca de «ahora», en minutos desde medianoche.
   const nowMinutes = minuteNow.getHours() * 60 + minuteNow.getMinutes()
-  const axis = useMemo(() => shiftAxis(nowMinutes), [nowMinutes])
+  const axis = useMemo(
+    () => shiftAxis(nowMinutes, Array.from(shapesByPerson.values())),
+    [nowMinutes, shapesByPerson],
+  )
 
   // Lo que el grupo y la búsqueda dejan a la vista. El estado no entra aquí:
   // es justamente lo que eligen los KPI, y sus números tienen que seguir
@@ -361,6 +365,7 @@ export function AttendancePage() {
       {view === 'exports' && <AttendanceExports />}
       {view === 'incidents' && <AttendanceReport key="incidents" incidents />}
       {view === 'people' && <AttendancePeople />}
+      {view === 'schedules' && <AttendanceSchedules />}
       {view === 'devices' && canSeeDevices && <AttendanceDevices />}
       {view === 'today' && <>
 

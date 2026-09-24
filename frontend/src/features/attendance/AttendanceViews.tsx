@@ -13,18 +13,21 @@ import {
 } from './types'
 import { formatHours } from './workday'
 import { DailyStatusChart, DistributionBars, InsightStrip, StateTag, type DailyStatus, type DistributionItem, type VisualTone } from './AttendanceVisuals'
+import type { Schedule } from './AttendanceSchedules'
 
-export type AttendanceView = 'today' | 'history' | 'calendar' | 'people' | 'devices' | 'incidents' | 'exports'
+export type AttendanceView = 'today' | 'history' | 'calendar' | 'people' | 'schedules' | 'devices' | 'incidents' | 'exports'
 export const ATTENDANCE_VIEWS: [AttendanceView, string][] = [
   ['today', 'Hoy'], ['history', 'Histórico'], ['calendar', 'Calendario'], ['exports', 'Reportes'],
-  ['people', 'Personal'], ['devices', 'Terminales'], ['incidents', 'Incidencias'],
+  ['people', 'Personal'], ['schedules', 'Horarios'], ['devices', 'Terminales'], ['incidents', 'Incidencias'],
 ]
 interface Person {
   id: number; name: string; hikvision_person_id: string; document: string
   group: AttendanceGroup; position: string | null; active: boolean; last_event_at: string | null
   report_company: string; report_contract: string; shift_assignments: ShiftAssignment[]
+  /** Horario que le rige hoy: el asignado o el habitual de su grupo. */
+  current_schedule: string
 }
-interface ShiftAssignment { id: number; shift_code: 'NIGHT_19_04' | 'NIGHT_18_03'; starts_on: string; ends_on: string | null }
+interface ShiftAssignment { id: number; schedule_id: number; schedule_name: string; starts_on: string; ends_on: string | null }
 interface Device {
   id: number; name: string; model: string; location: string; active: boolean; paired: boolean
   status: 'ONLINE' | 'OFFLINE'; last_seen_at: string | null; last_event_at: string | null
@@ -65,7 +68,7 @@ const stateTone = (status: string): VisualTone => status === 'COMPLETE' ? 'green
   : status === 'OPEN' ? 'blue' : status === 'UNSCHEDULED' ? 'neutral'
   : status === 'JUSTIFIED' ? 'violet' : 'amber'
 
-function useResource<T>(path: string) {
+export function useResource<T>(path: string) {
   const [data, setData] = useState<T | null>(null)
   const [error, setError] = useState<Error | null>(null)
   const [loading, setLoading] = useState(true)
@@ -177,7 +180,7 @@ export function AttendanceReport({ incidents = false }: { incidents?: boolean })
       <button className="button button--secondary" disabled={page * data.page_size >= data.total || loading} onClick={() => setPage(value => value + 1)}>Siguiente</button>
     </footer>}
     <details className="attendance-register__note"><summary>Horarios usados en el cálculo</summary>
-      <p>Producción y Grating: lunes a sábado, 07:00–16:00. Oficinas: lunes a viernes, 08:30–18:30. Refrigerio: 12:00–13:00. Los grupos corresponden a la clasificación actual del personal. Las incidencias requieren revisión y no aplican descuentos ni sanciones.</p>
+      <p>Cada persona se calcula con su horario asignado en Personal; sin uno, con el habitual de su grupo (Producción y Grating: lunes a sábado, 07:00–16:00; oficinas: lunes a viernes, 08:30–18:30). Los horarios se administran en la pestaña Horarios. Un turno que termina de madrugada es una sola jornada, la del día en que empezó. Las incidencias requieren revisión y no aplican descuentos ni sanciones.</p>
     </details>
     {justifying && <Modal onClose={() => setJustifying(null)} returnFocus={justifyTrigger.current} labelledBy="attendance-justify-title" dialogClassName="attendance-editor-dialog">
       <header className="workspace-modal__header"><h2 id="attendance-justify-title">{justifying.name} · {justifying.date.split('-').reverse().join('/')}</h2><button type="button" className="attendance-editor-dialog__close" aria-label="Cerrar formulario" onClick={() => setJustifying(null)}><Icon name="close" size={16} /></button></header>
@@ -195,6 +198,8 @@ export function AttendanceReport({ incidents = false }: { incidents?: boolean })
 
 export function AttendancePeople() {
   const { data, loading, error, refresh } = useResource<Person[]>('/api/v1/attendance/people')
+  const schedules = useResource<Schedule[]>('/api/v1/attendance/schedules')
+  const assignable = (schedules.data || []).filter(item => item.active)
   const canManage = useCan('attendance.manage')
   const [search, setSearch] = useState('')
   const [group, setGroup] = useState('')
@@ -206,7 +211,7 @@ export function AttendancePeople() {
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<Error | null>(null)
   const [notice, setNotice] = useState('')
-  const [shiftCode, setShiftCode] = useState<ShiftAssignment['shift_code']>('NIGHT_19_04')
+  const [scheduleId, setScheduleId] = useState<number | null>(null)
   const [shiftStart, setShiftStart] = useState(today)
   const [shiftEnd, setShiftEnd] = useState('')
   const [shiftEditingId, setShiftEditingId] = useState<number | null>(null)
@@ -233,11 +238,11 @@ export function AttendancePeople() {
     if (!editing) return
     setSaving(true); setSaveError(null)
     const path = `/api/v1/attendance/people/${editing.id}/shifts`
-    const payload = { shift_code: shiftCode, starts_on: shiftStart, ends_on: shiftEnd || null }
+    const payload = { schedule_id: scheduleId ?? assignable[0]?.id, starts_on: shiftStart, ends_on: shiftEnd || null }
     try {
       if (shiftEditingId) await patchJson(`${path}/${shiftEditingId}`, payload)
       else await postJson(path, payload)
-      setNotice('Turno guardado. El reporte lo aplicará a las fechas indicadas.')
+      setNotice('Horario asignado. Las jornadas de esas fechas se calculan con él.')
       setShiftEditingId(null); setShiftEnd(''); refresh()
       setEditing(null)
     } catch (reason) { setSaveError(reason as Error) } finally { setSaving(false) }
@@ -248,7 +253,7 @@ export function AttendancePeople() {
     try {
       await deleteJson(`/api/v1/attendance/people/${editing.id}/shifts/${shift.id}`)
       setEditing({ ...editing, shift_assignments: editing.shift_assignments.filter(item => item.id !== shift.id) })
-      setShiftEditingId(null); setNotice('Turno quitado. Se aplicará el horario habitual del grupo.'); refresh()
+      setShiftEditingId(null); setNotice('Horario quitado. Se aplicará el horario habitual del grupo.'); refresh()
     } catch (reason) { setSaveError(reason as Error) } finally { setSaving(false) }
   }
   return <section className="workspace-panel attendance-register" aria-label="Personal de asistencia">
@@ -267,13 +272,13 @@ export function AttendancePeople() {
       { label: 'Personas', value: rows.length },
       { label: 'Activos', value: rows.filter(person => person.active).length },
       { label: 'Inactivos', value: rows.filter(person => !person.active).length },
-      { label: 'Con turno nocturno', value: rows.filter(person => person.shift_assignments?.length).length },
+      { label: 'Con horario propio', value: rows.filter(person => person.shift_assignments?.length).length },
     ]} />}
     {!loading && !!baseRows.length && <section className="attendance-chart-panel" aria-label="Personal por grupo"><header className="attendance-chart-panel__head"><div><h3>Personal por grupo</h3><p>Elige un grupo para filtrar la tabla</p></div></header><DistributionBars items={groupItems} label="Distribución de personal por grupo" selected={group} onSelect={key => setGroup(current => current === key ? '' : key)} /></section>}
     {!loading && data && !rows.length && <EmptyState title="Sin personal para mostrar" message="Cambia los filtros o solicita la sincronización desde Terminales." />}
     {!!rows.length && <div className="data-table-scroll" role="region" aria-label="Lista de personal" tabIndex={0}><table className={`data-table attendance-data-table attendance-data-table--people${canManage ? ' attendance-data-table--with-actions' : ''}`}><colgroup><col className="att-col-person" /><col className="att-col-document" /><col className="att-col-group" /><col className="att-col-position" /><col className="att-col-company" /><col className="att-col-shift" /><col className="att-col-people-status" /><col className="att-col-last" />{canManage && <col className="att-col-action" />}</colgroup>
-      <thead><tr><th>Personal</th><th>Documento</th><th>Grupo</th><th>Puesto</th><th>Empresa / contrato</th><th>Turno de reporte</th><th>Estado</th><th>Última marcación</th>{canManage && <th>Acciones</th>}</tr></thead>
-      <tbody>{rows.map(person => <tr key={person.id}><td className="attendance-person-name">{person.name}<small className="attendance-register__secondary">Código {person.hikvision_person_id}</small></td><td>{person.document || '—'}</td><td>{GROUP_LABELS[person.group]}</td><td>{person.position || '—'}</td><td>{person.report_company || 'Sin clasificar'}<small className="attendance-register__secondary">{person.report_contract || 'Sin contrato asignado'}</small></td><td>{person.shift_assignments?.length ? <StateTag tone="blue">{person.shift_assignments.length} periodo(s) nocturno(s)</StateTag> : 'Horario del grupo'}</td><td><StateTag tone={person.active ? 'green' : 'neutral'}>{person.active ? 'Activo' : 'Inactivo'}</StateTag></td><td>{stamp(person.last_event_at)}</td>{canManage && <td className="row-actions"><button className="button button--secondary" aria-label={`Editar a ${person.name}`} disabled={saving} onClick={(event) => { editTrigger.current = event.currentTarget; setEditing({ ...person }); setShiftEditingId(null); setShiftEnd(''); setSaveError(null); setNotice('') }}><Icon name="edit" size={14} />Editar<span className="sr-only"> a {person.name}</span></button></td>}</tr>)}</tbody>
+      <thead><tr><th>Personal</th><th>Documento</th><th>Grupo</th><th>Puesto</th><th>Empresa / contrato</th><th>Horario</th><th>Estado</th><th>Última marcación</th>{canManage && <th>Acciones</th>}</tr></thead>
+      <tbody>{rows.map(person => <tr key={person.id}><td className="attendance-person-name">{person.name}<small className="attendance-register__secondary">Código {person.hikvision_person_id}</small></td><td>{person.document || '—'}</td><td>{GROUP_LABELS[person.group]}</td><td>{person.position || '—'}</td><td>{person.report_company || 'Sin clasificar'}<small className="attendance-register__secondary">{person.report_contract || 'Sin contrato asignado'}</small></td><td>{person.current_schedule || '—'}<small className="attendance-register__secondary">{person.shift_assignments?.length ? `${person.shift_assignments.length} periodo(s) asignado(s)` : 'Habitual del grupo'}</small></td><td><StateTag tone={person.active ? 'green' : 'neutral'}>{person.active ? 'Activo' : 'Inactivo'}</StateTag></td><td>{stamp(person.last_event_at)}</td>{canManage && <td className="row-actions"><button className="button button--secondary" aria-label={`Editar a ${person.name}`} disabled={saving} onClick={(event) => { editTrigger.current = event.currentTarget; setEditing({ ...person }); setShiftEditingId(null); setShiftEnd(''); setScheduleId(null); setSaveError(null); setNotice('') }}><Icon name="edit" size={14} />Editar<span className="sr-only"> a {person.name}</span></button></td>}</tr>)}</tbody>
     </table></div>}
     {editing && <Modal onClose={() => setEditing(null)} returnFocus={editTrigger.current} busy={saving} labelledBy="attendance-person-editor-title" dialogClassName="attendance-editor-dialog attendance-editor-dialog--person">
       <header className="workspace-modal__header"><h2 id="attendance-person-editor-title">{editing.name} · {editing.hikvision_person_id}</h2><button type="button" className="attendance-editor-dialog__close" aria-label="Cerrar formulario" disabled={saving} onClick={() => setEditing(null)}><Icon name="close" size={16} /></button></header>
@@ -292,20 +297,20 @@ export function AttendancePeople() {
       {saveError && <ApiErrorNotice error={saveError} />}
       <div className="attendance-register__pagination"><button className="button button--primary" disabled={saving}>{saving ? 'Guardando…' : 'Guardar cambios'}</button><button type="button" className="button button--secondary" disabled={saving} onClick={() => setEditing(null)}>Cancelar</button></div>
     </form>
-    <form className="attendance-person-form" onSubmit={saveShift} aria-label={`Turno de ${editing.name}`}>
-      <h3>Turnos nocturnos</h3>
-      <p className="attendance-register__note">Indica la vigencia del turno. Fuera de estas fechas se aplica el horario habitual del grupo. Los periodos no pueden superponerse.</p>
+    <form className="attendance-person-form" onSubmit={saveShift} aria-label={`Horario de ${editing.name}`}>
+      <h3>Horario asignado</h3>
+      <p className="attendance-register__note">Hoy rige: {editing.current_schedule}. Asigna un horario especial —turno noche, otra hora de ingreso— con su vigencia; fuera de esas fechas se aplica el habitual del grupo. Los periodos no pueden superponerse. Los horarios se crean en la pestaña Horarios.</p>
       {!!editing.shift_assignments?.length && <ul className="attendance-shift-list">{editing.shift_assignments.map(shift => <li key={shift.id}>
-        <span>{shift.shift_code === 'NIGHT_19_04' ? '19:00–04:00' : '18:00–03:00'} · {shift.starts_on} a {shift.ends_on || 'sin fecha de fin'}</span>
-        <span className="attendance-shift-actions"><button type="button" className="button button--secondary" disabled={saving} onClick={() => { setShiftEditingId(shift.id); setShiftCode(shift.shift_code); setShiftStart(shift.starts_on); setShiftEnd(shift.ends_on || '') }}>Editar periodo</button><button type="button" className="button button--secondary" disabled={saving} onClick={() => void removeShift(shift)}>Quitar</button></span>
+        <span>{shift.schedule_name} · {shift.starts_on} a {shift.ends_on || 'sin fecha de fin'}</span>
+        <span className="attendance-shift-actions"><button type="button" className="button button--secondary" disabled={saving} onClick={() => { setShiftEditingId(shift.id); setScheduleId(shift.schedule_id); setShiftStart(shift.starts_on); setShiftEnd(shift.ends_on || '') }}>Editar periodo</button><button type="button" className="button button--secondary" disabled={saving} onClick={() => void removeShift(shift)}>Quitar</button></span>
       </li>)}</ul>}
       <div className="attendance-register__filters">
-        <label>Turno<select value={shiftCode} onChange={event => setShiftCode(event.target.value as ShiftAssignment['shift_code'])}><option value="NIGHT_19_04">19:00–04:00</option><option value="NIGHT_18_03">18:00–03:00</option></select></label>
+        <label>Horario<select required value={scheduleId ?? assignable[0]?.id ?? ''} onChange={event => setScheduleId(Number(event.target.value))}>{assignable.map(item => <option key={item.id} value={item.id}>{item.name} · {item.summary}</option>)}</select></label>
         <label>Desde<input type="date" required value={shiftStart} onChange={event => setShiftStart(event.target.value)} /></label>
         <label>Hasta, opcional<input type="date" min={shiftStart} value={shiftEnd} onChange={event => setShiftEnd(event.target.value)} /></label>
       </div>
       {saveError && <ApiErrorNotice error={saveError} />}
-      <div className="attendance-register__pagination"><button className="button button--primary" disabled={saving}>{saving ? 'Guardando…' : shiftEditingId ? 'Actualizar turno' : 'Agregar turno'}</button>{shiftEditingId && <button type="button" className="button button--secondary" onClick={() => { setShiftEditingId(null); setShiftEnd('') }}>Cancelar edición</button>}</div>
+      <div className="attendance-register__pagination"><button className="button button--primary" disabled={saving || !assignable.length}>{saving ? 'Guardando…' : shiftEditingId ? 'Actualizar periodo' : 'Asignar horario'}</button>{shiftEditingId && <button type="button" className="button button--secondary" onClick={() => { setShiftEditingId(null); setShiftEnd('') }}>Cancelar edición</button>}</div>
     </form>
       </div>
     </Modal>}

@@ -1285,6 +1285,33 @@ button.attendance-distribution__row:focus-visible { outline: 2px solid var(--tsm
 .attendance-data-table--devices .att-col-diagnostic { width: 16%; }
 .attendance-data-table--devices .att-col-sync { width: 15%; }
 .attendance-data-table--devices .att-col-device-action { width: 12%; }
+.attendance-data-table--schedules { min-width: 0 !important; }
+.attendance-data-table--schedules .att-col-person { width: 26%; }
+.attendance-data-table--schedules .att-col-schedule-days { width: 40%; }
+.attendance-data-table--schedules .att-col-hours { width: 12%; }
+.attendance-data-table--schedules .att-col-people-status { width: 10%; }
+
+/* Editor de horario: una fila por día de la semana. */
+.attendance-editor-dialog--schedule { width: min(760px, calc(100vw - 32px)); }
+.attendance-schedule-days { width: 100%; margin: 8px 0 4px; border-collapse: collapse; font-size: var(--tsm-type-caption); }
+.attendance-schedule-days th,
+.attendance-schedule-days td { padding: 6px 8px 6px 0; border-bottom: 1px solid var(--tsm-line-inner); text-align: left; vertical-align: middle; }
+.attendance-schedule-days thead th { color: var(--tsm-fg-subtle); font-weight: 600; }
+.attendance-schedule-days .is-number { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.attendance-schedule-days input[type='time'] { min-width: 0; width: 100%; max-width: 116px; }
+.attendance-schedule-days tr.is-off td { color: var(--tsm-fg-subtle); }
+.attendance-schedule-days__day { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; white-space: nowrap; }
+.attendance-schedule-days__break { display: inline-flex; align-items: center; gap: 6px; }
+.attendance-schedule-days small { display: block; margin-top: 2px; }
+@media (max-width: 600px) {
+  .attendance-schedule-days thead { display: none; }
+  .attendance-schedule-days tr { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px; padding: 8px 0; border-bottom: 1px solid var(--tsm-line-inner); }
+  .attendance-schedule-days th,
+  .attendance-schedule-days td { padding: 0; border: 0; }
+  .attendance-schedule-days th[scope='row'],
+  .attendance-schedule-days td:nth-of-type(3) { grid-column: 1 / -1; }
+  .attendance-schedule-days .is-number { text-align: left; }
+}
 
 /* Calendario como una única hoja de trabajo, con divisiones constantes. */
 .attendance-calendar__band {

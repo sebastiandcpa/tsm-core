@@ -3,8 +3,11 @@ from datetime import date, datetime, timedelta
 from types import SimpleNamespace
 
 from db_config import db
-from models.asistencia import AttendanceEvent, AttendancePerson, AttendanceShiftAssignment
-from services.attendance_legacy_report import build_report, report_day, rounded_extra, shift_for
+from models.asistencia import (
+    AttendanceEvent, AttendancePerson, AttendanceSchedule, AttendanceScheduleDay, AttendanceShiftAssignment,
+)
+from services.attendance_legacy_report import build_report, plant_window, report_day, rounded_extra
+from services.attendance_schedules import BUILTIN_DEFAULTS, day_window
 from utils.plant_time import PLANT_UTC_OFFSET
 from test_attendance_module import attendance_admin, terminal, _plant_iso, _auth
 
@@ -21,22 +24,22 @@ def event(day, hour, minute, kind, identifier):
 def test_extra_rounding_boundaries_and_six_hour_cap():
     assert [rounded_extra(n) for n in (1, 34, 35, 50, 51, 59, 60)] == [0, 0, 30, 30, 60, 60, 60]
     day = date(2026, 9, 21)
-    row = report_day(person(), day, [event(day, 7, 0, 'IN', 1), event(day, 23, 0, 'OUT', 2)], 'DAY_PLANT', False, datetime(2026, 9, 23))
+    row = report_day(person(), day, [event(day, 7, 0, 'IN', 1), event(day, 23, 0, 'OUT', 2)], plant_window(day), False, datetime(2026, 9, 23))
     assert row['jornal_minutes'] == 480
     assert row['overtime_minutes'] == 360
 
 
 def test_jornal_grace_and_half_hour_reduction():
     day = date(2026, 9, 21)
-    near = report_day(person(), day, [event(day, 7, 0, 'IN', 1), event(day, 15, 50, 'OUT', 2)], 'DAY_PLANT', False, datetime(2026, 9, 23))
-    short = report_day(person(), day, [event(day, 7, 0, 'IN', 1), event(day, 15, 49, 'OUT', 2)], 'DAY_PLANT', False, datetime(2026, 9, 23))
+    near = report_day(person(), day, [event(day, 7, 0, 'IN', 1), event(day, 15, 50, 'OUT', 2)], plant_window(day), False, datetime(2026, 9, 23))
+    short = report_day(person(), day, [event(day, 7, 0, 'IN', 1), event(day, 15, 49, 'OUT', 2)], plant_window(day), False, datetime(2026, 9, 23))
     assert near['jornal_minutes'] == 480
     assert short['jornal_minutes'] == 450
 
 
 def test_duplicate_mark_is_flagged_without_double_counting():
     day = date(2026, 9, 21)
-    row = report_day(person(), day, [event(day, 7, 0, 'IN', 1), event(day, 7, 2, 'IN', 2), event(day, 16, 0, 'OUT', 3)], 'DAY_PLANT', False, datetime(2026, 9, 23))
+    row = report_day(person(), day, [event(day, 7, 0, 'IN', 1), event(day, 7, 2, 'IN', 2), event(day, 16, 0, 'OUT', 3)], plant_window(day), False, datetime(2026, 9, 23))
     assert row['jornal_minutes'] == 480
     assert row['event_count'] == 3
     assert row['marks'][1]['duplicate'] is True
@@ -45,30 +48,41 @@ def test_duplicate_mark_is_flagged_without_double_counting():
 
 def test_holiday_and_missing_record_are_not_automatic_absences():
     day = date(2026, 4, 2)
-    holiday = report_day(person(), day, [event(day, 7, 0, 'IN', 1), event(day, 15, 0, 'OUT', 2)], 'DAY_PLANT', True, datetime(2026, 9, 23))
-    missing = report_day(person(), date(2026, 9, 21), [], 'DAY_PLANT', False, datetime(2026, 9, 23))
+    holiday = report_day(person(), day, [event(day, 7, 0, 'IN', 1), event(day, 15, 0, 'OUT', 2)], plant_window(day), True, datetime(2026, 9, 23))
+    missing = report_day(person(), date(2026, 9, 21), [], plant_window(date(2026, 9, 21)), False, datetime(2026, 9, 23))
     assert holiday['special_minutes'] == 480 and holiday['jornal_minutes'] == 0
     assert missing['status'] == 'NO_RECORD' and missing['issues'] == []
 
 
-def test_previous_report_uses_general_day_schedule_even_for_office_and_saturday():
+def test_office_is_reported_on_its_own_schedule_and_saturday_is_all_overtime():
+    """La herramienta anterior aplicaba 07:00–16:00 a todos. Ahora cada quien
+    se calcula con su horario: oficina entra 08:30 y el sábado no tiene jornal."""
     office = person()
-    office.attendance_group = 'OFFICE_ADMIN'
-    saturday = date(2026, 9, 19)
-    code = shift_for(office, saturday, {})
-    row = report_day(office, saturday, [event(saturday, 7, 0, 'IN', 1), event(saturday, 16, 0, 'OUT', 2)], code, False, datetime(2026, 9, 23))
-    assert code == 'DAY_PLANT'
-    assert row['jornal_minutes'] == 480
-    assert row['special_minutes'] == 0
+    office.attendance_group = 'OFFICE_SAC'
+    monday, saturday = date(2026, 9, 21), date(2026, 9, 19)
+    weekday = report_day(office, monday, [event(monday, 8, 30, 'IN', 1), event(monday, 18, 30, 'OUT', 2)],
+                         day_window(BUILTIN_DEFAULTS['OFFICE'], monday), False, datetime(2026, 9, 23))
+    assert weekday['jornal_minutes'] == 540 and weekday['overtime_minutes'] == 0
+    assert weekday['issues'] == []
+    row = report_day(office, saturday, [event(saturday, 8, 0, 'IN', 1), event(saturday, 12, 0, 'OUT', 2)],
+                     day_window(BUILTIN_DEFAULTS['OFFICE'], saturday), False, datetime(2026, 9, 23))
+    assert row['scheduled'] is False
+    assert row['jornal_minutes'] == 0
+    assert row['overtime_minutes'] == 240
 
 
 def test_night_shift_attributes_morning_exit_to_previous_day(app, migrated_schema):
     with app.app_context():
         day = date(2026, 9, 21)
         worker = AttendancePerson(hikvision_person_id='night', name='Operario nocturno', attendance_group='GRATING', created_at=datetime(2020, 1, 1))
-        db.session.add(worker)
+        night = AttendanceSchedule(name='Noche 18:00–03:00', days=[
+            AttendanceScheduleDay(weekday=weekday, start_minute=1080, end_minute=180,
+                                  break_start_minute=1380, break_end_minute=0, jornal_minutes=480)
+            for weekday in range(6)
+        ])
+        db.session.add_all([worker, night])
         db.session.flush()
-        db.session.add(AttendanceShiftAssignment(person_id=worker.id, shift_code='NIGHT_18_03', starts_on=day))
+        db.session.add(AttendanceShiftAssignment(person_id=worker.id, schedule_id=night.id, starts_on=day))
         entry = event(day, 18, 0, 'IN', 1)
         exit_mark = event(day + timedelta(days=1), 3, 0, 'OUT', 2)
         db.session.add_all([
@@ -81,14 +95,21 @@ def test_night_shift_attributes_morning_exit_to_previous_day(app, migrated_schem
         db.session.commit()
         report = build_report({'from': day.isoformat(), 'to': day.isoformat()}, datetime(2026, 9, 23))
         row = next(row for row in report['rows'] if row['person_id'] == worker.id)
-        assert row['shift'] == 'NIGHT_18_03'
+        assert row['shift'] == 'Noche 18:00–03:00 · 18:00–03:00'
+        assert row['issues'] == []
         assert row['event_count'] == 2
         assert row['jornal_minutes'] == 480
 
 
 def test_shift_assignment_requires_manager_and_rejects_overlap(client, attendance_admin, app, terminal):
+    with app.app_context():
+        schedule = AttendanceSchedule(name='Noche 19:00–04:00', days=[
+            AttendanceScheduleDay(weekday=0, start_minute=1140, end_minute=240, jornal_minutes=480)])
+        db.session.add(schedule)
+        db.session.commit()
+        schedule_id = schedule.id
     url = f'/api/v1/attendance/people/{terminal["person_id"]}/shifts'
-    first = {'shift_code': 'NIGHT_19_04', 'starts_on': '2026-05-15', 'ends_on': '2026-05-31'}
+    first = {'schedule_id': schedule_id, 'starts_on': '2026-05-15', 'ends_on': '2026-05-31'}
     assert attendance_admin.post(url, json=first).status_code == 201
     assert attendance_admin.post(url, json={**first, 'starts_on': '2026-05-20'}).status_code == 409
     edit_url = url + '/1'

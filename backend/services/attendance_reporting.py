@@ -1,25 +1,33 @@
 """Lectura por jornadas, sin modificar marcaciones ni declarar ausencias."""
-from datetime import date, datetime, time, timedelta, timezone
+from datetime import date, timedelta, timezone
 from collections import defaultdict
 
 from models.asistencia import ATTENDANCE_GROUPS, AttendancePerson, utc_now
-from services.attendance_service import (
-    AttendanceError, day_bounds, events_between, justifications_between,
+from services.attendance_schedules import (
+    ScheduleBook, attribute_marks, day_window, events_window, is_current,
+    BUILTIN_DEFAULTS, scope_for_group,
 )
-from utils.plant_time import PLANT_UTC_OFFSET, plant_day
+from services.attendance_service import (
+    AttendanceError, events_between, justifications_between,
+)
+from utils.plant_time import plant_day
 
 
 def iso(value):
     return value.replace(tzinfo=timezone.utc).isoformat() if value else None
 
 
-def summarize(person, day, events, now, justification=None):
-    office = person.attendance_group.startswith('OFFICE')
-    scheduled = day.weekday() < (5 if office else 6)
-    midnight = datetime.combine(day, time.min) - PLANT_UTC_OFFSET
-    start = midnight + timedelta(minutes=510 if office else 420)
-    close = midnight + timedelta(minutes=1110 if office else 960)
-    lunch_start, lunch_end = midnight + timedelta(hours=12), midnight + timedelta(hours=13)
+def summarize(person, day, events, now, justification=None, window=None):
+    """Jornal, extras e incidencias de una jornada según el horario de la persona.
+
+    ``events`` son las marcaciones ya leídas en su jornada (``Mark``). Sin
+    ``window`` rige el horario habitual del grupo.
+    """
+    if window is None:
+        window = day_window(BUILTIN_DEFAULTS[scope_for_group(person.attendance_group)], day)
+    scheduled = window.scheduled
+    start, close = window.start, window.end
+    lunch_start, lunch_end = window.break_start, window.break_end
     opened = None
     segments, issues = [], []
     first_in = last_out = None
@@ -39,10 +47,11 @@ def summarize(person, day, events, now, justification=None):
                 segments.append((opened, at))
                 opened = None
     provisional = opened is not None or bool(issues)
+    current = is_current(window, now)
     if opened is not None:
-        if day == plant_day(now):
+        if current:
             segments.append((opened, max(opened, now)))
-        if day < plant_day(now) or now > close:
+        if not current or now > close:
             issues.append('MISSING_OUT')
     late = max(0, int((first_in - start).total_seconds() // 60)) if first_in and scheduled else 0
     if late <= 5:
@@ -53,12 +62,14 @@ def summarize(person, day, events, now, justification=None):
     def minutes(a, b):
         if b <= a:
             return 0
-        lunch = max(0, (min(b, lunch_end) - max(a, lunch_start)).total_seconds())
+        lunch = 0
+        if lunch_start is not None:
+            lunch = max(0, (min(b, lunch_end) - max(a, lunch_start)).total_seconds())
         return max(0, ((b - a).total_seconds() - lunch) / 60)
 
     worked = int(sum(minutes(a, b) for a, b in segments) + .5)
     regular = int(sum(minutes(a, min(b, close)) for a, b in segments) + .5)
-    jornal = min(regular, 540 if office else 480) if scheduled else 0
+    jornal = min(regular, window.jornal_minutes) if scheduled else 0
     if not events:
         status = 'NO_RECORD' if scheduled else 'UNSCHEDULED'
     elif any(issue != 'LATE' for issue in issues):
@@ -73,6 +84,7 @@ def summarize(person, day, events, now, justification=None):
         'jornal_minutes': jornal, 'overtime_minutes': overtime,
         'late_minutes': late, 'issues': sorted(set(issues)), 'provisional': provisional,
         'justification': None, 'manual_hours': False,
+        'schedule': window.label if scheduled else f'{window.schedule_name} · sin jornada programada',
     }
     if justification is None:
         return row
@@ -118,12 +130,17 @@ def history_report(args, now=None):
     search = str(args.get('search', '')).strip().casefold()
     if search:
         people = [p for p in people if search in f'{p.name} {p.document} {p.hikvision_person_id}'.casefold()]
-    lower, _ = day_bounds(start)
-    _, upper = day_bounds(end)
+    ids = [p.id for p in people]
+    book = ScheduleBook(ids, start - timedelta(days=2), end + timedelta(days=1))
+    lower, upper = events_window(start, end)
+    by_person = defaultdict(list)
+    for event in events_between(lower, min(upper, now + timedelta(microseconds=1)), ids):
+        by_person[event.person_id].append(event)
     grouped = defaultdict(list)
-    for event in events_between(lower, min(upper, now + timedelta(microseconds=1)), [p.id for p in people]):
-        grouped[(event.person_id, plant_day(event.occurred_at))].append(event)
-    justified = justifications_between(start, end, [p.id for p in people])
+    for person in people:
+        for mark in attribute_marks(person, by_person[person.id], book):
+            grouped[(person.id, mark.workday)].append(mark)
+    justified = justifications_between(start, end, ids)
     rows = []
     day = end
     while day >= start:
@@ -136,7 +153,7 @@ def history_report(args, now=None):
                 not person.active or day < plant_day(person.created_at)
             ):
                 continue
-            row = summarize(person, day, events, now, excuse)
+            row = summarize(person, day, events, now, excuse, book.window(person, day))
             if args.get('incidents') == 'true' and not row['issues']:
                 continue
             if args.get('status') and row['status'] != args['status']:

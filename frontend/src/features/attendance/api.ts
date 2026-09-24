@@ -6,6 +6,7 @@ import type {
   AttendanceGroup,
   AttendanceJustification,
   AttendancePerson,
+  DaySchedule,
   JustificationReason,
 } from './types'
 
@@ -18,6 +19,18 @@ import type {
  * cabecera necesita recalcular cada segundo sin volver a pedir nada.
  */
 
+interface ScheduleWindowDto {
+  workday: string
+  name: string
+  label: string
+  scheduled: boolean
+  start: string
+  end: string
+  break_start: string | null
+  break_end: string | null
+  jornal_minutes: number
+}
+
 interface PersonDto {
   id: number
   hikvision_person_id: string
@@ -26,6 +39,7 @@ interface PersonDto {
   group: AttendanceGroup
   position: string | null
   active: boolean
+  schedule?: ScheduleWindowDto
 }
 
 interface EventDto {
@@ -35,6 +49,7 @@ interface EventDto {
   hikvision_event_id: number | null
   occurred_at: string
   event_type: 'IN' | 'OUT'
+  workday?: string | null
   received_at: string
   source: 'DEVICE' | 'MANUAL'
 }
@@ -96,6 +111,20 @@ export function toJustification(dto: JustificationDto): AttendanceJustification 
   }
 }
 
+function toSchedule(dto: ScheduleWindowDto): DaySchedule {
+  return {
+    workday: dto.workday,
+    name: dto.name,
+    label: dto.label,
+    scheduled: dto.scheduled,
+    start: dto.start,
+    end: dto.end,
+    breakStart: dto.break_start,
+    breakEnd: dto.break_end,
+    jornalMinutes: dto.jornal_minutes,
+  }
+}
+
 function toPerson(dto: PersonDto): AttendancePerson {
   return {
     id: dto.id,
@@ -105,6 +134,7 @@ function toPerson(dto: PersonDto): AttendancePerson {
     group: dto.group,
     position: dto.position ?? undefined,
     active: dto.active,
+    ...(dto.schedule ? { schedule: toSchedule(dto.schedule) } : {}),
   }
 }
 
@@ -117,6 +147,7 @@ function toEvent(dto: EventDto): AttendanceEvent {
     occurredAt: dto.occurred_at,
     eventType: dto.event_type,
     receivedAt: dto.received_at,
+    workday: dto.workday ?? null,
   }
 }
 
