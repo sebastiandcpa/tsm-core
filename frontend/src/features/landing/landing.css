@@ -7,9 +7,8 @@
   --blue: #2e679f;
   --blue-dark: #205078;
   --copper: #b75b2b;
-  --brand: #a9502d;
-  --brand-strong: #833b21;
-  --brand-light: #efa979;
+  --brand: #2e679f;
+  --brand-strong: #205078;
   --dark: #182421;
   min-height: 100dvh;
   background: var(--paper);
@@ -71,7 +70,6 @@ html:has(.landing) :target { scroll-margin-top: 100px; }
   display: block;
   width: 88px;
   height: auto;
-  filter: hue-rotate(170deg) saturate(1.25) brightness(1.15);
 }
 .landing__masthead-nav { display: flex; flex-wrap: wrap; align-items: center; gap: clamp(14px, 2vw, 28px); }
 .landing__masthead-nav a, .landing__anchors a {
@@ -120,7 +118,7 @@ html:has(.landing) :target { scroll-margin-top: 100px; }
   text-wrap: balance;
 }
 .landing__headline { max-width: 15ch; font-size: clamp(66px, 6.5vw, 108px); line-height: .94; }
-.landing__headline em { display: block; font-style: normal; color: var(--copper); }
+.landing__headline em { display: block; font-style: normal; color: var(--blue); }
 .landing__route {
   display: flex;
   align-items: center;
@@ -153,6 +151,13 @@ html:has(.landing) :target { scroll-margin-top: 100px; }
 @media (min-width: 741px) {
   .landing__intro-copy .landing__prose,
   .landing__section-heading .landing__prose { position: relative; top: 24px; }
+  .landing__section--benefits .landing__section-heading .landing__prose { align-self: center; top: 0; }
+  .landing__section--capabilities .landing__section-heading .landing__prose,
+  .landing__section--scope .landing__section-heading .landing__prose { top: 48px; }
+}
+@media (min-width: 1001px) {
+  .landing__section--flow .landing__section-heading { grid-template-columns: minmax(0, 400px) minmax(0, 430px); gap: 24px; max-width: 854px; }
+  .landing__section--scope .landing__section-heading .landing__prose { margin-left: 48px; }
 }
 .landing__section--intro { background: var(--paper-light); }
 .landing__mes-bridge { display: grid; grid-template-columns: minmax(0, 1fr) 190px minmax(0, 1fr); align-items: stretch; border-top: 2px solid var(--ink); border-bottom: 2px solid var(--ink); }
@@ -259,7 +264,7 @@ html:has(.landing) :target { scroll-margin-top: 100px; }
   display: block;
   max-width: 18ch;
   font-family: 'Barlow Condensed', 'Manrope', sans-serif;
-  font-size: clamp(28px, 2.6vw, 36px);
+  font-size: clamp(24px, 2.1vw, 30px);
   font-weight: 700;
   line-height: 1.05;
 }

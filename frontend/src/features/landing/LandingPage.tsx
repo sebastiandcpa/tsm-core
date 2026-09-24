@@ -380,7 +380,7 @@ export function LandingPage() {
           </div>
         </div>
         <div className="landing__shell landing__footer-bottom">
-          <span>© {YEAR} TSM Core · Software propietario.</span>
+          <span>© {YEAR} TSM Core.</span>
         </div>
       </footer>
     </div>
