@@ -18,8 +18,8 @@ WORKDIR /app
 
 RUN addgroup --system tsmcore && adduser --system --ingroup tsmcore tsmcore
 
-COPY backend/requirements.txt backend/requirements.txt
-RUN pip install --no-cache-dir -r backend/requirements.txt \
+COPY backend/requirements.txt backend/constraints.txt backend/
+RUN pip install --no-cache-dir -r backend/requirements.txt -c backend/constraints.txt \
     && python -m pip uninstall --yes pip
 
 COPY --chown=tsmcore:tsmcore backend/ backend/
