@@ -4,6 +4,8 @@ import concurrent.futures
 import datetime
 import math
 import os
+import threading
+import time
 import re
 from functools import wraps
 
@@ -1078,6 +1080,33 @@ def _current_permissions_for(user):
 # Dashboard API (for React — reuses existing logic from mes_controller)
 # ---------------------------------------------------------------------------
 
+#: El dashboard arma sus cifras cargando miles de filas de avance: cerca de un
+#: segundo de CPU por petición. Quienes lo abren dentro de este lapso reciben
+#: el mismo cálculo en vez de repetirlo cada uno; las cifras llegan con, como
+#: mucho, este retraso. Cero lo desactiva.
+DASHBOARD_ANALYTICS_TTL_SECONDS = max(0, int(os.environ.get('DASHBOARD_ANALYTICS_TTL_SECONDS', '30')))
+_dashboard_analytics_cache = {}
+_dashboard_analytics_lock = threading.Lock()
+
+
+def _dashboard_analytics(period, include_confidential):
+    if DASHBOARD_ANALYTICS_TTL_SECONDS <= 0 or current_app.config.get('TESTING'):
+        return build_dashboard(period, include_confidential=include_confidential)
+    key = (period, include_confidential)
+    now = time.monotonic()
+    with _dashboard_analytics_lock:
+        cached = _dashboard_analytics_cache.get(key)
+        if cached and cached[0] > now:
+            return cached[1]
+    # Se calcula fuera del candado: otro periodo no tiene por qué esperar.
+    value = build_dashboard(period, include_confidential=include_confidential)
+    with _dashboard_analytics_lock:
+        for stale in [k for k, (expires, _) in _dashboard_analytics_cache.items() if expires <= now]:
+            _dashboard_analytics_cache.pop(stale, None)
+        _dashboard_analytics_cache[key] = (time.monotonic() + DASHBOARD_ANALYTICS_TTL_SECONDS, value)
+    return value
+
+
 @api_v1_bp.get('/dashboard')
 @api_permission_required('dashboard.view')
 def dashboard_data():
@@ -1098,7 +1127,7 @@ def dashboard_data():
     # universal KPIs.
     include_confidential = current_user.has_permission('production.labor_cost.view')
     try:
-        analytics = build_dashboard(period, include_confidential=include_confidential)
+        analytics = _dashboard_analytics(period, include_confidential)
     except Exception:
         current_app.logger.exception('api_v1_dashboard_analytics_failed')
         return api_error(
@@ -1709,6 +1738,16 @@ def _group_report_processes(results):
     return final_processes
 
 
+#: Reportes fotográficos que se arman a la vez. Cada uno mantiene vivos hasta
+#: REPORT_WORKERS bitmaps: dos reportes con 3 hilos medían ~760 MB, así que un
+#: tercero podía agotar la memoria del contenedor y reiniciarlo con las
+#: peticiones de todos adentro. El siguiente espera su turno un momento y, si
+#: no llega, recibe un aviso para reintentar en vez de tumbar el servicio.
+MAX_CONCURRENT_REPORTS = max(1, int(os.environ.get('MAX_CONCURRENT_REPORTS', '2')))
+REPORT_SLOT_WAIT_SECONDS = max(0.0, float(os.environ.get('REPORT_SLOT_WAIT_SECONDS', '30')))
+_report_slots = threading.BoundedSemaphore(MAX_CONCURRENT_REPORTS)
+
+
 @api_v1_bp.post('/production/orders/<int:order_id>/photo-report')
 @api_permission_required('reports.generate')
 @limiter.limit(
@@ -1717,6 +1756,23 @@ def _group_report_processes(results):
     key_func=_report_rate_limit_key,
 )
 def generate_photo_report(order_id):
+    if not _report_slots.acquire(timeout=REPORT_SLOT_WAIT_SECONDS):
+        current_app.logger.warning(
+            'report_slots_busy',
+            extra={'ot_id': order_id, 'user_id': current_user.get_id(), 'slots': MAX_CONCURRENT_REPORTS},
+        )
+        return api_error(
+            'REPORTS_BUSY',
+            'Se están generando otros reportes en este momento. Inténtalo de nuevo en un minuto.',
+            429,
+        )
+    try:
+        return _build_photo_report(order_id)
+    finally:
+        _report_slots.release()
+
+
+def _build_photo_report(order_id):
     if photo_reports.Image is None:
         return api_error(
             'IMAGE_LIBRARY_UNAVAILABLE',

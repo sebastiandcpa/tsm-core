@@ -395,6 +395,41 @@ def test_a_published_photograph_can_finally_be_put_in_a_report(
     assert drive.listings == 0
 
 
+def test_a_third_simultaneous_report_waits_its_turn_instead_of_exhausting_memory(
+    app, client, ids, reporter, published, drive, monkeypatch,
+):
+    """Two reports at once already hold ~760 MB; a third is asked to retry."""
+    import threading
+
+    from controllers import api_v1_controller
+
+    slots = threading.BoundedSemaphore(1)
+    monkeypatch.setattr(api_v1_controller, '_report_slots', slots)
+    monkeypatch.setattr(api_v1_controller, 'REPORT_SLOT_WAIT_SECONDS', 0)
+    monkeypatch.setattr(
+        api_v1_controller, 'build_photo_report_html',
+        lambda *_args, **_kwargs: '<html><body>reporte</body></html>',
+    )
+    _folder_with(monkeypatch, 'drive-photo-1')
+    _login_as(client, reporter)
+    body = {'selected_images': [
+        {'process_name': 'HABILITADO', 'image_id': 'drive-photo-1', 'image_label': 'avance-01.jpg'},
+    ]}
+    url = f'/api/v1/production/orders/{ids["ot"]}/photo-report'
+
+    slots.acquire()  # otro reporte en curso
+    asked_before = len(drive.metadata)
+    busy = client.post(url, json=body)
+    assert busy.status_code == 429
+    assert busy.get_json()['error']['code'] == 'REPORTS_BUSY'
+    assert len(drive.metadata) == asked_before  # ni siquiera llegó a Drive
+
+    slots.release()
+    assert client.post(url, json=body).status_code == 200
+    # El turno se devuelve al terminar: el siguiente también entra.
+    assert client.post(url, json=body).status_code == 200
+
+
 def test_the_report_still_refuses_a_file_that_is_not_an_image(
     app, client, ids, reporter, published, drive, monkeypatch,
 ):

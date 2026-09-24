@@ -746,3 +746,29 @@ def test_dashboard_answers_the_whole_period_in_one_request(
     assert data['charts']['man_hours_by_order']
     assert data['orders']
     assert data['kpis']['man_hours'] == '13.000'
+
+
+def test_people_opening_the_dashboard_together_share_one_calculation(app, monkeypatch):
+    """Cerca de un segundo de CPU por apertura: dentro del lapso se reutiliza."""
+    from controllers import api_v1_controller
+    from read_models.dashboard_read_model import resolve_period
+
+    calls = []
+
+    def fake_build(period, include_confidential):
+        calls.append((period, include_confidential))
+        return {'kpis': len(calls)}
+
+    monkeypatch.setattr(api_v1_controller, 'build_dashboard', fake_build)
+    monkeypatch.setattr(api_v1_controller, 'DASHBOARD_ANALYTICS_TTL_SECONDS', 30)
+    monkeypatch.setattr(api_v1_controller, '_dashboard_analytics_cache', {})
+    period = resolve_period(None, None)
+    with app.app_context():
+        monkeypatch.setitem(app.config, 'TESTING', False)
+        first = api_v1_controller._dashboard_analytics(period, False)
+        second = api_v1_controller._dashboard_analytics(period, False)
+        confidential = api_v1_controller._dashboard_analytics(period, True)
+    assert first is second
+    # Gerencia ve el costo confidencial: nunca comparte cálculo con los demás.
+    assert confidential is not first
+    assert calls == [(period, False), (period, True)]
