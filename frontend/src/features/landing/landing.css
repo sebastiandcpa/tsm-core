@@ -154,10 +154,13 @@ html:has(.landing) :target { scroll-margin-top: 100px; }
   .landing__intro-copy .landing__prose + .landing__prose { top: -10px; }
   .landing__section--benefits .landing__section-heading .landing__prose { align-self: center; top: 0; }
   .landing__section--capabilities .landing__section-heading .landing__prose { top: 48px; }
-  .landing__section--scope .landing__section-heading .landing__prose { align-self: center; top: 0; }
+  .landing__section--flow .landing__section-heading .landing__prose,
+  .landing__section--scope .landing__section-heading .landing__prose { align-self: center; top: 0; max-width: 52ch; }
+  .landing__section--scope .landing__section-heading .landing__prose { max-width: 42ch; }
 }
 @media (min-width: 1001px) {
   .landing__section--flow .landing__section-heading { grid-template-columns: minmax(0, 400px) minmax(0, 1fr); }
+  .landing__intro-copy .landing__prose { left: 48px; }
 }
 .landing__section--intro { background: var(--paper-light); }
 .landing__mes-bridge { display: grid; grid-template-columns: minmax(0, 1fr) 190px minmax(0, 1fr); align-items: stretch; border-top: 2px solid var(--ink); border-bottom: 2px solid var(--ink); }
@@ -262,9 +265,9 @@ html:has(.landing) :target { scroll-margin-top: 100px; }
 .landing__footer-identity p { color: #b9c9c3; font-size: 13px; }
 .landing__footer-identity strong {
   display: block;
-  max-width: none;
+  max-width: 24ch;
   font-family: 'Barlow Condensed', 'Manrope', sans-serif;
-  font-size: clamp(24px, 2.1vw, 30px);
+  font-size: clamp(22px, 1.5vw, 23px);
   font-weight: 700;
   line-height: 1.05;
 }
