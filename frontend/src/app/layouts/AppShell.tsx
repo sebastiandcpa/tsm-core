@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
-import landingMark from '../../features/landing/media/tsm-core-landing-mark.svg'
+import logoLight from '../../assets/tsm-core-logo-light.png'
+import logoDark from '../../assets/tsm-core-logo-dark.png'
 import { Icon } from '../../shared/ui/Icon'
 import { initialsOf } from '../../shared/ui/identity'
 import { AppMenu, NAV_ITEMS } from './AppSidebar'
@@ -151,8 +152,14 @@ export function AppShell({ user, children }: AppShellProps) {
             Dashboard, y para quien no tenga esa capacidad es el primer módulo
             que sí posee, de modo que el logo nunca lleva a una ruta prohibida. */}
         <Link className="appbar__brand" to={home ? home.to : '/profile'} aria-label={`TSM Core · Ir a ${home ? home.label : 'Mi perfil'}`}>
-          <span className="appbar__logo-plate"><img src={landingMark} alt="" aria-hidden="true" className="appbar__logo" width={40} height={40} /></span>
-          <span className="appbar__wordmark">TSM <strong>Core</strong></span>
+          <img
+            src={theme === 'dark' ? logoDark : logoLight}
+            alt=""
+            aria-hidden="true"
+            className={`appbar__logo appbar__logo--${theme === 'dark' ? 'dark' : 'light'}`}
+            width={360}
+            height={theme === 'dark' ? 319 : 320}
+          />
         </Link>
 
         <span className="appbar__current-module">{resolvePageTitle(location.pathname)}</span>

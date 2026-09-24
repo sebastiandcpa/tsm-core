@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type Ref } from 'react'
-import landingMark from '../landing/media/tsm-core-landing-mark.svg'
+import logoDark from '../../assets/tsm-core-logo-dark.png'
+import logoLight from '../../assets/tsm-core-logo-light.png'
 import { ApiClientError } from '../../shared/api/client'
 import { Icon } from '../../shared/ui/Icon'
 import { changeRequiredPassword, loginUser, requestPasswordReset } from './api'
@@ -361,10 +362,10 @@ export function LoginPage({ onLoginSuccess, initialMode = 'login' }: LoginPagePr
         <aside className="login-brand">
           <LoginArtwork />
           <div className="login-brand__identity" role="img" aria-label="TSM Core">
-            <div className="login-brand__wordmark">
-              <span className="login-brand__symbol"><img src={landingMark} alt="" aria-hidden="true" className="login-brand__logo" width={40} height={40} /></span>
-              <span>TSM <strong>Core</strong></span>
-            </div>
+            <picture>
+              <source srcSet={logoLight} media="(max-width: 768px)" width={360} height={320} />
+              <img src={logoDark} alt="" aria-hidden="true" className="login-brand__logo" width={360} height={319} />
+            </picture>
             <p>Manufacturing Execution System</p>
           </div>
         </aside>

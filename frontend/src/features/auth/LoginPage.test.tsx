@@ -32,6 +32,8 @@ describe('LoginPage', () => {
     const mark = screen.getByRole('img', { name: 'TSM Core' })
     expect(mark.querySelectorAll('img.login-brand__logo')).toHaveLength(1)
     expect(mark.querySelector('img')?.getAttribute('aria-hidden')).toBe('true')
+    expect(mark.querySelector('img')?.getAttribute('src')).toContain('tsm-core-logo-dark')
+    expect(mark.querySelector('source')?.getAttribute('srcset')).toContain('tsm-core-logo-light')
     expect(container.querySelector('.login-brand')).toBeTruthy()
     expect(container.querySelector('.login-card')).toBeTruthy()
   })

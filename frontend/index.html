@@ -16,11 +16,25 @@
     <meta data-public-meta property="og:image:alt" content="Chispas sobre acero en un taller metalmecánico" />
     <meta data-public-meta name="twitter:card" content="summary_large_image" />
     <link data-public-meta rel="canonical" href="https://tsmcore.com/" />
-    <link rel="icon" type="image/svg+xml" href="/assets/tsm-core-mark.svg" />
-    <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />
+    <link data-app-icon rel="icon" href="/src/assets/favicon.ico" sizes="any" />
+    <link data-app-icon rel="icon" type="image/png" href="/src/assets/favicon.png" sizes="64x64" />
+    <link data-app-icon rel="apple-touch-icon" href="/src/assets/apple-touch-icon.png" />
     <script>
       (function () {
         var publicPage = /^(www\.)?tsmcore\.com$/.test(location.hostname) && location.pathname === '/';
+        var landingView = location.pathname === '/' && location.hostname !== 'app.tsmcore.com';
+        if (landingView) {
+          document.querySelectorAll('[data-app-icon]').forEach(function (element) { element.remove(); });
+          var landingIcon = document.createElement('link');
+          landingIcon.rel = 'icon';
+          landingIcon.type = 'image/svg+xml';
+          landingIcon.href = '/assets/tsm-core-mark.svg';
+          document.head.appendChild(landingIcon);
+          var landingTouchIcon = document.createElement('link');
+          landingTouchIcon.rel = 'apple-touch-icon';
+          landingTouchIcon.href = '/assets/apple-touch-icon.png';
+          document.head.appendChild(landingTouchIcon);
+        }
         if (publicPage) {
           var heroPreload = document.createElement('link');
           heroPreload.rel = 'preload';

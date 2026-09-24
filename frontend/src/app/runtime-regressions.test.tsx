@@ -198,15 +198,15 @@ describe('AppShell brand header', () => {
     expect(brand?.tagName).toBe('A')
     expect(brand?.getAttribute('href')).toBe('/dashboard')
     expect(brand?.getAttribute('aria-label')).toBe('TSM Core · Ir a Dashboard')
-    expect(brand?.textContent).toBe('TSM Core')
+    expect(brand?.textContent).toBe('')
 
     const logos = container.querySelectorAll('img.appbar__logo')
     expect(logos).toHaveLength(1)
 
     const logo = logos[0] as HTMLImageElement
-    expect(logo.getAttribute('src')).toMatch(/^data:image\/svg\+xml/)
+    expect(logo.getAttribute('src')).toContain('tsm-core-logo-light')
     expect(logo.getAttribute('alt')).toBe('')
-    expect(container.querySelectorAll('.appbar__wordmark')).toHaveLength(1)
+    expect(container.querySelector('.appbar__wordmark')).toBeNull()
     expect(container.querySelector('.appbar__brand-desc')).toBeNull()
   })
 })

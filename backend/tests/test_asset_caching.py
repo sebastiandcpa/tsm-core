@@ -10,6 +10,7 @@ En la misma carpeta viven los iconos, que NO llevan huella. La prueba los
 separa porque es el error fácil: una regla por carpeta los congelaría un año.
 """
 
+import re
 from pathlib import Path
 
 import pytest
@@ -91,12 +92,14 @@ def test_landing_webp_asset_has_image_content_type(client):
     assert response.data.startswith(b'RIFF')
 
 
-def test_built_index_references_current_brand_icons(client):
+def test_built_index_references_app_icons_and_landing_variant(client):
     response = client.get('/')
     html = response.get_data(as_text=True)
 
-    assert '/assets/tsm-core-mark.svg' in html
-    assert '/assets/apple-touch-icon.png' in html
+    assert re.search(r'/assets/favicon-[A-Za-z0-9_-]+\.ico', html)
+    assert re.search(r'/assets/favicon-[A-Za-z0-9_-]+\.png', html)
+    assert re.search(r'/assets/apple-touch-icon-[A-Za-z0-9_-]+\.png', html)
+    assert "landingIcon.href = '/assets/tsm-core-mark.svg'" in html
 
 
 # --- el límite global de cuerpo ---------------------------------------------
