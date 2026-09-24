@@ -76,6 +76,13 @@
 
 All of the following are No/No (not required, not secret) tuning knobs with safe defaults already set in both example files; production values are typically unchanged unless a specific incident (oversized upload, slow report generation) motivates a change: `MAX_TRACKING_PHOTO_UPLOAD_BYTES`, `MAX_TRACKING_DOCUMENT_UPLOAD_BYTES`, `MAX_IMPORT_COMPONENTS`, `MAX_MESSAGE_LENGTH`, `MAX_TRACKING_PHOTOS`, `MAX_TRACKING_DOCUMENT_BYTES`, `MAX_REPORT_IMAGES`, `MAX_REPORT_LOCAL_IMAGES`, `MAX_REPORT_IMAGE_BYTES`, `MAX_REPORT_TOTAL_BYTES`, `MAX_REPORT_LOCAL_TOTAL_BYTES`, `MAX_REPORT_IMAGE_PIXELS`, `MAX_REPORT_TEXT_LENGTH`, `REPORT_WORKERS`, `ALLOW_PARTIAL_DRIVE_FOLDER_MATCH`, `PHOTO_COUNT_CACHE_TTL`, `PHOTO_COUNT_CACHE_MAX_ITEMS`.
 
+Capacity knobs added for concurrent use (defaults are the recommended production values):
+
+- `MAX_CONCURRENT_REPORTS` (`2`): photo reports built at once. Two reports with `REPORT_WORKERS=3` measured ~760 MB; the next request waits `REPORT_SLOT_WAIT_SECONDS` (`30`) and then receives `429 REPORTS_BUSY`. Raise only together with container memory.
+- `REPORT_SOURCE_SIZE` (`1600`): longest side, in pixels, of the Drive rendition used for each report photo (the report is rendered at 800 px). `0` downloads the original photograph as before.
+- `DASHBOARD_ANALYTICS_TTL_SECONDS` (`30`): requests for the same dashboard period within this window share one calculation. `0` disables it.
+- `DRIVE_THUMBNAIL_CACHE_TTL` (`43200`), `DRIVE_THUMBNAIL_CACHE_MAX_ITEMS` (`600`), `DRIVE_THUMBNAIL_CACHE_MAX_ENTRY_BYTES` (`262144`): in-process cache of gallery thumbnails; worst case ~150 MB.
+
 ## Validation toggles
 
 | Variable | Required | Purpose | Secret? | Dev default | Production requirement |
@@ -95,7 +102,7 @@ All of the following are No/No (not required, not secret) tuning knobs with safe
 |---|---|---|---|---|---|
 | `PORT` | No | Gunicorn bind port | No | `8000` (image default) | Azure Container Apps sets/expects this via its own ingress `targetPort` — keep in sync, see [`AZURE_CONTAINER_APPS.md`](AZURE_CONTAINER_APPS.md) |
 | `WEB_CONCURRENCY` | No | Gunicorn worker count | No | `1` | `1` is deliberate for this app's expected load — see [`DOCKER.md`](DOCKER.md) |
-| `WEB_THREADS` | No | Gunicorn threads per worker | No | `4` | Tune only with evidence of a bottleneck |
+| `WEB_THREADS` | No | Gunicorn threads per worker | No | `8` | Report and photo requests wait on Google Drive; 8 keeps quick requests from queueing behind them |
 | `GUNICORN_TIMEOUT`, `GUNICORN_GRACEFUL_TIMEOUT`, `GUNICORN_MAX_REQUESTS`, `GUNICORN_MAX_REQUESTS_JITTER` | No | Worker timeout/recycling | No | `120`/`60`/`1000`/`100` | Keep unless a specific slow-request profile requires more |
 
 ## Never committed, never logged

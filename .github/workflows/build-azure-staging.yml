@@ -32,4 +32,8 @@ jobs:
           file: ./Dockerfile
           platforms: linux/amd64
           push: true
+          # Sin atestaciones: cada build dejaba tres manifiestos en el registro
+          # (índice, imagen y atestación) y el Basic incluye 10 GB.
+          provenance: false
+          sbom: false
           tags: tsmcoreac2026.azurecr.io/tsm-core:v1

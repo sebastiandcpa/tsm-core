@@ -30,7 +30,7 @@ docker compose up -d
 
 ```
 gunicorn --chdir backend --bind 0.0.0.0:${PORT}
-  --workers ${WEB_CONCURRENCY:-1} --threads ${WEB_THREADS:-4}
+  --workers ${WEB_CONCURRENCY:-1} --threads ${WEB_THREADS:-8}
   --timeout ${GUNICORN_TIMEOUT:-120} --graceful-timeout ${GUNICORN_GRACEFUL_TIMEOUT:-60}
   --max-requests ${GUNICORN_MAX_REQUESTS:-1000} --max-requests-jitter ${GUNICORN_MAX_REQUESTS_JITTER:-100}
   app:app
