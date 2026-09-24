@@ -27,11 +27,15 @@ DEFAULT_THUMBNAIL_SIZE = 320
 #: Drive hands back thumbnails around 220px; the size token is rewritten.
 _SIZE_TOKEN_PREFIX = '=s'
 
-THUMBNAIL_CACHE_TTL = max(0, int(os.environ.get('DRIVE_THUMBNAIL_CACHE_TTL', '900')))
-THUMBNAIL_CACHE_MAX_ITEMS = max(1, int(os.environ.get('DRIVE_THUMBNAIL_CACHE_MAX_ITEMS', '400')))
+#: Una miniatura de Drive no cambia mientras el archivo sea el mismo. Con 15
+#: minutos casi toda tarjeta volvía a Drive (~500 ms): la galería se abre a lo
+#: largo del día, no dentro de un cuarto de hora. Doce horas cubren la jornada.
+THUMBNAIL_CACHE_TTL = max(0, int(os.environ.get('DRIVE_THUMBNAIL_CACHE_TTL', str(12 * 60 * 60))))
+THUMBNAIL_CACHE_MAX_ITEMS = max(1, int(os.environ.get('DRIVE_THUMBNAIL_CACHE_MAX_ITEMS', '600')))
 #: A thumbnail Drive returns larger than this is not worth caching in memory.
+#: 600 × 256 KB acota el peor caso a ~150 MB; una tarjeta real pesa 20–60 KB.
 THUMBNAIL_CACHE_MAX_ENTRY_BYTES = max(
-    32 * 1024, int(os.environ.get('DRIVE_THUMBNAIL_CACHE_MAX_ENTRY_BYTES', str(512 * 1024))),
+    32 * 1024, int(os.environ.get('DRIVE_THUMBNAIL_CACHE_MAX_ENTRY_BYTES', str(256 * 1024))),
 )
 THUMBNAIL_HTTP_TIMEOUT_SECONDS = max(
     3, int(os.environ.get('DRIVE_THUMBNAIL_HTTP_TIMEOUT_SECONDS', '15')),
@@ -170,7 +174,17 @@ def fetch_thumbnail(service, file_id, size, *, session_factory=None):
     cached = cached_thumbnail(file_id, size)
     if cached is not None:
         return cached
+    payload, mime_type = fetch_rendition(service, file_id, size, session_factory=session_factory)
+    store_thumbnail(file_id, size, payload, mime_type)
+    return payload, mime_type
 
+
+def fetch_rendition(service, file_id, size, *, session_factory=None):
+    """La foto que Drive ya reduce a ``size`` píxeles, sin pasar por la caché.
+
+    La usa también el reporte fotográfico, que pide tamaños mayores que los de
+    una tarjeta y no debe llenar la memoria compartida con ellos.
+    """
     metadata = service.files().get(
         fileId=file_id,
         fields='id, name, mimeType, size, trashed, thumbnailLink',
@@ -202,8 +216,6 @@ def fetch_thumbnail(service, file_id, size, *, session_factory=None):
         or metadata.get('mimeType')
         or 'image/jpeg'
     ).split(';')[0].strip()
-
-    store_thumbnail(file_id, size, payload, mime_type)
     return payload, mime_type
 
 

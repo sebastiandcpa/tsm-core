@@ -57,6 +57,14 @@ MAX_REPORT_TEXT_LENGTH = max(100, int(os.environ.get('MAX_REPORT_TEXT_LENGTH', '
 #: que 3 requiere un contenedor de 1,5 GiB o más. Por defecto 1.
 REPORT_WORKERS = min(4, max(1, int(os.environ.get('REPORT_WORKERS', '1'))))
 REPORT_OUTPUT_MAX_WIDTH = max(320, int(os.environ.get('REPORT_OUTPUT_MAX_WIDTH', '800')))
+#: Lado mayor, en píxeles, de la foto que se pide a Drive para el reporte.
+#:
+#: El reporte sale a REPORT_OUTPUT_MAX_WIDTH. Drive entrega la misma foto ya
+#: reducida: unas diez veces menos bytes que el original de 12–16 MP y un
+#: bitmap mucho menor en memoria, con el mismo encuadre porque el recorte se
+#: hace en proporción. Si Drive no tiene esa versión se baja el original, como
+#: antes. Cero vuelve a bajar siempre el original.
+REPORT_SOURCE_SIZE = max(0, int(os.environ.get('REPORT_SOURCE_SIZE', '1600')))
 REPORT_OUTPUT_JPEG_QUALITY = min(90, max(45, int(os.environ.get('REPORT_OUTPUT_JPEG_QUALITY', '82'))))
 MAX_REPORT_RENDERED_IMAGE_BYTES = max((128 * 1024), int(os.environ.get('MAX_REPORT_RENDERED_IMAGE_BYTES', str(((2 * 1024) * 1024)))))
 MAX_REPORT_RENDERED_TOTAL_BYTES = max(MAX_REPORT_RENDERED_IMAGE_BYTES, int(os.environ.get('MAX_REPORT_RENDERED_TOTAL_BYTES', str(((20 * 1024) * 1024)))))
@@ -534,6 +542,18 @@ def download_drive_image(service, image_id, max_bytes=MAX_REPORT_IMAGE_BYTES):
         if (buffer.tell() > max_bytes):
             raise ValueError('La imagen supera el tamaño permitido.')
     return (buffer.getvalue(), mime_type)
+
+def report_source_image(service, image_id):
+    'Bytes de la foto que entra al reporte: la versión reducida de Drive o el original.'
+    if REPORT_SOURCE_SIZE:
+        from services import drive_media
+        try:
+            (payload, mime_type) = drive_media.fetch_rendition(service, image_id, REPORT_SOURCE_SIZE)
+            if (len(payload) <= MAX_REPORT_IMAGE_BYTES):
+                return (payload, mime_type)
+        except Exception as error:
+            current_app.logger.info('report_rendition_unavailable image_id=%s reason=%s', image_id, type(error).__name__)
+    return download_drive_image(service, image_id)
 
 def _cached_photo_count(ot_id):
     now = time.monotonic()

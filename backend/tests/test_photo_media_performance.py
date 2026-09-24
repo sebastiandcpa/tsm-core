@@ -395,6 +395,76 @@ def test_a_published_photograph_can_finally_be_put_in_a_report(
     assert drive.listings == 0
 
 
+def _report_downloads(monkeypatch):
+    """Originales que el reporte bajó de Drive, en orden."""
+    downloaded = []
+
+    def download(_service, file_id, **_kwargs):
+        downloaded.append(file_id)
+        return ORIGINAL_BYTES, 'image/jpeg'
+
+    monkeypatch.setattr(report_controller, 'download_drive_image', download)
+    return downloaded
+
+
+def test_the_report_asks_drive_for_a_reduced_photo_instead_of_the_original(
+    app, client, ids, reporter, published, drive, monkeypatch,
+):
+    """El reporte sale a 800 px: bajar 12–16 MP por foto era tiempo y memoria."""
+    from controllers import api_v1_controller
+
+    monkeypatch.setattr(
+        api_v1_controller, 'build_photo_report_html',
+        lambda *_args, **_kwargs: '<html><body>reporte</body></html>',
+    )
+    downloaded = _report_downloads(monkeypatch)
+    _folder_with(monkeypatch, 'drive-photo-1')
+    _login_as(client, reporter)
+
+    response = client.post(
+        f'/api/v1/production/orders/{ids["ot"]}/photo-report',
+        json={'selected_images': [
+            {'process_name': 'HABILITADO', 'image_id': 'drive-photo-1', 'image_label': 'avance-01.jpg'},
+        ]},
+    )
+
+    assert response.status_code == 200, response.get_json()
+    assert downloaded == []
+    assert drive.media_downloads == []
+    assert drive.thumbnail_gets == ['https://lh3.example/drive-photo-1=s1600']
+    # Tamaño de reporte, no de tarjeta: no ocupa la caché de miniaturas.
+    assert drive_media.cached_thumbnail('drive-photo-1', 1600) is None
+
+
+def test_without_a_reduced_version_the_report_falls_back_to_the_original(
+    app, client, ids, reporter, published, drive, monkeypatch,
+):
+    from controllers import api_v1_controller
+
+    monkeypatch.setattr(
+        api_v1_controller, 'build_photo_report_html',
+        lambda *_args, **_kwargs: '<html><body>reporte</body></html>',
+    )
+    downloaded = _report_downloads(monkeypatch)
+
+    def no_rendition(*_args, **_kwargs):
+        raise drive_media.ThumbnailUnavailable('sin miniatura')
+
+    monkeypatch.setattr(drive_media, 'fetch_rendition', no_rendition)
+    _folder_with(monkeypatch, 'drive-photo-1')
+    _login_as(client, reporter)
+
+    response = client.post(
+        f'/api/v1/production/orders/{ids["ot"]}/photo-report',
+        json={'selected_images': [
+            {'process_name': 'HABILITADO', 'image_id': 'drive-photo-1', 'image_label': 'avance-01.jpg'},
+        ]},
+    )
+
+    assert response.status_code == 200, response.get_json()
+    assert downloaded == ['drive-photo-1']
+
+
 def test_a_third_simultaneous_report_waits_its_turn_instead_of_exhausting_memory(
     app, client, ids, reporter, published, drive, monkeypatch,
 ):

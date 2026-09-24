@@ -1980,7 +1980,7 @@ def _build_photo_report(order_id):
                         thread_service = photo_reports.get_drive_service()
                         if thread_service is None:
                             raise RuntimeError('No fue posible crear el cliente de Drive.')
-                        image_bytes, _ = photo_reports.download_drive_image(
+                        image_bytes, _ = photo_reports.report_source_image(
                             thread_service, image_id,
                         )
                         image = photo_reports._open_validated_image(image_bytes)
