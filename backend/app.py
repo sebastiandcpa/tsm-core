@@ -680,6 +680,8 @@ def _is_content_hashed(filename):
 def react_assets(filename):
     from flask import send_from_directory
     response = send_from_directory(str(_REACT_ASSETS), filename)
+    if filename.lower().endswith('.webp'):
+        response.mimetype = 'image/webp'
     if _is_content_hashed(filename):
         # `immutable` le dice al navegador que ni siquiera revalide: sin esto
         # cada carga gastaba una petición condicional por archivo sólo para
