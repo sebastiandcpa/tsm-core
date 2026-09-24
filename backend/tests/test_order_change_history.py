@@ -108,7 +108,12 @@ def test_first_fabrication_end_does_not_require_a_reprogramming_reason(
     """La copia del fin documental no cuenta como término de fabricación."""
     with app.app_context():
         order = db.session.get(CatalogoOT, ids['ot'])
+        # La OT de la suite nace directo en la tabla, sin el origen que crea
+        # el servicio de alta: se le da uno con el fin documental copiado.
         origin = db.session.get(OTOrigen, ids['ot'])
+        if origin is None:
+            origin = OTOrigen(ot_id=order.item)
+            db.session.add(origin)
         origin.comp_termino_original = order.fecha_termino
         db.session.commit()
 

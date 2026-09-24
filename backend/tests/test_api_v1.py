@@ -16,7 +16,9 @@ def test_auth_context_matches_effective_catalog_permissions(app, client, login, 
     session_permissions = set(client.get('/api/v1/auth/me').get_json()['data']['user']['permissions'])
     assert session_permissions == expected
     assert {'production.personnel.assign', 'production.incident.create',
-            'warehouse.movements.create', 'reports.generate'} <= session_permissions
+            'warehouse.movements.create'} <= session_permissions
+    # La matriz deja Reportes fuera de Producción Oficina y de Almacén.
+    assert 'reports.generate' not in session_permissions
     client.post('/api/v1/auth/logout')
     authenticated = client.post('/api/v1/auth/login', json={'username': 'editor', 'password': 'valid-password'})
     assert set(authenticated.get_json()['data']['user']['permissions']) == expected

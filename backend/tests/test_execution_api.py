@@ -135,14 +135,15 @@ def test_incident_api_keeps_trace_and_does_not_release_process(app, client, logi
         assert BitacoraOT.query.filter_by(tipo='production_incident').count() == 3
 
 
-def test_only_production_office_can_load_scope(app, client, login, ids):
+def test_scope_loading_follows_the_role_matrix(app, client, login, ids):
+    """Almacén consulta pero no carga alcance; el administrador, «acceso a
+    todo» en la matriz del 11/09, sí."""
     from models.usuario import Usuario, RolSistema
     from utils.production_schema import ensure_production_storage_schema
     with app.app_context():
         ensure_production_storage_schema()
         viewer = db.session.get(Usuario, ids['users']['viewer'])
-        viewer.roles.append(RolSistema.query.filter_by(clave='almacen').one())
-        # A pure system administrator does not acquire operational Production.
+        viewer.roles = [RolSistema.query.filter_by(clave='almacen').one()]
         administrator = db.session.get(Usuario, ids['users']['admin'])
         administrator.roles = [RolSistema.query.filter_by(clave='administrador_sistema').one()]
         db.session.commit()
@@ -150,9 +151,8 @@ def test_only_production_office_can_load_scope(app, client, login, ids):
     assert client.post('/api/produccion/packing_lists', json={'ot_id': ids['ot'], 'nombre': 'NO'}).status_code == 403
     login('admin')
     result = client.post('/api/produccion/packing_lists', json={'ot_id': ids['ot'], 'nombre': 'Alcance administrado'})
-    assert result.status_code == 403
-    # Scope loading must not accidentally grant system admin fabrication access.
-    assert client.get('/api/v1/production/orders').status_code == 403
+    assert result.status_code == 201, result.get_data(as_text=True)
+    assert client.get('/api/v1/production/orders').status_code == 200
 
 
 def test_execution_history_is_paginated_without_exposing_retry_fingerprints(app, client, login, execution):

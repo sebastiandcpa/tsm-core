@@ -12,7 +12,17 @@ def test_production_orders_requires_authentication(client):
     assert response.get_json()['error']['code'] == 'AUTHENTICATION_REQUIRED'
 
 
-def test_production_orders_requires_permission(client, login):
+def test_production_orders_requires_permission(app, client, login, ids):
+    # Recursos Humanos no tiene production.view. Con un rol asignado, el
+    # usuario ya no cae en los permisos heredados de su campo «rol».
+    from models.usuario import RolSistema, Usuario
+    from utils.production_schema import ensure_production_storage_schema
+
+    with app.app_context():
+        ensure_production_storage_schema()
+        user = db.session.get(Usuario, ids['users']['admin'])
+        user.roles = [RolSistema.query.filter_by(clave='recursos_humanos').one()]
+        db.session.commit()
     login('admin')
     response = client.get('/api/v1/production/orders')
 

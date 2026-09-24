@@ -370,10 +370,10 @@ def test_workspace_exposes_the_real_active_route_and_authoritative_capabilities(
         'PENDIENTE', 'PENDIENTE', 'PENDIENTE',
     ]
 
+    # Desde fd511b9 abrir la producción de una OT pide production.order.view,
+    # que sólo traen los roles que la editan: quien sólo consulta ni la abre.
     login('viewer')
-    viewer = client.get(f'/api/v1/production/orders/{ids["ot"]}').get_json()['data']
-    assert viewer['capabilities']['configure_route'] is False
-    assert viewer['capabilities']['execute'] is False
+    assert client.get(f'/api/v1/production/orders/{ids["ot"]}').status_code == 403
 
 
 def test_legacy_route_is_reported_honestly_without_inventing_weights(

@@ -74,11 +74,15 @@ def test_v2_routes_are_seeded_and_exposed(client, login, app):
     ] == ['hab', 'arm', 'sol', 'lim', 'lib', 'gal', 'des']
 
     with app.app_context():
-        assert RolSistema.query.count() == 10
+        # Contra el catálogo, no contra un número: la matriz sumó Recursos Humanos.
+        from utils.rbac_catalog import ROLE_SEED
+        assert RolSistema.query.count() == len(ROLE_SEED)
         admin = Usuario.query.filter_by(username='admin').one()
         editor = Usuario.query.filter_by(username='editor').one()
         assert admin.has_role('admin')
-        assert {'administrador_sistema', 'produccion_oficina'} <= admin.role_keys
+        # El rol heredado «admin» pasa a administrador_sistema, que en la
+        # matriz ya reúne todo lo de Producción Oficina.
+        assert 'administrador_sistema' in admin.role_keys
         assert editor.has_role('editor')
         assert editor.has_permission('produccion.editar')
         assert not editor.has_permission('sistema.administrar')
@@ -123,7 +127,9 @@ def test_v2_import_persists_rich_items_route_and_traceability(
         progress = AvanceElementoProceso.query.filter_by(
             componente_id=fabrication.id,
         ).all()
-        assert len(progress) == ProcesoProduccion.query.count() == 9
+        # Una fila por proceso del catálogo (ae1a2cb sumó Trazado y Reforzamiento).
+        from utils.production_schema import PROCESS_SEED
+        assert len(progress) == ProcesoProduccion.query.count() == len(PROCESS_SEED)
         applicable = {
             row.proceso.codigo for row in progress if row.aplica
         }
@@ -148,7 +154,8 @@ def test_v2_import_persists_rich_items_route_and_traceability(
     with app.app_context():
         reloaded = ComponenteOT.query.filter_by(marca='V2-001').one()
         assert reloaded.ruta.codigo == 'GALVANIZADO'
-        assert len(reloaded.avances_proceso) == 9
+        from utils.production_schema import PROCESS_SEED
+        assert len(reloaded.avances_proceso) == len(PROCESS_SEED)
 
 
 def test_v2_import_rejects_another_ot_and_syncs_legacy_progress(

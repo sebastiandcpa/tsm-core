@@ -37,7 +37,20 @@ def test_component_updates_require_current_packing_list_version(app, client, log
         assert db.session.get(ComponenteOT, ids['component']).alerta is True
 
 
-def test_work_order_edit_detects_stale_version(client, login):
+def _grant_editor(app, ids, *role_keys):
+    """El usuario «editor» con roles de la matriz; el rol heredado ya no basta."""
+    from models.usuario import RolSistema, Usuario
+    from utils.production_schema import ensure_production_storage_schema
+
+    with app.app_context():
+        ensure_production_storage_schema()
+        user = db.session.get(Usuario, ids['users']['editor'])
+        user.roles = [RolSistema.query.filter_by(clave=key).one() for key in role_keys]
+        db.session.commit()
+
+
+def test_work_order_edit_detects_stale_version(app, client, login, ids):
+    _grant_editor(app, ids, 'produccion_oficina')
     login('editor')
     payload = {
         'modo': 'edit',

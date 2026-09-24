@@ -96,25 +96,28 @@ def test_completing_a_process_dates_the_end_on_the_declared_day(matrix, app, ids
     assert progress.fecha_inicio == worked_on
 
 
-def test_the_continuity_rule_carries_the_same_day(matrix, app, ids):
-    """Los pasos anteriores que la regla eleva pertenecen al mismo registro.
+def test_each_step_of_the_same_record_keeps_the_declared_day(matrix, app, ids):
+    """Los pasos que se registran juntos pertenecen al mismo día declarado.
 
-    Si tomaran la fecha del servidor, un habilitado declarado para el lunes
-    quedaría fechado hoy sólo por haberse elevado desde armado.
+    Si tomaran la fecha del servidor, un armado declarado para el lunes
+    quedaría fechado hoy. Desde 0c31e52 un paso posterior no puede superar al
+    anterior —ya no se eleva solo—, así que primero se declara habilitado.
     """
     worked_on = date.today() - timedelta(days=2)
 
-    assert _update(
-        matrix, ids, field='hab_real', value=2, version=1,
+    first = _update(
+        matrix, ids, field='hab_real', value=5, version=1,
         fecha_trabajo=worked_on.isoformat(),
-    ).status_code == 200
-    assert _update(
+    )
+    assert first.status_code == 200, first.get_data(as_text=True)
+    second = _update(
         matrix, ids, field='arm_real', value=5, version=2,
         fecha_trabajo=worked_on.isoformat(),
-    ).status_code == 200
+    )
+    assert second.status_code == 200, second.get_data(as_text=True)
 
-    # Armado en 5 eleva habilitado de 2 a 5; esa escritura no debe refechar.
     assert _progress(app, ids['component'], 'hab').fecha_inicio == worked_on
+    assert _progress(app, ids['component'], 'arm').fecha_inicio == worked_on
 
 
 def test_a_future_work_date_is_refused(matrix, ids):

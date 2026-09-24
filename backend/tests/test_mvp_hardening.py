@@ -8,6 +8,27 @@ from db_config import db
 from models.catalogo_ot import CatalogoOT
 
 
+@pytest.fixture()
+def editor(app, ids, login):
+    """Quien carga OT y genera reportes: Producción Oficina más Comercial.
+
+    Los permisos salen de los roles de la matriz (utils/rbac_catalog.py); el
+    campo ``rol`` heredado del usuario ya no concede nada por sí solo.
+    """
+    from models.usuario import RolSistema, Usuario
+    from utils.production_schema import ensure_production_storage_schema
+
+    with app.app_context():
+        ensure_production_storage_schema()
+        user = db.session.get(Usuario, ids['users']['editor'])
+        user.roles = [
+            RolSistema.query.filter_by(clave=key).one()
+            for key in ('produccion_oficina', 'comercial')
+        ]
+        db.session.commit()
+    return login('editor')
+
+
 def test_health_checks_database(client):
     response = client.get('/health', headers={'X-Request-ID': 'health-test'})
 
@@ -66,6 +87,7 @@ def test_https_csrf_keeps_request_logging_and_accepts_same_origin_referrer(
     client,
     login,
     ids,
+    editor,
     monkeypatch,
 ):
     previous_enabled = app.config['WTF_CSRF_ENABLED']
@@ -202,7 +224,7 @@ def test_api_login_is_rate_limited(client):
     assert responses[5].get_json()['error']['code'] == 'RATE_LIMITED'
 
 
-def test_ot_payload_is_fully_validated(client, login):
+def test_ot_payload_is_fully_validated(client, login, editor):
     login('editor')
     invalid_payloads = [
         None,
@@ -216,12 +238,15 @@ def test_ot_payload_is_fully_validated(client, login):
             'descripcion': '',
             'estado': 'En Proceso',
         },
+        # Una OT sin fecha de término es válida desde e2b1de5: las fechas de
+        # fabricación se configuran después. Lo inválido es que termine antes.
         {
             'modo': 'create',
             'ot': '2026-0100',
             'cliente': 'Cliente',
             'fecha_iniciado': '2026-07-30',
-            'descripcion': 'Sin fecha de término',
+            'fecha_termino': '2026-07-01',
+            'descripcion': 'Término antes del inicio',
             'estado': 'En Proceso',
         },
         {
@@ -240,11 +265,11 @@ def test_ot_payload_is_fully_validated(client, login):
 
     for payload in invalid_payloads[1:]:
         response = client.post('/catalogo-ot/guardar', json=payload)
-        assert response.status_code == 400
+        assert response.status_code == 400, (payload, response.get_json())
         assert response.get_json()['success'] is False
 
 
-def test_duplicate_ot_is_rejected(client, login):
+def test_duplicate_ot_is_rejected(client, login, editor):
     login('editor')
     response = client.post('/catalogo-ot/guardar', json={
         'modo': 'create',
@@ -260,7 +285,7 @@ def test_duplicate_ot_is_rejected(client, login):
     assert 'existe' in response.get_json()['error'].lower()
 
 
-def test_valid_ot_can_be_created(app, client, login):
+def test_valid_ot_can_be_created(app, client, login, editor):
     login('editor')
     response = client.post('/catalogo-ot/guardar', json={
         'modo': 'create',
@@ -279,7 +304,7 @@ def test_valid_ot_can_be_created(app, client, login):
         assert created.fecha_termino.isoformat() == '2026-08-30'
 
 
-def test_photo_count_is_deduplicated_and_cached(client, login, ids, monkeypatch):
+def test_photo_count_is_deduplicated_and_cached(client, login, ids, editor, monkeypatch):
     import controllers.reporte_fotografico_controller as report_controller
 
     login('editor')

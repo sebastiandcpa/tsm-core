@@ -659,8 +659,10 @@ def test_every_dashboard_role_may_consult(app, client, ids, login, role, product
     assert session.get('/api/v1/dashboard').status_code == 200
 
 
-def test_warehouse_alone_has_no_dashboard(app, client, ids, login, production):
-    _assign(app, ids, 'almacen')
+def test_a_role_without_dashboard_view_has_no_dashboard(app, client, ids, login, production):
+    # Almacén consulta el dashboard desde la matriz del 11/09; Recursos Humanos
+    # es el rol que no lo tiene.
+    _assign(app, ids, 'recursos_humanos')
     session = login('admin')
     assert session.get('/api/v1/dashboard').status_code == 403
 
@@ -706,8 +708,8 @@ def test_gerencia_receives_the_confidential_labor_cost(
     assert [row['ot'] for row in by_order] == ['2026-IN']
     assert by_order[0]['labor_cost'] == '195.00'
     assert confidential['labor_cost_by_day'] == [
-        {'date': '2026-09-03', 'ot_id': ids['inside'], 'labor_cost': '30.00'},
-        {'date': '2026-09-05', 'ot_id': ids['inside'], 'labor_cost': '165.00'},
+        {'date': '2026-09-03', 'ot_id': production['inside'], 'labor_cost': '30.00'},
+        {'date': '2026-09-05', 'ot_id': production['inside'], 'labor_cost': '165.00'},
     ]
     # Cost is never promoted into the universal KPIs.
     assert set(data['kpis']) == {

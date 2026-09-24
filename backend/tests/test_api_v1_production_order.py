@@ -1,4 +1,24 @@
+import pytest
+
+from db_config import db
 from models.catalogo_ot import CatalogoOT
+
+
+@pytest.fixture()
+def reader(app, ids):
+    """Quien abre la producción de una OT necesita ``production.order.view``.
+
+    Desde fd511b9 ese permiso ya no viene con el rol heredado «viewer»; se le
+    da el rol de la matriz que lo trae.
+    """
+    from models.usuario import RolSistema, Usuario
+    from utils.production_schema import ensure_production_storage_schema
+
+    with app.app_context():
+        ensure_production_storage_schema()
+        user = db.session.get(Usuario, ids['users']['viewer'])
+        user.roles = [RolSistema.query.filter_by(clave='produccion_oficina').one()]
+        db.session.commit()
 
 
 def _order_id(app):
@@ -14,8 +34,7 @@ def test_production_order_requires_authentication(client, app):
 
 
 def test_production_order_returns_explicit_real_read_contract(
-    client, login, app, ids,
-):
+    client, login, app, ids, reader):
     login('viewer')
     response = client.get(f'/api/v1/production/orders/{ids["ot"]}')
     payload = response.get_json()['data']
@@ -44,7 +63,7 @@ def test_production_order_returns_explicit_real_read_contract(
     assert 'process_weights' not in serialized
 
 
-def test_production_order_can_select_real_packing_list(client, login, ids):
+def test_production_order_can_select_real_packing_list(client, login, ids, reader):
     login('viewer')
     response = client.get(
         f'/api/v1/production/orders/{ids["ot"]}'
@@ -56,8 +75,7 @@ def test_production_order_can_select_real_packing_list(client, login, ids):
 
 
 def test_production_order_rejects_foreign_or_invalid_packing_list(
-    client, login, ids,
-):
+    client, login, ids, reader):
     login('viewer')
     invalid = client.get(
         f'/api/v1/production/orders/{ids["ot"]}?packing_list_id=nope'
@@ -72,7 +90,7 @@ def test_production_order_rejects_foreign_or_invalid_packing_list(
     assert missing.get_json()['error']['code'] == 'PACKING_LIST_NOT_FOUND'
 
 
-def test_production_order_uses_versioned_json_404(client, login):
+def test_production_order_uses_versioned_json_404(client, login, reader):
     login('viewer')
     response = client.get('/api/v1/production/orders/999999')
 

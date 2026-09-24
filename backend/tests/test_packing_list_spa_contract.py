@@ -165,24 +165,31 @@ def test_packing_list_import_is_version_guarded(app, client, ids, login):
         assert marcas == {'V1-001'}
 
 
-def test_administrator_alone_cannot_mutate_packing_lists(app, client, ids, login):
-    """Administrator has no operational production capability."""
+def test_administrator_manages_packing_lists_under_the_role_matrix(app, client, ids, login):
+    """La matriz del 11/09 da al administrador «acceso a todo», producción incluida."""
     _assign(app, ids, 'administrador_sistema')
     session = login('admin')
-    assert session.post('/api/produccion/packing_lists', json={
-        'ot_id': ids['ot'], 'nombre': 'PL prohibida',
-    }).status_code == 403
-    assert session.put('/api/produccion/packing_lists/1', json={
-        'nombre': 'PL prohibida',
-    }).status_code == 403
-    assert session.delete('/api/produccion/packing_lists/1').status_code == 403
-    assert session.post(
-        '/api/produccion/importar', json=_import_payload(1, 1),
-    ).status_code == 403
-    # Reading is production.view, which the Administrator also lacks.
+    created = session.post('/api/produccion/packing_lists', json={
+        'ot_id': ids['ot'], 'nombre': 'PL del administrador',
+    })
+    assert created.status_code == 201, created.get_data(as_text=True)
     assert session.get(
         f"/api/produccion/packing_lists/{ids['ot']}"
-    ).status_code == 403
+    ).status_code == 200
+
+
+def test_production_office_holds_no_warehouse_reports_or_labor_cost(app, client, ids, login):
+    """Producción Oficina carga el packing list, pero la matriz le deja fuera
+    Almacén, Reportes y el costo de mano de obra."""
+    _assign(app, ids, 'produccion_oficina')
+    session = login('admin')
+    permissions = set(
+        session.get('/api/v1/auth/me').get_json()['data']['user']['permissions']
+    )
+    assert 'production.edit' in permissions
+    assert 'warehouse.view' not in permissions
+    assert 'reports.generate' not in permissions
+    assert 'production.labor_cost.view' not in permissions
 
 
 def test_role_union_reaches_the_whole_packing_list_workflow(app, client, ids, login):
@@ -211,16 +218,10 @@ def test_role_union_reaches_the_whole_packing_list_workflow(app, client, ids, lo
         f"/api/produccion/packing_lists/{ids['ot']}"
     ).status_code == 200
 
-    # The union grants neither warehouse, report generation nor labor cost.
-    permissions = set(
-        session.get('/api/v1/auth/me').get_json()['data']['user']['permissions']
-    )
-    assert 'warehouse.view' not in permissions
-    assert 'reports.generate' not in permissions
-    assert 'production.labor_cost.view' not in permissions
 
 
-def test_commercial_cannot_touch_packing_lists(app, client, ids, login):
+def test_commercial_reads_but_cannot_change_packing_lists(app, client, ids, login):
+    """Comercial consulta el seguimiento (production.view), no lo edita."""
     _assign(app, ids, 'comercial')
     session = login('admin')
     assert session.post('/api/produccion/packing_lists', json={
@@ -228,7 +229,7 @@ def test_commercial_cannot_touch_packing_lists(app, client, ids, login):
     }).status_code == 403
     assert session.get(
         f"/api/produccion/packing_lists/{ids['ot']}"
-    ).status_code == 403
+    ).status_code == 200
 
 
 def test_unauthenticated_packing_list_mutation_is_not_a_csrf_error(app, client, ids):

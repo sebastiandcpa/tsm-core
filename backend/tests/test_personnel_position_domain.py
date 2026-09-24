@@ -283,8 +283,11 @@ GRANTED_BY_UNION = (
     'production.labor.view', 'production.labor.manage',
     'production.complete', 'ot.close',
 )
-DENIED_TO_UNION = (
+# Lo que la matriz deja fuera de Producción Oficina. La unión con el
+# administrador ya no sirve para probarlo: desde el 11/09 él tiene todo.
+DENIED_TO_PRODUCTION_OFFICE = (
     'warehouse.view', 'reports.generate', 'production.labor_cost.view',
+    'production.labor.view', 'production.labor.manage',
 )
 
 
@@ -298,9 +301,9 @@ def test_auth_me_union_grants(app, client, ids, login, permission):
     assert permission in permissions
 
 
-@pytest.mark.parametrize('permission', DENIED_TO_UNION)
-def test_auth_me_union_denies(app, client, ids, login, permission):
-    _assign(app, ids, 'administrador_sistema', 'produccion_oficina')
+@pytest.mark.parametrize('permission', DENIED_TO_PRODUCTION_OFFICE)
+def test_auth_me_production_office_denies(app, client, ids, login, permission):
+    _assign(app, ids, 'produccion_oficina')
     login('admin')
     permissions = set(
         client.get('/api/v1/auth/me').get_json()['data']['user']['permissions']

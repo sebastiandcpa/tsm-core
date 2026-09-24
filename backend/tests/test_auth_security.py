@@ -54,7 +54,9 @@ def test_failed_attempts_count_down_then_report_lock_time(client):
     assert body['code'] == 'LOGIN_LOCKED'
     assert 895 <= body['retry_after_seconds'] <= 900
     assert body['message'] == 'Demasiados intentos fallidos. Podrás intentarlo nuevamente en 15 minutos.'
-    assert locked.headers['Retry-After'] == str(body['retry_after_seconds'])
+    # Flask-Limiter vuelve a escribir Retry-After redondeando hacia abajo: a
+    # veces queda un segundo por debajo del cuerpo. No es una diferencia real.
+    assert 0 <= body['retry_after_seconds'] - int(locked.headers['Retry-After']) <= 1
 
     retry = _login(client, 'viewer', 'valid-password').get_json()['error']
     assert retry['code'] == 'LOGIN_LOCKED'

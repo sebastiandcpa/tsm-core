@@ -135,7 +135,22 @@ def test_viewer_can_load_only_a_published_tracking_photo(
     assert client.get('/seguimiento/fotos/999999/imagen').status_code == 404
 
 
-def test_tracking_and_production_expose_the_new_photo_workflow(client, login, ids):
+def _grant_editor(app, ids, *role_keys):
+    """El usuario «editor» con roles de la matriz; el rol heredado ya no basta."""
+    from models.usuario import RolSistema, Usuario
+    from utils.production_schema import ensure_production_storage_schema
+
+    with app.app_context():
+        ensure_production_storage_schema()
+        user = db.session.get(Usuario, ids['users']['editor'])
+        user.roles = [RolSistema.query.filter_by(clave=key).one() for key in role_keys]
+        db.session.commit()
+
+
+def test_tracking_and_production_expose_the_new_photo_workflow(app, client, login, ids):
+    # Producción Oficina abre la OT; Comercial aporta Reportes (la matriz se
+    # los quitó a Producción Oficina).
+    _grant_editor(app, ids, 'produccion_oficina', 'comercial')
     login('editor')
     workspace = client.get(f"/api/v1/production/orders/{ids['ot']}")
     assert workspace.status_code == 200

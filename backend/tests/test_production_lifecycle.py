@@ -74,8 +74,9 @@ def test_below_100_and_rounded_100_cannot_complete(app, client, login, ids, life
         assert BitacoraOT.query.filter_by(tipo='lifecycle').count() == 0
 
 
+# La matriz del 11/09 da al administrador «acceso a todo»: produce y cierra.
 @pytest.mark.parametrize('roles,production,can_lifecycle', [
-    (['administrador_sistema'], False, False),
+    (['administrador_sistema'], True, True),
     (['produccion_oficina'], True, True),
     (['administrador_sistema', 'produccion_oficina'], True, True),
     (['almacen'], False, False),
@@ -94,7 +95,9 @@ def test_multi_role_union_and_operational_lifecycle(app, client, login, ids, lif
     assert ('users.manage' in permissions) == ('administrador_sistema' in roles)
     assert ('ot.close' in permissions) == can_lifecycle
     assert ('production.complete' in permissions) == can_lifecycle
-    assert ('warehouse.movements.create' in permissions) == ('almacen' in roles)
+    assert ('warehouse.movements.create' in permissions) == bool(
+        {'almacen', 'administrador_sistema'} & set(roles)
+    )
     assert command(client, ids, 'complete-production').status_code == (200 if can_lifecycle else 403)
     assert command(client, ids, 'close', 2).status_code == (200 if can_lifecycle else 403)
 
@@ -232,5 +235,6 @@ def test_additive_permission_migration_without_runtime_repair(app, client, login
     login('admin')
     permissions = client.get('/api/v1/auth/me').get_json()['data']['user']['permissions']
     assert {'ot.view', 'ot.close', 'production.complete', 'users.manage'} <= set(permissions)
-    assert 'warehouse.movements.create' not in permissions
+    # El administrador también opera almacén en la matriz vigente.
+    assert 'warehouse.movements.create' in permissions
     assert command(client, ids, 'complete-production').status_code == 200

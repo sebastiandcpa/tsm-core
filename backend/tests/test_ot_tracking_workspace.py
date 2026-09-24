@@ -5,9 +5,10 @@ Authorization rule under test:
     READ  (lots, personnel, photos, plans, documents) -> ot.view
     WRITE (upload/replace photos, plans, documents)   -> production.edit
 
-Mutation is an operational production action, never an administrative one, so
-holding administrador_sistema alone must not grant it.  Capabilities only: no
-controller may branch on a role label.
+The role matrix (utils/rbac_catalog.py, 2026-09-11) decides who holds what:
+administrador_sistema is "acceso a todo" and so edits tracking too; the other
+consulting roles read it; only Recursos Humanos holds no ot.view at all.
+Capabilities only: no controller may branch on a role label.
 """
 
 import io
@@ -30,7 +31,7 @@ READ_ROLES = (
     'administracion',
 )
 WRITE_DENIED_ROLES = (
-    'administrador_sistema', 'comercial', 'gerencia', 'administracion',
+    'comercial', 'gerencia', 'administracion', 'almacen',
 )
 
 
@@ -84,9 +85,20 @@ def test_every_consulting_role_reads_tracking_and_documents(
     ).status_code == 200
 
 
-def test_warehouse_has_no_general_ot_tracking_access(app, client, ids, login):
-    """Almacén holds no ot.view, so tracking consultation is closed to it."""
+def test_warehouse_consults_tracking_under_the_role_matrix(app, client, ids, login):
+    """Almacén holds ot.view plus the tracking consultation set; it reads."""
     _assign(app, ids, 'almacen')
+    session = login('admin')
+    assert session.get(f"/api/v1/orders/{ids['ot']}/workspace").status_code == 200
+    assert session.get(f"/api/seguimiento/{ids['ot']}").status_code == 200
+    assert session.get(
+        f"/api/seguimiento/{ids['ot']}/documentos"
+    ).status_code == 200
+
+
+def test_a_role_without_ot_view_has_no_tracking_access(app, client, ids, login):
+    """Recursos Humanos holds no ot.view, so tracking consultation is closed."""
+    _assign(app, ids, 'recursos_humanos')
     session = login('admin')
     assert session.get(f"/api/v1/orders/{ids['ot']}/workspace").status_code == 403
     assert session.get(f"/api/seguimiento/{ids['ot']}").status_code == 403
@@ -164,7 +176,7 @@ def test_order_incidents_empty_and_follow_ot_view(app, client, ids, login):
     assert response.status_code == 200
     assert response.get_json()['data'] == []
 
-    _assign(app, ids, 'almacen')
+    _assign(app, ids, 'recursos_humanos')
     assert login('admin').get(
         f"/api/v1/orders/{ids['ot']}/incidents"
     ).status_code == 403
@@ -235,12 +247,13 @@ def test_union_reads_and_writes_tracking(app, client, ids, login):
     ).status_code != 403
 
 
-def test_administrator_alone_reads_but_cannot_manage_tracking(app, client, ids, login):
+def test_administrator_manages_tracking_under_the_role_matrix(app, client, ids, login):
+    """"Acceso a todo": the matrix grants administrador_sistema production.edit."""
     _assign(app, ids, 'administrador_sistema')
     session = login('admin')
     workspace = session.get(f"/api/v1/orders/{ids['ot']}/workspace")
     assert workspace.status_code == 200
-    assert workspace.get_json()['data']['capabilities']['manage_tracking'] is False
+    assert workspace.get_json()['data']['capabilities']['manage_tracking'] is True
 
 
 # --------------------------------------------------------------------------

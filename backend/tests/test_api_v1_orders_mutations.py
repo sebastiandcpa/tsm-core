@@ -212,10 +212,24 @@ def test_unauthenticated_requests_are_401(client):
     assert client.patch('/api/v1/orders/1', json=_payload('2026-REST-8')).status_code == 401
 
 
-def test_production_office_alone_cannot_mutate_orders(app, client, ids, login):
+def test_production_office_creates_and_edits_orders(app, client, ids, login):
+    """La matriz: Producción Oficina «puede hacer casi todo» con las órdenes."""
     _assign(app, ids, 'produccion_oficina')
     session = login('admin')
     created = session.post('/api/v1/orders', json=_payload('2026-REST-OFF'))
+    assert created.status_code == 201, created.get_data(as_text=True)
+    order_id = created.get_json()['data']['id']
+    patched = session.patch(f'/api/v1/orders/{order_id}', json=_payload(
+        '2026-REST-OFF', cliente='Editado por Producción Oficina', expected_version=1,
+    ))
+    assert patched.status_code == 200, patched.get_data(as_text=True)
+
+
+def test_a_role_without_order_permissions_cannot_mutate_orders(app, client, ids, login):
+    """Comercial consulta las OT pero no las crea ni las edita."""
+    _assign(app, ids, 'comercial')
+    session = login('admin')
+    created = session.post('/api/v1/orders', json=_payload('2026-REST-COM'))
     assert created.status_code == 403
     assert _error_code(created) == 'PERMISSION_DENIED'
     patched = session.patch(f"/api/v1/orders/{ids['ot']}", json=_payload(
