@@ -2,7 +2,7 @@ import os
 import re
 from datetime import timedelta
 from pathlib import Path
-from flask import Flask, g, jsonify, redirect, request, url_for
+from flask import Flask, Response, g, jsonify, redirect, request, url_for
 from flask.sessions import SecureCookieSessionInterface
 from whitenoise import WhiteNoise
 from dotenv import load_dotenv
@@ -602,6 +602,22 @@ def _is_spa_route(path: str) -> bool:
     if path.startswith(('api/', 'static/', 'assets/', 'health', 'reporte/')) or path == 'logout':
         return False
     return bool(_SPA_ROUTE_PATTERN.match(path))
+
+
+# ---------------------------------------------------------------------------
+# Buscadores: la aplicación es privada y no debe rastrearse ni indexarse
+# ---------------------------------------------------------------------------
+
+#: Complementa la cabecera `X-Robots-Tag` que pone `set_security_headers`.
+#: Esa cabecera sólo se lee *después* de descargar la página; robots.txt evita
+#: el rastreo de entrada. Hasta ahora /robots.txt respondía 404, que los
+#: buscadores interpretan como "puedes rastrear todo".
+_ROBOTS_TXT = 'User-agent: *\nDisallow: /\n'
+
+
+@app.route('/robots.txt')
+def robots_txt():
+    return Response(_ROBOTS_TXT, mimetype='text/plain')
 
 
 @app.route('/')
