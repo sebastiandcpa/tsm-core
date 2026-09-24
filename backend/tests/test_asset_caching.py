@@ -92,14 +92,15 @@ def test_landing_webp_asset_has_image_content_type(client):
     assert response.data.startswith(b'RIFF')
 
 
-def test_built_index_references_app_icons_and_landing_variant(client):
+def test_built_index_references_app_icons_on_every_page(client):
+    """La landing y la aplicación llevan el mismo ícono de pestaña."""
     response = client.get('/')
     html = response.get_data(as_text=True)
 
     assert re.search(r'/assets/favicon-[A-Za-z0-9_-]+\.ico', html)
     assert re.search(r'/assets/favicon-[A-Za-z0-9_-]+\.png', html)
     assert re.search(r'/assets/apple-touch-icon-[A-Za-z0-9_-]+\.png', html)
-    assert "landingIcon.href = '/assets/tsm-core-mark.svg'" in html
+    assert 'landingIcon' not in html
 
 
 # --- el límite global de cuerpo ---------------------------------------------

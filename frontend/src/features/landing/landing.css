@@ -161,6 +161,12 @@ html:has(.landing) :target { scroll-margin-top: 100px; }
 @media (min-width: 1001px) {
   .landing__section--flow .landing__section-heading { grid-template-columns: minmax(0, 400px) minmax(0, 1fr); }
   .landing__intro-copy .landing__prose { left: 48px; }
+  /* El texto junto al titular arranca más adentro de su columna: se lee como
+     nota al margen del titular, no pegado a él. */
+  .landing__section--flow .landing__section-heading .landing__prose,
+  .landing__section--benefits .landing__section-heading .landing__prose,
+  .landing__section--scope .landing__section-heading .landing__prose { margin-left: clamp(0px, 9vw, 170px); }
+  .landing__section--benefits .landing__section-heading .landing__prose { max-width: 56ch; }
 }
 .landing__section--intro { background: var(--paper-light); }
 .landing__mes-bridge { display: grid; grid-template-columns: minmax(0, 1fr) 190px minmax(0, 1fr); align-items: stretch; border-top: 2px solid var(--ink); border-bottom: 2px solid var(--ink); }

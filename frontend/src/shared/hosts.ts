@@ -39,6 +39,14 @@ export function loginHref(): string {
 }
 
 /**
+ * Vuelta a la landing desde el login. En el dominio de la aplicación salta al
+ * público; en local y en cualquier otro host la raíz ya es la landing.
+ */
+export function landingHref(): string {
+  return isAppHost() ? `https://${LANDING_HOST}/` : '/'
+}
+
+/**
  * Ruta de aplicación pedida al dominio de la landing: se reenvía al dominio de
  * la aplicación conservando ruta, query y fragmento. Sin esto, un enlace
  * antiguo a `tsmcore.com/production` caería en la landing sin explicación.

@@ -3,6 +3,7 @@ import logoDark from '../../assets/tsm-core-logo-dark.png'
 import logoLight from '../../assets/tsm-core-logo-light.png'
 import { ApiClientError } from '../../shared/api/client'
 import { Icon } from '../../shared/ui/Icon'
+import { landingHref } from '../../shared/hosts'
 import { changeRequiredPassword, loginUser, requestPasswordReset } from './api'
 import { LoginArtwork } from './LoginArtwork'
 import './login.css'
@@ -369,6 +370,11 @@ export function LoginPage({ onLoginSuccess, initialMode = 'login' }: LoginPagePr
             <p>Manufacturing Execution System</p>
           </div>
         </aside>
+
+        {showLogin && <a className="login-home-link" href={landingHref()}>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3.5 5.5 8l4.5 4.5" /></svg>
+          Volver al inicio
+        </a>}
 
         <div className="login-card">
         <header className="login-header">

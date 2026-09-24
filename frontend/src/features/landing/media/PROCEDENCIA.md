@@ -16,9 +16,8 @@ son HTML/CSS del proyecto para que sus textos sigan siendo legibles y accesibles
 La marca de la cabecera y del pie utiliza los PNG originales de la aplicación
 (`frontend/src/assets/tsm-core-logo-light.png` y `tsm-core-logo-dark.png`).
 Sólo cambia su color mediante CSS para integrarla con la paleta cobre de la
-landing; no se altera su geometría. El favicon público
-`frontend/public/assets/tsm-core-mark.svg` incorpora el mismo logo completo,
-recoloreado para la pestaña del navegador.
+landing; no se altera su geometría. La pestaña del navegador usa el mismo
+ícono que la aplicación en tsmcore.com.
 
 ## Prompts finales
 

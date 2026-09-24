@@ -22,18 +22,6 @@
     <script>
       (function () {
         var landingView = location.pathname === '/' && location.hostname !== 'app.tsmcore.com';
-        if (landingView) {
-          document.querySelectorAll('[data-app-icon]').forEach(function (element) { element.remove(); });
-          var landingIcon = document.createElement('link');
-          landingIcon.rel = 'icon';
-          landingIcon.type = 'image/svg+xml';
-          landingIcon.href = '/assets/tsm-core-mark.svg';
-          document.head.appendChild(landingIcon);
-          var landingTouchIcon = document.createElement('link');
-          landingTouchIcon.rel = 'apple-touch-icon';
-          landingTouchIcon.href = '/assets/apple-touch-icon.png';
-          document.head.appendChild(landingTouchIcon);
-        }
         function meta(key, value) {
           var element = document.createElement('meta');
           element.name = key;
