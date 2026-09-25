@@ -90,6 +90,8 @@ export interface WorkdayHours {
   workedMinutes: number
   jornalMinutes: number
   overtimeMinutes: number
+  /** Se informa por separado de las horas extras ordinarias. */
+  specialMinutes?: number
   /** Minutos de retraso sobre la hora de ingreso; 0 si llegó a tiempo. */
   lateMinutes: number
   /** False cuando el día no tiene jornada programada (domingo, etc.). */

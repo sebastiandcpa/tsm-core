@@ -22,13 +22,13 @@ const today = new Intl.DateTimeFormat('en-CA', {
 }).format(new Date())
 const month = today.slice(0, 7)
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals() })
+afterEach(() => { cleanup(); sessionStorage.clear(); vi.unstubAllGlobals() })
 
 function stubApi(holidays: { date: string; name: string }[]) {
   const fetcher = vi.fn(async (path: RequestInfo | URL) => {
     if (String(path).includes('/report/holidays')) return response(holidays)
     return response({ rows: [], total: 0, page: 1, page_size: 1, daily: [
-      { date: `${month}-01`, total: 12, complete: 9, incomplete: 2, no_record: 1, open: 0, unscheduled: 0 },
+      { date: `${month}-01`, total: 12, with_marks: 11, to_review: 3, complete: 9, incomplete: 2, no_record: 1, open: 0, unscheduled: 0 },
     ] })
   })
   vi.stubGlobal('fetch', fetcher)
@@ -39,7 +39,7 @@ it('pinta los feriados del mes y la actividad de cada día', async () => {
   stubApi([{ date: `${month}-01`, name: 'Día de prueba' }])
   render(<AttendanceCalendar />)
   expect(await screen.findByText('Día de prueba')).toBeTruthy()
-  expect(screen.getByText('12 jornadas')).toBeTruthy()
+  expect(screen.getByText('11 con marcaciones')).toBeTruthy()
   // Incompletas y sin registro se suman en una sola cifra accionable.
   expect(screen.getByText('3 por revisar')).toBeTruthy()
 })

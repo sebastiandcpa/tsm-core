@@ -348,8 +348,8 @@ def test_an_inactive_person_can_still_mark(client, app, terminal):
     assert data['inactive_marked'] == ['1001']
     with app.app_context():
         assert AttendanceEvent.query.count() == 1
-        # Volvió: una marcación reciente lo reactiva.
-        assert AttendancePerson.query.filter_by(hikvision_person_id='1001').one().active is True
+        # La marcación informa el regreso, pero sólo RR. HH. reactiva.
+        assert AttendancePerson.query.filter_by(hikvision_person_id='1001').one().active is False
 
 
 def test_redelivering_old_marks_does_not_reactivate_anyone(client, app, terminal):
@@ -722,7 +722,8 @@ def test_range_history_retains_inactive_marks_and_excludes_missing_from_incident
         db.session.add(AttendancePerson(hikvision_person_id='never-marked', name='Sin registro', attendance_group='PRODUCTION', created_at=datetime(2020, 1, 1)))
         db.session.commit()
     path = f'/api/v1/attendance/history?from={day}&to={day}'
-    data = attendance_admin.get(path).get_json()['data']
+    assert attendance_admin.get(path).get_json()['data']['total'] == 1
+    data = attendance_admin.get(path + '&include_inactive=true').get_json()['data']
     assert data['total'] == 2
     assert data['summary']['people'] == 2
     assert data['summary']['statuses']['COMPLETE'] == 1
@@ -730,8 +731,9 @@ def test_range_history_retains_inactive_marks_and_excludes_missing_from_incident
     recorded = next(row for row in data['rows'] if row['person_id'] == terminal['person_id'])
     assert recorded['status'] == 'COMPLETE'
     assert recorded['jornal_minutes'] + recorded['overtime_minutes'] == 540
-    assert attendance_admin.get(path + '&incidents=true').get_json()['data']['rows'] == []
-    second_page = attendance_admin.get(path + '&page_size=1&page=2').get_json()['data']
+    pending = attendance_admin.get(path + '&include_inactive=true&incidents=true').get_json()['data']['rows']
+    assert len(pending) == 1 and pending[0]['issues'] == ['NO_RECORD']
+    second_page = attendance_admin.get(path + '&include_inactive=true&page_size=1&page=2').get_json()['data']
     assert second_page['page'] == 2
     assert second_page['summary'] == data['summary']
     assert second_page['daily'] == data['daily']

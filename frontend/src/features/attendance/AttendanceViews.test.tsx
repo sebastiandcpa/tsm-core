@@ -7,7 +7,7 @@ import { SessionProvider } from '../../shared/session'
 
 const response = (data: unknown) => ({ ok: true, status: 200, headers: new Headers({ 'content-type': 'application/json' }), json: async () => ({ data }) }) as Response
 const person = { id: 1, name: 'Persona de prueba', hikvision_person_id: '1001', document: '', group: 'PRODUCTION', position: 'Operario', active: true, last_event_at: null }
-afterEach(() => { cleanup(); vi.unstubAllGlobals() })
+afterEach(() => { cleanup(); sessionStorage.clear(); vi.unstubAllGlobals() })
 
 it('permite consultar personal sin ofrecer edición al lector', async () => {
   vi.stubGlobal('fetch', vi.fn(async (_path: RequestInfo | URL, _options?: RequestInit) => response([person])))
@@ -64,7 +64,7 @@ it('consulta el histórico por rango y reinicia la página al cambiar filtros', 
 })
 
 it('muestra cada terminal y evita duplicar una sincronización pendiente', async () => {
-  const device = { id: 1, name: 'Ingreso principal', model: 'DS-K1T342', location: 'Planta', active: true, paired: true, status: 'OFFLINE', agent_status: 'UNREACHABLE', last_seen_at: null, last_event_at: null, sync_requested_at: '2026-09-22T12:00:00Z', sync_completed_at: null }
+  const device = { id: 1, name: 'Ingreso principal', model: 'DS-K1T342', location: 'Planta', active: true, paired: true, status: 'OFFLINE', agent_status: 'UNREACHABLE', last_seen_at: null, last_event_at: null, sync_requested_at: new Date().toISOString(), sync_completed_at: null }
   vi.stubGlobal('fetch', vi.fn(async (_path: RequestInfo | URL, _options?: RequestInit) => response([device, { ...device, id: 2, name: 'Ingreso oficina', status: 'ONLINE', sync_requested_at: null }])))
   render(<SessionProvider user={{ id: 1, display_name: 'Admin', roles: [], permissions: ['attendance.devices.manage'] }}><AttendanceDevices /></SessionProvider>)
   await screen.findByText('Ingreso principal')

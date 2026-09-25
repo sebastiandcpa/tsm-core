@@ -27,11 +27,13 @@ export interface Schedule {
   active: boolean
   summary: string
   assigned_people: number
+  potentially_affected?: number
   days: ScheduleDay[]
 }
 
 const WEEKDAYS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo']
 const SCOPE_LABELS = { PLANT: 'Habitual de planta', OFFICE: 'Habitual de oficina' }
+const plantToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
 
 interface DraftDay {
   works: boolean
@@ -110,11 +112,17 @@ export function AttendanceSchedules() {
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<Error | null>(null)
   const [notice, setNotice] = useState('')
+  const [effectiveOn, setEffectiveOn] = useState(plantToday)
+  const [historicalCorrection, setHistoricalCorrection] = useState(false)
   const trigger = useRef<HTMLElement | null>(null)
+  const currentSchedule = draft?.id ? data?.find(item => item.id === draft.id) : null
+  const recalculatedDates = effectiveOn <= plantToday()
+    ? Math.floor((Date.parse(`${plantToday()}T12:00:00Z`) - Date.parse(`${effectiveOn}T12:00:00Z`)) / 86_400_000) + 1
+    : 0
 
   const open = (next: Draft, element: HTMLElement) => {
     trigger.current = element
-    setDraft(next); setSaveError(null); setNotice('')
+    setDraft(next); setSaveError(null); setNotice(''); setEffectiveOn(plantToday()); setHistoricalCorrection(false)
   }
   const setDay = (weekday: number, patch: Partial<DraftDay>) => setDraft(current => current && {
     ...current, days: current.days.map((day, index) => index === weekday ? { ...day, ...patch } : day),
@@ -133,6 +141,8 @@ export function AttendanceSchedules() {
     const body = {
       name: draft.name,
       active: draft.active,
+      effective_on: effectiveOn,
+      historical_correction: historicalCorrection,
       days: draft.days.flatMap((day, weekday) => day.works ? [{
         weekday, start: day.start, end: day.end,
         break_start: day.hasBreak ? day.breakStart : null,
@@ -142,7 +152,7 @@ export function AttendanceSchedules() {
     try {
       if (draft.id) await patchJson(`/api/v1/attendance/schedules/${draft.id}`, body)
       else await postJson('/api/v1/attendance/schedules', body)
-      setNotice(`Horario «${draft.name}» guardado. Las jornadas que lo usan se recalculan con él.`)
+      setNotice(`Horario «${draft.name}» guardado desde ${effectiveOn}. Las jornadas anteriores conservan su regla.`)
       setDraft(null); refresh()
     } catch (reason) { setSaveError(reason as Error) } finally { setSaving(false) }
   }
@@ -188,7 +198,10 @@ export function AttendanceSchedules() {
             <label>Nombre<input required maxLength={80} value={draft.name} placeholder="Ej. Planta 08:00–17:00" onChange={event => setDraft({ ...draft, name: event.target.value })} /></label>
             {!draft.defaultScope && <label>Estado<select value={String(draft.active)} onChange={event => setDraft({ ...draft, active: event.target.value === 'true' })}><option value="true">Activo</option><option value="false">Inactivo</option></select></label>}
           </div>
-          {draft.defaultScope && <p className="attendance-register__note">Es el {SCOPE_LABELS[draft.defaultScope].toLowerCase()}: rige a todo el grupo que no tenga otro horario asignado. Cambiarlo recalcula también sus jornadas pasadas.</p>}
+          {draft.defaultScope && <p className="attendance-register__note">Es el {SCOPE_LABELS[draft.defaultScope].toLowerCase()}: rige a todo el grupo sin horario propio. Las jornadas anteriores a la fecha de vigencia conservan su regla.</p>}
+          {draft.id && <div className="attendance-register__filters"><label>Vigente desde<input type="date" required min={historicalCorrection ? undefined : plantToday()} value={effectiveOn} onChange={event => setEffectiveOn(event.target.value)} /></label><label className="attendance-timesheet__toggle"><input type="checkbox" checked={historicalCorrection} onChange={event => setHistoricalCorrection(event.target.checked)} />Corregir un periodo anterior</label></div>}
+          {draft.id && currentSchedule && <p className="attendance-register__note">Antes de guardar: hasta {currentSchedule.potentially_affected ?? currentSchedule.assigned_people} personas pueden usar este horario. {recalculatedDates > 0 ? `Se recalcularán ${recalculatedDates} fechas desde ${effectiveOn} hasta hoy; las anteriores conservarán su regla.` : `Entrará en vigor el ${effectiveOn}; no recalcula fechas anteriores.`} Las asignaciones personales pueden reducir el alcance real.</p>}
+          {draft.id && historicalCorrection && <p className="attendance-register__note">La corrección recalcula jornadas desde la fecha indicada. El sistema impide cambios que afecten tareos aprobados o cerrados.</p>}
           <table className="attendance-schedule-days">
             <thead><tr><th>Día</th><th>Entrada</th><th>Salida</th><th>Refrigerio</th><th className="is-number">Jornal</th></tr></thead>
             <tbody>{draft.days.map((day, weekday) => {
@@ -206,7 +219,7 @@ export function AttendanceSchedules() {
               </tr>
             })}</tbody>
           </table>
-          <p className="attendance-register__note">Lo trabajado después de la salida es hora extra. Un día sin marcar es día de descanso: lo que se trabaje ese día cuenta completo como hora extra.</p>
+          <p className="attendance-register__note">Lo trabajado después de la salida se evalúa como hora extra. Un día sin horario programado es descanso; sus marcaciones se calculan aparte.</p>
           {saveError && <ApiErrorNotice error={saveError} />}
           <div className="attendance-register__pagination">
             <button className="button button--primary" disabled={saving || !draft.days.some(day => day.works)}>{saving ? 'Guardando…' : 'Guardar horario'}</button>

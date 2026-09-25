@@ -157,9 +157,11 @@ export interface DailyStatus {
   no_record: number
   open: number
   unscheduled: number
+  with_marks?: number
+  to_review?: number
 }
 
-const statusSegments: { key: keyof Omit<DailyStatus, 'date' | 'total'>; label: string; tone: VisualTone }[] = [
+const statusSegments: { key: keyof Omit<DailyStatus, 'date' | 'total' | 'with_marks' | 'to_review'>; label: string; tone: VisualTone }[] = [
   { key: 'complete', label: 'Completas', tone: 'green' },
   { key: 'open', label: 'En curso', tone: 'blue' },
   { key: 'incomplete', label: 'Incompletas', tone: 'amber' },

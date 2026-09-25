@@ -4,6 +4,8 @@ import { useCan } from '../../shared/session'
 import { ApiErrorNotice } from '../../shared/ui/PageState'
 import { Icon } from '../../shared/ui/Icon'
 import type { DailyStatus } from './AttendanceVisuals'
+import { GROUP_LABELS, GROUP_ORDER } from './types'
+import { useAttendancePreference } from './useAttendancePreference'
 
 /**
  * Calendario del mes: feriados y actividad de cada día.
@@ -46,14 +48,18 @@ function longDay(iso: string): string {
   return label.charAt(0).toUpperCase() + label.slice(1)
 }
 
-export function AttendanceCalendar() {
+export function AttendanceCalendar({ onOpenDay }: { onOpenDay?: (day: string) => void }) {
   const canManage = useCan('attendance.manage')
   const today = plantToday()
-  const [year, setYear] = useState(() => Number(today.slice(0, 4)))
-  const [month, setMonth] = useState(() => Number(today.slice(5, 7)) - 1)
+  const [year, setYear] = useAttendancePreference('calendar.year', () => Number(today.slice(0, 4)))
+  const [month, setMonth] = useAttendancePreference('calendar.month', () => Number(today.slice(5, 7)) - 1)
   const [holidays, setHolidays] = useState<Holiday[] | null>(null)
   const [daily, setDaily] = useState<DailyStatus[]>([])
-  const [selected, setSelected] = useState(today)
+  const [activityError, setActivityError] = useState<Error | null>(null)
+  const [activityLoading, setActivityLoading] = useState(false)
+  const [group, setGroup] = useAttendancePreference('calendar.group', '')
+  const [selectedRows, setSelectedRows] = useState<{ person_id: number; name: string; status: string; issues: string[] }[]>([])
+  const [selected, setSelected] = useAttendancePreference('calendar.selected', today)
   const [name, setName] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<Error | null>(null)
@@ -77,14 +83,26 @@ export function AttendanceCalendar() {
   // feriados y sin cifras, en vez de pedir al servidor un rango imposible.
   const until = to > today ? today : to
   useEffect(() => {
-    if (from > today) { setDaily([]); return }
+    if (from > today) { setDaily([]); setActivityError(null); return }
     let alive = true
-    const params = new URLSearchParams({ from, to: until, page: '1', page_size: '1' })
+    setActivityLoading(true); setActivityError(null)
+    const params = new URLSearchParams({ from, to: until, group, page: '1', page_size: '1' })
     getJson<{ data: { daily?: DailyStatus[] } }>(`/api/v1/attendance/history?${params}`)
       .then(response => { if (alive) setDaily(response.data.daily || []) })
-      .catch(() => { if (alive) setDaily([]) })
+      .catch(reason => { if (alive) { setDaily([]); setActivityError(reason as Error) } })
+      .finally(() => { if (alive) setActivityLoading(false) })
     return () => { alive = false }
-  }, [from, until, today, reload])
+  }, [from, until, today, reload, group])
+
+  useEffect(() => {
+    if (selected > today) { setSelectedRows([]); return }
+    let alive = true
+    const params = new URLSearchParams({ from: selected, to: selected, group, page_size: '100' })
+    getJson<{ data: { rows: { person_id: number; name: string; status: string; issues: string[] }[] } }>(`/api/v1/attendance/history?${params}`)
+      .then(response => { if (alive) setSelectedRows(response.data.rows.filter(row => row.issues.length || row.status === 'NO_RECORD')) })
+      .catch(() => { if (alive) setSelectedRows([]) })
+    return () => { alive = false }
+  }, [selected, group, reload, today])
 
   const holidayByDay = useMemo(
     () => new Map((holidays || []).map(item => [item.date, item])),
@@ -132,10 +150,11 @@ export function AttendanceCalendar() {
     } catch (reason) { setError(reason as Error) } finally { setBusy(false) }
   }
 
-  const activeDays = daily.filter(day => day.date >= from && day.date <= to && day.total > 0).length
+  const activeDays = daily.filter(day => day.date >= from && day.date <= to && (day.with_marks ?? day.total) > 0).length
+  const scheduledDays = daily.filter(day => day.date >= from && day.date <= to && day.total - day.unscheduled > 0).length
   const monthReview = daily
     .filter(day => day.date >= from && day.date <= to)
-    .reduce((total, day) => total + day.incomplete + day.no_record, 0)
+    .reduce((total, day) => total + (day.to_review ?? day.incomplete + day.no_record), 0)
 
   return <section className="workspace-panel attendance-register attendance-calendar-panel" aria-label="Calendario de asistencia">
     <h2 className="sr-only">Calendario de asistencia</h2>
@@ -153,10 +172,12 @@ export function AttendanceCalendar() {
       </div>
       <p className="attendance-calendar__summary">
         <span><strong>{monthHolidays.length}</strong> {monthHolidays.length === 1 ? 'feriado' : 'feriados'}</span>
+        <span><strong>{scheduledDays}</strong> {scheduledDays === 1 ? 'día programado' : 'días programados'}</span>
         <span><strong>{activeDays}</strong> {activeDays === 1 ? 'día con marcaciones' : 'días con marcaciones'}</span>
         <span className={monthReview > 0 ? 'is-review' : undefined}><strong>{monthReview}</strong> por revisar</span>
       </p>
     </div>
+    <div className="attendance-register__filters"><label>Grupo<select value={group} onChange={event => setGroup(event.target.value)}><option value="">Todos los grupos</option>{GROUP_ORDER.map(value => <option key={value} value={value}>{GROUP_LABELS[value]}</option>)}</select></label></div>
 
     <p className="attendance-register__note">
       Feriados del calendario laboral y actividad de cada día. Los domingos ya no tienen jornada
@@ -165,6 +186,8 @@ export function AttendanceCalendar() {
     </p>
 
     {error && <ApiErrorNotice error={error} />}
+    {activityError && <ApiErrorNotice error={activityError} retry={() => setReload(value => value + 1)} />}
+    {activityLoading && <p className="attendance-register__note" role="status">Cargando actividad del mes…</p>}
     {notice && <p className="attendance-register__note" role="status">{notice}</p>}
 
     <div className="attendance-calendar">
@@ -174,7 +197,7 @@ export function AttendanceCalendar() {
           if (!iso) return <span key={`blank-${index}`} className="attendance-calendar__blank" />
           const holiday = holidayByDay.get(iso)
           const activity = activityByDay.get(iso)
-          const review = activity ? activity.incomplete + activity.no_record : 0
+          const review = activity ? (activity.to_review ?? activity.incomplete + activity.no_record) : 0
           const sunday = weekIndex(new Date(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8)))) === 6
           const classes = ['attendance-calendar__day']
           if (holiday) classes.push('is-holiday')
@@ -199,7 +222,7 @@ export function AttendanceCalendar() {
               <span className="attendance-calendar__number">{Number(iso.slice(8))}</span>
               {holiday && <span className="attendance-calendar__holiday">{holiday.name}</span>}
               {activity && <span className="attendance-calendar__counts">
-                {activity.total} jornadas
+                {activity.with_marks ?? activity.total} con marcaciones
                 {review > 0 && <em>{review} por revisar</em>}
               </span>}
               {/* La proporción del día de un vistazo. Repite lo que ya dice el
@@ -229,10 +252,11 @@ export function AttendanceCalendar() {
           ? <dl className="attendance-calendar__figures">
               <div><dt>Jornadas</dt><dd>{selectedActivity.total}</dd></div>
               <div className="is-complete"><dt>Completas</dt><dd>{selectedActivity.complete}</dd></div>
-              <div className={selectedActivity.incomplete ? 'is-review' : undefined}><dt>Incompletas</dt><dd>{selectedActivity.incomplete}</dd></div>
+              <div className={(selectedActivity.to_review ?? selectedActivity.incomplete + selectedActivity.no_record) ? 'is-review' : undefined}><dt>Por revisar</dt><dd>{selectedActivity.to_review ?? selectedActivity.incomplete + selectedActivity.no_record}</dd></div>
               <div className={selectedActivity.no_record ? 'is-review' : undefined}><dt>Sin registro</dt><dd>{selectedActivity.no_record}</dd></div>
             </dl>
-          : <p className="attendance-register__note">Sin jornadas registradas para este día.</p>}
+          : <p className="attendance-register__note">{activityLoading ? 'Cargando actividad del día…' : activityError ? 'No se pudo consultar la actividad de este día.' : 'Sin jornadas registradas para este día.'}</p>}
+        {!!selectedRows.length && <div><h4>Personas por revisar</h4><ul>{selectedRows.map(row => <li key={row.person_id}>{row.name} · {row.status === 'NO_RECORD' ? 'Sin registro' : row.issues.join(', ')}</li>)}</ul>{onOpenDay && <button type="button" className="button button--secondary" onClick={() => onOpenDay(selected)}>Ver incidencias del día</button>}</div>}
 
         {canManage && selectedInMonth && (selectedHoliday
           ? <button type="button" className="button button--secondary" disabled={busy} onClick={() => void removeHoliday()}>

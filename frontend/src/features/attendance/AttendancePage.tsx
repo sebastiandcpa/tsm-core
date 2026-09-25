@@ -55,7 +55,7 @@ const FOCUS_KPIS: {
 }[] = [
   { id: 'IN_PLANT', label: 'En planta', hint: 'Con ingreso vigente', dot: 'is-in', tone: 'summary-cell--dark' },
   { id: 'LEFT', label: 'Fuera de planta', hint: 'Ya registraron su salida', dot: 'is-out' },
-  { id: 'NO_RECORD', label: 'Sin registro hoy', hint: 'Del personal activo', dot: 'is-none' },
+  { id: 'NO_RECORD', label: 'Pendientes de marcar', hint: 'Con jornada programada', dot: 'is-none' },
   { id: 'JUSTIFIED', label: 'Justificadas', hint: 'Obra, permiso o descanso', dot: 'is-justified' },
   { id: 'OVERTIME', label: 'Horas extras', hint: 'Acumuladas hoy', dot: 'is-extra' },
 ]
@@ -95,8 +95,17 @@ function syncedLabel(from: Date | null, now: Date): string {
  * un módulo sin conectar, con el paso siguiente a la vista.
  */
 export function AttendancePage() {
-  const [view, setView] = useState<AttendanceView>('today')
+  const [view, setView] = useState<AttendanceView>(() => {
+    const requested = new URLSearchParams(window.location.search).get('attendance')
+    return ATTENDANCE_VIEWS.some(([id]) => id === requested) ? requested as AttendanceView : 'today'
+  })
   const canSeeDevices = useCan(ATTENDANCE_DEVICES_PERMISSION)
+  useEffect(() => {
+    const url = new URL(window.location.href)
+    if (view === 'today') url.searchParams.delete('attendance')
+    else url.searchParams.set('attendance', view)
+    window.history.replaceState(window.history.state, '', url)
+  }, [view])
   const { snapshot, now, lastSyncAt, loading, error, staleError, refreshing, refresh } =
     useAttendanceToday()
   const { people, events, devices } = snapshot
@@ -196,9 +205,18 @@ export function AttendancePage() {
   const hoursByPerson = useMemo(() => {
     const computed = new Map<number, WorkdayHours>()
     for (const row of presence) {
-      computed.set(row.person.id, workdayHours(
+      const operational = workdayHours(
         eventsByPerson.get(row.person.id) || [], row.person.schedule ?? row.person.group, dayDate, minuteNow,
-      ))
+      )
+      const canonical = row.person.calculated
+      computed.set(row.person.id, canonical ? {
+        ...operational,
+        workedMinutes: canonical.rawMinutes,
+        jornalMinutes: canonical.jornalMinutes,
+        overtimeMinutes: canonical.overtimeMinutes,
+        specialMinutes: canonical.specialMinutes,
+        lateMinutes: canonical.lateMinutes,
+      } : operational)
     }
     return computed
   }, [presence, eventsByPerson, dayDate, minuteNow])
@@ -216,6 +234,10 @@ export function AttendancePage() {
   const overtimeTotal = useMemo(
     () => Array.from(hoursByPerson.values())
       .reduce((total, worked) => total + worked.overtimeMinutes, 0),
+    [hoursByPerson],
+  )
+  const specialTotal = useMemo(
+    () => Array.from(hoursByPerson.values()).reduce((total, worked) => total + (worked.specialMinutes || 0), 0),
     [hoursByPerson],
   )
 
@@ -242,7 +264,7 @@ export function AttendancePage() {
   const counts = useMemo(() => ({
     IN_PLANT: visible.filter((row) => row.status === 'IN_PLANT').length,
     LEFT: visible.filter((row) => row.status === 'LEFT').length,
-    NO_RECORD: visible.filter((row) => row.status === 'NO_RECORD').length,
+    NO_RECORD: visible.filter((row) => row.status === 'NO_RECORD' && hoursByPerson.get(row.person.id)?.scheduled).length,
     JUSTIFIED: visible.filter((row) => row.justification).length,
     OVERTIME: formatHours(visible
       .filter((row) => withOvertime(row.person.id))
@@ -262,13 +284,13 @@ export function AttendancePage() {
       // «Justificadas» cuenta a quien tiene motivo registrado, haya marcado o
       // no: alguien puede haber entrado y salido antes para irse a obra.
       if (focus === 'JUSTIFIED') return Boolean(row.justification)
-      return row.status === focus
+      return row.status === focus && (focus !== 'NO_RECORD' || Boolean(hoursByPerson.get(row.person.id)?.scheduled))
     })
     .sort((left, right) => {
       const byStatus = STATUS_ORDER.indexOf(left.status) - STATUS_ORDER.indexOf(right.status)
       if (byStatus !== 0) return byStatus
       return left.person.name.localeCompare(right.person.name, 'es')
-    }), [visible, focus, withOvertime])
+    }), [visible, focus, withOvertime, hoursByPerson])
 
   const feed = useMemo(() => events
     .filter((event) => matches(event.personId))
@@ -286,9 +308,9 @@ export function AttendancePage() {
   const online = devices.filter((device) => device.status === 'ONLINE')
   const terminal = online[0] || devices[0] || null
   // Por qué no entrega: el hecho comprobable, desde cuándo, y qué revisar.
-  const outage = terminal && terminal.status === 'OFFLINE'
-    ? offlineCause(terminal, minuteNow)
-    : null
+  const offlineDevices = devices.filter(device => device.status === 'OFFLINE')
+  const expectedToday = visible.filter(row => hoursByPerson.get(row.person.id)?.scheduled).length
+  const withoutShiftToday = visible.length - expectedToday
   const hasFilters = Boolean(group || search) || focus !== 'all'
   const unconnected = !loading && !error && people.length === 0 && devices.length === 0
 
@@ -363,9 +385,9 @@ export function AttendancePage() {
       </nav>
       {view === 'timesheet' && <AttendanceTimesheet />}
       {view === 'history' && <AttendanceReport key="history" />}
-      {view === 'calendar' && <AttendanceCalendar />}
+      {view === 'calendar' && <AttendanceCalendar onOpenDay={date => { const url = new URL(window.location.href); url.searchParams.set('attendance_day', date); window.history.replaceState(window.history.state, '', url); setView('incidents') }} />}
       {view === 'exports' && <AttendanceExports />}
-      {view === 'incidents' && <AttendanceReport key="incidents" incidents />}
+      {view === 'incidents' && <AttendanceReport key="incidents" incidents onOpenTimesheet={date => { const url = new URL(window.location.href); url.searchParams.set('attendance_day', date); window.history.replaceState(window.history.state, '', url); setView('timesheet') }} />}
       {view === 'people' && <AttendancePeople />}
       {view === 'schedules' && <AttendanceSchedules />}
       {view === 'devices' && canSeeDevices && <AttendanceDevices />}
@@ -393,6 +415,7 @@ export function AttendancePage() {
           )
         })}
       </section>
+      {!loading && !error && <p className="attendance-register__note">Esperados hoy: {expectedToday} · Sin jornada programada: {withoutShiftToday} · Domingo/feriado: {formatHours(specialTotal)}. «Justificadas» es información adicional y puede coincidir con otros estados.</p>}
 
       {staleError && (
         <ApiErrorNotice error={staleError} retry={refresh} />
@@ -401,12 +424,12 @@ export function AttendancePage() {
       {/* Un terminal callado no es un error de la pantalla: es el equipo que
           dejó de entregar. Se dice desde cuándo y qué revisar, porque «sin
           conexión» a secas obliga a adivinar. */}
-      {terminal && outage && (
-        <div className="attendance-outage" role="status">
+      {offlineDevices.map(device => (
+        <div key={device.id} className="attendance-outage" role="status">
           <Icon name="alert" />
           <div>
-            <strong>{deviceLabel(terminal)} sin conexión{deviceWhere(terminal) ? ` · ${deviceWhere(terminal)}` : ''}</strong>
-            <p>{outage.detail}</p>
+            <strong>{deviceLabel(device)} sin conexión{deviceWhere(device) ? ` · ${deviceWhere(device)}` : ''}</strong>
+            <p>{offlineCause(device, minuteNow).detail}</p>
           </div>
           <button
             type="button"
@@ -415,7 +438,7 @@ export function AttendancePage() {
             disabled={refreshing}
           >Reintentar</button>
         </div>
-      )}
+      ))}
 
       {unconnected ? (
         <section className="workspace-panel">

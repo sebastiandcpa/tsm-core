@@ -17,7 +17,8 @@ historial del navegador y en los proxies del camino.
 
 import base64
 import binascii
-from datetime import date, timezone
+import json
+from datetime import date, timedelta, timezone
 
 from flask import current_app, jsonify, request
 from flask_login import current_user
@@ -32,9 +33,13 @@ from models.asistencia import (
     ATTENDANCE_WORKER_CATEGORIES,
     AttendanceDevice,
     AttendancePerson,
+    AttendancePersonStatusChange,
+    AttendanceIssueResolution,
     AttendanceSchedule,
     AttendanceScheduleDay,
+    AttendanceScheduleVersion,
     AttendanceShiftAssignment,
+    AttendanceTimesheetPeriod,
     AttendanceReportHoliday,
     utc_now,
 )
@@ -56,7 +61,7 @@ from utils.schema_capabilities import get_schema_capabilities
 INGEST_RATE_LIMIT = '120 per minute'
 
 SCHEMA_MESSAGE = (
-    'El control de asistencia requiere Database 20260924_0062 o posterior.'
+    'El control de asistencia requiere Database 20260925_0068 o posterior.'
 )
 
 
@@ -83,6 +88,8 @@ def _person_json(person, last_event_at=None):
         'group': person.attendance_group,
         'position': person.position,
         'active': bool(person.active),
+        'inactive_since': person.inactive_since.isoformat() if person.inactive_since else None,
+        'inactive_reason': person.inactive_reason or '',
         'last_event_at': _iso(last_event_at),
         'report_company': person.report_company or '',
         'report_contract': person.report_contract or '',
@@ -169,6 +176,7 @@ def _event_json(event, mark=None):
         'workday': mark.workday.isoformat() if mark else None,
         'received_at': _iso(event.received_at),
         'source': event.source,
+        'inactive_at_ingest': bool(event.inactive_at_ingest),
     }
 
 
@@ -216,6 +224,8 @@ def _device_json(device, now=None):
         'last_event_at': _iso(device.last_event_at),
         'sync_requested_at': _iso(device.sync_requested_at),
         'sync_completed_at': _iso(device.sync_completed_at),
+        'sync_created_count': device.sync_created_count,
+        'sync_updated_count': device.sync_updated_count,
         'agent_status': device.agent_status,
         'agent_reported_at': _iso(device.agent_reported_at),
     }
@@ -322,10 +332,51 @@ def register_attendance_routes(bp, api_error, permission_required):
             return blocked
         from services.attendance_legacy_report import build_report
         try:
-            data = build_report(request.args)
+            kind = request.args.get('kind', 'calculated')
+            if kind not in ('marks', 'calculated', 'timesheet'):
+                return api_error('REPORT_KIND_INVALID', 'Elige marcaciones, asistencia calculada o tareo.', 422)
+            period = None
+            if kind == 'timesheet':
+                from services.attendance_timesheet import period_record
+                period, _, _, _ = period_record(request.args)
+            frozen = period and period.status in ('APPROVED', 'CLOSED') and period.report_snapshot_json
+            data = json.loads(period.report_snapshot_json) if frozen else build_report(request.args, count_open=kind == 'timesheet')
+            if frozen and request.args.get('search'):
+                needle = request.args['search'].strip().casefold()
+                data['rows'] = [row for row in data['rows'] if needle in f"{row['name']} {row['person_code']}".casefold()]
+            if kind == 'timesheet':
+                from services.attendance_timesheet import build_timesheet
+                timesheet = build_timesheet(request.args)
+                cells = {
+                    (person['person_id'], day): cell
+                    for person in timesheet['people']
+                    for day, cell in person['days'].items()
+                }
+                for row in data['rows']:
+                    cell = cells[(row['person_id'], row['date'])]
+                    row['calculated_jornal_minutes'] = row['jornal_minutes']
+                    row['calculated_overtime_minutes'] = row['overtime_minutes']
+                    row['jornal_minutes'] = cell['jornal_minutes']
+                    row['overtime_minutes'] = cell['overtime_minutes']
+                    row['special_minutes'] = cell['special_minutes']
+                    row['adjustment'] = cell['adjustment']
+                    row['justification'] = cell['justification']
+                    row['status'] = cell['state']
+            data['population_count'] = len({row['person_id'] for row in data['rows']})
+            data['filters'] = {
+                'group': request.args.get('group') or '',
+                'search': request.args.get('search') or '',
+                'include_inactive': request.args.get('include_inactive') == 'true',
+            }
+            data['population_basis'] = 'APPROVED_SNAPSHOT' if frozen else 'CURRENT'
+            data['kind'] = kind
+            data['period_status'] = period.status if period else 'DRAFT'
             # Marcaciones originales en una lista propia; el resumen no repite
             # los eventos en cada fila del JSON descargado.
             marks = [mark for row in data['rows'] for mark in row.pop('marks')]
+            names = {device.id: device.name for device in AttendanceDevice.query.all()}
+            for mark in marks:
+                mark.setdefault('device_name', names.get(mark.get('device_id')))
             data['marks'] = marks
             return jsonify({'data': data})
         except AttendanceError as error:
@@ -341,6 +392,24 @@ def register_attendance_routes(bp, api_error, permission_required):
         try:
             return jsonify({'data': build_timesheet(request.args)})
         except AttendanceError as error:
+            return failure(error)
+
+    @bp.post('/attendance/timesheet/period')
+    @permission_required('attendance.justify')
+    def attendance_transition_timesheet_period():
+        blocked = schema_guard()
+        if blocked:
+            return blocked
+        from services.attendance_timesheet import transition_period, period_json
+        body = request.get_json(silent=True)
+        if not isinstance(body, dict):
+            return api_error('PERIOD_INVALID', 'Indica el periodo y la acción.', 400)
+        try:
+            record = transition_period(body, str(body.get('action') or ''), current_user.id)
+            db.session.commit()
+            return jsonify({'data': period_json(record)})
+        except AttendanceError as error:
+            db.session.rollback()
             return failure(error)
 
     @bp.put('/attendance/people/<int:person_id>/timesheet/<string:day>')
@@ -372,7 +441,7 @@ def register_attendance_routes(bp, api_error, permission_required):
             return blocked
         from services.attendance_timesheet import remove_adjustment
         try:
-            remove_adjustment(person_id, day)
+            remove_adjustment(person_id, day, getattr(current_user, 'id', None))
         except AttendanceError as error:
             return failure(error)
         db.session.commit()
@@ -401,6 +470,12 @@ def register_attendance_routes(bp, api_error, permission_required):
         name = str(body.get('name') or '').strip()
         if not name or len(name) > 120:
             return api_error('HOLIDAY_INVALID', 'Indica el nombre del día.', 422)
+        if AttendanceTimesheetPeriod.query.filter(
+            AttendanceTimesheetPeriod.starts_on <= day,
+            AttendanceTimesheetPeriod.ends_on >= day,
+            AttendanceTimesheetPeriod.status.in_(('APPROVED', 'CLOSED')),
+        ).first():
+            return api_error('PERIOD_LOCKED', 'El feriado afecta un tareo aprobado o cerrado.', 409)
         item = db.session.get(AttendanceReportHoliday, day)
         if item is None:
             item = AttendanceReportHoliday(day=day, name=name)
@@ -423,6 +498,12 @@ def register_attendance_routes(bp, api_error, permission_required):
         item = db.session.get(AttendanceReportHoliday, parsed)
         if item is None:
             return api_error('HOLIDAY_NOT_FOUND', 'El día no está en el calendario.', 404)
+        if AttendanceTimesheetPeriod.query.filter(
+            AttendanceTimesheetPeriod.starts_on <= parsed,
+            AttendanceTimesheetPeriod.ends_on >= parsed,
+            AttendanceTimesheetPeriod.status.in_(('APPROVED', 'CLOSED')),
+        ).first():
+            return api_error('PERIOD_LOCKED', 'El feriado afecta un tareo aprobado o cerrado.', 409)
         db.session.delete(item)
         db.session.commit()
         return jsonify({'data': {'date': parsed.isoformat()}})
@@ -464,11 +545,29 @@ def register_attendance_routes(bp, api_error, permission_required):
             ).items()
             if key[0] in windows and windows[key[0]].day == key[1]
         }
+        from collections import defaultdict
+        from services.attendance_legacy_report import report_day
+        by_person = defaultdict(list)
+        for mark in marks:
+            by_person[mark.person_id].append(mark)
+        holidays = {item.day for item in AttendanceReportHoliday.query.filter(
+            AttendanceReportHoliday.day.in_(workdays),
+        ).all()}
+        calculated = {
+            person.id: report_day(person, windows[person.id].day, by_person[person.id],
+                                  windows[person.id], windows[person.id].day in holidays,
+                                  now, count_open=True)
+            for person in people
+        }
         return jsonify({'data': {
             'date': day.isoformat(),
             'server_time': _iso(now),
             'people': [
-                {**_person_json(person), 'schedule': window_json(windows[person.id])}
+                {**_person_json(person), 'schedule': window_json(windows[person.id]),
+                 'calculated': {key: calculated[person.id][key] for key in (
+                     'raw_minutes', 'jornal_minutes', 'overtime_minutes',
+                     'special_minutes', 'late_minutes',
+                 )}}
                 for person in people
             ],
             'events': [_event_json(mark.event, mark) for mark in marks],
@@ -508,6 +607,8 @@ def register_attendance_routes(bp, api_error, permission_required):
         except ValueError:
             return api_error('DAY_INVALID', 'Indica una fecha válida.', 422)
         try:
+            from services.attendance_timesheet import ensure_period_unlocked
+            ensure_period_unlocked(person, parsed)
             values = attendance_service.validate_justification_payload(
                 request.get_json(silent=True) or {}
             )
@@ -529,10 +630,55 @@ def register_attendance_routes(bp, api_error, permission_required):
         except ValueError:
             return api_error('DAY_INVALID', 'Indica una fecha válida.', 422)
         try:
+            from services.attendance_timesheet import ensure_period_unlocked
+            person = db.session.get(AttendancePerson, person_id)
+            if person:
+                ensure_period_unlocked(person, parsed)
             attendance_service.remove_justification(person_id, parsed)
         except AttendanceError as error:
             return failure(error)
         return jsonify({'data': {'person_id': person_id, 'day': parsed.isoformat()}})
+
+    @bp.put('/attendance/people/<int:person_id>/incidents/<string:day>/<string:issue>')
+    @permission_required('attendance.justify')
+    def attendance_resolve_incident(person_id, day, issue):
+        blocked = schema_guard()
+        if blocked:
+            return blocked
+        person = db.session.get(AttendancePerson, person_id)
+        if person is None:
+            return api_error('PERSON_NOT_FOUND', 'La persona no existe.', 404)
+        if issue not in ('MISSING_IN', 'MISSING_OUT', 'REPEATED_IN', 'OUT_BEFORE_IN', 'LATE', 'DUPLICATE_MARK', 'NO_RECORD', 'INACTIVE_MARK'):
+            return api_error('ISSUE_INVALID', 'La incidencia no es válida.', 422)
+        body = request.get_json(silent=True)
+        status = str(body.get('status') or '') if isinstance(body, dict) else ''
+        note = str(body.get('note') or '').strip() if isinstance(body, dict) else ''
+        if status not in ('PENDING', 'REVIEW', 'RESOLVED', 'DISMISSED') or not note or len(note) > 500:
+            return api_error('ISSUE_INVALID', 'Elige un estado y escribe un motivo de hasta 500 caracteres.', 422)
+        try:
+            parsed = date.fromisoformat(day)
+            from services.attendance_timesheet import ensure_period_unlocked
+            ensure_period_unlocked(person, parsed)
+        except (ValueError, AttendanceError) as error:
+            return failure(error) if isinstance(error, AttendanceError) else api_error('DAY_INVALID', 'Fecha no válida.', 422)
+        from services.attendance_reporting import history_report
+        try:
+            rows = history_report({'from': day, 'to': day, 'include_inactive': 'true', 'person_id': person_id})['rows']
+        except AttendanceError as error:
+            return failure(error)
+        if not any(row['person_id'] == person_id and issue in row['raw_issues'] for row in rows):
+            return api_error('ISSUE_NOT_FOUND', 'Esta incidencia no está presente en la jornada.', 422)
+        record = AttendanceIssueResolution.query.filter_by(person_id=person_id, day=parsed, issue=issue).first()
+        if record is None:
+            record = AttendanceIssueResolution(person_id=person_id, day=parsed, issue=issue)
+            db.session.add(record)
+        record.status = status
+        record.note = note
+        record.updated_by = current_user.id
+        record.updated_at = utc_now()
+        db.session.commit()
+        return jsonify({'data': {'person_id': person_id, 'day': day, 'issue': issue, 'status': status, 'note': note,
+                                 'reviewed_by': current_user.nombre, 'updated_at': _iso(record.updated_at)}})
 
     @bp.get('/attendance/people/<int:person_id>/history')
     @permission_required('attendance.view')
@@ -593,7 +739,16 @@ def register_attendance_routes(bp, api_error, permission_required):
             AttendanceShiftAssignment.schedule_id,
             db.func.count(db.distinct(AttendanceShiftAssignment.person_id)),
         ).group_by(AttendanceShiftAssignment.schedule_id).all())
-        return jsonify({'data': [schedule_json(item, counts.get(item.id, 0)) for item in schedules]})
+        group_counts = dict(db.session.query(
+            AttendancePerson.attendance_group, db.func.count(AttendancePerson.id),
+        ).group_by(AttendancePerson.attendance_group).all())
+        def affected(item):
+            if item.default_scope == 'PLANT':
+                return group_counts.get('PRODUCTION', 0) + group_counts.get('GRATING', 0)
+            if item.default_scope == 'OFFICE':
+                return group_counts.get('OFFICE_SAC', 0) + group_counts.get('OFFICE_GROUP', 0)
+            return counts.get(item.id, 0)
+        return jsonify({'data': [schedule_json(item, counts.get(item.id, 0), affected(item)) for item in schedules]})
 
     def _save_schedule(schedule, values):
         clash = AttendanceSchedule.query.filter(
@@ -635,7 +790,53 @@ def register_attendance_routes(bp, api_error, permission_required):
         if schedule is None:
             return api_error('SCHEDULE_NOT_FOUND', 'El horario no existe.', 404)
         try:
-            values = validate_schedule_payload(request.get_json(silent=True))
+            body = request.get_json(silent=True)
+            values = validate_schedule_payload(body)
+            try:
+                effective_on = date.fromisoformat(body.get('effective_on') or plant_day().isoformat())
+            except (TypeError, ValueError):
+                raise AttendanceError('SCHEDULE_DATE_INVALID', 'Revisa la fecha de vigencia.', 422) from None
+            if effective_on < plant_day() and not body.get('historical_correction'):
+                raise AttendanceError('SCHEDULE_DATE_INVALID', 'Para cambiar fechas pasadas elige corrección histórica.', 422)
+            if schedule.default_scope == 'PLANT':
+                affected_groups = ('PRODUCTION', 'GRATING')
+            elif schedule.default_scope == 'OFFICE':
+                affected_groups = ('OFFICE_SAC', 'OFFICE_GROUP')
+            else:
+                assigned = AttendanceShiftAssignment.query.filter(
+                    AttendanceShiftAssignment.schedule_id == schedule.id,
+                    (AttendanceShiftAssignment.ends_on.is_(None))
+                    | (AttendanceShiftAssignment.ends_on >= effective_on),
+                ).all()
+                affected_groups = tuple({item.person.attendance_group for item in assigned})
+            if affected_groups and AttendanceTimesheetPeriod.query.filter(
+                AttendanceTimesheetPeriod.status.in_(('APPROVED', 'CLOSED')),
+                AttendanceTimesheetPeriod.ends_on >= effective_on,
+                AttendanceTimesheetPeriod.attendance_group.in_(('', *affected_groups)),
+            ).first():
+                raise AttendanceError('PERIOD_LOCKED', 'Hay un tareo aprobado o cerrado afectado por este horario.', 409)
+            baseline = AttendanceScheduleVersion.query.filter_by(schedule_id=schedule.id).first()
+            if baseline is None:
+                before = {'name': schedule.name, 'days': [{
+                    'weekday': day.weekday, 'start_minute': day.start_minute,
+                    'end_minute': day.end_minute, 'break_start_minute': day.break_start_minute,
+                    'break_end_minute': day.break_end_minute, 'jornal_minutes': day.jornal_minutes,
+                } for day in schedule.days]}
+                db.session.add(AttendanceScheduleVersion(
+                    schedule_id=schedule.id, effective_on=date(1900, 1, 1),
+                    payload_json=json.dumps(before), created_at=utc_now(),
+                ))
+            dated = AttendanceScheduleVersion.query.filter_by(
+                schedule_id=schedule.id, effective_on=effective_on,
+            ).first()
+            payload = json.dumps({'name': values['name'], 'days': values['days']})
+            if dated:
+                dated.payload_json = payload
+            else:
+                db.session.add(AttendanceScheduleVersion(
+                    schedule_id=schedule.id, effective_on=effective_on,
+                    payload_json=payload, created_at=utc_now(),
+                ))
             # Los días viejos salen antes de escribir los nuevos: la llave
             # (horario, día) no admite que convivan un instante.
             schedule.days = []
@@ -728,8 +929,26 @@ def register_attendance_routes(bp, api_error, permission_required):
                 f'El empleado {values["hikvision_person_id"]} ya está registrado en control de asistencia.',
                 409,
             )
+        changing_status = values['active'] != person.active
+        if changing_status:
+            reason = str(body.get('status_reason') or '').strip()
+            if not reason or len(reason) > 500:
+                return api_error('STATUS_REASON_REQUIRED', 'Indica un motivo de hasta 500 caracteres.', 422)
+            try:
+                effective_on = date.fromisoformat(body.get('effective_on') or plant_day().isoformat())
+            except (ValueError, TypeError):
+                return api_error('STATUS_DATE_INVALID', 'Revisa la fecha de vigencia.', 422)
+            if effective_on < plant_day(person.created_at) or effective_on > plant_day():
+                return api_error('STATUS_DATE_INVALID', 'La fecha debe estar entre el alta y hoy.', 422)
         for key, value in values.items():
             setattr(person, key, value)
+        if changing_status:
+            person.inactive_since = None if person.active else effective_on
+            person.inactive_reason = None if person.active else reason
+            db.session.add(AttendancePersonStatusChange(
+                person_id=person.id, active=person.active, effective_on=effective_on,
+                reason=reason, changed_by=current_user.id, created_at=utc_now(),
+            ))
         db.session.commit()
         return jsonify({'data': _person_json(person)})
 
@@ -739,10 +958,13 @@ def register_attendance_routes(bp, api_error, permission_required):
         blocked = schema_guard()
         if blocked:
             return blocked
-        if db.session.get(AttendancePerson, person_id) is None:
+        person = db.session.get(AttendancePerson, person_id)
+        if person is None:
             return api_error('PERSON_NOT_FOUND', 'La persona no está registrada.', 404)
         try:
             values = _shift_values(request.get_json(silent=True))
+            from services.attendance_timesheet import ensure_range_unlocked
+            ensure_range_unlocked(person, values['starts_on'], values['ends_on'])
             _reject_shift_overlap(person_id, values)
         except AttendanceError as error:
             return failure(error)
@@ -762,6 +984,10 @@ def register_attendance_routes(bp, api_error, permission_required):
             return api_error('SHIFT_NOT_FOUND', 'El turno no existe.', 404)
         try:
             values = _shift_values(request.get_json(silent=True))
+            from services.attendance_timesheet import ensure_range_unlocked
+            person = db.session.get(AttendancePerson, person_id)
+            ensure_range_unlocked(person, item.starts_on, item.ends_on)
+            ensure_range_unlocked(person, values['starts_on'], values['ends_on'])
             _reject_shift_overlap(person_id, values, shift_id)
         except AttendanceError as error:
             return failure(error)
@@ -779,6 +1005,11 @@ def register_attendance_routes(bp, api_error, permission_required):
         item = db.session.get(AttendanceShiftAssignment, shift_id)
         if item is None or item.person_id != person_id:
             return api_error('SHIFT_NOT_FOUND', 'El turno no existe.', 404)
+        from services.attendance_timesheet import ensure_range_unlocked
+        try:
+            ensure_range_unlocked(db.session.get(AttendancePerson, person_id), item.starts_on, item.ends_on)
+        except AttendanceError as error:
+            return failure(error)
         db.session.delete(item)
         db.session.commit()
         return jsonify({'data': {'id': shift_id}})
@@ -854,6 +1085,8 @@ def register_attendance_routes(bp, api_error, permission_required):
                 attendance_service.touch_device(device)
                 if body.get('sync_request') == _iso(device.sync_requested_at) and device.sync_requested_at:
                     device.sync_completed_at = utc_now()
+                    device.sync_created_count = created
+                    device.sync_updated_count = updated
             db.session.commit()
         except AttendanceError as error:
             db.session.rollback()
@@ -949,8 +1182,20 @@ def register_attendance_routes(bp, api_error, permission_required):
         device = db.session.get(AttendanceDevice, device_id)
         if device is None or not device.active:
             return api_error('DEVICE_NOT_FOUND', 'El terminal activo no existe.', 404)
-        if not device.sync_requested_at or (device.sync_completed_at and device.sync_completed_at >= device.sync_requested_at):
-            device.sync_requested_at = utc_now()
+        pending = device.sync_requested_at and (
+            not device.sync_completed_at or device.sync_completed_at < device.sync_requested_at
+        )
+        failed = (pending and device.agent_status == 'SYNC_ERROR' and device.agent_reported_at
+                  and device.agent_reported_at >= device.sync_requested_at)
+        if pending and not failed and utc_now() - device.sync_requested_at < timedelta(minutes=10):
+            # Repetir la petición mientras está pendiente devuelve el mismo
+            # comando: no crea una segunda sincronización.
+            return jsonify({'data': _device_json(device)}), 202
+        device.sync_requested_at = utc_now()
+        device.sync_created_count = None
+        device.sync_updated_count = None
+        if device.agent_status == 'SYNC_ERROR':
+            device.agent_status = None
         db.session.commit()
         return jsonify({'data': _device_json(device)}), 202
 
@@ -1038,7 +1283,7 @@ def register_attendance_routes(bp, api_error, permission_required):
             'duplicated': result['duplicated'],
             'rejected': result['rejected'],
             # Gente dada de baja que volvió a marcar: hay que revisarla.
-            'inactive_marked': result.get('reactivated', []),
+            'inactive_marked': result.get('inactive_marked', []),
             'events': [_event_json(event) for event in result['accepted']],
         }}), 201 if result['accepted'] else 200
 

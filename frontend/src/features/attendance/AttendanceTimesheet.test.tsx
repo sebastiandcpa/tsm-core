@@ -6,7 +6,7 @@ import { AttendanceTimesheet, fortnightRange, hoursOf, weekRange } from './Atten
 import { SessionProvider } from '../../shared/session'
 
 const response = (data: unknown) => ({ ok: true, status: 200, headers: new Headers({ 'content-type': 'application/json' }), json: async () => ({ data }) }) as Response
-afterEach(() => { cleanup(); vi.unstubAllGlobals() })
+afterEach(() => { cleanup(); sessionStorage.clear(); vi.unstubAllGlobals() })
 
 const cell = (overrides: Record<string, unknown> = {}) => ({
   jornal_minutes: 480, overtime_minutes: 180, special_minutes: 0, late_minutes: 0, goal_minutes: 480, adjustment: null,
@@ -86,10 +86,11 @@ it('quien administra desactiva a una persona desde su nombre', async () => {
   vi.stubGlobal('fetch', fetcher)
   render(<SessionProvider user={{ id: 1, display_name: 'RR. HH.', roles: [], permissions: ['attendance.view', 'attendance.manage'] }}><AttendanceTimesheet /></SessionProvider>)
   await userEvent.click(await screen.findByRole('button', { name: 'Estado de Cabrera Carlos, David' }))
+  await userEvent.type(within(screen.getByRole('dialog', { name: 'Cabrera Carlos, David' })).getByLabelText('Motivo'), 'Cese de contrato')
   await userEvent.click(within(screen.getByRole('dialog', { name: 'Cabrera Carlos, David' })).getByRole('button', { name: 'Desactivar persona' }))
   const [path, options] = fetcher.mock.calls.find(([, init]) => init?.method === 'PATCH') as [string, RequestInit]
   expect(path).toContain('/api/v1/attendance/people/2')
-  expect(JSON.parse(String(options.body))).toEqual({ active: false })
+  expect(JSON.parse(String(options.body))).toMatchObject({ active: false, status_reason: 'Cese de contrato' })
 }, 20_000)
 
 it('la leyenda filtra: deja solo a quienes tienen ese estado y apaga lo demás', async () => {

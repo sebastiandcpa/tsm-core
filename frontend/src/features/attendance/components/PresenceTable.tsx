@@ -21,6 +21,7 @@ function shiftSummary(row: PresenceRow, worked: WorkdayHours | undefined): strin
   parts.push(row.lastOut ? `salida ${formatTime(row.lastOut)}` : 'sigue dentro')
   if (worked && worked.jornalMinutes > 0) parts.push(`${formatHours(worked.jornalMinutes)} de jornal`)
   if (worked && worked.overtimeMinutes > 0) parts.push(`${formatHours(worked.overtimeMinutes)} extras`)
+  if (worked && (worked.specialMinutes || 0) > 0) parts.push(`${formatHours(worked.specialMinutes || 0)} de domingo o feriado`)
   return parts.join(', ')
 }
 

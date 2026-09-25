@@ -34,11 +34,13 @@ marcación guardada; es una lectura.
 """
 
 from dataclasses import dataclass
+import json
 from datetime import date, datetime, time, timedelta
 from types import SimpleNamespace
 
 from models.asistencia import (
     AttendanceSchedule,
+    AttendanceScheduleVersion,
     AttendanceShiftAssignment,
 )
 from utils.plant_time import PLANT_UTC_OFFSET, plant_day
@@ -184,6 +186,9 @@ class ScheduleBook:
         for item in schedules:
             if item.default_scope:
                 self.defaults[item.default_scope] = item
+        self.versions = {}
+        for version in AttendanceScheduleVersion.query.order_by(AttendanceScheduleVersion.effective_on).all():
+            self.versions.setdefault(version.schedule_id, []).append(version)
         self.assignments = {}
         ids = [person_id for person_id in person_ids if person_id is not None]
         if ids:
@@ -206,8 +211,19 @@ class ScheduleBook:
             if item.starts_on <= day and (item.ends_on is None or day <= item.ends_on):
                 schedule = self.schedules.get(item.schedule_id)
                 if schedule is not None:
-                    return schedule
-        return self.defaults[scope_for_group(person.attendance_group)]
+                    return self._dated(schedule, day)
+        return self._dated(self.defaults[scope_for_group(person.attendance_group)], day)
+
+    def _dated(self, schedule, day):
+        if schedule.id is None:
+            return schedule
+        versions = self.versions.get(schedule.id, ())
+        version = next((item for item in reversed(versions) if item.effective_on <= day), None)
+        if version is None:
+            return schedule
+        payload = json.loads(version.payload_json)
+        return SimpleNamespace(id=schedule.id, name=payload['name'],
+                               days=[SimpleNamespace(**item) for item in payload['days']])
 
     def window(self, person, day):
         key = (person.id, day)
@@ -384,7 +400,7 @@ def validate_schedule_payload(body):
     return {'name': name, 'active': body.get('active', True) is not False, 'days': days}
 
 
-def schedule_json(schedule, assigned=0):
+def schedule_json(schedule, assigned=0, potentially_affected=None):
     return {
         'id': schedule.id,
         'name': schedule.name,
@@ -392,6 +408,7 @@ def schedule_json(schedule, assigned=0):
         'active': bool(schedule.active),
         'summary': schedule_summary(schedule),
         'assigned_people': assigned,
+        'potentially_affected': potentially_affected if potentially_affected is not None else assigned,
         'days': [{
             'weekday': day.weekday,
             'start': clock(day.start_minute),

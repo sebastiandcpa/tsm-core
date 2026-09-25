@@ -6,13 +6,22 @@ export interface ReportRow {
   raw_minutes: number; effective_minutes: number; jornal_minutes: number
   overtime_minutes: number; special_minutes: number; late_minutes: number
   issues: string[]; status: string; provisional: boolean
+  calculated_jornal_minutes?: number
+  calculated_overtime_minutes?: number
+  adjustment?: { note: string } | null
+  justification?: { reason: string; note: string } | null
 }
 export interface ReportMark {
   id: string; person_id: number; date: string; occurred_at: string
-  event_type: 'IN' | 'OUT'; source: string; duplicate: boolean
+  event_type: 'IN' | 'OUT'; source: string; device_name?: string | null; duplicate: boolean; inactive_at_ingest?: boolean
 }
 export interface AttendanceExport {
   from: string; to: string; generated_at: string
+  kind?: 'marks' | 'calculated' | 'timesheet'
+  period_status?: 'DRAFT' | 'REVIEW' | 'APPROVED' | 'CLOSED'
+  population_count?: number
+  population_basis?: 'CURRENT' | 'APPROVED_SNAPSHOT'
+  filters?: { group: string; search: string; include_inactive: boolean }
   holidays: { date: string; name: string }[]
   rows: ReportRow[]; marks: ReportMark[]
 }
@@ -25,6 +34,7 @@ export const REPORT_ISSUES: Record<string, string> = {
   DUPLICATE_MARK: 'Marcación duplicada', REPEATED_IN: 'Ingresos consecutivos',
   MISSING_IN: 'Salida sin ingreso', MISSING_OUT: 'Ingreso sin salida',
   OUT_BEFORE_IN: 'Salida anterior al ingreso', LATE: 'Ingreso tardío',
+  NO_RECORD: 'Sin registro por verificar', INACTIVE_MARK: 'Marcación recibida durante baja',
 }
 export const reportHours = (minutes: number) => minutes / 60
 const dateTime = (value: string | null) => value ? new Date(value).toLocaleString('es-PE', {
@@ -35,7 +45,9 @@ const time = (value: string | null) => value ? dateTime(value).split(', ').at(-1
 const label = (row: ReportRow) => row.status === 'NO_RECORD' ? 'Sin registro · por verificar'
   : row.status === 'UNSCHEDULED' ? 'Sin jornada programada'
     : row.status === 'OPEN' ? 'En curso'
-      : row.status === 'INCOMPLETE' ? 'Marcaciones incompletas' : 'Completa'
+      : row.status === 'INCOMPLETE' ? 'Marcaciones incompletas'
+        : row.status === 'ADJUSTED' ? 'Horas ajustadas'
+          : row.status === 'JUSTIFIED' ? 'Justificada' : 'Marcaciones completas'
 
 export function summaryValues(row: ReportRow): (string | number)[] {
   return [row.company || 'Sin clasificar', row.contract || 'Sin clasificar', row.name,
@@ -43,12 +55,30 @@ export function summaryValues(row: ReportRow): (string | number)[] {
     time(row.first_in), time(row.last_out), reportHours(row.raw_minutes),
     reportHours(row.effective_minutes), reportHours(row.jornal_minutes),
     reportHours(row.overtime_minutes), reportHours(row.special_minutes),
-    label(row), row.issues.map(issue => REPORT_ISSUES[issue] || issue).join(' · ')]
+    label(row), row.issues.map(issue => REPORT_ISSUES[issue] || issue).join(' · '),
+    reportHours(row.calculated_jornal_minutes ?? row.jornal_minutes),
+    reportHours(row.calculated_overtime_minutes ?? row.overtime_minutes),
+    row.adjustment?.note || row.justification?.note || '']
 }
 
 export const SUMMARY_HEADERS = ['Empresa', 'Contrato', 'Personal', 'Código', 'Fecha', 'Grupo', 'Turno',
   'Primer ingreso', 'Última salida', 'Horas brutas', 'Horas calculadas', 'Jornal',
-  'Horas extras', 'Domingo / feriado', 'Estado', 'Por revisar']
+  'Horas extras', 'Domingo / feriado', 'Estado', 'Por revisar',
+  'Jornal calculado', 'Extras calculadas', 'Motivo del ajuste']
+
+function reportMetadata(report: AttendanceExport): (string | number)[][] {
+  return [
+    ['Tipo', report.kind === 'marks' ? 'Marcaciones originales' : report.kind === 'timesheet' ? 'Tareo revisado' : 'Asistencia calculada'],
+    ['Periodo', `${report.from} a ${report.to}`],
+    ['Generado', dateTime(report.generated_at)],
+    ['Grupo', report.filters?.group || 'Todos'],
+    ['Búsqueda', report.filters?.search || 'Ninguna'],
+    ['Inactivos', report.population_basis === 'APPROVED_SNAPSHOT' ? 'Población fijada al aprobar' : report.filters?.include_inactive ? 'Incluidos' : 'Excluidos por defecto'],
+    ['Personas incluidas', report.population_count ?? new Set(report.rows.map(row => row.person_id)).size],
+    ['Población', report.population_basis === 'APPROVED_SNAPSHOT' ? 'Fijada al aprobar' : 'Estado al generar'],
+    ['Estado del periodo', report.period_status || 'Sin aprobación'],
+  ]
+}
 
 function safeCsvCell(value: string | number) {
   let text = String(value)
@@ -59,7 +89,15 @@ function safeCsvCell(value: string | number) {
 }
 
 export function reportCsv(report: AttendanceExport): string {
-  return '\ufeff' + [SUMMARY_HEADERS, ...report.rows.map(summaryValues)]
+  const metadata = reportMetadata(report).map(row => row.map(safeCsvCell).join(';')).join('\r\n') + '\r\n\r\n'
+  if (report.kind === 'marks') {
+    const names = new Map(report.rows.map(row => [row.person_id, row]))
+    return '\ufeff' + metadata + [['Fecha de jornada', 'Personal', 'Código', 'Fecha y hora', 'Sentido', 'Origen', 'Terminal', 'Duplicada', 'Recibida con baja activa'],
+      ...report.marks.map(mark => [mark.date, names.get(mark.person_id)?.name || '', names.get(mark.person_id)?.person_code || '',
+        dateTime(mark.occurred_at), mark.event_type === 'IN' ? 'Ingreso' : 'Salida', mark.source, mark.device_name || '', mark.duplicate ? 'Sí' : 'No', mark.inactive_at_ingest ? 'Sí' : 'No'])]
+      .map(row => row.map(safeCsvCell).join(';')).join('\r\n')
+  }
+  return '\ufeff' + metadata + [SUMMARY_HEADERS, ...report.rows.map(summaryValues)]
     .map(row => row.map(safeCsvCell).join(';')).join('\r\n')
 }
 
@@ -80,8 +118,18 @@ export async function reportXlsx(report: AttendanceExport): Promise<ArrayBuffer>
     sheet.autoFilter = { from: { row: 1, column: 1 }, to: { row: Math.max(1, rows.length + 1), column: headers.length } }
     return sheet
   }
+  addSheet('DATOS', ['Campo', 'Valor'], reportMetadata(report))
+  if (report.kind === 'marks') {
+    const names = new Map(report.rows.map(row => [row.person_id, row]))
+    addSheet('MARCACIONES', ['Fecha de jornada', 'Personal', 'Código', 'Fecha y hora', 'Sentido', 'Origen', 'Terminal', 'Duplicada', 'Recibida con baja activa'], report.marks.map(mark => [
+      mark.date, names.get(mark.person_id)?.name || '', names.get(mark.person_id)?.person_code || '',
+      dateTime(mark.occurred_at), mark.event_type === 'IN' ? 'Ingreso' : 'Salida', mark.source, mark.device_name || '', mark.duplicate ? 'Sí' : 'No', mark.inactive_at_ingest ? 'Sí' : 'No',
+    ]))
+    const bytes = await book.xlsx.writeBuffer()
+    return bytes instanceof ArrayBuffer ? bytes : new Uint8Array(bytes).buffer as ArrayBuffer
+  }
   const summary = addSheet('RESUMEN', SUMMARY_HEADERS, report.rows.map(summaryValues))
-  for (let col = 10; col <= 14; col += 1) summary.getColumn(col).numFmt = '0.00'
+  for (const col of [10, 11, 12, 13, 14, 17, 18]) summary.getColumn(col).numFmt = '0.00'
 
   const days: string[] = []
   for (let date = report.from; date <= report.to;) {
@@ -102,7 +150,7 @@ export async function reportXlsx(report: AttendanceExport): Promise<ArrayBuffer>
     const daily = days.flatMap(day => {
       const row = entries.get(day)
       return row ? [reportHours(row.jornal_minutes), reportHours(row.overtime_minutes),
-        reportHours(row.special_minutes), label(row)] : ['', '', '', 'Sin registro · por verificar']
+        reportHours(row.special_minutes), label(row)] : ['', '', '', 'Sin jornada incluida']
     })
     return [person.name, person.person_code, person.company || 'Sin clasificar',
       person.contract || 'Sin clasificar', ...daily,
@@ -113,10 +161,10 @@ export async function reportXlsx(report: AttendanceExport): Promise<ArrayBuffer>
   addSheet('TAREO GLOBAL', headers, tareoRows)
 
   const marksByPerson = new Map(report.rows.map(row => [row.person_id, row]))
-  addSheet('MARCACIONES', ['Fecha de jornada', 'Personal', 'Código', 'Fecha y hora', 'Sentido', 'Origen', 'Duplicado dentro de 3 min'],
+  addSheet('MARCACIONES', ['Fecha de jornada', 'Personal', 'Código', 'Fecha y hora', 'Sentido', 'Origen', 'Terminal', 'Duplicado dentro de 3 min', 'Recibida con baja activa'],
     report.marks.map(mark => [mark.date, marksByPerson.get(mark.person_id)?.name || '',
       marksByPerson.get(mark.person_id)?.person_code || '', dateTime(mark.occurred_at),
-      mark.event_type === 'IN' ? 'Ingreso' : 'Salida', mark.source, mark.duplicate ? 'Sí · se excluye del cálculo' : 'No']))
+      mark.event_type === 'IN' ? 'Ingreso' : 'Salida', mark.source, mark.device_name || '', mark.duplicate ? 'Sí · se excluye del cálculo' : 'No', mark.inactive_at_ingest ? 'Sí' : 'No']))
   addSheet('ANOMALIAS', ['Fecha', 'Personal', 'Código', 'Turno', 'Estado', 'Revisión', 'Jornal', 'Horas extras'],
     report.rows.filter(row => row.issues.length || row.status === 'NO_RECORD' || row.status === 'INCOMPLETE').map(row => [row.date, row.name, row.person_code,
       SHIFT_NAMES[row.shift] || row.shift, label(row), row.issues.length ? row.issues.map(issue => REPORT_ISSUES[issue] || issue).join(' · ') : label(row),
@@ -124,14 +172,15 @@ export async function reportXlsx(report: AttendanceExport): Promise<ArrayBuffer>
   addSheet('REGLAS', ['Regla', 'Aplicación'], [
     ['Origen', 'Herramienta reportetsm; cálculo de reporte, no modifica marcaciones.'],
     ['Duplicados', 'Mismo sentido dentro de 3 minutos: se conserva en MARCACIONES y se excluye del cálculo.'],
-    ['Tardanza', 'Más de 15 minutos después del inicio del turno.'],
+    ['Tardanza', 'Más de 5 minutos después del inicio del turno.'],
     ['Ingreso para jornal', 'Ingreso temprano no suma; tardanza se ajusta a 0, 30 o 60 minutos del bloque de hora del turno.'],
     ['Jornal', 'Se completa si faltan 10 minutos o menos. De otro modo se redondea hacia abajo a media hora.'],
     ['Horas extras', '1–34 min: 0; 35–50 min: 0,5 h; 51–59 min: 1 h. Tope 6 h por día.'],
     ['Domingo / feriado', 'Horas separadas de jornal y extras. Feriados configurados por el administrador.'],
     ['Sin registro', 'Pendiente de verificar; no equivale a ausencia.'],
     ['Turno nocturno', 'Asignado por empleado y vigencia. La salida de madrugada pertenece al día de inicio.'],
-    ['Horas en curso', 'Solo se suman pares completos ingreso/salida.'],
+    ['Horas en curso', 'El tareo incluye el tramo abierto hasta el momento de consulta y lo señala como provisional.'],
+    ['Tipo', report.kind === 'timesheet' ? `Tareo ${report.period_status || 'sin aprobar'}` : 'Asistencia calculada'],
     ['Empresa y contrato', 'Solo se muestran si fueron configurados para la persona.'],
     ['Generado', dateTime(report.generated_at)],
   ])

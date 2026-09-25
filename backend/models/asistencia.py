@@ -66,6 +66,8 @@ class AttendanceDevice(db.Model):
     last_event_at = db.Column(db.DateTime, nullable=True)
     sync_requested_at = db.Column(db.DateTime, nullable=True)
     sync_completed_at = db.Column(db.DateTime, nullable=True)
+    sync_created_count = db.Column(db.Integer, nullable=True)
+    sync_updated_count = db.Column(db.Integer, nullable=True)
     agent_status = db.Column(db.String(30), nullable=True)
     agent_reported_at = db.Column(db.DateTime, nullable=True)
     created_at = db.Column(db.DateTime, nullable=False, default=utc_now)
@@ -116,6 +118,8 @@ class AttendancePerson(db.Model):
     #: Una persona inactiva conserva su historial y deja de aparecer en el
     #: tablero del día. Sus marcaciones pasadas no se tocan.
     active = db.Column(db.Boolean, nullable=False, default=True)
+    inactive_since = db.Column(db.Date, nullable=True)
+    inactive_reason = db.Column(db.String(500), nullable=True)
     created_at = db.Column(db.DateTime, nullable=False, default=utc_now)
     updated_at = db.Column(
         db.DateTime, nullable=False, default=utc_now, onupdate=utc_now
@@ -123,6 +127,19 @@ class AttendancePerson(db.Model):
 
     events = db.relationship('AttendanceEvent', back_populates='person')
     shift_assignments = db.relationship('AttendanceShiftAssignment', back_populates='person', order_by='AttendanceShiftAssignment.starts_on')
+
+
+class AttendancePersonStatusChange(db.Model):
+    """Manual status decisions, retained when the person is reactivated."""
+
+    __tablename__ = 'attendance_person_status_changes'
+    id = db.Column(db.Integer, primary_key=True)
+    person_id = db.Column(db.Integer, db.ForeignKey('attendance_people.id', ondelete='RESTRICT'), nullable=False)
+    active = db.Column(db.Boolean, nullable=False)
+    effective_on = db.Column(db.Date, nullable=False)
+    reason = db.Column(db.String(500), nullable=False, default='')
+    changed_by = db.Column(db.Integer, db.ForeignKey('usuarios.id', ondelete='SET NULL'), nullable=True)
+    created_at = db.Column(db.DateTime, nullable=False, default=utc_now)
 
 
 #: Horario que rige a quien no tiene uno asignado para esa fecha. Planta cubre
@@ -210,6 +227,18 @@ class AttendanceScheduleDay(db.Model):
     jornal_minutes = db.Column(db.Integer, nullable=False)
 
     schedule = db.relationship('AttendanceSchedule', back_populates='days')
+
+
+class AttendanceScheduleVersion(db.Model):
+    """The rule that applied from a plant date onward."""
+
+    __tablename__ = 'attendance_schedule_versions'
+    __table_args__ = (db.UniqueConstraint('schedule_id', 'effective_on', name='uq_attendance_schedule_version_day'),)
+    id = db.Column(db.Integer, primary_key=True)
+    schedule_id = db.Column(db.Integer, db.ForeignKey('attendance_schedules.id', ondelete='CASCADE'), nullable=False)
+    effective_on = db.Column(db.Date, nullable=False)
+    payload_json = db.Column(db.Text, nullable=False)
+    created_at = db.Column(db.DateTime, nullable=False, default=utc_now)
 
 
 class AttendanceShiftAssignment(db.Model):
@@ -355,6 +384,56 @@ class AttendanceTimesheetAdjustment(db.Model):
     author = db.relationship('Usuario', foreign_keys=[updated_by])
 
 
+class AttendanceTimesheetAdjustmentChange(db.Model):
+    """Immutable history of manual tareo values and resets."""
+
+    __tablename__ = 'attendance_timesheet_adjustment_changes'
+    id = db.Column(db.Integer, primary_key=True)
+    person_id = db.Column(db.Integer, db.ForeignKey('attendance_people.id', ondelete='RESTRICT'), nullable=False)
+    day = db.Column(db.Date, nullable=False)
+    jornal_minutes = db.Column(db.Integer, nullable=True)
+    overtime_minutes = db.Column(db.Integer, nullable=True)
+    note = db.Column(db.String(500), nullable=False, default='')
+    action = db.Column(db.String(10), nullable=False)
+    changed_by = db.Column(db.Integer, db.ForeignKey('usuarios.id', ondelete='SET NULL'), nullable=True)
+    created_at = db.Column(db.DateTime, nullable=False, default=utc_now)
+    author = db.relationship('Usuario', foreign_keys=[changed_by])
+
+
+class AttendanceTimesheetPeriod(db.Model):
+    """Review state and immutable approved snapshot for an exact period/group."""
+
+    __tablename__ = 'attendance_timesheet_periods'
+    __table_args__ = (
+        db.UniqueConstraint('starts_on', 'ends_on', 'attendance_group', name='uq_attendance_timesheet_period'),
+    )
+    id = db.Column(db.Integer, primary_key=True)
+    starts_on = db.Column(db.Date, nullable=False)
+    ends_on = db.Column(db.Date, nullable=False)
+    attendance_group = db.Column(db.String(20), nullable=False, default='')
+    status = db.Column(db.String(12), nullable=False, default='DRAFT')
+    snapshot_json = db.Column(db.Text, nullable=True)
+    report_snapshot_json = db.Column(db.Text, nullable=True)
+    updated_by = db.Column(db.Integer, db.ForeignKey('usuarios.id', ondelete='SET NULL'), nullable=True)
+    updated_at = db.Column(db.DateTime, nullable=False, default=utc_now, onupdate=utc_now)
+
+
+class AttendanceIssueResolution(db.Model):
+    """Human review of a specific detected attendance anomaly."""
+
+    __tablename__ = 'attendance_issue_resolutions'
+    __table_args__ = (db.UniqueConstraint('person_id', 'day', 'issue', name='uq_attendance_issue_resolution'),)
+    id = db.Column(db.Integer, primary_key=True)
+    person_id = db.Column(db.Integer, db.ForeignKey('attendance_people.id', ondelete='RESTRICT'), nullable=False)
+    day = db.Column(db.Date, nullable=False)
+    issue = db.Column(db.String(30), nullable=False)
+    status = db.Column(db.String(12), nullable=False, default='PENDING')
+    note = db.Column(db.String(500), nullable=False, default='')
+    updated_by = db.Column(db.Integer, db.ForeignKey('usuarios.id', ondelete='SET NULL'), nullable=True)
+    updated_at = db.Column(db.DateTime, nullable=False, default=utc_now, onupdate=utc_now)
+    reviewer = db.relationship('Usuario', foreign_keys=[updated_by])
+
+
 class AttendanceReportHoliday(db.Model):
     """Día marcado expresamente como feriado en reportes de asistencia."""
 
@@ -410,6 +489,9 @@ class AttendanceEvent(db.Model):
     #: alternancia. Nulo en las marcaciones anteriores a esta columna: esas se
     #: dedujeron por día de calendario y se vuelven a leer por jornada.
     direction_inferred = db.Column(db.Boolean, nullable=True)
+    #: Se recibió mientras RR. HH. mantenía a la persona inactiva. No cambia
+    #: al reactivarla: la alerta forma parte de la evidencia del evento.
+    inactive_at_ingest = db.Column(db.Boolean, nullable=False, default=False)
 
     person = db.relationship('AttendancePerson', back_populates='events')
     device = db.relationship('AttendanceDevice', back_populates='events')

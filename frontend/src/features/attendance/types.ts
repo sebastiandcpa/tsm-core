@@ -42,6 +42,7 @@ export interface AttendancePerson {
   active: boolean
   /** Sólo en el tablero del día. */
   schedule?: DaySchedule
+  calculated?: { rawMinutes: number; jornalMinutes: number; overtimeMinutes: number; specialMinutes: number; lateMinutes: number }
 }
 
 export interface AttendanceDevice {

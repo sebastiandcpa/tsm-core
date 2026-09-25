@@ -1,14 +1,19 @@
 """Lectura por jornadas, sin modificar marcaciones ni declarar ausencias."""
 from datetime import date, timedelta, timezone
 from collections import defaultdict
+from sqlalchemy.orm import selectinload
 
-from models.asistencia import ATTENDANCE_GROUPS, AttendancePerson, utc_now
+from models.asistencia import (
+    ATTENDANCE_GROUPS, AttendanceDevice, AttendancePerson, AttendancePersonStatusChange, AttendanceReportHoliday, AttendanceIssueResolution,
+    AttendanceTimesheetAdjustment, utc_now,
+)
+from services.attendance_legacy_report import report_day
 from services.attendance_schedules import (
     ScheduleBook, attribute_marks, day_window, events_window, is_current,
     BUILTIN_DEFAULTS, REPEAT_WINDOW, scope_for_group,
 )
 from services.attendance_service import (
-    AttendanceError, events_between, justifications_between,
+    AttendanceError, active_on, events_between, justifications_between,
 )
 from utils.plant_time import plant_day
 
@@ -129,6 +134,21 @@ def history_report(args, now=None):
     if group and group not in ATTENDANCE_GROUPS:
         raise AttendanceError('GROUP_INVALID', 'El grupo no es válido.')
     query = AttendancePerson.query
+    if args.get('person_id') is not None:
+        try:
+            query = query.filter(AttendancePerson.id == int(args['person_id']))
+        except (TypeError, ValueError):
+            raise AttendanceError('PERSON_INVALID', 'La persona no es válida.', 422) from None
+    # La bandeja incluye sólo las marcaciones hechas durante una baja manual;
+    # no vuelve a mostrar el resto de jornadas de personas inactivas.
+    if args.get('include_inactive') != 'true' and args.get('incidents') != 'true':
+        query = query.filter(AttendancePerson.active.is_(True))
+    payroll_type = args.get('payroll_type', '')
+    if payroll_type in ('PLANILLA', 'RHP'):
+        query = query.filter(AttendancePerson.payroll_type == payroll_type)
+    company = str(args.get('company', '')).strip()
+    if company:
+        query = query.filter(AttendancePerson.report_company == company)
     if group:
         query = query.filter_by(attendance_group=group)
     people = query.order_by(AttendancePerson.name, AttendancePerson.id).all()
@@ -136,6 +156,12 @@ def history_report(args, now=None):
     if search:
         people = [p for p in people if search in f'{p.name} {p.document} {p.hikvision_person_id}'.casefold()]
     ids = [p.id for p in people]
+    status_changes = defaultdict(list)
+    if ids:
+        for change in AttendancePersonStatusChange.query.filter(
+            AttendancePersonStatusChange.person_id.in_(ids),
+        ).all():
+            status_changes[change.person_id].append(change)
     book = ScheduleBook(ids, start - timedelta(days=2), end + timedelta(days=1))
     lower, upper = events_window(start, end)
     by_person = defaultdict(list)
@@ -146,19 +172,95 @@ def history_report(args, now=None):
         for mark in attribute_marks(person, by_person[person.id], book):
             grouped[(person.id, mark.workday)].append(mark)
     justified = justifications_between(start, end, ids)
+    holidays = {item.day for item in AttendanceReportHoliday.query.filter(
+        AttendanceReportHoliday.day >= start, AttendanceReportHoliday.day <= end,
+    ).all()}
+    adjustments = {
+        (item.person_id, item.day): item
+        for item in AttendanceTimesheetAdjustment.query.filter(
+            AttendanceTimesheetAdjustment.person_id.in_(ids),
+            AttendanceTimesheetAdjustment.day >= start,
+            AttendanceTimesheetAdjustment.day <= end,
+        ).all()
+    } if ids else {}
+    resolutions = {
+        (item.person_id, item.day, item.issue): item
+        for item in AttendanceIssueResolution.query.options(selectinload(AttendanceIssueResolution.reviewer)).filter(
+            AttendanceIssueResolution.person_id.in_(ids),
+            AttendanceIssueResolution.day >= start,
+            AttendanceIssueResolution.day <= end,
+        ).all()
+    } if ids else {}
+    device_names = {device.id: device.name for device in AttendanceDevice.query.all()}
     rows = []
     day = end
     while day >= start:
         for person in people:
             events = grouped[(person.id, day)]
             excuse = justified.get((person.id, day))
+            active_day = active_on(person, day, status_changes[person.id])
+            inactive_alert = any(bool(mark.event.inactive_at_ingest) for mark in events)
+            if not person.active and args.get('include_inactive') != 'true' and not inactive_alert:
+                continue
             # Imported historical marks remain visible. Do not invent missing days
             # before registration or for inactive staff.
             if not events and excuse is None and (
-                not person.active or day < plant_day(person.created_at)
+                not active_day or day < plant_day(person.created_at)
             ):
                 continue
-            row = summarize(person, day, events, now, excuse, book.window(person, day))
+            row = report_day(person, day, events, book.window(person, day), day in holidays, now, count_open=True)
+            row['mark_status'] = row['status']
+            for mark in row['marks']:
+                mark['device_name'] = device_names.get(mark.get('device_id'))
+            row['schedule'] = row['shift']
+            row['expected_minutes'] = row['goal_minutes'] if row['scheduled'] else 0
+            if row['status'] == 'NO_RECORD':
+                row['issues'].append('NO_RECORD')
+            if inactive_alert and 'INACTIVE_MARK' not in row['issues']:
+                row['issues'].append('INACTIVE_MARK')
+            row['raw_issues'] = list(row['issues'])
+            row['incident_resolutions'] = {issue: {
+                'status': resolutions[(person.id, day, issue)].status,
+                'note': resolutions[(person.id, day, issue)].note,
+                'reviewed_by': resolutions[(person.id, day, issue)].reviewer.nombre if resolutions[(person.id, day, issue)].reviewer else None,
+                'updated_at': iso(resolutions[(person.id, day, issue)].updated_at),
+            } for issue in row['raw_issues'] if (person.id, day, issue) in resolutions}
+            row['issues'] = [issue for issue in row['issues'] if
+                             not (person.id, day, issue) in resolutions or
+                             resolutions[(person.id, day, issue)].status not in ('RESOLVED', 'DISMISSED')]
+            row['justification'] = None
+            row['manual_hours'] = False
+            if excuse is not None:
+                row['justification'] = {
+                    'reason': excuse.reason, 'note': excuse.note or '',
+                    'jornal_minutes': excuse.jornal_minutes,
+                    'overtime_minutes': excuse.overtime_minutes,
+                }
+                row['status'] = 'JUSTIFIED'
+                # Una justificación explica la jornada, pero no autoriza la
+                # marcación recibida durante una baja manual.
+                row['issues'] = [issue for issue in row['issues'] if issue == 'INACTIVE_MARK']
+                if excuse.jornal_minutes or excuse.overtime_minutes:
+                    row['manual_hours'] = True
+                    row['jornal_minutes'] += excuse.jornal_minutes
+                    row['overtime_minutes'] += excuse.overtime_minutes
+            adjustment = adjustments.get((person.id, day))
+            row['approved_jornal_minutes'] = adjustment.jornal_minutes if adjustment else row['jornal_minutes']
+            row['approved_overtime_minutes'] = adjustment.overtime_minutes if adjustment else row['overtime_minutes']
+            row['adjustment'] = {
+                'note': adjustment.note, 'updated_at': iso(adjustment.updated_at),
+            } if adjustment else None
+            row['active'] = bool(person.active)
+            if not row['scheduled']:
+                row['compliance'] = 'NOT_SCHEDULED'
+            elif row['status'] in ('NO_RECORD', 'OPEN', 'INCOMPLETE'):
+                row['compliance'] = 'PENDING'
+            elif row['jornal_minutes'] < row['expected_minutes']:
+                row['compliance'] = 'BELOW_EXPECTED'
+            elif row['late_minutes']:
+                row['compliance'] = 'LATE'
+            else:
+                row['compliance'] = 'MET'
             if args.get('incidents') == 'true' and not row['issues']:
                 continue
             if args.get('status') and row['status'] != args['status']:
@@ -176,13 +278,34 @@ def history_report(args, now=None):
             issues[issue] += 1
         bucket = daily.setdefault(row['date'], {'date': row['date'], 'total': 0, 'complete': 0,
                                                 'incomplete': 0, 'no_record': 0, 'open': 0,
-                                                'unscheduled': 0, 'justified': 0})
+                                                'unscheduled': 0, 'justified': 0,
+                                                'with_marks': 0, 'to_review': 0})
         bucket['total'] += 1
+        bucket['with_marks'] += int(row['event_count'] > 0)
+        bucket['to_review'] += int(bool(row['issues']))
         bucket[{'COMPLETE': 'complete', 'INCOMPLETE': 'incomplete',
                 'NO_RECORD': 'no_record', 'OPEN': 'open',
                 'UNSCHEDULED': 'unscheduled', 'JUSTIFIED': 'justified'}[row['status']]] += 1
+    by_person_summary = {}
+    for row in rows:
+        item = by_person_summary.setdefault(row['person_id'], {
+            'person_id': row['person_id'], 'name': row['name'], 'group': row['group'],
+            'days': 0, 'expected_minutes': 0, 'calculated_jornal_minutes': 0,
+            'approved_jornal_minutes': 0, 'approved_overtime_minutes': 0,
+            'to_review': 0,
+        })
+        item['days'] += 1
+        item['expected_minutes'] += row['expected_minutes']
+        item['calculated_jornal_minutes'] += row['jornal_minutes']
+        item['approved_jornal_minutes'] += row['approved_jornal_minutes']
+        item['approved_overtime_minutes'] += row['approved_overtime_minutes']
+        item['to_review'] += int(bool(row['issues']))
     return {'rows': rows[(page - 1) * size:page * size], 'total': len(rows),
             'page': page, 'page_size': size, 'from': start.isoformat(), 'to': end.isoformat(),
             'server_time': iso(now), 'summary': {'statuses': dict(statuses), 'issues': dict(issues),
-                                                'people': len({row['person_id'] for row in rows})},
-            'daily': [daily[key] for key in sorted(daily)]}
+                                                'people': len({row['person_id'] for row in rows}),
+                                                'expected_minutes': sum(row['expected_minutes'] for row in rows),
+                                                'calculated_minutes': sum(row['jornal_minutes'] for row in rows),
+                                                'timesheet_minutes': sum(row['approved_jornal_minutes'] for row in rows)},
+            'daily': [daily[key] for key in sorted(daily)],
+            'people_summary': sorted(by_person_summary.values(), key=lambda item: item['name'].casefold())}

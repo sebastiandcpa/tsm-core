@@ -102,7 +102,7 @@ def test_planilla_comes_first_and_each_block_is_alphabetical(client, app, termin
     with app.app_context():
         sheet = build_timesheet({'from': MONDAY.isoformat(), 'to': MONDAY.isoformat(), 'group': 'PRODUCTION'}, NOW)
     assert [row['name'] for row in sheet['people']] == [
-        'Lamper Torres, Jose Ali', 'Valderrama Alva, Sergio', 'Barzola Camarena, Jesus', 'Cabrera Carlos, David',
+        'Lamper Torres, Jose Ali', 'Valderrama Alva, Sergio', 'Cabrera Carlos, David', 'Barzola Camarena, Jesus',
     ]
     assert sheet['people'][0]['payroll_type'] == 'PLANILLA'
 
@@ -123,12 +123,15 @@ def test_rrhh_sets_the_hours_of_a_day_without_touching_the_marks(client, app, rr
     cell = sheet['people'][0]['days'][MONDAY.isoformat()]
     assert (cell['state'], cell['jornal_minutes'], cell['overtime_minutes']) == ('ADJUSTED', 480, 60)
     assert cell['adjustment']['note'] == 'Salió 17:00 según supervisor'
-    assert sheet['people'][0]['review'] == 0
+    assert cell['adjustment_history'][0]['action'] == 'SAVE'
+    assert cell['adjustment_history'][0]['changed_by'] == 'Recursos Humanos'
+    assert sheet['people'][0]['review'] == 1  # ajustar horas no resuelve la marcación faltante
     assert rrhh.put(url, json={'jornal_minutes': 900, 'overtime_minutes': 600}).status_code == 422
     assert rrhh.delete(url).status_code == 200
     with app.app_context():
         sheet = build_timesheet({'from': MONDAY.isoformat(), 'to': MONDAY.isoformat()}, NOW)
     assert sheet['people'][0]['days'][MONDAY.isoformat()]['state'] == 'REVIEW'
+    assert [entry['action'] for entry in sheet['people'][0]['days'][MONDAY.isoformat()]['adjustment_history']] == ['SAVE', 'RESET']
 
 
 def test_only_who_justifies_can_adjust_hours(attendance_admin, terminal):

@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { deleteJson, patchJson, putJson } from '../../shared/api/client'
+import { deleteJson, patchJson, postJson, putJson } from '../../shared/api/client'
 import { useCan } from '../../shared/session'
 import { ApiErrorNotice, EmptyState, SkeletonTable } from '../../shared/ui/PageState'
 import { Icon } from '../../shared/ui/Icon'
@@ -8,13 +8,14 @@ import { JustifyForm } from './components/JustifyForm'
 import { initialsOf } from '../../shared/ui/identity'
 import { InsightStrip } from './AttendanceVisuals'
 import { useResource } from './AttendanceViews'
+import { useAttendancePreference } from './useAttendancePreference'
 import {
   ATTENDANCE_JUSTIFY_PERMISSION, GROUP_LABELS, GROUP_ORDER, JUSTIFICATION_LABELS,
   type AttendanceGroup, type AttendanceJustification, type JustificationReason,
 } from './types'
 
 /** Estado de una celda, como lo resuelve `services/attendance_timesheet.py`. */
-type CellState = 'OK' | 'LATE' | 'OPEN' | 'OFF' | 'REVIEW' | 'NO_RECORD' | 'JUSTIFIED' | 'ADJUSTED'
+type CellState = 'OK' | 'LATE' | 'OPEN' | 'OFF' | 'REVIEW' | 'NO_RECORD' | 'JUSTIFIED' | 'ADJUSTED' | 'RESOLVED'
 
 /** Horas que RR. HH. fijó a mano para ese día, con lo que decía el cálculo. */
 interface TimesheetAdjustment {
@@ -47,6 +48,7 @@ interface TimesheetCell {
     registered_by: string | null
   } | null
   adjustment: TimesheetAdjustment | null
+  adjustment_history?: { action: 'SAVE' | 'RESET'; jornal_minutes: number | null; overtime_minutes: number | null; note: string; changed_by: string | null; created_at: string }[]
 }
 
 interface TimesheetPerson {
@@ -67,6 +69,7 @@ interface Timesheet {
   days: { date: string; weekday: number; sunday: boolean; holiday: boolean }[]
   people: TimesheetPerson[]
   summary: { people: number; to_review: number; cells_to_review: number; jornal_minutes: number; overtime_minutes: number; special_minutes: number }
+  period: { status: 'DRAFT' | 'REVIEW' | 'APPROVED' | 'CLOSED'; updated_at: string | null; snapshot_available: boolean }
 }
 
 type Period = 'week' | 'fortnight' | 'custom'
@@ -75,6 +78,7 @@ const WEEKDAYS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
 const ISSUES: Record<string, string> = {
   MISSING_IN: 'Falta ingreso', MISSING_OUT: 'Falta salida', REPEATED_IN: 'Ingresos consecutivos',
   OUT_BEFORE_IN: 'Salida antes del ingreso', LATE: 'Ingreso tardío',
+  DUPLICATE_MARK: 'Marcación duplicada', INACTIVE_MARK: 'Marcación recibida durante baja', NO_RECORD: 'Sin registro por verificar',
 }
 /** Lo que se escribe en la celda de una jornada justificada, como en la hoja. */
 const REASON_CODES: Record<JustificationReason, string> = {
@@ -124,6 +128,7 @@ function describe(person: TimesheetPerson, date: string, cell: TimesheetCell | u
   if (cell.justification) parts.push(`${JUSTIFICATION_LABELS[cell.justification.reason]}${cell.justification.note ? `: ${cell.justification.note}` : ''}`)
   if (cell.first_in || cell.last_out) parts.push(`Ingreso ${clock(cell.first_in)} · Salida ${clock(cell.last_out)}`)
   if (cell.state === 'NO_RECORD') parts.push('Sin marcaciones en un día programado')
+  if (cell.state === 'RESOLVED') parts.push('Incidencia resuelta o descartada')
   for (const issue of cell.issues) parts.push(issue === 'LATE' ? `Ingreso tardío · ${cell.late_minutes} min` : ISSUES[issue] || issue)
   if (cell.adjustment) {
     parts.push(`Ajustado a mano${cell.adjustment.updated_by ? ` por ${cell.adjustment.updated_by}` : ''}${cell.adjustment.note ? `: ${cell.adjustment.note}` : ''}`)
@@ -143,6 +148,7 @@ function jornalText(cell: TimesheetCell | undefined, special: boolean): string {
   if (cell.adjustment) return special ? '' : hoursOf(cell.jornal_minutes) || '0'
   if (cell.justification && !cell.jornal_minutes) return REASON_CODES[cell.justification.reason]
   if (cell.state === 'NO_RECORD') return 's/m'
+  if (cell.state === 'RESOLVED' && !cell.first_in && !cell.last_out) return 'rev.'
   return special ? '' : hoursOf(cell.jornal_minutes)
 }
 
@@ -158,6 +164,7 @@ const FOCUSABLE: { state: CellState; label: string }[] = [
   { state: 'OPEN', label: 'En curso' },
   { state: 'JUSTIFIED', label: 'Justificada' },
   { state: 'ADJUSTED', label: 'Ajustada a mano' },
+  { state: 'RESOLVED', label: 'Revisada' },
 ]
 
 const minutesFromHours = (value: string) => Math.round(Math.max(0, Number(value.replace(',', '.')) || 0) * 60)
@@ -239,12 +246,13 @@ function DayHoursEditor({ person, date, cell, special, onDone }: {
         {!special && <button type="button" className="button button--secondary" onClick={() => { setJornal(hoursOf(goal)); setExtra('0') }}>Jornal completo ({hoursOf(goal)} h)</button>}
         <button type="button" className="button button--secondary" onClick={() => { setJornal('0'); setExtra('0') }}>Sin horas</button>
       </div>
-      <label className="attendance-day-hours__note">Nota<textarea maxLength={500} rows={2} value={note} placeholder="Por qué se ajusta. Lo lee quien revise el tareo." onChange={event => setNote(event.target.value)} /></label>
+      <label className="attendance-day-hours__note">Nota<textarea required maxLength={500} rows={2} value={note} placeholder="Por qué se ajusta. Lo lee quien revise el tareo." onChange={event => setNote(event.target.value)} /></label>
       {current && <p className="attendance-register__note">Ajustado{current.updated_by ? ` por ${current.updated_by}` : ''}{current.updated_at ? ` el ${new Date(current.updated_at).toLocaleString('es-PE', { timeZone: 'America/Lima', dateStyle: 'short', timeStyle: 'short' })}` : ''}. Las marcaciones del terminal no cambian.</p>}
+      {!!cell?.adjustment_history?.length && <details><summary>Historial de cambios de horas ({cell.adjustment_history.length})</summary><ol>{cell.adjustment_history.map((change, index) => <li key={`${change.created_at}-${index}`}>{change.action === 'RESET' ? 'Se retiró el ajuste' : `Jornal ${hoursOf(change.jornal_minutes || 0) || '0'} h · Extras ${hoursOf(change.overtime_minutes || 0) || '0'} h`} · {change.note} · {change.changed_by || 'Usuario no disponible'} · {new Date(change.created_at).toLocaleString('es-PE', { timeZone: 'America/Lima' })}</li>)}</ol></details>}
     </section>
     {error && <ApiErrorNotice error={error} />}
     <div className="attendance-register__pagination">
-      <button className="button button--primary" disabled={busy}>{busy ? 'Guardando…' : 'Guardar horas'}</button>
+      <button className="button button--primary" disabled={busy || !note.trim()}>{busy ? 'Guardando…' : 'Guardar horas'}</button>
       {current && <button type="button" className="button button--secondary" disabled={busy} onClick={() => void reset()}>Volver a lo calculado</button>}
       <button type="button" className="button button--secondary" disabled={busy} onClick={onDone}>Cancelar</button>
     </div>
@@ -253,16 +261,19 @@ function DayHoursEditor({ person, date, cell, special, onDone }: {
 
 /**
  * Dar de baja o volver a activar desde el tareo. La baja no borra nada: saca a
- * la persona del tablero y de los días que no trabajó; si vuelve a marcar en
- * el terminal, se reactiva sola.
+ * la persona del tablero y conserva las marcaciones. Una nueva marcación no
+ * anula la baja manual.
  */
 function PersonStatus({ person, onDone }: { person: TimesheetPerson; onDone: () => void }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<Error | null>(null)
+  const [reason, setReason] = useState('')
+  const [effectiveOn, setEffectiveOn] = useState(today)
   async function toggle() {
+    if (!reason.trim()) return
     setBusy(true); setError(null)
     try {
-      await patchJson(`/api/v1/attendance/people/${person.person_id}`, { active: !person.active })
+      await patchJson(`/api/v1/attendance/people/${person.person_id}`, { active: !person.active, status_reason: reason.trim(), effective_on: effectiveOn })
       onDone()
     } catch (reason) { setError(reason as Error) } finally { setBusy(false) }
   }
@@ -282,16 +293,18 @@ function PersonStatus({ person, onDone }: { person: TimesheetPerson; onDone: () 
       {person.active ? <>
         <li>Deja de aparecer en <strong>Hoy</strong> y en los días del tareo en que no marque.</li>
         <li>Su historial y las horas ya trabajadas <strong>se conservan</strong>.</li>
-        <li>Si vuelve a marcar en el terminal, <strong>se reactiva sola</strong>.</li>
+        <li>Una marcación nueva se conserva para revisión, sin reactivarla.</li>
       </> : <>
         <li>No aparece en <strong>Hoy</strong> ni en los días en que no marcó.</li>
-        <li>Se reactiva sola cuando marca en el terminal, o puedes reactivarla ahora.</li>
+        <li>Su historial se conserva y sólo se reactiva manualmente.</li>
       </>}
     </ul>
+    <label>Vigente desde<input type="date" max={today()} value={effectiveOn} onChange={event => setEffectiveOn(event.target.value)} /></label>
+    <label>Motivo<textarea required maxLength={500} value={reason} onChange={event => setReason(event.target.value)} /></label>
     {error && <ApiErrorNotice error={error} />}
     <div className="attendance-person-status__actions">
       <button type="button" className="button button--secondary" disabled={busy} onClick={onDone}>Cancelar</button>
-      <button type="button" className={`button ${person.active ? 'button--danger' : 'button--primary'}`} disabled={busy} onClick={() => void toggle()}>{busy ? 'Guardando…' : person.active ? 'Desactivar persona' : 'Reactivar persona'}</button>
+      <button type="button" className={`button ${person.active ? 'button--danger' : 'button--primary'}`} disabled={busy || !reason.trim()} onClick={() => void toggle()}>{busy ? 'Guardando…' : person.active ? 'Desactivar persona' : 'Reactivar persona'}</button>
     </div>
   </div>
 }
@@ -307,10 +320,18 @@ export function AttendanceTimesheet() {
   const canJustify = useCan(ATTENDANCE_JUSTIFY_PERMISSION)
   const canManage = useCan('attendance.manage')
   const [managing, setManaging] = useState<TimesheetPerson | null>(null)
-  const [group, setGroup] = useState<string>('PRODUCTION')
+  const [group, setGroup] = useAttendancePreference('timesheet.group', 'PRODUCTION')
   // Por defecto, la semana en curso; el rango se puede cambiar a mano.
-  const [period, setPeriod] = useState<Period>('week')
-  const [range, setRange] = useState<[string, string]>(() => weekRange(today()))
+  const [period, setPeriod] = useAttendancePreference<Period>('timesheet.period', 'week')
+  const [range, setRange] = useAttendancePreference<[string, string]>('timesheet.range', () => weekRange(today()))
+  useEffect(() => {
+    const linkedDay = new URLSearchParams(window.location.search).get('attendance_day')
+    if (linkedDay && /^\d{4}-\d{2}-\d{2}$/.test(linkedDay)) {
+      setPeriod('custom'); setRange([linkedDay, linkedDay])
+      const url = new URL(window.location.href); url.searchParams.delete('attendance_day')
+      window.history.replaceState(window.history.state, '', url)
+    }
+  }, [])
   const choosePeriod = (next: Period) => {
     setPeriod(next)
     if (next === 'week') setRange(weekRange(today()))
@@ -323,16 +344,19 @@ export function AttendanceTimesheet() {
   const pending = draft[0] !== range[0] || draft[1] !== range[1]
   const draftValid = !!draft[0] && !!draft[1] && draft[0] <= draft[1] && draft[1] <= today()
   const applyDates = () => { if (draftValid) { setPeriod('custom'); setRange(draft) } }
-  const [search, setSearch] = useState('')
-  const [onlyReview, setOnlyReview] = useState(false)
+  const [search, setSearch] = useAttendancePreference('timesheet.search', '')
+  const [onlyReview, setOnlyReview] = useAttendancePreference('timesheet.onlyReview', false)
+  const [includeInactive, setIncludeInactive] = useAttendancePreference('timesheet.inactive', false)
   const [focus, setFocus] = useState<CellState[]>([])
   const toggleFocus = (state: CellState) =>
     setFocus(current => current.includes(state) ? current.filter(item => item !== state) : [...current, state])
   const [editing, setEditing] = useState<{ person: TimesheetPerson; date: string; cell: TimesheetCell | undefined; special: boolean } | null>(null)
+  const [periodBusy, setPeriodBusy] = useState(false)
+  const [periodError, setPeriodError] = useState<Error | null>(null)
   const trigger = useRef<HTMLElement | null>(null)
 
   const [from, to] = range
-  const params = new URLSearchParams({ from, to, group })
+  const params = new URLSearchParams({ from, to, group, include_inactive: String(includeInactive) })
   const { data, loading, error, refresh } = useResource<Timesheet>(`/api/v1/attendance/timesheet?${params}`)
 
   const query = search.trim().toLocaleLowerCase()
@@ -347,10 +371,31 @@ export function AttendanceTimesheet() {
   }, [data])
 
   const summary = data?.summary
-  const editable = (cell: TimesheetCell | undefined) => canJustify && !!cell && cell.state !== 'OFF'
+  const periodStatus = data?.period?.status || 'DRAFT'
+  const nextAction = periodStatus === 'DRAFT' ? 'REVIEW' : periodStatus === 'REVIEW' ? 'APPROVE' : periodStatus === 'APPROVED' ? 'CLOSE' : null
+  const periodLabels = { DRAFT: 'Borrador', REVIEW: 'En revisión', APPROVED: 'Aprobado', CLOSED: 'Cerrado' }
+  async function advancePeriod() {
+    if (!nextAction) return
+    setPeriodBusy(true); setPeriodError(null)
+    try {
+      await postJson('/api/v1/attendance/timesheet/period', { from, to, group, action: nextAction })
+      refresh()
+    } catch (reason) { setPeriodError(reason as Error) } finally { setPeriodBusy(false) }
+  }
+  const visibleTotals = useMemo(() => people.reduce((total, person) => ({
+    people: total.people + 1,
+    toReview: total.toReview + Number(person.review > 0),
+    cellsToReview: total.cellsToReview + person.review,
+    jornal: total.jornal + person.totals.jornal_minutes,
+    overtime: total.overtime + person.totals.overtime_minutes,
+    special: total.special + person.totals.special_minutes,
+  }), { people: 0, toReview: 0, cellsToReview: 0, jornal: 0, overtime: 0, special: 0 }), [people])
+  const editable = (cell: TimesheetCell | undefined) => canJustify && periodStatus !== 'APPROVED' && periodStatus !== 'CLOSED' && !!cell && cell.state !== 'OFF'
 
   return <section className="workspace-panel attendance-register" aria-label="Tareo">
     <h2 className="sr-only">Tareo</h2>
+    {data && <div className="attendance-register__intro"><p className="attendance-register__note">Periodo: <strong>{periodLabels[periodStatus]}</strong>{data.period?.updated_at ? ` · Actualizado ${new Date(data.period.updated_at).toLocaleString('es-PE', { timeZone: 'America/Lima' })}` : ''}. La aprobación conserva una versión de las horas revisadas.</p>{canJustify && nextAction && <button type="button" className="button button--secondary" disabled={periodBusy || (nextAction === 'APPROVE' && !!summary?.to_review)} onClick={() => void advancePeriod()}>{periodBusy ? 'Guardando…' : nextAction === 'REVIEW' ? 'Enviar a revisión' : nextAction === 'APPROVE' ? 'Aprobar tareo' : 'Cerrar periodo'}</button>}</div>}
+    {periodError && <ApiErrorNotice error={periodError} />}
     <div className="attendance-register__filters attendance-register__filters--bar">
       <label>Grupo<select value={group} onChange={event => setGroup(event.target.value)}>
         {GROUP_ORDER.map(item => <option key={item} value={item}>{GROUP_LABELS[item]}</option>)}
@@ -366,16 +411,17 @@ export function AttendanceTimesheet() {
       <button type="button" className="button button--primary attendance-timesheet__apply" disabled={!pending || !draftValid} onClick={applyDates}>Aplicar</button>
       <label>Buscar personal<input type="search" value={search} placeholder="Nombre o código" onChange={event => setSearch(event.target.value)} /></label>
       <label className="attendance-timesheet__toggle"><input type="checkbox" checked={onlyReview} onChange={event => setOnlyReview(event.target.checked)} />Mostrar solo incidencias</label>
+      <label className="attendance-timesheet__toggle"><input type="checkbox" checked={includeInactive} onChange={event => setIncludeInactive(event.target.checked)} />Incluir inactivos</label>
       <button className="button button--secondary attendance-register__refresh" onClick={refresh} disabled={loading}><Icon name="refresh" size={15} />Actualizar</button>
     </div>
     {error && <ApiErrorNotice error={error} retry={refresh} />}
     {loading && <SkeletonTable rows={8} />}
-    {!loading && summary && <InsightStrip label="Resumen del tareo" items={[
-      { label: 'Personas', value: summary.people, hint: `${shortDate(from)} al ${shortDate(to)}` },
-      { label: 'Por revisar', value: summary.to_review, hint: `${summary.cells_to_review} días`, tone: summary.to_review ? 'amber' : undefined },
-      { label: 'Horas normales', value: hoursOf(summary.jornal_minutes) || '0' },
-      { label: 'Horas extras', value: hoursOf(summary.overtime_minutes) || '0', tone: 'blue' },
-      { label: 'Dominical', value: hoursOf(summary.special_minutes) || '0' },
+    {!loading && summary && <InsightStrip label="Resumen de filas visibles" items={[
+      { label: 'Personas', value: visibleTotals.people, hint: `${shortDate(from)} al ${shortDate(to)}` },
+      { label: 'Por revisar', value: visibleTotals.toReview, hint: `${visibleTotals.cellsToReview} días`, tone: visibleTotals.toReview ? 'amber' : undefined },
+      { label: 'Horas normales', value: hoursOf(visibleTotals.jornal) || '0' },
+      { label: 'Horas extras', value: hoursOf(visibleTotals.overtime) || '0', tone: 'blue' },
+      { label: 'Dominical', value: hoursOf(visibleTotals.special) || '0' },
     ]} />}
     {!!data?.people.length && <div className="attendance-timesheet__legend" role="group" aria-label="Filtrar por estado del día">
       <span className="attendance-timesheet__legend-title">Ver solo:</span>
@@ -385,6 +431,7 @@ export function AttendanceTimesheet() {
       <span className="attendance-timesheet__legend-static"><i className="is-special" aria-hidden="true" />Domingo o feriado</span>
       {!!focus.length && <button type="button" className="attendance-timesheet__legend-clear" onClick={() => setFocus([])}>Ver todo</button>}
     </div>}
+    {!!data?.people.length && <p className="attendance-register__note">J = horas de jornal; H.S. = horas suplementarias. Los días sin marcación son pendientes de verificar, no ausencias confirmadas.</p>}
     {!loading && data && !people.length && <EmptyState title={onlyReview ? 'Nada por revisar' : 'Sin personal para mostrar'} message={onlyReview ? 'Todas las jornadas del periodo cuadran.' : 'Cambia el grupo, el periodo o la búsqueda.'} />}
     {!!people.length && data && <div className="attendance-timesheet" role="region" aria-label="Tabla de tareo" tabIndex={0}>
       <table className="attendance-timesheet__table">
@@ -401,8 +448,8 @@ export function AttendanceTimesheet() {
           <tr>{data.days.map(day => <Fragment key={day.date}><th scope="col" className="is-sub">J</th><th scope="col" className="is-sub">H.S.</th></Fragment>)}</tr>
         </thead>
         <tbody>{people.map((person, index) => <Fragment key={person.person_id}>
-          {(index === 0 || (people[index - 1].payroll_type === 'PLANILLA') !== (person.payroll_type === 'PLANILLA')) && <tr className="attendance-timesheet__block">
-            <th scope="rowgroup" colSpan={data.days.length * 2 + 4}>{person.payroll_type === 'PLANILLA' ? 'Planilla' : person.payroll_type === 'RHP' ? 'Recibo por honorarios' : 'Recibo por honorarios'}</th>
+          {(index === 0 || people[index - 1].payroll_type !== person.payroll_type) && <tr className="attendance-timesheet__block">
+            <th scope="rowgroup" colSpan={data.days.length * 2 + 4}>{person.payroll_type === 'PLANILLA' ? 'Planilla' : person.payroll_type === 'RHP' ? 'Recibo por honorarios' : 'Sin modalidad'}</th>
           </tr>}
           <tr className={person.review ? 'has-review' : undefined}>
           <th scope="row" className="attendance-timesheet__who">
@@ -417,7 +464,7 @@ export function AttendanceTimesheet() {
             const label = describe(person, day.date, cell)
             const focused = !!cell && focus.includes(cell.state)
             const dimmed = focus.length > 0 && !focused
-            const className = `is-${(cell?.state || 'OFF').toLowerCase().replace('_', '-')}${special ? ' is-special' : ''}${dimmed ? ' is-dim' : ''}${focused ? ' is-focused' : ''}`
+            const className = `is-${(cell?.state || 'OFF').toLowerCase().replace('_', '-')}${cell?.issues.length ? ' is-pending' : ''}${special ? ' is-special' : ''}${dimmed ? ' is-dim' : ''}${focused ? ' is-focused' : ''}`
             const content = <>{jornalText(cell, special)}</>
             return <Fragment key={day.date}>
               <td className={className} title={label}>{editable(cell)

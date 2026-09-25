@@ -4,18 +4,21 @@ Las cifras son un reporte calculado. Las marcaciones originales permanecen
 intactas y los días sin marca se dejan pendientes de verificación.
 """
 from collections import defaultdict
-from datetime import date, timedelta
+from datetime import date, timedelta, timezone
 
 from models.asistencia import (
-    ATTENDANCE_GROUPS, AttendanceEvent, AttendancePerson,
+    ATTENDANCE_GROUPS, AttendanceDevice, AttendanceEvent, AttendancePerson, AttendancePersonStatusChange,
     AttendanceReportHoliday, utc_now,
 )
 from services.attendance_schedules import (
     BUILTIN_DEFAULTS, ScheduleBook, attribute_marks, day_window, events_window, is_current,
 )
-from services.attendance_service import AttendanceError
-from services.attendance_reporting import iso
+from services.attendance_service import AttendanceError, active_on
 from utils.plant_time import plant_day
+
+
+def iso(value):
+    return value.replace(tzinfo=timezone.utc).isoformat() if value else None
 
 
 def report_range(args, now=None):
@@ -65,7 +68,10 @@ def report_day(person, day, events, window, holiday, now, count_open=False):
     for event in sorted(events, key=lambda item: (item.occurred_at, item.id)):
         mark = {'id': str(event.id), 'person_id': person.id, 'date': day.isoformat(),
                 'occurred_at': iso(event.occurred_at), 'event_type': event.event_type,
-                'source': event.source, 'duplicate': False}
+                'source': event.source,
+                'device_id': getattr(getattr(event, 'event', event), 'device_id', None),
+                'duplicate': False,
+                'inactive_at_ingest': bool(getattr(getattr(event, 'event', event), 'inactive_at_ingest', False))}
         if previous and previous.event_type == event.event_type and 0 <= (event.occurred_at - previous.occurred_at).total_seconds() <= 180:
             mark['duplicate'] = True
             issues.append('DUPLICATE_MARK')
@@ -91,10 +97,12 @@ def report_day(person, day, events, window, holiday, now, count_open=False):
     if opened and (not current or now > close):
         issues.append('MISSING_OUT')
     late = max(0, int((first_in - start).total_seconds() // 60)) if first_in and scheduled and not holiday else 0
-    if late > 15:
+    if late > 5:
         issues.append('LATE')
     else:
         late = 0
+    if any(mark['inactive_at_ingest'] for mark in marks):
+        issues.append('INACTIVE_MARK')
 
     counted, until = sessions, last_out
     if count_open and opened and current and now > opened:
@@ -133,7 +141,7 @@ def report_day(person, day, events, window, holiday, now, count_open=False):
 
     if not events:
         status = 'NO_RECORD' if scheduled and not holiday else 'UNSCHEDULED'
-    elif any(issue not in ('LATE', 'DUPLICATE_MARK') for issue in issues):
+    elif any(issue not in ('LATE', 'DUPLICATE_MARK', 'INACTIVE_MARK') for issue in issues):
         status = 'INCOMPLETE'
     elif opened and current and now <= close:
         status = 'OPEN'
@@ -161,6 +169,8 @@ def build_report(args, now=None, count_open=False):
     now = now or utc_now()
     start, end, group = report_range(args, now)
     query = AttendancePerson.query
+    if args.get('include_inactive') != 'true':
+        query = query.filter(AttendancePerson.active.is_(True))
     if group:
         query = query.filter_by(attendance_group=group)
     people = query.order_by(AttendancePerson.name, AttendancePerson.id).all()
@@ -168,6 +178,12 @@ def build_report(args, now=None, count_open=False):
     if search:
         people = [p for p in people if search in f'{p.name} {p.document} {p.hikvision_person_id}'.casefold()]
     ids = [p.id for p in people]
+    status_changes = defaultdict(list)
+    if ids:
+        for change in AttendancePersonStatusChange.query.filter(
+            AttendancePersonStatusChange.person_id.in_(ids),
+        ).all():
+            status_changes[change.person_id].append(change)
     book = ScheduleBook(ids, start - timedelta(days=2), end + timedelta(days=1))
     holidays = {row.day: row.name for row in AttendanceReportHoliday.query.filter(
         AttendanceReportHoliday.day >= start, AttendanceReportHoliday.day <= end).all()}
@@ -189,11 +205,15 @@ def build_report(args, now=None, count_open=False):
     for person in people:
         for day in days:
             day_events = grouped[(person.id, day)]
-            if not day_events and (not person.active or day < plant_day(person.created_at)):
+            if not day_events and (not active_on(person, day, status_changes[person.id]) or day < plant_day(person.created_at)):
                 continue
             rows.append(report_day(
                 person, day, day_events, book.window(person, day), day in holidays, now, count_open,
             ))
+    device_names = {item.id: item.name for item in AttendanceDevice.query.all()}
+    for row in rows:
+        for mark in row['marks']:
+            mark['device_name'] = device_names.get(mark['device_id'])
     if len(rows) > 10000:
         raise AttendanceError('REPORT_TOO_LARGE', 'Reduce el rango o filtra por grupo o persona.')
     return {'from': start.isoformat(), 'to': end.isoformat(), 'generated_at': iso(now),

@@ -40,6 +40,7 @@ interface PersonDto {
   position: string | null
   active: boolean
   schedule?: ScheduleWindowDto
+  calculated?: { raw_minutes: number; jornal_minutes: number; overtime_minutes: number; special_minutes: number; late_minutes: number }
 }
 
 interface EventDto {
@@ -135,6 +136,13 @@ function toPerson(dto: PersonDto): AttendancePerson {
     position: dto.position ?? undefined,
     active: dto.active,
     ...(dto.schedule ? { schedule: toSchedule(dto.schedule) } : {}),
+    ...(dto.calculated ? { calculated: {
+      rawMinutes: dto.calculated.raw_minutes,
+      jornalMinutes: dto.calculated.jornal_minutes,
+      overtimeMinutes: dto.calculated.overtime_minutes,
+      specialMinutes: dto.calculated.special_minutes,
+      lateMinutes: dto.calculated.late_minutes,
+    } } : {}),
   }
 }
 

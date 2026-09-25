@@ -1512,6 +1512,7 @@ thead .attendance-timesheet__who { z-index: 3; }
    explicado, suave. Un día ajustado a mano vuelve a verse normal, con una marca
    en la esquina que avisa que la cifra se cambió. */
 .attendance-timesheet__table td.is-review { background: var(--tsm-warning-bg); color: var(--tsm-warning-fg); font-weight: 700; }
+.attendance-timesheet__table td.is-pending { box-shadow: inset 0 0 0 1px var(--tsm-warning-border); }
 .attendance-timesheet__table td.is-no-record { background: var(--tsm-danger-bg); color: var(--tsm-danger-fg); font-weight: 600; }
 .attendance-timesheet__table td.is-late { background: var(--tsm-info-bg); }
 .attendance-timesheet__table td.is-open { background: var(--tsm-info-bg); color: var(--tsm-info-fg); font-style: italic; font-weight: 600; }

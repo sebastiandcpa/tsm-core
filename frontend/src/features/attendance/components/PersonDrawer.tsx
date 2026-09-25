@@ -161,6 +161,7 @@ export function PersonDrawer({
                 {formatHours(worked.overtimeMinutes)}
               </dd>
             </div>
+            {(worked.specialMinutes || 0) > 0 && <div><dt>Domingo / feriado</dt><dd>{formatHours(worked.specialMinutes || 0)}</dd></div>}
           </dl>
 
           {/* El motivo, cuando la jornada ya está explicada: es lo primero
@@ -196,7 +197,8 @@ export function PersonDrawer({
               nadie puede explicar no sirve para decidir nada. */}
           <p className="attendance-drawer__rule">
             {worked.label}
-            {!worked.scheduled && ' · hoy sin jornal programado: todo cuenta como hora extra'}
+            {!worked.scheduled && (worked.specialMinutes || 0) > 0 && ' · domingo o feriado trabajado: horas separadas del jornal y las extras'}
+            {!worked.scheduled && !(worked.specialMinutes || 0) && ' · hoy sin jornal programado: lo trabajado se evalúa como hora extra'}
             {worked.lateMinutes > 0 && ` · ingresó ${formatHours(worked.lateMinutes)} tarde`}
           </p>
 

@@ -93,7 +93,7 @@ def test_the_early_morning_mark_closes_the_night_shift(client, app, terminal):
     assert night['status'] == 'COMPLETE'
     assert night['issues'] == []
     assert night['jornal_minutes'] == 480
-    assert night['overtime_minutes'] == 30
+    assert night['overtime_minutes'] == 0  # reportetsm rounds a 30-minute excess down
     assert rows[(tuesday.isoformat(), terminal['person_id'])]['status'] == 'NO_RECORD'
 
 
@@ -190,7 +190,7 @@ def test_a_day_worker_who_stays_past_midnight_keeps_one_workday(client, app, ter
     row = _history(app, MONDAY)[(MONDAY.isoformat(), terminal['person_id'])]
     assert row['status'] == 'COMPLETE'
     assert row['jornal_minutes'] == 480
-    assert row['overtime_minutes'] == 600
+    assert row['overtime_minutes'] == 360  # payable overtime is capped at six hours
 
 
 # ---------------------------------------------------- horarios personales

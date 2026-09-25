@@ -26,7 +26,7 @@ describe('attendance report downloads', () => {
     const workbook = new Workbook()
     await workbook.xlsx.load(await reportXlsx(report))
     expect(workbook.worksheets.map(sheet => sheet.name)).toEqual([
-      'RESUMEN', 'TAREO GLOBAL', 'MARCACIONES', 'ANOMALIAS', 'REGLAS',
+      'DATOS', 'RESUMEN', 'TAREO GLOBAL', 'MARCACIONES', 'ANOMALIAS', 'REGLAS',
     ])
     expect(workbook.getWorksheet('RESUMEN')!.getCell('L2').value).toBe(8)
     expect(workbook.getWorksheet('MARCACIONES')!.getCell('E2').value).toBe('Ingreso')
