@@ -169,7 +169,7 @@ def history_report(args, now=None):
         by_person[event.person_id].append(event)
     grouped = defaultdict(list)
     for person in people:
-        for mark in attribute_marks(person, by_person[person.id], book):
+        for mark in attribute_marks(person, by_person[person.id], book, now=now):
             grouped[(person.id, mark.workday)].append(mark)
     justified = justifications_between(start, end, ids)
     holidays = {item.day for item in AttendanceReportHoliday.query.filter(

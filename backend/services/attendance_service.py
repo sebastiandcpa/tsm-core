@@ -216,7 +216,7 @@ def day_snapshot(day, include_inactive=False, now=None):
     marks = []
     for person in people:
         marks.extend(
-            mark for mark in attribute_marks(person, grouped.get(person.id, []), book)
+            mark for mark in attribute_marks(person, grouped.get(person.id, []), book, now=now)
             if mark.workday == workdays[person.id]
         )
     windows = {person.id: book.window(person, workdays[person.id]) for person in people}
@@ -244,7 +244,8 @@ def person_history(person, until_day, days=5):
     ).all()
 
     by_day = {}
-    for mark in attribute_marks(person, rows, book):
+    # Son jornadas anteriores a ``until_day``: ya cerradas.
+    for mark in attribute_marks(person, rows, book, now=utc_now()):
         by_day.setdefault(mark.workday, []).append(mark)
 
     history = []

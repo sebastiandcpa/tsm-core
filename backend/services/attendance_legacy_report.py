@@ -120,11 +120,14 @@ def report_day(person, day, events, window, holiday, now, count_open=False):
         for in_at, out_at in counted
     ) / 60)
     effective, lunch_overlap = 0, 0
-    for in_at, out_at in counted:
+    for index, (in_at, out_at) in enumerate(counted):
         # Sin jornada programada no hay hora de ingreso contra la que ajustar:
         # cuenta desde que llegó.
         adjusted = max(in_at, start) if scheduled else in_at
-        if scheduled and adjusted > start:
+        # La tolerancia y el redondeo de tardanza son del primer ingreso del
+        # día. Quien vuelve de una cita a las 14:20 cuenta desde las 14:20: ni
+        # se le quitan ni se le regalan minutos.
+        if index == 0 and scheduled and adjusted > start:
             elapsed = int((adjusted - start).total_seconds() // 60)
             hour, minute = divmod(elapsed, 60)
             adjusted = start + timedelta(minutes=hour * 60 + (0 if minute <= 15 else 30 if minute <= 35 else 60))
@@ -208,7 +211,7 @@ def build_report(args, now=None, count_open=False):
         by_person[event.person_id].append(event)
     grouped = defaultdict(list)
     for person in people:
-        for mark in attribute_marks(person, by_person[person.id], book):
+        for mark in attribute_marks(person, by_person[person.id], book, now=now):
             if start <= mark.workday <= end:
                 grouped[(person.id, mark.workday)].append(mark)
     days = [start + timedelta(days=n) for n in range((end - start).days + 1)]
