@@ -30,7 +30,7 @@ OT_FECHAS_DE_CIERRE_REVISION = '20260912_0041'
 OT_PLAN_PROCESO_REVISION = '20260912_0042'
 OT_NOTA_OPERATIVA_REVISION = '20260913_0044'
 OT_DOCUMENTO_ORIGEN_REVISION = '20260913_0045'
-ATTENDANCE_REVISION = '20260925_0068'
+ATTENDANCE_REVISION = '20260925_0069'
 
 
 @dataclass(frozen=True)
@@ -74,7 +74,8 @@ class SchemaCapabilities:
     #: 20260913_0045: documento de origen por PDF: campos documentales de
     #: ot_origen, ot_sub_ot, ot_documento_analisis y la categoría «origen».
     supports_ot_documento_origen: bool = False
-    #: 20260925_0068: personal, periodos, incidencias y alertas duraderas.
+    #: 20260925_0069: personal, periodos, incidencias, alertas duraderas y
+    #: vínculo con la ficha de producción.
     supports_attendance: bool = False
 
 

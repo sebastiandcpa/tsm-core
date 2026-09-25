@@ -61,7 +61,7 @@ from utils.schema_capabilities import get_schema_capabilities
 INGEST_RATE_LIMIT = '120 per minute'
 
 SCHEMA_MESSAGE = (
-    'El control de asistencia requiere Database 20260925_0068 o posterior.'
+    'El control de asistencia requiere Database 20260925_0069 o posterior.'
 )
 
 
@@ -393,6 +393,42 @@ def register_attendance_routes(bp, api_error, permission_required):
             return jsonify({'data': build_timesheet(request.args)})
         except AttendanceError as error:
             return failure(error)
+
+    @bp.get('/attendance/labor-comparison')
+    @permission_required('attendance.labor.compare')
+    def attendance_labor_comparison():
+        """Marcador frente a tareo por OT del obrero de producción. Sólo lee."""
+        blocked = schema_guard()
+        if blocked:
+            return blocked
+        from services.attendance_labor_comparison import compare
+        try:
+            return jsonify({'data': compare(request.args)})
+        except AttendanceError as error:
+            return failure(error)
+
+    @bp.put('/attendance/people/<int:person_id>/production-link')
+    @permission_required('attendance.labor.compare')
+    @permission_required('attendance.manage')
+    def attendance_link_production_person(person_id):
+        """Quién es quién en los dos padrones. No cambia horas ni fichas."""
+        blocked = schema_guard()
+        if blocked:
+            return blocked
+        person = db.session.get(AttendancePerson, person_id)
+        if person is None:
+            return api_error('PERSON_NOT_FOUND', 'La persona no está registrada.', 404)
+        body = request.get_json(silent=True)
+        if not isinstance(body, dict) or 'production_person_id' not in body:
+            return api_error('LINK_INVALID', 'Indica la persona de producción o nulo para desvincular.', 400)
+        from services.attendance_labor_comparison import link, _production_json
+        try:
+            target = link(person, body['production_person_id'])
+        except AttendanceError as error:
+            db.session.rollback()
+            return failure(error)
+        db.session.commit()
+        return jsonify({'data': {'person_id': person.id, 'production': _production_json(target)}})
 
     @bp.post('/attendance/timesheet/period')
     @permission_required('attendance.justify')

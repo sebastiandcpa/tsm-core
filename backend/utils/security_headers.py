@@ -202,6 +202,7 @@ PRIVATE_PATH_PREFIXES = (
     '/planning',
     '/attendance',
     '/labor',
+    '/hours-comparison',
     '/requirements',
     '/warehouse',
     '/reports',

@@ -82,6 +82,9 @@ PERMISSION_SEED = (
     # RR. HH., no configuración del módulo: estrena su propia llave para poder
     # dársela sin entregar el padrón ni los terminales.
     ('attendance.justify', 'Justificar jornadas de asistencia'),
+    # Marcador frente a tareo por OT del obrero de producción. Sólo lee los
+    # dos módulos; por ahora es exclusivo del administrador del sistema.
+    ('attendance.labor.compare', 'Comparar marcador con tareo de producción'),
     # El terminal es la única pieza del módulo que no es trabajo de oficina:
     # dar de alta un equipo o rotar el token del agente deja marcaciones sin
     # entregar si sale mal. Se separa de `attendance.manage` para que RR. HH.
@@ -111,6 +114,7 @@ MODULE_CATALOG = (
     # Tareo: horas por OT y proceso. Lo ve quien puede consultarlas; el
     # costo de esas horas vive aparte, en production.labor_cost.view.
     ('labor', 'Tareo de producción', 'production.labor.view', 'personal'),
+    ('hours_comparison', 'Comparación de horas', 'attendance.labor.compare', 'personal'),
     ('warehouse', 'Almacén', 'warehouse.view', 'materiales'),
     ('requirements', 'Requerimientos', 'requirements.view', 'materiales'),
     ('reports', 'Reportes', 'reports.view', 'gestion'),
@@ -167,7 +171,7 @@ ROLE_SEED = (
         'requirements.view', 'requirements.create', 'requirements.edit',
         'requirements.status', 'requirements.export', 'requirements.delete',
         'attendance.view', 'attendance.manage', 'attendance.justify',
-        'attendance.devices.manage',
+        'attendance.devices.manage', 'attendance.labor.compare',
         'users.manage', 'roles.manage', 'permissions.manage',
         'settings.manage', 'audit.view',
     )),

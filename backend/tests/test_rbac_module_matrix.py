@@ -28,6 +28,8 @@ MATRIZ = {
         'dashboard', 'orders', 'production', 'production_order',
         'planning', 'production_personnel', 'attendance', 'labor', 'warehouse',
         'reports', 'requirements', 'settings',
+        # Marcador frente a tareo por OT: por ahora sólo el administrador.
+        'hours_comparison',
     },
     'almacen': {'dashboard', 'orders', 'warehouse'},
     'calidad': {'dashboard', 'orders'},
@@ -62,12 +64,12 @@ def test_los_modulos_estan_repartidos_por_area():
     assert [group for group, _label in MODULE_GROUPS] == [
         'operaciones', 'personal', 'materiales', 'gestion',
     ]
-    assert len(MODULE_CATALOG) == 12
+    assert len(MODULE_CATALOG) == 13
     por_grupo = {}
     for key, _label, _permission, group in MODULE_CATALOG:
         por_grupo.setdefault(group, set()).add(key)
     assert por_grupo['personal'] == {
-        'production_personnel', 'attendance', 'labor',
+        'production_personnel', 'attendance', 'labor', 'hours_comparison',
     }
     assert por_grupo['materiales'] == {'warehouse', 'requirements'}
 

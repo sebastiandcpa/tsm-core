@@ -19,6 +19,7 @@ const VER = {
   personal: 'users.manage',
   asistencia: 'attendance.view',
   tareo: 'production.labor.view',
+  comparacion: 'attendance.labor.compare',
   almacen: 'warehouse.view',
   requerimientos: 'requirements.view',
   reportes: 'reports.view',
@@ -29,9 +30,10 @@ const VER = {
 const MATRIZ: Record<string, string[]> = {
   administrador_sistema: [
     VER.dashboard, VER.orders, VER.seguimiento, VER.produccionPorOt, VER.planeamiento,
-    VER.personal, VER.asistencia, VER.tareo, VER.almacen, VER.reportes,
+    VER.personal, VER.asistencia, VER.tareo, VER.comparacion, VER.almacen, VER.reportes,
     VER.requerimientos,
   ],
+  gerencia: [VER.dashboard, VER.orders, VER.asistencia, VER.tareo],
   // Comercial cotiza contra las horas ya gastadas, así que alcanza el tareo.
   comercial: [VER.dashboard, VER.orders, VER.reportes, VER.tareo],
   logistica: [VER.dashboard, VER.orders, VER.requerimientos],
@@ -98,7 +100,7 @@ describe('Estructura del menú', () => {
     expect(NAV_GROUPS.map((group) => group.label))
       .toEqual(['Personal', 'Materiales', 'Gestión'])
     expect(NAV_GROUPS.map((group) => group.items.map((item) => item.label))).toEqual([
-      ['Personal de Producción', 'Control de asistencia', 'Tareo de producción'],
+      ['Personal de Producción', 'Control de asistencia', 'Tareo de producción', 'Comparación de horas'],
       ['Almacén', 'Requerimientos'],
       ['Reportes', 'Administración'],
     ])
@@ -126,7 +128,7 @@ describe('Visibilidad por rol', () => {
     ])
     expect(groupsOf('administrador_sistema'))
       .toEqual(['Personal', 'Materiales', 'Gestión'])
-    expect(modulesOf('administrador_sistema')).toHaveLength(7)
+    expect(modulesOf('administrador_sistema')).toHaveLength(8)
   })
 
   it('no ofrece Producción por OT como módulo propio del menú', () => {
@@ -141,6 +143,14 @@ describe('Visibilidad por rol', () => {
     expect(topLevelOf('comercial')).toEqual(['Dashboard', 'Órdenes de trabajo'])
     expect(groupsOf('comercial')).toEqual(['Personal', 'Gestión'])
     expect(modulesOf('comercial')).toEqual(['Tareo de producción', 'Reportes'])
+  })
+
+  it('la comparación de horas es, por ahora, sólo del administrador del sistema', () => {
+    expect(modulesOf('administrador_sistema')).toContain('Comparación de horas')
+    // Gerencia ve asistencia y tareo por separado, pero no la comparación.
+    expect(modulesOf('gerencia')).toEqual(['Control de asistencia', 'Tareo de producción'])
+    expect(modulesOf('recursos_humanos')).not.toContain('Comparación de horas')
+    expect(modulesOf('comercial')).not.toContain('Comparación de horas')
   })
 
   it('Logística ve Requerimientos en Materiales, sin Almacén ni Reportes', () => {

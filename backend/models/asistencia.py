@@ -3,7 +3,9 @@
 Módulo independiente del MES: una persona aquí sólo marca ingreso y salida. No
 se relaciona con OT, procesos, asignaciones ni tareo, y por eso tiene su propio
 padrón en vez de colgarse de ``personal_produccion``: marca asistencia gente de
-oficina que nunca imputa horas a una OT.
+oficina que nunca imputa horas a una OT. El obrero de producción puede además
+apuntar a su ficha de producción (``production_person_id``), pero ese vínculo
+sólo sirve para comparar horas: ningún módulo calcula ni cambia nada del otro.
 
 El origen de los datos es un terminal Hikvision (DS-K1T342). De él se guarda
 **sólo la marcación**: quién, cuándo, en qué equipo y en qué sentido. Nunca la
@@ -98,6 +100,8 @@ class AttendancePerson(db.Model):
             name='ck_attendance_people_category',
         ),
         db.Index('ix_attendance_people_group', 'attendance_group', 'active'),
+        # Una ficha de producción pertenece a un solo obrero del marcador.
+        db.Index('uq_attendance_people_production_person', 'production_person_id', unique=True),
     )
 
     id = db.Column(db.Integer, primary_key=True)
@@ -120,6 +124,14 @@ class AttendancePerson(db.Model):
     active = db.Column(db.Boolean, nullable=False, default=True)
     inactive_since = db.Column(db.Date, nullable=True)
     inactive_reason = db.Column(db.String(500), nullable=True)
+    #: Ficha de ``personal_produccion`` del mismo obrero. La elige una persona
+    #: (services/attendance_labor_comparison) y sólo se usa para comparar las
+    #: horas del marcador con las cargadas a OT. Nula en oficina y grating.
+    production_person_id = db.Column(
+        db.Integer,
+        db.ForeignKey('personal_produccion.id', ondelete='SET NULL'),
+        nullable=True,
+    )
     created_at = db.Column(db.DateTime, nullable=False, default=utc_now)
     updated_at = db.Column(
         db.DateTime, nullable=False, default=utc_now, onupdate=utc_now

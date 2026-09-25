@@ -20,6 +20,8 @@ import { AttendancePage } from '../../features/attendance/AttendancePage'
 import { ATTENDANCE_VIEW_PERMISSION } from '../../features/attendance/types'
 import { LaborPage } from '../../features/labor/LaborPage'
 import { LABOR_VIEW_PERMISSION } from '../../features/labor/api'
+import { HoursComparisonPage } from '../../features/hours-comparison/HoursComparisonPage'
+import { HOURS_COMPARISON_PERMISSION } from '../../features/hours-comparison/api'
 import { useCan, useSession } from '../../shared/session'
 import { NAV_ITEMS } from '../layouts/AppSidebar'
 
@@ -60,6 +62,8 @@ export function AppRoutes() {
     {/* Control de asistencia: módulo independiente del MES (sin OT ni procesos). */}
     <Route path="/attendance" element={<RequirePermission permission={ATTENDANCE_VIEW_PERMISSION}><AttendancePage /></RequirePermission>} />
     <Route path="/labor" element={<RequirePermission permission={LABOR_VIEW_PERMISSION}><LaborPage /></RequirePermission>} />
+    {/* Marcador frente a tareo por OT: sólo lee los dos módulos, no los une. */}
+    <Route path="/hours-comparison" element={<RequirePermission permission={HOURS_COMPARISON_PERMISSION}><HoursComparisonPage /></RequirePermission>} />
     <Route path="/planning" element={<RequirePermission permission="planning.view"><PlanningPage /></RequirePermission>} />
 
     {/* Un solo módulo para Compra y Servicio: el tipo es un filtro, no una ruta. */}

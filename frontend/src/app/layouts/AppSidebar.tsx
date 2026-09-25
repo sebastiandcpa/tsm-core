@@ -124,6 +124,15 @@ export const NAV_GROUPS: NavGroup[] = [
         icon: 'timer',
         permission: 'production.labor.view',
       },
+      {
+        // Lee lado a lado el marcador y el tareo por OT del obrero de
+        // producción. No une los módulos: cada uno sigue con sus datos.
+        to: '/hours-comparison',
+        label: 'Comparación de horas',
+        description: 'Horas del marcador frente a horas cargadas a OT.',
+        icon: 'activity',
+        permission: 'attendance.labor.compare',
+      },
     ],
   },
   {

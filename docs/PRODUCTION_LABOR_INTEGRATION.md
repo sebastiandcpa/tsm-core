@@ -112,6 +112,33 @@ Real date != Registration timestamp
 Participant count does not multiply completed quantity
 ```
 
+## Comparación con el marcador de asistencia
+
+Control de asistencia (marcador Hikvision) y Tareo de producción son registros
+**independientes**: uno dice cuántas horas se le pagan a la persona por estar
+en planta; el otro, a qué OT y proceso se cargaron. Ninguno calcula, completa ni
+corrige al otro.
+
+La pantalla **Comparación de horas** (`/hours-comparison`) sólo los lee lado a
+lado:
+
+- entra únicamente el obrero de producción: grupo `PRODUCTION` y categoría
+  `OBRERO` en el marcador; oficina, grating y empleados no tienen horas por OT;
+- las horas del marcador son las del tareo de planilla (jornal + H.S. +
+  dominical, con justificaciones y ajustes de RR. HH.); las de OT, la suma de
+  `registros_tareo_produccion` activos del día;
+- por día se marca `UNALLOCATED` (marcador > OT), `OVER_ALLOCATED` (OT >
+  marcador), `NO_MARKS` (OT sin marcación) o `NO_LABOR` (marcación sin OT). Una
+  diferencia de hasta 0,5 h no se marca: el tareo se escribe en medias horas.
+
+El vínculo entre las dos fichas es `attendance_people.production_person_id`
+(nulo por defecto, único, `ON DELETE SET NULL`). La pantalla sugiere la pareja
+por DNI o por nombre, pero sólo se guarda cuando alguien la confirma. Vincular
+no cambia horas, bajas ni fichas de ningún módulo.
+
+Acceso: permiso `attendance.labor.compare`, por ahora sólo del administrador
+del sistema. Vincular exige además `attendance.manage`.
+
 ## Analytics futuros, no implementados
 
 - HH por OT, proceso y trabajador;
