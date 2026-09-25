@@ -220,6 +220,28 @@
 .workspace-message-composer__footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .workspace-message-composer__footer small { color: var(--tsm-fg-subtle); font-size: 10px; }
 .workspace-message-composer .workspace-success, .workspace-message-composer .api-error-notice { margin: 2px 0 0; }
+/* Aviso importante: una etiqueta en ámbar encima del texto; nada más cambia
+   de sitio. La confirmación de lectura sólo la ve el autor. */
+.workspace-message-composer__important { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.workspace-message-composer__important label { display: inline-flex; align-items: center; gap: 6px; color: var(--tsm-fg-default); font-size: 11.5px; font-weight: 600; cursor: pointer; }
+.workspace-message-composer__important input { width: 14px; height: 14px; margin: 0; accent-color: var(--tsm-warning-fg); }
+.workspace-message-composer__important select { min-height: 28px; padding: 2px 8px; border: 1px solid var(--tsm-warning-border); border-radius: var(--tsm-radius-control); background: var(--tsm-warning-bg); color: var(--tsm-warning-fg); font: inherit; font-size: 11.5px; font-weight: 600; }
+.workspace-message-composer__important small { flex-basis: 100%; color: var(--tsm-fg-subtle); font-size: 10px; }
+.workspace-message.is-important { border-left: 3px solid var(--tsm-warning-fg); padding-left: 10px; }
+.workspace-message__tag { display: inline-flex; align-items: center; justify-self: start; gap: 4px; padding: 1px 6px; border-radius: 3px; background: var(--tsm-warning-bg); color: var(--tsm-warning-fg); font-size: 10.5px; font-weight: 700; }
+.workspace-message__tag svg { width: 12px; height: 12px; }
+.workspace-message__reads { display: grid; gap: 6px; justify-items: start; }
+.workspace-message__reads > button { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: transparent; color: var(--tsm-fg-subtle); cursor: pointer; font: inherit; font-size: 10.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.workspace-message__reads > button:hover { color: var(--tsm-fg-default); text-decoration: underline; text-underline-offset: 2px; }
+.workspace-message__reads > button svg { width: 12px; height: 12px; }
+.workspace-message__reads > small { color: var(--tsm-fg-subtle); font-size: 10.5px; }
+.activity-drawer--chat .workspace-message.is-own .workspace-message__reads > small { color: rgba(255, 255, 255, .85); }
+.workspace-message__reads-panel { display: grid; gap: 4px; min-width: 200px; padding: 8px 10px; border: 1px solid var(--tsm-border); border-radius: var(--tsm-radius-control); background: var(--tsm-bg-surface); color: var(--tsm-fg-default); font-size: 11px; }
+.workspace-message__reads-panel p { margin: 0; color: var(--tsm-fg-subtle); font-size: 11px; }
+.workspace-message__reads-panel ul { display: grid; gap: 3px; margin: 0; padding: 0; list-style: none; }
+.workspace-message__reads-panel li { display: flex; justify-content: space-between; gap: 12px; }
+.workspace-message__reads-panel time { color: var(--tsm-fg-subtle); font-variant-numeric: tabular-nums; }
+.workspace-message__reads-heading { margin-top: 4px !important; font-weight: 700; }
 .workspace-timeline { position: relative; padding: 4px 0 2px; }
 .workspace-timeline::before { position: absolute; top: 18px; bottom: 18px; left: 14px; width: 1px; background: var(--tsm-line-strong); content: ""; }
 .workspace-timeline__item { position: relative; display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 10px; padding: 10px 0; }
@@ -905,6 +927,10 @@
 .activity-drawer--chat .workspace-message-composer { position: sticky; bottom: 0; margin: 0; padding: 10px 12px 12px; border: 0; border-top: 1px solid var(--tsm-border); border-radius: 0; background: var(--tsm-bg-surface); }
 .activity-drawer--chat .workspace-message-composer > label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
 .activity-drawer--chat .workspace-message-composer textarea { min-height: 44px; max-height: 120px; resize: none; }
+.activity-drawer--chat .workspace-message.is-important { border-left: 3px solid var(--tsm-warning-fg); padding-left: 11px; }
+.activity-drawer--chat .workspace-message.is-own .workspace-message__tag { background: rgba(255, 255, 255, .92); }
+.activity-drawer--chat .workspace-message.is-own .workspace-message__reads > button { color: rgba(255, 255, 255, .85); }
+.activity-drawer--chat .workspace-message-composer__important { padding-top: 2px; }
 
 @keyframes activity-chat-rise { from { opacity: 0; transform: translateY(14px) scale(.985); } to { opacity: 1; transform: none; } }
 /* Al cerrar, la ventana se retira con la misma curva en lugar de desaparecer
@@ -1426,3 +1452,35 @@
 .ot-origin__features b { font-weight: 600; }
 .ot-origin__features li.is-yes b { color: var(--tsm-success-fg); }
 .ot-origin__features li.is-unknown b { color: var(--tsm-fg-subtle); font-weight: 500; }
+
+/* ===== AVISOS DE ESTA OT ===== */
+.order-notify { position: relative; }
+.order-notify > .button.is-active { border-color: var(--tsm-border-selected); background: var(--tsm-bg-selected); color: var(--tsm-fg-brand); }
+.order-notify__panel { position: absolute; z-index: 60; top: calc(100% + 6px); right: 0; width: min(340px, calc(100vw - 24px)); border: 1px solid var(--tsm-border-strong); border-radius: var(--tsm-radius-panel); background: var(--tsm-bg-surface); color: var(--tsm-fg-default); box-shadow: var(--tsm-shadow-popover); text-align: left; }
+.order-notify__panel header { padding: 12px 14px 10px; border-bottom: 1px solid var(--tsm-border); background: var(--tsm-bg-surface-subtle); }
+.order-notify__panel h2 { margin: 0; font-family: var(--tsm-font-display); font-size: 14px; font-weight: 600; }
+.order-notify__panel header p { margin: 2px 0 0; color: var(--tsm-fg-subtle); font-size: 11px; }
+.order-notify__state { margin: 0; padding: 16px 14px; color: var(--tsm-fg-subtle); font-size: 12px; }
+.order-notify__state--error { color: var(--tsm-danger-fg); }
+.order-notify__list { margin: 0; padding: 0; list-style: none; }
+.order-notify__list li { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--tsm-line-inner); }
+.order-notify__list li > span { display: grid; flex: 1; gap: 2px; min-width: 0; }
+.order-notify__list strong { font-size: 12.5px; font-weight: 600; }
+.order-notify__list small { color: var(--tsm-fg-subtle); font-size: 10.5px; }
+.order-notify__reset { padding: 0; border: 0; background: transparent; color: var(--tsm-fg-brand); cursor: pointer; font: inherit; font-size: 11px; font-weight: 600; }
+.order-notify__reset:hover { text-decoration: underline; text-underline-offset: 2px; }
+.order-notify__fixed { margin: 0; padding: 10px 14px; border-bottom: 1px solid var(--tsm-line-inner); color: var(--tsm-fg-subtle); font-size: 11px; line-height: 1.45; }
+.order-notify__reminder { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 4px 8px; padding: 10px 14px 12px; font-size: 11.5px; line-height: 1.45; }
+.order-notify__reminder svg { width: 15px; height: 15px; margin-top: 1px; color: var(--tsm-fg-subtle); }
+.order-notify__reminder p { margin: 0; }
+.order-notify__reminder a { grid-column: 2; color: var(--tsm-fg-brand); font-weight: 600; }
+@media (max-width: 620px) { .order-notify__panel { position: fixed; top: auto; right: 12px; left: 12px; width: auto; } }
+
+/* Aviso de vencimiento en «Editar OT» */
+.order-form__reminder { display: grid; grid-template-columns: minmax(0, 1fr) minmax(160px, 220px); align-items: end; gap: 10px 16px; margin: 0; padding: 12px 14px 14px; border: 1px solid var(--tsm-border); border-radius: var(--tsm-radius-control); }
+.order-form__reminder legend { padding: 0 4px; color: var(--tsm-fg-subtle); font-size: var(--tsm-label-size); font-weight: var(--tsm-label-weight); letter-spacing: var(--tsm-label-tracking); text-transform: uppercase; }
+.order-form__reminder-toggle { display: inline-flex; align-items: center; align-self: center; gap: 8px; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.order-form__reminder-toggle input { width: 15px; height: 15px; margin: 0; accent-color: var(--tsm-brand-solid); }
+.order-form__reminder .field { margin: 0; }
+.order-form__reminder .field__hint { grid-column: 1 / -1; margin: 0; }
+@media (max-width: 620px) { .order-form__reminder { grid-template-columns: minmax(0, 1fr); } }

@@ -9,6 +9,7 @@ import { AppRoutes } from './router/AppRoutes'
    Van todos en este chunk —no uno por ruta— para que moverse entre páginas no
    dispare una descarga y sea inmediato. */
 import '../styles/shell.css'
+import '../styles/notifications.css'
 import '../styles/data.css'
 import '../features/orders/orders.css'
 import '../features/production/production.css'

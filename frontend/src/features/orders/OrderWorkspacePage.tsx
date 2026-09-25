@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { ApiClientError } from '../../shared/api/client'
 import { useCan, useSession } from '../../shared/session'
 import { Icon } from '../../shared/ui/Icon'
@@ -9,6 +9,10 @@ import { StatusBadge } from '../../shared/ui/StatusBadge'
 import { OrderHistoryList } from './components/OrderHistoryList'
 import { OrderIncidentList } from './components/OrderIncidentList'
 import { OrderMessageList } from './components/OrderMessageList'
+import { OrderNotificationMenu } from './components/OrderNotificationMenu'
+import {
+  EMPTY_IMPORTANT_DRAFT, ImportantMessageFields, newIdempotencyKey, useRecordImportantReads, type ImportantDraft,
+} from './components/ImportantMessage'
 import { PersonActivityRow } from './components/PersonActivityRow'
 import { useDialogChrome } from '../../shared/ui/Modal'
 import { useTablistKeys, tabStop } from '../../shared/ui/useTablistKeys'
@@ -113,6 +117,40 @@ function namedSectionError(workspace: OrderWorkspace, name: string): Error | nul
 function documentRows(value: WorkspaceDocument[] | WorkspaceDocument | null): WorkspaceDocument[] {
   if (!value) return []
   return Array.isArray(value) ? value : [value]
+}
+
+interface ContentAccess { messages: boolean; photos: boolean; documents: boolean }
+
+/**
+ * Qué contenido publicado puede leer la sesión. El servidor manda `null` en
+ * lo que no puede leer y lo repite en `capabilities.view_*`; basta cualquiera
+ * de las dos señales para esconderlo.
+ */
+function contentAccess(workspace: OrderWorkspace, canViewMessages: boolean): ContentAccess {
+  const { tracking, capabilities } = workspace
+  return {
+    messages: canViewMessages && tracking.manual_messages !== null && capabilities.view_messages !== false,
+    photos: tracking.photos !== null && capabilities.view_photos !== false,
+    documents: workspace.documents !== null && capabilities.view_documents !== false,
+  }
+}
+
+function tabAllowed(tab: Tab, access: ContentAccess) {
+  if (tab === 'photos') return access.photos
+  if (tab === 'plans' || tab === 'other') return access.documents
+  return true
+}
+
+/**
+ * `?section=` de un aviso de la campana (docs/NOTIFICATIONS_CONTRACT.md §2.2):
+ * la pestaña que abre. `messages` no es pestaña: abre la mensajería.
+ */
+function sectionTab(section: string | null, category: string | null): Tab | null {
+  if (section === 'dates') return 'summary'
+  if (section === 'photos') return 'photos'
+  if (section === 'documents') return category === 'otros' ? 'other' : 'plans'
+  if (section === 'incidents') return 'incidents'
+  return null
 }
 
 function documentName(document: WorkspaceDocument) {
@@ -243,6 +281,8 @@ function OrderWorkspaceView({ orderId }: { orderId: number }) {
   const canWriteMessages = useCan('messages.write')
   const [data, setData] = useState<OrderWorkspace | null>(null)
   const [tab, setTab] = useState<Tab>('summary')
+  const [searchParams] = useSearchParams()
+  const appliedSection = useRef<string | null>(null)
   const [activityOpen, setActivityOpen] = useState(false)
   // La ventana sigue montada mientras se retira, para que el cierre tenga la
   // misma animación que la apertura en lugar de desaparecer de golpe.
@@ -275,6 +315,9 @@ function OrderWorkspaceView({ orderId }: { orderId: number }) {
   const [messageBusy, setMessageBusy] = useState(false)
   const [messageError, setMessageError] = useState<Error | null>(null)
   const [messageNotice, setMessageNotice] = useState('')
+  const [important, setImportant] = useState<ImportantDraft>(EMPTY_IMPORTANT_DRAFT)
+  // Una clave por borrador: reenviar tras un fallo no crea un segundo aviso.
+  const messageKey = useRef<string | null>(null)
   const [incidents, setIncidents] = useState<OrderIncident[]>([])
   const [incidentsState, setIncidentsState] = useState<'idle' | 'loading' | 'success' | 'error'>('idle')
   const [incidentsError, setIncidentsError] = useState<Error | null>(null)
@@ -288,7 +331,7 @@ function OrderWorkspaceView({ orderId }: { orderId: number }) {
     getOrderWorkspace(numericOrderId, controller.signal)
       .then((workspace) => {
         setData(workspace)
-        setMessages([...workspace.tracking.manual_messages].sort((left, right) => left.id - right.id))
+        setMessages([...(workspace.tracking.manual_messages ?? [])].sort((left, right) => left.id - right.id))
       })
       .catch((reason: unknown) => {
         if (!(reason instanceof DOMException && reason.name === 'AbortError')) {
@@ -328,10 +371,15 @@ function OrderWorkspaceView({ orderId }: { orderId: number }) {
     setMessageError(null)
     setMessageNotice('')
     try {
-      const created = await sendOrderMessage(numericOrderId, content)
-      setMessages((current) => [...current, created])
+      if (important.enabled && !messageKey.current) messageKey.current = newIdempotencyKey()
+      const created = await sendOrderMessage(numericOrderId, content, important.enabled && messageKey.current
+        ? { label: important.label, idempotencyKey: messageKey.current }
+        : undefined)
+      setMessages((current) => (current.some((item) => item.id === created.id) ? current : [...current, created]))
       setMessageDraft('')
-      setMessageNotice('Mensaje enviado.')
+      setImportant(EMPTY_IMPORTANT_DRAFT)
+      messageKey.current = null
+      setMessageNotice(important.enabled ? 'Aviso enviado.' : 'Mensaje enviado.')
     } catch (reason) {
       setMessageError(asError(reason, 'No se pudo enviar el mensaje.'))
     } finally {
@@ -411,7 +459,7 @@ function OrderWorkspaceView({ orderId }: { orderId: number }) {
     if (!data || !photoFile) return
     const validationError = validateFile(photoFile, 'photo')
     if (validationError) { setMutationError(validationError); return }
-    const photos = data.tracking.photos
+    const photos = data.tracking.photos ?? []
     void mutatePhotos('photo-upload', 'Fotografía publicada y seguimiento actualizado.', async () => {
       const result = await uploadAndPublishTrackingPhoto(numericOrderId, photoFile, photos)
       setPhotoFile(null)
@@ -514,16 +562,42 @@ function OrderWorkspaceView({ orderId }: { orderId: number }) {
     modal: false,
   })
 
+  useRecordImportantReads(numericOrderId, messages, activityOpen && !activityClosing, session?.id)
+
+  // Un aviso de la campana llega con `?section=`: se aplica una vez por
+  // enlace, cuando la OT ya cargó y se sabe qué puede ver la sesión.
+  useEffect(() => {
+    const key = searchParams.toString()
+    if (!data || !searchParams.get('section') || appliedSection.current === key) return
+    appliedSection.current = key
+    const section = searchParams.get('section')
+    if (section === 'messages') {
+      if (contentAccess(data, canViewMessages).messages) {
+        setActivityClosing(false)
+        setActivityOpen(true)
+      }
+      return
+    }
+    const next = sectionTab(section, searchParams.get('category'))
+    if (next) setTab(next)
+  }, [data, searchParams, canViewMessages])
+
   if (loading) return <article className="page-stack order-workspace-page"><SkeletonObjectHeader /></article>
   if (error) return <ApiErrorState error={error} retry={() => setReloadKey((key) => key + 1)} />
   if (!data) return <ErrorState message="OT no encontrada." retry={() => setReloadKey((key) => key + 1)} />
 
   const workspace = data
   const { order, tracking, capabilities } = workspace
-  const plans = documentRows(workspace.documents.planos)
-  const otherDocuments = documentRows(workspace.documents.otros)
+  // `null` es «sin permiso», no «vacío»: esas pestañas no existen para quien
+  // no puede leerlas, en vez de decirle que no hay nada publicado.
+  const access = contentAccess(workspace, canViewMessages)
+  const photos = tracking.photos ?? []
+  const plans = access.documents ? documentRows(workspace.documents?.planos ?? null) : []
+  const otherDocuments = access.documents ? documentRows(workspace.documents?.otros ?? null) : []
+  const shownTabs = visibleTabs.filter((entry) => tabAllowed(entry.id, access))
+  const activeTab: Tab = tabAllowed(tab, access) ? tab : 'summary'
   const publishedDriveIds: Record<DrivePickerMode, string[]> = {
-    photos: tracking.photos.map((photo) => photo.drive_file_id).filter((id): id is string => Boolean(id)),
+    photos: photos.map((photo) => photo.drive_file_id).filter((id): id is string => Boolean(id)),
     drawings: plans.map((document) => document.drive_file_id).filter((id): id is string => Boolean(id)),
     documents: otherDocuments.map((document) => document.drive_file_id).filter((id): id is string => Boolean(id)),
   }
@@ -627,7 +701,7 @@ function OrderWorkspaceView({ orderId }: { orderId: number }) {
       {canManageTracking && photo.drive_file_id && <button type="button" className="workspace-remove" disabled={Boolean(busyAction)} onClick={() => {
         const key = `photo-${photo.id}`
         if (removeArmed !== key) { setRemoveArmed(key); return }
-        void mutatePhotos(key, 'Fotografía retirada del seguimiento.', () => unpublishTrackingPhoto(numericOrderId, photo.id, tracking.photos))
+        void mutatePhotos(key, 'Fotografía retirada del seguimiento.', () => unpublishTrackingPhoto(numericOrderId, photo.id, photos))
       }}>{pending
           ? <><MediaWave compact label={`Retirando ${photo.name}`} /> Retirando</>
           : removeArmed === `photo-${photo.id}` ? 'Confirmar retiro' : 'Retirar del seguimiento'}</button>}
@@ -640,7 +714,7 @@ function OrderWorkspaceView({ orderId }: { orderId: number }) {
     // what that day is — the instant in a Timestamp-app filename when there is
     // one, the publication date otherwise — so publishing an August photograph
     // in September does not move it to September.
-    const photoDays = groupByDay(tracking.photos, photoDate)
+    const photoDays = groupByDay(photos, photoDate)
     return <SectionBoundary error={photosError} refreshing={refreshing} retry={retrySection}>
       <div className="workspace-section-stack">
         {(capabilities.generate_photo_report || canManageTracking) && <div className="workspace-section-toolbar">
@@ -654,7 +728,7 @@ function OrderWorkspaceView({ orderId }: { orderId: number }) {
         </div>}
         {mutationError && <ApiErrorNotice error={mutationError} />}
         {notice && <p className="workspace-success" role="status"><Icon name="success" /> {notice}</p>}
-        {tracking.photos.length === 0 ? (
+        {photos.length === 0 ? (
           <EmptyState icon={null} title="Sin fotografías publicadas" message="Esta OT todavía no tiene evidencia fotográfica publicada." />
         ) : <div className="workspace-photo-days">
           {photoDays.map((day) => {
@@ -736,6 +810,7 @@ function OrderWorkspaceView({ orderId }: { orderId: number }) {
           currentUserId={session?.id}
           deletingId={deletingMessageId}
           onDelete={canWriteMessages ? removeMessage : undefined}
+          orderId={numericOrderId}
         />
         {canWriteMessages && <form className="workspace-message-composer" onSubmit={submitMessage}>
           <label htmlFor="order-message">Nuevo mensaje</label>
@@ -745,13 +820,14 @@ function OrderWorkspaceView({ orderId }: { orderId: number }) {
             maxLength={2000}
             rows={3}
             disabled={messageBusy}
-            onChange={(event) => { setMessageDraft(event.target.value); setMessageError(null); setMessageNotice('') }}
+            onChange={(event) => { setMessageDraft(event.target.value); setMessageError(null); setMessageNotice(''); messageKey.current = null }}
             placeholder="Escribe una actualización para esta OT"
           />
+          <ImportantMessageFields id="order-message" value={important} disabled={messageBusy} onChange={(value) => { setImportant(value); messageKey.current = null }} />
           <div className="workspace-message-composer__footer">
             <small>{session?.display_name ? `Se publicará como ${session.display_name}` : 'El autor quedará registrado'} · {messageDraft.length}/2000</small>
             <button type="submit" className="button button--primary" disabled={messageBusy || !messageDraft.trim()}>
-              {messageBusy ? 'Enviando…' : 'Enviar mensaje'}
+              {messageBusy ? 'Enviando…' : important.enabled ? 'Enviar aviso' : 'Enviar mensaje'}
             </button>
           </div>
           {messageError && <ApiErrorNotice error={messageError} />}
@@ -798,6 +874,7 @@ function OrderWorkspaceView({ orderId }: { orderId: number }) {
   }
 
   function content() {
+    const tab = activeTab
     if (tab === 'summary') {
       return <div className="ot-detail__summary">
         <OrderSummaryPanel order={order} />
@@ -849,8 +926,9 @@ function OrderWorkspaceView({ orderId }: { orderId: number }) {
         <p>{order.client || 'Sin cliente'} · {order.description || 'Sin descripción registrada'}</p>
       </div>
       <div className="ot-detail__actions">
+        <OrderNotificationMenu orderId={order.id} orderNumber={order.number} editPath={capabilities.edit_ot ? orderEditPath(order.number) : null} />
         {capabilities.edit_ot && <Link className="button button--secondary" to={orderEditPath(order.number)}><Icon name="edit" /> Editar OT</Link>}
-        {canViewMessages && <button
+        {access.messages && <button
           type="button"
           className={`button button--primary object-header__activity ${activityOpen ? 'is-active' : ''}`}
           aria-haspopup="dialog"
@@ -861,7 +939,7 @@ function OrderWorkspaceView({ orderId }: { orderId: number }) {
       </div>
     </header>
 
-    <div className="ot-detail__tabs" role="tablist" aria-label="Contenido de la OT" onKeyDown={tablistKeys}>{visibleTabs.map((entry) => <button id={`order-tab-${entry.id}`} type="button" role="tab" tabIndex={tabStop(tab === entry.id)} aria-controls="order-workspace-panel" aria-selected={tab === entry.id} onClick={() => selectTab(entry.id)} className={`ot-detail__tab ${tab === entry.id ? 'is-active' : ''}`} key={entry.id}>{entry.label}</button>)}</div>
+    <div className="ot-detail__tabs" role="tablist" aria-label="Contenido de la OT" onKeyDown={tablistKeys}>{shownTabs.map((entry) => <button id={`order-tab-${entry.id}`} type="button" role="tab" tabIndex={tabStop(activeTab === entry.id)} aria-controls="order-workspace-panel" aria-selected={activeTab === entry.id} onClick={() => selectTab(entry.id)} className={`ot-detail__tab ${activeTab === entry.id ? 'is-active' : ''}`} key={entry.id}>{entry.label}</button>)}</div>
 
     <section className="ot-detail__kpis" aria-label="Indicadores de OT">
       <div className="ot-kpi"><div><span className="ot-kpi__label">Avance general</span><strong>{tracking.overall_progress.toFixed(1)}%</strong><ProgressBar value={tracking.overall_progress} label="Avance general" showLabel={false} /></div></div>
@@ -871,7 +949,7 @@ function OrderWorkspaceView({ orderId }: { orderId: number }) {
       <div className="ot-kpi"><div><span className="ot-kpi__label">Personal</span><strong>{personnelError ? '—' : tracking.personnel.length}</strong><small>{personnelError ? 'Datos no disponibles' : 'Relacionado a la OT'}</small></div></div>
     </section>
 
-    <div id="order-workspace-panel" className="ot-detail__panel" role="tabpanel" aria-labelledby={`order-tab-${tab}`}>{content()}</div>
+    <div id="order-workspace-panel" className="ot-detail__panel" role="tabpanel" aria-labelledby={`order-tab-${activeTab}`}>{content()}</div>
 
     {activityOpen && <div className={`activity-drawer activity-drawer--chat ${activityClosing ? 'is-closing' : ''}`} role="presentation" onClick={(event) => { if (event.target === event.currentTarget) closeActivity() }}>
       <aside ref={activityDialogRef} tabIndex={-1} className="activity-drawer__panel" role="dialog" aria-labelledby="activity-drawer-title">
@@ -890,7 +968,7 @@ function OrderWorkspaceView({ orderId }: { orderId: number }) {
     />}
 
     {lightbox && <PhotoLightbox
-      photos={tracking.photos}
+      photos={photos}
       startId={lightbox.photoId}
       returnFocus={lightbox.trigger}
       onClose={() => setLightbox(null)}

@@ -8,7 +8,13 @@ import { SessionProvider } from '../../shared/session'
 import type { CurrentUser } from '../../shared/types'
 import { driveCandidatesPath, uploadAndPublishTrackingPhoto } from './api'
 import { OrderWorkspacePage } from './OrderWorkspacePage'
-import type { OrderWorkspace, WorkspaceDocument } from './types'
+import type { OrderWorkspace, WorkspaceDocument, WorkspaceEvent, WorkspacePhoto } from './types'
+
+/** Un workspace con todo el contenido legible, como lo recibe quien tiene los permisos. */
+type ReadableWorkspace = OrderWorkspace & {
+  tracking: OrderWorkspace['tracking'] & { photos: WorkspacePhoto[]; manual_messages: WorkspaceEvent[] }
+  documents: NonNullable<OrderWorkspace['documents']>
+}
 
 const admin: CurrentUser = {
   id: 1, display_name: 'Admin', roles: ['administrador_sistema'], permissions: ['ot.view', 'ot.edit'],
@@ -30,7 +36,7 @@ const administration: CurrentUser = {
   id: 6, display_name: 'Administración', roles: ['administracion'], permissions: ['ot.view'],
 }
 
-function workspaceFor(user: CurrentUser): OrderWorkspace {
+function workspaceFor(user: CurrentUser): ReadableWorkspace {
   return {
     order: {
       id: 7,
@@ -133,6 +139,40 @@ async function openMessaging(actor?: ReturnType<typeof userEvent.setup>) {
 }
 
 describe('OT workspace real tracking DTO', () => {
+  it('sin permisos de contenido no hay pestañas de fotos ni documentos, ni mensajería', async () => {
+    // Producción Planta: el servidor manda `null` («sin permiso»), no listas vacías.
+    const plant: CurrentUser = { id: 9, display_name: 'Planta', roles: ['produccion_planta'], permissions: ['ot.view'] }
+    const workspace: OrderWorkspace = {
+      ...workspaceFor(plant),
+      documents: null,
+      capabilities: { ...workspaceFor(plant).capabilities, view_messages: false, view_photos: false, view_documents: false },
+    }
+    workspace.tracking = { ...workspace.tracking, photos: null, manual_messages: null }
+    renderWorkspace(plant, vi.fn().mockResolvedValue(json({ data: workspace })))
+
+    expect(await screen.findByRole('heading', { name: '2026-0042' })).toBeTruthy()
+    expect(screen.getByRole('tab', { name: 'Resumen' })).toBeTruthy()
+    for (const name of ['Fotografías', 'Planos', 'Otros documentos']) {
+      expect(screen.queryByRole('tab', { name })).toBeNull()
+    }
+    expect(screen.queryByRole('button', { name: /Mensajería/ })).toBeNull()
+    expect(screen.queryByText('Sin fotografías publicadas')).toBeNull()
+  })
+
+  it('un enlace de la campana abre la pestaña de la sección', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json({ data: workspaceFor(admin) })))
+    render(
+      <MemoryRouter initialEntries={['/orders/7?section=documents&category=otros']}>
+        <SessionProvider user={admin}>
+          <Routes><Route path="/orders/:orderId" element={<OrderWorkspacePage />} /></Routes>
+        </SessionProvider>
+      </MemoryRouter>,
+    )
+    const tab = await screen.findByRole('tab', { name: 'Otros documentos' })
+    await waitFor(() => expect(tab.getAttribute('aria-selected')).toBe('true'))
+    expect(screen.getByText('memoria-calculo.pdf')).toBeTruthy()
+  })
+
   it('renders a real lot, worker, photograph, plan and generic document', async () => {
     const actor = userEvent.setup()
     renderWorkspace(admin)
@@ -1113,6 +1153,115 @@ describe('OT communication, audit and incidents', () => {
     expect(screen.getByText('Avance coordinado con calidad')).toBeTruthy()
     expect(screen.getByRole('heading', { name: '2026-0042' })).toBeTruthy()
     expect((composer as HTMLTextAreaElement).value).toBe('')
+  })
+
+  it('destaca un mensaje como aviso con su etiqueta y una clave que evita duplicarlo', async () => {
+    const sent: Record<string, unknown>[] = []
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      if (url.endsWith('/workspace')) return json({ data: workspaceFor(office) })
+      if (url.endsWith('/api/mensajes/enviar') && init?.method === 'POST') {
+        sent.push(JSON.parse(String(init.body)))
+        if (sent.length === 1) return json({ error: { code: 'NETWORK', message: 'Se cortó la conexión.' } }, 503)
+        return json({ success: true, replayed: false, mensaje: {
+          id: 30, mensaje: 'Faltan planchas', usuario_id: office.id, usuario_nombre: 'Oficina', fecha: '25/09/2026 10:00',
+          importante: { etiqueta: 'FALTA_MATERIAL', marcado_en: '2026-09-25T15:00:00Z' }, mi_lectura: null,
+          lecturas: { leidos: 0, destinatarios: 4 },
+        } }, 201)
+      }
+      throw new Error(`Solicitud inesperada: ${url}`)
+    })
+    const actor = userEvent.setup()
+    renderWorkspace(office, fetchMock)
+    await screen.findByRole('heading', { name: '2026-0042' })
+    await openMessaging(actor)
+    await actor.type(screen.getByLabelText('Nuevo mensaje'), 'Faltan planchas')
+    await actor.click(screen.getByRole('checkbox', { name: 'Destacar como aviso' }))
+    await actor.selectOptions(screen.getByRole('combobox', { name: 'Tipo de aviso' }), 'FALTA_MATERIAL')
+    await actor.click(screen.getByRole('button', { name: 'Enviar aviso' }))
+    expect(await screen.findByText('Se cortó la conexión.')).toBeTruthy()
+    await actor.click(screen.getByRole('button', { name: 'Enviar aviso' }))
+    expect(await screen.findByText('Aviso enviado.')).toBeTruthy()
+
+    const [first, retry] = sent
+    expect(first).toMatchObject({ ot_id: 7, mensaje: 'Faltan planchas', importante: true, etiqueta: 'FALTA_MATERIAL' })
+    expect(typeof first.idempotency_key).toBe('string')
+    // El reintento del mismo borrador reutiliza la clave: el servidor no crea otro aviso.
+    expect(retry.idempotency_key).toBe(first.idempotency_key)
+    const message = screen.getByText('Faltan planchas').closest('li') as HTMLElement
+    expect(within(message).getByText('Falta material')).toBeTruthy()
+    expect(within(message).getByRole('button', { name: /Leído por 0 de 4/ })).toBeTruthy()
+  })
+
+  it('registra la lectura de un aviso ajeno sólo cuando la conversación se muestra', async () => {
+    const workspace = workspaceFor(office)
+    workspace.tracking.manual_messages = [
+      { id: 40, mensaje: 'Revisar soldadura', usuario_id: 99, usuario_nombre: 'Calidad', fecha: '25/09/2026 09:00',
+        importante: { etiqueta: 'CALIDAD', marcado_en: '2026-09-25T14:00:00Z' }, mi_lectura: null, lecturas: null },
+      { id: 41, mensaje: 'Mensaje corriente', usuario_id: 99, usuario_nombre: 'Calidad', fecha: '25/09/2026 09:05',
+        importante: null, mi_lectura: null, lecturas: null },
+    ]
+    const reads: unknown[] = []
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      if (url.endsWith('/workspace')) return json({ data: workspace })
+      if (url.endsWith('/api/v1/orders/7/messages/read') && init?.method === 'POST') {
+        reads.push(JSON.parse(String(init.body)))
+        return json({ data: { recorded: [40], already_read: [], ignored: [] } })
+      }
+      throw new Error(`Solicitud inesperada: ${url}`)
+    })
+    const actor = userEvent.setup()
+    renderWorkspace(office, fetchMock)
+    await screen.findByRole('heading', { name: '2026-0042' })
+    // Abrir la OT no es leer: la conversación todavía no se ha mostrado.
+    expect(reads).toHaveLength(0)
+    const dialog = await openMessaging(actor)
+    expect(within(dialog).getByText('Calidad', { selector: '.workspace-message__tag' })).toBeTruthy()
+    await waitFor(() => expect(reads).toEqual([{ message_ids: [40] }]))
+    // Quien no es el autor no ve la confirmación de lectura.
+    expect(within(dialog).queryByRole('button', { name: /Leído por/ })).toBeNull()
+  })
+
+  it('«Avisos de esta OT» activa fotografías sólo para esta OT y nombra lo obligatorio', async () => {
+    const subscriptions = [
+      { category: 'order.fin_doc', label: 'Cambios de Fin doc.', kind: 'event', scope: 'order', mandatory: true,
+        default_enabled: true, global_enabled: true, global_override: null, orders: [] },
+      { category: 'order.photos', label: 'Fotografías publicadas', kind: 'event', scope: 'order', mandatory: false,
+        default_enabled: false, global_enabled: false, global_override: null, orders: [] },
+      { category: 'attendance.device', label: 'Terminales', kind: 'alert', scope: 'global', mandatory: true,
+        default_enabled: true, global_enabled: true, global_override: null, orders: [] },
+    ]
+    const puts: unknown[] = []
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      if (url.endsWith('/workspace')) return json({ data: workspaceFor(office) })
+      if (url.endsWith('/api/v1/notifications/subscriptions') && init?.method === 'PUT') {
+        puts.push(JSON.parse(String(init.body)))
+        return json({ data: { ...subscriptions[1], orders: [{ order: { id: 7, number: '2026-0042' }, enabled: true }] } })
+      }
+      if (url.endsWith('/api/v1/notifications/subscriptions')) return json({ data: subscriptions })
+      if (url.endsWith('/api/v1/orders/7/due-reminder')) return json({ data: {
+        order_id: 7, fin_doc: '2026-10-15', fin_doc_uncertain: false, enabled: true, days: null,
+        effective_days: 3, default_days: 3, source: 'DEFAULT', updated_at: null, updated_by: null,
+      }, capabilities: { edit: false } })
+      throw new Error(`Solicitud inesperada: ${url}`)
+    })
+    const actor = userEvent.setup()
+    renderWorkspace(office, fetchMock)
+    await screen.findByRole('heading', { name: '2026-0042' })
+    await actor.click(screen.getByRole('button', { name: 'Avisos' }))
+    const panel = await screen.findByRole('region', { name: 'Avisos de la OT 2026-0042' })
+    const photos = await within(panel).findByRole('checkbox', { name: 'Fotografías publicadas en esta OT' })
+    expect(within(panel).getByText(/Siempre te llegan: cambios de Fin doc\./)).toBeTruthy()
+    // Las categorías globales (asistencia) no se ofrecen por OT.
+    expect(within(panel).queryByText('Terminales')).toBeNull()
+    expect(within(panel).getByText(/3 días antes del Fin doc\. 15\/10\/2026/)).toBeTruthy()
+    expect(within(panel).queryByRole('link', { name: 'Cambiar anticipación' })).toBeNull()
+
+    await actor.click(photos)
+    await waitFor(() => expect(puts).toEqual([{ category: 'order.photos', order_id: 7, enabled: true }]))
+    expect(await within(panel).findByText('Ajustado solo para esta OT.')).toBeTruthy()
   })
 
   it('shows a real send error and keeps the draft for retry', async () => {

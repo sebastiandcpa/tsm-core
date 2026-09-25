@@ -79,12 +79,14 @@
 .appbar__apps svg { width: 19px; height: 19px; }
 
 .appbar__brand {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 8px;
   min-width: 0;
   flex: 0 0 auto;
-  padding: 0 20px 0 0;
+  margin-right: 14px;
+  padding: 0 16px 0 0;
   border-radius: var(--tsm-radius-control);
   color: var(--tsm-fg-default);
   cursor: pointer;
@@ -98,6 +100,18 @@
    Se atenúa en vez de pintar un fondo: la marca no debe comportarse como una
    pestaña más del menú. */
 .appbar__brand:hover { opacity: .72; }
+/* El filete convierte logo + menú en una sola pieza: sin él la marca quedaba
+   suelta en la esquina. */
+.appbar__brand::after {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  width: 1px;
+  height: 24px;
+  background: var(--tsm-border);
+  content: '';
+  transform: translateY(-50%);
+}
 .appbar__brand:focus-visible { outline: 2px solid var(--tsm-border-focus); outline-offset: -2px; box-shadow: none; }
 
 .appbar__logo {
@@ -127,7 +141,7 @@
   height: 36px;
   align-items: center;
   justify-content: center;
-  padding: 0 12px;
+  padding: 0 11px;
   border: 1px solid transparent;
   border-radius: 6px;
   background: transparent;
@@ -183,7 +197,7 @@
   gap: 4px;
 }
 
-.nav-toplevel { padding-inline: 11px; }
+.nav-toplevel { padding-inline: 10px; }
 
 .nav-group { position: relative; flex: 0 0 auto; }
 
@@ -191,7 +205,7 @@
    cuántos enlaces directos ve cada rol. */
 .nav-groups > .nav-group:first-of-type { margin-left: 8px; padding-left: 12px; border-left: 1px solid var(--tsm-border); }
 
-.nav-group__trigger { gap: 5px; padding-inline: 11px; }
+.nav-group__trigger { gap: 4px; padding-inline: 10px; }
 .nav-group__chevron {
   width: 14px;
   height: 14px;
@@ -291,84 +305,19 @@
 .appbar__right {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   margin-left: auto;
   padding-left: 16px;
   align-self: center;
-  border-left: 1px solid var(--tsm-border);
 }
 
-.appbar__role-wrap { position: relative; flex: 0 0 auto; }
 .appbar__drawer-role { display: none; }
 
-.appbar__role {
-  display: inline-flex;
-  height: 36px;
-  max-width: 190px;
-  align-items: center;
-  gap: 7px;
-  padding: 0 9px 0 11px;
-  overflow: hidden;
-  border: 1px solid transparent;
-  border-radius: var(--tsm-radius-control);
-  background: transparent;
-  color: var(--tsm-fg-subtle);
-  cursor: pointer;
-  font-family: var(--tsm-font-ui);
-  font-size: 12px;
-  font-weight: 500;
-  white-space: nowrap;
-  transition: background-color 120ms ease-out, border-color 120ms ease-out;
-}
-
-.appbar__role:hover,
-.appbar__role[aria-expanded='true'] {
-  border-color: var(--tsm-border-selected);
-  background: var(--tsm-bg-selected);
-}
-
-.appbar__role:focus-visible { outline: 2px solid var(--tsm-border-focus); outline-offset: 1px; box-shadow: none; }
-.appbar__role > span { overflow: hidden; text-overflow: ellipsis; }
-.appbar__role b { padding: 3px 4px; border-radius: 4px; background: var(--tsm-bg-selected); color: var(--tsm-fg-brand); font-size: 10px; font-weight: 700; }
-.appbar__role .appbar__role-chevron { width: 13px; height: 13px; flex: 0 0 auto; color: var(--tsm-fg-subtle); transition: transform 140ms cubic-bezier(.22, .61, .36, 1); }
-.appbar__role .appbar__role-chevron.is-open { transform: rotate(180deg); }
-
-.appbar__role-menu {
-  position: absolute;
-  z-index: 80;
-  top: calc(100% + 9px);
-  right: 0;
-  width: 268px;
-  overflow: hidden;
-  border: 1px solid var(--tsm-border-strong);
-  border-radius: var(--tsm-radius-panel);
-  background: var(--tsm-bg-surface);
-  color: var(--tsm-fg-default);
-  box-shadow: var(--tsm-shadow-popover);
-}
-
-.appbar__role-menu > header {
-  display: flex;
-  min-height: 40px;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 12px;
-  border-bottom: 1px solid var(--tsm-border);
-  background: var(--tsm-bg-surface-subtle);
-}
-
-.appbar__role-menu > header span {
-  color: var(--tsm-fg-subtle);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: .025em;
-  text-transform: none;
-}
-
-.appbar__role-menu > header strong { color: var(--tsm-fg-brand); font-size: 11px; font-weight: 700; }
-.appbar__role-menu > div { min-height: 43px; padding: 9px 12px; border-bottom: 1px solid var(--tsm-border); }
-.appbar__role-menu > div:last-child { border-bottom: 0; }
-.appbar__role-menu > div strong { display: block; overflow: hidden; font-size: 12.5px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+/* Perfil: avatar, nombre y rol principal. Lleva a Mi perfil, donde están
+   los demás roles. */
+.appbar__who { display: grid; min-width: 0; gap: 1px; text-align: left; }
+.appbar__who strong { max-width: 150px; overflow: hidden; color: var(--tsm-fg-default); font-size: 12px; font-weight: 600; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
+.appbar__who small { max-width: 150px; overflow: hidden; color: var(--tsm-fg-subtle); font-size: 10.5px; font-weight: 500; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
 
 .appbar__icon {
   display: grid;
@@ -394,7 +343,7 @@
   height: 36px;
   align-items: center;
   gap: 8px;
-  padding: 0 8px 0 3px;
+  padding: 0 8px 0 4px;
   border: 1px solid transparent;
   border-radius: var(--tsm-radius-control);
   background: transparent;
@@ -405,7 +354,9 @@
   transition: background-color 120ms ease-out, border-color 120ms ease-out;
 }
 
-.appbar__user.is-active { border-color: var(--tsm-border); background: var(--tsm-navbar-hover); }
+/* En Mi perfil no se pinta una caja: sólo el avatar toma el azul, sin que la
+   pieza crezca ni sobresalga de la barra. */
+.appbar__user.is-active .appbar__avatar { background: var(--tsm-brand-solid); color: var(--tsm-fg-inverse); }
 .appbar__user:focus-visible { outline: 2px solid var(--tsm-border-focus); outline-offset: 1px; box-shadow: none; }
 
 .appbar__avatar {
@@ -423,7 +374,6 @@
   letter-spacing: -.01em;
 }
 
-.appbar__username { max-width: 128px; overflow: hidden; font-size: 12px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
 .app-column { display: flex; min-width: 0; flex: 1; flex-direction: column; }
 .app-main { min-width: 0; flex: 1; padding: 22px 24px 48px; }
 .appbar__scrim { position: fixed; z-index: 39; inset: 0; border: 0; padding: 0; background: var(--tsm-scrim); }
@@ -436,7 +386,7 @@
   }
 
   .appbar__icon:hover { border-color: var(--tsm-border); background: var(--tsm-navbar-hover); color: var(--tsm-fg-default); }
-  .appbar__user:hover { border-color: var(--tsm-border); background: var(--tsm-navbar-hover); }
+  .appbar__user:hover { background: var(--tsm-navbar-hover); }
 }
 
 @media (max-width: 1280px) {
@@ -444,9 +394,8 @@
   .appbar__brand { padding: 0 12px 0 0; }
   .appbar__menu { padding-inline: 8px; }
   .appbar__item { padding-inline: 9px; font-size: 12px; }
-  .appbar__username { display: none; }
-  .appbar__user { width: 34px; padding: 0 2px; }
-  .appbar__role { max-width: 156px; }
+  .appbar__who strong,
+  .appbar__who small { max-width: 120px; }
 }
 
 @media (max-width: 1120px) {
@@ -457,7 +406,8 @@
   .appbar__logo { height: 36px; }
   .appbar__current-module { display: block; min-width: 0; margin-right: 12px; overflow: hidden; color: var(--tsm-fg-default); font-size: 13px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 
-  .appbar__role-wrap { display: none; }
+  .appbar__who { display: none; }
+  .appbar__user { padding: 0 3px; }
 
   .appbar__menu {
     position: fixed;
@@ -562,8 +512,6 @@
 @media (prefers-reduced-motion: reduce) {
   .appbar__menu,
   .appbar__item,
-  .appbar__role,
-  .appbar__role-chevron,
   .appbar__icon,
   .appbar__user,
   .skip-link { transition-duration: 0s; }

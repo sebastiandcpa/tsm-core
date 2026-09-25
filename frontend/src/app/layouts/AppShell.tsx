@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { Link, NavLink, useLocation } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import logoLight from '../../assets/tsm-core-logo-light.png'
 import logoDark from '../../assets/tsm-core-logo-dark.png'
 import { Icon } from '../../shared/ui/Icon'
@@ -9,6 +9,7 @@ import { getTheme, toggleTheme, type Theme } from '../../shared/theme'
 import type { CurrentUser } from '../../shared/types'
 import { hasCapability } from '../../shared/session/policy'
 import { usePresenceHeartbeat } from '../../shared/session/usePresenceHeartbeat'
+import { NotificationCenter } from './NotificationCenter'
 
 const PAGE_TITLES: Array<[string, string]> = [
   ['/dashboard', 'Dashboard'],
@@ -57,9 +58,7 @@ interface AppShellProps {
  */
 export function AppShell({ user, children }: AppShellProps) {
   const [drawerOpen, setDrawerOpen] = useState(false)
-  const [roleMenuOpen, setRoleMenuOpen] = useState(false)
   const [theme, setThemeState] = useState<Theme>(() => getTheme())
-  const roleMenuRef = useRef<HTMLDivElement>(null)
   const mainRef = useRef<HTMLElement>(null)
   const location = useLocation()
   // Pulso de presencia para Administración. Fuera en pruebas: los tests
@@ -68,7 +67,6 @@ export function AppShell({ user, children }: AppShellProps) {
 
   useEffect(() => {
     setDrawerOpen(false)
-    setRoleMenuOpen(false)
   }, [location.pathname])
 
   useEffect(() => {
@@ -90,25 +88,13 @@ export function AppShell({ user, children }: AppShellProps) {
 
   // Escape cierra el cajón — un cajón sin salida de teclado es una trampa.
   useEffect(() => {
-    if (!drawerOpen && !roleMenuOpen) return
+    if (!drawerOpen) return
     function onKey(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
-        setDrawerOpen(false)
-        setRoleMenuOpen(false)
-      }
+      if (event.key === 'Escape') setDrawerOpen(false)
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [drawerOpen, roleMenuOpen])
-
-  useEffect(() => {
-    if (!roleMenuOpen) return
-    function closeRoleMenu(event: PointerEvent) {
-      if (!roleMenuRef.current?.contains(event.target as Node)) setRoleMenuOpen(false)
-    }
-    document.addEventListener('pointerdown', closeRoleMenu)
-    return () => document.removeEventListener('pointerdown', closeRoleMenu)
-  }, [roleMenuOpen])
+  }, [drawerOpen])
 
   const handleToggleTheme = useCallback(() => {
     setThemeState(toggleTheme())
@@ -127,6 +113,7 @@ export function AppShell({ user, children }: AppShellProps) {
   }, [])
 
   const hasNav = NAV_ITEMS.some((item) => hasCapability(user, item.permission))
+  const primaryRole = user.roles[0] ? (ROLE_LABELS[user.roles[0]] || user.roles[0]) : ''
   // Primer módulo que el usuario realmente tiene; NAV_ITEMS empieza por Dashboard.
   const home = NAV_ITEMS.find((item) => hasCapability(user, item.permission))
 
@@ -179,32 +166,6 @@ export function AppShell({ user, children }: AppShellProps) {
         </nav>
 
         <div className="appbar__right">
-          {user.roles[0] && (
-            <div className="appbar__role-wrap" ref={roleMenuRef}>
-              <button
-                type="button"
-                className="appbar__role"
-                onClick={() => setRoleMenuOpen((open) => !open)}
-                aria-expanded={roleMenuOpen}
-                aria-controls="assigned-roles"
-              >
-                <span>{ROLE_LABELS[user.roles[0]] || user.roles[0]}</span>
-                {user.roles.length > 1 && <b>+{user.roles.length - 1}</b>}
-                <Icon className={`appbar__role-chevron${roleMenuOpen ? ' is-open' : ''}`} name="chevronDown" />
-              </button>
-
-              {roleMenuOpen && (
-                <div className="appbar__role-menu" id="assigned-roles" role="region" aria-label="Roles asignados">
-                  <header><span>Roles asignados</span><strong>{user.roles.length}</strong></header>
-                  {user.roles.map((role) => (
-                    <div key={role}>
-                      <div><strong>{ROLE_LABELS[role] || role}</strong></div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
           <button
             type="button"
             className="appbar__icon"
@@ -214,20 +175,24 @@ export function AppShell({ user, children }: AppShellProps) {
           >
             <Icon name={theme === 'dark' ? 'themeLight' : 'themeDark'} />
           </button>
-
-          <NavLink
+          <NotificationCenter key={user.id} />
+          {/* Quién soy y mi rol principal; los demás roles están en Mi perfil. */}
+          <Link
             to="/profile"
-            className={({ isActive }) => `appbar__user ${isActive ? 'is-active' : ''}`}
+            className={`appbar__user${location.pathname === '/profile' ? ' is-active' : ''}`}
+            aria-label={`Abrir perfil de ${user.display_name}${primaryRole ? `, ${primaryRole}` : ''}`}
             title={user.display_name}
-            aria-label={`Abrir perfil de ${user.display_name}`}
           >
             <span className="appbar__avatar" aria-hidden="true">{initialsOf(user.display_name)}</span>
-            <span className="appbar__username">{user.display_name}</span>
-          </NavLink>
+            <span className="appbar__who" aria-hidden="true">
+              <strong>{user.display_name}</strong>
+              {primaryRole && <small>{primaryRole}</small>}
+            </span>
+          </Link>
 
           <button
             type="button"
-            className="appbar__icon"
+            className="appbar__icon appbar__logout"
             onClick={handleLogout}
             aria-label="Cerrar sesión"
             title="Cerrar sesión"

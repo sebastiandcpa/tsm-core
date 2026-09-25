@@ -8,6 +8,8 @@ import { orderEditPath, orderPath, useOrderRef } from './orderRef'
 import { OriginDocumentReview, OriginDocumentUpload, initialReview } from './components/OriginDocumentField'
 import { DocumentPreviewModal } from './components/DocumentPreviewModal'
 import type { OrderOrigin, OriginDocumentAnalysis, OriginDocumentData, WorkspaceDocument } from './types'
+import { getDueReminder, saveDueReminder } from '../notifications/api'
+import type { DueReminder } from '../notifications/types'
 
 const emptyForm: OrderMutationPayload = {
   ot: '', cliente: '', descripcion: '', fecha_iniciado: '', fecha_termino: '', estado: 'No Empezado',
@@ -55,6 +57,24 @@ function OrderForm({ mode, orderId, orderRef }: {
   const [loading, setLoading] = useState(mode === 'edit')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<ApiClientError | Error | null>(null)
+  // Recordatorio de vencimiento: recurso aparte de la OT (no la versiona).
+  // `null` mientras no se sabe; `false` si el servidor aún no tiene avisos o
+  // la sesión no puede cambiarlo.
+  const [reminder, setReminder] = useState<DueReminder | false | null>(null)
+  const [reminderDraft, setReminderDraft] = useState({ enabled: true, days: '' })
+
+  useEffect(() => {
+    if (mode !== 'edit' || orderId === null) return
+    const controller = new AbortController()
+    getDueReminder(orderId, controller.signal).then((response) => {
+      if (!response.capabilities.edit) { setReminder(false); return }
+      setReminder(response.data)
+      setReminderDraft({ enabled: response.data.enabled, days: response.data.days === null ? '' : String(response.data.days) })
+    }).catch((reason: unknown) => {
+      if (!(reason instanceof DOMException && reason.name === 'AbortError')) setReminder(false)
+    })
+    return () => controller.abort()
+  }, [mode, orderId])
 
   useEffect(() => {
     if (mode !== 'edit' || orderId === null) return
@@ -136,8 +156,18 @@ function OrderForm({ mode, orderId, orderRef }: {
         documento_origen: { analisis_id: review.analysis.id, datos: review.data },
       }
     }
+    const reminderDays = reminderDraft.days.trim() === '' ? null : Number(reminderDraft.days)
+    if (reminderDays !== null && (!Number.isInteger(reminderDays) || reminderDays < 0 || reminderDays > 60)) {
+      setError(new Error('La anticipación del aviso debe ser un número entero de 0 a 60 días.'))
+      return
+    }
     setSaving(true)
     try {
+      // Primero el aviso: si falla, no se guardó nada y se puede reintentar
+      // sin chocar con la versión de la OT.
+      if (mode === 'edit' && reminder && (reminderDraft.enabled !== reminder.enabled || reminderDays !== reminder.days)) {
+        setReminder(await saveDueReminder(orderId as number, reminderDraft.enabled, reminderDays))
+      }
       const response = mode === 'create' ? await createOrder(payload) : await updateOrder(orderId as number, payload)
       // La URL oficial de una OT es su número, también recién creada.
       navigate(orderPath(response.data.number), { replace: true })
@@ -237,6 +267,31 @@ function OrderForm({ mode, orderId, orderRef }: {
             ? 'No había un término de fabricación registrado. El motivo es opcional.'
             : `La fecha anterior era ${loadedDates.start || 'sin fecha'}. El motivo es opcional.`}</p>
       </div>}
+      {mode === 'edit' && reminder && <fieldset className="order-form__wide order-form__reminder">
+        <legend>Aviso de vencimiento</legend>
+        <label className="order-form__reminder-toggle">
+          <input type="checkbox" checked={reminderDraft.enabled} onChange={(event) => setReminderDraft({ ...reminderDraft, enabled: event.target.checked })} />
+          Avisar en la campana antes del Fin doc.
+        </label>
+        <div className="field">
+          <label htmlFor="order-reminder-days">Días de anticipación</label>
+          <input
+            id="order-reminder-days"
+            type="number"
+            inputMode="numeric"
+            min={0}
+            max={60}
+            step={1}
+            disabled={!reminderDraft.enabled}
+            value={reminderDraft.days}
+            placeholder={`${reminder.default_days} (por defecto)`}
+            onChange={(event) => setReminderDraft({ ...reminderDraft, days: event.target.value })}
+          />
+        </div>
+        <p className="field__hint">{reminder.fin_doc
+          ? `Fin doc. ${reminder.fin_doc.slice(8, 10)}/${reminder.fin_doc.slice(5, 7)}/${reminder.fin_doc.slice(0, 4)}. Vacío usa ${reminder.default_days} días. Pasada la fecha, la OT figura como vencida hasta que se cierre.`
+          : 'Esta OT todavía no tiene Fin doc.; el aviso empezará cuando lo tenga.'}</p>
+      </fieldset>}
       <footer className="order-form__actions"><Link className="button button--secondary" to={mode === 'edit' ? orderPath(orderRef) : '/orders'}>Cancelar</Link><button className="button button--primary" disabled={saving || analyzing}>{submitLabel}</button></footer>
     </form>
     {currentPreview && <DocumentPreviewModal
