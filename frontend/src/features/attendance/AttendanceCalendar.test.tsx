@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, it, vi } from 'vitest'
 import { AttendanceCalendar } from './AttendanceCalendar'
@@ -70,4 +70,26 @@ it('marca el feriado en el día elegido, no en el de hoy', async () => {
         && String(options.body).includes(day) && String(options.body).includes('Fiesta patronal')
     })).toBe(true)
   })
+})
+
+it('muestra los cumpleaños del mes del personal activo, sin filtrar por grupo', async () => {
+  const people = [
+    { id: 1, name: 'Ana Activa', group: 'PRODUCTION', active: true, birth_date: `1990-${month.slice(5)}-01` },
+    { id: 2, name: 'Otro Grupo', group: 'OFFICE_SAC', active: true, birth_date: `1985-${month.slice(5)}-01` },
+    { id: 3, name: 'Baja Reciente', group: 'PRODUCTION', active: false, birth_date: `1980-${month.slice(5)}-01` },
+    { id: 4, name: 'Otro Mes', group: 'PRODUCTION', active: true, birth_date: `1991-${month.slice(5) === '01' ? '02' : '01'}-15` },
+  ]
+  vi.stubGlobal('fetch', vi.fn(async (path: RequestInfo | URL) => {
+    if (String(path).includes('/report/holidays')) return response([])
+    if (String(path).includes('/attendance/people')) return response(people)
+    return response({ rows: [], total: 0, page: 1, page_size: 1, daily: [] })
+  }))
+  render(<AttendanceCalendar />)
+  await userEvent.click(await screen.findByRole('button', { name: /Cumpleaños/ }))
+  const grid = screen.getByRole('grid')
+  await waitFor(() => expect(within(grid).getByText('Ana Activa')).toBeTruthy())
+  expect(within(grid).getByText('Otro Grupo')).toBeTruthy()
+  // Las bajas no aparecen en ninguna parte; otro mes, no en esta cuadrícula.
+  expect(screen.queryByText('Baja Reciente')).toBeNull()
+  expect(within(grid).queryByText('Otro Mes')).toBeNull()
 })

@@ -4,8 +4,9 @@ import { useCan } from '../../shared/session'
 import { ApiErrorNotice } from '../../shared/ui/PageState'
 import { Icon } from '../../shared/ui/Icon'
 import type { DailyStatus } from './AttendanceVisuals'
-import { GROUP_LABELS, GROUP_ORDER } from './types'
+import { ATTENDANCE_ISSUE_LABELS, GROUP_LABELS, GROUP_ORDER, type AttendanceGroup } from './types'
 import { useAttendancePreference } from './useAttendancePreference'
+import { Segmented } from './AttendanceViews'
 
 /**
  * Calendario del mes: feriados y actividad de cada día.
@@ -21,6 +22,7 @@ import { useAttendancePreference } from './useAttendancePreference'
  */
 
 interface Holiday { date: string; name: string }
+interface BirthdayPerson { id: number; name: string; group: AttendanceGroup; birth_date: string }
 
 const WEEKDAYS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
 
@@ -39,6 +41,9 @@ function monthLabel(year: number, month: number): string {
   const label = new Date(year, month, 1).toLocaleDateString('es-PE', { month: 'long', year: 'numeric' })
   return label.charAt(0).toUpperCase() + label.slice(1)
 }
+
+/** `27/09` */
+const shortDay = (iso: string) => `${iso.slice(8)}/${iso.slice(5, 7)}`
 
 function longDay(iso: string): string {
   const [year, month, day] = iso.split('-').map(Number)
@@ -65,6 +70,8 @@ export function AttendanceCalendar({ onOpenDay }: { onOpenDay?: (day: string) =>
   const [error, setError] = useState<Error | null>(null)
   const [notice, setNotice] = useState('')
   const [reload, setReload] = useState(0)
+  const [view, setView] = useAttendancePreference<'activity' | 'birthdays'>('calendar.view', 'activity')
+  const [people, setPeople] = useState<BirthdayPerson[]>([])
 
   const first = new Date(year, month, 1)
   const days = new Date(year, month + 1, 0).getDate()
@@ -104,6 +111,19 @@ export function AttendanceCalendar({ onOpenDay }: { onOpenDay?: (day: string) =>
     return () => { alive = false }
   }, [selected, group, reload, today])
 
+  // El padrón trae la fecha de cumpleaños; sólo cuentan los activos.
+  useEffect(() => {
+    let alive = true
+    getJson<{ data: unknown }>('/api/v1/attendance/people')
+      .then(response => {
+        if (!alive) return
+        const list = Array.isArray(response.data) ? response.data as (BirthdayPerson & { active: boolean })[] : []
+        setPeople(list.filter(person => person.active && person.birth_date))
+      })
+      .catch(() => { if (alive) setPeople([]) })
+    return () => { alive = false }
+  }, [])
+
   const holidayByDay = useMemo(
     () => new Map((holidays || []).map(item => [item.date, item])),
     [holidays],
@@ -115,10 +135,13 @@ export function AttendanceCalendar({ onOpenDay }: { onOpenDay?: (day: string) =>
 
   const cells = useMemo(() => {
     const blanks = weekIndex(first)
-    return [
+    const filled = [
       ...Array.from({ length: blanks }, () => null),
       ...Array.from({ length: days }, (_, index) => key(year, month, index + 1)),
     ]
+    // La última semana se completa: sin esto el fondo de la cuadrícula asoma
+    // como un bloque gris después del último día.
+    return [...filled, ...Array.from({ length: (7 - filled.length % 7) % 7 }, () => null)]
   }, [first, days, year, month])
 
   const monthHolidays = (holidays || []).filter(item => item.date >= from && item.date <= to)
@@ -156,12 +179,45 @@ export function AttendanceCalendar({ onOpenDay }: { onOpenDay?: (day: string) =>
     .filter(day => day.date >= from && day.date <= to)
     .reduce((total, day) => total + (day.to_review ?? day.incomplete + day.no_record), 0)
 
+  // Cumpleaños: de todo el personal activo, sin filtro de grupo ni categoría.
+  // Un 29 de febrero se celebra el 28 cuando el año no es bisiesto.
+  const birthdaysByDay = useMemo(() => {
+    const byDay = new Map<string, BirthdayPerson[]>()
+    const monthKey = String(month + 1).padStart(2, '0')
+    for (const person of people) {
+      const [, birthMonth, birthDay] = (person.birth_date || '').split('-')
+      if (birthMonth !== monthKey) continue
+      const day = Math.min(Number(birthDay), days)
+      const iso = key(year, month, day)
+      byDay.set(iso, [...(byDay.get(iso) || []), person])
+    }
+    for (const list of byDay.values()) list.sort((left, right) => left.name.localeCompare(right.name, 'es'))
+    return byDay
+  }, [people, year, month, days])
+  const monthBirthdays = useMemo(
+    () => Array.from(birthdaysByDay.entries()).sort(([left], [right]) => left.localeCompare(right))
+      .flatMap(([iso, list]) => list.map(person => ({ iso, person }))),
+    [birthdaysByDay],
+  )
+  const nextBirthday = useMemo(() => {
+    const [thisYear] = today.split('-').map(Number)
+    let best: { iso: string; person: BirthdayPerson } | null = null
+    for (const person of people) {
+      const [, birthMonth, birthDay] = (person.birth_date || '').split('-')
+      if (!birthMonth) continue
+      let iso = `${thisYear}-${birthMonth}-${birthDay}`
+      if (iso < today) iso = `${thisYear + 1}-${birthMonth}-${birthDay}`
+      if (!best || iso < best.iso) best = { iso, person }
+    }
+    return best
+  }, [people, today])
+  const selectedBirthdays = birthdaysByDay.get(selected) || []
+  const birthdayView = view === 'birthdays'
+
   return <section className="workspace-panel attendance-register attendance-calendar-panel" aria-label="Calendario de asistencia">
     <h2 className="sr-only">Calendario de asistencia</h2>
 
-    {/* La banda del mes: aquí el color sí manda, porque es la pieza que ordena
-        toda la vista y la que se busca primero al entrar. */}
-    <div className="attendance-calendar__band">
+    <header className="attendance-calendar__head">
       <div className="attendance-calendar__month">
         <button type="button" onClick={() => go(-1)} aria-label="Mes anterior"><Icon name="chevronLeft" size={16} /></button>
         <strong aria-live="polite">{monthLabel(year, month)}</strong>
@@ -170,33 +226,42 @@ export function AttendanceCalendar({ onOpenDay }: { onOpenDay?: (day: string) =>
           setYear(Number(today.slice(0, 4))); setMonth(Number(today.slice(5, 7)) - 1); setSelected(today)
         }}>Hoy</button>
       </div>
-      <p className="attendance-calendar__summary">
-        <span><strong>{monthHolidays.length}</strong> {monthHolidays.length === 1 ? 'feriado' : 'feriados'}</span>
-        <span><strong>{scheduledDays}</strong> {scheduledDays === 1 ? 'día programado' : 'días programados'}</span>
-        <span><strong>{activeDays}</strong> {activeDays === 1 ? 'día con marcaciones' : 'días con marcaciones'}</span>
-        <span className={monthReview > 0 ? 'is-review' : undefined}><strong>{monthReview}</strong> por revisar</span>
-      </p>
-    </div>
-    <div className="attendance-register__filters"><label>Grupo<select value={group} onChange={event => setGroup(event.target.value)}><option value="">Todos los grupos</option>{GROUP_ORDER.map(value => <option key={value} value={value}>{GROUP_LABELS[value]}</option>)}</select></label></div>
+      <Segmented label="Ver" value={view} onChange={setView} options={[
+        { value: 'activity', label: 'Asistencia' },
+        { value: 'birthdays', label: 'Cumpleaños', count: monthBirthdays.length },
+      ]} />
+    </header>
 
-    <p className="attendance-register__note">
-      Feriados del calendario laboral y actividad de cada día. Los domingos ya no tienen jornada
-      programada por regla, así que no hace falta marcarlos.
-      {canManage ? ' Elige un día para marcarlo o quitarlo.' : ' La edición corresponde al administrador del sistema.'}
-    </p>
+    <div className="attendance-calendar__meta">
+      {birthdayView
+        ? <p className="attendance-calendar__meta-text">
+            <strong>{monthBirthdays.length}</strong> cumpleaños en {monthLabel(year, month).toLowerCase()}.
+            {nextBirthday && <> Próximo: <strong>{nextBirthday.person.name}</strong>, {shortDay(nextBirthday.iso)}{nextBirthday.iso === today ? ' (hoy)' : ''}.</>}
+            <span> Solo personal activo con fecha registrada en Personal.</span>
+          </p>
+        : <>
+            <dl className="attendance-inline-figures" aria-label="Resumen del mes">
+              <div><dt>Feriados</dt><dd>{monthHolidays.length}</dd></div>
+              <div><dt>Días programados</dt><dd>{scheduledDays}</dd></div>
+              <div><dt>Con marcaciones</dt><dd>{activeDays}</dd></div>
+              <div className={monthReview > 0 ? 'is-attention' : undefined}><dt>Por revisar</dt><dd>{monthReview}</dd></div>
+            </dl>
+            <label className="attendance-calendar__group">Grupo<select value={group} onChange={event => setGroup(event.target.value)}><option value="">Todos los grupos</option>{GROUP_ORDER.map(value => <option key={value} value={value}>{GROUP_LABELS[value]}</option>)}</select></label>
+          </>}
+    </div>
 
     {error && <ApiErrorNotice error={error} />}
-    {activityError && <ApiErrorNotice error={activityError} retry={() => setReload(value => value + 1)} />}
-    {activityLoading && <p className="attendance-register__note" role="status">Cargando actividad del mes…</p>}
-    {notice && <p className="attendance-register__note" role="status">{notice}</p>}
+    {!birthdayView && activityError && <ApiErrorNotice error={activityError} retry={() => setReload(value => value + 1)} />}
+    {notice && <p className="attendance-register__notice" role="status">{notice}</p>}
 
     <div className="attendance-calendar">
-      <div className="attendance-calendar__grid" role="grid" aria-label={`Días de ${monthLabel(year, month)}`}>
+      <div className={`attendance-calendar__grid${birthdayView ? ' is-birthdays' : ''}`} role="grid" aria-label={`Días de ${monthLabel(year, month)}`} aria-busy={activityLoading}>
         {WEEKDAYS.map(day => <span key={day} className="attendance-calendar__weekday" role="columnheader">{day}</span>)}
         {cells.map((iso, index) => {
           if (!iso) return <span key={`blank-${index}`} className="attendance-calendar__blank" />
           const holiday = holidayByDay.get(iso)
           const activity = activityByDay.get(iso)
+          const birthdays = birthdaysByDay.get(iso) || []
           const review = activity ? (activity.to_review ?? activity.incomplete + activity.no_record) : 0
           const sunday = weekIndex(new Date(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8)))) === 6
           const classes = ['attendance-calendar__day']
@@ -204,6 +269,7 @@ export function AttendanceCalendar({ onOpenDay }: { onOpenDay?: (day: string) =>
           if (sunday) classes.push('is-sunday')
           if (iso === today) classes.push('is-today')
           if (iso === selected) classes.push('is-selected')
+          if (birthdays.length) classes.push('has-birthday')
           return (
             <button
               key={iso}
@@ -214,28 +280,36 @@ export function AttendanceCalendar({ onOpenDay }: { onOpenDay?: (day: string) =>
               aria-label={[
                 longDay(iso),
                 holiday ? `feriado: ${holiday.name}` : '',
-                activity ? `${activity.total} jornadas` : '',
-                review ? `${review} por revisar` : '',
+                !birthdayView && activity ? `${activity.total} jornadas` : '',
+                !birthdayView && review ? `${review} por revisar` : '',
+                birthdays.length ? `cumpleaños de ${birthdays.map(person => person.name).join(', ')}` : '',
               ].filter(Boolean).join(', ')}
               onClick={() => { setSelected(iso); setName(holiday?.name || ''); setNotice('') }}
             >
               <span className="attendance-calendar__number">{Number(iso.slice(8))}</span>
               {holiday && <span className="attendance-calendar__holiday">{holiday.name}</span>}
-              {activity && <span className="attendance-calendar__counts">
-                {activity.with_marks ?? activity.total} con marcaciones
-                {review > 0 && <em>{review} por revisar</em>}
-              </span>}
-              {/* La proporción del día de un vistazo. Repite lo que ya dice el
-                  texto de arriba, así que va oculta a la lectura asistida. */}
-              {activity && activity.total > 0 && (
-                <span className="attendance-calendar__meter" aria-hidden="true">
-                  {activity.complete > 0 && <span className="is-complete" style={{ flexGrow: activity.complete }} />}
-                  {review > 0 && <span className="is-review" style={{ flexGrow: review }} />}
-                  {activity.total - activity.complete - review > 0 && (
-                    <span className="is-rest" style={{ flexGrow: activity.total - activity.complete - review }} />
-                  )}
-                </span>
-              )}
+              {birthdayView
+                ? !!birthdays.length && <span className="attendance-calendar__birthdays">
+                    {birthdays.slice(0, 2).map(person => <span key={person.id}>{person.name}</span>)}
+                    {birthdays.length > 2 && <em>+{birthdays.length - 2} más</em>}
+                  </span>
+                : <>
+                    {activity && <span className="attendance-calendar__counts">
+                      {activity.with_marks ?? activity.total} con marcaciones
+                      {review > 0 && <em>{review} por revisar</em>}
+                    </span>}
+                    {/* La proporción del día de un vistazo. Repite lo que ya dice el
+                        texto de arriba, así que va oculta a la lectura asistida. */}
+                    {activity && activity.total > 0 && (
+                      <span className="attendance-calendar__meter" aria-hidden="true">
+                        {activity.complete > 0 && <span className="is-complete" style={{ flexGrow: activity.complete }} />}
+                        {review > 0 && <span className="is-review" style={{ flexGrow: review }} />}
+                        {activity.total - activity.complete - review > 0 && (
+                          <span className="is-rest" style={{ flexGrow: activity.total - activity.complete - review }} />
+                        )}
+                      </span>
+                    )}
+                  </>}
             </button>
           )
         })}
@@ -246,29 +320,59 @@ export function AttendanceCalendar({ onOpenDay }: { onOpenDay?: (day: string) =>
         {!selectedInMonth && <p className="attendance-register__note">Pertenece a otro mes.</p>}
         {selectedHoliday
           ? <p className="attendance-calendar__badge">Feriado · {selectedHoliday.name}</p>
-          : <p className="attendance-register__note">Día laborable según el horario de cada grupo.</p>}
+          : !birthdayView && <p className="attendance-register__note">Día laborable según el horario de cada grupo.</p>}
 
-        {selectedActivity
-          ? <dl className="attendance-calendar__figures">
-              <div><dt>Jornadas</dt><dd>{selectedActivity.total}</dd></div>
-              <div className="is-complete"><dt>Completas</dt><dd>{selectedActivity.complete}</dd></div>
-              <div className={(selectedActivity.to_review ?? selectedActivity.incomplete + selectedActivity.no_record) ? 'is-review' : undefined}><dt>Por revisar</dt><dd>{selectedActivity.to_review ?? selectedActivity.incomplete + selectedActivity.no_record}</dd></div>
-              <div className={selectedActivity.no_record ? 'is-review' : undefined}><dt>Sin registro</dt><dd>{selectedActivity.no_record}</dd></div>
-            </dl>
-          : <p className="attendance-register__note">{activityLoading ? 'Cargando actividad del día…' : activityError ? 'No se pudo consultar la actividad de este día.' : 'Sin jornadas registradas para este día.'}</p>}
-        {!!selectedRows.length && <div><h4>Personas por revisar</h4><ul>{selectedRows.map(row => <li key={row.person_id}>{row.name} · {row.status === 'NO_RECORD' ? 'Sin registro' : row.issues.join(', ')}</li>)}</ul>{onOpenDay && <button type="button" className="button button--secondary" onClick={() => onOpenDay(selected)}>Ver incidencias del día</button>}</div>}
+        {birthdayView ? <>
+          <div className="attendance-calendar__people attendance-calendar__people--birthdays">
+            <h4>Cumpleaños de este día <span>{selectedBirthdays.length}</span></h4>
+            {selectedBirthdays.length
+              ? <ul>{selectedBirthdays.map(person => <li key={person.id}><span>{person.name}</span><small>{GROUP_LABELS[person.group]}</small></li>)}</ul>
+              : <p className="attendance-register__note">Nadie cumple años este día.</p>}
+          </div>
+          <div className="attendance-calendar__people attendance-calendar__people--month">
+            <h4>En {monthLabel(year, month).split(' ')[0].toLowerCase()} <span>{monthBirthdays.length}</span></h4>
+            {monthBirthdays.length
+              ? <ol>{monthBirthdays.map(({ iso, person }) => <li key={person.id} className={iso === today ? 'is-today' : undefined}>
+                  <button type="button" onClick={() => setSelected(iso)}>
+                    <time dateTime={iso}>{Number(iso.slice(8))}</time>
+                    <span>{person.name}<small>{GROUP_LABELS[person.group]}</small></span>
+                  </button>
+                </li>)}</ol>
+              : <p className="attendance-register__note">Nadie del personal activo cumple años este mes.</p>}
+          </div>
+        </> : <>
+          {selectedActivity
+            ? <dl className="attendance-calendar__figures">
+                <div><dt>Jornadas</dt><dd>{selectedActivity.total}</dd></div>
+                <div className="is-complete"><dt>Completas</dt><dd>{selectedActivity.complete}</dd></div>
+                <div className={(selectedActivity.to_review ?? selectedActivity.incomplete + selectedActivity.no_record) ? 'is-review' : undefined}><dt>Por revisar</dt><dd>{selectedActivity.to_review ?? selectedActivity.incomplete + selectedActivity.no_record}</dd></div>
+                <div className={selectedActivity.no_record ? 'is-review' : undefined}><dt>Sin registro</dt><dd>{selectedActivity.no_record}</dd></div>
+              </dl>
+            : <p className="attendance-register__note">{activityLoading ? 'Cargando actividad del día…' : activityError ? 'No se pudo consultar la actividad de este día.' : 'Sin jornadas registradas para este día.'}</p>}
+          {!!selectedBirthdays.length && <p className="attendance-calendar__birthday-note">Cumpleaños: {selectedBirthdays.map(person => person.name).join(', ')}</p>}
+          {!!selectedRows.length && <div className="attendance-calendar__people">
+            <h4>Por revisar <span>{selectedRows.length}</span></h4>
+            <ul>{selectedRows.map(row => <li key={row.person_id}>
+              <span>{row.name}</span>
+              <small>{row.status === 'NO_RECORD' && !row.issues.length
+                ? ATTENDANCE_ISSUE_LABELS.NO_RECORD
+                : row.issues.map(issue => ATTENDANCE_ISSUE_LABELS[issue] || issue).join(' · ')}</small>
+            </li>)}</ul>
+            {onOpenDay && <button type="button" className="button button--secondary" onClick={() => onOpenDay(selected)}>Ver en Incidencias</button>}
+          </div>}
 
-        {canManage && selectedInMonth && (selectedHoliday
-          ? <button type="button" className="button button--secondary" disabled={busy} onClick={() => void removeHoliday()}>
-              {busy ? 'Guardando…' : 'Quitar feriado'}
-            </button>
-          : <form className="attendance-calendar__form" onSubmit={saveHoliday}>
-              <label>Nombre del feriado
-                <input required maxLength={120} value={name} placeholder="Ej.: Santa Rosa de Lima"
-                  onChange={event => setName(event.target.value)} />
-              </label>
-              <button className="button button--secondary" disabled={busy}>{busy ? 'Guardando…' : 'Marcar feriado'}</button>
-            </form>)}
+          {canManage && selectedInMonth && (selectedHoliday
+            ? <button type="button" className="button button--secondary" disabled={busy} onClick={() => void removeHoliday()}>
+                {busy ? 'Guardando…' : 'Quitar feriado'}
+              </button>
+            : <form className="attendance-calendar__form" onSubmit={saveHoliday}>
+                <label>Nombre del feriado
+                  <input required maxLength={120} value={name} placeholder="Ej.: Santa Rosa de Lima"
+                    onChange={event => setName(event.target.value)} />
+                </label>
+                <button className="button button--secondary" disabled={busy}>{busy ? 'Guardando…' : 'Marcar feriado'}</button>
+              </form>)}
+        </>}
       </aside>
     </div>
 
@@ -276,7 +380,8 @@ export function AttendanceCalendar({ onOpenDay }: { onOpenDay?: (day: string) =>
       <span className="is-holiday" aria-hidden="true" />Feriado
       <span className="is-sunday" aria-hidden="true" />Domingo
       <span className="is-today" aria-hidden="true" />Hoy
-      {' · '}{monthHolidays.length === 1 ? '1 feriado este mes' : `${monthHolidays.length} feriados este mes`}
+      <span className="is-birthday" aria-hidden="true" />Cumpleaños
+      {' · '}{birthdayView ? 'Elige un día para ver quién cumple años.' : `Elige un día para ver quién queda por revisar${canManage ? ' o para marcarlo como feriado' : ''}. Los domingos no necesitan marcarse.`}
     </p>
   </section>
 }

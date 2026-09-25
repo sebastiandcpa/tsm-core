@@ -14,11 +14,14 @@ import { GROUP_LABELS, type AttendanceEvent, type AttendancePerson } from '../ty
  * por hora es justamente lo que deja ver esas ráfagas.
  */
 export function MovementFeed({
-  events, people, onOpen,
+  events, people, onOpen, fresh,
 }: {
   events: AttendanceEvent[]
   people: Map<number, AttendancePerson>
   onOpen: (personId: number, trigger: HTMLElement) => void
+  /** Marcaciones que acaban de llegar: se resaltan unos segundos aquí mismo,
+      en vez de repetirse en un aviso flotante. */
+  fresh?: Set<string>
 }) {
   if (events.length === 0) {
     return <p className="panel-note attendance-feed__empty">Todavía no hay marcaciones hoy.</p>
@@ -42,7 +45,7 @@ export function MovementFeed({
             <li>
               <button
                 type="button"
-                className={`attendance-move ${isIn ? 'is-in' : 'is-out'}`}
+                className={`attendance-move ${isIn ? 'is-in' : 'is-out'}${fresh?.has(event.id) ? ' is-fresh' : ''}`}
                 onClick={(click) => onOpen(person.id, click.currentTarget)}
               >
                 <time className="attendance-move__time" dateTime={event.occurredAt}>{time}</time>

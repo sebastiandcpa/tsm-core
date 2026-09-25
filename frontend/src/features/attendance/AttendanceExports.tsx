@@ -5,6 +5,7 @@ import { Icon } from '../../shared/ui/Icon'
 import { GROUP_LABELS, GROUP_ORDER } from './types'
 import { DailyHoursChart, InsightStrip, StateTag, type DailyHours, type VisualTone } from './AttendanceVisuals'
 import { useAttendancePreference } from './useAttendancePreference'
+import { Segmented } from './AttendanceViews'
 import {
   downloadReport, reportCsv, reportHours, reportXlsx, REPORT_ISSUES,
   SHIFT_NAMES, type AttendanceExport,
@@ -26,6 +27,13 @@ const statusLabel: Record<string, string> = {
 }
 const statusTone = (status: string): VisualTone => status === 'COMPLETE' ? 'green'
   : status === 'OPEN' ? 'blue' : status === 'UNSCHEDULED' ? 'neutral' : 'amber'
+
+/** Qué trae cada reporte, en una línea. */
+const KIND_HINTS = {
+  marks: 'Cada marcación del terminal, tal como llegó: hora, sentido y equipo.',
+  calculated: 'Jornal y horas extras calculados con el horario de cada persona.',
+  timesheet: 'Las horas del tareo, con ajustes y justificaciones; si el periodo está aprobado, la versión aprobada.',
+} as const
 
 export function AttendanceExports() {
   const [from, setFrom] = useAttendancePreference('exports.from', recentStart)
@@ -103,16 +111,19 @@ export function AttendanceExports() {
 
   return <section className="workspace-panel attendance-register" aria-label="Reportes de asistencia">
     <h2 className="sr-only">Reportes de asistencia</h2>
-    <p className="attendance-register__note">Elige marcaciones originales, asistencia calculada o el tareo revisado. Para recuperar una versión aprobada, usa el mismo rango y grupo del Tareo. Puedes consultar hasta 31 días.</p>
+    <p className="attendance-register__lead">Hasta 31 días. Para descargar un tareo aprobado, usa el mismo rango y grupo con que se aprobó.</p>
     <form onSubmit={generate}>
       <div className="attendance-register__filters attendance-register__filters--bar">
         <label>Desde<input type="date" required max={to} value={from} onChange={event => { setFrom(event.target.value); setReport(null) }} /></label>
         <label>Hasta<input type="date" required min={from} max={today()} value={to} onChange={event => { setTo(event.target.value); setReport(null) }} /></label>
         <label>Buscar personal<input type="search" placeholder="Nombre, documento o código" value={search} onChange={event => { setSearch(event.target.value); setReport(null) }} /></label>
         <label>Grupo<select value={group} onChange={event => { setGroup(event.target.value); setReport(null) }}><option value="">Todos los grupos</option>{GROUP_ORDER.map(value => <option key={value} value={value}>{GROUP_LABELS[value]}</option>)}</select></label>
-        <label>Tipo de reporte<select value={kind} onChange={event => { setKind(event.target.value as typeof kind); setReport(null) }}><option value="marks">Marcaciones originales</option><option value="calculated">Asistencia calculada</option><option value="timesheet">Tareo revisado</option></select></label>
+        <Segmented label="Tipo de reporte" value={kind} onChange={value => { setKind(value); setReport(null) }} options={[
+          { value: 'marks', label: 'Marcaciones' }, { value: 'calculated', label: 'Asistencia calculada' }, { value: 'timesheet', label: 'Tareo revisado' },
+        ]} />
         <label className="attendance-timesheet__toggle"><input type="checkbox" checked={includeInactive} onChange={event => { setIncludeInactive(event.target.checked); setReport(null) }} />Incluir inactivos</label>
       </div>
+      <p className="attendance-register__hint attendance-report-kind">{KIND_HINTS[kind]}</p>
       <div className="attendance-report-actions"><button className="button button--primary" disabled={busy}><Icon name="reports" size={15} />{busy ? 'Generando…' : 'Generar reporte'}</button>
         {report && <><button type="button" className="button button--secondary" disabled={downloading} onClick={() => void download('xlsx')}><Icon name="download" size={15} />Descargar Excel</button><button type="button" className="button button--secondary" disabled={downloading} onClick={() => void download('csv')}><Icon name="download" size={15} />Descargar CSV</button></>}
       </div>

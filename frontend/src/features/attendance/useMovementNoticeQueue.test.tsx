@@ -42,3 +42,15 @@ it('no anuncia correcciones administrativas como movimientos del terminal', () =
   rerender({ events: [...first, { ...event('2', 'OUT', 4), hikvisionEventId: null }] })
   expect(result.current.current).toBeNull()
 })
+
+it('marca como recién llegadas las marcaciones nuevas y las apaga a los ocho segundos', () => {
+  vi.useFakeTimers()
+  vi.setSystemTime(new Date('2026-09-23T16:04:30-05:00'))
+  const first = [event('1', 'IN', 0)]
+  const { result, rerender } = renderHook(({ events }) => useMovementNoticeQueue('2026-09-23', true, true, events, people), { initialProps: { events: first } })
+  expect(result.current.fresh.size).toBe(0)
+  rerender({ events: [...first, event('2', 'OUT', 4)] })
+  expect([...result.current.fresh]).toEqual(['2'])
+  act(() => vi.advanceTimersByTime(8_000))
+  expect(result.current.fresh.size).toBe(0)
+})

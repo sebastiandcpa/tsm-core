@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type InputHTMLAttributes } from 'react'
 import { deleteJson, patchJson, postJson } from '../../shared/api/client'
 import { useCan } from '../../shared/session'
 import { ApiErrorNotice, EmptyState, SkeletonTable } from '../../shared/ui/PageState'
@@ -105,6 +105,44 @@ function toDraft(schedule: Schedule): Draft {
  * nocturnos y las excepciones de cada persona (quien entra a las 8:00, quien
  * viene el sábado sólo por la mañana). Se asignan por persona en Personal.
  */
+/** Suma minutos a una hora `HH:MM`, dando la vuelta al día. */
+function shiftTime(value: string, minutes: number): string {
+  const [hours, mins] = (value || '00:00').split(':').map(Number)
+  const total = (((hours * 60 + mins + minutes) % 1440) + 1440) % 1440
+  return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`
+}
+
+/**
+ * Hora con rueda calmada. El selector nativo del navegador saltaba varias
+ * horas con un solo giro; aquí la rueda sólo actúa con el campo seleccionado
+ * y cada paso mueve una hora (mitad izquierda) o cinco minutos (mitad
+ * derecha). Escribir la hora sigue funcionando igual.
+ */
+function TimeField({ value, onValue, ...rest }: Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'type'> & { value: string; onValue: (value: string) => void }) {
+  const ref = useRef<HTMLInputElement>(null)
+  const latest = useRef({ value, onValue })
+  latest.current = { value, onValue }
+  useEffect(() => {
+    const input = ref.current
+    if (!input) return
+    let accumulated = 0
+    function onWheel(event: WheelEvent) {
+      if (!input || input.disabled || document.activeElement !== input) return
+      event.preventDefault()
+      accumulated += event.deltaY
+      if (Math.abs(accumulated) < 60) return
+      const direction = accumulated > 0 ? -1 : 1
+      accumulated = 0
+      const rect = input.getBoundingClientRect()
+      const onHours = event.clientX - rect.left < rect.width / 2
+      latest.current.onValue(shiftTime(latest.current.value, direction * (onHours ? 60 : 5)))
+    }
+    input.addEventListener('wheel', onWheel, { passive: false })
+    return () => input.removeEventListener('wheel', onWheel)
+  }, [])
+  return <input ref={ref} type="time" step={300} value={value} onChange={event => onValue(event.target.value)} {...rest} />
+}
+
 export function AttendanceSchedules() {
   const { data, loading, error, refresh } = useResource<Schedule[]>('/api/v1/attendance/schedules')
   const canManage = useCan('attendance.manage')
@@ -152,7 +190,7 @@ export function AttendanceSchedules() {
     try {
       if (draft.id) await patchJson(`/api/v1/attendance/schedules/${draft.id}`, body)
       else await postJson('/api/v1/attendance/schedules', body)
-      setNotice(`Horario «${draft.name}» guardado desde ${effectiveOn}. Las jornadas anteriores conservan su regla.`)
+      setNotice(`Horario «${draft.name}» guardado desde el ${effectiveOn.split('-').reverse().join('/')}. Las jornadas anteriores conservan su regla.`)
       setDraft(null); refresh()
     } catch (reason) { setSaveError(reason as Error) } finally { setSaving(false) }
   }
@@ -170,7 +208,7 @@ export function AttendanceSchedules() {
   return <section className="workspace-panel attendance-register" aria-label="Horarios de trabajo">
     <h2 className="sr-only">Horarios de trabajo</h2>
     <div className="attendance-register__intro">
-      <p className="attendance-register__note">Quien no tiene un horario asignado trabaja con el habitual de su grupo. Los horarios especiales —turno noche, ingreso a otra hora, sábado medio día— se asignan por persona en Personal. Un turno que termina de madrugada cuenta como una sola jornada, la del día en que empezó.</p>
+      <p className="attendance-register__lead">Sin horario asignado rige el habitual del grupo. Los especiales —turno noche, otra hora de ingreso— se asignan por persona en Personal.</p>
       {canManage && <button className="button button--primary" onClick={event => open(emptyDraft(), event.currentTarget)}><Icon name="clock" size={15} />Nuevo horario</button>}
     </div>
     {notice && <p role="status" className="attendance-register__note">{notice}</p>}
@@ -200,22 +238,34 @@ export function AttendanceSchedules() {
           </div>
           {draft.defaultScope && <p className="attendance-register__note">Es el {SCOPE_LABELS[draft.defaultScope].toLowerCase()}: rige a todo el grupo sin horario propio. Las jornadas anteriores a la fecha de vigencia conservan su regla.</p>}
           {draft.id && <div className="attendance-register__filters"><label>Vigente desde<input type="date" required min={historicalCorrection ? undefined : plantToday()} value={effectiveOn} onChange={event => setEffectiveOn(event.target.value)} /></label><label className="attendance-timesheet__toggle"><input type="checkbox" checked={historicalCorrection} onChange={event => setHistoricalCorrection(event.target.checked)} />Corregir un periodo anterior</label></div>}
-          {draft.id && currentSchedule && <p className="attendance-register__note">Antes de guardar: hasta {currentSchedule.potentially_affected ?? currentSchedule.assigned_people} personas pueden usar este horario. {recalculatedDates > 0 ? `Se recalcularán ${recalculatedDates} fechas desde ${effectiveOn} hasta hoy; las anteriores conservarán su regla.` : `Entrará en vigor el ${effectiveOn}; no recalcula fechas anteriores.`} Las asignaciones personales pueden reducir el alcance real.</p>}
+          {draft.id && currentSchedule && <p className="attendance-register__note">Antes de guardar: hasta {currentSchedule.potentially_affected ?? currentSchedule.assigned_people} personas pueden usar este horario. {recalculatedDates > 0 ? `Se ${recalculatedDates === 1 ? 'recalculará 1 fecha' : `recalcularán ${recalculatedDates} fechas`} desde el ${effectiveOn.split('-').reverse().join('/')} hasta hoy; las anteriores conservan su regla.` : `Entrará en vigor el ${effectiveOn.split('-').reverse().join('/')}; no recalcula fechas anteriores.`} Las asignaciones personales pueden reducir el alcance real.</p>}
           {draft.id && historicalCorrection && <p className="attendance-register__note">La corrección recalcula jornadas desde la fecha indicada. El sistema impide cambios que afecten tareos aprobados o cerrados.</p>}
           <table className="attendance-schedule-days">
-            <thead><tr><th>Día</th><th>Entrada</th><th>Salida</th><th>Refrigerio</th><th className="is-number">Jornal</th></tr></thead>
+            <thead><tr><th>Día</th><th>Horario</th><th>Refrigerio</th><th className="is-number">Jornal</th></tr></thead>
             <tbody>{draft.days.map((day, weekday) => {
               const jornal = day.works ? draftJornal(day) : null
+              const overnight = day.works && !!day.end && !!day.start && day.end <= day.start
               return <tr key={weekday} className={day.works ? undefined : 'is-off'}>
                 <th scope="row"><label className="attendance-schedule-days__day"><input type="checkbox" checked={day.works} onChange={event => toggleDay(weekday, event.target.checked)} />{WEEKDAYS[weekday]}</label></th>
-                <td><input type="time" aria-label={`Entrada del ${WEEKDAYS[weekday]}`} required={day.works} disabled={!day.works} value={day.start} onChange={event => setDay(weekday, { start: event.target.value })} /></td>
-                <td><input type="time" aria-label={`Salida del ${WEEKDAYS[weekday]}`} required={day.works} disabled={!day.works} value={day.end} onChange={event => setDay(weekday, { end: event.target.value })} />{day.works && day.end && day.start && day.end <= day.start && <small className="attendance-register__secondary">día siguiente</small>}</td>
-                <td><span className="attendance-schedule-days__break">
-                  <input type="checkbox" aria-label={`Refrigerio el ${WEEKDAYS[weekday]}`} disabled={!day.works} checked={day.hasBreak} onChange={event => setDay(weekday, { hasBreak: event.target.checked })} />
-                  <input type="time" aria-label={`Inicio de refrigerio del ${WEEKDAYS[weekday]}`} disabled={!day.works || !day.hasBreak} required={day.works && day.hasBreak} value={day.breakStart} onChange={event => setDay(weekday, { breakStart: event.target.value })} />
-                  <input type="time" aria-label={`Fin de refrigerio del ${WEEKDAYS[weekday]}`} disabled={!day.works || !day.hasBreak} required={day.works && day.hasBreak} value={day.breakEnd} onChange={event => setDay(weekday, { breakEnd: event.target.value })} />
-                </span></td>
-                <td className="is-number">{day.works ? (jornal === null ? '—' : formatHours(jornal)) : 'Descanso'}</td>
+                <td>{day.works
+                  ? <span className="attendance-time-range">
+                    <TimeField aria-label={`Entrada del ${WEEKDAYS[weekday]}`} required value={day.start} onValue={value => setDay(weekday, { start: value })} />
+                    <span className="attendance-time-range__to" aria-hidden="true">a</span>
+                    <TimeField aria-label={`Salida del ${WEEKDAYS[weekday]}`} required value={day.end} onValue={value => setDay(weekday, { end: value })} />
+                    {overnight && <em className="attendance-time-range__next">+1 día</em>}
+                  </span>
+                  : <span className="attendance-schedule-days__off">Descanso</span>}</td>
+                <td>{day.works && <span className="attendance-schedule-days__break">
+                  <label className="attendance-switch"><input type="checkbox" aria-label={`Refrigerio el ${WEEKDAYS[weekday]}`} checked={day.hasBreak} onChange={event => setDay(weekday, { hasBreak: event.target.checked })} /><span aria-hidden="true" /></label>
+                  {day.hasBreak
+                    ? <span className="attendance-time-range attendance-time-range--quiet">
+                      <TimeField aria-label={`Inicio de refrigerio del ${WEEKDAYS[weekday]}`} required value={day.breakStart} onValue={value => setDay(weekday, { breakStart: value })} />
+                      <span className="attendance-time-range__to" aria-hidden="true">a</span>
+                      <TimeField aria-label={`Fin de refrigerio del ${WEEKDAYS[weekday]}`} required value={day.breakEnd} onValue={value => setDay(weekday, { breakEnd: value })} />
+                    </span>
+                    : <span className="attendance-schedule-days__off">Sin refrigerio</span>}
+                </span>}</td>
+                <td className="is-number">{day.works ? (jornal === null ? '—' : formatHours(jornal)) : '—'}</td>
               </tr>
             })}</tbody>
           </table>

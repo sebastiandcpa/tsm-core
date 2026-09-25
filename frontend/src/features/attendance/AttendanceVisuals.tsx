@@ -52,7 +52,11 @@ export function shiftAxis(nowMinutes: number, shapes: ShiftShape[] = []): ShiftA
   }
   // Sin turno noche el eje no pasa de medianoche, como siempre; con él, llega
   // a la hora en punto siguiente a la última salida.
-  return { from: Math.floor(from / 60) * 60, to: night ? Math.ceil(to / 60) * 60 : Math.min(to, 24 * 60) }
+  const start = Math.floor(from / 60) * 60
+  if (night) return { from: start, to: Math.ceil(to / 60) * 60 }
+  // De día el eje cubre tramos enteros de tres horas: así los rótulos llegan
+  // de borde a borde y la escala queda centrada sobre la barra.
+  return { from: start, to: Math.min(start + Math.ceil((Math.min(to, 24 * 60) - start) / 180) * 180, 24 * 60) }
 }
 
 const clock = (minutes: number) => {
@@ -60,9 +64,19 @@ const clock = (minutes: number) => {
   return `${String(Math.floor(inDay / 60)).padStart(2, '0')}:${String(inDay % 60).padStart(2, '0')}`
 }
 
+/**
+ * Rótulos cada tres horas desde el inicio del eje hasta su final, ambos
+ * incluidos. Si el final no cae en el paso (turno noche, medianoche), se
+ * rotula igual y se quita el anterior cuando quedaría pegado.
+ */
 function ticksOf(axis: ShiftAxis): number[] {
   const ticks: number[] = []
-  for (let minute = Math.ceil(axis.from / 180) * 180; minute < axis.to; minute += 180) ticks.push(minute)
+  for (let minute = axis.from; minute <= axis.to; minute += 180) ticks.push(minute)
+  const last = ticks[ticks.length - 1]
+  if (last !== axis.to) {
+    if (axis.to - last < 150 && ticks.length > 1) ticks.pop()
+    ticks.push(axis.to)
+  }
   return ticks
 }
 

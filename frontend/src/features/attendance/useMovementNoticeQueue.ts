@@ -11,6 +11,8 @@ export interface MovementNotice {
 
 const NOTICE_MS = 5_000
 const RECENT_MS = 5 * 60_000
+/** Cuánto se resalta una marcación nueva dentro de «Movimientos de hoy». */
+const FRESH_MS = 8_000
 
 /** Solo anuncia marcaciones nuevas mientras Hoy está a la vista. La primera
  * carga establece el punto de partida y nunca repite el historial del día. */
@@ -23,6 +25,7 @@ export function useMovementNoticeQueue(
 ) {
   const seen = useRef<{ day: string; ids: Set<string> } | null>(null)
   const [queue, setQueue] = useState<MovementNotice[]>([])
+  const [fresh, setFresh] = useState<string[]>([])
 
   useEffect(() => {
     if (!ready || !day) return
@@ -48,7 +51,12 @@ export function useMovementNoticeQueue(
       setQueue([])
       return
     }
-    if (recent.length) setQueue(current => [...current, ...recent])
+    if (recent.length) {
+      setQueue(current => [...current, ...recent])
+      const ids = recent.map(notice => notice.id)
+      setFresh(current => [...current, ...ids])
+      window.setTimeout(() => setFresh(current => current.filter(id => !ids.includes(id))), FRESH_MS)
+    }
   }, [day, ready, enabled, events, people])
 
   useEffect(() => {
@@ -62,5 +70,5 @@ export function useMovementNoticeQueue(
     return () => window.clearTimeout(timer)
   }, [current?.id])
 
-  return { current, pending: Math.max(0, queue.length - 1) }
+  return { current, pending: Math.max(0, queue.length - 1), fresh: new Set(fresh) }
 }

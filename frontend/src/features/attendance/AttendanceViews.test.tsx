@@ -14,9 +14,32 @@ it('permite consultar personal sin ofrecer edición al lector', async () => {
   render(<AttendancePeople />)
   await screen.findByText('Persona de prueba')
   expect(screen.queryByRole('button', { name: /Editar/ })).toBeNull()
-  await userEvent.selectOptions(screen.getByLabelText('Estado'), 'inactive')
+  await userEvent.click(screen.getByRole('button', { name: /Inactivos/ }))
   expect(screen.queryByText('Persona de prueba')).toBeNull()
 })
+
+it('muestra a los inactivos con su conteo y deja reactivarlos desde Editar', async () => {
+  const inactive = { ...person, id: 2, name: 'Persona inactiva', active: false, inactive_since: '2026-09-20', inactive_reason: 'Renuncia' }
+  const fetcher = vi.fn(async (_path: RequestInfo | URL, _options?: RequestInit) => response([person, inactive]))
+  vi.stubGlobal('fetch', fetcher)
+  render(<SessionProvider user={{ id: 1, display_name: 'Admin', roles: [], permissions: ['attendance.manage'] }}><AttendancePeople /></SessionProvider>)
+  await screen.findByText('Persona de prueba')
+  expect(screen.queryByText('Persona inactiva')).toBeNull()
+  const filter = screen.getByRole('button', { name: /Inactivos/ })
+  expect(filter.textContent).toContain('1')
+  await userEvent.click(filter)
+  expect(screen.getByText('Persona inactiva')).toBeTruthy()
+  expect(screen.getByText(/Desde 20\/09\/2026 · Renuncia/)).toBeTruthy()
+  await userEvent.click(screen.getByRole('button', { name: /Editar a Persona inactiva/ }))
+  await userEvent.click(screen.getByRole('button', { name: 'Reactivar persona' }))
+  expect(screen.getByRole('dialog', { name: /Reactivar a Persona inactiva/ })).toBeTruthy()
+  await userEvent.type(screen.getByLabelText('Motivo'), 'Reingreso')
+  await userEvent.click(screen.getByRole('button', { name: 'Confirmar reactivación' }))
+  await waitFor(() => expect(fetcher.mock.calls.some(call => {
+    const [path, options] = call as unknown as [string, RequestInit]
+    return path.endsWith('/people/2') && options.method === 'PATCH' && JSON.parse(String(options.body)).active === true
+  })).toBe(true))
+}, 20_000)
 
 it('guarda los datos administrativos con el permiso de administración', async () => {
   const fetcher = vi.fn(async (_path: RequestInfo | URL, _options?: RequestInit) => response([person]))

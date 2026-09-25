@@ -176,3 +176,10 @@ export const ATTENDANCE_JUSTIFY_PERMISSION = 'attendance.justify'
  * RR. HH. administra el resto del módulo sin llegar a esta pestaña.
  */
 export const ATTENDANCE_DEVICES_PERMISSION = 'attendance.devices.manage'
+
+/** Incidencias de una jornada, como las nombra la pantalla. */
+export const ATTENDANCE_ISSUE_LABELS: Record<string, string> = {
+  MISSING_IN: 'Falta ingreso', MISSING_OUT: 'Falta salida', REPEATED_IN: 'Ingresos consecutivos',
+  OUT_BEFORE_IN: 'Salida anterior al ingreso', DUPLICATE_MARK: 'Marcación duplicada',
+  LATE: 'Ingreso tardío', NO_RECORD: 'Sin registro por verificar', INACTIVE_MARK: 'Marcación recibida durante baja',
+}
