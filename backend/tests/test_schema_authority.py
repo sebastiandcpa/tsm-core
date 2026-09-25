@@ -223,3 +223,17 @@ def test_schema_required_message_names_the_runtime_database(app):
         assert 'Base de datos en uso' in message
         # Sanitized: a password can never reach the client.
         assert 'password' not in message.lower()
+
+
+def test_a_snapshot_missing_any_capability_is_reread(app, monkeypatch):
+    """A migration applied while workers run must show up without a restart."""
+    from dataclasses import replace
+    from utils import schema_capabilities as module
+
+    full = module.SchemaCapabilities(alembic_revision='20260925_0069', **{
+        name: True for name in module.SchemaCapabilities.__dataclass_fields__
+        if name.startswith('supports_')
+    })
+    assert module._is_complete(full)
+    assert not module._is_complete(replace(full, supports_attendance=False))
+    assert not module._is_complete(replace(full, supports_ot_documento_origen=False))

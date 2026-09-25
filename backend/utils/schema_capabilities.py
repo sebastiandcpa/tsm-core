@@ -4,7 +4,7 @@ Alembic remains the source of truth.  This module reads its current revision at
 most once per process/engine and never repairs or migrates the active database.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 import os
 import time
 from threading import Lock
@@ -177,17 +177,19 @@ def _read_capabilities(engine):
 
 
 def _is_complete(capabilities):
-    return bool(capabilities) and all((
-        capabilities.supports_v5_foundations,
-        capabilities.supports_v5_packing_list_revisions,
-        capabilities.supports_v5_production_route_versions,
-        capabilities.supports_v5_production_execution,
-        capabilities.supports_v5_production_backfill,
-        capabilities.supports_v6_production_labor,
-        capabilities.supports_manual_ot_routes,
-        capabilities.supports_tracking_photo_capture_date,
-        capabilities.supports_tracking_documents_v2,
-    ))
+    """Every capability present: nothing a later migration could still add.
+
+    It reads every ``supports_*`` field instead of a hand-kept list. The list
+    stopped at the V5/V6 flags, so a snapshot without attendance or the OT
+    origin columns counted as complete, was cached for the life of the
+    process, and a migration applied afterwards stayed invisible until a
+    restart (it happened with 20260925_0069).
+    """
+    return bool(capabilities) and all(
+        getattr(capabilities, item.name)
+        for item in fields(capabilities)
+        if item.name.startswith('supports_')
+    )
 
 
 def _is_fresh(capabilities):
