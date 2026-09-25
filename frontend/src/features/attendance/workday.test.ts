@@ -83,13 +83,14 @@ describe('workdayHours · planta', () => {
     expect(hours.jornalMinutes).toBe(3 * 60)
   })
 
-  it('llegar antes de hora no infla el jornal: el exceso pasa a H.S.', () => {
+  it('las labores empiezan a la hora del horario: llegar antes no suma', () => {
+    // Horario de 7:00 a 16:00: marcar a las 6:30 no genera media hora extra.
     const hours = workdayHours(
-      [mark(TUESDAY, '05:00', 'IN'), mark(TUESDAY, '16:00', 'OUT')],
+      [mark(TUESDAY, '06:30', 'IN'), mark(TUESDAY, '16:00', 'OUT')],
       'PRODUCTION', TUESDAY, at(TUESDAY, '17:00'),
     )
     expect(hours.jornalMinutes).toBe(8 * 60)
-    expect(hours.overtimeMinutes).toBe(2 * 60)
+    expect(hours.overtimeMinutes).toBe(0)
     expect(hours.jornalMinutes + hours.overtimeMinutes).toBe(hours.workedMinutes)
   })
 
@@ -114,10 +115,10 @@ describe('workdayHours · planta', () => {
 
   it('no marca tardanza dentro de la tolerancia', () => {
     const hours = workdayHours(
-      [mark(TUESDAY, '07:04', 'IN'), mark(TUESDAY, '16:00', 'OUT')],
+      [mark(TUESDAY, '07:15', 'IN'), mark(TUESDAY, '16:00', 'OUT')],
       'PRODUCTION', TUESDAY, at(TUESDAY, '17:00'),
     )
-    expect(LATE_TOLERANCE_MINUTES).toBe(5)
+    expect(LATE_TOLERANCE_MINUTES).toBe(15)
     expect(hours.lateMinutes).toBe(0)
   })
 

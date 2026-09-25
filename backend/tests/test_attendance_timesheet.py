@@ -222,3 +222,32 @@ def test_todays_open_workday_counts_hours_until_now(client, app, terminal):
     cell = sheet['people'][0]['days'][MONDAY.isoformat()]
     assert (cell['state'], cell['jornal_minutes'], cell['provisional']) == ('OPEN', 360, True)
     assert closed_only['jornal_minutes'] == 0  # el reporte descargable sigue contando sólo lo cerrado
+
+
+def test_labor_starts_at_the_schedule_not_at_the_early_mark(client, app, terminal):
+    """Entrar 6:30 con horario 7:00–16:00 no suma media hora: cuenta desde las 7:00."""
+    from services.attendance_legacy_report import build_report
+    _since_before(app, terminal['person_id'])
+    _deliver(client, terminal, [(MONDAY, 6, 30, 'IN'), (MONDAY, 16, 0, 'OUT')])
+    with app.app_context():
+        row = build_report({'from': MONDAY.isoformat(), 'to': MONDAY.isoformat()}, NOW)['rows'][0]
+    assert (row['jornal_minutes'], row['overtime_minutes']) == (480, 0)
+    assert row['raw_minutes'] == 9 * 60
+    assert row['first_in'].startswith(f'{MONDAY.isoformat()}T11:30')  # la marcación no cambia
+
+
+def test_fifteen_minutes_late_is_tolerated_and_the_sixteenth_costs_half_an_hour(client, app, terminal):
+    from services.attendance_legacy_report import build_report
+    _since_before(app, terminal['person_id'])
+    tuesday = MONDAY + timedelta(days=1)
+    _deliver(client, terminal, [
+        (MONDAY, 7, 15, 'IN'), (MONDAY, 16, 0, 'OUT'),
+        (tuesday, 7, 16, 'IN'), (tuesday, 16, 0, 'OUT'),
+    ])
+    with app.app_context():
+        rows = {row['date']: row for row in build_report(
+            {'from': MONDAY.isoformat(), 'to': tuesday.isoformat()}, NOW)['rows']}
+    on_time, late = rows[MONDAY.isoformat()], rows[tuesday.isoformat()]
+    assert 'LATE' not in on_time['issues'] and on_time['jornal_minutes'] == 480
+    assert 'LATE' in late['issues'] and late['late_minutes'] == 16
+    assert late['jornal_minutes'] == 450

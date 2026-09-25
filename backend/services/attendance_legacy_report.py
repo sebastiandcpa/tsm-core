@@ -17,6 +17,11 @@ from services.attendance_service import AttendanceError, active_on
 from utils.plant_time import plant_day
 
 
+#: Tolerancia de ingreso: hasta 15 minutos tarde no es tardanza ni descuenta.
+#: Desde el minuto 16 se descuenta media hora (ver el redondeo de ``report_day``).
+LATE_TOLERANCE_MINUTES = 15
+
+
 def iso(value):
     return value.replace(tzinfo=timezone.utc).isoformat() if value else None
 
@@ -97,7 +102,7 @@ def report_day(person, day, events, window, holiday, now, count_open=False):
     if opened and (not current or now > close):
         issues.append('MISSING_OUT')
     late = max(0, int((first_in - start).total_seconds() // 60)) if first_in and scheduled and not holiday else 0
-    if late > 5:
+    if late > LATE_TOLERANCE_MINUTES:
         issues.append('LATE')
     else:
         late = 0
@@ -107,7 +112,13 @@ def report_day(person, day, events, window, holiday, now, count_open=False):
     counted, until = sessions, last_out
     if count_open and opened and current and now > opened:
         counted, until = sessions + [(opened, now)], now
-    raw = round(sum((out_at - in_at).total_seconds() for in_at, out_at in counted) / 60)
+    # Las labores empiezan a la hora del horario: quien entra a las 6:30 con
+    # horario desde las 7:00 empieza a contar a las 7:00, también en las horas
+    # brutas. Sin jornada programada cuenta desde que llegó.
+    raw = round(sum(
+        max(0, (out_at - (max(in_at, start) if scheduled else in_at)).total_seconds())
+        for in_at, out_at in counted
+    ) / 60)
     effective, lunch_overlap = 0, 0
     for in_at, out_at in counted:
         # Sin jornada programada no hay hora de ingreso contra la que ajustar:

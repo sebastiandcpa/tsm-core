@@ -25,12 +25,13 @@ import type { AttendanceEvent, AttendanceGroup, DaySchedule } from './types'
  *   en planta, 18:30 en oficina. Quien entra tarde no genera H.S. antes de esa
  *   hora, sólo menos jornal —entrar 9:00 y salir 19:00 son 6 h de jornal y 3
  *   de H.S.
+ * - Las labores empiezan a la hora de ingreso del horario: quien marca a las
+ *   6:30 con horario desde las 7:00 empieza a contar a las 7:00. Llegar antes
+ *   no suma jornal ni horas extras.
  * - Un día sin horario programado —domingo, o sábado para oficina— no tiene
- *   jornal: todo lo trabajado es suplementario.
+ *   jornal: todo lo trabajado es suplementario, desde que llegó.
  *
- * Invariante: `jornalMinutes + overtimeMinutes === workedMinutes`. El tope del
- * jornal existe para que llegar antes de hora no infle la jornada; ese exceso
- * no se pierde, pasa a suplementario.
+ * Invariante: `jornalMinutes + overtimeMinutes === workedMinutes`.
  */
 
 export interface WorkSchedule {
@@ -78,12 +79,11 @@ export const SCHEDULES: Record<AttendanceGroup, WorkSchedule> = {
 /**
  * Minutos de tolerancia antes de contar una entrada como tardanza.
  *
- * Sin tolerancia la pantalla se llena de «1 min tarde» y el aviso deja de
- * significar algo: el caso que importa —alguien que entró a las nueve— se
- * pierde entre el ruido. Cinco minutos es el margen de la cola en la puerta.
- * Vive aquí, con nombre, para que cambiarlo sea una decisión visible.
+ * Es la tolerancia de planilla: hasta 15 minutos tarde no es tardanza ni
+ * descuenta; desde el minuto 16 se descuenta media hora. La misma regla que
+ * `LATE_TOLERANCE_MINUTES` en `services/attendance_legacy_report.py`.
  */
-export const LATE_TOLERANCE_MINUTES = 5
+export const LATE_TOLERANCE_MINUTES = 15
 
 export interface WorkdayHours {
   /** Tiempo efectivamente presente, ya sin refrigerio. */
@@ -187,7 +187,10 @@ export function workdayHours(
 
   let beforeClose = 0
   let afterClose = 0
-  for (const [from, to] of segments) {
+  for (const [arrived, to] of segments) {
+    // Con jornada programada se cuenta desde la hora de ingreso del horario.
+    const from = plan.scheduled ? Math.max(arrived, plan.start) : arrived
+    if (to <= from) continue
     const dayEnd = Math.min(to, plan.end)
     if (dayEnd > from) beforeClose += (dayEnd - from) - overlap(from, dayEnd, plan.breakStart, plan.breakEnd)
     const extraFrom = Math.max(from, plan.end)
