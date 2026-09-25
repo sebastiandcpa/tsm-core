@@ -198,17 +198,54 @@ def actualizar_fecha_termino(id):
 @gestion_ot_bp.route('/api/seguimiento/<int:id>')
 @login_required
 # Tracking consultation follows the OT Workspace rule: anyone who may
-# consult an OT may read its tracking content.
+# consult an OT may read its tracking summary. Messages and photographs keep
+# their own read permissions (see ``tracking_content_for_user``).
 @permission_required('ot.view')
 def seguimiento_data(id):
     work_order = db.session.get(CatalogoOT, id)
     if ((work_order is None) or work_order.archivado):
         return (jsonify({'success': False, 'error': 'La OT no existe.'}), 404)
     try:
-        return jsonify(_build_tracking_summary(id))
+        return jsonify(tracking_content_for_user(_build_tracking_summary(id), current_user))
     except Exception:
         traceback.print_exc()
         return (jsonify({'success': False, 'error': 'No se pudo actualizar el seguimiento.'}), 500)
+
+def content_access(user):
+    """Qué contenido publicado de la OT puede leer este usuario.
+
+    ``ot.view`` abre la OT; los mensajes, las fotografías y los documentos
+    tienen su propio permiso de lectura y no se heredan de él.
+    """
+    return {
+        'messages': bool(user.has_permission('messages.view')),
+        'photos': bool(user.has_permission('photos.view')),
+        'documents': bool(user.has_permission('documents.view')),
+    }
+
+
+def tracking_content_for_user(tracking, user):
+    """El resumen de seguimiento sin el contenido que el usuario no puede leer.
+
+    Lo que falta llega como ``None`` —«sin permiso»—, nunca como una lista
+    vacía, que diría «no hay». Los mensajes visibles llevan su marca de aviso
+    importante y la lectura del propio usuario.
+    """
+    from services import notification_service
+
+    access = content_access(user)
+    tracking = dict(tracking)
+    if access['messages']:
+        tracking['manual_messages'] = notification_service.decorate_messages(
+            list(tracking.get('manual_messages') or []), user,
+        )
+    else:
+        tracking['manual_messages'] = None
+    if not access['photos']:
+        tracking['photos'] = None
+    tracking['content_access'] = access
+    return tracking
+
 
 def _tracking_photo_model():
     """The mapper that may read fecha_captura, or the pre-0029 one.
@@ -481,6 +518,19 @@ def guardar_fotos_seguimiento(id):
             mensaje=f'Publicó {len(selected_ids)} fotografía(s) en Seguimiento.',
             tipo='audit',
         ))
+        if incoming_ids:
+            # Reordenar o retirar no es publicar: sólo avisa lo que entró ahora.
+            from services import notification_service
+            notification_service.emit(
+                'PHOTOS_PUBLISHED',
+                categoria='order.photos',
+                dedupe_key=f'photos:{id}:{_ids_digest(incoming_ids)}',
+                entidad_tipo='fotos_seguimiento',
+                entidad_id=id,
+                ot_id=id,
+                actor=current_user,
+                datos={'count': len(incoming_ids)},
+            )
         db.session.commit()
         from controllers.reporte_fotografico_controller import invalidate_photo_count_cache
         invalidate_photo_count_cache(id)
@@ -490,6 +540,12 @@ def guardar_fotos_seguimiento(id):
         db.session.rollback()
         current_app.logger.exception('tracking_photos_save_failed exception_type=%s', type(error).__name__, extra={'ot_id': id})
         return (jsonify({'success': False, 'error': 'No fue posible guardar las fotografías de seguimiento.'}), 500)
+
+def _ids_digest(ids):
+    """Huella estable de un conjunto de ids de Drive para deduplicar avisos."""
+    import hashlib
+    return hashlib.sha1('|'.join(sorted(ids)).encode('utf-8')).hexdigest()
+
 
 PHOTO_MEDIA_MAX_AGE = max(0, int(os.environ.get('TRACKING_PHOTO_MEDIA_MAX_AGE', str(24 * 3600))))
 
@@ -509,9 +565,9 @@ def _photo_media_response(response, etag):
 
 @gestion_ot_bp.get('/seguimiento/fotos/<int:photo_id>/miniatura')
 @login_required
-# Tracking consultation follows the OT Workspace rule: anyone who may
-# consult an OT may read its tracking content.
+# Published photographs keep their own read permission on top of ``ot.view``.
 @permission_required('ot.view')
+@permission_required('photos.view')
 def seguimiento_photo_thumbnail(photo_id):
     """A gallery-sized preview, rendered by Drive rather than downloaded whole.
 
@@ -553,9 +609,9 @@ def seguimiento_photo_thumbnail(photo_id):
 
 @gestion_ot_bp.get('/seguimiento/fotos/<int:photo_id>/imagen')
 @login_required
-# Tracking consultation follows the OT Workspace rule: anyone who may
-# consult an OT may read its tracking content.
+# Published photographs keep their own read permission on top of ``ot.view``.
 @permission_required('ot.view')
+@permission_required('photos.view')
 def seguimiento_photo_image(photo_id):
     """The original photograph, fetched only when somebody opens it."""
     from services import drive_media

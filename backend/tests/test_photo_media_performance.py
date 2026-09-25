@@ -149,6 +149,18 @@ def published(app, ids):
         ]
 
 
+@pytest.fixture()
+def photo_reader(app, ids):
+    """Quien consulta fotografías tiene ``photos.view``; ``ot.view`` sólo abre la OT.
+
+    El usuario heredado «viewer» se sincroniza con Producción Planta, que no
+    tiene ``photos.view``. Gerencia consulta el seguimiento sin publicar nada.
+    """
+    with app.app_context():
+        _grant_catalog_role(ids['users']['viewer'], 'gerencia')
+    return ids['users']['viewer']
+
+
 # --- cards read previews, not originals -------------------------------------
 
 def test_the_workspace_offers_a_thumbnail_for_every_published_photograph(
@@ -167,7 +179,7 @@ def test_the_workspace_offers_a_thumbnail_for_every_published_photograph(
 
 
 def test_a_card_costs_one_metadata_call_and_one_small_response(
-    app, client, login, published, drive,
+    app, client, login, published, photo_reader, drive,
 ):
     login('viewer')
     response = client.get(f'/seguimiento/fotos/{published[0]}/miniatura')
@@ -183,7 +195,7 @@ def test_a_card_costs_one_metadata_call_and_one_small_response(
 
 
 def test_a_second_viewer_of_the_same_card_reaches_no_drive_at_all(
-    app, client, login, published, drive,
+    app, client, login, published, photo_reader, drive,
 ):
     login('viewer')
     first = client.get(f'/seguimiento/fotos/{published[0]}/miniatura')
@@ -198,7 +210,7 @@ def test_a_second_viewer_of_the_same_card_reaches_no_drive_at_all(
 
 
 def test_a_returning_browser_revalidates_instead_of_downloading(
-    app, client, login, published, drive,
+    app, client, login, published, photo_reader, drive,
 ):
     login('viewer')
     first = client.get(f'/seguimiento/fotos/{published[0]}/miniatura')
@@ -215,7 +227,7 @@ def test_a_returning_browser_revalidates_instead_of_downloading(
 
 
 def test_the_original_is_downloaded_only_when_the_photograph_is_opened(
-    app, client, login, published, drive,
+    app, client, login, published, photo_reader, drive,
 ):
     login('viewer')
     client.get(f'/seguimiento/fotos/{published[0]}/miniatura')
@@ -229,7 +241,7 @@ def test_the_original_is_downloaded_only_when_the_photograph_is_opened(
 
 
 def test_a_requested_size_is_snapped_to_an_allowed_one(
-    app, client, login, published, drive,
+    app, client, login, published, photo_reader, drive,
 ):
     """The endpoint serves previews, not arbitrary image resizing."""
     login('viewer')
@@ -240,7 +252,7 @@ def test_a_requested_size_is_snapped_to_an_allowed_one(
 
 
 def test_a_photograph_drive_has_no_thumbnail_for_fails_honestly(
-    app, client, login, published, monkeypatch, drive,
+    app, client, login, published, photo_reader, monkeypatch, drive,
 ):
     def no_thumbnail(*_args, **_kwargs):
         raise drive_media.ThumbnailUnavailable('sin miniatura')
@@ -551,7 +563,7 @@ def test_generating_a_report_stays_a_reports_capability(
 # --- when Drive is not configured at all -------------------------------------
 
 def test_media_says_when_the_server_has_no_drive_credentials(
-    app, client, login, published, monkeypatch,
+    app, client, login, published, photo_reader, monkeypatch,
 ):
     """A 503 that names the real problem instead of blaming the network.
 
@@ -575,7 +587,7 @@ def test_media_says_when_the_server_has_no_drive_credentials(
 
 
 def test_a_configured_but_failing_client_still_reads_as_unreachable(
-    app, client, login, published, monkeypatch,
+    app, client, login, published, photo_reader, monkeypatch,
 ):
     monkeypatch.setattr(
         report_controller, '_load_drive_credential_data',

@@ -536,6 +536,7 @@ def confirm_origin_document(order, documento, *, actor, is_new):
     antes = _instantanea(origin, sub_ot_antes)
 
     conservados = []
+    fin_doc_fijado = None
     for nombre in CAMPOS:
         valor = limpio[nombre]
         if nombre == 'doc_fecha_termino':
@@ -545,6 +546,7 @@ def confirm_origin_document(order, documento, *, actor, is_new):
             vigente = origin.comp_termino_original
             if vigente is None:
                 origin.comp_termino_original = valor
+                fin_doc_fijado = valor
             elif valor is not None and valor != vigente:
                 # El término original es inmutable: se deja constancia de lo
                 # que dice el documento, pero no se reescribe.
@@ -609,4 +611,40 @@ def confirm_origin_document(order, documento, *, actor, is_new):
     )
     db.session.delete(analisis)
     db.session.flush()
+    _notify_fin_doc(order, fin_doc_fijado, conservados, actor=actor, is_new=is_new)
     return {'documento_id': None, 'conservados': conservados}
+
+
+def _notify_fin_doc(order, fijado, conservados, *, actor, is_new):
+    """Avisa de los dos únicos cambios posibles del Fin doc., en esta transacción.
+
+    El Fin doc. es inmutable una vez escrito: sólo puede fijarse en una OT que
+    no lo tenía, o quedar en discrepancia con un documento posterior que dice
+    otra cosa. Crear la OT no es un cambio.
+    """
+    from services import notification_service
+
+    if fijado is not None and not is_new:
+        notification_service.emit(
+            'FIN_DOC_SET',
+            categoria='order.fin_doc',
+            dedupe_key=f'fin_doc:{order.item}:set',
+            entidad_tipo='ot_origen',
+            entidad_id=order.item,
+            ot_id=order.item,
+            actor=actor,
+            datos={'previous': None, 'current': fijado.isoformat()},
+        )
+    for diferencia in conservados:
+        if diferencia['campo'] != 'doc_fecha_termino':
+            continue
+        notification_service.emit(
+            'FIN_DOC_DISCREPANCY',
+            categoria='order.fin_doc',
+            dedupe_key=f'fin_doc:{order.item}:discrepancy:{diferencia["documento"]}',
+            entidad_tipo='ot_origen',
+            entidad_id=order.item,
+            ot_id=order.item,
+            actor=actor,
+            datos={'current': diferencia['vigente'], 'document': diferencia['documento']},
+        )

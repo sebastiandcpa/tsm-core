@@ -31,6 +31,7 @@ OT_PLAN_PROCESO_REVISION = '20260912_0042'
 OT_NOTA_OPERATIVA_REVISION = '20260913_0044'
 OT_DOCUMENTO_ORIGEN_REVISION = '20260913_0045'
 ATTENDANCE_REVISION = '20260925_0069'
+NOTIFICATIONS_REVISION = '20260925_0070'
 
 
 @dataclass(frozen=True)
@@ -77,6 +78,9 @@ class SchemaCapabilities:
     #: 20260925_0069: personal, periodos, incidencias, alertas duraderas y
     #: vínculo con la ficha de producción.
     supports_attendance: bool = False
+    #: 20260925_0070: notificaciones, destinatarios, suscripciones, mensajes
+    #: importantes con su lectura y anticipación de vencimiento por OT.
+    supports_notifications: bool = False
 
 
 _capabilities_lock = Lock()
@@ -173,6 +177,7 @@ def _read_capabilities(engine):
             revision, OT_DOCUMENTO_ORIGEN_REVISION,
         ),
         supports_attendance=_at_least(revision, ATTENDANCE_REVISION),
+        supports_notifications=_at_least(revision, NOTIFICATIONS_REVISION),
     )
 
 

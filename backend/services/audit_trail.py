@@ -60,6 +60,8 @@ ACCIONES = frozenset({
     'OT_DOCUMENTO_ORIGEN_CARGADO',
     'OT_REABIERTA',
     'OT_CANCELADA',
+    # Anticipación del recordatorio de vencimiento del Fin doc. de la OT.
+    'OT_AVISO_VENCIMIENTO_CONFIGURADO',
 })
 
 #: Acciones que no admiten un cambio sin explicación.

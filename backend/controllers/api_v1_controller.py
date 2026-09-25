@@ -82,6 +82,7 @@ from controllers.production_route_controller import register_route_routes
 from controllers.requirements_controller import register_requirement_routes
 from controllers.planning_controller import register_planning_routes
 from controllers.attendance_controller import register_attendance_routes
+from controllers.notifications_controller import register_notification_routes
 
 import controllers.reporte_fotografico_controller as photo_reports
 from controllers.reporte_fotografico_controller import (
@@ -178,6 +179,7 @@ register_route_routes(api_v1_bp, api_error, api_permission_required)
 register_requirement_routes(api_v1_bp, api_error, api_permission_required)
 register_planning_routes(api_v1_bp, api_error, api_permission_required)
 register_attendance_routes(api_v1_bp, api_error, api_permission_required)
+register_notification_routes(api_v1_bp, api_error, api_permission_required)
 
 
 def _visible_legacy_routes(order):
@@ -533,18 +535,26 @@ def update_order_resource(order_id):
 def order_workspace_resource(order_id):
     """Read-only OT detail. Operational matrix stays under Production."""
     try:
-        from controllers.gestion_ot_controller import _build_tracking_summary
+        from controllers.gestion_ot_controller import (
+            _build_tracking_summary, content_access, tracking_content_for_user,
+        )
         from models.documento_seguimiento import DocumentoSeguimiento
 
         summary = get_order_summary(order_id)
         if summary is None:
             return api_error('ORDER_NOT_FOUND', 'La orden solicitada no existe.', 404)
-        tracking = _build_tracking_summary(order_id)
+        # ``ot.view`` abre la OT; mensajes, fotografías y documentos exigen
+        # además su propio permiso de lectura. Sin él la sección llega como
+        # ``None`` (sin permiso), no vacía.
+        access = content_access(current_user)
+        tracking = tracking_content_for_user(
+            _build_tracking_summary(order_id), current_user,
+        )
         schema_capabilities = get_schema_capabilities()
         documents = DocumentoSeguimiento.query.filter_by(ot_id=order_id).order_by(
             DocumentoSeguimiento.fecha_actualizacion.desc(),
             DocumentoSeguimiento.id.desc(),
-        ).all()
+        ).all() if access['documents'] else []
         uploaders = {
             user.id: user.nombre for user in Usuario.query.filter(
                 Usuario.id.in_({
@@ -577,7 +587,7 @@ def order_workspace_resource(order_id):
                 for document in documents if document.categoria == category
             ]
             for category in ('planos', 'otros')
-        }
+        } if access['documents'] else None
         # A subsection that cannot be served by the live schema is reported as
         # such instead of being silently emptied or failing the whole response.
         section_errors = {}
@@ -606,6 +616,10 @@ def order_workspace_resource(order_id):
                 'manage_tracking': current_user.has_permission('production.edit'),
                 # Photo report stays a Reports action (docs/TRACEABILITY_MATRIX.md).
                 'generate_photo_report': current_user.has_permission('reports.generate'),
+                # Lectura del contenido publicado: cada uno con su permiso.
+                'view_messages': access['messages'],
+                'view_photos': access['photos'],
+                'view_documents': access['documents'],
                 'tracking_documents_v2': bool(getattr(
                     schema_capabilities,
                     'supports_tracking_documents_v2',
@@ -1467,6 +1481,12 @@ _ACCOUNT_ONLY_USER_TABLES = frozenset({
     'auth_password_reset_requests',
     'auth_security_events',
     'auth_user_presence',
+    # Estado personal de la campana: qué recibió, qué silenció, qué vio. No es
+    # autoría de nada; la confirmación de lectura de un mensaje sí lo es y por
+    # eso no está aquí.
+    'notificacion_destinatarios',
+    'notificacion_suscripciones',
+    'notificacion_alertas_vistas',
 })
 
 
@@ -1570,6 +1590,8 @@ def delete_user(user_id):
         AuthUserPresence.query.filter_by(user_id=user_id).delete(
             synchronize_session=False
         )
+        from services.notification_service import forget_user
+        forget_user(user_id)
         db.session.delete(user)
         db.session.commit()
         current_app.logger.info(

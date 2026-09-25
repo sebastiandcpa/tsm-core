@@ -32,6 +32,22 @@ def _publish(app, ids, names):
         db.session.commit()
 
 
+def _grant_reader(app, ids):
+    """El lector «viewer» con un rol de consulta que incluye ``photos.view``.
+
+    El usuario heredado se sincroniza con Producción Planta, que sólo tiene
+    ``ot.view``: abre la OT pero no lee fotografías. Gerencia consulta sin escribir.
+    """
+    from models.usuario import RolSistema, Usuario
+    from utils.production_schema import ensure_production_storage_schema
+
+    with app.app_context():
+        ensure_production_storage_schema()
+        user = db.session.get(Usuario, ids['users']['viewer'])
+        user.roles = [RolSistema.query.filter_by(clave='gerencia').one()]
+        db.session.commit()
+
+
 def _photos(client, ids):
     response = client.get(f"/api/seguimiento/{ids['ot']}")
     assert response.status_code == 200, response.data[:300]
@@ -41,6 +57,7 @@ def _photos(client, ids):
 def test_every_instant_carries_its_offset(app, client, login, ids):
     """Without the marker a browser read 20:26 UTC as 20:26 local: +5 hours."""
     _publish(app, ids, ['avance-armado.jpg'])
+    _grant_reader(app, ids)
     login('viewer')
 
     photo = _photos(client, ids)[0]
@@ -54,6 +71,7 @@ def test_every_instant_carries_its_offset(app, client, login, ids):
 def test_a_timestamp_named_photograph_reports_its_capture_day(app, client, login, ids):
     """Published in September, taken in August: the gallery must say August."""
     _publish(app, ids, ['1786980558188.jpg', 'd3d7a188-663b-433e-8776-1a2b.jpg'])
+    _grant_reader(app, ids)
     login('viewer')
 
     captured, plain = _photos(client, ids)

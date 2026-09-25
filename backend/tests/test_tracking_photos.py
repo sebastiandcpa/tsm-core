@@ -3,6 +3,22 @@ from db_config import db
 from models.produccion import FotoSeguimiento
 
 
+def _grant_reader(app, ids):
+    """El lector «viewer» con un rol de consulta que incluye ``photos.view``.
+
+    El usuario heredado se sincroniza con Producción Planta, que sólo tiene
+    ``ot.view``: abre la OT pero no lee fotografías. Gerencia consulta sin escribir.
+    """
+    from models.usuario import RolSistema, Usuario
+    from utils.production_schema import ensure_production_storage_schema
+
+    with app.app_context():
+        ensure_production_storage_schema()
+        user = db.session.get(Usuario, ids['users']['viewer'])
+        user.roles = [RolSistema.query.filter_by(clave='gerencia').one()]
+        db.session.commit()
+
+
 def _mock_drive_gallery(monkeypatch):
     monkeypatch.setattr(report_controller, 'get_drive_service', lambda: object())
     monkeypatch.setattr(
@@ -70,6 +86,7 @@ def test_admin_publishes_ordered_drive_photos(
             'Habilitado 01.jpg',
         ]
 
+    _grant_reader(app, ids)
     login('viewer')
     tracking = client.get(f"/api/seguimiento/{ids['ot']}").get_json()
     assert [photo['drive_file_id'] for photo in tracking['photos']] == [
@@ -114,6 +131,7 @@ def test_viewer_can_load_only_a_published_tracking_photo(
         'download_drive_image',
         lambda _service, _image_id: (b'jpeg-test-content', 'image/jpeg'),
     )
+    _grant_reader(app, ids)
     login('viewer')
 
     response = client.get(f'/seguimiento/fotos/{photo_id}/imagen')
