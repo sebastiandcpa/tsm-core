@@ -141,12 +141,42 @@
   to { opacity: 1; transform: translateY(0); }
 }
 
+/* Secciones del perfil como en una configuración de cuenta: índice a la
+   izquierda y el contenido ocupando el resto, sin huecos a la derecha. */
+.profile-layout { display: grid; grid-template-columns: 232px minmax(0, 1fr); align-items: start; gap: 16px; }
+.profile-nav { position: sticky; top: calc(var(--tsm-navbar-height) + 16px); display: grid; gap: 2px; padding: 6px; border: 1px solid var(--tsm-border); border-radius: var(--tsm-radius-panel); background: var(--tsm-bg-surface); }
+.profile-nav__item { display: grid; grid-template-columns: 16px minmax(0, 1fr); align-items: start; gap: 10px; padding: 9px 10px; border: 0; border-radius: var(--tsm-radius-control); background: transparent; color: var(--tsm-fg-subtle); cursor: pointer; font: inherit; text-align: left; }
+.profile-nav__item svg { margin-top: 1px; }
+.profile-nav__item span { display: grid; gap: 2px; min-width: 0; }
+.profile-nav__item strong { color: var(--tsm-fg-default); font-size: 12.5px; font-weight: 600; }
+.profile-nav__item small { color: var(--tsm-fg-subtle); font-size: 11px; }
+.profile-nav__item:hover { background: var(--tsm-bg-hover); }
+.profile-nav__item.is-active { background: var(--tsm-bg-selected); color: var(--tsm-fg-brand); }
+.profile-nav__item.is-active strong { color: var(--tsm-fg-brand); }
+.profile-nav__item:focus-visible { outline: 2px solid var(--tsm-border-focus); outline-offset: -2px; }
+.profile-content { min-width: 0; }
+
+/* Contraseña: campos a la izquierda, el control de seguridad a la derecha. */
+.profile-security-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 16px 24px; }
+.profile-security-fields { display: grid; gap: 15px; min-width: 0; }
+.profile-security-grid .profile-strength { margin-top: 22px; }
+
+@media (max-width: 900px) {
+  .profile-layout { grid-template-columns: minmax(0, 1fr); }
+  .profile-nav { position: static; grid-template-columns: 1fr 1fr; }
+  .profile-nav__item small { display: none; }
+  .profile-security-grid { grid-template-columns: minmax(0, 1fr); }
+  .profile-security-grid .profile-strength { margin-top: 0; }
+}
+
 .profile-grid {
   display: grid;
-  grid-template-columns: minmax(0, .84fr) minmax(28rem, 1.16fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   align-items: start;
   gap: 16px;
 }
+.profile-grid > .profile-modules-panel { grid-column: 1 / -1; }
+
 
 .profile-column {
   display: grid;

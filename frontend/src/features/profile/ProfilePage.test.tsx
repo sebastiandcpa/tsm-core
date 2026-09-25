@@ -47,6 +47,10 @@ describe('ProfilePage', () => {
     const actor = userEvent.setup()
     render(<ProfilePage />)
 
+    // La contraseña vive en su propia pestaña, fuera de la información general.
+    const tab = await screen.findByRole('tab', { name: /^Cambiar contraseña/ })
+    expect(screen.queryByLabelText('Contraseña actual')).toBeNull()
+    await actor.click(tab)
     const current = await screen.findByLabelText('Contraseña actual')
     const next = screen.getByLabelText('Nueva contraseña')
     const confirmation = screen.getByLabelText('Confirmar nueva contraseña')
@@ -63,6 +67,18 @@ describe('ProfilePage', () => {
     await actor.click(submit)
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2))
     expect(await screen.findByText('Contraseña actualizada correctamente.')).toBeTruthy()
+  })
+
+  it('al salir de la pestaña de contraseña no conserva lo escrito', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response({ data: PROFILE })))
+    const actor = userEvent.setup()
+    render(<ProfilePage />)
+    await actor.click(await screen.findByRole('tab', { name: /^Cambiar contraseña/ }))
+    await actor.type(screen.getByLabelText('Contraseña actual'), 'Secreta1!')
+    await actor.click(screen.getByRole('tab', { name: /^Información general/ }))
+    expect(screen.getByLabelText('Nombre')).toBeTruthy()
+    await actor.click(screen.getByRole('tab', { name: /^Cambiar contraseña/ }))
+    expect((screen.getByLabelText('Contraseña actual') as HTMLInputElement).value).toBe('')
   })
 
   it('conserva roles con la respuesta parcial y confirma el guardado en una notificación', async () => {

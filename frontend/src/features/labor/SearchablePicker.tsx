@@ -38,6 +38,8 @@ function matches(option: PickerOption, terms: string[]): boolean {
 
 interface Props {
   id: string
+  /** Número de paso del formulario, a la vista como insignia. */
+  step?: string
   label: string
   placeholder: string
   searchLabel: string
@@ -48,8 +50,9 @@ interface Props {
 }
 
 export const SearchablePicker = forwardRef<HTMLButtonElement, Props>(function SearchablePicker({
-  id, label, placeholder, searchLabel, emptyLabel, value, options, onChange,
+  id, step, label, placeholder, searchLabel, emptyLabel, value, options, onChange,
 }: Props, triggerRef) {
+  const fullLabel = step ? `${step} · ${label}` : label
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const searchRef = useRef<HTMLInputElement>(null)
@@ -81,7 +84,9 @@ export const SearchablePicker = forwardRef<HTMLButtonElement, Props>(function Se
   }
 
   return <div className="labor-picker">
-    <span className="labor-picker__label" id={`${id}-label`}>{label}</span>
+    <span className="labor-picker__label labor-step-label" id={`${id}-label`}>
+      {step && <><b className="labor-step">{step}</b><span className="sr-only"> · </span></>}{label}
+    </span>
     <button
       ref={triggerRef}
       type="button"
@@ -89,7 +94,7 @@ export const SearchablePicker = forwardRef<HTMLButtonElement, Props>(function Se
       className={`labor-picker__trigger ${selected ? 'is-filled' : ''}`}
       // Etiqueta explícita: apuntar al título y al propio botón dejaba el
       // control sin nombre en el árbol de accesibilidad del navegador.
-      aria-label={`${label}: ${selected ? selected.label : placeholder}`}
+      aria-label={`${fullLabel}: ${selected ? selected.label : placeholder}`}
       aria-expanded={open}
       onClick={() => setOpen((current) => !current)}
     >
