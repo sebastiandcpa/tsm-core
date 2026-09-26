@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { moduleDescription } from '../../app/layouts/AppSidebar'
 import { Link } from 'react-router-dom'
 import { ApiClientError } from '../../shared/api/client'
 import { getReportsOrders, type ReportOrder } from './api'
@@ -59,8 +60,8 @@ export function ReportsPage() {
     <div className="page reports-page">
       <header className="page-header">
         <div>
-          <h1 className="page-title">Reportes operativos</h1>
-          <p className="page-subtitle">Convierte el avance registrado en entregables listos para revisar</p>
+          <h1 className="page-title">Reportes</h1>
+          <p className="page-subtitle">{moduleDescription('/reports')}</p>
         </div>
         <span className="page-header__note">
           <Icon name="reports" /> {canGenerate ? '1 reporte disponible' : 'Solo consulta'}

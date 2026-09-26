@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PhotoReportDialog } from './components/PhotoReportDialog'
 import { MAX_REPORT_IMAGES } from './api'
+import { ICON_PATHS } from '../../shared/ui/icon-paths'
 
 const order = {
   id: 184,
@@ -71,7 +72,7 @@ describe('photographic report selector', () => {
     expect(await screen.findByRole('button', { name: 'habilitado-01.jpg' })).toBeTruthy()
     const addPhoto = screen.getByRole('button', { name: 'Agregar foto' })
     expect(addPhoto.classList.contains('report-add-photo')).toBe(true)
-    expect(addPhoto.querySelector('svg')?.innerHTML).toContain('M11.35 22H6')
+    expect(addPhoto.querySelector('svg')?.innerHTML).toContain(ICON_PATHS.documentAdd.match(/<path d="([^"]+)"/)![1]!)
     // The interface teaches the flow by itself; no wizard instructions.
     expect(screen.queryByText(/Asigna el proceso y luego elige/)).toBeNull()
   })

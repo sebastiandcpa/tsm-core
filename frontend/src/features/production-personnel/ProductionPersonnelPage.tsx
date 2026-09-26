@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react'
+import { moduleDescription } from '../../app/layouts/AppSidebar'
 import { createPortal } from 'react-dom'
 import { Icon } from '../../shared/ui/Icon'
 import { FilterMenu, type FilterMenuOption } from '../../shared/ui/FilterMenu'
@@ -411,8 +412,8 @@ export function ProductionPersonnelPage() {
     <section className="page production-personnel-page" aria-label="Personal de producción">
       <header className="page-header">
         <div>
-          <h1 className="page-title">Equipo de planta</h1>
-          <p className="page-subtitle">Disponibilidad, puestos y asignaciones del personal operativo</p>
+          <h1 className="page-title">Personal de producción</h1>
+          <p className="page-subtitle">{moduleDescription('/production-personnel')}</p>
         </div>
         <div className="page-header__actions">
           <button type="button" className="button button--secondary" onClick={() => openPositionModal()}><Icon name="settings" /> Gestionar puestos</button>

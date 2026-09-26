@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react'
+import { useLocation } from 'react-router-dom'
 import { ErrorBoundary } from '../shared/ui/ErrorBoundary'
 import { SessionProvider } from '../shared/session'
 import type { CurrentUser } from '../shared/types'
@@ -23,6 +25,12 @@ import '../features/warehouse/warehouse.css'
 // their contracts while sharing one deliberate presentation system.
 import '../styles/approved-design.css'
 
+/** Una falla queda en su pantalla: navegar a otra ruta la reinicia. */
+function RouteErrorBoundary({ children }: { children: ReactNode }) {
+  const { pathname } = useLocation()
+  return <ErrorBoundary resetKey={pathname}>{children}</ErrorBoundary>
+}
+
 /**
  * Todo lo que sólo existe con sesión abierta, en un módulo propio.
  *
@@ -35,7 +43,7 @@ import '../styles/approved-design.css'
 export default function AuthenticatedApp({ user }: { user: CurrentUser }) {
   return (
     <SessionProvider user={user}>
-      <AppShell user={user}><ErrorBoundary><AppRoutes /></ErrorBoundary></AppShell>
+      <AppShell user={user}><RouteErrorBoundary><AppRoutes /></RouteErrorBoundary></AppShell>
     </SessionProvider>
   )
 }

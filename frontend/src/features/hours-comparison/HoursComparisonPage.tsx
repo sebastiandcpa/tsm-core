@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useMemo, useState } from 'react'
+import { moduleDescription } from '../../app/layouts/AppSidebar'
 import { useCan } from '../../shared/session'
 import { ApiErrorNotice, EmptyState, SkeletonTable } from '../../shared/ui/PageState'
 import { Icon } from '../../shared/ui/Icon'
@@ -64,7 +65,7 @@ function describe(day: ComparisonDay): string {
     `Marcador: J ${hoursOf(day.attendance_jornal_minutes) || '0'} · H.S. ${hoursOf(day.attendance_overtime_minutes) || '0'}`,
   ]
   if (day.labor_minutes === null) {
-    lines.push('Sin vincular con Personal de Producción.')
+    lines.push('Sin vincular con Personal de producción.')
   } else {
     lines.push(`OT: J ${hoursOf(day.labor_jornal_minutes) || '0'} · H.S. ${hoursOf(day.labor_overtime_minutes) || '0'}`)
     lines.push(`Diferencia: ${signedHours(day.difference_minutes)} h`)
@@ -131,8 +132,16 @@ export function HoursComparisonPage() {
   const unlinked = (data?.people || []).filter((person) => !person.production).length
   const summary = data?.summary
 
-  return <section className="workspace-panel hours-compare" aria-label="Comparación de horas">
-    <h2 className="sr-only">Comparación de horas</h2>
+  // Mismo encabezado que los demás módulos: título y la descripción del menú.
+  // La explicación de alcance sigue como nota del panel.
+  return <div className="page">
+    <header className="page-header">
+      <div>
+        <h1 className="page-title">Comparación de horas</h1>
+        <p className="page-subtitle">{moduleDescription('/hours-comparison')}</p>
+      </div>
+    </header>
+    <section className="workspace-panel hours-compare" aria-label="Comparación de horas">
     <p className="hours-compare__intro">
       Horas del marcador (tareo de planilla) frente a las horas cargadas a OT en el tareo de producción.
       Solo obreros de producción. Aquí no se cambia ninguna cifra: cada diferencia se corrige en su módulo.
@@ -206,6 +215,7 @@ export function HoursComparisonPage() {
 
     {canLink && data && !!data.people.length && <LinkPanel data={data} open={unlinked > 0} onSaved={refresh} />}
   </section>
+  </div>
 }
 
 function PersonRow({ person, days }: { person: ComparisonPerson; days: HoursComparison['days'] }) {
@@ -213,7 +223,7 @@ function PersonRow({ person, days }: { person: ComparisonPerson; days: HoursComp
     <th scope="row" className="hours-compare__who">
       <span>{person.name}</span>
       <small>
-        {person.production ? `Tareo: ${person.production.nombre}` : 'Sin vincular con Personal de Producción'}
+        {person.production ? `Tareo: ${person.production.nombre}` : 'Sin vincular con Personal de producción'}
         {person.totals.flagged_days ? ` · ${person.totals.flagged_days} ${person.totals.flagged_days === 1 ? 'día' : 'días'} por revisar` : ''}
       </small>
     </th>
@@ -274,7 +284,7 @@ function LinkPanel({ data, open, onSaved }: { data: HoursComparison; open: boole
   }
 
   return <details className="hours-compare__links" open={open}>
-    <summary>Vincular con Personal de Producción</summary>
+    <summary>Vincular con Personal de producción</summary>
     <p className="hours-compare__note">
       Solo sirve para comparar: no cambia horas, bajas ni datos en Control de asistencia ni en el Tareo de producción.
     </p>
@@ -284,7 +294,7 @@ function LinkPanel({ data, open, onSaved }: { data: HoursComparison; open: boole
       {busy ? 'Guardando…' : `Vincular ${suggested.length === 1 ? 'la sugerida' : `las ${suggested.length} sugeridas`}`}
     </button>}
     <table className="hours-compare__link-table">
-      <thead><tr><th scope="col">Obrero del marcador</th><th scope="col">Personal de Producción</th><th scope="col"><span className="sr-only">Acción</span></th></tr></thead>
+      <thead><tr><th scope="col">Obrero del marcador</th><th scope="col">Personal de producción</th><th scope="col"><span className="sr-only">Acción</span></th></tr></thead>
       <tbody>
         {data.people.map((person) => {
           const value = choice[person.person_id] ?? ''
@@ -292,7 +302,7 @@ function LinkPanel({ data, open, onSaved }: { data: HoursComparison; open: boole
           return <tr key={person.person_id}>
             <th scope="row">{person.name}<small>Código {person.code}</small></th>
             <td>
-              <select aria-label={`Personal de Producción de ${person.name}`} value={value} onChange={(event) => setChoice({ ...choice, [person.person_id]: event.target.value })}>
+              <select aria-label={`Personal de producción de ${person.name}`} value={value} onChange={(event) => setChoice({ ...choice, [person.person_id]: event.target.value })}>
                 <option value="">— Sin vincular —</option>
                 {data.production_options.map((option) => <option key={option.id} value={option.id}
                   disabled={option.linked && String(option.id) !== current(person)}>

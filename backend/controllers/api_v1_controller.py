@@ -83,6 +83,8 @@ from controllers.requirements_controller import register_requirement_routes
 from controllers.planning_controller import register_planning_routes
 from controllers.attendance_controller import register_attendance_routes
 from controllers.notifications_controller import register_notification_routes
+from controllers.support_controller import register_support_routes
+from services import onboarding_service
 
 import controllers.reporte_fotografico_controller as photo_reports
 from controllers.reporte_fotografico_controller import (
@@ -180,6 +182,7 @@ register_requirement_routes(api_v1_bp, api_error, api_permission_required)
 register_planning_routes(api_v1_bp, api_error, api_permission_required)
 register_attendance_routes(api_v1_bp, api_error, api_permission_required)
 register_notification_routes(api_v1_bp, api_error, api_permission_required)
+register_support_routes(api_v1_bp, api_error, api_permission_required)
 
 
 def _visible_legacy_routes(order):
@@ -211,11 +214,22 @@ def current_session():
                     'display_name': current_user.nombre,
                     'roles': sorted(current_user.role_keys),
                     'permissions': _current_permissions(),
+                    'onboarding': _onboarding_state(current_user),
                 },
             },
         })
     response.headers['Cache-Control'] = 'no-store'
     return response
+
+
+def _onboarding_state(user):
+    """Recorridos pendientes. Informativo: nunca impide abrir la sesión."""
+    try:
+        return onboarding_service.state_for(user)
+    except Exception:
+        db.session.rollback()
+        current_app.logger.exception('api_v1_onboarding_state_failed')
+        return None
 
 
 def _positive_integer(name, default):
@@ -1389,6 +1403,9 @@ def create_user():
             roles=roles,
         )
         db.session.add(user)
+        db.session.flush()
+        # Sólo las cuentas nuevas ven el recorrido de bienvenida al entrar.
+        onboarding_service.assign_welcome(user)
         db.session.commit()
         return jsonify({
             'data': {
@@ -1487,6 +1504,8 @@ _ACCOUNT_ONLY_USER_TABLES = frozenset({
     'notificacion_destinatarios',
     'notificacion_suscripciones',
     'notificacion_alertas_vistas',
+    # Si la cuenta tiene pendiente o ya hizo el recorrido de bienvenida.
+    'usuario_recorridos',
 })
 
 
@@ -1592,6 +1611,7 @@ def delete_user(user_id):
         )
         from services.notification_service import forget_user
         forget_user(user_id)
+        onboarding_service.forget_user(user_id)
         db.session.delete(user)
         db.session.commit()
         current_app.logger.info(

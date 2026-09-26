@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { moduleDescription } from '../../app/layouts/AppSidebar'
 import { Link } from 'react-router-dom'
 import { useCan } from '../../shared/session'
 import { Icon } from '../../shared/ui/Icon'
@@ -198,7 +199,7 @@ export function PlanningPage() {
   const summary = board?.summary
 
   return <section className="page planning-page" aria-label="Planeamiento de producción">
-    <header className="page-header"><div><h1 className="page-title">Planeamiento</h1><p className="page-subtitle">Prioridades, fechas y capacidad prevista para mantener el taller en secuencia</p></div><span className="page-header__note"><Icon name="calendar" /> Plan de fabricación</span></header>
+    <header className="page-header"><div><h1 className="page-title">Planeamiento</h1><p className="page-subtitle">{moduleDescription('/planning')}</p></div><span className="page-header__note"><Icon name="calendar" /> Plan de fabricación</span></header>
     <section className="summary-strip planning-summary" aria-label="Resumen de planeamiento">
       <div className="summary-cell summary-cell--dark"><span>OT en tablero</span><strong>{summary?.total ?? 0}</strong><small>órdenes disponibles</small></div>
       <div className={`summary-cell ${(summary?.at_risk ?? 0) > 0 ? 'is-danger' : 'is-positive'}`}><span>En riesgo</span><strong>{summary?.at_risk ?? 0}</strong><small>en esta página</small></div>

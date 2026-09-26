@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { moduleDescription } from '../../app/layouts/AppSidebar'
 import { Icon } from '../../shared/ui/Icon'
 import { useCan } from '../../shared/session'
 import { FilterMenu, type FilterMenuOption } from '../../shared/ui/FilterMenu'
@@ -340,7 +341,7 @@ export function AttendancePage() {
         <div>
           <h1 className="page-title">Control de asistencia</h1>
           <p className="page-subtitle">
-            {view === 'today' ? 'Quién está en planta hoy, desde cuándo y con qué marcación' : 'Jornadas, personal y conexión de los equipos de asistencia'}
+            {view === 'today' ? moduleDescription('/attendance') : 'Jornadas, personal y conexión de los equipos de asistencia'}
           </p>
         </div>
         <div className="page-header__actions attendance-header__actions">

@@ -2,9 +2,9 @@
 name: TSM Core
 description: Metrología de planta para operar fabricación con alta densidad, calma y trazabilidad.
 colors:
-  verification-blue: "#2e679f"
-  verification-blue-strong: "#245580"
-  verification-blue-soft: "#e8f1f8"
+  accent-graphite: "#2b3440"
+  accent-graphite-strong: "#1f2731"
+  accent-graphite-soft: "#eceef1"
   mineral-canvas: "#edf0f1"
   paper-white: "#fbfcfc"
   paper-subtle: "#f3f5f5"
@@ -14,7 +14,7 @@ colors:
   faint-ink: "#66757f"
   hairline: "#d3dadd"
   hairline-strong: "#aeb9bf"
-  instrument-plate: "#182832"
+  instrument-plate: "#1f2731"
   data-track: "#dce2e5"
   verified-green: "#0f7755"
   verified-green-soft: "#e3f6ee"
@@ -24,37 +24,37 @@ colors:
   information-cyan: "#0b6f88"
 typography:
   display:
-    fontFamily: "Space Grotesk, Inter, Segoe UI, sans-serif"
+    fontFamily: "Figtree, Segoe UI, sans-serif"
     fontSize: "28px"
-    fontWeight: 600
+    fontWeight: 700
     lineHeight: 1.12
-    letterSpacing: "-0.028em"
+    letterSpacing: "-0.02em"
   kpi:
-    fontFamily: "Space Grotesk, Inter, Segoe UI, sans-serif"
+    fontFamily: "Figtree, Segoe UI, sans-serif"
     fontSize: "29px"
-    fontWeight: 650
+    fontWeight: 700
     lineHeight: 1
     letterSpacing: "-0.03em"
     fontFeature: "tabular-nums"
   title:
-    fontFamily: "Space Grotesk, Inter, Segoe UI, sans-serif"
+    fontFamily: "Figtree, Segoe UI, sans-serif"
     fontSize: "15px"
     fontWeight: 600
     lineHeight: 1.2
     letterSpacing: "-0.015em"
   body:
-    fontFamily: "Inter, Segoe UI, -apple-system, BlinkMacSystemFont, Roboto, sans-serif"
+    fontFamily: "Figtree, Segoe UI, -apple-system, BlinkMacSystemFont, Roboto, sans-serif"
     fontSize: "12.5px"
     fontWeight: 400
     lineHeight: 1.45
   label:
-    fontFamily: "Inter, Segoe UI, sans-serif"
+    fontFamily: "Figtree, Segoe UI, sans-serif"
     fontSize: "10.5px"
     fontWeight: 650
     lineHeight: 1.25
     letterSpacing: "0.035em"
   data:
-    fontFamily: "Inter, Segoe UI, sans-serif"
+    fontFamily: "Figtree, Segoe UI, sans-serif"
     fontSize: "10.5px"
     fontWeight: 600
     lineHeight: 1.25
@@ -75,30 +75,35 @@ spacing:
   8: "32px"
 components:
   button-primary:
-    backgroundColor: "{colors.verification-blue}"
-    textColor: "{colors.paper-white}"
+    backgroundColor: "transparent"
+    borderColor: "{colors.accent-graphite}"
+    borderWidth: "1.5px"
+    textColor: "{colors.accent-graphite-strong}"
     typography: "{typography.body}"
     rounded: "{rounded.control}"
-    padding: "0 13px"
-    height: "34px"
+    padding: "0 12px"
+    height: "30px (34px en pantalla táctil)"
   button-secondary:
     backgroundColor: "{colors.paper-white}"
+    borderColor: "{colors.hairline}"
     textColor: "{colors.graphite-ink}"
     typography: "{typography.body}"
     rounded: "{rounded.control}"
-    padding: "0 13px"
-    height: "34px"
+    padding: "0 12px"
+    height: "30px (34px en pantalla táctil)"
   field:
     backgroundColor: "{colors.paper-white}"
     textColor: "{colors.graphite-ink}"
     typography: "{typography.body}"
     rounded: "{rounded.control}"
     padding: "0 10px"
-    height: "36px"
+    height: "32px (36px en pantalla táctil)"
   panel:
     backgroundColor: "{colors.paper-white}"
     textColor: "{colors.graphite-ink}"
     rounded: "{rounded.panel}"
+    border: "none"
+    shadow: "0 1px 2px rgba(24,40,50,.06), 0 6px 18px rgba(24,40,50,.08)"
   kpi-anchor:
     backgroundColor: "{colors.instrument-plate}"
     textColor: "{colors.paper-white}"
@@ -113,17 +118,20 @@ components:
 
 **Creative North Star: "Metrología de planta"**
 
-TSM Core toma su carácter de certificados de calibración, bancos de inspección y rieles de instrumentos: superficies claras, divisiones exactas y cifras que se comparan sin ruido. La interfaz es industrial, seria y moderna, pero deliberadamente calmada; la marca aparece en la estructura y en el uso disciplinado del azul, no en decoración.
+TSM Core toma su carácter de certificados de calibración, bancos de inspección y rieles de instrumentos: superficies claras, divisiones exactas y cifras que se comparan sin ruido. La interfaz es industrial, seria y moderna, pero deliberadamente calmada; la marca aparece en la estructura y en un acento grafito casi negro que deja todo el color a los estados, no en decoración.
+
+La dirección vigente la eligió el dueño en el muestrario del 2026-09-26: Figtree, densidad compacta, botones de contorno, acento grafito y paneles tipo tarjeta. Esquinas, animación de carga y fondo de íconos se conservaron. En un segundo muestrario el mismo día eligió los íconos IBM Carbon.
 
 Es un sistema Operate de alta densidad para escritorio. Conserva contexto operativo, jerarquía y acciones autorizadas en cada adaptación responsiva; la compactación puede reorganizar, envolver o habilitar desplazamiento, pero no esconder funcionalidad esencial. El modo oscuro conserva las mismas funciones semánticas mediante tokens, con profundidad principalmente tonal.
 
 **Key Characteristics:**
 
-- Lienzo mineral y superficies blanco papel separadas por bordes finos.
-- Tinta grafito, azul de verificación restringido y semánticos que siempre llevan datos.
-- Space Grotesk para títulos y cifras principales; Inter para interfaz y datos densos.
-- Densidad alta, radios cortos, sombras bajas y movimiento casi imperceptible.
-- Resúmenes unidos como rieles de instrumentos, no colecciones de tarjetas flotantes.
+- Lienzo mineral y superficies blanco papel separadas por una sombra suave de tarjeta.
+- Tinta y acento grafito; los semánticos son los únicos colores fuertes y siempre llevan datos.
+- Figtree en todo: títulos, interfaz, tablas y cifras. La jerarquía sale del peso y el tamaño.
+- Densidad compacta con mouse; la densidad anterior en pantallas táctiles.
+- Radios cortos y movimiento casi imperceptible.
+- Resúmenes unidos como rieles de instrumentos, no colecciones de tarjetas sueltas.
 
 ## Colors
 
@@ -131,9 +139,9 @@ La paleta es una escala mineral fría con un solo acento operativo estable y sem
 
 ### Primary
 
-- **Azul de verificación:** identifica acciones primarias, selección, referencias navegables y progreso activo.
-- **Azul de verificación fuerte:** refuerza hover y estados presionados sin aumentar la saturación del resto de la pantalla.
-- **Azul de verificación suave:** contiene selecciones y hover informativo sobre superficies claras.
+- **Grafito:** identifica acciones primarias (como contorno), selección, referencias navegables y progreso activo. En oscuro se invierte a un gris claro (#c9d1db).
+- **Grafito fuerte:** refuerza hover y estados presionados.
+- **Grafito suave:** contiene selecciones y hover informativo.
 
 ### Secondary
 
@@ -156,21 +164,19 @@ La paleta es una escala mineral fría con un solo acento operativo estable y sem
 
 ### Named Rules
 
-**The Verification Restraint Rule.** El azul aparece en acción, selección, enlace o avance; no colorea paneles completos para decorar.
+**The Graphite Restraint Rule.** El acento aparece en acción, selección, enlace o avance; no colorea paneles completos para decorar. Sobre un relleno de acento el texto usa `--tsm-fg-inverse`, nunca blanco fijo: en oscuro el grafito es claro.
 
 **The Data-Earns-Color Rule.** Verde, ámbar, rojo y cian solo aparecen cuando una condición de datos, seguridad o calidad justifica su significado.
 
 ## Typography
 
-**Display Font:** Space Grotesk (con Inter y Segoe UI como fallback)  
-**Body Font:** Inter (con Segoe UI y fuentes del sistema como fallback)  
-**Label/Data Font:** Inter (con cifras tabulares)
+**Font:** Figtree en todos los roles (con Segoe UI y fuentes del sistema como fallback), autohospedada con `@fontsource/figtree`, pesos 400–700.
 
-**Character:** Space Grotesk aporta precisión geométrica a títulos y cifras principales. Inter sostiene controles, texto de apoyo y tablas sin convertir la interfaz en una exhibición tipográfica.
+**Character:** Figtree es redondeada y cercana, y se lee bien en tablets de planta. Una sola familia mantiene la interfaz tranquila; los títulos y cifras se distinguen por peso (700) y tamaño.
 
 ### Hierarchy
 
-- **Display:** títulos de página de peso medio y tracking cerrado.
+- **Display:** títulos de página en peso 700 y tracking cerrado (−0.02em).
 - **KPI:** cifras principales compactas, tabulares y de lectura inmediata.
 - **Title:** títulos de panel sobrios; nunca compiten con el dato.
 - **Body:** interfaz y descripciones de alta densidad con altura de línea contenida.
@@ -179,7 +185,7 @@ La paleta es una escala mineral fría con un solo acento operativo estable y sem
 
 ### Named Rules
 
-**The Two-Type Rule.** Space Grotesk se limita a marca, títulos y cifras principales; toda operación, etiqueta y tabla permanece en Inter.
+**The One-Family Rule.** Todo va en Figtree. No se agrega una segunda familia para títulos: la jerarquía es de peso, tamaño y espacio.
 
 **The Column-Comparison Rule.** Todo número que se compare verticalmente usa cifras tabulares y una alineación consistente.
 
@@ -187,23 +193,25 @@ La paleta es una escala mineral fría con un solo acento operativo estable y sem
 
 El workspace se centra hasta un ancho máximo amplio y organiza las superficies con una retícula base de 4 px. La separación habitual entre bloques es compacta, mientras que cabeceras, rieles de filtros y paneles conservan suficiente aire para escanear a distancia. Las composiciones analíticas pueden ser asimétricas cuando el peso informativo lo exige; los resúmenes comparables deben compartir una sola envolvente y divisores internos.
 
+La densidad es compacta con mouse (filas de 34 px, botones de 30 px, campos de 32 px, separación de 12 px) y vuelve a la anterior con pantalla táctil (`pointer: coarse`: filas de 40 px, botones de 34 px, campos de 36 px y 44 px en formularios y diálogos) para operar con guantes. Los valores viven en `tokens.css`.
+
 La adaptación responsiva refluye paneles y controles antes de reducir legibilidad. Las tablas operativas mantienen todas sus columnas mediante desplazamiento horizontal, los textos cortos pueden envolver y las cifras permanecen visibles. Ningún breakpoint elimina una función operativa.
 
 **The Preserve-the-Instrument Rule.** En anchos estrechos, reordena o apila el instrumento completo; no sustraigas métricas, filtros ni acciones para hacer caber la composición.
 
 ## Elevation & Depth
 
-La profundidad es híbrida y muy baja: el borde hairline y el cambio tonal hacen casi todo el trabajo. Los paneles en reposo reciben una sombra ambiental mínima; la elevación media se reserva para elementos transitorios o interactivos que realmente se separan del plano. En modo oscuro, el contraste entre tonos sustituye gran parte de la sombra.
+La profundidad es baja. Los paneles son tarjetas sin borde visible: una sombra suave (`--tsm-shadow-card`) los separa del lienzo. Dentro de un panel, las divisiones siguen siendo hairline. La elevación media se reserva para elementos transitorios o interactivos. En modo oscuro, el contraste entre tonos sustituye gran parte de la sombra.
 
 ### Shadow Vocabulary
 
-- **Panel ambiental:** sombra casi plana para separar papel y lienzo sin producir tarjetas flotantes.
+- **Tarjeta:** sombra suave de dos capas para separar papel y lienzo; sin borde.
 - **Elevación interactiva:** se reserva para superficies que se levantan o superponen temporalmente.
 - **Popover:** la sombra más profunda pertenece exclusivamente a menús, diálogos y capas transitorias.
 
 ### Named Rules
 
-**The Hairline-First Rule.** Separa estructura con borde y tono; usa sombra solo cuando la relación de planos la necesita.
+**The Card-Outside, Hairline-Inside Rule.** El panel se separa del lienzo con sombra; lo que hay dentro (celdas, filas, cabeceras) se separa con hairline y tono.
 
 ## Shapes
 
@@ -211,43 +219,49 @@ La geometría es ortogonal y calibrada. Barras de datos y marcas pequeñas usan 
 
 **The Short-Radius Rule.** Mantén la arquitectura operativa entre 3 y 6 px; un radio circular solo es correcto cuando la silueta comunica estado, conteo o control circular.
 
+## Iconography
+
+Todos los íconos son **IBM Carbon** (Apache-2.0): formas rellenas sobre una rejilla de 32 px, pintadas en `currentColor`. Salen de un solo catálogo semántico (`src/shared/ui/icon-paths.ts`, generado con `npm run build:icon-paths`) y se dibujan con el componente `Icon`; las pantallas piden `orders` o `warning`, nunca un archivo de Carbon. Donde un ícono acompaña a un módulo en menús o resúmenes, va sobre un cuadro con el acento suave.
+
+**The One-Set Rule.** No se dibujan íconos a mano ni se mezclan juegos: si falta uno, se agrega al catálogo desde Carbon.
+
 ## Components
 
 ### Buttons
 
 - **Shape:** control compacto de esquina corta, altura consistente y etiqueta de peso medio.
-- **Primary:** azul de verificación con texto blanco; representa la acción principal del contexto inmediato.
-- **Secondary:** papel blanco, borde fuerte e ink grafito; en hover toma el azul suave.
-- **Quiet:** texto azul sobre fondo transparente; el hover añade apenas borde y tono.
+- **Primary:** contorno de 1.5 px en grafito, fondo transparente y texto grafito; en hover toma el grafito suave. Representa la acción principal del contexto inmediato.
+- **Secondary:** papel blanco, borde hairline e ink grafito; en hover toma el grafito suave.
+- **Quiet:** texto grafito sobre fondo transparente; el hover añade apenas borde y tono.
 - **Hover / Focus / Active:** transiciones de 100–120 ms; el estado activo desciende 1 px y el foco usa un anillo visible de doble contraste. Reduced motion elimina transformaciones.
 
 ### Cards / Containers
 
 - **Corner Style:** panel calibrado de radio corto.
 - **Background:** papel blanco; cabeceras y rieles usan papel sutil.
-- **Shadow Strategy:** sombra ambiental baja y borde hairline permanente.
-- **Internal Padding:** normalmente 12–16 px según densidad y jerarquía.
+- **Shadow Strategy:** tarjeta sin borde visible, con sombra suave.
+- **Internal Padding:** 11 px con densidad compacta; 13 px en pantalla táctil.
 
 ### Inputs / Fields
 
 - **Style:** superficie blanca, borde fuerte, altura compacta y etiqueta superior en microtipografía.
-- **Focus:** el borde cambia a azul de verificación y aparece el anillo de foco de doble contraste.
+- **Focus:** el borde cambia a grafito y aparece el anillo de foco de doble contraste.
 - **Error / Disabled:** el error usa rojo solo en mensaje o estado; el deshabilitado conserva forma y legibilidad con tono hundido.
 
 ### Data Tables
 
 - **Header:** cabecera sticky en papel sutil, etiqueta compacta y hairline fuerte.
-- **Rows:** altura densa, divisores finos y hover tonal; referencias OT se leen como enlaces azules.
-- **Numbers:** cifras tabulares, alineadas por función; progreso combina canal neutro, barra azul y valor explícito.
+- **Rows:** altura densa, divisores finos y hover tonal; referencias OT se leen como enlaces en grafito y peso 600.
+- **Numbers:** cifras tabulares, alineadas por función; progreso combina canal neutro, barra grafito y valor explícito.
 - **Overflow:** las columnas no desaparecen; la envolvente proporciona desplazamiento horizontal.
 
 ### KPI Instrument Strip
 
-Los KPI comparables forman una sola superficie con divisores internos y una línea superior de estado. Una celda oscura puede anclar la población principal; azul y ámbar solo alteran una celda cuando su dato lo justifica.
+Los KPI comparables forman una sola superficie con divisores internos y una línea superior de estado. Una celda oscura (placa) puede anclar la población principal, con texto `--tsm-fg-on-plate`; el ámbar solo altera una celda cuando su dato lo justifica.
 
 ### Data Visualizations
 
-Las visualizaciones usan canales neutros, azul para actividad y verde para finalización real. Cada gráfico mantiene etiqueta, valor accesible y texto de contexto; una marca visual nunca sustituye el número ni inventa una dimensión ausente.
+Las visualizaciones usan canales neutros, grafito para actividad y verde para finalización real. Cada gráfico mantiene etiqueta, valor accesible y texto de contexto; una marca visual nunca sustituye el número ni inventa una dimensión ausente.
 
 ## Do's and Don'ts
 
@@ -261,8 +275,8 @@ Las visualizaciones usan canales neutros, azul para actividad y verde para final
 
 ### Don't:
 
-- **Don't** convertir el workspace en una cuadrícula de tarjetas flotantes con sombras y radios grandes.
-- **Don't** usar azul o colores semánticos como relleno ornamental.
-- **Don't** aplicar Space Grotesk al cuerpo, controles o tablas densas.
+- **Don't** convertir el workspace en una cuadrícula de tarjetas sueltas con radios grandes: las tarjetas agrupan instrumentos completos.
+- **Don't** usar el acento o los colores semánticos como relleno ornamental.
+- **Don't** agregar una segunda familia tipográfica ni volver a Google Fonts: Figtree se sirve desde la propia aplicación.
 - **Don't** animar la entrada de paneles ni prolongar feedback más allá de una transición breve.
 - **Don't** representar como cero, muestra o estimación aquello que la fuente declara no disponible.

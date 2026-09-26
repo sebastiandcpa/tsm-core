@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { moduleDescription } from '../../app/layouts/AppSidebar'
 import { ApiClientError } from '../../shared/api/client'
 import { businessDayKey } from '../../shared/businessTime'
 import { useCan } from '../../shared/session'
@@ -355,7 +356,7 @@ export function LaborPage() {
     <header className="labor-header">
       <div className="labor-header__title">
         <h1 className="page-title">Tareo de producción</h1>
-        <p className="page-subtitle">Horas de cada trabajador por OT y proceso</p>
+        <p className="page-subtitle">{moduleDescription('/labor')}</p>
       </div>
       <div className="labor-day" role="group" aria-label="Día del tareo">
         <button type="button" className="labor-day__step" aria-label="Día anterior" title="Día anterior" onClick={() => setDate(shiftDay(date, -1))}>

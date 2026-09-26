@@ -65,6 +65,9 @@ EXPECTED_MATRIX = {
     },
     'attendance.period_review': {'administrador_sistema': O, 'recursos_humanos': O},
     'attendance.device': {'administrador_sistema': O},
+    # Buzón de soporte: quien atiende recibe lo nuevo; cada autor, su respuesta.
+    'support.report': {'administrador_sistema': O},
+    'support.reply': {role: O for role in ALL_ROLES},
 }
 
 
@@ -254,6 +257,8 @@ def test_a_multirole_user_receives_the_union_and_nothing_more(app, client, world
     assert listed == {
         'order.fin_doc', 'order.due_reminder', 'attendance.incident',
         'attendance.inactive_mark', 'attendance.period_review',
+        # Toda sesión puede reportar, así que toda sesión recibe su respuesta.
+        'support.reply',
     }
 
 

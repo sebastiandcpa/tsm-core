@@ -3,7 +3,7 @@ import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it } from 'vitest'
-import { AppMenu, NAV_GROUPS, TOP_LEVEL_ITEMS, visibleGroups, visibleTopLevel } from './AppSidebar'
+import { AppMenu, NAV_GROUPS, NAV_ITEMS, TOP_LEVEL_ITEMS, moduleDescription, visibleGroups, visibleTopLevel } from './AppSidebar'
 import type { CurrentUser } from '../../shared/types'
 
 /**
@@ -100,7 +100,7 @@ describe('Estructura del menú', () => {
     expect(NAV_GROUPS.map((group) => group.label))
       .toEqual(['Personal', 'Materiales', 'Gestión'])
     expect(NAV_GROUPS.map((group) => group.items.map((item) => item.label))).toEqual([
-      ['Personal de Producción', 'Control de asistencia', 'Tareo de producción', 'Comparación de horas'],
+      ['Personal de producción', 'Control de asistencia', 'Tareo de producción', 'Comparación de horas'],
       ['Almacén', 'Requerimientos'],
       ['Reportes', 'Administración'],
     ])
@@ -135,8 +135,8 @@ describe('Visibilidad por rol', () => {
     // Producción por OT es el nivel interno de Seguimiento, no un módulo: el
     // menú global no puede mostrar dos entradas de producción.
     expect(topLevelOf('administrador_sistema')).not.toContain('Producción por OT')
-    expect(modulesOf('administrador_sistema').filter((label) => /Producción/.test(label)))
-      .toEqual(['Personal de Producción'])
+    // Ningún módulo de los desplegables se llama «Producción…».
+    expect(modulesOf('administrador_sistema').filter((label) => /^Producción/.test(label))).toEqual([])
   })
 
   it('Comercial ve el tareo en Personal y Reportes en Gestión, sin Materiales', () => {
@@ -235,5 +235,26 @@ describe('Comportamiento del desplegable', () => {
     )
     expect(screen.getByRole('link', { name: 'Producción' }).className).toContain('is-active')
     expect(screen.queryByRole('button', { name: /Recursos/ })?.className || '').not.toContain('is-active')
+  })
+})
+
+describe('textos de módulos (docs/TIPOGRAFIA_MODULOS_AUDITORIA.md)', () => {
+  it('cada descripción es una frase corta, sin punto final y sin repetir el nombre', () => {
+    for (const item of NAV_ITEMS) {
+      expect(item.description.length, item.label).toBeLessThanOrEqual(60)
+      expect(item.description.endsWith('.'), item.label).toBe(false)
+      expect(item.description.toLowerCase().includes(item.label.toLowerCase()), item.label).toBe(false)
+    }
+  })
+
+  it('los nombres llevan mayúscula sólo al inicio, salvo siglas', () => {
+    for (const item of NAV_ITEMS) {
+      const rest = item.label.split(' ').slice(1).filter((word) => word !== 'OT')
+      expect(rest.every((word) => word === word.toLowerCase()), item.label).toBe(true)
+    }
+  })
+
+  it('el subtítulo de cada página es la misma descripción del menú', () => {
+    for (const item of NAV_ITEMS) expect(moduleDescription(item.to)).toBe(item.description)
   })
 })

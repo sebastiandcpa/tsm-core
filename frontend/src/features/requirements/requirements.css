@@ -117,8 +117,8 @@
    apagado: mientras guarda tiene que seguir leyéndose como acción en curso. */
 .requirement-save.is-saving:disabled {
   border-color: var(--tsm-brand-solid);
-  background: var(--tsm-brand-solid);
-  color: var(--tsm-fg-inverse);
+  background: var(--tsm-bg-selected);
+  color: var(--tsm-fg-brand);
   cursor: progress;
 }
 .requirement-save__spinner {

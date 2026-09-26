@@ -4,19 +4,21 @@ import logoLight from '../../assets/tsm-core-logo-light.png'
 import logoDark from '../../assets/tsm-core-logo-dark.png'
 import { Icon } from '../../shared/ui/Icon'
 import { initialsOf } from '../../shared/ui/identity'
-import { AppMenu, NAV_ITEMS } from './AppSidebar'
+import { AppMenu, NAV_ITEMS, isModuleRoot } from './AppSidebar'
 import { getTheme, toggleTheme, type Theme } from '../../shared/theme'
 import type { CurrentUser } from '../../shared/types'
 import { hasCapability } from '../../shared/session/policy'
 import { usePresenceHeartbeat } from '../../shared/session/usePresenceHeartbeat'
 import { NotificationCenter } from './NotificationCenter'
+import { SupportProvider } from '../../features/support/SupportProvider'
+import { HelpMenu } from '../../features/support/HelpMenu'
 
 const PAGE_TITLES: Array<[string, string]> = [
   ['/dashboard', 'Dashboard'],
   ['/orders', 'Órdenes de trabajo'],
   ['/production', 'Producción'],
   ['/planning', 'Planeamiento'],
-  ['/production-personnel', 'Personal de Producción'],
+  ['/production-personnel', 'Personal de producción'],
   ['/attendance', 'Control de asistencia'],
   ['/labor', 'Tareo de producción'],
   ['/hours-comparison', 'Comparación de horas'],
@@ -118,6 +120,7 @@ export function AppShell({ user, children }: AppShellProps) {
   const home = NAV_ITEMS.find((item) => hasCapability(user, item.permission))
 
   return (
+    <SupportProvider user={user} roleLabel={primaryRole}>
     <div className={`app-shell${drawerOpen ? ' is-drawer-open' : ''}`}>
       <a className="skip-link" href="#main-content">Saltar al contenido</a>
       <header className="appbar">
@@ -150,7 +153,11 @@ export function AppShell({ user, children }: AppShellProps) {
           />
         </Link>
 
-        <span className="appbar__current-module">{resolvePageTitle(location.pathname)}</span>
+        {/* Por debajo de 1120px la barra dice en qué módulo se está. En la
+            pantalla principal del módulo lo repetiría el título de la página
+            justo debajo, así que ahí queda vacío: sólo se nombra en las
+            pantallas internas, donde el título es una OT o un formulario. */}
+        <span className="appbar__current-module">{isModuleRoot(location.pathname) ? '' : resolvePageTitle(location.pathname)}</span>
 
         <nav className="appbar__menu" id="app-navigation" aria-label="Módulos">
           {user.roles[0] && (
@@ -175,6 +182,7 @@ export function AppShell({ user, children }: AppShellProps) {
           >
             <Icon name={theme === 'dark' ? 'themeLight' : 'themeDark'} />
           </button>
+          <HelpMenu canManage={hasCapability(user, 'support.manage')} />
           <NotificationCenter key={user.id} />
           {/* Quién soy y mi rol principal; los demás roles están en Mi perfil. */}
           <Link
@@ -216,5 +224,6 @@ export function AppShell({ user, children }: AppShellProps) {
         <main id="main-content" ref={mainRef} tabIndex={-1} className="app-main">{children}</main>
       </div>
     </div>
+    </SupportProvider>
   )
 }

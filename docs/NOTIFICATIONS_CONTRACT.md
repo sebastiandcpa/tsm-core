@@ -68,6 +68,8 @@ exigidos** (todos), si es **obligatoria** y a quién le llega **por defecto**.
 | `attendance.inactive_mark` | alerta | global | `attendance.view` | quien tiene `attendance.justify` | quien tiene `attendance.justify` | no |
 | `attendance.period_review` | alerta | global | `attendance.justify` | todos los elegibles | todos los elegibles | no |
 | `attendance.device` | alerta | global | `attendance.devices.manage` | todos los elegibles | todos los elegibles | no |
+| `support.report` | evento | global | `support.manage` | todos los elegibles | todos los elegibles | no |
+| `support.reply` | evento | global | — (se dirige sólo al autor del reporte) | todos los elegibles | todos los elegibles | no |
 
 *Elegible* = usuario activo que tiene **todos** los permisos exigidos.
 
@@ -81,6 +83,8 @@ exigidos** (todos), si es **obligatoria** y a quién le llega **por defecto**.
 | `PHOTOS_PUBLISHED` | `order.photos` | Se guarda la selección de fotografías de Seguimiento y entra al menos una fotografía nueva. | `photos:<ot_id>:<sha1 de ids nuevos ordenados>` |
 | `DOCUMENTS_PUBLISHED` | `order.documents.<planos\|otros>` | Se vincula al menos un documento nuevo en una categoría de Seguimiento. | `documents:<ot_id>:<categoría>:<sha1 de ids nuevos ordenados>` |
 | `PRODUCTION_INCIDENT_REPORTED` | `production.incident` | Se registra una incidencia de producción (comando `report-incident`). | `incident:<incidencia_id>:reported` |
+| `SUPPORT_REPORT_CREATED` | `support.report` | Alguien envía un reporte, idea o duda desde Ayuda (`POST /api/v1/support/reports`). Enlace `/settings` sección `support`. | `support-report:<reporte_id>` |
+| `SUPPORT_REPORT_ANSWERED` | `support.reply` | Quien atiende cambia el estado o responde (`PATCH /api/v1/support/reports/<id>`). Llega **sólo al autor** (`audience`). Enlace `/profile` sección `support`. | `support-reply:<reporte_id>:<instante>` |
 
 Reglas comunes de emisión:
 

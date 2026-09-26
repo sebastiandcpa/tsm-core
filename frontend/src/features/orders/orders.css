@@ -235,7 +235,7 @@
 .workspace-message__reads > button:hover { color: var(--tsm-fg-default); text-decoration: underline; text-underline-offset: 2px; }
 .workspace-message__reads > button svg { width: 12px; height: 12px; }
 .workspace-message__reads > small { color: var(--tsm-fg-subtle); font-size: 10.5px; }
-.activity-drawer--chat .workspace-message.is-own .workspace-message__reads > small { color: rgba(255, 255, 255, .85); }
+.activity-drawer--chat .workspace-message.is-own .workspace-message__reads > small { color: color-mix(in srgb, var(--tsm-fg-inverse) 85%, transparent); }
 .workspace-message__reads-panel { display: grid; gap: 4px; min-width: 200px; padding: 8px 10px; border: 1px solid var(--tsm-border); border-radius: var(--tsm-radius-control); background: var(--tsm-bg-surface); color: var(--tsm-fg-default); font-size: 11px; }
 .workspace-message__reads-panel p { margin: 0; color: var(--tsm-fg-subtle); font-size: 11px; }
 .workspace-message__reads-panel ul { display: grid; gap: 3px; margin: 0; padding: 0; list-style: none; }
@@ -912,7 +912,7 @@
 .activity-drawer--chat .activity-drawer__header { padding: 10px 10px 10px 16px; background: var(--tsm-brand-solid); border-bottom: 0; }
 .activity-drawer--chat .activity-drawer__header h2 { color: var(--tsm-fg-inverse); font-size: 13.5px; letter-spacing: 0; text-transform: none; }
 .activity-drawer--chat .activity-drawer__close { color: var(--tsm-fg-inverse); }
-.activity-drawer--chat .activity-drawer__close:hover { border-color: transparent; background: rgba(255, 255, 255, .16); color: var(--tsm-fg-inverse); }
+.activity-drawer--chat .activity-drawer__close:hover { border-color: transparent; background: color-mix(in srgb, var(--tsm-fg-inverse) 16%, transparent); color: var(--tsm-fg-inverse); }
 .activity-drawer--chat .activity-drawer__body { display: flex; flex-direction: column; overflow-y: auto; background: var(--tsm-surface-soft); }
 .activity-drawer--chat .activity-drawer__body .workspace-communication { display: flex; min-height: 100%; flex: 1 0 auto; flex-direction: column; padding: 0; }
 .activity-drawer--chat .workspace-communication__heading { display: none; }
@@ -922,14 +922,14 @@
 .activity-drawer--chat .workspace-message.is-own p,
 .activity-drawer--chat .workspace-message.is-own .workspace-message__meta strong,
 .activity-drawer--chat .workspace-message.is-own .workspace-message__meta time,
-.activity-drawer--chat .workspace-message.is-own .workspace-message__remove { color: rgba(255, 255, 255, .92); }
+.activity-drawer--chat .workspace-message.is-own .workspace-message__remove { color: color-mix(in srgb, var(--tsm-fg-inverse) 92%, transparent); }
 .activity-drawer--chat .page-state { flex: 1 0 auto; justify-content: center; padding: 28px 20px; }
 .activity-drawer--chat .workspace-message-composer { position: sticky; bottom: 0; margin: 0; padding: 10px 12px 12px; border: 0; border-top: 1px solid var(--tsm-border); border-radius: 0; background: var(--tsm-bg-surface); }
 .activity-drawer--chat .workspace-message-composer > label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
 .activity-drawer--chat .workspace-message-composer textarea { min-height: 44px; max-height: 120px; resize: none; }
 .activity-drawer--chat .workspace-message.is-important { border-left: 3px solid var(--tsm-warning-fg); padding-left: 11px; }
-.activity-drawer--chat .workspace-message.is-own .workspace-message__tag { background: rgba(255, 255, 255, .92); }
-.activity-drawer--chat .workspace-message.is-own .workspace-message__reads > button { color: rgba(255, 255, 255, .85); }
+.activity-drawer--chat .workspace-message.is-own .workspace-message__tag { background: color-mix(in srgb, var(--tsm-bg-surface) 92%, transparent); }
+.activity-drawer--chat .workspace-message.is-own .workspace-message__reads > button { color: color-mix(in srgb, var(--tsm-fg-inverse) 85%, transparent); }
 .activity-drawer--chat .workspace-message-composer__important { padding-top: 2px; }
 
 @keyframes activity-chat-rise { from { opacity: 0; transform: translateY(14px) scale(.985); } to { opacity: 1; transform: none; } }

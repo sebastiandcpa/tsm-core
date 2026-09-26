@@ -56,7 +56,7 @@ def _schema_required_message():
         target = None
     suffix = f' Base de datos en uso: {target}.' if target else ''
     return (
-        'Personal de Producción y Tareo requieren la revisión de base de datos '
+        'Personal de producción y Tareo requieren la revisión de base de datos '
         f'{SCHEMA_REQUIRED_REVISION}, que aún no está aplicada en la base de '
         f'datos que la aplicación está usando.{suffix}'
     )

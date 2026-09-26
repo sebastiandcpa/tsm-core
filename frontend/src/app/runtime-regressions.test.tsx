@@ -53,7 +53,7 @@ describe('capability union regression', () => {
     expect(hasCapability(admin, 'ot.edit')).toBe(true)
     expect(hasCapability(admin, 'production.personnel.rate.manage')).toBe(true)
     expect(hasCapability(admin, 'production.labor_cost.view')).toBe(false)
-    expect(adminMenu).toContain('Personal de Producción')
+    expect(adminMenu).toContain('Personal de producción')
     expect(adminMenu).toContain('Administración')
     // El menú agrupado sólo dibuja los grupos que tienen algún módulo
     // permitido: sin Almacén ni Requerimientos, Materiales no se dibuja;
@@ -76,7 +76,7 @@ describe('capability union regression', () => {
     expect(hasCapability(office, 'ot.edit')).toBe(false)
     expect(hasCapability(office, 'warehouse.view')).toBe(false)
     expect(hasCapability(office, 'reports.generate')).toBe(false)
-    expect(officeMenu).not.toContain('Personal de Producción')
+    expect(officeMenu).not.toContain('Personal de producción')
     expect(officeMenu).not.toContain('Administración')
   })
 
@@ -88,7 +88,7 @@ describe('capability union regression', () => {
     const menu = menuText(combined)
     expect(hasCapability(combined, 'ot.create')).toBe(true)
     expect(hasCapability(combined, 'ot.edit')).toBe(true)
-    expect(menu).toContain('Personal de Producción')
+    expect(menu).toContain('Personal de producción')
     expect(menu).toContain('Administración')
     expect(menu).toContain('href="/production"')
     expect(packingRail(combined)).toContain('Gestionar')

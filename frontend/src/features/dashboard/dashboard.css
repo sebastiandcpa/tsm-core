@@ -180,8 +180,8 @@
 .dashboard-kpi.is-anchor { background: var(--tsm-brand-plate); }
 .dashboard-kpi.is-anchor::before { background: var(--tsm-brand-solid); }
 .dashboard-kpi.is-anchor > span,
-.dashboard-kpi.is-anchor > small { color: rgba(255, 255, 255, .72); }
-.dashboard-kpi.is-anchor > strong { color: var(--tsm-fg-inverse); }
+.dashboard-kpi.is-anchor > small { color: color-mix(in srgb, var(--tsm-fg-on-plate) 72%, transparent); }
+.dashboard-kpi.is-anchor > strong { color: var(--tsm-fg-on-plate); }
 .dashboard-kpi.is-accent::before { background: var(--tsm-brand-solid); }
 .dashboard-kpi.is-accent > strong { color: var(--tsm-fg-brand); }
 .dashboard-kpi.is-warning { background: var(--tsm-warning-bg); }

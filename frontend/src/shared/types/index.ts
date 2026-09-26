@@ -23,6 +23,12 @@ export interface CurrentUser {
   display_name: string
   roles: string[]
   permissions: string[]
+  /**
+   * Recorridos guiados por clave (`bienvenida`). `pending` sólo es verdadero
+   * para cuentas nuevas que todavía no lo terminaron ni omitieron. `null` si
+   * el servidor aún no tiene la migración.
+   */
+  onboarding?: Record<string, { pending: boolean; version: number }> | null
 }
 
 export interface AuthContext {

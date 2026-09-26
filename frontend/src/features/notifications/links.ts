@@ -29,6 +29,8 @@ export const SOURCE_LABELS: Record<string, string> = {
   'attendance.inactive_mark': 'Marcaciones durante baja',
   'attendance.period_review': 'Periodos de tareo en revisión',
   'attendance.device': 'Terminales de asistencia',
+  'support.report': 'Reportes de soporte',
+  'support.reply': 'Respuestas a tus reportes',
 }
 
 /** Etiquetas de un mensaje importante (contrato §2.8). */

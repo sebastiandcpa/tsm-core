@@ -19,7 +19,7 @@
   /* Punta del desplegable. No se puede interpolar una variable dentro de
      url(), así que el color viaja en la propia imagen y el tema oscuro
      redefine el token completo. */
-  --tsm-select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23667085' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --tsm-select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='%23667085'%3E%3Cpath d='M16 22 6 12 7.4 10.6 16 19.2 24.6 10.6 26 12z'/%3E%3C/svg%3E");
 
   /* ---- Superficies ---- */
   --tsm-bg-canvas: #edf0f1;
@@ -29,7 +29,8 @@
   --tsm-bg-track: #dce2e5;
   --tsm-bg-hover: #f0f4f6;
   --tsm-bg-pressed: #e5ecef;
-  --tsm-bg-selected: #e8f1f8;
+  /* Acento grafito (muestrario 2026-09-26): el color queda para los estados. */
+  --tsm-bg-selected: #eceef1;
   --tsm-bg-disabled: #eef1f2;
 
   /* ---- Texto ---- */
@@ -44,19 +45,19 @@
   /* Texto sobre la placa oscura (--tsm-brand-plate). La placa es oscura en
      ambos temas, así que este valor no cambia. */
   --tsm-fg-on-plate: #f7f9fa;
-  --tsm-fg-brand: #245b8d;
-  --tsm-fg-selected: #245b8d;
+  --tsm-fg-brand: #1f2731;
+  --tsm-fg-selected: #1f2731;
 
   /* ---- Bordes ---- */
   --tsm-border: #d3dadd;
   --tsm-border-strong: #aeb9bf;
-  --tsm-border-selected: #3973a8;
-  --tsm-border-focus: #3973a8;
+  --tsm-border-selected: #4a5563;
+  --tsm-border-focus: #2b3440;
 
   /* ---- Marca ---- */
-  --tsm-brand-solid: #2e679f;
-  --tsm-brand-strong: #245580;
-  --tsm-brand-plate: #182832;
+  --tsm-brand-solid: #2b3440;
+  --tsm-brand-strong: #1f2731;
+  --tsm-brand-plate: #1f2731;
 
   /* ---- Semánticos: tríada fg / bg / border ---- */
   --tsm-success-fg: #0f7755;
@@ -91,6 +92,8 @@
   /* ---- Material ----
      En claro la elevación es sombra; en oscuro pasa a ser tono. */
   --tsm-shadow-panel: 0 1px 2px rgba(24, 40, 50, .05);
+  /* Paneles tipo tarjeta: sin borde, separados del lienzo por sombra. */
+  --tsm-shadow-card: 0 1px 2px rgba(24, 40, 50, .06), 0 6px 18px rgba(24, 40, 50, .08);
   --tsm-shadow-lift: 0 5px 16px rgba(24, 40, 50, .12);
   --tsm-shadow-popover: 0 14px 36px rgba(24, 40, 50, .18);
   /* Borde de columna congelada. Una sombra de tinta sola desaparece sobre
@@ -104,7 +107,7 @@
   --tsm-navbar-bg: #f8f9f9;
   --tsm-navbar-fg: #4c5b65;
   --tsm-navbar-hover: #edf2f4;
-  --tsm-navbar-active: #e4eef6;
+  --tsm-navbar-active: #e6e9ed;
 }
 
 /* ===================================================================
@@ -117,7 +120,7 @@
   :root:not([data-theme="light"]) {
     color-scheme: dark;
 
-    --tsm-select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239aa4b2' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    --tsm-select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='%239aa4b2'%3E%3Cpath d='M16 22 6 12 7.4 10.6 16 19.2 24.6 10.6 26 12z'/%3E%3C/svg%3E");
 
     --tsm-bg-canvas: #14171c;
     --tsm-bg-surface: #1d2128;
@@ -126,7 +129,7 @@
     --tsm-bg-track: #2e353f;
     --tsm-bg-hover: #272d36;
     --tsm-bg-pressed: #2f3641;
-    --tsm-bg-selected: #172a45;
+    --tsm-bg-selected: #2a313b;
     --tsm-bg-disabled: #1f242b;
 
     --tsm-fg-default: #e7eaf0;
@@ -135,16 +138,16 @@
     --tsm-fg-disabled: #5a6371;
     --tsm-fg-inverse: #10141a;
     --tsm-fg-on-plate: #f7f9fa;
-    --tsm-fg-brand: #7fadff;
-    --tsm-fg-selected: #7fadff;
+    --tsm-fg-brand: #e3e8ee;
+    --tsm-fg-selected: #e3e8ee;
 
     --tsm-border: #2e353f;
     --tsm-border-strong: #454e5b;
-    --tsm-border-selected: #4c8dff;
-    --tsm-border-focus: #7fadff;
+    --tsm-border-selected: #9aa6b4;
+    --tsm-border-focus: #c9d1db;
 
-    --tsm-brand-solid: #4c8dff;
-    --tsm-brand-strong: #3d7ae8;
+    --tsm-brand-solid: #c9d1db;
+    --tsm-brand-strong: #dde3ea;
 
     --tsm-success-fg: #46cf9d;
     --tsm-success-bg: #102a22;
@@ -174,6 +177,7 @@
     --tsm-process-fallback: #9aa4b2;
 
     --tsm-shadow-panel: 0 1px 2px rgba(0, 0, 0, .4);
+    --tsm-shadow-card: 0 1px 2px rgba(0, 0, 0, .45), 0 8px 20px rgba(0, 0, 0, .35);
     --tsm-shadow-lift: 0 6px 16px rgba(0, 0, 0, .5);
     --tsm-shadow-popover: 0 16px 40px rgba(0, 0, 0, .6);
     --tsm-shadow-divider-right: 1px 0 0 0 var(--tsm-border-strong), 4px 0 8px -4px rgba(0, 0, 0, .75);
@@ -182,17 +186,17 @@
     --tsm-scrollbar-thumb: #3a4452;
     --tsm-scrollbar-thumb-hover: #4c586a;
     --tsm-navbar-bg: #171e23;
-    --tsm-brand-plate: #2d3a48;
+    --tsm-brand-plate: #2c333d;
     --tsm-navbar-fg: #bdc7ce;
     --tsm-navbar-hover: #222c32;
-    --tsm-navbar-active: #203342;
+    --tsm-navbar-active: #2a313b;
   }
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
 
-  --tsm-select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239aa4b2' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --tsm-select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='%239aa4b2'%3E%3Cpath d='M16 22 6 12 7.4 10.6 16 19.2 24.6 10.6 26 12z'/%3E%3C/svg%3E");
 
   --tsm-bg-canvas: #14171c;
   --tsm-bg-surface: #1d2128;
@@ -201,7 +205,7 @@
   --tsm-bg-track: #2e353f;
   --tsm-bg-hover: #272d36;
   --tsm-bg-pressed: #2f3641;
-  --tsm-bg-selected: #172a45;
+  --tsm-bg-selected: #2a313b;
   --tsm-bg-disabled: #1f242b;
 
   --tsm-fg-default: #e7eaf0;
@@ -210,16 +214,16 @@
   --tsm-fg-disabled: #5a6371;
   --tsm-fg-inverse: #10141a;
   --tsm-fg-on-plate: #f7f9fa;
-  --tsm-fg-brand: #7fadff;
-  --tsm-fg-selected: #7fadff;
+  --tsm-fg-brand: #e3e8ee;
+  --tsm-fg-selected: #e3e8ee;
 
   --tsm-border: #2e353f;
   --tsm-border-strong: #454e5b;
-  --tsm-border-selected: #4c8dff;
-  --tsm-border-focus: #7fadff;
+  --tsm-border-selected: #9aa6b4;
+  --tsm-border-focus: #c9d1db;
 
-  --tsm-brand-solid: #4c8dff;
-  --tsm-brand-strong: #3d7ae8;
+  --tsm-brand-solid: #c9d1db;
+  --tsm-brand-strong: #dde3ea;
 
   --tsm-success-fg: #46cf9d;
   --tsm-success-bg: #102a22;
@@ -249,6 +253,7 @@
   --tsm-process-fallback: #9aa4b2;
 
   --tsm-shadow-panel: 0 1px 2px rgba(0, 0, 0, .4);
+  --tsm-shadow-card: 0 1px 2px rgba(0, 0, 0, .45), 0 8px 20px rgba(0, 0, 0, .35);
   --tsm-shadow-lift: 0 6px 16px rgba(0, 0, 0, .5);
   --tsm-shadow-popover: 0 16px 40px rgba(0, 0, 0, .6);
   --tsm-shadow-divider-right: 1px 0 0 0 var(--tsm-border-strong), 4px 0 8px -4px rgba(0, 0, 0, .75);
@@ -257,10 +262,10 @@
   --tsm-scrollbar-thumb: #3a4452;
   --tsm-scrollbar-thumb-hover: #4c586a;
   --tsm-navbar-bg: #171e23;
-  --tsm-brand-plate: #2d3a48;
+  --tsm-brand-plate: #2c333d;
   --tsm-navbar-fg: #bdc7ce;
   --tsm-navbar-hover: #222c32;
-  --tsm-navbar-active: #203342;
+  --tsm-navbar-active: #2a313b;
 }
 
 /* ===================================================================
@@ -276,12 +281,24 @@
   --tsm-space-6: 24px;
   --tsm-space-8: 32px;
 
-  /* Densidad: respira más que la versión anterior porque se opera con
-     guantes sobre tablet, no con mouse de precisión. */
-  --tsm-row-height: 40px;
-  --tsm-row-height-relaxed: 46px;
-  --tsm-control-height: 32px;
-  --tsm-control-height-lg: 36px;
+  /* Densidad compacta (muestrario 2026-09-26): más filas a la vista con
+     mouse. Con pantalla táctil —tablets de planta, operadas con guantes— se
+     conserva la densidad anterior: ver el bloque `pointer: coarse` más abajo. */
+  --tsm-row-height: 34px;
+  --tsm-row-height-head: 32px;
+  --tsm-row-height-relaxed: 40px;
+  --tsm-control-height: 30px;
+  --tsm-control-height-lg: 32px;
+  --tsm-button-height: 30px;
+  --tsm-field-height: 32px;
+  --tsm-cell-pad-y: 5px;
+  --tsm-cell-pad-x: 10px;
+  --tsm-table-font: 12.5px;
+  --tsm-page-gap: 12px;
+  --tsm-panel-pad: 11px;
+  --tsm-panel-header-height: 38px;
+  --tsm-summary-height: 64px;
+  --tsm-toolbar-pad: 7px 10px;
   --tsm-tap: 36px;
 
   /* Shell: barra superior de aplicación, sin riel lateral. */
@@ -308,14 +325,15 @@
   --tsm-radius-pill: 999px;
 
   /* ---- Tipografía ----
-     Outfit aporta una voz más propia sin perder lectura operativa; Space
-     Grotesk se reserva para títulos y cifras principales. */
-  --tsm-font-ui: 'Outfit', 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
-  --tsm-font-display: 'Space Grotesk', 'Outfit', 'Segoe UI', sans-serif;
-  --tsm-font-data: 'Outfit', 'Segoe UI', sans-serif;
+     Figtree en todo (muestrario 2026-09-26): redondeada y cercana, se lee
+     bien en tablets de planta. Los títulos se distinguen por peso y tamaño,
+     no por otra familia. */
+  --tsm-font-ui: 'Figtree', 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+  --tsm-font-display: 'Figtree', 'Segoe UI', sans-serif;
+  --tsm-font-data: 'Figtree', 'Segoe UI', sans-serif;
   --tsm-type-title: clamp(1.5rem, 1.15rem + .8vw, 1.875rem);
   --tsm-type-section: 1rem;
-  --tsm-type-body: .875rem;
+  --tsm-type-body: .84375rem;
   --tsm-type-caption: .75rem;
   --tsm-leading-tight: 1.18;
   --tsm-leading-body: 1.5;
@@ -402,6 +420,30 @@
   font-family: var(--tsm-font-ui);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
+}
+
+/* Pantalla táctil: la densidad anterior. Filas y controles más altos para
+   tocar con guantes; el resto de la elección (letra, color, botones,
+   paneles) se aplica igual. */
+@media (pointer: coarse) {
+  :root {
+    --tsm-row-height: 40px;
+    --tsm-row-height-head: 38px;
+    --tsm-row-height-relaxed: 46px;
+    --tsm-control-height: 32px;
+    --tsm-control-height-lg: 36px;
+    --tsm-button-height: 34px;
+    --tsm-field-height: 36px;
+    --tsm-cell-pad-y: 7px;
+    --tsm-cell-pad-x: 11px;
+    --tsm-table-font: 13px;
+    --tsm-page-gap: 16px;
+    --tsm-panel-pad: 13px;
+    --tsm-panel-header-height: 44px;
+    --tsm-summary-height: 74px;
+    --tsm-toolbar-pad: 9px 11px;
+    --tsm-type-body: .875rem;
+  }
 }
 
 /* ===================================================================

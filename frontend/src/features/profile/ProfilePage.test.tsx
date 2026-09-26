@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ProfilePage } from './ProfilePage'
 
@@ -28,7 +29,7 @@ afterEach(() => {
 describe('ProfilePage', () => {
   it('prioriza identidad, estado y datos esenciales sin el mosaico anterior', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response({ data: PROFILE })))
-    const { container } = render(<ProfilePage />)
+    const { container } = render(<MemoryRouter><ProfilePage /></MemoryRouter>)
 
     expect(await screen.findByRole('heading', { name: 'Sebastian DC' })).toBeTruthy()
     expect(screen.getByText('@sebastian · Administrador del sistema')).toBeTruthy()
@@ -45,7 +46,7 @@ describe('ProfilePage', () => {
       .mockResolvedValueOnce(response({ success: true }))
     vi.stubGlobal('fetch', fetchMock)
     const actor = userEvent.setup()
-    render(<ProfilePage />)
+    render(<MemoryRouter><ProfilePage /></MemoryRouter>)
 
     // La contraseña vive en su propia pestaña, fuera de la información general.
     const tab = await screen.findByRole('tab', { name: /^Cambiar contraseña/ })
@@ -72,7 +73,7 @@ describe('ProfilePage', () => {
   it('al salir de la pestaña de contraseña no conserva lo escrito', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response({ data: PROFILE })))
     const actor = userEvent.setup()
-    render(<ProfilePage />)
+    render(<MemoryRouter><ProfilePage /></MemoryRouter>)
     await actor.click(await screen.findByRole('tab', { name: /^Cambiar contraseña/ }))
     await actor.type(screen.getByLabelText('Contraseña actual'), 'Secreta1!')
     await actor.click(screen.getByRole('tab', { name: /^Información general/ }))
@@ -87,7 +88,7 @@ describe('ProfilePage', () => {
       .mockResolvedValueOnce(response({ data: { id: 17, nombre: 'Sebastian DC Jr.', username: 'sebastian' } }))
     vi.stubGlobal('fetch', fetchMock)
     const actor = userEvent.setup()
-    render(<ProfilePage />)
+    render(<MemoryRouter><ProfilePage /></MemoryRouter>)
 
     await screen.findByRole('heading', { name: 'Sebastian DC' })
     const save = screen.getByRole('button', { name: 'Guardar cambios' }) as HTMLButtonElement
@@ -100,5 +101,27 @@ describe('ProfilePage', () => {
     expect(screen.getByRole('heading', { name: 'Sebastian DC Jr.' })).toBeTruthy()
     expect(screen.getByText('Administrador del sistema')).toBeTruthy()
     expect(screen.queryByText('No pudimos cargar esta vista')).toBeNull()
+  })
+  it('?section=support abre Ayuda y reportes con los reportes propios', async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url.endsWith('/api/v1/support/reports/mine')) {
+        return response({ data: [{
+          id: 3, type: 'LENTITUD', state: 'RESUELTO', description: 'La lista de OT tarda.',
+          module: 'Órdenes de trabajo', path: '/orders', created_at: '2026-09-26T15:00:00Z',
+          updated_at: '2026-09-26T16:00:00Z', response: 'Ya quedó.', responded_at: '2026-09-26T16:00:00Z',
+          responded_by: { name: 'Admin' },
+        }] })
+      }
+      return response({ data: PROFILE })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    render(<MemoryRouter initialEntries={['/profile?section=support']}><ProfilePage /></MemoryRouter>)
+
+    const tab = await screen.findByRole('tab', { name: /^Ayuda y reportes/ })
+    expect(tab.getAttribute('aria-selected')).toBe('true')
+    expect(await screen.findByText('La lista de OT tarda.')).toBeTruthy()
+    expect(screen.getByText('Ya quedó.')).toBeTruthy()
+    expect(screen.getByText('Resuelto')).toBeTruthy()
   })
 })

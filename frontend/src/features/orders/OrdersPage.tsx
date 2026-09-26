@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { moduleDescription } from '../../app/layouts/AppSidebar'
 import { Link } from 'react-router-dom'
 import { getOrders, type OrderCatalogSummary } from './api'
 import { Icon } from '../../shared/ui/Icon'
@@ -236,7 +237,7 @@ export function OrdersPage() {
       <header className="page-header orders-header">
         <div>
           <h1 className="page-title" id="orders-title">Órdenes de trabajo</h1>
-          <p className="page-subtitle">Seguimiento de plazos, avance y estado del catálogo operativo</p>
+          <p className="page-subtitle">{moduleDescription('/orders')}</p>
         </div>
         {canCreateOt && <Link className="button button--primary" to="/orders/new">+ Nueva OT</Link>}
       </header>

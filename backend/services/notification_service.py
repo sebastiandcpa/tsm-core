@@ -109,8 +109,13 @@ def wants(user, category, ot_id=None, overrides=None):
     return category.default_enabled(user)
 
 
-def _recipients(category, ot_id, exclude_user_id):
-    users = Usuario.query.filter(Usuario.activo.is_(True)).all()
+def _recipients(category, ot_id, exclude_user_id, audience=None):
+    query = Usuario.query.filter(Usuario.activo.is_(True))
+    if audience is not None:
+        # Un aviso dirigido (la respuesta a un reporte) sólo llega a quien
+        # corresponde, y aun así pasa por la elegibilidad de la categoría.
+        query = query.filter(Usuario.id.in_(sorted(audience) or [0]))
+    users = query.all()
     overrides = {}
     for row in NotificacionSuscripcion.query.filter(
         NotificacionSuscripcion.categoria == category.key,
@@ -139,12 +144,13 @@ def emit(
     ot_id=None,
     actor=None,
     datos=None,
+    audience=None,
 ):
     """Registra un hecho y sus destinatarios, sin commit.
 
     Devuelve la notificación (nueva o la ya existente con la misma clave), o
     ``None`` si la base todavía no tiene la migración: la operación de negocio
-    sigue funcionando igual.
+    sigue funcionando igual. ``audience`` limita los destinatarios a esos ids.
     """
     category = catalog.get(categoria)
     if category is None:
@@ -158,7 +164,7 @@ def emit(
     if existing is not None:
         return existing
     actor_id, actor_name = _actor(actor)
-    recipients = _recipients(category, ot_id, actor_id)
+    recipients = _recipients(category, ot_id, actor_id, audience)
     notification = Notificacion(
         tipo=tipo,
         categoria=categoria,
@@ -257,6 +263,22 @@ _LABEL_TEXT = {
     'GENERAL': 'Aviso general',
 }
 _DOCUMENT_TEXT = {'planos': 'plano(s)', 'otros': 'documento(s)'}
+#: Avisos sin OT que igual llevan a una pantalla propia.
+_GLOBAL_LINKS = {
+    'SUPPORT_REPORT_CREATED': {'path': '/settings', 'section': 'support'},
+    'SUPPORT_REPORT_ANSWERED': {'path': '/profile', 'section': 'support'},
+}
+_SUPPORT_TYPE_TEXT = {
+    'PROBLEMA': 'Algo no funciona',
+    'LENTITUD': 'Está lento o no carga',
+    'MEJORA': 'Idea de mejora',
+    'DUDA': 'Duda',
+}
+_SUPPORT_STATE_TEXT = {
+    'EN_REVISION': 'En revisión',
+    'RESUELTO': 'Resuelto',
+    'DESCARTADO': 'Descartado',
+}
 
 
 def _day_text(raw):
@@ -304,6 +326,15 @@ def _render(notification, number, message_texts):
             f'{datos.get("incident_type") or "Incidencia"} · '
             f'severidad {str(datos.get("incident_severity") or "").lower()}'
         )
+    elif tipo == 'SUPPORT_REPORT_CREATED':
+        title = 'Nuevo reporte de soporte'
+        body = _SUPPORT_TYPE_TEXT.get(datos.get('report_type'), 'Reporte')
+    elif tipo == 'SUPPORT_REPORT_ANSWERED':
+        title = (
+            'Respondieron tu reporte' if datos.get('answered')
+            else 'Tu reporte cambió de estado'
+        )
+        body = _SUPPORT_STATE_TEXT.get(datos.get('state'), 'Actualizado')
     else:  # pragma: no cover - catálogo cerrado
         title, body = 'Aviso', ''
     return title, body, datos
@@ -314,6 +345,8 @@ def serialize(notification, read_at, number, message_texts):
     link = None
     if notification.ot_id is not None and number:
         link = {'path': order_path(number), 'section': _SECTION.get(notification.tipo)}
+    elif notification.tipo in _GLOBAL_LINKS:
+        link = dict(_GLOBAL_LINKS[notification.tipo])
     return {
         'id': notification.id,
         'type': notification.tipo,

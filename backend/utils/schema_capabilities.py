@@ -32,6 +32,7 @@ OT_NOTA_OPERATIVA_REVISION = '20260913_0044'
 OT_DOCUMENTO_ORIGEN_REVISION = '20260913_0045'
 ATTENDANCE_REVISION = '20260925_0069'
 NOTIFICATIONS_REVISION = '20260925_0070'
+SUPPORT_CENTER_REVISION = '20260926_0071'
 
 
 @dataclass(frozen=True)
@@ -81,6 +82,9 @@ class SchemaCapabilities:
     #: 20260925_0070: notificaciones, destinatarios, suscripciones, mensajes
     #: importantes con su lectura y anticipación de vencimiento por OT.
     supports_notifications: bool = False
+    #: 20260926_0071: buzón de soporte, recorridos de bienvenida y el permiso
+    #: support.manage.
+    supports_support_center: bool = False
 
 
 _capabilities_lock = Lock()
@@ -178,6 +182,7 @@ def _read_capabilities(engine):
         ),
         supports_attendance=_at_least(revision, ATTENDANCE_REVISION),
         supports_notifications=_at_least(revision, NOTIFICATIONS_REVISION),
+        supports_support_center=_at_least(revision, SUPPORT_CENTER_REVISION),
     )
 
 

@@ -16,7 +16,7 @@
 }
 
 .page,
-.page-stack { gap: 16px; }
+.page-stack { gap: var(--tsm-page-gap); }
 
 .page-header { min-height: 44px; align-items: flex-end; }
 
@@ -34,8 +34,8 @@
   color: var(--tsm-fg-default);
   max-width: 34ch;
   font-size: var(--tsm-type-title);
-  font-weight: 600;
-  letter-spacing: -.025em;
+  font-weight: 700;
+  letter-spacing: -.02em;
   line-height: var(--tsm-leading-tight);
   text-wrap: balance;
 }
@@ -53,23 +53,26 @@
   letter-spacing: .035em;
 }
 
+/* Paneles tipo tarjeta (muestrario 2026-09-26): sin borde visible, la
+   sombra los separa del lienzo. El borde queda transparente para que nada
+   cambie de tamaño. */
 .surface,
 .workspace-panel,
 .operational-matrix,
 .summary-strip,
 .object-header__meta {
-  border-color: var(--tsm-border);
+  border-color: transparent;
   border-radius: var(--tsm-radius-workspace-panel);
   background: var(--tsm-bg-surface);
-  box-shadow: var(--tsm-shadow-panel);
+  box-shadow: var(--tsm-shadow-card);
 }
 
 .workspace-panel,
 .operational-matrix { overflow: hidden; }
 
 .panel-header {
-  min-height: 44px;
-  padding: 9px 13px;
+  min-height: var(--tsm-panel-header-height);
+  padding: 7px var(--tsm-panel-pad);
   border-bottom-color: var(--tsm-border);
   background: var(--tsm-bg-surface-subtle);
 }
@@ -87,14 +90,14 @@
 .panel-header small,
 .panel-header > span,
 .panel-header a { font-size: var(--tsm-type-caption); }
-.panel-body { padding: 13px; }
+.panel-body { padding: var(--tsm-panel-pad); }
 
-.summary-strip { min-height: 74px; }
+.summary-strip { min-height: var(--tsm-summary-height); }
 .summary-strip > div,
-.summary-strip > button { min-height: 74px; padding: 11px 13px 12px; border-color: var(--tsm-border); }
+.summary-strip > button { min-height: var(--tsm-summary-height); padding: 9px var(--tsm-panel-pad) 10px; border-color: var(--tsm-border); }
 .summary-strip span { color: var(--tsm-fg-subtle); font-size: var(--tsm-type-caption); font-weight: 600; letter-spacing: .01em; text-transform: none; }
 .summary-strip span i { width: 5px; height: 5px; }
-.summary-strip strong { margin-top: 5px; font-size: 22px; font-weight: 600; letter-spacing: -.03em; }
+.summary-strip strong { margin-top: 5px; font-size: 22px; font-weight: 700; letter-spacing: -.03em; }
 .summary-strip small { margin-top: 4px; color: var(--tsm-fg-subtle); font-size: var(--tsm-type-caption); font-weight: 500; }
 .summary-cell--dark { background: var(--tsm-brand-plate); }
 .summary-cell--dark span,
@@ -107,7 +110,7 @@
 
 .workspace-toolbar,
 .operational-matrix__toolbar {
-  padding: 9px 11px;
+  padding: var(--tsm-toolbar-pad);
   border-bottom-color: var(--tsm-border);
   background: var(--tsm-bg-surface-subtle);
 }
@@ -163,7 +166,7 @@ textarea {
 .toolbar-search,
 .matrix-search,
 .toolbar-select {
-  height: 34px;
+  height: var(--tsm-button-height);
   border-color: var(--tsm-border-strong);
   border-radius: var(--tsm-radius-field);
   background: var(--tsm-bg-surface);
@@ -355,9 +358,9 @@ select optgroup { font-weight: 700; }
 .orders-view-toggle button.is-active { background: var(--tsm-bg-surface); color: var(--tsm-fg-brand); box-shadow: 0 1px 2px rgba(24, 40, 50, .08); }
 
 .data-table { background: var(--tsm-bg-surface); font-size: 12.5px; }
-.data-table thead th { height: 38px; padding: 7px 11px; border-bottom-color: var(--tsm-border-strong); background: var(--tsm-bg-surface-subtle); color: var(--tsm-fg-subtle); font-size: var(--tsm-type-caption); font-weight: 600; letter-spacing: .01em; text-transform: none; }
+.data-table thead th { height: var(--tsm-row-height-head); padding: var(--tsm-cell-pad-y) var(--tsm-cell-pad-x); border-bottom-color: var(--tsm-border-strong); background: var(--tsm-bg-surface-subtle); color: var(--tsm-fg-subtle); font-size: var(--tsm-type-caption); font-weight: 600; letter-spacing: .01em; text-transform: none; }
 .data-table tbody th,
-.data-table tbody td { height: 40px; padding: 7px 11px; border-bottom-color: var(--tsm-border); font-size: 13px; line-height: 1.45; }
+.data-table tbody td { height: var(--tsm-row-height); padding: var(--tsm-cell-pad-y) var(--tsm-cell-pad-x); border-bottom-color: var(--tsm-border); font-size: var(--tsm-table-font); line-height: 1.45; }
 .data-table tbody tr:hover th,
 .data-table tbody tr:hover td { background: var(--tsm-bg-hover); }
 

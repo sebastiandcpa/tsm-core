@@ -75,7 +75,7 @@ describe('KPI del catálogo como filtros', () => {
     renderOrders()
 
     expect(screen.getByRole('heading', { level: 1, name: 'Órdenes de trabajo' })).toBeTruthy()
-    expect(screen.getByText('Seguimiento de plazos, avance y estado del catálogo operativo')).toBeTruthy()
+    expect(screen.getByText('Plazos, avance y estado de cada OT')).toBeTruthy()
     expect(screen.queryByText('Fabricación y abastecimiento de cada OT, de la más reciente a la más antigua')).toBeNull()
     expect(await screen.findByRole('heading', { level: 2, name: 'Catálogo operativo' })).toBeTruthy()
   })

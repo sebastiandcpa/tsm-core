@@ -1,13 +1,14 @@
 import { useEffect, useState, type CSSProperties, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { ApiClientError } from '../../shared/api/client'
 import { ErrorState, LoadingState } from '../../shared/ui/PageState'
-import { Icon } from '../../shared/ui/Icon'
+import { Icon, type IconName } from '../../shared/ui/Icon'
 import { initialsOf } from '../../shared/ui/identity'
 import { NAV_ITEMS } from '../../app/layouts/AppSidebar'
 import { useSession } from '../../shared/session'
 import { hasCapability } from '../../shared/session/policy'
 import { tabStop, useTablistKeys } from '../../shared/ui/useTablistKeys'
+import { MyReports } from '../support/MyReports'
 import { getProfile, updatePassword, updateProfile, type ProfileData } from './api'
 import './profile.css'
 
@@ -26,12 +27,18 @@ const ROLE_LABELS: Record<string, string> = {
 }
 
 type Feedback = { tone: 'ok' | 'error'; message: string } | null
-type ProfileTab = 'general' | 'security'
+type ProfileTab = 'general' | 'security' | 'support'
 
-const TABS: { id: ProfileTab; label: string; hint: string; icon: 'profile' | 'access' }[] = [
+const TABS: { id: ProfileTab; label: string; hint: string; icon: IconName }[] = [
   { id: 'general', label: 'Información general', hint: 'Datos, roles y módulos', icon: 'profile' },
   { id: 'security', label: 'Cambiar contraseña', hint: 'Acceso a tu cuenta', icon: 'access' },
+  { id: 'support', label: 'Ayuda y reportes', hint: 'Tus reportes y el recorrido', icon: 'help' },
 ]
+
+/** `?section=support` abre directo la pestaña: lo usan la campana y el menú Ayuda. */
+function tabFromSection(section: string | null): ProfileTab | null {
+  return section === 'support' ? 'support' : null
+}
 
 export function ProfilePage() {
   /**
@@ -59,8 +66,15 @@ export function ProfilePage() {
   const [showCurrentPassword, setShowCurrentPassword] = useState(false)
   const [showNewPassword, setShowNewPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
-  const [tab, setTab] = useState<ProfileTab>('general')
+  const [searchParams] = useSearchParams()
+  const sectionTab = tabFromSection(searchParams.get('section'))
+  const [tab, setTab] = useState<ProfileTab>(sectionTab ?? 'general')
   const tablistKeys = useTablistKeys()
+
+  // Un aviso abierto con el perfil ya en pantalla también cambia de pestaña.
+  useEffect(() => {
+    if (sectionTab) setTab(sectionTab)
+  }, [sectionTab])
 
   /** Al salir de la pestaña, lo escrito en los campos de contraseña no se queda en memoria. */
   function selectTab(next: ProfileTab) {
@@ -218,7 +232,7 @@ export function ProfilePage() {
       <header className="page-header">
         <div>
           <h1 className="page-title">Mi perfil</h1>
-          <p className="page-subtitle">Tus datos, tus roles y el acceso a tu cuenta</p>
+          <p className="page-subtitle">Tus datos, tu contraseña y tus reportes</p>
         </div>
       </header>
 
@@ -267,7 +281,7 @@ export function ProfilePage() {
       </div>
 
       <div id="profile-panel" className="profile-content" role="tabpanel" aria-labelledby={`profile-tab-${tab}`}>
-        {tab === 'general'
+        {tab === 'support' ? <MyReports /> : tab === 'general'
           ? <div className="profile-grid">
             <section className="workspace-panel" aria-label="Información de la cuenta">
               <header className="panel-header">

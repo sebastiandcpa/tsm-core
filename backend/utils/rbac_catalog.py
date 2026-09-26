@@ -95,6 +95,9 @@ PERMISSION_SEED = (
     ('permissions.manage', 'Gestionar permisos'),
     ('settings.manage', 'Gestionar configuración técnica'),
     ('audit.view', 'Consultar auditoría'),
+    # Buzón de soporte: cualquier sesión puede reportar; atender y responder
+    # es sólo del administrador del sistema (revisión 20260926_0071).
+    ('support.manage', 'Atender reportes de soporte y sugerencias'),
 )
 
 # Módulos visibles del sistema, en el orden y los grupos del menú superior.
@@ -109,7 +112,7 @@ MODULE_CATALOG = (
     ('production', 'Seguimiento / Producción', 'production.tracking.view', 'operaciones'),
     ('production_order', 'Producción por OT', 'production.order.view', 'operaciones'),
     ('planning', 'Planeamiento', 'planning.view', 'operaciones'),
-    ('production_personnel', 'Personal de Producción', 'users.manage', 'personal'),
+    ('production_personnel', 'Personal de producción', 'users.manage', 'personal'),
     ('attendance', 'Control de asistencia', 'attendance.view', 'personal'),
     # Tareo: horas por OT y proceso. Lo ve quien puede consultarlas; el
     # costo de esas horas vive aparte, en production.labor_cost.view.
@@ -174,6 +177,7 @@ ROLE_SEED = (
         'attendance.devices.manage', 'attendance.labor.compare',
         'users.manage', 'roles.manage', 'permissions.manage',
         'settings.manage', 'audit.view',
+        'support.manage',
     )),
 
     # "Puede hacer casi todo dado que él llenaría la información": órdenes,

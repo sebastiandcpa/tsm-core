@@ -80,7 +80,7 @@ html[data-surface='login'] body {
   font-weight: 700;
   text-decoration: none;
 }
-.login-home-link svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.login-home-link svg { width: 1rem; height: 1rem; }
 .login-home-link:focus-visible { outline: 2px solid var(--tsm-border-focus); outline-offset: 2px; }
 
 .login-brand {

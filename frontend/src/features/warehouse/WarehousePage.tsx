@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { moduleDescription } from '../../app/layouts/AppSidebar'
 import { Link } from 'react-router-dom'
 import {
   getWarehouseOrders,
@@ -98,7 +99,7 @@ export function WarehousePage() {
       <header className="page-header">
         <div>
           <h1 className="page-title">Almacén</h1>
-          <p className="page-subtitle">Qué se solicitó, qué se entregó y qué sigue pendiente por OT</p>
+          <p className="page-subtitle">{moduleDescription('/warehouse')}</p>
         </div>
         <span className="page-header__note"><Icon name="warehouse" /> Avance de flujo</span>
       </header>

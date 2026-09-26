@@ -1,4 +1,5 @@
 import { Fragment } from 'react'
+import { Icon } from '../../../shared/ui/Icon'
 import { formatTime } from '../presence'
 import { GROUP_LABELS, type AttendanceEvent, type AttendancePerson } from '../types'
 
@@ -55,12 +56,8 @@ export function MovementFeed({
                   <small>{GROUP_LABELS[person.group]}</small>
                 </span>
                 <span className="attendance-move__type">
-                  <svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true" fill="none"
-                    stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-                    {/* Hacia dentro o hacia fuera de la puerta. */}
-                    <path d={isIn ? 'M1.6 6h6.2M5.4 3.4 8 6l-2.6 2.6' : 'M10.4 6H4.2M6.8 3.4 4.2 6l2.6 2.6'} />
-                    <path d={isIn ? 'M9.8 2.2v7.6' : 'M2 2.2v7.6'} />
-                  </svg>
+                  {/* Hacia dentro o hacia fuera de la puerta. */}
+                  <Icon name={isIn ? 'enter' : 'logout'} size={12} />
                   {isIn ? 'Ingreso' : 'Salida'}
                 </span>
               </button>

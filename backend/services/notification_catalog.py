@@ -115,6 +115,17 @@ CATEGORIES = (
         'attendance.device', 'Fallos de terminal y sincronización', KIND_ALERT,
         SCOPE_GLOBAL, ('attendance.devices.manage',), mandatory_for=EVERYONE,
     ),
+    # Buzón de soporte. Quien atiende recibe cada reporte nuevo; el autor, la
+    # respuesta a lo suyo. La respuesta no exige permisos porque cualquier
+    # sesión puede reportar: la emisión la dirige sólo al autor.
+    Category(
+        'support.report', 'Reportes de soporte nuevos', KIND_EVENT, SCOPE_GLOBAL,
+        ('support.manage',), mandatory_for=EVERYONE,
+    ),
+    Category(
+        'support.reply', 'Respuestas a tus reportes', KIND_EVENT, SCOPE_GLOBAL,
+        (), mandatory_for=EVERYONE,
+    ),
 )
 
 BY_KEY = {category.key: category for category in CATEGORIES}

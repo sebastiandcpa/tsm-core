@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { moduleDescription } from '../../app/layouts/AppSidebar'
 import { Link } from 'react-router-dom'
 import { Icon } from '../../shared/ui/Icon'
 import { FilterMenu } from '../../shared/ui/FilterMenu'
@@ -98,7 +99,7 @@ export function RequirementsPage() {
       <header className="page-header">
         <div>
           <h1 className="page-title">Requerimientos</h1>
-          <p className="page-subtitle">Sigue lo que falta comprar o contratar para cada OT</p>
+          <p className="page-subtitle">{moduleDescription('/requirements')}</p>
         </div>
         {canCreate && (
           <div className="page-header__actions">

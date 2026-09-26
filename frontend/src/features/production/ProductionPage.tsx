@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { moduleDescription } from '../../app/layouts/AppSidebar'
 import { ApiClientError } from '../../shared/api/client'
 import { getProductionTracking } from './api'
 import { Icon } from '../../shared/ui/Icon'
@@ -63,7 +64,7 @@ export function ProductionPage() {
       <header className="page-header">
         <div>
           <h1 className="page-title">Producción</h1>
-          <p className="page-subtitle">Rutas activas, avance físico y bloqueos que requieren atención</p>
+          <p className="page-subtitle">{moduleDescription('/production')}</p>
         </div>
         <span className="page-header__note"><Icon name="production" /> Seguimiento de planta</span>
       </header>

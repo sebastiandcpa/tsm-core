@@ -39,8 +39,8 @@ textarea,
 }
 
 .button {
-  min-height: 34px;
-  padding-inline: 13px;
+  min-height: var(--tsm-button-height);
+  padding-inline: 12px;
   border-radius: var(--tsm-radius-control);
   font-size: 12.5px;
   font-weight: 600;
@@ -50,11 +50,13 @@ textarea,
 
 .button:active:not(:disabled) { transform: scale(.98); }
 
-.button--primary { border-color: var(--tsm-brand-solid); background: var(--tsm-brand-solid); color: var(--tsm-fg-inverse); }
+/* Botones de contorno (muestrario 2026-09-26): la acción principal se
+   distingue por un borde marcado en el color de acento, sin relleno. */
+.button--primary { border-width: 1.5px; border-color: var(--tsm-brand-solid); background: transparent; color: var(--tsm-fg-brand); }
 
-.button--primary:hover:not(:disabled) { border-color: var(--tsm-brand-strong); background: var(--tsm-brand-strong); }
+.button--primary:hover:not(:disabled) { border-color: var(--tsm-brand-strong); background: var(--tsm-bg-selected); color: var(--tsm-fg-brand); }
 
-.button--secondary { border-color: var(--tsm-border-strong); background: var(--tsm-bg-surface); color: var(--tsm-fg-default); }
+.button--secondary { border-color: var(--tsm-border); background: var(--tsm-bg-surface); color: var(--tsm-fg-default); }
 
 .button--secondary:hover:not(:disabled) { border-color: var(--tsm-border-selected); background: var(--tsm-bg-selected); color: var(--tsm-fg-brand); }
 
