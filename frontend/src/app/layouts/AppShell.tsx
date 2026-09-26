@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { Link, useLocation } from 'react-router-dom'
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import logoLight from '../../assets/tsm-core-logo-light.png'
 import logoDark from '../../assets/tsm-core-logo-dark.png'
 import { Icon } from '../../shared/ui/Icon'
 import { initialsOf } from '../../shared/ui/identity'
-import { AppMenu, NAV_ITEMS, isModuleRoot } from './AppSidebar'
+import { AppMenu, NAV_ITEMS } from './AppSidebar'
 import { getTheme, toggleTheme, type Theme } from '../../shared/theme'
 import type { CurrentUser } from '../../shared/types'
 import { hasCapability } from '../../shared/session/policy'
@@ -12,6 +12,7 @@ import { usePresenceHeartbeat } from '../../shared/session/usePresenceHeartbeat'
 import { NotificationCenter } from './NotificationCenter'
 import { SupportProvider } from '../../features/support/SupportProvider'
 import { HelpMenu } from '../../features/support/HelpMenu'
+import { exactQuickDestination, quickDestinations, type QuickDestination } from './quickSearch'
 
 const PAGE_TITLES: Array<[string, string]> = [
   ['/dashboard', 'Dashboard'],
@@ -61,15 +62,67 @@ interface AppShellProps {
 export function AppShell({ user, children }: AppShellProps) {
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [theme, setThemeState] = useState<Theme>(() => getTheme())
+  const [quickSearch, setQuickSearch] = useState('')
+  const [searchOpen, setSearchOpen] = useState(false)
+  const [searchFocused, setSearchFocused] = useState(false)
+  const [activeSearchIndex, setActiveSearchIndex] = useState(-1)
   const mainRef = useRef<HTMLElement>(null)
   const location = useLocation()
+  const navigate = useNavigate()
+  const canSearchOrders = hasCapability(user, 'ot.view')
+  const destinations = quickDestinations(user, quickSearch)
+  const showSearchResults = searchFocused && quickSearch.trim().length >= 2
+  const searchOptionCount = destinations.length + (canSearchOrders ? 1 : 0)
   // Pulso de presencia para Administración. Fuera en pruebas: los tests
   // cuentan las llamadas a fetch y no deben ver este tráfico de fondo.
   usePresenceHeartbeat(import.meta.env.MODE !== 'test')
 
   useEffect(() => {
     setDrawerOpen(false)
+    setSearchOpen(false)
+    setSearchFocused(false)
+    setActiveSearchIndex(-1)
   }, [location.pathname])
+
+  useEffect(() => {
+    if (!searchOpen) return
+    function onKey(event: KeyboardEvent) {
+      if (event.key === 'Escape') setSearchOpen(false)
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [searchOpen])
+
+  function chooseDestination(destination: QuickDestination) {
+    navigate(destination.to)
+    setQuickSearch('')
+    setSearchFocused(false)
+    setActiveSearchIndex(-1)
+    setSearchOpen(false)
+  }
+
+  function searchOrders(term: string) {
+    navigate(`/orders?search=${encodeURIComponent(term)}`)
+    setSearchFocused(false)
+    setActiveSearchIndex(-1)
+    setSearchOpen(false)
+  }
+
+  function submitQuickSearch(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const term = quickSearch.trim()
+    if (!term) return
+    if (activeSearchIndex === destinations.length && canSearchOrders) {
+      searchOrders(term)
+      return
+    }
+    const chosen = activeSearchIndex >= 0 && activeSearchIndex < destinations.length
+      ? destinations[activeSearchIndex]
+      : exactQuickDestination(user, term)
+    if (chosen) chooseDestination(chosen)
+    else if (canSearchOrders) searchOrders(term)
+    else setSearchFocused(true)
+  }
 
   useEffect(() => {
     document.title = `${resolvePageTitle(location.pathname)} · TSM Core`
@@ -129,7 +182,7 @@ export function AppShell({ user, children }: AppShellProps) {
           <button
             type="button"
             className="appbar__apps"
-            onClick={() => setDrawerOpen((previous) => !previous)}
+            onClick={() => { setSearchOpen(false); setDrawerOpen((previous) => !previous) }}
             aria-label={drawerOpen ? 'Cerrar navegación' : 'Abrir navegación'}
             aria-expanded={drawerOpen}
             aria-controls="app-navigation"
@@ -153,11 +206,9 @@ export function AppShell({ user, children }: AppShellProps) {
           />
         </Link>
 
-        {/* Por debajo de 1120px la barra dice en qué módulo se está. En la
-            pantalla principal del módulo lo repetiría el título de la página
-            justo debajo, así que ahí queda vacío: sólo se nombra en las
-            pantallas internas, donde el título es una OT o un formulario. */}
-        <span className="appbar__current-module">{isModuleRoot(location.pathname) ? '' : resolvePageTitle(location.pathname)}</span>
+        {/* En el cajón móvil, esta línea compacta conserva el contexto del módulo;
+            en escritorio lo aporta el menú junto al logo. */}
+        <span className="appbar__current-module">{resolvePageTitle(location.pathname)}</span>
 
         <nav className="appbar__menu" id="app-navigation" aria-label="Módulos">
           {user.roles[0] && (
@@ -172,7 +223,74 @@ export function AppShell({ user, children }: AppShellProps) {
           <AppMenu user={user} onNavigate={() => setDrawerOpen(false)} />
         </nav>
 
+        <form className={`appbar__search${searchOpen ? ' is-open' : ''}`} role="search" onSubmit={submitQuickSearch} onBlur={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget)) {
+            setSearchFocused(false)
+            setActiveSearchIndex(-1)
+          }
+        }}>
+            <Icon name="search" />
+            <input
+              type="search"
+              role="combobox"
+              value={quickSearch}
+              onChange={(event) => { setQuickSearch(event.target.value); setSearchFocused(true); setActiveSearchIndex(-1) }}
+              onFocus={() => setSearchFocused(true)}
+              onKeyDown={(event) => {
+                if (event.key === 'ArrowDown' && searchOptionCount > 0) {
+                  event.preventDefault()
+                  setActiveSearchIndex((index) => (index + 1) % searchOptionCount)
+                } else if (event.key === 'ArrowUp' && searchOptionCount > 0) {
+                  event.preventDefault()
+                  setActiveSearchIndex((index) => index <= 0 ? searchOptionCount - 1 : index - 1)
+                } else if (event.key === 'Escape') {
+                  setSearchFocused(false)
+                  setActiveSearchIndex(-1)
+                  setSearchOpen(false)
+                }
+              }}
+              placeholder={canSearchOrders ? 'Buscar módulos, tareas u OT' : 'Buscar módulos y tareas'}
+              aria-label="Buscar en TSM Core"
+              aria-autocomplete="list"
+              aria-expanded={showSearchResults}
+              aria-controls="appbar-search-results"
+              aria-activedescendant={activeSearchIndex >= 0 && showSearchResults ? `appbar-search-option-${activeSearchIndex}` : undefined}
+              maxLength={100}
+            />
+            <button type="submit" aria-label="Buscar"><Icon name="chevron" /></button>
+            {showSearchResults && <div className="appbar__search-results" id="appbar-search-results" role="listbox" aria-label="Destinos de búsqueda">
+              {destinations.map((destination, index) => <button
+                key={`${destination.to}-${destination.label}`}
+                id={`appbar-search-option-${index}`}
+                type="button"
+                role="option"
+                aria-selected={activeSearchIndex === index}
+                className="appbar__search-result"
+                onMouseEnter={() => setActiveSearchIndex(index)}
+                onClick={() => chooseDestination(destination)}
+              >
+                <Icon name={destination.icon} />
+                <span><strong>{destination.label}</strong><small>{destination.detail}</small></span>
+                <em>{destination.kind}</em>
+              </button>)}
+              {canSearchOrders && <button
+                id={`appbar-search-option-${destinations.length}`}
+                type="button"
+                role="option"
+                aria-selected={activeSearchIndex === destinations.length}
+                className="appbar__search-result appbar__search-result--orders"
+                onMouseEnter={() => setActiveSearchIndex(destinations.length)}
+                onClick={() => searchOrders(quickSearch.trim())}
+              >
+                <Icon name="search" />
+                <span><strong>Buscar «{quickSearch.trim()}» en OT</strong><small>Órdenes de trabajo</small></span>
+              </button>}
+              {searchOptionCount === 0 && <p className="appbar__search-empty">Sin coincidencias en tus módulos.</p>}
+            </div>}
+        </form>
+
         <div className="appbar__right">
+          <button type="button" className="appbar__icon appbar__search-toggle" aria-label={searchOpen ? 'Cerrar búsqueda' : 'Abrir búsqueda'} aria-expanded={searchOpen} onClick={() => { setDrawerOpen(false); setSearchOpen((value) => !value); setSearchFocused(false) }}><Icon name={searchOpen ? 'close' : 'search'} /></button>
           <button
             type="button"
             className="appbar__icon"

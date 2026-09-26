@@ -304,6 +304,7 @@
   /* Shell: barra superior de aplicación, sin riel lateral. */
   --tsm-navbar-height: 58px;
   --tsm-header-height: 58px;
+  --tsm-table-selection-mark: 3px;
   --tsm-controlpanel-height: 52px;
   /* Conservados: hay reglas heredadas que aún los referencian. */
   --tsm-sidebar-width: 0px;

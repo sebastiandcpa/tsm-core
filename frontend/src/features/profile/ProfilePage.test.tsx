@@ -82,6 +82,14 @@ describe('ProfilePage', () => {
     expect((screen.getByLabelText('Contraseña actual') as HTMLInputElement).value).toBe('')
   })
 
+  it('?section=security abre directamente Cambiar contraseña', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response({ data: PROFILE })))
+    render(<MemoryRouter initialEntries={['/profile?section=security']}><ProfilePage /></MemoryRouter>)
+    const tab = await screen.findByRole('tab', { name: /^Cambiar contraseña/ })
+    expect(tab.getAttribute('aria-selected')).toBe('true')
+    expect(await screen.findByLabelText('Contraseña actual')).toBeTruthy()
+  })
+
   it('conserva roles con la respuesta parcial y confirma el guardado en una notificación', async () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(response({ data: PROFILE }))

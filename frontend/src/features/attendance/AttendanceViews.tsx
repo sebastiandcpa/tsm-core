@@ -3,6 +3,7 @@ import { deleteJson, getJson, patchJson, postJson, putJson } from '../../shared/
 import { useCan } from '../../shared/session'
 import { ApiErrorNotice, EmptyState, SkeletonTable } from '../../shared/ui/PageState'
 import { Icon } from '../../shared/ui/Icon'
+import { RowActionMenu } from '../../shared/ui/RowActionMenu'
 import { Modal } from '../../shared/ui/Modal'
 import { JustifyForm } from './components/JustifyForm'
 import { pollWhileVisible } from './polling'
@@ -294,8 +295,10 @@ export function AttendanceReport({ incidents = false, onOpenTimesheet }: { incid
               {!incidents && compliance && <small className="attendance-register__secondary">{compliance}</small>}
             </td>
             {canJustify && <td className="row-actions">
+              <RowActionMenu label={`jornada de ${row.name}`}>
               <button type="button" className="button button--secondary button--compact" onClick={(event) => { justifyTrigger.current = event.currentTarget; setJustifying(row) }} aria-label={`Justificar la jornada de ${row.name}`}>{row.justification ? 'Cambiar motivo' : 'Justificar'}</button>
               {incidents && !!row.issues.length && <button type="button" className="button button--secondary button--compact" aria-label={`Revisar las incidencias de ${row.name}`} onClick={() => startResolution(row, row.issues[0])}>Revisar</button>}
+              </RowActionMenu>
             </td>}
           </tr>
         })}</tbody>
@@ -497,8 +500,10 @@ export function AttendancePeople() {
         <td><StateTag tone={person.active ? 'green' : 'neutral'}>{person.active ? 'Activo' : 'Inactivo'}</StateTag>{!person.active && <small className="attendance-register__secondary">{person.inactive_since ? `Desde ${shortDate(person.inactive_since)}` : 'Sin fecha registrada'}{person.inactive_reason ? ` · ${person.inactive_reason}` : ''}</small>}</td>
         <td>{stamp(person.last_event_at)}</td>
         {canManage && <td className="row-actions">
+          <RowActionMenu label={person.name}>
           <button className="button button--secondary button--compact" aria-label={`Editar a ${person.name}`} disabled={saving} onClick={(event) => { editTrigger.current = event.currentTarget; setEditing({ ...person }); setShiftEditingId(null); setShiftEnd(''); setScheduleId(null); setSaveError(null); setNotice('') }}><Icon name="edit" size={14} />Editar<span className="sr-only"> a {person.name}</span></button>
           <button type="button" className="button button--secondary button--compact" disabled={saving} onClick={event => openStatus(person, event.currentTarget)}>{person.active ? 'Desactivar' : 'Reactivar'}<span className="sr-only"> a {person.name}</span></button>
+          </RowActionMenu>
         </td>}
       </tr>)}</tbody>
     </table></div>}
@@ -605,7 +610,7 @@ export function AttendanceDevices() {
         <td><StateTag tone={!device.active ? 'neutral' : device.status === 'ONLINE' ? 'green' : 'amber'}>{!device.active ? 'Inactivo' : device.status === 'ONLINE' ? 'En línea' : 'Sin contacto'}</StateTag></td>
         <td>{device.agent_status ? DIAGNOSTICS[device.agent_status] || 'Sin diagnóstico' : device.paired ? 'Esperando reporte del agente' : 'Pendiente de vincular'}<small className="attendance-register__secondary">{device.agent_reported_at ? `Reportado ${stamp(device.agent_reported_at)}` : 'Requiere el agente actualizado'}</small></td>
         <td>{syncLabel(device)}<small className="attendance-register__secondary">{device.sync_requested_at ? `Solicitada ${stamp(device.sync_requested_at)}` : ''}{device.sync_completed_at ? ` · terminada ${stamp(device.sync_completed_at)}` : ''}{device.sync_completed_at && device.sync_created_count != null ? ` · ${device.sync_created_count} nuevas, ${device.sync_updated_count ?? 0} actualizadas` : ''}</small></td>
-        {canManage && <td className="row-actions"><button className="button button--secondary button--compact" disabled={busy !== null || (pendingSync(device) && !syncExpired(device) && !syncFailed(device)) || !device.active || !device.paired} onClick={() => void sync(device)}><Icon name="refresh" size={14} />{busy === device.id ? 'Solicitando…' : syncExpired(device) || syncFailed(device) ? 'Reintentar sincronización' : 'Sincronizar personal'}</button></td>}
+        {canManage && <td className="row-actions"><RowActionMenu label={device.name}><button className="button button--secondary button--compact" disabled={busy !== null || (pendingSync(device) && !syncExpired(device) && !syncFailed(device)) || !device.active || !device.paired} onClick={() => void sync(device)}><Icon name="refresh" size={14} />{busy === device.id ? 'Solicitando…' : syncExpired(device) || syncFailed(device) ? 'Reintentar sincronización' : 'Sincronizar personal'}</button></RowActionMenu></td>}
       </tr>)}</tbody></table></div>}
   </section>
 }

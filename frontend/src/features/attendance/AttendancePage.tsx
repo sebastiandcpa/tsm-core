@@ -3,6 +3,7 @@ import { moduleDescription } from '../../app/layouts/AppSidebar'
 import { Icon } from '../../shared/ui/Icon'
 import { useCan } from '../../shared/session'
 import { FilterMenu, type FilterMenuOption } from '../../shared/ui/FilterMenu'
+import { ContextFilterPanel } from '../../shared/ui/ContextFilterPanel'
 import { ApiErrorNotice, ApiErrorState, EmptyState, SkeletonTable } from '../../shared/ui/PageState'
 import { MovementFeed } from './components/MovementFeed'
 import { PersonDrawer } from './components/PersonDrawer'
@@ -496,6 +497,7 @@ export function AttendancePage() {
                   onChange={(event) => setSearch(event.target.value)}
                 />
               </label>
+              <ContextFilterPanel context="Personal de la jornada" active={hasFilters}>
               <div className="attendance-toolbar__filters">
                 <FilterMenu
                   label="Grupo"
@@ -512,6 +514,7 @@ export function AttendancePage() {
                   >Limpiar</button>
                 )}
               </div>
+              </ContextFilterPanel>
             </div>
 
             {loading && <SkeletonTable rows={8} />}

@@ -2,7 +2,9 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { moduleDescription } from '../../app/layouts/AppSidebar'
 import { Link } from 'react-router-dom'
 import { Icon } from '../../shared/ui/Icon'
+import { RowActionMenu } from '../../shared/ui/RowActionMenu'
 import { FilterMenu } from '../../shared/ui/FilterMenu'
+import { ContextFilterPanel } from '../../shared/ui/ContextFilterPanel'
 import { ApiErrorState, EmptyState, SkeletonTable } from '../../shared/ui/PageState'
 import { StatusBadge } from '../../shared/ui/StatusBadge'
 import { useTablistKeys, tabStop } from '../../shared/ui/useTablistKeys'
@@ -157,6 +159,7 @@ export function RequirementsPage() {
             <button type="submit" className="button button--secondary">Buscar</button>
           </form>
 
+          <ContextFilterPanel context="Requerimientos" active={Boolean(estado)}>
           <FilterMenu
             className="requirements-status-filter"
             label="Estado"
@@ -165,6 +168,7 @@ export function RequirementsPage() {
             options={STATUS_FILTERS}
             onChange={(value) => { setEstado(value); setPage(1) }}
           />
+          </ContextFilterPanel>
         </div>
 
         {loading && <div className="table-placeholder"><SkeletonTable rows={8} /></div>}
@@ -228,9 +232,11 @@ export function RequirementsPage() {
                     </td>
                     <td className="requirements-col-action">
                       <span className="row-actions">
-                        <Link className="button button--secondary" to={`/requirements/${item.id}`}>
-                          Ver
-                        </Link>
+                        <RowActionMenu label={`requerimiento ${item.id}`}>
+                          <Link className="button button--secondary" to={`/requirements/${item.id}`}>
+                            Ver
+                          </Link>
+                        </RowActionMenu>
                       </span>
                     </td>
                   </tr>

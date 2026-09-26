@@ -120,7 +120,7 @@ components:
 
 TSM Core toma su carácter de certificados de calibración, bancos de inspección y rieles de instrumentos: superficies claras, divisiones exactas y cifras que se comparan sin ruido. La interfaz es industrial, seria y moderna, pero deliberadamente calmada; la marca aparece en la estructura y en un acento grafito casi negro que deja todo el color a los estados, no en decoración.
 
-La dirección vigente la eligió el dueño en el muestrario del 2026-09-26: Figtree, densidad compacta, botones de contorno, acento grafito y paneles tipo tarjeta. Esquinas, animación de carga y fondo de íconos se conservaron. En un segundo muestrario el mismo día eligió los íconos IBM Carbon.
+La dirección vigente la eligió el dueño en el muestrario del 2026-09-26: Figtree, densidad compacta, botones de contorno, acento grafito y paneles tipo tarjeta. Esquinas, animación de carga y fondo de íconos se conservaron. En un segundo muestrario el mismo día eligió los íconos IBM Carbon. Para el espacio operativo eligió **Tablas B · Encabezado C · Menú Actual · Pestañas C · Filtros D**.
 
 Es un sistema Operate de alta densidad para escritorio. Conserva contexto operativo, jerarquía y acciones autorizadas en cada adaptación responsiva; la compactación puede reorganizar, envolver o habilitar desplazamiento, pero no esconder funcionalidad esencial. El modo oscuro conserva las mismas funciones semánticas mediante tokens, con profundidad principalmente tonal.
 
@@ -250,10 +250,19 @@ Todos los íconos son **IBM Carbon** (Apache-2.0): formas rellenas sobre una rej
 
 ### Data Tables
 
-- **Header:** cabecera sticky en papel sutil, etiqueta compacta y hairline fuerte.
-- **Rows:** altura densa, divisores finos y hover tonal; referencias OT se leen como enlaces en grafito y peso 600.
-- **Numbers:** cifras tabulares, alineadas por función; progreso combina canal neutro, barra grafito y valor explícito.
+- **Header B:** cabecera sticky en papel sutil, peso 700, texto en caja normal y hairline fuerte.
+- **Rows:** altura densa, líneas finas sin cebra y hover tonal. Una fila seleccionable usa fondo grafito suave y marca lateral. Las referencias OT se leen como enlaces en grafito y peso 600.
+- **Numbers:** cifras tabulares alineadas a la derecha en columnas numéricas; progreso combina canal neutro, barra grafito y valor explícito.
+- **Actions:** las acciones secundarias de una fila se agrupan bajo un menú Carbon ⋯; conservan nombres accesibles, permisos y acciones originales. El menú flota fuera del scroll de la tabla.
+- **Pagination:** muestra página actual y controles anterior/siguiente con flechas donde el módulo ya las ofrece.
 - **Overflow:** las columnas no desaparecen; la envolvente proporciona desplazamiento horizontal.
+
+### Encabezado, navegación, pestañas y filtros
+
+- **Encabezado C:** una sola fila de 58 px en escritorio: logo, módulos al costado y buscador en el espacio anterior a tema, ayuda, avisos y perfil. El buscador sugiere módulos y tareas a los que el usuario tiene acceso; «Cambiar contraseña» abre directamente esa pestaña de Mi perfil. Si el texto no coincide con un destino, busca en el catálogo de OT. En móvil, la navegación se abre como cajón, se muestra el módulo y la búsqueda usa un control compacto.
+- **Menú Actual:** barra superior con accesos directos y grupos Personal, Materiales y Gestión. Conserva su indicación activa, paneles desplegables y cajón por debajo de 1120 px.
+- **Pestañas C:** grupo segmentado compacto, activo sobre superficie elevada y sin íconos visibles. Se mantienen `tablist`, `tab`, `aria-selected`, foco visible y navegación por teclado; las pestañas verticales del perfil conservan su orientación.
+- **Filtros D:** búsqueda con filete inferior, botón «Filtros» que despliega controles secundarios y chip de contexto. Los chips de filtros activos conservan la opción de quitar cada criterio. En móvil el panel se apila sin quitar controles.
 
 ### KPI Instrument Strip
 

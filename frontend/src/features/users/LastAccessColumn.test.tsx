@@ -125,7 +125,8 @@ describe('Último acceso en Administración', () => {
     renderSettings()
 
     const row = await screen.findByRole('row', { name: /Sebastian DC/ })
-    await actor.click(within(row).getByRole('button', { name: /Editar/ }))
+    await actor.click(within(row).getByRole('button', { name: /Acciones de/ }))
+    await actor.click(screen.getByRole('button', { name: /Editar/ }))
 
     const dialog = await screen.findByRole('dialog', { name: 'Editar usuario' })
     const line = within(dialog).getByText(/Último inicio de sesión/)
@@ -140,7 +141,8 @@ describe('Último acceso en Administración', () => {
     renderSettings()
 
     const row = await screen.findByRole('row', { name: /Usuario nuevo/ })
-    await actor.click(within(row).getByRole('button', { name: /Editar/ }))
+    await actor.click(within(row).getByRole('button', { name: /Acciones de/ }))
+    await actor.click(screen.getByRole('button', { name: /Editar/ }))
 
     const dialog = await screen.findByRole('dialog', { name: 'Editar usuario' })
     expect(within(dialog).getByText('Nunca')).toBeTruthy()

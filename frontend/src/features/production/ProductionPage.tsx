@@ -4,6 +4,7 @@ import { ApiClientError } from '../../shared/api/client'
 import { getProductionTracking } from './api'
 import { Icon } from '../../shared/ui/Icon'
 import { FilterMenu } from '../../shared/ui/FilterMenu'
+import { ContextFilterPanel } from '../../shared/ui/ContextFilterPanel'
 import { EmptyState, ErrorState, SkeletonTable } from '../../shared/ui/PageState'
 import { ProductionQueueRow } from './components/ProductionQueueRow'
 import type {
@@ -115,6 +116,7 @@ export function ProductionPage() {
               )}
             </label>
             <div className="tracking-toolbar__actions">
+              <ContextFilterPanel context="Producción" active={attention !== 'all'}>
               <FilterMenu
                 className="tracking-filter-menu"
                 label="Alerta"
@@ -123,6 +125,7 @@ export function ProductionPage() {
                 options={ATTENTION_FILTERS}
                 onChange={(value) => setAttention(value as ProductionTrackingAttention)}
               />
+              </ContextFilterPanel>
               <button className="button button--primary tracking-apply-btn" type="submit">Aplicar</button>
             </div>
           </form>

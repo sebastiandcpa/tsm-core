@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { ApiClientError } from '../../shared/api/client'
 import { getReportsOrders, type ReportOrder } from './api'
 import { Icon } from '../../shared/ui/Icon'
+import { RowActionMenu } from '../../shared/ui/RowActionMenu'
 import { EmptyState, ErrorState, SkeletonTable } from '../../shared/ui/PageState'
 import { StatusBadge } from '../../shared/ui/StatusBadge'
 import { PhotoReportDialog } from './components/PhotoReportDialog'
@@ -159,14 +160,16 @@ export function ReportsPage() {
                     <td className="is-center"><StatusBadge status={order.status} /></td>
                     <td className="is-center">
                       {canGenerate ? (
-                        <button
-                          type="button"
-                          className="button button--secondary reports-photo-action"
-                          onClick={() => setPhotoReportOrder(order)}
-                          title={`Generar reporte fotográfico de la OT ${order.number}`}
-                        >
-                          <Icon name="reports" /> Fotográfico
-                        </button>
+                        <RowActionMenu label={`OT ${order.number}`}>
+                          <button
+                            type="button"
+                            className="button button--secondary reports-photo-action"
+                            onClick={() => setPhotoReportOrder(order)}
+                            title={`Generar reporte fotográfico de la OT ${order.number}`}
+                          >
+                            <Icon name="reports" /> Fotográfico
+                          </button>
+                        </RowActionMenu>
                       ) : (
                         <span className="is-muted reports-no-action">Sin permiso</span>
                       )}

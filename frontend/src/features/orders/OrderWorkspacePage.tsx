@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEv
 import { Link, useSearchParams } from 'react-router-dom'
 import { ApiClientError } from '../../shared/api/client'
 import { useCan, useSession } from '../../shared/session'
-import { Icon } from '../../shared/ui/Icon'
+import { Icon, type IconName } from '../../shared/ui/Icon'
 import { ApiErrorNotice, ApiErrorState, EmptyState, ErrorState, LoadingState, SkeletonObjectHeader } from '../../shared/ui/PageState'
 import { ProgressBar } from '../../shared/ui/ProgressBar'
 import { StatusBadge } from '../../shared/ui/StatusBadge'
@@ -52,18 +52,18 @@ import type {
 type Tab = 'summary' | 'production' | 'lots' | 'personnel' | 'labor' | 'photos' | 'plans' | 'other' | 'messages' | 'history' | 'incidents'
 type DocumentCategory = 'planos' | 'otros'
 
-const TABS: { id: Tab; label: string }[] = [
-  { id: 'summary', label: 'Resumen' },
-  { id: 'production', label: 'Avance de producción' },
-  { id: 'photos', label: 'Fotografías' },
-  { id: 'personnel', label: 'Personal asignado' },
+const TABS: { id: Tab; label: string; icon: IconName }[] = [
+  { id: 'summary', label: 'Resumen', icon: 'info' },
+  { id: 'production', label: 'Avance de producción', icon: 'activity' },
+  { id: 'photos', label: 'Fotografías', icon: 'image' },
+  { id: 'personnel', label: 'Personal asignado', icon: 'people' },
   // Quién está asignado y cuántas horas costó son preguntas distintas: la
   // asignación es responsabilidad, el tareo es esfuerzo pagado.
-  { id: 'labor', label: 'Horas hombre' },
-  { id: 'plans', label: 'Planos' },
-  { id: 'other', label: 'Otros documentos' },
-  { id: 'incidents', label: 'Incidencias' },
-  { id: 'history', label: 'Historial de cambios' },
+  { id: 'labor', label: 'Horas hombre', icon: 'timer' },
+  { id: 'plans', label: 'Planos', icon: 'ruler' },
+  { id: 'other', label: 'Otros documentos', icon: 'folder' },
+  { id: 'incidents', label: 'Incidencias', icon: 'warning' },
+  { id: 'history', label: 'Historial de cambios', icon: 'history' },
 ]
 
 /** Debe coincidir con la animación de salida de la ventana de chat. */
@@ -934,12 +934,12 @@ function OrderWorkspaceView({ orderId }: { orderId: number }) {
           aria-haspopup="dialog"
           aria-expanded={activityOpen}
           onClick={(event) => { setActivityTrigger(event.currentTarget); setActivityClosing(false); setActivityOpen(true) }}
-        >Mensajería</button>}
+        ><Icon name="message" /> Mensajería</button>}
         <Link className="button button--secondary" to="/orders"><Icon name="back" /> Volver al catálogo</Link>
       </div>
     </header>
 
-    <div className="ot-detail__tabs" role="tablist" aria-label="Contenido de la OT" onKeyDown={tablistKeys}>{shownTabs.map((entry) => <button id={`order-tab-${entry.id}`} type="button" role="tab" tabIndex={tabStop(activeTab === entry.id)} aria-controls="order-workspace-panel" aria-selected={activeTab === entry.id} onClick={() => selectTab(entry.id)} className={`ot-detail__tab ${activeTab === entry.id ? 'is-active' : ''}`} key={entry.id}>{entry.label}</button>)}</div>
+    <div className="ot-detail__tabs" role="tablist" aria-label="Contenido de la OT" onKeyDown={tablistKeys}>{shownTabs.map((entry) => <button id={`order-tab-${entry.id}`} type="button" role="tab" tabIndex={tabStop(activeTab === entry.id)} aria-controls="order-workspace-panel" aria-selected={activeTab === entry.id} onClick={() => selectTab(entry.id)} className={`ot-detail__tab ${activeTab === entry.id ? 'is-active' : ''}`} key={entry.id}><Icon name={entry.icon} />{entry.label}</button>)}</div>
 
     <section className="ot-detail__kpis" aria-label="Indicadores de OT">
       <div className="ot-kpi"><div><span className="ot-kpi__label">Avance general</span><strong>{tracking.overall_progress.toFixed(1)}%</strong><ProgressBar value={tracking.overall_progress} label="Avance general" showLabel={false} /></div></div>

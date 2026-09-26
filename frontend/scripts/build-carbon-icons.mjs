@@ -81,6 +81,9 @@ const ICONS = {
   schedule: ['event--schedule', 'calendar'],
   terminal: ['fingerprint-recognition', 'devices'],
   enter: 'login',
+  image: 'image',
+  folder: 'folder',
+  ruler: 'ruler',
 
   // Status
   warning: 'warning--alt',

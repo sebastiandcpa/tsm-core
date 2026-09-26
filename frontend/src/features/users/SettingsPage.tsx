@@ -17,6 +17,7 @@ import {
   type UserData,
 } from './api'
 import { Icon } from '../../shared/ui/Icon'
+import { RowActionMenu } from '../../shared/ui/RowActionMenu'
 import { EmptyState, ErrorState, SkeletonTable } from '../../shared/ui/PageState'
 import { Modal } from '../../shared/ui/Modal'
 import { useTablistKeys, tabStop } from '../../shared/ui/useTablistKeys'
@@ -404,6 +405,7 @@ export function SettingsPage() {
                     <td className="is-center"><StatusBadge status={user.activo ? 'Activo' : 'Inactivo'} /></td>
                     <td className="is-center">
                       <div className="row-actions settings-actions">
+                        <RowActionMenu label={user.username}>
                         <button type="button" className="button button--secondary" onClick={() => handleOpenModal(user)}>
                           <Icon name="edit" /> Editar
                         </button>
@@ -414,6 +416,7 @@ export function SettingsPage() {
                         >
                           <Icon name="close" /> Eliminar
                         </button>
+                        </RowActionMenu>
                       </div>
                     </td>
                   </tr>

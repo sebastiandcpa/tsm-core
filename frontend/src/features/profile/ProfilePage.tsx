@@ -35,9 +35,9 @@ const TABS: { id: ProfileTab; label: string; hint: string; icon: IconName }[] = 
   { id: 'support', label: 'Ayuda y reportes', hint: 'Tus reportes y el recorrido', icon: 'help' },
 ]
 
-/** `?section=support` abre directo la pestaña: lo usan la campana y el menú Ayuda. */
+/** Un enlace a una tarea del perfil abre directamente su pestaña. */
 function tabFromSection(section: string | null): ProfileTab | null {
-  return section === 'support' ? 'support' : null
+  return section === 'support' || section === 'security' ? section : null
 }
 
 export function ProfilePage() {

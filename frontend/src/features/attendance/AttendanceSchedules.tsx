@@ -3,6 +3,7 @@ import { deleteJson, patchJson, postJson } from '../../shared/api/client'
 import { useCan } from '../../shared/session'
 import { ApiErrorNotice, EmptyState, SkeletonTable } from '../../shared/ui/PageState'
 import { Icon } from '../../shared/ui/Icon'
+import { RowActionMenu } from '../../shared/ui/RowActionMenu'
 import { Modal } from '../../shared/ui/Modal'
 import { StateTag } from './AttendanceVisuals'
 import { useResource } from './AttendanceViews'
@@ -224,7 +225,7 @@ export function AttendanceSchedules() {
           <td>{schedule.summary}{schedule.days.some(day => day.crosses_midnight) && <small className="attendance-register__secondary">Termina al día siguiente</small>}</td>
           <td className="is-number">{schedule.default_scope ? '—' : schedule.assigned_people}</td>
           <td><StateTag tone={schedule.active ? 'green' : 'neutral'}>{schedule.active ? 'Activo' : 'Inactivo'}</StateTag></td>
-          {canManage && <td className="row-actions"><button className="button button--secondary" aria-label={`Editar ${schedule.name}`} onClick={event => open(toDraft(schedule), event.currentTarget)}><Icon name="edit" size={14} />Editar<span className="sr-only"> {schedule.name}</span></button></td>}
+          {canManage && <td className="row-actions"><RowActionMenu label={schedule.name}><button className="button button--secondary" aria-label={`Editar ${schedule.name}`} onClick={event => open(toDraft(schedule), event.currentTarget)}><Icon name="edit" size={14} />Editar<span className="sr-only"> {schedule.name}</span></button></RowActionMenu></td>}
         </tr>)}</tbody>
       </table>
     </div>}

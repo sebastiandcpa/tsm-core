@@ -4,6 +4,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { useCan } from '../../shared/session'
 import { Icon } from '../../shared/ui/Icon'
 import { FilterMenu } from '../../shared/ui/FilterMenu'
+import { ContextFilterPanel } from '../../shared/ui/ContextFilterPanel'
 import { ApiErrorNotice, ApiErrorState, EmptyState, SkeletonBlock } from '../../shared/ui/PageState'
 import { StatusBadge } from '../../shared/ui/StatusBadge'
 import { getDashboard, type DashboardCurrentOrder, type DashboardData, type DashboardProcessStatus } from './api'
@@ -459,6 +460,7 @@ export function DashboardPage() {
       <DashboardKpi label="Sin fecha de inicio" value={integer.format(view.kpis.without_fabrication_start)} helper="Dato de fabricación pendiente" tone={view.kpis.without_fabrication_start > 0 ? 'is-warning' : ''} />
     </div>
     <div className="dashboard-filter-bar" aria-label="Filtros del dashboard">
+      <ContextFilterPanel context="Dashboard" active={filtersChanged}>
       <FilterMenu
         label="Estado OT"
         ariaLabel="Estado de OT"
@@ -492,6 +494,7 @@ export function DashboardPage() {
         ]}
         onChange={(nextSite) => { setSite(nextSite); clearExploration() }}
       />
+      </ContextFilterPanel>
       <div className="dashboard-filter-result"><strong>{integer.format(filteredOrders.length)}</strong><span>OTs en vista</span></div>
       <button type="button" className="button button--quiet" disabled={!filtersChanged && !explorationActive} onClick={resetFilters}>Restablecer</button>
       {/* La calidad de datos ocupaba una franja propia a todo el ancho para una

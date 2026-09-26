@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { moduleDescription } from '../../app/layouts/AppSidebar'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { getOrders, type OrderCatalogSummary } from './api'
 import { Icon } from '../../shared/ui/Icon'
 import { ApiErrorState, EmptyState, SkeletonTable } from '../../shared/ui/PageState'
@@ -10,6 +10,7 @@ import type { PageMeta } from '../../shared/types'
 import { useCan } from '../../shared/session'
 import { orderPath } from './orderRef'
 import { OrderNoteIndicator } from './components/OrderNoteIndicator'
+import { ContextFilterPanel } from '../../shared/ui/ContextFilterPanel'
 
 const PAGE_SIZE = 25
 
@@ -139,6 +140,8 @@ function catalogKpis(summary: OrderCatalogSummary): CatalogKpi[] {
 }
 
 export function OrdersPage() {
+  const location = useLocation()
+  const initialSearch = new URLSearchParams(location.search).get('search')?.trim() ?? ''
   const canCreateOt = useCan('ot.create')
   // Contexto operativo editable desde la fila; no es editar la OT.
   const canEditNotes = useCan('ot.note.edit')
@@ -146,15 +149,22 @@ export function OrdersPage() {
   const [meta, setMeta] = useState<PageMeta | null>(null)
   const [summary, setSummary] = useState<OrderCatalogSummary | null>(null)
   const [page, setPage] = useState(1)
-  const [searchInput, setSearchInput] = useState('')
+  const [searchInput, setSearchInput] = useState(initialSearch)
   const [startFrom, setStartFrom] = useState('')
   const [startTo, setStartTo] = useState('')
-  const [search, setSearch] = useState('')
+  const [search, setSearch] = useState(initialSearch)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<Error | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
   const [view, setView] = useState<'cards' | 'table'>('table')
   const [status, setStatus] = useState<StatusFilter>('')
+
+  useEffect(() => {
+    const term = new URLSearchParams(location.search).get('search')?.trim() ?? ''
+    setSearchInput(term)
+    setSearch(term)
+    setPage(1)
+  }, [location.search])
 
   /** La nota guardada sustituye a la de su fila, sin recargar el listado. */
   function applyNote(orderId: number, note: OrderNote | null) {
@@ -300,6 +310,7 @@ export function OrdersPage() {
               <button className="button button--primary" type="submit">Buscar</button>
             </form>
 
+            <ContextFilterPanel context="Órdenes de trabajo" active={Boolean(status || startFrom || startTo)}>
             <div className="orders-date-range" role="group" aria-label="Filtrar por fecha de inicio">
               <span className="orders-date-range__legend">Inicio OT</span>
               <label className="orders-date-range__field">
@@ -332,6 +343,7 @@ export function OrdersPage() {
                 </button>
               )}
             </div>
+            </ContextFilterPanel>
           </div>
 
           <div className="orders-view-toggle" role="group" aria-label="Cambiar vista">

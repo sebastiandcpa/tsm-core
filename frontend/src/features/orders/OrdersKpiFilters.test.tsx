@@ -224,6 +224,7 @@ describe('KPI del catálogo como filtros', () => {
     await actor.type(screen.getByLabelText('Buscar órdenes de trabajo'), 'CENS')
     await actor.click(screen.getByRole('button', { name: 'Buscar' }))
 
+    await actor.click(screen.getByText('Filtros', { selector: 'summary' }))
     const range = screen.getByRole('group', { name: 'Filtrar por fecha de inicio' })
     const inputs = Array.from(range.querySelectorAll('input'))
     await actor.type(inputs[0], '2026-02-01')

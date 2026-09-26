@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useLocation } from 'react-router-dom'
+import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppShell } from './AppShell'
 
@@ -23,13 +24,42 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 
 describe('barra superior: perfil', () => {
-  it('el orden es tema, ayuda, campana, perfil y salir', () => {
+  it('la búsqueda principal abre el catálogo de OT con el término escrito', async () => {
+    function Route() {
+      const location = useLocation()
+      return <output data-testid="route">{location.pathname}:{new URLSearchParams(location.search).get('search')}</output>
+    }
+    render(<MemoryRouter initialEntries={['/dashboard']}><AppShell user={user}><Route /></AppShell></MemoryRouter>)
+    await userEvent.type(screen.getByRole('combobox', { name: 'Buscar en TSM Core' }), 'OT & cliente')
+    await userEvent.click(screen.getByRole('button', { name: 'Buscar' }))
+    expect(screen.getByTestId('route').textContent).toBe('/orders:OT & cliente')
+  })
+
+  it('encuentra Cambiar contraseña y abre directamente Seguridad de la cuenta', async () => {
+    function Route() {
+      const location = useLocation()
+      return <output data-testid="route">{location.pathname}{location.search}</output>
+    }
+    render(<MemoryRouter initialEntries={['/dashboard']}><AppShell user={user}><Route /></AppShell></MemoryRouter>)
+    await userEvent.type(screen.getByRole('combobox', { name: 'Buscar en TSM Core' }), 'cambiar contraseña')
+    expect(screen.getByRole('option', { name: /Cambiar contraseña/ })).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: 'Buscar' }))
+    expect(screen.getByTestId('route').textContent).toBe('/profile?section=security')
+  })
+
+  it('sólo sugiere módulos autorizados', async () => {
+    render(<MemoryRouter initialEntries={['/dashboard']}><AppShell user={user}><p>Contenido</p></AppShell></MemoryRouter>)
+    await userEvent.type(screen.getByRole('combobox', { name: 'Buscar en TSM Core' }), 'producción')
+    expect(screen.queryByRole('option', { name: /^Producción/ })).toBeNull()
+  })
+
+  it('el orden es búsqueda, tema, ayuda, campana, perfil y salir', () => {
     render(<MemoryRouter initialEntries={['/dashboard']}><AppShell user={user}><p>Contenido</p></AppShell></MemoryRouter>)
     const profile = screen.getByRole('link', { name: 'Abrir perfil de Sebastian DC, Administrador del sistema' })
     const right = profile.closest('.appbar__right') as HTMLElement
     const controls = [...right.querySelectorAll(':scope > button, :scope > a, :scope > div > button:first-child')]
       .map((element) => (element.getAttribute('aria-label') || '').split(',')[0])
-    expect(controls).toEqual(['Cambiar a tema oscuro', 'Ayuda', 'Avisos', 'Abrir perfil de Sebastian DC', 'Cerrar sesión'])
+    expect(controls).toEqual(['Abrir búsqueda', 'Cambiar a tema oscuro', 'Ayuda', 'Avisos', 'Abrir perfil de Sebastian DC', 'Cerrar sesión'])
   })
 
   it('el perfil muestra sólo el rol principal y lleva a Mi perfil', () => {
@@ -51,10 +81,10 @@ describe('barra superior: nombre del módulo', () => {
     return text
   }
 
-  it('en la pantalla principal del módulo no repite el título de la página', () => {
-    expect(currentModule('/orders')).toBe('')
-    expect(currentModule('/attendance')).toBe('')
-    expect(currentModule('/profile')).toBe('')
+  it('la línea de contexto muestra el módulo también en su portada', () => {
+    expect(currentModule('/orders')).toBe('Órdenes de trabajo')
+    expect(currentModule('/attendance')).toBe('Control de asistencia')
+    expect(currentModule('/profile')).toBe('Mi perfil')
   })
 
   it('en las pantallas internas sí dice en qué módulo se está', () => {
