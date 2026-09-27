@@ -77,7 +77,10 @@ describe('KPI del catálogo como filtros', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Órdenes de trabajo' })).toBeTruthy()
     expect(screen.getByText('Plazos, avance y estado de cada OT')).toBeTruthy()
     expect(screen.queryByText('Fabricación y abastecimiento de cada OT, de la más reciente a la más antigua')).toBeNull()
-    expect(await screen.findByRole('heading', { level: 2, name: 'Catálogo operativo' })).toBeTruthy()
+    const catalog = await screen.findByRole('region', { name: 'Catálogo de órdenes de trabajo' })
+    expect(within(catalog).getByRole('search')).toBeTruthy()
+    expect(screen.queryByText('Catálogo operativo')).toBeNull()
+    expect(screen.queryByText(/órdenes encontradas/)).toBeNull()
   })
 
   it('cada KPI es un control accesible, no un texto decorativo', async () => {

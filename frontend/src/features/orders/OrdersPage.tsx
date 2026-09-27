@@ -276,41 +276,29 @@ export function OrdersPage() {
         </section>
       )}
 
-      <section className="workspace-panel orders-panel" aria-labelledby="orders-catalog-title">
+      <section className="workspace-panel orders-panel" aria-label="Catálogo de órdenes de trabajo">
         <header className="orders-catalog-header">
-          <div className="orders-catalog-heading">
-            <h2 id="orders-catalog-title">Catálogo operativo</h2>
-            <p aria-live="polite">
-              {loading
-                ? 'Actualizando catálogo…'
-                : meta
-                  ? <><strong>{meta.total}</strong> {meta.total === 1 ? 'orden encontrada' : 'órdenes encontradas'}</>
-                  : 'Consulta operativa de órdenes'}
-            </p>
-          </div>
+          <form className="orders-search-form" onSubmit={submitSearch} role="search">
+            <label className="toolbar-search">
+              <Icon name="search" />
+              <input
+                type="text"
+                value={searchInput}
+                onChange={(event) => setSearchInput(event.target.value)}
+                placeholder="Buscar por OT, cliente o descripción"
+                maxLength={100}
+                aria-label="Buscar órdenes de trabajo"
+              />
+              {searchInput && (
+                <button type="button" className="orders-search__clear" onClick={clearSearch} aria-label="Limpiar búsqueda" title="Limpiar búsqueda">
+                  <Icon name="close" />
+                </button>
+              )}
+            </label>
+            <button className="button button--primary" type="submit">Buscar</button>
+          </form>
 
-          <div className="orders-toolbar" aria-label="Buscar y filtrar órdenes">
-            <form className="orders-search-form" onSubmit={submitSearch} role="search">
-              <label className="toolbar-search">
-                <Icon name="search" />
-                <input
-                  type="text"
-                  value={searchInput}
-                  onChange={(event) => setSearchInput(event.target.value)}
-                  placeholder="Buscar por OT, cliente o descripción"
-                  maxLength={100}
-                  aria-label="Buscar órdenes de trabajo"
-                />
-                {searchInput && (
-                  <button type="button" className="orders-search__clear" onClick={clearSearch} aria-label="Limpiar búsqueda" title="Limpiar búsqueda">
-                    <Icon name="close" />
-                  </button>
-                )}
-              </label>
-              <button className="button button--primary" type="submit">Buscar</button>
-            </form>
-
-            <ContextFilterPanel context="Órdenes de trabajo" active={Boolean(status || startFrom || startTo)}>
+          <ContextFilterPanel context="Órdenes de trabajo" active={Boolean(status || startFrom || startTo)}>
             <div className="orders-date-range" role="group" aria-label="Filtrar por fecha de inicio">
               <span className="orders-date-range__legend">Inicio OT</span>
               <label className="orders-date-range__field">
@@ -343,9 +331,7 @@ export function OrdersPage() {
                 </button>
               )}
             </div>
-            </ContextFilterPanel>
-          </div>
-
+          </ContextFilterPanel>
           <div className="orders-view-toggle" role="group" aria-label="Cambiar vista">
             <button type="button" className={view === 'table' ? 'is-active' : ''} aria-pressed={view === 'table'} onClick={() => setView('table')}><Icon name="menu" /> Lista</button>
             <button type="button" className={view === 'cards' ? 'is-active' : ''} aria-pressed={view === 'cards'} onClick={() => setView('cards')}><Icon name="dashboard" /> Tarjetas</button>
