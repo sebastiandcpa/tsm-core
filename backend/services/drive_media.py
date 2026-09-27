@@ -165,26 +165,40 @@ def describe_files(service, file_ids):
     return described
 
 
-def fetch_thumbnail(service, file_id, size, *, session_factory=None):
+def fetch_thumbnail(service, file_id, size, *, session_factory=None, thumbnail_link=None):
     """Return ``(bytes, mime_type)`` for one Drive image at ``size`` pixels.
 
-    One metadata call for ``thumbnailLink`` and one small authorized GET. The
-    original photograph is never downloaded.
+    One metadata call for ``thumbnailLink`` and one small authorized GET — or
+    only the GET when the caller already holds the link from a folder listing.
+    The original photograph is never downloaded.
     """
     cached = cached_thumbnail(file_id, size)
     if cached is not None:
         return cached
-    payload, mime_type = fetch_rendition(service, file_id, size, session_factory=session_factory)
+    payload, mime_type = fetch_rendition(
+        service, file_id, size, session_factory=session_factory, thumbnail_link=thumbnail_link,
+    )
     store_thumbnail(file_id, size, payload, mime_type)
     return payload, mime_type
 
 
-def fetch_rendition(service, file_id, size, *, session_factory=None):
+def fetch_rendition(service, file_id, size, *, session_factory=None, thumbnail_link=None):
     """La foto que Drive ya reduce a ``size`` píxeles, sin pasar por la caché.
 
     La usa también el reporte fotográfico, que pide tamaños mayores que los de
     una tarjeta y no debe llenar la memoria compartida con ellos.
+
+    ``thumbnail_link`` es el enlace que ya trae el listado de la carpeta: con
+    él se ahorra la consulta de metadatos, que en una galería de 40 fotos eran
+    40 llamadas más a Drive. Si ese enlace venció, se pide uno nuevo.
     """
+    if thumbnail_link:
+        try:
+            return _download_rendition(
+                resize_thumbnail_link(thumbnail_link, size), None, session_factory,
+            )
+        except ThumbnailUnavailable:
+            pass
     metadata = service.files().get(
         fileId=file_id,
         fields='id, name, mimeType, size, trashed, thumbnailLink',
@@ -198,7 +212,10 @@ def fetch_rendition(service, file_id, size, *, session_factory=None):
     link = resize_thumbnail_link(metadata.get('thumbnailLink'), size)
     if not link:
         raise ThumbnailUnavailable('Google Drive todavía no generó una miniatura.')
+    return _download_rendition(link, metadata.get('mimeType'), session_factory)
 
+
+def _download_rendition(link, declared_mime_type, session_factory):
     session = (session_factory or _authorized_session)()
     if session is None:
         raise ThumbnailUnavailable('No fue posible autorizar la miniatura.')
@@ -213,7 +230,7 @@ def fetch_rendition(service, file_id, size, *, session_factory=None):
         raise ThumbnailUnavailable('La miniatura llegó vacía.')
     mime_type = str(
         getattr(response, 'headers', {}).get('Content-Type')
-        or metadata.get('mimeType')
+        or declared_mime_type
         or 'image/jpeg'
     ).split(';')[0].strip()
     return payload, mime_type

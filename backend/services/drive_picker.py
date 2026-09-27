@@ -226,8 +226,6 @@ def capture_datetime(file_data):
 
 def normalize_candidate(file_data, source, mode_key):
     """The one candidate shape every tab consumes."""
-    from controllers.reporte_fotografico_controller import _thumbnail_url
-
     mode = get_mode(mode_key)
     captured = capture_datetime(file_data) if mode.accepts_images else None
     return {
@@ -238,7 +236,7 @@ def normalize_candidate(file_data, source, mode_key):
         'modified_time': file_data.get('modifiedTime'),
         'capture_date': captured.isoformat() if captured else None,
         'previewable': is_previewable(file_data),
-        'thumbnail_url': _thumbnail_url(file_data) or None,
+        'thumbnail_url': str(file_data.get('thumbnailLink') or '').replace('=s220', '=s600') or None,
         'folder_id': source['id'],
         'folder_name': source['name'],
         'location_label': source['location_label'],

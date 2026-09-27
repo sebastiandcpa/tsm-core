@@ -606,3 +606,21 @@ def test_a_configured_but_failing_client_still_reads_as_unreachable(
     assert response.status_code == 503
     assert response.get_data(as_text=True) == report_controller.DRIVE_UNREACHABLE
     report_controller.reset_drive_client_cache()
+
+
+def test_a_report_gallery_card_costs_one_drive_call(app, client, ids, reporter, drive, monkeypatch):
+    """La miniatura del reporte usa el enlace del listado: sin consulta de metadatos.
+
+    En una galería de 40 fotos eso son 40 llamadas a Drive en vez de 80, y la
+    segunda vez que se abre la galería sale de la caché sin tocar Drive.
+    """
+    _folder_with(monkeypatch, 'drive-photo-1')
+    _login_as(client, reporter)
+
+    first = client.get(f'/reporte/api/fotos/{ids["ot"]}/drive/drive-photo-1')
+    second = client.get(f'/reporte/api/fotos/{ids["ot"]}/drive/drive-photo-1')
+
+    assert first.status_code == 200 and second.status_code == 200
+    assert first.data == THUMBNAIL_BYTES
+    assert drive.metadata == []
+    assert drive.thumbnail_gets == ['https://lh3.example/drive-photo-1=s640']

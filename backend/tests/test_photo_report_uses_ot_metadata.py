@@ -111,9 +111,11 @@ def test_the_gallery_lists_the_drive_folder_not_the_tracking(
     photos = response.get_json()['fotos']
     # La subida directa a Drive aparece aunque no esté publicada.
     assert [photo['id'] for photo in photos] == ['drive-photo-1', 'subida-a-mano']
-    # La miniatura para la galería y la imagen grande para el editor.
-    assert photos[0]['thumbnail'].endswith('=s600')
-    assert photos[0]['imagen'].endswith('=s1600')
+    # Miniatura y fuente del editor salen del mismo origen: la política de
+    # seguridad bloquea el `thumbnailLink` de Google en el navegador.
+    ot_id = ids['ot']
+    assert photos[0]['thumbnail'] == f'/reporte/api/fotos/{ot_id}/drive/drive-photo-1'
+    assert photos[0]['imagen'] == f'/reporte/api/fotos/{ot_id}/drive/drive-photo-1?uso=editar'
 
 
 def test_photo_count_uses_stored_metadata_without_searching_drive(
@@ -236,3 +238,86 @@ def test_production_office_does_not_gain_report_generation(app, client, ids):
 
     _login(client, editor_id)
     assert client.get(f'/reporte/api/fotos/{ids["ot"]}').status_code == 403
+
+
+def _drive_folder(monkeypatch, *file_ids):
+    monkeypatch.setattr(report_controller, 'get_drive_service', lambda: object())
+    monkeypatch.setattr(
+        report_controller, 'get_unique_images_for_ot',
+        lambda *_args: (True, [{'id': file_id, 'name': f'{file_id}.jpg'} for file_id in file_ids]),
+    )
+
+
+def _drive_bytes(monkeypatch):
+    from services import drive_media
+
+    calls = []
+
+    def thumbnail(_service, file_id, size, **_kwargs):
+        calls.append(('miniatura', file_id, size))
+        return b'jpeg-bytes', 'image/jpeg'
+
+    def rendition(_service, file_id, size, **_kwargs):
+        calls.append(('grande', file_id, size))
+        return b'jpeg-grande', 'image/jpeg'
+
+    monkeypatch.setattr(drive_media, 'fetch_thumbnail', thumbnail)
+    monkeypatch.setattr(drive_media, 'fetch_rendition', rendition)
+    return calls
+
+
+def test_the_gallery_photo_is_served_from_the_same_origin(app, client, ids, reporter, monkeypatch):
+    """El navegador ya no pide la miniatura a Google: se la entrega TSM Core."""
+    _drive_folder(monkeypatch, 'drive-photo-1')
+    calls = _drive_bytes(monkeypatch)
+    _login(client, reporter)
+
+    response = client.get(f'/reporte/api/fotos/{ids["ot"]}/drive/drive-photo-1')
+
+    assert response.status_code == 200
+    assert response.mimetype == 'image/jpeg'
+    assert response.data == b'jpeg-bytes'
+    assert response.headers['Cache-Control'].startswith('private')
+    assert calls == [('miniatura', 'drive-photo-1', report_controller.GALLERY_PREVIEW_SIZE)]
+
+    again = client.get(
+        f'/reporte/api/fotos/{ids["ot"]}/drive/drive-photo-1',
+        headers={'If-None-Match': response.headers['ETag']},
+    )
+    assert again.status_code == 304
+    assert len(calls) == 1
+
+
+def test_the_editor_gets_the_large_rendition(app, client, ids, reporter, monkeypatch):
+    _drive_folder(monkeypatch, 'drive-photo-1')
+    calls = _drive_bytes(monkeypatch)
+    _login(client, reporter)
+
+    response = client.get(f'/reporte/api/fotos/{ids["ot"]}/drive/drive-photo-1?uso=editar')
+
+    assert response.status_code == 200
+    assert response.data == b'jpeg-grande'
+    assert calls == [('grande', 'drive-photo-1', report_controller.EDITABLE_PREVIEW_SIZE)]
+
+
+def test_a_drive_file_outside_the_ot_folder_is_not_served(app, client, ids, reporter, monkeypatch):
+    """No es un intermediario para cualquier archivo que la cuenta pueda leer."""
+    _drive_folder(monkeypatch, 'drive-photo-1')
+    calls = _drive_bytes(monkeypatch)
+    _login(client, reporter)
+
+    assert client.get(f'/reporte/api/fotos/{ids["ot"]}/drive/otro-archivo').status_code == 404
+    assert client.get(f'/reporte/api/fotos/{ids["ot"]}/drive/..%2Fsecreto').status_code == 404
+    assert calls == []
+
+
+def test_the_drive_photo_requires_report_generation(app, client, ids, monkeypatch):
+    with app.app_context():
+        _grant_catalog_role(ids['users']['editor'], 'produccion_oficina')
+        editor_id = ids['users']['editor']
+    _drive_folder(monkeypatch, 'drive-photo-1')
+    calls = _drive_bytes(monkeypatch)
+    _login(client, editor_id)
+
+    assert client.get(f'/reporte/api/fotos/{ids["ot"]}/drive/drive-photo-1').status_code == 403
+    assert calls == []

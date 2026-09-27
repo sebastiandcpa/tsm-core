@@ -11,7 +11,7 @@ import threading
 import time
 from db_config import db
 from extensions import limiter
-from flask import Blueprint, current_app, jsonify, request
+from flask import Blueprint, current_app, jsonify, request, send_file, url_for
 from flask_login import current_user, login_required
 from flask_limiter.util import get_remote_address
 from utils.auth import permission_required
@@ -651,22 +651,27 @@ def get_logo_base64():
         current_app.logger.exception('report_logo_load_failed')
         return ''
 
-def _thumbnail_url(image):
-    thumbnail = str((image.get('thumbnailLink') or ''))
-    return thumbnail.replace('=s220', '=s600')
+#: Miniatura de la galería del reporte (tarjetas de ~240 px, pantallas densas).
+GALLERY_PREVIEW_SIZE = 640
+#: Fuente del editor: recortar sobre la miniatura y ampliar el trozo salía
+#: pixelado, así que se recorta sobre lo más grande que Drive sirve reducido.
+EDITABLE_PREVIEW_SIZE = 1600
+REPORT_PREVIEW_MAX_AGE = max(0, int(os.environ.get('REPORT_PREVIEW_MAX_AGE', str(12 * 3600))))
 
 
-def _editable_image_url(image):
-    """La misma fotografía, pedida en grande.
+def _thumbnail_url(ot_id, image):
+    """Miniatura servida por TSM Core, no el `thumbnailLink` de Google.
 
-    Recortar sobre la miniatura de 600px y ampliar el trozo es lo que salía
-    pixelado: el recorte parte de aquí, que es lo más grande que Drive sirve
-    sin descargar el original.
+    La política de seguridad sólo deja cargar imágenes del mismo origen, y el
+    `thumbnailLink` además exige una sesión de Google con acceso a la carpeta:
+    pedido directo desde el navegador, el selector quedaba en blanco.
     """
-    thumbnail = str((image.get('thumbnailLink') or ''))
-    if not thumbnail:
-        return str(image.get('imageLink') or '')
-    return re.sub(r'=s\d+', '=s1600', thumbnail) if '=s' in thumbnail else thumbnail
+    return url_for('reporte_bp.api_foto_drive', ot_id=ot_id, file_id=image['id'])
+
+
+def _editable_image_url(ot_id, image):
+    """La misma fotografía, pedida en grande para el editor (mismo origen)."""
+    return url_for('reporte_bp.api_foto_drive', ot_id=ot_id, file_id=image['id'], uso='editar')
 
 def _parse_selected_images(raw_keys):
     selected = []
@@ -811,7 +816,67 @@ def api_obtener_fotos_drive(ot_id):
         (folder_found, images) = images_for_report(service, ot)
         if (not folder_found):
             return jsonify({'success': True, 'fotos': []})
-        return jsonify({'success': True, 'fotos': [{'id': image['id'], 'nombre': (image.get('name') or 'Fotografía'), 'thumbnail': _thumbnail_url(image), 'imagen': _editable_image_url(image)} for image in images]})
+        return jsonify({'success': True, 'fotos': [{'id': image['id'], 'nombre': (image.get('name') or 'Fotografía'), 'thumbnail': _thumbnail_url(ot_id, image), 'imagen': _editable_image_url(ot_id, image)} for image in images]})
     except Exception:
         current_app.logger.exception('photo_gallery_load_failed', extra={'ot_id': ot_id, 'ot_code': ot.ot})
         return (jsonify({'success': False, 'error': 'Ocurrió un error al consultar las fotografías.'}), 502)
+
+
+@reporte_bp.get('/reporte/api/fotos/<int:ot_id>/drive/<file_id>')
+@login_required
+@permission_required('reports.generate')
+def api_foto_drive(ot_id, file_id):
+    """Una fotografía de la carpeta de Drive de la OT, servida por TSM Core.
+
+    Sólo se entrega una foto que esté en la carpeta de esta OT: el backend no
+    se vuelve un intermediario para cualquier archivo que la cuenta de servicio
+    pueda leer. La lista sale de la misma caché que usa el selector, así que
+    abrir la galería no repite la búsqueda en Drive por cada tarjeta.
+    """
+    from services import drive_media
+
+    if (not REPORT_IMAGE_ID_PATTERN.match(file_id)):
+        return ('La fotografía no pertenece a esta OT.', 404)
+    ot = db.session.get(CatalogoOT, ot_id)
+    if (ot is None):
+        return ('La OT no existe.', 404)
+    service = get_drive_service()
+    if (service is None):
+        return (drive_unavailable_message(), 503)
+    try:
+        (folder_found, images) = images_for_report(service, ot)
+    except Exception:
+        current_app.logger.exception('report_preview_listing_failed', extra={'ot_id': ot_id})
+        return ('No fue posible consultar las fotografías.', 502)
+    image = next((item for item in images if str(item.get('id')) == file_id), None) if folder_found else None
+    if (image is None):
+        return ('La fotografía no pertenece a esta OT.', 404)
+    link = image.get('thumbnailLink')
+
+    editable = request.args.get('uso') == 'editar'
+    size = EDITABLE_PREVIEW_SIZE if editable else GALLERY_PREVIEW_SIZE
+    tag = drive_media.thumbnail_etag(file_id, size).strip('W/"')
+    cache_control = f'private, max-age={REPORT_PREVIEW_MAX_AGE}'
+    if request.if_none_match.contains_weak(tag):
+        # El navegador ya la tiene: ni una llamada a Drive.
+        return ('', 304, {'Cache-Control': cache_control, 'ETag': f'W/"{tag}"'})
+    try:
+        # La galería comparte la caché de miniaturas; el tamaño del editor no
+        # la llena (lo pide una persona a la vez, al abrir una foto).
+        if editable:
+            (payload, mime_type) = drive_media.fetch_rendition(service, file_id, size, thumbnail_link=link)
+        else:
+            (payload, mime_type) = drive_media.fetch_thumbnail(service, file_id, size, thumbnail_link=link)
+    except FileNotFoundError:
+        return ('La fotografía ya no está en Google Drive.', 404)
+    except drive_media.ThumbnailUnavailable as error:
+        current_app.logger.info('report_preview_unavailable file_id=%s reason=%s', file_id, error)
+        return ('La miniatura no está disponible.', 415)
+    except Exception:
+        current_app.logger.exception('report_preview_failed', extra={'ot_id': ot_id, 'file_id': file_id})
+        return ('No fue posible cargar la fotografía.', 502)
+    response = send_file(io.BytesIO(payload), mimetype=mime_type)
+    response.headers['Cache-Control'] = cache_control
+    response.headers['X-Content-Type-Options'] = 'nosniff'
+    response.set_etag(tag, weak=True)
+    return response.make_conditional(request)
