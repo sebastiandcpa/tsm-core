@@ -64,13 +64,23 @@
 
 /* ---------------------------------------------------------- Mis reportes */
 .support-mine__header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
-.support-mine__actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.support-mine__list { display: grid; margin: 0; padding: 0; list-style: none; }
-.support-mine__item { display: grid; gap: 6px; padding: 12px 0; }
-.support-mine__item + .support-mine__item { border-top: 1px solid var(--tsm-line-inner); }
-.support-mine__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; color: var(--tsm-fg-subtle); font-size: 11.5px; font-variant-numeric: tabular-nums; }
-.support-mine__module { color: var(--tsm-fg-faint); }
-.support-mine__description { margin: 0; color: var(--tsm-fg-default); font-size: 13px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.support-mine__list { display: grid; gap: 10px; margin: 0; padding: 4px 0; list-style: none; }
+/* Cada solicitud es una tarjeta: el borde izquierdo lleva el color de su estado. */
+.support-mine__item { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 12px; padding: 14px 16px; border: 1px solid var(--tsm-border); border-left: 3px solid var(--tsm-fg-faint); border-radius: var(--tsm-radius-panel); background: var(--tsm-bg-surface); }
+.support-mine__item.is-nuevo { border-left-color: var(--tsm-brand-solid); }
+.support-mine__item.is-en_revision { border-left-color: var(--tsm-warning-fg); }
+.support-mine__item.is-resuelto { border-left-color: var(--tsm-success-fg); }
+.support-mine__icon { display: grid; width: 34px; height: 34px; place-items: center; border-radius: var(--tsm-radius-control); background: var(--tsm-bg-surface-sunken); color: var(--tsm-fg-subtle); }
+.support-mine__icon svg { width: 17px; height: 17px; }
+.support-mine__body { display: grid; min-width: 0; gap: 6px; }
+.support-mine__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
+.support-mine__type { color: var(--tsm-fg-default); font-size: 13px; font-weight: 700; }
+.support-mine__head .support-state { padding: 2px 8px; border-radius: 999px; background: var(--tsm-bg-surface-sunken); color: var(--tsm-fg-default); }
+.support-mine__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; color: var(--tsm-fg-subtle); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.support-mine__module { display: inline-flex; align-items: center; gap: 12px; color: var(--tsm-fg-subtle); }
+.support-mine__module::before { width: 3px; height: 3px; border-radius: 50%; background: currentColor; content: ''; }
+.support-mine__description { margin: 0; color: var(--tsm-fg-default); font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.support-mine__waiting { margin: 2px 0 0; color: var(--tsm-fg-faint); font-size: 12px; font-style: italic; }
 .support-reply { padding: 8px 10px; border-left: 2px solid var(--tsm-brand-solid); background: var(--tsm-bg-surface-subtle); font-size: 12.5px; line-height: 1.5; }
 .support-reply strong { color: var(--tsm-fg-brand); font-size: 11.5px; font-weight: 600; }
 .support-reply p { margin: 2px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }

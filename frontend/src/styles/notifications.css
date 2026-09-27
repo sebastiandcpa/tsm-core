@@ -31,7 +31,7 @@
   right: 0;
   display: flex;
   flex-direction: column;
-  width: min(392px, calc(100vw - 16px));
+  width: min(356px, calc(100vw - 16px));
   max-height: min(580px, calc(100dvh - var(--tsm-navbar-height) - 16px));
   overflow: hidden;
   border: 1px solid var(--tsm-border-strong);
@@ -44,7 +44,7 @@
 
 /* Cabecera: título sobrio y acciones de icono. */
 .notifications__header { display: flex; flex: none; min-height: 46px; align-items: center; gap: 8px; padding: 0 8px 0 14px; }
-.notifications__header h2 { margin: 0; font-size: 13.5px; font-weight: 600; letter-spacing: -.005em; }
+.notifications__header h2 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: -.005em; }
 .notifications__header h2:focus,
 .notifications__header h2:focus-visible { outline: none; box-shadow: none; }
 .notifications__header-actions { display: flex; align-items: center; gap: 2px; margin-left: auto; }
@@ -78,25 +78,34 @@
 .notifications__list + .notifications__hint,
 .notifications__group + .notifications__footer { border-top: 1px solid var(--tsm-line-inner); }
 
-.notifications__row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 12px; padding: 10px 14px; color: inherit; text-decoration: none; }
+/* Fila: icono de severidad y texto a todo lo ancho. La hora (o «Desde») y el
+   punto de no leído flotan arriba a la derecha, a la altura del título: el
+   detalle usa también ese ancho en vez de dejar una columna vacía. */
+.notifications__row { position: relative; display: grid; grid-template-columns: 30px minmax(0, 1fr); align-items: start; gap: 11px; padding: 11px 14px; color: inherit; text-decoration: none; transition: background-color 120ms ease; }
 a.notifications__row:hover { background: var(--tsm-bg-hover); }
 .notifications__row:focus-visible { outline: 2px solid var(--tsm-border-focus); outline-offset: -2px; }
+.is-unread > .notifications__row { background: color-mix(in srgb, var(--tsm-brand-solid) 4%, var(--tsm-bg-surface)); }
+.is-unread > .notifications__row::before { position: absolute; top: 10px; bottom: 10px; left: 0; width: 3px; border-radius: 0 2px 2px 0; background: var(--tsm-brand-solid); content: ''; }
+.is-unread > a.notifications__row:hover { background: var(--tsm-bg-hover); }
 
-/* Severidad: un cuadro pequeño delante del título, sólo si pide atención. */
-.notifications__severity { display: inline-block; width: 7px; height: 7px; margin: 0 7px 1px 0; border-radius: 1px; vertical-align: middle; }
-.notifications__severity.is-warning { background: var(--tsm-warning-fg); }
-.notifications__severity.is-critical { background: var(--tsm-danger-fg); }
+/* Severidad en una ficha con tinte: se lee de un vistazo al bajar la lista. */
+.notifications__glyph { display: grid; width: 30px; height: 30px; place-items: center; border-radius: var(--tsm-radius-control); background: var(--tsm-bg-surface-sunken); color: var(--tsm-fg-subtle); }
+.notifications__glyph svg { width: 15px; height: 15px; }
+.notifications__glyph.is-warning { background: var(--tsm-warning-bg); color: var(--tsm-warning-fg); }
+.notifications__glyph.is-critical { background: var(--tsm-danger-bg); color: var(--tsm-danger-fg); }
 
-.notifications__main { display: grid; min-width: 0; gap: 2px; }
-.notifications__title { overflow-wrap: anywhere; color: var(--tsm-fg-default); font-size: 12.5px; font-weight: 500; line-height: 1.35; }
-.is-unread .notifications__title { font-weight: 600; }
+.notifications__main { display: grid; min-width: 0; gap: 3px; }
+.notifications__title { overflow-wrap: anywhere; color: var(--tsm-fg-default); font-size: 13px; font-weight: 500; line-height: 1.35; }
+.is-unread .notifications__title { font-weight: 650; }
 .notifications__detail { color: var(--tsm-fg-subtle); font-size: 12px; line-height: 1.4; }
 .notifications__meta { color: var(--tsm-fg-faint); font-size: 11px; line-height: 1.4; font-variant-numeric: tabular-nums; }
-.notifications__meta b { color: var(--tsm-fg-brand); font-weight: 600; }
+.notifications__meta b { color: var(--tsm-fg-default); font-weight: 650; }
 
-.notifications__aside { display: grid; justify-items: end; gap: 7px; padding-top: 1px; }
+.notifications__aside { position: absolute; top: 13px; right: 14px; display: flex; align-items: center; gap: 8px; }
+.notifications__row:has(.notifications__time) .notifications__title { padding-right: 84px; }
+.notifications__row:has(.notifications__dot):not(:has(.notifications__time)) .notifications__title { padding-right: 16px; }
 .notifications__time { color: var(--tsm-fg-faint); font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.notifications__dot { width: 7px; height: 7px; border-radius: 50%; background: var(--tsm-brand-solid); }
+.notifications__dot { width: 8px; height: 8px; border-radius: 50%; background: var(--tsm-brand-solid); }
 
 /* Estados vacíos, de carga y de error: centrados, sin rellenos. */
 .notifications__state { display: grid; justify-items: center; gap: 8px; padding: 32px 20px; color: var(--tsm-fg-subtle); font-size: 12.5px; line-height: 1.5; text-align: center; }

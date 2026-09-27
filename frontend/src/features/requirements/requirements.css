@@ -321,9 +321,10 @@
   flex-shrink: 1;
 }
 
-/* Una sola línea debe medir lo que mide una sola línea. El mínimo alto se
-   conserva para listado y formulario, donde hay una fila disponible para
-   continuar escribiendo. */
+/* Una sola línea debe medir lo que mide una sola línea: con un solo
+   requerimiento el listado no deja una franja vacía debajo. El mínimo alto se
+   conserva sólo en el formulario, donde hay una fila para seguir escribiendo. */
+.requirements-page > .workspace-panel > .data-table-scroll,
 .requirement-detail-page > .requirement-detail-list > .data-table-scroll {
   min-height: 0;
 }

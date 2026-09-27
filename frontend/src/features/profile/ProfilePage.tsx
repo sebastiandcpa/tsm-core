@@ -32,7 +32,7 @@ type ProfileTab = 'general' | 'security' | 'support'
 const TABS: { id: ProfileTab; label: string; hint: string; icon: IconName }[] = [
   { id: 'general', label: 'Información general', hint: 'Datos, roles y módulos', icon: 'profile' },
   { id: 'security', label: 'Cambiar contraseña', hint: 'Acceso a tu cuenta', icon: 'access' },
-  { id: 'support', label: 'Ayuda y reportes', hint: 'Tus reportes y el recorrido', icon: 'help' },
+  { id: 'support', label: 'Ayuda y reportes', hint: 'Tus reportes y sus respuestas', icon: 'help' },
 ]
 
 /** Un enlace a una tarea del perfil abre directamente su pestaña. */

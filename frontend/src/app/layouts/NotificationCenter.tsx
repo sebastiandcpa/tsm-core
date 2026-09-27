@@ -337,9 +337,11 @@ function Row({ href, severity, title, body, meta, time, unread, srPrefix, onOpen
   onOpen: () => void
 }) {
   const content = <>
+    <span className={`notifications__glyph is-${severity}`} aria-hidden="true">
+      <Icon name={severity === 'critical' ? 'alert' : severity === 'warning' ? 'warning' : 'bell'} />
+    </span>
     <span className="notifications__main">
       <span className="notifications__title">
-        {severity !== 'info' && <span className={`notifications__severity is-${severity}`} aria-hidden="true" />}
         {srPrefix && <span className="sr-only">{srPrefix}</span>}{srPrefix && ' '}
         {title}
       </span>
@@ -347,10 +349,10 @@ function Row({ href, severity, title, body, meta, time, unread, srPrefix, onOpen
       {body && <>{' '}<span className="notifications__detail">{body}</span></>}
       {meta && <>{' '}<span className="notifications__meta">{meta}</span></>}
     </span>
-    <span className="notifications__aside" aria-hidden="true">
-      <span className="notifications__time">{time}</span>
+    {(time || unread) && <span className="notifications__aside" aria-hidden="true">
+      {time && <span className="notifications__time">{time}</span>}
       {unread && <span className="notifications__dot" />}
-    </span>
+    </span>}
   </>
   return href
     ? <Link to={href} className="notifications__row" onClick={onOpen}>{content}</Link>
@@ -547,12 +549,12 @@ function AlertList({ onNavigate, onUnseenCount }: {
                 severity={alert.severity}
                 title={alert.title}
                 body={alert.body}
-                meta={<>
-                  {alert.order && <b>OT {alert.order.number}</b>}
-                  {alert.order && since && ' · '}
-                  {since ? `Desde ${since}` : !alert.order ? 'Vigente' : null}
-                </>}
-                time=""
+                // La OT ya va en el título; repetirla abajo sólo alargaba la
+                // fila. La fecha de inicio pasa a la columna derecha.
+                meta={alert.order && !alert.title.includes(alert.order.number)
+                  ? <b>OT {alert.order.number}</b>
+                  : !since ? 'Vigente' : null}
+                time={since ? `Desde ${since.slice(0, 5)}` : ''}
                 unread={!alert.seen}
                 srPrefix={`${SEVERITY_TEXT[alert.severity]}${alert.seen ? '' : ', nueva'}:`}
                 onOpen={() => {

@@ -5,7 +5,7 @@ import { useSupportActions } from '../../shared/support/context'
 import { Icon } from '../../shared/ui/Icon'
 import { EmptyState, ErrorState, LoadingState } from '../../shared/ui/PageState'
 import { listMySupportReports } from './api'
-import { STATE_LABELS, TYPE_LABELS } from './labels'
+import { REPORT_TYPES, STATE_LABELS, TYPE_LABELS } from './labels'
 import type { SupportReport } from './types'
 import './support.css'
 
@@ -37,14 +37,9 @@ export function MyReports() {
           <p>Ayuda y reportes</p>
           <small>Lo que enviaste y lo que te respondieron</small>
         </div>
-        {support && <div className="support-mine__actions">
-          <button type="button" className="button button--secondary" onClick={support.startTour}>
-            <Icon name="forward" /> Ver el recorrido
-          </button>
-          <button type="button" className="button button--primary" onClick={() => support.openReport()}>
-            <Icon name="bug" /> Nuevo reporte
-          </button>
-        </div>}
+        {support && <button type="button" className="button button--primary" onClick={() => support.openReport()}>
+          <Icon name="bug" /> Nuevo reporte
+        </button>}
       </header>
       <div className="panel-body">
         {!reports && !error && <LoadingState label="Cargando tus reportes" />}
@@ -56,18 +51,27 @@ export function MyReports() {
           message="Si algo no funciona, está lento o se te ocurre una mejora, cuéntanos desde Ayuda."
         />}
         {reports && reports.length > 0 && <ul className="support-mine__list">
-          {reports.map((report) => <li key={report.id} className="support-mine__item">
-            <div className="support-mine__meta">
-              <span className="chip">{TYPE_LABELS[report.type]}</span>
-              <span className={`support-state is-${report.state.toLowerCase()}`}>{STATE_LABELS[report.state]}</span>
-              <time dateTime={report.created_at}>{formatBusinessDateTime(report.created_at)}</time>
-              {report.module && <span className="support-mine__module">{report.module}</span>}
+          {reports.map((report) => <li key={report.id} className={`support-mine__item is-${report.state.toLowerCase()}`}>
+            <span className="support-mine__icon" aria-hidden="true">
+              <Icon name={REPORT_TYPES.find((type) => type.id === report.type)?.icon ?? 'help'} />
+            </span>
+            <div className="support-mine__body">
+              <div className="support-mine__head">
+                <strong className="support-mine__type">{TYPE_LABELS[report.type]}</strong>
+                <span className={`support-state is-${report.state.toLowerCase()}`}>{STATE_LABELS[report.state]}</span>
+              </div>
+              <p className="support-mine__description">{report.description}</p>
+              <div className="support-mine__meta">
+                <time dateTime={report.created_at}>{formatBusinessDateTime(report.created_at)}</time>
+                {report.module && <span className="support-mine__module">{report.module}</span>}
+              </div>
+              {report.response
+                ? <div className="support-reply">
+                    <strong>Respuesta{report.responded_by ? ` de ${report.responded_by.name}` : ''}</strong>
+                    <p>{report.response}</p>
+                  </div>
+                : <p className="support-mine__waiting">Aún sin respuesta. Te avisaremos cuando la revisen.</p>}
             </div>
-            <p className="support-mine__description">{report.description}</p>
-            {report.response && <div className="support-reply">
-              <strong>Respuesta{report.responded_by ? ` de ${report.responded_by.name}` : ''}</strong>
-              <p>{report.response}</p>
-            </div>}
           </li>)}
         </ul>}
       </div>
