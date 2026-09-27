@@ -67,6 +67,7 @@ export function AppShell({ user, children }: AppShellProps) {
   const [searchFocused, setSearchFocused] = useState(false)
   const [activeSearchIndex, setActiveSearchIndex] = useState(-1)
   const mainRef = useRef<HTMLElement>(null)
+  const searchInputRef = useRef<HTMLInputElement>(null)
   const location = useLocation()
   const navigate = useNavigate()
   const canSearchOrders = hasCapability(user, 'ot.view')
@@ -86,6 +87,9 @@ export function AppShell({ user, children }: AppShellProps) {
 
   useEffect(() => {
     if (!searchOpen) return
+    // Al abrir la búsqueda compacta (tablet y móvil) el cursor entra al campo:
+    // sin esto había que tocar la lupa y luego otra vez el campo.
+    searchInputRef.current?.focus()
     function onKey(event: KeyboardEvent) {
       if (event.key === 'Escape') setSearchOpen(false)
     }
@@ -231,6 +235,7 @@ export function AppShell({ user, children }: AppShellProps) {
         }}>
             <Icon name="search" />
             <input
+              ref={searchInputRef}
               type="search"
               role="combobox"
               value={quickSearch}

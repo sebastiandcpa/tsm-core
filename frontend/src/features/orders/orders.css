@@ -1383,7 +1383,9 @@
    Detalle de la OT: migas, cabecera, pestañas con icono, indicadores y
    resumen en dos paneles (resumen de la OT / documento de origen).
    ------------------------------------------------------------------------ */
-.ot-detail { gap: 14px; }
+/* minmax(0, 1fr): sin esto la columna crece al contenido más ancho y en
+   tablet/móvil el encabezado y los paneles se salían de la pantalla. */
+.ot-detail { grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .ot-detail__crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--tsm-fg-muted); font-size: 12px; }
 .ot-detail__crumbs a { color: var(--tsm-fg-muted); text-decoration: none; }
 .ot-detail__crumbs a:hover { color: var(--tsm-fg-brand); text-decoration: underline; }
