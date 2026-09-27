@@ -2,20 +2,20 @@
 name: TSM Core
 description: Metrología de planta para operar fabricación con alta densidad, calma y trazabilidad.
 colors:
-  accent-graphite: "#2b3440"
-  accent-graphite-strong: "#1f2731"
-  accent-graphite-soft: "#eceef1"
-  mineral-canvas: "#edf0f1"
-  paper-white: "#fbfcfc"
-  paper-subtle: "#f3f5f5"
-  sunken-steel: "#e5e9eb"
-  graphite-ink: "#1c262e"
-  secondary-ink: "#596873"
-  faint-ink: "#66757f"
-  hairline: "#d3dadd"
-  hairline-strong: "#aeb9bf"
-  instrument-plate: "#1f2731"
-  data-track: "#dce2e5"
+  accent-industrial-blue: "#0d5b88"
+  accent-industrial-blue-strong: "#08466b"
+  accent-industrial-blue-soft: "#d9ebf5"
+  mineral-canvas: "#eaf2f5"
+  paper-white: "#ffffff"
+  paper-subtle: "#f0f7fa"
+  sunken-steel: "#deebf0"
+  navy-ink: "#183147"
+  secondary-ink: "#4f6573"
+  faint-ink: "#5a6d78"
+  hairline: "#cbdbe2"
+  hairline-strong: "#7b99a9"
+  instrument-plate: "#123f60"
+  data-track: "#cddfe7"
   verified-green: "#0f7755"
   verified-green-soft: "#e3f6ee"
   attention-amber: "#96590a"
@@ -76,9 +76,9 @@ spacing:
 components:
   button-primary:
     backgroundColor: "transparent"
-    borderColor: "{colors.accent-graphite}"
+    borderColor: "{colors.accent-industrial-blue}"
     borderWidth: "1.5px"
-    textColor: "{colors.accent-graphite-strong}"
+    textColor: "{colors.accent-industrial-blue-strong}"
     typography: "{typography.body}"
     rounded: "{rounded.control}"
     padding: "0 12px"
@@ -86,21 +86,21 @@ components:
   button-secondary:
     backgroundColor: "{colors.paper-white}"
     borderColor: "{colors.hairline}"
-    textColor: "{colors.graphite-ink}"
+    textColor: "{colors.navy-ink}"
     typography: "{typography.body}"
     rounded: "{rounded.control}"
     padding: "0 12px"
     height: "30px (34px en pantalla táctil)"
   field:
     backgroundColor: "{colors.paper-white}"
-    textColor: "{colors.graphite-ink}"
+    textColor: "{colors.navy-ink}"
     typography: "{typography.body}"
     rounded: "{rounded.control}"
     padding: "0 10px"
     height: "32px (36px en pantalla táctil)"
   panel:
     backgroundColor: "{colors.paper-white}"
-    textColor: "{colors.graphite-ink}"
+    textColor: "{colors.navy-ink}"
     rounded: "{rounded.panel}"
     border: "none"
     shadow: "0 1px 2px rgba(24,40,50,.06), 0 6px 18px rgba(24,40,50,.08)"
@@ -118,16 +118,16 @@ components:
 
 **Creative North Star: "Metrología de planta"**
 
-TSM Core toma su carácter de certificados de calibración, bancos de inspección y rieles de instrumentos: superficies claras, divisiones exactas y cifras que se comparan sin ruido. La interfaz es industrial, seria y moderna, pero deliberadamente calmada; la marca aparece en la estructura y en un acento grafito casi negro que deja todo el color a los estados, no en decoración.
+TSM Core toma su carácter de certificados de calibración, bancos de inspección y rieles de instrumentos: superficies claras, divisiones exactas y cifras que se comparan sin ruido. La interfaz es industrial, seria y moderna, pero deliberadamente calmada. El azul del logotipo da identidad a navegación, acciones y selección; los colores semánticos siguen representando estados reales.
 
-La dirección vigente la eligió el dueño en el muestrario del 2026-09-26: Figtree, densidad compacta, botones de contorno, acento grafito y paneles tipo tarjeta. Esquinas, animación de carga y fondo de íconos se conservaron. En un segundo muestrario el mismo día eligió los íconos IBM Carbon. Para el espacio operativo eligió **Tablas B · Encabezado C · Menú Actual · Pestañas C · Filtros D**.
+La dirección inicial la eligió el dueño en el muestrario del 2026-09-26: Figtree, densidad compacta, botones de contorno, acento grafito y paneles tipo tarjeta. Ese mismo día pidió más vida y menos plomo/negro; el acento pasó al azul industrial del logotipo y las superficies de claro y oscuro recibieron un tinte azul. Esquinas, animación de carga, fondo de íconos y los íconos IBM Carbon se conservaron. Para el espacio operativo eligió **Tablas B · Encabezado C · Menú Actual · Pestañas C · Filtros D**.
 
 Es un sistema Operate de alta densidad para escritorio. Conserva contexto operativo, jerarquía y acciones autorizadas en cada adaptación responsiva; la compactación puede reorganizar, envolver o habilitar desplazamiento, pero no esconder funcionalidad esencial. El modo oscuro conserva las mismas funciones semánticas mediante tokens, con profundidad principalmente tonal.
 
 **Key Characteristics:**
 
-- Lienzo mineral y superficies blanco papel separadas por una sombra suave de tarjeta.
-- Tinta y acento grafito; los semánticos son los únicos colores fuertes y siempre llevan datos.
+- Lienzo mineral azul claro y superficies blanco papel separadas por una sombra suave de tarjeta; en oscuro, capas azul marino en lugar de negro.
+- Tinta azul marino y acento azul industrial; verde, ámbar y rojo conservan su significado operativo.
 - Figtree en todo: títulos, interfaz, tablas y cifras. La jerarquía sale del peso y el tamaño.
 - Densidad compacta con mouse; la densidad anterior en pantallas táctiles.
 - Radios cortos y movimiento casi imperceptible.
@@ -135,13 +135,13 @@ Es un sistema Operate de alta densidad para escritorio. Conserva contexto operat
 
 ## Colors
 
-La paleta es una escala mineral fría con un solo acento operativo estable y semánticos reservados para evidencia real.
+La paleta combina papel y azules minerales con un solo acento operativo estable. Los semánticos se reservan para evidencia real.
 
 ### Primary
 
-- **Grafito:** identifica acciones primarias (como contorno), selección, referencias navegables y progreso activo. En oscuro se invierte a un gris claro (#c9d1db).
-- **Grafito fuerte:** refuerza hover y estados presionados.
-- **Grafito suave:** contiene selecciones y hover informativo.
+- **Azul industrial:** identifica acciones primarias (como contorno), selección, referencias navegables y progreso activo. En oscuro usa azul claro (#8ed6f7).
+- **Azul fuerte:** refuerza hover y estados presionados.
+- **Azul suave:** contiene selecciones y hover informativo.
 
 ### Secondary
 
@@ -159,12 +159,12 @@ La paleta es una escala mineral fría con un solo acento operativo estable y sem
 - **Lienzo mineral:** fondo de aplicación que separa el workspace de sus instrumentos.
 - **Blanco papel y papel sutil:** superficies de contenido y cabeceras o rieles secundarios.
 - **Acero hundido y pista de datos:** fondos de controles hundidos y canales de progreso.
-- **Tinta grafito, secundaria y tenue:** jerarquía de lectura para contenido, apoyo y ausencia honesta.
+- **Tinta azul marino, secundaria y tenue:** jerarquía de lectura para contenido, apoyo y ausencia honesta.
 - **Hairline y hairline fuerte:** delimitan celdas, paneles y controles antes de recurrir a elevación.
 
 ### Named Rules
 
-**The Graphite Restraint Rule.** El acento aparece en acción, selección, enlace o avance; no colorea paneles completos para decorar. Sobre un relleno de acento el texto usa `--tsm-fg-inverse`, nunca blanco fijo: en oscuro el grafito es claro.
+**The Blue Restraint Rule.** El acento aparece en acción, selección, enlace o avance; no colorea paneles completos para decorar. Sobre un relleno de acento el texto usa `--tsm-fg-inverse`, nunca blanco fijo: en oscuro el azul es claro.
 
 **The Data-Earns-Color Rule.** Verde, ámbar, rojo y cian solo aparecen cuando una condición de datos, seguridad o calidad justifica su significado.
 
@@ -230,9 +230,9 @@ Todos los íconos son **IBM Carbon** (Apache-2.0): formas rellenas sobre una rej
 ### Buttons
 
 - **Shape:** control compacto de esquina corta, altura consistente y etiqueta de peso medio.
-- **Primary:** contorno de 1.5 px en grafito, fondo transparente y texto grafito; en hover toma el grafito suave. Representa la acción principal del contexto inmediato.
-- **Secondary:** papel blanco, borde hairline e ink grafito; en hover toma el grafito suave.
-- **Quiet:** texto grafito sobre fondo transparente; el hover añade apenas borde y tono.
+- **Primary:** contorno de 1.5 px en azul industrial, fondo transparente y texto azul; en hover toma el azul suave. Representa la acción principal del contexto inmediato.
+- **Secondary:** papel blanco, borde hairline e tinta azul marino; en hover toma el azul suave.
+- **Quiet:** texto azul sobre fondo transparente; el hover añade apenas borde y tono.
 - **Hover / Focus / Active:** transiciones de 100–120 ms; el estado activo desciende 1 px y el foco usa un anillo visible de doble contraste. Reduced motion elimina transformaciones.
 
 ### Cards / Containers
@@ -245,14 +245,14 @@ Todos los íconos son **IBM Carbon** (Apache-2.0): formas rellenas sobre una rej
 ### Inputs / Fields
 
 - **Style:** superficie blanca, borde fuerte, altura compacta y etiqueta superior en microtipografía.
-- **Focus:** el borde cambia a grafito y aparece el anillo de foco de doble contraste.
+- **Focus:** el borde cambia a azul industrial y aparece el anillo de foco de doble contraste.
 - **Error / Disabled:** el error usa rojo solo en mensaje o estado; el deshabilitado conserva forma y legibilidad con tono hundido.
 
 ### Data Tables
 
 - **Header B:** cabecera sticky en papel sutil, peso 700, texto en caja normal y hairline fuerte.
-- **Rows:** altura densa, líneas finas sin cebra y hover tonal. Una fila seleccionable usa fondo grafito suave y marca lateral. Las referencias OT se leen como enlaces en grafito y peso 600.
-- **Numbers:** cifras tabulares alineadas a la derecha en columnas numéricas; progreso combina canal neutro, barra grafito y valor explícito.
+- **Rows:** altura densa, líneas finas sin cebra y hover tonal. Una fila seleccionable usa fondo azul suave y marca lateral. Las referencias OT se leen como enlaces azules y peso 600.
+- **Numbers:** cifras tabulares alineadas a la derecha en columnas numéricas; progreso combina canal neutro, barra azul y valor explícito.
 - **Actions:** las acciones secundarias de una fila se agrupan bajo un menú Carbon ⋯; conservan nombres accesibles, permisos y acciones originales. El menú flota fuera del scroll de la tabla.
 - **Pagination:** muestra página actual y controles anterior/siguiente con flechas donde el módulo ya las ofrece.
 - **Overflow:** las columnas no desaparecen; la envolvente proporciona desplazamiento horizontal.
@@ -270,7 +270,7 @@ Los KPI comparables forman una sola superficie con divisores internos y una lín
 
 ### Data Visualizations
 
-Las visualizaciones usan canales neutros, grafito para actividad y verde para finalización real. Cada gráfico mantiene etiqueta, valor accesible y texto de contexto; una marca visual nunca sustituye el número ni inventa una dimensión ausente.
+Las visualizaciones usan canales neutros, azul industrial para actividad y verde para finalización real. Cada gráfico mantiene etiqueta, valor accesible y texto de contexto; una marca visual nunca sustituye el número ni inventa una dimensión ausente.
 
 ## Do's and Don'ts
 

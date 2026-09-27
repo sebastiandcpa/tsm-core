@@ -31,7 +31,7 @@
 }
 
 .page-title {
-  color: var(--tsm-fg-default);
+  color: var(--tsm-fg-brand);
   max-width: 34ch;
   font-size: var(--tsm-type-title);
   font-weight: 700;
