@@ -31,7 +31,9 @@ from services.drive_picker import (
     is_previewable,
     is_safe_preview_image,
     list_ot_drive_candidates,
+    remember_candidate_thumbnails,
     safe_size,
+    serve_thumbnails_from,
 )
 from utils.auth import permission_required
 from utils.schema_capabilities import get_schema_capabilities
@@ -274,6 +276,10 @@ def listar_candidatos(ot_id, category):
 
     try:
         result = _list_candidates_for_ot(service, str(ot.ot).strip(), category)
+        remember_candidate_thumbnails(str(ot.ot).strip(), mode.key, result)
+        serve_thumbnails_from(result, lambda file_id: url_for(
+            'gestion_ot_bp.miniatura_candidato_drive', id=ot_id, modo=mode.key, file_id=file_id,
+        ))
         try:
             ensure_tracking_storage_schema()
             published_ids = {

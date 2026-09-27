@@ -390,6 +390,11 @@ def listar_candidatos_fotos(id):
     except Exception:
         current_app.logger.exception('tracking_photo_candidates_failed', extra={'ot_id': id})
         return _validation_error('No fue posible consultar las fotografías de Drive.', 502)
+    from services.drive_picker import remember_candidate_thumbnails, serve_thumbnails_from
+    remember_candidate_thumbnails(str(ot.ot).strip(), MODE_PHOTOS, result)
+    serve_thumbnails_from(result, lambda file_id: url_for(
+        'gestion_ot_bp.miniatura_candidato_drive', id=id, modo=MODE_PHOTOS, file_id=file_id,
+    ))
 
     published_ids = {photo.drive_file_id for photo in FotoSeguimiento.query.filter_by(ot_id=id).all()}
     mode = get_mode(MODE_PHOTOS)
@@ -408,6 +413,53 @@ def listar_candidatos_fotos(id):
             for candidate in result.get('files', [])
         ],
     })
+
+@gestion_ot_bp.get('/api/seguimiento/<int:id>/drive/<modo>/<file_id>/miniatura')
+@login_required
+@permission_required('production.edit')
+def miniatura_candidato_drive(id, modo, file_id):
+    """Miniatura de un archivo de Drive que el selector ofrece para esta OT.
+
+    La sirve TSM Core porque el navegador no puede pedirla a Google (política
+    de seguridad de mismo origen, y el enlace exige sesión de Google). Sólo se
+    entrega un archivo que el listado del selector ofreció para esta OT.
+    """
+    from controllers.reporte_fotografico_controller import REPORT_IMAGE_ID_PATTERN, drive_unavailable_message, get_drive_service
+    from services import drive_media
+    from services.drive_picker import MODES, candidate_thumbnail_link
+
+    if ((modo not in MODES) or (not REPORT_IMAGE_ID_PATTERN.match(file_id))):
+        return ('El archivo no pertenece a esta OT.', 404)
+    ot = db.session.get(CatalogoOT, id)
+    if ((ot is None) or ot.archivado):
+        return ('La OT no existe.', 404)
+    # El mismo tamaño que la galería del reporte: comparten la caché de miniaturas.
+    size = 640
+    etag = drive_media.thumbnail_etag(file_id, size)
+    if request.if_none_match.contains_weak(etag.strip('W/"')):
+        return ('', 304, {'Cache-Control': f'private, max-age={PHOTO_MEDIA_MAX_AGE}', 'ETag': etag})
+    service = get_drive_service()
+    if (service is None):
+        return (drive_unavailable_message(), 503)
+    try:
+        link = candidate_thumbnail_link(service, str(ot.ot).strip(), modo, file_id)
+    except Exception:
+        current_app.logger.exception('drive_candidate_listing_failed', extra={'ot_id': id, 'mode': modo})
+        return ('No fue posible consultar los archivos de Drive.', 502)
+    if (not link):
+        return ('El archivo no pertenece a esta OT.', 404)
+    try:
+        (payload, mime_type) = drive_media.fetch_thumbnail(service, file_id, size, thumbnail_link=link)
+    except FileNotFoundError:
+        return ('El archivo ya no está en Google Drive.', 404)
+    except drive_media.ThumbnailUnavailable as error:
+        current_app.logger.info('drive_candidate_thumbnail_unavailable file_id=%s reason=%s', file_id, error)
+        return ('La miniatura no está disponible.', 415)
+    except Exception:
+        current_app.logger.exception('drive_candidate_thumbnail_failed', extra={'ot_id': id, 'file_id': file_id})
+        return ('No fue posible cargar la miniatura.', 502)
+    response = send_file(io.BytesIO(payload), mimetype=mime_type)
+    return _photo_media_response(response, etag)
 
 @gestion_ot_bp.put('/api/seguimiento/<int:id>/fotos')
 @login_required

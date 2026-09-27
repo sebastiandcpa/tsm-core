@@ -381,3 +381,46 @@ def list_ot_drive_candidates(service, ot_code, mode_key):
     candidates.sort(key=lambda item: str(item.get('name') or '').casefold())
     result['files'] = candidates
     return result
+
+
+def _listing_kind(mode_key):
+    return f'picker-{mode_key}'
+
+
+def remember_candidate_thumbnails(ot_code, mode_key, result):
+    """Guarda el enlace de miniatura de Drive de cada candidato listado.
+
+    El navegador no puede pedir el `thumbnailLink` de Google (la política de
+    seguridad sólo admite imágenes del mismo origen y el enlace exige sesión de
+    Google), así que TSM Core sirve la miniatura. Guardar el enlace del listado
+    permite validar que el archivo es de esta OT y pedirlo con una sola llamada.
+    """
+    from controllers.reporte_fotografico_controller import _store_drive_listing
+
+    links = {
+        str(file_data.get('id')): file_data.get('thumbnail_url')
+        for file_data in result.get('files', [])
+        if file_data.get('id') and file_data.get('thumbnail_url')
+    }
+    _store_drive_listing(_listing_kind(mode_key), ot_code, links)
+    return links
+
+
+def candidate_thumbnail_link(service, ot_code, mode_key, file_id):
+    """El enlace de miniatura de un candidato de esta OT, o None si no lo es."""
+    from controllers.reporte_fotografico_controller import _cached_drive_listing
+
+    links = _cached_drive_listing(_listing_kind(mode_key), ot_code)
+    if links is None:
+        links = remember_candidate_thumbnails(
+            ot_code, mode_key, list_ot_drive_candidates(service, ot_code, mode_key),
+        )
+    return links.get(str(file_id))
+
+
+def serve_thumbnails_from(result, url_for_file):
+    """Reemplaza el enlace de Google de cada candidato por la ruta propia."""
+    for file_data in result.get('files', []):
+        if file_data.get('thumbnail_url'):
+            file_data['thumbnail_url'] = url_for_file(file_data['id'])
+    return result
