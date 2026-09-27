@@ -22,43 +22,42 @@
   --tsm-select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='%23667085'%3E%3Cpath d='M16 22 6 12 7.4 10.6 16 19.2 24.6 10.6 26 12z'/%3E%3C/svg%3E");
 
   /* ---- Superficies ---- */
-  --tsm-bg-canvas: #eaf2f5;
-  --tsm-bg-surface: #ffffff;
-  --tsm-bg-surface-subtle: #f0f7fa;
-  --tsm-bg-surface-sunken: #deebf0;
-  --tsm-bg-track: #cddfe7;
-  --tsm-bg-hover: #eaf4f8;
-  --tsm-bg-pressed: #dcecf3;
-  /* Azul industrial tomado del logotipo: acción y selección; los estados
-     operativos conservan sus colores semánticos. */
-  --tsm-bg-selected: #d9ebf5;
-  --tsm-bg-disabled: #edf2f4;
+  --tsm-bg-canvas: #edf0f1;
+  --tsm-bg-surface: #fbfcfc;
+  --tsm-bg-surface-subtle: #f3f5f5;
+  --tsm-bg-surface-sunken: #e5e9eb;
+  --tsm-bg-track: #dce2e5;
+  --tsm-bg-hover: #f0f4f6;
+  --tsm-bg-pressed: #e5ecef;
+  /* Acento grafito (muestrario 2026-09-26): el color queda para los estados. */
+  --tsm-bg-selected: #eceef1;
+  --tsm-bg-disabled: #eef1f2;
 
   /* ---- Texto ---- */
-  --tsm-fg-default: #183147;
-  --tsm-fg-subtle: #4f6573;
-  --tsm-fg-faint: #5a6d78;
+  --tsm-fg-default: #1c262e;
+  --tsm-fg-subtle: #596873;
+  --tsm-fg-faint: #616f79;
   --tsm-fg-disabled: #9aa5ab;
   /* Texto sobre un relleno de acento sólido (marca, peligro, acento de
-     proceso). En oscuro los acentos se aclaran, así que este valor también
-     se oscurece para conservar el contraste. */
+     proceso). En oscuro los acentos se aclaran, así que este valor tiene que
+     oscurecerse con el tema: blanco sobre #4c8dff sólo alcanza 3.20:1. */
   --tsm-fg-inverse: #ffffff;
   /* Texto sobre la placa oscura (--tsm-brand-plate). La placa es oscura en
      ambos temas, así que este valor no cambia. */
   --tsm-fg-on-plate: #f7f9fa;
-  --tsm-fg-brand: #0d5b88;
-  --tsm-fg-selected: #0d5b88;
+  --tsm-fg-brand: #1f2731;
+  --tsm-fg-selected: #1f2731;
 
   /* ---- Bordes ---- */
-  --tsm-border: #cbdbe2;
-  --tsm-border-strong: #7b99a9;
-  --tsm-border-selected: #0d5b88;
-  --tsm-border-focus: #0d5b88;
+  --tsm-border: #d3dadd;
+  --tsm-border-strong: #aeb9bf;
+  --tsm-border-selected: #4a5563;
+  --tsm-border-focus: #2b3440;
 
   /* ---- Marca ---- */
-  --tsm-brand-solid: #0d5b88;
-  --tsm-brand-strong: #08466b;
-  --tsm-brand-plate: #123f60;
+  --tsm-brand-solid: #2b3440;
+  --tsm-brand-strong: #1f2731;
+  --tsm-brand-plate: #1f2731;
 
   /* ---- Semánticos: tríada fg / bg / border ---- */
   --tsm-success-fg: #0f7755;
@@ -103,12 +102,12 @@
   --tsm-shadow-divider-right: 1px 0 0 0 var(--tsm-border-strong), 4px 0 6px -4px rgba(24, 40, 50, .28);
   --tsm-shadow-divider-left: -1px 0 0 0 var(--tsm-border-strong), -4px 0 6px -4px rgba(24, 40, 50, .28);
   --tsm-scrim: rgba(15, 23, 42, .42);
-  --tsm-scrollbar-thumb: #9eb6c2;
-  --tsm-scrollbar-thumb-hover: #7293a5;
-  --tsm-navbar-bg: #f7fbfd;
-  --tsm-navbar-fg: #3e5869;
-  --tsm-navbar-hover: #e8f2f7;
-  --tsm-navbar-active: #dcecf5;
+  --tsm-scrollbar-thumb: #aeb9bf;
+  --tsm-scrollbar-thumb-hover: #87959e;
+  --tsm-navbar-bg: #f8f9f9;
+  --tsm-navbar-fg: #4c5b65;
+  --tsm-navbar-hover: #edf2f4;
+  --tsm-navbar-active: #e6e9ed;
 }
 
 /* ===================================================================
@@ -123,32 +122,32 @@
 
     --tsm-select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='%239aa4b2'%3E%3Cpath d='M16 22 6 12 7.4 10.6 16 19.2 24.6 10.6 26 12z'/%3E%3C/svg%3E");
 
-    --tsm-bg-canvas: #0f1c27;
-    --tsm-bg-surface: #172835;
-    --tsm-bg-surface-subtle: #1c3242;
-    --tsm-bg-surface-sunken: #0c1720;
-    --tsm-bg-track: #294252;
-    --tsm-bg-hover: #234053;
-    --tsm-bg-pressed: #2a4c60;
-    --tsm-bg-selected: #1d4560;
-    --tsm-bg-disabled: #1a2b36;
+    --tsm-bg-canvas: #14171c;
+    --tsm-bg-surface: #1d2128;
+    --tsm-bg-surface-subtle: #232830;
+    --tsm-bg-surface-sunken: #101317;
+    --tsm-bg-track: #2e353f;
+    --tsm-bg-hover: #272d36;
+    --tsm-bg-pressed: #2f3641;
+    --tsm-bg-selected: #2a313b;
+    --tsm-bg-disabled: #1f242b;
 
-    --tsm-fg-default: #edf5f8;
-    --tsm-fg-subtle: #bacbd4;
-    --tsm-fg-faint: #a9bdc9;
-    --tsm-fg-disabled: #728593;
-    --tsm-fg-inverse: #0d2536;
+    --tsm-fg-default: #e7eaf0;
+    --tsm-fg-subtle: #9aa4b2;
+    --tsm-fg-faint: #868f9e;
+    --tsm-fg-disabled: #5a6371;
+    --tsm-fg-inverse: #10141a;
     --tsm-fg-on-plate: #f7f9fa;
-    --tsm-fg-brand: #8ed6f7;
-    --tsm-fg-selected: #8ed6f7;
+    --tsm-fg-brand: #e3e8ee;
+    --tsm-fg-selected: #e3e8ee;
 
-    --tsm-border: #315064;
-    --tsm-border-strong: #5a7382;
-    --tsm-border-selected: #8ed6f7;
-    --tsm-border-focus: #8ed6f7;
+    --tsm-border: #2e353f;
+    --tsm-border-strong: #454e5b;
+    --tsm-border-selected: #9aa6b4;
+    --tsm-border-focus: #c9d1db;
 
-    --tsm-brand-solid: #8ed6f7;
-    --tsm-brand-strong: #b7e7fa;
+    --tsm-brand-solid: #c9d1db;
+    --tsm-brand-strong: #dde3ea;
 
     --tsm-success-fg: #46cf9d;
     --tsm-success-bg: #102a22;
@@ -184,13 +183,13 @@
     --tsm-shadow-divider-right: 1px 0 0 0 var(--tsm-border-strong), 4px 0 8px -4px rgba(0, 0, 0, .75);
     --tsm-shadow-divider-left: -1px 0 0 0 var(--tsm-border-strong), -4px 0 8px -4px rgba(0, 0, 0, .75);
     --tsm-scrim: rgba(3, 6, 10, .6);
-    --tsm-scrollbar-thumb: #426074;
-    --tsm-scrollbar-thumb-hover: #5a7f94;
-    --tsm-navbar-bg: #142c3c;
-    --tsm-brand-plate: #134567;
-    --tsm-navbar-fg: #c8d9e1;
-    --tsm-navbar-hover: #1e3c50;
-    --tsm-navbar-active: #21506a;
+    --tsm-scrollbar-thumb: #3a4452;
+    --tsm-scrollbar-thumb-hover: #4c586a;
+    --tsm-navbar-bg: #171e23;
+    --tsm-brand-plate: #2c333d;
+    --tsm-navbar-fg: #bdc7ce;
+    --tsm-navbar-hover: #222c32;
+    --tsm-navbar-active: #2a313b;
   }
 }
 
@@ -199,32 +198,32 @@
 
   --tsm-select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='%239aa4b2'%3E%3Cpath d='M16 22 6 12 7.4 10.6 16 19.2 24.6 10.6 26 12z'/%3E%3C/svg%3E");
 
-  --tsm-bg-canvas: #0f1c27;
-  --tsm-bg-surface: #172835;
-  --tsm-bg-surface-subtle: #1c3242;
-  --tsm-bg-surface-sunken: #0c1720;
-  --tsm-bg-track: #294252;
-  --tsm-bg-hover: #234053;
-  --tsm-bg-pressed: #2a4c60;
-  --tsm-bg-selected: #1d4560;
-  --tsm-bg-disabled: #1a2b36;
+  --tsm-bg-canvas: #14171c;
+  --tsm-bg-surface: #1d2128;
+  --tsm-bg-surface-subtle: #232830;
+  --tsm-bg-surface-sunken: #101317;
+  --tsm-bg-track: #2e353f;
+  --tsm-bg-hover: #272d36;
+  --tsm-bg-pressed: #2f3641;
+  --tsm-bg-selected: #2a313b;
+  --tsm-bg-disabled: #1f242b;
 
-  --tsm-fg-default: #edf5f8;
-  --tsm-fg-subtle: #bacbd4;
-  --tsm-fg-faint: #a9bdc9;
-  --tsm-fg-disabled: #728593;
-  --tsm-fg-inverse: #0d2536;
+  --tsm-fg-default: #e7eaf0;
+  --tsm-fg-subtle: #9aa4b2;
+  --tsm-fg-faint: #868f9e;
+  --tsm-fg-disabled: #5a6371;
+  --tsm-fg-inverse: #10141a;
   --tsm-fg-on-plate: #f7f9fa;
-  --tsm-fg-brand: #8ed6f7;
-  --tsm-fg-selected: #8ed6f7;
+  --tsm-fg-brand: #e3e8ee;
+  --tsm-fg-selected: #e3e8ee;
 
-  --tsm-border: #315064;
-  --tsm-border-strong: #5a7382;
-  --tsm-border-selected: #8ed6f7;
-  --tsm-border-focus: #8ed6f7;
+  --tsm-border: #2e353f;
+  --tsm-border-strong: #454e5b;
+  --tsm-border-selected: #9aa6b4;
+  --tsm-border-focus: #c9d1db;
 
-  --tsm-brand-solid: #8ed6f7;
-  --tsm-brand-strong: #b7e7fa;
+  --tsm-brand-solid: #c9d1db;
+  --tsm-brand-strong: #dde3ea;
 
   --tsm-success-fg: #46cf9d;
   --tsm-success-bg: #102a22;
@@ -260,13 +259,13 @@
   --tsm-shadow-divider-right: 1px 0 0 0 var(--tsm-border-strong), 4px 0 8px -4px rgba(0, 0, 0, .75);
   --tsm-shadow-divider-left: -1px 0 0 0 var(--tsm-border-strong), -4px 0 8px -4px rgba(0, 0, 0, .75);
   --tsm-scrim: rgba(3, 6, 10, .6);
-  --tsm-scrollbar-thumb: #426074;
-  --tsm-scrollbar-thumb-hover: #5a7f94;
-  --tsm-navbar-bg: #142c3c;
-  --tsm-brand-plate: #134567;
-  --tsm-navbar-fg: #c8d9e1;
-  --tsm-navbar-hover: #1e3c50;
-  --tsm-navbar-active: #21506a;
+  --tsm-scrollbar-thumb: #3a4452;
+  --tsm-scrollbar-thumb-hover: #4c586a;
+  --tsm-navbar-bg: #171e23;
+  --tsm-brand-plate: #2c333d;
+  --tsm-navbar-fg: #bdc7ce;
+  --tsm-navbar-hover: #222c32;
+  --tsm-navbar-active: #2a313b;
 }
 
 /* ===================================================================
