@@ -2,17 +2,17 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { PhotoReportDialog } from './components/PhotoReportDialog'
+import { PhotoReportStudio } from './PhotoReportStudio'
 import { MAX_REPORT_IMAGES } from './api'
 import { MAX_LOCAL_PHOTOS, isCrossOrigin, renderEdit, sniffImageMime } from './photoEditing'
+import { draftKey } from './usePhotoReportDraft'
 
 /**
  * Recargar Drive, añadir fotografías del equipo y editarlas para el reporte.
  *
- * Todo lo que se prueba aquí es temporal por diseño: nada de esto se sube a
- * Drive, se registra como documento de la OT ni llega a la base de datos. Los
- * derivados viajan dentro de la propia petición de generación y desaparecen
- * con el diálogo.
+ * Nada de esto se sube a Drive, se registra como documento de la OT ni llega
+ * a la base de datos. Los derivados viajan dentro de la propia petición de
+ * generación; mientras tanto viven en el borrador de este navegador.
  */
 
 const order = { id: 184, number: '2026-0184', client: 'Cliente Andino', description: 'Nave principal' }
@@ -85,9 +85,13 @@ function jpegFile(name = 'obra.jpg', size = 2048) {
   return new File([bytes], name, { type: 'image/jpeg' })
 }
 
-function renderDialog(onClose = vi.fn()) {
-  render(<PhotoReportDialog order={order} onClose={onClose} />)
-  return onClose
+/** Abre el estudio con la plantilla por proceso y las fotos de MATERIA PRIMA. */
+async function renderDialog() {
+  const actor = userEvent.setup()
+  render(<PhotoReportStudio order={order} />)
+  await actor.click(await screen.findByRole('button', { name: /Reporte fotográfico por proceso/ }))
+  await actor.click(screen.getAllByRole('button', { name: /Elegir fotos/ })[0])
+  return screen.findByRole('dialog')
 }
 
 async function selectPhoto(name: RegExp) {
@@ -122,6 +126,7 @@ afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
+  localStorage.clear()
 })
 
 
@@ -129,7 +134,7 @@ describe('Reporte fotográfico · recargar Drive', () => {
   it('trae las fotografías nuevas sin duplicar las que ya estaban', async () => {
     stubBackend([[DRIVE_A, DRIVE_B], [DRIVE_A, DRIVE_B, DRIVE_C]])
     const actor = userEvent.setup()
-    renderDialog()
+    await renderDialog()
     await screen.findByRole('button', { name: '(habilitado-01.jpg)'.slice(1, -1) })
 
     await actor.click(screen.getByRole('button', { name: /Recargar Drive/ }))
@@ -146,7 +151,7 @@ describe('Reporte fotográfico · recargar Drive', () => {
     // selector responde «ya está al día» y esa foto nunca aparece.
     const { listUrls } = stubBackend([[DRIVE_A], [DRIVE_A, DRIVE_B]])
     const actor = userEvent.setup()
-    renderDialog()
+    await renderDialog()
     await screen.findByRole('button', { name: 'habilitado-01.jpg' })
 
     expect(listUrls[0]).not.toContain('sync=1')
@@ -159,7 +164,7 @@ describe('Reporte fotográfico · recargar Drive', () => {
   it('dice que no hay novedades cuando Drive devuelve lo mismo', async () => {
     stubBackend([[DRIVE_A, DRIVE_B]])
     const actor = userEvent.setup()
-    renderDialog()
+    await renderDialog()
     await screen.findByRole('button', { name: '(habilitado-01.jpg)'.slice(1, -1) })
 
     await actor.click(screen.getByRole('button', { name: /Recargar Drive/ }))
@@ -170,7 +175,7 @@ describe('Reporte fotográfico · recargar Drive', () => {
     stubImagePipeline()
     stubBackend([[DRIVE_A], [DRIVE_A, DRIVE_B]])
     const actor = userEvent.setup()
-    renderDialog()
+    await renderDialog()
 
     await selectPhoto(/^habilitado-01\.jpg$/)
     await actor.upload(screen.getByLabelText('Agregar fotografía del equipo'), jpegFile())
@@ -202,7 +207,7 @@ describe('Reporte fotográfico · recargar Drive', () => {
     })
     vi.stubGlobal('fetch', mock)
     const actor = userEvent.setup()
-    renderDialog()
+    await renderDialog()
     await screen.findByRole('button', { name: '(habilitado-01.jpg)'.slice(1, -1) })
 
     await actor.click(screen.getByRole('button', { name: /Recargar Drive/ }))
@@ -217,7 +222,7 @@ describe('Reporte fotográfico · fotografía del equipo', () => {
     stubImagePipeline()
     stubBackend([[DRIVE_A]])
     const actor = userEvent.setup()
-    renderDialog()
+    await renderDialog()
     await screen.findByRole('button', { name: '(habilitado-01.jpg)'.slice(1, -1) })
 
     await actor.click(screen.getByRole('tab', { name: /ARMADO/ }))
@@ -234,7 +239,7 @@ describe('Reporte fotográfico · fotografía del equipo', () => {
     stubImagePipeline()
     stubBackend([[DRIVE_A]])
     const actor = userEvent.setup()
-    renderDialog()
+    await renderDialog()
     await screen.findByRole('button', { name: '(habilitado-01.jpg)'.slice(1, -1) })
     await actor.upload(screen.getByLabelText('Agregar fotografía del equipo'), jpegFile())
     await screen.findByText(`1 / ${MAX_REPORT_IMAGES}`)
@@ -247,7 +252,7 @@ describe('Reporte fotográfico · fotografía del equipo', () => {
     stubImagePipeline()
     stubBackend([[DRIVE_A]])
     const actor = userEvent.setup()
-    renderDialog()
+    await renderDialog()
     await screen.findByRole('button', { name: '(habilitado-01.jpg)'.slice(1, -1) })
 
     const fake = new File([new Uint8Array(64)], 'virus.jpg', { type: 'image/jpeg' })
@@ -261,7 +266,7 @@ describe('Reporte fotográfico · fotografía del equipo', () => {
     stubImagePipeline()
     stubBackend([[DRIVE_A]])
     const actor = userEvent.setup()
-    renderDialog()
+    await renderDialog()
     await screen.findByRole('button', { name: '(habilitado-01.jpg)'.slice(1, -1) })
 
     const files = Array.from({ length: MAX_LOCAL_PHOTOS + 1 }, (_, index) => jpegFile(`obra-${index}.jpg`))
@@ -282,7 +287,7 @@ describe('Reporte fotográfico · fotografía del equipo', () => {
     // espera, sumada al re-render de cada clic, agotaba el límite de 5 s y la
     // prueba fallaba por lenta, no por el comportamiento que verifica.
     const actor = userEvent.setup({ delay: null })
-    renderDialog()
+    await renderDialog()
     await screen.findByRole('button', { name: /^foto-0\.jpg$/ })
 
     for (let index = 0; index < MAX_REPORT_IMAGES; index += 1) {
@@ -300,7 +305,7 @@ describe('Reporte fotográfico · editor', () => {
     stubImagePipeline()
     stubBackend([[DRIVE_A, DRIVE_B]])
     const actor = userEvent.setup()
-    renderDialog()
+    await renderDialog()
 
     await selectPhoto(/^habilitado-01\.jpg$/)
     await actor.click(screen.getByRole('tab', { name: /ARMADO/ }))
@@ -321,7 +326,7 @@ describe('Reporte fotográfico · editor', () => {
     // Recortar un trozo de la miniatura y ampliarlo es lo que salía pixelado.
     stubImagePipeline()
     stubBackend([[DRIVE_A]])
-    renderDialog()
+    await renderDialog()
 
     await openEditor('habilitado-01.jpg')
     const frame = screen.getByTestId('photo-editor-frame')
@@ -333,7 +338,7 @@ describe('Reporte fotográfico · editor', () => {
     stubImagePipeline()
     stubBackend([[DRIVE_A]])
     const actor = userEvent.setup()
-    renderDialog()
+    await renderDialog()
 
     await openEditor('habilitado-01.jpg')
     await actor.click(screen.getByRole('button', { name: /Girar derecha/ }))
@@ -348,7 +353,7 @@ describe('Reporte fotográfico · editor', () => {
     stubImagePipeline()
     stubBackend([[DRIVE_A]])
     const actor = userEvent.setup()
-    renderDialog()
+    await renderDialog()
 
     await openEditor('habilitado-01.jpg')
     await actor.click(screen.getByRole('button', { name: /Girar derecha/ }))
@@ -366,7 +371,7 @@ describe('Reporte fotográfico · editor', () => {
     stubImagePipeline()
     stubBackend([[DRIVE_A]])
     const actor = userEvent.setup()
-    renderDialog()
+    await renderDialog()
 
     await openEditor('habilitado-01.jpg')
     dragCrop()
@@ -382,7 +387,7 @@ describe('Reporte fotográfico · generación', () => {
     stubImagePipeline()
     const { posts } = stubBackend([[DRIVE_A, DRIVE_B]])
     const actor = userEvent.setup()
-    renderDialog()
+    await renderDialog()
 
     await selectPhoto(/^habilitado-01\.jpg$/)
     await actor.upload(screen.getByLabelText('Agregar fotografía del equipo'), jpegFile())
@@ -411,7 +416,7 @@ describe('Reporte fotográfico · generación', () => {
   it('imprime la estructura y la fecha que el usuario escribió', async () => {
     const { posts } = stubBackend([[DRIVE_A]])
     const actor = userEvent.setup()
-    renderDialog()
+    await renderDialog()
 
     await selectPhoto(/^habilitado-01\.jpg$/)
     const estructura = screen.getByLabelText('Estructura')
@@ -430,7 +435,7 @@ describe('Reporte fotográfico · generación', () => {
   it('sin fecha escrita no se inventa ninguna: manda la de la OT', async () => {
     const { posts } = stubBackend([[DRIVE_A]])
     const actor = userEvent.setup()
-    renderDialog()
+    await renderDialog()
 
     await selectPhoto(/^habilitado-01\.jpg$/)
     await actor.click(screen.getByRole('button', { name: /Generar reporte/ }))
@@ -442,25 +447,30 @@ describe('Reporte fotográfico · generación', () => {
     expect(body.structure_custom).toBe(order.description)
   })
 
-  it('el estado temporal muere con el diálogo', async () => {
+  it('la foto del equipo sigue en el borrador al volver, y se va al empezar de nuevo', async () => {
     stubImagePipeline()
     stubBackend([[DRIVE_A]])
     const actor = userEvent.setup()
-    const onClose = renderDialog()
+    await renderDialog()
     await screen.findByRole('button', { name: '(habilitado-01.jpg)'.slice(1, -1) })
     await actor.upload(screen.getByLabelText('Agregar fotografía del equipo'), jpegFile())
     await screen.findByText('Del equipo')
-
-    // «Cerrar» del pie; la aspa de la cabecera comparte nombre accesible.
-    await actor.click(screen.getAllByRole('button', { name: 'Cerrar' })[0])
-    expect(onClose).toHaveBeenCalled()
+    await waitFor(() => {
+      const stored = JSON.parse(localStorage.getItem(draftKey(order.id)) || '{}') as {
+        localPhotos?: Array<{ id: string }>
+        processes?: Array<{ photos: string[] }>
+      }
+      expect(stored.localPhotos).toHaveLength(1)
+      expect(stored.processes?.some((process) => process.photos.includes(stored.localPhotos![0].id))).toBe(true)
+    }, { timeout: 3000 })
 
     cleanup()
-    renderDialog()
-    await screen.findByRole('button', { name: '(habilitado-01.jpg)'.slice(1, -1) })
-    // Nada sobrevive: ni la foto del equipo ni su selección.
-    expect(screen.queryByText('Del equipo')).toBeNull()
-    expect(screen.getByText(`0 / ${MAX_REPORT_IMAGES}`)).toBeTruthy()
+    render(<PhotoReportStudio order={order} />)
+    await waitFor(() => expect(screen.getByText(`1 / ${MAX_REPORT_IMAGES} fotos`)).toBeTruthy(), { timeout: 3000 })
+
+    await actor.click(screen.getByRole('button', { name: 'Empezar de nuevo' }))
+    await actor.click(screen.getByRole('button', { name: 'Sí, empezar de nuevo' }))
+    expect(localStorage.length).toBe(0)
   })
 })
 

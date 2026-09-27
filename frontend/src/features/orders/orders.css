@@ -717,10 +717,9 @@
 .report-process__remove:hover { opacity: 1; }
 .report-process__remove svg { width: 11px; height: 11px; }
 .report-process.is-active .report-process__remove { color: var(--tsm-surface); }
-.report-process__add { display: grid; width: 30px; height: 30px; flex: 0 0 auto; place-items: center; border: 1px dashed var(--tsm-border-strong); border-radius: 6px; background: var(--tsm-surface); color: var(--tsm-fg-subtle); cursor: pointer; }
+.report-process__add { display: inline-flex; min-height: 30px; flex: 0 0 auto; align-items: center; justify-content: center; padding: 0 10px; border: 1px dashed var(--tsm-border-strong); border-radius: 6px; background: var(--tsm-surface); color: var(--tsm-fg-subtle); cursor: pointer; font: inherit; font-size: 11.5px; font-weight: 650; }
 .report-process__add:hover { border-color: var(--tsm-border-selected); background: var(--tsm-bg-selected); color: var(--tsm-fg-brand); }
 .report-process__add:focus-visible { outline: none; box-shadow: var(--focus-ring); }
-.report-process__add svg { width: 13px; height: 13px; }
 .report-process__input { height: 30px; flex: 0 0 auto; width: 160px; padding: 0 11px; border: 1px solid var(--tsm-fg-brand); border-radius: 6px; background: var(--tsm-bg-surface); color: var(--tsm-fg-default); font: inherit; font-size: 11.5px; font-weight: 600; }
 .report-body { padding: 14px; gap: 12px; }
 /* 132px daba siete columnas de miniatura ilegible. A 190px caen cinco en el
@@ -754,9 +753,6 @@
 .report-notice { margin: 0; padding: 7px 10px; border: 1px solid var(--tsm-border); border-radius: var(--tsm-radius-control); background: var(--tsm-bg-surface-subtle); color: var(--tsm-fg-subtle); font-size: 11px; font-weight: 600; }
 /* Cabecera editable del documento: lo que se imprime en ESTE reporte, no la
    OT. Dos campos en una fila, del tamaño del resto del sistema. */
-.report-meta { display: flex; gap: 12px; flex-wrap: wrap; }
-.report-meta .field { min-width: 0; flex: 1 1 260px; }
-.report-meta .field:last-child { flex: 0 1 180px; }
 
 
 /* ===== EDITOR DE FOTOGRAFÍA (recorte y giro, sólo para este reporte) ===== */
@@ -838,8 +834,22 @@
   /* En teléfono la acción de editar no depende del puntero. */
   .report-photo__edit { opacity: 1; }
   .report-process-strip { padding: 8px 10px; }
-  .photo-report-dialog > .workspace-modal__header { min-height: 68px; padding: 10px 12px; }
-  .report-identity { max-width: min(54vw, 360px); }
+}
+
+@media (max-width: 800px) {
+  .photo-report-dialog > .workspace-modal__header { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); min-height: 0; gap: 10px; padding: 12px; }
+  .report-identity { width: 100%; max-width: none; padding-right: 38px; }
+  .report-identity__actions { min-width: 0; flex-wrap: wrap; padding-right: 0; }
+  .report-identity__actions > .toolbar-chip { order: -1; }
+  .report-identity__actions > .icon-button:last-child { position: absolute; top: 10px; right: 10px; }
+  .report-process__add { min-height: 34px; }
+}
+
+@media (pointer: coarse) {
+  .report-process { min-height: 34px; height: auto; }
+  .report-process__remove { width: 32px; height: 32px; opacity: 1; }
+  .report-process__add { min-height: 34px; }
+  .report-photo__edit { width: 34px; height: 34px; opacity: 1; }
 }
 
 /* Waiting cue inside the activity centre: the same cascade the media surfaces

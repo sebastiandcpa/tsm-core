@@ -39,7 +39,7 @@ from read_models.execution_read_model import order_incidents
 from read_models.dashboard_read_model import (
     DashboardPeriodError, build_dashboard, resolve_period,
 )
-from services.photo_report_builder import build_photo_report_html
+from services.photo_report_builder import REPORT_TEMPLATES, TEMPLATE_BY_PROCESS, build_photo_report_html
 from services.auth_security_service import (
     authenticate,
     complete_admin_password_reset,
@@ -1727,6 +1727,11 @@ def change_password():
 # ---------------------------------------------------------------------------
 
 _MAX_REPORT_DATE_LENGTH = 20
+#: Lo que la persona escribe sobre un proceso: un párrafo, no un informe.
+_MAX_REPORT_DESCRIPTION_LENGTH = 600
+_MAX_REPORT_DESCRIPTIONS = 60
+_MAX_REPORT_PROCESS_NAME_LENGTH = 100
+_MAX_REPORT_SITE_LENGTH = 150
 
 
 def _report_selection_keys(raw_items):
@@ -1759,14 +1764,24 @@ def _report_selection_keys(raw_items):
     return keys, data_uri_by_id
 
 
-def _group_report_processes(results):
+def _group_report_processes(results, descriptions=None):
     """Agrupa las imágenes procesadas por proceso, fijando 'MATERIA PRIMA'
-    primero — igual que el antiguo `generar_reporte_pdf`."""
+    primero — igual que el antiguo `generar_reporte_pdf`.
+
+    `descriptions` lleva lo que la persona escribió sobre cada proceso, por
+    nombre; se imprime tal cual bajo sus fotos.
+    """
+    descriptions = descriptions or {}
     processes_map = {}
     for result in results:
         process_name = result['process_name']
         processes_map.setdefault(
-            process_name, {'nombre': process_name, 'imagenes': []}
+            process_name,
+            {
+                'nombre': process_name,
+                'imagenes': [],
+                'descripcion': descriptions.get(process_name, ''),
+            },
         )['imagenes'].append(result['image'])
 
     raw_material_key = next(
@@ -1848,6 +1863,35 @@ def _build_photo_report(order_id):
         date_custom = str(data.get('date_custom') or '').strip()
         if len(date_custom) > _MAX_REPORT_DATE_LENGTH:
             return api_error('INVALID_REPORT_DATE', 'La fecha del reporte no es válida.', 400)
+
+        # Sin plantilla, el formato histórico: los clientes anteriores no la envían.
+        template = str(data.get('template') or TEMPLATE_BY_PROCESS).strip()
+        if template not in REPORT_TEMPLATES:
+            return api_error('INVALID_REPORT_TEMPLATE', 'La plantilla del reporte no es válida.', 400)
+
+        site_custom = str(data.get('site_custom') or '').strip()
+        if len(site_custom) > _MAX_REPORT_SITE_LENGTH:
+            return api_error('INVALID_REPORT_SITE', 'El site del reporte es demasiado largo.', 400)
+
+        raw_descriptions = data.get('process_descriptions') or {}
+        if (
+            not isinstance(raw_descriptions, dict)
+            or len(raw_descriptions) > _MAX_REPORT_DESCRIPTIONS
+            or any(
+                not isinstance(name, str) or not isinstance(text, str)
+                or len(name) > _MAX_REPORT_PROCESS_NAME_LENGTH
+                or len(text) > _MAX_REPORT_DESCRIPTION_LENGTH
+                for name, text in raw_descriptions.items()
+            )
+        ):
+            return api_error(
+                'INVALID_REPORT_DESCRIPTION',
+                f'Cada descripción admite hasta {_MAX_REPORT_DESCRIPTION_LENGTH} caracteres.',
+                400,
+            )
+        process_descriptions = {
+            name: text.strip() for name, text in raw_descriptions.items() if text.strip()
+        }
 
         try:
             raw_keys, data_uri_by_id = _report_selection_keys(raw_items)
@@ -2004,6 +2048,8 @@ def _build_photo_report(order_id):
             report_ot['descripcion'] = structure_custom
         if date_custom:
             report_ot['fecha_iniciado'] = date_custom
+        if site_custom:
+            report_ot['site'] = site_custom
 
         flask_app = current_app._get_current_object()
 
@@ -2079,7 +2125,7 @@ def _build_photo_report(order_id):
                 413,
             )
 
-        final_processes = _group_report_processes(results)
+        final_processes = _group_report_processes(results, process_descriptions)
         if not final_processes:
             return api_error(
                 'IMAGE_PROCESSING_FAILED', 'No se pudo procesar ninguna imagen seleccionada.', 422
@@ -2095,6 +2141,7 @@ def _build_photo_report(order_id):
             organization_website=current_app.config.get('ORGANIZATION_WEBSITE', ''),
             organization_contact=current_app.config.get('ORGANIZATION_CONTACT', ''),
             product_name=current_app.config.get('PRODUCT_NAME', 'TSM Core'),
+            template=template,
         )
 
         current_app.logger.info(
@@ -2105,6 +2152,7 @@ def _build_photo_report(order_id):
                 'image_count': len(selected_images),
                 'local_image_count': len(local_images),
                 'rendered_image_bytes': rendered_image_bytes,
+                'template': template,
             },
         )
 

@@ -7,10 +7,9 @@ import { Icon } from '../../shared/ui/Icon'
 import { RowActionMenu } from '../../shared/ui/RowActionMenu'
 import { EmptyState, ErrorState, SkeletonTable } from '../../shared/ui/PageState'
 import { StatusBadge } from '../../shared/ui/StatusBadge'
-import { PhotoReportDialog } from './components/PhotoReportDialog'
 import { useCan } from '../../shared/session'
 import './reports.css'
-import { productionOrderPath } from '../orders/orderRef'
+import { photoReportPath, productionOrderPath } from '../orders/orderRef'
 
 // Only the photographic report has a real generator today
 // (POST /api/v1/production/orders/<id>/photo-report + GET /reporte/api/fotos/<id>).
@@ -30,7 +29,6 @@ export function ReportsPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
-  const [photoReportOrder, setPhotoReportOrder] = useState<ReportOrder | null>(null)
   const canGenerate = useCan('reports.generate')
 
   useEffect(() => {
@@ -161,14 +159,13 @@ export function ReportsPage() {
                     <td className="is-center">
                       {canGenerate ? (
                         <RowActionMenu label={`OT ${order.number}`}>
-                          <button
-                            type="button"
+                          <Link
                             className="button button--secondary reports-photo-action"
-                            onClick={() => setPhotoReportOrder(order)}
+                            to={photoReportPath(order.number)}
                             title={`Generar reporte fotográfico de la OT ${order.number}`}
                           >
                             <Icon name="reports" /> Fotográfico
-                          </button>
+                          </Link>
                         </RowActionMenu>
                       ) : (
                         <span className="is-muted reports-no-action">Sin permiso</span>
@@ -182,9 +179,6 @@ export function ReportsPage() {
         )}
       </section>
 
-      {photoReportOrder && (
-        <PhotoReportDialog order={photoReportOrder} onClose={() => setPhotoReportOrder(null)} />
-      )}
     </div>
   )
 }

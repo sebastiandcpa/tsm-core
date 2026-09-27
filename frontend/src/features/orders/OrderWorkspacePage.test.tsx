@@ -372,7 +372,7 @@ describe('OT workspace capability union', () => {
 
     await actor.click(screen.getByRole('tab', { name: 'Fotografías' }))
     expect(Boolean(screen.queryByLabelText('Seleccionar fotografía'))).toBe(canWrite)
-    expect(Boolean(screen.queryByRole('button', { name: 'Reporte fotográfico' }))).toBe(canReport)
+    expect(Boolean(screen.queryByRole('link', { name: 'Reporte fotográfico' }))).toBe(canReport)
 
     await actor.click(screen.getByRole('tab', { name: 'Planos' }))
     expect(Boolean(screen.queryByLabelText('Seleccionar plano'))).toBe(canWrite)
@@ -380,43 +380,20 @@ describe('OT workspace capability union', () => {
     expect(Boolean(screen.queryByLabelText('Seleccionar documento'))).toBe(canWrite)
   })
 
-  it('opens and generates the operational photographic report through its real backend contract', async () => {
-    const calls: Array<[string, RequestInit | undefined]> = []
-    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+  it('abre el reporte fotográfico en su propia página, desde Fotografías', async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input)
-      calls.push([url, init])
       if (url.endsWith('/api/v1/orders/7/workspace')) return json({ data: workspaceFor(commercial) })
-      if (url.endsWith('/reporte/api/fotos/7')) return json({
-        success: true,
-        fotos: [{ id: 'drive-report-photo', nombre: 'evidencia-reporte.jpg', thumbnail: '/thumb/report-photo' }],
-      })
-      if (url.endsWith('/api/v1/production/orders/7/photo-report') && init?.method === 'POST') return json({
-        data: { html_report: '<html><body>Reporte real</body></html>', image_count: 1, generated_at: '2026-09-06T15:00:00' },
-      })
-      throw new Error(`Solicitud inesperada: ${init?.method || 'GET'} ${url}`)
+      throw new Error(`Solicitud inesperada: ${url}`)
     })
-    Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: vi.fn(() => 'blob:photo-report') })
-    Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: vi.fn() })
-    const open = vi.spyOn(window, 'open').mockImplementation(() => null)
     const actor = userEvent.setup()
     renderWorkspace(commercial, fetchMock)
     await screen.findByRole('heading', { name: '2026-0042' })
 
     await actor.click(screen.getByRole('tab', { name: 'Fotografías' }))
-    await actor.click(screen.getByRole('button', { name: 'Reporte fotográfico' }))
-    // The selector is a process strip over a dense grid: the photograph is
-    // identified by its image, and the active process claims it on click.
-    const candidate = await screen.findByRole('button', { name: 'evidencia-reporte.jpg' })
-    expect(screen.getByRole('tab', { name: /MATERIA PRIMA/ }).getAttribute('aria-selected')).toBe('true')
-    await actor.click(candidate)
-    await actor.click(screen.getByRole('button', { name: 'Generar reporte (1)' }))
-
-    expect(await screen.findByText(/Reporte generado/)).toBeTruthy()
-    expect(open).toHaveBeenCalledWith('blob:photo-report', '_blank', 'noopener')
-    const request = calls.find(([url, init]) => url.endsWith('/photo-report') && init?.method === 'POST')
-    expect(JSON.parse(String(request?.[1]?.body))).toMatchObject({
-      selected_images: [{ process_name: 'MATERIA PRIMA', image_id: 'drive-report-photo', image_label: 'evidencia-reporte.jpg' }],
-    })
+    // El estudio (plantilla, hoja y fotos por proceso) se prueba en features/reports.
+    const link = screen.getByRole('link', { name: 'Reporte fotográfico' })
+    expect(link.getAttribute('href')).toBe('/orders/2026-0042/reporte-fotografico')
   })
 })
 

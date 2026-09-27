@@ -31,7 +31,7 @@ const PAGE_TITLES: Array<[string, string]> = [
 ]
 
 /** Pantallas que ya muestran su propia ruta («Órdenes de trabajo › OT»). */
-const PAGES_WITH_CRUMBS = /^\/(?:orders\/(?!new$)[^/]+|production\/orders\/[^/]+|warehouse\/orders\/[^/]+)$/
+const PAGES_WITH_CRUMBS = /^\/(?:orders\/(?!new$)[^/]+(?:\/reporte-fotografico)?|production\/orders\/[^/]+|warehouse\/orders\/[^/]+)$/
 
 /**
  * Línea de contexto de tablet y móvil. El dueño pidió que el nombre del módulo

@@ -624,3 +624,64 @@ def test_a_report_gallery_card_costs_one_drive_call(app, client, ids, reporter, 
     assert first.data == THUMBNAIL_BYTES
     assert drive.metadata == []
     assert drive.thumbnail_gets == ['https://lh3.example/drive-photo-1=s640']
+
+
+def test_the_report_uses_the_template_the_person_chose(
+    app, client, ids, reporter, published, drive, monkeypatch,
+):
+    """Sin plantilla sale el formato por proceso; una desconocida se rechaza."""
+    from controllers import api_v1_controller
+
+    chosen = []
+    monkeypatch.setattr(
+        api_v1_controller, 'build_photo_report_html',
+        lambda *_args, **kwargs: chosen.append(kwargs.get('template')) or '<html></html>',
+    )
+    _report_downloads(monkeypatch)
+    _folder_with(monkeypatch, 'drive-photo-1')
+    _login_as(client, reporter)
+    selection = [{'process_name': 'ARMADO', 'image_id': 'drive-photo-1', 'image_label': 'a.jpg'}]
+    url = f'/api/v1/production/orders/{ids["ot"]}/photo-report'
+
+    assert client.post(url, json={'selected_images': selection}).status_code == 200
+    assert client.post(url, json={'selected_images': selection, 'template': 'avance_mosaico'}).status_code == 200
+    rejected = client.post(url, json={'selected_images': selection, 'template': 'inventada'})
+
+    assert chosen == ['proceso', 'avance_mosaico']
+    assert rejected.status_code == 400
+    assert rejected.get_json()['error']['code'] == 'INVALID_REPORT_TEMPLATE'
+
+
+def test_the_report_carries_what_the_person_wrote_about_each_process(
+    app, client, ids, reporter, published, drive, monkeypatch,
+):
+    from controllers import api_v1_controller
+
+    captured = {}
+
+    def fake_builder(ot, processes, *_args, **_kwargs):
+        captured['ot'] = ot
+        captured['processes'] = processes
+        return '<html></html>'
+
+    monkeypatch.setattr(api_v1_controller, 'build_photo_report_html', fake_builder)
+    _report_downloads(monkeypatch)
+    _folder_with(monkeypatch, 'drive-photo-1')
+    _login_as(client, reporter)
+    url = f'/api/v1/production/orders/{ids["ot"]}/photo-report'
+    selection = [{'process_name': 'ARMADO', 'image_id': 'drive-photo-1', 'image_label': 'a.jpg'}]
+
+    response = client.post(url, json={
+        'selected_images': selection,
+        'site_custom': 'Site Norte',
+        'process_descriptions': {'ARMADO': '  Tramo 1 armado.  ', 'PINTADO': 'sin fotos'},
+    })
+    too_long = client.post(url, json={
+        'selected_images': selection, 'process_descriptions': {'ARMADO': 'x' * 601},
+    })
+
+    assert response.status_code == 200
+    assert captured['ot']['site'] == 'Site Norte'
+    assert captured['processes'][0]['descripcion'] == 'Tramo 1 armado.'
+    assert too_long.status_code == 400
+    assert too_long.get_json()['error']['code'] == 'INVALID_REPORT_DESCRIPTION'

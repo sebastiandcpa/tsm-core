@@ -32,6 +32,7 @@ RUTAS_DEL_ROUTER = [
     # Enlaces antiguos por id: siguen resolviendo y redirigen en el cliente.
     'orders/90',
     'orders/90/edit',
+    'orders/2026-0010/reporte-fotografico',
     'production',
     'production/orders/2026-0010',
     'production/orders/90',

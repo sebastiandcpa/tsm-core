@@ -16,7 +16,6 @@ import {
 import { PersonActivityRow } from './components/PersonActivityRow'
 import { useDialogChrome } from '../../shared/ui/Modal'
 import { useTablistKeys, tabStop } from '../../shared/ui/useTablistKeys'
-import { PhotoReportDialog } from '../reports'
 import {
   deleteOrderMessage,
   getOrderWorkspace,
@@ -29,7 +28,7 @@ import {
   uploadAndPublishTrackingPhoto,
   sendOrderMessage,
 } from './api'
-import { orderEditPath, orderPath, productionOrderPath, useOrderRef } from './orderRef'
+import { orderEditPath, orderPath, photoReportPath, productionOrderPath, useOrderRef } from './orderRef'
 import { DrivePicker, groupByDay } from './components/DrivePicker'
 import { DocumentPreviewModal } from './components/DocumentPreviewModal'
 import { OrderOriginSection } from './components/OrderOriginSection'
@@ -302,7 +301,6 @@ function OrderWorkspaceView({ orderId }: { orderId: number }) {
   const [planFile, setPlanFile] = useState<File | null>(null)
   const [otherFile, setOtherFile] = useState<File | null>(null)
   const [removeArmed, setRemoveArmed] = useState<string | null>(null)
-  const [photoReportOpen, setPhotoReportOpen] = useState<HTMLElement | null | true>(null)
   const [drivePicker, setDrivePicker] = useState<{ mode: DrivePickerMode; trigger: HTMLButtonElement | null } | null>(null)
   // A published photograph whose bytes Drive can no longer serve keeps its
   // name and its actions behind a neutral placeholder instead of the browser's
@@ -718,9 +716,9 @@ function OrderWorkspaceView({ orderId }: { orderId: number }) {
     return <SectionBoundary error={photosError} refreshing={refreshing} retry={retrySection}>
       <div className="workspace-section-stack">
         {(capabilities.generate_photo_report || canManageTracking) && <div className="workspace-section-toolbar">
-          {capabilities.generate_photo_report && <button type="button" className="button button--secondary" onClick={(event) => setPhotoReportOpen(event.currentTarget)}>
+          {capabilities.generate_photo_report && <Link className="button button--secondary" to={photoReportPath(order.number)}>
             <Icon name="reports" /> Reporte fotográfico
-          </button>}
+          </Link>}
           {canManageTracking && <div className="workspace-source-actions">
             <DriveSelectControl kind="photo" busy={Boolean(busyAction)} onOpen={(trigger) => { setDrivePicker({ mode: 'photos', trigger }); setMutationError(null); setNotice('') }} />
             <UploadControl kind="photo" selected={photoFile} busy={busyAction === 'photo-upload'} onSelect={(file) => { setPhotoFile(file); setMutationError(null); setNotice('') }} onUpload={uploadPhoto} />
@@ -960,12 +958,6 @@ function OrderWorkspaceView({ orderId }: { orderId: number }) {
         <div className="activity-drawer__body">{renderMessages()}</div>
       </aside>
     </div>}
-
-    {photoReportOpen && capabilities.generate_photo_report && <PhotoReportDialog
-      order={{ id: order.id, number: order.number, client: order.client, description: order.description }}
-      returnFocus={photoReportOpen === true ? null : photoReportOpen}
-      onClose={() => setPhotoReportOpen(null)}
-    />}
 
     {lightbox && <PhotoLightbox
       photos={photos}
