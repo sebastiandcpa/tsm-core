@@ -19,7 +19,9 @@
 .queue-col-weight { width: 132px; }
 .queue-col-date { width: 104px; }
 .queue-col-status { width: 118px; }
-.production-queue-table tbody .queue-col-weight { text-align: center; }
+/* Centrado como su encabezado. El td también lleva .is-num (cifras tabulares),
+   que alinea a la derecha y carga después; por eso el selector nombra el td. */
+.production-queue-table tbody td.queue-col-weight { text-align: center; }
 .production-queue-table tbody .queue-col-status { text-align: center; }
 .production-queue-table tbody .queue-col-progress { text-align: center; }
 .production-queue-table tbody .queue-col-progress .table-progress { width: fit-content; margin: 0 auto; align-items: center; }

@@ -1105,11 +1105,10 @@
 .orders-table .col-status,
 .orders-table thead th.col-status { text-align: center; }
 .orders-table thead th { white-space: nowrap; }
-/* OT: los números arrancan a la izquierda y el encabezado se centra sobre
-   ellos. El padding derecho, medido en pantalla, deja el centro del texto
-   del encabezado sobre el centro del número. */
+/* OT: encabezado y número arrancan en el mismo borde izquierdo, como toda
+   columna de identificadores. Centrar el encabezado sobre un número alineado
+   a la izquierda dependía del ancho del número y quedaba corrido. */
 .orders-table .col-ot { text-align: left; }
-.orders-table thead th.col-ot { padding-right: 31px; text-align: center; }
 /* Estado: todos los estados comparten el mismo eje, midan lo que midan. El
    icono de nota sale del flujo para no desplazar el centro del estado. */
 .orders-table .orders-status { position: relative; justify-content: center; }

@@ -109,7 +109,11 @@
 .attendance-register__head .button .icon { flex: none; }
 .attendance-person-name { color: var(--tsm-fg-default); font-weight: 600; }
 .attendance-date { color: var(--tsm-fg-subtle); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.attendance-data-table thead th.is-number, .attendance-data-table tbody td.is-number { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.attendance-data-table thead th.is-number, .attendance-data-table tbody td.is-number { text-align: right; font-variant-numeric: tabular-nums; }
+/* Las cifras no se parten; los encabezados sí («Jornal para tareo»,
+   «Domingo / feriado»): sin partirse se desbordan en columnas angostas,
+   pierden la alineación a la derecha y no caen sobre sus cifras. */
+.attendance-data-table tbody td.is-number { white-space: nowrap; }
 .attendance-data-table td.is-number { font-family: var(--tsm-font-data); font-weight: 600; }
 .attendance-tag-list { display: flex; flex-wrap: wrap; gap: 4px; }
 .attendance-tag { display: inline-flex; align-items: center; gap: 6px; width: fit-content; max-width: 100%; padding: 3px 7px; border: 1px solid var(--tsm-border); border-radius: var(--tsm-radius-status); background: var(--tsm-bg-surface-subtle); color: var(--tsm-fg-subtle); font-size: 11px; font-weight: 600; line-height: 1.25; white-space: nowrap; }

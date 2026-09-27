@@ -318,6 +318,10 @@
 .production-matrix tbody .matrix-col-long { color: var(--tsm-muted); }
 .production-matrix tbody .matrix-col-weight { color: var(--tsm-muted); font-size: 10.5px; text-align: right; }
 .production-matrix tbody .matrix-col-weight--total { color: var(--tsm-fg-default); font-weight: 700; }
+/* Cada encabezado sobre el eje de su columna: la descripción es texto y va a
+   la izquierda; los pesos son cifras y van a la derecha. El resto, centrado. */
+.production-matrix thead .matrix-col-desc { text-align: left; }
+.production-matrix thead .matrix-col-weight { text-align: right; }
 .production-matrix tbody tr:hover th,
 .production-matrix tbody tr:hover td { background: var(--tsm-surface-soft); }
 

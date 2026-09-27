@@ -12,9 +12,12 @@
 .col-progress { width: 138px; text-align: center; }
 .col-status { width: 140px; text-align: center; }
 .col-date { width: 104px; color: var(--tsm-fg-subtle); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.data-table thead .col-num { text-align: right; }
-.data-table thead .col-status { text-align: center; }
-.data-table thead .col-progress { text-align: center; }
+/* Encabezado y celda en el mismo eje. Antes sólo se nombraba el thead, y en
+   el cuerpo `.data-table tbody td` (izquierda) pesaba más que .col-status: el
+   estado quedaba a la izquierda bajo un encabezado centrado. */
+.data-table :is(thead, tbody) .col-num { text-align: right; }
+.data-table :is(thead, tbody) .col-status { text-align: center; }
+.data-table :is(thead, tbody) .col-progress { text-align: center; }
 /* La barra vive en su propia caja de ancho ajustado y centrada: sin esto,
    un <div> flex dentro de una celda centrada no se mueve, ignora el
    text-align del padre y queda pegado al borde izquierdo. */
