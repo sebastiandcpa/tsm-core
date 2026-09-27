@@ -4,7 +4,7 @@ import logoLight from '../../assets/tsm-core-logo-light.png'
 import logoDark from '../../assets/tsm-core-logo-dark.png'
 import { Icon } from '../../shared/ui/Icon'
 import { initialsOf } from '../../shared/ui/identity'
-import { AppMenu, NAV_ITEMS } from './AppSidebar'
+import { AppMenu, NAV_ITEMS, isModuleRoot } from './AppSidebar'
 import { getTheme, toggleTheme, type Theme } from '../../shared/theme'
 import type { CurrentUser } from '../../shared/types'
 import { hasCapability } from '../../shared/session/policy'
@@ -29,6 +29,19 @@ const PAGE_TITLES: Array<[string, string]> = [
   ['/profile', 'Mi perfil'],
   ['/settings', 'Administración'],
 ]
+
+/** Pantallas que ya muestran su propia ruta («Órdenes de trabajo › OT»). */
+const PAGES_WITH_CRUMBS = /^\/(?:orders\/(?!new$)[^/]+|production\/orders\/[^/]+|warehouse\/orders\/[^/]+)$/
+
+/**
+ * Línea de contexto de tablet y móvil. El dueño pidió que el nombre del módulo
+ * aparezca una sola vez: en la portada ya lo dice el título y en el detalle de
+ * una OT lo dice su ruta, así que ahí queda vacía y no ocupa espacio.
+ */
+function contextLabel(pathname: string): string {
+  if (isModuleRoot(pathname) || PAGES_WITH_CRUMBS.test(pathname)) return ''
+  return resolvePageTitle(pathname)
+}
 
 function resolvePageTitle(pathname: string): string {
   const match = PAGE_TITLES.find(([prefix]) => pathname === prefix || pathname.startsWith(`${prefix}/`))
@@ -128,9 +141,17 @@ export function AppShell({ user, children }: AppShellProps) {
     else setSearchFocused(true)
   }
 
+  const context = contextLabel(location.pathname)
+
   useEffect(() => {
     document.title = `${resolvePageTitle(location.pathname)} · TSM Core`
   }, [location.pathname])
+
+  // La altura de la barra (y lo que se ancla debajo) depende de si lleva línea de contexto.
+  useEffect(() => {
+    document.documentElement.toggleAttribute('data-appbar-context', Boolean(context))
+    return () => document.documentElement.removeAttribute('data-appbar-context')
+  }, [context])
 
   // En una SPA el cambio de ruta no mueve el foco, así que quien navega con
   // teclado o lector de pantalla se queda en el enlace del módulo y no recibe
@@ -180,7 +201,7 @@ export function AppShell({ user, children }: AppShellProps) {
     <SupportProvider user={user} roleLabel={primaryRole}>
     <div className={`app-shell${drawerOpen ? ' is-drawer-open' : ''}`}>
       <a className="skip-link" href="#main-content">Saltar al contenido</a>
-      <header className="appbar">
+      <header className={`appbar${context ? ' appbar--context' : ''}`}>
         <div className="appbar__shell">
         {hasNav && (
           <button
@@ -212,7 +233,7 @@ export function AppShell({ user, children }: AppShellProps) {
 
         {/* En el cajón móvil, esta línea compacta conserva el contexto del módulo;
             en escritorio lo aporta el menú junto al logo. */}
-        <span className="appbar__current-module">{resolvePageTitle(location.pathname)}</span>
+        {context && <span className="appbar__current-module">{context}</span>}
 
         <nav className="appbar__menu" id="app-navigation" aria-label="Módulos">
           {user.roles[0] && (

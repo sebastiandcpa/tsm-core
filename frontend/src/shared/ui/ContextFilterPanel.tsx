@@ -7,7 +7,11 @@ interface ContextFilterPanelProps {
   children: ReactNode
 }
 
-/** Filtros secundarios de una barra operativa, con un solo control accesible. */
+/**
+ * Filtros secundarios de una barra operativa, con un solo control accesible.
+ * `context` nombra el panel para lectores de pantalla; ya no se muestra como
+ * etiqueta porque repetía el título de la página.
+ */
 export function ContextFilterPanel({ context, active = false, children }: ContextFilterPanelProps) {
   return (
     <div className="context-filter">
@@ -24,7 +28,6 @@ export function ContextFilterPanel({ context, active = false, children }: Contex
           {children}
         </div>
       </details>
-      <span className="context-filter__chip">{context}</span>
     </div>
   )
 }

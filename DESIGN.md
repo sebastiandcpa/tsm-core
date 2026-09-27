@@ -259,10 +259,10 @@ Todos los íconos son **IBM Carbon** (Apache-2.0): formas rellenas sobre una rej
 
 ### Encabezado, navegación, pestañas y filtros
 
-- **Encabezado C:** una sola fila de 58 px en escritorio: logo, módulos al costado y buscador en el espacio anterior a tema, ayuda, avisos y perfil. El buscador sugiere módulos y tareas a los que el usuario tiene acceso; «Cambiar contraseña» abre directamente esa pestaña de Mi perfil. Si el texto no coincide con un destino, busca en el catálogo de OT. En móvil, la navegación se abre como cajón, se muestra el módulo y la búsqueda usa un control compacto.
+- **Encabezado C:** una sola fila de 58 px en escritorio: logo, módulos al costado y buscador en el espacio anterior a tema, ayuda, avisos y perfil. El buscador sugiere módulos y tareas a los que el usuario tiene acceso; «Cambiar contraseña» abre directamente esa pestaña de Mi perfil. Si el texto no coincide con un destino, busca en el catálogo de OT. En tablet y móvil, la navegación se abre como cajón y la búsqueda usa un control compacto; la línea con el nombre del módulo sólo aparece donde el título no lo dice (formularios y detalles sin ruta propia), para que el nombre no se repita.
 - **Menú Actual:** barra superior con accesos directos y grupos Personal, Materiales y Gestión. Conserva su indicación activa, paneles desplegables y cajón por debajo de 1120 px.
-- **Pestañas C:** grupo segmentado compacto, activo sobre superficie elevada y sin íconos visibles. Se mantienen `tablist`, `tab`, `aria-selected`, foco visible y navegación por teclado; las pestañas verticales del perfil conservan su orientación.
-- **Filtros D:** búsqueda con filete inferior, botón «Filtros» que despliega controles secundarios y chip de contexto. Los chips de filtros activos conservan la opción de quitar cada criterio. En móvil el panel se apila sin quitar controles.
+- **Pestañas C:** grupo segmentado compacto, activo sobre superficie elevada y sin íconos visibles, salvo el detalle de OT, que conserva sus íconos por pedido del dueño. Se mantienen `tablist`, `tab`, `aria-selected`, foco visible y navegación por teclado; las pestañas verticales del perfil conservan su orientación.
+- **Filtros D:** búsqueda con filete inferior y botón «Filtros» que despliega controles secundarios. Sin chip de contexto: repetía el título de la página. Los chips de filtros activos conservan la opción de quitar cada criterio. En móvil el panel se apila sin quitar controles.
 
 ### KPI Instrument Strip
 

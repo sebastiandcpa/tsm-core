@@ -586,8 +586,10 @@
 }
 
 @media (max-width: 1120px) {
-  :root { --tsm-navbar-height: 84px; --tsm-header-height: 84px; --tsm-appbar-context-height: 28px; }
-  .appbar__shell { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; grid-template-rows: 56px 28px; column-gap: 2px; }
+  :root { --tsm-navbar-height: 56px; --tsm-header-height: 56px; }
+  :root[data-appbar-context] { --tsm-navbar-height: 84px; --tsm-header-height: 84px; }
+  .appbar__shell { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; grid-template-rows: 56px; column-gap: 2px; }
+  .appbar--context .appbar__shell { grid-template-rows: 56px 28px; }
   .appbar__apps { grid-column: 1; grid-row: 1; }
   .appbar__brand { grid-column: 2; grid-row: 1; align-self: center; margin: 0; padding: 0 6px; }
   .appbar__brand::after { display: none; }

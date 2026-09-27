@@ -526,6 +526,8 @@ select optgroup { font-weight: 700; }
 [role='tablist']:not([aria-orientation='vertical']) > [role='tab']:hover:not([aria-selected='true']) { background: var(--tsm-bg-hover); color: var(--tsm-fg-default); }
 [role='tablist']:not([aria-orientation='vertical']) > [role='tab']:focus-visible { outline: 2px solid var(--tsm-border-focus); outline-offset: -2px; box-shadow: var(--focus-ring); }
 [role='tablist']:not([aria-orientation='vertical']) > [role='tab'] > svg { display: none; }
+/* Excepción pedida por el dueño (2026-09-26): el detalle de OT conserva sus íconos. */
+[role='tablist'].ot-detail__tabs:not([aria-orientation='vertical']) > [role='tab'] > svg { display: block; flex: none; width: 15px; height: 15px; }
 .report-process-strip[role='tablist'] { background: var(--tsm-bg-surface-sunken); }
 .report-process-strip[role='tablist'] .report-process { border-color: transparent; background: transparent; }
 .report-process-strip[role='tablist'] .report-process.is-active { background: var(--tsm-bg-surface); box-shadow: var(--tsm-shadow-panel); }
@@ -552,7 +554,6 @@ select optgroup { font-weight: 700; }
 .context-filter__trigger svg { width: 14px; height: 14px; }
 .context-filter__trigger:focus-visible { outline: 2px solid var(--tsm-border-focus); outline-offset: 2px; box-shadow: var(--focus-ring); }
 .context-filter__dot { width: 6px; height: 6px; border-radius: 50%; background: var(--tsm-fg-brand); }
-.context-filter__chip { display: inline-flex; min-height: 23px; max-width: 180px; align-items: center; overflow: hidden; padding: 0 8px; border: 1px solid var(--tsm-border); border-radius: var(--tsm-radius-pill); background: var(--tsm-bg-selected); color: var(--tsm-fg-brand); font-size: 11px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .context-filter__panel { position: absolute; z-index: 35; top: calc(100% + 7px); right: 0; display: flex; width: max-content; max-width: calc(100vw - 32px); align-items: center; gap: 8px; flex-wrap: wrap; padding: 12px; border: 1px solid var(--tsm-border-strong); border-radius: var(--tsm-radius-panel); background: var(--tsm-bg-surface); box-shadow: var(--tsm-shadow-popover); }
 .dashboard-filter-bar .context-filter__panel { right: auto; left: 0; }
 .context-filter__panel .orders-date-range { max-width: 100%; }
@@ -565,7 +566,6 @@ select optgroup { font-weight: 700; }
 @media (pointer: coarse) {
   [role='tablist']:not([aria-orientation='vertical']) > [role='tab'] { min-height: 40px; }
   .context-filter__trigger { min-height: 40px; }
-  .context-filter__chip { min-height: 32px; }
 }
 
 /* El menú sale al body para no quedar cortado por el scroll de la tabla. */

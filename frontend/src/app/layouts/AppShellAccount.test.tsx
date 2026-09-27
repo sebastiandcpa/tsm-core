@@ -81,15 +81,20 @@ describe('barra superior: nombre del módulo', () => {
     return text
   }
 
-  it('la línea de contexto muestra el módulo también en su portada', () => {
-    expect(currentModule('/orders')).toBe('Órdenes de trabajo')
-    expect(currentModule('/attendance')).toBe('Control de asistencia')
-    expect(currentModule('/profile')).toBe('Mi perfil')
+  it('en la portada del módulo no repite el título de la página', () => {
+    expect(currentModule('/orders')).toBeUndefined()
+    expect(currentModule('/attendance')).toBeUndefined()
+    expect(currentModule('/profile')).toBeUndefined()
   })
 
-  it('en las pantallas internas sí dice en qué módulo se está', () => {
-    expect(currentModule('/orders/2026-0121')).toBe('Órdenes de trabajo')
+  it('no repite la ruta que el detalle de una OT ya muestra', () => {
+    expect(currentModule('/orders/2026-0121')).toBeUndefined()
+    expect(currentModule('/production/orders/7')).toBeUndefined()
+  })
+
+  it('en formularios y detalles sin ruta propia sí dice en qué módulo se está', () => {
     expect(currentModule('/orders/new')).toBe('Órdenes de trabajo')
+    expect(currentModule('/orders/2026-0121/edit')).toBe('Órdenes de trabajo')
     expect(currentModule('/requirements/12')).toBe('Requerimientos')
   })
 })
