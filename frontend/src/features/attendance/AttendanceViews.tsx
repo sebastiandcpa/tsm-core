@@ -289,7 +289,9 @@ export function AttendanceReport({ incidents = false, onOpenTimesheet }: { incid
             <td className="is-number">{formatHours(row.approved_overtime_minutes)}</td>
             <td className="attendance-status-cell">
               {incidents
-                ? <div className="attendance-tag-list">{row.issues.map(issue => <StateTag tone={issue === 'LATE' ? 'blue' : 'amber'} key={issue}>{ISSUES[issue] || issue}{issue === 'LATE' ? ` · ${row.late_minutes} min` : ''}</StateTag>)}</div>
+                ? <div className="attendance-tag-list">{row.issues.map(issue => issue === 'LATE'
+                  ? <span className="attendance-tag attendance-tag--late" key={issue}><Icon name="clock" size={14} />Ingreso tardío{row.late_minutes > 0 && <strong>{row.late_minutes} min</strong>}</span>
+                  : <StateTag tone="amber" key={issue}>{ISSUES[issue] || issue}</StateTag>)}</div>
                 : <div className="attendance-tag-list">
                   <StateTag tone={stateTone(row.mark_status || row.status)}>{STATES[row.mark_status || row.status] || row.mark_status || row.status}</StateTag>
                   {row.justification && <StateTag tone="violet">{JUSTIFICATION_LABELS[row.justification.reason]}</StateTag>}

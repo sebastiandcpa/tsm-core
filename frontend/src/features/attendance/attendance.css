@@ -1794,7 +1794,13 @@ thead .attendance-timesheet__who { z-index: 3; }
   .attendance-today__detail-note,
   .attendance-timesheet__detail-note { display: none; }
 
-  .attendance-timesheet__expand { display: inline-flex; white-space: nowrap; }
+  .attendance-timesheet__expand { display: inline-grid; width: 34px; min-width: 34px; height: 34px; min-height: 34px; place-items: center; padding: 0; }
+  .attendance-timesheet-panel > .attendance-register__filters--bar { gap: 8px; }
+  .attendance-timesheet-panel > .attendance-register__filters--bar > label { min-width: 0; }
+  .attendance-timesheet-panel > .attendance-register__filters--bar > label:nth-child(-n + 4) { flex: 0 1 145px; }
+  .attendance-timesheet-panel > .attendance-register__filters--bar > label:nth-child(6) { flex: 1 1 150px; }
+  .attendance-timesheet-panel > .attendance-register__filters--bar > .attendance-timesheet__toggle { flex: 0 0 auto; white-space: nowrap; }
+  .attendance-timesheet-panel > .attendance-register__filters--bar > .attendance-register__refresh { flex: none; margin-bottom: 4px; }
   .attendance-timesheet-panel--expanded {
     position: fixed;
     z-index: 200;
@@ -1806,31 +1812,23 @@ thead .attendance-timesheet__who { z-index: 3; }
     box-shadow: 0 20px 60px rgb(16 24 32 / 30%);
   }
   .attendance-timesheet-panel--expanded .attendance-register__intro,
-  .attendance-timesheet-panel--expanded .attendance-register__filters,
   .attendance-timesheet-panel--expanded .attendance-insights,
-  .attendance-timesheet-panel--expanded .attendance-timesheet__legend { flex: none; }
+  .attendance-timesheet-panel--expanded .attendance-timesheet__legend { display: none; }
   .attendance-timesheet-panel--expanded .attendance-register__filters--bar {
-    display: grid;
-    grid-template-columns: repeat(12, minmax(0, 1fr));
+    flex: none;
+    flex-wrap: wrap;
     gap: 8px 12px;
+    padding-block: 8px;
   }
-  .attendance-timesheet-panel--expanded .attendance-register__filters--bar > label { min-width: 0; }
-  .attendance-timesheet-panel--expanded .attendance-register__filters--bar > label:nth-child(1),
-  .attendance-timesheet-panel--expanded .attendance-register__filters--bar > label:nth-child(2),
-  .attendance-timesheet-panel--expanded .attendance-register__filters--bar > label:nth-child(3),
-  .attendance-timesheet-panel--expanded .attendance-register__filters--bar > label:nth-child(4) { grid-column: span 2; }
-  .attendance-timesheet-panel--expanded .attendance-timesheet__apply { grid-column: span 1; margin-left: 0; }
-  .attendance-timesheet-panel--expanded .attendance-register__filters--bar > label:nth-child(6) { grid-column: span 3; }
-  .attendance-timesheet-panel--expanded .attendance-register__filters--bar > label:nth-child(7) { grid-column: span 4; }
-  .attendance-timesheet-panel--expanded .attendance-register__filters--bar > label:nth-child(8) { grid-column: span 3; }
-  .attendance-timesheet-panel--expanded .attendance-register__refresh { grid-column: span 2; margin-left: 0; }
-  .attendance-timesheet-panel--expanded .attendance-timesheet__expand { grid-column: span 3; }
+  .attendance-timesheet-panel--expanded .attendance-register__refresh { margin-left: auto; }
   .attendance-timesheet-panel--expanded .attendance-timesheet {
     min-height: 0;
     max-height: none;
     flex: 1 1 auto;
-    margin-bottom: 16px;
+    margin: 8px 12px 12px;
   }
+  .attendance-timesheet-panel--expanded tbody .attendance-timesheet__who { padding-block: 3px !important; }
+  .attendance-timesheet-panel--expanded tbody .attendance-timesheet__who small { display: none; }
 
   .attendance-report-panel .attendance-register__filters--bar {
     display: grid;
@@ -1865,25 +1863,24 @@ thead .attendance-timesheet__who { z-index: 3; }
   .attendance-data-table--history.attendance-data-table--with-actions td.row-actions { padding-right: 12px; }
 
   .attendance-calendar__head {
-    position: relative;
-    display: grid;
-    grid-template-columns: 1fr auto 1fr;
-    min-height: 72px;
+    display: flex;
+    justify-content: space-between;
+    min-height: 62px;
     padding-inline: 20px;
   }
-  .attendance-calendar__head .attendance-calendar__month { grid-column: 2; gap: 14px; }
+  .attendance-calendar__head .attendance-calendar__month { gap: 10px; }
   .attendance-calendar__head .attendance-calendar__month strong {
-    min-width: 220px;
-    font-size: 22px;
-    text-align: center;
+    min-width: 0;
+    font-size: 21px;
+    text-align: left;
   }
   .attendance-calendar__head .attendance-calendar__now {
-    position: absolute;
-    left: 20px;
-    top: 50%;
-    transform: translateY(-50%);
+    position: static;
+    order: -1;
+    margin-right: 10px;
+    transform: none;
   }
-  .attendance-calendar__head .attendance-filter-group { grid-column: 3; justify-self: end; }
+  .attendance-calendar__head .attendance-filter-group { margin-left: auto; }
   .attendance-calendar-panel .attendance-calendar { grid-template-columns: minmax(0, 1fr) 300px; gap: 20px; padding: 18px 20px 20px; }
   .attendance-calendar-panel .attendance-calendar__grid {
     gap: 8px;
@@ -1919,6 +1916,16 @@ thead .attendance-timesheet__who { z-index: 3; }
   .attendance-calendar-panel .attendance-calendar__day.is-today .attendance-calendar__number { width: 26px; height: 26px; border-radius: var(--tsm-radius-control); }
   .attendance-calendar-panel .attendance-calendar__counts { margin-top: auto; font-size: 11px; line-height: 1.45; }
   .attendance-calendar-panel .attendance-calendar__meter { display: none; }
+  .attendance-day-hours__note textarea { min-height: 68px; padding: 10px 12px; line-height: 1.5; }
+  .attendance-tag--late { gap: 7px; border-color: var(--tsm-info-border); background: var(--tsm-info-bg); color: var(--tsm-info-fg); }
+  .attendance-tag--late strong { padding-left: 7px; border-left: 1px solid var(--tsm-info-border); font-variant-numeric: tabular-nums; }
+  .attendance-person-status > label { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; color: var(--tsm-fg-subtle); font-size: var(--tsm-type-caption); font-weight: 600; }
+  .attendance-person-status > label > input,
+  .attendance-person-status > label > textarea { box-sizing: border-box; border: 1px solid var(--tsm-border); border-radius: var(--tsm-radius-control); background: var(--tsm-bg-surface); color: var(--tsm-fg-default); font: inherit; font-size: 12.5px; font-weight: 400; }
+  .attendance-person-status > label > input { width: min(100%, 240px); min-height: 34px; padding: 6px 10px; }
+  .attendance-person-status > label > textarea { width: 100%; min-height: 88px; padding: 10px 12px; line-height: 1.5; resize: vertical; }
+  .attendance-person-status > label > input:focus-visible,
+  .attendance-person-status > label > textarea:focus-visible { outline: 2px solid var(--tsm-border-focus); outline-offset: 1px; }
 }
 
 @media (max-width: 1200px) {
