@@ -8,7 +8,7 @@
  * fotografía: sólo la marcación.
  */
 
-export type AttendanceGroup = 'OFFICE_SAC' | 'OFFICE_GROUP' | 'PRODUCTION' | 'GRATING'
+export type AttendanceGroup = 'OFFICE_SAC' | 'OFFICE_GROUP' | 'PRODUCTION' | 'GRATING' | 'UNASSIGNED'
 
 /** BREAK_OUT / BREAK_IN quedan reservados para una fase posterior. */
 export type AttendanceEventType = 'IN' | 'OUT'
@@ -145,9 +145,11 @@ export const GROUP_LABELS: Record<AttendanceGroup, string> = {
   OFFICE_GROUP: 'Oficina GROUP',
   PRODUCTION: 'Producción',
   GRATING: 'Grating',
+  // Llegó del terminal y RR. HH. todavía no lo ubicó.
+  UNASSIGNED: 'Sin asignar',
 }
 
-export const GROUP_ORDER: AttendanceGroup[] = ['OFFICE_SAC', 'OFFICE_GROUP', 'PRODUCTION', 'GRATING']
+export const GROUP_ORDER: AttendanceGroup[] = ['OFFICE_SAC', 'OFFICE_GROUP', 'PRODUCTION', 'GRATING', 'UNASSIGNED']
 
 export const STATUS_LABELS: Record<PresenceStatus, string> = {
   IN_PLANT: 'En planta',

@@ -31,6 +31,7 @@ from models.asistencia import (
     ATTENDANCE_GROUPS,
     ATTENDANCE_PAYROLL_TYPES,
     ATTENDANCE_WORKER_CATEGORIES,
+    UNASSIGNED_GROUP,
     AttendanceDevice,
     AttendancePerson,
     AttendancePersonStatusChange,
@@ -928,6 +929,8 @@ def register_attendance_routes(bp, api_error, permission_required):
         person = AttendancePerson(**values)
         db.session.add(person)
         try:
+            db.session.flush()
+            attendance_service.ensure_production_profile(person)
             db.session.commit()
         except IntegrityError:
             db.session.rollback()
@@ -978,6 +981,8 @@ def register_attendance_routes(bp, api_error, permission_required):
                 return api_error('STATUS_DATE_INVALID', 'La fecha debe estar entre el alta y hoy.', 422)
         for key, value in values.items():
             setattr(person, key, value)
+        # Ponerlo en Producción lo da de alta también en Personal de producción.
+        attendance_service.ensure_production_profile(person)
         if changing_status:
             person.inactive_since = None if person.active else effective_on
             person.inactive_reason = None if person.active else reason
@@ -1098,16 +1103,23 @@ def register_attendance_routes(bp, api_error, permission_required):
                 f'«office_group» debe ser uno de: {", ".join(ATTENDANCE_GROUPS)}.',
                 422,
             )
-        index = attendance_service.production_group_index() if infer else {}
+        # Con la revisión 0072 la persona nueva llega «Sin asignar»: su área la
+        # decide RR. HH., no el sistema por descarte. Sin ella, se conserva la
+        # clasificación de siempre para no romper un servidor sin migrar.
+        unassigned = get_schema_capabilities().supports_attendance_unassigned
+        index = attendance_service.production_group_index() if infer and not unassigned else {}
 
         created = updated = 0
-        inferred = {'produccion': 0, 'descarte': 0}
+        inferred = {'produccion': 0, 'descarte': 0, 'sin_asignar': 0}
         try:
             for row in rows:
                 existing = AttendancePerson.query.filter_by(
                     hikvision_person_id=str(row.get('hikvision_person_id', ''))
                 ).first() if isinstance(row, dict) else None
-                if infer and existing is None and isinstance(row, dict) and not row.get('attendance_group'):
+                if unassigned and existing is None and isinstance(row, dict) and not row.get('attendance_group'):
+                    row = {**row, 'attendance_group': UNASSIGNED_GROUP}
+                    inferred['sin_asignar'] += 1
+                elif infer and existing is None and isinstance(row, dict) and not row.get('attendance_group'):
                     group, source = attendance_service.infer_group(
                         row.get('name'), index, office_group,
                     )
@@ -1140,6 +1152,7 @@ def register_attendance_routes(bp, api_error, permission_required):
             'total': created + updated,
             'inferred_from_production': inferred['produccion'],
             'inferred_as_office': inferred['descarte'],
+            'unassigned': inferred['sin_asignar'],
         }})
 
     # ------------------------------------------------------------- terminales

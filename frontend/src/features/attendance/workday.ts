@@ -74,6 +74,9 @@ export const SCHEDULES: Record<AttendanceGroup, WorkSchedule> = {
   GRATING: PLANT,
   OFFICE_SAC: OFFICE,
   OFFICE_GROUP: OFFICE,
+  // Sin área todavía: se lee con el horario de planta, que es el de la
+  // mayoría de quienes entran nuevos, igual que en el servidor.
+  UNASSIGNED: PLANT,
 }
 
 /**

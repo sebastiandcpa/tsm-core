@@ -84,3 +84,40 @@ def test_relabel_keeps_the_terminal_wall_clock():
     # de la planta: se conserva tal cual (lo que se corrió una hora fue el
     # reloj, no la etiqueta).
     assert agent.retime_to_plant([{'time': '2026-09-28T09:14:04-03:30'}], relabel=True)[0]['time'] == '2026-09-28T09:14:04-05:00'
+
+
+def test_unknown_person_triggers_a_roster_sync_and_the_mark_is_delivered_again(monkeypatch):
+    monkeypatch.setattr(agent, 'load_state', lambda: {'last_event_time': '2026-09-28T08:00:00-05:00'})
+    monkeypatch.setattr(agent, 'collect', lambda *args: [{'time': '2026-09-28T08:55:51-05:00', 'serialNo': 105207}])
+    monkeypatch.setattr(agent, 'save_state', Mock())
+    api = Mock()
+    api.deliver.side_effect = [
+        {'data': {'accepted': 0, 'rejected': [{'hikvision_person_id': '4', 'code': 'PERSON_NOT_REGISTERED',
+                                               'message': 'no registrada'}]}},
+        {'data': {'accepted': 1, 'rejected': []}},
+    ]
+    resync = Mock()
+    assert agent.run_once(Mock(), api, verbose=False, resync=resync) == 1
+    resync.assert_called_once()
+    assert api.deliver.call_count == 2
+
+
+def test_known_people_do_not_trigger_a_roster_sync(monkeypatch):
+    monkeypatch.setattr(agent, 'load_state', lambda: {})
+    monkeypatch.setattr(agent, 'collect', lambda *args: [{'time': '2026-09-28T08:55:51-05:00', 'serialNo': 1}])
+    monkeypatch.setattr(agent, 'save_state', Mock())
+    api = Mock()
+    api.deliver.return_value = {'data': {'accepted': 1, 'rejected': []}}
+    resync = Mock()
+    agent.run_once(Mock(), api, verbose=False, resync=resync)
+    resync.assert_not_called()
+
+
+def test_on_demand_roster_sync_is_throttled(monkeypatch):
+    monkeypatch.setattr(agent, '_last_roster_resync', None)
+    sync = Mock(return_value=3)
+    monkeypatch.setattr(agent, 'sync_roster', sync)
+    assert agent.roster_on_demand(Mock(), Mock(), 'OFFICE_SAC') == 3
+    with pytest.raises(RuntimeError):
+        agent.roster_on_demand(Mock(), Mock(), 'OFFICE_SAC')
+    assert sync.call_count == 1

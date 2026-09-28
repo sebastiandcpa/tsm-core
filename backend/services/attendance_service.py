@@ -682,6 +682,56 @@ def production_group_index():
     return index
 
 
+def ensure_production_profile(person):
+    """Ficha de Personal de producción para quien pasa al grupo Producción.
+
+    RR. HH. ubica a la persona; si la pone en Producción, entra también al
+    directorio de producción sin volver a escribirla. Primero se busca si ya
+    existe —por DNI y, si no, por nombre, con la misma regla que empareja el
+    terminal con el directorio— para no duplicar a nadie; si hay dudas (dos
+    candidatos) no se elige a ciegas y se deja para vincular a mano. Si no
+    existe, se crea en la línea TELECOM, activa y sin puesto: el puesto lo
+    asigna producción.
+
+    Devuelve la ficha vinculada, o ``None`` si no hizo nada.
+    """
+    from models.produccion import PersonalProduccion
+
+    if person.attendance_group != 'PRODUCTION' or person.production_person_id is not None:
+        return None
+    taken = {
+        value for (value,) in db.session.query(AttendancePerson.production_person_id).filter(
+            AttendancePerson.production_person_id.isnot(None),
+            AttendancePerson.id != person.id,
+        )
+    }
+    candidates = [row for row in PersonalProduccion.query.all() if row.id not in taken]
+    document = _clean(person.document)
+    match = [row for row in candidates if document and _clean(row.documento_identidad) == document]
+    if len(match) != 1:
+        tokens = name_tokens(person.name)
+        match = [row for row in candidates if same_person(tokens, name_tokens(row.nombre))]
+    if len(match) > 1:
+        return None
+    if match:
+        target = match[0]
+        target.activo = True
+    else:
+        key = _name_key(person.name)
+        if PersonalProduccion.query.filter_by(nombre_clave=key).first() is not None:
+            # El mismo nombre ya tiene ficha y otra persona del marcador la
+            # usa: homónimos. Que lo resuelva alguien.
+            return None
+        target = PersonalProduccion(
+            nombre=person.name, nombre_clave=key, documento_identidad=document or None,
+            linea='TELECOM', activo=True,
+        )
+        db.session.add(target)
+        db.session.flush()
+    person.production_person_id = target.id
+    return target
+
+
 def infer_group(name, index, default_office):
     """Grupo de una persona y de dónde salió, para poder informarlo.
 

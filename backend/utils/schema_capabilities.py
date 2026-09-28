@@ -33,6 +33,7 @@ OT_DOCUMENTO_ORIGEN_REVISION = '20260913_0045'
 ATTENDANCE_REVISION = '20260925_0069'
 NOTIFICATIONS_REVISION = '20260925_0070'
 SUPPORT_CENTER_REVISION = '20260926_0071'
+ATTENDANCE_UNASSIGNED_REVISION = '20260928_0072'
 
 
 @dataclass(frozen=True)
@@ -85,6 +86,9 @@ class SchemaCapabilities:
     #: 20260926_0071: buzón de soporte, recorridos de bienvenida y el permiso
     #: support.manage.
     supports_support_center: bool = False
+    #: 20260928_0072: grupo «Sin asignar» para el personal que llega del
+    #: terminal sin área.
+    supports_attendance_unassigned: bool = False
 
 
 _capabilities_lock = Lock()
@@ -183,6 +187,7 @@ def _read_capabilities(engine):
         supports_attendance=_at_least(revision, ATTENDANCE_REVISION),
         supports_notifications=_at_least(revision, NOTIFICATIONS_REVISION),
         supports_support_center=_at_least(revision, SUPPORT_CENTER_REVISION),
+        supports_attendance_unassigned=_at_least(revision, ATTENDANCE_UNASSIGNED_REVISION),
     )
 
 

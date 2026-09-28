@@ -471,10 +471,11 @@ def retime_to_plant(events, skew_seconds=0, relabel=True):
 
 
 def sync_roster(terminal, api, office_group, sync_request=None):
-    """Lleva el padrón del terminal a TSM Core, clasificado por descarte.
+    """Lleva el padrón del terminal a TSM Core.
 
-    El área no viaja en el evento ni la sabe el equipo: la deduce el servidor
-    contra el directorio de producción —GRATING o planta— y a quien no esté
+    El área no viaja en el evento ni la sabe el equipo. Con un servidor al día
+    la persona nueva llega «Sin asignar» y RR. HH. la ubica; con uno anterior,
+    el servidor la deduce contra el directorio de producción y a quien no esté
     ahí lo deja en oficina.
     """
     users = []
@@ -502,12 +503,32 @@ def sync_roster(terminal, api, office_group, sync_request=None):
 
     result = api.sync_roster(people, office_group, sync_request)['data']
     print(f'Personal: {result["created"]} nueva(s), {result["updated"]} actualizada(s).')
-    print(f'  clasificadas por producción: {result["inferred_from_production"]}')
-    print(f'  a {office_group} por descarte: {result["inferred_as_office"]}')
+    if result.get('unassigned'):
+        print(f'  sin asignar, para que RR. HH. las ubique: {result["unassigned"]}')
+    if result.get('inferred_from_production') or result.get('inferred_as_office'):
+        print(f'  clasificadas por producción: {result["inferred_from_production"]}')
+        print(f'  a {office_group} por descarte: {result["inferred_as_office"]}')
     return result['total']
 
 
-def run_once(terminal, api, since=None, verbose=True, relabel=False, skew=0, query_offset=None):
+#: Pausa mínima entre dos sincronizaciones del padrón pedidas por una marcación
+#: desconocida. Sin ella, un usuario del terminal sin nombre —que la
+#: sincronización omite— dispararía una lectura del padrón cada 30 segundos.
+ROSTER_RESYNC_SECONDS = 600
+_last_roster_resync = None
+
+
+def roster_on_demand(terminal, api, office_group):
+    global _last_roster_resync
+    now = time.monotonic()
+    if _last_roster_resync is not None and now - _last_roster_resync < ROSTER_RESYNC_SECONDS:
+        raise RuntimeError('el padrón se sincronizó hace menos de 10 minutos')
+    _last_roster_resync = now
+    return sync_roster(terminal, api, office_group)
+
+
+def run_once(terminal, api, since=None, verbose=True, relabel=False, skew=0, query_offset=None,
+             resync=None):
     offset = plant_offset()
     state = load_state()
     now = datetime.now(offset)
@@ -551,7 +572,21 @@ def run_once(terminal, api, since=None, verbose=True, relabel=False, skew=0, que
         chunk = raw[index:index + 250]
         result = api.deliver(chunk)['data']
         accepted += result['accepted']
-        for rejection in result['rejected']:
+        rejected = result['rejected']
+        # Alguien marcó y TSM Core no lo conoce: se acaba de registrar en el
+        # terminal. Se trae el padrón y se vuelve a entregar el lote, así su
+        # primera marcación no se pierde ni hace falta darlo de alta a mano.
+        # Lo ya aceptado no se duplica: el servidor deduplica por serialNo.
+        if resync is not None and any(item.get('code') == 'PERSON_NOT_REGISTERED' for item in rejected):
+            try:
+                resync()
+            except Exception as error:  # pragma: no cover - red de planta
+                print(f'[aviso] No se pudo traer el personal nuevo: {error}', file=sys.stderr)
+            else:
+                retry = api.deliver(chunk)['data']
+                accepted += retry['accepted']
+                rejected = retry['rejected']
+        for rejection in rejected:
             print(
                 f'[rechazado] empleado {rejection["hikvision_person_id"]}: '
                 f'{rejection["message"]}',
@@ -643,7 +678,8 @@ def main(argv=None):
             if not args.sync_roster:
                 run_once(terminal, api, since, relabel=clock_status == 'relabel',
                          skew=0 if args.raw_time else detail.get('skew_seconds', 0),
-                         query_offset=timezone(detail['declared_offset']) if detail.get('declared_offset') is not None else None)
+                         query_offset=timezone(detail['declared_offset']) if detail.get('declared_offset') is not None else None,
+                         resync=lambda: roster_on_demand(terminal, api, args.office_group))
             api.status('SYNC_ERROR' if sync_failed else 'CONNECTED')
             since = None  # el --since sólo aplica a la primera pasada
             failures = 0

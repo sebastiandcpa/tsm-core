@@ -493,7 +493,7 @@ export function AttendancePeople() {
       <tbody>{rows.map(person => <tr key={person.id} className={person.active ? undefined : 'is-inactive'}>
         <td className="attendance-person-name">{person.name}<small className="attendance-register__secondary">Código {person.hikvision_person_id}</small></td>
         <td>{person.document || '—'}</td>
-        <td>{GROUP_LABELS[person.group]}</td>
+        <td>{person.group === 'UNASSIGNED' ? <StateTag tone="amber">Sin asignar</StateTag> : GROUP_LABELS[person.group]}</td>
         <td>{person.position || '—'}</td>
         <td>{person.payroll_type ? PAYROLL_LABELS[person.payroll_type] : 'Sin modalidad'}<small className="attendance-register__secondary">{[person.worker_category && CATEGORY_LABELS[person.worker_category], person.report_company || person.report_contract, person.active && person.birth_date && `Cumpleaños ${birthday(person.birth_date).slice(0, 5)}`].filter(Boolean).join(' · ') || '—'}</small></td>
         <td>{person.current_schedule || '—'}<small className="attendance-register__secondary">{person.shift_assignments?.length ? `${person.shift_assignments.length} periodo(s) asignado(s)` : 'Habitual del grupo'}</small></td>
@@ -526,7 +526,7 @@ export function AttendancePeople() {
             <div className="attendance-field-grid">
               <label className="is-wide">Nombre<input required maxLength={120} value={editing.name} onChange={event => setEditing({ ...editing, name: event.target.value })} /></label>
               <label>Documento<input maxLength={20} value={editing.document} placeholder="DNI o CE" onChange={event => setEditing({ ...editing, document: event.target.value })} /></label>
-              <label>Grupo<select value={editing.group} onChange={event => setEditing({ ...editing, group: event.target.value as AttendanceGroup })}>{GROUP_ORDER.map(value => <option key={value} value={value}>{GROUP_LABELS[value]}</option>)}</select></label>
+              <label>Grupo<select value={editing.group} onChange={event => setEditing({ ...editing, group: event.target.value as AttendanceGroup })}>{GROUP_ORDER.map(value => <option key={value} value={value}>{GROUP_LABELS[value]}</option>)}</select>{editing.group === 'PRODUCTION' && <small className="field__hint">Al guardar también queda en Personal de producción, sin puesto.</small>}</label>
               <label>Puesto<input maxLength={120} value={editing.position || ''} onChange={event => setEditing({ ...editing, position: event.target.value })} /></label>
               <label>Cumpleaños<input type="date" value={editing.birth_date || ''} max={today()} onChange={event => setEditing({ ...editing, birth_date: event.target.value || null })} /></label>
             </div>

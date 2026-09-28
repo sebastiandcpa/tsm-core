@@ -24,7 +24,12 @@ from db_config import db
 
 #: Agrupación operativa con la que la planta lee el tablero. No es un rol del
 #: sistema ni un centro de costo: sólo ordena la pantalla.
-ATTENDANCE_GROUPS = ('OFFICE_SAC', 'OFFICE_GROUP', 'PRODUCTION', 'GRATING')
+ATTENDANCE_GROUPS = ('OFFICE_SAC', 'OFFICE_GROUP', 'PRODUCTION', 'GRATING', 'UNASSIGNED')
+
+#: Quien llega del terminal y todavía nadie ubicó. El terminal sólo sabe el
+#: número de empleado y el nombre: el área la decide RR. HH. después, no el
+#: sistema por descarte (revisión 20260928_0072).
+UNASSIGNED_GROUP = 'UNASSIGNED'
 
 #: Sentido de la marcación. BREAK_IN/BREAK_OUT quedan reservados para cuando
 #: exista la pantalla de descansos; hoy el terminal los reporta y el servicio
@@ -88,7 +93,7 @@ class AttendancePerson(db.Model):
     __tablename__ = 'attendance_people'
     __table_args__ = (
         db.CheckConstraint(
-            "attendance_group IN ('OFFICE_SAC', 'OFFICE_GROUP', 'PRODUCTION', 'GRATING')",
+            "attendance_group IN ('OFFICE_SAC', 'OFFICE_GROUP', 'PRODUCTION', 'GRATING', 'UNASSIGNED')",
             name='ck_attendance_people_group',
         ),
         db.CheckConstraint(

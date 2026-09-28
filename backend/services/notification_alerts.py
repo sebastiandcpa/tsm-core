@@ -330,7 +330,7 @@ def attendance_inactive_marks():
 
 GROUP_TEXT = {
     '': 'todo el personal', 'OFFICE_SAC': 'oficina SAC', 'OFFICE_GROUP': 'oficina grupo',
-    'PRODUCTION': 'producción', 'GRATING': 'grating',
+    'PRODUCTION': 'producción', 'GRATING': 'grating', 'UNASSIGNED': 'sin asignar',
 }
 
 
