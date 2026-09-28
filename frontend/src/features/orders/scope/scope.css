@@ -1,0 +1,395 @@
+/* ===== ALCANCE OPERATIVO DE UNA OT =====
+   Pantalla de trabajo de oficina: se lee de arriba abajo por Sub-OT y se
+   actúa sobre filas. Reutiliza la tarjeta y la tabla del documento de origen
+   (.ot-card, .ot-origin__table) para que el detalle de la OT siga siendo una
+   sola familia visual; aquí sólo vive lo propio del alcance. */
+
+.scope-tab {
+  display: grid;
+  gap: 14px;
+}
+
+.scope-tab__intro {
+  margin: 0;
+  color: var(--tsm-fg-muted);
+  font-size: 12.5px;
+}
+
+.scope-tab__notice {
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--tsm-success-border);
+  border-radius: var(--tsm-radius-control);
+  background: var(--tsm-success-bg);
+  color: var(--tsm-success-fg);
+  font-size: 12.5px;
+}
+
+.scope-tab .button--compact {
+  min-height: 28px;
+  padding: 0 10px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.scope-muted {
+  color: var(--tsm-fg-muted);
+}
+
+/* ===== ALERTAS: dicen qué falta, no inventan el dato ===== */
+.scope-alerts {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.scope-alerts__item {
+  padding: 6px 10px;
+  border: 1px solid var(--tsm-warning-border);
+  border-radius: var(--tsm-radius-control);
+  background: var(--tsm-warning-bg);
+  color: var(--tsm-warning-fg);
+  font-size: 12px;
+}
+
+.scope-alerts__item--info {
+  border-color: var(--tsm-info-border);
+  background: var(--tsm-info-bg);
+  color: var(--tsm-info-fg);
+}
+
+/* ===== GRUPO POR SUB-OT ===== */
+.scope-group__footer {
+  display: flex;
+  justify-content: flex-start;
+}
+
+.scope-item {
+  display: grid;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--tsm-border);
+  border-radius: var(--tsm-radius-control);
+  min-width: 0;
+}
+
+.scope-item.is-retired {
+  background: var(--tsm-bg-surface-subtle);
+  color: var(--tsm-fg-muted);
+}
+
+.scope-item__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px 18px;
+}
+
+.scope-item__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  font-size: 13px;
+}
+
+.scope-item__figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin: 0;
+}
+
+.scope-item__figures div {
+  display: grid;
+  gap: 1px;
+}
+
+.scope-item__figures dt {
+  color: var(--tsm-fg-subtle);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.scope-item__figures dd {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.scope-item__figures small {
+  color: var(--tsm-fg-muted);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.scope-item__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.scope-item__empty {
+  margin: 0;
+  color: var(--tsm-fg-muted);
+  font-size: 12px;
+}
+
+.scope-state {
+  display: inline-flex;
+  align-items: center;
+  min-height: 20px;
+  padding: 0 8px;
+  border: 1px solid var(--tsm-border);
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.scope-state--borrador {
+  border-color: var(--tsm-warning-border);
+  background: var(--tsm-warning-bg);
+  color: var(--tsm-warning-fg);
+}
+
+.scope-state--confirmado {
+  border-color: var(--tsm-success-border);
+  background: var(--tsm-success-bg);
+  color: var(--tsm-success-fg);
+}
+
+.scope-state--retirado {
+  color: var(--tsm-fg-muted);
+}
+
+/* ===== ESTRUCTURAS ===== */
+/* min-width: 0 en toda la cadena de grillas: sin él, el ancho mínimo de la
+   tabla se propaga hacia arriba y la página entera se desplaza de lado en
+   móvil, en lugar de desplazarse sólo la tabla dentro de su contenedor. */
+.scope-tab,
+.scope-group,
+.scope-item > *,
+.scope-structures {
+  min-width: 0;
+}
+
+.scope-structures {
+  display: grid;
+  gap: 6px;
+}
+
+/* Los textos .sr-only de la tabla son absolutos: sin un ancestro posicionado
+   escapan del contenedor con scroll y ensanchan la página en móvil. */
+.scope-structures .ot-origin__table-wrap {
+  position: relative;
+}
+
+.scope-structures__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--tsm-fg-muted);
+  font-size: 12px;
+}
+
+/* El código es el encabezado de su fila, no de la tabla: sin la banda
+   gris ni las mayúsculas de .ot-origin__table th. */
+.scope-structures__table tbody th[scope="row"] {
+  padding: 7px 10px;
+  border-top: 1px solid var(--tsm-border);
+  background: none;
+  color: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: normal;
+  text-align: left;
+  text-transform: none;
+}
+
+/* Una fila por estructura: el texto no se parte; en pantallas estrechas la
+   tabla se desplaza dentro de su contenedor. */
+.scope-structures__table :is(th, td) {
+  white-space: nowrap;
+}
+
+/* La columna estrecha es la de selección; sin ella, la primera es el código. */
+.scope-structures__table :is(td, th):first-child {
+  width: auto;
+}
+
+.scope-structures__table.has-select :is(td, th):first-child {
+  width: 36px;
+}
+
+.scope-legacy-table :is(td, th):first-child {
+  width: auto;
+}
+
+.scope-structures__table tr.is-retired th,
+.scope-structures__table tr.is-retired td {
+  color: var(--tsm-fg-muted);
+  text-decoration: line-through;
+  text-decoration-color: var(--tsm-border-strong);
+}
+
+/* La celda sigue siendo celda (con su borde de fila); el flex va dentro. */
+.scope-structures__actions {
+  white-space: nowrap;
+}
+
+.scope-structures__actions > div {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+/* ===== ACLARACIONES ===== */
+.scope-history summary {
+  cursor: pointer;
+  color: var(--tsm-fg-brand);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.scope-history ol {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 0 0 0 18px;
+  font-size: 12px;
+}
+
+.scope-history p {
+  margin: 0;
+}
+
+/* ===== DIÁLOGOS ===== */
+.scope-dialog {
+  width: min(560px, calc(100vw - 32px));
+}
+
+.scope-dialog__body {
+  display: grid;
+  gap: 12px;
+}
+
+.scope-dialog__row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.scope-dialog__row--four {
+  grid-template-columns: 2fr repeat(3, minmax(0, 1fr));
+}
+
+.scope-dialog__choice {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-size: 12.5px;
+}
+
+.scope-dialog__choice legend {
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+
+.scope-dialog__choice label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.scope-dialog__choice small {
+  flex-basis: 100%;
+  padding-left: 22px;
+  color: var(--tsm-fg-muted);
+}
+
+.scope-dialog__choice--inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.scope-dialog__choice--inline legend {
+  flex-basis: 100%;
+}
+
+.scope-dialog__check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+}
+
+.scope-preview {
+  padding: 8px 12px;
+  border: 1px solid var(--tsm-info-border);
+  border-radius: var(--tsm-radius-control);
+  background: var(--tsm-info-bg);
+  font-size: 12.5px;
+}
+
+.scope-preview p {
+  margin: 0;
+}
+
+.scope-site-list {
+  display: grid;
+  max-height: 220px;
+  margin: 0;
+  padding: 4px 0;
+  overflow-y: auto;
+  border: 1px solid var(--tsm-border);
+  border-radius: var(--tsm-radius-control);
+  list-style: none;
+  font-size: 12.5px;
+}
+
+.scope-site-list li label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  padding: 5px 10px;
+  cursor: pointer;
+}
+
+.scope-site-list li label:hover {
+  background: var(--tsm-bg-hover);
+}
+
+.scope-site-list small {
+  flex-basis: 100%;
+  padding-left: 22px;
+  color: var(--tsm-fg-muted);
+}
+
+.scope-site-list__empty {
+  padding: 5px 10px;
+  color: var(--tsm-fg-muted);
+}
+
+@media (max-width: 640px) {
+  .scope-dialog__row,
+  .scope-dialog__row--four {
+    grid-template-columns: 1fr;
+  }
+
+  .scope-tab .button--compact {
+    min-height: 44px;
+  }
+}

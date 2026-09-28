@@ -12,6 +12,11 @@ El flujo tiene dos pasos y nunca uno solo:
    OT, y el análisis —única copia de sus bytes— se borra. ``documento_id``
    queda en ``None``.
 
+Desde la revisión 20260928_0073 las Sub-OT conservan su identidad al volver a
+confirmar: se actualizan por ``id`` o por número exacto, y la que el documento
+deja de listar se retira —no se borra— si el alcance operativo la referencia
+(:func:`_sync_sub_ot`).
+
 Qué no hace nunca, porque no es documental: cambiar la planificación, las
 fechas reales, el avance, el despacho, el estado o la prioridad. El término del
 documento vive en ``ot_origen`` y el término real en ``ot_ciclo_vida``; los dos
@@ -38,6 +43,7 @@ from models.catalogo_ot import (
     OTDocumentoAnalisis,
     OTOrigen,
     OTSubOT,
+    OTSubOTEstado,
     utc_now,
 )
 from services import audit_trail
@@ -196,11 +202,34 @@ def documental_actual(order_id):
         nombre: getattr(origin, f'alcance_{nombre}')
         for nombre in ALCANCE_DOCUMENTAL
     }
-    actual['sub_ot'] = [
-        fila.to_dict() for fila in OTSubOT.query.filter_by(ot_id=order_id)
-        .order_by(OTSubOT.orden)
-    ]
+    # Con estado, cada fila lleva su ``id``: es lo que permite que la edición
+    # la devuelva y la Sub-OT conserve su identidad al confirmar.
+    actual['sub_ot'] = sub_ot_vigentes(order_id, con_id=True)
     return actual
+
+
+def sub_ot_vigentes(order_id, *, con_id=False):
+    """Las Sub-OT que el documento lista hoy, en su orden.
+
+    Sin la revisión 0073 no hay estado: todas las filas son vigentes y no se
+    expone el ``id``, igual que antes.
+    """
+    if not get_schema_capabilities().supports_ot_scope:
+        return [
+            fila.to_dict() for fila in OTSubOT.query.filter_by(ot_id=order_id)
+            .order_by(OTSubOT.orden)
+        ]
+    filas = (
+        OTSubOTEstado.query.filter_by(ot_id=order_id, estado='VIGENTE')
+        .order_by(OTSubOTEstado.orden)
+    )
+    if con_id:
+        return [fila.to_dict() for fila in filas]
+    return [_sin_id(fila.to_dict()) for fila in filas]
+
+
+def _sin_id(fila):
+    return {clave: valor for clave, valor in fila.items() if clave != 'id'}
 
 
 def _estado_comparacion(actual, detectado):
@@ -240,13 +269,17 @@ def comparar(actual, propuesta):
         }
         for nombre in ALCANCE_DOCUMENTAL
     )
+    # El ``id`` es identidad, no contenido: una Sub-OT igual a la detectada
+    # no «difiere» por traer su clave.
+    actual_sub_ot = [_sin_id(fila) for fila in actual['sub_ot']]
+    detectado_sub_ot = [_sin_id(fila) for fila in propuesta['sub_ot']]
     filas.append({
         'campo': 'sub_ot',
         'etiqueta': 'Sub-OT',
         'actual': actual['sub_ot'],
         'detectado': propuesta['sub_ot'],
         'estado': _estado_comparacion(
-            actual['sub_ot'] or None, propuesta['sub_ot'] or None,
+            actual_sub_ot or None, detectado_sub_ot or None,
         ),
     })
     return filas
@@ -435,9 +468,17 @@ def validate_documental(data):
     if len(filas) > MAX_SUB_OT:
         raise OriginDocumentError(f'Se admiten hasta {MAX_SUB_OT} Sub-OT.')
     limpio['sub_ot'] = []
+    #: El ``id`` de cada fila conservada, alineado con ``sub_ot``; ``None`` en
+    #: las nuevas. Va aparte para que las comparaciones sigan siendo de datos.
+    limpio['sub_ot_ids'] = []
     for posicion, fila in enumerate(filas, 1):
         if not isinstance(fila, dict):
             raise OriginDocumentError(f'La Sub-OT {posicion} no es válida.')
+        sub_ot_id = fila.get('id')
+        if sub_ot_id is not None and (
+            isinstance(sub_ot_id, bool) or not isinstance(sub_ot_id, int) or sub_ot_id < 1
+        ):
+            raise OriginDocumentError(f'La Sub-OT {posicion} tiene un identificador inválido.')
         numero = fila.get('numero')
         descripcion = fila.get('descripcion')
         for valor, maximo, etiqueta in (
@@ -459,6 +500,7 @@ def validate_documental(data):
         limpio['sub_ot'].append(
             {'numero': numero, 'descripcion': descripcion, 'cantidad': cantidad}
         )
+        limpio['sub_ot_ids'].append(sub_ot_id)
     return limpio
 
 
@@ -529,10 +571,7 @@ def confirm_origin_document(order, documento, *, actor, is_new):
     if origin is None:
         origin = OTOrigen(ot_id=order.item, fecha_creacion_estimada=False)
         db.session.add(origin)
-    sub_ot_antes = [
-        fila.to_dict() for fila in OTSubOT.query.filter_by(ot_id=order.item)
-        .order_by(OTSubOT.orden)
-    ]
+    sub_ot_antes = sub_ot_vigentes(order.item)
     antes = _instantanea(origin, sub_ot_antes)
 
     conservados = []
@@ -560,9 +599,13 @@ def confirm_origin_document(order, documento, *, actor, is_new):
     for nombre in ALCANCE_DOCUMENTAL:
         setattr(origin, f'alcance_{nombre}', limpio['caracteristicas'][nombre])
 
-    OTSubOT.query.filter_by(ot_id=order.item).delete(synchronize_session=False)
-    for orden, fila in enumerate(limpio['sub_ot'], 1):
-        db.session.add(OTSubOT(ot_id=order.item, orden=orden, **fila))
+    if get_schema_capabilities().supports_ot_scope:
+        sincronizacion = _sync_sub_ot(order.item, limpio['sub_ot'], limpio['sub_ot_ids'])
+    else:
+        OTSubOT.query.filter_by(ot_id=order.item).delete(synchronize_session=False)
+        for orden, fila in enumerate(limpio['sub_ot'], 1):
+            db.session.add(OTSubOT(ot_id=order.item, orden=orden, **fila))
+        sincronizacion = None
 
     anterior_id = origin.documento_id
     nombre_actor = getattr(actor, 'nombre', None)
@@ -607,12 +650,136 @@ def confirm_origin_document(order, documento, *, actor, is_new):
             'corregidos_antes_de_confirmar': corregidos,
             'conservados': conservados,
             'alta': bool(is_new),
+            'sub_ot_sincronizacion': sincronizacion,
         },
     )
     db.session.delete(analisis)
     db.session.flush()
     _notify_fin_doc(order, fin_doc_fijado, conservados, actor=actor, is_new=is_new)
     return {'documento_id': None, 'conservados': conservados}
+
+
+def _clave_numero(numero):
+    return re.sub(r'\s+', ' ', numero).strip().upper() if numero else None
+
+
+#: Desplazamiento temporal de ``orden`` mientras se reordena: la restricción
+#: única (ot_id, orden) se comprueba fila a fila.
+_ORDEN_TEMPORAL = 10000
+
+
+def _sync_sub_ot(ot_id, filas, ids):
+    """Aplica la lista revisada de Sub-OT conservando la identidad de cada una.
+
+    Correspondencia, en este orden y sin similitudes de texto:
+
+    1. el ``id`` que devuelve la edición, que tiene que ser de esta OT;
+    2. el número exacto (sin distinguir mayúsculas), sólo si identifica una
+       única fila —se prefiere la vigente—; un número ambiguo crea una nueva.
+
+    La fila existente que ya no aparece se borra si nada la referencia; si el
+    alcance operativo la usa, se retira y conserva sus datos. Una retirada que
+    vuelve a aparecer se reactiva. Devuelve el resumen para la auditoría.
+    """
+    from models.alcance_ot import OTAlcance
+
+    existentes = (
+        OTSubOTEstado.query.filter_by(ot_id=ot_id)
+        .order_by(OTSubOTEstado.orden, OTSubOTEstado.id)
+        .with_for_update()
+        .all()
+    )
+    por_id = {fila.id: fila for fila in existentes}
+    usados = set()
+    pares = []
+    for fila, sub_ot_id in zip(filas, ids):
+        existente = None
+        if sub_ot_id is not None:
+            existente = por_id.get(sub_ot_id)
+            if existente is None:
+                raise OriginDocumentError('Una Sub-OT editada no pertenece a esta OT.')
+            if existente.id in usados:
+                raise OriginDocumentError('La misma Sub-OT aparece dos veces.')
+            usados.add(existente.id)
+        pares.append([existente, fila])
+
+    for par in pares:
+        if par[0] is not None or not par[1]['numero']:
+            continue
+        clave = _clave_numero(par[1]['numero'])
+        candidatas = [
+            fila for fila in existentes
+            if fila.id not in usados and _clave_numero(fila.numero) == clave
+        ]
+        vigentes = [fila for fila in candidatas if fila.estado == 'VIGENTE']
+        elegida = (
+            candidatas[0] if len(candidatas) == 1
+            else vigentes[0] if len(vigentes) == 1
+            else None
+        )
+        if elegida is not None:
+            par[0] = elegida
+            usados.add(elegida.id)
+
+    sobrantes = [fila for fila in existentes if fila.id not in usados]
+    referenciadas = {
+        sub_ot_id for (sub_ot_id,) in db.session.query(OTAlcance.sub_ot_id)
+        .filter(OTAlcance.ot_id == ot_id, OTAlcance.sub_ot_id.isnot(None))
+        .distinct()
+    }
+    resumen = {
+        'creadas': 0, 'actualizadas': 0, 'reactivadas': [],
+        'retiradas': [], 'eliminadas': 0,
+    }
+    ahora = utc_now()
+
+    # 1. Liberar los números de orden: las borradas salen, el resto se aparta.
+    conservadas = []
+    for fila in sobrantes:
+        if fila.id in referenciadas or fila.estado == 'RETIRADA':
+            if fila.estado == 'VIGENTE':
+                fila.estado = 'RETIRADA'
+                fila.fecha_retiro = ahora
+                resumen['retiradas'].append(fila.numero or f'#{fila.id}')
+            conservadas.append(fila)
+        else:
+            db.session.delete(fila)
+            resumen['eliminadas'] += 1
+    for desplazamiento, fila in enumerate(existentes, 1):
+        if fila.id in usados or fila in conservadas:
+            fila.orden = _ORDEN_TEMPORAL + desplazamiento
+    db.session.flush()
+
+    # 2. Orden definitivo: primero lo que el documento lista, después lo retirado.
+    posicion = 0
+    nuevas = []
+    for existente, fila in pares:
+        posicion += 1
+        if existente is None:
+            nuevas.append(OTSubOTEstado(ot_id=ot_id, orden=posicion, estado='VIGENTE', **fila))
+            resumen['creadas'] += 1
+            continue
+        if existente.estado == 'RETIRADA':
+            existente.estado = 'VIGENTE'
+            existente.fecha_retiro = None
+            resumen['reactivadas'].append(fila['numero'] or f'#{existente.id}')
+        elif (existente.numero, existente.descripcion, existente.cantidad) != (
+            fila['numero'], fila['descripcion'], fila['cantidad'],
+        ):
+            resumen['actualizadas'] += 1
+        existente.numero = fila['numero']
+        existente.descripcion = fila['descripcion']
+        existente.cantidad = fila['cantidad']
+        existente.orden = posicion
+    for fila in conservadas:
+        posicion += 1
+        fila.orden = posicion
+    db.session.flush()
+
+    # 3. Las nuevas, cuando ningún número definitivo puede chocar.
+    db.session.add_all(nuevas)
+    db.session.flush()
+    return resumen
 
 
 def _notify_fin_doc(order, fijado, conservados, *, actor, is_new):

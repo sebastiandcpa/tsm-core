@@ -402,14 +402,12 @@ def _order_origin(order_id):
     if not capabilities.supports_ot_documento_origen:
         return payload
 
-    from models.catalogo_ot import OTSubOT
     from models.documento_seguimiento import DocumentoSeguimiento
+    from services.ot_origin_document_service import sub_ot_vigentes
 
     payload.update(origin.documental_dict())
-    payload['sub_ot'] = [
-        fila.to_dict() for fila in OTSubOT.query.filter_by(ot_id=order_id)
-        .order_by(OTSubOT.orden)
-    ]
+    # Sólo las que el documento lista hoy; las retiradas siguen en el alcance.
+    payload['sub_ot'] = sub_ot_vigentes(order_id, con_id=True)
     documento = (
         db.session.get(DocumentoSeguimiento, origin.documento_id)
         if origin.documento_id else None

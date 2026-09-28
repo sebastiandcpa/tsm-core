@@ -319,6 +319,7 @@ def unauthorized():
 from models.usuario import Usuario
 from models.auth_security import AuthLoginState, AuthPasswordResetRequest, AuthSecurityEvent, AuthUserPresence
 from models.catalogo_ot import CatalogoOT
+from models.alcance_ot import OTAlcance, OTEstructura, Site
 from models.produccion import PackingList, ComponenteOT, BitacoraOT, FotoSeguimiento
 from models.documento_seguimiento import DocumentoSeguimiento
 from models.requerimiento import Requerimiento, RequerimientoDetalle

@@ -47,6 +47,39 @@ Permission: `ot.view`. Returns `OrderListItem` plus:
 set allows that legacy module — a route the caller isn't allowed to open is
 simply absent from the object, not present-but-403.
 
+## Operational scope (`20260928_0073`)
+
+Phase 1 of
+[`../product/FLUJO_PROPUESTO_PRODUCCION_SUBOTS_SITES_REVISIONES_ENTREGAS.md`](../product/FLUJO_PROPUESTO_PRODUCCION_SUBOTS_SITES_REVISIONES_ENTREGAS.md).
+Every route answers `409 SCHEMA_REQUIRED` until the database reaches
+`20260928_0073`. Mutations return the re-read scope (`data`) and lock
+OT → scope → structures. Rules live in `backend/services/ot_scope_service.py`.
+
+| Method and path | Permission | Purpose |
+|---|---|---|
+| `GET /api/v1/orders/<id>/scope` | `ot.view` | Sub-OT (with `estado`), scopes with document vs confirmed quantity, clarifications, structures, legacy PL site text, alerts, `permisos` |
+| `POST /api/v1/orders/<id>/scope/items` | `ot.scope.edit` | Prepare a scope (`sub_ot_id?`, `granularidad` `ESTRUCTURAS`/`CANTIDAD`, `unidad`). Always born `BORRADOR` |
+| `PATCH /api/v1/orders/<id>/scope/items/<item>` | `ot.scope.edit` | `descripcion`; `unidad` only while `BORRADOR`. Needs `expected_version` |
+| `POST /api/v1/orders/<id>/scope/items/<item>/clarifications` | `ot.scope.confirm` | Append-only clarification. With `confirmar: true` also needs `cantidad_confirmada`, `unidad`, `referencia`, `expected_version`; `motivo` always |
+| `POST /api/v1/orders/<id>/scope/items/<item>/retire` | `ot.scope.edit` | Retire a scope without active structures (`motivo`, `expected_version`) |
+| `POST /api/v1/orders/<id>/scope/items/<item>/structures[?dry_run=1]` | `ot.scope.edit` | Create structures from `{prefijo, inicio, cantidad, digitos}` or `{codigos: [...]}`; `dry_run` only previews |
+| `PATCH /api/v1/orders/<id>/structures/<sid>` | `ot.scope.edit` | `codigo`, `codigo_cliente`, `tipo_diseno` (`expected_version`) |
+| `POST /api/v1/orders/<id>/structures/site` | `ot.scope.edit` | `{site_id | null, motivo?, estructuras: [{id, version}]}`; all-or-nothing; changing an assigned site needs `motivo` |
+| `POST /api/v1/orders/<id>/structures/<sid>/retire` | `ot.scope.edit` | Retire (`motivo`, `expected_version`); the code stays reserved |
+| `GET /api/v1/sites?search=&cliente=` | `ot.view` | Active sites |
+| `POST /api/v1/sites` | `ot.scope.edit` | `{nombre, codigo?, cliente?, referencia?, permitir_homonimo?}` |
+
+Rejections carry `error.code` and, where useful, `error.details` /
+`error.current_version`: `VERSION_CONFLICT`, `SCOPE_EXCEEDED`,
+`SCOPE_BELOW_STRUCTURES`, `STRUCTURE_CODE_EXISTS`, `DUPLICATE_STRUCTURE_CODE`,
+`REASON_REQUIRED`, `SITE_CODE_EXISTS`, `SITE_HOMONYM`, `ORDER_CLOSED`
+(CERRADA/CANCELADA, archived), `ORDER_COMPLETED` (COMPLETADA: no expansion).
+
+Re-confirming the origin document (`documento_origen` in `POST`/`PATCH
+/orders`) now keeps Sub-OT identity: rows are matched by the `id` returned in
+`origin.sub_ot[]`, then by exact number; a Sub-OT no longer listed is deleted
+only if nothing references it, otherwise it becomes `RETIRADA`.
+
 ## What this contract does not cover
 
 Create/edit/archive (Gap, see

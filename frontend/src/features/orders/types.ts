@@ -75,6 +75,11 @@ export interface OriginFeatures {
 }
 
 export interface OriginSubOt {
+  /**
+   * Identidad de una Sub-OT ya guardada. Devolverla al confirmar hace que se
+   * actualice en lugar de recrearse; las nuevas no la llevan.
+   */
+  id?: number | null
   numero: string | null
   descripcion: string | null
   /** Texto mientras se edita; el servidor lo valida como entero. */

@@ -645,3 +645,25 @@ Inventario orientativo para implementación; contrastar nuevamente antes de edit
 - `frontend/src/features/orders/OrderWorkspacePage.tsx`: integración de alcance, documentos y entregas.
 
 El objetivo de este reajuste es mantener lo que el MES ya registra bien y dar una relación explícita a sus datos. La IA puede añadirse después para consultar esos hechos; no es un requisito para implementar este flujo.
+
+## 18. Estado de implementación
+
+### Fase 1 — base de alcance (revisión `20260928_0073`)
+
+Implementado:
+
+- Sub-OT estable: al volver a confirmar el documento se actualiza por `id` o número exacto; la que deja de figurar se borra solo si nada la referencia y, si no, queda `RETIRADA` (A03).
+- Alcance operativo por Sub-OT o directo sobre la OT, por estructuras o por cantidades, que nace en borrador (A01).
+- Aclaraciones append-only que conservan el valor documental junto al confirmado; confirmar exige cantidad, unidad, motivo y referencia (A02).
+- Estructuras con identidad estable, creadas en serie o por lista con vista previa, con código único en la OT (también si está retirada) y límite en la cantidad confirmada (A04).
+- Sites registrados con contexto de cliente, código único por cliente y confirmación explícita de homónimos; asignación en bloque con historial append-only y motivo al reasignar (A05, A06).
+- Bloqueo por ciclo de vida: una OT cerrada, cancelada o archivada no cambia su alcance, y una completada no lo amplía (A27).
+- Permisos `ot.scope.edit` y `ot.scope.confirm` para `administrador_sistema` y `produccion_oficina`.
+- Pestaña «Alcance» en el detalle de la OT. El `site` en texto libre de los Packing List se muestra como referencia, sin convertirlo.
+
+Pendiente, fuera de esta fase:
+
+- Vincular Packing List, revisiones y componentes con estructuras (fases 2 y 3).
+- Correspondencia revisable de los sites de texto libre de los PL con los sites registrados (§13, etapa C).
+- Edición y desactivación de sites; asignar `planeamiento` a los permisos nuevos si el negocio lo decide (§11).
+- Entregas, requisitos y liberación (fases 4 y 5).

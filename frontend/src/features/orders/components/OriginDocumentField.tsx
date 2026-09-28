@@ -112,8 +112,20 @@ export function describeOriginValue(value: unknown): string {
   return String(value)
 }
 
+/** Una Sub-OT guardada trae su `id`: es identidad, no contenido, y no cuenta al comparar. */
+function withoutIdentity(rows: unknown) {
+  if (!Array.isArray(rows)) return rows ?? []
+  return rows.map((row) => {
+    if (!row || typeof row !== 'object') return row
+    const { id: _id, ...content } = row as Record<string, unknown>
+    return content
+  })
+}
+
 function sameValue(left: unknown, right: unknown) {
-  if (Array.isArray(left) || Array.isArray(right)) return JSON.stringify(left ?? []) === JSON.stringify(right ?? [])
+  if (Array.isArray(left) || Array.isArray(right)) {
+    return JSON.stringify(withoutIdentity(left)) === JSON.stringify(withoutIdentity(right))
+  }
   return String(left ?? '') === String(right ?? '')
 }
 

@@ -84,6 +84,7 @@ from controllers.planning_controller import register_planning_routes
 from controllers.attendance_controller import register_attendance_routes
 from controllers.notifications_controller import register_notification_routes
 from controllers.support_controller import register_support_routes
+from controllers.order_scope_controller import register_scope_routes
 from services import onboarding_service
 
 import controllers.reporte_fotografico_controller as photo_reports
@@ -183,6 +184,7 @@ register_planning_routes(api_v1_bp, api_error, api_permission_required)
 register_attendance_routes(api_v1_bp, api_error, api_permission_required)
 register_notification_routes(api_v1_bp, api_error, api_permission_required)
 register_support_routes(api_v1_bp, api_error, api_permission_required)
+register_scope_routes(api_v1_bp, api_error, api_permission_required)
 
 
 def _visible_legacy_routes(order):

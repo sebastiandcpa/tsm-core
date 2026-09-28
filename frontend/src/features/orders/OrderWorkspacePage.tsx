@@ -32,6 +32,7 @@ import { orderEditPath, orderPath, photoReportPath, productionOrderPath, useOrde
 import { DrivePicker, groupByDay } from './components/DrivePicker'
 import { DocumentPreviewModal } from './components/DocumentPreviewModal'
 import { OrderOriginSection } from './components/OrderOriginSection'
+import { OrderScopeTab } from './scope/OrderScopeTab'
 import { OrderLaborCard } from './components/OrderLaborCard'
 import { OrderLaborTab } from '../labor/OrderLaborTab'
 import { OrderSummaryPanel } from './components/OrderSummaryPanel'
@@ -48,11 +49,14 @@ import type {
   WorkspaceEvent,
 } from './types'
 
-type Tab = 'summary' | 'production' | 'lots' | 'personnel' | 'labor' | 'photos' | 'plans' | 'other' | 'messages' | 'history' | 'incidents'
+type Tab = 'summary' | 'scope' | 'production' | 'lots' | 'personnel' | 'labor' | 'photos' | 'plans' | 'other' | 'messages' | 'history' | 'incidents'
 type DocumentCategory = 'planos' | 'otros'
 
 const TABS: { id: Tab; label: string; icon: IconName }[] = [
   { id: 'summary', label: 'Resumen', icon: 'info' },
+  // Qué se fabrica y a dónde va: estructuras, sites y aclaraciones frente al
+  // documento. Va junto al resumen porque se prepara antes de producir.
+  { id: 'scope', label: 'Alcance', icon: 'box' },
   { id: 'production', label: 'Avance de producción', icon: 'activity' },
   { id: 'photos', label: 'Fotografías', icon: 'image' },
   { id: 'personnel', label: 'Personal asignado', icon: 'people' },
@@ -73,6 +77,7 @@ const DOCUMENT_ACCEPT = '.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.dwg,.dxf,.txt,.c
 
 const SECTION_ALIASES: Record<Tab, string[]> = {
   summary: ['summary', 'resumen'],
+  scope: ['scope', 'alcance'],
   production: ['lots', 'avance_por_lote'],
   lots: ['lots', 'avance_por_lote'],
   personnel: ['personnel', 'personal'],
@@ -884,6 +889,10 @@ function OrderWorkspaceView({ orderId }: { orderId: number }) {
           editPath={capabilities.edit_ot ? orderEditPath(order.number) : null}
         />
       </div>
+    }
+    if (tab === 'scope') {
+      // Se carga aparte: el alcance no viaja en el recurso del workspace.
+      return <div className="ot-detail__summary"><OrderScopeTab orderId={order.id} /></div>
     }
     if (tab === 'production' || tab === 'lots') return renderProduction()
     // El permiso se vuelve a consultar aquí: la pestaña puede alcanzarse por

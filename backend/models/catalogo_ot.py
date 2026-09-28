@@ -553,6 +553,49 @@ class OTSubOT(db.Model):
         }
 
 
+# --- 20260928_0073: la Sub-OT conserva su identidad -------------------------
+# Hasta la 0072 confirmar otra vez el documento borraba y recreaba las Sub-OT.
+# Ahora se actualizan por identidad y, si algo del alcance operativo las
+# referencia, se retiran en lugar de borrarse. Las columnas se agregan a la
+# tabla sin mapearlas en ``OTSubOT`` para que una base anterior a la revisión
+# siga leyéndose; ``OTSubOTEstado`` es la vista completa.
+for _column in (
+    db.Column(
+        'estado', db.String(12), nullable=False, server_default='VIGENTE',
+    ),
+    db.Column('fecha_retiro', db.DateTime, nullable=True),
+):
+    OTSubOT.__table__.append_column(_column)
+for _constraint in (
+    db.CheckConstraint(
+        "estado IN ('VIGENTE','RETIRADA')", name='ck_ot_sub_ot_estado',
+    ),
+    db.CheckConstraint(
+        "(estado = 'VIGENTE' AND fecha_retiro IS NULL) OR "
+        "(estado = 'RETIRADA' AND fecha_retiro IS NOT NULL)",
+        name='ck_ot_sub_ot_retiro',
+    ),
+    # Destino de la clave compuesta de ``ot_alcances``: una Sub-OT sólo puede
+    # prepararse dentro de su propia OT, y eso lo garantiza la base.
+    db.UniqueConstraint('id', 'ot_id', name='uq_ot_sub_ot_id_ot'),
+):
+    OTSubOT.__table__.append_constraint(_constraint)
+
+
+class OTSubOTEstado(db.Model):
+    """``ot_sub_ot`` con su estado. Sólo con ``supports_ot_scope``."""
+
+    __table__ = OTSubOT.__table__
+
+    def to_dict(self):
+        return {
+            'id': self.id,
+            'numero': self.numero,
+            'descripcion': self.descripcion,
+            'cantidad': self.cantidad,
+        }
+
+
 class OTDocumentoAnalisis(db.Model):
     """Un PDF analizado y todavía sin confirmar.
 

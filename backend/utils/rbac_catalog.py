@@ -13,6 +13,11 @@ PERMISSION_SEED = (
     # Contexto operativo corto que se lee desde el listado. No es editar la OT:
     # quien puede escribirlo no tiene por qué poder cambiar cliente o fechas.
     ('ot.note.edit', 'Editar la nota operativa de una OT'),
+    # El alcance operativo: qué estructuras se fabrican y a qué site van.
+    # Confirmar una cantidad frente al documento es una decisión aparte de
+    # preparar las estructuras, así que tiene su propia llave.
+    ('ot.scope.edit', 'Preparar el alcance operativo: estructuras y sites'),
+    ('ot.scope.confirm', 'Confirmar el alcance operativo y registrar aclaraciones'),
     ('production.complete', 'Marcar producción como terminada'),
     ('production.view', 'Consultar producción'),
     # Seguimiento (la cola de planta) y el espacio de trabajo por OT compartían
@@ -157,6 +162,7 @@ ROLE_SEED = (
     ('administrador_sistema', 'Administrador del sistema', (
         'dashboard.view',
         'ot.view', 'ot.create', 'ot.edit', 'ot.close', 'ot.archive', 'ot.note.edit',
+        'ot.scope.edit', 'ot.scope.confirm',
         'production.view', 'production.summary.view', 'production.progress.view',
         'production.edit', 'production.complete', 'production.incident.create',
         'messages.view', 'messages.write',
@@ -186,6 +192,7 @@ ROLE_SEED = (
     ('produccion_oficina', 'Producción Oficina', (
         'dashboard.view',
         'ot.view', 'ot.create', 'ot.edit', 'ot.close', 'ot.archive', 'ot.note.edit',
+        'ot.scope.edit', 'ot.scope.confirm',
         'production.view', 'production.summary.view', 'production.progress.view',
         'production.edit', 'production.complete', 'production.incident.create',
         'messages.view', 'messages.write',
@@ -301,7 +308,7 @@ MODULE_PERMISSIONS = {
     'dashboard': ('dashboard.view',),
     'orders': (
         'ot.view', 'ot.create', 'ot.edit', 'ot.close', 'ot.archive',
-        'ot.note.edit',
+        'ot.note.edit', 'ot.scope.edit', 'ot.scope.confirm',
     ),
     'production': (
         'production.view', 'production.tracking.view',
