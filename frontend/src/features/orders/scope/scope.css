@@ -1,23 +1,21 @@
 /* ===== ALCANCE OPERATIVO DE UNA OT =====
-   Pantalla de trabajo de oficina: se lee de arriba abajo por Sub-OT y se
-   actúa sobre filas. Reutiliza la tarjeta y la tabla del documento de origen
-   (.ot-card, .ot-origin__table) para que el detalle de la OT siga siendo una
-   sola familia visual; aquí sólo vive lo propio del alcance. */
+   Pantalla de oficina que se lee de arriba abajo: un riel de resumen, el
+   alcance confirmado frente al documento, los tipos con su plantilla y las
+   estructuras agrupadas por tipo y site. Tarjeta por fuera, hairline por
+   dentro (DESIGN.md); el color sólo aparece cuando un dato lo justifica. */
 
 .scope-tab {
   display: grid;
-  gap: 14px;
-}
-
-.scope-tab__intro {
-  margin: 0;
-  color: var(--tsm-fg-muted);
-  font-size: 12.5px;
+  gap: var(--tsm-space-3, 12px);
+  min-width: 0;
 }
 
 .scope-tab__notice {
+  display: flex;
+  align-items: center;
+  gap: 7px;
   margin: 0;
-  padding: 8px 12px;
+  padding: 7px 11px;
   border: 1px solid var(--tsm-success-border);
   border-radius: var(--tsm-radius-control);
   background: var(--tsm-success-bg);
@@ -25,184 +23,110 @@
   font-size: 12.5px;
 }
 
+.scope-muted {
+  color: var(--tsm-fg-muted);
+}
+
+.scope-empty {
+  margin: 0;
+  color: var(--tsm-fg-muted);
+  font-size: 12.5px;
+}
+
 .scope-tab .button--compact {
-  min-height: 28px;
+  min-height: var(--tsm-control-height, 30px);
+  gap: 6px;
   padding: 0 10px;
   font-size: 12px;
   white-space: nowrap;
 }
 
-.scope-muted {
-  color: var(--tsm-fg-muted);
+.scope-tab .button--quiet {
+  border-color: transparent;
+  background: transparent;
+  color: var(--tsm-fg-default);
 }
 
-/* ===== ALERTAS: dicen qué falta, no inventan el dato ===== */
-.scope-alerts {
-  display: grid;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+.scope-tab .button--quiet:hover {
+  border-color: var(--tsm-border);
+  background: var(--tsm-bg-selected);
 }
 
-.scope-alerts__item {
-  padding: 6px 10px;
-  border: 1px solid var(--tsm-warning-border);
-  border-radius: var(--tsm-radius-control);
-  background: var(--tsm-warning-bg);
-  color: var(--tsm-warning-fg);
-  font-size: 12px;
+/* ===== RESUMEN ===== */
+.scope-summary {
+  grid-auto-columns: minmax(0, 1fr);
 }
 
-.scope-alerts__item--info {
-  border-color: var(--tsm-info-border);
-  background: var(--tsm-info-bg);
-  color: var(--tsm-info-fg);
+.scope-summary small {
+  white-space: nowrap;
 }
 
-/* ===== GRUPO POR SUB-OT ===== */
-.scope-group__footer {
-  display: flex;
-  justify-content: flex-start;
+@media (max-width: 720px) {
+  .scope-summary {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .scope-summary > div:nth-child(2n) {
+    border-right: 0;
+  }
+
+  .scope-summary > div:nth-child(-n + 2) {
+    border-bottom: 1px solid var(--tsm-line-inner, var(--tsm-border));
+  }
 }
 
-.scope-item {
-  display: grid;
+/* ===== PANELES ===== */
+.scope-panel {
+  min-width: 0;
   gap: 10px;
-  padding: 12px 14px;
-  border: 1px solid var(--tsm-border);
-  border-radius: var(--tsm-radius-control);
-  min-width: 0;
 }
 
-.scope-item.is-retired {
-  background: var(--tsm-bg-surface-subtle);
-  color: var(--tsm-fg-muted);
+.scope-panel__header {
+  row-gap: 6px;
 }
 
-.scope-item__head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 10px 18px;
+.scope-panel__header p {
+  margin-right: 0;
 }
 
-.scope-item__title {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 10px;
-  font-size: 13px;
-}
-
-.scope-item__figures {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 20px;
-  margin: 0;
-}
-
-.scope-item__figures div {
-  display: grid;
-  gap: 1px;
-}
-
-.scope-item__figures dt {
-  color: var(--tsm-fg-subtle);
-  font-size: 10.5px;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-}
-
-.scope-item__figures dd {
-  margin: 0;
-  font-size: 13px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-.scope-item__figures small {
-  color: var(--tsm-fg-muted);
-  font-size: 11px;
-  font-weight: 500;
-}
-
-.scope-item__actions {
+.scope-panel__actions {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+  margin-left: auto;
 }
 
-.scope-item__empty {
-  margin: 0;
-  color: var(--tsm-fg-muted);
-  font-size: 12px;
+.scope-panel__header > .button {
+  margin-left: auto;
 }
 
-.scope-state {
-  display: inline-flex;
-  align-items: center;
-  min-height: 20px;
-  padding: 0 8px;
-  border: 1px solid var(--tsm-border);
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 600;
-}
-
-.scope-state--borrador {
-  border-color: var(--tsm-warning-border);
-  background: var(--tsm-warning-bg);
-  color: var(--tsm-warning-fg);
-}
-
-.scope-state--confirmado {
-  border-color: var(--tsm-success-border);
-  background: var(--tsm-success-bg);
-  color: var(--tsm-success-fg);
-}
-
-.scope-state--retirado {
-  color: var(--tsm-fg-muted);
-}
-
-/* ===== ESTRUCTURAS ===== */
-/* min-width: 0 en toda la cadena de grillas: sin él, el ancho mínimo de la
-   tabla se propaga hacia arriba y la página entera se desplaza de lado en
-   móvil, en lugar de desplazarse sólo la tabla dentro de su contenedor. */
-.scope-tab,
-.scope-group,
-.scope-item > *,
-.scope-structures {
-  min-width: 0;
-}
-
-.scope-structures {
-  display: grid;
-  gap: 6px;
-}
-
-/* Los textos .sr-only de la tabla son absolutos: sin un ancestro posicionado
-   escapan del contenedor con scroll y ensanchan la página en móvil. */
-.scope-structures .ot-origin__table-wrap {
+/* ===== TABLAS: cabecera B, cifras tabulares, fila seleccionada =====
+   La envolvente se posiciona para que los textos .sr-only (absolutos) no
+   escapen del scroll y ensanchen la página en móvil. */
+.scope-table-wrap {
   position: relative;
+  min-width: 0;
 }
 
-.scope-structures__bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  color: var(--tsm-fg-muted);
-  font-size: 12px;
+.scope-table :is(th, td) {
+  height: var(--tsm-row-height, 34px);
+  white-space: nowrap;
+  vertical-align: middle;
 }
 
-/* El código es el encabezado de su fila, no de la tabla: sin la banda
-   gris ni las mayúsculas de .ot-origin__table th. */
-.scope-structures__table tbody th[scope="row"] {
+.scope-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  border-bottom: 1px solid var(--tsm-border-strong);
+  font-size: 11px;
+  letter-spacing: 0.01em;
+  text-transform: none;
+}
+
+/* El código es encabezado de su fila, no de la tabla. */
+.scope-table tbody th[scope="row"] {
   padding: 7px 10px;
   border-top: 1px solid var(--tsm-border);
   background: none;
@@ -214,41 +138,209 @@
   text-transform: none;
 }
 
-/* Una fila por estructura: el texto no se parte; en pantallas estrechas la
-   tabla se desplaza dentro de su contenedor. */
-.scope-structures__table :is(th, td) {
-  white-space: nowrap;
-}
-
-/* La columna estrecha es la de selección; sin ella, la primera es el código. */
-.scope-structures__table :is(td, th):first-child {
+.scope-table :is(td, th):first-child {
   width: auto;
 }
 
-.scope-structures__table.has-select :is(td, th):first-child {
+.scope-table.has-select :is(td, th):first-child {
   width: 36px;
 }
 
-.scope-legacy-table :is(td, th):first-child {
-  width: auto;
+.scope-table .col-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 
-.scope-structures__table tr.is-retired th,
-.scope-structures__table tr.is-retired td {
+.scope-table .row-actions {
+  width: 44px;
+  text-align: right;
+}
+
+.scope-table tbody tr:hover > :is(td, th) {
+  background: var(--tsm-bg-hover);
+}
+
+.scope-table tbody tr.is-selected > :is(td, th) {
+  background: var(--tsm-bg-selected);
+}
+
+.scope-table tbody tr.is-selected > :first-child {
+  box-shadow: inset 3px 0 0 var(--tsm-fg-brand);
+}
+
+.scope-table tr.is-retired > :is(td, th) {
   color: var(--tsm-fg-muted);
+}
+
+.scope-table tr.is-retired > th {
   text-decoration: line-through;
   text-decoration-color: var(--tsm-border-strong);
 }
 
-/* La celda sigue siendo celda (con su borde de fila); el flex va dentro. */
-.scope-structures__actions {
-  white-space: nowrap;
+.scope-table tr.is-pending > :is(td, th) {
+  background: var(--tsm-bg-surface-subtle);
 }
 
-.scope-structures__actions > div {
+/* Filas de grupo: tipo, y dentro del tipo el site. */
+.scope-table .scope-group-row > th {
+  padding: 7px 10px;
+  border-top: 1px solid var(--tsm-border-strong);
+  background: var(--tsm-bg-surface-subtle);
+  color: var(--tsm-fg-default);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: normal;
+  text-align: left;
+  text-transform: none;
+}
+
+.scope-group-row__label {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  white-space: normal;
+}
+
+.scope-site-row > td {
+  height: auto;
+  padding: 5px 10px 4px 46px;
+  color: var(--tsm-fg-subtle);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.scope-site-row > td > svg {
+  margin-right: 5px;
+  vertical-align: -2px;
+}
+
+.scope-table:not(.has-select) .scope-site-row > td {
+  padding-left: 10px;
+}
+
+/* ===== ESTADOS ===== */
+.scope-state,
+.scope-flag {
+  display: inline-flex;
+  align-items: center;
+  min-height: 20px;
+  padding: 0 7px;
+  border: 1px solid var(--tsm-border);
+  border-radius: var(--tsm-radius-status, 3px);
+  color: var(--tsm-fg-subtle);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.scope-state--borrador,
+.scope-flag--warning {
+  border-color: var(--tsm-warning-border);
+  background: var(--tsm-warning-bg);
+  color: var(--tsm-warning-fg);
+}
+
+.scope-state--confirmado {
+  border-color: var(--tsm-success-border);
+  background: var(--tsm-success-bg);
+  color: var(--tsm-success-fg);
+}
+
+.scope-alerts {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.scope-alerts__item {
   display: flex;
-  justify-content: flex-end;
-  gap: 6px;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 6px 10px;
+  border: 1px solid var(--tsm-warning-border);
+  border-radius: var(--tsm-radius-control);
+  background: var(--tsm-warning-bg);
+  color: var(--tsm-warning-fg);
+  font-size: 12px;
+}
+
+.scope-alerts__item > svg {
+  flex: 0 0 auto;
+  margin-top: 2px;
+}
+
+.scope-alerts__item--info {
+  border-color: var(--tsm-info-border);
+  background: var(--tsm-info-bg);
+  color: var(--tsm-info-fg);
+}
+
+/* ===== FILTRO, SELECCIÓN Y BARRA EN BLOQUE ===== */
+.scope-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+/* Grupo segmentado (Pestañas C): activo sobre superficie elevada. */
+.scope-filter {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--tsm-border);
+  border-radius: var(--tsm-radius-control);
+  background: var(--tsm-bg-surface-subtle);
+}
+
+.scope-filter__option {
+  min-height: calc(var(--tsm-control-height, 30px) - 4px);
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--tsm-fg-subtle);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.scope-filter__option:hover {
+  color: var(--tsm-fg-default);
+}
+
+.scope-filter__option.is-selected {
+  border-color: var(--tsm-border);
+  background: var(--tsm-bg-surface);
+  color: var(--tsm-fg-default);
+  box-shadow: 0 1px 2px rgba(24, 40, 50, 0.08);
+}
+
+.scope-filter__option:focus-visible {
+  outline: 2px solid var(--tsm-border-focus);
+  outline-offset: 1px;
+}
+
+.scope-bulk {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  padding: 6px 8px 6px 11px;
+  border: 1px solid var(--tsm-border);
+  border-left: 3px solid var(--tsm-fg-brand);
+  border-radius: var(--tsm-radius-control);
+  background: var(--tsm-bg-selected);
+  font-size: 12.5px;
+}
+
+.scope-bulk > strong {
+  margin-right: auto;
 }
 
 /* ===== ACLARACIONES ===== */
@@ -271,9 +363,31 @@
   margin: 0;
 }
 
+/* ===== PANTALLA TÁCTIL ===== */
+@media (pointer: coarse) {
+  .scope-tab .button--compact,
+  .scope-filter__option {
+    min-height: 34px;
+  }
+
+  .scope-table input[type="checkbox"],
+  .scope-group-row input[type="checkbox"] {
+    width: 20px;
+    height: 20px;
+  }
+}
+
 /* ===== DIÁLOGOS ===== */
 .scope-dialog {
   width: min(560px, calc(100vw - 32px));
+}
+
+/* Igual que en el lote: el formulario es la columna flexible del modal. */
+.scope-dialog > form {
+  display: flex;
+  min-height: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
 }
 
 .scope-dialog__body {

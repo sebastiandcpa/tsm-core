@@ -217,5 +217,7 @@ export interface ProductionOrderWorkspace {
     configure_route: boolean
     view_tracking: boolean
     view_reports: boolean
+    /** La OT tiene plantillas con cobertura: hay avance por estructuras. */
+    structure_batches?: boolean
   }
 }

@@ -663,7 +663,26 @@ Implementado:
 
 Pendiente, fuera de esta fase:
 
-- Vincular Packing List, revisiones y componentes con estructuras (fases 2 y 3).
+- Revisiones R01/R02 seguras del Packing List (fase 2).
 - Correspondencia revisable de los sites de texto libre de los PL con los sites registrados (§13, etapa C).
 - Edición y desactivación de sites; asignar `planeamiento` a los permisos nuevos si el negocio lo decide (§11).
 - Entregas, requisitos y liberación (fases 4 y 5).
+
+### Avance por estructuras (revisión `20260928_0074`)
+
+Decisiones del dueño (28/09/2026): las cantidades del PL plantilla son el total de las estructuras que cubre; un lote puede mezclar tipos si es el mismo proceso; el lote se registra en Producción de la OT; una fila que llega al total sin sesiones abiertas queda COMPLETADO.
+
+Implementado:
+
+- Tipos de estructura (A, B…) con su plantilla: un Packing List de la misma OT. Varias estructuras y tipos pueden compartir plantilla.
+- Cobertura del PL: al vincular la plantilla se fija qué estructuras cubren sus cantidades (N). Cantidad por estructura = cantidad del PL ÷ N; las marcas que no se reparten exacto se informan y quedan fuera. La cobertura se congela en cuanto hay avance atribuido.
+- Avance por lote en Producción: proceso, estructuras (chips y atajos por tipo o pendientes), estructura completa o marcas elegidas, vista previa automática. La fila de avance por componente y proceso sigue siendo el total único; el desglose por estructura vive en un libro append-only. Primero se atribuye el avance que ya existía sin estructura, después se registra lo nuevo. Precedencia por fila y por estructura. Un lote = un evento de auditoría. Sin sesiones ni horas inventadas.
+- Anulación de un lote con motivo, mediante ajustes compensatorios; bloqueada si un proceso posterior depende de ese avance.
+- Estado por estructura y proceso («Armado 2/4 · falta T03–T04»).
+- Pestaña Alcance rediseñada: riel de resumen, alcance confirmado en tabla, tipos y plantillas, estructuras agrupadas por tipo y site con selección múltiple y acciones en bloque.
+
+Pendiente:
+
+- Más de una plantilla por estructura (p. ej. torre + pernería común).
+- Atribuir a estructuras, de forma explícita, avance antiguo cargado sin estructura sin registrar un proceso nuevo.
+- Cambios de cobertura con avance ya atribuido: requieren la revisión del PL (fase 2).

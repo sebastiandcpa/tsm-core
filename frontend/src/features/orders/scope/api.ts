@@ -5,6 +5,7 @@ import type {
   ScopeSite,
   StructurePreview,
   StructureSeries,
+  TemplatePreview,
 } from './types'
 
 interface ScopeResponse { data: OrderScope }
@@ -52,7 +53,11 @@ export async function retireScope(orderId: number, itemId: number, payload: {
   return (await postJson<ScopeResponse>(`${base(orderId)}/scope/items/${itemId}/retire`, payload)).data
 }
 
-type StructureOptions = StructureSeries & { tipo_diseno?: string | null; site_id?: number | null }
+type StructureOptions = StructureSeries & {
+  tipo_diseno?: string | null
+  site_id?: number | null
+  tipo_id?: number | null
+}
 
 export async function previewStructures(orderId: number, itemId: number, payload: StructureOptions) {
   return (await postJson<{ data: StructurePreview }>(
@@ -105,4 +110,35 @@ export async function createSite(payload: {
   permitir_homonimo?: boolean
 }) {
   return (await postJson<{ data: ScopeSite }>('/api/v1/sites', payload)).data
+}
+
+export async function createStructureType(orderId: number, payload: { codigo: string; nombre?: string | null }) {
+  return (await postJson<ScopeResponse>(`${base(orderId)}/scope/types`, payload)).data
+}
+
+export async function updateStructureType(orderId: number, typeId: number, payload: {
+  expected_version: number
+  codigo?: string
+  nombre?: string | null
+}) {
+  return (await patchJson<ScopeResponse>(`${base(orderId)}/scope/types/${typeId}`, payload)).data
+}
+
+type TemplatePayload = { pl_id: number | null; expected_version: number }
+
+export async function previewTypeTemplate(orderId: number, typeId: number, payload: TemplatePayload) {
+  return (await postJson<{ data: { plantilla: TemplatePreview | null } }>(
+    `${base(orderId)}/scope/types/${typeId}/template?dry_run=1`, payload,
+  )).data.plantilla
+}
+
+export async function setTypeTemplate(orderId: number, typeId: number, payload: TemplatePayload) {
+  return (await postJson<ScopeResponse>(`${base(orderId)}/scope/types/${typeId}/template`, payload)).data
+}
+
+export async function assignStructureType(orderId: number, payload: {
+  tipo_id: number | null
+  estructuras: { id: number; version: number }[]
+}) {
+  return (await postJson<ScopeResponse>(`${base(orderId)}/structures/type`, payload)).data
 }

@@ -9,6 +9,7 @@ import { ProductionRouteRibbon, ProductionProcessSidebar } from './ProductionRou
 import { ExecutionModal } from './ExecutionModal'
 import { PackingListManager } from './PackingListManager'
 import { ProductionRouteEditor } from './ProductionRouteEditor'
+import { StructureBatchPanel } from './StructureBatchPanel'
 import type { ProductionOrderWorkspace, ProductionProcessSummary } from '../types'
 
 interface ProductionPanelProps {
@@ -109,6 +110,12 @@ export function ProductionPanel({ orderId, onChanged }: ProductionPanelProps) {
           </ul>
         </details>
       )}
+      {workspace.capabilities.structure_batches && <StructureBatchPanel
+        orderId={workspace.order.id}
+        canEdit={workspace.capabilities.edit}
+        refreshKey={reloadKey}
+        onChanged={() => { setReloadKey((key) => key + 1); onChanged?.() }}
+      />}
       <div className="production-workspace">
         <aside className="production-sidebar">
           <PackingListRail

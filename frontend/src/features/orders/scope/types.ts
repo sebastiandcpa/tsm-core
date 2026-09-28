@@ -82,9 +82,45 @@ export interface ScopeStructure {
   motivo_retiro: string | null
   fecha_retiro: string | null
   version: number
+  /** `null` sin tipo, o mientras la base no tenga la revisión 0074. */
+  tipo_id: number | null
+}
+
+/** Estructuras iguales de la OT y la plantilla (PL) de la que salen. */
+export interface ScopeType {
+  id: number
+  codigo: string
+  nombre: string | null
+  pl_id: number | null
+  version: number
+  estructuras_activas: number
+  plantilla: {
+    pl_id: number
+    nombre: string
+    /** Estructuras que cubren las cantidades del PL: el divisor por estructura. */
+    n: number
+    cubre: string[]
+    /** Ya hay avance por estructura: la cobertura no cambia sin revisión del PL. */
+    congelada: boolean
+  } | null
+  /** Las estructuras activas del tipo no coinciden con la cobertura. */
+  desfase: boolean
+}
+
+export interface TemplatePreview {
+  pl_id: number
+  pl_nombre: string
+  n: number
+  estructuras: { id: number; codigo: string }[]
+  marcas: number
+  no_divisibles: { componente_id: number; marca: string; cantidad: number }[]
+  total_no_divisibles: number
 }
 
 export interface OrderScope {
+  /** `null` mientras la base no tenga la revisión 0074. */
+  tipos: ScopeType[] | null
+  packing_lists: { id: number; nombre: string }[]
   orden: {
     id: number
     numero: string
@@ -115,6 +151,7 @@ export interface StructurePreview {
   cantidad_confirmada: number | null
   tipo_diseno: string | null
   site: ScopeSite | null
+  tipo?: { id: number; codigo: string; nombre: string | null } | null
 }
 
 export type StructureSeries =

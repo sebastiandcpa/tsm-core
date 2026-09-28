@@ -1,0 +1,479 @@
+/* ===== AVANCE POR ESTRUCTURAS =====
+   Instrumento de planta sobre la matriz: un riel con cuántas estructuras están
+   completas en cada proceso, la tabla estructura × proceso y el registro por
+   lote. Verde sólo para lo completo de verdad (Data-Earns-Color). */
+
+.batch-panel {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px 14px;
+}
+
+.batch-panel__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.batch-panel__header h2 {
+  margin: 0;
+  color: var(--tsm-fg-default);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+.batch-panel__header p {
+  margin: 3px 0 0;
+  color: var(--tsm-fg-muted);
+  font-size: 12px;
+}
+
+.batch-panel .button {
+  gap: 6px;
+}
+
+.batch-panel__notice,
+.batch-panel__error {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  padding: 7px 11px;
+  border: 1px solid var(--tsm-success-border);
+  border-radius: var(--tsm-radius-control);
+  background: var(--tsm-success-bg);
+  color: var(--tsm-success-fg);
+  font-size: 12.5px;
+}
+
+.batch-panel__error {
+  border-color: var(--tsm-danger-border);
+  background: var(--tsm-danger-bg);
+  color: var(--tsm-danger-fg);
+}
+
+.batch-muted {
+  color: var(--tsm-fg-muted);
+  font-weight: 500;
+}
+
+/* Riel: una sola envolvente con divisores, como los KPI. */
+.batch-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--tsm-border);
+  border-radius: var(--tsm-radius-control);
+  list-style: none;
+}
+
+.batch-summary li {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  padding: 8px 11px;
+  border-right: 1px solid var(--tsm-border);
+  border-bottom: 1px solid var(--tsm-border);
+  margin: 0 -1px -1px 0;
+}
+
+.batch-summary span {
+  color: var(--tsm-fg-subtle);
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.batch-summary strong {
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.batch-summary small {
+  overflow: hidden;
+  color: var(--tsm-fg-muted);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.batch-summary li.is-complete strong {
+  color: var(--tsm-success-fg);
+}
+
+/* Tablas: la envolvente desplaza, la página no. */
+.batch-table-wrap {
+  position: relative;
+  min-width: 0;
+  overflow-x: auto;
+  border: 1px solid var(--tsm-border);
+  border-radius: var(--tsm-radius-control);
+}
+
+.batch-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.batch-table :is(th, td) {
+  height: var(--tsm-row-height, 34px);
+  padding: 5px 10px;
+  border-top: 1px solid var(--tsm-border);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.batch-table thead th {
+  border-top: 0;
+  border-bottom: 1px solid var(--tsm-border-strong);
+  background: var(--tsm-bg-surface-subtle);
+  color: var(--tsm-fg-subtle);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.batch-table tbody th {
+  font-weight: 700;
+}
+
+.batch-table .col-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.batch-table .col-status {
+  text-align: center;
+}
+
+.batch-table tbody tr:hover > :is(td, th) {
+  background: var(--tsm-bg-hover);
+}
+
+.batch-table tr.is-retired > :is(td, th) {
+  color: var(--tsm-fg-muted);
+}
+
+.batch-cell {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.batch-cell--completo {
+  color: var(--tsm-success-fg);
+}
+
+.batch-cell--parcial {
+  color: var(--tsm-fg-default);
+}
+
+.batch-cell--pendiente,
+.batch-cell--no_aplica {
+  color: var(--tsm-fg-muted);
+}
+
+.batch-history summary {
+  cursor: pointer;
+  color: var(--tsm-fg-brand);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.batch-history .batch-table-wrap {
+  margin-top: 8px;
+}
+
+/* ===== DIÁLOGO DE LOTE ===== */
+.batch-dialog {
+  width: min(720px, calc(100vw - 32px));
+}
+
+.batch-dialog--narrow {
+  width: min(480px, calc(100vw - 32px));
+}
+
+/* El formulario envuelve cabecera, cuerpo y pie: tiene que ser la columna
+   flexible del modal para que el cuerpo desplace y el pie quede a la vista. */
+.batch-dialog > form {
+  display: flex;
+  min-height: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+}
+
+.batch-dialog__body {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+}
+
+.batch-field {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.batch-field legend {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.batch-segmented {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  justify-self: start;
+  padding: 2px;
+  border: 1px solid var(--tsm-border);
+  border-radius: var(--tsm-radius-control);
+  background: var(--tsm-bg-surface-subtle);
+}
+
+.batch-segmented button {
+  min-height: 28px;
+  padding: 0 11px;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--tsm-fg-subtle);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.batch-segmented button.is-selected {
+  border-color: var(--tsm-border);
+  background: var(--tsm-bg-surface);
+  color: var(--tsm-fg-default);
+  box-shadow: 0 1px 2px rgba(24, 40, 50, 0.08);
+}
+
+.batch-shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.batch-shortcuts .button--compact,
+.batch-marks .button--compact,
+.batch-panel .button--compact {
+  min-height: var(--tsm-control-height, 30px);
+  padding: 0 10px;
+  font-size: 12px;
+}
+
+.batch-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.batch-chips__label {
+  min-width: 64px;
+  color: var(--tsm-fg-subtle);
+  font-size: 11px;
+  font-weight: 650;
+}
+
+/* Chip de estructura: contorno cuando está elegida, como el botón primario. */
+.batch-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--tsm-border-strong);
+  border-radius: var(--tsm-radius-control);
+  background: var(--tsm-bg-surface);
+  color: var(--tsm-fg-default);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.batch-chip:hover {
+  background: var(--tsm-bg-selected);
+}
+
+.batch-chip.is-selected {
+  border-width: 1.5px;
+  border-color: var(--tsm-fg-brand);
+  background: var(--tsm-bg-selected);
+}
+
+.batch-chip.is-done > svg {
+  color: var(--tsm-success-fg);
+}
+
+.batch-chip:focus-visible,
+.batch-segmented button:focus-visible {
+  outline: 2px solid var(--tsm-border-focus);
+  outline-offset: 1px;
+}
+
+.batch-options {
+  display: grid;
+  gap: 6px;
+  font-size: 12.5px;
+}
+
+.batch-options label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.batch-options small {
+  flex-basis: 100%;
+  padding-left: 22px;
+  color: var(--tsm-fg-muted);
+}
+
+.batch-marks {
+  display: grid;
+  gap: 6px;
+}
+
+.batch-marks__bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.batch-marks__bar input {
+  flex: 1 1 180px;
+  min-height: var(--tsm-control-height-lg, 32px);
+  padding: 0 10px;
+  border: 1px solid var(--tsm-border-strong);
+  border-radius: var(--tsm-radius-control);
+  background: var(--tsm-bg-surface);
+  color: var(--tsm-fg-default);
+  font: inherit;
+  font-size: 12.5px;
+}
+
+.batch-marks ul {
+  display: grid;
+  max-height: 200px;
+  margin: 0;
+  padding: 4px 0;
+  overflow-y: auto;
+  border: 1px solid var(--tsm-border);
+  border-radius: var(--tsm-radius-control);
+  list-style: none;
+  font-size: 12.5px;
+}
+
+.batch-marks li {
+  padding: 0 10px;
+}
+
+.batch-marks li label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  cursor: pointer;
+}
+
+.batch-preview {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--tsm-border);
+  border-radius: var(--tsm-radius-control);
+  background: var(--tsm-bg-surface-subtle);
+  font-size: 12.5px;
+}
+
+.batch-preview p {
+  margin: 0;
+}
+
+.batch-preview__totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 22px;
+  margin: 0;
+}
+
+.batch-preview__totals dt {
+  color: var(--tsm-fg-subtle);
+  font-size: 10.5px;
+  font-weight: 650;
+  letter-spacing: 0.035em;
+  text-transform: uppercase;
+}
+
+.batch-preview__totals dd {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.batch-preview .batch-table-wrap {
+  max-height: 220px;
+  overflow-y: auto;
+  background: var(--tsm-bg-surface);
+}
+
+.batch-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 7px 10px;
+  border: 1px solid var(--tsm-info-border);
+  border-radius: var(--tsm-radius-control);
+  background: var(--tsm-info-bg);
+  color: var(--tsm-info-fg);
+}
+
+.batch-note > svg {
+  flex: 0 0 auto;
+  margin-top: 2px;
+}
+
+.batch-note--warning {
+  border-color: var(--tsm-warning-border);
+  background: var(--tsm-warning-bg);
+  color: var(--tsm-warning-fg);
+}
+
+.batch-note ul {
+  margin: 4px 0 8px;
+  padding-left: 18px;
+}
+
+@media (pointer: coarse) {
+  .batch-chip,
+  .batch-segmented button,
+  .batch-shortcuts .button--compact,
+  .batch-marks .button--compact,
+  .batch-panel .button--compact {
+    min-height: 36px;
+  }
+
+  .batch-marks li label {
+    min-height: 40px;
+  }
+}

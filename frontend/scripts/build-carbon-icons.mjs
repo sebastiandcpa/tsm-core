@@ -102,6 +102,11 @@ const ICONS = {
   themeLight: 'sun',
   themeDark: 'moon',
   apps: ['app-switcher', 'grid'],
+
+  // Alcance y avance por estructuras
+  add: 'add',
+  location: 'location',
+  subtract: ['subtract--alt', 'subtract'],
 };
 
 /** Inner markup only: no transparent artboard rectangles, styles or ids. */

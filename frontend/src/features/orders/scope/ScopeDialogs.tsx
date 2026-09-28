@@ -12,6 +12,11 @@ import {
   retireStructure,
   searchSites,
   updateStructure,
+  assignStructureType,
+  createStructureType,
+  previewTypeTemplate,
+  setTypeTemplate,
+  updateStructureType,
 } from './api'
 import type {
   OrderScope,
@@ -20,8 +25,10 @@ import type {
   ScopeSite,
   ScopeStructure,
   ScopeSubOt,
+  ScopeType,
   StructurePreview,
   StructureSeries,
+  TemplatePreview,
 } from './types'
 
 const quantityFormatter = new Intl.NumberFormat('es-PE', { maximumFractionDigits: 3 })
@@ -218,7 +225,14 @@ function seriesFrom(mode: 'series' | 'list', fields: { prefix: string; start: st
   return { prefijo: fields.prefix, inicio: start, cantidad: count, digitos: digits }
 }
 
-export function CreateStructuresDialog({ item, ...common }: Common & { item: ScopeItem }) {
+export function CreateStructuresDialog({ items, initialItemId, types, ...common }: Common & {
+  /** Alcances por estructuras vivos; el diálogo deja elegir si hay más de uno. */
+  items: ScopeItem[]
+  initialItemId?: number
+  types: ScopeType[] | null
+}) {
+  const [itemId, setItemId] = useState<number>(initialItemId ?? items[0]?.id)
+  const item = items.find((entry) => entry.id === itemId) ?? items[0]
   const confirmed = item.estado === 'CONFIRMADO' ? item.cantidad_confirmada : null
   const remaining = confirmed !== null ? Math.max(confirmed - item.estructuras.activas, 0) : null
   const [mode, setMode] = useState<'series' | 'list'>('series')
@@ -226,17 +240,19 @@ export function CreateStructuresDialog({ item, ...common }: Common & { item: Sco
     prefix: 'T', start: String(item.estructuras.activas + item.estructuras.retiradas + 1),
     count: remaining !== null ? String(remaining || 1) : '1', digits: '2', list: '',
   })
+  const [typeId, setTypeId] = useState<string>(types?.length === 1 ? String(types[0].id) : '')
   const [design, setDesign] = useState('')
   const [preview, setPreview] = useState<StructurePreview | null>(null)
   const [previewKey, setPreviewKey] = useState('')
   const { busy, error, setError, run } = useSubmit(common.onConflict)
   const series = seriesFrom(mode, fields)
-  const key = JSON.stringify([series, design])
+  const options = () => ({ tipo_diseno: design || null, ...(typeId ? { tipo_id: Number(typeId) } : {}) })
+  const key = JSON.stringify([item.id, series, design, typeId])
 
   async function loadPreview() {
     if (!series) return
     await run(async () => {
-      const result = await previewStructures(common.orderId, item.id, { ...series, tipo_diseno: design || null })
+      const result = await previewStructures(common.orderId, item.id, { ...series, ...options() })
       setPreview(result)
       setPreviewKey(key)
     }, 'No se pudo preparar la vista previa.')
@@ -264,11 +280,19 @@ export function CreateStructuresDialog({ item, ...common }: Common & { item: Sco
         return
       }
       void run(async () => {
-        const scope = await createStructures(common.orderId, item.id, { ...series, tipo_diseno: design || null })
+        const scope = await createStructures(common.orderId, item.id, { ...series, ...options() })
         common.onSaved(scope, `${preview.total} estructuras creadas. El site queda pendiente hasta asignarlo.`)
       }, 'No se pudieron crear las estructuras.')
     }}
   >
+    {items.length > 1 && <div className="field">
+      <label htmlFor="structure-scope">Alcance</label>
+      <select id="structure-scope" value={item.id} onChange={(event) => { setItemId(Number(event.target.value)); setPreview(null) }}>
+        {items.map((entry) => <option key={entry.id} value={entry.id}>
+          {entry.sub_ot ? `Sub-OT ${entry.sub_ot.numero || entry.sub_ot.id}` : 'Sin Sub-OT'} · {entry.descripcion || entry.unidad}
+        </option>)}
+      </select>
+    </div>}
     <p className="panel-note">
       {confirmed !== null
         ? <>Alcance confirmado: {formatQuantity(confirmed)} {item.unidad}. Ya hay {item.estructuras.activas} identificadas; se pueden crear {remaining}.</>
@@ -289,11 +313,138 @@ export function CreateStructuresDialog({ item, ...common }: Common & { item: Sco
       <textarea id="structure-list" rows={4} value={fields.list} placeholder={'T01\nT02\nP-03'} onChange={(event) => update({ list: event.target.value })} />
       <p className="field__hint">Uno por línea, o separados por comas.</p>
     </div>}
-    <div className="field"><div className="field__label"><label htmlFor="structure-design">Tipo o diseño</label><span className="field__optional">Opcional</span></div><input id="structure-design" type="text" maxLength={120} value={design} placeholder="TAC 21 m" onChange={(event) => { setDesign(event.target.value); setPreview(null) }} /></div>
+    <div className="scope-dialog__row">
+      {types !== null && <div className="field">
+        <label htmlFor="structure-type-id">Tipo</label>
+        <select id="structure-type-id" value={typeId} onChange={(event) => { setTypeId(event.target.value); setPreview(null) }}>
+          <option value="">Sin tipo</option>
+          {types.map((type) => <option key={type.id} value={type.id}>Tipo {type.codigo}{type.nombre ? ` · ${type.nombre}` : ''}</option>)}
+        </select>
+      </div>}
+      <div className="field"><div className="field__label"><label htmlFor="structure-design">Diseño</label><span className="field__optional">Opcional</span></div><input id="structure-design" type="text" maxLength={120} value={design} placeholder="TAC 21 m" onChange={(event) => { setDesign(event.target.value); setPreview(null) }} /></div>
+    </div>
     {ready && <div className="scope-preview" aria-live="polite">
-      <p><strong>{preview.total}</strong> estructuras: {shown.slice(0, 8).join(', ')}{shown.length > 8 && ` … ${shown[shown.length - 1]}`}</p>
+      <p><strong>{preview.total}</strong> estructuras{preview.tipo ? ` de tipo ${preview.tipo.codigo}` : ''}: {shown.slice(0, 8).join(', ')}{shown.length > 8 && ` … ${shown[shown.length - 1]}`}</p>
       <p className="field__hint">Quedarán {preview.activas_despues} activas en este alcance{preview.cantidad_confirmada !== null && ` de ${preview.cantidad_confirmada} confirmadas`}.</p>
     </div>}
+  </DialogFrame>
+}
+
+// --- Tipos y plantilla -----------------------------------------------------------
+
+export function TypeDialog({ type, ...common }: Common & { type: ScopeType | null }) {
+  const [code, setCode] = useState(type?.codigo ?? '')
+  const [name, setName] = useState(type?.nombre ?? '')
+  const { busy, error, run } = useSubmit(common.onConflict)
+  return <DialogFrame
+    title={type ? `Editar tipo ${type.codigo}` : 'Nuevo tipo de estructura'}
+    busy={busy}
+    error={error}
+    submitLabel={type ? 'Guardar' : 'Crear tipo'}
+    submitDisabled={!code.trim()}
+    onClose={common.onClose}
+    returnFocus={common.returnFocus}
+    onSubmit={() => run(async () => {
+      const scope = type
+        ? await updateStructureType(common.orderId, type.id, { expected_version: type.version, codigo: code, nombre: name || null })
+        : await createStructureType(common.orderId, { codigo: code, nombre: name || null })
+      common.onSaved(scope, type ? 'Tipo actualizado.' : `Tipo ${code.toUpperCase()} creado. Vincula su plantilla para registrar avance por estructura.`)
+    }, 'No se pudo guardar el tipo.')}
+  >
+    <p className="panel-note">Un tipo agrupa estructuras iguales que salen de la misma plantilla (Packing List). No comparte avance: cada estructura conserva el suyo.</p>
+    <div className="scope-dialog__row">
+      <div className="field"><label htmlFor="type-code">Código</label><input id="type-code" type="text" required maxLength={20} value={code} placeholder="A" onChange={(event) => setCode(event.target.value.toUpperCase())} /></div>
+      <div className="field"><div className="field__label"><label htmlFor="type-name">Nombre</label><span className="field__optional">Opcional</span></div><input id="type-name" type="text" maxLength={120} value={name} placeholder="Torre autosoportada 21 m" onChange={(event) => setName(event.target.value)} /></div>
+    </div>
+  </DialogFrame>
+}
+
+export function TemplateDialog({ type, packingLists, ...common }: Common & {
+  type: ScopeType
+  packingLists: { id: number; nombre: string }[]
+}) {
+  const [plId, setPlId] = useState<string>(type.pl_id ? String(type.pl_id) : '')
+  const [preview, setPreview] = useState<TemplatePreview | null>(null)
+  const [loading, setLoading] = useState(false)
+  const { busy, error, setError, run } = useSubmit(common.onConflict)
+
+  useEffect(() => {
+    if (!plId) {
+      setPreview(null)
+      return
+    }
+    let active = true
+    setLoading(true)
+    setError('')
+    previewTypeTemplate(common.orderId, type.id, { pl_id: Number(plId), expected_version: type.version })
+      .then((result) => { if (active) setPreview(result) })
+      .catch((reason: unknown) => { if (active) { setPreview(null); setError(errorText(reason, 'No se pudo revisar la plantilla.')) } })
+      .finally(() => { if (active) setLoading(false) })
+    return () => { active = false }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [plId])
+
+  const unchanged = String(type.pl_id ?? '') === plId
+  return <DialogFrame
+    title={`Plantilla del tipo ${type.codigo}`}
+    busy={busy}
+    error={error}
+    submitLabel={plId ? 'Vincular plantilla' : 'Quitar plantilla'}
+    submitDisabled={loading || (unchanged && !type.desfase) || (Boolean(plId) && !preview)}
+    onClose={common.onClose}
+    returnFocus={common.returnFocus}
+    onSubmit={() => run(async () => {
+      const scope = await setTypeTemplate(common.orderId, type.id, { pl_id: plId ? Number(plId) : null, expected_version: type.version })
+      common.onSaved(scope, plId ? 'Plantilla vinculada. Ya se puede registrar avance por estructura.' : 'Plantilla quitada.')
+    }, 'No se pudo vincular la plantilla.')}
+  >
+    <div className="field">
+      <label htmlFor="template-pl">Packing List</label>
+      <select id="template-pl" value={plId} onChange={(event) => setPlId(event.target.value)}>
+        <option value="">Sin plantilla</option>
+        {packingLists.map((pl) => <option key={pl.id} value={pl.id}>{pl.nombre}</option>)}
+      </select>
+      <p className="field__hint">Las cantidades del PL deben ser el total de las estructuras que cubre. La cantidad por estructura es ese total dividido entre ellas.</p>
+    </div>
+    {loading && <p className="scope-muted" aria-live="polite">Revisando la plantilla…</p>}
+    {preview && !loading && <div className="scope-preview" aria-live="polite">
+      <p>Cubrirá <strong>{preview.n}</strong> {preview.n === 1 ? 'estructura' : 'estructuras'}{preview.estructuras.length > 0 && `: ${preview.estructuras.map((row) => row.codigo).join(', ')}`}.</p>
+      <p className="field__hint">{preview.marcas} marcas de fabricación. {preview.total_no_divisibles
+        ? `${preview.total_no_divisibles} no se reparten exacto entre ${preview.n} y quedarán fuera del avance por estructura: ${preview.no_divisibles.slice(0, 6).map((row) => `${row.marca} (${row.cantidad})`).join(', ')}${preview.total_no_divisibles > 6 ? '…' : ''}.`
+        : 'Todas se reparten exacto.'}</p>
+    </div>}
+    {type.plantilla?.congelada && <p className="settings-form-error">Esta plantilla ya tiene avance por estructura: su cobertura no cambia sin una nueva revisión del Packing List.</p>}
+  </DialogFrame>
+}
+
+export function AssignTypeDialog({ structures, types, ...common }: Common & { structures: ScopeStructure[]; types: ScopeType[] }) {
+  const [typeId, setTypeId] = useState<string>('')
+  const [chosen, setChosen] = useState(false)
+  const { busy, error, run } = useSubmit(common.onConflict)
+  return <DialogFrame
+    title={`Asignar tipo · ${structures.length} ${structures.length === 1 ? 'estructura' : 'estructuras'}`}
+    busy={busy}
+    error={error}
+    submitLabel="Asignar tipo"
+    submitDisabled={!chosen}
+    onClose={common.onClose}
+    returnFocus={common.returnFocus}
+    onSubmit={() => run(async () => {
+      const scope = await assignStructureType(common.orderId, {
+        tipo_id: typeId ? Number(typeId) : null,
+        estructuras: structures.map((structure) => ({ id: structure.id, version: structure.version })),
+      })
+      common.onSaved(scope, 'Tipo asignado. La cobertura de la plantilla se actualiza al volver a vincularla.')
+    }, 'No se pudo asignar el tipo.')}
+  >
+    <p className="panel-note">Estructuras: {structures.slice(0, 10).map((row) => row.codigo).join(', ')}{structures.length > 10 && ` y ${structures.length - 10} más`}.</p>
+    <ul className="scope-site-list" aria-label="Tipos">
+      <li><label><input type="radio" name="type-choice" checked={chosen && typeId === ''} onChange={() => { setTypeId(''); setChosen(true) }} /> Sin tipo</label></li>
+      {types.map((type) => <li key={type.id}><label>
+        <input type="radio" name="type-choice" checked={chosen && typeId === String(type.id)} onChange={() => { setTypeId(String(type.id)); setChosen(true) }} />
+        Tipo {type.codigo}{type.nombre && <small>{type.nombre}</small>}
+      </label></li>)}
+    </ul>
   </DialogFrame>
 }
 
