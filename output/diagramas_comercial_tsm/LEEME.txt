@@ -1,0 +1,30 @@
+DIAGRAMAS DEL PROCESO COMERCIAL · TOP SOLUTION METAL S.A.C.
+
+Cada figura tiene tres versiones con el mismo nombre:
+  .drawio  Fuente editable en diagrams.net (Archivo > Abrir desde > Dispositivo)
+  .png     Imagen de alta resolución para insertar en Word
+  .svg     Versión vectorial para ampliar sin perder nitidez
+
+01 Mapa de procesos
+02 Flujograma As-Is
+03 Flujograma To-Be
+03_flujograma_to_be_word: variante compacta de To-Be para página carta vertical
+04 Modelo entidad-relación simplificado
+05 Prototipo A: tablero comercial
+06 Prototipo B: oportunidad y cotización
+07 Prototipo C: venta aprobada y seguimiento de OT
+
+Base del As-Is: PDF «Creación de orden de trabajo y flujo de información
+TSM & TSM_GROUP» entregado por el usuario. El PDF confirma
+la cotización y presupuesto, aprobación del cliente, creación de OT mediante
+macro y continuación en Ingeniería. La ruta sin aprobación o con cambios se
+marca expresamente como «no detallada»; no se afirma que la empresa omita
+esas actividades. El mapa, To-Be, base de datos y prototipos son propuestas
+académicas basadas en el informe del proyecto.
+
+ArgoUML se orienta a UML. Se usa diagrams.net para poder editar tanto los
+flujogramas como el mapa, el modelo de datos y los prototipos con formas y
+conectores independientes.
+
+Los PNG se generaron a 2x del lienzo lógico. Para reproducir los archivos,
+ejecutar generar_diagramas.py con Python y Pillow.

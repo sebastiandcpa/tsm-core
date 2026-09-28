@@ -1,0 +1,83 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net" modified="2026-09-27T00:00:00.000Z" agent="Codex" version="24.7.17" type="device">
+  <diagram id="02_flujograma_as_is" name="Flujograma As-Is">
+    <mxGraphModel dx="1300" dy="1250" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1300" pageHeight="1250" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="titulo" value="Flujograma As-Is" style="shape=rectangle;rounded=0;whiteSpace=wrap;html=0;fillColor=none;strokeColor=none;fontColor=#263445;fontFamily=Arial;fontSize=39;fontStyle=1;align=left;verticalAlign=middle;spacingLeft=14;dashed=0;strokeWidth=3;" vertex="1" parent="1">
+          <mxGeometry x="66" y="30" width="1168" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="subtitulo" value="Tramo comercial documentado · fuente: PDF entregado por la empresa" style="shape=rectangle;rounded=0;whiteSpace=wrap;html=0;fillColor=none;strokeColor=none;fontColor=#64748B;fontFamily=Arial;fontSize=23;fontStyle=0;align=left;verticalAlign=middle;spacingLeft=14;dashed=0;strokeWidth=3;" vertex="1" parent="1">
+          <mxGeometry x="67" y="84" width="1166" height="42" as="geometry" />
+        </mxCell>
+        <mxCell id="lane_com" value="" style="shape=rectangle;rounded=1;whiteSpace=wrap;html=0;fillColor=#F5F7F9;strokeColor=#A7B4C2;fontColor=#263445;fontFamily=Arial;fontSize=25;fontStyle=1;align=center;verticalAlign=middle;spacingLeft=0;dashed=0;strokeWidth=2;" vertex="1" parent="1">
+          <mxGeometry x="75" y="165" width="375" height="935" as="geometry" />
+        </mxCell>
+        <mxCell id="lane_cli" value="" style="shape=rectangle;rounded=1;whiteSpace=wrap;html=0;fillColor=#F5F7F9;strokeColor=#A7B4C2;fontColor=#263445;fontFamily=Arial;fontSize=25;fontStyle=1;align=center;verticalAlign=middle;spacingLeft=0;dashed=0;strokeWidth=2;" vertex="1" parent="1">
+          <mxGeometry x="462" y="165" width="370" height="935" as="geometry" />
+        </mxCell>
+        <mxCell id="lane_ing" value="" style="shape=rectangle;rounded=1;whiteSpace=wrap;html=0;fillColor=#F5F7F9;strokeColor=#A7B4C2;fontColor=#263445;fontFamily=Arial;fontSize=25;fontStyle=1;align=center;verticalAlign=middle;spacingLeft=0;dashed=0;strokeWidth=2;" vertex="1" parent="1">
+          <mxGeometry x="844" y="165" width="380" height="935" as="geometry" />
+        </mxCell>
+        <mxCell id="lane_label_com" value="COMERCIAL" style="shape=rectangle;rounded=0;whiteSpace=wrap;html=0;fillColor=none;strokeColor=none;fontColor=#263445;fontFamily=Arial;fontSize=27;fontStyle=1;align=center;verticalAlign=middle;spacingLeft=0;dashed=0;strokeWidth=3;" vertex="1" parent="1">
+          <mxGeometry x="100" y="180" width="325" height="55" as="geometry" />
+        </mxCell>
+        <mxCell id="lane_label_cli" value="CLIENTE" style="shape=rectangle;rounded=0;whiteSpace=wrap;html=0;fillColor=none;strokeColor=none;fontColor=#263445;fontFamily=Arial;fontSize=27;fontStyle=1;align=center;verticalAlign=middle;spacingLeft=0;dashed=0;strokeWidth=3;" vertex="1" parent="1">
+          <mxGeometry x="485" y="180" width="325" height="55" as="geometry" />
+        </mxCell>
+        <mxCell id="lane_label_ing" value="INGENIERÍA" style="shape=rectangle;rounded=0;whiteSpace=wrap;html=0;fillColor=none;strokeColor=none;fontColor=#263445;fontFamily=Arial;fontSize=27;fontStyle=1;align=center;verticalAlign=middle;spacingLeft=0;dashed=0;strokeWidth=3;" vertex="1" parent="1">
+          <mxGeometry x="865" y="180" width="335" height="55" as="geometry" />
+        </mxCell>
+        <mxCell id="a1" value="Prepara cotización y presupuesto&#10;(materiales, mano de obra y servicios)" style="shape=rectangle;rounded=1;whiteSpace=wrap;html=0;fillColor=#EAF2F9;strokeColor=#25689B;fontColor=#263445;fontFamily=Arial;fontSize=24;fontStyle=0;align=center;verticalAlign=middle;spacingLeft=0;dashed=0;strokeWidth=3;" vertex="1" parent="1">
+          <mxGeometry x="100" y="285" width="325" height="145" as="geometry" />
+        </mxCell>
+        <mxCell id="a2" value="Envía cotización al cliente" style="shape=rectangle;rounded=1;whiteSpace=wrap;html=0;fillColor=#EAF2F9;strokeColor=#25689B;fontColor=#263445;fontFamily=Arial;fontSize=25;fontStyle=0;align=center;verticalAlign=middle;spacingLeft=0;dashed=0;strokeWidth=3;" vertex="1" parent="1">
+          <mxGeometry x="100" y="495" width="325" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="d1" value="¿Cliente aprueba la cotización?" style="shape=rhombus;rounded=0;whiteSpace=wrap;html=0;fillColor=#FFFFFF;strokeColor=#A7B4C2;fontColor=#263445;fontFamily=Arial;fontSize=23;fontStyle=1;align=center;verticalAlign=middle;spacingLeft=0;dashed=0;strokeWidth=3;" vertex="1" parent="1">
+          <mxGeometry x="510" y="475" width="270" height="140" as="geometry" />
+        </mxCell>
+        <mxCell id="nd" value="Ruta no detallada&#10;en el documento" style="shape=rectangle;rounded=1;whiteSpace=wrap;html=0;fillColor=#FFF5E4;strokeColor=#A36B1D;fontColor=#263445;fontFamily=Arial;fontSize=24;fontStyle=0;align=center;verticalAlign=middle;spacingLeft=0;dashed=0;strokeWidth=3;" vertex="1" parent="1">
+          <mxGeometry x="505" y="680" width="290" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="a3" value="Genera la OT con el alcance&#10;mediante macro" style="shape=rectangle;rounded=1;whiteSpace=wrap;html=0;fillColor=#EAF2F9;strokeColor=#25689B;fontColor=#263445;fontFamily=Arial;fontSize=25;fontStyle=0;align=center;verticalAlign=middle;spacingLeft=0;dashed=0;strokeWidth=3;" vertex="1" parent="1">
+          <mxGeometry x="100" y="835" width="325" height="115" as="geometry" />
+        </mxCell>
+        <mxCell id="a4" value="Elabora planos, requerimiento de materiales y packing list" style="shape=rectangle;rounded=1;whiteSpace=wrap;html=0;fillColor=#EAF2F9;strokeColor=#25689B;fontColor=#263445;fontFamily=Arial;fontSize=23;fontStyle=0;align=center;verticalAlign=middle;spacingLeft=0;dashed=0;strokeWidth=3;" vertex="1" parent="1">
+          <mxGeometry x="868" y="825" width="330" height="135" as="geometry" />
+        </mxCell>
+        <mxCell id="a5" value="Continúan Logística, Producción y Almacén" style="shape=rectangle;rounded=1;whiteSpace=wrap;html=0;fillColor=#F5F7F9;strokeColor=#A7B4C2;fontColor=#263445;fontFamily=Arial;fontSize=23;fontStyle=0;align=center;verticalAlign=middle;spacingLeft=0;dashed=0;strokeWidth=3;" vertex="1" parent="1">
+          <mxGeometry x="868" y="990" width="330" height="86" as="geometry" />
+        </mxCell>
+        <mxCell id="note" value="El PDF no describe cómo se registra la solicitud inicial, el seguimiento de la oferta o los cambios pedidos por el cliente." style="shape=rectangle;rounded=0;whiteSpace=wrap;html=0;fillColor=none;strokeColor=none;fontColor=#64748B;fontFamily=Arial;fontSize=21;fontStyle=0;align=left;verticalAlign=middle;spacingLeft=14;dashed=0;strokeWidth=3;" vertex="1" parent="1">
+          <mxGeometry x="75" y="1140" width="1130" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=0;endArrow=block;endFill=1;strokeColor=#A7B4C2;strokeWidth=3;dashed=0;fontColor=#A7B4C2;fontSize=20;fontStyle=1;" edge="1" parent="1" source="a1" target="a2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_2" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=0;endArrow=block;endFill=1;strokeColor=#A7B4C2;strokeWidth=3;dashed=0;fontColor=#A7B4C2;fontSize=20;fontStyle=1;" edge="1" parent="1" source="a2" target="d1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_3" value="Sí" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=0;endArrow=block;endFill=1;strokeColor=#A7B4C2;strokeWidth=3;dashed=0;fontColor=#A7B4C2;fontSize=20;fontStyle=1;" edge="1" parent="1" source="d1" target="a3">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="450" y="615" />
+              <mxPoint x="450" y="795" />
+              <mxPoint x="262" y="795" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge_4" value="No / cambio" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=0;endArrow=block;endFill=1;strokeColor=#A36B1D;strokeWidth=3;dashed=1;fontColor=#A36B1D;fontSize=20;fontStyle=1;" edge="1" parent="1" source="d1" target="nd">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_5" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=0;endArrow=block;endFill=1;strokeColor=#A7B4C2;strokeWidth=3;dashed=0;fontColor=#A7B4C2;fontSize=20;fontStyle=1;" edge="1" parent="1" source="a3" target="a4">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_6" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=0;endArrow=block;endFill=1;strokeColor=#A7B4C2;strokeWidth=3;dashed=0;fontColor=#A7B4C2;fontSize=20;fontStyle=1;" edge="1" parent="1" source="a4" target="a5">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

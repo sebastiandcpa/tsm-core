@@ -1,0 +1,92 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net" modified="2026-09-27T00:00:00.000Z" agent="Codex" version="24.7.17" type="device">
+  <diagram id="05_prototipo_tablero" name="Prototipo A · tablero comercial">
+    <mxGraphModel dx="1400" dy="970" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1400" pageHeight="970" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="titulo" value="Prototipo A · tablero comercial" style="shape=rectangle;rounded=0;whiteSpace=wrap;html=0;fillColor=none;strokeColor=none;fontColor=#263445;fontFamily=Arial;fontSize=39;fontStyle=1;align=left;verticalAlign=middle;spacingLeft=14;dashed=0;strokeWidth=3;" vertex="1" parent="1">
+          <mxGeometry x="66" y="30" width="1268" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="subtitulo" value="Boceto funcional de baja fidelidad · los valores se completan con datos reales" style="shape=rectangle;rounded=0;whiteSpace=wrap;html=0;fillColor=none;strokeColor=none;fontColor=#64748B;fontFamily=Arial;fontSize=23;fontStyle=0;align=left;verticalAlign=middle;spacingLeft=14;dashed=0;strokeWidth=3;" vertex="1" parent="1">
+          <mxGeometry x="67" y="84" width="1266" height="42" as="geometry" />
+        </mxCell>
+        <mxCell id="dash_frame" value="" style="shape=rectangle;rounded=1;whiteSpace=wrap;html=0;fillColor=#FFFFFF;strokeColor=#A7B4C2;fontColor=#263445;fontFamily=Arial;fontSize=20;fontStyle=0;align=center;verticalAlign=middle;spacingLeft=0;dashed=0;strokeWidth=3;" vertex="1" parent="1">
+          <mxGeometry x="60" y="155" width="1280" height="755" as="geometry" />
+        </mxCell>
+        <mxCell id="dash_bar" value="" style="shape=rectangle;rounded=1;whiteSpace=wrap;html=0;fillColor=#263445;strokeColor=#263445;fontColor=#FFFFFF;fontFamily=Arial;fontSize=22;fontStyle=0;align=center;verticalAlign=middle;spacingLeft=0;dashed=0;strokeWidth=3;" vertex="1" parent="1">
+          <mxGeometry x="85" y="180" width="1230" height="75" as="geometry" />
+        </mxCell>
+        <mxCell id="dash_bar_title" value="GESTIÓN COMERCIAL" style="shape=rectangle;rounded=0;whiteSpace=wrap;html=0;fillColor=none;strokeColor=none;fontColor=#FFFFFF;fontFamily=Arial;fontSize=23;fontStyle=1;align=left;verticalAlign=middle;spacingLeft=14;dashed=0;strokeWidth=3;" vertex="1" parent="1">
+          <mxGeometry x="110" y="191" width="400" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="dash_bar_filters" value="Periodo [elegir]  ·  Responsable [todos]  ·  [+ Nueva]" style="shape=rectangle;rounded=0;whiteSpace=wrap;html=0;fillColor=none;strokeColor=none;fontColor=#FFFFFF;fontFamily=Arial;fontSize=20;fontStyle=0;align=left;verticalAlign=middle;spacingLeft=14;dashed=0;strokeWidth=3;" vertex="1" parent="1">
+          <mxGeometry x="600" y="191" width="680" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="dash_m1" value="Solicitudes&#10;[dato]" style="shape=rectangle;rounded=1;whiteSpace=wrap;html=0;fillColor=#EAF2F9;strokeColor=#25689B;fontColor=#263445;fontFamily=Arial;fontSize=25;fontStyle=1;align=center;verticalAlign=middle;spacingLeft=0;dashed=0;strokeWidth=3;" vertex="1" parent="1">
+          <mxGeometry x="95" y="290" width="280" height="112" as="geometry" />
+        </mxCell>
+        <mxCell id="dash_m2" value="Cotizadas&#10;[dato]" style="shape=rectangle;rounded=1;whiteSpace=wrap;html=0;fillColor=#EAF2F9;strokeColor=#25689B;fontColor=#263445;fontFamily=Arial;fontSize=25;fontStyle=1;align=center;verticalAlign=middle;spacingLeft=0;dashed=0;strokeWidth=3;" vertex="1" parent="1">
+          <mxGeometry x="405" y="290" width="280" height="112" as="geometry" />
+        </mxCell>
+        <mxCell id="dash_m3" value="Aceptadas&#10;[dato]" style="shape=rectangle;rounded=1;whiteSpace=wrap;html=0;fillColor=#EAF4EE;strokeColor=#2D715D;fontColor=#263445;fontFamily=Arial;fontSize=25;fontStyle=1;align=center;verticalAlign=middle;spacingLeft=0;dashed=0;strokeWidth=3;" vertex="1" parent="1">
+          <mxGeometry x="715" y="290" width="280" height="112" as="geometry" />
+        </mxCell>
+        <mxCell id="dash_m4" value="Ventas adjudicadas&#10;S/ [dato]" style="shape=rectangle;rounded=1;whiteSpace=wrap;html=0;fillColor=#EAF4EE;strokeColor=#2D715D;fontColor=#263445;fontFamily=Arial;fontSize=25;fontStyle=1;align=center;verticalAlign=middle;spacingLeft=0;dashed=0;strokeWidth=3;" vertex="1" parent="1">
+          <mxGeometry x="1025" y="290" width="280" height="112" as="geometry" />
+        </mxCell>
+        <mxCell id="dash_table" value="PRIORIDAD DE HOY" style="shape=rectangle;rounded=1;whiteSpace=wrap;html=0;fillColor=#263445;strokeColor=#263445;fontColor=#FFFFFF;fontFamily=Arial;fontSize=25;fontStyle=1;align=center;verticalAlign=middle;spacingLeft=0;dashed=0;strokeWidth=3;" vertex="1" parent="1">
+          <mxGeometry x="95" y="450" width="830" height="58" as="geometry" />
+        </mxCell>
+        <mxCell id="dash_h1" value="Cliente" style="shape=rectangle;rounded=1;whiteSpace=wrap;html=0;fillColor=#F5F7F9;strokeColor=#A7B4C2;fontColor=#263445;fontFamily=Arial;fontSize=21;fontStyle=1;align=center;verticalAlign=middle;spacingLeft=0;dashed=0;strokeWidth=3;" vertex="1" parent="1">
+          <mxGeometry x="105" y="525" width="200" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="dash_h2" value="Oferta" style="shape=rectangle;rounded=1;whiteSpace=wrap;html=0;fillColor=#F5F7F9;strokeColor=#A7B4C2;fontColor=#263445;fontFamily=Arial;fontSize=21;fontStyle=1;align=center;verticalAlign=middle;spacingLeft=0;dashed=0;strokeWidth=3;" vertex="1" parent="1">
+          <mxGeometry x="315" y="525" width="180" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="dash_h3" value="Próximo contacto" style="shape=rectangle;rounded=1;whiteSpace=wrap;html=0;fillColor=#F5F7F9;strokeColor=#A7B4C2;fontColor=#263445;fontFamily=Arial;fontSize=21;fontStyle=1;align=center;verticalAlign=middle;spacingLeft=0;dashed=0;strokeWidth=3;" vertex="1" parent="1">
+          <mxGeometry x="505" y="525" width="240" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="dash_h4" value="Acción" style="shape=rectangle;rounded=1;whiteSpace=wrap;html=0;fillColor=#F5F7F9;strokeColor=#A7B4C2;fontColor=#263445;fontFamily=Arial;fontSize=21;fontStyle=1;align=center;verticalAlign=middle;spacingLeft=0;dashed=0;strokeWidth=3;" vertex="1" parent="1">
+          <mxGeometry x="755" y="525" width="160" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="dash_r1" value="[cliente]" style="shape=rectangle;rounded=1;whiteSpace=wrap;html=0;fillColor=#FFFFFF;strokeColor=#A7B4C2;fontColor=#263445;fontFamily=Arial;fontSize=22;fontStyle=0;align=center;verticalAlign=middle;spacingLeft=0;dashed=0;strokeWidth=3;" vertex="1" parent="1">
+          <mxGeometry x="105" y="590" width="200" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="dash_r2" value="[versión]" style="shape=rectangle;rounded=1;whiteSpace=wrap;html=0;fillColor=#FFFFFF;strokeColor=#A7B4C2;fontColor=#263445;fontFamily=Arial;fontSize=22;fontStyle=0;align=center;verticalAlign=middle;spacingLeft=0;dashed=0;strokeWidth=3;" vertex="1" parent="1">
+          <mxGeometry x="315" y="590" width="180" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="dash_r3" value="[fecha]" style="shape=rectangle;rounded=1;whiteSpace=wrap;html=0;fillColor=#FFFFFF;strokeColor=#A7B4C2;fontColor=#263445;fontFamily=Arial;fontSize=22;fontStyle=0;align=center;verticalAlign=middle;spacingLeft=0;dashed=0;strokeWidth=3;" vertex="1" parent="1">
+          <mxGeometry x="505" y="590" width="240" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="dash_r4" value="[contactar]" style="shape=rectangle;rounded=1;whiteSpace=wrap;html=0;fillColor=#EAF2F9;strokeColor=#25689B;fontColor=#263445;fontFamily=Arial;fontSize=22;fontStyle=0;align=center;verticalAlign=middle;spacingLeft=0;dashed=0;strokeWidth=3;" vertex="1" parent="1">
+          <mxGeometry x="755" y="590" width="160" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="dash_r5" value="[cliente]" style="shape=rectangle;rounded=1;whiteSpace=wrap;html=0;fillColor=#FFFFFF;strokeColor=#A7B4C2;fontColor=#263445;fontFamily=Arial;fontSize=22;fontStyle=0;align=center;verticalAlign=middle;spacingLeft=0;dashed=0;strokeWidth=3;" vertex="1" parent="1">
+          <mxGeometry x="105" y="665" width="200" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="dash_r6" value="[versión]" style="shape=rectangle;rounded=1;whiteSpace=wrap;html=0;fillColor=#FFFFFF;strokeColor=#A7B4C2;fontColor=#263445;fontFamily=Arial;fontSize=22;fontStyle=0;align=center;verticalAlign=middle;spacingLeft=0;dashed=0;strokeWidth=3;" vertex="1" parent="1">
+          <mxGeometry x="315" y="665" width="180" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="dash_r7" value="[fecha]" style="shape=rectangle;rounded=1;whiteSpace=wrap;html=0;fillColor=#FFFFFF;strokeColor=#A7B4C2;fontColor=#263445;fontFamily=Arial;fontSize=22;fontStyle=0;align=center;verticalAlign=middle;spacingLeft=0;dashed=0;strokeWidth=3;" vertex="1" parent="1">
+          <mxGeometry x="505" y="665" width="240" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="dash_r8" value="[contactar]" style="shape=rectangle;rounded=1;whiteSpace=wrap;html=0;fillColor=#EAF2F9;strokeColor=#25689B;fontColor=#263445;fontFamily=Arial;fontSize=22;fontStyle=0;align=center;verticalAlign=middle;spacingLeft=0;dashed=0;strokeWidth=3;" vertex="1" parent="1">
+          <mxGeometry x="755" y="665" width="160" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="dash_side" value="EMBUDO DE VENTAS" style="shape=rectangle;rounded=1;whiteSpace=wrap;html=0;fillColor=#263445;strokeColor=#263445;fontColor=#FFFFFF;fontFamily=Arial;fontSize=24;fontStyle=1;align=center;verticalAlign=middle;spacingLeft=0;dashed=0;strokeWidth=3;" vertex="1" parent="1">
+          <mxGeometry x="970" y="450" width="335" height="58" as="geometry" />
+        </mxCell>
+        <mxCell id="dash_side2" value="Solicitadas → Cotizadas&#10;→ Aceptadas" style="shape=rectangle;rounded=1;whiteSpace=wrap;html=0;fillColor=#FFFFFF;strokeColor=#A7B4C2;fontColor=#263445;fontFamily=Arial;fontSize=25;fontStyle=0;align=center;verticalAlign=middle;spacingLeft=0;dashed=0;strokeWidth=3;" vertex="1" parent="1">
+          <mxGeometry x="970" y="525" width="335" height="170" as="geometry" />
+        </mxCell>
+        <mxCell id="dash_side3" value="Conversión&#10;[dato del periodo]" style="shape=rectangle;rounded=1;whiteSpace=wrap;html=0;fillColor=#EAF4EE;strokeColor=#2D715D;fontColor=#263445;fontFamily=Arial;fontSize=25;fontStyle=0;align=center;verticalAlign=middle;spacingLeft=0;dashed=0;strokeWidth=3;" vertex="1" parent="1">
+          <mxGeometry x="970" y="720" width="335" height="112" as="geometry" />
+        </mxCell>
+        <mxCell id="dash_note" value="La lista muestra a quién contactar hoy para recuperar cotizaciones pendientes." style="shape=rectangle;rounded=0;whiteSpace=wrap;html=0;fillColor=none;strokeColor=none;fontColor=#64748B;fontFamily=Arial;fontSize=21;fontStyle=0;align=left;verticalAlign=middle;spacingLeft=14;dashed=0;strokeWidth=3;" vertex="1" parent="1">
+          <mxGeometry x="95" y="845" width="1200" height="42" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
