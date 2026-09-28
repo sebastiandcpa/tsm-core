@@ -436,7 +436,7 @@ export function AttendanceTimesheet() {
       <label className="attendance-timesheet__toggle"><input type="checkbox" checked={onlyReview} onChange={event => setOnlyReview(event.target.checked)} />Mostrar solo incidencias</label>
       <label className="attendance-timesheet__toggle"><input type="checkbox" checked={includeInactive} onChange={event => setIncludeInactive(event.target.checked)} />Incluir inactivos</label>
       <button className="button button--secondary attendance-register__refresh" onClick={refresh} disabled={loading}><Icon name="refresh" size={15} />Actualizar</button>
-      <button ref={expandButton} type="button" className="button button--secondary attendance-timesheet__expand" aria-pressed={expanded} onClick={() => setExpanded(value => !value)}>{expanded ? 'Reducir tabla' : 'Ampliar tabla'}</button>
+      <button ref={expandButton} type="button" className="button button--secondary attendance-timesheet__expand" aria-label={expanded ? 'Reducir tabla' : 'Ampliar tabla'} title={expanded ? 'Reducir tabla (Esc)' : 'Ampliar tabla'} aria-pressed={expanded} onClick={() => setExpanded(value => !value)}><Icon name={expanded ? 'collapse' : 'expand'} size={16} /></button>
     </div>
     {error && <ApiErrorNotice error={error} retry={refresh} />}
     {loading && <SkeletonTable rows={8} />}

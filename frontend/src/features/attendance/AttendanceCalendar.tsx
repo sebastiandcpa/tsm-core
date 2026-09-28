@@ -55,6 +55,7 @@ function longDay(iso: string): string {
 
 export function AttendanceCalendar({ onOpenDay }: { onOpenDay?: (day: string) => void }) {
   const canManage = useCan('attendance.manage')
+  const localPreview = document.documentElement.dataset.attendancePreview === 'true'
   const today = plantToday()
   const [year, setYear] = useAttendancePreference('calendar.year', () => Number(today.slice(0, 4)))
   const [month, setMonth] = useAttendancePreference('calendar.month', () => Number(today.slice(5, 7)) - 1)
@@ -88,9 +89,9 @@ export function AttendanceCalendar({ onOpenDay }: { onOpenDay?: (day: string) =>
 
   // La actividad sólo existe hasta hoy: un mes futuro se dibuja con sus
   // feriados y sin cifras, en vez de pedir al servidor un rango imposible.
-  const until = to > today ? today : to
+  const until = localPreview ? to : to > today ? today : to
   useEffect(() => {
-    if (from > today) { setDaily([]); setActivityError(null); return }
+    if (from > today && !localPreview) { setDaily([]); setActivityError(null); return }
     let alive = true
     setActivityLoading(true); setActivityError(null)
     const params = new URLSearchParams({ from, to: until, group, page: '1', page_size: '1' })
@@ -99,17 +100,17 @@ export function AttendanceCalendar({ onOpenDay }: { onOpenDay?: (day: string) =>
       .catch(reason => { if (alive) { setDaily([]); setActivityError(reason as Error) } })
       .finally(() => { if (alive) setActivityLoading(false) })
     return () => { alive = false }
-  }, [from, until, today, reload, group])
+  }, [from, until, today, reload, group, localPreview])
 
   useEffect(() => {
-    if (selected > today) { setSelectedRows([]); return }
+    if (selected > today && !localPreview) { setSelectedRows([]); return }
     let alive = true
     const params = new URLSearchParams({ from: selected, to: selected, group, page_size: '100' })
     getJson<{ data: { rows: { person_id: number; name: string; status: string; issues: string[] }[] } }>(`/api/v1/attendance/history?${params}`)
       .then(response => { if (alive) setSelectedRows(response.data.rows.filter(row => row.issues.length || row.status === 'NO_RECORD')) })
       .catch(() => { if (alive) setSelectedRows([]) })
     return () => { alive = false }
-  }, [selected, group, reload, today])
+  }, [selected, group, reload, today, localPreview])
 
   // El padrón trae la fecha de cumpleaños; sólo cuentan los activos.
   useEffect(() => {
