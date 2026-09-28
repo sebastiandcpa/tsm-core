@@ -335,9 +335,9 @@
 .production-matrix tbody .matrix-field--pct.is-empty,
 .production-matrix tbody .matrix-field.is-na { color: var(--tsm-border-strong); font-weight: 600; }
 .production-matrix tbody .matrix-field--pct.is-zero { color: var(--tsm-fg-subtle); }
-.production-matrix tbody .matrix-field--pct.is-progress { background: var(--tsm-bg-selected); color: var(--tsm-fg-brand); }
+.production-matrix tbody .matrix-field--pct.is-progress { background: var(--tsm-progress-bg); color: var(--tsm-progress-fg); }
 .production-matrix tbody .matrix-field--pct.is-complete { background: var(--tsm-success-bg); color: var(--tsm-success-fg); font-weight: 700; }
-.production-matrix tbody tr:hover .matrix-field--pct.is-progress { background: var(--tsm-bg-selected); }
+.production-matrix tbody tr:hover .matrix-field--pct.is-progress { background: var(--tsm-progress-bg); }
 .production-matrix tbody tr:hover .matrix-field--pct.is-complete { background: var(--tsm-success-bg); }
 
 /* Row action restored from the historical matrix. It is pinned immediately

@@ -17,6 +17,7 @@
 }
 .orders-page .summary-strip.orders-kpis > button.summary-cell--dark { background: var(--tsm-brand-plate); }
 .orders-page .summary-strip.orders-kpis > button.is-active { background: var(--tsm-bg-selected); }
+.orders-page .summary-strip.orders-kpis > button.is-progress { background: var(--tsm-progress-bg); }
 .orders-page .summary-strip.orders-kpis > button.is-positive { background: var(--tsm-success-bg); }
 .orders-page .summary-strip.orders-kpis > button.is-danger { background: var(--tsm-danger-bg); }
 .orders-page .orders-kpis strong { font-size: 27px; font-weight: 650; }

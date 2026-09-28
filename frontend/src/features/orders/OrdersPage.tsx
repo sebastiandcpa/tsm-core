@@ -118,11 +118,12 @@ function catalogKpis(summary: OrderCatalogSummary): CatalogKpi[] {
     {
       id: 'no-empezada', label: 'No empezada', value: summary.no_empezada,
       hint: 'Sin fabricación iniciada', filter: 'No Empezado',
+      tone: 'is-idle', dot: true,
     },
     {
       id: 'en-proceso', label: 'En proceso', value: summary.en_proceso,
       hint: 'Fabricación en curso', filter: 'En Proceso',
-      tone: 'is-active', dot: true,
+      tone: 'is-progress', dot: true,
     },
     {
       id: 'terminada', label: 'Terminada', value: summary.terminado,

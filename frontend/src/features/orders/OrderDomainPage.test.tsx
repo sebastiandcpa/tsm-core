@@ -102,7 +102,7 @@ describe('production order edit header and lifecycle context', () => {
     expect(within(crumbs).getByRole('link', { name: 'Seguimiento / Producción' }).getAttribute('href'))
       .toBe('/production')
     const state = within(header).getByLabelText('Estado: En Proceso')
-    expect(within(state).getByText('En Proceso').classList.contains('status-badge--active')).toBe(true)
+    expect(within(state).getByText('En Proceso').classList.contains('status-badge--progress')).toBe(true)
     expect(within(header).queryByText('Estado')).toBeNull()
 
     const back = within(header).getByRole('link', { name: 'Volver a Producción' })

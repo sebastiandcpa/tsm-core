@@ -446,7 +446,7 @@ export function DashboardPage() {
     {error && <ApiErrorNotice error={error} retry={() => setRefreshToken((token) => token + 1)} />}
     <div className="dashboard-kpi-grid" aria-label="Indicadores actuales">
       <DashboardKpi label="OTs activas" value={integer.format(view.kpis.active_orders)} helper="Abiertas y no canceladas" tone="is-anchor" />
-      <DashboardKpi label="En producción" value={integer.format(view.kpis.in_production)} helper="Con algún proceso iniciado" tone="is-accent" />
+      <DashboardKpi label="En producción" value={integer.format(view.kpis.in_production)} helper="Con algún proceso iniciado" tone="is-progress" />
       <DashboardKpi label="Avance promedio" value={<>{decimal.format(view.kpis.average_progress)}<small>%</small></>} helper="De las OTs en vista" />
       <DashboardKpi
         label="Producción completa"

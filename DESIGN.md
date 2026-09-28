@@ -22,6 +22,8 @@ colors:
   attention-amber-soft: "#fdf1dc"
   danger-red: "#bc2b2b"
   information-cyan: "#0b6f88"
+  progress-cobalt: "#2156c4"
+  progress-cobalt-soft: "#e9effc"
 typography:
   display:
     fontFamily: "Figtree, Segoe UI, sans-serif"
@@ -139,7 +141,7 @@ La paleta es una escala mineral fría con un solo acento operativo estable y sem
 
 ### Primary
 
-- **Grafito:** identifica acciones primarias (como contorno), selección, referencias navegables y progreso activo. En oscuro se invierte a un gris claro (#c9d1db).
+- **Grafito:** identifica acciones primarias (como contorno), selección y referencias navegables. En oscuro se invierte a un gris claro (#c9d1db).
 - **Grafito fuerte:** refuerza hover y estados presionados.
 - **Grafito suave:** contiene selecciones y hover informativo.
 
@@ -149,6 +151,7 @@ La paleta es una escala mineral fría con un solo acento operativo estable y sem
 
 ### Tertiary
 
+- **Cobalto de proceso:** significa trabajo en curso (En proceso, En ejecución, avance parcial). Es color de estado, no acento: no pinta botones, enlaces ni navegación. En oscuro se aclara a #8db1ff.
 - **Verde verificado:** significa finalización o resultado positivo persistido.
 - **Ámbar de atención:** señala un dato pendiente o condición que requiere revisión.
 - **Rojo de peligro:** se reserva para error, fallo o acción destructiva.
@@ -166,7 +169,22 @@ La paleta es una escala mineral fría con un solo acento operativo estable y sem
 
 **The Graphite Restraint Rule.** El acento aparece en acción, selección, enlace o avance; no colorea paneles completos para decorar. Sobre un relleno de acento el texto usa `--tsm-fg-inverse`, nunca blanco fijo: en oscuro el grafito es claro.
 
-**The Data-Earns-Color Rule.** Verde, ámbar, rojo y cian solo aparecen cuando una condición de datos, seguridad o calidad justifica su significado.
+**The Data-Earns-Color Rule.** Verde, ámbar, rojo, cian y cobalto solo aparecen cuando una condición de datos, seguridad o calidad justifica su significado.
+
+**The Status Scale Rule.** Todo estado usa la misma escala (`StatusBadge`, tokens `--tsm-progress-*` y semánticos). Cada tono lleva color y forma de punto, para leerse sin color o con daltonismo, y ninguno se anima:
+
+| Estado | Tono | Punto |
+|---|---|---|
+| No empezado, Pendiente, Borrador, Preparación, Asignado | neutro | anillo vacío |
+| En proceso, En ejecución, En finalización, avance parcial | cobalto | medio lleno |
+| Terminado, Completado, Liberado, Entregado | verde | lleno |
+| En pausa, Standby, Pausado | ámbar | dos barras |
+| Observado, En revisión, Incompleto, Por vencer | ámbar | lleno |
+| Fuera de fecha, Vencido, Rechazado | rojo | rombo |
+| Cerrada | grafito | visto |
+| Cancelada, Anulada, Inactivo | gris tenue, borde punteado y tachado | raya |
+
+«Fuera de fecha» es una marca que acompaña al estado, nunca lo reemplaza. El rojo queda para lo que pide acción; lo cancelado ya no cuenta y por eso no es rojo.
 
 ## Typography
 
@@ -252,7 +270,7 @@ Todos los íconos son **IBM Carbon** (Apache-2.0): formas rellenas sobre una rej
 
 - **Header B:** cabecera sticky en papel sutil, peso 700, texto en caja normal y hairline fuerte.
 - **Rows:** altura densa, líneas finas sin cebra y hover tonal. Una fila seleccionable usa fondo grafito suave y marca lateral. Las referencias OT se leen como enlaces en grafito y peso 600.
-- **Numbers:** cifras tabulares alineadas a la derecha en columnas numéricas; progreso combina canal neutro, barra grafito y valor explícito.
+- **Numbers:** cifras tabulares alineadas a la derecha en columnas numéricas; progreso combina canal neutro, barra (cobalto si es parcial, verde si está completo) y valor explícito.
 - **Actions:** las acciones secundarias de una fila se agrupan bajo un menú Carbon ⋯; conservan nombres accesibles, permisos y acciones originales. El menú flota fuera del scroll de la tabla.
 - **Pagination:** muestra página actual y controles anterior/siguiente con flechas donde el módulo ya las ofrece.
 - **Overflow:** las columnas no desaparecen; la envolvente proporciona desplazamiento horizontal.
@@ -270,7 +288,7 @@ Los KPI comparables forman una sola superficie con divisores internos y una lín
 
 ### Data Visualizations
 
-Las visualizaciones usan canales neutros, grafito para actividad y verde para finalización real. Cada gráfico mantiene etiqueta, valor accesible y texto de contexto; una marca visual nunca sustituye el número ni inventa una dimensión ausente.
+Las visualizaciones usan canales neutros, cobalto para trabajo en curso y verde para finalización real. Cada gráfico mantiene etiqueta, valor accesible y texto de contexto; una marca visual nunca sustituye el número ni inventa una dimensión ausente.
 
 ## Do's and Don'ts
 

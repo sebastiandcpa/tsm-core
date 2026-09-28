@@ -46,8 +46,11 @@
 .summary-cell span i { display: block; width: 7px; height: 7px; flex: 0 0 auto; border-radius: 50%; background: var(--tsm-line-strong); }
 .summary-cell.is-active span i { background: var(--tsm-fg-brand); }
 .summary-cell.is-positive span i { background: var(--tsm-success-fg); }
+/* Misma forma de punto que la píldora de estado: anillo, medio, rombo. */
+.summary-cell.is-idle span i { background: transparent; box-shadow: inset 0 0 0 1.5px var(--tsm-fg-subtle); }
+.summary-cell.is-progress span i { background: linear-gradient(90deg, var(--tsm-progress-fg) 50%, transparent 50%); box-shadow: inset 0 0 0 1.5px var(--tsm-progress-fg); }
 .summary-cell.is-warning span i { background: var(--tsm-warning-fg); }
-.summary-cell.is-danger span i { background: var(--tsm-danger-fg); }
+.summary-cell.is-danger span i { background: var(--tsm-danger-fg); border-radius: 1px; transform: rotate(45deg) scale(.9); }
 
 /* ----- KPI del catálogo como filtros -----
    Siguen siendo KPI: mismo tamaño, mismo tono, misma tipografía. Lo único que
@@ -103,6 +106,8 @@
    solo: el punto y la cifra siguen llevando el mismo dato. */
 .summary-cell.is-active { background: var(--tsm-bg-selected); }
 .summary-cell.is-active strong { color: var(--tsm-fg-brand); }
+.summary-cell.is-progress { background: var(--tsm-progress-bg); }
+.summary-cell.is-progress strong { color: var(--tsm-progress-fg); }
 .summary-cell.is-positive { background: var(--tsm-success-bg); }
 .summary-cell.is-positive strong { color: var(--tsm-success-fg); }
 .summary-cell.is-warning { background: var(--tsm-warning-bg); }
@@ -206,10 +211,11 @@
 .table-progress { display: flex; min-width: 82px; flex-direction: column; gap: 5px; }
 .table-progress strong { color: var(--tsm-fg-default); font-size: 11.5px; font-weight: 600; text-align: left; }
 .table-progress strong.is-zero { color: var(--tsm-fg-subtle); }
-.table-progress strong.is-progress { color: var(--tsm-fg-brand); }
+.table-progress strong.is-progress { color: var(--tsm-progress-fg); }
 .table-progress strong.is-complete { color: var(--tsm-success-fg); }
 .table-progress i { display: block; height: 5px; overflow: hidden; background: var(--tsm-bg-track); border-radius: 99px; }
 .table-progress b { display: block; height: 100%; background: var(--tsm-fg-brand); border-radius: inherit; }
+.table-progress b.is-progress { background: var(--tsm-progress-fg); }
 .table-progress b.is-complete { background: var(--tsm-success-fg); }
 .table-progress b.is-zero { background: transparent; }
 
@@ -251,10 +257,31 @@
   background: currentColor;
 }
 
-.status-badge--active {
-  border-color: color-mix(in srgb, var(--tsm-brand-solid) 35%, transparent);
-  background: var(--tsm-bg-selected);
-  color: var(--tsm-fg-brand);
+/* Escala de estados (muestrario 2026-09-28). Cada tono tiene color Y forma de
+   punto, así el estado se lee también sin color o con daltonismo:
+   anillo = no empezado, medio = en proceso, lleno = terminado, barras = en
+   pausa, rombo = fuera de fecha, visto = cerrada, raya = cancelada.
+   Sin animación: una tabla con muchas OT activas no debe parpadear. */
+.status-badge--idle {
+  border-color: var(--tsm-border);
+  background: var(--tsm-bg-surface-subtle);
+  color: var(--tsm-fg-subtle);
+}
+
+.status-badge--idle::before {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px currentColor;
+}
+
+.status-badge--progress {
+  border-color: var(--tsm-progress-border);
+  background: var(--tsm-progress-bg);
+  color: var(--tsm-progress-fg);
+}
+
+.status-badge--progress::before {
+  background: linear-gradient(90deg, currentColor 50%, transparent 50%);
+  box-shadow: inset 0 0 0 1.5px currentColor;
 }
 
 .status-badge--positive {
@@ -263,10 +290,17 @@
   color: var(--tsm-success-fg);
 }
 
-.status-badge--neutral {
-  border-color: var(--tsm-border);
-  background: var(--tsm-bg-surface-subtle);
-  color: var(--tsm-fg-subtle);
+.status-badge--paused {
+  border-color: var(--tsm-warning-border);
+  background: var(--tsm-warning-bg);
+  color: var(--tsm-warning-fg);
+}
+
+.status-badge--paused::before {
+  width: 6px;
+  height: 8px;
+  border-radius: 0;
+  background: linear-gradient(90deg, currentColor 0 2px, transparent 2px 4px, currentColor 4px 6px);
 }
 
 .status-badge--warning {
@@ -279,6 +313,49 @@
   border-color: var(--tsm-danger-border);
   background: var(--tsm-danger-bg);
   color: var(--tsm-danger-fg);
+}
+
+.status-badge--danger::before {
+  border-radius: 1px;
+  transform: rotate(45deg);
+}
+
+.status-badge--closed {
+  border-color: color-mix(in srgb, var(--tsm-brand-solid) 35%, transparent);
+  background: var(--tsm-bg-selected);
+  color: var(--tsm-fg-brand);
+}
+
+.status-badge--closed::before {
+  width: 7px;
+  height: 4px;
+  border-radius: 0;
+  border-bottom: 1.5px solid currentColor;
+  border-left: 1.5px solid currentColor;
+  background: none;
+  transform: translateY(-1px) rotate(-45deg);
+}
+
+/* Cancelada no usa rojo: ya no cuenta y no pide acción. */
+.status-badge--cancelled {
+  border-color: var(--tsm-border-strong);
+  border-style: dashed;
+  background: transparent;
+  color: var(--tsm-fg-faint);
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+
+.status-badge--cancelled::before {
+  width: 7px;
+  height: 1.5px;
+  border-radius: 1px;
+}
+
+.status-badge--neutral {
+  border-color: var(--tsm-border);
+  background: var(--tsm-bg-surface-subtle);
+  color: var(--tsm-fg-subtle);
 }
 
 

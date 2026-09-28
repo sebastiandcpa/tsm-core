@@ -1,7 +1,7 @@
 /* ===== AVANCE POR ESTRUCTURAS =====
    Instrumento de planta sobre la matriz: un riel con cuántas estructuras están
    completas en cada proceso, la tabla estructura × proceso y el registro por
-   lote. Verde sólo para lo completo de verdad (Data-Earns-Color). */
+   lote. Verde para lo completo, cobalto para lo parcial (escala de estados). */
 
 .batch-panel {
   display: grid;
@@ -171,7 +171,7 @@
 }
 
 .batch-cell--parcial {
-  color: var(--tsm-fg-default);
+  color: var(--tsm-progress-fg);
 }
 
 .batch-cell--pendiente,

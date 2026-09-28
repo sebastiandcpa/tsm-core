@@ -157,12 +157,12 @@
 .dashboard-now-card__stage,
 .dashboard-now-card__tracking { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: 8px; }
 .dashboard-now-card__top strong { color: var(--tsm-fg-brand); font-family: var(--tsm-font-data); font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.dashboard-now-card__top small { color: var(--tsm-success-fg); font-size: 10.5px; font-weight: 700; }
+.dashboard-now-card__top small { color: var(--tsm-progress-fg); font-size: 10.5px; font-weight: 700; }
 .dashboard-now-card__client { overflow: hidden; color: var(--tsm-fg-faint); font-size: 10.5px; text-overflow: ellipsis; white-space: nowrap; }
 .dashboard-now-card__stage b { overflow: hidden; color: var(--tsm-fg-default); font-size: 10.5px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .dashboard-now-card__stage em { color: var(--tsm-fg-default); font-family: var(--tsm-font-data); font-size: 10.5px; font-style: normal; font-weight: 700; font-variant-numeric: tabular-nums; }
 .dashboard-now-card__progress { height: 5px; overflow: hidden; border-radius: 2px; background: var(--tsm-bg-track); }
-.dashboard-now-card__progress i { display: block; height: 100%; background: var(--tsm-brand-solid); transform-origin: left; animation: dashboard-bar-in 280ms cubic-bezier(.2, .8, .2, 1); }
+.dashboard-now-card__progress i { display: block; height: 100%; background: var(--tsm-progress-fg); transform-origin: left; animation: dashboard-bar-in 280ms cubic-bezier(.2, .8, .2, 1); }
 .dashboard-now-card__tracking { color: var(--tsm-fg-faint); font-size: 10.5px; }
 .dashboard-now-card__tracking b { color: var(--tsm-fg-brand); font-size: 10.5px; font-weight: 700; white-space: nowrap; }
 .dashboard-now__empty { display: grid; min-height: 82px; align-content: center; gap: 3px; padding: 12px 14px; background: var(--tsm-bg-surface-subtle); }
@@ -182,8 +182,9 @@
 .dashboard-kpi.is-anchor > span,
 .dashboard-kpi.is-anchor > small { color: color-mix(in srgb, var(--tsm-fg-on-plate) 72%, transparent); }
 .dashboard-kpi.is-anchor > strong { color: var(--tsm-fg-on-plate); }
-.dashboard-kpi.is-accent::before { background: var(--tsm-brand-solid); }
-.dashboard-kpi.is-accent > strong { color: var(--tsm-fg-brand); }
+/* KPI que cuenta OT en proceso: toma el color de ese estado. */
+.dashboard-kpi.is-progress::before { background: var(--tsm-progress-fg); }
+.dashboard-kpi.is-progress > strong { color: var(--tsm-progress-fg); }
 .dashboard-kpi.is-warning { background: var(--tsm-warning-bg); }
 .dashboard-kpi.is-warning::before { background: var(--tsm-warning-fg); }
 .dashboard-kpi.is-warning > strong { color: var(--tsm-warning-fg); }
@@ -224,7 +225,7 @@
 .dashboard-process-legend { display: flex; align-items: center; justify-content: flex-end; gap: 5px; }
 .dashboard-process-legend button { display: inline-flex; min-height: 26px; align-items: center; gap: 5px; padding: 3px 7px; border: 1px solid transparent; border-radius: 3px; background: transparent; color: var(--tsm-fg-subtle); cursor: pointer; font-size: var(--dashboard-chart-value-size); font-weight: 600; line-height: 1.25; }
 .dashboard-process-legend button::before { width: 7px; height: 7px; border-radius: 2px; background: var(--tsm-bg-track); content: ''; }
-.dashboard-process-legend button.is-in-progress::before { background: var(--tsm-brand-solid); }
+.dashboard-process-legend button.is-in-progress::before { background: var(--tsm-progress-fg); }
 .dashboard-process-legend button.is-completed::before { background: var(--tsm-success-fg); }
 .dashboard-process-legend button:hover { border-color: var(--tsm-border); background: var(--tsm-bg-hover); }
 .dashboard-process-legend button[aria-pressed='false'] { opacity: .45; text-decoration: line-through; }
@@ -241,7 +242,7 @@
 .dashboard-process-stack__track button:first-child { border-radius: 3px 0 0 3px; }
 .dashboard-process-stack__track button:last-child { border-radius: 0 3px 3px 0; }
 .dashboard-process-stack__track .is-not-started { background: var(--tsm-bg-track); box-shadow: inset 0 0 0 1px var(--tsm-border); }
-.dashboard-process-stack__track .is-in-progress { background: var(--tsm-brand-solid); }
+.dashboard-process-stack__track .is-in-progress { background: var(--tsm-progress-fg); }
 .dashboard-process-stack__track .is-completed { background: var(--tsm-success-fg); }
 .dashboard-process-stack__track button:hover,
 .dashboard-process-stack__track button:focus-visible,

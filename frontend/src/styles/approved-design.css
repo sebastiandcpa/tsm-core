@@ -104,6 +104,7 @@
 .summary-cell--dark small { color: rgba(247, 249, 250, .66); }
 .summary-cell--dark strong { color: var(--tsm-fg-on-plate); }
 .summary-cell.is-active { background: var(--tsm-bg-selected); }
+.summary-cell.is-progress { background: var(--tsm-progress-bg); }
 .summary-cell.is-positive { background: var(--tsm-success-bg); }
 .summary-cell.is-warning { background: var(--tsm-warning-bg); }
 .summary-cell.is-danger { background: var(--tsm-danger-bg); }

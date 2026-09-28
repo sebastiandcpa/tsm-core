@@ -75,6 +75,12 @@
   --tsm-alt-fg: #6b3fbe;
   --tsm-alt-bg: #efe9fb;
   --tsm-alt-border: #c9b6ee;
+  /* En proceso (muestrario de estados 2026-09-28). Tríada solo de estado: no
+     es acento de la app, que sigue en grafito. Cobalto para separarse del
+     verde de Terminado también con daltonismo rojo-verde. */
+  --tsm-progress-fg: #2156c4;
+  --tsm-progress-bg: #e9effc;
+  --tsm-progress-border: #b5c7ef;
 
   /* ---- Identidad de proceso ----
      El mismo proceso usa el mismo acento en toda la app. */
@@ -164,6 +170,9 @@
     --tsm-alt-fg: #b795f5;
     --tsm-alt-bg: #221a38;
     --tsm-alt-border: #463569;
+    --tsm-progress-fg: #8db1ff;
+    --tsm-progress-bg: #16213a;
+    --tsm-progress-border: #2d4270;
 
     --tsm-process-habilitado: #ff9d4d;
     --tsm-process-armado: #4db8f0;
@@ -240,6 +249,9 @@
   --tsm-alt-fg: #b795f5;
   --tsm-alt-bg: #221a38;
   --tsm-alt-border: #463569;
+  --tsm-progress-fg: #8db1ff;
+  --tsm-progress-bg: #16213a;
+  --tsm-progress-border: #2d4270;
 
   --tsm-process-habilitado: #ff9d4d;
   --tsm-process-armado: #4db8f0;
