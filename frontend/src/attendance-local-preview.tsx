@@ -78,18 +78,27 @@ window.fetch = async (input, init) => {
       const firstIn = issue === 'NO_RECORD' ? null : `${date}T${issue === 'LATE' ? '07:28' : '07:03'}:00-05:00`
       const lastOut = issue === 'NO_RECORD' || issue === 'MISSING_OUT' ? null : `${date}T16:02:00-05:00`
       return { date, person_id: person.id, name: person.name, group: person.group,
-        schedule: 'Planta · 07:00–16:00', first_in: firstIn, last_out: lastOut, jornal_minutes: issue === 'NO_RECORD' ? 0 : 480,
+        schedule: 'Planta · 07:00–16:00', scheduled: true,
+        schedule_start: `${date}T07:00:00-05:00`, schedule_end: `${date}T16:00:00-05:00`,
+        first_in: firstIn, last_out: lastOut, jornal_minutes: issue === 'NO_RECORD' ? 0 : 480,
         approved_jornal_minutes: issue === 'NO_RECORD' ? 0 : 480, overtime_minutes: 0, approved_overtime_minutes: 0,
         late_minutes: issue === 'LATE' ? 28 : 0, status: issue === 'NO_RECORD' ? 'NO_RECORD' : issue === 'MISSING_OUT' ? 'INCOMPLETE' : 'COMPLETE',
         mark_status: issue === 'NO_RECORD' ? 'NO_RECORD' : issue === 'MISSING_OUT' ? 'INCOMPLETE' : 'COMPLETE',
         issues: issue ? [issue] : [], raw_issues: issue ? [issue] : [], provisional: false, justification: null, manual_hours: false,
         marks: [], incident_resolutions: {} }
     }))
-    const filtered = searchParams.get('incidents') === 'true' ? rows.filter(row => row.issues.length) : rows
+    const baseRows = searchParams.get('incidents') === 'true' ? rows.filter(row => row.issues.length) : rows
+    const status = searchParams.get('status')
+    const issue = searchParams.get('issue')
+    const filtered = baseRows.filter(row => (!status || row.status === status) && (!issue || row.issues.includes(issue)))
+    const counts = (items: typeof rows) => ({
+      statuses: Object.fromEntries([...new Set(items.map(row => row.status))].map(key => [key, items.filter(row => row.status === key).length])),
+      issues: Object.fromEntries([...new Set(items.flatMap(row => row.issues))].map(key => [key, items.filter(row => row.issues.includes(key)).length])),
+    })
     return reply({ rows: filtered, total: filtered.length, page: 1, page_size: 50,
-      summary: { statuses: { NO_RECORD: rows.filter(row => row.status === 'NO_RECORD').length, COMPLETE: rows.filter(row => row.status === 'COMPLETE').length },
-        issues: { NO_RECORD: rows.filter(row => row.issues.includes('NO_RECORD')).length, LATE: rows.filter(row => row.issues.includes('LATE')).length, MISSING_OUT: rows.filter(row => row.issues.includes('MISSING_OUT')).length },
-        people: people.length, expected_minutes: 0, calculated_minutes: 0, timesheet_minutes: 0 }, daily })
+      facets: { total: baseRows.length, ...counts(baseRows) },
+      summary: { ...counts(filtered), people: new Set(filtered.map(row => row.person_id)).size,
+        expected_minutes: 0, calculated_minutes: 0, timesheet_minutes: 0 }, daily })
   }
   if (pathname.endsWith('/attendance/report')) return reply({ kind: searchParams.get('kind') || 'calculated', from: searchParams.get('from') || today, to: searchParams.get('to') || today, rows: [], summary: {}, daily: [], period_status: 'DRAFT' })
   return reply([])

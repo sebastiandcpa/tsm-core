@@ -714,6 +714,8 @@ def test_the_system_administrator_lists_the_terminals(attendance_admin, terminal
 
 def test_range_history_retains_inactive_marks_and_excludes_missing_from_incidents(attendance_admin, client, app, terminal):
     day = plant_day() - timedelta(days=1)
+    if day.weekday() == 6:
+        day -= timedelta(days=1)
     client.post('/api/v1/attendance/events', headers=_auth(terminal), json={'events': [
         {'hikvision_person_id': '1001', 'occurred_at': _plant_iso(day, 7, 0), 'hikvision_event_id': 9101, 'event_type': 'IN'},
         {'hikvision_person_id': '1001', 'occurred_at': _plant_iso(day, 17, 0), 'hikvision_event_id': 9102, 'event_type': 'OUT'},
@@ -730,11 +732,22 @@ def test_range_history_retains_inactive_marks_and_excludes_missing_from_incident
     assert data['summary']['people'] == 2
     assert data['summary']['statuses']['COMPLETE'] == 1
     assert data['daily'][0]['total'] == 2
+    unmarked_status = next(row['status'] for row in data['rows'] if row['person_id'] != terminal['person_id'])
+    filtered_status = attendance_admin.get(path + f'&include_inactive=true&status={unmarked_status}').get_json()['data']
+    assert filtered_status['total'] == 1
+    assert filtered_status['facets']['total'] == 2
+    assert filtered_status['facets']['statuses'] == {'COMPLETE': 1, unmarked_status: 1}
     recorded = next(row for row in data['rows'] if row['person_id'] == terminal['person_id'])
     assert recorded['status'] == 'COMPLETE'
+    assert datetime.fromisoformat(recorded['schedule_start']) == datetime.fromisoformat(_plant_iso(day, 7, 0))
+    assert datetime.fromisoformat(recorded['schedule_end']) == datetime.fromisoformat(_plant_iso(day, 16, 0))
     assert recorded['jornal_minutes'] + recorded['overtime_minutes'] == 540
-    pending = attendance_admin.get(path + '&include_inactive=true&incidents=true').get_json()['data']['rows']
+    incident_path = path + '&include_inactive=true&incidents=true'
+    pending = attendance_admin.get(incident_path).get_json()['data']['rows']
     assert len(pending) == 1 and pending[0]['issues'] == ['NO_RECORD']
+    filtered_issue = attendance_admin.get(incident_path + '&issue=NO_RECORD').get_json()['data']
+    assert filtered_issue['facets']['total'] == 1
+    assert filtered_issue['facets']['issues']['NO_RECORD'] == 1
     second_page = attendance_admin.get(path + '&include_inactive=true&page_size=1&page=2').get_json()['data']
     assert second_page['page'] == 2
     assert second_page['summary'] == data['summary']

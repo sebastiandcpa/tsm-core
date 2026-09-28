@@ -68,11 +68,45 @@ it.each([false, true])('abre la justificación de %s en una ventana sin mover fi
     status: 'INCOMPLETE', issues: ['MISSING_OUT'], provisional: false, justification: null, manual_hours: false }
   vi.stubGlobal('fetch', vi.fn(async () => response({ rows: [row], total: 1, page: 1, page_size: 50 })))
   render(<SessionProvider user={{ id: 1, display_name: 'Administración', roles: ['administracion'], permissions: ['attendance.view', 'attendance.justify'] }}><AttendanceReport incidents={incidents} /></SessionProvider>)
-  await userEvent.click(await screen.findByRole('button', { name: 'Acciones de jornada de Persona de prueba' }))
   await userEvent.click(await screen.findByRole('button', { name: /Justificar la jornada de Persona/ }))
   expect(screen.getByRole('dialog', { name: /Persona de prueba/ })).toBeTruthy()
   expect(screen.getByRole('form', { name: /Justificar la jornada de Persona/ }).closest('table')).toBeNull()
   expect(screen.getByRole('table').querySelectorAll('tbody tr')).toHaveLength(1)
+})
+
+it('muestra Justificar y Revisar directamente en cada incidencia', async () => {
+  const row = { date: '2026-09-23', person_id: 1, name: 'Persona de prueba', group: 'PRODUCTION',
+    first_in: null, last_out: null, jornal_minutes: 0, overtime_minutes: 0, late_minutes: 0,
+    status: 'NO_RECORD', issues: ['NO_RECORD'], provisional: false, justification: null,
+    manual_hours: false, incident_resolutions: {} }
+  vi.stubGlobal('fetch', vi.fn(async () => response({ rows: [row], total: 1, page: 1, page_size: 50 })))
+  render(<SessionProvider user={{ id: 1, display_name: 'Administración', roles: ['administracion'], permissions: ['attendance.view', 'attendance.justify'] }}><AttendanceReport incidents /></SessionProvider>)
+  await screen.findByRole('button', { name: 'Justificar la jornada de Persona de prueba' })
+  await userEvent.click(screen.getByRole('button', { name: 'Revisar las incidencias de Persona de prueba' }))
+  expect(screen.getByRole('dialog', { name: /Revisar · Persona de prueba/ })).toBeTruthy()
+})
+
+it('dibuja la jornada cerrada y deja una salida faltante como marca sin duración inventada', async () => {
+  sessionStorage.setItem('tsm.attendance.history.mode', '"people"')
+  const date = '2026-09-23'
+  const base = { date, group: 'PRODUCTION', schedule: 'Planta · 07:00–16:00', scheduled: true,
+    schedule_start: `${date}T07:00:00-05:00`, schedule_end: `${date}T16:00:00-05:00`,
+    jornal_minutes: 0, approved_jornal_minutes: 0, overtime_minutes: 0, approved_overtime_minutes: 0,
+    late_minutes: 0, status: 'INCOMPLETE', issues: [], provisional: false,
+    justification: null, manual_hours: false, marks: [] }
+  const rows = [
+    { ...base, person_id: 1, name: 'Jornada cerrada', first_in: `${date}T07:10:00-05:00`, last_out: `${date}T17:00:00-05:00` },
+    { ...base, person_id: 2, name: 'Salida pendiente', first_in: `${date}T07:10:00-05:00`, last_out: null },
+  ]
+  vi.stubGlobal('fetch', vi.fn(async () => response({ rows, total: 2, page: 1, page_size: 50 })))
+  render(<AttendanceReport />)
+  const table = await screen.findByRole('table')
+  expect(screen.queryByRole('group', { name: 'Presentación' })).toBeNull()
+  expect(screen.queryByText('Previstas')).toBeNull()
+  const [closed, pending] = table.querySelectorAll('tbody tr')
+  expect(closed.querySelectorAll('.shift-bar__band')).toHaveLength(2)
+  expect(pending.querySelectorAll('.shift-bar__band')).toHaveLength(0)
+  expect(pending.querySelectorAll('.attendance-report-shift__pending')).toHaveLength(1)
 })
 
 it('consulta el histórico por rango y reinicia la página al cambiar filtros', async () => {
@@ -87,6 +121,49 @@ it('consulta el histórico por rango y reinicia la página al cambiar filtros', 
     expect(String(fetcher.mock.lastCall?.[0])).toContain('page=1')
     expect(String(fetcher.mock.lastCall?.[0])).toContain('group=PRODUCTION')
   })
+})
+
+it('filtra incidencias desde los KPI sin perder los conteos del rango', async () => {
+  const fetcher = vi.fn(async (path: RequestInfo | URL) => {
+    const issue = new URL(String(path), 'http://localhost').searchParams.get('issue')
+    return response({ rows: [], total: issue ? 2 : 5, page: 1, page_size: 50,
+      facets: { total: 5, statuses: {}, issues: { MISSING_OUT: 2, LATE: 2, NO_RECORD: 1 } },
+      summary: { statuses: {}, issues: issue ? { [issue]: 2 } : { MISSING_OUT: 2, LATE: 2, NO_RECORD: 1 }, people: 3 } })
+  })
+  vi.stubGlobal('fetch', fetcher)
+  render(<AttendanceReport incidents />)
+  const incidenceSummary = await screen.findByRole('group', { name: 'Filtrar incidencias' })
+  expect(incidenceSummary.nextElementSibling?.getAttribute('aria-label')).toBe('Incidencias por revisar')
+  expect((await screen.findByRole('button', { name: /Jornadas por revisar: 5/ })).getAttribute('aria-pressed')).toBe('true')
+  expect(screen.queryByRole('group', { name: 'Filtrar por tipo de incidencia' })).toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: /Falta salida: 2/ }))
+  await waitFor(() => expect(String(fetcher.mock.lastCall?.[0])).toContain('issue=MISSING_OUT'))
+  expect((await screen.findByRole('button', { name: /Falta salida: 2/ })).getAttribute('aria-pressed')).toBe('true')
+  expect(screen.getByRole('button', { name: /Ingreso tardío: 2/ })).toBeTruthy()
+  await userEvent.click(screen.getByRole('button', { name: /Falta salida: 2/ }))
+  await waitFor(() => expect(String(fetcher.mock.lastCall?.[0])).toContain('issue='))
+  expect((await screen.findByRole('button', { name: /Jornadas por revisar: 5/ })).getAttribute('aria-pressed')).toBe('true')
+})
+
+it('filtra el histórico desde los KPI y permite volver a todas las jornadas', async () => {
+  const fetcher = vi.fn(async (path: RequestInfo | URL) => {
+    const status = new URL(String(path), 'http://localhost').searchParams.get('status')
+    return response({ rows: [], total: status ? 2 : 5, page: 1, page_size: 50,
+      facets: { total: 5, statuses: { COMPLETE: 3, INCOMPLETE: 2 }, issues: {} },
+      summary: { statuses: status ? { [status]: 2 } : { COMPLETE: 3, INCOMPLETE: 2 }, issues: {}, people: 3 } })
+  })
+  vi.stubGlobal('fetch', fetcher)
+  render(<AttendanceReport />)
+  const historySummary = await screen.findByRole('group', { name: 'Filtrar histórico' })
+  expect(historySummary.nextElementSibling?.getAttribute('aria-label')).toBe('Histórico de asistencia')
+  await screen.findByRole('button', { name: /Jornadas: 5/ })
+  expect(screen.queryByLabelText('Estado')).toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: /Marcaciones incompletas: 2/ }))
+  await waitFor(() => expect(String(fetcher.mock.lastCall?.[0])).toContain('status=INCOMPLETE'))
+  expect((await screen.findByRole('button', { name: /Marcaciones incompletas: 2/ })).getAttribute('aria-pressed')).toBe('true')
+  await userEvent.click(screen.getByRole('button', { name: /Jornadas: 5/ }))
+  await waitFor(() => expect(String(fetcher.mock.lastCall?.[0])).toContain('status='))
+  expect((await screen.findByRole('button', { name: /Jornadas: 5/ })).getAttribute('aria-pressed')).toBe('true')
 })
 
 it('muestra cada terminal y evita duplicar una sincronización pendiente', async () => {

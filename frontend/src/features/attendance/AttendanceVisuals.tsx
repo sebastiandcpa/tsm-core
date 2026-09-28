@@ -5,6 +5,9 @@ export interface Insight {
   label: string
   value: string | number
   hint?: string
+  dot?: 'neutral' | 'green' | 'blue' | 'amber' | 'violet'
+  selected?: boolean
+  onClick?: () => void
   /**
    * Tono del número. Se reserva para lo que pide una acción —jornadas
    * incompletas, equipos callados—: si se colorean los cinco, ninguno destaca
@@ -17,13 +20,19 @@ export interface Insight {
  * Tira de cifras de una vista. Misma retícula que `.summary-strip` del resto
  * del sistema: primera celda oscura con el total, el resto plano.
  */
-export function InsightStrip({ items, label }: { items: Insight[]; label: string }) {
-  return <div className="summary-strip attendance-insights" role="group" aria-label={label} style={{ '--attendance-insight-count': items.length } as CSSProperties}>
-    {items.map((item, index) => <div className={`summary-cell attendance-insight ${index === 0 ? 'summary-cell--dark' : ''} ${item.tone ? `is-${item.tone}` : ''}`} key={item.label}>
-      <span className="attendance-insight__label">{item.label}</span>
-      <strong>{item.value}</strong>
-      {item.hint && <small>{item.hint}</small>}
-    </div>)}
+export function InsightStrip({ items, label, className = '', busy = false }: { items: Insight[]; label: string; className?: string; busy?: boolean }) {
+  return <div className={`summary-strip attendance-insights${className ? ` ${className}` : ''}`} role="group" aria-label={label} aria-busy={busy} style={{ '--attendance-insight-count': items.length } as CSSProperties}>
+    {items.map((item, index) => {
+      const className = `summary-cell attendance-insight ${index === 0 ? 'summary-cell--dark' : ''} ${item.tone ? `is-${item.tone}` : ''}${item.onClick ? ` summary-cell--filter${item.selected ? ' is-selected' : ''}` : ''}`
+      const content = <>
+        <span className="attendance-insight__label">{item.dot && <i className={`attendance-insight__dot is-${item.dot}`} aria-hidden="true" />}{item.label}</span>
+        <strong>{item.value}</strong>
+        {item.hint && <small>{item.hint}</small>}
+      </>
+      return item.onClick
+        ? <button className={className} type="button" aria-label={`${item.label}: ${item.value}`} aria-pressed={item.selected} onClick={item.onClick} key={item.label}>{content}</button>
+        : <div className={className} key={item.label}>{content}</div>
+    })}
   </div>
 }
 

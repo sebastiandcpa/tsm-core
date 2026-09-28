@@ -193,6 +193,9 @@ def history_report(args, now=None):
     } if ids else {}
     device_names = {device.id: device.name for device in AttendanceDevice.query.all()}
     rows = []
+    facet_statuses = defaultdict(int)
+    facet_issues = defaultdict(int)
+    facet_total = 0
     day = end
     while day >= start:
         for person in people:
@@ -208,7 +211,10 @@ def history_report(args, now=None):
                 not active_day or day < plant_day(person.created_at)
             ):
                 continue
-            row = report_day(person, day, events, book.window(person, day), day in holidays, now, count_open=True)
+            window = book.window(person, day)
+            row = report_day(person, day, events, window, day in holidays, now, count_open=True)
+            row['schedule_start'] = iso(window.start)
+            row['schedule_end'] = iso(window.end)
             row['mark_status'] = row['status']
             for mark in row['marks']:
                 mark['device_name'] = device_names.get(mark.get('device_id'))
@@ -263,6 +269,10 @@ def history_report(args, now=None):
                 row['compliance'] = 'MET'
             if args.get('incidents') == 'true' and not row['issues']:
                 continue
+            facet_total += 1
+            facet_statuses[row['status']] += 1
+            for issue in row['issues']:
+                facet_issues[issue] += 1
             if args.get('status') and row['status'] != args['status']:
                 continue
             if args.get('issue') and args['issue'] not in row['issues']:
@@ -302,6 +312,7 @@ def history_report(args, now=None):
         item['to_review'] += int(bool(row['issues']))
     return {'rows': rows[(page - 1) * size:page * size], 'total': len(rows),
             'page': page, 'page_size': size, 'from': start.isoformat(), 'to': end.isoformat(),
+            'facets': {'total': facet_total, 'statuses': dict(facet_statuses), 'issues': dict(facet_issues)},
             'server_time': iso(now), 'summary': {'statuses': dict(statuses), 'issues': dict(issues),
                                                 'people': len({row['person_id'] for row in rows}),
                                                 'expected_minutes': sum(row['expected_minutes'] for row in rows),

@@ -163,7 +163,14 @@
 .attendance-page .attendance-insights { grid-auto-flow: row; grid-template-columns: repeat(var(--attendance-insight-count), minmax(0, 1fr)); margin: 14px 16px; box-shadow: none; }
 .attendance-page .attendance-insights > :nth-child(3n) { border-right: 1px solid var(--tsm-line-inner); }
 .attendance-page .attendance-insights > :last-child { border-right: 0; }
+.attendance-page .attendance-insights.attendance-report-summary { margin: 0; box-shadow: var(--tsm-shadow-panel); }
+.attendance-report-summary .attendance-insight__label { white-space: normal; line-height: 1.25; }
 .attendance-insight__label { white-space: nowrap; }
+.attendance-insight__dot.is-neutral { background: var(--tsm-fg-subtle); }
+.attendance-insight__dot.is-green { background: var(--tsm-success-fg); }
+.attendance-insight__dot.is-blue { background: var(--tsm-info-fg); }
+.attendance-insight__dot.is-amber { background: var(--tsm-warning-fg); }
+.attendance-insight__dot.is-violet { background: var(--att-excused); }
 .attendance-insight.is-blue strong { color: var(--tsm-info-fg); }
 .attendance-insight.is-green strong { color: var(--tsm-success-fg); }
 .attendance-insight.is-amber strong { color: var(--tsm-warning-fg); }
@@ -452,7 +459,7 @@ button.attendance-distribution__row:focus-visible { outline: 2px solid var(--tsm
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
-.shift-scale > span { position: absolute; top: 0; transform: translateX(-50%); }
+.shift-scale > span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
 .attendance-drawer__shift .shift-scale > span:first-child { transform: none; }
 .attendance-drawer__shift .shift-scale > span:last-child { transform: translateX(-100%); }
 .shift-bar { display: block; padding: 4px 0; }
@@ -1383,12 +1390,12 @@ button.attendance-distribution__row:focus-visible { outline: 2px solid var(--tsm
   .attendance-data-table--history td:nth-child(2) { grid-column: span 2; }
   .attendance-data-table--history td:nth-child(1)::before { content: 'Fecha'; }
   .attendance-data-table--history td:nth-child(2)::before { content: 'Personal'; }
-  .attendance-data-table--history td:nth-child(3)::before { content: 'Ingreso'; }
-  .attendance-data-table--history td:nth-child(4)::before { content: 'Salida'; }
-  .attendance-data-table--history td:nth-child(5)::before { content: 'Jornal'; }
-  .attendance-data-table--history td:nth-child(6)::before { content: 'Horas extras'; }
-  .attendance-data-table--history td:nth-child(7)::before { content: 'Estado / revisión'; }
-  .attendance-data-table--history td:nth-child(8)::before { content: 'Acciones'; }
+  .attendance-data-table--history td:nth-child(4)::before { content: 'Ingreso'; }
+  .attendance-data-table--history td:nth-child(5)::before { content: 'Salida'; }
+  .attendance-data-table--history td:nth-child(6)::before { content: 'Jornal'; }
+  .attendance-data-table--history td:nth-child(7)::before { content: 'Horas extras'; }
+  .attendance-data-table--history td:nth-child(8)::before { content: 'Estado / revisión'; }
+  .attendance-data-table--history td:nth-child(9)::before { content: 'Acciones'; }
 }
 @media (max-width: 1100px) {
   .attendance-calendar { grid-template-columns: minmax(0, 1fr); }
@@ -1580,15 +1587,6 @@ thead .attendance-timesheet__who { z-index: 3; }
 .attendance-inline-figures dt { color: var(--tsm-fg-subtle); font-size: var(--tsm-type-caption); }
 .attendance-inline-figures dd { margin: 0; color: var(--tsm-fg-default); font-weight: 700; font-variant-numeric: tabular-nums; }
 
-/* Chips de filtro: los tipos de incidencia presentes, con su conteo. */
-.attendance-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.attendance-chips button { display: inline-flex; align-items: center; gap: 7px; min-height: 30px; padding: 0 10px; border: 1px solid var(--tsm-border); border-radius: var(--tsm-radius-control); background: var(--tsm-bg-surface); color: var(--tsm-fg-default); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
-.attendance-chips button span { color: var(--tsm-fg-subtle); font-variant-numeric: tabular-nums; }
-.attendance-chips button:hover { background: var(--tsm-bg-hover); }
-.attendance-chips button[aria-pressed="true"] { border-color: var(--tsm-border-selected); background: var(--tsm-bg-selected); color: var(--tsm-fg-brand); }
-.attendance-chips button[aria-pressed="true"] span { color: inherit; }
-.attendance-chips button:focus-visible { outline: 2px solid var(--tsm-border-focus); outline-offset: 1px; }
-
 /* Tablas: una fila, una lectura. */
 .attendance-data-table--people { min-width: 1120px; }
 .attendance-data-table--devices { min-width: 1080px; }
@@ -1601,8 +1599,9 @@ thead .attendance-timesheet__who { z-index: 3; }
 .attendance-data-table--history thead th.is-number,
 .attendance-data-table--history tbody td.is-number { text-align: right; white-space: nowrap; }
 .attendance-data-table--history .attendance-status-cell,
-.attendance-data-table--history thead th:nth-child(7) { text-align: left; }
+.attendance-data-table--history thead th:nth-child(8) { text-align: left; }
 .attendance-data-table--history .attendance-status-cell .attendance-tag-list { justify-content: flex-start; }
+.attendance-data-table--history .attendance-report-shift { display: none; }
 .attendance-data-table--history .att-col-status { width: 20%; }
 .attendance-data-table--history .att-col-action { width: 150px; }
 .attendance-data-table tr.is-inactive td,
@@ -1836,6 +1835,7 @@ thead .attendance-timesheet__who { z-index: 3; }
     grid-template-columns: minmax(120px, 1fr) minmax(120px, 1fr) minmax(150px, 1.3fr) minmax(125px, 1fr) minmax(120px, 1fr) minmax(130px, 1fr) minmax(145px, 1fr) auto;
     align-items: end;
     gap: 8px;
+    padding-inline: 30px;
     padding-block: 10px;
   }
   .attendance-report-panel--incidents .attendance-register__filters--bar {
@@ -1846,22 +1846,52 @@ thead .attendance-timesheet__who { z-index: 3; }
   .attendance-report-panel .attendance-register__filters label:not(.attendance-timesheet__toggle) > select { width: 100%; }
   .attendance-report-panel .attendance-register__filters .attendance-timesheet__toggle { white-space: nowrap; }
   .attendance-report-panel .attendance-register__refresh { margin-left: 0; }
-  .attendance-report-panel .attendance-insights { margin-block: 10px 6px; }
-  .attendance-report-panel .attendance-toolbar { padding-top: 6px; padding-bottom: 8px; }
+  .attendance-report-panel > .data-table-scroll { margin-inline: 20px; }
+  .attendance-report-panel > .attendance-report-table { margin-left: 0; margin-right: 20px; }
+  .attendance-report-table .attendance-data-table--history thead th:first-child,
+  .attendance-report-table .attendance-data-table--history tbody td:first-child { padding-left: 30px; }
+  .attendance-report-table .attendance-data-table--history thead th:nth-child(8),
+  .attendance-report-table .attendance-data-table--history tbody td.attendance-status-cell { text-align: center; }
+  .attendance-report-table .attendance-data-table--history .attendance-tag-list { justify-content: center; }
+  .attendance-data-table--history col.attendance-report-shift { display: table-column; }
+  .attendance-data-table--history th.attendance-report-shift,
+  .attendance-data-table--history td.attendance-report-shift { display: table-cell; padding-inline: 18px; }
+  .attendance-data-table--history th.attendance-report-shift { text-align: center; }
+  .attendance-data-table--history .shift-scale > span:first-child { transform: none; }
+  .attendance-data-table--history .shift-scale > span:last-child { transform: translateX(-100%); }
+  .attendance-report-shift__visual { position: relative; display: block; min-width: 0; }
+  .attendance-report-shift__pending {
+    position: absolute;
+    top: 1px;
+    width: 3px;
+    height: 15px;
+    transform: translateX(-50%);
+    border-radius: 2px;
+    background: var(--tsm-warning-fg);
+  }
 
-  .attendance-data-table--history .att-col-date { width: 10%; }
-  .attendance-data-table--history .att-col-person { width: 36%; }
+  .attendance-data-table--history .att-col-date { width: 11.5%; }
+  .attendance-data-table--history .att-col-person { width: 20%; }
+  .attendance-data-table--history .att-col-shift { width: 21.5%; }
   .attendance-data-table--history .att-col-time { width: 9%; }
-  .attendance-data-table--history .att-col-hours { width: 10%; }
-  .attendance-data-table--history .att-col-status { width: 16%; }
-  .attendance-data-table--history.attendance-data-table--with-actions .att-col-person { width: 36%; }
-  .attendance-data-table--history.attendance-data-table--with-actions .att-col-time { width: 8%; }
-  .attendance-data-table--history.attendance-data-table--with-actions .att-col-hours { width: 9%; }
-  .attendance-data-table--history.attendance-data-table--with-actions .att-col-status { width: 15%; }
-  .attendance-report-panel--incidents .attendance-data-table--history.attendance-data-table--with-actions .att-col-person { width: 33%; }
-  .attendance-report-panel--incidents .attendance-data-table--history.attendance-data-table--with-actions .att-col-status { width: 18%; }
-  .attendance-data-table--history.attendance-data-table--with-actions .att-col-action { width: 5%; }
-  .attendance-data-table--history.attendance-data-table--with-actions td.row-actions { padding-right: 12px; }
+  .attendance-data-table--history .att-col-hours { width: 8%; }
+  .attendance-data-table--history .att-col-status { width: 13%; }
+  .attendance-data-table--history.attendance-data-table--with-actions .att-col-date { width: 10.5%; }
+  .attendance-data-table--history.attendance-data-table--with-actions .att-col-person { width: 18%; }
+  .attendance-data-table--history.attendance-data-table--with-actions .att-col-shift { width: 20%; }
+  .attendance-data-table--history.attendance-data-table--with-actions .att-col-time { width: 7%; }
+  .attendance-data-table--history.attendance-data-table--with-actions .att-col-hours { width: 7%; }
+  .attendance-data-table--history.attendance-data-table--with-actions .att-col-status { width: 16%; }
+  .attendance-data-table--history.attendance-data-table--with-actions .att-col-action { width: 7.5%; }
+  .attendance-report-panel--incidents .attendance-data-table--history.attendance-data-table--with-actions .att-col-person { width: 17%; }
+  .attendance-report-panel--incidents .attendance-data-table--history.attendance-data-table--with-actions .att-col-shift { width: 20%; }
+  .attendance-report-panel--incidents .attendance-data-table--history.attendance-data-table--with-actions .att-col-hours { width: 6%; }
+  .attendance-report-panel--incidents .attendance-data-table--history.attendance-data-table--with-actions .att-col-status { width: 14%; }
+  .attendance-report-panel--incidents .attendance-data-table--history.attendance-data-table--with-actions .att-col-action { width: 12.5%; }
+  .attendance-data-table--history.attendance-data-table--with-actions thead th:last-child,
+  .attendance-data-table--history.attendance-data-table--with-actions td.row-actions { padding-inline: 6px; text-align: center; }
+  .attendance-report-actions { display: flex; align-items: center; justify-content: center; gap: 6px; }
+  .attendance-data-table .attendance-report-actions .button { flex: none; min-height: 30px; padding-inline: 8px; font-size: 11.5px; white-space: nowrap; }
 
   .attendance-calendar__head {
     display: flex;

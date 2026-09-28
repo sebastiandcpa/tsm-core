@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { deleteJson, getJson, patchJson, postJson, putJson } from '../../shared/api/client'
 import { useCan } from '../../shared/session'
 import { ApiErrorNotice, EmptyState, SkeletonTable } from '../../shared/ui/PageState'
@@ -12,8 +12,8 @@ import {
   GROUP_LABELS, GROUP_ORDER, JUSTIFICATION_LABELS,
   type AttendanceGroup, type AttendanceJustification, type JustificationReason,
 } from './types'
-import { formatHours } from './workday'
-import { InsightStrip, StateTag, type DailyStatus, type VisualTone } from './AttendanceVisuals'
+import { formatHours, SCHEDULES, type ShiftShape } from './workday'
+import { InsightStrip, ShiftBar, ShiftScale, shiftAxis, StateTag, type DailyStatus, type Insight, type VisualTone } from './AttendanceVisuals'
 import type { Schedule } from './AttendanceSchedules'
 import { useAttendancePreference } from './useAttendancePreference'
 
@@ -48,13 +48,15 @@ interface DayRow {
   justification: { reason: JustificationReason; note: string; jornal_minutes: number; overtime_minutes: number } | null
   manual_hours: boolean
   compliance?: 'NOT_SCHEDULED' | 'PENDING' | 'BELOW_EXPECTED' | 'LATE' | 'MET'
-  schedule: string; expected_minutes: number; raw_issues: string[]
+  schedule: string; scheduled?: boolean; schedule_start?: string; schedule_end?: string
+  expected_minutes: number; raw_issues: string[]
   approved_jornal_minutes: number; approved_overtime_minutes: number
   adjustment: { note: string; updated_at: string | null } | null
   marks: { id: string; occurred_at: string; event_type: 'IN' | 'OUT'; source: string; device_name?: string | null; duplicate: boolean; inactive_at_ingest?: boolean }[]
   incident_resolutions: Record<string, { status: string; note: string; reviewed_by: string | null; updated_at: string | null }>
 }
 interface Report { rows: DayRow[]; total: number; page: number; page_size: number
+  facets?: { total: number; statuses: Record<string, number>; issues: Record<string, number> }
   summary?: { statuses: Record<string, number>; issues: Record<string, number>; people: number; expected_minutes?: number; calculated_minutes?: number; timesheet_minutes?: number }
   daily?: DailyStatus[]
   people_summary?: { person_id: number; name: string; group: AttendanceGroup; days: number; expected_minutes: number; calculated_jornal_minutes: number; approved_jornal_minutes: number; approved_overtime_minutes: number; to_review: number }[]
@@ -63,6 +65,7 @@ const STATES: Record<string, string> = {
   NO_RECORD: 'Sin registro', UNSCHEDULED: 'Sin jornada programada', OPEN: 'En curso',
   COMPLETE: 'Marcaciones completas', INCOMPLETE: 'Marcaciones incompletas', JUSTIFIED: 'Justificada',
 }
+const HISTORY_STATUS_ORDER = ['COMPLETE', 'OPEN', 'INCOMPLETE', 'NO_RECORD', 'JUSTIFIED', 'UNSCHEDULED'] as const
 const COMPLIANCE: Record<string, string> = {
   NOT_SCHEDULED: 'Sin jornada prevista', PENDING: 'Por verificar',
   BELOW_EXPECTED: 'Menos horas de las previstas', LATE: 'Ingreso tardío', MET: 'Horas previstas cubiertas',
@@ -71,6 +74,14 @@ const ISSUES: Record<string, string> = {
   MISSING_IN: 'Falta ingreso', MISSING_OUT: 'Falta salida', REPEATED_IN: 'Ingresos consecutivos',
   OUT_BEFORE_IN: 'Salida anterior al ingreso', DUPLICATE_MARK: 'Marcación duplicada',
   LATE: 'Ingreso tardío', NO_RECORD: 'Sin registro por verificar', INACTIVE_MARK: 'Marcación recibida durante baja',
+}
+const ISSUE_HINTS: Record<string, string> = {
+  MISSING_OUT: 'Salida pendiente', LATE: 'Fuera de tolerancia', NO_RECORD: 'Por verificar',
+}
+const HISTORY_STATUS_HINTS: Record<string, string> = {
+  COMPLETE: 'Ingreso y salida registrados', OPEN: 'Jornada en curso',
+  INCOMPLETE: 'Marcación pendiente', NO_RECORD: 'Por verificar',
+  JUSTIFIED: 'Con motivo registrado', UNSCHEDULED: 'Sin jornada prevista',
 }
 const DIAGNOSTICS: Record<string, string> = {
   CONNECTED: 'Equipo conectado', UNREACHABLE: 'Equipo sin conexión: revisar red o alimentación',
@@ -154,6 +165,57 @@ const RESOLUTION_LABELS: Record<string, string> = {
 }
 const shortDate = (key: string) => key.split('-').reverse().join('/')
 
+interface ReportShift { shape: ShiftShape; pendingMinute: number | null }
+
+function reportShift(row: DayRow, now: Date): ReportShift {
+  const midnight = Date.parse(`${row.date}T00:00:00-05:00`)
+  const minute = (value: string) => (Date.parse(value) - midnight) / 60_000
+  const schedule = row.schedule || ''
+  const scheduled = row.scheduled ?? !schedule.toLowerCase().includes('sin jornada')
+  const usual = SCHEDULES[row.group] || SCHEDULES.PRODUCTION
+  const fallbackTimes = schedule.match(/(\d{1,2}):(\d{2})\s*[–-]\s*(\d{1,2}):(\d{2})/)
+  const start = fallbackTimes ? Number(fallbackTimes[1]) * 60 + Number(fallbackTimes[2]) : usual.start
+  const end = fallbackTimes ? Number(fallbackTimes[3]) * 60 + Number(fallbackTimes[4]) : usual.end
+  const window = scheduled ? {
+    from: row.schedule_start ? minute(row.schedule_start) : start,
+    to: row.schedule_end ? minute(row.schedule_end) : end <= start ? end + 1440 : end,
+  } : null
+  const marks = (row.marks || []).filter(mark => !mark.duplicate).map(mark => ({
+    at: minute(mark.occurred_at), kind: mark.event_type,
+  })).sort((a, b) => a.at - b.at)
+  if (!marks.length) {
+    if (row.first_in) marks.push({ at: minute(row.first_in), kind: 'IN' })
+    if (row.last_out) marks.push({ at: minute(row.last_out), kind: 'OUT' })
+  }
+  const bands: ShiftShape['bands'] = []
+  const addBand = (from: number, to: number) => {
+    if (to <= from) return
+    const cut = window ? Math.min(Math.max(window.to, from), to) : from
+    if (cut > from) bands.push({ from, to: cut, kind: 'JORNAL' })
+    if (to > cut) bands.push({ from: cut, to, kind: 'EXTRA' })
+  }
+  let opened: number | null = null
+  let pendingMinute: number | null = null
+  for (const mark of marks) {
+    if (mark.kind === 'IN') {
+      opened = mark.at
+      pendingMinute = mark.at
+    } else if (opened !== null) {
+      addBand(opened, mark.at)
+      opened = null
+      pendingMinute = null
+    } else {
+      pendingMinute = mark.at
+    }
+  }
+  const currentOpen = opened !== null && row.date === today() && row.provisional
+  if (currentOpen && opened !== null) {
+    addBand(opened, (now.getTime() - midnight) / 60_000)
+    pendingMinute = null
+  }
+  return { shape: { bands, window, open: currentOpen }, pendingMinute }
+}
+
 export function AttendanceReport({ incidents = false, onOpenTimesheet }: { incidents?: boolean; onOpenTimesheet?: (date: string) => void }) {
   const canJustify = useCan(ATTENDANCE_JUSTIFY_PERMISSION)
   const [justifying, setJustifying] = useState<DayRow | null>(null)
@@ -167,7 +229,6 @@ export function AttendanceReport({ incidents = false, onOpenTimesheet }: { incid
   const [includeInactive, setIncludeInactive] = useAttendancePreference(`${prefix}.inactive`, false)
   const [payrollType, setPayrollType] = useAttendancePreference(`${prefix}.payroll`, '')
   const [company, setCompany] = useAttendancePreference(`${prefix}.company`, '')
-  const [mode, setMode] = useAttendancePreference<'days' | 'people'>(`${prefix}.mode`, 'days')
   useEffect(() => {
     const day = new URLSearchParams(window.location.search).get('attendance_day')
     if (day && /^\d{4}-\d{2}-\d{2}$/.test(day)) {
@@ -187,12 +248,43 @@ export function AttendanceReport({ incidents = false, onOpenTimesheet }: { incid
   const params = new URLSearchParams({ from, to, group, search, payroll_type: payrollType, company, include_inactive: String(includeInactive), page: String(page), page_size: '50',
     ...(incidents ? { incidents: 'true', issue: status } : { status }) })
   const { data, loading, error, refresh } = useResource<Report>(`/api/v1/attendance/history?${params}`)
+  const [lastFacets, setLastFacets] = useState<NonNullable<Report['facets']> | null>(null)
+  useEffect(() => {
+    if (data) setLastFacets(data.facets ?? {
+      total: data.total, statuses: data.summary?.statuses || {}, issues: data.summary?.issues || {},
+    })
+  }, [data])
   const change = (setter: (value: string) => void) => (value: string) => { setter(value); setPage(1) }
   const title = incidents ? 'Incidencias por revisar' : 'Histórico de asistencia'
   const summary = data?.summary
   const statusCounts = summary?.statuses || {}
   const issueCounts = summary?.issues || {}
-  const issueChips = Object.entries(ISSUES).filter(([key]) => (issueCounts[key] || 0) > 0 || key === status)
+  const facetStatuses = data?.facets?.statuses || lastFacets?.statuses || statusCounts
+  const facetIssues = data?.facets?.issues || lastFacets?.issues || issueCounts
+  const facetTotal = data?.facets?.total ?? lastFacets?.total ?? data?.total ?? 0
+  const reportShifts = useMemo(() => {
+    const now = new Date()
+    const shifts = new Map<string, ReportShift>()
+    for (const row of data?.rows || []) shifts.set(`${row.date}-${row.person_id}`, reportShift(row, now))
+    return shifts
+  }, [data?.rows])
+  const reportAxis = useMemo(() => shiftAxis(0, Array.from(reportShifts.values(), item => item.pendingMinute === null
+    ? item.shape
+    : { ...item.shape, bands: [...item.shape.bands, { from: item.pendingMinute, to: item.pendingMinute + 1, kind: 'JORNAL' as const }] })), [reportShifts])
+  const insightItems: Insight[] = incidents ? [
+    { label: 'Jornadas por revisar', value: facetTotal, hint: 'Del periodo seleccionado', dot: 'neutral', selected: !status, onClick: () => change(setStatus)('') },
+    ...Object.entries(ISSUES).filter(([key]) => (facetIssues[key] || 0) > 0 || key === status).map(([key, label]) => ({
+      label, value: facetIssues[key] || 0, hint: ISSUE_HINTS[key] || 'Requiere revisión', dot: key === 'LATE' ? 'blue' as const : 'amber' as const,
+      selected: status === key, onClick: () => change(setStatus)(status === key ? '' : key),
+    })),
+  ] : [
+    { label: 'Jornadas', value: facetTotal, hint: 'Del periodo seleccionado', dot: 'neutral', selected: !status, onClick: () => change(setStatus)('') },
+    ...HISTORY_STATUS_ORDER.filter(key => (facetStatuses[key] || 0) > 0 || key === status).map(key => ({
+      label: STATES[key], value: facetStatuses[key] || 0, hint: HISTORY_STATUS_HINTS[key],
+      dot: (key === 'COMPLETE' ? 'green' : key === 'OPEN' ? 'blue' : key === 'JUSTIFIED' ? 'violet' : key === 'UNSCHEDULED' ? 'neutral' : 'amber') as Insight['dot'],
+      selected: status === key, onClick: () => change(setStatus)(status === key ? '' : key),
+    })),
+  ]
   function startResolution(row: DayRow, issue: string) {
     setResolving({ row, issue })
     setResolutionStatus(row.incident_resolutions[issue]?.status || 'REVIEW')
@@ -210,7 +302,9 @@ export function AttendanceReport({ incidents = false, onOpenTimesheet }: { incid
       setResolving(null); refresh()
     } catch (reason) { setResolutionError(reason as Error) } finally { setResolutionBusy(false) }
   }
-  return <section className={`workspace-panel attendance-register attendance-report-panel${incidents ? ' attendance-report-panel--incidents' : ''}`} aria-label={title}>
+  return <>
+    {!error && (data || lastFacets) && <InsightStrip label={incidents ? 'Filtrar incidencias' : 'Filtrar histórico'} className="attendance-report-summary" items={insightItems} busy={loading} />}
+    <section className={`workspace-panel attendance-register attendance-report-panel${incidents ? ' attendance-report-panel--incidents' : ''}`} aria-label={title}>
     <h2 className="sr-only">{title}</h2>
     <div className="attendance-register__intro"><p className="attendance-register__lead">{incidents
       ? 'Jornadas cuyas marcaciones no cuadran con el horario. Tolerancia de ingreso: 15 minutos. «Sin registro» no es una falta confirmada.'
@@ -224,53 +318,20 @@ export function AttendanceReport({ incidents = false, onOpenTimesheet }: { incid
       <GroupSelect value={group} onChange={change(setGroup)} />
       <label>Modalidad<select value={payrollType} onChange={event => change(setPayrollType)(event.target.value)}><option value="">Todas</option><option value="PLANILLA">Planilla</option><option value="RHP">Recibo por honorarios</option></select></label>
       <label>Empresa<input type="search" value={company} onChange={event => change(setCompany)(event.target.value)} placeholder="Empresa exacta" /></label>
-      {!incidents && <label>Estado<select value={status} onChange={event => change(setStatus)(event.target.value)}>
-        <option value="">Todos los estados</option>
-        {Object.entries(STATES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-      </select></label>}
       <label className="attendance-timesheet__toggle"><input type="checkbox" checked={includeInactive} onChange={event => { setIncludeInactive(event.target.checked); setPage(1) }} />Incluir inactivos</label>
       <button type="button" className="button button--secondary attendance-register__refresh attendance-register__refresh--compact" onClick={refresh} disabled={loading}><Icon name="refresh" size={15} />Actualizar</button>
     </div>
     {error && <ApiErrorNotice error={error} retry={refresh} />}
     {loading && <SkeletonTable rows={6} />}
-    {!loading && data && <InsightStrip label={incidents ? 'Resumen de incidencias' : 'Resumen del histórico'} items={incidents ? [
-      { label: 'Jornadas por revisar', value: data.total },
-      { label: 'Personas', value: summary?.people ?? '—' },
-      { label: 'Falta salida', value: issueCounts.MISSING_OUT ?? 0, tone: 'amber' },
-      { label: 'Ingresos tardíos', value: issueCounts.LATE ?? 0 },
-    ] : [
-      { label: 'Jornadas', value: data.total },
-      { label: 'Completas', value: statusCounts.COMPLETE ?? 0 },
-      { label: 'En curso', value: statusCounts.OPEN ?? 0 },
-      { label: 'Incompletas', value: statusCounts.INCOMPLETE ?? 0, tone: 'amber' },
-      { label: 'Sin registro', value: statusCounts.NO_RECORD ?? 0, hint: 'Por verificar' },
-    ]} />}
-    {!loading && data && !incidents && <div className="attendance-toolbar">
-      <Segmented label="Presentación" value={mode} onChange={setMode} options={[
-        { value: 'days', label: 'Detalle por jornada' }, { value: 'people', label: 'Resumen por persona' },
-      ]} />
-      {summary && <dl className="attendance-inline-figures" aria-label="Totales del rango">
-        <div><dt>Previstas</dt><dd>{formatHours(summary.expected_minutes || 0)}</dd></div>
-        <div><dt>Calculadas</dt><dd>{formatHours(summary.calculated_minutes || 0)}</dd></div>
-        <div><dt>Para tareo</dt><dd>{formatHours(summary.timesheet_minutes || 0)}</dd></div>
-      </dl>}
-    </div>}
-    {!loading && data && incidents && (data.total > 0 || status) && <div className="attendance-toolbar">
-      <div className="attendance-chips" role="group" aria-label="Filtrar por tipo de incidencia">
-        <button type="button" aria-pressed={!status} onClick={() => change(setStatus)('')}>Todas</button>
-        {issueChips.map(([key, label]) => <button type="button" key={key} aria-pressed={status === key}
-          onClick={() => change(setStatus)(status === key ? '' : key)}>{label}<span>{issueCounts[key] || 0}</span></button>)}
-      </div>
-    </div>}
-    {!loading && data && !data.rows.length && <EmptyState title={incidents ? 'Sin incidencias en este rango' : 'Sin jornadas para mostrar'} message="Prueba otro rango de fechas o cambia los filtros." />}
-    {!incidents && mode === 'people' && !!data?.people_summary?.length && <div className="data-table-scroll" role="region" aria-label="Resumen por persona" tabIndex={0}><table className="data-table attendance-data-table attendance-data-table--summary"><thead><tr><th>Persona</th><th className="is-number">Jornadas</th><th className="is-number">Horas previstas</th><th className="is-number">Jornal calculado</th><th className="is-number">Jornal para tareo</th><th className="is-number">Extras para tareo</th><th className="is-number">Por revisar</th></tr></thead><tbody>{data.people_summary.map(person => <tr key={person.person_id}><th scope="row">{person.name}<small className="attendance-register__secondary">{GROUP_LABELS[person.group]}</small></th><td className="is-number">{person.days}</td><td className="is-number">{formatHours(person.expected_minutes)}</td><td className="is-number">{formatHours(person.calculated_jornal_minutes)}</td><td className="is-number">{formatHours(person.approved_jornal_minutes)}</td><td className="is-number">{formatHours(person.approved_overtime_minutes)}</td><td className={`is-number${person.to_review ? ' is-attention' : ''}`}>{person.to_review || '—'}</td></tr>)}</tbody></table></div>}
-    {(incidents || mode === 'days') && !!data?.rows.length && <div className="data-table-scroll" role="region" aria-label={title} tabIndex={0}>
+    {!loading && data && !data.rows.length && <EmptyState title={status ? 'Sin jornadas para este filtro' : incidents ? 'Sin incidencias en este rango' : 'Sin jornadas para mostrar'} message={status ? 'Selecciona otro indicador o pulsa el actual para ver todas las jornadas.' : 'Prueba otro rango de fechas o cambia los filtros.'} />}
+    {!!data?.rows.length && <div className="data-table-scroll attendance-report-table" role="region" aria-label={title} tabIndex={0}>
       <table className={`data-table attendance-data-table attendance-data-table--history${canJustify ? ' attendance-data-table--with-actions' : ''}`}>
-        <colgroup><col className="att-col-date" /><col className="att-col-person" /><col className="att-col-time" /><col className="att-col-time" /><col className="att-col-hours" /><col className="att-col-hours" /><col className="att-col-status" />{canJustify && <col className="att-col-action" />}</colgroup>
-        <thead><tr><th>Fecha</th><th>Personal</th><th className="is-number">Ingreso</th><th className="is-number">Salida</th><th className="is-number">Jornal</th><th className="is-number">H. extras</th><th>{incidents ? 'Por revisar' : 'Estado'}</th>{canJustify && <th><span className="sr-only">Acciones</span></th>}</tr></thead>
+        <colgroup><col className="att-col-date" /><col className="att-col-person" /><col className="att-col-shift attendance-report-shift" /><col className="att-col-time" /><col className="att-col-time" /><col className="att-col-hours" /><col className="att-col-hours" /><col className="att-col-status" />{canJustify && <col className="att-col-action" />}</colgroup>
+        <thead><tr><th>Fecha</th><th>Personal</th><th className="attendance-report-shift">Jornada<ShiftScale axis={reportAxis} /></th><th className="is-number">Ingreso</th><th className="is-number">Salida</th><th className="is-number">Jornal</th><th className="is-number">H. extras</th><th>{incidents ? 'Por revisar' : 'Estado'}</th>{canJustify && <th>Acciones</th>}</tr></thead>
         <tbody>{data.rows.map(row => {
           const differs = row.approved_jornal_minutes !== row.jornal_minutes
           const compliance = row.compliance === 'BELOW_EXPECTED' || row.compliance === 'LATE' ? COMPLIANCE[row.compliance] : ''
+          const visual = reportShifts.get(`${row.date}-${row.person_id}`)
           return <tr key={`${row.date}-${row.person_id}`}>
             <td><time className="attendance-date" dateTime={row.date}>{shortDate(row.date)}</time></td>
             <td className="attendance-person-name">
@@ -278,6 +339,13 @@ export function AttendanceReport({ incidents = false, onOpenTimesheet }: { incid
                 onClick={event => { detailTrigger.current = event.currentTarget; setDetail(row) }}>{row.name}</button>
               <small className="attendance-register__secondary">{GROUP_LABELS[row.group]} · {row.schedule}</small>
             </td>
+            <td className="attendance-report-shift">{visual && <span className="attendance-report-shift__visual">
+              <ShiftBar axis={reportAxis} shape={visual.shape}
+                now={row.date === today() ? (Date.now() - Date.parse(`${row.date}T00:00:00-05:00`)) / 60_000 : -1}
+                label={row.first_in ? `Ingreso ${stamp(row.first_in, true)}; ${visual.shape.open ? 'jornada en curso' : row.last_out ? `salida ${stamp(row.last_out, true)}` : 'salida sin confirmar'}` : row.last_out ? `Salida ${stamp(row.last_out, true)} sin ingreso confirmado` : 'Sin marcaciones; se muestra el horario previsto'} />
+              {visual.pendingMinute !== null && <span className="attendance-report-shift__pending" aria-hidden="true"
+                style={{ left: `${Math.max(0, Math.min(100, (visual.pendingMinute - reportAxis.from) / (reportAxis.to - reportAxis.from) * 100))}%` }} />}
+            </span>}</td>
             <td className="is-number">{stamp(row.first_in, true)}</td>
             <td className="is-number">{stamp(row.last_out, true)}</td>
             <td className="is-number">
@@ -298,17 +366,15 @@ export function AttendanceReport({ incidents = false, onOpenTimesheet }: { incid
                 </div>}
               {!incidents && compliance && <small className="attendance-register__secondary">{compliance}</small>}
             </td>
-            {canJustify && <td className="row-actions">
-              <RowActionMenu label={`jornada de ${row.name}`}>
-              <button type="button" className="button button--secondary button--compact" onClick={(event) => { justifyTrigger.current = event.currentTarget; setJustifying(row) }} aria-label={`Justificar la jornada de ${row.name}`}>{row.justification ? 'Cambiar motivo' : 'Justificar'}</button>
+            {canJustify && <td className="row-actions"><div className="attendance-report-actions">
+              <button type="button" className="button button--secondary button--compact" onClick={(event) => { justifyTrigger.current = event.currentTarget; setJustifying(row) }} aria-label={`Justificar la jornada de ${row.name}`}>Justificar</button>
               {incidents && !!row.issues.length && <button type="button" className="button button--secondary button--compact" aria-label={`Revisar las incidencias de ${row.name}`} onClick={() => startResolution(row, row.issues[0])}>Revisar</button>}
-              </RowActionMenu>
-            </td>}
+            </div></td>}
           </tr>
         })}</tbody>
       </table>
     </div>}
-    {data && (incidents || mode === 'days') && data.total > 0 && <footer className="attendance-register__pagination" aria-label="Paginación">
+    {data && data.total > 0 && <footer className="attendance-register__pagination" aria-label="Paginación">
       <span role="status">{data.total} jornadas · Página {page} de {Math.max(1, Math.ceil(data.total / data.page_size))}</span>
       <button className="button button--secondary" disabled={page === 1 || loading} onClick={() => setPage(value => value - 1)}>Anterior</button>
       <button className="button button--secondary" disabled={page * data.page_size >= data.total || loading} onClick={() => setPage(value => value + 1)}>Siguiente</button>
@@ -386,7 +452,8 @@ export function AttendanceReport({ incidents = false, onOpenTimesheet }: { incid
         } as AttendanceJustification : undefined}
         onDone={() => { setJustifying(null); refresh() }} /></div>
     </Modal>}
-  </section>
+    </section>
+  </>
 }
 
 type ActiveFilter = 'active' | 'inactive' | 'all'
