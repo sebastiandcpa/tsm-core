@@ -67,21 +67,43 @@ function seedProcesses(): ReportProcess[] {
 }
 
 /**
- * Procesos a partir del alcance real de la OT (Packing List confirmado, en el
- * orden de la ruta). MATERIA PRIMA encabeza siempre: es el material con el que
- * la OT empieza, y todo reporte lo documenta.
+ * Ajusta los procesos del reporte al alcance real de la OT.
+ *
+ * Quedan MATERIA PRIMA —el material con el que la OT empieza, que todo reporte
+ * documenta— y los procesos que la OT lleva, en el orden de su ruta: una OT
+ * que sólo hace habilitado, armado, soldado, limpieza y galvanizado no ofrece
+ * pintado ni arenado. Lo ya trabajado no se pierde: un proceso fuera de la
+ * ruta que tiene fotos o descripción, o que la persona añadió, sigue al final.
  */
-function scopedProcesses(scope: OrderScopeProcess[]): ReportProcess[] {
-  const ordered = scope
-    .slice()
-    .sort((a, b) => a.order - b.order)
-    .map((item) => ({
-      key: `scope-${item.process_id}`,
-      name: item.name.toLocaleUpperCase('es'),
-      photos: [] as string[],
-      description: '',
-    }))
-  return [{ key: 'seed-0', name: 'MATERIA PRIMA', photos: [], description: '' }, ...ordered]
+export function fitToScope(current: ReportProcess[], scope: OrderScopeProcess[]): ReportProcess[] {
+  const byName = new Map(current.map((process) => [process.name, process]))
+  const wanted = [
+    { key: 'seed-0', name: 'MATERIA PRIMA' },
+    ...scope
+      .slice()
+      .sort((a, b) => a.order - b.order)
+      .map((item) => ({ key: `scope-${item.process_id}`, name: item.name.toLocaleUpperCase('es') })),
+  ]
+  const matched = new Set<string>()
+  const fitted = wanted.map(({ key, name }) => {
+    const existing = byName.get(name)
+    if (existing && !matched.has(existing.key)) {
+      matched.add(existing.key)
+      return existing
+    }
+    return { key, name, photos: [] as string[], description: '' }
+  })
+  const kept = current.filter((process) => !matched.has(process.key) && (
+    process.photos.length > 0 || process.description.trim() !== '' || process.key.startsWith('custom-')
+  ))
+  // Un proceso renombrado conserva su clave: la nueva casilla no la repite.
+  const taken = new Set(kept.map((process) => process.key))
+  return [
+    ...fitted.map((process) => (taken.has(process.key) && !matched.has(process.key)
+      ? { ...process, key: `${process.key}-ruta` }
+      : process)),
+    ...kept,
+  ]
 }
 
 // ---------------------------------------------------------------- borrador
@@ -217,13 +239,10 @@ export function usePhotoReportDraft(order: PhotoReportTarget) {
     const controller = new AbortController()
     getOrderProcessScope(order.id, controller.signal)
       .then((scope) => {
-        if (controller.signal.aborted || scope.length === 0 || touched.current) return
-        // Sólo mientras nadie haya tocado los procesos.
-        setProcesses((current) => (
-          current.every((process) => process.photos.length === 0 && process.key.startsWith('seed-'))
-            ? scopedProcesses(scope)
-            : current
-        ))
+        if (controller.signal.aborted || scope.length === 0) return
+        // También sobre un borrador guardado: uno de antes traía la lista
+        // completa del catálogo aunque la OT no pasara por esos procesos.
+        setProcesses((current) => fitToScope(current, scope))
       })
       .catch(() => { /* sin alcance se mantiene la lista completa */ })
     return () => controller.abort()
@@ -446,7 +465,7 @@ export function usePhotoReportDraft(order: PhotoReportTarget) {
     setNotice(null)
     setFormError(null)
     getOrderProcessScope(order.id)
-      .then((scope) => { if (scope.length && !touched.current) setProcesses(scopedProcesses(scope)) })
+      .then((scope) => { if (scope.length && !touched.current) setProcesses((current) => fitToScope(current, scope)) })
       .catch(() => { /* sin alcance se mantiene la lista completa */ })
   }
 

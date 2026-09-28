@@ -117,6 +117,7 @@ export function PhotoPicker({
               <Icon name="image" />
             </span>}
         {mine && <span className="report-photo__badge" aria-hidden="true">{position}</span>}
+        {!mine && !takenElsewhere && <span className="report-photo__pick" aria-hidden="true"><Icon name="add" /></span>}
         {takenElsewhere && <span className="report-photo__owner">{owner?.name}</span>}
       </button>
       {(isLocal || edited) && (
@@ -135,6 +136,8 @@ export function PhotoPicker({
     </li>
   }
 
+  const activeCount = active.photos.length
+
   return <div className="workspace-modal" onMouseDown={(event) => {
     if (event.target === event.currentTarget) onClose()
   }}>
@@ -146,38 +149,13 @@ export function PhotoPicker({
       aria-labelledby={titleId}
       tabIndex={-1}
     >
-      <header className="workspace-modal__header">
-        <div className="report-identity">
-          <p className="page-eyebrow">Fotos del proceso · OT {orderNumber}</p>
+      <header className="workspace-modal__header picker-head">
+        <div className="picker-head__title">
+          <p className="page-eyebrow">Fotos por proceso · OT {orderNumber}</p>
           <h2 id={titleId}>{active.name}</h2>
-          <small>Toca una foto para ponerla o quitarla. El número es su orden en el reporte.</small>
         </div>
-        <div className="report-identity__actions">
-          <span className="toolbar-chip" role="status" aria-live="polite"><span>{selectedCount} / {MAX_REPORT_IMAGES}</span> fotos</span>
-          <button type="button" className="toolbar-tab" onClick={draft.reloadDrive} disabled={reloading}>
-            <Icon name="refresh" /> {reloading ? 'Recargando…' : 'Recargar Drive'}
-          </button>
-          <button
-            type="button"
-            className="toolbar-tab report-add-photo"
-            onClick={() => fileInput.current?.click()}
-            disabled={localPhotos.length >= MAX_LOCAL_PHOTOS}
-            title={localPhotos.length >= MAX_LOCAL_PHOTOS ? `Máximo ${MAX_LOCAL_PHOTOS} fotografías del equipo` : undefined}
-          >
-            <Icon name="documentAdd" /> Agregar foto
-          </button>
-          <input
-            ref={fileInput}
-            type="file"
-            className="sr-only"
-            accept="image/jpeg,image/png,image/webp"
-            multiple
-            aria-label="Agregar fotografía del equipo"
-            onChange={(event) => {
-              void draft.addLocalPhotos(event.target.files)
-              event.target.value = ''
-            }}
-          />
+        <div className="picker-head__actions">
+          <span className="picker-head__count" role="status" aria-live="polite"><span>{selectedCount} / {MAX_REPORT_IMAGES}</span> fotos</span>
           <button type="button" className="icon-button" onClick={onClose} aria-label="Cerrar">
             <Icon name="close" />
           </button>
@@ -223,8 +201,40 @@ export function PhotoPicker({
           onClick={() => setRenaming(draft.addProcess())}
           aria-label="Añadir proceso"
         >
-          Añadir proceso
+          <Icon name="add" /> Añadir proceso
         </button>
+      </div>
+
+      <div className="picker-toolbar">
+        <p className="picker-toolbar__hint">
+          Toca una foto para añadirla a <strong>{active.name}</strong>. El número es su orden en el reporte.
+        </p>
+        <div className="picker-toolbar__actions">
+          <button type="button" className="button button--secondary" onClick={draft.reloadDrive} disabled={reloading}>
+            <Icon name="refresh" /> {reloading ? 'Recargando…' : 'Recargar Drive'}
+          </button>
+          <button
+            type="button"
+            className="button button--secondary report-add-photo"
+            onClick={() => fileInput.current?.click()}
+            disabled={localPhotos.length >= MAX_LOCAL_PHOTOS}
+            title={localPhotos.length >= MAX_LOCAL_PHOTOS ? `Máximo ${MAX_LOCAL_PHOTOS} fotografías del equipo` : undefined}
+          >
+            <Icon name="documentAdd" /> Agregar foto
+          </button>
+          <input
+            ref={fileInput}
+            type="file"
+            className="sr-only"
+            accept="image/jpeg,image/png,image/webp"
+            multiple
+            aria-label="Agregar fotografía del equipo"
+            onChange={(event) => {
+              void draft.addLocalPhotos(event.target.files)
+              event.target.value = ''
+            }}
+          />
+        </div>
       </div>
 
       <div className="workspace-modal__body report-body">
@@ -248,12 +258,17 @@ export function PhotoPicker({
         />
       )}
 
-      <footer className="workspace-modal__footer">
-        {active.photos.length > 0 && (
+      <footer className="workspace-modal__footer picker-foot">
+        <p className="picker-foot__summary">
+          {activeCount === 0
+            ? <>Sin fotos en {active.name}: no sale en el reporte.</>
+            : <><strong>{activeCount === 1 ? '1 foto' : `${activeCount} fotos`}</strong> en {active.name}</>}
+        </p>
+        {activeCount > 0 && (
           <button type="button" className="button button--secondary" onClick={() => draft.clearProcess(active.key)}>Quitar las de {active.name}</button>
         )}
         <button type="button" className="button button--primary" onClick={onClose}>
-          Listo · ver el reporte
+          <Icon name="check" /> Listo · ver el reporte
         </button>
       </footer>
     </div>

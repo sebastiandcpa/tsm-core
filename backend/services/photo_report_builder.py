@@ -314,9 +314,10 @@ def _report_css() -> str:
         .fc-photos tbody {{ page-break-inside: avoid; break-inside: avoid; }}
 
         /* ---- Avance · Mosaico ---- */
-        .mo-head {{ display: flex; justify-content: space-between; align-items: center; gap: 16px; padding-bottom: 8px; }}
+        .mo-head {{ display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 16px; padding-bottom: 8px; }}
         .mo-head img {{ height: 62px; width: auto; display: block; }}
         .mo-head strong {{ font-size: 16px; color: var(--tsm-blue); }}
+        .mo-head .mo-control {{ justify-self: end; }}
         .mo-control {{ border-collapse: collapse; font-size: 9.5px; }}
         .mo-control th {{ padding: 3px 10px; border: 1px solid var(--tsm-blue); background: var(--tsm-blue); color: #fff; font-weight: 700; letter-spacing: .08em; text-align: left; }}
         .mo-control td {{ min-width: 96px; padding: 3px 10px; border: 1px solid var(--tsm-blue); color: #1f2328; font-weight: 600; }}
@@ -325,9 +326,9 @@ def _report_css() -> str:
         .mo-bars i:first-child {{ flex: 7; background: var(--tsm-blue); }}
         .mo-bars i:last-child {{ flex: 3; background: var(--tsm-red); }}
         .mo-title {{ text-align: center; }}
-        .mo-title h1 {{ margin: 0; color: var(--tsm-blue); font-size: 26px; font-weight: 800; letter-spacing: -.01em; line-height: 1.08; }}
-        .mo-title p {{ display: inline-block; margin: 8px 0 0; padding-top: 5px; border-top: 3px solid var(--tsm-red); color: #3d4752; font-weight: 700; font-size: 10px; letter-spacing: .12em; }}
-        .mo-data {{ display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 18px; margin: 14px 0 16px; padding: 10px 12px; background: #f3f5f7; }}
+        .mo-title h1 {{ margin: 0; color: var(--tsm-blue); font-size: 20px; font-weight: 800; letter-spacing: -.01em; line-height: 1.08; }}
+        .mo-title p {{ display: inline-block; margin: 6px 0 0; padding-top: 4px; border-top: 3px solid var(--tsm-red); color: #3d4752; font-weight: 700; font-size: 8.5px; letter-spacing: .12em; }}
+        .mo-data {{ display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 18px; margin: 0 0 16px; padding: 10px 12px; background: #f3f5f7; }}
         .mo-data small {{ display: block; color: #6a7580; font-size: 8.5px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; }}
         .mo-data span {{ display: block; font-weight: 700; text-transform: uppercase; overflow-wrap: anywhere; }}
         .mo-proc {{ margin-bottom: 14px; }}
@@ -591,6 +592,10 @@ def _render_mosaic_header(logo_data_uri: str, product_name: str, organization_na
     return (
         '<div class="mo-head">'
         f'{_logo_html(logo_data_uri, product_name, organization_name)}'
+        # El título va en la cabecera, entre el logo y el cuadro de control:
+        # así se lee desde arriba y se repite en cada hoja impresa.
+        '<div class="mo-title"><h1>Avance fotográfico<br>de producción</h1>'
+        f'<p>{_esc(REPORT_SUBTITLE)}</p></div>'
         '<table class="mo-control">'
         f'<tr><th>CÓDIGO</th><td>{_esc(control["code"])}</td></tr>'
         f'<tr><th>VERSIÓN</th><td>{_esc(control["version"])}</td></tr>'
@@ -634,13 +639,9 @@ def _render_mosaic_body(ot: dict, processes) -> str:
         _render_mosaic_process(index, proceso)
         for index, proceso in enumerate(processes or (), start=1)
     )
-    # El título grande y los datos van sólo en la primera hoja; lo que se
-    # repite en cada hoja es la cabecera compacta.
-    return (
-        '<div class="mo-title"><h1>Avance fotográfico<br>de producción</h1>'
-        f'<p>{_esc(REPORT_SUBTITLE)}</p></div>'
-        f'<div class="mo-data">{data}</div>{procs}'
-    )
+    # Los datos van sólo en la primera hoja; lo que se repite en cada hoja
+    # es la cabecera, con el título.
+    return f'<div class="mo-data">{data}</div>{procs}'
 
 
 def _render_footer(organization_name: str, organization_website: str, organization_contact: str, product_name: str) -> str:

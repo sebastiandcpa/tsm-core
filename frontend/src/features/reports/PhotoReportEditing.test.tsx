@@ -466,6 +466,7 @@ describe('Reporte fotográfico · generación', () => {
 
     cleanup()
     render(<PhotoReportStudio order={order} />)
+    await actor.click(await screen.findByRole('button', { name: 'Continuar con el reporte' }))
     await waitFor(() => expect(screen.getByText(`1 / ${MAX_REPORT_IMAGES} fotos`)).toBeTruthy(), { timeout: 3000 })
 
     await actor.click(screen.getByRole('button', { name: 'Empezar de nuevo' }))

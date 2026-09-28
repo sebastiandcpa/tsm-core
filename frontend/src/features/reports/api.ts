@@ -92,7 +92,7 @@ export type PhotoReportTemplate = 'proceso' | 'avance_formato' | 'avance_mosaico
 export const PHOTO_REPORT_TEMPLATES: ReadonlyArray<{ id: PhotoReportTemplate; label: string; family: string; hint: string }> = [
   { id: 'proceso', label: 'Reporte fotográfico por proceso', family: 'Reporte general', hint: 'El formato de siempre: tres fotos por fila y una barra con el nombre de cada proceso.' },
   { id: 'avance_formato', label: 'Avance de producción · Formato controlado', family: 'Avance de producción', hint: 'Todo en cuadrícula, como un formato de calidad. Cada foto lleva su rótulo.' },
-  { id: 'avance_mosaico', label: 'Avance de producción · Mosaico', family: 'Avance de producción', hint: 'Título grande. En cada proceso la primera foto va en grande y las demás al costado.' },
+  { id: 'avance_mosaico', label: 'Avance de producción · Mosaico', family: 'Avance de producción', hint: 'Título en la cabecera. En cada proceso la primera foto va en grande y las demás al costado.' },
 ]
 
 /**

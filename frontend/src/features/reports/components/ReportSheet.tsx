@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useLayoutEffect, useRef, type ReactNode } from 'react'
 import {
   MAX_DATE_LENGTH,
   MAX_DESCRIPTION_LENGTH,
@@ -13,6 +13,71 @@ import { Icon } from '../../../shared/ui/Icon'
 /** Logo del membrete: el mismo archivo que usa el servidor para el PDF. */
 const LOGO_URL = '/static/images/nuevologo.png'
 const PHOTOS_PER_ROW = 3
+
+/** Alto justo para el texto: se escribe sobre la hoja sin barra de scroll. */
+function useAutosize(value: string) {
+  const field = useRef<HTMLTextAreaElement>(null)
+  useLayoutEffect(() => {
+    const element = field.current
+    if (!element) return
+    const fit = () => {
+      element.style.height = 'auto'
+      element.style.height = `${element.scrollHeight}px`
+    }
+    fit()
+    // Con otro ancho el mismo texto ocupa otras líneas.
+    if (typeof ResizeObserver === 'undefined') return
+    let width = element.clientWidth
+    const observer = new ResizeObserver(() => {
+      if (element.clientWidth === width) return
+      width = element.clientWidth
+      fit()
+    })
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [value])
+  return field
+}
+
+/** Lo que se ve en el proceso: un párrafo que va bajo sus fotos. */
+function NoteField({ value, name, onChange }: { value: string; name: string; onChange: (value: string) => void }) {
+  const field = useAutosize(value)
+  return <textarea
+    ref={field}
+    value={value}
+    maxLength={MAX_DESCRIPTION_LENGTH}
+    rows={1}
+    placeholder={`¿Qué se ve en ${name}?`}
+    onChange={(event) => onChange(event.target.value)}
+  />
+}
+
+/**
+ * Campo de la cabecera que crece con el texto: una estructura larga
+ * («Suministro de monopolo de 29.50 m galvanizado») se lee entera, como en
+ * el PDF, en vez de cortarse en una línea.
+ */
+function GrowingField({ value, maxLength, label, onChange }: {
+  value: string
+  maxLength: number
+  label: string
+  onChange: (value: string) => void
+}) {
+  const field = useAutosize(value)
+  return <span className="rs-edit">
+    <textarea
+      ref={field}
+      className="rs-inline rs-inline--grow"
+      rows={1}
+      value={value}
+      maxLength={maxLength}
+      aria-label={label}
+      onChange={(event) => onChange(event.target.value.replace(/\s*\n\s*/g, ' '))}
+      onKeyDown={(event) => { if (event.key === 'Enter') event.preventDefault() }}
+    />
+    <Icon name="edit" />
+  </span>
+}
 
 function chunk<T>(items: T[], size: number): T[][] {
   const rows: T[][] = []
@@ -51,29 +116,21 @@ export function ReportSheet({
   const field = (label: string, value: ReactNode) => <div className="rs-field" key={label}><small>{label}</small><span>{value}</span></div>
   const data = [
     field('Cliente', order.client || 'Sin cliente'),
-    field('Site', <span className="rs-edit">
-      <input
-        className="rs-inline"
-        value={draft.site}
-        maxLength={MAX_SITE_LENGTH}
-        aria-label="Site impreso en el reporte"
-        onChange={(event) => draft.editHeader('site', event.target.value)}
-      />
-      <Icon name="edit" />
-    </span>),
-    field('Estructura', <span className="rs-edit">
-      <input
-        className="rs-inline"
-        value={draft.structure}
-        maxLength={MAX_STRUCTURE_LENGTH}
-        aria-label="Estructura"
-        onChange={(event) => draft.editHeader('structure', event.target.value)}
-      />
-      <Icon name="edit" />
-    </span>),
+    field('Site', <GrowingField
+      value={draft.site}
+      maxLength={MAX_SITE_LENGTH}
+      label="Site impreso en el reporte"
+      onChange={(value) => draft.editHeader('site', value)}
+    />),
+    field('Estructura', <GrowingField
+      value={draft.structure}
+      maxLength={MAX_STRUCTURE_LENGTH}
+      label="Estructura"
+      onChange={(value) => draft.editHeader('structure', value)}
+    />),
     field('Orden (OT)', order.number),
     field('Proceso', control.processLabel),
-    field('Fecha inicio', <span className="rs-edit">
+    field('Fecha inicio', <span className={`rs-edit ${draft.reportDate ? '' : 'is-empty'}`}>
       <input
         className="rs-inline"
         value={draft.reportDate}
@@ -96,6 +153,7 @@ export function ReportSheet({
       return <>
         <div className="rs-head rs-head--mosaic">
           {logo}
+          <div className="rs-bigtitle"><h2>Avance fotográfico<br />de producción</h2><p>DEPARTAMENTO DE PRODUCCIÓN</p></div>
           <table className="rs-control">
             <tbody>
               <tr><th scope="row">CÓDIGO</th><td>{control.code}</td></tr>
@@ -105,7 +163,6 @@ export function ReportSheet({
           </table>
         </div>
         <div className="rs-bars rs-bars--head"><i /><i /></div>
-        <div className="rs-bigtitle"><h2>Avance fotográfico<br />de producción</h2><p>DEPARTAMENTO DE PRODUCCIÓN</p></div>
         <div className="rs-data rs-data--panel">{data}</div>
       </>
     }
@@ -212,13 +269,7 @@ export function ReportSheet({
       {hasPhotos && template === 'proceso' && <div className="rs-proc__head is-bar is-foot">{title}{tools}</div>}
       {hasPhotos && <label className="rs-note">
         <span className="rs-note__heading">Descripción de {process.name} <small>Opcional</small></span>
-        <textarea
-          value={process.description}
-          maxLength={MAX_DESCRIPTION_LENGTH}
-          rows={2}
-          placeholder={`¿Qué se ve en ${process.name}?`}
-          onChange={(event) => draft.describeProcess(process.key, event.target.value)}
-        />
+        <NoteField value={process.description} name={process.name} onChange={(value) => draft.describeProcess(process.key, value)} />
         {process.description.length > MAX_DESCRIPTION_LENGTH - 100 && (
           <small>{process.description.length} / {MAX_DESCRIPTION_LENGTH}</small>
         )}

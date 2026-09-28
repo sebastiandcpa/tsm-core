@@ -8,8 +8,10 @@ que no hay nada que fabricar.
 De dónde sale cada cosa
 -----------------------
 
-* **Qué procesos** y en **qué orden**: de las rutas de los componentes de la
-  OT (``ruta_procesos``). La secuencia no se copia a ``ot_plan_proceso``
+* **Qué procesos** y en **qué orden**: de la ruta propia de la OT si la tiene
+  (la que se arma en Producción, p. ej. sólo habilitado, armado, soldado,
+  limpieza y galvanizado); si no, de las rutas de los componentes
+  (``ruta_procesos``). La secuencia no se copia a ``ot_plan_proceso``
   justamente para que no existan dos órdenes que puedan contradecirse.
 * **Cuántos kg**: del Packing List, con la misma regla de peso que usa el
   avance ponderado —``peso_total_kg`` y, si no lo hay, ``peso_unitario_kg ×
@@ -31,7 +33,8 @@ from sqlalchemy.orm import joinedload, selectinload
 from db_config import db
 from models.catalogo_ot import CatalogoOT, OTPlanProceso
 from models.produccion import (
-    ComponenteOT, PackingList, RutaProceso, RutaProduccion,
+    ComponenteOT, PackingList, RutaProceso, RutaProduccion, RutaProduccionOT,
+    RutaVersion, RutaVersionProceso,
 )
 from utils.schema_capabilities import get_schema_capabilities
 
@@ -50,12 +53,44 @@ def _component_weight(component):
     return product if product > 0 else Decimal(0)
 
 
+def _own_route_steps(order_id):
+    """Pasos de la ruta propia de la OT, o ``None`` si no tiene.
+
+    Manda la versión publicada vigente, que es la que ejecuta el taller. Si la
+    ruta aún no se publicó, su borrador ya dice qué procesos lleva la OT y es
+    mejor respuesta que la ruta genérica de los componentes.
+    """
+    if not getattr(get_schema_capabilities(), 'supports_manual_ot_routes', False):
+        return None
+    route = RutaProduccionOT.query.filter_by(ot_id=order_id).one_or_none()
+    if route is None:
+        return None
+    versions = db.session.execute(
+        db.select(RutaVersion)
+        .where(RutaVersion.ruta_id == route.id)
+        .options(selectinload(RutaVersion.pasos).joinedload(RutaVersionProceso.proceso))
+        .order_by(RutaVersion.numero_version.desc())
+    ).scalars().unique().all()
+    version = (
+        next((item for item in versions if item.estado == 'PUBLICADA' and item.es_actual), None)
+        or next((item for item in versions if item.estado == 'BORRADOR'), None)
+    )
+    steps = [step for step in (version.pasos if version else ()) if step.proceso is not None]
+    return steps or None
+
+
+def _is_fabrication(component):
+    return str(component.categoria or 'FABRICACION').strip().upper() == 'FABRICACION'
+
+
 def order_scope(order_id):
     """Procesos que la OT atraviesa, en orden de ruta, con sus kg.
 
-    Devuelve una lista de dicts ordenada por ``orden`` de ruta. Un proceso que
-    aparece en varias rutas con órdenes distintas se queda con el menor: entra
-    en el taller cuando entra el primer componente que lo necesita.
+    Devuelve una lista de dicts ordenada por ``orden`` de ruta. Con ruta propia
+    de la OT, sus pasos son el alcance y cada uno carga los kg de fabricación
+    de la OT, porque esa ruta la recorren todos sus componentes. Sin ella, un
+    proceso que aparece en varias rutas con órdenes distintas se queda con el
+    menor: entra en el taller cuando entra el primer componente que lo necesita.
     """
     components = db.session.execute(
         db.select(ComponenteOT)
@@ -70,6 +105,23 @@ def order_scope(order_id):
             .joinedload(RutaProceso.proceso)
         )
     ).scalars().unique().all()
+
+    own_steps = _own_route_steps(order_id)
+    if own_steps is not None:
+        fabrication_kg = sum(
+            (_component_weight(component) for component in components if _is_fabrication(component)),
+            Decimal(0),
+        )
+        return [
+            {
+                'process_id': step.proceso_id,
+                'code': step.proceso.codigo,
+                'name': step.proceso.nombre,
+                'order': step.orden,
+                'scope_kg': fabrication_kg,
+            }
+            for step in sorted(own_steps, key=lambda item: item.orden)
+        ]
 
     scope = {}
     for component in components:

@@ -274,11 +274,51 @@ describe('estudio del reporte fotográfico', () => {
     cleanup()
     render(<PhotoReportStudio order={order} />)
 
-    // Vuelve directo a la hoja, con la plantilla, la foto y el texto.
+    // Se entra siempre por las plantillas; el reporte en curso se ofrece ahí.
+    expect(await screen.findByText('Tienes un reporte en curso')).toBeTruthy()
+    expect(screen.getByRole('button', { name: /Avance de producción · Mosaico/ }).getAttribute('aria-pressed')).toBe('true')
+    await actor.click(screen.getByRole('button', { name: 'Continuar con el reporte' }))
+
+    // Sigue con la plantilla, la foto y el texto.
     expect(await screen.findByText('Avance de producción · Mosaico')).toBeTruthy()
     expect((screen.getByPlaceholderText(/¿Qué se ve en MATERIA PRIMA\?/) as HTMLTextAreaElement).value).toBe('Planchas recibidas.')
     await waitFor(() => expect(screen.getByText(`1 / ${MAX_REPORT_IMAGES} fotos`)).toBeTruthy(), { timeout: 3000 })
     expect(screen.getByText(/Seguiste donde lo dejaste/)).toBeTruthy()
+  })
+
+  it('ofrece sólo los procesos que la OT lleva, también sobre un borrador viejo', async () => {
+    const scope = [
+      { process_id: 11, code: 'hab', name: 'Habilitado', order: 10 },
+      { process_id: 12, code: 'arm', name: 'Armado', order: 20 },
+      { process_id: 13, code: 'sol', name: 'Soldado', order: 30 },
+      { process_id: 14, code: 'lim', name: 'Limpieza', order: 40 },
+      { process_id: 15, code: 'gal', name: 'Galvanizado', order: 50 },
+    ]
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url.startsWith(`/reporte/api/fotos/${order.id}`)) return json({ success: true, fotos: photos })
+      if (url.endsWith('/process-plan')) return json({ data: { items: scope } })
+      throw new Error(`Solicitud inesperada: ${url}`)
+    }))
+    // Un borrador de antes: la lista completa del catálogo, con fotos en
+    // MATERIA PRIMA y en PINTADO, que esta OT no hace.
+    const names = ['MATERIA PRIMA', 'HABILITADO', 'ARMADO', 'SOLDADO', 'LIMPIEZA', 'LIBERACION', 'GALVANIZADO', 'ARENADO', 'PINTADO', 'DESPACHO']
+    localStorage.setItem(draftKey(order.id), JSON.stringify({
+      v: 1, template: 'proceso', structure: '', site: '', reportDate: '', savedAt: '',
+      processes: names.map((name, index) => ({
+        key: `seed-${index}`, name, description: '',
+        photos: name === 'MATERIA PRIMA' ? ['drive-a'] : name === 'PINTADO' ? ['drive-b'] : [],
+      })),
+    }))
+    const actor = userEvent.setup()
+    render(<PhotoReportStudio order={order} />)
+    await actor.click(await screen.findByRole('button', { name: 'Continuar con el reporte' }))
+    await actor.click(screen.getAllByRole('button', { name: /Elegir fotos/ })[0])
+    const dialog = await screen.findByRole('dialog')
+
+    await waitFor(() => expect(within(dialog).getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+      'MATERIA PRIMA1', 'HABILITADO', 'ARMADO', 'SOLDADO', 'LIMPIEZA', 'GALVANIZADO', 'PINTADO1',
+    ]))
   })
 
   it('empezar de nuevo borra el borrador y vuelve a elegir plantilla', async () => {

@@ -63,6 +63,11 @@ def test_the_mosaic_puts_the_first_photo_large_and_the_rest_in_rows():
     control = PROGRESS_FORMATS[TEMPLATE_PROGRESS_MOSAIC]
 
     assert 'Avance fotográfico<br>de producción' in html
+    # El título va en la cabecera, entre el logo y el cuadro de control, y se
+    # repite en cada hoja con ella; ya no abre el cuerpo.
+    head = html[html.index('<div class="mo-head">'):html.index('<div class="mo-bars">')]
+    assert head.index('class="mo-title"') < head.index('class="mo-control"')
+    assert html.count('class="mo-title"') == 1
     assert f'<th>CÓDIGO</th><td>{control["code"]}</td>' in html
     assert '<div class="mo-bars">' in html
     assert '<span class="mo-tag"><i>01</i>SOLDADO</span>' in html
