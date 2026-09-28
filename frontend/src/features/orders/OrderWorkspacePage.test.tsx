@@ -879,13 +879,14 @@ describe('compact OT summary', () => {
     expect(lines.some((line) => line.startsWith('.summary-strip'))).toBe(false)
   })
 
-  it('gives the process section a heading rule instead of browser defaults', () => {
+  it('gives the process section the shared heading instead of browser defaults', () => {
     const css = readFileSync('src/features/orders/orders.css', 'utf8')
+    const shared = readFileSync('src/styles/workspace.css', 'utf8')
 
-    // The panel had no .section-heading rule at all, so its h2 and p carried
-    // the browser's default margins — most of that panel's empty space.
-    expect(css).toContain('.order-workspace-page .surface > .section-heading h2 { margin: 0;')
-    expect(css).toContain('.order-workspace-page .surface > .section-heading p { margin: 3px 0 0;')
+    // Every OT section now uses <SectionHeading>: its h2 and p lose the
+    // browser's default margins in the shared stylesheet, not per page.
+    expect(shared).toContain('.section-title__text > :is(h2, h3) {\n  margin: 0;')
+    expect(shared).toContain('.section-title__text > p {\n  margin: 0;')
     expect(css).toContain('.order-workspace-page .surface > .workspace-process-grid { padding: 10px 14px 14px; }')
   })
 

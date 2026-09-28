@@ -45,7 +45,7 @@ export function LotKpiStrip({ lot, elements, processes }: LotKpiStripProps) {
             key={process.code}
             style={{ '--process-accent': identity.accent } as CSSProperties}
           >
-            <span title={process.name}>{identity.short}</span>
+            <span>{process.name}</span>
             <strong>{process.progress.toFixed(1)}%</strong>
           </div>
         )

@@ -10,28 +10,6 @@
   padding: 12px 14px;
 }
 
-.batch-panel__header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 8px 16px;
-}
-
-.batch-panel__header h2 {
-  margin: 0;
-  color: var(--tsm-fg-default);
-  font-size: 15px;
-  font-weight: 600;
-  letter-spacing: -0.015em;
-}
-
-.batch-panel__header p {
-  margin: 3px 0 0;
-  color: var(--tsm-fg-muted);
-  font-size: 12px;
-}
-
 .batch-panel .button {
   gap: 6px;
 }

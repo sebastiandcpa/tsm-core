@@ -359,6 +359,85 @@
 }
 
 
+/* ===== ENCABEZADO DE SECCIÓN =====
+   <SectionHeading>: un solo encabezado para cada submódulo de la OT (detalle
+   y seguimiento). Ícono del catálogo sobre el cuadro de acento suave
+   (DESIGN.md › Iconography), título de panel (15 px, 600), una línea de
+   descripción debajo y las acciones a la derecha; en pantallas angostas las
+   acciones bajan a su propia fila. Hairline debajo: tarjeta por fuera,
+   hairline por dentro. */
+.section-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-width: 0;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--tsm-border);
+}
+
+.section-title--inset {
+  padding: 14px 16px 12px;
+}
+
+.section-title__icon {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: var(--tsm-radius-control);
+  background: var(--tsm-bg-selected);
+  color: var(--tsm-fg-brand);
+}
+
+.section-title__icon svg {
+  width: 16px;
+  height: 16px;
+}
+
+.section-title__text {
+  display: grid;
+  flex: 1 1 240px;
+  gap: 2px;
+  min-width: 0;
+}
+
+.section-title__text > :is(h2, h3) {
+  margin: 0;
+  color: var(--tsm-fg-default);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+  text-transform: none;
+  text-wrap: balance;
+}
+
+.section-title__text > p {
+  margin: 0;
+  color: var(--tsm-fg-subtle);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.4;
+}
+
+.section-title__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+@media (max-width: 640px) {
+  .section-title__actions {
+    width: 100%;
+    margin-left: 0;
+  }
+}
+
+
 /* ===== PROGRESS BAR BASE =====
    Base of the shared <ProgressBar> component. Moved here verbatim from
    production-order.css (ARCH-F1) so Orders no longer depends on the
@@ -501,7 +580,7 @@
 /* OT workspace tab panels */
 .order-workspace-page .object-workspace > * { min-width: 0; }
 .domain-order-page .object-workspace > * { min-width: 0; }
-.domain-order-page__title > span { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 7px; color: var(--tsm-fg-subtle); font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.domain-order-page__title > span { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 7px; color: var(--tsm-fg-muted); font-size: 12px; font-weight: 600; }
 .domain-order-page__title > span svg { width: 14px; height: 14px; color: var(--tsm-fg-brand); }
 .order-overview { padding: 12px; }
 .order-overview__note { margin: 10px 0 0; color: var(--tsm-muted); font-size: 10px; font-weight: 700; line-height: 1.45; }

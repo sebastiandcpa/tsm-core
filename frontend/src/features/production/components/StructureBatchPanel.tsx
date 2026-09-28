@@ -3,6 +3,7 @@ import { ApiClientError } from '../../../shared/api/client'
 import { formatBusinessDateTime } from '../../../shared/businessTime'
 import { Icon } from '../../../shared/ui/Icon'
 import { Modal } from '../../../shared/ui/Modal'
+import { SectionHeading } from '../../../shared/ui/SectionHeading'
 import {
   annulBatch,
   formatCodes,
@@ -344,15 +345,15 @@ export function StructureBatchPanel({ orderId, canEdit, refreshKey, onChanged }:
   }
 
   return <section className="surface batch-panel" aria-labelledby="batch-panel-title">
-    <header className="batch-panel__header">
-      <div>
-        <h2 id="batch-panel-title">Avance por estructuras</h2>
-        <p>Registra un proceso para varias estructuras de una vez. La matriz sigue siendo el detalle por componente.</p>
-      </div>
-      {canEdit && <button type="button" className="button button--primary" onClick={(event) => { setTrigger(event.currentTarget); setNotice(''); setDialog({ kind: 'batch' }) }}>
+    <SectionHeading
+      icon="apps"
+      id="batch-panel-title"
+      title="Avance por estructuras"
+      description="Registra un proceso para varias estructuras de una vez. La matriz sigue siendo el detalle por elemento."
+      actions={canEdit && <button type="button" className="button button--primary" onClick={(event) => { setTrigger(event.currentTarget); setNotice(''); setDialog({ kind: 'batch' }) }}>
         <Icon name="add" size={14} />Registrar avance por lote
       </button>}
-    </header>
+    />
     {notice && <p className="batch-panel__notice" role="status"><Icon name="success" size={14} />{notice}</p>}
 
     <ul className="batch-summary" aria-label="Estructuras completas por proceso">

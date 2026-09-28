@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { SectionHeading } from '../../../shared/ui/SectionHeading'
 import type { OrderOrigin } from '../types'
 import { ORIGIN_FEATURES, describeOriginValue } from './OriginDocumentField'
 
@@ -31,9 +32,12 @@ export function OrderOriginSection({ origin, editPath }: {
 
   return (
     <section className="surface ot-card ot-origin" aria-labelledby="order-origin-title">
-      <header className="ot-card__header">
-        <h2 id="order-origin-title">Documento de origen</h2>
-      </header>
+      <SectionHeading
+        icon="document"
+        id="order-origin-title"
+        title="Documento de origen"
+        description="Lo que declaró el documento que originó la OT, tal como se confirmó."
+      />
 
       <div className="ot-origin__block">
         <h3>Datos del documento</h3>

@@ -155,9 +155,6 @@
 
 /* "Avance por proceso" had no heading rule at all, so it inherited the browser's
    default h2/p margins — which is most of the empty space in that panel. */
-.order-workspace-page .surface > .section-heading { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px 16px; padding: 12px 14px 0; }
-.order-workspace-page .surface > .section-heading h2 { margin: 0; font-size: 13px; font-weight: 700; }
-.order-workspace-page .surface > .section-heading p { margin: 3px 0 0; color: var(--tsm-fg-subtle); font-size: 10.5px; }
 .order-workspace-page .surface > .workspace-process-grid { padding: 10px 14px 14px; }
 
 .workspace-process-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 222px), 1fr)); gap: 12px; }
@@ -1403,9 +1400,6 @@
 .ot-detail__stack { display: grid; gap: 14px; }
 .ot-detail__summary { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-items: start; }
 .ot-card { display: grid; gap: 14px; padding: 16px 18px; }
-.ot-card__header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding-bottom: 12px; border-bottom: 1px solid var(--tsm-border); }
-.ot-card__header h2 { margin: 0; color: var(--tsm-fg-brand); font-size: 17px; font-weight: 700; }
-.ot-card__header p { margin: 0 0 0 auto; color: var(--tsm-fg-muted); font-size: 11.5px; }
 .ot-card h3 { margin: 0 0 8px; color: var(--tsm-fg-brand); font-size: 14px; font-weight: 700; }
 .ot-summary__body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }
 .ot-summary__column + .ot-summary__column { padding-left: 20px; border-left: 1px solid var(--tsm-border); }

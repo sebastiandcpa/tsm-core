@@ -114,7 +114,9 @@
 
 .production-rail { min-width: 0; overflow: hidden; border: 1px solid var(--tsm-line-panel); border-radius: var(--tsm-radius-workspace-panel); background: var(--tsm-surface); box-shadow: var(--tsm-shadow-panel); }
 .production-rail > header { display: flex; min-height: 38px; align-items: center; justify-content: space-between; gap: 8px; padding: 0 11px; border-bottom: 1px solid var(--tsm-line-inner); background: var(--tsm-surface-header); }
-.production-rail > header p { margin: 0; color: var(--tsm-fg-subtle); font-size: var(--tsm-label-size); font-weight: var(--tsm-label-weight); letter-spacing: var(--tsm-label-tracking); text-transform: uppercase; }
+/* Título de riel: mismo ícono que su sección en el detalle, caja normal. */
+.production-rail > header p { display: flex; min-width: 0; flex: 1 1 auto; align-items: center; gap: 6px; margin: 0; overflow: hidden; color: var(--tsm-fg-default); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.production-rail > header p svg { width: 14px; height: 14px; flex: 0 0 auto; color: var(--tsm-fg-brand); }
 .production-rail > header span { color: var(--tsm-fg-subtle); font-size: 10px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .production-rail__heading-actions { display: flex; align-items: center; gap: 7px; }
 .production-rail__heading-actions button { min-height: 30px; padding: 0 9px; border: 1px solid var(--tsm-border); border-radius: var(--tsm-radius-control); background: var(--tsm-surface); color: var(--tsm-fg-brand); cursor: pointer; font: inherit; font-size: 11px; font-weight: 700; }
@@ -125,8 +127,8 @@
 .production-rail__item:hover { border-color: var(--tsm-info-border); background: var(--tsm-bg-surface-subtle); }
 .production-rail__item.is-active { border-color: var(--tsm-fg-brand); box-shadow: inset 3px 0 0 var(--tsm-fg-brand); }
 .production-rail__item > span { min-width: 0; }
-.production-rail__item strong { display: block; overflow: hidden; color: var(--tsm-fg-default); font-size: var(--tsm-label-size); font-weight: var(--tsm-label-weight); text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }
-.production-rail__item small { display: block; margin-top: 4px; overflow: hidden; color: var(--tsm-fg-subtle); font-size: 10.5px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.production-rail__item strong { display: block; overflow: hidden; color: var(--tsm-fg-default); font-size: 12px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.production-rail__item small { display: block; margin-top: 4px; overflow: hidden; color: var(--tsm-fg-subtle); font-size: 11px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
 .production-rail__item svg { width: 15px; height: 15px; flex: 0 0 auto; color: var(--tsm-fg-subtle); }
 
 /* Packing List management stays attached to the accepted OT workspace. */
@@ -201,15 +203,16 @@
   gap: 6px;
 }
 .production-process-sidebar__label {
+  overflow: hidden;
   color: var(--tsm-fg-subtle);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: .03em;
-  text-transform: uppercase;
+  font-size: 11px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .production-process-sidebar__pct {
   color: var(--tsm-fg-default);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
@@ -375,11 +378,14 @@
 .production-edit-header__title > span { margin-bottom: 4px; }
 .production-edit-header__identity { display: flex; min-width: 0; align-items: center; gap: 12px; flex-wrap: wrap; }
 .production-edit-header__status { display: inline-flex; min-width: 0; align-items: center; }
-.production-edit-header__crumbs { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 4px; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--tsm-fg-subtle); }
-.production-edit-header__crumbs a { color: inherit; text-decoration: none; }
+/* Misma ubicación que el detalle de OT (.ot-detail__crumbs): caja normal y
+   el ícono del módulo al inicio. */
+.production-edit-header__crumbs { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 4px; color: var(--tsm-fg-muted); font-size: 12px; }
+.production-edit-header__crumbs a { display: inline-flex; align-items: center; gap: 6px; color: inherit; text-decoration: none; }
+.production-edit-header__crumbs a svg { width: 14px; height: 14px; flex: 0 0 auto; color: var(--tsm-fg-brand); }
 .production-edit-header__crumbs a:hover { color: var(--tsm-fg-brand); text-decoration: underline; }
 .production-edit-header__crumbs a:focus-visible { outline: 0; border-radius: 4px; box-shadow: var(--focus-ring); }
-.production-edit-header__crumbs [aria-current="page"] { color: var(--tsm-fg-default); }
+.production-edit-header__crumbs [aria-current="page"] { color: var(--tsm-fg-default); font-weight: 600; }
 /* Volver y Centro de actividad son acciones hermanas: comparten la fila
    superior derecha en lugar de apilarse una debajo de la otra. */
 .production-edit-header__aside { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: flex-end; align-self: center; gap: 8px; }

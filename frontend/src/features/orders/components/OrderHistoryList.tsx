@@ -69,12 +69,6 @@ export function OrderHistoryList({ events }: { events: WorkspaceEvent[] }) {
 
   return (
     <div className="workspace-communication">
-      <header className="workspace-communication__heading">
-        <div>
-          <h3>Historial de la OT</h3>
-          <p>Actividad esencial, más reciente primero. Las publicaciones repetidas se agrupan.</p>
-        </div>
-      </header>
       {entries.length === 0 ? (
         <EmptyState icon={null} title="Sin historial" message="Aún no hay movimientos de auditoría registrados para esta OT." />
       ) : (

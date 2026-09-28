@@ -29,14 +29,15 @@ const DOMAIN_CONFIG: Record<Domain, {
   backLabel: string
   title: string
   progressLabel: string
-  // Production leads with the title alone; Almacén keeps its glyph.
-  icon?: IconName
+  // El ícono del módulo encabeza la ubicación en ambos dominios.
+  icon: IconName
 }> = {
   production: {
     backTo: '/production',
     backLabel: 'Volver a Producción',
     title: 'Edición de fabricación',
     progressLabel: 'Avance de fabricación',
+    icon: 'production',
   },
   warehouse: {
     backTo: '/warehouse',
@@ -96,7 +97,7 @@ function OrderDomainView({ domain, numericId }: { domain: Domain; numericId: num
                 al que se llega desde Seguimiento. La jerarquía se explica aquí,
                 en contexto, y no como una segunda navegación. */}
             <nav className="production-edit-header__crumbs" aria-label="Ubicación">
-              <Link to={config.backTo}>Seguimiento / Producción</Link>
+              <Link to={config.backTo}><Icon name={config.icon} />Seguimiento / Producción</Link>
               <span aria-hidden="true">›</span>
               <span>Producción por OT</span>
               <span aria-hidden="true">›</span>
@@ -132,7 +133,7 @@ function OrderDomainView({ domain, numericId }: { domain: Domain; numericId: num
             <StatusBadge status={order.status} />
           </div>
           <div className="object-header__title domain-order-page__title">
-            <span>{config.icon && <Icon name={config.icon} />}{config.title}</span>
+            <span><Icon name={config.icon} />{config.title}</span>
             <h1 id="domain-order-title">{order.number}</h1>
             <p>{order.description || 'Sin descripción registrada'}</p>
           </div>

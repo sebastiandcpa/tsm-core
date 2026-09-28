@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { getJson } from '../../../shared/api/client'
+import { SectionHeading } from '../../../shared/ui/SectionHeading'
 
 /**
  * Horas-hombre registradas en la OT.
@@ -55,10 +56,12 @@ export function OrderLaborCard({ orderId }: { orderId: number }) {
 
   return (
     <section className="surface ot-card ot-labor" aria-labelledby="ot-labor-title">
-      <header className="ot-card__header">
-        <h2 id="ot-labor-title">Horas registradas</h2>
-        <p>Horas-hombre del tareo diario, por día trabajado.</p>
-      </header>
+      <SectionHeading
+        icon="timer"
+        id="ot-labor-title"
+        title="Horas registradas"
+        description="Horas hombre del tareo diario, por día trabajado."
+      />
       <div className="ot-labor__grid">
         <div>
           <strong>{hours(metrics.man_hours)}</strong>

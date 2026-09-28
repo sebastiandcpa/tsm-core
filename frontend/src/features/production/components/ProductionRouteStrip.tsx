@@ -1,6 +1,7 @@
 import { Fragment, type CSSProperties } from 'react'
 import type { ProductionProcessSummary } from '../types'
 import { processIdentity, stepNumber } from '../../../shared/ui/processIdentity'
+import { Icon } from '../../../shared/ui/Icon'
 
 interface ProductionRouteRibbonProps {
   steps: Array<{ code: string; name: string; weight?: number | null }>
@@ -97,13 +98,13 @@ interface ProductionProcessSidebarProps {
 
 /**
  * Compact per-process progress widget positioned in the left rail below
- * Packing Lists / Sites, utilizing previously empty sidebar space.
+ * Packing Lists y sites, utilizing previously empty sidebar space.
  */
 export function ProductionProcessSidebar({ processes }: ProductionProcessSidebarProps) {
   return (
     <article className="production-rail production-process-sidebar" aria-label="Avance global por proceso">
       <header>
-        <p>Avance por proceso</p>
+        <p><Icon name="activity" />Avance por proceso</p>
         <span>{processes.length}</span>
       </header>
       <div className="production-process-sidebar__list">
@@ -120,9 +121,7 @@ export function ProductionProcessSidebar({ processes }: ProductionProcessSidebar
               style={{ '--process-accent': identity.accent } as CSSProperties}
             >
               <div className="production-process-sidebar__header">
-                <span className="production-process-sidebar__label" title={process.name}>
-                  {identity.short}
-                </span>
+                <span className="production-process-sidebar__label">{process.name}</span>
                 <strong className="production-process-sidebar__pct">
                   {process.progress.toFixed(0)}%
                 </strong>

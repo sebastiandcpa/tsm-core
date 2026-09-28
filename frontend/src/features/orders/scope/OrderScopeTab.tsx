@@ -5,6 +5,7 @@ import { useCan } from '../../../shared/session'
 import { Icon } from '../../../shared/ui/Icon'
 import { ApiErrorNotice, LoadingState } from '../../../shared/ui/PageState'
 import { RowActionMenu } from '../../../shared/ui/RowActionMenu'
+import { SectionHeading } from '../../../shared/ui/SectionHeading'
 import { productionOrderPath } from '../orderRef'
 import { getOrderScope } from './api'
 import {
@@ -123,13 +124,15 @@ function ScopeItemsPanel({ scope, open }: { scope: OrderScope; open: Open }) {
     .sort((left, right) => String(right.entry.fecha).localeCompare(String(left.entry.fecha)))
 
   return <section className="surface ot-card scope-panel" aria-labelledby="scope-items-title">
-    <header className="ot-card__header scope-panel__header">
-      <h2 id="scope-items-title">Alcance confirmado</h2>
-      <p>Lo que dice el documento se conserva; aquí se confirma lo operativo.</p>
-      {permisos.ampliar && <button type="button" className="button button--secondary button--compact" onClick={(event) => open({ kind: 'prepare', subOt: null }, event.currentTarget)}>
+    <SectionHeading
+      icon="box"
+      id="scope-items-title"
+      title="Alcance confirmado"
+      description="Lo que dice el documento se conserva; aquí se confirma lo operativo."
+      actions={permisos.ampliar && <button type="button" className="button button--secondary button--compact" onClick={(event) => open({ kind: 'prepare', subOt: null }, event.currentTarget)}>
         <Icon name="add" size={14} />{scope.sub_ots.length ? 'Alcance sin Sub-OT' : ordered.length ? 'Agregar alcance' : 'Preparar alcance'}
       </button>}
-    </header>
+    />
     <div className="ot-origin__table-wrap scope-table-wrap">
       <table className="ot-origin__table scope-table">
         <thead><tr>
@@ -192,13 +195,15 @@ function TypesPanel({ scope, open }: { scope: OrderScope; open: Open }) {
   const types = scope.tipos ?? []
   const canEdit = scope.permisos.editar
   return <section className="surface ot-card scope-panel" aria-labelledby="scope-types-title">
-    <header className="ot-card__header scope-panel__header">
-      <h2 id="scope-types-title">Tipos y plantillas</h2>
-      <p>Estructuras iguales comparten plantilla; cada una conserva su avance.</p>
-      {canEdit && <button type="button" className="button button--secondary button--compact" onClick={(event) => open({ kind: 'type-edit', type: null }, event.currentTarget)}>
+    <SectionHeading
+      icon="table"
+      id="scope-types-title"
+      title="Tipos y plantillas"
+      description="Estructuras iguales comparten plantilla; cada una conserva su avance."
+      actions={canEdit && <button type="button" className="button button--secondary button--compact" onClick={(event) => open({ kind: 'type-edit', type: null }, event.currentTarget)}>
         <Icon name="add" size={14} />Nuevo tipo
       </button>}
-    </header>
+    />
     {types.length === 0
       ? <p className="scope-empty">Sin tipos. Crea un tipo (A, B…) para agrupar estructuras iguales y vincular su plantilla; con eso el avance se registra por lote en Producción.</p>
       : <div className="ot-origin__table-wrap scope-table-wrap"><table className="ot-origin__table scope-table">
@@ -282,18 +287,20 @@ function StructuresPanel({ scope, open }: { scope: OrderScope; open: Open }) {
   const columns = canEdit ? 7 : 5
 
   return <section className="surface ot-card scope-panel" aria-labelledby="scope-structures-title">
-    <header className="ot-card__header scope-panel__header">
-      <h2 id="scope-structures-title">Estructuras</h2>
-      <p>Agrupadas por tipo y site. Cambiar el site o el tipo no duplica ni mueve su producción.</p>
-      <div className="scope-panel__actions">
+    <SectionHeading
+      icon="apps"
+      id="scope-structures-title"
+      title="Estructuras"
+      description="Agrupadas por tipo y site. Cambiar el site o el tipo no duplica ni mueve su producción."
+      actions={<>
         {canOpenProduction && types && types.length > 0 && <Link className="button button--secondary button--compact" to={productionOrderPath(scope.orden.numero)}>
           <Icon name="production" size={14} />Registrar avance por lote
         </Link>}
         {scope.permisos.ampliar && structuredItems.length > 0 && <button type="button" className="button button--primary button--compact" onClick={(event) => open({ kind: 'structures' }, event.currentTarget)}>
           <Icon name="add" size={14} />Crear estructuras
         </button>}
-      </div>
-    </header>
+      </>}
+    />
 
     {scope.estructuras.length > 0 && <div className="scope-toolbar">
       {filters.length > 0 && <div className="scope-filter" role="radiogroup" aria-label="Filtrar por tipo">
@@ -429,7 +436,12 @@ export function OrderScopeTab({ orderId }: { orderId: number }) {
     <StructuresPanel scope={scope} open={open} />
 
     {scope.sites_heredados.length > 0 && <section className="surface ot-card scope-panel" aria-labelledby="scope-legacy-sites">
-      <header className="ot-card__header scope-panel__header"><h2 id="scope-legacy-sites">Sites escritos en Packing Lists</h2><p>Texto libre anterior a los sites registrados</p></header>
+      <SectionHeading
+        icon="location"
+        id="scope-legacy-sites"
+        title="Sites escritos en Packing Lists"
+        description="Texto libre anterior a los sites registrados."
+      />
       <p className="panel-note">Se muestran como referencia. No se convierten en sites registrados ni se asignan a estructuras automáticamente.</p>
       <div className="ot-origin__table-wrap scope-table-wrap"><table className="ot-origin__table scope-table">
         <thead><tr><th scope="col">Packing List</th><th scope="col">Site (texto)</th></tr></thead>

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { SectionHeading } from '../../../shared/ui/SectionHeading'
 import { StatusBadge } from '../../../shared/ui/StatusBadge'
 import type { OrderSummary } from '../types'
 
@@ -35,10 +36,12 @@ export function OrderSummaryPanel({ order }: { order: OrderSummary }) {
 
   return (
     <section className="surface ot-card" aria-labelledby="ot-summary-title">
-      <header className="ot-card__header">
-        <h2 id="ot-summary-title">Resumen de la OT</h2>
-        <p>Datos generales y fechas clave de la orden.</p>
-      </header>
+      <SectionHeading
+        icon="info"
+        id="ot-summary-title"
+        title="Resumen de la OT"
+        description="Datos generales y fechas clave de la orden."
+      />
       <div className="ot-summary__body">
         <div className="ot-summary__column">
           <h3>Información general</h3>

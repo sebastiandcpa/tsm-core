@@ -5,6 +5,7 @@ import { useCan, useSession } from '../../shared/session'
 import { Icon, type IconName } from '../../shared/ui/Icon'
 import { ApiErrorNotice, ApiErrorState, EmptyState, ErrorState, LoadingState, SkeletonObjectHeader } from '../../shared/ui/PageState'
 import { ProgressBar } from '../../shared/ui/ProgressBar'
+import { SectionHeading } from '../../shared/ui/SectionHeading'
 import { StatusBadge } from '../../shared/ui/StatusBadge'
 import { OrderHistoryList } from './components/OrderHistoryList'
 import { OrderIncidentList } from './components/OrderIncidentList'
@@ -68,6 +69,32 @@ const TABS: { id: Tab; label: string; icon: IconName }[] = [
   { id: 'incidents', label: 'Incidencias', icon: 'warning' },
   { id: 'history', label: 'Historial de cambios', icon: 'history' },
 ]
+
+/**
+ * Qué muestra cada pestaña, en una línea. Título e ícono son los de la propia
+ * pestaña: el encabezado repite su nombre para que el bloque se lea solo.
+ */
+const TAB_DESCRIPTIONS: Partial<Record<Tab, string>> = {
+  photos: 'Evidencia publicada de la OT, agrupada por el día en que se tomó.',
+  personnel: 'Asignaciones de producción: rol, estado y sesión vigente de cada persona.',
+  labor: 'Horas del tareo diario de la OT, por proceso y por persona.',
+  plans: 'Planos publicados desde la carpeta de la OT en Drive.',
+  other: 'Documentos generales publicados desde la carpeta de la OT en Drive.',
+  incidents: 'Incidencias de producción de la OT, más reciente primero. Solo consulta.',
+  history: 'Actividad esencial, más reciente primero. Las publicaciones repetidas se agrupan.',
+}
+
+function tabHeading(tab: Tab) {
+  const entry = TABS.find((item) => item.id === tab)
+  if (!entry) return null
+  return <SectionHeading
+    variant="inset"
+    icon={entry.icon}
+    id={`order-section-${tab}`}
+    title={entry.label}
+    description={TAB_DESCRIPTIONS[tab]}
+  />
+}
 
 /** Debe coincidir con la animación de salida de la ventana de chat. */
 const CHAT_EXIT_MS = 150
@@ -862,15 +889,25 @@ function OrderWorkspaceView({ orderId }: { orderId: number }) {
 
   function renderProduction() {
     return <div className="ot-detail__stack">
-      <section className="surface">
-        <header className="section-heading">
-          <div><h2>Avance por proceso</h2><p>Resumen de consulta; la matriz editable está en Producción.</p></div>
-          {capabilities.open_production && <Link className="button button--primary" to={productionOrderPath(order.number)}>Abrir producción</Link>}
-        </header>
+      <section className="surface" aria-labelledby="order-section-processes">
+        <SectionHeading
+          variant="inset"
+          icon="activity"
+          id="order-section-processes"
+          title="Avance por proceso"
+          description="Resumen de consulta; la matriz editable está en Producción por OT."
+          actions={capabilities.open_production && <Link className="button button--primary" to={productionOrderPath(order.number)}><Icon name="production" /> Abrir producción</Link>}
+        />
         {tracking.processes.length > 0 ? <div className="workspace-process-grid">{tracking.processes.map((process) => <article key={process.key} className="workspace-process"><div><strong>{process.name}</strong><StatusBadge status={process.status} /></div><b>{process.progress.toFixed(1)}%</b><ProgressBar value={process.progress} label={process.name} showLabel={false} /></article>)}</div> : <EmptyState icon={null} title="Sin avance por proceso" message="No hay procesos aplicables o datos de avance para esta OT." />}
       </section>
-      <section className="surface workspace-tracking-surface">
-        <header className="section-heading"><div><h2>Avance por lote</h2></div></header>
+      <section className="surface workspace-tracking-surface" aria-labelledby="order-section-lots">
+        <SectionHeading
+          variant="inset"
+          icon="table"
+          id="order-section-lots"
+          title="Avance por lote"
+          description="Cada Packing List de la OT con su site, elementos y avance."
+        />
         <div className="object-workspace">{renderLots()}</div>
       </section>
     </div>
@@ -898,7 +935,8 @@ function OrderWorkspaceView({ orderId }: { orderId: number }) {
     // El permiso se vuelve a consultar aquí: la pestaña puede alcanzarse por
     // un enlace directo sin haber pasado por la lista que la esconde.
     if (tab === 'labor' && canViewLabor) {
-      return <section className="surface workspace-tracking-surface">
+      return <section className="surface workspace-tracking-surface" aria-labelledby="order-section-labor">
+        {tabHeading('labor')}
         <div className="object-workspace"><OrderLaborTab orderId={order.id} /></div>
       </section>
     }
@@ -908,7 +946,10 @@ function OrderWorkspaceView({ orderId }: { orderId: number }) {
           : tab === 'incidents' ? renderIncidents()
             : tab === 'history' ? renderHistory()
               : renderDocuments('otros')
-    return <section className="surface workspace-tracking-surface"><div className="object-workspace">{body}</div></section>
+    return <section className="surface workspace-tracking-surface" aria-labelledby={`order-section-${tab}`}>
+      {tabHeading(tab)}
+      <div className="object-workspace">{body}</div>
+    </section>
   }
 
   function selectTab(nextTab: Tab) {

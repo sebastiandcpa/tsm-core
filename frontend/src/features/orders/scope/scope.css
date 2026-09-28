@@ -82,25 +82,6 @@
   gap: 10px;
 }
 
-.scope-panel__header {
-  row-gap: 6px;
-}
-
-.scope-panel__header p {
-  margin-right: 0;
-}
-
-.scope-panel__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-left: auto;
-}
-
-.scope-panel__header > .button {
-  margin-left: auto;
-}
-
 /* ===== TABLAS: cabecera B, cifras tabulares, fila seleccionada =====
    La envolvente se posiciona para que los textos .sr-only (absolutos) no
    escapen del scroll y ensanchen la página en móvil. */
