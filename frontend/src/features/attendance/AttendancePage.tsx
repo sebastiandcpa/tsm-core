@@ -424,7 +424,7 @@ export function AttendancePage() {
           )
         })}
       </section>
-      {!loading && !error && <p className="attendance-register__note">Esperados hoy: {expectedToday} · Sin jornada programada: {withoutShiftToday} · Domingo/feriado: {formatHours(specialTotal)}. «Justificadas» es información adicional y puede coincidir con otros estados.</p>}
+      {!loading && !error && <p className="attendance-register__note attendance-today__detail-note">Esperados hoy: {expectedToday} · Sin jornada programada: {withoutShiftToday} · Domingo/feriado: {formatHours(specialTotal)}. «Justificadas» es información adicional y puede coincidir con otros estados.</p>}
 
       {staleError && (
         <ApiErrorNotice error={staleError} retry={refresh} />

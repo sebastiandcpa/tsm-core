@@ -354,6 +354,29 @@ export function AttendanceTimesheet() {
   const [periodBusy, setPeriodBusy] = useState(false)
   const [periodError, setPeriodError] = useState<Error | null>(null)
   const trigger = useRef<HTMLElement | null>(null)
+  const expandButton = useRef<HTMLButtonElement | null>(null)
+  const [expanded, setExpanded] = useState(false)
+
+  useEffect(() => {
+    if (!expanded) return
+    const desktop = window.matchMedia('(min-width: 1201px)')
+    const onResize = () => { if (!desktop.matches) setExpanded(false) }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !document.querySelector('.workspace-modal')) {
+        setExpanded(false)
+        requestAnimationFrame(() => expandButton.current?.focus())
+      }
+    }
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    desktop.addEventListener('change', onResize)
+    window.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.body.style.overflow = previousOverflow
+      desktop.removeEventListener('change', onResize)
+      window.removeEventListener('keydown', onKeyDown)
+    }
+  }, [expanded])
 
   const [from, to] = range
   const params = new URLSearchParams({ from, to, group, include_inactive: String(includeInactive) })
@@ -392,7 +415,7 @@ export function AttendanceTimesheet() {
   }), { people: 0, toReview: 0, cellsToReview: 0, jornal: 0, overtime: 0, special: 0 }), [people])
   const editable = (cell: TimesheetCell | undefined) => canJustify && periodStatus !== 'APPROVED' && periodStatus !== 'CLOSED' && !!cell && cell.state !== 'OFF'
 
-  return <section className="workspace-panel attendance-register" aria-label="Tareo">
+  return <section className={`workspace-panel attendance-register attendance-timesheet-panel${expanded ? ' attendance-timesheet-panel--expanded' : ''}`} aria-label="Tareo">
     <h2 className="sr-only">Tareo</h2>
     {data && <div className="attendance-register__intro"><p className="attendance-register__note">Periodo: <strong>{periodLabels[periodStatus]}</strong>{data.period?.updated_at ? ` · Actualizado ${new Date(data.period.updated_at).toLocaleString('es-PE', { timeZone: 'America/Lima' })}` : ''}. La aprobación conserva una versión de las horas revisadas.</p>{canJustify && nextAction && <button type="button" className="button button--secondary" disabled={periodBusy || (nextAction === 'APPROVE' && !!summary?.to_review)} onClick={() => void advancePeriod()}>{periodBusy ? 'Guardando…' : nextAction === 'REVIEW' ? 'Enviar a revisión' : nextAction === 'APPROVE' ? 'Aprobar tareo' : 'Cerrar periodo'}</button>}</div>}
     {periodError && <ApiErrorNotice error={periodError} />}
@@ -413,6 +436,7 @@ export function AttendanceTimesheet() {
       <label className="attendance-timesheet__toggle"><input type="checkbox" checked={onlyReview} onChange={event => setOnlyReview(event.target.checked)} />Mostrar solo incidencias</label>
       <label className="attendance-timesheet__toggle"><input type="checkbox" checked={includeInactive} onChange={event => setIncludeInactive(event.target.checked)} />Incluir inactivos</label>
       <button className="button button--secondary attendance-register__refresh" onClick={refresh} disabled={loading}><Icon name="refresh" size={15} />Actualizar</button>
+      <button ref={expandButton} type="button" className="button button--secondary attendance-timesheet__expand" aria-pressed={expanded} onClick={() => setExpanded(value => !value)}>{expanded ? 'Reducir tabla' : 'Ampliar tabla'}</button>
     </div>
     {error && <ApiErrorNotice error={error} retry={refresh} />}
     {loading && <SkeletonTable rows={8} />}
@@ -431,7 +455,7 @@ export function AttendanceTimesheet() {
       <span className="attendance-timesheet__legend-static"><i className="is-special" aria-hidden="true" />Domingo o feriado</span>
       {!!focus.length && <button type="button" className="attendance-timesheet__legend-clear" onClick={() => setFocus([])}>Ver todo</button>}
     </div>}
-    {!!data?.people.length && <p className="attendance-register__note">J = horas de jornal; H.S. = horas suplementarias. Los días sin marcación son pendientes de verificar, no ausencias confirmadas.</p>}
+    {!!data?.people.length && <p className="attendance-register__note attendance-timesheet__detail-note">J = horas de jornal; H.S. = horas suplementarias. Los días sin marcación son pendientes de verificar, no ausencias confirmadas.</p>}
     {!loading && data && !people.length && <EmptyState title={onlyReview ? 'Nada por revisar' : 'Sin personal para mostrar'} message={onlyReview ? 'Todas las jornadas del periodo cuadran.' : 'Cambia el grupo, el periodo o la búsqueda.'} />}
     {!!people.length && data && <div className="attendance-timesheet" role="region" aria-label="Tabla de tareo" tabIndex={0}>
       <table className="attendance-timesheet__table">

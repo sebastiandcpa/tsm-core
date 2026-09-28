@@ -108,6 +108,27 @@ it('la leyenda filtra: deja solo a quienes tienen ese estado y apaga lo demás',
   expect(screen.getByText('Cabrera Carlos, David')).toBeTruthy()
 })
 
+it('amplía la tabla junto con sus filtros y permite salir con Escape', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => response(sheet)))
+  vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() })))
+  render(<SessionProvider user={{ id: 1, display_name: 'RR. HH.', roles: [], permissions: ['attendance.view', 'attendance.justify'] }}><AttendanceTimesheet /></SessionProvider>)
+  await screen.findByText('Lamper Torres, Jose Ali')
+  await userEvent.click(screen.getByRole('button', { name: 'Ampliar tabla' }))
+  const panel = screen.getByRole('region', { name: 'Tareo' })
+  expect(panel.className).toContain('attendance-timesheet-panel--expanded')
+  expect(within(panel).getByLabelText('Grupo')).toBeTruthy()
+  expect(within(panel).getByRole('region', { name: 'Tabla de tareo' })).toBeTruthy()
+  expect(document.body.style.overflow).toBe('hidden')
+  await userEvent.click(screen.getByRole('button', { name: /Lamper Torres, Jose Ali · Mar 22\/09 .*Falta salida/ }))
+  expect(screen.getByRole('dialog')).toBeTruthy()
+  await userEvent.keyboard('{Escape}')
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(panel.className).toContain('attendance-timesheet-panel--expanded')
+  fireEvent.keyDown(window, { key: 'Escape' })
+  expect(panel.className).not.toContain('attendance-timesheet-panel--expanded')
+  expect(document.body.style.overflow).toBe('')
+})
+
 it('las fechas se aplican juntas con «Aplicar», no al elegir cada una', async () => {
   const fetcher = vi.fn(async (_path: RequestInfo | URL, _options?: RequestInit) => response(sheet))
   vi.stubGlobal('fetch', fetcher)

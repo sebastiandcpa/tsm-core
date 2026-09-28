@@ -210,11 +210,13 @@ export function AttendanceReport({ incidents = false, onOpenTimesheet }: { incid
       setResolving(null); refresh()
     } catch (reason) { setResolutionError(reason as Error) } finally { setResolutionBusy(false) }
   }
-  return <section className="workspace-panel attendance-register" aria-label={title}>
+  return <section className={`workspace-panel attendance-register attendance-report-panel${incidents ? ' attendance-report-panel--incidents' : ''}`} aria-label={title}>
     <h2 className="sr-only">{title}</h2>
-    <p className="attendance-register__lead">{incidents
+    <div className="attendance-register__intro"><p className="attendance-register__lead">{incidents
       ? 'Jornadas cuyas marcaciones no cuadran con el horario. Tolerancia de ingreso: 15 minutos. «Sin registro» no es una falta confirmada.'
       : 'Una fila por persona y día, hasta 31 días. Las horas del día en curso son provisionales.'}</p>
+      <button type="button" className="button button--secondary attendance-register__refresh attendance-register__refresh--desktop" onClick={refresh} disabled={loading}><Icon name="refresh" size={15} />Actualizar</button>
+    </div>
     <div className="attendance-register__filters attendance-register__filters--bar">
       <label>Desde<input type="date" value={from} max={to} onChange={event => change(setFrom)(event.target.value)} /></label>
       <label>Hasta<input type="date" value={to} min={from} max={today()} onChange={event => change(setTo)(event.target.value)} /></label>
@@ -227,7 +229,7 @@ export function AttendanceReport({ incidents = false, onOpenTimesheet }: { incid
         {Object.entries(STATES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
       </select></label>}
       <label className="attendance-timesheet__toggle"><input type="checkbox" checked={includeInactive} onChange={event => { setIncludeInactive(event.target.checked); setPage(1) }} />Incluir inactivos</label>
-      <button className="button button--secondary attendance-register__refresh" onClick={refresh} disabled={loading}><Icon name="refresh" size={15} />Actualizar</button>
+      <button type="button" className="button button--secondary attendance-register__refresh attendance-register__refresh--compact" onClick={refresh} disabled={loading}><Icon name="refresh" size={15} />Actualizar</button>
     </div>
     {error && <ApiErrorNotice error={error} retry={refresh} />}
     {loading && <SkeletonTable rows={6} />}
