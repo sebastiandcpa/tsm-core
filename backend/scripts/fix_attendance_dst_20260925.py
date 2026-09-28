@@ -1,23 +1,29 @@
 # -*- coding: utf-8 -*-
-"""Devuelve a su hora real las marcaciones que entraron una hora adelantadas.
+"""Devuelve a su hora real las marcaciones que el reloj del terminal adelantó.
 
-El viernes 25/09/2026, hacia las 17:22, el terminal quedó en una zona con
-horario de verano (``CST+4:30 DST``). Su reloj siguió marcando bien la hora de
-Lima, pero desde entonces sella cada evento con una hora de más, y el agente
-—que conservaba el reloj de pared del evento— las registró así: la entrada
-real de las 06:53 figuraba como 07:53.
+El viernes 25/09/2026, hacia las 17:22, alguien configuró el terminal y su
+reloj quedó una hora adelantado. El lunes 28/09, hacia las 08:45, lo pusieron
+en hora otra vez (el registro salta de 09:45 a 08:55). Todo lo que se marcó en
+medio quedó una hora tarde: la entrada real de las 06:53 figuraba 07:53.
 
-El agente ya está corregido. Este script arregla lo que entró antes de eso.
-La lista de ``attendance_dst_fix_20260925.json`` sale del propio terminal:
-número de evento (``serialNo``), la hora con la que se registró y la real, en
-UTC. Sólo se toca una marcación si hoy tiene exactamente la hora equivocada:
-correrlo dos veces no la mueve dos veces, y lo que no coincida se informa y
-se deja como está.
+Dos listas, ambas sacadas del propio terminal (número de evento ``serialNo``,
+la hora con la que quedó registrado y la real, en UTC):
+
+- ``attendance_dst_fix_20260925.json`` (por defecto): lo marcado con el reloj
+  adelantado, eventos 104501–105204. Se resta una hora.
+- ``attendance_clock_fix_20260928.json``: lo marcado ya con el reloj en hora
+  (desde el evento 105205) que la primera pasada movió por error una hora
+  antes. Se devuelve a su hora.
+
+Sólo se toca una marcación si hoy tiene exactamente la hora equivocada:
+correrlo dos veces no la mueve dos veces, y lo que no coincida se informa y se
+deja como está.
 
 Uso (desde ``backend/``)::
 
-    python scripts/fix_attendance_dst_20260925.py            # simula
-    python scripts/fix_attendance_dst_20260925.py --commit   # corrige
+    python scripts/fix_attendance_dst_20260925.py                    # simula
+    python scripts/fix_attendance_dst_20260925.py --commit           # corrige
+    python scripts/fix_attendance_dst_20260925.py --data attendance_clock_fix_20260928.json --commit
 """
 
 from __future__ import annotations
@@ -37,6 +43,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 from utils.database_settings import apply_ssl_defaults, sanitized_target  # noqa: E402
 
 DATA = pathlib.Path(__file__).with_name('attendance_dst_fix_20260925.json')
+HERE = pathlib.Path(__file__).parent
 PLANT = timedelta(hours=-5)
 
 
@@ -45,8 +52,11 @@ def main(argv=None):
     parser.add_argument('--database-url', default=None)
     parser.add_argument('--device-id', type=int, default=None,
                         help='sólo si hay más de un terminal registrado')
+    parser.add_argument('--data', default=DATA.name,
+                        help='lista a aplicar, en esta misma carpeta')
     parser.add_argument('--commit', action='store_true')
     args = parser.parse_args(argv)
+    data = HERE / pathlib.Path(args.data).name
 
     url = args.database_url or os.environ.get('DATABASE_URL')
     if not url:
@@ -54,10 +64,10 @@ def main(argv=None):
 
     plan = {
         row['serial']: (datetime.fromisoformat(row['wrong']), datetime.fromisoformat(row['correct']))
-        for row in json.loads(DATA.read_text(encoding='utf-8'))['events']
+        for row in json.loads(data.read_text(encoding='utf-8'))['events']
     }
     print(f'Destino : {sanitized_target(url)}')
-    print(f'Lista   : {len(plan)} marcaciones del terminal')
+    print(f'Lista   : {data.name}, {len(plan)} marcaciones del terminal')
 
     engine = create_engine(apply_ssl_defaults(url))
     connection = engine.connect()

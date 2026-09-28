@@ -44,3 +44,13 @@ def test_simulation_writes_nothing_and_commit_is_idempotent(tmp_path, capsys):
 
     assert fix.main(['--database-url', url, '--commit']) == 0
     assert _times(engine) == after
+
+
+def test_second_list_returns_marks_made_after_the_clock_was_fixed(tmp_path):
+    url, engine = _db(tmp_path)
+    # La primera pasada dejó el evento 105220 una hora antes (13:14 UTC).
+    assert fix.main(['--database-url', url, '--data', 'attendance_clock_fix_20260928.json', '--commit']) == 0
+    assert str(_times(engine)[2]).startswith('2026-09-28 14:14:04')
+    # Y la primera lista ya no lo incluye: repetirla no lo vuelve a mover.
+    assert fix.main(['--database-url', url, '--commit']) == 0
+    assert str(_times(engine)[2]).startswith('2026-09-28 14:14:04')

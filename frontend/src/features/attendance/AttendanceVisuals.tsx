@@ -69,12 +69,22 @@ const clock = (minutes: number) => {
  * incluidos. Si el final no cae en el paso (turno noche, medianoche), se
  * rotula igual y se quita el anterior cuando quedaría pegado.
  */
+/**
+ * Rótulos del eje: como mucho cinco tramos, sea el día normal (06:00–20:00,
+ * cada 3 h) o con turno noche (06:00–04:00, cada 6 h). Con un rótulo fijo cada
+ * 3 h el turno noche ponía ocho horas en la cabecera y se montaban unas sobre
+ * otras («06:0009:0012:00…»).
+ */
 function ticksOf(axis: ShiftAxis): number[] {
+  const span = axis.to - axis.from
+  const step = [120, 180, 240, 360, 480].find(candidate => span / candidate <= 5) ?? 480
   const ticks: number[] = []
-  for (let minute = axis.from; minute <= axis.to; minute += 180) ticks.push(minute)
+  for (let minute = axis.from; minute <= axis.to; minute += step) ticks.push(minute)
   const last = ticks[ticks.length - 1]
   if (last !== axis.to) {
-    if (axis.to - last < 150 && ticks.length > 1) ticks.pop()
+    // El último rótulo es siempre el borde; el anterior se quita si quedaría
+    // pegado a él.
+    if ((axis.to - last) / span < 0.15 && ticks.length > 1) ticks.pop()
     ticks.push(axis.to)
   }
   return ticks

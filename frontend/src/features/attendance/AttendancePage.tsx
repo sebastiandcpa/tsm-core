@@ -9,7 +9,7 @@ import { MovementFeed } from './components/MovementFeed'
 import { PersonDrawer } from './components/PersonDrawer'
 import { PresenceTable } from './components/PresenceTable'
 import { deviceLabel, deviceWhere, offlineCause } from './device'
-import { dayKey, derivePresence, normalizeText } from './presence'
+import { dayKey, derivePresence, normalizeText, withoutRepeatedMarks } from './presence'
 import { formatHours, shiftShape, workdayHours, type ShiftShape, type WorkdayHours } from './workday'
 import { shiftAxis } from './AttendanceVisuals'
 import {
@@ -301,7 +301,7 @@ export function AttendancePage() {
       return left.person.name.localeCompare(right.person.name, 'es')
     }), [visible, focus, withOvertime, hoursByPerson])
 
-  const feed = useMemo(() => events
+  const feed = useMemo(() => withoutRepeatedMarks(events)
     .filter((event) => matches(event.personId))
     .slice()
     .sort((a, b) => b.occurredAt.localeCompare(a.occurredAt))

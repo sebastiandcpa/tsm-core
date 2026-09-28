@@ -431,7 +431,7 @@ def announce_clock(status, detail):
 MIN_SKEW_SECONDS = 60
 
 
-def retime_to_plant(events, skew_seconds=0, relabel=True, clock_offset=None):
+def retime_to_plant(events, skew_seconds=0, relabel=True):
     """Reescribe la hora de cada evento en hora de planta.
 
     Dos correcciones distintas, y conviene no confundirlas:
@@ -449,14 +449,6 @@ def retime_to_plant(events, skew_seconds=0, relabel=True, clock_offset=None):
     Aviso sobre el histórico: la diferencia se mide **ahora**. Aplicarla a
     eventos de hace semanas es una aproximación —el reloj derivó hasta llegar
     aquí—, buena para lo reciente y menos fina cuanto más atrás se mire.
-
-    ``clock_offset`` es el desfase con el que el equipo declara su reloj
-    (``/ISAPI/System/time``). Antes de cambiar la etiqueta, cada evento se
-    lleva a ese mismo desfase. Hace falta porque el equipo puede sellar los
-    eventos con otro: con una zona con horario de verano, el reloj declara
-    -04:30 y marca bien la hora de Lima, pero los eventos salen -03:30 con el
-    reloj de pared una hora adelante. Conservar ese reloj de pared tal cual
-    metía cada marcación una hora tarde (pasó desde el 25/09/2026).
     """
     plant = plant_offset()
     shift = timedelta(seconds=skew_seconds) if abs(skew_seconds) >= MIN_SKEW_SECONDS else timedelta(0)
@@ -471,8 +463,6 @@ def retime_to_plant(events, skew_seconds=0, relabel=True, clock_offset=None):
                 moment = datetime.fromisoformat(str(value).replace('Z', '+00:00'))
             except ValueError:
                 continue
-            if relabel and clock_offset is not None and moment.tzinfo is not None:
-                moment = moment.astimezone(clock_offset)
             base = moment.replace(tzinfo=plant) if relabel else moment
             corrected = base - shift
             copy[field] = corrected.isoformat(timespec='seconds')
@@ -543,7 +533,7 @@ def run_once(terminal, api, since=None, verbose=True, relabel=False, skew=0, que
     if relabel or abs(skew) >= MIN_SKEW_SECONDS:
         # `relabel` arregla la etiqueta de zona; el adelanto se resta aunque la
         # etiqueta ya sea correcta.
-        raw = retime_to_plant(raw, skew, relabel=relabel, clock_offset=query_offset)
+        raw = retime_to_plant(raw, skew, relabel=relabel)
     if not raw:
         api.deliver([])  # latido: el tablero necesita saber que el agente vive
         if verbose:
