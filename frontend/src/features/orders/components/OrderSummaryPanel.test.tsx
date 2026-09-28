@@ -38,8 +38,8 @@ describe('fechas del resumen de la OT', () => {
 
     expect(rows).toContainEqual({ label: 'Creación', value: '02/09/2026' })
     expect(rows).not.toContainEqual(expect.objectContaining({ label: 'Inicio documental' }))
-    expect(rows).toContainEqual({ label: 'Inicio fabricación', value: '09/09/2026' })
-    expect(rows).toContainEqual({ label: 'Término fabricación', value: '—' })
+    expect(rows).toContainEqual({ label: 'Inicio de fabricación', value: '09/09/2026' })
+    expect(rows).toContainEqual({ label: 'Término de fabricación', value: '—' })
     expect(rows).toContainEqual({ label: 'Término documental', value: '15/09/2026' })
   })
 })

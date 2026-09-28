@@ -29,6 +29,9 @@ const DOMAIN_CONFIG: Record<Domain, {
   backLabel: string
   title: string
   progressLabel: string
+  /** Módulo desde el que se llega y nivel interno, para la línea de ubicación. */
+  rootLabel: string
+  levelLabel: string
   // El ícono del módulo encabeza la ubicación en ambos dominios.
   icon: IconName
 }> = {
@@ -37,6 +40,8 @@ const DOMAIN_CONFIG: Record<Domain, {
     backLabel: 'Volver a Producción',
     title: 'Edición de fabricación',
     progressLabel: 'Avance de fabricación',
+    rootLabel: 'Seguimiento / Producción',
+    levelLabel: 'Producción por OT',
     icon: 'production',
   },
   warehouse: {
@@ -44,6 +49,8 @@ const DOMAIN_CONFIG: Record<Domain, {
     backLabel: 'Volver a Almacén',
     title: 'Gestión de abastecimiento',
     progressLabel: 'Avance de abastecimiento',
+    rootLabel: 'Almacén',
+    levelLabel: 'Abastecimiento por OT',
     icon: 'warehouse',
   },
 }
@@ -91,15 +98,16 @@ function OrderDomainView({ domain, numericId }: { domain: Domain; numericId: num
   return (
     <article className={`page-stack domain-order-page domain-order-page--${domain}`} aria-labelledby="domain-order-title">
       <header className="object-header">
-        {domain === 'production' ? <div className="production-edit-header">
+        {/* Producción y Almacén por OT comparten cabecera: ubicación con el
+            ícono del módulo, identidad con su estado y, a la derecha, la
+            navegación. Ninguno es un módulo del menú: son el nivel interno al
+            que se llega desde el listado, y la jerarquía se explica aquí. */}
+        <div className="production-edit-header">
           <div className="object-header__title domain-order-page__title production-edit-header__title">
-            {/* Producción por OT no es un módulo del menú: es el nivel interno
-                al que se llega desde Seguimiento. La jerarquía se explica aquí,
-                en contexto, y no como una segunda navegación. */}
             <nav className="production-edit-header__crumbs" aria-label="Ubicación">
-              <Link to={config.backTo}><Icon name={config.icon} />Seguimiento / Producción</Link>
+              <Link to={config.backTo}><Icon name={config.icon} />{config.rootLabel}</Link>
               <span aria-hidden="true">›</span>
-              <span>Producción por OT</span>
+              <span>{config.levelLabel}</span>
               <span aria-hidden="true">›</span>
               <span aria-current="page">{order.number}</span>
             </nav>
@@ -117,7 +125,7 @@ function OrderDomainView({ domain, numericId }: { domain: Domain; numericId: num
             </Link>
             {/* Mismo patrón que el espacio de trabajo de la OT: la actividad
                 se abre en un cajón flotante, no desplegada bajo la matriz. */}
-            <button
+            {domain === 'production' && <button
               type="button"
               className={`button button--secondary production-edit-header__activity ${activityOpen ? 'is-active' : ''}`}
               aria-haspopup="dialog"
@@ -125,23 +133,13 @@ function OrderDomainView({ domain, numericId }: { domain: Domain; numericId: num
               onClick={(event) => { activityTrigger.current = event.currentTarget; setActivityOpen(true) }}
             >
               <Icon name="message" /> Centro de actividad
-            </button>
+            </button>}
           </aside>
-        </div> : <>
-          <div className="object-header__nav">
-            <Link className="back-link" to={config.backTo}><Icon name="back" /> {config.backLabel}</Link>
-            <StatusBadge status={order.status} />
-          </div>
-          <div className="object-header__title domain-order-page__title">
-            <span><Icon name={config.icon} />{config.title}</span>
-            <h1 id="domain-order-title">{order.number}</h1>
-            <p>{order.description || 'Sin descripción registrada'}</p>
-          </div>
-        </>}
+        </div>
 
         <div className="object-header__meta">
           <div className="meta-group"><span className="meta-label">Cliente</span><strong className="meta-value">{order.client || 'Sin cliente'}</strong><small className="meta-subtext">{order.site || 'Sin site registrado'}</small></div>
-          <div className="meta-group"><span className="meta-label" title="Fechas declaradas en el documento que originó la OT">Periodo documental</span><strong className="meta-value">{displayDate(order.dates.doc_start)}</strong><small className="meta-subtext">compromiso {displayDate(order.dates.doc_commitment)}</small></div>
+          <div className="meta-group"><span className="meta-label" title="Fechas declaradas en el documento que originó la OT">Periodo documental</span><strong className="meta-value">{displayDate(order.dates.doc_start)}</strong><small className="meta-subtext">{order.dates.doc_commitment ? `Compromiso ${displayDate(order.dates.doc_commitment)}` : 'Sin fecha de compromiso'}</small></div>
           <div className="meta-group"><span className="meta-label">Peso planificado</span><strong className="meta-value">{numberFormatter.format(order.summary.total_weight_kg)} kg</strong><small className="meta-subtext">{order.summary.fabrication_items} elementos de fabricación</small></div>
           <div className="meta-group meta-group--progress"><span className="meta-label">{config.progressLabel}</span><strong className="meta-value">{progress.toFixed(1)}%</strong><ProgressBar value={progress} label={config.progressLabel} /></div>
         </div>

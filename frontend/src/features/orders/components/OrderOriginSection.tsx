@@ -45,7 +45,7 @@ export function OrderOriginSection({ origin, editPath }: {
           <dl className="ot-rows">
             <div><dt>Tipo</dt><dd>{text(data.doc_tipo)}</dd></div>
             <div><dt>Número</dt><dd>{text(data.doc_numero)}</dd></div>
-            <div><dt>Fecha emisión</dt><dd>{text(data.doc_fecha_emision)}</dd></div>
+            <div><dt>Fecha de emisión</dt><dd>{text(data.doc_fecha_emision)}</dd></div>
             <div><dt>Cliente documental</dt><dd>{text(data.cliente_documental)}</dd></div>
           </dl>
           <dl className="ot-rows">
@@ -62,9 +62,9 @@ export function OrderOriginSection({ origin, editPath }: {
         </div>
         <div className="ot-origin__table-wrap">
           <table className="ot-origin__table">
-            <thead><tr><th scope="col">N°</th><th scope="col">Código Sub-OT</th><th scope="col">Descripción</th><th scope="col">Cantidad</th></tr></thead>
+            <thead><tr><th scope="col" className="col-num">N°</th><th scope="col">Sub-OT</th><th scope="col">Descripción</th><th scope="col" className="col-num">Cantidad</th></tr></thead>
             <tbody>{rows.length ? rows.map((row, index) => (
-              <tr key={`${row.numero}-${index}`}><td>{index + 1}</td><td>{row.numero || '—'}</td><td>{row.descripcion || '—'}</td><td>{row.cantidad ?? '—'}</td></tr>
+              <tr key={`${row.numero}-${index}`}><td className="col-num">{index + 1}</td><td><strong>{row.numero || '—'}</strong></td><td>{row.descripcion || '—'}</td><td className="col-num">{row.cantidad ?? '—'}</td></tr>
             )) : <tr><td colSpan={4} className="ot-origin__empty">Sin Sub-OT registradas.</td></tr>}</tbody>
           </table>
         </div>

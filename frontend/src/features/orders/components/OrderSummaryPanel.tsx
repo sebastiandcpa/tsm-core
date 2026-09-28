@@ -40,7 +40,7 @@ export function OrderSummaryPanel({ order }: { order: OrderSummary }) {
         icon="info"
         id="ot-summary-title"
         title="Resumen de la OT"
-        description="Datos generales y fechas clave de la orden."
+        description="Datos generales y fechas clave de la OT."
       />
       <div className="ot-summary__body">
         <div className="ot-summary__column">
@@ -61,9 +61,9 @@ export function OrderSummaryPanel({ order }: { order: OrderSummary }) {
           <Rows rows={[
             ['Creación', day(origin?.doc_fecha_inicio ?? fechas?.fecha_creacion)],
             ['Término documental', day(fechas?.fecha_termino_documental ?? origin?.comp_termino_original)],
-            ['Inicio fabricación', day(fechas?.fecha_inicio_fabricacion_configurada)],
-            ['Término fabricación', day(fechas?.fecha_fin_fabricacion_configurada)],
-            ['Fecha de despacho', dispatch],
+            ['Inicio de fabricación', day(fechas?.fecha_inicio_fabricacion_configurada)],
+            ['Término de fabricación', day(fechas?.fecha_fin_fabricacion_configurada)],
+            ['Despacho', dispatch],
           ]} />
         </div>
       </div>

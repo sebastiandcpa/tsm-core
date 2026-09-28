@@ -105,7 +105,6 @@ export function ProductionProcessSidebar({ processes }: ProductionProcessSidebar
     <article className="production-rail production-process-sidebar" aria-label="Avance global por proceso">
       <header>
         <p><Icon name="activity" />Avance por proceso</p>
-        <span>{processes.length}</span>
       </header>
       <div className="production-process-sidebar__list">
         {processes.length === 0 && (

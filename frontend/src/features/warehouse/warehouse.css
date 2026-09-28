@@ -15,11 +15,12 @@
 .warehouse-orders-table th:last-child { width: 150px; }
 
 .warehouse-supplies-table { table-layout: fixed; min-width: 1020px; }
+/* Código · Descripción · Packing List y site · Cantidad · Unidad · Peso · Estado */
 .warehouse-supplies-table th:first-child { width: 120px; }
-.warehouse-supplies-table th:nth-child(3) { width: 96px; }
-.warehouse-supplies-table th:nth-child(4) { width: 80px; }
-.warehouse-supplies-table th:nth-child(5) { width: 96px; }
-.warehouse-supplies-table th:nth-child(6) { width: 160px; }
+.warehouse-supplies-table th:nth-child(3) { width: 160px; }
+.warehouse-supplies-table th:nth-child(4) { width: 96px; }
+.warehouse-supplies-table th:nth-child(5) { width: 80px; }
+.warehouse-supplies-table th:nth-child(6) { width: 96px; }
 .warehouse-supplies-table th:last-child { width: 168px; }
 .warehouse-code { color: var(--tsm-fg-default); font-weight: 700; }
 

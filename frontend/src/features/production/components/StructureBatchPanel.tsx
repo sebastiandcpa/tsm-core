@@ -360,7 +360,7 @@ export function StructureBatchPanel({ orderId, canEdit, refreshKey, onChanged }:
       {data.resumen.map((entry) => <li key={entry.proceso_id} className={entry.total && entry.completas === entry.total ? 'is-complete' : undefined}>
         <span>{processName(entry.proceso_id)}</span>
         <strong>{entry.completas}/{entry.total}</strong>
-        <small>{entry.pendientes.length ? `falta ${formatCodes(entry.pendientes)}` : entry.total ? 'completo' : 'no aplica'}{entry.sin_asignar ? ` · ${entry.sin_asignar} pzs sin estructura` : ''}</small>
+        <small>{entry.pendientes.length ? `Falta ${formatCodes(entry.pendientes)}` : entry.total ? 'Completo' : 'No aplica'}{entry.sin_asignar ? ` · ${entry.sin_asignar} piezas sin estructura` : ''}</small>
       </li>)}
     </ul>
 

@@ -662,9 +662,9 @@ function OrderWorkspaceView({ orderId }: { orderId: number }) {
             <ProgressBar value={lot.progress} label={`Avance ${lot.name}`} showLabel={false} />
           </div>
           <dl className="workspace-lot__summary" aria-label={`Resumen operativo de ${lot.name}`}>
-            <div><dt>completados</dt><dd>{lot.completed_count}</dd></div>
-            <div><dt>en proceso</dt><dd>{lot.in_progress_count}</dd></div>
-            <div><dt>pendientes</dt><dd>{lot.pending_count}</dd></div>
+            <div><dt>Completados</dt><dd>{lot.completed_count}</dd></div>
+            <div><dt>En proceso</dt><dd>{lot.in_progress_count}</dd></div>
+            <div><dt>Pendientes</dt><dd>{lot.pending_count}</dd></div>
           </dl>
           {lot.processes && lot.processes.length > 0 && <details className="workspace-lot__detail">
             <summary>Ver detalle</summary>
@@ -994,7 +994,7 @@ function OrderWorkspaceView({ orderId }: { orderId: number }) {
       <div className="ot-kpi"><div><span className="ot-kpi__label">Estado actual</span><StatusBadge status={order.status || 'Sin estado'} /><small>{productionStart ? `Inicio de producción ${kpiDate(productionStart)}` : 'Sin inicio de producción'}</small></div></div>
       <div className="ot-kpi"><div><span className="ot-kpi__label">Elementos</span><strong>{tracking.completed_count}<i> / {tracking.component_count}</i></strong><small>Completados / total</small></div></div>
       <div className="ot-kpi"><div><span className="ot-kpi__label">Lotes</span><strong>{lotsError ? '—' : tracking.lot_count}</strong><small>{lotsError ? 'Datos no disponibles' : 'Registrados'}</small></div></div>
-      <div className="ot-kpi"><div><span className="ot-kpi__label">Personal</span><strong>{personnelError ? '—' : tracking.personnel.length}</strong><small>{personnelError ? 'Datos no disponibles' : 'Relacionado a la OT'}</small></div></div>
+      <div className="ot-kpi"><div><span className="ot-kpi__label">Personal</span><strong>{personnelError ? '—' : tracking.personnel.length}</strong><small>{personnelError ? 'Datos no disponibles' : 'Asignado a la OT'}</small></div></div>
     </section>
 
     <div id="order-workspace-panel" className="ot-detail__panel" role="tabpanel" aria-labelledby={`order-tab-${activeTab}`}>{content()}</div>

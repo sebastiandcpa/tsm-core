@@ -944,9 +944,9 @@ describe('OT header, KPI strip and photograph dates', () => {
     expect(lot.querySelector('.workspace-lot__identity')?.textContent).toContain('PL Nave Principal')
     expect(lot.querySelector('.workspace-lot__state')?.textContent).toContain('Estado del lote')
     expect(lot.querySelector('.workspace-lot__progress')?.textContent).toContain('Avance PL Nave Principal')
-    expect(lot.querySelector('.workspace-lot__summary')?.textContent).toContain('completados')
-    expect(lot.querySelector('.workspace-lot__summary')?.textContent).toContain('en proceso')
-    expect(lot.querySelector('.workspace-lot__summary')?.textContent).toContain('pendientes')
+    expect(lot.querySelector('.workspace-lot__summary')?.textContent).toContain('Completados')
+    expect(lot.querySelector('.workspace-lot__summary')?.textContent).toContain('En proceso')
+    expect(lot.querySelector('.workspace-lot__summary')?.textContent).toContain('Pendientes')
   })
 
   it('states Avance general once, with its value and its bar', async () => {

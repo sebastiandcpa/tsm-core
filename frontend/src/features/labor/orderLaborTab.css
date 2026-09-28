@@ -29,8 +29,6 @@
   color: var(--tsm-fg-subtle);
   font-size: 12px;
   font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
 
 .labor-tab__kpi strong {
@@ -102,8 +100,6 @@
   color: var(--tsm-fg-subtle);
   font-size: 12px;
   font-weight: 600;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
 }
 
 .labor-tab__table tbody th {

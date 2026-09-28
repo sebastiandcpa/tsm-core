@@ -78,6 +78,8 @@ export function ProductionPanel({ orderId, onChanged }: ProductionPanelProps) {
 
   const { selected_packing_list: selected } = workspace
   const route = workspace.route_configuration
+  // La alerta nombra los procesos como la matriz, no por su código interno.
+  const processName = new Map(workspace.process_columns.map((column) => [column.code, column.name]))
 
   return (
     <section className="production-panel" aria-label="Ejecución de producción de la orden">
@@ -96,7 +98,7 @@ export function ProductionPanel({ orderId, onChanged }: ProductionPanelProps) {
                 issue.missing_weight ? 'sin peso válido' : null,
                 issue.missing_route ? 'sin ruta publicada' : null,
                 issue.missing_processes.length > 0
-                  ? `procesos sin registro: ${issue.missing_processes.map((code) => code.toUpperCase()).join(', ')}`
+                  ? `procesos sin registro: ${issue.missing_processes.map((code) => processName.get(code) ?? code.toUpperCase()).join(', ')}`
                   : null,
               ].filter(Boolean)
               return (

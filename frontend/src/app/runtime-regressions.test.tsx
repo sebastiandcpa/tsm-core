@@ -143,16 +143,16 @@ describe('React OT navigation regression', () => {
     expect(link.getAttribute('href')).not.toContain('90')
   })
 
-  it('leads the production OT header with the title and no icon', () => {
+  it('leads both per-OT headers with their module icon in the location line', () => {
     const source = readFileSync(resolve(process.cwd(), 'src/features/orders/OrderDomainPage.tsx'), 'utf8')
     const production = source.slice(source.indexOf('production: {'), source.indexOf('warehouse: {'))
     const warehouse = source.slice(source.indexOf('warehouse: {'))
 
     expect(production).toContain("title: 'Edición de fabricación'")
-    expect(production).not.toContain('icon:')
-    // Almacén keeps its glyph, so the header has to render one conditionally.
+    // Cada submódulo de seguimiento lleva el ícono de su módulo del menú.
+    expect(production).toContain("icon: 'production'")
     expect(warehouse).toContain("icon: 'warehouse'")
-    expect(source).toContain('{config.icon && <Icon name={config.icon} />}')
+    expect(source).toContain('<Link to={config.backTo}><Icon name={config.icon} />{config.rootLabel}</Link>')
   })
 
   it('keeps edit inside the React route and REST mutation', () => {

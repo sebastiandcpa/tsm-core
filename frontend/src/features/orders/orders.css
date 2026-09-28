@@ -191,7 +191,7 @@
 .workspace-message__meta time { color: var(--tsm-fg-subtle); font-size: 10px; font-variant-numeric: tabular-nums; }
 .workspace-message p, .workspace-incident p { margin: 0; color: var(--tsm-fg-default); font-size: 12px; line-height: 1.55; overflow-wrap: anywhere; }
 .workspace-message-composer { display: grid; gap: 7px; margin-top: 16px; padding: 12px; border: 1px solid var(--tsm-border); border-radius: var(--tsm-radius-workspace-panel); background: var(--tsm-surface-soft); }
-.workspace-message-composer > label { color: var(--tsm-fg-subtle); font-size: var(--tsm-label-size); font-weight: var(--tsm-label-weight); letter-spacing: var(--tsm-label-tracking); text-transform: uppercase; }
+.workspace-message-composer > label { color: var(--tsm-fg-subtle); font-size: 12px; font-weight: 600; }
 .workspace-message-composer textarea { width: 100%; min-height: 72px; padding: 9px 10px; resize: vertical; border: 1px solid var(--tsm-line-strong); border-radius: var(--tsm-radius-control); outline: 0; background: var(--tsm-surface); color: var(--tsm-fg-default); font-size: 12px; line-height: 1.45; }
 .workspace-message-composer textarea:focus { border-color: var(--tsm-border-focus); box-shadow: var(--focus-ring); }
 .workspace-message-composer textarea:disabled { background: var(--tsm-bg-disabled); color: var(--tsm-fg-disabled); }
@@ -240,7 +240,7 @@
 .workspace-severity--alta, .workspace-severity--critica { border-color: var(--color-danger-border); background: var(--color-danger-soft); color: var(--color-danger); }
 .workspace-incident__context { display: flex; margin: 0; gap: 8px 18px; flex-wrap: wrap; }
 .workspace-incident__context > div { display: flex; align-items: baseline; gap: 5px; }
-.workspace-incident__context dt { color: var(--tsm-fg-subtle); font-size: 10.5px; font-weight: 700; text-transform: uppercase; }
+.workspace-incident__context dt { color: var(--tsm-fg-subtle); font-size: 11.5px; font-weight: 600; }
 .workspace-incident__context dd { margin: 0; color: var(--tsm-fg-muted); font-size: 10.5px; }
 .workspace-incident__resolution { padding-top: 7px; border-top: 1px solid var(--tsm-line-inner); color: var(--tsm-fg-muted) !important; font-size: 10.5px !important; }
 .workspace-section-toolbar { display: flex; min-height: 62px; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 14px; border-bottom: 1px solid var(--tsm-border); background: var(--tsm-surface-soft); flex-wrap: wrap; }
@@ -859,7 +859,7 @@
 .activity-drawer { position: fixed; z-index: 80; inset: 0; display: flex; justify-content: flex-end; background: rgba(15, 23, 42, .38); animation: activity-drawer-fade 140ms ease; }
 .activity-drawer__panel { display: flex; width: min(460px, 100%); max-width: 100%; height: 100%; flex-direction: column; border-left: 1px solid var(--tsm-border); background: var(--tsm-surface); box-shadow: -18px 0 42px rgba(15, 23, 42, .22); animation: activity-drawer-slide 160ms cubic-bezier(.23, 1, .32, 1); }
 .activity-drawer__header { display: flex; align-items: center; justify-content: space-between; padding: 16px 18px 12px; border-bottom: 1px solid var(--tsm-border); gap: 12px; }
-.activity-drawer__header h2 { margin: 0; font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.activity-drawer__header h2 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: -0.015em; }
 .activity-drawer__close { display: inline-flex; width: 34px; height: 34px; align-items: center; justify-content: center; border: 1px solid transparent; border-radius: var(--tsm-radius-control); background: transparent; color: var(--tsm-fg-muted); cursor: pointer; transition: border-color 120ms ease, background-color 120ms ease, color 120ms ease; }
 .activity-drawer__close:hover { border-color: var(--tsm-line-strong); background: var(--tsm-surface-soft); color: var(--tsm-fg-default); }
 .activity-drawer__close:focus-visible { outline: none; box-shadow: var(--focus-ring); }
@@ -1075,9 +1075,7 @@
 .workspace-incident__context dt {
   color: var(--tsm-fg-subtle);
   font-size: var(--tsm-label-size);
-  font-weight: var(--tsm-label-weight);
-  letter-spacing: var(--tsm-label-tracking);
-  text-transform: uppercase;
+  font-weight: 600;
 }
 .workspace-incident__context dd { margin: 2px 0 0; color: var(--tsm-fg-default); font-size: 12px; font-weight: 600; }
 .workspace-incident__resolution { margin: 8px 0 0; padding-top: 7px; border-top: 1px solid var(--tsm-border); color: var(--tsm-fg-subtle); font-size: 12px; }
@@ -1391,7 +1389,7 @@
 .ot-detail__kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
 .ot-kpi { display: flex; gap: 12px; padding: 14px 16px; border: 1px solid var(--tsm-border); border-radius: var(--tsm-radius-panel); background: var(--tsm-bg-surface); min-width: 0; }
 .ot-kpi > div { display: grid; flex: 1; gap: 5px; align-content: start; min-width: 0; }
-.ot-kpi__label { color: var(--tsm-fg-subtle); font-size: 10.5px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; }
+.ot-kpi__label { color: var(--tsm-fg-subtle); font-size: 12px; font-weight: 600; }
 .ot-kpi strong { color: var(--tsm-fg-default); font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .ot-kpi strong i { color: var(--tsm-fg-subtle); font-style: normal; font-weight: 500; }
 .ot-kpi small { color: var(--tsm-fg-muted); font-size: 11.5px; }
@@ -1420,15 +1418,20 @@
 .ot-origin__block-head a:hover { text-decoration: underline; }
 .ot-origin__table-wrap { overflow-x: auto; border: 1px solid var(--tsm-border); border-radius: var(--tsm-radius-control); }
 .ot-origin__table { width: 100%; border-collapse: collapse; font-size: 12px; }
-.ot-origin__table th { padding: 7px 10px; background: var(--tsm-bg-surface-subtle, var(--tsm-bg-hover)); color: var(--tsm-fg-muted); font-size: 10.5px; font-weight: 700; letter-spacing: 0.05em; text-align: left; text-transform: uppercase; }
-.ot-origin__table td { padding: 7px 10px; border-top: 1px solid var(--tsm-border); }
+/* Cabecera B (DESIGN.md › Data Tables): caja normal, 700, hairline fuerte.
+   Las cifras van a la derecha con números tabulares. */
+.ot-origin__table th { padding: 7px 10px; border-bottom: 1px solid var(--tsm-border-strong); background: var(--tsm-bg-surface-subtle, var(--tsm-bg-hover)); color: var(--tsm-fg-subtle); font-size: 11px; font-weight: 700; text-align: left; }
+.ot-origin__table td { height: var(--tsm-row-height, 34px); padding: 7px 10px; border-top: 1px solid var(--tsm-border); }
 .ot-origin__table td:first-child, .ot-origin__table th:first-child { width: 44px; }
+.ot-origin__table .col-num { text-align: right; font-variant-numeric: tabular-nums; }
 .ot-origin__empty { color: var(--tsm-fg-muted); text-align: center; }
 .ot-origin__cards { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
 @media (max-width: 720px) { .ot-origin__cards { grid-template-columns: 1fr; } }
 .ot-origin__card { padding: 12px 14px; border: 1px solid var(--tsm-border); border-radius: var(--tsm-radius-control); min-width: 0; }
-.ot-origin__features { display: grid; margin: 0; padding: 0; list-style: none; font-size: 12px; }
-.ot-origin__features li { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--tsm-border); }
+/* Misma rejilla etiqueta/valor que .ot-rows: el valor empieza siempre en la
+   misma columna, en Características y en Pesos. */
+.ot-origin__features { display: grid; margin: 0; padding: 0; list-style: none; font-size: 12.5px; }
+.ot-origin__features li { display: grid; grid-template-columns: minmax(110px, 40%) minmax(0, 1fr); gap: 10px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--tsm-border); }
 .ot-origin__features span { color: var(--tsm-fg-muted); }
 .ot-origin__features b { font-weight: 600; }
 .ot-origin__features li.is-yes b { color: var(--tsm-success-fg); }

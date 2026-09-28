@@ -16,7 +16,7 @@ export function LotKpiStrip({ lot, elements, processes }: LotKpiStripProps) {
   return (
     <div className="production-kpi-bar" aria-label="Métricas del lote seleccionado">
       <div className="lot-kpi lot-kpi--dark">
-        <span>Avance lote</span>
+        <span>Avance del lote</span>
         <strong>{lot.progress.toFixed(1)}%</strong>
       </div>
       <div className="lot-kpi">

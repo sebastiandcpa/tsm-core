@@ -90,7 +90,7 @@ describe('Avance por estructuras', () => {
     const summary = await screen.findByRole('list', { name: 'Estructuras completas por proceso' })
     const armado = within(summary).getByText('Armado').closest('li') as HTMLElement
     expect(within(armado).getByText('2/4')).toBeTruthy()
-    expect(within(armado).getByText('falta T03–T04')).toBeTruthy()
+    expect(within(armado).getByText('Falta T03–T04')).toBeTruthy()
     const table = screen.getByRole('table', { name: 'Estado por estructura y proceso' })
     const t04 = within(table).getByRole('row', { name: /T04/ })
     expect(within(t04).getByText('1/3')).toBeTruthy()

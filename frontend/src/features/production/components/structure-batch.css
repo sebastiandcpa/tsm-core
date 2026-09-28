@@ -396,10 +396,8 @@
 
 .batch-preview__totals dt {
   color: var(--tsm-fg-subtle);
-  font-size: 10.5px;
+  font-size: 11.5px;
   font-weight: 650;
-  letter-spacing: 0.035em;
-  text-transform: uppercase;
 }
 
 .batch-preview__totals dd {

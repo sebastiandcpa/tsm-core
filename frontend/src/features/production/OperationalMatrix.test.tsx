@@ -347,7 +347,8 @@ describe('ProductionPanel execution integration', () => {
     expect(within(processRail).getByText('90%')).toBeTruthy()
     expect(screen.getByText('SIN-PESO-OTRA-PL')).toBeTruthy()
     expect(screen.getByText('PL Secundaria')).toBeTruthy()
-    expect(screen.getByText(/sin peso válido.*ARM/)).toBeTruthy()
+    // La alerta nombra el proceso como la matriz, no por su código.
+    expect(screen.getByText(/sin peso válido.*procesos sin registro: Armado/)).toBeTruthy()
   })
 
   it('opens the centered operation modal after choosing a row process and adds no request per rendered row', async () => {
