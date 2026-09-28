@@ -38,7 +38,12 @@ from models.alcance_ot import (
     OTAlcanceAclaracion,
     OTEstructura,
     OTEstructuraSite,
+    OTEstructuraTipo,
+    PLCoberturaEstructura,
+    ESTRUCTURA_TIPO,
     Site,
+    set_structure_type,
+    structure_types,
 )
 from models.catalogo_ot import OTOrigen, OTSubOTEstado, utc_now
 from services import audit_trail
@@ -263,9 +268,11 @@ def _estructura(order_id, estructura_id):
 
 
 def _estructuras_activas(alcance_id):
-    return OTEstructura.query.filter_by(
-        alcance_id=alcance_id, estado='ACTIVA',
-    ).count()
+    # count(id) y no Query.count(): éste envuelve todas las columnas mapeadas,
+    # incluida ``tipo_id``, que una base en 0073 todavía no tiene.
+    return db.session.query(func.count(OTEstructura.id)).filter(
+        OTEstructura.alcance_id == alcance_id, OTEstructura.estado == 'ACTIVA',
+    ).scalar()
 
 
 def _site_activo(site_id):
@@ -569,6 +576,10 @@ def create_structures(order_id, alcance_id, data, *, actor, dry_run=False):
     codigos = _codigos_solicitados(data)
     tipo_diseno = _texto(data.get('tipo_diseno'), 'El tipo o diseño', 120)
     site = _site_activo(data.get('site_id')) if data.get('site_id') not in (None, '') else None
+    tipo = (
+        _tipo(order.item, data.get('tipo_id'))
+        if data.get('tipo_id') not in (None, '') else None
+    )
 
     existentes = {
         codigo for (codigo,) in db.session.query(OTEstructura.codigo)
@@ -605,6 +616,7 @@ def create_structures(order_id, alcance_id, data, *, actor, dry_run=False):
         'cantidad_confirmada': confirmada,
         'tipo_diseno': tipo_diseno,
         'site': site.to_dict() if site is not None else None,
+        'tipo': tipo.to_dict() if tipo is not None else None,
     }
     if dry_run:
         return preview
@@ -626,6 +638,8 @@ def create_structures(order_id, alcance_id, data, *, actor, dry_run=False):
         db.session.add(estructura)
         creadas.append(estructura)
     db.session.flush()
+    if tipo is not None:
+        set_structure_type([e.id for e in creadas], tipo.id)
     if site is not None:
         for estructura in creadas:
             db.session.add(OTEstructuraSite(
@@ -649,6 +663,7 @@ def create_structures(order_id, alcance_id, data, *, actor, dry_run=False):
             'estructura_ids': [estructura.id for estructura in creadas],
             'tipo_diseno': tipo_diseno,
             'site_id': site.id if site is not None else None,
+            'tipo_id': tipo.id if tipo is not None else None,
         },
     )
     preview['ids'] = [estructura.id for estructura in creadas]
@@ -926,3 +941,326 @@ def create_site(data, *, actor):
         actor=actor,
     )
     return site
+
+
+# --- tipos de estructura y plantilla (20260928_0074) ---------------------------
+
+def require_batches_schema():
+    if not get_schema_capabilities().supports_structure_batches:
+        raise ScopeError(
+            'SCHEMA_REQUIRED',
+            'Los tipos de estructura requieren la revisión 20260928_0074 de la base de datos.',
+            409,
+        )
+
+
+def _tipo(order_id, tipo_id, *, lock=False):
+    require_batches_schema()
+    tipo_id = _entero(tipo_id, 'El tipo', minimo=1)
+    query = OTEstructuraTipo.query.filter_by(id=tipo_id, ot_id=order_id)
+    if lock:
+        query = query.with_for_update()
+    tipo = query.one_or_none()
+    if tipo is None:
+        raise ScopeError('TYPE_NOT_FOUND', 'El tipo no existe en esta OT.', 404)
+    return tipo
+
+
+def _codigo_tipo(valor):
+    limpio = _texto(valor, 'El código del tipo', 20, requerido=True).upper()
+    if not _CODIGO.match(limpio):
+        raise ScopeError(
+            'INVALID_TYPE_CODE',
+            f'El código «{limpio}» sólo admite letras, números, espacios y . _ / -',
+        )
+    return limpio
+
+
+def create_type(order_id, data, *, actor):
+    """Registra un tipo de estructura (estructuras iguales de la OT)."""
+    require_schema()
+    require_batches_schema()
+    if not isinstance(data, dict):
+        raise ScopeError('INVALID_SCOPE', 'Los datos del tipo deben ser un objeto.')
+    order = _lock_order(order_id, ampliar=False)
+    codigo = _codigo_tipo(data.get('codigo'))
+    if OTEstructuraTipo.query.filter_by(ot_id=order.item, codigo=codigo).first():
+        raise ScopeError('TYPE_CODE_EXISTS', f'El tipo {codigo} ya existe en la OT.', 409)
+    actor_id, actor_nombre = _actor(actor)
+    tipo = OTEstructuraTipo(
+        ot_id=order.item,
+        codigo=codigo,
+        nombre=_texto(data.get('nombre'), 'El nombre del tipo', 120),
+        version=1,
+        creado_por_id=actor_id,
+        creado_por_nombre=actor_nombre,
+    )
+    db.session.add(tipo)
+    db.session.flush()
+    audit_trail.record(
+        'OT_TIPO_ESTRUCTURA_REGISTRADO',
+        entidad_tipo='ot_estructura_tipo',
+        entidad_id=tipo.id,
+        ot_id=order.item,
+        despues=tipo.to_dict(),
+        actor=actor,
+    )
+    return tipo
+
+
+def update_type(order_id, tipo_id, data, *, actor):
+    """Corrige código o nombre. La plantilla se cambia con :func:`set_type_template`."""
+    require_schema()
+    if not isinstance(data, dict):
+        raise ScopeError('INVALID_SCOPE', 'Los datos del tipo deben ser un objeto.')
+    expected = _version(data.get('expected_version'))
+    _lock_order(order_id, ampliar=False)
+    tipo = _tipo(order_id, tipo_id, lock=True)
+    _check_version(tipo, expected, 'El tipo')
+    antes = tipo.to_dict()
+    if 'codigo' in data:
+        codigo = _codigo_tipo(data.get('codigo'))
+        otro = OTEstructuraTipo.query.filter(
+            OTEstructuraTipo.ot_id == order_id,
+            OTEstructuraTipo.codigo == codigo,
+            OTEstructuraTipo.id != tipo.id,
+        ).first()
+        if otro is not None:
+            raise ScopeError('TYPE_CODE_EXISTS', f'El tipo {codigo} ya existe en la OT.', 409)
+        tipo.codigo = codigo
+    if 'nombre' in data:
+        tipo.nombre = _texto(data.get('nombre'), 'El nombre del tipo', 120)
+    if antes != tipo.to_dict():
+        tipo.version = int(tipo.version or 1) + 1
+        audit_trail.record_change(
+            'OT_TIPO_ESTRUCTURA_MODIFICADO',
+            entidad_tipo='ot_estructura_tipo',
+            entidad_id=tipo.id,
+            ot_id=order_id,
+            before=antes,
+            after=tipo.to_dict(),
+            actor=actor,
+        )
+    db.session.flush()
+    return tipo
+
+
+def coverage_frozen(pl_id):
+    """La cobertura de un PL no cambia en cuanto hay avance atribuido a ella."""
+    from models.alcance_ot import AvanceLoteLinea
+    from models.produccion import AvanceElementoProceso, ComponenteOT
+
+    return db.session.query(AvanceLoteLinea.id).join(
+        AvanceElementoProceso, AvanceLoteLinea.avance_id == AvanceElementoProceso.id,
+    ).join(
+        ComponenteOT, AvanceElementoProceso.componente_id == ComponenteOT.id,
+    ).filter(ComponenteOT.pl_id == pl_id).first() is not None
+
+
+def _plantilla_propuesta(order_id, pl_id):
+    """Estructuras activas de todos los tipos que apuntan a ``pl_id``."""
+    tipos = [
+        tipo.id for tipo in OTEstructuraTipo.query.filter_by(ot_id=order_id, pl_id=pl_id)
+    ]
+    if not tipos:
+        return []
+    return (
+        OTEstructura.query.filter(
+            OTEstructura.ot_id == order_id,
+            OTEstructura.estado == 'ACTIVA',
+            ESTRUCTURA_TIPO.in_(tipos),
+        )
+        .order_by(OTEstructura.codigo).all()
+    )
+
+
+def _cobertura_actual(pl_id):
+    return {
+        fila.estructura_id for fila in PLCoberturaEstructura.query.filter_by(pl_id=pl_id)
+    }
+
+
+def template_check(pl, estructuras):
+    """Qué marcas de fabricación se reparten exacto entre las estructuras."""
+    from models.produccion import ComponenteOT
+
+    n = len(estructuras)
+    componentes = (
+        ComponenteOT.query.filter_by(pl_id=pl.id)
+        .filter(func.upper(func.coalesce(ComponenteOT.categoria, 'FABRICACION')) == 'FABRICACION')
+        .order_by(ComponenteOT.id).all()
+    )
+    no_divisibles = [
+        {'componente_id': c.id, 'marca': c.marca, 'cantidad': int(c.cantidad or 0)}
+        for c in componentes if n and int(c.cantidad or 0) % n
+    ]
+    return {
+        'pl_id': pl.id,
+        'pl_nombre': pl.nombre,
+        'n': n,
+        'estructuras': [{'id': e.id, 'codigo': e.codigo} for e in estructuras],
+        'marcas': len(componentes),
+        'no_divisibles': no_divisibles[:50],
+        'total_no_divisibles': len(no_divisibles),
+    }
+
+
+def set_type_template(order_id, tipo_id, data, *, actor, dry_run=False):
+    """Vincula (o desvincula) la plantilla de un tipo y fija la cobertura del PL.
+
+    La cobertura del PL pasa a ser el conjunto de estructuras activas de todos
+    los tipos que lo usan. Es la declaración de que las cantidades del PL son
+    el total de esas N estructuras, así que la vista previa muestra N y las
+    marcas que no se reparten exacto. Con avance ya atribuido la cobertura no
+    cambia: eso exige una revisión del PL.
+    """
+    require_schema()
+    require_batches_schema()
+    from models.produccion import PackingList
+
+    if not isinstance(data, dict):
+        raise ScopeError('INVALID_SCOPE', 'Los datos deben ser un objeto.')
+    expected = _version(data.get('expected_version'))
+    order = _lock_order(order_id, ampliar=False)
+    tipo = _tipo(order_id, tipo_id, lock=True)
+    _check_version(tipo, expected, 'El tipo')
+    pl = None
+    if data.get('pl_id') not in (None, ''):
+        pl_id = _entero(data.get('pl_id'), 'El Packing List', minimo=1)
+        pl = db.session.get(PackingList, pl_id)
+        if pl is None or pl.ot_id != order.item or pl.archivado:
+            raise ScopeError(
+                'PACKING_LIST_NOT_FOUND',
+                'El Packing List no existe, está archivado o es de otra OT.',
+                404,
+            )
+
+    anterior = tipo.pl_id
+    nuevo = pl.id if pl is not None else None
+    tipo.pl_id = nuevo
+    db.session.flush()
+    afectados = [pl_id for pl_id in {anterior, nuevo} if pl_id is not None]
+    cambios = {}
+    for pl_id in afectados:
+        propuestas = _plantilla_propuesta(order.item, pl_id)
+        actual = _cobertura_actual(pl_id)
+        propuesta = {estructura.id for estructura in propuestas}
+        if propuesta != actual and coverage_frozen(pl_id):
+            raise ScopeError(
+                'COVERAGE_FROZEN',
+                'El Packing List ya tiene avance por estructuras: su cobertura '
+                'no cambia sin una nueva revisión del PL.',
+                409,
+            )
+        cambios[pl_id] = (actual, propuesta, propuestas)
+
+    preview = (
+        template_check(pl, cambios[pl.id][2]) if pl is not None else None
+    )
+    if dry_run:
+        return {'tipo': tipo.to_dict(), 'plantilla': preview}
+
+    actor_id, _nombre = _actor(actor)
+    for pl_id, (actual, propuesta, _estructuras) in cambios.items():
+        for estructura_id in actual - propuesta:
+            PLCoberturaEstructura.query.filter_by(
+                pl_id=pl_id, estructura_id=estructura_id,
+            ).delete(synchronize_session=False)
+        for estructura_id in sorted(propuesta - actual):
+            db.session.add(PLCoberturaEstructura(
+                ot_id=order.item, pl_id=pl_id, estructura_id=estructura_id,
+                registrado_por_id=actor_id,
+            ))
+    if anterior != nuevo:
+        tipo.version = int(tipo.version or 1) + 1
+    db.session.flush()
+    audit_trail.record(
+        'OT_PLANTILLA_VINCULADA',
+        entidad_tipo='ot_estructura_tipo',
+        entidad_id=tipo.id,
+        ot_id=order.item,
+        antes={'pl_id': anterior},
+        despues={'pl_id': nuevo},
+        actor=actor,
+        metadata={
+            'cobertura': {
+                str(pl_id): sorted(propuesta) for pl_id, (_a, propuesta, _e) in cambios.items()
+            },
+            'no_divisibles': preview['total_no_divisibles'] if preview else 0,
+        },
+    )
+    return {'tipo': tipo.to_dict(), 'plantilla': preview}
+
+
+def assign_type(order_id, data, *, actor):
+    """Asigna (o quita) el tipo de varias estructuras de una vez.
+
+    No toca la cobertura de ningún PL: esa sólo cambia al vincular la
+    plantilla, que es donde se declara N. La lectura avisa si el tipo y la
+    cobertura dejaron de coincidir.
+    """
+    require_schema()
+    require_batches_schema()
+    if not isinstance(data, dict):
+        raise ScopeError('INVALID_SCOPE', 'Los datos deben ser un objeto.')
+    items = data.get('estructuras')
+    if not isinstance(items, list) or not items:
+        raise ScopeError('INVALID_SCOPE', 'Selecciona al menos una estructura.')
+    if len(items) > MAX_LOTE:
+        raise ScopeError('INVALID_SCOPE', f'Se admiten hasta {MAX_LOTE} estructuras por operación.')
+    esperadas = {}
+    for item in items:
+        if not isinstance(item, dict):
+            raise ScopeError('INVALID_SCOPE', 'Cada estructura debe indicar id y versión.')
+        estructura_id = _entero(item.get('id'), 'La estructura', minimo=1)
+        if estructura_id in esperadas:
+            raise ScopeError('INVALID_SCOPE', 'Una estructura aparece dos veces.')
+        esperadas[estructura_id] = _version(item.get('version'))
+    _lock_order(order_id, ampliar=False)
+    tipo = _tipo(order_id, data.get('tipo_id')) if data.get('tipo_id') not in (None, '') else None
+    estructuras = (
+        OTEstructura.query.filter(
+            OTEstructura.ot_id == order_id, OTEstructura.id.in_(list(esperadas)),
+        ).order_by(OTEstructura.id).with_for_update().all()
+    )
+    if len(estructuras) != len(esperadas):
+        raise ScopeError('STRUCTURE_NOT_FOUND', 'Alguna estructura no existe en esta OT.', 404)
+    desactualizadas = [
+        e.codigo for e in estructuras if int(e.version or 1) != esperadas[e.id]
+    ]
+    if desactualizadas:
+        raise ScopeError(
+            'VERSION_CONFLICT',
+            'Estas estructuras cambiaron mientras las editabas: '
+            + ', '.join(desactualizadas[:10]) + '. Recarga y vuelve a intentarlo.',
+            409,
+            details={'codigos': desactualizadas},
+        )
+    retiradas = [e.codigo for e in estructuras if e.estado != 'ACTIVA']
+    if retiradas:
+        raise ScopeError(
+            'STRUCTURE_RETIRED', 'Estas estructuras están retiradas: ' + ', '.join(retiradas[:10]), 409,
+        )
+    nuevo = tipo.id if tipo is not None else None
+    actuales = structure_types(e.id for e in estructuras)
+    cambios = [e for e in estructuras if actuales.get(e.id) != nuevo]
+    detalle = [
+        {'estructura_id': e.id, 'codigo': e.codigo, 'tipo_anterior_id': actuales.get(e.id)}
+        for e in cambios
+    ]
+    for estructura in cambios:
+        estructura.version = int(estructura.version or 1) + 1
+    db.session.flush()
+    if cambios:
+        set_structure_type([e.id for e in cambios], nuevo)
+    if cambios:
+        audit_trail.record(
+            'OT_ESTRUCTURA_TIPO_ASIGNADO',
+            entidad_tipo='ot_estructura',
+            entidad_id=cambios[0].id if len(cambios) == 1 else None,
+            ot_id=order_id,
+            despues={'tipo_id': nuevo},
+            actor=actor,
+            metadata={'cambios': detalle},
+        )
+    return {'actualizadas': len(cambios), 'sin_cambio': len(estructuras) - len(cambios)}

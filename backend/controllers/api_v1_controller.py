@@ -85,6 +85,7 @@ from controllers.attendance_controller import register_attendance_routes
 from controllers.notifications_controller import register_notification_routes
 from controllers.support_controller import register_support_routes
 from controllers.order_scope_controller import register_scope_routes
+from controllers.structure_progress_controller import register_structure_progress_routes
 from services import onboarding_service
 
 import controllers.reporte_fotografico_controller as photo_reports
@@ -185,6 +186,7 @@ register_attendance_routes(api_v1_bp, api_error, api_permission_required)
 register_notification_routes(api_v1_bp, api_error, api_permission_required)
 register_support_routes(api_v1_bp, api_error, api_permission_required)
 register_scope_routes(api_v1_bp, api_error, api_permission_required)
+register_structure_progress_routes(api_v1_bp, api_error, api_permission_required)
 
 
 def _visible_legacy_routes(order):
@@ -859,10 +861,21 @@ def production_order_resource(order_id):
             or current_user.has_permission('production.view')
         ),
         'view_reports': current_user.has_permission('reports.view'),
+        # El panel de avance por estructuras sólo se carga si la OT tiene
+        # alguna plantilla con cobertura; una OT antigua no paga la petición.
+        'structure_batches': _order_has_structure_templates(order_id),
     }
     if not payload['capabilities']['view_reports']:
         payload['legacy_routes'].pop('reports', None)
     return jsonify({'data': payload})
+
+
+def _order_has_structure_templates(order_id):
+    if not getattr(get_schema_capabilities(), 'supports_structure_batches', False):
+        return False
+    from models.alcance_ot import PLCoberturaEstructura
+
+    return db.session.query(PLCoberturaEstructura.id).filter_by(ot_id=order_id).first() is not None
 
 
 @api_v1_bp.get('/production/tracking')

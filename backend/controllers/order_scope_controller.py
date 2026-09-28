@@ -171,6 +171,60 @@ def register_scope_routes(bp, api_error, permission_required):
             'order_structure_retire_failed',
         )
 
+    @bp.post('/orders/<int:order_id>/scope/types')
+    @permission_required('ot.scope.edit')
+    def create_structure_type(order_id):
+        return mutate(
+            order_id,
+            lambda: scope.create_type(order_id, body(), actor=current_user).id,
+            'order_scope_type_create_failed',
+            result_key='tipo_id',
+        )
+
+    @bp.patch('/orders/<int:order_id>/scope/types/<int:type_id>')
+    @permission_required('ot.scope.edit')
+    def update_structure_type(order_id, type_id):
+        return mutate(
+            order_id,
+            lambda: scope.update_type(order_id, type_id, body(), actor=current_user),
+            'order_scope_type_update_failed',
+        )
+
+    @bp.post('/orders/<int:order_id>/scope/types/<int:type_id>/template')
+    @permission_required('ot.scope.edit')
+    def set_structure_type_template(order_id, type_id):
+        """Vincula la plantilla. ``?dry_run=1`` devuelve N y las marcas no divisibles."""
+        if request.args.get('dry_run') in {'1', 'true'}:
+            try:
+                preview = scope.set_type_template(
+                    order_id, type_id, body(), actor=current_user, dry_run=True,
+                )
+            except ScopeError as exc:
+                db.session.rollback()
+                return failure(exc)
+            except Exception:
+                db.session.rollback()
+                current_app.logger.exception('order_scope_template_preview_failed', extra={'ot_id': order_id})
+                return api_error('SCOPE_PREVIEW_FAILED', 'No se pudo preparar la vista previa.', 500)
+            db.session.rollback()
+            return jsonify({'data': preview})
+        return mutate(
+            order_id,
+            lambda: scope.set_type_template(order_id, type_id, body(), actor=current_user),
+            'order_scope_template_failed',
+            result_key='resultado',
+        )
+
+    @bp.post('/orders/<int:order_id>/structures/type')
+    @permission_required('ot.scope.edit')
+    def assign_structure_type(order_id):
+        return mutate(
+            order_id,
+            lambda: scope.assign_type(order_id, body(), actor=current_user),
+            'order_structure_type_failed',
+            result_key='resultado',
+        )
+
     @bp.get('/sites')
     @permission_required('ot.view')
     def list_sites():

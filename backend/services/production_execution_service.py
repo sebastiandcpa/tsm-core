@@ -334,6 +334,29 @@ class ProductionExecutionService:
                 )
 
     @staticmethod
+    def _assert_not_below_structures(progress, new_quantity):
+        """Un ajuste no deja la fila por debajo de lo atribuido a estructuras.
+
+        La fila es el total; las líneas de lote dicen qué parte es de cada
+        estructura. Bajar el total por debajo de esa suma dejaría estructuras
+        con avance que la fila ya no tiene: primero se anula el lote.
+        """
+        if not getattr(get_schema_capabilities(), 'supports_structure_batches', False):
+            return
+        from sqlalchemy import func
+        from models.alcance_ot import AvanceLoteLinea
+        attributed = db.session.query(
+            func.coalesce(func.sum(AvanceLoteLinea.cantidad), 0)
+        ).filter(AvanceLoteLinea.avance_id == progress.id).scalar()
+        attributed = _integer_amount(attributed or 0)
+        if new_quantity < attributed:
+            raise ProductionExecutionError(
+                f'{attributed} unidades de esta fila están atribuidas a estructuras; '
+                'anula el lote correspondiente antes de bajar el avance a '
+                f'{new_quantity}.'
+            )
+
+    @staticmethod
     def _has_sessions(progress_id, states):
         return SesionPersonalProceso.query.join(
             AsignacionPersonalProcesoV5,
@@ -593,6 +616,7 @@ class ProductionExecutionService:
         required_quantity = _integer_amount(component.cantidad)
         if quantity < 0 or quantity > required_quantity:
             raise ProductionExecutionError('Cantidad completada fuera de rango.')
+        ProductionExecutionService._assert_not_below_structures(progress, quantity)
         start_date = _real_date(real_start, 'La fecha real de inicio')
         end_date = _real_date(real_end, 'La fecha real de término')
         if start_date and end_date and end_date < start_date:
@@ -925,6 +949,7 @@ class ProductionExecutionService:
         after = _integer_amount(new_quantity)
         if after < 0 or component is None or after > _integer_amount(component.cantidad):
             raise ProductionExecutionError('Cantidad ajustada fuera de rango.')
+        ProductionExecutionService._assert_not_below_structures(progress, after)
         ProductionExecutionService._enforce_precedence(progress, after)
         progress.cantidad_completada = after
         progress.estado = (

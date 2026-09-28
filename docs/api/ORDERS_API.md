@@ -80,6 +80,35 @@ Re-confirming the origin document (`documento_origen` in `POST`/`PATCH
 `origin.sub_ot[]`, then by exact number; a Sub-OT no longer listed is deleted
 only if nothing references it, otherwise it becomes `RETIRADA`.
 
+## Structure types and batch progress (`20260928_0074`)
+
+Answers `409 SCHEMA_REQUIRED` until `20260928_0074`. The progress row
+(`avance_elemento_proceso`) stays the single total per component and process;
+`avance_lote_lineas` only says which part belongs to each structure.
+
+| Method and path | Permission | Purpose |
+|---|---|---|
+| `POST /api/v1/orders/<id>/scope/types` | `ot.scope.edit` | `{codigo, nombre?}` — Tipo A, Tipo B |
+| `PATCH /api/v1/orders/<id>/scope/types/<tid>` | `ot.scope.edit` | `codigo`, `nombre` (`expected_version`) |
+| `POST /api/v1/orders/<id>/scope/types/<tid>/template[?dry_run=1]` | `ot.scope.edit` | `{pl_id | null, expected_version}`. Fixes the PL coverage = active structures of every type using it (N); preview lists marks whose quantity does not split by N. `COVERAGE_FROZEN` once structure progress exists |
+| `POST /api/v1/orders/<id>/structures/type` | `ot.scope.edit` | `{tipo_id | null, estructuras: [{id, version}]}`; never changes coverage |
+| `POST .../scope/items/<item>/structures` | `ot.scope.edit` | now also accepts `tipo_id` |
+| `GET /api/v1/orders/<id>/structure-progress` | `production.order.view` | processes, structure × process state (`COMPLETO/PARCIAL/PENDIENTE/NO_APLICA`, done/required), per-process summary (`completas/total/pendientes/sin_asignar`), templates with marks, last 20 batches |
+| `POST /api/v1/orders/<id>/structure-progress/batches[?dry_run=1]` | `production.edit` | `{proceso_id, estructura_ids, componente_ids?, observacion?, idempotency_key}`. May mix types |
+| `POST /api/v1/orders/<id>/structure-progress/batches/<lote>/annul` | `production.edit` | `{motivo, idempotency_key}` |
+
+Batch rules: per-structure quantity = PL quantity ÷ N (non-divisible marks
+are excluded and reported); existing progress without structure is
+**attributed** first, only the rest is new progress
+(`PRODUCTION_PROGRESS_RECORDED` per row, no session); a row that reaches its
+required quantity with no open session becomes `COMPLETADO`
+(`PROCESS_COMPLETED`); route precedence is enforced per row and per
+structure; any blocked mark rejects the whole batch (`BATCH_BLOCKED`, see
+`details.bloqueos`). One batch = one `AVANCE_LOTE_REGISTRADO` audit event.
+Annulment writes compensating `PRODUCTION_ADJUSTED` events and negative
+ledger lines; it is refused while a later process depends on it
+(`ANNUL_BLOCKED`). Manual adjustments cannot go below the attributed total.
+
 ## What this contract does not cover
 
 Create/edit/archive (Gap, see

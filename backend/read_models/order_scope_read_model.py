@@ -13,7 +13,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from db_config import db
-from models.alcance_ot import OTAlcance, OTAlcanceAclaracion, OTEstructura
+from models.alcance_ot import OTAlcance, OTAlcanceAclaracion, OTEstructura, structure_types
 from models.catalogo_ot import CatalogoOT, OTOrigen, OTSubOTEstado
 from models.produccion import PackingList
 from services.ot_scope_service import (
@@ -91,6 +91,48 @@ def _alertas_alcance(alcance, sub_ot, documental, conteo):
     return alertas
 
 
+def _tipos(order_id, estructuras, tipo_de):
+    """Tipos con su plantilla y cobertura, si el esquema los tiene.
+
+    ``desfase`` avisa cuando las estructuras activas del tipo ya no coinciden
+    con las que cubre la plantilla: la cobertura sólo cambia al volver a
+    vincularla, que es donde se declara N.
+    """
+    if not get_schema_capabilities().supports_structure_batches:
+        return None, []
+    from models.alcance_ot import OTEstructuraTipo, PLCoberturaEstructura
+    from services.ot_scope_service import coverage_frozen
+
+    pls = {
+        pl.id: pl for pl in PackingList.query.filter_by(ot_id=order_id, archivado=False)
+        .order_by(PackingList.orden, PackingList.id)
+    }
+    cobertura = {}
+    for fila in PLCoberturaEstructura.query.filter_by(ot_id=order_id):
+        cobertura.setdefault(fila.pl_id, set()).add(fila.estructura_id)
+    codigo = {e.id: e.codigo for e in estructuras}
+    tipos = []
+    for tipo in OTEstructuraTipo.query.filter_by(ot_id=order_id).order_by(OTEstructuraTipo.codigo):
+        activas = sorted(
+            e.id for e in estructuras if e.estado == 'ACTIVA' and tipo_de.get(e.id) == tipo.id
+        )
+        pl = pls.get(tipo.pl_id)
+        cubiertas = sorted(cobertura.get(tipo.pl_id, set())) if pl else []
+        tipos.append({
+            **tipo.to_dict(),
+            'estructuras_activas': len(activas),
+            'plantilla': {
+                'pl_id': pl.id,
+                'nombre': pl.nombre,
+                'n': len(cubiertas),
+                'cubre': [codigo.get(i, f'#{i}') for i in cubiertas],
+                'congelada': coverage_frozen(pl.id),
+            } if pl is not None else None,
+            'desfase': bool(pl) and not set(activas) <= set(cubiertas),
+        })
+    return tipos, [{'id': pl.id, 'nombre': pl.nombre} for pl in pls.values()]
+
+
 def order_scope(order_id, *, can_edit=False, can_confirm=False):
     """El alcance operativo de la OT, o ``None`` si la OT no existe."""
     require_schema()
@@ -111,6 +153,7 @@ def order_scope(order_id, *, can_edit=False, can_confirm=False):
         OTEstructura.query.filter_by(ot_id=order_id)
         .order_by(OTEstructura.alcance_id, OTEstructura.codigo).all()
     )
+    tipo_de = structure_types(e.id for e in estructuras)
     aclaraciones = (
         OTAlcanceAclaracion.query.filter_by(ot_id=order_id)
         .order_by(OTAlcanceAclaracion.fecha.desc(), OTAlcanceAclaracion.id.desc())
@@ -180,7 +223,11 @@ def order_scope(order_id, *, can_edit=False, can_confirm=False):
         if pl.site and pl.site.strip()
     ]
 
+    tipos, packing_lists = _tipos(order_id, estructuras, tipo_de)
+
     return {
+        'tipos': tipos,
+        'packing_lists': packing_lists,
         'orden': {
             'id': order.item,
             'numero': order.ot,
@@ -201,7 +248,10 @@ def order_scope(order_id, *, can_edit=False, can_confirm=False):
             for fila in sub_ots
         ],
         'alcances': items,
-        'estructuras': [estructura.to_dict() for estructura in estructuras],
+        'estructuras': [
+            {**estructura.to_dict(), 'tipo_id': tipo_de.get(estructura.id)}
+            for estructura in estructuras
+        ],
         'sites_heredados': sites_heredados,
         'alertas': alertas,
         # Lo que la sesión puede hacer hoy con esta OT. El servidor vuelve a

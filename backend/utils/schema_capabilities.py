@@ -35,6 +35,7 @@ NOTIFICATIONS_REVISION = '20260925_0070'
 SUPPORT_CENTER_REVISION = '20260926_0071'
 ATTENDANCE_UNASSIGNED_REVISION = '20260928_0072'
 OT_SCOPE_REVISION = '20260928_0073'
+STRUCTURE_BATCHES_REVISION = '20260928_0074'
 
 
 @dataclass(frozen=True)
@@ -93,6 +94,9 @@ class SchemaCapabilities:
     #: 20260928_0073: alcance operativo de la OT: Sub-OT con estado, sites,
     #: estructuras identificadas, aclaraciones y los permisos ot.scope.*.
     supports_ot_scope: bool = False
+    #: 20260928_0074: tipos de estructura con plantilla, cobertura de Packing
+    #: List y libro de avance por lotes de estructuras.
+    supports_structure_batches: bool = False
 
 
 _capabilities_lock = Lock()
@@ -193,6 +197,7 @@ def _read_capabilities(engine):
         supports_support_center=_at_least(revision, SUPPORT_CENTER_REVISION),
         supports_attendance_unassigned=_at_least(revision, ATTENDANCE_UNASSIGNED_REVISION),
         supports_ot_scope=_at_least(revision, OT_SCOPE_REVISION),
+        supports_structure_batches=_at_least(revision, STRUCTURE_BATCHES_REVISION),
     )
 
 

@@ -19,6 +19,18 @@ identidad a lo que hasta ahora sólo era texto.
 * ``ot_estructura_sites`` es el historial de destinos de cada estructura,
   append-only: cambiar el site no borra el anterior.
 
+Desde 20260928_0074 (avance por estructuras):
+
+* ``ot_estructura_tipos`` agrupa estructuras iguales (Tipo A, Tipo B) y apunta
+  a su plantilla: el Packing List cuyas cantidades son el total de las
+  estructuras que cubre.
+* ``pl_estructura_cobertura`` fija qué estructuras cubren las cantidades de un
+  PL. El tamaño de ese conjunto (N) es el divisor de la cantidad por
+  estructura; se congela en cuanto hay avance atribuido.
+* ``avance_lotes`` y ``avance_lote_lineas`` son el libro append-only del avance
+  por estructura. La fila de ``avance_elemento_proceso`` sigue siendo el total
+  único; las líneas sólo dicen a qué estructura corresponde cada parte.
+
 Ninguna de estas tablas mueve avance, fechas reales, tareo ni estado de la OT.
 """
 
@@ -26,6 +38,7 @@ from sqlalchemy import event
 
 from db_config import db
 from models.catalogo_ot import utc_now
+from utils.schema_capabilities import get_schema_capabilities
 
 
 GRANULARIDADES = ('ESTRUCTURAS', 'CANTIDAD')
@@ -343,6 +356,40 @@ class OTEstructura(db.Model):
         }
 
 
+# --- 20260928_0074: tipo de la estructura --------------------------------------
+# La columna se agrega a la tabla sin mapearla en ``OTEstructura``: el mapper
+# incluiría ``tipo_id`` en cada SELECT e INSERT y una base todavía en 0073 no la
+# tiene. Se lee y escribe con Core, y sólo con ``supports_structure_batches``.
+OTEstructura.__table__.append_column(db.Column('tipo_id', db.Integer, nullable=True))
+OTEstructura.__table__.append_constraint(db.ForeignKeyConstraint(
+    ['tipo_id', 'ot_id'], ['ot_estructura_tipos.id', 'ot_estructura_tipos.ot_id'],
+    name='fk_ot_estructuras_tipo',
+))
+db.Index('ix_ot_estructuras_tipo', OTEstructura.__table__.c.tipo_id)
+ESTRUCTURA_TIPO = OTEstructura.__table__.c.tipo_id
+
+
+def structure_types(estructura_ids):
+    """``{estructura_id: tipo_id}``; vacío si el esquema no tiene tipos."""
+    ids = list(estructura_ids)
+    if not ids or not get_schema_capabilities().supports_structure_batches:
+        return {}
+    tabla = OTEstructura.__table__
+    return {
+        fila.id: fila.tipo_id
+        for fila in db.session.execute(
+            db.select(tabla.c.id, tabla.c.tipo_id).where(tabla.c.id.in_(ids))
+        )
+    }
+
+
+def set_structure_type(estructura_ids, tipo_id):
+    tabla = OTEstructura.__table__
+    db.session.execute(
+        tabla.update().where(tabla.c.id.in_(list(estructura_ids))).values(tipo_id=tipo_id)
+    )
+
+
 class OTEstructuraSite(db.Model):
     """Un cambio de destino de una estructura. Append-only."""
 
@@ -385,6 +432,197 @@ class OTEstructuraSite(db.Model):
     fecha = db.Column(db.DateTime, nullable=False, default=utc_now)
 
 
+class OTEstructuraTipo(db.Model):
+    """Estructuras iguales de una OT y la plantilla de la que salen."""
+
+    __tablename__ = 'ot_estructura_tipos'
+    __table_args__ = (
+        db.UniqueConstraint('ot_id', 'codigo', name='uq_ot_estructura_tipos_codigo'),
+        db.UniqueConstraint('id', 'ot_id', name='uq_ot_estructura_tipos_id_ot'),
+        db.CheckConstraint(
+            'length(trim(codigo)) > 0', name='ck_ot_estructura_tipos_codigo',
+        ),
+        db.CheckConstraint('version >= 1', name='ck_ot_estructura_tipos_version'),
+        db.Index('ix_ot_estructura_tipos_pl', 'pl_id'),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    ot_id = db.Column(
+        db.Integer,
+        db.ForeignKey('catalogo_ot.item', ondelete='CASCADE'),
+        nullable=False,
+    )
+    #: Código corto dentro de la OT: A, B, TAC-21.
+    codigo = db.Column(db.String(20), nullable=False)
+    nombre = db.Column(db.String(120), nullable=True)
+    #: Plantilla: el Packing List de la misma OT cuyas cantidades son el total
+    #: de las estructuras que cubre. NULL mientras no se vincule.
+    pl_id = db.Column(
+        db.Integer,
+        db.ForeignKey('packing_lists.id', name='fk_ot_estructura_tipos_pl', ondelete='SET NULL'),
+        nullable=True,
+    )
+    version = db.Column(db.Integer, nullable=False, default=1, server_default='1')
+    creado_por_id = db.Column(
+        db.Integer, db.ForeignKey('usuarios.id', ondelete='SET NULL'), nullable=True,
+    )
+    creado_por_nombre = db.Column(db.String(160), nullable=True)
+    fecha_creacion = db.Column(db.DateTime, nullable=False, default=utc_now)
+    fecha_actualizacion = db.Column(
+        db.DateTime, nullable=False, default=utc_now, onupdate=utc_now,
+    )
+
+    def to_dict(self):
+        return {
+            'id': self.id,
+            'codigo': self.codigo,
+            'nombre': self.nombre,
+            'pl_id': self.pl_id,
+            'version': self.version,
+        }
+
+
+class PLCoberturaEstructura(db.Model):
+    """Una estructura cubierta por las cantidades de un Packing List."""
+
+    __tablename__ = 'pl_estructura_cobertura'
+    __table_args__ = (
+        db.UniqueConstraint('pl_id', 'estructura_id', name='uq_pl_estructura_cobertura'),
+        db.ForeignKeyConstraint(
+            ['estructura_id', 'ot_id'], ['ot_estructuras.id', 'ot_estructuras.ot_id'],
+            name='fk_pl_estructura_cobertura_estructura',
+        ),
+        db.Index('ix_pl_estructura_cobertura_estructura', 'estructura_id'),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    ot_id = db.Column(
+        db.Integer,
+        db.ForeignKey('catalogo_ot.item', ondelete='CASCADE'),
+        nullable=False,
+    )
+    pl_id = db.Column(
+        db.Integer,
+        db.ForeignKey('packing_lists.id', name='fk_pl_estructura_cobertura_pl', ondelete='CASCADE'),
+        nullable=False,
+    )
+    estructura_id = db.Column(db.Integer, nullable=False)
+    registrado_por_id = db.Column(
+        db.Integer, db.ForeignKey('usuarios.id', ondelete='SET NULL'), nullable=True,
+    )
+    fecha = db.Column(db.DateTime, nullable=False, default=utc_now)
+
+
+class AvanceLote(db.Model):
+    """Un avance registrado de una vez sobre varias estructuras. Append-only.
+
+    Es el evento único que se audita del lote: qué proceso, qué estructuras,
+    qué marcas y quién. Anularlo es otro lote con ``anula_lote_id``, nunca un
+    UPDATE ni un DELETE de éste.
+    """
+
+    __tablename__ = 'avance_lotes'
+    __table_args__ = (
+        db.UniqueConstraint('idempotency_key', name='uq_avance_lotes_idempotency'),
+        db.UniqueConstraint('anula_lote_id', name='uq_avance_lotes_anula'),
+        db.CheckConstraint(
+            "alcance IN ('ESTRUCTURA','MARCAS','ANULACION')", name='ck_avance_lotes_alcance',
+        ),
+        db.CheckConstraint(
+            "(alcance = 'ANULACION') = (anula_lote_id IS NOT NULL)",
+            name='ck_avance_lotes_anulacion',
+        ),
+        db.CheckConstraint(
+            "alcance <> 'ANULACION' OR length(trim(motivo)) > 0",
+            name='ck_avance_lotes_motivo',
+        ),
+        db.Index('ix_avance_lotes_ot_fecha', 'ot_id', 'fecha'),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    ot_id = db.Column(
+        db.Integer,
+        db.ForeignKey('catalogo_ot.item', ondelete='CASCADE'),
+        nullable=False,
+    )
+    proceso_id = db.Column(
+        db.Integer,
+        db.ForeignKey('procesos_produccion.id', name='fk_avance_lotes_proceso'),
+        nullable=False,
+    )
+    alcance = db.Column(db.String(12), nullable=False)
+    #: ``[{"id": 3, "codigo": "T01", "tipo": "A"}, ...]`` tal como se eligieron.
+    estructuras_json = db.Column(db.JSON, nullable=False, default=list)
+    #: Componentes elegidos cuando el alcance es MARCAS; NULL si es completa.
+    componentes_json = db.Column(db.JSON, nullable=True)
+    #: Totales del lote: avance nuevo, atribuido, filas, marcas excluidas.
+    resumen_json = db.Column(db.JSON, nullable=False, default=dict)
+    anula_lote_id = db.Column(
+        db.Integer,
+        db.ForeignKey('avance_lotes.id', name='fk_avance_lotes_anula'),
+        nullable=True,
+    )
+    motivo = db.Column(db.Text, nullable=True)
+    observacion = db.Column(db.Text, nullable=True)
+    idempotency_key = db.Column(db.String(160), nullable=False)
+    registrado_por_id = db.Column(
+        db.Integer, db.ForeignKey('usuarios.id', ondelete='SET NULL'), nullable=True,
+    )
+    registrado_por_nombre = db.Column(db.String(160), nullable=True)
+    fecha = db.Column(db.DateTime, nullable=False, default=utc_now)
+
+
+class AvanceLoteLinea(db.Model):
+    """La parte de una fila de avance que corresponde a una estructura.
+
+    ``AVANCE`` es cantidad nueva registrada por el lote (su evento en
+    ``eventos_produccion`` está en ``evento_id``). ``ATRIBUCION`` es avance que
+    ya existía sin estructura y el lote sólo le asignó dueño: no suma nada a la
+    fila. Una anulación escribe las mismas líneas con signo contrario.
+    """
+
+    __tablename__ = 'avance_lote_lineas'
+    __table_args__ = (
+        db.CheckConstraint("tipo IN ('AVANCE','ATRIBUCION')", name='ck_avance_lote_lineas_tipo'),
+        db.CheckConstraint('cantidad <> 0', name='ck_avance_lote_lineas_cantidad'),
+        db.ForeignKeyConstraint(
+            ['estructura_id', 'ot_id'], ['ot_estructuras.id', 'ot_estructuras.ot_id'],
+            name='fk_avance_lote_lineas_estructura',
+        ),
+        db.Index('ix_avance_lote_lineas_avance', 'avance_id', 'estructura_id'),
+        db.Index('ix_avance_lote_lineas_lote', 'lote_id'),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    ot_id = db.Column(
+        db.Integer,
+        db.ForeignKey('catalogo_ot.item', ondelete='CASCADE'),
+        nullable=False,
+    )
+    lote_id = db.Column(
+        db.Integer,
+        db.ForeignKey('avance_lotes.id', name='fk_avance_lote_lineas_lote'),
+        nullable=False,
+    )
+    avance_id = db.Column(
+        db.Integer,
+        db.ForeignKey('avance_elemento_proceso.id', name='fk_avance_lote_lineas_avance'),
+        nullable=False,
+    )
+    estructura_id = db.Column(db.Integer, nullable=False)
+    tipo = db.Column(db.String(12), nullable=False)
+    cantidad = db.Column(db.Numeric(14, 3), nullable=False)
+    evento_id = db.Column(
+        db.Integer,
+        db.ForeignKey('eventos_produccion.id', name='fk_avance_lote_lineas_evento'),
+        nullable=True,
+    )
+
+
+@event.listens_for(AvanceLote, 'before_update')
+@event.listens_for(AvanceLote, 'before_delete')
+@event.listens_for(AvanceLoteLinea, 'before_update')
+@event.listens_for(AvanceLoteLinea, 'before_delete')
 @event.listens_for(OTAlcanceAclaracion, 'before_update')
 @event.listens_for(OTAlcanceAclaracion, 'before_delete')
 @event.listens_for(OTEstructuraSite, 'before_update')
