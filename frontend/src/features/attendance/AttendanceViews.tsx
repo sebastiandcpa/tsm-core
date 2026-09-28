@@ -75,6 +75,10 @@ const ISSUES: Record<string, string> = {
   OUT_BEFORE_IN: 'Salida anterior al ingreso', DUPLICATE_MARK: 'Marcación duplicada',
   LATE: 'Ingreso tardío', NO_RECORD: 'Sin registro por verificar', INACTIVE_MARK: 'Marcación recibida durante baja',
 }
+const ISSUE_TABLE_LABELS: Record<string, string> = {
+  REPEATED_IN: 'Ingresos repetidos', OUT_BEFORE_IN: 'Salida anterior',
+  DUPLICATE_MARK: 'Duplicada', NO_RECORD: 'Sin registro', INACTIVE_MARK: 'Marca de inactivo',
+}
 const ISSUE_HINTS: Record<string, string> = {
   MISSING_OUT: 'Salida pendiente', LATE: 'Fuera de tolerancia', NO_RECORD: 'Por verificar',
 }
@@ -358,8 +362,8 @@ export function AttendanceReport({ incidents = false, onOpenTimesheet }: { incid
             <td className="attendance-status-cell">
               {incidents
                 ? <div className="attendance-tag-list">{row.issues.map(issue => issue === 'LATE'
-                  ? <span className="attendance-tag attendance-tag--late" key={issue}><Icon name="clock" size={14} />Ingreso tardío{row.late_minutes > 0 && <strong>{row.late_minutes} min</strong>}</span>
-                  : <StateTag tone="amber" key={issue}>{ISSUES[issue] || issue}</StateTag>)}</div>
+                  ? <span className="attendance-tag attendance-tag--late" key={issue} title={ISSUES[issue]} aria-label={`Ingreso tardío${row.late_minutes > 0 ? `, ${row.late_minutes} minutos` : ''}`}><Icon name="clock" size={14} />Tardío{row.late_minutes > 0 && <strong>{row.late_minutes} min</strong>}</span>
+                  : <span key={issue} title={ISSUES[issue] || issue}><StateTag tone="amber">{ISSUE_TABLE_LABELS[issue] || ISSUES[issue] || issue}</StateTag></span>)}</div>
                 : <div className="attendance-tag-list">
                   <StateTag tone={stateTone(row.mark_status || row.status)}>{STATES[row.mark_status || row.status] || row.mark_status || row.status}</StateTag>
                   {row.justification && <StateTag tone="violet">{JUSTIFICATION_LABELS[row.justification.reason]}</StateTag>}

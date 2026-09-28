@@ -1835,7 +1835,7 @@ thead .attendance-timesheet__who { z-index: 3; }
     grid-template-columns: minmax(120px, 1fr) minmax(120px, 1fr) minmax(150px, 1.3fr) minmax(125px, 1fr) minmax(120px, 1fr) minmax(130px, 1fr) minmax(145px, 1fr) auto;
     align-items: end;
     gap: 8px;
-    padding-inline: 30px;
+    padding-inline: 16px;
     padding-block: 10px;
   }
   .attendance-report-panel--incidents .attendance-register__filters--bar {
@@ -1883,14 +1883,17 @@ thead .attendance-timesheet__who { z-index: 3; }
   .attendance-data-table--history.attendance-data-table--with-actions .att-col-hours { width: 7%; }
   .attendance-data-table--history.attendance-data-table--with-actions .att-col-status { width: 16%; }
   .attendance-data-table--history.attendance-data-table--with-actions .att-col-action { width: 7.5%; }
-  .attendance-report-panel--incidents .attendance-data-table--history.attendance-data-table--with-actions .att-col-person { width: 17%; }
-  .attendance-report-panel--incidents .attendance-data-table--history.attendance-data-table--with-actions .att-col-shift { width: 20%; }
+  .attendance-report-panel--incidents .attendance-data-table--history.attendance-data-table--with-actions .att-col-person { width: 16%; }
+  .attendance-report-panel--incidents .attendance-data-table--history.attendance-data-table--with-actions .att-col-shift { width: 19%; }
   .attendance-report-panel--incidents .attendance-data-table--history.attendance-data-table--with-actions .att-col-hours { width: 6%; }
-  .attendance-report-panel--incidents .attendance-data-table--history.attendance-data-table--with-actions .att-col-status { width: 14%; }
-  .attendance-report-panel--incidents .attendance-data-table--history.attendance-data-table--with-actions .att-col-action { width: 12.5%; }
+  .attendance-report-panel--incidents .attendance-data-table--history.attendance-data-table--with-actions .att-col-status { width: 12.5%; }
+  .attendance-report-panel--incidents .attendance-data-table--history.attendance-data-table--with-actions .att-col-action { width: 16%; }
+  .attendance-report-panel--incidents .attendance-status-cell .attendance-tag,
+  .attendance-report-panel--incidents .attendance-status-cell .attendance-tag--late strong { white-space: nowrap; }
   .attendance-data-table--history.attendance-data-table--with-actions thead th:last-child,
   .attendance-data-table--history.attendance-data-table--with-actions td.row-actions { padding-inline: 6px; text-align: center; }
-  .attendance-report-actions { display: flex; align-items: center; justify-content: center; gap: 6px; }
+  .attendance-report-actions { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 0; }
+  .attendance-report-panel--incidents .attendance-report-actions { flex-wrap: nowrap; }
   .attendance-data-table .attendance-report-actions .button { flex: none; min-height: 30px; padding-inline: 8px; font-size: 11.5px; white-space: nowrap; }
 
   .attendance-calendar__head {

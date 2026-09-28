@@ -82,6 +82,10 @@ it('muestra Justificar y Revisar directamente en cada incidencia', async () => {
   vi.stubGlobal('fetch', vi.fn(async () => response({ rows: [row], total: 1, page: 1, page_size: 50 })))
   render(<SessionProvider user={{ id: 1, display_name: 'Administración', roles: ['administracion'], permissions: ['attendance.view', 'attendance.justify'] }}><AttendanceReport incidents /></SessionProvider>)
   await screen.findByRole('button', { name: 'Justificar la jornada de Persona de prueba' })
+  const rowElement = screen.getByRole('table').querySelector('tbody tr') as HTMLElement
+  expect(rowElement.textContent).toContain('Sin registro')
+  expect(rowElement.textContent).not.toContain('Sin registro por verificar')
+  expect(rowElement.querySelector('[title="Sin registro por verificar"]')).toBeTruthy()
   await userEvent.click(screen.getByRole('button', { name: 'Revisar las incidencias de Persona de prueba' }))
   expect(screen.getByRole('dialog', { name: /Revisar · Persona de prueba/ })).toBeTruthy()
 })
