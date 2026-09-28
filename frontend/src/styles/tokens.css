@@ -452,8 +452,6 @@
    =================================================================== */
 * { box-sizing: border-box; }
 html, body, #root { width: 100%; height: 100%; margin: 0; }
-/* El canal de la barra de desplazamiento se reserva siempre: cuando un modal
-   congela el fondo, la barra desaparecía y toda la página se corría. */
 html { min-width: 320px; overflow-x: hidden; background: var(--color-canvas); scrollbar-gutter: stable; }
 body {
   min-width: 320px;
@@ -464,6 +462,13 @@ body {
   line-height: var(--tsm-leading-body);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+/* En escritorio la barra ya ocupa su propio canal. Reservar otro deja una
+   franja vacía junto al borde derecho de toda la aplicación. */
+@media (min-width: 1201px) {
+  html { overflow-y: scroll; scrollbar-gutter: auto; }
+  body { overflow-x: clip; overflow-y: visible; }
+  html:has(body[style*="overflow: hidden"]) { overflow-y: hidden; scrollbar-gutter: stable; }
 }
 button, input, select, textarea { font: inherit; }
 a { color: inherit; }

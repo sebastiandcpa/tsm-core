@@ -55,7 +55,6 @@ function longDay(iso: string): string {
 
 export function AttendanceCalendar({ onOpenDay }: { onOpenDay?: (day: string) => void }) {
   const canManage = useCan('attendance.manage')
-  const localPreview = document.documentElement.dataset.attendancePreview === 'true'
   const today = plantToday()
   const [year, setYear] = useAttendancePreference('calendar.year', () => Number(today.slice(0, 4)))
   const [month, setMonth] = useAttendancePreference('calendar.month', () => Number(today.slice(5, 7)) - 1)
@@ -78,6 +77,13 @@ export function AttendanceCalendar({ onOpenDay }: { onOpenDay?: (day: string) =>
   const days = new Date(year, month + 1, 0).getDate()
   const from = key(year, month, 1)
   const to = key(year, month, days)
+  const futureMonth = from > today
+
+  useEffect(() => {
+    if (selected < from || selected > to) {
+      setSelected(key(year, month, Math.min(Number(selected.slice(8)) || 1, days)))
+    }
+  }, [selected, from, to, year, month, days, setSelected])
 
   useEffect(() => {
     let alive = true
@@ -89,9 +95,9 @@ export function AttendanceCalendar({ onOpenDay }: { onOpenDay?: (day: string) =>
 
   // La actividad sólo existe hasta hoy: un mes futuro se dibuja con sus
   // feriados y sin cifras, en vez de pedir al servidor un rango imposible.
-  const until = localPreview ? to : to > today ? today : to
+  const until = to > today ? today : to
   useEffect(() => {
-    if (from > today && !localPreview) { setDaily([]); setActivityError(null); return }
+    if (futureMonth) { setDaily([]); setActivityError(null); setActivityLoading(false); return }
     let alive = true
     setActivityLoading(true); setActivityError(null)
     const params = new URLSearchParams({ from, to: until, group, page: '1', page_size: '1' })
@@ -100,17 +106,18 @@ export function AttendanceCalendar({ onOpenDay }: { onOpenDay?: (day: string) =>
       .catch(reason => { if (alive) { setDaily([]); setActivityError(reason as Error) } })
       .finally(() => { if (alive) setActivityLoading(false) })
     return () => { alive = false }
-  }, [from, until, today, reload, group, localPreview])
+  }, [from, until, reload, group, futureMonth])
 
   useEffect(() => {
-    if (selected > today && !localPreview) { setSelectedRows([]); return }
+    if (selected < from || selected > to) { setSelectedRows([]); return }
+    if (selected > today) { setSelectedRows([]); return }
     let alive = true
     const params = new URLSearchParams({ from: selected, to: selected, group, page_size: '100' })
     getJson<{ data: { rows: { person_id: number; name: string; status: string; issues: string[] }[] } }>(`/api/v1/attendance/history?${params}`)
       .then(response => { if (alive) setSelectedRows(response.data.rows.filter(row => row.issues.length || row.status === 'NO_RECORD')) })
       .catch(() => { if (alive) setSelectedRows([]) })
     return () => { alive = false }
-  }, [selected, group, reload, today, localPreview])
+  }, [selected, from, to, group, reload, today])
 
   // El padrón trae la fecha de cumpleaños; sólo cuentan los activos.
   useEffect(() => {
@@ -154,6 +161,7 @@ export function AttendanceCalendar({ onOpenDay }: { onOpenDay?: (day: string) =>
     const moved = new Date(year, month + step, 1)
     setYear(moved.getFullYear())
     setMonth(moved.getMonth())
+    setSelected(key(moved.getFullYear(), moved.getMonth(), Math.min(Number(selected.slice(8)) || 1, new Date(moved.getFullYear(), moved.getMonth() + 1, 0).getDate())))
     setNotice('')
   }
 
@@ -241,11 +249,14 @@ export function AttendanceCalendar({ onOpenDay }: { onOpenDay?: (day: string) =>
             <span> Solo personal activo con fecha registrada en Personal.</span>
           </p>
         : <>
+            {futureMonth && <p className="attendance-calendar__future-note" role="status">
+              Este mes aún no ocurre. Las marcaciones aparecerán cuando lleguen sus fechas.
+            </p>}
             <dl className="attendance-inline-figures" aria-label="Resumen del mes">
               <div><dt>Feriados</dt><dd>{monthHolidays.length}</dd></div>
-              <div><dt>Días programados</dt><dd>{scheduledDays}</dd></div>
-              <div><dt>Con marcaciones</dt><dd>{activeDays}</dd></div>
-              <div className={monthReview > 0 ? 'is-attention' : undefined}><dt>Por revisar</dt><dd>{monthReview}</dd></div>
+              <div><dt>Días programados</dt><dd>{futureMonth ? '—' : scheduledDays}</dd></div>
+              <div><dt>Con marcaciones</dt><dd>{futureMonth ? '—' : activeDays}</dd></div>
+              <div className={monthReview > 0 ? 'is-attention' : undefined}><dt>Por revisar</dt><dd>{futureMonth ? '—' : monthReview}</dd></div>
             </dl>
             <label className="attendance-calendar__group">Grupo<select value={group} onChange={event => setGroup(event.target.value)}><option value="">Todos los grupos</option>{GROUP_ORDER.map(value => <option key={value} value={value}>{GROUP_LABELS[value]}</option>)}</select></label>
           </>}
@@ -349,7 +360,7 @@ export function AttendanceCalendar({ onOpenDay }: { onOpenDay?: (day: string) =>
                 <div className={(selectedActivity.to_review ?? selectedActivity.incomplete + selectedActivity.no_record) ? 'is-review' : undefined}><dt>Por revisar</dt><dd>{selectedActivity.to_review ?? selectedActivity.incomplete + selectedActivity.no_record}</dd></div>
                 <div className={selectedActivity.no_record ? 'is-review' : undefined}><dt>Sin registro</dt><dd>{selectedActivity.no_record}</dd></div>
               </dl>
-            : <p className="attendance-register__note">{activityLoading ? 'Cargando actividad del día…' : activityError ? 'No se pudo consultar la actividad de este día.' : 'Sin jornadas registradas para este día.'}</p>}
+            : <p className="attendance-register__note">{selected > today ? 'Esta fecha aún no llega; todavía no hay marcaciones.' : activityLoading ? 'Cargando actividad del día…' : activityError ? 'No se pudo consultar la actividad de este día.' : 'Sin jornadas registradas para este día.'}</p>}
           {!!selectedBirthdays.length && <p className="attendance-calendar__birthday-note">Cumpleaños: {selectedBirthdays.map(person => person.name).join(', ')}</p>}
           {!!selectedRows.length && <div className="attendance-calendar__people">
             <h4>Por revisar <span>{selectedRows.length}</span></h4>

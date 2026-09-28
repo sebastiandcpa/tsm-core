@@ -93,3 +93,20 @@ it('muestra los cumpleaños del mes del personal activo, sin filtrar por grupo',
   expect(screen.queryByText('Baja Reciente')).toBeNull()
   expect(within(grid).queryByText('Otro Mes')).toBeNull()
 })
+
+it('explica un mes futuro sin presentar la falta de marcaciones como cero', async () => {
+  const next = new Date(Number(today.slice(0, 4)), Number(today.slice(5, 7)), 1)
+  sessionStorage.setItem('tsm.attendance.calendar.year', JSON.stringify(next.getFullYear()))
+  sessionStorage.setItem('tsm.attendance.calendar.month', JSON.stringify(next.getMonth()))
+  sessionStorage.setItem('tsm.attendance.calendar.selected', JSON.stringify(today))
+  const fetcher = stubApi([])
+
+  render(<AttendanceCalendar />)
+
+  expect(await screen.findByText('Este mes aún no ocurre. Las marcaciones aparecerán cuando lleguen sus fechas.')).toBeTruthy()
+  const summary = screen.getByLabelText('Resumen del mes')
+  expect(within(summary).getByText('Con marcaciones').nextElementSibling?.textContent).toBe('—')
+  expect(screen.getByText('Esta fecha aún no llega; todavía no hay marcaciones.')).toBeTruthy()
+  await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(2))
+  expect(fetcher.mock.calls.some(([path]) => String(path).includes('/attendance/history'))).toBe(false)
+})
