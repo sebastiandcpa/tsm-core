@@ -693,6 +693,13 @@ def react_assets(filename):
     return response
 
 
+@app.get('/tsm-sac-attendance-template.xlsx')
+def tsm_sac_attendance_template():
+    """Serve the sanitized attendance workbook copied from Vite's public dir."""
+    from flask import send_from_directory
+    return send_from_directory(str(_REACT_DIST), 'tsm-sac-attendance-template.xlsx')
+
+
 @app.get('/favicon.ico')
 def favicon():
     """Serve the current Vite-built icon at the conventional browser path."""
