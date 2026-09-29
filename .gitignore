@@ -29,6 +29,7 @@ yarn-error.log*
 public/
 !frontend/public/
 frontend/public/*
+!frontend/public/tsm-sac-attendance-template.xlsx
 !frontend/public/assets/
 frontend/public/assets/*
 !frontend/public/assets/tsm-core-mark.svg

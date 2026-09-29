@@ -12,14 +12,19 @@ import './styles/data.css'
 import './styles/approved-design.css'
 import { SessionProvider } from './shared/session'
 import { AttendancePage } from './features/attendance/AttendancePage'
+import type { AttendanceExport, ReportRow } from './features/attendance/attendanceReportExport'
 
 // Página de revisión local. Todas las respuestas son ficticias y permanecen en el navegador.
 const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
 document.documentElement.dataset.attendancePreview = 'true'
+try {
+  const previewGroup = sessionStorage.getItem('tsm.attendance.exports.group')
+  if (!previewGroup || previewGroup === '""') sessionStorage.setItem('tsm.attendance.exports.group', '"PRODUCTION"')
+} catch { /* La vista ficticia también funciona sin almacenamiento del navegador. */ }
 const names = ['Ana Torres', 'Bruno Salazar', 'Carla Mendoza', 'Diego Rojas', 'Elena Vargas', 'Fernando Paredes', 'Gabriela León', 'Hugo Castro', 'Inés Ramírez', 'Javier Quispe', 'Karla Ruiz', 'Luis Medina']
 const people = names.map((name, index) => ({ id: index + 1, person_id: index + 1, hikvision_person_id: String(1001 + index), code: String(1001 + index), name,
   document: String(70000001 + index), group: index % 4 === 0 ? 'OFFICE_SAC' : 'PRODUCTION', active: true, payroll_type: 'PLANILLA',
-  worker_category: index % 4 === 0 ? 'EMPLEADO' : 'OBRERO', report_company: 'Empresa de ejemplo', report_contract: 'Contrato de ejemplo',
+  worker_category: index % 4 === 0 ? 'EMPLEADO' : 'OBRERO', report_company: index % 4 === 0 ? 'Oficina de ejemplo' : 'TSM SAC', report_contract: 'Contrato de ejemplo',
   position: index % 4 === 0 ? 'Administración' : 'Operario', last_event_at: null, inactive_since: null, inactive_reason: '', shift_assignments: [], birth_date: index % 3 === 0 ? `199${index % 10}-${String(index % 12 + 1).padStart(2, '0')}-${String(index + 5).padStart(2, '0')}` : null,
   current_schedule: 'Planta · 07:00–16:00', review: index % 3 === 0 ? 1 : 0,
   schedule: { workday: today, name: 'Planta', label: '07:00–16:00', scheduled: true, start: `${today}T07:00:00-05:00`, end: `${today}T16:00:00-05:00`, break_start: null, break_end: null, jornal_minutes: 480 },
@@ -42,16 +47,68 @@ const range = (from: string, to: string) => {
   while (cursor <= end && result.length < 31) { result.push(cursor.toISOString().slice(0, 10)); cursor.setUTCDate(cursor.getUTCDate() + 1) }
   return result
 }
+const fictionalReport = (params: URLSearchParams): AttendanceExport => {
+  const from = params.get('from') || today
+  const to = params.get('to') || today
+  const kind = (params.get('kind') || 'timesheet') as AttendanceExport['kind']
+  const group = params.get('group') || ''
+  const search = (params.get('search') || '').trim()
+  const selected = people.filter(person => (!group || person.group === group)
+    && (!search || `${person.name} ${person.code}`.toLocaleLowerCase('es-PE').includes(search.toLocaleLowerCase('es-PE'))))
+  const rows: ReportRow[] = range(from, to).flatMap(date => selected.map((person, index) => {
+    const sunday = new Date(`${date}T12:00:00Z`).getUTCDay() === 0
+    const hours = sunday ? 0 : index % 5 === 0 ? 420 : 480
+    const extra = sunday ? 0 : index % 4 === 1 ? 60 : 0
+    const day = Number(date.slice(8))
+    const reason = kind === 'timesheet' && person.group === 'PRODUCTION'
+      ? person.id === 2 && day === 22 ? 'OBRA'
+        : person.id === 3 && day === 23 ? 'FALTA'
+          : person.id === 4 && day === 24 ? 'PERMISO'
+            : person.id === 6 && day === 25 ? 'VACACIONES'
+              : person.id === 7 && day === 26 ? 'DESCANSO_MEDICO' : null
+      : null
+    const absent = reason !== null && reason !== 'OBRA'
+    const withoutMarks = sunday || reason !== null
+    return {
+      date, person_id: person.id, person_code: person.code, name: person.name, group: person.group,
+      payroll_type: 'PLANILLA', company: person.report_company, contract: person.report_contract,
+      shift: 'DAY_PLANT', holiday: false,
+      first_in: withoutMarks ? null : `${date}T07:${index % 5 === 0 ? '30' : '00'}:00-05:00`,
+      last_out: withoutMarks ? null : `${date}T${extra ? '17' : '16'}:00:00-05:00`,
+      event_count: withoutMarks ? 0 : 2, raw_minutes: withoutMarks ? 0 : hours + extra, effective_minutes: withoutMarks ? 0 : hours + extra,
+      jornal_minutes: reason === 'OBRA' ? 480 : absent ? 0 : hours,
+      overtime_minutes: reason ? 0 : extra, special_minutes: 0, late_minutes: withoutMarks ? 0 : index % 5 === 0 ? 30 : 0,
+      justification: reason ? { reason, note: 'Dato ficticio de muestra' } : null,
+      issues: [], status: reason ? 'JUSTIFIED' : sunday ? 'UNSCHEDULED' : 'COMPLETE', provisional: false,
+    }
+  }))
+  const marks = kind === 'marks' ? rows.flatMap(row => row.first_in && row.last_out ? [
+    { id: `${row.date}-${row.person_id}-in`, person_id: row.person_id, date: row.date, occurred_at: row.first_in,
+      event_type: 'IN' as const, source: 'DEVICE', device_name: 'Terminal de ejemplo', duplicate: false },
+    { id: `${row.date}-${row.person_id}-out`, person_id: row.person_id, date: row.date, occurred_at: row.last_out,
+      event_type: 'OUT' as const, source: 'DEVICE', device_name: 'Terminal de ejemplo', duplicate: false },
+  ] : []) : []
+  return {
+    from, to, generated_at: new Date().toISOString(), kind, preview: true,
+    period_status: kind === 'timesheet' ? 'APPROVED' : undefined,
+    population_basis: kind === 'timesheet' ? 'APPROVED_SNAPSHOT' : 'CURRENT',
+    population_count: selected.length,
+    filters: { group, search, include_inactive: params.get('include_inactive') === 'true' },
+    holidays: [], rows, marks,
+  }
+}
 const cell = (index: number) => ({ jornal_minutes: index % 3 === 0 ? 0 : 480, overtime_minutes: 0, special_minutes: 0,
   first_in: null, last_out: null, late_minutes: 0, goal_minutes: 480, issues: index % 3 === 0 ? ['NO_RECORD'] : [],
   scheduled: true, holiday: false, provisional: false, manual: false, state: index % 3 === 0 ? 'NO_RECORD' : 'OK', justification: null, adjustment: null })
 const reply = (data: unknown) => ({ ok: true, status: 200, headers: new Headers({ 'content-type': 'application/json' }), json: async () => ({ data }) }) as Response
 const deny = () => ({ ok: false, status: 403, headers: new Headers({ 'content-type': 'application/json' }), json: async () => ({ error: 'Vista de ejemplo: los cambios están desactivados.' }) }) as Response
 
+const nativeFetch = window.fetch.bind(window)
 window.fetch = async (input, init) => {
   if (init?.method && init.method !== 'GET') return deny()
   const url = new URL(String(input), location.origin)
   const { pathname, searchParams } = url
+  if (pathname === '/tsm-sac-attendance-template.xlsx') return nativeFetch(input, init)
   if (pathname.endsWith('/attendance/today')) return reply({ date: today, server_time: new Date().toISOString(), people, events, justifications: [],
     devices: [{ id: 1, name: 'Terminal de ejemplo', model: 'DS-K1T342', location: 'Ingreso', serial_number: null, status: 'ONLINE', active: true, paired: true, last_seen_at: new Date().toISOString(), last_event_at: null }] })
   if (pathname.endsWith('/attendance/timesheet')) {
@@ -100,7 +157,7 @@ window.fetch = async (input, init) => {
       summary: { ...counts(filtered), people: new Set(filtered.map(row => row.person_id)).size,
         expected_minutes: 0, calculated_minutes: 0, timesheet_minutes: 0 }, daily })
   }
-  if (pathname.endsWith('/attendance/report')) return reply({ kind: searchParams.get('kind') || 'calculated', from: searchParams.get('from') || today, to: searchParams.get('to') || today, rows: [], summary: {}, daily: [], period_status: 'DRAFT' })
+  if (pathname.endsWith('/attendance/report')) return reply(fictionalReport(searchParams))
   return reply([])
 }
 

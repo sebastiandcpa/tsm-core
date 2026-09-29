@@ -28,6 +28,9 @@ tests
 *.sqlite
 node_modules
 public
+!frontend/public
+frontend/public/*
+!frontend/public/tsm-sac-attendance-template.xlsx
 .vscode
 .idea
 .azure
