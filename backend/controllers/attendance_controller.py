@@ -20,7 +20,7 @@ import binascii
 import json
 from datetime import date, timedelta, timezone
 
-from flask import current_app, jsonify, request
+from flask import abort, current_app, jsonify, request
 from flask_login import current_user
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload
@@ -348,6 +348,7 @@ def register_attendance_routes(bp, api_error, permission_required):
             if kind == 'timesheet':
                 from services.attendance_timesheet import build_timesheet
                 timesheet = build_timesheet(request.args)
+                people = {person['person_id']: person for person in timesheet['people']}
                 cells = {
                     (person['person_id'], day): cell
                     for person in timesheet['people']
@@ -363,6 +364,7 @@ def register_attendance_routes(bp, api_error, permission_required):
                     row['adjustment'] = cell['adjustment']
                     row['justification'] = cell['justification']
                     row['status'] = cell['state']
+                    row['payroll_type'] = people[row['person_id']]['payroll_type']
             data['population_count'] = len({row['person_id'] for row in data['rows']})
             data['filters'] = {
                 'group': request.args.get('group') or '',
@@ -432,7 +434,7 @@ def register_attendance_routes(bp, api_error, permission_required):
         return jsonify({'data': {'person_id': person.id, 'production': _production_json(target)}})
 
     @bp.post('/attendance/timesheet/period')
-    @permission_required('attendance.justify')
+    @permission_required('attendance.view')
     def attendance_transition_timesheet_period():
         blocked = schema_guard()
         if blocked:
@@ -441,8 +443,12 @@ def register_attendance_routes(bp, api_error, permission_required):
         body = request.get_json(silent=True)
         if not isinstance(body, dict):
             return api_error('PERIOD_INVALID', 'Indica el periodo y la acción.', 400)
+        action = str(body.get('action') or '')
+        required = 'attendance.justify' if action == 'REVIEW' else 'attendance.approve'
+        if not current_user.has_permission(required):
+            abort(403)
         try:
-            record = transition_period(body, str(body.get('action') or ''), current_user.id)
+            record = transition_period(body, action, current_user.id)
             db.session.commit()
             return jsonify({'data': period_json(record)})
         except AttendanceError as error:

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { reportCsv, reportXlsx, type AttendanceExport } from './attendanceReportExport'
+import { approvedTsmSacTimesheetXlsx, reportCsv, reportXlsx, type AttendanceExport } from './attendanceReportExport'
 
 const report: AttendanceExport = {
   from: '2026-09-21', to: '2026-09-21', generated_at: '2026-09-23T00:00:00Z',
@@ -30,5 +30,39 @@ describe('attendance report downloads', () => {
     ])
     expect(workbook.getWorksheet('RESUMEN')!.getCell('L2').value).toBe(8)
     expect(workbook.getWorksheet('MARCACIONES')!.getCell('E2').value).toBe('Ingreso')
+  })
+
+  it('fills the production template from approved hours without carrying old formulas', async () => {
+    const approved: AttendanceExport = {
+      ...report, kind: 'timesheet', period_status: 'APPROVED',
+      population_basis: 'APPROVED_SNAPSHOT', filters: { group: 'PRODUCTION', search: '', include_inactive: false },
+      to: '2026-09-22',
+      rows: [
+        { ...report.rows[0], name: 'Obrero planilla', company: 'TSM SAC', payroll_type: 'PLANILLA',
+          jornal_minutes: 480, overtime_minutes: 120 },
+        { ...report.rows[0], date: '2026-09-22', name: 'Obrero planilla', company: 'TSM SAC', payroll_type: 'PLANILLA',
+          jornal_minutes: 420, overtime_minutes: 0, special_minutes: 60 },
+        { ...report.rows[0], person_id: 8, person_code: '1008', name: 'Obrero honorarios', company: 'TSM SAC',
+          payroll_type: 'RHP', jornal_minutes: 300, overtime_minutes: 0 },
+        { ...report.rows[0], person_id: 9, person_code: '1009', name: 'Otra empresa', company: 'TSMG SAC',
+          payroll_type: 'PLANILLA', jornal_minutes: 480, overtime_minutes: 0 },
+      ],
+    }
+    const { Workbook } = await import('exceljs')
+    const workbook = new Workbook()
+    await workbook.xlsx.load(await approvedTsmSacTimesheetXlsx(approved))
+    const sheet = workbook.getWorksheet('TAREO PRODUCCIÓN')!
+    expect(sheet.getCell('C7').value).toBeInstanceOf(Date)
+    expect(sheet.getCell('C9').value).toBe('JORNAL')
+    expect(sheet.getCell('D9').value).toBe('H.S.')
+    expect(sheet.getCell('A10').value).toBe('PLANILLA')
+    expect(sheet.getCell('A11').value).toBe('R. HONORARIOS')
+    expect(sheet.getCell('B12').value).toBeNull()
+    expect([sheet.getCell('C10').value, sheet.getCell('D10').value,
+      sheet.getCell('E10').value, sheet.getCell('F10').value]).toEqual([8, 2, 7, 1])
+    expect([sheet.getCell('G10').value, sheet.getCell('H10').value,
+      sheet.getCell('I10').value, sheet.getCell('J10').value]).toEqual([15, 2, 1, '1007'])
+    expect(sheet.getCell('G10').formula).toBeUndefined()
+    await expect(approvedTsmSacTimesheetXlsx({ ...approved, period_status: 'REVIEW' })).rejects.toThrow('aprobado')
   })
 })

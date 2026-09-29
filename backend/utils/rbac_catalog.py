@@ -87,6 +87,7 @@ PERMISSION_SEED = (
     # RR. HH., no configuración del módulo: estrena su propia llave para poder
     # dársela sin entregar el padrón ni los terminales.
     ('attendance.justify', 'Justificar jornadas de asistencia'),
+    ('attendance.approve', 'Aprobar y cerrar periodos de asistencia'),
     # Marcador frente a tareo por OT del obrero de producción. Sólo lee los
     # dos módulos; por ahora es exclusivo del administrador del sistema.
     ('attendance.labor.compare', 'Comparar marcador con tareo de producción'),
@@ -180,6 +181,7 @@ ROLE_SEED = (
         'requirements.view', 'requirements.create', 'requirements.edit',
         'requirements.status', 'requirements.export', 'requirements.delete',
         'attendance.view', 'attendance.manage', 'attendance.justify',
+        'attendance.approve',
         'attendance.devices.manage', 'attendance.labor.compare',
         'users.manage', 'roles.manage', 'permissions.manage',
         'settings.manage', 'audit.view',
@@ -267,9 +269,8 @@ ROLE_SEED = (
     )),
 
     # Control de asistencia lo ven Gerencia, Administración y RR. HH. además
-    # del administrador del sistema, y nadie más: quién entró, a qué hora y
-    # cuántas horas extras hizo es información de personal, no de planta.
-    # Gerencia y Administración miran; RR. HH. es quien escribe.
+    # del administrador del sistema. RR. HH. prepara el tareo; Administración
+    # puede aprobarlo sin editar las horas de cada jornada.
     ('gerencia', 'Gerencia', _SEGUIMIENTO_CONSULTA + (
         'dashboard.view', 'ot.view',
         'production.labor.view', 'production.labor_cost.view',
@@ -277,13 +278,11 @@ ROLE_SEED = (
         'attendance.view',
     )),
 
-    # Administración es la jefatura de RR. HH.: revisa lo que RR. HH. registra
-    # y por eso sólo lee. Justificar una jornada corrige el registro de horas
-    # de una persona; quien supervisa ese registro no debería poder cambiarlo
-    # sin dejar de ser control.
+    # Administración revisa y aprueba el periodo que preparó RR. HH., sin
+    # permiso para corregir las horas de una persona.
     ('administracion', 'Administración', _SEGUIMIENTO_CONSULTA + (
         'dashboard.view', 'ot.view',
-        'attendance.view',
+        'attendance.view', 'attendance.approve',
     )),
 
     # Recursos Humanos existe para una sola pantalla: control de asistencia.
@@ -328,6 +327,7 @@ MODULE_PERMISSIONS = {
     ),
     'attendance': (
         'attendance.view', 'attendance.manage', 'attendance.justify',
+        'attendance.approve',
         'attendance.devices.manage',
     ),
     'warehouse': (

@@ -2,14 +2,44 @@
 
 from datetime import datetime, timedelta
 
+import pytest
+
 from db_config import db
 from models.asistencia import (
     AttendanceEvent, AttendancePerson, AttendanceSchedule,
     AttendanceScheduleDay, AttendanceShiftAssignment, AttendanceTimesheetPeriod,
 )
+from models.usuario import PermisoSistema, RolSistema, Usuario
+from services.attendance_service import AttendanceError
+from services.attendance_timesheet import transition_period
 from services.attendance_schedules import ScheduleBook
 from utils.plant_time import plant_day
 from test_attendance_module import attendance_admin, rrhh, terminal, _plant_iso, _auth  # noqa: F401
+
+
+def _administration_approver(app):
+    with app.app_context():
+        user = Usuario(username='aprobador_asistencia', nombre='Administración', rol='viewer',
+                       activo=True, password_hash='x')
+        role = RolSistema(clave='rol_aprobador_asistencia', nombre='Aprobador', activo=True)
+        permissions = []
+        for key in ('attendance.view', 'attendance.approve'):
+            permission = PermisoSistema.query.filter_by(clave=key).first()
+            if permission is None:
+                permission = PermisoSistema(clave=key, nombre=key)
+                db.session.add(permission)
+            permissions.append(permission)
+        role.permisos = permissions
+        user.roles = [role]
+        db.session.add(user)
+        db.session.commit()
+        return user.id
+
+
+def _login_as(client, user_id):
+    with client.session_transaction() as session:
+        session['_user_id'] = str(user_id)
+        session['_fresh'] = True
 
 
 def _workday():
@@ -66,8 +96,16 @@ def test_closed_timesheet_keeps_approved_hours_and_rejects_edits(client, app, rr
     ]})
     assert delivered.status_code == 201
     period = {'from': day.isoformat(), 'to': day.isoformat(), 'group': 'PRODUCTION'}
-    for action in ('REVIEW', 'APPROVE', 'CLOSE'):
-        response = rrhh.post('/api/v1/attendance/timesheet/period', json={**period, 'action': action})
+    response = rrhh.post('/api/v1/attendance/timesheet/period', json={**period, 'action': 'REVIEW'})
+    assert response.status_code == 200, response.get_json()
+    assert rrhh.post('/api/v1/attendance/timesheet/period', json={**period, 'action': 'APPROVE'}).status_code == 403
+    with app.app_context():
+        with pytest.raises(AttendanceError) as error:
+            transition_period(period, 'APPROVE', Usuario.query.filter_by(username='rrhh').one().id)
+        assert error.value.code == 'SELF_APPROVAL_FORBIDDEN'
+    _login_as(client, _administration_approver(app))
+    for action in ('APPROVE', 'CLOSE'):
+        response = client.post('/api/v1/attendance/timesheet/period', json={**period, 'action': action})
         assert response.status_code == 200, response.get_json()
     sheet = rrhh.get(f'/api/v1/attendance/timesheet?from={day}&to={day}&group=PRODUCTION').get_json()['data']
     assert sheet['period']['status'] == 'CLOSED'
@@ -81,6 +119,9 @@ def test_closed_timesheet_keeps_approved_hours_and_rejects_edits(client, app, rr
     frozen = rrhh.get(f'/api/v1/attendance/report?from={day}&to={day}&group=PRODUCTION&kind=timesheet').get_json()['data']
     assert frozen['population_basis'] == 'APPROVED_SNAPSHOT'
     assert frozen['rows'][0]['jornal_minutes'] == cell['jornal_minutes']
+    assert 'payroll_type' in frozen['rows'][0]
+    with app.app_context():
+        _login_as(client, Usuario.query.filter_by(username='rrhh').one().id)
     adjustment = rrhh.put(f'/api/v1/attendance/people/{terminal["person_id"]}/timesheet/{day}', json={
         'jornal_minutes': 480, 'overtime_minutes': 0, 'note': 'Cambio posterior',
     })

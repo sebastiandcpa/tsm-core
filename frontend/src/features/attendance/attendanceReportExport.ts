@@ -1,6 +1,7 @@
 /** Descarga local del reporte; las marcaciones salen de la API autenticada. */
 export interface ReportRow {
   date: string; person_id: number; person_code: string; name: string; group: string
+  payroll_type?: 'PLANILLA' | 'RHP' | null
   company: string; contract: string; shift: string; holiday: boolean
   first_in: string | null; last_out: string | null; event_count: number
   raw_minutes: number; effective_minutes: number; jornal_minutes: number
@@ -184,6 +185,119 @@ export async function reportXlsx(report: AttendanceExport): Promise<ArrayBuffer>
     ['Empresa y contrato', 'Solo se muestran si fueron configurados para la persona.'],
     ['Generado', dateTime(report.generated_at)],
   ])
+  const bytes = await book.xlsx.writeBuffer()
+  return bytes instanceof ArrayBuffer ? bytes : new Uint8Array(bytes).buffer as ArrayBuffer
+}
+
+/** Formato quincenal de RR. HH.: una persona por fila, J/H.S. por día y totales.
+ * Los números vienen exclusivamente de la versión aprobada; nunca se copian
+ * fórmulas ni valores acumulados de una plantilla anterior.
+ */
+export async function approvedTsmSacTimesheetXlsx(report: AttendanceExport): Promise<ArrayBuffer> {
+  if (report.kind !== 'timesheet' || !['APPROVED', 'CLOSED'].includes(report.period_status || '')
+      || report.population_basis !== 'APPROVED_SNAPSHOT' || report.filters?.group !== 'PRODUCTION'
+      || report.filters?.search) {
+    throw new Error('Selecciona el periodo aprobado completo y el grupo Producción para descargar este formato.')
+  }
+  const companyKey = (value: string) => value.toLocaleUpperCase('es-PE').replace(/[^A-Z0-9]/g, '')
+  const tsmRows = report.rows.filter(row => companyKey(row.company) === 'TSMSAC')
+  if (!tsmRows.length) throw new Error('No hay personal de TSM SAC en este periodo. Revisa la empresa para reporte en Personal.')
+  const { Workbook } = await import('exceljs')
+  const book = new Workbook()
+  book.creator = 'TSM Core'
+  book.created = new Date(report.generated_at)
+  const sheet = book.addWorksheet('TAREO PRODUCCIÓN', {
+    views: [{ state: 'frozen', xSplit: 2, ySplit: 9 }],
+    pageSetup: { orientation: 'landscape', fitToPage: true, fitToWidth: 1 },
+  })
+  const days: string[] = []
+  for (let day = report.from; day <= report.to;) {
+    days.push(day)
+    const next = new Date(`${day}T12:00:00Z`)
+    next.setUTCDate(next.getUTCDate() + 1)
+    day = next.toISOString().slice(0, 10)
+  }
+  const firstTotal = 3 + days.length * 2
+  const lastColumn = firstTotal + 3
+  sheet.getColumn(1).width = 21
+  sheet.getColumn(2).width = 36
+  for (let column = 3; column < firstTotal; column++) sheet.getColumn(column).width = 9
+  for (let column = firstTotal; column <= lastColumn; column++) sheet.getColumn(column).width = column === lastColumn ? 14 : 15
+  sheet.mergeCells(5, 2, 5, lastColumn)
+  sheet.getCell(5, 2).value = `TAREO DE ASISTENCIA · TSM SAC · ${report.from} AL ${report.to}`
+  sheet.getCell(5, 2).font = { name: 'Aptos', size: 15, bold: true, color: { argb: 'FF1F2731' } }
+  sheet.getCell(6, 2).value = `Periodo ${report.period_status === 'CLOSED' ? 'cerrado' : 'aprobado'} · ${tsmRows.length} jornadas registradas`
+  sheet.getCell(6, 2).font = { name: 'Aptos', size: 10, color: { argb: 'FF596873' } }
+  sheet.mergeCells(7, 1, 9, 1)
+  sheet.mergeCells(7, 2, 9, 2)
+  sheet.getCell(7, 1).value = 'Modalidad'
+  sheet.getCell(7, 2).value = 'Colaboradores'
+  days.forEach((day, index) => {
+    const column = 3 + index * 2
+    const parsed = new Date(`${day}T12:00:00Z`)
+    sheet.mergeCells(7, column, 7, column + 1)
+    sheet.mergeCells(8, column, 8, column + 1)
+    sheet.getCell(7, column).value = parsed
+    sheet.getCell(7, column).numFmt = 'dd/mm/yyyy'
+    sheet.getCell(8, column).value = new Intl.DateTimeFormat('es-PE', { weekday: 'long', timeZone: 'UTC' }).format(parsed)
+    sheet.getCell(9, column).value = 'JORNAL'
+    sheet.getCell(9, column + 1).value = 'H.S.'
+  })
+  for (const [offset, label] of ['H. NORMAL', 'H. EXTRAS', 'DOMINICAL', 'CÓDIGO'].entries()) {
+    sheet.mergeCells(7, firstTotal + offset, 9, firstTotal + offset)
+    sheet.getCell(7, firstTotal + offset).value = label
+  }
+  for (const row of [7, 8, 9]) {
+    sheet.getRow(row).height = row === 7 ? 25 : 21
+    for (let column = 1; column <= lastColumn; column++) {
+      const cell = sheet.getCell(row, column)
+      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF24313C' } }
+      cell.font = { name: 'Aptos', size: 10, bold: true, color: { argb: 'FFFFFFFF' } }
+      cell.alignment = { vertical: 'middle', horizontal: column <= 2 ? 'left' : 'center', wrapText: true }
+    }
+  }
+  const byPerson = new Map<number, Map<string, ReportRow>>()
+  for (const row of tsmRows) {
+    if (!byPerson.has(row.person_id)) byPerson.set(row.person_id, new Map())
+    byPerson.get(row.person_id)!.set(row.date, row)
+  }
+  const identities = new Map(tsmRows.map(row => [row.person_id, row]))
+  const order = { PLANILLA: 0, RHP: 1 } as const
+  const ids = Array.from(byPerson.keys()).sort((a, b) => {
+    const left = identities.get(a)!
+    const right = identities.get(b)!
+    const modality = (order[left.payroll_type as keyof typeof order] ?? 2) - (order[right.payroll_type as keyof typeof order] ?? 2)
+    return modality || left.name.localeCompare(right.name, 'es') || a - b
+  })
+  let line = 10
+  for (const id of ids) {
+    const person = identities.get(id)!
+    const entries = byPerson.get(id)!
+    sheet.getCell(line, 1).value = person.payroll_type === 'PLANILLA' ? 'PLANILLA' : person.payroll_type === 'RHP' ? 'R. HONORARIOS' : 'SIN MODALIDAD'
+    sheet.getCell(line, 2).value = person.name
+    for (const [index, day] of days.entries()) {
+      const entry = entries.get(day)
+      if (!entry) continue
+      const column = 3 + index * 2
+      sheet.getCell(line, column).value = reportHours(entry.jornal_minutes)
+      sheet.getCell(line, column + 1).value = reportHours(entry.overtime_minutes + entry.special_minutes)
+    }
+    sheet.getCell(line, firstTotal).value = reportHours(Array.from(entries.values()).reduce((sum, row) => sum + row.jornal_minutes, 0))
+    sheet.getCell(line, firstTotal + 1).value = reportHours(Array.from(entries.values()).reduce((sum, row) => sum + row.overtime_minutes, 0))
+    sheet.getCell(line, firstTotal + 2).value = reportHours(Array.from(entries.values()).reduce((sum, row) => sum + row.special_minutes, 0))
+    sheet.getCell(line, firstTotal + 3).value = person.person_code
+    sheet.getRow(line).height = 24
+    for (let column = 1; column <= lastColumn; column++) {
+      const cell = sheet.getCell(line, column)
+      cell.font = { name: 'Aptos', size: 10, color: { argb: 'FF1F2731' } }
+      cell.alignment = { vertical: 'middle', horizontal: column <= 2 || column === lastColumn ? 'left' : 'center' }
+      cell.border = { bottom: { style: 'hair', color: { argb: 'FFD3DADD' } } }
+      if (line % 2 === 1) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF3F5F5' } }
+      if (column > 2 && column < lastColumn) cell.numFmt = '0.##'
+    }
+    line++
+  }
+  sheet.autoFilter = { from: { row: 9, column: 1 }, to: { row: Math.max(9, line - 1), column: lastColumn } }
   const bytes = await book.xlsx.writeBuffer()
   return bytes instanceof ArrayBuffer ? bytes : new Uint8Array(bytes).buffer as ArrayBuffer
 }

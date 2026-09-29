@@ -7,7 +7,7 @@ import { DailyHoursChart, InsightStrip, StateTag, type DailyHours, type VisualTo
 import { useAttendancePreference } from './useAttendancePreference'
 import { Segmented } from './AttendanceViews'
 import {
-  downloadReport, reportCsv, reportHours, reportXlsx, REPORT_ISSUES,
+  approvedTsmSacTimesheetXlsx, downloadReport, reportCsv, reportHours, reportXlsx, REPORT_ISSUES,
   SHIFT_NAMES, type AttendanceExport,
 } from './attendanceReportExport'
 
@@ -48,6 +48,7 @@ export function AttendanceExports() {
   const [error, setError] = useState<Error | null>(null)
   const [holidays, setHolidays] = useState<Holiday[]>([])
   const [calendarError, setCalendarError] = useState<Error | null>(null)
+  const reportReadyToDownload = report && (report.kind !== 'timesheet' || report.period_status === 'APPROVED' || report.period_status === 'CLOSED')
 
   useEffect(() => {
     let alive = true
@@ -107,6 +108,16 @@ export function AttendanceExports() {
     } catch (reason) { setError(reason as Error) } finally { setDownloading(false) }
   }
 
+  async function downloadApprovedProduction() {
+    if (!report) return
+    setDownloading(true); setError(null)
+    try {
+      const bytes = await approvedTsmSacTimesheetXlsx(report)
+      downloadReport(bytes, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        `tareo_asistencia_tsm_sac_${report.from}_${report.to}.xlsx`)
+    } catch (reason) { setError(reason as Error) } finally { setDownloading(false) }
+  }
+
 
 
   return <section className="workspace-panel attendance-register" aria-label="Reportes de asistencia">
@@ -123,16 +134,19 @@ export function AttendanceExports() {
         ]} />
         <label className="attendance-timesheet__toggle"><input type="checkbox" checked={includeInactive} onChange={event => { setIncludeInactive(event.target.checked); setReport(null) }} />Incluir inactivos</label>
       </div>
-      <p className="attendance-register__hint attendance-report-kind">{KIND_HINTS[kind]}</p>
-      <div className="attendance-report-actions"><button className="button button--primary" disabled={busy}><Icon name="reports" size={15} />{busy ? 'Generando…' : 'Generar reporte'}</button>
-        {report && <><button type="button" className="button button--secondary" disabled={downloading} onClick={() => void download('xlsx')}><Icon name="download" size={15} />Descargar Excel</button><button type="button" className="button button--secondary" disabled={downloading} onClick={() => void download('csv')}><Icon name="download" size={15} />Descargar CSV</button></>}
+      <div className="attendance-export-toolbar">
+        <p className="attendance-register__hint">{KIND_HINTS[kind]}</p>
+        <div className="attendance-export-actions"><button className="button button--primary" disabled={busy}><Icon name="reports" size={15} />{busy ? 'Generando…' : 'Generar reporte'}</button>
+          {reportReadyToDownload && <><button type="button" className="button button--secondary" disabled={downloading} onClick={() => void download('xlsx')}><Icon name="download" size={15} />Descargar Excel</button><button type="button" className="button button--secondary" disabled={downloading} onClick={() => void download('csv')}><Icon name="download" size={15} />Descargar CSV</button></>}
+          {report?.kind === 'timesheet' && ['APPROVED', 'CLOSED'].includes(report.period_status || '') && report.population_basis === 'APPROVED_SNAPSHOT' && report.filters?.group === 'PRODUCTION' && !report.filters?.search && <button type="button" className="button button--secondary" disabled={downloading} onClick={() => void downloadApprovedProduction()}><Icon name="download" size={15} />Formato TSM SAC</button>}
+        </div>
       </div>
     </form>
     {error && <ApiErrorNotice error={error} />}
     {busy && <SkeletonTable rows={5} />}
     {report && <>
       <p className="attendance-register__note" role="status">Periodo {report.from} a {report.to} · {report.population_count ?? new Set(report.rows.map(row => row.person_id)).size} personas incluidas · Generado {new Date(report.generated_at).toLocaleString('es-PE', { timeZone: 'America/Lima' })}. {report.population_basis === 'APPROVED_SNAPSHOT' ? 'Población fijada al aprobar.' : includeInactive ? 'Incluye inactivos.' : 'Excluye inactivos.'}</p>
-      {report.kind === 'timesheet' && <p className="attendance-register__note" role="status">Estado del periodo: {report.period_status === 'CLOSED' ? 'Cerrado' : report.period_status === 'APPROVED' ? 'Aprobado' : report.period_status === 'REVIEW' ? 'En revisión' : 'Borrador'}. {report.period_status !== 'APPROVED' && report.period_status !== 'CLOSED' ? 'Las horas pueden cambiar antes de la aprobación.' : 'Se muestran las cifras guardadas al aprobar.'}</p>}
+      {report.kind === 'timesheet' && <p className="attendance-register__note" role="status">Estado del periodo: {report.period_status === 'CLOSED' ? 'Cerrado' : report.period_status === 'APPROVED' ? 'Aprobado' : report.period_status === 'REVIEW' ? 'En revisión' : 'Borrador'}. {report.period_status !== 'APPROVED' && report.period_status !== 'CLOSED' ? 'Vista previa: las horas pueden cambiar y las descargas estarán disponibles al aprobar.' : 'Se muestran las cifras guardadas al aprobar.'}</p>}
       {report.kind !== 'marks' && (totals?.review || 0) > 0 && <p className="attendance-register__note" role="status">Hay {totals?.review} jornadas por revisar antes de aprobar el tareo.</p>}
       <InsightStrip label="Resumen del reporte generado" items={report.kind === 'marks' ? [
         { label: 'Marcaciones', value: report.marks.length },

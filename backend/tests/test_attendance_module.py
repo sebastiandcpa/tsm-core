@@ -833,6 +833,12 @@ def test_only_four_roles_can_open_the_module():
     }
     assert writers == {'administrador_sistema', 'recursos_humanos'}
 
+    approvers = {
+        key for key, _name, permissions in ROLE_SEED
+        if 'attendance.approve' in permissions
+    }
+    assert approvers == {'administrador_sistema', 'administracion'}
+
     # El terminal es lo único que RR. HH. no toca: un token mal rotado deja
     # marcaciones sin entregar, y eso es soporte.
     operators = {

@@ -318,6 +318,7 @@ function PersonStatus({ person, onDone }: { person: TimesheetPerson; onDone: () 
  */
 export function AttendanceTimesheet() {
   const canJustify = useCan(ATTENDANCE_JUSTIFY_PERMISSION)
+  const canApprove = useCan('attendance.approve')
   const canManage = useCan('attendance.manage')
   const [managing, setManaging] = useState<TimesheetPerson | null>(null)
   const [group, setGroup] = useAttendancePreference('timesheet.group', 'PRODUCTION')
@@ -396,6 +397,7 @@ export function AttendanceTimesheet() {
   const summary = data?.summary
   const periodStatus = data?.period?.status || 'DRAFT'
   const nextAction = periodStatus === 'DRAFT' ? 'REVIEW' : periodStatus === 'REVIEW' ? 'APPROVE' : periodStatus === 'APPROVED' ? 'CLOSE' : null
+  const canAdvancePeriod = nextAction === 'REVIEW' ? canJustify : canApprove
   const periodLabels = { DRAFT: 'Borrador', REVIEW: 'En revisión', APPROVED: 'Aprobado', CLOSED: 'Cerrado' }
   async function advancePeriod() {
     if (!nextAction) return
@@ -409,15 +411,16 @@ export function AttendanceTimesheet() {
     people: total.people + 1,
     toReview: total.toReview + Number(person.review > 0),
     cellsToReview: total.cellsToReview + person.review,
+    manualDays: total.manualDays + Object.values(person.days).filter(cell => cell.adjustment !== null || cell.manual).length,
     jornal: total.jornal + person.totals.jornal_minutes,
     overtime: total.overtime + person.totals.overtime_minutes,
     special: total.special + person.totals.special_minutes,
-  }), { people: 0, toReview: 0, cellsToReview: 0, jornal: 0, overtime: 0, special: 0 }), [people])
+  }), { people: 0, toReview: 0, cellsToReview: 0, manualDays: 0, jornal: 0, overtime: 0, special: 0 }), [people])
   const editable = (cell: TimesheetCell | undefined) => canJustify && periodStatus !== 'APPROVED' && periodStatus !== 'CLOSED' && !!cell && cell.state !== 'OFF'
 
   return <section className={`workspace-panel attendance-register attendance-timesheet-panel${expanded ? ' attendance-timesheet-panel--expanded' : ''}`} aria-label="Tareo">
     <h2 className="sr-only">Tareo</h2>
-    {data && <div className="attendance-register__intro"><p className="attendance-register__note">Periodo: <strong>{periodLabels[periodStatus]}</strong>{data.period?.updated_at ? ` · Actualizado ${new Date(data.period.updated_at).toLocaleString('es-PE', { timeZone: 'America/Lima' })}` : ''}. La aprobación conserva una versión de las horas revisadas.</p>{canJustify && nextAction && <button type="button" className="button button--secondary" disabled={periodBusy || (nextAction === 'APPROVE' && !!summary?.to_review)} onClick={() => void advancePeriod()}>{periodBusy ? 'Guardando…' : nextAction === 'REVIEW' ? 'Enviar a revisión' : nextAction === 'APPROVE' ? 'Aprobar tareo' : 'Cerrar periodo'}</button>}</div>}
+    {data && <div className="attendance-register__intro"><p className="attendance-register__note">Periodo: <strong>{periodLabels[periodStatus]}</strong>{data.period?.updated_at ? ` · Actualizado ${new Date(data.period.updated_at).toLocaleString('es-PE', { timeZone: 'America/Lima' })}` : ''}. La aprobación conserva una versión de las horas revisadas.</p>{canAdvancePeriod && nextAction && <button type="button" className="button button--secondary" disabled={periodBusy || (nextAction === 'APPROVE' && !!summary?.to_review)} onClick={() => void advancePeriod()}>{periodBusy ? 'Guardando…' : nextAction === 'REVIEW' ? 'Enviar a revisión' : nextAction === 'APPROVE' ? 'Aprobar tareo' : 'Cerrar periodo'}</button>}</div>}
     {periodError && <ApiErrorNotice error={periodError} />}
     <div className="attendance-register__filters attendance-register__filters--bar">
       <label>Grupo<select value={group} onChange={event => setGroup(event.target.value)}>
@@ -443,6 +446,7 @@ export function AttendanceTimesheet() {
     {!loading && summary && <InsightStrip label="Resumen de filas visibles" items={[
       { label: 'Personas', value: visibleTotals.people, hint: `${shortDate(from)} al ${shortDate(to)}` },
       { label: 'Por revisar', value: visibleTotals.toReview, hint: `${visibleTotals.cellsToReview} días`, tone: visibleTotals.toReview ? 'amber' : undefined },
+      { label: 'Jornadas manuales', value: visibleTotals.manualDays, hint: 'Horas ingresadas o ajustadas a mano' },
       { label: 'Horas normales', value: hoursOf(visibleTotals.jornal) || '0' },
       { label: 'Horas extras', value: hoursOf(visibleTotals.overtime) || '0', tone: 'blue' },
       { label: 'Dominical', value: hoursOf(visibleTotals.special) || '0' },
