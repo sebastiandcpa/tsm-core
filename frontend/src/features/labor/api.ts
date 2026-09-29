@@ -161,9 +161,28 @@ export interface LaborPersonRow extends LaborBreakdownRow {
   procesos: number
 }
 
+export interface LaborPersonProcessRow extends LaborBreakdownRow {
+  personal_id: number
+  nombre: string
+  puesto: string | null
+  proceso_id: number | null
+  proceso: string
+  horas_sin_valorizar: string
+}
+
+export interface LaborDailyPersonProcessRow extends LaborPersonProcessRow {
+  fecha: string
+  horas_sin_valorizar_jornal: string
+  horas_sin_valorizar_extra: string
+  costo_jornal?: string
+  costo_extra?: string
+}
+
 export interface LaborOrderBreakdown {
   procesos: LaborProcessRow[]
   personas: LaborPersonRow[]
+  detalle?: LaborPersonProcessRow[]
+  detalle_diario?: LaborDailyPersonProcessRow[]
   totales: LaborBreakdownRow & { personas: number; procesos: number }
   incluye_costo: boolean
   sin_valorizar: { horas: string; registros: number }

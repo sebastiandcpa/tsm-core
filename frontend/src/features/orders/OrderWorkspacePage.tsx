@@ -917,14 +917,11 @@ function OrderWorkspaceView({ orderId }: { orderId: number }) {
     const tab = activeTab
     if (tab === 'summary') {
       return <div className="ot-detail__summary">
-        <OrderSummaryPanel order={order} />
-        {/* Las horas del tareo viven en el resumen: son consecuencia de la OT,
-            no un módulo aparte. Quien no puede consultarlas no las ve. */}
+        <div className="surface ot-detail__overview">
+          <OrderSummaryPanel order={order} />
+          <OrderOriginSection origin={order.origin} orderClient={order.client} inOverview editPath={capabilities.edit_ot ? orderEditPath(order.number) : null} />
+        </div>
         {canViewLabor && <OrderLaborCard orderId={order.id} />}
-        <OrderOriginSection
-          origin={order.origin}
-          editPath={capabilities.edit_ot ? orderEditPath(order.number) : null}
-        />
       </div>
     }
     if (tab === 'scope') {

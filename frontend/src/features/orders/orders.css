@@ -359,27 +359,23 @@
   .workspace-person__detail { margin-top: 0; }
 }
 
-/* ===== HORAS DE LA OT =====
-   Cuatro cifras del tareo, leídas de un vistazo. Sin dinero: el costo de esas
-   horas vive detrás de otro permiso. */
+/* ===== HORAS DE LA OT ===== */
+.ot-card.ot-labor { display: block; overflow: hidden; padding: 0; }
 .ot-labor__grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 12px;
-  padding: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 1px;
+  padding: 0;
+  background: var(--tsm-border);
+  border-bottom: 1px solid var(--tsm-border);
 }
-
-.ot-labor__grid > div { display: grid; gap: 2px; }
+.ot-labor__grid > div { display: grid; align-content: center; gap: 5px; min-height: 92px; padding: 14px 18px; background: var(--tsm-bg-surface); }
 .ot-labor__grid strong { color: var(--tsm-fg-default); font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.ot-labor__grid small { color: var(--tsm-fg-subtle); font-size: 12px; line-height: 1.35; }
-
-.ot-labor__note {
-  margin: 0;
-  padding: 10px 14px 14px;
-  color: var(--tsm-warning-fg);
-  font-size: 12.5px;
-  font-weight: 600;
-}
+.ot-labor__grid small { color: var(--tsm-fg-subtle); font-size: 11px; font-weight: 650; }
+.ot-labor__grid span { color: var(--tsm-fg-subtle); font-size: 11.5px; }
+.ot-labor__grid .ot-labor__cost { background: var(--tsm-bg-surface-subtle); }
+.ot-labor__message { margin: 0; padding: 22px 18px; color: var(--tsm-fg-subtle); font-size: 13px; }
+.ot-labor__note { margin: 0; padding: 8px 18px; color: var(--tsm-warning-fg); font-size: 11.5px; font-weight: 600; }
 
 .workspace-photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
 .workspace-section-stack > .workspace-photo-grid { padding: 12px; }
@@ -1360,7 +1356,7 @@
 
 /* ------------------------------------------------------------------------
    Detalle de la OT: migas, cabecera, pestañas con icono, indicadores y
-   resumen en dos paneles (resumen de la OT / documento de origen).
+   resumen y documento de origen agrupados en una tarjeta.
    ------------------------------------------------------------------------ */
 /* minmax(0, 1fr): sin esto la columna crece al contenido más ancho y en
    tablet/móvil el encabezado y los paneles se salían de la pantalla. */
@@ -1397,6 +1393,31 @@
 .ot-detail__panel { min-width: 0; }
 .ot-detail__stack { display: grid; gap: 14px; }
 .ot-detail__summary { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-items: start; }
+.ot-detail__overview { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: start; gap: 24px; min-width: 0; padding: 20px 24px; }
+.ot-detail__overview > .ot-card { min-width: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none; background: transparent; }
+.ot-detail__overview > .ot-origin { padding-left: 24px; border-left: 1px solid var(--tsm-border); }
+.ot-detail__overview .section-title__text > h2 { font-size: 16px; font-weight: 700; }
+.ot-detail__overview .ot-summary__body { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+.ot-detail__overview .ot-summary__column:first-child .ot-rows > div:first-child { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+.ot-detail__overview .ot-summary__column + .ot-summary__column { padding: 18px 0 0; border-left: 0; border-top: 1px solid var(--tsm-border); }
+.ot-detail__overview .ot-origin__block + .ot-origin__block,
+.ot-detail__overview .ot-origin__cards { padding-top: 18px; border-top: 1px solid var(--tsm-border); }
+.ot-detail__overview .ot-origin__cards { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+.ot-detail__overview .ot-origin__card { padding: 0; border: 0; border-radius: 0; }
+.ot-detail__overview .ot-origin__card + .ot-origin__card { padding-top: 18px; border-top: 1px solid var(--tsm-border); }
+.ot-detail__overview .ot-origin__features { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 20px; }
+.ot-detail__overview .ot-origin__features li { grid-template-columns: minmax(0, 1fr) auto; }
+.ot-detail__overview .ot-rows > div:last-child,
+.ot-detail__overview .ot-origin__features li:nth-last-child(-n + 2) { border-bottom: 0; }
+@media (max-width: 1000px) {
+  .ot-detail__overview { grid-template-columns: minmax(0, 1fr); }
+  .ot-detail__overview > .ot-origin { padding: 24px 0 0; border-left: 0; border-top: 1px solid var(--tsm-border); }
+}
+@media (max-width: 620px) {
+  .ot-detail__overview { padding: 16px; }
+  .ot-detail__overview .ot-origin__features { grid-template-columns: minmax(0, 1fr); }
+  .ot-detail__overview .ot-origin__features li:nth-last-child(2) { border-bottom: 1px solid var(--tsm-border); }
+}
 .ot-card { display: grid; gap: 14px; padding: 16px 18px; }
 .ot-card h3 { margin: 0 0 8px; color: var(--tsm-fg-brand); font-size: 14px; font-weight: 700; }
 .ot-summary__body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }

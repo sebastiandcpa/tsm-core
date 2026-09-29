@@ -28,16 +28,17 @@ const order = {
 } as OrderSummary
 
 describe('fechas del resumen de la OT', () => {
-  it('une creación e inicio documental y no presenta fechas documentales como fabricación', () => {
+  it('presenta datos generales antes que fechas y distingue el plazo documental de fabricación', () => {
     render(<OrderSummaryPanel order={order} />)
+    expect(screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)).toEqual(['Datos generales', 'Fechas clave'])
     const dates = screen.getByRole('heading', { name: 'Fechas clave' }).parentElement as HTMLElement
     const rows = within(dates).getAllByRole('term').map((term) => ({
       label: term.textContent,
       value: term.nextElementSibling?.textContent,
     }))
 
-    expect(rows).toContainEqual({ label: 'Creación', value: '02/09/2026' })
-    expect(rows).not.toContainEqual(expect.objectContaining({ label: 'Inicio documental' }))
+    expect(rows).toContainEqual({ label: 'Inicio documental', value: '02/09/2026' })
+    expect(rows).not.toContainEqual(expect.objectContaining({ label: 'Creación' }))
     expect(rows).toContainEqual({ label: 'Inicio de fabricación', value: '09/09/2026' })
     expect(rows).toContainEqual({ label: 'Término de fabricación', value: '—' })
     expect(rows).toContainEqual({ label: 'Término documental', value: '15/09/2026' })

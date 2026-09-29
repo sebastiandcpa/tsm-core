@@ -139,6 +139,19 @@ async function openMessaging(actor?: ReturnType<typeof userEvent.setup>) {
 }
 
 describe('OT workspace real tracking DTO', () => {
+  it('shows the summary and all origin details together in one panel', async () => {
+    renderWorkspace(admin)
+    await screen.findByRole('heading', { name: '2026-0042' })
+    const overview = document.querySelector('.ot-detail__overview') as HTMLElement
+    const summary = overview.querySelector(':scope > section:first-child') as HTMLElement
+    const origin = overview.querySelector(':scope > .ot-origin') as HTMLElement
+    expect(summary.getAttribute('aria-labelledby')).toBe('ot-summary-title')
+    expect(origin.getAttribute('aria-labelledby')).toBe('order-origin-title')
+    expect(within(summary).getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)).toEqual(['Datos generales', 'Fechas clave'])
+    expect(within(overview).getByText('Referencia documental')).toBeTruthy()
+    expect(within(overview).getByText('Sin Sub-OT registradas.')).toBeTruthy()
+  })
+
   it('sin permisos de contenido no hay pestañas de fotos ni documentos, ni mensajería', async () => {
     // Producción Planta: el servidor manda `null` («sin permiso»), no listas vacías.
     const plant: CurrentUser = { id: 9, display_name: 'Planta', roles: ['produccion_planta'], permissions: ['ot.view'] }
@@ -881,7 +894,7 @@ describe('compact OT summary', () => {
 
   it('gives the process section the shared heading instead of browser defaults', () => {
     const css = readFileSync('src/features/orders/orders.css', 'utf8')
-    const shared = readFileSync('src/styles/workspace.css', 'utf8')
+    const shared = readFileSync('src/styles/workspace.css', 'utf8').replace(/\r\n/g, '\n')
 
     // Every OT section now uses <SectionHeading>: its h2 and p lose the
     // browser's default margins in the shared stylesheet, not per page.

@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react'
 import { SectionHeading } from '../../../shared/ui/SectionHeading'
-import { StatusBadge } from '../../../shared/ui/StatusBadge'
 import type { OrderSummary } from '../types'
 
 const dayFormatter = new Intl.DateTimeFormat('es-PE', {
@@ -40,26 +39,23 @@ export function OrderSummaryPanel({ order }: { order: OrderSummary }) {
         icon="info"
         id="ot-summary-title"
         title="Resumen de la OT"
-        description="Datos generales y fechas clave de la OT."
+        description="Datos principales y plazos de la OT."
       />
       <div className="ot-summary__body">
         <div className="ot-summary__column">
-          <h3>Información general</h3>
+          <h3>Datos generales</h3>
           <Rows rows={[
-            ['Código OT', <strong>{order.number}</strong>],
-            ['Cliente', <strong>{order.client || '—'}</strong>],
             ['Suministro', origin?.suministro || order.description || '—'],
-            ['Estado', <StatusBadge status={order.status || 'Sin estado'} />],
-            ['Responsable', '—'],
-            ['Prioridad', '—'],
-            ['Área responsable', origin?.area_responsable || '—'],
-            ['Observaciones', order.nota?.texto || '—'],
+            ...(origin?.cantidad !== null && origin?.cantidad !== undefined ? [['Cantidad', origin.cantidad] as [string, ReactNode]] : []),
+            ...(origin?.lugar_entrega ? [['Lugar de entrega', origin.lugar_entrega] as [string, ReactNode]] : []),
+            ...(origin?.area_responsable ? [['Área responsable', origin.area_responsable] as [string, ReactNode]] : []),
+            ...(order.nota?.texto ? [['Observaciones', order.nota.texto] as [string, ReactNode]] : []),
           ]} />
         </div>
         <div className="ot-summary__column">
           <h3>Fechas clave</h3>
           <Rows rows={[
-            ['Creación', day(origin?.doc_fecha_inicio ?? fechas?.fecha_creacion)],
+            ['Inicio documental', day(origin?.doc_fecha_inicio ?? order.dates.doc_start)],
             ['Término documental', day(fechas?.fecha_termino_documental ?? origin?.comp_termino_original)],
             ['Inicio de fabricación', day(fechas?.fecha_inicio_fabricacion_configurada)],
             ['Término de fabricación', day(fechas?.fecha_fin_fabricacion_configurada)],

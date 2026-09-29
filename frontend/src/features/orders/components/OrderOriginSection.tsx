@@ -22,13 +22,17 @@ function weight(value: number | string | null | undefined) {
  * para extraer estos datos—, así que aquí no hay nada que ver o descargar.
  * Es documental: no cambia fechas reales, avance ni estado.
  */
-export function OrderOriginSection({ origin, editPath }: {
+export function OrderOriginSection({ origin, editPath, orderClient, inOverview = false }: {
   origin: OrderOrigin | null | undefined
   /** Editar OT, donde se carga un PDF para (re)extraer estos datos. `null` sin permiso. */
   editPath?: string | null
+  orderClient?: string | null
+  /** Los campos operativos de entrega ya se muestran en Datos generales. */
+  inOverview?: boolean
 }) {
   const data: Partial<OrderOrigin> = origin ?? {}
   const rows = data.sub_ot ?? []
+  const distinctDocumentClient = data.cliente_documental && data.cliente_documental.trim().toLocaleLowerCase() !== orderClient?.trim().toLocaleLowerCase()
 
   return (
     <section className="surface ot-card ot-origin" aria-labelledby="order-origin-title">
@@ -36,21 +40,24 @@ export function OrderOriginSection({ origin, editPath }: {
         icon="document"
         id="order-origin-title"
         title="Documento de origen"
-        description="Lo que declaró el documento que originó la OT, tal como se confirmó."
+        description="Datos confirmados del documento que originó esta OT."
       />
 
       <div className="ot-origin__block">
-        <h3>Datos del documento</h3>
+        <h3>Referencia documental</h3>
         <div className="ot-origin__data">
           <dl className="ot-rows">
             <div><dt>Tipo</dt><dd>{text(data.doc_tipo)}</dd></div>
             <div><dt>Número</dt><dd>{text(data.doc_numero)}</dd></div>
             <div><dt>Fecha de emisión</dt><dd>{text(data.doc_fecha_emision)}</dd></div>
-            <div><dt>Cliente documental</dt><dd>{text(data.cliente_documental)}</dd></div>
+            <div><dt>Presupuesto</dt><dd>{text(data.doc_presupuesto)}</dd></div>
+            {distinctDocumentClient && <div><dt>Cliente documental</dt><dd>{text(data.cliente_documental)}</dd></div>}
           </dl>
           <dl className="ot-rows">
-            <div><dt>Lugar de entrega</dt><dd>{text(data.lugar_entrega)}</dd></div>
-            <div><dt>Área responsable</dt><dd>{text(data.area_responsable)}</dd></div>
+            <div><dt>Orden de compra</dt><dd>{text(data.doc_orden_compra)}</dd></div>
+            <div><dt>RUC cliente</dt><dd>{text(data.ruc_cliente)}</dd></div>
+            {!inOverview && <div><dt>Lugar de entrega</dt><dd>{text(data.lugar_entrega)}</dd></div>}
+            {!inOverview && <div><dt>Área responsable</dt><dd>{text(data.area_responsable)}</dd></div>}
           </dl>
         </div>
       </div>
