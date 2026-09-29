@@ -65,6 +65,14 @@ it('abre por defecto los obreros de Telecom y pinta lo que hay que revisar', asy
   expect(screen.queryByText('Cabrera Carlos, David')).toBeNull()
 })
 
+it('explica por qué la aprobación espera las incidencias pendientes', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => response({ ...sheet, period: { status: 'REVIEW', updated_at: null, snapshot_available: false } })))
+  render(<SessionProvider user={{ id: 1, display_name: 'Administrador', roles: [], permissions: ['attendance.view', 'attendance.approve'] }}><AttendanceTimesheet /></SessionProvider>)
+  const approve = await screen.findByRole('button', { name: 'Aprobar tareo' }) as HTMLButtonElement
+  expect(approve.disabled).toBe(true)
+  expect(screen.getByText(/jornadas pendientes/).textContent).toContain('2 jornadas pendientes de 1 persona')
+})
+
 it('la celda abre las horas del día: lo marcado, el motivo y las horas que se pagan', async () => {
   const fetcher = vi.fn(async (_path: RequestInfo | URL, _options?: RequestInit) => response(sheet))
   vi.stubGlobal('fetch', fetcher)

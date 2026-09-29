@@ -92,8 +92,6 @@ def transition_period(args, action, user_id):
                   'CLOSE': ('APPROVED', 'CLOSED')}.get(action)
     if next_state is None or state != next_state[0]:
         raise AttendanceError('PERIOD_TRANSITION_INVALID', 'La transición del periodo no corresponde a su estado actual.', 409)
-    if action == 'APPROVE' and record and record.updated_by == user_id:
-        raise AttendanceError('SELF_APPROVAL_FORBIDDEN', 'Otra persona debe aprobar el tareo enviado a revisión.', 403)
     if record is None:
         record = AttendanceTimesheetPeriod(starts_on=start, ends_on=end, attendance_group=group)
         db.session.add(record)
