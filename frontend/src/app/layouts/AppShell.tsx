@@ -64,7 +64,7 @@ export function AppShell({ user, children }: AppShellProps) {
   const location = useLocation()
   // Pulso de presencia para Administración. Fuera en pruebas: los tests
   // cuentan las llamadas a fetch y no deben ver este tráfico de fondo.
-  usePresenceHeartbeat(import.meta.env.MODE !== 'test')
+  usePresenceHeartbeat(import.meta.env.MODE !== 'test', location.pathname)
 
   useEffect(() => {
     setDrawerOpen(false)

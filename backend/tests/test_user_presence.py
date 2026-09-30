@@ -100,6 +100,49 @@ def test_writes_are_throttled_per_user(app):
         assert AuthUserPresence.query.filter_by(user_id=user_id).count() == 1
 
 
+def test_forgotten_tab_does_not_erase_recent_use(app):
+    """Una pestaña olvidada en segundo plano no pisa a la que está en uso."""
+    with app.app_context():
+        user_id = _user_id()
+        record_heartbeat(user_id, idle_seconds=0, visible=True, now=NOW)
+        # La otra pestaña, sin tocarse desde hace 35 min, avisa 30 s después.
+        assert record_heartbeat(
+            user_id, idle_seconds=35 * 60, visible=False,
+            now=NOW + timedelta(seconds=30),
+        ) is True
+        state = presence_by_user([user_id], now=NOW + timedelta(minutes=1))[user_id]
+        row = db.session.get(AuthUserPresence, user_id)
+        last_seen = row.last_seen_at.replace(tzinfo=timezone.utc)
+    assert state == {'estado': ACTIVE, 'desde': NOW.isoformat()}
+    # La pestaña olvidada sí cuenta como aplicación abierta.
+    assert last_seen == NOW + timedelta(seconds=30)
+
+
+def test_recent_use_is_not_starved_by_another_device(app):
+    """Dos equipos visibles: el olvidado no bloquea el pulso del que se usa."""
+    with app.app_context():
+        user_id = _user_id()
+        record_heartbeat(user_id, idle_seconds=0, visible=True, now=NOW)
+        at = NOW
+        for _ in range(4):
+            # Equipo olvidado (40 min sin uso) y, 20 s después, el equipo en
+            # uso con un clic reciente: cae dentro del tope de escrituras.
+            record_heartbeat(
+                user_id, idle_seconds=40 * 60, visible=True,
+                now=at + timedelta(seconds=100),
+            )
+            assert record_heartbeat(
+                user_id, idle_seconds=5, visible=True,
+                now=at + timedelta(seconds=120),
+            ) is True
+            at += timedelta(seconds=120)
+        state = presence_by_user([user_id], now=at + timedelta(seconds=30))[user_id]
+    assert state == {
+        'estado': ACTIVE,
+        'desde': (at - timedelta(seconds=5)).isoformat(),
+    }
+
+
 def test_logout_marks_the_user_offline(client, app):
     _login(client)
     assert client.post('/api/v1/auth/presence', json={'idle_seconds': 0}).status_code == 204

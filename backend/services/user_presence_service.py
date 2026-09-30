@@ -7,12 +7,17 @@ esa fila más de una vez cada ``MIN_WRITE_INTERVAL``. No hay historial que
 crezca ni consultas periódicas del lado del servidor: el estado se calcula al
 leer la lista de usuarios.
 
+Varias pestañas o equipos de la misma cuenta comparten esa fila. Cada uno
+informa su propia inactividad, así que la última interacción guardada sólo
+avanza: una pestaña olvidada en segundo plano no borra el uso que otra acaba de
+registrar.
+
 El estado nunca se inventa. Una cuenta sin pulsos aparece desconectada.
 """
 
 from datetime import timedelta
 
-from sqlalchemy import or_
+from sqlalchemy import case, or_
 
 from db_config import db
 from models.auth_security import AuthUserPresence
@@ -27,7 +32,8 @@ HIDDEN_HEARTBEAT = timedelta(minutes=5)
 VISIBLE_GRACE = VISIBLE_HEARTBEAT * 2 + timedelta(minutes=1)
 HIDDEN_GRACE = HIDDEN_HEARTBEAT * 2 + timedelta(minutes=1)
 
-#: Mouse, teclado o toque dentro de esta ventana = «Activo ahora».
+#: Uso real dentro de esta ventana = «Activo ahora»: cambiar de módulo, usar
+#: un filtro o formulario, pulsar un botón. Mover el mouse no cuenta.
 ACTIVE_WINDOW = timedelta(minutes=5)
 
 #: Tope de escrituras por usuario, sin importar cuántas pestañas tenga.
@@ -52,6 +58,7 @@ def record_heartbeat(user_id, idle_seconds, visible, now=None):
     last_interaction = now - timedelta(seconds=idle)
     visible = bool(visible)
 
+    stored_interaction = AuthUserPresence.last_interaction_at
     updated = (
         AuthUserPresence.query.filter(
             AuthUserPresence.user_id == user_id,
@@ -59,11 +66,27 @@ def record_heartbeat(user_id, idle_seconds, visible, now=None):
                 AuthUserPresence.last_seen_at <= now - MIN_WRITE_INTERVAL,
                 AuthUserPresence.tab_visible != visible,
                 AuthUserPresence.signed_out_at.isnot(None),
+                # Trae uso claramente más reciente que el guardado: se escribe
+                # aunque otra pestaña haya escrito hace un momento, para que
+                # sus pulsos no tapen siempre al de la pestaña en uso.
+                stored_interaction.is_(None),
+                stored_interaction < last_interaction - MIN_WRITE_INTERVAL,
             ),
         ).update(
             {
                 'last_seen_at': now,
-                'last_interaction_at': last_interaction,
+                # Nunca retrocede: gana la interacción más reciente de todas
+                # las pestañas y equipos de la cuenta.
+                'last_interaction_at': case(
+                    (
+                        or_(
+                            stored_interaction.is_(None),
+                            stored_interaction < last_interaction,
+                        ),
+                        last_interaction,
+                    ),
+                    else_=stored_interaction,
+                ),
                 'tab_visible': visible,
                 'signed_out_at': None,
             },
