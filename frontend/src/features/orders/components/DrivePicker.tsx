@@ -217,7 +217,7 @@ export function DrivePicker({
   // Only Fotografías is chronological: a drawing has no capture date and
   // grouping documents by one would be meaningless.
   const groups = useMemo(
-    () => (mode === 'photos' ? groupByDay(files, (file) => file.capture_date || file.modified_time) : null),
+    () => (mode === 'photos' ? groupByDay(files, (file) => file.capture_date || file.created_time || file.modified_time) : null),
     [files, mode],
   )
 

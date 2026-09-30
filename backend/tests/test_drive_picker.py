@@ -157,7 +157,7 @@ def test_the_photo_picker_offers_images_and_never_documents(
 def test_the_photo_picker_reports_the_day_each_image_was_taken(
     app, client, login, ids, monkeypatch,
 ):
-    """EXIF wins, creation time is the fallback, nothing is invented."""
+    """Capture is in UTC; Drive creation remains a separate fallback label."""
     undated = {'id': 'photo-undated', 'name': 'sin-fecha.jpg', 'mimeType': 'image/jpeg'}
     _photo_drive(monkeypatch, [PHOTO_JPG, PHOTO_PNG, undated])
     login('editor')
@@ -167,8 +167,9 @@ def test_the_photo_picker_reports_the_day_each_image_was_taken(
     ).get_json()['files']
     by_id = {file_data['id']: file_data for file_data in files}
 
-    assert by_id['photo-jpg']['capture_date'].startswith('2026-09-08T10:15:00')
-    assert by_id['photo-png']['capture_date'].startswith('2026-09-07')
+    assert by_id['photo-jpg']['capture_date'].startswith('2026-09-08T15:15:00')
+    assert by_id['photo-png']['capture_date'] is None
+    assert by_id['photo-png']['created_time'].startswith('2026-09-07')
     assert by_id['photo-undated']['capture_date'] is None
 
 

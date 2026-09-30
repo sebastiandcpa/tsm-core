@@ -45,6 +45,8 @@ def execution_detail(progress_id, before_event_id=None):
         'required_quantity': component.cantidad,
         'completed_quantity': progress.cantidad_completada,
         'packing_list_version': int(packing.version or 1),
+        'real_start': progress.fecha_inicio.isoformat() if progress.fecha_inicio else None,
+        'real_end': progress.fecha_fin.isoformat() if progress.fecha_fin else None,
         'assignments': [{
             'id': a.id, 'personnel_id': a.personal_id,
             'personnel_name': people[a.personal_id].nombre,
@@ -60,6 +62,8 @@ def execution_detail(progress_id, before_event_id=None):
             'occurred_at': _timestamp(e.fecha_hora), 'reason': e.motivo,
             'quantity_delta': float(e.cantidad_delta) if e.cantidad_delta is not None else None,
             'session_id': e.sesion_id,
+            'entry_mode': (e.payload_json or {}).get('entry_mode'),
+            'dates': (e.payload_json or {}).get('after') if (e.payload_json or {}).get('entry_mode') == 'MANUFACTURING_DATES' else None,
         } for e in events[:50]],
         'next_event_cursor': events[49].id if len(events) > 50 else None,
         'incidents': [{

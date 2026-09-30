@@ -136,21 +136,16 @@ function filePayload(file: File) {
 export async function uploadAndPublishTrackingPhoto(
   orderId: number,
   file: File,
-  currentPhotos: WorkspacePhoto[],
+  _currentPhotos: WorkspacePhoto[],
 ) {
   const uploaded = await postFormData<{
     success: boolean
     photo: { id: string; nombre?: string; name?: string }
   }>(`/api/seguimiento/${orderId}/fotos/subir`, filePayload(file))
 
-  const photoIds = currentPhotos
-    .map((photo) => photo.drive_file_id)
-    .filter((id): id is string => Boolean(id))
-  photoIds.push(String(uploaded.photo.id))
-
   return putJson<{ success: boolean; photos: WorkspacePhoto[] }>(
     `/api/seguimiento/${orderId}/fotos`,
-    { photos: [...new Set(photoIds)].map((id) => ({ id })) },
+    { mode: 'append', photos: [{ id: String(uploaded.photo.id) }] },
   )
 }
 
@@ -160,13 +155,13 @@ export function unpublishTrackingPhoto(
   currentPhotos: WorkspacePhoto[],
 ) {
   const photos = currentPhotos
-    .filter((photo) => photo.id !== photoId)
+    .filter((photo) => photo.id === photoId)
     .map((photo) => photo.drive_file_id)
     .filter((id): id is string => Boolean(id))
     .map((id) => ({ id }))
   return putJson<{ success: boolean; photos: WorkspacePhoto[] }>(
     `/api/seguimiento/${orderId}/fotos`,
-    { photos },
+    { mode: 'remove', photos },
   )
 }
 
@@ -193,10 +188,13 @@ export function getDriveCandidates(orderId: number, mode: DrivePickerMode, signa
 }
 
 /** Publishes the whole photo selection; the endpoint replaces the set. */
-export function publishTrackingPhotos(orderId: number, driveFileIds: string[]) {
+export function publishTrackingPhotos(orderId: number, driveFileIds: string[], currentPhotos: WorkspacePhoto[]) {
   return putJson<{ success: boolean; photos: WorkspacePhoto[] }>(
     `/api/seguimiento/${orderId}/fotos`,
-    { photos: [...new Set(driveFileIds)].map((id) => ({ id })) },
+    {
+      photos: [...new Set(driveFileIds)].map((id) => ({ id })),
+      expected_photo_ids: currentPhotos.map((photo) => photo.drive_file_id).filter(Boolean),
+    },
   )
 }
 

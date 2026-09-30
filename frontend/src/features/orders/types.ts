@@ -285,6 +285,7 @@ export interface WorkspacePhoto {
   process?: string | null
   /** EXIF capture date read from Drive when the photo was published. */
   capture_date?: string | null
+  created_time?: string | null
   /**
    * The instant the gallery files this photograph under, UTC with an offset.
    * The server resolves it: the moment encoded in a Timestamp-app filename
@@ -308,6 +309,7 @@ export interface DriveCandidate {
   size?: number | null
   modified_time?: string | null
   capture_date?: string | null
+  created_time?: string | null
   previewable?: boolean
   thumbnail_url?: string | null
   folder_id: string

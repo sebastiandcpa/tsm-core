@@ -7,8 +7,8 @@
    Nada depende del color solo. */
 
 .labor-page {
-  --labor-control: 38px;
-  --labor-text: 13.5px;
+  --labor-control: 44px;
+  --labor-text: 14px;
   max-width: 1180px;
   margin: 0 auto;
   gap: 16px;
@@ -17,6 +17,7 @@
 /* ===== CABECERA Y DÍA ===== */
 .labor-header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; }
 .labor-header__title { min-width: 0; }
+.photo-inbox-link { min-height: var(--labor-control); margin-top: 8px; font-size: 14px; }
 
 .labor-day { display: flex; align-items: center; gap: 6px; }
 .labor-day__step {
@@ -39,31 +40,20 @@
 
 /* El día se lee en palabras; el campo de fecha queda al lado para saltar. */
 .labor-day__current {
-  display: flex;
+  width: 150px;
   min-height: var(--labor-control);
-  align-items: center;
-  gap: 10px;
-  padding: 0 4px 0 12px;
+  padding: 0 10px;
   border: 1px solid var(--tsm-border-strong);
   border-radius: var(--tsm-radius-control);
   background: var(--tsm-bg-surface);
-}
-.labor-day__current strong { color: var(--tsm-fg-default); font-size: 13px; font-weight: 600; white-space: nowrap; }
-/* En español sólo va en mayúscula la primera letra: «Lunes 21 de setiembre». */
-.labor-day__current strong::first-letter { text-transform: uppercase; }
-.labor-day__current input {
-  min-height: calc(var(--labor-control) - 8px);
-  padding: 0 6px;
-  border: 0;
-  border-left: 1px solid var(--tsm-border);
-  background: transparent;
-  color: var(--tsm-fg-subtle);
+  color: var(--tsm-fg-default);
   font: inherit;
-  font-size: 12.5px;
+  font-size: var(--labor-text);
   font-variant-numeric: tabular-nums;
 }
-.labor-day__current:focus-within { border-color: var(--tsm-border-focus); box-shadow: var(--focus-ring); }
-.labor-day__current input:focus { outline: none; }
+.labor-day__label { color: var(--tsm-fg-default); font-size: 13px; font-weight: 600; white-space: nowrap; }
+/* En español sólo va en mayúscula la primera letra: «Lunes 21 de setiembre». */
+.labor-day__label::first-letter { text-transform: uppercase; }
 .labor-day__today { min-height: var(--labor-control); }
 
 /* ===== DISPOSICIÓN ===== */
@@ -99,6 +89,17 @@
 }
 
 .labor-field { display: grid; gap: 6px; }
+.labor-interval { min-width: 0; margin: 0; padding: 0; border: 0; }
+.labor-interval legend { margin-bottom: 8px; padding: 0; font-weight: 600; }
+.labor-interval__clocks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.labor-interval__clocks label { display: grid; gap: 6px; color: var(--tsm-fg-default); }
+.labor-interval__clocks input { width: 100%; min-width: 0; min-height: max(44px, var(--labor-control)); padding: 8px 10px; border: 1px solid var(--tsm-border-strong); border-radius: var(--tsm-radius-control); background: var(--tsm-bg-surface); color: var(--tsm-fg-default); font: inherit; font-size: var(--labor-text); }
+.labor-interval__clocks input:focus-visible { outline: 2px solid var(--tsm-border-focus); outline-offset: 2px; }
+.labor-interval__overnight { display: flex; min-height: 44px; align-items: center; gap: 8px; }
+.labor-interval p { margin: 4px 0 0; color: var(--tsm-fg-subtle); font-size: 12px; line-height: 1.5; }
+.labor-interval__duration { margin: 0; color: var(--tsm-fg-default); font-variant-numeric: tabular-nums; }
+.labor-entry__process small { display: block; margin-top: 3px; color: var(--tsm-fg-subtle); font-size: 12px; font-variant-numeric: tabular-nums; }
+.labor-entry__actions { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
 .labor-select { position: relative; display: block; }
 .labor-select svg { position: absolute; top: 50%; right: 10px; width: 16px; height: 16px; color: var(--tsm-fg-subtle); transform: translateY(-50%); pointer-events: none; }
 .labor-field select {
@@ -237,16 +238,16 @@
   grid-template-columns: 96px minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 12px;
-  min-height: 34px;
-  padding: 2px 0 2px 12px;
-  border-left: 2px solid var(--tsm-line-inner);
+  min-height: 44px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--tsm-line-inner);
 }
 .labor-entry__ot { color: var(--tsm-fg-brand); font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.labor-entry__process { overflow: hidden; color: var(--tsm-fg-subtle); font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; }
+.labor-entry__process { min-width: 0; overflow: hidden; color: var(--tsm-fg-subtle); font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; }
 .labor-entry__hours { color: var(--tsm-fg-default); font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
 .labor-entry__hours em { color: var(--tsm-warning-fg); font-size: 11.5px; font-style: normal; font-weight: 600; }
 .labor-entry__remove {
-  min-height: 28px;
+  min-height: 44px;
   padding: 0 10px;
   border: 1px solid transparent;
   border-radius: var(--tsm-radius-control);
@@ -258,6 +259,8 @@
   font-weight: 600;
 }
 .labor-entry__remove:hover:not(:disabled) { border-color: var(--tsm-danger-border); background: var(--tsm-danger-bg); color: var(--tsm-danger-fg); }
+.labor-entry__remove.labor-entry__edit { color: var(--tsm-fg-default); }
+.labor-entry__remove.labor-entry__edit:hover:not(:disabled) { border-color: var(--tsm-border-strong); background: var(--tsm-bg-hover); color: var(--tsm-fg-default); }
 .labor-entry__remove:focus-visible { outline: 2px solid var(--tsm-border-focus); outline-offset: 1px; }
 
 /* ===== DIFERENCIAS =====
@@ -285,11 +288,10 @@
 @media (max-width: 720px) {
   .labor-page { --labor-control: 48px; --labor-text: 16px; }
   .labor-header { align-items: stretch; flex-direction: column; }
-  .labor-day { width: 100%; }
+  .labor-day { width: 100%; flex-wrap: wrap; }
   /* El día en palabras arriba y la fecha debajo: lado a lado no caben. */
-  .labor-day__current { min-width: 0; flex: 1; flex-direction: column; align-items: stretch; justify-content: center; gap: 0; padding: 3px 10px; }
-  .labor-day__current strong { overflow: hidden; color: var(--tsm-fg-subtle); font-size: 12px; font-weight: 600; text-overflow: ellipsis; }
-  .labor-day__current input { min-height: 24px; padding: 0; border-left: 0; color: var(--tsm-fg-default); font-size: 16px; font-weight: 600; }
+  .labor-day__label { order: -1; width: 100%; margin-bottom: 2px; font-size: 13px; }
+  .labor-day__current { min-width: 0; flex: 1; font-size: 16px; font-weight: 600; }
   .labor-form__head p { display: none; }
   .labor-step-label { font-size: 15px; }
   .labor-step { width: 22px; height: 22px; font-size: 12px; }
@@ -307,7 +309,7 @@
   .labor-entry__ot { font-size: 14px; }
   .labor-entry__process { grid-column: 1; grid-row: 2; font-size: 13.5px; white-space: normal; }
   .labor-entry__hours { grid-column: 2; grid-row: 1; font-size: 14px; }
-  .labor-entry__remove { grid-column: 2; grid-row: 2; justify-self: end; min-height: 36px; font-size: 13.5px; color: var(--tsm-danger-fg); }
+  .labor-entry__remove { grid-column: 2; grid-row: 2; justify-self: end; min-height: 48px; font-size: 14px; color: var(--tsm-danger-fg); }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -321,7 +323,7 @@
 .labor-confirm .workspace-modal__body p { margin: 0 0 10px; font-size: 13.5px; line-height: 1.5; }
 .labor-confirm__consequence { color: var(--tsm-fg-subtle); font-size: 12.5px; }
 .labor-confirm__error { color: var(--tsm-danger-fg); font-weight: 600; }
-.labor-confirm .workspace-modal__footer .button { min-height: 38px; padding-inline: 16px; }
+.labor-confirm .workspace-modal__footer .button { min-height: 44px; padding-inline: 16px; }
 
 /* ===== ELEGIR ENTRE MUCHOS =====
    La lista vive dentro del formulario, con altura tope y su propio

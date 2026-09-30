@@ -509,7 +509,7 @@ describe('Production Office tracking uploads', () => {
     ]))
     const photoPublish = calls.find(([url, init]) => url.endsWith('/fotos') && init?.method === 'PUT')
     expect(JSON.parse(String(photoPublish?.[1]?.body))).toEqual({
-      photos: [{ id: 'drive-photo-91' }, { id: 'uploaded-photo' }],
+      mode: 'append', photos: [{ id: 'uploaded-photo' }],
     })
     for (const [url, init] of calls.filter(([url, init]) => url.endsWith('/subir') && init?.method === 'POST')) {
       expect(init?.body, url).toBeInstanceOf(FormData)
@@ -632,6 +632,7 @@ describe('Google Drive selection across the three file tabs', () => {
     const publish = calls.find(([url, init]) => url.endsWith('/fotos') && init?.method === 'PUT')
     expect(JSON.parse(String(publish?.[1]?.body))).toEqual({
       photos: [{ id: 'drive-photo-91' }, { id: 'drive-photo-nuevo' }],
+      expected_photo_ids: ['drive-photo-91'],
     })
     expect(calls.some(([url, init]) => url.endsWith('/subir') && init?.method === 'POST')).toBe(false)
   })

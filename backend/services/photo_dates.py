@@ -13,7 +13,8 @@ The second is the meaning of the date. The Timestamp camera app names its files
 after the moment of capture, in Unix milliseconds — ``1786980558188.jpg`` is
 2026-08-17 15:29:18.188 UTC. Publishing such a file to TSM months later must not
 move it to the day it was linked. When the name carries no such instant there is
-nothing to recover, and the honest answer is the day the operator published it.
+    nothing to recover from the name; a newly verified EXIF capture may supply
+    the instant, otherwise the answer is the day the operator published it.
 
 The display timezone (America/Lima) is applied by the browser, which always
 carries a full timezone database; the server stays zone-free and only ever
@@ -79,14 +80,17 @@ def to_utc_iso(value):
     return value.astimezone(timezone.utc).isoformat()
 
 
-def effective_photo_date(name, published_at):
+def effective_photo_date(name, published_at, verified_capture=None):
     """The date a photograph belongs to, and what that date means.
 
     Priority is the one the operators asked for: a filename that carries the
-    moment of capture wins, and otherwise the photograph is dated by its
-    publication in TSM. Returns ``(iso, source)``.
+    moment of capture wins, followed by capture with recorded provenance;
+    otherwise the photograph is dated by publication in TSM. Returns
+    ``(iso, source)``. Historical captures of unknown origin are not inferred.
     """
     captured = capture_from_filename(name)
     if captured is not None:
         return (to_utc_iso(captured), SOURCE_CAPTURE)
+    if verified_capture is not None:
+        return (to_utc_iso(verified_capture), SOURCE_CAPTURE)
     return (to_utc_iso(published_at), SOURCE_UPLOAD)

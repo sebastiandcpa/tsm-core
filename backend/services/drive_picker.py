@@ -12,7 +12,7 @@ its content anywhere.  It returns references and metadata only.
 """
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 import os
 import re
@@ -196,32 +196,34 @@ def safe_size(value):
     return parsed if parsed >= 0 else None
 
 
-def capture_datetime(file_data):
-    """When the photograph was taken, as a naive datetime, or ``None``.
+def capture_details(file_data):
+    """Capture in UTC and provenance, never the time a file reached Drive.
 
-    EXIF capture time (``imageMediaMetadata.time``) is what an operator means
-    by the date of a photograph, so it wins.  ``createdTime`` is the honest
-    fallback for an image that carries no EXIF block; ``modifiedTime`` is never
-    used, because editing a file does not move the day it was taken.
+    An unzoned EXIF clock is a plant wall clock. The configured plant offset
+    makes that interpretation explicit and independent of the server timezone.
+    Historical rows are not rewritten; their unknown provenance stays unknown.
     """
+    from services.photo_dates import capture_from_filename
+    from utils.plant_time import PLANT_UTC_OFFSET
+    named = capture_from_filename(file_data.get('name'))
+    if named is not None:
+        return named, 'timestamp'
     metadata = file_data.get('imageMediaMetadata')
     exif_time = metadata.get('time') if isinstance(metadata, dict) else None
     if exif_time:
-        try:
-            return datetime.strptime(str(exif_time).strip(), '%Y:%m:%d %H:%M:%S')
-        except ValueError:
-            pass
+        for pattern in ('%Y:%m:%d %H:%M:%S%z', '%Y:%m:%d %H:%M:%S'):
+            try:
+                parsed = datetime.strptime(str(exif_time).strip(), pattern)
+            except ValueError:
+                continue
+            if parsed.tzinfo is not None:
+                return parsed.astimezone(timezone.utc).replace(tzinfo=None), 'exif_offset'
+            return parsed - PLANT_UTC_OFFSET, 'exif_plant'
+    return None, None
 
-    created = str(file_data.get('createdTime') or '').strip()
-    if not created:
-        return None
-    try:
-        parsed = datetime.fromisoformat(created.replace('Z', '+00:00'))
-    except ValueError:
-        return None
-    if parsed.tzinfo is not None:
-        parsed = parsed.astimezone(tz=None).replace(tzinfo=None)
-    return parsed
+
+def capture_datetime(file_data):
+    return capture_details(file_data)[0]
 
 
 def normalize_candidate(file_data, source, mode_key):
@@ -234,7 +236,8 @@ def normalize_candidate(file_data, source, mode_key):
         'mime_type': file_data.get('mimeType') or 'application/octet-stream',
         'size': safe_size(file_data.get('size')),
         'modified_time': file_data.get('modifiedTime'),
-        'capture_date': captured.isoformat() if captured else None,
+        'capture_date': captured.replace(tzinfo=timezone.utc).isoformat() if captured else None,
+        'created_time': file_data.get('createdTime'),
         'previewable': is_previewable(file_data),
         'thumbnail_url': str(file_data.get('thumbnailLink') or '').replace('=s220', '=s600') or None,
         'folder_id': source['id'],

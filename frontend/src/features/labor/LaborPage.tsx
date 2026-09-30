@@ -8,8 +8,9 @@ import { Modal } from '../../shared/ui/Modal'
 import { EmptyState, ErrorState, LoadingState } from '../../shared/ui/PageState'
 import {
   createLaborRecord, getLaborDay, getLaborDifferences, getLaborRoster, removeLaborRecord,
+  createLaborInterval, updateLaborInterval, removeLaborInterval, removeUnallocatedLabor,
   JORNAL_HOURS_PER_DAY, LABOR_AUDIT_PERMISSION, LABOR_MANAGE_PERMISSION,
-  type HourType, type LaborDay, type LaborDifferences, type LaborRoster,
+  type HourType, type LaborDay, type LaborDifferences, type LaborRoster, type LaborInterval,
 } from './api'
 import { suggestedProcessIds } from './processSuggestion'
 import { SearchablePicker, type PickerOption } from './SearchablePicker'
@@ -38,6 +39,10 @@ interface PendingRemoval {
   destino: string
   proceso: string | null
   returnFocus: HTMLButtonElement
+  interval?: LaborInterval
+  operationKey?: string
+  totalHours?: string
+  balanceHours?: string
 }
 
 /** Atajos de la jornada de planta; escribir el número sigue siendo posible. */
@@ -86,6 +91,13 @@ function hoursLabel(value: string): string {
   return `${Number.isInteger(hours) ? hours : hours.toFixed(1)} h`
 }
 
+function intervalHoursLabel(value: string): string {
+  const minutes = Math.max(0, Math.round(Number(value) * 60))
+  const wholeHours = Math.floor(minutes / 60)
+  const remainder = minutes % 60
+  return [wholeHours ? `${wholeHours} h` : '', remainder ? `${remainder} min` : ''].filter(Boolean).join(' ') || '0 h'
+}
+
 /**
  * Tareo diario de planta.
  *
@@ -112,6 +124,13 @@ export function LaborPage() {
   const [orderId, setOrderId] = useState('')
   const [processId, setProcessId] = useState('')
   const [hours, setHours] = useState('')
+  const [intervalMode, setIntervalMode] = useState(false)
+  const [startTime, setStartTime] = useState('')
+  const [endTime, setEndTime] = useState('')
+  const [overnight, setOvernight] = useState(false)
+  const [editingInterval, setEditingInterval] = useState<LaborInterval | null>(null)
+  const pendingOperation = useRef<{ signature: string; key: string } | null>(null)
+  const startTimeRef = useRef<HTMLInputElement>(null)
   /* Vacío deja que el servidor reparta la jornada, que es lo normal al cierre
      del turno. Se elige a mano cuando se vuelve más tarde a completar las
      horas extra: para entonces la persona aún no llegó a ocho y el reparto
@@ -165,6 +184,15 @@ export function LaborPage() {
   const people = roster?.personal ?? []
   const processes = roster?.procesos ?? []
   const orders = roster?.ots ?? []
+  const intervals = day?.tramos ?? []
+  const duration = (() => {
+    if (!startTime || !endTime) return null
+    const minutes = (value: string) => Number(value.slice(0, 2)) * 60 + Number(value.slice(3, 5))
+    const elapsed = minutes(endTime) + (overnight ? 1440 : 0) - minutes(startTime)
+    return elapsed > 0 && elapsed <= MAX_HOURS * 60 ? (elapsed / 60).toFixed(3) : null
+  })()
+  const entryHours = intervalMode ? duration || '' : hours
+  const entryHoursLabel = intervalMode ? intervalHoursLabel : hoursLabel
   const costCentres = roster?.centros_costo ?? []
   const activeOrders = useMemo(() => orders.filter((order) => order.en_proceso), [orders])
   const otherOrders = useMemo(() => orders.filter((order) => !order.en_proceso), [orders])
@@ -210,19 +238,24 @@ export function LaborPage() {
   /** Jornal ya registrado hoy por la persona elegida: define el reparto. */
   const shiftUsed = useMemo(() => {
     if (!personId) return 0
-    return records
+    const regular = records
       .filter((record) => record.personal?.id === Number(personId) && record.tipo_hora === 'JORNAL')
       .reduce((sum, record) => sum + Number(record.horas_trabajadas || 0), 0)
-  }, [personId, records])
+    const replacing = (editingInterval?.imputaciones || []).reduce((sum, share) => (
+      records.find((record) => record.id === share.registro_id)?.tipo_hora === 'JORNAL'
+        ? sum + Number(share.horas) : sum
+    ), 0)
+    return Math.max(0, regular - replacing)
+  }, [personId, records, editingInterval])
 
   /* Cómo se guardarán las horas escritas: jornada primero, extras después.
      Se muestra antes de guardar para que nadie tenga que marcarlo a mano. */
   const split = useMemo(() => {
-    const typed = Number(hours)
+    const typed = Number(entryHours)
     if (hourType || !personId || !Number.isFinite(typed) || typed <= 0) return null
     const regular = Math.max(0, Math.min(typed, JORNAL_HOURS_PER_DAY - shiftUsed))
     return { regular, overtime: typed - regular }
-  }, [hourType, hours, personId, shiftUsed])
+  }, [hourType, entryHours, personId, shiftUsed])
 
   const orderOptions = useMemo<PickerOption[]>(() => [
     ...activeOrders.map((order) => ({
@@ -267,57 +300,127 @@ export function LaborPage() {
 
   /** Lo registrado hoy por cada persona, para leerlo junto a su nombre. */
   const recordsByPerson = useMemo(() => {
+    const portions = new Map<number, number>()
+    for (const interval of day?.tramos || []) {
+      for (const share of interval.imputaciones) {
+        portions.set(share.registro_id, (portions.get(share.registro_id) || 0) + Number(share.horas))
+      }
+    }
     const grouped = new Map<number, typeof records>()
     for (const record of records) {
+      const remaining = Math.max(0, Number(record.horas_trabajadas) - (portions.get(record.id) || 0))
+      if (remaining < 0.0005) continue
       const key = record.personal?.id ?? 0
-      grouped.set(key, [...(grouped.get(key) || []), record])
+      grouped.set(key, [...(grouped.get(key) || []), { ...record, horas_trabajadas: remaining.toFixed(3) }])
     }
     return grouped
-  }, [records])
+  }, [records, day?.tramos])
+
+  function resetIntervalEdit() {
+    setEditingInterval(null)
+    setStartTime('')
+    setEndTime('')
+    setOvernight(false)
+    pendingOperation.current = null
+  }
+
+  function changeDate(nextDate: string) {
+    resetIntervalEdit()
+    setPendingRemoval(null)
+    setFormError(null)
+    setConfirmation(null)
+    setDate(nextDate)
+  }
+
+  useEffect(() => {
+    if (editingInterval && !loading) startTimeRef.current?.focus()
+  }, [editingInterval, loading])
+
+  function editInterval(interval: LaborInterval) {
+    setIntervalMode(true)
+    setEditingInterval(interval)
+    setPersonId(String(interval.personal_id))
+    setOrderId(interval.centro_costo ? `${COST_CENTRE_PREFIX}${interval.centro_costo}` : String(interval.ot_id))
+    setProcessId(interval.proceso_id ? String(interval.proceso_id) : '')
+    setStartTime(interval.hora_inicio)
+    setEndTime(interval.hora_fin)
+    setOvernight(interval.fin_dia_siguiente)
+    setHourType(interval.tipo_hora || '')
+    setFormError(null)
+    setConfirmation(null)
+  }
 
   async function submit(event: FormEvent) {
     event.preventDefault()
+    if (saving || removingId !== null) return
     setFormError(null)
     setConfirmation(null)
     const toCostCentre = orderId.startsWith(COST_CENTRE_PREFIX)
-    if (!personId || !orderId || (!toCostCentre && !processId) || !hours) {
+    if (intervalMode && (!startTime || !endTime || !duration)) {
+      setFormError('Completa desde y hasta. El tramo debe durar más de cero y como máximo 16 horas.')
+      return
+    }
+    if (editingInterval && Number(personId) !== editingInterval.personal_id) {
+      setFormError('La corrección conserva al trabajador. Cancela para registrar un tramo de otra persona.')
+      return
+    }
+    if (!personId || !orderId || (!toCostCentre && !processId) || !entryHours) {
       setFormError('Completa trabajador, OT, proceso y horas.')
       return
     }
-    const numeric = Number(hours)
+    const numeric = Number(entryHours)
     if (!Number.isFinite(numeric) || numeric <= 0 || numeric > MAX_HOURS) {
       setFormError(`Las horas deben estar entre 0.5 y ${MAX_HOURS}.`)
       return
     }
     setSaving(true)
     try {
-      await createLaborRecord({
+      const base = {
         personal_id: Number(personId),
         ...(costCentre
           ? { centro_costo: costCentre }
           : { ot_id: Number(orderId), proceso_id: Number(processId) }),
         fecha_trabajo: date,
-        horas_trabajadas: hours,
+        horas_trabajadas: entryHours,
         ...(hourType ? { tipo_hora: hourType } : {}),
-      })
-      await loadDay(date)
-      await loadDifferences(date)
+        ...(editingInterval?.nota ? { nota: editingInterval.nota } : {}),
+      }
+      const signature = JSON.stringify([base, intervalMode, startTime, endTime, overnight, editingInterval?.id, editingInterval?.version])
+      if (pendingOperation.current?.signature !== signature) {
+        pendingOperation.current = { signature, key: crypto.randomUUID() }
+      }
+      const key = pendingOperation.current.key
+      if (intervalMode) {
+        const payload = { ...base, idempotency_key: key, hora_inicio: startTime, hora_fin: endTime, fin_dia_siguiente: overnight }
+        if (editingInterval) await updateLaborInterval(editingInterval.id, { ...payload, version: editingInterval.version })
+        else await createLaborInterval(payload)
+      } else {
+        await createLaborRecord({ ...base, ...(roster?.supports_intervals ? { idempotency_key: key } : {}) })
+      }
       const person = people.find((item) => item.id === Number(personId))
       const detail = hourType === 'H.S.' ? ' como horas extra'
         : hourType === 'JORNAL' ? ' como jornal'
           : split && split.overtime > 0
-            ? ` (${hoursLabel(String(split.regular))} de jornal y ${hoursLabel(String(split.overtime))} extra)`
+            ? ` (${entryHoursLabel(String(split.regular))} de jornal y ${entryHoursLabel(String(split.overtime))} extra)`
             : ''
       setConfirmation(
         costCentre
-          ? `Se guardaron ${hoursLabel(hours)} de ${person?.nombre || 'la persona'} en ${centreNames.get(costCentre) || costCentre}${detail}.`
-          : `Se guardaron ${hoursLabel(hours)} de ${person?.nombre || 'la persona'} en la OT ${destinationName}${detail}.`,
+          ? `Se guardaron ${entryHoursLabel(entryHours)} de ${person?.nombre || 'la persona'} en ${centreNames.get(costCentre) || costCentre}${detail}.`
+          : `Se guardaron ${entryHoursLabel(entryHours)} de ${person?.nombre || 'la persona'} en la OT ${destinationName}${detail}.`,
       )
       // La persona sigue elegida: casi siempre tiene otra OT ese mismo día.
       setOrderId('')
       setProcessId('')
       setHours('')
+      resetIntervalEdit()
       orderRef.current?.focus()
+      // A confirmed write is never retried merely because reloading failed.
+      try {
+        await loadDay(date)
+        await loadDifferences(date)
+      } catch {
+        setFormError('Las horas se guardaron, pero no se pudo actualizar la lista. Recarga el día para revisarlas.')
+      }
     } catch (reason) {
       setFormError(
         reason instanceof ApiClientError
@@ -333,11 +436,22 @@ export function LaborPage() {
     setRemovingId(id)
     setRemovalError(null)
     try {
-      await removeLaborRecord(id)
-      await loadDay(date)
-      await loadDifferences(date)
+      if (pendingRemoval?.interval) {
+        await removeLaborInterval(id, pendingRemoval.interval.version, pendingRemoval.operationKey!)
+      } else if (pendingRemoval?.totalHours && pendingRemoval.balanceHours) {
+        await removeUnallocatedLabor(id, pendingRemoval.totalHours, pendingRemoval.balanceHours, pendingRemoval.operationKey!)
+      } else {
+        await removeLaborRecord(id)
+      }
       setConfirmation('Se quitó el registro.')
       setPendingRemoval(null)
+      if (editingInterval?.id === pendingRemoval?.interval?.id) resetIntervalEdit()
+      try {
+        await loadDay(date)
+        await loadDifferences(date)
+      } catch {
+        setFormError('Se quitó el registro, pero no se pudo actualizar la lista. Recarga el día para revisarlo.')
+      }
     } catch (reason) {
       setRemovalError(
         reason instanceof ApiClientError ? reason.message : 'No se pudo quitar el registro.',
@@ -356,48 +470,52 @@ export function LaborPage() {
     <header className="labor-header">
       <div className="labor-header__title">
         <h1 className="page-title">Tareo de producción</h1>
+        {roster?.supports_photo_inbox && <a href="/labor/photos" className="button button--secondary photo-inbox-link">Fotografías de planta</a>}
         <p className="page-subtitle">{moduleDescription('/labor')}</p>
       </div>
       <div className="labor-day" role="group" aria-label="Día del tareo">
-        <button type="button" className="labor-day__step" aria-label="Día anterior" title="Día anterior" onClick={() => setDate(shiftDay(date, -1))}>
+        <button type="button" className="labor-day__step" aria-label="Día anterior" title="Día anterior" disabled={saving || removingId !== null} onClick={() => changeDate(shiftDay(date, -1))}>
           <Icon name="chevronLeft" />
         </button>
-        <label className="labor-day__current">
-          <strong>{readableDay(date)}</strong>
-          <input
+        <span className="labor-day__label">{readableDay(date)}</span>
+          <input className="labor-day__current"
             type="date"
             value={date}
             max={today}
             aria-label="Día del tareo"
-            onChange={(event) => setDate(event.target.value || today)}
+            disabled={saving || removingId !== null}
+            onInput={(event) => changeDate(event.currentTarget.value || today)}
+            onChange={(event) => changeDate(event.target.value || today)}
           />
-        </label>
         <button
           type="button"
           className="labor-day__step"
           aria-label="Día siguiente"
           title="Día siguiente"
-          onClick={() => setDate(shiftDay(date, 1))}
-          disabled={date >= today}
+          onClick={() => changeDate(shiftDay(date, 1))}
+          disabled={date >= today || saving || removingId !== null}
         >
           <Icon name="chevron" />
         </button>
-        {!isToday && <button type="button" className="button button--secondary labor-day__today" onClick={() => setDate(today)}>Hoy</button>}
+        {!isToday && <button type="button" className="button button--secondary labor-day__today" disabled={saving || removingId !== null} onClick={() => changeDate(today)}>Hoy</button>}
       </div>
     </header>
 
     <div className={`labor-layout${canManage ? '' : ' is-single'}`}>
     {canManage && <form className="surface labor-form" onSubmit={submit} noValidate>
       <header className="labor-form__head">
-        <h2>Agregar horas</h2>
+        <h2>{editingInterval ? 'Corregir tramo' : 'Agregar horas'}</h2>
         <p>Quién, en qué OT, en qué proceso y cuántas horas.</p>
       </header>
 
-      <div className="labor-form__body">
+      <fieldset className="labor-form__body" disabled={saving || removingId !== null} style={{ border: 0, margin: 0, minWidth: 0 }}>
       {/* Producción arriba y Grating abajo: la línea de pisos apoya de vez en
           cuando, y mezclarla obligaba a leer cincuenta nombres para encontrar
           a los de todos los días. */}
-      <SearchablePicker
+      {editingInterval ? <div className="labor-field">
+        <StepLabel n="1">Trabajador</StepLabel>
+        <strong>{selectedPerson?.nombre || `Trabajador ${editingInterval.personal_id}`}</strong>
+      </div> : <SearchablePicker
         id="labor-person"
         step="1"
         label="Trabajador"
@@ -407,7 +525,7 @@ export function LaborPage() {
         value={personId}
         onChange={setPersonId}
         options={peopleOptions}
-      />
+      />}
 
       <SearchablePicker
         ref={orderRef}
@@ -446,9 +564,28 @@ export function LaborPage() {
         </span>
       </label>}
 
+      {roster?.supports_intervals && <div className="labor-segmented" role="group" aria-label="Forma de registrar el trabajo">
+        <button type="button" aria-pressed={!intervalMode} className={!intervalMode ? 'is-active' : undefined}
+          disabled={Boolean(editingInterval)} onClick={() => setIntervalMode(false)}>Cantidad de horas</button>
+        <button type="button" aria-pressed={intervalMode} className={intervalMode ? 'is-active' : undefined}
+          onClick={() => setIntervalMode(true)}>Desde y hasta</button>
+      </div>}
+
+      {intervalMode && <fieldset className="labor-interval">
+        <legend>Horario de planta</legend>
+        <div className="labor-interval__clocks">
+          <label>Desde<input ref={startTimeRef} type="time" value={startTime} onInput={(event) => setStartTime(event.currentTarget.value)} onChange={(event) => setStartTime(event.target.value)} /></label>
+          <label>Hasta<input type="time" value={endTime} onInput={(event) => setEndTime(event.currentTarget.value)} onChange={(event) => setEndTime(event.target.value)} /></label>
+        </div>
+        <label className="labor-interval__overnight"><input type="checkbox" checked={overnight} onChange={(event) => setOvernight(event.target.checked)} /> Termina al día siguiente</label>
+        <p>Separa los descansos y cada cambio de OT o proceso en tramos distintos. Las horas se suman al tareo del día.</p>
+      </fieldset>}
+
       <div className="labor-field labor-hours">
         <StepLabel id="labor-hours-label" n={costCentre ? '3' : '4'}>Horas</StepLabel>
-        <div className="labor-hours__row">
+        {intervalMode ? <p className="labor-interval__duration" aria-live="polite">
+          {duration ? <strong>{intervalHoursLabel(duration)}</strong> : 'Completa el horario para calcular las horas.'}
+        </p> : <><div className="labor-hours__row">
           <button
             type="button"
             className="labor-hours__step"
@@ -487,6 +624,7 @@ export function LaborPage() {
             >{value} h</button>
           ))}
         </div>
+        </>}
         {/* Normalmente el tipo se calcula y se anuncia. El botón de horas
             extra existe para la segunda vuelta del día, cuando las extra se
             completan y el reparto automático las tomaría por jornada. */}
@@ -508,23 +646,24 @@ export function LaborPage() {
           </div>
         </div>
         {hourType === 'H.S.' && <p className="labor-split" aria-live="polite">
-          Se guardarán <strong>{hours ? hoursLabel(hours) : 'las horas'}</strong> como
+          Se guardarán <strong>{entryHours ? entryHoursLabel(entryHours) : 'las horas'}</strong> como
           horas extra, sin tocar su jornada.
         </p>}
         {split && <p className="labor-split" aria-live="polite">
           {split.overtime > 0
-            ? <>Se guardarán <strong>{hoursLabel(String(split.regular))}</strong> de jornal y <strong>{hoursLabel(String(split.overtime))}</strong> como horas extra.</>
-            : <>Se guardarán <strong>{hoursLabel(String(split.regular))}</strong> de jornal. Quedan {hoursLabel(String(JORNAL_HOURS_PER_DAY - shiftUsed - split.regular))} de jornada.</>}
+            ? <>Se guardarán <strong>{entryHoursLabel(String(split.regular))}</strong> de jornal y <strong>{entryHoursLabel(String(split.overtime))}</strong> como horas extra.</>
+            : <>Se guardarán <strong>{entryHoursLabel(String(split.regular))}</strong> de jornal. Quedan {entryHoursLabel(String(JORNAL_HOURS_PER_DAY - shiftUsed - split.regular))} de jornada.</>}
         </p>}
       </div>
-      </div>
+      </fieldset>
 
       <footer className="labor-form__foot">
         {formError && <p className="labor-message is-error" role="alert">{formError}</p>}
         {confirmation && !formError && <p className="labor-message is-ok" role="status">{confirmation}</p>}
-        <button type="submit" className="button button--primary labor-save" disabled={saving}>
-          {saving ? 'Guardando…' : 'Guardar horas'}
+        <button type="submit" className="button button--primary labor-save" disabled={saving || removingId !== null}>
+          {saving ? 'Guardando…' : editingInterval ? 'Guardar corrección' : 'Guardar horas'}
         </button>
+        {editingInterval && <button type="button" className="button button--secondary" disabled={saving} onClick={resetIntervalEdit}>Cancelar corrección</button>}
       </footer>
     </form>}
 
@@ -555,6 +694,30 @@ export function LaborPage() {
                 <span className="labor-person__total">{hoursLabel(total.horas)}</span>
               </div>
               <ul className="labor-entries">
+                {intervals.filter((interval) => interval.personal_id === total.personal_id).map((interval) => (
+                  <li key={`interval-${interval.id}`} className="labor-entry--interval">
+                    <span className="labor-entry__ot">{interval.centro_costo || orderNames.get(interval.ot_id || 0) || 'OT'}</span>
+                    <span className="labor-entry__process">
+                      {processes.find((process) => process.id === interval.proceso_id)?.nombre || centreNames.get(interval.centro_costo || '') || 'Sin proceso'}
+                      <small>{interval.hora_inicio}–{interval.hora_fin}{interval.fin_dia_siguiente ? ' · día siguiente' : ''}</small>
+                    </span>
+                    <span className="labor-entry__hours">{intervalHoursLabel(interval.horas)}{interval.tipo_hora === 'H.S.' && <em> extra</em>}</span>
+                    {canManage && <span className="labor-entry__actions">
+                      <button type="button" className="labor-entry__remove labor-entry__edit" disabled={saving || removingId !== null}
+                        aria-label={`Corregir tramo de ${interval.hora_inicio} a ${interval.hora_fin}`} onClick={() => editInterval(interval)}>Corregir</button>
+                      <button type="button" className="labor-entry__remove" disabled={saving || removingId !== null}
+                        aria-label={`Quitar tramo de ${interval.hora_inicio} a ${interval.hora_fin}`} onClick={(event) => {
+                          setRemovalError(null)
+                          setPendingRemoval({
+                            id: interval.id, horas: intervalHoursLabel(interval.horas), persona: total.nombre || 'esta persona',
+                            destino: interval.centro_costo ? centreNames.get(interval.centro_costo) || interval.centro_costo : `la OT ${orderNames.get(interval.ot_id || 0) || ''}`,
+                            proceso: processes.find((process) => process.id === interval.proceso_id)?.nombre || null,
+                            returnFocus: event.currentTarget, interval, operationKey: crypto.randomUUID(),
+                          })
+                        }}>Quitar</button>
+                    </span>}
+                  </li>
+                ))}
                 {(recordsByPerson.get(total.personal_id) || []).map((record) => (
                   <li key={record.id}>
                     <span className="labor-entry__ot">
@@ -572,7 +735,7 @@ export function LaborPage() {
                     {canManage && <button
                       type="button"
                       className="labor-entry__remove"
-                      disabled={removingId === record.id}
+                      disabled={saving || removingId !== null}
                       onClick={(event) => {
                         setRemovalError(null)
                         setPendingRemoval({
@@ -584,6 +747,11 @@ export function LaborPage() {
                             : `la OT ${orderNames.get(record.ot_id || 0) || ''}`,
                           proceso: record.proceso_nombre,
                           returnFocus: event.currentTarget,
+                          ...(roster?.supports_intervals ? {
+                            operationKey: crypto.randomUUID(),
+                            totalHours: records.find((row) => row.id === record.id)!.horas_trabajadas,
+                            balanceHours: record.horas_trabajadas,
+                          } : {}),
                         })
                       }}
                     >Quitar</button>}

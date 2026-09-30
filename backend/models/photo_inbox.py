@@ -1,0 +1,83 @@
+"""Unassigned evidence with stable worker identities and audited resolution."""
+from sqlalchemy import event
+from db_config import db
+from models.produccion import utc_now
+
+
+class PhotoInbox(db.Model):
+    __tablename__ = 'bandeja_fotografias'
+    id = db.Column(db.Integer, primary_key=True)
+    token = db.Column(db.String(36), nullable=False, unique=True)
+    sha256 = db.Column(db.String(64), nullable=False, unique=True)
+    nombre = db.Column(db.String(255), nullable=False)
+    mime_type = db.Column(db.String(40), nullable=False)
+    captura = db.Column(db.DateTime)
+    origen_captura = db.Column(db.String(24), nullable=False)
+    dia_carpeta = db.Column(db.Date)
+    carpeta_origen_id = db.Column(db.String(150))
+    envio_autorizado = db.Column(db.Boolean, nullable=False, default=True, server_default='true')
+    drive_file_id = db.Column(db.String(150), unique=True)
+    drive_parent_id = db.Column(db.String(150))
+    almacenada = db.Column(db.Boolean, nullable=False, default=False, server_default='false')
+    revisar_pendiente = db.Column(db.Boolean, nullable=False, default=True, server_default='true')
+    estado = db.Column(db.String(24), nullable=False, default='PENDIENTE')
+    motivo = db.Column(db.Text)
+    version = db.Column(db.Integer, nullable=False, default=1, server_default='1')
+    ot_id = db.Column(db.Integer, db.ForeignKey('catalogo_ot.item', ondelete='RESTRICT'))
+    proceso_id = db.Column(db.Integer, db.ForeignKey('procesos_produccion.id', ondelete='RESTRICT'))
+    foto_publicada_id = db.Column(db.Integer, db.ForeignKey('fotos_seguimiento.id', ondelete='SET NULL'), unique=True)
+    tramos = db.Column(db.JSON, nullable=False, default=list)
+    subido_por_id = db.Column(db.Integer, db.ForeignKey('usuarios.id', ondelete='SET NULL'))
+    fecha_creacion = db.Column(db.DateTime, nullable=False, default=utc_now)
+    fecha_actualizacion = db.Column(db.DateTime, nullable=False, default=utc_now, onupdate=utc_now)
+    participantes = db.relationship('PhotoInboxPerson', lazy='selectin', cascade='all, delete-orphan', order_by='PhotoInboxPerson.personal_id')
+    __table_args__ = (
+        db.CheckConstraint('version > 0', name='ck_bandeja_foto_version'),
+        db.Index('ix_bandeja_fotos_captura', 'captura'),
+        db.Index('ix_bandeja_fotos_estado', 'estado'),
+        db.Index('ix_bandeja_fotos_dia', 'dia_carpeta'),
+    )
+
+    def to_dict(self):
+        from services.photo_dates import to_utc_iso
+        from models.catalogo_ot import CatalogoOT
+        from models.produccion import PersonalProduccion, ProcesoProduccion
+        order = db.session.get(CatalogoOT, self.ot_id) if self.ot_id else None
+        process = db.session.get(ProcesoProduccion, self.proceso_id) if self.proceso_id else None
+        people = [db.session.get(PersonalProduccion, link.personal_id) for link in self.participantes]
+        return {
+            'id': self.id, 'nombre': self.nombre, 'captura': to_utc_iso(self.captura),
+            'origen_captura': self.origen_captura, 'almacenada': self.almacenada,
+            'dia_carpeta': self.dia_carpeta.isoformat() if self.dia_carpeta else None,
+            'envio_autorizado': self.envio_autorizado,
+            'revisar_pendiente': self.revisar_pendiente,
+            'estado': self.estado, 'motivo': self.motivo, 'version': self.version,
+            'personal': [{'id': person.id, 'nombre': person.nombre} for person in people if person],
+            'ot_id': self.ot_id, 'ot': order.ot if order else None,
+            'proceso_id': self.proceso_id, 'proceso': process.nombre if process else None,
+            'tramos': self.tramos, 'foto_publicada_id': self.foto_publicada_id,
+            'miniatura_url': f'/api/v1/production/photo-inbox/{self.id}/thumbnail' if self.almacenada else None,
+        }
+
+
+class PhotoInboxPerson(db.Model):
+    __tablename__ = 'personal_fotografia_bandeja'
+    foto_id = db.Column(db.Integer, db.ForeignKey('bandeja_fotografias.id', ondelete='CASCADE'), primary_key=True)
+    personal_id = db.Column(db.Integer, db.ForeignKey('personal_produccion.id', ondelete='RESTRICT'), primary_key=True)
+
+
+class PhotoInboxChange(db.Model):
+    __tablename__ = 'cambios_fotografia_bandeja'
+    id = db.Column(db.Integer, primary_key=True)
+    foto_id = db.Column(db.Integer, db.ForeignKey('bandeja_fotografias.id', ondelete='RESTRICT'), nullable=False, index=True)
+    actor_id = db.Column(db.Integer, db.ForeignKey('usuarios.id', ondelete='SET NULL'))
+    evento = db.Column(db.String(40), nullable=False)
+    antes = db.Column(db.JSON)
+    despues = db.Column(db.JSON, nullable=False)
+    fecha_creacion = db.Column(db.DateTime, nullable=False, default=utc_now)
+
+
+@event.listens_for(PhotoInboxChange, 'before_update')
+@event.listens_for(PhotoInboxChange, 'before_delete')
+def immutable_photo_history(_mapper, _connection, _target):
+    raise ValueError('El historial fotográfico no se modifica: registra una nueva corrección.')

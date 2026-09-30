@@ -62,7 +62,9 @@ def hour_type_input(value, field='tipo_hora'):
 
 
 class ProductionLaborError(ValueError):
-    pass
+    def __init__(self, message, *, code='INVALID_LABOR'):
+        super().__init__(message)
+        self.code = code
 
 
 def decimal_input(value, field, *, positive=False, scale=HOURS):
@@ -220,8 +222,10 @@ class ProductionLaborService:
         return total
 
     @staticmethod
-    def _person(personnel_id, *, active_required=True):
-        person = db.session.get(PersonalProduccion, personnel_id)
+    def _person(personnel_id, *, active_required=True, writable=False):
+        # Every writer locks the person before the OT. This serializes their
+        # total across different OTs as well as within a single order.
+        person = db.session.get(PersonalProduccion, personnel_id, with_for_update=writable, populate_existing=writable)
         if person is None:
             raise ProductionLaborError('El personal de producción no existe.')
         if active_required and not person.activo:
@@ -262,8 +266,8 @@ class ProductionLaborService:
         worked_hours = decimal_input(values.get('horas_trabajadas'), 'horas_trabajadas', positive=True)
         hour_type = hour_type_input(values.get('tipo_hora'))
         note = cls._note(values.get('nota'))
+        person = cls._person(personnel_id, writable=True)
         progress_id, order_id, process_id, cost_center = cls._destination(values)
-        person = cls._person(personnel_id)
         # El puesto ejecutado es normalmente el principal de la persona; sólo se
         # envía cuando ese día hizo otro trabajo.
         position_id = values.get('puesto_ejecutado_id') or person.puesto_principal_id
@@ -300,6 +304,19 @@ class ProductionLaborService:
 
     @classmethod
     def register_day_hours(cls, values, *, actor_id):
+        from services.labor_operations import begin_operation, finish_operation
+        personnel_id = integer_input(values.get('personal_id'), 'personal_id')
+        cls._person(personnel_id, active_required=False, writable=True)
+        operation, replay = begin_operation(values, 'daily', actor_id=actor_id)
+        if replay is not None:
+            return [db.session.get(RegistroTareoProduccion, key) for key in replay['record_ids']]
+        cls._person(personnel_id)
+        records = cls._register_day_hours(values, actor_id=actor_id)
+        finish_operation(operation, records)
+        return records
+
+    @classmethod
+    def _register_day_hours(cls, values, *, actor_id):
         """Registro de planta: horas de una persona en una OT y proceso.
 
         Normalmente el tipo no se pregunta: las primeras 8 horas del día son
@@ -340,6 +357,7 @@ class ProductionLaborService:
                     existing.id,
                     {'horas_trabajadas': Decimal(existing.horas_trabajadas) + hours},
                     actor_id=actor_id,
+                    _interval_change=True,
                 ))
                 continue
             records.append(cls.create(
@@ -349,17 +367,28 @@ class ProductionLaborService:
         return records
 
     @classmethod
-    def update(cls, record_id, values, *, actor_id):
+    def update(cls, record_id, values, *, actor_id, _interval_change=False):
         record = db.session.get(RegistroTareoProduccion, record_id)
         if record is None or not record.activo:
             raise ProductionLaborError('El registro de tareo no está disponible.')
+        original_person_id = record.personal_id
         new_person_id = values.get('personal_id', record.personal_id)
+        integer_input(new_person_id, 'personal_id')
+        for personnel_id in sorted({record.personal_id, new_person_id}):
+            cls._person(personnel_id, active_required=False, writable=True)
+        db.session.refresh(record)
+        if not record.activo or record.personal_id != original_person_id:
+            raise ProductionLaborError('El registro de tareo ya cambió. Recarga el día.')
+        if not _interval_change:
+            cls._guard_interval_accounting(record.id)
         new_position_id = values.get('puesto_ejecutado_id', record.puesto_ejecutado_id)
         progress_id, order_id, process_id, cost_center = cls._destination(
             values, current=record,
         )
-        person = cls._person(integer_input(new_person_id, 'personal_id'))
-        cls._position(person, integer_input(new_position_id, 'puesto_ejecutado_id'))
+        person = cls._person(integer_input(new_person_id, 'personal_id'), active_required=not _interval_change)
+        position_id = integer_input(new_position_id, 'puesto_ejecutado_id')
+        if not _interval_change or position_id != record.puesto_ejecutado_id:
+            cls._position(person, position_id)
         worked_hours = (
             decimal_input(values['horas_trabajadas'], 'horas_trabajadas', positive=True)
             if 'horas_trabajadas' in values else Decimal(record.horas_trabajadas)
@@ -418,6 +447,14 @@ class ProductionLaborService:
         return record
 
     @staticmethod
+    def _guard_interval_accounting(record_id):
+        from services.labor_operations import intervals_available
+        if intervals_available():
+            from models.production_labor_intervals import ProductionLaborAllocation
+            if ProductionLaborAllocation.query.filter_by(registro_id=record_id, activo=True).first():
+                raise ProductionLaborError('Este registro incluye tramos de trabajo. Corrige o quita el tramo para conservar sus horas e historial.')
+
+    @staticmethod
     def _note(value):
         if value is None:
             return None
@@ -426,10 +463,17 @@ class ProductionLaborService:
         return value.strip() or None
 
     @classmethod
-    def void(cls, record_id, *, actor_id):
+    def void(cls, record_id, *, actor_id, _interval_change=False):
         record = db.session.get(RegistroTareoProduccion, record_id)
         if record is None or not record.activo:
             raise ProductionLaborError('El registro de tareo no está disponible.')
+        original_person_id = record.personal_id
+        cls._person(original_person_id, active_required=False, writable=True)
+        db.session.refresh(record)
+        if not record.activo or record.personal_id != original_person_id:
+            raise ProductionLaborError('El registro de tareo ya cambió. Recarga el día.')
+        if not _interval_change:
+            cls._guard_interval_accounting(record.id)
         if record.avance_id is not None:
             cls._context(record.avance_id, writable=True)
         elif record.ot_id is not None:

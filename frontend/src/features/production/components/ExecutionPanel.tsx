@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ApiClientError, getJson, postJson } from '../../../shared/api/client'
 import { Icon } from '../../../shared/ui/Icon'
+import { ProductionWorkEvidence } from './ProductionWorkEvidence'
 import './execution.css'
 
 interface Execution {
@@ -11,12 +12,14 @@ interface Execution {
   required_quantity: number
   completed_quantity: number
   packing_list_version: number
+  real_start?: string | null
+  real_end?: string | null
   assignments: Array<{ id: number; personnel_id: number; personnel_name: string; role: string; state: string }>
   sessions: Array<{ id: number; assignment_id: number; state: string; started_at: string; ended_at: string | null; observation: string | null }>
-  events: Array<{ id: number; type: string; actor: string; occurred_at: string; reason: string | null; quantity_delta: number | null; session_id: number | null }>
+  events: Array<{ id: number; type: string; actor: string; occurred_at: string; reason: string | null; quantity_delta: number | null; session_id: number | null; entry_mode?: string; dates?: { real_start: string; real_end: string | null } }>
   next_event_cursor: number | null
   incidents: Array<{ id: number; type: string; severity: string; state: string; description: string; resolution: string | null; reporter: string }>
-  capabilities: { edit: boolean; assign: boolean; incident: boolean }
+  capabilities: { edit: boolean; assign: boolean; incident: boolean; evidence?: boolean }
 }
 
 const eventLabels: Record<string, string> = {
@@ -62,6 +65,7 @@ export function ExecutionPanel({ progressId, heading, titleId, onChanged, onClos
   const [data, setData] = useState<Execution | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState('')
+  const [noticeType, setNoticeType] = useState<'info' | 'success'>('info')
   const [busy, setBusy] = useState(false)
   const [people, setPeople] = useState<Array<{ id: number; name: string }>>([])
   const [assignmentOpen, setAssignmentOpen] = useState(false)
@@ -82,6 +86,9 @@ export function ExecutionPanel({ progressId, heading, titleId, onChanged, onClos
   const [finalizeArmed, setFinalizeArmed] = useState(false)
   const pending = useRef<{ signature: string; key: string } | null>(null)
   const base = `/api/v1/production/progress/${progressId}`
+  useEffect(() => {
+    if (assignmentOpen) document.getElementById('execution-assignment-form')?.scrollIntoView?.({ block: 'nearest', behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })
+  }, [assignmentOpen])
 
   async function refresh(signal?: AbortSignal) {
     const response = await getJson<{ data: Execution }>(`${base}/execution`, signal)
@@ -136,6 +143,7 @@ export function ExecutionPanel({ progressId, heading, titleId, onChanged, onClos
       if (command === 'report-incident') setIncidentOpen(false)
       if (command === 'resolve-incident') setResolvingIncidentId(null)
       if (command === 'complete') setFinalizeArmed(false)
+      setNoticeType('success')
       setNotice('Operación guardada.')
       onChanged()
     } catch (cause) {
@@ -166,6 +174,7 @@ export function ExecutionPanel({ progressId, heading, titleId, onChanged, onClos
       return
     }
     setObservationOpen(true)
+    setNoticeType('info')
     setNotice('Añade el motivo en Observación para continuar.')
   }
 
@@ -192,7 +201,7 @@ export function ExecutionPanel({ progressId, heading, titleId, onChanged, onClos
   )
 
   return (
-    <section className="execution-panel" aria-label="Detalle de ejecución" aria-busy={busy}>
+    <section className="execution-panel execution-panel--manufacturing" aria-label="Detalle de ejecución" aria-busy={busy}>
       <header className="execution-panel__header">
         <div className="execution-panel__identity">
           <div className="execution-panel__title-row">
@@ -212,11 +221,15 @@ export function ExecutionPanel({ progressId, heading, titleId, onChanged, onClos
 
       <div className="execution-panel__body">
         {error && <p className="execution-banner is-error" role="alert">{error}</p>}
-        {notice && <p className="execution-banner is-notice" role="status">{notice}</p>}
+        {notice && <p className={`execution-banner ${noticeType === 'success' ? 'is-notice' : 'is-info'}`} role="status">{notice}</p>}
         {!data && !error && <div className="execution-loading" aria-label="Cargando operación"><i /><i /><i /></div>}
 
         {data && <>
           {!canEdit && <p className="execution-banner is-readonly">Modo consulta. Tu cuenta no puede registrar fabricación.</p>}
+          <ProductionWorkEvidence progressId={progressId} realStart={data.real_start} realEnd={data.real_end}
+            canEdit={canEdit} canSuggest={!!data.capabilities.evidence && !terminal} busy={busy} save={run}
+            assignedIds={activeAssignments.map((assignment) => assignment.personnel_id)}
+            choose={(person) => { setPersonSearch(person.name); setPersonId(String(person.id)); setPeople([person]); setAssignmentOpen(true); setNoticeType('info'); setNotice('Confirma la responsabilidad y pulsa Asignar para vincularla a este elemento y proceso.') }} />
 
           <section className="execution-section" aria-labelledby="execution-team-title">
             <header className="execution-section__header">
@@ -331,7 +344,7 @@ export function ExecutionPanel({ progressId, heading, titleId, onChanged, onClos
           <details className="execution-trace">
             <summary>Trazabilidad · {data.events.length} eventos</summary>
             <div className="execution-trace__content">
-              <section><h3>Historial de fabricación</h3>{data.events.length === 0 ? <p className="execution-empty">Aún no hay eventos productivos.</p> : <ol className="execution-history">{data.events.map((event) => <li key={event.id}><strong>{eventLabels[event.type] || labelState(event.type)}</strong><span>{event.actor} · {dateTime(event.occurred_at)}</span>{event.quantity_delta !== null && <b>Variación {event.quantity_delta > 0 ? '+' : ''}{event.quantity_delta}</b>}{event.reason && <p>{event.reason}</p>}</li>)}</ol>}{data.next_event_cursor && <button type="button" className="execution-button is-secondary" disabled={busy} onClick={olderEvents}>Cargar eventos anteriores</button>}</section>
+              <section><h3>Historial de fabricación</h3>{data.events.length === 0 ? <p className="execution-empty">Aún no hay eventos productivos.</p> : <ol className="execution-history">{data.events.map((event) => <li key={event.id}><strong>{event.entry_mode === 'MANUFACTURING_DATES' ? 'Fechas de fabricación registradas' : eventLabels[event.type] || labelState(event.type)}</strong><span>{event.actor} · {dateTime(event.occurred_at)}</span>{event.quantity_delta !== null && <b>Variación {event.quantity_delta > 0 ? '+' : ''}{event.quantity_delta}</b>}{event.dates && <p>{event.dates.real_start} → {event.dates.real_end || 'En curso'}</p>}{event.reason && <p>{event.reason}</p>}</li>)}</ol>}{data.next_event_cursor && <button type="button" className="execution-button is-secondary" disabled={busy} onClick={olderEvents}>Cargar eventos anteriores</button>}</section>
               <section><h3>Sesiones registradas</h3>{data.sessions.length === 0 ? <p className="execution-empty">Sin sesiones.</p> : data.sessions.map((session) => <p className="execution-trace-row" key={session.id}><strong>{assignmentName(session.assignment_id)}</strong><span>{labelState(session.state)} · {dateTime(session.started_at)} → {session.ended_at ? dateTime(session.ended_at) : 'sin cierre'}</span></p>)}</section>
               <section><h3>Asignaciones registradas</h3>{data.assignments.length === 0 ? <p className="execution-empty">Sin asignaciones.</p> : data.assignments.map((assignment) => <p className="execution-trace-row" key={assignment.id}><strong>{assignment.personnel_name}</strong><span>{labelState(assignment.role)} · {labelState(assignment.state)}</span></p>)}</section>
             </div>

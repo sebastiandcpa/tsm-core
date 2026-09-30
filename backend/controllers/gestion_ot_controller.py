@@ -10,6 +10,7 @@ from flask_login import current_user, login_required
 from googleapiclient.errors import HttpError
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import joinedload, selectinload
+from sqlalchemy.orm.attributes import flag_modified
 from sqlalchemy.exc import IntegrityError
 from werkzeug.utils import secure_filename
 from utils.auth import permission_required
@@ -17,7 +18,7 @@ from utils.production_lifecycle_guard import production_write_guard
 from db_config import db
 from models.catalogo_ot import CatalogoOT
 from models.usuario import Usuario
-from models.produccion import AsignacionPersonalProceso, AsignacionPersonalProcesoV5, AvanceElementoProceso, BitacoraOT, ComponenteOT, EventoProduccion, FotoSeguimiento, FotoSeguimientoCaptura, ImportacionPackingList, PackingList, PersonalProduccion, RutaProceso, RutaProduccion, SesionPersonalProceso
+from models.produccion import AsignacionPersonalProceso, AsignacionPersonalProcesoV5, AvanceElementoProceso, BitacoraOT, ComponenteOT, EventoProduccion, FotoSeguimiento, FotoSeguimientoCaptura, FotoSeguimientoOrigen, ImportacionPackingList, PackingList, PersonalProduccion, RutaProceso, RutaProduccion, SesionPersonalProceso
 from services.production_metrics import PROCESS_DEFINITIONS, process_settings
 from services.production_progress import (
     component_process_progress, component_production_progress,
@@ -254,6 +255,8 @@ def _tracking_photo_model():
     database that has not run 20260908_0029 would ask for a column that does
     not exist yet, so the capability decides which one is safe.
     """
+    if getattr(get_schema_capabilities(), 'supports_labor_intervals', False):
+        return FotoSeguimientoOrigen
     if getattr(get_schema_capabilities(), 'supports_tracking_photo_capture_date', False):
         return FotoSeguimientoCaptura
     return FotoSeguimiento
@@ -278,7 +281,10 @@ def _tracking_photo_dict(photo):
     # name reports nothing, and the publication date is the honest answer.
     effective, source = photo_dates.effective_photo_date(
         photo.nombre, photo.fecha_actualizacion,
+        captured if getattr(photo, 'origen_captura', None) in {'timestamp', 'exif_plant', 'exif_offset'} else None,
     )
+    if getattr(photo, 'origen_captura', None) == 'manual' and captured is not None:
+        effective, source = photo_dates.to_utc_iso(captured), photo_dates.SOURCE_CAPTURE
     data['effective_date'] = effective
     data['date_source'] = source
     uploader = (
@@ -469,7 +475,7 @@ def miniatura_candidato_drive(id, modo, file_id):
 def guardar_fotos_seguimiento(id):
     try:
         ensure_tracking_storage_schema()
-        ot = db.session.get(CatalogoOT, id)
+        ot = db.session.get(CatalogoOT, id, with_for_update=True, populate_existing=True)
     except TrackingSchemaError:
         db.session.rollback()
         return _validation_error('No fue posible preparar el almacenamiento de fotografías. Vuelve a intentarlo en un momento.', 503)
@@ -483,6 +489,9 @@ def guardar_fotos_seguimiento(id):
     if ((not isinstance(payload, dict)) or (not isinstance(payload.get('photos'), list))):
         return _validation_error('La selección de fotografías no es válida.')
     raw_photos = payload['photos']
+    mode = payload.get('mode', 'replace')
+    if not isinstance(mode, str) or mode not in {'append', 'remove', 'replace'}:
+        return _validation_error('La operación de fotografías no es válida.')
     if (MAX_TRACKING_PHOTOS and (len(raw_photos) > MAX_TRACKING_PHOTOS)):
         return _validation_error(f'Solo puedes publicar hasta {MAX_TRACKING_PHOTOS} fotografías.', 413)
     selected_ids = []
@@ -495,7 +504,25 @@ def guardar_fotos_seguimiento(id):
         if (image_id not in selected_ids):
             selected_ids.append(image_id)
     try:
+        published = {
+            photo.drive_file_id: photo
+            for photo in _tracking_photo_model().query.filter_by(ot_id=id).order_by(FotoSeguimiento.orden, FotoSeguimiento.id).all()
+        }
+        if mode == 'replace' and 'expected_photo_ids' in payload:
+            expected = payload['expected_photo_ids']
+            if not isinstance(expected, list) or any(not isinstance(key, str) for key in expected):
+                return _validation_error('La selección original de fotografías no es válida.')
+            if set(expected) != set(published):
+                return _validation_error('Otra persona cambió las fotografías de esta OT. Recarga antes de reemplazar la selección.', 409)
+        if mode == 'append':
+            selected_ids = list(dict.fromkeys([*published, *selected_ids]))
+        elif mode == 'remove':
+            selected_ids = [key for key in published if key not in selected_ids]
+        if MAX_TRACKING_PHOTOS and len(selected_ids) > MAX_TRACKING_PHOTOS:
+            return _validation_error(f'Solo puedes publicar hasta {MAX_TRACKING_PHOTOS} fotografías.', 413)
         if (not selected_ids):
+            from services.photo_inbox import suspend_publications
+            suspend_publications(list(published.values()), current_user.id)
             removed = FotoSeguimiento.query.filter_by(ot_id=id).delete(synchronize_session=False)
             db.session.add(BitacoraOT(
                 ot_id=id, usuario_id=current_user.id,
@@ -509,10 +536,6 @@ def guardar_fotos_seguimiento(id):
             from controllers.reporte_fotografico_controller import invalidate_photo_count_cache
             invalidate_photo_count_cache(id)
             return jsonify({'success': True, 'photos': []})
-        published = {
-            photo.drive_file_id: photo
-            for photo in _tracking_photo_model().query.filter_by(ot_id=id).all()
-        }
         # Withdrawing or reordering sends back a subset of what this OT already
         # publishes. Those references were validated against Drive when they
         # were published, so re-scanning the folder would only make removing a
@@ -530,36 +553,35 @@ def guardar_fotos_seguimiento(id):
                 return _validation_error('No se encontró la carpeta de fotografías de esta OT.', 404)
             if any(((image_id not in available_by_id) for image_id in incoming_ids)):
                 return _validation_error('Una de las fotografías ya no pertenece a la carpeta de esta OT.', 409)
-        FotoSeguimiento.query.filter_by(ot_id=id).delete(synchronize_session=False)
-        from services.drive_picker import capture_datetime
+        for image_id, existing in published.items():
+            if image_id not in selected_ids:
+                from services.photo_inbox import suspend_publications
+                suspend_publications([existing], current_user.id)
+                db.session.delete(existing)
+        from services.drive_picker import capture_details
         photo_model = _tracking_photo_model()
         for (order, image_id) in enumerate(selected_ids):
             previous = published.get(image_id)
+            if previous is not None:
+                # Keep a durable ID for future interval/evidence links. Explicit
+                # timestamp preservation avoids the column's onupdate default.
+                previous.orden = order
+                flag_modified(previous, 'fecha_actualizacion')
+                continue
             image = available_by_id.get(image_id) or {}
-            image_name = str((image.get('name') or (previous.nombre if previous else '') or f'Fotografía {(order + 1)}')).strip()
-            # Publicar reemplaza la selección entera: las filas se borran y se
-            # vuelven a crear. Sellarlas todas con quien guarda le atribuiría el
-            # trabajo de los demás —cualquiera que reordenara o añadiera una
-            # foto se quedaba como autor de las once anteriores—, y además
-            # ataba esas cuentas a referencias que impedían darlas de baja.
-            # Una fotografía que ya estaba publicada conserva su autor y su
-            # fecha; sólo lo que entra ahora lleva el usuario actual.
-            autor = getattr(previous, 'actualizado_por_id', None) if previous else None
+            image_name = str(image.get('name') or f'Fotografía {(order + 1)}').strip()
             photo = photo_model(
                 ot_id=id, drive_file_id=image_id, nombre=image_name[:255], orden=order,
-                actualizado_por_id=(autor if autor is not None else current_user.id),
+                actualizado_por_id=current_user.id,
             )
-            if previous is not None and previous.fecha_actualizacion is not None:
-                photo.fecha_actualizacion = previous.fecha_actualizacion
-            if photo_model is FotoSeguimientoCaptura:
+            if photo_model in (FotoSeguimientoCaptura, FotoSeguimientoOrigen):
                 # Read from the same Drive listing the selection was validated
                 # against, so publishing never costs an extra request. An
                 # already published photograph keeps the date it was captured
                 # with; re-publishing must not silently erase it.
-                photo.fecha_captura = (
-                    capture_datetime(image) if image
-                    else getattr(previous, 'fecha_captura', None)
-                )
+                photo.fecha_captura, source = capture_details(image)
+                if photo_model is FotoSeguimientoOrigen:
+                    photo.origen_captura = source
             db.session.add(photo)
         # Publishing replaces the whole selection, so the trace records the
         # resulting state rather than a per-file diff.  Reuses bitacora_ot; no

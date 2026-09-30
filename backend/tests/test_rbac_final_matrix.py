@@ -22,6 +22,7 @@ def test_comercial_no_entra_al_tareo_pero_conserva_horas_por_ot(app, client, ids
         '/api/v1/production/labor/daily?fecha=2026-09-30',
         '/api/v1/production/labor/metrics',
         '/api/v1/production/labor/differences?fecha=2026-09-30',
+        '/api/v1/production/photo-inbox?fecha=2026-09-30',
     ):
         assert client.get(path).status_code == 403, path
     response = client.get(f"/api/v1/production/labor/orders/{ids['ot']}/breakdown")

@@ -142,7 +142,7 @@ La severidad no se calcula en el cliente.
 | `order.photos` | S | S | — | S | S | S | S | S | S | S | — |
 | `order.documents.*` | S | S | — | S | S | S | S | S | S | S | — |
 | `production.incident` | O | O | — | — | — | — | — | — | — | — | — |
-| `production.labor_difference` | D | — | — | D | — | — | — | D | D | — | — |
+| `production.labor_difference` | D | — | — | D | — | — | — | — | D | — | — |
 | `attendance.incident` | D | — | — | — | — | — | — | — | S | S | D |
 | `attendance.inactive_mark` | O | — | — | — | — | — | — | — | S | S | O |
 | `attendance.period_review` | O | — | — | — | — | — | — | — | — | — | O |

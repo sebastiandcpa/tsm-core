@@ -55,7 +55,7 @@ EXPECTED_MATRIX = {
     'order.documents.otros': {role: S for role in ALL_ROLES if role not in NO_CONTENT},
     'production.incident': {'administrador_sistema': O, 'produccion_oficina': O},
     'production.labor_difference': {
-        role: D for role in ('administrador_sistema', 'planeamiento', 'comercial', 'gerencia')
+        role: D for role in ('administrador_sistema', 'planeamiento', 'gerencia')
     },
     'attendance.incident': {
         'administrador_sistema': D, 'recursos_humanos': D, 'gerencia': S, 'administracion': S,

@@ -36,6 +36,9 @@ SUPPORT_CENTER_REVISION = '20260926_0071'
 ATTENDANCE_UNASSIGNED_REVISION = '20260928_0072'
 OT_SCOPE_REVISION = '20260928_0073'
 STRUCTURE_BATCHES_REVISION = '20260928_0074'
+LABOR_INTERVALS_REVISION = '20260930_0076'
+PHOTO_INBOX_REVISION = '20260930_0077'
+PHOTO_BATCH_REVISION = '20260930_0079'
 
 
 @dataclass(frozen=True)
@@ -97,6 +100,10 @@ class SchemaCapabilities:
     #: 20260928_0074: tipos de estructura con plantilla, cobertura de Packing
     #: List y libro de avance por lotes de estructuras.
     supports_structure_batches: bool = False
+    #: 20260930_0076: declared intervals, retry keys and capture provenance.
+    supports_labor_intervals: bool = False
+    supports_photo_inbox: bool = False
+    supports_photo_batches: bool = False
 
 
 _capabilities_lock = Lock()
@@ -198,6 +205,10 @@ def _read_capabilities(engine):
         supports_attendance_unassigned=_at_least(revision, ATTENDANCE_UNASSIGNED_REVISION),
         supports_ot_scope=_at_least(revision, OT_SCOPE_REVISION),
         supports_structure_batches=_at_least(revision, STRUCTURE_BATCHES_REVISION),
+        # 0078 was released before the still-local 0076/0077 branch.
+        supports_labor_intervals=revision != '20260930_0078' and _at_least(revision, LABOR_INTERVALS_REVISION),
+        supports_photo_inbox=revision != '20260930_0078' and _at_least(revision, PHOTO_INBOX_REVISION),
+        supports_photo_batches=_at_least(revision, PHOTO_BATCH_REVISION),
     )
 
 

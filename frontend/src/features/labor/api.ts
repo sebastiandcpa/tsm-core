@@ -1,4 +1,4 @@
-import { deleteJson, getJson, postJson } from '../../shared/api/client'
+import { deleteJson, getJson, patchJson, postJson } from '../../shared/api/client'
 
 /** Permiso que hace visible el módulo; registrar exige además `.manage`. */
 export const LABOR_VIEW_PERMISSION = 'production.labor.view'
@@ -38,6 +38,8 @@ export interface LaborCostCentre {
 }
 
 export interface LaborRoster {
+  supports_photo_inbox?: boolean
+  supports_intervals?: boolean
   personal: LaborPerson[]
   procesos: LaborProcess[]
   ots: LaborOrder[]
@@ -69,6 +71,27 @@ export interface LaborDay {
   fecha: string
   registros: LaborRecord[]
   totales_por_persona: LaborDayTotal[]
+  tramos?: LaborInterval[]
+}
+
+export interface LaborInterval {
+  id: number
+  personal_id: number
+  fecha_trabajo: string
+  inicio: string
+  fin: string
+  hora_inicio: string
+  hora_fin: string
+  fin_dia_siguiente: boolean
+  ot_id: number | null
+  proceso_id: number | null
+  centro_costo: string | null
+  horas: string
+  tipo_hora: HourType | null
+  nota: string | null
+  activo: boolean
+  version: number
+  imputaciones: { registro_id: number; horas: string }[]
 }
 
 /** Carga del cierre de turno: una sola cifra de horas, sin tipo.
@@ -76,6 +99,7 @@ export interface LaborDay {
 El servidor la reparte entre jornal y horas extra con la jornada de 8 horas,
 así que la pantalla no pregunta algo que se puede deducir. */
 export interface NewLaborRecord {
+  idempotency_key?: string
   personal_id: number
   /** La OT, o el centro de costo cuando el trabajo no pertenece a ninguna. */
   ot_id?: number
@@ -90,6 +114,27 @@ export interface NewLaborRecord {
    */
   tipo_hora?: HourType
   nota?: string
+}
+
+export interface NewLaborInterval extends NewLaborRecord {
+  idempotency_key: string
+  hora_inicio: string
+  hora_fin: string
+  fin_dia_siguiente: boolean
+}
+
+export function createLaborInterval(payload: NewLaborInterval) {
+  return postJson<{ data: LaborInterval }>('/api/v1/production/labor/intervals', payload).then((result) => result.data)
+}
+
+export function updateLaborInterval(id: number, payload: NewLaborInterval & { version: number }) {
+  return patchJson<{ data: LaborInterval }>(`/api/v1/production/labor/intervals/${id}`, payload).then((result) => result.data)
+}
+
+export function removeLaborInterval(id: number, version: number, operationKey: string) {
+  return postJson<{ data: LaborInterval }>(`/api/v1/production/labor/intervals/${id}/void`, {
+    version, idempotency_key: operationKey,
+  }).then((result) => result.data)
 }
 
 /** Horas de jornada completa; lo que pasa de ahí en el día es H.S. */
@@ -200,4 +245,10 @@ export function getOrderLaborBreakdown(
 /** Anula el registro: la fila deja de contar, pero no se borra del historial. */
 export function removeLaborRecord(id: number): Promise<void> {
   return deleteJson<{ data: LaborRecord }>(`/api/v1/production/labor/${id}`).then(() => undefined)
+}
+
+export function removeUnallocatedLabor(id: number, total: string, balance: string, operationKey: string) {
+  return postJson(`/api/v1/production/labor/${id}/unallocated/void`, {
+    horas_totales: total, horas_sin_tramo: balance, idempotency_key: operationKey,
+  })
 }

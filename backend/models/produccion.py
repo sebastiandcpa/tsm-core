@@ -694,6 +694,18 @@ class FotoSeguimientoCaptura(db.Model):
     to_dict = FotoSeguimiento.to_dict
 
 
+FotoSeguimiento.__table__.append_column(db.Column(
+    'origen_captura', db.String(24), nullable=True,
+    info={'pending_revision': '20260930_0076'},
+))
+
+
+class FotoSeguimientoOrigen(db.Model):
+    """0076 view: a capture instant includes its provenance."""
+    __table__ = FotoSeguimiento.__table__
+    to_dict = FotoSeguimiento.to_dict
+
+
 class ProcesoProduccion(db.Model):
     """Catálogo extensible de procesos productivos de la V2."""
 

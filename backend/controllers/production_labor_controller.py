@@ -4,10 +4,10 @@ import datetime
 import re
 import unicodedata
 
-from flask import jsonify, request
+from flask import current_app, jsonify, request
 from flask_login import current_user
 from sqlalchemy import case
-from sqlalchemy.exc import OperationalError, ProgrammingError
+from sqlalchemy.exc import IntegrityError, OperationalError, ProgrammingError
 from sqlalchemy.orm import selectinload
 
 from db_config import db
@@ -26,6 +26,9 @@ from services.personnel_directory import (
     position_reference_map, position_references,
 )
 from services.labor_reconciliation import daily_differences
+from services.labor_operations import intervals_available
+from services.photo_inbox import available as photo_inbox_available, enqueue_person, reconcile_person
+from services.production_labor_intervals import register_interval, change_interval, daily_intervals, remove_unallocated
 from services.production_labor_service import (
     COST_CENTERS, MONEY, ProductionLaborError, ProductionLaborService, daily_labor,
     decimal_input, integer_input, labor_metrics, order_labor_breakdown,
@@ -110,6 +113,15 @@ def _personnel_key(value):
 #: holds production.labor_cost.view for historical OT cost figures.
 RATE_MANAGE = 'production.personnel.rate.manage'
 COST_VIEW = 'production.labor_cost.view'
+
+
+def _resolve_photos(person_id, actor_id):
+    # The hours have already committed; integration failures cannot undo them.
+    try:
+        reconcile_person(person_id, actor_id=actor_id)
+    except Exception as error:
+        db.session.rollback()
+        current_app.logger.warning('photo_inbox_labor_pending person=%s error_type=%s', person_id, type(error).__name__)
 
 
 def _can_manage_rates():
@@ -532,7 +544,57 @@ def register_labor_routes(bp, api_error, permission_required):
             }}), 201
         except ProductionLaborError as exc:
             db.session.rollback()
-            return api_error('INVALID_LABOR', str(exc), 409)
+            return api_error(exc.code, str(exc), 409)
+        except IntegrityError:
+            db.session.rollback()
+            return api_error('OPERATION_CONFLICT', 'La carga coincide con otra operación. Recarga el día antes de repetir.', 409)
+
+    @bp.post('/production/labor/intervals')
+    @permission_required('production.labor.manage')
+    def create_labor_interval():
+        try:
+            interval = register_interval(_payload(), actor_id=current_user.id)
+            enqueue_person(interval.personal_id)
+            db.session.commit()
+            _resolve_photos(interval.personal_id, current_user.id)
+            return jsonify({'data': interval.to_dict()}), 201
+        except ProductionLaborError as exc:
+            db.session.rollback()
+            return api_error(exc.code, str(exc), 409)
+        except IntegrityError:
+            db.session.rollback()
+            return api_error('OPERATION_CONFLICT', 'La operación ya está siendo registrada. Recarga el día antes de repetir.', 409)
+
+    @bp.patch('/production/labor/intervals/<int:interval_id>')
+    @bp.post('/production/labor/intervals/<int:interval_id>/void')
+    @permission_required('production.labor.manage')
+    def update_labor_interval(interval_id):
+        try:
+            interval = change_interval(interval_id, _payload(), actor_id=current_user.id, void=request.method == 'POST')
+            enqueue_person(interval.personal_id)
+            db.session.commit()
+            _resolve_photos(interval.personal_id, current_user.id)
+            return jsonify({'data': interval.to_dict()})
+        except ProductionLaborError as exc:
+            db.session.rollback()
+            return api_error(exc.code, str(exc), 409)
+        except IntegrityError:
+            db.session.rollback()
+            return api_error('OPERATION_CONFLICT', 'Otro registro cambió mientras guardabas. Recarga el día antes de repetir.', 409)
+
+    @bp.post('/production/labor/<int:record_id>/unallocated/void')
+    @permission_required('production.labor.manage')
+    def void_unallocated_labor(record_id):
+        try:
+            record = remove_unallocated(record_id, _payload(), actor_id=current_user.id)
+            db.session.commit()
+            return jsonify({'data': record.to_dict(include_cost=current_user.has_permission(COST_VIEW))})
+        except ProductionLaborError as exc:
+            db.session.rollback()
+            return api_error(exc.code, str(exc), 409)
+        except IntegrityError:
+            db.session.rollback()
+            return api_error('OPERATION_CONFLICT', 'Otra operación cambió el saldo. Recarga el día.', 409)
 
     @bp.patch('/production/labor/<int:record_id>')
     @permission_required('production.labor.manage')
@@ -645,6 +707,8 @@ def register_labor_routes(bp, api_error, permission_required):
                 'id': process.id, 'codigo': process.codigo, 'nombre': process.nombre,
             } for process in processes],
             'ots': available,
+            'supports_intervals': intervals_available(),
+            'supports_photo_inbox': photo_inbox_available(),
             # Destinos para las horas que no pertenecen a ninguna OT.
             'centros_costo': [
                 {'codigo': code, 'nombre': name}
@@ -672,6 +736,7 @@ def register_labor_routes(bp, api_error, permission_required):
             'fecha': work_date.isoformat(),
             'registros': [record.to_dict(include_cost=include_cost) for record in records],
             'totales_por_persona': totals,
+            'tramos': [interval.to_dict() for interval in daily_intervals(work_date)],
         }})
 
     @bp.get('/production/labor/differences')

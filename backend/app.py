@@ -321,6 +321,8 @@ from models.auth_security import AuthLoginState, AuthPasswordResetRequest, AuthS
 from models.catalogo_ot import CatalogoOT
 from models.alcance_ot import AvanceLote, OTAlcance, OTEstructura, OTEstructuraTipo, Site
 from models.produccion import PackingList, ComponenteOT, BitacoraOT, FotoSeguimiento
+from models.production_labor_intervals import ProductionLaborInterval, ProductionLaborOperation
+from models.photo_inbox import PhotoInbox
 from models.documento_seguimiento import DocumentoSeguimiento
 from models.requerimiento import Requerimiento, RequerimientoDetalle
 from models.asistencia import AttendanceDevice, AttendanceEvent, AttendancePerson
@@ -726,7 +728,7 @@ _SPA_ROUTE_PATTERN = re.compile(
     r'|production-personnel'
     r'|planning'
     r'|attendance'
-    r'|labor'
+    r'|labor(?:/photos)?'
     r'|hours-comparison'
     r'|requirements(?:/new|/[^/]+(?:/edit)?)?'
     r'|warehouse(?:/orders/[^/]+)?'

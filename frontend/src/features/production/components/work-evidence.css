@@ -1,0 +1,76 @@
+/* One paper panel: section rules organize the operation without nested cards. */
+.execution-panel.execution-panel--manufacturing { background: var(--tsm-bg-surface); border-radius: var(--tsm-radius-panel); }
+.execution-panel.execution-panel--manufacturing .execution-panel__body { gap: 0; padding: 0 24px 24px; }
+.execution-panel.execution-panel--manufacturing .execution-section { padding: 24px 0; border: 0; border-bottom: 1px solid var(--tsm-border); border-radius: 0; background: transparent; }
+.execution-panel.execution-panel--manufacturing .execution-section h3, .execution-panel.execution-panel--manufacturing .execution-trace h3 { font-size: 16px; font-weight: 600; }
+.execution-panel.execution-panel--manufacturing .execution-section__header { flex-wrap: wrap; margin-bottom: 12px; }
+.execution-panel.execution-panel--manufacturing .execution-section__header span, .execution-panel.execution-panel--manufacturing .execution-panel__header p { font-size: 13px; font-weight: 500; }
+.execution-panel.execution-panel--manufacturing .execution-field-note, .execution-panel.execution-panel--manufacturing .execution-empty, .execution-panel.execution-panel--manufacturing .execution-completion p { font-size: 14px; font-weight: 400; line-height: 1.5; }
+.execution-panel.execution-panel--manufacturing .execution-banner { margin-top: 16px; font-size: 13px; font-weight: 500; }
+.execution-panel.execution-panel--manufacturing .execution-banner.is-info { border-color: var(--tsm-info-border); background: var(--tsm-info-bg); color: var(--tsm-info-fg); }
+.execution-panel.execution-panel--manufacturing .execution-button, .execution-panel.execution-panel--manufacturing .execution-row-actions button, .execution-panel.execution-panel--manufacturing .execution-optional-actions button { min-height: 44px; padding-inline: 14px; font-size: 14px; font-weight: 600; }
+.execution-panel.execution-panel--manufacturing .execution-icon-button { width: 44px; height: 44px; }
+.execution-panel.execution-panel--manufacturing label { font-size: 14px; font-weight: 500; }
+.execution-panel.execution-panel--manufacturing input, .execution-panel.execution-panel--manufacturing select, .execution-panel.execution-panel--manufacturing textarea { min-height: 44px; font-size: 16px; }
+.execution-panel.execution-panel--manufacturing .execution-form-grid { gap: 12px; }
+.execution-panel.execution-panel--manufacturing .execution-expandable { margin-top: 16px !important; padding: 16px 0 0 !important; border: 0 !important; border-top: 1px solid var(--tsm-border) !important; border-radius: 0; background: transparent; }
+.execution-panel.execution-panel--manufacturing .execution-expandable legend { padding: 0 8px 0 0; font-size: 14px; }
+.execution-panel.execution-panel--manufacturing .execution-expandable > p { font-size: 14px; line-height: 1.5; }
+.execution-panel.execution-panel--manufacturing .execution-team-row__person strong { font-size: 14px; }
+.execution-panel.execution-panel--manufacturing .execution-team-row__person p { font-size: 13px; font-weight: 500; }
+.execution-panel.execution-panel--manufacturing .execution-team-row { padding-block: 14px; }
+.execution-panel.execution-panel--manufacturing .execution-quantity-summary { border: 0; border-radius: 0; background: transparent; }
+.execution-panel.execution-panel--manufacturing .execution-quantity-summary div { padding: 8px 16px; }
+.execution-panel.execution-panel--manufacturing .execution-quantity-summary div:first-child { padding-left: 0; }
+.execution-panel.execution-panel--manufacturing .execution-quantity-summary dt { font-size: 13px; }
+.execution-panel.execution-panel--manufacturing .execution-quantity-summary dd { font-size: 24px; }
+.execution-panel.execution-panel--manufacturing .execution-optional-actions { flex-wrap: wrap; gap: 8px 20px; }
+.execution-panel.execution-panel--manufacturing .execution-optional-actions button { padding-inline: 0; }
+.execution-panel.execution-panel--manufacturing .execution-switch { min-height: 44px; gap: 10px; }
+.execution-panel.execution-panel--manufacturing .execution-trace { margin-top: 16px; border: 0; border-radius: 0; background: transparent; }
+.execution-panel.execution-panel--manufacturing .execution-trace > summary { min-height: 44px; padding: 12px 0; font-size: 14px; }
+.execution-panel.execution-panel--manufacturing .execution-trace__content { padding: 12px 0 0; }
+.execution-panel.execution-panel--manufacturing .execution-history li, .execution-panel.execution-panel--manufacturing .execution-trace-row { font-size: 13px; line-height: 1.5; }
+.execution-panel.execution-panel--manufacturing .execution-history li { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.execution-panel.execution-panel--manufacturing .execution-history li span { margin-left: auto; }
+.execution-panel.execution-panel--manufacturing .execution-history li p { width: 100%; }
+.work-evidence fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.work-evidence legend { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.execution-panel.execution-panel--manufacturing .work-evidence > .execution-field-note { margin-bottom: 16px; max-width: 70ch; }
+.work-evidence fieldset > button { margin-top: 16px; }
+.work-evidence-person { padding: 20px 0; border-bottom: 1px solid var(--tsm-border); }
+.work-evidence-person:last-child { border-bottom: 0; padding-bottom: 0; }
+.work-evidence-person header { display: flex; justify-content: space-between; align-items: start; gap: 16px; }
+.work-evidence-person header > div { min-width: 0; }
+.work-evidence-person strong { font-size: 15px; overflow-wrap: anywhere; }
+.execution-panel.execution-panel--manufacturing .work-evidence-person header p { margin: 5px 0 8px; font-size: 14px; color: var(--tsm-fg-subtle); font-variant-numeric: tabular-nums; }
+.work-evidence-person header button { flex-shrink: 0; max-width: 100%; overflow-wrap: anywhere; }
+.work-evidence-photos { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 12px; }
+.work-evidence-photos a { width: 144px; color: var(--tsm-fg-subtle); font-size: 12px; overflow-wrap: anywhere; text-underline-offset: 3px; }
+.work-evidence-photos a:focus-visible { outline: 2px solid var(--tsm-border-focus); outline-offset: 3px; }
+.work-evidence-photos img { width: 144px; height: 108px; object-fit: cover; display: block; margin-bottom: 6px; border-radius: var(--tsm-radius-control); }
+.execution-panel.execution-panel--manufacturing .work-evidence-warning { margin-top: 8px; color: var(--tsm-warning-fg); font-size: 14px; font-weight: 500; line-height: 1.5; }
+.work-demo { max-width: 1000px; margin: 0 auto; gap: 24px; }
+.work-demo > header p { max-width: 70ch; margin: 8px 0 0; color: var(--tsm-fg-subtle); font-size: 14px; line-height: 1.5; }
+.work-demo-back { min-height: 44px; margin-bottom: 12px; font-size: 14px; }
+.work-demo-picker { display: grid; gap: 8px; font-size: 14px; font-weight: 500; }
+.work-demo-picker select { width: 100%; min-width: 0; min-height: 44px; font: inherit; font-size: 16px; color: var(--tsm-fg-default); background: var(--tsm-bg-surface); border: 1px solid var(--tsm-border-strong); border-radius: var(--tsm-radius-control); padding: 8px 12px; }
+.work-demo-picker select:focus-visible { outline: 2px solid var(--tsm-border-focus); outline-offset: 2px; }
+@media (min-width: 681px) {
+  .work-demo > header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 24px; }
+  .work-demo > header .page-title { grid-column: 1; grid-row: 1; }
+  .work-demo > header .work-demo-back { grid-column: 2; grid-row: 1; margin: 0; }
+  .work-demo > header p { grid-column: 1 / -1; grid-row: 2; }
+}
+@media (max-width: 680px) {
+  .execution-panel.execution-panel--manufacturing .execution-panel__body { padding: 0 16px 20px; }
+  .execution-panel.execution-panel--manufacturing .execution-section { padding-block: 20px; }
+  .execution-panel.execution-panel--manufacturing .execution-button, .execution-panel.execution-panel--manufacturing .execution-row-actions button, .execution-panel.execution-panel--manufacturing .execution-optional-actions button, .execution-panel.execution-panel--manufacturing input, .execution-panel.execution-panel--manufacturing select, .execution-panel.execution-panel--manufacturing textarea { min-height: 48px; }
+  .execution-panel.execution-panel--manufacturing .execution-panel__title-row { flex-wrap: wrap; gap: 6px; }
+  .execution-panel.execution-panel--manufacturing .execution-panel__header h2 { white-space: normal; font-size: 16px; }
+  .execution-panel.execution-panel--manufacturing .execution-panel__header-actions { gap: 0; }
+  .execution-panel.execution-panel--manufacturing .execution-trace-row { flex-wrap: wrap; }
+  .execution-panel.execution-panel--manufacturing .execution-trace-row span { text-align: left; }
+  .work-evidence-person header { flex-direction: column; gap: 8px; }
+  .work-demo-picker select, .work-demo-back { min-height: 48px; }
+}

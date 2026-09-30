@@ -520,7 +520,7 @@ function OrderWorkspaceView({ orderId }: { orderId: number }) {
     if (driveFileIds.length === 0) return
     if (mode === 'photos') {
       void mutatePhotos('photos-drive', 'Fotografías publicadas desde Google Drive.', async () => {
-        const result = await publishTrackingPhotos(numericOrderId, driveFileIds)
+        const result = await publishTrackingPhotos(numericOrderId, driveFileIds, data?.tracking.photos ?? [])
         setBrokenPhotos([])
         setDrivePicker(null)
         return result

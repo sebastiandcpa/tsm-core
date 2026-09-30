@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SessionProvider } from '../../shared/session'
@@ -92,12 +92,17 @@ function json(body: unknown, status = 200): Response {
   } as Response
 }
 
-function mockApi(day: unknown = emptyDay, deleteFailure = false) {
+function mockApi(day: unknown = emptyDay, deleteFailure = false, intervalSupport = false, failIntervalOnce = false) {
   const created: unknown[] = []
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input)
-    if (url.includes('/labor/roster')) return json({ data: roster })
+    if (url.includes('/labor/roster')) return json({ data: { ...roster, supports_intervals: intervalSupport } })
     if (url.includes('/labor/differences')) return json({ data: differences })
+    if (url.includes('/labor/intervals') || url.includes('/unallocated/void')) {
+      created.push(JSON.parse(String(init?.body)))
+      if (failIntervalOnce && created.length === 1) throw new TypeError('Respuesta perdida')
+      return json({ data: { id: 900 } }, 201)
+    }
     if (url.includes('/labor/daily') && init?.method === 'POST') {
       created.push(JSON.parse(String(init.body)))
       return json({ data: { registros: [{ id: 900 }] } }, 201)
@@ -146,6 +151,60 @@ afterEach(() => {
 })
 
 describe('Tareo diario', () => {
+  it.each([['08:01', '1 min'], ['08:15', '15 min'], ['08:59', '59 min']])('muestra la duración hasta %s sin redondear a cero', async (until, label) => {
+    mockApi(emptyDay, false, true)
+    const actor = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    renderPage()
+    await screen.findByRole('heading', { name: 'Agregar horas' })
+    await actor.click(screen.getByRole('button', { name: 'Desde y hasta' }))
+    fireEvent.change(screen.getByLabelText('Desde'), { target: { value: '08:00' } })
+    fireEvent.change(screen.getByLabelText('Hasta'), { target: { value: until } })
+    expect(screen.getByText(label)).toBeTruthy()
+  })
+
+  it('calcula un tramo y conserva su identificador al repetir tras una respuesta perdida', async () => {
+    const { created, fetchMock } = mockApi(emptyDay, false, true, true)
+    const actor = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    renderPage()
+    await screen.findByRole('heading', { name: 'Agregar horas' })
+    await pick(actor, /Trabajador/, 'genaro', /Genaro/)
+    await pick(actor, /Orden de trabajo/, '0126', /2026-0126/)
+    await actor.selectOptions(screen.getByLabelText(/Proceso/), '3')
+    await actor.click(screen.getByRole('button', { name: 'Desde y hasta' }))
+    const from = screen.getByLabelText('Desde')
+    const until = screen.getByLabelText('Hasta')
+    // Native time controls expose their complete HH:MM value on change.
+    fireEvent.change(from, { target: { value: '08:15' } })
+    fireEvent.change(until, { target: { value: '10:45' } })
+    await actor.click(screen.getByRole('button', { name: 'Guardar horas' }))
+    await screen.findByRole('alert')
+    await actor.click(screen.getByRole('button', { name: 'Guardar horas' }))
+    await waitFor(() => expect(created).toHaveLength(2))
+    expect(created[1]).toEqual(created[0])
+    expect(created[0]).toMatchObject({
+      hora_inicio: '08:15', hora_fin: '10:45', horas_trabajadas: '2.500', fin_dia_siguiente: false,
+      personal_id: 11, ot_id: 101, proceso_id: 3, idempotency_key: expect.any(String),
+    })
+    expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith('/labor/intervals'))).toBe(true)
+  })
+
+  it('muestra una sola vez las horas con tramo y quita sólo el saldo manual', async () => {
+    const interval = {
+      id: 71, personal_id: 11, fecha_trabajo: '2026-09-21', hora_inicio: '08:00', hora_fin: '10:00',
+      fin_dia_siguiente: false, ot_id: 101, proceso_id: 3, centro_costo: null, horas: '2.000',
+      tipo_hora: null, version: 1, imputaciones: [{ registro_id: 501, horas: '2.000' }],
+    }
+    const { created } = mockApi({ ...filledDay, tramos: [interval] }, false, true)
+    const actor = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    renderPage()
+    await screen.findByRole('heading', { name: 'Agregar horas' })
+    expect(screen.getByText('08:00–10:00')).toBeTruthy()
+    await actor.click(screen.getAllByRole('button', { name: 'Quitar' })[0])
+    await actor.click(await screen.findByRole('button', { name: 'Quitar horas' }))
+    await waitFor(() => expect(created).toHaveLength(1))
+    expect(created[0]).toMatchObject({ horas_totales: '6.000', horas_sin_tramo: '4.000', idempotency_key: expect.any(String) })
+  })
+
   it('registra en cuatro pasos y deja lista a la persona para su siguiente OT', async () => {
     const { created } = mockApi()
     const actor = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })

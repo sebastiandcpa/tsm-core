@@ -1,5 +1,5 @@
 """Production command adapter; retains existing RBAC and transaction ownership."""
-from flask import current_app, jsonify, request
+from flask import current_app, jsonify, request, Response
 from flask_login import current_user
 from sqlalchemy.exc import IntegrityError
 
@@ -50,6 +50,52 @@ def _context(progress_id, lock=False):
 
 
 def register_execution_routes(bp, api_error, permission_required):
+    @bp.get('/production/progress/<int:progress_id>/personnel-evidence')
+    @permission_required('production.personnel.assign')
+    def suggested_execution_personnel(progress_id):
+        if not get_schema_capabilities().supports_v6_production_labor:
+            return api_error('SCHEMA_REQUIRED', 'Las sugerencias requieren el esquema de tareo.', 409)
+        if not get_schema_capabilities().supports_v5_production_execution:
+            return api_error('SCHEMA_REQUIRED', 'Ejecución requiere Database V5.5 o posterior.', 409)
+        context = _context(progress_id)
+        if context is None:
+            return api_error('NOT_FOUND', 'El avance no está disponible.', 404)
+        from services.production_work_evidence import personnel_evidence
+        try:
+            progress, packing = context
+            Execution._assert_operable(progress)
+            return jsonify({'data': personnel_evidence(progress, packing,
+                request.args.get('since'), request.args.get('until'),
+                include_hours=current_user.has_permission('production.labor.view'),
+                include_photos=current_user.has_permission('photos.view'))})
+        except ProductionExecutionError as exc:
+            return api_error('INVALID_EVIDENCE', str(exc), 409)
+
+    @bp.get('/production/progress/<int:progress_id>/personnel-evidence/photos/<int:photo_id>')
+    @permission_required('production.personnel.assign')
+    def execution_evidence_photo(progress_id, photo_id):
+        if not current_user.has_permission('photos.view'):
+            return api_error('PERMISSION_DENIED', 'No tienes permiso para consultar fotografías.', 403)
+        if not get_schema_capabilities().supports_photo_batches:
+            return api_error('SCHEMA_REQUIRED', 'La bandeja de fotografías requiere actualización.', 409)
+        context = _context(progress_id)
+        if context is None:
+            return api_error('NOT_FOUND', 'El avance no está disponible.', 404)
+        progress, packing = context
+        from models.photo_inbox import PhotoInbox
+        photo = db.session.get(PhotoInbox, photo_id)
+        if (not photo or not photo.almacenada or photo.revisar_pendiente
+                or photo.estado not in {'LISTA', 'PUBLICADA'}
+                or (photo.ot_id, photo.proceso_id) != (packing.ot_id, progress.proceso_id)):
+            return api_error('NOT_FOUND', 'La fotografía no pertenece a esta OT y proceso.', 404)
+        try:
+            from services.photo_inbox_storage import get_storage
+            content, mime = get_storage().thumbnail(photo)
+            return Response(content, mimetype=mime, headers={'Cache-Control': 'private, no-store'})
+        except Exception:
+            current_app.logger.warning('execution_evidence_photo_unavailable id=%s', photo_id)
+            return api_error('PHOTO_UNAVAILABLE', 'No se pudo cargar la fotografía.', 503)
+
     @bp.get('/production/personnel')
     @permission_required('production.personnel.assign')
     def execution_personnel():
@@ -87,6 +133,7 @@ def register_execution_routes(bp, api_error, permission_required):
             'edit': writable and current_user.has_permission('production.edit'),
             'assign': writable and current_user.has_permission('production.personnel.assign'),
             'incident': writable and current_user.has_permission('production.incident.create'),
+            'evidence': writable and current_user.has_permission('production.personnel.assign'),
         }
         return jsonify({'data': payload})
 
@@ -98,6 +145,7 @@ def register_execution_routes(bp, api_error, permission_required):
             'start': 'production.edit', 'pause': 'production.edit', 'resume': 'production.edit',
             'close-session': 'production.edit', 'annul-session': 'production.edit',
             'record': 'production.edit', 'complete': 'production.edit', 'adjust': 'production.edit',
+            'dates': 'production.edit',
             'report-incident': 'production.incident.create',
             'review-incident': 'production.edit', 'resolve-incident': 'production.edit',
         }
@@ -116,7 +164,7 @@ def register_execution_routes(bp, api_error, permission_required):
                 return api_error('NOT_FOUND', 'El avance no está disponible.', 404)
             progress, packing = context
             expected = _integer(data, 'expected_version')
-            event_command = command in {'start', 'pause', 'resume', 'record', 'complete', 'adjust'}
+            event_command = command in {'start', 'pause', 'resume', 'record', 'complete', 'adjust', 'dates'}
             key = _text(data, 'idempotency_key', 160, required=True) if event_command else None
             replay = EventoProduccion.query.filter_by(idempotency_key=key).first() if key else None
             if not replay and expected != int(packing.version or 1):
@@ -124,7 +172,11 @@ def register_execution_routes(bp, api_error, permission_required):
                 return api_error('VERSION_CONFLICT', 'Otra persona modificó el lote. Recarga antes de registrar.', 409)
             Execution._assert_operable(progress)
             actor = {'actor_name': current_user.nombre or f'Usuario {current_user.id}', 'user_id': current_user.id}
-            if command == 'assign':
+            if command == 'dates':
+                from services.production_work_evidence import declare_dates
+                declare_dates(progress_id, data.get('real_start'), data.get('real_end'), key,
+                    **actor, reason=_text(data, 'reason'))
+            elif command == 'assign':
                 Execution.assign(progress_id, _integer(data, 'personnel_id'), _text(data, 'role', 20, True), user_id=current_user.id)
             elif command in {'start', 'end-assignment'}:
                 assignment_id = _integer(data, 'assignment_id')

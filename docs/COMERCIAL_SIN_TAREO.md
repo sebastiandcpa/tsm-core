@@ -21,3 +21,18 @@ las mejoras de intervalos o bandeja fotográfica que continúan en desarrollo.
 Validación: 40 pruebas backend (matriz, rechazo de consulta global, consulta
 por OT y migración), 79 frontend (menú y seguimiento), compilación correcta.
 Todas las pruebas usan una base SQLite desechable.
+
+## Publicación autorizada: 30/09/2026
+
+Commit aislado `0554858cfa85f547cd7f76b8ad444b738ae6464b`, enviado a
+`redesign/erp-plant-ui`. GitHub Actions 36759822800 construyó la imagen Docker;
+Azure usa `tsmcoreac2026.azurecr.io/tsm-core:0554858`, digest
+`sha256:ec84a06df85e6a1d4103a7e7e3bf45d5b951d9c9a650b47c7eca6657ffd0ba15`.
+La revisión `tsm-core-stg--comercial-0554858` está saludable con 100% del tráfico.
+
+Se aplicó únicamente `0075 -> 0078`. Dentro del contenedor, el rol real
+Comercial carece de los tres permisos de tareo y conserva consulta de costos.
+Las consultas globales responden 403 y el detalle por OT responde 200. La
+sesión publica los permisos actualizados. `/health/live` y `/health` del
+dominio público responden 200. La base no contiene la nueva bandeja de fotos.
+Los archivos de las mejoras en curso permanecen locales y sin publicar.
