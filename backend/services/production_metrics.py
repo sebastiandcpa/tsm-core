@@ -8,9 +8,9 @@ from collections.abc import Mapping
 PROCESS_DEFINITIONS = (
     ('hab', 'Habilitado', 'hab_real', 12.0, 'tracking-stage-blue'),
     ('arm', 'Armado', 'arm_real', 24.0, 'tracking-stage-orange'),
-    ('sol', 'Soldado', 'sol_real', 28.0, 'tracking-stage-sky'),
+    ('sol', 'Soldadura', 'sol_real', 28.0, 'tracking-stage-sky'),
     ('lim', 'Limpieza', 'lim_real', 12.0, 'tracking-stage-red'),
-    ('lib', 'Liberacion', 'lib_real', 6.0, 'tracking-stage-green'),
+    ('lib', 'Liberación', 'lib_real', 6.0, 'tracking-stage-green'),
     ('gal', 'Galvanizado', 'gal_real', 6.0, 'tracking-stage-teal'),
     ('are', 'Arenado', 'are_real', 6.0, 'tracking-stage-violet'),
     ('pin', 'Pintado', 'pin_real', 6.0, 'tracking-stage-rose'),

@@ -50,6 +50,14 @@ def _has_execution_history(component_scope):
     ):
         return True
     from utils.schema_capabilities import get_schema_capabilities
+    if getattr(get_schema_capabilities(), 'supports_structure_batches', False):
+        # El libro de avance por estructuras es historia aunque un lote
+        # anulado haya devuelto la cantidad a cero.
+        from models.alcance_ot import AvanceLoteLinea
+        if _has_row(select(AvanceLoteLinea.id).where(
+            AvanceLoteLinea.avance_id.in_(progress_scope)
+        )):
+            return True
     if get_schema_capabilities().supports_v5_production_execution:
         from models.produccion import EventoProduccion, IncidenciaProduccion
         return (

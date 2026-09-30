@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xhtml="http://www.w3.org/1999/xhtml" width="1400" height="1010" viewBox="0 0 1400 1010">
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#A7B4C2"/></marker></defs>
+<rect width="1400" height="1010" fill="#FFFFFF"/>
+<rect width="1400" height="12" fill="#25689B"/>
+<text x="66" y="70" font-family="Arial" font-size="39" font-weight="700" fill="#263445">Mapa de procesos</text>
+<text x="67" y="113" font-family="Arial" font-size="23" fill="#64748B">Top Solution Metal S.A.C. · vista propuesta para el análisis comercial</text>
+<rect x="65" y="165" width="270" height="65" rx="14" fill="#F5F7F9" stroke="#A7B4C2" stroke-width="3"/>
+<foreignObject x="65" y="165" width="270" height="65"><div xmlns="http://www.w3.org/1999/xhtml" style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;padding:10px;box-sizing:border-box;font: 700 24px Arial,sans-serif;color:#263445;text-align:center;line-height:1.2"><span>NECESIDAD DEL CLIENTE</span></div></foreignObject>
+<rect x="65" y="260" width="270" height="80" rx="14" fill="#263445" stroke="#263445" stroke-width="3"/>
+<foreignObject x="65" y="260" width="270" height="80"><div xmlns="http://www.w3.org/1999/xhtml" style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;padding:10px;box-sizing:border-box;font: 700 27px Arial,sans-serif;color:#FFFFFF;text-align:center;line-height:1.2"><span>ESTRATÉGICOS</span></div></foreignObject>
+<rect x="380" y="255" width="400" height="90" rx="14" fill="#FFFFFF" stroke="#A7B4C2" stroke-width="3"/>
+<foreignObject x="380" y="255" width="400" height="90"><div xmlns="http://www.w3.org/1999/xhtml" style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;padding:10px;box-sizing:border-box;font: 400 28px Arial,sans-serif;color:#263445;text-align:center;line-height:1.2"><span>Dirección general</span></div></foreignObject>
+<rect x="825" y="255" width="490" height="90" rx="14" fill="#FFFFFF" stroke="#A7B4C2" stroke-width="3"/>
+<foreignObject x="825" y="255" width="490" height="90"><div xmlns="http://www.w3.org/1999/xhtml" style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;padding:10px;box-sizing:border-box;font: 400 26px Arial,sans-serif;color:#263445;text-align:center;line-height:1.2"><span>Metas y criterios de rentabilidad<br/>(propuesto)</span></div></foreignObject>
+<rect x="65" y="420" width="270" height="105" rx="14" fill="#263445" stroke="#263445" stroke-width="3"/>
+<foreignObject x="65" y="420" width="270" height="105"><div xmlns="http://www.w3.org/1999/xhtml" style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;padding:10px;box-sizing:border-box;font: 700 27px Arial,sans-serif;color:#FFFFFF;text-align:center;line-height:1.2"><span>MISIONALES</span></div></foreignObject>
+<rect x="375" y="410" width="205" height="120" rx="14" fill="#EAF2F9" stroke="#25689B" stroke-width="3"/>
+<foreignObject x="375" y="410" width="205" height="120"><div xmlns="http://www.w3.org/1999/xhtml" style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;padding:10px;box-sizing:border-box;font: 700 20px Arial,sans-serif;color:#263445;text-align:center;line-height:1.2"><span>Comercial<br/>Solicitud, cotización y cierre</span></div></foreignObject>
+<rect x="605" y="415" width="170" height="110" rx="14" fill="#EAF2F9" stroke="#25689B" stroke-width="3"/>
+<foreignObject x="605" y="415" width="170" height="110"><div xmlns="http://www.w3.org/1999/xhtml" style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;padding:10px;box-sizing:border-box;font: 700 22px Arial,sans-serif;color:#263445;text-align:center;line-height:1.2"><span>OT<br/>aprobada</span></div></foreignObject>
+<rect x="800" y="415" width="205" height="110" rx="14" fill="#EAF2F9" stroke="#25689B" stroke-width="3"/>
+<foreignObject x="800" y="415" width="205" height="110"><div xmlns="http://www.w3.org/1999/xhtml" style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;padding:10px;box-sizing:border-box;font: 700 22px Arial,sans-serif;color:#263445;text-align:center;line-height:1.2"><span>Ingeniería<br/>Planos y materiales</span></div></foreignObject>
+<rect x="1030" y="415" width="135" height="110" rx="14" fill="#EAF2F9" stroke="#25689B" stroke-width="3"/>
+<foreignObject x="1030" y="415" width="135" height="110"><div xmlns="http://www.w3.org/1999/xhtml" style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;padding:10px;box-sizing:border-box;font: 700 22px Arial,sans-serif;color:#263445;text-align:center;line-height:1.2"><span>Fabricación</span></div></foreignObject>
+<rect x="1190" y="415" width="135" height="110" rx="14" fill="#EAF2F9" stroke="#25689B" stroke-width="3"/>
+<foreignObject x="1190" y="415" width="135" height="110"><div xmlns="http://www.w3.org/1999/xhtml" style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;padding:10px;box-sizing:border-box;font: 700 22px Arial,sans-serif;color:#263445;text-align:center;line-height:1.2"><span>Entrega</span></div></foreignObject>
+<rect x="65" y="655" width="270" height="80" rx="14" fill="#263445" stroke="#263445" stroke-width="3"/>
+<foreignObject x="65" y="655" width="270" height="80"><div xmlns="http://www.w3.org/1999/xhtml" style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;padding:10px;box-sizing:border-box;font: 700 27px Arial,sans-serif;color:#FFFFFF;text-align:center;line-height:1.2"><span>DE APOYO</span></div></foreignObject>
+<rect x="375" y="645" width="205" height="100" rx="14" fill="#F5F7F9" stroke="#A7B4C2" stroke-width="3"/>
+<foreignObject x="375" y="645" width="205" height="100"><div xmlns="http://www.w3.org/1999/xhtml" style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;padding:10px;box-sizing:border-box;font: 400 24px Arial,sans-serif;color:#263445;text-align:center;line-height:1.2"><span>Costos y<br/>presupuestos</span></div></foreignObject>
+<rect x="605" y="645" width="205" height="100" rx="14" fill="#F5F7F9" stroke="#A7B4C2" stroke-width="3"/>
+<foreignObject x="605" y="645" width="205" height="100"><div xmlns="http://www.w3.org/1999/xhtml" style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;padding:10px;box-sizing:border-box;font: 400 24px Arial,sans-serif;color:#263445;text-align:center;line-height:1.2"><span>Logística y<br/>compras</span></div></foreignObject>
+<rect x="835" y="645" width="205" height="100" rx="14" fill="#F5F7F9" stroke="#A7B4C2" stroke-width="3"/>
+<foreignObject x="835" y="645" width="205" height="100"><div xmlns="http://www.w3.org/1999/xhtml" style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;padding:10px;box-sizing:border-box;font: 400 24px Arial,sans-serif;color:#263445;text-align:center;line-height:1.2"><span>Almacén</span></div></foreignObject>
+<rect x="1065" y="645" width="260" height="100" rx="14" fill="#F5F7F9" stroke="#A7B4C2" stroke-width="3"/>
+<foreignObject x="1065" y="645" width="260" height="100"><div xmlns="http://www.w3.org/1999/xhtml" style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;padding:10px;box-sizing:border-box;font: 400 24px Arial,sans-serif;color:#263445;text-align:center;line-height:1.2"><span>Administración<br/>y finanzas</span></div></foreignObject>
+<rect x="375" y="835" width="950" height="76" rx="14" fill="#EAF4EE" stroke="#2D715D" stroke-width="3"/>
+<foreignObject x="375" y="835" width="950" height="76"><div xmlns="http://www.w3.org/1999/xhtml" style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;padding:10px;box-sizing:border-box;font: 700 26px Arial,sans-serif;color:#263445;text-align:center;line-height:1.2"><span>Producto entregado · venta cumplida · opción de recompra</span></div></foreignObject>
+<foreignObject x="65" y="935" width="1260" height="40"><div xmlns="http://www.w3.org/1999/xhtml" style="width:100%;height:100%;display:flex;align-items:center;justify-content:flex-start;padding:16px;box-sizing:border-box;font: 400 20px Arial,sans-serif;color:#64748B;text-align:left;line-height:1.2"><span>El orden de categorías es una propuesta académica; las áreas y el flujo OT provienen del documento entregado.</span></div></foreignObject>
+<polyline points="335,197 350,197 350,470 375,470" fill="none" stroke="#A7B4C2" stroke-width="3" marker-end="url(#arrow)"/>
+<polyline points="580,470 605,470" fill="none" stroke="#A7B4C2" stroke-width="3" marker-end="url(#arrow)"/>
+<polyline points="775,470 800,470" fill="none" stroke="#A7B4C2" stroke-width="3" marker-end="url(#arrow)"/>
+<polyline points="1005,470 1030,470" fill="none" stroke="#A7B4C2" stroke-width="3" marker-end="url(#arrow)"/>
+<polyline points="1165,470 1190,470" fill="none" stroke="#A7B4C2" stroke-width="3" marker-end="url(#arrow)"/>
+<polyline points="1070,345 1070,375 475,375 475,415" fill="none" stroke="#A7B4C2" stroke-width="3" marker-end="url(#arrow)"/>
+<polyline points="475,645 475,525" fill="none" stroke="#A7B4C2" stroke-width="3" marker-end="url(#arrow)"/>
+<polyline points="705,645 705,580 900,580 900,525" fill="none" stroke="#A7B4C2" stroke-width="3" marker-end="url(#arrow)"/>
+<polyline points="940,645 940,590 1255,590 1255,525" fill="none" stroke="#A7B4C2" stroke-width="3" marker-end="url(#arrow)"/>
+<polyline points="1325,470 1350,470 1350,873 1325,873" fill="none" stroke="#A7B4C2" stroke-width="3" marker-end="url(#arrow)"/>
+</svg>

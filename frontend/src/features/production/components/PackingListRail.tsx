@@ -13,7 +13,7 @@ export function PackingListRail({ items, activeId, onSelect, canManage, onManage
   return (
     <aside className="production-rail" aria-label="Packing Lists y sites de la orden">
       <header>
-        <p>Packing Lists / Sites</p>
+        <p><Icon name="table" />Packing Lists</p>
         <div className="production-rail__heading-actions">
           <span>{items.length}</span>
           {canManage && <button type="button" onClick={onManage} aria-label="Administrar Packing Lists">Gestionar</button>}
@@ -33,7 +33,7 @@ export function PackingListRail({ items, activeId, onSelect, canManage, onManage
           >
             <span>
               <strong title={item.name}>{item.name}</strong>
-              <small>{item.site || 'Sin site'} · {item.component_count} ítems</small>
+              <small>{item.site || 'Sin site'} · {item.component_count} {item.component_count === 1 ? 'elemento' : 'elementos'}</small>
             </span>
             <Icon name="chevron" />
           </button>

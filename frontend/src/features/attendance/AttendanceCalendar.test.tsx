@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, it, vi } from 'vitest'
 import { AttendanceCalendar } from './AttendanceCalendar'
@@ -70,4 +70,43 @@ it('marca el feriado en el día elegido, no en el de hoy', async () => {
         && String(options.body).includes(day) && String(options.body).includes('Fiesta patronal')
     })).toBe(true)
   })
+})
+
+it('muestra los cumpleaños del mes del personal activo, sin filtrar por grupo', async () => {
+  const people = [
+    { id: 1, name: 'Ana Activa', group: 'PRODUCTION', active: true, birth_date: `1990-${month.slice(5)}-01` },
+    { id: 2, name: 'Otro Grupo', group: 'OFFICE_SAC', active: true, birth_date: `1985-${month.slice(5)}-01` },
+    { id: 3, name: 'Baja Reciente', group: 'PRODUCTION', active: false, birth_date: `1980-${month.slice(5)}-01` },
+    { id: 4, name: 'Otro Mes', group: 'PRODUCTION', active: true, birth_date: `1991-${month.slice(5) === '01' ? '02' : '01'}-15` },
+  ]
+  vi.stubGlobal('fetch', vi.fn(async (path: RequestInfo | URL) => {
+    if (String(path).includes('/report/holidays')) return response([])
+    if (String(path).includes('/attendance/people')) return response(people)
+    return response({ rows: [], total: 0, page: 1, page_size: 1, daily: [] })
+  }))
+  render(<AttendanceCalendar />)
+  await userEvent.click(await screen.findByRole('button', { name: /Cumpleaños/ }))
+  const grid = screen.getByRole('grid')
+  await waitFor(() => expect(within(grid).getByText('Ana Activa')).toBeTruthy())
+  expect(within(grid).getByText('Otro Grupo')).toBeTruthy()
+  // Las bajas no aparecen en ninguna parte; otro mes, no en esta cuadrícula.
+  expect(screen.queryByText('Baja Reciente')).toBeNull()
+  expect(within(grid).queryByText('Otro Mes')).toBeNull()
+})
+
+it('explica un mes futuro sin presentar la falta de marcaciones como cero', async () => {
+  const next = new Date(Number(today.slice(0, 4)), Number(today.slice(5, 7)), 1)
+  sessionStorage.setItem('tsm.attendance.calendar.year', JSON.stringify(next.getFullYear()))
+  sessionStorage.setItem('tsm.attendance.calendar.month', JSON.stringify(next.getMonth()))
+  sessionStorage.setItem('tsm.attendance.calendar.selected', JSON.stringify(today))
+  const fetcher = stubApi([])
+
+  render(<AttendanceCalendar />)
+
+  expect(await screen.findByText('Este mes aún no ocurre. Las marcaciones aparecerán cuando lleguen sus fechas.')).toBeTruthy()
+  const summary = screen.getByLabelText('Resumen del mes')
+  expect(within(summary).getByText('Con marcaciones').nextElementSibling?.textContent).toBe('—')
+  expect(screen.getByText('Esta fecha aún no llega; todavía no hay marcaciones.')).toBeTruthy()
+  await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(2))
+  expect(fetcher.mock.calls.some(([path]) => String(path).includes('/attendance/history'))).toBe(false)
 })

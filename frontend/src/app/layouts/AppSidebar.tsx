@@ -7,7 +7,12 @@ import { Icon, type IconName } from '../../shared/ui/Icon'
 export interface NavItem {
   to: string
   label: string
-  /** Una línea sobre qué se hace en el módulo; se muestra en el desplegable. */
+  /**
+   * La descripción única del módulo: el desplegable del menú, el subtítulo de
+   * su página y el recorrido de bienvenida leen este mismo texto. Frase
+   * nominal, sin punto final, de 60 caracteres como máximo y sin jerga
+   * (docs/TIPOGRAFIA_MODULOS_AUDITORIA.md §5).
+   */
   description: string
   icon: IconName
   /** Permission the backend enforces on this section's data. */
@@ -46,14 +51,14 @@ export const TOP_LEVEL_ITEMS: NavItem[] = [
   {
     to: '/dashboard',
     label: 'Dashboard',
-    description: 'Indicadores y estado general de la operación.',
+    description: 'Estado actual de la fabricación y sus alertas',
     icon: 'dashboard',
     permission: 'dashboard.view',
   },
   {
     to: '/orders',
     label: 'Órdenes de trabajo',
-    description: 'Consulta las órdenes de trabajo y su información.',
+    description: 'Plazos, avance y estado de cada OT',
     icon: 'orders',
     permission: 'ot.view',
     matchPrefix: true,
@@ -65,7 +70,7 @@ export const TOP_LEVEL_ITEMS: NavItem[] = [
     // encienden un segundo item.
     to: '/production',
     label: 'Producción',
-    description: 'Monitorea el avance de la producción por OT.',
+    description: 'Avance por proceso y bloqueos de cada OT',
     icon: 'production',
     permission: 'production.tracking.view',
     ownedPrefixes: ['/production'],
@@ -73,7 +78,7 @@ export const TOP_LEVEL_ITEMS: NavItem[] = [
   {
     to: '/planning',
     label: 'Planeamiento',
-    description: 'Programa fechas, prioridades y carga por proceso.',
+    description: 'Fechas, prioridades y carga por proceso',
     icon: 'calendar',
     permission: 'planning.view',
   },
@@ -98,8 +103,8 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       {
         to: '/production-personnel',
-        label: 'Personal de Producción',
-        description: 'Altas, puestos, jornales y disponibilidad del equipo.',
+        label: 'Personal de producción',
+        description: 'Altas, puestos, jornales y disponibilidad del equipo',
         icon: 'people',
         permission: 'users.manage',
       },
@@ -111,7 +116,7 @@ export const NAV_GROUPS: NavGroup[] = [
         // resuelve al primer módulo que el usuario realmente tiene.
         to: '/attendance',
         label: 'Control de asistencia',
-        description: 'Presencia, últimas marcaciones y alertas de la jornada.',
+        description: 'Quién está en planta, marcaciones y alertas del día',
         icon: 'clock',
         permission: 'attendance.view',
       },
@@ -120,7 +125,7 @@ export const NAV_GROUPS: NavGroup[] = [
         // y proceso. El costo de esas horas vive detrás de otro permiso.
         to: '/labor',
         label: 'Tareo de producción',
-        description: 'Distribuye las horas del turno entre OT y procesos.',
+        description: 'Horas del turno por trabajador, OT y proceso',
         icon: 'timer',
         permission: 'production.labor.view',
       },
@@ -129,7 +134,7 @@ export const NAV_GROUPS: NavGroup[] = [
         // producción. No une los módulos: cada uno sigue con sus datos.
         to: '/hours-comparison',
         label: 'Comparación de horas',
-        description: 'Horas del marcador frente a horas cargadas a OT.',
+        description: 'Horas del marcador frente a horas cargadas a OT',
         icon: 'activity',
         permission: 'attendance.labor.compare',
       },
@@ -144,7 +149,7 @@ export const NAV_GROUPS: NavGroup[] = [
       {
         to: '/warehouse',
         label: 'Almacén',
-        description: 'Saldos, entregas y movimientos de materiales por OT.',
+        description: 'Lo solicitado, lo entregado y lo pendiente por OT',
         icon: 'warehouse',
         permission: 'warehouse.view',
         matchPrefix: true,
@@ -152,7 +157,7 @@ export const NAV_GROUPS: NavGroup[] = [
       {
         to: '/requirements',
         label: 'Requerimientos',
-        description: 'Compras y servicios pendientes, con su estado actual.',
+        description: 'Compras y servicios pendientes por OT, con su estado',
         icon: 'purchase',
         permission: 'requirements.view',
         matchPrefix: true,
@@ -167,14 +172,14 @@ export const NAV_GROUPS: NavGroup[] = [
       {
         to: '/reports',
         label: 'Reportes',
-        description: 'Genera entregables con el avance documentado de cada OT.',
+        description: 'Entregables con el avance documentado de cada OT',
         icon: 'reports',
         permission: 'reports.view',
       },
       {
         to: '/settings',
         label: 'Administración',
-        description: 'Accesos, roles, permisos y módulos habilitados.',
+        description: 'Usuarios, roles, módulos y reportes de soporte',
         icon: 'settings',
         permission: 'users.manage',
       },
@@ -184,6 +189,20 @@ export const NAV_GROUPS: NavGroup[] = [
 
 /** Lista plana, en el mismo orden en que aparecen en la barra. */
 export const NAV_ITEMS: NavItem[] = [...TOP_LEVEL_ITEMS, ...NAV_GROUPS.flatMap((group) => group.items)]
+
+/** Subtítulo de la página de un módulo: el mismo texto del menú. */
+export function moduleDescription(to: string): string {
+  return NAV_ITEMS.find((item) => item.to === to)?.description ?? ''
+}
+
+/**
+ * La pantalla principal de un módulo (o Mi perfil). Ahí el título de la
+ * página ya dice dónde se está; en las internas —detalle de OT, formularios—
+ * el título es otra cosa y el nombre del módulo orienta.
+ */
+export function isModuleRoot(pathname: string): boolean {
+  return pathname === '/profile' || NAV_ITEMS.some((item) => item.to === pathname)
+}
 
 /** Módulos de primer nivel que el usuario puede ver. */
 export function visibleTopLevel(user: CurrentUser | null): NavItem[] {

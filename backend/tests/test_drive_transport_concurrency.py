@@ -224,6 +224,17 @@ def test_the_pdf_preview_uses_the_same_repaired_transport(app, client, login, id
     )
     monkeypatch.setattr(documents, '_load_drive_file', fake_load)
     drive.reset_drive_client_cache()
+    # Leer un documento publicado exige documents.view además de ot.view; el
+    # «viewer» heredado es Producción Planta y no lo tiene. Gerencia sí.
+    from models.usuario import RolSistema, Usuario
+    from utils.production_schema import ensure_production_storage_schema
+
+    with app.app_context():
+        ensure_production_storage_schema()
+        db.session.get(Usuario, ids['users']['viewer']).roles = [
+            RolSistema.query.filter_by(clave='gerencia').one(),
+        ]
+        db.session.commit()
     login('viewer')
 
     response = client.get(f'/api/seguimiento/documentos/{document_id}/contenido')

@@ -60,6 +60,27 @@ ACCIONES = frozenset({
     'OT_DOCUMENTO_ORIGEN_CARGADO',
     'OT_REABIERTA',
     'OT_CANCELADA',
+    # Anticipación del recordatorio de vencimiento del Fin doc. de la OT.
+    'OT_AVISO_VENCIMIENTO_CONFIGURADO',
+    # Alcance operativo (20260928_0073): preparación, aclaraciones frente al
+    # documento, estructuras identificadas y su destino.
+    'OT_ALCANCE_PREPARADO',
+    'OT_ALCANCE_MODIFICADO',
+    'OT_ALCANCE_ACLARADO',
+    'OT_ALCANCE_CONFIRMADO',
+    'OT_ALCANCE_RETIRADO',
+    'OT_ESTRUCTURAS_CREADAS',
+    'OT_ESTRUCTURA_MODIFICADA',
+    'OT_ESTRUCTURA_SITE_ASIGNADO',
+    'OT_ESTRUCTURA_RETIRADA',
+    'SITE_REGISTRADO',
+    # Avance por estructuras (20260928_0074).
+    'OT_TIPO_ESTRUCTURA_REGISTRADO',
+    'OT_TIPO_ESTRUCTURA_MODIFICADO',
+    'OT_PLANTILLA_VINCULADA',
+    'OT_ESTRUCTURA_TIPO_ASIGNADO',
+    'AVANCE_LOTE_REGISTRADO',
+    'AVANCE_LOTE_ANULADO',
 })
 
 #: Acciones que no admiten un cambio sin explicación.
@@ -78,6 +99,13 @@ MOTIVO_OBLIGATORIO = frozenset({
     'AVANCE_CORREGIDO_MANUAL',
     'OT_REABIERTA',
     'OT_CANCELADA',
+    # Confirmar una cantidad distinta de la del documento, o retirar alcance,
+    # sin decir por qué es justo lo que el alcance operativo quiere evitar.
+    'OT_ALCANCE_ACLARADO',
+    'OT_ALCANCE_CONFIRMADO',
+    'OT_ALCANCE_RETIRADO',
+    'OT_ESTRUCTURA_RETIRADA',
+    'AVANCE_LOTE_ANULADO',
 })
 
 MAX_MOTIVO = 2000

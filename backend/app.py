@@ -319,6 +319,7 @@ def unauthorized():
 from models.usuario import Usuario
 from models.auth_security import AuthLoginState, AuthPasswordResetRequest, AuthSecurityEvent, AuthUserPresence
 from models.catalogo_ot import CatalogoOT
+from models.alcance_ot import AvanceLote, OTAlcance, OTEstructura, OTEstructuraTipo, Site
 from models.produccion import PackingList, ComponenteOT, BitacoraOT, FotoSeguimiento
 from models.documento_seguimiento import DocumentoSeguimiento
 from models.requerimiento import Requerimiento, RequerimientoDetalle
@@ -692,6 +693,13 @@ def react_assets(filename):
     return response
 
 
+@app.get('/tsm-sac-attendance-template.xlsx')
+def tsm_sac_attendance_template():
+    """Serve the sanitized attendance workbook copied from Vite's public dir."""
+    from flask import send_from_directory
+    return send_from_directory(str(_REACT_DIST), 'tsm-sac-attendance-template.xlsx')
+
+
 @app.get('/favicon.ico')
 def favicon():
     """Serve the current Vite-built icon at the conventional browser path."""
@@ -711,9 +719,9 @@ _SPA_ROUTE_PATTERN = re.compile(
     r'^('
     r'login'
     r'|dashboard'
-    # `orders/<id>/edit` es una ruta real del router; sin ella, recargar la
-    # pantalla de edicion devolvia 404.
-    r'|orders(?:/new|/[^/]+(?:/edit)?)?'
+    # `orders/<id>/edit` y `orders/<id>/reporte-fotografico` son rutas reales
+    # del router; sin ellas, recargar esas pantallas devolvia 404.
+    r'|orders(?:/new|/[^/]+(?:/edit|/reporte-fotografico)?)?'
     r'|production(?:/tracking|/orders/[^/]+)?'
     r'|production-personnel'
     r'|planning'

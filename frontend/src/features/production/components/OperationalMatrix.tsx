@@ -332,7 +332,7 @@ export function OperationalMatrix({
         <table className="production-matrix">
           <thead>
             <tr>
-              <th className="matrix-group matrix-group--identity" colSpan={6} scope="colgroup">Inf. general del elemento</th>
+              <th className="matrix-group matrix-group--identity" colSpan={6} scope="colgroup">Elemento</th>
               {processColumns.map((process) => (
                 <th
                   key={process.code}
@@ -345,20 +345,22 @@ export function OperationalMatrix({
                 </th>
               ))}
               {editableAction && <th className="matrix-col-actions" rowSpan={2} scope="col"><span className="sr-only">Acciones</span><Icon name="more" /></th>}
-              <th className="matrix-col-total" rowSpan={2} scope="col"><span>Avance</span><strong>Total</strong></th>
+              <th className="matrix-col-total" rowSpan={2} scope="col"><span>Avance</span><strong>total</strong></th>
             </tr>
             <tr>
               <th className="matrix-col-marca" scope="col">Marca</th>
-              <th className="matrix-col-cant" scope="col">Cant</th>
+              {/* Columnas fijas y angostas: la abreviatura se queda y su
+                  nombre completo va en el título y en el lector de pantalla. */}
+              <th className="matrix-col-cant" scope="col" title="Cantidad"><abbr title="Cantidad">Cant.</abbr></th>
               <th className="matrix-col-desc" scope="col">Descripción</th>
-              <th className="matrix-col-long" scope="col">Long mm</th>
-              <th className="matrix-col-weight" scope="col">Peso U. kg</th>
-              <th className="matrix-col-weight matrix-col-weight--total" scope="col">Peso T. kg</th>
+              <th className="matrix-col-long" scope="col" title="Longitud (mm)"><abbr title="Longitud">Long</abbr> mm</th>
+              <th className="matrix-col-weight" scope="col" title="Peso unitario (kg)">Peso <abbr title="unitario">U.</abbr> kg</th>
+              <th className="matrix-col-weight matrix-col-weight--total" scope="col" title="Peso total (kg)">Peso <abbr title="total">T.</abbr> kg</th>
               {processColumns.map((process) => (
                 <Fragment key={process.code}>
                   <th className="matrix-field" scope="col" title="Cantidad requerida del elemento para este proceso">Req.</th>
                   <th className="matrix-field matrix-field--real" scope="col" title="Cantidad ya fabricada en este proceso">Real</th>
-                  <th className="matrix-field matrix-field--pct" scope="col">% Av</th>
+                  <th className="matrix-field matrix-field--pct" scope="col" title="Porcentaje de avance del elemento en este proceso">% Av.</th>
                 </Fragment>
               ))}
             </tr>

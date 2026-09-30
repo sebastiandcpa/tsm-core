@@ -10,7 +10,7 @@ copias de ambas crearía dos cifras que pueden contradecirse sin ninguna regla
 que diga cuál manda, que es exactamente el problema del que venimos.
 """
 
-from datetime import date
+from datetime import date, datetime, timezone
 
 import pytest
 
@@ -18,6 +18,7 @@ from db_config import db
 from models.catalogo_ot import OTPlanProceso
 from models.produccion import (
     ComponenteOT, ProcesoProduccion, RutaProceso, RutaProduccion,
+    RutaProduccionOT, RutaVersion, RutaVersionProceso,
 )
 from models.usuario import RolSistema, Usuario
 from services.process_plan import process_plan
@@ -132,6 +133,55 @@ def test_a_component_without_a_route_adds_no_process(
     assert plan['items'] == []
     # Sin alcance no hay plan que completar; decir lo contrario sería peor.
     assert plan['complete'] is False
+
+
+def _own_route(order_id, codes, *, state='PUBLICADA'):
+    """La ruta propia de la OT, con los procesos en el orden dado."""
+    route = RutaProduccionOT(codigo=f'OT-{order_id}', nombre='Ruta de la OT', ot_id=order_id)
+    db.session.add(route)
+    db.session.flush()
+    published = state == 'PUBLICADA'
+    version = RutaVersion(
+        ruta_id=route.id, numero_version=1, estado=state, es_actual=published,
+        fecha_publicacion=datetime.now(timezone.utc) if published else None,
+    )
+    db.session.add(version)
+    db.session.flush()
+    for index, code in enumerate(codes, start=1):
+        process = ProcesoProduccion.query.filter_by(codigo=code).first()
+        if process is None:
+            process = ProcesoProduccion(codigo=code, nombre=code.upper(), orden=index * 10)
+            db.session.add(process)
+            db.session.flush()
+        db.session.add(RutaVersionProceso(
+            ruta_version_id=version.id, proceso_id=process.id, orden=index * 10, peso=10,
+        ))
+    db.session.commit()
+
+
+def test_the_orders_own_route_wins_over_the_component_route(
+    app, ids, routed, migrated_schema,
+):
+    """La OT 126 sólo lleva cinco procesos: su ruta propia es el alcance.
+
+    La ruta genérica de los componentes puede traer procesos que esta OT no
+    hace; el reporte fotográfico y el plan los mostraban igual.
+    """
+    with app.app_context():
+        _own_route(ids['ot'], ['hab', 'arm', 'sol', 'lim', 'gal'])
+        plan = process_plan(ids['ot'])
+
+    assert [item['code'] for item in plan['items']] == ['hab', 'arm', 'sol', 'lim', 'gal']
+    assert {item['kg'] for item in plan['items']} == {100.0}
+
+
+def test_an_unpublished_own_route_still_says_what_the_order_carries(
+    app, ids, routed, migrated_schema,
+):
+    with app.app_context():
+        _own_route(ids['ot'], ['arm', 'sol'], state='BORRADOR')
+
+    assert _codes(app, ids['ot']) == ['arm', 'sol']
 
 
 # --- el plan tecleado --------------------------------------------------------

@@ -5,8 +5,9 @@ import { Icon } from '../../shared/ui/Icon'
 import { GROUP_LABELS, GROUP_ORDER } from './types'
 import { DailyHoursChart, InsightStrip, StateTag, type DailyHours, type VisualTone } from './AttendanceVisuals'
 import { useAttendancePreference } from './useAttendancePreference'
+import { Segmented } from './AttendanceViews'
 import {
-  downloadReport, reportCsv, reportHours, reportXlsx, REPORT_ISSUES,
+  tsmSacTimesheetXlsx, downloadReport, reportCsv, reportHours, reportXlsx, REPORT_ISSUES,
   SHIFT_NAMES, type AttendanceExport,
 } from './attendanceReportExport'
 
@@ -27,6 +28,13 @@ const statusLabel: Record<string, string> = {
 const statusTone = (status: string): VisualTone => status === 'COMPLETE' ? 'green'
   : status === 'OPEN' ? 'blue' : status === 'UNSCHEDULED' ? 'neutral' : 'amber'
 
+/** Qué trae cada reporte, en una línea. */
+const KIND_HINTS = {
+  marks: 'Cada marcación del terminal, tal como llegó: hora, sentido y equipo.',
+  calculated: 'Jornal y horas extras calculados con el horario de cada persona.',
+  timesheet: 'Las horas del tareo, con ajustes y justificaciones; si el periodo está aprobado, la versión aprobada.',
+} as const
+
 export function AttendanceExports() {
   const [from, setFrom] = useAttendancePreference('exports.from', recentStart)
   const [to, setTo] = useAttendancePreference('exports.to', today)
@@ -40,6 +48,10 @@ export function AttendanceExports() {
   const [error, setError] = useState<Error | null>(null)
   const [holidays, setHolidays] = useState<Holiday[]>([])
   const [calendarError, setCalendarError] = useState<Error | null>(null)
+  const [productionMonth, setProductionMonth] = useState(() => today().slice(0, 7))
+  const [productionHalf, setProductionHalf] = useState<'1Q' | '2Q'>(() => Number(today().slice(8)) <= 15 ? '1Q' : '2Q')
+  const [productionNotice, setProductionNotice] = useState('')
+  const reportReadyToDownload = report && (report.kind !== 'timesheet' || report.period_status === 'APPROVED' || report.period_status === 'CLOSED')
 
   useEffect(() => {
     let alive = true
@@ -99,29 +111,61 @@ export function AttendanceExports() {
     } catch (reason) { setError(reason as Error) } finally { setDownloading(false) }
   }
 
+  async function downloadProduction() {
+    setDownloading(true); setError(null); setProductionNotice('')
+    try {
+      const start = `${productionMonth}-${productionHalf === '1Q' ? '01' : '16'}`
+      if (start > today()) throw new Error('Esa quincena aún no ha comenzado.')
+      const lastDay = productionHalf === '1Q' ? 15 : new Date(Date.UTC(Number(productionMonth.slice(0, 4)), Number(productionMonth.slice(5)), 0)).getUTCDate()
+      const end = [today(), `${productionMonth}-${String(lastDay).padStart(2, '0')}`].sort()[0]
+      const params = new URLSearchParams({ from: start, to: end, kind: 'timesheet', group: 'PRODUCTION', include_inactive: 'false' })
+      const response = await getJson<{ data: AttendanceExport }>(`/api/v1/attendance/report?${params}`)
+      const productionReport = response.data
+      const bytes = await tsmSacTimesheetXlsx(productionReport)
+      const approved = ['APPROVED', 'CLOSED'].includes(productionReport.period_status || '')
+        && productionReport.population_basis === 'APPROVED_SNAPSHOT'
+      downloadReport(bytes, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        `tareo_tsm_sac_${productionHalf}_${productionMonth}${productionReport.preview ? '_EJEMPLO' : approved ? '_APROBADO' : '_AVANCE'}.xlsx`)
+      setProductionNotice(productionReport.preview ? 'Descarga de ejemplo con datos ficticios.'
+        : approved ? 'Se descargó la versión aprobada.' : `Se descargó un avance hasta el ${end.split('-').reverse().join('/')}. Las horas pueden cambiar antes de aprobar.`)
+    } catch (reason) { setError(reason as Error) } finally { setDownloading(false) }
+  }
+
 
 
   return <section className="workspace-panel attendance-register" aria-label="Reportes de asistencia">
     <h2 className="sr-only">Reportes de asistencia</h2>
-    <p className="attendance-register__note">Elige marcaciones originales, asistencia calculada o el tareo revisado. Para recuperar una versión aprobada, usa el mismo rango y grupo del Tareo. Puedes consultar hasta 31 días.</p>
+    <p className="attendance-register__lead">Hasta 31 días. El formato quincenal de TSM SAC se puede descargar como avance o después de la aprobación.</p>
     <form onSubmit={generate}>
       <div className="attendance-register__filters attendance-register__filters--bar">
         <label>Desde<input type="date" required max={to} value={from} onChange={event => { setFrom(event.target.value); setReport(null) }} /></label>
         <label>Hasta<input type="date" required min={from} max={today()} value={to} onChange={event => { setTo(event.target.value); setReport(null) }} /></label>
         <label>Buscar personal<input type="search" placeholder="Nombre, documento o código" value={search} onChange={event => { setSearch(event.target.value); setReport(null) }} /></label>
         <label>Grupo<select value={group} onChange={event => { setGroup(event.target.value); setReport(null) }}><option value="">Todos los grupos</option>{GROUP_ORDER.map(value => <option key={value} value={value}>{GROUP_LABELS[value]}</option>)}</select></label>
-        <label>Tipo de reporte<select value={kind} onChange={event => { setKind(event.target.value as typeof kind); setReport(null) }}><option value="marks">Marcaciones originales</option><option value="calculated">Asistencia calculada</option><option value="timesheet">Tareo revisado</option></select></label>
+        <Segmented label="Tipo de reporte" value={kind} onChange={value => { setKind(value); setReport(null) }} options={[
+          { value: 'marks', label: 'Marcaciones' }, { value: 'calculated', label: 'Asistencia calculada' }, { value: 'timesheet', label: 'Tareo revisado' },
+        ]} />
         <label className="attendance-timesheet__toggle"><input type="checkbox" checked={includeInactive} onChange={event => { setIncludeInactive(event.target.checked); setReport(null) }} />Incluir inactivos</label>
       </div>
-      <div className="attendance-report-actions"><button className="button button--primary" disabled={busy}><Icon name="reports" size={15} />{busy ? 'Generando…' : 'Generar reporte'}</button>
-        {report && <><button type="button" className="button button--secondary" disabled={downloading} onClick={() => void download('xlsx')}><Icon name="download" size={15} />Descargar Excel</button><button type="button" className="button button--secondary" disabled={downloading} onClick={() => void download('csv')}><Icon name="download" size={15} />Descargar CSV</button></>}
+      <div className="attendance-export-toolbar">
+        <p className="attendance-register__hint">{KIND_HINTS[kind]}</p>
+        <div className="attendance-export-actions"><button className="button button--primary" disabled={busy}><Icon name="reports" size={15} />{busy ? 'Generando…' : 'Generar reporte'}</button>
+          {reportReadyToDownload && <><button type="button" className="button button--secondary" disabled={downloading} onClick={() => void download('xlsx')}><Icon name="download" size={15} />Descargar Excel</button><button type="button" className="button button--secondary" disabled={downloading} onClick={() => void download('csv')}><Icon name="download" size={15} />Descargar CSV</button></>}
+        </div>
       </div>
     </form>
+    <div className="attendance-production-export">
+      <div className="attendance-production-export__intro"><strong>Plantilla de producción · TSM SAC</strong><span>Elige mes y quincena. Si aún no termina, los días restantes quedan vacíos.</span></div>
+      <label>Mes<input type="month" max={today().slice(0, 7)} value={productionMonth} onChange={event => { setProductionMonth(event.target.value); setProductionNotice('') }} /></label>
+      <label>Quincena<select value={productionHalf} onChange={event => { setProductionHalf(event.target.value as '1Q' | '2Q'); setProductionNotice('') }}><option value="1Q">1Q · días 1–15</option><option value="2Q">2Q · día 16 al fin de mes</option></select></label>
+      <button type="button" className="button button--secondary" disabled={downloading || !productionMonth || `${productionMonth}-${productionHalf === '1Q' ? '01' : '16'}` > today()} onClick={() => void downloadProduction()}><Icon name="download" size={15} />Descargar plantilla</button>
+    </div>
+    {productionNotice && <p className="attendance-register__note" role="status">{productionNotice}</p>}
     {error && <ApiErrorNotice error={error} />}
     {busy && <SkeletonTable rows={5} />}
     {report && <>
       <p className="attendance-register__note" role="status">Periodo {report.from} a {report.to} · {report.population_count ?? new Set(report.rows.map(row => row.person_id)).size} personas incluidas · Generado {new Date(report.generated_at).toLocaleString('es-PE', { timeZone: 'America/Lima' })}. {report.population_basis === 'APPROVED_SNAPSHOT' ? 'Población fijada al aprobar.' : includeInactive ? 'Incluye inactivos.' : 'Excluye inactivos.'}</p>
-      {report.kind === 'timesheet' && <p className="attendance-register__note" role="status">Estado del periodo: {report.period_status === 'CLOSED' ? 'Cerrado' : report.period_status === 'APPROVED' ? 'Aprobado' : report.period_status === 'REVIEW' ? 'En revisión' : 'Borrador'}. {report.period_status !== 'APPROVED' && report.period_status !== 'CLOSED' ? 'Las horas pueden cambiar antes de la aprobación.' : 'Se muestran las cifras guardadas al aprobar.'}</p>}
+      {report.kind === 'timesheet' && <p className="attendance-register__note" role="status">Estado del periodo: {report.period_status === 'CLOSED' ? 'Cerrado' : report.period_status === 'APPROVED' ? 'Aprobado' : report.period_status === 'REVIEW' ? 'En revisión' : 'Borrador'}. {report.period_status !== 'APPROVED' && report.period_status !== 'CLOSED' ? 'Las horas pueden cambiar. La plantilla TSM SAC está disponible como avance; Excel y CSV se habilitan al aprobar.' : 'Se muestran las cifras guardadas al aprobar.'}</p>}
       {report.kind !== 'marks' && (totals?.review || 0) > 0 && <p className="attendance-register__note" role="status">Hay {totals?.review} jornadas por revisar antes de aprobar el tareo.</p>}
       <InsightStrip label="Resumen del reporte generado" items={report.kind === 'marks' ? [
         { label: 'Marcaciones', value: report.marks.length },

@@ -29,6 +29,11 @@ export function orderEditPath(reference: string | number): string {
   return `/orders/${encodeURIComponent(String(reference))}/edit`
 }
 
+/** El estudio del reporte fotográfico de una OT. */
+export function photoReportPath(reference: string | number): string {
+  return `/orders/${encodeURIComponent(String(reference))}/reporte-fotografico`
+}
+
 export function productionOrderPath(reference: string | number): string {
   return `/production/orders/${encodeURIComponent(String(reference))}`
 }

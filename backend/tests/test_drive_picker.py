@@ -459,3 +459,61 @@ def test_internal_preview_serves_a_stored_raster_inline(
     assert response.mimetype == 'image/png'
     assert response.headers['Content-Disposition'].startswith('inline')
     assert response.headers['X-Content-Type-Options'] == 'nosniff'
+
+
+# --- Miniaturas del selector (mismo origen) -----------------------------------
+
+def _thumbnail_fetches(monkeypatch):
+    from services import drive_media
+
+    fetches = []
+
+    def fake_fetch(_service, file_id, size, **kwargs):
+        fetches.append((file_id, size, kwargs.get('thumbnail_link')))
+        return b'thumb-bytes', 'image/jpeg'
+
+    monkeypatch.setattr(drive_media, 'fetch_thumbnail', fake_fetch)
+    return fetches
+
+
+def test_the_picker_thumbnail_is_served_by_tsm_core(app, client, login, ids, monkeypatch):
+    """El navegador no pide el `thumbnailLink` de Google: la CSP lo bloquea."""
+    drive_controller.invalidate_drive_listing_cache()
+    seen = _photo_drive(monkeypatch, [PHOTO_JPG, PHOTO_PNG])
+    fetches = _thumbnail_fetches(monkeypatch)
+    login('editor')
+
+    listing = client.get(f'/api/seguimiento/{ids["ot"]}/fotos/candidatos').get_json()
+    thumbnail = next(item['thumbnail_url'] for item in listing['files'] if item['id'] == 'photo-jpg')
+    assert thumbnail == f'/api/seguimiento/{ids["ot"]}/drive/photos/photo-jpg/miniatura'
+
+    response = client.get(thumbnail)
+
+    assert response.status_code == 200
+    assert response.data == b'thumb-bytes'
+    # Una sola llamada: el enlace sale del listado que acaba de hacerse.
+    assert fetches == [('photo-jpg', 640, 'https://drive.example/thumb-jpg=s600')]
+    assert len(seen['image_ot_codes']) == 1
+
+
+def test_the_picker_never_serves_a_file_it_did_not_offer(app, client, login, ids, monkeypatch):
+    drive_controller.invalidate_drive_listing_cache()
+    _photo_drive(monkeypatch, [PHOTO_JPG])
+    fetches = _thumbnail_fetches(monkeypatch)
+    login('editor')
+
+    for path in (
+        f'/api/seguimiento/{ids["ot"]}/drive/photos/otro-archivo/miniatura',
+        f'/api/seguimiento/{ids["ot"]}/drive/modo-falso/photo-jpg/miniatura',
+    ):
+        assert client.get(path).status_code == 404, path
+    assert fetches == []
+
+
+def test_the_picker_thumbnail_needs_the_production_capability(app, client, login, ids, monkeypatch):
+    _photo_drive(monkeypatch, [PHOTO_JPG])
+    fetches = _thumbnail_fetches(monkeypatch)
+    login('viewer')
+
+    assert client.get(f'/api/seguimiento/{ids["ot"]}/drive/photos/photo-jpg/miniatura').status_code == 403
+    assert fetches == []

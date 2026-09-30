@@ -1,0 +1,59 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net" modified="2026-09-27T00:00:00.000Z" agent="Codex" version="24.7.17" type="device">
+  <diagram id="07_prototipo_seguimiento_ot" name="Prototipo C · venta aprobada y OT">
+    <mxGraphModel dx="1400" dy="940" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1400" pageHeight="940" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="titulo" value="Prototipo C · venta aprobada y OT" style="shape=rectangle;rounded=0;whiteSpace=wrap;html=0;fillColor=none;strokeColor=none;fontColor=#263445;fontFamily=Arial;fontSize=39;fontStyle=1;align=left;verticalAlign=middle;spacingLeft=14;dashed=0;strokeWidth=3;" vertex="1" parent="1">
+          <mxGeometry x="66" y="30" width="1268" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="subtitulo" value="Boceto funcional de baja fidelidad · los avances deben venir del área operativa" style="shape=rectangle;rounded=0;whiteSpace=wrap;html=0;fillColor=none;strokeColor=none;fontColor=#64748B;fontFamily=Arial;fontSize=23;fontStyle=0;align=left;verticalAlign=middle;spacingLeft=14;dashed=0;strokeWidth=3;" vertex="1" parent="1">
+          <mxGeometry x="67" y="84" width="1266" height="42" as="geometry" />
+        </mxCell>
+        <mxCell id="ot_frame" value="" style="shape=rectangle;rounded=1;whiteSpace=wrap;html=0;fillColor=#FFFFFF;strokeColor=#A7B4C2;fontColor=#263445;fontFamily=Arial;fontSize=20;fontStyle=0;align=center;verticalAlign=middle;spacingLeft=0;dashed=0;strokeWidth=3;" vertex="1" parent="1">
+          <mxGeometry x="60" y="155" width="1280" height="710" as="geometry" />
+        </mxCell>
+        <mxCell id="ot_bar" value="" style="shape=rectangle;rounded=1;whiteSpace=wrap;html=0;fillColor=#263445;strokeColor=#263445;fontColor=#FFFFFF;fontFamily=Arial;fontSize=22;fontStyle=0;align=center;verticalAlign=middle;spacingLeft=0;dashed=0;strokeWidth=3;" vertex="1" parent="1">
+          <mxGeometry x="85" y="180" width="1230" height="75" as="geometry" />
+        </mxCell>
+        <mxCell id="ot_bar_title" value="VENTA APROBADA · OT [número]" style="shape=rectangle;rounded=0;whiteSpace=wrap;html=0;fillColor=none;strokeColor=none;fontColor=#FFFFFF;fontFamily=Arial;fontSize=23;fontStyle=1;align=left;verticalAlign=middle;spacingLeft=14;dashed=0;strokeWidth=3;" vertex="1" parent="1">
+          <mxGeometry x="110" y="191" width="550" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="ot_bar_actions" value="[Ver OT]   [Registrar contacto]" style="shape=rectangle;rounded=0;whiteSpace=wrap;html=0;fillColor=none;strokeColor=none;fontColor=#FFFFFF;fontFamily=Arial;fontSize=21;fontStyle=0;align=left;verticalAlign=middle;spacingLeft=14;dashed=0;strokeWidth=3;" vertex="1" parent="1">
+          <mxGeometry x="870" y="191" width="400" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="ot_c1" value="Cliente&#10;[razón social]" style="shape=rectangle;rounded=1;whiteSpace=wrap;html=0;fillColor=#EAF2F9;strokeColor=#25689B;fontColor=#263445;fontFamily=Arial;fontSize=24;fontStyle=0;align=center;verticalAlign=middle;spacingLeft=0;dashed=0;strokeWidth=3;" vertex="1" parent="1">
+          <mxGeometry x="95" y="300" width="330" height="115" as="geometry" />
+        </mxCell>
+        <mxCell id="ot_c2" value="Oferta aceptada&#10;[versión exacta]" style="shape=rectangle;rounded=1;whiteSpace=wrap;html=0;fillColor=#EAF4EE;strokeColor=#2D715D;fontColor=#263445;fontFamily=Arial;fontSize=24;fontStyle=0;align=center;verticalAlign=middle;spacingLeft=0;dashed=0;strokeWidth=3;" vertex="1" parent="1">
+          <mxGeometry x="445" y="300" width="330" height="115" as="geometry" />
+        </mxCell>
+        <mxCell id="ot_c3" value="Evidencia&#10;[ver documento]" style="shape=rectangle;rounded=1;whiteSpace=wrap;html=0;fillColor=#EAF4EE;strokeColor=#2D715D;fontColor=#263445;fontFamily=Arial;fontSize=24;fontStyle=0;align=center;verticalAlign=middle;spacingLeft=0;dashed=0;strokeWidth=3;" vertex="1" parent="1">
+          <mxGeometry x="795" y="300" width="510" height="115" as="geometry" />
+        </mxCell>
+        <mxCell id="ot_scope" value="Alcance pactado [resumen]            Entrega ofrecida [fecha]" style="shape=rectangle;rounded=1;whiteSpace=wrap;html=0;fillColor=#FFFFFF;strokeColor=#A7B4C2;fontColor=#263445;fontFamily=Arial;fontSize=24;fontStyle=0;align=left;verticalAlign=middle;spacingLeft=14;dashed=0;strokeWidth=3;" vertex="1" parent="1">
+          <mxGeometry x="95" y="460" width="1210" height="73" as="geometry" />
+        </mxCell>
+        <mxCell id="ot_mile" value="HITOS CONFIRMADOS" style="shape=rectangle;rounded=1;whiteSpace=wrap;html=0;fillColor=#263445;strokeColor=#263445;fontColor=#FFFFFF;fontFamily=Arial;fontSize=24;fontStyle=1;align=center;verticalAlign=middle;spacingLeft=0;dashed=0;strokeWidth=3;" vertex="1" parent="1">
+          <mxGeometry x="95" y="580" width="1210" height="58" as="geometry" />
+        </mxCell>
+        <mxCell id="ot_m1" value="Ingeniería&#10;[estado]" style="shape=rectangle;rounded=1;whiteSpace=wrap;html=0;fillColor=#F5F7F9;strokeColor=#A7B4C2;fontColor=#263445;fontFamily=Arial;fontSize=23;fontStyle=0;align=center;verticalAlign=middle;spacingLeft=0;dashed=0;strokeWidth=3;" vertex="1" parent="1">
+          <mxGeometry x="95" y="665" width="275" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="ot_m2" value="Fabricación&#10;[estado]" style="shape=rectangle;rounded=1;whiteSpace=wrap;html=0;fillColor=#F5F7F9;strokeColor=#A7B4C2;fontColor=#263445;fontFamily=Arial;fontSize=23;fontStyle=0;align=center;verticalAlign=middle;spacingLeft=0;dashed=0;strokeWidth=3;" vertex="1" parent="1">
+          <mxGeometry x="405" y="665" width="275" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="ot_m3" value="Despacho&#10;[estado]" style="shape=rectangle;rounded=1;whiteSpace=wrap;html=0;fillColor=#F5F7F9;strokeColor=#A7B4C2;fontColor=#263445;fontFamily=Arial;fontSize=23;fontStyle=0;align=center;verticalAlign=middle;spacingLeft=0;dashed=0;strokeWidth=3;" vertex="1" parent="1">
+          <mxGeometry x="715" y="665" width="275" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="ot_m4" value="Última actualización&#10;[fecha y fuente]" style="shape=rectangle;rounded=1;whiteSpace=wrap;html=0;fillColor=#EAF2F9;strokeColor=#25689B;fontColor=#263445;fontFamily=Arial;fontSize=22;fontStyle=0;align=center;verticalAlign=middle;spacingLeft=0;dashed=0;strokeWidth=3;" vertex="1" parent="1">
+          <mxGeometry x="1025" y="665" width="280" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="ot_note" value="Comercial responde al cliente con hitos validados y registra la conversación." style="shape=rectangle;rounded=0;whiteSpace=wrap;html=0;fillColor=none;strokeColor=none;fontColor=#64748B;fontFamily=Arial;fontSize=21;fontStyle=0;align=left;verticalAlign=middle;spacingLeft=14;dashed=0;strokeWidth=3;" vertex="1" parent="1">
+          <mxGeometry x="95" y="795" width="1200" height="45" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

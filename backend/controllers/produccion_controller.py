@@ -48,6 +48,7 @@ from services.production_execution_service import (
     ProductionExecutionService,
 )
 from services.scope_integrity import has_execution_history, has_operational_history
+from services import notification_service
 
 
 produccion_bp = Blueprint('produccion_bp', __name__)
@@ -2686,13 +2687,23 @@ def obtener_mensajes(ot_id):
         .order_by(BitacoraOT.fecha_creacion.asc())
         .all()
     )
-    return jsonify([message.to_dict() for message in messages])
+    # Marca de aviso importante y confirmación de lectura: listar no registra
+    # ninguna lectura (ver docs/NOTIFICATIONS_CONTRACT.md §5).
+    return jsonify(notification_service.decorate_messages(
+        [message.to_dict() for message in messages], current_user,
+    ))
+
+
+def _sent_message_response(message, *, replayed=False):
+    payload = notification_service.decorate_messages([message.to_dict()], current_user)[0]
+    return jsonify({'success': True, 'mensaje': payload, 'replayed': replayed})
 
 
 @produccion_bp.post('/api/mensajes/enviar')
 @login_required
 @permission_required('messages.write')
 def enviar_mensaje():
+    idempotency_key = None
     try:
         data = _get_json_object()
         ot_id = _coerce_int(data.get('ot_id'), 'ot_id', minimum=1)
@@ -2702,11 +2713,28 @@ def enviar_mensaje():
             MAX_MESSAGE_LENGTH,
             required=True,
         )
+        try:
+            important, label, idempotency_key = (
+                notification_service.validate_important_message(data)
+            )
+        except notification_service.NotificationError as error:
+            return jsonify({'success': False, 'error': error.message}), error.status
+        if important and not notification_service.available():
+            return jsonify({
+                'success': False,
+                'error': 'Los avisos importantes requieren la revisión de base '
+                         'de datos 20260925_0070.',
+            }), 409
         if db.session.get(CatalogoOT, ot_id) is None:
             return jsonify({
                 'success': False,
                 'error': 'La OT no existe.',
             }), 404
+        # El mismo envío reintentado (doble clic, red caída) no crea otro
+        # mensaje ni otro aviso.
+        replay = notification_service.find_message_replay(current_user.id, idempotency_key)
+        if replay is not None:
+            return _sent_message_response(replay, replayed=True)
 
         new_message = BitacoraOT(
             ot_id=ot_id,
@@ -2720,13 +2748,30 @@ def enviar_mensaje():
             tipo='manual',
         )
         db.session.add(new_message)
+        if important:
+            db.session.flush()
+            notification_service.publish_important_message(
+                new_message, label, current_user, idempotency_key,
+            )
         db.session.commit()
-        return jsonify({
-            'success': True,
-            'mensaje': new_message.to_dict(),
-        })
+        return _sent_message_response(new_message)
     except ValidationError as error:
         return jsonify({'success': False, 'error': str(error)}), 400
+    except IntegrityError:
+        db.session.rollback()
+        replay = notification_service.find_message_replay(
+            current_user.id, idempotency_key,
+        )
+        if replay is not None:
+            return _sent_message_response(replay, replayed=True)
+        current_app.logger.exception(
+            'message_create_conflict',
+            extra={'user_id': current_user.get_id()},
+        )
+        return jsonify({
+            'success': False,
+            'error': 'Ocurrió un conflicto al enviar el mensaje. Vuelve a intentarlo.',
+        }), 409
     except Exception:
         db.session.rollback()
         current_app.logger.exception(
@@ -2765,6 +2810,8 @@ def eliminar_mensaje(msg_id):
                 'error': 'Solo puedes eliminar los mensajes que escribiste.',
             }), 403
 
+        # Retirarlo también retira su aviso y su confirmación de lectura.
+        notification_service.forget_message(message)
         db.session.delete(message)
         db.session.commit()
         return jsonify({'success': True})

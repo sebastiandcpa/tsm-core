@@ -526,9 +526,11 @@ def test_roster_infers_the_group_from_the_production_directory(
     """El área no viaja en el evento: sale del directorio que ya la tiene.
 
     Producción sabe quién es GRATING y quién TELECOM. Quien no esté en ese
-    directorio es de oficina por descarte.
+    directorio es de oficina por descarte. Es el comportamiento de un servidor
+    sin la revisión 0072; con ella la persona nueva llega «Sin asignar».
     """
     from models.produccion import PersonalProduccion
+    _seal_revision(app, '20260926_0071')
 
     with app.app_context():
         db.session.add_all([
@@ -712,6 +714,8 @@ def test_the_system_administrator_lists_the_terminals(attendance_admin, terminal
 
 def test_range_history_retains_inactive_marks_and_excludes_missing_from_incidents(attendance_admin, client, app, terminal):
     day = plant_day() - timedelta(days=1)
+    if day.weekday() == 6:
+        day -= timedelta(days=1)
     client.post('/api/v1/attendance/events', headers=_auth(terminal), json={'events': [
         {'hikvision_person_id': '1001', 'occurred_at': _plant_iso(day, 7, 0), 'hikvision_event_id': 9101, 'event_type': 'IN'},
         {'hikvision_person_id': '1001', 'occurred_at': _plant_iso(day, 17, 0), 'hikvision_event_id': 9102, 'event_type': 'OUT'},
@@ -728,11 +732,22 @@ def test_range_history_retains_inactive_marks_and_excludes_missing_from_incident
     assert data['summary']['people'] == 2
     assert data['summary']['statuses']['COMPLETE'] == 1
     assert data['daily'][0]['total'] == 2
+    unmarked_status = next(row['status'] for row in data['rows'] if row['person_id'] != terminal['person_id'])
+    filtered_status = attendance_admin.get(path + f'&include_inactive=true&status={unmarked_status}').get_json()['data']
+    assert filtered_status['total'] == 1
+    assert filtered_status['facets']['total'] == 2
+    assert filtered_status['facets']['statuses'] == {'COMPLETE': 1, unmarked_status: 1}
     recorded = next(row for row in data['rows'] if row['person_id'] == terminal['person_id'])
     assert recorded['status'] == 'COMPLETE'
+    assert datetime.fromisoformat(recorded['schedule_start']) == datetime.fromisoformat(_plant_iso(day, 7, 0))
+    assert datetime.fromisoformat(recorded['schedule_end']) == datetime.fromisoformat(_plant_iso(day, 16, 0))
     assert recorded['jornal_minutes'] + recorded['overtime_minutes'] == 540
-    pending = attendance_admin.get(path + '&include_inactive=true&incidents=true').get_json()['data']['rows']
+    incident_path = path + '&include_inactive=true&incidents=true'
+    pending = attendance_admin.get(incident_path).get_json()['data']['rows']
     assert len(pending) == 1 and pending[0]['issues'] == ['NO_RECORD']
+    filtered_issue = attendance_admin.get(incident_path + '&issue=NO_RECORD').get_json()['data']
+    assert filtered_issue['facets']['total'] == 1
+    assert filtered_issue['facets']['issues']['NO_RECORD'] == 1
     second_page = attendance_admin.get(path + '&include_inactive=true&page_size=1&page=2').get_json()['data']
     assert second_page['page'] == 2
     assert second_page['summary'] == data['summary']
@@ -817,6 +832,12 @@ def test_only_four_roles_can_open_the_module():
         if 'attendance.justify' in permissions
     }
     assert writers == {'administrador_sistema', 'recursos_humanos'}
+
+    approvers = {
+        key for key, _name, permissions in ROLE_SEED
+        if 'attendance.approve' in permissions
+    }
+    assert approvers == {'administrador_sistema', 'administracion'}
 
     # El terminal es lo único que RR. HH. no toca: un token mal rotado deja
     # marcaciones sin entregar, y eso es soporte.
@@ -982,3 +1003,112 @@ def test_a_repeated_mark_does_not_reactivate(client, app, terminal):
     assert again.get_json()['data']['duplicated'] == 1
     with app.app_context():
         assert AttendancePerson.query.filter_by(hikvision_person_id='1001').one().active is False
+
+
+def _seal_revision(app, revision):
+    from sqlalchemy import text
+    from utils.schema_capabilities import reset_schema_capabilities
+
+    with app.app_context():
+        db.session.execute(text('UPDATE alembic_version SET version_num = :r'), {'r': revision})
+        db.session.commit()
+        reset_schema_capabilities()
+
+
+def test_people_new_to_the_terminal_arrive_unassigned(attendance_admin, app, migrated_schema):
+    """RR. HH. decide el área; el sistema no la inventa por descarte."""
+    from models.produccion import PersonalProduccion
+
+    with app.app_context():
+        db.session.add(PersonalProduccion(
+            nombre='Luis Ramos Soto', nombre_clave='luis ramos soto', linea='TELECOM', activo=True,
+        ))
+        db.session.commit()
+    response = attendance_admin.post('/api/v1/attendance/people/sync', json={
+        'infer_group': True,
+        'office_group': 'OFFICE_SAC',
+        'people': [
+            {'hikvision_person_id': '2002', 'name': 'Luis Ramos Soto'},
+            {'hikvision_person_id': '2003', 'name': 'Ana Lopez Diaz'},
+        ],
+    })
+    assert response.status_code == 200
+    assert response.get_json()['data']['unassigned'] == 2
+    with app.app_context():
+        groups = {p.hikvision_person_id: p.attendance_group for p in AttendancePerson.query.all()}
+        assert groups == {'2002': 'UNASSIGNED', '2003': 'UNASSIGNED'}
+
+
+def test_resync_keeps_the_group_someone_already_chose(attendance_admin, app, migrated_schema):
+    attendance_admin.post('/api/v1/attendance/people/sync', json={
+        'people': [{'hikvision_person_id': '2003', 'name': 'Ana Lopez Diaz'}],
+    })
+    with app.app_context():
+        person = AttendancePerson.query.filter_by(hikvision_person_id='2003').one()
+        person.attendance_group = 'OFFICE_GROUP'
+        db.session.commit()
+    attendance_admin.post('/api/v1/attendance/people/sync', json={
+        'people': [{'hikvision_person_id': '2003', 'name': 'Ana Lopez Diaz'}],
+    })
+    with app.app_context():
+        assert AttendancePerson.query.filter_by(hikvision_person_id='2003').one().attendance_group == 'OFFICE_GROUP'
+
+
+def test_moving_someone_to_production_adds_them_to_production_personnel(
+    attendance_admin, app, migrated_schema,
+):
+    from models.produccion import PersonalProduccion
+
+    attendance_admin.post('/api/v1/attendance/people/sync', json={
+        'people': [{'hikvision_person_id': '4', 'name': 'Flores Medina Dejan'}],
+    })
+    with app.app_context():
+        person_id = AttendancePerson.query.filter_by(hikvision_person_id='4').one().id
+    response = attendance_admin.patch(f'/api/v1/attendance/people/{person_id}', json={
+        'attendance_group': 'PRODUCTION',
+    })
+    assert response.status_code == 200, response.get_json()
+    with app.app_context():
+        person = db.session.get(AttendancePerson, person_id)
+        profile = db.session.get(PersonalProduccion, person.production_person_id)
+        assert profile.nombre == 'Flores Medina Dejan'
+        assert profile.linea == 'TELECOM' and profile.activo and profile.puesto_principal_id is None
+    # Guardarlo otra vez no crea una segunda ficha.
+    attendance_admin.patch(f'/api/v1/attendance/people/{person_id}', json={'attendance_group': 'PRODUCTION'})
+    with app.app_context():
+        assert PersonalProduccion.query.filter_by(nombre_clave='flores medina dejan').count() == 1
+
+
+def test_moving_to_production_reuses_an_existing_profile(attendance_admin, app, migrated_schema):
+    from models.produccion import PersonalProduccion
+
+    with app.app_context():
+        db.session.add(PersonalProduccion(
+            nombre='FLORES MEDINA DEJAN ALBERTO', nombre_clave='flores medina dejan alberto',
+            linea='TELECOM', activo=True,
+        ))
+        db.session.commit()
+    attendance_admin.post('/api/v1/attendance/people/sync', json={
+        'people': [{'hikvision_person_id': '4', 'name': 'Dejan Flores Medina'}],
+    })
+    with app.app_context():
+        person_id = AttendancePerson.query.filter_by(hikvision_person_id='4').one().id
+    attendance_admin.patch(f'/api/v1/attendance/people/{person_id}', json={'attendance_group': 'PRODUCTION'})
+    with app.app_context():
+        person = db.session.get(AttendancePerson, person_id)
+        assert PersonalProduccion.query.count() == 1
+        assert db.session.get(PersonalProduccion, person.production_person_id).nombre == 'FLORES MEDINA DEJAN ALBERTO'
+
+
+def test_office_groups_do_not_touch_production_personnel(attendance_admin, app, migrated_schema):
+    from models.produccion import PersonalProduccion
+
+    attendance_admin.post('/api/v1/attendance/people/sync', json={
+        'people': [{'hikvision_person_id': '1', 'name': 'Noemi Cisneros Echavarria'}],
+    })
+    with app.app_context():
+        person_id = AttendancePerson.query.filter_by(hikvision_person_id='1').one().id
+    attendance_admin.patch(f'/api/v1/attendance/people/{person_id}', json={'attendance_group': 'OFFICE_SAC'})
+    with app.app_context():
+        assert PersonalProduccion.query.count() == 0
+        assert db.session.get(AttendancePerson, person_id).production_person_id is None

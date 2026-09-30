@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { moduleDescription } from '../../app/layouts/AppSidebar'
 import { ApiClientError } from '../../shared/api/client'
 import { businessDayKey } from '../../shared/businessTime'
 import { useCan } from '../../shared/session'
@@ -67,6 +68,16 @@ function shiftDay(key: string, days: number): string {
 /** «1 persona», «2 personas»: el resumen se lee en voz alta al cerrar. */
 function plural(count: number, singular: string, plural_: string): string {
   return `${count} ${count === 1 ? singular : plural_}`
+}
+
+/**
+ * «4 · Horas» para el lector de pantalla y las pruebas; a la vista, el número
+ * es una insignia y el separador no se ve.
+ */
+function StepLabel({ n, id, children }: { n: string; id?: string; children: string }) {
+  return <span className="labor-step-label" id={id}>
+    <b className="labor-step">{n}</b><span className="sr-only"> · </span>{children}
+  </span>
 }
 
 function hoursLabel(value: string): string {
@@ -339,40 +350,57 @@ export function LaborPage() {
   if (loading) return <LoadingState label="Cargando el tareo del día" />
   if (loadError) return <ErrorState message={loadError.message} retry={reload} />
 
+  const isToday = date === today
+
   return <div className="page-stack labor-page">
-    <header className="labor-day">
-      <button type="button" className="button button--secondary labor-day__step" onClick={() => setDate(shiftDay(date, -1))}>
-        <Icon name="chevronLeft" /> Día anterior
-      </button>
-      <div className="labor-day__current">
-        <strong>{readableDay(date)}</strong>
-        <input
-          type="date"
-          value={date}
-          max={today}
-          aria-label="Día del tareo"
-          onChange={(event) => setDate(event.target.value || today)}
-        />
+    <header className="labor-header">
+      <div className="labor-header__title">
+        <h1 className="page-title">Tareo de producción</h1>
+        <p className="page-subtitle">{moduleDescription('/labor')}</p>
       </div>
-      <button
-        type="button"
-        className="button button--secondary labor-day__step"
-        onClick={() => setDate(shiftDay(date, 1))}
-        disabled={date >= today}
-      >
-        Día siguiente <Icon name="forward" />
-      </button>
+      <div className="labor-day" role="group" aria-label="Día del tareo">
+        <button type="button" className="labor-day__step" aria-label="Día anterior" title="Día anterior" onClick={() => setDate(shiftDay(date, -1))}>
+          <Icon name="chevronLeft" />
+        </button>
+        <label className="labor-day__current">
+          <strong>{readableDay(date)}</strong>
+          <input
+            type="date"
+            value={date}
+            max={today}
+            aria-label="Día del tareo"
+            onChange={(event) => setDate(event.target.value || today)}
+          />
+        </label>
+        <button
+          type="button"
+          className="labor-day__step"
+          aria-label="Día siguiente"
+          title="Día siguiente"
+          onClick={() => setDate(shiftDay(date, 1))}
+          disabled={date >= today}
+        >
+          <Icon name="chevron" />
+        </button>
+        {!isToday && <button type="button" className="button button--secondary labor-day__today" onClick={() => setDate(today)}>Hoy</button>}
+      </div>
     </header>
 
+    <div className={`labor-layout${canManage ? '' : ' is-single'}`}>
     {canManage && <form className="surface labor-form" onSubmit={submit} noValidate>
-      <h2>Agregar horas</h2>
+      <header className="labor-form__head">
+        <h2>Agregar horas</h2>
+        <p>Quién, en qué OT, en qué proceso y cuántas horas.</p>
+      </header>
 
+      <div className="labor-form__body">
       {/* Producción arriba y Grating abajo: la línea de pisos apoya de vez en
           cuando, y mezclarla obligaba a leer cincuenta nombres para encontrar
           a los de todos los días. */}
       <SearchablePicker
         id="labor-person"
-        label="1 · Trabajador"
+        step="1"
+        label="Trabajador"
         placeholder="Elige a la persona"
         searchLabel="Escribe el nombre o el código"
         emptyLabel="Nadie con ese nombre ni ese código."
@@ -384,7 +412,8 @@ export function LaborPage() {
       <SearchablePicker
         ref={orderRef}
         id="labor-order"
-        label="2 · Orden de trabajo"
+        step="2"
+        label="Orden de trabajo"
         placeholder="Elige la OT"
         searchLabel="Escribe el número o el cliente"
         emptyLabel="Ninguna OT con ese número ni ese cliente."
@@ -394,7 +423,8 @@ export function LaborPage() {
       />
 
       {!costCentre && <label className="labor-field">
-        <span>3 · Proceso</span>
+        <StepLabel n="3">Proceso</StepLabel>
+        <span className="labor-select">
         <select value={processId} onChange={(event) => setProcessId(event.target.value)}>
           <option value="">Elige el proceso</option>
           {suggestedProcesses.length > 0 && <optgroup label={`Por su puesto (${selectedPerson?.puesto_principal?.nombre || 'puesto'})`}>
@@ -412,50 +442,70 @@ export function LaborPage() {
               <option key={process.id} value={process.id}>{process.nombre}</option>
             ))}
         </select>
+        <Icon name="chevronDown" />
+        </span>
       </label>}
 
       <div className="labor-field labor-hours">
-        <span id="labor-hours-label">{costCentre ? '3' : '4'} · Horas</span>
+        <StepLabel id="labor-hours-label" n={costCentre ? '3' : '4'}>Horas</StepLabel>
         <div className="labor-hours__row">
           <button
             type="button"
             className="labor-hours__step"
             aria-label="Quitar una hora"
             onClick={() => setHours((value) => String(Math.max(0, (Number(value) || 0) - 1)))}
-          >−</button>
-          <input
-            type="number"
-            inputMode="decimal"
-            min="0.5"
-            max={MAX_HOURS}
-            step="0.5"
-            value={hours}
-            aria-labelledby="labor-hours-label"
-            onChange={(event) => setHours(event.target.value)}
-          />
+          ><span aria-hidden="true">−</span></button>
+          <div className="labor-hours__input">
+            <input
+              type="number"
+              inputMode="decimal"
+              min="0.5"
+              max={MAX_HOURS}
+              step="0.5"
+              value={hours}
+              placeholder="0"
+              aria-labelledby="labor-hours-label"
+              onChange={(event) => setHours(event.target.value)}
+            />
+            <span aria-hidden="true">h</span>
+          </div>
           <button
             type="button"
             className="labor-hours__step"
             aria-label="Agregar una hora"
             onClick={() => setHours((value) => String(Math.min(MAX_HOURS, (Number(value) || 0) + 1)))}
-          >+</button>
+          ><span aria-hidden="true">+</span></button>
+        </div>
+        <div className="labor-segmented labor-hours__quick" role="group" aria-label="Atajos de horas">
+          {QUICK_HOURS.map((value) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={hours === value}
+              className={hours === value ? 'is-active' : undefined}
+              onClick={() => setHours(value)}
+            >{value} h</button>
+          ))}
         </div>
         {/* Normalmente el tipo se calcula y se anuncia. El botón de horas
             extra existe para la segunda vuelta del día, cuando las extra se
             completan y el reparto automático las tomaría por jornada. */}
-        <div className="labor-type" role="group" aria-label="Tipo de hora">
-          <button
-            type="button"
-            className={`labor-chip labor-chip--wide ${hourType === '' ? 'is-active' : ''}`}
-            aria-pressed={hourType === ''}
-            onClick={() => setHourType('')}
-          >Jornada normal</button>
-          <button
-            type="button"
-            className={`labor-chip labor-chip--wide ${hourType === 'H.S.' ? 'is-active' : ''}`}
-            aria-pressed={hourType === 'H.S.'}
-            onClick={() => setHourType('H.S.')}
-          >Horas extra (H.S.)</button>
+        <div className="labor-type">
+          <span className="labor-type__label" id="labor-type-label">Tipo de hora</span>
+          <div className="labor-segmented" role="group" aria-labelledby="labor-type-label">
+            <button
+              type="button"
+              className={hourType === '' ? 'is-active' : undefined}
+              aria-pressed={hourType === ''}
+              onClick={() => setHourType('')}
+            >Jornada normal</button>
+            <button
+              type="button"
+              className={hourType === 'H.S.' ? 'is-active' : undefined}
+              aria-pressed={hourType === 'H.S.'}
+              onClick={() => setHourType('H.S.')}
+            >Horas extra (H.S.)</button>
+          </div>
         </div>
         {hourType === 'H.S.' && <p className="labor-split" aria-live="polite">
           Se guardarán <strong>{hours ? hoursLabel(hours) : 'las horas'}</strong> como
@@ -466,33 +516,28 @@ export function LaborPage() {
             ? <>Se guardarán <strong>{hoursLabel(String(split.regular))}</strong> de jornal y <strong>{hoursLabel(String(split.overtime))}</strong> como horas extra.</>
             : <>Se guardarán <strong>{hoursLabel(String(split.regular))}</strong> de jornal. Quedan {hoursLabel(String(JORNAL_HOURS_PER_DAY - shiftUsed - split.regular))} de jornada.</>}
         </p>}
-        <div className="labor-hours__quick">
-          {QUICK_HOURS.map((value) => (
-            <button
-              key={value}
-              type="button"
-              className={`labor-chip ${hours === value ? 'is-active' : ''}`}
-              onClick={() => setHours(value)}
-            >{value} h</button>
-          ))}
-        </div>
+      </div>
       </div>
 
-      {formError && <p className="labor-message is-error" role="alert">{formError}</p>}
-      {confirmation && !formError && <p className="labor-message is-ok" role="status">{confirmation}</p>}
-
-      <button type="submit" className="button button--primary labor-save" disabled={saving}>
-        {saving ? 'Guardando…' : 'Guardar horas'}
-      </button>
+      <footer className="labor-form__foot">
+        {formError && <p className="labor-message is-error" role="alert">{formError}</p>}
+        {confirmation && !formError && <p className="labor-message is-ok" role="status">{confirmation}</p>}
+        <button type="submit" className="button button--primary labor-save" disabled={saving}>
+          {saving ? 'Guardando…' : 'Guardar horas'}
+        </button>
+      </footer>
     </form>}
 
+    <div className="labor-side">
     <section className="surface labor-list">
-      <header>
-        <h2>Registrado este día</h2>
-        <p>
-          <strong>{hoursLabel(String(dayHours))}</strong> · {plural(totals.length, 'persona', 'personas')} · {plural(records.length, 'registro', 'registros')}
-          {pending > 0 && <em> · {pending} sin valorizar</em>}
-        </p>
+      <header className="labor-list__head">
+        <div>
+          <h2>Registrado este día</h2>
+          <p>
+            <strong>{hoursLabel(String(dayHours))}</strong> · {plural(totals.length, 'persona', 'personas')} · {plural(records.length, 'registro', 'registros')}
+            {pending > 0 && <em> · {pending} sin valorizar</em>}
+          </p>
+        </div>
         {/* Lo que falta es tan importante como lo cargado: es la señal de que
             el recorrido de las 4 p.m. quedó a medias. */}
         {canManage && pendingPeople > 0 && <p className="labor-pending">
@@ -582,6 +627,8 @@ export function LaborPage() {
         ))}
       </ul>
     </section>}
+    </div>
+    </div>
 
     {pendingRemoval && <Modal
       onClose={() => setPendingRemoval(null)}

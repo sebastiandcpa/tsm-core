@@ -5,6 +5,10 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PhotoLightbox, resetPhotoPreviewCacheForTests } from './components/PhotoLightbox'
 import type { WorkspacePhoto } from './types'
+import { ICON_PATHS } from '../../shared/ui/icon-paths'
+
+/** El `d` del primer trazo de un ícono del catálogo: independiente del juego de íconos. */
+const firstPathD = (markup: string) => markup.match(/<path d="([^"]+)"/)?.[1]
 
 const FOCUSABLE = ['button:not([disabled])', 'a[href]', '[tabindex]:not([tabindex="-1"])'].join(',')
 
@@ -204,8 +208,8 @@ describe('lightbox media stage', () => {
     expect(prev.className).toContain('photo-lightbox__step')
 
     const paths = [prev, next].map((button) => button.querySelector('path')?.getAttribute('d'))
-    // lucide chevron-left and chevron-right: the same glyph, mirrored.
-    expect(paths).toEqual(['m15 18-6-6 6-6', 'm9 18 6-6-6-6'])
+    // chevronLeft and chevron (right) from the catalog: the same glyph, mirrored.
+    expect(paths).toEqual([firstPathD(ICON_PATHS.chevronLeft), firstPathD(ICON_PATHS.chevron)])
     const [prevSvg, nextSvg] = [prev, next].map((button) => button.querySelector('svg'))
     expect(prevSvg?.getAttribute('stroke-width')).toBe(nextSvg?.getAttribute('stroke-width'))
     expect(dialog.querySelectorAll('.photo-lightbox__step')).toHaveLength(2)

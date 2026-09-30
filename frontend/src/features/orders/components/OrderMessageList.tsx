@@ -1,6 +1,8 @@
 import { Icon } from '../../../shared/ui/Icon'
 import { EmptyState } from '../../../shared/ui/PageState'
+import { MESSAGE_LABELS } from '../../notifications/links'
 import type { WorkspaceEvent } from '../types'
+import { MessageReadsDisclosure } from './ImportantMessage'
 
 interface OrderMessageListProps {
   messages: WorkspaceEvent[]
@@ -10,6 +12,8 @@ interface OrderMessageListProps {
   deletingId?: number | null
   onDelete?: (message: WorkspaceEvent) => void
   emptyMessage?: string
+  /** Para consultar quién leyó un aviso propio. */
+  orderId?: number
 }
 
 function displayDate(message: WorkspaceEvent): string {
@@ -32,6 +36,7 @@ export function OrderMessageList({
   deletingId,
   onDelete,
   emptyMessage = 'Todavía no se han registrado mensajes para esta OT.',
+  orderId,
 }: OrderMessageListProps) {
   if (messages.length === 0) {
     return <EmptyState icon={null} title="Sin mensajes" message={emptyMessage} />
@@ -46,7 +51,10 @@ export function OrderMessageList({
         const removable = Boolean(onDelete) && own
         const busy = deletingId === message.id
         return (
-          <li key={message.id} className={`workspace-message${own ? ' is-own' : ''}`}>
+          <li key={message.id} className={`workspace-message${own ? ' is-own' : ''}${message.importante ? ' is-important' : ''}`}>
+            {message.importante && <span className="workspace-message__tag">
+              <Icon name="warning" /> {MESSAGE_LABELS[message.importante.etiqueta] || 'Aviso importante'}
+            </span>}
             <div className="workspace-message__meta">
               <strong>{message.usuario_nombre || 'Usuario no informado'}</strong>
               <time>{displayDate(message)}</time>
@@ -64,6 +72,7 @@ export function OrderMessageList({
               )}
             </div>
             <p>{message.mensaje}</p>
+            {own && orderId !== undefined && message.importante && <MessageReadsDisclosure orderId={orderId} message={message} />}
           </li>
         )
       })}

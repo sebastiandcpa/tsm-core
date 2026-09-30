@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { moduleDescription } from '../../app/layouts/AppSidebar'
 import { Icon } from '../../shared/ui/Icon'
 import { useCan } from '../../shared/session'
 import { FilterMenu, type FilterMenuOption } from '../../shared/ui/FilterMenu'
+import { ContextFilterPanel } from '../../shared/ui/ContextFilterPanel'
 import { ApiErrorNotice, ApiErrorState, EmptyState, SkeletonTable } from '../../shared/ui/PageState'
 import { MovementFeed } from './components/MovementFeed'
 import { PersonDrawer } from './components/PersonDrawer'
 import { PresenceTable } from './components/PresenceTable'
 import { deviceLabel, deviceWhere, offlineCause } from './device'
-import { dayKey, derivePresence, normalizeText } from './presence'
+import { dayKey, derivePresence, normalizeText, withoutRepeatedMarks } from './presence'
 import { formatHours, shiftShape, workdayHours, type ShiftShape, type WorkdayHours } from './workday'
 import { shiftAxis } from './AttendanceVisuals'
 import {
@@ -100,6 +102,13 @@ export function AttendancePage() {
     return ATTENDANCE_VIEWS.some(([id]) => id === requested) ? requested as AttendanceView : 'today'
   })
   const canSeeDevices = useCan(ATTENDANCE_DEVICES_PERMISSION)
+  // Desde Histórico o Incidencias, abre el Tareo en ese día.
+  const openTimesheetDay = (date: string) => {
+    const url = new URL(window.location.href)
+    url.searchParams.set('attendance_day', date)
+    window.history.replaceState(window.history.state, '', url)
+    setView('timesheet')
+  }
   useEffect(() => {
     const url = new URL(window.location.href)
     if (view === 'today') url.searchParams.delete('attendance')
@@ -292,7 +301,7 @@ export function AttendancePage() {
       return left.person.name.localeCompare(right.person.name, 'es')
     }), [visible, focus, withOvertime, hoursByPerson])
 
-  const feed = useMemo(() => events
+  const feed = useMemo(() => withoutRepeatedMarks(events)
     .filter((event) => matches(event.personId))
     .slice()
     .sort((a, b) => b.occurredAt.localeCompare(a.occurredAt))
@@ -333,7 +342,7 @@ export function AttendancePage() {
         <div>
           <h1 className="page-title">Control de asistencia</h1>
           <p className="page-subtitle">
-            {view === 'today' ? 'Quién está en planta hoy, desde cuándo y con qué marcación' : 'Jornadas, personal y conexión de los equipos de asistencia'}
+            {view === 'today' ? moduleDescription('/attendance') : 'Jornadas, personal y conexión de los equipos de asistencia'}
           </p>
         </div>
         <div className="page-header__actions attendance-header__actions">
@@ -384,10 +393,10 @@ export function AttendancePage() {
         ))}
       </nav>
       {view === 'timesheet' && <AttendanceTimesheet />}
-      {view === 'history' && <AttendanceReport key="history" />}
+      {view === 'history' && <AttendanceReport key="history" onOpenTimesheet={openTimesheetDay} />}
       {view === 'calendar' && <AttendanceCalendar onOpenDay={date => { const url = new URL(window.location.href); url.searchParams.set('attendance_day', date); window.history.replaceState(window.history.state, '', url); setView('incidents') }} />}
       {view === 'exports' && <AttendanceExports />}
-      {view === 'incidents' && <AttendanceReport key="incidents" incidents onOpenTimesheet={date => { const url = new URL(window.location.href); url.searchParams.set('attendance_day', date); window.history.replaceState(window.history.state, '', url); setView('timesheet') }} />}
+      {view === 'incidents' && <AttendanceReport key="incidents" incidents onOpenTimesheet={openTimesheetDay} />}
       {view === 'people' && <AttendancePeople />}
       {view === 'schedules' && <AttendanceSchedules />}
       {view === 'devices' && canSeeDevices && <AttendanceDevices />}
@@ -415,7 +424,7 @@ export function AttendancePage() {
           )
         })}
       </section>
-      {!loading && !error && <p className="attendance-register__note">Esperados hoy: {expectedToday} · Sin jornada programada: {withoutShiftToday} · Domingo/feriado: {formatHours(specialTotal)}. «Justificadas» es información adicional y puede coincidir con otros estados.</p>}
+      {!loading && !error && <p className="attendance-register__note attendance-today__detail-note">Esperados hoy: {expectedToday} · Sin jornada programada: {withoutShiftToday} · Domingo/feriado: {formatHours(specialTotal)}. «Justificadas» es información adicional y puede coincidir con otros estados.</p>}
 
       {staleError && (
         <ApiErrorNotice error={staleError} retry={refresh} />
@@ -464,7 +473,7 @@ export function AttendancePage() {
             <div className="attendance-side__body">
               {loading
                 ? <SkeletonTable rows={5} />
-                : <MovementFeed events={feed} people={peopleById} onOpen={onOpen} />}
+                : <MovementFeed events={feed} people={peopleById} onOpen={onOpen} fresh={movementNotices.fresh} />}
             </div>
           </aside>
           <section className="workspace-panel" aria-label="Personal de la jornada">
@@ -488,6 +497,7 @@ export function AttendancePage() {
                   onChange={(event) => setSearch(event.target.value)}
                 />
               </label>
+              <ContextFilterPanel context="Personal de la jornada" active={hasFilters}>
               <div className="attendance-toolbar__filters">
                 <FilterMenu
                   label="Grupo"
@@ -504,6 +514,7 @@ export function AttendancePage() {
                   >Limpiar</button>
                 )}
               </div>
+              </ContextFilterPanel>
             </div>
 
             {loading && <SkeletonTable rows={8} />}
@@ -544,11 +555,13 @@ export function AttendancePage() {
           returnFocus={openPerson?.trigger}
         />
       )}
-      {movementNotices.current && <div key={movementNotices.current.id} className={`attendance-movement-notice ${movementNotices.current.type === 'OUT' ? 'is-out' : 'is-in'}`} role="status" aria-live="polite" aria-atomic="true">
-        <span className="attendance-movement-notice__mark" aria-hidden="true"><Icon name={movementNotices.current.type === 'OUT' ? 'logout' : 'forward'} size={17} /></span>
-        <span className="attendance-movement-notice__copy"><strong>{movementNotices.current.name}</strong> {movementNotices.current.type === 'OUT' ? 'salió' : 'ingresó'} a las {movementNotices.current.time}</span>
-        {movementNotices.pending > 0 && <small>{movementNotices.pending} en espera</small>}
-      </div>}
+      {/* Ya no hay aviso flotante: la marcación nueva se resalta en «Movimientos
+          de hoy» y suena. El lector de pantalla la sigue oyendo por aquí. */}
+      <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+        {movementNotices.current
+          ? `${movementNotices.current.name} ${movementNotices.current.type === 'OUT' ? 'salió' : 'ingresó'} a las ${movementNotices.current.time}`
+          : ''}
+      </p>
       </>}
     </section>
   )

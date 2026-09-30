@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { moduleDescription } from '../../app/layouts/AppSidebar'
+import { useSearchParams } from 'react-router-dom'
 import { ApiClientError } from '../../shared/api/client'
 import {
   completePasswordReset,
@@ -15,12 +17,15 @@ import {
   type UserData,
 } from './api'
 import { Icon } from '../../shared/ui/Icon'
+import { RowActionMenu } from '../../shared/ui/RowActionMenu'
 import { EmptyState, ErrorState, SkeletonTable } from '../../shared/ui/PageState'
 import { Modal } from '../../shared/ui/Modal'
 import { useTablistKeys, tabStop } from '../../shared/ui/useTablistKeys'
 import { StatusBadge } from '../../shared/ui/StatusBadge'
 import { formatBusinessDateTime } from '../../shared/businessTime'
 import { UserPresenceCell, presenceCounts } from './UserPresenceCell'
+import { useCan } from '../../shared/session'
+import { SupportInbox } from '../support/SupportInbox'
 import './settings.css'
 
 interface UserForm {
@@ -45,9 +50,18 @@ const INSTALLATION_MODULES = [
   ['Inventario / Kardex', 'Control de existencias', 'PRÓXIMO', false],
 ] as const
 
+type SettingsView = 'users' | 'resets' | 'modules' | 'support'
+
 export function SettingsPage() {
   const tablistKeys = useTablistKeys()
-  const [view, setView] = useState<'users' | 'resets' | 'modules'>('users')
+  const canSupport = useCan('support.manage')
+  const [searchParams] = useSearchParams()
+  // `?section=support` lo usan la campana y el menú Ayuda para abrir la bandeja.
+  const sectionView: SettingsView | null = searchParams.get('section') === 'support' && canSupport ? 'support' : null
+  const [view, setView] = useState<SettingsView>(sectionView ?? 'users')
+  useEffect(() => {
+    if (sectionView) setView(sectionView)
+  }, [sectionView])
   const [users, setUsers] = useState<UserData[]>([])
   const [roles, setRoles] = useState<RoleOption[]>([])
   const [stats, setStats] = useState<SettingsStats | null>(null)
@@ -262,7 +276,7 @@ export function SettingsPage() {
       <header className="page-header">
         <div>
           <h1 className="page-title">Administración</h1>
-          <p className="page-subtitle">Controla quién entra, qué puede hacer y qué módulos tiene disponibles</p>
+          <p className="page-subtitle">{moduleDescription('/settings')}</p>
         </div>
         <div className="page-header__actions">
           {view === 'users' && <button type="button" className="button button--primary" onClick={() => handleOpenModal()}>
@@ -275,7 +289,10 @@ export function SettingsPage() {
         <button type="button" role="tab" tabIndex={tabStop(view === 'users')} aria-selected={view === 'users'} className={view === 'users' ? 'is-active' : ''} onClick={() => setView('users')}>Usuarios</button>
         <button type="button" role="tab" tabIndex={tabStop(view === 'resets')} aria-selected={view === 'resets'} className={view === 'resets' ? 'is-active' : ''} onClick={() => setView('resets')}>Restablecimientos{resetRequests.length > 0 ? ` (${resetRequests.length})` : ''}</button>
         <button type="button" role="tab" tabIndex={tabStop(view === 'modules')} aria-selected={view === 'modules'} className={view === 'modules' ? 'is-active' : ''} onClick={() => setView('modules')}>Módulos</button>
+        {canSupport && <button type="button" role="tab" tabIndex={tabStop(view === 'support')} aria-selected={view === 'support'} className={view === 'support' ? 'is-active' : ''} onClick={() => setView('support')}>Soporte</button>}
       </div>
+
+      {view === 'support' && canSupport && <SupportInbox />}
 
       {view === 'users' && <>
       {stats && (
@@ -388,6 +405,7 @@ export function SettingsPage() {
                     <td className="is-center"><StatusBadge status={user.activo ? 'Activo' : 'Inactivo'} /></td>
                     <td className="is-center">
                       <div className="row-actions settings-actions">
+                        <RowActionMenu label={user.username}>
                         <button type="button" className="button button--secondary" onClick={() => handleOpenModal(user)}>
                           <Icon name="edit" /> Editar
                         </button>
@@ -398,6 +416,7 @@ export function SettingsPage() {
                         >
                           <Icon name="close" /> Eliminar
                         </button>
+                        </RowActionMenu>
                       </div>
                     </td>
                   </tr>

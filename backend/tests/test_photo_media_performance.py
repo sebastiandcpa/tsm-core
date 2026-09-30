@@ -149,6 +149,18 @@ def published(app, ids):
         ]
 
 
+@pytest.fixture()
+def photo_reader(app, ids):
+    """Quien consulta fotografías tiene ``photos.view``; ``ot.view`` sólo abre la OT.
+
+    El usuario heredado «viewer» se sincroniza con Producción Planta, que no
+    tiene ``photos.view``. Gerencia consulta el seguimiento sin publicar nada.
+    """
+    with app.app_context():
+        _grant_catalog_role(ids['users']['viewer'], 'gerencia')
+    return ids['users']['viewer']
+
+
 # --- cards read previews, not originals -------------------------------------
 
 def test_the_workspace_offers_a_thumbnail_for_every_published_photograph(
@@ -167,7 +179,7 @@ def test_the_workspace_offers_a_thumbnail_for_every_published_photograph(
 
 
 def test_a_card_costs_one_metadata_call_and_one_small_response(
-    app, client, login, published, drive,
+    app, client, login, published, photo_reader, drive,
 ):
     login('viewer')
     response = client.get(f'/seguimiento/fotos/{published[0]}/miniatura')
@@ -183,7 +195,7 @@ def test_a_card_costs_one_metadata_call_and_one_small_response(
 
 
 def test_a_second_viewer_of_the_same_card_reaches_no_drive_at_all(
-    app, client, login, published, drive,
+    app, client, login, published, photo_reader, drive,
 ):
     login('viewer')
     first = client.get(f'/seguimiento/fotos/{published[0]}/miniatura')
@@ -198,7 +210,7 @@ def test_a_second_viewer_of_the_same_card_reaches_no_drive_at_all(
 
 
 def test_a_returning_browser_revalidates_instead_of_downloading(
-    app, client, login, published, drive,
+    app, client, login, published, photo_reader, drive,
 ):
     login('viewer')
     first = client.get(f'/seguimiento/fotos/{published[0]}/miniatura')
@@ -215,7 +227,7 @@ def test_a_returning_browser_revalidates_instead_of_downloading(
 
 
 def test_the_original_is_downloaded_only_when_the_photograph_is_opened(
-    app, client, login, published, drive,
+    app, client, login, published, photo_reader, drive,
 ):
     login('viewer')
     client.get(f'/seguimiento/fotos/{published[0]}/miniatura')
@@ -229,7 +241,7 @@ def test_the_original_is_downloaded_only_when_the_photograph_is_opened(
 
 
 def test_a_requested_size_is_snapped_to_an_allowed_one(
-    app, client, login, published, drive,
+    app, client, login, published, photo_reader, drive,
 ):
     """The endpoint serves previews, not arbitrary image resizing."""
     login('viewer')
@@ -240,7 +252,7 @@ def test_a_requested_size_is_snapped_to_an_allowed_one(
 
 
 def test_a_photograph_drive_has_no_thumbnail_for_fails_honestly(
-    app, client, login, published, monkeypatch, drive,
+    app, client, login, published, photo_reader, monkeypatch, drive,
 ):
     def no_thumbnail(*_args, **_kwargs):
         raise drive_media.ThumbnailUnavailable('sin miniatura')
@@ -551,7 +563,7 @@ def test_generating_a_report_stays_a_reports_capability(
 # --- when Drive is not configured at all -------------------------------------
 
 def test_media_says_when_the_server_has_no_drive_credentials(
-    app, client, login, published, monkeypatch,
+    app, client, login, published, photo_reader, monkeypatch,
 ):
     """A 503 that names the real problem instead of blaming the network.
 
@@ -575,7 +587,7 @@ def test_media_says_when_the_server_has_no_drive_credentials(
 
 
 def test_a_configured_but_failing_client_still_reads_as_unreachable(
-    app, client, login, published, monkeypatch,
+    app, client, login, published, photo_reader, monkeypatch,
 ):
     monkeypatch.setattr(
         report_controller, '_load_drive_credential_data',
@@ -594,3 +606,82 @@ def test_a_configured_but_failing_client_still_reads_as_unreachable(
     assert response.status_code == 503
     assert response.get_data(as_text=True) == report_controller.DRIVE_UNREACHABLE
     report_controller.reset_drive_client_cache()
+
+
+def test_a_report_gallery_card_costs_one_drive_call(app, client, ids, reporter, drive, monkeypatch):
+    """La miniatura del reporte usa el enlace del listado: sin consulta de metadatos.
+
+    En una galería de 40 fotos eso son 40 llamadas a Drive en vez de 80, y la
+    segunda vez que se abre la galería sale de la caché sin tocar Drive.
+    """
+    _folder_with(monkeypatch, 'drive-photo-1')
+    _login_as(client, reporter)
+
+    first = client.get(f'/reporte/api/fotos/{ids["ot"]}/drive/drive-photo-1')
+    second = client.get(f'/reporte/api/fotos/{ids["ot"]}/drive/drive-photo-1')
+
+    assert first.status_code == 200 and second.status_code == 200
+    assert first.data == THUMBNAIL_BYTES
+    assert drive.metadata == []
+    assert drive.thumbnail_gets == ['https://lh3.example/drive-photo-1=s640']
+
+
+def test_the_report_uses_the_template_the_person_chose(
+    app, client, ids, reporter, published, drive, monkeypatch,
+):
+    """Sin plantilla sale el formato por proceso; una desconocida se rechaza."""
+    from controllers import api_v1_controller
+
+    chosen = []
+    monkeypatch.setattr(
+        api_v1_controller, 'build_photo_report_html',
+        lambda *_args, **kwargs: chosen.append(kwargs.get('template')) or '<html></html>',
+    )
+    _report_downloads(monkeypatch)
+    _folder_with(monkeypatch, 'drive-photo-1')
+    _login_as(client, reporter)
+    selection = [{'process_name': 'ARMADO', 'image_id': 'drive-photo-1', 'image_label': 'a.jpg'}]
+    url = f'/api/v1/production/orders/{ids["ot"]}/photo-report'
+
+    assert client.post(url, json={'selected_images': selection}).status_code == 200
+    assert client.post(url, json={'selected_images': selection, 'template': 'avance_mosaico'}).status_code == 200
+    rejected = client.post(url, json={'selected_images': selection, 'template': 'inventada'})
+
+    assert chosen == ['proceso', 'avance_mosaico']
+    assert rejected.status_code == 400
+    assert rejected.get_json()['error']['code'] == 'INVALID_REPORT_TEMPLATE'
+
+
+def test_the_report_carries_what_the_person_wrote_about_each_process(
+    app, client, ids, reporter, published, drive, monkeypatch,
+):
+    from controllers import api_v1_controller
+
+    captured = {}
+
+    def fake_builder(ot, processes, *_args, **_kwargs):
+        captured['ot'] = ot
+        captured['processes'] = processes
+        return '<html></html>'
+
+    monkeypatch.setattr(api_v1_controller, 'build_photo_report_html', fake_builder)
+    _report_downloads(monkeypatch)
+    _folder_with(monkeypatch, 'drive-photo-1')
+    _login_as(client, reporter)
+    url = f'/api/v1/production/orders/{ids["ot"]}/photo-report'
+    selection = [{'process_name': 'ARMADO', 'image_id': 'drive-photo-1', 'image_label': 'a.jpg'}]
+
+    response = client.post(url, json={
+        'selected_images': selection,
+        'site_custom': 'Site Norte',
+        'process_descriptions': {'ARMADO': '  Tramo 1 armado.  ', 'PINTADO': 'sin fotos'},
+    })
+    too_long = client.post(url, json={
+        'selected_images': selection, 'process_descriptions': {'ARMADO': 'x' * 601},
+    })
+
+    assert response.status_code == 200
+    assert captured['ot']['site'] == 'Site Norte'
+    assert captured['processes'][0]['descripcion'] == 'Tramo 1 armado.'
+    assert too_long.status_code == 400
+    assert too_long.get_json()['error']['code'] == 'INVALID_REPORT_DESCRIPTION'

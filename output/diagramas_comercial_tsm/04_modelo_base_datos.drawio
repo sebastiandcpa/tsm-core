@@ -1,0 +1,97 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net" modified="2026-09-27T00:00:00.000Z" agent="Codex" version="24.7.17" type="device">
+  <diagram id="04_modelo_base_datos" name="Modelo entidad-relación">
+    <mxGraphModel dx="1500" dy="1530" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1500" pageHeight="1530" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="titulo" value="Modelo entidad-relación" style="shape=rectangle;rounded=0;whiteSpace=wrap;html=0;fillColor=none;strokeColor=none;fontColor=#263445;fontFamily=Arial;fontSize=39;fontStyle=1;align=left;verticalAlign=middle;spacingLeft=14;dashed=0;strokeWidth=3;" vertex="1" parent="1">
+          <mxGeometry x="66" y="30" width="1368" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="subtitulo" value="Propuesta lógica simplificada · PK clave primaria · FK clave foránea" style="shape=rectangle;rounded=0;whiteSpace=wrap;html=0;fillColor=none;strokeColor=none;fontColor=#64748B;fontFamily=Arial;fontSize=23;fontStyle=0;align=left;verticalAlign=middle;spacingLeft=14;dashed=0;strokeWidth=3;" vertex="1" parent="1">
+          <mxGeometry x="67" y="84" width="1366" height="42" as="geometry" />
+        </mxCell>
+        <mxCell id="cliente" value="CLIENTE&#10;id PK&#10;ruc · razón_social" style="shape=rectangle;rounded=1;whiteSpace=wrap;html=0;fillColor=#EAF2F9;strokeColor=#25689B;fontColor=#263445;fontFamily=Arial;fontSize=24;fontStyle=0;align=left;verticalAlign=middle;spacingLeft=14;dashed=0;strokeWidth=3;" vertex="1" parent="1">
+          <mxGeometry x="70" y="190" width="390" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="oportunidad" value="OPORTUNIDAD&#10;id PK · cliente_id FK&#10;responsable_id FK" style="shape=rectangle;rounded=1;whiteSpace=wrap;html=0;fillColor=#EAF2F9;strokeColor=#25689B;fontColor=#263445;fontFamily=Arial;fontSize=24;fontStyle=0;align=left;verticalAlign=middle;spacingLeft=14;dashed=0;strokeWidth=3;" vertex="1" parent="1">
+          <mxGeometry x="555" y="190" width="390" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="cotizacion" value="COTIZACIÓN&#10;id PK&#10;oportunidad_id FK · versión" style="shape=rectangle;rounded=1;whiteSpace=wrap;html=0;fillColor=#EAF2F9;strokeColor=#25689B;fontColor=#263445;fontFamily=Arial;fontSize=24;fontStyle=0;align=left;verticalAlign=middle;spacingLeft=14;dashed=0;strokeWidth=3;" vertex="1" parent="1">
+          <mxGeometry x="1040" y="190" width="390" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="contacto" value="CONTACTO&#10;id PK&#10;cliente_id FK · correo" style="shape=rectangle;rounded=1;whiteSpace=wrap;html=0;fillColor=#F5F7F9;strokeColor=#A7B4C2;fontColor=#263445;fontFamily=Arial;fontSize=24;fontStyle=0;align=left;verticalAlign=middle;spacingLeft=14;dashed=0;strokeWidth=3;" vertex="1" parent="1">
+          <mxGeometry x="70" y="520" width="390" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="actividad" value="ACTIVIDAD COMERCIAL&#10;id PK · oportunidad_id FK&#10;usuario_id FK" style="shape=rectangle;rounded=1;whiteSpace=wrap;html=0;fillColor=#F5F7F9;strokeColor=#A7B4C2;fontColor=#263445;fontFamily=Arial;fontSize=24;fontStyle=0;align=left;verticalAlign=middle;spacingLeft=14;dashed=0;strokeWidth=3;" vertex="1" parent="1">
+          <mxGeometry x="555" y="520" width="390" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="item" value="COTIZACIÓN ITEM&#10;id PK · cotizacion_id FK&#10;precio_unitario" style="shape=rectangle;rounded=1;whiteSpace=wrap;html=0;fillColor=#F5F7F9;strokeColor=#A7B4C2;fontColor=#263445;fontFamily=Arial;fontSize=24;fontStyle=0;align=left;verticalAlign=middle;spacingLeft=14;dashed=0;strokeWidth=3;" vertex="1" parent="1">
+          <mxGeometry x="1040" y="520" width="390" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="usuario" value="USUARIO&#10;id PK&#10;nombre · rol" style="shape=rectangle;rounded=1;whiteSpace=wrap;html=0;fillColor=#F5F7F9;strokeColor=#A7B4C2;fontColor=#263445;fontFamily=Arial;fontSize=24;fontStyle=0;align=left;verticalAlign=middle;spacingLeft=14;dashed=0;strokeWidth=3;" vertex="1" parent="1">
+          <mxGeometry x="70" y="850" width="390" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="aceptacion" value="ACEPTACIÓN&#10;id PK&#10;cotizacion_id FK [único] · evidencia" style="shape=rectangle;rounded=1;whiteSpace=wrap;html=0;fillColor=#EAF2F9;strokeColor=#25689B;fontColor=#263445;fontFamily=Arial;fontSize=24;fontStyle=0;align=left;verticalAlign=middle;spacingLeft=14;dashed=0;strokeWidth=3;" vertex="1" parent="1">
+          <mxGeometry x="555" y="850" width="390" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="ot" value="OT_REF (orden de trabajo)&#10;id PK · aceptacion_id FK único&#10;número OT" style="shape=rectangle;rounded=1;whiteSpace=wrap;html=0;fillColor=#EAF2F9;strokeColor=#25689B;fontColor=#263445;fontFamily=Arial;fontSize=24;fontStyle=0;align=left;verticalAlign=middle;spacingLeft=14;dashed=0;strokeWidth=3;" vertex="1" parent="1">
+          <mxGeometry x="1040" y="850" width="390" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="hito" value="HITO_OT&#10;id PK&#10;orden_trabajo_ref_id FK · fecha" style="shape=rectangle;rounded=1;whiteSpace=wrap;html=0;fillColor=#F5F7F9;strokeColor=#A7B4C2;fontColor=#263445;fontFamily=Arial;fontSize=24;fontStyle=0;align=left;verticalAlign=middle;spacingLeft=14;dashed=0;strokeWidth=3;" vertex="1" parent="1">
+          <mxGeometry x="1040" y="1190" width="390" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="er_note" value="La OT y sus avances siguen en el sistema operativo; este modelo conserva su referencia para Comercial." style="shape=rectangle;rounded=0;whiteSpace=wrap;html=0;fillColor=none;strokeColor=none;fontColor=#64748B;fontFamily=Arial;fontSize=21;fontStyle=0;align=left;verticalAlign=middle;spacingLeft=14;dashed=0;strokeWidth=3;" vertex="1" parent="1">
+          <mxGeometry x="70" y="1410" width="1330" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_1" value="1 : N" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=0;endArrow=block;endFill=1;strokeColor=#A7B4C2;strokeWidth=3;dashed=0;fontColor=#A7B4C2;fontSize=20;fontStyle=1;" edge="1" parent="1" source="cliente" target="oportunidad">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_2" value="1 : N" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=0;endArrow=block;endFill=1;strokeColor=#A7B4C2;strokeWidth=3;dashed=0;fontColor=#A7B4C2;fontSize=20;fontStyle=1;" edge="1" parent="1" source="oportunidad" target="cotizacion">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_3" value="1 : N" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=0;endArrow=block;endFill=1;strokeColor=#A7B4C2;strokeWidth=3;dashed=0;fontColor=#A7B4C2;fontSize=20;fontStyle=1;" edge="1" parent="1" source="cliente" target="contacto">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_4" value="1 : N" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=0;endArrow=block;endFill=1;strokeColor=#A7B4C2;strokeWidth=3;dashed=0;fontColor=#A7B4C2;fontSize=20;fontStyle=1;" edge="1" parent="1" source="oportunidad" target="actividad">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_5" value="1 : N" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=0;endArrow=block;endFill=1;strokeColor=#A7B4C2;strokeWidth=3;dashed=0;fontColor=#A7B4C2;fontSize=20;fontStyle=1;" edge="1" parent="1" source="cotizacion" target="item">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_6" value="1 : N" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=0;endArrow=block;endFill=1;strokeColor=#A7B4C2;strokeWidth=3;dashed=0;fontColor=#A7B4C2;fontSize=20;fontStyle=1;" edge="1" parent="1" source="usuario" target="oportunidad">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="265" y="780" />
+              <mxPoint x="505" y="780" />
+              <mxPoint x="505" y="265" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge_7" value="1 : N" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=0;endArrow=block;endFill=1;strokeColor=#A7B4C2;strokeWidth=3;dashed=0;fontColor=#A7B4C2;fontSize=20;fontStyle=1;" edge="1" parent="1" source="usuario" target="actividad">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="525" y="925" />
+              <mxPoint x="525" y="595" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge_8" value="1 : 0..1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=0;endArrow=block;endFill=1;strokeColor=#A7B4C2;strokeWidth=3;dashed=0;fontColor=#A7B4C2;fontSize=20;fontStyle=1;" edge="1" parent="1" source="cotizacion" target="aceptacion">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1460" y="265" />
+              <mxPoint x="1460" y="760" />
+              <mxPoint x="750" y="760" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge_9" value="1 : 0..1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=0;endArrow=block;endFill=1;strokeColor=#A7B4C2;strokeWidth=3;dashed=0;fontColor=#A7B4C2;fontSize=20;fontStyle=1;" edge="1" parent="1" source="aceptacion" target="ot">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_10" value="1 : N" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=0;endArrow=block;endFill=1;strokeColor=#A7B4C2;strokeWidth=3;dashed=0;fontColor=#A7B4C2;fontSize=20;fontStyle=1;" edge="1" parent="1" source="ot" target="hito">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

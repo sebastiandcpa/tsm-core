@@ -4,6 +4,7 @@ import {
   type LaborBreakdownRow,
   type LaborOrderBreakdown,
 } from './api'
+import { OrderLaborDetail } from './OrderLaborDetail'
 import './orderLaborTab.css'
 
 /**
@@ -92,7 +93,7 @@ export function OrderLaborTab({ orderId }: { orderId: number }) {
   const unpriced = number(data.sin_valorizar.horas)
 
   return <div className="labor-tab">
-    <section className="labor-tab__kpis" aria-label="Resumen de horas hombre">
+    <section className={`labor-tab__kpis${withCost ? '' : ' labor-tab__kpis--three'}`} aria-label="Resumen de horas hombre">
       <article className="labor-tab__kpi">
         <span>Horas totales</span>
         <strong>{hours(totales.horas_total)}</strong>
@@ -132,6 +133,8 @@ export function OrderLaborTab({ orderId }: { orderId: number }) {
       {plural(data.sin_valorizar.registros, 'registro', 'registros')} todavía no
       tienen costo porque a esa persona le falta el jornal. Las horas sí cuentan.
     </p>}
+
+    <OrderLaborDetail data={data} />
 
     <section className="labor-tab__table-wrap">
       <h3>Por proceso</h3>

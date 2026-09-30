@@ -20,7 +20,7 @@ import binascii
 import json
 from datetime import date, timedelta, timezone
 
-from flask import current_app, jsonify, request
+from flask import abort, current_app, jsonify, request
 from flask_login import current_user
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload
@@ -31,6 +31,7 @@ from models.asistencia import (
     ATTENDANCE_GROUPS,
     ATTENDANCE_PAYROLL_TYPES,
     ATTENDANCE_WORKER_CATEGORIES,
+    UNASSIGNED_GROUP,
     AttendanceDevice,
     AttendancePerson,
     AttendancePersonStatusChange,
@@ -347,6 +348,7 @@ def register_attendance_routes(bp, api_error, permission_required):
             if kind == 'timesheet':
                 from services.attendance_timesheet import build_timesheet
                 timesheet = build_timesheet(request.args)
+                people = {person['person_id']: person for person in timesheet['people']}
                 cells = {
                     (person['person_id'], day): cell
                     for person in timesheet['people']
@@ -362,6 +364,7 @@ def register_attendance_routes(bp, api_error, permission_required):
                     row['adjustment'] = cell['adjustment']
                     row['justification'] = cell['justification']
                     row['status'] = cell['state']
+                    row['payroll_type'] = people[row['person_id']]['payroll_type']
             data['population_count'] = len({row['person_id'] for row in data['rows']})
             data['filters'] = {
                 'group': request.args.get('group') or '',
@@ -431,7 +434,7 @@ def register_attendance_routes(bp, api_error, permission_required):
         return jsonify({'data': {'person_id': person.id, 'production': _production_json(target)}})
 
     @bp.post('/attendance/timesheet/period')
-    @permission_required('attendance.justify')
+    @permission_required('attendance.view')
     def attendance_transition_timesheet_period():
         blocked = schema_guard()
         if blocked:
@@ -440,8 +443,12 @@ def register_attendance_routes(bp, api_error, permission_required):
         body = request.get_json(silent=True)
         if not isinstance(body, dict):
             return api_error('PERIOD_INVALID', 'Indica el periodo y la acción.', 400)
+        action = str(body.get('action') or '')
+        required = 'attendance.justify' if action == 'REVIEW' else 'attendance.approve'
+        if not current_user.has_permission(required):
+            abort(403)
         try:
-            record = transition_period(body, str(body.get('action') or ''), current_user.id)
+            record = transition_period(body, action, current_user.id)
             db.session.commit()
             return jsonify({'data': period_json(record)})
         except AttendanceError as error:
@@ -928,6 +935,8 @@ def register_attendance_routes(bp, api_error, permission_required):
         person = AttendancePerson(**values)
         db.session.add(person)
         try:
+            db.session.flush()
+            attendance_service.ensure_production_profile(person)
             db.session.commit()
         except IntegrityError:
             db.session.rollback()
@@ -978,6 +987,8 @@ def register_attendance_routes(bp, api_error, permission_required):
                 return api_error('STATUS_DATE_INVALID', 'La fecha debe estar entre el alta y hoy.', 422)
         for key, value in values.items():
             setattr(person, key, value)
+        # Ponerlo en Producción lo da de alta también en Personal de producción.
+        attendance_service.ensure_production_profile(person)
         if changing_status:
             person.inactive_since = None if person.active else effective_on
             person.inactive_reason = None if person.active else reason
@@ -1098,16 +1109,23 @@ def register_attendance_routes(bp, api_error, permission_required):
                 f'«office_group» debe ser uno de: {", ".join(ATTENDANCE_GROUPS)}.',
                 422,
             )
-        index = attendance_service.production_group_index() if infer else {}
+        # Con la revisión 0072 la persona nueva llega «Sin asignar»: su área la
+        # decide RR. HH., no el sistema por descarte. Sin ella, se conserva la
+        # clasificación de siempre para no romper un servidor sin migrar.
+        unassigned = get_schema_capabilities().supports_attendance_unassigned
+        index = attendance_service.production_group_index() if infer and not unassigned else {}
 
         created = updated = 0
-        inferred = {'produccion': 0, 'descarte': 0}
+        inferred = {'produccion': 0, 'descarte': 0, 'sin_asignar': 0}
         try:
             for row in rows:
                 existing = AttendancePerson.query.filter_by(
                     hikvision_person_id=str(row.get('hikvision_person_id', ''))
                 ).first() if isinstance(row, dict) else None
-                if infer and existing is None and isinstance(row, dict) and not row.get('attendance_group'):
+                if unassigned and existing is None and isinstance(row, dict) and not row.get('attendance_group'):
+                    row = {**row, 'attendance_group': UNASSIGNED_GROUP}
+                    inferred['sin_asignar'] += 1
+                elif infer and existing is None and isinstance(row, dict) and not row.get('attendance_group'):
                     group, source = attendance_service.infer_group(
                         row.get('name'), index, office_group,
                     )
@@ -1140,6 +1158,7 @@ def register_attendance_routes(bp, api_error, permission_required):
             'total': created + updated,
             'inferred_from_production': inferred['produccion'],
             'inferred_as_office': inferred['descarte'],
+            'unassigned': inferred['sin_asignar'],
         }})
 
     # ------------------------------------------------------------- terminales

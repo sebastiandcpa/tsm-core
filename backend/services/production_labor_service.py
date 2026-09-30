@@ -477,7 +477,7 @@ def _money_text(value):
 
 
 def order_labor_breakdown(order_id, *, include_cost):
-    """Qué se gastó en una OT, abierto por proceso y por persona.
+    """Qué se gastó en una OT, abierto por proceso, persona y día.
 
     El tareo es la única fuente de horas pagadas, así que esta es la lectura
     real del esfuerzo puesto en la orden. Las horas van separadas en jornal y
@@ -502,7 +502,7 @@ def order_labor_breakdown(order_id, *, include_cost):
         for person in PersonalProduccion.query.all()
     }
 
-    by_process, by_person = {}, {}
+    by_process, by_person, by_person_process, by_person_process_day = {}, {}, {}, {}
     unpriced_hours, unpriced_records = Decimal('0'), 0
     for record in records:
         hours = Decimal(record.horas_trabajadas)
@@ -519,10 +519,29 @@ def order_labor_breakdown(order_id, *, include_cost):
             'jornal': Decimal('0'), 'extra': Decimal('0'),
             'costo': Decimal('0'), 'fechas': set(), 'procesos': set(),
         })
-        for bucket in (process, person):
-            bucket['extra' if record.tipo_hora == 'H.S.' else 'jornal'] += hours
+        detail = by_person_process.setdefault((record.personal_id, record.proceso_id), {
+            'jornal': Decimal('0'), 'extra': Decimal('0'),
+            'costo': Decimal('0'), 'fechas': set(),
+            'sin_valorizar': Decimal('0'),
+        })
+        daily = by_person_process_day.setdefault(
+            (record.fecha_trabajo, record.personal_id, record.proceso_id), {
+                'jornal': Decimal('0'), 'extra': Decimal('0'),
+                'costo': Decimal('0'), 'costo_jornal': Decimal('0'),
+                'costo_extra': Decimal('0'), 'fechas': set(),
+                'sin_valorizar_jornal': Decimal('0'),
+                'sin_valorizar_extra': Decimal('0'),
+            },
+        )
+        hour_type = 'extra' if record.tipo_hora == 'H.S.' else 'jornal'
+        for bucket in (process, person, detail, daily):
+            bucket[hour_type] += hours
             bucket['costo'] += Decimal(cost or 0)
             bucket['fechas'].add(record.fecha_trabajo)
+        daily[f'costo_{hour_type}'] += Decimal(cost or 0)
+        if cost is None:
+            detail['sin_valorizar'] += hours
+            daily[f'sin_valorizar_{hour_type}'] += hours
         process['personas'].add(record.personal_id)
         person['procesos'].add(record.proceso_id)
 
@@ -570,6 +589,48 @@ def order_labor_breakdown(order_id, *, include_cost):
         ),
         key=lambda row: Decimal(row['horas_total']), reverse=True,
     )
+    detail_rows = sorted(
+        (
+            {
+                'personal_id': person_id,
+                'nombre': people[person_id].nombre if person_id in people else 'Persona retirada',
+                'puesto': (
+                    people[person_id].puesto_principal.nombre
+                    if person_id in people and people[person_id].puesto_principal else None
+                ),
+                'proceso_id': process_id,
+                'proceso': processes.get(process_id) or 'Sin proceso',
+                'horas_sin_valorizar': _hours_text(bucket['sin_valorizar']),
+                **_row(bucket),
+            }
+            for (person_id, process_id), bucket in by_person_process.items()
+        ),
+        key=lambda row: (row['nombre'].casefold(), row['proceso'].casefold()),
+    )
+    daily_rows = sorted(
+        (
+            {
+                'fecha': work_date.isoformat(),
+                'personal_id': person_id,
+                'nombre': people[person_id].nombre if person_id in people else 'Persona retirada',
+                'puesto': (
+                    people[person_id].puesto_principal.nombre
+                    if person_id in people and people[person_id].puesto_principal else None
+                ),
+                'proceso_id': process_id,
+                'proceso': processes.get(process_id) or 'Sin proceso',
+                'horas_sin_valorizar_jornal': _hours_text(bucket['sin_valorizar_jornal']),
+                'horas_sin_valorizar_extra': _hours_text(bucket['sin_valorizar_extra']),
+                **_row(bucket),
+                **({
+                    'costo_jornal': _money_text(bucket['costo_jornal']),
+                    'costo_extra': _money_text(bucket['costo_extra']),
+                } if include_cost else {}),
+            }
+            for (work_date, person_id, process_id), bucket in by_person_process_day.items()
+        ),
+        key=lambda row: (-int(row['fecha'].replace('-', '')), row['nombre'].casefold(), row['proceso'].casefold()),
+    )
 
     totals = {
         'jornal': sum((bucket['jornal'] for bucket in by_process.values()), Decimal('0')),
@@ -580,6 +641,8 @@ def order_labor_breakdown(order_id, *, include_cost):
     return {
         'procesos': process_rows,
         'personas': person_rows,
+        'detalle': detail_rows,
+        'detalle_diario': daily_rows,
         'totales': {
             **_row(totals),
             'personas': len(by_person),

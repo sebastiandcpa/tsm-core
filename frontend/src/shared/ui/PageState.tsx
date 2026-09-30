@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { Icon } from './Icon'
 import type { IconName } from './Icon'
 import { ApiClientError } from '../api/client'
+import { reportPrefillFor, shortReference, useSupportActions } from '../support/context'
 import { MediaWave } from './MediaWave'
 
 export function SkeletonBlock({ className = '', style }: { className?: string; style?: React.CSSProperties }) {
@@ -105,13 +106,30 @@ export function EmptyState({ title, message, icon = 'orders', action }: {
   )
 }
 
-export function ErrorState({ title = 'No pudimos cargar esta vista', message, retry }:
-  { title?: string; message: string; retry?: () => void }) {
+/**
+ * Código de referencia y «Reportar este problema». El código es el
+ * `X-Request-ID` con el que el servidor registró la petición: con él se
+ * encuentra en el log. Reportar sólo aparece con sesión abierta.
+ */
+function useErrorSupport(error: unknown, message: string) {
+  const support = useSupportActions()
+  const reference = error instanceof ApiClientError ? shortReference(error.requestId) : null
+  const report = support ? () => support.openReport(reportPrefillFor(error, message)) : null
+  return { reference, report }
+}
+
+export function ErrorState({ title = 'No pudimos cargar esta vista', message, retry, error }:
+  { title?: string; message: string; retry?: () => void; error?: unknown }) {
+  const { reference, report } = useErrorSupport(error, message)
   return (
     <div className="page-state page-state--error" role="alert">
       <span className="page-state__icon"><Icon name="activity" /></span>
       <h2>{title}</h2><p>{message}</p>
-      {retry && <button className="button button--secondary" onClick={retry}>Reintentar</button>}
+      {reference && <p className="page-state__reference">Código de referencia: <code>{reference}</code></p>}
+      {(retry || report) && <div className="page-state__action">
+        {retry && <button className="button button--secondary" onClick={retry}>Reintentar</button>}
+        {report && <button type="button" className="button button--secondary" onClick={report}>Reportar este problema</button>}
+      </div>}
     </div>
   )
 }
@@ -138,13 +156,20 @@ function apiErrorPresentation(error: Error) {
 
 export function ApiErrorState({ error, retry }: { error: Error; retry?: () => void }) {
   const { title } = apiErrorPresentation(error)
-  return <ErrorState title={title} message={error.message} retry={retry} />
+  return <ErrorState title={title} message={error.message} retry={retry} error={error} />
 }
 
 export function ApiErrorNotice({ error, retry }: { error: Error; retry?: () => void }) {
   const { title, kind } = apiErrorPresentation(error)
+  const { reference, report } = useErrorSupport(error, error.message)
   return <div className={`api-error-notice api-error-notice--${kind}`} role="alert">
-    <div><strong>{title}</strong><p>{error.message}</p></div>
-    {retry && <button type="button" className="button button--secondary" onClick={retry}>Reintentar</button>}
+    <div>
+      <strong>{title}</strong><p>{error.message}</p>
+      {reference && <p className="api-error-notice__reference">Código de referencia: <code>{reference}</code></p>}
+    </div>
+    {(retry || report) && <div className="api-error-notice__actions">
+      {retry && <button type="button" className="button button--secondary" onClick={retry}>Reintentar</button>}
+      {report && <button type="button" className="button button--secondary" onClick={report}>Reportar</button>}
+    </div>}
   </div>
 }

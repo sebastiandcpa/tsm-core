@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xhtml="http://www.w3.org/1999/xhtml" width="1300" height="1250" viewBox="0 0 1300 1250">
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#A7B4C2"/></marker></defs>
+<rect width="1300" height="1250" fill="#FFFFFF"/>
+<rect width="1300" height="12" fill="#25689B"/>
+<text x="66" y="70" font-family="Arial" font-size="39" font-weight="700" fill="#263445">Flujograma As-Is</text>
+<text x="67" y="113" font-family="Arial" font-size="23" fill="#64748B">Tramo comercial documentado · fuente: PDF entregado por la empresa</text>
+<rect x="75" y="165" width="375" height="935" rx="14" fill="#F5F7F9" stroke="#A7B4C2" stroke-width="3"/>
+<foreignObject x="75" y="165" width="375" height="935"><div xmlns="http://www.w3.org/1999/xhtml" style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;padding:10px;box-sizing:border-box;font: 700 25px Arial,sans-serif;color:#263445;text-align:center;line-height:1.2"><span></span></div></foreignObject>
+<rect x="462" y="165" width="370" height="935" rx="14" fill="#F5F7F9" stroke="#A7B4C2" stroke-width="3"/>
+<foreignObject x="462" y="165" width="370" height="935"><div xmlns="http://www.w3.org/1999/xhtml" style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;padding:10px;box-sizing:border-box;font: 700 25px Arial,sans-serif;color:#263445;text-align:center;line-height:1.2"><span></span></div></foreignObject>
+<rect x="844" y="165" width="380" height="935" rx="14" fill="#F5F7F9" stroke="#A7B4C2" stroke-width="3"/>
+<foreignObject x="844" y="165" width="380" height="935"><div xmlns="http://www.w3.org/1999/xhtml" style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;padding:10px;box-sizing:border-box;font: 700 25px Arial,sans-serif;color:#263445;text-align:center;line-height:1.2"><span></span></div></foreignObject>
+<foreignObject x="100" y="180" width="325" height="55"><div xmlns="http://www.w3.org/1999/xhtml" style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;padding:10px;box-sizing:border-box;font: 700 27px Arial,sans-serif;color:#263445;text-align:center;line-height:1.2"><span>COMERCIAL</span></div></foreignObject>
+<foreignObject x="485" y="180" width="325" height="55"><div xmlns="http://www.w3.org/1999/xhtml" style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;padding:10px;box-sizing:border-box;font: 700 27px Arial,sans-serif;color:#263445;text-align:center;line-height:1.2"><span>CLIENTE</span></div></foreignObject>
+<foreignObject x="865" y="180" width="335" height="55"><div xmlns="http://www.w3.org/1999/xhtml" style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;padding:10px;box-sizing:border-box;font: 700 27px Arial,sans-serif;color:#263445;text-align:center;line-height:1.2"><span>INGENIERÍA</span></div></foreignObject>
+<rect x="100" y="285" width="325" height="145" rx="14" fill="#EAF2F9" stroke="#25689B" stroke-width="3"/>
+<foreignObject x="100" y="285" width="325" height="145"><div xmlns="http://www.w3.org/1999/xhtml" style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;padding:10px;box-sizing:border-box;font: 400 24px Arial,sans-serif;color:#263445;text-align:center;line-height:1.2"><span>Prepara cotización y presupuesto<br/>(materiales, mano de obra y servicios)</span></div></foreignObject>
+<rect x="100" y="495" width="325" height="95" rx="14" fill="#EAF2F9" stroke="#25689B" stroke-width="3"/>
+<foreignObject x="100" y="495" width="325" height="95"><div xmlns="http://www.w3.org/1999/xhtml" style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;padding:10px;box-sizing:border-box;font: 400 25px Arial,sans-serif;color:#263445;text-align:center;line-height:1.2"><span>Envía cotización al cliente</span></div></foreignObject>
+<polygon points="645.0,475 780,545.0 645.0,615 510,545.0" fill="#FFFFFF" stroke="#A7B4C2" stroke-width="3"/>
+<foreignObject x="510" y="475" width="270" height="140"><div xmlns="http://www.w3.org/1999/xhtml" style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;padding:10px;box-sizing:border-box;font: 700 23px Arial,sans-serif;color:#263445;text-align:center;line-height:1.2"><span>¿Cliente aprueba la cotización?</span></div></foreignObject>
+<rect x="505" y="680" width="290" height="100" rx="14" fill="#FFF5E4" stroke="#A36B1D" stroke-width="3"/>
+<foreignObject x="505" y="680" width="290" height="100"><div xmlns="http://www.w3.org/1999/xhtml" style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;padding:10px;box-sizing:border-box;font: 400 24px Arial,sans-serif;color:#263445;text-align:center;line-height:1.2"><span>Ruta no detallada<br/>en el documento</span></div></foreignObject>
+<rect x="100" y="835" width="325" height="115" rx="14" fill="#EAF2F9" stroke="#25689B" stroke-width="3"/>
+<foreignObject x="100" y="835" width="325" height="115"><div xmlns="http://www.w3.org/1999/xhtml" style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;padding:10px;box-sizing:border-box;font: 400 25px Arial,sans-serif;color:#263445;text-align:center;line-height:1.2"><span>Genera la OT con el alcance<br/>mediante macro</span></div></foreignObject>
+<rect x="868" y="825" width="330" height="135" rx="14" fill="#EAF2F9" stroke="#25689B" stroke-width="3"/>
+<foreignObject x="868" y="825" width="330" height="135"><div xmlns="http://www.w3.org/1999/xhtml" style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;padding:10px;box-sizing:border-box;font: 400 23px Arial,sans-serif;color:#263445;text-align:center;line-height:1.2"><span>Elabora planos, requerimiento de materiales y packing list</span></div></foreignObject>
+<rect x="868" y="990" width="330" height="86" rx="14" fill="#F5F7F9" stroke="#A7B4C2" stroke-width="3"/>
+<foreignObject x="868" y="990" width="330" height="86"><div xmlns="http://www.w3.org/1999/xhtml" style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;padding:10px;box-sizing:border-box;font: 400 23px Arial,sans-serif;color:#263445;text-align:center;line-height:1.2"><span>Continúan Logística, Producción y Almacén</span></div></foreignObject>
+<foreignObject x="75" y="1140" width="1130" height="70"><div xmlns="http://www.w3.org/1999/xhtml" style="width:100%;height:100%;display:flex;align-items:center;justify-content:flex-start;padding:16px;box-sizing:border-box;font: 400 21px Arial,sans-serif;color:#64748B;text-align:left;line-height:1.2"><span>El PDF no describe cómo se registra la solicitud inicial, el seguimiento de la oferta o los cambios pedidos por el cliente.</span></div></foreignObject>
+<polyline points="262,430 262,495" fill="none" stroke="#A7B4C2" stroke-width="3" marker-end="url(#arrow)"/>
+<polyline points="425,542 510,542" fill="none" stroke="#A7B4C2" stroke-width="3" marker-end="url(#arrow)"/>
+<polyline points="645,615 450,615 450,795 262,795 262,835" fill="none" stroke="#A7B4C2" stroke-width="3" marker-end="url(#arrow)"/>
+<text x="459" y="655" font-family="Arial" font-size="20" font-weight="700" fill="#A7B4C2">Sí</text>
+<polyline points="645,615 645,680" fill="none" stroke="#A36B1D" stroke-width="3" marker-end="url(#arrow)" stroke-dasharray="10 7"/>
+<text x="655" y="655" font-family="Arial" font-size="20" font-weight="700" fill="#A36B1D">No / cambio</text>
+<polyline points="425,892 868,892" fill="none" stroke="#A7B4C2" stroke-width="3" marker-end="url(#arrow)"/>
+<polyline points="1033,960 1033,990" fill="none" stroke="#A7B4C2" stroke-width="3" marker-end="url(#arrow)"/>
+</svg>

@@ -57,12 +57,12 @@ it('pone lado a lado el marcador y la OT y pinta sólo lo que no cuadra', async 
   expect(cells[2].className).not.toContain('is-unallocated')
   expect(cells[cells.length - 1].textContent).toBe('+1.5')
   const carlos = screen.getByText('Carlos Torres').closest('tr') as HTMLElement
-  expect(carlos.textContent).toContain('Sin vincular con Personal de Producción')
+  expect(carlos.textContent).toContain('Sin vincular con Personal de producción')
   expect(within(carlos).getAllByRole('cell')[1].textContent).toBe('—')
   expect(screen.getByText(/3 personas de Producción no tienen categoría/)).toBeTruthy()
   expect(screen.getByText(/TORRES CARLOS \(8 h\)/)).toBeTruthy()
   // Quien sólo consulta no puede cambiar quién es quién.
-  expect(screen.queryByText('Vincular con Personal de Producción')).toBeNull()
+  expect(screen.queryByText('Vincular con Personal de producción')).toBeNull()
 }, 20_000)
 
 it('guarda la sugerencia sólo cuando alguien la confirma', async () => {
@@ -71,7 +71,7 @@ it('guarda la sugerencia sólo cuando alguien la confirma', async () => {
   render(<SessionProvider user={{ id: 1, display_name: 'Admin', roles: [], permissions: ['attendance.labor.compare', 'attendance.manage'] }}><HoursComparisonPage /></SessionProvider>)
   await screen.findAllByText('Juan Pérez')
   expect(fetcher.mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(false)
-  const select = screen.getByLabelText('Personal de Producción de Carlos Torres') as HTMLSelectElement
+  const select = screen.getByLabelText('Personal de producción de Carlos Torres') as HTMLSelectElement
   expect(select.value).toBe('11')
   expect(screen.getByText(/Sugerido por nombre/)).toBeTruthy()
   await userEvent.click(screen.getByRole('button', { name: 'Vincular la sugerida' }))

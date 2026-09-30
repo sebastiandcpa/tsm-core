@@ -6,7 +6,8 @@ import type { OrderIncident } from '../types'
 /**
  * Incidencias de producción de la OT, en solo lectura.
  *
- * La misma tarjeta para las dos superficies que las consultan. Producción por
+ * La misma tarjeta para las dos superficies que las consultan; el título lo
+ * pone cada superficie (encabezado de la pestaña o pestaña del cajón). Producción por
  * OT las listaba con otro marcado y llegaba a imprimir el instante en crudo
  * (`2026-09-09T02:54:40.740349+00:00`); aquí la fecha pasa por el formateador
  * del proyecto, igual que en el resto del seguimiento.
@@ -14,12 +15,6 @@ import type { OrderIncident } from '../types'
 export function OrderIncidentList({ incidents }: { incidents: OrderIncident[] }) {
   return (
     <div className="workspace-communication">
-      <header className="workspace-communication__heading">
-        <div>
-          <h3>Incidencias de producción</h3>
-          <p>Consulta de solo lectura, más reciente primero.</p>
-        </div>
-      </header>
       {incidents.length === 0 ? (
         <EmptyState
           icon={null}

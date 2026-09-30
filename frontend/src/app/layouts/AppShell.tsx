@@ -1,21 +1,25 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { Link, NavLink, useLocation } from 'react-router-dom'
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import logoLight from '../../assets/tsm-core-logo-light.png'
 import logoDark from '../../assets/tsm-core-logo-dark.png'
 import { Icon } from '../../shared/ui/Icon'
 import { initialsOf } from '../../shared/ui/identity'
-import { AppMenu, NAV_ITEMS } from './AppSidebar'
+import { AppMenu, NAV_ITEMS, isModuleRoot } from './AppSidebar'
 import { getTheme, toggleTheme, type Theme } from '../../shared/theme'
 import type { CurrentUser } from '../../shared/types'
 import { hasCapability } from '../../shared/session/policy'
 import { usePresenceHeartbeat } from '../../shared/session/usePresenceHeartbeat'
+import { NotificationCenter } from './NotificationCenter'
+import { SupportProvider } from '../../features/support/SupportProvider'
+import { HelpMenu } from '../../features/support/HelpMenu'
+import { exactQuickDestination, quickDestinations, type QuickDestination } from './quickSearch'
 
 const PAGE_TITLES: Array<[string, string]> = [
   ['/dashboard', 'Dashboard'],
   ['/orders', 'Órdenes de trabajo'],
   ['/production', 'Producción'],
   ['/planning', 'Planeamiento'],
-  ['/production-personnel', 'Personal de Producción'],
+  ['/production-personnel', 'Personal de producción'],
   ['/attendance', 'Control de asistencia'],
   ['/labor', 'Tareo de producción'],
   ['/hours-comparison', 'Comparación de horas'],
@@ -25,6 +29,19 @@ const PAGE_TITLES: Array<[string, string]> = [
   ['/profile', 'Mi perfil'],
   ['/settings', 'Administración'],
 ]
+
+/** Pantallas que ya muestran su propia ruta («Órdenes de trabajo › OT»). */
+const PAGES_WITH_CRUMBS = /^\/(?:orders\/(?!new$)[^/]+(?:\/reporte-fotografico)?|production\/orders\/[^/]+|warehouse\/orders\/[^/]+)$/
+
+/**
+ * Línea de contexto de tablet y móvil. El dueño pidió que el nombre del módulo
+ * aparezca una sola vez: en la portada ya lo dice el título y en el detalle de
+ * una OT lo dice su ruta, así que ahí queda vacía y no ocupa espacio.
+ */
+function contextLabel(pathname: string): string {
+  if (isModuleRoot(pathname) || PAGES_WITH_CRUMBS.test(pathname)) return ''
+  return resolvePageTitle(pathname)
+}
 
 function resolvePageTitle(pathname: string): string {
   const match = PAGE_TITLES.find(([prefix]) => pathname === prefix || pathname.startsWith(`${prefix}/`))
@@ -57,23 +74,84 @@ interface AppShellProps {
  */
 export function AppShell({ user, children }: AppShellProps) {
   const [drawerOpen, setDrawerOpen] = useState(false)
-  const [roleMenuOpen, setRoleMenuOpen] = useState(false)
   const [theme, setThemeState] = useState<Theme>(() => getTheme())
-  const roleMenuRef = useRef<HTMLDivElement>(null)
+  const [quickSearch, setQuickSearch] = useState('')
+  const [searchOpen, setSearchOpen] = useState(false)
+  const [searchFocused, setSearchFocused] = useState(false)
+  const [activeSearchIndex, setActiveSearchIndex] = useState(-1)
   const mainRef = useRef<HTMLElement>(null)
+  const searchInputRef = useRef<HTMLInputElement>(null)
   const location = useLocation()
+  const navigate = useNavigate()
+  const canSearchOrders = hasCapability(user, 'ot.view')
+  const destinations = quickDestinations(user, quickSearch)
+  const showSearchResults = searchFocused && quickSearch.trim().length >= 2
+  const searchOptionCount = destinations.length + (canSearchOrders ? 1 : 0)
   // Pulso de presencia para Administración. Fuera en pruebas: los tests
   // cuentan las llamadas a fetch y no deben ver este tráfico de fondo.
   usePresenceHeartbeat(import.meta.env.MODE !== 'test', location.pathname)
 
   useEffect(() => {
     setDrawerOpen(false)
-    setRoleMenuOpen(false)
+    setSearchOpen(false)
+    setSearchFocused(false)
+    setActiveSearchIndex(-1)
   }, [location.pathname])
+
+  useEffect(() => {
+    if (!searchOpen) return
+    // Al abrir la búsqueda compacta (tablet y móvil) el cursor entra al campo:
+    // sin esto había que tocar la lupa y luego otra vez el campo.
+    searchInputRef.current?.focus()
+    function onKey(event: KeyboardEvent) {
+      if (event.key === 'Escape') setSearchOpen(false)
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [searchOpen])
+
+  function chooseDestination(destination: QuickDestination) {
+    navigate(destination.to)
+    setQuickSearch('')
+    setSearchFocused(false)
+    setActiveSearchIndex(-1)
+    setSearchOpen(false)
+  }
+
+  function searchOrders(term: string) {
+    navigate(`/orders?search=${encodeURIComponent(term)}`)
+    setSearchFocused(false)
+    setActiveSearchIndex(-1)
+    setSearchOpen(false)
+  }
+
+  function submitQuickSearch(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const term = quickSearch.trim()
+    if (!term) return
+    if (activeSearchIndex === destinations.length && canSearchOrders) {
+      searchOrders(term)
+      return
+    }
+    const chosen = activeSearchIndex >= 0 && activeSearchIndex < destinations.length
+      ? destinations[activeSearchIndex]
+      : exactQuickDestination(user, term)
+    if (chosen) chooseDestination(chosen)
+    else if (canSearchOrders) searchOrders(term)
+    else setSearchFocused(true)
+  }
+
+  const context = contextLabel(location.pathname)
 
   useEffect(() => {
     document.title = `${resolvePageTitle(location.pathname)} · TSM Core`
   }, [location.pathname])
+
+  // La altura de la barra (y lo que se ancla debajo) depende de si lleva línea de contexto.
+  useEffect(() => {
+    document.documentElement.toggleAttribute('data-appbar-context', Boolean(context))
+    return () => document.documentElement.removeAttribute('data-appbar-context')
+  }, [context])
 
   // En una SPA el cambio de ruta no mueve el foco, así que quien navega con
   // teclado o lector de pantalla se queda en el enlace del módulo y no recibe
@@ -90,25 +168,13 @@ export function AppShell({ user, children }: AppShellProps) {
 
   // Escape cierra el cajón — un cajón sin salida de teclado es una trampa.
   useEffect(() => {
-    if (!drawerOpen && !roleMenuOpen) return
+    if (!drawerOpen) return
     function onKey(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
-        setDrawerOpen(false)
-        setRoleMenuOpen(false)
-      }
+      if (event.key === 'Escape') setDrawerOpen(false)
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [drawerOpen, roleMenuOpen])
-
-  useEffect(() => {
-    if (!roleMenuOpen) return
-    function closeRoleMenu(event: PointerEvent) {
-      if (!roleMenuRef.current?.contains(event.target as Node)) setRoleMenuOpen(false)
-    }
-    document.addEventListener('pointerdown', closeRoleMenu)
-    return () => document.removeEventListener('pointerdown', closeRoleMenu)
-  }, [roleMenuOpen])
+  }, [drawerOpen])
 
   const handleToggleTheme = useCallback(() => {
     setThemeState(toggleTheme())
@@ -127,19 +193,21 @@ export function AppShell({ user, children }: AppShellProps) {
   }, [])
 
   const hasNav = NAV_ITEMS.some((item) => hasCapability(user, item.permission))
+  const primaryRole = user.roles[0] ? (ROLE_LABELS[user.roles[0]] || user.roles[0]) : ''
   // Primer módulo que el usuario realmente tiene; NAV_ITEMS empieza por Dashboard.
   const home = NAV_ITEMS.find((item) => hasCapability(user, item.permission))
 
   return (
+    <SupportProvider user={user} roleLabel={primaryRole}>
     <div className={`app-shell${drawerOpen ? ' is-drawer-open' : ''}`}>
       <a className="skip-link" href="#main-content">Saltar al contenido</a>
-      <header className="appbar">
+      <header className={`appbar${context ? ' appbar--context' : ''}`}>
         <div className="appbar__shell">
         {hasNav && (
           <button
             type="button"
             className="appbar__apps"
-            onClick={() => setDrawerOpen((previous) => !previous)}
+            onClick={() => { setSearchOpen(false); setDrawerOpen((previous) => !previous) }}
             aria-label={drawerOpen ? 'Cerrar navegación' : 'Abrir navegación'}
             aria-expanded={drawerOpen}
             aria-controls="app-navigation"
@@ -163,7 +231,9 @@ export function AppShell({ user, children }: AppShellProps) {
           />
         </Link>
 
-        <span className="appbar__current-module">{resolvePageTitle(location.pathname)}</span>
+        {/* En el cajón móvil, esta línea compacta conserva el contexto del módulo;
+            en escritorio lo aporta el menú junto al logo. */}
+        {context && <span className="appbar__current-module">{context}</span>}
 
         <nav className="appbar__menu" id="app-navigation" aria-label="Módulos">
           {user.roles[0] && (
@@ -178,33 +248,75 @@ export function AppShell({ user, children }: AppShellProps) {
           <AppMenu user={user} onNavigate={() => setDrawerOpen(false)} />
         </nav>
 
-        <div className="appbar__right">
-          {user.roles[0] && (
-            <div className="appbar__role-wrap" ref={roleMenuRef}>
-              <button
+        <form className={`appbar__search${searchOpen ? ' is-open' : ''}`} role="search" onSubmit={submitQuickSearch} onBlur={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget)) {
+            setSearchFocused(false)
+            setActiveSearchIndex(-1)
+          }
+        }}>
+            <Icon name="search" />
+            <input
+              ref={searchInputRef}
+              type="search"
+              role="combobox"
+              value={quickSearch}
+              onChange={(event) => { setQuickSearch(event.target.value); setSearchFocused(true); setActiveSearchIndex(-1) }}
+              onFocus={() => setSearchFocused(true)}
+              onKeyDown={(event) => {
+                if (event.key === 'ArrowDown' && searchOptionCount > 0) {
+                  event.preventDefault()
+                  setActiveSearchIndex((index) => (index + 1) % searchOptionCount)
+                } else if (event.key === 'ArrowUp' && searchOptionCount > 0) {
+                  event.preventDefault()
+                  setActiveSearchIndex((index) => index <= 0 ? searchOptionCount - 1 : index - 1)
+                } else if (event.key === 'Escape') {
+                  setSearchFocused(false)
+                  setActiveSearchIndex(-1)
+                  setSearchOpen(false)
+                }
+              }}
+              placeholder={canSearchOrders ? 'Buscar módulos, tareas u OT' : 'Buscar módulos y tareas'}
+              aria-label="Buscar en TSM Core"
+              aria-autocomplete="list"
+              aria-expanded={showSearchResults}
+              aria-controls="appbar-search-results"
+              aria-activedescendant={activeSearchIndex >= 0 && showSearchResults ? `appbar-search-option-${activeSearchIndex}` : undefined}
+              maxLength={100}
+            />
+            <button type="submit" aria-label="Buscar"><Icon name="chevron" /></button>
+            {showSearchResults && <div className="appbar__search-results" id="appbar-search-results" role="listbox" aria-label="Destinos de búsqueda">
+              {destinations.map((destination, index) => <button
+                key={`${destination.to}-${destination.label}`}
+                id={`appbar-search-option-${index}`}
                 type="button"
-                className="appbar__role"
-                onClick={() => setRoleMenuOpen((open) => !open)}
-                aria-expanded={roleMenuOpen}
-                aria-controls="assigned-roles"
+                role="option"
+                aria-selected={activeSearchIndex === index}
+                className="appbar__search-result"
+                onMouseEnter={() => setActiveSearchIndex(index)}
+                onClick={() => chooseDestination(destination)}
               >
-                <span>{ROLE_LABELS[user.roles[0]] || user.roles[0]}</span>
-                {user.roles.length > 1 && <b>+{user.roles.length - 1}</b>}
-                <Icon className={`appbar__role-chevron${roleMenuOpen ? ' is-open' : ''}`} name="chevronDown" />
-              </button>
+                <Icon name={destination.icon} />
+                <span><strong>{destination.label}</strong><small>{destination.detail}</small></span>
+                <em>{destination.kind}</em>
+              </button>)}
+              {canSearchOrders && <button
+                id={`appbar-search-option-${destinations.length}`}
+                type="button"
+                role="option"
+                aria-selected={activeSearchIndex === destinations.length}
+                className="appbar__search-result appbar__search-result--orders"
+                onMouseEnter={() => setActiveSearchIndex(destinations.length)}
+                onClick={() => searchOrders(quickSearch.trim())}
+              >
+                <Icon name="search" />
+                <span><strong>Buscar «{quickSearch.trim()}» en OT</strong><small>Órdenes de trabajo</small></span>
+              </button>}
+              {searchOptionCount === 0 && <p className="appbar__search-empty">Sin coincidencias en tus módulos.</p>}
+            </div>}
+        </form>
 
-              {roleMenuOpen && (
-                <div className="appbar__role-menu" id="assigned-roles" role="region" aria-label="Roles asignados">
-                  <header><span>Roles asignados</span><strong>{user.roles.length}</strong></header>
-                  {user.roles.map((role) => (
-                    <div key={role}>
-                      <div><strong>{ROLE_LABELS[role] || role}</strong></div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
+        <div className="appbar__right">
+          <button type="button" className="appbar__icon appbar__search-toggle" aria-label={searchOpen ? 'Cerrar búsqueda' : 'Abrir búsqueda'} aria-expanded={searchOpen} onClick={() => { setDrawerOpen(false); setSearchOpen((value) => !value); setSearchFocused(false) }}><Icon name={searchOpen ? 'close' : 'search'} /></button>
           <button
             type="button"
             className="appbar__icon"
@@ -214,20 +326,25 @@ export function AppShell({ user, children }: AppShellProps) {
           >
             <Icon name={theme === 'dark' ? 'themeLight' : 'themeDark'} />
           </button>
-
-          <NavLink
+          <HelpMenu canManage={hasCapability(user, 'support.manage')} />
+          <NotificationCenter key={user.id} />
+          {/* Quién soy y mi rol principal; los demás roles están en Mi perfil. */}
+          <Link
             to="/profile"
-            className={({ isActive }) => `appbar__user ${isActive ? 'is-active' : ''}`}
+            className={`appbar__user${location.pathname === '/profile' ? ' is-active' : ''}`}
+            aria-label={`Abrir perfil de ${user.display_name}${primaryRole ? `, ${primaryRole}` : ''}`}
             title={user.display_name}
-            aria-label={`Abrir perfil de ${user.display_name}`}
           >
             <span className="appbar__avatar" aria-hidden="true">{initialsOf(user.display_name)}</span>
-            <span className="appbar__username">{user.display_name}</span>
-          </NavLink>
+            <span className="appbar__who" aria-hidden="true">
+              <strong>{user.display_name}</strong>
+              {primaryRole && <small>{primaryRole}</small>}
+            </span>
+          </Link>
 
           <button
             type="button"
-            className="appbar__icon"
+            className="appbar__icon appbar__logout"
             onClick={handleLogout}
             aria-label="Cerrar sesión"
             title="Cerrar sesión"
@@ -251,5 +368,6 @@ export function AppShell({ user, children }: AppShellProps) {
         <main id="main-content" ref={mainRef} tabIndex={-1} className="app-main">{children}</main>
       </div>
     </div>
+    </SupportProvider>
   )
 }

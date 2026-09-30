@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { moduleDescription } from '../../app/layouts/AppSidebar'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useCan } from '../../shared/session'
 import { Icon } from '../../shared/ui/Icon'
 import { FilterMenu } from '../../shared/ui/FilterMenu'
+import { ContextFilterPanel } from '../../shared/ui/ContextFilterPanel'
 import { ApiErrorNotice, ApiErrorState, EmptyState, SkeletonBlock } from '../../shared/ui/PageState'
 import { StatusBadge } from '../../shared/ui/StatusBadge'
 import { getDashboard, type DashboardCurrentOrder, type DashboardData, type DashboardProcessStatus } from './api'
@@ -437,14 +439,14 @@ export function DashboardPage() {
 
   return <section className="page dashboard-page" aria-labelledby="dashboard-title" aria-busy={loading}>
     <header className="page-header dashboard-header">
-      <div><h1 className="page-title" id="dashboard-title">Dashboard</h1><p className="page-subtitle">Estado actual de la fabricación</p></div>
+      <div><h1 className="page-title" id="dashboard-title">Dashboard</h1><p className="page-subtitle">{moduleDescription('/dashboard')}</p></div>
       <button type="button" className="button button--secondary" disabled={loading} onClick={() => setRefreshToken((token) => token + 1)}><Icon name="refresh" /> {loading ? 'Actualizando…' : 'Actualizar'}</button>
     </header>
 
     {error && <ApiErrorNotice error={error} retry={() => setRefreshToken((token) => token + 1)} />}
     <div className="dashboard-kpi-grid" aria-label="Indicadores actuales">
       <DashboardKpi label="OTs activas" value={integer.format(view.kpis.active_orders)} helper="Abiertas y no canceladas" tone="is-anchor" />
-      <DashboardKpi label="En producción" value={integer.format(view.kpis.in_production)} helper="Con algún proceso iniciado" tone="is-accent" />
+      <DashboardKpi label="En producción" value={integer.format(view.kpis.in_production)} helper="Con algún proceso iniciado" tone="is-progress" />
       <DashboardKpi label="Avance promedio" value={<>{decimal.format(view.kpis.average_progress)}<small>%</small></>} helper="De las OTs en vista" />
       <DashboardKpi
         label="Producción completa"
@@ -458,6 +460,7 @@ export function DashboardPage() {
       <DashboardKpi label="Sin fecha de inicio" value={integer.format(view.kpis.without_fabrication_start)} helper="Dato de fabricación pendiente" tone={view.kpis.without_fabrication_start > 0 ? 'is-warning' : ''} />
     </div>
     <div className="dashboard-filter-bar" aria-label="Filtros del dashboard">
+      <ContextFilterPanel context="Dashboard" active={filtersChanged}>
       <FilterMenu
         label="Estado OT"
         ariaLabel="Estado de OT"
@@ -491,6 +494,7 @@ export function DashboardPage() {
         ]}
         onChange={(nextSite) => { setSite(nextSite); clearExploration() }}
       />
+      </ContextFilterPanel>
       <div className="dashboard-filter-result"><strong>{integer.format(filteredOrders.length)}</strong><span>OTs en vista</span></div>
       <button type="button" className="button button--quiet" disabled={!filtersChanged && !explorationActive} onClick={resetFilters}>Restablecer</button>
       {/* La calidad de datos ocupaba una franja propia a todo el ancho para una

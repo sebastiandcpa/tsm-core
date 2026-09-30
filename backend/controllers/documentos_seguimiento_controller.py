@@ -31,7 +31,9 @@ from services.drive_picker import (
     is_previewable,
     is_safe_preview_image,
     list_ot_drive_candidates,
+    remember_candidate_thumbnails,
     safe_size,
+    serve_thumbnails_from,
 )
 from utils.auth import permission_required
 from utils.schema_capabilities import get_schema_capabilities
@@ -208,10 +210,11 @@ def _apply_candidate(document, candidate):
 @documentos_seguimiento_bp.get(
     '/api/seguimiento/<int:ot_id>/documentos'
 )
-# Tracking consultation follows the OT Workspace rule: anyone who may
-# consult an OT may read its tracking content.
+# Tracking consultation follows the OT Workspace rule, and published
+# documents keep their own read permission on top of ``ot.view``.
 @login_required
 @permission_required('ot.view')
+@permission_required('documents.view')
 def listar_documentos(ot_id):
     try:
         if db.session.get(CatalogoOT, ot_id) is None:
@@ -273,6 +276,10 @@ def listar_candidatos(ot_id, category):
 
     try:
         result = _list_candidates_for_ot(service, str(ot.ot).strip(), category)
+        remember_candidate_thumbnails(str(ot.ot).strip(), mode.key, result)
+        serve_thumbnails_from(result, lambda file_id: url_for(
+            'gestion_ot_bp.miniatura_candidato_drive', id=ot_id, modo=mode.key, file_id=file_id,
+        ))
         try:
             ensure_tracking_storage_schema()
             published_ids = {
@@ -526,6 +533,7 @@ def guardar_documento(ot_id, category):
             }
             linked = []
             created_count = 0
+            created_ids = []
             for file_id in file_ids:
                 document = existing_by_drive_id.get(file_id)
                 if document is None:
@@ -543,7 +551,9 @@ def guardar_documento(ot_id, category):
                         tipo='audit',
                     ))
                     created_count += 1
+                    created_ids.append(file_id)
                 linked.append(document)
+            _notify_documents_published(ot_id, category, created_ids)
             db.session.commit()
             return jsonify({
                 'success': True,
@@ -553,10 +563,13 @@ def guardar_documento(ot_id, category):
             })
 
         candidate = candidates[file_ids[0]]
+        replaced = selected is None or selected.drive_file_id != candidate['id']
         if selected is None:
             selected = DocumentoSeguimiento(ot_id=ot_id, categoria=category)
             db.session.add(selected)
         _apply_candidate(selected, candidate)
+        if replaced:
+            _notify_documents_published(ot_id, category, [candidate['id']])
         db.session.add(BitacoraOT(
             ot_id=ot_id,
             usuario_id=current_user.id,
@@ -583,6 +596,27 @@ def guardar_documento(ot_id, category):
             extra={'ot_id': ot_id, 'category': category},
         )
         return _error('No fue posible guardar el archivo seleccionado.', 500)
+
+
+def _notify_documents_published(ot_id, category, drive_ids):
+    """Aviso de documentos nuevos en la OT: cuántos y de qué categoría, sin nombres."""
+    if not drive_ids:
+        return
+    import hashlib
+    from services import notification_service
+    from services.notification_catalog import DOCUMENT_CATEGORY_KEYS
+
+    digest = hashlib.sha1('|'.join(sorted(drive_ids)).encode('utf-8')).hexdigest()
+    notification_service.emit(
+        'DOCUMENTS_PUBLISHED',
+        categoria=DOCUMENT_CATEGORY_KEYS[category],
+        dedupe_key=f'documents:{ot_id}:{category}:{digest}',
+        entidad_tipo='documentos_seguimiento',
+        entidad_id=ot_id,
+        ot_id=ot_id,
+        actor=current_user,
+        datos={'count': len(drive_ids), 'document_category': category},
+    )
 
 
 @documentos_seguimiento_bp.delete(
@@ -716,10 +750,10 @@ def _load_drive_file(document, *, allow_preview_image=False):
 @documentos_seguimiento_bp.get(
     '/api/seguimiento/documentos/<int:document_id>/contenido'
 )
-# Tracking consultation follows the OT Workspace rule: anyone who may
-# consult an OT may read its tracking content.
+# Published documents keep their own read permission on top of ``ot.view``.
 @login_required
 @permission_required('ot.view')
+@permission_required('documents.view')
 def previsualizar_documento(document_id):
     document = db.session.get(DocumentoSeguimiento, document_id)
     if document is None:
@@ -762,10 +796,10 @@ def previsualizar_documento(document_id):
 @documentos_seguimiento_bp.get(
     '/api/seguimiento/documentos/<int:document_id>/descargar'
 )
-# Tracking consultation follows the OT Workspace rule: anyone who may
-# consult an OT may read its tracking content.
+# Published documents keep their own read permission on top of ``ot.view``.
 @login_required
 @permission_required('ot.view')
+@permission_required('documents.view')
 def descargar_documento(document_id):
     document = db.session.get(DocumentoSeguimiento, document_id)
     if document is None:

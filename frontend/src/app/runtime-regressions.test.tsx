@@ -53,7 +53,7 @@ describe('capability union regression', () => {
     expect(hasCapability(admin, 'ot.edit')).toBe(true)
     expect(hasCapability(admin, 'production.personnel.rate.manage')).toBe(true)
     expect(hasCapability(admin, 'production.labor_cost.view')).toBe(false)
-    expect(adminMenu).toContain('Personal de Producción')
+    expect(adminMenu).toContain('Personal de producción')
     expect(adminMenu).toContain('Administración')
     // El menú agrupado sólo dibuja los grupos que tienen algún módulo
     // permitido: sin Almacén ni Requerimientos, Materiales no se dibuja;
@@ -76,7 +76,7 @@ describe('capability union regression', () => {
     expect(hasCapability(office, 'ot.edit')).toBe(false)
     expect(hasCapability(office, 'warehouse.view')).toBe(false)
     expect(hasCapability(office, 'reports.generate')).toBe(false)
-    expect(officeMenu).not.toContain('Personal de Producción')
+    expect(officeMenu).not.toContain('Personal de producción')
     expect(officeMenu).not.toContain('Administración')
   })
 
@@ -88,7 +88,7 @@ describe('capability union regression', () => {
     const menu = menuText(combined)
     expect(hasCapability(combined, 'ot.create')).toBe(true)
     expect(hasCapability(combined, 'ot.edit')).toBe(true)
-    expect(menu).toContain('Personal de Producción')
+    expect(menu).toContain('Personal de producción')
     expect(menu).toContain('Administración')
     expect(menu).toContain('href="/production"')
     expect(packingRail(combined)).toContain('Gestionar')
@@ -143,16 +143,16 @@ describe('React OT navigation regression', () => {
     expect(link.getAttribute('href')).not.toContain('90')
   })
 
-  it('leads the production OT header with the title and no icon', () => {
+  it('leads both per-OT headers with their module icon in the location line', () => {
     const source = readFileSync(resolve(process.cwd(), 'src/features/orders/OrderDomainPage.tsx'), 'utf8')
     const production = source.slice(source.indexOf('production: {'), source.indexOf('warehouse: {'))
     const warehouse = source.slice(source.indexOf('warehouse: {'))
 
     expect(production).toContain("title: 'Edición de fabricación'")
-    expect(production).not.toContain('icon:')
-    // Almacén keeps its glyph, so the header has to render one conditionally.
+    // Cada submódulo de seguimiento lleva el ícono de su módulo del menú.
+    expect(production).toContain("icon: 'production'")
     expect(warehouse).toContain("icon: 'warehouse'")
-    expect(source).toContain('{config.icon && <Icon name={config.icon} />}')
+    expect(source).toContain('<Link to={config.backTo}><Icon name={config.icon} />{config.rootLabel}</Link>')
   })
 
   it('keeps edit inside the React route and REST mutation', () => {

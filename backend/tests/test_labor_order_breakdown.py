@@ -45,10 +45,10 @@ def _setup(app):
         }
 
 
-def _register(ids, people, *, person, process, hours, hour_type=None):
+def _register(ids, people, *, person, process, hours, hour_type=None, work_date=WORK_DATE):
     values = {
         'personal_id': people[person], 'ot_id': ids['ot'],
-        'proceso_id': people[process], 'fecha_trabajo': WORK_DATE.isoformat(),
+        'proceso_id': people[process], 'fecha_trabajo': work_date.isoformat(),
         'horas_trabajadas': hours,
     }
     if hour_type:
@@ -118,6 +118,77 @@ def test_el_desglose_por_persona_suma_sus_procesos(app, ids):
         assert fila['horas_total'] == '8.000'
         assert fila['puesto'] == 'Armador'
         assert fila['dias'] == 1
+
+
+def test_el_detalle_cruza_persona_y_proceso_sin_duplicar_horas(app, ids):
+    people = _setup(app)
+    with app.app_context():
+        _register(ids, people, person='con_jornal', process='armado', hours='5')
+        _register(ids, people, person='con_jornal', process='soldeo', hours='3')
+        _register(ids, people, person='sin_jornal', process='armado', hours='4')
+        db.session.commit()
+
+        breakdown = order_labor_breakdown(ids['ot'], include_cost=True)
+        assert len(breakdown['detalle']) == 3
+        assert sum(Decimal(row['horas_total']) for row in breakdown['detalle']) == Decimal('12')
+        assert {
+            (row['nombre'], row['proceso']): row['horas_total']
+            for row in breakdown['detalle']
+        } == {
+            ('Jose Lamper', 'Armado'): '5.000',
+            ('Jose Lamper', 'Soldadura'): '3.000',
+            ('Neuber Curitima', 'Armado'): '4.000',
+        }
+        assert next(row for row in breakdown['detalle'] if row['nombre'] == 'Neuber Curitima')['horas_sin_valorizar'] == '4.000'
+
+        without_cost = order_labor_breakdown(ids['ot'], include_cost=False)
+        assert all('costo' not in row for row in without_cost['detalle'])
+
+
+def test_el_detalle_diario_separa_fecha_tipo_y_costo_sin_filtrar_importes(app, ids):
+    people = _setup(app)
+    with app.app_context():
+        _register(ids, people, person='con_jornal', process='armado', hours='6')
+        _register(ids, people, person='con_jornal', process='armado', hours='2', hour_type='H.S.')
+        _register(ids, people, person='con_jornal', process='armado', hours='4', work_date=date(2026, 9, 22))
+        db.session.commit()
+
+        breakdown = order_labor_breakdown(ids['ot'], include_cost=True)
+        daily = {row['fecha']: row for row in breakdown['detalle_diario']}
+        assert set(daily) == {'2026-09-21', '2026-09-22'}
+        first = daily['2026-09-21']
+        assert (first['horas_jornal'], first['horas_extra']) == ('6.000', '2.000')
+        assert Decimal(first['costo_jornal']) + Decimal(first['costo_extra']) == Decimal(first['costo'])
+        assert sum(Decimal(row['horas_total']) for row in daily.values()) == Decimal('12')
+
+        without_cost = order_labor_breakdown(ids['ot'], include_cost=False)
+        assert all(not any(key.startswith('costo') for key in row) for row in without_cost['detalle_diario'])
+
+
+def test_la_api_entrega_el_detalle_real_y_respeta_el_permiso_de_costos(app, client, ids, login):
+    people = _setup(app)
+    with app.app_context():
+        from models.usuario import RolSistema, Usuario
+        from utils.production_schema import ensure_production_storage_schema
+        ensure_production_storage_schema()
+        editor = db.session.get(Usuario, ids['users']['editor'])
+        editor.roles = [RolSistema.query.filter_by(clave='produccion_planta').one()]
+        _register(ids, people, person='con_jornal', process='armado', hours='8')
+        db.session.commit()
+
+    login('admin')
+    response = client.get(f"/api/v1/production/labor/orders/{ids['ot']}/breakdown")
+    assert response.status_code == 200
+    visible = response.get_json()['data']
+    assert visible['detalle_diario'][0]['fecha'] == WORK_DATE.isoformat()
+    assert visible['detalle_diario'][0]['costo'] == '80.00'
+
+    login('editor')
+    response = client.get(f"/api/v1/production/labor/orders/{ids['ot']}/breakdown")
+    assert response.status_code == 200
+    hidden = response.get_json()['data']
+    assert hidden['detalle_diario'][0]['horas_total'] == '8.000'
+    assert all(not key.startswith('costo') for key in hidden['detalle_diario'][0])
 
 
 def test_el_tipo_de_hora_pedido_manda_sobre_el_reparto(app, ids):

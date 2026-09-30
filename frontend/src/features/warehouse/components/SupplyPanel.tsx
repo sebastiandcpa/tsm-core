@@ -102,16 +102,18 @@ export function SupplyPanel({ otId, onChanged }: SupplyPanelProps) {
             <span><i aria-hidden="true" />Pendientes</span>
             <strong>{kpis.pending}</strong>
           </div>
-          <div className="summary-cell is-active">
+          {/* En compra y En almacén son pasos intermedios: tono «En proceso»,
+              sólo cuando hay algo en ese paso (el color lo gana el dato). */}
+          <div className={`summary-cell ${kpis.in_purchase > 0 ? 'is-progress' : ''}`}>
             <span><i aria-hidden="true" />En compra</span>
             <strong>{kpis.in_purchase}</strong>
           </div>
-          <div className="summary-cell is-positive">
+          <div className={`summary-cell ${kpis.available > 0 ? 'is-progress' : ''}`}>
             <span><i aria-hidden="true" />En almacén</span>
             <strong>{kpis.available}</strong>
           </div>
           <div className="summary-cell summary-cell--primary">
-            <span>Avance abastecimiento</span>
+            <span>Avance de abastecimiento</span>
             <strong>{(kpis.progress ?? 0).toFixed(1)}<i>%</i></strong>
           </div>
         </div>
@@ -178,12 +180,14 @@ export function SupplyPanel({ otId, onChanged }: SupplyPanelProps) {
           <table className="data-table warehouse-supplies-table">
             <thead>
               <tr>
+                {/* Identidad y procedencia primero, luego cantidades (cifras a
+                    la derecha) y al final el estado, como el resto de la OT. */}
                 <th scope="col">Código</th>
                 <th scope="col">Descripción</th>
-                <th className="is-center" scope="col">Cantidad</th>
+                <th scope="col">Packing List y site</th>
+                <th className="is-num" scope="col">Cantidad</th>
                 <th scope="col">Unidad</th>
-                <th className="is-center" scope="col">Peso kg</th>
-                <th scope="col">Packing List / site</th>
+                <th className="is-num" scope="col">Peso (kg)</th>
                 <th scope="col">Estado</th>
               </tr>
             </thead>
@@ -194,13 +198,13 @@ export function SupplyPanel({ otId, onChanged }: SupplyPanelProps) {
                   <td className="is-truncate is-muted" title={supply.description || undefined}>
                     {supply.description || '—'}
                   </td>
-                  <td className="is-center">{number.format(supply.quantity ?? 0)}</td>
-                  <td className="is-muted">{supply.unit || '—'}</td>
-                  <td className="is-center">{number.format(supply.weight_kg ?? 0)}</td>
                   <td className="is-truncate is-muted">
                     {supply.pl || '—'}
                     <small className="data-table__sub">{supply.site || 'Sin site'}</small>
                   </td>
+                  <td className="is-num">{number.format(supply.quantity ?? 0)}</td>
+                  <td className="is-muted">{supply.unit || '—'}</td>
+                  <td className="is-num">{number.format(supply.weight_kg ?? 0)}</td>
                   <td>
                     {canEditSupplies ? (
                       <label className="toolbar-select warehouse-state-select">

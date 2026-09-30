@@ -145,6 +145,12 @@
 .api-error-notice strong { display: block; font-size: 13px; font-weight: 700; }
 .api-error-notice p { margin: 2px 0 0; color: inherit; font-size: 12px; line-height: 1.45; }
 .api-error-notice .button { flex: 0 0 auto; }
+.api-error-notice__actions { display: flex; flex: 0 0 auto; flex-wrap: wrap; gap: 6px; }
+/* El X-Request-ID abreviado: lo que la persona dicta y lo que se busca en el log. */
+.page-state .page-state__reference,
+.api-error-notice .api-error-notice__reference { color: var(--tsm-fg-subtle); font-size: 11.5px; }
+.page-state__reference code,
+.api-error-notice__reference code { font-size: 11.5px; font-variant-numeric: tabular-nums; letter-spacing: .02em; }
 .api-error-notice--schema,.api-error-notice--version,.api-error-notice--conflict {
   border-color: var(--color-warning-border);
   background: var(--color-warning-soft);

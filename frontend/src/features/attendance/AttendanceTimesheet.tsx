@@ -318,6 +318,7 @@ function PersonStatus({ person, onDone }: { person: TimesheetPerson; onDone: () 
  */
 export function AttendanceTimesheet() {
   const canJustify = useCan(ATTENDANCE_JUSTIFY_PERMISSION)
+  const canApprove = useCan('attendance.approve')
   const canManage = useCan('attendance.manage')
   const [managing, setManaging] = useState<TimesheetPerson | null>(null)
   const [group, setGroup] = useAttendancePreference('timesheet.group', 'PRODUCTION')
@@ -354,6 +355,29 @@ export function AttendanceTimesheet() {
   const [periodBusy, setPeriodBusy] = useState(false)
   const [periodError, setPeriodError] = useState<Error | null>(null)
   const trigger = useRef<HTMLElement | null>(null)
+  const expandButton = useRef<HTMLButtonElement | null>(null)
+  const [expanded, setExpanded] = useState(false)
+
+  useEffect(() => {
+    if (!expanded) return
+    const desktop = window.matchMedia('(min-width: 1201px)')
+    const onResize = () => { if (!desktop.matches) setExpanded(false) }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !document.querySelector('.workspace-modal')) {
+        setExpanded(false)
+        requestAnimationFrame(() => expandButton.current?.focus())
+      }
+    }
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    desktop.addEventListener('change', onResize)
+    window.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.body.style.overflow = previousOverflow
+      desktop.removeEventListener('change', onResize)
+      window.removeEventListener('keydown', onKeyDown)
+    }
+  }, [expanded])
 
   const [from, to] = range
   const params = new URLSearchParams({ from, to, group, include_inactive: String(includeInactive) })
@@ -373,6 +397,7 @@ export function AttendanceTimesheet() {
   const summary = data?.summary
   const periodStatus = data?.period?.status || 'DRAFT'
   const nextAction = periodStatus === 'DRAFT' ? 'REVIEW' : periodStatus === 'REVIEW' ? 'APPROVE' : periodStatus === 'APPROVED' ? 'CLOSE' : null
+  const canAdvancePeriod = nextAction === 'REVIEW' ? canJustify : canApprove
   const periodLabels = { DRAFT: 'Borrador', REVIEW: 'En revisión', APPROVED: 'Aprobado', CLOSED: 'Cerrado' }
   async function advancePeriod() {
     if (!nextAction) return
@@ -386,15 +411,16 @@ export function AttendanceTimesheet() {
     people: total.people + 1,
     toReview: total.toReview + Number(person.review > 0),
     cellsToReview: total.cellsToReview + person.review,
+    manualDays: total.manualDays + Object.values(person.days).filter(cell => cell.adjustment !== null || cell.manual).length,
     jornal: total.jornal + person.totals.jornal_minutes,
     overtime: total.overtime + person.totals.overtime_minutes,
     special: total.special + person.totals.special_minutes,
-  }), { people: 0, toReview: 0, cellsToReview: 0, jornal: 0, overtime: 0, special: 0 }), [people])
+  }), { people: 0, toReview: 0, cellsToReview: 0, manualDays: 0, jornal: 0, overtime: 0, special: 0 }), [people])
   const editable = (cell: TimesheetCell | undefined) => canJustify && periodStatus !== 'APPROVED' && periodStatus !== 'CLOSED' && !!cell && cell.state !== 'OFF'
 
-  return <section className="workspace-panel attendance-register" aria-label="Tareo">
+  return <section className={`workspace-panel attendance-register attendance-timesheet-panel${expanded ? ' attendance-timesheet-panel--expanded' : ''}`} aria-label="Tareo">
     <h2 className="sr-only">Tareo</h2>
-    {data && <div className="attendance-register__intro"><p className="attendance-register__note">Periodo: <strong>{periodLabels[periodStatus]}</strong>{data.period?.updated_at ? ` · Actualizado ${new Date(data.period.updated_at).toLocaleString('es-PE', { timeZone: 'America/Lima' })}` : ''}. La aprobación conserva una versión de las horas revisadas.</p>{canJustify && nextAction && <button type="button" className="button button--secondary" disabled={periodBusy || (nextAction === 'APPROVE' && !!summary?.to_review)} onClick={() => void advancePeriod()}>{periodBusy ? 'Guardando…' : nextAction === 'REVIEW' ? 'Enviar a revisión' : nextAction === 'APPROVE' ? 'Aprobar tareo' : 'Cerrar periodo'}</button>}</div>}
+    {data && <div className="attendance-register__intro"><p className="attendance-register__note">Periodo: <strong>{periodLabels[periodStatus]}</strong>{data.period?.updated_at ? ` · Actualizado ${new Date(data.period.updated_at).toLocaleString('es-PE', { timeZone: 'America/Lima' })}` : ''}. La aprobación conserva una versión de las horas revisadas.{periodStatus === 'REVIEW' && !!summary?.cells_to_review && <> Quedan <strong>{summary.cells_to_review} {summary.cells_to_review === 1 ? 'jornada pendiente' : 'jornadas pendientes'} de {summary.to_review} {summary.to_review === 1 ? 'persona' : 'personas'}</strong>. Revísalas en Incidencias para habilitar la aprobación.</>}</p>{canAdvancePeriod && nextAction && <button type="button" className="button button--secondary" disabled={periodBusy || (nextAction === 'APPROVE' && !!summary?.to_review)} onClick={() => void advancePeriod()}>{periodBusy ? 'Guardando…' : nextAction === 'REVIEW' ? 'Enviar a revisión' : nextAction === 'APPROVE' ? 'Aprobar tareo' : 'Cerrar periodo'}</button>}</div>}
     {periodError && <ApiErrorNotice error={periodError} />}
     <div className="attendance-register__filters attendance-register__filters--bar">
       <label>Grupo<select value={group} onChange={event => setGroup(event.target.value)}>
@@ -413,12 +439,14 @@ export function AttendanceTimesheet() {
       <label className="attendance-timesheet__toggle"><input type="checkbox" checked={onlyReview} onChange={event => setOnlyReview(event.target.checked)} />Mostrar solo incidencias</label>
       <label className="attendance-timesheet__toggle"><input type="checkbox" checked={includeInactive} onChange={event => setIncludeInactive(event.target.checked)} />Incluir inactivos</label>
       <button className="button button--secondary attendance-register__refresh" onClick={refresh} disabled={loading}><Icon name="refresh" size={15} />Actualizar</button>
+      <button ref={expandButton} type="button" className="button button--secondary attendance-timesheet__expand" aria-label={expanded ? 'Reducir tabla' : 'Ampliar tabla'} title={expanded ? 'Reducir tabla (Esc)' : 'Ampliar tabla'} aria-pressed={expanded} onClick={() => setExpanded(value => !value)}><Icon name={expanded ? 'collapse' : 'expand'} size={16} /></button>
     </div>
     {error && <ApiErrorNotice error={error} retry={refresh} />}
     {loading && <SkeletonTable rows={8} />}
     {!loading && summary && <InsightStrip label="Resumen de filas visibles" items={[
       { label: 'Personas', value: visibleTotals.people, hint: `${shortDate(from)} al ${shortDate(to)}` },
       { label: 'Por revisar', value: visibleTotals.toReview, hint: `${visibleTotals.cellsToReview} días`, tone: visibleTotals.toReview ? 'amber' : undefined },
+      { label: 'Jornadas manuales', value: visibleTotals.manualDays, hint: 'Horas ingresadas o ajustadas a mano' },
       { label: 'Horas normales', value: hoursOf(visibleTotals.jornal) || '0' },
       { label: 'Horas extras', value: hoursOf(visibleTotals.overtime) || '0', tone: 'blue' },
       { label: 'Dominical', value: hoursOf(visibleTotals.special) || '0' },
@@ -431,7 +459,7 @@ export function AttendanceTimesheet() {
       <span className="attendance-timesheet__legend-static"><i className="is-special" aria-hidden="true" />Domingo o feriado</span>
       {!!focus.length && <button type="button" className="attendance-timesheet__legend-clear" onClick={() => setFocus([])}>Ver todo</button>}
     </div>}
-    {!!data?.people.length && <p className="attendance-register__note">J = horas de jornal; H.S. = horas suplementarias. Los días sin marcación son pendientes de verificar, no ausencias confirmadas.</p>}
+    {!!data?.people.length && <p className="attendance-register__note attendance-timesheet__detail-note">J = horas de jornal; H.S. = horas suplementarias. Los días sin marcación son pendientes de verificar, no ausencias confirmadas.</p>}
     {!loading && data && !people.length && <EmptyState title={onlyReview ? 'Nada por revisar' : 'Sin personal para mostrar'} message={onlyReview ? 'Todas las jornadas del periodo cuadran.' : 'Cambia el grupo, el periodo o la búsqueda.'} />}
     {!!people.length && data && <div className="attendance-timesheet" role="region" aria-label="Tabla de tareo" tabIndex={0}>
       <table className="attendance-timesheet__table">

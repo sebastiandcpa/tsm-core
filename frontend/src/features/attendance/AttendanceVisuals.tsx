@@ -5,6 +5,9 @@ export interface Insight {
   label: string
   value: string | number
   hint?: string
+  dot?: 'neutral' | 'green' | 'blue' | 'amber' | 'violet'
+  selected?: boolean
+  onClick?: () => void
   /**
    * Tono del número. Se reserva para lo que pide una acción —jornadas
    * incompletas, equipos callados—: si se colorean los cinco, ninguno destaca
@@ -17,13 +20,19 @@ export interface Insight {
  * Tira de cifras de una vista. Misma retícula que `.summary-strip` del resto
  * del sistema: primera celda oscura con el total, el resto plano.
  */
-export function InsightStrip({ items, label }: { items: Insight[]; label: string }) {
-  return <div className="summary-strip attendance-insights" role="group" aria-label={label} style={{ '--attendance-insight-count': items.length } as CSSProperties}>
-    {items.map((item, index) => <div className={`summary-cell attendance-insight ${index === 0 ? 'summary-cell--dark' : ''} ${item.tone ? `is-${item.tone}` : ''}`} key={item.label}>
-      <span className="attendance-insight__label">{item.label}</span>
-      <strong>{item.value}</strong>
-      {item.hint && <small>{item.hint}</small>}
-    </div>)}
+export function InsightStrip({ items, label, className = '', busy = false }: { items: Insight[]; label: string; className?: string; busy?: boolean }) {
+  return <div className={`summary-strip attendance-insights${className ? ` ${className}` : ''}`} role="group" aria-label={label} aria-busy={busy} style={{ '--attendance-insight-count': items.length } as CSSProperties}>
+    {items.map((item, index) => {
+      const className = `summary-cell attendance-insight ${index === 0 ? 'summary-cell--dark' : ''} ${item.tone ? `is-${item.tone}` : ''}${item.onClick ? ` summary-cell--filter${item.selected ? ' is-selected' : ''}` : ''}`
+      const content = <>
+        <span className="attendance-insight__label">{item.dot && <i className={`attendance-insight__dot is-${item.dot}`} aria-hidden="true" />}{item.label}</span>
+        <strong>{item.value}</strong>
+        {item.hint && <small>{item.hint}</small>}
+      </>
+      return item.onClick
+        ? <button className={className} type="button" aria-label={`${item.label}: ${item.value}`} aria-pressed={item.selected} onClick={item.onClick} key={item.label}>{content}</button>
+        : <div className={className} key={item.label}>{content}</div>
+    })}
   </div>
 }
 
@@ -52,7 +61,11 @@ export function shiftAxis(nowMinutes: number, shapes: ShiftShape[] = []): ShiftA
   }
   // Sin turno noche el eje no pasa de medianoche, como siempre; con él, llega
   // a la hora en punto siguiente a la última salida.
-  return { from: Math.floor(from / 60) * 60, to: night ? Math.ceil(to / 60) * 60 : Math.min(to, 24 * 60) }
+  const start = Math.floor(from / 60) * 60
+  if (night) return { from: start, to: Math.ceil(to / 60) * 60 }
+  // De día el eje cubre tramos enteros de tres horas: así los rótulos llegan
+  // de borde a borde y la escala queda centrada sobre la barra.
+  return { from: start, to: Math.min(start + Math.ceil((Math.min(to, 24 * 60) - start) / 180) * 180, 24 * 60) }
 }
 
 const clock = (minutes: number) => {
@@ -60,9 +73,29 @@ const clock = (minutes: number) => {
   return `${String(Math.floor(inDay / 60)).padStart(2, '0')}:${String(inDay % 60).padStart(2, '0')}`
 }
 
+/**
+ * Rótulos cada tres horas desde el inicio del eje hasta su final, ambos
+ * incluidos. Si el final no cae en el paso (turno noche, medianoche), se
+ * rotula igual y se quita el anterior cuando quedaría pegado.
+ */
+/**
+ * Rótulos del eje: como mucho cinco tramos, sea el día normal (06:00–20:00,
+ * cada 3 h) o con turno noche (06:00–04:00, cada 6 h). Con un rótulo fijo cada
+ * 3 h el turno noche ponía ocho horas en la cabecera y se montaban unas sobre
+ * otras («06:0009:0012:00…»).
+ */
 function ticksOf(axis: ShiftAxis): number[] {
+  const span = axis.to - axis.from
+  const step = [120, 180, 240, 360, 480].find(candidate => span / candidate <= 5) ?? 480
   const ticks: number[] = []
-  for (let minute = Math.ceil(axis.from / 180) * 180; minute < axis.to; minute += 180) ticks.push(minute)
+  for (let minute = axis.from; minute <= axis.to; minute += step) ticks.push(minute)
+  const last = ticks[ticks.length - 1]
+  if (last !== axis.to) {
+    // El último rótulo es siempre el borde; el anterior se quita si quedaría
+    // pegado a él.
+    if ((axis.to - last) / span < 0.15 && ticks.length > 1) ticks.pop()
+    ticks.push(axis.to)
+  }
   return ticks
 }
 

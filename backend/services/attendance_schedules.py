@@ -272,14 +272,17 @@ class Mark:
         return self.event.person_id
 
 
-def attribute_marks(person, events, book):
+def attribute_marks(person, events, book, now=None):
     """Reparte las marcaciones de una persona en jornadas y fija su sentido.
 
     ``events`` debe incluir al menos el día anterior al primero que interesa:
     sin él no se sabe si la primera marcación de la mañana cierra la jornada
     de ayer.
+
+    Con ``now``, las jornadas ya cerradas se revisan (``_repair_closed_day``):
+    una marcación rápida que se tomó por repetida puede ser un regreso real.
     """
-    marks = []
+    entries = []
     last_type = {}
     last_counted = {}
     for event in sorted(events, key=lambda item: (item.occurred_at, item.id or 0)):
@@ -294,19 +297,57 @@ def attribute_marks(person, events, book):
             and event.occurred_at < book.window(person, calendar_day).start - EARLY_ARRIVAL
         ):
             target = previous
-        if getattr(event, 'direction_inferred', None) is False:
+        declared = getattr(event, 'direction_inferred', None) is False
+        repeat_gap = None
+        if declared:
             kind = event.event_type
             last_counted[target] = event.occurred_at
         elif target in last_counted and event.occurred_at - last_counted[target] <= REPEAT_WINDOW:
             # Marcó dos veces seguidas: es la misma marcación, no un ingreso
             # nuevo. Con el mismo sentido el reporte la aparta como repetida.
             kind = last_type[target]
+            repeat_gap = event.occurred_at - last_counted[target]
         else:
             kind = 'OUT' if last_type.get(target) == 'IN' else 'IN'
             last_counted[target] = event.occurred_at
         last_type[target] = kind
-        marks.append(Mark(event=event, workday=target, event_type=kind))
-    return marks
+        entries.append({'event': event, 'workday': target, 'kind': kind,
+                        'declared': declared, 'repeat_gap': repeat_gap})
+    if now is not None:
+        for workday in {entry['workday'] for entry in entries if entry['repeat_gap'] is not None}:
+            if not is_current(book.window(person, workday), now):
+                _repair_closed_day([entry for entry in entries if entry['workday'] == workday])
+    return [Mark(event=entry['event'], workday=entry['workday'], event_type=entry['kind']) for entry in entries]
+
+
+def _repair_closed_day(entries):
+    """Una jornada cerrada que quedó impar por tomar un regreso como repetida.
+
+    Mientras la jornada sigue abierta, una marcación a menos de tres minutos de
+    la anterior no se distingue de un doble toque: se toma como repetida. Con
+    la jornada cerrada ya se ve el día entero. Si así quedó sin cerrar —un
+    ingreso sin salida—, la repetida con más minutos de separación era en
+    realidad un regreso: salió a la 13:00, volvió 13:02 y salió 19:00. Se
+    releen los sentidos del día con ella como marcación propia.
+
+    Sólo aplica a sentidos deducidos: un día con alguno declarado por el
+    terminal no se toca.
+    """
+    if any(entry['declared'] for entry in entries):
+        return
+    counted = sum(1 for entry in entries if entry['repeat_gap'] is None)
+    if counted % 2 == 0:
+        return
+    candidate = max((entry for entry in entries if entry['repeat_gap'] is not None),
+                    key=lambda entry: entry['repeat_gap'])
+    candidate['repeat_gap'] = None
+    last = None
+    for entry in entries:
+        if entry['repeat_gap'] is not None and last is not None:
+            entry['kind'] = last
+        else:
+            entry['kind'] = 'OUT' if last == 'IN' else 'IN'
+        last = entry['kind']
 
 
 def events_window(start_day, end_day):

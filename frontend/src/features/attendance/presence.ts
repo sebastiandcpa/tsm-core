@@ -16,6 +16,29 @@ export function formatTime(value: string | Date): string {
   return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
 }
 
+/** Ventana en la que una segunda marcación igual es la misma, repetida. */
+export const REPEATED_MARK_SECONDS = 180
+
+/**
+ * Quita las marcaciones repetidas: la misma persona, el mismo sentido y a
+ * menos de tres minutos de la anterior. Pasa cuando alguien pone la cara dos
+ * veces porque no vio la confirmación («doble ingreso» a las 08:55:51 y
+ * 08:55:55). Es la misma regla con la que el servidor las excluye del
+ * cálculo; aquí evita que aparezcan dos veces en la lista de movimientos.
+ */
+export function withoutRepeatedMarks<T extends Pick<AttendanceEvent, 'personId' | 'eventType' | 'occurredAt'>>(events: T[]): T[] {
+  const last = new Map<number, T>()
+  const kept: T[] = []
+  for (const event of [...events].sort((a, b) => a.occurredAt.localeCompare(b.occurredAt))) {
+    const previous = last.get(event.personId)
+    const seconds = previous ? (new Date(event.occurredAt).getTime() - new Date(previous.occurredAt).getTime()) / 1000 : Infinity
+    if (previous && previous.eventType === event.eventType && seconds >= 0 && seconds <= REPEATED_MARK_SECONDS) continue
+    last.set(event.personId, event)
+    kept.push(event)
+  }
+  return kept
+}
+
 /**
  * Estado del día por persona a partir de los eventos originales.
  *

@@ -13,6 +13,11 @@ PERMISSION_SEED = (
     # Contexto operativo corto que se lee desde el listado. No es editar la OT:
     # quien puede escribirlo no tiene por qué poder cambiar cliente o fechas.
     ('ot.note.edit', 'Editar la nota operativa de una OT'),
+    # El alcance operativo: qué estructuras se fabrican y a qué site van.
+    # Confirmar una cantidad frente al documento es una decisión aparte de
+    # preparar las estructuras, así que tiene su propia llave.
+    ('ot.scope.edit', 'Preparar el alcance operativo: estructuras y sites'),
+    ('ot.scope.confirm', 'Confirmar el alcance operativo y registrar aclaraciones'),
     ('production.complete', 'Marcar producción como terminada'),
     ('production.view', 'Consultar producción'),
     # Seguimiento (la cola de planta) y el espacio de trabajo por OT compartían
@@ -82,6 +87,7 @@ PERMISSION_SEED = (
     # RR. HH., no configuración del módulo: estrena su propia llave para poder
     # dársela sin entregar el padrón ni los terminales.
     ('attendance.justify', 'Justificar jornadas de asistencia'),
+    ('attendance.approve', 'Aprobar y cerrar periodos de asistencia'),
     # Marcador frente a tareo por OT del obrero de producción. Sólo lee los
     # dos módulos; por ahora es exclusivo del administrador del sistema.
     ('attendance.labor.compare', 'Comparar marcador con tareo de producción'),
@@ -95,6 +101,9 @@ PERMISSION_SEED = (
     ('permissions.manage', 'Gestionar permisos'),
     ('settings.manage', 'Gestionar configuración técnica'),
     ('audit.view', 'Consultar auditoría'),
+    # Buzón de soporte: cualquier sesión puede reportar; atender y responder
+    # es sólo del administrador del sistema (revisión 20260926_0071).
+    ('support.manage', 'Atender reportes de soporte y sugerencias'),
 )
 
 # Módulos visibles del sistema, en el orden y los grupos del menú superior.
@@ -109,7 +118,7 @@ MODULE_CATALOG = (
     ('production', 'Seguimiento / Producción', 'production.tracking.view', 'operaciones'),
     ('production_order', 'Producción por OT', 'production.order.view', 'operaciones'),
     ('planning', 'Planeamiento', 'planning.view', 'operaciones'),
-    ('production_personnel', 'Personal de Producción', 'users.manage', 'personal'),
+    ('production_personnel', 'Personal de producción', 'users.manage', 'personal'),
     ('attendance', 'Control de asistencia', 'attendance.view', 'personal'),
     # Tareo: horas por OT y proceso. Lo ve quien puede consultarlas; el
     # costo de esas horas vive aparte, en production.labor_cost.view.
@@ -154,6 +163,7 @@ ROLE_SEED = (
     ('administrador_sistema', 'Administrador del sistema', (
         'dashboard.view',
         'ot.view', 'ot.create', 'ot.edit', 'ot.close', 'ot.archive', 'ot.note.edit',
+        'ot.scope.edit', 'ot.scope.confirm',
         'production.view', 'production.summary.view', 'production.progress.view',
         'production.edit', 'production.complete', 'production.incident.create',
         'messages.view', 'messages.write',
@@ -171,9 +181,11 @@ ROLE_SEED = (
         'requirements.view', 'requirements.create', 'requirements.edit',
         'requirements.status', 'requirements.export', 'requirements.delete',
         'attendance.view', 'attendance.manage', 'attendance.justify',
+        'attendance.approve',
         'attendance.devices.manage', 'attendance.labor.compare',
         'users.manage', 'roles.manage', 'permissions.manage',
         'settings.manage', 'audit.view',
+        'support.manage',
     )),
 
     # "Puede hacer casi todo dado que él llenaría la información": órdenes,
@@ -182,6 +194,7 @@ ROLE_SEED = (
     ('produccion_oficina', 'Producción Oficina', (
         'dashboard.view',
         'ot.view', 'ot.create', 'ot.edit', 'ot.close', 'ot.archive', 'ot.note.edit',
+        'ot.scope.edit', 'ot.scope.confirm',
         'production.view', 'production.summary.view', 'production.progress.view',
         'production.edit', 'production.complete', 'production.incident.create',
         'messages.view', 'messages.write',
@@ -251,14 +264,13 @@ ROLE_SEED = (
     ('comercial', 'Comercial', _SEGUIMIENTO_CONSULTA + (
         'dashboard.view', 'ot.view',
         'reports.view', 'reports.generate', 'reports.export',
-        'production.labor.view', 'production.labor_cost.view',
-        'production.labor.audit',
+        # Consulta horas y costos dentro de una OT, sin acceso al tareo global.
+        'production.labor_cost.view',
     )),
 
     # Control de asistencia lo ven Gerencia, Administración y RR. HH. además
-    # del administrador del sistema, y nadie más: quién entró, a qué hora y
-    # cuántas horas extras hizo es información de personal, no de planta.
-    # Gerencia y Administración miran; RR. HH. es quien escribe.
+    # del administrador del sistema. RR. HH. prepara el tareo; Administración
+    # puede aprobarlo sin editar las horas de cada jornada.
     ('gerencia', 'Gerencia', _SEGUIMIENTO_CONSULTA + (
         'dashboard.view', 'ot.view',
         'production.labor.view', 'production.labor_cost.view',
@@ -266,13 +278,11 @@ ROLE_SEED = (
         'attendance.view',
     )),
 
-    # Administración es la jefatura de RR. HH.: revisa lo que RR. HH. registra
-    # y por eso sólo lee. Justificar una jornada corrige el registro de horas
-    # de una persona; quien supervisa ese registro no debería poder cambiarlo
-    # sin dejar de ser control.
+    # Administración revisa y aprueba el periodo que preparó RR. HH., sin
+    # permiso para corregir las horas de una persona.
     ('administracion', 'Administración', _SEGUIMIENTO_CONSULTA + (
         'dashboard.view', 'ot.view',
-        'attendance.view',
+        'attendance.view', 'attendance.approve',
     )),
 
     # Recursos Humanos existe para una sola pantalla: control de asistencia.
@@ -297,7 +307,7 @@ MODULE_PERMISSIONS = {
     'dashboard': ('dashboard.view',),
     'orders': (
         'ot.view', 'ot.create', 'ot.edit', 'ot.close', 'ot.archive',
-        'ot.note.edit',
+        'ot.note.edit', 'ot.scope.edit', 'ot.scope.confirm',
     ),
     'production': (
         'production.view', 'production.tracking.view',
@@ -317,6 +327,7 @@ MODULE_PERMISSIONS = {
     ),
     'attendance': (
         'attendance.view', 'attendance.manage', 'attendance.justify',
+        'attendance.approve',
         'attendance.devices.manage',
     ),
     'warehouse': (

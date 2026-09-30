@@ -56,7 +56,7 @@ def _schema_required_message():
         target = None
     suffix = f' Base de datos en uso: {target}.' if target else ''
     return (
-        'Personal de Producción y Tareo requieren la revisión de base de datos '
+        'Personal de producción y Tareo requieren la revisión de base de datos '
         f'{SCHEMA_REQUIRED_REVISION}, que aún no está aplicada en la base de '
         f'datos que la aplicación está usando.{suffix}'
     )
@@ -714,7 +714,7 @@ def register_labor_routes(bp, api_error, permission_required):
         return jsonify({'data': {**metrics, 'man_hours': f"{metrics['man_hours']:.3f}"}})
 
     @bp.get('/production/labor/orders/<int:order_id>/breakdown')
-    @permission_required('production.labor.view')
+    @permission_required('production.labor.view', COST_VIEW)
     def labor_order_breakdown(order_id):
         """El esfuerzo puesto en una OT, abierto por proceso y por persona.
 

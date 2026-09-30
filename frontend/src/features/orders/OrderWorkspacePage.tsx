@@ -1,18 +1,22 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { ApiClientError } from '../../shared/api/client'
 import { useCan, useSession } from '../../shared/session'
-import { Icon } from '../../shared/ui/Icon'
+import { Icon, type IconName } from '../../shared/ui/Icon'
 import { ApiErrorNotice, ApiErrorState, EmptyState, ErrorState, LoadingState, SkeletonObjectHeader } from '../../shared/ui/PageState'
 import { ProgressBar } from '../../shared/ui/ProgressBar'
+import { SectionHeading } from '../../shared/ui/SectionHeading'
 import { StatusBadge } from '../../shared/ui/StatusBadge'
 import { OrderHistoryList } from './components/OrderHistoryList'
 import { OrderIncidentList } from './components/OrderIncidentList'
 import { OrderMessageList } from './components/OrderMessageList'
+import { OrderNotificationMenu } from './components/OrderNotificationMenu'
+import {
+  EMPTY_IMPORTANT_DRAFT, ImportantMessageFields, newIdempotencyKey, useRecordImportantReads, type ImportantDraft,
+} from './components/ImportantMessage'
 import { PersonActivityRow } from './components/PersonActivityRow'
 import { useDialogChrome } from '../../shared/ui/Modal'
 import { useTablistKeys, tabStop } from '../../shared/ui/useTablistKeys'
-import { PhotoReportDialog } from '../reports'
 import {
   deleteOrderMessage,
   getOrderWorkspace,
@@ -25,10 +29,11 @@ import {
   uploadAndPublishTrackingPhoto,
   sendOrderMessage,
 } from './api'
-import { orderEditPath, orderPath, productionOrderPath, useOrderRef } from './orderRef'
+import { orderEditPath, orderPath, photoReportPath, productionOrderPath, useOrderRef } from './orderRef'
 import { DrivePicker, groupByDay } from './components/DrivePicker'
 import { DocumentPreviewModal } from './components/DocumentPreviewModal'
 import { OrderOriginSection } from './components/OrderOriginSection'
+import { OrderScopeTab } from './scope/OrderScopeTab'
 import { OrderLaborCard } from './components/OrderLaborCard'
 import { OrderLaborTab } from '../labor/OrderLaborTab'
 import { OrderSummaryPanel } from './components/OrderSummaryPanel'
@@ -45,22 +50,51 @@ import type {
   WorkspaceEvent,
 } from './types'
 
-type Tab = 'summary' | 'production' | 'lots' | 'personnel' | 'labor' | 'photos' | 'plans' | 'other' | 'messages' | 'history' | 'incidents'
+type Tab = 'summary' | 'scope' | 'production' | 'lots' | 'personnel' | 'labor' | 'photos' | 'plans' | 'other' | 'messages' | 'history' | 'incidents'
 type DocumentCategory = 'planos' | 'otros'
 
-const TABS: { id: Tab; label: string }[] = [
-  { id: 'summary', label: 'Resumen' },
-  { id: 'production', label: 'Avance de producción' },
-  { id: 'photos', label: 'Fotografías' },
-  { id: 'personnel', label: 'Personal asignado' },
+const TABS: { id: Tab; label: string; icon: IconName }[] = [
+  { id: 'summary', label: 'Resumen', icon: 'info' },
+  // Qué se fabrica y a dónde va: estructuras, sites y aclaraciones frente al
+  // documento. Va junto al resumen porque se prepara antes de producir.
+  { id: 'scope', label: 'Alcance', icon: 'box' },
+  { id: 'production', label: 'Avance de producción', icon: 'activity' },
+  { id: 'photos', label: 'Fotografías', icon: 'image' },
+  { id: 'personnel', label: 'Personal asignado', icon: 'people' },
   // Quién está asignado y cuántas horas costó son preguntas distintas: la
   // asignación es responsabilidad, el tareo es esfuerzo pagado.
-  { id: 'labor', label: 'Horas hombre' },
-  { id: 'plans', label: 'Planos' },
-  { id: 'other', label: 'Otros documentos' },
-  { id: 'incidents', label: 'Incidencias' },
-  { id: 'history', label: 'Historial de cambios' },
+  { id: 'labor', label: 'Horas hombre', icon: 'timer' },
+  { id: 'plans', label: 'Planos', icon: 'ruler' },
+  { id: 'other', label: 'Otros documentos', icon: 'folder' },
+  { id: 'incidents', label: 'Incidencias', icon: 'warning' },
+  { id: 'history', label: 'Historial de cambios', icon: 'history' },
 ]
+
+/**
+ * Qué muestra cada pestaña, en una línea. Título e ícono son los de la propia
+ * pestaña: el encabezado repite su nombre para que el bloque se lea solo.
+ */
+const TAB_DESCRIPTIONS: Partial<Record<Tab, string>> = {
+  photos: 'Evidencia publicada de la OT, agrupada por el día en que se tomó.',
+  personnel: 'Asignaciones de producción: rol, estado y sesión vigente de cada persona.',
+  labor: 'Horas del tareo diario de la OT, por proceso y por persona.',
+  plans: 'Planos publicados desde la carpeta de la OT en Drive.',
+  other: 'Documentos generales publicados desde la carpeta de la OT en Drive.',
+  incidents: 'Incidencias de producción de la OT, más reciente primero. Solo consulta.',
+  history: 'Actividad esencial, más reciente primero. Las publicaciones repetidas se agrupan.',
+}
+
+function tabHeading(tab: Tab) {
+  const entry = TABS.find((item) => item.id === tab)
+  if (!entry) return null
+  return <SectionHeading
+    variant="inset"
+    icon={entry.icon}
+    id={`order-section-${tab}`}
+    title={entry.label}
+    description={TAB_DESCRIPTIONS[tab]}
+  />
+}
 
 /** Debe coincidir con la animación de salida de la ventana de chat. */
 const CHAT_EXIT_MS = 150
@@ -70,6 +104,7 @@ const DOCUMENT_ACCEPT = '.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.dwg,.dxf,.txt,.c
 
 const SECTION_ALIASES: Record<Tab, string[]> = {
   summary: ['summary', 'resumen'],
+  scope: ['scope', 'alcance'],
   production: ['lots', 'avance_por_lote'],
   lots: ['lots', 'avance_por_lote'],
   personnel: ['personnel', 'personal'],
@@ -113,6 +148,40 @@ function namedSectionError(workspace: OrderWorkspace, name: string): Error | nul
 function documentRows(value: WorkspaceDocument[] | WorkspaceDocument | null): WorkspaceDocument[] {
   if (!value) return []
   return Array.isArray(value) ? value : [value]
+}
+
+interface ContentAccess { messages: boolean; photos: boolean; documents: boolean }
+
+/**
+ * Qué contenido publicado puede leer la sesión. El servidor manda `null` en
+ * lo que no puede leer y lo repite en `capabilities.view_*`; basta cualquiera
+ * de las dos señales para esconderlo.
+ */
+function contentAccess(workspace: OrderWorkspace, canViewMessages: boolean): ContentAccess {
+  const { tracking, capabilities } = workspace
+  return {
+    messages: canViewMessages && tracking.manual_messages !== null && capabilities.view_messages !== false,
+    photos: tracking.photos !== null && capabilities.view_photos !== false,
+    documents: workspace.documents !== null && capabilities.view_documents !== false,
+  }
+}
+
+function tabAllowed(tab: Tab, access: ContentAccess) {
+  if (tab === 'photos') return access.photos
+  if (tab === 'plans' || tab === 'other') return access.documents
+  return true
+}
+
+/**
+ * `?section=` de un aviso de la campana (docs/NOTIFICATIONS_CONTRACT.md §2.2):
+ * la pestaña que abre. `messages` no es pestaña: abre la mensajería.
+ */
+function sectionTab(section: string | null, category: string | null): Tab | null {
+  if (section === 'dates') return 'summary'
+  if (section === 'photos') return 'photos'
+  if (section === 'documents') return category === 'otros' ? 'other' : 'plans'
+  if (section === 'incidents') return 'incidents'
+  return null
 }
 
 function documentName(document: WorkspaceDocument) {
@@ -236,13 +305,17 @@ function OrderWorkspaceView({ orderId }: { orderId: number }) {
   const session = useSession()
   const canManageTracking = useCan('production.edit')
   const canViewMessages = useCan('messages.view')
-  const canViewLabor = useCan('production.labor.view')
+  const canViewDailyLabor = useCan('production.labor.view')
+  const canViewLaborCost = useCan('production.labor_cost.view')
+  const canViewLabor = canViewDailyLabor || canViewLaborCost
   // La pestaña de horas no se muestra deshabilitada a quien no puede verla:
   // simplemente no existe para él, igual que el resto de su contenido.
   const visibleTabs = TABS.filter((entry) => entry.id !== 'labor' || canViewLabor)
   const canWriteMessages = useCan('messages.write')
   const [data, setData] = useState<OrderWorkspace | null>(null)
   const [tab, setTab] = useState<Tab>('summary')
+  const [searchParams] = useSearchParams()
+  const appliedSection = useRef<string | null>(null)
   const [activityOpen, setActivityOpen] = useState(false)
   // La ventana sigue montada mientras se retira, para que el cierre tenga la
   // misma animación que la apertura en lugar de desaparecer de golpe.
@@ -262,7 +335,6 @@ function OrderWorkspaceView({ orderId }: { orderId: number }) {
   const [planFile, setPlanFile] = useState<File | null>(null)
   const [otherFile, setOtherFile] = useState<File | null>(null)
   const [removeArmed, setRemoveArmed] = useState<string | null>(null)
-  const [photoReportOpen, setPhotoReportOpen] = useState<HTMLElement | null | true>(null)
   const [drivePicker, setDrivePicker] = useState<{ mode: DrivePickerMode; trigger: HTMLButtonElement | null } | null>(null)
   // A published photograph whose bytes Drive can no longer serve keeps its
   // name and its actions behind a neutral placeholder instead of the browser's
@@ -275,6 +347,9 @@ function OrderWorkspaceView({ orderId }: { orderId: number }) {
   const [messageBusy, setMessageBusy] = useState(false)
   const [messageError, setMessageError] = useState<Error | null>(null)
   const [messageNotice, setMessageNotice] = useState('')
+  const [important, setImportant] = useState<ImportantDraft>(EMPTY_IMPORTANT_DRAFT)
+  // Una clave por borrador: reenviar tras un fallo no crea un segundo aviso.
+  const messageKey = useRef<string | null>(null)
   const [incidents, setIncidents] = useState<OrderIncident[]>([])
   const [incidentsState, setIncidentsState] = useState<'idle' | 'loading' | 'success' | 'error'>('idle')
   const [incidentsError, setIncidentsError] = useState<Error | null>(null)
@@ -288,7 +363,7 @@ function OrderWorkspaceView({ orderId }: { orderId: number }) {
     getOrderWorkspace(numericOrderId, controller.signal)
       .then((workspace) => {
         setData(workspace)
-        setMessages([...workspace.tracking.manual_messages].sort((left, right) => left.id - right.id))
+        setMessages([...(workspace.tracking.manual_messages ?? [])].sort((left, right) => left.id - right.id))
       })
       .catch((reason: unknown) => {
         if (!(reason instanceof DOMException && reason.name === 'AbortError')) {
@@ -328,10 +403,15 @@ function OrderWorkspaceView({ orderId }: { orderId: number }) {
     setMessageError(null)
     setMessageNotice('')
     try {
-      const created = await sendOrderMessage(numericOrderId, content)
-      setMessages((current) => [...current, created])
+      if (important.enabled && !messageKey.current) messageKey.current = newIdempotencyKey()
+      const created = await sendOrderMessage(numericOrderId, content, important.enabled && messageKey.current
+        ? { label: important.label, idempotencyKey: messageKey.current }
+        : undefined)
+      setMessages((current) => (current.some((item) => item.id === created.id) ? current : [...current, created]))
       setMessageDraft('')
-      setMessageNotice('Mensaje enviado.')
+      setImportant(EMPTY_IMPORTANT_DRAFT)
+      messageKey.current = null
+      setMessageNotice(important.enabled ? 'Aviso enviado.' : 'Mensaje enviado.')
     } catch (reason) {
       setMessageError(asError(reason, 'No se pudo enviar el mensaje.'))
     } finally {
@@ -411,7 +491,7 @@ function OrderWorkspaceView({ orderId }: { orderId: number }) {
     if (!data || !photoFile) return
     const validationError = validateFile(photoFile, 'photo')
     if (validationError) { setMutationError(validationError); return }
-    const photos = data.tracking.photos
+    const photos = data.tracking.photos ?? []
     void mutatePhotos('photo-upload', 'Fotografía publicada y seguimiento actualizado.', async () => {
       const result = await uploadAndPublishTrackingPhoto(numericOrderId, photoFile, photos)
       setPhotoFile(null)
@@ -514,16 +594,42 @@ function OrderWorkspaceView({ orderId }: { orderId: number }) {
     modal: false,
   })
 
+  useRecordImportantReads(numericOrderId, messages, activityOpen && !activityClosing, session?.id)
+
+  // Un aviso de la campana llega con `?section=`: se aplica una vez por
+  // enlace, cuando la OT ya cargó y se sabe qué puede ver la sesión.
+  useEffect(() => {
+    const key = searchParams.toString()
+    if (!data || !searchParams.get('section') || appliedSection.current === key) return
+    appliedSection.current = key
+    const section = searchParams.get('section')
+    if (section === 'messages') {
+      if (contentAccess(data, canViewMessages).messages) {
+        setActivityClosing(false)
+        setActivityOpen(true)
+      }
+      return
+    }
+    const next = sectionTab(section, searchParams.get('category'))
+    if (next) setTab(next)
+  }, [data, searchParams, canViewMessages])
+
   if (loading) return <article className="page-stack order-workspace-page"><SkeletonObjectHeader /></article>
   if (error) return <ApiErrorState error={error} retry={() => setReloadKey((key) => key + 1)} />
   if (!data) return <ErrorState message="OT no encontrada." retry={() => setReloadKey((key) => key + 1)} />
 
   const workspace = data
   const { order, tracking, capabilities } = workspace
-  const plans = documentRows(workspace.documents.planos)
-  const otherDocuments = documentRows(workspace.documents.otros)
+  // `null` es «sin permiso», no «vacío»: esas pestañas no existen para quien
+  // no puede leerlas, en vez de decirle que no hay nada publicado.
+  const access = contentAccess(workspace, canViewMessages)
+  const photos = tracking.photos ?? []
+  const plans = access.documents ? documentRows(workspace.documents?.planos ?? null) : []
+  const otherDocuments = access.documents ? documentRows(workspace.documents?.otros ?? null) : []
+  const shownTabs = visibleTabs.filter((entry) => tabAllowed(entry.id, access))
+  const activeTab: Tab = tabAllowed(tab, access) ? tab : 'summary'
   const publishedDriveIds: Record<DrivePickerMode, string[]> = {
-    photos: tracking.photos.map((photo) => photo.drive_file_id).filter((id): id is string => Boolean(id)),
+    photos: photos.map((photo) => photo.drive_file_id).filter((id): id is string => Boolean(id)),
     drawings: plans.map((document) => document.drive_file_id).filter((id): id is string => Boolean(id)),
     documents: otherDocuments.map((document) => document.drive_file_id).filter((id): id is string => Boolean(id)),
   }
@@ -558,9 +664,9 @@ function OrderWorkspaceView({ orderId }: { orderId: number }) {
             <ProgressBar value={lot.progress} label={`Avance ${lot.name}`} showLabel={false} />
           </div>
           <dl className="workspace-lot__summary" aria-label={`Resumen operativo de ${lot.name}`}>
-            <div><dt>completados</dt><dd>{lot.completed_count}</dd></div>
-            <div><dt>en proceso</dt><dd>{lot.in_progress_count}</dd></div>
-            <div><dt>pendientes</dt><dd>{lot.pending_count}</dd></div>
+            <div><dt>Completados</dt><dd>{lot.completed_count}</dd></div>
+            <div><dt>En proceso</dt><dd>{lot.in_progress_count}</dd></div>
+            <div><dt>Pendientes</dt><dd>{lot.pending_count}</dd></div>
           </dl>
           {lot.processes && lot.processes.length > 0 && <details className="workspace-lot__detail">
             <summary>Ver detalle</summary>
@@ -627,7 +733,7 @@ function OrderWorkspaceView({ orderId }: { orderId: number }) {
       {canManageTracking && photo.drive_file_id && <button type="button" className="workspace-remove" disabled={Boolean(busyAction)} onClick={() => {
         const key = `photo-${photo.id}`
         if (removeArmed !== key) { setRemoveArmed(key); return }
-        void mutatePhotos(key, 'Fotografía retirada del seguimiento.', () => unpublishTrackingPhoto(numericOrderId, photo.id, tracking.photos))
+        void mutatePhotos(key, 'Fotografía retirada del seguimiento.', () => unpublishTrackingPhoto(numericOrderId, photo.id, photos))
       }}>{pending
           ? <><MediaWave compact label={`Retirando ${photo.name}`} /> Retirando</>
           : removeArmed === `photo-${photo.id}` ? 'Confirmar retiro' : 'Retirar del seguimiento'}</button>}
@@ -640,13 +746,13 @@ function OrderWorkspaceView({ orderId }: { orderId: number }) {
     // what that day is — the instant in a Timestamp-app filename when there is
     // one, the publication date otherwise — so publishing an August photograph
     // in September does not move it to September.
-    const photoDays = groupByDay(tracking.photos, photoDate)
+    const photoDays = groupByDay(photos, photoDate)
     return <SectionBoundary error={photosError} refreshing={refreshing} retry={retrySection}>
       <div className="workspace-section-stack">
         {(capabilities.generate_photo_report || canManageTracking) && <div className="workspace-section-toolbar">
-          {capabilities.generate_photo_report && <button type="button" className="button button--secondary" onClick={(event) => setPhotoReportOpen(event.currentTarget)}>
+          {capabilities.generate_photo_report && <Link className="button button--secondary" to={photoReportPath(order.number)}>
             <Icon name="reports" /> Reporte fotográfico
-          </button>}
+          </Link>}
           {canManageTracking && <div className="workspace-source-actions">
             <DriveSelectControl kind="photo" busy={Boolean(busyAction)} onOpen={(trigger) => { setDrivePicker({ mode: 'photos', trigger }); setMutationError(null); setNotice('') }} />
             <UploadControl kind="photo" selected={photoFile} busy={busyAction === 'photo-upload'} onSelect={(file) => { setPhotoFile(file); setMutationError(null); setNotice('') }} onUpload={uploadPhoto} />
@@ -654,7 +760,7 @@ function OrderWorkspaceView({ orderId }: { orderId: number }) {
         </div>}
         {mutationError && <ApiErrorNotice error={mutationError} />}
         {notice && <p className="workspace-success" role="status"><Icon name="success" /> {notice}</p>}
-        {tracking.photos.length === 0 ? (
+        {photos.length === 0 ? (
           <EmptyState icon={null} title="Sin fotografías publicadas" message="Esta OT todavía no tiene evidencia fotográfica publicada." />
         ) : <div className="workspace-photo-days">
           {photoDays.map((day) => {
@@ -736,6 +842,7 @@ function OrderWorkspaceView({ orderId }: { orderId: number }) {
           currentUserId={session?.id}
           deletingId={deletingMessageId}
           onDelete={canWriteMessages ? removeMessage : undefined}
+          orderId={numericOrderId}
         />
         {canWriteMessages && <form className="workspace-message-composer" onSubmit={submitMessage}>
           <label htmlFor="order-message">Nuevo mensaje</label>
@@ -745,13 +852,14 @@ function OrderWorkspaceView({ orderId }: { orderId: number }) {
             maxLength={2000}
             rows={3}
             disabled={messageBusy}
-            onChange={(event) => { setMessageDraft(event.target.value); setMessageError(null); setMessageNotice('') }}
+            onChange={(event) => { setMessageDraft(event.target.value); setMessageError(null); setMessageNotice(''); messageKey.current = null }}
             placeholder="Escribe una actualización para esta OT"
           />
+          <ImportantMessageFields id="order-message" value={important} disabled={messageBusy} onChange={(value) => { setImportant(value); messageKey.current = null }} />
           <div className="workspace-message-composer__footer">
             <small>{session?.display_name ? `Se publicará como ${session.display_name}` : 'El autor quedará registrado'} · {messageDraft.length}/2000</small>
             <button type="submit" className="button button--primary" disabled={messageBusy || !messageDraft.trim()}>
-              {messageBusy ? 'Enviando…' : 'Enviar mensaje'}
+              {messageBusy ? 'Enviando…' : important.enabled ? 'Enviar aviso' : 'Enviar mensaje'}
             </button>
           </div>
           {messageError && <ApiErrorNotice error={messageError} />}
@@ -783,38 +891,51 @@ function OrderWorkspaceView({ orderId }: { orderId: number }) {
 
   function renderProduction() {
     return <div className="ot-detail__stack">
-      <section className="surface">
-        <header className="section-heading">
-          <div><h2>Avance por proceso</h2><p>Resumen de consulta; la matriz editable está en Producción.</p></div>
-          {capabilities.open_production && <Link className="button button--primary" to={productionOrderPath(order.number)}>Abrir producción</Link>}
-        </header>
+      <section className="surface" aria-labelledby="order-section-processes">
+        <SectionHeading
+          variant="inset"
+          icon="activity"
+          id="order-section-processes"
+          title="Avance por proceso"
+          description="Resumen de consulta; la matriz editable está en Producción por OT."
+          actions={capabilities.open_production && <Link className="button button--primary" to={productionOrderPath(order.number)}><Icon name="production" /> Abrir producción</Link>}
+        />
         {tracking.processes.length > 0 ? <div className="workspace-process-grid">{tracking.processes.map((process) => <article key={process.key} className="workspace-process"><div><strong>{process.name}</strong><StatusBadge status={process.status} /></div><b>{process.progress.toFixed(1)}%</b><ProgressBar value={process.progress} label={process.name} showLabel={false} /></article>)}</div> : <EmptyState icon={null} title="Sin avance por proceso" message="No hay procesos aplicables o datos de avance para esta OT." />}
       </section>
-      <section className="surface workspace-tracking-surface">
-        <header className="section-heading"><div><h2>Avance por lote</h2></div></header>
+      <section className="surface workspace-tracking-surface" aria-labelledby="order-section-lots">
+        <SectionHeading
+          variant="inset"
+          icon="table"
+          id="order-section-lots"
+          title="Avance por lote"
+          description="Cada Packing List de la OT con su site, elementos y avance."
+        />
         <div className="object-workspace">{renderLots()}</div>
       </section>
     </div>
   }
 
   function content() {
+    const tab = activeTab
     if (tab === 'summary') {
       return <div className="ot-detail__summary">
-        <OrderSummaryPanel order={order} />
-        {/* Las horas del tareo viven en el resumen: son consecuencia de la OT,
-            no un módulo aparte. Quien no puede consultarlas no las ve. */}
+        <div className="surface ot-detail__overview">
+          <OrderSummaryPanel order={order} />
+          <OrderOriginSection origin={order.origin} orderClient={order.client} inOverview editPath={capabilities.edit_ot ? orderEditPath(order.number) : null} />
+        </div>
         {canViewLabor && <OrderLaborCard orderId={order.id} />}
-        <OrderOriginSection
-          origin={order.origin}
-          editPath={capabilities.edit_ot ? orderEditPath(order.number) : null}
-        />
       </div>
+    }
+    if (tab === 'scope') {
+      // Se carga aparte: el alcance no viaja en el recurso del workspace.
+      return <div className="ot-detail__summary"><OrderScopeTab orderId={order.id} /></div>
     }
     if (tab === 'production' || tab === 'lots') return renderProduction()
     // El permiso se vuelve a consultar aquí: la pestaña puede alcanzarse por
     // un enlace directo sin haber pasado por la lista que la esconde.
     if (tab === 'labor' && canViewLabor) {
-      return <section className="surface workspace-tracking-surface">
+      return <section className="surface workspace-tracking-surface" aria-labelledby="order-section-labor">
+        {tabHeading('labor')}
         <div className="object-workspace"><OrderLaborTab orderId={order.id} /></div>
       </section>
     }
@@ -824,7 +945,10 @@ function OrderWorkspaceView({ orderId }: { orderId: number }) {
           : tab === 'incidents' ? renderIncidents()
             : tab === 'history' ? renderHistory()
               : renderDocuments('otros')
-    return <section className="surface workspace-tracking-surface"><div className="object-workspace">{body}</div></section>
+    return <section className="surface workspace-tracking-surface" aria-labelledby={`order-section-${tab}`}>
+      {tabHeading(tab)}
+      <div className="object-workspace">{body}</div>
+    </section>
   }
 
   function selectTab(nextTab: Tab) {
@@ -849,29 +973,30 @@ function OrderWorkspaceView({ orderId }: { orderId: number }) {
         <p>{order.client || 'Sin cliente'} · {order.description || 'Sin descripción registrada'}</p>
       </div>
       <div className="ot-detail__actions">
+        <OrderNotificationMenu orderId={order.id} orderNumber={order.number} editPath={capabilities.edit_ot ? orderEditPath(order.number) : null} />
         {capabilities.edit_ot && <Link className="button button--secondary" to={orderEditPath(order.number)}><Icon name="edit" /> Editar OT</Link>}
-        {canViewMessages && <button
+        {access.messages && <button
           type="button"
           className={`button button--primary object-header__activity ${activityOpen ? 'is-active' : ''}`}
           aria-haspopup="dialog"
           aria-expanded={activityOpen}
           onClick={(event) => { setActivityTrigger(event.currentTarget); setActivityClosing(false); setActivityOpen(true) }}
-        >Mensajería</button>}
+        ><Icon name="message" /> Mensajería</button>}
         <Link className="button button--secondary" to="/orders"><Icon name="back" /> Volver al catálogo</Link>
       </div>
     </header>
 
-    <div className="ot-detail__tabs" role="tablist" aria-label="Contenido de la OT" onKeyDown={tablistKeys}>{visibleTabs.map((entry) => <button id={`order-tab-${entry.id}`} type="button" role="tab" tabIndex={tabStop(tab === entry.id)} aria-controls="order-workspace-panel" aria-selected={tab === entry.id} onClick={() => selectTab(entry.id)} className={`ot-detail__tab ${tab === entry.id ? 'is-active' : ''}`} key={entry.id}>{entry.label}</button>)}</div>
+    <div className="ot-detail__tabs" role="tablist" aria-label="Contenido de la OT" onKeyDown={tablistKeys}>{shownTabs.map((entry) => <button id={`order-tab-${entry.id}`} type="button" role="tab" tabIndex={tabStop(activeTab === entry.id)} aria-controls="order-workspace-panel" aria-selected={activeTab === entry.id} onClick={() => selectTab(entry.id)} className={`ot-detail__tab ${activeTab === entry.id ? 'is-active' : ''}`} key={entry.id}><Icon name={entry.icon} />{entry.label}</button>)}</div>
 
     <section className="ot-detail__kpis" aria-label="Indicadores de OT">
       <div className="ot-kpi"><div><span className="ot-kpi__label">Avance general</span><strong>{tracking.overall_progress.toFixed(1)}%</strong><ProgressBar value={tracking.overall_progress} label="Avance general" showLabel={false} /></div></div>
       <div className="ot-kpi"><div><span className="ot-kpi__label">Estado actual</span><StatusBadge status={order.status || 'Sin estado'} /><small>{productionStart ? `Inicio de producción ${kpiDate(productionStart)}` : 'Sin inicio de producción'}</small></div></div>
       <div className="ot-kpi"><div><span className="ot-kpi__label">Elementos</span><strong>{tracking.completed_count}<i> / {tracking.component_count}</i></strong><small>Completados / total</small></div></div>
       <div className="ot-kpi"><div><span className="ot-kpi__label">Lotes</span><strong>{lotsError ? '—' : tracking.lot_count}</strong><small>{lotsError ? 'Datos no disponibles' : 'Registrados'}</small></div></div>
-      <div className="ot-kpi"><div><span className="ot-kpi__label">Personal</span><strong>{personnelError ? '—' : tracking.personnel.length}</strong><small>{personnelError ? 'Datos no disponibles' : 'Relacionado a la OT'}</small></div></div>
+      <div className="ot-kpi"><div><span className="ot-kpi__label">Personal</span><strong>{personnelError ? '—' : tracking.personnel.length}</strong><small>{personnelError ? 'Datos no disponibles' : 'Asignado a la OT'}</small></div></div>
     </section>
 
-    <div id="order-workspace-panel" className="ot-detail__panel" role="tabpanel" aria-labelledby={`order-tab-${tab}`}>{content()}</div>
+    <div id="order-workspace-panel" className="ot-detail__panel" role="tabpanel" aria-labelledby={`order-tab-${activeTab}`}>{content()}</div>
 
     {activityOpen && <div className={`activity-drawer activity-drawer--chat ${activityClosing ? 'is-closing' : ''}`} role="presentation" onClick={(event) => { if (event.target === event.currentTarget) closeActivity() }}>
       <aside ref={activityDialogRef} tabIndex={-1} className="activity-drawer__panel" role="dialog" aria-labelledby="activity-drawer-title">
@@ -883,14 +1008,8 @@ function OrderWorkspaceView({ orderId }: { orderId: number }) {
       </aside>
     </div>}
 
-    {photoReportOpen && capabilities.generate_photo_report && <PhotoReportDialog
-      order={{ id: order.id, number: order.number, client: order.client, description: order.description }}
-      returnFocus={photoReportOpen === true ? null : photoReportOpen}
-      onClose={() => setPhotoReportOpen(null)}
-    />}
-
     {lightbox && <PhotoLightbox
-      photos={tracking.photos}
+      photos={photos}
       startId={lightbox.photoId}
       returnFocus={lightbox.trigger}
       onClose={() => setLightbox(null)}

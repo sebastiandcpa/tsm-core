@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { moduleDescription } from '../../app/layouts/AppSidebar'
 import { Link } from 'react-router-dom'
 import { useCan } from '../../shared/session'
 import { Icon } from '../../shared/ui/Icon'
+import { RowActionMenu } from '../../shared/ui/RowActionMenu'
 import { useDialogChrome } from '../../shared/ui/Modal'
 import { ApiErrorNotice, ApiErrorState, EmptyState, SkeletonTable } from '../../shared/ui/PageState'
 import {
@@ -198,7 +200,7 @@ export function PlanningPage() {
   const summary = board?.summary
 
   return <section className="page planning-page" aria-label="Planeamiento de producción">
-    <header className="page-header"><div><h1 className="page-title">Planeamiento</h1><p className="page-subtitle">Prioridades, fechas y capacidad prevista para mantener el taller en secuencia</p></div><span className="page-header__note"><Icon name="calendar" /> Plan de fabricación</span></header>
+    <header className="page-header"><div><h1 className="page-title">Planeamiento</h1><p className="page-subtitle">{moduleDescription('/planning')}</p></div><span className="page-header__note"><Icon name="calendar" /> Plan de fabricación</span></header>
     <section className="summary-strip planning-summary" aria-label="Resumen de planeamiento">
       <div className="summary-cell summary-cell--dark"><span>OT en tablero</span><strong>{summary?.total ?? 0}</strong><small>órdenes disponibles</small></div>
       <div className={`summary-cell ${(summary?.at_risk ?? 0) > 0 ? 'is-danger' : 'is-positive'}`}><span>En riesgo</span><strong>{summary?.at_risk ?? 0}</strong><small>en esta página</small></div>
@@ -221,7 +223,7 @@ export function PlanningPage() {
         <td><span>{showDay(order.fecha_inicio_real)} → {showDay(order.fecha_fin_real)}</span><small>Hechos registrados</small></td>
         <td><strong className="planning-progress">{order.progress.toFixed(1)}%</strong></td>
         <td><span className={`planning-risk is-${order.risk.toLowerCase()}`}>{riskCopy[order.risk]}</span></td>
-        <td><button type="button" className="button button--secondary planning-open" onClick={() => setSelected(order.id)}><Icon name="edit" /> Planificar</button></td>
+        <td><RowActionMenu label={`OT ${order.number}`}><button type="button" className="button button--secondary planning-open" onClick={() => setSelected(order.id)}><Icon name="edit" /> Planificar</button></RowActionMenu></td>
       </tr>)}</tbody></table></div>}
       {board && board.meta.total_pages > 1 && <footer className="planning-pagination"><button className="button button--secondary" disabled={page <= 1} onClick={() => setPage((value) => value - 1)}>Anterior</button><span>Página {page} de {board.meta.total_pages}</span><button className="button button--secondary" disabled={page >= board.meta.total_pages} onClick={() => setPage((value) => value + 1)}>Siguiente</button></footer>}
     </section>

@@ -1,4 +1,5 @@
 import { Fragment } from 'react'
+import { Icon } from '../../../shared/ui/Icon'
 import { formatTime } from '../presence'
 import { GROUP_LABELS, type AttendanceEvent, type AttendancePerson } from '../types'
 
@@ -14,11 +15,14 @@ import { GROUP_LABELS, type AttendanceEvent, type AttendancePerson } from '../ty
  * por hora es justamente lo que deja ver esas ráfagas.
  */
 export function MovementFeed({
-  events, people, onOpen,
+  events, people, onOpen, fresh,
 }: {
   events: AttendanceEvent[]
   people: Map<number, AttendancePerson>
   onOpen: (personId: number, trigger: HTMLElement) => void
+  /** Marcaciones que acaban de llegar: se resaltan unos segundos aquí mismo,
+      en vez de repetirse en un aviso flotante. */
+  fresh?: Set<string>
 }) {
   if (events.length === 0) {
     return <p className="panel-note attendance-feed__empty">Todavía no hay marcaciones hoy.</p>
@@ -42,7 +46,7 @@ export function MovementFeed({
             <li>
               <button
                 type="button"
-                className={`attendance-move ${isIn ? 'is-in' : 'is-out'}`}
+                className={`attendance-move ${isIn ? 'is-in' : 'is-out'}${fresh?.has(event.id) ? ' is-fresh' : ''}`}
                 onClick={(click) => onOpen(person.id, click.currentTarget)}
               >
                 <time className="attendance-move__time" dateTime={event.occurredAt}>{time}</time>
@@ -52,12 +56,8 @@ export function MovementFeed({
                   <small>{GROUP_LABELS[person.group]}</small>
                 </span>
                 <span className="attendance-move__type">
-                  <svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true" fill="none"
-                    stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-                    {/* Hacia dentro o hacia fuera de la puerta. */}
-                    <path d={isIn ? 'M1.6 6h6.2M5.4 3.4 8 6l-2.6 2.6' : 'M10.4 6H4.2M6.8 3.4 4.2 6l2.6 2.6'} />
-                    <path d={isIn ? 'M9.8 2.2v7.6' : 'M2 2.2v7.6'} />
-                  </svg>
+                  {/* Hacia dentro o hacia fuera de la puerta. */}
+                  <Icon name={isIn ? 'enter' : 'logout'} size={12} />
                   {isIn ? 'Ingreso' : 'Salida'}
                 </span>
               </button>

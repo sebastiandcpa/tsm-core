@@ -12,6 +12,7 @@ import type {
   WorkspaceEvent,
   WorkspaceDocument,
   WorkspacePhoto,
+  ImportantMessageLabel,
 } from './types'
 import type { PageMeta } from '../../shared/types'
 
@@ -227,10 +228,20 @@ export async function getOrderIncidents(orderId: number, signal?: AbortSignal) {
   return response.data
 }
 
-export async function sendOrderMessage(orderId: number, message: string) {
-  const response = await postJson<{ success: boolean; mensaje: WorkspaceEvent }>(
+/**
+ * Publica un mensaje en la OT. Destacado como aviso llega a la campana; su
+ * clave de idempotencia hace que reenviarlo tras un fallo no lo duplique.
+ */
+export async function sendOrderMessage(
+  orderId: number,
+  message: string,
+  important?: { label: ImportantMessageLabel; idempotencyKey: string },
+) {
+  const response = await postJson<{ success: boolean; mensaje: WorkspaceEvent; replayed?: boolean }>(
     '/api/mensajes/enviar',
-    { ot_id: orderId, mensaje: message },
+    important
+      ? { ot_id: orderId, mensaje: message, importante: true, etiqueta: important.label, idempotency_key: important.idempotencyKey }
+      : { ot_id: orderId, mensaje: message },
   )
   return response.mensaje
 }

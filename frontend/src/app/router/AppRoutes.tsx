@@ -24,6 +24,7 @@ import { HoursComparisonPage } from '../../features/hours-comparison/HoursCompar
 import { HOURS_COMPARISON_PERMISSION } from '../../features/hours-comparison/api'
 import { useCan, useSession } from '../../shared/session'
 import { NAV_ITEMS } from '../layouts/AppSidebar'
+import { PhotoReportStudioPage } from '../../features/reports'
 
 function RequirePermission({ permission, children }: { permission: string; children: ReactNode }) {
   return useCan(permission) ? children : <Navigate to="/profile" replace />
@@ -54,6 +55,7 @@ export function AppRoutes() {
     <Route path="/orders/new" element={<RequirePermission permission="ot.create"><OrderFormPage mode="create" /></RequirePermission>} />
     <Route path="/orders/:orderId/edit" element={<RequirePermission permission="ot.edit"><OrderFormPage mode="edit" /></RequirePermission>} />
     <Route path="/orders/:orderId" element={<RequirePermission permission="ot.view"><OrderWorkspacePage /></RequirePermission>} />
+    <Route path="/orders/:orderId/reporte-fotografico" element={<RequirePermission permission="reports.generate"><PhotoReportStudioPage /></RequirePermission>} />
 
     <Route path="/production" element={<RequirePermission permission="production.tracking.view"><ProductionPage /></RequirePermission>} />
     <Route path="/production/tracking" element={<RequirePermission permission="production.tracking.view"><Navigate to="/production" replace /></RequirePermission>} />

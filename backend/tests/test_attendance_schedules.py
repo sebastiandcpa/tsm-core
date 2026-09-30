@@ -137,6 +137,50 @@ def test_marking_the_exit_twice_does_not_open_a_new_workday(client, app, termina
     assert 'MISSING_OUT' not in row['issues']
 
 
+def test_a_quick_return_counts_once_the_workday_closes(client, app, terminal):
+    """El caso reportado: salió 13:00, volvió 13:02 y salió 19:00. Con el día
+    cerrado, la de 13:02 es un regreso, no un doble toque: la tarde cuenta."""
+    _deliver(client, terminal, [
+        (MONDAY, 10, 0, None), (MONDAY, 13, 0, None), (MONDAY, 13, 2, None), (MONDAY, 19, 0, None),
+    ])
+    row = _history(app, MONDAY)[(MONDAY.isoformat(), terminal['person_id'])]
+    assert row['status'] == 'COMPLETE'
+    assert 'MISSING_OUT' not in row['issues']
+    assert [mark['event_type'] for mark in row['marks']] == ['IN', 'OUT', 'IN', 'OUT']
+    # 10:00–13:00 y 13:02–19:00, sin el refrigerio: la jornada completa.
+    assert row['jornal_minutes'] == 480
+
+
+def test_leaving_for_an_appointment_and_coming_back_adds_both_stretches(client, app, terminal):
+    """Entra 7:00, sale 11:00 a una cita, vuelve 14:00 y sale 16:00."""
+    _deliver(client, terminal, [
+        (MONDAY, 7, 0, None), (MONDAY, 11, 0, None), (MONDAY, 14, 0, None), (MONDAY, 16, 0, None),
+    ])
+    row = _history(app, MONDAY)[(MONDAY.isoformat(), terminal['person_id'])]
+    assert row['status'] == 'COMPLETE'
+    assert [mark['event_type'] for mark in row['marks']] == ['IN', 'OUT', 'IN', 'OUT']
+    assert row['jornal_minutes'] == 360  # 4 h + 2 h; el refrigerio cayó fuera
+
+
+def test_a_double_tap_at_both_ends_still_reads_as_one_workday(client, app, terminal):
+    _deliver(client, terminal, [
+        (MONDAY, 7, 0, None), (MONDAY, 7, 1, None), (MONDAY, 16, 0, None), (MONDAY, 16, 1, None),
+    ])
+    row = _history(app, MONDAY)[(MONDAY.isoformat(), terminal['person_id'])]
+    assert row['status'] == 'COMPLETE'
+    assert row['jornal_minutes'] == 480
+
+
+def test_a_quick_repeat_today_is_still_read_as_a_double_tap(client, app, terminal):
+    """Con la jornada en curso no se adivina: se toma como repetida."""
+    _deliver(client, terminal, [(MONDAY, 7, 0, None), (MONDAY, 7, 2, None)])
+    with app.app_context():
+        rows = history_report({'from': MONDAY.isoformat(), 'to': MONDAY.isoformat()}, _utc(MONDAY, 9, 0))['rows']
+    row = next(item for item in rows if item['person_id'] == terminal['person_id'])
+    assert row['status'] == 'OPEN'
+    assert [mark['event_type'] for mark in row['marks']] == ['IN', 'IN']
+
+
 def test_a_repeat_stored_as_an_entry_is_read_again_as_the_exit(app, terminal):
     """Lo guardado antes de la corrección: la repetida quedó como ingreso."""
     with app.app_context():

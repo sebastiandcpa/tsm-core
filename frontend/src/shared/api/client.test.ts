@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { deleteJson, mutationHeaders, patchJson, postFormData, postJson, putJson } from './client'
+import { ApiClientError, deleteJson, getJson, mutationHeaders, patchJson, postFormData, postJson, putJson } from './client'
+import { clearDiagnostics, recentRequests } from '../diagnostics'
 
 function ok(body: unknown = { data: null }): Response {
   return {
@@ -78,5 +79,45 @@ describe('contrato CSRF del cliente', () => {
   it('decodifica un token con caracteres escapados en la cookie', () => {
     setToken(encodeURIComponent('abc.def+ghi=='))
     expect(mutationHeaders()['X-CSRFToken']).toBe('abc.def+ghi==')
+  })
+})
+
+describe('diagnóstico de peticiones', () => {
+  afterEach(() => clearDiagnostics())
+
+  it('el error lleva el X-Request-ID y queda en la memoria sin la búsqueda', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({
+      ok: false,
+      status: 500,
+      headers: new Headers({ 'content-type': 'application/json', 'x-request-id': 'abc-123' }),
+      json: async () => ({ error: { code: 'ORDERS_FAILED', message: 'Falló.' } }),
+    }) as Response))
+
+    const failure = await getJson('/api/v1/orders?search=cliente%20secreto').catch((reason: unknown) => reason)
+
+    expect(failure).toBeInstanceOf(ApiClientError)
+    expect((failure as ApiClientError).requestId).toBe('abc-123')
+    const [entry] = recentRequests()
+    expect(entry).toMatchObject({ method: 'GET', path: '/api/v1/orders', status: 500, code: 'ORDERS_FAILED', request_id: 'abc-123' })
+  })
+
+  it('sin red queda registrada como estado 0; lo que sale bien y rápido, no', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ok()))
+    await getJson('/api/v1/orders')
+    expect(recentRequests()).toEqual([])
+
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Failed to fetch') }))
+    await expect(postJson('/api/v1/x', {})).rejects.toMatchObject({ code: 'NETWORK_ERROR', status: 0 })
+    expect(recentRequests()).toEqual([expect.objectContaining({ method: 'POST', status: 0, code: 'NETWORK_ERROR' })])
+  })
+
+  it('guarda sólo las diez últimas', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({
+      ok: false, status: 404, headers: new Headers({ 'content-type': 'application/json' }), json: async () => ({}),
+    }) as Response))
+    for (let n = 0; n < 14; n += 1) await getJson(`/api/v1/item/${n}`).catch(() => null)
+    const entries = recentRequests()
+    expect(entries).toHaveLength(10)
+    expect(entries[9]!.path).toBe('/api/v1/item/13')
   })
 })

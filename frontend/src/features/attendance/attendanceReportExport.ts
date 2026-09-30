@@ -1,6 +1,7 @@
 /** Descarga local del reporte; las marcaciones salen de la API autenticada. */
 export interface ReportRow {
   date: string; person_id: number; person_code: string; name: string; group: string
+  payroll_type?: 'PLANILLA' | 'RHP' | null
   company: string; contract: string; shift: string; holiday: boolean
   first_in: string | null; last_out: string | null; event_count: number
   raw_minutes: number; effective_minutes: number; jornal_minutes: number
@@ -17,6 +18,7 @@ export interface ReportMark {
 }
 export interface AttendanceExport {
   from: string; to: string; generated_at: string
+  preview?: boolean
   kind?: 'marks' | 'calculated' | 'timesheet'
   period_status?: 'DRAFT' | 'REVIEW' | 'APPROVED' | 'CLOSED'
   population_count?: number
@@ -184,6 +186,206 @@ export async function reportXlsx(report: AttendanceExport): Promise<ArrayBuffer>
     ['Empresa y contrato', 'Solo se muestran si fueron configurados para la persona.'],
     ['Generado', dateTime(report.generated_at)],
   ])
+  const bytes = await book.xlsx.writeBuffer()
+  return bytes instanceof ArrayBuffer ? bytes : new Uint8Array(bytes).buffer as ArrayBuffer
+}
+
+/** Formato quincenal de RR. HH. Usa las horas actuales como avance y la
+ * versión congelada cuando el periodo ya está aprobado. */
+export async function tsmSacTimesheetXlsx(report: AttendanceExport, templateBytes?: ArrayBuffer): Promise<ArrayBuffer> {
+  if (report.kind !== 'timesheet' || report.filters?.group !== 'PRODUCTION' || report.filters?.search) {
+    throw new Error('Selecciona el tareo completo del grupo Producción para descargar este formato.')
+  }
+  const first = new Date(`${report.from}T12:00:00Z`)
+  const last = new Date(`${report.to}T12:00:00Z`)
+  const sameMonth = report.from.slice(0, 7) === report.to.slice(0, 7)
+  const half = first.getUTCDate() <= 15 ? '1Q' : '2Q'
+  if (!sameMonth || (first.getUTCDate() <= 15) !== (last.getUTCDate() <= 15)) {
+    throw new Error('Elige fechas de una sola quincena para el formato TSM SAC.')
+  }
+  const companyKey = (value: string) => value.toLocaleUpperCase('es-PE').replace(/[^A-Z0-9]/g, '')
+  const tsmRows = report.rows.filter(row => companyKey(row.company) === 'TSMSAC')
+  const days: string[] = []
+  for (let day = report.from; day <= report.to;) {
+    days.push(day)
+    const next = new Date(`${day}T12:00:00Z`)
+    next.setUTCDate(next.getUTCDate() + 1)
+    day = next.toISOString().slice(0, 10)
+  }
+  if (days.length > 16) throw new Error('La plantilla TSM SAC admite una quincena de hasta 16 días.')
+
+  const { Workbook } = await import('exceljs')
+  const book = new Workbook()
+  if (!templateBytes) {
+    const response = await fetch('/tsm-sac-attendance-template.xlsx')
+    if (!response.ok) throw new Error('No se pudo cargar la plantilla de TSM SAC.')
+    templateBytes = await response.arrayBuffer()
+  }
+  await book.xlsx.load(templateBytes)
+  book.creator = 'TSM Core'
+  book.created = new Date(report.generated_at)
+  const sheet = book.getWorksheet('TAREO 2Q SETIEMBRE')
+  if (!sheet) throw new Error('La plantilla TSM SAC no tiene la hoja de tareo esperada.')
+  const blankSheet = book.getWorksheet('Hoja1')
+  if (blankSheet) book.removeWorksheet(blankSheet.id)
+
+  // La plantilla conserva logo, combinaciones, anchos, leyenda y colores.
+  // Las fechas, personas y horas siempre se leen del reporte consultado.
+  const copyStyle = <T,>(style: T): T => structuredClone(style)
+  const normalHeader = [7, 8, 9].map(row => [copyStyle(sheet.getCell(row, 3).style), copyStyle(sheet.getCell(row, 4).style)])
+  const sundayHeader = [7, 8, 9].map(row => [copyStyle(sheet.getCell(row, 11).style), copyStyle(sheet.getCell(row, 12).style)])
+  const priorHeader = [7, 8, 9].map(row => [copyStyle(sheet.getCell(row, 33).style), copyStyle(sheet.getCell(row, 34).style)])
+  const personStyles = {
+    PLANILLA: [Array.from({ length: 38 }, (_, index) => copyStyle(sheet.getCell(10, index + 1).style)),
+      [copyStyle(sheet.getCell(10, 11).style), copyStyle(sheet.getCell(10, 12).style)],
+      [copyStyle(sheet.getCell(10, 33).style), copyStyle(sheet.getCell(10, 34).style)]],
+    RHP: [Array.from({ length: 38 }, (_, index) => copyStyle(sheet.getCell(index === 0 ? 17 : 18, index + 1).style)),
+      [copyStyle(sheet.getCell(18, 11).style), copyStyle(sheet.getCell(18, 12).style)],
+      [copyStyle(sheet.getCell(18, 33).style), copyStyle(sheet.getCell(18, 34).style)]],
+  }
+  const legend = Array.from({ length: 11 }, (_, index) => [2, 3].map(column => {
+    const cell = sheet.getCell(40 + index, column)
+    return { value: cell.value, style: copyStyle(cell.style) }
+  }))
+  const reasonFills = new Map([
+    ['FALTA', copyStyle(sheet.getCell('C41').fill)],
+    ['PERMISO', copyStyle(sheet.getCell('C42').fill)],
+    ['VACACIONES', copyStyle(sheet.getCell('C45').fill)],
+    ['DESCANSO_MEDICO', copyStyle(sheet.getCell('C46').fill)],
+    ['OBRA', copyStyle(sheet.getCell('C50').fill)],
+  ])
+  const nightFill = copyStyle(sheet.getCell('C47').fill)
+  sheet.unMergeCells('A10:A16')
+  sheet.unMergeCells('A17:A34')
+  const monthNames = ['ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO', 'JULIO', 'AGOSTO', 'SETIEMBRE', 'OCTUBRE', 'NOVIEMBRE', 'DICIEMBRE']
+  sheet.getCell('C5').value = `TAREO ${half} ${monthNames[first.getUTCMonth()]} ${first.getUTCFullYear()}`
+  const approved = ['APPROVED', 'CLOSED'].includes(report.period_status || '')
+    && report.population_basis === 'APPROVED_SNAPSHOT'
+  if (!approved) {
+    sheet.getCell('B1').value = 'AVANCE SIN APROBAR · CIFRAS SUJETAS A VALIDACIÓN'
+    sheet.getCell('B1').font = { bold: true, color: { argb: 'FFC0392B' } }
+    sheet.headerFooter = { ...(sheet.headerFooter || {}), oddHeader: '&CAVANCE SIN APROBAR · CIFRAS SUJETAS A VALIDACIÓN' }
+  }
+  if (report.preview) {
+    sheet.getCell('B1').value = 'VISTA DE PRUEBA · DATOS FICTICIOS'
+    sheet.getCell('B1').font = { bold: true, color: { argb: 'FFC0392B' } }
+  }
+
+  const periodDays: string[] = []
+  const lastDay = half === '1Q' ? 15 : new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate()
+  for (let day = half === '1Q' ? 1 : 16; day <= lastDay; day++) {
+    periodDays.push(`${report.from.slice(0, 8)}${String(day).padStart(2, '0')}`)
+  }
+  const previousDay = new Date(`${periodDays[0]}T12:00:00Z`)
+  previousDay.setUTCDate(previousDay.getUTCDate() - 1)
+  const prior = periodDays.length <= 15 ? previousDay.toISOString().slice(0, 10) : null
+  for (let index = 0; index < 16; index++) {
+    const day = index < periodDays.length ? periodDays[index] : index === 15 ? prior : null
+    const column = 3 + index * 2
+    const isPrior = day === prior && index === 15
+    const sunday = !!day && new Date(`${day}T12:00:00Z`).getUTCDay() === 0
+    const headerStyles = isPrior ? priorHeader : sunday ? sundayHeader : normalHeader
+    for (let row = 7; row <= 9; row++) {
+      sheet.getCell(row, column).style = headerStyles[row - 7][0]
+      sheet.getCell(row, column + 1).style = headerStyles[row - 7][1]
+    }
+    const parsed = day ? new Date(`${day}T00:00:00Z`) : null
+    sheet.getCell(7, column).value = parsed
+    sheet.getCell(7, column).numFmt = 'dd/mm/yyyy'
+    sheet.getCell(8, column).value = parsed
+      ? new Intl.DateTimeFormat('es-PE', { weekday: 'long', timeZone: 'UTC' }).format(parsed)
+      : null
+    sheet.getCell(9, column).value = day ? 'JORNAL' : null
+    sheet.getCell(9, column + 1).value = day ? 'H.S.' : null
+  }
+  const byPerson = new Map<number, Map<string, ReportRow>>()
+  for (const row of tsmRows) {
+    if (!byPerson.has(row.person_id)) byPerson.set(row.person_id, new Map())
+    byPerson.get(row.person_id)!.set(row.date, row)
+  }
+  const identities = new Map(tsmRows.map(row => [row.person_id, row]))
+  const ids = Array.from(byPerson.keys()).sort((a, b) => {
+    const left = identities.get(a)!
+    const right = identities.get(b)!
+    const modality = Number(left.payroll_type !== 'PLANILLA') - Number(right.payroll_type !== 'PLANILLA')
+    return modality || left.name.localeCompare(right.name, 'es') || a - b
+  })
+  const planillaCount = ids.filter(id => identities.get(id)?.payroll_type === 'PLANILLA').length
+  sheet.getCell('C2').value = ids.length - planillaCount
+  sheet.getCell('C3').value = planillaCount
+  const legendStart = Math.max(40, 12 + ids.length)
+  for (let row = 40; row <= 50; row++) {
+    sheet.getCell(row, 2).value = null
+    sheet.getCell(row, 3).value = null
+  }
+  ids.forEach((id, index) => {
+    const line = 10 + index
+    const person = identities.get(id)!
+    const entries = byPerson.get(id)!
+    const group: 'PLANILLA' | 'RHP' = person.payroll_type === 'PLANILLA' ? 'PLANILLA' : 'RHP'
+    const [baseStyles, weekendStyles, earlierStyles] = personStyles[group]
+    for (let column = 1; column <= 38; column++) {
+      const cell = sheet.getCell(line, column)
+      cell.style = baseStyles[column - 1]
+      cell.value = null
+    }
+    sheet.getRow(line).height = group === 'PLANILLA' ? 15 : 15.75
+    sheet.getCell(line, 2).value = /^[=+@\-]/.test(person.name) ? `'${person.name}` : person.name
+    for (const [index, day] of periodDays.entries()) {
+      const entry = entries.get(day)
+      const column = 3 + index * 2
+      const sunday = new Date(`${day}T12:00:00Z`).getUTCDay() === 0
+      if (sunday) {
+        sheet.getCell(line, column).style = weekendStyles[0]
+        sheet.getCell(line, column + 1).style = weekendStyles[1]
+      }
+      sheet.getCell(line, column).numFmt = 'General'
+      sheet.getCell(line, column + 1).numFmt = 'General'
+      if (!entry) continue
+      sheet.getCell(line, column).value = entry.jornal_minutes ? reportHours(entry.jornal_minutes) : null
+      const extraMinutes = entry.overtime_minutes + entry.special_minutes
+      sheet.getCell(line, column + 1).value = extraMinutes ? reportHours(extraMinutes) : null
+      const fill = (entry.justification?.reason && reasonFills.get(entry.justification.reason))
+        || (entry.shift.startsWith('NIGHT_') ? nightFill : null)
+      if (fill) {
+        for (const cell of [sheet.getCell(line, column), sheet.getCell(line, column + 1)]) {
+          cell.fill = copyStyle(fill)
+          cell.font = { ...copyStyle(cell.font), color: { argb: 'FF17212B' } }
+        }
+      }
+      if (entry.justification?.reason === 'FALTA' && !entry.jornal_minutes) {
+        sheet.getCell(line, column).value = 'F'
+      }
+    }
+    if (prior) {
+      sheet.getCell(line, 33).style = earlierStyles[0]
+      sheet.getCell(line, 34).style = earlierStyles[1]
+    }
+    const values = Array.from(entries.values())
+    sheet.getCell(line, 35).value = reportHours(values.reduce((sum, row) => sum + row.jornal_minutes, 0))
+    sheet.getCell(line, 36).value = reportHours(values.reduce((sum, row) => sum + row.overtime_minutes, 0))
+    sheet.getCell(line, 37).value = null // El día anterior no pertenece a la quincena consultada.
+    sheet.getCell(line, 38).value = reportHours(values.reduce((sum, row) => sum + row.special_minutes, 0))
+  })
+  if (planillaCount) {
+    if (planillaCount > 1) sheet.mergeCells(10, 1, 9 + planillaCount, 1)
+    sheet.getCell(10, 1).value = 'PLANILLA'
+  }
+  if (planillaCount < ids.length) {
+    const start = 10 + planillaCount
+    const end = 9 + ids.length
+    if (end > start) sheet.mergeCells(start, 1, end, 1)
+    sheet.getCell(start, 1).value = 'RHP'
+  }
+  legend.forEach((cells, offset) => cells.forEach(({ value, style }, index) => {
+    const cell = sheet.getCell(legendStart + offset, index + 2)
+    cell.style = style
+    cell.value = value
+  }))
+  for (let row = 10 + ids.length; row < legendStart; row++) sheet.getRow(row).hidden = true
+  for (let row = legendStart; row <= legendStart + 10; row++) sheet.getRow(row).hidden = false
+  for (let row = legendStart + 11; row <= 103; row++) sheet.getRow(row).hidden = true
+  sheet.pageSetup.printArea = `B5:AL${legendStart + 10}`
   const bytes = await book.xlsx.writeBuffer()
   return bytes instanceof ArrayBuffer ? bytes : new Uint8Array(bytes).buffer as ArrayBuffer
 }

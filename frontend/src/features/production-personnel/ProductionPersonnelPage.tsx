@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react'
+import { moduleDescription } from '../../app/layouts/AppSidebar'
 import { createPortal } from 'react-dom'
 import { Icon } from '../../shared/ui/Icon'
 import { FilterMenu, type FilterMenuOption } from '../../shared/ui/FilterMenu'
+import { ContextFilterPanel } from '../../shared/ui/ContextFilterPanel'
 import { ApiErrorNotice, ApiErrorState, EmptyState, SkeletonTable } from '../../shared/ui/PageState'
 import { StatusBadge } from '../../shared/ui/StatusBadge'
 import { Modal } from '../../shared/ui/Modal'
@@ -411,8 +413,8 @@ export function ProductionPersonnelPage() {
     <section className="page production-personnel-page" aria-label="Personal de producción">
       <header className="page-header">
         <div>
-          <h1 className="page-title">Equipo de planta</h1>
-          <p className="page-subtitle">Disponibilidad, puestos y asignaciones del personal operativo</p>
+          <h1 className="page-title">Personal de producción</h1>
+          <p className="page-subtitle">{moduleDescription('/production-personnel')}</p>
         </div>
         <div className="page-header__actions">
           <button type="button" className="button button--secondary" onClick={() => openPositionModal()}><Icon name="settings" /> Gestionar puestos</button>
@@ -442,12 +444,14 @@ export function ProductionPersonnelPage() {
               <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Nombre del operario" aria-label="Buscar personal" />
             </label>
           </div>
+          <ContextFilterPanel context="Personal de producción" active={filtersChanged}>
           <div className="personnel-toolbar__filters">
             <FilterMenu label="Línea" value={lineFilter} options={lineOptions} onChange={(value) => setLineFilter(value as LineFilter)} />
             <FilterMenu label="Estado" value={statusFilter} options={statusOptions} onChange={(value) => setStatusFilter(value as StatusFilter)} />
             <FilterMenu label="Puesto" value={positionFilter} options={positionOptions} onChange={setPositionFilter} />
             {filtersChanged && <button type="button" className="button button--secondary personnel-clear-filters" onClick={resetFilters}>Limpiar</button>}
           </div>
+          </ContextFilterPanel>
         </div>
 
         {peopleLoading && <SkeletonTable rows={6} />}

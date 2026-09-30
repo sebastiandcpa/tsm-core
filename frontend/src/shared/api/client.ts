@@ -1,4 +1,5 @@
 import type { ApiErrorBody } from '../types'
+import { recordRequest } from '../diagnostics'
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '')
 
@@ -31,154 +32,93 @@ export class ApiClientError extends Error {
   readonly status: number
   /** Datos numéricos opcionales del error (p. ej. intentos restantes). */
   readonly details: Record<string, unknown>
+  /**
+   * `X-Request-ID` de la respuesta: el mismo identificador con el que el
+   * servidor registró la petición. Es el «código de referencia» que la
+   * persona puede dar y el que se adjunta a un reporte de soporte.
+   */
+  readonly requestId: string | null
 
-  constructor(code: string, message: string, status: number, details: Record<string, unknown> = {}) {
+  constructor(code: string, message: string, status: number, details: Record<string, unknown> = {}, requestId: string | null = null) {
     super(message)
     this.name = 'ApiClientError'
     this.code = code
     this.status = status
     this.details = details
+    this.requestId = requestId
   }
 }
 
-export async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
+const NETWORK_MESSAGE = 'No fue posible conectar con TSM Core.'
+
+function now() {
+  return typeof performance !== 'undefined' ? performance.now() : Date.now()
+}
+
+/**
+ * La única forma de hablar con la API. Antes había seis copias de esto —una
+ * por verbo— y ninguna leía el `X-Request-ID` que el backend ya devuelve.
+ * Mide la duración y deja en la memoria de diagnóstico lo que falló o tardó.
+ */
+async function request<T>(method: string, path: string, init: RequestInit): Promise<T> {
+  const started = now()
   let response: Response
   try {
-    response = await fetch(`${API_BASE_URL}${path}`, {
-      method: 'GET',
-      credentials: 'include',
-      headers: { Accept: 'application/json' },
-      signal,
-    })
+    response = await fetch(`${API_BASE_URL}${path}`, { ...init, method, credentials: 'include' })
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') throw error
-    throw new ApiClientError(
-      'NETWORK_ERROR',
-      'No fue posible conectar con TSM Core.',
-      0,
-    )
+    recordRequest({ method, path, status: 0, code: 'NETWORK_ERROR', request_id: null, duration_ms: Math.round(now() - started) })
+    throw new ApiClientError('NETWORK_ERROR', NETWORK_MESSAGE, 0)
   }
 
+  const requestId = response.headers?.get?.('x-request-id') || null
   const contentType = response.headers.get('content-type') || ''
   const body = contentType.includes('application/json')
     ? (await response.json()) as unknown
     : null
+  const apiError = response.ok ? null : apiFailure(body)
+  recordRequest({
+    method,
+    path,
+    status: response.status,
+    code: apiError?.code ?? null,
+    request_id: requestId,
+    duration_ms: Math.round(now() - started),
+  })
 
-  if (!response.ok) {
-    const apiError = apiFailure(body)
-    throw new ApiClientError(
-      apiError.code,
-      apiError.message,
-      response.status,
-    )
+  if (apiError) {
+    throw new ApiClientError(apiError.code, apiError.message, response.status, {}, requestId)
   }
-
   return body as T
 }
 
-export async function postJson<T>(path: string, payload: unknown, signal?: AbortSignal): Promise<T> {
-  let response: Response
-  try {
-    response = await fetch(`${API_BASE_URL}${path}`, {
-      method: 'POST',
-      credentials: 'include',
-      headers: mutationHeaders({ Accept: 'application/json', 'Content-Type': 'application/json' }),
-      body: JSON.stringify(payload),
-      signal,
-    })
-  } catch (error) {
-    if (error instanceof DOMException && error.name === 'AbortError') throw error
-    throw new ApiClientError(
-      'NETWORK_ERROR',
-      'No fue posible conectar con TSM Core.',
-      0,
-    )
-  }
-
-  const contentType = response.headers.get('content-type') || ''
-  const body = contentType.includes('application/json')
-    ? (await response.json()) as unknown
-    : null
-
-  if (!response.ok) {
-    const apiError = apiFailure(body)
-    throw new ApiClientError(
-      apiError.code,
-      apiError.message,
-      response.status,
-    )
-  }
-
-  return body as T
+export function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
+  return request<T>('GET', path, { headers: { Accept: 'application/json' }, signal })
 }
 
-export async function putJson<T>(path: string, payload: unknown, signal?: AbortSignal): Promise<T> {
-  let response: Response
-  try {
-    response = await fetch(`${API_BASE_URL}${path}`, {
-      method: 'PUT',
-      credentials: 'include',
-      headers: mutationHeaders({ Accept: 'application/json', 'Content-Type': 'application/json' }),
-      body: JSON.stringify(payload),
-      signal,
-    })
-  } catch (error) {
-    if (error instanceof DOMException && error.name === 'AbortError') throw error
-    throw new ApiClientError(
-      'NETWORK_ERROR',
-      'No fue posible conectar con TSM Core.',
-      0,
-    )
-  }
-
-  const contentType = response.headers.get('content-type') || ''
-  const body = contentType.includes('application/json')
-    ? (await response.json()) as unknown
-    : null
-
-  if (!response.ok) {
-    const apiError = apiFailure(body)
-    throw new ApiClientError(
-      apiError.code,
-      apiError.message,
-      response.status,
-    )
-  }
-
-  return body as T
+export function postJson<T>(path: string, payload: unknown, signal?: AbortSignal): Promise<T> {
+  return request<T>('POST', path, {
+    headers: mutationHeaders({ Accept: 'application/json', 'Content-Type': 'application/json' }),
+    body: JSON.stringify(payload),
+    signal,
+  })
 }
 
-export async function postFormData<T>(path: string, payload: FormData, signal?: AbortSignal): Promise<T> {
-  let response: Response
-  try {
-    response = await fetch(`${API_BASE_URL}${path}`, {
-      method: 'POST',
-      credentials: 'include',
-      // No Content-Type: the browser must set the multipart boundary itself.
-      headers: mutationHeaders({ Accept: 'application/json' }),
-      body: payload,
-      signal,
-    })
-  } catch (error) {
-    if (error instanceof DOMException && error.name === 'AbortError') throw error
-    throw new ApiClientError(
-      'NETWORK_ERROR',
-      'No fue posible conectar con TSM Core.',
-      0,
-    )
-  }
+export function putJson<T>(path: string, payload: unknown, signal?: AbortSignal): Promise<T> {
+  return request<T>('PUT', path, {
+    headers: mutationHeaders({ Accept: 'application/json', 'Content-Type': 'application/json' }),
+    body: JSON.stringify(payload),
+    signal,
+  })
+}
 
-  const contentType = response.headers.get('content-type') || ''
-  const body = contentType.includes('application/json')
-    ? (await response.json()) as unknown
-    : null
-
-  if (!response.ok) {
-    const apiError = apiFailure(body)
-    throw new ApiClientError(apiError.code, apiError.message, response.status)
-  }
-
-  return body as T
+export function postFormData<T>(path: string, payload: FormData, signal?: AbortSignal): Promise<T> {
+  return request<T>('POST', path, {
+    // No Content-Type: the browser must set the multipart boundary itself.
+    headers: mutationHeaders({ Accept: 'application/json' }),
+    body: payload,
+    signal,
+  })
 }
 
 function apiFailure(body: unknown) {
@@ -190,41 +130,14 @@ function apiFailure(body: unknown) {
   }
 }
 
-export async function patchJson<T>(path: string, payload: unknown, signal?: AbortSignal): Promise<T> {
-  let response: Response
-  try {
-    response = await fetch(`${API_BASE_URL}${path}`, {
-      method: 'PATCH', credentials: 'include',
-      headers: mutationHeaders({ Accept: 'application/json', 'Content-Type': 'application/json' }),
-      body: JSON.stringify(payload), signal,
-    })
-  } catch (error) {
-    if (error instanceof DOMException && error.name === 'AbortError') throw error
-    throw new ApiClientError('NETWORK_ERROR', 'No fue posible conectar con TSM Core.', 0)
-  }
-  const contentType = response.headers.get('content-type') || ''
-  const body = contentType.includes('application/json') ? (await response.json()) as unknown : null
-  if (!response.ok) {
-    const apiError = apiFailure(body)
-    throw new ApiClientError(apiError.code, apiError.message, response.status)
-  }
-  return body as T
+export function patchJson<T>(path: string, payload: unknown, signal?: AbortSignal): Promise<T> {
+  return request<T>('PATCH', path, {
+    headers: mutationHeaders({ Accept: 'application/json', 'Content-Type': 'application/json' }),
+    body: JSON.stringify(payload),
+    signal,
+  })
 }
 
-export async function deleteJson<T>(path: string): Promise<T> {
-  let response: Response
-  try {
-    response = await fetch(`${API_BASE_URL}${path}`, {
-      method: 'DELETE', credentials: 'include', headers: mutationHeaders({ Accept: 'application/json' }),
-    })
-  } catch {
-    throw new ApiClientError('NETWORK_ERROR', 'No fue posible conectar con TSM Core.', 0)
-  }
-  const contentType = response.headers.get('content-type') || ''
-  const body = contentType.includes('application/json') ? await response.json() as unknown : null
-  if (!response.ok) {
-    const apiError = apiFailure(body)
-    throw new ApiClientError(apiError.code, apiError.message, response.status)
-  }
-  return body as T
+export function deleteJson<T>(path: string): Promise<T> {
+  return request<T>('DELETE', path, { headers: mutationHeaders({ Accept: 'application/json' }) })
 }

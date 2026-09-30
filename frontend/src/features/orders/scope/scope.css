@@ -1,0 +1,490 @@
+/* ===== ALCANCE OPERATIVO DE UNA OT =====
+   Pantalla de oficina que se lee de arriba abajo: un riel de resumen, el
+   alcance confirmado frente al documento, los tipos con su plantilla y las
+   estructuras agrupadas por tipo y site. Tarjeta por fuera, hairline por
+   dentro (DESIGN.md); el color sólo aparece cuando un dato lo justifica. */
+
+.scope-tab {
+  display: grid;
+  gap: var(--tsm-space-3, 12px);
+  min-width: 0;
+}
+
+.scope-tab__notice {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  padding: 7px 11px;
+  border: 1px solid var(--tsm-success-border);
+  border-radius: var(--tsm-radius-control);
+  background: var(--tsm-success-bg);
+  color: var(--tsm-success-fg);
+  font-size: 12.5px;
+}
+
+.scope-muted {
+  color: var(--tsm-fg-muted);
+}
+
+.scope-empty {
+  margin: 0;
+  color: var(--tsm-fg-muted);
+  font-size: 12.5px;
+}
+
+.scope-tab .button--compact {
+  min-height: var(--tsm-control-height, 30px);
+  gap: 6px;
+  padding: 0 10px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.scope-tab .button--quiet {
+  border-color: transparent;
+  background: transparent;
+  color: var(--tsm-fg-default);
+}
+
+.scope-tab .button--quiet:hover {
+  border-color: var(--tsm-border);
+  background: var(--tsm-bg-selected);
+}
+
+/* ===== RESUMEN ===== */
+.scope-summary {
+  grid-auto-columns: minmax(0, 1fr);
+}
+
+.scope-summary small {
+  white-space: nowrap;
+}
+
+@media (max-width: 720px) {
+  .scope-summary {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .scope-summary > div:nth-child(2n) {
+    border-right: 0;
+  }
+
+  .scope-summary > div:nth-child(-n + 2) {
+    border-bottom: 1px solid var(--tsm-line-inner, var(--tsm-border));
+  }
+}
+
+/* ===== PANELES ===== */
+.scope-panel {
+  min-width: 0;
+  gap: 10px;
+}
+
+/* ===== TABLAS: cabecera B, cifras tabulares, fila seleccionada =====
+   La envolvente se posiciona para que los textos .sr-only (absolutos) no
+   escapen del scroll y ensanchen la página en móvil. */
+.scope-table-wrap {
+  position: relative;
+  min-width: 0;
+}
+
+.scope-table :is(th, td) {
+  height: var(--tsm-row-height, 34px);
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.scope-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  border-bottom: 1px solid var(--tsm-border-strong);
+  font-size: 11px;
+  letter-spacing: 0.01em;
+  text-transform: none;
+}
+
+/* El código es encabezado de su fila, no de la tabla. */
+.scope-table tbody th[scope="row"] {
+  padding: 7px 10px;
+  border-top: 1px solid var(--tsm-border);
+  background: none;
+  color: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: normal;
+  text-align: left;
+  text-transform: none;
+}
+
+.scope-table :is(td, th):first-child {
+  width: auto;
+}
+
+.scope-table.has-select :is(td, th):first-child {
+  width: 36px;
+}
+
+.scope-table .col-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.scope-table .row-actions {
+  width: 44px;
+  text-align: right;
+}
+
+.scope-table tbody tr:hover > :is(td, th) {
+  background: var(--tsm-bg-hover);
+}
+
+.scope-table tbody tr.is-selected > :is(td, th) {
+  background: var(--tsm-bg-selected);
+}
+
+.scope-table tbody tr.is-selected > :first-child {
+  box-shadow: inset 3px 0 0 var(--tsm-fg-brand);
+}
+
+.scope-table tr.is-retired > :is(td, th) {
+  color: var(--tsm-fg-muted);
+}
+
+.scope-table tr.is-retired > th {
+  text-decoration: line-through;
+  text-decoration-color: var(--tsm-border-strong);
+}
+
+.scope-table tr.is-pending > :is(td, th) {
+  background: var(--tsm-bg-surface-subtle);
+}
+
+/* Filas de grupo: tipo, y dentro del tipo el site. */
+.scope-table .scope-group-row > th {
+  padding: 7px 10px;
+  border-top: 1px solid var(--tsm-border-strong);
+  background: var(--tsm-bg-surface-subtle);
+  color: var(--tsm-fg-default);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: normal;
+  text-align: left;
+  text-transform: none;
+}
+
+.scope-group-row__label {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  white-space: normal;
+}
+
+.scope-site-row > td {
+  height: auto;
+  padding: 5px 10px 4px 46px;
+  color: var(--tsm-fg-subtle);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.scope-site-row > td > svg {
+  margin-right: 5px;
+  vertical-align: -2px;
+}
+
+.scope-table:not(.has-select) .scope-site-row > td {
+  padding-left: 10px;
+}
+
+/* ===== ESTADOS ===== */
+.scope-state,
+.scope-flag {
+  display: inline-flex;
+  align-items: center;
+  min-height: 20px;
+  padding: 0 7px;
+  border: 1px solid var(--tsm-border);
+  border-radius: var(--tsm-radius-status, 3px);
+  color: var(--tsm-fg-subtle);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.scope-state--borrador,
+.scope-flag--warning {
+  border-color: var(--tsm-warning-border);
+  background: var(--tsm-warning-bg);
+  color: var(--tsm-warning-fg);
+}
+
+.scope-state--confirmado {
+  border-color: var(--tsm-success-border);
+  background: var(--tsm-success-bg);
+  color: var(--tsm-success-fg);
+}
+
+.scope-alerts {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.scope-alerts__item {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 6px 10px;
+  border: 1px solid var(--tsm-warning-border);
+  border-radius: var(--tsm-radius-control);
+  background: var(--tsm-warning-bg);
+  color: var(--tsm-warning-fg);
+  font-size: 12px;
+}
+
+.scope-alerts__item > svg {
+  flex: 0 0 auto;
+  margin-top: 2px;
+}
+
+.scope-alerts__item--info {
+  border-color: var(--tsm-info-border);
+  background: var(--tsm-info-bg);
+  color: var(--tsm-info-fg);
+}
+
+/* ===== FILTRO, SELECCIÓN Y BARRA EN BLOQUE ===== */
+.scope-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+/* Grupo segmentado (Pestañas C): activo sobre superficie elevada. */
+.scope-filter {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--tsm-border);
+  border-radius: var(--tsm-radius-control);
+  background: var(--tsm-bg-surface-subtle);
+}
+
+.scope-filter__option {
+  min-height: calc(var(--tsm-control-height, 30px) - 4px);
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--tsm-fg-subtle);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.scope-filter__option:hover {
+  color: var(--tsm-fg-default);
+}
+
+.scope-filter__option.is-selected {
+  border-color: var(--tsm-border);
+  background: var(--tsm-bg-surface);
+  color: var(--tsm-fg-default);
+  box-shadow: 0 1px 2px rgba(24, 40, 50, 0.08);
+}
+
+.scope-filter__option:focus-visible {
+  outline: 2px solid var(--tsm-border-focus);
+  outline-offset: 1px;
+}
+
+.scope-bulk {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  padding: 6px 8px 6px 11px;
+  border: 1px solid var(--tsm-border);
+  border-left: 3px solid var(--tsm-fg-brand);
+  border-radius: var(--tsm-radius-control);
+  background: var(--tsm-bg-selected);
+  font-size: 12.5px;
+}
+
+.scope-bulk > strong {
+  margin-right: auto;
+}
+
+/* ===== ACLARACIONES ===== */
+.scope-history summary {
+  cursor: pointer;
+  color: var(--tsm-fg-brand);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.scope-history ol {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 0 0 0 18px;
+  font-size: 12px;
+}
+
+.scope-history p {
+  margin: 0;
+}
+
+/* ===== PANTALLA TÁCTIL ===== */
+@media (pointer: coarse) {
+  .scope-tab .button--compact,
+  .scope-filter__option {
+    min-height: 34px;
+  }
+
+  .scope-table input[type="checkbox"],
+  .scope-group-row input[type="checkbox"] {
+    width: 20px;
+    height: 20px;
+  }
+}
+
+/* ===== DIÁLOGOS ===== */
+.scope-dialog {
+  width: min(560px, calc(100vw - 32px));
+}
+
+/* Igual que en el lote: el formulario es la columna flexible del modal. */
+.scope-dialog > form {
+  display: flex;
+  min-height: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+}
+
+.scope-dialog__body {
+  display: grid;
+  gap: 12px;
+}
+
+.scope-dialog__row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.scope-dialog__row--four {
+  grid-template-columns: 2fr repeat(3, minmax(0, 1fr));
+}
+
+.scope-dialog__choice {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-size: 12.5px;
+}
+
+.scope-dialog__choice legend {
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+
+.scope-dialog__choice label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.scope-dialog__choice small {
+  flex-basis: 100%;
+  padding-left: 22px;
+  color: var(--tsm-fg-muted);
+}
+
+.scope-dialog__choice--inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.scope-dialog__choice--inline legend {
+  flex-basis: 100%;
+}
+
+.scope-dialog__check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+}
+
+.scope-preview {
+  padding: 8px 12px;
+  border: 1px solid var(--tsm-info-border);
+  border-radius: var(--tsm-radius-control);
+  background: var(--tsm-info-bg);
+  font-size: 12.5px;
+}
+
+.scope-preview p {
+  margin: 0;
+}
+
+.scope-site-list {
+  display: grid;
+  max-height: 220px;
+  margin: 0;
+  padding: 4px 0;
+  overflow-y: auto;
+  border: 1px solid var(--tsm-border);
+  border-radius: var(--tsm-radius-control);
+  list-style: none;
+  font-size: 12.5px;
+}
+
+.scope-site-list li label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  padding: 5px 10px;
+  cursor: pointer;
+}
+
+.scope-site-list li label:hover {
+  background: var(--tsm-bg-hover);
+}
+
+.scope-site-list small {
+  flex-basis: 100%;
+  padding-left: 22px;
+  color: var(--tsm-fg-muted);
+}
+
+.scope-site-list__empty {
+  padding: 5px 10px;
+  color: var(--tsm-fg-muted);
+}
+
+@media (max-width: 640px) {
+  .scope-dialog__row,
+  .scope-dialog__row--four {
+    grid-template-columns: 1fr;
+  }
+
+  .scope-tab .button--compact {
+    min-height: 44px;
+  }
+}

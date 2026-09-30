@@ -75,6 +75,11 @@ export interface OriginFeatures {
 }
 
 export interface OriginSubOt {
+  /**
+   * Identidad de una Sub-OT ya guardada. Devolverla al confirmar hace que se
+   * actualice en lugar de recrearse; las nuevas no la llevan.
+   */
+  id?: number | null
   numero: string | null
   descripcion: string | null
   /** Texto mientras se edita; el servidor lo valida como entero. */
@@ -354,7 +359,15 @@ export interface WorkspaceEvent {
   mensaje: string
   fecha?: string
   fecha_creacion?: string
+  /** Mensaje destacado como aviso importante (docs/NOTIFICATIONS_CONTRACT.md §2.8). */
+  importante?: { etiqueta: ImportantMessageLabel; marcado_en: string | null } | null
+  /** Cuándo el usuario en sesión vio este mensaje importante. */
+  mi_lectura?: { leido_en: string } | null
+  /** Sólo para el autor de un mensaje importante. */
+  lecturas?: { leidos: number; destinatarios: number } | null
 }
+
+export type ImportantMessageLabel = 'FALTA_MATERIAL' | 'CALIDAD' | 'SEGURIDAD' | 'GENERAL'
 
 export interface OrderIncident {
   id: number
@@ -387,17 +400,20 @@ export interface OrderWorkspace {
     completed_count: number
     lot_count: number
     personnel: WorkspacePerson[]
-    photos: WorkspacePhoto[]
+    /** `null` = sin `photos.view` (no «sin fotografías»). */
+    photos: WorkspacePhoto[] | null
     processes: WorkspaceProcess[]
     lots: WorkspaceLot[]
-    manual_messages: WorkspaceEvent[]
+    /** `null` = sin `messages.view`. */
+    manual_messages: WorkspaceEvent[] | null
     audit_events: WorkspaceEvent[]
     section_errors?: Record<string, WorkspaceSectionError | string | null>
   }
+  /** `null` = sin `documents.view`. */
   documents: {
     planos: WorkspaceDocument[] | WorkspaceDocument | null
     otros: WorkspaceDocument[] | WorkspaceDocument | null
-  }
+  } | null
   section_errors?: Record<string, WorkspaceSectionError | string | null>
   capabilities: {
     edit_ot: boolean
@@ -406,5 +422,9 @@ export interface OrderWorkspace {
     generate_photo_report?: boolean
     /** 0030 applied: Planos/Otros use append-only multi-reference contracts. */
     tracking_documents_v2?: boolean
+    /** Lectura del contenido publicado, cada una con su permiso. */
+    view_messages?: boolean
+    view_photos?: boolean
+    view_documents?: boolean
   }
 }

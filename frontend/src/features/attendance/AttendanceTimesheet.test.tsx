@@ -65,6 +65,14 @@ it('abre por defecto los obreros de Telecom y pinta lo que hay que revisar', asy
   expect(screen.queryByText('Cabrera Carlos, David')).toBeNull()
 })
 
+it('explica por qué la aprobación espera las incidencias pendientes', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => response({ ...sheet, period: { status: 'REVIEW', updated_at: null, snapshot_available: false } })))
+  render(<SessionProvider user={{ id: 1, display_name: 'Administrador', roles: [], permissions: ['attendance.view', 'attendance.approve'] }}><AttendanceTimesheet /></SessionProvider>)
+  const approve = await screen.findByRole('button', { name: 'Aprobar tareo' }) as HTMLButtonElement
+  expect(approve.disabled).toBe(true)
+  expect(screen.getByText(/jornadas pendientes/).textContent).toContain('2 jornadas pendientes de 1 persona')
+})
+
 it('la celda abre las horas del día: lo marcado, el motivo y las horas que se pagan', async () => {
   const fetcher = vi.fn(async (_path: RequestInfo | URL, _options?: RequestInit) => response(sheet))
   vi.stubGlobal('fetch', fetcher)
@@ -106,6 +114,27 @@ it('la leyenda filtra: deja solo a quienes tienen ese estado y apaga lo demás',
   expect(screen.getAllByTitle(/Lamper .* Lun 21\/09/)[0].className).toContain('is-dim')
   await userEvent.click(screen.getByRole('button', { name: 'Ver todo' }))
   expect(screen.getByText('Cabrera Carlos, David')).toBeTruthy()
+})
+
+it('amplía la tabla junto con sus filtros y permite salir con Escape', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => response(sheet)))
+  vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() })))
+  render(<SessionProvider user={{ id: 1, display_name: 'RR. HH.', roles: [], permissions: ['attendance.view', 'attendance.justify'] }}><AttendanceTimesheet /></SessionProvider>)
+  await screen.findByText('Lamper Torres, Jose Ali')
+  await userEvent.click(screen.getByRole('button', { name: 'Ampliar tabla' }))
+  const panel = screen.getByRole('region', { name: 'Tareo' })
+  expect(panel.className).toContain('attendance-timesheet-panel--expanded')
+  expect(within(panel).getByLabelText('Grupo')).toBeTruthy()
+  expect(within(panel).getByRole('region', { name: 'Tabla de tareo' })).toBeTruthy()
+  expect(document.body.style.overflow).toBe('hidden')
+  await userEvent.click(screen.getByRole('button', { name: /Lamper Torres, Jose Ali · Mar 22\/09 .*Falta salida/ }))
+  expect(screen.getByRole('dialog')).toBeTruthy()
+  await userEvent.keyboard('{Escape}')
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(panel.className).toContain('attendance-timesheet-panel--expanded')
+  fireEvent.keyDown(window, { key: 'Escape' })
+  expect(panel.className).not.toContain('attendance-timesheet-panel--expanded')
+  expect(document.body.style.overflow).toBe('')
 })
 
 it('las fechas se aplican juntas con «Aplicar», no al elegir cada una', async () => {

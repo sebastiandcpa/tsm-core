@@ -75,9 +75,12 @@ describe('KPI del catálogo como filtros', () => {
     renderOrders()
 
     expect(screen.getByRole('heading', { level: 1, name: 'Órdenes de trabajo' })).toBeTruthy()
-    expect(screen.getByText('Seguimiento de plazos, avance y estado del catálogo operativo')).toBeTruthy()
+    expect(screen.getByText('Plazos, avance y estado de cada OT')).toBeTruthy()
     expect(screen.queryByText('Fabricación y abastecimiento de cada OT, de la más reciente a la más antigua')).toBeNull()
-    expect(await screen.findByRole('heading', { level: 2, name: 'Catálogo operativo' })).toBeTruthy()
+    const catalog = await screen.findByRole('region', { name: 'Catálogo de órdenes de trabajo' })
+    expect(within(catalog).getByRole('search')).toBeTruthy()
+    expect(screen.queryByText('Catálogo operativo')).toBeNull()
+    expect(screen.queryByText(/órdenes encontradas/)).toBeNull()
   })
 
   it('cada KPI es un control accesible, no un texto decorativo', async () => {
@@ -224,6 +227,7 @@ describe('KPI del catálogo como filtros', () => {
     await actor.type(screen.getByLabelText('Buscar órdenes de trabajo'), 'CENS')
     await actor.click(screen.getByRole('button', { name: 'Buscar' }))
 
+    await actor.click(screen.getByText('Filtros', { selector: 'summary' }))
     const range = screen.getByRole('group', { name: 'Filtrar por fecha de inicio' })
     const inputs = Array.from(range.querySelectorAll('input'))
     await actor.type(inputs[0], '2026-02-01')

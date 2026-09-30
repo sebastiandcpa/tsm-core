@@ -46,6 +46,18 @@ def test_duplicate_mark_is_flagged_without_double_counting():
     assert row['issues'] == ['DUPLICATE_MARK']
 
 
+def test_a_return_is_not_rounded_like_a_late_arrival():
+    """Volver 14:10 de una cita cuenta desde 14:10: el redondeo de tardanza es
+    del primer ingreso del día, no del regreso."""
+    day = date(2026, 9, 21)
+    row = report_day(person(), day, [
+        event(day, 7, 0, 'IN', 1), event(day, 11, 0, 'OUT', 2),
+        event(day, 14, 10, 'IN', 3), event(day, 16, 0, 'OUT', 4),
+    ], plant_window(day), False, datetime(2026, 9, 23))
+    assert row['effective_minutes'] == 240 + 110
+    assert row['late_minutes'] == 0
+
+
 def test_holiday_and_missing_record_are_not_automatic_absences():
     day = date(2026, 4, 2)
     holiday = report_day(person(), day, [event(day, 7, 0, 'IN', 1), event(day, 15, 0, 'OUT', 2)], plant_window(day), True, datetime(2026, 9, 23))

@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xhtml="http://www.w3.org/1999/xhtml" width="1500" height="1530" viewBox="0 0 1500 1530">
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#A7B4C2"/></marker></defs>
+<rect width="1500" height="1530" fill="#FFFFFF"/>
+<rect width="1500" height="12" fill="#25689B"/>
+<text x="66" y="70" font-family="Arial" font-size="39" font-weight="700" fill="#263445">Modelo entidad-relación</text>
+<text x="67" y="113" font-family="Arial" font-size="23" fill="#64748B">Propuesta lógica simplificada · PK clave primaria · FK clave foránea</text>
+<rect x="70" y="190" width="390" height="150" rx="14" fill="#EAF2F9" stroke="#25689B" stroke-width="3"/>
+<foreignObject x="70" y="190" width="390" height="150"><div xmlns="http://www.w3.org/1999/xhtml" style="width:100%;height:100%;display:flex;align-items:center;justify-content:flex-start;padding:16px;box-sizing:border-box;font: 400 24px Arial,sans-serif;color:#263445;text-align:left;line-height:1.2"><span>CLIENTE<br/>id PK<br/>ruc · razón_social</span></div></foreignObject>
+<rect x="555" y="190" width="390" height="150" rx="14" fill="#EAF2F9" stroke="#25689B" stroke-width="3"/>
+<foreignObject x="555" y="190" width="390" height="150"><div xmlns="http://www.w3.org/1999/xhtml" style="width:100%;height:100%;display:flex;align-items:center;justify-content:flex-start;padding:16px;box-sizing:border-box;font: 400 24px Arial,sans-serif;color:#263445;text-align:left;line-height:1.2"><span>OPORTUNIDAD<br/>id PK · cliente_id FK<br/>responsable_id FK</span></div></foreignObject>
+<rect x="1040" y="190" width="390" height="150" rx="14" fill="#EAF2F9" stroke="#25689B" stroke-width="3"/>
+<foreignObject x="1040" y="190" width="390" height="150"><div xmlns="http://www.w3.org/1999/xhtml" style="width:100%;height:100%;display:flex;align-items:center;justify-content:flex-start;padding:16px;box-sizing:border-box;font: 400 24px Arial,sans-serif;color:#263445;text-align:left;line-height:1.2"><span>COTIZACIÓN<br/>id PK<br/>oportunidad_id FK · versión</span></div></foreignObject>
+<rect x="70" y="520" width="390" height="150" rx="14" fill="#F5F7F9" stroke="#A7B4C2" stroke-width="3"/>
+<foreignObject x="70" y="520" width="390" height="150"><div xmlns="http://www.w3.org/1999/xhtml" style="width:100%;height:100%;display:flex;align-items:center;justify-content:flex-start;padding:16px;box-sizing:border-box;font: 400 24px Arial,sans-serif;color:#263445;text-align:left;line-height:1.2"><span>CONTACTO<br/>id PK<br/>cliente_id FK · correo</span></div></foreignObject>
+<rect x="555" y="520" width="390" height="150" rx="14" fill="#F5F7F9" stroke="#A7B4C2" stroke-width="3"/>
+<foreignObject x="555" y="520" width="390" height="150"><div xmlns="http://www.w3.org/1999/xhtml" style="width:100%;height:100%;display:flex;align-items:center;justify-content:flex-start;padding:16px;box-sizing:border-box;font: 400 24px Arial,sans-serif;color:#263445;text-align:left;line-height:1.2"><span>ACTIVIDAD COMERCIAL<br/>id PK · oportunidad_id FK<br/>usuario_id FK</span></div></foreignObject>
+<rect x="1040" y="520" width="390" height="150" rx="14" fill="#F5F7F9" stroke="#A7B4C2" stroke-width="3"/>
+<foreignObject x="1040" y="520" width="390" height="150"><div xmlns="http://www.w3.org/1999/xhtml" style="width:100%;height:100%;display:flex;align-items:center;justify-content:flex-start;padding:16px;box-sizing:border-box;font: 400 24px Arial,sans-serif;color:#263445;text-align:left;line-height:1.2"><span>COTIZACIÓN ITEM<br/>id PK · cotizacion_id FK<br/>precio_unitario</span></div></foreignObject>
+<rect x="70" y="850" width="390" height="150" rx="14" fill="#F5F7F9" stroke="#A7B4C2" stroke-width="3"/>
+<foreignObject x="70" y="850" width="390" height="150"><div xmlns="http://www.w3.org/1999/xhtml" style="width:100%;height:100%;display:flex;align-items:center;justify-content:flex-start;padding:16px;box-sizing:border-box;font: 400 24px Arial,sans-serif;color:#263445;text-align:left;line-height:1.2"><span>USUARIO<br/>id PK<br/>nombre · rol</span></div></foreignObject>
+<rect x="555" y="850" width="390" height="150" rx="14" fill="#EAF2F9" stroke="#25689B" stroke-width="3"/>
+<foreignObject x="555" y="850" width="390" height="150"><div xmlns="http://www.w3.org/1999/xhtml" style="width:100%;height:100%;display:flex;align-items:center;justify-content:flex-start;padding:16px;box-sizing:border-box;font: 400 24px Arial,sans-serif;color:#263445;text-align:left;line-height:1.2"><span>ACEPTACIÓN<br/>id PK<br/>cotizacion_id FK [único] · evidencia</span></div></foreignObject>
+<rect x="1040" y="850" width="390" height="150" rx="14" fill="#EAF2F9" stroke="#25689B" stroke-width="3"/>
+<foreignObject x="1040" y="850" width="390" height="150"><div xmlns="http://www.w3.org/1999/xhtml" style="width:100%;height:100%;display:flex;align-items:center;justify-content:flex-start;padding:16px;box-sizing:border-box;font: 400 24px Arial,sans-serif;color:#263445;text-align:left;line-height:1.2"><span>OT_REF (orden de trabajo)<br/>id PK · aceptacion_id FK único<br/>número OT</span></div></foreignObject>
+<rect x="1040" y="1190" width="390" height="150" rx="14" fill="#F5F7F9" stroke="#A7B4C2" stroke-width="3"/>
+<foreignObject x="1040" y="1190" width="390" height="150"><div xmlns="http://www.w3.org/1999/xhtml" style="width:100%;height:100%;display:flex;align-items:center;justify-content:flex-start;padding:16px;box-sizing:border-box;font: 400 24px Arial,sans-serif;color:#263445;text-align:left;line-height:1.2"><span>HITO_OT<br/>id PK<br/>orden_trabajo_ref_id FK · fecha</span></div></foreignObject>
+<foreignObject x="70" y="1410" width="1330" height="70"><div xmlns="http://www.w3.org/1999/xhtml" style="width:100%;height:100%;display:flex;align-items:center;justify-content:flex-start;padding:16px;box-sizing:border-box;font: 400 21px Arial,sans-serif;color:#64748B;text-align:left;line-height:1.2"><span>La OT y sus avances siguen en el sistema operativo; este modelo conserva su referencia para Comercial.</span></div></foreignObject>
+<polyline points="460,265 555,265" fill="none" stroke="#A7B4C2" stroke-width="3" marker-end="url(#arrow)"/>
+<text x="485" y="245" font-family="Arial" font-size="20" font-weight="700" fill="#A7B4C2">1 : N</text>
+<polyline points="945,265 1040,265" fill="none" stroke="#A7B4C2" stroke-width="3" marker-end="url(#arrow)"/>
+<text x="970" y="245" font-family="Arial" font-size="20" font-weight="700" fill="#A7B4C2">1 : N</text>
+<polyline points="265,340 265,520" fill="none" stroke="#A7B4C2" stroke-width="3" marker-end="url(#arrow)"/>
+<text x="278" y="410" font-family="Arial" font-size="20" font-weight="700" fill="#A7B4C2">1 : N</text>
+<polyline points="750,340 750,520" fill="none" stroke="#A7B4C2" stroke-width="3" marker-end="url(#arrow)"/>
+<text x="762" y="410" font-family="Arial" font-size="20" font-weight="700" fill="#A7B4C2">1 : N</text>
+<polyline points="1235,340 1235,520" fill="none" stroke="#A7B4C2" stroke-width="3" marker-end="url(#arrow)"/>
+<text x="1248" y="410" font-family="Arial" font-size="20" font-weight="700" fill="#A7B4C2">1 : N</text>
+<polyline points="265,850 265,780 505,780 505,265 555,265" fill="none" stroke="#A7B4C2" stroke-width="3" marker-end="url(#arrow)"/>
+<text x="275" y="765" font-family="Arial" font-size="20" font-weight="700" fill="#A7B4C2">1 : N</text>
+<polyline points="460,925 525,925 525,595 555,595" fill="none" stroke="#A7B4C2" stroke-width="3" marker-end="url(#arrow)"/>
+<text x="467" y="900" font-family="Arial" font-size="20" font-weight="700" fill="#A7B4C2">1 : N</text>
+<polyline points="1430,265 1460,265 1460,760 750,760 750,850" fill="none" stroke="#A7B4C2" stroke-width="3" marker-end="url(#arrow)"/>
+<text x="1190" y="747" font-family="Arial" font-size="20" font-weight="700" fill="#A7B4C2">1 : 0..1</text>
+<polyline points="945,925 1040,925" fill="none" stroke="#A7B4C2" stroke-width="3" marker-end="url(#arrow)"/>
+<text x="964" y="908" font-family="Arial" font-size="20" font-weight="700" fill="#A7B4C2">1 : 0..1</text>
+<polyline points="1235,1000 1235,1190" fill="none" stroke="#A7B4C2" stroke-width="3" marker-end="url(#arrow)"/>
+<text x="1248" y="1085" font-family="Arial" font-size="20" font-weight="700" fill="#A7B4C2">1 : N</text>
+</svg>

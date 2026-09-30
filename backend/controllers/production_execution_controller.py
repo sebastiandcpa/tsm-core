@@ -14,6 +14,7 @@ from services.production_execution_service import (
     ProductionExecutionError, ProductionExecutionService as Execution,
     ProductionIncidentService as Incidents,
 )
+from services import notification_service
 from services.production_lifecycle import is_closed_state, lifecycle_state
 from utils.schema_capabilities import get_schema_capabilities
 
@@ -162,6 +163,17 @@ def register_execution_routes(bp, api_error, permission_required):
                     incident = Incidents.create(packing.ot_id, _text(data, 'type', 60, True),
                         _text(data, 'severity', 12, True), _text(data, 'description', required=True),
                         actor['actor_name'], reporter_id=current_user.id, progress_id=progress_id)
+                    notification_service.emit(
+                        'PRODUCTION_INCIDENT_REPORTED',
+                        categoria='production.incident',
+                        dedupe_key=f'incident:{incident.id}:reported',
+                        entidad_tipo='incidencias_produccion',
+                        entidad_id=incident.id,
+                        ot_id=incident.ot_id,
+                        actor=current_user,
+                        datos={'incident_id': incident.id, 'incident_type': incident.tipo,
+                               'incident_severity': incident.severidad},
+                    )
                 else:
                     incident = db.session.get(IncidenciaProduccion, _integer(data, 'incident_id'))
                     if incident is None or incident.avance_id != progress_id:

@@ -1,12 +1,14 @@
 import { useEffect, useState, type CSSProperties, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { ApiClientError } from '../../shared/api/client'
 import { ErrorState, LoadingState } from '../../shared/ui/PageState'
-import { Icon } from '../../shared/ui/Icon'
+import { Icon, type IconName } from '../../shared/ui/Icon'
 import { initialsOf } from '../../shared/ui/identity'
 import { NAV_ITEMS } from '../../app/layouts/AppSidebar'
 import { useSession } from '../../shared/session'
 import { hasCapability } from '../../shared/session/policy'
+import { tabStop, useTablistKeys } from '../../shared/ui/useTablistKeys'
+import { MyReports } from '../support/MyReports'
 import { getProfile, updatePassword, updateProfile, type ProfileData } from './api'
 import './profile.css'
 
@@ -25,6 +27,18 @@ const ROLE_LABELS: Record<string, string> = {
 }
 
 type Feedback = { tone: 'ok' | 'error'; message: string } | null
+type ProfileTab = 'general' | 'security' | 'support'
+
+const TABS: { id: ProfileTab; label: string; hint: string; icon: IconName }[] = [
+  { id: 'general', label: 'Información general', hint: 'Datos, roles y módulos', icon: 'profile' },
+  { id: 'security', label: 'Cambiar contraseña', hint: 'Acceso a tu cuenta', icon: 'access' },
+  { id: 'support', label: 'Ayuda y reportes', hint: 'Tus reportes y sus respuestas', icon: 'help' },
+]
+
+/** Un enlace a una tarea del perfil abre directamente su pestaña. */
+function tabFromSection(section: string | null): ProfileTab | null {
+  return section === 'support' || section === 'security' ? section : null
+}
 
 export function ProfilePage() {
   /**
@@ -52,6 +66,28 @@ export function ProfilePage() {
   const [showCurrentPassword, setShowCurrentPassword] = useState(false)
   const [showNewPassword, setShowNewPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
+  const [searchParams] = useSearchParams()
+  const sectionTab = tabFromSection(searchParams.get('section'))
+  const [tab, setTab] = useState<ProfileTab>(sectionTab ?? 'general')
+  const tablistKeys = useTablistKeys()
+
+  // Un aviso abierto con el perfil ya en pantalla también cambia de pestaña.
+  useEffect(() => {
+    if (sectionTab) setTab(sectionTab)
+  }, [sectionTab])
+
+  /** Al salir de la pestaña, lo escrito en los campos de contraseña no se queda en memoria. */
+  function selectTab(next: ProfileTab) {
+    if (next === tab) return
+    setTab(next)
+    setCurrentPassword('')
+    setNewPassword('')
+    setConfirmPassword('')
+    setShowCurrentPassword(false)
+    setShowNewPassword(false)
+    setShowConfirmPassword(false)
+    setPasswordFeedback(null)
+  }
 
   const requirements = [
     { met: newPassword.length >= 8, label: 'Mínimo 8 caracteres' },
@@ -196,7 +232,7 @@ export function ProfilePage() {
       <header className="page-header">
         <div>
           <h1 className="page-title">Mi perfil</h1>
-          <p className="page-subtitle">Actualiza tus datos y protege el acceso a tu cuenta</p>
+          <p className="page-subtitle">Tus datos, tu contraseña y tus reportes</p>
         </div>
       </header>
 
@@ -226,157 +262,182 @@ export function ProfilePage() {
         </dl>
       </section>
 
-      <div className="profile-grid">
-        <div className="profile-column">
-          <section className="workspace-panel" aria-label="Información de la cuenta">
-            <header className="panel-header">
-              <p>Información de la cuenta</p>
-              <small>Datos editables</small>
-            </header>
-            <form className="panel-body profile-form" onSubmit={handleSaveProfile}>
-              {profileFeedback && <p className={`profile-feedback is-${profileFeedback.tone}`} role="status">{profileFeedback.message}</p>}
-              <div className="profile-form-grid">
-                <div className="field">
-                  <label htmlFor="profile-name">Nombre</label>
-                  <input id="profile-name" type="text" value={nombre} onChange={(event) => setNombre(event.target.value)} required />
-                </div>
-                <div className="field">
-                  <label htmlFor="profile-username">Nombre de usuario</label>
-                  <input id="profile-username" type="text" value={username} onChange={(event) => setUsername(event.target.value)} required />
-                </div>
-              </div>
-              <div className="profile-form__actions">
-                <button type="submit" className="button button--primary" disabled={savingProfile || profileUnchanged}>
-                  {savingProfile ? 'Guardando…' : 'Guardar cambios'}
-                </button>
-              </div>
-            </form>
-          </section>
+      <div className="profile-layout">
+      <div className="profile-nav" role="tablist" aria-orientation="vertical" aria-label="Secciones del perfil" onKeyDown={tablistKeys}>
+        {TABS.map((entry) => <button
+          key={entry.id}
+          id={`profile-tab-${entry.id}`}
+          type="button"
+          role="tab"
+          aria-selected={tab === entry.id}
+          aria-controls="profile-panel"
+          tabIndex={tabStop(tab === entry.id)}
+          className={`profile-nav__item${tab === entry.id ? ' is-active' : ''}`}
+          onClick={() => selectTab(entry.id)}
+        >
+          <Icon name={entry.icon} size={16} />
+          <span><strong>{entry.label}</strong><small>{entry.hint}</small></span>
+        </button>)}
+      </div>
 
-          <section className="workspace-panel" aria-label="Roles y acceso">
-            <header className="panel-header">
-              <p>Roles y acceso</p>
-              <small>Asignados por administración</small>
-            </header>
-            <div className="panel-body">
-              <ul className="profile-roles">
-                {profile.roles.length === 0 && <li className="is-empty">Sin rol asignado</li>}
-                {profile.roles.map((role, index) => (
-                  <li key={role}>
-                    <div>
-                      <strong>{ROLE_LABELS[role] || role}</strong>
-                      <small>{index === 0 ? 'Rol principal' : 'Rol adicional'}</small>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-              <p className="panel-note profile-roles-note">
-                Los roles definen los módulos y acciones disponibles. Solo Gestión de accesos puede modificarlos.
-              </p>
-            </div>
-          </section>
-
-          {modules.length > 0 && (
-            <section className="workspace-panel" aria-label="Módulos con acceso">
+      <div id="profile-panel" className="profile-content" role="tabpanel" aria-labelledby={`profile-tab-${tab}`}>
+        {tab === 'support' ? <MyReports /> : tab === 'general'
+          ? <div className="profile-grid">
+            <section className="workspace-panel" aria-label="Información de la cuenta">
               <header className="panel-header">
-                <p>Módulos con acceso</p>
-                <small>{modules.length} de {NAV_ITEMS.length}</small>
+                <p>Información de la cuenta</p>
+                <small>Datos editables</small>
+              </header>
+              <form className="panel-body profile-form" onSubmit={handleSaveProfile}>
+                {profileFeedback && <p className={`profile-feedback is-${profileFeedback.tone}`} role="status">{profileFeedback.message}</p>}
+                <div className="profile-form-grid">
+                  <div className="field">
+                    <label htmlFor="profile-name">Nombre</label>
+                    <input id="profile-name" type="text" value={nombre} onChange={(event) => setNombre(event.target.value)} required />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="profile-username">Nombre de usuario</label>
+                    <input id="profile-username" type="text" value={username} onChange={(event) => setUsername(event.target.value)} required />
+                  </div>
+                </div>
+                <div className="profile-form__actions">
+                  <button type="submit" className="button button--primary" disabled={savingProfile || profileUnchanged}>
+                    {savingProfile ? 'Guardando…' : 'Guardar cambios'}
+                  </button>
+                </div>
+              </form>
+            </section>
+
+            <section className="workspace-panel" aria-label="Roles y acceso">
+              <header className="panel-header">
+                <p>Roles y acceso</p>
+                <small>Asignados por administración</small>
               </header>
               <div className="panel-body">
-                <ul className="profile-modules">
-                  {modules.map((module) => (
-                    <li key={module.to}>
-                      <Link to={module.to}>
-                        <strong>{module.label}</strong>
-                        <small>{module.description}</small>
-                      </Link>
+                <ul className="profile-roles">
+                  {profile.roles.length === 0 && <li className="is-empty">Sin rol asignado</li>}
+                  {profile.roles.map((role, index) => (
+                    <li key={role}>
+                      <div>
+                        <strong>{ROLE_LABELS[role] || role}</strong>
+                        <small>{index === 0 ? 'Rol principal' : 'Rol adicional'}</small>
+                      </div>
                     </li>
                   ))}
                 </ul>
+                <p className="panel-note profile-roles-note">
+                  Los roles definen los módulos y acciones disponibles. Solo Gestión de accesos puede modificarlos.
+                </p>
               </div>
             </section>
-          )}
-        </div>
 
-        <section className="workspace-panel profile-security-panel" aria-label="Seguridad de la cuenta">
-          <header className="panel-header profile-security-header">
-            <div>
-              <p>Seguridad de la cuenta</p>
-              <small>Actualiza tu contraseña de acceso</small>
-            </div>
-          </header>
-          <form className="panel-body profile-form profile-security-form" onSubmit={handleChangePassword}>
-            {passwordFeedback && (
-              <p className={`profile-feedback is-${passwordFeedback.tone}`} role="status">
-                {passwordFeedback.message}
-              </p>
+            {modules.length > 0 && (
+              <section className="workspace-panel profile-modules-panel" aria-label="Módulos con acceso">
+                <header className="panel-header">
+                  <p>Módulos con acceso</p>
+                  <small>{modules.length} de {NAV_ITEMS.length}</small>
+                </header>
+                <div className="panel-body">
+                  <ul className="profile-modules">
+                    {modules.map((module) => (
+                      <li key={module.to}>
+                        <Link to={module.to}>
+                          <strong>{module.label}</strong>
+                          <small>{module.description}</small>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </section>
             )}
-
-            <PasswordField
-              id="profile-current-password"
-              label="Contraseña actual"
-              value={currentPassword}
-              visible={showCurrentPassword}
-              onChange={setCurrentPassword}
-              onToggle={() => setShowCurrentPassword((visible) => !visible)}
-              autoComplete="current-password"
-            />
-
-            <PasswordField
-              id="profile-new-password"
-              label="Nueva contraseña"
-              value={newPassword}
-              visible={showNewPassword}
-              onChange={setNewPassword}
-              onToggle={() => setShowNewPassword((visible) => !visible)}
-              autoComplete="new-password"
-            />
-
-            <div className="profile-strength" data-tone={strengthTone} aria-live="polite">
-              <div className="profile-strength__label"><span>Seguridad</span><strong>{strengthLabel}</strong></div>
-              <div
-                className="profile-strength__track"
-                aria-hidden="true"
-                style={{ '--ratio': strengthRatio.toFixed(3) } as CSSProperties}
-              >
-                <span className="profile-strength__fill" />
-                <span className="profile-strength__needle" />
-              </div>
-              <ul className="profile-requirements" aria-label="Requisitos de contraseña">
-                {requirements.map((requirement) => (
-                  <li className={isTypingNew && requirement.met ? 'is-met' : ''} key={requirement.label}>
-                    <span className="profile-requirements__mark" aria-hidden="true">
-                      <Icon name={isTypingNew && requirement.met ? 'check' : 'close'} size={13} />
-                    </span>
-                    {requirement.label}
-                  </li>
-                ))}
-              </ul>
             </div>
+          : <div>
+            <section className="workspace-panel profile-security-panel" aria-label="Seguridad de la cuenta">
+              <header className="panel-header profile-security-header">
+                <div>
+                  <p>Seguridad de la cuenta</p>
+                  <small>Actualiza tu contraseña de acceso</small>
+                </div>
+              </header>
+              <form className="panel-body profile-form profile-security-form" onSubmit={handleChangePassword}>
+                {passwordFeedback && (
+                  <p className={`profile-feedback is-${passwordFeedback.tone}`} role="status">
+                    {passwordFeedback.message}
+                  </p>
+                )}
 
-            <PasswordField
-              id="profile-confirm-password"
-              label="Confirmar nueva contraseña"
-              value={confirmPassword}
-              visible={showConfirmPassword}
-              onChange={setConfirmPassword}
-              onToggle={() => setShowConfirmPassword((visible) => !visible)}
-              autoComplete="new-password"
-            />
-            {isTypingConfirm && (
-              <p className={`profile-password-match ${passwordsMatch ? 'is-match' : 'is-mismatch'}`}>
-                {passwordsMatch ? 'Las contraseñas coinciden.' : 'Las contraseñas aún no coinciden.'}
-              </p>
-            )}
+                <div className="profile-security-grid">
+                <div className="profile-security-fields">
+                <PasswordField
+                  id="profile-current-password"
+                  label="Contraseña actual"
+                  value={currentPassword}
+                  visible={showCurrentPassword}
+                  onChange={setCurrentPassword}
+                  onToggle={() => setShowCurrentPassword((visible) => !visible)}
+                  autoComplete="current-password"
+                />
 
-            <footer className="profile-security-footer">
-              <p>La contraseña protege todos tus módulos asignados.</p>
-              <button type="submit" className="button button--primary" disabled={!canSubmitPassword}>
-                {savingPassword ? 'Actualizando…' : 'Actualizar contraseña'}
-              </button>
-            </footer>
-          </form>
-        </section>
+                <PasswordField
+                  id="profile-new-password"
+                  label="Nueva contraseña"
+                  value={newPassword}
+                  visible={showNewPassword}
+                  onChange={setNewPassword}
+                  onToggle={() => setShowNewPassword((visible) => !visible)}
+                  autoComplete="new-password"
+                />
+
+                <PasswordField
+                  id="profile-confirm-password"
+                  label="Confirmar nueva contraseña"
+                  value={confirmPassword}
+                  visible={showConfirmPassword}
+                  onChange={setConfirmPassword}
+                  onToggle={() => setShowConfirmPassword((visible) => !visible)}
+                  autoComplete="new-password"
+                />
+                {isTypingConfirm && (
+                  <p className={`profile-password-match ${passwordsMatch ? 'is-match' : 'is-mismatch'}`}>
+                    {passwordsMatch ? 'Las contraseñas coinciden.' : 'Las contraseñas aún no coinciden.'}
+                  </p>
+                )}
+                </div>
+
+                <div className="profile-strength" data-tone={strengthTone} aria-live="polite">
+                  <div className="profile-strength__label"><span>Seguridad</span><strong>{strengthLabel}</strong></div>
+                  <div
+                    className="profile-strength__track"
+                    aria-hidden="true"
+                    style={{ '--ratio': strengthRatio.toFixed(3) } as CSSProperties}
+                  >
+                    <span className="profile-strength__fill" />
+                    <span className="profile-strength__needle" />
+                  </div>
+                  <ul className="profile-requirements" aria-label="Requisitos de contraseña">
+                    {requirements.map((requirement) => (
+                      <li className={isTypingNew && requirement.met ? 'is-met' : ''} key={requirement.label}>
+                        <span className="profile-requirements__mark" aria-hidden="true">
+                          <Icon name={isTypingNew && requirement.met ? 'check' : 'close'} size={13} />
+                        </span>
+                        {requirement.label}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+                </div>
+
+                <footer className="profile-security-footer">
+                  <p>La contraseña protege todos tus módulos asignados.</p>
+                  <button type="submit" className="button button--primary" disabled={!canSubmitPassword}>
+                    {savingPassword ? 'Actualizando…' : 'Actualizar contraseña'}
+                  </button>
+                </footer>
+              </form>
+            </section>
+            </div>}
+      </div>
       </div>
     </div>
   )

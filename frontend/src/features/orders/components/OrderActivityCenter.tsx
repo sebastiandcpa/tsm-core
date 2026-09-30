@@ -11,6 +11,9 @@ import {
 import { OrderHistoryList } from './OrderHistoryList'
 import { OrderIncidentList } from './OrderIncidentList'
 import { OrderMessageList } from './OrderMessageList'
+import {
+  EMPTY_IMPORTANT_DRAFT, ImportantMessageFields, newIdempotencyKey, useRecordImportantReads, type ImportantDraft,
+} from './ImportantMessage'
 import type { OrderIncident, WorkspaceEvent } from '../types'
 
 /**
@@ -69,6 +72,8 @@ export function OrderActivityCenter({ orderId, variant = 'section' }: {
   const [deletingId, setDeletingId] = useState<number | null>(null)
   const [actionError, setActionError] = useState<Error | null>(null)
   const [notice, setNotice] = useState('')
+  const [important, setImportant] = useState<ImportantDraft>(EMPTY_IMPORTANT_DRAFT)
+  const messageKey = useRef<string | null>(null)
 
   const [incidents, setIncidents] = useState<OrderIncident[] | null>(null)
   const [incidentsError, setIncidentsError] = useState<Error | null>(null)
@@ -80,7 +85,7 @@ export function OrderActivityCenter({ orderId, variant = 'section' }: {
     setError(null)
     getOrderWorkspace(orderId, controller.signal)
       .then((workspace) => {
-        setMessages(workspace.tracking.manual_messages)
+        setMessages(workspace.tracking.manual_messages ?? [])
         setAuditEvents(workspace.tracking.audit_events)
       })
       .catch((reason: unknown) => {
@@ -120,10 +125,15 @@ export function OrderActivityCenter({ orderId, variant = 'section' }: {
     setSending(true)
     setActionError(null)
     try {
-      const created = await sendOrderMessage(orderId, draft.trim())
-      setMessages((current) => [...current, created])
+      if (important.enabled && !messageKey.current) messageKey.current = newIdempotencyKey()
+      const created = await sendOrderMessage(orderId, draft.trim(), important.enabled && messageKey.current
+        ? { label: important.label, idempotencyKey: messageKey.current }
+        : undefined)
+      setMessages((current) => (current.some((item) => item.id === created.id) ? current : [...current, created]))
       setDraft('')
-      setNotice('Mensaje publicado.')
+      setImportant(EMPTY_IMPORTANT_DRAFT)
+      messageKey.current = null
+      setNotice(important.enabled ? 'Aviso publicado.' : 'Mensaje publicado.')
     } catch (reason) {
       setActionError(reason instanceof Error ? reason : new Error('No se pudo enviar el mensaje.'))
     } finally {
@@ -148,6 +158,8 @@ export function OrderActivityCenter({ orderId, variant = 'section' }: {
       setDeletingId(null)
     }
   }
+
+  useRecordImportantReads(orderId, messages, tab === 'messages' && !loading, session?.id)
 
   // Misma señal de espera que el Centro de actividad del detalle de la OT: la
   // ola de tres puntos, no los puntos genéricos de página.
@@ -221,6 +233,7 @@ export function OrderActivityCenter({ orderId, variant = 'section' }: {
               currentUserId={session?.id}
               deletingId={deletingId}
               onDelete={canWriteMessages ? removeMessage : undefined}
+              orderId={orderId}
             />
             {canWriteMessages && (
               <form className="workspace-message-composer" onSubmit={submitMessage}>
@@ -231,9 +244,10 @@ export function OrderActivityCenter({ orderId, variant = 'section' }: {
                   maxLength={2000}
                   rows={3}
                   disabled={sending}
-                  onChange={(event) => { setDraft(event.target.value); setNotice('') }}
+                  onChange={(event) => { setDraft(event.target.value); setNotice(''); messageKey.current = null }}
                   placeholder="Escribe una actualización para esta OT"
                 />
+                <ImportantMessageFields id="production-order-message" value={important} disabled={sending} onChange={(value) => { setImportant(value); messageKey.current = null }} />
                 <div className="workspace-message-composer__footer">
                   <small>
                     {session?.display_name
@@ -244,7 +258,7 @@ export function OrderActivityCenter({ orderId, variant = 'section' }: {
                     type="submit"
                     className="button button--primary"
                     disabled={sending || !draft.trim()}
-                  >{sending ? 'Enviando…' : 'Enviar mensaje'}</button>
+                  >{sending ? 'Enviando…' : important.enabled ? 'Enviar aviso' : 'Enviar mensaje'}</button>
                 </div>
               </form>
             )}
