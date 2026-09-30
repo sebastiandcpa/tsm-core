@@ -34,8 +34,8 @@ const MATRIZ: Record<string, string[]> = {
     VER.requerimientos,
   ],
   gerencia: [VER.dashboard, VER.orders, VER.asistencia, VER.tareo],
-  // Comercial cotiza contra las horas ya gastadas, así que alcanza el tareo.
-  comercial: [VER.dashboard, VER.orders, VER.reportes, VER.tareo],
+  // Las horas de Comercial se consultan dentro de la OT, sin tareo global.
+  comercial: [VER.dashboard, VER.orders, VER.reportes],
   logistica: [VER.dashboard, VER.orders, VER.requerimientos],
   produccion_oficina: [
     VER.dashboard, VER.orders, VER.seguimiento, VER.produccionPorOt,
@@ -139,10 +139,10 @@ describe('Visibilidad por rol', () => {
     expect(modulesOf('administrador_sistema').filter((label) => /^Producción/.test(label))).toEqual([])
   })
 
-  it('Comercial ve el tareo en Personal y Reportes en Gestión, sin Materiales', () => {
+  it('Comercial ve Reportes en Gestión, sin Tareo de producción', () => {
     expect(topLevelOf('comercial')).toEqual(['Dashboard', 'Órdenes de trabajo'])
-    expect(groupsOf('comercial')).toEqual(['Personal', 'Gestión'])
-    expect(modulesOf('comercial')).toEqual(['Tareo de producción', 'Reportes'])
+    expect(groupsOf('comercial')).toEqual(['Gestión'])
+    expect(modulesOf('comercial')).toEqual(['Reportes'])
   })
 
   it('la comparación de horas es, por ahora, sólo del administrador del sistema', () => {

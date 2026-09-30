@@ -5,6 +5,62 @@ from models.usuario import RolSistema, Usuario
 from utils.production_schema import ensure_production_storage_schema
 
 
+def test_comercial_no_entra_al_tareo_pero_conserva_horas_por_ot(app, client, ids, login):
+    with app.app_context():
+        ensure_production_storage_schema()
+        user = db.session.get(Usuario, ids['users']['viewer'])
+        user.roles = [_role('comercial')]
+        db.session.commit()
+        assert not user.has_permission('production.labor.view')
+        assert not user.has_permission('production.labor.manage')
+        assert not user.has_permission('production.labor.audit')
+        assert user.has_permission('production.labor_cost.view')
+
+    login('viewer')
+    for path in (
+        '/api/v1/production/labor/roster',
+        '/api/v1/production/labor/daily?fecha=2026-09-30',
+        '/api/v1/production/labor/metrics',
+        '/api/v1/production/labor/differences?fecha=2026-09-30',
+    ):
+        assert client.get(path).status_code == 403, path
+    response = client.get(f"/api/v1/production/labor/orders/{ids['ot']}/breakdown")
+    assert response.status_code == 200
+    assert response.get_json()['data']['incluye_costo'] is True
+    permissions = client.get('/api/v1/auth/me').get_json()['data']['user']['permissions']
+    assert 'production.labor.view' not in permissions
+
+
+def test_migracion_retira_solo_tareo_comercial_y_es_idempotente():
+    import importlib.util
+    from pathlib import Path
+    from unittest.mock import patch
+    import sqlalchemy as sa
+
+    path = Path(__file__).parents[1] / 'migrations/versions/20260930_0078_comercial_sin_tareo.py'
+    spec = importlib.util.spec_from_file_location('comercial_sin_tareo', path)
+    migration = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(migration)
+    engine = sa.create_engine('sqlite:///:memory:')
+    with engine.begin() as connection:
+        connection.execute(sa.text('CREATE TABLE roles_sistema (id INTEGER PRIMARY KEY, clave TEXT)'))
+        connection.execute(sa.text('CREATE TABLE permisos_sistema (id INTEGER PRIMARY KEY, clave TEXT)'))
+        connection.execute(sa.text('CREATE TABLE rol_permisos (rol_id INTEGER, permiso_id INTEGER, PRIMARY KEY (rol_id, permiso_id))'))
+        connection.execute(sa.text("INSERT INTO roles_sistema VALUES (1, 'comercial'), (2, 'produccion_planta')"))
+        keys = (*migration.REVOKED, 'production.labor_cost.view', 'ot.view')
+        for index, key in enumerate(keys, 1):
+            connection.execute(sa.text('INSERT INTO permisos_sistema VALUES (:id, :key)'), {'id': index, 'key': key})
+            for role in (1, 2):
+                connection.execute(sa.text('INSERT INTO rol_permisos VALUES (:role, :id)'), {'role': role, 'id': index})
+        with patch.object(migration.op, 'get_bind', return_value=connection):
+            migration.upgrade()
+            migration.upgrade()
+            assert connection.execute(sa.text('SELECT permiso_id FROM rol_permisos WHERE rol_id = 1 ORDER BY permiso_id')).scalars().all() == [4, 5]
+            assert connection.execute(sa.text('SELECT COUNT(*) FROM rol_permisos WHERE rol_id = 2')).scalar() == 5
+            migration.downgrade()
+            assert connection.execute(sa.text('SELECT permiso_id FROM rol_permisos WHERE rol_id = 1 ORDER BY permiso_id')).scalars().all() == [1, 3, 4, 5]
+
+
 def _role(key):
     return RolSistema.query.filter_by(clave=key).one()
 

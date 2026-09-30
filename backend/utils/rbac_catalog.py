@@ -264,8 +264,8 @@ ROLE_SEED = (
     ('comercial', 'Comercial', _SEGUIMIENTO_CONSULTA + (
         'dashboard.view', 'ot.view',
         'reports.view', 'reports.generate', 'reports.export',
-        'production.labor.view', 'production.labor_cost.view',
-        'production.labor.audit',
+        # Consulta horas y costos dentro de una OT, sin acceso al tareo global.
+        'production.labor_cost.view',
     )),
 
     # Control de asistencia lo ven Gerencia, Administración y RR. HH. además

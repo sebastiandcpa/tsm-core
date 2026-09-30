@@ -33,9 +33,8 @@ MATRIZ = {
     },
     'almacen': {'dashboard', 'orders', 'warehouse'},
     'calidad': {'dashboard', 'orders'},
-    # Comercial y Planeamiento cotizan y programan contra las horas ya
-    # gastadas, así que alcanzan el tareo y su costo.
-    'comercial': {'dashboard', 'orders', 'reports', 'labor'},
+    # Comercial consulta horas por OT, sin módulo de tareo global.
+    'comercial': {'dashboard', 'orders', 'reports'},
     'gerencia': {'dashboard', 'orders', 'labor', 'attendance'},
     'logistica': {'dashboard', 'orders', 'requirements'},
     'planeamiento': {'dashboard', 'orders', 'planning', 'labor'},

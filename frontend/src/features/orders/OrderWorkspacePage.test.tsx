@@ -1365,6 +1365,14 @@ describe('pestaña de horas hombre', () => {
     expect(await screen.findByRole('tab', { name: 'Horas hombre' })).toBeTruthy()
   })
 
+  it('Comercial conserva horas por OT con permiso de costos y sin tareo global', async () => {
+    renderWorkspace({
+      id: 7, display_name: 'Comercial', roles: ['comercial'],
+      permissions: ['ot.view', 'production.labor_cost.view'],
+    })
+    expect(await screen.findByRole('tab', { name: 'Horas hombre' })).toBeTruthy()
+  })
+
   it('no existe para quien no puede verlo', async () => {
     // No se muestra deshabilitada: para ese rol la pestaña no está.
     renderWorkspace(office)

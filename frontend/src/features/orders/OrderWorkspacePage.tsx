@@ -305,7 +305,9 @@ function OrderWorkspaceView({ orderId }: { orderId: number }) {
   const session = useSession()
   const canManageTracking = useCan('production.edit')
   const canViewMessages = useCan('messages.view')
-  const canViewLabor = useCan('production.labor.view')
+  const canViewDailyLabor = useCan('production.labor.view')
+  const canViewLaborCost = useCan('production.labor_cost.view')
+  const canViewLabor = canViewDailyLabor || canViewLaborCost
   // La pestaña de horas no se muestra deshabilitada a quien no puede verla:
   // simplemente no existe para él, igual que el resto de su contenido.
   const visibleTabs = TABS.filter((entry) => entry.id !== 'labor' || canViewLabor)

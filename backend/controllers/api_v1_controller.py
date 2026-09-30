@@ -150,7 +150,7 @@ def enforce_required_password_change():
     return None
 
 
-def api_permission_required(permission_key):
+def api_permission_required(permission_key, *alternatives):
     def decorator(view):
         @wraps(view)
         def wrapped(*args, **kwargs):
@@ -160,7 +160,7 @@ def api_permission_required(permission_key):
                     'Inicia sesión para continuar.',
                     401,
                 )
-            if not current_user.has_permission(permission_key):
+            if not any(current_user.has_permission(key) for key in (permission_key, *alternatives)):
                 return api_error(
                     'PERMISSION_DENIED',
                     'No tienes permiso para consultar este recurso.',
