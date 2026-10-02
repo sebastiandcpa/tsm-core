@@ -36,12 +36,23 @@ describe('login responsive contract', () => {
     expect(css).toContain("html[data-surface='login']")
   })
 
-  // Por debajo de 16 px Safari en iOS hace zoom al enfocar un campo.
-  it('keeps touch fields at 16px and 44px targets', () => {
-    expect(css).toContain('@media (pointer: coarse)')
+  // Por debajo de 16 px Safari en iOS hace zoom al enfocar un campo. Los
+  // campos grandes (plantilla A/A/C/C/E) valen para todo puntero: en planta
+  // se entra con guantes y desde la tablet.
+  it('keeps fields at 16px and 44px targets on every pointer', () => {
+    const field = css.slice(css.indexOf('.login-input-wrap input {'), css.indexOf('.login-input-wrap input:focus-visible'))
+    expect(field).toContain('height: 3rem')
+    expect(field).toContain('font-size: 1rem')
     const touch = css.slice(css.indexOf('@media (pointer: coarse)'))
-    expect(touch).toContain('font-size: 1rem')
-    expect(touch).toContain('2.75rem')
+    expect(touch).toContain('.login-modal__close { width: 2.75rem; height: 2.75rem; }')
+  })
+
+  // La plancha troquelada recorta cualquier anillo exterior: el foco tiene
+  // que dibujarse por dentro para seguir viéndose.
+  it('draws the chamfered submit focus inside the clip', () => {
+    expect(css).toContain('clip-path: polygon(12px 0')
+    const focus = css.slice(css.indexOf('.login-submit:focus-visible {'))
+    expect(focus).toContain('outline-offset: -5px')
   })
 
   it('respects reduced-motion preferences', () => {

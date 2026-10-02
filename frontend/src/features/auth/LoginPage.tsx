@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type Ref } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type Ref } from 'react'
 import logoDark from '../../assets/tsm-core-logo-dark.png'
 import logoLight from '../../assets/tsm-core-logo-light.png'
 import { ApiClientError } from '../../shared/api/client'
@@ -117,44 +117,54 @@ function PasswordInput({ id, label, value, onChange, disabled, autoComplete, inp
   </div>
 }
 
+const WEEKDAYS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado']
+const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
+
+/** Saludo según la hora local: la madrugada todavía es de noche. */
+function shiftGreeting(date: Date) {
+  const hour = date.getHours()
+  if (hour >= 5 && hour < 12) return 'Buenos días'
+  if (hour >= 12 && hour < 19) return 'Buenas tardes'
+  return 'Buenas noches'
+}
+
 /**
- * Botón de envío que funciona como medidor: la barra avanza de izquierda a
- * derecha mientras el servidor responde y sólo se completa con la respuesta.
- * El avance intermedio es asintótico: nunca muestra un 100% que no ocurrió.
+ * Saludo del turno con la fecha y la hora de hoy. Vive aparte para que el
+ * reloj, que avanza cada medio minuto, no redibuje el formulario.
  */
-function SubmitGauge({ phase, label, pendingLabel, successLabel, blocked = false }: {
+function ShiftGreeting() {
+  const [now, setNow] = useState(() => new Date())
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(new Date()), 30_000)
+    return () => window.clearInterval(timer)
+  }, [])
+
+  const time = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
+  return <>
+    <p className="login-kicker">
+      {WEEKDAYS[now.getDay()]} {now.getDate()} de {MONTHS[now.getMonth()]} · <time dateTime={time}>{time}</time>
+    </p>
+    <h1 id="login-title">{shiftGreeting(now)}</h1>
+  </>
+}
+
+/**
+ * Botón de envío como placa troquelada (plantilla A/A/C/C/E del muestrario
+ * docs/muestrario-login.html): mientras el servidor responde corren franjas
+ * diagonales, sin fingir un porcentaje, y al aprobar se pone verde.
+ */
+function SubmitButton({ phase, label, pendingLabel, successLabel, blocked = false }: {
   phase: SubmitPhase
   label: string
   pendingLabel: string
   successLabel?: string
   blocked?: boolean
 }) {
-  const [fill, setFill] = useState({ value: 0, ms: 200, ease: 'ease-out' })
-
-  useEffect(() => {
-    if (phase === 'idle') {
-      setFill({ value: 0, ms: 220, ease: 'cubic-bezier(.4, 0, .2, 1)' })
-      return undefined
-    }
-    if (phase === 'success') {
-      setFill({ value: 1, ms: 320, ease: 'cubic-bezier(.16, 1, .3, 1)' })
-      return undefined
-    }
-    // Una sola curva continua: arranca rápido y se frena al acercarse al 92%.
-    setFill({ value: 0.92, ms: 6000, ease: 'cubic-bezier(.08, .82, .17, 1)' })
-    return undefined
-  }, [phase])
-
   const text = phase === 'pending' ? pendingLabel : phase === 'success' && successLabel ? successLabel : label
-  const style = {
-    '--fill': fill.value,
-    '--fill-ms': `${fill.ms}ms`,
-    '--fill-ease': fill.ease,
-  } as CSSProperties
 
-  return <button type="submit" className={`login-submit is-${phase}`} disabled={phase !== 'idle' || blocked} style={style}>
-    <span className="login-submit__fill" aria-hidden="true" />
-    {/* Aprobado: un destello cruza la barra completa y la flecha avanza, como
+  return <button type="submit" className={`login-submit is-${phase}`} disabled={phase !== 'idle' || blocked}>
+    {/* Aprobado: un destello cruza la placa y la flecha avanza, como
         una puerta que se abre, en lugar de un visto genérico. */}
     {phase === 'success' && successLabel && <span className="login-submit__sheen" aria-hidden="true" />}
     <span className="login-submit__label" key={text}>
@@ -367,7 +377,7 @@ export function LoginPage({ onLoginSuccess, initialMode = 'login' }: LoginPagePr
               <source srcSet={logoLight} media="(max-width: 768px)" width={360} height={320} />
               <img src={logoDark} alt="" aria-hidden="true" className="login-brand__logo" width={360} height={319} />
             </picture>
-            <p>Manufacturing Execution System</p>
+            <p><span className="login-brand__tagline-line">Manufacturing Execution</span> <span className="login-brand__tagline-line">System</span></p>
           </div>
         </aside>
 
@@ -376,12 +386,8 @@ export function LoginPage({ onLoginSuccess, initialMode = 'login' }: LoginPagePr
           Volver al inicio
         </a>}
 
-        <div className="login-card">
-        <header className="login-header">
-          <h1 id="login-title">{showLogin ? 'Bienvenido' : 'Crea una nueva contraseña'}</h1>
-          <p>{showLogin ? 'Ingresa a tu espacio de trabajo' : 'Debe tener entre 8 y 128 caracteres'}</p>
-        </header>
-
+        {/* El aviso vive en su propia franja, entre «Volver al inicio» y el
+            saludo: aparecer o desaparecer no mueve el formulario. */}
         <div className="login-feedback" aria-live="polite" aria-atomic="true">
           {mode === 'login' && activeLock
             ? <LockNotice lock={activeLock} onExpire={clearLock} />
@@ -389,6 +395,12 @@ export function LoginPage({ onLoginSuccess, initialMode = 'login' }: LoginPagePr
               {feedback.message}
             </p>}
         </div>
+
+        <div className="login-card">
+        <header className="login-header">
+          {showLogin ? <ShiftGreeting /> : <h1 id="login-title">Crea una nueva contraseña</h1>}
+          <p>{showLogin ? 'Ingresa a tu espacio de trabajo' : 'Debe tener entre 8 y 128 caracteres'}</p>
+        </header>
 
         {showLogin ? <form className="login-form" onSubmit={handleLogin} aria-busy={isLoading} noValidate>
           <div className="login-field">
@@ -418,7 +430,7 @@ export function LoginPage({ onLoginSuccess, initialMode = 'login' }: LoginPagePr
             inputRef={passwordInputRef}
             invalid={invalidField === 'password'}
           />
-          <SubmitGauge phase={phase} label="Ingresar" pendingLabel="Verificando acceso" successLabel="Acceso aprobado" blocked={activeLock !== null} />
+          <SubmitButton phase={phase} label="Ingresar" pendingLabel="Verificando acceso" successLabel="Acceso aprobado" blocked={activeLock !== null} />
           <span className="sr-only" role="status">
             {phase === 'pending' ? 'Verificando acceso' : phase === 'success' ? 'Acceso aprobado' : ''}
           </span>
@@ -449,7 +461,7 @@ export function LoginPage({ onLoginSuccess, initialMode = 'login' }: LoginPagePr
             autoComplete="new-password"
             invalid={invalidField === 'password-confirmation'}
           />
-          <SubmitGauge phase={phase} label="Guardar y continuar" pendingLabel="Guardando" successLabel="Contraseña actualizada" />
+          <SubmitButton phase={phase} label="Guardar y continuar" pendingLabel="Guardando" successLabel="Contraseña actualizada" />
           <span className="sr-only" role="status">
             {phase === 'pending' ? 'Guardando contraseña' : phase === 'success' ? 'Contraseña actualizada' : ''}
           </span>
@@ -506,7 +518,7 @@ export function LoginPage({ onLoginSuccess, initialMode = 'login' }: LoginPagePr
             >
               Cancelar
             </button>
-            <SubmitGauge phase={isLoading ? 'pending' : 'idle'} label="Enviar solicitud" pendingLabel="Registrando" />
+            <SubmitButton phase={isLoading ? 'pending' : 'idle'} label="Enviar solicitud" pendingLabel="Registrando" />
           </footer>
         </form>
       </section>

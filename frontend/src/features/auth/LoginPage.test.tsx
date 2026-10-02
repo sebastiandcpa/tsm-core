@@ -32,8 +32,9 @@ describe('LoginPage', () => {
   it('uses a focused light TSM Core login composition', () => {
     const { container } = render(<LoginPage onLoginSuccess={vi.fn()} />)
 
-    expect(screen.getByRole('heading', { name: 'Bienvenido' })).toBeTruthy()
-    expect(screen.getByText('Manufacturing Execution System')).toBeTruthy()
+    expect(screen.getByRole('heading', { name: /^Buen(os días|as tardes|as noches)$/ })).toBeTruthy()
+    // Dos líneas en el lado oscuro, pero el lema se lee completo y con espacio.
+    expect(container.querySelector('.login-brand p')?.textContent).toBe('Manufacturing Execution System')
     expect(screen.queryByText('Del documento de origen al avance de planta.')).toBeNull()
     expect(screen.queryByText('Acceso restringido a personal autorizado')).toBeNull()
     expect(screen.queryByRole('button', { name: /Cambiar a tema/ })).toBeNull()
@@ -46,6 +47,29 @@ describe('LoginPage', () => {
     expect(container.querySelector('.login-card')).toBeTruthy()
   })
 
+  it('greets by the local hour with the date of today', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      vi.setSystemTime(new Date(2026, 9, 2, 9, 25))
+      render(<LoginPage onLoginSuccess={vi.fn()} />)
+      expect(screen.getByRole('heading', { name: 'Buenos días' })).toBeTruthy()
+      expect(screen.getByText(/Viernes 2 de octubre ·/).textContent).toBe('Viernes 2 de octubre · 09:25')
+      cleanup()
+
+      vi.setSystemTime(new Date(2026, 9, 2, 15, 0))
+      render(<LoginPage onLoginSuccess={vi.fn()} />)
+      expect(screen.getByRole('heading', { name: 'Buenas tardes' })).toBeTruthy()
+      cleanup()
+
+      // La madrugada todavía es de noche.
+      vi.setSystemTime(new Date(2026, 9, 3, 2, 10))
+      render(<LoginPage onLoginSuccess={vi.fn()} />)
+      expect(screen.getByRole('heading', { name: 'Buenas noches' })).toBeTruthy()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('provides labeled username and password fields with autocomplete', () => {
     render(<LoginPage onLoginSuccess={vi.fn()} />)
 
@@ -53,10 +77,10 @@ describe('LoginPage', () => {
     expect(screen.getByLabelText('Contraseña').getAttribute('autocomplete')).toBe('current-password')
   })
 
-  it('fills the button as a gauge while verifying and disables submission', async () => {
+  it('marks the plate as working while verifying and disables submission', async () => {
     vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => undefined)))
     const user = userEvent.setup()
-    const { container } = render(<LoginPage onLoginSuccess={vi.fn()} />)
+    render(<LoginPage onLoginSuccess={vi.fn()} />)
     await user.type(screen.getByLabelText('Usuario'), 'viewer')
     await user.type(screen.getByLabelText('Contraseña'), 'secret')
     await user.click(screen.getByRole('button', { name: 'Ingresar' }))
@@ -64,14 +88,10 @@ describe('LoginPage', () => {
     const button = screen.getByRole('button', { name: 'Verificando acceso' }) as HTMLButtonElement
     expect(button.disabled).toBe(true)
     expect(button.classList.contains('is-pending')).toBe(true)
-    expect(container.querySelectorAll('.login-submit__fill')).toHaveLength(1)
-    // El medidor avanza pero no finge haber terminado.
-    expect(Number(button.style.getPropertyValue('--fill'))).toBeGreaterThan(0)
-    expect(Number(button.style.getPropertyValue('--fill'))).toBeLessThan(1)
     expect(screen.getByRole('status').textContent).toBe('Verificando acceso')
   })
 
-  it('completes the gauge, confirms access and only then enters', async () => {
+  it('confirms access and only then enters', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(200, {
       data: { authenticated: true, credential_change_required: false, user: { id: 1, display_name: 'Ana', roles: [], permissions: [] } },
     })))
@@ -84,7 +104,6 @@ describe('LoginPage', () => {
 
     const button = await screen.findByRole('button', { name: 'Acceso aprobado' }) as HTMLButtonElement
     expect(button.classList.contains('is-success')).toBe(true)
-    expect(button.style.getPropertyValue('--fill')).toBe('1')
     // La contraseña no queda en el campo durante la confirmación.
     expect((screen.getByLabelText('Contraseña') as HTMLInputElement).value).toBe('')
     expect(onLoginSuccess).not.toHaveBeenCalled()
@@ -108,7 +127,7 @@ describe('LoginPage', () => {
     await waitFor(() => expect(document.activeElement).toBe(password))
     const button = screen.getByRole('button', { name: 'Ingresar' }) as HTMLButtonElement
     expect(button.disabled).toBe(false)
-    expect(button.style.getPropertyValue('--fill')).toBe('0')
+    expect(button.classList.contains('is-idle')).toBe(true)
   })
 
   it('warns when Caps Lock is on while typing a password', async () => {

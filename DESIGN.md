@@ -282,6 +282,19 @@ Todos los íconos son **IBM Carbon** (Apache-2.0): formas rellenas sobre una rej
 - **Pestañas C:** grupo segmentado compacto, activo sobre superficie elevada y sin íconos visibles, salvo el detalle de OT, que conserva sus íconos por pedido del dueño. Se mantienen `tablist`, `tab`, `aria-selected`, foco visible y navegación por teclado; las pestañas verticales del perfil conservan su orientación.
 - **Filtros D:** búsqueda con filete inferior y botón «Filtros» que despliega controles secundarios. Sin chip de contexto: repetía el título de la página. Los chips de filtros activos conservan la opción de quitar cada criterio. En móvil el panel se apila sin quitar controles.
 
+### Login: plantilla aprobada A/A/C/C/E
+
+El dueño eligió esta plantilla en `docs/muestrario-login.html`: **A composición partida · A escena de torre y soldadores · C azul MES con campos grandes · C saludo del turno · E botón de placa troquelada**, con ajustes manuales posteriores del dueño. Se implementa en `frontend/src/features/auth/`. El login sigue fijo en claro.
+
+- **Composición y escena:** escena animable a la izquierda y formulario sobre blanco a la derecha. En móvil la escena desaparece y queda el logo claro sobre el formulario. La marca del lado oscuro es discreta: logo de 3,5 a 4,25 rem centrado sobre el lema de 9 px, que va en dos líneas («Manufacturing Execution» y «System»). En móvil el lema vuelve a una línea.
+- **Formulario:** acento azul MES (`#24439a`, fuerte `#1b3478`) en vez del petróleo anterior. Campos de 48 px con texto de 16 px y etiquetas de 14 px en todo puntero; ojo, enlace de restablecimiento y envío miden 44 px o más.
+- **Encabezado:** fecha y hora locales sobre el título («Viernes 2 de octubre · 09:25») y saludo según la hora: días de 05:00 a 11:59, tardes de 12:00 a 18:59 y noches en el resto. El cambio obligatorio de contraseña conserva su título.
+- **Columna del formulario:** franjas de «Volver al inicio» (arriba, con su borde derecho alineado al de los campos), hueco del aviso, tarjeta y un hueco igual abajo. Una laptop de 1366 × 768 con la barra del navegador (unos 657 px útiles) muestra todo sin desplazar la página.
+- **Avisos:** en escritorio van centrados en alto entre «Volver al inicio» y el saludo, alineados con los campos. Flotan en su franja, así que aparecer o desaparecer no mueve el formulario. En móvil tienen una franja propia después del logo, reservada también vacía para avisos de dos líneas. En pantallas de menos de 36 rem de alto se permite desplazar la página para conservar el aviso sin tapar el saludo ni los campos.
+- **Botón de envío:** placa con esquinas cortadas de 12 px. Mientras verifica corren franjas diagonales, sin porcentaje, y quedan quietas con movimiento reducido. Al aprobar se pone verde con destello y flecha. El foco se dibuja por dentro porque el recorte oculta un anillo exterior.
+
+**The Login Plate Exception.** El chaflán del botón de envío es la única excepción a la Short-Radius Rule y vale solo en el login, incluido su modal. No lo extiendas a otros botones del producto.
+
 ### KPI Instrument Strip
 
 Los KPI comparables forman una sola superficie con divisores internos y una línea superior de estado. Una celda oscura (placa) puede anclar la población principal, con texto `--tsm-fg-on-plate`; el ámbar solo altera una celda cuando su dato lo justifica.
