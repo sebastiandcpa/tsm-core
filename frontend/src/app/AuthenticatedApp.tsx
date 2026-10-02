@@ -24,6 +24,8 @@ import '../features/warehouse/warehouse.css'
 // Final TSM Core identity layer. It loads last so real-data components keep
 // their contracts while sharing one deliberate presentation system.
 import '../styles/approved-design.css'
+// Menú en celular: carga al final porque reacomoda la barra y el cajón de shell.css.
+import '../styles/mobile-nav.css'
 
 /** Una falla queda en su pantalla: navegar a otra ruta la reinicia. */
 function RouteErrorBoundary({ children }: { children: ReactNode }) {

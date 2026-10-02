@@ -62,7 +62,8 @@ function moduleOf(item: NavItem, user: CurrentUser): TourModule {
   return { label: item.label, description: item.description, can: capabilityLine(item, user) }
 }
 
-const MENU_FALLBACK = ['.appbar__apps']
+// En celular el menú ☰ está abajo, en el botón «Menú» de la barra inferior.
+const MENU_FALLBACK = ['.appbar__apps', '.mobile-dock__menu']
 const MENU_NOTE = 'Lo encuentras en el menú ☰.'
 
 /**
@@ -123,13 +124,14 @@ export function buildTourSteps(user: CurrentUser, roleLabel: string): TourStep[]
       id: 'help',
       title: 'Ayuda',
       body: 'Si algo no funciona, está lento o se te ocurre una mejora, cuéntanos desde aquí. También puedes repetir este recorrido cuando quieras.',
-      targets: ['[data-tour="help"]'],
+      // En celular la ayuda vive dentro de «Tu perfil», detrás del avatar.
+      targets: ['[data-tour="help"]', '.appbar__me'],
     },
     {
       id: 'profile',
       title: 'Mi perfil',
       body: 'Tus datos, tu contraseña y el estado de tus reportes. Listo, ya puedes empezar.',
-      targets: ['.appbar__user'],
+      targets: ['.appbar__user', '.appbar__me'],
     },
   )
   return steps

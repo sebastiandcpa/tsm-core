@@ -53,13 +53,14 @@ describe('barra superior: perfil', () => {
     expect(screen.queryByRole('option', { name: /^Producción/ })).toBeNull()
   })
 
-  it('el orden es búsqueda, preferencias, ayuda, campana, perfil y salir', () => {
+  it('el orden es búsqueda, preferencias, ayuda, campana, perfil (celular y escritorio) y salir', () => {
     render(<MemoryRouter initialEntries={['/dashboard']}><AppShell user={user}><p>Contenido</p></AppShell></MemoryRouter>)
     const profile = screen.getByRole('link', { name: 'Abrir perfil de Sebastian DC, Administrador del sistema' })
     const right = profile.closest('.appbar__right') as HTMLElement
     const controls = [...right.querySelectorAll(':scope > button, :scope > a, :scope > div > button:first-child')]
       .map((element) => (element.getAttribute('aria-label') || '').split(',')[0])
-    expect(controls).toEqual(['Abrir búsqueda', 'Preferencias', 'Ayuda', 'Avisos', 'Abrir perfil de Sebastian DC', 'Cerrar sesión'])
+    // «Tu perfil» es el avatar del celular; el CSS deja uno solo de los dos a la vista.
+    expect(controls).toEqual(['Abrir búsqueda', 'Preferencias', 'Ayuda', 'Avisos', 'Abrir perfil de Sebastian DC', 'Tu perfil: Sebastian DC', 'Cerrar sesión'])
   })
 
   it('el perfil muestra sólo el rol principal y lleva a Mi perfil', () => {
@@ -96,6 +97,47 @@ describe('barra superior: nombre del módulo', () => {
     expect(currentModule('/orders/new')).toBe('Órdenes de trabajo')
     expect(currentModule('/orders/2026-0121/edit')).toBe('Órdenes de trabajo')
     expect(currentModule('/requirements/12')).toBe('Requerimientos')
+  })
+})
+
+describe('celular: menú desde abajo y hoja «Tu perfil»', () => {
+  afterEach(() => {
+    document.documentElement.setAttribute('data-theme', 'light')
+    localStorage.clear()
+  })
+
+  it('el botón «Menú» de la barra al pie dice dónde se está y abre el mismo menú', async () => {
+    const { container } = render(<MemoryRouter initialEntries={['/orders/new']}><AppShell user={user}><p>Contenido</p></AppShell></MemoryRouter>)
+    const menu = screen.getByRole('button', { name: 'Abrir menú. Estás en Órdenes de trabajo' })
+    expect(menu.getAttribute('aria-controls')).toBe('app-navigation')
+    await userEvent.click(menu)
+    expect(container.querySelector('.app-shell')?.classList.contains('is-drawer-open')).toBe(true)
+    expect(menu.getAttribute('aria-expanded')).toBe('true')
+    await userEvent.click(screen.getByRole('button', { name: 'Cerrar menú' }))
+    expect(container.querySelector('.app-shell')?.classList.contains('is-drawer-open')).toBe(false)
+  })
+
+  it('con un solo módulo no hay barra al pie', () => {
+    const single = { ...user, roles: ['recursos_humanos'], permissions: ['attendance.view'] }
+    const { container } = render(<MemoryRouter initialEntries={['/attendance']}><AppShell user={single}><p>Contenido</p></AppShell></MemoryRouter>)
+    expect(container.querySelector('.mobile-dock')).toBeNull()
+    expect(container.querySelector('.app-shell')?.classList.contains('has-dock')).toBe(false)
+  })
+
+  it('el avatar abre «Tu perfil» con Mi perfil, tema, ayuda y cerrar sesión', async () => {
+    render(<MemoryRouter initialEntries={['/dashboard']}><AppShell user={user}><p>Contenido</p></AppShell></MemoryRouter>)
+    await userEvent.click(screen.getByRole('button', { name: /^Tu perfil: Sebastian DC/ }))
+    const sheet = screen.getByRole('dialog', { name: 'Tu perfil' })
+    expect(within(sheet).getByText('Administrador del sistema')).toBeTruthy()
+    expect(within(sheet).getByRole('link', { name: /^Mi perfil/ }).getAttribute('href')).toBe('/profile')
+    expect(within(sheet).getByRole('button', { name: /^Reportar un problema/ })).toBeTruthy()
+    expect(within(sheet).getByRole('button', { name: 'Cerrar sesión' })).toBeTruthy()
+
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Oscuro' }))
+    expect(document.documentElement.getAttribute('data-theme')).toBe('dark')
+
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog', { name: 'Tu perfil' })).toBeNull()
   })
 })
 

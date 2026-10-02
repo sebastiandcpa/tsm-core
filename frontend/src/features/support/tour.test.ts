@@ -26,7 +26,8 @@ describe('recorrido de bienvenida', () => {
     expect(ids(steps)).toEqual(['welcome', 'module:/orders', 'group:personal', 'bell', 'help', 'profile'])
     expect(steps[1]!.can).toBe('Puedes consultar las OT y su información.')
     expect(steps[1]!.targets).toEqual(['.appbar__menu a.nav-toplevel[href="/orders"]'])
-    expect(steps[1]!.fallbackTargets).toEqual(['.appbar__apps'])
+    // En tablet el menú está en ☰ arriba; en celular, en el botón «Menú» de abajo.
+    expect(steps[1]!.fallbackTargets).toEqual(['.appbar__apps', '.mobile-dock__menu'])
     // Fotografías de planta comparte el permiso del tareo y no añade línea:
     // su descripción del menú ya dice qué es.
     expect(steps[2]!.modules?.map((module) => [module.label, module.can])).toEqual([

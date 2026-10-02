@@ -8,6 +8,7 @@ import { AppMenu, NAV_ITEMS, isModuleRoot, navTrail } from './AppSidebar'
 import { getTheme, setTheme, type Theme } from '../../shared/theme'
 import { getNavLayout, setNavLayout, type NavLayout } from '../../shared/navLayout'
 import { PreferencesMenu } from './PreferencesMenu'
+import { MobileAccountSheet } from './MobileAccountSheet'
 import type { CurrentUser } from '../../shared/types'
 import { hasCapability } from '../../shared/session/policy'
 import { usePresenceHeartbeat } from '../../shared/session/usePresenceHeartbeat'
@@ -77,6 +78,7 @@ interface AppShellProps {
  */
 export function AppShell({ user, children }: AppShellProps) {
   const [drawerOpen, setDrawerOpen] = useState(false)
+  const [accountOpen, setAccountOpen] = useState(false)
   const [theme, setThemeState] = useState<Theme>(() => getTheme())
   const [navLayout, setNavLayoutState] = useState<NavLayout>(() => getNavLayout())
   const [quickSearch, setQuickSearch] = useState('')
@@ -97,6 +99,7 @@ export function AppShell({ user, children }: AppShellProps) {
 
   useEffect(() => {
     setDrawerOpen(false)
+    setAccountOpen(false)
     setSearchOpen(false)
     setSearchFocused(false)
     setActiveSearchIndex(-1)
@@ -205,14 +208,19 @@ export function AppShell({ user, children }: AppShellProps) {
     window.location.replace('/')
   }, [])
 
-  const hasNav = NAV_ITEMS.some((item) => hasCapability(user, item.permission))
+  const moduleCount = NAV_ITEMS.filter((item) => hasCapability(user, item.permission)).length
+  const hasNav = moduleCount > 0
+  // Celular: el menú baja al borde inferior (muestrario de menú en celular,
+  // opción D). Con un solo módulo no hay entre qué elegir y la barra no sale.
+  const hasDock = moduleCount > 1
+  const dockLabel = navTrail(location.pathname)?.module ?? resolvePageTitle(location.pathname)
   const primaryRole = user.roles[0] ? (ROLE_LABELS[user.roles[0]] || user.roles[0]) : ''
   // Primer módulo que el usuario realmente tiene; NAV_ITEMS empieza por Dashboard.
   const home = NAV_ITEMS.find((item) => hasCapability(user, item.permission))
 
   return (
     <SupportProvider user={user} roleLabel={primaryRole}>
-    <div className={`app-shell${drawerOpen ? ' is-drawer-open' : ''}`}>
+    <div className={`app-shell${drawerOpen ? ' is-drawer-open' : ''}${hasDock ? ' has-dock' : ''}`}>
       <a className="skip-link" href="#main-content">Saltar al contenido</a>
       <header className={`appbar${context ? ' appbar--context' : ''}`}>
         <div className="appbar__shell">
@@ -249,6 +257,11 @@ export function AppShell({ user, children }: AppShellProps) {
         {context && <span className="appbar__current-module">{context}</span>}
 
         <nav className="appbar__menu" id="app-navigation" aria-label="Módulos">
+          {/* Sólo en celular, donde el menú sube desde abajo como hoja. */}
+          <div className="appbar__menu-head">
+            <strong>Menú</strong>
+            <button type="button" className="appbar__icon" onClick={() => setDrawerOpen(false)} aria-label="Cerrar menú"><Icon name="close" /></button>
+          </div>
           {user.roles[0] && (
             <div className="appbar__drawer-role">
               <span>Rol asignado</span>
@@ -350,6 +363,18 @@ export function AppShell({ user, children }: AppShellProps) {
               {primaryRole && <small>{primaryRole}</small>}
             </span>
           </Link>
+          {/* En celular el avatar abre «Tu perfil», que reúne tema, ayuda y
+              cerrar sesión; en tablet y escritorio se oculta. */}
+          <button
+            type="button"
+            className="appbar__me"
+            onClick={() => { setDrawerOpen(false); setSearchOpen(false); setAccountOpen(true) }}
+            aria-label={`Tu perfil: ${user.display_name}${primaryRole ? `, ${primaryRole}` : ''}`}
+            aria-haspopup="dialog"
+            aria-expanded={accountOpen}
+          >
+            <span className="appbar__avatar" aria-hidden="true">{initialsOf(user.display_name)}</span>
+          </button>
 
           <button
             type="button"
@@ -373,9 +398,47 @@ export function AppShell({ user, children }: AppShellProps) {
         />
       )}
 
-      <div className="app-column" inert={drawerOpen || undefined}>
+      <div className="app-column" inert={drawerOpen || accountOpen || undefined}>
         <main id="main-content" ref={mainRef} tabIndex={-1} className="app-main">{children}</main>
       </div>
+
+      {hasDock && (
+        <div className="mobile-dock" inert={accountOpen || undefined}>
+          <button
+            type="button"
+            className="mobile-dock__menu"
+            onClick={() => { setSearchOpen(false); setDrawerOpen((previous) => !previous) }}
+            aria-label={`${drawerOpen ? 'Cerrar' : 'Abrir'} menú. Estás en ${dockLabel}`}
+            aria-expanded={drawerOpen}
+            aria-controls="app-navigation"
+          >
+            <Icon name="menu" />
+            <span aria-hidden="true"><small>Menú</small><strong>{dockLabel}</strong></span>
+            <Icon className="mobile-dock__chevron" name="chevronUp" />
+          </button>
+          <button
+            type="button"
+            className="mobile-dock__search"
+            onClick={() => { setDrawerOpen(false); setSearchOpen((value) => !value); setSearchFocused(false) }}
+            aria-label={searchOpen ? 'Cerrar búsqueda' : 'Abrir búsqueda'}
+            aria-expanded={searchOpen}
+          >
+            <Icon name={searchOpen ? 'close' : 'search'} />
+          </button>
+        </div>
+      )}
+
+      {accountOpen && (
+        <MobileAccountSheet
+          displayName={user.display_name}
+          roleLabel={primaryRole}
+          theme={theme}
+          canManageSupport={hasCapability(user, 'support.manage')}
+          onTheme={handleTheme}
+          onLogout={handleLogout}
+          onClose={() => setAccountOpen(false)}
+        />
+      )}
     </div>
     </SupportProvider>
   )
