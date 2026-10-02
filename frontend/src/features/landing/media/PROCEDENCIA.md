@@ -10,7 +10,7 @@ son HTML/CSS del proyecto para que sus textos sigan siendo legibles y accesibles
 | Archivo | Uso | Origen |
 |---|---|---|
 | `torre-ventada-ai.webp` | Portada, torre ventada conceptual | Imagen generada `exec-6aae0ac0-0418-49f7-a506-4fdd881a35e9.png` |
-| `componentes-torre-ruta-ai.webp` | Componentes y ruta de fabricación | Imagen generada `exec-278bbf08-c14f-4669-a91d-a1aaae748da1.png` |
+| `componentes-torre-ruta-ai.webp` | Sin uso desde el rediseño «Recorrido»; se conserva para reutilizarla | Imagen generada `exec-278bbf08-c14f-4669-a91d-a1aaae748da1.png` |
 | `plancha-cuerpo-proceso-ai.webp` | Beneficio de seguimiento por componente | Imagen generada `exec-2149a58e-69ea-4057-a09f-bc4737f21dc9.png` |
 
 La marca de la cabecera y del pie utiliza los PNG originales de la aplicación
