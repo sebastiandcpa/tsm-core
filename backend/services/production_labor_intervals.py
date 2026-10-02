@@ -5,7 +5,7 @@ import re
 
 from db_config import db
 from models.produccion import RegistroTareoProduccion, utc_now
-from models.production_labor_intervals import ProductionLaborAllocation, ProductionLaborInterval, ProductionLaborIntervalChange
+from models.production_labor_intervals import ProductionLaborAllocation, ProductionLaborInterval, ProductionLaborIntervalChange, ProductionLaborLot, interval_lot
 from services.labor_operations import begin_operation, finish_operation, require_intervals
 from services.production_labor_service import (
     HOURS, MONEY, ProductionLaborError, ProductionLaborService as Labor, decimal_input,
@@ -49,8 +49,21 @@ def _apply(interval, values, *, actor_id, previous_rates=None):
     if overlapping.first() is not None:
         raise ProductionLaborError('Ese trabajador ya tiene un tramo en ese horario. Corrige el existente o elige otro intervalo.', code='INTERVAL_OVERLAP')
     _, order_id, process_id, centre = Labor._destination(values)
+    previous_lot = interval_lot(interval.id)
+    lot_id = values.get('packing_list_id', previous_lot.id if previous_lot else None)
+    if lot_id not in (None, ''):
+        from utils.schema_capabilities import get_schema_capabilities
+        from models.produccion import PackingList
+        if not get_schema_capabilities().supports_labor_lots:
+            raise ProductionLaborError('Vincular horas a un lote requiere la revisión 20261001_0081.', code='SCHEMA_REQUIRED')
+        lot_id = integer_input(lot_id, 'packing_list_id')
+        lot = db.session.get(PackingList, lot_id, with_for_update=True)
+        if lot is None or lot.archivado or lot.ot_id != order_id:
+            raise ProductionLaborError('Elige un lote activo de la misma OT del tramo.')
     if centre is not None and process_id is not None:
         raise ProductionLaborError('El centro de costo se registra sin proceso de fabricación.')
+    from services.production_labor_scope import prepare_structure_context, save_structure_context
+    structure_context = prepare_structure_context(values, interval, order_id, lot_id)
     requested = values.get('tipo_hora')
     split = [(hour_type_input(requested), hours)] if requested else split_day_hours(interval.personal_id, day, hours)
     existing_ids = {row.id for row in RegistroTareoProduccion.query.filter_by(
@@ -58,7 +71,7 @@ def _apply(interval, values, *, actor_id, previous_rates=None):
     ).all()} if previous_rates else set()
     records = Labor._register_day_hours({
         **values, 'personal_id': interval.personal_id, 'horas_trabajadas': format(hours, '.3f'),
-    }, actor_id=actor_id)
+    }, actor_id=actor_id, _interval=True)
     db.session.flush()
     # A same-day correction must not take today's changed pay merely because
     # releasing the sole share voided its old row. Existing destination rows
@@ -81,6 +94,17 @@ def _apply(interval, values, *, actor_id, previous_rates=None):
     interval.modificado_por_id = actor_id
     db.session.add(interval)
     db.session.flush()
+    save_structure_context(interval.id, structure_context)
+    from utils.schema_capabilities import get_schema_capabilities
+    if get_schema_capabilities().supports_labor_lots:
+        link = db.session.get(ProductionLaborLot, interval.id)
+        if lot_id not in (None, ''):
+            if link is None:
+                db.session.add(ProductionLaborLot(tramo_id=interval.id, packing_list_id=lot_id))
+            else:
+                link.packing_list_id = lot_id
+        elif link is not None:
+            db.session.delete(link)
     portions = dict(split)
     for record in records:
         interval.imputaciones.append(ProductionLaborAllocation(registro_id=record.id, horas=portions[record.tipo_hora], activo=True))

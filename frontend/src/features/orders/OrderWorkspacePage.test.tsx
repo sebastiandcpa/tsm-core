@@ -17,10 +17,10 @@ type ReadableWorkspace = OrderWorkspace & {
 }
 
 const admin: CurrentUser = {
-  id: 1, display_name: 'Admin', roles: ['administrador_sistema'], permissions: ['ot.view', 'ot.edit'],
+  id: 1, display_name: 'Admin', roles: ['administrador_sistema'], permissions: ['ot.view', 'ot.edit', 'ot.scope.edit'],
 }
 const office: CurrentUser = {
-  id: 2, display_name: 'Oficina', roles: ['produccion_oficina'], permissions: ['ot.view', 'production.view', 'production.edit', 'messages.view', 'messages.write'],
+  id: 2, display_name: 'Oficina', roles: ['produccion_oficina'], permissions: ['ot.view', 'ot.scope.edit', 'production.view', 'production.edit', 'messages.view', 'messages.write'],
 }
 const combined: CurrentUser = {
   id: 3, display_name: 'Admin Oficina', roles: ['administrador_sistema', 'produccion_oficina'],
@@ -99,6 +99,7 @@ function workspaceFor(user: CurrentUser): ReadableWorkspace {
       manage_tracking: user.permissions.includes('production.edit'),
       generate_photo_report: user.permissions.includes('reports.generate'),
       tracking_documents_v2: true,
+      view_scope: user.permissions.includes('ot.scope.edit'),
     },
   }
 }
@@ -139,6 +140,21 @@ async function openMessaging(actor?: ReturnType<typeof userEvent.setup>) {
 }
 
 describe('OT workspace real tracking DTO', () => {
+  it.each([admin, office, commercial, management])('respects full scope access for $display_name', async (user) => {
+    const fetchMock = renderWorkspace(user)
+    await screen.findByRole('heading', { name: '2026-0042' })
+    expect(Boolean(screen.queryByRole('tab', { name: 'Alcance' }))).toBe(user.permissions.includes('ot.scope.edit'))
+    expect(fetchMock.mock.calls.some(([input]) => String(input).endsWith('/scope'))).toBe(false)
+  })
+
+  it('hides full scope when the server denies it even for a preparer', async () => {
+    const workspace = workspaceFor(admin)
+    workspace.capabilities.view_scope = false
+    renderWorkspace(admin, vi.fn().mockResolvedValue(json({ data: workspace })))
+    await screen.findByRole('heading', { name: '2026-0042' })
+    expect(screen.queryByRole('tab', { name: 'Alcance' })).toBeNull()
+  })
+
   it('shows the summary and all origin details together in one panel', async () => {
     renderWorkspace(admin)
     await screen.findByRole('heading', { name: '2026-0042' })
@@ -165,7 +181,7 @@ describe('OT workspace real tracking DTO', () => {
 
     expect(await screen.findByRole('heading', { name: '2026-0042' })).toBeTruthy()
     expect(screen.getByRole('tab', { name: 'Resumen' })).toBeTruthy()
-    for (const name of ['Fotografías', 'Planos', 'Otros documentos']) {
+    for (const name of ['Alcance', 'Fotografías', 'Planos', 'Otros documentos']) {
       expect(screen.queryByRole('tab', { name })).toBeNull()
     }
     expect(screen.queryByRole('button', { name: /Mensajería/ })).toBeNull()

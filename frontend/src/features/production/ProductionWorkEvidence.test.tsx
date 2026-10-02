@@ -16,11 +16,11 @@ describe('Manufacturing days and OT evidence stay separate', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Guardar fechas' }))
     expect(save).toHaveBeenCalledWith('dates', { real_start: '2026-09-28', real_end: null, reason: '' })
   })
-  it('requires a reason to correct dates already declared', () => {
+  it('allows correcting declared dates without a mandatory reason', () => {
     render(<ProductionWorkEvidence {...props} realStart="2026-09-29" />)
     fireEvent.change(screen.getByLabelText('Inicio real'), { target: { value: '2026-09-28' } })
-    expect((screen.getByRole('button', { name: 'Guardar fechas' }) as HTMLButtonElement).disabled).toBe(true)
-    fireEvent.change(screen.getByLabelText('Motivo de la corrección'), { target: { value: 'Parte de planta' } })
+    expect((screen.getByRole('button', { name: 'Guardar fechas' }) as HTMLButtonElement).disabled).toBe(false)
+    fireEvent.change(screen.getByLabelText('Motivo de la corrección (opcional)'), { target: { value: 'Parte de planta' } })
     expect((screen.getByRole('button', { name: 'Guardar fechas' }) as HTMLButtonElement).disabled).toBe(false)
   })
   it('shows suggested people and photos but only chooses a person on confirmation', async () => {

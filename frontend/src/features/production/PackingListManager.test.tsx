@@ -90,6 +90,28 @@ describe('Packing List capability and controls', () => {
 })
 
 describe('Packing List API integration', () => {
+  it('imports the reviewed lot quantities and recalculated totals with the original row retained', async () => {
+    parsePackingListExcelMock.mockResolvedValue({ fileName: '2026-0007.xlsx', sheetName: 'PL',
+      components: [{ marca: 'MA', descripcion: 'Mástil', cantidad: 2, peso_unitario_kg: 12.1, peso_total_kg: 24.2, categoria: 'FABRICACION' }],
+      fabricationCount: 1, supplyCount: 0, totalWeightKg: 24.2, detectedOrderCodes: ['2026-0007'], mismatchedOrderCodes: [], canConfirmStaleHeader: false, warnings: [] })
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => json(init?.method === 'POST' ? { success: true } : { data: { alcances: [], estructuras: [], packing_lists: [] } }))
+    vi.stubGlobal('fetch', fetchMock)
+    const actor = userEvent.setup()
+    const { container } = render(<PackingListManager orderId={7} orderNumber="2026-0007" packingLists={packingLists} activeId={41}
+      route={activeRoute} canConfigureRoute onConfigureRoute={() => undefined} onClose={() => undefined} onChanged={() => undefined} />)
+    await actor.upload(container.querySelector<HTMLInputElement>('input[type="file"]')!, new File(['xlsx'], '2026-0007.xlsx'))
+    await screen.findByLabelText('Cantidad lote fila 1')
+    await actor.clear(screen.getByLabelText('Cantidad lote fila 1'))
+    await actor.type(screen.getByLabelText('Cantidad lote fila 1'), '1')
+    expect((screen.getByLabelText('Peso total fila 1') as HTMLInputElement).value).toBe('12.1')
+    expect(screen.getByRole('button', { name: 'Importar' }).hasAttribute('disabled')).toBe(true)
+    await actor.click(screen.getByRole('checkbox', { name: /Confirmo las 1 filas/ }))
+    await actor.click(screen.getByRole('button', { name: 'Importar' }))
+    await waitFor(() => expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(true))
+    const sent = JSON.parse(fetchMock.mock.calls.find(([, init]) => init?.method === 'POST')![1]!.body as string)
+    expect(sent.componentes[0]).toMatchObject({ cantidad: 1, peso_total_kg: 12.1 })
+    expect(sent.import_meta.ajustes[0]).toMatchObject({ antes: { cantidad: 2, peso_total_kg: 24.2 }, despues: { cantidad: 1, peso_total_kg: 12.1 } })
+  })
   it('creates through the manager and requests a persisted workspace reload', async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       if (String(input).endsWith('/rutas')) return json({ success: true, rutas: [] })
@@ -115,7 +137,7 @@ describe('Packing List API integration', () => {
 
   it('validates Excel without a route and preserves it while route state reloads', async () => {
     parsePackingListExcelMock.mockResolvedValue({
-      fileName: 'packing_0007.xlsx', sheetName: 'PL', components: [{ categoria: 'FABRICACION' }],
+      fileName: 'packing_0007.xlsx', sheetName: 'PL', components: [{ marca: 'MA', cantidad: 2, categoria: 'FABRICACION' }],
       fabricationCount: 1, supplyCount: 0, totalWeightKg: 120,
       detectedOrderCodes: ['2026-0007'], mismatchedOrderCodes: [],
       canConfirmStaleHeader: false, warnings: [],
@@ -184,8 +206,8 @@ describe('Packing List API integration', () => {
       activeId={41} route={activeRoute} canConfigureRoute onConfigureRoute={() => undefined}
       onClose={() => undefined} onChanged={() => undefined} />)
 
-    await actor.clear(screen.getByLabelText('Nombre de la estructura'))
-    await actor.type(screen.getByLabelText('Nombre de la estructura'), 'Estructura principal')
+    await actor.clear(screen.getByLabelText('Nombre del lote / Packing List'))
+    await actor.type(screen.getByLabelText('Nombre del lote / Packing List'), 'Estructura principal')
     await actor.clear(screen.getByLabelText('Site'))
     await actor.type(screen.getByLabelText('Site'), 'Frente norte')
     await actor.click(screen.getByRole('button', { name: 'Guardar datos' }))

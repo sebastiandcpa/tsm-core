@@ -44,6 +44,7 @@ New to TSM Core? Read in this order:
 | [OT_DIGITAL_WORKSPACE.md](product/OT_DIGITAL_WORKSPACE.md) | The OT as a digital operational workspace — proposal, critique and migration path |
 | [PRODUCT_OWNER_DECISIONS_V3.md](product/PRODUCT_OWNER_DECISIONS_V3.md) | TBD-V3-01…10 — decisions blocking the roadmap |
 | [OT_LIFECYCLE.md](product/OT_LIFECYCLE.md) | How does an OT flow through the MES? (lifecycle authority) |
+| [TSM_CORE_FLUJO_OT_FABRICACION.md](TSM_CORE_FLUJO_OT_FABRICACION.md) | How does an OT move from creation to fabrication, tareo, photos and closure? (end-to-end flow) |
 | [KPI_AND_PROGRESS_DEFINITIONS.md](product/KPI_AND_PROGRESS_DEFINITIONS.md) | What does "progress" mean, exactly? (metric authority) |
 | [DASHBOARD_INFORMATION_MODEL.md](product/DASHBOARD_INFORMATION_MODEL.md) | Why does the Dashboard look the way it does? |
 | [PRODUCT_DECISIONS_TBD.md](product/PRODUCT_DECISIONS_TBD.md) | What must the product owner still decide? |

@@ -428,5 +428,7 @@ export interface OrderWorkspace {
     view_messages?: boolean
     view_photos?: boolean
     view_documents?: boolean
+    /** Pestaña completa de preparación; no limita el contexto del tareo. */
+    view_scope?: boolean
   }
 }

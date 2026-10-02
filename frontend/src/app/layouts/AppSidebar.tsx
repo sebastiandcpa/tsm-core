@@ -130,6 +130,13 @@ export const NAV_GROUPS: NavGroup[] = [
         permission: 'production.labor.view',
       },
       {
+        to: '/labor/photos',
+        label: 'Fotografías de planta',
+        description: 'Fotos del día y su distribución a las OT según el tareo',
+        icon: 'image',
+        permission: 'production.labor.view',
+      },
+      {
         // Lee lado a lado el marcador y el tareo por OT del obrero de
         // producción. No une los módulos: cada uno sigue con sus datos.
         to: '/hours-comparison',

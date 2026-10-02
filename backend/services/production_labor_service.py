@@ -316,7 +316,7 @@ class ProductionLaborService:
         return records
 
     @classmethod
-    def _register_day_hours(cls, values, *, actor_id):
+    def _register_day_hours(cls, values, *, actor_id, _interval=False):
         """Registro de planta: horas de una persona en una OT y proceso.
 
         Normalmente el tipo no se pregunta: las primeras 8 horas del día son
@@ -329,6 +329,8 @@ class ProductionLaborService:
         aparecen después: al volver a completarlas, el reparto automático las
         contaría como jornada y no como extra.
         """
+        if values.get('estructura_ids') and not _interval:
+            raise ProductionLaborError('Para relacionar Alcance, completa desde y hasta en un tramo de trabajo.')
         personnel_id = integer_input(values.get('personal_id'), 'personal_id')
         work_date = work_date_input(values.get('fecha_trabajo'))
         worked_hours = decimal_input(

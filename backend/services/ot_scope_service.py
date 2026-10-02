@@ -1137,6 +1137,8 @@ def set_type_template(order_id, tipo_id, data, *, actor, dry_run=False):
 
     anterior = tipo.pl_id
     nuevo = pl.id if pl is not None else None
+    if pl is not None and _cobertura_actual(pl.id) and not OTEstructuraTipo.query.filter_by(pl_id=pl.id).first():
+        raise ScopeError('OPERATIONAL_LOT', 'Este PL ya está vinculado como lote a estructuras concretas. Usa otro PL como plantilla compartida.', 409)
     tipo.pl_id = nuevo
     db.session.flush()
     afectados = [pl_id for pl_id in {anterior, nuevo} if pl_id is not None]

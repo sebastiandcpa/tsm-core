@@ -92,10 +92,10 @@ function columnsFor(row: Row, supply = false): Columns | null {
     perfil: columnIndex(headers, ['PERFIL', 'SECCION']),
     material: columnIndex(headers, ['MATERIAL', 'CALIDAD']),
     longitud: columnIndex(headers, ['LONGITUD', /^LONG\b/, /^L\s*\[?MM/]),
-    areaUnit: columnIndex(headers, [/AREA.*(U\.?|UNIT)/]),
-    areaTotal: columnIndex(headers, [/AREA.*(T\.?|TOTAL)/]),
-    pesoUnit: columnIndex(headers, [/PESO.*(U\.?|UNIT)/]),
-    pesoTotal: columnIndex(headers, [/PESO.*(T\.?|TOTAL)/]),
+    areaUnit: columnIndex(headers, [/AREA.*\b(?:U|UNIT\w*)\b/]),
+    areaTotal: columnIndex(headers, [/AREA.*\b(?:T|TOTAL)\b/]),
+    pesoUnit: columnIndex(headers, [/PESO.*\b(?:U|UNIT\w*)\b/]),
+    pesoTotal: columnIndex(headers, [/PESO.*\b(?:T|TOTAL)\b/]),
     fecha: columnIndex(headers, [/^FECHA$/, /FECHA.*(FABRIC|REALIZ|TERMIN|FINAL)/]),
   }
   const valid = columns.cantidad !== -1 && (supply ? columns.descripcion !== -1 : columns.marca !== -1)

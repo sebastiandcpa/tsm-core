@@ -50,6 +50,11 @@ MATRIZ = {
     'recursos_humanos': {'attendance'},
 }
 
+# La bandeja diaria tiene entrada propia con el mismo acceso existente del tareo.
+for _modules in MATRIZ.values():
+    if 'labor' in _modules:
+        _modules.add('plant_photos')
+
 VISIBILIDAD = {key: permission for key, _label, permission, _group in MODULE_CATALOG}
 GRANTS = {key: set(permissions) for key, _name, permissions in ROLE_SEED}
 
@@ -63,12 +68,12 @@ def test_los_modulos_estan_repartidos_por_area():
     assert [group for group, _label in MODULE_GROUPS] == [
         'operaciones', 'personal', 'materiales', 'gestion',
     ]
-    assert len(MODULE_CATALOG) == 13
+    assert len(MODULE_CATALOG) == 14
     por_grupo = {}
     for key, _label, _permission, group in MODULE_CATALOG:
         por_grupo.setdefault(group, set()).add(key)
     assert por_grupo['personal'] == {
-        'production_personnel', 'attendance', 'labor', 'hours_comparison',
+        'production_personnel', 'attendance', 'labor', 'plant_photos', 'hours_comparison',
     }
     assert por_grupo['materiales'] == {'warehouse', 'requirements'}
 

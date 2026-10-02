@@ -9,7 +9,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import joinedload, selectinload
 
 from db_config import db
-from models.catalogo_ot import CatalogoOT
+from models.catalogo_ot import CatalogoOT, OTOrigen
 from models.produccion import (
     AvanceElementoProceso,
     AvanceElementoProcesoV5,
@@ -394,6 +394,7 @@ def get_production_order_workspace(order_id: int, packing_list_id: int | None = 
     work_order = db.session.get(CatalogoOT, order_id)
     if work_order is None or work_order.archivado:
         return None
+    origin = db.session.get(OTOrigen, order_id) if get_schema_capabilities().supports_ot_origen else None
 
     packing_lists = db.session.execute(
         select(PackingList)
@@ -491,21 +492,35 @@ def get_production_order_workspace(order_id: int, packing_list_id: int | None = 
                 ComponenteOT.id == AvanceElementoProcesoV5.componente_id,
             )
             .filter(
-                ComponenteOT.pl_id == selected.id,
+                ComponenteOT.pl_id.in_([packing.id for packing in packing_lists]),
                 func.upper(func.coalesce(
                     ComponenteOT.categoria, 'FABRICACION'
                 )) == 'FABRICACION',
             )
             .all()
-            if selected is not None and schema.supports_v5_production_execution else []
+            if packing_lists and schema.supports_v5_production_execution else []
         )
     }
-    rows = [
+    all_rows = [
         _component_payload(
             component, work_order, configured_steps, progress_metadata
         )
-        for component in fabrication
+        for component in all_components
+        if str(component.categoria or 'FABRICACION').strip().upper() == 'FABRICACION'
     ]
+    selected_ids = {component.id for component in fabrication}
+    rows = [row for row in all_rows if row['id'] in selected_ids]
+    process_summaries = []
+    for process in _process_columns(all_rows):
+        weighted = total_weight = 0
+        for row in all_rows:
+            cell = next((cell for cell in row['processes'] if cell['code'] == process['code']), None)
+            weight = row['total_weight_kg']
+            if not cell or cell['progress'] is None or not weight or weight <= 0:
+                continue
+            weighted += cell['progress'] * weight
+            total_weight += weight
+        process_summaries.append({**process, 'progress': round(weighted / total_weight, 1) if total_weight else 0})
     overall = production_progress_summary(work_order, packing_lists)
     selected_summary = production_progress_summary_from_components(work_order, fabrication)
     routes = _route_payload(rows)
@@ -530,8 +545,8 @@ def get_production_order_workspace(order_id: int, packing_list_id: int | None = 
             'description': work_order.descripcion,
             'status': work_order.estado,
             'dates': {
-                'start': _date(work_order.fecha_iniciado),
-                'end': _date(work_order.fecha_termino),
+                'start': _date(origin.doc_fecha_inicio if origin else work_order.fecha_iniciado),
+                'end': _date(origin.comp_termino_original if origin else work_order.fecha_termino),
             },
             'site': selected.site if selected else None,
         },
@@ -576,6 +591,7 @@ def get_production_order_workspace(order_id: int, packing_list_id: int | None = 
         'routes': routes,
         'route_configuration': route_configuration,
         'process_columns': _process_columns(rows),
+        'process_summaries': process_summaries,
         'components': rows,
         # This list intentionally covers every active Packing List, not only
         # the selected one. Otherwise a clean-looking lot could hide elements

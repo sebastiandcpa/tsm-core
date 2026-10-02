@@ -627,6 +627,9 @@ def order_workspace_resource(order_id):
             'section_errors': section_errors,
             'capabilities': {
                 'edit_ot': current_user.has_permission('ot.edit'),
+                # Full scope belongs to its preparers (system admin / office).
+                # Labor keeps its separate, limited structure context.
+                'view_scope': current_user.has_permission('ot.scope.edit'),
                 # El botón lleva a /production/orders/<id>, que exige
                 # `production.order.view`. Decidirlo con `production.view`
                 # —que tienen nueve roles— lo mostraba a quien luego era

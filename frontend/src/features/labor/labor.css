@@ -1,7 +1,7 @@
 /* ===== TAREO DE PRODUCCIÓN =====
    Dos escenarios, una sola pantalla:
-   - En la oficina, con mouse: formulario compacto a la izquierda y lo
-     registrado del día a la derecha, para cargar y verificar sin desplazarse.
+   - En la oficina, con mouse: tabla de horas y detalles bajo cada fila;
+     registros guardados debajo. La corrección conserva su editor lateral.
    - En planta, con el teléfono y de pie: una columna, controles de 48 px y
      texto de 16 px (menos que eso y el teléfono hace zoom al enfocar).
    Nada depende del color solo. */
@@ -12,6 +12,63 @@
   max-width: 1180px;
   margin: 0 auto;
   gap: 16px;
+}
+
+.labor-bulk { padding: 0; min-width: 0; }
+.labor-bulk__head { padding: 16px 20px 0; }
+.labor-bulk h2 { margin: 0; font-size: 16px; font-weight: 600; }
+.labor-bulk p { max-width: 75ch; line-height: 1.5; font-size: 13px; margin: 6px 0 0; }
+.labor-bulk form { padding: 0 20px 16px; }
+.labor-bulk fieldset { padding: 0; margin: 0; border: 0; min-width: 0; }
+.labor-bulk__actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0; }
+.labor-bulk .button,.labor-bulk .icon-button { min-height: var(--labor-control); font-size: 13px; }
+.labor-bulk .button svg { width: 16px; height: 16px; }
+.labor-bulk__table { position: relative; width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 13px; }
+.labor-bulk__table th { padding: 0 6px 8px; text-align: left; font-weight: 600; color: var(--tsm-fg-default); border-bottom: 1px solid var(--tsm-border); }
+.labor-bulk__table th:nth-child(1) { width: 25%; }
+.labor-bulk__table th:nth-child(2) { width: 25%; }
+.labor-bulk__table th:nth-child(3) { width: 20%; }
+.labor-bulk__table th:nth-child(4) { width: 120px; }
+.labor-bulk__table th:nth-child(5) { width: 104px; }
+.labor-bulk__table th:nth-child(6) { width: 44px; }
+.labor-bulk__row td { text-align: left; vertical-align: top; padding: 12px 6px; border-bottom: 1px solid var(--tsm-border); }
+.labor-bulk input:not([type="checkbox"]),.labor-bulk select { box-sizing: border-box; width: 100%; min-width: 0; min-height: var(--labor-control); padding: 8px; background: var(--tsm-bg-surface); color: var(--tsm-fg-default); border: 1px solid var(--tsm-border-strong); border-radius: var(--tsm-radius-control); font: inherit; font-size: var(--labor-text); }
+.labor-bulk input[type="checkbox"] { flex: none; width: 18px; height: 18px; min-width: 18px; min-height: 18px; padding: 0; accent-color: var(--tsm-fg-brand); }
+.labor-bulk input:focus-visible,.labor-bulk select:focus-visible { outline: 2px solid var(--tsm-border-focus); outline-offset: 2px; }
+.labor-bulk :disabled { cursor: not-allowed; opacity: .6; }
+.labor-bulk__hours input { font-variant-numeric: tabular-nums; }
+.labor-bulk__duration { display: flex; align-items: center; min-height: var(--labor-control); font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.labor-bulk__split { display: block; margin-top: 4px; color: var(--tsm-fg-default); font-size: 11px; line-height: 1.4; }
+.labor-bulk__split:empty { display: none; }
+.labor-bulk__row-actions .button { width: 100%; justify-content: space-between; padding-inline: 10px; }
+.labor-bulk__remove .icon-button { width: var(--labor-control); color: var(--tsm-fg-subtle); }
+.labor-bulk__remove .icon-button:hover:not(:disabled) { color: var(--tsm-danger-fg); background: var(--tsm-danger-bg); }
+.labor-bulk__detail-row > td { padding: 0; border-bottom: 1px solid var(--tsm-border); }
+.labor-bulk__details { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 32px; padding: 20px; background: var(--tsm-bg-surface-subtle); }
+.labor-bulk__details h3 { margin: 0 0 12px; font-size: 14px; font-weight: 600; }
+.labor-bulk__time,.labor-bulk__scope { min-width: 0; }
+.labor-bulk__field { display: grid; gap: 6px; margin-top: 16px; font-size: 13px; }
+.labor-bulk__time .labor-interval__clocks { margin-top: 12px; }
+.labor-bulk__scope .labor-scope-picker { padding-top: 0; }
+.labor-bulk__scope .labor-scope-picker__option { min-height: 44px; padding: 8px 0; }
+.labor-bulk__foot { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding-top: 16px; }
+.labor-bulk__foot > span { font-size: 12px; color: var(--tsm-fg-default); }
+.labor-bulk__foot .button { min-width: 150px; }
+@media (max-width: 960px) {
+  .labor-bulk__head { padding: 16px 16px 0; }
+  .labor-bulk form { padding: 0 16px 16px; }
+  .labor-bulk__table,.labor-bulk__table tbody { display: block; }
+  .labor-bulk__table thead { display: none; }
+  .labor-bulk__row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; padding: 16px 0; border-bottom: 1px solid var(--tsm-border); }
+  .labor-bulk__row td { display: block; min-width: 0; padding: 0; border: 0; }
+  .labor-bulk__row td:nth-child(1),.labor-bulk__row td:nth-child(2) { grid-column: 1 / -1; }
+  .labor-bulk__row td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 6px; font-size: 13px; font-weight: 600; }
+  .labor-bulk__row .labor-bulk__row-actions { grid-column: 1; }
+  .labor-bulk__row .labor-bulk__remove { justify-self: end; }
+  .labor-bulk__detail-row,.labor-bulk__detail-row > td { display: block; }
+  .labor-bulk__details { grid-template-columns: minmax(0, 1fr); gap: 24px; padding: 16px 12px; }
+  .labor-bulk__foot { align-items: stretch; flex-direction: column; }
+  .labor-bulk__foot .button { width: 100%; font-size: 16px; }
 }
 
 /* ===== CABECERA Y DÍA ===== */
@@ -405,6 +462,16 @@
 .labor-picker__option.is-active { background: var(--tsm-bg-selected); color: var(--tsm-fg-brand); font-weight: 600; }
 .labor-picker__option small { flex: none; color: var(--tsm-fg-subtle); font-size: 12px; font-variant-numeric: tabular-nums; }
 .labor-picker__empty { padding: 14px 10px; color: var(--tsm-fg-subtle); font-size: 12.5px; text-align: center; }
+.labor-scope-picker { min-width: 0; padding: 10px 0; }
+.labor-scope-picker summary { cursor: pointer; font-weight: 600; }
+.labor-scope-picker summary strong { display: block; margin-top: 4px; font-size: 12px; color: var(--tsm-fg-brand); overflow-wrap: anywhere; }
+.labor-scope-picker p { margin: 8px 0; font-size: 12px; color: var(--tsm-fg-default); }
+.labor-scope-picker__options { display: grid; gap: 8px; max-height: 240px; overflow-y: auto; margin: 8px 0; }
+.labor-scope-picker__option { display: flex; align-items: flex-start; gap: 8px; padding: 6px 0; }
+.labor-scope-picker__option input { flex: 0 0 auto; width: auto; min-height: 0; margin-top: 3px; }
+.labor-scope-picker__option span { min-width: 0; overflow-wrap: anywhere; }
+.labor-scope-picker__option small { display: block; margin-top: 3px; font-size: 12px; color: var(--tsm-fg-default); }
+.photo-inbox__scope { display: block; margin-top: 4px; }
 @media (max-width: 720px) {
   .labor-picker__value { flex-direction: column; gap: 0; }
   .labor-picker__value small { font-size: 13px; }

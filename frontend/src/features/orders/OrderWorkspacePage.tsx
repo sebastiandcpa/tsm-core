@@ -150,23 +150,25 @@ function documentRows(value: WorkspaceDocument[] | WorkspaceDocument | null): Wo
   return Array.isArray(value) ? value : [value]
 }
 
-interface ContentAccess { messages: boolean; photos: boolean; documents: boolean }
+interface ContentAccess { messages: boolean; photos: boolean; documents: boolean; scope: boolean }
 
 /**
  * Qué contenido publicado puede leer la sesión. El servidor manda `null` en
  * lo que no puede leer y lo repite en `capabilities.view_*`; basta cualquiera
  * de las dos señales para esconderlo.
  */
-function contentAccess(workspace: OrderWorkspace, canViewMessages: boolean): ContentAccess {
+function contentAccess(workspace: OrderWorkspace, canViewMessages: boolean, canPrepareScope: boolean): ContentAccess {
   const { tracking, capabilities } = workspace
   return {
     messages: canViewMessages && tracking.manual_messages !== null && capabilities.view_messages !== false,
     photos: tracking.photos !== null && capabilities.view_photos !== false,
     documents: workspace.documents !== null && capabilities.view_documents !== false,
+    scope: canPrepareScope && capabilities.view_scope !== false,
   }
 }
 
 function tabAllowed(tab: Tab, access: ContentAccess) {
+  if (tab === 'scope') return access.scope
   if (tab === 'photos') return access.photos
   if (tab === 'plans' || tab === 'other') return access.documents
   return true
@@ -305,6 +307,7 @@ function OrderWorkspaceView({ orderId }: { orderId: number }) {
   const session = useSession()
   const canManageTracking = useCan('production.edit')
   const canViewMessages = useCan('messages.view')
+  const canPrepareScope = useCan('ot.scope.edit')
   const canViewDailyLabor = useCan('production.labor.view')
   const canViewLaborCost = useCan('production.labor_cost.view')
   const canViewLabor = canViewDailyLabor || canViewLaborCost
@@ -604,7 +607,7 @@ function OrderWorkspaceView({ orderId }: { orderId: number }) {
     appliedSection.current = key
     const section = searchParams.get('section')
     if (section === 'messages') {
-      if (contentAccess(data, canViewMessages).messages) {
+      if (contentAccess(data, canViewMessages, canPrepareScope).messages) {
         setActivityClosing(false)
         setActivityOpen(true)
       }
@@ -612,7 +615,7 @@ function OrderWorkspaceView({ orderId }: { orderId: number }) {
     }
     const next = sectionTab(section, searchParams.get('category'))
     if (next) setTab(next)
-  }, [data, searchParams, canViewMessages])
+  }, [data, searchParams, canViewMessages, canPrepareScope])
 
   if (loading) return <article className="page-stack order-workspace-page"><SkeletonObjectHeader /></article>
   if (error) return <ApiErrorState error={error} retry={() => setReloadKey((key) => key + 1)} />
@@ -622,7 +625,7 @@ function OrderWorkspaceView({ orderId }: { orderId: number }) {
   const { order, tracking, capabilities } = workspace
   // `null` es «sin permiso», no «vacío»: esas pestañas no existen para quien
   // no puede leerlas, en vez de decirle que no hay nada publicado.
-  const access = contentAccess(workspace, canViewMessages)
+  const access = contentAccess(workspace, canViewMessages, canPrepareScope)
   const photos = tracking.photos ?? []
   const plans = access.documents ? documentRows(workspace.documents?.planos ?? null) : []
   const otherDocuments = access.documents ? documentRows(workspace.documents?.otros ?? null) : []

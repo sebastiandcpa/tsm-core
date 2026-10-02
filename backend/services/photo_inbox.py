@@ -181,7 +181,17 @@ def match(photo):
     destinations = {(row.ot_id, row.proceso_id) for row in matches}
     if len(destinations) != 1 or not matches or matches[0].ot_id is None or matches[0].proceso_id is None:
         return None, [], 'REVISAR', 'Los trabajadores tienen destinos distintos o trabajan sin OT en esa hora.'
-    evidence = [{'tramo_id': row.id, 'version': row.version, 'personal_id': row.personal_id} for row in matches]
+    from models.production_labor_intervals import interval_lot
+    evidence = []
+    for row in matches:
+        lot = interval_lot(row.id)
+        item = {'tramo_id': row.id, 'version': row.version, 'personal_id': row.personal_id,
+                'packing_list_id': lot.id if lot else None}
+        from services.production_labor_scope import interval_structures
+        structures = interval_structures(row.id)
+        if structures:
+            item['estructuras'] = structures
+        evidence.append(item)
     return next(iter(destinations)), evidence, 'LISTA', None
 
 
@@ -266,7 +276,7 @@ def reconcile_photo(photo_id, *, actor_id=None):
             photo.drive_parent_id = target
             photo.foto_publicada_id = published.id
             photo.ot_id, photo.proceso_id = destination
-            photo.tramos, photo.estado, photo.motivo = evidence, 'PUBLICADA', 'Publicada automáticamente según el tareo.'
+            photo.tramos, photo.estado, photo.motivo = evidence, 'PUBLICADA', 'Publicada tras validar el cruce con el tareo.'
         else:
             if published is not None:
                 storage = get_storage()

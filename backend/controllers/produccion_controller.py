@@ -49,6 +49,8 @@ from services.production_execution_service import (
 )
 from services.scope_integrity import has_execution_history, has_operational_history
 from services import notification_service
+from services.packing_scope_service import link_lot
+from services.ot_scope_service import ScopeError
 
 
 produccion_bp = Blueprint('produccion_bp', __name__)
@@ -383,7 +385,11 @@ def _validated_import_metadata(data):
         raise ValidationError(
             'La confirmación de diferencia de OT no es válida.'
         )
+    changes = raw.get('ajustes') or []
+    if not isinstance(changes, list) or len(changes) > 5000 or any(not isinstance(row, dict) for row in changes):
+        raise ValidationError('Los ajustes de la vista previa no son válidos.')
     return {
+        'ajustes': changes,
         'schema_version': _coerce_optional_int(
             raw.get('schema_version'),
             'schema_version',
@@ -1104,6 +1110,8 @@ def crear_pl():
         )
         db.session.add(new_packing_list)
         db.session.flush()
+        if 'estructura_ids' in data:
+            link_lot(new_packing_list, data['estructura_ids'], actor=current_user)
 
         db.session.add(BitacoraOT(
             ot_id=ot_id,
@@ -1122,6 +1130,9 @@ def crear_pl():
             'success': True,
             'pl': new_packing_list.to_dict(),
         }), 201
+    except ScopeError as error:
+        db.session.rollback()
+        return jsonify({'success': False, 'error': str(error), 'code': error.code}), error.status
     except ValidationError as error:
         return jsonify({'success': False, 'error': str(error)}), 400
     except IntegrityError:
@@ -1180,7 +1191,15 @@ def renombrar_pl(pl_id):
 
         previous_name = packing_list.nombre
         previous_site = packing_list.site
-        if previous_name == new_name and previous_site == new_site:
+        coverage_changed = False
+        if 'estructura_ids' in data:
+            expected = _coerce_int(data.get('expected_version'), 'expected_version', minimum=1)
+            if expected != int(packing_list.version or 1):
+                return jsonify({'success': False, 'error': 'Otra persona cambió el PL. Recarga antes de vincular el alcance.'}), 409
+            coverage_changed = link_lot(packing_list, data['estructura_ids'], actor=current_user)
+            if data['estructura_ids']:
+                new_site = packing_list.site
+        if previous_name == new_name and previous_site == new_site and not coverage_changed:
             return jsonify({
                 'success': True,
                 'pl': packing_list.to_dict(),
@@ -1212,6 +1231,9 @@ def renombrar_pl(pl_id):
             'success': True,
             'pl': packing_list.to_dict(),
         })
+    except ScopeError as error:
+        db.session.rollback()
+        return jsonify({'success': False, 'error': str(error), 'code': error.code}), error.status
     except ValidationError as error:
         return jsonify({'success': False, 'error': str(error)}), 400
     except IntegrityError:
@@ -1916,6 +1938,10 @@ def importar_excel():
             )
             import_record_v5.estado = 'CONFIRMADA'
             import_record_v5.fecha_resolucion = utc_now()
+            import_record_v5.payload_normalizado = {
+                'componentes': [{key: value.isoformat() if isinstance(value, date) else float(value) if isinstance(value, Decimal) else value for key, value in component.items()} for component in validated_components],
+                'ajustes_declarados': import_metadata['ajustes'],
+            }
 
         new_components = []
         route_version = (

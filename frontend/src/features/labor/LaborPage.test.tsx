@@ -98,7 +98,7 @@ function mockApi(day: unknown = emptyDay, deleteFailure = false, intervalSupport
     const url = String(input)
     if (url.includes('/labor/roster')) return json({ data: { ...roster, supports_intervals: intervalSupport } })
     if (url.includes('/labor/differences')) return json({ data: differences })
-    if (url.includes('/labor/intervals') || url.includes('/unallocated/void')) {
+    if (url.includes('/labor/intervals') || url.includes('/unallocated/void') || url.includes('/labor/batch')) {
       created.push(JSON.parse(String(init?.body)))
       if (failIntervalOnce && created.length === 1) throw new TypeError('Respuesta perdida')
       return json({ data: { id: 900 } }, 201)
@@ -155,10 +155,11 @@ describe('Tareo diario', () => {
     mockApi(emptyDay, false, true)
     const actor = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
     renderPage()
-    await screen.findByRole('heading', { name: 'Agregar horas' })
+    await screen.findByRole('heading', { name: 'Registrar tareo' })
+    await actor.click(screen.getByRole('button', { name: 'Detalles fila 1' }))
     await actor.click(screen.getByRole('button', { name: 'Desde y hasta' }))
-    fireEvent.change(screen.getByLabelText('Desde'), { target: { value: '08:00' } })
-    fireEvent.change(screen.getByLabelText('Hasta'), { target: { value: until } })
+    fireEvent.change(screen.getByLabelText('Desde fila 1'), { target: { value: '08:00' } })
+    fireEvent.change(screen.getByLabelText('Hasta fila 1'), { target: { value: until } })
     expect(screen.getByText(label)).toBeTruthy()
   })
 
@@ -166,26 +167,27 @@ describe('Tareo diario', () => {
     const { created, fetchMock } = mockApi(emptyDay, false, true, true)
     const actor = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
     renderPage()
-    await screen.findByRole('heading', { name: 'Agregar horas' })
-    await pick(actor, /Trabajador/, 'genaro', /Genaro/)
-    await pick(actor, /Orden de trabajo/, '0126', /2026-0126/)
-    await actor.selectOptions(screen.getByLabelText(/Proceso/), '3')
+    await screen.findByRole('heading', { name: 'Registrar tareo' })
+    await actor.selectOptions(screen.getByLabelText('Trabajador fila 1'), '11')
+    await actor.selectOptions(screen.getByLabelText('Destino fila 1'), '101')
+    await actor.selectOptions(screen.getByLabelText('Proceso fila 1'), '3')
+    await actor.click(screen.getByRole('button', { name: 'Detalles fila 1' }))
     await actor.click(screen.getByRole('button', { name: 'Desde y hasta' }))
-    const from = screen.getByLabelText('Desde')
-    const until = screen.getByLabelText('Hasta')
+    const from = screen.getByLabelText('Desde fila 1')
+    const until = screen.getByLabelText('Hasta fila 1')
     // Native time controls expose their complete HH:MM value on change.
     fireEvent.change(from, { target: { value: '08:15' } })
     fireEvent.change(until, { target: { value: '10:45' } })
-    await actor.click(screen.getByRole('button', { name: 'Guardar horas' }))
+    await actor.click(screen.getByRole('button', { name: 'Guardar tareo' }))
     await screen.findByRole('alert')
-    await actor.click(screen.getByRole('button', { name: 'Guardar horas' }))
+    await actor.click(screen.getByRole('button', { name: 'Guardar tareo' }))
     await waitFor(() => expect(created).toHaveLength(2))
     expect(created[1]).toEqual(created[0])
     expect(created[0]).toMatchObject({
-      hora_inicio: '08:15', hora_fin: '10:45', horas_trabajadas: '2.500', fin_dia_siguiente: false,
-      personal_id: 11, ot_id: 101, proceso_id: 3, idempotency_key: expect.any(String),
+      filas: [{ hora_inicio: '08:15', hora_fin: '10:45', fin_dia_siguiente: false,
+      personal_id: 11, ot_id: 101, proceso_id: 3 }], idempotency_key: expect.any(String),
     })
-    expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith('/labor/intervals'))).toBe(true)
+    expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith('/labor/batch'))).toBe(true)
   })
 
   it('muestra una sola vez las horas con tramo y quita sólo el saldo manual', async () => {
@@ -197,7 +199,7 @@ describe('Tareo diario', () => {
     const { created } = mockApi({ ...filledDay, tramos: [interval] }, false, true)
     const actor = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
     renderPage()
-    await screen.findByRole('heading', { name: 'Agregar horas' })
+    await screen.findByRole('heading', { name: 'Registrar tareo' })
     expect(screen.getByText('08:00–10:00')).toBeTruthy()
     await actor.click(screen.getAllByRole('button', { name: 'Quitar' })[0])
     await actor.click(await screen.findByRole('button', { name: 'Quitar horas' }))

@@ -75,15 +75,13 @@ describe('motivo del cambio de fecha', () => {
     expect(screen.queryByLabelText(/^Motivo/)).toBeNull()
   })
 
-  it('pide el motivo en cuanto se mueve la fecha de término', async () => {
+  it('permite corregir el término sin justificación obligatoria', async () => {
     const actor = await renderEditForm()
 
     await retype(actor, 'Término de fabricación', '2026-09-16')
 
-    const reason = await screen.findByLabelText('Motivo de la reprogramación')
-    expect(reason.hasAttribute('required')).toBe(true)
-    // La fecha anterior se nombra: es la que el motivo está explicando.
-    expect(screen.getByText(/2026-09-13/)).toBeTruthy()
+    const reason = await screen.findByLabelText('Motivo del cambio de fecha')
+    expect(reason.hasAttribute('required')).toBe(false)
   })
 
   it('distingue corregir el inicio de reprogramar el término', async () => {
@@ -100,7 +98,7 @@ describe('motivo del cambio de fecha', () => {
 
     await retype(actor, 'Término de fabricación', '2026-09-16')
     await actor.type(
-      await screen.findByLabelText('Motivo de la reprogramación'),
+      await screen.findByLabelText('Motivo del cambio de fecha'),
       'Ampliación de alcance autorizada por el cliente.',
     )
     await actor.click(screen.getByRole('button', { name: 'Guardar cambios' }))
@@ -115,7 +113,7 @@ describe('motivo del cambio de fecha', () => {
     const actor = await renderEditForm()
 
     await retype(actor, 'Término de fabricación', '2026-09-16')
-    expect(await screen.findByLabelText('Motivo de la reprogramación')).toBeTruthy()
+    expect(await screen.findByLabelText('Motivo del cambio de fecha')).toBeTruthy()
 
     await retype(actor, 'Término de fabricación', '2026-09-13')
 

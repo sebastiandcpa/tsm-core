@@ -21,6 +21,7 @@ const MODULE_KEYWORDS: Record<string, string[]> = {
   '/production-personnel': ['trabajadores', 'equipo de planta', 'jornales'],
   '/attendance': ['asistencia', 'marcaciones', 'quien esta en planta'],
   '/labor': ['horas hombre', 'horas por ot', 'tareo'],
+  '/labor/photos': ['fotografías', 'fotos', 'fotos del día', 'bandeja fotográfica'],
   '/hours-comparison': ['comparar horas', 'marcador y tareo'],
   '/warehouse': ['almacen', 'materiales', 'abastecimiento'],
   '/requirements': ['compras', 'servicios', 'solicitudes'],

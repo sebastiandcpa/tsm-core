@@ -542,6 +542,7 @@ def test_a_later_pdf_is_compared_and_nothing_is_overwritten_without_choosing(
     session = login('admin')
     created = session.post('/api/v1/orders', json=_alta(
         lugar_entrega='TOP SOLUTION', area_responsable='LOGISTICA',
+        doc_fecha_inicio='2026-09-11', doc_fecha_termino='2026-09-20',
     ))
     assert created.status_code == 201, created.get_json()
     order = created.get_json()['data']
@@ -584,7 +585,8 @@ def test_confirming_the_document_never_touches_operational_data(
 ):
     """Término documental y término real coexisten; el documento no es estado."""
     session = login('admin')
-    order = session.post('/api/v1/orders', json=_alta(estado='En Proceso')).get_json()['data']
+    order = session.post('/api/v1/orders', json=_alta(estado='En Proceso',
+        doc_fecha_inicio='2026-09-11', doc_fecha_termino='2026-09-20')).get_json()['data']
     with app.app_context():
         ciclo = db.session.get(CatalogoOTV5, order['id'])
         antes = None if ciclo is None else (

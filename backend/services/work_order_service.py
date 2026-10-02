@@ -92,15 +92,16 @@ def validate_work_order_payload(data, *, mode):
     descripcion = clean_text(
         data.get('descripcion'), 'La descripción', max_length=5000
     )
-    fecha_iniciado = _required_date(
-        data.get('fecha_iniciado'), 'La fecha de inicio',
-        'La fecha de inicio debe tener formato AAAA-MM-DD y ser válida.',
-    )
+    fecha_iniciado = _optional_date(data.get('fecha_iniciado'), 'La fecha de inicio')
     fecha_termino = _optional_date(data.get('fecha_termino'), 'La fecha de término')
-    if fecha_termino is not None and fecha_termino < fecha_iniciado:
+    if fecha_iniciado is not None and fecha_termino is not None and fecha_termino < fecha_iniciado:
         raise WorkOrderValidationError(
             'La fecha de término no puede ser anterior a la fecha de inicio.'
         )
+    doc_start = _optional_date(data.get('doc_fecha_inicio'), 'El inicio del documento')
+    doc_end = _optional_date(data.get('doc_fecha_termino'), 'El término del documento')
+    if doc_start and doc_end and doc_end < doc_start:
+        raise WorkOrderValidationError('El término del documento no puede preceder a su inicio.')
     estado = clean_text(
         data.get('estado'), 'El estado', required=True, max_length=30
     )
@@ -131,6 +132,8 @@ def validate_work_order_payload(data, *, mode):
         'estado': estado,
         'expected_version': expected_version,
         'motivo': clean_text(data.get('motivo'), 'El motivo', max_length=2000),
+        'doc_fecha_inicio': doc_start,
+        'doc_fecha_termino': doc_end,
         # El formulario «ORDEN DE TRABAJO» trae estos datos y hasta ahora se
         # descartaban enteros. Son opcionales: una OT puede darse de alta antes
         # de tener el documento delante.
@@ -172,6 +175,10 @@ def _order_snapshot(order):
 
 def _configured_fabrication_end(order):
     """Término manual, excluyendo la copia documental del flujo anterior."""
+    if get_schema_capabilities().supports_ot_planificacion:
+        plan = db.session.get(OTPlanificacion, order.item)
+        if plan is not None and plan.plan_termino_fabricacion is not None:
+            return plan.plan_termino_fabricacion
     if order.fecha_termino is None or not get_schema_capabilities().supports_ot_origen:
         return order.fecha_termino
     origin = db.session.get(OTOrigen, order.item)
@@ -180,15 +187,10 @@ def _configured_fabrication_end(order):
     return order.fecha_termino
 
 
-def _sync_configured_fabrication_start(order, previous_start, *, actor=None, reason=''):
-    """Keep the Dashboard plan aligned with an explicit OT start correction.
-
-    The edit form names ``catalogo_ot.fecha_iniciado`` as the configured
-    fabrication start.  Planning owns the normalized value consumed by the
-    Dashboard, so changing that field must update both representations.
-    """
+def _sync_configured_fabrication_dates(order, previous_start, *, previous_end=None, actor=None, reason='', creating=False):
+    """Keep configured fabrication dates aligned with the Dashboard plan."""
     if (
-        previous_start == order.fecha_iniciado
+        (previous_start == order.fecha_iniciado and previous_end == order.fecha_termino and not creating)
         or not get_schema_capabilities().supports_ot_planificacion
     ):
         return
@@ -198,21 +200,27 @@ def _sync_configured_fabrication_start(order, previous_start, *, actor=None, rea
         db.session.add(plan)
         db.session.flush()
     previous_plan_start = plan.plan_inicio_fabricacion
+    previous_plan_end = plan.plan_termino_fabricacion
     plan.plan_inicio_fabricacion = order.fecha_iniciado
+    plan.plan_termino_fabricacion = order.fecha_termino
     audit_trail.record_change(
         'OT_PLAN_MODIFICADO',
         entidad_tipo='ot_planificacion',
         entidad_id=order.item,
         ot_id=order.item,
-        before={'plan_inicio_fabricacion': previous_plan_start},
-        after={'plan_inicio_fabricacion': order.fecha_iniciado},
-        motivo=reason or 'Corrección del inicio de fabricación desde la OT.',
+        before={'plan_inicio_fabricacion': previous_plan_start, 'plan_termino_fabricacion': previous_plan_end},
+        after={'plan_inicio_fabricacion': order.fecha_iniciado, 'plan_termino_fabricacion': order.fecha_termino},
+        motivo=reason or 'Fechas de fabricación configuradas desde la OT.',
         actor=actor,
     )
 
 
 def create_work_order(payload, *, actor=None):
     """Create an OT, rejecting a duplicate code before touching the session."""
+    capabilities = get_schema_capabilities()
+    if payload['fecha_iniciado'] is None and capabilities.alembic_revision and not capabilities.supports_optional_fabrication_start:
+        raise WorkOrderConflict('OPTIONAL_START_SCHEMA_REQUIRED',
+            'Falta actualizar la base de datos para guardar una OT sin inicio de fabricación. No se asignó una fecha automática.')
     if CatalogoOT.query.filter_by(ot=payload['ot']).first():
         raise WorkOrderConflict(
             'ORDER_CODE_EXISTS', 'Ya existe una OT con ese código.'
@@ -244,6 +252,7 @@ def create_work_order(payload, *, actor=None):
         metadata={'ot': order.ot},
     )
     _record_origin(order, payload, actor=actor)
+    _sync_configured_fabrication_dates(order, None, actor=actor, creating=True)
     return order
 
 
@@ -263,9 +272,8 @@ def _record_origin(order, payload, *, actor=None):
         doc_tipo=payload.get('doc_tipo') or None,
         doc_numero=payload.get('doc_numero') or None,
         doc_fecha_emision=payload.get('doc_fecha_emision'),
-        # Con documento de origen, el término original es el que declara el
-        # documento revisado; sin él, el de la OT, como hasta ahora.
-        comp_termino_original=payload.get('doc_fecha_termino') or payload['fecha_termino'],
+        doc_fecha_inicio=payload.get('doc_fecha_inicio'),
+        comp_termino_original=payload.get('doc_fecha_termino'),
         comp_termino_incierto=False,
         area_responsable=payload.get('area_responsable') or None,
         lugar_entrega=payload.get('lugar_entrega') or None,
@@ -288,6 +296,10 @@ def _complete_origin(order, payload, *, actor=None):
     if origin is None:
         return None
     filled = {}
+    for field, source in (('doc_fecha_inicio', 'doc_fecha_inicio'), ('comp_termino_original', 'doc_fecha_termino')):
+        if getattr(origin, field) is None and payload.get(source) is not None:
+            setattr(origin, field, payload[source])
+            filled[field] = payload[source]
     for field in (
         'doc_tipo', 'doc_numero', 'doc_fecha_emision',
         'area_responsable', 'lugar_entrega',
@@ -336,15 +348,14 @@ def lock_work_order_by_id(order_id):
     return None if order is None or order.archivado else order
 
 
-def apply_work_order_update(order, payload, *, actor=None):
+def apply_work_order_update(order, payload, *, actor=None, date_reference=None):
     """Apply an edit under optimistic concurrency on ``catalogo_ot.version``.
 
     A stale ``expected_version`` never overwrites a concurrent edit: it raises
     and reports the version the caller must reload.
 
-    Toda edición deja evento de auditoría. Mover el término exige además un
-    motivo porque reprograma el compromiso; corregir el inicio puede explicarse,
-    pero la explicación es opcional y el valor anterior igual queda auditado.
+    Las fechas de fabricación se pueden corregir sin justificación obligatoria.
+    El valor anterior, el nuevo y el autor siempre quedan auditados.
     """
     if order is None:
         raise WorkOrderNotFound('La OT especificada no existe.')
@@ -355,16 +366,13 @@ def apply_work_order_update(order, payload, *, actor=None):
             'Otra persona modificó esta OT. Actualiza la página antes de guardar.',
             current_version=current_version,
         )
+    capabilities = get_schema_capabilities()
+    if payload['fecha_iniciado'] is None and capabilities.alembic_revision and not capabilities.supports_optional_fabrication_start:
+        raise WorkOrderConflict('OPTIONAL_START_SCHEMA_REQUIRED',
+            'Falta actualizar la base de datos para dejar el inicio de fabricación sin fecha.')
 
     before = _order_snapshot(order)
     previous_fabrication_end = _configured_fabrication_end(order)
-    end_moved = previous_fabrication_end != payload['fecha_termino']
-    if end_moved and previous_fabrication_end is not None and payload['fecha_termino'] is not None and not payload.get('motivo'):
-        raise WorkOrderValidationError(
-            'Indica el motivo de la reprogramación: se conserva junto al valor '
-            'anterior para poder explicar después la desviación.'
-        )
-
     # The OT code identifies the order and is never rewritten by an edit.
     order.cliente = payload['cliente']
     order.fecha_iniciado = payload['fecha_iniciado']
@@ -374,20 +382,18 @@ def apply_work_order_update(order, payload, *, actor=None):
     order.incrementar_version()
 
     after = _order_snapshot(order)
-    _sync_configured_fabrication_start(
+    _sync_configured_fabrication_dates(
         order,
         before['fecha_iniciado'],
+        previous_end=before['fecha_termino'],
         actor=actor,
         reason=payload['motivo'],
     )
-    # Una reprogramación y una corrección de transcripción no son el mismo
-    # hecho aunque el formulario las guarde a la vez: la primera mueve un
-    # compromiso y la segunda arregla una copia mal hecha. Se registran por
-    # separado para que el indicador de reprogramaciones cuente sólo las
-    # primeras.
+    # Estas fechas configuran la fabricación; el compromiso documental se
+    # conserva por separado. Una corrección no obliga a justificar un cambio.
     if previous_fabrication_end is not None and previous_fabrication_end != after['fecha_termino']:
         audit_trail.record_change(
-            'OT_REPROGRAMADA',
+            'OT_FABRICACION_FECHAS_CORREGIDAS',
             entidad_tipo='catalogo_ot',
             entidad_id=order.item,
             ot_id=order.item,
@@ -395,6 +401,7 @@ def apply_work_order_update(order, payload, *, actor=None):
             after={'fecha_termino': after['fecha_termino']},
             motivo=payload['motivo'],
             actor=actor,
+            metadata={'documento': date_reference} if date_reference else None,
             bitacora=reprogramming_note(previous_fabrication_end, after['fecha_termino']),
         )
     _complete_origin(order, payload, actor=actor)
@@ -418,4 +425,4 @@ def reprogramming_note(previous, current):
     """Línea legible que sustituye a la que sólo decía el valor nuevo."""
     shown_previous = previous.strftime('%d/%m/%Y') if previous else 'sin fecha'
     shown_current = current.strftime('%d/%m/%Y') if current else 'sin fecha'
-    return f'Reprogramó la fecha de término: {shown_previous} → {shown_current}.'
+    return f'Corrigió el término de fabricación: {shown_previous} → {shown_current}.'

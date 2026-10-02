@@ -318,6 +318,15 @@ describe('OperationalMatrix row actions', () => {
 })
 
 describe('ProductionPanel execution integration', () => {
+  it('keeps the global process summary separate from the selected lot progress', async () => {
+    const payload = workspace(true)
+    payload.process_summaries = [{ code: 'hab', name: 'Habilitado', progress: 50 }]
+    payload.components = [component(9, 'LOTE-PENDIENTE')]
+    vi.stubGlobal('fetch', vi.fn(async () => json({ data: payload })))
+    render(<ProductionPanel orderId={77} />)
+    const rail = await screen.findByRole('article', { name: 'Avance global por proceso' })
+    expect(within(rail).getByText('50%')).toBeTruthy()
+  })
   it('weights the process strip by kg and exposes integrity issues from every Packing List', async () => {
     const payload = workspace(true)
     const heavy = component(9, 'PESADO')

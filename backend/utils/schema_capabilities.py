@@ -39,6 +39,9 @@ STRUCTURE_BATCHES_REVISION = '20260928_0074'
 LABOR_INTERVALS_REVISION = '20260930_0076'
 PHOTO_INBOX_REVISION = '20260930_0077'
 PHOTO_BATCH_REVISION = '20260930_0079'
+OPTIONAL_FABRICATION_START_REVISION = '20261001_0080'
+LABOR_LOTS_REVISION = '20261001_0081'
+LABOR_SCOPE_REVISION = '20261001_0082'
 
 
 @dataclass(frozen=True)
@@ -104,6 +107,9 @@ class SchemaCapabilities:
     supports_labor_intervals: bool = False
     supports_photo_inbox: bool = False
     supports_photo_batches: bool = False
+    supports_labor_lots: bool = False
+    supports_labor_scope: bool = False
+    supports_optional_fabrication_start: bool = False
 
 
 _capabilities_lock = Lock()
@@ -209,6 +215,9 @@ def _read_capabilities(engine):
         supports_labor_intervals=revision != '20260930_0078' and _at_least(revision, LABOR_INTERVALS_REVISION),
         supports_photo_inbox=revision != '20260930_0078' and _at_least(revision, PHOTO_INBOX_REVISION),
         supports_photo_batches=_at_least(revision, PHOTO_BATCH_REVISION),
+        supports_labor_lots=_at_least(revision, LABOR_LOTS_REVISION),
+        supports_labor_scope=_at_least(revision, LABOR_SCOPE_REVISION),
+        supports_optional_fabrication_start=_at_least(revision, OPTIONAL_FABRICATION_START_REVISION),
     )
 
 

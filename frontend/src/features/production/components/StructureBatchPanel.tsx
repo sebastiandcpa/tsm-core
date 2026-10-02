@@ -173,13 +173,13 @@ function BatchDialog({ orderId, data, returnFocus, onClose, onSaved }: {
                 </button>
               })}
             </div>)}
-          {!eligible.length && <p className="batch-muted">Ninguna estructura activa tiene plantilla vinculada. Vincúlala en la pestaña Alcance de la OT.</p>}
+          {!eligible.length && <p className="batch-muted">Ninguna estructura activa tiene un Packing List vinculado. Selecciona su alcance en el gestor de Packing Lists.</p>}
         </fieldset>
 
         <fieldset className="batch-field">
           <legend>Alcance del avance</legend>
           <div className="batch-options">
-            <label><input type="radio" name="batch-scope" checked={!marksMode} onChange={() => setMarksMode(false)} /> Estructura completa <small>Todas las marcas de la plantilla que pasan por este proceso.</small></label>
+            <label><input type="radio" name="batch-scope" checked={!marksMode} onChange={() => setMarksMode(false)} /> Estructura completa <small>Todas las marcas del Packing List vinculado que pasan por este proceso.</small></label>
             <label><input type="radio" name="batch-scope" checked={marksMode} onChange={() => setMarksMode(true)} /> Solo algunas marcas <small>Por ejemplo, las que tienen material.</small></label>
           </div>
           {marksMode && <div className="batch-marks">
@@ -372,7 +372,7 @@ export function StructureBatchPanel({ orderId, canEdit, refreshKey, onChanged }:
           {data.procesos.map((entry) => <th key={entry.id} scope="col" className="col-status">{entry.nombre}</th>)}
         </tr></thead>
         <tbody>{rows.map((row) => <tr key={row.id} className={row.estado === 'RETIRADA' ? 'is-retired' : undefined}>
-          <th scope="row">{row.codigo}{!row.con_plantilla && <small className="batch-muted"> · sin plantilla</small>}</th>
+          <th scope="row">{row.codigo}{!row.con_plantilla && <small className="batch-muted"> · sin PL vinculado</small>}</th>
           <td>{row.tipo?.codigo ?? '—'}</td>
           {data.procesos.map((entry) => {
             const cell = row.procesos[String(entry.id)]

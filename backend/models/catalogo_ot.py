@@ -31,7 +31,7 @@ class CatalogoOT(db.Model):
     item = db.Column(db.Integer, primary_key=True)
     ot = db.Column(db.String(50), unique=True, nullable=False)
     cliente = db.Column(db.String(100), nullable=False)
-    fecha_iniciado = db.Column(db.Date, nullable=False)
+    fecha_iniciado = db.Column(db.Date, nullable=True)
     fecha_termino = db.Column(db.Date, nullable=True)
     descripcion = db.Column(db.Text)
     estado = db.Column(db.String(30), default='En Proceso')

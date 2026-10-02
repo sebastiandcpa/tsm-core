@@ -61,6 +61,42 @@ function subOtLabel(item: ScopeItem) {
   return item.sub_ot ? item.sub_ot.numero || `#${item.sub_ot.id}` : 'Sin Sub-OT'
 }
 
+function ScopeGuide({ scope, open }: { scope: OrderScope; open: Open }) {
+  const canLabor = useCan('production.labor.view')
+  const unprepared = scope.sub_ots.find((sub) => sub.estado === 'VIGENTE' && !scope.alcances.some((item) => item.sub_ot_id === sub.id && item.estado !== 'RETIRADO'))
+  const unconfirmed = scope.alcances.find((item) => item.estado === 'BORRADOR')
+  const missing = scope.alcances.find((item) => item.estado === 'CONFIRMADO' && item.granularidad === 'ESTRUCTURAS' && item.estructuras.activas < Number(item.cantidad_confirmada))
+  const pendingSites = scope.estructuras.filter((row) => row.estado === 'ACTIVA' && !row.site)
+  const empty = scope.alcances.length === 0 && !unprepared
+  const next = unprepared || empty ? 'Prepara el alcance: indica qué se fabricará y en qué unidad se cuenta.'
+    : unconfirmed ? 'Confirma la cantidad operativa. Si el documento es ambiguo, registra la aclaración.'
+      : missing ? 'Identifica cada estructura física. La cantidad confirmada es el límite de unidades.'
+        : pendingSites.length ? 'Asigna el site de destino a cada estructura cuando se conozca.'
+          : 'El alcance está mapeado. Puedes preparar los Packing Lists por lote en Producción.'
+  return <section className="surface ot-card scope-guide" aria-labelledby="scope-guide-title">
+    <h2 id="scope-guide-title">Antes de fabricar, define qué vas a entregar</h2>
+    <p>Alcance convierte lo solicitado en la OT en unidades que podrás identificar y seguir. Primero confirma las cantidades; después organiza las estructuras, sus diseños y sus destinos.</p>
+    <ol className="scope-guide__steps"><li>Confirmar cantidad</li><li>Identificar estructuras</li><li>Asignar tipo y site</li><li>Preparar PL por lote</li></ol>
+    <div className="scope-guide__next"><p><strong>Siguiente paso:</strong> {next}</p>
+      {(unprepared || empty) && scope.permisos.ampliar && <button type="button" className="button button--secondary button--compact" onClick={(event) => open({ kind: 'prepare', subOt: unprepared ?? null }, event.currentTarget)}>Preparar alcance</button>}
+      {unconfirmed && !unprepared && scope.permisos.confirmar && <button type="button" className="button button--secondary button--compact" onClick={(event) => open({ kind: 'clarify', item: unconfirmed, confirm: true }, event.currentTarget)}>Confirmar cantidad</button>}
+      {missing && !unprepared && !unconfirmed && scope.permisos.ampliar && <button type="button" className="button button--secondary button--compact" onClick={(event) => open({ kind: 'structures', itemId: missing.id }, event.currentTarget)}>Identificar estructuras</button>}
+    </div>
+    {canLabor && !scope.orden.archivada && !['COMPLETADA', 'CERRADA', 'CANCELADA'].includes(scope.orden.estado_operacional || '') && <div className="scope-guide__labor"><p>Puedes registrar el tareo por OT y proceso aunque el PL todavía no exista. En el tareo con horarios, elige qué estructura se trabajó; las horas se cuentan una sola vez.</p><Link className="button button--secondary button--compact" to={`/labor?ot=${scope.orden.id}`}>Registrar tareo de esta OT</Link></div>}
+    <details><summary>Cómo se relacionan Sub-OT, estructura, tipo, site y lote</summary>
+      <dl className="scope-guide__glossary">
+        <div><dt>Sub-OT</dt><dd>Una partida del documento: qué se solicita y su cantidad. Puede incluir varias estructuras.</dd></div>
+        <div><dt>Estructura</dt><dd>Una unidad física concreta, con código propio: un mástil, una torre o un monopolo.</dd></div>
+        <div><dt>Tipo / diseño</dt><dd>Agrupa estructuras de igual diseño. Dos unidades idénticas pueden tener el mismo tipo y sites diferentes.</dd></div>
+        <div><dt>Site</dt><dd>Destino de esa estructura. Si aún no lo conoces, déjalo pendiente.</dd></div>
+        <div><dt>PL / lote</dt><dd>Las piezas que se fabrican y avanzan juntas. Crea PL separados cuando necesites seguir cada estructura o site por separado.</dd></div>
+      </dl>
+      <p><strong>Ejemplo: OT 130.</strong> Una Sub-OT solicita 2 mástiles. Identifica M01 y M02, asigna sus sites y el mismo tipo si tienen igual diseño. Importa MA 1 en cada PL; así uno puede estar en galvanizado y el otro en pintura.</p>
+      <p>La cantidad del documento se conserva. Confirmar el alcance define la cantidad operativa; las piezas y el avance se registran después en Producción.</p>
+    </details>
+  </section>
+}
+
 // --- Resumen ---------------------------------------------------------------------
 
 /**
@@ -128,7 +164,7 @@ function ScopeItemsPanel({ scope, open }: { scope: OrderScope; open: Open }) {
       icon="box"
       id="scope-items-title"
       title="Alcance confirmado"
-      description="Lo que dice el documento se conserva; aquí se confirma lo operativo."
+      description="Revisa cada partida y confirma cuántas unidades se entregarán. La cantidad del documento se conserva como referencia."
       actions={permisos.ampliar && <button type="button" className="button button--secondary button--compact" onClick={(event) => open({ kind: 'prepare', subOt: null }, event.currentTarget)}>
         <Icon name="add" size={14} />{scope.sub_ots.length ? 'Alcance sin Sub-OT' : ordered.length ? 'Agregar alcance' : 'Preparar alcance'}
       </button>}
@@ -199,13 +235,13 @@ function TypesPanel({ scope, open }: { scope: OrderScope; open: Open }) {
       icon="table"
       id="scope-types-title"
       title="Tipos y plantillas"
-      description="Estructuras iguales comparten plantilla; cada una conserva su avance."
+      description="Agrupa unidades de igual diseño. El site identifica su destino; los PL por lote permiten seguir su fabricación por separado."
       actions={canEdit && <button type="button" className="button button--secondary button--compact" onClick={(event) => open({ kind: 'type-edit', type: null }, event.currentTarget)}>
         <Icon name="add" size={14} />Nuevo tipo
       </button>}
     />
     {types.length === 0
-      ? <p className="scope-empty">Sin tipos. Crea un tipo (A, B…) para agrupar estructuras iguales y vincular su plantilla; con eso el avance se registra por lote en Producción.</p>
+      ? <p className="scope-empty">Crea un tipo (A, B…) si necesitas agrupar unidades del mismo diseño. Pueden tener distintos sites y Packing Lists con avances separados. También puedes preparar un PL sin tipo y vincularlo después.</p>
       : <div className="ot-origin__table-wrap scope-table-wrap"><table className="ot-origin__table scope-table">
         <thead><tr>
           <th scope="col">Tipo</th><th scope="col">Nombre</th><th scope="col" className="col-num">Estructuras</th>
@@ -293,8 +329,8 @@ function StructuresPanel({ scope, open }: { scope: OrderScope; open: Open }) {
       title="Estructuras"
       description="Agrupadas por tipo y site. Cambiar el site o el tipo no duplica ni mueve su producción."
       actions={<>
-        {canOpenProduction && types && types.length > 0 && <Link className="button button--secondary button--compact" to={productionOrderPath(scope.orden.numero)}>
-          <Icon name="production" size={14} />Registrar avance por lote
+        {canOpenProduction && <Link className="button button--secondary button--compact" to={productionOrderPath(scope.orden.numero)}>
+          <Icon name="production" size={14} />Preparar Packing Lists
         </Link>}
         {scope.permisos.ampliar && structuredItems.length > 0 && <button type="button" className="button button--primary button--compact" onClick={(event) => open({ kind: 'structures' }, event.currentTarget)}>
           <Icon name="add" size={14} />Crear estructuras
@@ -430,6 +466,7 @@ export function OrderScopeTab({ orderId }: { orderId: number }) {
   return <div className="scope-tab">
     {notice && <p className="scope-tab__notice" role="status"><Icon name="success" size={14} />{notice}</p>}
     {error && <ApiErrorNotice error={error} retry={reload} />}
+    <ScopeGuide scope={scope} open={open} />
     <ScopeSummary scope={scope} />
     <ScopeItemsPanel scope={scope} open={open} />
     {scope.tipos !== null && <TypesPanel scope={scope} open={open} />}

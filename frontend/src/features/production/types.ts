@@ -195,6 +195,7 @@ export interface ProductionOrderWorkspace {
   }>
   route_configuration: ProductionRouteConfiguration
   process_columns: Array<{ code: string; name: string }>
+  process_summaries?: ProductionProcessSummary[]
   components: ProductionOrderComponent[]
   progress_issues: Array<{
     component_id: number

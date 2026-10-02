@@ -120,7 +120,7 @@ export interface TemplatePreview {
 export interface OrderScope {
   /** `null` mientras la base no tenga la revisión 0074. */
   tipos: ScopeType[] | null
-  packing_lists: { id: number; nombre: string }[]
+  packing_lists: { id: number; nombre: string; version?: number; estructura_ids?: number[] }[]
   orden: {
     id: number
     numero: string

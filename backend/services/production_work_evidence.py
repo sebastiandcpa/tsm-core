@@ -42,8 +42,6 @@ def declare_dates(progress_id, start, end, key, actor_name, *, user_id=None, rea
         raise ProductionExecutionError('Registra el término cuando la cantidad del proceso esté completa.')
     before = {'real_start': progress.fecha_inicio.isoformat() if progress.fecha_inicio else None,
               'real_end': progress.fecha_fin.isoformat() if progress.fecha_fin else None}
-    if before != after and (progress.fecha_inicio or progress.fecha_fin) and not reason:
-        raise ProductionExecutionError('Indica el motivo de la corrección de fechas.')
     progress.fecha_inicio, progress.fecha_fin = start, end
     progress.origen_fecha = 'DECLARADA'
     return Execution._create_event(progress, 'PRODUCTION_ADJUSTED', key, actor_name,
@@ -86,12 +84,22 @@ def personnel_evidence(progress, packing, since, until, *, include_hours=False, 
             PhotoInbox.participantes.any(PhotoInboxPerson.personal_id.in_(list(people)))
         ).order_by(PhotoInbox.captura, PhotoInbox.id).limit(501).all()
         photos_truncated = len(photos) > 500
+        from services.production_labor_scope import common_photo_structures
+        from models.alcance_ot import PLCoberturaEstructura
+        coverage = {row.estructura_id for row in PLCoberturaEstructura.query.filter_by(pl_id=packing.id)} if get_schema_capabilities().supports_structure_batches else set()
         for photo in photos[:500]:
+            lot_ids = {row.get('packing_list_id') for row in (photo.tramos or [])}
+            if len(lot_ids) == 1 and None not in lot_ids and packing.id not in lot_ids:
+                continue
+            structures = common_photo_structures(photo.tramos or [])
+            if structures and not coverage.intersection(row['id'] for row in structures):
+                continue
             for participant in photo.participantes:
                 person = people.get(participant.personal_id)
                 if person:
                     if len(person['photos']) < 12:
                         person['photos'].append({'id': photo.id, 'name': photo.nombre,
+                            'packing_list_id': packing.id if lot_ids == {packing.id} else None,
                             'capture': (photo.captura + PLANT_UTC_OFFSET).isoformat(),
                             'thumbnail_url': f'/api/v1/production/progress/{progress.id}/personnel-evidence/photos/{photo.id}'})
                     else:

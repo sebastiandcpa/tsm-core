@@ -115,19 +115,36 @@ def test_scope_requires_its_schema(login, roles):
     assert response.get_json()['error']['code'] == 'SCHEMA_REQUIRED'
 
 
-def test_plant_can_read_the_scope_but_not_prepare_it(login, roles, migrated_schema):
+def test_plant_cannot_read_or_prepare_full_scope(login, roles, migrated_schema):
     session = login('viewer')
 
-    scope = _scope(session, roles['ot'])
+    read = session.get(f"/api/v1/orders/{roles['ot']}/scope")
     denied = session.post(
         f"/api/v1/orders/{roles['ot']}/scope/items",
         json={'granularidad': 'ESTRUCTURAS', 'unidad': 'TORRE'},
     )
 
-    assert scope['permisos'] == {
-        'editar': False, 'ampliar': False, 'aclarar': False, 'confirmar': False,
-    }
+    assert read.status_code == 403
     assert denied.status_code == 403
+
+
+@pytest.mark.parametrize('role_keys, allowed', [
+    (('administrador_sistema',), True),
+    (('produccion_oficina',), True),
+    (('produccion_planta',), False),
+    (('comercial',), False),
+    (('produccion_oficina', 'produccion_planta'), True),
+])
+def test_scope_visibility_matches_direct_access(app, login, roles, migrated_schema, role_keys, allowed):
+    with app.app_context():
+        user = db.session.get(Usuario, roles['users']['admin'])
+        user.roles = [RolSistema.query.filter_by(clave=key).one() for key in role_keys]
+        db.session.commit()
+    session = login('admin')
+    workspace = session.get(f"/api/v1/orders/{roles['ot']}/workspace")
+    assert workspace.status_code == 200
+    assert workspace.get_json()['data']['capabilities']['view_scope'] is allowed
+    assert session.get(f"/api/v1/orders/{roles['ot']}/scope").status_code == (200 if allowed else 403)
 
 
 def test_office_production_prepares_and_confirms(login, roles, migrated_schema):

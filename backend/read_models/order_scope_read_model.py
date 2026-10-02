@@ -130,7 +130,9 @@ def _tipos(order_id, estructuras, tipo_de):
             } if pl is not None else None,
             'desfase': bool(pl) and not set(activas) <= set(cubiertas),
         })
-    return tipos, [{'id': pl.id, 'nombre': pl.nombre} for pl in pls.values()]
+    return tipos, [{'id': pl.id, 'nombre': pl.nombre, 'version': pl.version,
+                    'estructura_ids': sorted(cobertura.get(pl.id, set()))}
+                   for pl in pls.values()]
 
 
 def order_scope(order_id, *, can_edit=False, can_confirm=False):

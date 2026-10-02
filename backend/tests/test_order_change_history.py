@@ -7,7 +7,8 @@ ninguna parte, así que desde la primera reprogramación el compromiso original
 era irrecuperable y el cumplimiento frente al cliente, incalculable.
 
 Estas pruebas fijan lo contrario: la creación deja fecha y actor, y ninguna
-fecha se mueve sin que queden el antes, el después y el motivo.
+fecha se mueve sin que queden el antes, el después y el autor. El motivo
+de una corrección de fabricación es opcional.
 """
 
 import pytest
@@ -78,7 +79,7 @@ def test_creating_an_order_records_when_and_by_whom(
 
 # --- reprogramación por el formulario que usa la SPA -------------------------
 
-def test_moving_the_end_date_without_a_reason_is_refused(
+def test_correcting_the_fabrication_end_without_a_reason_is_audited(
     app, client, login, ids, admin, migrated_schema,
 ):
     session = login('admin')
@@ -93,13 +94,12 @@ def test_moving_the_end_date_without_a_reason_is_refused(
         ),
     )
 
-    assert response.status_code == 400
-    assert 'motivo' in response.get_data(as_text=True).lower()
+    assert response.status_code == 200
     with app.app_context():
         assert db.session.get(
             CatalogoOT, ids['ot']
-        ).fecha_termino.isoformat() == '2026-09-30'
-    assert _events(app, 'OT_REPROGRAMADA') == []
+        ).fecha_termino.isoformat() == '2026-10-15'
+    assert len(_events(app, 'OT_FABRICACION_FECHAS_CORREGIDAS')) == 1
 
 
 def test_first_fabrication_end_does_not_require_a_reprogramming_reason(
@@ -175,7 +175,7 @@ def test_a_reprogramming_keeps_the_previous_date_and_the_reason(
     )
 
     assert response.status_code == 200, response.get_data(as_text=True)
-    events = _events(app, 'OT_REPROGRAMADA')
+    events = _events(app, 'OT_FABRICACION_FECHAS_CORREGIDAS')
     assert len(events) == 1
     assert events[0].antes_json == {'fecha_termino': '2026-09-30'}
     assert events[0].despues_json == {'fecha_termino': '2026-10-15'}
@@ -208,7 +208,7 @@ def test_the_original_commitment_survives_two_reprogrammings(
         )
         assert response.status_code == 200, response.get_data(as_text=True)
 
-    events = _events(app, 'OT_REPROGRAMADA')
+    events = _events(app, 'OT_FABRICACION_FECHAS_CORREGIDAS')
     assert len(events) == 2
     original = events[0].antes_json['fecha_termino']
     vigente = events[-1].despues_json['fecha_termino']
@@ -269,7 +269,7 @@ def test_a_correction_and_a_reprogramming_are_two_different_events(
     )
 
     assert response.status_code == 200, response.get_data(as_text=True)
-    assert len(_events(app, 'OT_REPROGRAMADA')) == 1
+    assert len(_events(app, 'OT_FABRICACION_FECHAS_CORREGIDAS')) == 1
     corrections = _events(app, 'OT_DOCUMENTO_CORREGIDO')
     assert len(corrections) == 1
     assert 'cliente' in corrections[0].despues_json
@@ -297,13 +297,13 @@ def test_the_dedicated_end_date_route_also_keeps_the_previous_value(
     )
 
     assert response.status_code == 200, response.get_data(as_text=True)
-    events = _events(app, 'OT_REPROGRAMADA')
+    events = _events(app, 'OT_FABRICACION_FECHAS_CORREGIDAS')
     assert len(events) == 1
     assert events[0].antes_json == {'fecha_termino': '2026-09-30'}
     assert events[0].metadata_json['documento'] == 'ACTA-2026-014'
 
 
-def test_the_dedicated_route_refuses_a_change_without_a_reason(
+def test_the_dedicated_route_accepts_a_correction_without_a_reason(
     app, client, login, ids, admin, migrated_schema,
 ):
     session = login('admin')
@@ -315,11 +315,11 @@ def test_the_dedicated_route_refuses_a_change_without_a_reason(
         json={'fecha_termino': '2026-10-20', 'expected_version': version},
     )
 
-    assert response.status_code == 400
+    assert response.status_code == 200
     with app.app_context():
         assert db.session.get(
             CatalogoOT, ids['ot']
-        ).fecha_termino.isoformat() == '2026-09-30'
+        ).fecha_termino.isoformat() == '2026-10-20'
 
 
 def test_saving_the_same_date_is_not_counted_as_a_reprogramming(

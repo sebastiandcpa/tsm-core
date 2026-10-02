@@ -54,8 +54,7 @@ def test_date_corrections_versions_and_invalid_period(app, client, plant, target
     response, _ = command(client, target)
     assert response.status_code == 200
     assert command(client, target)[0].status_code == 409
-    assert command(client, target, 2, real_start='2026-09-18')[0].status_code == 409
-    assert command(client, target, 2, real_start='2026-09-18', reason='Parte de planta')[0].status_code == 200
+    assert command(client, target, 2, real_start='2026-09-18')[0].status_code == 200
     assert command(client, target, 3, real_start=(date.today()+timedelta(days=2)).isoformat())[0].status_code == 409
     assert command(client, target, 3, real_end='2026-09-17', reason='Corrección')[0].status_code == 409
     assert command(client, target, 3, real_end='2026-09-20', reason='Corrección')[0].status_code == 409

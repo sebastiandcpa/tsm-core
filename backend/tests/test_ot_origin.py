@@ -41,6 +41,8 @@ def _payload(**overrides):
         'doc_tipo': 'ORDEN DE TRABAJO',
         'doc_numero': '2026-0133',
         'doc_fecha_emision': '2026-09-11',
+        'doc_fecha_inicio': '2026-09-11',
+        'doc_fecha_termino': '2026-09-13',
         'area_responsable': 'PRODUCCIÓN',
         'lugar_entrega': 'TOP SOLUTION',
     }

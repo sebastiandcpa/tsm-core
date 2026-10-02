@@ -100,7 +100,7 @@ describe('Estructura del menú', () => {
     expect(NAV_GROUPS.map((group) => group.label))
       .toEqual(['Personal', 'Materiales', 'Gestión'])
     expect(NAV_GROUPS.map((group) => group.items.map((item) => item.label))).toEqual([
-      ['Personal de producción', 'Control de asistencia', 'Tareo de producción', 'Comparación de horas'],
+      ['Personal de producción', 'Control de asistencia', 'Tareo de producción', 'Fotografías de planta', 'Comparación de horas'],
       ['Almacén', 'Requerimientos'],
       ['Reportes', 'Administración'],
     ])
@@ -128,7 +128,7 @@ describe('Visibilidad por rol', () => {
     ])
     expect(groupsOf('administrador_sistema'))
       .toEqual(['Personal', 'Materiales', 'Gestión'])
-    expect(modulesOf('administrador_sistema')).toHaveLength(8)
+    expect(modulesOf('administrador_sistema')).toHaveLength(9)
   })
 
   it('no ofrece Producción por OT como módulo propio del menú', () => {
@@ -148,7 +148,7 @@ describe('Visibilidad por rol', () => {
   it('la comparación de horas es, por ahora, sólo del administrador del sistema', () => {
     expect(modulesOf('administrador_sistema')).toContain('Comparación de horas')
     // Gerencia ve asistencia y tareo por separado, pero no la comparación.
-    expect(modulesOf('gerencia')).toEqual(['Control de asistencia', 'Tareo de producción'])
+    expect(modulesOf('gerencia')).toEqual(['Control de asistencia', 'Tareo de producción', 'Fotografías de planta'])
     expect(modulesOf('recursos_humanos')).not.toContain('Comparación de horas')
     expect(modulesOf('comercial')).not.toContain('Comparación de horas')
   })
@@ -168,12 +168,12 @@ describe('Visibilidad por rol', () => {
     expect(modulesOf('produccion_oficina')).toEqual(['Requerimientos'])
   })
 
-  it('Producción Planta llega al tareo y a nada más', () => {
+  it('Producción Planta llega al tareo y a fotografías', () => {
     // Es quien lo llena al cierre del turno; sin esta entrada la pantalla no
     // existiría para él.
     expect(topLevelOf('produccion_planta')).toEqual(['Órdenes de trabajo'])
     expect(groupsOf('produccion_planta')).toEqual(['Personal'])
-    expect(modulesOf('produccion_planta')).toEqual(['Tareo de producción'])
+    expect(modulesOf('produccion_planta')).toEqual(['Tareo de producción', 'Fotografías de planta'])
   })
 
   it('RR. HH. entra a Control de asistencia y a nada más', () => {

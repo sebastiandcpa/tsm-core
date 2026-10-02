@@ -58,9 +58,9 @@ export function ProductionWorkEvidence({ progressId, realStart, realEnd, canEdit
         <div className="execution-form-grid">
           <label><span>Inicio real</span><input type="date" value={start} max={today()} onInput={(e) => setStart(e.currentTarget.value)} onChange={(e) => setStart(e.target.value)} /></label>
           <label><span>Término real · opcional</span><input type="date" value={end} min={start || undefined} max={today()} onInput={(e) => setEnd(e.currentTarget.value)} onChange={(e) => setEnd(e.target.value)} /></label>
-          {correction && <label className="is-wide"><span>Motivo de la corrección</span><input value={reason} maxLength={2000} onChange={(e) => setReason(e.target.value)} /></label>}
+          {correction && <label className="is-wide"><span>Motivo de la corrección (opcional)</span><input value={reason} maxLength={2000} onChange={(e) => setReason(e.target.value)} /></label>}
         </div>
-        <button className="execution-button is-primary" type="button" disabled={!start || (!!realStart && !correction) || !!(end && end < start) || (correction && !reason.trim())} onClick={() => save('dates', { real_start: start, real_end: end || null, reason })}>Guardar fechas</button>
+        <button className="execution-button is-primary" type="button" disabled={!start || (!!realStart && !correction) || !!(end && end < start)} onClick={() => save('dates', { real_start: start, real_end: end || null, reason })}>Guardar fechas</button>
       </fieldset> : <p>{realStart || 'Sin inicio registrado'} → {realEnd || 'Sin término registrado'}</p>}
     </section>
     {canSuggest && <section className="execution-section work-evidence" aria-labelledby="suggested-team-title">

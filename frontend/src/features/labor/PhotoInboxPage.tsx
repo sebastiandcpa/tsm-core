@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { businessDayKey } from '../../shared/businessTime'
 import { useCan } from '../../shared/session'
 import { ErrorState, LoadingState } from '../../shared/ui/PageState'
-import { Icon } from '../../shared/ui/Icon'
 import { getLaborRoster, LABOR_MANAGE_PERMISSION, type LaborRoster } from './api'
 import { editPhoto, identifyPhotos, listPhotos, photoCalendar, retryPhoto, sendPhotos, uploadPhoto, type InboxPhoto, type PhotoDay } from './photoApi'
 import './photoInbox.css'
+import { PhotoDayContext } from './PhotoDayContext'
+import { moduleDescription } from '../../app/layouts/AppSidebar'
 
 const clock = new Intl.DateTimeFormat('es-PE', { timeZone: 'America/Lima', hour: '2-digit', minute: '2-digit', hour12: false })
 const readable = new Intl.DateTimeFormat('es-PE', { timeZone: 'UTC', day: 'numeric', month: 'long' })
@@ -139,14 +139,15 @@ export function PhotoInboxPage() {
   for (const person of editing?.personal || []) if (!directory.some(p => p.id === person.id)) directory.push({ ...person, codigo_trabajador: null, linea: null, puesto_principal: null, puestos_secundarios: [] })
   const workers = directory.filter(p => `${p.nombre} ${p.codigo_trabajador || ''}`.toLocaleLowerCase().includes(search.toLocaleLowerCase()))
   return <div className="photo-inbox">
-    <header className="photo-inbox__header"><div><Link to="/labor" className="button button--secondary photo-inbox__back"><Icon name="back" />Volver al tareo</Link><h1 className="page-title">Fotografías de planta</h1><p>Sube las fotos del día, identifica a las personas y revisa el destino antes de enviar a cada OT.</p></div>
+    <header className="photo-inbox__header"><div><h1 className="page-title">Fotografías de planta</h1><p>{moduleDescription('/labor/photos')}</p></div>
       <label className="photo-inbox__date">Mes<input type="month" value={month} disabled={busy || uploads.length > 0} onInput={e => chooseDate(e.currentTarget.value + '-01')} onChange={e => chooseDate(e.target.value + '-01')} /></label></header>
     {notice && <p className="photo-inbox__notice" role="status">{notice}</p>}
     {error && <p className="photo-inbox__error" role="alert">{error}</p>}
     {loadError && <ErrorState message={loadError.message} retry={() => setReload(n => n + 1)} />}
     <nav className="photo-inbox__days" aria-label="Días del mes"><label className="photo-inbox__date">Día de la carpeta<input type="date" value={date} disabled={busy || uploads.length > 0} onInput={e => chooseDate(e.currentTarget.value)} onChange={e => chooseDate(e.target.value)} /></label>
       <div className="photo-inbox__day-links">{days.map(day => <button className="photo-inbox__day" key={day.fecha} aria-pressed={date === day.fecha} disabled={busy || uploads.length > 0} onClick={() => chooseDate(day.fecha)}><strong>{readable.format(new Date(day.fecha + 'T12:00:00Z'))}</strong><span>{photoCount(day.total)} · {day.publicadas} publicadas</span></button>)}</div></nav>
-    {canManage && <section className="photo-inbox__upload" aria-labelledby="upload-title"><div><h2 id="upload-title">Subir fotos del día</h2><p>Carpeta del {date.split('-').reverse().join('/')}. Cada foto conserva su hora original.</p><small>JPG, PNG o WEBP · Hasta 12 MB y 13 megapíxeles por foto · 50 archivos por carga.</small></div>
+    {roster && <PhotoDayContext date={date} roster={roster} reload={reload} />}
+    {canManage && <section className="photo-inbox__upload" aria-labelledby="upload-title"><div><h2 id="upload-title">Subir fotos del día</h2><p>Carpeta del {date.split('-').reverse().join('/')}. Sube juntas las fotos de todas las OT, aunque aún no tengan tareo.</p><small>JPG, PNG o WEBP · Hasta 12 MB y 13 megapíxeles por foto · 50 archivos por carga.</small></div>
       <div><label className="sr-only" htmlFor="photo-files">Fotografías del día</label><input ref={fileInput} id="photo-files" type="file" multiple accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={e => { const files = Array.from(e.target.files || []); if (files.length > 50) { setError('Selecciona hasta 50 fotos por carga.'); e.target.value = ''; return }; setUploads(files.map(file => ({ file, key: crypto.randomUUID(), done: false }))); setError(null) }} />
         {uploads.length > 0 && <div className="photo-inbox__upload-actions"><button className="button button--primary" disabled={busy} onClick={uploadAll}>{busy ? progress : uploads.some(p => p.done || p.error) ? 'Reintentar pendientes' : `Subir ${photoCount(uploads.length)}`}</button><button className="button button--secondary" disabled={busy} onClick={() => { setUploads([]); if (fileInput.current) fileInput.current.value = '' }}>Cancelar carga</button></div>}
         {uploads.some(p => p.error) && <ul className="photo-inbox__upload-errors">{uploads.filter(p => p.error).map(p => <li key={p.key}>{p.file.name}: {p.error}</li>)}</ul>}</div></section>}
@@ -162,7 +163,7 @@ export function PhotoInboxPage() {
             {canManage && photo.almacenada && photo.estado !== 'RETIRADA' && !photo.foto_publicada_id && <label className="photo-inbox__select"><input type="checkbox" aria-label={`Seleccionar ${photo.nombre}`} checked={selected.includes(photo.id)} disabled={busy} onChange={e => { setSelected(prev => e.target.checked ? [...prev, photo.id] : prev.filter(id => id !== photo.id)); setReview(null); setEditing(null) }} /></label>}</div>
           <div className="photo-inbox__tile-head"><h3>{photo.nombre}</h3><span className={`photo-inbox__state is-${photo.estado.toLowerCase()}`}>{states[photo.estado] || photo.estado}</span></div>
           <p>{photo.captura ? `${clock.format(new Date(photo.captura))} · Hora ${photo.origen_captura === 'manual' ? 'confirmada' : 'de captura'}` : 'Hora sin confirmar'}</p><p>{photo.personal.map(p => p.nombre).join(', ') || 'Personas sin identificar'}</p>
-          {photo.ot && <p className="photo-inbox__destination">{photo.ot} · {photo.proceso}</p>}<p className="photo-inbox__reason">{photo.motivo}</p>
+          {photo.ot && <p className="photo-inbox__destination">{photo.ot} · {photo.proceso}{photo.estructuras?.map((row) => <span className="photo-inbox__scope" key={row.id}>{row.codigo} · {row.site || 'Site pendiente'} · Sub-OT: {row.sub_ot || 'Sin Sub-OT'} · Tipo: {row.tipo || 'Pendiente'}</span>)}<br />{photo.packing_list_nombre ? `Lote: ${photo.packing_list_nombre}` : photo.estructuras?.length ? 'Alcance identificado; PL pendiente' : 'Estructura y lote sin identificar en el tareo'}</p>}<p className="photo-inbox__reason">{photo.motivo}</p>
           {canManage && photo.almacenada && photo.estado !== 'RETIRADA' && <div className="photo-inbox__actions"><button disabled={busy} onClick={() => { setEditing(photo); setPeople(photo.personal.map(p => p.id)); setCapture(localCapture(photo.captura)); setReview(null); setError(null); operation.current = null; identifyRef.current?.scrollIntoView({ block: 'nearest' }) }}>Corregir datos</button>{photo.estado !== 'PUBLICADA' && <button disabled={busy} onClick={() => retry(photo)}>Revisar cruce</button>}</div>}</article>)}</div>
         {(offset > 0 || next !== null) && <div className="photo-inbox__pagination"><button className="button button--secondary" disabled={busy || offset === 0} onClick={() => { setOffset(Math.max(0, offset - 200)); setSelected([]) }}>Anterior</button><span>{offset + 1}–{offset + photos.length} de {total}</span><button className="button button--secondary" disabled={busy || next === null} onClick={() => { setOffset(next!); setSelected([]) }}>Siguiente</button></div>}
       </section>

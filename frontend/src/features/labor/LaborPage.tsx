@@ -15,6 +15,8 @@ import {
 import { suggestedProcessIds } from './processSuggestion'
 import { SearchablePicker, type PickerOption } from './SearchablePicker'
 import './labor.css'
+import { LaborBulkEntry } from './LaborBulkEntry'
+import { LaborScopePicker, matchingLots, scopeLabel } from './LaborScopePicker'
 
 /**
  * Nombre corto para la lista: "Lamper Torres, Jose Ali" se lee "Lamper, Jose".
@@ -113,7 +115,11 @@ export function LaborPage() {
   const canManage = useCan(LABOR_MANAGE_PERMISSION)
   const canAudit = useCan(LABOR_AUDIT_PERMISSION)
   const today = businessDayKey(new Date()) || ''
-  const [date, setDate] = useState(today)
+  const [date, setDate] = useState(() => {
+    const requested = new URLSearchParams(window.location.search).get('date') || ''
+    const parsed = new Date(`${requested}T12:00:00Z`)
+    return /^\d{4}-\d{2}-\d{2}$/.test(requested) && Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === requested ? requested : today
+  })
   const [roster, setRoster] = useState<LaborRoster | null>(null)
   const [day, setDay] = useState<LaborDay | null>(null)
   const [differences, setDifferences] = useState<LaborDifferences | null>(null)
@@ -121,13 +127,16 @@ export function LaborPage() {
   const [loading, setLoading] = useState(true)
 
   const [personId, setPersonId] = useState('')
-  const [orderId, setOrderId] = useState('')
+  const [initialOrderId] = useState(() => new URLSearchParams(window.location.search).get('ot') || '')
+  const [orderId, setOrderId] = useState(initialOrderId)
   const [processId, setProcessId] = useState('')
   const [hours, setHours] = useState('')
   const [intervalMode, setIntervalMode] = useState(false)
   const [startTime, setStartTime] = useState('')
   const [endTime, setEndTime] = useState('')
   const [overnight, setOvernight] = useState(false)
+  const [lotId, setLotId] = useState('')
+  const [structureIds, setStructureIds] = useState<number[]>([])
   const [editingInterval, setEditingInterval] = useState<LaborInterval | null>(null)
   const pendingOperation = useRef<{ signature: string; key: string } | null>(null)
   const startTimeRef = useRef<HTMLInputElement>(null)
@@ -318,6 +327,8 @@ export function LaborPage() {
 
   function resetIntervalEdit() {
     setEditingInterval(null)
+    setLotId('')
+    setStructureIds([])
     setStartTime('')
     setEndTime('')
     setOvernight(false)
@@ -346,6 +357,8 @@ export function LaborPage() {
     setEndTime(interval.hora_fin)
     setOvernight(interval.fin_dia_siguiente)
     setHourType(interval.tipo_hora || '')
+    setLotId(interval.packing_list_id ? String(interval.packing_list_id) : '')
+    setStructureIds(interval.estructura_ids || [])
     setFormError(null)
     setConfirmation(null)
   }
@@ -385,13 +398,15 @@ export function LaborPage() {
         ...(hourType ? { tipo_hora: hourType } : {}),
         ...(editingInterval?.nota ? { nota: editingInterval.nota } : {}),
       }
-      const signature = JSON.stringify([base, intervalMode, startTime, endTime, overnight, editingInterval?.id, editingInterval?.version])
+      const signature = JSON.stringify([base, intervalMode, startTime, endTime, overnight, lotId, structureIds, editingInterval?.id, editingInterval?.version])
       if (pendingOperation.current?.signature !== signature) {
         pendingOperation.current = { signature, key: crypto.randomUUID() }
       }
       const key = pendingOperation.current.key
       if (intervalMode) {
-        const payload = { ...base, idempotency_key: key, hora_inicio: startTime, hora_fin: endTime, fin_dia_siguiente: overnight }
+        const payload = { ...base, idempotency_key: key, hora_inicio: startTime, hora_fin: endTime, fin_dia_siguiente: overnight,
+          ...(roster?.supports_labor_scope ? { estructura_ids: costCentre ? [] : structureIds } : {}),
+          ...(roster?.supports_labor_lots ? { packing_list_id: !costCentre && lotId ? Number(lotId) : null } : {}) }
         if (editingInterval) await updateLaborInterval(editingInterval.id, { ...payload, version: editingInterval.version })
         else await createLaborInterval(payload)
       } else {
@@ -412,6 +427,7 @@ export function LaborPage() {
       setOrderId('')
       setProcessId('')
       setHours('')
+      setLotId('')
       resetIntervalEdit()
       orderRef.current?.focus()
       // A confirmed write is never retried merely because reloading failed.
@@ -501,8 +517,13 @@ export function LaborPage() {
       </div>
     </header>
 
-    <div className={`labor-layout${canManage ? '' : ' is-single'}`}>
-    {canManage && <form className="surface labor-form" onSubmit={submit} noValidate>
+    {canManage && roster?.supports_intervals && <LaborBulkEntry key={date} roster={roster} date={date} initialOrder={initialOrderId} day={day} hidden={Boolean(editingInterval)} disabled={removingId !== null} onBusyChange={setSaving} onSaved={() => {
+      setConfirmation(null)
+      reload()
+    }} />}
+    {confirmation && roster?.supports_intervals && !editingInterval && <p className="labor-message is-ok" role="status">{confirmation}</p>}
+    <div className={`labor-layout${canManage && (!roster?.supports_intervals || editingInterval) ? '' : ' is-single'}`}>
+    {canManage && (!roster?.supports_intervals || editingInterval) && <form className="surface labor-form" onSubmit={submit} noValidate>
       <header className="labor-form__head">
         <h2>{editingInterval ? 'Corregir tramo' : 'Agregar horas'}</h2>
         <p>Quién, en qué OT, en qué proceso y cuántas horas.</p>
@@ -536,7 +557,7 @@ export function LaborPage() {
         searchLabel="Escribe el número o el cliente"
         emptyLabel="Ninguna OT con ese número ni ese cliente."
         value={orderId}
-        onChange={setOrderId}
+        onChange={(value) => { setOrderId(value); setLotId(''); setStructureIds([]) }}
         options={orderOptions}
       />
 
@@ -579,6 +600,8 @@ export function LaborPage() {
         </div>
         <label className="labor-interval__overnight"><input type="checkbox" checked={overnight} onChange={(event) => setOvernight(event.target.checked)} /> Termina al día siguiente</label>
         <p>Separa los descansos y cada cambio de OT o proceso en tramos distintos. Las horas se suman al tareo del día.</p>
+        {!costCentre && roster?.supports_labor_scope && orderId && <LaborScopePicker roster={roster} order={orderId} selected={structureIds} historical={editingInterval?.estructuras} onChange={(ids) => { setStructureIds(ids); setLotId('') }} />}
+        {!costCentre && roster?.supports_labor_lots && <label className="labor-field">Lote / Packing List (opcional)<select value={lotId} onChange={(event) => setLotId(event.target.value)}><option value="">Sin vincular; definir después</option>{matchingLots(roster, orderId, structureIds).map((lot) => <option key={lot.id} value={lot.id}>{lot.nombre}{lot.site ? ` · ${lot.site}` : ''}</option>)}</select><span>{structureIds.length ? 'Se muestran los lotes que cubren las estructuras elegidas. Puedes guardar solo el vínculo con Alcance.' : 'Si conoces el lote, selecciónalo. También puedes guardar por OT y proceso o identificar la estructura de Alcance.'}</span></label>}
       </fieldset>}
 
       <div className="labor-field labor-hours">
@@ -700,6 +723,8 @@ export function LaborPage() {
                     <span className="labor-entry__process">
                       {processes.find((process) => process.id === interval.proceso_id)?.nombre || centreNames.get(interval.centro_costo || '') || 'Sin proceso'}
                       <small>{interval.hora_inicio}–{interval.hora_fin}{interval.fin_dia_siguiente ? ' · día siguiente' : ''}</small>
+                      {interval.packing_list_nombre && <small>Lote: {interval.packing_list_nombre}</small>}
+                      {interval.estructuras?.map((row) => <small key={row.id}>{scopeLabel(row)} · Sub-OT: {row.sub_ot || 'Sin Sub-OT'} · Tipo: {row.tipo || 'Pendiente'}</small>)}
                     </span>
                     <span className="labor-entry__hours">{intervalHoursLabel(interval.horas)}{interval.tipo_hora === 'H.S.' && <em> extra</em>}</span>
                     {canManage && <span className="labor-entry__actions">

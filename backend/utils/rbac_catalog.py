@@ -123,6 +123,8 @@ MODULE_CATALOG = (
     # Tareo: horas por OT y proceso. Lo ve quien puede consultarlas; el
     # costo de esas horas vive aparte, en production.labor_cost.view.
     ('labor', 'Tareo de producción', 'production.labor.view', 'personal'),
+    # Entrada propia; conserva el acceso ya exigido por la bandeja diaria.
+    ('plant_photos', 'Fotografías de planta', 'production.labor.view', 'personal'),
     ('hours_comparison', 'Comparación de horas', 'attendance.labor.compare', 'personal'),
     ('warehouse', 'Almacén', 'warehouse.view', 'materiales'),
     ('requirements', 'Requerimientos', 'requirements.view', 'materiales'),

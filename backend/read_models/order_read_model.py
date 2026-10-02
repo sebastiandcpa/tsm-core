@@ -270,6 +270,7 @@ def _lifecycle_extras(order_ids) -> dict[int, dict]:
         ).all()
         for order_id, created, estimated, doc_start, doc_end, uncertain in rows:
             fechas = extras[order_id]['fechas']
+            extras[order_id]['document_dates'] = {'start': _iso_day(doc_start), 'end': _iso_day(doc_end)}
             fechas['fecha_creacion_estimada'] = bool(estimated)
             if doc_start is not None:
                 fechas['fecha_creacion'] = _iso_day(doc_start)
@@ -281,11 +282,13 @@ def _lifecycle_extras(order_ids) -> dict[int, dict]:
 
     if capabilities.supports_ot_planificacion:
         rows = db.session.execute(
-            select(OTPlanificacion.ot_id, OTPlanificacion.plan_despacho)
+            select(OTPlanificacion.ot_id, OTPlanificacion.plan_despacho,
+                   OTPlanificacion.plan_inicio_fabricacion, OTPlanificacion.plan_termino_fabricacion)
             .where(OTPlanificacion.ot_id.in_(order_ids))
         ).all()
-        for order_id, planned in rows:
+        for order_id, planned, configured_start, configured_end in rows:
             extras[order_id]['fechas']['fecha_despacho_planificada'] = _iso_day(planned)
+            extras[order_id]['configured_fabrication'] = {'start': _iso_day(configured_start), 'end': _iso_day(configured_end)}
 
     if capabilities.supports_ot_fechas_de_cierre:
         rows = db.session.execute(
@@ -348,13 +351,14 @@ def _order_dto(order, production: dict | None, extras: dict | None = None) -> di
     production = production or {}
     extras = extras or {}
     fechas = extras.get('fechas') or _empty_dates()
-    fechas['fecha_inicio_fabricacion_configurada'] = _iso_date(order.fecha_iniciado)
+    configured = extras.get('configured_fabrication') or {}
+    fechas['fecha_inicio_fabricacion_configurada'] = configured.get('start') or _iso_date(order.fecha_iniciado)
     # El flujo anterior copiaba el término documental en la fecha genérica de
     # la OT. Mientras ambos valores coincidan, no es un término de fabricación
     # informado y debe seguir viéndose vacío.
     document_end = fechas.get('fecha_termino_documental')
     configured_end = _iso_date(order.fecha_termino)
-    fechas['fecha_fin_fabricacion_configurada'] = (
+    fechas['fecha_fin_fabricacion_configurada'] = configured.get('end') or (
         None if document_end and configured_end == document_end else configured_end
     )
     return {
@@ -371,8 +375,8 @@ def _order_dto(order, production: dict | None, extras: dict | None = None) -> di
         'dates': {
             'start': _iso_date(order.fecha_iniciado),
             'end': _iso_date(order.fecha_termino),
-            'doc_start': _iso_date(order.fecha_iniciado),
-            'doc_commitment': _iso_date(order.fecha_termino),
+            'doc_start': extras.get('document_dates', {}).get('start') if 'document_dates' in extras else _iso_date(order.fecha_iniciado),
+            'doc_commitment': extras.get('document_dates', {}).get('end') if 'document_dates' in extras else _iso_date(order.fecha_termino),
         },
         # El ciclo real de la OT, cada fecha con su fuente. Ver
         # ``_lifecycle_extras``: ninguna se deduce de otra.

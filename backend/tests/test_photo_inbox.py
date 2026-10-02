@@ -205,3 +205,26 @@ def test_overnight_capture_joins_previous_day_interval(app, client, ids, plant, 
     assert photo['estado'] == 'PUBLICADA'
     rows = client.get(INBOX + '?fecha=2026-09-22').get_json()['data']['fotos']
     assert rows[0]['id'] == photo['id']
+
+
+def test_photos_follow_explicit_interval_lots_without_creating_more_hours(app, client, ids, plant, storage):
+    from models.produccion import PackingList
+    with app.app_context():
+        lot = PackingList(ot_id=ids['ot'], nombre='Mástil M02', orden=1)
+        db.session.add(lot); db.session.commit(); lot_id = lot.id
+    create(client, payload(plant, ids, packing_list_id=ids['packing_list']))
+    create(client, payload(plant, ids, packing_list_id=lot_id, hora_inicio='10:00', hora_fin='12:00'))
+    first = upload(client, plant['person'], capture='2026-09-21T09:00:00', content=image_bytes('red'))
+    second = upload(client, plant['person'], capture='2026-09-21T10:00:00', content=image_bytes('blue'))
+    assert first['packing_list_id'] == ids['packing_list']
+    assert second['packing_list_id'] == lot_id
+    assert first['packing_list_id'] != second['packing_list_id']
+    with app.app_context():
+        assert labor_metrics(order_id=ids['ot'])['man_hours'] == Decimal('4.000')
+
+
+def test_a_photo_does_not_guess_a_lot_from_the_order(app, client, ids, plant, storage):
+    create(client, payload(plant, ids))
+    photo = upload(client, plant['person'])
+    assert photo['ot_id'] == ids['ot'] and photo['estado'] == 'PUBLICADA'
+    assert photo['packing_list_id'] is None

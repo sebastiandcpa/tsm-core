@@ -1,8 +1,9 @@
-from datetime import date
+from datetime import date, timedelta
 
 from db_config import db
 from models.catalogo_ot import CatalogoOT
 from models.produccion import ComponenteOT
+from models.produccion import PackingList
 
 
 def test_production_orders_requires_authentication(client):
@@ -10,6 +11,22 @@ def test_production_orders_requires_authentication(client):
 
     assert response.status_code == 401
     assert response.get_json()['error']['code'] == 'AUTHENTICATION_REQUIRED'
+
+
+def test_process_summary_consolidates_both_lots_regardless_of_selection(app, ids):
+    from read_models.production_order_read_model import get_production_order_workspace
+    with app.app_context():
+        first = db.session.get(ComponenteOT, ids['component'])
+        first.peso_total_kg = 100
+        first.hab_real = 5
+        second = PackingList(ot_id=ids['ot'], nombre='Segundo mástil', orden=1)
+        db.session.add(second); db.session.flush()
+        db.session.add(ComponenteOT(pl_id=second.id, marca='MA', cantidad=10, peso_total_kg=100, hab_real=0, tipo='fabricacion'))
+        db.session.commit()
+        for selected in (ids['packing_list'], second.id):
+            workspace = get_production_order_workspace(ids['ot'], selected)
+            process = next(row for row in workspace['process_summaries'] if row['code'] == 'hab')
+            assert process['progress'] == 25
 
 
 def test_production_orders_requires_permission(app, client, login, ids):
@@ -37,6 +54,7 @@ def test_production_orders_returns_explicit_execution_contract(
         component = db.session.get(ComponenteOT, ids['component'])
         component.peso_total_kg = 100
         component.hab_real = 5
+        db.session.get(CatalogoOT, ids['ot']).fecha_termino = date.today() + timedelta(days=1)
         db.session.commit()
 
     login('viewer')

@@ -127,7 +127,7 @@ export function ProductionPanel({ orderId, onChanged }: ProductionPanelProps) {
             canManage={workspace.capabilities.edit}
             onManage={() => setManagerOpen(true)}
           />
-          <ProductionProcessSidebar processes={processSummaries} />
+          <ProductionProcessSidebar processes={workspace.process_summaries ?? processSummaries} />
         </aside>
 
         <section className="production-workspace__center" aria-label="Avance del lote seleccionado">

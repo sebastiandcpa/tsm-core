@@ -78,6 +78,7 @@ export function ProductionLifecycleActions({ orderId, reloadKey, onChanged, onLo
           displayDay(data.closed_on) && <> el {displayDay(data.closed_on)}</>}</span>
       </div>}
       {data?.can_complete && data.production_status !== 'COMPLETED' && data.blocking_reason && <p>{data.blocking_reason}</p>}
+      {data?.can_complete && data.ready_to_complete && <p>Revisa el tareo y las correcciones del trabajo antes de terminar producción. Después se bloquearán los cambios de fabricación y tareo; la OT seguirá abierta.</p>}
       {notice && <p role="status">{notice}</p>}
       {error && <p role="alert">{error}</p>}
     </div>

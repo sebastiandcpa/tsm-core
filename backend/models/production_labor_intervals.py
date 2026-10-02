@@ -59,6 +59,9 @@ class ProductionLaborInterval(db.Model):
         from services.photo_dates import to_utc_iso
         from utils.plant_time import PLANT_UTC_OFFSET
         local_start, local_end = self.inicio + PLANT_UTC_OFFSET, self.fin + PLANT_UTC_OFFSET
+        lot = interval_lot(self.id)
+        from services.production_labor_scope import interval_structures
+        structures = interval_structures(self.id)
         return {
             'id': self.id, 'personal_id': self.personal_id,
             'fecha_trabajo': self.fecha_trabajo.isoformat(),
@@ -66,6 +69,10 @@ class ProductionLaborInterval(db.Model):
             'hora_inicio': local_start.strftime('%H:%M'), 'hora_fin': local_end.strftime('%H:%M'),
             'fin_dia_siguiente': local_end.date() > local_start.date(),
             'ot_id': self.ot_id, 'proceso_id': self.proceso_id,
+            'packing_list_id': lot.id if lot else None,
+            'packing_list_nombre': lot.nombre if lot else None,
+            'estructura_ids': [row['id'] for row in structures],
+            'estructuras': structures,
             'centro_costo': self.centro_costo,
             'horas': format(self.horas, '.3f'), 'tipo_hora': self.tipo_hora,
             'nota': self.nota, 'activo': self.activo, 'version': self.version,
@@ -74,6 +81,31 @@ class ProductionLaborInterval(db.Model):
                 for row in self.imputaciones if row.activo
             ],
         }
+
+
+class ProductionLaborLot(db.Model):
+    __tablename__ = 'tramos_tareo_lotes'
+    __table_args__ = (db.Index('ix_tramos_tareo_lotes_pl', 'packing_list_id'),)
+    tramo_id = db.Column(db.Integer, db.ForeignKey('tramos_tareo_produccion.id', ondelete='RESTRICT'), primary_key=True)
+    packing_list_id = db.Column(db.Integer, db.ForeignKey('packing_lists.id', ondelete='RESTRICT'), nullable=False)
+
+
+class ProductionLaborStructure(db.Model):
+    """Context of a declared interval; never another copy of its hours."""
+    __tablename__ = 'tramos_tareo_estructuras'
+    __table_args__ = (db.Index('ix_tramos_tareo_estructuras_estructura', 'estructura_id'),)
+    tramo_id = db.Column(db.Integer, db.ForeignKey('tramos_tareo_produccion.id', ondelete='RESTRICT'), primary_key=True)
+    estructura_id = db.Column(db.Integer, db.ForeignKey('ot_estructuras.id', ondelete='RESTRICT'), primary_key=True)
+    contexto = db.Column(db.JSON, nullable=False)
+
+
+def interval_lot(interval_id):
+    from utils.schema_capabilities import get_schema_capabilities
+    from models.produccion import PackingList
+    if not interval_id or not get_schema_capabilities().supports_labor_lots:
+        return None
+    link = db.session.get(ProductionLaborLot, interval_id)
+    return db.session.get(PackingList, link.packing_list_id) if link else None
 
 
 class ProductionLaborAllocation(db.Model):

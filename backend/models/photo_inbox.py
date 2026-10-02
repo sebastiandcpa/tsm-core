@@ -45,6 +45,11 @@ class PhotoInbox(db.Model):
         order = db.session.get(CatalogoOT, self.ot_id) if self.ot_id else None
         process = db.session.get(ProcesoProduccion, self.proceso_id) if self.proceso_id else None
         people = [db.session.get(PersonalProduccion, link.personal_id) for link in self.participantes]
+        lot_ids = {row.get('packing_list_id') for row in (self.tramos or [])}
+        lot_id = next(iter(lot_ids)) if len(lot_ids) == 1 and None not in lot_ids else None
+        from models.produccion import PackingList
+        lot = db.session.get(PackingList, lot_id) if lot_id else None
+        from services.production_labor_scope import common_photo_structures
         return {
             'id': self.id, 'nombre': self.nombre, 'captura': to_utc_iso(self.captura),
             'origen_captura': self.origen_captura, 'almacenada': self.almacenada,
@@ -55,6 +60,9 @@ class PhotoInbox(db.Model):
             'personal': [{'id': person.id, 'nombre': person.nombre} for person in people if person],
             'ot_id': self.ot_id, 'ot': order.ot if order else None,
             'proceso_id': self.proceso_id, 'proceso': process.nombre if process else None,
+            'packing_list_id': lot.id if lot and lot.ot_id == self.ot_id else None,
+            'packing_list_nombre': lot.nombre if lot and lot.ot_id == self.ot_id else None,
+            'estructuras': common_photo_structures(self.tramos or []),
             'tramos': self.tramos, 'foto_publicada_id': self.foto_publicada_id,
             'miniatura_url': f'/api/v1/production/photo-inbox/{self.id}/thumbnail' if self.almacenada else None,
         }

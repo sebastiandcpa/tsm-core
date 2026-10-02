@@ -38,12 +38,31 @@ export interface LaborCostCentre {
 }
 
 export interface LaborRoster {
+  supports_labor_scope?: boolean
+  estructuras?: LaborStructure[]
+  supports_labor_lots?: boolean
+  packing_lists?: { id: number; ot_id: number; nombre: string; site: string | null; estructura_ids?: number[] }[]
   supports_photo_inbox?: boolean
   supports_intervals?: boolean
   personal: LaborPerson[]
   procesos: LaborProcess[]
   ots: LaborOrder[]
   centros_costo: LaborCostCentre[]
+}
+
+export interface LaborStructure {
+  id: number
+  ot_id: number
+  codigo: string
+  alcance_id: number
+  sub_ot_id: number | null
+  sub_ot: string | null
+  descripcion: string | null
+  tipo_id: number | null
+  tipo: string | null
+  tipo_nombre: string | null
+  site_id: number | null
+  site: string | null
 }
 
 export interface LaborRecord {
@@ -75,6 +94,10 @@ export interface LaborDay {
 }
 
 export interface LaborInterval {
+  estructura_ids?: number[]
+  estructuras?: LaborStructure[]
+  packing_list_id?: number | null
+  packing_list_nombre?: string | null
   id: number
   personal_id: number
   fecha_trabajo: string
@@ -117,10 +140,18 @@ export interface NewLaborRecord {
 }
 
 export interface NewLaborInterval extends NewLaborRecord {
+  estructura_ids?: number[]
+  packing_list_id?: number | null
   idempotency_key: string
   hora_inicio: string
   hora_fin: string
   fin_dia_siguiente: boolean
+}
+
+export function createLaborBatch(date: string, rows: Array<Record<string, unknown>>, key: string) {
+  return postJson<{ data: { registros: LaborRecord[] } }>('/api/v1/production/labor/batch', {
+    fecha_trabajo: date, filas: rows, idempotency_key: key,
+  }).then((result) => result.data)
 }
 
 export function createLaborInterval(payload: NewLaborInterval) {

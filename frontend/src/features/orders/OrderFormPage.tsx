@@ -94,6 +94,8 @@ function OrderForm({ mode, orderId, orderRef }: {
         doc_tipo: order.origin?.doc_tipo || '',
         doc_numero: order.origin?.doc_numero || '',
         doc_fecha_emision: order.origin?.doc_fecha_emision || '',
+        doc_fecha_inicio: order.origin?.doc_fecha_inicio || '',
+        doc_fecha_termino: order.origin?.doc_fecha_termino || '',
         area_responsable: order.origin?.area_responsable || '',
         lugar_entrega: order.origin?.lugar_entrega || '',
       })
@@ -152,6 +154,7 @@ function OrderForm({ mode, orderId, orderRef }: {
           descripcion: (datos.suministro || '').trim(),
         } : {}),
         doc_tipo: undefined, doc_numero: undefined, doc_fecha_emision: undefined,
+        doc_fecha_inicio: undefined, doc_fecha_termino: undefined,
         area_responsable: undefined, lugar_entrega: undefined,
         documento_origen: { analisis_id: review.analysis.id, datos: review.data },
       }
@@ -178,7 +181,6 @@ function OrderForm({ mode, orderId, orderRef }: {
 
   const startMoved = mode === 'edit' && form.fecha_iniciado !== loadedDates.start
   const endMoved = mode === 'edit' && form.fecha_termino !== loadedDates.end
-  const endReprogrammed = endMoved && Boolean(loadedDates.end) && Boolean(form.fecha_termino)
   const datesMoved = startMoved || endMoved
   const currentDocument = origin?.documento ?? null
   // Con un PDF analizado, código, cliente y descripción se revisan en la
@@ -189,6 +191,8 @@ function OrderForm({ mode, orderId, orderRef }: {
     <div className="field"><label htmlFor="order-doc-type">Tipo</label><input id="order-doc-type" type="text" maxLength={40} placeholder="ORDEN DE TRABAJO" value={form.doc_tipo || ''} onChange={(event) => setForm({ ...form, doc_tipo: event.target.value })} /></div>
     <div className="field"><label htmlFor="order-doc-number">Número</label><input id="order-doc-number" type="text" maxLength={80} value={form.doc_numero || ''} onChange={(event) => setForm({ ...form, doc_numero: event.target.value })} /></div>
     <div className="field"><label htmlFor="order-doc-date">Fecha de emisión</label><input id="order-doc-date" type="date" value={form.doc_fecha_emision || ''} onChange={(event) => setForm({ ...form, doc_fecha_emision: event.target.value })} /></div>
+    <div className="field"><label htmlFor="order-doc-start">Inicio del documento</label><input id="order-doc-start" type="date" disabled={mode === 'edit' && Boolean(origin?.doc_fecha_inicio)} value={form.doc_fecha_inicio || ''} onChange={(event) => setForm({ ...form, doc_fecha_inicio: event.target.value })} /></div>
+    <div className="field"><label htmlFor="order-doc-end">Término del documento</label><input id="order-doc-end" type="date" disabled={mode === 'edit' && Boolean(origin?.doc_fecha_termino)} min={form.doc_fecha_inicio || undefined} value={form.doc_fecha_termino || ''} onChange={(event) => setForm({ ...form, doc_fecha_termino: event.target.value })} /></div>
     <div className="field"><label htmlFor="order-area">Área responsable</label><input id="order-area" type="text" maxLength={60} placeholder="PRODUCCIÓN" value={form.area_responsable || ''} onChange={(event) => setForm({ ...form, area_responsable: event.target.value })} /></div>
     <div className="field"><label htmlFor="order-delivery">Lugar de entrega</label><input id="order-delivery" type="text" maxLength={120} value={form.lugar_entrega || ''} onChange={(event) => setForm({ ...form, lugar_entrega: event.target.value })} /></div>
   </div>
@@ -255,17 +259,13 @@ function OrderForm({ mode, orderId, orderRef }: {
       <div className="field"><label htmlFor="order-client">Cliente</label><input id="order-client" type="text" required maxLength={100} value={form.cliente} onChange={(event) => setForm({ ...form, cliente: event.target.value })} /></div>
       <div className="field order-form__wide"><label htmlFor="order-description">Estructura / descripción</label><textarea id="order-description" rows={4} maxLength={5000} value={form.descripcion} onChange={(event) => setForm({ ...form, descripcion: event.target.value })} /></div>
       </>}
-      <div className="field"><label htmlFor="order-start">Inicio de fabricación</label><input id="order-start" type="date" required value={form.fecha_iniciado} onChange={(event) => setForm({ ...form, fecha_iniciado: event.target.value })} /></div>
+      <div className="field"><div className="field__label"><label htmlFor="order-start">Inicio de fabricación</label><span className="field__optional">Opcional</span></div><input id="order-start" type="date" value={form.fecha_iniciado} onChange={(event) => setForm({ ...form, fecha_iniciado: event.target.value })} /><p className="field__hint">Puedes crear la OT sin esta fecha y completarla cuando se conozca. Las fechas del documento se conservan aparte.</p></div>
       <div className="field"><div className="field__label"><label htmlFor="order-end">Término de fabricación</label><span className="field__optional">Opcional</span></div><input id="order-end" type="date" min={form.fecha_iniciado || undefined} value={form.fecha_termino} onChange={(event) => setForm({ ...form, fecha_termino: event.target.value })} /></div>
       <div className="field"><label htmlFor="order-state">Estado</label><select id="order-state" value={form.estado} onChange={(event) => setForm({ ...form, estado: event.target.value })}><option>No Empezado</option><option>En Proceso</option><option>Terminado</option></select></div>
       {datesMoved && <div className="field order-form__wide order-form__reason">
-        <label htmlFor="order-reason">{endReprogrammed ? 'Motivo de la reprogramación' : 'Motivo del cambio de fecha'}</label>
-        <textarea id="order-reason" rows={2} required={endReprogrammed} maxLength={2000} value={form.motivo || ''} placeholder={endReprogrammed ? 'Por ejemplo: ampliación de alcance autorizada por el cliente.' : 'Opcional: explica por qué se corrigió la fecha.'} onChange={(event) => setForm({ ...form, motivo: event.target.value })} />
-        <p className="field__hint">{endReprogrammed
-          ? `Se guarda junto a la fecha anterior (${loadedDates.end}), de modo que el compromiso original siga siendo consultable.`
-          : endMoved
-            ? 'No había un término de fabricación registrado. El motivo es opcional.'
-            : `La fecha anterior era ${loadedDates.start || 'sin fecha'}. El motivo es opcional.`}</p>
+        <label htmlFor="order-reason">Motivo del cambio de fecha</label>
+        <textarea id="order-reason" rows={2} maxLength={2000} value={form.motivo || ''} placeholder="Opcional: explica por qué se corrigió la fecha." onChange={(event) => setForm({ ...form, motivo: event.target.value })} />
+        <p className="field__hint">La explicación es opcional. El sistema guarda automáticamente las fechas anteriores, las nuevas y quién realizó el cambio.</p>
       </div>}
       {mode === 'edit' && reminder && <fieldset className="order-form__wide order-form__reminder">
         <legend>Aviso de vencimiento</legend>

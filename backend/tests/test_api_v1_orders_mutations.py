@@ -100,6 +100,27 @@ def test_create_order_rejects_a_duplicate_code(app, client, ids, login):
     assert _error_code(duplicate) == 'ORDER_CODE_EXISTS'
 
 
+def test_create_without_manufacturing_start_and_correct_dates_without_reason(app, client, ids, login, migrated_schema):
+    _assign(app, ids, 'administrador_sistema')
+    session = login('admin')
+    response = session.post('/api/v1/orders', json=_payload('2026-SIN-INICIO', fecha_iniciado='', fecha_termino='', doc_fecha_inicio='2026-09-08', doc_fecha_termino='2026-09-11'))
+    assert response.status_code == 201, response.get_json()
+    order = response.get_json()['data']
+    assert order['dates']['start'] is None
+    assert order['dates']['doc_start'] == '2026-09-08'
+    assert order['dates']['doc_commitment'] == '2026-09-11'
+    response = session.patch(f"/api/v1/orders/{order['id']}", json=_payload('2026-SIN-INICIO', expected_version=1))
+    assert response.status_code == 200, response.get_json()
+    response = session.patch(f"/api/v1/orders/{order['id']}", json=_payload('2026-SIN-INICIO', fecha_termino='2026-09-01', expected_version=2))
+    assert response.status_code == 200, response.get_json()
+    updated = response.get_json()['data']
+    assert updated['dates']['doc_commitment'] == '2026-09-11'
+    assert updated['fechas']['fecha_fin_fabricacion_configurada'] == '2026-09-01'
+    with app.app_context():
+        from read_models.production_order_read_model import get_production_order_workspace
+        assert get_production_order_workspace(order['id'])['order']['dates'] == {'start': '2026-09-08', 'end': '2026-09-11'}
+
+
 @pytest.mark.parametrize('overrides,expected', [
     ({'ot': 'no'}, 'INVALID_ORDER'),
     ({'cliente': ''}, 'INVALID_ORDER'),

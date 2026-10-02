@@ -61,7 +61,7 @@ def register_scope_routes(bp, api_error, permission_required):
         return jsonify(response)
 
     @bp.get('/orders/<int:order_id>/scope')
-    @permission_required('ot.view')
+    @permission_required('ot.scope.edit')
     def get_order_scope(order_id):
         try:
             payload = scope_payload(order_id)

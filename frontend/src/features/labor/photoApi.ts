@@ -1,7 +1,9 @@
 import { getJson, patchJson, postFormData, postJson } from '../../shared/api/client'
+import type { LaborStructure } from './api'
 
 const base = '/api/v1/production/photo-inbox'
 export interface InboxPhoto {
+  estructuras?: LaborStructure[]
   id: number
   nombre: string
   captura: string | null
@@ -17,9 +19,11 @@ export interface InboxPhoto {
   ot_id: number | null
   ot: string | null
   proceso: string | null
+  packing_list_id?: number | null
+  packing_list_nombre?: string | null
   foto_publicada_id: number | null
   miniatura_url: string | null
-  tramos: { tramo_id: number; version: number; personal_id: number }[]
+  tramos: { tramo_id: number; version: number; personal_id: number; packing_list_id?: number | null; estructuras?: LaborStructure[] }[]
 }
 export function listPhotos(date: string, signal?: AbortSignal, offset = 0) {
   return getJson<{ data: { fotos: InboxPhoto[]; hay_mas: boolean; total: number; next_offset: number | null } }>(`${base}?fecha=${date}&offset=${offset}`, signal).then(r => r.data)

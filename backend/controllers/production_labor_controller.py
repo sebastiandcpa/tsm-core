@@ -29,6 +29,7 @@ from services.labor_reconciliation import daily_differences
 from services.labor_operations import intervals_available
 from services.photo_inbox import available as photo_inbox_available, enqueue_person, reconcile_person
 from services.production_labor_intervals import register_interval, change_interval, daily_intervals, remove_unallocated
+from utils.schema_capabilities import get_schema_capabilities
 from services.production_labor_service import (
     COST_CENTERS, MONEY, ProductionLaborError, ProductionLaborService, daily_labor,
     decimal_input, integer_input, labor_metrics, order_labor_breakdown,
@@ -565,6 +566,26 @@ def register_labor_routes(bp, api_error, permission_required):
             db.session.rollback()
             return api_error('OPERATION_CONFLICT', 'La operación ya está siendo registrada. Recarga el día antes de repetir.', 409)
 
+    @bp.post('/production/labor/batch')
+    @permission_required('production.labor.manage')
+    def create_labor_batch():
+        from services.production_labor_batch import register_batch
+        try:
+            records = register_batch(_payload(), actor_id=current_user.id)
+            people = sorted({record.personal_id for record in records})
+            for person_id in people:
+                enqueue_person(person_id)
+            db.session.commit()
+            for person_id in people:
+                _resolve_photos(person_id, current_user.id)
+            return jsonify({'data': {'registros': [record.to_dict(include_cost=current_user.has_permission(COST_VIEW)) for record in records]}}), 201
+        except ProductionLaborError as exc:
+            db.session.rollback()
+            return api_error(exc.code, str(exc), 409)
+        except IntegrityError:
+            db.session.rollback()
+            return api_error('OPERATION_CONFLICT', 'La tabla coincide con otra carga. Recarga antes de repetir.', 409)
+
     @bp.patch('/production/labor/intervals/<int:interval_id>')
     @bp.post('/production/labor/intervals/<int:interval_id>/void')
     @permission_required('production.labor.manage')
@@ -688,6 +709,8 @@ def register_labor_routes(bp, api_error, permission_required):
             })
         available.sort(key=lambda row: (not row['en_proceso'], row['ot'] or ''))
 
+        from services.production_labor_scope import roster_structures, roster_lots
+        order_ids = [row['id'] for row in available]
         return jsonify({'data': {
             'personal': [{
                 'id': person.id,
@@ -708,6 +731,10 @@ def register_labor_routes(bp, api_error, permission_required):
             } for process in processes],
             'ots': available,
             'supports_intervals': intervals_available(),
+            'supports_labor_lots': get_schema_capabilities().supports_labor_lots,
+            'supports_labor_scope': get_schema_capabilities().supports_labor_scope,
+            'estructuras': roster_structures(order_ids),
+            'packing_lists': roster_lots(order_ids),
             'supports_photo_inbox': photo_inbox_available(),
             # Destinos para las horas que no pertenecen a ninguna OT.
             'centros_costo': [

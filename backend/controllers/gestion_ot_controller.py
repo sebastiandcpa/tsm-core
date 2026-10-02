@@ -33,7 +33,7 @@ from services import audit_trail
 from services.work_order_service import (
     ALLOWED_OT_STATES, OT_CODE_PATTERN, WorkOrderConflict, WorkOrderNotFound,
     WorkOrderValidationError, apply_work_order_update, clean_text,
-    reprogramming_note, create_work_order, lock_work_order_by_code,
+    create_work_order, lock_work_order_by_code,
     validate_work_order_payload,
 )
 gestion_ot_bp = Blueprint('gestion_ot_bp', __name__, template_folder='../templates')
@@ -160,35 +160,28 @@ def actualizar_fecha_termino(id):
         if (ot.fecha_iniciado and (new_date < ot.fecha_iniciado)):
             return (jsonify({'success': False, 'error': 'La fecha de término no puede ser anterior al inicio.'}), 400)
         motivo = str(data.get('motivo') or '').strip()
-        if not motivo:
-            return _validation_error(
-                'Indica el motivo de la reprogramación: se conserva junto a la '
-                'fecha anterior para poder explicar después la desviación.', 400,
-            )
         previous_date = ot.fecha_termino
         if previous_date == new_date:
             # Guardar la misma fecha no es una reprogramación; registrarla
             # diluiría el conteo de las que sí lo son.
             return jsonify({'success': True, 'fecha_termino': new_date.isoformat(), 'fecha_termino_display': new_date.strftime('%d/%m/%Y'), 'version': ot.version})
-        ot.fecha_termino = new_date
-        ot.incrementar_version()
-        # Antes esto sólo dejaba «Actualizó la fecha de término a 15/09/2026»:
-        # el valor anterior no quedaba en ninguna parte y el compromiso
-        # original era irrecuperable desde la primera reprogramación.
-        audit_trail.record_change(
-            'OT_REPROGRAMADA',
-            entidad_tipo='catalogo_ot',
-            entidad_id=ot.item,
-            ot_id=ot.item,
-            before={'fecha_termino': previous_date},
-            after={'fecha_termino': new_date},
-            motivo=motivo,
-            actor=current_user,
-            metadata={'documento': (str(data.get('documento') or '').strip() or None)},
-            bitacora=reprogramming_note(previous_date, new_date),
-        )
+        payload = {
+            'ot': ot.ot, 'cliente': ot.cliente, 'descripcion': ot.descripcion,
+            'estado': ot.estado,
+            'fecha_iniciado': ot.fecha_iniciado,
+            'fecha_termino': new_date, 'expected_version': expected_version,
+            'motivo': clean_text(motivo, 'El motivo', max_length=2000),
+        }
+        apply_work_order_update(ot, payload, actor=current_user,
+            date_reference=clean_text(data.get('documento'), 'El documento', max_length=255) or None)
         db.session.commit()
         return jsonify({'success': True, 'fecha_termino': (new_date.isoformat() if new_date else ''), 'fecha_termino_display': (new_date.strftime('%d/%m/%Y') if new_date else 'Sin fecha'), 'version': ot.version})
+    except WorkOrderConflict as exc:
+        db.session.rollback()
+        return _validation_error(exc.message, 409)
+    except ValueError as exc:
+        db.session.rollback()
+        return _validation_error(str(exc), 400)
     except Exception:
         db.session.rollback()
         current_app.logger.exception('work_order_end_date_update_failed', extra={'ot_id': id})

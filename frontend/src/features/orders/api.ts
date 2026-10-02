@@ -76,8 +76,8 @@ export interface OrderMutationPayload {
   estado: string
   expected_version?: number
   /**
-   * Obligatorio al reprogramar el término; opcional al corregir el inicio. El
-   * servidor lo guarda junto al valor anterior cuando se proporciona.
+   * Opcional al corregir fechas de fabricación. El servidor conserva siempre
+   * el valor anterior, el nuevo y el autor.
    */
   motivo?: string
   /**
@@ -89,6 +89,8 @@ export interface OrderMutationPayload {
   doc_tipo?: string
   doc_numero?: string
   doc_fecha_emision?: string
+  doc_fecha_inicio?: string
+  doc_fecha_termino?: string
   area_responsable?: string
   lugar_entrega?: string
   /**
