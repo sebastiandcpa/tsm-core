@@ -35,6 +35,10 @@ La prueba omitida es `test_dashboard_and_catalog_work_against_restored_v4`: nece
 
 Al ejecutar CI para publicar, GitHub detectó que `useMovementNoticeQueue.test.tsx` combinaba marcaciones con offset de Lima y una expectativa de hora local fija. Se corrigieron sus datos sintéticos para construir la hora local del entorno y serializarla como ISO; la lógica del producto no cambió. Las tres pruebas del archivo pasan tanto con `TZ=UTC` como con `TZ=America/Lima`. Esta corrección de validación se integra al tercer commit, manteniendo las tres entregas solicitadas.
 
+La ejecución `37039905260` aprobó el frontend y 1490 pruebas de backend, pero falló en 30 comprobaciones de páginas/recursos porque su runner no tenía `frontend/dist`; omitió cinco pruebas condicionadas a recursos externos o a la compilación. Se corrigió el CI para transferir el frontend compilado y verificado antes de importar Flask. La suite completa se reparte en cuatro runners, cada uno con PostgreSQL desechable propio; un control verifica que los archivos se cubren exactamente una vez. No se cambiaron las pruebas ni el código de la aplicación para resolver esta falla de preparación.
+
+El dueño amplió la publicación para incluir los cuatro commits posteriores de dashboard, planeamiento, navegación móvil y movimiento (`a0d0de1`, `b62999a`, `ba71403`, `b2d9d04`). Se conservan íntegros los siete commits de producto y se agrega la preparación del CI en un commit propio. La validación local anterior corresponde a las entregas originales; GitHub debe validar el conjunto ampliado antes de publicar la imagen.
+
 ## Correcciones encontradas durante esta revisión
 
 - **Login en móvil y pantallas bajas:** el aviso fijo podía tapar el logo o el saludo. En móvil dispone de una franja reservada dentro del flujo; las pantallas muy bajas pueden desplazarse. En 1366 × 657 el formulario conserva su altura sin scroll.
