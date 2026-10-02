@@ -145,6 +145,13 @@ function renderDashboard({ entry = '/dashboard', user = dashboardUser }: { entry
   return render(<MemoryRouter initialEntries={[entry]}><SessionProvider user={user}><DashboardPage /><CurrentQuery /></SessionProvider></MemoryRouter>)
 }
 
+type Actor = ReturnType<typeof userEvent.setup>
+
+/** Las vistas montan sólo sus paneles: cada prueba entra a la que necesita. */
+async function openView(actor: Actor, name: 'Ahora' | 'Avance' | 'Período' | 'OTs') {
+  await actor.click(await screen.findByRole('tab', { name: new RegExp(`^${name}`) }))
+}
+
 function successfulFetch(data = dashboardData) {
   const fetchMock = vi.fn().mockResolvedValue(json({ data }))
   vi.stubGlobal('fetch', fetchMock)
@@ -179,10 +186,12 @@ afterEach(() => {
 describe('DashboardPage current-state analytics', () => {
   it('defaults to Estado actual while keeping a bounded range only for temporal activity', async () => {
     const fetchMock = successfulFetch()
+    const actor = userEvent.setup()
     renderDashboard()
     await screen.findByRole('heading', { name: 'Dashboard' })
     expect(fetchMock).toHaveBeenCalledWith('/api/v1/dashboard?from=2026-08-24&to=2026-09-06', expect.objectContaining({ signal: expect.any(AbortSignal) }))
     await waitFor(() => expect(screen.getByLabelText('URL query').textContent).toContain('period=current'))
+    await openView(actor, 'Período')
     expect((screen.getByRole('combobox', { name: 'Período de actividad' }) as HTMLSelectElement).value).toBe('current')
   })
 
@@ -204,6 +213,7 @@ describe('DashboardPage current-state analytics', () => {
     const actor = userEvent.setup()
     renderDashboard()
     await screen.findByRole('heading', { name: 'Dashboard' })
+    await openView(actor, 'Período')
     await actor.selectOptions(screen.getByRole('combobox', { name: 'Período de actividad' }), '7d')
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/v1/dashboard?from=2026-08-31&to=2026-09-06', expect.objectContaining({ signal: expect.any(AbortSignal) })))
     expect(screen.getByText('OTs activas').closest('.dashboard-kpi')?.textContent).toContain('2')
@@ -218,6 +228,7 @@ describe('DashboardPage current-state analytics', () => {
     await actor.click(screen.getByRole('combobox', { name: 'Estado de OT' }))
     await actor.click(within(screen.getByRole('listbox', { name: 'Opciones de Estado de OT' })).getByRole('option', { name: 'Producción completada' }))
     expect(screen.getByText('OTs en vista').parentElement?.textContent).toContain('1')
+    await openView(actor, 'OTs')
     expect(screen.getByRole('link', { name: 'OT-2399' })).toBeTruthy()
     await actor.click(screen.getByRole('combobox', { name: 'Estado de OT' }))
     await actor.click(within(screen.getByRole('listbox', { name: 'Opciones de Estado de OT' })).getByRole('option', { name: 'Todas' }))
@@ -244,7 +255,9 @@ describe('DashboardPage current-state analytics', () => {
 
   it('renders real process states and links attention bars to the OT workspace', async () => {
     successfulFetch()
+    const actor = userEvent.setup()
     renderDashboard()
+    await openView(actor, 'Avance')
     expect(await screen.findByRole('button', { name: /Habilitado · No iniciado: 1 OTs/ })).toBeTruthy()
     expect(screen.getByRole('button', { name: /Habilitado · Completado: 1 OTs/ })).toBeTruthy()
     const attention = screen.getByRole('list', { name: 'OTs con menor avance' })
@@ -255,9 +268,11 @@ describe('DashboardPage current-state analytics', () => {
     successfulFetch()
     const actor = userEvent.setup()
     renderDashboard()
+    await openView(actor, 'Avance')
     await actor.click(await screen.findByRole('button', { name: /Habilitado · No iniciado: 1 OTs/ }))
     expect(screen.getByText('Exploración')).toBeTruthy()
     expect(screen.getByText('1 de 2 OTs')).toBeTruthy()
+    await openView(actor, 'OTs')
     const summary = screen.getByRole('heading', { name: 'Resumen de OTs' }).closest('section') as HTMLElement
     expect(within(summary).getByRole('link', { name: 'OT-2402' })).toBeTruthy()
     expect(within(summary).queryByRole('link', { name: 'OT-2401' })).toBeNull()
@@ -299,6 +314,7 @@ describe('DashboardPage current-state analytics', () => {
     renderDashboard()
     const activeKpi = (await screen.findByText('OTs activas')).closest('.dashboard-kpi') as HTMLElement
     expect(activeKpi.textContent).toContain('2')
+    await openView(actor, 'Avance')
     await actor.click(screen.getByRole('button', { name: /Habilitado · No iniciado: 1 OTs/ }))
     await actor.click(screen.getByRole('button', { name: /^Sin iniciar1$/ }))
     expect(screen.getAllByRole('button', { name: /^Quitar filtro/ })).toHaveLength(2)
@@ -310,6 +326,7 @@ describe('DashboardPage current-state analytics', () => {
     successfulFetch()
     const actor = userEvent.setup()
     renderDashboard()
+    await openView(actor, 'Avance')
     await actor.click(await screen.findByRole('button', { name: /Minera Sur · 1 OTs .*Aplicar filtro global de cliente/ }))
     expect(screen.getByRole('combobox', { name: 'Cliente' }).textContent).toContain('Minera Sur')
     expect(screen.getByText('OTs en vista').parentElement?.textContent).toContain('1')
@@ -320,8 +337,10 @@ describe('DashboardPage current-state analytics', () => {
     successfulFetch(withOrders([...orders, noClient]))
     const actor = userEvent.setup()
     renderDashboard()
+    await openView(actor, 'Avance')
     await actor.click(await screen.findByRole('button', { name: /Sin cliente · 1 OTs .*Aplicar filtro global de cliente/ }))
     expect(screen.getByRole('combobox', { name: 'Cliente' }).textContent).toContain('Sin cliente')
+    await openView(actor, 'OTs')
     const summary = screen.getByRole('heading', { name: 'Resumen de OTs' }).closest('section') as HTMLElement
     expect(within(summary).getByRole('link', { name: 'OT-2406' })).toBeTruthy()
     expect(within(summary).queryByRole('link', { name: 'OT-2401' })).toBeNull()
@@ -331,6 +350,7 @@ describe('DashboardPage current-state analytics', () => {
     successfulFetch()
     const actor = userEvent.setup()
     renderDashboard()
+    await openView(actor, 'Avance')
     await actor.click(await screen.findByRole('button', { name: /Habilitado · No iniciado: 1 OTs/ }))
     expect(screen.getByRole('button', { name: /^Quitar filtro/ })).toBeTruthy()
     await actor.click(screen.getByRole('combobox', { name: 'Cliente' }))
@@ -351,7 +371,9 @@ describe('DashboardPage current-state analytics', () => {
     })
     const noTimestamp = currentOrder({ ot_id: 45, ot: 'OT-2405', production_completed: true, progress: 100 })
     successfulFetch(withOrders([...orders, pending, noTimestamp]))
+    const actor = userEvent.setup()
     renderDashboard()
+    await openView(actor, 'Período')
     const recent = (await screen.findByRole('heading', { name: 'Completadas recientemente' })).closest('section') as HTMLElement
     expect(within(recent).getByRole('link', { name: /Abrir OT-2404, producción completada/ })).toBeTruthy()
     expect(within(recent).queryByText('OT-2405')).toBeNull()
@@ -372,9 +394,11 @@ describe('DashboardPage current-state analytics', () => {
     successfulFetch(withOrders([...orders, pending]))
     const actor = userEvent.setup()
     renderDashboard()
+    await openView(actor, 'Avance')
     await actor.click(await screen.findByRole('button', { name: /^Avance 1–49%1$/ }))
     await actor.click(screen.getAllByText('Producción completa')[0].closest('.dashboard-kpi') as HTMLElement)
     expect(screen.getByText('0 de 3 OTs')).toBeTruthy()
+    await openView(actor, 'Avance')
     const processPanel = screen.getByRole('heading', { name: 'Estado por proceso' }).closest('section') as HTMLElement
     expect(within(processPanel).getByText('Sin OTs en esta vista')).toBeTruthy()
     expect(within(processPanel).queryByText('Sin ruta de fabricación')).toBeNull()
@@ -382,7 +406,9 @@ describe('DashboardPage current-state analytics', () => {
 
   it('keeps both process charts quiet when the selection has no manufacturing route', async () => {
     successfulFetch(withOrders([currentOrder({ processes: [] })]))
+    const actor = userEvent.setup()
     renderDashboard()
+    await openView(actor, 'Avance')
 
     const statusPanel = (await screen.findByRole('heading', { name: 'Estado por proceso' })).closest('section') as HTMLElement
     const averagePanel = screen.getByRole('heading', { name: 'Avance promedio por proceso' }).closest('section') as HTMLElement
@@ -395,7 +421,9 @@ describe('DashboardPage current-state analytics', () => {
 
   it('renders only persisted production activity from the API feed', async () => {
     successfulFetch()
+    const actor = userEvent.setup()
     renderDashboard()
+    await openView(actor, 'Período')
     const activity = (await screen.findByRole('heading', { name: 'Actividad reciente' })).closest('section') as HTMLElement
     expect(within(activity).getByRole('link', { name: 'OT-2401' })).toBeTruthy()
     expect(within(activity).getByText('Inició Armado')).toBeTruthy()
@@ -405,6 +433,7 @@ describe('DashboardPage current-state analytics', () => {
     successfulFetch()
     const actor = userEvent.setup()
     renderDashboard()
+    await openView(actor, 'Avance')
     const segment = await screen.findByRole('button', { name: /Habilitado · No iniciado: 1 OTs/ })
     segment.focus()
     await actor.keyboard('{Enter}')
@@ -424,9 +453,55 @@ describe('DashboardPage current-state analytics', () => {
 
   it('keeps labor compact when Tareo is unavailable', async () => {
     successfulFetch({ ...dashboardData, charts: { ...dashboardData.charts, man_hours_by_order_process: [] }, data_quality: { ...dashboardData.data_quality, tareo_available: false, notes: ['Tareo requiere una actualización de base.'] } })
+    const actor = userEvent.setup()
     renderDashboard()
+    await openView(actor, 'Período')
     expect(await screen.findByText('Sin HH validadas para el período.')).toBeTruthy()
+    await openView(actor, 'Avance')
     expect(screen.getByRole('heading', { name: 'Estado por proceso' })).toBeTruthy()
+  })
+
+  it('opens on Ahora, keeps the chosen view in the URL and restores it from a link', async () => {
+    successfulFetch()
+    const actor = userEvent.setup()
+    renderDashboard()
+    expect((await screen.findByRole('tab', { name: /^Ahora/ })).getAttribute('aria-selected')).toBe('true')
+    expect(screen.queryByRole('heading', { name: 'Resumen de OTs' })).toBeNull()
+    await openView(actor, 'OTs')
+    expect(screen.getByRole('heading', { name: 'Resumen de OTs' })).toBeTruthy()
+    await waitFor(() => expect(screen.getByLabelText('URL query').textContent).toContain('view=orders'))
+    cleanup()
+    successfulFetch()
+    renderDashboard({ entry: '/dashboard?period=current&from=2026-08-24&to=2026-09-06&view=period' })
+    expect((await screen.findByRole('tab', { name: /^Período/ })).getAttribute('aria-selected')).toBe('true')
+    expect(screen.getByRole('heading', { name: 'Actividad reciente' })).toBeTruthy()
+  })
+
+  it('lists real API alerts and pending work under Requiere atención', async () => {
+    successfulFetch({
+      ...dashboardData,
+      alerts: [
+        { code: 'ORDER_DELAYED', severity: 'alta', ot_id: 41, ot: 'OT-2401', message: 'La OT OT-2401 sigue en proceso después de su fecha de término programada (2026-09-01).' },
+        { code: 'ORDER_DELAYED', severity: 'alta', ot_id: 999, ot: 'OT-9999', message: 'La OT OT-9999 no pertenece a la vista.' },
+        { code: 'MISSING_FABRICATION_DATES', severity: 'media', ot_id: null, ot: null, message: '1 OT sin fecha de inicio de fabricación.' },
+      ],
+    })
+    renderDashboard()
+    const panel = (await screen.findByRole('heading', { name: 'Requiere atención' })).closest('section') as HTMLElement
+    expect(within(panel).getByText(/OT-2401 sigue en proceso/)).toBeTruthy()
+    expect(within(panel).getByRole('link', { name: 'Abrir OT-2401' }).getAttribute('href')).toBe('/orders/OT-2401')
+    expect(within(panel).queryByText(/OT-9999/)).toBeNull()
+    expect(within(panel).getByText('1 OT activa sin fecha de inicio de fabricación')).toBeTruthy()
+    expect(within(panel).getByText('Falta el jornal en 2 registros de tareo')).toBeTruthy()
+    expect(screen.getByRole('tab', { name: /^Ahora/ }).textContent).toContain('3')
+  })
+
+  it('says plainly when nothing needs attention', async () => {
+    const quiet = withOrders([currentOrder({ fabrication_start: '2026-08-25' })])
+    successfulFetch({ ...quiet, labor_quality: { ...quiet.labor_quality, unpriced_records: 0 } })
+    renderDashboard()
+    const panel = (await screen.findByRole('heading', { name: 'Requiere atención' })).closest('section') as HTMLElement
+    expect(within(panel).getByText('Nada requiere atención')).toBeTruthy()
   })
 
   it('presents API failures as failures, never zero analytics', async () => {
