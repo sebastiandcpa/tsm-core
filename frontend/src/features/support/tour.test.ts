@@ -28,12 +28,13 @@ describe('recorrido de bienvenida', () => {
     expect(steps[1]!.targets).toEqual(['.appbar__menu a.nav-toplevel[href="/orders"]'])
     // En tablet el menú está en ☰ arriba; en celular, en el botón «Menú» de abajo.
     expect(steps[1]!.fallbackTargets).toEqual(['.appbar__apps', '.mobile-dock__menu'])
-    // Fotografías de planta comparte el permiso del tareo y no añade línea:
-    // su descripción del menú ya dice qué es.
+    // Producción Planta solo tiene Órdenes y Tareo; las fotografías requieren
+    // el permiso independiente que la administración concede a otros roles.
     expect(steps[2]!.modules?.map((module) => [module.label, module.can])).toEqual([
       ['Tareo de producción', 'Puedes registrar las horas del turno.'],
-      ['Fotografías de planta', null],
     ])
+    expect(steps[0]!.body).toContain('Tienes 2 módulos disponibles.')
+    expect(JSON.stringify(steps)).not.toContain('Fotografías de planta')
   })
 
   it('un módulo sin permiso no aparece, y un grupo vacío tampoco', () => {
@@ -45,7 +46,7 @@ describe('recorrido de bienvenida', () => {
   it('el administrador recorre sus 13 módulos en 11 pasos', () => {
     const all = [
       'dashboard.view', 'ot.view', 'ot.create', 'production.tracking.view', 'planning.view', 'users.manage',
-      'attendance.view', 'production.labor.view', 'attendance.labor.compare', 'warehouse.view',
+      'attendance.view', 'production.labor.view', 'photos.view', 'attendance.labor.compare', 'warehouse.view',
       'requirements.view', 'reports.view', 'support.manage',
     ]
     const steps = buildTourSteps(user(all), 'Administrador del sistema')
