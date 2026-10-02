@@ -87,7 +87,7 @@ export function ExecutionPanel({ progressId, heading, titleId, onChanged, onClos
   const pending = useRef<{ signature: string; key: string } | null>(null)
   const base = `/api/v1/production/progress/${progressId}`
   useEffect(() => {
-    if (assignmentOpen) document.getElementById('execution-assignment-form')?.scrollIntoView?.({ block: 'nearest', behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })
+    if (assignmentOpen) document.getElementById('execution-assignment-form')?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' })
   }, [assignmentOpen])
 
   async function refresh(signal?: AbortSignal) {

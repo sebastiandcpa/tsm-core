@@ -423,7 +423,7 @@ describe('DrivePicker helpers', () => {
 })
 
 describe('cascade loader', () => {
-  it('staggers three dots and holds them still under reduced motion', () => {
+  it('staggers three dots in a continuous wave', () => {
     // La primitiva vive con los estados de página: el splash "Validando
     // sesión" la usa antes de que exista el chunk autenticado.
     const css = readFileSync('src/styles/workspace.css', 'utf8')
@@ -444,27 +444,12 @@ describe('cascade loader', () => {
     expect(css).not.toContain('.media-wave')
     expect(css).not.toContain('.drive-picker-skeleton')
 
-    // Reduced motion keeps a cascade. The dots stop travelling, but they still
-    // fade and swell one after another, because `animation: none` left the user
-    // staring at three dead dots and reading the application as frozen.
-    const reducedMotion = css.slice(css.indexOf('@media (prefers-reduced-motion: reduce)'))
-    expect(reducedMotion).toContain('.cascade-loader > i { animation-name: tsm-cascade-quiet; }')
-    expect(reducedMotion).not.toContain('.cascade-loader > i { animation: none')
-
-    const quiet = css.slice(css.indexOf('@keyframes tsm-cascade-quiet'))
-    const quietBody = quiet.slice(0, quiet.indexOf('@media'))
-    expect(quietBody).toContain('opacity: .3')
-    expect(quietBody).toContain('opacity: 1')
-    expect(quietBody).toContain('scale(.82)')
-    // No meaningful travel: that is the whole point of honouring the preference.
-    expect(quietBody).not.toContain('translateY')
-    // The duration, the stagger and the loop are inherited from the base rule,
-    // so both motion levels tell the same 1-2-3 story.
-    expect(reducedMotion).not.toContain('animation-delay')
-    expect(reducedMotion).not.toContain('animation-duration')
+    // La ola corre siempre, aunque el sistema pida menos movimiento: decisión
+    // de producto (ver src/styles/motionPolicy.test.ts).
+    expect(css).not.toContain('tsm-cascade-quiet')
 
     // A stray closing brace once ended the stylesheet early, which silently
-    // dropped the reduced-motion block the browser never got to apply.
+    // dropped every rule after it.
     let depth = 0
     let unbalanced = 0
     for (const character of css) {

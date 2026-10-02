@@ -678,14 +678,3 @@ html[data-surface='login'] body {
   .login-modal__dialog footer { flex-direction: column-reverse; }
   .login-modal__dialog footer .login-submit { width: 100%; }
 }
-
-@media (prefers-reduced-motion: reduce) {
-  /* Las franjas quedan quietas: el texto «Verificando acceso» ya avisa. */
-  .login-submit.is-pending { animation: none; }
-  .login-shell > .login-feedback .login-notice { animation: none; }
-  /* La flecha y el destello se conservan: duran menos de un segundo, son
-     horizontales y no se repiten; confirman el acceso. */
-  .login-submit__label { animation: none; }
-  .login-submit { transition: none; }
-  .login-submit:active:not(:disabled) { transform: none; }
-}

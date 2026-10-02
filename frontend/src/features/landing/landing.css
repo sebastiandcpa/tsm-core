@@ -32,9 +32,6 @@ html:has(.landing) body {
 }
 html:has(.landing) { scroll-behavior: smooth; }
 html:has(.landing) :target { scroll-margin-top: 100px; }
-@media (prefers-reduced-motion: reduce) {
-  html:has(.landing) { scroll-behavior: auto; }
-}
 .landing ::selection { background: #c8dcef; color: var(--ink); }
 .landing :focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
 .landing a { text-underline-offset: 3px; }
@@ -44,7 +41,7 @@ html:has(.landing) :target { scroll-margin-top: 100px; }
 
 /* ---------- Entradas al hacer scroll ----------
    Sólo se ocultan cuando `useLandingMotion` activó `landing--motion`: sin JS
-   o con movimiento reducido, todo el contenido queda visible desde el inicio. */
+   todo el contenido queda visible desde el inicio. */
 .landing--motion [data-reveal] {
   opacity: 0;
   transition: opacity 800ms var(--ease), transform 1000ms var(--ease), clip-path 1100ms var(--ease);
@@ -441,22 +438,21 @@ html:has(.landing) :target { scroll-margin-top: 100px; }
 }
 
 /* ---------- Movimiento ----------
-   Todo lo que se anima solo, o sigue al scroll, vive aquí: con movimiento
-   reducido la página queda completa y quieta. */
-@media (prefers-reduced-motion: no-preference) {
-  .landing__headline-line > span { animation: landing-rise 1100ms var(--ease) both; }
-  .landing__headline-line + .landing__headline-line > span { animation-delay: 140ms; }
-  .landing__route span { animation: landing-route-lit 4800ms infinite; animation-delay: calc(var(--i) * 1200ms); }
-  .landing__route span::after { animation: landing-route-wire 4800ms infinite; animation-delay: calc(var(--i) * 1200ms); }
-  .landing__hero-visual { animation: landing-reveal-left 1300ms var(--ease) 100ms both; }
-  .landing__hero-visual img { transform: translate3d(0, calc((var(--p, .35) - .35) * -110px), 0); will-change: transform; }
-  .landing__pin::before { animation: landing-ping 2200ms infinite; }
-  .landing__bridge-wire i { animation: landing-travel 2800ms cubic-bezier(.6, 0, .4, 1) infinite; }
-  .landing__bridge-core + .landing__bridge-side .landing__bridge-wire i { animation-delay: 1400ms; }
-  .landing__bridge-core::after { animation: landing-ring 2800ms ease-out 1200ms infinite; }
-  .landing__benefit-image img { transform: translate3d(0, calc((var(--p, .5) - .5) * -80px), 0); }
-  .landing__coverage[data-state='full']::before { animation: landing-ping 2400ms infinite; }
-}
+   Todo lo que se anima solo, o sigue al scroll, vive aquí. Corre siempre,
+   aunque el sistema pida reducir el movimiento: decisión de producto (ver
+   styles/motionPolicy.test.ts). */
+.landing__headline-line > span { animation: landing-rise 1100ms var(--ease) both; }
+.landing__headline-line + .landing__headline-line > span { animation-delay: 140ms; }
+.landing__route span { animation: landing-route-lit 4800ms infinite; animation-delay: calc(var(--i) * 1200ms); }
+.landing__route span::after { animation: landing-route-wire 4800ms infinite; animation-delay: calc(var(--i) * 1200ms); }
+.landing__hero-visual { animation: landing-reveal-left 1300ms var(--ease) 100ms both; }
+.landing__hero-visual img { transform: translate3d(0, calc((var(--p, .35) - .35) * -110px), 0); will-change: transform; }
+.landing__pin::before { animation: landing-ping 2200ms infinite; }
+.landing__bridge-wire i { animation: landing-travel 2800ms cubic-bezier(.6, 0, .4, 1) infinite; }
+.landing__bridge-core + .landing__bridge-side .landing__bridge-wire i { animation-delay: 1400ms; }
+.landing__bridge-core::after { animation: landing-ring 2800ms ease-out 1200ms infinite; }
+.landing__benefit-image img { transform: translate3d(0, calc((var(--p, .5) - .5) * -80px), 0); }
+.landing__coverage[data-state='full']::before { animation: landing-ping 2400ms infinite; }
 @keyframes landing-rise { from { transform: translateY(105%); } }
 @keyframes landing-reveal-left { from { clip-path: inset(0 0 0 100%); } }
 @keyframes landing-route-lit { 0%, 24% { color: var(--ink); } 30%, 100% { color: var(--muted); } }
@@ -464,9 +460,6 @@ html:has(.landing) :target { scroll-margin-top: 100px; }
 @keyframes landing-ping { 0% { box-shadow: 0 0 0 0 rgba(183, 91, 43, .55); } 70%, 100% { box-shadow: 0 0 0 9px rgba(183, 91, 43, 0); } }
 @keyframes landing-travel { 0% { left: 0; opacity: 0; } 12%, 88% { opacity: 1; } 100% { left: calc(100% - 8px); opacity: 0; } }
 @keyframes landing-ring { 0% { opacity: .7; transform: scale(1); } 100% { opacity: 0; transform: scale(1.16); } }
-@media (prefers-reduced-motion: reduce) {
-  .landing *, .landing *::before, .landing *::after { animation: none !important; transition: none !important; }
-}
 
 /* ---------- Pantallas medianas ---------- */
 @media (max-width: 1000px) {

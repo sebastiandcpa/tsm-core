@@ -55,8 +55,10 @@ describe('login responsive contract', () => {
     expect(focus).toContain('outline-offset: -5px')
   })
 
-  it('respects reduced-motion preferences', () => {
-    expect(css).toContain('@media (prefers-reduced-motion: reduce)')
-    expect(css).toContain('.login-submit__label { animation: none; }')
+  // Decisión de producto: el acceso se anima aunque el sistema pida menos
+  // movimiento (ver src/styles/motionPolicy.test.ts).
+  it('keeps the submit animation even when the system asks for less motion', () => {
+    expect(css).not.toContain('prefers-reduced-motion')
+    expect(css).not.toContain('.login-submit__label { animation: none; }')
   })
 })

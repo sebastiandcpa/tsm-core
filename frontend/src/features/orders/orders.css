@@ -832,23 +832,6 @@
    shimmer grid or a progress bar that would be inventing a percentage. */
 .drive-picker__loading { display: grid; width: 100%; justify-items: center; gap: 9px; padding: 26px 0; }
 .drive-picker__loading > span { color: var(--tsm-fg-subtle); font-size: 11px; font-weight: 700; }
-@media (prefers-reduced-motion: reduce) {
-  .summary-cell--filter,
-  .summary-cell--filter::before { transition: none; }
-  .orders-card,
-  .orders-view-toggle button,
-  .orders-active-filters__chips button { transition: none; }
-  .orders-card:hover,
-  .orders-view-toggle button:active,
-  .orders-active-filters__chips button:active { transform: none; }
-  .photo-lightbox__preview,
-  .photo-lightbox__full,
-  .photo-lightbox__step,
-  .document-preview__stage iframe,
-  .document-preview__stage > img { transition: none; }
-  .photo-lightbox,
-  .document-preview { backdrop-filter: none; }
-}
 
 /* Activity centre drawer: messages, audit history and incidents float over the
    OT instead of pushing the operational panels further down the page. */
@@ -1208,9 +1191,6 @@
 .order-note__error { margin: 0; color: var(--tsm-danger-fg); font-size: 11.5px; }
 .order-note__actions { display: flex; justify-content: flex-end; gap: 6px; }
 
-@media (prefers-reduced-motion: reduce) {
-  .order-note__trigger { transition: none; }
-}
 
 /* ------------------------------------------------------------------------
    Documento de origen por PDF: subir, analizar, revisar y confirmar.

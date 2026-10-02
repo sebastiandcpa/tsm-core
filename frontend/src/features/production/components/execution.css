@@ -305,13 +305,3 @@
   .execution-completion__actions .execution-button { min-height: 42px; }
   .execution-trace__content section:first-child { grid-row: auto; }
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .production-operation-modal,
-  .execution-loading i { animation: none; }
-  .execution-button,
-  .execution-row-actions button,
-  .execution-optional-actions button,
-  .execution-switch > span,
-  .execution-switch > span i { transition: none; }
-}

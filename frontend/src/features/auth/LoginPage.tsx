@@ -54,13 +54,6 @@ type SubmitPhase = 'idle' | 'pending' | 'success'
 
 /** Tiempo que se ve la confirmación antes de entrar al sistema. */
 const SUCCESS_HOLD_MS = 700
-const SUCCESS_HOLD_REDUCED_MS = 500
-
-function prefersReducedMotion() {
-  return typeof window !== 'undefined'
-    && typeof window.matchMedia === 'function'
-    && window.matchMedia('(prefers-reduced-motion: reduce)').matches
-}
 
 function wait(ms: number) {
   return new Promise<void>((resolve) => { window.setTimeout(resolve, ms) })
@@ -283,7 +276,7 @@ export function LoginPage({ onLoginSuccess, initialMode = 'login' }: LoginPagePr
         // La contraseña no se queda en memoria mientras se ve la confirmación.
         setPassword('')
         setPhase('success')
-        await wait(prefersReducedMotion() ? SUCCESS_HOLD_REDUCED_MS : SUCCESS_HOLD_MS)
+        await wait(SUCCESS_HOLD_MS)
         onLoginSuccess()
       } else {
         setPhase('idle')
@@ -351,7 +344,7 @@ export function LoginPage({ onLoginSuccess, initialMode = 'login' }: LoginPagePr
       setPassword('')
       setPasswordConfirmation('')
       setPhase('success')
-      await wait(prefersReducedMotion() ? SUCCESS_HOLD_REDUCED_MS : SUCCESS_HOLD_MS)
+      await wait(SUCCESS_HOLD_MS)
       onLoginSuccess()
     } catch (reason) {
       setFeedback({

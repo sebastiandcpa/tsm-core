@@ -80,12 +80,15 @@ afterEach(() => {
 })
 
 describe('recorrido público de la OT', () => {
-  it('muestra todas las etapas sin fijar la sección con movimiento reducido', () => {
+  // Decisión de producto: la landing se anima aunque el sistema pida menos
+  // movimiento (ver src/styles/motionPolicy.test.ts).
+  it('anima el recorrido aunque el sistema pida reducir el movimiento', () => {
     reduced = true
     const { container } = render(<Fixture />)
-    expect(container.querySelector('.landing--story-motion')).toBeNull()
-    expect(container.querySelector('.landing--motion')).toBeNull()
-    expect(container.querySelector('[data-story]')?.classList.contains('is-step-3')).toBe(true)
+    expect(container.querySelector('.landing--story-motion')).toBeTruthy()
+    expect(container.querySelector('.landing--motion')).toBeTruthy()
+    expect(container.querySelector('[data-step].is-active')?.textContent).toBe('Paso 0')
+    expect(preferenceListeners.size).toBe(0)
   })
 
   it('libera la sección cuando no cabe, y restaura el recorrido al ampliar la pantalla', () => {
@@ -113,16 +116,12 @@ describe('recorrido público de la OT', () => {
     expect(container.querySelector('[data-story]')?.classList.contains('is-step-3')).toBe(false)
   })
 
-  it('responde a cambios de la preferencia del sistema sin recargar', () => {
+  it('no se apaga si la preferencia del sistema cambia con la página abierta', () => {
     const { container } = render(<Fixture />)
     expect(container.querySelector('.landing--story-motion')).toBeTruthy()
     changePreference(true)
-    expect(container.querySelector('.landing--story-motion')).toBeNull()
-    expect(container.querySelector('.landing--motion')).toBeNull()
-    expect(container.querySelector('[data-story]')?.classList.contains('is-step-3')).toBe(true)
-    changePreference(false)
     expect(container.querySelector('.landing--story-motion')).toBeTruthy()
-    expect(container.querySelector('[data-step].is-active')?.textContent).toBe('Paso 0')
+    expect(container.querySelector('.landing--motion')).toBeTruthy()
   })
 
   it('identifica la sección actual también en la navegación móvil', () => {
@@ -131,13 +130,11 @@ describe('recorrido público de la OT', () => {
     expect([...links].every((link) => link.getAttribute('aria-current') === 'location')).toBe(true)
   })
 
-  it('retira observadores, preferencias y frames pendientes al desmontarse', () => {
+  it('retira observadores y frames pendientes al desmontarse', () => {
     const { unmount } = render(<StrictMode><Fixture /></StrictMode>)
-    expect(preferenceListeners.size).toBe(1)
     act(() => window.dispatchEvent(new Event('scroll')))
     expect(frameCallbacks.size).toBe(1)
     unmount()
-    expect(preferenceListeners.size).toBe(0)
     expect(frameCallbacks.size).toBe(0)
     expect(disconnect).toHaveBeenCalled()
   })

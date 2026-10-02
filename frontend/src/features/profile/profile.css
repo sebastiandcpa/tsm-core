@@ -513,18 +513,3 @@
   .profile-avatar { width: 44px; height: 44px; flex-basis: 44px; }
   .profile-hero h2 { font-size: 19px; }
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .profile-toast { animation: none; }
-  .profile-modules a,
-  .profile-password-input button,
-  .profile-requirements li,
-  .profile-requirements__mark,
-  .profile-strength__label strong { transition: none; }
-  /* El medidor no se congela: su desplazamiento es la respuesta a lo que se
-     escribe, no decoración. Con movimiento reducido recorre lo mismo en un
-     tramo corto y sin curva. */
-  .profile-strength__needle,
-  .profile-strength__fill { transition: transform 120ms linear; }
-  .profile-requirements li.is-met .profile-requirements__mark { transform: none; }
-}

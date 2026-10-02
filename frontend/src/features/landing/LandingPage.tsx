@@ -41,7 +41,7 @@ import './landing.css'
  * queda fija mientras una OT de ejemplo se arma por etapas (componentes,
  * procesos, registros). Esa OT es un esquema y lo dice en pantalla; sus filas
  * son tipos de pieza de una torre ventada, no datos de una orden real. El
- * movimiento vive en `useLandingMotion.ts` y respeta `prefers-reduced-motion`.
+ * movimiento vive en `useLandingMotion.ts` y corre siempre.
  */
 
 /**

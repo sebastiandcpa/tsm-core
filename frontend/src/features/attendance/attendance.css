@@ -105,9 +105,6 @@
 }
 .attendance-nav button[aria-current] .attendance-glyph { color: var(--tone-fg); }
 .attendance-nav button:focus-visible { outline: 2px solid var(--tsm-border-focus); outline-offset: -1px; }
-@media (prefers-reduced-motion: reduce) {
-  .attendance-nav button, .attendance-nav .attendance-glyph { transition: none; }
-}
 .attendance-register__filters { display: flex; flex-wrap: wrap; gap: 10px 14px; padding: 12px 16px; align-items: end; }
 .attendance-register__filters--bar { border-block: 1px solid var(--tsm-line-inner); background: var(--tsm-bg-surface-subtle); }
 .attendance-register__filters label { display: flex; flex-direction: column; gap: 5px; min-width: 150px; color: var(--tsm-fg-subtle); font-size: var(--tsm-type-caption); font-weight: 600; }
@@ -674,7 +671,6 @@ button.attendance-distribution__row:focus-visible { outline: 2px solid var(--tsm
 .attendance-move.is-fresh.is-in { --fresh: var(--att-in-bg); }
 .attendance-move.is-fresh.is-out { --fresh: var(--att-exit-bg); }
 @keyframes attendance-move-fresh { 0%, 60% { background: var(--fresh); } 100% { background: transparent; } }
-@media (prefers-reduced-motion: reduce) { .attendance-move.is-fresh { animation: none; background: var(--fresh); } }
 
 /* ----- Cajón de detalle ----- */
 .attendance-drawer {
@@ -700,9 +696,6 @@ button.attendance-distribution__row:focus-visible { outline: 2px solid var(--tsm
   animation: attendance-drawer-in .22s ease-out;
 }
 @keyframes attendance-drawer-in { from { transform: translateY(8px); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) {
-  .attendance-drawer__panel { animation: none; }
-}
 .attendance-drawer__head {
   display: flex;
   align-items: center;
@@ -1162,9 +1155,6 @@ button.attendance-distribution__row:focus-visible { outline: 2px solid var(--tsm
   .attendance-calendar__grid { gap: 4px; }
   .attendance-calendar__day { min-height: 56px; padding: 5px 6px 10px; }
   .attendance-calendar__holiday, .attendance-calendar__counts { display: none; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .attendance-calendar__day, .attendance-calendar__month button { transition: none; }
 }
 
 .attendance-shift-list { list-style: none; margin: 12px 0; padding: 0; }
@@ -1768,7 +1758,6 @@ thead .attendance-timesheet__who { z-index: 3; }
 .attendance-switch input:checked + span { background: var(--tsm-brand-solid); }
 .attendance-switch input:checked + span::after { transform: translateX(12px); }
 .attendance-switch input:focus-visible + span { outline: 2px solid var(--tsm-border-focus); outline-offset: 2px; }
-@media (prefers-reduced-motion: reduce) { .attendance-switch span, .attendance-switch span::after { transition: none; } }
 
 /* ------------------------------------------------------------------------
    Calendario: encabezado claro (mes y vista), cifras en línea, domingos en

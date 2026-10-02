@@ -509,15 +509,6 @@
   .is-drawer-open .appbar__right { visibility: hidden; }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .appbar__menu,
-  .appbar__item,
-  .appbar__icon,
-  .appbar__user,
-  .skip-link { transition-duration: 0s; }
-  .appbar__icon:active { transform: none; }
-}
-
 /* Encabezado C: módulos junto a la marca y búsqueda de OT en el espacio
    entre la navegación y las utilidades, todo en la misma fila. */
 .appbar__shell {
@@ -798,8 +789,4 @@
   :root[data-nav='rail'] .appbar__trail > span[aria-hidden] { color: var(--tsm-border-strong); }
   :root[data-nav='rail'] .appbar__trail > strong { overflow: hidden; color: var(--tsm-fg-default); font-weight: 600; text-overflow: ellipsis; }
   :root[data-nav='rail'] .appbar__search { max-width: 340px; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  :root[data-nav='rail'] .appbar__menu .appbar__item > span { transition: none; }
 }

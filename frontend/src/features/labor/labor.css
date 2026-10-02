@@ -369,9 +369,6 @@
   .labor-entry__remove { grid-column: 2; grid-row: 2; justify-self: end; min-height: 48px; font-size: 14px; color: var(--tsm-danger-fg); }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .labor-segmented button { transition: none; }
-}
 
 /* ===== CONFIRMAR EL RETIRO DE HORAS =====
    Quitar horas es irreversible. El diálogo nombra a quién y en qué OT antes

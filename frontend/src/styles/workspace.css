@@ -615,15 +615,3 @@
   0%, 60%, 100% { transform: translateY(0) scale(1); opacity: .38; }
   30% { transform: translateY(var(--cascade-rise)) scale(1.06); opacity: 1; }
 }
-
-/* Reduced motion must not read as broken. The dots stop travelling, but they
-   still fade and swell in the same 1-2-3 order, so the cue keeps saying "working"
-   with no meaningful movement. */
-@keyframes tsm-cascade-quiet {
-  0%, 60%, 100% { transform: scale(.82); opacity: .3; }
-  30% { transform: scale(1); opacity: 1; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .cascade-loader > i { animation-name: tsm-cascade-quiet; }
-}

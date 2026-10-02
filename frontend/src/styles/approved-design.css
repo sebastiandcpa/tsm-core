@@ -466,13 +466,6 @@ select optgroup { font-weight: 700; }
   .workspace-modal__header .icon-button { min-height: 44px; }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .button { transform: none !important; transition-duration: 0s; }
-  .filter-menu__trigger svg { transition-duration: 0s; }
-  .progress-track > span,
-  .production-process-sidebar__bar,
-  .orders-table tbody .col-ot svg { transition-duration: 0s; }
-}
 
 /* Tabla B: cabecera clara y firme, selección tonal con marca lateral. */
 .data-table thead th { font-weight: 700; }

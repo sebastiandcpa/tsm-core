@@ -224,12 +224,6 @@
 .requirement-detail-table .toolbar-select select { height: 30px; width: 100%; font-size: 12px; }
 .requirement-observations-card .panel-body p { margin: 0; color: var(--tsm-fg-subtle); font-size: 12.5px; line-height: 1.5; }
 
-@media (prefers-reduced-motion: reduce) {
-  /* Sigue habiendo señal de que se está guardando (el relleno salta de tramo
-     en tramo y el texto cambia), pero sin animación continua. */
-  .requirement-save__fill { transition: none; }
-  .requirement-save__spinner { animation: none; }
-}
 
 @media (max-width: 1024px) {
   .requirement-header-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }

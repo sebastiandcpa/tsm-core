@@ -152,11 +152,6 @@ a.notifications__row:hover { background: var(--tsm-bg-hover); }
 .notifications__quiet:focus-visible,
 .notifications__pref-orders button:focus-visible { outline: 2px solid var(--tsm-border-focus); outline-offset: 1px; }
 
-@media (prefers-reduced-motion: reduce) {
-  .notifications__tab,
-  .notifications__switch span,
-  .notifications__switch span::after { transition: none; }
-}
 @media (max-width: 520px) {
   .notifications__panel { position: fixed; top: calc(var(--tsm-navbar-height) + 6px); right: 8px; left: 8px; width: auto; }
 }

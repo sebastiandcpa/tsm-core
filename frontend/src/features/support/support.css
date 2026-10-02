@@ -161,10 +161,6 @@
 .tour__skip:hover { color: var(--tsm-fg-default); text-decoration: underline; text-underline-offset: 2px; }
 .tour__skip:focus-visible { outline: 2px solid var(--tsm-border-focus); outline-offset: 2px; }
 
-@media (prefers-reduced-motion: reduce) {
-  .support-type,
-  .tour__spot { transition: none; }
-}
 @media (max-width: 520px) {
   .help-menu__panel { position: fixed; top: calc(var(--tsm-navbar-height) + 6px); right: 8px; left: 8px; width: auto; }
 }

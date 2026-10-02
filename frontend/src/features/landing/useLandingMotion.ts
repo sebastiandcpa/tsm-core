@@ -10,23 +10,25 @@ import { useLayoutEffect, type RefObject } from 'react'
  * Cuatro piezas:
  *
  * - `[data-reveal]`: el bloque entra cuando aparece en pantalla. Sólo se oculta
- *   si hay movimiento; sin JS o con movimiento reducido todo queda visible.
+ *   cuando el efecto ya corre; sin JS todo queda visible.
  * - `[data-scrub]`: recibe `--p`, de 0 a 1, según cuánto ha recorrido la
  *   pantalla sobre él. Con `data-scrub="pin"` el recorrido es el de una
  *   sección alta con un hijo `sticky`.
  * - `[data-story]`: la sección fija de «Cómo funciona». Marca el paso activo
  *   y acumula `is-step-1…3` para que la OT de ejemplo se arme por etapas.
- *   Con movimiento reducido o si el contenido no cabe en el viewport, muestra
- *   el esquema completo en el flujo normal de la página.
+ *   Si el contenido no cabe en el viewport, muestra el esquema completo en el
+ *   flujo normal de la página.
  * - Cabecera: `landing--scrolled`, `--landing-progress` y el subrayado de la
  *   sección visible en la navegación.
+ *
+ * El movimiento corre siempre, aunque el sistema operativo pida reducirlo:
+ * es una decisión de producto (ver `styles/motionPolicy.test.ts`).
  */
 export function useLandingMotion(rootRef: RefObject<HTMLElement | null>) {
   useLayoutEffect(() => {
     const root = rootRef.current
     if (!root) return
 
-    const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)')
     const reveals = Array.from(root.querySelectorAll<HTMLElement>('[data-reveal]'))
     let observer: IntersectionObserver | null = null
     const scrubs = Array.from(root.querySelectorAll<HTMLElement>('[data-scrub]'))
@@ -78,18 +80,16 @@ export function useLandingMotion(rootRef: RefObject<HTMLElement | null>) {
     const fitStory = () => {
       // Medir la composición fija antes de activarla evita recortes también
       // con zoom, fuentes de respaldo y teléfonos en horizontal.
-      root.classList.toggle('landing--story-motion', !motionPreference.matches)
+      root.classList.add('landing--story-motion')
       const top = parseFloat(getComputedStyle(root).getPropertyValue('--landing-sticky-top')) || 0
-      storyMotion = !motionPreference.matches && !!storyGrid
+      storyMotion = !!storyGrid
         && storyGrid.getBoundingClientRect().height + top + 24 <= window.innerHeight
       root.classList.toggle('landing--story-motion', storyMotion)
       if (!storyMotion) setStep(steps.length - 1)
     }
 
     const configureMotion = () => {
-      observer?.disconnect()
-      observer = null
-      const enabled = !motionPreference.matches && 'IntersectionObserver' in window
+      const enabled = 'IntersectionObserver' in window
       root.classList.toggle('landing--motion', enabled)
       if (enabled) {
         observer = new IntersectionObserver((entries) => {
@@ -110,7 +110,6 @@ export function useLandingMotion(rootRef: RefObject<HTMLElement | null>) {
       const viewport = window.innerHeight
       for (const element of scrubs) {
         if (element === story && !storyMotion) continue
-        if (element !== story && motionPreference.matches) continue
         const rect = element.getBoundingClientRect()
         if (rect.bottom < -viewport || rect.top > viewport * 2) continue
         let progress: number
@@ -136,20 +135,17 @@ export function useLandingMotion(rootRef: RefObject<HTMLElement | null>) {
       currentSection = undefined
       schedule()
     }
-    const preferenceChanged = () => { configureMotion(); relayout() }
 
     setStep(0)
     configureMotion()
     update()
     window.addEventListener('scroll', schedule, { passive: true })
     window.addEventListener('resize', relayout)
-    motionPreference.addEventListener('change', preferenceChanged)
     void document.fonts?.ready.then(relayout)
     return () => {
       disposed = true
       window.removeEventListener('scroll', schedule)
       window.removeEventListener('resize', relayout)
-      motionPreference.removeEventListener('change', preferenceChanged)
       if (frame) window.cancelAnimationFrame(frame)
       observer?.disconnect()
       root.classList.remove('landing--motion', 'landing--story-motion', 'landing--scrolled')

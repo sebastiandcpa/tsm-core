@@ -45,14 +45,6 @@ afterEach(() => {
 })
 
 describe('inline photo viewer', () => {
-  it('removes media transitions when the user prefers reduced motion', () => {
-    const css = readFileSync('src/features/orders/orders.css', 'utf8')
-    const reducedMotion = css.slice(css.indexOf('@media (prefers-reduced-motion: reduce)'))
-    expect(reducedMotion).toContain('.photo-lightbox__full')
-    expect(reducedMotion).toContain('.document-preview__stage iframe')
-    expect(reducedMotion).toContain('transition: none')
-  })
-
   it('loads a 1024 preview before revealing the original', () => {
     renderLightbox()
 
