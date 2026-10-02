@@ -89,3 +89,36 @@ class PhotoInboxChange(db.Model):
 @event.listens_for(PhotoInboxChange, 'before_delete')
 def immutable_photo_history(_mapper, _connection, _target):
     raise ValueError('El historial fotográfico no se modifica: registra una nueva corrección.')
+
+
+class PhotoQueueRetry(db.Model):
+    """Reintentos automáticos de una foto de la bandeja (20261002_0084).
+
+    Tabla aparte para no cambiar el mapeo de ``bandeja_fotografias``: una base
+    sin esta revisión sigue sirviendo la galería, sólo sin espera creciente.
+    """
+    __tablename__ = 'reintentos_fotografia_bandeja'
+    foto_id = db.Column(db.Integer, db.ForeignKey('bandeja_fotografias.id', ondelete='CASCADE'), primary_key=True)
+    intentos = db.Column(db.Integer, nullable=False, default=0, server_default='0')
+    proximo_intento = db.Column(db.DateTime, nullable=False, default=utc_now)
+    ultimo_error = db.Column(db.String(120))
+    #: Agotó los intentos automáticos: el consumidor ya no la toma hasta que
+    #: alguien la vuelva a enviar o cambie su tareo.
+    detenida = db.Column(db.Boolean, nullable=False, default=False, server_default='false')
+    fecha_actualizacion = db.Column(db.DateTime, nullable=False, default=utc_now, onupdate=utc_now)
+    __table_args__ = (
+        db.CheckConstraint('intentos >= 0', name='ck_reintentos_foto_intentos'),
+        db.Index('ix_reintentos_foto_proximo', 'detenida', 'proximo_intento'),
+    )
+
+
+class QueueConsumer(db.Model):
+    """Última vuelta de cada consumidor de cola, legible desde cualquier proceso."""
+    __tablename__ = 'consumidores_cola'
+    nombre = db.Column(db.String(60), primary_key=True)
+    ultima_vuelta = db.Column(db.DateTime, nullable=False, default=utc_now)
+    ultima_vuelta_ok = db.Column(db.DateTime)
+    procesadas = db.Column(db.Integer, nullable=False, default=0, server_default='0')
+    errores = db.Column(db.Integer, nullable=False, default=0, server_default='0')
+    ultimo_error = db.Column(db.String(200))
+    proceso = db.Column(db.String(120))

@@ -17,13 +17,22 @@ import type { AttendanceExport, ReportRow } from './features/attendance/attendan
 // Página de revisión local. Todas las respuestas son ficticias y permanecen en el navegador.
 const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
 document.documentElement.dataset.attendancePreview = 'true'
+// Permite revisar una quincena completa sin alterar la fecha ni datos reales.
+const previewParams = new URLSearchParams(location.search)
+const exampleFrom = previewParams.get('example_from')
+const exampleTo = previewParams.get('example_to')
 try {
+  if (exampleFrom && exampleTo && /^\d{4}-\d{2}-\d{2}$/.test(exampleFrom) && /^\d{4}-\d{2}-\d{2}$/.test(exampleTo)
+    && exampleFrom <= exampleTo && exampleTo <= today && Date.parse(exampleTo) - Date.parse(exampleFrom) <= 30 * 86400000) {
+    sessionStorage.setItem('tsm.attendance.timesheet.range', JSON.stringify([exampleFrom, exampleTo]))
+    sessionStorage.setItem('tsm.attendance.timesheet.period', '"fortnight"')
+  }
   const previewGroup = sessionStorage.getItem('tsm.attendance.exports.group')
   if (!previewGroup || previewGroup === '""') sessionStorage.setItem('tsm.attendance.exports.group', '"PRODUCTION"')
 } catch { /* La vista ficticia también funciona sin almacenamiento del navegador. */ }
 const names = ['Ana Torres', 'Bruno Salazar', 'Carla Mendoza', 'Diego Rojas', 'Elena Vargas', 'Fernando Paredes', 'Gabriela León', 'Hugo Castro', 'Inés Ramírez', 'Javier Quispe', 'Karla Ruiz', 'Luis Medina']
 const people = names.map((name, index) => ({ id: index + 1, person_id: index + 1, hikvision_person_id: String(1001 + index), code: String(1001 + index), name,
-  document: String(70000001 + index), group: index % 4 === 0 ? 'OFFICE_SAC' : 'PRODUCTION', active: true, payroll_type: 'PLANILLA',
+  document: String(70000001 + index), group: index % 4 === 0 ? 'OFFICE_SAC' : 'PRODUCTION', active: true, payroll_type: index % 3 === 2 ? 'RHP' : 'PLANILLA',
   worker_category: index % 4 === 0 ? 'EMPLEADO' : 'OBRERO', report_company: index % 4 === 0 ? 'Oficina de ejemplo' : 'TSM SAC', report_contract: 'Contrato de ejemplo',
   position: index % 4 === 0 ? 'Administración' : 'Operario', last_event_at: null, inactive_since: null, inactive_reason: '', shift_assignments: [], birth_date: index % 3 === 0 ? `199${index % 10}-${String(index % 12 + 1).padStart(2, '0')}-${String(index + 5).padStart(2, '0')}` : null,
   current_schedule: 'Planta · 07:00–16:00', review: index % 3 === 0 ? 1 : 0,
@@ -71,7 +80,7 @@ const fictionalReport = (params: URLSearchParams): AttendanceExport => {
     const withoutMarks = sunday || reason !== null
     return {
       date, person_id: person.id, person_code: person.code, name: person.name, group: person.group,
-      payroll_type: 'PLANILLA', company: person.report_company, contract: person.report_contract,
+      payroll_type: person.payroll_type as 'PLANILLA' | 'RHP', company: person.report_company, contract: person.report_contract,
       shift: 'DAY_PLANT', holiday: false,
       first_in: withoutMarks ? null : `${date}T07:${index % 5 === 0 ? '30' : '00'}:00-05:00`,
       last_out: withoutMarks ? null : `${date}T${extra ? '17' : '16'}:00:00-05:00`,
@@ -113,9 +122,26 @@ window.fetch = async (input, init) => {
     devices: [{ id: 1, name: 'Terminal de ejemplo', model: 'DS-K1T342', location: 'Ingreso', serial_number: null, status: 'ONLINE', active: true, paired: true, last_seen_at: new Date().toISOString(), last_event_at: null }] })
   if (pathname.endsWith('/attendance/timesheet')) {
     const dates = range(searchParams.get('from') || today, searchParams.get('to') || today)
+    const selected = people.filter(person => !searchParams.get('group') || person.group === searchParams.get('group'))
+      .sort((a, b) => a.payroll_type.localeCompare(b.payroll_type) || a.name.localeCompare(b.name))
+    const sheetPeople = selected.map(person => {
+      const days = Object.fromEntries(dates.map(date => {
+        const off = new Date(`${date}T12:00:00Z`).getUTCDay() === 0
+        const record = cell(person.id - 1)
+        return [date, off ? { ...record, scheduled: false, issues: [], state: 'OFF', jornal_minutes: 0 } : record]
+      }))
+      return { ...person, days, review: Object.values(days).filter(day => day.issues.length).length,
+        totals: { jornal_minutes: Object.values(days).reduce((sum, day) => sum + day.jornal_minutes, 0), overtime_minutes: 0, special_minutes: 0 } }
+    })
     return reply({ from: dates[0], to: dates.at(-1), days: dates.map(date => ({ date, weekday: (new Date(`${date}T12:00:00Z`).getUTCDay() + 6) % 7, sunday: new Date(`${date}T12:00:00Z`).getUTCDay() === 0, holiday: false })),
-      people: people.map((person, index) => ({ ...person, days: Object.fromEntries(dates.map(date => [date, cell(index)])) })),
-      summary: { people: people.length, to_review: 4, cells_to_review: 4, jornal_minutes: 3840, overtime_minutes: 0, special_minutes: 0 } })
+      people: sheetPeople, period: { status: 'REVIEW', updated_at: null, snapshot_available: false },
+      summary: { people: sheetPeople.length, to_review: sheetPeople.filter(person => person.review).length,
+        cells_to_review: sheetPeople.reduce((sum, person) => sum + person.review, 0),
+        jornal_minutes: sheetPeople.reduce((sum, person) => sum + person.totals.jornal_minutes, 0), overtime_minutes: 0, special_minutes: 0 } })
+  }
+  if (/\/attendance\/people\/\d+\/history$/.test(pathname)) {
+    return reply(range(new Date(Date.parse(`${today}T12:00:00Z`) - 4 * 86400000).toISOString().slice(0, 10), today)
+      .filter(date => date < today).reverse().map(date => ({ date, first_in: `${date}T07:00:00-05:00`, last_out: `${date}T16:00:00-05:00` })))
   }
   if (pathname.endsWith('/attendance/report/holidays')) return reply([])
   if (pathname.endsWith('/attendance/people')) return reply(people)
@@ -162,7 +188,7 @@ window.fetch = async (input, init) => {
 }
 
 createRoot(document.getElementById('root')!).render(
-  <SessionProvider user={{ id: 1, display_name: 'Vista ficticia', roles: [], permissions: ['attendance.view', 'attendance.manage', 'attendance.justify', 'attendance.devices.manage'] }}>
+  <SessionProvider user={{ id: 1, display_name: 'Vista ficticia', roles: [], permissions: ['attendance.view', 'attendance.manage', 'attendance.justify', 'attendance.approve', 'attendance.devices.manage'] }}>
     <div style={{ minHeight: '100vh', padding: '12px 20px', background: 'var(--tsm-bg-canvas)' }}>
       <p style={{ margin: '0 0 12px', color: 'var(--tsm-fg-subtle)', fontSize: 12, fontWeight: 700 }}>VISTA LOCAL · DATOS FICTICIOS · CAMBIOS DESACTIVADOS</p>
       <AttendancePage />

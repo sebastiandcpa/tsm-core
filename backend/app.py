@@ -16,6 +16,7 @@ from sqlalchemy.exc import ArgumentError
 from utils.database_settings import apply_ssl_defaults, describe, engine_options
 from utils.http_compression import install_compression
 from utils.logging_config import configure_structured_logging
+from utils.request_origin import cross_site_source, parse_trusted_origins
 from utils.security_headers import (
     content_security_policy,
     inline_script_hashes,
@@ -410,9 +411,18 @@ def health_live():
 @app.get('/health/ready')
 @limiter.exempt
 def health():
-    """Comprueba que la aplicación y PostgreSQL están disponibles."""
+    """Comprueba que PostgreSQL responde y que su esquema sirve a este código.
+
+    ``SELECT 1`` sólo prueba la conexión: una base sin migrar, o anterior a la
+    revisión mínima, también lo responde, y la revisión nueva recibiría
+    tráfico para fallar en la primera lectura. La revisión se lee de la caché
+    de capacidades, así que la sonda sigue siendo barata.
+    """
+    from utils.schema_capabilities import schema_status
+
     try:
         db.session.execute(text('SELECT 1'))
+        schema = schema_status()
     except Exception as error:
         reason = _classify_database_error(error)
         db.session.rollback()
@@ -427,7 +437,14 @@ def health():
             'reason': reason,
         }), 503
 
-    return jsonify({'status': 'ok', 'database': 'available'})
+    if schema == 'incompatible':
+        app.logger.error('healthcheck_schema_incompatible')
+        return jsonify({
+            'status': 'unhealthy',
+            'database': 'available',
+            'schema': schema,
+        }), 503
+    return jsonify({'status': 'ok', 'database': 'available', 'schema': schema})
 
 
 @app.errorhandler(429)
@@ -518,6 +535,37 @@ def csrf_error(error):
     if _expects_json_response():
         return jsonify({'success': False, 'error': message, 'code': 'csrf_expired'}), 400
     return message, 400
+
+
+#: Orígenes además del propio host que pueden pedir mutaciones con la sesión
+#: (``CSRF_TRUSTED_ORIGINS``). Fuera de producción también se acepta
+#: ``localhost``: el servidor de Vite reenvía con otro ``Host``.
+app.config.setdefault('CSRF_TRUSTED_ORIGINS', parse_trusted_origins(os.environ.get('CSRF_TRUSTED_ORIGINS')))
+app.config.setdefault('CSRF_ALLOW_LOOPBACK_ORIGINS', not is_production)
+
+
+@app.before_request
+def reject_cross_site_mutations():
+    """Una mutación pedida desde otro sitio no usa la sesión de nadie.
+
+    Ver ``utils/request_origin.py``: cubre ``/api/v1``, exento de Flask-WTF,
+    incluidas sus cargas ``multipart``, sin tocar al agente ni al terminal.
+    """
+    source = cross_site_source(
+        request,
+        trusted=app.config['CSRF_TRUSTED_ORIGINS'],
+        allow_loopback=app.config['CSRF_ALLOW_LOOPBACK_ORIGINS'],
+    )
+    if source is None:
+        return None
+    app.logger.warning(
+        'cross_site_mutation_rejected',
+        extra={'path': request.path, 'method': request.method, 'source': source[:200]},
+    )
+    message = 'La operación debe hacerse desde TSM Core. Recarga la página e inténtalo de nuevo.'
+    if _expects_json_response():
+        return jsonify({'error': {'code': 'CROSS_SITE_REQUEST', 'message': message}}), 403
+    return message, 403
 
 
 #: Cookie the SPA reads to obtain a CSRF token, and the header it must echo
@@ -724,7 +772,7 @@ _SPA_ROUTE_PATTERN = re.compile(
     # `orders/<id>/edit` y `orders/<id>/reporte-fotografico` son rutas reales
     # del router; sin ellas, recargar esas pantallas devolvia 404.
     r'|orders(?:/new|/[^/]+(?:/edit|/reporte-fotografico)?)?'
-    r'|production(?:/tracking|/orders/[^/]+)?'
+    r'|production(?:/tracking|/local-demo|/orders/[^/]+)?'
     r'|production-personnel'
     r'|planning'
     r'|attendance'

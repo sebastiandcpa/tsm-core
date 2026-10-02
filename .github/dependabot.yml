@@ -1,11 +1,19 @@
 version: 2
 updates:
+  # Los manifiestos viven en backend/ y frontend/, no en la raíz: con
+  # `directory: /` Dependabot no encontraba ni requirements.txt ni
+  # package-lock.json y nunca proponía actualizaciones.
+  #
+  # Una actualización de pip toca requirements.txt; el pin real del build está
+  # en backend/constraints.txt. tests/test_dependency_manifests.py falla si
+  # ambos difieren, así que el PR de Dependabot no pasa CI hasta alinear
+  # constraints.txt (y pyproject.toml) a mano.
   - package-ecosystem: pip
-    directory: /
+    directory: /backend
     schedule:
       interval: weekly
   - package-ecosystem: npm
-    directory: /
+    directory: /frontend
     schedule:
       interval: weekly
   - package-ecosystem: github-actions

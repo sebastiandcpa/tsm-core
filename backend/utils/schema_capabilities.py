@@ -5,7 +5,10 @@ most once per process/engine and never repairs or migrates the active database.
 """
 
 from dataclasses import dataclass, fields
+from functools import lru_cache
 import os
+from pathlib import Path
+import re
 import time
 from threading import Lock
 
@@ -42,6 +45,17 @@ PHOTO_BATCH_REVISION = '20260930_0079'
 OPTIONAL_FABRICATION_START_REVISION = '20261001_0080'
 LABOR_LOTS_REVISION = '20261001_0081'
 LABOR_SCOPE_REVISION = '20261001_0082'
+PHOTO_QUEUE_REVISION = '20261002_0084'
+
+#: La revisión más antigua sobre la que esta versión del código puede servir.
+#: Por debajo, los modelos mapean sin condición columnas que la base no tiene
+#: (0040 renombra la tabla de planificación; 0041 añade columnas que
+#: ``CatalogoOTV5`` lee siempre): la base responde a ``SELECT 1`` pero leer una
+#: OT falla. Las revisiones posteriores son capacidades opcionales con rama
+#: degradada. Subir este mínimo cuando una migración deje de ser opcional.
+MINIMUM_SUPPORTED_REVISION = OT_FECHAS_DE_CIERRE_REVISION
+
+_MIGRATIONS = Path(__file__).resolve().parents[1] / 'migrations' / 'versions'
 
 
 @dataclass(frozen=True)
@@ -110,6 +124,8 @@ class SchemaCapabilities:
     supports_labor_lots: bool = False
     supports_labor_scope: bool = False
     supports_optional_fabrication_start: bool = False
+    #: 20261002_0084: reintentos con espera y estado del consumidor de fotos.
+    supports_photo_queue: bool = False
 
 
 _capabilities_lock = Lock()
@@ -218,6 +234,7 @@ def _read_capabilities(engine):
         supports_labor_lots=_at_least(revision, LABOR_LOTS_REVISION),
         supports_labor_scope=_at_least(revision, LABOR_SCOPE_REVISION),
         supports_optional_fabrication_start=_at_least(revision, OPTIONAL_FABRICATION_START_REVISION),
+        supports_photo_queue=_at_least(revision, PHOTO_QUEUE_REVISION),
     )
 
 
@@ -264,6 +281,46 @@ def get_schema_capabilities():
             _cached_engine_id = engine_id
             _cached_at = time.monotonic()
     return _cached_capabilities
+
+
+@lru_cache(maxsize=1)
+def migration_graph():
+    """(cabezas, revisiones conocidas) leídas de ``migrations/versions``.
+
+    Se leen los archivos en vez de cargar Alembic: importar las 80 migraciones
+    para responder una sonda sería caro, y la cadena es lineal.
+    """
+    revisions = {}
+    for path in _MIGRATIONS.glob('*.py'):
+        source = path.read_text(encoding='utf-8')
+        current = re.search(r"^revision\s*=\s*['\"]([^'\"]+)", source, re.M)
+        previous = re.search(r"^down_revision\s*=\s*['\"]([^'\"]+)", source, re.M)
+        if current:
+            revisions[current.group(1)] = previous.group(1) if previous else None
+    parents = {value for value in revisions.values() if value}
+    heads = frozenset(key for key in revisions if key not in parents)
+    return heads, frozenset(revisions)
+
+
+def schema_status(capabilities=None):
+    """Qué tan compatible es la base con este código, para la sonda de listo.
+
+    - ``incompatible``: sin revisión de Alembic o anterior al mínimo. La base
+      responde pero esta versión no puede servir sobre ella.
+    - ``current``: en la cabeza que trae el código.
+    - ``behind``: entre el mínimo y la cabeza. Sirve con capacidades
+      degradadas; es el estado normal mientras una migración está pendiente.
+    - ``ahead``: una revisión que este código no conoce, p. ej. tras volver a
+      una imagen anterior. Las migraciones son aditivas, así que sirve.
+    """
+    capabilities = capabilities or get_schema_capabilities()
+    revision = capabilities.alembic_revision
+    if not revision or not _at_least(revision, MINIMUM_SUPPORTED_REVISION):
+        return 'incompatible'
+    heads, known = migration_graph()
+    if revision in heads:
+        return 'current'
+    return 'behind' if revision in known else 'ahead'
 
 
 def reset_schema_capabilities():

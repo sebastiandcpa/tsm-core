@@ -83,6 +83,8 @@ export function RequirementFormPage({ mode }: RequirementFormPageProps) {
   const [reference, setReference] = useState<ReferenceState>({ status: 'empty' })
   const [error, setError] = useState<Error | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
+  // Versión del requerimiento al abrirlo; viaja al guardar.
+  const [version, setVersion] = useState<string | null>(null)
   const [invalidRows, setInvalidRows] = useState<Set<number>>(new Set())
 
   useEffect(() => {
@@ -91,6 +93,7 @@ export function RequirementFormPage({ mode }: RequirementFormPageProps) {
     setLoading(true)
     getRequirement(Number(requirementId), controller.signal)
       .then(({ data }) => {
+        setVersion(data.version)
         setDraft({
           numero: data.numero,
           fecha: data.fecha ?? today(),
@@ -224,7 +227,7 @@ export function RequirementFormPage({ mode }: RequirementFormPageProps) {
     setFormError(null)
     try {
       const { data } = mode === 'edit' && requirementId
-        ? await updateRequirement(Number(requirementId), draft)
+        ? await updateRequirement(Number(requirementId), draft, version)
         : await createRequirement(draft)
       // El 100% sólo lo pinta una respuesta correcta; el salto se ve antes de
       // cambiar de pantalla.

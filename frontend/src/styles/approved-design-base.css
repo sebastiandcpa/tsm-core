@@ -50,11 +50,12 @@ textarea,
 
 .button:active:not(:disabled) { transform: scale(.98); }
 
-/* Botones de contorno (muestrario 2026-09-26): la acción principal se
-   distingue por un borde marcado en el color de acento, sin relleno. */
-.button--primary { border-width: 1.5px; border-color: var(--tsm-brand-solid); background: transparent; color: var(--tsm-fg-brand); }
+/* Acción principal rellena en el acento (muestrario 2026-10-01): con el azul
+   plano el botón principal deja de ser de contorno y se lee de un vistazo.
+   El resto de botones sigue de contorno. */
+.button--primary { border-width: 1.5px; border-color: var(--tsm-brand-solid); background: var(--tsm-brand-solid); color: var(--tsm-fg-inverse); }
 
-.button--primary:hover:not(:disabled) { border-color: var(--tsm-brand-strong); background: var(--tsm-bg-selected); color: var(--tsm-fg-brand); }
+.button--primary:hover:not(:disabled) { border-color: var(--tsm-brand-strong); background: var(--tsm-brand-strong); color: var(--tsm-fg-inverse); }
 
 .button--secondary { border-color: var(--tsm-border); background: var(--tsm-bg-surface); color: var(--tsm-fg-default); }
 

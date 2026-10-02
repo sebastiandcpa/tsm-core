@@ -79,7 +79,7 @@ export function RequirementDetailPage() {
     setCompleting(true)
     setActionError(null)
     try {
-      const { data } = await completeRequirement(id)
+      const { data } = await completeRequirement(id, requirement?.version ?? null)
       setRequirement(data)
       setConfirmOpen(false)
       setNotice(data.tipo === 'COMPRA'
@@ -99,7 +99,7 @@ export function RequirementDetailPage() {
     setDeleting(true)
     setActionError(null)
     try {
-      await deleteRequirement(id)
+      await deleteRequirement(id, requirement?.version ?? null)
       navigate('/requirements', { replace: true })
     } catch (reason) {
       setActionError(reason instanceof ApiClientError

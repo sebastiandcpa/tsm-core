@@ -150,6 +150,9 @@ def test_saving_the_same_plan_writes_no_event(
 def test_the_priority_catalog_is_data_and_not_an_enum(app, migrated_schema):
     """Pasar de dos niveles a cuatro debe ser insertar filas, no migrar."""
     with app.app_context():
+        # La suite ya siembra los cuatro niveles de la migración; aquí se
+        # parte de cero para demostrar que el catálogo se arma con filas.
+        PrioridadNivel.query.delete()
         db.session.add_all([
             PrioridadNivel(nivel=nivel, etiqueta=etiqueta, tono=tono)
             for nivel, etiqueta, tono in (

@@ -257,11 +257,24 @@ def test_a_recorded_event_cannot_be_deleted(app, migrated_schema, ids):
 
 # --- esquema antiguo ---------------------------------------------------------
 
-def test_on_a_v4_schema_the_loss_is_logged_instead_of_silent(app, ids):
-    """Sin la revisión 0020 la tabla no existe y no hay nada que escribir.
+def test_without_the_revision_label_the_event_is_still_written(app, ids):
+    """Lo que decide es que la tabla exista, no la etiqueta de Alembic.
 
-    Lo que no puede pasar es que se pierda en silencio: callarlo sería
-    reintroducir justo la pérdida de información que este servicio arregla.
+    Una base creada con ``create_all`` —como la de esta suite— tiene la tabla
+    sin ``alembic_version``. Antes el evento se descartaba con una advertencia
+    y el cambio se guardaba igual: historial perdido en una base que podía
+    guardarlo.
+    """
+    with app.app_context():
+        evento = audit_trail.record('OT_CREADA', entidad_tipo='catalogo_ot', ot_id=ids['ot'])
+        db.session.commit()
+
+    assert evento is not None
+    assert len(_events(app)) == 1
+
+
+def test_without_the_table_the_change_is_refused_not_saved(app, ids, login):
+    """Sin dónde registrar el historial, el cambio no se guarda.
 
     Se escucha al logger de la aplicación directamente porque tiene
     ``propagate = False`` y su manejador tomó ``sys.stderr`` al construirse la
@@ -269,24 +282,34 @@ def test_on_a_v4_schema_the_loss_is_logged_instead_of_silent(app, ids):
     """
     import logging
 
+    from models.requerimiento import Requerimiento
+    from utils.production_schema import ensure_production_storage_schema
+
     recogidos = []
 
     class _Escucha(logging.Handler):
         def emit(self, record):
             recogidos.append(record.getMessage())
 
-    escucha = _Escucha(level=logging.WARNING)
+    with app.app_context():
+        ensure_production_storage_schema()
+        EventoAuditoria.__table__.drop(db.engine)
+    escucha = _Escucha(level=logging.ERROR)
     app.logger.addHandler(escucha)
     try:
-        with app.app_context():
-            result = audit_trail.record(
-                'OT_CREADA', entidad_tipo='catalogo_ot', ot_id=ids['ot'],
-            )
+        with app.app_context(), pytest.raises(audit_trail.AuditTrailError):
+            audit_trail.record('OT_CREADA', entidad_tipo='catalogo_ot', ot_id=ids['ot'])
+        response = login('admin').post('/api/v1/requirements', json={
+            'numero': 'REQ-SIN-HISTORIAL', 'fecha': '2026-09-10', 'tipo': 'SERVICIO',
+            'detalles': [{'nombre': 'Galvanizado'}],
+        })
     finally:
         app.logger.removeHandler(escucha)
 
-    assert result is None
-    assert any('audit_event_dropped_schema_too_old' in line for line in recogidos), recogidos
+    assert response.status_code == 500
+    with app.app_context():
+        assert Requerimiento.query.filter_by(numero='REQ-SIN-HISTORIAL').count() == 0
+    assert any('audit_event_refused_schema_too_old' in line for line in recogidos), recogidos
 
 
 # --- lectura -----------------------------------------------------------------

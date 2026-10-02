@@ -30,6 +30,15 @@ def manual_route_schema(monkeypatch):
     class Capabilities:
         supports_manual_ot_routes = True
         supports_v5_production_execution = True
+        alembic_revision = None
+
+        def __getattr__(self, name):
+            # Como en SchemaCapabilities: una capacidad que este doble no
+            # declara es, correctamente, falsa. Sin esto, cada capacidad nueva
+            # que lee el workspace rompía la prueba con AttributeError.
+            if name.startswith('supports_'):
+                return False
+            raise AttributeError(name)
 
     for module in (
         api_v1_controller,

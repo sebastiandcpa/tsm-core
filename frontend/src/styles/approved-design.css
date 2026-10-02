@@ -583,3 +583,31 @@ select optgroup { font-weight: 700; }
   .row-action-menu__trigger { width: 44px; height: 44px; }
   .row-action-menu__panel :is(.button, button, a) { min-height: 44px; }
 }
+
+/* ===== MUESTRARIO 2026-10-01 (docs/muestrario-modulos-tablas.html) =====
+   Elección: acento C azul plano (tokens.css), módulos A (sin cambio),
+   tablas C marca de estado y acabado B cuadrícula de plano. */
+
+/* Tablas C · Marca de estado. La fila toma el color de su propio
+   <StatusBadge>: ninguna tabla se marca a mano y las filas sin estado no
+   cambian. Cancelada y sin estado no llevan marca: ya no piden atención. */
+.data-table tbody tr:has(.status-badge) > :first-child { box-shadow: inset 4px 0 0 var(--tsm-row-status, transparent); }
+.data-table tbody tr:has(.status-badge--idle) { --tsm-row-status: var(--tsm-border-strong); }
+.data-table tbody tr:has(.status-badge--progress) { --tsm-row-status: var(--tsm-progress-fg); }
+.data-table tbody tr:has(.status-badge--positive) { --tsm-row-status: var(--tsm-success-fg); }
+.data-table tbody tr:has(:is(.status-badge--paused, .status-badge--warning)) { --tsm-row-status: var(--tsm-warning-fg); }
+.data-table tbody tr:has(.status-badge--danger) { --tsm-row-status: var(--tsm-danger-fg); }
+.data-table tbody tr:has(.status-badge--closed) { --tsm-row-status: var(--tsm-fg-subtle); }
+/* Con la marca en el borde, el estado de la celda queda como punto y
+   palabra, sin caja. La forma del punto se conserva. */
+.data-table tbody .status-badge { height: auto; min-height: 0; padding: 0; border-color: transparent; background: transparent; }
+
+/* Acabado B · Cuadrícula de plano en el lienzo de la aplicación. Las
+   superficies (paneles, tablas) la tapan; sólo se ve en el fondo. */
+.app-shell {
+  background-image:
+    linear-gradient(var(--tsm-canvas-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--tsm-canvas-grid) 1px, transparent 1px);
+  background-position: -1px -1px;
+  background-size: var(--tsm-canvas-grid-size) var(--tsm-canvas-grid-size);
+}

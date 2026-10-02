@@ -22,10 +22,11 @@ def load(name, operations):
 
 def test_release_continues_existing_chain_without_an_ancestor_merge():
     scripts = ScriptDirectory(str(VERSIONS.parent))
-    assert scripts.get_heads() == ['20261001_0082']
-    assert [row.revision for row in scripts.iterate_revisions('20261001_0082', '20260930_0079')] == [
-        '20261001_0082', '20261001_0081', '20261001_0080',
-    ]
+    # Una sola cabeza, y la que venga después sigue la misma cadena: la prueba
+    # no fija cuál es la última para no romperse con cada migración nueva.
+    [head] = scripts.get_heads()
+    chain = [row.revision for row in scripts.iterate_revisions(head, '20260930_0079')]
+    assert chain[-3:] == ['20261001_0082', '20261001_0081', '20261001_0080']
 
 
 def test_optional_start_changes_only_nullability_in_postgresql():

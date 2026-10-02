@@ -4,8 +4,10 @@ import logoLight from '../../assets/tsm-core-logo-light.png'
 import logoDark from '../../assets/tsm-core-logo-dark.png'
 import { Icon } from '../../shared/ui/Icon'
 import { initialsOf } from '../../shared/ui/identity'
-import { AppMenu, NAV_ITEMS, isModuleRoot } from './AppSidebar'
-import { getTheme, toggleTheme, type Theme } from '../../shared/theme'
+import { AppMenu, NAV_ITEMS, isModuleRoot, navTrail } from './AppSidebar'
+import { getTheme, setTheme, type Theme } from '../../shared/theme'
+import { getNavLayout, setNavLayout, type NavLayout } from '../../shared/navLayout'
+import { PreferencesMenu } from './PreferencesMenu'
 import type { CurrentUser } from '../../shared/types'
 import { hasCapability } from '../../shared/session/policy'
 import { usePresenceHeartbeat } from '../../shared/session/usePresenceHeartbeat'
@@ -76,6 +78,7 @@ interface AppShellProps {
 export function AppShell({ user, children }: AppShellProps) {
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [theme, setThemeState] = useState<Theme>(() => getTheme())
+  const [navLayout, setNavLayoutState] = useState<NavLayout>(() => getNavLayout())
   const [quickSearch, setQuickSearch] = useState('')
   const [searchOpen, setSearchOpen] = useState(false)
   const [searchFocused, setSearchFocused] = useState(false)
@@ -143,6 +146,9 @@ export function AppShell({ user, children }: AppShellProps) {
   }
 
   const context = contextLabel(location.pathname)
+  // Con el menú al costado los nombres de los módulos no están a la vista:
+  // la barra superior dice en qué área y módulo se está.
+  const trail = navLayout === 'rail' ? navTrail(location.pathname) : null
 
   useEffect(() => {
     document.title = `${resolvePageTitle(location.pathname)} · TSM Core`
@@ -177,8 +183,14 @@ export function AppShell({ user, children }: AppShellProps) {
     return () => document.removeEventListener('keydown', onKey)
   }, [drawerOpen])
 
-  const handleToggleTheme = useCallback(() => {
-    setThemeState(toggleTheme())
+  const handleTheme = useCallback((next: Theme) => {
+    setTheme(next)
+    setThemeState(next)
+  }, [])
+
+  const handleNavLayout = useCallback((next: NavLayout) => {
+    setNavLayout(next)
+    setNavLayoutState(next)
   }, [])
 
   const handleLogout = useCallback(async () => {
@@ -246,8 +258,12 @@ export function AppShell({ user, children }: AppShellProps) {
               )}
             </div>
           )}
-          <AppMenu user={user} onNavigate={() => setDrawerOpen(false)} />
+          <AppMenu user={user} onNavigate={() => setDrawerOpen(false)} railIcons={navLayout === 'rail'} />
         </nav>
+
+        {trail && <p className="appbar__trail">
+          <span>{trail.area}</span><span aria-hidden="true">›</span><strong>{trail.module}</strong>
+        </p>}
 
         <form className={`appbar__search${searchOpen ? ' is-open' : ''}`} role="search" onSubmit={submitQuickSearch} onBlur={(event) => {
           if (!event.currentTarget.contains(event.relatedTarget)) {
@@ -318,15 +334,7 @@ export function AppShell({ user, children }: AppShellProps) {
 
         <div className="appbar__right">
           <button type="button" className="appbar__icon appbar__search-toggle" aria-label={searchOpen ? 'Cerrar búsqueda' : 'Abrir búsqueda'} aria-expanded={searchOpen} onClick={() => { setDrawerOpen(false); setSearchOpen((value) => !value); setSearchFocused(false) }}><Icon name={searchOpen ? 'close' : 'search'} /></button>
-          <button
-            type="button"
-            className="appbar__icon"
-            onClick={handleToggleTheme}
-            aria-label={theme === 'dark' ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
-            title={theme === 'dark' ? 'Tema claro' : 'Tema oscuro'}
-          >
-            <Icon name={theme === 'dark' ? 'themeLight' : 'themeDark'} />
-          </button>
+          <PreferencesMenu theme={theme} navLayout={navLayout} onTheme={handleTheme} onNavLayout={handleNavLayout} />
           <HelpMenu canManage={hasCapability(user, 'support.manage')} />
           <NotificationCenter key={user.id} />
           {/* Quién soy y mi rol principal; los demás roles están en Mi perfil. */}

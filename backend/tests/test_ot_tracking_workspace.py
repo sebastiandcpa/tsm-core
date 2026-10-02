@@ -401,7 +401,9 @@ def test_workspace_survives_a_missing_position_catalog(app, client, ids, login):
 
     _assign(app, ids, 'administrador_sistema', 'produccion_oficina')
     with app.app_context():
-        db.session.execute(db.text('DROP TABLE IF EXISTS puestos_produccion'))
+        # PostgreSQL exige CASCADE: personal y tareo referencian el catálogo.
+        cascade = ' CASCADE' if db.engine.dialect.name == 'postgresql' else ''
+        db.session.execute(db.text(f'DROP TABLE IF EXISTS puestos_produccion{cascade}'))
         db.session.commit()
         # The query must not reference the absent catalog at all.
         assert _tracking_assignments([ids['component']]) == []

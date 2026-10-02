@@ -1,14 +1,14 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { deleteJson, patchJson, postJson, putJson } from '../../shared/api/client'
+import { deleteJson, getJson, patchJson, postJson, putJson } from '../../shared/api/client'
 import { useCan } from '../../shared/session'
 import { ApiErrorNotice, EmptyState, SkeletonTable } from '../../shared/ui/PageState'
 import { Icon } from '../../shared/ui/Icon'
 import { Modal } from '../../shared/ui/Modal'
 import { JustifyForm } from './components/JustifyForm'
 import { initialsOf } from '../../shared/ui/identity'
-import { InsightStrip } from './AttendanceVisuals'
 import { useResource } from './AttendanceViews'
 import { useAttendancePreference } from './useAttendancePreference'
+import { downloadReport, reportXlsx, tsmSacTimesheetXlsx, type AttendanceExport } from './attendanceReportExport'
 import {
   ATTENDANCE_JUSTIFY_PERMISSION, GROUP_LABELS, GROUP_ORDER, JUSTIFICATION_LABELS,
   type AttendanceGroup, type AttendanceJustification, type JustificationReason,
@@ -322,9 +322,9 @@ export function AttendanceTimesheet() {
   const canManage = useCan('attendance.manage')
   const [managing, setManaging] = useState<TimesheetPerson | null>(null)
   const [group, setGroup] = useAttendancePreference('timesheet.group', 'PRODUCTION')
-  // Por defecto, la semana en curso; el rango se puede cambiar a mano.
-  const [period, setPeriod] = useAttendancePreference<Period>('timesheet.period', 'week')
-  const [range, setRange] = useAttendancePreference<[string, string]>('timesheet.range', () => weekRange(today()))
+  // La hoja abre la quincena en curso; conserva el periodo elegido previamente.
+  const [period, setPeriod] = useAttendancePreference<Period>('timesheet.period', 'fortnight')
+  const [range, setRange] = useAttendancePreference<[string, string]>('timesheet.range', () => fortnightRange(today()))
   useEffect(() => {
     const linkedDay = new URLSearchParams(window.location.search).get('attendance_day')
     if (linkedDay && /^\d{4}-\d{2}-\d{2}$/.test(linkedDay)) {
@@ -354,6 +354,9 @@ export function AttendanceTimesheet() {
   const [editing, setEditing] = useState<{ person: TimesheetPerson; date: string; cell: TimesheetCell | undefined; special: boolean } | null>(null)
   const [periodBusy, setPeriodBusy] = useState(false)
   const [periodError, setPeriodError] = useState<Error | null>(null)
+  const [downloading, setDownloading] = useState(false)
+  const [downloadNotice, setDownloadNotice] = useState('')
+  useEffect(() => { setDownloadNotice(''); setPeriodError(null) }, [range, group, includeInactive])
   const trigger = useRef<HTMLElement | null>(null)
   const expandButton = useRef<HTMLButtonElement | null>(null)
   const [expanded, setExpanded] = useState(false)
@@ -399,6 +402,31 @@ export function AttendanceTimesheet() {
   const nextAction = periodStatus === 'DRAFT' ? 'REVIEW' : periodStatus === 'REVIEW' ? 'APPROVE' : periodStatus === 'APPROVED' ? 'CLOSE' : null
   const canAdvancePeriod = nextAction === 'REVIEW' ? canJustify : canApprove
   const periodLabels = { DRAFT: 'Borrador', REVIEW: 'En revisión', APPROVED: 'Aprobado', CLOSED: 'Cerrado' }
+  const sheetFrom = data?.from || from
+  const sheetTo = data?.to || to
+  const singleHalf = sheetFrom.slice(0, 7) === sheetTo.slice(0, 7)
+    && (Number(sheetFrom.slice(8)) <= 15) === (Number(sheetTo.slice(8)) <= 15)
+  const monthLabel = new Date(`${sheetFrom}T12:00:00Z`).toLocaleDateString('es-PE', { month: 'long', year: 'numeric', timeZone: 'America/Lima' })
+  const sheetTitle = period === 'fortnight' && singleHalf
+    ? `Tareo ${Number(sheetFrom.slice(8)) <= 15 ? '1Q' : '2Q'} · ${monthLabel}`
+    : `Tareo · ${shortDate(sheetFrom)}–${shortDate(sheetTo)} · ${sheetTo.slice(0, 4)}`
+  async function downloadSheet() {
+    setDownloading(true); setPeriodError(null); setDownloadNotice('')
+    try {
+      // Descarga el grupo completo, incluso si hay filtros visuales activos.
+      const query = new URLSearchParams({ from, to, group, include_inactive: String(includeInactive), kind: 'timesheet' })
+      const { data: report } = await getJson<{ data: AttendanceExport }>(`/api/v1/attendance/report?${query}`)
+      const sameHalf = report.from.slice(0, 7) === report.to.slice(0, 7)
+        && (Number(report.from.slice(8)) <= 15) === (Number(report.to.slice(8)) <= 15)
+      const onlyTsmSac = report.rows.every(row => row.company.toLocaleUpperCase('es-PE').replace(/[^A-Z0-9]/g, '') === 'TSMSAC')
+      const bytes = group === 'PRODUCTION' && sameHalf && onlyTsmSac ? await tsmSacTimesheetXlsx(report) : await reportXlsx(report)
+      const approved = ['APPROVED', 'CLOSED'].includes(report.period_status || '') && report.population_basis === 'APPROVED_SNAPSHOT'
+      downloadReport(bytes, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        `tareo_${group || 'todos'}_${report.from}_${report.to}_${report.preview ? 'EJEMPLO' : approved ? 'APROBADO' : 'AVANCE'}.xlsx`)
+      setDownloadNotice(report.preview ? 'Excel de ejemplo con datos ficticios.'
+        : approved ? 'Se descargó la versión aprobada del periodo.' : 'Se descargó un avance. Las horas pueden cambiar antes de aprobar.')
+    } catch (reason) { setPeriodError(reason as Error) } finally { setDownloading(false) }
+  }
   async function advancePeriod() {
     if (!nextAction) return
     setPeriodBusy(true); setPeriodError(null)
@@ -419,8 +447,15 @@ export function AttendanceTimesheet() {
   const editable = (cell: TimesheetCell | undefined) => canJustify && periodStatus !== 'APPROVED' && periodStatus !== 'CLOSED' && !!cell && cell.state !== 'OFF'
 
   return <section className={`workspace-panel attendance-register attendance-timesheet-panel${expanded ? ' attendance-timesheet-panel--expanded' : ''}`} aria-label="Tareo">
-    <h2 className="sr-only">Tareo</h2>
-    {data && <div className="attendance-register__intro"><p className="attendance-register__note">Periodo: <strong>{periodLabels[periodStatus]}</strong>{data.period?.updated_at ? ` · Actualizado ${new Date(data.period.updated_at).toLocaleString('es-PE', { timeZone: 'America/Lima' })}` : ''}. La aprobación conserva una versión de las horas revisadas.{periodStatus === 'REVIEW' && !!summary?.cells_to_review && <> Quedan <strong>{summary.cells_to_review} {summary.cells_to_review === 1 ? 'jornada pendiente' : 'jornadas pendientes'} de {summary.to_review} {summary.to_review === 1 ? 'persona' : 'personas'}</strong>. Revísalas en Incidencias para habilitar la aprobación.</>}</p>{canAdvancePeriod && nextAction && <button type="button" className="button button--secondary" disabled={periodBusy || (nextAction === 'APPROVE' && !!summary?.to_review)} onClick={() => void advancePeriod()}>{periodBusy ? 'Guardando…' : nextAction === 'REVIEW' ? 'Enviar a revisión' : nextAction === 'APPROVE' ? 'Aprobar tareo' : 'Cerrar periodo'}</button>}</div>}
+    <header className="attendance-sheet-bar">
+      <div className="attendance-sheet-bar__title"><h2>{sheetTitle}</h2>{data && <span className={`attendance-sheet-status is-${periodStatus.toLowerCase()}`}>{periodLabels[periodStatus]}{summary?.cells_to_review ? ` · ${summary.cells_to_review} por revisar` : ''}</span>}</div>
+      <div className="attendance-sheet-bar__actions">
+        <button type="button" className="button button--secondary" disabled={loading || !data || !data.people.length || downloading} onClick={() => void downloadSheet()}><Icon name="download" size={15} />{downloading ? 'Descargando…' : 'Descargar Excel'}</button>
+        {data && canAdvancePeriod && nextAction && <button type="button" className="button button--primary" disabled={loading || periodBusy || (nextAction === 'APPROVE' && !!summary?.to_review)} onClick={() => void advancePeriod()}>{periodBusy ? 'Guardando…' : nextAction === 'REVIEW' ? 'Enviar a revisión' : nextAction === 'APPROVE' ? 'Aprobar tareo' : 'Cerrar periodo'}</button>}
+      </div>
+    </header>
+    {data && <p className="attendance-register__note attendance-sheet-note">El Excel incluye todo el grupo del periodo.{periodStatus === 'REVIEW' && !!summary?.cells_to_review && <> Quedan <strong>{summary.cells_to_review} {summary.cells_to_review === 1 ? 'jornada pendiente' : 'jornadas pendientes'} de {summary.to_review} {summary.to_review === 1 ? 'persona' : 'personas'}</strong>. Revísalas en Incidencias para aprobar.</>}</p>}
+    {downloadNotice && <p className="attendance-register__note" role="status">{downloadNotice}</p>}
     {periodError && <ApiErrorNotice error={periodError} />}
     <div className="attendance-register__filters attendance-register__filters--bar">
       <label>Grupo<select value={group} onChange={event => setGroup(event.target.value)}>
@@ -443,14 +478,6 @@ export function AttendanceTimesheet() {
     </div>
     {error && <ApiErrorNotice error={error} retry={refresh} />}
     {loading && <SkeletonTable rows={8} />}
-    {!loading && summary && <InsightStrip label="Resumen de filas visibles" items={[
-      { label: 'Personas', value: visibleTotals.people, hint: `${shortDate(from)} al ${shortDate(to)}` },
-      { label: 'Por revisar', value: visibleTotals.toReview, hint: `${visibleTotals.cellsToReview} días`, tone: visibleTotals.toReview ? 'amber' : undefined },
-      { label: 'Jornadas manuales', value: visibleTotals.manualDays, hint: 'Horas ingresadas o ajustadas a mano' },
-      { label: 'Horas normales', value: hoursOf(visibleTotals.jornal) || '0' },
-      { label: 'Horas extras', value: hoursOf(visibleTotals.overtime) || '0', tone: 'blue' },
-      { label: 'Dominical', value: hoursOf(visibleTotals.special) || '0' },
-    ]} />}
     {!!data?.people.length && <div className="attendance-timesheet__legend" role="group" aria-label="Filtrar por estado del día">
       <span className="attendance-timesheet__legend-title">Ver solo:</span>
       {FOCUSABLE.map(item => <button type="button" key={item.state} aria-pressed={focus.includes(item.state)} onClick={() => toggleFocus(item.state)}>
@@ -469,9 +496,9 @@ export function AttendanceTimesheet() {
             {data.days.map(day => <th key={day.date} colSpan={2} scope="colgroup" className={day.sunday || day.holiday ? 'is-special' : undefined}>
               <span>{WEEKDAYS[day.weekday]}</span>{shortDate(day.date)}{day.holiday && <small>Feriado</small>}
             </th>)}
-            <th rowSpan={2} scope="col" className="is-total">H. normal</th>
-            <th rowSpan={2} scope="col" className="is-total">H. extras</th>
-            <th rowSpan={2} scope="col" className="is-total">Dominical</th>
+            <th rowSpan={2} scope="col" className="is-total is-normal-total">H. normal</th>
+            <th rowSpan={2} scope="col" className="is-total is-extra-total">H. extras</th>
+            <th rowSpan={2} scope="col" className="is-total is-special-total">Dominical</th>
           </tr>
           <tr>{data.days.map(day => <Fragment key={day.date}><th scope="col" className="is-sub">J</th><th scope="col" className="is-sub">H.S.</th></Fragment>)}</tr>
         </thead>
@@ -501,11 +528,25 @@ export function AttendanceTimesheet() {
               <td className={`${className} is-extra`} title={label}>{hoursOf((special ? cell?.special_minutes : cell?.overtime_minutes) || 0)}</td>
             </Fragment>
           })}
-          <td className="is-total">{hoursOf(person.totals.jornal_minutes)}</td>
-          <td className="is-total">{hoursOf(person.totals.overtime_minutes)}</td>
-          <td className="is-total">{hoursOf(person.totals.special_minutes)}</td>
+          <td className="is-total is-normal-total">{hoursOf(person.totals.jornal_minutes)}</td>
+          <td className="is-total is-extra-total">{hoursOf(person.totals.overtime_minutes)}</td>
+          <td className="is-total is-special-total">{hoursOf(person.totals.special_minutes)}</td>
         </tr>
         </Fragment>)}</tbody>
+        <tfoot><tr>
+          <th scope="row" className="attendance-timesheet__who">Total visible <small>{people.length} {people.length === 1 ? 'persona' : 'personas'}</small></th>
+          {data.days.map(day => {
+            const special = day.sunday || day.holiday
+            const total = people.reduce((sum, person) => {
+              const cell = person.days[day.date]
+              return { jornal: sum.jornal + (special ? 0 : cell?.jornal_minutes || 0), extra: sum.extra + ((special ? cell?.special_minutes : cell?.overtime_minutes) || 0) }
+            }, { jornal: 0, extra: 0 })
+            return <Fragment key={day.date}><td>{hoursOf(total.jornal) || '—'}</td><td>{hoursOf(total.extra) || '—'}</td></Fragment>
+          })}
+          <td className="is-total is-normal-total">{hoursOf(visibleTotals.jornal) || '—'}</td>
+          <td className="is-total is-extra-total">{hoursOf(visibleTotals.overtime) || '—'}</td>
+          <td className="is-total is-special-total">{hoursOf(visibleTotals.special) || '—'}</td>
+        </tr></tfoot>
       </table>
     </div>}
 

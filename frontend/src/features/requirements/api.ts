@@ -73,9 +73,12 @@ export function createRequirement(draft: RequirementDraft): Promise<{ data: Requ
 }
 
 export function updateRequirement(
-  id: number, draft: RequirementDraft,
+  id: number, draft: RequirementDraft, expectedVersion: string | null,
 ): Promise<{ data: Requirement }> {
-  return putJson<{ data: Requirement }>(`/api/v1/requirements/${id}`, serializeDraft(draft))
+  return putJson<{ data: Requirement }>(
+    `/api/v1/requirements/${id}`,
+    { ...serializeDraft(draft), expected_version: expectedVersion },
+  )
 }
 
 export function updateDetailStatus(
@@ -86,12 +89,20 @@ export function updateDetailStatus(
   )
 }
 
-export function completeRequirement(id: number): Promise<{ data: Requirement }> {
-  return postJson<{ data: Requirement }>(`/api/v1/requirements/${id}/complete`, {})
+/** Con la versión vista: no se completa un detalle que nadie revisó todavía. */
+export function completeRequirement(
+  id: number, expectedVersion: string | null,
+): Promise<{ data: Requirement }> {
+  return postJson<{ data: Requirement }>(
+    `/api/v1/requirements/${id}/complete`, { expected_version: expectedVersion },
+  )
 }
 
-export function deleteRequirement(id: number): Promise<{ data: { id: number } }> {
-  return deleteJson<{ data: { id: number } }>(`/api/v1/requirements/${id}`)
+export function deleteRequirement(
+  id: number, expectedVersion: string | null,
+): Promise<{ data: { id: number } }> {
+  const query = expectedVersion ? `?expected_version=${encodeURIComponent(expectedVersion)}` : ''
+  return deleteJson<{ data: { id: number } }>(`/api/v1/requirements/${id}${query}`)
 }
 
 /**

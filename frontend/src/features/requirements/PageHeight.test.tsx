@@ -30,7 +30,7 @@ function detail(count: number): Requirement {
     ot_id: null, ot_numero: null, centro_costo: 'CCO-002', centro_costo_area: 'PRODUCCIÓN',
     referencia_tipo: 'CENTRO_COSTO', referencia_codigo: 'CCO-002',
     solicitante_id: 7, solicitante_nombre: 'Sebastian DC',
-    observaciones: null, estado: 'PENDIENTE', total_detalles: count,
+    observaciones: null, estado: 'PENDIENTE', total_detalles: count, version: null,
     resumen: '', detalles: Array.from({ length: count }, (_, index) => ({
       id: index + 1, nombre: `PRODUCTO ${index + 1}`, descripcion: null,
       cantidad: 12, unidad: 'UND', estatus: 'PENDIENTE' as const,
@@ -72,7 +72,7 @@ describe('Alto de la pantalla de requerimientos', () => {
       ot_id: null, ot_numero: null, centro_costo: 'CCO-002', centro_costo_area: 'PRODUCCIÓN',
       referencia_tipo: 'CENTRO_COSTO' as const, referencia_codigo: 'CCO-002',
       solicitante_id: 7, solicitante_nombre: 'Sebastian DC', observaciones: null,
-      estado: 'PENDIENTE', total_detalles: 13, resumen: 'Alicate de presión (+12)',
+      estado: 'PENDIENTE', total_detalles: 13, resumen: 'Alicate de presión (+12)', version: null,
     }))
     vi.stubGlobal('fetch', vi.fn(async () => json({
       data: rows, meta: { page: 1, page_size: 25, total: 60, total_pages: 3 },

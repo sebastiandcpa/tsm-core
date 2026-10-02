@@ -41,19 +41,33 @@ def con_la_restriccion_real(app, migrated_schema):
     """
     with app.app_context():
         ensure_production_storage_schema()
-        db.session.execute(text('DROP TABLE IF EXISTS _avance_guard'))
-        # SQLite no admite añadir un CHECK a una tabla existente, así que se
-        # usa un disparador con la misma regla.
-        db.session.execute(text("""
-            CREATE TRIGGER _avance_guard
-            BEFORE INSERT ON avance_elemento_proceso
-            FOR EACH ROW WHEN NOT NEW.aplica AND NEW.estado <> 'OMITIDO'
-            BEGIN SELECT RAISE(ABORT, 'ck_avance_omitido_v5'); END
-        """))
+        postgres = db.engine.dialect.name == 'postgresql'
+        if postgres:
+            # En PostgreSQL, la restricción tal cual la crea la 0024.
+            db.session.execute(text(
+                'ALTER TABLE avance_elemento_proceso ADD CONSTRAINT ck_avance_omitido_v5 '
+                "CHECK (aplica OR estado = 'OMITIDO')"
+            ))
+        else:
+            db.session.execute(text('DROP TABLE IF EXISTS _avance_guard'))
+            # SQLite no admite añadir un CHECK a una tabla existente, así que se
+            # usa un disparador con la misma regla.
+            db.session.execute(text("""
+                CREATE TRIGGER _avance_guard
+                BEFORE INSERT ON avance_elemento_proceso
+                FOR EACH ROW WHEN NOT NEW.aplica AND NEW.estado <> 'OMITIDO'
+                BEGIN SELECT RAISE(ABORT, 'ck_avance_omitido_v5'); END
+            """))
         db.session.commit()
     yield
     with app.app_context():
-        db.session.execute(text('DROP TRIGGER IF EXISTS _avance_guard'))
+        db.session.rollback()
+        if postgres:
+            db.session.execute(text(
+                'ALTER TABLE avance_elemento_proceso DROP CONSTRAINT IF EXISTS ck_avance_omitido_v5'
+            ))
+        else:
+            db.session.execute(text('DROP TRIGGER IF EXISTS _avance_guard'))
         db.session.commit()
 
 

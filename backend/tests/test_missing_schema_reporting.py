@@ -38,20 +38,28 @@ def schema_without_0027(app):
             clave='administrador_sistema'
         ).one()]
         db.session.commit()
+        postgres = db.engine.dialect.name == 'postgresql'
+        # PostgreSQL no borra una tabla de la que otras dependen; CASCADE quita
+        # sólo esas claves foráneas, que es lo que tampoco existía antes de 0027.
+        cascade = ' CASCADE' if postgres else ''
         for table in V6_TABLES:
-            db.session.execute(text(f'DROP TABLE IF EXISTS {table}'))
+            db.session.execute(text(f'DROP TABLE IF EXISTS {table}{cascade}'))
         # SQLite cannot drop a column referenced by a foreign key, so rebuild
         # personal_produccion with exactly its pre-0027 shape.
-        db.session.execute(text('DROP TABLE IF EXISTS asignaciones_personal_proceso'))
-        db.session.execute(text('DROP TABLE IF EXISTS personal_produccion'))
-        db.session.execute(text("""
+        db.session.execute(text(f'DROP TABLE IF EXISTS asignaciones_personal_proceso{cascade}'))
+        db.session.execute(text(f'DROP TABLE IF EXISTS personal_produccion{cascade}'))
+        identity, true, stamp = (
+            ('SERIAL PRIMARY KEY', 'true', 'TIMESTAMP') if postgres
+            else ('INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT', '1', 'DATETIME')
+        )
+        db.session.execute(text(f"""
             CREATE TABLE personal_produccion (
-                id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+                id {identity},
                 nombre VARCHAR(120) NOT NULL,
                 nombre_clave VARCHAR(160) NOT NULL,
-                activo BOOLEAN NOT NULL DEFAULT 1,
-                fecha_creacion DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                fecha_actualizacion DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                activo BOOLEAN NOT NULL DEFAULT {true},
+                fecha_creacion {stamp} NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                fecha_actualizacion {stamp} NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 CONSTRAINT uq_personal_produccion_nombre_clave UNIQUE (nombre_clave)
             )
         """))

@@ -1,6 +1,6 @@
 """Cross-view contracts for reversible status, reviewed hours and dated rules."""
 
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 from db_config import db
 from models.asistencia import (
@@ -49,15 +49,21 @@ def _workday():
 def test_manual_deactivation_survives_marks_and_roster_sync(client, attendance_admin, app, terminal):
     person_id = terminal['person_id']
     path = f'/api/v1/attendance/people/{person_id}'
+    # La marcación es de hace un instante y no de las 07:00: de madrugada, las
+    # 07:00 de hoy todavía son futuro y el historial no muestra marcaciones
+    # futuras, así que la prueba fallaba según la hora a la que corría.
+    marked_at = datetime.now(timezone.utc) - timedelta(seconds=1)
+    day = plant_day(marked_at)
+    window = f'from={day.isoformat()}&to={day.isoformat()}'
     assert attendance_admin.patch(path, json={'active': False}).status_code == 422
     changed = attendance_admin.patch(path, json={
-        'active': False, 'status_reason': 'Terminó el contrato', 'effective_on': plant_day().isoformat(),
+        'active': False, 'status_reason': 'Terminó el contrato', 'effective_on': day.isoformat(),
     })
     assert changed.status_code == 200
     assert changed.get_json()['data']['inactive_reason'] == 'Terminó el contrato'
 
     delivered = client.post('/api/v1/attendance/events', headers=_auth(terminal), json={'events': [{
-        'hikvision_person_id': '1001', 'occurred_at': _plant_iso(plant_day(), 7, 0),
+        'hikvision_person_id': '1001', 'occurred_at': marked_at.isoformat(),
         'hikvision_event_id': 99001, 'event_type': 'IN',
     }]})
     assert delivered.get_json()['data']['inactive_marked'] == ['1001']
@@ -70,9 +76,9 @@ def test_manual_deactivation_survives_marks_and_roster_sync(client, attendance_a
         assert db.session.get(AttendancePerson, person_id).active is False
         assert AttendanceEvent.query.filter_by(person_id=person_id).count() == 1
     assert attendance_admin.get('/api/v1/attendance/today').get_json()['data']['people'] == []
-    assert attendance_admin.get('/api/v1/attendance/history').get_json()['data']['total'] == 0
-    assert attendance_admin.get('/api/v1/attendance/history?include_inactive=true').get_json()['data']['total'] == 1
-    alerts = attendance_admin.get('/api/v1/attendance/history?incidents=true').get_json()['data']['rows']
+    assert attendance_admin.get(f'/api/v1/attendance/history?{window}').get_json()['data']['total'] == 0
+    assert attendance_admin.get(f'/api/v1/attendance/history?{window}&include_inactive=true').get_json()['data']['total'] == 1
+    alerts = attendance_admin.get(f'/api/v1/attendance/history?{window}&incidents=true').get_json()['data']['rows']
     assert len(alerts) == 1 and 'INACTIVE_MARK' in alerts[0]['issues']
 
     restored = attendance_admin.patch(path, json={'active': True, 'status_reason': 'Nuevo contrato'})

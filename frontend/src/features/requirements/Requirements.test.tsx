@@ -34,6 +34,7 @@ const purchase: RequirementSummary = {
   referencia_tipo: 'OT', referencia_codigo: '2026-0033',
   solicitante_id: 7, solicitante_nombre: 'Sebastian DC',
   observaciones: null, estado: 'PENDIENTE', total_detalles: 2, resumen: 'Plancha 3mm (+1)',
+  version: '2026-09-10T15:00:00.000001',
 }
 
 const service: RequirementSummary = {
@@ -42,6 +43,7 @@ const service: RequirementSummary = {
   referencia_tipo: 'OT', referencia_codigo: '2026-0033',
   solicitante_id: 7, solicitante_nombre: 'Sebastian DC',
   observaciones: null, estado: 'EN_PROCESO', total_detalles: 1, resumen: 'Galvanizado',
+  version: '2026-09-09T11:30:00.000002',
 }
 
 const purchaseDetail: Requirement = {
@@ -121,6 +123,19 @@ function formFetch(options: {
 function writeCalls(fetchMock: ReturnType<typeof formFetch>) {
   return fetchMock.mock.calls.filter(
     ([, init]) => init?.method === 'POST' || init?.method === 'PUT',
+  )
+}
+
+function renderEditForm() {
+  return render(
+    <SessionProvider user={user(ALL_GRANTS)}>
+      <MemoryRouter initialEntries={['/requirements/1/edit']}>
+        <Routes>
+          <Route path="/requirements/:requirementId/edit" element={<RequirementFormPage mode="edit" />} />
+          <Route path="/requirements/:requirementId" element={<h1>Detalle guardado</h1>} />
+        </Routes>
+      </MemoryRouter>
+    </SessionProvider>,
   )
 }
 
@@ -394,6 +409,10 @@ describe('Requerimientos · detalle', () => {
     await waitFor(() => {
       expect(fetchMock.mock.calls.at(-1)?.[0]).toContain('/requirements/1/complete')
     })
+    // La versión vista viaja: no se completa un detalle que nadie revisó.
+    expect(JSON.parse(String(fetchMock.mock.calls.at(-1)?.[1]?.body))).toEqual({
+      expected_version: purchase.version,
+    })
     expect((await screen.findByRole('status')).textContent).toMatch(/entregados/i)
   })
 
@@ -427,7 +446,7 @@ describe('Requerimientos · detalle', () => {
     await actor.click(within(dialog).getByRole('button', { name: 'Eliminar definitivamente' }))
     await waitFor(() => {
       const last = fetchMock.mock.calls.at(-1)
-      expect(last?.[0]).toContain('/requirements/1')
+      expect(last?.[0]).toBe(`/api/v1/requirements/1?expected_version=${encodeURIComponent(purchase.version!)}`)
       expect(last?.[1]?.method).toBe('DELETE')
     })
   })
@@ -588,5 +607,48 @@ describe('Requerimientos · guardado', () => {
     await actor.click(retry)
     expect(await screen.findByRole('heading', { name: 'Detalle creado' })).toBeTruthy()
     expect(writeCalls(fetchMock)).toHaveLength(2)
+  })
+})
+
+
+describe('Requerimientos · edición concurrente', () => {
+  function editFetch(write: () => Response) {
+    return vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      if (url === '/api/v1/cost-centers') return json({ data: costCenterCatalog })
+      if (url.startsWith('/api/v1/requirements/reference')) {
+        return json({ data: { tipo: 'OT', codigo: '2026-0033', detalle: 'Cliente' } })
+      }
+      if (init?.method === 'PUT') return write()
+      if (url === '/api/v1/requirements/1') return json({ data: purchaseDetail })
+      throw new Error(`Solicitud inesperada: ${url}`)
+    })
+  }
+
+  it('guarda con la versión que abrió', async () => {
+    const fetchMock = editFetch(() => json({ data: purchaseDetail }))
+    vi.stubGlobal('fetch', fetchMock)
+    const actor = userEvent.setup()
+    renderEditForm()
+
+    await screen.findByRole('heading', { name: 'Editar REQ-001' })
+    await actor.click(screen.getByRole('button', { name: /Guardar/ }))
+
+    expect(await screen.findByRole('heading', { name: 'Detalle guardado' })).toBeTruthy()
+    const put = fetchMock.mock.calls.find(([, init]) => init?.method === 'PUT')!
+    expect(JSON.parse(String(put[1]!.body)).expected_version).toBe(purchase.version)
+  })
+
+  it('si otra persona guardó antes, lo dice y no sale del formulario', async () => {
+    const message = 'Otra persona modificó este requerimiento mientras lo tenías abierto. Recárgalo para ver sus cambios; los tuyos no se guardaron.'
+    vi.stubGlobal('fetch', editFetch(() => json({ error: { code: 'REQUIREMENT_VERSION_CONFLICT', message } }, 409)))
+    const actor = userEvent.setup()
+    renderEditForm()
+
+    await screen.findByRole('heading', { name: 'Editar REQ-001' })
+    await actor.click(screen.getByRole('button', { name: /Guardar/ }))
+
+    expect(await screen.findByText(message)).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: 'Detalle guardado' })).toBeNull()
   })
 })

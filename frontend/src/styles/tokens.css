@@ -29,8 +29,10 @@
   --tsm-bg-track: #dce2e5;
   --tsm-bg-hover: #f0f4f6;
   --tsm-bg-pressed: #e5ecef;
-  /* Acento grafito (muestrario 2026-09-26): el color queda para los estados. */
-  --tsm-bg-selected: #eceef1;
+  /* Acento azul plano (muestrario 2026-10-01, opción C): azul marino de plano
+     de ingeniería. Reemplaza al grafito del 2026-09-26. La placa oscura
+     (--tsm-brand-plate) sigue en grafito. */
+  --tsm-bg-selected: #e9eef9;
   --tsm-bg-disabled: #eef1f2;
 
   /* ---- Texto ---- */
@@ -45,18 +47,18 @@
   /* Texto sobre la placa oscura (--tsm-brand-plate). La placa es oscura en
      ambos temas, así que este valor no cambia. */
   --tsm-fg-on-plate: #f7f9fa;
-  --tsm-fg-brand: #1f2731;
-  --tsm-fg-selected: #1f2731;
+  --tsm-fg-brand: #24439a;
+  --tsm-fg-selected: #24439a;
 
   /* ---- Bordes ---- */
   --tsm-border: #d3dadd;
   --tsm-border-strong: #aeb9bf;
-  --tsm-border-selected: #4a5563;
-  --tsm-border-focus: #2b3440;
+  --tsm-border-selected: #5470bd;
+  --tsm-border-focus: #24439a;
 
   /* ---- Marca ---- */
-  --tsm-brand-solid: #2b3440;
-  --tsm-brand-strong: #1f2731;
+  --tsm-brand-solid: #24439a;
+  --tsm-brand-strong: #1b3478;
   --tsm-brand-plate: #1f2731;
 
   /* ---- Semánticos: tríada fg / bg / border ---- */
@@ -135,7 +137,7 @@
     --tsm-bg-track: #2e353f;
     --tsm-bg-hover: #272d36;
     --tsm-bg-pressed: #2f3641;
-    --tsm-bg-selected: #2a313b;
+    --tsm-bg-selected: #1c2746;
     --tsm-bg-disabled: #1f242b;
 
     --tsm-fg-default: #e7eaf0;
@@ -144,16 +146,16 @@
     --tsm-fg-disabled: #5a6371;
     --tsm-fg-inverse: #10141a;
     --tsm-fg-on-plate: #f7f9fa;
-    --tsm-fg-brand: #e3e8ee;
-    --tsm-fg-selected: #e3e8ee;
+    --tsm-fg-brand: #a9bcf5;
+    --tsm-fg-selected: #a9bcf5;
 
     --tsm-border: #2e353f;
     --tsm-border-strong: #454e5b;
-    --tsm-border-selected: #9aa6b4;
-    --tsm-border-focus: #c9d1db;
+    --tsm-border-selected: #7d93d6;
+    --tsm-border-focus: #a9bcf5;
 
-    --tsm-brand-solid: #c9d1db;
-    --tsm-brand-strong: #dde3ea;
+    --tsm-brand-solid: #8fa8f0;
+    --tsm-brand-strong: #b4c6f7;
 
     --tsm-success-fg: #46cf9d;
     --tsm-success-bg: #102a22;
@@ -214,7 +216,7 @@
   --tsm-bg-track: #2e353f;
   --tsm-bg-hover: #272d36;
   --tsm-bg-pressed: #2f3641;
-  --tsm-bg-selected: #2a313b;
+  --tsm-bg-selected: #1c2746;
   --tsm-bg-disabled: #1f242b;
 
   --tsm-fg-default: #e7eaf0;
@@ -223,16 +225,16 @@
   --tsm-fg-disabled: #5a6371;
   --tsm-fg-inverse: #10141a;
   --tsm-fg-on-plate: #f7f9fa;
-  --tsm-fg-brand: #e3e8ee;
-  --tsm-fg-selected: #e3e8ee;
+  --tsm-fg-brand: #a9bcf5;
+  --tsm-fg-selected: #a9bcf5;
 
   --tsm-border: #2e353f;
   --tsm-border-strong: #454e5b;
-  --tsm-border-selected: #9aa6b4;
-  --tsm-border-focus: #c9d1db;
+  --tsm-border-selected: #7d93d6;
+  --tsm-border-focus: #a9bcf5;
 
-  --tsm-brand-solid: #c9d1db;
-  --tsm-brand-strong: #dde3ea;
+  --tsm-brand-solid: #8fa8f0;
+  --tsm-brand-strong: #b4c6f7;
 
   --tsm-success-fg: #46cf9d;
   --tsm-success-bg: #102a22;
@@ -336,6 +338,11 @@
   --tsm-radius: 6px;
   --tsm-radius-workspace-panel: 6px;
   --tsm-radius-pill: 999px;
+
+  /* Cuadrícula de plano del lienzo (muestrario 2026-10-01, acabado B).
+     Deriva del borde, así que se adapta sola al tema. */
+  --tsm-canvas-grid: color-mix(in srgb, var(--tsm-border) 60%, transparent);
+  --tsm-canvas-grid-size: 24px;
 
   /* ---- Tipografía ----
      Figtree en todo (muestrario 2026-09-26): redondeada y cercana, se lee

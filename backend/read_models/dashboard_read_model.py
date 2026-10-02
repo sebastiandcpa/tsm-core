@@ -25,6 +25,7 @@ from sqlalchemy import String, func, or_, select
 from sqlalchemy.orm import joinedload, selectinload
 
 from db_config import db
+from utils.plant_time import plant_day
 from models.catalogo_ot import CatalogoOT, CatalogoOTV5, OTPlanificacion
 from models.documento_seguimiento import DocumentoSeguimiento
 from models.produccion import (
@@ -115,7 +116,7 @@ def resolve_period(raw_from=None, raw_to=None, *, today=None):
     gets the accepted default of the last 14 days, anchored on ``today`` rather
     than an arbitrary server timestamp.
     """
-    reference = today or date.today()
+    reference = today or plant_day()
     start = _parse_date(raw_from, 'from')
     end = _parse_date(raw_to, 'to')
 
@@ -1123,7 +1124,7 @@ def build_dashboard(period, *, include_confidential=False, today=None):
     the analytics that depend on it report zero/empty *and* say so through
     ``data_quality`` rather than inventing values.
     """
-    reference = today or date.today()
+    reference = today or plant_day()
     quality = DataQuality()
     schema = get_schema_capabilities()
     tareo_ready = bool(schema.supports_v6_production_labor)

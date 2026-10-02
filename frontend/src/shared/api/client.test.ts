@@ -121,3 +121,88 @@ describe('diagnóstico de peticiones', () => {
     expect(entries[9]!.path).toBe('/api/v1/item/13')
   })
 })
+
+describe('límite de espera y datos del error', () => {
+  /** Un servidor que nunca responde: sólo termina si se aborta la señal. */
+  function hangingFetch() {
+    return vi.fn((_input: RequestInfo | URL, init?: RequestInit) => new Promise<Response>((_resolve, reject) => {
+      init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))
+    }))
+  }
+
+  it('una lectura colgada termina con TIMEOUT en vez de cargar para siempre', async () => {
+    vi.useFakeTimers()
+    try {
+      vi.stubGlobal('fetch', hangingFetch())
+      const pending = getJson('/api/v1/orders').catch((error: unknown) => error)
+      await vi.advanceTimersByTimeAsync(130_000)
+      const error = await pending as ApiClientError
+      expect(error).toBeInstanceOf(ApiClientError)
+      expect(error.code).toBe('TIMEOUT')
+      expect(error.message).toMatch(/tardó demasiado/)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('una mutación sin respuesta avisa que pudo haberse guardado y no se repite sola', async () => {
+    vi.useFakeTimers()
+    try {
+      const fetchMock = hangingFetch()
+      vi.stubGlobal('fetch', fetchMock)
+      const pending = postJson('/api/v1/requirements', {}).catch((error: unknown) => error)
+      await vi.advanceTimersByTimeAsync(130_000)
+      const error = await pending as ApiClientError
+      expect(error.code).toBe('TIMEOUT')
+      expect(error.message).toMatch(/pudo haberse guardado/)
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('cancelar desde la pantalla sigue siendo un AbortError, no un TIMEOUT', async () => {
+    vi.stubGlobal('fetch', hangingFetch())
+    const controller = new AbortController()
+    const pending = getJson('/api/v1/orders', controller.signal).catch((error: unknown) => error)
+    controller.abort()
+    const error = await pending as DOMException
+    expect(error.name).toBe('AbortError')
+  })
+
+  it('mantiene el límite mientras descarga el JSON después de recibir las cabeceras', async () => {
+    vi.useFakeTimers()
+    try {
+      let responseSignal: AbortSignal | null | undefined
+      const json = vi.fn(() => new Promise((_resolve, reject) => {
+        responseSignal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))
+      }))
+      vi.stubGlobal('fetch', vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+        responseSignal = init?.signal
+        return { ...ok(), json } as Response
+      }))
+      const pending = getJson('/api/v1/orders').catch((error: unknown) => error)
+      await vi.advanceTimersByTimeAsync(130_000)
+      expect(json).toHaveBeenCalledOnce()
+      expect(responseSignal?.aborted).toBe(true)
+      expect(await pending).toMatchObject({ code: 'TIMEOUT', status: 0 })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('conserva lo que el servidor añade al error', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({
+      ok: false,
+      status: 409,
+      headers: new Headers({ 'content-type': 'application/json', 'x-request-id': 'req-1' }),
+      json: async () => ({ error: { code: 'PLANNING_VERSION_CONFLICT', message: 'Otra persona modificó la OT.', current_version: 7 } }),
+    } as unknown as Response)))
+
+    const error = await putJson('/api/v1/planning/orders/1', {}).catch((reason: unknown) => reason) as ApiClientError
+
+    expect(error.code).toBe('PLANNING_VERSION_CONFLICT')
+    expect(error.details).toEqual({ current_version: 7 })
+    expect(error.requestId).toBe('req-1')
+  })
+})

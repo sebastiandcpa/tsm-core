@@ -320,10 +320,12 @@
   transform: rotate(45deg);
 }
 
+/* Cerrada en grafito, no en el acento: con el acento azul (2026-10-01) se
+   confundía con el cobalto de En proceso. */
 .status-badge--closed {
-  border-color: color-mix(in srgb, var(--tsm-brand-solid) 35%, transparent);
-  background: var(--tsm-bg-selected);
-  color: var(--tsm-fg-brand);
+  border-color: var(--tsm-border-strong);
+  background: var(--tsm-bg-surface-sunken);
+  color: var(--tsm-fg-default);
 }
 
 .status-badge--closed::before {

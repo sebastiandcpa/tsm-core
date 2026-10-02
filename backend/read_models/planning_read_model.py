@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import timedelta
 
 from sqlalchemy import or_, select
 
@@ -12,6 +12,7 @@ from models.catalogo_ot import (
 )
 from read_models.order_read_model import get_order_summary, list_orders
 from services.process_plan import process_plan
+from utils.plant_time import plant_day
 
 
 def _day(value):
@@ -52,7 +53,7 @@ def planning_orders(*, page=1, page_size=25, search=''):
     standby_ids = set(db.session.execute(
         select(BloqueoOT.ot_id).where(BloqueoOT.ot_id.in_(ids), BloqueoOT.resuelto.is_(False))
     ).scalars().all()) if ids else set()
-    today = date.today()
+    today = plant_day()
     items = []
     for item in base.items:
         plan = plans.get(item['id'])

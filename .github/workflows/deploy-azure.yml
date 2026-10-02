@@ -22,7 +22,7 @@ on:
   workflow_dispatch:
     inputs:
       image_tag:
-        description: 'Full image reference to deploy, e.g. ghcr.io/org/tsm-core-api:2026.09.04'
+        description: 'Referencia inmutable por digest, p. ej. tsmcoreac2026.azurecr.io/tsm-core@sha256:<64 hex> (ver el resumen del build)'
         required: true
         type: string
 
@@ -35,6 +35,18 @@ jobs:
     runs-on: ubuntu-latest
     environment: production
     steps:
+      # Una etiqueta puede moverse entre que se elige y que se despliega
+      # (`v1` cambia en cada push). Sólo un digest garantiza que corre la
+      # imagen cuyas verificaciones se revisaron.
+      - name: Require an immutable image reference
+        env:
+          IMAGE: ${{ inputs.image_tag }}
+        run: |
+          if [[ ! "$IMAGE" =~ ^[a-z0-9.-]+(:[0-9]+)?/[a-z0-9._/-]+@sha256:[0-9a-f]{64}$ ]]; then
+            echo "Usa la referencia por digest (registro/repositorio@sha256:...) del resumen del build." >&2
+            exit 1
+          fi
+
       - uses: actions/checkout@v4
 
       - name: Azure login (OIDC federated identity)
@@ -43,6 +55,14 @@ jobs:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Record the image to roll back to
+        run: |
+          previous=$(az containerapp show \
+            --name "${{ secrets.AZURE_CONTAINER_APP }}" \
+            --resource-group "${{ secrets.AZURE_RESOURCE_GROUP }}" \
+            --query 'properties.template.containers[0].image' -o tsv)
+          echo "Imagen anterior (rollback): \`$previous\`" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Deploy new image to the existing Container App
         run: |

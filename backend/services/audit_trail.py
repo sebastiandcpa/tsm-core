@@ -25,6 +25,7 @@ from datetime import date, datetime
 from decimal import Decimal
 
 from flask import current_app, g, has_request_context
+from sqlalchemy import inspect
 
 from db_config import db
 from models.catalogo_ot import EventoAuditoria
@@ -83,6 +84,18 @@ ACCIONES = frozenset({
     'OT_ESTRUCTURA_TIPO_ASIGNADO',
     'AVANCE_LOTE_REGISTRADO',
     'AVANCE_LOTE_ANULADO',
+    # Administración de cuentas: quién dio o quitó acceso. Nunca se guarda la
+    # contraseña ni su hash; sólo que se restableció y por qué vía.
+    'USUARIO_CREADO',
+    'USUARIO_MODIFICADO',
+    'USUARIO_CONTRASENA_RESTABLECIDA',
+    'USUARIO_ELIMINADO',
+    # Requerimientos: el documento operativo con el que se compra o contrata.
+    'REQUERIMIENTO_CREADO',
+    'REQUERIMIENTO_MODIFICADO',
+    'REQUERIMIENTO_DETALLE_ESTADO_CAMBIADO',
+    'REQUERIMIENTO_COMPLETADO',
+    'REQUERIMIENTO_ELIMINADO',
 })
 
 #: Acciones que no admiten un cambio sin explicación.
@@ -165,6 +178,18 @@ def _actor_fields(actor):
     return actor_id, (str(name)[:160] if name else None)
 
 
+def _audit_table_available():
+    """La tabla existe aunque Alembic no lo diga.
+
+    La revisión 20260830_0020 la crea, pero una base levantada con
+    ``create_all`` —la de las pruebas— la tiene sin ``alembic_version``. Lo que
+    importa para no perder el evento es que la tabla esté, no la etiqueta.
+    """
+    if get_schema_capabilities().supports_v5_foundations:
+        return True
+    return inspect(db.engine).has_table(EventoAuditoria.__tablename__)
+
+
 def record(
     accion,
     *,
@@ -201,14 +226,18 @@ def record(
     if not entidad:
         raise AuditTrailError('El evento de auditoría exige entidad_tipo.')
 
-    if not get_schema_capabilities().supports_v5_foundations:
-        # En un esquema V4 la tabla no existe. No se puede registrar, y callarlo
-        # sería reintroducir justo la pérdida de información que esto arregla.
-        current_app.logger.warning(
-            'audit_event_dropped_schema_too_old accion=%s entidad=%s ot_id=%s',
+    if not _audit_table_available():
+        # Antes se descartaba el evento con una advertencia y el cambio se
+        # guardaba igual: justo la pérdida de historial que esto existe para
+        # evitar. Ahora el cambio no se guarda; quien llama hace rollback.
+        current_app.logger.error(
+            'audit_event_refused_schema_too_old accion=%s entidad=%s ot_id=%s',
             accion, entidad, ot_id,
         )
-        return None
+        raise AuditTrailError(
+            'No se puede registrar el historial de este cambio en la base actual; '
+            'el cambio no se guardó.'
+        )
 
     actor_id, actor_nombre = _actor_fields(actor)
     evento = EventoAuditoria(

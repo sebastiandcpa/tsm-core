@@ -88,7 +88,7 @@ describe('Ayuda: reportar', () => {
     expect(module.value).toBe('Mi perfil')
     // Sólo sus módulos, en el orden del menú, más su perfil y «General».
     expect([...module.options].map((option) => option.textContent)).toEqual([
-      'Órdenes de trabajo', 'Tareo de producción', 'Mi perfil', 'General o no estoy seguro',
+      'Órdenes de trabajo', 'Tareo de producción', 'Fotografías de planta', 'Mi perfil', 'General o no estoy seguro',
     ])
     await actor.selectOptions(module, 'Tareo de producción')
     await actor.type(screen.getByLabelText('¿Qué propones?'), 'Copiar el tareo del día anterior.')

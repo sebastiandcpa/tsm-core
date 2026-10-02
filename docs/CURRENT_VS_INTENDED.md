@@ -1,5 +1,34 @@
 # TSM Core — Current vs. Intended
 
+## Actualización verificada — 2026-10-02
+
+Código de `redesign/erp-plant-ui` en `3f1eee2` más los cambios locales de la
+auditoría de sostenibilidad (`docs/AUDITORIA_SOSTENIBILIDAD_PROGRESO.md`).
+Esquema del código: cabeza `20261002_0084`. Producción (Azure) corre `7798e7a`
+sobre una base en `20260930_0078`. Verificado: con la base migrada desde cero en
+PostgreSQL, cada lectura GET de `/api` responde sin error 500
+(`scripts/verify_migrated_schema.py`), y la actualización 0078 → 0084 conserva
+datos representativos.
+
+| Capacidad | Código | Producción | Evidencia |
+|---|---|---|---|
+| Catálogo, alta y edición de OT; documento de origen | CURRENT | CURRENT | `/api/v1/orders`, `test_api_v1_orders_mutations.py` |
+| Alcance operativo, estructuras, sites | CURRENT | CURRENT (0073–0074) | `order_scope_controller.py`, `test_order_scope.py` |
+| Ejecución, avance por lotes, terminar producción y cerrar OT | CURRENT | CURRENT | `/orders/<id>/commands/{complete-production,close}`, `test_production_lifecycle.py` |
+| Planeamiento | CURRENT | CURRENT | `/api/v1/planning/*`, `test_planning_module.py` |
+| Tareo diario | CURRENT | **ROTO desde el 30/09** (500 al registrar; corrección local sin desplegar) | `test_postgres_concurrency.py` |
+| Tramos de tareo, lotes y alcance en el tareo | CURRENT | MISSING (requiere 0076–0082) | `test_production_labor_intervals.py`, `test_labor_scope.py` |
+| Fotografías de planta y su cola | CURRENT | MISSING (requiere 0077–0084) | `test_photo_inbox.py`, `test_photo_queue.py` |
+| Control de asistencia y comparación de horas | CURRENT | CURRENT | `test_attendance_*.py`, `test_attendance_labor_comparison.py` |
+| Requerimientos con versión e historial | CURRENT | PARTIAL (sin versión ni historial hasta desplegar) | `test_requirements_versions.py` |
+| Historial de administración de cuentas | CURRENT | MISSING hasta desplegar | `test_user_admin_audit.py` |
+| Almacén | CURRENT como estado declarado | CURRENT | `/api/v1/warehouse/*` |
+| Reporte fotográfico | CURRENT | CURRENT | `test_photo_report*.py`; los demás reportes de `ReportsPage` siguen siendo futuros |
+| Notificaciones, buzón de soporte, recorrido de bienvenida | CURRENT | CURRENT | `test_notifications.py`, `test_support_center.py` |
+| Calidad, despacho formal, planificación avanzada | MISSING | MISSING | Decisiones de alcance pendientes; no se infieren |
+
+El bloque del 05/09 queda como histórico.
+
 ## Actualización verificada — 2026-09-05
 
 Este bloque reemplaza las afirmaciones fechadas 04-09 sobre ejecución “completa

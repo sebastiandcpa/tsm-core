@@ -32,6 +32,8 @@ const ICONS = {
   profile: ['user--avatar', 'user'],
   access: ['security', 'locked'],
   settings: 'settings',
+  // Preferencias personales (menú arriba o al costado, tema).
+  preferences: ['settings--adjust', 'settings'],
 
   // Shell
   menu: 'menu',

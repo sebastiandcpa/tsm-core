@@ -65,3 +65,44 @@ sobrescriba la base fallida hasta entender la causa.
   no hay evidencia en este repositorio de un objetivo acordado. No inventar
   un número aquí; documentarlo explícitamente en cuanto el dueño del
   producto lo defina.
+
+## Estado verificado en Azure (2 de octubre de 2026, sólo lectura)
+
+- Servidor `tsm-core-pg-2026` (PostgreSQL 16, `rg-tsm-core-stg`).
+- Respaldo automático del proveedor con **7 días** de retención; sin respaldo
+  geográficamente redundante; sin alta disponibilidad. Punto más antiguo
+  restaurable ese día: 25/09/2026 22:39 UTC.
+- La propuesta de `docs/DATA_RETENTION.md` pide 30 días de diarios y 12 meses
+  de mensuales: hoy no se cumple. **Pendiente de decisión del responsable**
+  (subir la retención tiene costo; los mensuales requieren `pg_dump` programado).
+- Fotografías y documentos viven en Drive: este respaldo no los recupera. La
+  base guarda sólo sus referencias (`drive_file_id`).
+
+## Simulacro de restauración (preparado, no ejecutado)
+
+Requiere autorización: crea un servidor temporal con costo mientras exista.
+
+1. Anotar la hora `T` a restaurar (por ejemplo, hace una hora) y medir desde aquí
+   el tiempo total (RTO).
+2. Restaurar a un servidor **nuevo** (nunca sobre el existente):
+
+   ```bash
+   az postgres flexible-server restore -g rg-tsm-core-stg \
+     --name tsm-core-pg-restore-drill --source-server tsm-core-pg-2026 \
+     --restore-time "<T en ISO 8601 UTC>"
+   ```
+
+3. Recibo de la copia y, en el mismo momento, del origen (sólo lectura):
+
+   ```bash
+   RESTORED_DATABASE_URL=<copia> python backend/scripts/verify_restored_database.py --json copia.json
+   RESTORED_DATABASE_URL=<origen> python backend/scripts/verify_restored_database.py --json origen.json
+   ```
+
+   Deben coincidir revisión y conteos, salvo lo posterior a `T`. La diferencia
+   entre `mas_reciente` de ambos es la pérdida de datos real (RPO) de ese punto.
+4. Arrancar la imagen desplegada contra la copia (contenedor local, nunca la
+   aplicación de producción) y comprobar login, una OT con sus cantidades e
+   historial, y que `/health` responda `"schema": "current"` o `"behind"`.
+5. Guardar ambos recibos y los tiempos medidos junto a este documento.
+6. Eliminar el servidor temporal.

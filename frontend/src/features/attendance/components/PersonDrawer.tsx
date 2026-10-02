@@ -1,47 +1,22 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { Icon } from '../../../shared/ui/Icon'
 import { useCan } from '../../../shared/session'
 import { useDialogChrome } from '../../../shared/ui/Modal'
 import { initialsOf } from '../../../shared/ui/identity'
-import { getPersonHistory } from '../api'
 import { deviceLabel } from '../device'
 import { dayKey, formatTime } from '../presence'
 import { formatHours, shiftShape, workdayHours } from '../workday'
 import { ShiftBar, ShiftScale, shiftAxis } from '../AttendanceVisuals'
 import { JustifyForm } from './JustifyForm'
+import { PersonHistory } from './PersonHistory'
 import {
   ATTENDANCE_JUSTIFY_PERMISSION, GROUP_LABELS, JUSTIFICATION_LABELS, STATUS_LABELS,
-  type AttendanceDayRecord, type AttendanceDevice, type AttendanceEvent, type PresenceRow,
+  type AttendanceDevice, type AttendanceEvent, type PresenceRow,
 } from '../types'
 
 const STATUS_CLASS = {
   IN_PLANT: 'is-in', LEFT: 'is-out', NO_RECORD: 'is-none', JUSTIFIED: 'is-justified',
 } as const
-
-const HISTORY_DAYS = 5
-function historyAxis(record: AttendanceDayRecord) {
-  const midnight = Date.parse(`${record.date}T00:00:00-05:00`)
-  const minute = (stamp: string | null) => stamp ? (Date.parse(stamp) - midnight) / 60_000 : null
-  const first = minute(record.firstIn)
-  const last = minute(record.lastOut)
-  const night = first !== null && first >= 16 * 60
-  const early = first !== null && first < 6 * 60
-  const extended = !night && last !== null && last > 22 * 60
-  const from = night ? 16 * 60 : early ? 4 * 60 : 6 * 60
-  const to = night ? 30 * 60 : extended ? 24 * 60 : 22 * 60
-  const ticks = night ? [16, 20, 24, 30] : early ? [4, 8, 12, 16, 20, 22] : extended ? [6, 12, 18, 24] : [6, 10, 14, 18, 22]
-  const place = (value: number | null) => Math.max(0, Math.min(100, ((value ?? from) - from) / (to - from) * 100))
-  return { ticks, place, start: place(first), end: place(last) }
-}
-
-function formatDay(key: string): { weekday: string; date: string } {
-  const [year, month, day] = key.split('-').map(Number)
-  const date = new Date(year, month - 1, day)
-  return {
-    weekday: date.toLocaleDateString('es-PE', { weekday: 'short' }).replace('.', ''),
-    date: date.toLocaleDateString('es-PE', { day: '2-digit', month: '2-digit' }),
-  }
-}
 
 /**
  * Detalle de una persona sin salir de la vista: todas las marcaciones de hoy
@@ -73,23 +48,6 @@ export function PersonDrawer({
   const today = useMemo(() => events
     .filter((event) => event.personId === person.id && (event.workday ?? dayKey(event.occurredAt)) === workday)
     .sort((a, b) => a.occurredAt.localeCompare(b.occurredAt)), [events, person.id, workday])
-
-  const [history, setHistory] = useState<AttendanceDayRecord[] | null>(null)
-  const [historyError, setHistoryError] = useState(false)
-
-  useEffect(() => {
-    let active = true
-    const controller = new AbortController()
-    setHistory(null)
-    setHistoryError(false)
-    getPersonHistory(person.id, HISTORY_DAYS, controller.signal)
-      .then((rows) => { if (active) setHistory(rows) })
-      .catch((reason) => {
-        if (!active || (reason instanceof DOMException && reason.name === 'AbortError')) return
-        setHistoryError(true)
-      })
-    return () => { active = false; controller.abort() }
-  }, [person.id])
 
   // Jornal y horas extras con el horario de la persona (ver `workday.ts`).
   const boardDay = useMemo(() => new Date(`${day}T12:00:00`), [day])
@@ -226,45 +184,7 @@ export function PersonDrawer({
 
           <section className="attendance-drawer__section" aria-labelledby="attendance-drawer-history">
             <h3 id="attendance-drawer-history">Últimas jornadas</h3>
-            {historyError && <p className="panel-note">No se pudo consultar el historial.</p>}
-            {!historyError && history === null && <p className="panel-note">Consultando historial…</p>}
-            {!historyError && history !== null && history.length === 0 && (
-              <p className="panel-note">Todavía no hay jornadas anteriores registradas.</p>
-            )}
-            {!historyError && history !== null && history.length > 0 && (
-              <ul className="attendance-history">
-                {history.map((record) => {
-                  const day = formatDay(record.date)
-                  const axis = historyAxis(record)
-                  return (
-                    <li key={record.date}>
-                      <span className="attendance-history__day">
-                        <small>{day.weekday}</small>{day.date}
-                      </span>
-                      {record.firstIn
-                        ? <>
-                            <span className="attendance-history__time">
-                              <small>Ingreso</small>{formatTime(record.firstIn)}
-                            </span>
-                            <div className="attendance-history__journey" aria-label={`Primera marcación ${formatTime(record.firstIn)}${record.lastOut ? `, última ${formatTime(record.lastOut)}` : ', sin salida registrada'}`}>
-                              <div className="attendance-history__axis" aria-hidden="true">{axis.ticks.map(tick => <span key={tick} style={{ left: `${axis.place(tick * 60)}%` }}>{String(tick % 24).padStart(2, '0')}:00</span>)}</div>
-                              <div className="attendance-history__track" aria-hidden="true">
-                                {record.lastOut && <span className="attendance-history__range" style={{ left: `${axis.start}%`, width: `${Math.max(axis.end - axis.start, 0)}%` }} />}
-                                <span className="attendance-history__marker" style={{ left: `${axis.start}%` }} />
-                                {record.lastOut && <span className="attendance-history__marker is-out" style={{ left: `${axis.end}%` }} />}
-                              </div>
-                            </div>
-                            <span className="attendance-history__time">
-                              <small>Salida</small>
-                              {record.lastOut ? formatTime(record.lastOut) : '—'}
-                            </span>
-                          </>
-                        : <span className="attendance-history__none">Sin registro</span>}
-                    </li>
-                  )
-                })}
-              </ul>
-            )}
+            <PersonHistory personId={person.id} />
           </section>
           </div>
         </div>

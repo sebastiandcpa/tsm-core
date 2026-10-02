@@ -196,6 +196,19 @@ def match(photo):
 
 
 def reconcile_photo(photo_id, *, actor_id=None):
+    """Revisa el destino de una foto; un fallo queda anotado para reintentar.
+
+    Una revisión que termina bien borra el contador de fallos de la cola
+    (``services/photo_queue.py``), venga del consumidor o de una persona.
+    """
+    photo = _reconcile_once(photo_id, actor_id=actor_id)
+    if photo is not None and photo.estado != 'REINTENTAR':
+        from services.photo_queue import clear_after_success
+        clear_after_success(photo_id)
+    return photo
+
+
+def _reconcile_once(photo_id, *, actor_id=None):
     require_schema()
     initial = db.session.get(PhotoInbox, photo_id)
     if initial is None or initial.estado == 'RETIRADA' or not initial.almacenada:
@@ -305,6 +318,8 @@ def reconcile_photo(photo_id, *, actor_id=None):
         before = snapshot(photo)
         photo.estado, photo.motivo = 'REINTENTAR', 'La publicación o su corrección quedó pendiente. Reintenta la revisión.'
         photo.revisar_pendiente = True
+        from services.photo_queue import record_failure
+        record_failure(photo, error)
         history(photo, 'PUBLICACION_PENDIENTE', before, actor_id)
         db.session.commit()
         return photo
@@ -317,6 +332,9 @@ def enqueue_person(person_id):
     ids = db.session.query(PhotoInboxPerson.foto_id).filter_by(personal_id=person_id)
     PhotoInbox.query.filter(PhotoInbox.id.in_(ids), PhotoInbox.estado != 'RETIRADA').update(
         {PhotoInbox.revisar_pendiente: True}, synchronize_session=False)
+    # El tareo cambió: una foto detenida por fallos merece otra serie de intentos.
+    from services.photo_queue import forget
+    forget(ids.scalar_subquery() if hasattr(ids, 'scalar_subquery') else ids)
 
 
 def reconcile_person(person_id, *, actor_id=None):
@@ -357,6 +375,8 @@ def edit_photo(photo_id, values, *, actor_id):
     photo.participantes = [existing.get(value) or PhotoInboxPerson(personal_id=value) for value in people]
     photo.version += 1
     photo.revisar_pendiente = True
+    from services.photo_queue import forget
+    forget([photo.id])
     history(photo, 'IDENTIFICACION_CORREGIDA', before, actor_id)
     operation.resultado = {'photo_id': photo.id}
     return photo

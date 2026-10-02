@@ -139,6 +139,14 @@ def test_migrations_do_not_touch_the_frozen_tables(app):
     import re
 
     versions = pathlib.Path(__file__).resolve().parents[1] / 'migrations' / 'versions'
+    # Excepciones revisadas, una por sentencia. 0080 (3f1eee2) sólo quita el
+    # NOT NULL de catalogo_ot.fecha_iniciado para crear una OT sin inicio de
+    # fabricación; su bajada se niega a inventar fechas.
+    # test_optional_start_changes_only_nullability_in_postgresql fija que no
+    # haga nada más.
+    reviewed = {
+        '20261001_0080_optional_manufacturing_start.py: alter_column on catalogo_ot',
+    }
     offenders = []
     for path in sorted(versions.glob('2026*.py')):
         if path.name[9:13] < '0015':
@@ -155,7 +163,7 @@ def test_migrations_do_not_touch_the_frozen_tables(app):
                 source,
             ):
                 offenders.append(f'{path.name}: new constraint/index on {table}')
-    assert offenders == []
+    assert [item for item in offenders if item not in reviewed] == []
 
 
 def test_capabilities_are_read_from_the_runtime_engine(app):

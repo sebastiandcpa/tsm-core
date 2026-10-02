@@ -1,7 +1,6 @@
 
 from __future__ import annotations
 from collections import defaultdict
-from datetime import date
 from decimal import Decimal
 import os
 import threading
@@ -15,6 +14,7 @@ from db_config import db
 from models.catalogo_ot import CatalogoOT
 from models.produccion import AvanceElementoProceso, BitacoraOT, ComponenteOT, MovimientoAlmacen, PackingList, RutaProceso, RutaProduccion
 from utils.auth import permission_required
+from utils.plant_time import plant_day
 from services.production_metrics import PROCESS_DEFINITIONS, clamped_ratio
 from services.production_progress import component_production_progress, component_weight_kg, production_progress_summaries
 from services.warehouse_progress import canonical_warehouse_state, warehouse_progress_summary, warehouse_work_order_state
@@ -149,7 +149,7 @@ def _production_snapshot(*, in_progress_only=False, order_ids=None):
     return {'work_orders': work_orders, 'work_order_summaries': summaries, 'packing_lists': packing_lists, 'processes': processes, 'supplies': supplies, 'pending_galvanizing_kg': pending_galvanizing_kg, 'dispatched_kg': dispatched_kg}
 
 def _dashboard_context(snapshot):
-    today = date.today()
+    today = plant_day()
     summaries = snapshot['work_order_summaries']
     active = [row for row in summaries if _is_in_progress_state(row['state'])]
     active_with_production = [row for row in active if (row['weight_kg'] > 0)]
@@ -194,7 +194,7 @@ def _dashboard_context(snapshot):
 
 def _dashboard_catalog_summary():
     'Return the fast, catalog-only part of the Dashboard.'
-    today = date.today()
+    today = plant_day()
     work_orders = CatalogoOT.query.filter_by(archivado=False).order_by(CatalogoOT.item.desc()).all()
     active = [work_order for work_order in work_orders if _is_in_progress_state(work_order.estado)]
     delayed = [work_order for work_order in active if ((work_order.fecha_termino is not None) and (work_order.fecha_termino < today))]

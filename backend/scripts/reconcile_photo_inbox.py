@@ -1,6 +1,11 @@
-"""Run the durable photo queue using the explicitly configured application DB.
+"""Consume the durable photo queue from a separate process.
 
 python scripts/reconcile_photo_inbox.py --watch (or --once for one batch).
+
+The web process already runs this consumer in a thread in production
+(``gunicorn.conf.py`` → ``services.photo_queue.start_background_worker``).
+This script is the same consumer for a one-off pass or an external process;
+both can run at once, the PostgreSQL advisory lock keeps a single one active.
 No schema changes are performed by this worker.
 """
 import argparse
@@ -10,21 +15,15 @@ import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from app import app
-from db_config import db
-from models.photo_inbox import PhotoInbox
-from services.photo_inbox import require_schema, reconcile_photo
+from services.photo_queue import BATCH_SIZE, INTERVAL_SECONDS, drain
 
 
-def drain_batch(limit=30):
-    require_schema()
-    ids = [row.id for row in PhotoInbox.query.filter(
-        PhotoInbox.almacenada.is_(True), PhotoInbox.revisar_pendiente.is_(True),
-        PhotoInbox.estado != 'RETIRADA',
-    ).order_by(PhotoInbox.fecha_actualizacion, PhotoInbox.id).limit(limit).all()]
-    db.session.commit()
-    for photo_id in ids:
-        reconcile_photo(photo_id)
-    return len(ids)
+def drain_batch(limit=BATCH_SIZE):
+    """Fotos revisadas en esta vuelta; 0 si otro consumidor está activo."""
+    result = drain(limit)
+    if not result or 'skipped' in result:
+        return 0
+    return result['revisadas'] + result['fallidas']
 
 
 if __name__ == '__main__':
@@ -34,8 +33,7 @@ if __name__ == '__main__':
     options = parser.parse_args()
     while True:
         with app.app_context():
-            count = drain_batch()
-            print(f'Revisadas {count} fotografías.', flush=True)
+            print(f'Revisadas {drain_batch()} fotografías.', flush=True)
         if not options.watch:
             break
-        time.sleep(30)
+        time.sleep(INTERVAL_SECONDS)

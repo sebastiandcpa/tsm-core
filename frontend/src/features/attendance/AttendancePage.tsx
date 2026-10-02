@@ -20,22 +20,17 @@ import { useAttendanceToday } from './useAttendanceToday'
 import { useMovementNoticeQueue } from './useMovementNoticeQueue'
 import { enableMovementSound, playMovementSound } from './movementSound'
 import './attendance.css'
-import { ATTENDANCE_VIEWS, AttendanceDevices, AttendancePeople, AttendanceReport, type AttendanceView } from './AttendanceViews'
+import { ATTENDANCE_AREAS, ATTENDANCE_VIEWS, AttendanceDevices, AttendancePeople, AttendanceReport, type AttendanceView } from './AttendanceViews'
 import { AttendanceSchedules } from './AttendanceSchedules'
 import { AttendanceTimesheet } from './AttendanceTimesheet'
 import { AttendanceExports } from './AttendanceExports'
 import { AttendanceCalendar } from './AttendanceCalendar'
-import { AttendanceGlyph, type AttendanceGlyphName, type AttendanceTone } from './AttendanceGlyph'
+import { AttendanceGlyph, type AttendanceGlyphName } from './AttendanceGlyph'
 
-/** Glifo y acento de cada vista. Ver `AttendanceGlyph`. */
+/** Glifo de cada vista, del mismo juego que el MES. */
 const VIEW_GLYPHS: Record<AttendanceView, AttendanceGlyphName> = {
   today: 'jornada', timesheet: 'tareo', history: 'historico', calendar: 'calendario', exports: 'reportes',
   people: 'personal', schedules: 'horario', devices: 'terminal', incidents: 'incidencia',
-}
-
-const VIEW_TONES: Record<AttendanceView, AttendanceTone> = {
-  today: 'brand', timesheet: 'brand', history: 'info', calendar: 'alt', exports: 'brand',
-  people: 'brand', schedules: 'alt', devices: 'info', incidents: 'warning',
 }
 
 const STATUS_ORDER: PresenceStatus[] = ['IN_PLANT', 'LEFT', 'NO_RECORD', 'JUSTIFIED']
@@ -102,6 +97,10 @@ export function AttendancePage() {
     return ATTENDANCE_VIEWS.some(([id]) => id === requested) ? requested as AttendanceView : 'today'
   })
   const canSeeDevices = useCan(ATTENDANCE_DEVICES_PERMISSION)
+  const area = ATTENDANCE_AREAS.find(item => item.views.includes(view)) || ATTENDANCE_AREAS[0]
+  useEffect(() => {
+    if (view === 'devices' && !canSeeDevices) setView('people')
+  }, [view, canSeeDevices])
   // Desde Histórico o Incidencias, abre el Tareo en ese día.
   const openTimesheetDay = (date: string) => {
     const url = new URL(window.location.href)
@@ -381,16 +380,25 @@ export function AttendancePage() {
         </div>
       </header>
 
-      <nav className="attendance-nav" aria-label="Vistas de asistencia">
-        {ATTENDANCE_VIEWS.filter(([id]) => id !== 'devices' || canSeeDevices).map(([id, label]) => (
+      <nav className="attendance-navigation" aria-label="Control de asistencia">
+        <div className="attendance-areas" role="group" aria-label="Áreas de asistencia">
+          {ATTENDANCE_AREAS.map(item => (
+            <button key={item.id} type="button" aria-current={area.id === item.id ? 'true' : undefined}
+              onClick={() => { if (area.id !== item.id) setView(item.views[0]) }}>
+              {item.label}
+            </button>
+          ))}
+        </div>
+        <div className="attendance-subviews" role="group" aria-label={`Vistas de ${area.label}`}>
+        {area.views.map(id => ATTENDANCE_VIEWS.find(([key]) => key === id)!).filter(([id]) => id !== 'devices' || canSeeDevices).map(([id, label]) => (
           <button
             key={id}
             type="button"
-            className={`is-${VIEW_TONES[id]}`}
             aria-current={view === id ? 'page' : undefined}
             onClick={() => setView(id)}
           ><AttendanceGlyph name={VIEW_GLYPHS[id]} />{label}</button>
         ))}
+        </div>
       </nav>
       {view === 'timesheet' && <AttendanceTimesheet />}
       {view === 'history' && <AttendanceReport key="history" onOpenTimesheet={openTimesheetDay} />}

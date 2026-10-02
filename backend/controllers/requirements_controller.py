@@ -59,6 +59,9 @@ def _requirement_json(requerimiento, *, include_details=True):
         # mantiene una segunda lógica que pueda divergir.
         'estado': requerimiento.estado,
         'total_detalles': len(requerimiento.detalles),
+        # Se devuelve como `expected_version` al guardar o cambiar estados; si
+        # otra persona escribió entretanto, la operación responde 409.
+        'version': requirement_service.edit_token(requerimiento),
     }
     if include_details:
         payload['detalles'] = [
@@ -217,6 +220,7 @@ def register_requirement_routes(bp, api_error, permission_required):
         try:
             requerimiento = requirement_service.update_detail_status(
                 requirement_id, detail_id, payload.get('estatus'),
+                actor=current_user, expected_version=payload.get('expected_version'),
             )
             db.session.commit()
         except requirement_service.RequirementError as exc:
@@ -230,8 +234,12 @@ def register_requirement_routes(bp, api_error, permission_required):
     @bp.post('/requirements/<int:requirement_id>/complete')
     @permission_required('requirements.status')
     def complete_requirement(requirement_id):
+        payload = request.get_json(silent=True) or {}
         try:
-            requerimiento = requirement_service.complete_all_details(requirement_id)
+            requerimiento = requirement_service.complete_all_details(
+                requirement_id,
+                actor=current_user, expected_version=payload.get('expected_version'),
+            )
             db.session.commit()
         except requirement_service.RequirementError as exc:
             return _handle(exc)
@@ -243,7 +251,10 @@ def register_requirement_routes(bp, api_error, permission_required):
     @permission_required('requirements.delete')
     def delete_requirement(requirement_id):
         try:
-            requirement_service.delete_requirement(requirement_id)
+            requirement_service.delete_requirement(
+                requirement_id,
+                actor=current_user, expected_version=request.args.get('expected_version'),
+            )
             db.session.commit()
         except requirement_service.RequirementError as exc:
             return _handle(exc)

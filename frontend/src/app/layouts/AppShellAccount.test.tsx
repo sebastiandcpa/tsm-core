@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppShell } from './AppShell'
 
 /**
- * La barra termina en: tema, ayuda, campana, perfil (nombre y rol principal) y salir.
+ * La barra termina en: preferencias, ayuda, campana, perfil (nombre y rol principal) y salir.
  * Los roles secundarios se consultan en Mi perfil, no en un desplegable.
  */
 
@@ -53,13 +53,13 @@ describe('barra superior: perfil', () => {
     expect(screen.queryByRole('option', { name: /^Producción/ })).toBeNull()
   })
 
-  it('el orden es búsqueda, tema, ayuda, campana, perfil y salir', () => {
+  it('el orden es búsqueda, preferencias, ayuda, campana, perfil y salir', () => {
     render(<MemoryRouter initialEntries={['/dashboard']}><AppShell user={user}><p>Contenido</p></AppShell></MemoryRouter>)
     const profile = screen.getByRole('link', { name: 'Abrir perfil de Sebastian DC, Administrador del sistema' })
     const right = profile.closest('.appbar__right') as HTMLElement
     const controls = [...right.querySelectorAll(':scope > button, :scope > a, :scope > div > button:first-child')]
       .map((element) => (element.getAttribute('aria-label') || '').split(',')[0])
-    expect(controls).toEqual(['Abrir búsqueda', 'Cambiar a tema oscuro', 'Ayuda', 'Avisos', 'Abrir perfil de Sebastian DC', 'Cerrar sesión'])
+    expect(controls).toEqual(['Abrir búsqueda', 'Preferencias', 'Ayuda', 'Avisos', 'Abrir perfil de Sebastian DC', 'Cerrar sesión'])
   })
 
   it('el perfil muestra sólo el rol principal y lleva a Mi perfil', () => {
@@ -96,5 +96,45 @@ describe('barra superior: nombre del módulo', () => {
     expect(currentModule('/orders/new')).toBe('Órdenes de trabajo')
     expect(currentModule('/orders/2026-0121/edit')).toBe('Órdenes de trabajo')
     expect(currentModule('/requirements/12')).toBe('Requerimientos')
+  })
+})
+
+describe('barra superior: preferencias', () => {
+  afterEach(() => {
+    document.documentElement.removeAttribute('data-nav')
+    document.documentElement.setAttribute('data-theme', 'light')
+    localStorage.clear()
+  })
+
+  it('el menú va arriba por defecto; al costado se elige en Preferencias y se recuerda', async () => {
+    render(<MemoryRouter initialEntries={['/attendance']}><AppShell user={user}><p>Contenido</p></AppShell></MemoryRouter>)
+    expect(document.documentElement.hasAttribute('data-nav')).toBe(false)
+    expect(document.querySelector('.appbar__trail')).toBeNull()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Preferencias' }))
+    const panel = screen.getByRole('group', { name: 'Preferencias' })
+    expect((within(panel).getByRole('radio', { name: /^Arriba/ }) as HTMLInputElement).checked).toBe(true)
+
+    await userEvent.click(within(panel).getByRole('radio', { name: /^Al costado/ }))
+    expect(document.documentElement.getAttribute('data-nav')).toBe('rail')
+    expect(localStorage.getItem('tsm.nav')).toBe('rail')
+    // Con el menú al costado la barra dice en qué área y módulo se está.
+    expect(document.querySelector('.appbar__trail')?.textContent).toBe('Personal›Control de asistencia')
+    // El riel lleva el ícono de cada módulo; arriba el primer nivel es sólo texto.
+    expect(document.querySelectorAll('.nav-toplevel .nav-toplevel__icon')).toHaveLength(1)
+
+    await userEvent.click(within(panel).getByRole('radio', { name: /^Arriba/ }))
+    expect(document.documentElement.hasAttribute('data-nav')).toBe(false)
+    expect(localStorage.getItem('tsm.nav')).toBe('top')
+    expect(document.querySelector('.appbar__trail')).toBeNull()
+    expect(document.querySelectorAll('.nav-toplevel svg')).toHaveLength(0)
+  })
+
+  it('el tema se cambia desde Preferencias', async () => {
+    render(<MemoryRouter initialEntries={['/dashboard']}><AppShell user={user}><p>Contenido</p></AppShell></MemoryRouter>)
+    await userEvent.click(screen.getByRole('button', { name: 'Preferencias' }))
+    await userEvent.click(within(screen.getByRole('group', { name: 'Preferencias' })).getByRole('radio', { name: 'Oscuro' }))
+    expect(document.documentElement.getAttribute('data-theme')).toBe('dark')
+    expect(localStorage.getItem('tsm.theme')).toBe('dark')
   })
 })

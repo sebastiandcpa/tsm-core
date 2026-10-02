@@ -27,7 +27,12 @@ describe('recorrido de bienvenida', () => {
     expect(steps[1]!.can).toBe('Puedes consultar las OT y su información.')
     expect(steps[1]!.targets).toEqual(['.appbar__menu a.nav-toplevel[href="/orders"]'])
     expect(steps[1]!.fallbackTargets).toEqual(['.appbar__apps'])
-    expect(steps[2]!.modules?.map((module) => module.can)).toEqual(['Puedes registrar las horas del turno.'])
+    // Fotografías de planta comparte el permiso del tareo y no añade línea:
+    // su descripción del menú ya dice qué es.
+    expect(steps[2]!.modules?.map((module) => [module.label, module.can])).toEqual([
+      ['Tareo de producción', 'Puedes registrar las horas del turno.'],
+      ['Fotografías de planta', null],
+    ])
   })
 
   it('un módulo sin permiso no aparece, y un grupo vacío tampoco', () => {
@@ -36,7 +41,7 @@ describe('recorrido de bienvenida', () => {
     expect(JSON.stringify(steps)).not.toContain('Almacén')
   })
 
-  it('el administrador recorre sus 12 módulos en 11 pasos', () => {
+  it('el administrador recorre sus 13 módulos en 11 pasos', () => {
     const all = [
       'dashboard.view', 'ot.view', 'ot.create', 'production.tracking.view', 'planning.view', 'users.manage',
       'attendance.view', 'production.labor.view', 'attendance.labor.compare', 'warehouse.view',
@@ -44,7 +49,7 @@ describe('recorrido de bienvenida', () => {
     ]
     const steps = buildTourSteps(user(all), 'Administrador del sistema')
     expect(steps).toHaveLength(11)
-    expect(steps[0]!.body).toContain('Tienes 12 módulos disponibles.')
+    expect(steps[0]!.body).toContain('Tienes 13 módulos disponibles.')
     const gestion = steps.find((step) => step.id === 'group:gestion')!
     expect(gestion.modules?.find((module) => module.label === 'Administración')?.can)
       .toBe('Aquí creas usuarios, asignas roles y atiendes los reportes de soporte.')

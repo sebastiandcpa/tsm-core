@@ -9,15 +9,15 @@ const people = new Map<number, AttendancePerson>([[1, {
 }]])
 const event = (id: string, type: 'IN' | 'OUT', minute: number): AttendanceEvent => ({
   id, personId: 1, deviceId: 1, hikvisionEventId: Number(id),
-  occurredAt: `2026-09-23T16:${String(minute).padStart(2, '0')}:00-05:00`,
-  eventType: type, receivedAt: `2026-09-23T16:${String(minute).padStart(2, '0')}:01-05:00`,
+  occurredAt: new Date(2026, 8, 23, 16, minute).toISOString(),
+  eventType: type, receivedAt: new Date(2026, 8, 23, 16, minute, 1).toISOString(),
 })
 
 afterEach(() => { cleanup(); vi.useRealTimers() })
 
 it('ignora la carga inicial y muestra las marcaciones nuevas una por vez durante cinco segundos', () => {
   vi.useFakeTimers()
-  vi.setSystemTime(new Date('2026-09-23T16:04:30-05:00'))
+  vi.setSystemTime(new Date(2026, 8, 23, 16, 4, 30))
   const first = [event('1', 'IN', 0)]
   const { result, rerender } = renderHook(({ events }) => useMovementNoticeQueue('2026-09-23', true, true, events, people), { initialProps: { events: first } })
   expect(result.current.current).toBeNull()
@@ -36,7 +36,7 @@ it('ignora la carga inicial y muestra las marcaciones nuevas una por vez durante
 
 it('no anuncia correcciones administrativas como movimientos del terminal', () => {
   vi.useFakeTimers()
-  vi.setSystemTime(new Date('2026-09-23T16:04:30-05:00'))
+  vi.setSystemTime(new Date(2026, 8, 23, 16, 4, 30))
   const first = [event('1', 'IN', 0)]
   const { result, rerender } = renderHook(({ events }) => useMovementNoticeQueue('2026-09-23', true, true, events, people), { initialProps: { events: first } })
   rerender({ events: [...first, { ...event('2', 'OUT', 4), hikvisionEventId: null }] })
@@ -45,7 +45,7 @@ it('no anuncia correcciones administrativas como movimientos del terminal', () =
 
 it('marca como recién llegadas las marcaciones nuevas y las apaga a los ocho segundos', () => {
   vi.useFakeTimers()
-  vi.setSystemTime(new Date('2026-09-23T16:04:30-05:00'))
+  vi.setSystemTime(new Date(2026, 8, 23, 16, 4, 30))
   const first = [event('1', 'IN', 0)]
   const { result, rerender } = renderHook(({ events }) => useMovementNoticeQueue('2026-09-23', true, true, events, people), { initialProps: { events: first } })
   expect(result.current.fresh.size).toBe(0)

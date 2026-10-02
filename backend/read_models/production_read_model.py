@@ -11,6 +11,8 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Any
 
+from utils.plant_time import plant_day
+
 
 DEFAULT_PAGE_SIZE = 18
 MAX_PAGE_SIZE = 100
@@ -151,7 +153,7 @@ def list_production_orders(
     status='',
 ) -> ProductionOrderPage:
     rows = _snapshot_rows()
-    today = date.today()
+    today = plant_day()
     summary = {
         'total': len(rows),
         'in_progress': sum(_is_in_progress(row.get('state')) for row in rows),
@@ -202,7 +204,7 @@ TRACKING_ATTENTION_FILTERS = {'all', 'attention', 'delayed', 'unprepared'}
 def get_production_tracking(*, search='', attention='all') -> dict[str, Any]:
     """Build the read-only supervisor workspace from canonical production data."""
     snapshot, operation = _tracking_snapshot()
-    today = date.today()
+    today = plant_day()
     rows = sorted(
         operation['orders'],
         key=lambda row: (

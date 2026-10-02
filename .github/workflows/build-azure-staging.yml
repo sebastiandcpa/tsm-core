@@ -1,4 +1,4 @@
-﻿name: Build TSM Core Azure Staging
+name: Build TSM Core Azure Staging
 
 on:
   workflow_dispatch:
@@ -7,13 +7,51 @@ on:
     branches:
       - "redesign/erp-plant-ui"
 
+permissions:
+  contents: read
+
+# Dos push seguidos se publican en orden; nunca se cancela una publicación a
+# medias.
+concurrency:
+  group: build-azure-staging
+  cancel-in-progress: false
+
 jobs:
+  # Las mismas verificaciones que un PR, sobre este mismo commit. Si una falla,
+  # el job build no corre y no se publica ninguna imagen.
+  verify:
+    uses: ./.github/workflows/ci.yml
+    secrets: inherit
+
   build:
+    needs: verify
     runs-on: ubuntu-latest
+    env:
+      IMAGE: tsmcoreac2026.azurecr.io/tsm-core
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Read the schema revision this image expects
+        id: meta
+        run: |
+          head=$(python3 - <<'EOF'
+          import pathlib, re
+          revisions = {}
+          for path in pathlib.Path('backend/migrations/versions').glob('*.py'):
+              source = path.read_text(encoding='utf-8')
+              current = re.search(r"^revision\s*=\s*['\"]([^'\"]+)", source, re.M)
+              previous = re.search(r"^down_revision\s*=\s*['\"]([^'\"]+)", source, re.M)
+              if current:
+                  revisions[current.group(1)] = previous.group(1) if previous else None
+          heads = sorted(set(revisions) - {value for value in revisions.values() if value})
+          assert len(heads) == 1, heads
+          print(heads[0])
+          EOF
+          )
+          echo "schema_head=$head" >> "$GITHUB_OUTPUT"
+          echo "created=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -25,7 +63,11 @@ jobs:
           username: ${{ secrets.ACR_USERNAME }}
           password: ${{ secrets.ACR_PASSWORD }}
 
+      # `sha-<commit>` identifica la imagen de por vida. `v1` se mantiene
+      # porque el procedimiento de despliegue vigente lee su digest; nunca se
+      # despliega por etiqueta, siempre por digest (docs/operations/IMAGE_RELEASES.md).
       - name: Build and push TSM Core
+        id: push
         uses: docker/build-push-action@v6
         with:
           context: .
@@ -36,4 +78,50 @@ jobs:
           # (índice, imagen y atestación) y el Basic incluye 10 GB.
           provenance: false
           sbom: false
-          tags: tsmcoreac2026.azurecr.io/tsm-core:v1
+          tags: |
+            ${{ env.IMAGE }}:sha-${{ github.sha }}
+            ${{ env.IMAGE }}:v1
+          labels: |
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.created=${{ steps.meta.outputs.created }}
+            com.tsmcore.schema-head=${{ steps.meta.outputs.schema_head }}
+            com.tsmcore.verification-run=${{ github.run_id }}
+
+      - name: Record what was published
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+          SCHEMA_HEAD: ${{ steps.meta.outputs.schema_head }}
+          CREATED: ${{ steps.meta.outputs.created }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          cat > image-record.json <<EOF
+          {
+            "image": "${IMAGE}@${DIGEST}",
+            "digest": "${DIGEST}",
+            "tags": ["sha-${GITHUB_SHA}", "v1"],
+            "commit": "${GITHUB_SHA}",
+            "branch": "${GITHUB_REF_NAME}",
+            "schema_head": "${SCHEMA_HEAD}",
+            "created": "${CREATED}",
+            "verification_run": "${RUN_URL}"
+          }
+          EOF
+          {
+            echo "### Imagen publicada"
+            echo
+            echo "| Campo | Valor |"
+            echo "| --- | --- |"
+            echo "| Desplegar (inmutable) | \`${IMAGE}@${DIGEST}\` |"
+            echo "| Commit | \`${GITHUB_SHA}\` |"
+            echo "| Revisión de esquema esperada | \`${SCHEMA_HEAD}\` |"
+            echo "| Verificaciones | ${RUN_URL} |"
+            echo "| Creada | ${CREATED} |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the record with the run
+        uses: actions/upload-artifact@v4
+        with:
+          name: image-record-${{ github.sha }}
+          path: image-record.json
+          retention-days: 90

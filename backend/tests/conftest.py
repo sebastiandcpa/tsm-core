@@ -1,19 +1,22 @@
 import os
-import tempfile
 from datetime import date
 from pathlib import Path
 
 import pytest
 from werkzeug.security import generate_password_hash
 
+from utils.disposable_database import UnsafeTestDatabase, assert_engine_is, resolve_test_database
 
-TEST_DATABASE_URL = os.environ.get('TEST_DATABASE_URL')
-TEST_DATABASE_PATH = None
-if TEST_DATABASE_URL:
-    os.environ['DATABASE_URL'] = TEST_DATABASE_URL
-else:
-    TEST_DATABASE_PATH = Path(tempfile.gettempdir()) / f'tsm-core-tests-{os.getpid()}.sqlite'
-    os.environ['DATABASE_URL'] = f"sqlite:///{TEST_DATABASE_PATH.as_posix()}"
+_REPO_ROOT = Path(__file__).resolve().parents[2]
+try:
+    # Antes de importar la aplicación y de tocar DATABASE_URL: se compara contra
+    # las bases que la aplicación y Alembic usarían fuera de las pruebas.
+    TEST_DATABASE_URL, TEST_DATABASE_PATH = resolve_test_database(
+        os.environ, (_REPO_ROOT / '.env', _REPO_ROOT / '.env.local'),
+    )
+except UnsafeTestDatabase as exc:
+    raise pytest.UsageError(f'Base de pruebas rechazada: {exc}') from None
+os.environ['DATABASE_URL'] = TEST_DATABASE_URL
 os.environ['SECRET_KEY'] = 'test-only-secret-key'
 os.environ['APP_ENV'] = 'test'
 os.environ['CHECK_DATABASE_ON_STARTUP'] = 'False'
@@ -26,7 +29,7 @@ os.environ['AUTO_REPAIR_PRODUCTION_SCHEMA'] = 'True'
 from app import app as flask_app
 from db_config import db
 from extensions import limiter
-from models.catalogo_ot import CatalogoOT
+from models.catalogo_ot import CatalogoOT, PrioridadNivel
 from models.produccion import ComponenteOT, PackingList
 from models.usuario import Usuario
 from utils.production_schema import reset_production_schema_state
@@ -57,6 +60,16 @@ def _alembic_head():
 
 ALEMBIC_HEAD = _alembic_head()
 
+#: Catálogo que siembra la migración 20260912_0040. ``create_all`` crea la
+#: tabla vacía; SQLite no valida la clave foránea de ``ot_planificacion`` pero
+#: PostgreSQL sí, y crear una OT fallaba sólo allí.
+PRIORIDAD_NIVELES = (
+    (10, 'Crítica', 'critical'),
+    (20, 'Alta', 'high'),
+    (30, 'Media', 'medium'),
+    (40, 'Normal', 'normal'),
+)
+
 
 @pytest.fixture()
 def app():
@@ -68,6 +81,7 @@ def app():
     limiter.reset()
 
     with flask_app.app_context():
+        assert_engine_is(db.engine.url, TEST_DATABASE_URL)
         reset_production_schema_state()
         reset_schema_capabilities()
         db.drop_all()
@@ -84,6 +98,10 @@ def app():
             for role in ('viewer', 'editor', 'admin')
         ]
         db.session.add_all(users)
+        db.session.add_all([
+            PrioridadNivel(nivel=nivel, etiqueta=etiqueta, tono=tono)
+            for nivel, etiqueta, tono in PRIORIDAD_NIVELES
+        ])
 
         work_order = CatalogoOT(
             ot='2026-TEST',

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AttendancePage } from './AttendancePage'
@@ -43,9 +43,33 @@ afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
   localStorage.removeItem('tsm.attendance.sound')
+  sessionStorage.clear()
+  window.history.replaceState({}, '', '/')
 })
 
 describe('AttendancePage', () => {
+  it('organiza las nueve vistas en cuatro áreas y respeta sus enlaces directos', async () => {
+    window.history.replaceState({}, '', '/?attendance=history')
+    vi.stubGlobal('fetch', vi.fn(async (path: RequestInfo | URL) => {
+      if (String(path).includes('/today')) return json(snapshot())
+      if (String(path).includes('/history')) return json({ data: { rows: [], total: 0, page: 1, page_size: 50 } })
+      if (String(path).includes('/timesheet?')) return json({ data: { people: [], summary: {}, days: [] } })
+      return json({ data: [] })
+    }))
+    render(<SessionProvider user={{ id: 1, display_name: 'Admin', roles: [], permissions: ['attendance.view', 'attendance.devices.manage'] }}><AttendancePage /></SessionProvider>)
+    const areas = screen.getByRole('group', { name: 'Áreas de asistencia' })
+    expect(within(areas).getAllByRole('button')).toHaveLength(4)
+    expect(screen.getByRole('button', { name: 'Revisión' }).getAttribute('aria-current')).toBe('true')
+    expect(screen.getByRole('button', { name: 'Histórico' }).getAttribute('aria-current')).toBe('page')
+    await userEvent.click(screen.getByRole('button', { name: 'Planilla' }))
+    expect(screen.getByRole('button', { name: 'Tareo' }).getAttribute('aria-current')).toBe('page')
+    expect(screen.getByRole('button', { name: 'Reportes' })).toBeTruthy()
+    expect(window.location.search).toContain('attendance=timesheet')
+    await userEvent.click(screen.getByRole('button', { name: 'Configuración' }))
+    expect(screen.getByRole('button', { name: 'Terminales' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Horarios' })).toBeTruthy()
+  })
+
   it('deja el sonido apagado hasta que la persona lo active', async () => {
     localStorage.removeItem('tsm.attendance.sound')
     vi.stubGlobal('AudioContext', class {
@@ -84,10 +108,11 @@ describe('AttendancePage', () => {
     // Es el reparto que pidió el dueño del sistema: RR. HH. lleva el padrón,
     // el calendario y las justificaciones, pero un token del agente mal
     // rotado deja marcaciones sin entregar, y eso es soporte.
-    vi.stubGlobal('fetch', vi.fn(async () => json(snapshot())))
+    vi.stubGlobal('fetch', vi.fn(async (path: RequestInfo | URL) => String(path).includes('/today') ? json(snapshot()) : json({ data: [] })))
     render(<SessionProvider user={{ id: 3, display_name: 'Recursos Humanos', roles: ['recursos_humanos'], permissions: ['attendance.view', 'attendance.manage', 'attendance.justify'] }}><AttendancePage /></SessionProvider>)
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Personal' })).toBeTruthy())
     expect(screen.getByRole('button', { name: 'Calendario' })).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: 'Configuración' }))
+    expect(screen.getByRole('button', { name: 'Personal' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Terminales' })).toBeNull()
   })
 
@@ -147,7 +172,7 @@ describe('AttendancePage', () => {
     expect(deviceButton.textContent).toBe('Hikvision · En línea')
     expect(deviceButton.getAttribute('title')).toContain('Puerta principal · Ingreso principal')
     expect(screen.getAllByText('En planta').length).toBeGreaterThan(0)
-    expect(screen.getByRole('button', { name: 'Terminales' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Configuración' })).toBeTruthy()
   })
 
   it('reparte el tiempo del turno entre jornal y horas extras', async () => {

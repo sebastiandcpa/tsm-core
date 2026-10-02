@@ -67,6 +67,9 @@ def batch_action(values, action, actor_id):
             photo.envio_autorizado = True
             photo.version += 1
             photo.revisar_pendiente = True
+            # Reenviar es pedir otra serie de intentos, también a una detenida.
+            from services.photo_queue import forget
+            forget([photo.id])
             history(photo, 'ENVIO_AUTORIZADO', before, actor_id)
     operation.resultado = {'photo_ids': [photo.id for photo in locked]}
     db.session.commit()

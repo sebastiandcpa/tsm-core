@@ -508,10 +508,13 @@ def test_a_document_with_another_fin_doc_is_notified_once_and_changes_nothing(
     app, client, world,
 ):
     admin = as_user(client, world['users']['administrador_sistema'])
+    # Desde 3f1eee2 el compromiso original sólo viene del documento, no del
+    # término de fabricación: la OT nace con el suyo y el PDF trae otro.
     created = admin.post('/api/v1/orders', json={
         'ot': '2026-0133', 'cliente': 'MORA HOUSE CONSTRUCTOR S.A.C.',
         'descripcion': 'ADECUACION', 'fecha_iniciado': '2026-09-11',
         'fecha_termino': '2026-09-20', 'estado': 'No Empezado',
+        'doc_fecha_termino': '2026-09-20',
     })
     assert created.status_code == 201, created.get_json()
     order = created.get_json()['data']

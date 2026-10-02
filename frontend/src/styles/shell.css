@@ -617,3 +617,189 @@
   .appbar__search > button { min-width: 36px; min-height: 36px; }
   .appbar__search-result { min-height: 44px; }
 }
+
+/* ---------------------------------------------------------------------------
+   Preferencias: dónde va el menú de módulos y el tema. Mismo panel que Ayuda.
+   ------------------------------------------------------------------------ */
+.prefs-menu { position: relative; flex: 0 0 auto; }
+.prefs-menu__trigger[aria-expanded='true'] { border-color: var(--tsm-border-selected); background: var(--tsm-bg-selected); color: var(--tsm-fg-brand); }
+.prefs-menu__panel {
+  position: absolute;
+  z-index: 80;
+  top: calc(100% + 8px);
+  right: 0;
+  display: grid;
+  width: min(320px, calc(100vw - 16px));
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--tsm-border-strong);
+  border-radius: var(--tsm-radius-panel);
+  background: var(--tsm-bg-surface);
+  color: var(--tsm-fg-default);
+  box-shadow: var(--tsm-shadow-popover);
+}
+.prefs-menu__title { margin: 0; font-size: 13.5px; font-weight: 700; }
+.prefs-menu__field { display: grid; gap: 6px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.prefs-menu__field > legend { margin-bottom: 6px; padding: 0; color: var(--tsm-fg-subtle); font-size: var(--tsm-label-size); font-weight: var(--tsm-label-weight); }
+.prefs-menu__note { margin: 0; color: var(--tsm-fg-subtle); font-size: 11.5px; }
+
+.prefs-layout {
+  position: relative;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--tsm-border);
+  border-radius: var(--tsm-radius-control);
+  cursor: pointer;
+}
+.prefs-layout:hover { border-color: var(--tsm-border-selected); }
+.prefs-layout input { position: absolute; opacity: 0; pointer-events: none; }
+.prefs-layout:has(input:focus-visible) { outline: 2px solid var(--tsm-border-focus); outline-offset: 1px; }
+.prefs-layout:has(input:checked) { border-color: var(--tsm-border-selected); background: var(--tsm-bg-selected); box-shadow: inset 3px 0 0 var(--tsm-brand-solid); }
+.prefs-layout__text { display: grid; gap: 1px; min-width: 0; }
+.prefs-layout__text strong { font-size: 12.5px; font-weight: 600; }
+.prefs-layout__text small { color: var(--tsm-fg-subtle); font-size: 11px; line-height: 1.35; }
+.prefs-layout:has(input:checked) .prefs-layout__text strong { color: var(--tsm-fg-brand); }
+
+/* Esquema de la pantalla: dónde queda el menú en cada forma. */
+.prefs-layout__art {
+  position: relative;
+  display: block;
+  width: 44px;
+  height: 32px;
+  overflow: hidden;
+  border: 1px solid var(--tsm-border-strong);
+  border-radius: 3px;
+  background: var(--tsm-bg-surface-subtle);
+}
+.prefs-layout__art i { position: absolute; display: block; background: var(--tsm-border-strong); }
+.prefs-layout__art--top i:nth-child(1) { top: 0; right: 0; left: 0; height: 7px; }
+.prefs-layout__art--top i:nth-child(2) { top: 12px; right: 6px; left: 6px; height: 14px; border-radius: 1px; background: var(--tsm-bg-surface); box-shadow: 0 0 0 1px var(--tsm-border); }
+.prefs-layout__art--rail i:nth-child(1) { top: 0; bottom: 0; left: 0; width: 8px; }
+.prefs-layout__art--rail i:nth-child(2) { top: 0; right: 0; left: 8px; height: 5px; background: var(--tsm-border); }
+.prefs-layout__art--rail i:nth-child(3) { top: 10px; right: 5px; left: 13px; height: 16px; border-radius: 1px; background: var(--tsm-bg-surface); box-shadow: 0 0 0 1px var(--tsm-border); }
+.prefs-layout:has(input:checked) .prefs-layout__art { border-color: var(--tsm-brand-solid); }
+.prefs-layout:has(input:checked) .prefs-layout__art--top i:nth-child(1),
+.prefs-layout:has(input:checked) .prefs-layout__art--rail i:nth-child(1) { background: var(--tsm-brand-solid); }
+
+.prefs-segmented { display: flex; gap: 2px; padding: 3px; border-radius: var(--tsm-radius-panel); background: var(--tsm-bg-surface-sunken); }
+.prefs-segmented label { position: relative; flex: 1; cursor: pointer; }
+.prefs-segmented input { position: absolute; opacity: 0; pointer-events: none; }
+.prefs-segmented span { display: flex; height: 30px; align-items: center; justify-content: center; gap: 6px; border-radius: var(--tsm-radius-control); color: var(--tsm-fg-subtle); font-size: 12.5px; font-weight: 600; }
+.prefs-segmented svg { width: 15px; height: 15px; }
+.prefs-segmented input:checked + span { background: var(--tsm-bg-surface); color: var(--tsm-fg-default); box-shadow: var(--tsm-shadow-panel); }
+.prefs-segmented input:focus-visible + span { outline: 2px solid var(--tsm-border-focus); outline-offset: 1px; }
+
+@media (max-width: 520px) {
+  .prefs-menu__panel { position: fixed; top: calc(var(--tsm-navbar-height) + 6px); right: 8px; left: 8px; width: auto; }
+}
+
+/* ---------------------------------------------------------------------------
+   Menú al costado (Preferencias › Menú de módulos › Al costado).
+   El mismo menú de la barra se ancla a la izquierda como un riel de íconos;
+   la barra superior queda con la ruta, la búsqueda y las utilidades. Sólo en
+   pantallas anchas: por debajo de 1121px el menú siempre es el cajón ☰.
+   ------------------------------------------------------------------------ */
+.nav-toplevel__icon,
+.nav-group__icon,
+.appbar__trail { display: none; }
+
+@media (min-width: 1121px) {
+  :root[data-nav='rail'] { --tsm-rail-width: 64px; }
+  :root[data-nav='rail'] .app-shell { padding-left: var(--tsm-rail-width); }
+
+  :root[data-nav='rail'] .appbar__brand {
+    position: fixed;
+    z-index: 2;
+    top: 0;
+    left: 0;
+    width: var(--tsm-rail-width);
+    height: var(--tsm-navbar-height);
+    justify-content: center;
+    margin: 0;
+    padding: 0;
+    border-right: 1px solid var(--tsm-border);
+    border-bottom: 1px solid var(--tsm-border);
+    border-radius: 0;
+    background: var(--tsm-navbar-bg);
+  }
+  :root[data-nav='rail'] .appbar__brand::after { display: none; }
+  :root[data-nav='rail'] .appbar__logo { height: 36px; }
+
+  :root[data-nav='rail'] .appbar__menu {
+    position: fixed;
+    z-index: 1;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: var(--tsm-rail-width);
+    flex-direction: column;
+    align-items: center;
+    align-self: auto;
+    padding: calc(var(--tsm-navbar-height) + 10px) 0 12px;
+    overflow: visible;
+    border-right: 1px solid var(--tsm-border);
+    background: var(--tsm-navbar-bg);
+  }
+  :root[data-nav='rail'] .nav-groups { flex-direction: column; gap: 4px; }
+  :root[data-nav='rail'] .nav-groups > .nav-group:first-of-type { margin: 6px 0 0; padding: 10px 0 0; border-top: 1px solid var(--tsm-border); border-left: 0; }
+
+  :root[data-nav='rail'] .appbar__menu .appbar__item { width: 44px; height: 44px; padding: 0; }
+  :root[data-nav='rail'] :is(.nav-toplevel__icon, .nav-group__icon) { display: block; width: 20px; height: 20px; }
+  :root[data-nav='rail'] .nav-group__chevron { display: none; }
+
+  /* El nombre del módulo aparece al lado al pasar el mouse o con el teclado;
+     sigue en el árbol de accesibilidad como nombre del enlace. */
+  :root[data-nav='rail'] .appbar__menu .appbar__item > span {
+    position: absolute;
+    z-index: 3;
+    top: 50%;
+    left: calc(100% + 16px);
+    padding: 6px 9px;
+    border-radius: var(--tsm-radius-control);
+    background: var(--tsm-brand-plate);
+    color: var(--tsm-fg-on-plate);
+    font-size: 12px;
+    font-weight: 600;
+    opacity: 0;
+    pointer-events: none;
+    transform: translate(-4px, -50%);
+    transition: opacity 120ms ease-out, transform 120ms ease-out;
+    white-space: nowrap;
+  }
+  :root[data-nav='rail'] .appbar__menu .appbar__item:is(:hover, :focus-visible) > span { opacity: 1; transform: translate(0, -50%); }
+  :root[data-nav='rail'] .nav-group.is-open > .nav-group__trigger > span { display: none; }
+
+  /* Módulo activo: marca en el borde izquierdo del riel. */
+  :root[data-nav='rail'] .appbar__item.is-active::after {
+    top: 10px;
+    right: auto;
+    bottom: 10px;
+    left: -10px;
+    width: 3px;
+    height: auto;
+    border-radius: 0 2px 2px 0;
+  }
+
+  :root[data-nav='rail'] .nav-group__panel { top: 0; left: calc(100% + 18px); transform-origin: top left; }
+
+  :root[data-nav='rail'] .appbar__trail {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    color: var(--tsm-fg-subtle);
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  :root[data-nav='rail'] .appbar__trail > span[aria-hidden] { color: var(--tsm-border-strong); }
+  :root[data-nav='rail'] .appbar__trail > strong { overflow: hidden; color: var(--tsm-fg-default); font-weight: 600; text-overflow: ellipsis; }
+  :root[data-nav='rail'] .appbar__search { max-width: 340px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-nav='rail'] .appbar__menu .appbar__item > span { transition: none; }
+}

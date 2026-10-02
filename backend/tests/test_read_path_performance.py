@@ -317,6 +317,12 @@ def test_manual_route_workspace_does_not_query_per_component(
         supports_v5_foundations = True
         supports_v6_production_labor = True
 
+        def __getattr__(self, name):
+            # Como SchemaCapabilities: una capacidad no declarada es falsa.
+            if name.startswith('supports_'):
+                return False
+            raise AttributeError(name)
+
     for module in (
         capabilities, api_v1_controller, production_order_read_model,
     ):

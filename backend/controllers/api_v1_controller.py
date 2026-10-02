@@ -21,6 +21,7 @@ from models.auth_security import AuthUserPresence
 from models.usuario import LEGACY_ROLE_ASSIGNMENTS, RolSistema, Usuario
 from utils.auth import permission_required as _page_permission_required
 from utils.rbac_catalog import PERMISSION_SEED, ROLE_KEYS
+from utils.plant_time import plant_day
 from utils.schema_capabilities import get_schema_capabilities
 
 from read_models.order_read_model import (
@@ -480,9 +481,7 @@ def create_order_resource():
         return _work_order_failure(exc)
     except IntegrityError:
         db.session.rollback()
-        return api_error(
-            'ORDER_CODE_EXISTS', 'Ya existe una OT con ese código.', 409
-        )
+        return _order_integrity_failure(body, 'create')
     except Exception:
         db.session.rollback()
         current_app.logger.exception('api_v1_order_create_failed')
@@ -493,6 +492,28 @@ def create_order_resource():
         'data': _order_resource_payload(order.item),
         'origin_document': confirmed,
     }), 201
+
+
+def _order_integrity_failure(body, action, *, order_id=None):
+    """Una restricción de la base rechazó la OT: decir cuál, no adivinar.
+
+    Antes toda violación se informaba como «ya existe una OT con ese código»,
+    también una clave foránea o un NOT NULL. Quien guardaba buscaba un
+    duplicado que no existía y el fallo real no quedaba en ningún registro.
+    """
+    from models.catalogo_ot import CatalogoOT
+
+    code = str((body or {}).get('ot') or '').strip() if isinstance(body, dict) else ''
+    taken = CatalogoOT.query.filter(CatalogoOT.ot == code)
+    if order_id is not None:
+        taken = taken.filter(CatalogoOT.item != order_id)
+    if code and db.session.query(taken.exists()).scalar():
+        return api_error('ORDER_CODE_EXISTS', 'Ya existe una OT con ese código.', 409)
+    current_app.logger.exception(f'api_v1_order_{action}_integrity_failed', extra={'ot_id': order_id})
+    return api_error(
+        'ORDER_CREATE_FAILED' if action == 'create' else 'ORDER_UPDATE_FAILED',
+        'La base de datos rechazó la orden por una restricción de integridad.', 500,
+    )
 
 
 @api_v1_bp.patch('/orders/<int:order_id>')
@@ -533,9 +554,7 @@ def update_order_resource(order_id):
         return _work_order_failure(exc)
     except IntegrityError:
         db.session.rollback()
-        return api_error(
-            'ORDER_CODE_EXISTS', 'Ya existe una OT con ese código.', 409
-        )
+        return _order_integrity_failure(request.get_json(silent=True), 'update', order_id=order_id)
     except Exception:
         db.session.rollback()
         current_app.logger.exception(
@@ -1383,6 +1402,24 @@ def users_collection():
         return api_error('USERS_UNAVAILABLE', 'No se pudieron cargar los usuarios.', 500)
 
 
+def _user_snapshot(user):
+    """Lo que define el acceso de una cuenta. Nunca la contraseña ni su hash."""
+    return {
+        'username': user.username,
+        'nombre': user.nombre,
+        'activo': bool(user.activo),
+        'roles': sorted(role.clave for role in user.roles),
+    }
+
+
+def _record_user_event(accion, user, **kwargs):
+    from services import audit_trail
+
+    return audit_trail.record(
+        accion, entidad_tipo='usuario', entidad_id=user.id, actor=current_user, **kwargs,
+    )
+
+
 @api_v1_bp.post('/users')
 @api_permission_required('users.manage')
 def create_user():
@@ -1426,6 +1463,7 @@ def create_user():
         db.session.flush()
         # Sólo las cuentas nuevas ven el recorrido de bienvenida al entrar.
         onboarding_service.assign_welcome(user)
+        _record_user_event('USUARIO_CREADO', user, despues=_user_snapshot(user))
         db.session.commit()
         return jsonify({
             'data': {
@@ -1485,6 +1523,7 @@ def update_user(user_id):
         return api_error('VALIDATION', 'Roles inválidos.', 400)
 
     try:
+        before = _user_snapshot(user)
         user.nombre = nombre
         user.username = username
         user.rol = 'editor' if 'produccion_oficina' in role_keys else 'viewer'
@@ -1492,6 +1531,13 @@ def update_user(user_id):
         user.activo = activo
         if new_password:
             user.password_hash = generate_password_hash(new_password)
+        from services import audit_trail
+        audit_trail.record_change(
+            'USUARIO_MODIFICADO', entidad_tipo='usuario', entidad_id=user.id,
+            before=before, after=_user_snapshot(user), actor=current_user,
+        )
+        if new_password:
+            _record_user_event('USUARIO_CONTRASENA_RESTABLECIDA', user, metadata={'via': 'edicion_de_cuenta'})
         db.session.commit()
         return jsonify({
             'data': {
@@ -1625,6 +1671,7 @@ def delete_user(user_id):
 
         username = user.username
         nombre = user.nombre
+        _record_user_event('USUARIO_ELIMINADO', user, antes=_user_snapshot(user))
         user.roles = []
         AuthUserPresence.query.filter_by(user_id=user_id).delete(
             synchronize_session=False
@@ -2151,12 +2198,15 @@ def _build_photo_report(order_id):
                 'IMAGE_PROCESSING_FAILED', 'No se pudo procesar ninguna imagen seleccionada.', 422
             )
 
-        generated_at = datetime.datetime.now()
+        # El instante viaja en UTC explícito; la fecha impresa es la del día en
+        # la planta (el contenedor corre en UTC y desde las 19:00 de Lima ya
+        # marcaría el día siguiente).
+        generated_at = datetime.datetime.now(datetime.timezone.utc)
         html_report = build_photo_report_html(
             report_ot,
             final_processes,
             photo_reports.get_logo_base64(),
-            generated_at.strftime('%d/%m/%Y'),
+            plant_day(generated_at).strftime('%d/%m/%Y'),
             organization_name=current_app.config.get('ORGANIZATION_NAME', ''),
             organization_website=current_app.config.get('ORGANIZATION_WEBSITE', ''),
             organization_contact=current_app.config.get('ORGANIZATION_CONTACT', ''),

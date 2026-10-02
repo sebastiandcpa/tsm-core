@@ -282,21 +282,23 @@ describe('Reporte fotográfico · fotografía del equipo', () => {
       thumbnail: `https://drive/${index}=s600`, imagen: `https://drive/${index}=s1600`,
     }))
     stubBackend([many])
-    // `delay: null` quita la espera que userEvent intercala entre eventos. Con
-    // veinte clics seguidos sobre una rejilla de veintiún fotografías esa
-    // espera, sumada al re-render de cada clic, agotaba el límite de 5 s y la
-    // prueba fallaba por lenta, no por el comportamiento que verifica.
-    const actor = userEvent.setup({ delay: null })
     await renderDialog()
     await screen.findByRole('button', { name: /^foto-0\.jpg$/ })
 
+    // Lo que se verifica es el tope, no el gesto ni la búsqueda. Cada
+    // `getByRole` recalcula el nombre accesible de toda la rejilla; veinte
+    // seguidas tardaban 7 s en una laptop en batería y, con la suite completa
+    // en paralelo, pasaban de 20 s: la prueba fallaba por lenta, no por el
+    // comportamiento. Se ubican las fotos una vez y se pulsan en orden.
+    const photos = new Map(screen.getAllByRole('button', { name: /^foto-\d+\.jpg$/ })
+      .map((button) => [button.title, button]))
     for (let index = 0; index < MAX_REPORT_IMAGES; index += 1) {
-      await actor.click(screen.getByRole('button', { name: `foto-${index}.jpg` }))
+      fireEvent.click(photos.get(`foto-${index}.jpg`)!)
     }
     expect(screen.getByText(`${MAX_REPORT_IMAGES} / ${MAX_REPORT_IMAGES}`)).toBeTruthy()
     // La siguiente ya no es seleccionable.
-    expect((screen.getByRole('button', { name: `foto-${MAX_REPORT_IMAGES}.jpg` }) as HTMLButtonElement).disabled).toBe(true)
-  }, 20_000)
+    expect((photos.get(`foto-${MAX_REPORT_IMAGES}.jpg`) as HTMLButtonElement).disabled).toBe(true)
+  })
 })
 
 

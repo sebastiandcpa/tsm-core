@@ -178,3 +178,11 @@ def register_photo_inbox_routes(bp, api_error, permission_required):
         except Exception as error:
             current_app.logger.warning('photo_inbox_thumbnail_failed id=%s error_type=%s', photo_id, type(error).__name__)
             return api_error('PHOTO_UNAVAILABLE', 'No se pudo cargar la miniatura.', 503)
+
+    @bp.get('/production/photo-inbox/queue')
+    @permission_required('production.labor.view')
+    def inbox_queue_status():
+        """Si hay consumidor, cuánto espera en la cola y qué fotos fallan."""
+        from services.photo_queue import queue_status
+
+        return jsonify({'data': queue_status()})

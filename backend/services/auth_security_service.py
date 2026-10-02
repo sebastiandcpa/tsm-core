@@ -303,6 +303,12 @@ def complete_admin_password_reset(request_id, password, confirmation, admin_user
     reset_request.completed_at = now
     reset_request.completed_by_user_id = admin_user_id
     _record_event('PASSWORD_RESET_ADMIN', reset_request.normalized_username, user.id, now)
+    from services import audit_trail
+    audit_trail.record(
+        'USUARIO_CONTRASENA_RESTABLECIDA', entidad_tipo='usuario', entidad_id=user.id,
+        actor=db.session.get(Usuario, admin_user_id),
+        metadata={'via': 'solicitud_de_restablecimiento', 'solicitud_id': reset_request.id},
+    )
     db.session.commit()
     return 'success', None
 

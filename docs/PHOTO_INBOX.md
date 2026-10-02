@@ -23,7 +23,15 @@ Se reserva y persiste el ID Drive antes de subir bytes. Token y SHA en appProper
 
 ## Cola y recuperación
 
-Los cambios de tareo encolan duraderamente las fotografías afectadas dentro de la misma transacción. Se revisan hasta tres inmediatamente; `backend/scripts/reconcile_photo_inbox.py --watch` drena hasta treinta cada treinta segundos, o `--once` procesa una pasada. Las fotos sin autorización sólo actualizan la propuesta. Los errores de Drive no revierten las horas. Un almacenamiento incompleto requiere volver a enviar los bytes del mismo archivo y la misma clave; el worker procesa archivos ya almacenados.
+Los cambios de tareo encolan duraderamente las fotografías afectadas dentro de la misma transacción (`revisar_pendiente`). Se revisan hasta tres inmediatamente; el resto lo consume `services/photo_queue.py`:
+
+- **Quién consume.** En producción, un hilo dentro del proceso web que arranca `backend/gunicorn.conf.py` (`PHOTO_QUEUE_WORKER=off` lo apaga; `thread` lo enciende fuera de producción). `backend/scripts/reconcile_photo_inbox.py --watch` es el mismo consumidor como proceso aparte; `--once` hace una pasada. Pueden convivir: un candado consultivo de PostgreSQL deja uno solo activo.
+- **Cada cuánto.** Una vuelta cada 30 s, hasta 30 fotos por vuelta.
+- **Reintentos.** Un fallo (Drive caído, archivo inaccesible) espera 30 s, luego 1, 2, 4 min… hasta una hora entre intentos. Tras 8 intentos la foto queda **detenida**: deja de consumir llamadas a Drive y su motivo lo dice. Vuelve a la cola al reenviarla o al cambiar el tareo de sus personas.
+- **Estado.** `GET /api/v1/production/photo-inbox/queue` responde si el consumidor está activo (última vuelta hace menos de 90 s), cuántas fotos esperan y desde cuándo la más antigua, cuántas reintentan y cuáles están detenidas.
+- **Reinicios.** La intención vive en la base. Una vuelta cortada a medias deshace su transacción y la foto sigue pendiente.
+
+Las fotos sin autorización sólo actualizan la propuesta. Los errores de Drive no revierten las horas. Un almacenamiento incompleto requiere volver a enviar los bytes del mismo archivo y la misma clave; el consumidor procesa archivos ya almacenados. Los reintentos y el estado necesitan la revisión `20261002_0084`; sin ella el consumo sigue como antes, sin espera creciente.
 
 La autorización por lote y la identificación usan claves de operación y versiones. La identificación es atómica en base de datos; los movimientos externos son por foto y pueden completar parcialmente. El resultado conserva las autorizaciones fallidas para reintentar. Historial inmutable registra identificación, propuestas, autorización y publicación.
 

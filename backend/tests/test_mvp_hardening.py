@@ -29,11 +29,11 @@ def editor(app, ids, login):
     return login('editor')
 
 
-def test_health_checks_database(client):
+def test_health_checks_database(client, migrated_schema):
     response = client.get('/health', headers={'X-Request-ID': 'health-test'})
 
     assert response.status_code == 200
-    assert response.get_json() == {'status': 'ok', 'database': 'available'}
+    assert response.get_json() == {'status': 'ok', 'database': 'available', 'schema': 'current'}
     assert response.headers['X-Request-ID'] == 'health-test'
 
 
@@ -48,11 +48,11 @@ def test_liveness_does_not_query_database(client, monkeypatch):
     assert response.get_json() == {'status': 'ok', 'service': 'tsm-core'}
 
 
-def test_readiness_alias_checks_database(client):
+def test_readiness_alias_checks_database(client, migrated_schema):
     response = client.get('/health/ready')
 
     assert response.status_code == 200
-    assert response.get_json() == {'status': 'ok', 'database': 'available'}
+    assert response.get_json() == {'status': 'ok', 'database': 'available', 'schema': 'current'}
 
 
 def test_missing_asset_returns_404_not_the_spa_shell(client):

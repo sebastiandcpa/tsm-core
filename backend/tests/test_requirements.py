@@ -145,6 +145,7 @@ def test_update_adds_modifies_and_removes_details(login, ids):
     first_id = created['detalles'][0]['id']
 
     response = client.put(f"/api/v1/requirements/{created['id']}", json={
+        'expected_version': created['version'],
         'numero': 'REQ-001-B',
         'observaciones': 'Actualizado',
         'detalles': [
@@ -171,7 +172,7 @@ def test_update_allows_changing_the_visible_requester_name(login, ids):
 
     response = client.put(
         f"/api/v1/requirements/{created['id']}",
-        json={'solicitante_nombre': 'Luis · Mantenimiento'},
+        json={'expected_version': created['version'], 'solicitante_nombre': 'Luis · Mantenimiento'},
     )
 
     assert response.status_code == 200
@@ -186,6 +187,7 @@ def test_update_rolls_back_completely_when_a_row_fails(app, login, ids):
     created = create(client, purchase_payload(ot=ids['ot'])).get_json()['data']
 
     response = client.put(f"/api/v1/requirements/{created['id']}", json={
+        'expected_version': created['version'],
         'numero': 'REQ-ROLLBACK',
         'detalles': [
             {'nombre': 'Válido', 'cantidad': '1', 'unidad': 'und'},
@@ -674,13 +676,15 @@ def test_switching_the_reference_clears_the_previous_one(login, ids):
     created = create(client, purchase_payload(numero='REQ-SW', ot=ids['ot'])).get_json()['data']
 
     updated = client.put(
-        f"/api/v1/requirements/{created['id']}", json={'ot': 'CCA-006'},
+        f"/api/v1/requirements/{created['id']}",
+        json={'expected_version': created['version'], 'ot': 'CCA-006'},
     ).get_json()['data']
     assert updated['ot_id'] is None
     assert updated['centro_costo'] == 'CCA-006'
 
     back = client.put(
-        f"/api/v1/requirements/{created['id']}", json={'ot': '2026-TEST'},
+        f"/api/v1/requirements/{created['id']}",
+        json={'expected_version': updated['version'], 'ot': '2026-TEST'},
     ).get_json()['data']
     assert back['centro_costo'] is None
     assert back['ot_id'] == ids['ot']

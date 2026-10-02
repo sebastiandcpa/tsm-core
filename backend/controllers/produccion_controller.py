@@ -12,6 +12,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import joinedload, selectinload
 from utils.auth import permission_required, scope_edit_required
 from utils.production_lifecycle_guard import production_write_guard
+from utils.plant_time import plant_day
 
 from models.catalogo_ot import CatalogoOT
 from models.produccion import (
@@ -1589,7 +1590,7 @@ def _declared_work_date(raw):
         raise ValidationError(
             'La fecha de trabajo debe tener formato AAAA-MM-DD.'
         ) from None
-    if declared > date.today():
+    if declared > plant_day():
         raise ValidationError(
             'La fecha de trabajo no puede ser futura.'
         )
@@ -1636,7 +1637,7 @@ def _sync_normalized_process_progress(
         return
 
     completed = None if value is None else max(int(value), 0)
-    stamp = work_date or date.today()
+    stamp = work_date or plant_day()
     # Una fecha declarada y una asumida no valen lo mismo, y hasta ahora la
     # fila no decía cuál era: el camino retrospectivo guardaba el día del
     # operador y la matriz el del servidor, en las mismas dos columnas.

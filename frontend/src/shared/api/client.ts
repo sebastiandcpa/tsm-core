@@ -51,6 +51,49 @@ export class ApiClientError extends Error {
 
 const NETWORK_MESSAGE = 'No fue posible conectar con TSM Core.'
 
+/**
+ * Cuánto se espera una respuesta antes de rendirse. Sin límite, una conexión
+ * colgada en la red de planta dejaba la pantalla cargando para siempre.
+ *
+ * Las lecturas y las mutaciones JSON esperan un poco más que el límite del
+ * servidor (gunicorn corta a los 120 s): el cliente sólo se rinde cuando el
+ * servidor ya no podría responder. Una carga de archivos espera más, porque en
+ * una red lenta subir los bytes es lo que tarda.
+ */
+export const REQUEST_TIMEOUT_MS = 130_000
+export const UPLOAD_TIMEOUT_MS = 300_000
+
+const TIMEOUT_MESSAGES: Record<string, string> = {
+  GET: 'TSM Core tardó demasiado en responder. Revisa tu conexión e inténtalo de nuevo.',
+  // Una mutación sin respuesta pudo haberse guardado: no se reintenta sola y
+  // se pide revisar antes de repetirla, para no duplicar nada.
+  MUTATION: 'TSM Core no respondió a tiempo. El cambio pudo haberse guardado: recarga y revisa antes de repetirlo.',
+}
+
+/**
+ * Señal que aborta al cumplirse ``timeoutMs`` o cuando aborta la del llamador.
+ * ``AbortSignal.any`` no existe en los navegadores más antiguos de planta.
+ */
+function boundedSignal(caller: AbortSignal | null | undefined, timeoutMs: number) {
+  const controller = new AbortController()
+  let timedOut = false
+  const timer = setTimeout(() => {
+    timedOut = true
+    controller.abort()
+  }, timeoutMs)
+  const forward = () => controller.abort()
+  if (caller?.aborted) controller.abort()
+  else caller?.addEventListener('abort', forward, { once: true })
+  return {
+    signal: controller.signal,
+    timedOut: () => timedOut,
+    dispose: () => {
+      clearTimeout(timer)
+      caller?.removeEventListener('abort', forward)
+    },
+  }
+}
+
 function now() {
   return typeof performance !== 'undefined' ? performance.now() : Date.now()
 }
@@ -60,22 +103,30 @@ function now() {
  * por verbo— y ninguna leía el `X-Request-ID` que el backend ya devuelve.
  * Mide la duración y deja en la memoria de diagnóstico lo que falló o tardó.
  */
-async function request<T>(method: string, path: string, init: RequestInit): Promise<T> {
+async function request<T>(method: string, path: string, init: RequestInit, timeoutMs = REQUEST_TIMEOUT_MS): Promise<T> {
   const started = now()
+  const bounded = boundedSignal(init.signal, timeoutMs)
   let response: Response
+  let body: unknown = null
   try {
-    response = await fetch(`${API_BASE_URL}${path}`, { ...init, method, credentials: 'include' })
+    response = await fetch(`${API_BASE_URL}${path}`, { ...init, method, credentials: 'include', signal: bounded.signal })
+    const contentType = response.headers.get('content-type') || ''
+    // fetch termina al recibir las cabeceras; la descarga del JSON también
+    // puede quedarse colgada y conserva la misma señal y límite de espera.
+    body = contentType.includes('application/json') ? await response.json() : null
   } catch (error) {
+    if (bounded.timedOut()) {
+      recordRequest({ method, path, status: 0, code: 'TIMEOUT', request_id: null, duration_ms: Math.round(now() - started) })
+      throw new ApiClientError('TIMEOUT', TIMEOUT_MESSAGES[method === 'GET' ? 'GET' : 'MUTATION']!, 0)
+    }
     if (error instanceof DOMException && error.name === 'AbortError') throw error
     recordRequest({ method, path, status: 0, code: 'NETWORK_ERROR', request_id: null, duration_ms: Math.round(now() - started) })
     throw new ApiClientError('NETWORK_ERROR', NETWORK_MESSAGE, 0)
+  } finally {
+    bounded.dispose()
   }
 
   const requestId = response.headers?.get?.('x-request-id') || null
-  const contentType = response.headers.get('content-type') || ''
-  const body = contentType.includes('application/json')
-    ? (await response.json()) as unknown
-    : null
   const apiError = response.ok ? null : apiFailure(body)
   recordRequest({
     method,
@@ -87,7 +138,7 @@ async function request<T>(method: string, path: string, init: RequestInit): Prom
   })
 
   if (apiError) {
-    throw new ApiClientError(apiError.code, apiError.message, response.status, {}, requestId)
+    throw new ApiClientError(apiError.code, apiError.message, response.status, apiError.details, requestId)
   }
   return body as T
 }
@@ -118,15 +169,21 @@ export function postFormData<T>(path: string, payload: FormData, signal?: AbortS
     headers: mutationHeaders({ Accept: 'application/json' }),
     body: payload,
     signal,
-  })
+  }, UPLOAD_TIMEOUT_MS)
 }
 
 function apiFailure(body: unknown) {
   const nested = body as ApiErrorBody | null
   const flat = body as { code?: string; error?: string; message?: string } | null
+  // Lo que el servidor añade al error —``current_version`` en un conflicto,
+  // los campos inválidos, los intentos restantes— viaja en ``details`` en vez
+  // de perderse: con eso la pantalla puede ofrecer recargar la versión nueva.
+  const error = typeof nested?.error === 'object' && nested?.error !== null ? nested.error as Record<string, unknown> : {}
+  const { code: _code, message: _message, ...details } = error
   return {
     code: nested?.error?.code || flat?.code || 'UNEXPECTED_RESPONSE',
     message: nested?.error?.message || flat?.error || flat?.message || 'La solicitud no pudo completarse.',
+    details,
   }
 }
 

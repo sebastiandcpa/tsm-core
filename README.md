@@ -20,7 +20,7 @@ for product, architecture, API, diagrams, operations and open decisions.
 - Role-based access control for operational modules and administration.
 - Operational dashboard for active work orders, supplies and alerts.
 
-See [`docs/architecture/IMPLEMENTATION_GAPS.md`](docs/architecture/IMPLEMENTATION_GAPS.md)
+See [`docs/architecture/TSM_CORE_IMPLEMENTATION_GAPS.md`](docs/architecture/TSM_CORE_IMPLEMENTATION_GAPS.md)
 for what is implemented today versus intended and [`docs/CURRENT_VS_INTENDED.md`](docs/CURRENT_VS_INTENDED.md)
 for a capability-by-capability status table.
 

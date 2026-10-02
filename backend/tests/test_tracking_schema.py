@@ -19,8 +19,15 @@ def test_runtime_guard_reports_missing_tracking_tables_without_repairing_them(
 ):
     with app.app_context():
         db.session.remove()
-        DocumentoSeguimiento.__table__.drop(bind=db.engine, checkfirst=True)
-        FotoSeguimiento.__table__.drop(bind=db.engine, checkfirst=True)
+        if db.engine.dialect.name == 'postgresql':
+            # PostgreSQL no borra una tabla referenciada (ot_origen apunta a
+            # documentos_seguimiento); CASCADE quita sólo esas claves foráneas.
+            with db.engine.begin() as connection:
+                for table in ('documentos_seguimiento', 'fotos_seguimiento'):
+                    connection.execute(db.text(f'DROP TABLE IF EXISTS {table} CASCADE'))
+        else:
+            DocumentoSeguimiento.__table__.drop(bind=db.engine, checkfirst=True)
+            FotoSeguimiento.__table__.drop(bind=db.engine, checkfirst=True)
         reset_tracking_schema_state()
 
     login('admin')

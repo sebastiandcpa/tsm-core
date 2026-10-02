@@ -1,3 +1,7 @@
+# Fuente canónica de dependencias: requirements.txt (lo que se usa) y
+# constraints.txt (versión exacta de todo, transitivas incluidas). Esta lista
+# repite requirements.txt para las herramientas que leen pyproject; la prueba
+# tests/test_dependency_manifests.py exige que coincidan.
 [project]
 name = "tsm-core"
 version = "0.1.0"
@@ -23,4 +27,5 @@ dependencies = [
     "Flask-Migrate==4.0.7",
     "Werkzeug==3.1.8",
     "email-validator==2.1.0.post1",
+    "pypdf==6.19.0",
 ]

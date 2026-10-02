@@ -1,12 +1,18 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, it, vi } from 'vitest'
 import { AttendanceTimesheet, fortnightRange, hoursOf, weekRange } from './AttendanceTimesheet'
 import { SessionProvider } from '../../shared/session'
+import { downloadReport, reportXlsx, tsmSacTimesheetXlsx } from './attendanceReportExport'
+
+vi.mock('./attendanceReportExport', () => ({
+  downloadReport: vi.fn(), reportXlsx: vi.fn(async () => new ArrayBuffer(1)),
+  tsmSacTimesheetXlsx: vi.fn(async () => new ArrayBuffer(1)),
+}))
 
 const response = (data: unknown) => ({ ok: true, status: 200, headers: new Headers({ 'content-type': 'application/json' }), json: async () => ({ data }) }) as Response
-afterEach(() => { cleanup(); sessionStorage.clear(); vi.unstubAllGlobals() })
+afterEach(() => { cleanup(); sessionStorage.clear(); vi.unstubAllGlobals(); vi.clearAllMocks() })
 
 const cell = (overrides: Record<string, unknown> = {}) => ({
   jornal_minutes: 480, overtime_minutes: 180, special_minutes: 0, late_minutes: 0, goal_minutes: 480, adjustment: null,
@@ -45,13 +51,57 @@ it('calcula la quincena y la semana sin pasar de hoy', () => {
   expect([hoursOf(480), hoursOf(450), hoursOf(30), hoursOf(0)]).toEqual(['8', '7.5', '0.5', ''])
 })
 
+it('suma las personas visibles en la fila total y la actualiza al filtrar', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => response(sheet)))
+  render(<AttendanceTimesheet />)
+  const table = await screen.findByRole('table')
+  const total = () => table.querySelector('tfoot tr') as HTMLElement
+  expect(total().textContent).toContain('2 personas')
+  expect(within(total()).getByText('24')).toBeTruthy()
+  await userEvent.type(screen.getByLabelText('Buscar personal'), 'Lamper')
+  expect(total().textContent).toContain('1 persona')
+  expect(within(total()).getByText('16')).toBeTruthy()
+  expect(within(total()).queryByText('24')).toBeNull()
+})
+
+it.each([
+  ['DRAFT', 'CURRENT', 'AVANCE'],
+  ['APPROVED', 'APPROVED_SNAPSHOT', 'APROBADO'],
+  ['APPROVED', 'CURRENT', 'AVANCE'],
+])('descarga el grupo del periodo y distingue la versión %s/%s', async (status, basis, suffix) => {
+  sessionStorage.setItem('tsm.attendance.timesheet.range', JSON.stringify(['2026-09-21', '2026-09-23']))
+  const report = { from: '2026-09-21', to: '2026-09-23', kind: 'timesheet',
+    period_status: status, population_basis: basis, rows: [{ company: 'TSM SAC' }], filters: { group: 'PRODUCTION', search: '' } }
+  const fetcher = vi.fn(async (path: RequestInfo | URL) => response(String(path).includes('/attendance/report?') ? report : sheet))
+  vi.stubGlobal('fetch', fetcher)
+  render(<AttendanceTimesheet />)
+  await screen.findByText('Cabrera Carlos, David')
+  await userEvent.type(screen.getByLabelText('Buscar personal'), 'Lamper')
+  await userEvent.click(screen.getByRole('button', { name: 'Descargar Excel' }))
+  await waitFor(() => expect(downloadReport).toHaveBeenCalled())
+  const query = new URL(String(fetcher.mock.calls.find(call => String(call[0]).includes('/attendance/report?'))![0]), 'http://localhost').searchParams
+  expect(Object.fromEntries(query)).toEqual({ from: '2026-09-21', to: '2026-09-23', group: 'PRODUCTION', include_inactive: 'false', kind: 'timesheet' })
+  expect(tsmSacTimesheetXlsx).toHaveBeenCalledWith(report)
+  expect(vi.mocked(downloadReport).mock.calls[0][2]).toContain(`_${suffix}.xlsx`)
+})
+
+it('incluye otras empresas en el Excel general sin descartarlas en la plantilla TSM SAC', async () => {
+  const report = { from: '2026-09-21', to: '2026-09-23', kind: 'timesheet', rows: [{ company: 'Otra empresa' }] }
+  vi.stubGlobal('fetch', vi.fn(async (path: RequestInfo | URL) => response(String(path).includes('/attendance/report?') ? report : sheet)))
+  render(<AttendanceTimesheet />)
+  await screen.findByText('Cabrera Carlos, David')
+  await userEvent.click(screen.getByRole('button', { name: 'Descargar Excel' }))
+  await waitFor(() => expect(reportXlsx).toHaveBeenCalledWith(report))
+  expect(tsmSacTimesheetXlsx).not.toHaveBeenCalled()
+})
+
 it('abre por defecto los obreros de Telecom y pinta lo que hay que revisar', async () => {
   const fetcher = vi.fn(async (_path: RequestInfo | URL, _options?: RequestInit) => response(sheet))
   vi.stubGlobal('fetch', fetcher)
   render(<AttendanceTimesheet />)
   await screen.findByText('Lamper Torres, Jose Ali')
   expect(String(fetcher.mock.calls[0][0])).toContain('group=PRODUCTION')
-  expect((screen.getByLabelText('Periodo') as HTMLSelectElement).value).toBe('week')
+  expect((screen.getByLabelText('Periodo') as HTMLSelectElement).value).toBe('fortnight')
   expect(screen.getByLabelText('Desde')).toBeTruthy()
   expect((screen.getByLabelText('Grupo') as HTMLSelectElement).selectedOptions[0].textContent).toBe('Producción')
   expect(screen.getByText('s/m').closest('td')?.className).toContain('is-no-record')

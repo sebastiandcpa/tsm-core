@@ -10,13 +10,13 @@ from __future__ import annotations
 import datetime
 import math
 from dataclasses import dataclass, field
-from datetime import date
 from typing import Any
 
 from sqlalchemy import and_, case, func, or_, select
 
 from db_config import db
 from models.catalogo_ot import CatalogoOT
+from utils.plant_time import plant_day
 
 
 DEFAULT_PAGE_SIZE = 25
@@ -79,7 +79,7 @@ def _status_predicate(status):
         return and_(
             column == 'en proceso',
             CatalogoOT.fecha_termino.is_not(None),
-            CatalogoOT.fecha_termino < date.today(),
+            CatalogoOT.fecha_termino < plant_day(),
         )
     return column == normalized
 
@@ -93,7 +93,7 @@ def _catalog_status_summary() -> dict[str, int]:
     """
     from controllers.mes_controller import _is_in_progress_state
 
-    today = date.today()
+    today = plant_day()
     rows = db.session.execute(
         select(CatalogoOT.estado, CatalogoOT.fecha_termino)
         .where(CatalogoOT.archivado.is_(False))
@@ -191,8 +191,6 @@ def _iso_day(value):
 
 def _plant_date(instant):
     """Instante UTC -> día de planta. 20:00 en Lima es el día siguiente en UTC."""
-    from utils.plant_time import plant_day
-
     return plant_day(instant).isoformat() if instant is not None else None
 
 

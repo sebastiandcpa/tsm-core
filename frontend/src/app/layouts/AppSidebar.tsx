@@ -226,6 +226,21 @@ export function visibleGroups(user: CurrentUser | null): NavGroup[] {
     .filter((group) => group.items.length > 0)
 }
 
+/**
+ * Área y módulo de la ruta actual («Personal › Tareo de producción»). Lo usa
+ * la barra superior cuando el menú va al costado: ahí los nombres de los
+ * módulos no están a la vista y la ruta orienta.
+ */
+export function navTrail(pathname: string): { area: string; module: string } | null {
+  const top = TOP_LEVEL_ITEMS.find((item) => owns(item, pathname))
+  if (top) return { area: 'Operación', module: top.label }
+  for (const group of NAV_GROUPS) {
+    const item = group.items.find((candidate) => owns(candidate, pathname))
+    if (item) return { area: group.label, module: item.label }
+  }
+  return null
+}
+
 function owns(item: NavItem, pathname: string): boolean {
   if (item.matchPrefix && (pathname === item.to || pathname.startsWith(`${item.to}/`))) return true
   if (pathname === item.to) return true
@@ -237,6 +252,11 @@ function owns(item: NavItem, pathname: string): boolean {
 interface AppMenuProps {
   user: CurrentUser
   onNavigate: () => void
+  /**
+   * Menú al costado (Preferencias): el riel muestra el ícono de cada módulo.
+   * Arriba el primer nivel sigue siendo sólo texto.
+   */
+  railIcons?: boolean
 }
 
 /**
@@ -246,7 +266,7 @@ interface AppMenuProps {
  * Por debajo de 1120px el mismo marcado se convierte en el cajón lateral,
  * donde los desplegables se comportan como acordeón.
  */
-export function AppMenu({ user, onNavigate }: AppMenuProps) {
+export function AppMenu({ user, onNavigate, railIcons = false }: AppMenuProps) {
   const topLevel = visibleTopLevel(user)
   const groups = visibleGroups(user)
   const { pathname } = useLocation()
@@ -288,6 +308,7 @@ export function AppMenu({ user, onNavigate }: AppMenuProps) {
           onClick={onNavigate}
           className={({ isActive }) => `appbar__item nav-toplevel ${isActive || owns(item, pathname) ? 'is-active' : ''}`}
         >
+          {railIcons && <Icon className="nav-toplevel__icon" name={item.icon} />}
           <span>{item.label}</span>
         </NavLink>
       ))}
@@ -300,10 +321,12 @@ export function AppMenu({ user, onNavigate }: AppMenuProps) {
               type="button"
               id={`nav-group-${group.id}`}
               className={`appbar__item nav-group__trigger ${active ? 'is-active' : ''}`}
+              aria-label={group.label}
               aria-expanded={open}
               aria-controls={`nav-panel-${group.id}`}
               onClick={() => toggle(group.id)}
             >
+              {railIcons && <Icon className="nav-group__icon" name={group.icon} />}
               <span>{group.label}</span>
               <Icon className={`nav-group__chevron${open ? ' is-open' : ''}`} name="chevronDown" />
             </button>

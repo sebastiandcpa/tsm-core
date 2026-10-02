@@ -37,6 +37,8 @@
         try {
           var stored = localStorage.getItem('tsm.theme');
           document.documentElement.setAttribute('data-theme', stored === 'dark' ? 'dark' : 'light');
+          // Menú al costado (Preferencias): se estampa antes de pintar.
+          if (localStorage.getItem('tsm.nav') === 'rail') document.documentElement.setAttribute('data-nav', 'rail');
         } catch (error) {
           document.documentElement.setAttribute('data-theme', 'light');
         }

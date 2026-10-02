@@ -58,6 +58,11 @@ export interface RequirementSummary {
   estado: RequirementStatus
   total_detalles: number
   resumen: string
+  /**
+   * Versión que se vio al abrir. Se devuelve al guardar: si otra persona
+   * escribió entretanto, el backend responde 409 en vez de pisar su cambio.
+   */
+  version: string | null
 }
 
 export interface Requirement extends RequirementSummary {

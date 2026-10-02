@@ -11,12 +11,19 @@ Dos decisiones explícitas frente a la implementación anterior:
    cualquier error revienta antes, con rollback completo.
 2. No existe "Aprobado". El estado general se deriva de los detalles y nada
    más; no hay flujo de aprobación en esta versión.
+3. Ninguna escritura parte de una copia vieja. Toda mutación bloquea la fila
+   de la cabecera y compara la versión que vio quien edita (``version``, la
+   marca de ``fecha_actualizacion``) con la actual. Antes, un formulario
+   abierto desde la mañana borraba al guardar el detalle que otra persona
+   había añadido entretanto: ``_sync_details`` elimina lo que no llega.
+4. Cada cambio deja su historial en ``eventos_auditoria`` —quién, qué había
+   y qué quedó— dentro de la misma transacción.
 """
 
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 
-from sqlalchemy import func, or_
+from sqlalchemy import func, or_, select
 
 from db_config import db
 from models.catalogo_ot import CatalogoOT
@@ -29,7 +36,9 @@ from models.requerimiento import (
     RequerimientoDetalle,
     estado_final_de,
     estados_validos_de,
+    utc_now,
 )
+from services import audit_trail
 from utils import cost_centers
 
 MAX_PAGE_SIZE = 100
@@ -49,6 +58,108 @@ class RequirementError(Exception):
 class RequirementNotFound(RequirementError):
     def __init__(self, message='El requerimiento no existe.'):
         super().__init__('REQUIREMENT_NOT_FOUND', message, 404)
+
+
+# ------------------------------------------------------- versión e historial
+
+def edit_token(requerimiento):
+    """Versión que el cliente devuelve al guardar.
+
+    Es la marca de ``fecha_actualizacion`` con microsegundos: cambia en cada
+    escritura de la cabecera o de un detalle (``_touch``). Se usa la columna
+    existente en lugar de añadir una, para que el control funcione igual en
+    una base que todavía no recibió migraciones nuevas.
+    """
+    stamp = requerimiento.fecha_actualizacion
+    return stamp.isoformat(timespec='microseconds') if stamp else None
+
+
+def _locked(requirement_id):
+    """Cabecera bloqueada y releída para la transacción en curso.
+
+    Se bloquea la fila sin uniones: ``Requerimiento`` carga OT y solicitante
+    con LEFT JOIN y PostgreSQL no admite FOR UPDATE sobre el lado opcional.
+    """
+    found = db.session.execute(
+        select(Requerimiento.id)
+        .where(Requerimiento.id == requirement_id)
+        .with_for_update()
+    ).scalar_one_or_none()
+    if found is None:
+        raise RequirementNotFound()
+    return db.session.get(Requerimiento, requirement_id, populate_existing=True)
+
+
+def _check_version(requerimiento, expected, *, required):
+    if expected in (None, ''):
+        if required:
+            raise RequirementError(
+                'REQUIREMENT_VERSION_REQUIRED',
+                'Recarga el requerimiento antes de guardarlo: falta la versión que estabas editando.',
+                428,
+            )
+        return
+    if str(expected) != edit_token(requerimiento):
+        raise RequirementError(
+            'REQUIREMENT_VERSION_CONFLICT',
+            'Otra persona modificó este requerimiento mientras lo tenías abierto. '
+            'Recárgalo para ver sus cambios; los tuyos no se guardaron.',
+            409,
+        )
+
+
+def _touch(requerimiento):
+    """Nueva versión, siempre posterior a la anterior aunque el reloj no avance."""
+    now = utc_now()
+    previous = requerimiento.fecha_actualizacion
+    if previous is not None and now <= previous:
+        now = previous + timedelta(microseconds=1)
+    requerimiento.fecha_actualizacion = now
+
+
+def _snapshot(requerimiento):
+    return {
+        'numero': requerimiento.numero,
+        'fecha': requerimiento.fecha,
+        'tipo': requerimiento.tipo,
+        'ot_id': requerimiento.ot_id,
+        'centro_costo': requerimiento.centro_costo,
+        'solicitante_id': requerimiento.solicitante_id,
+        'solicitante_nombre': requerimiento.solicitante_nombre,
+        'observaciones': requerimiento.observaciones,
+        'detalles': [
+            {
+                'id': detalle.id,
+                'nombre': detalle.nombre,
+                'descripcion': detalle.descripcion,
+                'cantidad': _quantity(detalle.cantidad),
+                'unidad': detalle.unidad,
+                'estatus': detalle.estatus,
+            }
+            for detalle in requerimiento.detalles
+        ],
+    }
+
+
+def _quantity(value):
+    """A la escala de la columna (3 decimales): 2.5 recién tecleado y 2.500
+    leído de la base son la misma cantidad y no deben aparecer como cambio."""
+    if value is None:
+        return None
+    return Decimal(str(value)).quantize(Decimal('0.001'))
+
+
+def _record(accion, requerimiento, actor, *, before=None, after=None, metadata=None):
+    kwargs = dict(
+        entidad_tipo='requerimiento',
+        entidad_id=requerimiento.id,
+        ot_id=requerimiento.ot_id,
+        actor=actor,
+        metadata={'numero': requerimiento.numero, **(metadata or {})},
+    )
+    if before is not None and after is not None:
+        return audit_trail.record_change(accion, before=before, after=after, **kwargs)
+    return audit_trail.record(accion, antes=before, despues=after, **kwargs)
 
 
 # ---------------------------------------------------------------- validación
@@ -255,6 +366,7 @@ def create_requirement(payload, current_user):
 
     db.session.add(requerimiento)
     db.session.flush()
+    _record('REQUERIMIENTO_CREADO', requerimiento, current_user, after=_snapshot(requerimiento))
     return requerimiento
 
 
@@ -291,12 +403,14 @@ def update_requirement(requirement_id, payload, current_user):
     Los detalles que llegan con `id` se modifican conservándolo; los que no
     llegan se eliminan; los nuevos se insertan. Nada de esto se confirma aquí:
     si una sola fila falla, el rollback del controlador deshace todo.
-    """
-    requerimiento = db.session.get(Requerimiento, requirement_id)
-    if requerimiento is None:
-        raise RequirementNotFound()
 
+    Por eso mismo la versión es obligatoria: sin ella, guardar un formulario
+    viejo borraría los detalles que otra persona añadió después de abrirlo.
+    """
     payload = payload if isinstance(payload, dict) else {}
+    requerimiento = _locked(requirement_id)
+    _check_version(requerimiento, payload.get('expected_version'), required=True)
+    before = _snapshot(requerimiento)
     tipo = _parse_tipo(payload.get('tipo', requerimiento.tipo))
 
     if 'numero' in payload:
@@ -328,7 +442,10 @@ def update_requirement(requirement_id, payload, current_user):
             if detalle.estatus == final_anterior:
                 detalle.estatus = final_nuevo
 
+    _touch(requerimiento)
     db.session.flush()
+    _record('REQUERIMIENTO_MODIFICADO', requerimiento, current_user,
+            before=before, after=_snapshot(requerimiento))
     return requerimiento
 
 
@@ -358,10 +475,14 @@ def _sync_details(requerimiento, rows, tipo):
             requerimiento.detalles.remove(detalle)
 
 
-def update_detail_status(requirement_id, detail_id, estatus):
-    requerimiento = db.session.get(Requerimiento, requirement_id)
-    if requerimiento is None:
-        raise RequirementNotFound()
+def update_detail_status(requirement_id, detail_id, estatus, *, actor=None, expected_version=None):
+    """Cambia el estado de un detalle.
+
+    La versión es opcional: el cambio afecta a una sola fila que existe (si
+    otra persona la quitó, responde 404). Si el cliente la envía, se exige.
+    """
+    requerimiento = _locked(requirement_id)
+    _check_version(requerimiento, expected_version, required=False)
     detalle = next(
         (item for item in requerimiento.detalles if item.id == detail_id), None,
     )
@@ -374,32 +495,47 @@ def update_detail_status(requirement_id, detail_id, estatus):
             'REQUIREMENT_INVALID',
             f'El estado «{valor}» no es válido para este tipo de requerimiento.',
         )
+    anterior = detalle.estatus
     detalle.estatus = valor
+    _touch(requerimiento)
     db.session.flush()
+    if anterior != valor:
+        _record(
+            'REQUERIMIENTO_DETALLE_ESTADO_CAMBIADO', requerimiento, actor,
+            before={'estatus': anterior}, after={'estatus': valor},
+            metadata={'detalle_id': detalle.id, 'detalle': detalle.nombre},
+        )
     return requerimiento
 
 
-def complete_all_details(requirement_id):
-    """Marca todo como Entregado (Compra) o Completado (Servicio)."""
-    requerimiento = db.session.get(Requerimiento, requirement_id)
-    if requerimiento is None:
-        raise RequirementNotFound()
+def complete_all_details(requirement_id, *, actor=None, expected_version=None):
+    """Marca todo como Entregado (Compra) o Completado (Servicio).
+
+    Con versión, no completa un detalle que quien pulsa todavía no vio.
+    """
+    requerimiento = _locked(requirement_id)
+    _check_version(requerimiento, expected_version, required=False)
     if not requerimiento.detalles:
         raise RequirementError(
             'REQUIREMENT_EMPTY',
             'El requerimiento no tiene detalles que marcar.',
         )
     final = estado_final_de(requerimiento.tipo)
+    before = _snapshot(requerimiento)
     for detalle in requerimiento.detalles:
         detalle.estatus = final
+    _touch(requerimiento)
     db.session.flush()
+    _record('REQUERIMIENTO_COMPLETADO', requerimiento, actor,
+            before=before, after=_snapshot(requerimiento))
     return requerimiento
 
 
-def delete_requirement(requirement_id):
-    requerimiento = db.session.get(Requerimiento, requirement_id)
-    if requerimiento is None:
-        raise RequirementNotFound()
+def delete_requirement(requirement_id, *, actor=None, expected_version=None):
+    """Elimina cabecera y detalles; el historial conserva lo que había."""
+    requerimiento = _locked(requirement_id)
+    _check_version(requerimiento, expected_version, required=False)
+    _record('REQUERIMIENTO_ELIMINADO', requerimiento, actor, before=_snapshot(requerimiento))
     db.session.delete(requerimiento)
     db.session.flush()
 
@@ -433,18 +569,27 @@ def list_requirements(*, q=None, tipo=None, estado=None, fecha_desde=None,
             query = query.filter(Requerimiento.tipo == normalizado)
 
     if q:
+        # Los ids que coinciden se buscan aparte. Unir los detalles repite el
+        # requerimiento una vez por línea, y quitar las repeticiones con
+        # DISTINCT sobre la consulta principal incluía las columnas JSON de la
+        # OT que carga el modelo: PostgreSQL no sabe compararlas y la búsqueda
+        # fallaba con 500 (SQLite sí lo permitía, por eso no se veía).
         needle = f'%{str(q).strip().lower()}%'
-        query = query.outerjoin(
-            RequerimientoDetalle,
-            RequerimientoDetalle.requerimiento_id == Requerimiento.id,
-        ).filter(or_(
-            func.lower(Requerimiento.numero).like(needle),
-            func.lower(CatalogoOT.ot).like(needle),
-            func.lower(Requerimiento.centro_costo).like(needle),
-            func.lower(Requerimiento.solicitante_nombre).like(needle),
-            func.lower(Usuario.nombre).like(needle),
-            func.lower(RequerimientoDetalle.nombre).like(needle),
-        )).distinct()
+        matching = (
+            select(Requerimiento.id)
+            .outerjoin(CatalogoOT, Requerimiento.ot_id == CatalogoOT.item)
+            .outerjoin(Usuario, Requerimiento.solicitante_id == Usuario.id)
+            .outerjoin(RequerimientoDetalle, RequerimientoDetalle.requerimiento_id == Requerimiento.id)
+            .where(or_(
+                func.lower(Requerimiento.numero).like(needle),
+                func.lower(CatalogoOT.ot).like(needle),
+                func.lower(Requerimiento.centro_costo).like(needle),
+                func.lower(Requerimiento.solicitante_nombre).like(needle),
+                func.lower(Usuario.nombre).like(needle),
+                func.lower(RequerimientoDetalle.nombre).like(needle),
+            ))
+        )
+        query = query.filter(Requerimiento.id.in_(matching))
 
     if fecha_desde:
         query = query.filter(Requerimiento.fecha >= _parse_date(fecha_desde))

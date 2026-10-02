@@ -225,7 +225,15 @@ class ProductionLaborService:
     def _person(personnel_id, *, active_required=True, writable=False):
         # Every writer locks the person before the OT. This serializes their
         # total across different OTs as well as within a single order.
-        person = db.session.get(PersonalProduccion, personnel_id, with_for_update=writable, populate_existing=writable)
+        # `OF personal_produccion`: the person loads its main position with a
+        # LEFT JOIN, and PostgreSQL refuses FOR UPDATE on the nullable side of
+        # an outer join. A plain FOR UPDATE failed every tareo write there
+        # while SQLite, which ignores the clause, passed.
+        person = db.session.get(
+            PersonalProduccion, personnel_id,
+            with_for_update={'of': PersonalProduccion} if writable else None,
+            populate_existing=writable,
+        )
         if person is None:
             raise ProductionLaborError('El personal de producción no existe.')
         if active_required and not person.activo:

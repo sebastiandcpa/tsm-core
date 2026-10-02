@@ -9,6 +9,7 @@ from services.planning_service import (
     PlanningError, replace_process_plan, reprogram_commitment, update_order_plan,
 )
 from utils.schema_capabilities import get_schema_capabilities
+from utils.plant_time import plant_day
 
 
 def register_planning_routes(bp, api_error, permission_required):
@@ -53,7 +54,7 @@ def register_planning_routes(bp, api_error, permission_required):
         try:
             from datetime import date, timedelta
 
-            today = date.today()
+            today = plant_day()
             default_from = today - timedelta(days=today.weekday())
             date_from = date.fromisoformat(request.args.get('from') or default_from.isoformat())
             date_to = date.fromisoformat(
