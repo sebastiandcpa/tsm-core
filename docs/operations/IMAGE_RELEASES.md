@@ -9,7 +9,21 @@ sobre el mismo commit: suite frontend, tipos, build, suite backend en
 PostgreSQL, migraciones desde una base vacía, actualización desde la revisión
 de producción con datos sembrados, verificación del esquema migrado,
 `pip-audit`, `npm audit`, búsqueda de secretos y arranque del contenedor. Si
-algo falla, no se construye ni se sube ninguna imagen.
+algo falla, no se publica ninguna imagen.
+
+Para corregir únicamente la preparación del CI, un despacho manual puede
+indicar `validated_run`. Se exige una ejecución de menos de 24 horas con el
+frontend y los cuatro grupos PostgreSQL aprobados, y Git comprueba que desde
+ella sólo cambiaron los workflows y los registros de esta validación. Deben
+ser idénticos todos los archivos de aplicación, pruebas, dependencias y
+Dockerfile. Se reutilizan esas suites ya aprobadas; Docker se reconstruye,
+migra la base desechable y verifica arranque, health y consumidor de fotos.
+El registro de imagen y las etiquetas OCI incluyen ambas ejecuciones. Un
+push ordinario sigue ejecutando todas las suites.
+
+La base Docker de prueba es local y no ofrece TLS: sólo ese contenedor recibe
+`DB_SSLMODE=disable`. La imagen y el despliegue Azure mantienen su configuración
+por omisión y los secretos existentes.
 
 Cada imagen publicada lleva:
 

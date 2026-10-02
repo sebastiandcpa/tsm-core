@@ -39,6 +39,8 @@ La ejecución `37039905260` aprobó el frontend y 1490 pruebas de backend, pero 
 
 El dueño amplió la publicación para incluir los cuatro commits posteriores de dashboard, planeamiento, navegación móvil y movimiento (`a0d0de1`, `b62999a`, `ba71403`, `b2d9d04`). Se conservan íntegros los siete commits de producto y se agrega la preparación del CI en un commit propio. La validación local anterior corresponde a las entregas originales; GitHub debe validar el conjunto ampliado antes de publicar la imagen.
 
+La ejecución `37048815072` aprobó frontend y los cuatro grupos completos de PostgreSQL. La comprobación Docker detectó que la base local del runner no ofrece TLS, mientras la configuración por omisión lo exige a hosts no locales. Solo el contenedor de prueba recibe `DB_SSLMODE=disable`; la imagen y Azure conservan sus valores seguros. Para evitar repetir las suites por esta corrección de infraestructura, un despacho manual puede reutilizar la ejecución anterior únicamente si GitHub acredita los cinco jobs aprobados y Git verifica que no cambió ningún archivo de aplicación, pruebas, dependencias ni Dockerfile. Docker se construye y se prueba nuevamente antes de publicar; la imagen registra ambas ejecuciones. Los push ordinarios continúan ejecutando todas las suites.
+
 ## Correcciones encontradas durante esta revisión
 
 - **Login en móvil y pantallas bajas:** el aviso fijo podía tapar el logo o el saludo. En móvil dispone de una franja reservada dentro del flujo; las pantallas muy bajas pueden desplazarse. En 1366 × 657 el formulario conserva su altura sin scroll.

@@ -7,12 +7,70 @@ on:
   # build-azure-staging.yml lo llama antes de publicar: la imagen sólo se
   # construye si este mismo commit pasó todas las verificaciones.
   workflow_call:
+    inputs:
+      validated_run:
+        description: Completed frontend/PostgreSQL evidence for identical application and test source
+        required: false
+        type: string
+        default: ''
 
 permissions:
   contents: read
 
 jobs:
+  validation_evidence:
+    if: inputs.validated_run != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Require successful tests and identical application source
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VALIDATED_RUN: ${{ inputs.validated_run }}
+        run: |
+          python3 - <<'EOF'
+          from datetime import datetime, timedelta, timezone
+          import json
+          import os
+          import re
+          import subprocess
+
+          run_id = os.environ['VALIDATED_RUN']
+          assert re.fullmatch(r'[0-9]+', run_id)
+          prior = json.loads(subprocess.check_output([
+              'gh', 'run', 'view', run_id, '--repo', os.environ['GITHUB_REPOSITORY'],
+              '--json', 'headSha,jobs,status,createdAt',
+          ], text=True))
+          assert prior['status'] == 'completed'
+          created = datetime.fromisoformat(prior['createdAt'].replace('Z', '+00:00'))
+          assert timedelta(0) <= datetime.now(timezone.utc) - created < timedelta(hours=24), 'Evidence must be less than 24 hours old'
+          required = {'verify / frontend'} | {f'verify / test ({index})' for index in range(4)}
+          successful = {job['name'] for job in prior['jobs'] if job['conclusion'] == 'success'}
+          assert required <= successful, 'Frontend and all PostgreSQL groups must have passed'
+          before = prior['headSha']
+          current = os.environ['GITHUB_SHA']
+          subprocess.run(['git', 'merge-base', '--is-ancestor', before, current], check=True)
+          changed = set(subprocess.check_output([
+              'git', 'diff', '--name-only', before, current,
+          ], text=True).splitlines())
+          allowed = {
+              '.github/workflows/ci.yml',
+              '.github/workflows/build-azure-staging.yml',
+              'docs/VALIDACION_PRE_DESPLIEGUE_2026-10-02.md',
+              'docs/operations/IMAGE_RELEASES.md',
+          }
+          assert changed <= allowed, f'Application or test source changed: {sorted(changed - allowed)}'
+          print(f'Full frontend/PostgreSQL evidence: run {run_id}, source {before}')
+          print(f'Application, tests, dependencies and Dockerfile are identical; changed: {sorted(changed)}')
+          EOF
+
   frontend:
+    if: inputs.validated_run == ''
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -45,6 +103,7 @@ jobs:
           retention-days: 7
 
   test:
+    if: inputs.validated_run == ''
     needs: frontend
     runs-on: ubuntu-latest
     # Un PostgreSQL desechable por runner; no se comparten esquemas ni datos.
@@ -171,7 +230,11 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   docker:
-    needs: [frontend, test]
+    needs: [frontend, test, validation_evidence]
+    if: >-
+      always() && !cancelled() &&
+      ((inputs.validated_run == '' && needs.frontend.result == 'success' && needs.test.result == 'success') ||
+       (inputs.validated_run != '' && needs.validation_evidence.result == 'success'))
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -210,6 +273,7 @@ jobs:
           -e MIGRATIONS_DATABASE_URL=postgresql://postgres:postgres@host.docker.internal:5432/tsm_container_test
           tsm-core-api:ci python -m flask db upgrade
       - name: Start the production container
+        # Sólo la base desechable local carece de TLS. Azure conserva require.
         run: >-
           docker run --detach --name tsm-core-ci-web
           --add-host host.docker.internal:host-gateway
@@ -217,6 +281,7 @@ jobs:
           -e APP_ENV=production
           -e SECRET_KEY=container-ci-only-secret-key-with-more-than-32-characters
           -e DATABASE_URL=postgresql://postgres:postgres@host.docker.internal:5432/tsm_container_test
+          -e DB_SSLMODE=disable
           -e CHECK_DATABASE_ON_STARTUP=True
           -e SESSION_COOKIE_SECURE=False
           -e WEB_CONCURRENCY=1
