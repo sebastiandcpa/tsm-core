@@ -7,6 +7,10 @@ related_targets: ["frontend/src/styles/tokens.css","frontend/src/styles/shell.cs
 
 # TSM Core — visual rebranding surface brief
 
+Actualización solicitada el 2026-10-02: el lienzo general usa el color mineral liso de `--tsm-bg-canvas`, sin la cuadrícula decorativa. Se retiraron la imagen de fondo y sus dos tokens; los módulos mantienen sus superficies y composición.
+
+Preferencias, 2026-10-02: el cambio entre Arriba y Al costado aplica `data-nav` después del marcado de React y antes de pintar, mediante un efecto de layout. Las etiquetas del riel se ocultan inmediatamente al cambiar de disposición; la transición de 120 ms se reserva para hover o foco de teclado. Se conserva el nombre accesible y la preferencia guardada. La prueba de sincronización falló con el código previo y pasa con la corrección; pasaron 33 pruebas de navegación y Preferencias y la compilación. La revisión local confirmó las siete etiquetas con opacidad cero y sin transición al seleccionar Al costado. Sin commit ni despliegue.
+
 Rebrand the existing authenticated MES shell and shared operational surfaces as calm plant metrology: precise, technical, compact, and non-generic. Preserve routes, permission filters, API contracts, workflows, and data hierarchy.
 
 - Reference world: calibration certificates, inspection benches, instrument rails, measurement datum lines.

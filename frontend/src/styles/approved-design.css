@@ -528,10 +528,6 @@ select optgroup { font-weight: 700; }
 .report-process-strip[role='tablist'] .report-process.is-active > button { color: var(--tsm-fg-default); }
 .report-process-strip[role='tablist'] .report-process.is-active em { background: var(--tsm-bg-selected); color: var(--tsm-fg-brand); }
 .report-process-strip[role='tablist'] .report-process.is-active .report-process__remove { color: var(--tsm-fg-subtle); }
-.profile-nav[role='tablist'] { background: var(--tsm-bg-surface-sunken); }
-.profile-nav[role='tablist'] .profile-nav__item { grid-template-columns: minmax(0, 1fr); }
-.profile-nav[role='tablist'] .profile-nav__item > svg { display: none; }
-.profile-nav[role='tablist'] .profile-nav__item.is-active { background: var(--tsm-bg-surface); box-shadow: var(--tsm-shadow-panel); }
 
 /* Filtros D: búsqueda con filete, panel secundario y chip de contexto. */
 .workspace-toolbar .toolbar-search,
@@ -579,7 +575,7 @@ select optgroup { font-weight: 700; }
 
 /* ===== MUESTRARIO 2026-10-01 (docs/muestrario-modulos-tablas.html) =====
    Elección: acento C azul plano (tokens.css), módulos A (sin cambio),
-   tablas C marca de estado y acabado B cuadrícula de plano. */
+   tablas C marca de estado. Lienzo liso solicitado el 2026-10-02. */
 
 /* Tablas C · Marca de estado. La fila toma el color de su propio
    <StatusBadge>: ninguna tabla se marca a mano y las filas sin estado no
@@ -594,13 +590,3 @@ select optgroup { font-weight: 700; }
 /* Con la marca en el borde, el estado de la celda queda como punto y
    palabra, sin caja. La forma del punto se conserva. */
 .data-table tbody .status-badge { height: auto; min-height: 0; padding: 0; border-color: transparent; background: transparent; }
-
-/* Acabado B · Cuadrícula de plano en el lienzo de la aplicación. Las
-   superficies (paneles, tablas) la tapan; sólo se ve en el fondo. */
-.app-shell {
-  background-image:
-    linear-gradient(var(--tsm-canvas-grid) 1px, transparent 1px),
-    linear-gradient(90deg, var(--tsm-canvas-grid) 1px, transparent 1px);
-  background-position: -1px -1px;
-  background-size: var(--tsm-canvas-grid-size) var(--tsm-canvas-grid-size);
-}

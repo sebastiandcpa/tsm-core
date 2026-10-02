@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
 import { ErrorBoundary } from '../shared/ui/ErrorBoundary'
 import { SessionProvider } from '../shared/session'
@@ -43,9 +43,14 @@ function RouteErrorBoundary({ children }: { children: ReactNode }) {
  * la sesión ya está resuelta.
  */
 export default function AuthenticatedApp({ user }: { user: CurrentUser }) {
+  const [currentUser, setCurrentUser] = useState(user)
+  useEffect(() => { setCurrentUser(user) }, [user])
+  const updateIdentity = useCallback((display_name: string) => {
+    setCurrentUser((current) => ({ ...current, display_name }))
+  }, [])
   return (
-    <SessionProvider user={user}>
-      <AppShell user={user}><RouteErrorBoundary><AppRoutes /></RouteErrorBoundary></AppShell>
+    <SessionProvider user={currentUser} onIdentityChange={updateIdentity}>
+      <AppShell user={currentUser}><RouteErrorBoundary><AppRoutes /></RouteErrorBoundary></AppShell>
     </SessionProvider>
   )
 }

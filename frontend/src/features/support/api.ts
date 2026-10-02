@@ -4,6 +4,7 @@ import type {
 } from './types'
 
 const BASE = '/api/v1/support/reports'
+export const SUPPORT_REPORTS_CHANGED = 'tsm:support-reports-changed'
 
 export async function createSupportReport(payload: {
   type: SupportReportType
@@ -11,7 +12,9 @@ export async function createSupportReport(payload: {
   context: SupportContextPayload
   idempotency_key: string
 }) {
-  return (await postJson<{ data: SupportReport }>(BASE, payload)).data
+  const report = (await postJson<{ data: SupportReport }>(BASE, payload)).data
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(SUPPORT_REPORTS_CHANGED))
+  return report
 }
 
 export async function listMySupportReports(signal?: AbortSignal) {

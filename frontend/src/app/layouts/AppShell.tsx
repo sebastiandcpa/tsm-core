@@ -1,12 +1,13 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import logoLight from '../../assets/tsm-core-logo-light.png'
 import logoDark from '../../assets/tsm-core-logo-dark.png'
 import { Icon } from '../../shared/ui/Icon'
 import { initialsOf } from '../../shared/ui/identity'
-import { AppMenu, NAV_ITEMS, isModuleRoot, navTrail } from './AppSidebar'
+import { AppMenu, NAV_ITEMS, canAccessModule, isModuleRoot, navTrail } from './AppSidebar'
 import { getTheme, setTheme, type Theme } from '../../shared/theme'
 import { getNavLayout, setNavLayout, type NavLayout } from '../../shared/navLayout'
+import { PreferencesContext } from '../../shared/preferences'
 import { PreferencesMenu } from './PreferencesMenu'
 import { MobileAccountSheet } from './MobileAccountSheet'
 import type { CurrentUser } from '../../shared/types'
@@ -96,6 +97,10 @@ export function AppShell({ user, children }: AppShellProps) {
   // Pulso de presencia para Administración. Fuera en pruebas: los tests
   // cuentan las llamadas a fetch y no deben ver este tráfico de fondo.
   usePresenceHeartbeat(import.meta.env.MODE !== 'test', location.pathname)
+
+  // Los íconos y el estilo cambian en el mismo frame: primero se actualiza
+  // el menú de React y luego se aplica la preferencia antes de pintar.
+  useLayoutEffect(() => { setNavLayout(navLayout) }, [navLayout])
 
   useEffect(() => {
     setDrawerOpen(false)
@@ -192,7 +197,6 @@ export function AppShell({ user, children }: AppShellProps) {
   }, [])
 
   const handleNavLayout = useCallback((next: NavLayout) => {
-    setNavLayout(next)
     setNavLayoutState(next)
   }, [])
 
@@ -208,7 +212,7 @@ export function AppShell({ user, children }: AppShellProps) {
     window.location.replace('/')
   }, [])
 
-  const moduleCount = NAV_ITEMS.filter((item) => hasCapability(user, item.permission)).length
+  const moduleCount = NAV_ITEMS.filter((item) => canAccessModule(user, item)).length
   const hasNav = moduleCount > 0
   // Celular: el menú baja al borde inferior (muestrario de menú en celular,
   // opción D). Con un solo módulo no hay entre qué elegir y la barra no sale.
@@ -216,7 +220,7 @@ export function AppShell({ user, children }: AppShellProps) {
   const dockLabel = navTrail(location.pathname)?.module ?? resolvePageTitle(location.pathname)
   const primaryRole = user.roles[0] ? (ROLE_LABELS[user.roles[0]] || user.roles[0]) : ''
   // Primer módulo que el usuario realmente tiene; NAV_ITEMS empieza por Dashboard.
-  const home = NAV_ITEMS.find((item) => hasCapability(user, item.permission))
+  const home = NAV_ITEMS.find((item) => canAccessModule(user, item))
 
   return (
     <SupportProvider user={user} roleLabel={primaryRole}>
@@ -399,7 +403,11 @@ export function AppShell({ user, children }: AppShellProps) {
       )}
 
       <div className="app-column" inert={drawerOpen || accountOpen || undefined}>
-        <main id="main-content" ref={mainRef} tabIndex={-1} className="app-main">{children}</main>
+        <main id="main-content" ref={mainRef} tabIndex={-1} className="app-main">
+          <PreferencesContext.Provider value={{ theme, navLayout, onTheme: handleTheme, onNavLayout: handleNavLayout }}>
+            {children}
+          </PreferencesContext.Provider>
+        </main>
       </div>
 
       {hasDock && (

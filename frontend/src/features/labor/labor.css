@@ -25,10 +25,10 @@
 .labor-bulk .button svg { width: 16px; height: 16px; }
 .labor-bulk__table { position: relative; width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 13px; }
 .labor-bulk__table th { padding: 0 6px 8px; text-align: left; font-weight: 600; color: var(--tsm-fg-default); border-bottom: 1px solid var(--tsm-border); }
-.labor-bulk__table th:nth-child(1) { width: 25%; }
-.labor-bulk__table th:nth-child(2) { width: 25%; }
-.labor-bulk__table th:nth-child(3) { width: 20%; }
-.labor-bulk__table th:nth-child(4) { width: 120px; }
+.labor-bulk__table th:nth-child(1) { width: 23%; }
+.labor-bulk__table th:nth-child(2) { width: 22%; }
+.labor-bulk__table th:nth-child(3) { width: 14%; }
+.labor-bulk__table th:nth-child(4) { width: 230px; }
 .labor-bulk__table th:nth-child(5) { width: 104px; }
 .labor-bulk__table th:nth-child(6) { width: 44px; }
 .labor-bulk__row td { text-align: left; vertical-align: top; padding: 12px 6px; border-bottom: 1px solid var(--tsm-border); }
@@ -37,7 +37,7 @@
 .labor-bulk input:focus-visible,.labor-bulk select:focus-visible { outline: 2px solid var(--tsm-border-focus); outline-offset: 2px; }
 .labor-bulk :disabled { cursor: not-allowed; opacity: .6; }
 .labor-bulk__hours input { font-variant-numeric: tabular-nums; }
-.labor-bulk__duration { display: flex; align-items: center; min-height: var(--labor-control); font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.labor-bulk__duration { display: block; margin-top: 8px; font-size: 13px; font-weight: 600; line-height: 1.4; font-variant-numeric: tabular-nums; }
 .labor-bulk__split { display: block; margin-top: 4px; color: var(--tsm-fg-default); font-size: 11px; line-height: 1.4; }
 .labor-bulk__split:empty { display: none; }
 .labor-bulk__row-actions .button { width: 100%; justify-content: space-between; padding-inline: 10px; }
@@ -62,6 +62,7 @@
   .labor-bulk__row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; padding: 16px 0; border-bottom: 1px solid var(--tsm-border); }
   .labor-bulk__row td { display: block; min-width: 0; padding: 0; border: 0; }
   .labor-bulk__row td:nth-child(1),.labor-bulk__row td:nth-child(2) { grid-column: 1 / -1; }
+  .labor-bulk__row td:nth-child(3),.labor-bulk__row td:nth-child(4) { grid-column: 1 / -1; }
   .labor-bulk__row td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 6px; font-size: 13px; font-weight: 600; }
   .labor-bulk__row .labor-bulk__row-actions { grid-column: 1; }
   .labor-bulk__row .labor-bulk__remove { justify-self: end; }
@@ -72,8 +73,10 @@
 }
 
 /* ===== CABECERA Y DÍA ===== */
-.labor-header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; }
-.labor-header__title { min-width: 0; }
+.labor-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 16px; }
+.labor-header__title { min-width: 0; width: 100%; text-align: center; }
+.labor-header__title .page-title { margin-inline: auto; }
+.labor-header__title .page-subtitle { margin-inline: auto; }
 .photo-inbox-link { min-height: var(--labor-control); margin-top: 8px; font-size: 14px; }
 
 .labor-day { display: flex; align-items: center; gap: 6px; }
@@ -107,7 +110,10 @@
   font: inherit;
   font-size: var(--labor-text);
   font-variant-numeric: tabular-nums;
+  text-align: center;
 }
+.labor-day__current::-webkit-datetime-edit { text-align: center; }
+.labor-day__current::-webkit-date-and-time-value { text-align: center; }
 .labor-day__label { color: var(--tsm-fg-default); font-size: 13px; font-weight: 600; white-space: nowrap; }
 /* En español sólo va en mayúscula la primera letra: «Lunes 21 de setiembre». */
 .labor-day__label::first-letter { text-transform: uppercase; }
@@ -152,6 +158,10 @@
 .labor-interval__clocks label { display: grid; gap: 6px; color: var(--tsm-fg-default); }
 .labor-interval__clocks input { width: 100%; min-width: 0; min-height: max(44px, var(--labor-control)); padding: 8px 10px; border: 1px solid var(--tsm-border-strong); border-radius: var(--tsm-radius-control); background: var(--tsm-bg-surface); color: var(--tsm-fg-default); font: inherit; font-size: var(--labor-text); }
 .labor-interval__clocks input:focus-visible { outline: 2px solid var(--tsm-border-focus); outline-offset: 2px; }
+.labor-clock-field { min-width: 0; font-size: 13px; }
+.labor-clock-field input { font-variant-numeric: tabular-nums; }
+.labor-clock-field small { min-height: 18px; color: var(--tsm-fg-subtle); font-size: 12px; line-height: 1.4; }
+.labor-clock-field small.is-error { color: var(--tsm-danger-fg); }
 .labor-interval__overnight { display: flex; min-height: 44px; align-items: center; gap: 8px; }
 .labor-interval p { margin: 4px 0 0; color: var(--tsm-fg-subtle); font-size: 12px; line-height: 1.5; }
 .labor-interval__duration { margin: 0; color: var(--tsm-fg-default); font-variant-numeric: tabular-nums; }
@@ -459,6 +469,12 @@
 .labor-picker__option.is-active { background: var(--tsm-bg-selected); color: var(--tsm-fg-brand); font-weight: 600; }
 .labor-picker__option small { flex: none; color: var(--tsm-fg-subtle); font-size: 12px; font-variant-numeric: tabular-nums; }
 .labor-picker__empty { padding: 14px 10px; color: var(--tsm-fg-subtle); font-size: 12.5px; text-align: center; }
+.labor-picker--compact { gap: 4px; }
+.labor-picker--compact .labor-picker__value { display: block; white-space: normal; overflow-wrap: anywhere; line-height: 1.35; }
+.labor-picker--compact .labor-picker__list { max-height: min(28dvh, 220px); }
+.labor-picker--compact .labor-picker__option { min-height: 44px; align-items: center; }
+.labor-picker--compact .labor-picker__option span { min-width: 0; overflow-wrap: anywhere; }
+.labor-picker--compact .labor-picker__search { font-size: 16px; }
 .labor-scope-picker { min-width: 0; padding: 10px 0; }
 .labor-scope-picker summary { cursor: pointer; font-weight: 600; }
 .labor-scope-picker summary strong { display: block; margin-top: 4px; font-size: 12px; color: var(--tsm-fg-brand); overflow-wrap: anywhere; }
@@ -470,6 +486,9 @@
 .labor-scope-picker__option small { display: block; margin-top: 3px; font-size: 12px; color: var(--tsm-fg-default); }
 .photo-inbox__scope { display: block; margin-top: 4px; }
 @media (max-width: 720px) {
+  .labor-clock-field { font-size: 14px; }
+  .labor-clock-field small { font-size: 13px; }
+  .labor-bulk__duration { font-size: 14px; }
   .labor-picker__value { flex-direction: column; gap: 0; }
   .labor-picker__value small { font-size: 13px; }
   .labor-picker__option small { font-size: 14px; }

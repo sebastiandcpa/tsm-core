@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useMemo, useRef, useState } from 'react'
+import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
 import { Icon } from '../../shared/ui/Icon'
 
 /**
@@ -47,21 +47,35 @@ interface Props {
   value: string
   options: PickerOption[]
   onChange: (value: string) => void
+  compact?: boolean
+  ariaLabel?: string
+  disabled?: boolean
 }
 
 export const SearchablePicker = forwardRef<HTMLButtonElement, Props>(function SearchablePicker({
-  id, step, label, placeholder, searchLabel, emptyLabel, value, options, onChange,
+  id, step, label, placeholder, searchLabel, emptyLabel, value, options, onChange, compact = false, ariaLabel, disabled = false,
 }: Props, triggerRef) {
   const fullLabel = step ? `${step} · ${label}` : label
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const searchRef = useRef<HTMLInputElement>(null)
+  const rootRef = useRef<HTMLDivElement>(null)
+  const buttonRef = useRef<HTMLButtonElement>(null)
+  useImperativeHandle(triggerRef, () => buttonRef.current!, [])
 
   const selected = options.find((option) => option.value === value) || null
 
   useEffect(() => {
-    if (open) searchRef.current?.focus()
-  }, [open])
+    // Compact touch pickers stay visible without summoning the phone keyboard.
+    if (open && !compact) searchRef.current?.focus()
+    if (!open) return
+    const closeOutside = (event: PointerEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) { setOpen(false); setQuery('') }
+    }
+    document.addEventListener('pointerdown', closeOutside)
+    return () => document.removeEventListener('pointerdown', closeOutside)
+  }, [open, compact])
+  useEffect(() => { if (disabled) { setOpen(false); setQuery('') } }, [disabled])
 
   const groups = useMemo(() => {
     const terms = fold(query).split(/\s+/).filter(Boolean)
@@ -81,21 +95,38 @@ export const SearchablePicker = forwardRef<HTMLButtonElement, Props>(function Se
     onChange(option.value)
     setQuery('')
     setOpen(false)
+    buttonRef.current?.focus()
   }
 
-  return <div className="labor-picker">
-    <span className="labor-picker__label labor-step-label" id={`${id}-label`}>
+  return <div ref={rootRef} className={`labor-picker${compact ? ' labor-picker--compact' : ''}`}
+    onBlur={(event) => { if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) { setOpen(false); setQuery('') } }}
+    onKeyDown={(event) => {
+      if (event.key === 'Escape') { event.preventDefault(); setOpen(false); setQuery(''); buttonRef.current?.focus() }
+      if (open && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+        event.preventDefault()
+        const buttons = Array.from(rootRef.current?.querySelectorAll<HTMLButtonElement>('[role="option"]') || [])
+        const current = buttons.indexOf(document.activeElement as HTMLButtonElement)
+        const next = current < 0 ? (event.key === 'ArrowDown' ? 0 : buttons.length - 1) : (current + (event.key === 'ArrowDown' ? 1 : -1) + buttons.length) % buttons.length
+        buttons[next]?.focus()
+      }
+    }}>
+    <span className={compact ? 'sr-only' : 'labor-picker__label labor-step-label'} id={`${id}-label`}>
       {step && <><b className="labor-step">{step}</b><span className="sr-only"> · </span></>}{label}
     </span>
     <button
-      ref={triggerRef}
+      ref={buttonRef}
       type="button"
       id={id}
       className={`labor-picker__trigger ${selected ? 'is-filled' : ''}`}
       // Etiqueta explícita: apuntar al título y al propio botón dejaba el
       // control sin nombre en el árbol de accesibilidad del navegador.
-      aria-label={`${fullLabel}: ${selected ? selected.label : placeholder}`}
+      aria-label={ariaLabel || `${fullLabel}: ${selected ? selected.label : placeholder}`}
       aria-expanded={open}
+      aria-haspopup="listbox"
+      aria-controls={open ? `${id}-options` : undefined}
+      disabled={disabled}
+      value={value}
+      onKeyDown={(event) => { if (!open && event.key === 'ArrowDown') { event.preventDefault(); setOpen(true) } }}
       onClick={() => setOpen((current) => !current)}
     >
       <span className="labor-picker__value">
@@ -111,10 +142,10 @@ export const SearchablePicker = forwardRef<HTMLButtonElement, Props>(function Se
         type="search"
         className="labor-picker__search"
         placeholder={searchLabel}
+        aria-label={searchLabel}
         value={query}
         onChange={(event) => setQuery(event.target.value)}
         onKeyDown={(event) => {
-          if (event.key === 'Escape') { setOpen(false); setQuery('') }
           // Un solo candidato y Enter: no hace falta levantar el dedo.
           if (event.key === 'Enter') {
             event.preventDefault()
@@ -123,7 +154,7 @@ export const SearchablePicker = forwardRef<HTMLButtonElement, Props>(function Se
           }
         }}
       />
-      <ul className="labor-picker__list" role="listbox" aria-labelledby={`${id}-label`}>
+      <ul id={`${id}-options`} className="labor-picker__list" role="listbox" aria-labelledby={`${id}-label`}>
         {groups.length === 0 && <li className="labor-picker__empty">{emptyLabel}</li>}
         {groups.map((group) => <li key={group.name}>
           <p className="labor-picker__group">{group.name}</p>
@@ -132,6 +163,7 @@ export const SearchablePicker = forwardRef<HTMLButtonElement, Props>(function Se
               <button
                 type="button"
                 role="option"
+                value={option.value}
                 aria-selected={option.value === value}
                 className={`labor-picker__option ${option.value === value ? 'is-active' : ''}`}
                 onClick={() => choose(option)}

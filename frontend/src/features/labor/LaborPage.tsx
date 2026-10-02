@@ -17,6 +17,8 @@ import { SearchablePicker, type PickerOption } from './SearchablePicker'
 import './labor.css'
 import { LaborBulkEntry } from './LaborBulkEntry'
 import { LaborScopePicker, matchingLots, scopeLabel } from './LaborScopePicker'
+import { ClockField, normalizeClock } from './ClockField'
+import { workersByCode } from './workerOptions'
 
 /**
  * Nombre corto para la lista: "Lamper Torres, Jose Ali" se lee "Lamper, Jose".
@@ -112,6 +114,7 @@ function intervalHoursLabel(value: string): string {
 const COST_CENTRE_PREFIX = 'cc:'
 
 export function LaborPage() {
+  const canViewPhotos = useCan('photos.view')
   const canManage = useCan(LABOR_MANAGE_PERMISSION)
   const canAudit = useCan(LABOR_AUDIT_PERMISSION)
   const today = businessDayKey(new Date()) || ''
@@ -195,9 +198,11 @@ export function LaborPage() {
   const orders = roster?.ots ?? []
   const intervals = day?.tramos ?? []
   const duration = (() => {
-    if (!startTime || !endTime) return null
+    const start = normalizeClock(startTime)
+    const end = normalizeClock(endTime)
+    if (!start || !end) return null
     const minutes = (value: string) => Number(value.slice(0, 2)) * 60 + Number(value.slice(3, 5))
-    const elapsed = minutes(endTime) + (overnight ? 1440 : 0) - minutes(startTime)
+    const elapsed = minutes(end) + (overnight ? 1440 : 0) - minutes(start)
     return elapsed > 0 && elapsed <= MAX_HOURS * 60 ? (elapsed / 60).toFixed(3) : null
   })()
   const entryHours = intervalMode ? duration || '' : hours
@@ -282,13 +287,13 @@ export function LaborPage() {
     })),
   ], [activeOrders, costCentres, otherOrders])
 
-  /* La lista llega ya ordenada por línea; aquí sólo se corta en grupos para
-     que el título se vea. Un grupo vacío no se dibuja. */
+  /* Código ascendente dentro de cada línea; las personas sin código van al final. */
   const peopleByLine = useMemo(() => {
-    const grating = people.filter((person) => person.linea === 'GRATING')
+    const ordered = workersByCode(people)
+    const grating = ordered.filter((person) => person.linea === 'GRATING')
     // Quien no tiene línea cargada acompaña a producción: dejarlo fuera de
     // ambos grupos lo volvería imposible de elegir.
-    const production = people.filter((person) => person.linea !== 'GRATING')
+    const production = ordered.filter((person) => person.linea !== 'GRATING')
     return [
       { label: 'Producción', members: production },
       { label: 'Grating', members: grating },
@@ -398,13 +403,13 @@ export function LaborPage() {
         ...(hourType ? { tipo_hora: hourType } : {}),
         ...(editingInterval?.nota ? { nota: editingInterval.nota } : {}),
       }
-      const signature = JSON.stringify([base, intervalMode, startTime, endTime, overnight, lotId, structureIds, editingInterval?.id, editingInterval?.version])
+      const signature = JSON.stringify([base, intervalMode, normalizeClock(startTime), normalizeClock(endTime), overnight, lotId, structureIds, editingInterval?.id, editingInterval?.version])
       if (pendingOperation.current?.signature !== signature) {
         pendingOperation.current = { signature, key: crypto.randomUUID() }
       }
       const key = pendingOperation.current.key
       if (intervalMode) {
-        const payload = { ...base, idempotency_key: key, hora_inicio: startTime, hora_fin: endTime, fin_dia_siguiente: overnight,
+        const payload = { ...base, idempotency_key: key, hora_inicio: normalizeClock(startTime)!, hora_fin: normalizeClock(endTime)!, fin_dia_siguiente: overnight,
           ...(roster?.supports_labor_scope ? { estructura_ids: costCentre ? [] : structureIds } : {}),
           ...(roster?.supports_labor_lots ? { packing_list_id: !costCentre && lotId ? Number(lotId) : null } : {}) }
         if (editingInterval) await updateLaborInterval(editingInterval.id, { ...payload, version: editingInterval.version })
@@ -486,8 +491,8 @@ export function LaborPage() {
     <header className="labor-header">
       <div className="labor-header__title">
         <h1 className="page-title">Tareo de producción</h1>
-        {roster?.supports_photo_inbox && <a href="/labor/photos" className="button button--secondary photo-inbox-link">Fotografías de planta</a>}
         <p className="page-subtitle">{moduleDescription('/labor')}</p>
+        {roster?.supports_photo_inbox && canViewPhotos && <a href="/labor/photos" className="button button--secondary photo-inbox-link">Fotografías de planta</a>}
       </div>
       <div className="labor-day" role="group" aria-label="Día del tareo">
         <button type="button" className="labor-day__step" aria-label="Día anterior" title="Día anterior" disabled={saving || removingId !== null} onClick={() => changeDate(shiftDay(date, -1))}>
@@ -595,8 +600,8 @@ export function LaborPage() {
       {intervalMode && <fieldset className="labor-interval">
         <legend>Horario de planta</legend>
         <div className="labor-interval__clocks">
-          <label>Desde<input ref={startTimeRef} type="time" value={startTime} onInput={(event) => setStartTime(event.currentTarget.value)} onChange={(event) => setStartTime(event.target.value)} /></label>
-          <label>Hasta<input type="time" value={endTime} onInput={(event) => setEndTime(event.currentTarget.value)} onChange={(event) => setEndTime(event.target.value)} /></label>
+          <ClockField ref={startTimeRef} label="Desde" value={startTime} onChange={setStartTime} />
+          <ClockField label="Hasta" placeholder="16:00" value={endTime} onChange={setEndTime} />
         </div>
         <label className="labor-interval__overnight"><input type="checkbox" checked={overnight} onChange={(event) => setOvernight(event.target.checked)} /> Termina al día siguiente</label>
         <p>Separa los descansos y cada cambio de OT o proceso en tramos distintos. Las horas se suman al tareo del día.</p>

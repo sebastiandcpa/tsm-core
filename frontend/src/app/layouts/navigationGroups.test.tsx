@@ -19,6 +19,7 @@ const VER = {
   personal: 'users.manage',
   asistencia: 'attendance.view',
   tareo: 'production.labor.view',
+  fotografias: 'photos.view',
   comparacion: 'attendance.labor.compare',
   almacen: 'warehouse.view',
   requerimientos: 'requirements.view',
@@ -30,10 +31,10 @@ const VER = {
 const MATRIZ: Record<string, string[]> = {
   administrador_sistema: [
     VER.dashboard, VER.orders, VER.seguimiento, VER.produccionPorOt, VER.planeamiento,
-    VER.personal, VER.asistencia, VER.tareo, VER.comparacion, VER.almacen, VER.reportes,
+    VER.personal, VER.asistencia, VER.tareo, VER.fotografias, VER.comparacion, VER.almacen, VER.reportes,
     VER.requerimientos,
   ],
-  gerencia: [VER.dashboard, VER.orders, VER.asistencia, VER.tareo],
+  gerencia: [VER.dashboard, VER.orders, VER.asistencia, VER.tareo, VER.fotografias],
   // Las horas de Comercial se consultan dentro de la OT, sin tareo global.
   comercial: [VER.dashboard, VER.orders, VER.reportes],
   logistica: [VER.dashboard, VER.orders, VER.requerimientos],
@@ -168,12 +169,12 @@ describe('Visibilidad por rol', () => {
     expect(modulesOf('produccion_oficina')).toEqual(['Requerimientos'])
   })
 
-  it('Producción Planta llega al tareo y a fotografías', () => {
+  it('Producción Planta llega a órdenes y tareo, sin fotografías de planta', () => {
     // Es quien lo llena al cierre del turno; sin esta entrada la pantalla no
     // existiría para él.
     expect(topLevelOf('produccion_planta')).toEqual(['Órdenes de trabajo'])
     expect(groupsOf('produccion_planta')).toEqual(['Personal'])
-    expect(modulesOf('produccion_planta')).toEqual(['Tareo de producción', 'Fotografías de planta'])
+    expect(modulesOf('produccion_planta')).toEqual(['Tareo de producción'])
   })
 
   it('RR. HH. entra a Control de asistencia y a nada más', () => {

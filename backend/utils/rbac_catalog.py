@@ -135,6 +135,10 @@ MODULE_CATALOG = (
 # "Recursos" reunía personal, asistencia, tareo, almacén y requerimientos en
 # la misma gaveta, y esas cinco pantallas no se parecen: tres hablan de gente y
 # dos de material. Se separan por el área que las usa.
+# Plant photographs require both the labor directory and photograph access.
+# This uses existing grants; Producción Planta retains only its tareo access.
+MODULE_REQUIRED_PERMISSIONS = {'plant_photos': ('photos.view',)}
+
 MODULE_GROUPS = (
     ('operaciones', 'Operaciones'),
     ('personal', 'Personal'),

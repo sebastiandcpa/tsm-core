@@ -9,6 +9,7 @@ function Fixture() {
   useLandingMotion(rootRef)
   return (
     <div className="landing" ref={rootRef} style={{ '--landing-sticky-top': '106px' } as React.CSSProperties}>
+      <div className="landing__progress" />
       {[0, 1].map((index) => <nav key={index} data-spy-nav><a href="#flow-test">Cómo funciona</a></nav>)}
       <p data-reveal="up">Contenido público</p>
       <section id="flow-test" data-story data-scrub="pin">
@@ -51,6 +52,7 @@ beforeEach(() => {
   nextFrame = 0
   disconnect = vi.fn()
   vi.stubGlobal('innerHeight', 900)
+  vi.stubGlobal('innerWidth', 1280)
   vi.stubGlobal('matchMedia', () => ({
     get matches() { return reduced },
     addEventListener: (_: string, callback: () => void) => preferenceListeners.add(callback),
@@ -128,6 +130,31 @@ describe('recorrido público de la OT', () => {
     const { container } = render(<Fixture />)
     const links = container.querySelectorAll('nav a')
     expect([...links].every((link) => link.getAttribute('aria-current') === 'location')).toBe(true)
+  })
+
+  it('en celular muestra los cuatro pasos sin retener el scroll, y restaura las etapas en escritorio', () => {
+    vi.stubGlobal('innerWidth', 390)
+    const { container } = render(<Fixture />)
+    const root = container.querySelector('.landing')!
+    expect(root.classList.contains('landing--story-motion')).toBe(false)
+    expect(container.querySelector('[data-story]')?.classList.contains('is-step-3')).toBe(true)
+    storyTop = -800
+    act(() => window.dispatchEvent(new Event('scroll')))
+    flushFrame()
+    expect(container.querySelector('[data-story]')?.classList.contains('is-step-3')).toBe(true)
+    expect(container.querySelector('[data-story]')?.getAttribute('style')).toBeNull()
+
+    vi.stubGlobal('innerWidth', 1280)
+    act(() => window.dispatchEvent(new Event('resize')))
+    flushFrame()
+    expect(root.classList.contains('landing--story-motion')).toBe(true)
+    expect(container.querySelector('[data-step].is-active')?.textContent).toBe('Paso 1')
+  })
+
+  it('actualiza el progreso sin heredar una variable por toda la landing', () => {
+    const { container } = render(<Fixture />)
+    expect(container.querySelector('.landing')?.getAttribute('style')).not.toContain('--landing-progress')
+    expect(container.querySelector('.landing__progress')?.getAttribute('style')).toContain('--landing-progress')
   })
 
   it('retira observadores y frames pendientes al desmontarse', () => {

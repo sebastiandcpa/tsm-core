@@ -757,10 +757,15 @@
     opacity: 0;
     pointer-events: none;
     transform: translate(-4px, -50%);
-    transition: opacity 120ms ease-out, transform 120ms ease-out;
+    /* Al pasar de Arriba al riel, el texto se oculta sin desvanecerse. */
+    transition: none;
     white-space: nowrap;
   }
-  :root[data-nav='rail'] .appbar__menu .appbar__item:is(:hover, :focus-visible) > span { opacity: 1; transform: translate(0, -50%); }
+  :root[data-nav='rail'] .appbar__menu .appbar__item:is(:hover, :focus-visible) > span {
+    opacity: 1;
+    transform: translate(0, -50%);
+    transition: opacity 120ms ease-out, transform 120ms ease-out;
+  }
   :root[data-nav='rail'] .nav-group.is-open > .nav-group__trigger > span { display: none; }
 
   /* Módulo activo: marca en el borde izquierdo del riel. */

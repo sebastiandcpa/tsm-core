@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { SessionProvider } from '../../shared/session'
 import { PhotoInboxPage } from './PhotoInboxPage'
 
-const user = { id: 7, display_name: 'Planta', roles: ['produccion_planta'], permissions: ['production.labor.view', 'production.labor.manage'] }
+const user = { id: 7, display_name: 'Administrador', roles: ['administrador_sistema'], permissions: ['production.labor.view', 'production.labor.manage', 'photos.view'] }
 const photo = { id: 1, nombre: 'ejemplo.png', captura: '2026-09-21T14:00:00+00:00', dia_carpeta: '2026-09-21', envio_autorizado: false, origen_captura: 'manual', almacenada: true, revisar_pendiente: false, estado: 'LISTA', motivo: 'Destino listo.', version: 1, personal: [{ id: 11, nombre: 'Ana Ejemplo' }], ot_id: 42, ot: 'DEMO-0001', proceso: 'Armado', tramos: [{ tramo_id: 7, version: 1, personal_id: 11 }], foto_publicada_id: null, miniatura_url: null }
 function json(data: unknown, status = 200) { return { ok: status < 400, status, headers: new Headers({ 'content-type': 'application/json' }), json: async () => data } as Response }
 function setup(options: { failUpload?: boolean; storagePending?: boolean; readonly?: boolean; scope?: boolean; dayWork?: boolean; failDay?: boolean } = {}) {
@@ -26,7 +26,7 @@ function setup(options: { failUpload?: boolean; storagePending?: boolean; readon
     }
     return json({ data: { fotos: [displayed], hay_mas: false, total: 1, next_offset: null } })
   }))
-  render(<MemoryRouter><SessionProvider user={options.readonly ? { ...user, permissions: ['production.labor.view'] } : user}><PhotoInboxPage /></SessionProvider></MemoryRouter>)
+  render(<MemoryRouter><SessionProvider user={options.readonly ? { ...user, permissions: ['production.labor.view', 'photos.view'] } : user}><PhotoInboxPage /></SessionProvider></MemoryRouter>)
   return mutations
 }
 beforeEach(() => { HTMLElement.prototype.scrollIntoView = vi.fn() })

@@ -4,17 +4,21 @@ import { formatBusinessDateTime } from '../../shared/businessTime'
 import { useSupportActions } from '../../shared/support/context'
 import { Icon } from '../../shared/ui/Icon'
 import { EmptyState, ErrorState, LoadingState } from '../../shared/ui/PageState'
-import { listMySupportReports } from './api'
+import { listMySupportReports, SUPPORT_REPORTS_CHANGED } from './api'
 import { REPORT_TYPES, STATE_LABELS, TYPE_LABELS } from './labels'
 import type { SupportReport } from './types'
 import './support.css'
 
-/** Lo que la persona envió, con su estado y la respuesta que recibió. */
-export function MyReports() {
-  const support = useSupportActions()
+/** Un solo recurso alimenta la lista y el resumen del perfil. */
+export function useMyReports() {
   const [reports, setReports] = useState<SupportReport[] | null>(null)
   const [error, setError] = useState<Error | null>(null)
   const [reload, setReload] = useState(0)
+  useEffect(() => {
+    const refresh = () => setReload((value) => value + 1)
+    window.addEventListener(SUPPORT_REPORTS_CHANGED, refresh)
+    return () => window.removeEventListener(SUPPORT_REPORTS_CHANGED, refresh)
+  }, [])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -27,6 +31,14 @@ export function MyReports() {
       })
     return () => controller.abort()
   }, [reload])
+
+  return { reports, error, retry: () => setReload((value) => value + 1) }
+}
+
+/** Lo que la persona envió, con su estado y la respuesta que recibió. */
+export function MyReports({ resource }: { resource: ReturnType<typeof useMyReports> }) {
+  const support = useSupportActions()
+  const { reports, error, retry } = resource
 
   const schemaMissing = error instanceof ApiClientError && error.code === 'SUPPORT_SCHEMA_REQUIRED'
 
@@ -44,7 +56,7 @@ export function MyReports() {
       <div className="panel-body">
         {!reports && !error && <LoadingState label="Cargando tus reportes" />}
         {schemaMissing && <EmptyState icon="help" title="El buzón todavía no está activo" message="El servidor aún no tiene la actualización del buzón de soporte." />}
-        {error && !schemaMissing && <ErrorState message={error.message} error={error} retry={() => setReload((value) => value + 1)} />}
+        {error && !schemaMissing && <ErrorState message={error.message} error={error} retry={retry} />}
         {reports && reports.length === 0 && <EmptyState
           icon="message"
           title="Todavía no enviaste reportes"

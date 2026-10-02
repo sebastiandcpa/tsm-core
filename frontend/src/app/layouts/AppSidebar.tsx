@@ -17,6 +17,8 @@ export interface NavItem {
   icon: IconName
   /** Permission the backend enforces on this section's data. */
   permission: string
+  /** Additional permissions required by the same backend route. */
+  requiredPermissions?: string[]
   /** Match nested routes (e.g. /orders/:id) as the same section. */
   matchPrefix?: boolean
   /**
@@ -135,6 +137,7 @@ export const NAV_GROUPS: NavGroup[] = [
         description: 'Fotos del día y su distribución a las OT según el tareo',
         icon: 'image',
         permission: 'production.labor.view',
+        requiredPermissions: ['photos.view'],
       },
       {
         // Lee lado a lado el marcador y el tareo por OT del obrero de
@@ -197,6 +200,10 @@ export const NAV_GROUPS: NavGroup[] = [
 /** Lista plana, en el mismo orden en que aparecen en la barra. */
 export const NAV_ITEMS: NavItem[] = [...TOP_LEVEL_ITEMS, ...NAV_GROUPS.flatMap((group) => group.items)]
 
+export function canAccessModule(user: CurrentUser | null, item: NavItem): boolean {
+  return hasCapability(user, item.permission) && (item.requiredPermissions || []).every((permission) => hasCapability(user, permission))
+}
+
 /** Subtítulo de la página de un módulo: el mismo texto del menú. */
 export function moduleDescription(to: string): string {
   return NAV_ITEMS.find((item) => item.to === to)?.description ?? ''
@@ -213,7 +220,7 @@ export function isModuleRoot(pathname: string): boolean {
 
 /** Módulos de primer nivel que el usuario puede ver. */
 export function visibleTopLevel(user: CurrentUser | null): NavItem[] {
-  return TOP_LEVEL_ITEMS.filter((item) => hasCapability(user, item.permission))
+  return TOP_LEVEL_ITEMS.filter((item) => canAccessModule(user, item))
 }
 
 /** Grupos con al menos un módulo permitido, ya filtrados. */
@@ -221,7 +228,7 @@ export function visibleGroups(user: CurrentUser | null): NavGroup[] {
   return NAV_GROUPS
     .map((group) => ({
       ...group,
-      items: group.items.filter((item) => hasCapability(user, item.permission)),
+      items: group.items.filter((item) => canAccessModule(user, item)),
     }))
     .filter((group) => group.items.length > 0)
 }

@@ -1,8 +1,7 @@
 import { Link } from 'react-router-dom'
 import { EmptyState } from '../../shared/ui/PageState'
-import { NAV_ITEMS } from '../layouts/AppSidebar'
+import { NAV_ITEMS, canAccessModule } from '../layouts/AppSidebar'
 import { useSession } from '../../shared/session'
-import { hasCapability } from '../../shared/session/policy'
 
 /**
  * El destino de vuelta no puede ser fijo: enviaba siempre a /orders, que un
@@ -12,7 +11,7 @@ import { hasCapability } from '../../shared/session/policy'
  */
 export function NotFoundPage() {
   const user = useSession()
-  const fallback = NAV_ITEMS.find((item) => hasCapability(user, item.permission))
+  const fallback = NAV_ITEMS.find((item) => canAccessModule(user, item))
 
   return (
     <div className="surface">

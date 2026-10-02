@@ -100,7 +100,20 @@
 .personnel-edit { /* tamaño en .row-actions */ }
 .personnel-empty { display: grid; justify-items: center; gap: 2px; }
 .personnel-empty > .button { margin: 0 0 18px; }
-.personnel-modal { width: min(540px, 96vw); }
+.personnel-modal { box-sizing: border-box; width: min(540px, 100%); }
+.personnel-modal > form {
+  display: flex;
+  min-height: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+  overflow: hidden;
+}
+.personnel-modal > .workspace-modal__header,
+.personnel-modal .workspace-modal__footer { flex-shrink: 0; }
+.personnel-modal > form > .workspace-modal__body {
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
 .personnel-catalog-warning { padding: 10px 12px 0; }
 .personnel-assignment-warning { margin: 0; padding: 8px 10px; border: 1px solid var(--color-warning-border); border-radius: var(--tsm-radius-control); background: var(--color-warning-soft); color: var(--color-warning); font-size: 10.5px; font-weight: 700; line-height: 1.4; }
 .personnel-catalog-empty { display: flex; align-items: flex-start; flex-direction: column; gap: 5px; margin: 0; padding: 11px; border: 1px dashed var(--tsm-border); background: var(--tsm-surface-soft); color: var(--tsm-fg-subtle); font-size: 10.5px; }

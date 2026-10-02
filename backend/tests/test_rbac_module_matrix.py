@@ -16,6 +16,7 @@ from utils.rbac_catalog import (
     MANAGED_PERMISSIONS,
     MODULE_CATALOG,
     MODULE_GROUPS,
+    MODULE_REQUIRED_PERMISSIONS,
     PERMISSION_SEED,
     ROLE_SEED,
 )
@@ -50,10 +51,9 @@ MATRIZ = {
     'recursos_humanos': {'attendance'},
 }
 
-# La bandeja diaria tiene entrada propia con el mismo acceso existente del tareo.
-for _modules in MATRIZ.values():
-    if 'labor' in _modules:
-        _modules.add('plant_photos')
+# La planta registra horas; la bandeja requiere además photos.view.
+for _role in ('administrador_sistema', 'gerencia', 'planeamiento'):
+    MATRIZ[_role].add('plant_photos')
 
 VISIBILIDAD = {key: permission for key, _label, permission, _group in MODULE_CATALOG}
 GRANTS = {key: set(permissions) for key, _name, permissions in ROLE_SEED}
@@ -82,7 +82,8 @@ def test_los_modulos_estan_repartidos_por_area():
 def test_cada_rol_ve_exactamente_los_modulos_de_la_matriz(rol):
     tiene = GRANTS[rol]
     visibles = {
-        modulo for modulo, permiso in VISIBILIDAD.items() if permiso in tiene
+        modulo for modulo, permiso in VISIBILIDAD.items()
+        if permiso in tiene and set(MODULE_REQUIRED_PERMISSIONS.get(modulo, ())) <= tiene
     }
     assert visibles == MATRIZ[rol]
 

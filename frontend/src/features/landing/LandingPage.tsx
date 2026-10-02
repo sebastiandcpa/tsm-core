@@ -5,15 +5,19 @@ import '@fontsource/manrope/latin-400.css'
 import '@fontsource/manrope/latin-500.css'
 import '@fontsource/manrope/latin-600.css'
 import '@fontsource/manrope/latin-700.css'
-import '@fontsource/barlow-condensed/latin-500.css'
 import '@fontsource/barlow-condensed/latin-700.css'
 import { useRef, type CSSProperties } from 'react'
 import torreVentada from './media/torre-ventada-ai.webp'
+import torreVentada480 from './media/torre-ventada-ai-480.webp'
+import torreVentada768 from './media/torre-ventada-ai-768.webp'
 import planchaCuerpo from './media/plancha-cuerpo-proceso-ai.webp'
+import planchaCuerpo640 from './media/plancha-cuerpo-proceso-ai-640.webp'
+import planchaCuerpo960 from './media/plancha-cuerpo-proceso-ai-960.webp'
 import appLogoLight from '../../assets/tsm-core-logo-light.png'
 import appLogoDark from '../../assets/tsm-core-logo-dark.png'
 import { loginHref } from '../../shared/hosts'
 import { useLandingMotion } from './useLandingMotion'
+import { LandingPhoto } from './LandingPhoto'
 import './landing.css'
 
 /**
@@ -308,8 +312,10 @@ export function LandingPage() {
               </div>
             </div>
             <figure className="landing__hero-visual" data-scrub>
-              <img
+              <LandingPhoto
                 src={torreVentada}
+                srcSet={`${torreVentada480} 480w, ${torreVentada768} 768w, ${torreVentada} 1024w`}
+                sizes="(max-width: 740px) calc(100vw - 32px), (max-width: 860px) calc(100vw - 64px), (max-width: 1280px) 43vw, 548px"
                 alt="Referencia visual de una torre ventada de celosía con cables de viento anclados."
                 loading="eager"
                 decoding="async"
@@ -421,8 +427,8 @@ export function LandingPage() {
               <p className="landing__prose" data-reveal="right" style={order({ d: 1 })}>Un cuerpo plegado y una torre ventada exigen materiales, piezas y procesos distintos. Las imágenes muestran esos trabajos como referencia; el beneficio del MES es mantener su avance vinculado a la OT.</p>
             </div>
             <div className="landing__benefit-row">
-              <div className="landing__benefit-image" data-scrub data-reveal="wipe">
-                <img src={planchaCuerpo} alt="Planchas estructurales, pieza plegada y cuerpo poligonal de monopolo en un taller metalmecánico; referencia conceptual." loading="lazy" decoding="async" width="1672" height="941" />
+              <div className="landing__benefit-image" data-scrub>
+                <LandingPhoto src={planchaCuerpo} srcSet={`${planchaCuerpo640} 640w, ${planchaCuerpo960} 960w, ${planchaCuerpo} 1672w`} sizes="(max-width: 740px) calc(100vw - 32px), (max-width: 1280px) 55vw, 700px" alt="Planchas estructurales, pieza plegada y cuerpo poligonal de monopolo en un taller metalmecánico; referencia conceptual." loading="lazy" decoding="async" width="1672" height="941" />
               </div>
               <div className="landing__benefit-copy" data-reveal="right" style={order({ d: 3 })}>
                 <h3>Del plano al cuerpo plegado, cada etapa importa.</h3>

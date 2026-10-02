@@ -1,7 +1,7 @@
 import type { CurrentUser } from '../../shared/types'
 import type { IconName } from '../../shared/ui/Icon'
 import { hasCapability } from '../../shared/session/policy'
-import { NAV_ITEMS } from './AppSidebar'
+import { NAV_ITEMS, canAccessModule } from './AppSidebar'
 
 export interface QuickDestination {
   label: string
@@ -87,7 +87,7 @@ export function quickDestinations(user: CurrentUser, input: string): QuickDestin
   const query = normalizeQuickQuery(input)
   if (query.length < 2) return []
   const modules: QuickDestination[] = NAV_ITEMS
-    .filter((item) => hasCapability(user, item.permission))
+    .filter((item) => canAccessModule(user, item))
     .map((item) => ({
       label: item.label,
       detail: item.description,

@@ -19,11 +19,27 @@ INBOX = '/api/v1/production/photo-inbox'
 
 
 @pytest.fixture()
-def storage(app, plant):
+def storage(app, plant, ids):
+    # Photo handling belongs to the administrator; the plant role keeps tareo.
+    with app.app_context():
+        from models.usuario import RolSistema, Usuario
+        db.session.get(Usuario, ids['users']['editor']).roles = [RolSistema.query.filter_by(clave='administrador_sistema').one()]
+        db.session.commit()
     adapter = DemoPhotoStorage()
     app.config['PHOTO_INBOX_STORAGE_ADAPTER'] = adapter
     yield adapter
     app.config.pop('PHOTO_INBOX_STORAGE_ADAPTER', None)
+
+
+def test_plant_keeps_tareo_but_cannot_open_or_change_photo_inbox(app, client, ids, plant):
+    assert client.get(BASE + '/roster').status_code == 200
+    assert client.get(BASE + '/daily?fecha=2026-09-21').status_code == 200
+    for path in ('?fecha=2026-09-21', '/calendar?mes=2026-09', '/1/thumbnail', '/queue'):
+        assert client.get(INBOX + path).status_code == 403
+    for path in ('', '/identify', '/send', '/1/retry'):
+        assert client.post(INBOX + path, json={}).status_code == 403
+    assert client.patch(INBOX + '/1', json={}).status_code == 403
+    assert create(client, payload(plant, ids))['hora_inicio'] == '08:00'
 
 
 def image_bytes(color='white'):

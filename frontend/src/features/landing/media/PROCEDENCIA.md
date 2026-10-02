@@ -13,6 +13,12 @@ son HTML/CSS del proyecto para que sus textos sigan siendo legibles y accesibles
 | `componentes-torre-ruta-ai.webp` | Sin uso desde el rediseño «Recorrido»; se conserva para reutilizarla | Imagen generada `exec-278bbf08-c14f-4669-a91d-a1aaae748da1.png` |
 | `plancha-cuerpo-proceso-ai.webp` | Beneficio de seguimiento por componente | Imagen generada `exec-2149a58e-69ea-4057-a09f-bc4737f21dc9.png` |
 
+Las variantes `torre-ventada-ai-480.webp`, `torre-ventada-ai-768.webp`,
+`plancha-cuerpo-proceso-ai-640.webp` y `plancha-cuerpo-proceso-ai-960.webp`
+son reducciones de esos mismos originales, sin alterar su composición,
+comprimidas como WebP con calidad 82. El navegador elige según ancho y densidad
+de pantalla; los originales siguen disponibles para escritorio de alta densidad.
+
 La marca de la cabecera y del pie utiliza los PNG originales de la aplicación
 (`frontend/src/assets/tsm-core-logo-light.png` y `tsm-core-logo-dark.png`).
 Sólo cambia su color mediante CSS para integrarla con la paleta cobre de la

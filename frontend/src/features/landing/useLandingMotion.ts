@@ -32,6 +32,7 @@ export function useLandingMotion(rootRef: RefObject<HTMLElement | null>) {
     const reveals = Array.from(root.querySelectorAll<HTMLElement>('[data-reveal]'))
     let observer: IntersectionObserver | null = null
     const scrubs = Array.from(root.querySelectorAll<HTMLElement>('[data-scrub]'))
+    const progressBar = root.querySelector<HTMLElement>('.landing__progress')
     const story = root.querySelector<HTMLElement>('[data-story]')
     const storyGrid = story?.querySelector<HTMLElement>('.landing__story-grid')
     const steps = story ? Array.from(story.querySelectorAll<HTMLElement>('[data-step]')) : []
@@ -45,6 +46,7 @@ export function useLandingMotion(rootRef: RefObject<HTMLElement | null>) {
     let currentSection: string | null | undefined
     let storyMotion = false
     let disposed = false
+    const compactViewport = () => window.innerWidth <= 860
 
     const setStep = (index: number) => {
       if (!story || index === currentStep) return
@@ -54,12 +56,7 @@ export function useLandingMotion(rootRef: RefObject<HTMLElement | null>) {
       for (let k = 1; k < steps.length; k++) story.classList.toggle(`is-step-${k}`, index >= k)
     }
 
-    const spy = () => {
-      let found: string | null = null
-      for (const link of navs[0]?.links ?? []) {
-        const target = document.getElementById(link.hash.slice(1))
-        if (target && target.getBoundingClientRect().top < window.innerHeight * 0.4) found = link.hash
-      }
+    const spy = (found: string | null) => {
       if (found === currentSection) return
       currentSection = found
       for (const { nav, links, ink } of navs) {
@@ -78,6 +75,14 @@ export function useLandingMotion(rootRef: RefObject<HTMLElement | null>) {
     }
 
     const fitStory = () => {
+      // En una columna se lee de corrido: no retener el gesto táctil durante
+      // varias pantallas ni medir una composición que no va a quedar fija.
+      if (compactViewport()) {
+        storyMotion = false
+        root.classList.remove('landing--story-motion')
+        setStep(steps.length - 1)
+        return
+      }
       // Medir la composición fija antes de activarla evita recortes también
       // con zoom, fuentes de respaldo y teléfonos en horizontal.
       root.classList.add('landing--story-motion')
@@ -108,7 +113,12 @@ export function useLandingMotion(rootRef: RefObject<HTMLElement | null>) {
     const update = () => {
       frame = 0
       const viewport = window.innerHeight
-      for (const element of scrubs) {
+      const scrollY = window.scrollY
+      const max = document.documentElement.scrollHeight - viewport
+      // Primero se lee toda la geometría; después se escriben las variables.
+      // Alternar ambas operaciones obligaba a recalcular el layout por foto.
+      const measurements = []
+      for (const element of compactViewport() ? [] : scrubs) {
         if (element === story && !storyMotion) continue
         const rect = element.getBoundingClientRect()
         if (rect.bottom < -viewport || rect.top > viewport * 2) continue
@@ -120,13 +130,21 @@ export function useLandingMotion(rootRef: RefObject<HTMLElement | null>) {
           progress = (viewport - rect.top) / (viewport + rect.height)
         }
         progress = Math.min(1, Math.max(0, progress))
+        measurements.push({ element, progress })
+      }
+      let found: string | null = null
+      for (const link of navs[0]?.links ?? []) {
+        const target = document.getElementById(link.hash.slice(1))
+        if (target && target.getBoundingClientRect().top < viewport * 0.4) found = link.hash
+      }
+      for (const { element, progress } of measurements) {
         element.style.setProperty('--p', progress.toFixed(4))
         if (element === story) setStep(Math.min(steps.length - 1, Math.floor(progress * steps.length)))
       }
-      const max = document.documentElement.scrollHeight - viewport
-      root.style.setProperty('--landing-progress', max > 0 ? (window.scrollY / max).toFixed(4) : '0')
-      root.classList.toggle('landing--scrolled', window.scrollY > 24)
-      spy()
+      // La variable vive en la barra, para no invalidar estilos de toda la página.
+      progressBar?.style.setProperty('--landing-progress', max > 0 ? (scrollY / max).toFixed(4) : '0')
+      root.classList.toggle('landing--scrolled', scrollY > 24)
+      spy(found)
     }
     const schedule = () => { if (!frame) frame = window.requestAnimationFrame(update) }
     const relayout = () => {

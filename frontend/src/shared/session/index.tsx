@@ -8,10 +8,13 @@ export { hasCapability } from './policy'
 // the backend would reject. Authorization itself stays server-side: this only
 // avoids offering controls the user cannot use.
 const SessionContext = createContext<CurrentUser | null>(null)
+const IdentityUpdateContext = createContext<((name: string) => void) | null>(null)
 
-export function SessionProvider({ user, children }: { user: CurrentUser; children: ReactNode }) {
-  return <SessionContext.Provider value={user}>{children}</SessionContext.Provider>
+export function SessionProvider({ user, children, onIdentityChange }: { user: CurrentUser; children: ReactNode; onIdentityChange?: (name: string) => void }) {
+  return <SessionContext.Provider value={user}><IdentityUpdateContext.Provider value={onIdentityChange ?? null}>{children}</IdentityUpdateContext.Provider></SessionContext.Provider>
 }
+
+export function useIdentityUpdate() { return useContext(IdentityUpdateContext) }
 
 export function useSession(): CurrentUser | null {
   return useContext(SessionContext)

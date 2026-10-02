@@ -339,11 +339,6 @@
   --tsm-radius-workspace-panel: 6px;
   --tsm-radius-pill: 999px;
 
-  /* Cuadrícula de plano del lienzo (muestrario 2026-10-01, acabado B).
-     Deriva del borde, así que se adapta sola al tema. */
-  --tsm-canvas-grid: color-mix(in srgb, var(--tsm-border) 60%, transparent);
-  --tsm-canvas-grid-size: 24px;
-
   /* ---- Tipografía ----
      Figtree en todo (muestrario 2026-09-26): redondeada y cercana, se lee
      bien en tablets de planta. Los títulos se distinguen por peso y tamaño,

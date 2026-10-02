@@ -25,11 +25,13 @@ import { LABOR_VIEW_PERMISSION } from '../../features/labor/api'
 import { HoursComparisonPage } from '../../features/hours-comparison/HoursComparisonPage'
 import { HOURS_COMPARISON_PERMISSION } from '../../features/hours-comparison/api'
 import { useCan, useSession } from '../../shared/session'
-import { NAV_ITEMS } from '../layouts/AppSidebar'
+import { NAV_ITEMS, canAccessModule } from '../layouts/AppSidebar'
 import { PhotoReportStudioPage } from '../../features/reports'
 
-function RequirePermission({ permission, children }: { permission: string; children: ReactNode }) {
-  return useCan(permission) ? children : <Navigate to="/profile" replace />
+function RequirePermission({ permission, also = [], children }: { permission: string; also?: string[]; children: ReactNode }) {
+  const allowed = useCan(permission)
+  const user = useSession()
+  return allowed && also.every((key) => user?.permissions.includes(key)) ? children : <Navigate to="/profile" replace />
 }
 
 /**
@@ -40,7 +42,7 @@ function RequirePermission({ permission, children }: { permission: string; child
  */
 function HomeRedirect() {
   const user = useSession()
-  const home = NAV_ITEMS.find((item) => user?.permissions.includes(item.permission))
+  const home = NAV_ITEMS.find((item) => canAccessModule(user, item))
   return <Navigate to={home ? home.to : '/profile'} replace />
 }
 
@@ -67,7 +69,7 @@ export function AppRoutes() {
     {/* Control de asistencia: módulo independiente del MES (sin OT ni procesos). */}
     <Route path="/attendance" element={<RequirePermission permission={ATTENDANCE_VIEW_PERMISSION}><AttendancePage /></RequirePermission>} />
     <Route path="/labor" element={<RequirePermission permission={LABOR_VIEW_PERMISSION}><LaborPage /></RequirePermission>} />
-    <Route path="/labor/photos" element={<RequirePermission permission={LABOR_VIEW_PERMISSION}><PhotoInboxPage /></RequirePermission>} />
+    <Route path="/labor/photos" element={<RequirePermission permission={LABOR_VIEW_PERMISSION} also={['photos.view']}><PhotoInboxPage /></RequirePermission>} />
     {/* Marcador frente a tareo por OT: sólo lee los dos módulos, no los une. */}
     <Route path="/hours-comparison" element={<RequirePermission permission={HOURS_COMPARISON_PERMISSION}><HoursComparisonPage /></RequirePermission>} />
     <Route path="/planning" element={<RequirePermission permission="planning.view"><PlanningPage /></RequirePermission>} />

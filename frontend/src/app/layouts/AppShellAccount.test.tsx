@@ -179,4 +179,33 @@ describe('barra superior: preferencias', () => {
     expect(document.documentElement.getAttribute('data-theme')).toBe('dark')
     expect(localStorage.getItem('tsm.theme')).toBe('dark')
   })
+
+  it('cambia el estilo del menú sin adelantarlo a sus íconos', async () => {
+    const root = document.documentElement
+    const switches: Array<{ layout: string; icons: number }> = []
+    const setAttribute = root.setAttribute.bind(root)
+    const removeAttribute = root.removeAttribute.bind(root)
+    const iconCount = () => document.querySelectorAll('.nav-toplevel__icon').length
+    const setSpy = vi.spyOn(root, 'setAttribute').mockImplementation((name, value) => {
+      if (name === 'data-nav') switches.push({ layout: value, icons: iconCount() })
+      setAttribute(name, value)
+    })
+    const removeSpy = vi.spyOn(root, 'removeAttribute').mockImplementation((name) => {
+      if (name === 'data-nav') switches.push({ layout: 'top', icons: iconCount() })
+      removeAttribute(name)
+    })
+    try {
+      render(<MemoryRouter initialEntries={['/attendance']}><AppShell user={user}><p>Contenido</p></AppShell></MemoryRouter>)
+      await userEvent.click(screen.getByRole('button', { name: 'Preferencias' }))
+      const panel = screen.getByRole('group', { name: 'Preferencias' })
+      switches.length = 0
+      await userEvent.click(within(panel).getByRole('radio', { name: /^Al costado/ }))
+      await userEvent.click(within(panel).getByRole('radio', { name: /^Arriba/ }))
+      expect(switches).toEqual([{ layout: 'rail', icons: 1 }, { layout: 'top', icons: 0 }])
+      expect(screen.getByRole('link', { name: 'Órdenes de trabajo' })).toBeTruthy()
+    } finally {
+      setSpy.mockRestore()
+      removeSpy.mockRestore()
+    }
+  })
 })

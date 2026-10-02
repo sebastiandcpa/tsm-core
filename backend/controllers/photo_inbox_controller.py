@@ -32,6 +32,7 @@ def folder_day_expression():
 def register_photo_inbox_routes(bp, api_error, permission_required):
     @bp.get('/production/photo-inbox')
     @permission_required('production.labor.view')
+    @permission_required('photos.view')
     def inbox_list():
         try:
             require_schema()
@@ -52,6 +53,7 @@ def register_photo_inbox_routes(bp, api_error, permission_required):
 
     @bp.post('/production/photo-inbox')
     @permission_required('production.labor.manage')
+    @permission_required('photos.view')
     def inbox_upload():
         try:
             require_schema()
@@ -83,6 +85,7 @@ def register_photo_inbox_routes(bp, api_error, permission_required):
 
     @bp.patch('/production/photo-inbox/<int:photo_id>')
     @permission_required('production.labor.manage')
+    @permission_required('photos.view')
     def inbox_edit(photo_id):
         try:
             values = request.get_json(silent=True)
@@ -101,6 +104,7 @@ def register_photo_inbox_routes(bp, api_error, permission_required):
 
     @bp.get('/production/photo-inbox/calendar')
     @permission_required('production.labor.view')
+    @permission_required('photos.view')
     def inbox_calendar():
         try:
             require_batches()
@@ -139,16 +143,19 @@ def register_photo_inbox_routes(bp, api_error, permission_required):
 
     @bp.post('/production/photo-inbox/identify')
     @permission_required('production.labor.manage')
+    @permission_required('photos.view')
     def inbox_identify():
         return run_batch('identify')
 
     @bp.post('/production/photo-inbox/send')
     @permission_required('production.labor.manage')
+    @permission_required('photos.view')
     def inbox_send():
         return run_batch('send')
 
     @bp.post('/production/photo-inbox/<int:photo_id>/retry')
     @permission_required('production.labor.manage')
+    @permission_required('photos.view')
     def inbox_retry(photo_id):
         try:
             require_schema()
@@ -163,6 +170,7 @@ def register_photo_inbox_routes(bp, api_error, permission_required):
 
     @bp.get('/production/photo-inbox/<int:photo_id>/thumbnail')
     @permission_required('production.labor.view')
+    @permission_required('photos.view')
     def inbox_thumbnail(photo_id):
         try:
             require_schema()
@@ -181,6 +189,7 @@ def register_photo_inbox_routes(bp, api_error, permission_required):
 
     @bp.get('/production/photo-inbox/queue')
     @permission_required('production.labor.view')
+    @permission_required('photos.view')
     def inbox_queue_status():
         """Si hay consumidor, cuánto espera en la cola y qué fotos fallan."""
         from services.photo_queue import queue_status

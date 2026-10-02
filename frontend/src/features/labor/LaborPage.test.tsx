@@ -96,7 +96,7 @@ function mockApi(day: unknown = emptyDay, deleteFailure = false, intervalSupport
   const created: unknown[] = []
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input)
-    if (url.includes('/labor/roster')) return json({ data: { ...roster, supports_intervals: intervalSupport } })
+    if (url.includes('/labor/roster')) return json({ data: { ...roster, supports_intervals: intervalSupport, supports_photo_inbox: true } })
     if (url.includes('/labor/differences')) return json({ data: differences })
     if (url.includes('/labor/intervals') || url.includes('/unallocated/void') || url.includes('/labor/batch')) {
       created.push(JSON.parse(String(init?.body)))
@@ -150,7 +150,24 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+async function choose(actor: ReturnType<typeof userEvent.setup>, control: HTMLElement, value: string) {
+  await actor.click(control)
+  const option = screen.getAllByRole('option').find((item) => (item as HTMLButtonElement).value === value)
+  if (!option) throw new Error(`Missing picker option ${value}`)
+  await actor.click(option)
+}
+
 describe('Tareo diario', () => {
+  it('oculta Fotografías de planta al coordinador y conserva el enlace para el administrador', async () => {
+    mockApi(emptyDay, false, true)
+    const plantPage = renderPage()
+    await screen.findByRole('heading', { name: 'Registrar tareo' })
+    expect(screen.queryByRole('link', { name: 'Fotografías de planta' })).toBeNull()
+    plantPage.unmount()
+    renderPage({ ...coordinator, roles: ['administrador_sistema'], permissions: [...coordinator.permissions, 'photos.view'] })
+    await screen.findByRole('heading', { name: 'Registrar tareo' })
+    expect(screen.getByRole('link', { name: 'Fotografías de planta' }).getAttribute('href')).toBe('/labor/photos')
+  })
   it.each([['08:01', '1 min'], ['08:15', '15 min'], ['08:59', '59 min']])('muestra la duración hasta %s sin redondear a cero', async (until, label) => {
     mockApi(emptyDay, false, true)
     const actor = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
@@ -160,7 +177,7 @@ describe('Tareo diario', () => {
     await actor.click(screen.getByRole('button', { name: 'Desde y hasta' }))
     fireEvent.change(screen.getByLabelText('Desde fila 1'), { target: { value: '08:00' } })
     fireEvent.change(screen.getByLabelText('Hasta fila 1'), { target: { value: until } })
-    expect(screen.getByText(label)).toBeTruthy()
+    expect(screen.getByText(`Total: ${label}`)).toBeTruthy()
   })
 
   it('calcula un tramo y conserva su identificador al repetir tras una respuesta perdida', async () => {
@@ -168,14 +185,14 @@ describe('Tareo diario', () => {
     const actor = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
     renderPage()
     await screen.findByRole('heading', { name: 'Registrar tareo' })
-    await actor.selectOptions(screen.getByLabelText('Trabajador fila 1'), '11')
-    await actor.selectOptions(screen.getByLabelText('Destino fila 1'), '101')
-    await actor.selectOptions(screen.getByLabelText('Proceso fila 1'), '3')
+    await choose(actor, screen.getByLabelText('Trabajador fila 1'), '11')
+    await choose(actor, screen.getByLabelText('Destino fila 1'), '101')
+    await choose(actor, screen.getByLabelText('Proceso fila 1'), '3')
     await actor.click(screen.getByRole('button', { name: 'Detalles fila 1' }))
     await actor.click(screen.getByRole('button', { name: 'Desde y hasta' }))
     const from = screen.getByLabelText('Desde fila 1')
     const until = screen.getByLabelText('Hasta fila 1')
-    // Native time controls expose their complete HH:MM value on change.
+    // Numeric clock fields also accept explicit HH:MM input.
     fireEvent.change(from, { target: { value: '08:15' } })
     fireEvent.change(until, { target: { value: '10:45' } })
     await actor.click(screen.getByRole('button', { name: 'Guardar tareo' }))

@@ -14,6 +14,13 @@ const roster: LaborRoster = {
 }
 afterEach(() => { cleanup(); vi.clearAllMocks() })
 
+async function choose(actor: ReturnType<typeof userEvent.setup>, control: HTMLElement, value: string) {
+  await actor.click(control)
+  const option = screen.getAllByRole('option').find((item) => (item as HTMLButtonElement).value === value)
+  if (!option) throw new Error(`Missing picker option ${value}`)
+  await actor.click(option)
+}
+
 async function open() {
   const actor = userEvent.setup()
   await screen.findByLabelText('Trabajador fila 1')
@@ -24,6 +31,10 @@ async function schedule(actor: ReturnType<typeof userEvent.setup>, index = 1) {
   const controls = screen.getByRole('group', { name: `Forma de registrar fila ${index}` })
   await actor.click(within(controls).getByRole('button', { name: 'Desde y hasta' }))
 }
+async function quantity(actor: ReturnType<typeof userEvent.setup>, index = 1) {
+  await actor.click(screen.getByRole('button', { name: `Detalles fila ${index}` }))
+  await actor.click(within(screen.getByRole('group', { name: `Forma de registrar fila ${index}` })).getByRole('button', { name: 'Cantidad de horas' }))
+}
 it('reuses yesterday crew and destinations while requiring new factual hours', async () => {
   const record = { id: 1, personal: { id: 11, nombre: 'Trabajador de prueba' }, ot_id: 101, centro_costo: null, proceso_id: 3, proceso_nombre: 'Armado', fecha_trabajo: '2026-09-20', horas_trabajadas: '8', tipo_hora: 'JORNAL' as const, nota: null, pendiente_valorizar: false }
   vi.mocked(getLaborDay).mockResolvedValue({ fecha: '2026-09-20', registros: [record, { ...record, id: 2, tipo_hora: 'H.S.' }], totales_por_persona: [] })
@@ -33,7 +44,8 @@ it('reuses yesterday crew and destinations while requiring new factual hours', a
   await waitFor(() => expect((screen.getByLabelText('Trabajador fila 1') as HTMLSelectElement).value).toBe('11'))
   expect(getLaborDay).toHaveBeenCalledWith('2026-09-20')
   expect(screen.queryByLabelText('Trabajador fila 2')).toBeNull()
-  expect((screen.getByLabelText('Horas fila 1') as HTMLInputElement).value).toBe('')
+  expect((screen.getByLabelText('Desde fila 1') as HTMLInputElement).value).toBe('')
+  expect((screen.getByLabelText('Hasta fila 1') as HTMLInputElement).value).toBe('')
   await actor.click(screen.getByRole('button', { name: 'Guardar tareo' }))
   expect(createLaborBatch).not.toHaveBeenCalled()
   expect(screen.getByRole('alert').textContent).toContain('horas u horario')
@@ -43,9 +55,9 @@ it('sends an explicit interval and lot and keeps the retry key after a lost repl
   const onSaved = vi.fn()
   render(<LaborBulkEntry roster={roster} date="2026-09-21" onSaved={onSaved} />)
   const actor = await open()
-  await actor.selectOptions(screen.getByLabelText('Trabajador fila 1'), '11')
-  await actor.selectOptions(screen.getByLabelText('Destino fila 1'), '101')
-  await actor.selectOptions(screen.getByLabelText('Proceso fila 1'), '3')
+  await choose(actor, screen.getByLabelText('Trabajador fila 1'), '11')
+  await choose(actor, screen.getByLabelText('Destino fila 1'), '101')
+  await choose(actor, screen.getByLabelText('Proceso fila 1'), '3')
   await schedule(actor)
   fireEvent.change(screen.getByLabelText('Desde fila 1'), { target: { value: '08:00' } })
   fireEvent.change(screen.getByLabelText('Hasta fila 1'), { target: { value: '10:00' } })
@@ -62,26 +74,29 @@ it('sends an explicit interval and lot and keeps the retry key after a lost repl
 it('clears the draft when changing the work day so old hours are not copied', async () => {
   const { rerender } = render(<LaborBulkEntry roster={roster} date="2026-09-21" onSaved={() => undefined} />)
   const actor = await open()
-  await actor.selectOptions(screen.getByLabelText('Trabajador fila 1'), '11')
+  await choose(actor, screen.getByLabelText('Trabajador fila 1'), '11')
+  await quantity(actor)
   await actor.type(screen.getByLabelText('Horas fila 1'), '8')
   rerender(<LaborBulkEntry roster={roster} date="2026-09-22" onSaved={() => undefined} />)
-  expect((screen.getByLabelText('Horas fila 1') as HTMLInputElement).value).toBe('')
+  expect((screen.getByLabelText('Desde fila 1') as HTMLInputElement).value).toBe('')
   expect((screen.getByLabelText('Trabajador fila 1') as HTMLSelectElement).value).toBe('')
 })
 
-it('starts with hours only, saves multiple workers without PL and previews overtime once', async () => {
+it('keeps quantity-only entry optional, saves multiple workers without PL and previews overtime once', async () => {
   vi.mocked(createLaborBatch).mockResolvedValue({ registros: [] })
   render(<LaborBulkEntry roster={roster} initialOrder="101" date="2026-09-21" onSaved={() => undefined} />)
   const actor = await open()
-  expect(screen.queryByLabelText('Desde fila 1')).toBeNull()
+  expect(screen.getByLabelText('Desde fila 1')).toBeTruthy()
   expect(screen.queryByLabelText('Lote fila 1')).toBeNull()
-  await actor.selectOptions(screen.getByLabelText('Trabajador fila 1'), '11')
-  await actor.selectOptions(screen.getByLabelText('Proceso fila 1'), '3')
+  await choose(actor, screen.getByLabelText('Trabajador fila 1'), '11')
+  await choose(actor, screen.getByLabelText('Proceso fila 1'), '3')
+  await quantity(actor)
   await actor.type(screen.getByLabelText('Horas fila 1'), '6')
   await actor.click(screen.getByRole('button', { name: 'Agregar fila' }))
   expect((screen.getByLabelText('Destino fila 2') as HTMLSelectElement).value).toBe('101')
+  await quantity(actor, 2)
   expect((screen.getByLabelText('Horas fila 2') as HTMLInputElement).value).toBe('')
-  await actor.selectOptions(screen.getByLabelText('Trabajador fila 2'), '11')
+  await choose(actor, screen.getByLabelText('Trabajador fila 2'), '11')
   await actor.type(screen.getByLabelText('Horas fila 2'), '3')
   expect(screen.getByText('2 h de jornal · 1 h extra')).toBeTruthy()
   await actor.click(screen.getByRole('button', { name: 'Guardar 2 registros' }))
@@ -92,12 +107,70 @@ it('starts with hours only, saves multiple workers without PL and previews overt
   ])
 })
 
+it('orders numeric worker codes within Producción, then Grating, with uncoded workers last', async () => {
+  const person = roster.personal[0]
+  const personal = [
+    { ...person, id: 1, nombre: 'Zeta', codigo_trabajador: '010', linea: 'TELECOM' },
+    { ...person, id: 2, nombre: 'Alfa', codigo_trabajador: '002', linea: null },
+    { ...person, id: 3, nombre: 'Sin código', codigo_trabajador: null, linea: null },
+    { ...person, id: 4, nombre: 'Grating diez', codigo_trabajador: '10', linea: 'GRATING' },
+    { ...person, id: 5, nombre: 'Grating uno', codigo_trabajador: '001', linea: 'GRATING' },
+  ]
+  render(<LaborBulkEntry roster={{ ...roster, personal }} date="2026-09-21" onSaved={() => undefined} />)
+  const actor = await open()
+  await actor.click(screen.getByLabelText('Trabajador fila 1'))
+  expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['002 · Alfa', '010 · Zeta', 'Sin código', '001 · Grating uno', '10 · Grating diez'])
+  await actor.type(screen.getByRole('searchbox', { name: 'Buscar nombre o código' }), '002')
+  expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['002 · Alfa'])
+  await actor.keyboard('{Enter}')
+  expect(screen.queryByRole('listbox')).toBeNull()
+  expect(screen.getByLabelText('Trabajador fila 1').textContent).toContain('002 · Alfa')
+  expect(personal.map((worker) => worker.id)).toEqual([1, 2, 3, 4, 5])
+})
+
+it('accepts numeric phone clocks, explains the afternoon, and sends two separate work periods', async () => {
+  vi.mocked(createLaborBatch).mockResolvedValue({ registros: [] })
+  render(<LaborBulkEntry roster={roster} initialOrder="101" date="2026-09-21" onSaved={() => undefined} />)
+  const actor = await open()
+  for (const [index, start, end] of [[1, '700', '1100'], [2, '1200', '1600']] as const) {
+    if (index === 2) await actor.click(screen.getByRole('button', { name: 'Agregar fila' }))
+    await choose(actor, screen.getByLabelText(`Trabajador fila ${index}`), '11')
+    await choose(actor, screen.getByLabelText(`Proceso fila ${index}`), '3')
+    await actor.type(screen.getByLabelText(`Desde fila ${index}`), start)
+    await actor.type(screen.getByLabelText(`Hasta fila ${index}`), end)
+  }
+  expect(screen.getByText('4 de la tarde')).toBeTruthy()
+  expect(screen.getAllByText('Total: 4 h')).toHaveLength(2)
+  await actor.click(screen.getByRole('button', { name: 'Guardar 2 registros' }))
+  await waitFor(() => expect(createLaborBatch).toHaveBeenCalledOnce())
+  expect(vi.mocked(createLaborBatch).mock.calls[0][1]).toEqual([
+    { personal_id: 11, ot_id: 101, proceso_id: 3, hora_inicio: '07:00', hora_fin: '11:00', fin_dia_siguiente: false },
+    { personal_id: 11, ot_id: 101, proceso_id: 3, hora_inicio: '12:00', hora_fin: '16:00', fin_dia_siguiente: false },
+  ])
+})
+
+it('rejects impossible clocks before saving and supports closing a picker with Escape', async () => {
+  render(<LaborBulkEntry roster={roster} initialOrder="101" date="2026-09-21" onSaved={() => undefined} />)
+  const actor = await open()
+  await choose(actor, screen.getByLabelText('Trabajador fila 1'), '11')
+  await choose(actor, screen.getByLabelText('Proceso fila 1'), '3')
+  await actor.type(screen.getByLabelText('Desde fila 1'), '07:75')
+  await actor.type(screen.getByLabelText('Hasta fila 1'), '16:00')
+  await actor.click(screen.getByRole('button', { name: 'Guardar tareo' }))
+  expect(createLaborBatch).not.toHaveBeenCalled()
+  expect(screen.getByLabelText('Desde fila 1').getAttribute('aria-invalid')).toBe('true')
+  await actor.click(screen.getByLabelText('Destino fila 1'))
+  await actor.keyboard('{ArrowDown}{Escape}')
+  expect(screen.queryByRole('listbox')).toBeNull()
+  expect(document.activeElement).toBe(screen.getByLabelText('Destino fila 1'))
+})
+
 it('supports overnight clocks and explicit extra hours in the same registration', async () => {
   vi.mocked(createLaborBatch).mockResolvedValue({ registros: [] })
   render(<LaborBulkEntry roster={roster} initialOrder="101" date="2026-09-21" onSaved={() => undefined} />)
   const actor = await open()
-  await actor.selectOptions(screen.getByLabelText('Trabajador fila 1'), '11')
-  await actor.selectOptions(screen.getByLabelText('Proceso fila 1'), '3')
+  await choose(actor, screen.getByLabelText('Trabajador fila 1'), '11')
+  await choose(actor, screen.getByLabelText('Proceso fila 1'), '3')
   await schedule(actor)
   fireEvent.change(screen.getByLabelText('Desde fila 1'), { target: { value: '22:00' } })
   fireEvent.change(screen.getByLabelText('Hasta fila 1'), { target: { value: '01:00' } })
@@ -120,9 +193,9 @@ it('records two scope destinations before PL exists and keeps one five-hour tabl
   const actor = await open()
   for (const [index, start, end] of [[1, '08:00', '10:00'], [2, '10:00', '13:00']] as const) {
     if (index === 2) await actor.click(screen.getByRole('button', { name: 'Agregar fila' }))
-    await actor.selectOptions(screen.getByLabelText(`Trabajador fila ${index}`), '11')
-    await actor.selectOptions(screen.getByLabelText(`Destino fila ${index}`), '101')
-    await actor.selectOptions(screen.getByLabelText(`Proceso fila ${index}`), '3')
+    await choose(actor, screen.getByLabelText(`Trabajador fila ${index}`), '11')
+    await choose(actor, screen.getByLabelText(`Destino fila ${index}`), '101')
+    await choose(actor, screen.getByLabelText(`Proceso fila ${index}`), '3')
     await schedule(actor, index)
     fireEvent.change(screen.getByLabelText(`Desde fila ${index}`), { target: { value: start } })
     fireEvent.change(screen.getByLabelText(`Hasta fila ${index}`), { target: { value: end } })
@@ -145,9 +218,9 @@ it('joint structure selection sends one interval and requires explicit compatibl
   const lots = [{ id: 41, ot_id: 101, nombre: 'Conjunto', site: null, estructura_ids: [1, 2] }, { id: 42, ot_id: 101, nombre: 'Solo M01', site: null, estructura_ids: [1] }]
   render(<LaborBulkEntry roster={{ ...scoped, packing_lists: lots }} date="2026-09-21" onSaved={() => undefined} />)
   const actor = await open()
-  await actor.selectOptions(screen.getByLabelText('Trabajador fila 1'), '11')
-  await actor.selectOptions(screen.getByLabelText('Destino fila 1'), '101')
-  await actor.selectOptions(screen.getByLabelText('Proceso fila 1'), '3')
+  await choose(actor, screen.getByLabelText('Trabajador fila 1'), '11')
+  await choose(actor, screen.getByLabelText('Destino fila 1'), '101')
+  await choose(actor, screen.getByLabelText('Proceso fila 1'), '3')
   await schedule(actor)
   fireEvent.change(screen.getByLabelText('Desde fila 1'), { target: { value: '08:00' } })
   fireEvent.change(screen.getByLabelText('Hasta fila 1'), { target: { value: '11:00' } })

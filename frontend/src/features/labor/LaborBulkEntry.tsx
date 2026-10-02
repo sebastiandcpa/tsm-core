@@ -1,16 +1,21 @@
-import { Fragment, useEffect, useId, useRef, useState } from 'react'
+import { Fragment, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Icon } from '../../shared/ui/Icon'
 import { createLaborBatch, getLaborDay, type LaborDay, type LaborRoster } from './api'
 import { LaborScopePicker, matchingLots } from './LaborScopePicker'
 import { suggestedProcessIds } from './processSuggestion'
+import { SearchablePicker, type PickerOption } from './SearchablePicker'
+import { ClockField, normalizeClock } from './ClockField'
+import { workersByCode } from './workerOptions'
 
 type Draft = { id: string; person: string; destination: string; process: string; hours: string; timed: boolean; start: string; end: string; overnight: boolean; lot: string; structures: number[]; hourType: '' | 'H.S.' }
-const empty = (destination = ''): Draft => ({ id: crypto.randomUUID(), person: '', destination, process: '', hours: '', timed: false, start: '', end: '', overnight: false, lot: '', structures: [], hourType: '' })
+const empty = (destination = ''): Draft => ({ id: crypto.randomUUID(), person: '', destination, process: '', hours: '', timed: true, start: '', end: '', overnight: false, lot: '', structures: [], hourType: '' })
 
 function duration(row: Draft) {
-  if (!row.start || !row.end) return null
+  const start = normalizeClock(row.start)
+  const end = normalizeClock(row.end)
+  if (!start || !end) return null
   const minutes = (clock: string) => Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3))
-  const elapsed = minutes(row.end) + (row.overnight ? 1440 : 0) - minutes(row.start)
+  const elapsed = minutes(end) + (row.overnight ? 1440 : 0) - minutes(start)
   return elapsed > 0 && elapsed <= 16 * 60 ? (elapsed / 60).toFixed(3) : null
 }
 function hoursLabel(hours: number) {
@@ -29,6 +34,16 @@ export function LaborBulkEntry({ roster, date, initialOrder = '', day, disabled 
   const [notice, setNotice] = useState('')
   const pending = useRef<{ signature: string; key: string } | null>(null)
   const draftContext = useRef({ date, initialOrder })
+  const workers = useMemo<PickerOption[]>(() => workersByCode(roster.personal).map((person) => ({
+    value: String(person.id), label: `${person.codigo_trabajador ? `${person.codigo_trabajador} · ` : ''}${person.nombre}`,
+    group: person.linea === 'GRATING' ? 'Grating' : 'Producción',
+  })), [roster.personal])
+  const destinations = useMemo<PickerOption[]>(() => [
+    ...['En proceso', 'Otras OT'].flatMap((group) => roster.ots.filter((order) => order.en_proceso === (group === 'En proceso')).map((order) => ({
+      value: String(order.id), label: `${order.ot}${order.cliente ? ` · ${order.cliente}` : ''}`, group,
+    }))),
+    ...roster.centros_costo.map((centre) => ({ value: `cc:${centre.codigo}`, label: centre.nombre, group: 'Sin OT' })),
+  ], [roster.ots, roster.centros_costo])
   useEffect(() => {
     if (draftContext.current.date === date && draftContext.current.initialOrder === initialOrder) return
     draftContext.current = { date, initialOrder }
@@ -81,7 +96,7 @@ export function LaborBulkEntry({ roster, date, initialOrder = '', day, disabled 
       personal_id: Number(row.person),
       ...(row.destination.startsWith('cc:') ? { centro_costo: row.destination.slice(3) } : { ot_id: Number(row.destination), proceso_id: Number(row.process) }),
       ...(row.hourType ? { tipo_hora: row.hourType } : {}),
-      ...(row.timed ? { hora_inicio: row.start, hora_fin: row.end, fin_dia_siguiente: row.overnight,
+      ...(row.timed ? { hora_inicio: normalizeClock(row.start)!, hora_fin: normalizeClock(row.end)!, fin_dia_siguiente: row.overnight,
         ...(roster.supports_labor_scope ? { estructura_ids: row.structures } : {}),
         ...(row.lot ? { packing_list_id: Number(row.lot) } : {}) } : { horas_trabajadas: row.hours }),
     }))
@@ -98,7 +113,7 @@ export function LaborBulkEntry({ roster, date, initialOrder = '', day, disabled 
   }
   return <section className="surface labor-bulk" aria-labelledby={`${sectionId}-title`} hidden={hidden}>
     <header className="labor-bulk__head">
-      <div><h2 id={`${sectionId}-title`}>Registrar tareo</h2><p>Pregunta en qué trabajó cada persona y registra sus horas. Puedes repetirla si cambió de OT o proceso.</p></div>
+      <div><h2 id={`${sectionId}-title`}>Registrar tareo</h2><p>Elige trabajador, destino y proceso. Indica de qué hora a qué hora trabajó. Registra cada tramo por separado, sin incluir descansos.</p></div>
     </header>
     <form onSubmit={(event) => { event.preventDefault(); void save() }}>
     <fieldset disabled={busy || disabled}>
@@ -108,17 +123,20 @@ export function LaborBulkEntry({ roster, date, initialOrder = '', day, disabled 
         const isCentre = row.destination.startsWith('cc:')
         const suggested = new Set(suggestedProcessIds(roster.personal.find((person) => person.id === Number(row.person)) || null, roster.procesos))
         return <Fragment key={row.id}><tr className="labor-bulk__row">
-          <td data-label="Trabajador"><select aria-label={`Trabajador fila ${index + 1}`} value={row.person} onChange={(event) => update(index, { person: event.target.value })}><option value="">Elegir trabajador</option>{['Producción', 'Grating'].map((line) => <optgroup label={line} key={line}>{roster.personal.filter((person) => (person.linea === 'GRATING') === (line === 'Grating')).map((person) => <option key={person.id} value={person.id}>{person.codigo_trabajador ? `${person.codigo_trabajador} · ` : ''}{person.nombre}</option>)}</optgroup>)}</select></td>
-          <td data-label="OT / centro de costo"><select aria-label={`Destino fila ${index + 1}`} value={row.destination} onChange={(event) => update(index, { destination: event.target.value, lot: '', structures: [], ...(event.target.value.startsWith('cc:') ? { process: '' } : {}) })}><option value="">Elegir destino</option>{['En proceso', 'Otras OT'].map((group) => <optgroup label={group} key={group}>{roster.ots.filter((order) => order.en_proceso === (group === 'En proceso')).map((order) => <option key={order.id} value={order.id}>{order.ot}{order.cliente ? ` · ${order.cliente}` : ''}</option>)}</optgroup>)}<optgroup label="Sin OT">{roster.centros_costo.map((centre) => <option key={centre.codigo} value={`cc:${centre.codigo}`}>{centre.nombre}</option>)}</optgroup></select></td>
-          <td data-label="Proceso"><select aria-label={`Proceso fila ${index + 1}`} value={row.process} disabled={isCentre} onChange={(event) => update(index, { process: event.target.value })}><option value="">{isCentre ? 'No corresponde' : 'Elegir proceso'}</option>{suggested.size ? <><optgroup label="Por su puesto">{roster.procesos.filter((process) => suggested.has(process.id)).map((process) => <option key={process.id} value={process.id}>{process.nombre}</option>)}</optgroup><optgroup label="Otros procesos">{roster.procesos.filter((process) => !suggested.has(process.id)).map((process) => <option key={process.id} value={process.id}>{process.nombre}</option>)}</optgroup></> : roster.procesos.map((process) => <option key={process.id} value={process.id}>{process.nombre}</option>)}</select></td>
-          <td data-label="Horas" className="labor-bulk__hours">{row.timed ? <output className="labor-bulk__duration" aria-live="polite">{duration(row) ? hoursLabel(Number(duration(row))) : 'Completa horario'}</output> : <input aria-label={`Horas fila ${index + 1}`} type="number" inputMode="decimal" min="0" max="16" step="any" placeholder="0" value={row.hours} onChange={(event) => update(index, { hours: event.target.value })} />}<small className="labor-bulk__split">{splitLabel(row, index)}</small></td>
+          <td data-label="Trabajador"><SearchablePicker compact id={`${sectionId}-${row.id}-worker`} label="Trabajador" ariaLabel={`Trabajador fila ${index + 1}`} placeholder="Elegir trabajador" searchLabel="Buscar nombre o código" emptyLabel="No hay trabajadores con esa búsqueda." value={row.person} options={workers} onChange={(person) => update(index, { person })} /></td>
+          <td data-label="OT / centro de costo"><SearchablePicker compact id={`${sectionId}-${row.id}-destination`} label="OT / centro de costo" ariaLabel={`Destino fila ${index + 1}`} placeholder="Elegir destino" searchLabel="Buscar OT o cliente" emptyLabel="No hay destinos con esa búsqueda." value={row.destination} options={destinations} onChange={(destination) => update(index, { destination, lot: '', structures: [], ...(destination.startsWith('cc:') ? { process: '' } : {}) })} /></td>
+          <td data-label="Proceso"><SearchablePicker compact id={`${sectionId}-${row.id}-process`} label="Proceso" ariaLabel={`Proceso fila ${index + 1}`} disabled={isCentre} placeholder={isCentre ? 'No corresponde' : 'Elegir proceso'} searchLabel="Buscar proceso" emptyLabel="No hay procesos con esa búsqueda." value={row.process} options={[...roster.procesos.filter((process) => suggested.has(process.id)), ...roster.procesos.filter((process) => !suggested.has(process.id))].map((process) => ({ value: String(process.id), label: process.nombre, group: suggested.size ? suggested.has(process.id) ? 'Por su puesto' : 'Otros procesos' : 'Procesos' }))} onChange={(process) => update(index, { process })} /></td>
+          <td data-label={row.timed ? 'Horario de trabajo' : 'Cantidad de horas'} className="labor-bulk__hours">{row.timed ? <>
+            <div className="labor-interval__clocks"><ClockField label="Desde" ariaLabel={`Desde fila ${index + 1}`} value={row.start} onChange={(start) => update(index, { start })} /><ClockField label="Hasta" ariaLabel={`Hasta fila ${index + 1}`} placeholder="16:00" value={row.end} onChange={(end) => update(index, { end })} /></div>
+            <output className="labor-bulk__duration" aria-live="polite">{duration(row) ? `Total: ${hoursLabel(Number(duration(row)))}` : row.start && row.end ? 'Revisa el horario; máximo 16 horas' : 'Las horas se calculan automáticamente'}</output>
+            <label className="labor-interval__overnight"><input type="checkbox" checked={row.overnight} onChange={(event) => update(index, { overnight: event.target.checked })} />Termina al día siguiente</label>
+          </> : <input aria-label={`Horas fila ${index + 1}`} type="number" inputMode="decimal" min="0" max="16" step="any" placeholder="0" value={row.hours} onChange={(event) => update(index, { hours: event.target.value })} />}<small className="labor-bulk__split">{splitLabel(row, index)}</small></td>
           <td className="labor-bulk__row-actions"><button type="button" className="button button--secondary" aria-label={`Detalles fila ${index + 1}`} aria-expanded={isOpen} aria-controls={`${sectionId}-${row.id}`} onClick={() => setOpened((current) => { const next = new Set(current); if (isOpen) next.delete(row.id); else next.add(row.id); return next })}>{isOpen ? 'Ocultar' : 'Detalles'}<Icon name={isOpen ? 'chevronUp' : 'chevronDown'} /></button></td>
           <td className="labor-bulk__remove"><button type="button" className="icon-button" aria-label={`Quitar fila ${index + 1}`} title="Quitar fila" disabled={rows.length === 1} onClick={() => { setRows(rows.filter((_, i) => i !== index)); setOpened((current) => { const next = new Set(current); next.delete(row.id); return next }) }}><Icon name="close" /></button></td>
         </tr>{isOpen && <tr className="labor-bulk__detail-row"><td colSpan={6}><div id={`${sectionId}-${row.id}`} className="labor-bulk__details">
           <div className="labor-bulk__time">
-            <h3>Horario y tipo de hora</h3>
+            <h3>Forma de registrar y tipo de hora</h3>
             <div className="labor-segmented" role="group" aria-label={`Forma de registrar fila ${index + 1}`}><button type="button" aria-pressed={!row.timed} className={!row.timed ? 'is-active' : undefined} onClick={() => update(index, { timed: false, start: '', end: '', overnight: false, structures: [], lot: '' })}>Cantidad de horas</button><button type="button" aria-pressed={row.timed} className={row.timed ? 'is-active' : undefined} onClick={() => update(index, { timed: true })}>Desde y hasta</button></div>
-            {row.timed && <><div className="labor-interval__clocks"><label>Desde<input aria-label={`Desde fila ${index + 1}`} type="time" value={row.start} onInput={(event) => update(index, { start: event.currentTarget.value })} onChange={(event) => update(index, { start: event.target.value })} /></label><label>Hasta<input aria-label={`Hasta fila ${index + 1}`} type="time" value={row.end} onInput={(event) => update(index, { end: event.currentTarget.value })} onChange={(event) => update(index, { end: event.target.value })} /></label></div><label className="labor-interval__overnight"><input type="checkbox" checked={row.overnight} onChange={(event) => update(index, { overnight: event.target.checked })} />Termina al día siguiente</label></>}
             <label className="labor-bulk__field">Tipo de hora<select aria-label={`Tipo de hora fila ${index + 1}`} value={row.hourType} onChange={(event) => update(index, { hourType: event.target.value as Draft['hourType'] })}><option value="">Automático: jornal y horas extra</option><option value="H.S.">Horas extra (H.S.)</option></select></label>
           </div>
           <div className="labor-bulk__scope">

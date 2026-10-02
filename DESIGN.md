@@ -211,6 +211,8 @@ La paleta es una escala mineral fría con un solo acento operativo estable y sem
 
 El workspace se centra hasta un ancho máximo amplio y organiza las superficies con una retícula base de 4 px. La separación habitual entre bloques es compacta, mientras que cabeceras, rieles de filtros y paneles conservan suficiente aire para escanear a distancia. Las composiciones analíticas pueden ser asimétricas cuando el peso informativo lo exige; los resúmenes comparables deben compartir una sola envolvente y divisores internos.
 
+El lienzo de la aplicación usa un fondo mineral liso, sin cuadrícula decorativa, por elección del usuario el 2026-10-02.
+
 La densidad es compacta con mouse (filas de 34 px, botones de 30 px, campos de 32 px, separación de 12 px) y vuelve a la anterior con pantalla táctil (`pointer: coarse`: filas de 40 px, botones de 34 px, campos de 36 px y 44 px en formularios y diálogos) para operar con guantes. Los valores viven en `tokens.css`.
 
 La adaptación responsiva refluye paneles y controles antes de reducir legibilidad. Las tablas operativas mantienen todas sus columnas mediante desplazamiento horizontal, los textos cortos pueden envolver y las cifras permanecen visibles. Ningún breakpoint elimina una función operativa.
@@ -307,6 +309,29 @@ El dueño eligió esta plantilla en `docs/muestrario-login.html`: **A composici�
 - **Botón de envío:** placa con esquinas cortadas de 12 px. Mientras verifica corren franjas diagonales, sin porcentaje, y quedan quietas con movimiento reducido. Al aprobar se pone verde con destello y flecha. El foco se dibuja por dentro porque el recorte oculta un anillo exterior.
 
 **The Login Plate Exception.** El chaflán del botón de envío es la única excepción a la Short-Radius Rule y vale solo en el login, incluido su modal. No lo extiendas a otros botones del producto.
+
+### Landing: carga de fotografías y recorrido móvil
+
+Las dos fotos usan variantes WebP por ancho y aparecen con una transición de
+opacidad de 280 ms después de decodificarse; su espacio queda reservado desde
+el inicio. La portada tiene prioridad alta y la foto de beneficios carga de
+forma diferida. En pantallas de hasta 860 px, el flujo de OT se recorre sin
+sección fija: los cuatro pasos y el esquema completo están visibles. Las entradas
+son breves, las fotos no hacen parallax y la cabecera no aplica desenfoque.
+En escritorio se conserva el armado por etapas y el parallax de las fotos.
+
+### Mi perfil: plantilla B con resumen y mapa de C
+
+El dueño aprobó la composición B del muestrario de Claude con la placa de identidad, los cuatro resúmenes y el mapa de acceso de C. La identidad aparece una sola vez en Cuenta; el menú izquierdo contiene solo el encabezado compacto «Mi perfil / Tu cuenta y tus ajustes» y sus cinco secciones. La sección activa lleva el único título principal y el contenido empieza junto al menú.
+
+El anillo verde del avatar se dibuja alrededor de las iniciales al entrar en Cuenta, con la misma animación de 1,2 s del muestrario. Las cuentas inactivas mantienen un anillo gris estático.
+
+- **Cuenta:** placa con nombre, usuario, rol principal, avatar y barrido de luz de izquierda a derecha. Debajo, Módulos, Roles, Reportes enviados y Con respuesta muestran los datos de la sesión y del buzón real; la falta de datos se muestra con una raya. El fondo con cuadrícula queda limitado a esta placa aprobada.
+- **Edición:** «Editar datos» abre un formulario pequeño centrado con vista previa, descartar y guardar. La contraseña se completa directamente en su sección, como en la opción A. Se conservan las validaciones y el foco del modal.
+- **Distribución:** las cinco secciones usan todo el ancho disponible del contenido. En escritorio, Contraseña reparte los campos y sus requisitos en dos columnas; Preferencias alinea las descripciones a la izquierda con sus opciones a la derecha. En celular se apilan.
+- **Preferencias:** tema y posición del menú comparten el estado del shell y se recuerdan en el navegador.
+- **Tus módulos:** se muestran los trece módulos por área, en columnas que se adaptan al ancho. Los permitidos usan sus iconos canónicos (Producción usa la fábrica) y se iluminan en secuencia al abrir el mapa, como en el muestrario; al pasar el puntero aparece la flecha. Los bloqueados no son enlaces ni se iluminan. Los permisos adicionales, incluido `photos.view`, siguen siendo obligatorios.
+- **Móvil:** el índice abre una sección por pantalla con «Mi perfil» para volver. El formulario mantiene scroll interno cuando falta altura.
 
 ### KPI Instrument Strip
 
