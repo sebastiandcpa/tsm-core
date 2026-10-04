@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type ChangeEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type ChangeEvent, type ReactNode, type PointerEvent, type KeyboardEvent } from 'react'
 import type { OrderHeaderPresentation } from '../OrderWorkspacePage'
 import { Icon } from '../../../shared/ui/Icon'
 import { Modal } from '../../../shared/ui/Modal'
@@ -76,6 +76,40 @@ export function CoverEditor({ photo, number, orderId, aspect = 7 / 4, returnFocu
   const [saving, setSaving] = useState(false)
   const [browsing, setBrowsing] = useState(false)
   const browseTrigger = useRef<HTMLButtonElement>(null)
+  const preview = useRef<HTMLDivElement>(null)
+  const drag = useRef<{ pointer: number; startX: number; startY: number; x: number; y: number; overflowX: number; overflowY: number } | null>(null)
+  const [dragging, setDragging] = useState(false)
+  const canFrame = Boolean(draft.src) && !reading && !broken && !saving
+  const clamp = (value: number) => Math.max(0, Math.min(100, Math.round(value)))
+  function beginFrame(event: PointerEvent<HTMLDivElement>) {
+    if (!canFrame || event.button !== 0) return
+    const image = preview.current?.querySelector('img')
+    if (!image?.naturalWidth) return
+    const box = event.currentTarget.getBoundingClientRect()
+    const scale = Math.max(box.width / image.naturalWidth, box.height / image.naturalHeight) * draft.zoom / 100
+    drag.current = { pointer: event.pointerId, startX: event.clientX, startY: event.clientY, x: draft.x, y: draft.y, overflowX: Math.max(0, image.naturalWidth * scale - box.width), overflowY: Math.max(0, image.naturalHeight * scale - box.height) }
+    event.currentTarget.setPointerCapture(event.pointerId)
+    event.currentTarget.focus({ preventScroll: true })
+    setDragging(true)
+  }
+  function moveFrame(event: PointerEvent<HTMLDivElement>) {
+    const origin = drag.current
+    if (!origin || origin.pointer !== event.pointerId || !canFrame) return
+    setDraft(current => ({ ...current,
+      x: origin.overflowX > 1 ? clamp(origin.x - (event.clientX - origin.startX) * 100 / origin.overflowX) : current.x,
+      y: origin.overflowY > 1 ? clamp(origin.y - (event.clientY - origin.startY) * 100 / origin.overflowY) : current.y,
+    }))
+  }
+  function endFrame() { drag.current = null; setDragging(false) }
+  function keyFrame(event: KeyboardEvent<HTMLDivElement>) {
+    if (!canFrame || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) return
+    event.preventDefault()
+    const step = event.shiftKey ? 10 : 2
+    setDraft(current => ({ ...current,
+      x: clamp(current.x + (event.key === 'ArrowLeft' ? step : event.key === 'ArrowRight' ? -step : 0)),
+      y: clamp(current.y + (event.key === 'ArrowUp' ? step : event.key === 'ArrowDown' ? -step : 0)),
+    }))
+  }
   function finishBrowsing() { setBrowsing(false); requestAnimationFrame(() => browseTrigger.current?.focus()) }
   const savingRef = useRef(false)
   const alive = useRef(true)
@@ -114,19 +148,26 @@ export function CoverEditor({ photo, number, orderId, aspect = 7 / 4, returnFocu
   }
   return <Modal busy={saving} onClose={onClose} returnFocus={returnFocus} labelledBy="cover-editor-title" dialogClassName="cover-editor">
     <header className="cover-editor__header"><div><h2 id="cover-editor-title">{browsing ? 'Elegir referencia de Drive' : 'Foto de referencia'}</h2><p>OT {number} · {demo ? 'Demostración para administradores' : 'Administrador del sistema'}</p></div><button type="button" className="button button--secondary" disabled={saving} aria-label="Cerrar editor de foto" onClick={onClose}><Icon name="close" /></button></header>
-    <div className="cover-editor__body">
+    {!browsing && <div className="cover-editor__sources" aria-label="Elegir origen de la foto">
+      {orderId && <button type="button" ref={browseTrigger} className="button button--secondary cover-editor__browse" disabled={saving} onClick={() => setBrowsing(true)}><Icon name="folder" />Buscar foto en Drive</button>}
+      <label className="cover-editor__file"><Icon name="image" /><span>Elegir imagen de mi equipo</span><input type="file" disabled={saving} accept="image/jpeg,image/png,image/webp" aria-label="Elegir imagen de mi equipo" onChange={upload} /></label>
+      <span className="cover-editor__formats">JPG, PNG o WebP · Hasta 2 MB desde tu equipo</span>
+    </div>}
+    <div className={`cover-editor__body${browsing ? ' cover-editor__body--browsing' : ''}`}>
       {browsing && orderId ? <HeaderDriveSelector orderId={orderId} selectedId={draft.driveFileId} onSelect={file => {
         replace({ src: file.thumbnail_url || null, name: file.name, driveFileId: file.id, x: 50, y: 50, zoom: 100, illustrative: false })
         finishBrowsing()
-      }} /> : <><div className="cover-editor__preview" style={{ aspectRatio: aspect, '--cover-aspect': aspect } as CSSProperties}><CoverImage photo={draft} onError={() => setBroken(true)} /><span>Vista previa del encuadre</span></div>
+      }} /> : <><div className="cover-editor__canvas">
+        <div className="cover-editor__preview-label"><strong>Así se verá en la OT</strong><span>{canFrame ? 'Arrastra la foto para encuadrar' : 'Elige una foto para comenzar'}</span></div>
+        <div ref={preview} role="group" aria-label="Encuadre de la foto" aria-describedby="cover-frame-help" tabIndex={canFrame ? 0 : undefined} className={`cover-editor__preview${canFrame ? ' is-editable' : ''}${dragging ? ' is-dragging' : ''}`} style={{ aspectRatio: aspect, '--cover-aspect': aspect } as CSSProperties} onPointerDown={beginFrame} onPointerMove={moveFrame} onPointerUp={endFrame} onPointerCancel={endFrame} onLostPointerCapture={endFrame} onKeyDown={keyFrame}><CoverImage photo={draft} onError={() => setBroken(true)} /></div>
+        <p className="cover-editor__filename"><Icon name="image" /><span>{reading ? 'Preparando imagen…' : draft.src || draft.driveFileId ? draft.name : 'Sin fotografía seleccionada'}</span>{draft.driveFileId && <small>Drive</small>}</p>
+        <p className="cover-editor__frame-help" id="cover-frame-help">{canFrame ? 'También puedes usar las flechas del teclado o los controles de encuadre.' : 'La referencia se publica únicamente para esta orden.'}</p>
+      </div>
       <div className="cover-editor__settings">
-        {orderId && <button type="button" ref={browseTrigger} className="button button--primary cover-editor__browse" disabled={saving} onClick={() => setBrowsing(true)}><Icon name="folder" />Buscar foto en Drive</button>}
-        <label className="cover-editor__file"><Icon name="image" /><span>Elegir imagen de mi equipo<small>JPG, PNG o WebP · Hasta 2 MB</small></span><input type="file" disabled={saving} accept="image/jpeg,image/png,image/webp" aria-label="Elegir imagen de mi equipo" onChange={upload} /></label>
-        <p className="cover-editor__filename">{reading ? 'Preparando imagen…' : draft.src || draft.driveFileId ? draft.name : 'Sin fotografía seleccionada'}</p>
-        <fieldset disabled={!draft.src || reading || broken || saving}><legend>Ajustar encuadre</legend>{([
+        <fieldset disabled={!canFrame}><legend>Encuadre</legend>{([
           ['x', 'Posición horizontal', 0, 100], ['y', 'Posición vertical', 0, 100], ['zoom', 'Acercamiento', 100, 160],
         ] as const).map(([key, label, min, max]) => <label className="cover-editor__range" key={key}><span>{label}<output>{draft[key]}%</output></span><input aria-label={label} type="range" min={min} max={max} value={draft[key]} onChange={event => setDraft(current => ({ ...current, [key]: Number(event.target.value) }))} /></label>)}</fieldset>
-        <div className="cover-editor__tools"><button type="button" className="button button--secondary" disabled={!draft.src || reading || saving} onClick={() => setDraft(current => ({ ...current, x: 50, y: 50, zoom: 100 }))}><Icon name="refresh" />Centrar</button><button type="button" className="button button--secondary" disabled={saving} onClick={() => replace({ ...DEFAULT_HEADER_COVER })}>Quitar foto</button></div>
+        <div className="cover-editor__tools"><button type="button" className="button button--secondary" disabled={!canFrame} onClick={() => setDraft(current => ({ ...current, x: 50, y: 50, zoom: 100 }))}><Icon name="refresh" />Centrar</button><button type="button" className="button button--secondary" disabled={saving || (!draft.src && !draft.driveFileId)} onClick={() => replace({ ...DEFAULT_HEADER_COVER })}>Quitar foto</button></div>
         {error && <p className="cover-editor__error" role="alert">{error}</p>}
         <p className="cover-editor__hint">{demo ? 'Datos de ejemplo. Esta elección se guarda solo en la demostración.' : draft.driveFileId ? 'Se publica la referencia de Drive para esta OT. El archivo permanece en su carpeta y la galería conserva su selección.' : 'Solo el administrador del sistema publica esta referencia. Cada OT tiene su propia foto; ninguna se asigna automáticamente.'}</p>
       </div>
