@@ -48,6 +48,29 @@ afterEach(() => {
 })
 
 describe('AttendancePage', () => {
+  it('conserva los minutos del servidor y separa las extras en curso al filtrar personal', async () => {
+    const mark = (personId: number, eventType: string, time: string, id: string) => ({
+      id, person_id: personId, device_id: 1, hikvision_event_id: Number(id),
+      occurred_at: `${today}T${time}:00-05:00`, event_type: eventType,
+      received_at: `${today}T${time}:00-05:00`, source: 'DEVICE',
+    })
+    vi.stubGlobal('fetch', vi.fn(async () => json(snapshot({
+      people: [{ id: 1, hikvision_person_id: '1001', name: 'Persona En Curso', document: '1', group: 'PRODUCTION', active: true,
+        calculated: { raw_minutes: 555, jornal_minutes: 480, overtime_minutes: 75, special_minutes: 0, late_minutes: 0 } },
+      { id: 2, hikvision_person_id: '1002', name: 'Persona Terminada', document: '2', group: 'PRODUCTION', active: true,
+        calculated: { raw_minutes: 525, jornal_minutes: 480, overtime_minutes: 45, special_minutes: 0, late_minutes: 0 } }],
+      events: [mark(1, 'IN', '07:00', '1'), mark(2, 'IN', '07:00', '2'), mark(2, 'OUT', '17:00', '3')],
+    }))))
+    render(<AttendancePage />)
+    const extras = await screen.findByRole('button', { name: 'Horas extras: 2 h' })
+    expect(within(extras).getByText(/Terminadas/).textContent).toContain('45 min')
+    expect(within(extras).getByText(/En curso/).textContent).toContain('1 h 15 min')
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Buscar por nombre, DNI o número de empleado' }), 'En Curso')
+    const filtered = screen.getByRole('button', { name: 'Horas extras: 1 h 15 min' })
+    expect(within(filtered).getByText(/Terminadas/).textContent).toContain('0 min')
+    expect(within(filtered).getByText(/En curso/).textContent).toContain('1 h 15 min')
+  })
+
   it('organiza las nueve vistas en cinco áreas independientes y respeta sus enlaces directos', async () => {
     window.history.replaceState({}, '', '/?attendance=history')
     vi.stubGlobal('fetch', vi.fn(async (path: RequestInfo | URL) => {

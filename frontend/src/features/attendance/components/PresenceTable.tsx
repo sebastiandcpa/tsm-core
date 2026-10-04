@@ -53,7 +53,7 @@ export const PresenceTable = memo(function PresenceTable({
   onOpen: (personId: number, trigger: HTMLElement) => void
 }) {
   return (
-    <div className="data-table-scroll">
+    <div className="data-table-scroll" role="region" aria-label="Tabla de personal de la jornada" tabIndex={0}>
       <table className="data-table attendance-table attendance-table--approved">
         <thead>
           <tr>

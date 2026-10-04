@@ -368,13 +368,13 @@ export function AttendanceReport({ incidents = false, onOpenTimesheet }: { incid
     } catch (reason) { setResolutionError(reason as Error) } finally { setResolutionBusy(false) }
   }
   return <>
-    {!error && (data || lastFacets) && <InsightStrip label={incidents ? 'Filtrar incidencias' : 'Filtrar histórico'} className={`attendance-report-summary${incidents ? ' attendance-report-summary--incidents' : ''}`} items={insightItems} busy={loading} />}
+    {!error && (data || lastFacets) && <InsightStrip label={incidents ? 'Filtrar incidencias' : 'Filtrar histórico'} className="attendance-report-summary" items={insightItems} busy={loading} />}
     <section className={`workspace-panel attendance-register attendance-report-panel${incidents ? ' attendance-report-panel--incidents' : ''}`} aria-label={title}>
     <h2 className="sr-only">{title}</h2>
     <div className="attendance-register__intro"><p className="attendance-register__lead">{incidents
       ? 'Abre una jornada para comparar el horario y sus marcaciones. «Sin registro» todavía necesita verificación.'
       : 'Una fila por persona y día, hasta 31 días. Las horas del día en curso son provisionales.'}</p>
-      <button type="button" className="button button--secondary attendance-register__refresh attendance-register__refresh--desktop" onClick={refresh} disabled={loading}><Icon name="refresh" size={15} />Actualizar</button>
+      {!incidents && <button type="button" className="button button--secondary attendance-register__refresh attendance-register__refresh--desktop" onClick={refresh} disabled={loading}><Icon name="refresh" size={15} />Actualizar</button>}
     </div>
     {incidents ? <div className="attendance-case-toolbar">
       <label>Buscar personal<input type="search" value={search} placeholder="Nombre, documento o código" onChange={event => change(setSearch)(event.target.value)} /></label>
@@ -392,7 +392,8 @@ export function AttendanceReport({ incidents = false, onOpenTimesheet }: { incid
       </details>
         </div>
       </ContextFilterPanel>
-      <button type="button" className="button button--secondary" onClick={refresh} disabled={loading} aria-label="Actualizar incidencias"><Icon name="refresh" size={16} /><span className="sr-only">Actualizar incidencias</span></button>
+      <span className="attendance-case-toolbar__period">{shortDate(from)} — {shortDate(to)}</span>
+      <button type="button" className="button button--secondary attendance-case-toolbar__refresh" onClick={refresh} disabled={loading} aria-label="Actualizar incidencias"><Icon name="refresh" size={16} />Actualizar</button>
     </div> : <>
     <div className="attendance-register__filters attendance-register__filters--bar">
       <label>Desde<input type="date" value={from} max={to} onChange={event => change(setFrom)(event.target.value)} /></label>
@@ -413,17 +414,18 @@ export function AttendanceReport({ incidents = false, onOpenTimesheet }: { incid
     {loading && <SkeletonTable rows={6} />}
     {!loading && data && !data.rows.length && <EmptyState title={status ? 'Sin jornadas para este filtro' : incidents ? 'Sin incidencias en este rango' : 'Sin jornadas para mostrar'} message={status ? 'Selecciona otro indicador o pulsa el actual para ver todas las jornadas.' : 'Prueba otro rango de fechas o cambia los filtros.'} />}
     {incidents && !loading && !!data?.rows.length && <div className="attendance-case-list" role="list" aria-label="Jornadas con incidencias">
-      <div className="attendance-case-list__labels" aria-hidden="true"><span>Personal</span><span>Fecha</span><span>Por revisar</span><span>Marcaciones</span><span /></div>
+      <div className="attendance-case-list__labels" aria-hidden="true"><span>Fecha</span><span>Personal</span><span>Por revisar</span><span>Entrada</span><span>Salida</span><span>Acciones</span></div>
       {data.rows.map(row => {
         const key = `${row.date}-${row.person_id}`
         const opened = expanded === key
         const detailId = `attendance-case-${key}`
         return <article key={key} className={`attendance-case${opened ? ' is-open' : ''}`} role="listitem" aria-label={`${row.name} · ${shortDate(row.date)}`}>
           <div className="attendance-case__row">
-            <div className="attendance-case__person"><span className="attendance-avatar" aria-hidden="true">{initialsOf(row.name)}</span><div><strong>{row.name}</strong><small>{GROUP_LABELS[row.group]}</small></div></div>
             <time className="attendance-case__date" dateTime={row.date}>{shortDate(row.date)}</time>
-            <div className="attendance-case__issue">{issueTags(row)}<small>{row.provisional ? 'Jornada en curso · datos provisionales' : 'Verifica esta jornada'}</small></div>
-            <div className="attendance-case__marks"><span><small>Ingreso</small>{stamp(row.first_in, true)}</span><span><small>Salida</small>{stamp(row.last_out, true)}</span></div>
+            <div className="attendance-case__person"><div><strong>{row.name}</strong><small>{GROUP_LABELS[row.group]}</small></div></div>
+            <div className="attendance-case__issue">{issueTags(row)}{row.provisional && <small>Jornada en curso · datos provisionales</small>}</div>
+            <div className="attendance-case__mark attendance-case__mark--in"><small>Entrada</small>{stamp(row.first_in, true)}</div>
+            <div className="attendance-case__mark attendance-case__mark--out"><small>Salida</small>{stamp(row.last_out, true)}</div>
             <button type="button" className="button button--secondary attendance-case__toggle" aria-expanded={opened} aria-controls={detailId}
               aria-label={`${opened ? 'Cerrar' : 'Revisar'} jornada de ${row.name} el ${shortDate(row.date)}`}
               onClick={event => { setAnimateCase(event.detail > 0); setExpanded(opened ? null : key) }}>

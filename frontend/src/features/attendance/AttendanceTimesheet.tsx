@@ -371,12 +371,10 @@ export function AttendanceTimesheet() {
         requestAnimationFrame(() => expandButton.current?.focus())
       }
     }
-    const previousOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
+    document.querySelector('.attendance-navigation')?.scrollIntoView?.({ block: 'start' })
     desktop.addEventListener('change', onResize)
     window.addEventListener('keydown', onKeyDown)
     return () => {
-      document.body.style.overflow = previousOverflow
       desktop.removeEventListener('change', onResize)
       window.removeEventListener('keydown', onKeyDown)
     }
@@ -474,7 +472,13 @@ export function AttendanceTimesheet() {
       <label className="attendance-timesheet__toggle"><input type="checkbox" checked={onlyReview} onChange={event => setOnlyReview(event.target.checked)} />Mostrar solo incidencias</label>
       <label className="attendance-timesheet__toggle"><input type="checkbox" checked={includeInactive} onChange={event => setIncludeInactive(event.target.checked)} />Incluir inactivos</label>
       <button className="button button--secondary attendance-register__refresh" onClick={refresh} disabled={loading}><Icon name="refresh" size={15} />Actualizar</button>
-      <button ref={expandButton} type="button" className="button button--secondary attendance-timesheet__expand" aria-label={expanded ? 'Reducir tabla' : 'Ampliar tabla'} title={expanded ? 'Reducir tabla (Esc)' : 'Ampliar tabla'} aria-pressed={expanded} onClick={() => setExpanded(value => !value)}><Icon name={expanded ? 'collapse' : 'expand'} size={16} /></button>
+      <button ref={expandButton} type="button" className="button button--secondary attendance-timesheet__expand" aria-label={expanded ? 'Reducir tabla' : 'Ampliar tabla'} title={expanded ? 'Reducir tabla (Esc)' : 'Ampliar tabla'} aria-pressed={expanded} onClick={() => setExpanded(value => !value)}>
+        <svg className="icon" viewBox="0 0 32 32" width={18} height={18} fill="currentColor" aria-hidden="true" focusable="false">
+          <path d={expanded
+            ? 'M10 4h2v8H4v-2h6z M20 4h2v6h6v2h-8z M4 20h8v8h-2v-6H4z M20 20h8v2h-6v6h-2z'
+            : 'M4 4h8v2H6v6H4z M20 4h8v8h-2V6h-6z M4 20h2v6h6v2H4z M26 20h2v8h-8v-2h6z'} />
+        </svg>
+      </button>
     </div>
     {error && <ApiErrorNotice error={error} retry={refresh} />}
     {loading && <SkeletonTable rows={8} />}
@@ -489,7 +493,8 @@ export function AttendanceTimesheet() {
     {!!data?.people.length && <p className="attendance-register__note attendance-timesheet__detail-note">J = horas de jornal; H.S. = horas suplementarias. Los días sin marcación son pendientes de verificar, no ausencias confirmadas.</p>}
     {!loading && data && !people.length && <EmptyState title={onlyReview ? 'Nada por revisar' : 'Sin personal para mostrar'} message={onlyReview ? 'Todas las jornadas del periodo cuadran.' : 'Cambia el grupo, el periodo o la búsqueda.'} />}
     {!!people.length && data && <div className="attendance-timesheet" role="region" aria-label="Tabla de tareo" tabIndex={0}>
-      <table className="attendance-timesheet__table">
+      <table className="attendance-timesheet__table" style={{ width: `calc(var(--attendance-person-width, 190px) + ${data.days.length * 96 + 228}px)`, minWidth: `calc(var(--attendance-person-width, 190px) + ${data.days.length * 96 + 228}px)` }}>
+        <colgroup><col className="attendance-timesheet__person-column" /><col span={data.days.length * 2} className="attendance-timesheet__day-column" /><col span={3} className="attendance-timesheet__total-column" /></colgroup>
         <thead>
           <tr>
             <th rowSpan={2} scope="col" className="attendance-timesheet__who">Colaborador</th>

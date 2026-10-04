@@ -347,7 +347,7 @@ export function AttendanceCalendar({ onOpenDay }: { onOpenDay?: (day: string) =>
               ? <ol>{monthBirthdays.map(({ iso, person }) => <li key={person.id} className={iso === today ? 'is-today' : undefined}>
                   <button type="button" onClick={() => setSelected(iso)}>
                     <time dateTime={iso}>{Number(iso.slice(8))}</time>
-                    <span>{person.name}<small>{GROUP_LABELS[person.group]}</small></span>
+                    <span>{person.name}<span className="attendance-calendar__birthday-date"> — <time dateTime={iso}>{new Intl.DateTimeFormat('es-PE', { day: 'numeric', month: 'long', timeZone: 'America/Lima' }).format(new Date(`${iso}T12:00:00-05:00`))}</time></span><small>{GROUP_LABELS[person.group]}</small></span>
                   </button>
                 </li>)}</ol>
               : <p className="attendance-register__note">Nadie del personal activo cumple años este mes.</p>}

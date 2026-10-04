@@ -272,6 +272,15 @@ export function AttendancePage() {
       .reduce((total, row) => total + (hoursByPerson.get(row.person.id)?.overtimeMinutes || 0), 0)),
   }), [visible, withOvertime, hoursByPerson])
 
+  // El total conserva el cálculo existente. Se distingue la parte que aún
+  // puede crecer mientras la persona permanece en planta.
+  const extraHours = useMemo(() => visible.reduce((total, row) => {
+    const minutes = hoursByPerson.get(row.person.id)?.overtimeMinutes || 0
+    total[row.status === 'IN_PLANT' ? 'open' : 'closed'] += minutes
+    return total
+  }, { open: 0, closed: 0 }), [visible, hoursByPerson])
+  const extraMinutes = extraHours.open + extraHours.closed
+
   const applyFocus = useCallback(
     (next: Exclude<AttendanceFocus, 'all'>) =>
       setFocus((current) => (current === next ? 'all' : next)),
@@ -335,13 +344,18 @@ export function AttendancePage() {
             <button
               key={kpi.id}
               type="button"
-              className={`summary-cell summary-cell--filter ${kpi.tone ?? ''}${selected ? ' is-selected' : ''}`}
+              className={`summary-cell summary-cell--filter ${kpi.tone ?? ''}${kpi.id === 'OVERTIME' ? ' attendance-metric--hours' : ''}${selected ? ' is-selected' : ''}`}
               aria-pressed={selected}
+              aria-label={`${kpi.label}: ${loading || error ? 'datos no disponibles' : kpi.id === 'OVERTIME' && extraMinutes === 0 ? '0 min' : counts[kpi.id]}`}
               onClick={() => applyFocus(kpi.id)}
             >
-              <span><i className={kpi.dot} aria-hidden="true" />{kpi.label}</span>
-              <strong>{loading || error ? '—' : counts[kpi.id]}</strong>
-              <small>{error ? 'Datos no disponibles' : kpi.hint}</small>
+              <span className="attendance-metric__label"><i className={kpi.dot} aria-hidden="true" />{kpi.label}{kpi.id === 'OVERTIME' && <Icon name="clock" size={16} />}</span>
+              <strong>{loading || error ? '—' : kpi.id === 'OVERTIME'
+                ? <span className="attendance-duration"><span>{Math.floor(extraMinutes / 60)}<span className="attendance-duration__unit">h</span></span><span>{extraMinutes % 60}<span className="attendance-duration__unit">min</span></span></span>
+                : counts[kpi.id]}</strong>
+              <small>{error ? 'Datos no disponibles' : kpi.id === 'OVERTIME'
+                ? <><span>Terminadas <b>{extraHours.closed ? formatHours(extraHours.closed) : '0 min'}</b></span><span>En curso <b>{extraHours.open ? formatHours(extraHours.open) : '0 min'}</b></span></>
+                : kpi.hint}</small>
             </button>
           )
         })}
@@ -403,7 +417,7 @@ export function AttendancePage() {
       {view === 'devices' && canSeeDevices && <AttendanceDevices />}
       {view === 'today' && <>
 
-      {unconnected && todaySummary}
+      {todaySummary}
 
 
       {staleError && (
@@ -457,7 +471,6 @@ export function AttendancePage() {
             </div>
           </aside>
           <section className="workspace-panel attendance-today-panel" aria-label="Personal de la jornada">
-            {todaySummary}
             <header className="panel-header">
               <h2>Personal de la jornada</h2>
               <span>
