@@ -518,6 +518,7 @@
       "incidentContextColumnsNarrow": 2,
       "incidentSignals": "Tokens danger para alta/crítica y estado abierto; warning para media y en revisión; success para resolución. Descripción neutra al resolver o cancelar.",
       "labelShape": "Estados, severidades y roles de asignación rectangulares con radio de 3px, limitados al Detalle por OT; sustituye las etiquetas ovaladas solicitadas por el usuario.",
+      "personnelActivityAction": "Ver actividad alinea etiqueta de 12px y flecha Carbon de 16px al centro, con relleno 6px 10px y radio de control; conserva altura mínima de 32px/44px y expansión nativa.",
       "laborFilterPresentation": "native-select",
       "productionSequence": "Avance general por proceso visible, luego Packing Lists",
       "scope": "Detalle por OT; solicitud explícita del usuario de menor altura y desplazamiento."

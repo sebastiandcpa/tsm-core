@@ -34,6 +34,8 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
 
 ## Límites
 
+La corrección posterior de «Ver actividad» centra texto y flecha y agrega relleno horizontal de 10px al control, con etiqueta de 12px y altura mínima de 32px/44px. Conserva el capítulo y su movimiento existente. Evidencia: `ot-module-feedback-2026-10-04/activity-action/qa.md`.
+
 La petición posterior del 2026-10-04 elimina las etiquetas ovaladas: estados, severidades y roles de asignación usan radio de 3px, limitado al Detalle por OT. Conserva su texto, significado y colores. Evidencia en `ot-module-feedback-2026-10-04/label-shapes/qa.md`.
 
 Los comentarios del 2026-10-04 priorizan el avance general por proceso, visible primero, seguido de Packing Lists. Incidencias conserva B · Casos y adopta exactamente la envolvente de los otros lectores, sin encabezado exterior duplicado, con contexto separado y resolución íntegra. La siguiente petición da relevancia al contenido con rojo y naranja: severidad media naranja, alta/crítica roja, estado abierto rojo y en revisión naranja; resolución verde. Texto e ícono acompañan siempre la señal; las descripciones resueltas o canceladas quedan neutras. Día, Proceso y Tipo de hora del tareo usan desplegables nativos que no agregan opciones en el flujo bajo los filtros. Conservan selección al cambiar de apartado, cálculos y permisos. Revisión: `.impeccable/review/ot-module-feedback-2026-10-04/qa.md` y `incident-colors/qa.md`.

@@ -181,7 +181,14 @@
 .ot-personnel-overview dd { margin: 0; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .ot-detail .ot-personnel-list .workspace-person { grid-template-columns: 34px minmax(0,.9fr) minmax(0,.7fr) minmax(0,1.1fr); padding: 12px 0; gap: 6px 14px; }
 .ot-detail .ot-personnel-list .workspace-person__detail { margin-top: 0; }
-.ot-detail .ot-personnel-list .workspace-person__detail > summary { padding: 5px 0; min-height: 32px; }
+.ot-detail .ot-personnel-list .workspace-person__detail > summary {
+  display: inline-flex; align-items: center; gap: 8px; padding: 6px 10px; min-height: 32px;
+  border-radius: var(--tsm-radius-control); background: var(--tsm-bg-surface); line-height: 1;
+}
+.ot-detail .ot-personnel-list .workspace-person__detail > summary > .ot-chapter__title { font-size: 12px; line-height: 1; }
+.ot-detail .ot-personnel-list .workspace-person__detail > summary > svg { display: block; width: 16px; height: 16px; }
+.ot-detail .ot-personnel-list .workspace-person__detail > summary:hover,
+.ot-detail .ot-personnel-list .workspace-person__detail[open] > summary { background: var(--tsm-bg-selected); border-color: var(--tsm-border-selected); }
 .ot-personnel-list .workspace-person__identity strong,
 .ot-personnel-list .workspace-person__work > span { overflow-wrap: anywhere; }
 .ot-detail .ot-personnel-list .workspace-person__detail { grid-column: 2/-1; }
