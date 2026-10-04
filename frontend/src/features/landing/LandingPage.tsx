@@ -75,57 +75,57 @@ type Capability = { name: string; text: string; coverage: Coverage }
 const MESA_FUNCTIONS: Capability[] = [
   {
     name: 'Asignación y estado de recursos',
-    text: 'Qué personas, puestos y herramientas están disponibles, a qué trabajo están asignados y en qué estado se encuentran.',
+    text: 'Consultar la disponibilidad de personas, equipos y herramientas, y asignarlos a las operaciones de producción.',
     coverage: 'partial',
   },
   {
     name: 'Programación detallada',
-    text: 'Ordenar y secuenciar el trabajo a nivel de operación, respetando capacidad real, prioridades y tiempos de preparación.',
+    text: 'Organizar la secuencia de operaciones según prioridades, capacidad disponible y tiempos de preparación.',
     coverage: 'partial',
   },
   {
     name: 'Despacho de unidades de producción',
-    text: 'Liberar el trabajo a planta y reasignarlo cuando algo cambia: la orden, el componente o el turno.',
+    text: 'Distribuir las órdenes y operaciones que debe ejecutar el equipo de planta.',
     coverage: 'full',
   },
   {
     name: 'Control de documentos',
-    text: 'Planos, instrucciones, certificados y registros vigentes junto a la orden que los necesita, en su versión correcta.',
+    text: 'Mantener disponibles los planos, instrucciones y documentos vigentes que necesita cada operación.',
     coverage: 'partial',
   },
   {
     name: 'Recolección de datos',
-    text: 'Capturar lo que ocurre —inicios, avances, paradas, marcaciones— en el momento en que ocurre y no al cierre.',
+    text: 'Registrar inicios, avances, pausas y otros eventos durante la ejecución del trabajo.',
     coverage: 'full',
   },
   {
     name: 'Gestión de mano de obra',
-    text: 'Quién participó, en qué proceso y durante cuánto tiempo, con los registros vinculados a la orden.',
+    text: 'Relacionar el personal, sus actividades y el tiempo de trabajo con las operaciones de producción.',
     coverage: 'partial',
   },
   {
     name: 'Gestión de calidad',
-    text: 'Inspecciones, no conformidades, reprocesos y liberaciones atadas a la pieza concreta que las originó.',
+    text: 'Gestionar inspecciones, no conformidades, reprocesos y aprobaciones por pieza o lote.',
     coverage: 'none',
   },
   {
     name: 'Gestión de procesos',
-    text: 'La ruta que sigue cada componente, sus etapas y las reglas que deciden cuándo puede avanzar a la siguiente.',
+    text: 'Definir las etapas de fabricación y controlar la ejecución de cada componente en su ruta de procesos.',
     coverage: 'full',
   },
   {
     name: 'Gestión de mantenimiento',
-    text: 'Mantenimiento preventivo y correctivo de equipos, con su historial y su efecto sobre la disponibilidad de planta.',
+    text: 'Programar y registrar el mantenimiento de equipos para gestionar su disponibilidad en planta.',
     coverage: 'none',
   },
   {
     name: 'Trazabilidad y genealogía',
-    text: 'La historia completa de una pieza: de qué material salió, por qué procesos pasó, quién la tocó y cuándo.',
+    text: 'Relacionar materiales, procesos, responsables y fechas para consultar el historial de fabricación de una pieza.',
     coverage: 'partial',
   },
   {
     name: 'Análisis de desempeño',
-    text: 'Comparar lo planificado con lo ejecutado —tiempos, avance, eficiencia— sobre datos registrados, no estimados.',
+    text: 'Evaluar el avance, los tiempos y la eficiencia a partir de los datos de producción registrados.',
     coverage: 'partial',
   },
 ]
@@ -134,32 +134,32 @@ const MESA_FUNCTIONS: Capability[] = [
 const ADJACENT_FUNCTIONS: Capability[] = [
   {
     name: 'Almacén e inventario',
-    text: 'Existencias, ubicaciones, reservas para una orden y consumo real de material contra lo previsto.',
+    text: 'Controlar existencias, ubicaciones, reservas y consumo de materiales por orden.',
     coverage: 'none',
   },
   {
     name: 'Requerimientos operativos',
-    text: 'Qué hace falta para ejecutar la orden, quién lo pidió, en qué estado va y qué bloquea la producción.',
+    text: 'Gestionar las solicitudes de materiales y servicios necesarios para ejecutar el trabajo.',
     coverage: 'partial',
   },
   {
     name: 'Logística y despacho',
-    text: 'Preparación, embalaje, packing list y salida de la mercancía hacia el cliente o la siguiente planta.',
+    text: 'Coordinar la preparación, el embalaje y la salida de productos hacia el cliente o la siguiente planta.',
     coverage: 'partial',
   },
   {
     name: 'Planeamiento de producción',
-    text: 'El plan maestro y la carga por periodo. Nace en el ERP y baja al MES convertido en trabajo ejecutable.',
+    text: 'Definir el plan de producción y la carga de trabajo por periodo para orientar la ejecución en planta.',
     coverage: 'partial',
   },
   {
     name: 'Integración con ERP',
-    text: 'Intercambio de órdenes, materiales y resultados con el sistema administrativo, sin recapturar nada a mano.',
+    text: 'Intercambiar órdenes, materiales y resultados de producción con el sistema de gestión empresarial.',
     coverage: 'none',
   },
   {
     name: 'Captura directa de máquina',
-    text: 'Leer contadores, estados y paradas desde el equipo mismo en lugar de depender de que alguien los registre.',
+    text: 'Recibir automáticamente datos de equipos, como cantidades producidas, estados y paradas.',
     coverage: 'none',
   },
 ]
@@ -179,10 +179,10 @@ const SECTIONS = [
 const ROUTE = ['Orden', 'Componentes', 'Procesos', 'Registros'] as const
 
 const FLOW_STEPS = [
-  { title: 'Orden de trabajo', text: 'Identifica el trabajo y concentra su estado.' },
-  { title: 'Packing List', text: 'Desglosa los componentes que forman parte de la orden.' },
-  { title: 'Ruta de procesos', text: 'Relaciona cada componente con las etapas de fabricación.' },
-  { title: 'Seguimiento', text: 'Consulta avance, registros e incidencias en su contexto.' },
+  { title: 'Orden de trabajo', text: 'Registra el trabajo a realizar, el cliente y las fechas de la orden.' },
+  { title: 'Packing List', text: 'Organiza la lista de componentes y cantidades que se deben fabricar.' },
+  { title: 'Ruta de procesos', text: 'Define las etapas de fabricación y asigna personal a cada proceso.' },
+  { title: 'Seguimiento', text: 'Registra cantidades producidas e incidencias, y consulta el avance por componente.' },
 ] as const
 
 /**
@@ -207,11 +207,12 @@ const OT_RECORDS: { icon: IconName; text: string }[] = [
 ]
 
 const CAPABILITIES = [
-  { name: 'Orden y Packing List', text: 'Catálogo, vista por OT y estructura de componentes y procesos para consultar el trabajo en su contexto.' },
-  { name: 'Ejecución por proceso', text: 'Asignaciones, sesiones, avance e incidencias según permisos y flujos disponibles.' },
-  { name: 'Seguimiento operativo', text: 'Vistas de producción, panel de supervisión y alertas a partir de registros existentes.' },
-  { name: 'Abastecimiento por OT', text: 'Consulta y actualización del estado de suministros operativos, sin sustituir un sistema de inventario.' },
-  { name: 'Evidencia fotográfica', text: 'Consulta y generación de reportes por OT cuando la integración de archivos está configurada.' },
+  { name: 'Órdenes de trabajo y componentes', text: 'Centraliza clientes, fechas, documentos y componentes. El Packing List define las piezas y cantidades de cada orden.' },
+  { name: 'Ejecución de procesos', text: 'Asigna responsables, inicia o pausa el trabajo y registra cantidades producidas e incidencias por proceso.' },
+  { name: 'Personal de producción', text: 'Gestiona el personal de planta y consulta sus asignaciones y participación en los procesos de fabricación.' },
+  { name: 'Supervisión de producción', text: 'Consulta el avance por orden, componente y proceso. Revisa el trabajo pendiente y las alertas del panel de control.' },
+  { name: 'Seguimiento de suministros', text: 'Consulta y actualiza el estado de los suministros vinculados a cada orden para coordinar las necesidades de abastecimiento.' },
+  { name: 'Fotografías y reportes', text: 'Consulta las fotografías de cada orden y genera reportes fotográficos mediante la integración con Google Drive.' },
 ] as const
 
 const MATERIALS = ['Planchas estructurales', 'Ángulos y barras', 'Pernería y arandelas', 'Cables y herrajes'] as const
@@ -292,15 +293,15 @@ export function LandingPage() {
             <div className="landing__hero-copy">
               <p className="landing__eyebrow">MES para fabricación metalmecánica</p>
               <h1 className="landing__headline" id="landing-headline">
-                <span className="landing__headline-line"><span>La planta avanza.</span></span>
-                <span className="landing__headline-line"><span><em>La orden debe contarlo.</em></span></span>
+                <span className="landing__headline-line"><span>Gestión y control</span></span>
+                <span className="landing__headline-line"><span><em>de producción.</em></span></span>
               </h1>
               <div className="landing__route" aria-label="El recorrido de una orden en TSM Core">
                 {ROUTE.map((label, index) => <span key={label} style={order({ i: index })}>{label}</span>)}
               </div>
               <p className="landing__lede">
-                TSM Core une la orden de trabajo, el Packing List y los procesos de fabricación.
-                Así, el avance puede consultarse con el componente y el registro que lo explican.
+                TSM Core es un MES que centraliza órdenes de trabajo, procesos, personal y suministros.
+                Supervisa el avance de fabricación por componente y reúne los registros de tu operación en un mismo sistema.
               </p>
               <div className="landing__hero-actions">
                 <a className="landing__action landing__action--primary landing__action--lg" href="#flujo">
@@ -337,27 +338,27 @@ export function LandingPage() {
         <section className="landing__section landing__section--intro" id="que-es" aria-labelledby="landing-que-es">
           <div className="landing__shell">
             <div className="landing__heading-row">
-              <h2 className="landing__section-title" id="landing-que-es" data-reveal="up">El plan dice qué fabricar. La planta necesita saber qué pasó.</h2>
+              <h2 className="landing__section-title" id="landing-que-es" data-reveal="up">Un MES para gestionar la ejecución en planta.</h2>
               <div className="landing__prose-stack">
-                <p className="landing__prose" data-reveal="right" style={order({ d: 1 })}>Un MES conecta la planificación con la ejecución. Conserva la relación entre orden, componente, proceso y registro para que el seguimiento parta del trabajo documentado.</p>
-                <p className="landing__prose" data-reveal="right" style={order({ d: 2 })}>TSM Core ocupa esa capa para operaciones metalmecánicas. La orden sigue siendo la referencia común cuando el trabajo cambia de puesto, proceso o responsable.</p>
+                <p className="landing__prose" data-reveal="right" style={order({ d: 1 })}>Un sistema de ejecución de manufactura (MES, por sus siglas en inglés) coordina y registra las actividades de producción. Permite conocer qué se fabrica, en qué etapa se encuentra y qué recursos participan.</p>
+                <p className="landing__prose" data-reveal="right" style={order({ d: 2 })}>TSM Core aplica este enfoque a la fabricación metalmecánica: organiza cada orden de trabajo, relaciona sus componentes con los procesos y permite consultar avances, responsables e incidencias.</p>
               </div>
             </div>
             <div className="landing__bridge" aria-label="Relación entre planificación y ejecución">
               <div className="landing__bridge-side" data-reveal="left">
                 <span className="landing__bridge-label">Planificación</span>
-                <h3>El trabajo previsto</h3>
-                <p>Orden, componentes y ruta de procesos.</p>
+                <h3>Define qué fabricar</h3>
+                <p>Orden de trabajo, componentes y procesos previstos.</p>
                 <span className="landing__bridge-wire" aria-hidden="true"><i /></span>
               </div>
               <div className="landing__bridge-core" data-reveal="zoom" style={order({ d: 3 })}>
                 <strong>MES</strong>
-                <span>Conecta el plan con el registro</span>
+                <span>Gestiona la ejecución</span>
               </div>
               <div className="landing__bridge-side" data-reveal="right" style={order({ d: 1 })}>
                 <span className="landing__bridge-label">Planta</span>
-                <h3>El trabajo registrado</h3>
-                <p>Avance, incidencias y evidencia en contexto.</p>
+                <h3>Supervisa la fabricación</h3>
+                <p>Avances, responsables e incidencias registrados.</p>
                 <span className="landing__bridge-wire" aria-hidden="true"><i /></span>
               </div>
             </div>
@@ -369,7 +370,7 @@ export function LandingPage() {
             <div className="landing__shell landing__story-grid">
               <div className="landing__story-copy">
                 <p className="landing__eyebrow">Cómo funciona</p>
-                <h2 className="landing__section-title" id="landing-flujo">De la OT al registro de ejecución.</h2>
+                <h2 className="landing__section-title" id="landing-flujo">Así gestionas una orden de trabajo.</h2>
                 <ol className="landing__steps">
                   {FLOW_STEPS.map((step) => (
                     <li key={step.title} data-step>
@@ -414,7 +415,7 @@ export function LandingPage() {
                     ))}
                   </div>
                 </div>
-                <figcaption>Esquema conceptual. No representa una OT real.</figcaption>
+                <figcaption>Ejemplo ilustrativo de una orden de trabajo (OT).</figcaption>
               </figure>
             </div>
           </div>
@@ -423,24 +424,24 @@ export function LandingPage() {
         <section className="landing__section landing__section--benefits" id="beneficios" aria-labelledby="landing-beneficios">
           <div className="landing__shell">
             <div className="landing__heading-row">
-              <h2 className="landing__section-title" id="landing-beneficios" data-reveal="up">Una estructura se fabrica por partes. Su seguimiento también.</h2>
-              <p className="landing__prose" data-reveal="right" style={order({ d: 1 })}>Un cuerpo plegado y una torre ventada exigen materiales, piezas y procesos distintos. Las imágenes muestran esos trabajos como referencia; el beneficio del MES es mantener su avance vinculado a la OT.</p>
+              <h2 className="landing__section-title" id="landing-beneficios" data-reveal="up">Visibilidad para coordinar la producción.</h2>
+              <p className="landing__prose" data-reveal="right" style={order({ d: 1 })}>Consulta qué componentes avanzaron, qué procesos quedan pendientes y cómo están los suministros de cada orden. Producción, oficina y almacén trabajan con la misma información.</p>
             </div>
             <div className="landing__benefit-row">
               <div className="landing__benefit-image" data-scrub>
                 <LandingPhoto src={planchaCuerpo} srcSet={`${planchaCuerpo640} 640w, ${planchaCuerpo960} 960w, ${planchaCuerpo} 1672w`} sizes="(max-width: 740px) calc(100vw - 32px), (max-width: 1280px) 55vw, 700px" alt="Planchas estructurales, pieza plegada y cuerpo poligonal de monopolo en un taller metalmecánico; referencia conceptual." loading="lazy" decoding="async" width="1672" height="941" />
               </div>
               <div className="landing__benefit-copy" data-reveal="right" style={order({ d: 3 })}>
-                <h3>Del plano al cuerpo plegado, cada etapa importa.</h3>
-                <p>Una OT deja de ser solo un estado general. El seguimiento por componente y proceso permite situar el avance de piezas como las de un monopolo sin perder la relación con el trabajo completo.</p>
+                <h3>Conoce el avance de cada componente.</h3>
+                <p>Consulta las cantidades registradas y el estado de cada proceso, desde corte y armado hasta soldadura. Identifica el trabajo pendiente dentro de la orden.</p>
                 <span>Visibilidad por componente</span>
               </div>
             </div>
             <div className="landing__benefit-row landing__benefit-row--reverse">
               <div className="landing__benefit-copy" data-reveal="left">
-                <h3>El suministro también pertenece a una orden.</h3>
-                <p>Pernería y herrajes pueden condicionar el trabajo de una torre ventada. TSM Core permite consultar el estado operativo de suministros vinculados a la OT, sin presentarlo como inventario formal.</p>
-                <span>Abastecimiento con contexto</span>
+                <h3>Da seguimiento a los suministros.</h3>
+                <p>Consulta y actualiza el estado de los suministros asociados a cada orden. El equipo puede revisar las necesidades de abastecimiento y coordinar su atención.</p>
+                <span>Seguimiento de abastecimiento</span>
               </div>
               <div className="landing__materials" aria-label="Familias de suministros de una torre ventada">
                 <span>Requerimiento de una OT</span>
@@ -449,15 +450,15 @@ export function LandingPage() {
                 ))}
               </div>
             </div>
-            <p className="landing__visual-note">Las fotos representan componentes metalmecánicos de forma conceptual; no muestran una OT específica ni una conexión certificada.</p>
+            <p className="landing__visual-note">Imágenes ilustrativas de fabricación metalmecánica.</p>
           </div>
         </section>
 
         <section className="landing__section landing__section--capabilities" id="capacidades" aria-labelledby="landing-capacidades">
           <div className="landing__shell">
             <div className="landing__heading-row">
-              <h2 className="landing__section-title" id="landing-capacidades" data-reveal="up">Lo que TSM Core opera hoy.</h2>
-              <p className="landing__prose" data-reveal="right" style={order({ d: 1 })}>La cobertura actual se concentra en la orden y su ejecución. Estas funciones son el punto de partida real del producto.</p>
+              <h2 className="landing__section-title" id="landing-capacidades" data-reveal="up">Qué puedes gestionar con TSM Core.</h2>
+              <p className="landing__prose" data-reveal="right" style={order({ d: 1 })}>Herramientas para organizar el trabajo, registrar la ejecución y supervisar la producción. Cada usuario accede a las funciones que corresponden a su rol.</p>
             </div>
             <div className="landing__capability-list">
               {CAPABILITIES.map((capability, index) => (
@@ -474,12 +475,12 @@ export function LandingPage() {
         <section className="landing__section landing__section--scope" id="alcance" aria-labelledby="landing-alcance">
           <div className="landing__shell">
             <div className="landing__heading-row">
-              <h2 className="landing__section-title" id="landing-alcance" data-reveal="up">El mapa completo del MES. Y nuestra cobertura real.</h2>
-              <p className="landing__prose" data-reveal="right" style={order({ d: 1 })}>La disciplina abarca más que la ejecución por OT. Este mapa separa lo que resuelve cada función de lo que TSM Core incluye hoy.</p>
+              <h2 className="landing__section-title" id="landing-alcance" data-reveal="up">Funciones de un MES y alcance de TSM Core.</h2>
+              <p className="landing__prose" data-reveal="right" style={order({ d: 1 })}>Un MES puede abarcar ejecución, recursos, calidad, mantenimiento y análisis. Consulta qué funciones están disponibles en TSM Core, cuáles tienen cobertura parcial y cuáles no están incluidas.</p>
             </div>
             <div className="landing__scope-key" aria-label="Estados de cobertura"><span data-state="full">Operativo</span><span data-state="partial">Parcial</span><span data-state="none">No incluido</span></div>
             <details className="landing__scope-details">
-              <summary>Explorar las funciones del MES y la cobertura de TSM Core <span aria-hidden="true">↗</span></summary>
+              <summary>Consultar funciones y cobertura <span aria-hidden="true">↗</span></summary>
               <div className="landing__matrix" role="table" aria-label="Funciones de un MES y cobertura de TSM Core">
                 <div className="landing__matrix-head" role="row">
                   <span role="columnheader">Función</span>
@@ -490,8 +491,8 @@ export function LandingPage() {
                   <span className="landing__matrix-group-title">Modelo funcional MESA</span>
                   {MESA_FUNCTIONS.map((capability, index) => <CapabilityRow capability={capability} index={index} key={capability.name} />)}
                 </div>
-                <div className="landing__matrix-group" role="rowgroup" aria-label="Frontera con ERP, almacén y máquina">
-                  <span className="landing__matrix-group-title">Frontera con ERP, almacén y máquina</span>
+                <div className="landing__matrix-group" role="rowgroup" aria-label="Funciones complementarias e integraciones">
+                  <span className="landing__matrix-group-title">Funciones complementarias e integraciones</span>
                   {ADJACENT_FUNCTIONS.map((capability, index) => <CapabilityRow capability={capability} index={index} key={capability.name} />)}
                 </div>
               </div>
@@ -502,11 +503,11 @@ export function LandingPage() {
         <section className="landing__closing" aria-labelledby="landing-cierre">
           <div className="landing__shell landing__closing-inner">
             <h2 id="landing-cierre">
-              <span data-reveal="right">Menos reconstruir el pasado.</span>
-              <span data-reveal="right" style={order({ d: 2 })}>Más claridad para la siguiente decisión.</span>
+              <span data-reveal="right">Decide con datos</span>
+              <span data-reveal="right" style={order({ d: 2 })}>de producción.</span>
             </h2>
             <div className="landing__closing-copy" data-reveal="up" style={order({ d: 3 })}>
-              <p>El registro útil es el que conserva su relación con la orden, el componente y el proceso. Ese es el trabajo que TSM Core ayuda a seguir.</p>
+              <p>Consulta el avance, revisa las incidencias y coordina el trabajo pendiente con información registrada por tu equipo en TSM Core.</p>
               <a className="landing__action landing__action--light landing__action--lg" href="#flujo">Recorrer el flujo <span className="landing__arrow" aria-hidden="true">→</span></a>
             </div>
           </div>
@@ -520,7 +521,7 @@ export function LandingPage() {
               <img src={appLogoDark} alt="" width="100" height="89" />
             </a>
             <p>Technology for Smart Manufacturing.</p>
-            <strong>Fabricación conectada a su orden de trabajo.</strong>
+            <strong>Gestión de producción para la industria metalmecánica.</strong>
           </div>
           <nav className="landing__footer-nav" aria-label="Navegación del pie">
             <span>Explorar</span>
@@ -530,7 +531,7 @@ export function LandingPage() {
           </nav>
           <div className="landing__footer-access">
             <span>Aplicación</span>
-            <p>Acceso para el personal autorizado de la operación.</p>
+            <p>Acceso al sistema para el equipo de tu empresa.</p>
             <a href={loginHref()}>Ingresar a TSM Core <span aria-hidden="true">↗</span></a>
           </div>
         </div>
