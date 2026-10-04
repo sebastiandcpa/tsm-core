@@ -1,0 +1,33 @@
+{
+  "light": {
+    "contextDisplay": "grid",
+    "foreground": "rgb(28, 38, 46)",
+    "headingSize": "16px",
+    "indexHeight": 59,
+    "labelColor": "rgb(89, 104, 115)",
+    "pageWidth": 1270,
+    "readerColumns": "309px 927px",
+    "surface": "rgb(251, 252, 252)",
+    "viewport": [
+      1280,
+      720
+    ]
+  },
+  "dark": {
+    "foreground": "rgb(231, 234, 240)",
+    "labelColor": "rgb(154, 164, 178)",
+    "surface": "rgb(29, 33, 40)"
+  },
+  "dropdown": {
+    "before": {
+      "bodyHeight": 980,
+      "scrollY": 215.1999969482422,
+      "tableY": 369.8000183105469
+    },
+    "opened": {
+      "tableY": 369.8000183105469,
+      "scrollY": 215.1999969482422,
+      "bodyHeight": 980
+    }
+  }
+}

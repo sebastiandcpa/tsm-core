@@ -1053,6 +1053,11 @@ describe('OT header, KPI strip and photograph dates', () => {
     renderWorkspace(admin)
     await screen.findByRole('heading', { name: /2026-0042/ })
     await userEvent.click(screen.getByRole('tab', { name: 'Avance de producción' }))
+    const general = screen.getByRole('region', { name: 'Avance general por proceso' })
+    const lots = screen.getByRole('region', { name: 'Packing Lists' })
+    expect(general.compareDocumentPosition(lots) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(within(general).getByRole('progressbar', { name: 'Armado' }).getAttribute('aria-valuenow')).toBe('75')
+    expect(general.closest('details')).toBeNull()
 
     const lot = document.querySelector('.ot-lot-sheet') as HTMLElement
     expect(within(lot).getByRole('heading', { name: 'PL Nave Principal' })).toBeTruthy()
@@ -1433,6 +1438,35 @@ describe('OT communication, audit and incidents', () => {
     await actor.click(screen.getByRole('tab', { name: 'Incidencias' }))
     expect(screen.getByText('Cordón requiere revisión.')).toBeTruthy()
     expect(fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/api/v1/orders/7/incidents'))).toHaveLength(1)
+  })
+
+  it('consulta cada caso en el lector común, con su estado, contexto y resolución', async () => {
+    const base = {
+      order_id: 7, lot_id: 41, lot_name: 'PL Nave Principal', component_id: 81,
+      component_code: 'M-5', process_name: 'Soldado', severity: 'ALTA',
+      reporter: 'Rosa Quispe', reported_at: '2026-09-07T15:00:00+00:00',
+    }
+    renderWorkspace(admin, vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input).endsWith('/workspace')) return json({ data: workspaceFor(admin) })
+      if (String(input).endsWith('/incidents')) return json({ data: [
+        { ...base, id: 9, type: 'Calidad', state: 'ABIERTA', description: 'Cordón requiere revisión.', resolution: null },
+        { ...base, id: 10, type: 'Material', state: 'RESUELTA', description: 'Faltaba una pieza.', resolution: 'Pieza recibida y verificada.' },
+      ] })
+      throw new Error(`Solicitud inesperada: ${input}`)
+    }))
+    await screen.findByRole('heading', { name: /2026-0042/ })
+    await userEvent.click(screen.getByRole('tab', { name: 'Incidencias' }))
+    const navigation = await screen.findByRole('navigation', { name: 'Seleccionar incidencia' })
+    expect(navigation.closest('.workspace-tracking-surface')).toBeNull()
+    expect(screen.getByRole('heading', { name: 'Calidad', level: 2 })).toBeTruthy()
+    await userEvent.click(within(navigation).getByRole('button', { name: /^Material/ }))
+    const selected = screen.getByRole('article', { name: 'Material' })
+    expect(within(selected).getByText('Faltaba una pieza.')).toBeTruthy()
+    expect(within(selected).getByText('RESUELTA')).toBeTruthy()
+    expect(within(selected).getByText('Pieza recibida y verificada.')).toBeTruthy()
+    expect(within(selected).getByText('M-5')).toBeTruthy()
+    expect(screen.queryByText('Cordón requiere revisión.')).toBeNull()
+    expect(screen.queryByRole('button', { name: /Crear|Editar|Resolver/ })).toBeNull()
   })
 
   it('isolates incident loading failures and supports an empty retry result', async () => {

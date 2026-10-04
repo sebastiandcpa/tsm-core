@@ -272,6 +272,8 @@ Los valores exactos se registran en las extensiones del sidecar y corresponden a
 
 ## Do's and Don'ts
 
+La corrección del 2026-10-04 coloca «Avance general por proceso» visible antes de Packing Lists. Incidencias adopta la misma envolvente del lector, sin otro encabezado exterior: índice de casos a la izquierda, SectionHeading de 16px dentro de la ficha, estado y severidad a la derecha y contexto en tres columnas (dos en tamaños menores). Descripción y resolución conservan texto completo. Los filtros de Día, Proceso y Tipo de hora del tareo son selectores nativos de 44px; sus opciones se abren fuera del flujo y no desplazan la tabla. En celular ocupan el ancho disponible. Selecciones, cálculos y permisos de costo siguen siendo los existentes. Evidencia: [revisión de módulos](../../../../.impeccable/review/ot-module-feedback-2026-10-04/qa.md).
+
 ### Do:
 
 - **Do** reutilizar los nombres semánticos de `tokens.css` para ambos temas, incluida la diferencia entre tinta inversa y tinta de placa.

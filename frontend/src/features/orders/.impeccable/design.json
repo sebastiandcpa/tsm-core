@@ -514,6 +514,10 @@
       "dataRowPaddingBlockPx": 9,
       "touchActionMinHeightPx": 44,
       "headerIndicatorsGapPx": 12,
+      "incidentContextColumnsDesktop": 3,
+      "incidentContextColumnsNarrow": 2,
+      "laborFilterPresentation": "native-select",
+      "productionSequence": "Avance general por proceso visible, luego Packing Lists",
       "scope": "Detalle por OT; solicitud explícita del usuario de menor altura y desplazamiento."
     }
   },
@@ -644,6 +648,6 @@
       "**Don't** elevar rótulos, tamaños puntuales o tratamientos heredados no revisados a reglas del sistema.",
       "**Don't** repetir los contadores de la franja en Suministro y entrega, ni las fechas fuera de Fechas; nunca inventar valores pendientes o fotos predeterminadas."
     ],
-    "readerDensity": "Todos los módulos usan título de 16px. Personal conserva actividad con resumen y procesos reales; Horas separa resumen, procesos, personas y tareo, conserva filtros y respeta incluye_costo. Las correcciones reducen altura sin ocultar datos ni cambiar permisos."
+    "readerDensity": "Todos los módulos usan título de 16px. Personal conserva actividad con resumen y procesos reales; Horas separa resumen, procesos, personas y tareo, conserva filtros y respeta incluye_costo. Incidencias comparte envolvente e índice con ficha interior plana y contexto separado en columnas. El avance general por proceso aparece visible antes de Packing Lists. Los filtros del tareo usan selectores nativos de 44px que no desplazan la tabla al abrir opciones; en celular ocupan todo el ancho. Las correcciones reducen altura sin ocultar datos ni cambiar permisos."
   }
 }

@@ -2,7 +2,6 @@ import { useState } from 'react'
 import type { LaborDailyPersonProcessRow, LaborOrderBreakdown, LaborPersonProcessRow } from './api'
 
 type HourFilter = 'all' | 'normal' | 'extra'
-type OpenFilter = 'day' | 'process' | 'hours' | null
 
 function hours(value: string | number | null | undefined): string {
   const numeric = Number(value)
@@ -65,7 +64,6 @@ export function OrderLaborDetail({ data }: { data: LaborOrderBreakdown }) {
   const [selectedDate, setSelectedDate] = useState('')
   const [selectedProcess, setSelectedProcess] = useState('')
   const [hourFilter, setHourFilter] = useState<HourFilter>('all')
-  const [openFilter, setOpenFilter] = useState<OpenFilter>(null)
   const daily = data.detalle_diario
   const filterActive = Boolean(selectedDate || selectedProcess || hourFilter !== 'all')
   const filtered = daily && filterActive ? filteredDetail(daily, selectedDate, selectedProcess, hourFilter) : null
@@ -75,36 +73,23 @@ export function OrderLaborDetail({ data }: { data: LaborOrderBreakdown }) {
   const dateOptions = [{ value: '', label: 'Todos los días' }, ...availableDates.map((value) => ({ value, label: dayLabel(value) }))]
   const processOptions = [{ value: '', label: 'Todos los procesos' }, ...data.procesos.map((row) => ({ value: String(row.proceso_id ?? 'none'), label: row.proceso }))]
   const hourOptions = [{ value: 'all', label: 'Normales y extras' }, { value: 'normal', label: 'Solo normales' }, { value: 'extra', label: 'Solo extras' }]
-  const options = openFilter === 'day' ? dateOptions : openFilter === 'process' ? processOptions : hourOptions
-  const selectedOption = openFilter === 'day' ? selectedDate : openFilter === 'process' ? selectedProcess : hourFilter
-
-  function chooseFilter(value: string) {
-    if (openFilter === 'day') setSelectedDate(value)
-    if (openFilter === 'process') setSelectedProcess(value)
-    if (openFilter === 'hours') setHourFilter(value as HourFilter)
-    setOpenFilter(null)
-  }
 
   return <section className="labor-detail" aria-labelledby="labor-detail-title">
     <div className="labor-detail__heading"><h3 id="labor-detail-title">Detalle por persona y proceso</h3><span>{detail.length} {detail.length === 1 ? 'asignación' : 'asignaciones'}</span></div>
-    {daily && <div className="labor-detail__filters" aria-label="Filtros del detalle de horas" onKeyDown={(event) => { if (event.key === 'Escape') setOpenFilter(null) }}>
+    {daily && <div className="labor-detail__filters" aria-label="Filtros del detalle de horas">
       <div className="labor-detail__controls">
         {([
-          { key: 'day', label: 'Día', value: selectedDate ? dayLabel(selectedDate) : 'Todos los días' },
-          { key: 'process', label: 'Proceso', value: processOptions.find((option) => option.value === selectedProcess)?.label ?? 'Todos los procesos' },
-          { key: 'hours', label: 'Tipo de hora', value: hourOptions.find((option) => option.value === hourFilter)?.label ?? 'Normales y extras' },
-        ] as const).map((filter) => <div className="labor-detail__field" key={filter.key}>
+          { key: 'day', label: 'Día', value: selectedDate, options: dateOptions, change: setSelectedDate },
+          { key: 'process', label: 'Proceso', value: selectedProcess, options: processOptions, change: setSelectedProcess },
+          { key: 'hours', label: 'Tipo de hora', value: hourFilter, options: hourOptions, change: (value: string) => setHourFilter(value as HourFilter) },
+        ] as const).map((filter) => <label className="labor-detail__field" key={filter.key}>
           <span>{filter.label}</span>
-          <button type="button" className="labor-detail__trigger" aria-label={`${filter.label}: ${filter.value}`}
-            aria-expanded={openFilter === filter.key} aria-controls={openFilter === filter.key ? 'labor-detail-options' : undefined}
-            onClick={() => setOpenFilter(openFilter === filter.key ? null : filter.key)}><span>{filter.value}</span></button>
-        </div>)}
-        {filterActive && <button type="button" className="labor-detail__clear" onClick={() => { setSelectedDate(''); setSelectedProcess(''); setHourFilter('all'); setOpenFilter(null) }}>Limpiar filtros</button>}
+          <select className="labor-detail__select" value={filter.value} onChange={(event) => filter.change(event.target.value)}>
+            {filter.options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+          </select>
+        </label>)}
+        {filterActive && <button type="button" className="labor-detail__clear" onClick={() => { setSelectedDate(''); setSelectedProcess(''); setHourFilter('all') }}>Limpiar filtros</button>}
       </div>
-      {openFilter && <div id="labor-detail-options" className="labor-detail__options" role="group" aria-label={`Opciones de ${openFilter === 'day' ? 'día' : openFilter === 'process' ? 'proceso' : 'tipo de hora'}`}>
-        {options.map((option) => <button type="button" key={option.value} aria-pressed={selectedOption === option.value}
-          onClick={() => chooseFilter(option.value)}>{option.label}</button>)}
-      </div>}
     </div>}
     {detail.length > 0 ? <div className="labor-detail__scroll"><table className="labor-detail__table">
       <thead><tr>

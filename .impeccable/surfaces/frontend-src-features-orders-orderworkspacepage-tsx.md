@@ -34,6 +34,8 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
 
 ## Límites
 
+Los comentarios del 2026-10-04 priorizan el avance general por proceso, visible primero, seguido de Packing Lists. Incidencias conserva B · Casos y adopta exactamente la envolvente de los otros lectores, sin encabezado exterior duplicado, con contexto separado y resolución íntegra. Día, Proceso y Tipo de hora del tareo usan desplegables nativos que no agregan opciones en el flujo bajo los filtros. Conservan selección al cambiar de apartado, cálculos y permisos. Revisión: `.impeccable/review/ot-module-feedback-2026-10-04/qa.md`.
+
 La corrección del 2026-10-04 iguala a 12px el espacio antes y después de los indicadores. Personal agrega un índice con todas las personas, cada proceso real y los registros sin proceso informado; conserva actividad y estados de toda la OT. Horas agrega Resumen general, Horas por proceso con costos autorizados, Horas por persona y Detalle del tareo con sus filtros persistentes. No infiere relaciones por puesto ni crea información ausente. La siguiente corrección reduce todos los títulos de módulos a 16px y compacta índices, filas y márgenes: ver más datos sin sacrificar controles de 44px en celular. Esta petición explícita amplía las composiciones aprobadas, sin reemplazar las funciones existentes.
 
 La petición posterior del usuario añade a Alcance el mismo índice lateral de Resumen. Organiza Estructuras, Cantidades y aclaraciones, Tipos y plantillas, Sites heredados cuando existen y Guía de preparación. Conserva filtros y selección al cambiar de apartado. El selector de estructuras pasa a una franja horizontal; en celular el índice de apartados usa dos columnas. No agrega funciones operativas ni permisos.

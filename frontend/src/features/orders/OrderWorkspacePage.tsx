@@ -861,24 +861,22 @@ function OrderWorkspaceView({ orderId, renderHeader }: { orderId: number; render
 
   function renderProduction() {
     return <div className="ot-detail__stack">
+      <section className="surface" aria-labelledby="order-section-processes">
+        <SectionHeading
+          variant="inset"
+          icon="activity"
+          id="order-section-processes"
+          title="Avance general por proceso"
+          description="Resumen de consulta; la matriz editable está en Producción por OT."
+        />
+        {tracking.processes.length > 0 ? <div className="workspace-process-grid">{tracking.processes.map((process) => <article key={process.key} className="workspace-process"><div><strong>{process.name}</strong><StatusBadge status={process.status} /></div><b>{process.progress.toFixed(1)}%</b><ProgressBar value={process.progress} label={process.name} showLabel={false} /></article>)}</div> : <EmptyState icon={null} title="Sin avance por proceso" message="No hay procesos aplicables o datos de avance para esta OT." />}
+      </section>
       <section className="surface workspace-tracking-surface" aria-labelledby="order-section-lots">
         <SectionHeading variant="inset" icon="table" id="order-section-lots" title="Packing Lists"
           description="Selecciona un lote para consultar sus elementos, situación y avance por proceso."
           actions={capabilities.open_production && <Link className="button button--primary" to={productionOrderPath(order.number)}><Icon name="production" /> Abrir producción</Link>} />
         <SectionBoundary error={lotsError} refreshing={refreshing} retry={retrySection}><OrderLotReader lots={tracking.lots} /></SectionBoundary>
       </section>
-      <OrderChapter title="Avance general por proceso">
-      <section className="surface" aria-labelledby="order-section-processes">
-        <SectionHeading
-          variant="inset"
-          icon="activity"
-          id="order-section-processes"
-          title="Avance por proceso"
-          description="Resumen de consulta; la matriz editable está en Producción por OT."
-        />
-        {tracking.processes.length > 0 ? <div className="workspace-process-grid">{tracking.processes.map((process) => <article key={process.key} className="workspace-process"><div><strong>{process.name}</strong><StatusBadge status={process.status} /></div><b>{process.progress.toFixed(1)}%</b><ProgressBar value={process.progress} label={process.name} showLabel={false} /></article>)}</div> : <EmptyState icon={null} title="Sin avance por proceso" message="No hay procesos aplicables o datos de avance para esta OT." />}
-      </section>
-      </OrderChapter>
     </div>
   }
 
@@ -903,6 +901,7 @@ function OrderWorkspaceView({ orderId, renderHeader }: { orderId: number; render
       return <OrderLaborTab orderId={order.id} presentation="reader" />
     }
     if (tab === 'personnel') return renderPersonnel()
+    if (tab === 'incidents' && incidentsState === 'success' && incidents.length > 0) return renderIncidents()
     const body = tab === 'photos' ? renderPhotos()
         : tab === 'plans' ? renderDocuments('planos')
           : tab === 'incidents' ? renderIncidents()
