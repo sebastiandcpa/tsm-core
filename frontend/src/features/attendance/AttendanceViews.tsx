@@ -278,8 +278,6 @@ export function AttendanceReport({ incidents = false, onOpenTimesheet }: { incid
   const canJustify = useCan(ATTENDANCE_JUSTIFY_PERMISSION)
   const [justifying, setJustifying] = useState<DayRow | null>(null)
   const justifyTrigger = useRef<HTMLElement | null>(null)
-  const [expanded, setExpanded] = useState<string | null>(null)
-  const [animateCase, setAnimateCase] = useState(false)
   const prefix = incidents ? 'incidents' : 'history'
   const [from, setFrom] = useAttendancePreference(`${prefix}.from`, recentStart)
   const [to, setTo] = useAttendancePreference(`${prefix}.to`, today)
@@ -417,30 +415,19 @@ export function AttendanceReport({ incidents = false, onOpenTimesheet }: { incid
       <div className="attendance-case-list__labels" aria-hidden="true"><span>Fecha</span><span>Personal</span><span>Por revisar</span><span>Entrada</span><span>Salida</span><span>Acciones</span></div>
       {data.rows.map(row => {
         const key = `${row.date}-${row.person_id}`
-        const opened = expanded === key
-        const detailId = `attendance-case-${key}`
-        return <article key={key} className={`attendance-case${opened ? ' is-open' : ''}`} role="listitem" aria-label={`${row.name} · ${shortDate(row.date)}`}>
+        return <article key={key} className="attendance-case" role="listitem" aria-label={`${row.name} · ${shortDate(row.date)}`}>
           <div className="attendance-case__row">
             <time className="attendance-case__date" dateTime={row.date}>{shortDate(row.date)}</time>
             <div className="attendance-case__person"><div><strong>{row.name}</strong><small>{GROUP_LABELS[row.group]}</small></div></div>
             <div className="attendance-case__issue">{issueTags(row)}{row.provisional && <small>Jornada en curso · datos provisionales</small>}</div>
             <div className="attendance-case__mark attendance-case__mark--in"><small>Entrada</small>{stamp(row.first_in, true)}</div>
             <div className="attendance-case__mark attendance-case__mark--out"><small>Salida</small>{stamp(row.last_out, true)}</div>
-            <button type="button" className="button button--secondary attendance-case__toggle" aria-expanded={opened} aria-controls={detailId}
-              aria-label={`${opened ? 'Cerrar' : 'Revisar'} jornada de ${row.name} el ${shortDate(row.date)}`}
-              onClick={event => { setAnimateCase(event.detail > 0); setExpanded(opened ? null : key) }}>
-              {opened ? 'Cerrar' : 'Revisar'}<Icon name={opened ? 'chevronUp' : 'chevronDown'} size={14} />
+            <button type="button" className="button button--secondary attendance-case__toggle" aria-haspopup="dialog"
+              aria-label={`Revisar jornada de ${row.name} el ${shortDate(row.date)}`}
+              onClick={event => { detailTrigger.current = event.currentTarget; setDetail(row) }}>
+              Revisar
             </button>
           </div>
-          {opened && <div id={detailId} className={`attendance-case__detail attendance-detail${animateCase ? ' is-entering' : ''}`}>
-            <div className="attendance-case__context"><h3>Verifica las marcaciones</h3><p>{row.issues.includes('NO_RECORD') ? 'Todavía no hay marcaciones: comprueba el motivo antes de confirmar una falta.' : 'Compara las marcaciones con el horario. Los registros originales se conservan.'}</p></div>
-            <DayEvidence row={row} />
-            <div className="attendance-case__actions">
-              {canJustify && !!row.issues.length && <button type="button" className="button button--primary" aria-label={`Revisar las incidencias de ${row.name} el ${shortDate(row.date)}`} onClick={event => startResolution(row, row.issues[0], event.currentTarget)}>Registrar revisión</button>}
-              {canJustify && <button type="button" className="button button--secondary" aria-label={`Justificar la jornada de ${row.name} el ${shortDate(row.date)}`} onClick={event => { justifyTrigger.current = event.currentTarget; setJustifying(row) }}>Justificar</button>}
-              {onOpenTimesheet && <button type="button" className="button button--secondary" onClick={() => onOpenTimesheet(row.date)}>Abrir este día en Tareo<Icon name="forward" size={14} /></button>}
-            </div>
-          </div>}
         </article>
       })}
     </div>}
@@ -500,10 +487,11 @@ export function AttendanceReport({ incidents = false, onOpenTimesheet }: { incid
     {detail && <Modal onClose={() => setDetail(null)} returnFocus={detailTrigger.current} labelledBy="attendance-day-detail-title" dialogClassName="attendance-editor-dialog">
       <header className="workspace-modal__header"><h2 id="attendance-day-detail-title">{detail.name} · {shortDate(detail.date)}</h2><button type="button" className="attendance-editor-dialog__close" aria-label="Cerrar detalle" onClick={() => setDetail(null)}><Icon name="close" size={16} /></button></header>
       <div className="workspace-modal__body attendance-detail">
+        {incidents && <p className="attendance-register__note">{detail.issues.includes('NO_RECORD') ? 'Todavía no hay marcaciones: comprueba el motivo antes de confirmar una falta.' : 'Compara las marcaciones con el horario. Los registros originales se conservan.'}</p>}
         <DayEvidence row={detail} />
         {(onOpenTimesheet || canJustify) && <div className="attendance-register__pagination">
-            {canJustify && <button type="button" className="button button--secondary" onClick={() => { const row = detail; justifyTrigger.current = detailTrigger.current; setDetail(null); setJustifying(row) }}>Justificar</button>}
-            {canJustify && incidents && !!detail.issues.length && <button type="button" className="button button--secondary" onClick={() => { const row = detail; resolutionTrigger.current = detailTrigger.current; setDetail(null); startResolution(row, row.issues[0]) }}>Revisar incidencia</button>}
+            {canJustify && incidents && !!detail.issues.length && <button type="button" className="button button--primary" aria-label={`Revisar las incidencias de ${detail.name} el ${shortDate(detail.date)}`} onClick={() => { const row = detail; resolutionTrigger.current = detailTrigger.current; setDetail(null); startResolution(row, row.issues[0]) }}>Registrar revisión</button>}
+            {canJustify && <button type="button" className="button button--secondary" aria-label={`Justificar la jornada de ${detail.name} el ${shortDate(detail.date)}`} onClick={() => { const row = detail; justifyTrigger.current = detailTrigger.current; setDetail(null); setJustifying(row) }}>Justificar</button>}
           {onOpenTimesheet && <button type="button" className="button button--secondary" onClick={() => { const day = detail.date; setDetail(null); onOpenTimesheet(day) }}>Abrir este día en Tareo</button>}
         </div>}
       </div>

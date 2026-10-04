@@ -12,7 +12,7 @@ vi.mock('./attendanceReportExport', () => ({
 }))
 
 const response = (data: unknown) => ({ ok: true, status: 200, headers: new Headers({ 'content-type': 'application/json' }), json: async () => ({ data }) }) as Response
-afterEach(() => { cleanup(); sessionStorage.clear(); vi.unstubAllGlobals(); vi.clearAllMocks() })
+afterEach(() => { cleanup(); sessionStorage.clear(); vi.unstubAllGlobals(); vi.restoreAllMocks(); vi.clearAllMocks(); delete document.documentElement.dataset.nav })
 
 const cell = (overrides: Record<string, unknown> = {}) => ({
   jornal_minutes: 480, overtime_minutes: 180, special_minutes: 0, late_minutes: 0, goal_minutes: 480, adjustment: null,
@@ -62,6 +62,21 @@ it('suma las personas visibles en la fila total y la actualiza al filtrar', asyn
   expect(total().textContent).toContain('1 persona')
   expect(within(total()).getByText('16')).toBeTruthy()
   expect(within(total()).queryByText('24')).toBeNull()
+})
+
+it('muestra horas totales después de extras, incluye dominicales y actualiza el total visible al filtrar', async () => {
+  const withSunday = { ...sheet, people: sheet.people.map((person, index) => ({ ...person,
+    totals: { ...person.totals, special_minutes: index === 0 ? 90 : 0 },
+  })) }
+  vi.stubGlobal('fetch', vi.fn(async () => response(withSunday)))
+  render(<AttendanceTimesheet />)
+  const table = await screen.findByRole('table')
+  const headings = within(table).getAllByRole('columnheader').map(header => header.textContent)
+  expect(headings.indexOf('H. totalesTotal periodo')).toBe(headings.indexOf('H. extrasTotal periodo') + 1)
+  expect(table.querySelector('tbody .is-hours-total')?.textContent).toBe('20.5')
+  expect(table.querySelector('tfoot .is-hours-total')?.textContent).toBe('28.5')
+  await userEvent.type(screen.getByLabelText('Buscar personal'), 'Cabrera')
+  expect(table.querySelector('tfoot .is-hours-total')?.textContent).toBe('8')
 })
 
 it.each([
@@ -172,19 +187,44 @@ it('amplía la tabla junto con sus filtros y permite salir con Escape', async ()
   render(<SessionProvider user={{ id: 1, display_name: 'RR. HH.', roles: [], permissions: ['attendance.view', 'attendance.justify'] }}><AttendanceTimesheet /></SessionProvider>)
   await screen.findByText('Lamper Torres, Jose Ali')
   await userEvent.click(screen.getByRole('button', { name: 'Ampliar tabla' }))
-  const panel = screen.getByRole('region', { name: 'Tareo' })
+  const panel = screen.getByRole('dialog', { name: 'Tareo ampliado' })
+  expect(panel.getAttribute('aria-modal')).toBe('false')
   expect(panel.className).toContain('attendance-timesheet-panel--expanded')
   expect(within(panel).getByLabelText('Grupo')).toBeTruthy()
   expect(within(panel).getByRole('region', { name: 'Tabla de tareo' })).toBeTruthy()
   expect(document.body.style.overflow).toBe('')
   await userEvent.click(screen.getByRole('button', { name: /Lamper Torres, Jose Ali · Mar 22\/09 .*Falta salida/ }))
-  expect(screen.getByRole('dialog')).toBeTruthy()
+  expect(screen.getByRole('dialog', { name: /Lamper Torres, Jose Ali/ })).toBeTruthy()
   await userEvent.keyboard('{Escape}')
-  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(screen.queryByRole('dialog', { name: /Lamper Torres, Jose Ali/ })).toBeNull()
   expect(panel.className).toContain('attendance-timesheet-panel--expanded')
-  fireEvent.keyDown(window, { key: 'Escape' })
+  await userEvent.keyboard('{Escape}')
   expect(panel.className).not.toContain('attendance-timesheet-panel--expanded')
   expect(document.body.style.overflow).toBe('')
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Ampliar tabla' })))
+})
+
+it('reserva la navegación superior y lateral al ampliar y permite seguir usándola', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => response(sheet)))
+  vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() })))
+  document.documentElement.dataset.nav = 'rail'
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+    if (this.classList.contains('appbar')) return new DOMRect(64, 0, 1416, 58)
+    if (this.classList.contains('appbar__menu')) return new DOMRect(0, 0, 64, 668)
+    if (this.classList.contains('attendance-navigation')) return new DOMRect(76, 66, 1392, 110)
+    return new DOMRect()
+  })
+  const navigate = vi.fn()
+  render(<div className="app-shell"><header className="appbar"><nav className="appbar__menu"><button onClick={navigate}>Dashboard</button></nav></header><nav className="attendance-navigation"><button>Jornada</button></nav><AttendanceTimesheet /></div>)
+  await screen.findByText('Lamper Torres, Jose Ali')
+  await userEvent.click(screen.getByRole('button', { name: 'Ampliar tabla' }))
+  const panel = screen.getByRole('dialog', { name: 'Tareo ampliado' })
+  expect(panel.style.top).toBe('70px')
+  expect(panel.style.left).toBe('76px')
+  await userEvent.click(screen.getByRole('button', { name: 'Dashboard' }))
+  expect(navigate).toHaveBeenCalledOnce()
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Dashboard' }))
+  expect(screen.getByRole('dialog', { name: 'Tareo ampliado' })).toBeTruthy()
 })
 
 it('las fechas se aplican juntas con «Aplicar», no al elegir cada una', async () => {

@@ -48,6 +48,41 @@ afterEach(() => {
 })
 
 describe('AttendancePage', () => {
+  it('consulta todas las páginas de ayer y conserva el orden de las seis columnas', async () => {
+    const yesterday = new Date(Date.parse(`${today}T12:00:00Z`) - 86400000).toISOString().slice(0, 10)
+    const requests: string[] = []
+    vi.stubGlobal('fetch', vi.fn(async (path: RequestInfo | URL) => {
+      requests.push(String(path))
+      if (String(path).includes('/history?')) {
+        const params = new URL(String(path), 'http://localhost').searchParams
+        expect(params.get('from')).toBe(yesterday)
+        expect(params.get('to')).toBe(yesterday)
+        return json({ data: { total: 101, rows: params.get('page') === '1'
+          ? [{ person_id: 1, date: yesterday, last_out: `${yesterday}T16:22:00-05:00` }]
+          : [{ person_id: 101, date: yesterday, last_out: `${today}T04:10:00-05:00` }] } })
+      }
+      return json(snapshot({ people: [1, 101].map(id => ({ id, hikvision_person_id: String(id), name: `Persona ${id}`, document: String(id), group: 'PRODUCTION', active: true })) }))
+    }))
+    render(<AttendancePage />)
+    expect(await screen.findByText('16:22')).toBeTruthy()
+    expect(await screen.findByText('04:10')).toBeTruthy()
+    const table = screen.getByRole('region', { name: 'Tabla de personal de la jornada' })
+    const headings = within(table).getAllByRole('columnheader').map(header => header.textContent)
+    expect(headings).toEqual(['Personal', 'Ingreso', 'Salida', expect.stringMatching(/^Jornada/), expect.stringMatching(/^Salida de ayer/), 'Estado'])
+    expect(requests.filter(path => path.includes('/history?'))).toHaveLength(2)
+    expect(within(table).queryByText('Sin salida')).toBeNull()
+  })
+
+  it('distingue un fallo del histórico de una jornada sin salida registrada', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (path: RequestInfo | URL) => String(path).includes('/history?')
+      ? json({ error: { message: 'Servicio no disponible' } }, 503)
+      : json(snapshot({ people: [{ id: 1, hikvision_person_id: '1', name: 'Persona Uno', document: '1', group: 'PRODUCTION', active: true }] }))))
+    render(<AttendancePage />)
+    expect(await screen.findByText('No disponible')).toBeTruthy()
+    expect(screen.queryByText('Sin salida')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Persona Uno. Ver detalle de asistencia' })).toBeTruthy()
+  })
+
   it('conserva los minutos del servidor y separa las extras en curso al filtrar personal', async () => {
     const mark = (personId: number, eventType: string, time: string, id: string) => ({
       id, person_id: personId, device_id: 1, hikvision_event_id: Number(id),

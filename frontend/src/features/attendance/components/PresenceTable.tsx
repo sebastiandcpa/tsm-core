@@ -1,6 +1,5 @@
 import { memo } from 'react'
-import { initialsOf } from '../../../shared/ui/identity'
-import { formatTime } from '../presence'
+import { dayKey, formatTime } from '../presence'
 import { formatHours, type ShiftShape, type WorkdayHours } from '../workday'
 import { ShiftBar, ShiftScale, type ShiftAxis } from '../AttendanceVisuals'
 import {
@@ -40,7 +39,7 @@ function shiftSummary(row: PresenceRow, worked: WorkdayHours | undefined): strin
  * gastaría trabajo.
  */
 export const PresenceTable = memo(function PresenceTable({
-  rows, hours, shapes, axis, nowMinutes, onOpen,
+  rows, hours, shapes, axis, nowMinutes, onOpen, previousDay,
 }: {
   rows: PresenceRow[]
   /** Jornal y horas extras ya calculados por la página, por persona. */
@@ -51,18 +50,20 @@ export const PresenceTable = memo(function PresenceTable({
   axis: ShiftAxis
   nowMinutes: number
   onOpen: (personId: number, trigger: HTMLElement) => void
+  previousDay: { date: string; exits: Map<number, string>; status: string }
 }) {
   return (
     <div className="data-table-scroll" role="region" aria-label="Tabla de personal de la jornada" tabIndex={0}>
       <table className="data-table attendance-table attendance-table--approved">
+        <colgroup><col className="attendance-presence-col--person" /><col span={2} className="attendance-presence-col--time" /><col className="attendance-presence-col--shift" /><col className="attendance-presence-col--previous" /><col className="attendance-presence-col--status" /></colgroup>
         <thead>
           <tr>
             <th scope="col">Personal</th>
-            <th scope="col" className="col-status">Presencia</th>
             <th scope="col" className="is-time">Ingreso</th>
             <th scope="col" className="is-time">Salida</th>
             <th scope="col" className="col-shift">Jornada<ShiftScale axis={axis} /></th>
-            <th scope="col" className="col-open"><span className="sr-only">Detalle</span></th>
+            <th scope="col" className="is-time col-previous" title={`Última salida de la jornada del ${previousDay.date}`}>Salida de ayer<small>{previousDay.date.slice(8)}/{previousDay.date.slice(5, 7)}</small></th>
+            <th scope="col" className="col-status">Estado</th>
           </tr>
         </thead>
         <tbody>
@@ -71,6 +72,7 @@ export const PresenceTable = memo(function PresenceTable({
             const shape = shapes.get(row.person.id)
             const late = worked?.lateMinutes || 0
             const overtime = worked?.overtimeMinutes || 0
+            const previousExit = previousDay.exits.get(row.person.id)
             return (
               <tr key={row.person.id} className={STATUS_TONE[row.status]}>
                 <th scope="row">
@@ -80,7 +82,6 @@ export const PresenceTable = memo(function PresenceTable({
                     aria-label={`${row.person.name}. Ver detalle de asistencia`}
                     onClick={(event) => onOpen(row.person.id, event.currentTarget)}
                   >
-                    <span className="attendance-avatar" aria-hidden="true">{initialsOf(row.person.name)}</span>
                     <span className="attendance-identity__text"><strong>{row.person.name}</strong>
                     <small>
                       {GROUP_LABELS[row.person.group]}
@@ -88,20 +89,6 @@ export const PresenceTable = memo(function PresenceTable({
                     </small></span>
                   </button>
                 </th>
-                <td className="col-status">
-                  {/* Con motivo registrado, el estado ES el motivo: quien se
-                      fue a obra no es un «sin registro» que alguien deba ir a
-                      averiguar. La nota viaja en el título. */}
-                  <span
-                    className={`attendance-state ${STATUS_TONE[row.status]}`}
-                    title={row.justification?.note || undefined}
-                  >
-                    <span className="attendance-state__dot" aria-hidden="true" />
-                    {row.justification
-                      ? JUSTIFICATION_LABELS[row.justification.reason]
-                      : STATUS_LABELS[row.status]}
-                  </span>
-                </td>
                 <td className="is-time">
                   {row.firstIn
                     ? <span className={late ? 'attendance-late' : undefined}>
@@ -125,7 +112,24 @@ export const PresenceTable = memo(function PresenceTable({
                   )}
                   <span className="attendance-shift-hours"><span>Jornal <strong>{worked && worked.jornalMinutes > 0 ? formatHours(worked.jornalMinutes) : '—'}</strong></span>{overtime > 0 && <span className="attendance-overtime">Extras {formatHours(overtime)}</span>}</span>
                 </td>
-                <td className="col-open"><button type="button" className="attendance-open-button" aria-label={`Ver jornada de ${row.person.name}`} onClick={event => onOpen(row.person.id, event.currentTarget)}>Ver</button></td>
+                <td className="is-time col-previous">
+                  {previousExit ? <><strong>{formatTime(previousExit)}</strong>{dayKey(previousExit) !== previousDay.date && <small>{dayKey(previousExit).slice(8)}/{dayKey(previousExit).slice(5, 7)}</small>}</>
+                    : <span className="attendance-previous-empty">{previousDay.status === 'loading' ? 'Cargando…' : previousDay.status === 'error' ? 'No disponible' : 'Sin salida'}</span>}
+                </td>
+                <td className="col-status">
+                  {/* Con motivo registrado, el estado ES el motivo: quien se
+                      fue a obra no es un «sin registro» que alguien deba ir a
+                      averiguar. La nota viaja en el título. */}
+                  <span
+                    className={`attendance-state ${STATUS_TONE[row.status]}`}
+                    title={row.justification?.note || undefined}
+                  >
+                    <span className="attendance-state__dot" aria-hidden="true" />
+                    {row.justification
+                      ? JUSTIFICATION_LABELS[row.justification.reason]
+                      : STATUS_LABELS[row.status]}
+                  </span>
+                </td>
               </tr>
             )
           })}

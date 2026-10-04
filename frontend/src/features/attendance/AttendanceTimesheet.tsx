@@ -1,9 +1,9 @@
-import { Fragment, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from 'react'
 import { deleteJson, getJson, patchJson, postJson, putJson } from '../../shared/api/client'
 import { useCan } from '../../shared/session'
 import { ApiErrorNotice, EmptyState, SkeletonTable } from '../../shared/ui/PageState'
 import { Icon } from '../../shared/ui/Icon'
-import { Modal } from '../../shared/ui/Modal'
+import { Modal, useDialogChrome } from '../../shared/ui/Modal'
 import { JustifyForm } from './components/JustifyForm'
 import { initialsOf } from '../../shared/ui/identity'
 import { useResource } from './AttendanceViews'
@@ -359,24 +359,31 @@ export function AttendanceTimesheet() {
   useEffect(() => { setDownloadNotice(''); setPeriodError(null) }, [range, group, includeInactive])
   const trigger = useRef<HTMLElement | null>(null)
   const expandButton = useRef<HTMLButtonElement | null>(null)
+  const sheetPanel = useRef<HTMLElement | null>(null)
   const [expanded, setExpanded] = useState(false)
+  const [floatingBounds, setFloatingBounds] = useState<CSSProperties>({ inset: 12 })
+  useDialogChrome(sheetPanel, {
+    active: expanded, modal: false, returnFocus: expandButton.current,
+    onClose: () => { if (!document.querySelector('.workspace-modal')) setExpanded(false) },
+  })
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!expanded) return
     const desktop = window.matchMedia('(min-width: 1201px)')
-    const onResize = () => { if (!desktop.matches) setExpanded(false) }
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !document.querySelector('.workspace-modal')) {
-        setExpanded(false)
-        requestAnimationFrame(() => expandButton.current?.focus())
-      }
+    const updateBounds = () => {
+      if (!desktop.matches) { setExpanded(false); return }
+      const header = document.querySelector('.appbar')?.getBoundingClientRect()
+      const rail = document.documentElement.dataset.nav === 'rail'
+        ? document.querySelector('.appbar__menu')?.getBoundingClientRect() : null
+      setFloatingBounds({ top: Math.max(0, header?.bottom || 0) + 12,
+        left: Math.max(0, rail?.right || 0) + 12, right: 12, bottom: 12 })
     }
-    document.querySelector('.attendance-navigation')?.scrollIntoView?.({ block: 'start' })
-    desktop.addEventListener('change', onResize)
-    window.addEventListener('keydown', onKeyDown)
+    updateBounds()
+    desktop.addEventListener('change', updateBounds)
+    window.addEventListener('resize', updateBounds)
     return () => {
-      desktop.removeEventListener('change', onResize)
-      window.removeEventListener('keydown', onKeyDown)
+      desktop.removeEventListener('change', updateBounds)
+      window.removeEventListener('resize', updateBounds)
     }
   }, [expanded])
 
@@ -444,7 +451,7 @@ export function AttendanceTimesheet() {
   }), { people: 0, toReview: 0, cellsToReview: 0, manualDays: 0, jornal: 0, overtime: 0, special: 0 }), [people])
   const editable = (cell: TimesheetCell | undefined) => canJustify && periodStatus !== 'APPROVED' && periodStatus !== 'CLOSED' && !!cell && cell.state !== 'OFF'
 
-  return <section className={`workspace-panel attendance-register attendance-timesheet-panel${expanded ? ' attendance-timesheet-panel--expanded' : ''}`} aria-label="Tareo">
+  return <section ref={sheetPanel} className={`workspace-panel attendance-register attendance-timesheet-panel${expanded ? ' attendance-timesheet-panel--expanded' : ''}`} role={expanded ? 'dialog' : undefined} aria-modal={expanded ? false : undefined} tabIndex={expanded ? -1 : undefined} aria-label={expanded ? 'Tareo ampliado' : 'Tareo'} style={expanded ? floatingBounds : undefined}>
     <header className="attendance-sheet-bar">
       <div className="attendance-sheet-bar__title"><h2>{sheetTitle}</h2>{data && <span className={`attendance-sheet-status is-${periodStatus.toLowerCase()}`}>{periodLabels[periodStatus]}{summary?.cells_to_review ? ` · ${summary.cells_to_review} por revisar` : ''}</span>}</div>
       <div className="attendance-sheet-bar__actions">
@@ -493,23 +500,24 @@ export function AttendanceTimesheet() {
     {!!data?.people.length && <p className="attendance-register__note attendance-timesheet__detail-note">J = horas de jornal; H.S. = horas suplementarias. Los días sin marcación son pendientes de verificar, no ausencias confirmadas.</p>}
     {!loading && data && !people.length && <EmptyState title={onlyReview ? 'Nada por revisar' : 'Sin personal para mostrar'} message={onlyReview ? 'Todas las jornadas del periodo cuadran.' : 'Cambia el grupo, el periodo o la búsqueda.'} />}
     {!!people.length && data && <div className="attendance-timesheet" role="region" aria-label="Tabla de tareo" tabIndex={0}>
-      <table className="attendance-timesheet__table" style={{ width: `calc(var(--attendance-person-width, 190px) + ${data.days.length * 96 + 228}px)`, minWidth: `calc(var(--attendance-person-width, 190px) + ${data.days.length * 96 + 228}px)` }}>
-        <colgroup><col className="attendance-timesheet__person-column" /><col span={data.days.length * 2} className="attendance-timesheet__day-column" /><col span={3} className="attendance-timesheet__total-column" /></colgroup>
+      <table className="attendance-timesheet__table" style={{ width: `calc(var(--attendance-person-width, 190px) + ${data.days.length * 96 + 304}px)`, minWidth: `calc(var(--attendance-person-width, 190px) + ${data.days.length * 96 + 304}px)` }}>
+        <colgroup><col className="attendance-timesheet__person-column" /><col span={data.days.length * 2} className="attendance-timesheet__day-column" /><col span={4} className="attendance-timesheet__total-column" /></colgroup>
         <thead>
           <tr>
             <th rowSpan={2} scope="col" className="attendance-timesheet__who">Colaborador</th>
             {data.days.map(day => <th key={day.date} colSpan={2} scope="colgroup" className={day.sunday || day.holiday ? 'is-special' : undefined}>
               <span>{WEEKDAYS[day.weekday]}</span>{shortDate(day.date)}{day.holiday && <small>Feriado</small>}
             </th>)}
-            <th rowSpan={2} scope="col" className="is-total is-normal-total">H. normal</th>
-            <th rowSpan={2} scope="col" className="is-total is-extra-total">H. extras</th>
-            <th rowSpan={2} scope="col" className="is-total is-special-total">Dominical</th>
+            <th rowSpan={2} scope="col" className="is-total is-normal-total">H. normal<small>Total periodo</small></th>
+            <th rowSpan={2} scope="col" className="is-total is-extra-total">H. extras<small>Total periodo</small></th>
+            <th rowSpan={2} scope="col" className="is-total is-hours-total" title="Horas normales + extras + dominicales">H. totales<small>Total periodo</small></th>
+            <th rowSpan={2} scope="col" className="is-total is-special-total">Dominical<small>Total periodo</small></th>
           </tr>
           <tr>{data.days.map(day => <Fragment key={day.date}><th scope="col" className="is-sub">J</th><th scope="col" className="is-sub">H.S.</th></Fragment>)}</tr>
         </thead>
         <tbody>{people.map((person, index) => <Fragment key={person.person_id}>
           {(index === 0 || people[index - 1].payroll_type !== person.payroll_type) && <tr className="attendance-timesheet__block">
-            <th scope="rowgroup" colSpan={data.days.length * 2 + 4}>{person.payroll_type === 'PLANILLA' ? 'Planilla' : person.payroll_type === 'RHP' ? 'Recibo por honorarios' : 'Sin modalidad'}</th>
+            <th scope="rowgroup" colSpan={data.days.length * 2 + 5}>{person.payroll_type === 'PLANILLA' ? 'Planilla' : person.payroll_type === 'RHP' ? 'Recibo por honorarios' : 'Sin modalidad'}</th>
           </tr>}
           <tr className={person.review ? 'has-review' : undefined}>
           <th scope="row" className="attendance-timesheet__who">
@@ -535,6 +543,7 @@ export function AttendanceTimesheet() {
           })}
           <td className="is-total is-normal-total">{hoursOf(person.totals.jornal_minutes)}</td>
           <td className="is-total is-extra-total">{hoursOf(person.totals.overtime_minutes)}</td>
+          <td className="is-total is-hours-total">{hoursOf(person.totals.jornal_minutes + person.totals.overtime_minutes + person.totals.special_minutes) || '—'}</td>
           <td className="is-total is-special-total">{hoursOf(person.totals.special_minutes)}</td>
         </tr>
         </Fragment>)}</tbody>
@@ -550,6 +559,7 @@ export function AttendanceTimesheet() {
           })}
           <td className="is-total is-normal-total">{hoursOf(visibleTotals.jornal) || '—'}</td>
           <td className="is-total is-extra-total">{hoursOf(visibleTotals.overtime) || '—'}</td>
+          <td className="is-total is-hours-total">{hoursOf(visibleTotals.jornal + visibleTotals.overtime + visibleTotals.special) || '—'}</td>
           <td className="is-total is-special-total">{hoursOf(visibleTotals.special) || '—'}</td>
         </tr></tfoot>
       </table>

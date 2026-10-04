@@ -17,6 +17,7 @@ import {
   type AttendanceGroup, type PresenceStatus,
 } from './types'
 import { useAttendanceToday } from './useAttendanceToday'
+import { usePreviousDayExits } from './usePreviousDayExits'
 import { useMovementNoticeQueue } from './useMovementNoticeQueue'
 import { enableMovementSound, playMovementSound } from './movementSound'
 import './attendance.css'
@@ -121,6 +122,8 @@ export function AttendancePage() {
   const peopleById = useMemo(() => new Map(people.map((person) => [person.id, person])), [people])
   const devicesById = useMemo(() => new Map(devices.map((device) => [device.id, device])), [devices])
   const todayKey = snapshot.date || dayKey(now)
+  const previousDay = usePreviousDayExits(todayKey, view === 'today' && !loading && !error && people.length > 0)
+  const refreshToday = () => { refresh(); previousDay.refresh() }
   const movementNotices = useMovementNoticeQueue(snapshot.date, !loading && !error, view === 'today', events, peopleById)
   const lastNoticeId = useRef<string | null>(null)
 
@@ -398,7 +401,7 @@ export function AttendancePage() {
           {view === 'today' && <button
             type="button"
             className="button button--secondary"
-            onClick={refresh}
+            onClick={refreshToday}
             disabled={refreshing}
           >
             <Icon name="refresh" /> {refreshing ? 'Actualizando' : 'Actualizar'}
@@ -421,7 +424,7 @@ export function AttendancePage() {
 
 
       {staleError && (
-        <ApiErrorNotice error={staleError} retry={refresh} />
+        <ApiErrorNotice error={staleError} retry={refreshToday} />
       )}
 
       {/* Un terminal callado no es un error de la pantalla: es el equipo que
@@ -437,7 +440,7 @@ export function AttendancePage() {
           <button
             type="button"
             className="button button--secondary"
-            onClick={refresh}
+            onClick={refreshToday}
             disabled={refreshing}
           >Reintentar</button>
         </div>
@@ -472,7 +475,7 @@ export function AttendancePage() {
           </aside>
           <section className="workspace-panel attendance-today-panel" aria-label="Personal de la jornada">
             <header className="panel-header">
-              <h2>Personal de la jornada</h2>
+              <h2><Icon name="people" size={17} />Personal de la jornada</h2>
               <span>
                 {error || loading
                   ? 'Datos no disponibles'
@@ -512,7 +515,7 @@ export function AttendancePage() {
             </div>
 
             {loading && <SkeletonTable rows={8} />}
-            {!loading && error && <ApiErrorState error={error} retry={refresh} />}
+            {!loading && error && <ApiErrorState error={error} retry={refreshToday} />}
             {!loading && !error && rows.length === 0 && (
               <EmptyState
                 icon="people"
@@ -530,6 +533,7 @@ export function AttendancePage() {
                 axis={axis}
                 nowMinutes={nowMinutes}
                 onOpen={onOpen}
+                previousDay={previousDay}
               />
             )}
           </section>
@@ -544,7 +548,7 @@ export function AttendancePage() {
           devices={devicesById}
           now={minuteNow}
           day={todayKey}
-          onChanged={refresh}
+          onChanged={refreshToday}
           onClose={() => setOpenPerson(null)}
           returnFocus={openPerson?.trigger}
         />
