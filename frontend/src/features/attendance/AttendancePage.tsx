@@ -20,19 +20,13 @@ import { useAttendanceToday } from './useAttendanceToday'
 import { useMovementNoticeQueue } from './useMovementNoticeQueue'
 import { enableMovementSound, playMovementSound } from './movementSound'
 import './attendance.css'
-import { ATTENDANCE_AREAS, ATTENDANCE_VIEWS, AttendanceDevices, AttendancePeople, AttendanceReport, type AttendanceView } from './AttendanceViews'
+import './attendance-approved.css'
+import { AttendanceNavigation } from './AttendanceNavigation'
+import { ATTENDANCE_VIEWS, AttendanceDevices, AttendancePeople, AttendanceReport, type AttendanceView } from './AttendanceViews'
 import { AttendanceSchedules } from './AttendanceSchedules'
 import { AttendanceTimesheet } from './AttendanceTimesheet'
 import { AttendanceExports } from './AttendanceExports'
 import { AttendanceCalendar } from './AttendanceCalendar'
-import { AttendanceGlyph, type AttendanceGlyphName } from './AttendanceGlyph'
-
-/** Glifo de cada vista, del mismo juego que el MES. */
-const VIEW_GLYPHS: Record<AttendanceView, AttendanceGlyphName> = {
-  today: 'jornada', timesheet: 'tareo', history: 'historico', calendar: 'calendario', exports: 'reportes',
-  people: 'personal', schedules: 'horario', devices: 'terminal', incidents: 'incidencia',
-}
-
 const STATUS_ORDER: PresenceStatus[] = ['IN_PLANT', 'LEFT', 'NO_RECORD', 'JUSTIFIED']
 
 /**
@@ -97,7 +91,6 @@ export function AttendancePage() {
     return ATTENDANCE_VIEWS.some(([id]) => id === requested) ? requested as AttendanceView : 'today'
   })
   const canSeeDevices = useCan(ATTENDANCE_DEVICES_PERMISSION)
-  const area = ATTENDANCE_AREAS.find(item => item.views.includes(view)) || ATTENDANCE_AREAS[0]
   useEffect(() => {
     if (view === 'devices' && !canSeeDevices) setView('people')
   }, [view, canSeeDevices])
@@ -335,6 +328,25 @@ export function AttendancePage() {
   })
   const clock = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
 
+  const todaySummary = (<section className="summary-strip attendance-summary" aria-label="Resumen de la jornada">
+        {FOCUS_KPIS.map((kpi) => {
+          const selected = focus === kpi.id
+          return (
+            <button
+              key={kpi.id}
+              type="button"
+              className={`summary-cell summary-cell--filter ${kpi.tone ?? ''}${selected ? ' is-selected' : ''}`}
+              aria-pressed={selected}
+              onClick={() => applyFocus(kpi.id)}
+            >
+              <span><i className={kpi.dot} aria-hidden="true" />{kpi.label}</span>
+              <strong>{loading || error ? '—' : counts[kpi.id]}</strong>
+              <small>{error ? 'Datos no disponibles' : kpi.hint}</small>
+            </button>
+          )
+        })}
+      </section>)
+
   return (
     <section className="page attendance-page" aria-label="Control de asistencia">
       <header className="page-header">
@@ -380,26 +392,7 @@ export function AttendancePage() {
         </div>
       </header>
 
-      <nav className="attendance-navigation" aria-label="Control de asistencia">
-        <div className="attendance-areas" role="group" aria-label="Áreas de asistencia">
-          {ATTENDANCE_AREAS.map(item => (
-            <button key={item.id} type="button" aria-current={area.id === item.id ? 'true' : undefined}
-              onClick={() => { if (area.id !== item.id) setView(item.views[0]) }}>
-              {item.label}
-            </button>
-          ))}
-        </div>
-        <div className="attendance-subviews" role="group" aria-label={`Vistas de ${area.label}`}>
-        {area.views.map(id => ATTENDANCE_VIEWS.find(([key]) => key === id)!).filter(([id]) => id !== 'devices' || canSeeDevices).map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            aria-current={view === id ? 'page' : undefined}
-            onClick={() => setView(id)}
-          ><AttendanceGlyph name={VIEW_GLYPHS[id]} />{label}</button>
-        ))}
-        </div>
-      </nav>
+      <AttendanceNavigation view={view} onChange={setView} canSeeDevices={canSeeDevices} />
       {view === 'timesheet' && <AttendanceTimesheet />}
       {view === 'history' && <AttendanceReport key="history" onOpenTimesheet={openTimesheetDay} />}
       {view === 'calendar' && <AttendanceCalendar onOpenDay={date => { const url = new URL(window.location.href); url.searchParams.set('attendance_day', date); window.history.replaceState(window.history.state, '', url); setView('incidents') }} />}
@@ -410,29 +403,8 @@ export function AttendancePage() {
       {view === 'devices' && canSeeDevices && <AttendanceDevices />}
       {view === 'today' && <>
 
-      {/* Cuatro cifras de la jornada, todas del mismo tipo —gente— y todas
-          filtros de la tabla. El estado del terminal no vive aquí: no es una
-          medida del turno sino de la instalación, y mezclarlo obligaba a
-          recortar el modelo del equipo dentro de una celda de KPI. */}
-      <section className="summary-strip attendance-summary" aria-label="Resumen de la jornada">
-        {FOCUS_KPIS.map((kpi) => {
-          const selected = focus === kpi.id
-          return (
-            <button
-              key={kpi.id}
-              type="button"
-              className={`summary-cell summary-cell--filter ${kpi.tone ?? ''}${selected ? ' is-selected' : ''}`}
-              aria-pressed={selected}
-              onClick={() => applyFocus(kpi.id)}
-            >
-              <span><i className={kpi.dot} aria-hidden="true" />{kpi.label}</span>
-              <strong>{loading || error ? '—' : counts[kpi.id]}</strong>
-              <small>{error ? 'Datos no disponibles' : kpi.hint}</small>
-            </button>
-          )
-        })}
-      </section>
-      {!loading && !error && <p className="attendance-register__note attendance-today__detail-note">Esperados hoy: {expectedToday} · Sin jornada programada: {withoutShiftToday} · Domingo/feriado: {formatHours(specialTotal)}. «Justificadas» es información adicional y puede coincidir con otros estados.</p>}
+      {unconnected && todaySummary}
+
 
       {staleError && (
         <ApiErrorNotice error={staleError} retry={refresh} />
@@ -484,7 +456,8 @@ export function AttendancePage() {
                 : <MovementFeed events={feed} people={peopleById} onOpen={onOpen} fresh={movementNotices.fresh} />}
             </div>
           </aside>
-          <section className="workspace-panel" aria-label="Personal de la jornada">
+          <section className="workspace-panel attendance-today-panel" aria-label="Personal de la jornada">
+            {todaySummary}
             <header className="panel-header">
               <h2>Personal de la jornada</h2>
               <span>
@@ -570,6 +543,7 @@ export function AttendancePage() {
           ? `${movementNotices.current.name} ${movementNotices.current.type === 'OUT' ? 'salió' : 'ingresó'} a las ${movementNotices.current.time}`
           : ''}
       </p>
+      {!loading && !error && <p className="attendance-register__note attendance-today__detail-note">Esperados hoy: {expectedToday} · Sin jornada programada: {withoutShiftToday} · Domingo/feriado: {formatHours(specialTotal)}. «Justificadas» es información adicional y puede coincidir con otros estados.</p>}
       </>}
     </section>
   )

@@ -49,7 +49,7 @@ export interface ShiftAxis { from: number; to: number }
  */
 export function shiftAxis(nowMinutes: number, shapes: ShiftShape[] = []): ShiftAxis {
   let from = 6 * 60
-  let to = Math.min(24 * 60, Math.max(20 * 60, nowMinutes + 45))
+  let to = Math.min(24 * 60, Math.max(18 * 60, nowMinutes + 45))
   let night = false
   for (const shape of shapes) {
     const edges = [...shape.bands, ...(shape.window ? [shape.window] : [])]

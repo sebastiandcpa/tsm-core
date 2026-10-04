@@ -3,6 +3,7 @@ import { deleteJson, getJson, patchJson, postJson, putJson } from '../../shared/
 import { useCan } from '../../shared/session'
 import { ApiErrorNotice, EmptyState, SkeletonTable } from '../../shared/ui/PageState'
 import { Icon } from '../../shared/ui/Icon'
+import { ContextFilterPanel } from '../../shared/ui/ContextFilterPanel'
 import { RowActionMenu } from '../../shared/ui/RowActionMenu'
 import { Modal, useDialogChrome } from '../../shared/ui/Modal'
 import { initialsOf } from '../../shared/ui/identity'
@@ -24,15 +25,12 @@ export const ATTENDANCE_VIEWS: [AttendanceView, string][] = [
   ['today', 'Hoy'], ['timesheet', 'Tareo'], ['history', 'Histórico'], ['calendar', 'Calendario'], ['exports', 'Reportes'],
   ['people', 'Personal'], ['schedules', 'Horarios'], ['devices', 'Terminales'], ['incidents', 'Incidencias'],
 ]
-/**
- * Las nueve vistas agrupadas por el trabajo que resuelven (plantilla del
- * 2026-10-01): lo del día, lo que hay que revisar, la planilla y la
- * configuración. La primera vista de cada área es a la que lleva su pestaña.
- */
-export const ATTENDANCE_AREAS: { id: 'day' | 'review' | 'payroll' | 'setup'; label: string; views: AttendanceView[] }[] = [
+/** Las cinco áreas aprobadas conservan los enlaces de las nueve vistas. */
+export const ATTENDANCE_AREAS: { id: 'day' | 'payroll' | 'history' | 'incidents' | 'setup'; label: string; views: AttendanceView[] }[] = [
   { id: 'day', label: 'Jornada', views: ['today', 'calendar'] },
-  { id: 'review', label: 'Revisión', views: ['incidents', 'history'] },
   { id: 'payroll', label: 'Planilla', views: ['timesheet', 'exports'] },
+  { id: 'history', label: 'Histórico', views: ['history'] },
+  { id: 'incidents', label: 'Incidencias', views: ['incidents'] },
   { id: 'setup', label: 'Configuración', views: ['people', 'schedules', 'devices'] },
 ]
 interface Person {
@@ -181,15 +179,6 @@ const RESOLUTION_LABELS: Record<string, string> = {
   PENDING: 'Pendiente', REVIEW: 'En revisión', RESOLVED: 'Resuelta', DISMISSED: 'Descartada',
 }
 const shortDate = (key: string) => key.split('-').reverse().join('/')
-const WEEKDAY_SHORT = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb']
-const weekdayOf = (key: string) => WEEKDAY_SHORT[new Date(`${key}T12:00:00Z`).getUTCDay()]
-/** Lo que marcó ese día, en una línea: basta para saber qué falta. */
-function marksSummary(row: DayRow): string {
-  if (!row.first_in && !row.last_out) return 'Sin marcaciones'
-  if (!row.first_in) return `Sin ingreso, salida ${stamp(row.last_out, true)}`
-  return `Ingreso ${stamp(row.first_in, true)}${row.last_out ? `, salida ${stamp(row.last_out, true)}` : ', sin salida'}`
-}
-
 interface ReportShift { shape: ShiftShape; pendingMinute: number | null }
 
 function reportShift(row: DayRow, now: Date): ReportShift {
@@ -241,10 +230,56 @@ function reportShift(row: DayRow, now: Date): ReportShift {
   return { shape: { bands, window, open: currentOpen }, pendingMinute }
 }
 
+/** La consulta y la revisión muestran la misma evidencia, sin recalcular ni alterar marcas. */
+function DayEvidence({ row: detail }: { row: DayRow }) {
+  return <>
+        <dl className="attendance-detail__facts">
+          <div><dt>Horario</dt><dd>{detail.schedule}</dd></div>
+          <div><dt>Marcaciones</dt><dd>{STATES[detail.mark_status || detail.status] || detail.mark_status || detail.status}</dd></div>
+          <div><dt>Previstas</dt><dd>{formatHours(detail.expected_minutes || 0)}</dd></div>
+          <div><dt>Calculadas</dt><dd>{formatHours(detail.jornal_minutes)}</dd></div>
+          <div><dt>Para tareo</dt><dd>{formatHours(detail.approved_jornal_minutes ?? detail.jornal_minutes)} + {formatHours(detail.approved_overtime_minutes ?? detail.overtime_minutes)} extras</dd></div>
+          {detail.compliance && <div><dt>Cumplimiento</dt><dd>{COMPLIANCE[detail.compliance]}</dd></div>}
+        </dl>
+        {(detail.justification || detail.adjustment) && <section>
+          <h3>Motivos registrados</h3>
+          {detail.justification && <p><strong>{JUSTIFICATION_LABELS[detail.justification.reason]}</strong>{detail.justification.note && <> · {detail.justification.note}</>}</p>}
+          {detail.adjustment && <p><strong>Horas ajustadas en el tareo</strong> · {detail.adjustment.note}</p>}
+        </section>}
+        {!!(detail.raw_issues || detail.issues).length && <section>
+          <h3>Incidencias</h3>
+          <ul className="attendance-detail__list">{(detail.raw_issues || detail.issues).map(issue => {
+            const resolution = detail.incident_resolutions?.[issue]
+            return <li key={issue}>
+              <span>{ISSUES[issue] || issue}</span>
+              {resolution
+                ? <small>{RESOLUTION_LABELS[resolution.status] || resolution.status} · {resolution.note} · {resolution.reviewed_by || 'Sin responsable'} · {stamp(resolution.updated_at)}</small>
+                : <small>Pendiente</small>}
+            </li>
+          })}</ul>
+        </section>}
+        <section>
+          <h3>Marcaciones originales</h3>
+          {detail.marks?.length
+            ? <table className="attendance-detail__marks"><thead><tr><th>Hora</th><th>Sentido</th><th>Origen</th><th><span className="sr-only">Observación</span></th></tr></thead><tbody>
+              {detail.marks.map(mark => <tr key={mark.id}>
+                <td>{stamp(mark.occurred_at, true)}</td>
+                <td>{mark.event_type === 'IN' ? 'Ingreso' : 'Salida'}</td>
+                <td>{mark.source === 'DEVICE' ? mark.device_name || 'Terminal' : 'Manual'}</td>
+                <td>{[mark.duplicate && 'Duplicada', mark.inactive_at_ingest && 'Recibida durante la baja'].filter(Boolean).join(' · ')}</td>
+              </tr>)}
+            </tbody></table>
+            : <p className="attendance-register__note">Sin marcaciones este día.</p>}
+        </section>
+  </>
+}
+
 export function AttendanceReport({ incidents = false, onOpenTimesheet }: { incidents?: boolean; onOpenTimesheet?: (date: string) => void }) {
   const canJustify = useCan(ATTENDANCE_JUSTIFY_PERMISSION)
   const [justifying, setJustifying] = useState<DayRow | null>(null)
   const justifyTrigger = useRef<HTMLElement | null>(null)
+  const [expanded, setExpanded] = useState<string | null>(null)
+  const [animateCase, setAnimateCase] = useState(false)
   const prefix = incidents ? 'incidents' : 'history'
   const [from, setFrom] = useAttendancePreference(`${prefix}.from`, recentStart)
   const [to, setTo] = useAttendancePreference(`${prefix}.to`, today)
@@ -294,20 +329,6 @@ export function AttendanceReport({ incidents = false, onOpenTimesheet }: { incid
     for (const row of data?.rows || []) shifts.set(`${row.date}-${row.person_id}`, reportShift(row, now))
     return shifts
   }, [data?.rows])
-  // Incidencias: una tarjeta por persona con todos sus días, del más reciente
-  // al más antiguo; primero quien tiene más días por revisar.
-  const incidentPeople = useMemo(() => {
-    if (!incidents) return []
-    const byPerson = new Map<number, DayRow[]>()
-    for (const row of data?.rows || []) {
-      const list = byPerson.get(row.person_id)
-      if (list) list.push(row)
-      else byPerson.set(row.person_id, [row])
-    }
-    return Array.from(byPerson.values())
-      .map(rows => rows.slice().sort((a, b) => b.date.localeCompare(a.date)))
-      .sort((a, b) => b.length - a.length || a[0].name.localeCompare(b[0].name, 'es'))
-  }, [incidents, data?.rows])
   const reportAxis = useMemo(() => shiftAxis(0, Array.from(reportShifts.values(), item => item.pendingMinute === null
     ? item.shape
     : { ...item.shape, bands: [...item.shape.bands, { from: item.pendingMinute, to: item.pendingMinute + 1, kind: 'JORNAL' as const }] })), [reportShifts])
@@ -331,8 +352,8 @@ export function AttendanceReport({ incidents = false, onOpenTimesheet }: { incid
   function startResolution(row: DayRow, issue: string, trigger?: HTMLElement) {
     if (trigger) resolutionTrigger.current = trigger
     setResolving({ row, issue })
-    setResolutionStatus(row.incident_resolutions[issue]?.status || 'REVIEW')
-    setResolutionNote(row.incident_resolutions[issue]?.note || '')
+    setResolutionStatus(row.incident_resolutions?.[issue]?.status || 'REVIEW')
+    setResolutionNote(row.incident_resolutions?.[issue]?.note || '')
     setResolutionError(null)
   }
   async function saveResolution(event: FormEvent) {
@@ -347,14 +368,32 @@ export function AttendanceReport({ incidents = false, onOpenTimesheet }: { incid
     } catch (reason) { setResolutionError(reason as Error) } finally { setResolutionBusy(false) }
   }
   return <>
-    {!error && (data || lastFacets) && <InsightStrip label={incidents ? 'Filtrar incidencias' : 'Filtrar histórico'} className="attendance-report-summary" items={insightItems} busy={loading} />}
+    {!error && (data || lastFacets) && <InsightStrip label={incidents ? 'Filtrar incidencias' : 'Filtrar histórico'} className={`attendance-report-summary${incidents ? ' attendance-report-summary--incidents' : ''}`} items={insightItems} busy={loading} />}
     <section className={`workspace-panel attendance-register attendance-report-panel${incidents ? ' attendance-report-panel--incidents' : ''}`} aria-label={title}>
     <h2 className="sr-only">{title}</h2>
     <div className="attendance-register__intro"><p className="attendance-register__lead">{incidents
-      ? 'Jornadas cuyas marcaciones no cuadran con el horario. Tolerancia de ingreso: 15 minutos. «Sin registro» no es una falta confirmada.'
+      ? 'Abre una jornada para comparar el horario y sus marcaciones. «Sin registro» todavía necesita verificación.'
       : 'Una fila por persona y día, hasta 31 días. Las horas del día en curso son provisionales.'}</p>
       <button type="button" className="button button--secondary attendance-register__refresh attendance-register__refresh--desktop" onClick={refresh} disabled={loading}><Icon name="refresh" size={15} />Actualizar</button>
     </div>
+    {incidents ? <div className="attendance-case-toolbar">
+      <label>Buscar personal<input type="search" value={search} placeholder="Nombre, documento o código" onChange={event => change(setSearch)(event.target.value)} /></label>
+      <ContextFilterPanel context="Incidencias" active={Boolean(group || company || payrollType || includeInactive || from !== recentStart() || to !== today())}>
+        <div className="attendance-case-filter-fields">
+      <label>Desde<input type="date" value={from} max={to} onChange={event => change(setFrom)(event.target.value)} /></label>
+      <label>Hasta<input type="date" value={to} min={from} max={today()} onChange={event => change(setTo)(event.target.value)} /></label>
+      <GroupSelect value={group} onChange={change(setGroup)} />
+      <details className="attendance-extra-filters"><summary>Más filtros{(payrollType || company || includeInactive) ? ' · activos' : ''}</summary>
+        <div className="attendance-extra-filters__fields">
+          <label>Modalidad<select value={payrollType} onChange={event => change(setPayrollType)(event.target.value)}><option value="">Todas</option><option value="PLANILLA">Planilla</option><option value="RHP">Recibo por honorarios</option></select></label>
+          <label>Empresa<input type="search" value={company} onChange={event => change(setCompany)(event.target.value)} placeholder="Empresa exacta" /></label>
+          <label className="attendance-timesheet__toggle"><input type="checkbox" checked={includeInactive} onChange={event => { setIncludeInactive(event.target.checked); setPage(1) }} />Incluir inactivos</label>
+        </div>
+      </details>
+        </div>
+      </ContextFilterPanel>
+      <button type="button" className="button button--secondary" onClick={refresh} disabled={loading} aria-label="Actualizar incidencias"><Icon name="refresh" size={16} /><span className="sr-only">Actualizar incidencias</span></button>
+    </div> : <>
     <div className="attendance-register__filters attendance-register__filters--bar">
       <label>Desde<input type="date" value={from} max={to} onChange={event => change(setFrom)(event.target.value)} /></label>
       <label>Hasta<input type="date" value={to} min={from} max={today()} onChange={event => change(setTo)(event.target.value)} /></label>
@@ -369,28 +408,37 @@ export function AttendanceReport({ incidents = false, onOpenTimesheet }: { incid
       </details>
       <button type="button" className="button button--secondary attendance-register__refresh attendance-register__refresh--compact" onClick={refresh} disabled={loading}><Icon name="refresh" size={15} />Actualizar</button>
     </div>
+    </>}
     {error && <ApiErrorNotice error={error} retry={refresh} />}
     {loading && <SkeletonTable rows={6} />}
     {!loading && data && !data.rows.length && <EmptyState title={status ? 'Sin jornadas para este filtro' : incidents ? 'Sin incidencias en este rango' : 'Sin jornadas para mostrar'} message={status ? 'Selecciona otro indicador o pulsa el actual para ver todas las jornadas.' : 'Prueba otro rango de fechas o cambia los filtros.'} />}
-    {incidents && data && data.total > data.rows.length && <p className="attendance-register__note">Las tarjetas reúnen las jornadas de esta página por persona. Usa Siguiente para consultar las demás.</p>}
-    {incidents && !!data?.rows.length && <div className="attendance-incident-cards" role="list" aria-label="Incidencias por persona">
-      {incidentPeople.map(rows => {
-        const first = rows[0]
-        return <article key={first.person_id} className="attendance-incident-card" role="listitem" aria-label={`${first.name}: ${rows.length} ${rows.length === 1 ? 'jornada' : 'jornadas'} por revisar`}>
-          <header className="attendance-incident-card__head">
-            <span className="attendance-avatar is-none" aria-hidden="true">{initialsOf(first.name)}</span>
-            <div className="attendance-incident-card__who"><strong>{first.name}</strong><small>{GROUP_LABELS[first.group]} · {first.schedule}</small></div>
-            <span className="attendance-incident-card__count">{rows.length} {rows.length === 1 ? 'día' : 'días'}</span>
-          </header>
-          <ul className="attendance-incident-card__days">{rows.map(row => <li key={row.date}>
-            <button type="button" className="attendance-incident-card__date" aria-label={`Ver detalle de ${row.name} el ${shortDate(row.date)}`}
-              onClick={event => { detailTrigger.current = event.currentTarget; setDetail(row) }}><span>{weekdayOf(row.date)}</span>{shortDate(row.date).slice(0, 5)}</button>
-            <div className="attendance-incident-card__issues">{issueTags(row)}<small>{marksSummary(row)}</small></div>
-            {canJustify && <div className="attendance-incident-card__actions">
-              <button type="button" className="button button--secondary button--compact" aria-label={`Justificar la jornada de ${row.name} el ${shortDate(row.date)}`} onClick={event => { justifyTrigger.current = event.currentTarget; setJustifying(row) }}>Justificar</button>
-              {!!row.issues.length && <button type="button" className="button button--secondary button--compact" aria-label={`Revisar las incidencias de ${row.name} el ${shortDate(row.date)}`} onClick={event => startResolution(row, row.issues[0], event.currentTarget)}>Revisar</button>}
-            </div>}
-          </li>)}</ul>
+    {incidents && !loading && !!data?.rows.length && <div className="attendance-case-list" role="list" aria-label="Jornadas con incidencias">
+      <div className="attendance-case-list__labels" aria-hidden="true"><span>Personal</span><span>Fecha</span><span>Por revisar</span><span>Marcaciones</span><span /></div>
+      {data.rows.map(row => {
+        const key = `${row.date}-${row.person_id}`
+        const opened = expanded === key
+        const detailId = `attendance-case-${key}`
+        return <article key={key} className={`attendance-case${opened ? ' is-open' : ''}`} role="listitem" aria-label={`${row.name} · ${shortDate(row.date)}`}>
+          <div className="attendance-case__row">
+            <div className="attendance-case__person"><span className="attendance-avatar" aria-hidden="true">{initialsOf(row.name)}</span><div><strong>{row.name}</strong><small>{GROUP_LABELS[row.group]}</small></div></div>
+            <time className="attendance-case__date" dateTime={row.date}>{shortDate(row.date)}</time>
+            <div className="attendance-case__issue">{issueTags(row)}<small>{row.provisional ? 'Jornada en curso · datos provisionales' : 'Verifica esta jornada'}</small></div>
+            <div className="attendance-case__marks"><span><small>Ingreso</small>{stamp(row.first_in, true)}</span><span><small>Salida</small>{stamp(row.last_out, true)}</span></div>
+            <button type="button" className="button button--secondary attendance-case__toggle" aria-expanded={opened} aria-controls={detailId}
+              aria-label={`${opened ? 'Cerrar' : 'Revisar'} jornada de ${row.name} el ${shortDate(row.date)}`}
+              onClick={event => { setAnimateCase(event.detail > 0); setExpanded(opened ? null : key) }}>
+              {opened ? 'Cerrar' : 'Revisar'}<Icon name={opened ? 'chevronUp' : 'chevronDown'} size={14} />
+            </button>
+          </div>
+          {opened && <div id={detailId} className={`attendance-case__detail attendance-detail${animateCase ? ' is-entering' : ''}`}>
+            <div className="attendance-case__context"><h3>Verifica las marcaciones</h3><p>{row.issues.includes('NO_RECORD') ? 'Todavía no hay marcaciones: comprueba el motivo antes de confirmar una falta.' : 'Compara las marcaciones con el horario. Los registros originales se conservan.'}</p></div>
+            <DayEvidence row={row} />
+            <div className="attendance-case__actions">
+              {canJustify && !!row.issues.length && <button type="button" className="button button--primary" aria-label={`Revisar las incidencias de ${row.name} el ${shortDate(row.date)}`} onClick={event => startResolution(row, row.issues[0], event.currentTarget)}>Registrar revisión</button>}
+              {canJustify && <button type="button" className="button button--secondary" aria-label={`Justificar la jornada de ${row.name} el ${shortDate(row.date)}`} onClick={event => { justifyTrigger.current = event.currentTarget; setJustifying(row) }}>Justificar</button>}
+              {onOpenTimesheet && <button type="button" className="button button--secondary" onClick={() => onOpenTimesheet(row.date)}>Abrir este día en Tareo<Icon name="forward" size={14} /></button>}
+            </div>
+          </div>}
         </article>
       })}
     </div>}
@@ -450,44 +498,7 @@ export function AttendanceReport({ incidents = false, onOpenTimesheet }: { incid
     {detail && <Modal onClose={() => setDetail(null)} returnFocus={detailTrigger.current} labelledBy="attendance-day-detail-title" dialogClassName="attendance-editor-dialog">
       <header className="workspace-modal__header"><h2 id="attendance-day-detail-title">{detail.name} · {shortDate(detail.date)}</h2><button type="button" className="attendance-editor-dialog__close" aria-label="Cerrar detalle" onClick={() => setDetail(null)}><Icon name="close" size={16} /></button></header>
       <div className="workspace-modal__body attendance-detail">
-        <dl className="attendance-detail__facts">
-          <div><dt>Horario</dt><dd>{detail.schedule}</dd></div>
-          <div><dt>Marcaciones</dt><dd>{STATES[detail.mark_status || detail.status] || detail.mark_status || detail.status}</dd></div>
-          <div><dt>Previstas</dt><dd>{formatHours(detail.expected_minutes)}</dd></div>
-          <div><dt>Calculadas</dt><dd>{formatHours(detail.jornal_minutes)}</dd></div>
-          <div><dt>Para tareo</dt><dd>{formatHours(detail.approved_jornal_minutes)} + {formatHours(detail.approved_overtime_minutes)} extras</dd></div>
-          {detail.compliance && <div><dt>Cumplimiento</dt><dd>{COMPLIANCE[detail.compliance]}</dd></div>}
-        </dl>
-        {(detail.justification || detail.adjustment) && <section>
-          <h3>Motivos registrados</h3>
-          {detail.justification && <p><strong>{JUSTIFICATION_LABELS[detail.justification.reason]}</strong>{detail.justification.note && <> · {detail.justification.note}</>}</p>}
-          {detail.adjustment && <p><strong>Horas ajustadas en el tareo</strong> · {detail.adjustment.note}</p>}
-        </section>}
-        {!!detail.raw_issues.length && <section>
-          <h3>Incidencias</h3>
-          <ul className="attendance-detail__list">{detail.raw_issues.map(issue => {
-            const resolution = detail.incident_resolutions[issue]
-            return <li key={issue}>
-              <span>{ISSUES[issue] || issue}</span>
-              {resolution
-                ? <small>{RESOLUTION_LABELS[resolution.status] || resolution.status} · {resolution.note} · {resolution.reviewed_by || 'Sin responsable'} · {stamp(resolution.updated_at)}</small>
-                : <small>Pendiente</small>}
-            </li>
-          })}</ul>
-        </section>}
-        <section>
-          <h3>Marcaciones originales</h3>
-          {detail.marks.length
-            ? <table className="attendance-detail__marks"><thead><tr><th>Hora</th><th>Sentido</th><th>Origen</th><th><span className="sr-only">Observación</span></th></tr></thead><tbody>
-              {detail.marks.map(mark => <tr key={mark.id}>
-                <td>{stamp(mark.occurred_at, true)}</td>
-                <td>{mark.event_type === 'IN' ? 'Ingreso' : 'Salida'}</td>
-                <td>{mark.source === 'DEVICE' ? mark.device_name || 'Terminal' : 'Manual'}</td>
-                <td>{[mark.duplicate && 'Duplicada', mark.inactive_at_ingest && 'Recibida durante la baja'].filter(Boolean).join(' · ')}</td>
-              </tr>)}
-            </tbody></table>
-            : <p className="attendance-register__note">Sin marcaciones este día.</p>}
-        </section>
+        <DayEvidence row={detail} />
         {(onOpenTimesheet || canJustify) && <div className="attendance-register__pagination">
             {canJustify && <button type="button" className="button button--secondary" onClick={() => { const row = detail; justifyTrigger.current = detailTrigger.current; setDetail(null); setJustifying(row) }}>Justificar</button>}
             {canJustify && incidents && !!detail.issues.length && <button type="button" className="button button--secondary" onClick={() => { const row = detail; resolutionTrigger.current = detailTrigger.current; setDetail(null); startResolution(row, row.issues[0]) }}>Revisar incidencia</button>}

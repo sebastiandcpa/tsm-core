@@ -1,0 +1,155 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-10-03T15:34:27.794Z",
+  "title": "Design System: TSM Core · Estudio de Detalle por OT",
+  "extensions": {
+    "shadows": [
+      {
+        "name": "studio-dock",
+        "value": "0 8px 28px rgba(12,20,32,.16)",
+        "purpose": "Selector fijo de evaluación."
+      },
+      {
+        "name": "dialog",
+        "value": "0 16px 55px rgba(0,0,0,.25)",
+        "purpose": "Ventanas de interacción."
+      }
+    ],
+    "motion": [
+      {
+        "name": "css-ease",
+        "value": "cubic-bezier(.23,1,.32,1)",
+        "purpose": "Transiciones CSS del prototipo."
+      },
+      {
+        "name": "tween-ease",
+        "value": "1 - Math.pow(1 - t, 4)",
+        "purpose": "Interpolación de entradas, barras y luz en motion.js."
+      },
+      {
+        "name": "entry",
+        "value": "500–660ms",
+        "purpose": "Entrada de lectura por variante; sin demora de datos."
+      },
+      {
+        "name": "meter",
+        "value": "760ms",
+        "purpose": "Trazado de barras."
+      },
+      {
+        "name": "light",
+        "value": "1100ms",
+        "purpose": "Barrido transitorio de superficies."
+      },
+      {
+        "name": "fold",
+        "value": "300ms",
+        "purpose": "Expansión y cierre de capítulos."
+      },
+      {
+        "name": "identity-energy",
+        "value": "7s",
+        "purpose": "Línea de energía recurrente mientras Animación completa está ON."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "compact-desktop",
+        "value": "1200px"
+      },
+      {
+        "name": "stacked-panels",
+        "value": "900px"
+      },
+      {
+        "name": "mobile-studio",
+        "value": "680px"
+      },
+      {
+        "name": "native-section-picker",
+        "value": "540px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Botón primario",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Acción principal del estudio; selección suave y foco explícito.",
+      "html": "<button class=\"ds-btn-primary\" type=\"button\">Elegir este diseño</button>",
+      "css": ".ds-btn-primary{font-family:Figtree,'Segoe UI',sans-serif;background:var(--selected,#e9eef9);color:var(--brand,#24439a);border:1.5px solid transparent;border-radius:6px;padding:7px 11px;min-height:36px;font-size:12.5px;font-weight:600;cursor:pointer;transition:background-color 160ms cubic-bezier(.23,1,.32,1),color 160ms cubic-bezier(.23,1,.32,1),transform 200ms cubic-bezier(.23,1,.32,1),border-color 160ms cubic-bezier(.23,1,.32,1)}.ds-btn-primary:hover:not(:disabled){background:var(--selected,#e9eef9);border-color:var(--brand,#24439a)}.ds-btn-primary:focus-visible{outline:2px solid var(--brand,#24439a);outline-offset:3px}.ds-btn-primary:active{transform:translateY(1px)}.ds-btn-primary:disabled{cursor:default;opacity:.55}"
+    },
+    {
+      "name": "Campo de consulta",
+      "kind": "input",
+      "refersTo": "input-field",
+      "description": "Etiqueta semibold y campo compacto sobre papel.",
+      "html": "<label class=\"ds-field\">Buscar OT<input class=\"ds-input\" type=\"search\" placeholder=\"Número o cliente\"></label>",
+      "css": ".ds-field{font-family:Figtree,'Segoe UI',sans-serif;display:grid;gap:5px;color:var(--ink,#1c262e);font-size:12px;font-weight:600}.ds-input{font-family:Figtree,'Segoe UI',sans-serif;background:var(--paper,#fbfcfc);color:var(--ink,#1c262e);border:1px solid var(--strong,#aeb9bf);border-radius:4px;min-height:34px;padding:7px 9px;max-width:100%;font-size:13px;font-weight:400}.ds-input::placeholder{color:var(--muted,#596873);opacity:1}.ds-input:focus-visible{outline:2px solid var(--brand,#24439a);outline-offset:3px}"
+    },
+    {
+      "name": "Pestaña de sección",
+      "kind": "nav",
+      "refersTo": "module-tab-active",
+      "description": "Navegación horizontal; sección activa con tinta y papel invertidos.",
+      "html": "<div class=\"ds-tabs\" role=\"tablist\" aria-label=\"Secciones de la OT\"><button class=\"ds-tab\" type=\"button\" role=\"tab\" aria-selected=\"true\">Resumen</button><button class=\"ds-tab\" type=\"button\" role=\"tab\" aria-selected=\"false\" tabindex=\"-1\">Alcance</button></div>",
+      "css": ".ds-tabs{display:flex;gap:2px}.ds-tab{font-family:Figtree,'Segoe UI',sans-serif;background:transparent;color:var(--muted,#596873);border:1px solid transparent;border-radius:7px;padding:10px 13px;min-height:42px;font-size:12px;font-weight:600;cursor:pointer;transition:background-color 160ms cubic-bezier(.23,1,.32,1),color 160ms cubic-bezier(.23,1,.32,1),transform 200ms cubic-bezier(.23,1,.32,1)}.ds-tab[aria-selected=true]{background:var(--ink,#1c262e);color:var(--paper,#fbfcfc)}.ds-tab:hover:not([aria-selected=true]){background:var(--selected,#e9eef9)}.ds-tab:focus-visible{outline:2px solid var(--brand,#24439a);outline-offset:3px}.ds-tab:active{transform:translateY(1px)}"
+    },
+    {
+      "name": "Estado en proceso",
+      "kind": "chip",
+      "refersTo": "status-in-progress",
+      "description": "Etiqueta de estado pasiva, con forma y texto; no es un filtro.",
+      "html": "<span class=\"ds-status\"><i class=\"ds-status-dot\" aria-hidden=\"true\"></i>En Proceso</span>",
+      "css": ".ds-status{font-family:Figtree,'Segoe UI',sans-serif;display:inline-flex;align-items:center;gap:6px;padding:4px 7px;border-radius:3px;background:var(--progress-bg,#e9effc);color:var(--progress,#2156c4);font-size:11px;font-weight:600;white-space:nowrap;line-height:1.3}.ds-status-dot{display:inline-block;width:7px;height:7px;border:1px solid currentColor;border-radius:50%;background:linear-gradient(90deg,currentColor 50%,transparent 50%)}"
+    },
+    {
+      "name": "Panel de consulta",
+      "kind": "card",
+      "refersTo": "panel",
+      "description": "Tarea agrupada por borde y divisores; sin sombra de panel.",
+      "html": "<section class=\"ds-panel\"><header class=\"ds-panel-head\"><h2>Fechas de la OT</h2></header><div class=\"ds-panel-body\"><dl class=\"ds-facts\"><div class=\"ds-fact\"><dt>Inicio documental</dt><dd>14/09/2026</dd></div><div class=\"ds-fact\"><dt>Término documental</dt><dd>09/10/2026</dd></div></dl></div></section>",
+      "css": ".ds-panel{font-family:Figtree,'Segoe UI',sans-serif;background:var(--paper,#fbfcfc);color:var(--ink,#1c262e);border:1px solid var(--line,#d3dadd);border-radius:10px;box-shadow:none;overflow:hidden;min-width:0}.ds-panel-head{padding:16px 20px;border-bottom:1px solid var(--line,#d3dadd)}.ds-panel-head h2{margin:0;font-size:16px;font-weight:700;letter-spacing:-.015em}.ds-panel-body{padding:18px 20px}.ds-facts{margin:0}.ds-fact{display:grid;grid-template-columns:135px minmax(0,1fr);gap:13px;padding:13px 0;border-bottom:1px solid var(--line,#d3dadd);font-size:12.5px}.ds-fact:last-child{border:0}.ds-fact dt{color:var(--muted,#596873)}.ds-fact dd{margin:0;font-weight:600;line-height:1.45;overflow-wrap:anywhere}"
+    }
+  ],
+  "narrative": {
+    "northStar": "Instrumentos y expediente de fabricación",
+    "overview": "La placa de identidad del perfil, los instrumentos del dashboard y la lectura editorial de la landing conviven en un estudio compacto por sección. Fondo liso, Figtree local, Carbon y azul MES mantienen la identidad; lectores y capítulos relacionan una selección con su detalle.\n\nEste sistema describe únicamente el prototipo independiente. La cascada observada es demo.css seguida de concepts.css; concepts.js reorganiza contenido y motion.js aporta movimiento. Los valores registrados proceden del código construido, incluidas pequeñas diferencias locales respecto de frontend/src/styles/tokens.css. PRODUCT.md y DESIGN.md de la raíz conservan su autoridad sobre la app real; ninguna de las 44 variantes está elegida para implementarla.",
+    "keyCharacteristics": [
+      "Identidad común y estructuras independientes por sección.",
+      "Lectura compacta con divisores y cifras tabulares.",
+      "Iluminación y transiciones visibles con control para detenerlas.",
+      "Temas claro y oscuro; reflujo y desplazamiento interno en celular."
+    ],
+    "rules": [
+      {
+        "name": "Semantic Color",
+        "body": "Cada color de estado acompaña el significado y la etiqueta del registro; no se usa para fingir avance, finalización o disponibilidad.",
+        "section": "colors"
+      },
+      {
+        "name": "Read Before Motion",
+        "body": "Los datos están disponibles desde el inicio; ninguna transición pospone su lectura o la siguiente acción.",
+        "section": "elevation"
+      },
+      {
+        "name": "Independent Choice",
+        "body": "A–D cambia únicamente el módulo actual. Elegir registra esa preferencia y Mi combinación reúne las once elecciones sin convertirlas en cambios del producto.",
+        "section": "components"
+      }
+    ],
+    "dos": [
+      "**Do** reutilizar Figtree local, Carbon y los roles de color observados al ampliar este prototipo.",
+      "**Do** mantener cada selección junto a su detalle y cada cifra con unidad, etiqueta y contexto.",
+      "**Do** conservar tema, foco, acciones autorizadas y desplazamiento interno en celular.",
+      "**Do** identificar imágenes industriales como ilustrativas y cambios de datos como simulados."
+    ],
+    "donts": [
+      "**Don't** convertir las 44 exploraciones en decisiones de la app sin una elección explícita del usuario.",
+      "**Don't** representar falta de datos o de permiso mediante resultados numéricos inventados.",
+      "**Don't** usar color semántico como relleno ornamental ni texturas en el fondo general.",
+      "**Don't** declarar inspección visual completa, FPS medidos o integración con el MES a partir de este prototipo."
+    ]
+  }
+}

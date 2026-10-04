@@ -75,9 +75,9 @@ function scopeFor(permisos: Partial<OrderScope['permisos']> = {}, extra: Partial
   }
 }
 
-function renderTab(fetchMock: ReturnType<typeof vi.fn>, user: CurrentUser = office) {
+function renderTab(fetchMock: ReturnType<typeof vi.fn>, user: CurrentUser = office, presentation: 'table' | 'reader' = 'table') {
   vi.stubGlobal('fetch', fetchMock)
-  render(<MemoryRouter><SessionProvider user={user}><OrderScopeTab orderId={7} /></SessionProvider></MemoryRouter>)
+  render(<MemoryRouter><SessionProvider user={user}><OrderScopeTab orderId={7} presentation={presentation} /></SessionProvider></MemoryRouter>)
   return fetchMock
 }
 
@@ -92,6 +92,28 @@ afterEach(() => {
 })
 
 describe('Pestaña Alcance', () => {
+  it('el lector conserva selección múltiple y cambia el detalle al filtrar por tipo', async () => {
+    renderTab(vi.fn().mockResolvedValue(json({ data: scopeFor() })), office, 'reader')
+    const index = await screen.findByRole('navigation', { name: 'Seleccionar estructura' })
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Seleccionar T01' }))
+    await userEvent.click(within(index).getByRole('button', { name: /T04/ }))
+    expect(screen.getByRole('heading', { name: 'T04' })).toBeTruthy()
+    expect(screen.getByRole('region', { name: 'Acciones sobre la selección' }).textContent).toContain('1 seleccionada')
+    await userEvent.click(screen.getByRole('radio', { name: /Tipo A/ }))
+    expect(within(index).queryByRole('button', { name: /T04/ })).toBeNull()
+    expect(screen.getByRole('heading', { name: 'T01' })).toBeTruthy()
+    expect((screen.getByRole('checkbox', { name: 'Seleccionar T01' }) as HTMLInputElement).checked).toBe(true)
+    await userEvent.click(screen.getByRole('button', { name: 'Quitar selección' }))
+    expect(screen.queryByRole('region', { name: 'Acciones sobre la selección' })).toBeNull()
+  })
+
+  it('el lector sin permiso no expone edición ni selección múltiple', async () => {
+    renderTab(vi.fn().mockResolvedValue(json({ data: scopeFor({ editar: false, ampliar: false, aclarar: false, confirmar: false }) })), office, 'reader')
+    await screen.findByRole('navigation', { name: 'Seleccionar estructura' })
+    expect(screen.queryByRole('checkbox', { name: 'Seleccionar T01' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Asignar site' })).toBeNull()
+    expect(screen.getByRole('heading', { name: 'T01' })).toBeTruthy()
+  })
   it('resume documento frente a confirmado, estructuras por tipo y sites', async () => {
     renderTab(vi.fn().mockResolvedValue(json({ data: scopeFor() })))
 

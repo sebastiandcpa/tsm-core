@@ -9,7 +9,7 @@ const response = (data: unknown) => ({ ok: true, status: 200, headers: new Heade
 const person = { id: 1, name: 'Persona de prueba', hikvision_person_id: '1001', document: '', group: 'PRODUCTION', position: 'Operario', active: true, last_event_at: null }
 afterEach(() => { cleanup(); sessionStorage.clear(); vi.unstubAllGlobals() })
 
-it('reúne los días por persona y guarda la revisión en la fecha seleccionada', async () => {
+it('separa cada jornada, abre su evidencia y guarda la revisión en la fecha seleccionada', async () => {
   const row = { date: '2026-09-23', person_id: 1, name: 'Persona de prueba', group: 'PRODUCTION',
     first_in: null, last_out: null, jornal_minutes: 0, overtime_minutes: 0, late_minutes: 0,
     status: 'NO_RECORD', issues: ['NO_RECORD'], provisional: false, justification: null,
@@ -18,10 +18,15 @@ it('reúne los días por persona y guarda la revisión en la fecha seleccionada'
   const fetcher = vi.fn(async (_path: RequestInfo | URL, _options?: RequestInit) => response({ rows, total: 3, page: 1, page_size: 50 }))
   vi.stubGlobal('fetch', fetcher)
   render(<SessionProvider user={{ id: 1, display_name: 'RR. HH.', roles: [], permissions: ['attendance.view', 'attendance.justify'] }}><AttendanceReport incidents /></SessionProvider>)
-  const card = await screen.findByRole('listitem', { name: 'Persona de prueba: 2 jornadas por revisar' })
-  expect(card.querySelectorAll('li')).toHaveLength(2)
-  expect(screen.getByRole('list', { name: 'Incidencias por persona' }).querySelectorAll('article')).toHaveLength(2)
-  await userEvent.click(within(card).getByRole('button', { name: 'Revisar las incidencias de Persona de prueba el 22/09/2026' }))
+  const entry = await screen.findByRole('listitem', { name: 'Persona de prueba · 22/09/2026' })
+  expect(screen.getByRole('list', { name: 'Jornadas con incidencias' }).querySelectorAll('article')).toHaveLength(3)
+  const trigger = within(entry).getByRole('button', { name: 'Revisar jornada de Persona de prueba el 22/09/2026' })
+  expect(trigger.getAttribute('aria-expanded')).toBe('false')
+  await userEvent.click(trigger)
+  expect(trigger.getAttribute('aria-expanded')).toBe('true')
+  expect(within(entry).getByRole('heading', { name: 'Marcaciones originales' })).toBeTruthy()
+  expect(screen.queryByRole('dialog')).toBeNull()
+  await userEvent.click(within(entry).getByRole('button', { name: 'Revisar las incidencias de Persona de prueba el 22/09/2026' }))
   await userEvent.type(screen.getByLabelText('Motivo y evidencia'), 'Validación de ejemplo')
   await userEvent.click(screen.getByRole('button', { name: 'Guardar revisión' }))
   await waitFor(() => expect(fetcher.mock.calls.some(([path, options]) => String(path).endsWith('/people/1/incidents/2026-09-22/NO_RECORD') && options?.method === 'PUT')).toBe(true))
@@ -47,6 +52,7 @@ it('mantiene Modalidad y Empresa disponibles en Más filtros y aplica sus valore
   const fetcher = vi.fn(async (_path: RequestInfo | URL) => response({ rows: [], total: 0, page: 1, page_size: 50 }))
   vi.stubGlobal('fetch', fetcher)
   render(<AttendanceReport incidents />)
+  await userEvent.click(screen.getByText('Filtros', { selector: 'summary' }))
   await userEvent.click(screen.getByText('Más filtros', { selector: 'summary' }))
   await userEvent.selectOptions(screen.getByLabelText('Modalidad'), 'RHP')
   await userEvent.type(screen.getByLabelText('Empresa'), 'Ejemplo')
@@ -114,27 +120,36 @@ it.each([false, true])('abre la justificación de %s en una ventana sin mover fi
     status: 'INCOMPLETE', issues: ['MISSING_OUT'], provisional: false, justification: null, manual_hours: false }
   vi.stubGlobal('fetch', vi.fn(async () => response({ rows: [row], total: 1, page: 1, page_size: 50 })))
   render(<SessionProvider user={{ id: 1, display_name: 'Administración', roles: ['administracion'], permissions: ['attendance.view', 'attendance.justify'] }}><AttendanceReport incidents={incidents} /></SessionProvider>)
+  if (incidents) await userEvent.click(await screen.findByRole('button', { name: 'Revisar jornada de Persona de prueba el 23/09/2026' }))
   await userEvent.click(await screen.findByRole('button', { name: /Justificar la jornada de Persona/ }))
   expect(screen.getByRole('dialog', { name: /Persona de prueba/ })).toBeTruthy()
   expect(screen.getByRole('form', { name: /Justificar la jornada de Persona/ }).closest('table')).toBeNull()
-  if (incidents) expect(screen.getByRole('list', { name: 'Incidencias por persona' }).querySelectorAll('article')).toHaveLength(1)
+  if (incidents) expect(screen.getByRole('list', { name: 'Jornadas con incidencias' }).querySelectorAll('article')).toHaveLength(1)
   else expect(screen.getByRole('table').querySelectorAll('tbody tr')).toHaveLength(1)
 })
 
-it('muestra Justificar y Revisar directamente en cada incidencia', async () => {
+it.each([false, true])('abre cada incidencia y respeta el permiso de justificación %s', async (canJustify) => {
   const row = { date: '2026-09-23', person_id: 1, name: 'Persona de prueba', group: 'PRODUCTION',
     first_in: null, last_out: null, jornal_minutes: 0, overtime_minutes: 0, late_minutes: 0,
     status: 'NO_RECORD', issues: ['NO_RECORD'], provisional: false, justification: null,
     manual_hours: false, incident_resolutions: {} }
   vi.stubGlobal('fetch', vi.fn(async () => response({ rows: [row], total: 1, page: 1, page_size: 50 })))
-  render(<SessionProvider user={{ id: 1, display_name: 'Administración', roles: ['administracion'], permissions: ['attendance.view', 'attendance.justify'] }}><AttendanceReport incidents /></SessionProvider>)
-  await screen.findByRole('button', { name: 'Justificar la jornada de Persona de prueba el 23/09/2026' })
-  const rowElement = screen.getByRole('listitem', { name: 'Persona de prueba: 1 jornada por revisar' })
-  expect(rowElement.textContent).toContain('Sin registro')
-  expect(rowElement.textContent).not.toContain('Sin registro por verificar')
+  render(<SessionProvider user={{ id: 1, display_name: 'Administración', roles: ['administracion'], permissions: canJustify ? ['attendance.view', 'attendance.justify'] : ['attendance.view'] }}><AttendanceReport incidents /></SessionProvider>)
+  await userEvent.click(await screen.findByRole('button', { name: 'Revisar jornada de Persona de prueba el 23/09/2026' }))
+  const rowElement = screen.getByRole('listitem', { name: 'Persona de prueba · 23/09/2026' })
   expect(rowElement.querySelector('[title="Sin registro por verificar"]')).toBeTruthy()
-  await userEvent.click(screen.getByRole('button', { name: 'Revisar las incidencias de Persona de prueba el 23/09/2026' }))
-  expect(screen.getByRole('dialog', { name: /Revisar · Persona de prueba/ })).toBeTruthy()
+  expect(within(rowElement).getByText(/comprueba el motivo antes de confirmar una falta/)).toBeTruthy()
+  expect(!!within(rowElement).queryByRole('button', { name: /Justificar la jornada/ })).toBe(canJustify)
+  expect(!!within(rowElement).queryByRole('button', { name: /Revisar las incidencias/ })).toBe(canJustify)
+  if (canJustify) {
+    const action = within(rowElement).getByRole('button', { name: 'Revisar las incidencias de Persona de prueba el 23/09/2026' })
+    await userEvent.click(action)
+    expect(screen.getByRole('dialog', { name: /Revisar · Persona de prueba/ })).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: 'Cerrar revisión' }))
+    await waitFor(() => expect(document.activeElement).toBe(action))
+  }
+  await userEvent.click(within(rowElement).getByRole('button', { name: 'Cerrar jornada de Persona de prueba el 23/09/2026' }))
+  expect(within(rowElement).queryByRole('heading', { name: 'Marcaciones originales' })).toBeNull()
 })
 
 it('dibuja la jornada cerrada y deja una salida faltante como marca sin duración inventada', async () => {

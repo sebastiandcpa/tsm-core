@@ -1,0 +1,131 @@
+[
+  {
+    "case": "Elecciones independientes",
+    "passed": true
+  },
+  {
+    "case": "Elecciones conservadas al recargar",
+    "passed": true
+  },
+  {
+    "case": "Selección múltiple en Alcance C",
+    "passed": true
+  },
+  {
+    "case": "Site guardado en fichas y resultado visible",
+    "passed": true
+  },
+  {
+    "case": "Estación abierta se conserva al seleccionar",
+    "passed": true
+  },
+  {
+    "case": "Estación abierta se conserva al elegir diseño",
+    "passed": true
+  },
+  {
+    "case": "Mensajería A conserva borrador y aviso",
+    "passed": true
+  },
+  {
+    "case": "Mensajería B conserva borrador y aviso",
+    "passed": true
+  },
+  {
+    "case": "Mensajería C conserva borrador y aviso",
+    "passed": true
+  },
+  {
+    "case": "Mensajería D conserva borrador y aviso",
+    "passed": true
+  },
+  {
+    "case": "Aviso enviado con tildes y ñ en simulación",
+    "passed": true
+  },
+  {
+    "case": "Oficina sin HH vuelve a Resumen con su diseño correcto",
+    "passed": true,
+    "evidence": "Resumen B visible al retirar el permiso de HH; no se muestran 286,5 horas"
+  },
+  {
+    "case": "Planeamiento puede escribir mensajes",
+    "passed": true
+  },
+  {
+    "case": "Planta no muestra Mensajería ni Planos ni Alcance",
+    "passed": true
+  },
+  {
+    "case": "Planta consulta HH sin costos",
+    "passed": true
+  },
+  {
+    "case": "Reiniciar ejemplos conserva elecciones de diseño",
+    "passed": true
+  },
+  {
+    "case": "Restablecer elecciones deja once secciones por elegir",
+    "passed": true
+  },
+  {
+    "case": "Resumen D · Documento",
+    "passed": true
+  },
+  {
+    "case": "Resumen D · Fechas",
+    "passed": true
+  },
+  {
+    "case": "Resumen D · Horas",
+    "passed": true
+  },
+  {
+    "case": "Resumen D · Información",
+    "passed": true
+  },
+  {
+    "case": "Filtro propuesto por formato conserva solo XLSX",
+    "passed": true
+  },
+  {
+    "case": "Documento filtrado abre visor",
+    "passed": true
+  },
+  {
+    "case": "Plano C abre la segunda revisión",
+    "passed": true
+  },
+  {
+    "case": "Control Movimiento desactiva animaciones de barras",
+    "passed": true
+  },
+  {
+    "case": "Catálogo búsqueda sin resultados",
+    "passed": true
+  },
+  {
+    "case": "Filtro de OT terminadas",
+    "passed": true
+  },
+  {
+    "case": "Catálogo abre escenario 2026-0141",
+    "passed": true
+  },
+  {
+    "case": "Catálogo abre escenario 2026-0148",
+    "passed": true
+  },
+  {
+    "case": "Catálogo abre escenario 2026-0119",
+    "passed": true
+  },
+  {
+    "case": "Catálogo abre escenario 2026-0124",
+    "passed": true
+  },
+  {
+    "case": "Catálogo abre escenario 2026-0133",
+    "passed": true
+  }
+]

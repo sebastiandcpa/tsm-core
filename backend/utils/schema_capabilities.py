@@ -46,6 +46,7 @@ OPTIONAL_FABRICATION_START_REVISION = '20261001_0080'
 LABOR_LOTS_REVISION = '20261001_0081'
 LABOR_SCOPE_REVISION = '20261001_0082'
 PHOTO_QUEUE_REVISION = '20261002_0084'
+OT_HEADER_PHOTO_REVISION = '20261003_0085'
 
 #: La revisión más antigua sobre la que esta versión del código puede servir.
 #: Por debajo, los modelos mapean sin condición columnas que la base no tiene
@@ -126,6 +127,7 @@ class SchemaCapabilities:
     supports_optional_fabrication_start: bool = False
     #: 20261002_0084: reintentos con espera y estado del consumidor de fotos.
     supports_photo_queue: bool = False
+    supports_ot_header_photo: bool = False
 
 
 _capabilities_lock = Lock()
@@ -235,6 +237,7 @@ def _read_capabilities(engine):
         supports_labor_scope=_at_least(revision, LABOR_SCOPE_REVISION),
         supports_optional_fabrication_start=_at_least(revision, OPTIONAL_FABRICATION_START_REVISION),
         supports_photo_queue=_at_least(revision, PHOTO_QUEUE_REVISION),
+        supports_ot_header_photo=_at_least(revision, OT_HEADER_PHOTO_REVISION),
     )
 
 

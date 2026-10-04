@@ -13,6 +13,7 @@ import type {
   WorkspaceDocument,
   WorkspacePhoto,
   ImportantMessageLabel,
+  OrderHeaderCover,
 } from './types'
 import type { PageMeta } from '../../shared/types'
 
@@ -24,6 +25,14 @@ export interface OrderQuery {
   /** Rango sobre la fecha de inicio de la OT (AAAA-MM-DD). */
   startFrom?: string
   startTo?: string
+}
+
+export async function saveOrderHeaderPhoto(orderId: number, payload: {
+  kind: OrderHeaderCover['kind']; name: string; x: number; y: number; zoom: number
+  expected_version: number; image_data?: string
+}) {
+  const response = await postJson<{ data: OrderHeaderCover }>(`/api/v1/orders/${orderId}/header-photo`, payload)
+  return response.data
 }
 
 // Catalog-wide status counts (read_models/order_read_model._catalog_status_summary) —

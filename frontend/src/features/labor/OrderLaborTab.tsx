@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type CSSProperties } from 'react'
 import {
   getOrderLaborBreakdown,
   type LaborBreakdownRow,
   type LaborOrderBreakdown,
 } from './api'
 import { OrderLaborDetail } from './OrderLaborDetail'
+import { ProgressBar } from '../../shared/ui/ProgressBar'
 import './orderLaborTab.css'
 
 /**
@@ -51,7 +52,7 @@ function Cells({ row, withCost }: { row: LaborBreakdownRow; withCost: boolean })
   </>
 }
 
-export function OrderLaborTab({ orderId }: { orderId: number }) {
+export function OrderLaborTab({ orderId, presentation = 'table' }: { orderId: number; presentation?: 'table' | 'processes' }) {
   const [data, setData] = useState<LaborOrderBreakdown | null>(null)
   const [error, setError] = useState('')
 
@@ -134,9 +135,18 @@ export function OrderLaborTab({ orderId }: { orderId: number }) {
       tienen costo porque a esa persona le falta el jornal. Las horas sí cuentan.
     </p>}
 
+    {presentation === 'processes' && <section className="ot-labor-processes" aria-labelledby="labor-process-distribution">
+      <h3 id="labor-process-distribution">Horas por proceso</h3>
+      <div className="ot-labor-processes__list">{data.procesos.map((row, index) => <article key={row.proceso_id ?? row.proceso} style={{ '--ot-process-delay': `${Math.min(index, 5) * 60}ms` } as CSSProperties}>
+        <header><h4>{row.proceso}</h4><strong>{hours(row.horas_total)} <small>HH</small></strong></header>
+        <ProgressBar value={used > 0 ? number(row.horas_total) / used * 100 : 0} label={`Proporción de horas · ${row.proceso}`} showLabel={false} />
+        <dl><div><dt>Personas</dt><dd>{row.personas}</dd></div><div><dt>Jornal</dt><dd>{hours(row.horas_jornal)} h</dd></div><div><dt>Horas extra</dt><dd>{hours(row.horas_extra)} h</dd></div><div><dt>Días</dt><dd>{row.dias}</dd></div>{withCost && <div><dt>Costo</dt><dd>{money(row.costo)}</dd></div>}</dl>
+      </article>)}</div>
+    </section>}
+
     <OrderLaborDetail data={data} />
 
-    <section className="labor-tab__table-wrap">
+    {presentation === 'table' && <section className="labor-tab__table-wrap">
       <h3>Por proceso</h3>
       <table className="labor-tab__table">
         <thead>
@@ -165,7 +175,7 @@ export function OrderLaborTab({ orderId }: { orderId: number }) {
           </tr>
         </tfoot>
       </table>
-    </section>
+    </section>}
 
     <section className="labor-tab__table-wrap">
       <h3>Por persona</h3>

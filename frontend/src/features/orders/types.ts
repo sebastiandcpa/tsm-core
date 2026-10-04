@@ -394,7 +394,20 @@ export interface WorkspaceSectionError {
   status?: number
 }
 
+export interface OrderHeaderCover {
+  kind: 'photo' | 'illustration' | 'none'
+  image_url: string | null
+  name: string
+  x: number
+  y: number
+  zoom: number
+  version: number
+  updated_at: string
+  updated_by: string | null
+}
+
 export interface OrderWorkspace {
+  header_cover?: OrderHeaderCover | null
   order: OrderSummary
   tracking: {
     overall_progress: number
@@ -427,6 +440,8 @@ export interface OrderWorkspace {
     /** Lectura del contenido publicado, cada una con su permiso. */
     view_messages?: boolean
     view_photos?: boolean
+    edit_header_photo?: boolean
+    header_photo_available?: boolean
     view_documents?: boolean
     /** Pestaña completa de preparación; no limita el contexto del tareo. */
     view_scope?: boolean

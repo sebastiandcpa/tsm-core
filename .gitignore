@@ -64,6 +64,12 @@ credentials.json
 *.temp
 .pip-audit-cache/
 
+# Local validation/deployment output (may include private runtime receipts).
+output/qa/
+# Browser profiles are local session state, not design evidence.
+**/chrome-qa-profile/
+**/chromium-qa-profile/
+
 # Padron real de asistencia: lleva nombres de personas, no va al repositorio.
 backend/scripts/roster_groups.csv
 backend/scripts/attendance_agent_state.json

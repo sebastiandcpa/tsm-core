@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="4961" height="3508" viewBox="0 0 4961 3508" role="img" aria-labelledby="title desc">
+  <title id="title">TSM Core — diagrama UML de casos de uso</title>
+  <desc id="desc">Actores y casos de uso para una OT: planificación, tareo, fotografías, producción, Drive y cierre administrativo.</desc>
+  <defs>
+    <marker id="includeArrow" markerWidth="16" markerHeight="16" refX="14" refY="8" orient="auto"><path d="M0,0 L16,8 L0,16" fill="none" stroke="#657780" stroke-width="2"/></marker>
+    <marker id="extendArrow" markerWidth="16" markerHeight="16" refX="14" refY="8" orient="auto"><path d="M0,0 L16,8 L0,16" fill="none" stroke="#b57918" stroke-width="2"/></marker>
+    <style>
+      .title{font:700 86px Arial,sans-serif;fill:#17323d}.subtitle{font:400 36px Arial,sans-serif;fill:#50636c}.boundary{fill:#fbfcfc;stroke:#17323d;stroke-width:7}.boundaryTitle{font:700 36px Arial,sans-serif;fill:#17323d}.package{fill:#f2f7f7;stroke:#a9c3c6;stroke-width:4;stroke-dasharray:16 10}.packagePurple{fill:#f4f1fb;stroke:#b9add7;stroke-width:4;stroke-dasharray:16 10}.packageGreen{fill:#f0f7f1;stroke:#b1cfb6;stroke-width:4;stroke-dasharray:16 10}.packageTitle{font:700 30px Arial,sans-serif;fill:#315864}.usecase{fill:#e7f3f3;stroke:#237d7e;stroke-width:5}.usecasePurple{fill:#f0ecfa;stroke:#6959a6;stroke-width:5}.usecaseGreen{fill:#e5f3e7;stroke:#397c51;stroke-width:5}.usecaseWarn{fill:#fff2d9;stroke:#b57918;stroke-width:5}.ucText{font:600 27px Arial,sans-serif;fill:#17323d;text-anchor:middle}.actorLine{stroke:#667a83;stroke-width:4;fill:none}.rel{stroke:#657780;stroke-width:4;fill:none;stroke-dasharray:12 9;marker-end:url(#includeArrow)}.relAmber{stroke:#b57918;stroke-width:4;fill:none;stroke-dasharray:12 9;marker-end:url(#extendArrow)}.relLabel{font:700 24px Arial,sans-serif;fill:#657780}.relLabelAmber{font:700 24px Arial,sans-serif;fill:#b57918}.actorText{font:700 28px Arial,sans-serif;fill:#17323d;text-anchor:middle}.note{fill:#fff9ed;stroke:#b57918;stroke-width:4;stroke-dasharray:12 9}.noteText{font:400 25px Arial,sans-serif;fill:#6e531b;text-anchor:middle}.legend{font:400 25px Arial,sans-serif;fill:#fff}
+    </style>
+  </defs>
+  <rect width="4961" height="3508" fill="#f7f4ee"/>
+  <text x="180" y="150" class="title">TSM Core · diagrama UML de casos de uso</text>
+  <text x="180" y="218" class="subtitle">Qué puede hacer cada rol desde la creación de la OT hasta la fabricación y el cierre</text>
+  <g transform="translate(180 285)">
+    <rect width="4601" height="70" rx="18" fill="#17323d"/>
+    <line x1="35" y1="35" x2="135" y2="35" class="actorLine"/><text x="160" y="44" class="legend">Asociación actor–sistema</text>
+    <line x1="610" y1="35" x2="710" y2="35" class="rel"/><text x="735" y="44" class="legend">«include»</text>
+    <line x1="1020" y1="35" x2="1120" y2="35" class="relAmber"/><text x="1145" y="44" class="legend">«extend» / revisión</text>
+    <text x="3650" y="44" class="legend">A3 horizontal · UML</text>
+  </g>
+
+  <!-- actores -->
+  <g>
+    <circle cx="400" cy="780" r="34" fill="none" stroke="#17323d" stroke-width="6"/><path d="M400 814 V930 M340 855 H460 M400 930 L345 1020 M400 930 L455 1020" stroke="#17323d" stroke-width="6" fill="none"/>
+    <text x="400" y="1070" class="actorText"><tspan x="400">Comercial</tspan><tspan x="400" dy="35">consulta OT</tspan></text>
+    <circle cx="400" cy="1610" r="34" fill="none" stroke="#17323d" stroke-width="6"/><path d="M400 1644 V1760 M340 1685 H460 M400 1760 L345 1850 M400 1760 L455 1850" stroke="#17323d" stroke-width="6" fill="none"/>
+    <text x="400" y="1900" class="actorText"><tspan x="400">Producción</tspan><tspan x="400" dy="35">oficina</tspan></text>
+    <circle cx="400" cy="2420" r="34" fill="none" stroke="#17323d" stroke-width="6"/><path d="M400 2454 V2570 M340 2495 H460 M400 2570 L345 2660 M400 2570 L455 2660" stroke="#17323d" stroke-width="6" fill="none"/>
+    <text x="400" y="2710" class="actorText"><tspan x="400">Capturista</tspan><tspan x="400" dy="35">de planta</tspan></text>
+    <circle cx="400" cy="3040" r="34" fill="none" stroke="#17323d" stroke-width="6"/><path d="M400 3074 V3190 M340 3115 H460 M400 3190 L345 3280 M400 3190 L455 3280" stroke="#17323d" stroke-width="6" fill="none"/>
+    <text x="400" y="3330" class="actorText">Administración</text>
+  </g>
+  <g>
+    <circle cx="4610" cy="990" r="34" fill="none" stroke="#17323d" stroke-width="6"/><path d="M4610 1024 V1140 M4550 1065 H4670 M4610 1140 L4555 1230 M4610 1140 L4665 1230" stroke="#17323d" stroke-width="6" fill="none"/>
+    <text x="4610" y="1280" class="actorText"><tspan x="4610">Personal de</tspan><tspan x="4610" dy="35">producción</tspan></text>
+    <circle cx="4610" cy="2040" r="34" fill="none" stroke="#17323d" stroke-width="6"/><path d="M4610 2074 V2190 M4550 2115 H4670 M4610 2190 L4555 2280 M4610 2190 L4665 2280" stroke="#17323d" stroke-width="6" fill="none"/>
+    <text x="4610" y="2330" class="actorText"><tspan x="4610">Google</tspan><tspan x="4610" dy="35">Drive</tspan></text>
+  </g>
+
+  <!-- sistema -->
+  <rect x="900" y="430" width="3540" height="2890" rx="32" class="boundary"/>
+  <text x="980" y="515" class="boundaryTitle">Sistema TSM Core · ciclo de fabricación</text>
+
+  <rect x="1040" y="590" width="1480" height="760" rx="22" class="package"/>
+  <text x="1100" y="650" class="packageTitle">A. Planificación de OT</text>
+  <ellipse cx="1390" cy="800" rx="260" ry="78" class="usecase"/><text x="1390" y="790" class="ucText"><tspan x="1390">Crear / editar OT</tspan><tspan x="1390" dy="34">cliente · proyecto · fechas</tspan></text>
+  <ellipse cx="2100" cy="800" rx="260" ry="78" class="usecasePurple"/><text x="2100" y="790" class="ucText"><tspan x="2100">Cargar Packing List</tspan><tspan x="2100" dy="34">elementos · lotes</tspan></text>
+  <ellipse cx="1390" cy="1080" rx="260" ry="78" class="usecase"/><text x="1390" y="1070" class="ucText"><tspan x="1390">Definir ruta</tspan><tspan x="1390" dy="34">y procesos</tspan></text>
+  <ellipse cx="2100" cy="1080" rx="260" ry="78" class="usecase"/><text x="2100" y="1070" class="ucText"><tspan x="2100">Ajustar fecha real</tspan><tspan x="2100" dy="34">de fabricación</tspan></text>
+
+  <rect x="2720" y="590" width="1480" height="760" rx="22" class="package"/>
+  <text x="2780" y="650" class="packageTitle">B. Evidencia y tareo</text>
+  <ellipse cx="3070" cy="800" rx="260" ry="78" class="usecase"/><text x="3070" y="790" class="ucText"><tspan x="3070">Registrar tareo</tspan><tspan x="3070" dy="34">persona · OT · proceso</tspan></text>
+  <ellipse cx="3800" cy="800" rx="260" ry="78" class="usecase"/><text x="3800" y="790" class="ucText"><tspan x="3800">Subir fotos</tspan><tspan x="3800" dy="34">por mes y día</tspan></text>
+  <ellipse cx="3070" cy="1080" rx="260" ry="78" class="usecase"/><text x="3070" y="1070" class="ucText"><tspan x="3070">Identificar</tspan><tspan x="3070" dy="34">participantes</tspan></text>
+  <ellipse cx="3800" cy="1080" rx="290" ry="78" class="usecase"/><text x="3800" y="1070" class="ucText"><tspan x="3800">Cruzar foto + hora</tspan><tspan x="3800" dy="34">+ OT + proceso</tspan></text>
+
+  <rect x="1040" y="1480" width="1480" height="760" rx="22" class="packagePurple"/>
+  <text x="1100" y="1540" class="packageTitle">C. Producción y Packing List</text>
+  <ellipse cx="1390" cy="1690" rx="285" ry="78" class="usecasePurple"/><text x="1390" y="1680" class="ucText"><tspan x="1390">Recomendar personas</tspan><tspan x="1390" dy="34">según tareo + fotos</tspan></text>
+  <ellipse cx="2100" cy="1690" rx="285" ry="78" class="usecase"/><text x="2100" y="1680" class="ucText"><tspan x="2100">Asignar personal</tspan><tspan x="2100" dy="34">a elemento / proceso</tspan></text>
+  <ellipse cx="1390" cy="1980" rx="285" ry="78" class="usecase"/><text x="1390" y="1970" class="ucText"><tspan x="1390">Registrar sesiones</tspan><tspan x="1390" dy="34">avance e incidencias</tspan></text>
+  <ellipse cx="2100" cy="1980" rx="285" ry="78" class="usecaseGreen"/><text x="2100" y="1970" class="ucText"><tspan x="2100">Completar</tspan><tspan x="2100" dy="34">fabricación</tspan></text>
+
+  <rect x="2720" y="1480" width="1480" height="760" rx="22" class="packageGreen"/>
+  <text x="2780" y="1540" class="packageTitle">D. Publicación y cierre</text>
+  <ellipse cx="3070" cy="1690" rx="260" ry="78" class="usecase"/><text x="3070" y="1680" class="ucText"><tspan x="3070">Confirmar envío</tspan><tspan x="3070" dy="34">de lote</tspan></text>
+  <ellipse cx="3800" cy="1690" rx="260" ry="78" class="usecaseGreen"/><text x="3800" y="1680" class="ucText"><tspan x="3800">Publicar fotos</tspan><tspan x="3800" dy="34">en la OT</tspan></text>
+  <ellipse cx="3070" cy="1980" rx="260" ry="78" class="usecaseGreen"/><text x="3070" y="1970" class="ucText"><tspan x="3070">Mover archivo</tspan><tspan x="3070" dy="34">a Drive</tspan></text>
+  <ellipse cx="3800" cy="1980" rx="300" ry="78" class="usecaseGreen"/><text x="3800" y="1970" class="ucText"><tspan x="3800">Cerrar OT</tspan><tspan x="3800" dy="34">administrativamente</tspan></text>
+
+  <rect x="1040" y="2370" width="3160" height="700" rx="22" class="package"/>
+  <text x="1100" y="2430" class="packageTitle">E. Consulta, control y excepciones</text>
+  <ellipse cx="1700" cy="2600" rx="340" ry="82" class="usecase"/><text x="1700" y="2590" class="ucText"><tspan x="1700">Consultar seguimiento</tspan><tspan x="1700" dy="34">estado y costos por OT</tspan></text>
+  <ellipse cx="2800" cy="2600" rx="360" ry="82" class="usecaseWarn"/><text x="2800" y="2590" class="ucText"><tspan x="2800">Dejar foto pendiente</tspan><tspan x="2800" dy="34">por conflicto o dato faltante</tspan></text>
+  <ellipse cx="3800" cy="2600" rx="300" ry="82" class="usecaseWarn"/><text x="3800" y="2590" class="ucText"><tspan x="3800">Revisar</tspan><tspan x="3800" dy="34">auditoría</tspan></text>
+  <rect x="1450" y="2820" width="2050" height="130" rx="18" class="note"/><text x="2475" y="2875" class="noteText">La recomendación de personal nunca completa un Packing List sin selección explícita.</text>
+
+  <!-- asociaciones de actores -->
+  <path d="M470 890 H980 V2600 H1330" class="actorLine"/><path d="M470 890 H900 V800 H1120" class="actorLine"/>
+  <path d="M470 1710 H900 V800 H1120" class="actorLine"/><path d="M470 1710 H980 V1080 H1120" class="actorLine"/><path d="M470 1710 H980 V1690 H1100" class="actorLine"/><path d="M470 1710 H980 V1980 H1100" class="actorLine"/><path d="M470 1710 H980 V2600 H1360" class="actorLine"/>
+  <path d="M470 2520 H820 V800 H3540" class="actorLine"/><path d="M470 2520 H900 V1080 H2780" class="actorLine"/>
+  <path d="M470 3140 H820 V2600 H3500" class="actorLine"/><path d="M470 3140 H900 V1980 H3500" class="actorLine"/>
+  <path d="M4450 1100 H4200 V800 H4060" class="actorLine"/><path d="M4450 2150 H4200 V1980 H3330" class="actorLine"/>
+
+  <!-- relaciones UML -->
+  <path d="M1650 800 H1840" class="rel"/><text x="1745" y="760" class="relLabel">«include»</text>
+  <path d="M2320 1080 H2720 V800 H2810" class="rel"/><text x="2450" y="1035" class="relLabel">«include»</text>
+  <path d="M3800 1158 V1570 H3200" class="rel"/><text x="3860" y="1390" class="relLabel">«include»</text>
+  <path d="M3330 1690 H3540" class="rel"/><text x="3435" y="1650" class="relLabel">«include»</text>
+  <path d="M3800 1768 V1900 H3330" class="rel"/><text x="3880" y="1840" class="relLabel">«include»</text>
+  <path d="M3330 1980 H3500" class="rel"/><text x="3415" y="1940" class="relLabel">«include»</text>
+  <path d="M1675 1980 H1800 V1690 H1815" class="rel"/><text x="1710" y="1810" class="relLabel">«include»</text>
+  <path d="M2100 2058 V2520 H2400" class="rel"/><text x="2180" y="2350" class="relLabel">«include»</text>
+  <path d="M3000 2600 H3450" class="relAmber"/><text x="3180" y="2560" class="relLabelAmber">«extend»</text>
+
+  <text x="180" y="3440" class="subtitle">Nota: las asociaciones muestran quién usa el sistema; «include» señala una acción necesaria y «extend» una excepción o revisión.</text>
+</svg>

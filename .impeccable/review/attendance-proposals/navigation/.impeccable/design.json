@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-10-03T17:57:36.188Z",
+  "title": "Design System: Navegación de asistencia — provisional",
+  "extensions": {
+    "motion": [
+      {
+        "name": "navigation-selection",
+        "value": "260ms",
+        "purpose": "Superficie compartida; sin transición con teclado o movimiento apagado. Conserva reduced-motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "navigation-mobile",
+        "value": "600px"
+      },
+      {
+        "name": "navigation-narrow",
+        "value": "360px"
+      }
+    ]
+  },
+  "components": [],
+  "narrative": {
+    "northStar": "",
+    "overview": "Capa provisional: disposición ship exclusiva de #navigation, sin aceptación del usuario. Reemplaza únicamente la sección anterior de navegación.",
+    "keyCharacteristics": [],
+    "rules": [],
+    "dos": [],
+    "donts": []
+  }
+}

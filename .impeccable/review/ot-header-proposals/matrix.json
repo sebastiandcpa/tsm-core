@@ -1,0 +1,1234 @@
+[
+  {
+    "variant": "A",
+    "theme": "light",
+    "size": "desktop",
+    "animation": [
+      "header-franja-arrive",
+      "header-fill"
+    ],
+    "buttons": [
+      {
+        "font": "12.5px",
+        "minWidth": "auto",
+        "padding": "0px 12px",
+        "rect": {
+          "bottom": 307,
+          "height": 34,
+          "left": 1028.5,
+          "right": 1112.275001525879,
+          "top": 273,
+          "width": 83.7750015258789,
+          "x": 1028.5,
+          "y": 273
+        },
+        "text": " Avisos"
+      },
+      {
+        "font": "12.5px",
+        "minWidth": "auto",
+        "padding": "4px 14px",
+        "rect": {
+          "bottom": 308,
+          "height": 36,
+          "left": 1120.2750244140625,
+          "right": 1232.4625244140625,
+          "top": 272,
+          "width": 112.1875,
+          "x": 1120.2750244140625,
+          "y": 272
+        },
+        "text": " Mensajería"
+      },
+      {
+        "font": "12.5px",
+        "minWidth": "auto",
+        "padding": "0px 12px",
+        "rect": {
+          "bottom": 307,
+          "height": 34,
+          "left": 1240.4625244140625,
+          "right": 1388.800033569336,
+          "top": 273,
+          "width": 148.33750915527344,
+          "x": 1240.4625244140625,
+          "y": 273
+        },
+        "text": " Volver al catálogo"
+      }
+    ],
+    "header": {
+      "bottom": 540.5999908447266,
+      "height": 291.3999938964844,
+      "left": 16,
+      "right": 1413.5999755859375,
+      "top": 249.1999969482422,
+      "width": 1397.5999755859375,
+      "x": 16,
+      "y": 249.1999969482422
+    },
+    "height": 950,
+    "invalid": false,
+    "overflow": false,
+    "progress": "62.5",
+    "scrollY": 0,
+    "title": "2026-0138",
+    "width": 1440
+  },
+  {
+    "variant": "B",
+    "theme": "light",
+    "size": "desktop",
+    "animation": [
+      "header-split-left",
+      "header-split-right",
+      "header-fill"
+    ],
+    "buttons": [
+      {
+        "font": "12.5px",
+        "minWidth": "auto",
+        "padding": "0px 12px",
+        "rect": {
+          "bottom": 515.6000061035156,
+          "height": 34,
+          "left": 42,
+          "right": 125.7750015258789,
+          "top": 481.6000061035156,
+          "width": 83.7750015258789,
+          "x": 42,
+          "y": 481.6000061035156
+        },
+        "text": " Avisos"
+      },
+      {
+        "font": "12.5px",
+        "minWidth": "auto",
+        "padding": "4px 14px",
+        "rect": {
+          "bottom": 516.6000061035156,
+          "height": 36,
+          "left": 133.77500915527344,
+          "right": 245.96250915527344,
+          "top": 480.6000061035156,
+          "width": 112.1875,
+          "x": 133.77500915527344,
+          "y": 480.6000061035156
+        },
+        "text": " Mensajería"
+      },
+      {
+        "font": "12.5px",
+        "minWidth": "auto",
+        "padding": "0px 12px",
+        "rect": {
+          "bottom": 515.6000061035156,
+          "height": 34,
+          "left": 253.96250915527344,
+          "right": 402.3000183105469,
+          "top": 481.6000061035156,
+          "width": 148.33750915527344,
+          "x": 253.96250915527344,
+          "y": 481.6000061035156
+        },
+        "text": " Volver al catálogo"
+      }
+    ],
+    "header": {
+      "bottom": 542.5999908447266,
+      "height": 293.3999938964844,
+      "left": 16,
+      "right": 1413.5999755859375,
+      "top": 249.1999969482422,
+      "width": 1397.5999755859375,
+      "x": 16,
+      "y": 249.1999969482422
+    },
+    "height": 950,
+    "invalid": false,
+    "overflow": false,
+    "progress": "62.5",
+    "scrollY": 0,
+    "title": "2026-0138",
+    "width": 1440
+  },
+  {
+    "variant": "C",
+    "theme": "light",
+    "size": "desktop",
+    "animation": [
+      "header-measure-arrive",
+      "header-fill"
+    ],
+    "buttons": [
+      {
+        "font": "12.5px",
+        "minWidth": "auto",
+        "padding": "0px 12px",
+        "rect": {
+          "bottom": 307,
+          "height": 34,
+          "left": 1028.5,
+          "right": 1112.275001525879,
+          "top": 273,
+          "width": 83.7750015258789,
+          "x": 1028.5,
+          "y": 273
+        },
+        "text": " Avisos"
+      },
+      {
+        "font": "12.5px",
+        "minWidth": "auto",
+        "padding": "4px 14px",
+        "rect": {
+          "bottom": 308,
+          "height": 36,
+          "left": 1120.2750244140625,
+          "right": 1232.4625244140625,
+          "top": 272,
+          "width": 112.1875,
+          "x": 1120.2750244140625,
+          "y": 272
+        },
+        "text": " Mensajería"
+      },
+      {
+        "font": "12.5px",
+        "minWidth": "auto",
+        "padding": "0px 12px",
+        "rect": {
+          "bottom": 307,
+          "height": 34,
+          "left": 1240.4625244140625,
+          "right": 1388.800033569336,
+          "top": 273,
+          "width": 148.33750915527344,
+          "x": 1240.4625244140625,
+          "y": 273
+        },
+        "text": " Volver al catálogo"
+      }
+    ],
+    "header": {
+      "bottom": 581.0000152587891,
+      "height": 331.8000183105469,
+      "left": 16,
+      "right": 1413.5999755859375,
+      "top": 249.1999969482422,
+      "width": 1397.5999755859375,
+      "x": 16,
+      "y": 249.1999969482422
+    },
+    "height": 950,
+    "invalid": false,
+    "overflow": false,
+    "progress": "62.5",
+    "scrollY": 0,
+    "title": "2026-0138",
+    "width": 1440
+  },
+  {
+    "variant": "D",
+    "theme": "light",
+    "size": "desktop",
+    "animation": [
+      "header-record-arrive",
+      "header-fill",
+      "header-index-arrive",
+      "header-index-arrive",
+      "header-index-arrive"
+    ],
+    "buttons": [
+      {
+        "font": "12.5px",
+        "minWidth": "auto",
+        "padding": "0px 12px",
+        "rect": {
+          "bottom": 538.3999938964844,
+          "height": 34,
+          "left": 24,
+          "right": 107.7750015258789,
+          "top": 504.3999938964844,
+          "width": 83.7750015258789,
+          "x": 24,
+          "y": 504.3999938964844
+        },
+        "text": " Avisos"
+      },
+      {
+        "font": "12.5px",
+        "minWidth": "auto",
+        "padding": "4px 14px",
+        "rect": {
+          "bottom": 539.3999938964844,
+          "height": 36,
+          "left": 115.7750015258789,
+          "right": 227.9625015258789,
+          "top": 503.3999938964844,
+          "width": 112.1875,
+          "x": 115.7750015258789,
+          "y": 503.3999938964844
+        },
+        "text": " Mensajería"
+      },
+      {
+        "font": "12.5px",
+        "minWidth": "auto",
+        "padding": "0px 12px",
+        "rect": {
+          "bottom": 538.3999938964844,
+          "height": 34,
+          "left": 235.96250915527344,
+          "right": 384.3000183105469,
+          "top": 504.3999938964844,
+          "width": 148.33750915527344,
+          "x": 235.96250915527344,
+          "y": 504.3999938964844
+        },
+        "text": " Volver al catálogo"
+      }
+    ],
+    "header": {
+      "bottom": 565.4000091552734,
+      "height": 316.20001220703125,
+      "left": 16,
+      "right": 1413.5999755859375,
+      "top": 249.1999969482422,
+      "width": 1397.5999755859375,
+      "x": 16,
+      "y": 249.1999969482422
+    },
+    "height": 950,
+    "invalid": false,
+    "overflow": false,
+    "progress": "62.5",
+    "scrollY": 0,
+    "title": "2026-0138",
+    "width": 1440
+  },
+  {
+    "variant": "A",
+    "theme": "dark",
+    "size": "desktop",
+    "animation": [
+      "header-franja-arrive",
+      "header-fill"
+    ],
+    "buttons": [
+      {
+        "font": "12.5px",
+        "minWidth": "auto",
+        "padding": "0px 12px",
+        "rect": {
+          "bottom": 307,
+          "height": 34,
+          "left": 1028.5,
+          "right": 1112.275001525879,
+          "top": 273,
+          "width": 83.7750015258789,
+          "x": 1028.5,
+          "y": 273
+        },
+        "text": " Avisos"
+      },
+      {
+        "font": "12.5px",
+        "minWidth": "auto",
+        "padding": "4px 14px",
+        "rect": {
+          "bottom": 308,
+          "height": 36,
+          "left": 1120.2750244140625,
+          "right": 1232.4625244140625,
+          "top": 272,
+          "width": 112.1875,
+          "x": 1120.2750244140625,
+          "y": 272
+        },
+        "text": " Mensajería"
+      },
+      {
+        "font": "12.5px",
+        "minWidth": "auto",
+        "padding": "0px 12px",
+        "rect": {
+          "bottom": 307,
+          "height": 34,
+          "left": 1240.4625244140625,
+          "right": 1388.800033569336,
+          "top": 273,
+          "width": 148.33750915527344,
+          "x": 1240.4625244140625,
+          "y": 273
+        },
+        "text": " Volver al catálogo"
+      }
+    ],
+    "header": {
+      "bottom": 540.5999908447266,
+      "height": 291.3999938964844,
+      "left": 16,
+      "right": 1413.5999755859375,
+      "top": 249.1999969482422,
+      "width": 1397.5999755859375,
+      "x": 16,
+      "y": 249.1999969482422
+    },
+    "height": 950,
+    "invalid": false,
+    "overflow": false,
+    "progress": "62.5",
+    "scrollY": 0,
+    "title": "2026-0138",
+    "width": 1440
+  },
+  {
+    "variant": "B",
+    "theme": "dark",
+    "size": "desktop",
+    "animation": [
+      "header-split-left",
+      "header-split-right",
+      "header-fill"
+    ],
+    "buttons": [
+      {
+        "font": "12.5px",
+        "minWidth": "auto",
+        "padding": "0px 12px",
+        "rect": {
+          "bottom": 515.6000061035156,
+          "height": 34,
+          "left": 42,
+          "right": 125.7750015258789,
+          "top": 481.6000061035156,
+          "width": 83.7750015258789,
+          "x": 42,
+          "y": 481.6000061035156
+        },
+        "text": " Avisos"
+      },
+      {
+        "font": "12.5px",
+        "minWidth": "auto",
+        "padding": "4px 14px",
+        "rect": {
+          "bottom": 516.6000061035156,
+          "height": 36,
+          "left": 133.77500915527344,
+          "right": 245.96250915527344,
+          "top": 480.6000061035156,
+          "width": 112.1875,
+          "x": 133.77500915527344,
+          "y": 480.6000061035156
+        },
+        "text": " Mensajería"
+      },
+      {
+        "font": "12.5px",
+        "minWidth": "auto",
+        "padding": "0px 12px",
+        "rect": {
+          "bottom": 515.6000061035156,
+          "height": 34,
+          "left": 253.96250915527344,
+          "right": 402.3000183105469,
+          "top": 481.6000061035156,
+          "width": 148.33750915527344,
+          "x": 253.96250915527344,
+          "y": 481.6000061035156
+        },
+        "text": " Volver al catálogo"
+      }
+    ],
+    "header": {
+      "bottom": 542.5999908447266,
+      "height": 293.3999938964844,
+      "left": 16,
+      "right": 1413.5999755859375,
+      "top": 249.1999969482422,
+      "width": 1397.5999755859375,
+      "x": 16,
+      "y": 249.1999969482422
+    },
+    "height": 950,
+    "invalid": false,
+    "overflow": false,
+    "progress": "62.5",
+    "scrollY": 0,
+    "title": "2026-0138",
+    "width": 1440
+  },
+  {
+    "variant": "C",
+    "theme": "dark",
+    "size": "desktop",
+    "animation": [
+      "header-measure-arrive",
+      "header-fill"
+    ],
+    "buttons": [
+      {
+        "font": "12.5px",
+        "minWidth": "auto",
+        "padding": "0px 12px",
+        "rect": {
+          "bottom": 307,
+          "height": 34,
+          "left": 1028.5,
+          "right": 1112.275001525879,
+          "top": 273,
+          "width": 83.7750015258789,
+          "x": 1028.5,
+          "y": 273
+        },
+        "text": " Avisos"
+      },
+      {
+        "font": "12.5px",
+        "minWidth": "auto",
+        "padding": "4px 14px",
+        "rect": {
+          "bottom": 308,
+          "height": 36,
+          "left": 1120.2750244140625,
+          "right": 1232.4625244140625,
+          "top": 272,
+          "width": 112.1875,
+          "x": 1120.2750244140625,
+          "y": 272
+        },
+        "text": " Mensajería"
+      },
+      {
+        "font": "12.5px",
+        "minWidth": "auto",
+        "padding": "0px 12px",
+        "rect": {
+          "bottom": 307,
+          "height": 34,
+          "left": 1240.4625244140625,
+          "right": 1388.800033569336,
+          "top": 273,
+          "width": 148.33750915527344,
+          "x": 1240.4625244140625,
+          "y": 273
+        },
+        "text": " Volver al catálogo"
+      }
+    ],
+    "header": {
+      "bottom": 581.0000152587891,
+      "height": 331.8000183105469,
+      "left": 16,
+      "right": 1413.5999755859375,
+      "top": 249.1999969482422,
+      "width": 1397.5999755859375,
+      "x": 16,
+      "y": 249.1999969482422
+    },
+    "height": 950,
+    "invalid": false,
+    "overflow": false,
+    "progress": "62.5",
+    "scrollY": 0,
+    "title": "2026-0138",
+    "width": 1440
+  },
+  {
+    "variant": "D",
+    "theme": "dark",
+    "size": "desktop",
+    "animation": [
+      "header-record-arrive",
+      "header-fill",
+      "header-index-arrive",
+      "header-index-arrive",
+      "header-index-arrive"
+    ],
+    "buttons": [
+      {
+        "font": "12.5px",
+        "minWidth": "auto",
+        "padding": "0px 12px",
+        "rect": {
+          "bottom": 538.3999938964844,
+          "height": 34,
+          "left": 24,
+          "right": 107.7750015258789,
+          "top": 504.3999938964844,
+          "width": 83.7750015258789,
+          "x": 24,
+          "y": 504.3999938964844
+        },
+        "text": " Avisos"
+      },
+      {
+        "font": "12.5px",
+        "minWidth": "auto",
+        "padding": "4px 14px",
+        "rect": {
+          "bottom": 539.3999938964844,
+          "height": 36,
+          "left": 115.7750015258789,
+          "right": 227.9625015258789,
+          "top": 503.3999938964844,
+          "width": 112.1875,
+          "x": 115.7750015258789,
+          "y": 503.3999938964844
+        },
+        "text": " Mensajería"
+      },
+      {
+        "font": "12.5px",
+        "minWidth": "auto",
+        "padding": "0px 12px",
+        "rect": {
+          "bottom": 538.3999938964844,
+          "height": 34,
+          "left": 235.96250915527344,
+          "right": 384.3000183105469,
+          "top": 504.3999938964844,
+          "width": 148.33750915527344,
+          "x": 235.96250915527344,
+          "y": 504.3999938964844
+        },
+        "text": " Volver al catálogo"
+      }
+    ],
+    "header": {
+      "bottom": 565.4000091552734,
+      "height": 316.20001220703125,
+      "left": 16,
+      "right": 1413.5999755859375,
+      "top": 249.1999969482422,
+      "width": 1397.5999755859375,
+      "x": 16,
+      "y": 249.1999969482422
+    },
+    "height": 950,
+    "invalid": false,
+    "overflow": false,
+    "progress": "62.5",
+    "scrollY": 0,
+    "title": "2026-0138",
+    "width": 1440
+  },
+  {
+    "variant": "A",
+    "theme": "light",
+    "size": "mobile",
+    "animation": [
+      "header-franja-arrive",
+      "header-fill"
+    ],
+    "buttons": [
+      {
+        "font": "11px",
+        "minWidth": "auto",
+        "padding": "0px 9px",
+        "rect": {
+          "bottom": 589.2999877929688,
+          "height": 44,
+          "left": 32.79999923706055,
+          "right": 106.12500381469728,
+          "top": 545.2999877929688,
+          "width": 73.32500457763672,
+          "x": 32.79999923706055,
+          "y": 545.2999877929688
+        },
+        "text": " Avisos"
+      },
+      {
+        "font": "11px",
+        "minWidth": "auto",
+        "padding": "4px 14px",
+        "rect": {
+          "bottom": 585.2999877929688,
+          "height": 36,
+          "left": 112.125,
+          "right": 216.9375,
+          "top": 549.2999877929688,
+          "width": 104.8125,
+          "x": 112.125,
+          "y": 549.2999877929688
+        },
+        "text": " Mensajería"
+      },
+      {
+        "font": "11px",
+        "minWidth": "auto",
+        "padding": "0px 9px",
+        "rect": {
+          "bottom": 639.2999877929688,
+          "height": 44,
+          "left": 32.79999923706055,
+          "right": 162.96250534057617,
+          "top": 595.2999877929688,
+          "width": 130.16250610351562,
+          "x": 32.79999923706055,
+          "y": 595.2999877929688
+        },
+        "text": " Volver al catálogo"
+      }
+    ],
+    "header": {
+      "bottom": 885.6000366210938,
+      "height": 477.8000183105469,
+      "left": 16,
+      "right": 364,
+      "top": 407.8000183105469,
+      "width": 348,
+      "x": 16,
+      "y": 407.8000183105469
+    },
+    "height": 844,
+    "invalid": false,
+    "overflow": false,
+    "progress": "62.5",
+    "scrollY": 0,
+    "title": "2026-0138",
+    "width": 390
+  },
+  {
+    "variant": "B",
+    "theme": "light",
+    "size": "mobile",
+    "animation": [
+      "header-split-left",
+      "header-split-right",
+      "header-fill"
+    ],
+    "buttons": [
+      {
+        "font": "11px",
+        "minWidth": "auto",
+        "padding": "0px 9px",
+        "rect": {
+          "bottom": 586.5,
+          "height": 44,
+          "left": 32,
+          "right": 105.32500457763672,
+          "top": 542.5,
+          "width": 73.32500457763672,
+          "x": 32,
+          "y": 542.5
+        },
+        "text": " Avisos"
+      },
+      {
+        "font": "11px",
+        "minWidth": "auto",
+        "padding": "4px 14px",
+        "rect": {
+          "bottom": 582.5,
+          "height": 36,
+          "left": 111.32500457763672,
+          "right": 216.13750457763672,
+          "top": 546.5,
+          "width": 104.8125,
+          "x": 111.32500457763672,
+          "y": 546.5
+        },
+        "text": " Mensajería"
+      },
+      {
+        "font": "11px",
+        "minWidth": "auto",
+        "padding": "0px 9px",
+        "rect": {
+          "bottom": 636.5,
+          "height": 44,
+          "left": 32,
+          "right": 162.16250610351562,
+          "top": 592.5,
+          "width": 130.16250610351562,
+          "x": 32,
+          "y": 592.5
+        },
+        "text": " Volver al catálogo"
+      }
+    ],
+    "header": {
+      "bottom": 928.8000183105468,
+      "height": 521,
+      "left": 16,
+      "right": 364,
+      "top": 407.8000183105469,
+      "width": 348,
+      "x": 16,
+      "y": 407.8000183105469
+    },
+    "height": 844,
+    "invalid": false,
+    "overflow": false,
+    "progress": "62.5",
+    "scrollY": 0,
+    "title": "2026-0138",
+    "width": 390
+  },
+  {
+    "variant": "C",
+    "theme": "light",
+    "size": "mobile",
+    "animation": [
+      "header-measure-arrive",
+      "header-fill"
+    ],
+    "buttons": [
+      {
+        "font": "11px",
+        "minWidth": "auto",
+        "padding": "0px 9px",
+        "rect": {
+          "bottom": 589.2999877929688,
+          "height": 44,
+          "left": 32.79999923706055,
+          "right": 106.12500381469728,
+          "top": 545.2999877929688,
+          "width": 73.32500457763672,
+          "x": 32.79999923706055,
+          "y": 545.2999877929688
+        },
+        "text": " Avisos"
+      },
+      {
+        "font": "11px",
+        "minWidth": "auto",
+        "padding": "4px 14px",
+        "rect": {
+          "bottom": 585.2999877929688,
+          "height": 36,
+          "left": 112.125,
+          "right": 216.9375,
+          "top": 549.2999877929688,
+          "width": 104.8125,
+          "x": 112.125,
+          "y": 549.2999877929688
+        },
+        "text": " Mensajería"
+      },
+      {
+        "font": "11px",
+        "minWidth": "auto",
+        "padding": "0px 9px",
+        "rect": {
+          "bottom": 639.2999877929688,
+          "height": 44,
+          "left": 32.79999923706055,
+          "right": 162.96250534057617,
+          "top": 595.2999877929688,
+          "width": 130.16250610351562,
+          "x": 32.79999923706055,
+          "y": 595.2999877929688
+        },
+        "text": " Volver al catálogo"
+      }
+    ],
+    "header": {
+      "bottom": 929.8000183105468,
+      "height": 522,
+      "left": 16,
+      "right": 364,
+      "top": 407.8000183105469,
+      "width": 348,
+      "x": 16,
+      "y": 407.8000183105469
+    },
+    "height": 844,
+    "invalid": false,
+    "overflow": false,
+    "progress": "62.5",
+    "scrollY": 0,
+    "title": "2026-0138",
+    "width": 390
+  },
+  {
+    "variant": "D",
+    "theme": "light",
+    "size": "mobile",
+    "animation": [
+      "header-record-arrive",
+      "header-fill",
+      "header-index-arrive",
+      "header-index-arrive",
+      "header-index-arrive"
+    ],
+    "buttons": [
+      {
+        "font": "11px",
+        "minWidth": "auto",
+        "padding": "0px 9px",
+        "rect": {
+          "bottom": 642.5,
+          "height": 44,
+          "left": 20,
+          "right": 93.32500457763672,
+          "top": 598.5,
+          "width": 73.32500457763672,
+          "x": 20,
+          "y": 598.5
+        },
+        "text": " Avisos"
+      },
+      {
+        "font": "11px",
+        "minWidth": "auto",
+        "padding": "4px 14px",
+        "rect": {
+          "bottom": 638.5,
+          "height": 36,
+          "left": 99.32500457763672,
+          "right": 204.13750457763672,
+          "top": 602.5,
+          "width": 104.8125,
+          "x": 99.32500457763672,
+          "y": 602.5
+        },
+        "text": " Mensajería"
+      },
+      {
+        "font": "11px",
+        "minWidth": "auto",
+        "padding": "0px 9px",
+        "rect": {
+          "bottom": 642.5,
+          "height": 44,
+          "left": 210.1374969482422,
+          "right": 340.3000030517578,
+          "top": 598.5,
+          "width": 130.16250610351562,
+          "x": 210.1374969482422,
+          "y": 598.5
+        },
+        "text": " Volver al catálogo"
+      }
+    ],
+    "header": {
+      "bottom": 918.000030517578,
+      "height": 510.2000122070313,
+      "left": 16,
+      "right": 364,
+      "top": 407.8000183105469,
+      "width": 348,
+      "x": 16,
+      "y": 407.8000183105469
+    },
+    "height": 844,
+    "invalid": false,
+    "overflow": false,
+    "progress": "62.5",
+    "scrollY": 0,
+    "title": "2026-0138",
+    "width": 390
+  },
+  {
+    "variant": "A",
+    "theme": "dark",
+    "size": "mobile",
+    "animation": [
+      "header-franja-arrive",
+      "header-fill"
+    ],
+    "buttons": [
+      {
+        "font": "11px",
+        "minWidth": "auto",
+        "padding": "0px 9px",
+        "rect": {
+          "bottom": 589.2999877929688,
+          "height": 44,
+          "left": 32.79999923706055,
+          "right": 106.12500381469728,
+          "top": 545.2999877929688,
+          "width": 73.32500457763672,
+          "x": 32.79999923706055,
+          "y": 545.2999877929688
+        },
+        "text": " Avisos"
+      },
+      {
+        "font": "11px",
+        "minWidth": "auto",
+        "padding": "4px 14px",
+        "rect": {
+          "bottom": 585.2999877929688,
+          "height": 36,
+          "left": 112.125,
+          "right": 216.9375,
+          "top": 549.2999877929688,
+          "width": 104.8125,
+          "x": 112.125,
+          "y": 549.2999877929688
+        },
+        "text": " Mensajería"
+      },
+      {
+        "font": "11px",
+        "minWidth": "auto",
+        "padding": "0px 9px",
+        "rect": {
+          "bottom": 639.2999877929688,
+          "height": 44,
+          "left": 32.79999923706055,
+          "right": 162.96250534057617,
+          "top": 595.2999877929688,
+          "width": 130.16250610351562,
+          "x": 32.79999923706055,
+          "y": 595.2999877929688
+        },
+        "text": " Volver al catálogo"
+      }
+    ],
+    "header": {
+      "bottom": 885.6000366210938,
+      "height": 477.8000183105469,
+      "left": 16,
+      "right": 364,
+      "top": 407.8000183105469,
+      "width": 348,
+      "x": 16,
+      "y": 407.8000183105469
+    },
+    "height": 844,
+    "invalid": false,
+    "overflow": false,
+    "progress": "62.5",
+    "scrollY": 0,
+    "title": "2026-0138",
+    "width": 390
+  },
+  {
+    "variant": "B",
+    "theme": "dark",
+    "size": "mobile",
+    "animation": [
+      "header-split-left",
+      "header-split-right",
+      "header-fill"
+    ],
+    "buttons": [
+      {
+        "font": "11px",
+        "minWidth": "auto",
+        "padding": "0px 9px",
+        "rect": {
+          "bottom": 586.5,
+          "height": 44,
+          "left": 32,
+          "right": 105.32500457763672,
+          "top": 542.5,
+          "width": 73.32500457763672,
+          "x": 32,
+          "y": 542.5
+        },
+        "text": " Avisos"
+      },
+      {
+        "font": "11px",
+        "minWidth": "auto",
+        "padding": "4px 14px",
+        "rect": {
+          "bottom": 582.5,
+          "height": 36,
+          "left": 111.32500457763672,
+          "right": 216.13750457763672,
+          "top": 546.5,
+          "width": 104.8125,
+          "x": 111.32500457763672,
+          "y": 546.5
+        },
+        "text": " Mensajería"
+      },
+      {
+        "font": "11px",
+        "minWidth": "auto",
+        "padding": "0px 9px",
+        "rect": {
+          "bottom": 636.5,
+          "height": 44,
+          "left": 32,
+          "right": 162.16250610351562,
+          "top": 592.5,
+          "width": 130.16250610351562,
+          "x": 32,
+          "y": 592.5
+        },
+        "text": " Volver al catálogo"
+      }
+    ],
+    "header": {
+      "bottom": 928.8000183105468,
+      "height": 521,
+      "left": 16,
+      "right": 364,
+      "top": 407.8000183105469,
+      "width": 348,
+      "x": 16,
+      "y": 407.8000183105469
+    },
+    "height": 844,
+    "invalid": false,
+    "overflow": false,
+    "progress": "62.5",
+    "scrollY": 0,
+    "title": "2026-0138",
+    "width": 390
+  },
+  {
+    "variant": "C",
+    "theme": "dark",
+    "size": "mobile",
+    "animation": [
+      "header-measure-arrive",
+      "header-fill"
+    ],
+    "buttons": [
+      {
+        "font": "11px",
+        "minWidth": "auto",
+        "padding": "0px 9px",
+        "rect": {
+          "bottom": 589.2999877929688,
+          "height": 44,
+          "left": 32.79999923706055,
+          "right": 106.12500381469728,
+          "top": 545.2999877929688,
+          "width": 73.32500457763672,
+          "x": 32.79999923706055,
+          "y": 545.2999877929688
+        },
+        "text": " Avisos"
+      },
+      {
+        "font": "11px",
+        "minWidth": "auto",
+        "padding": "4px 14px",
+        "rect": {
+          "bottom": 585.2999877929688,
+          "height": 36,
+          "left": 112.125,
+          "right": 216.9375,
+          "top": 549.2999877929688,
+          "width": 104.8125,
+          "x": 112.125,
+          "y": 549.2999877929688
+        },
+        "text": " Mensajería"
+      },
+      {
+        "font": "11px",
+        "minWidth": "auto",
+        "padding": "0px 9px",
+        "rect": {
+          "bottom": 639.2999877929688,
+          "height": 44,
+          "left": 32.79999923706055,
+          "right": 162.96250534057617,
+          "top": 595.2999877929688,
+          "width": 130.16250610351562,
+          "x": 32.79999923706055,
+          "y": 595.2999877929688
+        },
+        "text": " Volver al catálogo"
+      }
+    ],
+    "header": {
+      "bottom": 929.8000183105468,
+      "height": 522,
+      "left": 16,
+      "right": 364,
+      "top": 407.8000183105469,
+      "width": 348,
+      "x": 16,
+      "y": 407.8000183105469
+    },
+    "height": 844,
+    "invalid": false,
+    "overflow": false,
+    "progress": "62.5",
+    "scrollY": 0,
+    "title": "2026-0138",
+    "width": 390
+  },
+  {
+    "variant": "D",
+    "theme": "dark",
+    "size": "mobile",
+    "animation": [
+      "header-record-arrive",
+      "header-fill",
+      "header-index-arrive",
+      "header-index-arrive",
+      "header-index-arrive"
+    ],
+    "buttons": [
+      {
+        "font": "11px",
+        "minWidth": "auto",
+        "padding": "0px 9px",
+        "rect": {
+          "bottom": 642.5,
+          "height": 44,
+          "left": 20,
+          "right": 93.32500457763672,
+          "top": 598.5,
+          "width": 73.32500457763672,
+          "x": 20,
+          "y": 598.5
+        },
+        "text": " Avisos"
+      },
+      {
+        "font": "11px",
+        "minWidth": "auto",
+        "padding": "4px 14px",
+        "rect": {
+          "bottom": 638.5,
+          "height": 36,
+          "left": 99.32500457763672,
+          "right": 204.13750457763672,
+          "top": 602.5,
+          "width": 104.8125,
+          "x": 99.32500457763672,
+          "y": 602.5
+        },
+        "text": " Mensajería"
+      },
+      {
+        "font": "11px",
+        "minWidth": "auto",
+        "padding": "0px 9px",
+        "rect": {
+          "bottom": 642.5,
+          "height": 44,
+          "left": 210.1374969482422,
+          "right": 340.3000030517578,
+          "top": 598.5,
+          "width": 130.16250610351562,
+          "x": 210.1374969482422,
+          "y": 598.5
+        },
+        "text": " Volver al catálogo"
+      }
+    ],
+    "header": {
+      "bottom": 918.000030517578,
+      "height": 510.2000122070313,
+      "left": 16,
+      "right": 364,
+      "top": 407.8000183105469,
+      "width": 348,
+      "x": 16,
+      "y": 407.8000183105469
+    },
+    "height": 844,
+    "invalid": false,
+    "overflow": false,
+    "progress": "62.5",
+    "scrollY": 0,
+    "title": "2026-0138",
+    "width": 390
+  }
+]

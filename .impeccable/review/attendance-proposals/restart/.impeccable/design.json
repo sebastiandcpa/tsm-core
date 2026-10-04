@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-10-03T00:00:00Z",
+  "title": "Design System: TSM Core — propuesta provisional de asistencia",
+  "extensions": {
+    "colorMeta": {
+      "attendance-blue": { "role": "primary", "displayName": "Azul de asistencia", "canonical": "#24439a" },
+      "mineral-canvas": { "role": "neutral", "displayName": "Lienzo mineral", "canonical": "#f0f2f4" }
+    },
+    "typographyMeta": {
+      "record": { "displayName": "Registro", "purpose": "Nombre del padrón; cifras de tiempo tabulares." },
+      "label": { "displayName": "Metadatos", "purpose": "Etiquetas compactas; suelo funcional de 11px." }
+    },
+    "shadows": [
+      { "name": "paper-light", "value": "0 14px 45px #13233b12", "purpose": "Separación de superficies claras." },
+      { "name": "paper-dark", "value": "0 14px 45px #0002", "purpose": "Separación neutral en oscuro." },
+      { "name": "primary-hover-dark", "value": "0 6px 16px #0003", "purpose": "Hover neutral del botón principal oscuro." },
+      { "name": "dialog", "value": "0 22px 100px #0003", "purpose": "Diálogo sobre backdrop #10182866 con blur de 3px." }
+    ],
+    "motion": [
+      { "name": "ease", "value": "cubic-bezier(.16,1,.3,1)", "purpose": "Retarget y entradas." },
+      { "name": "control", "value": "160ms", "purpose": "Color, fondo y feedback de controles." },
+      { "name": "area-underline", "value": "250ms", "purpose": "Subrayado compartido; sin transición con teclado." },
+      { "name": "drawer", "value": "260ms", "purpose": "Entrada desde 35px a la derecha." },
+      { "name": "date-context", "value": "220ms", "purpose": "Cambio de agenda desde 6px." },
+      { "name": "movement-arrival", "value": "650ms", "purpose": "Tintado verde y evento recibido." },
+      { "name": "motion-off", "value": "1ms", "purpose": "Apagado y reduced-motion fuera de previsualización explícita." }
+    ],
+    "breakpoints": [
+      { "name": "wide-min", "value": "1600px" },
+      { "name": "compact-max", "value": "1100px" },
+      { "name": "stack-max", "value": "900px" },
+      { "name": "mobile-max", "value": "600px" }
+    ]
+  },
+  "components": [],
+  "narrative": {
+    "northStar": "Equipo y jornada a la vista",
+    "overview": "Descripción provisional del prototipo construido, no decisión de marca ni aceptación del usuario. La fuente es el HTML y su CSS/JS de restart. No modifica el canon global.",
+    "keyCharacteristics": [
+      "Padrón primero, movimientos complementarios y evidencia por fecha.",
+      "Cuatro áreas sin iconos; nueve vistas con IBM Carbon.",
+      "Densidad compacta, paridad claro/oscuro y movimiento contextual."
+    ],
+    "rules": [],
+    "dos": ["Do conservar fecha, población, permisos y texto de estado."],
+    "donts": ["Don't presentar la demo como producción o promover esta extracción al canon sin decisión del usuario."]
+  }
+}

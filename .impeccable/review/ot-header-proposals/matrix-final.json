@@ -1,0 +1,1374 @@
+[
+  {
+    "variant": "A",
+    "theme": "light",
+    "size": "desktop",
+    "animation": [
+      "header-franja-arrive",
+      "header-fill"
+    ],
+    "buttons": [
+      {
+        "height": 34,
+        "text": " Avisos"
+      },
+      {
+        "height": 36,
+        "text": " Mensajería"
+      },
+      {
+        "height": 34,
+        "text": " Volver al catálogo"
+      }
+    ],
+    "colors": [
+      {
+        "background": "rgb(251, 252, 252)",
+        "color": "rgb(89, 104, 115)",
+        "text": "Suministro de 20 TAC 21 mts para proyecto GALVANIZADO Y PINTADO"
+      },
+      {
+        "background": "rgb(251, 252, 252)",
+        "color": "rgb(89, 104, 115)",
+        "text": "Sin inicio de producción"
+      },
+      {
+        "background": "rgb(251, 252, 252)",
+        "color": "rgb(89, 104, 115)",
+        "text": "Elementos"
+      },
+      {
+        "background": "rgb(251, 252, 252)",
+        "color": "rgb(89, 104, 115)",
+        "text": "Completados / total"
+      },
+      {
+        "background": "rgb(251, 252, 252)",
+        "color": "rgb(89, 104, 115)",
+        "text": "Lotes"
+      },
+      {
+        "background": "rgb(251, 252, 252)",
+        "color": "rgb(89, 104, 115)",
+        "text": "Registrados"
+      },
+      {
+        "background": "rgb(251, 252, 252)",
+        "color": "rgb(89, 104, 115)",
+        "text": "Personal"
+      },
+      {
+        "background": "rgb(251, 252, 252)",
+        "color": "rgb(89, 104, 115)",
+        "text": "Asignado a la OT"
+      }
+    ],
+    "header": {
+      "bottom": 540.5999908447266,
+      "height": 291.3999938964844,
+      "left": 16,
+      "right": 1413.5999755859375,
+      "top": 249.1999969482422,
+      "width": 1397.5999755859375,
+      "x": 16,
+      "y": 249.1999969482422
+    },
+    "height": 950,
+    "invalid": false,
+    "overflow": false,
+    "progress": "62.5",
+    "scrollY": 0,
+    "section": "Alcance",
+    "title": "2026-0138",
+    "width": 1440
+  },
+  {
+    "variant": "B",
+    "theme": "light",
+    "size": "desktop",
+    "animation": [
+      "header-split-left",
+      "header-split-right",
+      "header-fill"
+    ],
+    "buttons": [
+      {
+        "height": 34,
+        "text": " Avisos"
+      },
+      {
+        "height": 36,
+        "text": " Mensajería"
+      },
+      {
+        "height": 34,
+        "text": " Volver al catálogo"
+      }
+    ],
+    "colors": [
+      {
+        "background": "rgb(36, 67, 154)",
+        "color": "rgb(255, 255, 255)",
+        "text": "Suministro de 20 TAC 21 mts para proyecto GALVANIZADO Y PINTADO"
+      },
+      {
+        "background": "rgb(251, 252, 252)",
+        "color": "rgb(89, 104, 115)",
+        "text": "Elementos"
+      },
+      {
+        "background": "rgb(251, 252, 252)",
+        "color": "rgb(89, 104, 115)",
+        "text": "Completados / total"
+      },
+      {
+        "background": "rgb(251, 252, 252)",
+        "color": "rgb(89, 104, 115)",
+        "text": "Lotes"
+      },
+      {
+        "background": "rgb(251, 252, 252)",
+        "color": "rgb(89, 104, 115)",
+        "text": "Registrados"
+      },
+      {
+        "background": "rgb(251, 252, 252)",
+        "color": "rgb(89, 104, 115)",
+        "text": "Personal"
+      },
+      {
+        "background": "rgb(251, 252, 252)",
+        "color": "rgb(89, 104, 115)",
+        "text": "Asignado a la OT"
+      },
+      {
+        "background": "rgb(251, 252, 252)",
+        "color": "rgb(89, 104, 115)",
+        "text": "Sin inicio de producción"
+      }
+    ],
+    "header": {
+      "bottom": 542.5999908447266,
+      "height": 293.3999938964844,
+      "left": 16,
+      "right": 1413.5999755859375,
+      "top": 249.1999969482422,
+      "width": 1397.5999755859375,
+      "x": 16,
+      "y": 249.1999969482422
+    },
+    "height": 950,
+    "invalid": false,
+    "overflow": false,
+    "progress": "62.5",
+    "scrollY": 0,
+    "section": "Alcance",
+    "title": "2026-0138",
+    "width": 1440
+  },
+  {
+    "variant": "C",
+    "theme": "light",
+    "size": "desktop",
+    "animation": [
+      "header-fill"
+    ],
+    "buttons": [
+      {
+        "height": 34,
+        "text": " Avisos"
+      },
+      {
+        "height": 36,
+        "text": " Mensajería"
+      },
+      {
+        "height": 34,
+        "text": " Volver al catálogo"
+      }
+    ],
+    "colors": [
+      {
+        "background": "rgb(251, 252, 252)",
+        "color": "rgb(89, 104, 115)",
+        "text": "Suministro de 20 TAC 21 mts para proyecto GALVANIZADO Y PINTADO"
+      },
+      {
+        "background": "rgb(233, 238, 249)",
+        "color": "rgb(89, 104, 115)",
+        "text": "Sin inicio de producción"
+      },
+      {
+        "background": "rgb(251, 252, 252)",
+        "color": "rgb(89, 104, 115)",
+        "text": "Elementos"
+      },
+      {
+        "background": "rgb(251, 252, 252)",
+        "color": "rgb(89, 104, 115)",
+        "text": "Completados / total"
+      },
+      {
+        "background": "rgb(251, 252, 252)",
+        "color": "rgb(89, 104, 115)",
+        "text": "Lotes"
+      },
+      {
+        "background": "rgb(251, 252, 252)",
+        "color": "rgb(89, 104, 115)",
+        "text": "Registrados"
+      },
+      {
+        "background": "rgb(251, 252, 252)",
+        "color": "rgb(89, 104, 115)",
+        "text": "Personal"
+      },
+      {
+        "background": "rgb(251, 252, 252)",
+        "color": "rgb(89, 104, 115)",
+        "text": "Asignado a la OT"
+      }
+    ],
+    "header": {
+      "bottom": 581.0000152587891,
+      "height": 331.8000183105469,
+      "left": 16,
+      "right": 1413.5999755859375,
+      "top": 249.1999969482422,
+      "width": 1397.5999755859375,
+      "x": 16,
+      "y": 249.1999969482422
+    },
+    "height": 950,
+    "invalid": false,
+    "overflow": false,
+    "progress": "62.5",
+    "scrollY": 0,
+    "section": "Alcance",
+    "title": "2026-0138",
+    "width": 1440
+  },
+  {
+    "variant": "D",
+    "theme": "light",
+    "size": "desktop",
+    "animation": [
+      "header-record-arrive",
+      "header-fill",
+      "header-index-arrive",
+      "header-index-arrive",
+      "header-index-arrive"
+    ],
+    "buttons": [
+      {
+        "height": 34,
+        "text": " Avisos"
+      },
+      {
+        "height": 36,
+        "text": " Mensajería"
+      },
+      {
+        "height": 34,
+        "text": " Volver al catálogo"
+      }
+    ],
+    "colors": [
+      {
+        "background": "rgb(237, 240, 241)",
+        "color": "rgb(89, 104, 115)",
+        "text": "Suministro de 20 TAC 21 mts para proyecto GALVANIZADO Y PINTADO"
+      },
+      {
+        "background": "rgb(237, 240, 241)",
+        "color": "rgb(89, 104, 115)",
+        "text": "Sin inicio de producción"
+      },
+      {
+        "background": "rgb(251, 252, 252)",
+        "color": "rgb(89, 104, 115)",
+        "text": "Elementos"
+      },
+      {
+        "background": "rgb(251, 252, 252)",
+        "color": "rgb(89, 104, 115)",
+        "text": "Completados / total"
+      },
+      {
+        "background": "rgb(251, 252, 252)",
+        "color": "rgb(89, 104, 115)",
+        "text": "Lotes"
+      },
+      {
+        "background": "rgb(251, 252, 252)",
+        "color": "rgb(89, 104, 115)",
+        "text": "Registrados"
+      },
+      {
+        "background": "rgb(251, 252, 252)",
+        "color": "rgb(89, 104, 115)",
+        "text": "Personal"
+      },
+      {
+        "background": "rgb(251, 252, 252)",
+        "color": "rgb(89, 104, 115)",
+        "text": "Asignado a la OT"
+      }
+    ],
+    "header": {
+      "bottom": 565.4000091552734,
+      "height": 316.20001220703125,
+      "left": 16,
+      "right": 1413.5999755859375,
+      "top": 249.1999969482422,
+      "width": 1397.5999755859375,
+      "x": 16,
+      "y": 249.1999969482422
+    },
+    "height": 950,
+    "invalid": false,
+    "overflow": false,
+    "progress": "62.5",
+    "scrollY": 0,
+    "section": "Alcance",
+    "title": "2026-0138",
+    "width": 1440
+  },
+  {
+    "variant": "A",
+    "theme": "dark",
+    "size": "desktop",
+    "animation": [
+      "header-franja-arrive",
+      "header-fill"
+    ],
+    "buttons": [
+      {
+        "height": 34,
+        "text": " Avisos"
+      },
+      {
+        "height": 36,
+        "text": " Mensajería"
+      },
+      {
+        "height": 34,
+        "text": " Volver al catálogo"
+      }
+    ],
+    "colors": [
+      {
+        "background": "rgb(29, 33, 40)",
+        "color": "rgb(154, 164, 178)",
+        "text": "Suministro de 20 TAC 21 mts para proyecto GALVANIZADO Y PINTADO"
+      },
+      {
+        "background": "rgb(29, 33, 40)",
+        "color": "rgb(154, 164, 178)",
+        "text": "Sin inicio de producción"
+      },
+      {
+        "background": "rgb(29, 33, 40)",
+        "color": "rgb(154, 164, 178)",
+        "text": "Elementos"
+      },
+      {
+        "background": "rgb(29, 33, 40)",
+        "color": "rgb(154, 164, 178)",
+        "text": "Completados / total"
+      },
+      {
+        "background": "rgb(29, 33, 40)",
+        "color": "rgb(154, 164, 178)",
+        "text": "Lotes"
+      },
+      {
+        "background": "rgb(29, 33, 40)",
+        "color": "rgb(154, 164, 178)",
+        "text": "Registrados"
+      },
+      {
+        "background": "rgb(29, 33, 40)",
+        "color": "rgb(154, 164, 178)",
+        "text": "Personal"
+      },
+      {
+        "background": "rgb(29, 33, 40)",
+        "color": "rgb(154, 164, 178)",
+        "text": "Asignado a la OT"
+      }
+    ],
+    "header": {
+      "bottom": 540.5999908447266,
+      "height": 291.3999938964844,
+      "left": 16,
+      "right": 1413.5999755859375,
+      "top": 249.1999969482422,
+      "width": 1397.5999755859375,
+      "x": 16,
+      "y": 249.1999969482422
+    },
+    "height": 950,
+    "invalid": false,
+    "overflow": false,
+    "progress": "62.5",
+    "scrollY": 0,
+    "section": "Alcance",
+    "title": "2026-0138",
+    "width": 1440
+  },
+  {
+    "variant": "B",
+    "theme": "dark",
+    "size": "desktop",
+    "animation": [
+      "header-split-left",
+      "header-split-right",
+      "header-fill"
+    ],
+    "buttons": [
+      {
+        "height": 34,
+        "text": " Avisos"
+      },
+      {
+        "height": 36,
+        "text": " Mensajería"
+      },
+      {
+        "height": 34,
+        "text": " Volver al catálogo"
+      }
+    ],
+    "colors": [
+      {
+        "background": "rgb(143, 168, 240)",
+        "color": "rgb(16, 20, 26)",
+        "text": "Suministro de 20 TAC 21 mts para proyecto GALVANIZADO Y PINTADO"
+      },
+      {
+        "background": "rgb(29, 33, 40)",
+        "color": "rgb(154, 164, 178)",
+        "text": "Elementos"
+      },
+      {
+        "background": "rgb(29, 33, 40)",
+        "color": "rgb(154, 164, 178)",
+        "text": "Completados / total"
+      },
+      {
+        "background": "rgb(29, 33, 40)",
+        "color": "rgb(154, 164, 178)",
+        "text": "Lotes"
+      },
+      {
+        "background": "rgb(29, 33, 40)",
+        "color": "rgb(154, 164, 178)",
+        "text": "Registrados"
+      },
+      {
+        "background": "rgb(29, 33, 40)",
+        "color": "rgb(154, 164, 178)",
+        "text": "Personal"
+      },
+      {
+        "background": "rgb(29, 33, 40)",
+        "color": "rgb(154, 164, 178)",
+        "text": "Asignado a la OT"
+      },
+      {
+        "background": "rgb(29, 33, 40)",
+        "color": "rgb(154, 164, 178)",
+        "text": "Sin inicio de producción"
+      }
+    ],
+    "header": {
+      "bottom": 542.5999908447266,
+      "height": 293.3999938964844,
+      "left": 16,
+      "right": 1413.5999755859375,
+      "top": 249.1999969482422,
+      "width": 1397.5999755859375,
+      "x": 16,
+      "y": 249.1999969482422
+    },
+    "height": 950,
+    "invalid": false,
+    "overflow": false,
+    "progress": "62.5",
+    "scrollY": 0,
+    "section": "Alcance",
+    "title": "2026-0138",
+    "width": 1440
+  },
+  {
+    "variant": "C",
+    "theme": "dark",
+    "size": "desktop",
+    "animation": [
+      "header-fill"
+    ],
+    "buttons": [
+      {
+        "height": 34,
+        "text": " Avisos"
+      },
+      {
+        "height": 36,
+        "text": " Mensajería"
+      },
+      {
+        "height": 34,
+        "text": " Volver al catálogo"
+      }
+    ],
+    "colors": [
+      {
+        "background": "rgb(29, 33, 40)",
+        "color": "rgb(154, 164, 178)",
+        "text": "Suministro de 20 TAC 21 mts para proyecto GALVANIZADO Y PINTADO"
+      },
+      {
+        "background": "rgb(28, 39, 70)",
+        "color": "rgb(154, 164, 178)",
+        "text": "Sin inicio de producción"
+      },
+      {
+        "background": "rgb(29, 33, 40)",
+        "color": "rgb(154, 164, 178)",
+        "text": "Elementos"
+      },
+      {
+        "background": "rgb(29, 33, 40)",
+        "color": "rgb(154, 164, 178)",
+        "text": "Completados / total"
+      },
+      {
+        "background": "rgb(29, 33, 40)",
+        "color": "rgb(154, 164, 178)",
+        "text": "Lotes"
+      },
+      {
+        "background": "rgb(29, 33, 40)",
+        "color": "rgb(154, 164, 178)",
+        "text": "Registrados"
+      },
+      {
+        "background": "rgb(29, 33, 40)",
+        "color": "rgb(154, 164, 178)",
+        "text": "Personal"
+      },
+      {
+        "background": "rgb(29, 33, 40)",
+        "color": "rgb(154, 164, 178)",
+        "text": "Asignado a la OT"
+      }
+    ],
+    "header": {
+      "bottom": 581.0000152587891,
+      "height": 331.8000183105469,
+      "left": 16,
+      "right": 1413.5999755859375,
+      "top": 249.1999969482422,
+      "width": 1397.5999755859375,
+      "x": 16,
+      "y": 249.1999969482422
+    },
+    "height": 950,
+    "invalid": false,
+    "overflow": false,
+    "progress": "62.5",
+    "scrollY": 0,
+    "section": "Alcance",
+    "title": "2026-0138",
+    "width": 1440
+  },
+  {
+    "variant": "D",
+    "theme": "dark",
+    "size": "desktop",
+    "animation": [
+      "header-record-arrive",
+      "header-fill",
+      "header-index-arrive",
+      "header-index-arrive",
+      "header-index-arrive"
+    ],
+    "buttons": [
+      {
+        "height": 34,
+        "text": " Avisos"
+      },
+      {
+        "height": 36,
+        "text": " Mensajería"
+      },
+      {
+        "height": 34,
+        "text": " Volver al catálogo"
+      }
+    ],
+    "colors": [
+      {
+        "background": "rgb(20, 23, 28)",
+        "color": "rgb(154, 164, 178)",
+        "text": "Suministro de 20 TAC 21 mts para proyecto GALVANIZADO Y PINTADO"
+      },
+      {
+        "background": "rgb(20, 23, 28)",
+        "color": "rgb(154, 164, 178)",
+        "text": "Sin inicio de producción"
+      },
+      {
+        "background": "rgb(29, 33, 40)",
+        "color": "rgb(154, 164, 178)",
+        "text": "Elementos"
+      },
+      {
+        "background": "rgb(29, 33, 40)",
+        "color": "rgb(154, 164, 178)",
+        "text": "Completados / total"
+      },
+      {
+        "background": "rgb(29, 33, 40)",
+        "color": "rgb(154, 164, 178)",
+        "text": "Lotes"
+      },
+      {
+        "background": "rgb(29, 33, 40)",
+        "color": "rgb(154, 164, 178)",
+        "text": "Registrados"
+      },
+      {
+        "background": "rgb(29, 33, 40)",
+        "color": "rgb(154, 164, 178)",
+        "text": "Personal"
+      },
+      {
+        "background": "rgb(29, 33, 40)",
+        "color": "rgb(154, 164, 178)",
+        "text": "Asignado a la OT"
+      }
+    ],
+    "header": {
+      "bottom": 565.4000091552734,
+      "height": 316.20001220703125,
+      "left": 16,
+      "right": 1413.5999755859375,
+      "top": 249.1999969482422,
+      "width": 1397.5999755859375,
+      "x": 16,
+      "y": 249.1999969482422
+    },
+    "height": 950,
+    "invalid": false,
+    "overflow": false,
+    "progress": "62.5",
+    "scrollY": 0,
+    "section": "Alcance",
+    "title": "2026-0138",
+    "width": 1440
+  },
+  {
+    "variant": "A",
+    "theme": "light",
+    "size": "mobile",
+    "sameModuleContent": true,
+    "animation": [
+      "header-franja-arrive",
+      "header-fill"
+    ],
+    "buttons": [
+      {
+        "height": 44,
+        "text": " Avisos",
+        "top": 545.2999877929688
+      },
+      {
+        "height": 44,
+        "text": " Mensajería",
+        "top": 545.2999877929688
+      },
+      {
+        "height": 44,
+        "text": " Volver al catálogo",
+        "top": 545.2999877929688
+      }
+    ],
+    "colors": [
+      {
+        "background": "rgb(251, 252, 252)",
+        "color": "rgb(89, 104, 115)",
+        "text": "Suministro de 20 TAC 21 mts para proyecto GALVANIZADO Y PINTADO"
+      },
+      {
+        "background": "rgb(251, 252, 252)",
+        "color": "rgb(89, 104, 115)",
+        "text": "Sin inicio de producción"
+      },
+      {
+        "background": "rgb(251, 252, 252)",
+        "color": "rgb(89, 104, 115)",
+        "text": "Elementos"
+      },
+      {
+        "background": "rgb(251, 252, 252)",
+        "color": "rgb(89, 104, 115)",
+        "text": "Completados / total"
+      },
+      {
+        "background": "rgb(251, 252, 252)",
+        "color": "rgb(89, 104, 115)",
+        "text": "Lotes"
+      },
+      {
+        "background": "rgb(251, 252, 252)",
+        "color": "rgb(89, 104, 115)",
+        "text": "Registrados"
+      },
+      {
+        "background": "rgb(251, 252, 252)",
+        "color": "rgb(89, 104, 115)",
+        "text": "Personal"
+      },
+      {
+        "background": "rgb(251, 252, 252)",
+        "color": "rgb(89, 104, 115)",
+        "text": "Asignado a la OT"
+      }
+    ],
+    "header": {
+      "bottom": 835.6000366210938,
+      "height": 427.8000183105469,
+      "left": 16,
+      "right": 364,
+      "top": 407.8000183105469,
+      "width": 348,
+      "x": 16,
+      "y": 407.8000183105469
+    },
+    "height": 844,
+    "invalid": false,
+    "overflow": false,
+    "progress": "62.5",
+    "scrollY": 0,
+    "section": "scope",
+    "title": "2026-0138",
+    "width": 390
+  },
+  {
+    "variant": "B",
+    "theme": "light",
+    "size": "mobile",
+    "sameModuleContent": true,
+    "animation": [
+      "header-split-left",
+      "header-split-right",
+      "header-fill"
+    ],
+    "buttons": [
+      {
+        "height": 44,
+        "text": " Avisos",
+        "top": 542.5
+      },
+      {
+        "height": 44,
+        "text": " Mensajería",
+        "top": 542.5
+      },
+      {
+        "height": 44,
+        "text": " Volver al catálogo",
+        "top": 542.5
+      }
+    ],
+    "colors": [
+      {
+        "background": "rgb(36, 67, 154)",
+        "color": "rgb(255, 255, 255)",
+        "text": "Suministro de 20 TAC 21 mts para proyecto GALVANIZADO Y PINTADO"
+      },
+      {
+        "background": "rgb(251, 252, 252)",
+        "color": "rgb(89, 104, 115)",
+        "text": "Elementos"
+      },
+      {
+        "background": "rgb(251, 252, 252)",
+        "color": "rgb(89, 104, 115)",
+        "text": "Completados / total"
+      },
+      {
+        "background": "rgb(251, 252, 252)",
+        "color": "rgb(89, 104, 115)",
+        "text": "Lotes"
+      },
+      {
+        "background": "rgb(251, 252, 252)",
+        "color": "rgb(89, 104, 115)",
+        "text": "Registrados"
+      },
+      {
+        "background": "rgb(251, 252, 252)",
+        "color": "rgb(89, 104, 115)",
+        "text": "Personal"
+      },
+      {
+        "background": "rgb(251, 252, 252)",
+        "color": "rgb(89, 104, 115)",
+        "text": "Asignado a la OT"
+      },
+      {
+        "background": "rgb(251, 252, 252)",
+        "color": "rgb(89, 104, 115)",
+        "text": "Sin inicio de producción"
+      }
+    ],
+    "header": {
+      "bottom": 878.8000183105469,
+      "height": 471,
+      "left": 16,
+      "right": 364,
+      "top": 407.8000183105469,
+      "width": 348,
+      "x": 16,
+      "y": 407.8000183105469
+    },
+    "height": 844,
+    "invalid": false,
+    "overflow": false,
+    "progress": "62.5",
+    "scrollY": 0,
+    "section": "scope",
+    "title": "2026-0138",
+    "width": 390
+  },
+  {
+    "variant": "C",
+    "theme": "light",
+    "size": "mobile",
+    "sameModuleContent": true,
+    "animation": [
+      "header-fill"
+    ],
+    "buttons": [
+      {
+        "height": 44,
+        "text": " Avisos",
+        "top": 545.2999877929688
+      },
+      {
+        "height": 44,
+        "text": " Mensajería",
+        "top": 545.2999877929688
+      },
+      {
+        "height": 44,
+        "text": " Volver al catálogo",
+        "top": 545.2999877929688
+      }
+    ],
+    "colors": [
+      {
+        "background": "rgb(251, 252, 252)",
+        "color": "rgb(89, 104, 115)",
+        "text": "Suministro de 20 TAC 21 mts para proyecto GALVANIZADO Y PINTADO"
+      },
+      {
+        "background": "rgb(233, 238, 249)",
+        "color": "rgb(89, 104, 115)",
+        "text": "Sin inicio de producción"
+      },
+      {
+        "background": "rgb(251, 252, 252)",
+        "color": "rgb(89, 104, 115)",
+        "text": "Elementos"
+      },
+      {
+        "background": "rgb(251, 252, 252)",
+        "color": "rgb(89, 104, 115)",
+        "text": "Completados / total"
+      },
+      {
+        "background": "rgb(251, 252, 252)",
+        "color": "rgb(89, 104, 115)",
+        "text": "Lotes"
+      },
+      {
+        "background": "rgb(251, 252, 252)",
+        "color": "rgb(89, 104, 115)",
+        "text": "Registrados"
+      },
+      {
+        "background": "rgb(251, 252, 252)",
+        "color": "rgb(89, 104, 115)",
+        "text": "Personal"
+      },
+      {
+        "background": "rgb(251, 252, 252)",
+        "color": "rgb(89, 104, 115)",
+        "text": "Asignado a la OT"
+      }
+    ],
+    "header": {
+      "bottom": 879.8000183105469,
+      "height": 472,
+      "left": 16,
+      "right": 364,
+      "top": 407.8000183105469,
+      "width": 348,
+      "x": 16,
+      "y": 407.8000183105469
+    },
+    "height": 844,
+    "invalid": false,
+    "overflow": false,
+    "progress": "62.5",
+    "scrollY": 0,
+    "section": "scope",
+    "title": "2026-0138",
+    "width": 390
+  },
+  {
+    "variant": "D",
+    "theme": "light",
+    "size": "mobile",
+    "sameModuleContent": true,
+    "animation": [
+      "header-record-arrive",
+      "header-fill",
+      "header-index-arrive",
+      "header-index-arrive",
+      "header-index-arrive"
+    ],
+    "buttons": [
+      {
+        "height": 44,
+        "text": " Avisos",
+        "top": 598.5
+      },
+      {
+        "height": 44,
+        "text": " Mensajería",
+        "top": 598.5
+      },
+      {
+        "height": 44,
+        "text": " Volver al catálogo",
+        "top": 598.5
+      }
+    ],
+    "colors": [
+      {
+        "background": "rgb(237, 240, 241)",
+        "color": "rgb(89, 104, 115)",
+        "text": "Suministro de 20 TAC 21 mts para proyecto GALVANIZADO Y PINTADO"
+      },
+      {
+        "background": "rgb(237, 240, 241)",
+        "color": "rgb(89, 104, 115)",
+        "text": "Sin inicio de producción"
+      },
+      {
+        "background": "rgb(251, 252, 252)",
+        "color": "rgb(89, 104, 115)",
+        "text": "Elementos"
+      },
+      {
+        "background": "rgb(251, 252, 252)",
+        "color": "rgb(89, 104, 115)",
+        "text": "Completados / total"
+      },
+      {
+        "background": "rgb(251, 252, 252)",
+        "color": "rgb(89, 104, 115)",
+        "text": "Lotes"
+      },
+      {
+        "background": "rgb(251, 252, 252)",
+        "color": "rgb(89, 104, 115)",
+        "text": "Registrados"
+      },
+      {
+        "background": "rgb(251, 252, 252)",
+        "color": "rgb(89, 104, 115)",
+        "text": "Personal"
+      },
+      {
+        "background": "rgb(251, 252, 252)",
+        "color": "rgb(89, 104, 115)",
+        "text": "Asignado a la OT"
+      }
+    ],
+    "header": {
+      "bottom": 918.000030517578,
+      "height": 510.2000122070313,
+      "left": 16,
+      "right": 364,
+      "top": 407.8000183105469,
+      "width": 348,
+      "x": 16,
+      "y": 407.8000183105469
+    },
+    "height": 844,
+    "invalid": false,
+    "overflow": false,
+    "progress": "62.5",
+    "scrollY": 0,
+    "section": "scope",
+    "title": "2026-0138",
+    "width": 390
+  },
+  {
+    "variant": "A",
+    "theme": "dark",
+    "size": "mobile",
+    "sameModuleContent": true,
+    "animation": [
+      "header-franja-arrive",
+      "header-fill"
+    ],
+    "buttons": [
+      {
+        "height": 44,
+        "text": " Avisos",
+        "top": 545.2999877929688
+      },
+      {
+        "height": 44,
+        "text": " Mensajería",
+        "top": 545.2999877929688
+      },
+      {
+        "height": 44,
+        "text": " Volver al catálogo",
+        "top": 545.2999877929688
+      }
+    ],
+    "colors": [
+      {
+        "background": "rgb(29, 33, 40)",
+        "color": "rgb(154, 164, 178)",
+        "text": "Suministro de 20 TAC 21 mts para proyecto GALVANIZADO Y PINTADO"
+      },
+      {
+        "background": "rgb(29, 33, 40)",
+        "color": "rgb(154, 164, 178)",
+        "text": "Sin inicio de producción"
+      },
+      {
+        "background": "rgb(29, 33, 40)",
+        "color": "rgb(154, 164, 178)",
+        "text": "Elementos"
+      },
+      {
+        "background": "rgb(29, 33, 40)",
+        "color": "rgb(154, 164, 178)",
+        "text": "Completados / total"
+      },
+      {
+        "background": "rgb(29, 33, 40)",
+        "color": "rgb(154, 164, 178)",
+        "text": "Lotes"
+      },
+      {
+        "background": "rgb(29, 33, 40)",
+        "color": "rgb(154, 164, 178)",
+        "text": "Registrados"
+      },
+      {
+        "background": "rgb(29, 33, 40)",
+        "color": "rgb(154, 164, 178)",
+        "text": "Personal"
+      },
+      {
+        "background": "rgb(29, 33, 40)",
+        "color": "rgb(154, 164, 178)",
+        "text": "Asignado a la OT"
+      }
+    ],
+    "header": {
+      "bottom": 835.6000366210938,
+      "height": 427.8000183105469,
+      "left": 16,
+      "right": 364,
+      "top": 407.8000183105469,
+      "width": 348,
+      "x": 16,
+      "y": 407.8000183105469
+    },
+    "height": 844,
+    "invalid": false,
+    "overflow": false,
+    "progress": "62.5",
+    "scrollY": 0,
+    "section": "scope",
+    "title": "2026-0138",
+    "width": 390
+  },
+  {
+    "variant": "B",
+    "theme": "dark",
+    "size": "mobile",
+    "sameModuleContent": true,
+    "animation": [
+      "header-split-left",
+      "header-split-right",
+      "header-fill"
+    ],
+    "buttons": [
+      {
+        "height": 44,
+        "text": " Avisos",
+        "top": 542.5
+      },
+      {
+        "height": 44,
+        "text": " Mensajería",
+        "top": 542.5
+      },
+      {
+        "height": 44,
+        "text": " Volver al catálogo",
+        "top": 542.5
+      }
+    ],
+    "colors": [
+      {
+        "background": "rgb(143, 168, 240)",
+        "color": "rgb(16, 20, 26)",
+        "text": "Suministro de 20 TAC 21 mts para proyecto GALVANIZADO Y PINTADO"
+      },
+      {
+        "background": "rgb(29, 33, 40)",
+        "color": "rgb(154, 164, 178)",
+        "text": "Elementos"
+      },
+      {
+        "background": "rgb(29, 33, 40)",
+        "color": "rgb(154, 164, 178)",
+        "text": "Completados / total"
+      },
+      {
+        "background": "rgb(29, 33, 40)",
+        "color": "rgb(154, 164, 178)",
+        "text": "Lotes"
+      },
+      {
+        "background": "rgb(29, 33, 40)",
+        "color": "rgb(154, 164, 178)",
+        "text": "Registrados"
+      },
+      {
+        "background": "rgb(29, 33, 40)",
+        "color": "rgb(154, 164, 178)",
+        "text": "Personal"
+      },
+      {
+        "background": "rgb(29, 33, 40)",
+        "color": "rgb(154, 164, 178)",
+        "text": "Asignado a la OT"
+      },
+      {
+        "background": "rgb(29, 33, 40)",
+        "color": "rgb(154, 164, 178)",
+        "text": "Sin inicio de producción"
+      }
+    ],
+    "header": {
+      "bottom": 878.8000183105469,
+      "height": 471,
+      "left": 16,
+      "right": 364,
+      "top": 407.8000183105469,
+      "width": 348,
+      "x": 16,
+      "y": 407.8000183105469
+    },
+    "height": 844,
+    "invalid": false,
+    "overflow": false,
+    "progress": "62.5",
+    "scrollY": 0,
+    "section": "scope",
+    "title": "2026-0138",
+    "width": 390
+  },
+  {
+    "variant": "C",
+    "theme": "dark",
+    "size": "mobile",
+    "sameModuleContent": true,
+    "animation": [
+      "header-fill"
+    ],
+    "buttons": [
+      {
+        "height": 44,
+        "text": " Avisos",
+        "top": 545.2999877929688
+      },
+      {
+        "height": 44,
+        "text": " Mensajería",
+        "top": 545.2999877929688
+      },
+      {
+        "height": 44,
+        "text": " Volver al catálogo",
+        "top": 545.2999877929688
+      }
+    ],
+    "colors": [
+      {
+        "background": "rgb(29, 33, 40)",
+        "color": "rgb(154, 164, 178)",
+        "text": "Suministro de 20 TAC 21 mts para proyecto GALVANIZADO Y PINTADO"
+      },
+      {
+        "background": "rgb(28, 39, 70)",
+        "color": "rgb(154, 164, 178)",
+        "text": "Sin inicio de producción"
+      },
+      {
+        "background": "rgb(29, 33, 40)",
+        "color": "rgb(154, 164, 178)",
+        "text": "Elementos"
+      },
+      {
+        "background": "rgb(29, 33, 40)",
+        "color": "rgb(154, 164, 178)",
+        "text": "Completados / total"
+      },
+      {
+        "background": "rgb(29, 33, 40)",
+        "color": "rgb(154, 164, 178)",
+        "text": "Lotes"
+      },
+      {
+        "background": "rgb(29, 33, 40)",
+        "color": "rgb(154, 164, 178)",
+        "text": "Registrados"
+      },
+      {
+        "background": "rgb(29, 33, 40)",
+        "color": "rgb(154, 164, 178)",
+        "text": "Personal"
+      },
+      {
+        "background": "rgb(29, 33, 40)",
+        "color": "rgb(154, 164, 178)",
+        "text": "Asignado a la OT"
+      }
+    ],
+    "header": {
+      "bottom": 879.8000183105469,
+      "height": 472,
+      "left": 16,
+      "right": 364,
+      "top": 407.8000183105469,
+      "width": 348,
+      "x": 16,
+      "y": 407.8000183105469
+    },
+    "height": 844,
+    "invalid": false,
+    "overflow": false,
+    "progress": "62.5",
+    "scrollY": 0,
+    "section": "scope",
+    "title": "2026-0138",
+    "width": 390
+  },
+  {
+    "variant": "D",
+    "theme": "dark",
+    "size": "mobile",
+    "sameModuleContent": true,
+    "animation": [
+      "header-record-arrive",
+      "header-fill",
+      "header-index-arrive",
+      "header-index-arrive",
+      "header-index-arrive"
+    ],
+    "buttons": [
+      {
+        "height": 44,
+        "text": " Avisos",
+        "top": 598.5
+      },
+      {
+        "height": 44,
+        "text": " Mensajería",
+        "top": 598.5
+      },
+      {
+        "height": 44,
+        "text": " Volver al catálogo",
+        "top": 598.5
+      }
+    ],
+    "colors": [
+      {
+        "background": "rgb(20, 23, 28)",
+        "color": "rgb(154, 164, 178)",
+        "text": "Suministro de 20 TAC 21 mts para proyecto GALVANIZADO Y PINTADO"
+      },
+      {
+        "background": "rgb(20, 23, 28)",
+        "color": "rgb(154, 164, 178)",
+        "text": "Sin inicio de producción"
+      },
+      {
+        "background": "rgb(29, 33, 40)",
+        "color": "rgb(154, 164, 178)",
+        "text": "Elementos"
+      },
+      {
+        "background": "rgb(29, 33, 40)",
+        "color": "rgb(154, 164, 178)",
+        "text": "Completados / total"
+      },
+      {
+        "background": "rgb(29, 33, 40)",
+        "color": "rgb(154, 164, 178)",
+        "text": "Lotes"
+      },
+      {
+        "background": "rgb(29, 33, 40)",
+        "color": "rgb(154, 164, 178)",
+        "text": "Registrados"
+      },
+      {
+        "background": "rgb(29, 33, 40)",
+        "color": "rgb(154, 164, 178)",
+        "text": "Personal"
+      },
+      {
+        "background": "rgb(29, 33, 40)",
+        "color": "rgb(154, 164, 178)",
+        "text": "Asignado a la OT"
+      }
+    ],
+    "header": {
+      "bottom": 918.000030517578,
+      "height": 510.2000122070313,
+      "left": 16,
+      "right": 364,
+      "top": 407.8000183105469,
+      "width": 348,
+      "x": 16,
+      "y": 407.8000183105469
+    },
+    "height": 844,
+    "invalid": false,
+    "overflow": false,
+    "progress": "62.5",
+    "scrollY": 0,
+    "section": "scope",
+    "title": "2026-0138",
+    "width": 390
+  }
+]

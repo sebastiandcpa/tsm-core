@@ -6,6 +6,7 @@ import { Icon } from '../../../shared/ui/Icon'
 import { ApiErrorNotice, LoadingState } from '../../../shared/ui/PageState'
 import { RowActionMenu } from '../../../shared/ui/RowActionMenu'
 import { SectionHeading } from '../../../shared/ui/SectionHeading'
+import { OrderChapter, OrderReader } from '../components/OrderReader'
 import { productionOrderPath } from '../orderRef'
 import { getOrderScope } from './api'
 import {
@@ -273,7 +274,7 @@ function TypesPanel({ scope, open }: { scope: OrderScope; open: Open }) {
 
 // --- Estructuras -------------------------------------------------------------------
 
-function StructuresPanel({ scope, open }: { scope: OrderScope; open: Open }) {
+function StructuresPanel({ scope, open, presentation = 'table' }: { scope: OrderScope; open: Open; presentation?: 'table' | 'reader' }) {
   const canEdit = scope.permisos.editar
   const canOpenProduction = useCan('production.order.view')
   const types = scope.tipos
@@ -356,7 +357,39 @@ function StructuresPanel({ scope, open }: { scope: OrderScope; open: Open }) {
       ? <p className="scope-empty">{structuredItems.length
         ? 'Sin estructuras identificadas. Créalas en serie (T01, T02…) con su tipo; el site puede quedar pendiente.'
         : 'Para identificar estructuras, prepara primero un alcance «por estructuras» en la tabla de arriba.'}</p>
-      : <div className="ot-origin__table-wrap scope-table-wrap">
+      : presentation === 'reader' ? <>
+        {canEdit && selectable.length > 0 && <div className="scope-reader__selection">
+          <label><input type="checkbox" aria-label="Seleccionar todas las estructuras visibles" checked={selectable.every((row) => selected.has(row.id))} onChange={(event) => toggle(selectable.map((row) => row.id), event.target.checked)} /> Seleccionar todas las visibles</label>
+          {groups.map(({ type, rows }) => {
+            const ids = rows.filter((row) => row.estado === 'ACTIVA').map((row) => row.id)
+            return ids.length > 0 && <label key={type?.id ?? 'none'}><input type="checkbox" aria-label={`Seleccionar ${type ? `Tipo ${type.codigo}` : 'Sin tipo'}`} checked={ids.every((id) => selected.has(id))} onChange={(event) => toggle(ids, event.target.checked)} /> {type ? `Tipo ${type.codigo}` : 'Sin tipo'}</label>
+          })}
+        </div>}
+        {visible.length ? <OrderReader className="scope-reader" label="Seleccionar estructura" items={groups.flatMap(({ type, rows }) => rows.map((structure) => ({
+          id: structure.id, label: structure.codigo, icon: 'location',
+          meta: <>{structure.site ? siteLabel(structure.site) : 'Site pendiente'} · {type ? `Tipo ${type.codigo}` : 'Sin tipo'}</>,
+          content: <article className="scope-structure-sheet">
+            <header><h3>{structure.codigo}</h3><span className={`scope-state${structure.estado === 'RETIRADA' ? ' scope-state--retirado' : ''}`}>{structure.estado === 'RETIRADA' ? 'Retirada' : 'Activa'}</span></header>
+            <dl className="ot-rows">
+              <div><dt>Site</dt><dd>{structure.site ? siteLabel(structure.site) : 'Site pendiente'}</dd></div>
+              <div><dt>Código cliente</dt><dd>{structure.codigo_cliente || '—'}</dd></div>
+              <div><dt>Diseño</dt><dd>{structure.tipo_diseno || '—'}</dd></div>
+              <div><dt>Tipo</dt><dd>{type ? `${type.codigo}${type.nombre ? ` · ${type.nombre}` : ''}` : 'Sin tipo'}</dd></div>
+              <div><dt>Plantilla</dt><dd>{type?.plantilla?.nombre || 'Sin plantilla'}</dd></div>
+              {structure.motivo_retiro && <div><dt>Motivo de retiro</dt><dd>{structure.motivo_retiro}</dd></div>}
+            </dl>
+            {canEdit && structure.estado === 'ACTIVA' && <>
+              <label className="scope-dialog__check"><input type="checkbox" aria-label={`Seleccionar ${structure.codigo}`} checked={selected.has(structure.id)} onChange={(event) => toggle([structure.id], event.target.checked)} /> Incluir en selección múltiple</label>
+              <div className="scope-reader__actions">
+                <button type="button" className="button button--secondary" onClick={(event) => open({ kind: 'edit', structure }, event.currentTarget)}><Icon name="edit" />Editar</button>
+                <button type="button" className="button button--secondary" onClick={(event) => open({ kind: 'site', structures: [structure] }, event.currentTarget)}><Icon name="location" />Asignar site</button>
+                {!!types?.length && <button type="button" className="button button--secondary" onClick={(event) => open({ kind: 'type', structures: [structure] }, event.currentTarget)}><Icon name="apps" />Asignar tipo</button>}
+                <button type="button" className="button button--quiet" onClick={(event) => open({ kind: 'retire-structure', structure }, event.currentTarget)}><Icon name="subtract" />Retirar</button>
+              </div>
+            </>}
+          </article>,
+        })))} /> : <p className="scope-empty">Ninguna estructura con este filtro.</p>}
+      </> : <div className="ot-origin__table-wrap scope-table-wrap">
         <table className={`ot-origin__table scope-table scope-structures${canEdit ? ' has-select' : ''}`}>
           <caption className="sr-only">Estructuras de la OT</caption>
           <thead><tr>
@@ -420,7 +453,7 @@ function StructuresPanel({ scope, open }: { scope: OrderScope; open: Open }) {
  * documento, de qué tipo es cada estructura y a qué site va. No registra
  * avance: eso vive en Producción, junto a la matriz.
  */
-export function OrderScopeTab({ orderId }: { orderId: number }) {
+export function OrderScopeTab({ orderId, presentation = 'table' }: { orderId: number; presentation?: 'table' | 'reader' }) {
   const [scope, setScope] = useState<OrderScope | null>(null)
   const [error, setError] = useState<Error | null>(null)
   const [notice, setNotice] = useState('')
@@ -466,11 +499,17 @@ export function OrderScopeTab({ orderId }: { orderId: number }) {
   return <div className="scope-tab">
     {notice && <p className="scope-tab__notice" role="status"><Icon name="success" size={14} />{notice}</p>}
     {error && <ApiErrorNotice error={error} retry={reload} />}
-    <ScopeGuide scope={scope} open={open} />
+    {presentation === 'reader' ? <OrderChapter title="Preparar el alcance" meta="Guía y siguientes pasos"><ScopeGuide scope={scope} open={open} /></OrderChapter> : <ScopeGuide scope={scope} open={open} />}
     <ScopeSummary scope={scope} />
-    <ScopeItemsPanel scope={scope} open={open} />
-    {scope.tipos !== null && <TypesPanel scope={scope} open={open} />}
-    <StructuresPanel scope={scope} open={open} />
+    {presentation === 'reader' ? <>
+      <StructuresPanel scope={scope} open={open} presentation="reader" />
+      <OrderChapter title="Cantidades confirmadas y aclaraciones" defaultOpen={!scope.estructuras.length}><ScopeItemsPanel scope={scope} open={open} /></OrderChapter>
+      {scope.tipos !== null && <OrderChapter title="Tipos y plantillas"><TypesPanel scope={scope} open={open} /></OrderChapter>}
+    </> : <>
+      <ScopeItemsPanel scope={scope} open={open} />
+      {scope.tipos !== null && <TypesPanel scope={scope} open={open} />}
+      <StructuresPanel scope={scope} open={open} />
+    </>}
 
     {scope.sites_heredados.length > 0 && <section className="surface ot-card scope-panel" aria-labelledby="scope-legacy-sites">
       <SectionHeading

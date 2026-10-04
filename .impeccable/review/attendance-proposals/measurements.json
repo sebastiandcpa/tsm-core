@@ -1,0 +1,166 @@
+[
+  {
+    "proposal": "a",
+    "size": "desktop",
+    "areaClips": false,
+    "areaIcons": 0,
+    "firstRow": 625.8875122070312,
+    "scrollWidth": 1440,
+    "theme": "light",
+    "width": 1440
+  },
+  {
+    "proposal": "b",
+    "size": "desktop",
+    "areaClips": false,
+    "areaIcons": 0,
+    "firstRow": 604.0375366210938,
+    "scrollWidth": 1440,
+    "theme": "light",
+    "width": 1440
+  },
+  {
+    "proposal": "c",
+    "size": "desktop",
+    "areaClips": false,
+    "areaIcons": 0,
+    "firstLane": "En planta\n8",
+    "firstRow": 633.2374877929688,
+    "scrollWidth": 1440,
+    "theme": "light",
+    "width": 1440
+  },
+  {
+    "proposal": "d",
+    "size": "desktop",
+    "areaClips": false,
+    "areaIcons": 0,
+    "firstRow": 569.7875366210938,
+    "scrollWidth": 1440,
+    "theme": "light",
+    "width": 1440
+  },
+  {
+    "proposal": "a",
+    "size": "mobile",
+    "areaClips": false,
+    "areaIcons": 0,
+    "firstRow": 610.2000122070312,
+    "scrollWidth": 390,
+    "theme": "light",
+    "width": 390
+  },
+  {
+    "proposal": "b",
+    "size": "mobile",
+    "areaClips": false,
+    "areaIcons": 0,
+    "firstRow": 605.7999877929688,
+    "scrollWidth": 390,
+    "theme": "light",
+    "width": 390
+  },
+  {
+    "proposal": "c",
+    "size": "mobile",
+    "areaClips": false,
+    "areaIcons": 0,
+    "firstLane": "Sin registro\n2",
+    "firstRow": 1157.5,
+    "scrollWidth": 390,
+    "theme": "light",
+    "width": 390
+  },
+  {
+    "proposal": "d",
+    "size": "mobile",
+    "areaClips": false,
+    "areaIcons": 0,
+    "firstRow": 610,
+    "scrollWidth": 390,
+    "theme": "light",
+    "width": 390
+  },
+  {
+    "proposal": "a",
+    "size": "desktop",
+    "areaClips": false,
+    "areaIcons": 0,
+    "firstRow": 625.8875122070312,
+    "scrollWidth": 1440,
+    "theme": "dark",
+    "width": 1440
+  },
+  {
+    "proposal": "b",
+    "size": "desktop",
+    "areaClips": false,
+    "areaIcons": 0,
+    "firstRow": 604.0375366210938,
+    "scrollWidth": 1440,
+    "theme": "dark",
+    "width": 1440
+  },
+  {
+    "proposal": "c",
+    "size": "desktop",
+    "areaClips": false,
+    "areaIcons": 0,
+    "firstLane": "En planta\n8",
+    "firstRow": 633.2374877929688,
+    "scrollWidth": 1440,
+    "theme": "dark",
+    "width": 1440
+  },
+  {
+    "proposal": "d",
+    "size": "desktop",
+    "areaClips": false,
+    "areaIcons": 0,
+    "firstRow": 569.7875366210938,
+    "scrollWidth": 1440,
+    "theme": "dark",
+    "width": 1440
+  },
+  {
+    "proposal": "a",
+    "size": "mobile",
+    "areaClips": false,
+    "areaIcons": 0,
+    "firstRow": 610.2000122070312,
+    "scrollWidth": 390,
+    "theme": "dark",
+    "width": 390
+  },
+  {
+    "proposal": "b",
+    "size": "mobile",
+    "areaClips": false,
+    "areaIcons": 0,
+    "firstRow": 605.7999877929688,
+    "scrollWidth": 390,
+    "theme": "dark",
+    "width": 390
+  },
+  {
+    "proposal": "c",
+    "size": "mobile",
+    "areaClips": false,
+    "areaIcons": 0,
+    "firstLane": "Sin registro\n2",
+    "firstRow": 1157.5,
+    "scrollWidth": 390,
+    "theme": "dark",
+    "width": 390
+  },
+  {
+    "proposal": "d",
+    "size": "mobile",
+    "areaClips": false,
+    "areaIcons": 0,
+    "firstRow": 610,
+    "scrollWidth": 390,
+    "theme": "dark",
+    "width": 390
+  }
+]

@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="4961" height="3508" viewBox="0 0 4961 3508" role="img" aria-labelledby="title desc">
+  <title id="title">TSM Core — flujo formal de una OT hasta el cierre</title>
+  <desc id="desc">Flujo operativo con planificación, fabricación, tareo, fotografías, validación, packing list y cierre administrativo.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="18" markerHeight="18" refX="16" refY="9" orient="auto"><path d="M0,0 L18,9 L0,18 z" fill="#415765"/></marker>
+    <marker id="arrowGreen" markerWidth="18" markerHeight="18" refX="16" refY="9" orient="auto"><path d="M0,0 L18,9 L0,18 z" fill="#28784c"/></marker>
+    <marker id="arrowAmber" markerWidth="18" markerHeight="18" refX="16" refY="9" orient="auto"><path d="M0,0 L18,9 L0,18 z" fill="#b57918"/></marker>
+    <style>
+      .title{font:700 86px Arial,sans-serif;fill:#17323d}.subtitle{font:400 36px Arial,sans-serif;fill:#50636c}.section{font:700 34px Arial,sans-serif;fill:#17323d}.label{font:600 30px Arial,sans-serif;fill:#17323d;text-anchor:middle}.small{font:400 25px Arial,sans-serif;fill:#50636c}.laneTitle{font:700 30px Arial,sans-serif;fill:#fff}.laneSub{font:400 23px Arial,sans-serif;fill:#dce7e8}.process{fill:#e6f2f2;stroke:#197e80;stroke-width:6}.data{fill:#f0edf9;stroke:#6959a6;stroke-width:6}.start{fill:#dff1e3;stroke:#28784c;stroke-width:6}.done{fill:#dff1e3;stroke:#28784c;stroke-width:6}.warn{fill:#fff1d6;stroke:#b57918;stroke-width:6}.decision{fill:#fff8e8;stroke:#b57918;stroke-width:6}.note{fill:#eef3f4;stroke:#7c9098;stroke-width:4;stroke-dasharray:12 9}.flow{stroke:#415765;stroke-width:6;fill:none;marker-end:url(#arrow)}.flowGreen{stroke:#28784c;stroke-width:6;fill:none;marker-end:url(#arrowGreen)}.flowAmber{stroke:#b57918;stroke-width:6;fill:none;marker-end:url(#arrowAmber)}.dash{stroke:#7c9098;stroke-width:4;fill:none;stroke-dasharray:12 10}.tag{font:700 26px Arial,sans-serif;fill:#415765}.legend{font:400 25px Arial,sans-serif;fill:#fff}
+    </style>
+  </defs>
+  <rect width="4961" height="3508" fill="#f7f4ee"/>
+  <text x="210" y="160" class="title">TSM Core · flujo formal de una OT</text>
+  <text x="210" y="225" class="subtitle">Desde la creación y el Packing List hasta la fabricación completa y el cierre administrativo</text>
+
+  <g transform="translate(210 285)">
+    <rect width="4541" height="70" rx="18" fill="#17323d"/>
+    <circle cx="34" cy="35" r="12" fill="#197e80"/><text x="62" y="45" class="legend">Planificación y ejecución</text>
+    <circle cx="540" cy="35" r="12" fill="#6959a6"/><text x="568" y="45" class="legend">Dato o documento</text>
+    <circle cx="1035" cy="35" r="12" fill="#b57918"/><text x="1063" y="45" class="legend">Decisión o revisión manual</text>
+    <circle cx="1730" cy="35" r="12" fill="#28784c"/><text x="1758" y="45" class="legend">Resultado confirmado</text>
+    <text x="3560" y="45" class="legend">A3 horizontal · flujo operativo</text>
+  </g>
+
+  <rect x="210" y="430" width="4541" height="950" rx="30" fill="#edf4f4" stroke="#c6d3d5" stroke-width="4"/>
+  <rect x="210" y="430" width="4541" height="92" rx="30" fill="#315864"/>
+  <text x="260" y="488" class="laneTitle">1 · PLANIFICAR Y LIBERAR LA OT</text>
+  <text x="260" y="520" class="laneSub">La fecha real de fabricación puede corregirse antes de iniciar cuando el trabajo comenzó días atrás.</text>
+
+  <circle cx="360" cy="885" r="72" class="start"/><text x="360" y="877" class="label"><tspan x="360">Inicio</tspan><tspan x="360" dy="38">de OT</tspan></text>
+  <rect x="520" y="785" width="510" height="200" rx="28" class="process"/><text x="775" y="855" class="label"><tspan x="775">Crear o editar OT</tspan><tspan x="775" dy="42">cliente · proyecto · fechas</tspan></text>
+  <rect x="1160" y="785" width="540" height="200" rx="28" class="data"/><text x="1430" y="855" class="label"><tspan x="1430">Cargar Packing List</tspan><tspan x="1430" dy="42">elementos · lotes · cantidades</tspan></text>
+  <rect x="1830" y="785" width="530" height="200" rx="28" class="process"/><text x="2095" y="855" class="label"><tspan x="2095">Definir ruta y procesos</tspan><tspan x="2095" dy="42">elemento · sub-OT · proceso</tspan></text>
+  <polygon points="2710,785 2855,885 2710,985 2565,885" class="decision"/><text x="2710" y="865" class="label"><tspan x="2710">¿Comenzó</tspan><tspan x="2710" dy="37">antes?</tspan></text>
+  <rect x="3010" y="690" width="530" height="180" rx="26" class="process"/><text x="3275" y="755" class="label"><tspan x="3275">Ajustar fecha real</tspan><tspan x="3275" dy="40">de fabricación</tspan></text>
+  <rect x="3010" y="1010" width="530" height="180" rx="26" class="process"/><text x="3275" y="1075" class="label"><tspan x="3275">Conservar fecha</tspan><tspan x="3275" dy="40">de inicio</tspan></text>
+  <rect x="3730" y="785" width="510" height="200" rx="28" class="process"/><text x="3985" y="855" class="label"><tspan x="3985">Liberar ejecución</tspan><tspan x="3985" dy="42">elementos y procesos</tspan></text>
+  <circle cx="4510" cy="885" r="72" class="done"/><text x="4510" y="877" class="label"><tspan x="4510">Trabajo</tspan><tspan x="4510" dy="38">iniciado</tspan></text>
+  <path d="M432 885 H500" class="flow"/><path d="M1030 885 H1140" class="flow"/><path d="M1700 885 H1810" class="flow"/><path d="M2360 885 H2545" class="flow"/>
+  <path d="M2855 885 H2970 V780 H2985" class="flowGreen"/><text x="2925" y="758" class="tag">Sí</text>
+  <path d="M2855 885 H2970 V1100 H2985" class="flow"/><text x="2925" y="1088" class="tag">No</text>
+  <path d="M3540 780 H3630 V885 H3710" class="flow"/><path d="M3540 1100 H3630 V885 H3710" class="flow"/><path d="M4240 885 H4425" class="flowGreen"/>
+
+  <rect x="210" y="1510" width="4541" height="1050" rx="30" fill="#fbfcfc" stroke="#c6d3d5" stroke-width="4"/>
+  <rect x="210" y="1510" width="4541" height="92" rx="30" fill="#315864"/>
+  <text x="260" y="1568" class="laneTitle">2 · EJECUTAR, DOCUMENTAR Y CRUZAR EVIDENCIA</text>
+  <text x="260" y="1600" class="laneSub">Tareo y fotografías son registros diferentes; se relacionan por persona, fecha, hora, OT y proceso.</text>
+
+  <rect x="390" y="1770" width="850" height="570" rx="28" fill="#e8f3f3" stroke="#197e80" stroke-width="5"/>
+  <text x="815" y="1840" class="section" text-anchor="middle">Tareo de producción</text>
+  <rect x="510" y="1900" width="610" height="120" rx="20" class="process"/><text x="815" y="1945" class="label"><tspan x="815">Registrar intervalo</tspan><tspan x="815" dy="36">persona · OT · proceso</tspan></text>
+  <rect x="510" y="2070" width="610" height="120" rx="20" class="process"/><text x="815" y="2115" class="label"><tspan x="815">Calcular horas</tspan><tspan x="815" dy="36">validar solapes</tspan></text>
+  <path d="M815 2020 V2050" class="flow"/>
+  <text x="815" y="2260" class="small" text-anchor="middle">Las horas describen cuándo trabajó</text><text x="815" y="2297" class="small" text-anchor="middle">cada persona en una OT y proceso.</text>
+
+  <rect x="1450" y="1770" width="850" height="570" rx="28" fill="#e8f3f3" stroke="#197e80" stroke-width="5"/>
+  <text x="1875" y="1840" class="section" text-anchor="middle">Fotografías del día</text>
+  <rect x="1570" y="1900" width="610" height="120" rx="20" class="process"/><text x="1875" y="1945" class="label"><tspan x="1875">Capturar o subir foto</tspan><tspan x="1875" dy="36">con fecha y hora original</tspan></text>
+  <rect x="1570" y="2070" width="610" height="120" rx="20" class="process"/><text x="1875" y="2115" class="label"><tspan x="1875">Asignar uno o varios IDs</tspan><tspan x="1875" dy="36">de trabajadores</tspan></text>
+  <path d="M1875 2020 V2050" class="flow"/>
+  <text x="1875" y="2260" class="small" text-anchor="middle">La galería conserva la vista por mes y día,</text><text x="1875" y="2297" class="small" text-anchor="middle">aunque luego el archivo se publique en su OT.</text>
+
+  <polygon points="2850,1900 3010,2010 2850,2120 2690,2010" class="decision"/><text x="2850" y="1985" class="label"><tspan x="2850">¿OT, proceso y</tspan><tspan x="2850" dy="38">hora compatibles?</tspan></text>
+  <rect x="3220" y="1770" width="620" height="170" rx="26" class="warn"/><text x="3530" y="1835" class="label"><tspan x="3530">Pendiente de revisión</tspan><tspan x="3530" dy="39">si falta dato o hay solape</tspan></text>
+  <rect x="3220" y="2080" width="620" height="170" rx="26" class="process"/><text x="3530" y="2145" class="label"><tspan x="3530">Lote confirmado</tspan><tspan x="3530" dy="39">listo para envío explícito</tspan></text>
+  <path d="M1240 2010 H2670" class="flow"/><path d="M2300 2010 H2670" class="flow"/><path d="M3010 2010 H3180 V2165 H3200" class="flowGreen"/><text x="3110" y="1980" class="tag">Sí</text><path d="M2850 1900 V1735 H3180 V1855 H3200" class="flowAmber"/><text x="2890" y="1718" class="tag">No</text>
+
+  <rect x="3940" y="1770" width="620" height="480" rx="28" fill="#f1edf9" stroke="#6959a6" stroke-width="5"/>
+  <text x="4250" y="1840" class="section" text-anchor="middle">Packing List</text>
+  <rect x="4045" y="1910" width="410" height="120" rx="20" class="data"/><text x="4250" y="1955" class="label"><tspan x="4250">Recomendar personas</tspan><tspan x="4250" dy="36">según tareo + fotos</tspan></text>
+  <rect x="4045" y="2080" width="410" height="120" rx="20" class="process"/><text x="4250" y="2125" class="label"><tspan x="4250">Seleccionar y asignar</tspan><tspan x="4250" dy="36">al elemento/proceso</tspan></text>
+  <path d="M3840 2165 H3920" class="flow"/><path d="M4250 2030 V2060" class="flow"/>
+  <rect x="3970" y="2280" width="560" height="100" rx="18" class="note"/><text x="4250" y="2340" class="small" text-anchor="middle">Recomienda; no completa por inferencia.</text>
+
+  <rect x="210" y="2690" width="4541" height="580" rx="30" fill="#edf4ee" stroke="#b7cfbb" stroke-width="4"/>
+  <rect x="210" y="2690" width="4541" height="92" rx="30" fill="#397658"/>
+  <text x="260" y="2748" class="laneTitle">3 · PUBLICAR EVIDENCIA, CONTROLAR PRODUCCIÓN Y CERRAR</text>
+  <rect x="390" y="2900" width="650" height="170" rx="26" class="process"/><text x="715" y="2965" class="label"><tspan x="715">Confirmar envío de lote</tspan><tspan x="715" dy="40">acción explícita y auditable</tspan></text>
+  <rect x="1190" y="2900" width="650" height="170" rx="26" class="done"/><text x="1515" y="2965" class="label"><tspan x="1515">Publicar en la OT</tspan><tspan x="1515" dy="40">mover el mismo archivo a Drive</tspan></text>
+  <rect x="1990" y="2900" width="650" height="170" rx="26" class="process"/><text x="2315" y="2965" class="label"><tspan x="2315">Registrar sesiones y avance</tspan><tspan x="2315" dy="40">cantidad · pausas · incidencias</tspan></text>
+  <rect x="2790" y="2900" width="650" height="170" rx="26" class="process"/><text x="3115" y="2965" class="label"><tspan x="3115">Completar fabricación</tspan><tspan x="3115" dy="40">cuando todo esté al 100%</tspan></text>
+  <polygon points="3800,2895 3935,2980 3800,3065 3665,2980" class="decision"/><text x="3800" y="2962" class="label"><tspan x="3800">¿Permiso</tspan><tspan x="3800" dy="35">Admin.?</tspan></text>
+  <rect x="4160" y="2900" width="410" height="170" rx="26" class="done"/><text x="4365" y="2965" class="label"><tspan x="4365">Cerrar OT</tspan><tspan x="4365" dy="40">administrativamente</tspan></text>
+  <path d="M1040 2985 H1170" class="flow"/><path d="M1840 2985 H1970" class="flowGreen"/><path d="M2640 2985 H2770" class="flow"/><path d="M3440 2985 H3645" class="flowGreen"/><path d="M3935 2980 H4140" class="flowGreen"/><text x="4010" y="2950" class="tag">Sí</text>
+  <rect x="3660" y="3140" width="280" height="70" rx="14" class="note"/><text x="3800" y="3185" class="small" text-anchor="middle">No: queda abierta</text>
+  <path d="M3800 3065 V3120" class="dash"/>
+
+  <text x="230" y="3415" class="small">Reglas clave: la fecha de fabricación y las horas del tareo son datos distintos; una foto con dos OT posibles queda pendiente; el envío y el cierre siempre requieren acción explícita.</text>
+</svg>

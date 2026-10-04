@@ -1,0 +1,650 @@
+[
+  {
+    "size": 1440,
+    "template": "a",
+    "view": "today",
+    "areaIcons": 0,
+    "content": 2490,
+    "heading": "Hoy",
+    "overflow": false
+  },
+  {
+    "size": 1440,
+    "template": "a",
+    "view": "calendar",
+    "areaIcons": 0,
+    "content": 455,
+    "heading": "Calendario del equipo",
+    "overflow": false
+  },
+  {
+    "size": 1440,
+    "template": "a",
+    "view": "incidents",
+    "areaIcons": 0,
+    "content": 1199,
+    "heading": "Revisión de incidencias",
+    "overflow": false
+  },
+  {
+    "size": 1440,
+    "template": "a",
+    "view": "history",
+    "areaIcons": 0,
+    "content": 2417,
+    "heading": "Histórico de jornadas",
+    "overflow": false
+  },
+  {
+    "size": 1440,
+    "template": "a",
+    "view": "timesheet",
+    "areaIcons": 0,
+    "content": 3794,
+    "heading": "Hoja de tareo",
+    "overflow": false
+  },
+  {
+    "size": 1440,
+    "template": "a",
+    "view": "exports",
+    "areaIcons": 0,
+    "content": 500,
+    "heading": "Reportes de asistencia",
+    "overflow": false
+  },
+  {
+    "size": 1440,
+    "template": "a",
+    "view": "people",
+    "areaIcons": 0,
+    "content": 1788,
+    "heading": "Personal de asistencia",
+    "overflow": false
+  },
+  {
+    "size": 1440,
+    "template": "a",
+    "view": "schedules",
+    "areaIcons": 0,
+    "content": 535,
+    "heading": "Horarios",
+    "overflow": false
+  },
+  {
+    "size": 1440,
+    "template": "a",
+    "view": "devices",
+    "areaIcons": 0,
+    "content": 369,
+    "heading": "Terminales",
+    "overflow": false
+  },
+  {
+    "size": 1440,
+    "template": "b",
+    "view": "today",
+    "areaIcons": 0,
+    "content": 1822,
+    "heading": "Hoy",
+    "overflow": false
+  },
+  {
+    "size": 1440,
+    "template": "b",
+    "view": "calendar",
+    "areaIcons": 0,
+    "content": 455,
+    "heading": "Calendario del equipo",
+    "overflow": false
+  },
+  {
+    "size": 1440,
+    "template": "b",
+    "view": "incidents",
+    "areaIcons": 0,
+    "content": 1261,
+    "heading": "Revisión de incidencias",
+    "overflow": false
+  },
+  {
+    "size": 1440,
+    "template": "b",
+    "view": "history",
+    "areaIcons": 0,
+    "content": 2421,
+    "heading": "Histórico de jornadas",
+    "overflow": false
+  },
+  {
+    "size": 1440,
+    "template": "b",
+    "view": "timesheet",
+    "areaIcons": 0,
+    "content": 3911,
+    "heading": "Hoja de tareo",
+    "overflow": false
+  },
+  {
+    "size": 1440,
+    "template": "b",
+    "view": "exports",
+    "areaIcons": 0,
+    "content": 500,
+    "heading": "Reportes de asistencia",
+    "overflow": false
+  },
+  {
+    "size": 1440,
+    "template": "b",
+    "view": "people",
+    "areaIcons": 0,
+    "content": 2107,
+    "heading": "Personal de asistencia",
+    "overflow": false
+  },
+  {
+    "size": 1440,
+    "template": "b",
+    "view": "schedules",
+    "areaIcons": 0,
+    "content": 535,
+    "heading": "Horarios",
+    "overflow": false
+  },
+  {
+    "size": 1440,
+    "template": "b",
+    "view": "devices",
+    "areaIcons": 0,
+    "content": 369,
+    "heading": "Terminales",
+    "overflow": false
+  },
+  {
+    "size": 1440,
+    "template": "c",
+    "view": "today",
+    "areaIcons": 0,
+    "content": 1117,
+    "heading": "Hoy",
+    "overflow": false
+  },
+  {
+    "size": 1440,
+    "template": "c",
+    "view": "calendar",
+    "areaIcons": 0,
+    "content": 455,
+    "heading": "Calendario del equipo",
+    "overflow": false
+  },
+  {
+    "size": 1440,
+    "template": "c",
+    "view": "incidents",
+    "areaIcons": 0,
+    "content": 701,
+    "heading": "Revisión de incidencias",
+    "overflow": false
+  },
+  {
+    "size": 1440,
+    "template": "c",
+    "view": "history",
+    "areaIcons": 0,
+    "content": 2115,
+    "heading": "Histórico de jornadas",
+    "overflow": false
+  },
+  {
+    "size": 1440,
+    "template": "c",
+    "view": "timesheet",
+    "areaIcons": 0,
+    "content": 3733,
+    "heading": "Hoja de tareo",
+    "overflow": false
+  },
+  {
+    "size": 1440,
+    "template": "c",
+    "view": "exports",
+    "areaIcons": 0,
+    "content": 500,
+    "heading": "Reportes de asistencia",
+    "overflow": false
+  },
+  {
+    "size": 1440,
+    "template": "c",
+    "view": "people",
+    "areaIcons": 0,
+    "content": 2017,
+    "heading": "Personal de asistencia",
+    "overflow": false
+  },
+  {
+    "size": 1440,
+    "template": "c",
+    "view": "schedules",
+    "areaIcons": 0,
+    "content": 535,
+    "heading": "Horarios",
+    "overflow": false
+  },
+  {
+    "size": 1440,
+    "template": "c",
+    "view": "devices",
+    "areaIcons": 0,
+    "content": 369,
+    "heading": "Terminales",
+    "overflow": false
+  },
+  {
+    "size": 1440,
+    "template": "d",
+    "view": "today",
+    "areaIcons": 0,
+    "content": 1336,
+    "heading": "Hoy",
+    "overflow": false
+  },
+  {
+    "size": 1440,
+    "template": "d",
+    "view": "calendar",
+    "areaIcons": 0,
+    "content": 455,
+    "heading": "Calendario del equipo",
+    "overflow": false
+  },
+  {
+    "size": 1440,
+    "template": "d",
+    "view": "incidents",
+    "areaIcons": 0,
+    "content": 942,
+    "heading": "Revisión de incidencias",
+    "overflow": false
+  },
+  {
+    "size": 1440,
+    "template": "d",
+    "view": "history",
+    "areaIcons": 0,
+    "content": 2115,
+    "heading": "Histórico de jornadas",
+    "overflow": false
+  },
+  {
+    "size": 1440,
+    "template": "d",
+    "view": "timesheet",
+    "areaIcons": 0,
+    "content": 3605,
+    "heading": "Hoja de tareo",
+    "overflow": false
+  },
+  {
+    "size": 1440,
+    "template": "d",
+    "view": "exports",
+    "areaIcons": 0,
+    "content": 500,
+    "heading": "Reportes de asistencia",
+    "overflow": false
+  },
+  {
+    "size": 1440,
+    "template": "d",
+    "view": "people",
+    "areaIcons": 0,
+    "content": 1788,
+    "heading": "Personal de asistencia",
+    "overflow": false
+  },
+  {
+    "size": 1440,
+    "template": "d",
+    "view": "schedules",
+    "areaIcons": 0,
+    "content": 535,
+    "heading": "Horarios",
+    "overflow": false
+  },
+  {
+    "size": 1440,
+    "template": "d",
+    "view": "devices",
+    "areaIcons": 0,
+    "content": 369,
+    "heading": "Terminales",
+    "overflow": false
+  },
+  {
+    "size": 390,
+    "template": "a",
+    "view": "today",
+    "areaIcons": 0,
+    "content": 2319,
+    "heading": "Hoy",
+    "overflow": false
+  },
+  {
+    "size": 390,
+    "template": "a",
+    "view": "calendar",
+    "areaIcons": 0,
+    "content": 419,
+    "heading": "Calendario del equipo",
+    "overflow": false
+  },
+  {
+    "size": 390,
+    "template": "a",
+    "view": "incidents",
+    "areaIcons": 0,
+    "content": 1126,
+    "heading": "Revisión de incidencias",
+    "overflow": false
+  },
+  {
+    "size": 390,
+    "template": "a",
+    "view": "history",
+    "areaIcons": 0,
+    "content": 2315,
+    "heading": "Histórico de jornadas",
+    "overflow": false
+  },
+  {
+    "size": 390,
+    "template": "a",
+    "view": "timesheet",
+    "areaIcons": 0,
+    "content": 3737,
+    "heading": "Hoja de tareo",
+    "overflow": true
+  },
+  {
+    "size": 390,
+    "template": "a",
+    "view": "exports",
+    "areaIcons": 0,
+    "content": 454,
+    "heading": "Reportes de asistencia",
+    "overflow": false
+  },
+  {
+    "size": 390,
+    "template": "a",
+    "view": "people",
+    "areaIcons": 0,
+    "content": 1693,
+    "heading": "Personal de asistencia",
+    "overflow": false
+  },
+  {
+    "size": 390,
+    "template": "a",
+    "view": "schedules",
+    "areaIcons": 0,
+    "content": 488,
+    "heading": "Horarios",
+    "overflow": false
+  },
+  {
+    "size": 390,
+    "template": "a",
+    "view": "devices",
+    "areaIcons": 0,
+    "content": 321,
+    "heading": "Terminales",
+    "overflow": false
+  },
+  {
+    "size": 390,
+    "template": "b",
+    "view": "today",
+    "areaIcons": 0,
+    "content": 1460,
+    "heading": "Hoy",
+    "overflow": false
+  },
+  {
+    "size": 390,
+    "template": "b",
+    "view": "calendar",
+    "areaIcons": 0,
+    "content": 419,
+    "heading": "Calendario del equipo",
+    "overflow": false
+  },
+  {
+    "size": 390,
+    "template": "b",
+    "view": "incidents",
+    "areaIcons": 0,
+    "content": 882,
+    "heading": "Revisión de incidencias",
+    "overflow": false
+  },
+  {
+    "size": 390,
+    "template": "b",
+    "view": "history",
+    "areaIcons": 0,
+    "content": 2013,
+    "heading": "Histórico de jornadas",
+    "overflow": false
+  },
+  {
+    "size": 390,
+    "template": "b",
+    "view": "timesheet",
+    "areaIcons": 0,
+    "content": 3548,
+    "heading": "Hoja de tareo",
+    "overflow": false
+  },
+  {
+    "size": 390,
+    "template": "b",
+    "view": "exports",
+    "areaIcons": 0,
+    "content": 454,
+    "heading": "Reportes de asistencia",
+    "overflow": false
+  },
+  {
+    "size": 390,
+    "template": "b",
+    "view": "people",
+    "areaIcons": 0,
+    "content": 1693,
+    "heading": "Personal de asistencia",
+    "overflow": false
+  },
+  {
+    "size": 390,
+    "template": "b",
+    "view": "schedules",
+    "areaIcons": 0,
+    "content": 488,
+    "heading": "Horarios",
+    "overflow": false
+  },
+  {
+    "size": 390,
+    "template": "b",
+    "view": "devices",
+    "areaIcons": 0,
+    "content": 321,
+    "heading": "Terminales",
+    "overflow": false
+  },
+  {
+    "size": 390,
+    "template": "c",
+    "view": "today",
+    "areaIcons": 0,
+    "content": 1061,
+    "heading": "Hoy",
+    "overflow": false
+  },
+  {
+    "size": 390,
+    "template": "c",
+    "view": "calendar",
+    "areaIcons": 0,
+    "content": 419,
+    "heading": "Calendario del equipo",
+    "overflow": false
+  },
+  {
+    "size": 390,
+    "template": "c",
+    "view": "incidents",
+    "areaIcons": 0,
+    "content": 628,
+    "heading": "Revisión de incidencias",
+    "overflow": false
+  },
+  {
+    "size": 390,
+    "template": "c",
+    "view": "history",
+    "areaIcons": 0,
+    "content": 2013,
+    "heading": "Histórico de jornadas",
+    "overflow": false
+  },
+  {
+    "size": 390,
+    "template": "c",
+    "view": "timesheet",
+    "areaIcons": 0,
+    "content": 3676,
+    "heading": "Hoja de tareo",
+    "overflow": false
+  },
+  {
+    "size": 390,
+    "template": "c",
+    "view": "exports",
+    "areaIcons": 0,
+    "content": 454,
+    "heading": "Reportes de asistencia",
+    "overflow": false
+  },
+  {
+    "size": 390,
+    "template": "c",
+    "view": "people",
+    "areaIcons": 0,
+    "content": 1922,
+    "heading": "Personal de asistencia",
+    "overflow": false
+  },
+  {
+    "size": 390,
+    "template": "c",
+    "view": "schedules",
+    "areaIcons": 0,
+    "content": 488,
+    "heading": "Horarios",
+    "overflow": false
+  },
+  {
+    "size": 390,
+    "template": "c",
+    "view": "devices",
+    "areaIcons": 0,
+    "content": 321,
+    "heading": "Terminales",
+    "overflow": false
+  },
+  {
+    "size": 390,
+    "template": "d",
+    "view": "today",
+    "areaIcons": 0,
+    "content": 1280,
+    "heading": "Hoy",
+    "overflow": false
+  },
+  {
+    "size": 390,
+    "template": "d",
+    "view": "calendar",
+    "areaIcons": 0,
+    "content": 419,
+    "heading": "Calendario del equipo",
+    "overflow": false
+  },
+  {
+    "size": 390,
+    "template": "d",
+    "view": "incidents",
+    "areaIcons": 0,
+    "content": 869,
+    "heading": "Revisión de incidencias",
+    "overflow": false
+  },
+  {
+    "size": 390,
+    "template": "d",
+    "view": "history",
+    "areaIcons": 0,
+    "content": 2013,
+    "heading": "Histórico de jornadas",
+    "overflow": false
+  },
+  {
+    "size": 390,
+    "template": "d",
+    "view": "timesheet",
+    "areaIcons": 0,
+    "content": 3548,
+    "heading": "Hoja de tareo",
+    "overflow": false
+  },
+  {
+    "size": 390,
+    "template": "d",
+    "view": "exports",
+    "areaIcons": 0,
+    "content": 454,
+    "heading": "Reportes de asistencia",
+    "overflow": false
+  },
+  {
+    "size": 390,
+    "template": "d",
+    "view": "people",
+    "areaIcons": 0,
+    "content": 1693,
+    "heading": "Personal de asistencia",
+    "overflow": false
+  },
+  {
+    "size": 390,
+    "template": "d",
+    "view": "schedules",
+    "areaIcons": 0,
+    "content": 488,
+    "heading": "Horarios",
+    "overflow": false
+  },
+  {
+    "size": 390,
+    "template": "d",
+    "view": "devices",
+    "areaIcons": 0,
+    "content": 321,
+    "heading": "Terminales",
+    "overflow": false
+  }
+]

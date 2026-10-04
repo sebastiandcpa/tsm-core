@@ -1,0 +1,78 @@
+[
+  {
+    "variant": "A",
+    "clip": "none",
+    "filter": "none",
+    "header": {
+      "bottom": 540.5999908447266,
+      "height": 291.3999938964844,
+      "left": 16,
+      "right": 1164.800048828125,
+      "top": 249.1999969482422,
+      "width": 1148.800048828125,
+      "x": 16,
+      "y": 249.1999969482422
+    },
+    "height": 668,
+    "overflow": false,
+    "scrollY": 0,
+    "width": 1191
+  },
+  {
+    "variant": "B",
+    "clip": "none",
+    "filter": "none",
+    "header": {
+      "bottom": 542.5999908447266,
+      "height": 293.3999938964844,
+      "left": 16,
+      "right": 1164.800048828125,
+      "top": 249.1999969482422,
+      "width": 1148.800048828125,
+      "x": 16,
+      "y": 249.1999969482422
+    },
+    "height": 668,
+    "overflow": false,
+    "scrollY": 0,
+    "width": 1191
+  },
+  {
+    "variant": "C",
+    "clip": "none",
+    "filter": "none",
+    "header": {
+      "bottom": 581.0000152587891,
+      "height": 331.8000183105469,
+      "left": 16,
+      "right": 1164.800048828125,
+      "top": 249.1999969482422,
+      "width": 1148.800048828125,
+      "x": 16,
+      "y": 249.1999969482422
+    },
+    "height": 668,
+    "overflow": false,
+    "scrollY": 0,
+    "width": 1191
+  },
+  {
+    "variant": "D",
+    "clip": "none",
+    "filter": "none",
+    "header": {
+      "bottom": 565.4000091552734,
+      "height": 316.20001220703125,
+      "left": 16,
+      "right": 1164.800048828125,
+      "top": 249.1999969482422,
+      "width": 1148.800048828125,
+      "x": 16,
+      "y": 249.1999969482422
+    },
+    "height": 668,
+    "overflow": false,
+    "scrollY": 0,
+    "width": 1191
+  }
+]

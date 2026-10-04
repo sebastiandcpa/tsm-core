@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="3508" height="2480" viewBox="0 0 3508 2480" role="img" aria-labelledby="title desc">
+  <title id="title">TSM Core — flujo de fotografías y tareo</title>
+  <desc id="desc">Cruce entre captura fotográfica, identificación de personas, intervalos de tareo y publicación en la OT.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="14" markerHeight="14" refX="11" refY="7" orient="auto"><path d="M0,0 L14,7 L0,14 z" fill="#52636d"/></marker>
+    <style>
+      .title{font:700 68px Arial,sans-serif;fill:#19323c}.subtitle{font:400 30px Arial,sans-serif;fill:#52636d}.lane{fill:#fbfcfc;stroke:#c3ced1;stroke-width:3}.head{fill:#19323c}.headText{font:700 30px Arial,sans-serif;fill:#fff;text-anchor:middle}.box{fill:#e9f3f3;stroke:#237d7e;stroke-width:5}.box2{fill:#eef4f5;stroke:#7a8d95;stroke-width:5}.warn{fill:#fff4df;stroke:#c58a24;stroke-width:5}.done{fill:#e6f3e8;stroke:#338553;stroke-width:5}.text{font:600 27px Arial,sans-serif;fill:#19323c;text-anchor:middle}.small{font:400 23px Arial,sans-serif;fill:#52636d}.link{stroke:#52636d;stroke-width:5;fill:none;marker-end:url(#arrow)}
+    </style>
+  </defs>
+  <rect width="3508" height="2480" fill="#f6f3ed"/>
+  <text x="170" y="145" class="title">TSM Core · fotografías + tareo</text>
+  <text x="170" y="205" class="subtitle">Cómo una foto pasa de la bandeja diaria a la carpeta de su OT</text>
+
+  <rect x="170" y="330" width="3168" height="1670" rx="28" class="lane"/>
+  <rect x="170" y="330" width="3168" height="125" rx="28" class="head"/>
+  <text x="470" y="408" class="headText">Capturista / planta</text><text x="1160" y="408" class="headText">Bandeja de fotos</text><text x="1850" y="408" class="headText">Tareo</text><text x="2540" y="408" class="headText">Cruce y revisión</text><text x="3100" y="408" class="headText">OT / Drive</text>
+  <path d="M800 455 V1970 M1490 455 V1970 M2180 455 V1970 M2870 455 V1970" stroke="#c3ced1" stroke-width="3"/>
+
+  <rect x="290" y="590" width="360" height="170" rx="22" class="box"/><text x="470" y="660" class="text"><tspan x="470">Tomar o cargar</tspan><tspan x="470" dy="38">foto original</tspan></text>
+  <rect x="860" y="590" width="600" height="170" rx="22" class="box"/><text x="1160" y="660" class="text"><tspan x="1160">Guardar captura, día de carpeta</tspan><tspan x="1160" dy="38">y archivo original</tspan></text>
+  <path d="M650 675 H840" class="link"/>
+
+  <rect x="860" y="940" width="600" height="170" rx="22" class="box"/><text x="1160" y="1010" class="text"><tspan x="1160">Seleccionar una o varias fotos</tspan><tspan x="1160" dy="38">y asignar IDs de trabajadores</tspan></text>
+  <rect x="1600" y="590" width="500" height="170" rx="22" class="box"/><text x="1850" y="660" class="text"><tspan x="1850">Registrar intervalo</tspan><tspan x="1850" dy="38">persona · OT · proceso</tspan></text>
+  <path d="M1160 760 V920" class="link"/>
+
+  <rect x="1600" y="940" width="500" height="170" rx="22" class="box"/><text x="1850" y="1010" class="text"><tspan x="1850">Calcular horas</tspan><tspan x="1850" dy="38">y validar solapes</tspan></text>
+  <path d="M1850 760 V920" class="link"/>
+
+  <rect x="2280" y="940" width="500" height="170" rx="22" class="box"/><text x="2530" y="1010" class="text"><tspan x="2530">Cruzar captura + participantes</tspan><tspan x="2530" dy="38">con horas, OT y proceso</tspan></text>
+  <path d="M1460 1025 H2260" class="link"/><path d="M2100 1025 H2260" class="link"/>
+
+  <rect x="2280" y="1330" width="500" height="190" rx="22" class="warn"/><text x="2530" y="1390" class="text"><tspan x="2530">Conflicto o dato faltante</tspan><tspan x="2530" dy="38">queda pendiente para revisión</tspan><tspan x="2530" dy="38">no se publica por inferencia</tspan></text>
+  <rect x="2920" y="940" width="300" height="170" rx="22" class="done"/><text x="3070" y="1010" class="text"><tspan x="3070">Confirmar</tspan><tspan x="3070" dy="38">lote</tspan></text>
+  <path d="M2530 1110 V1310" class="link"/><path d="M2780 1025 H2900" class="link"/>
+
+  <rect x="2920" y="1330" width="300" height="190" rx="22" class="done"/><text x="3070" y="1390" class="text"><tspan x="3070">Publicar en OT</tspan><tspan x="3070" dy="38">mover mismo archivo</tspan><tspan x="3070" dy="38">a Drive</tspan></text>
+  <path d="M3070 1110 V1310" class="link"/>
+
+  <rect x="860" y="1650" width="600" height="180" rx="22" class="box2"/><text x="1160" y="1720" class="text"><tspan x="1160">La vista del día conserva</tspan><tspan x="1160" dy="38">historial y estado publicado</tspan></text>
+  <rect x="1600" y="1650" width="500" height="180" rx="22" class="box2"/><text x="1850" y="1720" class="text"><tspan x="1850">La recomendación de personas</tspan><tspan x="1850" dy="38">no asigna un PL automáticamente</tspan></text>
+  <path d="M3070 1520 V1580 H1160 V1630" class="link"/><path d="M3070 1520 V1580 H1850 V1630" class="link"/>
+
+  <text x="220" y="2140" class="small">Regla de destino: una foto se propone para una OT/proceso sólo cuando los participantes tienen un tramo compatible en ese mismo momento.</text>
+  <text x="220" y="2200" class="small">Si una persona aparece en dos OT a la misma hora, la foto queda pendiente. La decisión final siempre es explícita.</text>
+</svg>

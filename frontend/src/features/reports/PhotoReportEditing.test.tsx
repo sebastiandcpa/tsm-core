@@ -286,7 +286,7 @@ describe('Reporte fotográfico · fotografía del equipo', () => {
     await screen.findByRole('button', { name: /^foto-0\.jpg$/ })
 
     // Lo que se verifica es el tope, no el gesto ni la búsqueda. Cada
-    // `getByRole` recalcula el nombre accesible de toda la rejilla; veinte
+    // `getByRole` recalcula el nombre accesible de toda la rejilla; cuarenta
     // seguidas tardaban 7 s en una laptop en batería y, con la suite completa
     // en paralelo, pasaban de 20 s: la prueba fallaba por lenta, no por el
     // comportamiento. Se ubican las fotos una vez y se pulsan en orden.
@@ -298,7 +298,9 @@ describe('Reporte fotográfico · fotografía del equipo', () => {
     expect(screen.getByText(`${MAX_REPORT_IMAGES} / ${MAX_REPORT_IMAGES}`)).toBeTruthy()
     // La siguiente ya no es seleccionable.
     expect((photos.get(`foto-${MAX_REPORT_IMAGES}.jpg`) as HTMLButtonElement).disabled).toBe(true)
-  })
+    // Cuarenta renders en jsdom tienen más coste que en el navegador.
+    // El margen es local a este caso; las comprobaciones del límite se conservan.
+  }, 15000)
 })
 
 

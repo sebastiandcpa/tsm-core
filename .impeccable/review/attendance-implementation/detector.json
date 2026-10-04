@@ -1,0 +1,12 @@
+[
+  {
+    "antipattern": "layout-transition",
+    "name": "Layout property animation",
+    "description": "Animating width, height, padding, or margin causes layout thrash and janky performance. Use transform and opacity instead, or grid-template-rows for height animations.",
+    "severity": "warning",
+    "category": "quality",
+    "file": "C:\\Users\\Usuario\\Desktop\\tsm-core-repo\\frontend\\src\\features\\attendance\\attendance-approved.css",
+    "line": 47,
+    "snippet": "transition: width, height"
+  }
+]

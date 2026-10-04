@@ -1,0 +1,32 @@
+[
+  {
+    "beams": 1,
+    "meter": "width: 54.2%; transform: scaleX(0.800998);",
+    "surface": "opacity: 0.975111; transform: translateY(1.1378px);"
+  },
+  {
+    "beams": 1,
+    "meter": "width: 54.2%; transform: scaleX(0.800998);",
+    "surface": "opacity: 0.975111; transform: translateY(1.1378px);"
+  },
+  {
+    "beams": 1,
+    "meter": "width: 54.2%; transform: scaleX(0.825432);",
+    "surface": "opacity: 0.980952; transform: translateY(0.87078px);"
+  },
+  {
+    "beams": 1,
+    "meter": "width: 54.2%; transform: scaleX(0.847419);",
+    "surface": "opacity: 0.985673; transform: translateY(0.654934px);"
+  },
+  {
+    "beams": 1,
+    "meter": "width: 54.2%; transform: scaleX(0.847419);",
+    "surface": "opacity: 0.985673; transform: translateY(0.654934px);"
+  },
+  {
+    "beams": 1,
+    "meter": "width: 54.2%; transform: scaleX(0.86726);",
+    "surface": "opacity: 0.989457; transform: translateY(0.481945px);"
+  }
+]

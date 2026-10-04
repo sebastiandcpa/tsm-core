@@ -1,0 +1,33 @@
+{
+  "history": {
+    "duration": "0.65s",
+    "name": "ot-history-trace",
+    "origin": "0.5px 0px"
+  },
+  "labor": [
+    {
+      "delay": "0s",
+      "duration": "0.65s",
+      "name": "ot-reader-light",
+      "process": "Armado"
+    },
+    {
+      "delay": "0.06s",
+      "duration": "0.65s",
+      "name": "ot-reader-light",
+      "process": "Soldadura"
+    },
+    {
+      "delay": "0.12s",
+      "duration": "0.65s",
+      "name": "ot-reader-light",
+      "process": "Habilitado"
+    },
+    {
+      "delay": "0.18s",
+      "duration": "0.65s",
+      "name": "ot-reader-light",
+      "process": "Pintura"
+    }
+  ]
+}

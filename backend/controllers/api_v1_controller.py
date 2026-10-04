@@ -88,6 +88,8 @@ from controllers.notifications_controller import register_notification_routes
 from controllers.support_controller import register_support_routes
 from controllers.order_scope_controller import register_scope_routes
 from controllers.structure_progress_controller import register_structure_progress_routes
+from controllers.ot_header_photo_controller import register_header_photo_routes
+from services import ot_header_photo_service as header_photos
 from services import onboarding_service
 
 import controllers.reporte_fotografico_controller as photo_reports
@@ -190,6 +192,7 @@ register_notification_routes(api_v1_bp, api_error, api_permission_required)
 register_support_routes(api_v1_bp, api_error, api_permission_required)
 register_scope_routes(api_v1_bp, api_error, api_permission_required)
 register_structure_progress_routes(api_v1_bp, api_error, api_permission_required)
+register_header_photo_routes(api_v1_bp, api_error, api_permission_required)
 
 
 def _visible_legacy_routes(order):
@@ -643,6 +646,7 @@ def order_workspace_resource(order_id):
             'order': summary,
             'tracking': {**tracking, 'section_errors': section_errors},
             'documents': documents_by_category,
+            'header_cover': header_photos.cover_payload(order_id) if access['photos'] else None,
             'section_errors': section_errors,
             'capabilities': {
                 'edit_ot': current_user.has_permission('ot.edit'),
@@ -661,6 +665,8 @@ def order_workspace_resource(order_id):
                 # Lectura del contenido publicado: cada uno con su permiso.
                 'view_messages': access['messages'],
                 'view_photos': access['photos'],
+                'edit_header_photo': header_photos.available() and header_photos.can_edit(current_user),
+                'header_photo_available': header_photos.available(),
                 'view_documents': access['documents'],
                 'tracking_documents_v2': bool(getattr(
                     schema_capabilities,

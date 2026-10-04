@@ -1,0 +1,162 @@
+[
+  {
+    "theme": "light",
+    "view": "desktop",
+    "template": "a",
+    "areaIcons": 0,
+    "labelsFit": true,
+    "logoFilter": "none",
+    "scroll": 1430,
+    "width": 1430
+  },
+  {
+    "theme": "light",
+    "view": "desktop",
+    "template": "b",
+    "areaIcons": 0,
+    "labelsFit": true,
+    "logoFilter": "none",
+    "scroll": 1430,
+    "width": 1430
+  },
+  {
+    "theme": "light",
+    "view": "desktop",
+    "template": "c",
+    "areaIcons": 0,
+    "labelsFit": true,
+    "logoFilter": "none",
+    "scroll": 1430,
+    "width": 1430
+  },
+  {
+    "theme": "light",
+    "view": "desktop",
+    "template": "d",
+    "areaIcons": 0,
+    "labelsFit": true,
+    "logoFilter": "none",
+    "scroll": 1430,
+    "width": 1430
+  },
+  {
+    "theme": "light",
+    "view": "mobile",
+    "template": "a",
+    "areaIcons": 0,
+    "labelsFit": true,
+    "logoFilter": "none",
+    "scroll": 380,
+    "width": 380
+  },
+  {
+    "theme": "light",
+    "view": "mobile",
+    "template": "b",
+    "areaIcons": 0,
+    "labelsFit": true,
+    "logoFilter": "none",
+    "scroll": 380,
+    "width": 380
+  },
+  {
+    "theme": "light",
+    "view": "mobile",
+    "template": "c",
+    "areaIcons": 0,
+    "labelsFit": true,
+    "logoFilter": "none",
+    "scroll": 380,
+    "width": 380
+  },
+  {
+    "theme": "light",
+    "view": "mobile",
+    "template": "d",
+    "areaIcons": 0,
+    "labelsFit": true,
+    "logoFilter": "none",
+    "scroll": 380,
+    "width": 380
+  },
+  {
+    "theme": "dark",
+    "view": "desktop",
+    "template": "a",
+    "areaIcons": 0,
+    "labelsFit": true,
+    "logoFilter": "brightness(0) invert(1)",
+    "scroll": 1430,
+    "width": 1430
+  },
+  {
+    "theme": "dark",
+    "view": "desktop",
+    "template": "b",
+    "areaIcons": 0,
+    "labelsFit": true,
+    "logoFilter": "brightness(0) invert(1)",
+    "scroll": 1430,
+    "width": 1430
+  },
+  {
+    "theme": "dark",
+    "view": "desktop",
+    "template": "c",
+    "areaIcons": 0,
+    "labelsFit": true,
+    "logoFilter": "brightness(0) invert(1)",
+    "scroll": 1430,
+    "width": 1430
+  },
+  {
+    "theme": "dark",
+    "view": "desktop",
+    "template": "d",
+    "areaIcons": 0,
+    "labelsFit": true,
+    "logoFilter": "brightness(0) invert(1)",
+    "scroll": 1430,
+    "width": 1430
+  },
+  {
+    "theme": "dark",
+    "view": "mobile",
+    "template": "a",
+    "areaIcons": 0,
+    "labelsFit": true,
+    "logoFilter": "brightness(0) invert(1)",
+    "scroll": 380,
+    "width": 380
+  },
+  {
+    "theme": "dark",
+    "view": "mobile",
+    "template": "b",
+    "areaIcons": 0,
+    "labelsFit": true,
+    "logoFilter": "brightness(0) invert(1)",
+    "scroll": 380,
+    "width": 380
+  },
+  {
+    "theme": "dark",
+    "view": "mobile",
+    "template": "c",
+    "areaIcons": 0,
+    "labelsFit": true,
+    "logoFilter": "brightness(0) invert(1)",
+    "scroll": 380,
+    "width": 380
+  },
+  {
+    "theme": "dark",
+    "view": "mobile",
+    "template": "d",
+    "areaIcons": 0,
+    "labelsFit": true,
+    "logoFilter": "brightness(0) invert(1)",
+    "scroll": 380,
+    "width": 380
+  }
+]

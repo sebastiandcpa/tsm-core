@@ -1,0 +1,44 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, expect, it } from 'vitest'
+import { OrderLotReader } from './OrderLotReader'
+import { OrderReader } from './OrderReader'
+import { OrderIncidentList } from './OrderIncidentList'
+import type { OrderIncident, WorkspaceLot } from '../types'
+
+afterEach(cleanup)
+
+it('cambia el lote sin mezclar sus cifras con el avance general', async () => {
+  const lots: WorkspaceLot[] = [
+    { id: 1, name: 'PL Norte', site: 'Chilca', progress: 75, status: 'En proceso', component_count: 8, unit_count: 24, completed_count: 6, in_progress_count: 1, pending_count: 1, processes: [{ key: 'armado', name: 'Armado', progress: 90, status: 'En proceso' }] },
+    { id: 2, name: 'PL Sur', site: null, progress: 0, status: 'Pendiente', component_count: 5, unit_count: 10, completed_count: 0, in_progress_count: 0, pending_count: 5 },
+  ]
+  render(<OrderLotReader lots={lots} />)
+  expect(screen.getByRole('progressbar', { name: 'Avance PL Norte' }).getAttribute('aria-valuenow')).toBe('75')
+  await userEvent.click(screen.getByRole('button', { name: /PL Sur/ }))
+  expect(screen.queryByRole('progressbar', { name: 'Avance PL Norte' })).toBeNull()
+  expect(screen.getByRole('progressbar', { name: 'Avance PL Sur' }).getAttribute('aria-valuenow')).toBe('0')
+  expect(screen.getByText('Elementos').nextElementSibling?.textContent).toBe('5')
+  expect(screen.getByText('Este lote no tiene un desglose por proceso disponible.')).toBeTruthy()
+})
+
+it('regresa al primer registro disponible cuando el seleccionado ya no existe', async () => {
+  const items = [{ id: 1, label: 'Primero', content: <h3>Detalle uno</h3> }, { id: 2, label: 'Segundo', content: <h3>Detalle dos</h3> }]
+  const view = render(<OrderReader label="Índice de prueba" items={items} />)
+  await userEvent.click(screen.getByRole('button', { name: 'Segundo' }))
+  expect(screen.getByRole('heading', { name: 'Detalle dos' })).toBeTruthy()
+  view.rerender(<OrderReader label="Índice de prueba" items={[items[0]]} />)
+  expect(screen.getByRole('heading', { name: 'Detalle uno' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Primero' }).getAttribute('aria-pressed')).toBe('true')
+})
+
+it('abre un caso resuelto con su resolución y contexto registrado', async () => {
+  const base: OrderIncident = { id: 1, order_id: 7, lot_id: null, lot_name: null, component_id: null, component_code: null, process_name: null, type: 'Material', severity: 'MEDIA', state: 'ABIERTA', description: 'Placas pendientes.', reporter: 'Ana', reported_at: null, resolution: null }
+  render(<OrderIncidentList presentation="cases" incidents={[base, { ...base, id: 2, type: 'Calidad', description: 'Medida fuera de tolerancia.', state: 'RESUELTA', resolution: 'Medida verificada.', component_code: 'T04' }]} />)
+  const index = screen.getByRole('navigation', { name: 'Seleccionar incidencia' })
+  await userEvent.click(within(index).getByRole('button', { name: /Calidad/ }))
+  expect(screen.getByText(/Medida verificada/)).toBeTruthy()
+  expect(screen.getByText('T04')).toBeTruthy()
+  expect(screen.queryByText('Placas pendientes.')).toBeNull()
+})

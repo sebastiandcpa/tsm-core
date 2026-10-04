@@ -1,0 +1,86 @@
+[
+  {
+    "section": "plans",
+    "theme": "light",
+    "top": {
+      "documentHeight": 993,
+      "h": 844,
+      "y": 0
+    },
+    "bottom": {
+      "documentHeight": 993,
+      "h": 844,
+      "y": 149
+    }
+  },
+  {
+    "section": "other",
+    "theme": "light",
+    "top": {
+      "documentHeight": 1008,
+      "h": 844,
+      "y": 0
+    },
+    "bottom": {
+      "documentHeight": 1008,
+      "h": 844,
+      "y": 164
+    }
+  },
+  {
+    "section": "history",
+    "theme": "light",
+    "top": {
+      "documentHeight": 868,
+      "h": 844,
+      "y": 0
+    },
+    "bottom": {
+      "documentHeight": 868,
+      "h": 844,
+      "y": 24
+    }
+  },
+  {
+    "section": "plans",
+    "theme": "dark",
+    "top": {
+      "documentHeight": 993,
+      "h": 844,
+      "y": 0
+    },
+    "bottom": {
+      "documentHeight": 993,
+      "h": 844,
+      "y": 149
+    }
+  },
+  {
+    "section": "other",
+    "theme": "dark",
+    "top": {
+      "documentHeight": 1008,
+      "h": 844,
+      "y": 0
+    },
+    "bottom": {
+      "documentHeight": 1008,
+      "h": 844,
+      "y": 164
+    }
+  },
+  {
+    "section": "history",
+    "theme": "dark",
+    "top": {
+      "documentHeight": 868,
+      "h": 844,
+      "y": 0
+    },
+    "bottom": {
+      "documentHeight": 868,
+      "h": 844,
+      "y": 24
+    }
+  }
+]

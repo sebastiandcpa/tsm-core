@@ -52,6 +52,17 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+it('presenta la distribución por proceso con las cifras del tareo y respeta el costo omitido', async () => {
+  mockApi({ ...breakdown, incluye_costo: false, procesos: breakdown.procesos.map((row) => ({ ...row, costo: null })), totales: { ...breakdown.totales, costo: null } })
+  render(<OrderLaborTab orderId={101} presentation="processes" />)
+  const distribution = (await screen.findByRole('heading', { name: 'Horas por proceso' })).closest('section')!
+  expect(within(distribution).getByRole('progressbar', { name: 'Proporción de horas · Armado' }).getAttribute('aria-valuenow')).toBe('69.2')
+  expect(within(distribution).getByRole('progressbar', { name: 'Proporción de horas · Soldadura' }).getAttribute('aria-valuenow')).toBe('30.8')
+  expect(within(distribution).queryByText('Costo')).toBeNull()
+  expect(distribution.textContent).toContain('18 HH')
+  expect(screen.getByRole('heading', { name: 'Por persona' })).toBeTruthy()
+})
+
 it('abre las horas por proceso y por persona', async () => {
   mockApi()
   render(<OrderLaborTab orderId={101} />)

@@ -1,0 +1,770 @@
+[
+  {
+    "variant": "A",
+    "theme": "light",
+    "text": "Suministro de 20 TAC 21 mts para proyecto GALVANIZADO Y PINTADO",
+    "ratio": 5.59
+  },
+  {
+    "variant": "A",
+    "theme": "light",
+    "text": "Sin inicio de producciÃ³n",
+    "ratio": 5.59
+  },
+  {
+    "variant": "A",
+    "theme": "light",
+    "text": "Elementos",
+    "ratio": 5.59
+  },
+  {
+    "variant": "A",
+    "theme": "light",
+    "text": "Completados / total",
+    "ratio": 5.59
+  },
+  {
+    "variant": "A",
+    "theme": "light",
+    "text": "Lotes",
+    "ratio": 5.59
+  },
+  {
+    "variant": "A",
+    "theme": "light",
+    "text": "Registrados",
+    "ratio": 5.59
+  },
+  {
+    "variant": "A",
+    "theme": "light",
+    "text": "Personal",
+    "ratio": 5.59
+  },
+  {
+    "variant": "A",
+    "theme": "light",
+    "text": "Asignado a la OT",
+    "ratio": 5.59
+  },
+  {
+    "variant": "B",
+    "theme": "light",
+    "text": "Suministro de 20 TAC 21 mts para proyecto GALVANIZADO Y PINTADO",
+    "ratio": 8.96
+  },
+  {
+    "variant": "B",
+    "theme": "light",
+    "text": "Elementos",
+    "ratio": 5.59
+  },
+  {
+    "variant": "B",
+    "theme": "light",
+    "text": "Completados / total",
+    "ratio": 5.59
+  },
+  {
+    "variant": "B",
+    "theme": "light",
+    "text": "Lotes",
+    "ratio": 5.59
+  },
+  {
+    "variant": "B",
+    "theme": "light",
+    "text": "Registrados",
+    "ratio": 5.59
+  },
+  {
+    "variant": "B",
+    "theme": "light",
+    "text": "Personal",
+    "ratio": 5.59
+  },
+  {
+    "variant": "B",
+    "theme": "light",
+    "text": "Asignado a la OT",
+    "ratio": 5.59
+  },
+  {
+    "variant": "B",
+    "theme": "light",
+    "text": "Sin inicio de producciÃ³n",
+    "ratio": 5.59
+  },
+  {
+    "variant": "C",
+    "theme": "light",
+    "text": "Suministro de 20 TAC 21 mts para proyecto GALVANIZADO Y PINTADO",
+    "ratio": 5.59
+  },
+  {
+    "variant": "C",
+    "theme": "light",
+    "text": "Sin inicio de producciÃ³n",
+    "ratio": 4.95
+  },
+  {
+    "variant": "C",
+    "theme": "light",
+    "text": "Elementos",
+    "ratio": 5.59
+  },
+  {
+    "variant": "C",
+    "theme": "light",
+    "text": "Completados / total",
+    "ratio": 5.59
+  },
+  {
+    "variant": "C",
+    "theme": "light",
+    "text": "Lotes",
+    "ratio": 5.59
+  },
+  {
+    "variant": "C",
+    "theme": "light",
+    "text": "Registrados",
+    "ratio": 5.59
+  },
+  {
+    "variant": "C",
+    "theme": "light",
+    "text": "Personal",
+    "ratio": 5.59
+  },
+  {
+    "variant": "C",
+    "theme": "light",
+    "text": "Asignado a la OT",
+    "ratio": 5.59
+  },
+  {
+    "variant": "D",
+    "theme": "light",
+    "text": "Suministro de 20 TAC 21 mts para proyecto GALVANIZADO Y PINTADO",
+    "ratio": 5.02
+  },
+  {
+    "variant": "D",
+    "theme": "light",
+    "text": "Sin inicio de producciÃ³n",
+    "ratio": 5.02
+  },
+  {
+    "variant": "D",
+    "theme": "light",
+    "text": "Elementos",
+    "ratio": 5.59
+  },
+  {
+    "variant": "D",
+    "theme": "light",
+    "text": "Completados / total",
+    "ratio": 5.59
+  },
+  {
+    "variant": "D",
+    "theme": "light",
+    "text": "Lotes",
+    "ratio": 5.59
+  },
+  {
+    "variant": "D",
+    "theme": "light",
+    "text": "Registrados",
+    "ratio": 5.59
+  },
+  {
+    "variant": "D",
+    "theme": "light",
+    "text": "Personal",
+    "ratio": 5.59
+  },
+  {
+    "variant": "D",
+    "theme": "light",
+    "text": "Asignado a la OT",
+    "ratio": 5.59
+  },
+  {
+    "variant": "A",
+    "theme": "dark",
+    "text": "Suministro de 20 TAC 21 mts para proyecto GALVANIZADO Y PINTADO",
+    "ratio": 6.4
+  },
+  {
+    "variant": "A",
+    "theme": "dark",
+    "text": "Sin inicio de producciÃ³n",
+    "ratio": 6.4
+  },
+  {
+    "variant": "A",
+    "theme": "dark",
+    "text": "Elementos",
+    "ratio": 6.4
+  },
+  {
+    "variant": "A",
+    "theme": "dark",
+    "text": "Completados / total",
+    "ratio": 6.4
+  },
+  {
+    "variant": "A",
+    "theme": "dark",
+    "text": "Lotes",
+    "ratio": 6.4
+  },
+  {
+    "variant": "A",
+    "theme": "dark",
+    "text": "Registrados",
+    "ratio": 6.4
+  },
+  {
+    "variant": "A",
+    "theme": "dark",
+    "text": "Personal",
+    "ratio": 6.4
+  },
+  {
+    "variant": "A",
+    "theme": "dark",
+    "text": "Asignado a la OT",
+    "ratio": 6.4
+  },
+  {
+    "variant": "B",
+    "theme": "dark",
+    "text": "Suministro de 20 TAC 21 mts para proyecto GALVANIZADO Y PINTADO",
+    "ratio": 7.94
+  },
+  {
+    "variant": "B",
+    "theme": "dark",
+    "text": "Elementos",
+    "ratio": 6.4
+  },
+  {
+    "variant": "B",
+    "theme": "dark",
+    "text": "Completados / total",
+    "ratio": 6.4
+  },
+  {
+    "variant": "B",
+    "theme": "dark",
+    "text": "Lotes",
+    "ratio": 6.4
+  },
+  {
+    "variant": "B",
+    "theme": "dark",
+    "text": "Registrados",
+    "ratio": 6.4
+  },
+  {
+    "variant": "B",
+    "theme": "dark",
+    "text": "Personal",
+    "ratio": 6.4
+  },
+  {
+    "variant": "B",
+    "theme": "dark",
+    "text": "Asignado a la OT",
+    "ratio": 6.4
+  },
+  {
+    "variant": "B",
+    "theme": "dark",
+    "text": "Sin inicio de producciÃ³n",
+    "ratio": 6.4
+  },
+  {
+    "variant": "C",
+    "theme": "dark",
+    "text": "Suministro de 20 TAC 21 mts para proyecto GALVANIZADO Y PINTADO",
+    "ratio": 6.4
+  },
+  {
+    "variant": "C",
+    "theme": "dark",
+    "text": "Sin inicio de producciÃ³n",
+    "ratio": 5.83
+  },
+  {
+    "variant": "C",
+    "theme": "dark",
+    "text": "Elementos",
+    "ratio": 6.4
+  },
+  {
+    "variant": "C",
+    "theme": "dark",
+    "text": "Completados / total",
+    "ratio": 6.4
+  },
+  {
+    "variant": "C",
+    "theme": "dark",
+    "text": "Lotes",
+    "ratio": 6.4
+  },
+  {
+    "variant": "C",
+    "theme": "dark",
+    "text": "Registrados",
+    "ratio": 6.4
+  },
+  {
+    "variant": "C",
+    "theme": "dark",
+    "text": "Personal",
+    "ratio": 6.4
+  },
+  {
+    "variant": "C",
+    "theme": "dark",
+    "text": "Asignado a la OT",
+    "ratio": 6.4
+  },
+  {
+    "variant": "D",
+    "theme": "dark",
+    "text": "Suministro de 20 TAC 21 mts para proyecto GALVANIZADO Y PINTADO",
+    "ratio": 7.12
+  },
+  {
+    "variant": "D",
+    "theme": "dark",
+    "text": "Sin inicio de producciÃ³n",
+    "ratio": 7.12
+  },
+  {
+    "variant": "D",
+    "theme": "dark",
+    "text": "Elementos",
+    "ratio": 6.4
+  },
+  {
+    "variant": "D",
+    "theme": "dark",
+    "text": "Completados / total",
+    "ratio": 6.4
+  },
+  {
+    "variant": "D",
+    "theme": "dark",
+    "text": "Lotes",
+    "ratio": 6.4
+  },
+  {
+    "variant": "D",
+    "theme": "dark",
+    "text": "Registrados",
+    "ratio": 6.4
+  },
+  {
+    "variant": "D",
+    "theme": "dark",
+    "text": "Personal",
+    "ratio": 6.4
+  },
+  {
+    "variant": "D",
+    "theme": "dark",
+    "text": "Asignado a la OT",
+    "ratio": 6.4
+  },
+  {
+    "variant": "A",
+    "theme": "light",
+    "text": "Suministro de 20 TAC 21 mts para proyecto GALVANIZADO Y PINTADO",
+    "ratio": 5.59
+  },
+  {
+    "variant": "A",
+    "theme": "light",
+    "text": "Sin inicio de producciÃ³n",
+    "ratio": 5.59
+  },
+  {
+    "variant": "A",
+    "theme": "light",
+    "text": "Elementos",
+    "ratio": 5.59
+  },
+  {
+    "variant": "A",
+    "theme": "light",
+    "text": "Completados / total",
+    "ratio": 5.59
+  },
+  {
+    "variant": "A",
+    "theme": "light",
+    "text": "Lotes",
+    "ratio": 5.59
+  },
+  {
+    "variant": "A",
+    "theme": "light",
+    "text": "Registrados",
+    "ratio": 5.59
+  },
+  {
+    "variant": "A",
+    "theme": "light",
+    "text": "Personal",
+    "ratio": 5.59
+  },
+  {
+    "variant": "A",
+    "theme": "light",
+    "text": "Asignado a la OT",
+    "ratio": 5.59
+  },
+  {
+    "variant": "B",
+    "theme": "light",
+    "text": "Suministro de 20 TAC 21 mts para proyecto GALVANIZADO Y PINTADO",
+    "ratio": 8.96
+  },
+  {
+    "variant": "B",
+    "theme": "light",
+    "text": "Elementos",
+    "ratio": 5.59
+  },
+  {
+    "variant": "B",
+    "theme": "light",
+    "text": "Completados / total",
+    "ratio": 5.59
+  },
+  {
+    "variant": "B",
+    "theme": "light",
+    "text": "Lotes",
+    "ratio": 5.59
+  },
+  {
+    "variant": "B",
+    "theme": "light",
+    "text": "Registrados",
+    "ratio": 5.59
+  },
+  {
+    "variant": "B",
+    "theme": "light",
+    "text": "Personal",
+    "ratio": 5.59
+  },
+  {
+    "variant": "B",
+    "theme": "light",
+    "text": "Asignado a la OT",
+    "ratio": 5.59
+  },
+  {
+    "variant": "B",
+    "theme": "light",
+    "text": "Sin inicio de producciÃ³n",
+    "ratio": 5.59
+  },
+  {
+    "variant": "C",
+    "theme": "light",
+    "text": "Suministro de 20 TAC 21 mts para proyecto GALVANIZADO Y PINTADO",
+    "ratio": 5.59
+  },
+  {
+    "variant": "C",
+    "theme": "light",
+    "text": "Sin inicio de producciÃ³n",
+    "ratio": 4.95
+  },
+  {
+    "variant": "C",
+    "theme": "light",
+    "text": "Elementos",
+    "ratio": 5.59
+  },
+  {
+    "variant": "C",
+    "theme": "light",
+    "text": "Completados / total",
+    "ratio": 5.59
+  },
+  {
+    "variant": "C",
+    "theme": "light",
+    "text": "Lotes",
+    "ratio": 5.59
+  },
+  {
+    "variant": "C",
+    "theme": "light",
+    "text": "Registrados",
+    "ratio": 5.59
+  },
+  {
+    "variant": "C",
+    "theme": "light",
+    "text": "Personal",
+    "ratio": 5.59
+  },
+  {
+    "variant": "C",
+    "theme": "light",
+    "text": "Asignado a la OT",
+    "ratio": 5.59
+  },
+  {
+    "variant": "D",
+    "theme": "light",
+    "text": "Suministro de 20 TAC 21 mts para proyecto GALVANIZADO Y PINTADO",
+    "ratio": 5.02
+  },
+  {
+    "variant": "D",
+    "theme": "light",
+    "text": "Sin inicio de producciÃ³n",
+    "ratio": 5.02
+  },
+  {
+    "variant": "D",
+    "theme": "light",
+    "text": "Elementos",
+    "ratio": 5.59
+  },
+  {
+    "variant": "D",
+    "theme": "light",
+    "text": "Completados / total",
+    "ratio": 5.59
+  },
+  {
+    "variant": "D",
+    "theme": "light",
+    "text": "Lotes",
+    "ratio": 5.59
+  },
+  {
+    "variant": "D",
+    "theme": "light",
+    "text": "Registrados",
+    "ratio": 5.59
+  },
+  {
+    "variant": "D",
+    "theme": "light",
+    "text": "Personal",
+    "ratio": 5.59
+  },
+  {
+    "variant": "D",
+    "theme": "light",
+    "text": "Asignado a la OT",
+    "ratio": 5.59
+  },
+  {
+    "variant": "A",
+    "theme": "dark",
+    "text": "Suministro de 20 TAC 21 mts para proyecto GALVANIZADO Y PINTADO",
+    "ratio": 6.4
+  },
+  {
+    "variant": "A",
+    "theme": "dark",
+    "text": "Sin inicio de producciÃ³n",
+    "ratio": 6.4
+  },
+  {
+    "variant": "A",
+    "theme": "dark",
+    "text": "Elementos",
+    "ratio": 6.4
+  },
+  {
+    "variant": "A",
+    "theme": "dark",
+    "text": "Completados / total",
+    "ratio": 6.4
+  },
+  {
+    "variant": "A",
+    "theme": "dark",
+    "text": "Lotes",
+    "ratio": 6.4
+  },
+  {
+    "variant": "A",
+    "theme": "dark",
+    "text": "Registrados",
+    "ratio": 6.4
+  },
+  {
+    "variant": "A",
+    "theme": "dark",
+    "text": "Personal",
+    "ratio": 6.4
+  },
+  {
+    "variant": "A",
+    "theme": "dark",
+    "text": "Asignado a la OT",
+    "ratio": 6.4
+  },
+  {
+    "variant": "B",
+    "theme": "dark",
+    "text": "Suministro de 20 TAC 21 mts para proyecto GALVANIZADO Y PINTADO",
+    "ratio": 7.94
+  },
+  {
+    "variant": "B",
+    "theme": "dark",
+    "text": "Elementos",
+    "ratio": 6.4
+  },
+  {
+    "variant": "B",
+    "theme": "dark",
+    "text": "Completados / total",
+    "ratio": 6.4
+  },
+  {
+    "variant": "B",
+    "theme": "dark",
+    "text": "Lotes",
+    "ratio": 6.4
+  },
+  {
+    "variant": "B",
+    "theme": "dark",
+    "text": "Registrados",
+    "ratio": 6.4
+  },
+  {
+    "variant": "B",
+    "theme": "dark",
+    "text": "Personal",
+    "ratio": 6.4
+  },
+  {
+    "variant": "B",
+    "theme": "dark",
+    "text": "Asignado a la OT",
+    "ratio": 6.4
+  },
+  {
+    "variant": "B",
+    "theme": "dark",
+    "text": "Sin inicio de producciÃ³n",
+    "ratio": 6.4
+  },
+  {
+    "variant": "C",
+    "theme": "dark",
+    "text": "Suministro de 20 TAC 21 mts para proyecto GALVANIZADO Y PINTADO",
+    "ratio": 6.4
+  },
+  {
+    "variant": "C",
+    "theme": "dark",
+    "text": "Sin inicio de producciÃ³n",
+    "ratio": 5.83
+  },
+  {
+    "variant": "C",
+    "theme": "dark",
+    "text": "Elementos",
+    "ratio": 6.4
+  },
+  {
+    "variant": "C",
+    "theme": "dark",
+    "text": "Completados / total",
+    "ratio": 6.4
+  },
+  {
+    "variant": "C",
+    "theme": "dark",
+    "text": "Lotes",
+    "ratio": 6.4
+  },
+  {
+    "variant": "C",
+    "theme": "dark",
+    "text": "Registrados",
+    "ratio": 6.4
+  },
+  {
+    "variant": "C",
+    "theme": "dark",
+    "text": "Personal",
+    "ratio": 6.4
+  },
+  {
+    "variant": "C",
+    "theme": "dark",
+    "text": "Asignado a la OT",
+    "ratio": 6.4
+  },
+  {
+    "variant": "D",
+    "theme": "dark",
+    "text": "Suministro de 20 TAC 21 mts para proyecto GALVANIZADO Y PINTADO",
+    "ratio": 7.12
+  },
+  {
+    "variant": "D",
+    "theme": "dark",
+    "text": "Sin inicio de producciÃ³n",
+    "ratio": 7.12
+  },
+  {
+    "variant": "D",
+    "theme": "dark",
+    "text": "Elementos",
+    "ratio": 6.4
+  },
+  {
+    "variant": "D",
+    "theme": "dark",
+    "text": "Completados / total",
+    "ratio": 6.4
+  },
+  {
+    "variant": "D",
+    "theme": "dark",
+    "text": "Lotes",
+    "ratio": 6.4
+  },
+  {
+    "variant": "D",
+    "theme": "dark",
+    "text": "Registrados",
+    "ratio": 6.4
+  },
+  {
+    "variant": "D",
+    "theme": "dark",
+    "text": "Personal",
+    "ratio": 6.4
+  },
+  {
+    "variant": "D",
+    "theme": "dark",
+    "text": "Asignado a la OT",
+    "ratio": 6.4
+  }
+]

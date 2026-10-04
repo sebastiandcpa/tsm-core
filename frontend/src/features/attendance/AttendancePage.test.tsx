@@ -48,7 +48,7 @@ afterEach(() => {
 })
 
 describe('AttendancePage', () => {
-  it('organiza las nueve vistas en cuatro áreas y respeta sus enlaces directos', async () => {
+  it('organiza las nueve vistas en cinco áreas independientes y respeta sus enlaces directos', async () => {
     window.history.replaceState({}, '', '/?attendance=history')
     vi.stubGlobal('fetch', vi.fn(async (path: RequestInfo | URL) => {
       if (String(path).includes('/today')) return json(snapshot())
@@ -58,9 +58,15 @@ describe('AttendancePage', () => {
     }))
     render(<SessionProvider user={{ id: 1, display_name: 'Admin', roles: [], permissions: ['attendance.view', 'attendance.devices.manage'] }}><AttendancePage /></SessionProvider>)
     const areas = screen.getByRole('group', { name: 'Áreas de asistencia' })
-    expect(within(areas).getAllByRole('button')).toHaveLength(4)
-    expect(screen.getByRole('button', { name: 'Revisión' }).getAttribute('aria-current')).toBe('true')
-    expect(screen.getByRole('button', { name: 'Histórico' }).getAttribute('aria-current')).toBe('page')
+    expect(within(areas).getAllByRole('button')).toHaveLength(5)
+    expect(within(areas).getAllByRole('button').map(button => button.textContent)).toEqual(['Jornada', 'Planilla', 'Histórico', 'Incidencias', 'Configuración'])
+    expect(screen.getByRole('button', { name: 'Histórico' }).getAttribute('aria-current')).toBe('true')
+    expect(screen.queryByRole('button', { name: 'Revisión' })).toBeNull()
+    expect(screen.queryByRole('group', { name: 'Vistas de Histórico' })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Incidencias' }))
+    expect(window.location.search).toContain('attendance=incidents')
+    expect(screen.getByRole('button', { name: 'Incidencias' }).getAttribute('aria-current')).toBe('true')
+    expect(screen.queryByRole('group', { name: 'Vistas de Incidencias' })).toBeNull()
     await userEvent.click(screen.getByRole('button', { name: 'Planilla' }))
     expect(screen.getByRole('button', { name: 'Tareo' }).getAttribute('aria-current')).toBe('page')
     expect(screen.getByRole('button', { name: 'Reportes' })).toBeTruthy()

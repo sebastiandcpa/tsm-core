@@ -1,0 +1,70 @@
+[
+  {
+    "flow": "Actividad desplegada",
+    "pass": true
+  },
+  {
+    "flow": "Actividad cerrada con teclado",
+    "pass": true
+  },
+  {
+    "flow": "Filtro real de proceso del tareo",
+    "pass": true
+  },
+  {
+    "flow": "Limpiar filtros del tareo",
+    "pass": true
+  },
+  {
+    "flow": "Visor de fotografía abierto",
+    "pass": true
+  },
+  {
+    "flow": "Cerrar visor",
+    "pass": true
+  },
+  {
+    "flow": "Visor de documento ilustrativo (HTML); PDF nativo no verificado",
+    "pass": true
+  },
+  {
+    "flow": "Cerrar documento con Escape",
+    "pass": true
+  },
+  {
+    "flow": "Siguiente fotografía de otra jornada",
+    "pass": true
+  },
+  {
+    "flow": "Expediente: selección de Fechas",
+    "pass": true
+  },
+  {
+    "flow": "Seleccionar segundo Packing List",
+    "pass": true
+  },
+  {
+    "flow": "Consultar estructura pendiente de site",
+    "pass": true
+  },
+  {
+    "flow": "Seleccionar estructura para acciones múltiples",
+    "pass": true
+  },
+  {
+    "flow": "Mensajería conserva su panel",
+    "pass": true
+  },
+  {
+    "flow": "Orden sin Packing Lists",
+    "pass": true
+  },
+  {
+    "flow": "Orden sin horas",
+    "pass": true
+  },
+  {
+    "flow": "Rol de planta: costos y medios restringidos",
+    "pass": true
+  }
+]

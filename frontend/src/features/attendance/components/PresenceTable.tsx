@@ -1,4 +1,5 @@
 import { memo } from 'react'
+import { initialsOf } from '../../../shared/ui/identity'
 import { formatTime } from '../presence'
 import { formatHours, type ShiftShape, type WorkdayHours } from '../workday'
 import { ShiftBar, ShiftScale, type ShiftAxis } from '../AttendanceVisuals'
@@ -53,18 +54,15 @@ export const PresenceTable = memo(function PresenceTable({
 }) {
   return (
     <div className="data-table-scroll">
-      <table className="data-table attendance-table">
+      <table className="data-table attendance-table attendance-table--approved">
         <thead>
           <tr>
             <th scope="col">Personal</th>
-            <th scope="col" className="col-shift">
-              Jornada<ShiftScale axis={axis} />
-            </th>
+            <th scope="col" className="col-status">Presencia</th>
             <th scope="col" className="is-time">Ingreso</th>
             <th scope="col" className="is-time">Salida</th>
-            <th scope="col" className="is-time">Jornal</th>
-            <th scope="col" className="is-time">Horas extras</th>
-            <th scope="col" className="col-status">Estado</th>
+            <th scope="col" className="col-shift">Jornada<ShiftScale axis={axis} /></th>
+            <th scope="col" className="col-open"><span className="sr-only">Detalle</span></th>
           </tr>
         </thead>
         <tbody>
@@ -82,44 +80,14 @@ export const PresenceTable = memo(function PresenceTable({
                     aria-label={`${row.person.name}. Ver detalle de asistencia`}
                     onClick={(event) => onOpen(row.person.id, event.currentTarget)}
                   >
-                    <strong>{row.person.name}</strong>
+                    <span className="attendance-avatar" aria-hidden="true">{initialsOf(row.person.name)}</span>
+                    <span className="attendance-identity__text"><strong>{row.person.name}</strong>
                     <small>
                       {GROUP_LABELS[row.person.group]}
                       {row.person.position ? ` · ${row.person.position}` : ''}
-                    </small>
+                    </small></span>
                   </button>
                 </th>
-                <td className="col-shift">
-                  {shape && (
-                    <ShiftBar
-                      axis={axis}
-                      shape={shape}
-                      now={nowMinutes}
-                      label={shiftSummary(row, worked)}
-                    />
-                  )}
-                </td>
-                <td className="is-time">
-                  {row.firstIn
-                    ? <span className={late ? 'attendance-late' : undefined}>
-                        {formatTime(row.firstIn)}
-                        {late > 0 && <small>{`${formatHours(late)} tarde`}</small>}
-                      </span>
-                    : <span className="is-empty">—</span>}
-                </td>
-                <td className="is-time">
-                  {row.lastOut ? formatTime(row.lastOut) : <span className="is-empty">—</span>}
-                </td>
-                <td className="is-time is-soft">
-                  {worked && worked.jornalMinutes > 0
-                    ? formatHours(worked.jornalMinutes)
-                    : <span className="is-empty">—</span>}
-                </td>
-                <td className="is-time">
-                  {overtime > 0
-                    ? <strong className="attendance-overtime">{formatHours(overtime)}</strong>
-                    : <span className="is-empty">—</span>}
-                </td>
                 <td className="col-status">
                   {/* Con motivo registrado, el estado ES el motivo: quien se
                       fue a obra no es un «sin registro» que alguien deba ir a
@@ -134,6 +102,30 @@ export const PresenceTable = memo(function PresenceTable({
                       : STATUS_LABELS[row.status]}
                   </span>
                 </td>
+                <td className="is-time">
+                  {row.firstIn
+                    ? <span className={late ? 'attendance-late' : undefined}>
+                        {formatTime(row.firstIn)}
+                        {late > 0 && <small>{`${formatHours(late)} tarde`}</small>}
+                      </span>
+                    : <span className="is-empty">—</span>}
+                </td>
+                <td className="is-time">
+                  {row.lastOut ? formatTime(row.lastOut) : <span className="is-empty">—</span>}
+                </td>
+                <td className="col-shift">
+                  <span className="attendance-row-scale"><ShiftScale axis={axis} /></span>
+                  {shape && (
+                    <ShiftBar
+                      axis={axis}
+                      shape={shape}
+                      now={nowMinutes}
+                      label={shiftSummary(row, worked)}
+                    />
+                  )}
+                  <span className="attendance-shift-hours"><span>Jornal <strong>{worked && worked.jornalMinutes > 0 ? formatHours(worked.jornalMinutes) : '—'}</strong></span>{overtime > 0 && <span className="attendance-overtime">Extras {formatHours(overtime)}</span>}</span>
+                </td>
+                <td className="col-open"><button type="button" className="attendance-open-button" aria-label={`Ver jornada de ${row.person.name}`} onClick={event => onOpen(row.person.id, event.currentTarget)}>Ver</button></td>
               </tr>
             )
           })}

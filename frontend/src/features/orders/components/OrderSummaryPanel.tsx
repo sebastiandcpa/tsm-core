@@ -24,7 +24,7 @@ function Rows({ rows }: { rows: Array<[string, ReactNode]> }) {
  * «Resumen de la OT»: información general y fechas clave, cada una de su
  * fuente. Lo que la OT no registra se muestra como «—», nunca inventado.
  */
-export function OrderSummaryPanel({ order }: { order: OrderSummary }) {
+export function OrderSummaryPanel({ order, section }: { order: OrderSummary; section?: 'information' | 'dates' }) {
   const origin = order.origin
   const fechas = order.fechas
   const dispatch = fechas?.fecha_despacho_real
@@ -34,15 +34,15 @@ export function OrderSummaryPanel({ order }: { order: OrderSummary }) {
       : '—'
 
   return (
-    <section className="surface ot-card" aria-labelledby="ot-summary-title">
+    <section className={`surface ot-card${section ? ' ot-summary--reader' : ''}`} aria-labelledby="ot-summary-title">
       <SectionHeading
         icon="info"
         id="ot-summary-title"
-        title="Resumen de la OT"
-        description="Datos principales y plazos de la OT."
+        title={section === 'information' ? 'Información de la orden' : section === 'dates' ? 'Fechas de la OT' : 'Resumen de la OT'}
+        description={section === 'information' ? 'Suministro, entrega y observaciones registradas.' : section === 'dates' ? 'Fechas documentales, fabricación y despacho, cada una desde su fuente.' : 'Datos principales y plazos de la OT.'}
       />
       <div className="ot-summary__body">
-        <div className="ot-summary__column">
+        {section !== 'dates' && <div className="ot-summary__column">
           <h3>Datos generales</h3>
           <Rows rows={[
             ['Suministro', origin?.suministro || order.description || '—'],
@@ -51,8 +51,8 @@ export function OrderSummaryPanel({ order }: { order: OrderSummary }) {
             ...(origin?.area_responsable ? [['Área responsable', origin.area_responsable] as [string, ReactNode]] : []),
             ...(order.nota?.texto ? [['Observaciones', order.nota.texto] as [string, ReactNode]] : []),
           ]} />
-        </div>
-        <div className="ot-summary__column">
+        </div>}
+        {section !== 'information' && <div className="ot-summary__column">
           <h3>Fechas clave</h3>
           <Rows rows={[
             ['Inicio documental', day(origin?.doc_fecha_inicio ?? order.dates.doc_start)],
@@ -61,7 +61,7 @@ export function OrderSummaryPanel({ order }: { order: OrderSummary }) {
             ['Término de fabricación', day(fechas?.fecha_fin_fabricacion_configurada)],
             ['Despacho', dispatch],
           ]} />
-        </div>
+        </div>}
       </div>
     </section>
   )

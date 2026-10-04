@@ -1,0 +1,1995 @@
+{
+  "date": "2026-10-03",
+  "revision": "Reemplazo radical por módulo basado en landing, dashboard y perfil reales",
+  "scope": "Prototipo independiente; no pruebas de la app ni servicios reales",
+  "renderChecks": [
+    {
+      "expected": "summaryA",
+      "theme": "light",
+      "passed": true,
+      "design": "A",
+      "invalidText": false,
+      "pageWidth": 1430,
+      "section": "summary",
+      "width": 1440
+    },
+    {
+      "expected": "summaryB",
+      "theme": "light",
+      "passed": true,
+      "design": "B",
+      "invalidText": false,
+      "pageWidth": 1430,
+      "section": "summary",
+      "width": 1440
+    },
+    {
+      "expected": "summaryC",
+      "theme": "light",
+      "passed": true,
+      "design": "C",
+      "invalidText": false,
+      "pageWidth": 1430,
+      "section": "summary",
+      "width": 1440
+    },
+    {
+      "expected": "summaryD",
+      "theme": "light",
+      "passed": true,
+      "design": "D",
+      "invalidText": false,
+      "pageWidth": 1430,
+      "section": "summary",
+      "width": 1440
+    },
+    {
+      "expected": "scopeA",
+      "theme": "light",
+      "passed": true,
+      "design": "A",
+      "invalidText": false,
+      "pageWidth": 1430,
+      "section": "scope",
+      "width": 1440
+    },
+    {
+      "expected": "scopeB",
+      "theme": "light",
+      "passed": true,
+      "design": "B",
+      "invalidText": false,
+      "pageWidth": 1430,
+      "section": "scope",
+      "width": 1440
+    },
+    {
+      "expected": "scopeC",
+      "theme": "light",
+      "passed": true,
+      "design": "C",
+      "invalidText": false,
+      "pageWidth": 1430,
+      "section": "scope",
+      "width": 1440
+    },
+    {
+      "expected": "scopeD",
+      "theme": "light",
+      "passed": true,
+      "design": "D",
+      "invalidText": false,
+      "pageWidth": 1430,
+      "section": "scope",
+      "width": 1440
+    },
+    {
+      "expected": "productionA",
+      "theme": "light",
+      "passed": true,
+      "design": "A",
+      "invalidText": false,
+      "pageWidth": 1430,
+      "section": "production",
+      "width": 1440
+    },
+    {
+      "expected": "productionB",
+      "theme": "light",
+      "passed": true,
+      "design": "B",
+      "invalidText": false,
+      "pageWidth": 1430,
+      "section": "production",
+      "width": 1440
+    },
+    {
+      "expected": "productionC",
+      "theme": "light",
+      "passed": true,
+      "design": "C",
+      "invalidText": false,
+      "pageWidth": 1430,
+      "section": "production",
+      "width": 1440
+    },
+    {
+      "expected": "productionD",
+      "theme": "light",
+      "passed": true,
+      "design": "D",
+      "invalidText": false,
+      "pageWidth": 1430,
+      "section": "production",
+      "width": 1440
+    },
+    {
+      "expected": "photosA",
+      "theme": "light",
+      "passed": true,
+      "design": "A",
+      "invalidText": false,
+      "pageWidth": 1430,
+      "section": "photos",
+      "width": 1440
+    },
+    {
+      "expected": "photosB",
+      "theme": "light",
+      "passed": true,
+      "design": "B",
+      "invalidText": false,
+      "pageWidth": 1430,
+      "section": "photos",
+      "width": 1440
+    },
+    {
+      "expected": "photosC",
+      "theme": "light",
+      "passed": true,
+      "design": "C",
+      "invalidText": false,
+      "pageWidth": 1430,
+      "section": "photos",
+      "width": 1440
+    },
+    {
+      "expected": "photosD",
+      "theme": "light",
+      "passed": true,
+      "design": "D",
+      "invalidText": false,
+      "pageWidth": 1430,
+      "section": "photos",
+      "width": 1440
+    },
+    {
+      "expected": "personnelA",
+      "theme": "light",
+      "passed": true,
+      "design": "A",
+      "invalidText": false,
+      "pageWidth": 1430,
+      "section": "personnel",
+      "width": 1440
+    },
+    {
+      "expected": "personnelB",
+      "theme": "light",
+      "passed": true,
+      "design": "B",
+      "invalidText": false,
+      "pageWidth": 1430,
+      "section": "personnel",
+      "width": 1440
+    },
+    {
+      "expected": "personnelC",
+      "theme": "light",
+      "passed": true,
+      "design": "C",
+      "invalidText": false,
+      "pageWidth": 1430,
+      "section": "personnel",
+      "width": 1440
+    },
+    {
+      "expected": "personnelD",
+      "theme": "light",
+      "passed": true,
+      "design": "D",
+      "invalidText": false,
+      "pageWidth": 1430,
+      "section": "personnel",
+      "width": 1440
+    },
+    {
+      "expected": "laborA",
+      "theme": "light",
+      "passed": true,
+      "design": "A",
+      "invalidText": false,
+      "pageWidth": 1430,
+      "section": "labor",
+      "width": 1440
+    },
+    {
+      "expected": "laborB",
+      "theme": "light",
+      "passed": true,
+      "design": "B",
+      "invalidText": false,
+      "pageWidth": 1430,
+      "section": "labor",
+      "width": 1440
+    },
+    {
+      "expected": "laborC",
+      "theme": "light",
+      "passed": true,
+      "design": "C",
+      "invalidText": false,
+      "pageWidth": 1430,
+      "section": "labor",
+      "width": 1440
+    },
+    {
+      "expected": "laborD",
+      "theme": "light",
+      "passed": true,
+      "design": "D",
+      "invalidText": false,
+      "pageWidth": 1430,
+      "section": "labor",
+      "width": 1440
+    },
+    {
+      "expected": "plansA",
+      "theme": "light",
+      "passed": true,
+      "design": "A",
+      "invalidText": false,
+      "pageWidth": 1430,
+      "section": "plans",
+      "width": 1440
+    },
+    {
+      "expected": "plansB",
+      "theme": "light",
+      "passed": true,
+      "design": "B",
+      "invalidText": false,
+      "pageWidth": 1430,
+      "section": "plans",
+      "width": 1440
+    },
+    {
+      "expected": "plansC",
+      "theme": "light",
+      "passed": true,
+      "design": "C",
+      "invalidText": false,
+      "pageWidth": 1430,
+      "section": "plans",
+      "width": 1440
+    },
+    {
+      "expected": "plansD",
+      "theme": "light",
+      "passed": true,
+      "design": "D",
+      "invalidText": false,
+      "pageWidth": 1430,
+      "section": "plans",
+      "width": 1440
+    },
+    {
+      "expected": "otherA",
+      "theme": "light",
+      "passed": true,
+      "design": "A",
+      "invalidText": false,
+      "pageWidth": 1430,
+      "section": "other",
+      "width": 1440
+    },
+    {
+      "expected": "otherB",
+      "theme": "light",
+      "passed": true,
+      "design": "B",
+      "invalidText": false,
+      "pageWidth": 1430,
+      "section": "other",
+      "width": 1440
+    },
+    {
+      "expected": "otherC",
+      "theme": "light",
+      "passed": true,
+      "design": "C",
+      "invalidText": false,
+      "pageWidth": 1430,
+      "section": "other",
+      "width": 1440
+    },
+    {
+      "expected": "otherD",
+      "theme": "light",
+      "passed": true,
+      "design": "D",
+      "invalidText": false,
+      "pageWidth": 1430,
+      "section": "other",
+      "width": 1440
+    },
+    {
+      "expected": "incidentsA",
+      "theme": "light",
+      "passed": true,
+      "design": "A",
+      "invalidText": false,
+      "pageWidth": 1430,
+      "section": "incidents",
+      "width": 1440
+    },
+    {
+      "expected": "incidentsB",
+      "theme": "light",
+      "passed": true,
+      "design": "B",
+      "invalidText": false,
+      "pageWidth": 1430,
+      "section": "incidents",
+      "width": 1440
+    },
+    {
+      "expected": "incidentsC",
+      "theme": "light",
+      "passed": true,
+      "design": "C",
+      "invalidText": false,
+      "pageWidth": 1430,
+      "section": "incidents",
+      "width": 1440
+    },
+    {
+      "expected": "incidentsD",
+      "theme": "light",
+      "passed": true,
+      "design": "D",
+      "invalidText": false,
+      "pageWidth": 1430,
+      "section": "incidents",
+      "width": 1440
+    },
+    {
+      "expected": "historyA",
+      "theme": "light",
+      "passed": true,
+      "design": "A",
+      "invalidText": false,
+      "pageWidth": 1430,
+      "section": "history",
+      "width": 1440
+    },
+    {
+      "expected": "historyB",
+      "theme": "light",
+      "passed": true,
+      "design": "B",
+      "invalidText": false,
+      "pageWidth": 1430,
+      "section": "history",
+      "width": 1440
+    },
+    {
+      "expected": "historyC",
+      "theme": "light",
+      "passed": true,
+      "design": "C",
+      "invalidText": false,
+      "pageWidth": 1430,
+      "section": "history",
+      "width": 1440
+    },
+    {
+      "expected": "historyD",
+      "theme": "light",
+      "passed": true,
+      "design": "D",
+      "invalidText": false,
+      "pageWidth": 1430,
+      "section": "history",
+      "width": 1440
+    },
+    {
+      "expected": "summaryA",
+      "theme": "dark",
+      "passed": true,
+      "design": "A",
+      "invalidText": false,
+      "pageWidth": 1430,
+      "section": "summary",
+      "width": 1440
+    },
+    {
+      "expected": "summaryB",
+      "theme": "dark",
+      "passed": true,
+      "design": "B",
+      "invalidText": false,
+      "pageWidth": 1430,
+      "section": "summary",
+      "width": 1440
+    },
+    {
+      "expected": "summaryC",
+      "theme": "dark",
+      "passed": true,
+      "design": "C",
+      "invalidText": false,
+      "pageWidth": 1430,
+      "section": "summary",
+      "width": 1440
+    },
+    {
+      "expected": "summaryD",
+      "theme": "dark",
+      "passed": true,
+      "design": "D",
+      "invalidText": false,
+      "pageWidth": 1430,
+      "section": "summary",
+      "width": 1440
+    },
+    {
+      "expected": "scopeA",
+      "theme": "dark",
+      "passed": true,
+      "design": "A",
+      "invalidText": false,
+      "pageWidth": 1430,
+      "section": "scope",
+      "width": 1440
+    },
+    {
+      "expected": "scopeB",
+      "theme": "dark",
+      "passed": true,
+      "design": "B",
+      "invalidText": false,
+      "pageWidth": 1430,
+      "section": "scope",
+      "width": 1440
+    },
+    {
+      "expected": "scopeC",
+      "theme": "dark",
+      "passed": true,
+      "design": "C",
+      "invalidText": false,
+      "pageWidth": 1430,
+      "section": "scope",
+      "width": 1440
+    },
+    {
+      "expected": "scopeD",
+      "theme": "dark",
+      "passed": true,
+      "design": "D",
+      "invalidText": false,
+      "pageWidth": 1430,
+      "section": "scope",
+      "width": 1440
+    },
+    {
+      "expected": "productionA",
+      "theme": "dark",
+      "passed": true,
+      "design": "A",
+      "invalidText": false,
+      "pageWidth": 1430,
+      "section": "production",
+      "width": 1440
+    },
+    {
+      "expected": "productionB",
+      "theme": "dark",
+      "passed": true,
+      "design": "B",
+      "invalidText": false,
+      "pageWidth": 1430,
+      "section": "production",
+      "width": 1440
+    },
+    {
+      "expected": "productionC",
+      "theme": "dark",
+      "passed": true,
+      "design": "C",
+      "invalidText": false,
+      "pageWidth": 1430,
+      "section": "production",
+      "width": 1440
+    },
+    {
+      "expected": "productionD",
+      "theme": "dark",
+      "passed": true,
+      "design": "D",
+      "invalidText": false,
+      "pageWidth": 1430,
+      "section": "production",
+      "width": 1440
+    },
+    {
+      "expected": "photosA",
+      "theme": "dark",
+      "passed": true,
+      "design": "A",
+      "invalidText": false,
+      "pageWidth": 1430,
+      "section": "photos",
+      "width": 1440
+    },
+    {
+      "expected": "photosB",
+      "theme": "dark",
+      "passed": true,
+      "design": "B",
+      "invalidText": false,
+      "pageWidth": 1430,
+      "section": "photos",
+      "width": 1440
+    },
+    {
+      "expected": "photosC",
+      "theme": "dark",
+      "passed": true,
+      "design": "C",
+      "invalidText": false,
+      "pageWidth": 1430,
+      "section": "photos",
+      "width": 1440
+    },
+    {
+      "expected": "photosD",
+      "theme": "dark",
+      "passed": true,
+      "design": "D",
+      "invalidText": false,
+      "pageWidth": 1430,
+      "section": "photos",
+      "width": 1440
+    },
+    {
+      "expected": "personnelA",
+      "theme": "dark",
+      "passed": true,
+      "design": "A",
+      "invalidText": false,
+      "pageWidth": 1430,
+      "section": "personnel",
+      "width": 1440
+    },
+    {
+      "expected": "personnelB",
+      "theme": "dark",
+      "passed": true,
+      "design": "B",
+      "invalidText": false,
+      "pageWidth": 1430,
+      "section": "personnel",
+      "width": 1440
+    },
+    {
+      "expected": "personnelC",
+      "theme": "dark",
+      "passed": true,
+      "design": "C",
+      "invalidText": false,
+      "pageWidth": 1430,
+      "section": "personnel",
+      "width": 1440
+    },
+    {
+      "expected": "personnelD",
+      "theme": "dark",
+      "passed": true,
+      "design": "D",
+      "invalidText": false,
+      "pageWidth": 1430,
+      "section": "personnel",
+      "width": 1440
+    },
+    {
+      "expected": "laborA",
+      "theme": "dark",
+      "passed": true,
+      "design": "A",
+      "invalidText": false,
+      "pageWidth": 1430,
+      "section": "labor",
+      "width": 1440
+    },
+    {
+      "expected": "laborB",
+      "theme": "dark",
+      "passed": true,
+      "design": "B",
+      "invalidText": false,
+      "pageWidth": 1430,
+      "section": "labor",
+      "width": 1440
+    },
+    {
+      "expected": "laborC",
+      "theme": "dark",
+      "passed": true,
+      "design": "C",
+      "invalidText": false,
+      "pageWidth": 1430,
+      "section": "labor",
+      "width": 1440
+    },
+    {
+      "expected": "laborD",
+      "theme": "dark",
+      "passed": true,
+      "design": "D",
+      "invalidText": false,
+      "pageWidth": 1430,
+      "section": "labor",
+      "width": 1440
+    },
+    {
+      "expected": "plansA",
+      "theme": "dark",
+      "passed": true,
+      "design": "A",
+      "invalidText": false,
+      "pageWidth": 1430,
+      "section": "plans",
+      "width": 1440
+    },
+    {
+      "expected": "plansB",
+      "theme": "dark",
+      "passed": true,
+      "design": "B",
+      "invalidText": false,
+      "pageWidth": 1430,
+      "section": "plans",
+      "width": 1440
+    },
+    {
+      "expected": "plansC",
+      "theme": "dark",
+      "passed": true,
+      "design": "C",
+      "invalidText": false,
+      "pageWidth": 1430,
+      "section": "plans",
+      "width": 1440
+    },
+    {
+      "expected": "plansD",
+      "theme": "dark",
+      "passed": true,
+      "design": "D",
+      "invalidText": false,
+      "pageWidth": 1430,
+      "section": "plans",
+      "width": 1440
+    },
+    {
+      "expected": "otherA",
+      "theme": "dark",
+      "passed": true,
+      "design": "A",
+      "invalidText": false,
+      "pageWidth": 1430,
+      "section": "other",
+      "width": 1440
+    },
+    {
+      "expected": "otherB",
+      "theme": "dark",
+      "passed": true,
+      "design": "B",
+      "invalidText": false,
+      "pageWidth": 1430,
+      "section": "other",
+      "width": 1440
+    },
+    {
+      "expected": "otherC",
+      "theme": "dark",
+      "passed": true,
+      "design": "C",
+      "invalidText": false,
+      "pageWidth": 1430,
+      "section": "other",
+      "width": 1440
+    },
+    {
+      "expected": "otherD",
+      "theme": "dark",
+      "passed": true,
+      "design": "D",
+      "invalidText": false,
+      "pageWidth": 1430,
+      "section": "other",
+      "width": 1440
+    },
+    {
+      "expected": "incidentsA",
+      "theme": "dark",
+      "passed": true,
+      "design": "A",
+      "invalidText": false,
+      "pageWidth": 1430,
+      "section": "incidents",
+      "width": 1440
+    },
+    {
+      "expected": "incidentsB",
+      "theme": "dark",
+      "passed": true,
+      "design": "B",
+      "invalidText": false,
+      "pageWidth": 1430,
+      "section": "incidents",
+      "width": 1440
+    },
+    {
+      "expected": "incidentsC",
+      "theme": "dark",
+      "passed": true,
+      "design": "C",
+      "invalidText": false,
+      "pageWidth": 1430,
+      "section": "incidents",
+      "width": 1440
+    },
+    {
+      "expected": "incidentsD",
+      "theme": "dark",
+      "passed": true,
+      "design": "D",
+      "invalidText": false,
+      "pageWidth": 1430,
+      "section": "incidents",
+      "width": 1440
+    },
+    {
+      "expected": "historyA",
+      "theme": "dark",
+      "passed": true,
+      "design": "A",
+      "invalidText": false,
+      "pageWidth": 1430,
+      "section": "history",
+      "width": 1440
+    },
+    {
+      "expected": "historyB",
+      "theme": "dark",
+      "passed": true,
+      "design": "B",
+      "invalidText": false,
+      "pageWidth": 1430,
+      "section": "history",
+      "width": 1440
+    },
+    {
+      "expected": "historyC",
+      "theme": "dark",
+      "passed": true,
+      "design": "C",
+      "invalidText": false,
+      "pageWidth": 1430,
+      "section": "history",
+      "width": 1440
+    },
+    {
+      "expected": "historyD",
+      "theme": "dark",
+      "passed": true,
+      "design": "D",
+      "invalidText": false,
+      "pageWidth": 1430,
+      "section": "history",
+      "width": 1440
+    },
+    {
+      "expected": "messagesA",
+      "theme": "dark",
+      "passed": true,
+      "composerVisible": true,
+      "messages": 3,
+      "width": 1440
+    },
+    {
+      "expected": "messagesB",
+      "theme": "dark",
+      "passed": true,
+      "composerVisible": true,
+      "messages": 3,
+      "width": 1440
+    },
+    {
+      "expected": "messagesC",
+      "theme": "dark",
+      "passed": true,
+      "composerVisible": true,
+      "messages": 3,
+      "width": 1440
+    },
+    {
+      "expected": "messagesD",
+      "theme": "dark",
+      "passed": true,
+      "composerVisible": true,
+      "messages": 3,
+      "width": 1440
+    },
+    {
+      "expected": "summaryA",
+      "theme": "dark",
+      "passed": true,
+      "design": "A",
+      "invalidText": false,
+      "pageWidth": 380,
+      "section": "summary",
+      "width": 390
+    },
+    {
+      "expected": "summaryB",
+      "theme": "dark",
+      "passed": true,
+      "design": "B",
+      "invalidText": false,
+      "pageWidth": 380,
+      "section": "summary",
+      "width": 390
+    },
+    {
+      "expected": "summaryC",
+      "theme": "dark",
+      "passed": true,
+      "design": "C",
+      "invalidText": false,
+      "pageWidth": 380,
+      "section": "summary",
+      "width": 390
+    },
+    {
+      "expected": "summaryD",
+      "theme": "dark",
+      "passed": true,
+      "design": "D",
+      "invalidText": false,
+      "pageWidth": 380,
+      "section": "summary",
+      "width": 390
+    },
+    {
+      "expected": "scopeA",
+      "theme": "dark",
+      "passed": true,
+      "design": "A",
+      "invalidText": false,
+      "pageWidth": 380,
+      "section": "scope",
+      "width": 390
+    },
+    {
+      "expected": "scopeB",
+      "theme": "dark",
+      "passed": true,
+      "design": "B",
+      "invalidText": false,
+      "pageWidth": 380,
+      "section": "scope",
+      "width": 390
+    },
+    {
+      "expected": "scopeC",
+      "theme": "dark",
+      "passed": true,
+      "design": "C",
+      "invalidText": false,
+      "pageWidth": 380,
+      "section": "scope",
+      "width": 390
+    },
+    {
+      "expected": "scopeD",
+      "theme": "dark",
+      "passed": true,
+      "design": "D",
+      "invalidText": false,
+      "pageWidth": 380,
+      "section": "scope",
+      "width": 390
+    },
+    {
+      "expected": "productionA",
+      "theme": "dark",
+      "passed": true,
+      "design": "A",
+      "invalidText": false,
+      "pageWidth": 380,
+      "section": "production",
+      "width": 390
+    },
+    {
+      "expected": "productionB",
+      "theme": "dark",
+      "passed": true,
+      "design": "B",
+      "invalidText": false,
+      "pageWidth": 380,
+      "section": "production",
+      "width": 390
+    },
+    {
+      "expected": "productionC",
+      "theme": "dark",
+      "passed": true,
+      "design": "C",
+      "invalidText": false,
+      "pageWidth": 380,
+      "section": "production",
+      "width": 390
+    },
+    {
+      "expected": "productionD",
+      "theme": "dark",
+      "passed": true,
+      "design": "D",
+      "invalidText": false,
+      "pageWidth": 380,
+      "section": "production",
+      "width": 390
+    },
+    {
+      "expected": "photosA",
+      "theme": "dark",
+      "passed": true,
+      "design": "A",
+      "invalidText": false,
+      "pageWidth": 380,
+      "section": "photos",
+      "width": 390
+    },
+    {
+      "expected": "photosB",
+      "theme": "dark",
+      "passed": true,
+      "design": "B",
+      "invalidText": false,
+      "pageWidth": 380,
+      "section": "photos",
+      "width": 390
+    },
+    {
+      "expected": "photosC",
+      "theme": "dark",
+      "passed": true,
+      "design": "C",
+      "invalidText": false,
+      "pageWidth": 380,
+      "section": "photos",
+      "width": 390
+    },
+    {
+      "expected": "photosD",
+      "theme": "dark",
+      "passed": true,
+      "design": "D",
+      "invalidText": false,
+      "pageWidth": 380,
+      "section": "photos",
+      "width": 390
+    },
+    {
+      "expected": "personnelA",
+      "theme": "dark",
+      "passed": true,
+      "design": "A",
+      "invalidText": false,
+      "pageWidth": 380,
+      "section": "personnel",
+      "width": 390
+    },
+    {
+      "expected": "personnelB",
+      "theme": "dark",
+      "passed": true,
+      "design": "B",
+      "invalidText": false,
+      "pageWidth": 380,
+      "section": "personnel",
+      "width": 390
+    },
+    {
+      "expected": "personnelC",
+      "theme": "dark",
+      "passed": true,
+      "design": "C",
+      "invalidText": false,
+      "pageWidth": 380,
+      "section": "personnel",
+      "width": 390
+    },
+    {
+      "expected": "personnelD",
+      "theme": "dark",
+      "passed": true,
+      "design": "D",
+      "invalidText": false,
+      "pageWidth": 380,
+      "section": "personnel",
+      "width": 390
+    },
+    {
+      "expected": "laborA",
+      "theme": "dark",
+      "passed": true,
+      "design": "A",
+      "invalidText": false,
+      "pageWidth": 380,
+      "section": "labor",
+      "width": 390
+    },
+    {
+      "expected": "laborB",
+      "theme": "dark",
+      "passed": true,
+      "design": "B",
+      "invalidText": false,
+      "pageWidth": 380,
+      "section": "labor",
+      "width": 390
+    },
+    {
+      "expected": "laborC",
+      "theme": "dark",
+      "passed": true,
+      "design": "C",
+      "invalidText": false,
+      "pageWidth": 380,
+      "section": "labor",
+      "width": 390
+    },
+    {
+      "expected": "laborD",
+      "theme": "dark",
+      "passed": true,
+      "design": "D",
+      "invalidText": false,
+      "pageWidth": 380,
+      "section": "labor",
+      "width": 390
+    },
+    {
+      "expected": "plansA",
+      "theme": "dark",
+      "passed": true,
+      "design": "A",
+      "invalidText": false,
+      "pageWidth": 380,
+      "section": "plans",
+      "width": 390
+    },
+    {
+      "expected": "plansB",
+      "theme": "dark",
+      "passed": true,
+      "design": "B",
+      "invalidText": false,
+      "pageWidth": 380,
+      "section": "plans",
+      "width": 390
+    },
+    {
+      "expected": "plansC",
+      "theme": "dark",
+      "passed": true,
+      "design": "C",
+      "invalidText": false,
+      "pageWidth": 380,
+      "section": "plans",
+      "width": 390
+    },
+    {
+      "expected": "plansD",
+      "theme": "dark",
+      "passed": true,
+      "design": "D",
+      "invalidText": false,
+      "pageWidth": 380,
+      "section": "plans",
+      "width": 390
+    },
+    {
+      "expected": "otherA",
+      "theme": "dark",
+      "passed": true,
+      "design": "A",
+      "invalidText": false,
+      "pageWidth": 380,
+      "section": "other",
+      "width": 390
+    },
+    {
+      "expected": "otherB",
+      "theme": "dark",
+      "passed": true,
+      "design": "B",
+      "invalidText": false,
+      "pageWidth": 380,
+      "section": "other",
+      "width": 390
+    },
+    {
+      "expected": "otherC",
+      "theme": "dark",
+      "passed": true,
+      "design": "C",
+      "invalidText": false,
+      "pageWidth": 380,
+      "section": "other",
+      "width": 390
+    },
+    {
+      "expected": "otherD",
+      "theme": "dark",
+      "passed": true,
+      "design": "D",
+      "invalidText": false,
+      "pageWidth": 380,
+      "section": "other",
+      "width": 390
+    },
+    {
+      "expected": "incidentsA",
+      "theme": "dark",
+      "passed": true,
+      "design": "A",
+      "invalidText": false,
+      "pageWidth": 380,
+      "section": "incidents",
+      "width": 390
+    },
+    {
+      "expected": "incidentsB",
+      "theme": "dark",
+      "passed": true,
+      "design": "B",
+      "invalidText": false,
+      "pageWidth": 380,
+      "section": "incidents",
+      "width": 390
+    },
+    {
+      "expected": "incidentsC",
+      "theme": "dark",
+      "passed": true,
+      "design": "C",
+      "invalidText": false,
+      "pageWidth": 380,
+      "section": "incidents",
+      "width": 390
+    },
+    {
+      "expected": "incidentsD",
+      "theme": "dark",
+      "passed": true,
+      "design": "D",
+      "invalidText": false,
+      "pageWidth": 380,
+      "section": "incidents",
+      "width": 390
+    },
+    {
+      "expected": "historyA",
+      "theme": "dark",
+      "passed": true,
+      "design": "A",
+      "invalidText": false,
+      "pageWidth": 380,
+      "section": "history",
+      "width": 390
+    },
+    {
+      "expected": "historyB",
+      "theme": "dark",
+      "passed": true,
+      "design": "B",
+      "invalidText": false,
+      "pageWidth": 380,
+      "section": "history",
+      "width": 390
+    },
+    {
+      "expected": "historyC",
+      "theme": "dark",
+      "passed": true,
+      "design": "C",
+      "invalidText": false,
+      "pageWidth": 380,
+      "section": "history",
+      "width": 390
+    },
+    {
+      "expected": "historyD",
+      "theme": "dark",
+      "passed": true,
+      "design": "D",
+      "invalidText": false,
+      "pageWidth": 380,
+      "section": "history",
+      "width": 390
+    },
+    {
+      "expected": "messagesA",
+      "theme": "dark",
+      "passed": true,
+      "composerVisible": true,
+      "messages": 3,
+      "width": 390
+    },
+    {
+      "expected": "messagesB",
+      "theme": "dark",
+      "passed": true,
+      "composerVisible": true,
+      "messages": 3,
+      "width": 390
+    },
+    {
+      "expected": "messagesC",
+      "theme": "dark",
+      "passed": true,
+      "composerVisible": true,
+      "messages": 3,
+      "width": 390
+    },
+    {
+      "expected": "messagesD",
+      "theme": "dark",
+      "passed": true,
+      "composerVisible": true,
+      "messages": 3,
+      "width": 390
+    },
+    {
+      "expected": "summaryA",
+      "theme": "light",
+      "passed": true,
+      "design": "A",
+      "invalidText": false,
+      "pageWidth": 380,
+      "section": "summary",
+      "width": 390
+    },
+    {
+      "expected": "summaryB",
+      "theme": "light",
+      "passed": true,
+      "design": "B",
+      "invalidText": false,
+      "pageWidth": 380,
+      "section": "summary",
+      "width": 390
+    },
+    {
+      "expected": "summaryC",
+      "theme": "light",
+      "passed": true,
+      "design": "C",
+      "invalidText": false,
+      "pageWidth": 380,
+      "section": "summary",
+      "width": 390
+    },
+    {
+      "expected": "summaryD",
+      "theme": "light",
+      "passed": true,
+      "design": "D",
+      "invalidText": false,
+      "pageWidth": 380,
+      "section": "summary",
+      "width": 390
+    },
+    {
+      "expected": "scopeA",
+      "theme": "light",
+      "passed": true,
+      "design": "A",
+      "invalidText": false,
+      "pageWidth": 380,
+      "section": "scope",
+      "width": 390
+    },
+    {
+      "expected": "scopeB",
+      "theme": "light",
+      "passed": true,
+      "design": "B",
+      "invalidText": false,
+      "pageWidth": 380,
+      "section": "scope",
+      "width": 390
+    },
+    {
+      "expected": "scopeC",
+      "theme": "light",
+      "passed": true,
+      "design": "C",
+      "invalidText": false,
+      "pageWidth": 380,
+      "section": "scope",
+      "width": 390
+    },
+    {
+      "expected": "scopeD",
+      "theme": "light",
+      "passed": true,
+      "design": "D",
+      "invalidText": false,
+      "pageWidth": 380,
+      "section": "scope",
+      "width": 390
+    },
+    {
+      "expected": "productionA",
+      "theme": "light",
+      "passed": true,
+      "design": "A",
+      "invalidText": false,
+      "pageWidth": 380,
+      "section": "production",
+      "width": 390
+    },
+    {
+      "expected": "productionB",
+      "theme": "light",
+      "passed": true,
+      "design": "B",
+      "invalidText": false,
+      "pageWidth": 380,
+      "section": "production",
+      "width": 390
+    },
+    {
+      "expected": "productionC",
+      "theme": "light",
+      "passed": true,
+      "design": "C",
+      "invalidText": false,
+      "pageWidth": 380,
+      "section": "production",
+      "width": 390
+    },
+    {
+      "expected": "productionD",
+      "theme": "light",
+      "passed": true,
+      "design": "D",
+      "invalidText": false,
+      "pageWidth": 380,
+      "section": "production",
+      "width": 390
+    },
+    {
+      "expected": "photosA",
+      "theme": "light",
+      "passed": true,
+      "design": "A",
+      "invalidText": false,
+      "pageWidth": 380,
+      "section": "photos",
+      "width": 390
+    },
+    {
+      "expected": "photosB",
+      "theme": "light",
+      "passed": true,
+      "design": "B",
+      "invalidText": false,
+      "pageWidth": 380,
+      "section": "photos",
+      "width": 390
+    },
+    {
+      "expected": "photosC",
+      "theme": "light",
+      "passed": true,
+      "design": "C",
+      "invalidText": false,
+      "pageWidth": 380,
+      "section": "photos",
+      "width": 390
+    },
+    {
+      "expected": "photosD",
+      "theme": "light",
+      "passed": true,
+      "design": "D",
+      "invalidText": false,
+      "pageWidth": 380,
+      "section": "photos",
+      "width": 390
+    },
+    {
+      "expected": "personnelA",
+      "theme": "light",
+      "passed": true,
+      "design": "A",
+      "invalidText": false,
+      "pageWidth": 380,
+      "section": "personnel",
+      "width": 390
+    },
+    {
+      "expected": "personnelB",
+      "theme": "light",
+      "passed": true,
+      "design": "B",
+      "invalidText": false,
+      "pageWidth": 380,
+      "section": "personnel",
+      "width": 390
+    },
+    {
+      "expected": "personnelC",
+      "theme": "light",
+      "passed": true,
+      "design": "C",
+      "invalidText": false,
+      "pageWidth": 380,
+      "section": "personnel",
+      "width": 390
+    },
+    {
+      "expected": "personnelD",
+      "theme": "light",
+      "passed": true,
+      "design": "D",
+      "invalidText": false,
+      "pageWidth": 380,
+      "section": "personnel",
+      "width": 390
+    },
+    {
+      "expected": "laborA",
+      "theme": "light",
+      "passed": true,
+      "design": "A",
+      "invalidText": false,
+      "pageWidth": 380,
+      "section": "labor",
+      "width": 390
+    },
+    {
+      "expected": "laborB",
+      "theme": "light",
+      "passed": true,
+      "design": "B",
+      "invalidText": false,
+      "pageWidth": 380,
+      "section": "labor",
+      "width": 390
+    },
+    {
+      "expected": "laborC",
+      "theme": "light",
+      "passed": true,
+      "design": "C",
+      "invalidText": false,
+      "pageWidth": 380,
+      "section": "labor",
+      "width": 390
+    },
+    {
+      "expected": "laborD",
+      "theme": "light",
+      "passed": true,
+      "design": "D",
+      "invalidText": false,
+      "pageWidth": 380,
+      "section": "labor",
+      "width": 390
+    },
+    {
+      "expected": "plansA",
+      "theme": "light",
+      "passed": true,
+      "design": "A",
+      "invalidText": false,
+      "pageWidth": 380,
+      "section": "plans",
+      "width": 390
+    },
+    {
+      "expected": "plansB",
+      "theme": "light",
+      "passed": true,
+      "design": "B",
+      "invalidText": false,
+      "pageWidth": 380,
+      "section": "plans",
+      "width": 390
+    },
+    {
+      "expected": "plansC",
+      "theme": "light",
+      "passed": true,
+      "design": "C",
+      "invalidText": false,
+      "pageWidth": 380,
+      "section": "plans",
+      "width": 390
+    },
+    {
+      "expected": "plansD",
+      "theme": "light",
+      "passed": true,
+      "design": "D",
+      "invalidText": false,
+      "pageWidth": 380,
+      "section": "plans",
+      "width": 390
+    },
+    {
+      "expected": "otherA",
+      "theme": "light",
+      "passed": true,
+      "design": "A",
+      "invalidText": false,
+      "pageWidth": 380,
+      "section": "other",
+      "width": 390
+    },
+    {
+      "expected": "otherB",
+      "theme": "light",
+      "passed": true,
+      "design": "B",
+      "invalidText": false,
+      "pageWidth": 380,
+      "section": "other",
+      "width": 390
+    },
+    {
+      "expected": "otherC",
+      "theme": "light",
+      "passed": true,
+      "design": "C",
+      "invalidText": false,
+      "pageWidth": 380,
+      "section": "other",
+      "width": 390
+    },
+    {
+      "expected": "otherD",
+      "theme": "light",
+      "passed": true,
+      "design": "D",
+      "invalidText": false,
+      "pageWidth": 380,
+      "section": "other",
+      "width": 390
+    },
+    {
+      "expected": "incidentsA",
+      "theme": "light",
+      "passed": true,
+      "design": "A",
+      "invalidText": false,
+      "pageWidth": 380,
+      "section": "incidents",
+      "width": 390
+    },
+    {
+      "expected": "incidentsB",
+      "theme": "light",
+      "passed": true,
+      "design": "B",
+      "invalidText": false,
+      "pageWidth": 380,
+      "section": "incidents",
+      "width": 390
+    },
+    {
+      "expected": "incidentsC",
+      "theme": "light",
+      "passed": true,
+      "design": "C",
+      "invalidText": false,
+      "pageWidth": 380,
+      "section": "incidents",
+      "width": 390
+    },
+    {
+      "expected": "incidentsD",
+      "theme": "light",
+      "passed": true,
+      "design": "D",
+      "invalidText": false,
+      "pageWidth": 380,
+      "section": "incidents",
+      "width": 390
+    },
+    {
+      "expected": "historyA",
+      "theme": "light",
+      "passed": true,
+      "design": "A",
+      "invalidText": false,
+      "pageWidth": 380,
+      "section": "history",
+      "width": 390
+    },
+    {
+      "expected": "historyB",
+      "theme": "light",
+      "passed": true,
+      "design": "B",
+      "invalidText": false,
+      "pageWidth": 380,
+      "section": "history",
+      "width": 390
+    },
+    {
+      "expected": "historyC",
+      "theme": "light",
+      "passed": true,
+      "design": "C",
+      "invalidText": false,
+      "pageWidth": 380,
+      "section": "history",
+      "width": 390
+    },
+    {
+      "expected": "historyD",
+      "theme": "light",
+      "passed": true,
+      "design": "D",
+      "invalidText": false,
+      "pageWidth": 380,
+      "section": "history",
+      "width": 390
+    }
+  ],
+  "interactionChecks": [
+    {
+      "case": "Lector de estructura T04 muestra site pendiente",
+      "passed": true
+    },
+    {
+      "case": "Asignar site guarda y actualiza lector de estructura",
+      "passed": true
+    },
+    {
+      "case": "Cadena permite consultar confirmación documental",
+      "passed": true
+    },
+    {
+      "case": "Cadena abre tipos y plantillas reales",
+      "passed": true
+    },
+    {
+      "case": "Seleccionar Soldadura muestra avance por lote",
+      "passed": true
+    },
+    {
+      "case": "Packing List seleccionado cambia detalle",
+      "passed": true
+    },
+    {
+      "case": "Miniatura cambia la foto enfocada",
+      "passed": true
+    },
+    {
+      "case": "Fotografía abre visor y ofrece retorno",
+      "passed": true
+    },
+    {
+      "case": "Visor avanza entre imágenes",
+      "passed": true
+    },
+    {
+      "case": "Persona seleccionada conserva actividad y elementos",
+      "passed": true
+    },
+    {
+      "case": "Explorador filtra por formato y cambia archivo",
+      "passed": true
+    },
+    {
+      "case": "Plano seleccionado abre su visor",
+      "passed": true
+    },
+    {
+      "case": "Filtro HH mantiene reparto y registros de Soldadura",
+      "passed": true
+    },
+    {
+      "case": "Registro HH abre ficha de consulta con normal y extra",
+      "passed": true
+    },
+    {
+      "case": "Sala de trabajo envía mensaje simulado y muestra resultado",
+      "passed": true
+    },
+    {
+      "case": "Catálogo busca una orden sin registros",
+      "passed": true
+    },
+    {
+      "case": "Alcance A sin datos conserva estado vacío",
+      "passed": true
+    },
+    {
+      "case": "Alcance B sin datos conserva estado vacío",
+      "passed": true
+    },
+    {
+      "case": "Alcance C sin datos conserva estado vacío",
+      "passed": true
+    },
+    {
+      "case": "Alcance D sin datos conserva estado vacío",
+      "passed": true
+    },
+    {
+      "case": "Oficina no expone HH ni costo",
+      "passed": true
+    },
+    {
+      "case": "Planeamiento consulta horas sin editar la OT",
+      "passed": true
+    },
+    {
+      "case": "Planta consulta HH sin medios, Mensajería ni costos",
+      "passed": true
+    },
+    {
+      "case": "Combinación guarda Resumen B y Alcance C independientemente",
+      "passed": true
+    },
+    {
+      "case": "Las elecciones persisten al recargar",
+      "passed": true
+    },
+    {
+      "case": "Movimiento efectivo observado en estilos de entrada y barras",
+      "passed": true
+    },
+    {
+      "case": "Repetir movimiento no acumula luces",
+      "passed": true
+    },
+    {
+      "case": "Resumen Editorial de Oficina no imprime valores ausentes ni HH",
+      "passed": true
+    },
+    {
+      "case": "Desplegar documento aplica expansión animada",
+      "passed": true
+    },
+    {
+      "case": "Cerrar documento conserva un retorno claro",
+      "passed": true
+    },
+    {
+      "case": "Apagar movimiento limpia luces y estilos transitorios",
+      "passed": true
+    },
+    {
+      "case": "Fotografías D separa fecha y cantidad en escritorio a 1440 px",
+      "passed": true
+    },
+    {
+      "case": "Fotografías D mantiene fecha y cantidad legibles sin desbordamiento en celular a 390 px",
+      "passed": true
+    }
+  ],
+  "staticChecks": [
+    {
+      "case": "Once secciones con cuatro alternativas cada una",
+      "passed": true
+    },
+    {
+      "case": "Cinco órdenes distintas",
+      "passed": true
+    },
+    {
+      "case": "2026-0133 · componentes y unidades coherentes",
+      "passed": true
+    },
+    {
+      "case": "2026-0133 · total HH coherente",
+      "passed": true
+    },
+    {
+      "case": "2026-0133 · jornal y extra coherentes",
+      "passed": true
+    },
+    {
+      "case": "2026-0141 · componentes y unidades coherentes",
+      "passed": true
+    },
+    {
+      "case": "2026-0141 · total HH coherente",
+      "passed": true
+    },
+    {
+      "case": "2026-0141 · jornal y extra coherentes",
+      "passed": true
+    },
+    {
+      "case": "2026-0148 · componentes y unidades coherentes",
+      "passed": true
+    },
+    {
+      "case": "2026-0148 · total HH coherente",
+      "passed": true
+    },
+    {
+      "case": "2026-0148 · jornal y extra coherentes",
+      "passed": true
+    },
+    {
+      "case": "2026-0119 · componentes y unidades coherentes",
+      "passed": true
+    },
+    {
+      "case": "2026-0119 · total HH coherente",
+      "passed": true
+    },
+    {
+      "case": "2026-0119 · jornal y extra coherentes",
+      "passed": true
+    },
+    {
+      "case": "2026-0124 · componentes y unidades coherentes",
+      "passed": true
+    },
+    {
+      "case": "2026-0124 · total HH coherente",
+      "passed": true
+    },
+    {
+      "case": "2026-0124 · jornal y extra coherentes",
+      "passed": true
+    },
+    {
+      "case": "UTF-8 válido · assets.js",
+      "passed": true
+    },
+    {
+      "case": "UTF-8 válido · concepts.css",
+      "passed": true
+    },
+    {
+      "case": "UTF-8 válido · concepts.js",
+      "passed": true
+    },
+    {
+      "case": "UTF-8 válido · data.js",
+      "passed": true
+    },
+    {
+      "case": "UTF-8 válido · demo.css",
+      "passed": true
+    },
+    {
+      "case": "UTF-8 válido · demo.js",
+      "passed": true
+    },
+    {
+      "case": "UTF-8 válido · DESIGN.md",
+      "passed": true
+    },
+    {
+      "case": "UTF-8 válido · LEEME.md",
+      "passed": true
+    },
+    {
+      "case": "UTF-8 válido · motion.js",
+      "passed": true
+    },
+    {
+      "case": "Recurso local · muestrario-detalle-ot/favicon.png",
+      "passed": true
+    },
+    {
+      "case": "Recurso local · muestrario-detalle-ot/demo.css",
+      "passed": true
+    },
+    {
+      "case": "Recurso local · muestrario-detalle-ot/concepts.css",
+      "passed": true
+    },
+    {
+      "case": "Recurso local · muestrario-detalle-ot/assets.js",
+      "passed": true
+    },
+    {
+      "case": "Recurso local · muestrario-detalle-ot/data.js",
+      "passed": true
+    },
+    {
+      "case": "Recurso local · muestrario-detalle-ot/concepts.js",
+      "passed": true
+    },
+    {
+      "case": "Recurso local · muestrario-detalle-ot/motion.js",
+      "passed": true
+    },
+    {
+      "case": "Recurso local · muestrario-detalle-ot/demo.js",
+      "passed": true
+    },
+    {
+      "case": "Todas las comprobaciones de render pasaron",
+      "passed": true
+    },
+    {
+      "case": "Todos los flujos registrados pasaron",
+      "passed": true
+    },
+    {
+      "case": "Movimiento real cambia transformaciones y barras",
+      "passed": true
+    },
+    {
+      "case": "Repetir no acumula luces",
+      "passed": true
+    }
+  ],
+  "motionEvidence": {
+    "samples": [
+      {
+        "beams": 1,
+        "meter": "width: 54.2%; transform: scaleX(0.800998);",
+        "surface": "opacity: 0.975111; transform: translateY(1.1378px);"
+      },
+      {
+        "beams": 1,
+        "meter": "width: 54.2%; transform: scaleX(0.800998);",
+        "surface": "opacity: 0.975111; transform: translateY(1.1378px);"
+      },
+      {
+        "beams": 1,
+        "meter": "width: 54.2%; transform: scaleX(0.825432);",
+        "surface": "opacity: 0.980952; transform: translateY(0.87078px);"
+      },
+      {
+        "beams": 1,
+        "meter": "width: 54.2%; transform: scaleX(0.847419);",
+        "surface": "opacity: 0.985673; transform: translateY(0.654934px);"
+      },
+      {
+        "beams": 1,
+        "meter": "width: 54.2%; transform: scaleX(0.847419);",
+        "surface": "opacity: 0.985673; transform: translateY(0.654934px);"
+      },
+      {
+        "beams": 1,
+        "meter": "width: 54.2%; transform: scaleX(0.86726);",
+        "surface": "opacity: 0.989457; transform: translateY(0.481945px);"
+      }
+    ],
+    "note": "Se observaron cambios reales de transformaciones, opacidad y escala de barras. Apertura/cierre y pausa verificados en navegador. Duraciones declaradas en el código, sin medición de FPS ni cronómetro."
+  },
+  "captures": "../../.impeccable/review/ot-radical-studio/"
+}

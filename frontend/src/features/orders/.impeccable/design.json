@@ -1,0 +1,650 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-10-04T01:34:58.5075682Z",
+  "title": "Design System: TSM Core · Detalle por OT",
+  "extensions": {
+    "colorMeta": {
+      "engineering-blue": {
+        "displayName": "Azul de ingeniería",
+        "tonalRamp": [
+          "oklch(15.00% 0.14704 265.48)",
+          "oklch(26.43% 0.14704 265.48)",
+          "oklch(37.86% 0.14704 265.48)",
+          "oklch(49.29% 0.14704 265.48)",
+          "oklch(60.71% 0.14704 265.48)",
+          "oklch(72.14% 0.14704 265.48)",
+          "oklch(83.57% 0.14704 265.48)",
+          "oklch(95.00% 0.14704 265.48)"
+        ],
+        "role": "primary"
+      },
+      "engineering-blue-strong": {
+        "displayName": "Azul de ingeniería fuerte",
+        "tonalRamp": [
+          "oklch(15.00% 0.12049 265.32)",
+          "oklch(26.43% 0.12049 265.32)",
+          "oklch(37.86% 0.12049 265.32)",
+          "oklch(49.29% 0.12049 265.32)",
+          "oklch(60.71% 0.12049 265.32)",
+          "oklch(72.14% 0.12049 265.32)",
+          "oklch(83.57% 0.12049 265.32)",
+          "oklch(95.00% 0.12049 265.32)"
+        ],
+        "role": "primary"
+      },
+      "selection-blue": {
+        "displayName": "Azul de selección",
+        "tonalRamp": [
+          "oklch(15.00% 0.01574 266.28)",
+          "oklch(26.43% 0.01574 266.28)",
+          "oklch(37.86% 0.01574 266.28)",
+          "oklch(49.29% 0.01574 266.28)",
+          "oklch(60.71% 0.01574 266.28)",
+          "oklch(72.14% 0.01574 266.28)",
+          "oklch(83.57% 0.01574 266.28)",
+          "oklch(95.00% 0.01574 266.28)"
+        ],
+        "role": "primary"
+      },
+      "mineral-canvas": {
+        "displayName": "Lienzo mineral",
+        "tonalRamp": [
+          "oklch(15.00% 0.00349 219.53)",
+          "oklch(26.43% 0.00349 219.53)",
+          "oklch(37.86% 0.00349 219.53)",
+          "oklch(49.29% 0.00349 219.53)",
+          "oklch(60.71% 0.00349 219.53)",
+          "oklch(72.14% 0.00349 219.53)",
+          "oklch(83.57% 0.00349 219.53)",
+          "oklch(95.00% 0.00349 219.53)"
+        ],
+        "role": "neutral"
+      },
+      "paper-surface": {
+        "displayName": "Papel",
+        "tonalRamp": [
+          "oklch(15.00% 0.00106 197.14)",
+          "oklch(26.43% 0.00106 197.14)",
+          "oklch(37.86% 0.00106 197.14)",
+          "oklch(49.29% 0.00106 197.14)",
+          "oklch(60.71% 0.00106 197.14)",
+          "oklch(72.14% 0.00106 197.14)",
+          "oklch(83.57% 0.00106 197.14)",
+          "oklch(95.00% 0.00106 197.14)"
+        ],
+        "role": "neutral"
+      },
+      "paper-subtle": {
+        "displayName": "Papel sutil",
+        "tonalRamp": [
+          "oklch(15.00% 0.00213 197.12)",
+          "oklch(26.43% 0.00213 197.12)",
+          "oklch(37.86% 0.00213 197.12)",
+          "oklch(49.29% 0.00213 197.12)",
+          "oklch(60.71% 0.00213 197.12)",
+          "oklch(72.14% 0.00213 197.12)",
+          "oklch(83.57% 0.00213 197.12)",
+          "oklch(95.00% 0.00213 197.12)"
+        ],
+        "role": "neutral"
+      },
+      "steel-sunken": {
+        "displayName": "Acero hundido",
+        "tonalRamp": [
+          "oklch(15.00% 0.00509 228.82)",
+          "oklch(26.43% 0.00509 228.82)",
+          "oklch(37.86% 0.00509 228.82)",
+          "oklch(49.29% 0.00509 228.82)",
+          "oklch(60.71% 0.00509 228.82)",
+          "oklch(72.14% 0.00509 228.82)",
+          "oklch(83.57% 0.00509 228.82)",
+          "oklch(95.00% 0.00509 228.82)"
+        ],
+        "role": "neutral"
+      },
+      "data-track": {
+        "displayName": "Pista de datos",
+        "tonalRamp": [
+          "oklch(15.00% 0.00768 228.86)",
+          "oklch(26.43% 0.00768 228.86)",
+          "oklch(37.86% 0.00768 228.86)",
+          "oklch(49.29% 0.00768 228.86)",
+          "oklch(60.71% 0.00768 228.86)",
+          "oklch(72.14% 0.00768 228.86)",
+          "oklch(83.57% 0.00768 228.86)",
+          "oklch(95.00% 0.00768 228.86)"
+        ],
+        "role": "neutral"
+      },
+      "hover-surface": {
+        "displayName": "Superficie de hover",
+        "tonalRamp": [
+          "oklch(15.00% 0.00505 228.82)",
+          "oklch(26.43% 0.00505 228.82)",
+          "oklch(37.86% 0.00505 228.82)",
+          "oklch(49.29% 0.00505 228.82)",
+          "oklch(60.71% 0.00505 228.82)",
+          "oklch(72.14% 0.00505 228.82)",
+          "oklch(83.57% 0.00505 228.82)",
+          "oklch(95.00% 0.00505 228.82)"
+        ],
+        "role": "neutral"
+      },
+      "graphite-ink": {
+        "displayName": "Tinta grafito",
+        "tonalRamp": [
+          "oklch(15.00% 0.02061 242.70)",
+          "oklch(26.43% 0.02061 242.70)",
+          "oklch(37.86% 0.02061 242.70)",
+          "oklch(49.29% 0.02061 242.70)",
+          "oklch(60.71% 0.02061 242.70)",
+          "oklch(72.14% 0.02061 242.70)",
+          "oklch(83.57% 0.02061 242.70)",
+          "oklch(95.00% 0.02061 242.70)"
+        ],
+        "role": "neutral"
+      },
+      "secondary-ink": {
+        "displayName": "Tinta secundaria",
+        "tonalRamp": [
+          "oklch(15.00% 0.02529 239.84)",
+          "oklch(26.43% 0.02529 239.84)",
+          "oklch(37.86% 0.02529 239.84)",
+          "oklch(49.29% 0.02529 239.84)",
+          "oklch(60.71% 0.02529 239.84)",
+          "oklch(72.14% 0.02529 239.84)",
+          "oklch(83.57% 0.02529 239.84)",
+          "oklch(95.00% 0.02529 239.84)"
+        ],
+        "role": "neutral"
+      },
+      "hairline": {
+        "displayName": "Hairline",
+        "tonalRamp": [
+          "oklch(15.00% 0.00866 225.09)",
+          "oklch(26.43% 0.00866 225.09)",
+          "oklch(37.86% 0.00866 225.09)",
+          "oklch(49.29% 0.00866 225.09)",
+          "oklch(60.71% 0.00866 225.09)",
+          "oklch(72.14% 0.00866 225.09)",
+          "oklch(83.57% 0.00866 225.09)",
+          "oklch(95.00% 0.00866 225.09)"
+        ],
+        "role": "neutral"
+      },
+      "hairline-strong": {
+        "displayName": "Hairline fuerte",
+        "tonalRamp": [
+          "oklch(15.00% 0.01495 231.27)",
+          "oklch(26.43% 0.01495 231.27)",
+          "oklch(37.86% 0.01495 231.27)",
+          "oklch(49.29% 0.01495 231.27)",
+          "oklch(60.71% 0.01495 231.27)",
+          "oklch(72.14% 0.01495 231.27)",
+          "oklch(83.57% 0.01495 231.27)",
+          "oklch(95.00% 0.01495 231.27)"
+        ],
+        "role": "neutral"
+      },
+      "graphite-plate": {
+        "displayName": "Placa grafito",
+        "tonalRamp": [
+          "oklch(15.00% 0.02191 254.20)",
+          "oklch(26.43% 0.02191 254.20)",
+          "oklch(37.86% 0.02191 254.20)",
+          "oklch(49.29% 0.02191 254.20)",
+          "oklch(60.71% 0.02191 254.20)",
+          "oklch(72.14% 0.02191 254.20)",
+          "oklch(83.57% 0.02191 254.20)",
+          "oklch(95.00% 0.02191 254.20)"
+        ],
+        "role": "neutral"
+      },
+      "plate-ink": {
+        "displayName": "Tinta de placa",
+        "tonalRamp": [
+          "oklch(15.00% 0.00252 228.78)",
+          "oklch(26.43% 0.00252 228.78)",
+          "oklch(37.86% 0.00252 228.78)",
+          "oklch(49.29% 0.00252 228.78)",
+          "oklch(60.71% 0.00252 228.78)",
+          "oklch(72.14% 0.00252 228.78)",
+          "oklch(83.57% 0.00252 228.78)",
+          "oklch(95.00% 0.00252 228.78)"
+        ],
+        "role": "neutral"
+      },
+      "inverse-ink": {
+        "displayName": "Tinta inversa",
+        "tonalRamp": [
+          "oklch(15.00% 0.00000 0.00)",
+          "oklch(26.43% 0.00000 0.00)",
+          "oklch(37.86% 0.00000 0.00)",
+          "oklch(49.29% 0.00000 0.00)",
+          "oklch(60.71% 0.00000 0.00)",
+          "oklch(72.14% 0.00000 0.00)",
+          "oklch(83.57% 0.00000 0.00)",
+          "oklch(95.00% 0.00000 0.00)"
+        ],
+        "role": "neutral"
+      },
+      "progress-cobalt": {
+        "displayName": "Cobalto de proceso",
+        "tonalRamp": [
+          "oklch(15.00% 0.18124 262.46)",
+          "oklch(26.43% 0.18124 262.46)",
+          "oklch(37.86% 0.18124 262.46)",
+          "oklch(49.29% 0.18124 262.46)",
+          "oklch(60.71% 0.18124 262.46)",
+          "oklch(72.14% 0.18124 262.46)",
+          "oklch(83.57% 0.18124 262.46)",
+          "oklch(95.00% 0.18124 262.46)"
+        ],
+        "role": "tertiary"
+      },
+      "progress-soft": {
+        "displayName": "Superficie de proceso",
+        "tonalRamp": [
+          "oklch(15.00% 0.01864 265.98)",
+          "oklch(26.43% 0.01864 265.98)",
+          "oklch(37.86% 0.01864 265.98)",
+          "oklch(49.29% 0.01864 265.98)",
+          "oklch(60.71% 0.01864 265.98)",
+          "oklch(72.14% 0.01864 265.98)",
+          "oklch(83.57% 0.01864 265.98)",
+          "oklch(95.00% 0.01864 265.98)"
+        ],
+        "role": "tertiary"
+      },
+      "verified-green": {
+        "displayName": "Verde verificado",
+        "tonalRamp": [
+          "oklch(15.00% 0.10332 164.22)",
+          "oklch(26.43% 0.10332 164.22)",
+          "oklch(37.86% 0.10332 164.22)",
+          "oklch(49.29% 0.10332 164.22)",
+          "oklch(60.71% 0.10332 164.22)",
+          "oklch(72.14% 0.10332 164.22)",
+          "oklch(83.57% 0.10332 164.22)",
+          "oklch(95.00% 0.10332 164.22)"
+        ],
+        "role": "tertiary"
+      },
+      "attention-amber": {
+        "displayName": "Ámbar de atención",
+        "tonalRamp": [
+          "oklch(15.00% 0.11425 64.29)",
+          "oklch(26.43% 0.11425 64.29)",
+          "oklch(37.86% 0.11425 64.29)",
+          "oklch(49.29% 0.11425 64.29)",
+          "oklch(60.71% 0.11425 64.29)",
+          "oklch(72.14% 0.11425 64.29)",
+          "oklch(83.57% 0.11425 64.29)",
+          "oklch(95.00% 0.11425 64.29)"
+        ],
+        "role": "tertiary"
+      },
+      "danger-red": {
+        "displayName": "Rojo de peligro",
+        "tonalRamp": [
+          "oklch(15.00% 0.18168 26.19)",
+          "oklch(26.43% 0.18168 26.19)",
+          "oklch(37.86% 0.18168 26.19)",
+          "oklch(49.29% 0.18168 26.19)",
+          "oklch(60.71% 0.18168 26.19)",
+          "oklch(72.14% 0.18168 26.19)",
+          "oklch(83.57% 0.18168 26.19)",
+          "oklch(95.00% 0.18168 26.19)"
+        ],
+        "role": "tertiary"
+      },
+      "information-cyan": {
+        "displayName": "Cian informativo",
+        "tonalRamp": [
+          "oklch(15.00% 0.08967 221.28)",
+          "oklch(26.43% 0.08967 221.28)",
+          "oklch(37.86% 0.08967 221.28)",
+          "oklch(49.29% 0.08967 221.28)",
+          "oklch(60.71% 0.08967 221.28)",
+          "oklch(72.14% 0.08967 221.28)",
+          "oklch(83.57% 0.08967 221.28)",
+          "oklch(95.00% 0.08967 221.28)"
+        ],
+        "role": "tertiary"
+      }
+    },
+    "typographyMeta": {
+      "body": {
+        "displayName": "Cuerpo operativo",
+        "purpose": "Base compartida de lectura y controles; hereda la densidad por puntero de la app."
+      },
+      "action": {
+        "displayName": "Acción compacta",
+        "purpose": "Jerarquía de botones compartidos; la cabecera editorial conserva primario y secundario sobre papel."
+      },
+      "label": {
+        "displayName": "Etiqueta funcional",
+        "purpose": "Identificación de campos y apoyo; no es un rótulo decorativo para títulos."
+      },
+      "data": {
+        "displayName": "Cifra comparable",
+        "purpose": "Conteos, horas, porcentajes y referencias con cifras tabulares."
+      }
+    },
+    "shadows": [
+      {
+        "name": "tsm-shadow-card-light",
+        "value": "0 1px 2px rgba(24, 40, 50, .06), 0 6px 18px rgba(24, 40, 50, .08)",
+        "purpose": "Valor claro de --tsm-shadow-card en paneles compartidos externos; las fichas interiores del lector no lo aplican."
+      },
+      {
+        "name": "tsm-shadow-card-dark",
+        "value": "0 1px 2px rgba(0, 0, 0, .45), 0 8px 20px rgba(0, 0, 0, .35)",
+        "purpose": "Variante oscura existente del mismo token compartido."
+      },
+      {
+        "name": "tsm-shadow-popover-light",
+        "value": "0 14px 36px rgba(24, 40, 50, .18)",
+        "purpose": "Menús y capas transitorias compartidas en tema claro."
+      },
+      {
+        "name": "tsm-shadow-popover-dark",
+        "value": "0 16px 40px rgba(0, 0, 0, .6)",
+        "purpose": "Variante oscura existente del token de popover."
+      },
+      {
+        "name": "focus-ring",
+        "value": "0 0 0 2px var(--tsm-bg-surface), 0 0 0 4px var(--tsm-border-focus)",
+        "purpose": "Anillo de foco compartido; conserva los valores del tema."
+      },
+      {
+        "name": "editorial-photo-change",
+        "value": "0 3px 12px rgb(0 0 0 / .16)",
+        "purpose": "Separación local del control Cambiar foto sobre la fotografía; la cabecera no tiene sombra propia."
+      }
+    ],
+    "motion": [
+      {
+        "name": "button-state",
+        "value": "120ms ease-out",
+        "purpose": "Fondo, borde y color de los botones compartidos."
+      },
+      {
+        "name": "button-press",
+        "value": "100ms ease-out; scale(.98)",
+        "purpose": "Respuesta a presión de botones habilitados."
+      },
+      {
+        "name": "reader-item-state",
+        "value": "160ms ease-out; active scale(.985)",
+        "purpose": "Fondo, color y presión de los ítems del índice local."
+      },
+      {
+        "name": "ot-detail-enter",
+        "value": "300ms cubic-bezier(.16,1,.3,1); translateY(8px) to 0",
+        "purpose": "Entrada del contenido al cambiar de sección; Fotografías usa translateX(12px) to 0."
+      },
+      {
+        "name": "ot-reader-arrive",
+        "value": "400ms cubic-bezier(.16,1,.3,1); translateY(8px) scale(.985) to identity",
+        "purpose": "Entrada del registro seleccionado y montado por identidad."
+      },
+      {
+        "name": "ot-reader-light",
+        "value": "850ms ease-out",
+        "purpose": "Luz transitoria de la ficha; usa mezcla del token de selección y desaparece al terminar."
+      },
+      {
+        "name": "ot-reader-meter",
+        "value": "700ms cubic-bezier(.16,1,.3,1)",
+        "purpose": "Trazo de la barra dentro del lector; no altera su valor."
+      },
+      {
+        "name": "chapter-open",
+        "value": "300ms cubic-bezier(.16,1,.3,1)",
+        "purpose": "Expansión de altura y opacidad por WAAPI; cancela y reemplaza la animación en curso."
+      },
+      {
+        "name": "chapter-close",
+        "value": "200ms cubic-bezier(.16,1,.3,1)",
+        "purpose": "Contracción interrumpible de capítulo."
+      },
+      {
+        "name": "chapter-chevron",
+        "value": "200ms cubic-bezier(.16,1,.3,1); rotate(90deg)",
+        "purpose": "Indicador Carbon único para el estado abierto."
+      },
+      {
+        "name": "ot-history-trace",
+        "value": "650ms cubic-bezier(.16,1,.3,1); transform-origin: top",
+        "purpose": "Trazo de la línea del recorrido desde arriba; duración corroborada por la revisión."
+      },
+      {
+        "name": "labor-process-light",
+        "value": "650ms ease-out; delay: min(index,5) * 60ms",
+        "purpose": "Luz por proceso en Horas hombre, con máximo de retraso de 300ms; contenido visible durante el retraso."
+      },
+      {
+        "name": "labor-process-meter",
+        "value": "500ms cubic-bezier(.16,1,.3,1); delay: min(index,5) * 60ms",
+        "purpose": "Trazo de las barras de proporción de horas, con el mismo retraso acotado."
+      },
+      {
+        "name": "photo-hover",
+        "value": "350ms cubic-bezier(.16,1,.3,1); scale(1.035)",
+        "purpose": "Hover de imagen solo con hover disponible y puntero fino."
+      },
+      {
+        "name": "select-state",
+        "value": "120ms ease-out",
+        "purpose": "Borde, fondo y foco de selects compartidos."
+      },
+      {
+        "name": "editorial-ease",
+        "value": "cubic-bezier(.16,1,.3,1)",
+        "purpose": "Curva compartida local por entrada, encuadre, datos ampliados y editor."
+      },
+      {
+        "name": "editorial-copy-arrive",
+        "value": "480ms cubic-bezier(.16,1,.3,1); translateX(-12px) to 0",
+        "purpose": "Entrada finita del texto de la cabecera en escritorio; en teléfono el contenedor usa display:contents."
+      },
+      {
+        "name": "editorial-photo-arrive",
+        "value": "650ms cubic-bezier(.16,1,.3,1); clip-path inset(0 0 0 8%) to inset(0), translateX(12px) to 0",
+        "purpose": "Revelado finito de la foto de cabecera."
+      },
+      {
+        "name": "editorial-photo-light",
+        "value": "900ms cubic-bezier(.16,1,.3,1); translateX(-75%) to translateX(75%), opacity 1 to 0",
+        "purpose": "Barrido blanco transitorio sobre la foto; desaparece al completar."
+      },
+      {
+        "name": "editorial-header-fill",
+        "value": "800ms cubic-bezier(.16,1,.3,1); scaleX(0) to identity; transform-origin:left",
+        "purpose": "Trazo del avance real de cabecera; la barra visual se omite en teléfono y se conserva el porcentaje."
+      },
+      {
+        "name": "editorial-photo-crop",
+        "value": "180ms cubic-bezier(.16,1,.3,1)",
+        "purpose": "Transform y object-position al ajustar encuadre en cabecera y vista previa."
+      },
+      {
+        "name": "editorial-photo-change-state",
+        "value": "160ms cubic-bezier(.16,1,.3,1); hover translateY(-2px), active scale(.97)",
+        "purpose": "Respuesta del botón flotante de elegir o cambiar foto."
+      },
+      {
+        "name": "editorial-disclosure-state",
+        "value": "160ms; color and background-color",
+        "purpose": "Hover del control Datos de la OT."
+      },
+      {
+        "name": "editorial-disclosure-chevron",
+        "value": "260ms cubic-bezier(.16,1,.3,1); rotate(180deg)",
+        "purpose": "Chevron Carbon del panel ampliado; sigue aria-expanded."
+      },
+      {
+        "name": "editorial-data-disclosure",
+        "value": "280ms cubic-bezier(.16,1,.3,1); grid-template-rows:0fr to 1fr",
+        "purpose": "Apertura y cierre de datos completos; panel cerrado con aria-hidden e inert."
+      },
+      {
+        "name": "editorial-editor-open",
+        "value": "260ms cubic-bezier(.16,1,.3,1); translateY(12px) scale(.98) to identity",
+        "purpose": "Entrada del editor compartido de foto por OT."
+      },
+      {
+        "name": "editorial-feedback",
+        "value": "280ms cubic-bezier(.16,1,.3,1); translateY(-6px) to 0",
+        "purpose": "Confirmación tras guardado mediante role=status."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "editorial-copy-tablet-max",
+        "value": "1100px"
+      },
+      {
+        "name": "ot-reader-tablet-max",
+        "value": "1000px"
+      },
+      {
+        "name": "editorial-mobile-max",
+        "value": "760px"
+      },
+      {
+        "name": "ot-detail-mobile-max",
+        "value": "680px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Acción primaria compartida",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Acción azul de la jerarquía existente, también en la cabecera editorial.",
+      "html": "<button type=\"button\" class=\"ds-button-primary\">Guardar cambios</button>",
+      "css": ".ds-button-primary { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:var(--tsm-button-height); padding:0 12px; border:1.5px solid var(--tsm-brand-solid); border-radius:var(--tsm-radius-control); background:var(--tsm-brand-solid); color:var(--tsm-fg-inverse); font-family:var(--tsm-font-ui); font-size:12.5px; font-weight:600; line-height:1; cursor:pointer; transition:background-color 120ms ease-out,border-color 120ms ease-out,color 120ms ease-out,transform 100ms ease-out; } .ds-button-primary:hover:not(:disabled) { background:var(--tsm-brand-strong); border-color:var(--tsm-brand-strong); } .ds-button-primary:focus-visible { outline:none; box-shadow:var(--focus-ring); } .ds-button-primary:active:not(:disabled) { transform:scale(.98); } .ds-button-primary:disabled { border-color:var(--tsm-border); background:var(--tsm-bg-disabled); color:var(--tsm-fg-disabled); cursor:not-allowed; }"
+    },
+    {
+      "name": "Acción secundaria compartida",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Acción de superficie y borde para la jerarquía secundaria.",
+      "html": "<button type=\"button\" class=\"ds-button-secondary\">Ver detalle</button>",
+      "css": ".ds-button-secondary { display:inline-flex; align-items:center; justify-content:center; min-height:var(--tsm-button-height); padding:0 12px; border:1px solid var(--tsm-border); border-radius:var(--tsm-radius-control); background:var(--tsm-bg-surface); color:var(--tsm-fg-default); font-family:var(--tsm-font-ui); font-size:12.5px; font-weight:600; line-height:1; cursor:pointer; transition:background-color 120ms ease-out,border-color 120ms ease-out,color 120ms ease-out,transform 100ms ease-out; } .ds-button-secondary:hover:not(:disabled) { border-color:var(--tsm-border-selected); background:var(--tsm-bg-selected); color:var(--tsm-fg-brand); } .ds-button-secondary:focus-visible { outline:none; box-shadow:var(--focus-ring); } .ds-button-secondary:active:not(:disabled) { transform:scale(.98); } .ds-button-secondary:disabled { background:var(--tsm-bg-disabled); color:var(--tsm-fg-disabled); cursor:not-allowed; }"
+    },
+    {
+      "name": "Campo compartido",
+      "kind": "input",
+      "refersTo": "field",
+      "description": "Entrada clara con radio de campo y anillo de foco del tema.",
+      "html": "<label class=\"ds-field\"><span>Descripción</span><input class=\"ds-field-input\" value=\"Registro de producción\" /></label>",
+      "css": ".ds-field { display:flex; flex-direction:column; gap:5px; min-width:0; font-family:var(--tsm-font-ui); } .ds-field > span { color:var(--tsm-fg-subtle); font-size:var(--tsm-type-caption); font-weight:600; letter-spacing:.01em; } .ds-field-input { min-width:0; height:var(--tsm-field-height); padding:0 11px; border:1px solid var(--tsm-border-strong); border-radius:var(--tsm-radius-field); background:var(--tsm-bg-surface); color:var(--tsm-fg-default); font-family:var(--tsm-font-ui); font-size:13px; font-weight:500; line-height:1.45; caret-color:var(--tsm-brand-solid); } .ds-field-input:focus-visible { outline:none; border-color:var(--tsm-border-focus); box-shadow:var(--focus-ring); }"
+    },
+    {
+      "name": "Navegación de secciones OT",
+      "kind": "nav",
+      "refersTo": "section-tab-selected",
+      "description": "Ícono y nombre en pestañas; la selección usa la placa grafito existente.",
+      "html": "<nav class=\"ds-section-nav\" aria-label=\"Secciones de OT\"><button type=\"button\" class=\"ds-section-tab\" aria-current=\"page\">Resumen</button><button type=\"button\" class=\"ds-section-tab\">Alcance</button></nav>",
+      "css": ".ds-section-nav { display:flex; gap:4px; padding:4px 0 10px; overflow-x:auto; border-bottom:1px solid var(--tsm-border); font-family:var(--tsm-font-ui); } .ds-section-tab { flex:none; min-height:40px; padding:0 12px; border:0; border-bottom:2px solid transparent; border-radius:6px; background:transparent; color:var(--tsm-fg-subtle); font-family:var(--tsm-font-ui); font-size:13.5px; font-weight:500; cursor:pointer; } .ds-section-tab:hover { color:var(--tsm-fg-default); } .ds-section-tab[aria-current=page] { background:var(--tsm-brand-plate); color:var(--tsm-fg-on-plate); border-bottom-color:var(--tsm-fg-brand); font-weight:600; } .ds-section-tab:focus-visible { outline:2px solid var(--tsm-border-focus); outline-offset:-2px; box-shadow:var(--focus-ring); }"
+    },
+    {
+      "name": "Estado en proceso compartido",
+      "kind": "chip",
+      "description": "Estado con texto y punto medio lleno; el significado no depende solo del color.",
+      "html": "<span class=\"ds-status-progress\">En proceso</span>",
+      "css": ".ds-status-progress { display:inline-flex; align-items:center; gap:6px; height:24px; padding:0 10px; border:1px solid var(--tsm-progress-border); border-radius:3px; background:var(--tsm-progress-bg); color:var(--tsm-progress-fg); font-family:var(--tsm-font-ui); font-size:12px; font-weight:700; white-space:nowrap; } .ds-status-progress::before { content:''; width:6px; height:6px; border-radius:999px; background:linear-gradient(90deg,currentColor 50%,transparent 50%); box-shadow:inset 0 0 0 1.5px currentColor; }"
+    },
+    {
+      "name": "Envolvente de lector local",
+      "kind": "card",
+      "description": "Papel con índice sutil y separación fina; la ficha interior permanece plana.",
+      "html": "<article class=\"ds-reader-shell\"><div class=\"ds-reader-index\">Índice</div><div class=\"ds-reader-content\"><strong>Ficha seleccionada</strong><p>Datos del registro consultado.</p></div></article>",
+      "css": ".ds-reader-shell { display:grid; grid-template-columns:minmax(210px,25%) minmax(0,1fr); min-width:0; border:1px solid var(--tsm-border); border-radius:10px; background:var(--tsm-bg-surface); color:var(--tsm-fg-default); font-family:var(--tsm-font-ui); font-size:var(--tsm-type-body); } .ds-reader-index { min-width:0; padding:8px; border-radius:10px 0 0 10px; background:var(--tsm-bg-surface-subtle); color:var(--tsm-fg-subtle); } .ds-reader-content { min-width:0; padding:26px 30px; border-left:1px solid var(--tsm-border); } .ds-reader-content > p { color:var(--tsm-fg-subtle); } @media(max-width:680px) { .ds-reader-shell { grid-template-columns:minmax(0,1fr); } .ds-reader-index { border-radius:10px 10px 0 0; } .ds-reader-content { padding:20px 16px; border-left:0; border-top:1px solid var(--tsm-border); } }"
+    },
+    {
+      "name": "Ítem de lector seleccionado",
+      "kind": "custom",
+      "refersTo": "reader-item-selected",
+      "description": "Nombre, contexto y chevron Carbon con selección explícita.",
+      "html": "<button type=\"button\" class=\"ds-reader-item\" aria-pressed=\"true\"><span><strong>Packing List</strong><small>Registro seleccionado</small></span><svg viewBox=\"0 0 32 32\" aria-hidden=\"true\"><path d=\"M22 16 12 26 10.6 24.6 19.2 16 10.6 7.4 12 6z\" /></svg></button>",
+      "css": ".ds-reader-item { display:flex; align-items:center; gap:12px; width:100%; padding:16px 12px; border:0; border-radius:6px; background:transparent; color:var(--tsm-fg-default); text-align:left; font-family:var(--tsm-font-ui); cursor:pointer; transition:background-color 160ms ease-out,color 160ms ease-out,transform 160ms ease-out; } .ds-reader-item > span { min-width:0; flex:1; display:grid; gap:6px; } .ds-reader-item strong { font-size:14px; font-weight:600; overflow-wrap:anywhere; } .ds-reader-item small { color:var(--tsm-fg-subtle); font-size:11px; line-height:1.5; overflow-wrap:anywhere; } .ds-reader-item > svg { flex:none; width:14px; height:14px; fill:currentColor; } .ds-reader-item[aria-pressed=true] { background:var(--tsm-bg-selected); color:var(--tsm-fg-selected); } .ds-reader-item:focus-visible { outline:2px solid var(--tsm-border-focus); outline-offset:-2px; box-shadow:var(--focus-ring); } .ds-reader-item:active { transform:scale(.985); } @media(hover:hover) and (pointer:fine) { .ds-reader-item:hover:not([aria-pressed=true]) { background:var(--tsm-bg-hover); } }"
+    },
+    {
+      "name": "Capítulo local",
+      "kind": "custom",
+      "description": "Título y contexto con un único chevron; muestra la forma nativa sin depender de React o WAAPI.",
+      "html": "<details class=\"ds-chapter\"><summary class=\"ds-chapter-summary\"><span class=\"ds-chapter-title\">Ver actividad</span><svg viewBox=\"0 0 32 32\" aria-hidden=\"true\"><path d=\"M22 16 12 26 10.6 24.6 19.2 16 10.6 7.4 12 6z\" /></svg></summary><div class=\"ds-chapter-body\">Actividad del registro seleccionado.</div></details>",
+      "css": ".ds-chapter { min-width:0; border:1px solid var(--tsm-border); border-radius:9px; background:var(--tsm-bg-surface); color:var(--tsm-fg-default); font-family:var(--tsm-font-ui); } .ds-chapter-summary { display:flex; align-items:center; gap:16px; padding:15px 18px; border-radius:9px; background:var(--tsm-bg-surface-subtle); cursor:pointer; list-style:none; transition:background-color 160ms ease-out; } .ds-chapter-summary::-webkit-details-marker { display:none; } .ds-chapter-title { flex:1; min-width:0; font-size:13px; font-weight:600; overflow-wrap:anywhere; } .ds-chapter-summary > svg { flex:none; width:16px; height:16px; fill:currentColor; transition:transform 200ms cubic-bezier(.16,1,.3,1); } .ds-chapter[open] > .ds-chapter-summary { border-radius:9px 9px 0 0; } .ds-chapter[open] > .ds-chapter-summary > svg { transform:rotate(90deg); } .ds-chapter-summary:focus-visible { outline:2px solid var(--tsm-border-focus); outline-offset:-2px; box-shadow:var(--focus-ring); } .ds-chapter-body { min-width:0; padding:20px; font-size:var(--tsm-type-body); } @media(hover:hover) and (pointer:fine) { .ds-chapter-summary:hover { background:var(--tsm-bg-hover); } }"
+    },
+    {
+      "name": "Cabecera editorial compacta de OT",
+      "kind": "card",
+      "description": "Identidad, suministro y estado junto a la imagen; el snippet muestra su estado sin foto y usa rótulos de ejemplo.",
+      "html": "<header class=\"ds-editorial-header\"><div class=\"ds-editorial-story\"><div class=\"ds-editorial-copy\"><p class=\"ds-editorial-identity\"><strong>OT —</strong><span>Cliente de la orden</span></p><h1>Suministro de la OT</h1><p class=\"ds-editorial-context\"><span>Sin estado</span></p><div class=\"ds-editorial-actions\"><button type=\"button\">Volver al catálogo</button></div></div><figure class=\"ds-editorial-cover\"><div class=\"ds-editorial-empty\"><svg viewBox=\"0 0 32 32\" aria-hidden=\"true\"><path d=\"M19,14a3,3,0,1,0-3-3A3,3,0,0,0,19,14Zm0-4a1,1,0,1,1-1,1A1,1,0,0,1,19,10Z\"/><path d=\"M26,4H6A2,2,0,0,0,4,6V26a2,2,0,0,0,2,2H26a2,2,0,0,0,2-2V6A2,2,0,0,0,26,4Zm0,22H6V20l5-5,5.59,5.59a2,2,0,0,0,2.82,0L21,19l5,5Zm0-4.83-3.59-3.59a2,2,0,0,0-2.82,0L18,19.17l-5.59-5.59a2,2,0,0,0-2.82,0L6,17.17V6H26Z\"/></svg><strong>Sin foto de cabecera</strong><span>La información de la orden sigue disponible.</span></div></figure></div></header>",
+      "css": ".ds-editorial-header { min-width:0; color:var(--tsm-fg-default); font-family:var(--tsm-font-ui); font-variant-numeric:tabular-nums; } .ds-editorial-story { display:grid; grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr); min-height:180px; border-radius:14px; background:var(--tsm-bg-surface); overflow:hidden; } .ds-editorial-copy { display:flex; flex-direction:column; align-items:start; justify-content:center; min-width:0; padding:18px 24px; } .ds-editorial-identity { display:flex; flex-wrap:wrap; gap:4px 12px; margin:0 0 8px; color:var(--tsm-fg-subtle); font-size:12px; line-height:1.5; } .ds-editorial-identity strong { color:var(--tsm-fg-default); font-weight:600; white-space:nowrap; } .ds-editorial-identity span { min-width:0; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .ds-editorial-copy h1 { margin:0; font-size:24px; line-height:1.2; letter-spacing:-.025em; max-width:52ch; overflow-wrap:anywhere; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; } .ds-editorial-context { margin:10px 0 12px; font-size:12px; } .ds-editorial-actions { display:flex; flex-wrap:wrap; gap:8px; } .ds-editorial-actions button { min-height:34px; padding:0 12px; border:1px solid var(--tsm-border); border-radius:var(--tsm-radius-control); background:var(--tsm-bg-surface); color:var(--tsm-fg-default); font-family:var(--tsm-font-ui); font-size:12.5px; font-weight:600; cursor:pointer; transition:background-color 120ms ease-out,transform 100ms ease-out; } .ds-editorial-actions button:hover { background:var(--tsm-bg-selected); border-color:var(--tsm-border-selected); color:var(--tsm-fg-brand); } .ds-editorial-actions button:focus-visible { outline:2px solid var(--tsm-border-focus); outline-offset:3px; box-shadow:var(--focus-ring); } .ds-editorial-actions button:active { transform:scale(.98); } .ds-editorial-cover { min-width:0; margin:0; background:var(--tsm-bg-surface-subtle); overflow:hidden; } .ds-editorial-empty { display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:180px; height:100%; padding:24px; gap:10px; color:var(--tsm-fg-subtle); text-align:center; } .ds-editorial-empty svg { width:32px; height:32px; fill:currentColor; } .ds-editorial-empty strong { color:var(--tsm-fg-default); font-size:14px; font-weight:600; } .ds-editorial-empty span { max-width:34ch; font-size:12px; line-height:1.5; } @media(max-width:760px) { .ds-editorial-story { grid-template-columns:minmax(0,1fr) 104px; gap:12px 14px; min-height:0; padding:16px; } .ds-editorial-copy { display:contents; } .ds-editorial-identity { display:block; grid-column:1; grid-row:1; margin:0; font-size:11px; } .ds-editorial-identity strong { display:block; margin-bottom:3px; font-size:12px; } .ds-editorial-identity span { display:block; } .ds-editorial-copy h1 { grid-column:1; grid-row:2; font-size:21px; } .ds-editorial-context { grid-column:1; grid-row:3; margin:0; } .ds-editorial-actions { grid-column:1/-1; grid-row:4; } .ds-editorial-cover { grid-column:2; grid-row:1/4; border-radius:8px; } .ds-editorial-empty { min-height:0; padding:12px 8px; gap:6px; } .ds-editorial-empty strong { font-size:11px; line-height:1.4; } .ds-editorial-empty span { display:none; } } @media(max-width:680px) { .ds-editorial-actions button { min-height:44px; padding-inline:8px; font-size:11px; } }"
+    },
+    {
+      "name": "Consulta ampliada de datos OT",
+      "kind": "custom",
+      "description": "Muestra los datos bajo demanda. El snippet usa details nativo; producción usa botón con aria-expanded/aria-controls y panel con aria-hidden/inert, animado por rejilla.",
+      "html": "<details class=\"ds-ot-data\"><summary class=\"ds-ot-data-trigger\">Datos de la OT<svg viewBox=\"0 0 32 32\" aria-hidden=\"true\"><path d=\"M16 22 6 12 7.4 10.6 16 19.2 24.6 10.6 26 12z\"/></svg></summary><section class=\"ds-ot-data-content\" aria-label=\"Datos ampliados de la OT\"><p>Suministro íntegro de la orden.</p><dl class=\"ds-ot-data-counts\"><div><dt>Cantidad documental</dt><dd>—</dd></div><div><dt>Lugar de entrega</dt><dd>Por definir</dd></div><div><dt>Elementos completados</dt><dd>—</dd></div><div><dt>Lotes</dt><dd>—</dd></div><div><dt>Personal asignado</dt><dd>—</dd></div></dl><dl class=\"ds-ot-data-dates\"><div><dt>Inicio documental</dt><dd>Por definir</dd></div><div><dt>Término documental</dt><dd>Por definir</dd></div><div><dt>Inicio de fabricación</dt><dd>Por definir</dd></div><div><dt>Término de fabricación</dt><dd>Por definir</dd></div><div><dt>Despacho planificado</dt><dd>Por definir</dd></div></dl></section></details>",
+      "css": ".ds-ot-data { min-width:0; color:var(--tsm-fg-default); font-family:var(--tsm-font-ui); font-variant-numeric:tabular-nums; } .ds-ot-data-trigger { display:flex; justify-content:end; align-items:center; gap:6px; min-height:36px; padding:0 4px; border-radius:4px; color:var(--tsm-fg-subtle); font-size:12px; cursor:pointer; list-style:none; transition:color 160ms,background-color 160ms; } .ds-ot-data-trigger::-webkit-details-marker { display:none; } .ds-ot-data-trigger:hover { color:var(--tsm-fg-default); background:var(--tsm-bg-hover); } .ds-ot-data-trigger:focus-visible { outline:2px solid var(--tsm-border-focus); outline-offset:3px; box-shadow:var(--focus-ring); } .ds-ot-data-trigger svg { width:15px; height:15px; fill:currentColor; transition:transform 260ms cubic-bezier(.16,1,.3,1); } .ds-ot-data[open] .ds-ot-data-trigger svg { transform:rotate(180deg); } .ds-ot-data-content { display:grid; gap:16px; padding:16px 20px 20px; margin-bottom:8px; border-radius:12px; background:var(--tsm-bg-surface); } .ds-ot-data-content p { margin:0; max-width:85ch; font-size:13px; line-height:1.5; } .ds-ot-data-counts { display:grid; grid-template-columns:.9fr 1.5fr 1.1fr .5fr 1fr; gap:16px; margin:0; } .ds-ot-data-counts dt,.ds-ot-data-dates dt { color:var(--tsm-fg-subtle); font-size:12px; line-height:1.4; } .ds-ot-data-counts dd { margin:6px 0 0; font-size:14px; font-weight:600; overflow-wrap:anywhere; } .ds-ot-data-dates { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:16px; margin:0; padding-top:16px; border-top:1px solid var(--tsm-border); } .ds-ot-data-dates > div { min-width:0; } .ds-ot-data-dates dd { margin:6px 0 0; color:var(--tsm-fg-subtle); font-size:13px; font-weight:400; line-height:1.4; white-space:nowrap; } @media(max-width:760px) { .ds-ot-data-trigger { min-height:44px; } .ds-ot-data-content { padding:16px; } .ds-ot-data-counts,.ds-ot-data-dates { grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; } }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Metrología de planta",
+    "overview": "Esta es una extensión local de la identidad existente de TSM Core. Conserva Figtree, íconos IBM Carbon, el azul operativo vigente y las superficies minerales. La cabecera editorial compacta identifica la OT con suministro, estado, acciones y fotografía; los módulos conservan la prioridad de consulta. La precisión viene de la jerarquía, las cifras comparables y los separadores, con iluminación transitoria y movimiento visible al interactuar confirmados por el usuario.\n\nEl alcance es el detalle por OT y sus presentaciones compartidas dentro de esta ruta, incluida la presentación de Horas hombre por procesos. Los tokens reales de [`../../styles/tokens.css`](../../styles/tokens.css), los estilos compartidos, [`orderDetail.css`](orderDetail.css), [`editorialHeader.css`](editorialHeader.css) y [`OrderEditorialHeader.tsx`](components/OrderEditorialHeader.tsx) son la fuente de verdad. El frontmatter recoge valores claros reutilizados; el tema oscuro se resuelve por los mismos nombres CSS. No actualiza el DESIGN.md global, que describe una versión anterior del acento y de los botones.\n\nLa combinación aprobada C/C/C/D/D/C/D/D/B/A, la elección de cada módulo, la conservación de Mensajería y la adaptación compacta de E pertenecen al [contrato de la superficie](../../../../.impeccable/surfaces/frontend-src-features-orders-orderworkspacepage-tsx.md). Son decisiones de esta implementación; no definen la composición de otras pantallas. La cabecera editorial es la presentación predeterminada de `OrderWorkspacePage`; la vista aislada usa el componente real con datos sintéticos y simula el guardado de foto. La evidencia de [la revisión compacta](../../../../.impeccable/review/ot-editorial-compact/qa.md) describe esa demostración; no certifica despliegue, activación de una base de datos real ni el resto de la app.",
+    "keyCharacteristics": [
+      "Azul de ingeniería para acción, selección y referencia; grafito para la pestaña activa.",
+      "Identidad editorial compacta con foto contextual y datos ampliados bajo demanda.",
+      "Una sola familia tipográfica y cifras tabulares en valores comparables.",
+      "Lectura de papel con divisiones finas y profundidad contenida.",
+      "Controles, índices y datos que se reorganizan para conservar la operación en celular.",
+      "Movimiento visible, transitorio e interrumpible, asociado a la consulta o expansión."
+    ],
+    "rules": [
+      {
+        "section": "colors",
+        "name": "The Semantic Color Rule",
+        "body": "Una condición registrada justifica el color de estado; acción, selección y progreso conservan roles distintos."
+      },
+      {
+        "section": "typography",
+        "name": "The One-Family Rule",
+        "body": "La extensión conserva Figtree; títulos y datos se distinguen mediante tamaño, peso y espacio."
+      },
+      {
+        "section": "typography",
+        "name": "The Comparable Figures Rule",
+        "body": "Un valor que se compara con otro usa cifras tabulares y una alineación consistente."
+      },
+      {
+        "section": "elevation",
+        "name": "The Flat Reading Rule",
+        "body": "Dentro del lector, la jerarquía se forma con espacio, tono y separadores; la ficha no vuelve a elevarse dentro de su envolvente."
+      }
+    ],
+    "dos": [
+      "**Do** reutilizar los nombres semánticos de `tokens.css` para ambos temas, incluida la diferencia entre tinta inversa y tinta de placa.",
+      "**Do** conservar Figtree y cifras tabulares en valores comparables.",
+      "**Do** mantener selección, contexto, foco y acciones autorizadas disponibles cuando el lector se apila.",
+      "**Do** asociar la iluminación y el movimiento a consulta, expansión o trazado real, con respuesta interrumpible en capítulos.",
+      "**Do** consultar el contrato de esta superficie para reproducir su combinación aprobada.",
+      "**Do** mantener estado visible y suministro íntegro accesible cuando la cabecera compacta limita su título a dos líneas.",
+      "**Do** distinguir el visual conceptual de una foto real de la OT y conservar su procedencia."
+    ],
+    "donts": [
+      "**Don't** convertir las composiciones elegidas de los módulos en reglas para otras pantallas.",
+      "**Don't** usar el color semántico como decoración ni inventar estados o datos para llenar una ficha.",
+      "**Don't** reemplazar los tokens por valores claros fijos que rompan la lectura en oscuro.",
+      "**Don't** duplicar sombras y bordes de tarjeta dentro del área de lectura.",
+      "**Don't** elevar rótulos, tamaños puntuales o tratamientos heredados no revisados a reglas del sistema.",
+      "**Don't** volver a duplicar cantidades, contadores y fechas en la cabecera cerrada ni inventar valores pendientes."
+    ]
+  }
+}

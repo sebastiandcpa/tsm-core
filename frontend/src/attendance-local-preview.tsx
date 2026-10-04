@@ -1,4 +1,6 @@
 import { createRoot } from 'react-dom/client'
+import { useState } from 'react'
+import { Icon } from './shared/ui/Icon'
 import '@fontsource/figtree/latin-400.css'
 import '@fontsource/figtree/latin-500.css'
 import '@fontsource/figtree/latin-600.css'
@@ -19,6 +21,7 @@ const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima', year:
 document.documentElement.dataset.attendancePreview = 'true'
 // Permite revisar una quincena completa sin alterar la fecha ni datos reales.
 const previewParams = new URLSearchParams(location.search)
+document.documentElement.dataset.theme = previewParams.get('preview_theme') === 'dark' ? 'dark' : 'light'
 const exampleFrom = previewParams.get('example_from')
 const exampleTo = previewParams.get('example_to')
 try {
@@ -163,23 +166,26 @@ window.fetch = async (input, init) => {
       return { date, person_id: person.id, name: person.name, group: person.group,
         schedule: 'Planta · 07:00–16:00', scheduled: true,
         schedule_start: `${date}T07:00:00-05:00`, schedule_end: `${date}T16:00:00-05:00`,
-        first_in: firstIn, last_out: lastOut, jornal_minutes: issue === 'NO_RECORD' ? 0 : 480,
-        approved_jornal_minutes: issue === 'NO_RECORD' ? 0 : 480, overtime_minutes: 0, approved_overtime_minutes: 0,
+        first_in: firstIn, last_out: lastOut, expected_minutes: 480, jornal_minutes: lastOut ? (issue === 'LATE' ? 450 : 480) : 0,
+        approved_jornal_minutes: lastOut ? (issue === 'LATE' ? 450 : 480) : 0, overtime_minutes: 0, approved_overtime_minutes: 0,
         late_minutes: issue === 'LATE' ? 28 : 0, status: issue === 'NO_RECORD' ? 'NO_RECORD' : issue === 'MISSING_OUT' ? 'INCOMPLETE' : 'COMPLETE',
         mark_status: issue === 'NO_RECORD' ? 'NO_RECORD' : issue === 'MISSING_OUT' ? 'INCOMPLETE' : 'COMPLETE',
         issues: issue ? [issue] : [], raw_issues: issue ? [issue] : [], provisional: false, justification: null, manual_hours: false,
-        marks: [], incident_resolutions: {} }
+        marks: [firstIn && { id: `${date}-${person.id}-in`, occurred_at: firstIn, event_type: 'IN', source: 'DEVICE', device_name: 'Puerta principal', duplicate: false }, lastOut && { id: `${date}-${person.id}-out`, occurred_at: lastOut, event_type: 'OUT', source: 'DEVICE', device_name: 'Puerta principal', duplicate: false }].filter(Boolean), incident_resolutions: {} }
     }))
     const baseRows = searchParams.get('incidents') === 'true' ? rows.filter(row => row.issues.length) : rows
     const status = searchParams.get('status')
     const issue = searchParams.get('issue')
-    const filtered = baseRows.filter(row => (!status || row.status === status) && (!issue || row.issues.includes(issue)))
+    const query = (searchParams.get('search') || '').toLocaleLowerCase('es-PE')
+    const group = searchParams.get('group')
+    const scoped = baseRows.filter(row => (!group || row.group === group) && (!query || row.name.toLocaleLowerCase('es-PE').includes(query)))
+    const filtered = scoped.filter(row => (!status || row.status === status) && (!issue || row.issues.includes(issue)))
     const counts = (items: typeof rows) => ({
       statuses: Object.fromEntries([...new Set(items.map(row => row.status))].map(key => [key, items.filter(row => row.status === key).length])),
       issues: Object.fromEntries([...new Set(items.flatMap(row => row.issues))].map(key => [key, items.filter(row => row.issues.includes(key)).length])),
     })
     return reply({ rows: filtered, total: filtered.length, page: 1, page_size: 50,
-      facets: { total: baseRows.length, ...counts(baseRows) },
+      facets: { total: scoped.length, ...counts(scoped) },
       summary: { ...counts(filtered), people: new Set(filtered.map(row => row.person_id)).size,
         expected_minutes: 0, calculated_minutes: 0, timesheet_minutes: 0 }, daily })
   }
@@ -187,11 +193,16 @@ window.fetch = async (input, init) => {
   return reply([])
 }
 
-createRoot(document.getElementById('root')!).render(
-  <SessionProvider user={{ id: 1, display_name: 'Vista ficticia', roles: [], permissions: ['attendance.view', 'attendance.manage', 'attendance.justify', 'attendance.approve', 'attendance.devices.manage'] }}>
-    <div style={{ minHeight: '100vh', padding: '12px 20px', background: 'var(--tsm-bg-canvas)' }}>
-      <p style={{ margin: '0 0 12px', color: 'var(--tsm-fg-subtle)', fontSize: 12, fontWeight: 700 }}>VISTA LOCAL · DATOS FICTICIOS · CAMBIOS DESACTIVADOS</p>
+function LocalAttendancePreview() {
+  const [dark, setDark] = useState(previewParams.get('preview_theme') === 'dark')
+  return <SessionProvider user={{ id: 1, display_name: 'Vista ficticia', roles: [], permissions: ['attendance.view', 'attendance.manage', 'attendance.justify', 'attendance.approve', 'attendance.devices.manage'] }}>
+    <div style={{ minHeight: '100vh', padding: 'clamp(12px, 2.5vw, 36px)', background: 'var(--tsm-bg-canvas)' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12, marginBottom: 24 }}>
+        <p style={{ margin: 0, flex: 1, color: 'var(--tsm-fg-subtle)', fontSize: 12 }}>Demostración · Datos ficticios · Los cambios están desactivados</p>
+        <button type="button" className="button button--secondary" onClick={() => { const next = !dark; setDark(next); document.documentElement.dataset.theme = next ? 'dark' : 'light' }}><Icon name={dark ? 'themeLight' : 'themeDark'} size={16} />{dark ? 'Tema claro' : 'Tema oscuro'}</button>
+      </div>
       <AttendancePage />
     </div>
-  </SessionProvider>,
-)
+  </SessionProvider>
+}
+createRoot(document.getElementById('root')!).render(<LocalAttendancePreview />)

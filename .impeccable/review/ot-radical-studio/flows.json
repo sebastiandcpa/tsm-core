@@ -1,0 +1,134 @@
+[
+  {
+    "case": "Lector de estructura T04 muestra site pendiente",
+    "passed": true
+  },
+  {
+    "case": "Asignar site guarda y actualiza lector de estructura",
+    "passed": true
+  },
+  {
+    "case": "Cadena permite consultar confirmación documental",
+    "passed": true
+  },
+  {
+    "case": "Cadena abre tipos y plantillas reales",
+    "passed": true
+  },
+  {
+    "case": "Seleccionar Soldadura muestra avance por lote",
+    "passed": true
+  },
+  {
+    "case": "Packing List seleccionado cambia detalle",
+    "passed": true
+  },
+  {
+    "case": "Miniatura cambia la foto enfocada",
+    "passed": true
+  },
+  {
+    "case": "Fotografía abre visor y ofrece retorno",
+    "passed": true
+  },
+  {
+    "case": "Visor avanza entre imágenes",
+    "passed": true
+  },
+  {
+    "case": "Persona seleccionada conserva actividad y elementos",
+    "passed": true
+  },
+  {
+    "case": "Explorador filtra por formato y cambia archivo",
+    "passed": true
+  },
+  {
+    "case": "Plano seleccionado abre su visor",
+    "passed": true
+  },
+  {
+    "case": "Filtro HH mantiene reparto y registros de Soldadura",
+    "passed": true
+  },
+  {
+    "case": "Registro HH abre ficha de consulta con normal y extra",
+    "passed": true
+  },
+  {
+    "case": "Sala de trabajo envía mensaje simulado y muestra resultado",
+    "passed": true
+  },
+  {
+    "case": "Catálogo busca una orden sin registros",
+    "passed": true
+  },
+  {
+    "case": "Alcance A sin datos conserva estado vacío",
+    "passed": true
+  },
+  {
+    "case": "Alcance B sin datos conserva estado vacío",
+    "passed": true
+  },
+  {
+    "case": "Alcance C sin datos conserva estado vacío",
+    "passed": true
+  },
+  {
+    "case": "Alcance D sin datos conserva estado vacío",
+    "passed": true
+  },
+  {
+    "case": "Oficina no expone HH ni costo",
+    "passed": true
+  },
+  {
+    "case": "Planeamiento consulta horas sin editar la OT",
+    "passed": true
+  },
+  {
+    "case": "Planta consulta HH sin medios, Mensajería ni costos",
+    "passed": true
+  },
+  {
+    "case": "Combinación guarda Resumen B y Alcance C independientemente",
+    "passed": true
+  },
+  {
+    "case": "Las elecciones persisten al recargar",
+    "passed": true
+  },
+  {
+    "case": "Movimiento efectivo observado en estilos de entrada y barras",
+    "passed": true
+  },
+  {
+    "case": "Repetir movimiento no acumula luces",
+    "passed": true
+  },
+  {
+    "case": "Resumen Editorial de Oficina no imprime valores ausentes ni HH",
+    "passed": true
+  },
+  {
+    "case": "Desplegar documento aplica expansión animada",
+    "passed": true
+  },
+  {
+    "case": "Cerrar documento conserva un retorno claro",
+    "passed": true
+  },
+  {
+    "case": "Apagar movimiento limpia luces y estilos transitorios",
+    "passed": true
+  },
+  {
+    "case": "Fotografías D separa fecha y cantidad en escritorio a 1440 px",
+    "passed": true
+  },
+  {
+    "case": "Fotografías D mantiene fecha y cantidad legibles sin desbordamiento en celular a 390 px",
+    "passed": true
+  }
+]

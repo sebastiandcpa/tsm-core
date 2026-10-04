@@ -1,5 +1,6 @@
 import { StatusBadge } from '../../../shared/ui/StatusBadge'
 import type { PersonOperationalState, WorkspacePerson } from '../types'
+import { OrderChapter } from './OrderReader'
 
 /**
  * Resumen operativo de una persona dentro de la OT.
@@ -62,7 +63,7 @@ function positionName(person: WorkspacePerson): string {
   return person.position_name || person.position || ''
 }
 
-export function PersonActivityRow({ person }: { person: WorkspacePerson }) {
+export function PersonActivityRow({ person, animated = false }: { person: WorkspacePerson; animated?: boolean }) {
   const state = person.operational_state ?? 'SIN_REGISTRO'
   const session = person.current_session ?? null
   const started = startLabel(session?.started_at)
@@ -121,7 +122,9 @@ export function PersonActivityRow({ person }: { person: WorkspacePerson }) {
         )}
       </div>
 
-      {elements.length > 0 && (
+      {elements.length > 0 && animated ? <OrderChapter className="workspace-person__detail" title="Ver actividad">
+        <ul className="workspace-person__elements">{elements.map((element) => <li key={element.id}><strong>{element.code}</strong><span>{element.processes || 'Sin proceso'}</span>{element.lot && <small>{element.lot}</small>}</li>)}</ul>
+      </OrderChapter> : elements.length > 0 && (
         <details className="workspace-person__detail">
           <summary>Ver actividad</summary>
           <ul className="workspace-person__elements">
