@@ -272,14 +272,19 @@
 @keyframes attendance-module-enter { from { opacity: .45; } to { opacity: 1; } }
 .attendance-page > .page-header { animation: attendance-page-arrive 280ms var(--att-ease); }
 .attendance-page > .attendance-navigation { animation: attendance-page-arrive 300ms var(--att-ease); }
-.attendance-page > .attendance-board { animation: attendance-page-arrive 340ms var(--att-ease); }
-.attendance-page > .attendance-summary .summary-cell > strong { animation: attendance-metric-arrive 340ms var(--att-ease); }
-.attendance-page > .attendance-summary .summary-cell:nth-child(2) > strong { animation-duration: 375ms; }
-.attendance-page > .attendance-summary .summary-cell:nth-child(3) > strong { animation-duration: 410ms; }
-.attendance-page > .attendance-summary .summary-cell:nth-child(4) > strong { animation-duration: 445ms; }
-.attendance-page > .attendance-summary .summary-cell:nth-child(5) > strong { animation-duration: 480ms; }
+.attendance-page--arriving > .attendance-summary .summary-cell { animation: attendance-data-arrive 280ms cubic-bezier(.16,1,.3,1) backwards; }
+.attendance-page--arriving > .attendance-summary .summary-cell:nth-child(2) { animation-delay: 45ms; }
+.attendance-page--arriving > .attendance-summary .summary-cell:nth-child(3) { animation-delay: 90ms; }
+.attendance-page--arriving > .attendance-summary .summary-cell:nth-child(4) { animation-delay: 135ms; }
+.attendance-page--arriving > .attendance-summary .summary-cell:nth-child(5) { animation-delay: 180ms; }
+.attendance-page--arriving .attendance-table--approved tbody > tr:nth-child(-n+5) > :is(th, td) { animation: attendance-data-arrive 280ms cubic-bezier(.16,1,.3,1) 160ms backwards; }
+.attendance-page--arriving .attendance-table--approved tbody > tr:nth-child(2) > :is(th, td) { animation-delay: 205ms; }
+.attendance-page--arriving .attendance-table--approved tbody > tr:nth-child(3) > :is(th, td) { animation-delay: 250ms; }
+.attendance-page--arriving .attendance-table--approved tbody > tr:nth-child(4) > :is(th, td) { animation-delay: 295ms; }
+.attendance-page--arriving .attendance-table--approved tbody > tr:nth-child(5) > :is(th, td) { animation-delay: 340ms; }
+.attendance-page--arriving .attendance-side__body { animation: attendance-data-arrive 280ms cubic-bezier(.16,1,.3,1) 220ms backwards; }
+@keyframes attendance-data-arrive { from { opacity: .45; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes attendance-page-arrive { from { opacity: .8; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
-@keyframes attendance-metric-arrive { from { opacity: .65; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
 
 /* La identidad y los días conservan su ancho sin llenar el espacio sobrante. */
 .attendance-page .attendance-timesheet__table { --attendance-person-width: 190px; table-layout: fixed; }

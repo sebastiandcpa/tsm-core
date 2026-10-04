@@ -112,6 +112,16 @@ export function AttendancePage() {
     useAttendanceToday()
   const { people, events, devices } = snapshot
 
+  // El primer conjunto entra cuando llega, no mientras se consulta. El sondeo,
+  // los filtros y las siguientes visitas a Hoy conservan la lectura estable.
+  const [arrivalComplete, setArrivalComplete] = useState(false)
+  const arrivalReady = !loading && !error
+  useEffect(() => {
+    if (!arrivalReady || arrivalComplete) return
+    const timer = window.setTimeout(() => setArrivalComplete(true), 720)
+    return () => window.clearTimeout(timer)
+  }, [arrivalReady, arrivalComplete])
+
   const [group, setGroup] = useState<'' | AttendanceGroup>('')
   const [focus, setFocus] = useState<AttendanceFocus>('all')
   const [search, setSearch] = useState('')
@@ -365,7 +375,7 @@ export function AttendancePage() {
       </section>)
 
   return (
-    <section className="page attendance-page" aria-label="Control de asistencia">
+    <section className={`page attendance-page${view === 'today' && arrivalReady && !arrivalComplete ? ' attendance-page--arriving' : ''}`} aria-label="Control de asistencia">
       <header className="page-header">
         <div>
           <h1 className="page-title">Control de asistencia</h1>

@@ -48,6 +48,26 @@ afterEach(() => {
 })
 
 describe('AttendancePage', () => {
+  it('inicia la entrada con la primera respuesta y no la repite al actualizar ni filtrar', async () => {
+    let complete!: (response: Response) => void
+    let requests = 0
+    vi.stubGlobal('fetch', vi.fn(() => ++requests === 1
+      ? new Promise<Response>(resolve => { complete = resolve })
+      : Promise.resolve(json(snapshot()))))
+    render(<AttendancePage />)
+    const page = screen.getByRole('region', { name: 'Control de asistencia' })
+    expect(page.classList.contains('attendance-page--arriving')).toBe(false)
+    complete(json(snapshot()))
+    await waitFor(() => expect(page.classList.contains('attendance-page--arriving')).toBe(true))
+    expect(screen.getByText('El control de asistencia todavía no está conectado')).toBeTruthy()
+    await waitFor(() => expect(page.classList.contains('attendance-page--arriving')).toBe(false))
+    await userEvent.click(screen.getByRole('button', { name: 'Actualizar' }))
+    await waitFor(() => expect(requests).toBe(2))
+    expect(page.classList.contains('attendance-page--arriving')).toBe(false)
+    await userEvent.click(screen.getByRole('button', { name: /En planta/ }))
+    expect(page.classList.contains('attendance-page--arriving')).toBe(false)
+  })
+
   it('consulta todas las páginas de ayer y conserva el orden de las seis columnas', async () => {
     const yesterday = new Date(Date.parse(`${today}T12:00:00Z`) - 86400000).toISOString().slice(0, 10)
     const requests: string[] = []
