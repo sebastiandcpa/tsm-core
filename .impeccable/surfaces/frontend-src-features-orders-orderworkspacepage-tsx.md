@@ -34,6 +34,8 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
 
 ## Límites
 
+La instrucción del 04/10/2026 cambia la pestaña activa de los módulos a la superficie blanca del tema claro, con texto normal y sombra tenue. El tema oscuro usa la superficie correspondiente. La ruta global conserva su diseño: el usuario descartó las propuestas de navegación por el momento.
+
 La corrección posterior de «Ver actividad» centra texto y flecha y agrega relleno horizontal de 10px al control, con etiqueta de 12px y altura mínima de 32px/44px. Conserva el capítulo y su movimiento existente. Evidencia: `ot-module-feedback-2026-10-04/activity-action/qa.md`.
 
 La petición posterior del 2026-10-04 elimina las etiquetas ovaladas: estados, severidades y roles de asignación usan radio de 3px, limitado al Detalle por OT. Conserva su texto, significado y colores. Evidencia en `ot-module-feedback-2026-10-04/label-shapes/qa.md`.

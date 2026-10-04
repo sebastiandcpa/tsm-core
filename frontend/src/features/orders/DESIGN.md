@@ -295,3 +295,5 @@ La corrección del 2026-10-04 coloca «Avance general por proceso» visible ante
 - **Don't** repetir los contadores de la franja en Suministro y entrega, ni las fechas fuera de Fechas; nunca inventar valores pendientes o fotos predeterminadas.
 
 No se canonizan la antigua placa superior y sus estilos residuales, los tamaños puntuales de cada ficha ni la ausencia actual de `prefers-reduced-motion`: no son reglas reutilizables de la cabecera editorial compacta.
+
+La corrección del 04/10/2026 sustituye la placa negra de la pestaña activa de los módulos por --tsm-bg-surface, con --tsm-fg-default y sombra --tsm-shadow-panel: blanco en claro y superficie del tema en oscuro. La ruta global permanece vigente; el usuario descartó el muestrario de navegación por el momento.

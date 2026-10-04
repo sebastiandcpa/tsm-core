@@ -1,0 +1,28 @@
+[
+  {
+    "active": "Avance de producción",
+    "bg": "rgb(251, 252, 252)",
+    "fg": "rgb(28, 38, 46)",
+    "overflow": false,
+    "theme": "light",
+    "width": 1191
+  },
+  {
+    "bg": "rgb(29, 33, 40)",
+    "fg": "rgb(231, 234, 240)",
+    "overflow": false,
+    "theme": "dark",
+    "width": 1191
+  },
+  {
+    "overflow": false,
+    "pickerVisible": "flex",
+    "theme": "dark",
+    "width": 390
+  },
+  {
+    "overflow": false,
+    "theme": "light",
+    "width": 390
+  }
+]

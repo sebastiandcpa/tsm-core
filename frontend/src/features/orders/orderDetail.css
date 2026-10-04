@@ -31,7 +31,7 @@
 .ot-detail .ot-kpi .progress-track { background: color-mix(in srgb, var(--tsm-fg-on-plate) 18%, transparent); }
 .ot-detail .ot-detail__tabs { padding: 4px 0 10px; gap: 4px; background: transparent; border-radius: 0; scrollbar-color: var(--tsm-border-strong) transparent; }
 .ot-detail .ot-detail__tabs > .ot-detail__tab { min-height: 40px; padding: 0 12px; border-radius: 6px; }
-.ot-detail .ot-detail__tabs > .ot-detail__tab[aria-selected=true] { background: var(--tsm-brand-plate); color: var(--tsm-fg-on-plate); box-shadow: none; }
+.ot-detail .ot-detail__tabs > .ot-detail__tab[aria-selected=true] { background: var(--tsm-bg-surface); color: var(--tsm-fg-default); box-shadow: var(--tsm-shadow-panel); }
 .ot-detail__section-picker { display: none; }
 .ot-detail__section { min-width: 0; animation: ot-detail-enter 300ms cubic-bezier(.16,1,.3,1) backwards; }
 .ot-detail__panel--photos .ot-detail__section { animation-name: ot-detail-photo-enter; }
