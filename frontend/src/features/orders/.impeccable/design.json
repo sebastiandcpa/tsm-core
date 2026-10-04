@@ -516,6 +516,7 @@
       "headerIndicatorsGapPx": 12,
       "incidentContextColumnsDesktop": 3,
       "incidentContextColumnsNarrow": 2,
+      "incidentSignals": "Tokens danger para alta/crítica y estado abierto; warning para media y en revisión; success para resolución. Descripción neutra al resolver o cancelar.",
       "laborFilterPresentation": "native-select",
       "productionSequence": "Avance general por proceso visible, luego Packing Lists",
       "scope": "Detalle por OT; solicitud explícita del usuario de menor altura y desplazamiento."
