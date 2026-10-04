@@ -65,6 +65,8 @@
 .ot-detail .ot-reader .ot-rows > div { grid-template-columns: minmax(120px, 28%) minmax(0, 1fr); padding: 13px 0; align-items: start; }
 .ot-detail .ot-reader .ot-rows dd { font-size: 14px; line-height: 1.6; }
 .ot-detail .ot-reader .ot-rows dt { padding-top: 2px; font-size: 12px; }
+.ot-summary__completed { font-weight: 600; font-variant-numeric: tabular-nums; }
+.ot-summary__completed > span { color: var(--tsm-fg-subtle); font-weight: 400; }
 .ot-detail .ot-reader .ot-origin__cards { gap: 22px; }
 .ot-detail .ot-reader .ot-origin__card { border: 0; background: transparent; padding: 0; }
 .ot-detail .ot-reader .ot-origin__features { grid-template-columns: minmax(0, 1fr); }

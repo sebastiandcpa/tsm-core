@@ -111,7 +111,7 @@ La combinación aprobada C/C/C/D/D/C/D/D/B/A, la elección de cada módulo, la c
 **Key Characteristics:**
 
 - Azul de ingeniería para acción, selección y referencia; grafito para la pestaña activa.
-- Identidad editorial compacta con foto contextual y datos ampliados bajo demanda.
+- Identidad editorial compacta con referencia elegida por OT; datos completos dentro de «Suministro y entrega».
 - Una sola familia tipográfica y cifras tabulares en valores comparables.
 - Lectura de papel con divisiones finas y profundidad contenida.
 - Controles, índices y datos que se reorganizan para conservar la operación en celular.
@@ -160,7 +160,7 @@ La iluminación de lectores utiliza mezclas de los tokens existentes; la foto re
 - **Action:** botones compartidos de peso firme y altura compacta; la cabecera editorial mantiene su jerarquía primaria y secundaria sobre papel.
 - **Label:** etiquetas de campo y apoyo con tracking discreto y escritura normal. No es un patrón para agregar rótulos decorativos encima de títulos.
 - **Data:** porcentajes, horas, conteos y referencias comparables utilizan cifras tabulares.
-- **Identidad y lectura locales:** el suministro es el `h1` a (24px), y a (21px) bajo (760px), con interlínea (1.2), tracking (-.025em) y máximo de dos líneas. OT y cliente comparten una franja de identidad secundaria y se apilan en celular; el nombre del cliente tiene elipsis y título con su valor completo. El suministro completo permanece en el título del `h1`, en Información y en Datos de la OT. Los encabezados de lector y ficha van de (22px) a (24px), según el componente. Son jerarquías de esta superficie, no tokens nuevos. El `h1` limita su ancho a (52ch), y la descripción ampliada a (85ch).
+- **Identidad y lectura locales:** el suministro es el `h1` a (24px), y a (21px) bajo (760px), con interlínea (1.2), tracking (-.025em) y máximo de dos líneas. OT y cliente comparten una franja de identidad secundaria y se apilan en celular; el nombre del cliente tiene elipsis y título con su valor completo. El suministro completo permanece en el título del `h1` y en «Suministro y entrega». Los encabezados de lector y ficha van de (22px) a (24px), según el componente. Son jerarquías de esta superficie, no tokens nuevos. El `h1` limita su ancho a (52ch).
 
 **The One-Family Rule.** La extensión conserva Figtree; títulos y datos se distinguen mediante tamaño, peso y espacio.
 
@@ -172,7 +172,7 @@ La ruta reutiliza el contenedor compartido, limitado a (1560px), y la densidad o
 
 En esta implementación el lector usa índice y contenido separados por una línea fina. Bajo (1000px) reduce el ancho del índice y el padding de lectura; bajo (680px) se apila, el índice se organiza en dos columnas con desplazamiento interno y la navegación de secciones se expresa mediante un selector nativo. El índice móvil conserva una altura máxima observada de (252px). Estos puntos de adaptación son locales, no breakpoints nuevos del sistema global.
 
-La cabecera editorial dispone texto y fotografía en proporción (60/40), con base de (180px) y padding de texto (18px 24px). Bajo (1100px) ese padding lateral pasa a (20px); bajo (760px) la foto se vuelve una miniatura de (104px) de ancho junto a identidad, suministro y estado. Las acciones ocupan una fila propia. El destino deja de mostrarse en la línea de contexto del teléfono y continúa disponible en Datos de la OT e Información; el estado sigue visible. Avance general y el control Datos de la OT comparten una línea; en teléfono conserva el porcentaje y omite sólo la pequeña barra visual.
+Con referencia publicada, la cabecera dispone texto y fotografía en proporción (60/40), con base de (180px) y padding de texto (18px 24px). Sin foto usa una sola columna sin altura mínima. Bajo (1100px) ese padding lateral pasa a (20px); bajo (760px) la foto se vuelve una miniatura de (104px) de ancho junto a identidad, suministro y estado. Las acciones ocupan una fila propia. El destino deja de mostrarse en la línea de contexto del teléfono y continúa disponible en «Suministro y entrega»; el estado sigue visible. Avance general ocupa una línea breve; en teléfono conserva el porcentaje y omite sólo la pequeña barra visual.
 
 Las acciones documentales y de cabecera se redistribuyen; las de cabecera alcanzan una altura mínima de (34px) en escritorio y (44px) bajo (680px). Los controles compartidos siguen la densidad por puntero: botones de (30px) con mouse y (34px) con puntero grueso; campos de (32px) y (36px), respectivamente. La fuente base de cuerpo pasa a (.875rem) con puntero grueso. Las tablas de detalle conservan el acceso a datos y acciones mediante su desplazamiento existente.
 
@@ -196,7 +196,7 @@ La cabecera editorial separa papel y fotografía mediante tono y recorte, sin so
 
 ## Shapes
 
-Los controles reutilizan esquinas cortas y los campos conservan su radio más suave, según el frontmatter. La ruta añade envolventes observadas de lectura de (10px), capítulos de (9px), cabecera/editor de (14px), datos ampliados de (12px) y miniatura/vista previa de (8px); estos radios describen sus componentes locales y no amplían la escala global de tokens. Los separadores mantienen un grosor de (1px).
+Los controles reutilizan esquinas cortas y los campos conservan su radio más suave, según el frontmatter. La ruta añade envolventes observadas de lectura de (10px), capítulos de (9px), cabecera/editor de (14px) y miniatura/vista previa de (8px); estos radios describen sus componentes locales y no amplían la escala global de tokens. Los separadores mantienen un grosor de (1px).
 
 Los estados mantienen la forma de punto del componente compartido: anillo, medio lleno, lleno, barras o rombo según el significado. Un avatar o marcador puede ser circular cuando su función lo requiere. Los íconos de acciones y expansión son IBM Carbon en `currentColor`, provenientes del catálogo de la app.
 
@@ -228,17 +228,17 @@ Las superficies compartidas mantienen su sombra de tarjeta. Los lectores, capít
 
 ### Editorial OT Header
 
-Un `header` semántico reúne identidad OT/cliente, suministro como `h1`, estado, destino de escritorio y acciones autorizadas. El suministro se resume visualmente en dos líneas, sin recortar el texto guardado. La fotografía cubre su marco y conserva posición horizontal/vertical y zoom por OT. Si falta o falla la imagen, un estado vacío mantiene la consulta y permite que un administrador elija otra imagen.
+Un `header` semántico reúne identidad OT/cliente, suministro como `h1`, estado, destino de escritorio y acciones autorizadas. El suministro se resume visualmente en dos líneas, sin recortar el texto guardado. Una fotografía publicada cubre su marco y conserva posición horizontal/vertical y zoom por OT. Sin fotografía publicada la ficha usa todo el ancho, sin imagen predeterminada ni marco vacío. Un fallo de carga de una foto publicada mantiene el contexto y permite al administrador elegir otra.
 
-El avance queda junto al botón «Datos de la OT». El botón informa `aria-expanded` y `aria-controls`; el panel cerrado conserva `aria-hidden` e `inert`, de modo que no introduce lectura ni controles ocultos en el recorrido de teclado. La apertura/cierre usa una rejilla de (0fr) a (1fr) en (280ms); el chevron gira en (260ms). La consulta ampliada no añade otra fila de contadores a la cabecera cerrada.
+El avance queda en una línea breve antes de los módulos. «Suministro y entrega» reúne suministro completo, cantidad documental, lugar de entrega, elementos completados/total, lotes y personal. Las fechas quedan exclusivamente en «Fechas», sin repetirse en suministro, y las ausentes dicen «Por definir». Se conserva el lector existente: etiqueta y valor en escritorio; filas apiladas en celular. No hay desplegable de datos en la cabecera. El índice conserva las consultas de fechas, documento y horas.
 
-El visual incluido es conceptual, generado y reutilizado, expresamente rotulado; no representa una planta ni una OT real. Su [procedencia](media/PROCEDENCIA.md) y su archivo compañero pertenecen al raster de esta ruta. Una foto administrada por OT se rotula como foto de cabecera; la distinción permanece visible también en la miniatura.
+La foto se rotula «Foto de referencia de la OT» y únicamente aparece después de la elección del administrador. No se crea ningún raster nuevo en este cambio. La [procedencia](media/PROCEDENCIA.md) del visual conceptual anterior se conserva para los muestrarios históricos; producción dejó de importarlo y de asignarlo automáticamente.
 
 ### Header Photo Editor
 
-El editor utiliza el `Modal` compartido con nombre, foco inicial, trampa de teclado, Escape y devolución del foco al control que lo abrió. Permite JPG, PNG o WebP hasta (2MB), posición horizontal/vertical de (0–100%) y zoom de (100–160%). Centrar, quitar y usar el visual conceptual operan sobre el borrador; Cancelar lo descarta. Un fallo de lectura o guardado muestra su mensaje y conserva el borrador para corregir o reintentar.
+El editor utiliza el `Modal` compartido con nombre, foco inicial, trampa de teclado, Escape y devolución del foco al control vigente de la cabecera, incluso cuando publicar o quitar reemplaza el botón. «Buscar foto en Drive» consulta explícitamente la carpeta de esa OT, filtra por nombre sin distinguir tildes y selecciona una sola referencia JPG, PNG o WebP. «Volver al encuadre» retorna al mismo editor. La alternativa local permite esos formatos hasta (2MB). Posición horizontal/vertical de (0–100%) y zoom de (100–160%). Centrar y quitar operan sobre el borrador; Cancelar lo descarta. Carga, ausencia de carpeta/fotos, error, reintento y falta de vista previa tienen respuesta visible.
 
-La disponibilidad viene de `capabilities.edit_header_photo`: el servidor exige administrador del sistema con permiso de fotografías y almacenamiento disponible. El guardado de producción usa la API versionada por OT y `expected_version`; la imagen de una foto real exige `photos.view`. Durante el envío se bloquean cierre y doble guardado, y las acciones deshabilitadas lo expresan. No se guarda la cabecera de producción en almacenamiento local del navegador. Esta descripción registra el código integrado; no implica que la migración (0085) se haya aplicado a una base real.
+La disponibilidad viene de `capabilities.edit_header_photo`: el servidor exige administrador del sistema con permiso de fotografías y esquema (0086). El selector tiene una ruta administrativa propia y no exige el permiso operativo `production.edit`. La referencia guarda el ID de Drive, autor, encuadre y versión en la tabla lateral de la OT; valida que el archivo pertenece a esa orden y conserva el archivo y la selección de la galería. El guardado usa `expected_version`; consultar la foto publicada exige `ot.view` y `photos.view`. Durante el envío se bloquean cierre y doble guardado. Las fotos binarias existentes siguen legibles antes de la migración. Esta documentación de diseño no certifica por sí sola despliegue; la evidencia de esta revisión está en [.impeccable/review/ot-drive-reference/qa.md](../../../../.impeccable/review/ot-drive-reference/qa.md).
 
 ### Reader
 
@@ -268,7 +268,7 @@ Los valores exactos se registran en las extensiones del sidecar y corresponden a
 - **Do** asociar la iluminación y el movimiento a consulta, expansión o trazado real, con respuesta interrumpible en capítulos.
 - **Do** consultar el contrato de esta superficie para reproducir su combinación aprobada.
 - **Do** mantener estado visible y suministro íntegro accesible cuando la cabecera compacta limita su título a dos líneas.
-- **Do** distinguir el visual conceptual de una foto real de la OT y conservar su procedencia.
+- **Do** publicar exclusivamente una referencia elegida para esa OT por el administrador; conservar la procedencia de las ilustraciones de los muestrarios.
 
 ### Don't:
 
@@ -277,6 +277,6 @@ Los valores exactos se registran en las extensiones del sidecar y corresponden a
 - **Don't** reemplazar los tokens por valores claros fijos que rompan la lectura en oscuro.
 - **Don't** duplicar sombras y bordes de tarjeta dentro del área de lectura.
 - **Don't** elevar rótulos, tamaños puntuales o tratamientos heredados no revisados a reglas del sistema.
-- **Don't** volver a duplicar cantidades, contadores y fechas en la cabecera cerrada ni inventar valores pendientes.
+- **Don't** volver a duplicar cantidades, contadores y fechas en la cabecera ni inventar valores pendientes o fotos predeterminadas.
 
 No se canonizan la antigua placa superior y sus estilos residuales, los tamaños puntuales de cada ficha ni la ausencia actual de `prefers-reduced-motion`: no son reglas reutilizables de la cabecera editorial compacta.

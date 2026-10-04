@@ -665,7 +665,7 @@ def order_workspace_resource(order_id):
                 # Lectura del contenido publicado: cada uno con su permiso.
                 'view_messages': access['messages'],
                 'view_photos': access['photos'],
-                'edit_header_photo': header_photos.available() and header_photos.can_edit(current_user),
+                'edit_header_photo': header_photos.drive_available() and header_photos.can_edit(current_user),
                 'header_photo_available': header_photos.available(),
                 'view_documents': access['documents'],
                 'tracking_documents_v2': bool(getattr(

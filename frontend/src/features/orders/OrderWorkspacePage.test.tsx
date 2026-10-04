@@ -185,7 +185,7 @@ describe('OT workspace real tracking DTO', () => {
     renderWorkspace(admin)
     await screen.findByRole('heading', { name: /2026-0042/ })
     const index = screen.getByRole('navigation', { name: 'Consultar expediente de la OT' })
-    expect(screen.getByRole('heading', { name: 'Información de la orden' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Suministro y entrega' })).toBeTruthy()
     expect(screen.queryByRole('heading', { name: 'Fechas de la OT' })).toBeNull()
     await userEvent.click(within(index).getByRole('button', { name: /Fechas/ }))
     expect(screen.getByRole('heading', { name: 'Fechas de la OT' })).toBeTruthy()
@@ -914,17 +914,57 @@ describe('waiting states and process cards', () => {
 })
 
 describe('compact OT summary', () => {
+  it('shows supply, delivery and zero counts directly, keeping dates exclusively in their reader', async () => {
+    const workspace = workspaceFor(office)
+    workspace.order.origin = {
+      ot_id: 7, fecha_creacion_ot: null, fecha_creacion_estimada: false,
+      doc_tipo: null, doc_numero: null, doc_fecha_emision: null, documento_id: null,
+      comp_termino_original: '2026-09-15', comp_termino_incierto: false,
+      area_responsable: null, suministro: 'Suministro de Monopolo de 29.50m galvanizado',
+      cantidad: 1, lugar_entrega: 'TOP SOLUTION', doc_fecha_inicio: '2026-09-02',
+    }
+    workspace.order.fechas = {
+      fecha_creacion: null, fecha_creacion_estimada: false,
+      fecha_inicio_fabricacion_real: null, fecha_fin_fabricacion_real: null,
+      fecha_inicio_fabricacion_configurada: '2026-09-09', fecha_fin_fabricacion_configurada: null,
+      fecha_termino_documental: '2026-09-15', fecha_termino_documental_incierta: false,
+      fecha_despacho_planificada: null, fecha_despacho_real: null,
+    }
+    workspace.tracking.component_count = 38
+    workspace.tracking.completed_count = 0
+    workspace.tracking.personnel = []
+    renderWorkspace(office, vi.fn().mockResolvedValue(json({ data: workspace })))
+    const panel = await screen.findByRole('region', { name: 'Suministro y entrega' })
+    let panelForValues = panel
+    const value = (label: string) => within(panelForValues).getByText(label).closest('div')?.querySelector('dd')?.textContent
+    expect(value('Suministro')).toBe('Suministro de Monopolo de 29.50m galvanizado')
+    expect(value('Cantidad documental')).toBe('1')
+    expect(value('Lugar de entrega')).toBe('TOP SOLUTION')
+    expect(value('Elementos completados')).toBe('0 / 38')
+    expect(value('Lotes')).toBe('1')
+    expect(value('Personal asignado')).toBe('0')
+    expect(within(panel).queryByText('Fechas clave')).toBeNull()
+    expect(within(panel).queryByText('Inicio documental')).toBeNull()
+    await userEvent.click(within(screen.getByRole('navigation', { name: 'Consultar expediente de la OT' })).getByRole('button', { name: /Fechas/ }))
+    panelForValues = screen.getByRole('region', { name: 'Fechas de la OT' })
+    expect(value('Inicio documental')).toBe('02/09/2026')
+    expect(value('Término documental')).toBe('15/09/2026')
+    expect(value('Inicio de fabricación')).toBe('09/09/2026')
+    expect(value('Término de fabricación')).toBe('Por definir')
+    expect(value('Despacho planificado')).toBe('Por definir')
+    expect(screen.queryByRole('button', { name: 'Ver datos de la OT' })).toBeNull()
+  })
+
   it('keeps every indicator while shrinking the strip, scoped to this page', async () => {
     const css = readFileSync('src/features/orders/orders.css', 'utf8')
-    const actor = userEvent.setup()
     renderWorkspace(office)
     await screen.findByRole('heading', { name: /2026-0042/ })
 
-    // Values and the progress bar survive the compaction.
+    // Values remain immediately readable in the information module.
     const strip = document.querySelector('.editorial-header__tracking')!
     expect(screen.queryByRole('region', { name: 'Datos ampliados de la OT' })).toBeNull()
-    await userEvent.click(screen.getByRole('button', { name: 'Ver datos de la OT' }))
-    const details = screen.getByRole('region', { name: 'Datos ampliados de la OT' })
+    expect(screen.queryByRole('button', { name: 'Ver datos de la OT' })).toBeNull()
+    const details = screen.getByRole('region', { name: 'Suministro y entrega' })
     for (const label of ['Elementos completados', 'Lotes', 'Personal asignado']) expect(within(details).getByText(label)).toBeTruthy()
     expect(document.querySelector('.editorial-header__context')?.textContent).toContain('En Proceso')
     expect(strip.textContent).toContain('62.5%')
@@ -1027,13 +1067,12 @@ describe('OT header, KPI strip and photograph dates', () => {
     expect(bar?.getAttribute('aria-label')).toBe('Avance general')
     expect(bar?.getAttribute('aria-valuenow')).toBe('62.5')
     expect(bar?.getAttribute('aria-valuetext')).toBe('62.5%')
-    // The other indicators are available under explicit disclosure.
-    await userEvent.click(screen.getByRole('button', { name: 'Ver datos de la OT' }))
-    const details = screen.getByRole('region', { name: 'Datos ampliados de la OT' })
+    // The other indicators are visible in the information module.
+    const details = screen.getByRole('region', { name: 'Suministro y entrega' })
     for (const label of ['Elementos completados', 'Lotes', 'Personal asignado']) {
       expect(within(details).getAllByText(label)).toHaveLength(1)
     }
-    await userEvent.click(screen.getByRole('button', { name: 'Ocultar datos de la OT' }))
+    expect(screen.queryByRole('button', { name: 'Ver datos de la OT' })).toBeNull()
     expect(screen.queryByRole('region', { name: 'Datos ampliados de la OT' })).toBeNull()
   })
 
@@ -1434,6 +1473,61 @@ describe('foto editorial guardada por OT', () => {
     return { ...workspaceFor(admin), header_cover: savedCover, capabilities: { ...workspaceFor(admin).capabilities, edit_header_photo: true } }
   }
 
+  it('starts without a default photograph and publishes one explicit Drive reference with its framing', async () => {
+    const workspace: OrderWorkspace = { ...fixture(), header_cover: null }
+    const candidate = { id: 'drive-own-photo', name: 'Cañete · montaje.jpg', mime_type: 'image/jpeg', thumbnail_url: '/api/v1/orders/7/header-photo/drive/drive-own-photo/thumbnail' }
+    const listing = { ot_folder_found: true, folder_name: '2026-0042', files: [candidate, { ...candidate, id: 'another-photo', name: 'Soldadura.jpg' }] }
+    const mock = vi.fn((input: string, init?: RequestInit) => {
+      if (input.endsWith('/drive-candidates')) return Promise.resolve(json(listing))
+      if (init?.method === 'POST') return Promise.resolve(json({ data: { ...savedCover, name: candidate.name, drive_file_id: candidate.id, x: 75, version: 1 } }))
+      return Promise.resolve(json({ data: workspace }))
+    })
+    renderWorkspace(admin, mock)
+    await userEvent.click(await screen.findByRole('button', { name: 'Elegir foto de referencia' }))
+    expect(document.querySelector('.editorial-cover')).toBeNull()
+    expect(mock.mock.calls.some(([input]) => input.endsWith('/drive-candidates'))).toBe(false)
+    await userEvent.click(screen.getByRole('button', { name: 'Buscar foto en Drive' }))
+    await screen.findByRole('button', { name: `Elegir ${candidate.name}` })
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Buscar foto por nombre' }), 'Canete')
+    expect(screen.queryByRole('button', { name: 'Elegir Soldadura.jpg' })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: `Elegir ${candidate.name}` }))
+    fireEvent.change(screen.getByRole('slider', { name: 'Posición horizontal' }), { target: { value: '75' } })
+    await userEvent.click(screen.getByRole('button', { name: 'Publicar referencia' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    const call = mock.mock.calls.find(([, init]) => init?.method === 'POST')!
+    expect(call[0]).toBe('/api/v1/orders/7/header-photo')
+    expect(JSON.parse(String(call[1]?.body))).toEqual({ kind: 'photo', name: candidate.name, drive_file_id: candidate.id, x: 75, y: 50, zoom: 100, expected_version: 0 })
+    expect(await screen.findByText('Foto de referencia publicada para esta OT.')).toBeTruthy()
+    expect(screen.getByRole('img', { name: /Cañete/ }).getAttribute('style')).toContain('75% 50%')
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Cambiar foto' })))
+    expect(mock.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(1)
+  })
+
+  it('retries an unavailable Drive listing and cancels the selection without publishing', async () => {
+    const workspace: OrderWorkspace = { ...fixture(), header_cover: null }
+    let attempts = 0
+    const mock = vi.fn((input: string, _init?: RequestInit) => {
+      if (input.endsWith('/drive-candidates')) return Promise.resolve(++attempts === 1
+        ? json({ error: { code: 'DRIVE_UNAVAILABLE', message: 'Drive no está disponible. Vuelve a intentar.' } }, 503)
+        : json({ ot_folder_found: true, folder_name: '2026-0042', files: [{ id: 'drive-own-photo', name: 'Referencia.png', mime_type: 'image/png' }] }))
+      return Promise.resolve(json({ data: workspace }))
+    })
+    renderWorkspace(admin, mock)
+    const trigger = await screen.findByRole('button', { name: 'Elegir foto de referencia' })
+    await userEvent.click(trigger)
+    await userEvent.click(screen.getByRole('button', { name: 'Buscar foto en Drive' }))
+    await screen.findByText('Drive no está disponible. Vuelve a intentar.')
+    await userEvent.click(screen.getByRole('button', { name: /Reintentar/ }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Elegir Referencia.png' }))
+    expect(screen.getByText('Referencia.png')).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(document.querySelector('.editorial-cover')).toBeNull()
+    expect(document.activeElement).toBe(trigger)
+    expect(attempts).toBe(2)
+    expect(mock.mock.calls.some(call => (call[1] as RequestInit | undefined)?.method === 'POST')).toBe(false)
+  })
+
   it('saves framing through the API with its version, waits, then announces success', async () => {
     const workspace = fixture()
     let complete!: (response: Response) => void
@@ -1445,7 +1539,7 @@ describe('foto editorial guardada por OT', () => {
     await screen.findByRole('button', { name: 'Cambiar foto' })
     await userEvent.click(screen.getByRole('button', { name: 'Cambiar foto' }))
     fireEvent.change(screen.getByRole('slider', { name: 'Posición horizontal' }), { target: { value: '70' } })
-    await userEvent.click(screen.getByRole('button', { name: 'Guardar foto' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Publicar referencia' }))
     expect(screen.getByRole('button', { name: 'Guardando…' }).hasAttribute('disabled')).toBe(true)
     await userEvent.keyboard('{Escape}')
     expect(screen.getByRole('dialog')).toBeTruthy()
@@ -1456,7 +1550,7 @@ describe('foto editorial guardada por OT', () => {
     complete(json({ data: workspace.header_cover }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(screen.getByRole('img', { name: /Cañete/ }).getAttribute('src')).toContain('v=4')
-    expect(await screen.findByText('Foto y encuadre guardados para esta OT.')).toBeTruthy()
+    expect(await screen.findByText('Foto de referencia publicada para esta OT.')).toBeTruthy()
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Cambiar foto' }))
   })
 
@@ -1475,11 +1569,11 @@ describe('foto editorial guardada por OT', () => {
     renderWorkspace(admin, mock)
     await userEvent.click(await screen.findByRole('button', { name: 'Cambiar foto' }))
     fireEvent.change(screen.getByRole('slider', { name: 'Posición horizontal' }), { target: { value: '80' } })
-    await userEvent.click(screen.getByRole('button', { name: 'Guardar foto' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Publicar referencia' }))
     expect((await screen.findByRole('alert')).textContent).toContain('Vuelve a intentar')
     expect((screen.getByRole('slider', { name: 'Posición horizontal' }) as HTMLInputElement).value).toBe('80')
     expect(document.querySelector('.editorial-cover img')?.getAttribute('style')).toContain('50% 50%')
-    await userEvent.click(screen.getByRole('button', { name: 'Guardar foto' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Publicar referencia' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(attempts).toBe(2)
   })

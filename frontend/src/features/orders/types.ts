@@ -395,6 +395,7 @@ export interface WorkspaceSectionError {
 }
 
 export interface OrderHeaderCover {
+  drive_file_id?: string | null
   kind: 'photo' | 'illustration' | 'none'
   image_url: string | null
   name: string

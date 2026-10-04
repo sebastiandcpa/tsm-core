@@ -894,7 +894,7 @@ function OrderWorkspaceView({ orderId, renderHeader }: { orderId: number; render
     const tab = activeTab
     if (tab === 'summary') {
       return <OrderReader label="Consultar expediente de la OT" className="ot-summary-reader" items={[
-        { id: 'information', label: 'Información', meta: 'Suministro y entrega', icon: 'info', content: <OrderSummaryPanel order={order} section="information" /> },
+        { id: 'information', label: 'Suministro y entrega', meta: 'Suministro, entrega y seguimiento', icon: 'info', content: <OrderSummaryPanel order={order} section="information" metrics={{ completed: tracking.completed_count, total: tracking.component_count, lots: lotsError ? null : tracking.lot_count, personnel: personnelError ? null : tracking.personnel.length }} /> },
         { id: 'dates', label: 'Fechas', meta: 'Documento, fabricación y despacho', icon: 'calendar', content: <OrderSummaryPanel order={order} section="dates" /> },
         { id: 'origin', label: 'Documento de origen', meta: 'Referencia, Sub-OT y características', icon: 'document', content: <OrderOriginSection origin={order.origin} orderClient={order.client} inOverview editPath={capabilities.edit_ot ? orderEditPath(order.number) : null} /> },
         ...(canViewLabor ? [{ id: 'hours', label: 'Horas registradas', meta: 'Tareo y esfuerzo de la OT', icon: 'timer' as IconName, content: <OrderLaborCard orderId={order.id} /> }] : []),
@@ -963,17 +963,18 @@ function OrderWorkspaceView({ orderId, renderHeader }: { orderId: number; render
     }
   const savedCover = data.header_cover
   const coverPhoto: HeaderCover = savedCover
-    ? { src: savedCover.kind === 'photo' ? savedCover.image_url : savedCover.kind === 'illustration' ? DEFAULT_HEADER_COVER.src : null, name: savedCover.name, x: savedCover.x, y: savedCover.y, zoom: savedCover.zoom, illustrative: savedCover.kind === 'illustration' }
+    ? { src: savedCover.kind === 'photo' ? savedCover.image_url : null, name: savedCover.name, x: savedCover.x, y: savedCover.y, zoom: savedCover.zoom, illustrative: false, driveFileId: savedCover.drive_file_id }
     : DEFAULT_HEADER_COVER
   async function saveCover(photo: HeaderCover) {
     const result = await saveOrderHeaderPhoto(numericOrderId, {
-      kind: !photo.src ? 'none' : photo.illustrative ? 'illustration' : 'photo',
+      kind: photo.src || photo.driveFileId ? 'photo' : 'none',
       name: photo.name, x: photo.x, y: photo.y, zoom: photo.zoom,
       expected_version: savedCover?.version ?? 0,
       ...(photo.src?.startsWith('data:') ? { image_data: photo.src } : {}),
+      ...(photo.driveFileId ? { drive_file_id: photo.driveFileId } : {}),
     })
     setData(current => current ? { ...current, header_cover: result } : current)
-    setCoverNotice(photo.src ? 'Foto y encuadre guardados para esta OT.' : 'Cabecera sin foto guardada para esta OT.')
+    setCoverNotice(result.kind === 'photo' ? 'Foto de referencia publicada para esta OT.' : 'Cabecera sin foto guardada para esta OT.')
     // Refresh the audit without replacing newer cover state with a stale response.
     getOrderWorkspace(numericOrderId).then(workspace => setData(current => current ? { ...current, tracking: { ...current.tracking, audit_events: workspace.tracking.audit_events } } : current)).catch(() => {})
   }
@@ -985,6 +986,7 @@ function OrderWorkspaceView({ orderId, renderHeader }: { orderId: number; render
     </nav>
 
     {renderHeader ? renderHeader(headerData) : <EditorialHeader data={headerData}
+      orderId={numericOrderId}
       canEditPhoto={Boolean(capabilities.edit_header_photo)}
       cover={{ photo: coverPhoto, notice: coverNotice, save: saveCover }} />}
 

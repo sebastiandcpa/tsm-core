@@ -21,6 +21,8 @@ class OTHeaderPhoto(db.Model):
     mime_type = db.Column(db.String(30))
     size = db.Column(db.Integer)
     content = deferred(db.Column(db.LargeBinary))
+    # Deferred so the 0085 read path remains usable before 0086 is applied.
+    drive_file_id = deferred(db.Column(db.String(200)))
     x = db.Column(db.Integer, nullable=False, default=50)
     y = db.Column(db.Integer, nullable=False, default=50)
     zoom = db.Column(db.Integer, nullable=False, default=100)

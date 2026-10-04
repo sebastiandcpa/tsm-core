@@ -177,6 +177,10 @@ if (previewEmpty) {
 
 // The app path uses the production header and API contract against isolated fixtures.
 const coverKey = `tsm-app-preview-cover:${orderNumber}`
+const referencePhotos = (workspace.tracking.photos || []).map(photo => ({
+  id: `reference-${photo.id}`, name: `${photo.name}.webp`, mime_type: 'image/webp',
+  thumbnail_url: photo.thumbnail_url || photo.image_url, folder_id: 'demo-ot-folder',
+}))
 if (previewApp) {
   try { workspace.header_cover = JSON.parse(localStorage.getItem(coverKey) || 'null') } catch { workspace.header_cover = null }
   if (previewRole === 'plant') workspace.header_cover = null
@@ -190,12 +194,17 @@ window.fetch = async (input, init) => {
     const body = JSON.parse(String(init.body))
     if (previewParams.get('save') === 'error') return new Response(JSON.stringify({ error: { code: 'COVER_SAVE_FAILED', message: 'No se pudo guardar la foto. Vuelve a intentar.' } }), { status: 500, headers: { 'content-type': 'application/json' } })
     if (body.expected_version !== (workspace.header_cover?.version ?? 0)) return new Response(JSON.stringify({ error: { code: 'COVER_VERSION_CONFLICT', message: 'Otro administrador cambió esta foto. Actualiza la página antes de guardar.' } }), { status: 409, headers: { 'content-type': 'application/json' } })
-    workspace.header_cover = { kind: body.kind, image_url: body.kind === 'photo' ? body.image_data || workspace.header_cover?.image_url || null : null, name: body.name, x: body.x, y: body.y, zoom: body.zoom, version: body.expected_version + 1, updated_at: new Date().toISOString(), updated_by: 'Administrador de ejemplo' }
+    const reference = referencePhotos.find(photo => photo.id === body.drive_file_id)
+    workspace.header_cover = { kind: body.kind, image_url: body.kind === 'photo' ? reference?.thumbnail_url || body.image_data || workspace.header_cover?.image_url || null : null, drive_file_id: reference?.id || null, name: reference?.name || body.name, x: body.x, y: body.y, zoom: body.zoom, version: body.expected_version + 1, updated_at: new Date().toISOString(), updated_by: 'Administrador de ejemplo' }
     localStorage.setItem(coverKey, JSON.stringify(workspace.header_cover))
     workspace.tracking.audit_events.unshift({ id: Date.now(), tipo: 'audit', usuario_nombre: 'Administrador de ejemplo', mensaje: 'Actualizó la cabecera de la OT en la demostración.', fecha_creacion: new Date().toISOString() })
     return reply(workspace.header_cover)
   }
   if (init?.method && init.method !== 'GET') return deny()
+  if (previewApp && path.endsWith(`/orders/${orderId}/header-photo/drive-candidates`)) {
+    if (previewParams.get('drive') === 'error') return new Response(JSON.stringify({ error: { code: 'DRIVE_UNAVAILABLE', message: 'No se pudo consultar Drive en este ejemplo. Vuelve a intentarlo.' } }), { status: 503, headers: { 'content-type': 'application/json' } })
+    return new Response(JSON.stringify({ category: 'fotos', label: 'Foto de referencia', presentation: 'gallery', expected_folders: ['FOTOGRAFIAS'], folder_found: true, ot_folder_found: true, category_folder_found: true, folder_id: 'demo-ot-folder', folder_name: `${orderNumber} · Carpeta de ejemplo`, source_folders: [], files: referencePhotos }), { headers: { 'content-type': 'application/json' } })
+  }
   if (path.endsWith('/notifications/subscriptions')) return reply([{ category: 'order_changes', label: 'Cambios de la orden', kind: 'event', scope: 'order', mandatory: true, default_enabled: true, global_enabled: true, global_override: null, orders: [] }])
   if (path.endsWith(`/orders/${orderId}/due-reminder`)) return new Response(JSON.stringify({ data: { order_id: orderId, fin_doc: previewEmpty ? null : '2026-10-27', fin_doc_uncertain: false, enabled: !previewEmpty, days: 3, effective_days: 3, default_days: 3, source: 'example', updated_at: null, updated_by: null }, capabilities: { edit: false } }), { headers: { 'content-type': 'application/json' } })
   if (path.endsWith(`/orders/${orderId}/identity`) || path.endsWith(`/orders/${orderNumber}/identity`)) return reply({ id: orderId, number: orderNumber })

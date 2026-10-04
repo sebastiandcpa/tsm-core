@@ -30,6 +30,10 @@ def available():
     return bool(getattr(get_schema_capabilities(), 'supports_ot_header_photo', False))
 
 
+def drive_available():
+    return bool(getattr(get_schema_capabilities(), 'supports_ot_header_drive', False))
+
+
 def can_edit(actor):
     return actor.has_role('administrador_sistema') and actor.has_permission('photos.view')
 
@@ -41,11 +45,38 @@ def cover_payload(order_id):
     if not cover:
         return None
     return {
-        'kind': cover.kind, 'name': cover.name, 'x': cover.x, 'y': cover.y,
+        'kind': 'none' if cover.kind == 'illustration' else cover.kind,
+        'name': '' if cover.kind == 'illustration' else cover.name, 'x': cover.x, 'y': cover.y,
         'zoom': cover.zoom, 'version': cover.version,
         'image_url': f'/api/v1/orders/{order_id}/header-photo/image?v={cover.version}' if cover.kind == 'photo' else None,
         'updated_at': cover.updated_at.isoformat(), 'updated_by': cover.updated_by,
+        'drive_file_id': cover.drive_file_id if drive_available() else None,
     }
+
+
+def drive_candidates(order):
+    from controllers.reporte_fotografico_controller import get_drive_service
+    from services.drive_picker import list_ot_drive_candidates
+    service = get_drive_service()
+    if service is None:
+        raise CoverError('DRIVE_UNAVAILABLE', 'No fue posible conectar con Google Drive. Vuelve a intentarlo.', 503)
+    try:
+        listing = list_ot_drive_candidates(service, str(order.ot).strip(), 'photos')
+    except Exception:
+        raise CoverError('DRIVE_UNAVAILABLE', 'No se pudieron consultar las fotografías de esta OT. Vuelve a intentarlo.', 502) from None
+    return service, listing
+
+
+def drive_reference(order, file_id):
+    if not isinstance(file_id, str) or not re.fullmatch(r'[A-Za-z0-9_-]{1,200}', file_id):
+        raise CoverError('INVALID_DRIVE_REFERENCE', 'Elige una fotografía de la carpeta de esta OT.')
+    service, listing = drive_candidates(order)
+    candidate = next((item for item in listing.get('files', []) if item['id'] == file_id), None)
+    if not candidate:
+        raise CoverError('DRIVE_PHOTO_NOT_FOUND', 'La fotografía ya no está en la carpeta de esta OT. Elige otra.', 404)
+    if candidate.get('mime_type') not in MIME_FORMATS:
+        raise CoverError('INVALID_IMAGE', 'Elige una fotografía JPG, PNG o WebP de esta OT.')
+    return service, candidate
 
 
 def _integer(body, key, low, high):
@@ -82,43 +113,60 @@ def _image(data):
 
 
 def save_cover(order_id, actor, body):
-    if not available():
-        raise CoverError('SCHEMA_REQUIRED', 'El guardado de fotos de cabecera requiere la actualización 20261003_0085.', 503)
+    if not drive_available():
+        raise CoverError('SCHEMA_REQUIRED', 'El guardado de referencias requiere la actualización 20261004_0086.', 503)
     if not isinstance(body, dict):
         raise CoverError('INVALID_COVER', 'Envía los datos de la foto y el encuadre.')
     kind = body.get('kind')
-    if kind not in ('photo', 'illustration', 'none'):
-        raise CoverError('INVALID_COVER', 'Elige una foto, la visual conceptual o una cabecera sin foto.')
+    if kind not in ('photo', 'none'):
+        raise CoverError('INVALID_COVER', 'Elige una foto de referencia o una cabecera sin foto.')
     x, y = _integer(body, 'x', 0, 100), _integer(body, 'y', 0, 100)
     zoom = _integer(body, 'zoom', 100, 160)
     version = _integer(body, 'expected_version', 0, 2**31 - 1)
+    drive_id = body.get('drive_file_id')
+    if drive_id is not None and (kind != 'photo' or 'image_data' in body):
+        raise CoverError('INVALID_COVER', 'Elige una referencia de Drive o una imagen de tu equipo.')
     image = _image(body['image_data']) if kind == 'photo' and 'image_data' in body else None
+    candidate = None
+    if drive_id is not None:
+        from models.catalogo_ot import CatalogoOT
+        source_order = db.session.get(CatalogoOT, order_id)
+        if not source_order or source_order.archivado:
+            raise CoverError('ORDER_NOT_FOUND', 'La orden solicitada no existe.', 404)
+        _, candidate = drive_reference(source_order, drive_id)
     order = lock_work_order_by_id(order_id)
     if order is None:
         raise CoverError('ORDER_NOT_FOUND', 'La orden solicitada no existe.', 404)
     cover = db.session.get(OTHeaderPhoto, order_id)
     if version != (cover.version if cover else 0):
         raise CoverError('COVER_VERSION_CONFLICT', 'Otro administrador cambió esta foto. Cierra el editor y actualiza la página para revisarla antes de guardar.', 409)
-    if kind == 'photo' and not image and (not cover or cover.kind != 'photo'):
+    if kind == 'photo' and not image and not candidate and (not cover or cover.kind != 'photo'):
         raise CoverError('INVALID_IMAGE', 'Elige una imagen antes de guardar la foto.')
     if not cover:
         cover = OTHeaderPhoto(ot_id=order_id)
         db.session.add(cover)
-    if image:
+    if candidate:
+        cover.name = candidate['name'][:240]
+        cover.drive_file_id = drive_id
+        cover.mime_type, cover.size = candidate['mime_type'], candidate.get('size')
+        cover.content = None
+    elif image:
         raw_name = body.get('name', '')
         if not isinstance(raw_name, str):
             raise CoverError('INVALID_COVER', 'El nombre del archivo no es válido.')
         cover.name = re.sub(r'[\x00-\x1f\x7f]', '', raw_name.replace('\\', '/').split('/')[-1])[:240] or 'Foto de cabecera'
         cover.content, cover.mime_type = image
         cover.size = len(cover.content)
+        cover.drive_file_id = None
     elif kind != 'photo':
-        cover.name = 'Visual conceptual de fabricación' if kind == 'illustration' else ''
+        cover.name = ''
         cover.content = cover.mime_type = cover.size = None
+        cover.drive_file_id = None
     cover.kind, cover.x, cover.y, cover.zoom = kind, x, y, zoom
     cover.version = version + 1
     cover.updated_by_id, cover.updated_by = actor.id, actor.nombre
     cover.updated_at = datetime.now(timezone.utc)
-    action = {'photo': 'Actualizó la foto y el encuadre de cabecera.', 'illustration': 'Seleccionó la visual conceptual de cabecera.', 'none': 'Quitó la foto de cabecera.'}[kind]
+    action = 'Publicó una foto de referencia de Drive y su encuadre.' if candidate else {'photo': 'Actualizó la foto y el encuadre de referencia.', 'none': 'Quitó la foto de referencia.'}[kind]
     db.session.add(BitacoraOT(ot_id=order_id, usuario_id=actor.id, usuario_nombre=actor.nombre, mensaje=action, tipo='audit'))
     db.session.flush()
     return cover_payload(order_id)

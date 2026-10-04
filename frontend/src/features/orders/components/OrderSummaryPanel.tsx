@@ -7,7 +7,9 @@ const dayFormatter = new Intl.DateTimeFormat('es-PE', {
 })
 
 function day(value: string | null | undefined) {
-  return value ? dayFormatter.format(new Date(`${value}T00:00:00Z`)) : '—'
+  if (!value) return 'Por definir'
+  const parsed = new Date(`${value}T00:00:00Z`)
+  return Number.isNaN(parsed.getTime()) ? 'Por definir' : dayFormatter.format(parsed)
 }
 
 function Rows({ rows }: { rows: Array<[string, ReactNode]> }) {
@@ -22,9 +24,9 @@ function Rows({ rows }: { rows: Array<[string, ReactNode]> }) {
 
 /**
  * «Resumen de la OT»: información general y fechas clave, cada una de su
- * fuente. Lo que la OT no registra se muestra como «—», nunca inventado.
+ * fuente. Las fechas pendientes se muestran como «Por definir».
  */
-export function OrderSummaryPanel({ order, section }: { order: OrderSummary; section?: 'information' | 'dates' }) {
+export function OrderSummaryPanel({ order, section, metrics }: { order: OrderSummary; section?: 'information' | 'dates'; metrics?: { completed: number; total: number; lots: number | null; personnel: number | null } }) {
   const origin = order.origin
   const fechas = order.fechas
   const dispatch = fechas?.fecha_despacho_real
@@ -38,28 +40,34 @@ export function OrderSummaryPanel({ order, section }: { order: OrderSummary; sec
       <SectionHeading
         icon="info"
         id="ot-summary-title"
-        title={section === 'information' ? 'Información de la orden' : section === 'dates' ? 'Fechas de la OT' : 'Resumen de la OT'}
-        description={section === 'information' ? 'Suministro, entrega y observaciones registradas.' : section === 'dates' ? 'Fechas documentales, fabricación y despacho, cada una desde su fuente.' : 'Datos principales y plazos de la OT.'}
+        title={section === 'information' ? 'Suministro y entrega' : section === 'dates' ? 'Fechas de la OT' : 'Resumen de la OT'}
+        description={section === 'information' ? 'Información registrada para esta orden.' : section === 'dates' ? 'Fechas documentales, fabricación y despacho, cada una desde su fuente.' : 'Datos principales y plazos de la OT.'}
       />
       <div className="ot-summary__body">
         {section !== 'dates' && <div className="ot-summary__column">
           <h3>Datos generales</h3>
           <Rows rows={[
             ['Suministro', origin?.suministro || order.description || '—'],
-            ...(origin?.cantidad !== null && origin?.cantidad !== undefined ? [['Cantidad', origin.cantidad] as [string, ReactNode]] : []),
-            ...(origin?.lugar_entrega ? [['Lugar de entrega', origin.lugar_entrega] as [string, ReactNode]] : []),
+            ['Cantidad documental', origin?.cantidad ?? '—'],
+            ['Lugar de entrega', origin?.lugar_entrega || order.site || 'Por definir'],
+            ...(metrics ? [
+              ['Elementos completados', <span className="ot-summary__completed" key="completed">{metrics.completed}<span> / {metrics.total}</span></span>] as [string, ReactNode],
+              ['Lotes', metrics.lots ?? '—'] as [string, ReactNode],
+              ['Personal asignado', metrics.personnel ?? '—'] as [string, ReactNode],
+            ] : []),
             ...(origin?.area_responsable ? [['Área responsable', origin.area_responsable] as [string, ReactNode]] : []),
             ...(order.nota?.texto ? [['Observaciones', order.nota.texto] as [string, ReactNode]] : []),
           ]} />
         </div>}
-        {section !== 'information' && <div className="ot-summary__column">
+        {section !== 'information' && <div className="ot-summary__column ot-summary__dates">
           <h3>Fechas clave</h3>
           <Rows rows={[
             ['Inicio documental', day(origin?.doc_fecha_inicio ?? order.dates.doc_start)],
-            ['Término documental', day(fechas?.fecha_termino_documental ?? origin?.comp_termino_original)],
+            ['Término documental', day(fechas?.fecha_termino_documental ?? origin?.comp_termino_original ?? origin?.doc_fecha_termino)],
             ['Inicio de fabricación', day(fechas?.fecha_inicio_fabricacion_configurada)],
             ['Término de fabricación', day(fechas?.fecha_fin_fabricacion_configurada)],
-            ['Despacho', dispatch],
+            ['Despacho planificado', day(fechas?.fecha_despacho_planificada)],
+            ...(fechas?.fecha_despacho_real ? [['Despacho real', dispatch] as [string, ReactNode]] : []),
           ]} />
         </div>}
       </div>

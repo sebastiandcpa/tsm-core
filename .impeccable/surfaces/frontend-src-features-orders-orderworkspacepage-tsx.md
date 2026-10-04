@@ -6,13 +6,13 @@ Modo: Operate. Extensión local de la app; el marco global conserva su identidad
 
 THESIS: Los módulos son el centro de consulta; una cabecera editorial compacta identifica la OT sin repetir toda su información.
 
-OWN-WORLD: Figtree, Carbon y tokens TSM Core; ficha editorial con fotografía de fabricación, superficies limpias y azul de selección en ambos temas.
+OWN-WORLD: Figtree, Carbon y tokens TSM Core; ficha editorial con referencia fotográfica elegida por el administrador para cada OT, superficies limpias y azul de selección en ambos temas.
 
 STORY: Identificar orden y estado; elegir sección; seleccionar un registro o desplegar una jornada; consultar datos y ejecutar acciones autorizadas.
 
-FIRST VIEWPORT: Identidad y suministro breve a la izquierda, foto a la derecha; estado y acciones compactos. Avance y «Datos de la OT» en una línea; módulos inmediatamente debajo. Celular: foto pequeña junto al texto.
+FIRST VIEWPORT: Identidad, suministro breve, estado y acciones compactos; avance y módulos inmediatamente debajo. Una foto publicada para esa OT aparece a la derecha, pequeña en celular. Sin referencia publicada no hay marco vacío ni foto predeterminada.
 
-FORM: E adaptada por petición humana para reducir texto y altura: fechas, cantidad y contadores se despliegan bajo demanda. Foto administrada por OT; movimiento finito. Conserva módulos C/C/C/D/D/C/D/D/B/A. Sin sorteo.
+FORM: E adaptada por petición humana para reducir texto y altura. Suministro, cantidad, entrega y contadores se consultan directamente en «Suministro y entrega», sin desplegable superior. Las fechas quedan exclusivamente en «Fechas», según la corrección final del usuario. El administrador busca una foto en la carpeta de Drive de esa OT, encuadra y publica una única referencia; conserva la carga local como alternativa. Movimiento finito. Conserva módulos C/C/C/D/D/C/D/D/B/A. Sin sorteo.
 
 FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance
 
@@ -34,8 +34,8 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
 
 ## Límites
 
-Se conservan autorización, fechas, archivos, filtros, formularios y persistencia real. Los lotes muestran los datos efectivamente suministrados por el workspace; no se inventa una lista de elementos ausente del recurso. Costos de horas siguen `incluye_costo` del servidor. El expediente solo monta la consulta seleccionada. La cabecera conserva estado y avance; fechas, cantidades y contadores se despliegan en «Datos de la OT». El suministro completo también está disponible en Información.
+Se conservan autorización, fechas, archivos, filtros, formularios y persistencia real. Los lotes muestran los datos efectivamente suministrados por el workspace; no se inventa una lista de elementos ausente del recurso. Costos de horas siguen `incluye_costo` del servidor. El expediente solo monta la consulta seleccionada. La cabecera conserva estado y avance; suministro completo, cantidades y contadores pertenecen a «Suministro y entrega». Las fechas pertenecen exclusivamente a «Fechas» y las ausentes dicen «Por definir»; indisponibilidad de lotes o personal no se convierte en cero.
 
-La vista aislada `frontend/ot-selected-preview.html` utiliza el componente real con datos sintéticos y respuestas locales. El guardado de foto se simula; otras escrituras están desactivadas. No forma parte de la entrada de producción. Las capturas de prueba no son recursos publicados. La visual conceptual reutiliza la fotografía generada de fabricación de TSM Core, con procedencia documentada en `features/orders/media`.
+La vista aislada `frontend/ot-selected-preview.html` utiliza el componente real con datos sintéticos y respuestas locales. El guardado y el selector de Drive se simulan; otras escrituras están desactivadas. No forma parte de la entrada de producción. Las capturas de prueba no son recursos publicados. Las imágenes ilustrativas de la galería de ejemplo tienen procedencia existente; ninguna se asigna automáticamente a una OT. La fotografía conceptual anterior conserva su procedencia como referencia histórica del muestrario, pero dejó de ser el recurso predeterminado de producción.
 
 La documentación de esta extensión se escribe en `frontend/src/features/orders/DESIGN.md`. El DESIGN.md global permanece fuera del alcance; no se corrige su deriva gráfica como efecto secundario.

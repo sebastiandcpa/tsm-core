@@ -29,10 +29,14 @@ export interface OrderQuery {
 
 export async function saveOrderHeaderPhoto(orderId: number, payload: {
   kind: OrderHeaderCover['kind']; name: string; x: number; y: number; zoom: number
-  expected_version: number; image_data?: string
+  expected_version: number; image_data?: string; drive_file_id?: string
 }) {
   const response = await postJson<{ data: OrderHeaderCover }>(`/api/v1/orders/${orderId}/header-photo`, payload)
   return response.data
+}
+
+export function getHeaderDriveCandidates(orderId: number, signal?: AbortSignal) {
+  return getJson<DriveCandidateList>(`/api/v1/orders/${orderId}/header-photo/drive-candidates`, signal)
 }
 
 // Catalog-wide status counts (read_models/order_read_model._catalog_status_summary) —

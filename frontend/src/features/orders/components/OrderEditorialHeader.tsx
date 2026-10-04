@@ -4,11 +4,11 @@ import { Icon } from '../../../shared/ui/Icon'
 import { Modal } from '../../../shared/ui/Modal'
 import { ProgressBar } from '../../../shared/ui/ProgressBar'
 import { StatusBadge } from '../../../shared/ui/StatusBadge'
-import fabricationPhoto from '../media/editorial-fabricacion.webp'
+import { HeaderDriveSelector } from './HeaderDriveSelector'
 import '../editorialHeader.css'
 
-export type HeaderCover = { src: string | null; name: string; x: number; y: number; zoom: number; illustrative: boolean }
-export const DEFAULT_HEADER_COVER: HeaderCover = { src: fabricationPhoto, name: 'Visual conceptual de fabricación', x: 50, y: 50, zoom: 100, illustrative: true }
+export type HeaderCover = { src: string | null; name: string; x: number; y: number; zoom: number; illustrative: boolean; driveFileId?: string | null }
+export const DEFAULT_HEADER_COVER: HeaderCover = { src: null, name: '', x: 50, y: 50, zoom: 100, illustrative: false }
 export type HeaderCoverController = { photo: HeaderCover; notice: string; save: (photo: HeaderCover) => void | Promise<void>; demo?: boolean }
 function photoStyle(photo: HeaderCover): CSSProperties {
   return { objectPosition: `${photo.x}% ${photo.y}%`, transform: `scale(${photo.zoom / 100})`, transformOrigin: `${photo.x}% ${photo.y}%` }
@@ -21,51 +21,51 @@ function CoverImage({ photo, onError, compact = false }: { photo: HeaderCover; o
   return <img src={photo.src} alt={photo.illustrative ? 'Visual conceptual de fabricación: piezas de acero en un taller' : `Foto de cabecera de la OT: ${photo.name}`} style={photoStyle(photo)} onError={() => { setFailed(true); onError?.() }} />
 }
 
-function day(value: string | null) {
-  if (!value) return null
-  const parsed = new Date(`${value}T00:00:00Z`)
-  return Number.isNaN(parsed.getTime()) ? null : new Intl.DateTimeFormat('es-PE', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' }).format(parsed)
-}
-
-export function EditorialHeader({ data, cover, canEditPhoto }: { data: OrderHeaderPresentation; cover: HeaderCoverController; canEditPhoto: boolean }) {
+export function EditorialHeader({ data, cover, canEditPhoto, orderId }: { data: OrderHeaderPresentation; cover: HeaderCoverController; canEditPhoto: boolean; orderId?: number }) {
   const [editing, setEditing] = useState(false)
-  const [detailsOpen, setDetailsOpen] = useState(false)
   const [aspect, setAspect] = useState(7 / 4)
   const trigger = useRef<HTMLButtonElement>(null)
   const figure = useRef<HTMLElement>(null)
+  const hasPhoto = Boolean(cover.photo.src && !cover.photo.illustrative)
+  function openEditor() {
+    const box = figure.current?.getBoundingClientRect()
+    if (box?.height) setAspect(box.width / box.height)
+    setEditing(true)
+  }
+  function closeEditor() {
+    setEditing(false)
+    // Publishing/removing a first reference replaces its trigger in the header.
+    requestAnimationFrame(() => trigger.current?.focus())
+  }
   return <header className="header-concept header-concept--E">
-    <div className="editorial-header__story">
+    <div className={`editorial-header__story${hasPhoto ? '' : ' editorial-header__story--without-photo'}`}>
       <div className="editorial-header__copy">
         <p className="editorial-header__identity"><strong id="order-title">OT {data.number}</strong><span title={data.client}>{data.client}</span></p>
         <h1 title={data.description}><span className="editorial-header__sr-only">{`OT ${data.number}. `}</span>{data.description}</h1>
         <div className="editorial-header__context"><StatusBadge status={data.status} /><span className="editorial-header__destination"><Icon name="location" />{data.delivery || 'Lugar de entrega por definir'}</span></div>
-        <div className="header-concept__actions">{data.actions}</div>
+        <div className="header-concept__actions">{data.actions}{!hasPhoto && canEditPhoto && <button type="button" ref={trigger} className="button button--secondary" onClick={openEditor}><Icon name="image" />Elegir foto de referencia</button>}</div>
       </div>
-      <figure ref={figure} className="editorial-cover">
+      {hasPhoto && <figure ref={figure} className="editorial-cover">
         <CoverImage compact photo={cover.photo} />
-        {cover.photo.src && <figcaption>{cover.photo.illustrative ? <>Visual conceptual<span className="editorial-cover__caption-detail"> de fabricación</span></> : <>Foto de cabecera<span className="editorial-cover__caption-detail"> de la OT</span></>}</figcaption>}
-        {canEditPhoto && <button type="button" ref={trigger} aria-label={cover.photo.src ? 'Cambiar foto' : 'Elegir foto'} className="editorial-cover__change" onClick={() => { const box = figure.current?.getBoundingClientRect(); if (box?.height) setAspect(box.width / box.height); setEditing(true) }}><Icon name="image" /><span>{cover.photo.src ? 'Cambiar foto' : 'Elegir foto'}</span></button>}
-      </figure>
+        <figcaption>Foto de referencia<span className="editorial-cover__caption-detail"> de la OT</span></figcaption>
+        {canEditPhoto && <button type="button" ref={trigger} aria-label="Cambiar foto" className="editorial-cover__change" onClick={openEditor}><Icon name="image" /><span>Cambiar foto</span></button>}
+      </figure>}
     </div>
-    <div className="editorial-header__tracking"><div><span>Avance general</span><strong>{data.progress.toFixed(1)}%</strong><ProgressBar value={data.progress} label="Avance general" showLabel={false} /></div><button type="button" className="editorial-header__disclosure" aria-label={detailsOpen ? 'Ocultar datos de la OT' : 'Ver datos de la OT'} aria-expanded={detailsOpen} aria-controls="editorial-order-details" onClick={() => setDetailsOpen(open => !open)}>Datos de la OT<Icon name="chevronDown" /></button></div>
-    <div id="editorial-order-details" className={`editorial-header__extra ${detailsOpen ? 'is-open' : ''}`} aria-hidden={!detailsOpen} inert={!detailsOpen}>
-      <div className="editorial-header__extra-clip"><section className="editorial-header__details" aria-label="Datos ampliados de la OT">
-        <p className="editorial-header__description">{data.description}</p>
-        <dl className="editorial-header__counts"><div><dt>Cantidad documental</dt><dd>{data.documentQuantity ?? '—'}</dd></div><div><dt>Lugar de entrega</dt><dd>{data.delivery || 'Por definir'}</dd></div><div><dt>Elementos completados</dt><dd>{data.completed}<span> / {data.total}</span></dd></div><div><dt>Lotes</dt><dd>{data.lots ?? '—'}</dd></div><div><dt>Personal asignado</dt><dd>{data.personnel ?? '—'}</dd></div></dl>
-        <dl className="editorial-header__dates" aria-label="Fechas de la OT">{data.dates?.map(entry => <div key={entry.label}><dt title={entry.source}>{entry.label}</dt><dd className={day(entry.value) ? '' : 'is-pending'}>{day(entry.value) || 'Por definir'}</dd></div>)}</dl>
-      </section></div>
-    </div>
+    <div className="editorial-header__tracking"><div><span>Avance general</span><strong>{data.progress.toFixed(1)}%</strong><ProgressBar value={data.progress} label="Avance general" showLabel={false} /></div></div>
     <p className="editorial-header__notice" role="status">{cover.notice}</p>
-    {editing && canEditPhoto && <CoverEditor photo={cover.photo} aspect={aspect} number={data.number} returnFocus={trigger.current} onClose={() => setEditing(false)} demo={cover.demo} onSave={async value => { await cover.save(value); setEditing(false) }} />}
+    {editing && canEditPhoto && <CoverEditor photo={hasPhoto ? cover.photo : DEFAULT_HEADER_COVER} aspect={aspect} number={data.number} orderId={orderId} returnFocus={trigger.current} onClose={closeEditor} demo={cover.demo} onSave={async value => { await cover.save(value); closeEditor() }} />}
   </header>
 }
 
-export function CoverEditor({ photo, number, aspect = 7 / 4, returnFocus, onClose, onSave, demo = false }: { photo: HeaderCover; number: string; aspect?: number; returnFocus?: HTMLElement | null; onClose: () => void; onSave: (photo: HeaderCover) => void | Promise<void>; demo?: boolean }) {
+export function CoverEditor({ photo, number, orderId, aspect = 7 / 4, returnFocus, onClose, onSave, demo = false }: { photo: HeaderCover; number: string; orderId?: number; aspect?: number; returnFocus?: HTMLElement | null; onClose: () => void; onSave: (photo: HeaderCover) => void | Promise<void>; demo?: boolean }) {
   const [draft, setDraft] = useState({ ...photo })
   const [error, setError] = useState('')
   const [reading, setReading] = useState(false)
   const [broken, setBroken] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [browsing, setBrowsing] = useState(false)
+  const browseTrigger = useRef<HTMLButtonElement>(null)
+  function finishBrowsing() { setBrowsing(false); requestAnimationFrame(() => browseTrigger.current?.focus()) }
   const savingRef = useRef(false)
   const alive = useRef(true)
   const readVersion = useRef(0)
@@ -102,20 +102,25 @@ export function CoverEditor({ photo, number, aspect = 7 / 4, returnFocus, onClos
     finally { savingRef.current = false; if (alive.current) setSaving(false) }
   }
   return <Modal busy={saving} onClose={onClose} returnFocus={returnFocus} labelledBy="cover-editor-title" dialogClassName="cover-editor">
-    <header className="cover-editor__header"><div><h2 id="cover-editor-title">Foto de cabecera</h2><p>OT {number} · {demo ? 'Propuesta para administradores' : 'Administración de cabecera'}</p></div><button type="button" className="button button--secondary" disabled={saving} aria-label="Cerrar editor de foto" onClick={onClose}><Icon name="close" /></button></header>
+    <header className="cover-editor__header"><div><h2 id="cover-editor-title">{browsing ? 'Elegir referencia de Drive' : 'Foto de referencia'}</h2><p>OT {number} · {demo ? 'Demostración para administradores' : 'Administrador del sistema'}</p></div><button type="button" className="button button--secondary" disabled={saving} aria-label="Cerrar editor de foto" onClick={onClose}><Icon name="close" /></button></header>
     <div className="cover-editor__body">
-      <div className="cover-editor__preview" style={{ aspectRatio: aspect, '--cover-aspect': aspect } as CSSProperties}><CoverImage photo={draft} onError={() => setBroken(true)} /><span>Vista previa del encuadre</span></div>
+      {browsing && orderId ? <HeaderDriveSelector orderId={orderId} selectedId={draft.driveFileId} onSelect={file => {
+        replace({ src: file.thumbnail_url || null, name: file.name, driveFileId: file.id, x: 50, y: 50, zoom: 100, illustrative: false })
+        finishBrowsing()
+      }} /> : <><div className="cover-editor__preview" style={{ aspectRatio: aspect, '--cover-aspect': aspect } as CSSProperties}><CoverImage photo={draft} onError={() => setBroken(true)} /><span>Vista previa del encuadre</span></div>
       <div className="cover-editor__settings">
+        {orderId && <button type="button" ref={browseTrigger} className="button button--primary cover-editor__browse" disabled={saving} onClick={() => setBrowsing(true)}><Icon name="folder" />Buscar foto en Drive</button>}
         <label className="cover-editor__file"><Icon name="image" /><span>Elegir imagen de mi equipo<small>JPG, PNG o WebP · Hasta 2 MB</small></span><input type="file" disabled={saving} accept="image/jpeg,image/png,image/webp" aria-label="Elegir imagen de mi equipo" onChange={upload} /></label>
-        <p className="cover-editor__filename">{reading ? 'Preparando imagen…' : draft.src ? draft.name : 'Sin fotografía seleccionada'}</p>
+        <p className="cover-editor__filename">{reading ? 'Preparando imagen…' : draft.src || draft.driveFileId ? draft.name : 'Sin fotografía seleccionada'}</p>
         <fieldset disabled={!draft.src || reading || broken || saving}><legend>Ajustar encuadre</legend>{([
           ['x', 'Posición horizontal', 0, 100], ['y', 'Posición vertical', 0, 100], ['zoom', 'Acercamiento', 100, 160],
         ] as const).map(([key, label, min, max]) => <label className="cover-editor__range" key={key}><span>{label}<output>{draft[key]}%</output></span><input aria-label={label} type="range" min={min} max={max} value={draft[key]} onChange={event => setDraft(current => ({ ...current, [key]: Number(event.target.value) }))} /></label>)}</fieldset>
-        <div className="cover-editor__tools"><button type="button" className="button button--secondary" disabled={!draft.src || reading || saving} onClick={() => setDraft(current => ({ ...current, x: 50, y: 50, zoom: 100 }))}><Icon name="refresh" />Centrar</button><button type="button" className="button button--secondary" disabled={saving} onClick={() => replace({ src: null, name: '', x: 50, y: 50, zoom: 100, illustrative: false })}>Quitar foto</button><button type="button" className="button button--secondary" disabled={saving} onClick={() => replace(DEFAULT_HEADER_COVER)}>{demo ? 'Usar ejemplo' : 'Usar visual conceptual'}</button></div>
+        <div className="cover-editor__tools"><button type="button" className="button button--secondary" disabled={!draft.src || reading || saving} onClick={() => setDraft(current => ({ ...current, x: 50, y: 50, zoom: 100 }))}><Icon name="refresh" />Centrar</button><button type="button" className="button button--secondary" disabled={saving} onClick={() => replace({ ...DEFAULT_HEADER_COVER })}>Quitar foto</button></div>
         {error && <p className="cover-editor__error" role="alert">{error}</p>}
-        <p className="cover-editor__hint">{demo ? 'La foto identifica esta OT. En la demostración, se guarda solo en este navegador; los demás roles pueden verla.' : 'La foto y el encuadre se guardan para esta OT. Las personas con permiso para ver fotografías podrán consultarla.'}</p>
+        <p className="cover-editor__hint">{demo ? 'Datos de ejemplo. Esta elección se guarda solo en la demostración.' : draft.driveFileId ? 'Se publica la referencia de Drive para esta OT. El archivo permanece en su carpeta y la galería conserva su selección.' : 'Solo el administrador del sistema publica esta referencia. Cada OT tiene su propia foto; ninguna se asigna automáticamente.'}</p>
       </div>
+      </>}
     </div>
-    <footer className="cover-editor__footer"><button type="button" className="button button--secondary" disabled={saving} onClick={onClose}>Cancelar</button><button type="button" className="button button--primary" disabled={reading || broken || saving} aria-busy={saving} onClick={save}><Icon name="check" />{saving ? 'Guardando…' : demo ? 'Guardar foto en demo' : 'Guardar foto'}</button></footer>
+    <footer className="cover-editor__footer">{browsing ? <button type="button" className="button button--secondary" onClick={finishBrowsing}><Icon name="back" />Volver al encuadre</button> : <><button type="button" className="button button--secondary" disabled={saving} onClick={onClose}>Cancelar</button><button type="button" className="button button--primary" disabled={reading || broken || saving} aria-busy={saving} onClick={save}><Icon name="check" />{saving ? 'Guardando…' : demo ? 'Guardar foto en demo' : 'Publicar referencia'}</button></>}</footer>
   </Modal>
 }
