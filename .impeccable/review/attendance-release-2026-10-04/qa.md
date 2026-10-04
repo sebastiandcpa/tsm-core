@@ -17,3 +17,5 @@ RISKS: No cambia APIs, nómina, permisos ni Excel; agrega una consulta de solo l
 GIT STATUS: Se incluyen rutas explícitas de Asistencia y toda su evidencia pendiente. El commit de Órdenes se mantiene separado; materiales de landing no se incluyen. Capturas ficticias locales, no activos publicados.
 
 RECOMMENDED VERDICT: Apto para CI completa y publicación conjunta. La autorización de commit/push/Docker/Azure viene del usuario.
+
+CI: El primer run conjunto (37210028131) pasó 754 pruebas y falló únicamente la nueva expectativa literal de hora de ayer: los instantes ficticios estaban fijados a -05:00 y el runner usa UTC. Se corrigió exclusivamente el fixture para generar ISO a partir de las horas locales esperadas, manteniendo paginación y salida nocturna. Las 15 pruebas de AttendancePage pasan también con TZ=UTC. Se ejecuta nueva CI completa del commit corregido; el run fallido no publica una imagen.

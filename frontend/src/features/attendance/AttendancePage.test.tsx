@@ -58,8 +58,8 @@ describe('AttendancePage', () => {
         expect(params.get('from')).toBe(yesterday)
         expect(params.get('to')).toBe(yesterday)
         return json({ data: { total: 101, rows: params.get('page') === '1'
-          ? [{ person_id: 1, date: yesterday, last_out: `${yesterday}T16:22:00-05:00` }]
-          : [{ person_id: 101, date: yesterday, last_out: `${today}T04:10:00-05:00` }] } })
+          ? [{ person_id: 1, date: yesterday, last_out: new Date(`${yesterday}T16:22:00`).toISOString() }]
+          : [{ person_id: 101, date: yesterday, last_out: new Date(`${today}T04:10:00`).toISOString() }] } })
       }
       return json(snapshot({ people: [1, 101].map(id => ({ id, hikvision_person_id: String(id), name: `Persona ${id}`, document: String(id), group: 'PRODUCTION', active: true })) }))
     }))
