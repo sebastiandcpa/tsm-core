@@ -45,6 +45,7 @@ typography:
     fontFamily: "Figtree, Segoe UI, sans-serif"
     fontFeature: "tabular-nums"
 rounded:
+  status-label: "3px"
   control: "4px"
   field: "6px"
   panel: "6px"
@@ -226,7 +227,7 @@ Los lectores conservan la posición de lectura al cambiar a un apartado más cor
 
 ### Status / Progress
 
-El badge compartido conserva texto y marca de forma además del color; los estados no parpadean. Los canales de progreso usan el componente existente y sus valores reales. En el lector, el trazo de la barra dura (700ms). En Horas por proceso dura (500ms); no cambia la medida ni el estado del dato.
+El badge compartido conserva texto y marca de forma además del color; los estados no parpadean. Dentro del Detalle por OT, estados, severidades y roles de asignación usan etiquetas rectangulares de radio (3px), según la corrección del usuario del 2026-10-04. Responsable y Apoyo dejan de usar la forma ovalada. Los canales de progreso usan el componente existente y sus valores reales. En el lector, el trazo de la barra dura (700ms). En Horas por proceso dura (500ms); no cambia la medida ni el estado del dato.
 
 ### Cards / Containers
 
