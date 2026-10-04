@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
+import userEvent from '@testing-library/user-event'
 import { OrderLaborTab } from './OrderLaborTab'
 
 const breakdown = {
@@ -50,6 +51,44 @@ function mockApi(data: unknown = breakdown) {
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+})
+
+it('separa resumen, procesos, personas y tareo, conserva filtros y consulta una sola vez', async () => {
+  const detail = breakdown.procesos.map(row => ({ ...row, personal_id: 11, nombre: 'Genaro Capcha', puesto: 'Armador', horas_sin_valorizar: '0' }))
+  const daily = detail.map((row, index) => ({ ...row, fecha: `2026-09-${9 + index < 10 ? '0' : ''}${9 + index}`, horas_sin_valorizar_jornal: '0', horas_sin_valorizar_extra: '0', costo_jornal: index === 0 ? '160' : '80', costo_extra: index === 0 ? '20' : '0' }))
+  const fetch = mockApi({ ...breakdown, detalle: detail, detalle_diario: daily })
+  render(<OrderLaborTab orderId={101} presentation="reader" />)
+  const navigation = await screen.findByRole('navigation', { name: 'Consultar horas hombre de la OT' })
+  expect(screen.getByRole('region', { name: 'Resumen de horas hombre' })).toBeTruthy()
+  expect(screen.queryByRole('table')).toBeNull()
+  await userEvent.click(within(navigation).getByRole('button', { name: /^Horas por proceso/ }))
+  const process = screen.getByRole('region', { name: 'Horas por proceso' })
+  expect(within(process).getByRole('heading', { name: 'Armado' })).toBeTruthy()
+  expect(within(process).getByText(/180\.00/)).toBeTruthy()
+  await userEvent.click(within(navigation).getByRole('button', { name: /^Horas por persona/ }))
+  expect(within(screen.getByRole('region', { name: 'Horas por persona' })).getByRole('row', { name: /Genaro Capcha/ })).toBeTruthy()
+  await userEvent.click(within(navigation).getByRole('button', { name: /^Detalle del tareo/ }))
+  await userEvent.click(screen.getByRole('button', { name: 'Tipo de hora: Normales y extras' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Solo extras' }))
+  expect(screen.getByRole('row', { name: /Genaro Capcha.*Armado/ }).textContent).toContain('20.00')
+  await userEvent.click(within(navigation).getByRole('button', { name: /^Resumen general/ }))
+  await userEvent.click(within(navigation).getByRole('button', { name: /^Detalle del tareo/ }))
+  expect(screen.getByRole('button', { name: 'Tipo de hora: Solo extras' })).toBeTruthy()
+  expect(screen.queryByRole('row', { name: /Genaro Capcha.*Soldadura/ })).toBeNull()
+  expect(fetch).toHaveBeenCalledTimes(1)
+})
+
+it('el índice de horas nunca muestra costos sin permiso y conserva consultas vacías', async () => {
+  mockApi({ ...breakdown, procesos: [], personas: [], incluye_costo: false, totales: { ...breakdown.totales, horas_total: '0', personas: 0, procesos: 0 }, horas_hombre_previstas: null })
+  render(<OrderLaborTab orderId={101} presentation="reader" />)
+  const navigation = await screen.findByRole('navigation', { name: 'Consultar horas hombre de la OT' })
+  expect(screen.getByText('Todavía no hay horas en esta OT.')).toBeTruthy()
+  for (const name of [/Horas por proceso/, /Horas por persona/, /Detalle del tareo/]) {
+    await userEvent.click(within(navigation).getByRole('button', { name }))
+    expect(screen.queryByRole('columnheader', { name: /Costo/ })).toBeNull()
+    expect(screen.queryByText('Costo de mano de obra')).toBeNull()
+  }
+  expect(screen.getByText('El detalle por persona y proceso aún no está disponible.')).toBeTruthy()
 })
 
 it('presenta la distribución por proceso con las cifras del tareo y respeta el costo omitido', async () => {

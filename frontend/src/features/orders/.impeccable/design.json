@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-10-04T05:08:48.266436+00:00",
+  "generatedAt": "2026-10-04T06:02:03.695411+00:00",
   "title": "Design System: TSM Core · Detalle por OT",
   "extensions": {
     "colorMeta": {
@@ -502,7 +502,20 @@
         "name": "ot-detail-mobile-max",
         "value": "680px"
       }
-    ]
+    ],
+    "readerDensity": {
+      "moduleTitlePx": 16,
+      "moduleIconPx": 28,
+      "headingSeparatorPx": 10,
+      "contentPaddingDesktop": "16px 20px",
+      "contentPaddingMobile": "14px 16px",
+      "indexMinHeightDesktopPx": 54,
+      "indexMinHeightMobilePx": 56,
+      "dataRowPaddingBlockPx": 9,
+      "touchActionMinHeightPx": 44,
+      "headerIndicatorsGapPx": 12,
+      "scope": "Detalle por OT; solicitud explícita del usuario de menor altura y desplazamiento."
+    }
   },
   "components": [
     {
@@ -549,7 +562,7 @@
       "kind": "card",
       "description": "Papel con índice sutil y separación fina; la ficha interior permanece plana. Alcance reutiliza este índice para sus apartados y conserva filtros y selección al navegar. Sus estructuras se eligen en una franja horizontal; en celular los apartados usan dos columnas.",
       "html": "<article class=\"ds-reader-shell\"><div class=\"ds-reader-index\">Índice</div><div class=\"ds-reader-content\"><strong>Ficha seleccionada</strong><p>Datos del registro consultado.</p></div></article>",
-      "css": ".ds-reader-shell { display:grid; grid-template-columns:minmax(210px,25%) minmax(0,1fr); min-width:0; border:1px solid var(--tsm-border); border-radius:10px; background:var(--tsm-bg-surface); color:var(--tsm-fg-default); font-family:var(--tsm-font-ui); font-size:var(--tsm-type-body); } .ds-reader-index { min-width:0; padding:8px; border-radius:10px 0 0 10px; background:var(--tsm-bg-surface-subtle); color:var(--tsm-fg-subtle); } .ds-reader-content { min-width:0; padding:26px 30px; border-left:1px solid var(--tsm-border); } .ds-reader-content > p { color:var(--tsm-fg-subtle); } @media(max-width:680px) { .ds-reader-shell { grid-template-columns:minmax(0,1fr); } .ds-reader-index { border-radius:10px 10px 0 0; } .ds-reader-content { padding:20px 16px; border-left:0; border-top:1px solid var(--tsm-border); } }"
+      "css": ".ds-reader-shell { display:grid; grid-template-columns:minmax(210px,25%) minmax(0,1fr); min-width:0; border:1px solid var(--tsm-border); border-radius:10px; background:var(--tsm-bg-surface); color:var(--tsm-fg-default); font-family:var(--tsm-font-ui); font-size:var(--tsm-type-body); } .ds-reader-index { min-width:0; padding:8px; border-radius:10px 0 0 10px; background:var(--tsm-bg-surface-subtle); color:var(--tsm-fg-subtle); } .ds-reader-content { min-width:0; padding:16px 20px; border-left:1px solid var(--tsm-border); } .ds-reader-content > p { color:var(--tsm-fg-subtle); } @media(max-width:680px) { .ds-reader-shell { grid-template-columns:minmax(0,1fr); } .ds-reader-index { border-radius:10px 10px 0 0; } .ds-reader-content { padding:14px 16px; border-left:0; border-top:1px solid var(--tsm-border); } }"
     },
     {
       "name": "Ítem de lector seleccionado",
@@ -557,7 +570,7 @@
       "refersTo": "reader-item-selected",
       "description": "Nombre, contexto y chevron Carbon con selección explícita.",
       "html": "<button type=\"button\" class=\"ds-reader-item\" aria-pressed=\"true\"><span><strong>Packing List</strong><small>Registro seleccionado</small></span><svg viewBox=\"0 0 32 32\" aria-hidden=\"true\"><path d=\"M22 16 12 26 10.6 24.6 19.2 16 10.6 7.4 12 6z\" /></svg></button>",
-      "css": ".ds-reader-item { display:flex; align-items:center; gap:12px; width:100%; padding:16px 12px; border:0; border-radius:6px; background:transparent; color:var(--tsm-fg-default); text-align:left; font-family:var(--tsm-font-ui); cursor:pointer; transition:background-color 160ms ease-out,color 160ms ease-out,transform 160ms ease-out; } .ds-reader-item > span { min-width:0; flex:1; display:grid; gap:6px; } .ds-reader-item strong { font-size:14px; font-weight:600; overflow-wrap:anywhere; } .ds-reader-item small { color:var(--tsm-fg-subtle); font-size:11px; line-height:1.5; overflow-wrap:anywhere; } .ds-reader-item > svg { flex:none; width:14px; height:14px; fill:currentColor; } .ds-reader-item[aria-pressed=true] { background:var(--tsm-bg-selected); color:var(--tsm-fg-selected); } .ds-reader-item:focus-visible { outline:2px solid var(--tsm-border-focus); outline-offset:-2px; box-shadow:var(--focus-ring); } .ds-reader-item:active { transform:scale(.985); } @media(hover:hover) and (pointer:fine) { .ds-reader-item:hover:not([aria-pressed=true]) { background:var(--tsm-bg-hover); } }"
+      "css": ".ds-reader-item { display:flex; align-items:center; gap:10px; width:100%; padding:10px 12px; min-height:54px; border:0; border-radius:6px; background:transparent; color:var(--tsm-fg-default); text-align:left; font-family:var(--tsm-font-ui); cursor:pointer; transition:background-color 160ms ease-out,color 160ms ease-out,transform 160ms ease-out; } .ds-reader-item > span { min-width:0; flex:1; display:grid; gap:3px; } .ds-reader-item strong { font-size:13px; font-weight:600; overflow-wrap:anywhere; } .ds-reader-item small { color:var(--tsm-fg-subtle); font-size:11px; line-height:1.5; overflow-wrap:anywhere; } .ds-reader-item > svg { flex:none; width:14px; height:14px; fill:currentColor; } .ds-reader-item[aria-pressed=true] { background:var(--tsm-bg-selected); color:var(--tsm-fg-selected); } .ds-reader-item:focus-visible { outline:2px solid var(--tsm-border-focus); outline-offset:-2px; box-shadow:var(--focus-ring); } .ds-reader-item:active { transform:scale(.985); } @media(hover:hover) and (pointer:fine) { .ds-reader-item:hover:not([aria-pressed=true]) { background:var(--tsm-bg-hover); } }"
     },
     {
       "name": "Capítulo local",
@@ -630,6 +643,7 @@
       "**Don't** duplicar sombras y bordes de tarjeta dentro del área de lectura.",
       "**Don't** elevar rótulos, tamaños puntuales o tratamientos heredados no revisados a reglas del sistema.",
       "**Don't** repetir los contadores de la franja en Suministro y entrega, ni las fechas fuera de Fechas; nunca inventar valores pendientes o fotos predeterminadas."
-    ]
+    ],
+    "readerDensity": "Todos los módulos usan título de 16px. Personal conserva actividad con resumen y procesos reales; Horas separa resumen, procesos, personas y tareo, conserva filtros y respeta incluye_costo. Las correcciones reducen altura sin ocultar datos ni cambiar permisos."
   }
 }

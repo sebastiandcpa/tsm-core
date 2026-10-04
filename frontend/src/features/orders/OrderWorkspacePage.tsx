@@ -16,7 +16,7 @@ import { OrderNotificationMenu } from './components/OrderNotificationMenu'
 import {
   EMPTY_IMPORTANT_DRAFT, ImportantMessageFields, newIdempotencyKey, useRecordImportantReads, type ImportantDraft,
 } from './components/ImportantMessage'
-import { PersonActivityRow } from './components/PersonActivityRow'
+import { OrderPersonnelReader } from './components/OrderPersonnelReader'
 import { useDialogChrome } from '../../shared/ui/Modal'
 import { useTablistKeys, tabStop } from '../../shared/ui/useTablistKeys'
 import {
@@ -662,15 +662,7 @@ function OrderWorkspaceView({ orderId, renderHeader }: { orderId: number; render
     return <SectionBoundary error={personnelError} refreshing={refreshing} retry={retrySection}>
       <div className="workspace-section-stack">
       {personnelPositionError && <ApiErrorNotice error={personnelPositionError} />}
-      {tracking.personnel.length === 0 ? (
-        <EmptyState icon={null} title="Sin personal relacionado" message="No hay asignaciones de producción asociadas a esta OT." />
-      ) : <div className="workspace-list">
-        {/* Resumen operativo por persona: rol, estado, sesión vigente y
-            elementos, con los datos que producción ya registra. */}
-        {tracking.personnel.map((person, index) => (
-          <PersonActivityRow key={person.id || `${person.name}-${index}`} person={person} animated />
-        ))}
-      </div>}
+      <OrderPersonnelReader people={tracking.personnel} processes={tracking.processes} />
       </div>
     </SectionBoundary>
   }
@@ -908,13 +900,10 @@ function OrderWorkspaceView({ orderId, renderHeader }: { orderId: number; render
     // El permiso se vuelve a consultar aquí: la pestaña puede alcanzarse por
     // un enlace directo sin haber pasado por la lista que la esconde.
     if (tab === 'labor' && canViewLabor) {
-      return <section className="surface workspace-tracking-surface" aria-labelledby="order-section-labor">
-        {tabHeading('labor')}
-        <div className="object-workspace"><OrderLaborTab orderId={order.id} presentation="processes" /></div>
-      </section>
+      return <OrderLaborTab orderId={order.id} presentation="reader" />
     }
-    const body = tab === 'personnel' ? renderPersonnel()
-      : tab === 'photos' ? renderPhotos()
+    if (tab === 'personnel') return renderPersonnel()
+    const body = tab === 'photos' ? renderPhotos()
         : tab === 'plans' ? renderDocuments('planos')
           : tab === 'incidents' ? renderIncidents()
             : tab === 'history' ? renderHistory()

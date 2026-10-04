@@ -11,7 +11,7 @@
 @keyframes editorial-header-fill { from { transform: scaleX(0); transform-origin: left; } }
 @media (max-width: 680px) { .editorial-header__toolbar { flex-wrap: wrap; gap: 8px; } .editorial-header__toolbar .header-concept__actions { width: 100%; gap: 6px; } .editorial-header__toolbar .button { min-height: 44px; padding-inline: 8px; font-size: 12px; } }
 /* Compact editorial identity; full OT data belongs to the readers below. */
-.header-concept--E { --editorial-ease: cubic-bezier(.16,1,.3,1); display: grid; gap: 0; }
+.header-concept--E { --editorial-ease: cubic-bezier(.16,1,.3,1); display: grid; gap: 12px; }
 .editorial-header__story { display: grid; grid-template-columns: minmax(0,1.2fr) minmax(0,.8fr); min-height: 180px; border-radius: 14px; background: var(--tsm-bg-surface); overflow: hidden; }
 .editorial-header__story--without-photo { grid-template-columns: minmax(0,1fr); min-height: 0; }
 .editorial-header__story--without-photo .editorial-header__copy { padding-block: 18px; }
@@ -34,7 +34,7 @@
 .editorial-cover__empty { display: flex; height: 100%; min-height: 180px; justify-content: center; align-items: center; text-align: center; flex-direction: column; padding: 24px; gap: 10px; color: var(--tsm-fg-subtle); }
 .editorial-cover__empty strong { color: var(--tsm-fg-default); font-size: 14px; font-weight: 600; }
 .editorial-cover__empty span { max-width: 34ch; font-size: 12px; line-height: 1.5; }
-.editorial-header__tracking { display: grid; grid-template-columns: minmax(250px,1.25fr) minmax(0,3fr); align-items: center; gap: 20px; padding: 12px; min-width: 0; font-size: 13px; }
+.editorial-header__tracking { display: grid; grid-template-columns: minmax(250px,1.25fr) minmax(0,3fr); align-items: center; gap: 20px; padding: 0 12px; min-width: 0; font-size: 13px; }
 .editorial-header__progress { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .editorial-header__progress > span, .editorial-header__counts dt { color: var(--tsm-fg-subtle); font-size: 12px; }
 .editorial-header__progress > strong { font-size: 13px; }
@@ -115,7 +115,7 @@
   .editorial-cover .editorial-cover__empty { min-height: 0; padding: 12px 8px; gap: 6px; }
   .editorial-cover .editorial-cover__empty strong { font-size: 11px; line-height: 1.4; }
   .editorial-cover .editorial-cover__empty span { display: none; }
-  .editorial-header__tracking { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px 16px; padding: 12px 8px; }
+  .editorial-header__tracking { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px 16px; padding: 0 8px; }
   .editorial-header__counts { display: contents; }
   .editorial-header__counts > div { border: 0; padding: 0; gap: 8px; }
   .editorial-header__progress { flex-wrap: wrap; gap: 6px 8px; }

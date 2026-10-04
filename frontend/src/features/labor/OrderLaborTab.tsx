@@ -1,10 +1,12 @@
-import { useEffect, useState, type CSSProperties } from 'react'
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import {
   getOrderLaborBreakdown,
   type LaborBreakdownRow,
   type LaborOrderBreakdown,
 } from './api'
 import { OrderLaborDetail } from './OrderLaborDetail'
+import { OrderReader } from '../orders/components/OrderReader'
+import { SectionHeading } from '../../shared/ui/SectionHeading'
 import { ProgressBar } from '../../shared/ui/ProgressBar'
 import './orderLaborTab.css'
 
@@ -52,7 +54,7 @@ function Cells({ row, withCost }: { row: LaborBreakdownRow; withCost: boolean })
   </>
 }
 
-export function OrderLaborTab({ orderId, presentation = 'table' }: { orderId: number; presentation?: 'table' | 'processes' }) {
+export function OrderLaborTab({ orderId, presentation = 'table' }: { orderId: number; presentation?: 'table' | 'processes' | 'reader' }) {
   const [data, setData] = useState<LaborOrderBreakdown | null>(null)
   const [error, setError] = useState('')
 
@@ -79,7 +81,7 @@ export function OrderLaborTab({ orderId, presentation = 'table' }: { orderId: nu
 
   const withCost = data.incluye_costo
   const { totales } = data
-  if (data.procesos.length === 0) {
+  if (data.procesos.length === 0 && presentation !== 'reader') {
     return <div className="labor-tab__empty">
       <h3>Todavía no hay horas en esta OT</h3>
       <p>
@@ -92,9 +94,10 @@ export function OrderLaborTab({ orderId, presentation = 'table' }: { orderId: nu
   const planned = number(data.horas_hombre_previstas)
   const used = number(totales.horas_total)
   const unpriced = number(data.sin_valorizar.horas)
+  const ProcessHeading = presentation === 'reader' ? 'h3' : 'h4'
 
-  return <div className="labor-tab">
-    <section className={`labor-tab__kpis${withCost ? '' : ' labor-tab__kpis--three'}`} aria-label="Resumen de horas hombre">
+  const summary = <>
+    <section className={`labor-tab__kpis${withCost ? '' : ' labor-tab__kpis--three'}`} aria-label={presentation === 'reader' ? 'Cifras del tareo' : 'Resumen de horas hombre'}>
       <article className="labor-tab__kpi">
         <span>Horas totales</span>
         <strong>{hours(totales.horas_total)}</strong>
@@ -135,18 +138,18 @@ export function OrderLaborTab({ orderId, presentation = 'table' }: { orderId: nu
       tienen costo porque a esa persona le falta el jornal. Las horas sí cuentan.
     </p>}
 
-    {presentation === 'processes' && <section className="ot-labor-processes" aria-labelledby="labor-process-distribution">
-      <h3 id="labor-process-distribution">Horas por proceso</h3>
+  </>
+
+  const distribution = <section className="ot-labor-processes" aria-labelledby={presentation === 'reader' ? undefined : 'labor-process-distribution'}>
+      {presentation !== 'reader' && <h3 id="labor-process-distribution">Horas por proceso</h3>}
       <div className="ot-labor-processes__list">{data.procesos.map((row, index) => <article key={row.proceso_id ?? row.proceso} style={{ '--ot-process-delay': `${Math.min(index, 5) * 60}ms` } as CSSProperties}>
-        <header><h4>{row.proceso}</h4><strong>{hours(row.horas_total)} <small>HH</small></strong></header>
+        <header><ProcessHeading>{row.proceso}</ProcessHeading><strong>{hours(row.horas_total)} <small>HH</small></strong></header>
         <ProgressBar value={used > 0 ? number(row.horas_total) / used * 100 : 0} label={`Proporción de horas · ${row.proceso}`} showLabel={false} />
         <dl><div><dt>Personas</dt><dd>{row.personas}</dd></div><div><dt>Jornal</dt><dd>{hours(row.horas_jornal)} h</dd></div><div><dt>Horas extra</dt><dd>{hours(row.horas_extra)} h</dd></div><div><dt>Días</dt><dd>{row.dias}</dd></div>{withCost && <div><dt>Costo</dt><dd>{money(row.costo)}</dd></div>}</dl>
       </article>)}</div>
-    </section>}
+    </section>
 
-    <OrderLaborDetail data={data} />
-
-    {presentation === 'table' && <section className="labor-tab__table-wrap">
+  const processTable = <section className="labor-tab__table-wrap">
       <h3>Por proceso</h3>
       <table className="labor-tab__table">
         <thead>
@@ -175,10 +178,10 @@ export function OrderLaborTab({ orderId, presentation = 'table' }: { orderId: nu
           </tr>
         </tfoot>
       </table>
-    </section>}
+    </section>
 
-    <section className="labor-tab__table-wrap">
-      <h3>Por persona</h3>
+  const people = <section className="labor-tab__table-wrap">
+      {presentation !== 'reader' && <h3>Por persona</h3>}
       <table className="labor-tab__table">
         <thead>
           <tr>
@@ -200,5 +203,25 @@ export function OrderLaborTab({ orderId, presentation = 'table' }: { orderId: nu
         </tbody>
       </table>
     </section>
+
+  if (presentation === 'reader') {
+    const chapter = (id: string, title: string, description: string, content: ReactNode) => <section className="ot-labor-chapter" aria-labelledby={id}>
+      <SectionHeading icon="timer" id={id} title={title} description={description} />
+      {content}
+    </section>
+    return <OrderReader key={orderId} label="Consultar horas hombre de la OT" className="ot-labor-reader" keepMounted items={[
+      { id: 'general', label: 'Resumen general', meta: 'Horas, personas y previsión', icon: 'info', content: chapter('ot-labor-general', 'Resumen de horas hombre', 'Horas registradas en el tareo diario de esta OT.', <>{summary}{!data.procesos.length && <p className="labor-detail__empty">Todavía no hay horas en esta OT.</p>}</>) },
+      { id: 'processes', label: 'Horas por proceso', meta: withCost ? 'Jornal, extras y costo' : 'Jornal, extras y días', icon: 'activity', content: chapter('ot-labor-processes-title', 'Horas por proceso', 'Distribución de las horas registradas por proceso.', data.procesos.length ? distribution : <p className="labor-detail__empty">Todavía no hay horas registradas por proceso.</p>) },
+      { id: 'people', label: 'Horas por persona', meta: withCost ? 'Trabajo y costo por persona' : 'Trabajo y días por persona', icon: 'people', content: chapter('ot-labor-people-title', 'Horas por persona', 'Totales de cada persona en esta OT.', data.personas.length ? people : <p className="labor-detail__empty">Todavía no hay horas registradas por persona.</p>) },
+      { id: 'detail', label: 'Detalle del tareo', meta: 'Día, proceso y tipo de hora', icon: 'calendar', content: chapter('ot-labor-detail-title', 'Detalle del tareo', 'Consulta las asignaciones con los filtros existentes.', <OrderLaborDetail data={data} />) },
+    ]} />
+  }
+
+  return <div className="labor-tab">
+    {summary}
+    {presentation === 'processes' && distribution}
+    <OrderLaborDetail data={data} />
+    {presentation === 'table' && processTable}
+    {people}
   </div>
 }

@@ -82,12 +82,12 @@ components:
     backgroundColor: "transparent"
     textColor: "{colors.graphite-ink}"
     rounded: "{rounded.panel}"
-    padding: "16px 12px"
+    padding: "10px 12px"
   reader-item-selected:
     backgroundColor: "{colors.selection-blue}"
     textColor: "{colors.engineering-blue}"
     rounded: "{rounded.panel}"
-    padding: "16px 12px"
+    padding: "10px 12px"
   section-tab-selected:
     backgroundColor: "{colors.graphite-plate}"
     textColor: "{colors.plate-ink}"
@@ -247,6 +247,12 @@ El editor utiliza el `Modal` compartido con nombre, foco inicial, trampa de tecl
 La disponibilidad viene de `capabilities.edit_header_photo`: el servidor exige administrador del sistema con permiso de fotografías y esquema (0086). El selector tiene una ruta administrativa propia y no exige el permiso operativo `production.edit`. La referencia guarda el ID de Drive, autor, encuadre y versión en la tabla lateral de la OT; valida que el archivo pertenece a esa orden y conserva el archivo y la selección de la galería. El guardado usa `expected_version`; consultar la foto publicada exige `ot.view` y `photos.view`. Durante el envío se bloquean cierre y doble guardado. Las fotos binarias existentes siguen legibles antes de la migración. Esta documentación de diseño no certifica por sí sola despliegue; la evidencia de esta revisión está en [.impeccable/review/ot-drive-reference/qa.md](../../../../.impeccable/review/ot-drive-reference/qa.md).
 
 ### Reader
+
+La petición posterior del usuario reduce el tamaño de todos los títulos de módulo a (16px), con ícono de (28px) y separador a (10px). Los lectores usan (16px 20px) de relleno en escritorio y (14px 16px) en celular; los índices tienen mínimo (54px)/(56px). Las filas documentales usan (9px) verticales y mantienen lectura completa, sin ocultar información. Las acciones táctiles principales conservan mínimo (44px). La franja de indicadores queda a (12px) tanto de la ficha como de los módulos.
+
+Personal asignado conserva D · Actividad, ahora dentro de un lector por Resumen general y procesos reales. Cada proceso filtra los nombres publicados por el backend, sin deducir asignaciones por puesto ni confundir Armado con Prearmado. Estado y actividad se rotulan como datos de toda la OT. Las personas sin proceso informado tienen consulta propia. El resumen muestra los estados registrados y las filas mantienen margen de lectura; actividad se abre con el capítulo existente.
+
+Horas hombre conserva C · Procesos y separa Resumen general, Horas por proceso, Horas por persona y Detalle del tareo. Horas y costos vienen exclusivamente del tareo existente; los importes y sus rótulos sólo aparecen cuando `incluye_costo` permite consultarlos. Los apartados permanecen montados para conservar filtros durante la lectura. No crea acciones de escritura. Evidencia: [personal, horas y densidad](../../../../.impeccable/review/ot-drive-reference/people-labor-readers/qa.md).
 
 Un índice selecciona un único registro y el área de lectura monta la ficha elegida. Los ítems muestran nombre, contexto e ícono; la selección se expresa con tono azul y `aria-pressed`. El foco visible usa un contorno de (2px) y el estado presionado se contrae a escala (.985). Fondo, color y presión responden en (160ms) con `ease-out`.
 
