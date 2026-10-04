@@ -18,15 +18,41 @@ export function OrderReader({ items, label, className = '', keepMounted = false 
   keepMounted?: boolean
 }) {
   const panelId = useId()
+  const reader = useRef<HTMLDivElement>(null)
   const [selected, setSelected] = useState<string | number | null>(null)
   const current = items.find((item) => item.id === selected) ?? items[0]
   if (!current) return null
-  return <div className={`ot-reader ${className}`}>
+
+  function select(id: string | number) {
+    if (id === current.id) return
+    const element = reader.current
+    if (element) {
+      // Un apartado más corto puede reducir el documento por debajo del final
+      // del viewport y hacer que el navegador recorte scrollY. Reserva sólo
+      // lo necesario para la posición actual, antes de cambiar el contenido.
+      if (window.scrollY <= 0) element.style.minHeight = ''
+      else {
+        const rect = element.getBoundingClientRect()
+        const after = Math.max(0, document.documentElement.scrollHeight - rect.bottom - window.scrollY)
+        // La altura calculada conserva decimales; offsetHeight redondea y
+        // podría perder un píxel justo en el límite inferior del documento.
+        const height = Number.parseFloat(getComputedStyle(element).height) || element.offsetHeight
+        const scale = height > 0 ? rect.height / height : 1
+        if (scale > 0) {
+          const needed = Math.max(0, window.innerHeight - rect.top - after) / scale
+          element.style.minHeight = `${needed > 0 ? Math.ceil(needed) + 1 : 0}px`
+        }
+      }
+    }
+    setSelected(id)
+  }
+
+  return <div ref={reader} className={`ot-reader ${className}`}>
     <nav className="ot-reader__index" aria-label={label}>
       {items.map((item) => <button type="button" key={item.id}
         className={`ot-reader__item${current.id === item.id ? ' is-selected' : ''}`}
         aria-pressed={current.id === item.id} aria-controls={panelId}
-        onClick={() => setSelected(item.id)}>
+        onClick={() => select(item.id)}>
         {item.icon && <Icon name={item.icon} />}
         <span><strong>{item.label}</strong>{item.meta && <small>{item.meta}</small>}</span>
         <Icon name="chevron" size={14} />

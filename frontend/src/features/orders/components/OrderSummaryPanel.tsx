@@ -26,7 +26,7 @@ function Rows({ rows }: { rows: Array<[string, ReactNode]> }) {
  * «Resumen de la OT»: información general y fechas clave, cada una de su
  * fuente. Las fechas pendientes se muestran como «Por definir».
  */
-export function OrderSummaryPanel({ order, section, metrics }: { order: OrderSummary; section?: 'information' | 'dates'; metrics?: { completed: number; total: number; lots: number | null; personnel: number | null } }) {
+export function OrderSummaryPanel({ order, section }: { order: OrderSummary; section?: 'information' | 'dates' }) {
   const origin = order.origin
   const fechas = order.fechas
   const dispatch = fechas?.fecha_despacho_real
@@ -50,11 +50,6 @@ export function OrderSummaryPanel({ order, section, metrics }: { order: OrderSum
             ['Suministro', origin?.suministro || order.description || '—'],
             ['Cantidad documental', origin?.cantidad ?? '—'],
             ['Lugar de entrega', origin?.lugar_entrega || order.site || 'Por definir'],
-            ...(metrics ? [
-              ['Elementos completados', <span className="ot-summary__completed" key="completed">{metrics.completed}<span> / {metrics.total}</span></span>] as [string, ReactNode],
-              ['Lotes', metrics.lots ?? '—'] as [string, ReactNode],
-              ['Personal asignado', metrics.personnel ?? '—'] as [string, ReactNode],
-            ] : []),
             ...(origin?.area_responsable ? [['Área responsable', origin.area_responsable] as [string, ReactNode]] : []),
             ...(order.nota?.texto ? [['Observaciones', order.nota.texto] as [string, ReactNode]] : []),
           ]} />

@@ -894,7 +894,7 @@ function OrderWorkspaceView({ orderId, renderHeader }: { orderId: number; render
     const tab = activeTab
     if (tab === 'summary') {
       return <OrderReader label="Consultar expediente de la OT" className="ot-summary-reader" items={[
-        { id: 'information', label: 'Suministro y entrega', meta: 'Suministro, entrega y seguimiento', icon: 'info', content: <OrderSummaryPanel order={order} section="information" metrics={{ completed: tracking.completed_count, total: tracking.component_count, lots: lotsError ? null : tracking.lot_count, personnel: personnelError ? null : tracking.personnel.length }} /> },
+        { id: 'information', label: 'Suministro y entrega', meta: 'Suministro, cantidad y destino', icon: 'info', content: <OrderSummaryPanel order={order} section="information" /> },
         { id: 'dates', label: 'Fechas', meta: 'Documento, fabricación y despacho', icon: 'calendar', content: <OrderSummaryPanel order={order} section="dates" /> },
         { id: 'origin', label: 'Documento de origen', meta: 'Referencia, Sub-OT y características', icon: 'document', content: <OrderOriginSection origin={order.origin} orderClient={order.client} inOverview editPath={capabilities.edit_ot ? orderEditPath(order.number) : null} /> },
         ...(canViewLabor ? [{ id: 'hours', label: 'Horas registradas', meta: 'Tareo y esfuerzo de la OT', icon: 'timer' as IconName, content: <OrderLaborCard orderId={order.id} /> }] : []),
@@ -979,13 +979,13 @@ function OrderWorkspaceView({ orderId, renderHeader }: { orderId: number; render
     getOrderWorkspace(numericOrderId).then(workspace => setData(current => current ? { ...current, tracking: { ...current.tracking, audit_events: workspace.tracking.audit_events } } : current)).catch(() => {})
   }
 
-  return <article className="page-stack order-workspace-page ot-detail" aria-labelledby="order-title">
-    <nav className="ot-detail__crumbs" aria-label="Ruta">
-      <Link to="/orders">Órdenes de trabajo</Link><span aria-hidden="true">›</span>
-      <span aria-current="page">{order.number}</span>
-    </nav>
+  const breadcrumb = <nav className="ot-detail__crumbs" aria-label="Ruta">
+    <Link to="/orders">Órdenes de trabajo</Link><span aria-hidden="true">›</span>
+    <span aria-current="page">{order.number}</span>
+  </nav>
 
-    {renderHeader ? renderHeader(headerData) : <EditorialHeader data={headerData}
+  return <article className="page-stack order-workspace-page ot-detail" aria-labelledby="order-title">
+    {renderHeader ? <>{breadcrumb}{renderHeader(headerData)}</> : <EditorialHeader data={headerData} breadcrumb={breadcrumb}
       orderId={numericOrderId}
       canEditPhoto={Boolean(capabilities.edit_header_photo)}
       cover={{ photo: coverPhoto, notice: coverNotice, save: saveCover }} />}

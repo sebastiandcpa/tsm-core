@@ -222,6 +222,8 @@ Alcance comparte el índice lateral de Resumen: Estructuras, Cantidades y aclara
 
 En Estructuras, las unidades se seleccionan en una franja horizontal con desplazamiento propio; no hay un segundo menú lateral dentro del primero. Bajo (680px), el índice de apartados usa dos columnas sin altura máxima, para mantener todas las opciones a la vista. Las tablas conservan desplazamiento dentro de su envolvente y no ensanchan la página. La presentación tabular de otras rutas permanece intacta. Evidencia: [revisión del menú de Alcance](../../../../.impeccable/review/ot-drive-reference/scope-navigation/qa.md).
 
+Los lectores conservan la posición de lectura al cambiar a un apartado más corto. Antes del cambio reservan sólo la altura que necesita el viewport actual, con un píxel de tolerancia de redondeo, considerando el contenido posterior y el zoom. No desplazan ni animan la página. El espacio reservado se recalcula en cada elección y se elimina cuando se cambia estando arriba; no conserva la altura máxima de todas las consultas. El anclaje automático del navegador se desactiva únicamente en el lector. Evidencia: [posición de lectura](../../../../.impeccable/review/ot-drive-reference/scroll-position/qa.md).
+
 ### Status / Progress
 
 El badge compartido conserva texto y marca de forma además del color; los estados no parpadean. Los canales de progreso usan el componente existente y sus valores reales. En el lector, el trazo de la barra dura (700ms). En Horas por proceso dura (500ms); no cambia la medida ni el estado del dato.
@@ -232,9 +234,9 @@ Las superficies compartidas mantienen su sombra de tarjeta. Los lectores, capít
 
 ### Editorial OT Header
 
-Un `header` semántico reúne identidad OT/cliente, suministro como `h1`, estado, destino de escritorio y acciones autorizadas. El suministro se resume visualmente en dos líneas, sin recortar el texto guardado. Una fotografía publicada cubre su marco y conserva posición horizontal/vertical y zoom por OT. Sin fotografía publicada la ficha usa todo el ancho, sin imagen predeterminada ni marco vacío. Un fallo de carga de una foto publicada mantiene el contexto y permite al administrador elegir otra.
+Un `header` semántico reúne identidad OT/cliente, suministro como `h1`, estado y destino de escritorio. Las acciones autorizadas quedan fuera de la ficha, arriba a la derecha, en una barra compartida con la ruta a la izquierda. Sin foto, la elección administrativa también aparece en esa barra; con foto, «Cambiar foto» permanece arriba a la derecha de su marco. El suministro se resume visualmente en dos líneas, sin recortar el texto guardado. Una fotografía publicada cubre su marco y conserva posición horizontal/vertical y zoom por OT. Sin fotografía publicada la ficha usa todo el ancho, sin imagen predeterminada ni marco vacío. Un fallo de carga de una foto publicada mantiene el contexto y permite al administrador elegir otra.
 
-El avance queda en una línea breve antes de los módulos. «Suministro y entrega» reúne suministro completo, cantidad documental, lugar de entrega, elementos completados/total, lotes y personal. Las fechas quedan exclusivamente en «Fechas», sin repetirse en suministro, y las ausentes dicen «Por definir». Se conserva el lector existente: etiqueta y valor en escritorio; filas apiladas en celular. No hay desplegable de datos en la cabecera. El índice conserva las consultas de fechas, documento y horas.
+Antes de los módulos, una franja compacta reúne Avance general, Lotes, Elementos completados/total y Personal asignado, en ese orden. En celular usa dos columnas y mantiene visible la barra de avance. «Suministro y entrega» reúne suministro completo, cantidad documental, lugar de entrega, área responsable y observaciones existentes; no repite los tres contadores. Las fechas quedan exclusivamente en «Fechas», y las ausentes dicen «Por definir». Se conserva el lector existente: etiqueta y valor en escritorio; filas apiladas en celular. No hay desplegable de datos en la cabecera. El índice conserva las consultas de fechas, documento y horas. Evidencia: [barra superior e indicadores](../../../../.impeccable/review/ot-drive-reference/header-toolbar/qa.md).
 
 La foto se rotula «Foto de referencia de la OT» y únicamente aparece después de la elección del administrador. No se crea ningún raster nuevo en este cambio. La [procedencia](media/PROCEDENCIA.md) del visual conceptual anterior se conserva para los muestrarios históricos; producción dejó de importarlo y de asignarlo automáticamente.
 
@@ -281,6 +283,6 @@ Los valores exactos se registran en las extensiones del sidecar y corresponden a
 - **Don't** reemplazar los tokens por valores claros fijos que rompan la lectura en oscuro.
 - **Don't** duplicar sombras y bordes de tarjeta dentro del área de lectura.
 - **Don't** elevar rótulos, tamaños puntuales o tratamientos heredados no revisados a reglas del sistema.
-- **Don't** volver a duplicar cantidades, contadores y fechas en la cabecera ni inventar valores pendientes o fotos predeterminadas.
+- **Don't** repetir los contadores de la franja en Suministro y entrega, ni las fechas fuera de Fechas; nunca inventar valores pendientes o fotos predeterminadas.
 
 No se canonizan la antigua placa superior y sus estilos residuales, los tamaños puntuales de cada ficha ni la ausencia actual de `prefers-reduced-motion`: no son reglas reutilizables de la cabecera editorial compacta.

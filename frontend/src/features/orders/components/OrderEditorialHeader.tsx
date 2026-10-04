@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type ChangeEvent } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type ChangeEvent, type ReactNode } from 'react'
 import type { OrderHeaderPresentation } from '../OrderWorkspacePage'
 import { Icon } from '../../../shared/ui/Icon'
 import { Modal } from '../../../shared/ui/Modal'
@@ -21,7 +21,7 @@ function CoverImage({ photo, onError, compact = false }: { photo: HeaderCover; o
   return <img src={photo.src} alt={photo.illustrative ? 'Visual conceptual de fabricación: piezas de acero en un taller' : `Foto de cabecera de la OT: ${photo.name}`} style={photoStyle(photo)} onError={() => { setFailed(true); onError?.() }} />
 }
 
-export function EditorialHeader({ data, cover, canEditPhoto, orderId }: { data: OrderHeaderPresentation; cover: HeaderCoverController; canEditPhoto: boolean; orderId?: number }) {
+export function EditorialHeader({ data, cover, canEditPhoto, orderId, breadcrumb }: { data: OrderHeaderPresentation; cover: HeaderCoverController; canEditPhoto: boolean; orderId?: number; breadcrumb?: ReactNode }) {
   const [editing, setEditing] = useState(false)
   const [aspect, setAspect] = useState(7 / 4)
   const trigger = useRef<HTMLButtonElement>(null)
@@ -37,13 +37,17 @@ export function EditorialHeader({ data, cover, canEditPhoto, orderId }: { data: 
     // Publishing/removing a first reference replaces its trigger in the header.
     requestAnimationFrame(() => trigger.current?.focus())
   }
-  return <header className="header-concept header-concept--E">
+  return <>
+    <div className="editorial-header__toolbar">
+      {breadcrumb}
+      <div className="header-concept__actions">{data.actions}{!hasPhoto && canEditPhoto && <button type="button" ref={trigger} className="button button--secondary" onClick={openEditor}><Icon name="image" />Elegir foto de referencia</button>}</div>
+    </div>
+    <header className="header-concept header-concept--E">
     <div className={`editorial-header__story${hasPhoto ? '' : ' editorial-header__story--without-photo'}`}>
       <div className="editorial-header__copy">
         <p className="editorial-header__identity"><strong id="order-title">OT {data.number}</strong><span title={data.client}>{data.client}</span></p>
         <h1 title={data.description}><span className="editorial-header__sr-only">{`OT ${data.number}. `}</span>{data.description}</h1>
         <div className="editorial-header__context"><StatusBadge status={data.status} /><span className="editorial-header__destination"><Icon name="location" />{data.delivery || 'Lugar de entrega por definir'}</span></div>
-        <div className="header-concept__actions">{data.actions}{!hasPhoto && canEditPhoto && <button type="button" ref={trigger} className="button button--secondary" onClick={openEditor}><Icon name="image" />Elegir foto de referencia</button>}</div>
       </div>
       {hasPhoto && <figure ref={figure} className="editorial-cover">
         <CoverImage compact photo={cover.photo} />
@@ -51,10 +55,17 @@ export function EditorialHeader({ data, cover, canEditPhoto, orderId }: { data: 
         {canEditPhoto && <button type="button" ref={trigger} aria-label="Cambiar foto" className="editorial-cover__change" onClick={openEditor}><Icon name="image" /><span>Cambiar foto</span></button>}
       </figure>}
     </div>
-    <div className="editorial-header__tracking"><div><span>Avance general</span><strong>{data.progress.toFixed(1)}%</strong><ProgressBar value={data.progress} label="Avance general" showLabel={false} /></div></div>
+    <div className="editorial-header__tracking" aria-label="Indicadores de la OT">
+      <div className="editorial-header__progress"><span>Avance general</span><strong>{data.progress.toFixed(1)}%</strong><ProgressBar value={data.progress} label="Avance general" showLabel={false} /></div>
+      <dl className="editorial-header__counts">
+        <div><dt>Lotes</dt><dd>{data.lots ?? '—'}</dd></div>
+        <div><dt>Elementos completados</dt><dd>{data.completed}<span> / {data.total}</span></dd></div>
+        <div><dt>Personal asignado</dt><dd>{data.personnel ?? '—'}</dd></div>
+      </dl>
+    </div>
     <p className="editorial-header__notice" role="status">{cover.notice}</p>
     {editing && canEditPhoto && <CoverEditor photo={hasPhoto ? cover.photo : DEFAULT_HEADER_COVER} aspect={aspect} number={data.number} orderId={orderId} returnFocus={trigger.current} onClose={closeEditor} demo={cover.demo} onSave={async value => { await cover.save(value); closeEditor() }} />}
-  </header>
+  </header></>
 }
 
 export function CoverEditor({ photo, number, orderId, aspect = 7 / 4, returnFocus, onClose, onSave, demo = false }: { photo: HeaderCover; number: string; orderId?: number; aspect?: number; returnFocus?: HTMLElement | null; onClose: () => void; onSave: (photo: HeaderCover) => void | Promise<void>; demo?: boolean }) {

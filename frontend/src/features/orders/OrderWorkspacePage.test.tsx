@@ -162,6 +162,13 @@ describe('isolated header presentation', () => {
     await screen.findByRole('heading', { name: /2026-0042/ })
     expect(header.mock.lastCall?.[0]).toMatchObject({ progress: 62.5, completed: 2, total: 4, lots: null, personnel: null, productionStart: null, documentQuantity: null })
     expect(header.mock.lastCall?.[0].dates?.filter(entry => /fabricación|Despacho/.test(entry.label)).every(entry => entry.value === null)).toBe(true)
+    cleanup()
+    renderWorkspace(office, vi.fn().mockResolvedValue(json({ data: workspace })))
+    await screen.findByRole('heading', { name: /2026-0042/ })
+    const indicators = document.querySelector('.editorial-header__counts') as HTMLElement
+    for (const label of ['Lotes', 'Personal asignado']) {
+      expect(within(indicators).getByText(label).nextElementSibling?.textContent).toBe('—')
+    }
   })
 })
 
@@ -940,9 +947,12 @@ describe('compact OT summary', () => {
     expect(value('Suministro')).toBe('Suministro de Monopolo de 29.50m galvanizado')
     expect(value('Cantidad documental')).toBe('1')
     expect(value('Lugar de entrega')).toBe('TOP SOLUTION')
-    expect(value('Elementos completados')).toBe('0 / 38')
-    expect(value('Lotes')).toBe('1')
-    expect(value('Personal asignado')).toBe('0')
+    const indicators = document.querySelector('.editorial-header__counts') as HTMLElement
+    const indicator = (label: string) => within(indicators).getByText(label).nextElementSibling?.textContent
+    expect(indicator('Elementos completados')).toBe('0 / 38')
+    expect(indicator('Lotes')).toBe('1')
+    expect(indicator('Personal asignado')).toBe('0')
+    for (const label of ['Elementos completados', 'Lotes', 'Personal asignado']) expect(within(panel).queryByText(label)).toBeNull()
     expect(within(panel).queryByText('Fechas clave')).toBeNull()
     expect(within(panel).queryByText('Inicio documental')).toBeNull()
     await userEvent.click(within(screen.getByRole('navigation', { name: 'Consultar expediente de la OT' })).getByRole('button', { name: /Fechas/ }))
@@ -960,12 +970,16 @@ describe('compact OT summary', () => {
     renderWorkspace(office)
     await screen.findByRole('heading', { name: /2026-0042/ })
 
-    // Values remain immediately readable in the information module.
+    // All four indicators share the compact strip; supply does not repeat them.
     const strip = document.querySelector('.editorial-header__tracking')!
     expect(screen.queryByRole('region', { name: 'Datos ampliados de la OT' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Ver datos de la OT' })).toBeNull()
     const details = screen.getByRole('region', { name: 'Suministro y entrega' })
-    for (const label of ['Elementos completados', 'Lotes', 'Personal asignado']) expect(within(details).getByText(label)).toBeTruthy()
+    for (const label of ['Elementos completados', 'Lotes', 'Personal asignado']) {
+      expect(within(strip as HTMLElement).getByText(label)).toBeTruthy()
+      expect(within(details).queryByText(label)).toBeNull()
+    }
+    expect([...strip.querySelectorAll('dt')].map(item => item.textContent)).toEqual(['Lotes', 'Elementos completados', 'Personal asignado'])
     expect(document.querySelector('.editorial-header__context')?.textContent).toContain('En Proceso')
     expect(strip.textContent).toContain('62.5%')
     expect(strip.querySelector('.progress-track')).toBeTruthy()
@@ -1004,12 +1018,16 @@ describe('compact OT summary', () => {
 })
 
 describe('OT header, KPI strip and photograph dates', () => {
-  it('keeps identity, state and page-owned actions in the editorial header', async () => {
+  it('keeps page-owned actions above the editorial card beside the breadcrumb', async () => {
     renderWorkspace(admin)
     await screen.findByRole('heading', { name: /2026-0042/ })
     const back = screen.getByRole('link', { name: /Volver al catálogo/ })
-    const header = back.closest('.header-concept--E')!
+    const header = document.querySelector('.header-concept--E')!
     expect(back.closest('.header-concept__actions')).toBeTruthy()
+    const toolbar = back.closest('.editorial-header__toolbar') as HTMLElement
+    expect(within(toolbar).getByRole('navigation', { name: 'Ruta' })).toBeTruthy()
+    expect(header.contains(back)).toBe(false)
+    expect(header.querySelector('.header-concept__actions')).toBeNull()
     expect(within(header as HTMLElement).getByText('OT 2026-0042')).toBeTruthy()
     expect(header.querySelector('h1')?.textContent).toContain('Estructura nave principal')
     expect(header.querySelector('.editorial-header__context')?.textContent).toContain('En Proceso')
@@ -1067,10 +1085,11 @@ describe('OT header, KPI strip and photograph dates', () => {
     expect(bar?.getAttribute('aria-label')).toBe('Avance general')
     expect(bar?.getAttribute('aria-valuenow')).toBe('62.5')
     expect(bar?.getAttribute('aria-valuetext')).toBe('62.5%')
-    // The other indicators are visible in the information module.
+    // The other indicators remain alongside progress in the requested order.
     const details = screen.getByRole('region', { name: 'Suministro y entrega' })
     for (const label of ['Elementos completados', 'Lotes', 'Personal asignado']) {
-      expect(within(details).getAllByText(label)).toHaveLength(1)
+      expect(within(strip).getAllByText(label)).toHaveLength(1)
+      expect(within(details).queryByText(label)).toBeNull()
     }
     expect(screen.queryByRole('button', { name: 'Ver datos de la OT' })).toBeNull()
     expect(screen.queryByRole('region', { name: 'Datos ampliados de la OT' })).toBeNull()
