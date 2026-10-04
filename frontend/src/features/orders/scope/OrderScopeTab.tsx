@@ -6,7 +6,7 @@ import { Icon } from '../../../shared/ui/Icon'
 import { ApiErrorNotice, LoadingState } from '../../../shared/ui/PageState'
 import { RowActionMenu } from '../../../shared/ui/RowActionMenu'
 import { SectionHeading } from '../../../shared/ui/SectionHeading'
-import { OrderChapter, OrderReader } from '../components/OrderReader'
+import { OrderReader, type OrderReaderItem } from '../components/OrderReader'
 import { productionOrderPath } from '../orderRef'
 import { getOrderScope } from './api'
 import {
@@ -356,7 +356,9 @@ function StructuresPanel({ scope, open, presentation = 'table' }: { scope: Order
     {scope.estructuras.length === 0
       ? <p className="scope-empty">{structuredItems.length
         ? 'Sin estructuras identificadas. Créalas en serie (T01, T02…) con su tipo; el site puede quedar pendiente.'
-        : 'Para identificar estructuras, prepara primero un alcance «por estructuras» en la tabla de arriba.'}</p>
+        : presentation === 'reader'
+          ? 'Para identificar estructuras, prepara primero un alcance «por estructuras» en «Cantidades y aclaraciones».'
+          : 'Para identificar estructuras, prepara primero un alcance «por estructuras» en la tabla de arriba.'}</p>
       : presentation === 'reader' ? <>
         {canEdit && selectable.length > 0 && <div className="scope-reader__selection">
           <label><input type="checkbox" aria-label="Seleccionar todas las estructuras visibles" checked={selectable.every((row) => selected.has(row.id))} onChange={(event) => toggle(selectable.map((row) => row.id), event.target.checked)} /> Seleccionar todas las visibles</label>
@@ -495,23 +497,7 @@ export function OrderScopeTab({ orderId, presentation = 'table' }: { orderId: nu
     onConflict: reload,
   }
   const structuredItems = scope.alcances.filter((item) => item.granularidad === 'ESTRUCTURAS' && item.estado !== 'RETIRADO')
-
-  return <div className="scope-tab">
-    {notice && <p className="scope-tab__notice" role="status"><Icon name="success" size={14} />{notice}</p>}
-    {error && <ApiErrorNotice error={error} retry={reload} />}
-    {presentation === 'reader' ? <OrderChapter title="Preparar el alcance" meta="Guía y siguientes pasos"><ScopeGuide scope={scope} open={open} /></OrderChapter> : <ScopeGuide scope={scope} open={open} />}
-    <ScopeSummary scope={scope} />
-    {presentation === 'reader' ? <>
-      <StructuresPanel scope={scope} open={open} presentation="reader" />
-      <OrderChapter title="Cantidades confirmadas y aclaraciones" defaultOpen={!scope.estructuras.length}><ScopeItemsPanel scope={scope} open={open} /></OrderChapter>
-      {scope.tipos !== null && <OrderChapter title="Tipos y plantillas"><TypesPanel scope={scope} open={open} /></OrderChapter>}
-    </> : <>
-      <ScopeItemsPanel scope={scope} open={open} />
-      {scope.tipos !== null && <TypesPanel scope={scope} open={open} />}
-      <StructuresPanel scope={scope} open={open} />
-    </>}
-
-    {scope.sites_heredados.length > 0 && <section className="surface ot-card scope-panel" aria-labelledby="scope-legacy-sites">
+  const legacySites = scope.sites_heredados.length > 0 && <section className="surface ot-card scope-panel" aria-labelledby="scope-legacy-sites">
       <SectionHeading
         icon="location"
         id="scope-legacy-sites"
@@ -523,7 +509,28 @@ export function OrderScopeTab({ orderId, presentation = 'table' }: { orderId: nu
         <thead><tr><th scope="col">Packing List</th><th scope="col">Site (texto)</th></tr></thead>
         <tbody>{scope.sites_heredados.map((row) => <tr key={row.packing_list_id}><td>{row.packing_list}</td><td>{row.site}</td></tr>)}</tbody>
       </table></div>
-    </section>}
+    </section>
+  const sections: OrderReaderItem[] = [
+    { id: 'structures', label: 'Estructuras', meta: 'Identidad, tipo y destino', icon: 'apps', content: <StructuresPanel scope={scope} open={open} presentation="reader" /> },
+    { id: 'quantities', label: 'Cantidades y aclaraciones', meta: 'Documento y alcance confirmado', icon: 'box', content: <ScopeItemsPanel scope={scope} open={open} /> },
+    ...(scope.tipos !== null ? [{ id: 'types', label: 'Tipos y plantillas', meta: 'Diseños y Packing Lists', icon: 'table' as const, content: <TypesPanel scope={scope} open={open} /> }] : []),
+    ...(legacySites ? [{ id: 'legacy-sites', label: 'Sites en Packing Lists', meta: 'Destinos escritos como referencia', icon: 'location' as const, content: legacySites }] : []),
+    { id: 'guide', label: 'Preparar el alcance', meta: 'Guía y siguientes pasos', icon: 'info', content: <ScopeGuide scope={scope} open={open} /> },
+  ]
+
+  return <div className="scope-tab">
+    {notice && <p className="scope-tab__notice" role="status"><Icon name="success" size={14} />{notice}</p>}
+    {error && <ApiErrorNotice error={error} retry={reload} />}
+    {presentation === 'table' && <ScopeGuide scope={scope} open={open} />}
+    <ScopeSummary scope={scope} />
+    {presentation === 'reader'
+      ? <OrderReader key={orderId} className="ot-scope-reader" label="Apartados del alcance" items={sections} keepMounted />
+      : <>
+        <ScopeItemsPanel scope={scope} open={open} />
+        {scope.tipos !== null && <TypesPanel scope={scope} open={open} />}
+        <StructuresPanel scope={scope} open={open} />
+        {legacySites}
+      </>}
 
     {dialog?.kind === 'prepare' && <PrepareScopeDialog {...common} subOt={dialog.subOt} />}
     {dialog?.kind === 'clarify' && <ClarifyScopeDialog {...common} item={dialog.item} confirm={dialog.confirm} />}

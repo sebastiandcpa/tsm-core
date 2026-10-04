@@ -330,7 +330,7 @@
   gap: 6px 8px;
   padding: 6px 8px 6px 11px;
   border: 1px solid var(--tsm-border);
-  border-left: 3px solid var(--tsm-fg-brand);
+  border-left: 1px solid var(--tsm-fg-brand);
   border-radius: var(--tsm-radius-control);
   background: var(--tsm-bg-selected);
   font-size: 12.5px;
@@ -506,3 +506,21 @@
 }
 .scope-guide__labor { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; margin: 12px 0; }
 .scope-guide__labor p { flex: 1 1 360px; margin: 0; }
+
+/* El índice de apartados usa el mismo lector que Resumen. Dentro de
+   Estructuras, las unidades se eligen en una franja para evitar dos laterales. */
+.ot-detail .ot-scope-reader .scope-reader { display: block; margin: 0; border: 0; border-radius: 0; background: transparent; }
+.ot-scope-reader .scope-reader > .ot-reader__index {
+  display: flex; flex-direction: row; gap: 4px; padding: 4px 0 12px;
+  max-height: none; overflow-x: auto; border-radius: 0;
+  border-bottom: 1px solid var(--tsm-border); background: transparent;
+  scrollbar-color: var(--tsm-border-strong) transparent;
+}
+.ot-detail .ot-scope-reader .scope-reader .ot-reader__item { flex: 0 0 auto; width: auto; min-width: 150px; max-width: 230px; min-height: 60px; padding: 12px; }
+.ot-scope-reader .scope-reader > .ot-reader__content { padding: 20px 0 0; border: 0; }
+.ot-scope-reader .scope-reader__selection { padding-inline: 0; }
+.ot-scope-reader > .ot-reader__index { align-self: start; }
+@media (max-width: 680px) {
+  .ot-scope-reader > .ot-reader__index { max-height: none; }
+  .ot-detail .ot-scope-reader .scope-reader .ot-reader__item { min-width: 140px; }
+}

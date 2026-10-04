@@ -10,10 +10,12 @@ export interface OrderReaderItem {
 }
 
 /** Índice y lectura de un único registro; la selección nunca altera el dato. */
-export function OrderReader({ items, label, className = '' }: {
+export function OrderReader({ items, label, className = '', keepMounted = false }: {
   items: OrderReaderItem[]
   label: string
   className?: string
+  /** Conserva filtros y selección en apartados operativos al cambiar de lectura. */
+  keepMounted?: boolean
 }) {
   const panelId = useId()
   const [selected, setSelected] = useState<string | number | null>(null)
@@ -31,7 +33,8 @@ export function OrderReader({ items, label, className = '' }: {
       </button>)}
     </nav>
     <div className="ot-reader__content" id={panelId}>
-      <div key={current.id} className="ot-reader__page">{current.content}</div>
+      {keepMounted ? items.map((item) => <div key={item.id} className="ot-reader__page" hidden={item.id !== current.id}>{item.content}</div>)
+        : <div key={current.id} className="ot-reader__page">{current.content}</div>}
     </div>
   </div>
 }

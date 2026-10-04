@@ -176,7 +176,7 @@ Con referencia publicada, la cabecera dispone texto y fotografía en proporción
 
 Las acciones documentales y de cabecera se redistribuyen; las de cabecera alcanzan una altura mínima de (34px) en escritorio y (44px) bajo (680px). Los controles compartidos siguen la densidad por puntero: botones de (30px) con mouse y (34px) con puntero grueso; campos de (32px) y (36px), respectivamente. La fuente base de cuerpo pasa a (.875rem) con puntero grueso. Las tablas de detalle conservan el acceso a datos y acciones mediante su desplazamiento existente.
 
-Datos de la OT está cerrado al entrar. Al abrir contiene suministro íntegro, cantidad documental, destino, elementos completados sobre total, lotes, personal y cinco fechas con su procedencia. Las rejillas de cantidades y fechas pasan de cinco columnas a dos bajo (760px). Los valores ausentes conservan el guion o «Por definir», según el campo; no se rellenan con fechas por defecto. La composición concreta de métricas, lectores, jornadas, actividad, procesos, documentos, casos y recorrido se consulta en el contrato.
+Suministro íntegro, cantidad documental, destino, elementos completados sobre total, lotes y personal se consultan directamente en «Suministro y entrega». Las cinco fechas y su procedencia pertenecen exclusivamente al apartado «Fechas». Los valores ausentes conservan el guion o «Por definir», según el campo; no se rellenan con fechas por defecto. La composición concreta de métricas, lectores, jornadas, actividad, procesos, documentos, casos y recorrido se consulta en el contrato.
 
 El editor de foto separa una vista previa y ajustes en escritorio, con ancho máximo de (1000px). Bajo (760px) se apila: la vista previa conserva el encuadre de la cabecera y su altura queda limitada a (220px). Sólo el cuerpo desplaza; cabecera y pie quedan fuera de ese desplazamiento. Los controles de guardar/cancelar y las herramientas alcanzan (44px) en teléfono.
 
@@ -217,6 +217,10 @@ Campos claros con borde fuerte, radio de campo y texto legible. El foco reutiliz
 ### Navigation
 
 Las pestañas tienen ícono, texto y estado seleccionado; la activa usa placa grafito y tinta de placa. El teclado y los estados ARIA siguen la implementación compartida. El selector móvil ofrece las mismas secciones autorizadas. La selección cambia la sección y monta su contenido con una entrada de (300ms); Fotografías utiliza el desplazamiento lateral ya implementado.
+
+Alcance comparte el índice lateral de Resumen: Estructuras, Cantidades y aclaraciones, Tipos y plantillas, Sites en Packing Lists y Preparar el alcance. Los dos apartados opcionales aparecen sólo cuando el recurso los admite o contiene referencias heredadas. Cambiar de apartado muestra una única lectura y conserva filtros, estructura seleccionada y selección múltiple durante la consulta de esa OT. Los formularios mantienen permisos, guardado y devolución de foco.
+
+En Estructuras, las unidades se seleccionan en una franja horizontal con desplazamiento propio; no hay un segundo menú lateral dentro del primero. Bajo (680px), el índice de apartados usa dos columnas sin altura máxima, para mantener todas las opciones a la vista. Las tablas conservan desplazamiento dentro de su envolvente y no ensanchan la página. La presentación tabular de otras rutas permanece intacta. Evidencia: [revisión del menú de Alcance](../../../../.impeccable/review/ot-drive-reference/scope-navigation/qa.md).
 
 ### Status / Progress
 

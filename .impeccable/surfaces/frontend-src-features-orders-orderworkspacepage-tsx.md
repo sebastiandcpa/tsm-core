@@ -34,6 +34,8 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
 
 ## Límites
 
+La petición posterior del usuario añade a Alcance el mismo índice lateral de Resumen. Organiza Estructuras, Cantidades y aclaraciones, Tipos y plantillas, Sites heredados cuando existen y Guía de preparación. Conserva filtros y selección al cambiar de apartado. El selector de estructuras pasa a una franja horizontal; en celular el índice de apartados usa dos columnas. No agrega funciones operativas ni permisos.
+
 Se conservan autorización, fechas, archivos, filtros, formularios y persistencia real. Los lotes muestran los datos efectivamente suministrados por el workspace; no se inventa una lista de elementos ausente del recurso. Costos de horas siguen `incluye_costo` del servidor. El expediente solo monta la consulta seleccionada. La cabecera conserva estado y avance; suministro completo, cantidades y contadores pertenecen a «Suministro y entrega». Las fechas pertenecen exclusivamente a «Fechas» y las ausentes dicen «Por definir»; indisponibilidad de lotes o personal no se convierte en cero.
 
 La vista aislada `frontend/ot-selected-preview.html` utiliza el componente real con datos sintéticos y respuestas locales. El guardado y el selector de Drive se simulan; otras escrituras están desactivadas. No forma parte de la entrada de producción. Las capturas de prueba no son recursos publicados. Las imágenes ilustrativas de la galería de ejemplo tienen procedencia existente; ninguna se asigna automáticamente a una OT. La fotografía conceptual anterior conserva su procedencia como referencia histórica del muestrario, pero dejó de ser el recurso predeterminado de producción.
