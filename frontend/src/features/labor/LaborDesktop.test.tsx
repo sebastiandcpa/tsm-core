@@ -48,6 +48,30 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); window.history.replaceState({}, '', '/') })
 const openPage = (permissions = user.permissions) => render(<SessionProvider user={{ ...user, permissions }}><LaborPage /></SessionProvider>)
 
+it('abre Telecom en móvil y separa Grating con sus propios totales y búsqueda', async () => {
+  const actor = userEvent.setup()
+  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
+  const originalFetch = window.fetch
+  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => String(input).includes('/roster') ? json({ ...roster, personal: [roster.personal[0], { ...roster.personal[1], linea: 'GRATING' }] }) : originalFetch(input)))
+  openPage()
+  await screen.findByRole('heading', { name: 'Planilla del día' })
+  const filters = within(screen.getByRole('group', { name: 'Línea de producción' }))
+  expect(filters.getAllByRole('button').map(button => button.textContent)).toEqual(['Producción Telecom 1', 'Producción Grating 1', 'Todos 2'])
+  expect(filters.getByRole('button', { name: 'Producción Telecom 1' }).getAttribute('aria-pressed')).toBe('true')
+  expect(screen.getByRole('table').textContent).toContain('Persona de ejemplo A')
+  expect(screen.getByRole('table').textContent).not.toContain('Persona de ejemplo B')
+  expect(screen.getByLabelText('Totales del día').textContent).toContain('10 h')
+  await actor.click(filters.getByRole('button', { name: 'Producción Grating 1' }))
+  expect(screen.getByRole('table').textContent).toContain('Persona de ejemplo B')
+  expect(screen.getByRole('table').textContent).not.toContain('Persona de ejemplo A')
+  await actor.type(screen.getByRole('searchbox'), '002')
+  expect(screen.getByRole('table').textContent).toContain('Persona de ejemplo B')
+  await actor.clear(screen.getByRole('searchbox'))
+  await actor.click(filters.getByRole('button', { name: 'Todos 2' }))
+  expect(screen.getByRole('table').textContent).toContain('Persona de ejemplo A')
+  expect(screen.getByRole('table').textContent).toContain('Persona de ejemplo B')
+})
+
 it('suma los registros sin duplicar tramos', () => {
   expect(laborHoursSummary(records)).toEqual({ regular: 16, extra: 2, total: 18, people: 2, records: 4 })
   expect(laborDestination({ ot_id: null, centro_costo: null })).toBe('unassigned')

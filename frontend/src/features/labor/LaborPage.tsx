@@ -771,7 +771,7 @@ export function LaborPage() {
     </form></LaborEntryPanel>}
 
     <div className="labor-side">
-    {dailyMode ? desktopSection === 'hours' && roster && day && <LaborDesktopRecords key={date} roster={roster} day={day} residualRecords={[...recordsByPerson.values()].flat()}
+    {dailyMode ? desktopSection === 'hours' && roster && day && <LaborDesktopRecords key={date} roster={roster} day={day} lineFilters={!isDesktop} residualRecords={[...recordsByPerson.values()].flat()}
       canManage={canManage} disabled={saving || removingId !== null} onRegister={id => {
         resetIntervalEdit()
         if (roster.supports_intervals) setDesktopPersonRequest(current => ({ id: String(id), requestId: (current?.requestId || 0) + 1 }))

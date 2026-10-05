@@ -111,3 +111,13 @@ Revisión final de esta adaptación: persistence (borradores y claves idempotent
 ### Entrega conjunta autorizada — 04/10/2026
 
 El dueño solicita guardar Tareo en su propio commit y desplegarlo junto con Asistencia y la Landing ya comprometida. Suite frontend conjunta ejecutada: pruebas de Tareo correctas, tipos y build correctos. Revisión visual acotada de planilla diaria a 1440 px y formulario guiado a 390 px, sin desbordamiento horizontal de página. No se escribieron registros operativos. CI completo del commit previo a publicar Docker/Azure.
+
+### Ajuste táctil de Tareo — 05/10/2026
+
+En el recorrido móvil/tablet, la planilla abre Producción Telecom y ofrece Producción Grating y Todos en ese orden. Cada línea filtra personas, pendientes y totales; la búsqueda se aplica dentro de esa línea. Personas sin línea mantienen la compatibilidad de Telecom y registros históricos sin clasificación están disponibles en Todos. El escritorio conserva los filtros de estado existentes.
+
+Los selectores del formulario guiado permanecen abiertos al tocar fuera, perder foco o elegir una opción. El encabezado alterna la lista; abrir otro selector la reemplaza explícitamente. Escape cierra solo la lista y el cambio de paso limpia su apertura. La apertura desplaza el control a una zona visible, con búsqueda, opciones de 48 px y una lista interior de hasta 38dvh/320 px para llegar a los últimos procesos sin cerrar el formulario. Los borradores y el envío conservan sus contratos.
+
+Validación local: 53 pruebas de Tareo y build correctos; detector mecánico sin hallazgos. Revisión en IAB móvil 491 × 668 con fixtures: Telecom/Grating, selección de trabajador y OT, apertura de proceso, desplazamiento a Pintura y toque fuera sin cierre. Evidencia: output/qa/tareo-movil-procesos.png. No es una comprobación en un dispositivo Android físico.
+
+Revisión en el propio hilo: persistence (selección y borradores conservados), fidelity (tokens y composición existentes), ceiling (una pasada visual móvil acotada), material_fixes (cierre accidental eliminado y proceso visible), keep (flujo guiado y escritorio). Veredicto local: listo para revisión del usuario.

@@ -362,3 +362,7 @@ Las visualizaciones usan canales neutros, cobalto para trabajo en curso y verde 
 - **Don't** agregar una segunda familia tipográfica ni volver a Google Fonts: Figtree se sirve desde la propia aplicación.
 - **Don't** animar la entrada de paneles ni prolongar feedback más allá de una transición breve.
 - **Don't** representar como cero, muestra o estimación aquello que la fuente declara no disponible.
+
+### Tareo móvil: línea y selectores persistentes — 05/10/2026
+
+La planilla móvil/tablet inicia en Producción Telecom, seguida de Producción Grating y Todos, con contadores y totales por línea. El formulario guiado conserva un único selector abierto, con cierre explícito por su encabezado, cambio a otro selector o Escape; tocar fuera y seleccionar no lo cierran. La apertura lleva el control a una zona visible y la lista dispone de desplazamiento interior para los últimos procesos. Se conserva el flujo y la identidad aprobados. Evidencia local: 53 pruebas, build y detector correctos, revisión en IAB a 491 × 668, captura output/qa/tareo-movil-procesos.png. Veredicto en el propio hilo: listo para revisión; Android físico no comprobado.

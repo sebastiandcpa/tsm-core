@@ -6,6 +6,35 @@ import { LaborBulkEntry } from './LaborBulkEntry'
 import { createLaborBatch, getLaborDay, type LaborRoster } from './api'
 
 vi.mock('./api', () => ({ createLaborBatch: vi.fn(), getLaborDay: vi.fn() }))
+
+it('mantiene las listas móviles al tocar fuera, enfocar y seleccionar; solo alterna por acción explícita', async () => {
+  const actor = userEvent.setup()
+  render(<LaborBulkEntry roster={roster} date="2026-10-05" floating guided onSaved={() => undefined} />)
+  await actor.click(screen.getByLabelText('Trabajador fila 1'))
+  await actor.click(screen.getByRole('option', { name: 'Trabajador de prueba' }))
+  expect(screen.getByLabelText('Trabajador fila 1').getAttribute('aria-expanded')).toBe('true')
+  fireEvent.pointerDown(document.body, { pointerType: 'touch' })
+  expect(screen.getByRole('listbox')).toBeTruthy()
+  await actor.click(screen.getByRole('button', { name: 'Continuar' }))
+  await actor.click(screen.getByLabelText('Destino fila 1'))
+  await actor.click(screen.getByRole('option', { name: '2026-0130' }))
+  expect(screen.getByLabelText('Destino fila 1').getAttribute('aria-expanded')).toBe('true')
+  await actor.click(screen.getByRole('heading', { name: '¿Qué trabajo realizó?' }))
+  expect(screen.getByRole('listbox')).toBeTruthy()
+  await actor.click(screen.getByLabelText('Proceso fila 1'))
+  expect(screen.getByLabelText('Destino fila 1').getAttribute('aria-expanded')).toBe('false')
+  await actor.click(screen.getByRole('option', { name: 'Armado' }))
+  expect(screen.getByLabelText('Proceso fila 1').getAttribute('aria-expanded')).toBe('true')
+  await actor.click(screen.getByLabelText('Proceso fila 1'))
+  expect(screen.queryByRole('listbox')).toBeNull()
+  expect(screen.getByLabelText('Proceso fila 1').getAttribute('value')).toBe('3')
+  await actor.click(screen.getByLabelText('Proceso fila 1'))
+  await actor.keyboard('{Escape}')
+  expect(screen.queryByRole('listbox')).toBeNull()
+  await actor.click(screen.getByRole('button', { name: 'Continuar' }))
+  expect(screen.getByRole('heading', { name: '¿De qué hora a qué hora?' })).toBeTruthy()
+  expect(createLaborBatch).not.toHaveBeenCalled()
+})
 const roster: LaborRoster = {
   personal: [{ id: 11, nombre: 'Trabajador de prueba', codigo_trabajador: null, linea: null, puesto_principal: null, puestos_secundarios: [] }],
   procesos: [{ id: 3, nombre: 'Armado', codigo: 'arm' }],

@@ -17,25 +17,27 @@ export function LaborDesktopNavigation({ section, differences, disabled, onHours
   </nav>
 }
 
-export function LaborDesktopRecords({ roster, day, residualRecords, canManage, disabled, onRegister, onEdit, onRemoveInterval, onRemoveRecord }: {
+export function LaborDesktopRecords({ roster, day, residualRecords, canManage, disabled, lineFilters = false, onRegister, onEdit, onRemoveInterval, onRemoveRecord }: {
   roster: LaborRoster; day: LaborDay; residualRecords: LaborRecord[]; canManage: boolean; disabled: boolean;
+  lineFilters?: boolean;
   onRegister: (personId: number) => void; onEdit: (interval: LaborInterval) => void;
   onRemoveInterval: (interval: LaborInterval, button: HTMLButtonElement) => void;
   onRemoveRecord: (record: LaborRecord, button: HTMLButtonElement) => void;
 }) {
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState<'all' | 'pending' | 'recorded'>('all')
+  const [line, setLine] = useState<'TELECOM' | 'GRATING' | 'all'>('TELECOM')
   const [expanded, setExpanded] = useState<number | null | undefined>(undefined)
   const processName = (row: { centro_costo: string | null; proceso_id: number | null; proceso_nombre?: string | null }) => row.centro_costo ? 'Actividad general' : row.proceso_nombre || roster.procesos.find(process => process.id === row.proceso_id)?.nombre || 'Sin proceso'
   const destinationName = (row: { centro_costo: string | null; ot_id: number | null }) => row.centro_costo
     ? roster.centros_costo.find(centre => centre.codigo === row.centro_costo)?.nombre || row.centro_costo
     : roster.ots.find(order => order.id === row.ot_id)?.ot || (row.ot_id === null ? 'Sin destino' : `OT ${row.ot_id}`)
   const rows = useMemo(() => {
-    const people = new Map<number | null, { id: number | null; name: string; code: string | null; current: boolean; records: LaborRecord[] }>()
-    for (const person of workersByCode(roster.personal)) people.set(person.id, { id: person.id, name: person.nombre, code: person.codigo_trabajador, current: true, records: [] })
+    const people = new Map<number | null, { id: number | null; name: string; code: string | null; line: 'TELECOM' | 'GRATING' | null; current: boolean; records: LaborRecord[] }>()
+    for (const person of workersByCode(roster.personal)) people.set(person.id, { id: person.id, name: person.nombre, code: person.codigo_trabajador, line: person.linea === 'GRATING' ? 'GRATING' : 'TELECOM', current: true, records: [] })
     for (const record of day.registros) {
       const id = record.personal?.id ?? null
-      const person = people.get(id) || { id, name: record.personal?.nombre || 'Sin trabajador identificado', code: null, current: false, records: [] }
+      const person = people.get(id) || { id, name: record.personal?.nombre || 'Sin trabajador identificado', code: null, line: null, current: false, records: [] }
       person.records.push(record)
       people.set(id, person)
     }
@@ -43,24 +45,26 @@ export function LaborDesktopRecords({ roster, day, residualRecords, canManage, d
     // estado se conserva el orden por código y línea del selector existente.
     return [...people.values()].sort((left, right) => Number(left.records.length > 0) - Number(right.records.length > 0))
   }, [roster.personal, day.registros])
-  const pending = rows.filter(row => !row.records.length).length
-  const recorded = rows.length - pending
-  const filtered = rows.filter(row => (status === 'all' || (status === 'pending' ? !row.records.length : row.records.length > 0))
+  const scoped = rows.filter(row => !lineFilters || line === 'all' || row.line === line)
+  const pending = scoped.filter(row => !row.records.length).length
+  const recorded = scoped.length - pending
+  const filtered = scoped.filter(row => (lineFilters || status === 'all' || (status === 'pending' ? !row.records.length : row.records.length > 0))
     && `${row.name} ${row.code || ''}`.toLocaleLowerCase('es-PE').includes(query.toLocaleLowerCase('es-PE')))
-  const summary = laborHoursSummary(day.registros)
+  const summary = laborHoursSummary(scoped.flatMap(row => row.records))
   const visible = laborHoursSummary(filtered.flatMap(row => row.records))
   return <section className="surface labor-ledger labor-daily" aria-labelledby="labor-ledger-title">
     <header className="labor-daily__head">
-      <div><h2 id="labor-ledger-title">Planilla del día</h2><p>{recorded} de {rows.length} personas con horas registradas{pending > 0 && <span className="labor-ledger__pending"> · {pending} sin registros</span>}</p></div>
+      <div><h2 id="labor-ledger-title">Planilla del día</h2><p>{recorded} de {scoped.length} personas con horas registradas{pending > 0 && <span className="labor-ledger__pending"> · {pending} sin registros</span>}</p></div>
       <dl aria-label="Totales del día"><div><dt>Jornal</dt><dd>{laborHoursLabel(summary.regular)}</dd></div><div><dt>Extra</dt><dd>{laborHoursLabel(summary.extra)}</dd></div><div><dt>Total del día</dt><dd>{laborHoursLabel(summary.total)}</dd></div></dl>
     </header>
     <div className="labor-ledger__toolbar">
       <label className="labor-ledger__search"><Icon name="search" size={16} /><input type="search" aria-label="Buscar trabajador en el tareo" placeholder="Buscar trabajador o código" value={query} onChange={event => setQuery(event.target.value)} /></label>
-      <div className="labor-daily__filters" role="group" aria-label="Estado del registro diario">
-        {([['all', 'Todos', rows.length], ['pending', 'Sin registros', pending], ['recorded', 'Con registros', recorded]] as const).map(([value, label, count]) => <button key={value} type="button" aria-pressed={status === value} onClick={() => setStatus(value)}>{label} <span>{count}</span></button>)}
+      <div className={`labor-daily__filters${lineFilters ? ' labor-daily__filters--lines' : ''}`} role="group" aria-label={lineFilters ? 'Línea de producción' : 'Estado del registro diario'}>
+        {lineFilters ? ([['TELECOM', 'Producción Telecom'], ['GRATING', 'Producción Grating'], ['all', 'Todos']] as const).map(([value, label]) => <button key={value} type="button" aria-pressed={line === value} onClick={() => setLine(value)}>{label} <span>{value === 'all' ? rows.length : rows.filter(row => row.line === value).length}</span></button>) :
+          ([['all', 'Todos', rows.length], ['pending', 'Sin registros', pending], ['recorded', 'Con registros', recorded]] as const).map(([value, label, count]) => <button key={value} type="button" aria-pressed={status === value} onClick={() => setStatus(value)}>{label} <span>{count}</span></button>)}
       </div>
     </div>
-    {!filtered.length ? <EmptyState icon={null} title={status === 'pending' && !pending ? 'Todas las personas tienen registros' : 'No hay trabajadores con estos filtros'} message={query ? 'Prueba con otro nombre o código.' : 'Elige otro estado para consultar la planilla.'} /> : <div className="labor-ledger__scroll">
+    {!filtered.length ? <EmptyState icon={null} title={!lineFilters && status === 'pending' && !pending ? 'Todas las personas tienen registros' : 'No hay trabajadores con estos filtros'} message={query ? 'Prueba con otro nombre o código.' : lineFilters ? 'Elige otra línea para consultar la planilla.' : 'Elige otro estado para consultar la planilla.'} /> : <div className="labor-ledger__scroll">
       <table className="labor-ledger__table"><caption className="sr-only">Planilla diaria por trabajador</caption>
         <thead><tr><th scope="col">Trabajador</th><th scope="col">Trabajo registrado</th><th scope="col" className="labor-ledger__number">Jornal</th><th scope="col" className="labor-ledger__number">Extra</th><th scope="col" className="labor-ledger__number">Total</th><th scope="col"><span className="sr-only">Acciones</span></th></tr></thead>
         <tbody>{filtered.map(row => {

@@ -50,13 +50,22 @@ interface Props {
   compact?: boolean
   ariaLabel?: string
   disabled?: boolean
+  /** Touch flow: only an explicit toggle (or another picker) dismisses the list. */
+  persistent?: boolean
+  expanded?: boolean
+  onExpandedChange?: (expanded: boolean) => void
 }
 
 export const SearchablePicker = forwardRef<HTMLButtonElement, Props>(function SearchablePicker({
-  id, step, label, placeholder, searchLabel, emptyLabel, value, options, onChange, compact = false, ariaLabel, disabled = false,
+  id, step, label, placeholder, searchLabel, emptyLabel, value, options, onChange, compact = false, ariaLabel, disabled = false, persistent = false, expanded, onExpandedChange,
 }: Props, triggerRef) {
   const fullLabel = step ? `${step} · ${label}` : label
-  const [open, setOpen] = useState(false)
+  const [localOpen, setLocalOpen] = useState(false)
+  const open = expanded ?? localOpen
+  function setOpen(next: boolean) {
+    setLocalOpen(next)
+    onExpandedChange?.(next)
+  }
   const [query, setQuery] = useState('')
   const searchRef = useRef<HTMLInputElement>(null)
   const rootRef = useRef<HTMLDivElement>(null)
@@ -69,12 +78,16 @@ export const SearchablePicker = forwardRef<HTMLButtonElement, Props>(function Se
     // Compact touch pickers stay visible without summoning the phone keyboard.
     if (open && !compact) searchRef.current?.focus()
     if (!open) return
+    if (persistent) {
+      rootRef.current?.scrollIntoView?.({ block: 'start', behavior: 'instant' })
+      return
+    }
     const closeOutside = (event: PointerEvent) => {
       if (!rootRef.current?.contains(event.target as Node)) { setOpen(false); setQuery('') }
     }
     document.addEventListener('pointerdown', closeOutside)
     return () => document.removeEventListener('pointerdown', closeOutside)
-  }, [open, compact])
+  }, [open, compact, persistent])
   useEffect(() => { if (disabled) { setOpen(false); setQuery('') } }, [disabled])
 
   const groups = useMemo(() => {
@@ -93,15 +106,17 @@ export const SearchablePicker = forwardRef<HTMLButtonElement, Props>(function Se
 
   function choose(option: PickerOption) {
     onChange(option.value)
-    setQuery('')
-    setOpen(false)
-    buttonRef.current?.focus()
+    if (!persistent) {
+      setQuery('')
+      setOpen(false)
+      buttonRef.current?.focus()
+    }
   }
 
-  return <div ref={rootRef} className={`labor-picker${compact ? ' labor-picker--compact' : ''}`}
-    onBlur={(event) => { if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) { setOpen(false); setQuery('') } }}
+  return <div ref={rootRef} className={`labor-picker${compact ? ' labor-picker--compact' : ''}${persistent ? ' labor-picker--persistent' : ''}`}
+    onBlur={(event) => { if (!persistent && event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) { setOpen(false); setQuery('') } }}
     onKeyDown={(event) => {
-      if (event.key === 'Escape') { event.preventDefault(); setOpen(false); setQuery(''); buttonRef.current?.focus() }
+      if (open && event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); setOpen(false); setQuery(''); buttonRef.current?.focus() }
       if (open && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
         event.preventDefault()
         const buttons = Array.from(rootRef.current?.querySelectorAll<HTMLButtonElement>('[role="option"]') || [])
@@ -127,7 +142,7 @@ export const SearchablePicker = forwardRef<HTMLButtonElement, Props>(function Se
       disabled={disabled}
       value={value}
       onKeyDown={(event) => { if (!open && event.key === 'ArrowDown') { event.preventDefault(); setOpen(true) } }}
-      onClick={() => setOpen((current) => !current)}
+      onClick={() => { setOpen(!open); if (open) setQuery('') }}
     >
       <span className="labor-picker__value">
         {selected ? selected.label : placeholder}
