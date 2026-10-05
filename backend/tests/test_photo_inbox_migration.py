@@ -76,3 +76,25 @@ def test_drive_copy_revision_retains_original_rows_and_guards_history(tmp_path):
         revision.downgrade()
         assert connection.execute(sa.text('SELECT id FROM bandeja_fotografias')).scalar() == 7
     engine.dispose()
+
+
+def test_material_migration_preserves_existing_photos_and_blocks_loss_of_assignments(tmp_path):
+    path = Path(__file__).resolve().parents[1] / 'migrations/versions/20261005_0089_photo_material_destinations.py'
+    spec = importlib.util.spec_from_file_location('material_revision', path)
+    revision = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(revision)
+    engine = sa.create_engine('sqlite:///' + (tmp_path / 'material.sqlite').as_posix())
+    with engine.begin() as connection:
+        connection.execute(sa.text('CREATE TABLE bandeja_fotografias (id INTEGER PRIMARY KEY)'))
+        connection.execute(sa.text('CREATE TABLE catalogo_ot (item INTEGER PRIMARY KEY)'))
+        connection.execute(sa.text('INSERT INTO bandeja_fotografias VALUES (7)'))
+        revision.op = Operations(MigrationContext.configure(connection))
+        revision.upgrade()
+        revision.upgrade()
+        connection.execute(sa.text('INSERT INTO destino_material_fotografia_bandeja VALUES (7, 42)'))
+        with pytest.raises(RuntimeError, match='asignación'):
+            revision.downgrade()
+        assert connection.execute(sa.text('SELECT id FROM bandeja_fotografias')).scalar() == 7
+        connection.execute(sa.text('DELETE FROM destino_material_fotografia_bandeja'))
+        revision.downgrade()
+    engine.dispose()

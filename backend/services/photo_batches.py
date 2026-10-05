@@ -1,7 +1,7 @@
 """Atomic batch identification and explicitly reviewed delivery authorizations."""
 import uuid
 from db_config import db
-from models.photo_inbox import PhotoInbox
+from models.photo_inbox import PhotoInbox, material_destination
 from services.labor_operations import begin_operation
 from services.photo_inbox import edit_photo, history, match, personnel_ids, reconcile_photo
 from services.production_labor_service import ProductionLaborError, ProductionLaborService as Labor, integer_input
@@ -50,6 +50,8 @@ def batch_action(values, action, actor_id):
             raise ProductionLaborError('La selección contiene una foto retirada o sin archivo almacenado.')
         if action == 'identify' and photo.foto_publicada_id:
             raise ProductionLaborError('Corrige las fotos ya publicadas de forma individual.')
+        if action == 'identify' and material_destination(photo):
+            raise ProductionLaborError('Desmarca Fotografía de material y guarda la identificación individual antes de asignar personas en lote.')
         if action == 'send':
             destination, evidence, _state, _reason = match(photo)
             if photo.foto_publicada_id or destination is None or destination != (photo.ot_id, photo.proceso_id) or evidence != photo.tramos or evidence != row.get('tramos'):

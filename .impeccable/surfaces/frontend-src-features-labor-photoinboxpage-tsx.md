@@ -120,3 +120,12 @@ Recorrido en IAB a 1440 × 900 y 412 × 915. En la demo Juan a las 10:00 se iden
 ## Acceso a fotografías de la OT — 05/10/2026
 
 El número de OT de una foto PUBLICADA con foto_publicada_id confirmado enlaza a /orders/{número}?section=photos, usando orderPath y respetando ot.view. Galería, inspector y vista ampliada móvil comparten el mismo destino; las propuestas pendientes no ofrecen enlace. La simulación local monta el detalle real de OT y muestra las fotos publicadas del día. Comprobado a 1440×900 y 412×915: la sección Fotografías queda seleccionada y muestra la copia ficticia. Evidencia: output/qa/photos-admin/ot-photographs-link.png. 19 pruebas de la bandeja y compilación correctas; detector sin hallazgos. No se realizó envío real a Drive ni despliegue.
+
+
+## Refinamiento vigente: galería compacta y material — 05/10/2026
+
+Se conserva la mesa experta, tokens, rail de días e inspector. La galería reemplaza las dos columnas grandes por `auto-fill/minmax(190px,1fr)`; a 1440 px muestra cuatro columnas. Imágenes 4:3 completas sin recortar, resolución solicitada 640 px y detalle 1024 px. La adaptación de una columna móvil se conserva.
+
+Una foto diaria seleccionada ofrece «Fotografía de material»: al marcarla aparece un selector buscable de OT; sustituye las personas y cierra al elegir. Guardar deja una propuesta y bloquea envíos mientras exista un borrador. No añade tareo, proceso ni horas al material. En móvil el diálogo dice «Asignar OT del material» y explica guardar/enviar; la revisión muestra Material/No aplica. Cancelar corrección restaura ambos tipos de borrador.
+
+La autoridad funcional es `docs/PHOTO_INBOX.md` y la nueva revisión 0089 para destinos manuales, manteniendo el contrato de originales/copias 0088. Pruebas: 47 backend, 22 frontend y build correctos; detector ejecutado una vez sin hallazgos. Revisión acotada y confirmación en IAB escritorio 1440×900/móvil 412×915, exclusivamente en memoria. Evidencia: `output/qa/photos-material/desktop-material.png`, `mobile-material.png`. No se desplegó esta ampliación ni se modificó Drive real.

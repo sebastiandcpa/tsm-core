@@ -3,6 +3,9 @@ import type { LaborStructure } from './api'
 
 const base = '/api/v1/production/photo-inbox'
 export interface InboxPhoto {
+  supports_material?: boolean
+  es_material?: boolean
+  ot_material_id?: number | null
   tipo_envio?: 'copia' | 'movimiento'
   original_url?: string | null
   carpeta_url?: string | null
@@ -55,9 +58,9 @@ export function sendPhotos(photos: InboxPhoto[], key: string) {
     fotos: photos.map(p => ({ id: p.id, version: p.version, tramos: p.tramos })), idempotency_key: key,
   }).then(r => r.data.fotos)
 }
-export function editPhoto(photo: InboxPhoto, people: number[], capture: string, key: string) {
+export function editPhoto(photo: InboxPhoto, people: number[], capture: string | undefined, key: string, material?: { es_material: boolean; ot_material_id?: number }) {
   return patchJson<{ data: InboxPhoto }>(`${base}/${photo.id}`, {
-    personal_ids: people, captura: capture, version: photo.version, idempotency_key: key,
+    personal_ids: people, ...(capture ? { captura: capture } : {}), ...material, version: photo.version, idempotency_key: key,
   }).then(r => r.data)
 }
 export function retryPhoto(id: number) {

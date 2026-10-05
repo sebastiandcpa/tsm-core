@@ -51,6 +51,7 @@ class PhotoInbox(db.Model):
         lot = db.session.get(PackingList, lot_id) if lot_id else None
         from services.production_labor_scope import common_photo_structures
         source = drive_source(self)
+        material = material_destination(self)
         from models.production_labor_intervals import ProductionLaborInterval
         intervals = []
         for evidence in self.tramos or []:
@@ -63,6 +64,9 @@ class PhotoInbox(db.Model):
             'origen_captura': self.origen_captura, 'almacenada': self.almacenada,
             'dia_carpeta': self.dia_carpeta.isoformat() if self.dia_carpeta else None,
             'envio_autorizado': self.envio_autorizado,
+            'es_material': material is not None,
+            'ot_material_id': material.ot_id if material else None,
+            'supports_material': bool(source and self.dia_carpeta and material_schema_available()),
             'revisar_pendiente': self.revisar_pendiente,
             'estado': self.estado, 'motivo': self.motivo, 'version': self.version,
             'personal': [{'id': person.id, 'nombre': person.nombre} for person in people if person],
@@ -98,6 +102,24 @@ class PhotoDriveSource(db.Model):
     md5 = db.Column(db.String(32))
     copia_drive_id = db.Column(db.String(150), nullable=False, unique=True)
     copia_parent_id = db.Column(db.String(150))
+
+
+class PhotoMaterialDestination(db.Model):
+    """Manual material destination, independent of any worker's labor intervals."""
+    __tablename__ = 'destino_material_fotografia_bandeja'
+    foto_id = db.Column(db.Integer, db.ForeignKey('bandeja_fotografias.id', ondelete='CASCADE'), primary_key=True)
+    ot_id = db.Column(db.Integer, db.ForeignKey('catalogo_ot.item', ondelete='RESTRICT'), nullable=False)
+
+
+def material_schema_available():
+    from utils.schema_capabilities import get_schema_capabilities
+    return getattr(get_schema_capabilities(), 'supports_photo_material_destinations', False)
+
+
+def material_destination(photo):
+    if not material_schema_available():
+        return None
+    return db.session.get(PhotoMaterialDestination, photo.id, populate_existing=True)
 
 
 def drive_source(photo):

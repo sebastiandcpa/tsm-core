@@ -49,6 +49,7 @@ PHOTO_QUEUE_REVISION = '20261002_0084'
 OT_HEADER_PHOTO_REVISION = '20261003_0085'
 OT_HEADER_DRIVE_REVISION = '20261004_0086'
 PHOTO_DRIVE_SOURCES_REVISION = '20261005_0088'
+PHOTO_MATERIAL_DESTINATIONS_REVISION = '20261005_0089'
 
 #: La revisión más antigua sobre la que esta versión del código puede servir.
 #: Por debajo, los modelos mapean sin condición columnas que la base no tiene
@@ -132,6 +133,7 @@ class SchemaCapabilities:
     supports_ot_header_photo: bool = False
     supports_ot_header_drive: bool = False
     supports_photo_drive_sources: bool = False
+    supports_photo_material_destinations: bool = False
 
 
 _capabilities_lock = Lock()
@@ -244,6 +246,7 @@ def _read_capabilities(engine):
         supports_ot_header_photo=_at_least(revision, OT_HEADER_PHOTO_REVISION),
         supports_ot_header_drive=_at_least(revision, OT_HEADER_DRIVE_REVISION),
         supports_photo_drive_sources=_at_least(revision, PHOTO_DRIVE_SOURCES_REVISION),
+        supports_photo_material_destinations=_at_least(revision, PHOTO_MATERIAL_DESTINATIONS_REVISION),
     )
 
 

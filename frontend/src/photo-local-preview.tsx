@@ -35,12 +35,13 @@ const roster: LaborRoster = {
 }
 const assets = ['/src/features/landing/media/plancha-cuerpo-proceso-ai-640.webp', '/src/features/landing/media/componentes-torre-ruta-ai.webp', '/src/features/landing/media/torre-ventada-ai-480.webp']
 let photos: InboxPhoto[] = ['IDENTIFICAR', 'LISTA', 'PENDIENTE', 'REVISAR', 'PUBLICADA', 'REINTENTAR', 'IDENTIFICAR'].map((estado, i) => ({
-  id: i + 1, nombre: `${day.replaceAll('-', '')}_${String([100000, 93000, 121500, 113000, 114500, 140000, 143000][i]).padStart(6, '0')}.jpg`, captura: i === 6 ? null : `${day}T${['10:00', '09:30', '12:15', '11:30', '11:45', '14:00'][i]}:00-05:00`, origen_captura: 'exif', dia_carpeta: day,
+  supports_material: true, es_material: false, ot_material_id: null, id: i + 1, nombre: `${day.replaceAll('-', '')}_${String([100000, 93000, 121500, 113000, 114500, 140000, 143000][i]).padStart(6, '0')}.jpg`, captura: i === 6 ? null : `${day}T${['10:00', '09:30', '12:15', '11:30', '11:45', '14:00'][i]}:00-05:00`, origen_captura: 'exif', dia_carpeta: day,
   envio_autorizado: estado === 'PUBLICADA' || estado === 'REINTENTAR', almacenada: true, revisar_pendiente: false, estado,
   motivo: estado === 'PENDIENTE' ? 'Falta un tramo de tareo a la hora de captura.' : estado === 'REVISAR' ? 'Las personas trabajan en OT distintas a esta hora.' : estado === 'REINTENTAR' ? 'Envío autorizado. Reintentaremos cuando Drive responda.' : null,
   tipo_envio: 'copia', original_url: `/photo-local-preview.html?original=${i + 1}`, carpeta_url: `/photo-local-preview.html?folder=${day}`, version: 1, personal: estado === 'IDENTIFICAR' ? [] : i === 3 ? [{ id: 1, nombre: names[0] }, { id: 10, nombre: names[9] }] : [{ id: 1, nombre: names[0] }], ot_id: ['LISTA', 'PUBLICADA', 'REINTENTAR'].includes(estado) ? i === 5 ? 102 : 101 : null, ot: ['LISTA', 'PUBLICADA', 'REINTENTAR'].includes(estado) ? i === 5 ? '2026-0112' : '2026-0110' : null, proceso: ['LISTA', 'PUBLICADA', 'REINTENTAR'].includes(estado) ? i === 5 ? 'Soldadura' : 'Armado' : null,
   tramos_detalle: ['LISTA', 'PUBLICADA', 'REINTENTAR'].includes(estado) ? [{ personal_id: 1, inicio: `${day}T${i === 5 ? '13' : '08'}:00:00-05:00`, fin: `${day}T${i === 5 ? '17' : '12'}:00:00-05:00`, horas: '4' }] : [], foto_publicada_id: estado === 'PUBLICADA' ? i + 1 : null, miniatura_url: assets[i % assets.length], tramos: ['LISTA', 'PUBLICADA', 'REINTENTAR'].includes(estado) ? [{ tramo_id: i === 5 ? 171 : 71, version: 1, personal_id: 1 }] : [],
 }))
+photos.push({ ...photos[6], id: 8, nombre: 'materiales-planchas.jpg', miniatura_url: assets[0], captura: `${day}T10:00:00-05:00` })
 const folders = [{ id: 'demo-day', name: day.split('-').reverse().map(Number).join('/'), fecha: day, url: `/photo-local-preview.html?folder=${day}` }]
 const response = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json' } })
 function identify(photo: InboxPhoto, ids: number[]) {
@@ -106,7 +107,19 @@ window.fetch = async (input, init) => {
   const selected = photos.filter(p => body.fotos?.some((row: { id: number }) => row.id === p.id))
   if (url.pathname.endsWith('/identify')) selected.forEach(p => identify(p, body.personal_ids))
   if (url.pathname.endsWith('/send')) selected.forEach(p => { p.estado = 'PUBLICADA'; p.envio_autorizado = true; p.foto_publicada_id = p.id; p.version++ })
-  if (method === 'PATCH') { const p = photos.find(p => p.id === Number(url.pathname.split('/').at(-1)))!; p.captura = `${body.captura}-05:00`; p.origen_captura = 'manual'; identify(p, body.personal_ids); return response({ data: p }) }
+  if (method === 'PATCH') {
+    const p = photos.find(p => p.id === Number(url.pathname.split('/').at(-1)))!
+    if (body.version !== p.version) return response({ error: { message: 'La foto cambió. Actualiza la galería.' } }, 409)
+    if (body.captura) { p.captura = `${body.captura}-05:00`; p.origen_captura = 'manual' }
+    p.es_material = body.es_material ?? p.es_material
+    if (p.es_material) {
+      const order = roster.ots.find(o => o.id === body.ot_material_id)
+      if (!order) return response({ error: { message: 'Selecciona una OT válida.' } }, 400)
+      p.ot_material_id = order.id; p.ot_id = order.id; p.ot = order.ot; p.proceso = null; p.personal = []; p.tramos = []; p.tramos_detalle = []
+      p.estado = 'LISTA'; p.motivo = 'Destino listo para revisar y enviar.'; p.envio_autorizado = false; p.foto_publicada_id = null; p.version++
+    } else { p.ot_material_id = null; p.foto_publicada_id = null; identify(p, body.personal_ids) }
+    return response({ data: p })
+  }
   if (url.pathname.endsWith('/retry')) return response({ data: photos.find(p => p.id === Number(url.pathname.split('/').at(-2))) })
   return response({ data: { fotos: selected } })
 }

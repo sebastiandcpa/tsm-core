@@ -10,7 +10,8 @@ from sqlalchemy import func
 
 from db_config import db
 from models.catalogo_ot import CatalogoOT
-from models.photo_inbox import PhotoInbox, PhotoInboxChange, PhotoInboxPerson
+from models.photo_inbox import (PhotoInbox, PhotoInboxChange, PhotoInboxPerson,
+    PhotoMaterialDestination, material_destination, material_schema_available, drive_source)
 from models.produccion import FotoSeguimientoOrigen, utc_now
 from models.production_labor_intervals import ProductionLaborInterval
 from services.labor_operations import begin_operation
@@ -165,6 +166,9 @@ def store_upload(photo_id, content):
 
 
 def match(photo):
+    material = material_destination(photo)
+    if material:
+        return (material.ot_id, None), [], 'LISTA', None
     if not photo.participantes:
         return None, [], 'IDENTIFICAR', 'Selecciona la foto y asigna a las personas que aparecen.'
     if photo.captura is None:
@@ -303,7 +307,9 @@ def _reconcile_once(photo_id, *, actor_id=None):
                 photo.drive_parent_id = target
             photo.foto_publicada_id = published.id
             photo.ot_id, photo.proceso_id = destination
-            photo.tramos, photo.estado, photo.motivo = evidence, 'PUBLICADA', 'Publicada tras validar el cruce con el tareo.'
+            photo.tramos, photo.estado, photo.motivo = evidence, 'PUBLICADA', (
+                'Material publicado en la OT seleccionada.' if material_destination(photo)
+                else 'Publicada tras validar el cruce con el tareo.')
         else:
             if published is not None:
                 storage = get_storage()
@@ -371,7 +377,12 @@ def edit_photo(photo_id, values, *, actor_id):
     photo = db.session.get(PhotoInbox, photo_id)
     if photo is None:
         raise ProductionLaborError('La fotografía no existe.')
-    people = personnel_ids(values.get('personal_ids'))
+    if 'es_material' in values and not isinstance(values['es_material'], bool):
+        raise ProductionLaborError('Indica si la fotografía es de material.')
+    is_material = values.get('es_material', material_destination(photo) is not None)
+    if is_material and values.get('personal_ids', []) != []:
+        raise ProductionLaborError('Una fotografía de material no requiere personas. Desmarca material para identificar trabajadores.')
+    people = [] if is_material else personnel_ids(values.get('personal_ids'))
     for person_id in sorted(set(people) | {row.personal_id for row in photo.participantes}):
         Labor._person(person_id, active_required=False, writable=True)
     photo = db.session.get(PhotoInbox, photo_id, with_for_update=True, populate_existing=True)
@@ -383,6 +394,20 @@ def edit_photo(photo_id, values, *, actor_id):
     if photo.estado == 'RETIRADA':
         raise ProductionLaborError('Esta fotografía fue retirada manualmente de la OT.')
     before = snapshot(photo)
+    current_material = material_destination(photo)
+    if is_material:
+        if not material_schema_available():
+            raise ProductionLaborError('Las fotografías de material requieren la revisión 20261005_0089.', code='SCHEMA_REQUIRED')
+        if not photo.dia_carpeta or not drive_source(photo) or not photo.almacenada:
+            raise ProductionLaborError('Usa una fotografía almacenada en la carpeta diaria para conservar su original.')
+        order_id = integer_input(values.get('ot_material_id', current_material.ot_id if current_material else None), 'ot_material_id')
+        Labor._order(order_id, writable=True)
+        if current_material:
+            current_material.ot_id = order_id
+        else:
+            db.session.add(PhotoMaterialDestination(foto_id=photo.id, ot_id=order_id))
+    elif current_material:
+        db.session.delete(current_material)
     if 'captura' in values:
         capture = manual_capture(values.get('captura'))
         if capture is None:

@@ -68,3 +68,16 @@ La revisión visual independiente devolvió `ship` para esta extensión Operate.
 58 pruebas backend afectadas pasaron (bandeja, lotes, importación, originales/copias, reintento tras respuesta perdida, retiro tras corrección y migraciones). La ampliación pasó 32 pruebas de importación acotada, permisos, adaptador y autoridad de esquema. Frontend: 16 pruebas, build y detector sin hallazgos. Revisión de UI en escritorio 1440 × 900 y móvil 412 × 915; las capturas están en `output/qa/photos-admin/`.
 
 La nueva demo `frontend/photo-local-preview.html` usa datos y Drive en memoria, reutiliza rasters ilustrativos existentes y marca su procedencia ficticia. Juan tiene capturas y destinos que dependen del tramo: 10:00 → 2026-0110 / Armado y 14:00 → 2026-0112 / Soldadura. Los resultados de la demo no acreditan acceso real a Drive ni concurrencia PostgreSQL.
+
+
+## Material y miniaturas compactas — 05/10/2026
+
+La galería usa columnas automáticas de al menos 190 px (cuatro a 1440 px), con imágenes completas en proporción 4:3. Solicita miniaturas Drive de 640 px y 1024 px para inspector/vista ampliada; no amplía las miniaturas de 320 px de la galería anterior. El archivo original sigue disponible por enlace. No recupera detalle que falte en el archivo original.
+
+Al seleccionar una foto diaria, «Fotografía de material» sustituye el selector de personas por una lista buscable de OT. Guardar conserva la captura original y deja la foto LISTA, sin crear horas, proceso, participantes ni evidencia de tareo. «Realizar envíos» autoriza la copia a la OT, conservando el original diario y el ID reservado de copia. La revisión móvil muestra Material y proceso No aplica. Las fotos publicadas conservan el enlace al detalle de fotografías de la OT.
+
+La clasificación y OT manual se guardan en la tabla adicional `destino_material_fotografia_bandeja`, revisión `20261005_0089` (sobre 0088). La API valida OT disponible, permisos, versión e idempotencia; no admite mezclar identificación de personas con material. Cambiar el destino de una foto ya enviada retira la copia de la OT anterior, deja una propuesta y exige un nuevo envío. Para volver a personas se desmarca material y se guarda una identificación válida. La asignación de material es individual; el envío puede incluir varias fotos listas.
+
+Bases anteriores a 0089 no consultan la tabla adicional: mantienen el flujo por tareo y deshabilitan material con explicación. La migración no altera fotos ni asignaciones existentes y bloquea un downgrade que perdería destinos manuales. El envío de material sólo se habilita para fotos almacenadas del archivo diario que cuentan con el contrato de copias 0088.
+
+Validación local: 39 pruebas del flujo existente, cuatro de material, cuatro de migraciones, 22 frontend, compilación y detector sin hallazgos. Cubren original conservado, respuesta perdida sin duplicar copia, cambio de OT con autorización nueva, conversión a personas, versiones obsoletas y compatibilidad 0088 sin tabla adicional. Recorrido IAB a 1440×900 y 412×915 con datos ficticios; capturas `output/qa/photos-material/desktop-material.png` y `mobile-material.png`. Esta ampliación y su migración no se han desplegado ni ejecutado en Azure o Docker; el despliegue previo continúa en 0088.

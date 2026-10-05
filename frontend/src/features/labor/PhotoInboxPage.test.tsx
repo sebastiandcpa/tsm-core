@@ -7,13 +7,14 @@ import { SessionProvider } from '../../shared/session'
 import { PhotoInboxPage } from './PhotoInboxPage'
 
 const user = { id: 7, display_name: 'Administrador', roles: ['administrador_sistema'], permissions: ['production.labor.view', 'production.labor.manage', 'photos.view', 'ot.view'] }
-const photo = { id: 1, nombre: 'ejemplo.png', captura: '2026-09-21T14:00:00+00:00', dia_carpeta: '2026-09-21', envio_autorizado: false, origen_captura: 'manual', almacenada: true, revisar_pendiente: false, estado: 'LISTA', motivo: 'Destino listo.', version: 1, personal: [{ id: 11, nombre: 'Ana Ejemplo' }], ot_id: 42, ot: 'DEMO-0001', proceso: 'Armado', tramos: [{ tramo_id: 7, version: 1, personal_id: 11 }], foto_publicada_id: null, miniatura_url: null }
+const photo = { id: 1, nombre: 'ejemplo.png', captura: '2026-09-21T14:00:00+00:00', dia_carpeta: '2026-09-21', envio_autorizado: false, origen_captura: 'manual', almacenada: true, revisar_pendiente: false, estado: 'LISTA', motivo: 'Destino listo.', version: 1, personal: [{ id: 11, nombre: 'Ana Ejemplo' }], ot_id: 42, ot: 'DEMO-0001', proceso: 'Armado', tramos: [{ tramo_id: 7, version: 1, personal_id: 11 }], foto_publicada_id: null, miniatura_url: null as string | null, supports_material: false, es_material: false, ot_material_id: null as number | null }
 function json(data: unknown, status = 200) { return { ok: status < 400, status, headers: new Headers({ 'content-type': 'application/json' }), json: async () => data } as Response }
-function setup(options: { failUpload?: boolean; storagePending?: boolean; readonly?: boolean; scope?: boolean; dayWork?: boolean; failDay?: boolean; manyPeople?: boolean; desktop?: boolean; drive?: boolean; published?: boolean } = {}) {
+function setup(options: { failUpload?: boolean; storagePending?: boolean; readonly?: boolean; scope?: boolean; dayWork?: boolean; failDay?: boolean; manyPeople?: boolean; desktop?: boolean; drive?: boolean; published?: boolean; material?: boolean; thumbnail?: boolean } = {}) {
   if (options.desktop) vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
   let published = !!options.published
   const mutations: { url: string; init: RequestInit }[] = []
-  const displayed = options.scope ? { ...photo, estructuras: [{ id: 81, ot_id: 42, codigo: 'M01', alcance_id: 91, sub_ot_id: 12, sub_ot: 'DEMO-0001-1', descripcion: 'Mástil', tipo_id: 3, tipo: 'A', tipo_nombre: 'Mástil 1.8 m', site_id: 4, site: 'Site A' }] } : photo
+  let displayed = options.scope ? { ...photo, estructuras: [{ id: 81, ot_id: 42, codigo: 'M01', alcance_id: 91, sub_ot_id: 12, sub_ot: 'DEMO-0001-1', descripcion: 'Mástil', tipo_id: 3, tipo: 'A', tipo_nombre: 'Mástil 1.8 m', site_id: 4, site: 'Site A' }] } : photo
+  displayed = { ...displayed, ...(options.material ? { supports_material: true } : {}), ...(options.thumbnail ? { miniatura_url: '/api/v1/production/photo-inbox/1/thumbnail?token=demo' } : {}) }
   vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => {
     if (url.includes('/roster')) return json({ data: { personal: options.manyPeople ? Array.from({ length: 14 }, (_, i) => ({ id: i + 11, nombre: `Persona ${i + 1}`, codigo_trabajador: `DEMO-${i + 1}`, linea: i === 13 ? 'GRATING' : 'TELECOM', puesto_principal: null, puestos_secundarios: [] })) : [{ id: 11, nombre: 'Ana Ejemplo', codigo_trabajador: 'DEMO-001', puesto_principal: null, puestos_secundarios: [] }], ots: [{ id: 42, ot: '2026-0100' }], procesos: [], centros_costo: [] } })
     if (url.includes('/daily?')) return options.failDay ? json({ error: { message: 'Consulta no disponible' } }, 503) : json({ data: { registros: options.dayWork ? [{ ot_id: 42, proceso_nombre: 'Armado', personal: { id: 11, nombre: 'Ana Ejemplo' } }, { ot_id: 42, proceso_nombre: 'Armado', personal: { id: 11, nombre: 'Ana Ejemplo' } }] : [], tramos: [], totales_por_persona: [] } })
@@ -25,6 +26,7 @@ function setup(options: { failUpload?: boolean; storagePending?: boolean; readon
       mutations.push({ url, init })
       if (options.failUpload && mutations.length === 1) throw new Error('Respuesta perdida')
       if (options.storagePending && mutations.length === 1) return json({ data: { ...photo, almacenada: false, estado: 'ALMACENAMIENTO', motivo: 'Reenvía el archivo.' } }, 202)
+      if (init.method === 'PATCH' && options.material) { const body = JSON.parse(String(init.body)); displayed = { ...displayed, es_material: body.es_material, ot_material_id: body.ot_material_id, ot_id: body.ot_material_id, ot: '2026-0100', personal: [], proceso: null as unknown as string, tramos: [], version: displayed.version + 1 }; return json({ data: displayed }) }
       if (url.endsWith('/identify')) return json({ data: { fotos: [photo] } })
       if (url.endsWith('/send')) { published = true; return json({ data: { fotos: [{ ...photo, estado: 'PUBLICADA', foto_publicada_id: 1 }] } }) }
       return json({ data: photo })
@@ -237,7 +239,7 @@ it('no envía una identificación anterior mientras haya personas en preparació
   fireEvent.click(await screen.findByRole('button', { name: 'Ver fotografía ejemplo.png' }))
   fireEvent.click(screen.getByRole('checkbox', { name: /Ana Ejemplo/ }))
   expect(screen.getByRole('button', { name: 'Realizar envíos · 1' })).toHaveProperty('disabled', true)
-  expect(screen.getByText('Asigna las personas elegidas antes de enviar.')).toBeTruthy()
+  expect(screen.getByText('Guarda los cambios de identificación o destino antes de enviar.')).toBeTruthy()
   expect(requests).toHaveLength(0)
 })
 
@@ -264,4 +266,43 @@ it('no muestra un acceso a la OT cuando el usuario no tiene permiso para verla',
   setup({ readonly: true, published: true })
   await screen.findByText('ejemplo.png')
   expect(screen.queryByRole('link', { name: 'Ver fotografías de la OT DEMO-0001' })).toBeNull()
+})
+
+
+it.each([true, false])('asigna material sin personas y bloquea el envío hasta guardar la OT (escritorio %s)', async desktop => {
+  const requests = setup({ desktop, material: true })
+  await screen.findByRole('checkbox', { name: 'Seleccionar ejemplo.png' })
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Seleccionar ejemplo.png' }))
+  if (!desktop) fireEvent.click(screen.getByRole('button', { name: 'Identificar personas' }))
+  fireEvent.click(screen.getByRole('checkbox', { name: /Fotografía de material/ }))
+  expect(screen.queryByRole('checkbox', { name: /Ana Ejemplo/ })).toBeNull()
+  expect(screen.getByRole('button', { name: 'Guardar OT del material' }).hasAttribute('disabled')).toBe(true)
+  fireEvent.click(screen.getByRole('button', { name: /Orden de trabajo:/ }))
+  fireEvent.click(screen.getByRole('option', { name: '2026-0100' }))
+  expect(screen.queryByRole('listbox')).toBeNull()
+  if (desktop) expect(screen.getByRole('button', { name: 'Realizar envíos · 1' }).hasAttribute('disabled')).toBe(true)
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar OT del material' }))
+  await screen.findByText('OT del material guardada. La foto está lista para enviar una copia.')
+  expect(requests).toHaveLength(1)
+  expect(requests[0].init.method).toBe('PATCH')
+  const values = JSON.parse(String(requests[0].init.body))
+  expect(values).toMatchObject({ es_material: true, ot_material_id: 42, personal_ids: [], version: 1 })
+  expect(values).not.toHaveProperty('captura')
+  await waitFor(() => expect(screen.getByRole('button', { name: desktop ? 'Realizar envíos · 1' : 'Revisar envío · 1 lista' }).hasAttribute('disabled')).toBe(false))
+  if (desktop) fireEvent.click(screen.getByRole('button', { name: 'Realizar envíos · 1' }))
+  else {
+    fireEvent.click(screen.getByRole('button', { name: 'Revisar envío · 1 lista' }))
+    expect(screen.getByRole('table').textContent).toContain('Material')
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar 1 foto a las OT' }))
+  }
+  await waitFor(() => expect(requests).toHaveLength(2))
+  expect(JSON.parse(String(requests[1].init.body))).toMatchObject({ fotos: [{ id: 1, version: 2, tramos: [] }] })
+})
+
+it('solicita miniaturas nítidas para la galería y la inspección sin perder parámetros existentes', async () => {
+  setup({ desktop: true, thumbnail: true })
+  const gallery = await screen.findByAltText('Vista previa de ejemplo.png')
+  expect(gallery.getAttribute('src')).toBe('/api/v1/production/photo-inbox/1/thumbnail?token=demo&size=640')
+  fireEvent.click(screen.getByRole('button', { name: 'Ver fotografía ejemplo.png' }))
+  expect(screen.getByAltText('Foto seleccionada: ejemplo.png').getAttribute('src')).toContain('&size=1024')
 })
