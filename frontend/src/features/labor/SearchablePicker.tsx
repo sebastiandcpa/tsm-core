@@ -50,14 +50,15 @@ interface Props {
   compact?: boolean
   ariaLabel?: string
   disabled?: boolean
-  /** Touch flow: only an explicit toggle (or another picker) dismisses the list. */
+  /** Touch flow: ignore outside taps and focus changes. */
   persistent?: boolean
+  closeOnSelect?: boolean
   expanded?: boolean
   onExpandedChange?: (expanded: boolean) => void
 }
 
 export const SearchablePicker = forwardRef<HTMLButtonElement, Props>(function SearchablePicker({
-  id, step, label, placeholder, searchLabel, emptyLabel, value, options, onChange, compact = false, ariaLabel, disabled = false, persistent = false, expanded, onExpandedChange,
+  id, step, label, placeholder, searchLabel, emptyLabel, value, options, onChange, compact = false, ariaLabel, disabled = false, persistent = false, closeOnSelect = !persistent, expanded, onExpandedChange,
 }: Props, triggerRef) {
   const fullLabel = step ? `${step} · ${label}` : label
   const [localOpen, setLocalOpen] = useState(false)
@@ -106,7 +107,7 @@ export const SearchablePicker = forwardRef<HTMLButtonElement, Props>(function Se
 
   function choose(option: PickerOption) {
     onChange(option.value)
-    if (!persistent) {
+    if (closeOnSelect) {
       setQuery('')
       setOpen(false)
       buttonRef.current?.focus()

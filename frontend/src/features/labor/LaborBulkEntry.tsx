@@ -36,7 +36,7 @@ export function LaborBulkEntry({ roster, date, initialOrder = '', requestedPerso
   const [activeRow, setActiveRow] = useState(0)
   const [openedPicker, setOpenedPicker] = useState<string | null>(null)
   function touchPicker(id: string) {
-    return guided ? { persistent: true, expanded: openedPicker === id, onExpandedChange: (open: boolean) => setOpenedPicker(current => open ? id : current === id ? null : current) } : {}
+    return guided ? { persistent: true, closeOnSelect: !id.endsWith('-worker'), expanded: openedPicker === id, onExpandedChange: (open: boolean) => setOpenedPicker(current => open ? id : current === id ? null : current) } : {}
   }
   useEffect(() => { setOpenedPicker(null) }, [step, activeRow, guided, hidden])
   const guideTitle = useRef<HTMLHeadingElement>(null)
