@@ -34,9 +34,9 @@ def storage(app, plant, ids):
 def test_plant_keeps_tareo_but_cannot_open_or_change_photo_inbox(app, client, ids, plant):
     assert client.get(BASE + '/roster').status_code == 200
     assert client.get(BASE + '/daily?fecha=2026-09-21').status_code == 200
-    for path in ('?fecha=2026-09-21', '/calendar?mes=2026-09', '/1/thumbnail', '/queue'):
+    for path in ('?fecha=2026-09-21', '/calendar?mes=2026-09', '/1/thumbnail', '/queue', '/drive?mes=2026-09'):
         assert client.get(INBOX + path).status_code == 403
-    for path in ('', '/identify', '/send', '/1/retry'):
+    for path in ('', '/identify', '/send', '/1/retry', '/drive/day', '/drive/sync'):
         assert client.post(INBOX + path, json={}).status_code == 403
     assert client.patch(INBOX + '/1', json={}).status_code == 403
     assert create(client, payload(plant, ids))['hora_inicio'] == '08:00'

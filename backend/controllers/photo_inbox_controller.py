@@ -30,6 +30,59 @@ def folder_day_expression():
 
 
 def register_photo_inbox_routes(bp, api_error, permission_required):
+    @bp.get('/production/photo-inbox/drive')
+    @permission_required('production.labor.view')
+    @permission_required('photos.view')
+    def inbox_drive():
+        from services.photo_drive_sync import drive_status
+        try:
+            month = request.args.get('mes', '')
+            date.fromisoformat(month + '-01')
+            return jsonify({'data': drive_status(month)})
+        except ValueError:
+            return api_error('INVALID_MONTH', 'Selecciona un mes válido.', 409)
+
+    @bp.post('/production/photo-inbox/drive/sync')
+    @permission_required('production.labor.manage')
+    @permission_required('photos.view')
+    def inbox_drive_sync():
+        from services.photo_drive_sync import sync_day
+        try:
+            values = request.get_json(silent=True)
+            if not isinstance(values, dict):
+                raise ProductionLaborError('Selecciona la fecha de la carpeta.')
+            day = work_date_input(values.get('fecha'), 'fecha')
+            return jsonify({'data': sync_day(day, current_user.id)})
+        except ProductionLaborError as error:
+            db.session.rollback()
+            return api_error(error.code, str(error), 409)
+        except Exception as error:
+            db.session.rollback()
+            current_app.logger.warning('photo_drive_sync_failed error_type=%s', type(error).__name__)
+            return api_error('DRIVE_UNAVAILABLE', 'No se pudo sincronizar la carpeta del día. Reintenta.', 503)
+
+    @bp.post('/production/photo-inbox/drive/day')
+    @permission_required('production.labor.manage')
+    @permission_required('photos.view')
+    def inbox_drive_day():
+        from services.photo_drive_sync import require_drive_sources
+        try:
+            require_drive_sources()
+            values = request.get_json(silent=True)
+            if not isinstance(values, dict):
+                raise ProductionLaborError('Selecciona la fecha de la carpeta.')
+            day = work_date_input(values.get('fecha'), 'fecha')
+            folder = get_storage().ensure_day(day)
+            db.session.commit()
+            return jsonify({'data': dict(folder, url=f"https://drive.google.com/drive/folders/{folder['id']}")})
+        except ProductionLaborError as error:
+            db.session.rollback()
+            return api_error(error.code, str(error), 409)
+        except Exception as error:
+            db.session.rollback()
+            current_app.logger.warning('photo_drive_day_failed error_type=%s', type(error).__name__)
+            return api_error('DRIVE_UNAVAILABLE', 'No se pudo crear la carpeta. Actualiza la bandeja antes de reintentar.', 503)
+
     @bp.get('/production/photo-inbox')
     @permission_required('production.labor.view')
     @permission_required('photos.view')
@@ -177,7 +230,8 @@ def register_photo_inbox_routes(bp, api_error, permission_required):
             photo = db.session.get(PhotoInbox, photo_id)
             if photo is None or not photo.almacenada:
                 return api_error('NOT_FOUND', 'La imagen todavía no está disponible.', 404)
-            content, mime = get_storage().thumbnail(photo)
+            from services.drive_media import normalize_size
+            content, mime = get_storage().thumbnail(photo, normalize_size(request.args.get('size')))
             response = send_file(io.BytesIO(content), mimetype=mime)
             response.headers['Cache-Control'] = 'private, max-age=3600'
             return response

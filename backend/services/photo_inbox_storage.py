@@ -1,14 +1,15 @@
-"""Drive storage exclusively for files created by this inbox.
+"""Scoped Drive originals and exclusively owned publication copies.
 
 Pre-generated IDs survive lost upload replies; bytes never overwrite a file.
 """
 import io
 import os
 import re
+import hashlib
 
 from flask import current_app
 from googleapiclient.errors import HttpError
-from googleapiclient.http import MediaIoBaseUpload
+from googleapiclient.http import MediaIoBaseUpload, MediaIoBaseDownload
 
 
 class InboxStorageError(RuntimeError):
@@ -30,6 +31,60 @@ class DriveInboxStorage:
 
     def allocate_id(self):
         return self.service.files().generateIds(count=1, space='drive', type='files').execute()['ids'][0]
+
+    def children(self, parent, *, folders=False):
+        """Complete bounded listings, scoped to one configured-root descendant."""
+        kind = "mimeType = 'application/vnd.google-apps.folder'" if folders else "mimeType != 'application/vnd.google-apps.folder'"
+        rows, token = [], None
+        while True:
+            result = self.service.files().list(q=f"'{parent}' in parents and trashed = false and {kind}",
+                fields='nextPageToken,files(id,name,mimeType,size,md5Checksum,parents,appProperties,imageMediaMetadata)',
+                pageSize=1000, pageToken=token, supportsAllDrives=True, includeItemsFromAllDrives=True).execute()
+            rows.extend(result.get('files', []))
+            token = result.get('nextPageToken')
+            if len(rows) > 10000:
+                raise InboxStorageError('La carpeta supera 10 000 elementos. Divide la colección antes de sincronizar.')
+            if not token:
+                return rows
+
+    def day_folders(self, month):
+        from services.photo_drive_sync import parse_folder_day
+        roots = self.children(self.folder_id, folders=True)
+        candidates = list(roots)
+        for row in roots:
+            if row['name'] == month:
+                candidates.extend(self.children(row['id'], folders=True))
+        return [dict(row, fecha=parsed.isoformat()) for row in candidates
+                if (parsed := parse_folder_day(row['name'])) and parsed.strftime('%Y-%m') == month]
+
+    def ensure_day(self, day):
+        """Reuse manual d/m/yyyy folders as well as old month/day layouts."""
+        self._day_lock(day)
+        existing = [f for f in self.day_folders(day.strftime('%Y-%m')) if f['fecha'] == day.isoformat()]
+        if existing:
+            return sorted(existing, key=lambda f: f['id'])[0]
+        created = self.service.files().create(body={'name': day.strftime('%d-%m-%Y'),
+            'mimeType': 'application/vnd.google-apps.folder', 'parents': [self.folder_id]},
+            fields='id,name', supportsAllDrives=True).execute()
+        return dict(created, fecha=day.isoformat())
+
+    def _day_lock(self, day):
+        from db_config import db
+        from sqlalchemy import text
+        if db.engine.dialect.name == 'postgresql':
+            lock = int.from_bytes(hashlib.sha256(f'{self.folder_id}:{day:%Y-%m}'.encode()).digest()[:8], 'big', signed=True)
+            db.session.execute(text('SELECT pg_advisory_xact_lock(:key)'), {'key': lock})
+
+    def read_original(self, file_id):
+        from services.photo_inbox import MAX_BYTES
+        stream = io.BytesIO()
+        downloader = MediaIoBaseDownload(stream, self.service.files().get_media(fileId=file_id, supportsAllDrives=True), chunksize=512 * 1024)
+        done = False
+        while not done:
+            _, done = downloader.next_chunk()
+            if stream.tell() > MAX_BYTES:
+                raise InboxStorageError('La foto supera 12 MB.')
+        return stream.getvalue()
 
     def day_folder(self, day):
         # Serialize folder creation across plant users in PostgreSQL. The
@@ -55,16 +110,85 @@ class DriveInboxStorage:
     def metadata(self, photo):
         try:
             data = self.service.files().get(fileId=photo.drive_file_id,
-                fields='id,parents,trashed,mimeType,appProperties', supportsAllDrives=True).execute()
+                fields='id,parents,trashed,mimeType,appProperties,md5Checksum', supportsAllDrives=True).execute()
         except HttpError as error:
             if error.resp.status == 404:
                 return None
             raise
         properties = data.get('appProperties') or {}
+        from models.photo_inbox import drive_source
+        source = drive_source(photo) if getattr(photo, 'id', None) else None
+        if source and source.importada:
+            if (data.get('trashed') or data.get('mimeType') != photo.mime_type
+                    or data.get('md5Checksum') != source.md5
+                    or set(data.get('parents') or []) != {photo.carpeta_origen_id}):
+                raise InboxStorageError('El original de Drive cambió. Revisa la foto en su carpeta del día.')
+            return data
         if (data.get('trashed') or properties.get('tsm_photo') != photo.token
                 or properties.get('sha256') != photo.sha256 or data.get('mimeType') != photo.mime_type):
             raise InboxStorageError('El archivo no coincide con esta fotografía de bandeja.')
         return data
+
+    def copy_to(self, photo, target):
+        """Create identical bytes under a reserved id; never move the original."""
+        from models.photo_inbox import drive_source
+        source = drive_source(photo)
+        if not source:
+            raise InboxStorageError('Falta la reserva de copia de esta foto.')
+        original = self.metadata(photo)
+        if not original:
+            raise InboxStorageError('El original ya no está disponible.')
+        copy = self._copy_metadata(photo, source)
+        if copy is None:
+            content = self.read_original(photo.drive_file_id)
+            if hashlib.sha256(content).hexdigest() != photo.sha256:
+                raise InboxStorageError('El contenido del original cambió; no se enviará una copia distinta.')
+            try:
+                self.service.files().create(body={'id': source.copia_drive_id, 'name': photo.nombre,
+                    'mimeType': photo.mime_type, 'parents': [target],
+                    'appProperties': {'tsm_photo_copy': photo.token, 'sha256': photo.sha256, 'source': photo.drive_file_id, 'tsm_copy_target': target}},
+                    media_body=MediaIoBaseUpload(io.BytesIO(content), mimetype=photo.mime_type, resumable=False),
+                    fields='id', supportsAllDrives=True).execute()
+            except HttpError as error:
+                if error.resp.status != 409 or self._copy_metadata(photo, source) is None:
+                    raise
+            copy = self._copy_metadata(photo, source)
+        if copy is None:
+            raise InboxStorageError('No se pudo confirmar la copia enviada.')
+        self._move_copy(photo, source, copy, target)
+        return source.copia_drive_id
+
+    def _copy_metadata(self, photo, source):
+        try:
+            data = self.service.files().get(fileId=source.copia_drive_id,
+                fields='id,parents,trashed,mimeType,appProperties', supportsAllDrives=True).execute()
+        except HttpError as error:
+            if error.resp.status == 404:
+                return None
+            raise
+        props = data.get('appProperties') or {}
+        if (data.get('trashed') or data.get('mimeType') != photo.mime_type or props.get('tsm_photo_copy') != photo.token
+                or props.get('sha256') != photo.sha256 or props.get('source') != photo.drive_file_id):
+            raise InboxStorageError('La copia no pertenece a esta fotografía.')
+        return data
+
+    def _move_copy(self, photo, source, data, target):
+        parents = data.get('parents') or []
+        allowed = {self.folder_id, source.copia_parent_id, target, (data.get('appProperties') or {}).get('tsm_copy_target')} - {None}
+        if not parents or any(p not in allowed for p in parents):
+            raise InboxStorageError('La copia cambió de carpeta. Revisa su almacenamiento.')
+        if set(parents) != {target}:
+            self.service.files().update(fileId=source.copia_drive_id, addParents=target,
+                body={'appProperties': {**(data.get('appProperties') or {}), 'tsm_copy_target': target}},
+                removeParents=','.join(p for p in parents if p != target), fields='id', supportsAllDrives=True).execute()
+        source.copia_parent_id = target
+
+    def withdraw_copy(self, photo):
+        from models.photo_inbox import drive_source
+        source = drive_source(photo)
+        data = self._copy_metadata(photo, source)
+        if data:
+            self._move_copy(photo, source, data, self.folder_id)
 
     def put(self, photo, content):
         if self.metadata(photo) is not None:
@@ -99,9 +223,9 @@ class DriveInboxStorage:
             removeParents=','.join(parent for parent in parents if parent != target),
             fields='id,parents', supportsAllDrives=True).execute()
 
-    def thumbnail(self, photo):
+    def thumbnail(self, photo, size=320):
         from services.drive_media import fetch_thumbnail
-        return fetch_thumbnail(self.service, photo.drive_file_id, 320)
+        return fetch_thumbnail(self.service, photo.drive_file_id, size)
 
 
 def get_storage():

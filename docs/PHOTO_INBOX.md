@@ -1,25 +1,36 @@
-# Galería de fotografías por mes y día — prototipo local
+# Fotografías de planta — bandeja Drive e identificación por tareo
 
-## Flujo de planta
+## Flujo del administrador (contrato vigente 05/10/2026)
 
-1. Mes y día organizan la colección. Se cargan hasta 50 archivos juntos; cada archivo mantiene su propia clave de reintento. Los archivos completados no vuelven a subirse cuando otro falla.
-2. Las fotografías se muestran en una galería. La selección de varias permite reemplazar su identificación con uno a doce IDs de trabajadores. No se renombra el archivo ni se pide OT/proceso.
-3. El tareo propone el destino usando exactamente un tramo activo por trabajador en la captura, con intervalo `[inicio, fin)`. Todos deben coincidir en OT y proceso. Falta de personas, reloj desconocido, hora futura, destinos distintos o tramos faltantes mantienen la foto pendiente.
-4. «Revisar envío» presenta foto, personas, OT y proceso. «Enviar fotos a las OT» autoriza sólo las propuestas completas revisadas. El servidor vuelve a verificar versión, destino y versiones de tramos bajo bloqueos antes de autorizar; si cambia una, no autoriza ninguna de la selección.
+1. Abrir **Bandeja de fotografías**: enlace a la raíz Drive configurada en el servidor. Crear allí una carpeta del día (por ejemplo `5/10/2026`) y cargar los JPG, PNG o WEBP. También se puede crear/reutilizar el día desde la aplicación; «Subir fotos» sigue disponible como alternativa.
+2. Abrir el día en Fotografías de planta. La aplicación consulta Drive y sincroniza al entrar, volver a la ventana y cada 30 segundos mientras esté inactiva. «Sincronizar Drive» permite actualizar explícitamente. Mes/día y selección son independientes del reloj de captura.
+3. Seleccionar una fotografía o un lote del mismo equipo. Identificar de uno a doce IDs de trabajadores. El nombre se guarda como identificación; no se renombra ni modifica el original de Drive. Guardar personas sólo recalcula el destino, nunca publica.
+4. El tareo propone OT/proceso con exactamente un tramo activo por persona en el instante de captura, intervalo `[inicio, fin)`. Todas las personas de una misma foto deben coincidir. El panel muestra la captura y los horarios/horas del tramo; estas horas provienen del tareo, no de la fotografía.
+5. **Realizar envíos** en escritorio autoriza las propuestas visibles completas seleccionadas. En móvil se revisan primero los destinos y se pulsa «Enviar N fotos a las OT». Si hay identificación en preparación, el envío se bloquea hasta guardarla. El servidor vuelve a comprobar versiones de fotos y tramos bajo bloqueo antes de autorizar; una propuesta obsoleta rechaza el lote.
+6. El envío crea una **copia idéntica** en `FOTOGRAFIAS` de la OT. El original conserva su ID y su carpeta diaria. Cada foto tiene un ID de copia reservado y persistido: repetir una respuesta perdida o reintentar no genera otra copia. Identificar, importar o completar el tareo no autoriza un envío.
+7. Una foto publicada con ID de copia confirmado muestra su número de OT como enlace directo al detalle con la sección **Fotografías** seleccionada. Está disponible en la tarjeta, el inspector de escritorio y la vista ampliada móvil para usuarios con permiso `ot.view`; los destinos pendientes siguen como texto.
 
-Identificar o completar tareo no publica automáticamente nuevas cargas diarias. Las publicaciones individuales antiguas conservan su comportamiento. El envío autorizado puede reintentarse sin duplicar archivos ni publicaciones. Si cambia el destino después de autorizar, incluso durante un envío fallido, se revoca esa autorización y se exige otra revisión. Si ya estaba publicada, la foto vuelve a su día; un retiro manual no se republica.
+Ejemplo: Juan aparece en la captura de las 10:00, su tramo de 08:00 a 12:00 pertenece a la OT 2026-0110 / Armado. Subir a las 16:00 no cambia el cruce. Una foto a las 14:00 puede corresponder a otra OT si Juan cambió de trabajo. La foto no demuestra cuatro horas trabajadas: esas horas ya están registradas en el tareo.
 
-## Día de carpeta y reloj de captura
+## Captura y archivo diario
 
-`dia_carpeta` es estable y se elige al cargar. La fecha/hora real se obtiene de Timestamp en el nombre o EXIF, o se confirma individualmente. La hora local usa America/Lima, UTC−5. El día elegido y la fecha de subida nunca sustituyen la captura para cruzar con tareo. Una corrección de reloj conserva el día de carpeta.
+El reloj se obtiene de EXIF o de un Timestamp de 13 dígitos en el nombre; también se puede confirmar manualmente en hora de Perú. No se usa la hora de carga ni el día de carpeta como evidencia de captura. No hay reconocimiento facial ni lectura automática del reloj estampado en píxeles. Una imagen sin reloj fiable queda pendiente aunque ya esté identificada.
 
-Una repetición idéntica por SHA conserva el primer día, los IDs de participantes y el archivo existente. La búsqueda mensual agrega conteos por día y publicación. La galería incluye paginación de 200 entradas por página; «Seleccionar esta página» tiene ese alcance y el filtro también trabaja sobre la página actual.
+El día archivado permanece estable al corregir el reloj. Una repetición idéntica por SHA conserva el primer registro y su identificación; no crea una segunda entrada diaria. La galería pagina 200 fotos; filtros y «Seleccionar esta página» tienen ese alcance.
 
-## Drive
+## Sincronización Drive y conservación del original
 
-Configurar `PHOTO_INBOX_DRIVE_FOLDER_ID` como raíz autorizada. Las cargas diarias crean/usan `YYYY-MM / DD-MM-YYYY` bajo esa raíz. En PostgreSQL la creación de carpetas se serializa mediante bloqueo transaccional por raíz y mes. Drive no admite `/` literal como delimitador de carpeta; la UI muestra fechas locales y Drive usa guiones.
+Configurar `PHOTO_INBOX_DRIVE_FOLDER_ID` con el ID de **BANDEJA FOTOGRAFÍAS**, accesible por la integración Drive existente. Sólo se explora esa raíz y sus carpetas mensuales conocidas. Se reconocen `5/10/2026`, `5/10/26`, `05-10-2026` y `2026-10-05`, además del formato anterior `YYYY-MM / DD-MM-YYYY`. La creación desde la aplicación reutiliza una carpeta existente para el día; si no existe crea `DD-MM-YYYY` directamente bajo la raíz. No se cambian los nombres de carpetas manuales.
 
-Se reserva y persiste el ID Drive antes de subir bytes. Token y SHA en appProperties acreditan que el archivo pertenece a esta bandeja; no se sobrescriben archivos ajenos. El envío mueve ese mismo ID a la carpeta FOTOGRAFIAS de su OT, mediante la configuración anual existente. La galería por día conserva la referencia aunque el archivo cambie físicamente de carpeta. Una retirada por corrección vuelve a `carpeta_origen_id`. Cambios externos a carpetas no autorizadas requieren revisión del almacenamiento.
+`GET /api/v1/production/photo-inbox/drive?mes=YYYY-MM` lista las carpetas y el estado. `POST .../drive/sync` importa referencias del día indicado con `fecha`; `POST .../drive/day` crea/reutiliza una carpeta tras una acción explícita. Lectura exige `production.labor.view` y `photos.view`; sincronizar/crear exige `production.labor.manage` y `photos.view`.
+
+Cada sincronización admite hasta 25 fotos nuevas para limitar descargas. Si quedan más, el resultado y la UI piden sincronizar nuevamente. Los errores se muestran por archivo; los éxitos anteriores se conservan. Las listas Drive se paginan y rechazan más de 10 000 elementos por carpeta, sin truncar silenciosamente. Se mantienen límites de 12 MB y 13 megapíxeles por imagen.
+
+Las imágenes importadas se verifican por MD5 y carpeta original; la copia vuelve a comprobar los bytes por SHA. No se añaden appProperties al original importado. Las copias propias llevan token, SHA y referencia al original; un ID ajeno no se sobrescribe ni mueve. Corregir/invalidar el tareo retira la copia de la OT y la conserva bajo la raíz de bandeja; revoca la autorización. El original diario permanece intacto y se requiere un nuevo envío.
+
+La revisión **20261005_0088**, posterior a 0087, agrega `origen_drive_fotografia_bandeja` y no reescribe publicaciones existentes. Las cargas diarias nuevas e importadas usan copias. La sincronización puede reservar una copia para cargas diarias anteriores aún presentes y sin publicar. Las publicaciones individuales antiguas y los archivos que ya fueron movidos conservan el comportamiento legado, señalado por `tipo_envio: movimiento` y una advertencia de la UI. Una bajada de revisión se bloquea si hay historial de originales/copias.
+
+Sin 0088 la galería conserva su compatibilidad y deshabilita la sincronización/carpeta con aviso. **No se ha aplicado la migración ni verificado el acceso a la bandeja real en esta entrega local.** El administrador aportó el enlace de BANDEJA FOTOGRAFÍAS y su ID se guardó en `.env.local` (ignorado por Git). No hay credenciales Drive completas disponibles en este entorno local; la comprobación de acceso se detuvo antes de realizar cambios externos. Antes de activar, aplicar la revisión mediante el procedimiento de migraciones del proyecto y verificar lectura/copia con la cuenta Drive configurada en un entorno de prueba. No se desplegó esta entrega.
 
 ## Cola y recuperación
 
@@ -33,9 +44,9 @@ Los cambios de tareo encolan duraderamente las fotografías afectadas dentro de 
 
 Las fotos sin autorización sólo actualizan la propuesta. Los errores de Drive no revierten las horas. Un almacenamiento incompleto requiere volver a enviar los bytes del mismo archivo y la misma clave; el consumidor procesa archivos ya almacenados. Los reintentos y el estado necesitan la revisión `20261002_0084`; sin ella el consumo sigue como antes, sin espera creciente.
 
-La autorización por lote y la identificación usan claves de operación y versiones. La identificación es atómica en base de datos; los movimientos externos son por foto y pueden completar parcialmente. El resultado conserva las autorizaciones fallidas para reintentar. Historial inmutable registra identificación, propuestas, autorización y publicación.
+La autorización por lote y la identificación usan claves de operación y versiones. La identificación es atómica en base de datos; las operaciones externas son por foto y pueden completar parcialmente. El resultado conserva las autorizaciones fallidas para reintentar. Historial inmutable registra identificación, propuestas, autorización y publicación.
 
-## Datos y activación
+## Historial de la primera entrega local (anterior al contrato 0088)
 
 Migraciones locales: 0076 (tramos), 0077 (bandeja), 0079 (día, carpeta original, autorización). La revisión 0078 de Comercial se publicó aparte sobre 0075; no activa las capacidades locales. Cadena actual: 0075 → 0078 → 0076 → 0077 → 0079. No se han aplicado estas mejoras a Azure ni Neon; no hay commit/push de esta fase.
 
@@ -45,8 +56,15 @@ Validación de esta etapa: 51 pruebas backend distintas (lotes, reintentos, perm
 
 Las fotos no acreditan piezas, cantidades, materiales consumidos ni avance físico del packing list. Ese vínculo sigue siendo una etapa posterior.
 
-## Evidencia de la demo
+## Evidencia de la demo anterior
 
 El navegador confirmó dos envíos a OT distintas tras la revisión. Después, la selección nativa múltiple cargó un PNG de ejemplo y un WEBP repetido: el repetido conservó su publicación y la nueva foto quedó sin identificar y con reloj desconocido. Ese recorrido terminó con cuatro fotos y dos publicadas. La demo se reinició con el código final y sus tres ejemplos iniciales para permitir probar nuevamente el flujo. El PNG sintético preexistente está identificado como ejemplo; no es evidencia fabril.
 
 La revisión visual independiente devolvió `ship` para esta extensión Operate. Las capturas finales están en `.impeccable/review/photo-daily-*.jpg`; son viewports, con dimensiones de raster ligeramente reducidas por el navegador nativo. La captura móvil de galería y la tabla de revisión son suplementos desplazados. No hubo nuevos cambios visuales tras ese veredicto.
+
+
+## Validación de la mesa de administración
+
+58 pruebas backend afectadas pasaron (bandeja, lotes, importación, originales/copias, reintento tras respuesta perdida, retiro tras corrección y migraciones). La ampliación pasó 32 pruebas de importación acotada, permisos, adaptador y autoridad de esquema. Frontend: 16 pruebas, build y detector sin hallazgos. Revisión de UI en escritorio 1440 × 900 y móvil 412 × 915; las capturas están en `output/qa/photos-admin/`.
+
+La nueva demo `frontend/photo-local-preview.html` usa datos y Drive en memoria, reutiliza rasters ilustrativos existentes y marca su procedencia ficticia. Juan tiene capturas y destinos que dependen del tramo: 10:00 → 2026-0110 / Armado y 14:00 → 2026-0112 / Soldadura. Los resultados de la demo no acreditan acceso real a Drive ni concurrencia PostgreSQL.

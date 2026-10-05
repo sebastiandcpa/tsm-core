@@ -9,7 +9,7 @@ related_targets: ["frontend/src/features/labor/photoInbox.css", "frontend/src/fe
 
 - **Mode:** Operate.
 - **Scope:** nueva ruta `/labor/photos` dentro del mundo vigente de `DESIGN.md`, con verdad de producto en `PRODUCT.md`. Es una extensión local, sin reemplazo de identidad ni nuevos tokens globales.
-- **Audience and job:** personal de planta carga las fotografías del día antes de identificar trabajadores; después selecciona una o varias, asigna IDs, revisa las propuestas del tareo y autoriza explícitamente su envío a las OT.
+- **Audience and job:** administrador experto: carga el archivo diario en Drive, identifica trabajadores y envía copias a las OT usando el reloj de captura y los tramos del tareo. Escritorio es la mesa principal; móvil conserva identificación y acciones protegidas.
 - **Delivery:** galería diaria local con 0079 después de 0077. La demo usa SQLite desechable y almacenamiento Drive simulado; no se migró ni desplegó esta fase en producción. Asociación a piezas del packing list queda para después.
 
 ## Direction contract
@@ -20,7 +20,7 @@ OWN-WORLD: Existing mineral canvas, graphite and Figtree; one frame per native c
 
 STORY: Month and day, multi-file upload, select photographs, assign worker IDs in a batch, review proposed OT/process, send explicitly. Incomplete captures stay pending.
 
-FIRST VIEWPORT: Header and month, horizontal populated days plus native day control, flat upload strip, photo grid with 280px identification sidebar. Mobile stacks gallery then identification; batch review is a full-width flat table.
+FIRST VIEWPORT: Title and upload action, folder day and optional other days, state tabs, then photographs. Selected-photo actions stay visible above the mobile navigation. Upload, identification/correction and explicit delivery review use protected dialogs with scrollable bodies and fixed actions; day-work context is optional below the gallery.
 
 FORM: Local Operate extension of the incumbent world, fully specified by the user; no concept seed applies. No nested card shells. Native file/date/month/checkbox controls.
 
@@ -82,3 +82,41 @@ La revisión fresca conjunta pidió únicamente corregir el aviso verde previo a
 ### Final polish verdict
 
 The fresh reviewer scored the sole requested fix against the thirteen valid final captures: informational cyan now marks prepared assignment, with green reserved for persisted success; no regressions observed after shared outlined navigation and desktop-right return placement. disposition: ship, covering the scored fix. Remaining: clear. Final four-file frontend run passed 40 tests; final build and git diff --check passed. Local demo only, no commit or deployment in this polish pass.
+
+
+## Fotografías móvil — 05/10/2026
+
+Este contrato sustituye la composición de franja de carga y sidebar descrita en las entregas anteriores, manteniendo la identidad mineral/grafito/Figtree y la autoridad del backend.
+
+- La galería precede a las explicaciones de tareo. «Otros días» expande el mes y los días existentes en el flujo; no crea un panel flotante. La fecha de carpeta mantiene su significado y queda bloqueada con una carga pendiente.
+- Los estados usan controles horizontales con contadores de esta página. «Por revisar» reúne espera de tareo, revisión de datos y reintentos de archivo/envío, conservando la etiqueta específica en cada foto. Retiradas y publicadas siguen visibles en sus filtros; la selección excluye retiradas y fotos ya publicadas.
+- La galería plana usa tres columnas de escritorio, dos hasta 1100 px y una hasta 600 px. Las acciones de cada foto y su checkbox alcanzan 48 px. Una barra persistente conserva el número seleccionado, identificación y revisión, sobre el menú inferior móvil.
+- Identificación y corrección disponen de foco protegido, scroll interior, cabecera y acciones fijas. Tocar fuera no cierra. La lista de personas empieza por Telecom y permite cambiar a Grating/Todos, buscar por nombre/código y quitar personas seleccionadas sin perder el resto. El máximo de doce IDs se aplica también en la interfaz. La identificación se conserva al cerrar y volver a abrir; cancelar una corrección restaura la identificación en preparación.
+- La carga conserva nombres originales, bytes, claves y resultados por archivo al cerrar y reabrir. Una cola pendiente se reintenta sin volver a subir archivos almacenados ni sustituirlos por otra selección. Cancelar libera la cola; los archivos ya almacenados permanecen en la galería.
+- La revisión de envío muestra tabla en escritorio y filas etiquetadas en móvil. Identificar conserva la hora original; corregir usa hora de Perú. Publicar sigue requiriendo «Enviar N fotos a las OT», con versiones y tramos intactos. La actualización automática se pausa durante carga, identificación, corrección, revisión o selección activa.
+
+### Evidencia de esta iteración
+
+12 pruebas de galería pasan, incluyendo reintentos, autorización explícita, hora/versiones, lectura sola, consulta diaria fallida, selección persistente y límite de personas. Build correcto y detector sin hallazgos. Revisión visual en IAB a 1440 × 900, 491 × 668 y 390 × 844; controles principales de 48 px y sin desbordamiento de la página en 390 px. La selección del último trabajador mantuvo la ventana abierta y las acciones visibles. Una identificación y un envío explícito se recorrieron exclusivamente en la demo en memoria.
+
+Capturas: `output/qa/photos-mobile/galeria-escritorio.png`, `galeria-android.png`, `identificacion-movil.png`, `identificacion-android.png`, `revision-movil.png` y `revision-escritorio.png`. Revisión final en el propio hilo: listo para revisión local, sin cambio de identidad ni publicación externa. Android físico y Drive real quedan fuera de esta comprobación. La demo `photo-local-preview.html` reutiliza imágenes ilustrativas existentes y marca los datos y Drive como simulados; no valida las reglas de cruce del backend.
+
+
+## Contrato vigente: mesa de administración y originales Drive — 05/10/2026
+
+Este contrato sustituye el layout y el comportamiento de movimiento descritos arriba. Las evidencias anteriores son históricas; la autoridad actual del almacenamiento es `docs/PHOTO_INBOX.md` y la revisión 0088.
+
+- Escritorio desde 1100 px: envolvente de 1600 px con rail de archivo diario de 176 px, galería de dos columnas y un inspector de 320 px. Mes, fecha, carpeta Drive y días están juntos en el rail. La galería inicia sin formulario ni walkthrough; fotos y estados llevan el peso visual.
+- El inspector conserva imagen, captura, personas, OT/proceso y tramos en un cuerpo desplazable. Asignar IDs se hace allí mismo, sin modal. Destinos propuestos y «Realizar envíos» permanecen en un pie separado del scroll. Cambiar personas bloquea el envío hasta guardarlas; se envían sólo fotos listas seleccionadas con versiones y evidencia de tramos.
+- Debajo de 1100 px el rail pasa al flujo; días adicionales se expanden opcionalmente. Debajo de 600 px la galería ocupa una columna. Imagen ampliada, identificación y revisión usan diálogos con foco protegido, cierre explícito y acciones visibles; controles principales alcanzan 48 px. Selección permanece encima de la navegación móvil.
+- Drive se consulta al abrir y en refrescos de ventana/30 segundos sin edición ni selección activa. El original conserva ID, bytes y día; sólo la copia reservada se publica en la OT. Las propuestas usan captura verificada y tareo, nunca hora de subida. Legados que ya movían archivos mantienen advertencia explícita.
+- Nuevas carpetas diarias manuales se reconocen por fecha, sin renombrarlas. Importación acotada de 25 imágenes por sincronización, avisos por archivo, permisos y revisión de esquema; la UI explica la conexión pendiente en una base anterior.
+
+### Evidencia de cierre
+
+Recorrido en IAB a 1440 × 900 y 412 × 915. En la demo Juan a las 10:00 se identificó y obtuvo OT 2026-0110 / Armado, tramo 08:00–12:00 / 4 h. El panel mantiene el botón de envío visible; la adaptación móvil amplía fotos e identifica con acciones fijas. Sin desbordamiento horizontal de página. Capturas `output/qa/photos-admin/desktop-juan.png` y `mobile-identify.png`.
+
+16 pruebas frontend, build y detector (`[]`) pasan. La suite backend afectada pasó 58 pruebas; ampliación de importación acotada, permisos y autoridad de esquema pasó 32 pruebas. Revisión final en el propio hilo: apto para revisión local; sin publicación externa. La demo contiene personas y rasters ilustrativos de landing ficticios, con Drive simulado. La integración Drive real y PostgreSQL no se ejercitaron. El ID de bandeja aportado se guardó localmente fuera de Git. Activación pendiente de credenciales Drive completas locales y migración 0088; no se modificaron archivos remotos.
+## Acceso a fotografías de la OT — 05/10/2026
+
+El número de OT de una foto PUBLICADA con foto_publicada_id confirmado enlaza a /orders/{número}?section=photos, usando orderPath y respetando ot.view. Galería, inspector y vista ampliada móvil comparten el mismo destino; las propuestas pendientes no ofrecen enlace. La simulación local monta el detalle real de OT y muestra las fotos publicadas del día. Comprobado a 1440×900 y 412×915: la sección Fotografías queda seleccionada y muestra la copia ficticia. Evidencia: output/qa/photos-admin/ot-photographs-link.png. 19 pruebas de la bandeja y compilación correctas; detector sin hallazgos. No se realizó envío real a Drive ni despliegue.

@@ -54,3 +54,25 @@ def test_daily_batches_preserve_old_authorizations_and_guard_daily_history(tmp_p
         modules[1].downgrade()
         assert 'dia_carpeta' not in {row['name'] for row in sa.inspect(connection).get_columns('bandeja_fotografias')}
     engine.dispose()
+
+
+def test_drive_copy_revision_retains_original_rows_and_guards_history(tmp_path):
+    path = Path(__file__).resolve().parents[1] / 'migrations/versions/20261005_0088_photo_drive_sources.py'
+    spec = importlib.util.spec_from_file_location('drive_sources_revision', path)
+    revision = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(revision)
+    engine = sa.create_engine('sqlite:///' + (tmp_path / 'drive-migration.sqlite').as_posix())
+    with engine.begin() as connection:
+        connection.execute(sa.text('CREATE TABLE bandeja_fotografias (id INTEGER PRIMARY KEY)'))
+        connection.execute(sa.text('INSERT INTO bandeja_fotografias VALUES (7)'))
+        revision.op = Operations(MigrationContext.configure(connection))
+        revision.upgrade()
+        revision.upgrade()
+        assert connection.execute(sa.text('SELECT id FROM bandeja_fotografias')).scalar() == 7
+        connection.execute(sa.text("INSERT INTO origen_drive_fotografia_bandeja (foto_id, copia_drive_id) VALUES (7, 'reserved')"))
+        with pytest.raises(RuntimeError, match='historial'):
+            revision.downgrade()
+        connection.execute(sa.text('DELETE FROM origen_drive_fotografia_bandeja'))
+        revision.downgrade()
+        assert connection.execute(sa.text('SELECT id FROM bandeja_fotografias')).scalar() == 7
+    engine.dispose()

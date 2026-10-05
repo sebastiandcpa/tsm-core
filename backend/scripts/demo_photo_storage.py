@@ -10,15 +10,43 @@ class DemoPhotoStorage:
         self.files = {}
         self.fail_move = False
         self.lose_upload_reply = False
+        self.lose_copy_reply = False
+        self.folders = {}
 
     def allocate_id(self):
         return 'DEMO-' + uuid.uuid4().hex
 
     def day_folder(self, day):
-        return f'DEMO-INBOX/{day:%Y-%m}/{day:%d-%m-%Y}'
+        folder = f'DEMO-INBOX/{day:%Y-%m}/{day:%d-%m-%Y}'
+        self.folders[folder] = {'id': folder, 'name': day.strftime('%d-%m-%Y'), 'fecha': day.isoformat()}
+        return folder
+
+    def ensure_day(self, day):
+        matches = [f for f in self.folders.values() if f['fecha'] == day.isoformat()]
+        return matches[0] if matches else self.folders[self.day_folder(day)]
+
+    def day_folders(self, month):
+        return [f for f in self.folders.values() if f['fecha'].startswith(month)]
+
+    def children(self, parent, folders=False):
+        import hashlib
+        return [{'id': id, 'name': row.get('name', id), 'mimeType': row['mime'],
+                 'size': len(row['content']), 'md5Checksum': hashlib.md5(row['content']).hexdigest(),
+                 'parents': [parent], 'appProperties': {'tsm_photo_copy': row['token']} if row.get('copy') else {}}
+                for id, row in self.files.items() if row['parent'] == parent]
+
+    def read_original(self, file_id):
+        return self.files[file_id]['content']
 
     def metadata(self, photo):
         data = self.files.get(photo.drive_file_id)
+        from models.photo_inbox import drive_source
+        source = drive_source(photo)
+        if source and source.importada:
+            import hashlib
+            if data and data['parent'] == photo.carpeta_origen_id and hashlib.md5(data['content']).hexdigest() == source.md5:
+                return data
+            raise InboxStorageError('Original distinto.')
         if data and (data['token'] != photo.token or data['sha256'] != photo.sha256):
             raise InboxStorageError('Archivo distinto.')
         return data
@@ -43,6 +71,30 @@ class DemoPhotoStorage:
             raise InboxStorageError('Carpeta inesperada.')
         data['parent'] = target
 
-    def thumbnail(self, photo):
+    def thumbnail(self, photo, size=320):
         data = self.metadata(photo)
         return data['content'], data['mime']
+
+    def copy_to(self, photo, target):
+        from models.photo_inbox import drive_source
+        if self.fail_move:
+            raise TimeoutError('Simulated storage outage')
+        source = drive_source(photo)
+        original = self.metadata(photo)
+        if source.copia_drive_id not in self.files:
+            self.files[source.copia_drive_id] = {**original, 'parent': target, 'copy': True, 'token': photo.token, 'sha256': photo.sha256}
+        self.files[source.copia_drive_id]['parent'] = target
+        if self.lose_copy_reply:
+            self.lose_copy_reply = False
+            raise TimeoutError('Simulated lost copy reply')
+        source.copia_parent_id = target
+        return source.copia_drive_id
+
+    def withdraw_copy(self, photo):
+        from models.photo_inbox import drive_source
+        source = drive_source(photo)
+        if source.copia_drive_id in self.files:
+            if self.fail_move:
+                raise TimeoutError('Simulated storage outage')
+            self.files[source.copia_drive_id]['parent'] = self.folder_id
+            source.copia_parent_id = self.folder_id

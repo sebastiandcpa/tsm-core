@@ -1,30 +1,35 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { SessionProvider } from '../../shared/session'
 import { PhotoInboxPage } from './PhotoInboxPage'
 
-const user = { id: 7, display_name: 'Administrador', roles: ['administrador_sistema'], permissions: ['production.labor.view', 'production.labor.manage', 'photos.view'] }
+const user = { id: 7, display_name: 'Administrador', roles: ['administrador_sistema'], permissions: ['production.labor.view', 'production.labor.manage', 'photos.view', 'ot.view'] }
 const photo = { id: 1, nombre: 'ejemplo.png', captura: '2026-09-21T14:00:00+00:00', dia_carpeta: '2026-09-21', envio_autorizado: false, origen_captura: 'manual', almacenada: true, revisar_pendiente: false, estado: 'LISTA', motivo: 'Destino listo.', version: 1, personal: [{ id: 11, nombre: 'Ana Ejemplo' }], ot_id: 42, ot: 'DEMO-0001', proceso: 'Armado', tramos: [{ tramo_id: 7, version: 1, personal_id: 11 }], foto_publicada_id: null, miniatura_url: null }
 function json(data: unknown, status = 200) { return { ok: status < 400, status, headers: new Headers({ 'content-type': 'application/json' }), json: async () => data } as Response }
-function setup(options: { failUpload?: boolean; storagePending?: boolean; readonly?: boolean; scope?: boolean; dayWork?: boolean; failDay?: boolean } = {}) {
+function setup(options: { failUpload?: boolean; storagePending?: boolean; readonly?: boolean; scope?: boolean; dayWork?: boolean; failDay?: boolean; manyPeople?: boolean; desktop?: boolean; drive?: boolean; published?: boolean } = {}) {
+  if (options.desktop) vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
+  let published = !!options.published
   const mutations: { url: string; init: RequestInit }[] = []
   const displayed = options.scope ? { ...photo, estructuras: [{ id: 81, ot_id: 42, codigo: 'M01', alcance_id: 91, sub_ot_id: 12, sub_ot: 'DEMO-0001-1', descripcion: 'Mástil', tipo_id: 3, tipo: 'A', tipo_nombre: 'Mástil 1.8 m', site_id: 4, site: 'Site A' }] } : photo
   vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => {
-    if (url.includes('/roster')) return json({ data: { personal: [{ id: 11, nombre: 'Ana Ejemplo', codigo_trabajador: 'DEMO-001', puesto_principal: null, puestos_secundarios: [] }], ots: [{ id: 42, ot: '2026-0100' }], procesos: [], centros_costo: [] } })
+    if (url.includes('/roster')) return json({ data: { personal: options.manyPeople ? Array.from({ length: 14 }, (_, i) => ({ id: i + 11, nombre: `Persona ${i + 1}`, codigo_trabajador: `DEMO-${i + 1}`, linea: i === 13 ? 'GRATING' : 'TELECOM', puesto_principal: null, puestos_secundarios: [] })) : [{ id: 11, nombre: 'Ana Ejemplo', codigo_trabajador: 'DEMO-001', puesto_principal: null, puestos_secundarios: [] }], ots: [{ id: 42, ot: '2026-0100' }], procesos: [], centros_costo: [] } })
     if (url.includes('/daily?')) return options.failDay ? json({ error: { message: 'Consulta no disponible' } }, 503) : json({ data: { registros: options.dayWork ? [{ ot_id: 42, proceso_nombre: 'Armado', personal: { id: 11, nombre: 'Ana Ejemplo' } }, { ot_id: 42, proceso_nombre: 'Armado', personal: { id: 11, nombre: 'Ana Ejemplo' } }] : [], tramos: [], totales_por_persona: [] } })
+    if (url.includes('/drive?')) return json({ data: { enabled: !!options.drive, supports_sync: !!options.drive, reason: null, folders: options.drive ? [{ id: 'day', name: '21/9/2026', fecha: '2026-09-21', url: '/drive-day' }] : [], root_url: options.drive ? '/drive-root' : null } })
+    if (url.endsWith('/drive/sync')) { mutations.push({ url, init }); return json({ data: { imported: 0, existing: 1, has_more: false, errors: [], folder_count: 1 } }) }
+    if (url.endsWith('/drive/day')) { mutations.push({ url, init }); return json({ data: { id: 'new-day', name: '21/9/2026', fecha: '2026-09-21', url: '/drive-day' } }) }
     if (url.includes('/calendar')) return json({ data: { dias: [{ fecha: '2026-09-21', total: 1, listas: 1, publicadas: 0 }] } })
     if (init.method !== 'GET') {
       mutations.push({ url, init })
       if (options.failUpload && mutations.length === 1) throw new Error('Respuesta perdida')
       if (options.storagePending && mutations.length === 1) return json({ data: { ...photo, almacenada: false, estado: 'ALMACENAMIENTO', motivo: 'Reenvía el archivo.' } }, 202)
       if (url.endsWith('/identify')) return json({ data: { fotos: [photo] } })
-      if (url.endsWith('/send')) return json({ data: { fotos: [{ ...photo, estado: 'PUBLICADA' }] } })
+      if (url.endsWith('/send')) { published = true; return json({ data: { fotos: [{ ...photo, estado: 'PUBLICADA', foto_publicada_id: 1 }] } }) }
       return json({ data: photo })
     }
-    return json({ data: { fotos: [displayed], hay_mas: false, total: 1, next_offset: null } })
+    return json({ data: { fotos: [published ? { ...displayed, estado: 'PUBLICADA', foto_publicada_id: 1 } : displayed], hay_mas: false, total: 1, next_offset: null } })
   }))
   render(<MemoryRouter><SessionProvider user={options.readonly ? { ...user, permissions: ['production.labor.view', 'photos.view'] } : user}><PhotoInboxPage /></SessionProvider></MemoryRouter>)
   return mutations
@@ -34,7 +39,8 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 
 it('sube varias fotos sin pedir personas ni OT y reintenta únicamente archivos pendientes', async () => {
   const requests = setup({ failUpload: true })
-  await screen.findByRole('heading', { name: 'Identificar personas' })
+  await screen.findByRole('button', { name: 'Subir fotos' })
+  fireEvent.click(screen.getByRole('button', { name: 'Subir fotos' }))
   await userEvent.upload(screen.getByLabelText('Fotografías del día'), [new File(['a'], 'a.png', { type: 'image/png' }), new File(['b'], 'b.png', { type: 'image/png' })])
   fireEvent.click(screen.getByRole('button', { name: 'Subir 2 fotos' }))
   await screen.findByText(/1 de 2 fotos almacenadas/)
@@ -52,7 +58,8 @@ it('sube varias fotos sin pedir personas ni OT y reintenta únicamente archivos 
 
 it('conserva bytes y clave si la respuesta confirma almacenamiento pendiente', async () => {
   const requests = setup({ storagePending: true })
-  await screen.findByRole('heading', { name: 'Identificar personas' })
+  await screen.findByRole('button', { name: 'Subir fotos' })
+  fireEvent.click(screen.getByRole('button', { name: 'Subir fotos' }))
   await userEvent.upload(screen.getByLabelText('Fotografías del día'), new File(['sample'], 'ejemplo.png', { type: 'image/png' }))
   fireEvent.click(screen.getByRole('button', { name: 'Subir 1 foto' }))
   await screen.findByText(/0 de 1 fotos almacenadas/)
@@ -65,8 +72,9 @@ it('identifica la selección con versiones sin sustituir las horas de captura', 
   const requests = setup()
   await screen.findByRole('checkbox', { name: 'Seleccionar ejemplo.png' })
   fireEvent.click(screen.getByRole('checkbox', { name: 'Seleccionar ejemplo.png' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Identificar personas' }))
   fireEvent.click(screen.getByRole('checkbox', { name: /Ana Ejemplo/ }))
-  fireEvent.click(screen.getByRole('button', { name: 'Asignar personas a selección' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Asignar a las fotos' }))
   await waitFor(() => expect(requests).toHaveLength(1))
   expect(requests[0].url).toMatch(/identify$/)
   const values = JSON.parse(String(requests[0].init.body))
@@ -116,6 +124,8 @@ it('muestra la estructura identificada por el tareo aunque todavía no exista un
 
 it('consulta las OT trabajadas en el día sin asignar ese destino a las fotos y sin duplicar personas', async () => {
   const requests = setup({ dayWork: true })
+  await screen.findByText('ejemplo.png')
+  fireEvent.click(screen.getByText('Tareo del día y cruce automático'))
   await screen.findByRole('heading', { name: 'OT con tareo del día · 1' })
   const context = screen.getByRole('region', { name: 'OT con tareo del día · 1' })
   expect(context.textContent?.match(/Ana Ejemplo/g)).toHaveLength(1)
@@ -127,17 +137,131 @@ it('consulta las OT trabajadas en el día sin asignar ese destino a las fotos y 
 
 it('permite subir sin OT del día y consulta de nuevo al cambiar de carpeta', async () => {
   setup()
+  await screen.findByText('ejemplo.png')
+  fireEvent.click(screen.getByText('Tareo del día y cruce automático'))
   await screen.findByText(/No hay OT con tareo en esta fecha/)
   fireEvent.change(screen.getByLabelText('Día de la carpeta'), { target: { value: '2026-10-02' } })
   await waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/v1/production/labor/daily?fecha=2026-10-02', expect.anything()))
-  expect(screen.getByLabelText('Fotografías del día')).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Subir fotos' })).toBeTruthy()
   expect(screen.getByRole('link', { name: 'Consultar tareo' }).getAttribute('href')).toBe('/labor?date=2026-10-02')
 })
 
 it('un fallo de la consulta diaria no bloquea la carga ni la galería', async () => {
   setup({ failDay: true })
+  await screen.findByText('ejemplo.png')
+  fireEvent.click(screen.getByText('Tareo del día y cruce automático'))
   await screen.findByText(/No se pudo consultar el tareo/)
   expect(screen.getByText('ejemplo.png')).toBeTruthy()
-  expect(screen.getByLabelText('Fotografías del día')).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Subir fotos' })).toBeTruthy()
   expect(screen.getByRole('button', { name: 'Reintentar consulta' })).toBeTruthy()
+})
+
+it('conserva la identificación al filtrar, tocar fuera y volver a abrir, con límite de doce personas', async () => {
+  const requests = setup({ manyPeople: true })
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Seleccionar ejemplo.png' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Identificar personas' }))
+  const dialog = screen.getByRole('dialog', { name: 'Identificar personas' })
+  const picker = within(dialog).getByRole('group', { name: 'Personas en las fotos' })
+  within(picker).getAllByRole('checkbox').slice(0, 12).forEach(control => fireEvent.click(control))
+  expect(within(picker).getByRole('checkbox', { name: /Persona 13.*DEMO-13/ })).toHaveProperty('disabled', true)
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Producción Grating' }))
+  expect(within(dialog).getByRole('checkbox', { name: /Persona 14.*DEMO-14/ })).toHaveProperty('disabled', true)
+  fireEvent.mouseDown(dialog.parentElement!)
+  expect(screen.getByRole('dialog')).toBe(dialog)
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Cerrar identificación' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Identificar personas' }))
+  expect(screen.getByText('12 personas seleccionadas · Máximo 12')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Todos' }))
+  expect(within(screen.getByRole('group', { name: 'Personas en las fotos' })).getByRole('checkbox', { name: /Persona 1 .*DEMO-1$/ })).toHaveProperty('checked', true)
+  fireEvent.change(screen.getByLabelText('Buscar trabajador'), { target: { value: 'Persona 13' } })
+  expect(screen.getByText('12 personas seleccionadas · Máximo 12')).toBeTruthy()
+  expect(requests).toHaveLength(0)
+})
+
+it('conserva la cola al cerrar la carga y reabrirla sin sustituir archivos ni claves', async () => {
+  const requests = setup()
+  await screen.findByText('ejemplo.png')
+  fireEvent.click(screen.getByRole('button', { name: 'Subir fotos' }))
+  await userEvent.upload(screen.getByLabelText('Fotografías del día'), new File(['local'], 'local.png', { type: 'image/png' }))
+  fireEvent.mouseDown(screen.getByRole('dialog').parentElement!)
+  expect(screen.getByRole('dialog')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Cerrar carga' }))
+  expect(screen.getByLabelText('Día de la carpeta')).toHaveProperty('disabled', true)
+  fireEvent.click(screen.getByRole('button', { name: 'Continuar carga' }))
+  expect(screen.getByLabelText('Fotografías del día')).toHaveProperty('disabled', true)
+  expect(screen.getByText('local.png')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Subir 1 foto' }))
+  await waitFor(() => expect(requests).toHaveLength(1))
+  expect((requests[0].init.body as FormData).get('file')).toHaveProperty('name', 'local.png')
+})
+
+it('en escritorio identifica y envía desde el inspector con versiones de los tramos, sin abrir diálogos', async () => {
+  const requests = setup({ desktop: true })
+  fireEvent.click(await screen.findByRole('button', { name: 'Ver fotografía ejemplo.png' }))
+  const inspector = screen.getByRole('complementary', { name: 'Identificación y envío' })
+  expect(within(inspector).getAllByText('DEMO-0001 · Armado')).toHaveLength(2)
+  expect(screen.queryByRole('dialog')).toBeNull()
+  fireEvent.click(within(inspector).getByRole('button', { name: 'Asignar personas' }))
+  await waitFor(() => expect(requests).toHaveLength(1))
+  await waitFor(() => expect(within(inspector).getByRole('button', { name: 'Realizar envíos · 1' })).toHaveProperty('disabled', false))
+  fireEvent.click(within(inspector).getByRole('button', { name: 'Realizar envíos · 1' }))
+  await waitFor(() => expect(requests).toHaveLength(2))
+  expect(requests[1].url).toMatch(/send$/)
+  expect(JSON.parse(String(requests[1].init.body)).fotos).toEqual([{ id: 1, version: 1, tramos: photo.tramos }])
+})
+
+it('importa la carpeta seleccionada al abrir la bandeja y crea el día mediante una acción explícita', async () => {
+  const requests = setup({ drive: true })
+  await waitFor(() => expect(requests).toHaveLength(1))
+  expect(requests[0].url).toMatch(/drive\/sync$/)
+  expect(JSON.parse(String(requests[0].init.body)).fecha).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+  expect(screen.getByRole('link', { name: /Bandeja de fotografías/ }).getAttribute('href')).toBe('/drive-root')
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Crear carpeta del día' })).toHaveProperty('disabled', false))
+  fireEvent.click(screen.getByRole('button', { name: 'Crear carpeta del día' }))
+  await waitFor(() => expect(requests.some(r => r.url.endsWith('/drive/day'))).toBe(true))
+})
+
+it('amplía la foto en móvil y conserva el diálogo al tocar fuera', async () => {
+  setup({ readonly: true })
+  fireEvent.click(await screen.findByRole('button', { name: 'Ver fotografía ejemplo.png' }))
+  const dialog = screen.getByRole('dialog', { name: 'Fotografía del día' })
+  expect(within(dialog).getByText('Captura: 09:00')).toBeTruthy()
+  fireEvent.mouseDown(dialog.parentElement!)
+  expect(screen.getByRole('dialog')).toBe(dialog)
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Cerrar fotografía' }))
+  expect(screen.queryByRole('dialog')).toBeNull()
+})
+
+it('no envía una identificación anterior mientras haya personas en preparación', async () => {
+  const requests = setup({ desktop: true })
+  fireEvent.click(await screen.findByRole('button', { name: 'Ver fotografía ejemplo.png' }))
+  fireEvent.click(screen.getByRole('checkbox', { name: /Ana Ejemplo/ }))
+  expect(screen.getByRole('button', { name: 'Realizar envíos · 1' })).toHaveProperty('disabled', true)
+  expect(screen.getByText('Asigna las personas elegidas antes de enviar.')).toBeTruthy()
+  expect(requests).toHaveLength(0)
+})
+
+it('habilita el enlace directo a Fotografías de la OT sólo después de publicar', async () => {
+  const requests = setup()
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Seleccionar ejemplo.png' }))
+  expect(screen.queryByRole('link', { name: 'Ver fotografías de la OT DEMO-0001' })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Revisar envío · 1 lista' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Enviar 1 foto a las OT' }))
+  const link = await screen.findByRole('link', { name: 'Ver fotografías de la OT DEMO-0001' })
+  expect(link.getAttribute('href')).toBe('/orders/DEMO-0001?section=photos')
+  expect(requests).toHaveLength(1)
+})
+
+it('la tarjeta y el inspector conservan el enlace a la misma OT publicada', async () => {
+  setup({ desktop: true, published: true })
+  fireEvent.click(await screen.findByRole('button', { name: 'Ver fotografía ejemplo.png' }))
+  const links = screen.getAllByRole('link', { name: 'Ver fotografías de la OT DEMO-0001' })
+  expect(links).toHaveLength(2)
+  links.forEach(link => expect(link.getAttribute('href')).toBe('/orders/DEMO-0001?section=photos'))
+})
+
+it('no muestra un acceso a la OT cuando el usuario no tiene permiso para verla', async () => {
+  setup({ readonly: true, published: true })
+  await screen.findByText('ejemplo.png')
+  expect(screen.queryByRole('link', { name: 'Ver fotografías de la OT DEMO-0001' })).toBeNull()
 })

@@ -142,8 +142,12 @@ def store_upload(photo_id, content):
         storage = get_storage()
         if not photo.drive_file_id:
             photo.drive_file_id = storage.allocate_id()
-            photo.carpeta_origen_id = storage.day_folder(photo.dia_carpeta) if photo.dia_carpeta else storage.folder_id
+            copies = photo.dia_carpeta and getattr(get_schema_capabilities(), 'supports_photo_drive_sources', False)
+            photo.carpeta_origen_id = storage.ensure_day(photo.dia_carpeta)['id'] if copies else storage.day_folder(photo.dia_carpeta) if photo.dia_carpeta else storage.folder_id
             photo.drive_parent_id = photo.carpeta_origen_id
+            if copies:
+                from models.photo_inbox import PhotoDriveSource
+                db.session.add(PhotoDriveSource(foto_id=photo.id, importada=False, copia_drive_id=storage.allocate_id()))
         db.session.commit()
         photo = db.session.get(PhotoInbox, photo_id, with_for_update=True, populate_existing=True)
         storage.put(photo, content)
@@ -226,17 +230,22 @@ def _reconcile_once(photo_id, *, actor_id=None):
             db.session.rollback()
             return photo
         destination, evidence, state, reason = match(photo)
+        from models.photo_inbox import drive_source
+        source = drive_source(photo)
         withdrawn_before = None
         withdrawn_order = None
         if photo.dia_carpeta and photo.envio_autorizado and destination != (photo.ot_id, photo.proceso_id):
             # A daily batch approval does not authorize a different OT/process.
             withdrawn_before, withdrawn_order = snapshot(photo), photo.ot_id
+            if source:
+                get_storage().withdraw_copy(photo)
             if photo.foto_publicada_id:
                 db.session.get(CatalogoOT, withdrawn_order, with_for_update=True)
                 published = db.session.get(FotoSeguimientoOrigen, photo.foto_publicada_id)
                 storage = get_storage()
                 origin = photo.carpeta_origen_id or storage.folder_id
-                storage.move(photo, origin)
+                if not source:
+                    storage.move(photo, origin)
                 photo.foto_publicada_id = None
                 if published:
                     db.session.delete(published)
@@ -274,9 +283,13 @@ def _reconcile_once(photo_id, *, actor_id=None):
             storage = get_storage()
             order = db.session.get(CatalogoOT, destination[0])
             target = storage.destination(order)
-            storage.move(photo, target)
+            if source:
+                published_file_id = storage.copy_to(photo, target)
+            else:
+                storage.move(photo, target)
+                published_file_id = photo.drive_file_id
             if published is None:
-                published = FotoSeguimientoOrigen(ot_id=order.item, drive_file_id=photo.drive_file_id,
+                published = FotoSeguimientoOrigen(ot_id=order.item, drive_file_id=published_file_id,
                     nombre=photo.nombre, orden=(db.session.query(func.max(FotoSeguimientoOrigen.orden)).filter_by(ot_id=order.item).scalar() or 0) + 1,
                     actualizado_por_id=photo.subido_por_id, fecha_captura=photo.captura, origen_captura=photo.origen_captura)
                 db.session.add(published)
@@ -286,14 +299,18 @@ def _reconcile_once(photo_id, *, actor_id=None):
                     published.orden = (db.session.query(func.max(FotoSeguimientoOrigen.orden)).filter_by(ot_id=order.item).scalar() or 0) + 1
                 published.ot_id = order.item
                 published.fecha_captura, published.origen_captura = photo.captura, photo.origen_captura
-            photo.drive_parent_id = target
+            if not source:
+                photo.drive_parent_id = target
             photo.foto_publicada_id = published.id
             photo.ot_id, photo.proceso_id = destination
             photo.tramos, photo.estado, photo.motivo = evidence, 'PUBLICADA', 'Publicada tras validar el cruce con el tareo.'
         else:
             if published is not None:
                 storage = get_storage()
-                storage.move(photo, photo.carpeta_origen_id or storage.folder_id)
+                if source:
+                    storage.withdraw_copy(photo)
+                else:
+                    storage.move(photo, photo.carpeta_origen_id or storage.folder_id)
                 photo.foto_publicada_id = None
                 db.session.delete(published)
                 photo.drive_parent_id = photo.carpeta_origen_id or storage.folder_id

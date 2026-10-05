@@ -366,3 +366,13 @@ Las visualizaciones usan canales neutros, cobalto para trabajo en curso y verde 
 ### Tareo móvil: línea y selectores persistentes — 05/10/2026
 
 La planilla móvil/tablet inicia en Producción Telecom, seguida de Producción Grating y Todos, con contadores y totales por línea. El formulario guiado conserva un único selector abierto, con cierre explícito por su encabezado, cambio a otro selector o Escape; tocar fuera y seleccionar no lo cierran. La apertura lleva el control a una zona visible y la lista dispone de desplazamiento interior para los últimos procesos. Se conserva el flujo y la identidad aprobados. Evidencia local: 53 pruebas, build y detector correctos, revisión en IAB a 491 × 668, captura output/qa/tareo-movil-procesos.png. Veredicto en el propio hilo: listo para revisión; Android físico no comprobado.
+
+
+### Fotografías de planta: galería y selección móvil — 05/10/2026
+
+La galería inicia el flujo tras la fecha y la carga principal. Mes/días y contexto de tareo son expansiones opcionales en el flujo, sin desplazar las fotos de entrada. Selección y acciones permanecen sobre la navegación móvil. Carga, identificación/corrección y revisión de envío usan el Modal compartido, con cierre explícito, foco protegido, cuerpo desplazable y acciones visibles. Las personas se filtran Telecom, Grating y Todos, con selección persistente y máximo de doce; el envío sigue exigiendo revisar OT/proceso y autorizarlo. Galería de una columna hasta 600 px y controles móviles de 48 px. La evidencia y el alcance del adaptador local están en el brief de Fotografías de planta; doce pruebas, build y detector correctos.
+
+
+### Fotografías de planta: mesa de administración — 05/10/2026
+
+La aclaración del administrador reemplaza la composición móvil como referencia principal: escritorio desde 1100 px dispone de archivo diario, galería de dos columnas e inspector con fotografía, captura, personas, destino y tramos. La asignación es inline y el envío permanece visible fuera del scroll del inspector. La identidad mineral/grafito/Figtree y los controles del sistema permanecen. Móvil mantiene una columna, fotografía ampliada y diálogos protegidos con acciones fijas. El flujo parte de carpetas diarias Drive, conserva originales y publica copias mediante «Realizar envíos» según el tareo a la hora de captura. El contrato y las evidencias locales de 1440 × 900 y 412 × 915 están en el brief; 16 pruebas frontend, build y detector correctos. ID de bandeja guardado localmente; activación real pendiente de credenciales Drive y revisión 0088; sin despliegue en esta entrega.

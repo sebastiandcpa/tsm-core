@@ -3,6 +3,10 @@ import type { LaborStructure } from './api'
 
 const base = '/api/v1/production/photo-inbox'
 export interface InboxPhoto {
+  tipo_envio?: 'copia' | 'movimiento'
+  original_url?: string | null
+  carpeta_url?: string | null
+  tramos_detalle?: { personal_id: number; inicio: string; fin: string; horas: string }[]
   estructuras?: LaborStructure[]
   id: number
   nombre: string
@@ -58,4 +62,17 @@ export function editPhoto(photo: InboxPhoto, people: number[], capture: string, 
 }
 export function retryPhoto(id: number) {
   return postJson<{ data: InboxPhoto }>(`${base}/${id}/retry`, {}).then(r => r.data)
+}
+
+export interface PhotoDriveFolder { id: string; name: string; fecha: string; url: string }
+export interface PhotoDriveStatus { enabled: boolean; supports_sync: boolean; reason: string | null; root_url: string | null; folders: PhotoDriveFolder[] }
+export interface PhotoSyncResult { imported: number; existing: number; has_more: boolean; errors: { name: string; reason: string }[]; folder_count: number }
+export function photoDrive(month: string, signal?: AbortSignal) {
+  return getJson<{ data: PhotoDriveStatus }>(`${base}/drive?mes=${month}`, signal).then(r => r.data)
+}
+export function syncPhotoDay(date: string) {
+  return postJson<{ data: PhotoSyncResult }>(`${base}/drive/sync`, { fecha: date }).then(r => r.data)
+}
+export function createPhotoDay(date: string) {
+  return postJson<{ data: PhotoDriveFolder }>(`${base}/drive/day`, { fecha: date }).then(r => r.data)
 }

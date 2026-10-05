@@ -27,7 +27,7 @@ def send(client, photos, **override):
     return client.post(INBOX+'/send',json=values),values
 
 
-def test_daily_upload_identify_review_send_moves_same_files_and_keeps_day(app, client, ids, plant, storage):
+def test_daily_upload_identify_send_copies_files_and_keeps_original_day(app, client, ids, plant, storage):
     create(client,payload(plant,ids))
     photos=[daily_upload(client,color=color) for color in ['red','blue']]
     assert all(p['estado']=='IDENTIFICAR' and not p['envio_autorizado'] for p in photos)
@@ -46,8 +46,10 @@ def test_daily_upload_identify_review_send_moves_same_files_and_keeps_day(app, c
     assert result.status_code==200,result.get_json()
     assert all(p['estado']=='PUBLICADA' for p in result.get_json()['data']['fotos'])
     assert client.post(INBOX+'/send',json=values).status_code==200
-    assert set(storage.files)==file_ids
-    assert all('FOTOGRAFIAS' in f['parent'] for f in storage.files.values())
+    assert file_ids < set(storage.files)
+    assert len(storage.files) == 4
+    assert all(storage.files[id]['parent'] == origin for id in file_ids)
+    assert all('FOTOGRAFIAS' in storage.files[id]['parent'] for id in set(storage.files) - file_ids)
     day=client.get(INBOX+'?fecha=2026-09-21').get_json()['data']
     assert day['total']==2 and len(day['fotos'])==2
     calendar=client.get(INBOX+'/calendar?mes=2026-09').get_json()['data']['dias']

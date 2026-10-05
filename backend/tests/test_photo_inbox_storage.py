@@ -61,3 +61,42 @@ def test_daily_folder_is_scoped_to_root_and_upload_uses_reserved_day_parent(app)
         photo.carpeta_origen_id = 'day-folder'
         storage.put(photo, b'bytes')
         assert files.create.call_args.kwargs['body']['parents'] == ['day-folder']
+
+
+def test_root_listing_paginates_and_uses_only_known_day_descendants():
+    storage, _, files = adapter()
+    files.list.return_value.execute.side_effect = [
+        {'files': [{'id': 'manual', 'name': '5/10/2026'}], 'nextPageToken': 'page-2'},
+        {'files': [{'id': 'month', 'name': '2026-10'}, {'id': 'other', 'name': '2026-09'}]},
+        {'files': [{'id': 'nested', 'name': '06-10-2026'}, {'id': 'invalid', 'name': 'junk'}]},
+    ]
+    assert [f['id'] for f in storage.day_folders('2026-10')] == ['manual', 'nested']
+    calls = files.list.call_args_list
+    assert "'inbox' in parents" in calls[0].kwargs['q']
+    assert calls[1].kwargs['pageToken'] == 'page-2'
+    assert "'month' in parents" in calls[2].kwargs['q']
+    assert files.list.call_count == 3
+
+
+def test_foreign_reserved_copy_is_never_replaced_or_moved():
+    storage, photo, files = adapter()
+    source = SimpleNamespace(copia_drive_id='copy-reserved', copia_parent_id=None)
+    files.get.return_value.execute.return_value = {'id': 'copy-reserved', 'parents': ['ot'], 'appProperties': {'tsm_photo_copy': 'foreign'}}
+    with pytest.raises(InboxStorageError, match='pertenece'):
+        storage._copy_metadata(photo, source)
+    files.update.assert_not_called()
+    files.create.assert_not_called()
+
+
+def test_lost_copy_reply_reuses_owned_reserved_id_without_download_or_create(monkeypatch):
+    storage, photo, files = adapter()
+    source = SimpleNamespace(copia_drive_id='copy-reserved', copia_parent_id=None)
+    monkeypatch.setattr('models.photo_inbox.drive_source', lambda p: source)
+    storage.metadata = MagicMock(return_value={'parents': ['day-folder']})
+    storage.read_original = MagicMock()
+    files.get.return_value.execute.return_value = {'id': 'copy-reserved', 'mimeType': photo.mime_type, 'parents': ['ot'], 'appProperties': {'tsm_photo_copy': photo.token, 'sha256': photo.sha256, 'source': photo.drive_file_id, 'tsm_copy_target': 'ot'}}
+    assert storage.copy_to(photo, 'ot') == 'copy-reserved'
+    assert source.copia_parent_id == 'ot'
+    storage.read_original.assert_not_called()
+    files.create.assert_not_called()
+    files.update.assert_not_called()

@@ -50,6 +50,14 @@ class PhotoInbox(db.Model):
         from models.produccion import PackingList
         lot = db.session.get(PackingList, lot_id) if lot_id else None
         from services.production_labor_scope import common_photo_structures
+        source = drive_source(self)
+        from models.production_labor_intervals import ProductionLaborInterval
+        intervals = []
+        for evidence in self.tramos or []:
+            interval = db.session.get(ProductionLaborInterval, evidence.get('tramo_id'))
+            if interval and interval.activo and interval.version == evidence.get('version'):
+                intervals.append({'personal_id': interval.personal_id, 'inicio': to_utc_iso(interval.inicio),
+                                  'fin': to_utc_iso(interval.fin), 'horas': str(interval.horas)})
         return {
             'id': self.id, 'nombre': self.nombre, 'captura': to_utc_iso(self.captura),
             'origen_captura': self.origen_captura, 'almacenada': self.almacenada,
@@ -65,6 +73,10 @@ class PhotoInbox(db.Model):
             'estructuras': common_photo_structures(self.tramos or []),
             'tramos': self.tramos, 'foto_publicada_id': self.foto_publicada_id,
             'miniatura_url': f'/api/v1/production/photo-inbox/{self.id}/thumbnail' if self.almacenada else None,
+            'tipo_envio': 'copia' if source else 'movimiento',
+            'original_url': f'https://drive.google.com/file/d/{self.drive_file_id}/view' if self.drive_file_id else None,
+            'carpeta_url': f'https://drive.google.com/drive/folders/{self.carpeta_origen_id}' if self.carpeta_origen_id else None,
+            'tramos_detalle': intervals,
         }
 
 
@@ -72,6 +84,27 @@ class PhotoInboxPerson(db.Model):
     __tablename__ = 'personal_fotografia_bandeja'
     foto_id = db.Column(db.Integer, db.ForeignKey('bandeja_fotografias.id', ondelete='CASCADE'), primary_key=True)
     personal_id = db.Column(db.Integer, db.ForeignKey('personal_produccion.id', ondelete='RESTRICT'), primary_key=True)
+
+
+class PhotoDriveSource(db.Model):
+    """Optional 0088 mapping; never queried on older schemas.
+
+    The inbox Drive id continues to identify the original. The reserved copy
+    id belongs exclusively to this photo, including after lost Drive replies.
+    """
+    __tablename__ = 'origen_drive_fotografia_bandeja'
+    foto_id = db.Column(db.Integer, db.ForeignKey('bandeja_fotografias.id', ondelete='CASCADE'), primary_key=True)
+    importada = db.Column(db.Boolean, nullable=False, default=False, server_default='false')
+    md5 = db.Column(db.String(32))
+    copia_drive_id = db.Column(db.String(150), nullable=False, unique=True)
+    copia_parent_id = db.Column(db.String(150))
+
+
+def drive_source(photo):
+    from utils.schema_capabilities import get_schema_capabilities
+    if not getattr(get_schema_capabilities(), 'supports_photo_drive_sources', False):
+        return None
+    return db.session.get(PhotoDriveSource, photo.id)
 
 
 class PhotoInboxChange(db.Model):
