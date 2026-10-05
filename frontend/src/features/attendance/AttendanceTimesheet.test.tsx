@@ -72,7 +72,7 @@ it('muestra horas totales después de extras, incluye dominicales y actualiza el
   render(<AttendanceTimesheet />)
   const table = await screen.findByRole('table')
   const headings = within(table).getAllByRole('columnheader').map(header => header.textContent)
-  expect(headings.indexOf('H. totalesTotal periodo')).toBe(headings.indexOf('H. extrasTotal periodo') + 1)
+  expect(headings.indexOf('H. totales')).toBe(headings.indexOf('H. extras') + 1)
   expect(table.querySelector('tbody .is-hours-total')?.textContent).toBe('20.5')
   expect(table.querySelector('tfoot .is-hours-total')?.textContent).toBe('28.5')
   await userEvent.type(screen.getByLabelText('Buscar personal'), 'Cabrera')

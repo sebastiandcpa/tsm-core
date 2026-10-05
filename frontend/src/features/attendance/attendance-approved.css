@@ -305,11 +305,10 @@
 .attendance-page .attendance-timesheet__table .is-extra-total { --att-total-color: var(--att-out); }
 .attendance-page .attendance-timesheet__table .is-special-total { --att-total-color: var(--att-excused); }
 .attendance-page .attendance-timesheet__table .is-hours-total { --att-total-color: var(--att-in); }
-.attendance-page .attendance-timesheet__table .is-total { background: color-mix(in srgb, var(--att-total-color) 7%, var(--tsm-bg-surface)); color: var(--att-total-color); font-variant-numeric: tabular-nums; }
-.attendance-page .attendance-timesheet__table thead .is-total { background: color-mix(in srgb, var(--att-total-color) 17%, var(--tsm-bg-surface)); border-top: 3px solid var(--att-total-color); }
-.attendance-page .attendance-timesheet__table thead .is-total small { display: block; margin-top: 4px; font-size: 9px; font-weight: 500; }
-.attendance-page .attendance-timesheet__table tfoot .is-total { background: color-mix(in srgb, var(--att-total-color) 18%, var(--tsm-bg-surface)); border-top: 2px solid var(--att-total-color); font-size: 13px; }
-.attendance-page .attendance-timesheet__table .is-normal-total { border-left: 2px solid var(--tsm-border-strong); }
+.attendance-page .attendance-timesheet__table .is-total { background: color-mix(in srgb, var(--att-total-color) 3%, var(--tsm-bg-surface)); color: var(--att-total-color); font-variant-numeric: tabular-nums; }
+.attendance-page .attendance-timesheet__table thead .is-total { padding-block: 5px; background: color-mix(in srgb, var(--att-total-color) 6%, var(--tsm-bg-surface)); border-top: 1px solid color-mix(in srgb, var(--att-total-color) 35%, var(--tsm-border)); color: var(--tsm-fg-default); }
+.attendance-page .attendance-timesheet__table tfoot .is-total { background: color-mix(in srgb, var(--att-total-color) 8%, var(--tsm-bg-surface)); border-top: 1px solid color-mix(in srgb, var(--att-total-color) 45%, var(--tsm-border)); font-size: 13px; }
+.attendance-page .attendance-timesheet__table .is-normal-total { border-left: 1px solid var(--tsm-border-strong); }
 @media (min-width: 901px) {
   .attendance-page .attendance-timesheet__table .is-hours-total { right: 76px; }
   .attendance-page .attendance-timesheet__table .is-extra-total { right: 152px; }

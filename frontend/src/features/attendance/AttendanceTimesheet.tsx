@@ -508,10 +508,10 @@ export function AttendanceTimesheet() {
             {data.days.map(day => <th key={day.date} colSpan={2} scope="colgroup" className={day.sunday || day.holiday ? 'is-special' : undefined}>
               <span>{WEEKDAYS[day.weekday]}</span>{shortDate(day.date)}{day.holiday && <small>Feriado</small>}
             </th>)}
-            <th rowSpan={2} scope="col" className="is-total is-normal-total">H. normal<small>Total periodo</small></th>
-            <th rowSpan={2} scope="col" className="is-total is-extra-total">H. extras<small>Total periodo</small></th>
-            <th rowSpan={2} scope="col" className="is-total is-hours-total" title="Horas normales + extras + dominicales">H. totales<small>Total periodo</small></th>
-            <th rowSpan={2} scope="col" className="is-total is-special-total">Dominical<small>Total periodo</small></th>
+            <th rowSpan={2} scope="col" className="is-total is-normal-total" title="Horas normales del periodo">H. normal</th>
+            <th rowSpan={2} scope="col" className="is-total is-extra-total" title="Horas extras del periodo">H. extras</th>
+            <th rowSpan={2} scope="col" className="is-total is-hours-total" title="Horas normales + extras + dominicales">H. totales</th>
+            <th rowSpan={2} scope="col" className="is-total is-special-total" title="Horas dominicales del periodo">Dominical</th>
           </tr>
           <tr>{data.days.map(day => <Fragment key={day.date}><th scope="col" className="is-sub">J</th><th scope="col" className="is-sub">H.S.</th></Fragment>)}</tr>
         </thead>
