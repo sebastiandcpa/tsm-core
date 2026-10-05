@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { SessionProvider } from '../../shared/session'
 import { LaborPage } from './LaborPage'
 import type { LaborStructure } from './api'
@@ -13,6 +13,7 @@ const roster = { supports_intervals: true, supports_labor_scope: true, supports_
   procesos: [{ id: 3, codigo: 'arm', nombre: 'Armado' }], ots: [{ id: 101, ot: '2026-0130', cliente: 'Prueba', descripcion: null, en_proceso: false }],
   centros_costo: [], estructuras: structures, packing_lists: [{ id: 41, ot_id: 101, nombre: 'PL M01 posterior', site: 'Site 1', estructura_ids: [1] }] }
 function response(data: unknown) { return { ok: true, status: 200, headers: new Headers({ 'content-type': 'application/json' }), json: async () => ({ data }) } as Response }
+beforeEach(() => vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() })))
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); window.history.replaceState({}, '', '/') })
 
 async function choose(actor: ReturnType<typeof userEvent.setup>, control: HTMLElement, value: string) {
@@ -36,7 +37,7 @@ it('prefills OT from Alcance, saves structure without PL and changes retry key f
   }))
   render(<SessionProvider user={{ id: 7, display_name: 'Planta', roles: [], permissions: ['production.labor.view', 'production.labor.manage'] }}><LaborPage /></SessionProvider>)
   const actor = userEvent.setup()
-  await screen.findByRole('heading', { name: 'Registrar tareo' })
+  await actor.click(await screen.findByRole('button', { name: 'Registrar tareo' }))
   expect((screen.getByLabelText('Destino fila 1') as HTMLSelectElement).value).toBe('101')
   expect(screen.queryByRole('heading', { name: 'Agregar horas' })).toBeNull()
   expect(screen.queryByText('Carga rápida de varios trabajadores')).toBeNull()
@@ -78,20 +79,23 @@ it('corrects an existing scope interval in the same page and returns to the main
   }))
   render(<SessionProvider user={{ id: 7, display_name: 'Planta', roles: [], permissions: ['production.labor.view', 'production.labor.manage'] }}><LaborPage /></SessionProvider>)
   const actor = userEvent.setup()
-  await screen.findByRole('heading', { name: 'Registrar tareo' })
+  await actor.click(await screen.findByRole('button', { name: 'Registrar tareo' }))
   await choose(actor, screen.getByLabelText('Trabajador fila 1'), '11')
   await choose(actor, screen.getByLabelText('Destino fila 1'), '101')
   await choose(actor, screen.getByLabelText('Proceso fila 1'), '3')
   await actor.type(screen.getByLabelText('Desde fila 1'), '07:00')
   await actor.type(screen.getByLabelText('Hasta fila 1'), '10:00')
-  await actor.click(screen.getByRole('button', { name: 'Corregir tramo de 08:00 a 10:00' }))
+  await actor.click(screen.getByRole('button', { name: 'Cerrar' }))
+  await actor.click(screen.getByRole('button', { name: 'Ver jornada de Juan Prueba' }))
+  await actor.click(screen.getByRole('button', { name: 'Corregir' }))
   expect(screen.queryByRole('heading', { name: 'Registrar tareo' })).toBeNull()
   expect(screen.getByRole('heading', { name: 'Corregir tramo' })).toBeTruthy()
   expect((screen.getByLabelText('Desde') as HTMLInputElement).value).toBe('08:00')
   await actor.click(screen.getByText('Estructuras de Alcance (opcional)'))
   expect((screen.getByRole('checkbox', { name: /M01/ }) as HTMLInputElement).checked).toBe(true)
   await actor.click(screen.getByRole('button', { name: 'Cancelar corrección' }))
-  expect(screen.getByRole('heading', { name: 'Registrar tareo' })).toBeTruthy()
+  await actor.click(screen.getByRole('button', { name: 'Registrar tareo' }))
+  expect(screen.getByRole('heading', { name: 'Registrar horas' })).toBeTruthy()
   expect(screen.queryByRole('heading', { name: 'Corregir tramo' })).toBeNull()
   expect((screen.getByLabelText('Trabajador fila 1') as HTMLSelectElement).value).toBe('11')
   expect((screen.getByLabelText('Destino fila 1') as HTMLSelectElement).value).toBe('101')

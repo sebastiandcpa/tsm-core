@@ -11,6 +11,7 @@ import {
   createLaborInterval, updateLaborInterval, removeLaborInterval, removeUnallocatedLabor,
   JORNAL_HOURS_PER_DAY, LABOR_AUDIT_PERMISSION, LABOR_MANAGE_PERMISSION,
   type HourType, type LaborDay, type LaborDifferences, type LaborRoster, type LaborInterval,
+  type LaborRecord,
 } from './api'
 import { suggestedProcessIds } from './processSuggestion'
 import { SearchablePicker, type PickerOption } from './SearchablePicker'
@@ -19,6 +20,9 @@ import { LaborBulkEntry } from './LaborBulkEntry'
 import { LaborScopePicker, matchingLots, scopeLabel } from './LaborScopePicker'
 import { ClockField, normalizeClock } from './ClockField'
 import { workersByCode } from './workerOptions'
+import { LaborDesktopNavigation, LaborDesktopRecords, type LaborDesktopSection } from './LaborDesktop'
+import { laborHoursLabel } from './desktopLabor'
+import { LaborEntryPanel } from './LaborEntryPanel'
 
 /**
  * Nombre corto para la lista: "Lamper Torres, Jose Ali" se lee "Lamper, Jose".
@@ -113,7 +117,23 @@ function intervalHoursLabel(value: string): string {
 /** Prefijo que distingue un centro de costo de una OT en el mismo selector. */
 const COST_CENTRE_PREFIX = 'cc:'
 
+const DESKTOP_LABOR_QUERY = '(min-width: 1100px) and (hover: hover) and (pointer: fine)'
+
+function useDesktopLabor() {
+  const [desktop, setDesktop] = useState(() => window.matchMedia?.(DESKTOP_LABOR_QUERY).matches ?? false)
+  useEffect(() => {
+    const media = window.matchMedia?.(DESKTOP_LABOR_QUERY)
+    if (!media) return
+    const update = () => setDesktop(media.matches)
+    media.addEventListener('change', update)
+    update()
+    return () => media.removeEventListener('change', update)
+  }, [])
+  return desktop
+}
+
 export function LaborPage() {
+  const isDesktop = useDesktopLabor()
   const canViewPhotos = useCan('photos.view')
   const canManage = useCan(LABOR_MANAGE_PERMISSION)
   const canAudit = useCan(LABOR_AUDIT_PERMISSION)
@@ -124,6 +144,7 @@ export function LaborPage() {
     return /^\d{4}-\d{2}-\d{2}$/.test(requested) && Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === requested ? requested : today
   })
   const [roster, setRoster] = useState<LaborRoster | null>(null)
+  const dailyMode = isDesktop || Boolean(roster?.supports_intervals)
   const [day, setDay] = useState<LaborDay | null>(null)
   const [differences, setDifferences] = useState<LaborDifferences | null>(null)
   const [loadError, setLoadError] = useState<Error | null>(null)
@@ -131,6 +152,10 @@ export function LaborPage() {
 
   const [personId, setPersonId] = useState('')
   const [initialOrderId] = useState(() => new URLSearchParams(window.location.search).get('ot') || '')
+  const [desktopSection, setDesktopSection] = useState<LaborDesktopSection>('hours')
+  const [desktopEntryOpen, setDesktopEntryOpen] = useState(false)
+  const [desktopEntryTrigger, setDesktopEntryTrigger] = useState<HTMLElement | null>(null)
+  const [desktopPersonRequest, setDesktopPersonRequest] = useState<{ id: string; requestId: number }>()
   const [orderId, setOrderId] = useState(initialOrderId)
   const [processId, setProcessId] = useState('')
   const [hours, setHours] = useState('')
@@ -171,7 +196,7 @@ export function LaborPage() {
      registro sirvió. Si fallan, la pantalla sigue funcionando sin ellas. */
   const loadDifferences = useCallback((key: string, signal?: AbortSignal) => {
     if (!canAudit) return Promise.resolve()
-    return getLaborDifferences(key, signal).then(setDifferences).catch(() => {})
+    return getLaborDifferences(key, signal).then(setDifferences).catch(() => { if (!signal?.aborted) setDifferences(null) })
   }, [canAudit])
 
   useEffect(() => {
@@ -345,6 +370,8 @@ export function LaborPage() {
     setPendingRemoval(null)
     setFormError(null)
     setConfirmation(null)
+    setDesktopPersonRequest(undefined)
+    setDesktopEntryOpen(false)
     setDate(nextDate)
   }
 
@@ -353,6 +380,7 @@ export function LaborPage() {
   }, [editingInterval, loading])
 
   function editInterval(interval: LaborInterval) {
+    if (dailyMode) openDesktopEntry()
     setIntervalMode(true)
     setEditingInterval(interval)
     setPersonId(String(interval.personal_id))
@@ -366,6 +394,41 @@ export function LaborPage() {
     setStructureIds(interval.estructura_ids || [])
     setFormError(null)
     setConfirmation(null)
+  }
+
+  function openDesktopEntry(trigger?: HTMLElement) {
+    setDesktopEntryTrigger(trigger || (document.activeElement instanceof HTMLElement ? document.activeElement : null))
+    setDesktopEntryOpen(true)
+  }
+
+  function closeDesktopEntry() {
+    if (saving) return
+    setDesktopEntryOpen(false)
+    if (editingInterval) resetIntervalEdit()
+  }
+
+  function removeDesktopInterval(interval: LaborInterval, button: HTMLButtonElement) {
+    setRemovalError(null)
+    setPendingRemoval({
+      id: interval.id, horas: laborHoursLabel(Number(interval.horas)),
+      persona: people.find(person => person.id === interval.personal_id)?.nombre || records.find(record => record.personal?.id === interval.personal_id)?.personal?.nombre || 'esta persona',
+      destino: interval.centro_costo ? centreNames.get(interval.centro_costo) || interval.centro_costo : interval.ot_id === null ? 'el destino sin asignar' : `la OT ${orderNames.get(interval.ot_id) || interval.ot_id}`,
+      proceso: processes.find(process => process.id === interval.proceso_id)?.nombre || records.find(record => record.proceso_id === interval.proceso_id)?.proceso_nombre || null,
+      returnFocus: button, interval, operationKey: crypto.randomUUID(),
+    })
+  }
+
+  function removeDesktopRecord(record: LaborRecord, button: HTMLButtonElement) {
+    setRemovalError(null)
+    setPendingRemoval({
+      id: record.id, horas: laborHoursLabel(Number(record.horas_trabajadas)),
+      persona: record.personal?.nombre || 'esta persona',
+      destino: record.centro_costo ? centreNames.get(record.centro_costo) || record.centro_costo : record.ot_id === null ? 'el destino sin asignar' : `la OT ${orderNames.get(record.ot_id) || record.ot_id}`,
+      proceso: record.proceso_nombre, returnFocus: button,
+      ...(roster?.supports_intervals ? { operationKey: crypto.randomUUID(),
+        totalHours: records.find(row => row.id === record.id)!.horas_trabajadas,
+        balanceHours: record.horas_trabajadas } : {}),
+    })
   }
 
   async function submit(event: FormEvent) {
@@ -434,6 +497,7 @@ export function LaborPage() {
       setHours('')
       setLotId('')
       resetIntervalEdit()
+      if (dailyMode) setDesktopEntryOpen(false)
       orderRef.current?.focus()
       // A confirmed write is never retried merely because reloading failed.
       try {
@@ -487,18 +551,19 @@ export function LaborPage() {
 
   const isToday = date === today
 
-  return <div className="page-stack labor-page">
+  return <div className={`page-stack labor-page${isDesktop ? ' labor-page--desktop' : dailyMode ? ' labor-page--compact' : ''}`}>
     <header className="labor-header">
       <div className="labor-header__title">
         <h1 className="page-title">Tareo de producción</h1>
-        <p className="page-subtitle">{moduleDescription('/labor')}</p>
+        <p className="page-subtitle">{dailyMode ? 'Registra y revisa la jornada de cada trabajador.' : moduleDescription('/labor')}</p>
         {roster?.supports_photo_inbox && canViewPhotos && <a href="/labor/photos" className="button button--secondary photo-inbox-link">Fotografías de planta</a>}
       </div>
+      <div className="labor-header__actions">
       <div className="labor-day" role="group" aria-label="Día del tareo">
-        <button type="button" className="labor-day__step" aria-label="Día anterior" title="Día anterior" disabled={saving || removingId !== null} onClick={() => changeDate(shiftDay(date, -1))}>
+        {!dailyMode && <><button type="button" className="labor-day__step" aria-label="Día anterior" title="Día anterior" disabled={saving || removingId !== null} onClick={() => changeDate(shiftDay(date, -1))}>
           <Icon name="chevronLeft" />
         </button>
-        <span className="labor-day__label">{readableDay(date)}</span>
+        <span className="labor-day__label">{readableDay(date)}</span></>}
           <input className="labor-day__current"
             type="date"
             value={date}
@@ -508,7 +573,7 @@ export function LaborPage() {
             onInput={(event) => changeDate(event.currentTarget.value || today)}
             onChange={(event) => changeDate(event.target.value || today)}
           />
-        <button
+        {!dailyMode && <button
           type="button"
           className="labor-day__step"
           aria-label="Día siguiente"
@@ -517,19 +582,28 @@ export function LaborPage() {
           disabled={date >= today || saving || removingId !== null}
         >
           <Icon name="chevron" />
-        </button>
+        </button>}
         {!isToday && <button type="button" className="button button--secondary labor-day__today" disabled={saving || removingId !== null} onClick={() => changeDate(today)}>Hoy</button>}
+      </div>
+      {dailyMode && canManage && <button type="button" className="button button--primary" disabled={saving || removingId !== null} onClick={event => openDesktopEntry(event.currentTarget)}><Icon name="add" size={16} />Registrar tareo</button>}
       </div>
     </header>
 
-    {canManage && roster?.supports_intervals && <LaborBulkEntry key={date} roster={roster} date={date} initialOrder={initialOrderId} day={day} hidden={Boolean(editingInterval)} disabled={removingId !== null} onBusyChange={setSaving} onSaved={() => {
+    <div className={`labor-workspace${isDesktop ? ' labor-desktop-workspace' : ''}`} data-section={dailyMode ? desktopSection : undefined}>
+    {dailyMode && roster && <LaborDesktopNavigation section={desktopSection} differences={canAudit && differences ? differences.total : null} disabled={saving || removingId !== null}
+      onHours={() => setDesktopSection('hours')} onDifferences={() => setDesktopSection('differences')} />}
+    <div className={`labor-workspace-content${isDesktop ? ' labor-desktop-content' : ''}`}>
+    {canManage && roster?.supports_intervals && <LaborEntryPanel desktop={dailyMode} open={desktopEntryOpen && !editingInterval} busy={saving} title="Registrar horas" date={date} returnFocus={desktopEntryTrigger} onClose={closeDesktopEntry}>
+    <LaborBulkEntry key={date} roster={roster} date={date} initialOrder={initialOrderId} requestedPerson={desktopPersonRequest} day={day} floating={dailyMode} guided={!isDesktop} onClose={closeDesktopEntry} hidden={Boolean(editingInterval)} disabled={removingId !== null} onBusyChange={setSaving} onSaved={() => {
       setConfirmation(null)
+      setDesktopPersonRequest(undefined)
+      if (dailyMode) setDesktopEntryOpen(false)
       reload()
-    }} />}
+    }} /></LaborEntryPanel>}
     {confirmation && roster?.supports_intervals && !editingInterval && <p className="labor-message is-ok" role="status">{confirmation}</p>}
     <div className={`labor-layout${canManage && (!roster?.supports_intervals || editingInterval) ? '' : ' is-single'}`}>
-    {canManage && (!roster?.supports_intervals || editingInterval) && <form className="surface labor-form" onSubmit={submit} noValidate>
-      <header className="labor-form__head">
+    {canManage && (!roster?.supports_intervals || editingInterval) && <LaborEntryPanel desktop={dailyMode} open={desktopEntryOpen} busy={saving} title={editingInterval ? 'Corregir tramo' : 'Registrar horas'} date={date} returnFocus={desktopEntryTrigger} onClose={closeDesktopEntry}><form className="surface labor-form" onSubmit={submit} noValidate>
+      <header className="labor-form__head" hidden={dailyMode}>
         <h2>{editingInterval ? 'Corregir tramo' : 'Agregar horas'}</h2>
         <p>Quién, en qué OT, en qué proceso y cuántas horas.</p>
       </header>
@@ -691,12 +765,19 @@ export function LaborPage() {
         <button type="submit" className="button button--primary labor-save" disabled={saving || removingId !== null}>
           {saving ? 'Guardando…' : editingInterval ? 'Guardar corrección' : 'Guardar horas'}
         </button>
-        {editingInterval && <button type="button" className="button button--secondary" disabled={saving} onClick={resetIntervalEdit}>Cancelar corrección</button>}
+        {editingInterval && <button type="button" className="button button--secondary" disabled={saving} onClick={dailyMode ? closeDesktopEntry : resetIntervalEdit}>Cancelar corrección</button>}
+        {dailyMode && !editingInterval && <button type="button" className="button button--secondary" disabled={saving} onClick={closeDesktopEntry}>Cerrar</button>}
       </footer>
-    </form>}
+    </form></LaborEntryPanel>}
 
     <div className="labor-side">
-    <section className="surface labor-list">
+    {dailyMode ? desktopSection === 'hours' && roster && day && <LaborDesktopRecords key={date} roster={roster} day={day} residualRecords={[...recordsByPerson.values()].flat()}
+      canManage={canManage} disabled={saving || removingId !== null} onRegister={id => {
+        resetIntervalEdit()
+        if (roster.supports_intervals) setDesktopPersonRequest(current => ({ id: String(id), requestId: (current?.requestId || 0) + 1 }))
+        else setPersonId(String(id))
+        openDesktopEntry()
+      }} onEdit={editInterval} onRemoveInterval={removeDesktopInterval} onRemoveRecord={removeDesktopRecord} /> : <section className="surface labor-list">
       <header className="labor-list__head">
         <div>
           <h2>Registrado este día</h2>
@@ -791,13 +872,15 @@ export function LaborPage() {
             </li>
           ))}
         </ul>}
-    </section>
+    </section>}
 
-    {canAudit && differences && differences.total > 0 && <section className="surface labor-alerts">
+    {dailyMode && canAudit && desktopSection === 'differences' && !differences && <section className="surface labor-alerts"><EmptyState icon={null} title="No se pudieron consultar las diferencias" message="Puedes revisar las horas registradas y volver a intentar al recargar la página." /></section>}
+    {canAudit && differences && (dailyMode ? desktopSection === 'differences' : differences.total > 0) && <section className="surface labor-alerts">
       <header>
         <h2>Diferencias del día</h2>
         <p>Son avisos para revisar, no impiden registrar ni cerrar el día.</p>
       </header>
+      {differences.total === 0 && <EmptyState icon={null} title="Sin diferencias por revisar" message="No hay avisos para el día seleccionado." />}
       <ul>
         {differences.trabajo_sin_tareo.map((row) => (
           <li key={`sin-tareo-${row.nombre}`}>
@@ -825,6 +908,8 @@ export function LaborPage() {
         ))}
       </ul>
     </section>}
+    </div>
+    </div>
     </div>
     </div>
 

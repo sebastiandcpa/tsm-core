@@ -93,6 +93,7 @@ function json(body: unknown, status = 200): Response {
 }
 
 function mockApi(day: unknown = emptyDay, deleteFailure = false, intervalSupport = false, failIntervalOnce = false) {
+  if (intervalSupport) vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
   const created: unknown[] = []
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input)
@@ -161,18 +162,18 @@ describe('Tareo diario', () => {
   it('oculta Fotografías de planta al coordinador y conserva el enlace para el administrador', async () => {
     mockApi(emptyDay, false, true)
     const plantPage = renderPage()
-    await screen.findByRole('heading', { name: 'Registrar tareo' })
+    fireEvent.click(await screen.findByRole('button', { name: 'Registrar tareo' }))
     expect(screen.queryByRole('link', { name: 'Fotografías de planta' })).toBeNull()
     plantPage.unmount()
     renderPage({ ...coordinator, roles: ['administrador_sistema'], permissions: [...coordinator.permissions, 'photos.view'] })
-    await screen.findByRole('heading', { name: 'Registrar tareo' })
+    fireEvent.click(await screen.findByRole('button', { name: 'Registrar tareo' }))
     expect(screen.getByRole('link', { name: 'Fotografías de planta' }).getAttribute('href')).toBe('/labor/photos')
   })
   it.each([['08:01', '1 min'], ['08:15', '15 min'], ['08:59', '59 min']])('muestra la duración hasta %s sin redondear a cero', async (until, label) => {
     mockApi(emptyDay, false, true)
     const actor = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
     renderPage()
-    await screen.findByRole('heading', { name: 'Registrar tareo' })
+    fireEvent.click(await screen.findByRole('button', { name: 'Registrar tareo' }))
     await actor.click(screen.getByRole('button', { name: 'Detalles fila 1' }))
     await actor.click(screen.getByRole('button', { name: 'Desde y hasta' }))
     fireEvent.change(screen.getByLabelText('Desde fila 1'), { target: { value: '08:00' } })
@@ -184,7 +185,7 @@ describe('Tareo diario', () => {
     const { created, fetchMock } = mockApi(emptyDay, false, true, true)
     const actor = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
     renderPage()
-    await screen.findByRole('heading', { name: 'Registrar tareo' })
+    fireEvent.click(await screen.findByRole('button', { name: 'Registrar tareo' }))
     await choose(actor, screen.getByLabelText('Trabajador fila 1'), '11')
     await choose(actor, screen.getByLabelText('Destino fila 1'), '101')
     await choose(actor, screen.getByLabelText('Proceso fila 1'), '3')
@@ -216,9 +217,9 @@ describe('Tareo diario', () => {
     const { created } = mockApi({ ...filledDay, tramos: [interval] }, false, true)
     const actor = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
     renderPage()
-    await screen.findByRole('heading', { name: 'Registrar tareo' })
-    expect(screen.getByText('08:00–10:00')).toBeTruthy()
-    await actor.click(screen.getAllByRole('button', { name: 'Quitar' })[0])
+    await actor.click(await screen.findByRole('button', { name: 'Ver jornada de Genaro Capcha' }))
+    expect(screen.getByText(/08:00–10:00/)).toBeTruthy()
+    await actor.click(screen.getAllByRole('button', { name: 'Quitar' })[1])
     await actor.click(await screen.findByRole('button', { name: 'Quitar horas' }))
     await waitFor(() => expect(created).toHaveLength(1))
     expect(created[0]).toMatchObject({ horas_totales: '6.000', horas_sin_tramo: '4.000', idempotency_key: expect.any(String) })
