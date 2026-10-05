@@ -25,12 +25,10 @@ import './landing.css'
  *
  * Tiene dos lectores a la vez: una empresa que evalúa si necesita un MES, y el
  * propio equipo que necesita entender qué es. Por eso la página enseña el
- * alcance completo de la disciplina y no sólo los módulos de este sistema.
- *
- * De ahí sale la regla que gobierna todo lo de abajo: **el alcance de un MES y
- * la cobertura de TSM Core son dos columnas distintas y nunca se mezclan.**
- * Enseñar las once funciones del modelo MESA es educar; presentarlas como si
- * este sistema ya las tuviera todas sería prometer módulos que no existen.
+ * alcance general de la disciplina, sin publicar el inventario de módulos,
+ * sus estados de implementación ni las integraciones de este sistema.
+ * Las funciones del modelo MESA se explican como referencia de un MES,
+ * sin atribuir su implementación a TSM Core.
  *
  * No hay ninguna cifra en esta página. Ni una. No existe ningún número que se
  * pueda mostrar aquí sin inventarlo, y una métrica inventada en la puerta de
@@ -48,85 +46,53 @@ import './landing.css'
  * movimiento vive en `useLandingMotion.ts` y corre siempre.
  */
 
-/**
- * Cobertura declarada de cada función.
- *
- * `full` = el sistema lo opera hoy. `partial` = existe pero no cubre la
- * función completa. `none` = no está construido. Esta columna es lo único de
- * la página que afirma algo sobre el producto, así que se mantiene conservadora
- * a propósito: ante la duda, baja el estado en vez de subirlo.
- *
- * Los estados de abajo se contrastaron contra `backend/models/` y
- * `backend/controllers/`. Almacén sí tiene `MovimientoAlmacen`, pero la
- * cobertura visible no acredita la función completa de inventario y reservas;
- * calidad no tiene modelo propio. Ambos quedan conservadoramente en `none`.
- */
-type Coverage = 'full' | 'partial' | 'none'
-
-const COVERAGE_LABEL: Record<Coverage, string> = {
-  full: 'Operativo',
-  partial: 'Parcial',
-  none: 'No incluido',
-}
-
-type Capability = { name: string; text: string; coverage: Coverage }
+type Capability = { name: string; text: string }
 
 /** Las once funciones del modelo funcional MESA para un MES. */
 const MESA_FUNCTIONS: Capability[] = [
   {
     name: 'Asignación y estado de recursos',
     text: 'Consultar la disponibilidad de personas, equipos y herramientas, y asignarlos a las operaciones de producción.',
-    coverage: 'partial',
   },
   {
     name: 'Programación detallada',
     text: 'Organizar la secuencia de operaciones según prioridades, capacidad disponible y tiempos de preparación.',
-    coverage: 'partial',
   },
   {
     name: 'Despacho de unidades de producción',
     text: 'Distribuir las órdenes y operaciones que debe ejecutar el equipo de planta.',
-    coverage: 'full',
   },
   {
     name: 'Control de documentos',
     text: 'Mantener disponibles los planos, instrucciones y documentos vigentes que necesita cada operación.',
-    coverage: 'partial',
   },
   {
     name: 'Recolección de datos',
     text: 'Registrar inicios, avances, pausas y otros eventos durante la ejecución del trabajo.',
-    coverage: 'full',
   },
   {
     name: 'Gestión de mano de obra',
     text: 'Relacionar el personal, sus actividades y el tiempo de trabajo con las operaciones de producción.',
-    coverage: 'partial',
   },
   {
     name: 'Gestión de calidad',
     text: 'Gestionar inspecciones, no conformidades, reprocesos y aprobaciones por pieza o lote.',
-    coverage: 'none',
   },
   {
     name: 'Gestión de procesos',
     text: 'Definir las etapas de fabricación y controlar la ejecución de cada componente en su ruta de procesos.',
-    coverage: 'full',
   },
   {
     name: 'Gestión de mantenimiento',
     text: 'Programar y registrar el mantenimiento de equipos para gestionar su disponibilidad en planta.',
-    coverage: 'none',
   },
   {
     name: 'Trazabilidad y genealogía',
     text: 'Relacionar materiales, procesos, responsables y fechas para consultar el historial de fabricación de una pieza.',
-    coverage: 'partial',
   },
   {
     name: 'Análisis de desempeño',
     text: 'Evaluar el avance, los tiempos y la eficiencia a partir de los datos de producción registrados.',
-    coverage: 'partial',
   },
 ]
 
@@ -135,32 +101,26 @@ const ADJACENT_FUNCTIONS: Capability[] = [
   {
     name: 'Almacén e inventario',
     text: 'Controlar existencias, ubicaciones, reservas y consumo de materiales por orden.',
-    coverage: 'none',
   },
   {
     name: 'Requerimientos operativos',
     text: 'Gestionar las solicitudes de materiales y servicios necesarios para ejecutar el trabajo.',
-    coverage: 'partial',
   },
   {
     name: 'Logística y despacho',
     text: 'Coordinar la preparación, el embalaje y la salida de productos hacia el cliente o la siguiente planta.',
-    coverage: 'partial',
   },
   {
     name: 'Planeamiento de producción',
     text: 'Definir el plan de producción y la carga de trabajo por periodo para orientar la ejecución en planta.',
-    coverage: 'partial',
   },
   {
     name: 'Integración con ERP',
     text: 'Intercambiar órdenes, materiales y resultados de producción con el sistema de gestión empresarial.',
-    coverage: 'none',
   },
   {
     name: 'Captura directa de máquina',
     text: 'Recibir automáticamente datos de equipos, como cantidades producidas, estados y paradas.',
-    coverage: 'none',
   },
 ]
 
@@ -172,7 +132,7 @@ const YEAR = new Date().getFullYear()
 const SECTIONS = [
   { id: 'flujo', label: 'Cómo funciona' },
   { id: 'beneficios', label: 'Beneficios' },
-  { id: 'capacidades', label: 'Qué opera hoy' },
+  { id: 'capacidades', label: 'Gestión de producción' },
   { id: 'alcance', label: 'Mapa MES' },
 ] as const
 
@@ -207,12 +167,12 @@ const OT_RECORDS: { icon: IconName; text: string }[] = [
 ]
 
 const CAPABILITIES = [
-  { name: 'Órdenes de trabajo y componentes', text: 'Centraliza clientes, fechas, documentos y componentes. El Packing List define las piezas y cantidades de cada orden.' },
-  { name: 'Ejecución de procesos', text: 'Asigna responsables, inicia o pausa el trabajo y registra cantidades producidas e incidencias por proceso.' },
-  { name: 'Personal de producción', text: 'Gestiona el personal de planta y consulta sus asignaciones y participación en los procesos de fabricación.' },
-  { name: 'Supervisión de producción', text: 'Consulta el avance por orden, componente y proceso. Revisa el trabajo pendiente y las alertas del panel de control.' },
-  { name: 'Seguimiento de suministros', text: 'Consulta y actualiza el estado de los suministros vinculados a cada orden para coordinar las necesidades de abastecimiento.' },
-  { name: 'Fotografías y reportes', text: 'Consulta las fotografías de cada orden y genera reportes fotográficos mediante la integración con Google Drive.' },
+  { name: 'Organización del trabajo', text: 'Una visión compartida del trabajo ayuda a coordinar las prioridades y las etapas de fabricación.' },
+  { name: 'Continuidad de la operación', text: 'El seguimiento de la ejecución permite reconocer avances y atender situaciones que requieren coordinación.' },
+  { name: 'Coordinación del equipo', text: 'La comunicación entre oficina y planta facilita el trabajo conjunto durante la producción.' },
+  { name: 'Visibilidad de la producción', text: 'La información de producción ayuda a comprender el progreso del trabajo y orientar las siguientes acciones.' },
+  { name: 'Necesidades de abastecimiento', text: 'La coordinación de materiales y suministros acompaña la preparación y la ejecución del trabajo.' },
+  { name: 'Información para decidir', text: 'Los registros de fabricación aportan contexto para revisar lo ocurrido y tomar decisiones sobre la operación.' },
 ] as const
 
 const MATERIALS = ['Planchas estructurales', 'Ángulos y barras', 'Pernería y arandelas', 'Cables y herrajes'] as const
@@ -244,10 +204,6 @@ function CapabilityRow({ capability, index }: { capability: Capability; index: n
     <div className="landing__matrix-row" role="row" data-reveal="right" style={order({ d: index % 6 })}>
       <div className="landing__matrix-name" role="rowheader">{capability.name}</div>
       <p className="landing__matrix-text" role="cell">{capability.text}</p>
-      <span className="landing__coverage" data-state={capability.coverage} role="cell">
-        <span className="landing__coverage-prefix">En TSM Core: </span>
-        {COVERAGE_LABEL[capability.coverage]}
-      </span>
     </div>
   )
 }
@@ -308,7 +264,7 @@ export function LandingPage() {
                   Ver cómo funciona <span className="landing__arrow" aria-hidden="true">→</span>
                 </a>
                 <a className="landing__action landing__action--ghost landing__action--lg" href="#capacidades">
-                  Qué opera hoy
+                  Explorar la gestión
                 </a>
               </div>
             </div>
@@ -450,15 +406,14 @@ export function LandingPage() {
                 ))}
               </div>
             </div>
-            <p className="landing__visual-note">Imágenes ilustrativas de fabricación metalmecánica.</p>
           </div>
         </section>
 
         <section className="landing__section landing__section--capabilities" id="capacidades" aria-labelledby="landing-capacidades">
           <div className="landing__shell">
             <div className="landing__heading-row">
-              <h2 className="landing__section-title" id="landing-capacidades" data-reveal="up">Qué puedes gestionar con TSM Core.</h2>
-              <p className="landing__prose" data-reveal="right" style={order({ d: 1 })}>Herramientas para organizar el trabajo, registrar la ejecución y supervisar la producción. Cada usuario accede a las funciones que corresponden a su rol.</p>
+              <h2 className="landing__section-title" id="landing-capacidades" data-reveal="up">Una visión conectada de la producción.</h2>
+              <p className="landing__prose" data-reveal="right" style={order({ d: 1 })}>La gestión de producción conecta el trabajo, las personas y la información para facilitar la coordinación entre oficina y planta.</p>
             </div>
             <div className="landing__capability-list">
               {CAPABILITIES.map((capability, index) => (
@@ -475,17 +430,15 @@ export function LandingPage() {
         <section className="landing__section landing__section--scope" id="alcance" aria-labelledby="landing-alcance">
           <div className="landing__shell">
             <div className="landing__heading-row">
-              <h2 className="landing__section-title" id="landing-alcance" data-reveal="up">Funciones de un MES y alcance de TSM Core.</h2>
-              <p className="landing__prose" data-reveal="right" style={order({ d: 1 })}>Un MES puede abarcar ejecución, recursos, calidad, mantenimiento y análisis. Consulta qué funciones están disponibles en TSM Core, cuáles tienen cobertura parcial y cuáles no están incluidas.</p>
+              <h2 className="landing__section-title" id="landing-alcance" data-reveal="up">El papel de un MES en la producción.</h2>
+              <p className="landing__prose" data-reveal="right" style={order({ d: 1 })}>Un sistema de ejecución de manufactura puede conectar procesos, recursos e información de planta. Este mapa presenta las funciones generales de la disciplina MES y su relación con otras áreas de la empresa.</p>
             </div>
-            <div className="landing__scope-key" aria-label="Estados de cobertura"><span data-state="full">Operativo</span><span data-state="partial">Parcial</span><span data-state="none">No incluido</span></div>
             <details className="landing__scope-details">
-              <summary>Consultar funciones y cobertura <span aria-hidden="true">↗</span></summary>
-              <div className="landing__matrix" role="table" aria-label="Funciones de un MES y cobertura de TSM Core">
+              <summary>Explorar las funciones de un MES <span aria-hidden="true">↗</span></summary>
+              <div className="landing__matrix" role="table" aria-label="Funciones generales de un MES">
                 <div className="landing__matrix-head" role="row">
                   <span role="columnheader">Función</span>
                   <span role="columnheader">Qué resuelve</span>
-                  <span role="columnheader">En TSM Core</span>
                 </div>
                 <div className="landing__matrix-group" role="rowgroup" aria-label="Modelo funcional MESA">
                   <span className="landing__matrix-group-title">Modelo funcional MESA</span>
@@ -536,7 +489,7 @@ export function LandingPage() {
           </div>
         </div>
         <div className="landing__shell landing__footer-bottom">
-          <span>© {YEAR} TSM Core.</span>
+          <span>© {YEAR} TSM Core</span>
         </div>
       </footer>
     </div>

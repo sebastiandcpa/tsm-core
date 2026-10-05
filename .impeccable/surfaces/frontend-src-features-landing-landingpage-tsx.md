@@ -5,7 +5,7 @@ primary_target: "frontend/src/features/landing/LandingPage.tsx"
 related_targets: ["frontend/src/features/landing/landing.css", "frontend/src/features/landing/media/PROCEDENCIA.md"]
 ---
 
-Superficie pública de tsmcore.com, modo Persuade. Presenta TSM Core como MES para fabricación metalmecánica y explica la relación entre OT, Packing List, componentes, procesos y registros. Distingue siempre las funciones de la disciplina MES de la cobertura operativa actual del producto. La matriz completa conserva sus estados conservadores, accesible en un panel desplegable. No inventar métricas, clientes, testimonios ni pantallas del sistema.
+Superficie pública de tsmcore.com, modo Persuade. Presenta TSM Core como MES para fabricación metalmecánica y explica la relación entre OT, Packing List, componentes, procesos y registros. Por solicitud del dueño, la comunicación pública describe la gestión de producción en general, sin inventarios de módulos activos o pendientes ni detalles de integraciones implementadas. El mapa desplegable explica las funciones generales de la disciplina MES con dos columnas: función y qué resuelve. No publicar estados de cobertura ni atribuir todas esas funciones a TSM Core. No inventar métricas, clientes, testimonios ni pantallas del sistema.
 
 El usuario pidió un rebranding integral de esta landing. El lenguaje actual combina papel mineral `#F3F0E8`, grafito `#182421`, azul técnico `#2E679F` y cobre `#B75B2B`. Barlow Condensed lleva titulares y nombre de marca; Manrope lleva el cuerpo. Hay tres fotos conceptuales generadas para esta página: torre ventada de portada, componentes de torre en el flujo y planchas/cuerpo plegado en beneficios. El resto de las visualizaciones (plan versus planta, cronograma y suministros) son HTML/CSS, sin capturas fingidas. La procedencia de las fotos está en `media/PROCEDENCIA.md`.
 
@@ -19,7 +19,7 @@ THESIS: Un editorial de fabricación que une la materia física con los datos ne
 
 OWN-WORLD: Papel mineral, tipografía condensada amplia, paneles de grafito y azul, fotografía industrial usada con moderación, información explicada mediante diagramas accesibles del propio frontend.
 
-STORY: Primero la promesa de una orden legible, después qué conecta un MES, luego la ruta de OT a registro, beneficios en monopolos y torres, funciones reales y mapa completo de la disciplina.
+STORY: Primero la promesa de una orden legible, después qué conecta un MES, luego la ruta de OT a registro, beneficios en monopolos y torres, gestión de producción y mapa general de la disciplina.
 
 FIRST VIEWPORT: Titular y acciones a la izquierda, torre ventada conceptual a la derecha; acceso a la aplicación en la barra superior.
 
