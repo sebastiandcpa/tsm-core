@@ -11,6 +11,7 @@ import {
 import { PackingListManager } from './components/PackingListManager'
 import { PackingListRail } from './components/PackingListRail'
 import type { ProductionOrderWorkspace, ProductionRouteConfiguration } from './types'
+import type { OrderScope, ScopeItem } from '../orders/scope/types'
 
 const parsePackingListExcelMock = vi.hoisted(() => vi.fn())
 vi.mock('./packingListExcel', () => ({ parsePackingListExcel: parsePackingListExcelMock }))
@@ -216,5 +217,101 @@ describe('Packing List API integration', () => {
       method: 'PUT',
       body: JSON.stringify({ nombre: 'Estructura principal', site: 'Frente norte' }),
     })))
+  })
+})
+
+function destinationScope(): OrderScope {
+  const item = (id: number, state: 'BORRADOR' | 'CONFIRMADO'): ScopeItem => ({
+    id, ot_id: 7, sub_ot_id: id, granularidad: 'ESTRUCTURAS', descripcion: null, unidad: 'TORRE',
+    cantidad_confirmada: state === 'CONFIRMADO' ? 1 : null, estado: state, version: 1,
+    creado_por: null, fecha_creacion: null, confirmado_por: null, fecha_confirmacion: null,
+    motivo_retiro: null, fecha_retiro: null, sub_ot: { id, numero: `2026-0136-${id}`, estado: 'VIGENTE' },
+    documental: { cantidad: 1, texto: id === 1 ? 'Torre 18 m' : 'Torre 42 m' },
+    estructuras: { activas: id === 1 ? 1 : 0, retiradas: 0, sin_site: 0 }, alertas: [], aclaraciones: [],
+  })
+  return {
+    tipos: [], packing_lists: [{ id: 41, nombre: 'TV-H42', estructura_ids: [] }],
+    orden: { id: 7, numero: '2026-0136', cliente: 'FAIPTEL', estado_operacional: 'EN_EJECUCION', archivada: false },
+    documental: null, sub_ots: [{ id: 1, numero: '2026-0136-1', descripcion: 'Torre 18 m', cantidad: 1, orden: 1, estado: 'VIGENTE' }, { id: 2, numero: '2026-0136-2', descripcion: 'Torre 42 m', cantidad: 1, orden: 2, estado: 'VIGENTE' }],
+    alcances: [item(1, 'BORRADOR'), item(2, 'CONFIRMADO')],
+    estructuras: [{ id: 21, alcance_id: 1, codigo: 'T02', codigo_cliente: null, tipo_diseno: 'TV 42 m', tipo_id: null, version: 1, estado: 'ACTIVA', motivo_retiro: null, fecha_retiro: null, site: { id: 5, nombre: 'GRANJA PULPINES', cliente: 'FAIPTEL', codigo: null, referencia: null, activo: true } }],
+    sites_heredados: [], alertas: [], permisos: { editar: true, ampliar: true, aclarar: true, confirmar: true },
+  }
+}
+
+function renderManager(onChanged = vi.fn(), count = 0) {
+  return render(<PackingListManager orderId={7} orderNumber="2026-0136" packingLists={[{ ...packingLists[0], name: 'TV-H42', component_count: count }]} activeId={41} route={activeRoute} canConfigureRoute onConfigureRoute={() => undefined} onClose={() => undefined} onChanged={onChanged} />)
+}
+
+describe('Sites, Sub-OT y borrado de PL', () => {
+  it('shows the misplaced draft structure instead of hiding it and offers correction', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json({ data: destinationScope() })))
+    renderManager()
+    const option = await screen.findByRole('option', { name: /GRANJA PULPINES · 2026-0136-1 · T02 · Cantidad pendiente/ })
+    expect((option as HTMLOptionElement).disabled).toBe(true)
+    expect(screen.getByRole('button', { name: 'Corregir vínculo de T02' })).toBeTruthy()
+  })
+
+  it('saves the explicit site/sub-OT destination on the existing packing list', async () => {
+    const scope = destinationScope()
+    scope.estructuras[0].alcance_id = 2
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => json(init?.method === 'PUT' ? { success: true } : { data: scope }))
+    vi.stubGlobal('fetch', fetchMock)
+    const actor = userEvent.setup()
+    renderManager()
+    await screen.findByRole('option', { name: 'GRANJA PULPINES · 2026-0136-2 · T02' })
+    await actor.selectOptions(screen.getByLabelText('Destino del Packing List'), '21')
+    expect((screen.getByLabelText('Site') as HTMLInputElement).value).toBe('GRANJA PULPINES')
+    expect((screen.getByLabelText('Site') as HTMLInputElement).disabled).toBe(true)
+    await actor.click(screen.getByRole('button', { name: 'Guardar datos' }))
+    expect(fetchMock).toHaveBeenCalledWith('/api/produccion/packing_lists/41', expect.objectContaining({ method: 'PUT', body: JSON.stringify({ nombre: 'TV-H42', site: 'GRANJA PULPINES', estructura_ids: [21], expected_version: 3 }) }))
+  })
+
+  it('asks which packing list to delete and reloads after the confirmed empty deletion', async () => {
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => json(init?.method === 'DELETE' ? { success: true, deleted: true } : { data: destinationScope() }))
+    vi.stubGlobal('fetch', fetchMock)
+    const changed = vi.fn()
+    const actor = userEvent.setup()
+    renderManager(changed)
+    await actor.click(screen.getByRole('button', { name: 'Borrar' }))
+    expect(screen.getByRole('region', { name: 'Confirmar borrado del Packing List' }).textContent).toContain('TV-H42')
+    expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'DELETE')).toBe(false)
+    await actor.click(screen.getByRole('button', { name: 'Borrar Packing List' }))
+    expect(fetchMock).toHaveBeenCalledWith('/api/produccion/packing_lists/41?permanent=1&expected_version=3', expect.objectContaining({ method: 'DELETE' }))
+    await waitFor(() => expect(changed).toHaveBeenCalledWith(undefined))
+  })
+
+  it('does not offer permanent deletion of a packing list with pieces', () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json({ data: destinationScope() })))
+    renderManager(vi.fn(), 2)
+    expect((screen.getByRole('button', { name: 'Borrar' }) as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.getByText(/Este PL tiene piezas: Archivar conserva su historial/)).toBeTruthy()
+  })
+
+  it('requires explicit Sub-OT selection and returns to the manager on Escape', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => json(String(input).includes('/sites') ? { data: [destinationScope().estructuras[0].site] } : { data: destinationScope() })))
+    const actor = userEvent.setup()
+    renderManager()
+    await actor.click(await screen.findByRole('button', { name: 'Vincular site a Sub-OT' }))
+    expect((screen.getByLabelText('Sub-OT') as HTMLSelectElement).value).toBe('')
+    expect(screen.queryByRole('dialog', { name: 'Administrar Packing Lists' })).toBeNull()
+    await actor.keyboard('{Escape}')
+    expect(screen.getByRole('dialog', { name: 'Administrar Packing Lists' })).toBeTruthy()
+  })
+
+  it('corrects T02 to the 42 m Sub-OT without retiring it or creating another structure', async () => {
+    const scope = destinationScope()
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => json(String(input).includes('/sites') ? { data: [scope.estructuras[0].site] } : { data: scope }))
+    vi.stubGlobal('fetch', fetchMock)
+    const actor = userEvent.setup()
+    renderManager()
+    await actor.click(await screen.findByRole('button', { name: 'Corregir vínculo de T02' }))
+    await actor.selectOptions(screen.getByLabelText('Sub-OT'), '2')
+    await actor.type(screen.getByLabelText('Motivo de la corrección'), 'La torre de 42 m se creó en la Sub-OT de 18 m.')
+    await actor.click(screen.getByRole('button', { name: 'Guardar vínculo' }))
+    const sent = JSON.parse(String(fetchMock.mock.calls.find(([, init]) => init?.method === 'POST')?.[1]?.body))
+    expect(sent).toMatchObject({ sub_ot_id: 2, alcance_id: 2, expected_alcance_version: 1, estructura_id: 21, expected_version: 1, site_id: 5 })
+    expect(sent.confirmacion).toBeUndefined()
+    expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(1)
   })
 })

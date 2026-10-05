@@ -683,10 +683,33 @@ def update_structure(order_id, estructura_id, data, *, actor):
         raise ScopeError('STRUCTURE_RETIRED', 'La estructura está retirada.', 409)
 
     antes = {
+        'alcance_id': estructura.alcance_id,
         'codigo': estructura.codigo,
         'codigo_cliente': estructura.codigo_cliente,
         'tipo_diseno': estructura.tipo_diseno,
     }
+    if 'alcance_id' in data and data['alcance_id'] != estructura.alcance_id:
+        destino = _alcance_vivo(order_id, _entero(data['alcance_id'], 'El alcance', minimo=1))
+        _check_version(destino, _version(data.get('expected_alcance_version')), 'El alcance de destino')
+        if destino.granularidad != 'ESTRUCTURAS':
+            raise ScopeError('SCOPE_NOT_STRUCTURED', 'Selecciona una Sub-OT con alcance por estructuras.', 409)
+        motivo = _motivo(data.get('motivo'))
+        capabilities = get_schema_capabilities()
+        if capabilities.supports_structure_batches:
+            from models.alcance_ot import AvanceLoteLinea
+            if (PLCoberturaEstructura.query.filter_by(estructura_id=estructura.id).first()
+                    or AvanceLoteLinea.query.filter_by(estructura_id=estructura.id).first()):
+                raise ScopeError('STRUCTURE_SCOPE_FROZEN', 'La estructura ya está vinculada a un PL o tiene avance. Revisa esos vínculos antes de cambiar su Sub-OT.', 409)
+        if capabilities.supports_labor_scope:
+            from models.production_labor_intervals import ProductionLaborStructure
+            if ProductionLaborStructure.query.filter_by(estructura_id=estructura.id).first():
+                raise ScopeError('STRUCTURE_SCOPE_FROZEN', 'La estructura tiene tareo registrado. Su Sub-OT requiere una revisión del historial.', 409)
+        if destino.estado == 'CONFIRMADO' and _estructuras_activas(destino.id) >= destino.cantidad_confirmada:
+            raise ScopeError('SCOPE_EXCEEDED', 'La Sub-OT de destino ya tiene todas sus estructuras confirmadas.', 409)
+        estructura.alcance_id = destino.id
+        audit_trail.record('OT_ESTRUCTURA_ALCANCE_CORREGIDO', entidad_tipo='ot_estructura',
+            entidad_id=estructura.id, ot_id=order_id, antes={'alcance_id': antes['alcance_id']},
+            despues={'alcance_id': destino.id}, motivo=motivo, actor=actor)
     if 'codigo' in data:
         codigo = normalize_code(data.get('codigo'))
         if codigo != estructura.codigo:
@@ -710,6 +733,7 @@ def update_structure(order_id, estructura_id, data, *, actor):
     if 'tipo_diseno' in data:
         estructura.tipo_diseno = _texto(data.get('tipo_diseno'), 'El tipo o diseño', 120)
     despues = {
+        'alcance_id': estructura.alcance_id,
         'codigo': estructura.codigo,
         'codigo_cliente': estructura.codigo_cliente,
         'tipo_diseno': estructura.tipo_diseno,
@@ -820,6 +844,17 @@ def assign_site(order_id, data, *, actor):
         estructura.version = int(estructura.version or 1) + 1
     db.session.flush()
     if cambios:
+        if get_schema_capabilities().supports_structure_batches:
+            from models.produccion import PackingList
+            from services.packing_scope_service import sync_lot_site
+            lot_ids = db.session.query(PLCoberturaEstructura.pl_id).filter(
+                PLCoberturaEstructura.estructura_id.in_([row.id for row in cambios]),
+            ).distinct()
+            for packing in PackingList.query.filter(PackingList.id.in_(lot_ids)).with_for_update():
+                previous_site = packing.site
+                sync_lot_site(packing)
+                if packing.site != previous_site:
+                    packing.incrementar_version()
         audit_trail.record(
             'OT_ESTRUCTURA_SITE_ASIGNADO',
             entidad_tipo='ot_estructura',

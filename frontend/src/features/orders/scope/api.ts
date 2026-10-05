@@ -76,8 +76,26 @@ export async function updateStructure(orderId: number, structureId: number, payl
   codigo?: string
   codigo_cliente?: string | null
   tipo_diseno?: string | null
+  alcance_id?: number
+  expected_alcance_version?: number
+  motivo?: string
 }) {
   return (await patchJson<ScopeResponse>(`${base(orderId)}/structures/${structureId}`, payload)).data
+}
+
+export async function saveScopeDestination(orderId: number, payload: {
+  sub_ot_id: number | null
+  alcance_id?: number
+  expected_alcance_version?: number
+  estructura_id?: number
+  expected_version?: number
+  tipo_diseno?: string | null
+  site_id?: number
+  site?: { nombre: string; codigo?: string | null; cliente: string; permitir_homonimo?: boolean }
+  motivo?: string
+  confirmacion?: { cantidad_confirmada: number; unidad: string; motivo: string; referencia: string }
+}) {
+  return (await postJson<ScopeResponse>(`${base(orderId)}/scope/destinations`, payload)).data
 }
 
 export async function assignStructureSite(orderId: number, payload: {

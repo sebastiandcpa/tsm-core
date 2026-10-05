@@ -21,11 +21,13 @@ import {
   TypeDialog,
   formatQuantity,
   siteLabel,
+  SiteDestinationDialog,
 } from './ScopeDialogs'
 import type { OrderScope, ScopeAlert, ScopeItem, ScopeStructure, ScopeSubOt, ScopeType } from './types'
 import './scope.css'
 
 type Dialog =
+  | { kind: 'destination'; structure?: ScopeStructure }
   | { kind: 'prepare'; subOt: ScopeSubOt | null }
   | { kind: 'clarify'; item: ScopeItem; confirm: boolean }
   | { kind: 'structures'; itemId?: number }
@@ -60,6 +62,24 @@ function Alerts({ alerts }: { alerts: ScopeAlert[] }) {
 
 function subOtLabel(item: ScopeItem) {
   return item.sub_ot ? item.sub_ot.numero || `#${item.sub_ot.id}` : 'Sin Sub-OT'
+}
+
+function SitesPanel({ scope, open }: { scope: OrderScope; open: Open }) {
+  const destinations = scope.estructuras.filter((row) => row.estado === 'ACTIVA')
+  return <section className="surface ot-card scope-panel" aria-labelledby="scope-destinations-title">
+    <SectionHeading icon="location" id="scope-destinations-title" title="Sites y Sub-OT"
+      description="Vincula el destino con la partida que entregarás. Después selecciónalo en el Packing List."
+      actions={scope.permisos.ampliar && <button type="button" className="button button--primary" onClick={(event) => open({ kind: 'destination' }, event.currentTarget)}>Vincular site a Sub-OT</button>} />
+    {!destinations.length && <p className="scope-empty">Elige una Sub-OT y registra o selecciona su site para preparar el destino.</p>}
+    {destinations.map((structure) => {
+      const item = scope.alcances.find((row) => row.id === structure.alcance_id)
+      return <article key={structure.id} className="scope-destination-row">
+        <div><strong>{structure.site ? siteLabel(structure.site) : 'Site pendiente'}</strong><p>{item?.sub_ot?.numero || 'OT sin Sub-OT'} · {structure.codigo} · {structure.tipo_diseno || item?.documental?.texto || 'Diseño pendiente'}</p>
+          <small>{item?.estado === 'CONFIRMADO' ? 'Cantidad confirmada · Disponible en Packing Lists' : 'Cantidad pendiente de confirmar · Aún no disponible en Packing Lists'}</small></div>
+        {scope.permisos.ampliar && <button type="button" className="button button--secondary" onClick={(event) => open({ kind: 'destination', structure }, event.currentTarget)}>Corregir vínculo de {structure.codigo}</button>}
+      </article>
+    })}
+  </section>
 }
 
 function ScopeGuide({ scope, open }: { scope: OrderScope; open: Open }) {
@@ -330,6 +350,7 @@ function StructuresPanel({ scope, open, presentation = 'table' }: { scope: Order
       title="Estructuras"
       description="Agrupadas por tipo y site. Cambiar el site o el tipo no duplica ni mueve su producción."
       actions={<>
+        {scope.permisos.ampliar && <button type="button" className="button button--primary button--compact" onClick={(event) => open({ kind: 'destination' }, event.currentTarget)}>Vincular site a Sub-OT</button>}
         {canOpenProduction && <Link className="button button--secondary button--compact" to={productionOrderPath(scope.orden.numero)}>
           <Icon name="production" size={14} />Preparar Packing Lists
         </Link>}
@@ -373,6 +394,8 @@ function StructuresPanel({ scope, open, presentation = 'table' }: { scope: Order
           content: <article className="scope-structure-sheet">
             <header><h3>{structure.codigo}</h3><span className={`scope-state${structure.estado === 'RETIRADA' ? ' scope-state--retirado' : ''}`}>{structure.estado === 'RETIRADA' ? 'Retirada' : 'Activa'}</span></header>
             <dl className="ot-rows">
+              <div><dt>Sub-OT</dt><dd>{scope.alcances.find((row) => row.id === structure.alcance_id)?.sub_ot?.numero || 'OT sin Sub-OT'}</dd></div>
+              <div><dt>Estado del alcance</dt><dd>{scope.alcances.find((row) => row.id === structure.alcance_id)?.estado === 'CONFIRMADO' ? 'Confirmado · Disponible en Packing Lists' : 'Cantidad pendiente · No disponible en Packing Lists'}</dd></div>
               <div><dt>Site</dt><dd>{structure.site ? siteLabel(structure.site) : 'Site pendiente'}</dd></div>
               <div><dt>Código cliente</dt><dd>{structure.codigo_cliente || '—'}</dd></div>
               <div><dt>Diseño</dt><dd>{structure.tipo_diseno || '—'}</dd></div>
@@ -384,6 +407,7 @@ function StructuresPanel({ scope, open, presentation = 'table' }: { scope: Order
               <label className="scope-dialog__check"><input type="checkbox" aria-label={`Seleccionar ${structure.codigo}`} checked={selected.has(structure.id)} onChange={(event) => toggle([structure.id], event.target.checked)} /> Incluir en selección múltiple</label>
               <div className="scope-reader__actions">
                 <button type="button" className="button button--secondary" onClick={(event) => open({ kind: 'edit', structure }, event.currentTarget)}><Icon name="edit" />Editar</button>
+                {scope.permisos.ampliar && <button type="button" className="button button--secondary" onClick={(event) => open({ kind: 'destination', structure }, event.currentTarget)}>Corregir Sub-OT y site</button>}
                 <button type="button" className="button button--secondary" onClick={(event) => open({ kind: 'site', structures: [structure] }, event.currentTarget)}><Icon name="location" />Asignar site</button>
                 {!!types?.length && <button type="button" className="button button--secondary" onClick={(event) => open({ kind: 'type', structures: [structure] }, event.currentTarget)}><Icon name="apps" />Asignar tipo</button>}
                 <button type="button" className="button button--quiet" onClick={(event) => open({ kind: 'retire-structure', structure }, event.currentTarget)}><Icon name="subtract" />Retirar</button>
@@ -427,13 +451,14 @@ function StructuresPanel({ scope, open, presentation = 'table' }: { scope: Order
                   </td></tr>}
                   <tr className={retired ? 'is-retired' : selected.has(structure.id) ? 'is-selected' : undefined}>
                     {canEdit && <td>{!retired && <input type="checkbox" aria-label={`Seleccionar ${structure.codigo}`} checked={selected.has(structure.id)} onChange={(event) => toggle([structure.id], event.target.checked)} />}</td>}
-                    <th scope="row">{structure.codigo}</th>
+                    <th scope="row">{structure.codigo}<small className="scope-muted"> · {scope.alcances.find((row) => row.id === structure.alcance_id)?.sub_ot?.numero || 'OT sin Sub-OT'}</small></th>
                     <td>{structure.site ? siteLabel(structure.site) : <span className="scope-muted">Site pendiente</span>}</td>
                     <td>{structure.codigo_cliente || '—'}</td>
                     <td>{structure.tipo_diseno || '—'}</td>
                     <td>{retired ? <span title={structure.motivo_retiro || undefined}>Retirada</span> : 'Activa'}</td>
                     {canEdit && <td className="row-actions">{!retired && <RowActionMenu label={structure.codigo}>
                       <button type="button" className="button button--secondary" onClick={(event) => open({ kind: 'edit', structure }, event.currentTarget)}><Icon name="edit" size={14} />Editar</button>
+                      {scope.permisos.ampliar && <button type="button" className="button button--secondary" onClick={(event) => open({ kind: 'destination', structure }, event.currentTarget)}>Corregir Sub-OT y site</button>}
                       <button type="button" className="button button--secondary" onClick={(event) => open({ kind: 'site', structures: [structure] }, event.currentTarget)}><Icon name="location" size={14} />Asignar site</button>
                       {types && types.length > 0 && <button type="button" className="button button--secondary" onClick={(event) => open({ kind: 'type', structures: [structure] }, event.currentTarget)}><Icon name="apps" size={14} />Asignar tipo</button>}
                       <button type="button" className="button button--secondary" onClick={(event) => open({ kind: 'retire-structure', structure }, event.currentTarget)}><Icon name="subtract" size={14} />Retirar</button>
@@ -512,6 +537,7 @@ export function OrderScopeTab({ orderId, presentation = 'table' }: { orderId: nu
     </section>
   const sections: OrderReaderItem[] = [
     { id: 'structures', label: 'Estructuras', meta: 'Identidad, tipo y destino', icon: 'apps', content: <StructuresPanel scope={scope} open={open} presentation="reader" /> },
+    { id: 'destinations', label: 'Sites y Sub-OT', meta: 'Destinos para Packing Lists', icon: 'location', content: <SitesPanel scope={scope} open={open} /> },
     { id: 'quantities', label: 'Cantidades y aclaraciones', meta: 'Documento y alcance confirmado', icon: 'box', content: <ScopeItemsPanel scope={scope} open={open} /> },
     ...(scope.tipos !== null ? [{ id: 'types', label: 'Tipos y plantillas', meta: 'Diseños y Packing Lists', icon: 'table' as const, content: <TypesPanel scope={scope} open={open} /> }] : []),
     ...(legacySites ? [{ id: 'legacy-sites', label: 'Sites en Packing Lists', meta: 'Destinos escritos como referencia', icon: 'location' as const, content: legacySites }] : []),
@@ -533,6 +559,7 @@ export function OrderScopeTab({ orderId, presentation = 'table' }: { orderId: nu
       </>}
 
     {dialog?.kind === 'prepare' && <PrepareScopeDialog {...common} subOt={dialog.subOt} />}
+    {dialog?.kind === 'destination' && <SiteDestinationDialog {...common} scope={scope} initialStructure={dialog.structure} />}
     {dialog?.kind === 'clarify' && <ClarifyScopeDialog {...common} item={dialog.item} confirm={dialog.confirm} />}
     {dialog?.kind === 'structures' && structuredItems.length > 0 && <CreateStructuresDialog {...common} items={structuredItems} initialItemId={dialog.itemId} types={scope.tipos} />}
     {dialog?.kind === 'site' && <AssignSiteDialog {...common} structures={dialog.structures} orderClient={scope.orden.cliente} />}

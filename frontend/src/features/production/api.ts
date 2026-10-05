@@ -119,6 +119,10 @@ export function archivePackingList(id: number) {
   return deleteJson<{ success: boolean }>(`/api/produccion/packing_lists/${id}`)
 }
 
+export function deletePackingList(id: number, version: number) {
+  return deleteJson<{ success: boolean; deleted: boolean }>(`/api/produccion/packing_lists/${id}?permanent=1&expected_version=${version}`)
+}
+
 export interface PackingListImportPayload {
   pl_id: number
   expected_version: number

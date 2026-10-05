@@ -85,6 +85,13 @@ def register_scope_routes(bp, api_error, permission_required):
             result_key='alcance_id',
         )
 
+    @bp.post('/orders/<int:order_id>/scope/destinations')
+    @permission_required('ot.scope.edit')
+    def save_scope_destination(order_id):
+        from services.scope_destination_service import save_destination
+        return mutate(order_id, lambda: save_destination(order_id, body(), actor=current_user),
+            'order_scope_destination_failed', result_key='estructura_id')
+
     @bp.patch('/orders/<int:order_id>/scope/items/<int:item_id>')
     @permission_required('ot.scope.edit')
     def update_scope_item(order_id, item_id):

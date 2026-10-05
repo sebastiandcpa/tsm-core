@@ -134,7 +134,7 @@
 .production-rail__item svg { width: 15px; height: 15px; flex: 0 0 auto; color: var(--tsm-fg-subtle); }
 
 /* Packing List management stays attached to the accepted OT workspace. */
-.packing-manager { width: min(1040px, 96vw); }
+.packing-manager { width: min(1040px, 100%); min-width: 0; }
 .packing-manager .workspace-modal__header > div { min-width: 0; }
 .packing-manager .workspace-modal__header small { display: block; margin-top: 2px; color: var(--tsm-fg-subtle); font-size: 10px; }
 .packing-manager__body { gap: 0; }
@@ -147,6 +147,8 @@
 .packing-manager__identity { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 12px; }
 .packing-manager__identity-fields { display: grid; gap: 10px; min-width: 0; }
 .packing-manager__identity-actions { display: flex; align-items: center; gap: 10px; padding-bottom: 1px; }
+.packing-manager__identity-actions { flex-wrap: wrap; }
+.packing-manager__delete { color: var(--tsm-danger-fg); }
 .packing-manager__create { display: grid; grid-template-columns: minmax(0, 1fr) auto; padding: 10px; background: var(--tsm-surface-soft); }
 .packing-manager__lot-context { grid-column: 1 / -1; font-size: 12.5px; line-height: 1.6; }
 .packing-manager__lot-context summary { cursor: pointer; font-weight: 600; }

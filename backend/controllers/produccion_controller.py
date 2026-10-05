@@ -50,7 +50,7 @@ from services.production_execution_service import (
 )
 from services.scope_integrity import has_execution_history, has_operational_history
 from services import notification_service
-from services.packing_scope_service import link_lot
+from services.packing_scope_service import link_lot, sync_lot_site
 from services.ot_scope_service import ScopeError
 
 
@@ -1200,6 +1200,11 @@ def renombrar_pl(pl_id):
             coverage_changed = link_lot(packing_list, data['estructura_ids'], actor=current_user)
             if data['estructura_ids']:
                 new_site = packing_list.site
+        elif get_schema_capabilities().supports_structure_batches:
+            from models.alcance_ot import PLCoberturaEstructura
+            if PLCoberturaEstructura.query.filter_by(pl_id=packing_list.id).first():
+                sync_lot_site(packing_list)
+                new_site = packing_list.site
         if previous_name == new_name and previous_site == new_site and not coverage_changed:
             return jsonify({
                 'success': True,
@@ -1415,6 +1420,17 @@ def eliminar_pl(pl_id):
 
         ot_id = packing_list.ot_id
         packing_list_name = packing_list.nombre
+        if request.args.get('permanent') == '1':
+            from services.packing_list_delete_service import delete_unused_packing_list
+            expected = _coerce_int(request.args.get('expected_version'), 'expected_version', minimum=1)
+            delete_unused_packing_list(packing_list, expected_version=expected, actor=current_user)
+            _apply_packing_list_order(_locked_packing_lists_for_ot(ot_id))
+            db.session.add(BitacoraOT(ot_id=ot_id, usuario_id=current_user.id,
+                usuario_nombre=getattr(current_user, 'nombre', f'Usuario {current_user.id}'),
+                mensaje=f'Borró el Packing List vacío {packing_list_name}.', tipo='audit'))
+            db.session.commit()
+            _invalidate_operational_dashboard_cache()
+            return jsonify({'success': True, 'deleted': True})
         max_order = db.session.execute(
             select(func.max(PackingList.orden)).where(PackingList.ot_id == ot_id)
         ).scalar_one_or_none()
@@ -1446,6 +1462,12 @@ def eliminar_pl(pl_id):
         db.session.commit()
         _invalidate_operational_dashboard_cache()
         return jsonify({'success': True})
+    except ScopeError as error:
+        db.session.rollback()
+        return jsonify({'success': False, 'error': str(error), 'code': error.code}), error.status
+    except ValidationError as error:
+        db.session.rollback()
+        return jsonify({'success': False, 'error': str(error)}), 400
     except Exception:
         db.session.rollback()
         current_app.logger.exception(

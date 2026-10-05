@@ -376,7 +376,8 @@
 
 /* ===== DIÁLOGOS ===== */
 .scope-dialog {
-  width: min(560px, calc(100vw - 32px));
+  width: min(560px, 100%);
+  min-width: 0;
 }
 
 /* Igual que en el lote: el formulario es la columna flexible del modal. */
@@ -520,6 +521,13 @@
 .ot-scope-reader .scope-reader > .ot-reader__content { padding: 12px 0 0; border: 0; }
 .ot-scope-reader .scope-reader__selection { padding-inline: 0; }
 .ot-scope-reader > .ot-reader__index { align-self: start; }
+.scope-destination-row { display: flex; align-items: start; justify-content: space-between; gap: 16px; padding-block: 14px; border-bottom: 1px solid var(--tsm-border); }
+.scope-destination-row > div { min-width: 0; overflow-wrap: anywhere; }
+.scope-destination-row p { margin: 4px 0; }
+.scope-destination-row small { color: var(--tsm-fg-subtle); }
+@media (max-width: 680px) {
+  .scope-destination-row { flex-direction: column; gap: 8px; }
+}
 @media (max-width: 680px) {
   .ot-scope-reader > .ot-reader__index { max-height: none; }
   .ot-detail .ot-scope-reader .scope-reader .ot-reader__item { min-width: 140px; }

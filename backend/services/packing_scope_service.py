@@ -7,6 +7,19 @@ from services.ot_scope_service import ScopeError, require_schema, require_batche
 from services.scope_integrity import has_operational_history
 
 
+def sync_lot_site(packing):
+    """Read the current destination through coverage, never match free-text names."""
+    from models.alcance_ot import Site
+    rows = db.session.query(OTEstructura.site_id, Site.nombre).join(
+        PLCoberturaEstructura, PLCoberturaEstructura.estructura_id == OTEstructura.id,
+    ).outerjoin(Site, Site.id == OTEstructura.site_id).filter(
+        PLCoberturaEstructura.pl_id == packing.id,
+    ).all()
+    if rows:
+        names = {row.nombre for row in rows}
+        packing.site = next(iter(names)) if len(names) == 1 and all(row.site_id for row in rows) else None
+
+
 def link_lot(packing, structure_ids, *, actor):
     require_schema()
     require_batches_schema()
@@ -28,6 +41,7 @@ def link_lot(packing, structure_ids, *, actor):
     previous = {row.estructura_id for row in PLCoberturaEstructura.query.filter_by(pl_id=packing.id)}
     selected = set(structure_ids)
     if previous == selected:
+        sync_lot_site(packing)
         return False
     if OTEstructuraTipo.query.filter_by(pl_id=packing.id).first():
         raise ScopeError('SHARED_TEMPLATE', 'Este PL es una plantilla compartida. Desvincúlala del tipo antes de convertirlo en un lote separado.', 409)

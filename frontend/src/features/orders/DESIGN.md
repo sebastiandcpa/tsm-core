@@ -299,3 +299,15 @@ La corrección del 2026-10-04 coloca «Avance general por proceso» visible ante
 No se canonizan la antigua placa superior y sus estilos residuales, los tamaños puntuales de cada ficha ni la ausencia actual de `prefers-reduced-motion`: no son reglas reutilizables de la cabecera editorial compacta.
 
 La corrección del 04/10/2026 sustituye la placa negra de la pestaña activa de los módulos por --tsm-bg-surface, con --tsm-fg-default y sombra --tsm-shadow-panel: blanco en claro y superficie del tema en oscuro. La ruta global permanece vigente; el usuario descartó el muestrario de navegación por el momento.
+
+### Sites, Sub-OT y Packing Lists · 05/10/2026
+
+La extensión solicitada conserva el lector C y los diálogos de operación existentes. «Sites y Sub-OT» muestra la partida documental real de cada unidad; «Vincular site a Sub-OT» requiere elegirla explícitamente, permite registrar o reutilizar un site y asigna el código interno automáticamente. La cantidad pendiente se confirma mediante cantidad, referencia y consentimiento visible en el mismo formulario. No se confirma por abrir el diálogo. Guardar es una operación atómica: un error no deja un site, una unidad o una confirmación a medias.
+
+La corrección de la partida mantiene el ID, código y site de la estructura, registra el motivo y se bloquea si hay cobertura de PL, avance o tareo. Cambiar T01 a T02 no cambia la Sub-OT. La generación avanzada de series conserva sus campos con explicaciones para Desde, Dígitos y Tipo; con varias partidas no preselecciona la primera.
+
+Producción elige «site · Sub-OT · código» en un selector nativo. Los destinos con cantidad pendiente se muestran deshabilitados con su causa y un acceso a corregir el vínculo. El texto Site se obtiene del destino seleccionado; una referencia heredada en texto libre no constituye ese vínculo. El servidor conserva esta relación también al renombrar un PL o cambiar el site de una estructura cubierta. La cobertura múltiple continúa disponible como opción avanzada.
+
+«Borrar» pide confirmar el PL por nombre y elimina únicamente un lote vacío sin importaciones, revisiones, tareo, movimientos ni referencias de plantilla. Conserva sus estructuras y sites, deja auditoría y compacta el orden de los lotes restantes. Los lotes usados admiten corrección de nombre o archivo. Se conserva el endpoint de archivo para los clientes existentes.
+
+Revisión de cierre: aprobado en escritorio y celular (390 × 844), con corrección del desborde horizontal de ambos diálogos. Se conservan foco, Escape, nombres accesibles y devolución al gestor al cancelar. Compilación, pruebas del flujo anterior y pruebas nuevas de corrección, confirmación atómica, permisos, vínculos y borrado aprobadas. El detector sólo señaló cuatro tamaños tipográficos anteriores al cambio; esta extensión no introduce tamaños nuevos. Evidencia y límites: [revisión local](../../../../output/site-packing-flow-qa/qa.md). Las capturas emplean datos simulados y no son recursos publicados. No se modificaron los registros reales de la OT 2026-0136 ni se desplegó esta versión.

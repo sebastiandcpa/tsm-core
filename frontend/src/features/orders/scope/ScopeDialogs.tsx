@@ -17,6 +17,7 @@ import {
   previewTypeTemplate,
   setTypeTemplate,
   updateStructureType,
+  saveScopeDestination,
 } from './api'
 import type {
   OrderScope,
@@ -111,6 +112,101 @@ function useSubmit(onConflict: () => void) {
     }
   }
   return { busy, error, setError, run }
+}
+
+export function SiteDestinationDialog({ scope, initialStructure, ...common }: Common & {
+  scope: OrderScope
+  initialStructure?: ScopeStructure
+}) {
+  const parent = scope.alcances.find((item) => item.id === initialStructure?.alcance_id)
+  const subs = scope.sub_ots.filter((row) => row.estado === 'VIGENTE')
+  const [subId, setSubId] = useState(initialStructure ? String(parent?.sub_ot_id ?? 'order') : subs.length ? '' : 'order')
+  const [itemId, setItemId] = useState('')
+  const items = scope.alcances.filter((item) => item.estado !== 'RETIRADO' && item.granularidad === 'ESTRUCTURAS' && item.sub_ot_id === (subId === 'order' ? null : Number(subId)))
+  const item = items.find((row) => String(row.id) === itemId) ?? (items.length === 1 ? items[0] : null)
+  const sub = subs.find((row) => String(row.id) === subId)
+  const [search, setSearch] = useState('')
+  const [sites, setSites] = useState<ScopeSite[]>([])
+  const [siteId, setSiteId] = useState(initialStructure?.site ? String(initialStructure.site.id) : '')
+  const [siteError, setSiteError] = useState('')
+  const [loading, setLoading] = useState(true)
+  const [creating, setCreating] = useState(false)
+  const [siteName, setSiteName] = useState('')
+  const [siteCode, setSiteCode] = useState('')
+  const [allowHomonym, setAllowHomonym] = useState(false)
+  const [homonym, setHomonym] = useState(false)
+  const [design, setDesign] = useState(initialStructure?.tipo_diseno ?? '')
+  const [quantity, setQuantity] = useState('1')
+  const [confirmed, setConfirmed] = useState(false)
+  const [reference, setReference] = useState('')
+  const [reason, setReason] = useState('')
+  const { busy, error, run } = useSubmit(common.onConflict)
+  const needsConfirmation = item?.estado !== 'CONFIRMADO'
+  useEffect(() => {
+    setQuantity(String(item?.cantidad_confirmada ?? sub?.cantidad ?? 1))
+    setReference(sub ? `Sub-OT ${sub.numero || sub.orden}` : `OT ${scope.orden.numero}`)
+    setConfirmed(false)
+  }, [subId, item?.id, sub?.cantidad, sub?.numero, sub?.orden, item?.cantidad_confirmada, scope.orden.numero])
+  useEffect(() => {
+    const controller = new AbortController()
+    setLoading(true); setSiteError('')
+    const timer = window.setTimeout(() => {
+      searchSites(search, controller.signal).then(setSites).catch(() => {
+        if (!controller.signal.aborted) setSiteError('No se pudieron cargar los sites. Cambia la búsqueda para reintentar.')
+      }).finally(() => { if (!controller.signal.aborted) setLoading(false) })
+    }, 250)
+    return () => { window.clearTimeout(timer); controller.abort() }
+  }, [search])
+  const options = initialStructure?.site && !sites.some((row) => row.id === initialStructure.site!.id) ? [initialStructure.site, ...sites] : sites
+  const ready = Boolean(subId && (items.length <= 1 || item) && (creating ? siteName.trim() : siteId)
+    && (!initialStructure || reason.trim())
+    && (!needsConfirmation || (scope.permisos.confirmar && confirmed && Number.isInteger(Number(quantity)) && Number(quantity) > 0 && reference.trim())))
+  return <DialogFrame title={initialStructure ? `Corregir Sub-OT y site · ${initialStructure.codigo}` : 'Vincular site a Sub-OT'}
+    busy={busy} error={error} submitLabel={needsConfirmation ? 'Confirmar cantidad y vincular site' : 'Guardar vínculo'}
+    submitDisabled={!ready} onClose={common.onClose} returnFocus={common.returnFocus}
+    onSubmit={() => run(async () => {
+      try {
+        const next = await saveScopeDestination(common.orderId, {
+          sub_ot_id: subId === 'order' ? null : Number(subId),
+          ...(item ? { alcance_id: item.id, expected_alcance_version: item.version } : {}),
+          ...(initialStructure ? { estructura_id: initialStructure.id, expected_version: initialStructure.version } : { tipo_diseno: design || null }),
+          ...(creating ? { site: { nombre: siteName.trim(), codigo: siteCode.trim() || null, cliente: scope.orden.cliente, permitir_homonimo: allowHomonym } } : { site_id: Number(siteId) }),
+          motivo: reason.trim() || undefined,
+          ...(needsConfirmation ? { confirmacion: { cantidad_confirmada: Number(quantity), unidad: item?.unidad || 'ESTRUCTURA', motivo: 'Cantidad confirmada al vincular el site con su Sub-OT.', referencia: reference.trim() } } : {}),
+        })
+        common.onSaved(next, 'Site vinculado a su Sub-OT. Ya puedes seleccionarlo en el Packing List.')
+      } catch (failure) {
+        if (failure instanceof ApiClientError && failure.code === 'SITE_HOMONYM') setHomonym(true)
+        throw failure
+      }
+    }, 'No se pudo guardar el vínculo.')}
+  >
+    <p className="panel-note">Elige qué partida se entregará en este site. Cada unidad conserva su código y su avance de fabricación.</p>
+    <div className="field"><label htmlFor="destination-sub">Sub-OT</label><select id="destination-sub" required value={subId} onChange={(event) => { setSubId(event.target.value); setItemId('') }}>
+      <option value="" disabled>Seleccionar Sub-OT</option>
+      {subs.map((row) => <option key={row.id} value={row.id}>{row.numero || `Sub-OT ${row.orden}`} · {row.descripcion || 'Sin descripción'}</option>)}
+      {!subs.length && <option value="order">OT sin Sub-OT · {scope.orden.numero}</option>}
+    </select></div>
+    {items.length > 1 && <div className="field"><label htmlFor="destination-scope">Alcance de esta Sub-OT</label><select id="destination-scope" value={itemId} required onChange={(event) => setItemId(event.target.value)}><option value="">Seleccionar alcance</option>{items.map((row) => <option key={row.id} value={row.id}>{row.descripcion || row.unidad} · {row.estado === 'CONFIRMADO' ? 'Confirmado' : 'Cantidad pendiente'}</option>)}</select></div>}
+    {!creating ? <>
+      <div className="field"><label htmlFor="destination-search">Buscar site</label><input id="destination-search" type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Nombre, código o cliente" /></div>
+      <div className="field"><label htmlFor="destination-site">Site registrado</label><select id="destination-site" value={siteId} onChange={(event) => setSiteId(event.target.value)}><option value="">{loading ? 'Cargando sites…' : 'Seleccionar site'}</option>{options.map((row) => <option key={row.id} value={row.id}>{siteLabel(row)}</option>)}</select>{siteError && <p role="alert" className="settings-form-error">{siteError}</p>}</div>
+      <button type="button" className="button button--secondary" onClick={() => { setCreating(true); setSiteName(search.trim()) }}>Registrar site nuevo</button>
+    </> : <>
+      <div className="field"><label htmlFor="destination-name">Nombre del site</label><input id="destination-name" required maxLength={150} value={siteName} onChange={(event) => { setSiteName(event.target.value); setHomonym(false); setAllowHomonym(false) }} /></div>
+      <div className="field"><label htmlFor="destination-code">Código del site (opcional)</label><input id="destination-code" maxLength={60} value={siteCode} onChange={(event) => setSiteCode(event.target.value)} /></div>
+      {homonym && <label className="scope-dialog__check"><input type="checkbox" checked={allowHomonym} onChange={(event) => setAllowHomonym(event.target.checked)} />Crear otro site con el mismo nombre</label>}
+      <button type="button" className="button button--secondary" onClick={() => setCreating(false)}>Elegir site existente</button>
+    </>}
+    {subId && needsConfirmation && <>
+      <p className="panel-note">La cantidad de esta Sub-OT todavía no está confirmada. Confírmala aquí para habilitar su destino en Packing Lists.</p>
+      <div className="field"><label htmlFor="destination-quantity">Cantidad total de estructuras de esta Sub-OT</label><input id="destination-quantity" type="number" min={1} step={1} value={quantity} onChange={(event) => { setQuantity(event.target.value); setConfirmed(false) }} /></div>
+      <div className="field"><label htmlFor="destination-reference">Referencia de la cantidad</label><input id="destination-reference" maxLength={300} required value={reference} onChange={(event) => setReference(event.target.value)} /></div>
+      {scope.permisos.confirmar ? <label className="scope-dialog__check"><input type="checkbox" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} />Confirmo la cantidad de esta Sub-OT</label> : <p className="panel-note">Solicita a una persona con permiso de confirmar alcance que registre esta cantidad.</p>}
+    </>}
+    {!initialStructure && <div className="field"><label htmlFor="destination-design">Diseño (opcional)</label><input id="destination-design" maxLength={120} value={design} onChange={(event) => setDesign(event.target.value)} placeholder="Ej. TV 42 m + EEMM" /><small className="field__hint">El código de la unidad se asigna automáticamente. Si hay varias torres en el mismo site, vincula cada una por separado.</small></div>}
+    {initialStructure && <div className="field"><label htmlFor="destination-reason">Motivo de la corrección</label><textarea id="destination-reason" required maxLength={2000} value={reason} onChange={(event) => setReason(event.target.value)} /></div>}
+  </DialogFrame>
 }
 
 // --- Preparar fabricación -----------------------------------------------------
@@ -231,7 +327,7 @@ export function CreateStructuresDialog({ items, initialItemId, types, ...common 
   initialItemId?: number
   types: ScopeType[] | null
 }) {
-  const [itemId, setItemId] = useState<number>(initialItemId ?? items[0]?.id)
+  const [itemId, setItemId] = useState<number | null>(initialItemId ?? (items.length === 1 ? items[0]?.id : null))
   const item = items.find((entry) => entry.id === itemId) ?? items[0]
   const confirmed = item.estado === 'CONFIRMADO' ? item.cantidad_confirmada : null
   const remaining = confirmed !== null ? Math.max(confirmed - item.estructuras.activas, 0) : null
@@ -271,7 +367,7 @@ export function CreateStructuresDialog({ items, initialItemId, types, ...common 
     busy={busy}
     error={error}
     submitLabel={ready ? `Crear ${preview.total} estructuras` : 'Revisar vista previa'}
-    submitDisabled={!series}
+    submitDisabled={!series || itemId === null}
     onClose={common.onClose}
     returnFocus={common.returnFocus}
     onSubmit={() => {
@@ -287,7 +383,8 @@ export function CreateStructuresDialog({ items, initialItemId, types, ...common 
   >
     {items.length > 1 && <div className="field">
       <label htmlFor="structure-scope">Alcance</label>
-      <select id="structure-scope" value={item.id} onChange={(event) => { setItemId(Number(event.target.value)); setPreview(null) }}>
+      <select id="structure-scope" value={itemId ?? ''} required onChange={(event) => { setItemId(Number(event.target.value)); setPreview(null) }}>
+        <option value="" disabled>Selecciona la Sub-OT correcta</option>
         {items.map((entry) => <option key={entry.id} value={entry.id}>
           {entry.sub_ot ? `Sub-OT ${entry.sub_ot.numero || entry.sub_ot.id}` : 'Sin Sub-OT'} · {entry.descripcion || entry.unidad}
         </option>)}
@@ -296,7 +393,7 @@ export function CreateStructuresDialog({ items, initialItemId, types, ...common 
     <p className="panel-note">
       {confirmed !== null
         ? <>Alcance confirmado: {formatQuantity(confirmed)} {item.unidad}. Ya hay {item.estructuras.activas} identificadas; se pueden crear {remaining}.</>
-        : <>El alcance todavía es un borrador: las estructuras quedan previstas hasta confirmar la cantidad.</>}
+        : <>Falta confirmar cuántas estructuras tendrá esta Sub-OT. Puedes prepararlas, pero no aparecerán en Packing Lists hasta confirmar la cantidad.</>}
     </p>
     <fieldset className="scope-dialog__choice scope-dialog__choice--inline">
       <legend>Códigos</legend>
@@ -305,9 +402,9 @@ export function CreateStructuresDialog({ items, initialItemId, types, ...common 
     </fieldset>
     {mode === 'series' ? <div className="scope-dialog__row scope-dialog__row--four">
       <div className="field"><label htmlFor="structure-prefix">Prefijo</label><input id="structure-prefix" type="text" maxLength={30} value={fields.prefix} onChange={(event) => update({ prefix: event.target.value.toUpperCase() })} /></div>
-      <div className="field"><label htmlFor="structure-start">Desde</label><input id="structure-start" type="number" min="0" value={fields.start} onChange={(event) => update({ start: event.target.value })} /></div>
+      <div className="field"><label htmlFor="structure-start">Desde</label><input id="structure-start" type="number" min="0" value={fields.start} onChange={(event) => update({ start: event.target.value })} /><small className="field__hint">Número inicial del código.</small></div>
       <div className="field"><label htmlFor="structure-count">Cantidad</label><input id="structure-count" type="number" min="1" max="500" value={fields.count} onChange={(event) => update({ count: event.target.value })} /></div>
-      <div className="field"><label htmlFor="structure-digits">Dígitos</label><input id="structure-digits" type="number" min="1" max="6" value={fields.digits} onChange={(event) => update({ digits: event.target.value })} /></div>
+      <div className="field"><label htmlFor="structure-digits">Dígitos</label><input id="structure-digits" type="number" min="1" max="6" value={fields.digits} onChange={(event) => update({ digits: event.target.value })} /><small className="field__hint">2 cifras: 01, 02. 3 cifras: 001, 002.</small></div>
     </div> : <div className="field">
       <label htmlFor="structure-list">Códigos</label>
       <textarea id="structure-list" rows={4} value={fields.list} placeholder={'T01\nT02\nP-03'} onChange={(event) => update({ list: event.target.value })} />
@@ -320,6 +417,7 @@ export function CreateStructuresDialog({ items, initialItemId, types, ...common 
           <option value="">Sin tipo</option>
           {types.map((type) => <option key={type.id} value={type.id}>Tipo {type.codigo}{type.nombre ? ` · ${type.nombre}` : ''}</option>)}
         </select>
+        <small className="field__hint">Agrupa unidades de igual diseño. Es opcional y no elige la Sub-OT.</small>
       </div>}
       <div className="field"><div className="field__label"><label htmlFor="structure-design">Diseño</label><span className="field__optional">Opcional</span></div><input id="structure-design" type="text" maxLength={120} value={design} placeholder="TAC 21 m" onChange={(event) => { setDesign(event.target.value); setPreview(null) }} /></div>
     </div>

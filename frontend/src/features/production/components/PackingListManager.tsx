@@ -4,10 +4,13 @@ import { Icon } from '../../../shared/ui/Icon'
 import { Modal } from '../../../shared/ui/Modal'
 import { getOrderScope } from '../../orders/scope/api'
 import type { OrderScope } from '../../orders/scope/types'
+import type { ScopeStructure } from '../../orders/scope/types'
+import { SiteDestinationDialog } from '../../orders/scope/ScopeDialogs'
 import { createPackingDraft, editPackingQuantity, packingDraftError, packingDraftChanges, type PackingDraftRow } from '../packingListDraft'
 import {
   archivePackingList,
   createPackingList,
+  deletePackingList,
   importPackingList,
   updatePackingListIdentity,
 } from '../api'
@@ -49,6 +52,10 @@ export function PackingListManager({
   const [preview, setPreview] = useState<PackingListPreview | null>(null)
   const [confirmStaleHeader, setConfirmStaleHeader] = useState(false)
   const [archiveArmed, setArchiveArmed] = useState(false)
+  const [deleteArmed, setDeleteArmed] = useState(false)
+  const [scopeReloadKey, setScopeReloadKey] = useState(0)
+  const [destinationOpen, setDestinationOpen] = useState(false)
+  const [destinationStructure, setDestinationStructure] = useState<ScopeStructure | undefined>()
   const [busy, setBusy] = useState(false)
   const [parsing, setParsing] = useState(false)
   const [error, setError] = useState<Error | null>(null)
@@ -75,7 +82,7 @@ export function PackingListManager({
       if (!controller.signal.aborted) setScopeLoading(false)
     })
     return () => controller.abort()
-  }, [orderId, packingLists])
+  }, [orderId, packingLists, scopeReloadKey])
   const savedCoverage = (scope?.packing_lists.find((pl) => pl.id === selectedId)?.estructura_ids ?? []).join(',')
   useEffect(() => {
     setStructureIds(savedCoverage ? savedCoverage.split(',').map(Number) : [])
@@ -83,6 +90,8 @@ export function PackingListManager({
   const availableStructures = scope?.estructuras.filter((structure) => structure.estado === 'ACTIVA'
     && scope.alcances.some((item) => item.id === structure.alcance_id && item.estado === 'CONFIRMADO')) ?? []
   const linked = scope?.packing_lists.find((pl) => pl.id === selectedId)?.estructura_ids ?? []
+  const linkedSites = structureIds.map((id) => scope?.estructuras.find((row) => row.id === id)?.site?.nombre)
+  const displayedSite = structureIds.length ? (linkedSites.every(Boolean) && new Set(linkedSites).size === 1 ? linkedSites[0]! : '') : site
   const coverageChanged = [...structureIds].sort().join(',') !== [...linked].sort().join(',')
   const selectedRows = draft.filter((row) => row.included)
   const changes = packingDraftChanges(draft)
@@ -92,13 +101,27 @@ export function PackingListManager({
     const structure = scope?.estructuras.find((row) => row.id === id)
     const item = scope?.alcances.find((row) => row.id === structure?.alcance_id)
     const type = scope?.tipos?.find((row) => row.id === structure?.tipo_id)
-    return `${structure?.codigo ?? id} · ${item?.sub_ot?.numero || 'OT sin Sub-OT'}${type ? ` · Tipo ${type.codigo}` : ''} · ${structure?.site?.nombre || 'Site pendiente'}`
+    return `${structure?.site?.nombre || 'Site pendiente'} · ${item?.sub_ot?.numero || 'OT sin Sub-OT'} · ${structure?.codigo ?? id}${type ? ` · Tipo ${type.codigo}` : ''}`
   }
-  function coveragePicker(ids: number[], change: (ids: number[]) => void) {
+  function coveragePicker(ids: number[], change: (ids: number[]) => void, label: string) {
+    const active = scope?.estructuras.filter((row) => row.estado === 'ACTIVA') ?? []
+    const pending = active.filter((row) => !availableStructures.some((entry) => entry.id === row.id))
     return <div className="packing-manager__coverage">
-      <p className="field__hint">Vincula las estructuras de Alcance que vas a fabricar en este lote. Para avances separados por site, crea un PL por estructura.</p>
-      {availableStructures.map((structure) => <label key={structure.id} className="packing-manager__confirm"><input type="checkbox" checked={ids.includes(structure.id)} onChange={(event) => change(event.target.checked ? [...ids, structure.id] : ids.filter((id) => id !== structure.id))} />{structureLabel(structure.id)}</label>)}
-      {!availableStructures.length && <p className="field__hint">{scopeLoading ? 'Cargando estructuras de Alcance…' : scopeError ? 'No se pudo cargar Alcance. Puedes continuar sin vincular y relacionarlo después.' : 'Primero confirma el alcance y crea sus estructuras para poder seleccionarlas aquí.'}</p>}
+      <label className="field"><span>{label}</span><select value={ids.length > 1 ? 'multiple' : ids[0] ?? ''} disabled={scopeLoading || scopeError} onChange={(event) => change(event.target.value ? [Number(event.target.value)] : [])}>
+        <option value="">{scopeLoading ? 'Cargando destinos…' : 'Seleccionar site y Sub-OT'}</option>
+        {ids.length > 1 && <option value="multiple" disabled>Varios destinos seleccionados</option>}
+        {active.map((row) => <option key={row.id} value={row.id} disabled={!availableStructures.some((entry) => entry.id === row.id)}>{structureLabel(row.id)}{!availableStructures.some((entry) => entry.id === row.id) ? ' · Cantidad pendiente de confirmar' : ''}</option>)}
+        {ids.filter((id) => !active.some((row) => row.id === id)).map((id) => <option key={id} value={id} disabled>{structureLabel(id)} · Estructura retirada</option>)}
+      </select></label>
+      <p className="field__hint">El site se vincula con su Sub-OT y unidad. Puedes corregir el destino antes de registrar trabajo.</p>
+      {scopeError && <p className="field__hint" role="alert">No se pudieron cargar los destinos. <button type="button" className="button button--secondary" onClick={() => setScopeReloadKey((key) => key + 1)}>Reintentar</button></p>}
+      {!scopeLoading && !scopeError && !active.length && <p className="field__hint">Todavía no hay destinos. Vincula primero un site con su Sub-OT.</p>}
+      {scope?.permisos?.ampliar && <button type="button" className="button button--secondary" onClick={() => { setDestinationStructure(undefined); setDestinationOpen(true) }}>Vincular site a Sub-OT</button>}
+      {pending.map((row) => <p key={row.id} className="field__hint">{structureLabel(row.id)}: su alcance no está confirmado.{scope?.permisos?.ampliar && <> <button type="button" className="button button--secondary" onClick={() => { setDestinationStructure(row); setDestinationOpen(true) }}>Corregir vínculo de {row.codigo}</button></>}</p>)}
+      {availableStructures.length > 1 && <details open={ids.length > 1}><summary>Este PL incluye varias unidades</summary>
+        {availableStructures.map((structure) => <label key={structure.id} className="packing-manager__confirm"><input type="checkbox" checked={ids.includes(structure.id)} onChange={(event) => change(event.target.checked ? [...ids, structure.id] : ids.filter((id) => id !== structure.id))} />{structureLabel(structure.id)}</label>)}
+        <p className="field__hint">Usa un PL por unidad cuando necesites avances separados.</p>
+      </details>}
       {ids.map((id) => {
         const structure = scope?.estructuras.find((row) => row.id === id)
         const item = scope?.alcances.find((row) => row.id === structure?.alcance_id)
@@ -116,6 +139,7 @@ export function PackingListManager({
     setPreview(null)
     setConfirmStaleHeader(false)
     setArchiveArmed(false)
+    setDeleteArmed(false)
     setNotice('')
     setError(null)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -146,7 +170,7 @@ export function PackingListManager({
     if (!selected || !name.trim()) return
     setBusy(true); setError(null); setNotice('')
     try {
-      await updatePackingListIdentity(selected.id, name.trim(), site.trim(), coverageChanged ? { structureIds, version: selected.version } : undefined)
+      await updatePackingListIdentity(selected.id, name.trim(), displayedSite.trim(), coverageChanged ? { structureIds, version: selected.version } : undefined)
       setNotice('Datos y alcance del lote actualizados.')
       onChanged(selected.id)
     } catch (reason) {
@@ -166,6 +190,21 @@ export function PackingListManager({
     } catch (reason) {
       setError(reason instanceof Error ? reason : new Error('No se pudo archivar el Packing List.'))
     } finally { setBusy(false); setArchiveArmed(false) }
+  }
+
+  async function remove() {
+    if (!selected) return
+    setBusy(true); setError(null); setNotice('')
+    try {
+      await deletePackingList(selected.id, selected.version)
+      const nextId = packingLists.find((row) => row.id !== selected.id)?.id ?? null
+      setSelectedId(nextId)
+      setCreateOpen(nextId === null)
+      setNotice(`Packing List ${selected.name} borrado.`)
+      onChanged(nextId ?? undefined)
+    } catch (reason) {
+      setError(reason instanceof Error ? reason : new Error('No se pudo borrar el Packing List.'))
+    } finally { setBusy(false); setDeleteArmed(false) }
   }
 
   async function selectFile(event: ChangeEvent<HTMLInputElement>) {
@@ -212,7 +251,7 @@ export function PackingListManager({
           schema_version: 2,
           archivo: preview.fileName,
           hoja: preview.sheetName,
-          site: site.trim(),
+          site: displayedSite.trim(),
           ruta_codigo: activeRouteCode || '',
           ot_detectadas: preview.detectedOrderCodes,
           ot_diferencia_confirmada: confirmStaleHeader,
@@ -229,6 +268,10 @@ export function PackingListManager({
   }
 
   const importBlockedByRoute = Boolean(preview && selectedRows.some((row) => row.value.categoria === 'FABRICACION') && !activeRouteCode)
+
+  if (destinationOpen && scope) return <SiteDestinationDialog orderId={orderId} scope={scope} initialStructure={destinationStructure} onClose={() => setDestinationOpen(false)} onConflict={() => setScopeReloadKey((key) => key + 1)} onSaved={(next, message) => {
+    setScope(next); setDestinationOpen(false); setNotice(message); onChanged(selectedId ?? undefined)
+  }} />
 
   return (
     <Modal onClose={onClose} busy={busy} label="Administrar Packing Lists" dialogClassName="packing-manager">
@@ -249,7 +292,7 @@ export function PackingListManager({
             {createOpen && <form className="packing-manager__create" onSubmit={create}>
               <label className="field"><span>Nombre del nuevo Packing List</span><input type="text" value={newName} maxLength={100} required onChange={(event) => setNewName(event.target.value)} placeholder="Ej. Torre principal" /></label>
               <div className="packing-manager__lot-context"><strong>Alcance del nuevo lote</strong>
-                {!independent && coveragePicker(newStructureIds, setNewStructureIds)}
+                {!independent && coveragePicker(newStructureIds, setNewStructureIds, 'Site del nuevo Packing List')}
                 <label className="packing-manager__confirm"><input type="checkbox" checked={independent} onChange={(event) => { setIndependent(event.target.checked); setNewStructureIds([]) }} />Continuar sin vincular; relacionaré el PL después</label>
               </div>
               <button className="button button--primary" disabled={busy || !newName.trim()}>Crear</button>
@@ -258,14 +301,17 @@ export function PackingListManager({
             {selected && <div className="packing-manager__identity">
               <div className="packing-manager__identity-fields">
                 <label className="field"><span>Nombre del lote / Packing List</span><input type="text" value={name} maxLength={100} onChange={(event) => setName(event.target.value)} /></label>
-                <label className="field"><span>Site</span><input type="text" value={site} maxLength={100} disabled={structureIds.length > 0} onChange={(event) => setSite(event.target.value)} placeholder="Ubicación o frente" />{structureIds.length > 0 && <small className="field__hint">Se toma de las estructuras vinculadas en Alcance.</small>}</label>
+                <label className="field"><span>Site</span><input aria-label="Site" type="text" value={displayedSite} maxLength={150} disabled={structureIds.length > 0} onChange={(event) => setSite(event.target.value)} placeholder="Referencia escrita (opcional)" /><small className="field__hint">{structureIds.length > 0 ? 'Se toma del destino seleccionado.' : 'Elige el vínculo de site y Sub-OT abajo. Escribir aquí solo guarda una referencia.'}</small></label>
               </div>
               <div className="packing-manager__identity-actions">
-                <button type="button" className="button button--secondary" disabled={busy || !name.trim() || (!coverageChanged && name.trim() === selected.name && site.trim() === (selected.site ?? ''))} onClick={saveIdentity}>Guardar datos</button>
+                <button type="button" className="button button--secondary" disabled={busy || !name.trim() || (!coverageChanged && name.trim() === selected.name && displayedSite.trim() === (selected.site ?? ''))} onClick={saveIdentity}>Guardar datos</button>
+                <button type="button" className="button button--secondary packing-manager__delete" disabled={busy || selected.component_count > 0} title={selected.component_count > 0 ? 'Tiene piezas registradas. Corrige el nombre o usa Archivar.' : undefined} onClick={() => { setDeleteArmed(true); setArchiveArmed(false) }}>Borrar</button>
                 <button type="button" className="packing-manager__archive" disabled={busy} onClick={archive}>{archiveArmed ? 'Confirmar archivo' : 'Archivar'}</button>
               </div>
             </div>}
-            {selected && <details className="packing-manager__lot-context" open={structureIds.length === 0 || coverageChanged}><summary>Vínculo con Alcance · {structureIds.length ? `${structureIds.length} estructura(s)` : 'Sin vincular'}</summary>{coveragePicker(structureIds, setStructureIds)}<p className="field__hint">El tipo describe el diseño. Cada PL de fabricación tiene sus propias cantidades y avance, aunque comparta tipo con otro lote.</p></details>}
+            {selected && deleteArmed && <div className="packing-manager__lot-context" role="region" aria-label="Confirmar borrado del Packing List"><p>¿Borrar el Packing List <strong>{selected.name}</strong>? Se eliminará definitivamente si está vacío y no tiene historial.</p><button type="button" className="button button--secondary" disabled={busy} onClick={() => setDeleteArmed(false)}>Cancelar borrado</button> <button type="button" className="button button--secondary packing-manager__delete" disabled={busy} onClick={remove}>Borrar Packing List</button></div>}
+            {selected && selected.component_count > 0 && <p className="field__hint">Para corregir un nombre, edítalo y pulsa Guardar datos. Este PL tiene piezas: Archivar conserva su historial.</p>}
+            {selected && <section className="packing-manager__lot-context" aria-label="Vínculo del Packing List"><strong>Site y Sub-OT · {structureIds.length ? `${structureIds.length} ${structureIds.length === 1 ? 'unidad' : 'unidades'} ${coverageChanged ? (structureIds.length === 1 ? 'seleccionada' : 'seleccionadas') : (structureIds.length === 1 ? 'vinculada' : 'vinculadas')}` : 'Sin vincular'}</strong>{coveragePicker(structureIds, setStructureIds, 'Destino del Packing List')}</section>}
           </section>
 
           {selected && <section className="packing-manager__import" aria-labelledby="import-pl-heading">
