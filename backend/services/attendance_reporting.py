@@ -148,7 +148,10 @@ def history_report(args, now=None):
         query = query.filter(AttendancePerson.payroll_type == payroll_type)
     company = str(args.get('company', '')).strip()
     if company:
-        query = query.filter(AttendancePerson.report_company == company)
+        if company in ('TSMG SAC', 'TSM GROUP'):
+            query = query.filter(AttendancePerson.report_company.in_(('TSMG SAC', 'TSM GROUP')))
+        else:
+            query = query.filter(AttendancePerson.report_company == company)
     if group:
         query = query.filter_by(attendance_group=group)
     people = query.order_by(AttendancePerson.name, AttendancePerson.id).all()

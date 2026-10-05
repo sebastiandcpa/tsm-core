@@ -105,6 +105,8 @@ def _report_fields(body):
     for field, limit in (('report_company', 120), ('report_contract', 80)):
         if field in body:
             value = str(body[field] or '').strip()
+            if field == 'report_company' and value == 'TSMG SAC':
+                value = 'TSM GROUP'
             if len(value) > limit:
                 raise AttendanceError('REPORT_FIELD_INVALID', 'Revisa la longitud de empresa y contrato.', 422)
             values[field] = value or None

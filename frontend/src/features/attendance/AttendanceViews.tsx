@@ -1,9 +1,9 @@
+import { AttendanceSelect } from './components/AttendanceSelect'
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { deleteJson, getJson, patchJson, postJson, putJson } from '../../shared/api/client'
 import { useCan } from '../../shared/session'
 import { ApiErrorNotice, EmptyState, SkeletonTable } from '../../shared/ui/PageState'
 import { Icon } from '../../shared/ui/Icon'
-import { ContextFilterPanel } from '../../shared/ui/ContextFilterPanel'
 import { RowActionMenu } from '../../shared/ui/RowActionMenu'
 import { Modal, useDialogChrome } from '../../shared/ui/Modal'
 import { initialsOf } from '../../shared/ui/identity'
@@ -12,7 +12,7 @@ import { PersonHistory } from './components/PersonHistory'
 import { pollWhileVisible } from './polling'
 import {
   ATTENDANCE_DEVICES_PERMISSION, ATTENDANCE_JUSTIFY_PERMISSION,
-  GROUP_LABELS, GROUP_ORDER, JUSTIFICATION_LABELS,
+  GROUP_LABELS, GROUP_ORDER, JUSTIFICATION_LABELS, attendanceCompanyLabel,
   type AttendanceGroup, type AttendanceJustification, type JustificationReason,
 } from './types'
 import { formatHours, SCHEDULES, type ShiftShape } from './workday'
@@ -151,10 +151,10 @@ export function useResource<T>(path: string) {
 
 
 function GroupSelect({ value, onChange, counts }: { value: string; onChange: (value: string) => void; counts?: Record<string, number> }) {
-  return <label>Grupo<select value={value} onChange={event => onChange(event.target.value)}>
+  return <label>Grupo<AttendanceSelect label="Grupo" value={value} onChange={value => onChange(value)}>
     <option value="">Todos los grupos</option>
     {GROUP_ORDER.map(group => <option key={group} value={group}>{GROUP_LABELS[group]}{counts ? ` (${counts[group] || 0})` : ''}</option>)}
-  </select></label>
+  </AttendanceSelect></label>
 }
 
 /**
@@ -281,12 +281,17 @@ export function AttendanceReport({ incidents = false, onOpenTimesheet }: { incid
   const prefix = incidents ? 'incidents' : 'history'
   const [from, setFrom] = useAttendancePreference(`${prefix}.from`, recentStart)
   const [to, setTo] = useAttendancePreference(`${prefix}.to`, today)
+  const [draftFrom, setDraftFrom] = useState(from)
+  const [draftTo, setDraftTo] = useState(to)
+  useEffect(() => { setDraftFrom(from); setDraftTo(to) }, [from, to])
   const [group, setGroup] = useAttendancePreference(`${prefix}.group`, '')
   const [search, setSearch] = useAttendancePreference(`${prefix}.search`, '')
   const [status, setStatus] = useAttendancePreference(`${prefix}.status`, '')
   const [includeInactive, setIncludeInactive] = useAttendancePreference(`${prefix}.inactive`, false)
   const [payrollType, setPayrollType] = useAttendancePreference(`${prefix}.payroll`, '')
   const [company, setCompany] = useAttendancePreference(`${prefix}.company`, '')
+  // Preferencias anteriores conservan el filtro tras renombrar la empresa.
+  const companyValue = company === 'TSMG SAC' ? 'TSM GROUP' : company
   useEffect(() => {
     const day = new URLSearchParams(window.location.search).get('attendance_day')
     if (day && /^\d{4}-\d{2}-\d{2}$/.test(day)) {
@@ -304,7 +309,7 @@ export function AttendanceReport({ incidents = false, onOpenTimesheet }: { incid
   const [resolutionBusy, setResolutionBusy] = useState(false)
   const [resolutionError, setResolutionError] = useState<Error | null>(null)
   const [page, setPage] = useState(1)
-  const params = new URLSearchParams({ from, to, group, search, payroll_type: payrollType, company, include_inactive: String(includeInactive), page: String(page), page_size: incidents ? '100' : '50',
+  const params = new URLSearchParams({ from, to, group, search, payroll_type: payrollType, company: companyValue, include_inactive: String(includeInactive), page: String(page), page_size: incidents ? '100' : '50',
     ...(incidents ? { incidents: 'true', issue: status } : { status }) })
   const { data, loading, error, refresh } = useResource<Report>(`/api/v1/attendance/history?${params}`)
   const [lastFacets, setLastFacets] = useState<NonNullable<Report['facets']> | null>(null)
@@ -314,6 +319,11 @@ export function AttendanceReport({ incidents = false, onOpenTimesheet }: { incid
     })
   }, [data])
   const change = (setter: (value: string) => void) => (value: string) => { setter(value); setPage(1) }
+  const datesReady = /^\d{4}-\d{2}-\d{2}$/.test(draftFrom) && /^\d{4}-\d{2}-\d{2}$/.test(draftTo) && draftFrom <= draftTo && draftTo <= today()
+  function applyDates() {
+    if (!datesReady) return
+    setFrom(draftFrom); setTo(draftTo); setPage(1)
+  }
   const title = incidents ? 'Incidencias por revisar' : 'Histórico de asistencia'
   const summary = data?.summary
   const statusCounts = summary?.statuses || {}
@@ -369,50 +379,22 @@ export function AttendanceReport({ incidents = false, onOpenTimesheet }: { incid
     {!error && (data || lastFacets) && <InsightStrip label={incidents ? 'Filtrar incidencias' : 'Filtrar histórico'} className="attendance-report-summary" items={insightItems} busy={loading} />}
     <section className={`workspace-panel attendance-register attendance-report-panel${incidents ? ' attendance-report-panel--incidents' : ''}`} aria-label={title}>
     <h2 className="sr-only">{title}</h2>
-    <div className="attendance-register__intro"><p className="attendance-register__lead">{incidents
-      ? 'Abre una jornada para comparar el horario y sus marcaciones. «Sin registro» todavía necesita verificación.'
-      : 'Una fila por persona y día, hasta 31 días. Las horas del día en curso son provisionales.'}</p>
-      {!incidents && <button type="button" className="button button--secondary attendance-register__refresh attendance-register__refresh--desktop" onClick={refresh} disabled={loading}><Icon name="refresh" size={15} />Actualizar</button>}
-    </div>
-    {incidents ? <div className="attendance-case-toolbar">
-      <label>Buscar personal<input type="search" value={search} placeholder="Nombre, documento o código" onChange={event => change(setSearch)(event.target.value)} /></label>
-      <ContextFilterPanel context="Incidencias" active={Boolean(group || company || payrollType || includeInactive || from !== recentStart() || to !== today())}>
-        <div className="attendance-case-filter-fields">
-      <label>Desde<input type="date" value={from} max={to} onChange={event => change(setFrom)(event.target.value)} /></label>
-      <label>Hasta<input type="date" value={to} min={from} max={today()} onChange={event => change(setTo)(event.target.value)} /></label>
+    <div className="attendance-register__filters attendance-register__filters--bar attendance-report-toolbar" role="group" aria-label={incidents ? 'Filtros de incidencias' : 'Filtros del histórico'}>
+      <label>Desde<input type="date" value={draftFrom} max={draftTo || today()} onChange={event => setDraftFrom(event.target.value)} /></label>
+      <label>Hasta<input type="date" value={draftTo} min={draftFrom} max={today()} onChange={event => setDraftTo(event.target.value)} /></label>
+      <button type="button" className="button button--secondary attendance-report-toolbar__apply" onClick={applyDates} disabled={loading || !datesReady || (draftFrom === from && draftTo === to)}>Aplicar</button>
+      <label className="attendance-report-toolbar__search">Buscar personal<input type="search" value={search} placeholder="Nombre, documento o código" onChange={event => change(setSearch)(event.target.value)} /></label>
       <GroupSelect value={group} onChange={change(setGroup)} />
-      <details className="attendance-extra-filters"><summary>Más filtros{(payrollType || company || includeInactive) ? ' · activos' : ''}</summary>
-        <div className="attendance-extra-filters__fields">
-          <label>Modalidad<select value={payrollType} onChange={event => change(setPayrollType)(event.target.value)}><option value="">Todas</option><option value="PLANILLA">Planilla</option><option value="RHP">Recibo por honorarios</option></select></label>
-          <label>Empresa<input type="search" value={company} onChange={event => change(setCompany)(event.target.value)} placeholder="Empresa exacta" /></label>
-          <label className="attendance-timesheet__toggle"><input type="checkbox" checked={includeInactive} onChange={event => { setIncludeInactive(event.target.checked); setPage(1) }} />Incluir inactivos</label>
-        </div>
-      </details>
-        </div>
-      </ContextFilterPanel>
-      <span className="attendance-case-toolbar__period">{shortDate(from)} — {shortDate(to)}</span>
-      <button type="button" className="button button--secondary attendance-case-toolbar__refresh" onClick={refresh} disabled={loading} aria-label="Actualizar incidencias"><Icon name="refresh" size={16} />Actualizar</button>
-    </div> : <>
-    <div className="attendance-register__filters attendance-register__filters--bar">
-      <label>Desde<input type="date" value={from} max={to} onChange={event => change(setFrom)(event.target.value)} /></label>
-      <label>Hasta<input type="date" value={to} min={from} max={today()} onChange={event => change(setTo)(event.target.value)} /></label>
-      <label>Buscar personal<input type="search" value={search} placeholder="Nombre, documento o código" onChange={event => change(setSearch)(event.target.value)} /></label>
-      <GroupSelect value={group} onChange={change(setGroup)} />
-      <details className="attendance-extra-filters"><summary>Más filtros{(payrollType || company || includeInactive) ? ' · activos' : ''}</summary>
-        <div className="attendance-extra-filters__fields">
-          <label>Modalidad<select value={payrollType} onChange={event => change(setPayrollType)(event.target.value)}><option value="">Todas</option><option value="PLANILLA">Planilla</option><option value="RHP">Recibo por honorarios</option></select></label>
-          <label>Empresa<input type="search" value={company} onChange={event => change(setCompany)(event.target.value)} placeholder="Empresa exacta" /></label>
-          <label className="attendance-timesheet__toggle"><input type="checkbox" checked={includeInactive} onChange={event => { setIncludeInactive(event.target.checked); setPage(1) }} />Incluir inactivos</label>
-        </div>
-      </details>
-      <button type="button" className="button button--secondary attendance-register__refresh attendance-register__refresh--compact" onClick={refresh} disabled={loading}><Icon name="refresh" size={15} />Actualizar</button>
+      <label>Modalidad<AttendanceSelect label="Modalidad" value={payrollType} onChange={value => change(setPayrollType)(value)}><option value="">Todas</option><option value="PLANILLA">Planilla</option><option value="RHP">Recibo por honorarios</option></AttendanceSelect></label>
+      <label>Empresa<AttendanceSelect label="Empresa" value={companyValue} onChange={change(setCompany)}><option value="">Todas</option><option value="TSM SAC">TSM SAC</option><option value="TSM GROUP">TSM GROUP</option>{companyValue && !['TSM SAC', 'TSM GROUP'].includes(companyValue) && <option value={companyValue}>{companyValue}</option>}</AttendanceSelect></label>
+      <label className="attendance-timesheet__toggle"><input type="checkbox" checked={includeInactive} onChange={event => { setIncludeInactive(event.target.checked); setPage(1) }} />Incluir inactivos</label>
+      <button type="button" className="button button--secondary attendance-report-toolbar__refresh" onClick={refresh} disabled={loading} aria-label={incidents ? 'Actualizar incidencias' : 'Actualizar histórico'} title={incidents ? 'Actualizar incidencias' : 'Actualizar histórico'}><Icon name="refresh" size={16} /></button>
     </div>
-    </>}
     {error && <ApiErrorNotice error={error} retry={refresh} />}
     {loading && <SkeletonTable rows={6} />}
     {!loading && data && !data.rows.length && <EmptyState title={status ? 'Sin jornadas para este filtro' : incidents ? 'Sin incidencias en este rango' : 'Sin jornadas para mostrar'} message={status ? 'Selecciona otro indicador o pulsa el actual para ver todas las jornadas.' : 'Prueba otro rango de fechas o cambia los filtros.'} />}
     {incidents && !loading && !!data?.rows.length && <div className="attendance-case-list" role="list" aria-label="Jornadas con incidencias">
-      <div className="attendance-case-list__labels" aria-hidden="true"><span>Fecha</span><span>Personal</span><span>Por revisar</span><span>Entrada</span><span>Salida</span><span>Acciones</span></div>
+      <div className="attendance-case-list__labels" aria-hidden="true"><span>Fecha</span><span>Personal</span><span>Por revisar</span><span>Horario previsto</span><span className="attendance-case-list__label--number">Entrada</span><span className="attendance-case-list__label--number">Salida</span><span className="attendance-case-list__label--number">Horas calculadas</span><span>Acciones</span></div>
       {data.rows.map(row => {
         const key = `${row.date}-${row.person_id}`
         return <article key={key} className="attendance-case" role="listitem" aria-label={`${row.name} · ${shortDate(row.date)}`}>
@@ -420,8 +402,10 @@ export function AttendanceReport({ incidents = false, onOpenTimesheet }: { incid
             <time className="attendance-case__date" dateTime={row.date}>{shortDate(row.date)}</time>
             <div className="attendance-case__person"><div><strong>{row.name}</strong><small>{GROUP_LABELS[row.group]}</small></div></div>
             <div className="attendance-case__issue">{issueTags(row)}{row.provisional && <small>Jornada en curso · datos provisionales</small>}</div>
+            <div className="attendance-case__mark attendance-case__schedule"><small>Horario previsto</small>{row.schedule || '—'}</div>
             <div className="attendance-case__mark attendance-case__mark--in"><small>Entrada</small>{stamp(row.first_in, true)}</div>
             <div className="attendance-case__mark attendance-case__mark--out"><small>Salida</small>{stamp(row.last_out, true)}</div>
+            <div className="attendance-case__mark attendance-case__hours" title="Jornal calculado más horas extras calculadas"><small>Horas calculadas</small>{formatHours(row.jornal_minutes + row.overtime_minutes)}{row.provisional && <abbr className="attendance-provisional" title="Jornada en curso: la cifra todavía puede cambiar">prov.</abbr>}</div>
             <button type="button" className="button button--secondary attendance-case__toggle" aria-haspopup="dialog"
               aria-label={`Revisar jornada de ${row.name} el ${shortDate(row.date)}`}
               onClick={event => { detailTrigger.current = event.currentTarget; setDetail(row) }}>
@@ -434,7 +418,7 @@ export function AttendanceReport({ incidents = false, onOpenTimesheet }: { incid
     {!incidents && !!data?.rows.length && <div className="data-table-scroll attendance-report-table" role="region" aria-label={title} tabIndex={0}>
       <table className={`data-table attendance-data-table attendance-data-table--history${canJustify ? ' attendance-data-table--with-actions' : ''}`}>
         <colgroup><col className="att-col-date" /><col className="att-col-person" /><col className="att-col-shift attendance-report-shift" /><col className="att-col-time" /><col className="att-col-time" /><col className="att-col-hours" /><col className="att-col-hours" /><col className="att-col-status" />{canJustify && <col className="att-col-action" />}</colgroup>
-        <thead><tr><th>Fecha</th><th>Personal</th><th className="attendance-report-shift">Jornada<ShiftScale axis={reportAxis} /></th><th className="is-number">Ingreso</th><th className="is-number">Salida</th><th className="is-number">Jornal</th><th className="is-number">H. extras</th><th>{incidents ? 'Por revisar' : 'Estado'}</th>{canJustify && <th>Acciones</th>}</tr></thead>
+        <thead><tr><th>Fecha</th><th>Personal</th><th className="attendance-report-shift">Jornada<ShiftScale axis={reportAxis} /></th><th className="is-number">Ingreso</th><th className="is-number">Salida</th><th className="is-number">Jornal</th><th className="is-number">H. extras</th><th className="attendance-status-cell">{incidents ? 'Por revisar' : 'Estado'}</th>{canJustify && <th className="attendance-report-actions-heading">Acciones</th>}</tr></thead>
         <tbody>{data.rows.map(row => {
           const differs = row.approved_jornal_minutes !== row.jornal_minutes
           const compliance = row.compliance === 'BELOW_EXPECTED' || row.compliance === 'LATE' ? COMPLIANCE[row.compliance] : ''
@@ -502,9 +486,9 @@ export function AttendanceReport({ incidents = false, onOpenTimesheet }: { incid
         <p className="attendance-register__note">La marcación original se conserva; la resolución queda registrada con tu nombre.</p>
         <div className="attendance-register__filters">
           {resolving.row.issues.length > 1
-            ? <label>Incidencia<select value={resolving.issue} onChange={event => startResolution(resolving.row, event.target.value)}>{resolving.row.issues.map(issue => <option key={issue} value={issue}>{ISSUES[issue] || issue}</option>)}</select></label>
+            ? <label>Incidencia<AttendanceSelect label="Incidencia" value={resolving.issue} onChange={value => startResolution(resolving.row, value)}>{resolving.row.issues.map(issue => <option key={issue} value={issue}>{ISSUES[issue] || issue}</option>)}</AttendanceSelect></label>
             : <label>Incidencia<input readOnly value={ISSUES[resolving.issue] || resolving.issue} /></label>}
-          <label>Estado<select value={resolutionStatus} onChange={event => setResolutionStatus(event.target.value)}><option value="PENDING">Pendiente</option><option value="REVIEW">En revisión · solicitar corrección</option><option value="RESOLVED">Resuelta</option><option value="DISMISSED">Descartada</option></select></label>
+          <label>Estado<AttendanceSelect label="Estado" value={resolutionStatus} onChange={value => setResolutionStatus(value)}><option value="PENDING">Pendiente</option><option value="REVIEW">En revisión · solicitar corrección</option><option value="RESOLVED">Resuelta</option><option value="DISMISSED">Descartada</option></AttendanceSelect></label>
         </div>
         <label className="attendance-day-hours__note">Motivo y evidencia<textarea required maxLength={500} rows={3} value={resolutionNote} onChange={event => setResolutionNote(event.target.value)} /></label>
         {resolutionError && <ApiErrorNotice error={resolutionError} />}
@@ -549,7 +533,7 @@ function PersonFicha({ person, canManage, onClose, onEdit, onStatus, returnFocus
   const facts: [string, string][] = [
     ['Modalidad', person.payroll_type ? PAYROLL_LABELS[person.payroll_type] : 'Sin registrar'],
     ['Categoría', person.worker_category ? CATEGORY_LABELS[person.worker_category] : 'Sin registrar'],
-    ['Empresa', person.report_company || 'Sin registrar'],
+    ['Empresa', attendanceCompanyLabel(person.report_company) || 'Sin registrar'],
     ['Contrato', person.report_contract || 'Sin registrar'],
     ['Cumpleaños', birthday(person.birth_date) || 'Sin registrar'],
     ['Última marcación', stamp(person.last_event_at)],
@@ -701,21 +685,21 @@ export function AttendancePeople() {
     {loading && <SkeletonTable rows={6} />}
     {!loading && data && !rows.length && <EmptyState title={active === 'inactive' ? 'Nadie está inactivo' : 'Sin personal para mostrar'} message={active === 'inactive' ? 'Las bajas registradas aparecen aquí, con su fecha y motivo.' : 'Cambia los filtros o solicita la sincronización desde Terminales.'} />}
     {!!rows.length && <div className="data-table-scroll" role="region" aria-label="Lista de personal" tabIndex={0}><table className={`data-table attendance-data-table attendance-data-table--people${canManage ? ' attendance-data-table--with-actions' : ''}`}><colgroup><col className="att-col-person" /><col className="att-col-document" /><col className="att-col-group" /><col className="att-col-position" /><col className="att-col-company" /><col className="att-col-shift" /><col className="att-col-people-status" /><col className="att-col-last" />{canManage && <col className="att-col-action" />}</colgroup>
-      <thead><tr><th>Personal</th><th>Documento</th><th>Grupo</th><th>Puesto</th><th>Modalidad</th><th>Horario</th><th>Estado</th><th>Última marcación</th>{canManage && <th><span className="sr-only">Acciones</span></th>}</tr></thead>
+      <thead><tr><th scope="col">Personal</th><th scope="col">Documento</th><th scope="col">Grupo</th><th scope="col">Puesto</th><th scope="col">Modalidad</th><th scope="col">Horario</th><th scope="col">Estado</th><th scope="col">Última marcación</th>{canManage && <th scope="col">Acciones</th>}</tr></thead>
       <tbody>{rows.map(person => <tr key={person.id} className={[person.active ? '' : 'is-inactive', fichaId === person.id ? 'is-selected' : ''].filter(Boolean).join(' ') || undefined}>
         <td className="attendance-person-name"><button type="button" className="attendance-name-button" aria-label={`Ver ficha de ${person.name}`} onClick={event => { fichaTrigger.current = event.currentTarget; setFichaId(person.id) }}>{person.name}</button><small className="attendance-register__secondary">Código {person.hikvision_person_id}</small></td>
         <td>{person.document || '—'}</td>
         <td>{person.group === 'UNASSIGNED' ? <StateTag tone="amber">Sin asignar</StateTag> : GROUP_LABELS[person.group]}</td>
         <td>{person.position || '—'}</td>
-        <td>{person.payroll_type ? PAYROLL_LABELS[person.payroll_type] : 'Sin modalidad'}<small className="attendance-register__secondary">{[person.worker_category && CATEGORY_LABELS[person.worker_category], person.report_company || person.report_contract, person.active && person.birth_date && `Cumpleaños ${birthday(person.birth_date).slice(0, 5)}`].filter(Boolean).join(' · ') || '—'}</small></td>
+        <td>{person.payroll_type ? PAYROLL_LABELS[person.payroll_type] : 'Sin modalidad'}<small className="attendance-register__secondary">{[person.worker_category && CATEGORY_LABELS[person.worker_category], attendanceCompanyLabel(person.report_company) || person.report_contract, person.active && person.birth_date && `Cumpleaños ${birthday(person.birth_date).slice(0, 5)}`].filter(Boolean).join(' · ') || '—'}</small></td>
         <td>{person.current_schedule || '—'}<small className="attendance-register__secondary">{person.shift_assignments?.length ? `${person.shift_assignments.length} periodo(s) asignado(s)` : 'Habitual del grupo'}</small></td>
         <td><StateTag tone={person.active ? 'green' : 'neutral'}>{person.active ? 'Activo' : 'Inactivo'}</StateTag>{!person.active && <small className="attendance-register__secondary">{person.inactive_since ? `Desde ${shortDate(person.inactive_since)}` : 'Sin fecha registrada'}{person.inactive_reason ? ` · ${person.inactive_reason}` : ''}</small>}</td>
         <td>{stamp(person.last_event_at)}</td>
         {canManage && <td className="row-actions">
-          <RowActionMenu label={person.name}>
-          <button className="button button--secondary button--compact" aria-label={`Editar a ${person.name}`} disabled={saving} onClick={(event) => startEdit(person, event.currentTarget)}><Icon name="edit" size={14} />Editar<span className="sr-only"> a {person.name}</span></button>
+          <div className="attendance-people-actions">
+          <button type="button" className="button button--secondary button--compact" aria-label={`Editar a ${person.name}`} disabled={saving} onClick={(event) => startEdit(person, event.currentTarget)}><Icon name="edit" size={14} />Editar<span className="sr-only"> a {person.name}</span></button>
           <button type="button" className="button button--secondary button--compact" disabled={saving} onClick={event => openStatus(person, event.currentTarget)}>{person.active ? 'Desactivar' : 'Reactivar'}<span className="sr-only"> a {person.name}</span></button>
-          </RowActionMenu>
+          </div>
         </td>}
       </tr>)}</tbody>
     </table></div>}
@@ -740,7 +724,7 @@ export function AttendancePeople() {
             <div className="attendance-field-grid">
               <label className="is-wide">Nombre<input required maxLength={120} value={editing.name} onChange={event => setEditing({ ...editing, name: event.target.value })} /></label>
               <label>Documento<input maxLength={20} value={editing.document} placeholder="DNI o CE" onChange={event => setEditing({ ...editing, document: event.target.value })} /></label>
-              <label>Grupo<select value={editing.group} onChange={event => setEditing({ ...editing, group: event.target.value as AttendanceGroup })}>{GROUP_ORDER.map(value => <option key={value} value={value}>{GROUP_LABELS[value]}</option>)}</select>{editing.group === 'PRODUCTION' && <small className="field__hint">Al guardar también queda en Personal de producción, sin puesto.</small>}</label>
+              <label>Grupo<AttendanceSelect label="Grupo" value={editing.group} onChange={value => setEditing({ ...editing, group: value as AttendanceGroup })}>{GROUP_ORDER.map(value => <option key={value} value={value}>{GROUP_LABELS[value]}</option>)}</AttendanceSelect>{editing.group === 'PRODUCTION' && <small className="field__hint">Al guardar también queda en Personal de producción, sin puesto.</small>}</label>
               <label>Puesto<input maxLength={120} value={editing.position || ''} onChange={event => setEditing({ ...editing, position: event.target.value })} /></label>
               <label>Cumpleaños<input type="date" value={editing.birth_date || ''} max={today()} onChange={event => setEditing({ ...editing, birth_date: event.target.value || null })} /></label>
             </div>
@@ -748,10 +732,10 @@ export function AttendancePeople() {
           <fieldset className="attendance-fieldset">
             <legend>Planilla y reportes</legend>
             <div className="attendance-field-grid">
-              <label>Modalidad<select value={editing.payroll_type || ''} onChange={event => setEditing({ ...editing, payroll_type: (event.target.value || null) as Person['payroll_type'] })}><option value="">Sin registrar</option><option value="PLANILLA">Planilla</option><option value="RHP">Recibo por honorarios</option></select></label>
-              <label>Categoría<select value={editing.worker_category || ''} onChange={event => setEditing({ ...editing, worker_category: (event.target.value || null) as Person['worker_category'] })}><option value="">Sin registrar</option><option value="OBRERO">Obrero</option><option value="EMPLEADO">Empleado</option><option value="VIGILANTE">Vigilante</option></select></label>
+              <label>Modalidad<AttendanceSelect label="Modalidad" value={editing.payroll_type || ''} onChange={value => setEditing({ ...editing, payroll_type: (value || null) as Person['payroll_type'] })}><option value="">Sin registrar</option><option value="PLANILLA">Planilla</option><option value="RHP">Recibo por honorarios</option></AttendanceSelect></label>
+              <label>Categoría<AttendanceSelect label="Categoría" value={editing.worker_category || ''} onChange={value => setEditing({ ...editing, worker_category: (value || null) as Person['worker_category'] })}><option value="">Sin registrar</option><option value="OBRERO">Obrero</option><option value="EMPLEADO">Empleado</option><option value="VIGILANTE">Vigilante</option></AttendanceSelect></label>
               <span aria-hidden="true" />
-              <label>Empresa para reporte<input maxLength={120} value={editing.report_company || ''} placeholder="TSM SAC, TSMG SAC…" onChange={event => setEditing({ ...editing, report_company: event.target.value })} /></label>
+              <label>Empresa para reporte<input maxLength={120} value={attendanceCompanyLabel(editing.report_company) || ''} placeholder="TSM SAC, TSM GROUP…" onChange={event => setEditing({ ...editing, report_company: event.target.value })} /></label>
               <label className="is-wide">Contrato para reporte<input maxLength={80} value={editing.report_contract || ''} onChange={event => setEditing({ ...editing, report_contract: event.target.value })} /></label>
             </div>
           </fieldset>
@@ -765,7 +749,7 @@ export function AttendancePeople() {
             <span className="attendance-shift-actions"><button type="button" className="button button--secondary button--compact" disabled={saving} onClick={() => { setShiftEditingId(shift.id); setScheduleId(shift.schedule_id); setShiftStart(shift.starts_on); setShiftEnd(shift.ends_on || '') }}>Editar periodo</button><button type="button" className="button button--secondary button--compact" disabled={saving} onClick={() => void removeShift(shift)}>Quitar</button></span>
           </li>)}</ul>}
           <form className="attendance-shift-form" onSubmit={saveShift} aria-label={`Asignar horario a ${editing.name}`}>
-            <label>Horario<select required value={scheduleId ?? assignable[0]?.id ?? ''} onChange={event => setScheduleId(Number(event.target.value))}>{assignable.map(item => <option key={item.id} value={item.id}>{item.name} · {item.summary}</option>)}</select></label>
+            <label>Horario<AttendanceSelect label="Horario" required value={scheduleId ?? assignable[0]?.id ?? ''} onChange={value => setScheduleId(Number(value))}>{assignable.map(item => <option key={item.id} value={item.id}>{item.name} · {item.summary}</option>)}</AttendanceSelect></label>
             <label>Desde<input type="date" required value={shiftStart} onChange={event => setShiftStart(event.target.value)} /></label>
             <label><span>Hasta <small>(opcional)</small></span><input type="date" min={shiftStart} value={shiftEnd} onChange={event => setShiftEnd(event.target.value)} /></label>
             <div className="attendance-shift-form__actions">

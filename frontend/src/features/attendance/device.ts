@@ -65,7 +65,7 @@ export function offlineCause(device: AttendanceDevice, now: Date): DeviceOutage 
   if (!device.lastSeenAt) {
     return {
       summary: 'nunca reportó',
-      detail: 'El agente nunca se ha conectado desde la PC de planta. Revisa que esté '
+      detail: 'El agente nunca se ha conectado desde el equipo en planta. Revisa que esté '
         + 'instalado y corriendo con el token de este equipo.',
     }
   }
@@ -75,6 +75,6 @@ export function offlineCause(device: AttendanceDevice, now: Date): DeviceOutage 
     summary: sinceLabel(device.lastSeenAt, now),
     detail: `Último contacto a las ${clock}, ${sinceLabel(device.lastSeenAt, now)}. `
       + 'Las marcaciones no se pierden: el terminal las guarda y entran solas cuando el '
-      + 'agente vuelva. Revisa la PC de planta.',
+      + 'agente vuelva. Revisa el equipo de planta.',
   }
 }

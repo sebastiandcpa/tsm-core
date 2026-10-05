@@ -1,3 +1,4 @@
+import { AttendanceSelect } from './AttendanceSelect'
 import { useEffect, useState, type FormEvent } from 'react'
 import { ApiErrorNotice } from '../../../shared/ui/PageState'
 import { removeJustification, saveJustification } from '../api'
@@ -86,9 +87,9 @@ export function JustifyForm({ personId, personName, day, current, onDone }: {
     <form className="attendance-justify" onSubmit={submit} aria-label={`Justificar la jornada de ${personName}`}>
       <label>
         Motivo
-        <select value={reason} onChange={(event) => setReason(event.target.value as JustificationReason)}>
+        <AttendanceSelect label="Motivo" value={reason} onChange={(value) => setReason(value as JustificationReason)}>
           {REASONS.map((key) => <option key={key} value={key}>{JUSTIFICATION_LABELS[key]}</option>)}
-        </select>
+        </AttendanceSelect>
       </label>
 
       {worked && (

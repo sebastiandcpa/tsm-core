@@ -33,19 +33,39 @@ try {
   const previewGroup = sessionStorage.getItem('tsm.attendance.exports.group')
   if (!previewGroup || previewGroup === '""') sessionStorage.setItem('tsm.attendance.exports.group', '"PRODUCTION"')
 } catch { /* La vista ficticia también funciona sin almacenamiento del navegador. */ }
-const names = ['Ana Torres', 'Bruno Salazar', 'Carla Mendoza', 'Diego Rojas', 'Elena Vargas', 'Fernando Paredes', 'Gabriela León', 'Hugo Castro', 'Inés Ramírez', 'Javier Quispe', 'Karla Ruiz', 'Luis Medina']
-const people = names.map((name, index) => ({ id: index + 1, person_id: index + 1, hikvision_person_id: String(1001 + index), code: String(1001 + index), name,
-  document: String(70000001 + index), group: index % 4 === 0 ? 'OFFICE_SAC' : 'PRODUCTION', active: true, payroll_type: index % 3 === 2 ? 'RHP' : 'PLANILLA',
-  worker_category: index % 4 === 0 ? 'EMPLEADO' : 'OBRERO', report_company: index % 4 === 0 ? 'Oficina de ejemplo' : 'TSM SAC', report_contract: 'Contrato de ejemplo',
-  position: index % 4 === 0 ? 'Administración' : 'Operario', last_event_at: null, inactive_since: null, inactive_reason: '', shift_assignments: [], birth_date: index % 3 === 0 ? `199${index % 10}-${String(index % 12 + 1).padStart(2, '0')}-${String(index + 5).padStart(2, '0')}` : null,
-  current_schedule: 'Planta · 07:00–16:00', review: index % 3 === 0 ? 1 : 0,
-  schedule: { workday: today, name: 'Planta', label: '07:00–16:00', scheduled: true, start: `${today}T07:00:00-05:00`, end: `${today}T16:00:00-05:00`, break_start: null, break_end: null, jornal_minutes: 480 },
-  totals: { jornal_minutes: 480, overtime_minutes: 0, special_minutes: 0 },
-}))
+const names = ['Ana Torres', 'Bruno Salazar', 'Carla Mendoza', 'Diego Rojas', 'Elena Vargas', 'Fernando Paredes', 'Gabriela León', 'Hugo Castro', 'Inés Ramírez', 'Javier Quispe', 'Karla Ruiz', 'Luis Medina',
+  'Mariana Vega', 'Nicolás Rivas', 'Paola Aguilar', 'Ricardo Soto', 'Sofía Ramos', 'Tomás Navarro',
+  'Valeria Flores', 'Walter Peña', 'Ximena Castillo', 'Yuri Delgado', 'Zoe Ponce', 'Andrés Molina']
+const people = names.map((name, index) => {
+  const group = index < 12 ? (index % 4 === 0 ? 'OFFICE_SAC' : 'PRODUCTION') : index < 18 ? 'OFFICE_GROUP' : 'GRATING'
+  const office = group === 'OFFICE_SAC' || group === 'OFFICE_GROUP'
+  const start = office ? '08:30' : '07:00'
+  const end = office ? '17:30' : '16:00'
+  return { id: index + 1, person_id: index + 1, hikvision_person_id: String(1001 + index), code: String(1001 + index), name,
+    document: String(70000001 + index), group, active: true, payroll_type: index % 3 === 2 ? 'RHP' : 'PLANILLA',
+    worker_category: office ? 'EMPLEADO' : 'OBRERO', report_company: index < 12 ? 'TSM SAC' : 'TSM GROUP', report_contract: 'Contrato de ejemplo',
+    position: office ? ['Administración', 'Contabilidad', 'Compras'][index % 3] : group === 'GRATING' ? 'Operario de grating' : 'Operario Telecom',
+    last_event_at: null, inactive_since: null, inactive_reason: '', shift_assignments: [], birth_date: index % 3 === 0 ? `199${index % 10}-${String(index % 12 + 1).padStart(2, '0')}-${String(index % 24 + 1).padStart(2, '0')}` : null,
+    current_schedule: `${office ? 'Oficina' : 'Planta'} · ${start}–${end}`, review: index % 3 === 0 ? 1 : 0,
+    schedule: { workday: today, name: office ? 'Oficina' : 'Planta', label: `${start}–${end}`, scheduled: true, start: `${today}T${start}:00-05:00`, end: `${today}T${end}:00-05:00`, break_start: `${today}T12:00:00-05:00`, break_end: `${today}T13:00:00-05:00`, jornal_minutes: 480 },
+    totals: { jornal_minutes: 480, overtime_minutes: 0, special_minutes: 0 },
+  }
+})
+const isOffice = (person: typeof people[number]) => person.group === 'OFFICE_SAC' || person.group === 'OFFICE_GROUP'
+const matchesPerson = (person: typeof people[number], params: URLSearchParams) => {
+  const query = (params.get('search') || '').trim().toLocaleLowerCase('es-PE')
+  return (!params.get('group') || person.group === params.get('group'))
+    && (!params.get('company') || person.report_company === (params.get('company') === 'TSMG SAC' ? 'TSM GROUP' : params.get('company')))
+    && (!params.get('payroll_type') || person.payroll_type === params.get('payroll_type'))
+    && (!query || `${person.name} ${person.document} ${person.code}`.toLocaleLowerCase('es-PE').includes(query))
+}
 const marks = [
   [1, 'IN', '07:02'], [2, 'IN', '07:14'], [3, 'IN', '06:58'], [4, 'IN', '07:31'],
   [5, 'IN', '08:32'], [6, 'IN', '07:04'], [7, 'IN', '07:08'], [8, 'IN', '06:55'],
   [9, 'IN', '08:35'], [10, 'IN', '07:11'], [3, 'OUT', '11:30'], [8, 'OUT', '12:05'],
+  [13, 'IN', '08:31'], [14, 'IN', '08:58'], [15, 'IN', '08:29'], [16, 'IN', '08:33'],
+  [17, 'IN', '08:35'], [15, 'OUT', '17:30'], [19, 'IN', '07:03'], [20, 'IN', '07:28'],
+  [21, 'IN', '07:01'], [22, 'IN', '07:04'], [23, 'IN', '07:07'], [21, 'OUT', '16:02'],
 ]
 const events = marks.map(([personId, eventType, time], index) => ({
   id: String(index + 1), person_id: Number(personId), device_id: 1, hikvision_event_id: index + 5001,
@@ -65,9 +85,9 @@ const fictionalReport = (params: URLSearchParams): AttendanceExport => {
   const kind = (params.get('kind') || 'timesheet') as AttendanceExport['kind']
   const group = params.get('group') || ''
   const search = (params.get('search') || '').trim()
-  const selected = people.filter(person => (!group || person.group === group)
-    && (!search || `${person.name} ${person.code}`.toLocaleLowerCase('es-PE').includes(search.toLocaleLowerCase('es-PE'))))
-  const rows: ReportRow[] = range(from, to).flatMap(date => selected.map((person, index) => {
+  const selected = people.filter(person => matchesPerson(person, params))
+  const rows: ReportRow[] = range(from, to).flatMap(date => selected.map(person => {
+    const index = person.id - 1
     const sunday = new Date(`${date}T12:00:00Z`).getUTCDay() === 0
     const hours = sunday ? 0 : index % 5 === 0 ? 420 : 480
     const extra = sunday ? 0 : index % 4 === 1 ? 60 : 0
@@ -84,9 +104,9 @@ const fictionalReport = (params: URLSearchParams): AttendanceExport => {
     return {
       date, person_id: person.id, person_code: person.code, name: person.name, group: person.group,
       payroll_type: person.payroll_type as 'PLANILLA' | 'RHP', company: person.report_company, contract: person.report_contract,
-      shift: 'DAY_PLANT', holiday: false,
-      first_in: withoutMarks ? null : `${date}T07:${index % 5 === 0 ? '30' : '00'}:00-05:00`,
-      last_out: withoutMarks ? null : `${date}T${extra ? '17' : '16'}:00:00-05:00`,
+      shift: isOffice(person) ? 'DAY_OFFICE' : 'DAY_PLANT', holiday: false,
+      first_in: withoutMarks ? null : `${date}T${isOffice(person) ? (index % 5 === 0 ? '09:00' : '08:30') : (index % 5 === 0 ? '07:30' : '07:00')}:00-05:00`,
+      last_out: withoutMarks ? null : `${date}T${isOffice(person) ? (extra ? '18:30' : '17:30') : (extra ? '17:00' : '16:00')}:00-05:00`,
       event_count: withoutMarks ? 0 : 2, raw_minutes: withoutMarks ? 0 : hours + extra, effective_minutes: withoutMarks ? 0 : hours + extra,
       jornal_minutes: reason === 'OBRA' ? 480 : absent ? 0 : hours,
       overtime_minutes: reason ? 0 : extra, special_minutes: 0, late_minutes: withoutMarks ? 0 : index % 5 === 0 ? 30 : 0,
@@ -125,7 +145,7 @@ window.fetch = async (input, init) => {
     devices: [{ id: 1, name: 'Terminal de ejemplo', model: 'DS-K1T342', location: 'Ingreso', serial_number: null, status: 'ONLINE', active: true, paired: true, last_seen_at: new Date().toISOString(), last_event_at: null }] })
   if (pathname.endsWith('/attendance/timesheet')) {
     const dates = range(searchParams.get('from') || today, searchParams.get('to') || today)
-    const selected = people.filter(person => !searchParams.get('group') || person.group === searchParams.get('group'))
+    const selected = people.filter(person => matchesPerson(person, searchParams))
       .sort((a, b) => a.payroll_type.localeCompare(b.payroll_type) || a.name.localeCompare(b.name))
     const sheetPeople = selected.map(person => {
       const days = Object.fromEntries(dates.map(date => {
@@ -148,24 +168,29 @@ window.fetch = async (input, init) => {
   }
   if (pathname.endsWith('/attendance/report/holidays')) return reply([])
   if (pathname.endsWith('/attendance/people')) return reply(people)
-  if (pathname.endsWith('/attendance/schedules')) return reply([{ id: 1, name: 'Planta', default_scope: 'PLANT', active: true, summary: 'Lunes a sábado · 07:00–16:00', assigned_people: 9, days: Array.from({ length: 6 }, (_, weekday) => ({ weekday, start: '07:00', end: '16:00', break_start: '12:00', break_end: '13:00', jornal_minutes: 480, crosses_midnight: false })) },
-    { id: 2, name: 'Oficina', default_scope: 'OFFICE', active: true, summary: 'Lunes a viernes · 08:30–18:30', assigned_people: 3, days: Array.from({ length: 5 }, (_, weekday) => ({ weekday, start: '08:30', end: '18:30', break_start: '13:00', break_end: '14:00', jornal_minutes: 540, crosses_midnight: false })) }])
+  if (pathname.endsWith('/attendance/schedules')) return reply([{ id: 1, name: 'Planta', default_scope: 'PLANT', active: true, summary: 'Lunes a sábado · 07:00–16:00', assigned_people: 15, days: Array.from({ length: 6 }, (_, weekday) => ({ weekday, start: '07:00', end: '16:00', break_start: '12:00', break_end: '13:00', jornal_minutes: 480, crosses_midnight: false })) },
+    { id: 2, name: 'Oficina', default_scope: 'OFFICE', active: true, summary: 'Lunes a viernes · 08:30–17:30', assigned_people: 9, days: Array.from({ length: 5 }, (_, weekday) => ({ weekday, start: '08:30', end: '17:30', break_start: '12:00', break_end: '13:00', jornal_minutes: 480, crosses_midnight: false })) }])
   if (pathname.endsWith('/attendance/devices')) return reply([{ id: 1, name: 'Terminal de ejemplo', model: 'DS-K1T342', location: 'Ingreso principal', active: true, paired: true, status: 'ONLINE', last_seen_at: new Date().toISOString(), last_event_at: new Date().toISOString(), sync_requested_at: null, sync_completed_at: null, agent_status: 'CONNECTED', agent_reported_at: new Date().toISOString() }])
   if (pathname.endsWith('/attendance/history')) {
     const dates = range(searchParams.get('from') || today, searchParams.get('to') || today)
-    const daily = dates.map((date, index) => {
+    const selected = people.filter(person => matchesPerson(person, searchParams))
+    const daily = dates.map(date => {
       const sunday = new Date(`${date}T12:00:00Z`).getUTCDay() === 0
-      return { date, total: 12, with_marks: sunday ? 0 : 8 + index % 3, to_review: sunday ? 0 : 2 + index % 3,
-        complete: sunday ? 0 : 7, incomplete: sunday ? 0 : 2, no_record: sunday ? 0 : 2, open: sunday ? 0 : 1, unscheduled: sunday ? 12 : 0 }
+      const noRecord = selected.filter(person => (person.id - 1) % 4 === 0).length
+      const incomplete = selected.filter(person => (person.id - 1) % 4 === 2).length
+      const late = selected.filter(person => (person.id - 1) % 4 === 1).length
+      return { date, total: selected.length, with_marks: sunday ? 0 : selected.length - noRecord, to_review: sunday ? 0 : noRecord + incomplete + late,
+        complete: sunday ? 0 : selected.length - noRecord - incomplete, incomplete: sunday ? 0 : incomplete, no_record: sunday ? 0 : noRecord, open: 0, unscheduled: sunday ? selected.length : 0 }
     })
     if (searchParams.get('page_size') === '1') return reply({ rows: [], total: 0, page: 1, page_size: 1, daily })
-    const rows = dates.slice(-4).reverse().filter(date => new Date(`${date}T12:00:00Z`).getUTCDay() !== 0).flatMap(date => people.map((person, index) => {
+    const rows = dates.slice(-4).reverse().filter(date => new Date(`${date}T12:00:00Z`).getUTCDay() !== 0).flatMap(date => selected.map(person => {
+      const index = person.id - 1
       const issue = index % 4 === 0 ? 'NO_RECORD' : index % 4 === 1 ? 'LATE' : index % 4 === 2 ? 'MISSING_OUT' : null
-      const firstIn = issue === 'NO_RECORD' ? null : `${date}T${issue === 'LATE' ? '07:28' : '07:03'}:00-05:00`
-      const lastOut = issue === 'NO_RECORD' || issue === 'MISSING_OUT' ? null : `${date}T16:02:00-05:00`
+      const firstIn = issue === 'NO_RECORD' ? null : `${date}T${isOffice(person) ? (issue === 'LATE' ? '08:58' : '08:33') : (issue === 'LATE' ? '07:28' : '07:03')}:00-05:00`
+      const lastOut = issue === 'NO_RECORD' || issue === 'MISSING_OUT' ? null : `${date}T${isOffice(person) ? '17:32' : '16:02'}:00-05:00`
       return { date, person_id: person.id, name: person.name, group: person.group,
-        schedule: 'Planta · 07:00–16:00', scheduled: true,
-        schedule_start: `${date}T07:00:00-05:00`, schedule_end: `${date}T16:00:00-05:00`,
+        schedule: person.current_schedule, scheduled: true,
+        schedule_start: person.schedule.start.replace(today, date), schedule_end: person.schedule.end.replace(today, date),
         first_in: firstIn, last_out: lastOut, expected_minutes: 480, jornal_minutes: lastOut ? (issue === 'LATE' ? 450 : 480) : 0,
         approved_jornal_minutes: lastOut ? (issue === 'LATE' ? 450 : 480) : 0, overtime_minutes: 0, approved_overtime_minutes: 0,
         late_minutes: issue === 'LATE' ? 28 : 0, status: issue === 'NO_RECORD' ? 'NO_RECORD' : issue === 'MISSING_OUT' ? 'INCOMPLETE' : 'COMPLETE',
@@ -176,9 +201,7 @@ window.fetch = async (input, init) => {
     const baseRows = searchParams.get('incidents') === 'true' ? rows.filter(row => row.issues.length) : rows
     const status = searchParams.get('status')
     const issue = searchParams.get('issue')
-    const query = (searchParams.get('search') || '').toLocaleLowerCase('es-PE')
-    const group = searchParams.get('group')
-    const scoped = baseRows.filter(row => (!group || row.group === group) && (!query || row.name.toLocaleLowerCase('es-PE').includes(query)))
+    const scoped = baseRows
     const filtered = scoped.filter(row => (!status || row.status === status) && (!issue || row.issues.includes(issue)))
     const counts = (items: typeof rows) => ({
       statuses: Object.fromEntries([...new Set(items.map(row => row.status))].map(key => [key, items.filter(row => row.status === key).length])),

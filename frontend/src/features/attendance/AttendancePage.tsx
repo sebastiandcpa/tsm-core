@@ -1,9 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { moduleDescription } from '../../app/layouts/AppSidebar'
 import { Icon } from '../../shared/ui/Icon'
 import { useCan } from '../../shared/session'
 import { FilterMenu, type FilterMenuOption } from '../../shared/ui/FilterMenu'
-import { ContextFilterPanel } from '../../shared/ui/ContextFilterPanel'
 import { ApiErrorNotice, ApiErrorState, EmptyState, SkeletonTable } from '../../shared/ui/PageState'
 import { MovementFeed } from './components/MovementFeed'
 import { PersonDrawer } from './components/PersonDrawer'
@@ -19,7 +18,6 @@ import {
 import { useAttendanceToday } from './useAttendanceToday'
 import { usePreviousDayExits } from './usePreviousDayExits'
 import { useMovementNoticeQueue } from './useMovementNoticeQueue'
-import { enableMovementSound, playMovementSound } from './movementSound'
 import './attendance.css'
 import './attendance-approved.css'
 import { AttendanceNavigation } from './AttendanceNavigation'
@@ -54,19 +52,6 @@ const FOCUS_KPIS: {
 
 /** Cuántas marcaciones muestra la columna lateral antes de cortar. */
 const FEED_LIMIT = 60
-const SOUND_PREFERENCE_KEY = 'tsm.attendance.sound'
-
-function soundPreference(): boolean {
-  try { return localStorage.getItem(SOUND_PREFERENCE_KEY) === 'on' }
-  catch { return false }
-}
-
-/** El aviso audible pertenece al tablero fijo de planta, no a una consulta móvil. */
-function supportsPlantSound(): boolean {
-  return typeof window.matchMedia !== 'function'
-    || window.matchMedia('(hover: hover) and (pointer: fine)').matches
-}
-
 function syncedLabel(from: Date | null, now: Date): string {
   if (!from) return 'Sin datos'
   const seconds = Math.max(0, Math.round((now.getTime() - from.getTime()) / 1000))
@@ -126,8 +111,6 @@ export function AttendancePage() {
   const [focus, setFocus] = useState<AttendanceFocus>('all')
   const [search, setSearch] = useState('')
   const [openPerson, setOpenPerson] = useState<{ id: number; trigger: HTMLElement | null } | null>(null)
-  const [soundEnabled, setSoundEnabled] = useState(soundPreference)
-  const [soundUnavailable, setSoundUnavailable] = useState(false)
 
   const peopleById = useMemo(() => new Map(people.map((person) => [person.id, person])), [people])
   const devicesById = useMemo(() => new Map(devices.map((device) => [device.id, device])), [devices])
@@ -135,38 +118,6 @@ export function AttendancePage() {
   const previousDay = usePreviousDayExits(todayKey, view === 'today' && !loading && !error && people.length > 0)
   const refreshToday = () => { refresh(); previousDay.refresh() }
   const movementNotices = useMovementNoticeQueue(snapshot.date, !loading && !error, view === 'today', events, peopleById)
-  const lastNoticeId = useRef<string | null>(null)
-
-  useEffect(() => {
-    if (!soundEnabled) return
-    const unlock = () => { void enableMovementSound() }
-    window.addEventListener('pointerdown', unlock, { once: true })
-    window.addEventListener('keydown', unlock, { once: true })
-    return () => {
-      window.removeEventListener('pointerdown', unlock)
-      window.removeEventListener('keydown', unlock)
-    }
-  }, [soundEnabled])
-
-  useEffect(() => {
-    const notice = movementNotices.current
-    if (!notice || notice.id === lastNoticeId.current) return
-    lastNoticeId.current = notice.id
-    if (soundEnabled && supportsPlantSound() && document.visibilityState === 'visible') playMovementSound(notice.type)
-  }, [movementNotices.current, soundEnabled])
-
-  const toggleSound = async () => {
-    if (!supportsPlantSound()) return
-    if (!soundEnabled && !(await enableMovementSound())) {
-      setSoundUnavailable(true)
-      return
-    }
-    const next = !soundEnabled
-    setSoundEnabled(next)
-    setSoundUnavailable(false)
-    try { localStorage.setItem(SOUND_PREFERENCE_KEY, next ? 'on' : 'off') }
-    catch { /* El sonido sigue activo durante esta sesión. */ }
-  }
 
   // El estado del día depende de las marcaciones, no del reloj: se recalcula
   // cuando llega un evento o cambia la jornada, no una vez por segundo.
@@ -384,38 +335,33 @@ export function AttendancePage() {
           </p>
         </div>
         <div className="page-header__actions attendance-header__actions">
-          <p className="attendance-when">
-            <span className="attendance-when__date">{longDate}</span>
-            <time className="attendance-when__clock" dateTime={now.toISOString()}>{clock}</time>
-          </p>
           {view === 'today' && canSeeDevices && terminal && (
             <button
               type="button"
               className={`attendance-device-chip ${terminal.status === 'ONLINE' ? 'is-online' : 'is-offline'}`}
               onClick={() => setView('devices')}
-              title={`${deviceLabel(terminal)} · ${deviceWhere(terminal)} · ${terminal.status === 'ONLINE' ? 'Conectado' : 'Sin conexión'}`}
+              title={`${deviceLabel(terminal)} · ${deviceWhere(terminal)} · ${terminal.status === 'ONLINE' ? 'Conectado' : 'Sin conexión'}${devices.length > 1 ? ` · ${online.length}/${devices.length} en línea` : ''}`}
               aria-label={`${deviceLabel(terminal)}, ${terminal.status === 'ONLINE' ? 'conectado' : 'sin conexión'}. Ver terminales`}
             >
               <span className="attendance-device-chip__dot" aria-hidden="true" />
-              <span>{devices.length > 1 ? `Terminales · ${online.length}/${devices.length}` : `Hikvision · ${terminal.status === 'ONLINE' ? 'En línea' : 'Sin conexión'}`}</span>
+              <span>{terminal.status === 'ONLINE' ? 'En línea' : 'Desconectado'}</span>
             </button>
           )}
-          {view === 'today' && supportsPlantSound() && <button
-            type="button"
-            className="button button--secondary attendance-sound-toggle"
-            aria-pressed={soundEnabled}
-            aria-label={soundUnavailable ? 'Sonido no disponible' : soundEnabled ? 'Desactivar sonido' : 'Activar sonido'}
-            title={soundUnavailable ? 'Este navegador no permite reproducir sonido' : soundEnabled ? 'Desactivar sonido de marcaciones' : 'Activar sonido de marcaciones'}
-            onClick={() => { void toggleSound() }}
-          ><Icon name={soundEnabled ? 'soundOn' : 'soundOff'} size={17} /></button>}
           {view === 'today' && <button
             type="button"
-            className="button button--secondary"
+            className="button button--secondary attendance-refresh-icon"
             onClick={refreshToday}
             disabled={refreshing}
+            aria-label={refreshing ? 'Actualizando' : 'Actualizar'}
+            aria-busy={refreshing}
+            title={refreshing ? 'Actualizando asistencia' : 'Actualizar asistencia'}
           >
-            <Icon name="refresh" /> {refreshing ? 'Actualizando' : 'Actualizar'}
+            <Icon name="refresh" size={17} />
           </button>}
+          <p className="attendance-when">
+            <span className="attendance-when__date">{longDate}</span>
+            <time className="attendance-when__clock" dateTime={now.toISOString()}>{clock}</time>
+          </p>
         </div>
       </header>
 
@@ -444,7 +390,6 @@ export function AttendancePage() {
         <div key={device.id} className="attendance-outage" role="status">
           <Icon name="alert" />
           <div>
-            <strong>{deviceLabel(device)} sin conexión{deviceWhere(device) ? ` · ${deviceWhere(device)}` : ''}</strong>
             <p>{offlineCause(device, minuteNow).detail}</p>
           </div>
           <button
@@ -504,8 +449,7 @@ export function AttendancePage() {
                   onChange={(event) => setSearch(event.target.value)}
                 />
               </label>
-              <ContextFilterPanel context="Personal de la jornada" active={hasFilters}>
-              <div className="attendance-toolbar__filters">
+              <div className="attendance-toolbar__filters" role="group" aria-label="Filtros de Personal de la jornada">
                 <FilterMenu
                   label="Grupo"
                   ariaLabel="Filtrar asistencia por grupo"
@@ -521,7 +465,6 @@ export function AttendancePage() {
                   >Limpiar</button>
                 )}
               </div>
-              </ContextFilterPanel>
             </div>
 
             {loading && <SkeletonTable rows={8} />}

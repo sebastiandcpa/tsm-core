@@ -97,3 +97,70 @@ En 870 × 668, la tira baja de 186.5 a 98 px, la barra de búsqueda/filtros de 1
 La última petición elimina «Total periodo» de las cuatro sumas. H. normal, H. extras, H. totales y Dominical conservan dos filas de cabecera, orden, anchos y cálculos; sus títulos accesibles explican el periodo y la composición de H. totales. Fondos semánticos al 3 % en celdas, 6 % en cabeceras y 8 % en pie; rótulos principales neutros y separadores de 1 px. Sustituye únicamente la intensidad y el rótulo de periodo anteriores.
 
 16 pruebas de Tareo y compilación pasan. Una revisión agrupada cubre 1480 × 668 y 390 × 844, claro/oscuro, ampliar y Esc, desplazamiento horizontal y búsqueda: 144 → 24 → 144 horas visibles. Contraste mínimo medido de texto de totales: 4.83:1 en claro y 5.80:1 en oscuro. En móvil se leen los pares de totales por desplazamiento; la identidad fija conserva su comportamiento previo. Sin desborde horizontal del documento. Capturas y mediciones en review/timesheet-soft-headers-2026-10-04/. Detector ejecutado una vez: solo borde semántico de fila preexistente; sin patrón nuevo. Datos ficticios, sin escrituras operativas. No constituye un nuevo veredicto independiente.
+
+
+## Comentarios del dueño — 04/10/2026, cambios pendientes de validación
+
+Se retiran íntegramente los bloques introductorios de Histórico e Incidencias; Actualizar queda junto a los filtros. Personal muestra el encabezado Acciones y los botones Editar y Desactivar/Reactivar directamente, conservando los mismos formularios, permisos, motivo y fecha de baja. Anchos de columnas estables y alineación compartida evitan partir documentos y palabras; en escritorio las acciones quedan fijas a la derecha, y en móvil ocupan el ancho de la tarjeta con controles de 44 px. Las cuatro sumas de Tareo ya conservan únicamente H. normal, H. extras, H. totales y Dominical, sin Total periodo; se refresca la vista local del dueño para cargar los cambios guardados.
+
+El dueño pidió detener validaciones y publicación para comentar más cambios. Esta tanda no ejecuta pruebas, compilación, detector ni recorrido de QA y no se publica. La evidencia anterior no acredita esta nueva tanda.
+
+
+### Incidencias y alineación de Acciones — pendiente de validación
+
+Se añaden Horario previsto (schedule de la jornada) y Horas calculadas (jornal_minutes + overtime_minutes, formateados como el resto de Asistencia) a Incidencias. Son datos existentes: no se introducen reglas de nómina ni cambios de API. Las jornadas en curso conservan la marca provisional. El registro pasa a ocho columnas; bajo 981 px muestra datos rotulados en filas adaptadas. Acciones de Personal, Horarios y Terminales se centra en cabecera/celda; Editar y Desactivar/Reactivar se centran juntos dentro de la columna fija de Personal. Se mantiene la pausa de pruebas, detector, compilación, publicación y recorrido de QA solicitada por el dueño.
+
+
+### Hoy: Grupo junto a la búsqueda — pendiente de validación
+
+Se elimina ContextFilterPanel de Personal de la jornada. El selector existente de Grupo queda visible dentro del mismo encabezado, inmediatamente junto a Buscar; Limpiar conserva el restablecimiento de grupo, indicador y búsqueda. Se mantiene el desplegable propio del selector para elegir una opción, sin el menú flotante intermedio de Filtros. En escritorio los controles comparten fila; en móvil refluyen en dos filas y mantienen 44 px. Sin cambio de datos, permisos, sondeo o contratos. Continúa la pausa de validaciones y publicación solicitada por el dueño.
+
+
+### Grupo sin halo al hacer clic; navegación estable de Jornada — pendiente de validación
+
+El selector de Grupo de Hoy conserva su borde neutro al recibir foco por clic; abrir la lista no crea contorno azul ni sombra de foco. El teclado conserva un contorno visible mediante focus-visible. La colocación de Hoy/Calendario depende ahora de data-area=day, no de la presencia del KPI de Hoy: desde 801 px ambos permanecen a la derecha de las áreas en las dos vistas. En tamaños menores se conserva el reflujo existente. Sin cambios de filtros, permisos o datos. No se ejecutan validaciones ni se publica mientras el dueño sigue comentando.
+
+
+### Jornada: separación constante bajo el encabezado — pendiente de validación
+
+La separación de 12 px depende del área Jornada (data-area=day), no de que exista la tira KPI de Hoy. Calendario deja de recuperar los 18 px generales que bajaban la navegación 6 px al cambiar de vista. Se conserva el subtítulo aprobado de Hoy y el resto de la composición. Continúa la pausa de validaciones y publicación solicitada por el dueño.
+
+
+### Hoy: hora a la derecha y controles breves — pendiente de validación
+
+La hora/fecha ocupa el extremo derecho del encabezado. A su izquierda se sitúa Actualizar, solo con el icono Carbon de refresco, nombre accesible y tooltip; después el estado breve del terminal: punto y En línea/Desconectado, sin la marca ni una placa. El control de sonido se conserva antes del estado. Las acciones y permisos existentes no cambian, y los detalles del equipo siguen en título/ficha. Se envía al dueño el copy de desconexión existente para su revisión, sin editarlo todavía. Continúa la pausa de validaciones y publicación.
+
+
+### Sin sonido, contorno de estado y separación común — pendiente de validación
+
+El dueño retira completamente el sonido: se eliminan control, estados, preferencia, desbloqueo y reproducción de Web Audio, módulo exclusivo y pruebas de la función retirada. Los movimientos visibles, su resaltado y anuncios accesibles permanecen. Estado del terminal recupera un borde neutro de 1 px, manteniendo punto y En línea/Desconectado. Todas las áreas usan separación de 12 px para alinear su navegación bajo el encabezado como Jornada.
+
+Se elimina el título del aviso de terminal desconectado. Su texto conserva las tres ramas existentes: al perder conexión termina en «Revisa el equipo de planta»; al no haberse conectado dice «El agente nunca se ha conectado desde el equipo en planta. Revisa que esté instalado y corriendo con el token de este equipo»; la rama sin emparejar conserva el copy aprobado. Reintentar y las consultas existentes no cambian. Estas instrucciones sustituyen la conservación del sonido y el estado sin contorno anotados anteriormente. No se ejecutan validaciones ni se publica durante los comentarios del dueño.
+
+### Incidencias e Histórico: alineación de encabezados y datos — pendiente de validación
+
+Entrada, Salida y Horas calculadas de Incidencias comparten alineación centrada entre rótulos y valores, también para los guiones de datos ausentes. En Histórico se centran Ingreso, Salida, Jornal y H. extras bajo sus encabezados; Estado y sus etiquetas ocupan el centro de su columna para separarse de horas y Acciones. Fecha y Personal conservan lectura a la izquierda. Acciones también comparte centro entre encabezado y botones. No cambia ningún cálculo, registro, permiso ni acción. Continúa la pausa de validaciones y publicación solicitada por el dueño.
+
+### Histórico e Incidencias: filtros visibles y aplicación de fechas — pendiente de validación
+
+Ambas vistas comparten una barra compacta de Desde, Hasta, Aplicar, Buscar personal, Grupo, Modalidad, Empresa, Incluir inactivos y refresco solo con icono y nombre accesible. Se eliminan los menús Filtros y Más filtros del reporte. Las fechas se editan como borrador y solo consultan/persisten el nuevo rango al pulsar Aplicar; el resto conserva su filtrado existente. A partir de 981 px todos los controles comparten fila; en espacios menores refluyen manteniendo todos los filtros visibles. Sin cambios de contratos, permisos o cálculos. Continúa la pausa de validaciones y publicación del dueño.
+
+### Búsqueda legible y desplegables unificados — pendiente de validación
+
+Buscar personal de Histórico e Incidencias reserva al menos 205 px en la fila de escritorio para mostrar «Nombre, documento o código» completo; en móvil ocupa la fila. Los quince selectores de Calendario, Tareo, Reportes, Histórico, Incidencias y los formularios de Personal, Horarios y Justificación usan ahora AttendanceSelect, que reutiliza FilterMenu y la presentación de Grupo de Hoy elegida por el dueño. Conserva opciones, valores y callbacks; el horario obligatorio conserva validación de selección. El clic mantiene el borde neutro y el teclado conserva foco visible. Los menús despliegan sus opciones con el lenguaje compartido y cierre/navegación existentes. Continúa la pausa de validaciones, pruebas y publicación mientras el dueño comenta.
+
+### Grupos y empresas separados — pendiente de validación
+
+Los rótulos compartidos de grupo son Oficina SAC, Oficina GROUP, Producción Telecom (valor PRODUCTION) y Producción grating (GRATING). Sin asignar conserva su función para registros pendientes de clasificación; no es una quinta área operativa. Empresa de Histórico e Incidencias pasa de texto libre a selector Todas, TSM SAC y TSM GROUP. El dueño confirma que TSM GROUP es la empresa guardada como TSMG SAC: esa opción consulta el valor existente y no modifica registros. Se conserva una preferencia antigua distinta si la hubiera para no cambiar silenciosamente el filtro del usuario. No se infiere empresa a partir del grupo, ni se modifican asignaciones, contratos, cálculos o datos reales. Continúa la pausa de validaciones y publicación.
+
+### Demostración de las cuatro poblaciones — pendiente de validación
+
+El dueño confirma la asociación para los ejemplos: TSM SAC contiene Oficina SAC y Producción Telecom; TSM GROUP contiene Oficina GROUP y Producción grating. La demostración local pasa de 12 a 24 personas ficticias: 3 Oficina SAC, 9 Telecom, 6 Oficina GROUP y 6 grating. Se agregan marcaciones variadas, horarios de oficina/planta y casos de revisión para las nuevas personas. El simulador filtra por empresa guardada, grupo, modalidad, nombre/documento/código y mantiene escenarios estables al filtrar. Personal y su ficha muestran el nombre TSM GROUP para TSMG SAC, sin editar el valor guardado. Todas las escrituras siguen bloqueadas en la demostración. No se reclasifican personas reales ni se ejecutan validaciones o publicación.
+
+### Producción Grating y migración del nombre de empresa — pendiente de ejecución y validación
+
+El rótulo definitivo es Producción Grating, con G mayúscula. Los códigos de grupo PRODUCTION y GRATING permanecen estables: son identificadores, no nombres de pantalla. La migración 20261004_0087 cambia únicamente attendance_people.report_company de TSMG SAC a TSM GROUP; no cambia las asociaciones de grupo/empresa, contratos, marcaciones, cálculos ni snapshots aprobados. El filtro de empresa consulta ambos alias durante la transición; las nuevas escrituras de TSMG SAC se normalizan a TSM GROUP. Preferencias anteriores y datos ficticios quedan compatibles. Downgrade vuelve al alias TSMG SAC para toda esa empresa, no restaura grafías individuales. El dueño pide el comando para ejecutarlo él mismo y mantiene prohibidos despliegue y validaciones por el trabajo paralelo en otro módulo. Migración preparada, no ejecutada.
+
+### Publicación conjunta autorizada — 04/10/2026
+
+El dueño levanta la pausa y autoriza commits separados y despliegue junto con Tareo y Landing. Compilación y tipos correctos; suite conjunta: 768 pruebas correctas y dos expectativas antiguas corregidas, con las 30 pruebas de esos dos archivos correctas al repetir. Backend: 87 pruebas de Asistencia en SQLite aislado y cinco de nombres/ejecutor, incluida ejecución Alembic 0086 a 0087 e idempotencia. Revisión local a 1440 y 390 px: filtros legibles, sin desbordamiento horizontal de página, empresa TSM GROUP limita resultados a Oficina GROUP y Producción Grating; tema oscuro conserva legibilidad. Validación completa PostgreSQL e imagen Docker quedan a cargo del CI del commit antes del despliegue. Migración real 0087 pendiente del ejecutable entregado al dueño; no se ejecutó en producción.

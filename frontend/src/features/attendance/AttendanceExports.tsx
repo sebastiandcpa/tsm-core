@@ -1,3 +1,4 @@
+import { AttendanceSelect } from './components/AttendanceSelect'
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { deleteJson, getJson, postJson } from '../../shared/api/client'
 import { ApiErrorNotice, EmptyState, SkeletonTable } from '../../shared/ui/PageState'
@@ -141,7 +142,7 @@ export function AttendanceExports() {
         <label>Desde<input type="date" required max={to} value={from} onChange={event => { setFrom(event.target.value); setReport(null) }} /></label>
         <label>Hasta<input type="date" required min={from} max={today()} value={to} onChange={event => { setTo(event.target.value); setReport(null) }} /></label>
         <label>Buscar personal<input type="search" placeholder="Nombre, documento o código" value={search} onChange={event => { setSearch(event.target.value); setReport(null) }} /></label>
-        <label>Grupo<select value={group} onChange={event => { setGroup(event.target.value); setReport(null) }}><option value="">Todos los grupos</option>{GROUP_ORDER.map(value => <option key={value} value={value}>{GROUP_LABELS[value]}</option>)}</select></label>
+        <label>Grupo<AttendanceSelect label="Grupo" value={group} onChange={value => { setGroup(value); setReport(null) }}><option value="">Todos los grupos</option>{GROUP_ORDER.map(value => <option key={value} value={value}>{GROUP_LABELS[value]}</option>)}</AttendanceSelect></label>
         <Segmented label="Tipo de reporte" value={kind} onChange={value => { setKind(value); setReport(null) }} options={[
           { value: 'marks', label: 'Marcaciones' }, { value: 'calculated', label: 'Asistencia calculada' }, { value: 'timesheet', label: 'Tareo revisado' },
         ]} />
@@ -157,7 +158,7 @@ export function AttendanceExports() {
     <div className="attendance-production-export">
       <div className="attendance-production-export__intro"><strong>Plantilla de producción · TSM SAC</strong><span>Elige mes y quincena. Si aún no termina, los días restantes quedan vacíos.</span></div>
       <label>Mes<input type="month" max={today().slice(0, 7)} value={productionMonth} onChange={event => { setProductionMonth(event.target.value); setProductionNotice('') }} /></label>
-      <label>Quincena<select value={productionHalf} onChange={event => { setProductionHalf(event.target.value as '1Q' | '2Q'); setProductionNotice('') }}><option value="1Q">1Q · días 1–15</option><option value="2Q">2Q · día 16 al fin de mes</option></select></label>
+      <label>Quincena<AttendanceSelect label="Quincena" value={productionHalf} onChange={value => { setProductionHalf(value as '1Q' | '2Q'); setProductionNotice('') }}><option value="1Q">1Q · días 1–15</option><option value="2Q">2Q · día 16 al fin de mes</option></AttendanceSelect></label>
       <button type="button" className="button button--secondary" disabled={downloading || !productionMonth || `${productionMonth}-${productionHalf === '1Q' ? '01' : '16'}` > today()} onClick={() => void downloadProduction()}><Icon name="download" size={15} />Descargar plantilla</button>
     </div>
     {productionNotice && <p className="attendance-register__note" role="status">{productionNotice}</p>}

@@ -62,7 +62,8 @@ it('no ofrece horas cuando el motivo es una ausencia', async () => {
   render(<JustifyForm personId={3} personName="Persona" day="2026-09-22" onDone={vi.fn()} />)
   expect(screen.getByLabelText('Jornal')).toBeTruthy()
 
-  await userEvent.selectOptions(screen.getByLabelText('Motivo'), 'VACACIONES')
+  await userEvent.click(screen.getByRole('combobox', { name: 'Motivo' }))
+  await userEvent.click(screen.getByRole('option', { name: 'Vacaciones' }))
   expect(screen.queryByLabelText('Jornal')).toBeNull()
   expect(screen.queryByLabelText('Horas extras')).toBeNull()
 })

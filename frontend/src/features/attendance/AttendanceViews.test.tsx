@@ -1,9 +1,14 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, it, vi } from 'vitest'
 import { AttendanceDevices, AttendancePeople, AttendanceReport } from './AttendanceViews'
 import { SessionProvider } from '../../shared/session'
+
+async function choose(label: string, option: string) {
+  await userEvent.click(screen.getByRole('combobox', { name: label }))
+  await userEvent.click(screen.getByRole('option', { name: option }))
+}
 
 const response = (data: unknown) => ({ ok: true, status: 200, headers: new Headers({ 'content-type': 'application/json' }), json: async () => ({ data }) }) as Response
 const person = { id: 1, name: 'Persona de prueba', hikvision_person_id: '1001', document: '', group: 'PRODUCTION', position: 'Operario', active: true, last_event_at: null }
@@ -49,17 +54,31 @@ it.each([false, true])('abre ficha con historial y respeta el permiso de edició
   await waitFor(() => expect(document.activeElement).toBe(trigger))
 })
 
-it('mantiene Modalidad y Empresa disponibles en Más filtros y aplica sus valores', async () => {
+it('muestra todos los filtros y separa empresa de grupo', async () => {
   const fetcher = vi.fn(async (_path: RequestInfo | URL) => response({ rows: [], total: 0, page: 1, page_size: 50 }))
   vi.stubGlobal('fetch', fetcher)
   render(<AttendanceReport incidents />)
-  await userEvent.click(screen.getByText('Filtros', { selector: 'summary' }))
-  await userEvent.click(screen.getByText('Más filtros', { selector: 'summary' }))
-  await userEvent.selectOptions(screen.getByLabelText('Modalidad'), 'RHP')
-  await userEvent.type(screen.getByLabelText('Empresa'), 'Ejemplo')
-  await waitFor(() => expect(String(fetcher.mock.calls.at(-1)?.[0])).toContain('company=Ejemplo'))
+  await screen.findByText('Sin incidencias en este rango')
+  expect(screen.queryByText('Más filtros')).toBeNull()
+  await choose('Modalidad', 'Recibo por honorarios')
+  await choose('Empresa', 'TSM GROUP')
+  await waitFor(() => expect(String(fetcher.mock.calls.at(-1)?.[0])).toContain('company=TSM+GROUP'))
   expect(String(fetcher.mock.calls.at(-1)?.[0])).toContain('payroll_type=RHP')
-  expect(screen.getByText('Más filtros · activos')).toBeTruthy()
+  expect(new URL(String(fetcher.mock.calls.at(-1)?.[0]), 'http://localhost').searchParams.get('group')).toBe('')
+})
+
+it.each([false, true])('aplica las fechas juntas y reinicia la página del reporte %s', async incidents => {
+  const fetcher = vi.fn(async (_path: RequestInfo | URL) => response({ rows: [], total: 0, page: 1, page_size: 50 }))
+  vi.stubGlobal('fetch', fetcher)
+  render(<AttendanceReport incidents={incidents} />)
+  await screen.findByText(incidents ? 'Sin incidencias en este rango' : 'Sin jornadas para mostrar')
+  const before = fetcher.mock.calls.length
+  fireEvent.change(screen.getByLabelText('Desde'), { target: { value: '2026-09-01' } })
+  fireEvent.change(screen.getByLabelText('Hasta'), { target: { value: '2026-09-15' } })
+  expect(fetcher.mock.calls.length).toBe(before)
+  await userEvent.click(screen.getByRole('button', { name: 'Aplicar' }))
+  await waitFor(() => expect(String(fetcher.mock.calls.at(-1)?.[0])).toContain('to=2026-09-15'))
+  expect(String(fetcher.mock.calls.at(-1)?.[0])).toContain('from=2026-09-01')
 })
 
 it('permite consultar personal sin ofrecer edición al lector', async () => {
@@ -83,7 +102,6 @@ it('muestra a los inactivos con su conteo y deja reactivarlos desde Editar', asy
   await userEvent.click(filter)
   expect(screen.getByText('Persona inactiva')).toBeTruthy()
   expect(screen.getByText(/Desde 20\/09\/2026 · Renuncia/)).toBeTruthy()
-  await userEvent.click(screen.getByRole('button', { name: 'Acciones de Persona inactiva' }))
   await userEvent.click(screen.getByRole('button', { name: /Editar a Persona inactiva/ }))
   await userEvent.click(screen.getByRole('button', { name: 'Reactivar persona' }))
   expect(screen.getByRole('dialog', { name: /Reactivar a Persona inactiva/ })).toBeTruthy()
@@ -99,7 +117,6 @@ it('guarda los datos administrativos con el permiso de administración', async (
   const fetcher = vi.fn(async (_path: RequestInfo | URL, _options?: RequestInit) => response([person]))
   vi.stubGlobal('fetch', fetcher)
   render(<SessionProvider user={{ id: 1, display_name: 'Admin', roles: [], permissions: ['attendance.manage'] }}><AttendancePeople /></SessionProvider>)
-  await userEvent.click(await screen.findByRole('button', { name: 'Acciones de Persona de prueba' }))
   await userEvent.click(await screen.findByRole('button', { name: /Editar a Persona/ }))
   expect(screen.getByRole('dialog', { name: /Persona de prueba/ })).toBeTruthy()
   expect(screen.getByRole('form', { name: /Editar a Persona/ }).closest('table')).toBeNull()
@@ -188,7 +205,7 @@ it('consulta el histórico por rango y reinicia la página al cambiar filtros', 
   await screen.findByText('Sin jornadas para mostrar')
   await userEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
   await waitFor(() => expect(String(fetcher.mock.lastCall?.[0])).toContain('page=2'))
-  await userEvent.selectOptions(screen.getByLabelText('Grupo'), 'PRODUCTION')
+  await choose('Grupo', 'Producción Telecom')
   await waitFor(() => {
     expect(String(fetcher.mock.lastCall?.[0])).toContain('page=1')
     expect(String(fetcher.mock.lastCall?.[0])).toContain('group=PRODUCTION')
@@ -253,10 +270,9 @@ it('guarda la modalidad, la categoría y el cumpleaños', async () => {
   const fetcher = vi.fn(async (_path: RequestInfo | URL, _options?: RequestInit) => response([person]))
   vi.stubGlobal('fetch', fetcher)
   render(<SessionProvider user={{ id: 1, display_name: 'Admin', roles: [], permissions: ['attendance.manage'] }}><AttendancePeople /></SessionProvider>)
-  await userEvent.click(await screen.findByRole('button', { name: 'Acciones de Persona de prueba' }))
   await userEvent.click(await screen.findByRole('button', { name: /Editar a Persona/ }))
-  await userEvent.selectOptions(screen.getByLabelText('Modalidad'), 'PLANILLA')
-  await userEvent.selectOptions(screen.getByLabelText('Categoría'), 'OBRERO')
+  await choose('Modalidad', 'Planilla')
+  await choose('Categoría', 'Obrero')
   await userEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }))
   await screen.findByText('Datos del personal guardados.')
   const [, options] = fetcher.mock.calls.find(([, init]) => init?.method === 'PATCH') as [string, RequestInit]

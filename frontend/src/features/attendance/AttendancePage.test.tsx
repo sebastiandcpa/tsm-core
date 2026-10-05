@@ -42,7 +42,6 @@ function snapshot(overrides: Record<string, unknown> = {}) {
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
-  localStorage.removeItem('tsm.attendance.sound')
   sessionStorage.clear()
   window.history.replaceState({}, '', '/')
 })
@@ -154,29 +153,6 @@ describe('AttendancePage', () => {
     expect(screen.getByRole('button', { name: 'Horarios' })).toBeTruthy()
   })
 
-  it('deja el sonido apagado hasta que la persona lo active', async () => {
-    localStorage.removeItem('tsm.attendance.sound')
-    vi.stubGlobal('AudioContext', class {
-      state = 'running'
-      resume = async () => {}
-    })
-    vi.stubGlobal('fetch', vi.fn(async () => json(snapshot())))
-    render(<AttendancePage />)
-    const toggle = screen.getByRole('button', { name: 'Activar sonido' })
-    expect(toggle.getAttribute('aria-pressed')).toBe('false')
-    await userEvent.click(toggle)
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Desactivar sonido' }).getAttribute('aria-pressed')).toBe('true'))
-    expect(localStorage.getItem('tsm.attendance.sound')).toBe('on')
-  })
-
-  it('no ofrece sonido en un navegador táctil', () => {
-    localStorage.setItem('tsm.attendance.sound', 'on')
-    vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: false })))
-    vi.stubGlobal('fetch', vi.fn(async () => json(snapshot())))
-    render(<AttendancePage />)
-    expect(screen.queryByRole('button', { name: 'Desactivar sonido' })).toBeNull()
-  })
-
   it('oculta los terminales a quien solo consulta asistencia', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => json(snapshot({ devices: [{
       id: 1, name: 'Puerta principal', model: 'DS-K1T342', location: 'Ingreso',
@@ -253,7 +229,7 @@ describe('AttendancePage', () => {
     // La cabecera queda compacta; el nombre completo y la ubicación siguen
     // disponibles para lectores de pantalla y al pasar el cursor.
     const deviceButton = screen.getByRole('button', { name: /Hikvision DS-K1T342, conectado/ })
-    expect(deviceButton.textContent).toBe('Hikvision · En línea')
+    expect(deviceButton.textContent).toBe('En línea')
     expect(deviceButton.getAttribute('title')).toContain('Puerta principal · Ingreso principal')
     expect(screen.getAllByText('En planta').length).toBeGreaterThan(0)
     expect(screen.getByRole('button', { name: 'Configuración' })).toBeTruthy()
@@ -319,7 +295,7 @@ describe('AttendancePage', () => {
 
     render(<AttendancePage />)
     await waitFor(() => {
-      expect(screen.getAllByText(/sin conexión/i).length).toBeGreaterThan(0)
+      expect(screen.getByText(/Último contacto a las/i)).toBeTruthy()
     })
     // El hecho comprobable —desde cuándo— y qué pasa con lo que no llegó.
     expect(screen.getByText(/Último contacto a las/i)).toBeTruthy()

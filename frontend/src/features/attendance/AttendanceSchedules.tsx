@@ -1,3 +1,4 @@
+import { AttendanceSelect } from './components/AttendanceSelect'
 import { useEffect, useRef, useState, type FormEvent, type InputHTMLAttributes } from 'react'
 import { deleteJson, patchJson, postJson } from '../../shared/api/client'
 import { useCan } from '../../shared/session'
@@ -235,7 +236,7 @@ export function AttendanceSchedules() {
         <form className="attendance-person-form" onSubmit={save} aria-label="Datos del horario">
           <div className="attendance-register__filters">
             <label>Nombre<input required maxLength={80} value={draft.name} placeholder="Ej. Planta 08:00–17:00" onChange={event => setDraft({ ...draft, name: event.target.value })} /></label>
-            {!draft.defaultScope && <label>Estado<select value={String(draft.active)} onChange={event => setDraft({ ...draft, active: event.target.value === 'true' })}><option value="true">Activo</option><option value="false">Inactivo</option></select></label>}
+            {!draft.defaultScope && <label>Estado<AttendanceSelect label="Estado" value={String(draft.active)} onChange={value => setDraft({ ...draft, active: value === 'true' })}><option value="true">Activo</option><option value="false">Inactivo</option></AttendanceSelect></label>}
           </div>
           {draft.defaultScope && <p className="attendance-register__note">Es el {SCOPE_LABELS[draft.defaultScope].toLowerCase()}: rige a todo el grupo sin horario propio. Las jornadas anteriores a la fecha de vigencia conservan su regla.</p>}
           {draft.id && <div className="attendance-register__filters"><label>Vigente desde<input type="date" required min={historicalCorrection ? undefined : plantToday()} value={effectiveOn} onChange={event => setEffectiveOn(event.target.value)} /></label><label className="attendance-timesheet__toggle"><input type="checkbox" checked={historicalCorrection} onChange={event => setHistoricalCorrection(event.target.checked)} />Corregir un periodo anterior</label></div>}

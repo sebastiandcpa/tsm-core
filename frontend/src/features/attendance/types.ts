@@ -143,13 +143,16 @@ export interface AttendanceDayRecord {
 export const GROUP_LABELS: Record<AttendanceGroup, string> = {
   OFFICE_SAC: 'Oficina SAC',
   OFFICE_GROUP: 'Oficina GROUP',
-  PRODUCTION: 'Producción',
-  GRATING: 'Grating',
+  PRODUCTION: 'Producción Telecom',
+  GRATING: 'Producción Grating',
   // Llegó del terminal y RR. HH. todavía no lo ubicó.
   UNASSIGNED: 'Sin asignar',
 }
 
 export const GROUP_ORDER: AttendanceGroup[] = ['OFFICE_SAC', 'OFFICE_GROUP', 'PRODUCTION', 'GRATING', 'UNASSIGNED']
+
+/** Nombre visible aprobado; el identificador guardado de empresa se conserva. */
+export const attendanceCompanyLabel = (value: string) => value === 'TSMG SAC' ? 'TSM GROUP' : value
 
 export const STATUS_LABELS: Record<PresenceStatus, string> = {
   IN_PLANT: 'En planta',

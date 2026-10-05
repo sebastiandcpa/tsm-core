@@ -1,3 +1,4 @@
+import { AttendanceSelect } from './components/AttendanceSelect'
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { deleteJson, getJson, postJson } from '../../shared/api/client'
 import { useCan } from '../../shared/session'
@@ -258,7 +259,7 @@ export function AttendanceCalendar({ onOpenDay }: { onOpenDay?: (day: string) =>
               <div><dt>Con marcaciones</dt><dd>{futureMonth ? '—' : activeDays}</dd></div>
               <div className={monthReview > 0 ? 'is-attention' : undefined}><dt>Por revisar</dt><dd>{futureMonth ? '—' : monthReview}</dd></div>
             </dl>
-            <label className="attendance-calendar__group">Grupo<select value={group} onChange={event => setGroup(event.target.value)}><option value="">Todos los grupos</option>{GROUP_ORDER.map(value => <option key={value} value={value}>{GROUP_LABELS[value]}</option>)}</select></label>
+            <label className="attendance-calendar__group">Grupo<AttendanceSelect label="Grupo" value={group} onChange={value => setGroup(value)}><option value="">Todos los grupos</option>{GROUP_ORDER.map(value => <option key={value} value={value}>{GROUP_LABELS[value]}</option>)}</AttendanceSelect></label>
           </>}
     </div>
 

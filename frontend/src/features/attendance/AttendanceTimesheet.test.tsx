@@ -116,9 +116,9 @@ it('abre por defecto los obreros de Telecom y pinta lo que hay que revisar', asy
   render(<AttendanceTimesheet />)
   await screen.findByText('Lamper Torres, Jose Ali')
   expect(String(fetcher.mock.calls[0][0])).toContain('group=PRODUCTION')
-  expect((screen.getByLabelText('Periodo') as HTMLSelectElement).value).toBe('fortnight')
+  expect(screen.getByRole('combobox', { name: 'Periodo' }).textContent).toBe('Quincena en curso')
   expect(screen.getByLabelText('Desde')).toBeTruthy()
-  expect((screen.getByLabelText('Grupo') as HTMLSelectElement).selectedOptions[0].textContent).toBe('Producción')
+  expect(screen.getByRole('combobox', { name: 'Grupo' }).textContent).toBe('Producción Telecom')
   expect(screen.getByText('s/m').closest('td')?.className).toContain('is-no-record')
   const obra = screen.getAllByTitle(/Cabrera .* Lun 21\/09 · En obra/)
   expect(obra[0].className).toContain('is-justified')
@@ -243,7 +243,7 @@ it('las fechas se aplican juntas con «Aplicar», no al elegir cada una', async 
   const last = String(fetcher.mock.calls[fetcher.mock.calls.length - 1][0])
   expect(last).toContain('from=2026-09-01')
   expect(last).toContain('to=2026-09-15')
-  expect((screen.getByLabelText('Periodo') as HTMLSelectElement).value).toBe('custom')
+  expect(screen.getByRole('combobox', { name: 'Periodo' }).textContent).toBe('Fechas elegidas')
 }, 20_000)
 
 it('el ajuste a mano dice quién lo cambió y por qué, sin la cifra calculada', async () => {

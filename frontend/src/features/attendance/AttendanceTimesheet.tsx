@@ -1,3 +1,4 @@
+import { AttendanceSelect } from './components/AttendanceSelect'
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from 'react'
 import { deleteJson, getJson, patchJson, postJson, putJson } from '../../shared/api/client'
 import { useCan } from '../../shared/session'
@@ -463,15 +464,15 @@ export function AttendanceTimesheet() {
     {downloadNotice && <p className="attendance-register__note" role="status">{downloadNotice}</p>}
     {periodError && <ApiErrorNotice error={periodError} />}
     <div className="attendance-register__filters attendance-register__filters--bar">
-      <label>Grupo<select value={group} onChange={event => setGroup(event.target.value)}>
+      <label>Grupo<AttendanceSelect label="Grupo" value={group} onChange={value => setGroup(value)}>
         {GROUP_ORDER.map(item => <option key={item} value={item}>{GROUP_LABELS[item]}</option>)}
         <option value="">Todos los grupos</option>
-      </select></label>
-      <label>Periodo<select value={period} onChange={event => choosePeriod(event.target.value as Period)}>
+      </AttendanceSelect></label>
+      <label>Periodo<AttendanceSelect label="Periodo" value={period} onChange={value => choosePeriod(value as Period)}>
         <option value="week">Esta semana</option>
         <option value="fortnight">Quincena en curso</option>
         <option value="custom">Fechas elegidas</option>
-      </select></label>
+      </AttendanceSelect></label>
       <label>Desde<input type="date" value={draft[0]} max={draft[1] || today()} onChange={event => setDraft([event.target.value, draft[1]])} onKeyDown={event => { if (event.key === 'Enter') applyDates() }} /></label>
       <label>Hasta<input type="date" value={draft[1]} min={draft[0]} max={today()} onChange={event => setDraft([draft[0], event.target.value])} onKeyDown={event => { if (event.key === 'Enter') applyDates() }} /></label>
       <button type="button" className="button button--primary attendance-timesheet__apply" disabled={!pending || !draftValid} onClick={applyDates}>Aplicar</button>
