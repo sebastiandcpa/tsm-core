@@ -41,6 +41,7 @@ function snapshot(overrides: Record<string, unknown> = {}) {
 
 afterEach(() => {
   cleanup()
+  vi.useRealTimers()
   vi.unstubAllGlobals()
   sessionStorage.clear()
   window.history.replaceState({}, '', '/')
@@ -239,6 +240,10 @@ describe('AttendancePage', () => {
     // Producción: entra 07:00 y sale 18:00 en hora de planta (UTC−5). De 7 a
     // 16 hay 9 h de reloj menos el refrigerio de 12 a 13 → 8 h de jornal, y de
     // 16 a 18 → 2 h extras.
+    // Una jornada laborable fija: el runner UTC y la PC de Lima no deben
+    // elegir días distintos al pasar la medianoche del runner.
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 8, 21, 19))
     const day = new Date()
     const marcar = (hour: number, minute: number) => {
       const at = new Date(day)
@@ -246,6 +251,7 @@ describe('AttendancePage', () => {
       return at.toISOString()
     }
     vi.stubGlobal('fetch', vi.fn(async () => json(snapshot({
+      date: '2026-09-21',
       people: [{
         id: 1, hikvision_person_id: '1001', name: 'Operario Turno',
         document: '12345678', group: 'PRODUCTION', position: 'Soldador',
@@ -270,12 +276,8 @@ describe('AttendancePage', () => {
     await waitFor(() => {
       expect(screen.getAllByText('Operario Turno').length).toBeGreaterThan(0)
     })
-    // El domingo no tiene jornal programado, así que la prueba sólo comprueba
-    // el reparto cuando el día corriente es laborable en planta.
-    if (day.getDay() !== 0) {
-      expect(screen.getAllByText('8 h').length).toBeGreaterThan(0)
-      expect(screen.getAllByText('2 h').length).toBeGreaterThan(0)
-    }
+    expect(screen.getAllByText('8 h').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('2 h').length).toBeGreaterThan(0)
   })
 
   it('dice desde cuándo el terminal dejó de entregar, no sólo que está caído', async () => {
