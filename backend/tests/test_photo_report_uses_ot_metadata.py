@@ -66,6 +66,9 @@ def published_photos(app, ids):
             ),
         ])
         db.session.commit()
+    # El fixture recrea la base y reutiliza IDs; la caché del proceso sigue viva.
+    # Este escenario debe contar sus fotos sembradas, no las de otra prueba.
+    report_controller.invalidate_photo_count_cache(ids['ot'])
 
 
 def _forbid_drive(monkeypatch):
