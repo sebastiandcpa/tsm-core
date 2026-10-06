@@ -9,7 +9,7 @@ export function readHeaderCover(number: string): HeaderCover {
   try {
     const value = JSON.parse(localStorage.getItem(storageKey(number)) || 'null') as Partial<HeaderCover> | null
     if (value && !value.illustrative && (value.src === null || /^data:image\/(jpeg|png|webp);base64,/.test(value.src || '')) && typeof value.name === 'string' && [value.x, value.y, value.zoom].every(v => typeof v === 'number' && Number.isFinite(v)) && value.x! >= 0 && value.x! <= 100 && value.y! >= 0 && value.y! <= 100 && value.zoom! >= 100 && value.zoom! <= 160) return { ...value, illustrative: false } as HeaderCover
-  } catch { /* Missing or invalid local preference leaves the OT without a photo. */ }
+  } catch {   }
   return { ...DEFAULT_HEADER_COVER }
 }
 

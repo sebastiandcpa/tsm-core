@@ -9,12 +9,10 @@ export interface OrderReaderItem {
   content: ReactNode
 }
 
-/** Índice y lectura de un único registro; la selección nunca altera el dato. */
 export function OrderReader({ items, label, className = '', keepMounted = false }: {
   items: OrderReaderItem[]
   label: string
   className?: string
-  /** Conserva filtros y selección en apartados operativos al cambiar de lectura. */
   keepMounted?: boolean
 }) {
   const panelId = useId()
@@ -27,15 +25,10 @@ export function OrderReader({ items, label, className = '', keepMounted = false 
     if (id === current.id) return
     const element = reader.current
     if (element) {
-      // Un apartado más corto puede reducir el documento por debajo del final
-      // del viewport y hacer que el navegador recorte scrollY. Reserva sólo
-      // lo necesario para la posición actual, antes de cambiar el contenido.
       if (window.scrollY <= 0) element.style.minHeight = ''
       else {
         const rect = element.getBoundingClientRect()
         const after = Math.max(0, document.documentElement.scrollHeight - rect.bottom - window.scrollY)
-        // La altura calculada conserva decimales; offsetHeight redondea y
-        // podría perder un píxel justo en el límite inferior del documento.
         const height = Number.parseFloat(getComputedStyle(element).height) || element.offsetHeight
         const scale = height > 0 ? rect.height / height : 1
         if (scale > 0) {
@@ -65,7 +58,6 @@ export function OrderReader({ items, label, className = '', keepMounted = false 
   </div>
 }
 
-/** Capítulo nativo con expansión interrumpible; todo sigue disponible sin WAAPI. */
 export function OrderChapter({ title, meta, children, defaultOpen = false, className = '' }: {
   title: ReactNode
   meta?: ReactNode

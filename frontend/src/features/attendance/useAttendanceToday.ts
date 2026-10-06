@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { getAttendanceToday, type AttendanceSnapshot } from './api'
 import { pollWhileVisible } from './polling'
 
-/** Cada cuánto se vuelve a pedir la jornada. */
 export const REFRESH_INTERVAL_MS = 30_000
 
 const EMPTY: AttendanceSnapshot = {
@@ -16,30 +15,15 @@ const EMPTY: AttendanceSnapshot = {
 
 export interface AttendanceToday {
   snapshot: AttendanceSnapshot
-  /** Reloj de pared: avanza solo, sin depender de la red. */
   now: Date
-  /** Momento de la última respuesta aceptada del servidor. */
   lastSyncAt: Date | null
   loading: boolean
-  /** Fallo de la carga inicial: la pantalla no tiene nada que mostrar. */
   error: Error | null
-  /**
-   * Fallo de una actualización posterior. Se separa del anterior a propósito:
-   * perder un sondeo no debe borrar el tablero que ya está en pantalla, sólo
-   * avisar de que lo que se ve puede haber envejecido.
-   */
   staleError: Error | null
   refreshing: boolean
   refresh: () => void
 }
 
-/**
- * Jornada en curso, leída de `/api/v1/attendance/today`.
- *
- * Sondea en vez de mantener una conexión abierta: las marcaciones llegan al
- * servidor por el agente del terminal, que ya entrega en lotes de segundos, y
- * media docena de pantallas abiertas no justifican un canal permanente.
- */
 export function useAttendanceToday(): AttendanceToday {
   const [snapshot, setSnapshot] = useState<AttendanceSnapshot>(EMPTY)
   const [now, setNow] = useState(() => new Date())

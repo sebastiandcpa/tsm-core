@@ -1,6 +1,3 @@
-// Vista local TEMPORAL: el encabezado real de la app (con Preferencias) sobre
-// la pantalla real de Producción por OT. Datos ficticios; ninguna petición sale
-// de la página y toda escritura se rechaza.
 import { createRoot } from 'react-dom/client'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import '@fontsource/figtree/latin-400.css'
@@ -33,7 +30,6 @@ const processColumns = [
 ] as const
 const routeSteps = processColumns.map(([code, name, weight], index) => ({ process_id: index + 1, code, name, order: index, weight }))
 
-// Avance por proceso de cada elemento: la planta avanza en cascada.
 const elements: Array<[string, string, number, string, number, number, number[]]> = [
   ['T18-M1', 'Montante', 3, 'L 4x4x3/8', 5995, 114.5, [100, 100, 100, 100, 100, 60, 0]],
   ['T18-M2', 'Montante', 3, 'L 4x4x3/8', 5995, 114.5, [100, 100, 100, 80, 40, 0, 0]],

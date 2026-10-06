@@ -39,11 +39,6 @@ const compactMoney = new Intl.NumberFormat('es-PE', { minimumFractionDigits: 2, 
 const shortDay = new Intl.DateTimeFormat('es-PE', { day: 'numeric', month: 'short', timeZone: 'UTC' })
 const shortDayYear = new Intl.DateTimeFormat('es-PE', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
 
-/**
- * El período se enunciaba cuatro veces, en ISO crudo, dentro de cada panel.
- * Vive una sola vez en la cabecera de la sección y en lenguaje legible; los
- * paneles recuperan su subtítulo para explicar qué miden.
- */
 function periodLabel(from: string, to: string) {
   const start = new Date(`${from}T00:00:00Z`)
   const end = new Date(`${to}T00:00:00Z`)
@@ -63,13 +58,6 @@ function periodDays(from: string, to: string) {
 type OrderScope = 'all' | 'active' | 'production' | 'completed'
 const NO_CLIENT_FILTER = '__without_client__'
 
-/**
- * El dashboard se lee por vistas en vez de una sola página larga.
- *
- * Los indicadores, los filtros y la exploración quedan arriba y valen para
- * las cuatro vistas; cada vista sólo decide qué paneles monta. La vista vive
- * en la URL (`view`) para que un enlace o una recarga vuelvan al mismo lugar.
- */
 type DashboardView = 'now' | 'progress' | 'period' | 'orders'
 const DASHBOARD_VIEWS: Array<{ id: DashboardView; label: string }> = [
   { id: 'now', label: 'Ahora' },
@@ -83,21 +71,10 @@ function validView(value: string | null): DashboardView {
   return DASHBOARD_VIEWS.some((view) => view.id === value) ? value as DashboardView : DEFAULT_VIEW
 }
 
-/**
- * El movimiento corre siempre, aunque el sistema pida reducirlo (decisión de
- * producto, ver `styles/motionPolicy.test.ts`). La única excepción es jsdom,
- * que no dibuja ni tiene `matchMedia`: ahí las cifras aparecen ya en su valor
- * final para que las pruebas lean lo que el usuario termina viendo.
- */
 function motionAllowed() {
   return typeof window !== 'undefined' && typeof window.matchMedia === 'function'
 }
 
-/**
- * Cifra que cuenta hasta su valor. Al cambiar el valor (filtro, actualización)
- * parte del que se estaba mostrando, no de cero, para que el número se lea
- * como el mismo indicador moviéndose y no como uno nuevo.
- */
 function CountUp({ value, format }: { value: number; format: Intl.NumberFormat }) {
   const [shown, setShown] = useState(() => (motionAllowed() ? 0 : value))
   const current = useRef(shown)
@@ -119,7 +96,6 @@ function CountUp({ value, format }: { value: number; format: Intl.NumberFormat }
   return <>{format.format(shown)}</>
 }
 
-/** Cuánto hace que llegaron los datos que se están mirando. */
 function Freshness({ at, loading }: { at: number | null; loading: boolean }) {
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => { setNow(Date.now()) }, [at])
@@ -145,11 +121,6 @@ interface AttentionItem {
   action?: ReactNode
 }
 
-/**
- * Lo que alguien tiene que resolver, antes que cualquier gráfico. Sólo
- * reúne señales que el sistema ya registra: las alertas que calcula la API y
- * los indicadores de la vista. Si no hay ninguna, lo dice.
- */
 function AttentionPanel({ items, hiddenCount }: { items: AttentionItem[]; hiddenCount: number }) {
   return <section className="workspace-panel dashboard-panel dashboard-attention" aria-labelledby="attention-title">
     <header className="panel-header"><div><h2 id="attention-title">Requiere atención</h2><small>Alertas y datos pendientes de las OTs en vista</small></div></header>
@@ -505,7 +476,6 @@ export function DashboardPage() {
     setSearchParams(queryFor(preset, range, nextView), { replace: true })
   }
 
-  /** Lleva a una vista y, si las pestañas quedaron arriba fuera de pantalla, las trae. */
   function openView(nextView: DashboardView) {
     selectView(nextView)
     const tabs = tabsRef.current
@@ -703,9 +673,9 @@ export function DashboardPage() {
       </ContextFilterPanel>
       <div className="dashboard-filter-result"><strong>{integer.format(filteredOrders.length)}</strong><span>OTs en vista</span></div>
       <button type="button" className="button button--quiet" disabled={!filtersChanged && !explorationActive} onClick={resetFilters}>Restablecer</button>
-      {/* La calidad de datos ocupaba una franja propia a todo el ancho para una
-          sola línea de texto. Vive aquí, plegada, y se despliega como popover
-          para que abrirla no empuje los KPI hacia abajo. */}
+      {
+
+}
       {data.data_quality.notes.length > 0 && (
         <details className="dashboard-data-notes">
           <summary><Icon name="info" /> Calidad de datos · {dataQualityCount}</summary>

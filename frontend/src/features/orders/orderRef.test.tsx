@@ -70,8 +70,6 @@ describe('Resolución de la referencia de la URL', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json({ error: { code: 'X', message: 'no' } }, 500)))
     renderAt('/orders/90')
 
-    // La clave interna ya venía en la URL: la pantalla funciona, sólo se queda
-    // sin reescribir la barra de direcciones.
     await waitFor(() => expect(screen.getByTestId('state').textContent).toBe('ready'))
     expect(screen.getByTestId('id').textContent).toBe('90')
   })

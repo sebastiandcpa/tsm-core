@@ -122,14 +122,12 @@ function mockApi(day: unknown = emptyDay, deleteFailure = false, intervalSupport
 
 type Actor = ReturnType<typeof userEvent.setup>
 
-/** Abre el buscador, escribe lo justo y elige. Es el gesto real en planta. */
 async function pick(actor: Actor, field: RegExp, query: string, option: RegExp) {
   await actor.click(screen.getByRole('button', { name: field }))
   await actor.type(screen.getByRole('searchbox'), query)
   await actor.click(screen.getByRole('option', { name: option }))
 }
 
-/** Lo que el botón del buscador muestra hoy: su elección o el marcador. */
 function chosen(field: RegExp): string {
   return screen.getByRole('button', { name: field }).textContent || ''
 }
@@ -193,7 +191,6 @@ describe('Tareo diario', () => {
     await actor.click(screen.getByRole('button', { name: 'Desde y hasta' }))
     const from = screen.getByLabelText('Desde fila 1')
     const until = screen.getByLabelText('Hasta fila 1')
-    // Numeric clock fields also accept explicit HH:MM input.
     fireEvent.change(from, { target: { value: '08:15' } })
     fireEvent.change(until, { target: { value: '10:45' } })
     await actor.click(screen.getByRole('button', { name: 'Guardar tareo' }))
@@ -238,7 +235,6 @@ describe('Tareo diario', () => {
     await actor.click(screen.getByRole('button', { name: 'Guardar horas' }))
 
     await waitFor(() => expect(created).toHaveLength(1))
-    // El tipo de hora no viaja: lo decide el servidor con la jornada de 8 h.
     expect(created[0]).toEqual({
       personal_id: 11,
       ot_id: 101,
@@ -247,8 +243,6 @@ describe('Tareo diario', () => {
       horas_trabajadas: '6',
     })
 
-    // El trabajador sigue elegido —casi siempre tiene otra OT el mismo día— y
-    // la OT, el proceso y las horas quedan en blanco para la siguiente.
     expect(chosen(/Trabajador/)).toContain('Genaro')
     expect(chosen(/Orden de trabajo/)).toContain('Elige la OT')
     expect((screen.getByLabelText(/Proceso/) as HTMLSelectElement).value).toBe('')
@@ -262,7 +256,6 @@ describe('Tareo diario', () => {
     renderPage()
 
     await screen.findByRole('heading', { name: 'Agregar horas' })
-    // Genaro ya tiene 6 h de jornal ese día; 4 h más cruzan la jornada.
     await pick(actor, /Trabajador/, 'genaro', /Genaro/)
     await actor.click(screen.getByRole('button', { name: '4 h' }))
 
@@ -281,7 +274,6 @@ describe('Tareo diario', () => {
     const list = screen.getByRole('listbox')
     expect(Array.from(list.querySelectorAll('p')).map((title) => title.textContent))
       .toEqual(['En proceso', 'Otras OT', 'Sin OT'])
-    // La primera de la lista es la que la planta va a tocar hoy.
     expect(within(list).getAllByRole('option')[0].textContent).toContain('2026-0126')
   })
 
@@ -292,7 +284,6 @@ describe('Tareo diario', () => {
 
     await screen.findByRole('heading', { name: 'Agregar horas' })
     await actor.click(screen.getByRole('button', { name: /Trabajador/ }))
-    // Se busca por el código del papel igual que por el nombre.
     await actor.type(screen.getByRole('searchbox'), '131')
 
     const options = within(screen.getByRole('listbox')).getAllByRole('option')
@@ -343,7 +334,6 @@ describe('Tareo diario', () => {
     renderPage()
 
     expect(await screen.findByText('Genaro Capcha')).toBeTruthy()
-    // El total de la persona y el del día coinciden con un solo trabajador.
     expect(screen.getAllByText('9 h')).toHaveLength(2)
     expect(screen.getByText(/1 persona · 2 registros/)).toBeTruthy()
     expect(screen.getByText(/1 sin valorizar/)).toBeTruthy()
@@ -359,7 +349,6 @@ describe('Tareo diario', () => {
     await pick(actor, /Trabajador/, 'genaro', /Genaro/)
     await pick(actor, /Orden de trabajo/, 'generales', /Actividades generales/)
 
-    // Limpiar la nave no es un proceso de fabricación: el paso desaparece.
     expect(screen.queryByLabelText(/Proceso/)).toBeNull()
 
     await actor.click(screen.getByRole('button', { name: '4 h' }))
@@ -378,7 +367,6 @@ describe('Tareo diario', () => {
     mockApi(filledDay)
     renderPage()
 
-    // El catálogo tiene dos personas y sólo una cargó horas.
     const pending = await screen.findByText(/por registrar/)
     expect(pending.textContent).toBe('Falta 1 persona por registrar.')
   })
@@ -422,8 +410,6 @@ describe('horas extra fuera de la jornada', () => {
     await actor.click(screen.getByRole('button', { name: 'Guardar horas' }))
 
     await waitFor(() => expect(created).toHaveLength(1))
-    // Sin esto el reparto automático las contaría como jornada, porque la
-    // persona todavía no llegó a sus ocho horas.
     expect(created[0]).toMatchObject({ tipo_hora: 'H.S.', horas_trabajadas: '2' })
   })
 
@@ -458,7 +444,6 @@ describe('horas extra fuera de la jornada', () => {
     await actor.click(screen.getByRole('button', { name: '2 h' }))
 
     expect(screen.getByText(/como\s+horas extra, sin tocar su jornada/)).toBeTruthy()
-    // Y deja de ofrecer el reparto, que ya no aplica.
     expect(screen.queryByText(/de jornal\./)).toBeNull()
   })
 })
@@ -475,7 +460,6 @@ describe('la lista de trabajadores separa las dos líneas', () => {
     const list = screen.getByRole('listbox')
     expect(Array.from(list.querySelectorAll('p')).map((title) => title.textContent))
       .toEqual(['Producción', 'Grating'])
-    // Genaro es de Telecom y Ana de Grating; cada quien bajo su título.
     const options = within(list).getAllByRole('option')
     expect(options[0].textContent).toContain('Genaro')
     expect(options[1].textContent).toContain('Ana')
@@ -494,7 +478,6 @@ describe('quitar horas se confirma dentro de la aplicación', () => {
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByText(/Genaro Capcha/)).toBeTruthy()
     expect(within(dialog).getByText(/2026-0126/)).toBeTruthy()
-    // Nada se borra mientras el diálogo sigue abierto.
     expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'DELETE')).toBe(false)
   })
 

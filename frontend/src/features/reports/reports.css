@@ -1,6 +1,4 @@
-/* ===== REPORTS — extends the shared workspace vocabulary (workspace.css) ===== */
 
-/* Capability area — what can actually be generated, and what cannot */
 .reports-capability-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(268px, 1fr)); gap: 8px; padding: 10px 12px; }
 .reports-capability { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; min-height: 52px; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--tsm-line); border-radius: var(--tsm-radius-control); background: var(--tsm-surface); }
 .reports-capability__icon { display: grid; width: 28px; height: 28px; place-items: center; border: 1px solid var(--tsm-line); border-radius: 6px; background: var(--tsm-surface-soft); color: var(--tsm-fg-subtle); }
@@ -20,7 +18,6 @@
 .reports-table th:nth-child(2) { width: 22%; }
 .reports-table tbody td:last-child { text-align: center; }
 
-/* ===== PHOTOGRAPHIC REPORT (real generator: POST /api/v1/.../photo-report) ===== */
 .reports-photo-action { min-height: 32px; padding: 0 12px; font-size: 11.5px; }
 .reports-photo-action svg { width: 13px; height: 13px; }
 .reports-table th:last-child { width: 132px; }
@@ -30,9 +27,6 @@
 .photo-report-ready a { color: var(--tsm-success-fg); font-weight: 700; }
 
 
-/* ===== ANCLA DE FILA EN PANTALLA ESTRECHA =====
-   La primera columna deja de desplazarse para que la identidad de la fila
-   siga visible mientras se recorren las columnas de la derecha. */
 @media (max-width: 900px) {
   .reports-table tbody th,
   .reports-table tbody td:first-child {
@@ -47,16 +41,11 @@
   .reports-table tbody tr:hover td:first-child { background: var(--tsm-bg-hover); }
 }
 
-/* ===== ESTUDIO DEL REPORTE FOTOGRÁFICO =====
-   Página propia: elegir plantilla, ver la hoja y llenarla proceso por proceso.
-   La hoja es un documento impreso, así que se ve como papel blanco en ambos
-   temas; la barra y la galería usan los tokens del MES. */
 .photo-report-page__head { display: grid; gap: 8px; }
 .photo-report-page__head .page-header { align-items: center; }
 .photo-report-page__head .page-subtitle { max-width: 90ch; overflow-wrap: anywhere; }
 .photo-report-page__head .page-subtitle strong { color: var(--tsm-fg-default); font-weight: 600; }
 
-/* Paso 1: la plantilla. */
 .tg { display: grid; gap: 14px; }
 .tg__head { display: grid; gap: 4px; }
 .tg__head h2 { margin: 0; color: var(--tsm-fg-default); font-size: 17px; font-weight: 700; letter-spacing: -.01em; }
@@ -82,7 +71,6 @@
 .tg-card__cta svg { width: 14px; height: 14px; }
 .tg-card.is-current .tg-card__cta { color: var(--tsm-fg-brand); }
 
-/* Miniaturas: la disposición de cada plantilla, en papel. */
 .tg-mini { display: grid; align-content: start; gap: 5px; height: 150px; padding: 14px 16px; border-bottom: 1px solid var(--tsm-line-inner); background: #fff; }
 .tg-mini i { display: block; }
 .tg-mini__grid-head { display: grid; grid-template-columns: 1fr 2.4fr 1fr; gap: 3px; height: 22px; }
@@ -104,7 +92,6 @@
 .tg-mini__mosaic i { background: #b9c5cf; }
 .tg-mini__mosaic .big { grid-row: span 2; background: #9fb0bd; }
 
-/* Paso 2: la hoja a la izquierda y, al lado, todo lo que se decide. */
 .studio { display: grid; grid-template-columns: minmax(0, 1fr) 292px; align-items: start; gap: 14px; }
 .studio__paper { min-width: 0; padding: 20px 16px; border-radius: var(--tsm-radius-panel); background: var(--tsm-bg-surface-sunken); overflow-x: auto; }
 .studio-panel { position: sticky; top: calc(var(--tsm-navbar-height) + 12px); display: grid; max-height: calc(100vh - var(--tsm-navbar-height) - 24px); overflow-y: auto; border: 1px solid var(--tsm-border); border-radius: var(--tsm-radius-panel); background: var(--tsm-bg-surface); box-shadow: var(--tsm-shadow-card); }
@@ -142,11 +129,8 @@
 .studio__status.is-none { color: var(--tsm-danger-fg); }
 .studio__status.is-lite { color: var(--tsm-warning-fg); }
 
-/* ---- La hoja ---- */
 .rs-sheet { --rs-navy: #002B5C; --rs-red: #D92027; --rs-ink: #1f2328; --rs-line: #d5dce3; --rs-muted: #5a6470; display: grid; gap: 12px; max-width: 794px; margin: 0 auto; padding: 28px 30px 22px; background: #fff; color: var(--rs-ink); font-size: 12px; line-height: 1.4; box-shadow: 0 2px 14px rgba(15, 25, 35, .14); }
 .rs-sheet img { max-width: 100%; }
-/* Se escribe sobre el papel, como en el PDF: sin caja ni anillo. Al pasar
-   el cursor asoma el lápiz; al escribir queda una línea fina bajo el texto. */
 .rs-edit { display: inline-flex; width: 100%; min-width: 0; align-items: flex-start; gap: 4px; border-bottom: 1px solid transparent; cursor: text; transition: border-color 120ms ease; }
 .rs-edit:hover { border-bottom-color: rgba(0, 43, 92, .22); }
 .rs-edit:focus-within { border-bottom-color: rgba(0, 43, 92, .45); }
@@ -264,7 +248,6 @@
 .rs-bars i:first-child { flex: 7; background: var(--rs-navy); }
 .rs-bars i:last-child { flex: 3; background: var(--rs-red); }
 
-/* Sin sitio para el panel al lado: va arriba, con los procesos en fichas. */
 @media (max-width: 1099px) {
   .studio { grid-template-columns: minmax(0, 1fr); }
   .studio-panel { position: static; order: -1; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); max-height: none; overflow: visible; }
@@ -300,11 +283,7 @@
   .rs-tool--quiet { width: 34px; }
 }
 
-/* ===== SELECTOR DE FOTOS POR PROCESO =====
-   Arriba, qué proceso se documenta; debajo, las pestañas de procesos; luego
-   las acciones de la galería junto a la galería; al pie, el resumen y «Listo». */
 .photo-report-dialog > .picker-head { min-height: 0; align-items: center; padding: 14px 18px 12px; }
-/* Sólo la galería se encoge y desplaza; lo demás conserva su alto. */
 .photo-report-dialog > :not(.report-body) { flex: none; }
 .picker-head__title { display: grid; min-width: 0; gap: 2px; }
 .picker-head__title .page-eyebrow { margin: 0; font-size: 11.5px; font-weight: 600; line-height: 1.3; }
@@ -337,8 +316,6 @@
 .picker-foot__summary { flex: 1 1 200px; margin: 0; color: var(--tsm-fg-subtle); font-size: 12.5px; }
 .picker-foot__summary strong { color: var(--tsm-fg-default); }
 
-/* El encabezado viejo pasaba a rejilla en pantallas angostas; éste sigue en
-   una fila: el proceso a la izquierda, el contador y cerrar a la derecha. */
 @media (max-width: 800px) {
   .photo-report-dialog > .picker-head { display: flex; align-items: center; gap: 10px; padding: 12px 14px; }
   .picker-head__actions { gap: 6px; }

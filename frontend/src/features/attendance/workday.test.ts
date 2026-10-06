@@ -3,11 +3,8 @@ import type { AttendanceEvent, AttendanceEventType, DaySchedule } from './types'
 import { LATE_TOLERANCE_MINUTES, shiftShape, workdayHours } from './workday'
 import { shiftAxis } from './AttendanceVisuals'
 
-/** Martes 22 de setiembre de 2026: día laborable para planta y para oficina. */
 const TUESDAY = new Date(2026, 8, 22)
-/** Sábado 26: planta trabaja, oficina no. */
 const SATURDAY = new Date(2026, 8, 26)
-/** Domingo 27: nadie tiene jornal programado. */
 const SUNDAY = new Date(2026, 8, 27)
 
 function mark(day: Date, time: string, eventType: AttendanceEventType): AttendanceEvent {
@@ -44,8 +41,6 @@ describe('workdayHours · planta', () => {
   })
 
   it('quedarse hasta las 18:00 son 8 h de jornal y 2 de H.S.', () => {
-    // De 7:00 a 16:00 hay 9 h de reloj; el refrigerio de 12:00 a 13:00 deja 8
-    // de jornal. Lo posterior a las 16:00 es suplementario.
     const hours = workdayHours(
       [mark(TUESDAY, '07:00', 'IN'), mark(TUESDAY, '18:00', 'OUT')],
       'PRODUCTION', TUESDAY, at(TUESDAY, '19:00'),
@@ -75,7 +70,6 @@ describe('workdayHours · planta', () => {
   })
 
   it('descuenta sólo la parte del refrigerio realmente presente', () => {
-    // Entra 12:30, en pleno refrigerio: sólo se descuenta media hora.
     const hours = workdayHours(
       [mark(TUESDAY, '12:30', 'IN'), mark(TUESDAY, '16:00', 'OUT')],
       'PRODUCTION', TUESDAY, at(TUESDAY, '17:00'),
@@ -84,7 +78,6 @@ describe('workdayHours · planta', () => {
   })
 
   it('las labores empiezan a la hora del horario: llegar antes no suma', () => {
-    // Horario de 7:00 a 16:00: marcar a las 6:30 no genera media hora extra.
     const hours = workdayHours(
       [mark(TUESDAY, '06:30', 'IN'), mark(TUESDAY, '16:00', 'OUT')],
       'PRODUCTION', TUESDAY, at(TUESDAY, '17:00'),
@@ -169,7 +162,6 @@ describe('workdayHours · oficina', () => {
 })
 
 describe('workdayHours · horario de la persona', () => {
-  /** Turno 19:00–04:00 del martes, con refrigerio 00:00–01:00, en hora local. */
   const WEDNESDAY = new Date(2026, 8, 23)
   const night: DaySchedule = {
     workday: '2026-09-22', name: 'Noche 19:00–04:00', label: 'Noche 19:00–04:00 · 19:00–04:00',

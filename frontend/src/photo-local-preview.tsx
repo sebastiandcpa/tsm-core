@@ -1,4 +1,3 @@
-// Standalone development fixture. Every request stays in memory; no Drive or database writes.
 import { createRoot } from 'react-dom/client'
 import { Link, MemoryRouter, Route, Routes } from 'react-router-dom'
 import '@fontsource/figtree/latin-400.css'
@@ -46,7 +45,6 @@ const folders = [{ id: 'demo-day', name: day.split('-').reverse().map(Number).jo
 const response = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json' } })
 function identify(photo: InboxPhoto, ids: number[]) {
   photo.personal = roster.personal.filter(p => ids.includes(p.id)).map(({ id, nombre }) => ({ id, nombre }))
-  // Fixture intervals: capture time, never upload time, chooses the destination.
   const hour = photo.captura ? Number(new Intl.DateTimeFormat('en', { timeZone: 'America/Lima', hour: '2-digit', hour12: false }).format(new Date(photo.captura))) : null
   const matches = ids.map(id => ({ id, ot: id >= 10 ? 103 : hour !== null && hour >= 13 ? 102 : 101, start: hour !== null && hour >= 13 ? 13 : 8, end: hour !== null && hour >= 13 ? 17 : 12 }))
   const valid = hour !== null && matches.every(row => hour >= row.start && hour < row.end) && new Set(matches.map(row => row.ot)).size === 1

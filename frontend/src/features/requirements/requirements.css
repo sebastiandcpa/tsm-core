@@ -1,8 +1,4 @@
-/* ===== REQUERIMIENTOS — extiende el vocabulario compartido (workspace.css).
-   Sin colores propios: todo resuelve contra los tokens, de modo que el módulo
-   sigue el tema claro/oscuro sin reglas por tema. ===== */
 
-/* ----- Listado ----- */
 .requirements-toolbar { flex-wrap: wrap; gap: 10px; }
 .requirements-search { display: flex; align-items: center; gap: 8px; flex: 1 1 260px; min-width: 0; }
 .requirements-search .toolbar-search { flex: 1 1 auto; min-width: 0; }
@@ -16,17 +12,11 @@
 .requirements-col-action { width: 92px; text-align: center; }
 .requirements-table tbody td,
 .requirements-table tbody th { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* El tamaño del control lo fija .row-actions, igual que en el resto de tablas. */
 
-/* El tipo es una etiqueta de clasificación, no un estado: usa el acento de
-   proceso correspondiente en vez de la paleta semántica, que está reservada
-   para el avance del requerimiento. */
 .requirement-type-chip { border: 1px solid var(--tsm-border); background: var(--tsm-bg-surface-subtle); color: var(--tsm-fg-subtle); }
 .requirement-type-chip.is-compra { border-color: var(--tsm-info-border); background: var(--tsm-info-bg); color: var(--tsm-info-fg); }
 .requirement-type-chip.is-servicio { border-color: var(--tsm-alt-border); background: var(--tsm-alt-bg); color: var(--tsm-alt-fg); }
 
-/* La primera columna ancla la fila cuando la tabla se desplaza en horizontal,
-   igual que en Almacén y Administración. */
 @media (max-width: 900px) {
   .requirements-table tbody th,
   .requirements-table thead th:first-child {
@@ -40,7 +30,6 @@
   .requirements-table tbody tr:hover th { background: var(--tsm-bg-hover); }
 }
 
-/* ----- Formulario ----- */
 .requirement-header-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -95,12 +84,9 @@
 
 .requirement-form-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
 
-/* Referencia OT / Centro de costo: el mismo espacio cambia de mensaje según
-   lo que el backend reconoce, sin mover el resto del formulario. */
 .requirement-reference__hint.is-resolved { color: var(--tsm-fg-brand); font-weight: 600; }
 .requirement-reference__hint.is-unknown { color: var(--tsm-danger-fg); font-weight: 600; }
 
-/* Guardar: relleno horizontal de progreso dentro del propio botón. */
 .requirement-save { position: relative; overflow: hidden; isolation: isolate; }
 .requirement-save__fill {
   position: absolute;
@@ -113,8 +99,6 @@
   transition: transform 140ms linear;
 }
 .requirement-save__label { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 8px; }
-/* Deshabilitado para impedir el doble envío, pero sin el gris de un control
-   apagado: mientras guarda tiene que seguir leyéndose como acción en curso. */
 .requirement-save.is-saving:disabled {
   border-color: var(--tsm-brand-solid);
   background: var(--tsm-bg-selected);
@@ -133,7 +117,6 @@
 @keyframes requirement-save-spin { to { transform: rotate(360deg); } }
 
 
-/* ----- Editor de líneas ----- */
 .requirement-items {
   border: 1px solid var(--tsm-border);
   border-radius: var(--tsm-radius-workspace-panel);
@@ -159,17 +142,12 @@
   font-weight: 600;
 }
 .requirement-items__table { min-width: 920px; table-layout: fixed; }
-/* En compra el producto es el dato operativo a identificar. Cantidad y unidad
-   son datos breves, por eso reciben medidas fijas y no compiten con el texto. */
 .requirement-items__table.is-purchase th:nth-child(1) { width: 44%; }
 .requirement-items__table.is-purchase th:nth-child(2) { width: 30%; }
 .requirement-items__table.is-purchase th:nth-child(3) { width: 84px; }
 .requirement-items__table.is-purchase th:nth-child(4) { width: 70px; }
 .requirement-items__table.is-purchase th:nth-child(5) { width: 150px; }
 .requirement-items__table.is-purchase th:nth-child(6) { width: 56px; }
-/* Servicios: el alcance suele ser un texto largo y el nombre del servicio no,
-   así que la descripción es la columna dominante. `table-layout: fixed` es lo
-   que hace que los porcentajes manden sobre el contenido. */
 .requirement-items__table.is-service { min-width: 620px; table-layout: fixed; }
 .requirement-items__table.is-service th:nth-child(1) { width: 28%; }
 .requirement-items__table.is-service th:nth-child(2) { width: 57%; }
@@ -195,7 +173,6 @@
 .requirement-items__actions-col { width: 56px; text-align: center; }
 .requirement-items__remove { min-height: 32px; width: 32px; padding: 0; justify-content: center; }
 
-/* ----- Detalle ----- */
 .requirement-detail-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .requirement-detail-toolbar__title {
   margin: 0;
@@ -212,8 +189,6 @@
 .requirement-detail-table.is-purchase th:nth-child(4) { width: 84px; }
 .requirement-detail-table.is-purchase th:nth-child(5) { width: 70px; }
 .requirement-detail-table.is-purchase th:nth-child(6) { width: 150px; }
-/* El producto no se recorta: una fila puede ganar altura para mostrar el dato
-   completo, mientras que la especificación conserva la densidad de tabla. */
 .requirement-detail-table.is-purchase tbody td:nth-child(2) {
   overflow: visible;
   text-overflow: clip;
@@ -237,28 +212,13 @@
   .requirement-items__header { align-items: flex-start; flex-direction: column; gap: 8px; }
 }
 
-/* ===== ALTO DE LA PÁGINA =====
-   La tabla usaba el alto genérico de `.data-table-scroll`, calculado sobre la
-   ventana. Al sumarse a la cabecera, la franja de datos y los botones, el
-   documento quedaba más alto que la pantalla: se podía seguir bajando mucho
-   después de que el contenido terminara.
-
-   Restar «lo que ocupa lo de arriba» con un número fijo sólo traslada el
-   problema a la siguiente pantalla que no mida eso. Aquí la página ocupa el
-   alto disponible y la tabla toma el que sobra, sin constantes: con pocas
-   filas conserva su altura natural, y con muchas se encoge y desplaza por
-   dentro en lugar de empujar la página. */
 .app-main:has(> .requirements-page),
 .app-main:has(> .requirement-detail-page),
 .app-main:has(> .requirement-form-page) {
   display: flex;
   flex-direction: column;
   min-height: 0;
-  /* El hueco real bajo la barra superior, en tokens y no en un número
-     inventado. Sin este tope nada obliga a la tabla a encogerse: el contenedor
-     crecería con ella y la página volvería a desplazarse de más. */
   max-height: calc(100dvh - var(--tsm-navbar-height));
-  /* Pantallas muy bajas: antes de recortar contenido, que se pueda alcanzar. */
   overflow: auto;
 }
 
@@ -269,8 +229,6 @@
   flex: 1 1 auto;
 }
 
-/* El formulario vive dentro de su propio <form>, que debe transmitir el alto
-   a la tabla. Columna con separación, igual que la rejilla que sustituye. */
 .requirement-form-page > form.page-stack {
   display: flex;
   min-height: 0;
@@ -278,17 +236,12 @@
   flex-direction: column;
 }
 
-/* Sólo la tabla cede espacio. En una columna flexible todos los hijos se
-   encogen por omisión, y eso aplastaba la cabecera y la franja de datos:
-   perdían altura en lugar de conservarla. */
 .requirements-page > *,
 .requirement-detail-page > *,
 .requirement-form-page > form.page-stack > * {
   flex-shrink: 0;
 }
 
-/* El panel crece hasta su contenido, nunca más allá del hueco disponible:
-   `flex-shrink` es lo que evita que empuje la página. */
 .requirements-page > .workspace-panel,
 .requirement-detail-page > .requirement-detail-list,
 .requirement-form-page .requirement-items {
@@ -298,8 +251,6 @@
   flex-direction: column;
 }
 
-/* Dentro del panel, lo mismo: la barra de acciones y el paginador mantienen su
-   altura; la caja de la tabla es la única que cede. */
 .requirements-page > .workspace-panel > *,
 .requirement-detail-page > .requirement-detail-list > *,
 .requirement-form-page .requirement-items > * {
@@ -315,16 +266,11 @@
   flex-shrink: 1;
 }
 
-/* Una sola línea debe medir lo que mide una sola línea: con un solo
-   requerimiento el listado no deja una franja vacía debajo. El mínimo alto se
-   conserva sólo en el formulario, donde hay una fila para seguir escribiendo. */
 .requirements-page > .workspace-panel > .data-table-scroll,
 .requirement-detail-page > .requirement-detail-list > .data-table-scroll {
   min-height: 0;
 }
 
-/* Vista maximizada: sólo el requerimiento y su lista, sobre el resto de la
-   página. No cambia la tabla ni sus acciones, sólo el espacio que ocupa. */
 .requirement-detail-list.is-maximized {
   position: fixed;
   inset: 12px;
@@ -340,10 +286,6 @@
   flex: 1 1 auto;
 }
 
-/* Por debajo de 1120px `.workspace-toolbar` se apila en columna. En esa
-   dirección el `flex-basis: 260px` del buscador deja de ser un ancho y pasa a
-   ser un ALTO: el campo se estiraba a 260px y abría un hueco enorme entre los
-   filtros y la tabla. Medido en producción: la barra pasaba de 143px a 369px. */
 @media (max-width: 1120px) {
   .requirements-toolbar .requirements-search { flex: 0 0 auto; width: 100%; }
 }

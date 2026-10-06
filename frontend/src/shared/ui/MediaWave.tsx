@@ -1,10 +1,3 @@
-/**
- * The one waiting cue the media surfaces use.
- *
- * Three dots rising in sequence: small enough to sit inside a button, quiet
- * enough to sit over a photograph, and honest — it says work is in progress
- * without inventing a percentage the transfer never reported.
- */
 export function MediaWave({
   label,
   compact = false,

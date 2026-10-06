@@ -7,7 +7,6 @@ const GLYPHS: Record<AttendanceView, AttendanceGlyphName> = {
   history: 'historico', incidents: 'incidencia', people: 'personal', schedules: 'horario', devices: 'terminal',
 }
 
-/** Las áreas quedan siempre a la vista; cada área reúne sus vistas secundarias. */
 export function AttendanceNavigation({ view, onChange, canSeeDevices }: {
   view: AttendanceView; onChange: (view: AttendanceView) => void; canSeeDevices: boolean
 }) {

@@ -13,7 +13,6 @@ type Period = 'week' | 'fortnight' | 'custom'
 
 const WEEKDAYS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
 
-/** Lo que dice cada color, en palabras de quien revisa. */
 export const FLAG_LABELS: Record<ComparisonFlag, string> = {
   UNALLOCATED: 'Horas sin cargar a OT',
   OVER_ALLOCATED: 'Más horas en OT que en el marcador',
@@ -21,7 +20,6 @@ export const FLAG_LABELS: Record<ComparisonFlag, string> = {
   NO_LABOR: 'Marcación sin horas en OT',
 }
 
-/** Hoy en hora de planta, `AAAA-MM-DD`. */
 const today = () => new Intl.DateTimeFormat('en-CA', {
   timeZone: 'America/Lima', year: 'numeric', month: '2-digit', day: '2-digit',
 }).format(new Date())
@@ -32,7 +30,6 @@ function shift(key: string, days: number): string {
   return date.toISOString().slice(0, 10)
 }
 
-/** Del 1 al 15, o del 16 a fin de mes; nunca pasa de hoy. */
 function fortnightRange(key: string): [string, string] {
   const [year, month, day] = key.split('-').map(Number)
   const first = `${key.slice(0, 8)}${day <= 15 ? '01' : '16'}`
@@ -45,13 +42,11 @@ function weekRange(key: string): [string, string] {
   return [shift(key, -weekday), key]
 }
 
-/** `8` / `7.5`: horas como las escribe el tareo. Vacío si no hay nada. */
 export function hoursOf(minutes: number | null): string {
   if (!minutes) return ''
   return String(Math.round((minutes / 60) * 100) / 100)
 }
 
-/** Diferencia con signo: `+1.5` sobra en el marcador, `−2` sobra en OT. */
 export function signedHours(minutes: number | null): string {
   if (minutes === null) return '—'
   if (!minutes) return '0'
@@ -82,12 +77,6 @@ function cellClass(day: ComparisonDay | undefined, special: boolean): string {
   return classes.join(' ')
 }
 
-/**
- * Horas del marcador frente a horas cargadas a OT, sólo del obrero de
- * producción. Control de asistencia y Tareo de producción siguen siendo
- * independientes: aquí sólo se leen lado a lado. Ninguna cifra se corrige
- * desde esta pantalla; cada diferencia se resuelve en el módulo que la tiene.
- */
 export function HoursComparisonPage() {
   const canLink = useCan(HOURS_LINK_PERMISSION)
   const [period, setPeriod] = useState<Period>('fortnight')
@@ -132,8 +121,6 @@ export function HoursComparisonPage() {
   const unlinked = (data?.people || []).filter((person) => !person.production).length
   const summary = data?.summary
 
-  // Mismo encabezado que los demás módulos: título y la descripción del menú.
-  // La explicación de alcance sigue como nota del panel.
   return <div className="page">
     <header className="page-header">
       <div>
@@ -242,11 +229,6 @@ function PersonRow({ person, days }: { person: ComparisonPerson; days: HoursComp
   </tr>
 }
 
-/**
- * Quién es quién en los dos padrones. La sugerencia sale del DNI o del
- * nombre, pero sólo se guarda cuando alguien la confirma: un homónimo mal
- * emparejado cruzaría las horas de dos trabajadores.
- */
 function LinkPanel({ data, open, onSaved }: { data: HoursComparison; open: boolean; onSaved: () => void }) {
   const initial = useMemo(() => Object.fromEntries(data.people.map((person) => [
     person.person_id, String(person.production?.id ?? person.suggestion?.id ?? ''),
@@ -258,8 +240,6 @@ function LinkPanel({ data, open, onSaved }: { data: HoursComparison; open: boole
   const [saved, setSaved] = useState<string | null>(null)
 
   const current = (person: ComparisonPerson) => String(person.production?.id ?? '')
-  // Dos filas con la misma persona de producción: ninguna se guarda hasta
-  // que se aclare cuál es.
   const chosen = new Map<string, number>()
   for (const person of data.people) {
     const value = choice[person.person_id]

@@ -22,7 +22,6 @@ export interface OrderQuery {
   pageSize: number
   search?: string
   status?: string
-  /** Rango sobre la fecha de inicio de la OT (AAAA-MM-DD). */
   startFrom?: string
   startTo?: string
 }
@@ -39,8 +38,6 @@ export function getHeaderDriveCandidates(orderId: number, signal?: AbortSignal) 
   return getJson<DriveCandidateList>(`/api/v1/orders/${orderId}/header-photo/drive-candidates`, signal)
 }
 
-// Catalog-wide status counts (read_models/order_read_model._catalog_status_summary) —
-// computed once per request over every non-archived OT, independent of the current page.
 export interface OrderCatalogSummary {
   total: number
   no_empezada: number
@@ -64,10 +61,6 @@ export async function getOrders(query: OrderQuery, signal?: AbortSignal) {
   )
 }
 
-/**
- * Guarda la nota operativa vigente de la OT. Un texto vacío la quita.
- * No toca estado, fechas ni avance; el cambio queda en la auditoría.
- */
 export function updateOrderNote(orderId: number, texto: string) {
   return putJson<{ data: OrderNote | null }>(`/api/v1/orders/${orderId}/note`, { texto })
 }
@@ -88,17 +81,7 @@ export interface OrderMutationPayload {
   fecha_termino: string
   estado: string
   expected_version?: number
-  /**
-   * Opcional al corregir fechas de fabricación. El servidor conserva siempre
-   * el valor anterior, el nuevo y el autor.
-   */
   motivo?: string
-  /**
-   * Documento que originó la OT. El formulario «ORDEN DE TRABAJO» trae los
-   * cinco y hasta ahora se descartaban enteros. Son opcionales: una OT puede
-   * darse de alta antes de tener el documento delante, y una edición posterior
-   * completa lo que quedó vacío.
-   */
   doc_tipo?: string
   doc_numero?: string
   doc_fecha_emision?: string
@@ -106,14 +89,9 @@ export interface OrderMutationPayload {
   doc_fecha_termino?: string
   area_responsable?: string
   lugar_entrega?: string
-  /**
-   * El PDF de origen revisado. `datos` es lo que la persona confirmó, no la
-   * propuesta del analizador; si llega, los cinco campos manuales se omiten.
-   */
   documento_origen?: { analisis_id: string; datos: OriginDocumentData }
 }
 
-/** Analiza el PDF de origen. Con `orderId` compara contra esa OT. No guarda nada en la OT. */
 export async function analyzeOriginDocument(file: File, orderId?: number | null, signal?: AbortSignal) {
   const payload = new FormData()
   payload.append('file', file)
@@ -180,14 +158,6 @@ export function unpublishTrackingPhoto(
   )
 }
 
-/**
- * Drive selection — the historical workflow restored for the three file tabs.
- *
- * The candidate listing is only requested when the operator opens the picker;
- * a normal workspace render never reaches Google Drive. Publishing stores a
- * reference, never the bytes: Drive stays the file truth and TSM Core keeps
- * the metadata.
- */
 const DOCUMENT_CATEGORY_BY_MODE: Record<Exclude<DrivePickerMode, 'photos'>, 'planos' | 'otros'> = {
   drawings: 'planos',
   documents: 'otros',
@@ -202,7 +172,6 @@ export function getDriveCandidates(orderId: number, mode: DrivePickerMode, signa
   return getJson<DriveCandidateList>(driveCandidatesPath(orderId, mode), signal)
 }
 
-/** Publishes the whole photo selection; the endpoint replaces the set. */
 export function publishTrackingPhotos(orderId: number, driveFileIds: string[], currentPhotos: WorkspacePhoto[]) {
   return putJson<{ success: boolean; photos: WorkspacePhoto[] }>(
     `/api/seguimiento/${orderId}/fotos`,
@@ -213,7 +182,6 @@ export function publishTrackingPhotos(orderId: number, driveFileIds: string[], c
   )
 }
 
-/** Appends existing Drive files; pre-0030 callers retain the scalar contract. */
 export function publishTrackingDocuments(
   orderId: number,
   category: 'planos' | 'otros',
@@ -241,10 +209,6 @@ export async function getOrderIncidents(orderId: number, signal?: AbortSignal) {
   return response.data
 }
 
-/**
- * Publica un mensaje en la OT. Destacado como aviso llega a la campana; su
- * clave de idempotencia hace que reenviarlo tras un fallo no lo duplique.
- */
 export async function sendOrderMessage(
   orderId: number,
   message: string,
@@ -259,10 +223,6 @@ export async function sendOrderMessage(
   return response.mensaje
 }
 
-/**
- * Retira un mensaje manual. El backend rechaza los eventos de auditoría y
- * exige ser el autor (o administrador), así que esto nunca borra historial.
- */
 export async function deleteOrderMessage(messageId: number) {
   return deleteJson<{ success: boolean }>(`/api/mensajes/eliminar/${messageId}`)
 }

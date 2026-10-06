@@ -4,7 +4,6 @@ import { EmptyState } from '../../../shared/ui/PageState'
 import { formatBusinessDateTime } from '../../../shared/businessTime'
 import type { WorkspaceEvent } from '../types'
 
-/** Historial de auditoría: conserva el origen y reduce el ruido repetitivo. */
 type PhotoActivity = 'published' | 'removed'
 
 interface TimelineEntry {

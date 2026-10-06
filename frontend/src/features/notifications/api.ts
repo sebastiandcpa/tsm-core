@@ -38,7 +38,6 @@ export async function setSubscription(category: string, orderId: number | null, 
   return (await putJson<{ data: SubscriptionCategory }>(`${BASE}/subscriptions`, payload)).data
 }
 
-/** Vuelve al valor por defecto (sin `orderId`, el ajuste general de la categoría). */
 export function clearSubscription(category: string, orderId: number | null) {
   const query = new URLSearchParams({ category })
   if (orderId !== null) query.set('order_id', String(orderId))
@@ -53,7 +52,6 @@ export async function saveDueReminder(orderId: number, enabled: boolean, days: n
   return (await putJson<{ data: DueReminder }>(`/api/v1/orders/${orderId}/due-reminder`, { enabled, days })).data
 }
 
-/** El contenido de estos mensajes importantes se acaba de mostrar en la conversación. */
 export async function recordMessageReads(orderId: number, messageIds: number[]) {
   return (await postJson<{ data: { recorded: number[]; already_read: number[]; ignored: number[] } }>(
     `/api/v1/orders/${orderId}/messages/read`,

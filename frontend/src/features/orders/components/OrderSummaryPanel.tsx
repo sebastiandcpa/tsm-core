@@ -22,10 +22,6 @@ function Rows({ rows }: { rows: Array<[string, ReactNode]> }) {
   )
 }
 
-/**
- * «Resumen de la OT»: información general y fechas clave, cada una de su
- * fuente. Las fechas pendientes se muestran como «Por definir».
- */
 export function OrderSummaryPanel({ order, section }: { order: OrderSummary; section?: 'information' | 'dates' }) {
   const origin = order.origin
   const fechas = order.fechas

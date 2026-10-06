@@ -10,9 +10,7 @@ import { StateTag } from './AttendanceVisuals'
 import { useResource } from './AttendanceViews'
 import { formatHours } from './workday'
 
-/** Un horario del catálogo, como lo publica `/api/v1/attendance/schedules`. */
 export interface ScheduleDay {
-  /** 0 = lunes … 6 = domingo. */
   weekday: number
   start: string
   end: string
@@ -59,11 +57,6 @@ const minutesOf = (value: string) => {
   return hours * 60 + minutes
 }
 
-/**
- * Jornal que calculará el servidor si no se indica otro: la franja menos el
- * refrigerio. Se muestra en el formulario para que un error de tipeo —una
- * salida a las 6:30 en vez de 18:30— se vea antes de guardar.
- */
 function draftJornal(day: DraftDay): number | null {
   if (!day.start || !day.end || day.start === day.end) return null
   const span = (minutesOf(day.end) - minutesOf(day.start) + 1440) % 1440
@@ -102,24 +95,12 @@ function toDraft(schedule: Schedule): Draft {
   }
 }
 
-/**
- * Catálogo de horarios: los habituales de planta y oficina, los turnos
- * nocturnos y las excepciones de cada persona (quien entra a las 8:00, quien
- * viene el sábado sólo por la mañana). Se asignan por persona en Personal.
- */
-/** Suma minutos a una hora `HH:MM`, dando la vuelta al día. */
 function shiftTime(value: string, minutes: number): string {
   const [hours, mins] = (value || '00:00').split(':').map(Number)
   const total = (((hours * 60 + mins + minutes) % 1440) + 1440) % 1440
   return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`
 }
 
-/**
- * Hora con rueda calmada. El selector nativo del navegador saltaba varias
- * horas con un solo giro; aquí la rueda sólo actúa con el campo seleccionado
- * y cada paso mueve una hora (mitad izquierda) o cinco minutos (mitad
- * derecha). Escribir la hora sigue funcionando igual.
- */
 function TimeField({ value, onValue, ...rest }: Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'type'> & { value: string; onValue: (value: string) => void }) {
   const ref = useRef<HTMLInputElement>(null)
   const latest = useRef({ value, onValue })
@@ -167,7 +148,6 @@ export function AttendanceSchedules() {
   const setDay = (weekday: number, patch: Partial<DraftDay>) => setDraft(current => current && {
     ...current, days: current.days.map((day, index) => index === weekday ? { ...day, ...patch } : day),
   })
-  /** Al marcar un día nuevo se copia la franja del día trabajado anterior. */
   const toggleDay = (weekday: number, works: boolean) => {
     if (!draft) return
     const previous = draft.days.slice(0, weekday).reverse().find(day => day.works)

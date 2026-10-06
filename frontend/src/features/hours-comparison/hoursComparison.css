@@ -1,6 +1,3 @@
-/* Comparación de horas: la misma lectura por persona y día que el tareo de
-   Control de asistencia, con dos columnas por día —marcador y OT—. Sólo se
-   pinta lo que no cuadra; lo demás queda neutro para que se vea la diferencia. */
 .hours-compare { padding-bottom: 12px; }
 .hours-compare__intro { margin: 0; padding: 12px 16px 10px; color: var(--tsm-fg-subtle); font-size: 13px; line-height: 1.45; }
 .hours-compare__filters { display: flex; flex-wrap: wrap; gap: 10px 14px; padding: 12px 16px; align-items: end; border-block: 1px solid var(--tsm-line-inner); background: var(--tsm-bg-surface-subtle); }
@@ -42,7 +39,6 @@ thead .hours-compare__who { z-index: 3; }
 .hours-compare__table .is-total { min-width: 72px; padding: 0 8px; background: var(--tsm-bg-surface-subtle); color: var(--tsm-fg-default); font-weight: 700; }
 .hours-compare__table td.is-diff { color: var(--tsm-warning-fg); }
 
-/* Colores por tipo de diferencia; los mismos en la leyenda. */
 .hours-compare .is-unallocated { background: var(--tsm-warning-bg); color: var(--tsm-warning-fg); font-weight: 700; }
 .hours-compare .is-over-allocated { background: var(--tsm-danger-bg); color: var(--tsm-danger-fg); font-weight: 700; }
 .hours-compare .is-no-marks { background: var(--tsm-alt-bg); color: var(--tsm-alt-fg); font-weight: 700; }

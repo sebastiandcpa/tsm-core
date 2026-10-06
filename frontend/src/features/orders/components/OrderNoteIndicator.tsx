@@ -6,7 +6,6 @@ import type { OrderNote } from '../types'
 
 const MAX_NOTE = 500
 const PANEL_WIDTH = 280
-/** Alto aproximado del editor abierto: por debajo de esto se abre hacia arriba. */
 const PANEL_ROOM = 240
 
 const stampFormatter = new Intl.DateTimeFormat('es-PE', {
@@ -14,7 +13,6 @@ const stampFormatter = new Intl.DateTimeFormat('es-PE', {
   hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'America/Lima',
 })
 
-/** Instante UTC -> `dd/mm/aaaa HH:mm` en hora de Lima, o `null` si no se puede leer. */
 export function formatNoteStamp(value: string | null | undefined) {
   if (!value) return null
   const moment = new Date(value)
@@ -33,21 +31,6 @@ function NoteAuthor({ note }: { note: OrderNote }) {
   )
 }
 
-/**
- * La nota operativa de una OT, sin salir del listado.
- *
- * Es contexto, no estado: guardarla no toca el estado, las fechas ni el avance,
- * y lo que decía antes queda en la auditoría. Al pasar el ratón se lee; al
- * pulsar se edita, si el permiso lo permite.
- *
- * Sin nota y sin permiso no se dibuja nada. Sin nota pero con permiso queda un
- * icono que sólo aparece al pasar por la fila, para no llenar la tabla de
- * indicadores vacíos.
- *
- * El panel se posiciona fijo a la ventana: la tabla vive dentro de un
- * contenedor con desplazamiento horizontal, que recortaría un panel absoluto
- * en las últimas filas.
- */
 export function OrderNoteIndicator({ orderId, orderNumber, note, canEdit, onSaved }: {
   orderId: number
   orderNumber: string
@@ -76,10 +59,6 @@ export function OrderNoteIndicator({ orderId, orderNumber, note, canEdit, onSave
         triggerRef.current?.focus()
       }
     }
-    // Fijo a la ventana: un desplazamiento lo vuelve a colocar junto a su
-    // icono. Cerrarlo en cualquier desplazamiento lo cerraba al abrirlo, porque
-    // pulsar el icono ya puede desplazar la tabla para mostrarlo. Sólo se
-    // cierra si el icono sale de la pantalla.
     const onScroll = () => {
       const rect = triggerRef.current?.getBoundingClientRect()
       if (!rect || rect.bottom < 0 || rect.top > window.innerHeight) {

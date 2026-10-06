@@ -34,7 +34,6 @@ export function EditorialHeader({ data, cover, canEditPhoto, orderId, breadcrumb
   }
   function closeEditor() {
     setEditing(false)
-    // Publishing/removing a first reference replaces its trigger in the header.
     requestAnimationFrame(() => trigger.current?.focus())
   }
   return <>

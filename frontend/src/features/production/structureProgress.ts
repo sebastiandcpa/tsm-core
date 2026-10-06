@@ -1,6 +1,5 @@
 import { getJson, postJson } from '../../shared/api/client'
 
-/** Estado de una estructura en un proceso, calculado por el servidor. */
 export type StructureCellState = 'COMPLETO' | 'PARCIAL' | 'PENDIENTE' | 'NO_APLICA'
 
 export interface StructureProgress {
@@ -11,7 +10,6 @@ export interface StructureProgress {
     codigo: string
     estado: 'ACTIVA' | 'RETIRADA'
     tipo: { id: number; codigo: string } | null
-    /** Cubierta por una plantilla vigente: sin eso no recibe avance por lote. */
     con_plantilla: boolean
     procesos: Record<string, { estado: StructureCellState; hecho: number; requerido: number }>
   }[]
@@ -20,7 +18,6 @@ export interface StructureProgress {
     completas: number
     total: number
     pendientes: string[]
-    /** Piezas avanzadas en la matriz sin estructura atribuida. */
     sin_asignar: number
   }[]
   plantillas: {
@@ -33,7 +30,6 @@ export interface StructureProgress {
       marca: string
       descripcion: string | null
       cantidad: number
-      /** `null` si la cantidad no se reparte exacto entre las N estructuras. */
       por_estructura: number | null
       procesos: number[]
     }[]
@@ -96,10 +92,6 @@ export async function annulBatch(orderId: number, batchId: number, payload: { mo
   return (await postJson<{ data: StructureProgress }>(`${base(orderId)}/batches/${batchId}/annul`, payload)).data
 }
 
-/**
- * «T01, T02, T03, T05» → «T01–T03, T05». Sólo une códigos con el mismo
- * prefijo y ancho numérico consecutivos; el resto se deja tal cual.
- */
 export function formatCodes(codes: string[]): string {
   const parts: string[] = []
   let start: string | null = null

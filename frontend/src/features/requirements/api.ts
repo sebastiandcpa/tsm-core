@@ -42,10 +42,6 @@ export function getRequirement(
   return getJson<{ data: Requirement }>(`/api/v1/requirements/${id}`, signal)
 }
 
-/**
- * Una fila vacía no viaja al backend: el editor siempre mantiene una línea en
- * blanco al final para que se pueda escribir sin pulsar «Agregar» primero.
- */
 function serializeDraft(draft: RequirementDraft) {
   return {
     numero: draft.numero.trim(),
@@ -89,7 +85,6 @@ export function updateDetailStatus(
   )
 }
 
-/** Con la versión vista: no se completa un detalle que nadie revisó todavía. */
 export function completeRequirement(
   id: number, expectedVersion: string | null,
 ): Promise<{ data: Requirement }> {
@@ -105,13 +100,6 @@ export function deleteRequirement(
   return deleteJson<{ data: { id: number } }>(`/api/v1/requirements/${id}${query}`)
 }
 
-/**
- * Resuelve lo que el usuario escribe en «OT / Centro de costo».
- *
- * La regla vive en el backend y el formulario la consulta: no hay una segunda
- * validación en el cliente que pueda divergir. Un código desconocido llega
- * como `ApiClientError` con el mensaje del dominio.
- */
 export function resolveReference(
   codigo: string, signal?: AbortSignal,
 ): Promise<{ data: RequirementReference | null }> {
@@ -120,14 +108,12 @@ export function resolveReference(
   )
 }
 
-/** Catálogo de centros de costo, para sugerir códigos válidos al escribir. */
 export function listCostCenters(
   signal?: AbortSignal,
 ): Promise<{ data: CostCenterGroup[] }> {
   return getJson<{ data: CostCenterGroup[] }>('/api/v1/cost-centers', signal)
 }
 
-/** URL de descarga; la sirve Flask como adjunto. */
 export function exportUrl(id: number): string {
   return `/api/v1/requirements/${id}/export`
 }

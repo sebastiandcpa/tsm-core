@@ -10,24 +10,12 @@ import { SectionHeading } from '../../shared/ui/SectionHeading'
 import { ProgressBar } from '../../shared/ui/ProgressBar'
 import './orderLaborTab.css'
 
-/**
- * Horas hombre de una OT, abiertas por proceso y por persona.
- *
- * El tareo es la única fuente de horas pagadas, así que esta es la lectura
- * real del esfuerzo puesto en la orden. Jornal y horas extra van separados
- * porque se pagan distinto: ver sólo el total esconde justamente lo que
- * encarece una OT.
- *
- * El costo no se oculta en la pantalla, no llega. Quien registra en planta no
- * tiene ese permiso y el servidor no le envía un solo sol.
- */
 
 function number(value: string | null | undefined): number {
   const parsed = Number(value)
   return Number.isFinite(parsed) ? parsed : 0
 }
 
-/** Las horas se leen mejor sin ceros de relleno: 8 antes que 8.000. */
 function hours(value: string | null | undefined): string {
   const parsed = number(value)
   return parsed.toLocaleString('es-PE', { maximumFractionDigits: 2 })

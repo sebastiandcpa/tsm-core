@@ -14,7 +14,6 @@ const STATUS_TONE: Record<PresenceStatus, string> = {
   JUSTIFIED: 'is-justified',
 }
 
-/** Lo que la barra dice en palabras, para quien no la ve. */
 function shiftSummary(row: PresenceRow, worked: WorkdayHours | undefined): string {
   if (!row.firstIn) return 'Sin marcaciones hoy'
   const parts = [`Ingreso ${formatTime(row.firstIn)}`]
@@ -25,28 +24,12 @@ function shiftSummary(row: PresenceRow, worked: WorkdayHours | undefined): strin
   return parts.join(', ')
 }
 
-/**
- * El personal del día, en la misma tabla operativa que el resto del sistema.
- *
- * Además de las cifras, cada fila dibuja su jornada sobre un reloj común: es
- * lo que convierte una lista de horas en un turno que se lee de un vistazo
- * —quién entró tarde, quién sigue dentro, quién se quedó después de la hora—.
- * Las marcaciones intermedias —refrigerio, salidas de trámite— viven en el
- * detalle; en la fila competirían con el dato que se busca de un vistazo.
- *
- * Memoizada y alimentada con un reloj de minutos: las horas se muestran en
- * minutos, así que redibujar la tabla entera una vez por segundo sólo
- * gastaría trabajo.
- */
 export const PresenceTable = memo(function PresenceTable({
   rows, hours, shapes, axis, nowMinutes, onOpen, previousDay,
 }: {
   rows: PresenceRow[]
-  /** Jornal y horas extras ya calculados por la página, por persona. */
   hours: Map<number, WorkdayHours>
-  /** Tramos de la jornada por persona, para la barra. */
   shapes: Map<number, ShiftShape>
-  /** Ventana de reloj común a todas las filas. */
   axis: ShiftAxis
   nowMinutes: number
   onOpen: (personId: number, trigger: HTMLElement) => void
@@ -117,9 +100,9 @@ export const PresenceTable = memo(function PresenceTable({
                     : <span className="attendance-previous-empty">{previousDay.status === 'loading' ? 'Cargando…' : previousDay.status === 'error' ? 'No disponible' : 'Sin salida'}</span>}
                 </td>
                 <td className="col-status">
-                  {/* Con motivo registrado, el estado ES el motivo: quien se
-                      fue a obra no es un «sin registro» que alguien deba ir a
-                      averiguar. La nota viaja en el título. */}
+                  {
+
+}
                   <span
                     className={`attendance-state ${STATUS_TONE[row.status]}`}
                     title={row.justification?.note || undefined}

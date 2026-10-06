@@ -10,8 +10,6 @@ interface LotKpiStripProps {
   processes: ProductionProcessSummary[]
 }
 
-// Historical KPI bar: dark authoritative lot metric, real weights, then one
-// compact card per process. No OEE / scrap / downtime — those do not exist.
 export function LotKpiStrip({ lot, elements, processes }: LotKpiStripProps) {
   return (
     <div className="production-kpi-bar" aria-label="Métricas del lote seleccionado">

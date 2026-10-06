@@ -3,25 +3,12 @@ import { Icon } from '../../../shared/ui/Icon'
 import { formatTime } from '../presence'
 import { GROUP_LABELS, type AttendanceEvent, type AttendancePerson } from '../types'
 
-/**
- * Las marcaciones del día en orden inverso.
- *
- * Responde a una pregunta distinta de la tabla: no «cómo está el turno» sino
- * «qué acaba de pasar en la puerta». Por eso es una columna estrecha y no una
- * segunda tabla: acompaña sin competir.
- *
- * La hora encabeza cada tramo en vez de repetirse en cada fila: la puerta se
- * mueve a ráfagas —la entrada de la mañana, la salida de las seis— y el corte
- * por hora es justamente lo que deja ver esas ráfagas.
- */
 export function MovementFeed({
   events, people, onOpen, fresh,
 }: {
   events: AttendanceEvent[]
   people: Map<number, AttendancePerson>
   onOpen: (personId: number, trigger: HTMLElement) => void
-  /** Marcaciones que acaban de llegar: se resaltan unos segundos aquí mismo,
-      en vez de repetirse en un aviso flotante. */
   fresh?: Set<string>
 }) {
   if (events.length === 0) {
@@ -56,7 +43,7 @@ export function MovementFeed({
                   <small>{GROUP_LABELS[person.group]}</small>
                 </span>
                 <span className="attendance-move__type">
-                  {/* Hacia dentro o hacia fuera de la puerta. */}
+                  { }
                   <Icon name={isIn ? 'enter' : 'logout'} size={12} />
                   {isIn ? 'Ingreso' : 'Salida'}
                 </span>

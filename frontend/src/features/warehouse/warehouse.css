@@ -1,6 +1,3 @@
-/* ===== WAREHOUSE — extends the shared workspace vocabulary (workspace.css).
-   KPI summary uses .summary-strip/.summary-cell (workspace.css), shared with
-   every other module. ===== */
 
 .warehouse-state-tabs { padding-block: 8px; background: var(--tsm-surface); }
 
@@ -15,7 +12,6 @@
 .warehouse-orders-table th:last-child { width: 150px; }
 
 .warehouse-supplies-table { table-layout: fixed; min-width: 1020px; }
-/* Código · Descripción · Packing List y site · Cantidad · Unidad · Peso · Estado */
 .warehouse-supplies-table th:first-child { width: 120px; }
 .warehouse-supplies-table th:nth-child(3) { width: 160px; }
 .warehouse-supplies-table th:nth-child(4) { width: 96px; }
@@ -28,9 +24,6 @@
 .warehouse-state-select select { width: 100%; height: 32px; font-size: 12px; font-weight: 700; }
 
 
-/* ===== ANCLA DE FILA EN PANTALLA ESTRECHA =====
-   La primera columna deja de desplazarse para que la identidad de la fila
-   siga visible mientras se recorren las columnas de la derecha. */
 @media (max-width: 900px) {
   .warehouse-orders-table tbody th,
   .warehouse-orders-table tbody td:first-child,

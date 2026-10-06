@@ -16,10 +16,6 @@ import {
 } from './ImportantMessage'
 import type { OrderIncident, WorkspaceEvent } from '../types'
 
-/**
- * Señal de espera del Centro de actividad, idéntica a la del espacio de
- * trabajo de la OT: la ola de tres puntos con su rótulo debajo.
- */
 function ActivityWave({ label }: { label: string }) {
   return (
     <div className="workspace-wave-state">
@@ -37,19 +33,6 @@ const TABS: { id: ActivityTab; label: string }[] = [
   { id: 'incidents', label: 'Incidencias' },
 ]
 
-/**
- * Centro de actividad de una OT: mensajes, historial de auditoría e
- * incidencias.
- *
- * Es autónomo —pide sus propios datos— para poder montarse en cualquier
- * espacio de trabajo de la OT sin que la página anfitriona tenga que cargar el
- * seguimiento completo.
- *
- * `variant` sólo cambia el envoltorio: `section` es la tarjeta con su título,
- * y `drawer` lo dibuja desnudo dentro del cajón flotante, cuyo encabezado ya
- * nombra la superficie. El contenido, las peticiones y los permisos son los
- * mismos en los dos casos.
- */
 export function OrderActivityCenter({ orderId, variant = 'section' }: {
   orderId: number
   variant?: 'section' | 'drawer'
@@ -96,8 +79,6 @@ export function OrderActivityCenter({ orderId, variant = 'section' }: {
     return () => controller.abort()
   }, [orderId, reloadKey])
 
-  // Las incidencias se piden sólo al abrir su pestaña: son la consulta más
-  // cara de las tres y la que menos se mira.
   useEffect(() => {
     if (tab !== 'incidents' || incidentsRequested.current === orderId) return
     incidentsRequested.current = orderId
@@ -121,7 +102,7 @@ export function OrderActivityCenter({ orderId, variant = 'section' }: {
 
   async function submitMessage(event: FormEvent) {
     event.preventDefault()
-    if (sending || !draft.trim()) return // evita el doble envío
+    if (sending || !draft.trim()) return
     setSending(true)
     setActionError(null)
     try {
@@ -161,8 +142,6 @@ export function OrderActivityCenter({ orderId, variant = 'section' }: {
 
   useRecordImportantReads(orderId, messages, tab === 'messages' && !loading, session?.id)
 
-  // Misma señal de espera que el Centro de actividad del detalle de la OT: la
-  // ola de tres puntos, no los puntos genéricos de página.
   if (loading) return <ActivityWave label="Cargando actividad de la OT" />
   if (error) return <ApiErrorState error={error} retry={() => setReloadKey((key) => key + 1)} />
 
@@ -201,10 +180,10 @@ export function OrderActivityCenter({ orderId, variant = 'section' }: {
       className={inDrawer ? 'order-activity is-drawer' : 'surface order-activity'}
       aria-label="Centro de actividad de la OT"
     >
-      {/* Las pestañas del cajón son exactamente las del Centro de actividad
-          del detalle de la OT —`activity-drawer__tabs` con botones
-          `object-tab`—, para que las dos superficies se vean iguales y no
-          sólo parecidas. La variante de tarjeta conserva su barra con título. */}
+      {
+
+
+}
       {!inDrawer && <div className="workspace-toolbar order-activity__bar">
         <h2 className="order-activity__title">Centro de actividad</h2>
         {tablist('toolbar-tabs', 'toolbar-tab')}

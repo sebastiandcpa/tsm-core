@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, type ImgHTMLAttributes } from 'react'
 
-/** Evita mostrar la foto antes de que el navegador termine de decodificarla. */
 export function LandingPhoto({ className = '', ...props }: ImgHTMLAttributes<HTMLImageElement>) {
   const imageRef = useRef<HTMLImageElement>(null)
   const [ready, setReady] = useState(false)
@@ -14,7 +13,6 @@ export function LandingPhoto({ className = '', ...props }: ImgHTMLAttributes<HTM
       if (!disposed && image.naturalWidth > 0) setReady(true)
     }
     image.addEventListener('load', reveal)
-    // La imagen puede venir de caché antes de que se registre el evento.
     if (image.complete && image.naturalWidth > 0) void reveal()
     return () => {
       disposed = true

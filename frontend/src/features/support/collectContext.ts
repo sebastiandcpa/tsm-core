@@ -7,16 +7,11 @@ import type { SupportContextPayload } from './types'
 
 const PROFILE_MODULE = 'Mi perfil'
 
-/**
- * Las partes del sistema sobre las que la persona puede reportar: sus módulos,
- * en el orden del menú, y su perfil. Nada que no pueda abrir.
- */
 export function reportableModules(user: CurrentUser): string[] {
   const items = [...visibleTopLevel(user), ...visibleGroups(user).flatMap((group) => group.items)]
   return [...items.map((item) => item.label), PROFILE_MODULE]
 }
 
-/** Nombre del módulo donde está la persona, con la misma lista del menú. */
 export function moduleForPath(pathname: string): string | null {
   if (pathname === '/profile' || pathname.startsWith('/profile/')) return PROFILE_MODULE
   const owner = NAV_ITEMS.find((item) => (
@@ -27,11 +22,6 @@ export function moduleForPath(pathname: string): string | null {
   return owner ? owner.label : null
 }
 
-/**
- * Lo que se adjunta a un reporte sin preguntarle nada a la persona. Nada de
- * lo que escribió en formularios ni de lo que muestra la pantalla: sólo dónde
- * estaba, con qué navegador y qué peticiones fallaron o tardaron.
- */
 export function collectContext(pathname: string, error?: ReportedError): SupportContextPayload {
   const uiError = lastUiErrorDiagnostic()
   const reported = error ?? (uiError ? { message: uiError.message } : undefined)

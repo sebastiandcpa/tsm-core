@@ -62,7 +62,6 @@ function stubOrderRequests(lifecycleOverride: typeof lifecycle = lifecycle) {
     const url = String(input)
     if (url === '/api/v1/orders/98') return json({ data: order })
     if (url === '/api/v1/orders/98/lifecycle') return json({ data: lifecycleOverride })
-    // Lo que pide el Centro de actividad al abrirse.
     if (url === '/api/v1/orders/98/workspace') {
       return json({ data: { tracking: { manual_messages: [], audit_events: [] } } })
     }
@@ -127,8 +126,6 @@ describe('production order edit header and lifecycle context', () => {
   })
 
   it('dice desde cuándo terminó la producción y desde cuándo está cerrada la OT', async () => {
-    // «Producción: Terminada» sin fecha obliga a abrir la bitácora para saber
-    // si se terminó dentro del compromiso, que es la pregunta que se hace.
     stubOrderRequests({
       ...lifecycle, production_status: 'COMPLETED', ot_status: 'CLOSED',
       stored_state: 'CERRADA', can_complete: false,
@@ -152,7 +149,6 @@ describe('production order edit header and lifecycle context', () => {
     const controls = Array.from(aside.children).map((node) => node.textContent?.trim())
     expect(controls).toEqual(['Volver a Producción', 'Centro de actividad'])
 
-    // Nada de actividad desplegada bajo la matriz antes de pedirla.
     expect(document.querySelector('.order-activity')).toBeNull()
 
     const trigger = within(aside).getByRole('button', { name: /Centro de actividad/ })
@@ -161,12 +157,10 @@ describe('production order edit header and lifecycle context', () => {
 
     const drawer = await screen.findByRole('dialog', { name: 'Centro de actividad' })
     expect(drawer.classList.contains('activity-drawer__panel')).toBe(true)
-    // Una sola superficie de actividad: el cajón, no una copia inline.
     expect(document.querySelectorAll('.order-activity')).toHaveLength(1)
 
     await actor.click(within(drawer).getByRole('button', { name: 'Cerrar centro de actividad' }))
     expect(screen.queryByRole('dialog')).toBeNull()
-    // El foco vuelve al botón: el usuario sigue donde estaba.
     expect(document.activeElement).toBe(trigger)
   })
 

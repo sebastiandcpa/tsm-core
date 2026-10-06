@@ -8,18 +8,9 @@ export interface Insight {
   dot?: 'neutral' | 'green' | 'blue' | 'amber' | 'violet'
   selected?: boolean
   onClick?: () => void
-  /**
-   * Tono del número. Se reserva para lo que pide una acción —jornadas
-   * incompletas, equipos callados—: si se colorean los cinco, ninguno destaca
-   * y la tira se vuelve decoración.
-   */
   tone?: 'blue' | 'green' | 'amber'
 }
 
-/**
- * Tira de cifras de una vista. Misma retícula que `.summary-strip` del resto
- * del sistema: primera celda oscura con el total, el resto plano.
- */
 export function InsightStrip({ items, label, className = '', busy = false }: { items: Insight[]; label: string; className?: string; busy?: boolean }) {
   return <div className={`summary-strip attendance-insights${className ? ` ${className}` : ''}`} role="group" aria-label={label} aria-busy={busy} style={{ '--attendance-insight-count': items.length } as CSSProperties}>
     {items.map((item, index) => {
@@ -36,17 +27,8 @@ export function InsightStrip({ items, label, className = '', busy = false }: { i
   </div>
 }
 
-/** Ventana de reloj que comparten todas las barras de jornada, en minutos. */
 export interface ShiftAxis { from: number; to: number }
 
-/**
- * El eje arranca antes del turno más temprano (7:00 en planta) y llega hasta
- * bien entrada la tarde, o hasta la hora actual si ya la pasó: así la barra de
- * quien sigue dentro nunca toca el borde y se distingue de una salida real.
- *
- * Si en la vista hay un turno noche el eje se estira hasta abarcarlo: hacia
- * atrás, el ingreso de anoche, y hacia adelante, la salida de madrugada.
- */
 export function shiftAxis(nowMinutes: number, shapes: ShiftShape[] = []): ShiftAxis {
   let from = 6 * 60
   let to = Math.min(24 * 60, Math.max(18 * 60, nowMinutes + 45))
@@ -59,12 +41,8 @@ export function shiftAxis(nowMinutes: number, shapes: ShiftShape[] = []): ShiftA
       to = Math.max(to, edge.to)
     }
   }
-  // Sin turno noche el eje no pasa de medianoche, como siempre; con él, llega
-  // a la hora en punto siguiente a la última salida.
   const start = Math.floor(from / 60) * 60
   if (night) return { from: start, to: Math.ceil(to / 60) * 60 }
-  // De día el eje cubre tramos enteros de tres horas: así los rótulos llegan
-  // de borde a borde y la escala queda centrada sobre la barra.
   return { from: start, to: Math.min(start + Math.ceil((Math.min(to, 24 * 60) - start) / 180) * 180, 24 * 60) }
 }
 
@@ -73,17 +51,6 @@ const clock = (minutes: number) => {
   return `${String(Math.floor(inDay / 60)).padStart(2, '0')}:${String(inDay % 60).padStart(2, '0')}`
 }
 
-/**
- * Rótulos cada tres horas desde el inicio del eje hasta su final, ambos
- * incluidos. Si el final no cae en el paso (turno noche, medianoche), se
- * rotula igual y se quita el anterior cuando quedaría pegado.
- */
-/**
- * Rótulos del eje: como mucho cinco tramos, sea el día normal (06:00–20:00,
- * cada 3 h) o con turno noche (06:00–04:00, cada 6 h). Con un rótulo fijo cada
- * 3 h el turno noche ponía ocho horas en la cabecera y se montaban unas sobre
- * otras («06:0009:0012:00…»).
- */
 function ticksOf(axis: ShiftAxis): number[] {
   const span = axis.to - axis.from
   const step = [120, 180, 240, 360, 480].find(candidate => span / candidate <= 5) ?? 480
@@ -91,8 +58,6 @@ function ticksOf(axis: ShiftAxis): number[] {
   for (let minute = axis.from; minute <= axis.to; minute += step) ticks.push(minute)
   const last = ticks[ticks.length - 1]
   if (last !== axis.to) {
-    // El último rótulo es siempre el borde; el anterior se quita si quedaría
-    // pegado a él.
     if ((axis.to - last) / span < 0.15 && ticks.length > 1) ticks.pop()
     ticks.push(axis.to)
   }
@@ -102,27 +67,15 @@ function ticksOf(axis: ShiftAxis): number[] {
 const place = (axis: ShiftAxis, minute: number) =>
   `${((Math.min(Math.max(minute, axis.from), axis.to) - axis.from) / (axis.to - axis.from)) * 100}%`
 
-/** Rótulos del eje, para la cabecera de la columna. */
 export function ShiftScale({ axis }: { axis: ShiftAxis }) {
   return <span className="shift-scale" aria-hidden="true">
     {ticksOf(axis).map(minute => <span key={minute} style={{ left: place(axis, minute) }}>{clock(minute)}</span>)}
   </span>
 }
 
-/**
- * La jornada de una persona dibujada sobre el reloj del día.
- *
- * Las cifras exactas viven en las columnas de al lado; esto responde otra
- * pregunta, la que una tabla de horas no contesta: cómo fue el día. Una barra
- * que empieza tarde es una tardanza, una que llega hasta el borde derecho es
- * alguien que sigue dentro, y el tramo azul después de la hora de salida son
- * las horas extras. Como el eje es el mismo en todas las filas, comparar dos
- * personas no exige leer ningún número.
- */
 export function ShiftBar({ axis, shape, now, label }: {
   axis: ShiftAxis
   shape: ShiftShape
-  /** Minutos desde medianoche, para la marca de «ahora». */
   now: number
   label: string
 }) {

@@ -1,8 +1,3 @@
-/* ===== HORAS HOMBRE DE UNA OT =====
-   Es una pantalla de lectura, no de captura: se abre para responder "cuánto
-   esfuerzo costó esta orden". Por eso manda la tabla y no la tarjeta, y por
-   eso las cifras van alineadas a la derecha y tabulares: una columna de horas
-   sólo se compara de un vistazo si los dígitos caen unos sobre otros. */
 
 .labor-tab {
   display: grid;
@@ -41,7 +36,6 @@
 .labor-detail__pending { display: block; margin-top: 3px; color: var(--tsm-warning-fg); font-size: 10px; }
 .labor-detail__empty { margin: 0; padding: 18px 0; color: var(--tsm-fg-subtle); font-size: 12px; }
 
-/* ===== CIFRAS DE CABECERA ===== */
 .labor-tab__kpis {
   display: grid;
   min-width: 0;
@@ -84,7 +78,6 @@
   font-size: 13px;
 }
 
-/* ===== AVISOS ===== */
 .labor-tab__notice {
   margin: 0;
   padding: 12px 14px;
@@ -107,13 +100,11 @@
   color: var(--tsm-danger-fg);
 }
 
-/* ===== TABLAS ===== */
 .labor-tab__table-wrap {
   display: block;
   width: 100%;
   max-width: 100%;
   min-width: 0;
-  /* La tabla se desborda en pantallas angostas en vez de romper la página. */
   overflow-x: auto;
 }
 
@@ -172,9 +163,6 @@
   font-weight: 700;
 }
 
-/* Va calificado por la tabla porque `.labor-tab__table td` gana por
-   especificidad y dejaría las cifras a la izquierda, que es justo lo que
-   impide compararlas de un vistazo. */
 .labor-tab__table .labor-tab__number {
   font-variant-numeric: tabular-nums;
   text-align: right;
@@ -184,7 +172,6 @@
   font-weight: 700;
 }
 
-/* ===== VACÍO ===== */
 .labor-tab__empty {
   display: grid;
   gap: 6px;

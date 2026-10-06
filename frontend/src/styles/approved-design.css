@@ -1,13 +1,3 @@
-/* TSM CORE — METROLOGY IDENTITY LAYER (SUPERFICIES OPERATIVAS)
-   Presentation-only consolidation for shared operational surfaces. Business
-   state, routes, permissions, API calls, and dense data structures stay in
-   their owning React modules.
-
-   La base tipográfica y el sistema de botones viven en
-   `approved-design-base.css`, que viaja en el bundle de entrada: los necesitan
-   el login, el splash de sesión y ErrorState, que se pintan sin sesión. Esta
-   hoja se carga con el chunk autenticado y sigue siendo la última de su
-   cascada. */
 
 .app-main {
   width: 100%;
@@ -53,9 +43,6 @@
   letter-spacing: .035em;
 }
 
-/* Paneles tipo tarjeta (muestrario 2026-09-26): sin borde visible, la
-   sombra los separa del lienzo. El borde queda transparente para que nada
-   cambie de tamaño. */
 .surface,
 .workspace-panel,
 .operational-matrix,
@@ -116,11 +103,6 @@
   background: var(--tsm-bg-surface-subtle);
 }
 
-/* ===== CASILLAS =====
-   Sin estilo propio, la casilla se dibujaba con el cromo nativo del sistema:
-   borde gris oscuro que no corresponde a ningún token y que junto a los campos
-   de texto daba el aspecto "sombreado en negro". Se le da el mismo borde de 1px
-   que a cualquier campo, para que la entrada de datos se lea como una familia. */
 input[type="checkbox"] {
   display: grid;
   width: 16px;
@@ -155,9 +137,6 @@ input[type="checkbox"]:focus-visible { outline: none; box-shadow: var(--focus-ri
 input[type="checkbox"]:disabled { border-color: var(--tsm-border); background: var(--tsm-bg-disabled); cursor: not-allowed; }
 input[type="checkbox"]:disabled:checked { background: var(--tsm-fg-disabled); border-color: var(--tsm-fg-disabled); }
 
-/* Anything you type into carries the softer field radius. Buttons, tabs and
-   icon controls keep --tsm-radius-control, so the two families stay legible
-   as different things. */
 input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
 select,
 textarea {
@@ -197,14 +176,6 @@ textarea {
 .matrix-search:focus-within,
 .toolbar-select:focus-within { border-color: var(--tsm-border-focus); box-shadow: var(--focus-ring); }
 
-/* ===== DESPLEGABLES =====
-   Fuente única del aspecto de todo <select> del sistema: filtros del
-   dashboard, barras de herramientas, formularios y tablas. Cada pantalla
-   decide su ancho y su sitio; el borde, el radio, la punta, el foco y el
-   hover se deciden aquí una sola vez, para que no vuelvan a divergir.
-
-   La punta es nuestra (la nativa de Windows es la que se veía tosca), así
-   que se apaga `appearance` y se reserva el espacio a la derecha. */
 select,
 .field select,
 .toolbar-select select {
@@ -229,8 +200,6 @@ select:focus-visible { border-color: var(--tsm-border-focus); box-shadow: var(--
 
 select:disabled { cursor: not-allowed; opacity: .62; }
 
-/* El menú desplegado lo dibuja el sistema operativo: lo único que acepta es
-   el esquema de color (ya declarado en :root) y estos colores por opción. */
 select option,
 select optgroup {
   padding: 7px 12px;
@@ -240,15 +209,11 @@ select optgroup {
 
 select optgroup { font-weight: 700; }
 
-/* Los envoltorios responden al puntero igual que el control desnudo, para que
-   un filtro no se sienta distinto según la pantalla en la que esté. */
 .toolbar-select:hover:not(:focus-within),
 .dashboard-filter-bar label:hover:not(:focus-within),
 .dashboard-filter-control:hover:not(:focus-within),
 .dashboard-period-select:hover select:not(:disabled) { border-color: var(--tsm-border-selected); }
 
-/* Los envoltorios que ya dibujan su propia punta (.toolbar-select con icono,
-   el filtro de seguimiento) no deben mostrar dos. */
 .toolbar-select:has(svg) select,
 .toolbar-select:has(.icon) select,
 .tracking-filter-select select {
@@ -256,10 +221,6 @@ select optgroup { font-weight: 700; }
   background-image: none;
 }
 
-/* ===== MENÚ DE FILTRO =====
-   El patrón nació en Dashboard y ahora es compartido. A diferencia del
-   <select> de formularios, permite una lectura compacta de etiqueta + valor
-   y conserva un listbox completamente navegable por teclado. */
 .filter-menu {
   position: relative;
   display: inline-flex;
@@ -365,11 +326,6 @@ select optgroup { font-weight: 700; }
 .data-table tbody tr:hover th,
 .data-table tbody tr:hover td { background: var(--tsm-bg-hover); }
 
-/* ===== CELDA DE ACCIONES DE FILA =====
-   Los botones de una fila NUNCA se envuelven: al hacerlo la fila crecía al
-   doble o al triple de alto y cada tabla acababa con una densidad distinta.
-   Si no caben, se ensancha la columna, no se rompe la fila. Un solo alto de
-   control para todas las tablas de la aplicación. */
 .data-table .row-actions {
   display: inline-flex;
   align-items: center;
@@ -404,8 +360,6 @@ select optgroup { font-weight: 700; }
 .workspace-modal__dialog { max-height: min(720px, calc(100dvh - 2rem)); }
 .workspace-modal__footer { flex-wrap: wrap; }
 
-/* Dense production safety: presentation only. Sticky positions and widths live
-   in production-order.css and are deliberately not restated here. */
 .production-matrix { background: var(--tsm-bg-surface); font-variant-numeric: tabular-nums slashed-zero; }
 .production-matrix thead th { color: var(--tsm-fg-subtle); font-family: var(--tsm-font-ui); font-size: var(--tsm-type-caption); font-weight: 600; letter-spacing: .01em; text-transform: none; }
 .production-matrix thead tr:first-child th { background: var(--tsm-bg-surface-subtle); }
@@ -425,8 +379,6 @@ select optgroup { font-weight: 700; }
 .matrix-row-action-menu { border-color: var(--tsm-border-strong); border-radius: var(--tsm-radius-panel); background: var(--tsm-bg-surface); box-shadow: var(--tsm-shadow-popover); }
 .dashboard-kpi > strong { letter-spacing: -.025em; }
 
-/* En turno nocturno el mismo cuerpo necesita un poco más de peso para
-   conservar definición sobre superficies oscuras sin agrandar la interfaz. */
 [data-theme="dark"] .page-subtitle,
 [data-theme="dark"] .panel-note,
 [data-theme="dark"] .data-table__sub { font-weight: 500; letter-spacing: .005em; }
@@ -467,7 +419,6 @@ select optgroup { font-weight: 700; }
 }
 
 
-/* Tabla B: cabecera clara y firme, selección tonal con marca lateral. */
 .data-table thead th { font-weight: 700; }
 .orders-table tbody tr:nth-child(even) > :is(th, td) { background: var(--tsm-bg-surface); }
 .orders-table tbody tr:hover > :is(th, td),
@@ -483,7 +434,6 @@ select optgroup { font-weight: 700; }
 .data-table :is(th, td).col-num { text-align: right; font-variant-numeric: tabular-nums; }
 .workspace-pagination { background: var(--tsm-bg-surface); }
 
-/* Pestañas C: un instrumento segmentado, sin símbolos decorativos. */
 [role='tablist']:not([aria-orientation='vertical']):has(> [role='tab']) {
   display: flex;
   width: max-content;
@@ -520,7 +470,6 @@ select optgroup { font-weight: 700; }
 [role='tablist']:not([aria-orientation='vertical']) > [role='tab']:hover:not([aria-selected='true']) { background: var(--tsm-bg-hover); color: var(--tsm-fg-default); }
 [role='tablist']:not([aria-orientation='vertical']) > [role='tab']:focus-visible { outline: 2px solid var(--tsm-border-focus); outline-offset: -2px; box-shadow: var(--focus-ring); }
 [role='tablist']:not([aria-orientation='vertical']) > [role='tab'] > svg { display: none; }
-/* Excepción pedida por el dueño (2026-09-26): el detalle de OT conserva sus íconos. */
 [role='tablist'].ot-detail__tabs:not([aria-orientation='vertical']) > [role='tab'] > svg { display: block; flex: none; width: 15px; height: 15px; }
 .report-process-strip[role='tablist'] { background: var(--tsm-bg-surface-sunken); }
 .report-process-strip[role='tablist'] .report-process { border-color: transparent; background: transparent; }
@@ -529,7 +478,6 @@ select optgroup { font-weight: 700; }
 .report-process-strip[role='tablist'] .report-process.is-active em { background: var(--tsm-bg-selected); color: var(--tsm-fg-brand); }
 .report-process-strip[role='tablist'] .report-process.is-active .report-process__remove { color: var(--tsm-fg-subtle); }
 
-/* Filtros D: búsqueda con filete, panel secundario y chip de contexto. */
 .workspace-toolbar .toolbar-search,
 .orders-search-form .toolbar-search,
 .matrix-search { border-color: transparent transparent var(--tsm-border-strong); border-radius: 0; background: transparent; }
@@ -558,7 +506,6 @@ select optgroup { font-weight: 700; }
   .context-filter__trigger { min-height: 40px; }
 }
 
-/* El menú sale al body para no quedar cortado por el scroll de la tabla. */
 .row-action-menu__trigger { display: inline-grid; width: 30px; height: 30px; place-items: center; border: 1px solid var(--tsm-border); border-radius: var(--tsm-radius-control); background: var(--tsm-bg-surface); color: var(--tsm-fg-subtle); cursor: pointer; }
 .row-action-menu__trigger:hover,
 .row-action-menu__trigger[aria-expanded='true'] { border-color: var(--tsm-border-selected); background: var(--tsm-bg-selected); color: var(--tsm-fg-brand); }
@@ -573,13 +520,7 @@ select optgroup { font-weight: 700; }
   .row-action-menu__panel :is(.button, button, a) { min-height: 44px; }
 }
 
-/* ===== MUESTRARIO 2026-10-01 (docs/muestrario-modulos-tablas.html) =====
-   Elección: acento C azul plano (tokens.css), módulos A (sin cambio),
-   tablas C marca de estado. Lienzo liso solicitado el 2026-10-02. */
 
-/* Tablas C · Marca de estado. La fila toma el color de su propio
-   <StatusBadge>: ninguna tabla se marca a mano y las filas sin estado no
-   cambian. Cancelada y sin estado no llevan marca: ya no piden atención. */
 .data-table tbody tr:has(.status-badge) > :first-child { box-shadow: inset 4px 0 0 var(--tsm-row-status, transparent); }
 .data-table tbody tr:has(.status-badge--idle) { --tsm-row-status: var(--tsm-border-strong); }
 .data-table tbody tr:has(.status-badge--progress) { --tsm-row-status: var(--tsm-progress-fg); }
@@ -587,6 +528,4 @@ select optgroup { font-weight: 700; }
 .data-table tbody tr:has(:is(.status-badge--paused, .status-badge--warning)) { --tsm-row-status: var(--tsm-warning-fg); }
 .data-table tbody tr:has(.status-badge--danger) { --tsm-row-status: var(--tsm-danger-fg); }
 .data-table tbody tr:has(.status-badge--closed) { --tsm-row-status: var(--tsm-fg-subtle); }
-/* Con la marca en el borde, el estado de la celda queda como punto y
-   palabra, sin caja. La forma del punto se conserva. */
 .data-table tbody .status-badge { height: auto; min-height: 0; padding: 0; border-color: transparent; background: transparent; }

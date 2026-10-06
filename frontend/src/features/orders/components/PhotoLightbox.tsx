@@ -3,14 +3,6 @@ import { Icon } from '../../../shared/ui/Icon'
 import type { WorkspacePhoto } from '../types'
 import { MediaWave } from '../../../shared/ui/MediaWave'
 
-/**
- * The OT's photographs, opened inside TSM Core.
- *
- * Clicking a card used to leave the application for a new browser tab that then
- * waited on the original bytes all over again. Here the preview the card
- * already loaded is painted immediately and the original replaces it when it
- * arrives, so the viewer is never blank and the page never navigates.
- */
 const FOCUSABLE = [
   'button:not([disabled])',
   'a[href]',
@@ -72,8 +64,6 @@ export function PhotoLightbox({
   const dialog = useRef<HTMLDivElement>(null)
   const startIndex = Math.max(0, photos.findIndex((photo) => photo.id === startId))
   const [index, setIndex] = useState(startIndex)
-  // The full photograph is a separate, much heavier resource. A dedicated
-  // 1024px preview avoids stretching the small card thumbnail while it decodes.
   const [fullLoaded, setFullLoaded] = useState(false)
   const [fullFailed, setFullFailed] = useState(false)
   const [previewLoaded, setPreviewLoaded] = useState(false)
@@ -188,8 +178,6 @@ export function PhotoLightbox({
 
         <div className="photo-lightbox__frame">
           {!fullLoaded && !previewLoaded && !fullFailed && (
-            // A caption and the dots, nothing more: no card and no opaque
-            // overlay over a stage that is already dark.
             <div className="photo-lightbox__loading">
               <span aria-hidden="true">Cargando fotografía</span>
               <MediaWave label="Preparando fotografía" className="photo-lightbox__wave" />

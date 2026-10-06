@@ -13,7 +13,6 @@ const admin: CurrentUser = {
   permissions: ['users.manage', 'production.personnel.rate.manage'],
 }
 
-/** The accidental catalog entry from the reported incident. */
 const usedPosition = {
   id: 1, codigo: 'MIGUEL', nombre: 'Miguel Munoz', activo: true,
   can_delete: false, references: { principal_of: 1, secondary_of: 0, tareo: 0 },
@@ -106,7 +105,6 @@ describe('acciones seguras sobre personal y puestos', () => {
     const dialog = await screen.findByRole('dialog', { name: /Confirmar/ })
     expect(within(dialog).getByText(/se eliminará de forma permanente/)).toBeTruthy()
     expect(within(dialog).getByText(/no se pierde ningún historial/)).toBeTruthy()
-    // Nothing was sent while the dialog was merely open.
     expect(calls.some((call) => call.method === 'DELETE')).toBe(false)
 
     await actor.click(within(dialog).getByRole('button', { name: 'Eliminar definitivamente' }))

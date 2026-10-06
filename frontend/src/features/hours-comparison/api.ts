@@ -1,18 +1,8 @@
 import { getJson, putJson } from '../../shared/api/client'
 
-/** Ver la comparación. Por ahora sólo lo tiene el administrador del sistema. */
 export const HOURS_COMPARISON_PERMISSION = 'attendance.labor.compare'
-/** Vincular fichas cambia el padrón del marcador: además hace falta administrarlo. */
 export const HOURS_LINK_PERMISSION = 'attendance.manage'
 
-/**
- * Qué no cuadra en un día, como lo resuelve
- * `services/attendance_labor_comparison.py`:
- * - UNALLOCATED: el marcador tiene más horas que las cargadas a OT.
- * - OVER_ALLOCATED: se cargaron a OT más horas que las del marcador.
- * - NO_MARKS: hay horas en OT y ninguna en el marcador.
- * - NO_LABOR: hay horas en el marcador y ninguna en OT.
- */
 export type ComparisonFlag = 'UNALLOCATED' | 'OVER_ALLOCATED' | 'NO_MARKS' | 'NO_LABOR'
 
 export interface ProductionRef {
@@ -26,7 +16,6 @@ export interface ComparisonDay {
   attendance_jornal_minutes: number
   attendance_overtime_minutes: number
   attendance_state: string
-  /** Nulo mientras la persona no está vinculada: no hay con qué comparar. */
   labor_minutes: number | null
   labor_jornal_minutes: number | null
   labor_overtime_minutes: number | null

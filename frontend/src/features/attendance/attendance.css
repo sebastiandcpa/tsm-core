@@ -1,13 +1,4 @@
-/* ===== CONTROL DE ASISTENCIA =====
-   Identidad operativa propia sobre los componentes y tokens compartidos. */
 
-/* Paleta del módulo.
-
-   Retirarse no es una falla: teñir de rojo a media planta a las cinco de la
-   tarde convierte la jornada normal en una alarma y deja sin contraste al
-   caso que sí hay que perseguir. Por eso el rojo no aparece aquí:
-   dentro = verde, fuera = azul (dirección, no gravedad) y sin registro =
-   ámbar, que es lo único que alguien tiene que ir a averiguar. */
 .attendance-page {
   --att-in: var(--tsm-success-fg);
   --att-in-bg: var(--tsm-success-bg);
@@ -21,8 +12,6 @@
   --att-none: var(--tsm-warning-fg);
   --att-none-bg: var(--tsm-warning-bg);
   --att-none-border: var(--tsm-warning-border);
-  /* Justificada: ni logro ni pendiente, explicada. Estrena su propio tono
-     para no confundirse con «fuera de planta», que es azul. */
   --att-excused: var(--tsm-alt-fg);
   --att-excused-bg: var(--tsm-alt-bg);
   --att-excused-border: var(--tsm-alt-border);
@@ -32,7 +21,6 @@
   gap: var(--tsm-space-4);
 }
 
-/* Las áreas organizan las vistas; los estados conservan sus colores. */
 .attendance-navigation { display: grid; gap: 10px; min-width: 0; }
 .attendance-areas { display: grid; grid-template-columns: repeat(4, max-content); justify-self: start; max-width: 100%; gap: 2px; padding: 3px; border: 1px solid var(--tsm-border); border-radius: var(--tsm-radius-control); background: var(--tsm-bg-surface); }
 .attendance-areas button,
@@ -54,19 +42,11 @@
   .attendance-subviews button { min-height: 38px; }
 }
 
-/* ----- Acentos del módulo -----
-   Cuatro tonos, uno por familia de vista: operación, sistema, calendario y
-   revisión. Aparecen en dos sitios y en ninguno más —la pestaña activa y la
-   placa del título—, para que sigan diciendo dónde está uno en vez de
-   convertirse en decoración. */
 .attendance-page .is-brand { --tone-fg: var(--tsm-fg-brand); --tone-bg: var(--tsm-bg-selected); }
 .attendance-page .is-info { --tone-fg: var(--tsm-info-fg); --tone-bg: var(--tsm-info-bg); }
 .attendance-page .is-alt { --tone-fg: var(--tsm-alt-fg); --tone-bg: var(--tsm-alt-bg); }
 .attendance-page .is-warning { --tone-fg: var(--tsm-warning-fg); --tone-bg: var(--tsm-warning-bg); }
 
-/* ----- Navegación del módulo -----
-   Control segmentado sobre una bandeja, no pestañas subrayadas: son siete
-   vistas y con el subrayado la fila se leía como el borde de otro panel. */
 .attendance-nav {
   display: flex;
   gap: 3px;
@@ -114,9 +94,6 @@
 .attendance-register__note summary { cursor: pointer; }
 .attendance-register__secondary, .attendance-register__issue { display: block; }
 .attendance-register__secondary { margin-top: 4px; color: var(--tsm-fg-subtle); font-size: var(--tsm-type-caption); }
-/* «Provisional» ocupaba un renglón propio dentro de una celda numérica y
-   rompía la alineación de la columna; como marca en línea acompaña a la cifra
-   sin desalinearla, y el título explica qué significa. */
 .attendance-provisional { margin-left: 6px; color: var(--tsm-fg-faint); font-size: 10.5px; font-weight: 600; text-decoration: none; }
 .attendance-register__pagination { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding: 16px; }
 .attendance-register__pagination > span { margin-right: auto; color: var(--tsm-fg-subtle); }
@@ -129,9 +106,6 @@
 .attendance-person-name { color: var(--tsm-fg-default); font-weight: 600; }
 .attendance-date { color: var(--tsm-fg-subtle); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .attendance-data-table thead th.is-number, .attendance-data-table tbody td.is-number { text-align: right; font-variant-numeric: tabular-nums; }
-/* Las cifras no se parten; los encabezados sí («Jornal para tareo»,
-   «Domingo / feriado»): sin partirse se desbordan en columnas angostas,
-   pierden la alineación a la derecha y no caen sobre sus cifras. */
 .attendance-data-table tbody td.is-number { white-space: nowrap; }
 .attendance-data-table td.is-number { font-family: var(--tsm-font-data); font-weight: 600; }
 .attendance-tag-list { display: flex; flex-wrap: wrap; gap: 4px; }
@@ -240,7 +214,6 @@ button.attendance-distribution__row:focus-visible { outline: 2px solid var(--tsm
   color: var(--tsm-fg-subtle);
   font-size: var(--tsm-type-caption);
 }
-/* Sólo la inicial: `capitalize` escribiría «Martes, 22 De Setiembre». */
 .attendance-when__date::first-letter { text-transform: uppercase; }
 .attendance-when__clock {
   color: var(--tsm-fg-default);
@@ -251,9 +224,6 @@ button.attendance-distribution__row:focus-visible { outline: 2px solid var(--tsm
   letter-spacing: -.02em;
 }
 
-/* ----- Resumen -----
-   Cada cifra lleva el mismo punto de color con el que la tabla marca esa
-   misma gente: la tira y la lista hablan del mismo estado. */
 .attendance-summary .summary-cell span i.is-in { background: var(--att-in); }
 .attendance-summary .summary-cell span i.is-out { background: var(--att-out); }
 .attendance-summary .summary-cell span i.is-none { background: var(--att-none); }
@@ -274,9 +244,6 @@ button.attendance-distribution__row:focus-visible { outline: 2px solid var(--tsm
 .attendance-link.is-online { color: var(--att-in); }
 .attendance-link.is-offline { color: var(--tsm-danger-fg); }
 
-/* ----- Estado del terminal -----
-   Es el estado de la instalación, no una cifra de la jornada: vive en la
-   cabecera, junto a la hora, y lleva al detalle del equipo. */
 .attendance-device-chip {
   display: inline-flex;
   align-items: center;
@@ -313,9 +280,6 @@ button.attendance-distribution__row:focus-visible { outline: 2px solid var(--tsm
 .attendance-device-chip.is-online .attendance-device-chip__dot { background: var(--att-in); }
 .attendance-device-chip.is-offline .attendance-device-chip__dot { background: var(--att-none); }
 
-/* ----- Aviso de terminal sin comunicación -----
-   El servidor conoce la hora del último contacto, pero no la causa. La
-   pantalla informa ese hecho y dice qué revisar. */
 .attendance-outage {
   display: flex;
   align-items: flex-start;
@@ -337,17 +301,11 @@ button.attendance-distribution__row:focus-visible { outline: 2px solid var(--tsm
 }
 .attendance-outage .button { flex: 0 0 auto; align-self: center; }
 
-/* ----- Tablero: la tabla manda, el feed acompaña -----
-   Las dos columnas miden lo mismo y cada una desplaza por dentro. Antes la
-   tabla se cortaba a una altura y el feed a otra, y debajo del panel corto
-   quedaba un hueco de lienzo del alto de la diferencia. */
 .attendance-board {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 320px;
   align-items: stretch;
   gap: var(--tsm-space-4);
-  /* Alto explícito, no máximo: es lo que hace que las dos columnas midan igual
-     y desplacen por dentro en vez de estirarse con el contenido. */
   height: clamp(420px, calc(100dvh - 300px), 980px);
 }
 .attendance-board > section { grid-column: 1; grid-row: 1; }
@@ -378,7 +336,6 @@ button.attendance-distribution__row:focus-visible { outline: 2px solid var(--tsm
   margin-left: auto;
 }
 
-/* ----- Tabla del personal ----- */
 .attendance-table th.is-time,
 .attendance-table td.is-time {
   text-align: right;
@@ -387,15 +344,9 @@ button.attendance-distribution__row:focus-visible { outline: 2px solid var(--tsm
 }
 .attendance-table td.is-soft { color: var(--tsm-fg-subtle); }
 .attendance-table .is-empty { color: var(--tsm-fg-faint); }
-/* La persona que sigue dentro es la fila que el turno consulta: su hora de
-   ingreso va en el peso del texto, no en un color de fondo que teñiría un
-   tercio de la tabla. */
 .attendance-table tr.is-in td.is-time:first-of-type { color: var(--tsm-fg-default); font-weight: 600; }
 .attendance-table tr.is-none th[scope="row"] { opacity: .78; }
 
-/* Tardanza y horas extras son hechos, no faltas: se señalan con el
-   color de aviso y con texto —«30 min tarde»—, nunca sólo con color, que no
-   llega a quien no lo distingue. */
 .attendance-late { color: var(--att-none); font-weight: 600; }
 .attendance-late small {
   display: block;
@@ -407,9 +358,6 @@ button.attendance-distribution__row:focus-visible { outline: 2px solid var(--tsm
 }
 .attendance-overtime { color: var(--att-out); font-weight: 700; }
 
-/* El nombre es el ancla de la fila. Las iniciales en un círculo no añadían
-   información —no hay foto detrás— y comían el ancho que ahora usa la barra
-   de la jornada. */
 .attendance-identity {
   display: block;
   width: 100%;
@@ -458,12 +406,6 @@ button.attendance-distribution__row:focus-visible { outline: 2px solid var(--tsm
   letter-spacing: .02em;
 }
 
-/* ----- La jornada como barra -----
-   Un mismo eje para todas las filas: así la posición significa hora y dos
-   personas se comparan sin leer un número. Verde es jornal, azul es lo que
-   pasó de la hora de salida, la franja clara es el horario del grupo y la
-   línea vertical es ahora. El color nunca va solo: las horas exactas están
-   en las columnas de al lado y la barra lleva su resumen en `aria-label`. */
 .attendance-table th.col-shift { min-width: 190px; padding-inline: 18px; text-align: center; }
 .attendance-table td.col-shift { padding-inline: 18px; }
 .shift-scale {
@@ -506,8 +448,6 @@ button.attendance-distribution__row:focus-visible { outline: 2px solid var(--tsm
   opacity: .45;
 }
 
-/* Estado de presencia: misma familia que .status-badge, con el punto que ya
-   usa el resto del sistema para "hay señal / no hay señal". */
 .attendance-state {
   display: inline-flex;
   align-items: center;
@@ -541,9 +481,6 @@ button.attendance-distribution__row:focus-visible { outline: 2px solid var(--tsm
   color: var(--att-excused);
 }
 
-/* ----- Jornada justificada -----
-   El motivo por el que alguien no marchó, y el formulario para ponerlo. Vive
-   en el cajón de la persona porque es ahí donde se ve el problema. */
 .attendance-drawer__excuse {
   margin: 12px 0 0;
   padding: 10px 12px;
@@ -591,7 +528,6 @@ button.attendance-distribution__row:focus-visible { outline: 2px solid var(--tsm
 .attendance-justify__actions { display: flex; gap: 8px; }
 .attendance-justify__actions .button { flex: 1; }
 
-/* ----- Movimientos ----- */
 .attendance-feed { margin: 0; padding: 0 10px; list-style: none; }
 .attendance-feed__empty { padding: 14px; }
 .attendance-move {
@@ -616,8 +552,6 @@ button.attendance-distribution__row:focus-visible { outline: 2px solid var(--tsm
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
-/* El riel no es decoración: es la única marca de sentido en una fila que por
-   lo demás se lee igual para un ingreso y para una salida. */
 .attendance-move__rail {
   width: 3px;
   height: 22px;
@@ -642,8 +576,6 @@ button.attendance-distribution__row:focus-visible { outline: 2px solid var(--tsm
 }
 .attendance-move__type { display: inline-flex; align-items: center; justify-content: flex-end; gap: 4px; min-width: 0; font-size: 10.5px; font-weight: 700; white-space: nowrap; }
 .attendance-move__type svg { flex: none; }
-/* Corte por hora: una línea con la hora encima del tramo, para que la ráfaga
-   de la entrada o de la salida se vea como tal y no como sesenta filas. */
 .attendance-feed__hour {
   display: flex;
   align-items: center;
@@ -663,14 +595,11 @@ button.attendance-distribution__row:focus-visible { outline: 2px solid var(--tsm
 .attendance-feed li:first-child.attendance-feed__hour { padding-top: 2px; }
 .attendance-move.is-in .attendance-move__type { color: var(--att-in); }
 .attendance-move.is-out .attendance-move__type { color: var(--att-exit); }
-/* Marcación recién llegada: se resalta en su lugar de la lista y se apaga
-   sola. Reemplaza al aviso flotante, que repetía lo mismo dos veces. */
 .attendance-move.is-fresh { animation: attendance-move-fresh 8s ease-out both; }
 .attendance-move.is-fresh.is-in { --fresh: var(--att-in-bg); }
 .attendance-move.is-fresh.is-out { --fresh: var(--att-exit-bg); }
 @keyframes attendance-move-fresh { 0%, 60% { background: var(--fresh); } 100% { background: transparent; } }
 
-/* ----- Cajón de detalle ----- */
 .attendance-drawer {
   position: fixed;
   inset: 0;
@@ -771,7 +700,6 @@ button.attendance-distribution__row:focus-visible { outline: 2px solid var(--tsm
 }
 .attendance-drawer__justify { display: inline-flex; margin-top: 14px; }
 
-/* La regla aplicada, en voz baja y pegada a las cifras que explica. */
 .attendance-drawer__rule {
   margin: 8px 0 0;
   color: var(--tsm-fg-subtle);
@@ -849,7 +777,6 @@ button.attendance-distribution__row:focus-visible { outline: 2px solid var(--tsm
   .attendance-history__axis span:not(:first-child):not(:last-child) { display: none; }
 }
 
-/* ----- Adaptación ----- */
 .attendance-export-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px; padding: 12px 16px; }
 .attendance-export-toolbar .attendance-register__hint { flex: 1 1 320px; }
 .attendance-export-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
@@ -859,25 +786,13 @@ button.attendance-distribution__row:focus-visible { outline: 2px solid var(--tsm
 .attendance-production-export label { display: grid; gap: 5px; color: var(--tsm-fg-subtle); font-size: 12px; font-weight: 600; }
 .attendance-production-export input, .attendance-production-export select { min-height: 38px; min-width: 150px; padding: 0 10px; border: 1px solid var(--tsm-border); border-radius: 5px; background: var(--tsm-bg-surface); color: var(--tsm-fg-default); }
 .attendance-production-export .button { min-height: 38px; }
-/* El bloque de cierre del panel: con el borde superior separando y su propio
-   aire abajo, en vez de quedar pegado al filo de la tarjeta. */
 .attendance-report-calendar {
   margin-top: 4px;
   padding: 14px 16px 16px;
   border-top: 1px solid var(--tsm-line-panel);
 }
 .attendance-report-calendar .attendance-register__note { padding: 0; }
-/* ===== CALENDARIO DEL MES =====
-   Excepción de estilo acordada con el dueño del sistema: el resto del MES es
-   deliberadamente sobrio, y este calendario puede tener más color. La regla
-   que se mantiene es que **el color siempre significa algo** y nunca va solo:
-   ámbar es feriado, verde es jornada completa, violeta es domingo sin jornada
-   programada, y cada uno lleva su texto al lado. Todo sale de los tokens, así
-   que el tema oscuro no necesita reglas propias. */
 
-/* ----- Banda del mes -----
-   Es lo primero que se busca al entrar, así que es lo único que se pinta
-   fuerte: un barrido de marca con el mes, la navegación y el resumen. */
 .attendance-calendar__band {
   display: flex;
   align-items: center;
@@ -943,7 +858,6 @@ button.attendance-distribution__row:focus-visible { outline: 2px solid var(--tsm
 }
 .attendance-calendar__summary .is-review strong { color: #ffd479; }
 
-/* ----- Retícula del mes ----- */
 .attendance-calendar {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 286px;
@@ -983,8 +897,6 @@ button.attendance-distribution__row:focus-visible { outline: 2px solid var(--tsm
 .attendance-calendar__day:hover { border-color: var(--tsm-border-selected); background: var(--tsm-bg-hover); }
 .attendance-calendar__day:focus-visible { outline: 2px solid var(--tsm-border-focus); outline-offset: 2px; }
 
-/* Domingo: no es una excepción que revisar, es la regla de la semana. Por eso
-   lleva un tinte propio y no el tono de aviso. */
 .attendance-calendar__day.is-sunday {
   border-color: var(--tsm-alt-border);
   background: var(--tsm-alt-bg);
@@ -997,7 +909,6 @@ button.attendance-distribution__row:focus-visible { outline: 2px solid var(--tsm
 }
 .attendance-calendar__day.is-holiday .attendance-calendar__number { color: var(--tsm-warning-fg); }
 
-/* Hoy lleva el número en un disco de marca: se encuentra sin leer nada. */
 .attendance-calendar__day.is-today .attendance-calendar__number {
   display: inline-flex;
   width: 22px;
@@ -1044,8 +955,6 @@ button.attendance-distribution__row:focus-visible { outline: 2px solid var(--tsm
   font-style: normal;
   font-weight: 700;
 }
-/* La proporción del día al pie de la celda: completas, por revisar y el
-   resto. Es el mismo dato del texto, en la forma que se compara sin leer. */
 .attendance-calendar__meter {
   position: absolute;
   right: 9px;
@@ -1062,7 +971,6 @@ button.attendance-distribution__row:focus-visible { outline: 2px solid var(--tsm
 .attendance-calendar__meter .is-review { background: var(--tsm-warning-fg); }
 .attendance-calendar__meter .is-rest { background: var(--tsm-border-strong); }
 
-/* ----- Detalle del día elegido ----- */
 .attendance-calendar__detail {
   padding: 14px 16px 16px;
   border: 1px solid var(--tsm-border);
@@ -1129,7 +1037,6 @@ button.attendance-distribution__row:focus-visible { outline: 2px solid var(--tsm
 }
 .attendance-calendar__form .button { width: 100%; }
 
-/* ----- Leyenda ----- */
 .attendance-calendar__legend { display: flex; align-items: center; gap: 6px; padding-top: 0; }
 .attendance-calendar__legend span {
   width: 11px;
@@ -1160,14 +1067,10 @@ button.attendance-distribution__row:focus-visible { outline: 2px solid var(--tsm
 .attendance-shift-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .attendance-drawer__shift { margin: 2px 0 14px; }
 
-/* Con poco ancho la barra sería ilegible y comería el espacio de las horas,
-   que es el dato exacto: se retira y la tabla queda en sus cifras. */
 @media (max-width: 1180px) {
   .attendance-table th.col-shift,
   .attendance-table td.col-shift { display: none; }
 }
-/* En una columna el alto compartido pierde sentido: cada panel vuelve a medir
-   lo que ocupa y el desplazamiento es el de la página. */
 @media (max-width: 1180px) {
   .attendance-board {
     grid-template-columns: minmax(0, 1fr);
@@ -1206,9 +1109,6 @@ button.attendance-distribution__row:focus-visible { outline: 2px solid var(--tsm
   .attendance-drawer__sections { display: block; }
 }
 
-/* ===== REVISIÓN DEL MÓDULO =====
-   La densidad cambia con el espacio disponible; ningún dato obliga a mover
-   la página horizontalmente. Los encabezados siguen en el DOM al usar fichas. */
 .attendance-page { --att-hairline: var(--tsm-line-inner); }
 .attendance-page .attendance-nav {
   border-radius: 8px;
@@ -1299,7 +1199,6 @@ button.attendance-distribution__row:focus-visible { outline: 2px solid var(--tsm
 .attendance-data-table--schedules .att-col-hours { width: 12%; }
 .attendance-data-table--schedules .att-col-people-status { width: 10%; }
 
-/* Editor de horario: una fila por día de la semana. */
 .attendance-editor-dialog--schedule { width: min(760px, calc(100vw - 32px)); }
 .attendance-schedule-days { width: 100%; margin: 8px 0 4px; border-collapse: collapse; font-size: var(--tsm-type-caption); }
 .attendance-schedule-days th,
@@ -1321,7 +1220,6 @@ button.attendance-distribution__row:focus-visible { outline: 2px solid var(--tsm
   .attendance-schedule-days .is-number { text-align: left; }
 }
 
-/* Calendario como una única hoja de trabajo, con divisiones constantes. */
 .attendance-calendar__band {
   margin: 16px 16px 8px;
   padding: 16px 18px;
@@ -1467,8 +1365,6 @@ button.attendance-distribution__row:focus-visible { outline: 2px solid var(--tsm
   .attendance-data-table--with-actions td.row-actions { grid-column: -2 / -1; text-align: right !important; }
 }
 
-/* Tareo: persona × día, como la hoja de pago. La tabla se desplaza sola en
-   horizontal; la columna del colaborador queda fija para no perder la fila. */
 .attendance-timesheet { margin: 0 16px 12px; overflow: auto; max-height: min(70vh, 900px); border: 1px solid var(--tsm-line-panel); border-radius: var(--tsm-radius-control); background: var(--tsm-bg-surface); }
 .attendance-timesheet__table { border-collapse: separate; border-spacing: 0; font-size: 12.5px; font-variant-numeric: tabular-nums; }
 .attendance-timesheet__table th,
@@ -1497,7 +1393,6 @@ thead .attendance-timesheet__who { z-index: 3; }
 }
 .attendance-timesheet__table tr.attendance-timesheet__block th { position: sticky; left: 0; padding: 6px 10px; background: var(--tsm-bg-muted); color: var(--tsm-fg-default); font-size: 11px; font-weight: 700; letter-spacing: .06em; text-align: left; text-transform: uppercase; }
 
-/* Horas del día: lo que marcó, el motivo y las horas que se pagan. */
 .attendance-day-hours section { padding: 10px 0; border-bottom: 1px solid var(--tsm-line-inner); }
 .attendance-day-hours h3 { margin: 0 0 8px; font-family: var(--tsm-font-display); font-size: 14px; }
 .attendance-day-hours .attendance-register__filters { padding: 0; }
@@ -1516,9 +1411,6 @@ thead .attendance-timesheet__who { z-index: 3; }
 .attendance-timesheet__name:focus-visible { outline: 2px solid var(--tsm-border-focus); outline-offset: 2px; }
 .attendance-timesheet__inactive { color: var(--tsm-danger-fg); font-weight: 700; }
 
-/* Tareo · estados de la celda. Lo que hay que corregir se ve fuerte; lo
-   explicado, suave. Un día ajustado a mano vuelve a verse normal, con una marca
-   en la esquina que avisa que la cifra se cambió. */
 .attendance-timesheet__table td.is-review { background: var(--tsm-warning-bg); color: var(--tsm-warning-fg); font-weight: 700; }
 .attendance-timesheet__table td.is-pending { box-shadow: inset 0 0 0 1px var(--tsm-warning-border); }
 .attendance-timesheet__table td.is-no-record { background: var(--tsm-danger-bg); color: var(--tsm-danger-fg); font-weight: 600; }
@@ -1527,7 +1419,6 @@ thead .attendance-timesheet__who { z-index: 3; }
 .attendance-timesheet__table td.is-justified { background: var(--tsm-alt-bg); color: var(--tsm-alt-fg); font-weight: 600; }
 .attendance-timesheet__table td.is-adjusted { position: relative; color: var(--tsm-fg-default); font-weight: 700; }
 .attendance-timesheet__table td.is-adjusted::after { content: ''; position: absolute; top: 0; right: 0; border-style: solid; border-width: 0 9px 9px 0; border-color: transparent var(--tsm-success-fg) transparent transparent; pointer-events: none; }
-/* Intenso sólo lo que se filtró en la leyenda: es lo que se está corrigiendo. */
 .attendance-timesheet__table td.is-focused.is-review { background: color-mix(in srgb, var(--tsm-warning-fg) 26%, var(--tsm-bg-surface)); font-weight: 800; box-shadow: inset 0 0 0 1px var(--tsm-warning-border); }
 .attendance-timesheet__table td.is-focused.is-no-record { background: color-mix(in srgb, var(--tsm-danger-fg) 22%, var(--tsm-bg-surface)); font-weight: 800; box-shadow: inset 0 0 0 1px var(--tsm-danger-border); }
 .attendance-timesheet__table td.is-focused.is-late,
@@ -1536,12 +1427,10 @@ thead .attendance-timesheet__who { z-index: 3; }
 .attendance-timesheet__table td.is-focused.is-adjusted { background: color-mix(in srgb, var(--tsm-success-fg) 18%, var(--tsm-bg-surface)); box-shadow: inset 0 0 0 1px var(--tsm-success-border); }
 .attendance-timesheet__table td.is-dim { opacity: .28; }
 
-/* «Mostrar solo incidencias» alineada con los campos, no con sus rótulos. */
 .attendance-register__filters .attendance-timesheet__toggle { flex-direction: row; align-items: center; align-self: flex-end; gap: 8px; min-width: 0; min-height: 34px; color: var(--tsm-fg-default); font-size: 12.5px; }
 .attendance-register__filters .attendance-timesheet__apply { min-height: 34px; margin-left: -6px; white-space: nowrap; }
 .attendance-register__filters .attendance-timesheet__toggle input[type='checkbox'] { width: 16px; height: 16px; min-height: 0; flex: none; margin: 0; padding: 0; accent-color: var(--tsm-fg-brand); }
 
-/* La leyenda es el filtro: se pulsan uno o varios estados. */
 .attendance-timesheet__legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 0 16px 10px; color: var(--tsm-fg-subtle); font-size: var(--tsm-type-caption); }
 .attendance-timesheet__legend-title { margin-right: 2px; color: var(--tsm-fg-default); font-weight: 700; }
 .attendance-timesheet__legend button { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 4px 10px; border: 1px solid var(--tsm-border); border-radius: 999px; background: var(--tsm-bg-surface); color: var(--tsm-fg-default); font: inherit; cursor: pointer; }
@@ -1561,7 +1450,6 @@ thead .attendance-timesheet__who { z-index: 3; }
 .attendance-timesheet__legend i.is-adjusted::after { content: ''; position: absolute; top: -1px; right: -1px; border-style: solid; border-width: 0 7px 7px 0; border-color: transparent var(--tsm-success-fg) transparent transparent; }
 .attendance-timesheet__legend i.is-special { background: var(--tsm-bg-surface-sunken); }
 
-/* Estado de una persona desde el tareo. */
 .attendance-person-status { display: grid; gap: 16px; }
 .attendance-person-status__who { display: flex; align-items: center; gap: 12px; }
 .attendance-person-status__who .attendance-avatar { width: 44px; height: 44px; flex: none; font-size: 14px; }
@@ -1573,19 +1461,12 @@ thead .attendance-timesheet__who { z-index: 3; }
 .attendance-person-status__facts { display: grid; gap: 6px; margin: 0; padding: 12px 14px 12px 30px; border: 1px solid var(--tsm-line-inner); border-radius: var(--tsm-radius-control); background: var(--tsm-bg-surface-subtle); color: var(--tsm-fg-muted); font-size: 13px; line-height: 1.45; }
 .attendance-person-status__actions { display: flex; justify-content: flex-end; gap: 8px; }
 
-/* ------------------------------------------------------------------------
-   Refinamiento del módulo (2026-09-25). Tablas reales en escritorio —las
-   tarjetas quedan para el teléfono—, filas de una sola lectura, filtros a
-   la vista en vez de escondidos y notas de una línea. Tokens del sistema;
-   el Tareo no se toca.
-   ------------------------------------------------------------------------ */
 .attendance-register__lead { margin: 0; padding: 11px 16px; border-bottom: 1px solid var(--tsm-line-inner); color: var(--tsm-fg-subtle); font-size: var(--tsm-type-caption); line-height: 1.5; }
 .attendance-register__intro .attendance-register__lead { flex: 1; border-bottom: 0; }
 .attendance-register__notice { margin: 10px 16px 0; padding: 8px 12px; border: 1px solid var(--tsm-success-border); border-radius: var(--tsm-radius-control); background: var(--tsm-success-bg); color: var(--tsm-success-fg); font-size: 12.5px; font-weight: 600; }
 .attendance-register__hint { flex: 1 1 260px; align-self: center; margin: 0; color: var(--tsm-fg-subtle); font-size: var(--tsm-type-caption); line-height: 1.5; }
 .attendance-register__details { padding-top: 4px; }
 
-/* Control segmentado: opciones excluyentes con su conteo. */
 .attendance-filter-group { display: flex; flex-direction: column; gap: 5px; color: var(--tsm-fg-subtle); font-size: var(--tsm-type-caption); font-weight: 600; }
 .attendance-segmented { display: inline-flex; min-height: 34px; padding: 2px; border: 1px solid var(--tsm-border); border-radius: var(--tsm-radius-control); background: var(--tsm-bg-surface-sunken); }
 .attendance-segmented button { display: inline-flex; align-items: center; gap: 6px; padding: 0 11px; border: 0; border-radius: 3px; background: transparent; color: var(--tsm-fg-subtle); font: inherit; font-size: 12.5px; font-weight: 600; white-space: nowrap; cursor: pointer; transition: background-color .12s ease, color .12s ease; }
@@ -1595,14 +1476,12 @@ thead .attendance-timesheet__who { z-index: 3; }
 .attendance-segmented__count { min-width: 18px; padding: 0 5px; border-radius: 3px; background: var(--tsm-bg-muted); color: var(--tsm-fg-subtle); font-size: 11px; font-variant-numeric: tabular-nums; text-align: center; }
 .attendance-segmented button[aria-pressed="true"] .attendance-segmented__count { background: var(--tsm-bg-selected); color: var(--tsm-fg-brand); }
 
-/* Barra entre el resumen y la tabla: presentación y totales del rango. */
 .attendance-toolbar { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 10px 24px; padding: 4px 16px 12px; }
 .attendance-inline-figures { display: flex; flex-wrap: wrap; gap: 4px 22px; margin: 0; }
 .attendance-inline-figures div { display: flex; align-items: baseline; gap: 6px; }
 .attendance-inline-figures dt { color: var(--tsm-fg-subtle); font-size: var(--tsm-type-caption); }
 .attendance-inline-figures dd { margin: 0; color: var(--tsm-fg-default); font-weight: 700; font-variant-numeric: tabular-nums; }
 
-/* Tablas: una fila, una lectura. */
 .attendance-data-table--people { min-width: 1120px; }
 .attendance-data-table--devices { min-width: 1080px; }
 .attendance-data-table--history { min-width: 980px; }
@@ -1626,7 +1505,6 @@ thead .attendance-timesheet__who { z-index: 3; }
 .attendance-name-button:hover { color: var(--tsm-fg-brand); text-decoration: underline; text-underline-offset: 2px; }
 .attendance-name-button:focus-visible { outline: 2px solid var(--tsm-border-focus); outline-offset: 2px; border-radius: 2px; }
 
-/* Detalle de una jornada. */
 .attendance-detail section { padding: 12px 0 0; }
 .attendance-detail h3 { margin: 0 0 8px; font-family: var(--tsm-font-display); font-size: 14px; }
 .attendance-detail p { margin: 0 0 6px; font-size: 12.5px; }
@@ -1643,13 +1521,11 @@ thead .attendance-timesheet__who { z-index: 3; }
 .attendance-detail__marks th { color: var(--tsm-fg-subtle); font-size: 11px; font-weight: 600; }
 .attendance-detail__marks td:last-child { color: var(--tsm-warning-fg); }
 
-/* Estado de la persona dentro de Editar: se ve y se cambia desde ahí. */
 .attendance-person-state { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 4px; padding: 12px 14px; border: 1px solid var(--tsm-line-panel); border-radius: var(--tsm-radius-control); background: var(--tsm-bg-surface-subtle); }
 .attendance-person-state > div { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .attendance-person-state p { margin: 0; color: var(--tsm-fg-subtle); font-size: 12.5px; line-height: 1.45; }
 .attendance-person-state .button { flex: none; }
 
-/* Calendario: cifras neutras; el color sólo en el número que lo amerita. */
 .attendance-calendar__figures .is-complete,
 .attendance-calendar__figures .is-review { background: transparent; }
 .attendance-calendar__people { margin-top: 14px; }
@@ -1669,7 +1545,6 @@ thead .attendance-timesheet__who { z-index: 3; }
   .attendance-data-table--people, .attendance-data-table--devices, .attendance-data-table--history { min-width: 0; }
 }
 
-/* Anchos de Personal y de las acciones: los dos botones caben sin cortarse. */
 .attendance-data-table--people .att-col-person { width: 17%; }
 .attendance-data-table--people .att-col-document { width: 8%; }
 .attendance-data-table--people .att-col-group { width: 8%; }
@@ -1686,8 +1561,6 @@ thead .attendance-timesheet__who { z-index: 3; }
 .attendance-data-table--devices td:nth-child(3),
 .attendance-data-table--devices td:nth-child(4) { white-space: nowrap; }
 
-/* Editar personal: bloques alineados en una retícula de tres columnas, el
-   horario con su botón en la misma fila y el guardado siempre a la vista. */
 .attendance-editor-dialog--person { width: min(880px, calc(100vw - 32px)); max-height: min(820px, calc(100dvh - 32px)); }
 .attendance-person-editor { display: flex; flex-direction: column; gap: 14px; }
 .attendance-person-editor__form { display: flex; flex-direction: column; gap: 14px; outline: none; }
@@ -1722,11 +1595,6 @@ thead .attendance-timesheet__who { z-index: 3; }
 .attendance-data-table--people thead th,
 .attendance-data-table--devices thead th { white-space: nowrap; }
 
-/* ------------------------------------------------------------------------
-   Horarios: la hora como un solo campo «08:30 a 18:30», con el estilo de los
-   demás controles, y el refrigerio como interruptor. Un día libre dice
-   «Descanso» en vez de mostrar campos apagados.
-   ------------------------------------------------------------------------ */
 .attendance-schedule-days { font-size: 12.5px; }
 .attendance-schedule-days th,
 .attendance-schedule-days td { padding: 7px 10px 7px 0; }
@@ -1745,7 +1613,6 @@ thead .attendance-timesheet__who { z-index: 3; }
 .attendance-time-range__next { margin-left: 4px; padding: 1px 5px; border-radius: 3px; background: var(--tsm-info-bg); color: var(--tsm-info-fg); font-size: 10.5px; font-style: normal; font-weight: 700; white-space: nowrap; }
 .attendance-schedule-days__break { display: inline-flex; align-items: center; gap: 10px; }
 
-/* Interruptor: la casilla nativa sigue ahí para el teclado y el lector. */
 .attendance-switch { position: relative; display: inline-flex; flex: none; width: 30px; height: 18px; cursor: pointer; }
 .attendance-switch input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .attendance-switch span { position: absolute; inset: 0; border-radius: 999px; background: var(--tsm-border-strong); transition: background-color .12s ease; pointer-events: none; }
@@ -1754,11 +1621,6 @@ thead .attendance-timesheet__who { z-index: 3; }
 .attendance-switch input:checked + span::after { transform: translateX(12px); }
 .attendance-switch input:focus-visible + span { outline: 2px solid var(--tsm-border-focus); outline-offset: 2px; }
 
-/* ------------------------------------------------------------------------
-   Calendario: encabezado claro (mes y vista), cifras en línea, domingos en
-   gris y no en violeta —el violeta queda para los cumpleaños—, y la última
-   semana completa en vez de un bloque gris.
-   ------------------------------------------------------------------------ */
 .attendance-calendar__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; padding: 14px 16px; border-bottom: 1px solid var(--tsm-line-inner); }
 .attendance-calendar__head .attendance-calendar__month strong { min-width: 190px; font-family: var(--tsm-font-display); font-size: 21px; font-weight: 600; letter-spacing: -.02em; color: var(--tsm-fg-default); }
 .attendance-calendar__head .attendance-calendar__month button { width: 32px; height: 32px; border: 1px solid var(--tsm-border); border-radius: var(--tsm-radius-control); background: var(--tsm-bg-surface); color: var(--tsm-fg-default); }
@@ -1781,7 +1643,6 @@ thead .attendance-timesheet__who { z-index: 3; }
 .attendance-calendar__legend .is-sunday { border-color: var(--tsm-border); background: var(--tsm-bg-surface-subtle); }
 .attendance-calendar__legend .is-birthday { border-color: var(--tsm-alt-border); background: var(--tsm-alt-bg); }
 
-/* Vista de cumpleaños: nombres en el día, en violeta. */
 .attendance-calendar__birthdays { display: flex; flex-direction: column; gap: 3px; min-width: 0; margin-top: 2px; }
 .attendance-calendar__birthdays span { overflow: hidden; padding: 2px 6px; border-left: 2px solid var(--tsm-alt-fg); border-radius: 0 3px 3px 0; background: var(--tsm-alt-bg); color: var(--tsm-alt-fg); font-size: 11px; font-weight: 600; line-height: 1.3; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
 .attendance-calendar__birthdays em { color: var(--tsm-alt-fg); font-size: 10.5px; font-style: normal; font-weight: 700; text-align: left; }
@@ -1800,7 +1661,6 @@ thead .attendance-timesheet__who { z-index: 3; }
 .attendance-calendar__people--month li.is-today time { background: var(--tsm-alt-fg); color: var(--tsm-bg-surface); }
 .attendance-calendar__people--month { margin-top: 18px; }
 
-/* Ajustes de escritorio: las vistas densas aprovechan el ancho disponible. */
 @media (min-width: 1201px) {
   .attendance-report-panel .attendance-register__refresh--compact { display: none; }
   .attendance-today__detail-note,
@@ -1989,19 +1849,15 @@ thead .attendance-timesheet__who { z-index: 3; }
 .attendance-calendar__day.is-sunday { border-color: var(--tsm-line-inner); }
 .attendance-calendar__birthdays span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; white-space: normal; overflow-wrap: anywhere; }
 @media (max-width: 760px) { .attendance-calendar__birthdays span { display: none; } }
-/* En la vista Asistencia, un punto violeta avisa que ese día alguien cumple años. */
 .attendance-calendar__grid:not(.is-birthdays) .attendance-calendar__day.has-birthday::before { position: absolute; top: 10px; right: 10px; width: 7px; height: 7px; border-radius: 50%; background: var(--tsm-alt-fg); content: ''; }
 
-/* Sin el selector nativo: su rueda saltaba varias horas de golpe. */
 .attendance-time-range input[type='time']::-webkit-calendar-picker-indicator { display: none; }
 .attendance-time-range input[type='time'] { cursor: ns-resize; }
 
-/* Calendario: el panel del día no pasa del alto de la cuadrícula. */
 .attendance-calendar { align-items: start; }
 .attendance-calendar__people ul { max-height: 230px; }
 .attendance-calendar__people--month ol { max-height: 300px; }
 
-/* Tareo como hoja: las decisiones del periodo se mantienen junto al título. */
 .attendance-sheet-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; padding: 16px; }
 .attendance-sheet-bar__title { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-width: 0; }
 .attendance-sheet-bar h2 { margin: 0; font-size: 16px; line-height: 1.35; font-weight: 700; }
@@ -2025,7 +1881,6 @@ thead .attendance-timesheet__who { z-index: 3; }
   .attendance-timesheet__table tfoot .is-total { z-index: 4; }
 }
 
-/* Una persona reúne sus jornadas visibles, manteniendo acciones por día. */
 .attendance-incident-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; padding: 16px; }
 .attendance-incident-card { min-width: 0; border: 1px solid var(--tsm-border); border-radius: var(--tsm-radius-control); overflow: hidden; }
 .attendance-incident-card__head { display: flex; align-items: center; gap: 10px; padding: 12px; background: var(--tsm-bg-surface-subtle); border-bottom: 1px solid var(--tsm-line-inner); }
@@ -2045,7 +1900,6 @@ thead .attendance-timesheet__who { z-index: 3; }
 .attendance-incident-card__issues small { display: block; margin-top: 5px; color: var(--tsm-fg-subtle); font-size: 12px; line-height: 1.4; }
 .attendance-incident-card__actions { display: flex; flex-wrap: wrap; justify-content: end; gap: 6px; }
 
-/* Ficha en cajón lateral; el cajón de Hoy conserva su composición. */
 .attendance-drawer--side { justify-content: flex-end; padding: 0; }
 .attendance-drawer--side .attendance-drawer__panel { width: min(480px, 100%); height: 100dvh; max-height: none; border-radius: 0; border-block: 0; border-right: 0; }
 .attendance-drawer--side .attendance-drawer__body { flex: 1; }

@@ -1,4 +1,3 @@
-/* One paper panel: section rules organize the operation without nested cards. */
 .execution-panel.execution-panel--manufacturing { background: var(--tsm-bg-surface); border-radius: var(--tsm-radius-panel); }
 .execution-panel.execution-panel--manufacturing .execution-panel__body { gap: 0; padding: 0 24px 24px; }
 .execution-panel.execution-panel--manufacturing .execution-section { padding: 24px 0; border: 0; border-bottom: 1px solid var(--tsm-border); border-radius: 0; background: transparent; }

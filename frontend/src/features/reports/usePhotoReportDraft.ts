@@ -27,7 +27,6 @@ export interface PhotoReportTarget {
   number: string
   client?: string | null
   description?: string | null
-  /** Site del Packing List confirmado; el reporte lo imprime si existe. */
   site?: string | null
 }
 
@@ -35,23 +34,15 @@ export interface ReportProcess {
   key: string
   name: string
   photos: string[]
-  /** Lo que se ve en el proceso, escrito por la persona. Va bajo sus fotos. */
   description: string
 }
 
-/**
- * Fotografía añadida desde el equipo.
- *
- * No se sube a Drive, no se registra como documento de la OT y no llega a la
- * base de datos: vive en este reporte y en su borrador del navegador.
- */
 export interface LocalPhoto {
   id: string
   nombre: string
   dataUri: string
 }
 
-/** Derivado temporal de una fotografía: la instrucción y su resultado. */
 export interface PhotoDerivative {
   edit: PhotoEdit
   dataUri: string
@@ -66,15 +57,6 @@ function seedProcesses(): ReportProcess[] {
   return PROCESS_SEED.map((name, index) => ({ key: `seed-${index}`, name, photos: [], description: '' }))
 }
 
-/**
- * Ajusta los procesos del reporte al alcance real de la OT.
- *
- * Quedan MATERIA PRIMA —el material con el que la OT empieza, que todo reporte
- * documenta— y los procesos que la OT lleva, en el orden de su ruta: una OT
- * que sólo hace habilitado, armado, soldado, limpieza y galvanizado no ofrece
- * pintado ni arenado. Lo ya trabajado no se pierde: un proceso fuera de la
- * ruta que tiene fotos o descripción, o que la persona añadió, sigue al final.
- */
 export function fitToScope(current: ReportProcess[], scope: OrderScopeProcess[]): ReportProcess[] {
   const byName = new Map(current.map((process) => [process.name, process]))
   const wanted = [
@@ -96,7 +78,6 @@ export function fitToScope(current: ReportProcess[], scope: OrderScopeProcess[])
   const kept = current.filter((process) => !matched.has(process.key) && (
     process.photos.length > 0 || process.description.trim() !== '' || process.key.startsWith('custom-')
   ))
-  // Un proceso renombrado conserva su clave: la nueva casilla no la repite.
   const taken = new Set(kept.map((process) => process.key))
   return [
     ...fitted.map((process) => (taken.has(process.key) && !matched.has(process.key)
@@ -106,7 +87,6 @@ export function fitToScope(current: ReportProcess[], scope: OrderScopeProcess[])
   ]
 }
 
-// ---------------------------------------------------------------- borrador
 
 interface StoredDraft {
   v: 1
@@ -148,10 +128,6 @@ function readDraft(orderId: number): StoredDraft | null {
   }
 }
 
-/**
- * Guarda el borrador. Las fotos del equipo y los recortes son imágenes y
- * pueden no caber en el navegador: si no caben se guarda lo demás y se avisa.
- */
 function writeDraft(orderId: number, draft: StoredDraft): 'full' | 'lite' | 'none' {
   try {
     localStorage.setItem(draftKey(orderId), JSON.stringify(draft))
@@ -177,10 +153,9 @@ function writeDraft(orderId: number, draft: StoredDraft): 'full' | 'lite' | 'non
 }
 
 export function discardDraft(orderId: number) {
-  try { localStorage.removeItem(draftKey(orderId)) } catch { /* sin almacenamiento */ }
+  try { localStorage.removeItem(draftKey(orderId)) } catch {   }
 }
 
-// ------------------------------------------------------------------- hook
 
 export function usePhotoReportDraft(order: PhotoReportTarget) {
   const initial = useMemo(() => readDraft(order.id), [order.id])
@@ -200,7 +175,6 @@ export function usePhotoReportDraft(order: PhotoReportTarget) {
   const [derivatives, setDerivatives] = useState<Record<string, PhotoDerivative>>(initial?.derivatives ?? {})
   const [editing, setEditing] = useState<string | null>(null)
   const [reloading, setReloading] = useState(false)
-  // Cabecera del documento: se imprime tal cual, sin tocar la OT.
   const [structure, setStructure] = useState(
     initial?.structure ?? (order.description || '').slice(0, MAX_STRUCTURE_LENGTH),
   )
@@ -220,7 +194,6 @@ export function usePhotoReportDraft(order: PhotoReportTarget) {
     getOrderPhotos(order.id, controller.signal)
       .then((loaded) => {
         setPhotos(loaded)
-        // Un borrador puede nombrar fotos que ya no están en Drive.
         const live = new Set(loaded.map((photo) => photo.id))
         setProcesses((current) => current.map((process) => ({
           ...process,
@@ -240,15 +213,12 @@ export function usePhotoReportDraft(order: PhotoReportTarget) {
     getOrderProcessScope(order.id, controller.signal)
       .then((scope) => {
         if (controller.signal.aborted || scope.length === 0) return
-        // También sobre un borrador guardado: uno de antes traía la lista
-        // completa del catálogo aunque la OT no pasara por esos procesos.
         setProcesses((current) => fitToScope(current, scope))
       })
-      .catch(() => { /* sin alcance se mantiene la lista completa */ })
+      .catch(() => {   })
     return () => controller.abort()
   }, [order.id])
 
-  // Guardado del borrador: poco después de cada cambio.
   useEffect(() => {
     if (!touched.current) return
     const timer = window.setTimeout(() => {
@@ -279,7 +249,6 @@ export function usePhotoReportDraft(order: PhotoReportTarget) {
         const newcomers = fresh.filter((photo) => !known.has(photo.id))
         const added = newcomers.length
         const removed = current.length - survivors.length
-        // Las nuevas se muestran primero: son el motivo de haber recargado.
         if (added > 0 || removed > 0) setPhotos([...newcomers, ...survivors])
         if (removed > 0) {
           setProcesses((state) => state.map((process) => ({
@@ -307,13 +276,11 @@ export function usePhotoReportDraft(order: PhotoReportTarget) {
   const atLimit = selectedCount >= MAX_REPORT_IMAGES
   const active = processes.find((process) => process.key === activeKey) || processes[0]
 
-  // Las fotografías del equipo se muestran junto a las de Drive y se comportan igual.
   const gallery = useMemo<OtPhoto[]>(() => [
     ...localPhotos.map((photo) => ({ id: photo.id, nombre: photo.nombre, thumbnail: photo.dataUri, imagen: photo.dataUri })),
     ...photos,
   ], [localPhotos, photos])
 
-  /** Fuente para editar: la fotografía en grande, no la miniatura. */
   const sourceOf = useCallback((photoId: string): string | null => {
     const local = localPhotos.find((photo) => photo.id === photoId)
     if (local) return local.dataUri
@@ -321,7 +288,6 @@ export function usePhotoReportDraft(order: PhotoReportTarget) {
     return photo?.imagen || photo?.thumbnail || null
   }, [localPhotos, photos])
 
-  /** Lo que se ve: el derivado si lo hay, si no el original. */
   const displayOf = useCallback((photo: OtPhoto): string | null => (
     derivatives[photo.id]?.dataUri || photo.thumbnail
   ), [derivatives])
@@ -350,7 +316,6 @@ export function usePhotoReportDraft(order: PhotoReportTarget) {
     if (accepted.length > 0) {
       touch()
       setLocalPhotos((current) => [...accepted, ...current])
-      // Quedan dentro del proceso abierto, que es el que se está documentando.
       setProcesses((current) => current.map((process) => {
         if (process.key !== active.key) return process
         const take = accepted.slice(0, Math.max(0, MAX_REPORT_IMAGES - selectedCount))
@@ -366,7 +331,6 @@ export function usePhotoReportDraft(order: PhotoReportTarget) {
     touch()
     setDerivatives((current) => {
       const next = { ...current }
-      // Sin cambios no hay derivado: la fotografía vuelve a ser la original.
       if (!isEdited(edit) || !dataUri) delete next[photoId]
       else next[photoId] = { edit, dataUri }
       return next
@@ -383,7 +347,6 @@ export function usePhotoReportDraft(order: PhotoReportTarget) {
 
   function toggle(photoId: string) {
     const owner = ownerByPhoto.get(photoId)
-    // Una fotografía documenta un solo proceso: la de otro no se puede tomar.
     if (owner && owner.key !== active.key) return
     if (!owner && atLimit) return
     touch()
@@ -450,7 +413,6 @@ export function usePhotoReportDraft(order: PhotoReportTarget) {
     else setReportDate(value.slice(0, MAX_DATE_LENGTH))
   }
 
-  /** Empieza de cero: borra el borrador y vuelve a los procesos de la OT. */
   function startOver() {
     discardDraft(order.id)
     touched.current = false
@@ -466,7 +428,7 @@ export function usePhotoReportDraft(order: PhotoReportTarget) {
     setFormError(null)
     getOrderProcessScope(order.id)
       .then((scope) => { if (scope.length && !touched.current) setProcesses((current) => fitToScope(current, scope)) })
-      .catch(() => { /* sin alcance se mantiene la lista completa */ })
+      .catch(() => {   })
   }
 
   function generate() {
@@ -480,8 +442,6 @@ export function usePhotoReportDraft(order: PhotoReportTarget) {
     const selected_images = processes.flatMap((process) => process.photos.map((photoId) => {
       const photo = gallery.find((item) => item.id === photoId)
       const local = localPhotos.find((item) => item.id === photoId)
-      // El derivado manda sobre el original; una foto del equipo sin editar
-      // viaja tal cual se preparó al añadirla.
       const dataUri = derivatives[photoId]?.dataUri || local?.dataUri
       return {
         process_name: process.name,
@@ -498,7 +458,6 @@ export function usePhotoReportDraft(order: PhotoReportTarget) {
     generatePhotoReport(order.id, {
       selected_images,
       structure_custom: structure.trim().slice(0, MAX_STRUCTURE_LENGTH),
-      // Vacío significa «la fecha que ya tiene la OT»: no se inventa ninguna.
       ...(reportDate.trim() ? { date_custom: reportDate.trim().slice(0, MAX_DATE_LENGTH) } : {}),
       ...(site.trim() ? { site_custom: site.trim().slice(0, MAX_SITE_LENGTH) } : {}),
       ...(Object.keys(process_descriptions).length ? { process_descriptions } : {}),
@@ -508,7 +467,6 @@ export function usePhotoReportDraft(order: PhotoReportTarget) {
         const blob = new Blob([result.html_report], { type: 'text/html;charset=utf-8' })
         const url = URL.createObjectURL(blob)
         setReportUrl(url)
-        // Se abre en su propia pestaña para que el navegador imprima o guarde PDF.
         window.open(url, '_blank', 'noopener')
       })
       .catch((reason: unknown) => {
@@ -518,13 +476,10 @@ export function usePhotoReportDraft(order: PhotoReportTarget) {
   }
 
   return {
-    // datos
     photos, loading, error, formError, generating, reportUrl, template, processes, active,
     brokenThumbnails, localPhotos, derivatives, editing, reloading, structure, site, reportDate,
     notice, draftState, restored, ownerByPhoto, selectedCount, atLimit, gallery, editorTarget,
-    // funciones de lectura
     sourceOf, displayOf, photoById,
-    // acciones
     setActiveKey, setEditing, setBrokenThumbnails, reloadDrive, addLocalPhotos, applyEdit, toggle,
     addProcess, renameProcess, removeProcess, describeProcess, clearProcess, clearSelection, chooseTemplate,
     editHeader, startOver, generate,

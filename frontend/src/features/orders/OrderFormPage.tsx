@@ -15,17 +15,8 @@ const emptyForm: OrderMutationPayload = {
   ot: '', cliente: '', descripcion: '', fecha_iniciado: '', fecha_termino: '', estado: 'No Empezado',
 }
 
-/**
- * Cómo se completa el documento de origen: todavía sin elegir, desde el PDF
- * (analizado y revisado) o a mano, como antes.
- */
 type OriginMode = 'choose' | 'pdf' | 'manual'
 
-/**
- * En modo edición la URL trae el número de OT, no la clave interna: se
- * resuelve antes de montar el formulario, igual que en el resto de pantallas
- * de una OT.
- */
 export function OrderFormPage({ mode }: { mode: 'create' | 'edit' }) {
   if (mode === 'create') return <OrderForm mode="create" orderId={null} orderRef="" />
   return <OrderEditForm />
@@ -45,9 +36,6 @@ function OrderForm({ mode, orderId, orderRef }: {
 }) {
   const navigate = useNavigate()
   const [form, setForm] = useState<OrderMutationPayload>(emptyForm)
-  // Las fechas tal como se cargaron. Sin ellas no hay forma de distinguir
-  // «abrió el formulario y guardó» de «movió el compromiso», y es justo esa
-  // diferencia la que decide si hace falta explicar el cambio.
   const [loadedDates, setLoadedDates] = useState({ start: '', end: '' })
   const [origin, setOrigin] = useState<OrderOrigin | null>(null)
   const [originMode, setOriginMode] = useState<OriginMode>('choose')
@@ -57,9 +45,6 @@ function OrderForm({ mode, orderId, orderRef }: {
   const [loading, setLoading] = useState(mode === 'edit')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<ApiClientError | Error | null>(null)
-  // Recordatorio de vencimiento: recurso aparte de la OT (no la versiona).
-  // `null` mientras no se sabe; `false` si el servidor aún no tiene avisos o
-  // la sesión no puede cambiarlo.
   const [reminder, setReminder] = useState<DueReminder | false | null>(null)
   const [reminderDraft, setReminderDraft] = useState({ enabled: true, days: '' })
 
@@ -135,10 +120,6 @@ function OrderForm({ mode, orderId, orderRef }: {
           : 'El PDF no se pudo analizar. Reemplázalo, quítalo o continúa sin documento.'))
         return
       }
-      // Con documento, lo documental viaja revisado y completo; los cinco
-      // campos manuales no se envían para no competir con él. En el alta, el
-      // código, el cliente y la descripción de la OT son los del documento: no
-      // se piden dos veces. Una OT existente conserva los suyos.
       const datos = review.data
       const code = (datos.doc_numero || '').trim().toUpperCase()
       const client = (datos.cliente_documental || '').trim()
@@ -166,13 +147,10 @@ function OrderForm({ mode, orderId, orderRef }: {
     }
     setSaving(true)
     try {
-      // Primero el aviso: si falla, no se guardó nada y se puede reintentar
-      // sin chocar con la versión de la OT.
       if (mode === 'edit' && reminder && (reminderDraft.enabled !== reminder.enabled || reminderDays !== reminder.days)) {
         setReminder(await saveDueReminder(orderId as number, reminderDraft.enabled, reminderDays))
       }
       const response = mode === 'create' ? await createOrder(payload) : await updateOrder(orderId as number, payload)
-      // La URL oficial de una OT es su número, también recién creada.
       navigate(orderPath(response.data.number), { replace: true })
     } catch (reason) {
       setError(reason instanceof Error ? reason : new Error('No se pudo guardar la OT.'))
@@ -183,8 +161,6 @@ function OrderForm({ mode, orderId, orderRef }: {
   const endMoved = mode === 'edit' && form.fecha_termino !== loadedDates.end
   const datesMoved = startMoved || endMoved
   const currentDocument = origin?.documento ?? null
-  // Con un PDF analizado, código, cliente y descripción se revisan en la
-  // información detectada; aquí sólo quedan las fechas de fabricación y el estado.
   const fromDocument = originMode === 'pdf' && review !== null
 
   const manualFields = <div className="order-form__origin-grid">

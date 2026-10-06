@@ -7,11 +7,6 @@ import { AppShell } from '../../app/layouts/AppShell'
 import { clearDiagnostics } from '../../shared/diagnostics'
 import type { CurrentUser } from '../../shared/types'
 
-/**
- * El buzón y el recorrido vistos desde la barra: Ayuda abre el formulario,
- * el reporte viaja con su contexto y el recorrido aparece sólo para cuentas
- * nuevas.
- */
 
 type Call = { url: string; init?: RequestInit }
 let calls: Call[] = []
@@ -30,7 +25,6 @@ beforeEach(() => {
       return json({ data: { id: 9, type: body.type, state: 'NUEVO', description: body.description } }, 201)
     }
     if (url.includes('/api/v1/onboarding/')) return json({ data: { bienvenida: { pending: false, version: 1 } } })
-    // La campana y el resto: sin datos, no interesan aquí.
     return json({ error: { code: 'X', message: 'x' } }, 500)
   }))
 })
@@ -62,7 +56,6 @@ describe('Ayuda: reportar', () => {
 
     const text = screen.getByLabelText('¿Qué está lento?')
     await actor.type(text, 'La OT tarda en abrir.')
-    // Propone la pantalla donde estaba.
     expect((screen.getByLabelText('¿Sobre qué parte del sistema?') as HTMLSelectElement).value).toBe('Órdenes de trabajo')
     await actor.click(screen.getByRole('button', { name: 'Enviar' }))
 
@@ -73,7 +66,6 @@ describe('Ayuda: reportar', () => {
     expect(body.description).toBe('La OT tarda en abrir.')
     expect(body.idempotency_key).toBeTruthy()
     expect(body.context.module).toBe('Órdenes de trabajo')
-    // La búsqueda de la URL no viaja: puede llevar texto de la persona.
     expect(body.context.path).toBe('/orders/2026-0121')
     expect(JSON.stringify(body.context)).not.toContain('section=photos')
   })
@@ -86,7 +78,6 @@ describe('Ayuda: reportar', () => {
 
     const module = screen.getByLabelText('¿Sobre qué parte del sistema?') as HTMLSelectElement
     expect(module.value).toBe('Mi perfil')
-    // Sólo sus módulos, en el orden del menú, más su perfil y «General».
     expect([...module.options].map((option) => option.textContent)).toEqual([
       'Órdenes de trabajo', 'Tareo de producción', 'Mi perfil', 'General o no estoy seguro',
     ])
@@ -98,7 +89,6 @@ describe('Ayuda: reportar', () => {
     const post = calls.find((call) => call.url.endsWith('/api/v1/support/reports'))!
     const body = JSON.parse(String(post.init!.body))
     expect(body.context.module).toBe('Tareo de producción')
-    // Dónde estaba sigue viajando aparte.
     expect(body.context.path).toBe('/profile')
   })
 

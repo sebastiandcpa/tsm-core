@@ -1,5 +1,3 @@
-// Entrada de desarrollo independiente: usa el módulo real con fixtures locales.
-// No se importa desde la aplicación ni envía peticiones al servidor.
 import { createRoot } from 'react-dom/client'
 import { MemoryRouter, Navigate, Route, Routes } from 'react-router-dom'
 import '@fontsource/figtree/latin-400.css'

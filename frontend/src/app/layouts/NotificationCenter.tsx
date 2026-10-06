@@ -12,7 +12,6 @@ import type {
   AlertItem, NotificationItem, NotificationSeverity, NotificationSource, NotificationSummary, SubscriptionCategory,
 } from '../../features/notifications/types'
 
-/** El contrato propone consultar el resumen cada minuto y al volver a la pestaña. */
 const POLL_MS = 60_000
 const MIN_REFRESH_GAP_MS = 20_000
 
@@ -20,9 +19,7 @@ type SummaryState =
   | { status: 'loading' }
   | { status: 'ready'; summary: NotificationSummary }
   | { status: 'error'; error: Error; summary: NotificationSummary | null }
-  /** La base todavía no tiene la migración de avisos: campana apagada, no «sin avisos». */
   | { status: 'schema' }
-  /** Sesión vencida o contraseña temporal: la campana no insiste. */
   | { status: 'off' }
 
 type PanelTab = 'alerts' | 'notifications'
@@ -43,7 +40,6 @@ function stopsPolling(reason: unknown) {
   return reason instanceof ApiClientError && (reason.status === 401 || reason.code === 'PASSWORD_CHANGE_REQUIRED')
 }
 
-/** `2026-09-23` → `23/09/2026`: días de planta, sin pasar por el huso del navegador. */
 function plantDay(value: string | null) {
   if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null
   return `${value.slice(8, 10)}/${value.slice(5, 7)}/${value.slice(0, 4)}`
@@ -59,10 +55,6 @@ function sourceNames(sources: NotificationSource[]) {
   return sources.map((source) => SOURCE_LABELS[source.source] || source.source).join(', ')
 }
 
-/**
- * «Incidencia de producción en la OT 2026-0122» → «Incidencia de producción».
- * La OT ya va en su propia línea, como referencia; repetirla alarga el título.
- */
 function shortTitle(title: string, orderNumber?: string | null) {
   if (!orderNumber) return title
   const suffix = ` en la OT ${orderNumber}`
@@ -71,7 +63,6 @@ function shortTitle(title: string, orderNumber?: string | null) {
 
 const CLOCK = new Intl.DateTimeFormat('es-PE', { hour: '2-digit', minute: '2-digit', timeZone: BUSINESS_TIME_ZONE })
 
-/** La hora dentro de su grupo de día: «ahora», «12 min», «3 h» o «16:02». */
 function rowTime(value: string) {
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return ''
@@ -84,7 +75,6 @@ function rowTime(value: string) {
   return CLOCK.format(date)
 }
 
-/** «Hoy», «Ayer» o la fecha, para agrupar por día de planta. */
 function dayLabel(value: string) {
   const key = businessDayKey(value)
   if (!key) return 'Sin fecha'
@@ -93,11 +83,6 @@ function dayLabel(value: string) {
   return formatBusinessDay(value) || key
 }
 
-/**
- * El resumen que alimenta el contador. Se pide al montar, cada minuto con la
- * pestaña a la vista y al volver a ella; un error no borra el último conteo
- * bueno ni lo convierte en cero.
- */
 function useNotificationSummary() {
   const [state, setState] = useState<SummaryState>({ status: 'loading' })
   const lastFetch = useRef(0)
@@ -156,14 +141,6 @@ function useNotificationSummary() {
   return { state, refresh, patch }
 }
 
-/**
- * Campana global: avisos del MES y de asistencia en un solo lugar.
- *
- * Todo lo que llega ya viene filtrado por los permisos de la sesión; la
- * campana no descarga datos de otros módulos para esconderlos después. Abrirla
- * no marca nada: leer una notificación o dar por vista una alerta es siempre
- * un gesto de la persona, y nunca resuelve lo que avisa.
- */
 export function NotificationCenter() {
   const { state, refresh, patch } = useNotificationSummary()
   const [open, setOpen] = useState(false)
@@ -215,7 +192,6 @@ export function NotificationCenter() {
 
   function toggle() {
     if (open) { setOpen(false); return }
-    // Se abre donde hay algo nuevo; si no, en las notificaciones.
     setTab(summary && summary.unseen_alert_count > 0 && summary.unread_count === 0 ? 'alerts' : 'notifications')
     setSettings(false)
     setOpen(true)
@@ -321,10 +297,6 @@ function PanelTabButton({ id, current, onSelect, label, count }: {
   </button>
 }
 
-/**
- * Una fila de aviso: título, detalle y referencia; la hora a la derecha. Sólo
- * lo que pide atención lleva color, un cuadro ámbar o rojo junto al título.
- */
 function Row({ href, severity, title, body, meta, time, unread, srPrefix, onOpen }: {
   href: string | null
   severity: NotificationSeverity
@@ -345,7 +317,7 @@ function Row({ href, severity, title, body, meta, time, unread, srPrefix, onOpen
         {srPrefix && <span className="sr-only">{srPrefix}</span>}{srPrefix && ' '}
         {title}
       </span>
-      {/* Espacios reales entre partes: el nombre accesible del enlace no los inventa. */}
+      { }
       {body && <>{' '}<span className="notifications__detail">{body}</span></>}
       {meta && <>{' '}<span className="notifications__meta">{meta}</span></>}
     </span>
@@ -370,7 +342,6 @@ function NotificationList({ onNavigate, onUnreadCount }: {
   const [loadingMore, setLoadingMore] = useState(false)
   const [actionError, setActionError] = useState<Error | null>(null)
   const [reload, setReload] = useState(0)
-  // El padre pasa una función nueva en cada render; la lista sólo se pide al abrir.
   const reportUnread = useRef(onUnreadCount)
   reportUnread.current = onUnreadCount
 
@@ -462,7 +433,6 @@ function NotificationList({ onNavigate, onUnreadCount }: {
                 unread={!item.read_at}
                 srPrefix={[item.read_at ? '' : 'Sin leer.', item.severity !== 'info' ? `${SEVERITY_TEXT[item.severity]}:` : ''].filter(Boolean).join(' ')}
                 onOpen={() => {
-                  // Abrir el aviso es leerlo; el contenido de la OT se lee allí.
                   if (!item.read_at) void markRead([item.id])
                   onNavigate()
                 }}
@@ -549,8 +519,6 @@ function AlertList({ onNavigate, onUnseenCount }: {
                 severity={alert.severity}
                 title={alert.title}
                 body={alert.body}
-                // La OT ya va en el título; repetirla abajo sólo alargaba la
-                // fila. La fecha de inicio pasa a la columna derecha.
                 meta={alert.order && !alert.title.includes(alert.order.number)
                   ? <b>OT {alert.order.number}</b>
                   : !since ? 'Vigente' : null}

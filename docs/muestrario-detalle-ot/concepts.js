@@ -1,4 +1,3 @@
-/* Alternativas de presentación. Las operaciones siguen en demo.js. */
 window.OT_STUDIO=(()=>{
   'use strict';
   const keys=['A','B','C','D'];

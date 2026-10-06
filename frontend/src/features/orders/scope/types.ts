@@ -1,9 +1,3 @@
-/**
- * Alcance operativo de la OT (`GET /api/v1/orders/:id/scope`).
- *
- * La cantidad del documento y la cantidad confirmada viajan por separado a
- * propósito: confirmar 20 torres no borra que la tabla decía 40.
- */
 
 export type ScopeGranularity = 'ESTRUCTURAS' | 'CANTIDAD'
 export type ScopeState = 'BORRADOR' | 'CONFIRMADO' | 'RETIRADO'
@@ -29,7 +23,6 @@ export interface ScopeSubOt {
   orden: number
   numero: string | null
   descripcion: string | null
-  /** Cantidad documental, sin unidad declarada. */
   cantidad: number | null
   estado: 'VIGENTE' | 'RETIRADA'
 }
@@ -82,11 +75,9 @@ export interface ScopeStructure {
   motivo_retiro: string | null
   fecha_retiro: string | null
   version: number
-  /** `null` sin tipo, o mientras la base no tenga la revisión 0074. */
   tipo_id: number | null
 }
 
-/** Estructuras iguales de la OT y la plantilla (PL) de la que salen. */
 export interface ScopeType {
   id: number
   codigo: string
@@ -97,13 +88,10 @@ export interface ScopeType {
   plantilla: {
     pl_id: number
     nombre: string
-    /** Estructuras que cubren las cantidades del PL: el divisor por estructura. */
     n: number
     cubre: string[]
-    /** Ya hay avance por estructura: la cobertura no cambia sin revisión del PL. */
     congelada: boolean
   } | null
-  /** Las estructuras activas del tipo no coinciden con la cobertura. */
   desfase: boolean
 }
 
@@ -118,7 +106,6 @@ export interface TemplatePreview {
 }
 
 export interface OrderScope {
-  /** `null` mientras la base no tenga la revisión 0074. */
   tipos: ScopeType[] | null
   packing_lists: { id: number; nombre: string; version?: number; estructura_ids?: number[] }[]
   orden: {
@@ -132,7 +119,6 @@ export interface OrderScope {
   sub_ots: ScopeSubOt[]
   alcances: ScopeItem[]
   estructuras: ScopeStructure[]
-  /** Site de Packing List guardado como texto libre. Sólo referencia. */
   sites_heredados: { packing_list_id: number; packing_list: string; site: string }[]
   alertas: ScopeAlert[]
   permisos: {

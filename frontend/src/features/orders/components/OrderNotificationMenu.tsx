@@ -13,7 +13,6 @@ function isAbort(reason: unknown) {
   return reason instanceof DOMException && reason.name === 'AbortError'
 }
 
-/** `2026-10-15` → `15/10/2026` */
 function day(value: string | null) {
   return value ? `${value.slice(8, 10)}/${value.slice(5, 7)}/${value.slice(0, 4)}` : null
 }
@@ -26,12 +25,6 @@ function reminderText(reminder: DueReminder) {
   return `Se avisa ${when} Fin doc. ${day(reminder.fin_doc)}${reminder.fin_doc_uncertain ? ' (fecha por confirmar)' : ''}.`
 }
 
-/**
- * «Avisos de esta OT»: qué llega a la campana sobre esta orden. Las
- * categorías obligatorias sólo se nombran; las opcionales se pueden activar
- * o silenciar para esta OT sin tocar el ajuste general. Nada de esto amplía
- * permisos: el servidor sólo ofrece lo que la sesión ya puede ver.
- */
 export function OrderNotificationMenu({ orderId, orderNumber, editPath }: {
   orderId: number
   orderNumber: string
@@ -73,7 +66,6 @@ export function OrderNotificationMenu({ orderId, orderNumber, editPath }: {
     setError(null)
     Promise.all([
       getSubscriptions(controller.signal),
-      // El recordatorio es un recurso aparte: si falla, las suscripciones siguen.
       getDueReminder(orderId, controller.signal).catch((reason: unknown) => {
         if (isSchemaError(reason) || isAbort(reason)) throw reason
         return null

@@ -29,7 +29,6 @@ function errorText(reason: unknown, fallback: string) {
   return reason instanceof Error ? reason.message : fallback
 }
 
-// --- Registrar un lote ---------------------------------------------------------------
 
 function BatchDialog({ orderId, data, returnFocus, onClose, onSaved }: {
   orderId: number
@@ -71,7 +70,6 @@ function BatchDialog({ orderId, data, returnFocus, onClose, onSaved }: {
     : null
   const currentKey = JSON.stringify(payload && { ...payload, observacion: undefined })
 
-  // La vista previa se recalcula sola: lo que se ve es siempre lo que se enviaría.
   useEffect(() => {
     if (!payload) {
       setPreview(null)
@@ -296,19 +294,10 @@ function AnnulDialog({ orderId, batch, processName, returnFocus, onClose, onSave
   </Modal>
 }
 
-// --- Panel ------------------------------------------------------------------------------
 
-/**
- * Avance por estructuras de la OT: cuántas están completas en cada proceso y
- * el registro por lote («Habilitado ×4», «Armado ×2»). La matriz de abajo
- * sigue siendo el detalle por componente; esto no la reemplaza.
- *
- * No aparece en OTs sin plantillas vinculadas: esas siguen trabajando igual.
- */
 export function StructureBatchPanel({ orderId, canEdit, refreshKey, onChanged }: {
   orderId: number
   canEdit: boolean
-  /** Cambia cuando la matriz registra algo: el estado se relee. */
   refreshKey: number
   onChanged: () => void
 }) {
@@ -324,7 +313,6 @@ export function StructureBatchPanel({ orderId, canEdit, refreshKey, onChanged }:
       .then((next) => { setData(next); setError('') })
       .catch((reason: unknown) => {
         if (reason instanceof DOMException && reason.name === 'AbortError') return
-        // Sin la revisión 0074 el panel simplemente no existe.
         if (reason instanceof ApiClientError && reason.code === 'SCHEMA_REQUIRED') { setData(null); return }
         setError(errorText(reason, 'No se pudo cargar el avance por estructuras.'))
       })
@@ -332,7 +320,6 @@ export function StructureBatchPanel({ orderId, canEdit, refreshKey, onChanged }:
   }, [orderId, refreshKey])
 
   if (error) return <p className="batch-panel__error" role="alert"><Icon name="warning" size={14} />{error}</p>
-  // Sin plantillas (o sin la revisión 0074) la OT trabaja como siempre: no hay panel.
   if (!data || !Array.isArray(data.plantillas) || data.plantillas.length === 0) return null
 
   const processName = (id: number) => data.procesos.find((entry) => entry.id === id)?.nombre ?? 'Proceso'

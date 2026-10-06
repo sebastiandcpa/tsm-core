@@ -1,17 +1,6 @@
 import type { LaborPerson, LaborProcess } from './api'
 
-/**
- * Procesos sugeridos por el puesto de la persona.
- *
- * En planta el puesto y el proceso casi siempre se llaman igual: un armador
- * hace armado y un soldador, soldado. Eso es una ayuda para ordenar la lista,
- * nunca una regla: un armador puede pasar el día en pintura, y la lista
- * completa sigue disponible debajo. Si el puesto no se parece a ningún
- * proceso —ayudante, oficial, coordinador— no se sugiere nada en lugar de
- * inventar una relación.
- */
 
-/** Sufijos de oficio en español: armador → arm, soldador → sold. */
 const OFFICE_SUFFIXES = ['adores', 'edores', 'idores', 'ador', 'edor', 'idor', 'dor', 'ista', 'eros', 'ero', 'era', 'or']
 
 const MIN_STEM = 3
@@ -34,7 +23,6 @@ function stem(word: string): string {
   return word
 }
 
-/** Raíces significativas del nombre de un puesto. */
 function stemsOf(label: string): string[] {
   return normalizeLabel(label)
     .split(' ')
@@ -50,10 +38,6 @@ function matches(processLabel: string, roots: string[]): boolean {
   ))
 }
 
-/**
- * Ids de los procesos que el puesto principal o los secundarios sugieren,
- * en el mismo orden del catálogo.
- */
 export function suggestedProcessIds(
   person: Pick<LaborPerson, 'puesto_principal' | 'puestos_secundarios'> | null | undefined,
   processes: LaborProcess[],

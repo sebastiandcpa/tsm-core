@@ -24,14 +24,6 @@ import { LaborDesktopNavigation, LaborDesktopRecords, type LaborDesktopSection }
 import { laborHoursLabel } from './desktopLabor'
 import { LaborEntryPanel } from './LaborEntryPanel'
 
-/**
- * Nombre corto para la lista: "Lamper Torres, Jose Ali" se lee "Lamper, Jose".
- *
- * El Excel escribe apellidos y nombres completos, y en un teléfono eso ocupa
- * dos líneas y hace lenta la lectura. Se recorta sólo cuando la coma separa
- * apellidos de nombres; sin coma no hay forma de saber dónde termina uno y
- * empieza el otro, así que se deja entero antes que equivocarse de persona.
- */
 function shortName(full: string): string {
   const [surnames, given] = full.split(',')
   if (!given) return full.trim()
@@ -53,7 +45,6 @@ interface PendingRemoval {
   balanceHours?: string
 }
 
-/** Atajos de la jornada de planta; escribir el número sigue siendo posible. */
 const QUICK_HOURS = ['2', '4', '6', '8']
 const MAX_HOURS = 16
 
@@ -61,7 +52,6 @@ const dayFormatter = new Intl.DateTimeFormat('es-PE', {
   weekday: 'long', day: 'numeric', month: 'long',
 })
 
-/** Una fecha YYYY-MM-DD se lee como día de planta, sin corrimiento horario. */
 function readableDay(key: string): string {
   const [year, month, day] = key.split('-').map(Number)
   if (!year || !month || !day) return key
@@ -78,15 +68,10 @@ function shiftDay(key: string, days: number): string {
   ].join('-')
 }
 
-/** «1 persona», «2 personas»: el resumen se lee en voz alta al cerrar. */
 function plural(count: number, singular: string, plural_: string): string {
   return `${count} ${count === 1 ? singular : plural_}`
 }
 
-/**
- * «4 · Horas» para el lector de pantalla y las pruebas; a la vista, el número
- * es una insignia y el separador no se ve.
- */
 function StepLabel({ n, id, children }: { n: string; id?: string; children: string }) {
   return <span className="labor-step-label" id={id}>
     <b className="labor-step">{n}</b><span className="sr-only"> · </span>{children}
@@ -106,15 +91,6 @@ function intervalHoursLabel(value: string): string {
   return [wholeHours ? `${wholeHours} h` : '', remainder ? `${remainder} min` : ''].filter(Boolean).join(' ') || '0 h'
 }
 
-/**
- * Tareo diario de planta.
- *
- * Se llena al cierre del turno, de pie y preguntando a cada trabajador: por
- * eso es una sola columna, con controles grandes, y sólo cuatro datos —quién,
- * qué OT, qué proceso y cuántas horas—. Tras guardar, la persona queda
- * elegida: lo normal es que la misma haya estado en dos o tres OT el día.
- */
-/** Prefijo que distingue un centro de costo de una OT en el mismo selector. */
 const COST_CENTRE_PREFIX = 'cc:'
 
 const DESKTOP_LABOR_QUERY = '(min-width: 1100px) and (hover: hover) and (pointer: fine)'
@@ -168,14 +144,7 @@ export function LaborPage() {
   const [editingInterval, setEditingInterval] = useState<LaborInterval | null>(null)
   const pendingOperation = useRef<{ signature: string; key: string } | null>(null)
   const startTimeRef = useRef<HTMLInputElement>(null)
-  /* Vacío deja que el servidor reparta la jornada, que es lo normal al cierre
-     del turno. Se elige a mano cuando se vuelve más tarde a completar las
-     horas extra: para entonces la persona aún no llegó a ocho y el reparto
-     automático las guardaría como jornada. */
   const [hourType, setHourType] = useState<'' | HourType>('')
-  /* Quitar horas es irreversible y se hace de pie, con prisa. El aviso del
-     navegador no decía de quién eran ni en qué OT, y se confunde con las
-     alertas del propio navegador; éste las nombra antes de borrarlas. */
   const [pendingRemoval, setPendingRemoval] = useState<PendingRemoval | null>(null)
   const [removalError, setRemovalError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
@@ -191,9 +160,6 @@ export function LaborPage() {
     return getLaborDay(key, signal).then(setDay)
   }, [])
 
-  /* Las alertas se releen tras cada cambio: registrar las horas que faltaban
-     es justamente lo que las resuelve, y dejarlas viejas haría dudar de si el
-     registro sirvió. Si fallan, la pantalla sigue funcionando sin ellas. */
   const loadDifferences = useCallback((key: string, signal?: AbortSignal) => {
     if (!canAudit) return Promise.resolve()
     return getLaborDifferences(key, signal).then(setDifferences).catch(() => { if (!signal?.aborted) setDifferences(null) })
@@ -206,7 +172,6 @@ export function LaborPage() {
     Promise.all([
       getLaborRoster(controller.signal).then(setRoster),
       loadDay(date, controller.signal),
-      // Las diferencias son de gestión: quien llena las horas no las ve.
       loadDifferences(date, controller.signal),
     ])
       .then(() => setLoading(false))
@@ -256,13 +221,9 @@ export function LaborPage() {
   const destinationName = costCentre
     ? costCentre
     : orderNames.get(Number(orderId)) || ''
-  /** Quién falta por registrar hoy: personal activo menos el ya cargado. */
   const pendingPeople = Math.max(0, people.length - totals.length)
   const pending = records.filter((record) => record.pendiente_valorizar).length
 
-  /* El puesto de la persona sugiere su proceso —un armador hace armado— y
-     esos procesos suben al principio de la lista. El resto sigue disponible:
-     es una ayuda para no buscar, no una restricción. */
   const selectedPerson = useMemo(
     () => people.find((person) => person.id === Number(personId)) || null,
     [people, personId],
@@ -274,7 +235,6 @@ export function LaborPage() {
   const suggestedProcesses = processes.filter((process) => suggestedIds.has(process.id))
   const otherProcesses = processes.filter((process) => !suggestedIds.has(process.id))
 
-  /** Jornal ya registrado hoy por la persona elegida: define el reparto. */
   const shiftUsed = useMemo(() => {
     if (!personId) return 0
     const regular = records
@@ -287,8 +247,6 @@ export function LaborPage() {
     return Math.max(0, regular - replacing)
   }, [personId, records, editingInterval])
 
-  /* Cómo se guardarán las horas escritas: jornada primero, extras después.
-     Se muestra antes de guardar para que nadie tenga que marcarlo a mano. */
   const split = useMemo(() => {
     const typed = Number(entryHours)
     if (hourType || !personId || !Number.isFinite(typed) || typed <= 0) return null
@@ -305,19 +263,15 @@ export function LaborPage() {
       value: String(order.id), label: order.ot, hint: order.cliente,
       group: 'Otras OT',
     })),
-    // Trabajo que no pertenece a ninguna OT: limpieza, orden, apoyo.
     ...costCentres.map((centre) => ({
       value: `${COST_CENTRE_PREFIX}${centre.codigo}`,
       label: centre.nombre, hint: centre.codigo, group: 'Sin OT',
     })),
   ], [activeOrders, costCentres, otherOrders])
 
-  /* Código ascendente dentro de cada línea; las personas sin código van al final. */
   const peopleByLine = useMemo(() => {
     const ordered = workersByCode(people)
     const grating = ordered.filter((person) => person.linea === 'GRATING')
-    // Quien no tiene línea cargada acompaña a producción: dejarlo fuera de
-    // ambos grupos lo volvería imposible de elegir.
     const production = ordered.filter((person) => person.linea !== 'GRATING')
     return [
       { label: 'Producción', members: production },
@@ -330,14 +284,12 @@ export function LaborPage() {
       value: String(person.id),
       label: shortName(person.nombre),
       hint: person.codigo_trabajador || null,
-      // El nombre completo sigue siendo buscable aunque se muestre corto.
       search: person.nombre,
       group: label,
     }))),
     [peopleByLine],
   )
 
-  /** Lo registrado hoy por cada persona, para leerlo junto a su nombre. */
   const recordsByPerson = useMemo(() => {
     const portions = new Map<number, number>()
     for (const interval of day?.tramos || []) {
@@ -491,7 +443,6 @@ export function LaborPage() {
           ? `Se guardaron ${entryHoursLabel(entryHours)} de ${person?.nombre || 'la persona'} en ${centreNames.get(costCentre) || costCentre}${detail}.`
           : `Se guardaron ${entryHoursLabel(entryHours)} de ${person?.nombre || 'la persona'} en la OT ${destinationName}${detail}.`,
       )
-      // La persona sigue elegida: casi siempre tiene otra OT ese mismo día.
       setOrderId('')
       setProcessId('')
       setHours('')
@@ -499,7 +450,6 @@ export function LaborPage() {
       resetIntervalEdit()
       if (dailyMode) setDesktopEntryOpen(false)
       orderRef.current?.focus()
-      // A confirmed write is never retried merely because reloading failed.
       try {
         await loadDay(date)
         await loadDifferences(date)
@@ -609,9 +559,9 @@ export function LaborPage() {
       </header>
 
       <fieldset className="labor-form__body" disabled={saving || removingId !== null} style={{ border: 0, margin: 0, minWidth: 0 }}>
-      {/* Producción arriba y Grating abajo: la línea de pisos apoya de vez en
-          cuando, y mezclarla obligaba a leer cincuenta nombres para encontrar
-          a los de todos los días. */}
+      {
+
+}
       {editingInterval ? <div className="labor-field">
         <StepLabel n="1">Trabajador</StepLabel>
         <strong>{selectedPerson?.nombre || `Trabajador ${editingInterval.personal_id}`}</strong>
@@ -727,9 +677,9 @@ export function LaborPage() {
           ))}
         </div>
         </>}
-        {/* Normalmente el tipo se calcula y se anuncia. El botón de horas
-            extra existe para la segunda vuelta del día, cuando las extra se
-            completan y el reparto automático las tomaría por jornada. */}
+        {
+
+}
         <div className="labor-type">
           <span className="labor-type__label" id="labor-type-label">Tipo de hora</span>
           <div className="labor-segmented" role="group" aria-labelledby="labor-type-label">
@@ -786,8 +736,8 @@ export function LaborPage() {
             {pending > 0 && <em> · {pending} sin valorizar</em>}
           </p>
         </div>
-        {/* Lo que falta es tan importante como lo cargado: es la señal de que
-            el recorrido de las 4 p.m. quedó a medias. */}
+        {
+}
         {canManage && pendingPeople > 0 && <p className="labor-pending">
           {pendingPeople === 1 ? 'Falta' : 'Faltan'} {plural(pendingPeople, 'persona', 'personas')} por registrar.
         </p>}

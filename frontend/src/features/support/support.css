@@ -1,8 +1,4 @@
-/* Buzón de soporte y recorrido de bienvenida.
-   Misma gramática que la campana: Figtree, hairlines en vez de rellenos y color
-   sólo donde el dato lo pide (el estado del reporte). */
 
-/* ---------------------------------------------------------------- Ayuda */
 .help-menu { position: relative; flex: 0 0 auto; }
 .help-menu__trigger[aria-expanded='true'] { border-color: var(--tsm-border-selected); background: var(--tsm-bg-selected); color: var(--tsm-fg-brand); }
 .help-menu__panel {
@@ -30,7 +26,6 @@
 .help-menu__text strong { font-size: 12.5px; font-weight: 600; }
 .help-menu__text small { color: var(--tsm-fg-subtle); font-size: 11px; line-height: 1.35; }
 
-/* -------------------------------------------------------------- Reportar */
 .support-dialog { width: min(520px, 96vw); }
 .support-types { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .support-type { display: grid; grid-template-columns: 38px minmax(0, 1fr) 16px; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 10px 12px; border: 1px solid var(--tsm-border); border-radius: var(--tsm-radius-control); background: var(--tsm-bg-surface); color: var(--tsm-fg-default); cursor: pointer; font: inherit; text-align: left; transition: border-color 120ms ease, background-color 120ms ease; }
@@ -55,17 +50,14 @@
 .support-dialog__done-icon { display: grid; width: 40px; height: 40px; place-items: center; border-radius: 50%; background: var(--tsm-success-bg); color: var(--tsm-success-fg); }
 .support-dialog__done-icon svg { width: 20px; height: 20px; }
 
-/* ------------------------------------------------------------- Estados */
 .support-state { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; white-space: nowrap; }
 .support-state::before { width: 7px; height: 7px; border-radius: 50%; background: var(--tsm-fg-faint); content: ''; }
 .support-state.is-nuevo::before { background: var(--tsm-brand-solid); }
 .support-state.is-en_revision::before { background: var(--tsm-warning-fg); }
 .support-state.is-resuelto::before { background: var(--tsm-success-fg); }
 
-/* ---------------------------------------------------------- Mis reportes */
 .support-mine__header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 .support-mine__list { display: grid; gap: 10px; margin: 0; padding: 4px 0; list-style: none; }
-/* Cada solicitud es una tarjeta: el borde izquierdo lleva el color de su estado. */
 .support-mine__item { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 12px; padding: 14px 16px; border: 1px solid var(--tsm-border); border-left: 3px solid var(--tsm-fg-faint); border-radius: var(--tsm-radius-panel); background: var(--tsm-bg-surface); }
 .support-mine__item.is-nuevo { border-left-color: var(--tsm-brand-solid); }
 .support-mine__item.is-en_revision { border-left-color: var(--tsm-warning-fg); }
@@ -85,7 +77,6 @@
 .support-reply strong { color: var(--tsm-fg-brand); font-size: 11.5px; font-weight: 600; }
 .support-reply p { margin: 2px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 
-/* --------------------------------------------------------------- Bandeja */
 .support-inbox__toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 .support-inbox__states { display: flex; flex-wrap: wrap; gap: 0; padding: 2px; border: 1px solid var(--tsm-border); border-radius: var(--tsm-radius-control); background: var(--tsm-bg-surface-sunken); }
 .support-inbox__states button { display: inline-flex; min-height: 28px; align-items: center; gap: 6px; padding: 0 10px; border: 0; border-radius: 3px; background: transparent; color: var(--tsm-fg-subtle); cursor: pointer; font: inherit; font-size: 12px; font-weight: 600; }
@@ -113,11 +104,8 @@
   .support-detail__context dl > div { grid-template-columns: 1fr; gap: 0; }
 }
 
-/* ------------------------------------------------------------- Recorrido */
 .tour { position: fixed; z-index: 1300; inset: 0; }
 .tour__backdrop { position: absolute; inset: 0; background: rgb(15 23 42 / 55%); }
-/* Con un elemento señalado, el oscurecido lo pone el hueco: su sombra cubre el
-   resto. El fondo sigue ahí, transparente, para que no se pueda operar debajo. */
 .tour__backdrop.is-clear { background: transparent; }
 .tour__spot {
   position: fixed;
@@ -144,7 +132,6 @@
 .tour__caret { position: absolute; top: -7px; width: 12px; height: 12px; margin-left: -6px; border-top: 1px solid var(--tsm-border-strong); border-left: 1px solid var(--tsm-border-strong); background: var(--tsm-bg-surface); transform: rotate(45deg); }
 .tour__progress { margin: 0; color: var(--tsm-fg-subtle); font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: .02em; }
 .tour__card h2 { margin: 0; font-size: 15px; font-weight: 650; letter-spacing: -.005em; }
-/* El foco va al título sólo para anunciar el paso; no es un control. */
 .tour__card h2:focus,
 .tour__card h2:focus-visible { outline: none; box-shadow: none; }
 .tour__body { display: grid; gap: 8px; color: var(--tsm-fg-subtle); font-size: 13px; line-height: 1.5; }

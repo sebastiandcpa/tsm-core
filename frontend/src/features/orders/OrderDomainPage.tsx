@@ -29,10 +29,8 @@ const DOMAIN_CONFIG: Record<Domain, {
   backLabel: string
   title: string
   progressLabel: string
-  /** Módulo desde el que se llega y nivel interno, para la línea de ubicación. */
   rootLabel: string
   levelLabel: string
-  // El ícono del módulo encabeza la ubicación en ambos dominios.
   icon: IconName
 }> = {
   production: {
@@ -69,8 +67,6 @@ function OrderDomainView({ domain, numericId }: { domain: Domain; numericId: num
   const [error, setError] = useState<string | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
   const [productionLocked, setProductionLocked] = useState(false)
-  // El cajón de actividad se abre sobre la página: no mueve el scroll de la
-  // matriz ni navega a otra vista, y al cerrarse devuelve el foco al botón.
   const [activityOpen, setActivityOpen] = useState(false)
   const activityTrigger = useRef<HTMLButtonElement | null>(null)
   const config = DOMAIN_CONFIG[domain]
@@ -98,10 +94,10 @@ function OrderDomainView({ domain, numericId }: { domain: Domain; numericId: num
   return (
     <article className={`page-stack domain-order-page domain-order-page--${domain}`} aria-labelledby="domain-order-title">
       <header className="object-header">
-        {/* Producción y Almacén por OT comparten cabecera: ubicación con el
-            ícono del módulo, identidad con su estado y, a la derecha, la
-            navegación. Ninguno es un módulo del menú: son el nivel interno al
-            que se llega desde el listado, y la jerarquía se explica aquí. */}
+        {
+
+
+}
         <div className="production-edit-header">
           <div className="object-header__title domain-order-page__title production-edit-header__title">
             <nav className="production-edit-header__crumbs" aria-label="Ubicación">
@@ -123,8 +119,8 @@ function OrderDomainView({ domain, numericId }: { domain: Domain; numericId: num
             <Link className="button button--secondary production-edit-header__back" to={config.backTo}>
               <Icon name="back" /> {config.backLabel}
             </Link>
-            {/* Mismo patrón que el espacio de trabajo de la OT: la actividad
-                se abre en un cajón flotante, no desplegada bajo la matriz. */}
+            {
+}
             {domain === 'production' && <button
               type="button"
               className={`button button--secondary production-edit-header__activity ${activityOpen ? 'is-active' : ''}`}
@@ -150,8 +146,8 @@ function OrderDomainView({ domain, numericId }: { domain: Domain; numericId: num
         {domain === 'production' ? <ProductionPanel key={`${order.id}:${productionLocked}`} orderId={order.id} onChanged={() => setReloadKey((key) => key + 1)} /> : <SupplyPanel key={order.id} otId={order.id} onChanged={() => setReloadKey((key) => key + 1)} />}
       </section>
 
-      {/* La actividad ya no se despliega bajo la matriz: quien la necesita la
-          abre desde la cabecera y sigue donde estaba al cerrarla. */}
+      {
+}
       {domain === 'production' && activityOpen && <OrderActivityDrawer
         key={order.id}
         orderId={order.id}

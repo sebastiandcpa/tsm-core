@@ -1,9 +1,7 @@
 import { deleteJson, getJson, patchJson, postJson } from '../../shared/api/client'
 
-/** Permiso que hace visible el módulo; registrar exige además `.manage`. */
 export const LABOR_VIEW_PERMISSION = 'production.labor.view'
 export const LABOR_MANAGE_PERMISSION = 'production.labor.manage'
-/** Revisión de diferencias: gestión, no planta. */
 export const LABOR_AUDIT_PERMISSION = 'production.labor.audit'
 
 export type HourType = 'JORNAL' | 'H.S.'
@@ -31,7 +29,6 @@ export interface LaborOrder {
   en_proceso: boolean
 }
 
-/** Destino de las horas que no pertenecen a ninguna OT. */
 export interface LaborCostCentre {
   codigo: string
   nombre: string
@@ -117,24 +114,14 @@ export interface LaborInterval {
   imputaciones: { registro_id: number; horas: string }[]
 }
 
-/** Carga del cierre de turno: una sola cifra de horas, sin tipo.
-
-El servidor la reparte entre jornal y horas extra con la jornada de 8 horas,
-así que la pantalla no pregunta algo que se puede deducir. */
 export interface NewLaborRecord {
   idempotency_key?: string
   personal_id: number
-  /** La OT, o el centro de costo cuando el trabajo no pertenece a ninguna. */
   ot_id?: number
   centro_costo?: string
   proceso_id?: number
   fecha_trabajo: string
   horas_trabajadas: string
-  /**
-   * Ausente deja que el servidor reparta la jornada. Presente manda: las horas
-   * extra se completan más tarde, cuando el reparto automático todavía las
-   * contaría como jornada.
-   */
   tipo_hora?: HourType
   nota?: string
 }
@@ -168,7 +155,6 @@ export function removeLaborInterval(id: number, version: number, operationKey: s
   }).then((result) => result.data)
 }
 
-/** Horas de jornada completa; lo que pasa de ahí en el día es H.S. */
 export const JORNAL_HOURS_PER_DAY = 8
 
 export function getLaborRoster(signal?: AbortSignal): Promise<LaborRoster> {
@@ -212,10 +198,6 @@ export function getLaborDifferences(date: string, signal?: AbortSignal): Promise
   ).then((response) => response.data)
 }
 
-/**
- * Una fila del desglose de una OT. El costo sólo llega cuando quien pregunta
- * puede verlo: en planta se registran horas y no se conocen jornales.
- */
 export interface LaborBreakdownRow {
   horas_jornal: string
   horas_extra: string
@@ -273,7 +255,6 @@ export function getOrderLaborBreakdown(
   ).then((response) => response.data)
 }
 
-/** Anula el registro: la fila deja de contar, pero no se borra del historial. */
 export function removeLaborRecord(id: number): Promise<void> {
   return deleteJson<{ data: LaborRecord }>(`/api/v1/production/labor/${id}`).then(() => undefined)
 }

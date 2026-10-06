@@ -159,7 +159,6 @@ describe('DrivePicker states', () => {
     expect(selected.className).toContain('is-selected')
     expect(selected.hasAttribute('disabled')).toBe(true)
     expect(screen.getAllByRole('status', { name: 'Publicando selección' })).toHaveLength(1)
-    // Exactly one loader, on the left of the label, and no dots after it.
     const publishing = screen.getByRole('button', { name: /Publicando/ })
     const loaders = publishing.querySelectorAll('.cascade-loader')
     expect(loaders).toHaveLength(1)
@@ -173,13 +172,10 @@ describe('DrivePicker states', () => {
     vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((resolve) => { resolveRequest = resolve })))
     renderPicker()
 
-    // Three dots rising in sequence, not a shimmer bar or a skeleton grid.
     const loading = await screen.findByRole('status', { name: 'Consultando Google Drive' })
     expect(loading.className).toContain('cascade-loader')
     expect(loading.querySelectorAll('i')).toHaveLength(3)
     expect(loading.querySelectorAll('.skeleton-shimmer')).toHaveLength(0)
-    // One small centred unit — caption above the dots — and nothing else: the
-    // same loader the publish button uses, never a second implementation.
     const unit = loading.closest('.drive-picker__loading')
     expect(unit?.textContent).toContain('Consultando Google Drive')
     expect(unit?.firstElementChild?.tagName).toBe('SPAN')
@@ -225,8 +221,6 @@ describe('DrivePicker states', () => {
 
 describe('DrivePicker sin tope de fotografías', () => {
   it('deja seleccionar todas y cuenta sin máximo', async () => {
-    // El backend deja de enviar `max_photos` cuando no hay tope: una OT
-    // documenta lo que hizo falta, y la galería ya agrupa por día.
     const { max_photos: _sinTope, ...sinLimite } = photoListing
     stubDrive(sinLimite)
     const actor = userEvent.setup()
@@ -237,7 +231,6 @@ describe('DrivePicker sin tope de fotografías', () => {
     await actor.click(screen.getByRole('button', { name: /sin-fecha\.jpg/ }))
     await actor.click(screen.getByRole('button', { name: /armado\.jpg/ }))
 
-    // Las tres entran: con el tope de 2 la tercera se quedaba fuera.
     expect(screen.getByText('3 seleccionadas')).toBeTruthy()
     expect(screen.queryByText(/Máximo alcanzado/)).toBeNull()
     expect(screen.queryByText(/\/ \d+ seleccionadas/)).toBeNull()
@@ -270,7 +263,6 @@ describe('DrivePicker photo gallery', () => {
 
     await waitFor(() => expect(card.querySelector('img')).toBeNull())
     expect(screen.getByTestId('drive-thumb-placeholder-photo-a')).toBeTruthy()
-    // The file is still a real Drive file: name and selection survive.
     expect(within(card).getByText('izaje.jpg')).toBeTruthy()
     await actor.click(card)
     expect(card.getAttribute('aria-pressed')).toBe('true')
@@ -300,8 +292,6 @@ describe('DrivePicker photo gallery', () => {
     await actor.click(first)
     expect(first.getAttribute('aria-pressed')).toBe('true')
     expect(screen.getByRole('status').textContent).toBe('Máximo alcanzado: 2 / 2')
-    // At the cap the remaining cards can no longer be chosen, but what is
-    // already selected stays deselectable.
     expect(third.hasAttribute('disabled')).toBe(true)
     expect(published.hasAttribute('disabled')).toBe(false)
 
@@ -337,15 +327,12 @@ describe('DrivePicker document list', () => {
     expect(within(plan).getByText(/118 KB/)).toBeTruthy()
     expect(within(drawing).getByText('Publicado')).toBeTruthy()
     expect(drawing.hasAttribute('disabled')).toBe(true)
-    // A document list is never chronological.
     expect(within(screen.getByRole('dialog')).queryAllByRole('heading', { level: 3 })).toHaveLength(0)
-    // The known folder adds nothing when every file comes from it.
     expect(screen.queryAllByText('PLANOS')).toHaveLength(0)
 
     expect(plan.getAttribute('aria-pressed')).toBe('false')
     await actor.click(plan)
     expect(plan.getAttribute('aria-pressed')).toBe('true')
-    // V2 document selection is additive and can be confirmed as one batch.
     await actor.click(revision)
     expect(plan.getAttribute('aria-pressed')).toBe('true')
     expect(revision.getAttribute('aria-pressed')).toBe('true')
@@ -424,32 +411,20 @@ describe('DrivePicker helpers', () => {
 
 describe('cascade loader', () => {
   it('staggers three dots in a continuous wave', () => {
-    // La primitiva vive con los estados de página: el splash "Validando
-    // sesión" la usa antes de que exista el chunk autenticado.
     const css = readFileSync('src/styles/workspace.css', 'utf8')
 
-    // A dot must travel far enough, and late enough after the one before it,
-    // to read as a wave. The earlier 5px rise with a .12s stagger looked static
-    // in the real browser even though the animation was running.
     expect(css).toContain('@keyframes tsm-cascade')
-    // Ciclo completo y continuo: `alternate` frenaba cada punto al invertir.
     expect(css).toContain('animation: tsm-cascade 1.4s cubic-bezier(.42, 0, .32, 1) infinite both')
     expect(css).not.toContain('infinite alternate')
-    // Desfase de un sexto de ciclo: es lo que dibuja la ola.
     expect(css).toContain('.cascade-loader > i:nth-child(2) { animation-delay: .23s; }')
     expect(css).toContain('.cascade-loader > i:nth-child(3) { animation-delay: .46s; }')
     expect(css).toContain('--cascade-rise: -8px')
     expect(css).toContain('translateY(var(--cascade-rise))')
-    // The bar the operator asked us to drop is gone from the stylesheet.
     expect(css).not.toContain('.media-wave')
     expect(css).not.toContain('.drive-picker-skeleton')
 
-    // La ola corre siempre, aunque el sistema pida menos movimiento: decisión
-    // de producto (ver src/styles/motionPolicy.test.ts).
     expect(css).not.toContain('tsm-cascade-quiet')
 
-    // A stray closing brace once ended the stylesheet early, which silently
-    // dropped every rule after it.
     let depth = 0
     let unbalanced = 0
     for (const character of css) {

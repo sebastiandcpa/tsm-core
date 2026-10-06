@@ -2,9 +2,6 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-// This script lives at frontend/scripts/. Its icon source is frontend's own
-// node_modules (one level up); its output stays Flask-served static/, which
-// lives under backend/ at the repo root, two levels up from frontend/.
 const frontendRoot = dirname(dirname(fileURLToPath(import.meta.url)));
 const repoRoot = dirname(frontendRoot);
 const sourceDirectory = join(frontendRoot, 'node_modules', 'lucide-static', 'icons');

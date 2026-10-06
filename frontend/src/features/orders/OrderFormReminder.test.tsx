@@ -5,11 +5,6 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { OrderFormPage } from './OrderFormPage'
 
-/**
- * La anticipación del aviso de vencimiento se edita junto a la OT, pero es un
- * recurso aparte (docs/NOTIFICATIONS_CONTRACT.md §2.7): se guarda primero y no
- * versiona la OT.
- */
 
 const order = {
   id: 7,
@@ -93,7 +88,6 @@ describe('aviso de vencimiento en Editar OT', () => {
     const days = await screen.findByLabelText('Días de anticipación') as HTMLInputElement
     await actor.type(days, '61')
     await actor.click(screen.getByRole('button', { name: 'Guardar cambios' }))
-    // El propio campo lo impide antes de enviar; el formulario lo vuelve a comprobar.
     expect(days.validity.rangeOverflow).toBe(true)
     expect(calls.some((call) => call.method === 'PUT' || call.method === 'PATCH')).toBe(false)
   })

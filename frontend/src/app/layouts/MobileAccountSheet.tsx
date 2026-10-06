@@ -16,13 +16,6 @@ interface MobileAccountSheetProps {
   onClose: () => void
 }
 
-/**
- * Hoja «Tu perfil» del celular (muestrario de menú en celular, opción D).
- * En el teléfono la barra superior sólo deja el logo, los avisos y el avatar;
- * tema, ayuda y cerrar sesión, que antes eran tres botones sueltos, viven aquí.
- * Tablet y escritorio no la abren: allí el avatar sigue siendo el enlace a
- * Mi perfil y las utilidades siguen en la barra.
- */
 export function MobileAccountSheet({ displayName, roleLabel, theme, canManageSupport, onTheme, onLogout, onClose }: MobileAccountSheetProps) {
   const support = useSupportActions()
   const sheetRef = useRef<HTMLElement>(null)

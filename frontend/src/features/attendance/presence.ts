@@ -3,7 +3,6 @@ import type {
 } from './types'
 import { presenceSegments } from './workday'
 
-/** Clave local AAAA-MM-DD del día de calendario de un instante. */
 export function dayKey(value: Date | string): string {
   const date = typeof value === 'string' ? new Date(value) : value
   const month = String(date.getMonth() + 1).padStart(2, '0')
@@ -16,16 +15,8 @@ export function formatTime(value: string | Date): string {
   return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
 }
 
-/** Ventana en la que una segunda marcación igual es la misma, repetida. */
 export const REPEATED_MARK_SECONDS = 180
 
-/**
- * Quita las marcaciones repetidas: la misma persona, el mismo sentido y a
- * menos de tres minutos de la anterior. Pasa cuando alguien pone la cara dos
- * veces porque no vio la confirmación («doble ingreso» a las 08:55:51 y
- * 08:55:55). Es la misma regla con la que el servidor las excluye del
- * cálculo; aquí evita que aparezcan dos veces en la lista de movimientos.
- */
 export function withoutRepeatedMarks<T extends Pick<AttendanceEvent, 'personId' | 'eventType' | 'occurredAt'>>(events: T[]): T[] {
   const last = new Map<number, T>()
   const kept: T[] = []
@@ -39,22 +30,6 @@ export function withoutRepeatedMarks<T extends Pick<AttendanceEvent, 'personId' 
   return kept
 }
 
-/**
- * Estado del día por persona a partir de los eventos originales.
- *
- * - Sin eventos hoy y con justificación → jornada justificada: quien está en
- *   obra trabajó, y mostrarlo como «sin registro» era acusarlo de faltar.
- * - Sin eventos hoy → sin registro.
- * - Última marcación IN → en planta; la salida queda vacía aunque haya
- *   salidas intermedias (almuerzo), porque ahora está dentro.
- * - Última marcación OUT → fuera de planta, con la hora de esa salida.
- *
- * El ingreso mostrado es siempre el primero del día: nunca se reemplaza.
- *
- * Cada persona se lee en su jornada (`person.schedule.workday`): de
- * madrugada, quien tiene turno noche sigue en la de ayer, y su salida de las
- * 04:00 le pertenece aunque su día de calendario sea otro.
- */
 export function derivePresence(
   people: AttendancePerson[],
   events: AttendanceEvent[],
@@ -107,22 +82,12 @@ export function derivePresence(
   })
 }
 
-/**
- * Orden de cada zona: lo más reciente arriba en las zonas con movimiento
- * (quien acaba de llegar o salir aparece primero), alfabético en la de
- * sin registro.
- */
 export function sortLane(rows: PresenceRow[], status: PresenceStatus): PresenceRow[] {
   const copy = rows.slice()
   if (status === 'NO_RECORD') return copy.sort((a, b) => a.person.name.localeCompare(b.person.name, 'es'))
   return copy.sort((a, b) => (b.lastEventAt || '').localeCompare(a.lastEventAt || ''))
 }
 
-/**
- * Tiempo dentro de planta sumando pares IN→OUT; el tramo abierto corre hasta
- * `now`. Es permanencia bruta: no descuenta refrigerio ni separa jornal de
- * horas extras. Para eso está `workdayHours`.
- */
 export function presenceMinutes(events: AttendanceEvent[], now: Date): number {
   const total = presenceSegments(events, now)
     .reduce((sum, [from, to]) => sum + (to - from), 0)

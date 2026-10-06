@@ -1,13 +1,8 @@
-/* Planeamiento: plantilla C «Cola por prioridad» (docs/muestrario-planeamiento.html).
-   OT agrupadas de Crítica a Normal con días al compromiso; señales, carga y
-   próximos compromisos en una columna lateral. Sólo presentación: los datos y
-   las acciones son los mismos de /api/v1/planning. */
 .planning-page { gap: 12px; }
 .planning-layout { display: grid; grid-template-columns: minmax(0, 1fr) 330px; align-items: start; gap: 12px; }
 .planning-panel { min-width: 0; overflow: hidden; border-radius: var(--tsm-radius-panel); background: var(--tsm-bg-surface); box-shadow: var(--tsm-shadow-card); }
 .planning-aside { display: grid; gap: 12px; min-width: 0; }
 
-/* Búsqueda con filete inferior (Filtros D) */
 .planning-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 10px 14px; border-bottom: 1px solid var(--tsm-border); }
 .planning-search { display: flex; width: min(100%, 380px); height: 32px; align-items: center; gap: 8px; border-bottom: 1.5px solid var(--tsm-border-strong); color: var(--tsm-fg-subtle); }
 .planning-search:focus-within { border-bottom-color: var(--tsm-border-focus); color: var(--tsm-fg-default); }
@@ -15,7 +10,6 @@
 .planning-search input::placeholder { color: var(--tsm-fg-faint); }
 .planning-toolbar__note { color: var(--tsm-fg-subtle); font-size: 12px; }
 
-/* Carriles por prioridad */
 .planning-lane__head { position: sticky; z-index: 1; top: 0; display: flex; align-items: center; gap: 10px; padding: 7px 14px; border-bottom: 1px solid var(--tsm-border); background: var(--tsm-bg-surface-subtle); }
 .planning-lane__head .planning-priority { font-size: 13px; font-weight: 700; }
 .planning-lane__head small { color: var(--tsm-fg-subtle); font-size: 11.5px; font-weight: 600; }
@@ -48,7 +42,6 @@
 .planning-open .icon { width: 14px; height: 14px; }
 .planning-pagination { display: flex; align-items: center; justify-content: flex-end; gap: 12px; padding: 10px 12px; border-top: 1px solid var(--tsm-border); color: var(--tsm-fg-subtle); font-size: 11.5px; }
 
-/* Prioridad: cuatro barras de nivel; sólo Crítica toma color. */
 .planning-priority { display: inline-flex; align-items: center; gap: 6px; color: var(--tsm-fg-default); font-size: 12px; font-weight: 600; white-space: nowrap; }
 .planning-priority b { display: inline-flex; height: 11px; align-items: flex-end; gap: 1.5px; }
 .planning-priority b i { width: 3px; border-radius: 1px; background: var(--tsm-bg-track); }
@@ -63,7 +56,6 @@
 .planning-priority--4 { color: var(--tsm-danger-fg); }
 .planning-priority--1 { color: var(--tsm-fg-subtle); }
 
-/* Señal: color y forma de punto (Status Scale Rule) */
 .planning-risk { display: inline-flex; height: 22px; align-items: center; gap: 6px; padding: 0 8px; border: 1px solid var(--tsm-border); border-radius: var(--tsm-radius-pill); background: var(--tsm-bg-surface-subtle); color: var(--tsm-fg-subtle); font-size: 11.5px; font-weight: 650; white-space: nowrap; }
 .planning-risk::before { width: 6px; height: 6px; flex: 0 0 auto; border-radius: var(--tsm-radius-pill); background: currentColor; content: ""; }
 .planning-risk.is-sin_plan::before { background: transparent; box-shadow: inset 0 0 0 1.5px currentColor; }
@@ -76,7 +68,6 @@
 .planning-risk.is-atrasada::before { border-radius: 1px; transform: rotate(45deg); }
 .planning-risk--bare { height: auto; padding: 0; border: 0; background: transparent; font-size: 12.5px; }
 
-/* Avance con marca de lo esperado hoy según el plan */
 .planning-progress { display: grid; grid-template-columns: minmax(46px, 1fr) 44px; align-items: center; gap: 8px; }
 .planning-progress__track { position: relative; height: 6px; border-radius: 2px; background: var(--tsm-bg-track); }
 .planning-progress__fill { display: block; height: 100%; border-radius: 2px; background: var(--tsm-progress-fg); }
@@ -84,7 +75,6 @@
 .planning-progress__expected { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--tsm-fg-default); }
 .planning-progress strong { font-size: 12px; font-weight: 650; font-variant-numeric: tabular-nums; text-align: right; }
 
-/* Columna lateral */
 .planning-card__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--tsm-border); }
 .planning-card__head h2 { margin: 0; font-size: 15px; font-weight: 650; letter-spacing: -.015em; }
 .planning-card__head p { margin: 2px 0 0; color: var(--tsm-fg-subtle); font-size: 12px; }
@@ -131,7 +121,6 @@
 .planning-next__open { justify-self: start; padding: 0; border: 0; background: transparent; color: var(--tsm-fg-brand); font: inherit; font-weight: 700; font-variant-numeric: tabular-nums; cursor: pointer; }
 .planning-next__open:hover { text-decoration: underline; text-underline-offset: 2px; }
 
-/* Cajón del plan de OT, con pestañas */
 .planning-drawer { position: fixed; z-index: 80; inset: 0; display: flex; justify-content: flex-end; background: rgba(15, 23, 42, .38); }
 .planning-drawer__panel { display: flex; width: min(720px, 100%); height: 100%; flex-direction: column; background: var(--tsm-bg-surface); box-shadow: -18px 0 42px rgba(15, 23, 42, .22); }
 .planning-drawer__header { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; padding: 16px 18px 12px; }
@@ -176,7 +165,6 @@
 .planning-process-name small { grid-column: 2; color: var(--tsm-fg-subtle); font-size: 11px; font-weight: 500; }
 .planning-process-list label > span { display: none; }
 
-/* Cronograma por proceso */
 .planning-timeline { display: grid; gap: 8px; margin: 0; }
 .planning-timeline__chart { position: relative; display: grid; gap: 5px; padding: 26px 12px 12px; border: 1px solid var(--tsm-border); border-radius: var(--tsm-radius-panel); background: var(--tsm-bg-surface-subtle); }
 .planning-timeline__axis { position: absolute; top: 6px; right: 12px; left: 112px; height: 14px; color: var(--tsm-fg-faint); font-size: 10.5px; font-weight: 600; }

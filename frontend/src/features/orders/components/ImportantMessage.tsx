@@ -13,17 +13,11 @@ export interface ImportantDraft {
 
 export const EMPTY_IMPORTANT_DRAFT: ImportantDraft = { enabled: false, label: 'FALTA_MATERIAL' }
 
-/** Clave para que reenviar el mismo mensaje tras un fallo no cree otro aviso. */
 export function newIdempotencyKey() {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') return crypto.randomUUID()
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`
 }
 
-/**
- * «Destacar como aviso» en el redactor de mensajes de una OT. Un mensaje
- * destacado llega a la campana de todos los que pueden leer los mensajes de
- * esa OT; uno corriente, no.
- */
 export function ImportantMessageFields({ id, value, disabled, onChange }: {
   id: string
   value: ImportantDraft
@@ -55,11 +49,6 @@ export function ImportantMessageFields({ id, value, disabled, onChange }: {
   </div>
 }
 
-/**
- * Registra que el contenido de los mensajes importantes se mostró. Sólo
- * mientras la conversación está a la vista, una vez por mensaje, y nunca los
- * propios: leer no es aceptar ni resolver lo que el mensaje pide.
- */
 export function useRecordImportantReads(orderId: number, messages: WorkspaceEvent[], active: boolean, currentUserId?: number | null) {
   const sent = useRef(new Set<number>())
   useEffect(() => {
@@ -71,16 +60,11 @@ export function useRecordImportantReads(orderId: number, messages: WorkspaceEven
     if (!pending.length) return
     pending.forEach((id) => sent.current.add(id))
     recordMessageReads(orderId, pending).catch(() => {
-      // Se volverá a intentar la próxima vez que se muestre la conversación.
       pending.forEach((id) => sent.current.delete(id))
     })
   }, [orderId, messages, active, currentUserId])
 }
 
-/**
- * Confirmación de lectura para el autor: cuántos lo vieron y, al abrirla,
- * quiénes. El servidor sólo responde al autor; nadie más ve esta lista.
- */
 export function MessageReadsDisclosure({ orderId, message }: { orderId: number; message: WorkspaceEvent }) {
   const [open, setOpen] = useState(false)
   const [reads, setReads] = useState<MessageReads | null>(null)

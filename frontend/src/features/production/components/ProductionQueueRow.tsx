@@ -24,8 +24,6 @@ function progressTone(value: number) {
   return 'is-zero'
 }
 
-// One OT per table row: the queue must stay scannable with many orders on
-// screen, so the route is rendered as compact process chips instead of a strip.
 export function ProductionQueueRow({ order }: { order: ProductionOrderListItem }) {
   const progress = Math.max(0, Math.min(order.progress.physical, 100))
 

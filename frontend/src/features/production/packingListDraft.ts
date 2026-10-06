@@ -1,4 +1,3 @@
-/** The source remains documentary; only the reviewed lot is imported. */
 export interface PackingDraftRow {
   source: Record<string, unknown>
   value: Record<string, unknown>

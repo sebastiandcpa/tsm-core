@@ -15,7 +15,6 @@ function lastIdle(fetchMock: ReturnType<typeof vi.fn>) {
   return bodies(fetchMock).at(-1).idle_seconds
 }
 
-/** Monta un elemento en la página y devuelve el que se usará como destino. */
 function mount(html: string, selector: string) {
   document.body.innerHTML = html
   return document.body.querySelector(selector) as HTMLElement

@@ -16,18 +16,9 @@ function newKey() {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
 }
 
-/**
- * Reportar un problema, avisar de lentitud, proponer una mejora o preguntar.
- *
- * Tres pasos como máximo: qué es, qué pasó y enviar. Pensado también para el
- * celular de planta: botones grandes y un solo campo de texto. El contexto
- * técnico se toma al abrir —la pantalla donde estaba la persona, no la del
- * formulario— y se dice qué se adjunta antes de enviar.
- */
 export function ReportDialog({ prefill, pathname, modules, onClose }: {
   prefill: ReportPrefill
   pathname: string
-  /** Módulos que la persona puede elegir, en el orden del menú. */
   modules: string[]
   onClose: () => void
 }) {
@@ -39,20 +30,15 @@ export function ReportDialog({ prefill, pathname, modules, onClose }: {
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [sent, setSent] = useState<SupportReport | null>(null)
-  // Una clave por formulario abierto: un doble clic o un reintento no duplica.
   const key = useRef(newKey())
   const context = useMemo(() => collectContext(pathname, prefill.error), [pathname, prefill.error])
   const failures = (context.recent_requests || []).length
-  // Se propone la pantalla donde estaba, pero puede ser sobre otro módulo:
-  // alguien que abre Ayuda desde su perfil puede estar hablando del tareo.
   const [module, setModule] = useState(context.module ?? '')
   const moduleOptions = context.module && !modules.includes(context.module)
     ? [context.module, ...modules]
     : modules
   const textRef = useRef<HTMLTextAreaElement>(null)
 
-  // Elegido el tipo, se escribe directo. Corre después de que el modal enfoca
-  // su panel, así que el cursor queda en el campo.
   useEffect(() => {
     if (type && !sent) textRef.current?.focus({ preventScroll: true })
   }, [type, sent])

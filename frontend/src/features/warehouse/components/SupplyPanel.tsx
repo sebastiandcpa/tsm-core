@@ -12,9 +12,6 @@ import { EmptyState, ErrorState, SkeletonTable } from '../../../shared/ui/PageSt
 import { StatusBadge } from '../../../shared/ui/StatusBadge'
 import { useCan } from '../../../shared/session'
 
-// controllers/mes_controller.SUPPLY_STATES — the backend rejects anything else.
-// The three middle values belong to Compras, the sixth to Almacén and the
-// seventh to Despacho; all seven are gated by one permission today (TBD-19).
 const SUPPLY_STATES = [
   'Pendiente', 'No requerido', 'No comprado', 'En compra', 'Comprado', 'En almacén', 'Despachado',
 ] as const
@@ -26,11 +23,6 @@ interface SupplyPanelProps {
   onChanged?: () => void
 }
 
-/**
- * Per-OT supply state, extracted from WarehousePage so the same panel serves
- * the OT workspace's "Abastecimiento" tab. Warehouse progress is NOT production
- * progress: the two are separate calculations over separate concerns.
- */
 export function SupplyPanel({ otId, onChanged }: SupplyPanelProps) {
   const [supplies, setSupplies] = useState<SupplyItem[]>([])
   const [kpis, setKpis] = useState<WarehouseKPIs | null>(null)
@@ -40,8 +32,6 @@ export function SupplyPanel({ otId, onChanged }: SupplyPanelProps) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
-  // The backend requires warehouse.movements.create for this mutation; do not
-  // offer a control the API will reject.
   const canEditSupplies = useCan('warehouse.movements.create')
 
   useEffect(() => {
@@ -65,8 +55,6 @@ export function SupplyPanel({ otId, onChanged }: SupplyPanelProps) {
 
   function handleStateChange(supply: SupplyItem, newState: string) {
     setError(null)
-    // expected_version carries the Packing List version the UI actually read;
-    // a mismatch returns 409 rather than silently overwriting a concurrent edit.
     updateSupplyState(supply.id, newState, supply.pl_version)
       .then(() => { setReloadKey((key) => key + 1); onChanged?.() })
       .catch((reason: unknown) => {
@@ -102,8 +90,8 @@ export function SupplyPanel({ otId, onChanged }: SupplyPanelProps) {
             <span><i aria-hidden="true" />Pendientes</span>
             <strong>{kpis.pending}</strong>
           </div>
-          {/* En compra y En almacén son pasos intermedios: tono «En proceso»,
-              sólo cuando hay algo en ese paso (el color lo gana el dato). */}
+          {
+}
           <div className={`summary-cell ${kpis.in_purchase > 0 ? 'is-progress' : ''}`}>
             <span><i aria-hidden="true" />En compra</span>
             <strong>{kpis.in_purchase}</strong>
@@ -180,8 +168,8 @@ export function SupplyPanel({ otId, onChanged }: SupplyPanelProps) {
           <table className="data-table warehouse-supplies-table">
             <thead>
               <tr>
-                {/* Identidad y procedencia primero, luego cantidades (cifras a
-                    la derecha) y al final el estado, como el resto de la OT. */}
+                {
+}
                 <th scope="col">Código</th>
                 <th scope="col">Descripción</th>
                 <th scope="col">Packing List y site</th>

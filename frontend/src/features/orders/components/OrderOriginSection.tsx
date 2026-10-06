@@ -16,18 +16,10 @@ function weight(value: number | string | null | undefined) {
   return Number.isFinite(number) ? `${weightFormatter.format(number)} kg` : String(value)
 }
 
-/**
- * «Documento de origen» en el detalle de la OT: lo que un PDF declaró y se
- * confirmó, tal como quedó revisado. El PDF en sí no se conserva —sólo sirvió
- * para extraer estos datos—, así que aquí no hay nada que ver o descargar.
- * Es documental: no cambia fechas reales, avance ni estado.
- */
 export function OrderOriginSection({ origin, editPath, orderClient, inOverview = false }: {
   origin: OrderOrigin | null | undefined
-  /** Editar OT, donde se carga un PDF para (re)extraer estos datos. `null` sin permiso. */
   editPath?: string | null
   orderClient?: string | null
-  /** Los campos operativos de entrega ya se muestran en Datos generales. */
   inOverview?: boolean
 }) {
   const data: Partial<OrderOrigin> = origin ?? {}

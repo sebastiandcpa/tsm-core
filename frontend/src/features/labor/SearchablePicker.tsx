@@ -1,32 +1,15 @@
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
 import { Icon } from '../../shared/ui/Icon'
 
-/**
- * Elegir entre muchos, de pie y con una mano.
- *
- * El desplegable nativo del teléfono abre una lista a pantalla completa con
- * los cincuenta nombres y obliga a desplazarse hasta encontrar el correcto.
- * En planta eso se hace cincuenta veces seguidas, así que el costo no es la
- * incomodidad: es que el tareo deje de llenarse.
- *
- * Aquí se escribe en vez de buscar. Dos o tres letras —o el código que la
- * planta ya usa en el papel— dejan la lista en uno o dos candidatos. La lista
- * se abre dentro del formulario, no encima de la página, para que nunca tape
- * lo que el dedo necesita ver.
- */
 
 export interface PickerOption {
   value: string
-  /** Lo que se lee primero; corto a propósito. */
   label: string
-  /** El código o el cliente: lo que desambigua sin alargar el nombre. */
   hint?: string | null
-  /** El nombre completo, para buscar por él aunque no se muestre entero. */
   search?: string
   group: string
 }
 
-/** Sin tildes y en minúsculas: nadie escribe "Muñoz" con tilde a las cuatro. */
 function fold(value: string): string {
   return value.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 }
@@ -38,7 +21,6 @@ function matches(option: PickerOption, terms: string[]): boolean {
 
 interface Props {
   id: string
-  /** Número de paso del formulario, a la vista como insignia. */
   step?: string
   label: string
   placeholder: string
@@ -50,7 +32,6 @@ interface Props {
   compact?: boolean
   ariaLabel?: string
   disabled?: boolean
-  /** Touch flow: ignore outside taps and focus changes. */
   persistent?: boolean
   closeOnSelect?: boolean
   expanded?: boolean
@@ -76,7 +57,6 @@ export const SearchablePicker = forwardRef<HTMLButtonElement, Props>(function Se
   const selected = options.find((option) => option.value === value) || null
 
   useEffect(() => {
-    // Compact touch pickers stay visible without summoning the phone keyboard.
     if (open && !compact) searchRef.current?.focus()
     if (!open) return
     if (persistent) {
@@ -134,8 +114,6 @@ export const SearchablePicker = forwardRef<HTMLButtonElement, Props>(function Se
       type="button"
       id={id}
       className={`labor-picker__trigger ${selected ? 'is-filled' : ''}`}
-      // Etiqueta explícita: apuntar al título y al propio botón dejaba el
-      // control sin nombre en el árbol de accesibilidad del navegador.
       aria-label={ariaLabel || `${fullLabel}: ${selected ? selected.label : placeholder}`}
       aria-expanded={open}
       aria-haspopup="listbox"
@@ -162,7 +140,6 @@ export const SearchablePicker = forwardRef<HTMLButtonElement, Props>(function Se
         value={query}
         onChange={(event) => setQuery(event.target.value)}
         onKeyDown={(event) => {
-          // Un solo candidato y Enter: no hace falta levantar el dedo.
           if (event.key === 'Enter') {
             event.preventDefault()
             const only = groups.flatMap((group) => group.items)

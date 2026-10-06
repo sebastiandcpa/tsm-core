@@ -7,13 +7,6 @@ import { MAX_REPORT_IMAGES } from './api'
 import { MAX_LOCAL_PHOTOS, isCrossOrigin, renderEdit, sniffImageMime } from './photoEditing'
 import { draftKey } from './usePhotoReportDraft'
 
-/**
- * Recargar Drive, añadir fotografías del equipo y editarlas para el reporte.
- *
- * Nada de esto se sube a Drive, se registra como documento de la OT ni llega
- * a la base de datos. Los derivados viajan dentro de la propia petición de
- * generación; mientras tanto viven en el borrador de este navegador.
- */
 
 const order = { id: 184, number: '2026-0184', client: 'Cliente Andino', description: 'Nave principal' }
 
@@ -54,7 +47,6 @@ function stubBackend(pages: Array<Array<typeof DRIVE_A>>) {
   return { posts, listUrls, listCalls: () => listCall }
 }
 
-/** jsdom no pinta: el lienzo y la decodificación de imágenes se simulan. */
 function stubImagePipeline() {
   const drawn: unknown[] = []
   vi.stubGlobal('Image', class {
@@ -85,7 +77,6 @@ function jpegFile(name = 'obra.jpg', size = 2048) {
   return new File([bytes], name, { type: 'image/jpeg' })
 }
 
-/** Abre el estudio con la plantilla por proceso y las fotos de MATERIA PRIMA. */
 async function renderDialog() {
   const actor = userEvent.setup()
   render(<PhotoReportStudio order={order} />)
@@ -105,7 +96,6 @@ async function openEditor(label: string) {
   return screen.findByRole('dialog', { name: /Editar para este reporte|obra|habilitado|armado/ })
 }
 
-/** Arrastra un recorte sobre el marco del editor. */
 function dragCrop(from = { x: 40, y: 30 }, to = { x: 200, y: 180 }) {
   const frame = screen.getByTestId('photo-editor-frame')
   frame.getBoundingClientRect = () => ({
@@ -141,14 +131,10 @@ describe('Reporte fotográfico · recargar Drive', () => {
 
     expect(await screen.findByText('1 fotografía nueva desde Drive.')).toBeTruthy()
     expect(screen.getAllByRole('button', { name: /^armado-02\.jpg$/ })).toHaveLength(1)
-    // La que ya estaba no se repite.
     expect(screen.getAllByRole('button', { name: /^habilitado-01\.jpg$/ })).toHaveLength(1)
   })
 
   it('recorre la carpeta de Drive, no sólo lo ya publicado', async () => {
-    // Una fotografía subida a la carpeta de la OT sin pasar por TSM Core no
-    // existe en `fotos_seguimiento`: si la recarga no pide el recorrido, el
-    // selector responde «ya está al día» y esa foto nunca aparece.
     const { listUrls } = stubBackend([[DRIVE_A], [DRIVE_A, DRIVE_B]])
     const actor = userEvent.setup()
     await renderDialog()
@@ -189,7 +175,6 @@ describe('Reporte fotográfico · recargar Drive', () => {
     await actor.click(screen.getByRole('button', { name: /Recargar Drive/ }))
     await screen.findByText('1 fotografía nueva desde Drive.')
 
-    // Dos seleccionadas (Drive + equipo), la del equipo sigue ahí y editada.
     expect(screen.getByText(`2 / ${MAX_REPORT_IMAGES}`)).toBeTruthy()
     expect(screen.getByRole('button', { name: /^obra\.jpg$/ })).toBeTruthy()
     expect(screen.getByText('Del equipo · editada')).toBeTruthy()
@@ -285,21 +270,13 @@ describe('Reporte fotográfico · fotografía del equipo', () => {
     await renderDialog()
     await screen.findByRole('button', { name: /^foto-0\.jpg$/ })
 
-    // Lo que se verifica es el tope, no el gesto ni la búsqueda. Cada
-    // `getByRole` recalcula el nombre accesible de toda la rejilla; cuarenta
-    // seguidas tardaban 7 s en una laptop en batería y, con la suite completa
-    // en paralelo, pasaban de 20 s: la prueba fallaba por lenta, no por el
-    // comportamiento. Se ubican las fotos una vez y se pulsan en orden.
     const photos = new Map(screen.getAllByRole('button', { name: /^foto-\d+\.jpg$/ })
       .map((button) => [button.title, button]))
     for (let index = 0; index < MAX_REPORT_IMAGES; index += 1) {
       fireEvent.click(photos.get(`foto-${index}.jpg`)!)
     }
     expect(screen.getByText(`${MAX_REPORT_IMAGES} / ${MAX_REPORT_IMAGES}`)).toBeTruthy()
-    // La siguiente ya no es seleccionable.
     expect((photos.get(`foto-${MAX_REPORT_IMAGES}.jpg`) as HTMLButtonElement).disabled).toBe(true)
-    // Cuarenta renders en jsdom tienen más coste que en el navegador.
-    // El margen es local a este caso; las comprobaciones del límite se conservan.
   }, 15000)
 })
 
@@ -321,13 +298,11 @@ describe('Reporte fotográfico · editor', () => {
 
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Aplicar' })).toBeNull())
     expect(screen.getByText('Editada')).toBeTruthy()
-    // Ni la selección previa ni el proceso abierto se movieron.
     expect(screen.getByText(`1 / ${MAX_REPORT_IMAGES}`)).toBeTruthy()
     expect(screen.getByRole('tab', { name: /ARMADO/ }).getAttribute('aria-selected')).toBe('true')
   })
 
   it('edita sobre la imagen grande, no sobre la miniatura', async () => {
-    // Recortar un trozo de la miniatura y ampliarlo es lo que salía pixelado.
     stubImagePipeline()
     stubBackend([[DRIVE_A]])
     await renderDialog()
@@ -408,9 +383,7 @@ describe('Reporte fotográfico · generación', () => {
 
     const sent = posts[0].selected_images
     const byId = Object.fromEntries(sent.map((item) => [item.image_id, item]))
-    // Drive sin editar viaja como referencia: el backend baja el original.
     expect(byId['drive-a'].data_uri).toBeUndefined()
-    // Drive editada y foto del equipo viajan como derivado temporal.
     expect(byId['drive-b'].data_uri).toMatch(/^data:image\/jpeg;base64,/)
     const local = sent.find((item) => item.image_id.startsWith('local_'))
     expect(local?.data_uri).toMatch(/^data:image\/jpeg;base64,/)
@@ -447,7 +420,6 @@ describe('Reporte fotográfico · generación', () => {
 
     const body = posts[0] as unknown as Record<string, string>
     expect('date_custom' in body).toBe(false)
-    // La descripción de la OT llega precargada y se envía tal cual.
     expect(body.structure_custom).toBe(order.description)
   })
 
@@ -489,8 +461,6 @@ describe('Reporte fotográfico · validación de archivos', () => {
   })
 
   it('sólo pide CORS a lo que viene de fuera', () => {
-    // Las miniaturas propias viajan con la sesión del usuario: pedirles CORS
-    // no aporta nada y arriesga la cookie.
     expect(isCrossOrigin('/seguimiento/fotos/1/miniatura')).toBe(false)
     expect(isCrossOrigin('data:image/jpeg;base64,AAA')).toBe(false)
     expect(isCrossOrigin('https://lh3.googleusercontent.com/x')).toBe(true)
@@ -501,7 +471,6 @@ describe('Reporte fotográfico · validación de archivos', () => {
     const image = { naturalWidth: 1200, naturalHeight: 900, width: 1200, height: 900 } as HTMLImageElement
     const encoded = renderEdit(image, { rotation: 90, crop: { x: 0, y: 0, width: 0.5, height: 0.5 } })
     expect(encoded).toMatch(/^data:image\/jpeg;base64,/)
-    // La fuente sigue siendo la misma: el editor sólo dibuja en un lienzo nuevo.
     expect(image.naturalWidth).toBe(1200)
   })
 })

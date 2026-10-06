@@ -168,7 +168,6 @@ export interface DashboardData {
     man_hours_by_order: DashboardOrderHours[]
     man_hours_by_order_process: DashboardOrderProcessHours[]
   }
-  /** Lo que el propio registro dice de su calidad. Sin dinero. */
   labor_quality: {
     overtime_hours: string | null
     unpriced_hours: string | null
@@ -198,7 +197,6 @@ export interface DashboardData {
   alerts: DashboardAlert[]
   data_quality: DashboardDataQuality
   confidential?: DashboardConfidential
-  /** Transitional legacy fields still returned by the endpoint; V2 does not render them. */
   summary?: unknown
   operations?: unknown
 }

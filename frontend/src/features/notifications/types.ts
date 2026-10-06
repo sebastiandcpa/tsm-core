@@ -1,7 +1,3 @@
-/**
- * Formas de docs/NOTIFICATIONS_CONTRACT.md (v1). El servidor ya filtró todo
- * por permisos: aquí no se decide quién ve qué, sólo cómo se presenta.
- */
 
 export type NotificationSeverity = 'info' | 'warning' | 'critical'
 

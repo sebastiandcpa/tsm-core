@@ -1,4 +1,3 @@
-/** Descarga local del reporte; las marcaciones salen de la API autenticada. */
 export interface ReportRow {
   date: string; person_id: number; person_code: string; name: string; group: string
   payroll_type?: 'PLANILLA' | 'RHP' | null
@@ -84,8 +83,6 @@ function reportMetadata(report: AttendanceExport): (string | number)[][] {
 
 function safeCsvCell(value: string | number) {
   let text = String(value)
-  // Excel interpreta fórmulas incluso al abrir CSV descargados. Esta barrera
-  // se aplica a nombres y cualquier texto proveniente de la base.
   if (/^[\s\u0000-\u001f]*[=+@-]/.test(text)) text = `'${text}`
   return `"${text.replaceAll('"', '""')}"`
 }
@@ -190,8 +187,6 @@ export async function reportXlsx(report: AttendanceExport): Promise<ArrayBuffer>
   return bytes instanceof ArrayBuffer ? bytes : new Uint8Array(bytes).buffer as ArrayBuffer
 }
 
-/** Formato quincenal de RR. HH. Usa las horas actuales como avance y la
- * versión congelada cuando el periodo ya está aprobado. */
 export async function tsmSacTimesheetXlsx(report: AttendanceExport, templateBytes?: ArrayBuffer): Promise<ArrayBuffer> {
   if (report.kind !== 'timesheet' || report.filters?.group !== 'PRODUCTION' || report.filters?.search) {
     throw new Error('Selecciona el tareo completo del grupo Producción para descargar este formato.')
@@ -229,8 +224,6 @@ export async function tsmSacTimesheetXlsx(report: AttendanceExport, templateByte
   const blankSheet = book.getWorksheet('Hoja1')
   if (blankSheet) book.removeWorksheet(blankSheet.id)
 
-  // La plantilla conserva logo, combinaciones, anchos, leyenda y colores.
-  // Las fechas, personas y horas siempre se leen del reporte consultado.
   const copyStyle = <T,>(style: T): T => structuredClone(style)
   const normalHeader = [7, 8, 9].map(row => [copyStyle(sheet.getCell(row, 3).style), copyStyle(sheet.getCell(row, 4).style)])
   const sundayHeader = [7, 8, 9].map(row => [copyStyle(sheet.getCell(row, 11).style), copyStyle(sheet.getCell(row, 12).style)])
@@ -364,7 +357,7 @@ export async function tsmSacTimesheetXlsx(report: AttendanceExport, templateByte
     const values = Array.from(entries.values())
     sheet.getCell(line, 35).value = reportHours(values.reduce((sum, row) => sum + row.jornal_minutes, 0))
     sheet.getCell(line, 36).value = reportHours(values.reduce((sum, row) => sum + row.overtime_minutes, 0))
-    sheet.getCell(line, 37).value = null // El día anterior no pertenece a la quincena consultada.
+    sheet.getCell(line, 37).value = null
     sheet.getCell(line, 38).value = reportHours(values.reduce((sum, row) => sum + row.special_minutes, 0))
   })
   if (planillaCount) {

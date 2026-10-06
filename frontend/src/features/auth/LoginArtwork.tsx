@@ -1,15 +1,8 @@
 import { useEffect, useState, type CSSProperties } from 'react'
 
-/**
- * Escena del login: una torre cuadrada de celosía con domo de radar, en el
- * patio de la planta. Un soldador arrodillado une un nudo de la pata izquierda
- * y otro, sobre un caballete, suelda el tramo superior de la pata derecha. Es estática por defecto; el botón
- * «Animar» la pone en marcha y la preferencia queda en este navegador.
- */
 
 const MOTION_KEY = 'tsm.loginMotion'
 
-/** Torre cuadrada de celosía: tramos alternados rojo y blanco, escalera interior. */
 const TOWER = { left: 298, right: 422, backLeft: 314, backRight: 406 }
 const LEVELS = [790, 715, 640, 565, 490, 415, 340]
 const RED = '#c4382f'
@@ -19,7 +12,6 @@ const WHITE_BACK = '#8fa2af'
 const panelColor = (index: number) => (index % 2 === 0 ? RED : WHITE)
 const panelBack = (index: number) => (index % 2 === 0 ? RED_BACK : WHITE_BACK)
 
-/** Puntos de soldadura en coordenadas de la escena: nudo bajo y nudo del tramo superior. */
 const WELD = { x: 299, y: 706 }
 const WELD_HIGH = { x: 422, y: 642 }
 
@@ -29,7 +21,6 @@ const WELD_SPARKS: Spark[] = [
   [-20, -14, 0], [-26, 6, 0.16], [-12, 20, 0.34], [10, 22, 0.1],
   [22, 2, 0.46], [16, -18, 0.26], [-4, -24, 0.58], [26, 12, 0.72],
 ]
-// En el nudo alto las chispas caen: dominan los desplazamientos hacia abajo.
 const WELD_HIGH_SPARKS: Spark[] = [
   [-16, 18, 0.05], [-24, 34, 0.22], [-6, 40, 0.4], [12, 30, 0.14],
   [20, 12, 0.52], [8, -14, 0.3], [-14, -10, 0.66], [2, 48, 0.84],
@@ -38,8 +29,6 @@ const WELD_HIGH_SPARKS: Spark[] = [
 const WINDOWS = [34, 78, 150, 194, 266, 310, 382, 426, 498, 542, 614, 658, 730]
 
 const SKIN = '#b98a6a'
-// Uniforme de planta: camisa azul marino, jean con cinta reflectiva en la
-// basta, mandil de cuero, casco azul con careta y botas de seguridad claras.
 const TROUSERS = '#33445e'
 const SLEEVE = '#223a6b'
 const SHIRT = '#26427a'
@@ -73,10 +62,6 @@ function Sparks({ origin, sparks, className }: { origin: { x: number; y: number 
   </g>
 }
 
-/**
- * Soldador de pie sobre un caballete, trabajando el nudo del tramo superior;
- * origen en el centro de los pies, sobre la tabla del caballete.
- */
 function StandingWelder() {
   return <g className="login-art__worker" transform="translate(490 724)">
     <rect x="-19" y="-6" width="15" height="6" rx="2" fill={BOOT} />
@@ -102,7 +87,6 @@ function StandingWelder() {
   </g>
 }
 
-/** Caballete de trabajo bajo el soldador del tramo superior. */
 function Trestle() {
   return <g className="login-art__trestle">
     <path d="M460 731L454 790M524 731L530 790M458 748L526 780M526 748L458 780" stroke="#3e5566" strokeWidth="3.5" strokeLinecap="round" />
@@ -110,7 +94,6 @@ function Trestle() {
   </g>
 }
 
-/** Soldador arrodillado con careta; origen en la rodilla apoyada. */
 function Welder() {
   return <g className="login-art__worker" transform="translate(247 792)">
     <path d="M-2 -7H-30V0H-2Z" fill={TROUSERS} />
@@ -145,7 +128,7 @@ export function LoginArtwork() {
   const toggle = () => {
     setAnimated((current) => {
       const next = !current
-      try { window.localStorage.setItem(MOTION_KEY, next ? 'on' : 'off') } catch { /* sin almacenamiento */ }
+      try { window.localStorage.setItem(MOTION_KEY, next ? 'on' : 'off') } catch {   }
       return next
     })
   }
@@ -187,27 +170,27 @@ export function LoginArtwork() {
       <rect width="800" height="1000" fill="url(#login-sky)" />
       <ellipse className="login-art__haze" cx="400" cy="770" rx="460" ry="120" fill="url(#login-horizon)" />
 
-      {/* Nave de la planta con cubierta en diente de sierra */}
+      { }
       <g className="login-art__plant">
         <path d="M0 790V716L52 690V716L104 690V716L156 690V716L208 690V716L260 690V716L312 690V716L364 690V716L416 690V716L468 690V716L520 690V716L572 690V716L624 690V716L676 690V716L728 690V716L780 690V716L800 706V790Z" fill="#162a37" />
         <path d="M700 716V640h16v76" fill="#162a37" />
         {WINDOWS.map((x) => <rect key={x} x={x} y="742" width="22" height="9" rx="1" className="login-art__window" />)}
       </g>
 
-      {/* Patio */}
+      { }
       <rect y="788" width="800" height="212" fill="#0b151c" />
       <path d="M0 789H800" stroke="#2c4455" strokeWidth="2" />
 
-      {/* Torre, operarios y chispas vistos desde más atrás: escala 0,72 anclada al
-          suelo, con el eje algo a la derecha para dejar libre la marca. */}
+      {
+}
       <g transform="translate(146.56 221.2) scale(.72)">
-      {/* Domo del radar sobre la plataforma */}
+      { }
       <g className="login-art__dome">
         <circle cx="360" cy="262" r="64" fill="url(#login-dome)" />
         <path d="M300 286Q360 304 420 286" stroke="#aebdc7" strokeWidth="1.2" fill="none" opacity=".7" />
       </g>
 
-      {/* Torre de celosía: patas traseras, escalera, frente y plataforma */}
+      { }
       <g className="login-art__tower">
         {panels.map(({ index, lower, upper }) => (
           <g key={`back-${lower}`}>
@@ -216,7 +199,7 @@ export function LoginArtwork() {
           </g>
         ))}
 
-        {/* Escalera interior en zigzag con descansos */}
+        { }
         {panels.map(({ index, lower, upper }) => {
           const fromLeft = index % 2 === 0
           const x1 = fromLeft ? 318 : 402
@@ -237,7 +220,7 @@ export function LoginArtwork() {
         ))}
         <path d={`M${TOWER.left} 790H${TOWER.right}`} stroke={RED} strokeWidth="6" />
 
-        {/* Plataforma superior con ménsulas y baranda */}
+        { }
         <path d="M306 392L274 344M414 392L446 344" stroke={RED} strokeWidth="4" strokeLinecap="round" />
         <path d="M262 330H458L446 344H274Z" fill={RED} />
         <path d="M262 330H458" stroke="#e05a4f" strokeWidth="2" />
@@ -248,12 +231,12 @@ export function LoginArtwork() {
       </g>
 
       <g transform="translate(146.56 221.2) scale(.72)">
-      {/* Operarios */}
+      { }
       <Welder />
       <Trestle />
       <StandingWelder />
 
-      {/* Arco de soldadura y chispas */}
+      { }
       <circle className="login-art__glow login-art__glow--weld" cx={WELD.x} cy={WELD.y} r="34" fill="url(#login-arc-glow)" />
       <circle className="login-art__glow login-art__glow--high" cx={WELD_HIGH.x} cy={WELD_HIGH.y} r="30" fill="url(#login-arc-glow)" />
       <Sparks origin={WELD} sparks={WELD_SPARKS} className="login-art__sparks" />

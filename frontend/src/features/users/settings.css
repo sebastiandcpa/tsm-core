@@ -1,9 +1,5 @@
-/* ===== SETTINGS / ACCESOS — extends the shared workspace vocabulary ===== */
 
 .settings-table { table-layout: fixed; min-width: 1080px; }
-/* Anchos equilibrados: nombre y roles se reparten el espacio libre; conexión,
-   estado y acción tienen ancho fijo para que sus contenidos caigan siempre en
-   la misma vertical. Todas las filas tienen la misma altura. */
 .settings-table th:first-child { width: 18%; }
 .settings-table th:nth-child(2) { width: 12%; }
 .settings-table th:nth-child(4) { width: 196px; }
@@ -14,27 +10,16 @@
 .settings-table tbody tr { height: 52px; }
 .settings-table tbody th,
 .settings-table tbody td { vertical-align: middle; }
-/* Todas las columnas centradas: encabezado y contenido comparten eje. */
 .data-table.settings-table thead th,
 .data-table.settings-table tbody th,
 .data-table.settings-table tbody td { text-align: center; }
 .settings-table .settings-roles { justify-content: center; }
-/* La celda de acción usa gutters más estrechos que los 14px compartidos para
-   que los dos botones quepan sin empujar el scroller horizontal. */
 .settings-table thead th:last-child,
 .settings-table tbody td:last-child { padding-inline: 8px; }
 
 .settings-name { color: var(--tsm-fg-default); font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .settings-roles { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
-/* Both row actions live inside the fixed ACCIÓN column, so they stay
-   compact enough to sit side by side without spilling into Estado. */
-.settings-actions { /* layout y tamaño en .row-actions (approved-design.css) */ }
-/* La columna ACCIÓN es lo bastante ancha para que el par quepa sin encogerse:
-   antes medía 24px de alto con texto de 10px, el objetivo más pequeño de la
-   aplicación, en la fila que elimina cuentas. El tamaño del control lo fija
-   ahora .row-actions, compartido por todas las tablas. */
-/* Deletion is the irreversible sibling of deactivation, so it reads as danger
-   even at rest instead of only in the confirmation dialog. */
+.settings-actions {   }
 .settings-actions .settings-delete { border-color: var(--tsm-danger-border); color: var(--tsm-danger-fg); }
 .settings-actions .settings-delete:hover:not(:disabled) { border-color: var(--tsm-danger-fg); background: var(--tsm-danger-fg); color: var(--tsm-fg-inverse); }
 .settings-reference-list { display: grid; max-height: 190px; margin: 10px 0 0; padding: 0; overflow-y: auto; gap: 2px; list-style: none; }
@@ -71,9 +56,6 @@
 }
 
 
-/* ===== ANCLA DE FILA EN PANTALLA ESTRECHA =====
-   La primera columna deja de desplazarse para que la identidad de la fila
-   siga visible mientras se recorren las columnas de la derecha. */
 @media (max-width: 900px) {
   .settings-table tbody th,
   .settings-table tbody td:first-child {
@@ -88,14 +70,10 @@
   .settings-table tbody tr:hover td:first-child { background: var(--tsm-bg-hover); }
 }
 
-/* Ausencia de acceso: se lee como dato faltante, no como una fecha más. */
 .settings-table .settings-never { color: var(--tsm-fg-disabled); }
 .settings-last-access { margin: 4px 0 0; }
 
 
-/* ===== CONEXIÓN =====
-   Punto + texto; el color nunca va solo. Verde = usando el sistema,
-   ámbar = ausente (página abierta sin uso), gris = sin señal. */
 .presence { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; color: var(--tsm-fg-default); font-size: 12.5px; line-height: 1.3; white-space: nowrap; }
 .presence__label { font-weight: 600; font-variant-numeric: tabular-nums; }
 .presence small { margin-left: -3px; overflow: hidden; color: var(--tsm-fg-subtle); font-size: 11.5px; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
@@ -104,7 +82,6 @@
 .presence.settings-never .presence__label { color: var(--tsm-fg-disabled); }
 .presence-dot { position: relative; display: inline-block; flex: none; width: 8px; height: 8px; border: 1.5px solid var(--tsm-border-strong); border-radius: 50%; }
 .presence-dot.is-activo { border-color: var(--tsm-success-fg); background: var(--tsm-success-fg); }
-/* Latido: un anillo que se expande y se desvanece desde el punto verde. */
 .presence-dot.is-activo::after {
   position: absolute;
   inset: -1.5px;

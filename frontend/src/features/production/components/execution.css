@@ -82,7 +82,6 @@
   font-weight: 700;
 }
 
-/* En ejecución es «En proceso» en la escala de estados: cobalto. */
 .execution-status.is-en_ejecucion { border-color: var(--tsm-progress-border); background: var(--tsm-progress-bg); color: var(--tsm-progress-fg); }
 .execution-status.is-completado { border-color: var(--tsm-success-border); background: var(--tsm-success-bg); color: var(--tsm-success-fg); }
 .execution-status.is-pausado { border-color: var(--tsm-warning-border); background: var(--tsm-warning-bg); color: var(--tsm-warning-fg); }

@@ -1,8 +1,4 @@
-/* ===== PRODUCTION ORDER — React port of the historical "Avance de Producción"
-   workspace: context band, OT identity strip, flow strip, Packing List rail,
-   KPI strip and the sticky operational matrix. Dense by design. ===== */
 
-/* ===== 3. OPERATION / ROUTE STRIP & RIBBON ===== */
 .production-panel { min-width: 0; overflow: hidden; border: 1px solid var(--tsm-line-panel); border-radius: var(--tsm-radius-workspace-panel); background: var(--tsm-surface); }
 .production-panel > header { display: flex; min-height: 34px; align-items: center; justify-content: space-between; gap: 8px; padding: 0 11px; border-bottom: 1px solid var(--tsm-bg-hover); background: var(--tsm-surface-header); }
 .production-panel > header p { margin: 0; color: var(--tsm-fg-subtle); font-size: 11.5px; font-weight: var(--tsm-label-weight); }
@@ -21,7 +17,6 @@
 .production-integrity li strong { color: var(--tsm-fg-default); font-size: 11px; }
 .production-integrity li span { margin-top: 2px; color: var(--tsm-fg-subtle); font-size: 10px; }
 .production-integrity li small { margin-top: 3px; font-size: 10px; font-weight: 700; }
-/* Cinta compacta de ruta de fabricación (36px) sobre la matriz */
 .production-route-ribbon {
   display: flex;
   min-height: 44px;
@@ -108,15 +103,11 @@
 .production-route-ribbon__configure:disabled { cursor: not-allowed; border-color: var(--tsm-border); background: var(--tsm-bg-disabled); color: var(--tsm-fg-disabled); }
 .production-route-ribbon__configure:focus-visible { outline: 0; box-shadow: var(--focus-ring); }
 
-/* ===== 4. WORKSPACE GRID + SIDEBAR ===== */
 .production-workspace { display: grid; grid-template-columns: 210px minmax(0, 1fr); align-items: start; gap: 10px; min-width: 0; }
 .production-sidebar { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 
 .production-rail { min-width: 0; overflow: hidden; border: 1px solid var(--tsm-line-panel); border-radius: var(--tsm-radius-workspace-panel); background: var(--tsm-surface); box-shadow: var(--tsm-shadow-panel); }
-/* En el riel angosto (165 px) el título no se corta: si no caben, las
-   acciones bajan a una segunda fila alineada a la derecha. */
 .production-rail > header { display: flex; min-height: 38px; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 8px; padding: 7px 11px; border-bottom: 1px solid var(--tsm-line-inner); background: var(--tsm-surface-header); }
-/* Título de riel: mismo ícono que su sección en el detalle, caja normal. */
 .production-rail > header p { display: flex; flex: 1 0 auto; align-items: center; gap: 6px; margin: 0; color: var(--tsm-fg-default); font-size: 12px; font-weight: 600; white-space: nowrap; }
 .production-rail > header p svg { width: 14px; height: 14px; flex: 0 0 auto; color: var(--tsm-fg-brand); }
 .production-rail > header span { color: var(--tsm-fg-subtle); font-size: 10px; font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -133,7 +124,6 @@
 .production-rail__item small { display: block; margin-top: 4px; overflow: hidden; color: var(--tsm-fg-subtle); font-size: 11px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
 .production-rail__item svg { width: 15px; height: 15px; flex: 0 0 auto; color: var(--tsm-fg-subtle); }
 
-/* Packing List management stays attached to the accepted OT workspace. */
 .packing-manager { width: min(1040px, 100%); min-width: 0; }
 .packing-manager .workspace-modal__header > div { min-width: 0; }
 .packing-manager .workspace-modal__header small { display: block; margin-top: 2px; color: var(--tsm-fg-subtle); font-size: 10px; }
@@ -199,7 +189,6 @@
   .packing-manager__identity-actions { justify-content: space-between; }
 }
 
-/* Widget de avance por proceso en la columna lateral */
 .production-process-sidebar__list {
   display: flex;
   flex-direction: column;
@@ -248,22 +237,17 @@
 
 .production-workspace__center { display: flex; min-width: 0; flex-direction: column; gap: 10px; }
 
-/* ===== 5. KPI / LOT STRIP ===== */
 .production-kpi-bar { display: flex; align-items: stretch; gap: 10px; padding: 1px 0 2px; overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--tsm-border-strong) var(--tsm-bg-hover); }
 .production-kpi-bar::-webkit-scrollbar { height: 7px; }
 .production-kpi-bar::-webkit-scrollbar-track { background: var(--tsm-bg-hover); border-radius: 99px; }
 .production-kpi-bar::-webkit-scrollbar-thumb { background: var(--tsm-border-strong); border-radius: 99px; }
 .lot-kpi { display: flex; min-width: 152px; min-height: 58px; flex: 0 0 auto; flex-direction: column; justify-content: center; padding: 8px 14px; border: 1px solid var(--tsm-line-strong); border-radius: 7px; background: var(--tsm-surface); box-shadow: var(--tsm-shadow-panel); }
-/* Etiquetas en caja normal, como el resto de la OT. */
 .lot-kpi > span, .lot-kpi > small { color: var(--tsm-muted); font-size: 11.5px; font-weight: 600; line-height: 1.2; }
 .lot-kpi > strong { margin: 3px 0 2px; color: var(--tsm-fg-default); font-size: 17px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
 .lot-kpi > small { color: var(--tsm-fg-subtle); font-size: 11px; font-weight: 500; }
 .lot-kpi--dark { min-width: 132px; border-color: var(--tsm-fg-default); background: var(--tsm-ink); }
-/* Sobre la placa (que se invierte con el tema) la etiqueta toma el tono de
-   la cifra, atenuado: antes era gris sobre grafito y casi no se leía. */
 .lot-kpi--dark > span { color: color-mix(in srgb, var(--tsm-bg-surface) 74%, transparent); }
 .lot-kpi--dark > strong { color: var(--tsm-bg-surface); font-size: 20px; }
-/* Peso avanzado es avance parcial: cobalto de «En proceso», no verde. */
 .lot-kpi--advanced { border-color: var(--tsm-progress-border); background: var(--tsm-progress-bg); }
 .lot-kpi--advanced > span { color: var(--tsm-progress-fg); }
 .production-kpi-divider { width: 1px; flex: 0 0 auto; margin: 8px 2px; background: var(--tsm-line); }
@@ -271,7 +255,6 @@
 .process-kpi > span { overflow: hidden; color: var(--process-accent, var(--tsm-process-fallback)); font-size: 11.5px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .process-kpi > strong { margin-top: 4px; color: var(--tsm-fg-default); font-size: 15px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
 
-/* ===== 6. OPERATIONAL TOOLBAR ===== */
 .operational-matrix { display: flex; min-width: 0; min-height: 0; flex-direction: column; overflow: hidden; border: 1px solid var(--tsm-line-panel); border-radius: var(--tsm-radius-workspace-panel); background: var(--tsm-surface); box-shadow: var(--tsm-shadow-panel); }
 .operational-matrix__toolbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--tsm-border); background: var(--tsm-surface-soft); }
 .operational-matrix__context { display: flex; min-width: 0; flex: 1 1 auto; align-items: center; gap: 10px; flex-wrap: wrap; }
@@ -291,29 +274,22 @@
 .matrix-icon-button:hover { border-color: var(--tsm-border-selected); background: var(--tsm-primary-soft); color: var(--tsm-primary); }
 .matrix-icon-button svg { width: 16px; height: 16px; }
 
-/* Focus mode — frontend-only overlay, no browser Fullscreen API */
 .operational-matrix.is-focus-mode { position: fixed; inset: 0; z-index: 1100; border: 0; border-radius: 0; background: var(--tsm-canvas); box-shadow: none; }
 .operational-matrix.is-focus-mode .production-matrix-scroll { flex: 1; max-height: none; }
 
-/* ===== 7. MATRIX ===== */
 .production-matrix-scroll { --matrix-head-row: 32px; min-width: 0; min-height: 0; flex: 1; max-height: max(360px, calc(100dvh - 240px)); overflow: auto; outline: 0; overscroll-behavior: contain; scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: var(--tsm-fg-subtle) var(--tsm-bg-hover); }
 .production-matrix-scroll::-webkit-scrollbar { width: 8px; height: 10px; }
 .production-matrix-scroll::-webkit-scrollbar-track { background: var(--tsm-bg-hover); }
 .production-matrix-scroll::-webkit-scrollbar-thumb { border: 2px solid var(--tsm-bg-hover); border-radius: 999px; background-color: var(--tsm-fg-subtle); }
 .production-matrix { width: 100%; min-width: max-content; border-collapse: separate; border-spacing: 0; background: var(--tsm-surface); font-variant-numeric: tabular-nums; }
 
-/* Header — two sticky levels */
 .production-matrix thead th { position: sticky; z-index: 30; height: var(--matrix-head-row); padding: 0 6px; border-bottom: 1px solid var(--tsm-line); background: var(--tsm-surface-soft); color: var(--tsm-fg-subtle); font-size: var(--tsm-label-size); font-weight: var(--tsm-label-weight); letter-spacing: var(--tsm-label-tracking); text-align: center; text-transform: uppercase; white-space: nowrap; }
 .production-matrix thead tr:first-child th { top: 0; }
 .production-matrix thead tr:last-child th { top: var(--matrix-head-row); height: 28px; border-bottom: 2px solid var(--tsm-line); background: var(--tsm-surface); color: var(--tsm-fg-subtle); }
 .matrix-group { border-left: 1px solid var(--tsm-line); }
 .matrix-group--identity { z-index: 46; left: 0; box-shadow: inset 0 3px 0 0 var(--tsm-fg-default); }
-/* The process accent identifies which manufacturing step a column group
-   belongs to. It travels in the label, the same way it does on the process
-   KPI, so the accent means one thing in one form across the workspace. */
 .matrix-group--process { color: var(--process-accent, var(--tsm-process-fallback)); }
 
-/* Frozen element identity block (Marca → Peso T.) */
 .production-matrix .matrix-col-marca,
 .production-matrix .matrix-col-cant,
 .production-matrix .matrix-col-desc,
@@ -331,7 +307,6 @@
 .matrix-col-weight { left: 344px; width: 68px; min-width: 68px; }
 .matrix-col-weight--total { left: 412px; width: 84px; min-width: 84px; border-right: 1px solid var(--tsm-line); box-shadow: var(--tsm-shadow-divider-right); }
 
-/* Body */
 .production-matrix tbody th,
 .production-matrix tbody td { height: 48px; padding: .45rem .5rem; border-bottom: 1px solid var(--tsm-bg-hover); border-right: 1px solid var(--tsm-bg-hover); color: var(--color-text); font-size: 11px; font-weight: 600; text-align: center; vertical-align: middle; }
 .production-matrix tbody .matrix-col-marca { color: var(--tsm-fg-default); font-size: 11px; font-weight: 700; }
@@ -340,14 +315,11 @@
 .production-matrix tbody .matrix-col-long { color: var(--tsm-muted); }
 .production-matrix tbody .matrix-col-weight { color: var(--tsm-muted); font-size: 10.5px; text-align: right; }
 .production-matrix tbody .matrix-col-weight--total { color: var(--tsm-fg-default); font-weight: 700; }
-/* Cada encabezado sobre el eje de su columna: la descripción es texto y va a
-   la izquierda; los pesos son cifras y van a la derecha. El resto, centrado. */
 .production-matrix thead .matrix-col-desc { text-align: left; }
 .production-matrix thead .matrix-col-weight { text-align: right; }
 .production-matrix tbody tr:hover th,
 .production-matrix tbody tr:hover td { background: var(--tsm-surface-soft); }
 
-/* Process fields — Prog / Real / % Av */
 .matrix-field { width: 52px; min-width: 52px; }
 .production-matrix tbody .matrix-field { color: var(--tsm-fg-subtle); }
 .production-matrix tbody .matrix-field--real { color: var(--tsm-fg-brand); font-weight: 700; }
@@ -362,8 +334,6 @@
 .production-matrix tbody tr:hover .matrix-field--pct.is-progress { background: var(--tsm-progress-bg); }
 .production-matrix tbody tr:hover .matrix-field--pct.is-complete { background: var(--tsm-success-bg); }
 
-/* Row action restored from the historical matrix. It is pinned immediately
-   before Total, so both controls remain reachable at every horizontal offset. */
 .matrix-col-actions { position: sticky; right: 84px; z-index: 24; width: 48px; min-width: 48px; padding: 0 !important; border-left: 1px solid var(--tsm-border-strong); background: var(--tsm-surface); color: var(--tsm-fg-brand); text-align: center; box-shadow: var(--tsm-shadow-divider-left); }
 .production-matrix thead .matrix-col-actions { z-index: 49; height: auto; background: var(--tsm-surface); }
 .production-matrix thead .matrix-col-actions svg { width: 15px; height: 15px; vertical-align: middle; }
@@ -375,7 +345,6 @@
 .matrix-row-action:focus-visible { outline: 0; box-shadow: var(--focus-ring); }
 .matrix-row-action svg { width: 16px; height: 16px; }
 
-/* Portalled to body: the menu cannot be clipped by the matrix scroll region. */
 .matrix-row-action-menu { position: fixed; z-index: 1250; display: flex; width: 224px; max-width: calc(100vw - 16px); max-height: min(320px, calc(100vh - 16px)); flex-direction: column; overflow-y: auto; padding: 5px; border: 1px solid var(--tsm-border-strong); border-radius: var(--tsm-radius-control); background: var(--tsm-surface); box-shadow: var(--tsm-shadow-popover); overscroll-behavior: contain; transform-origin: var(--matrix-menu-origin, top right); }
 .matrix-row-action-menu > strong { padding: 5px 8px 7px; border-bottom: 1px solid var(--tsm-border); color: var(--tsm-fg-subtle); font-family: var(--tsm-font-data); font-size: 10px; font-weight: 700; letter-spacing: .04em; }
 .matrix-row-action-menu > button { display: grid; grid-template-columns: 24px minmax(0, 1fr); min-height: 46px; align-items: center; gap: 7px; padding: 5px 8px; border: 0; border-radius: 3px; background: transparent; color: var(--tsm-fg-default); cursor: pointer; font: inherit; font-size: 11px; text-align: left; }
@@ -390,29 +359,22 @@
 .matrix-row-action-menu__status svg { width: 12px; height: 12px; }
 .matrix-row-action-menu__empty { padding: 9px 8px; color: var(--tsm-fg-faint); font-size: 10.5px; }
 
-/* Production edit header: OT identity and state read together; navigation is an action. */
 .domain-order-page--production > .object-header { gap: 8px; }
 .production-edit-header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 12px 20px; }
 .production-edit-header__title { padding-inline-start: 12px; }
 .production-edit-header__title > span { margin-bottom: 4px; }
 .production-edit-header__identity { display: flex; min-width: 0; align-items: center; gap: 12px; flex-wrap: wrap; }
 .production-edit-header__status { display: inline-flex; min-width: 0; align-items: center; }
-/* Misma ubicación que el detalle de OT (.ot-detail__crumbs): caja normal y
-   el ícono del módulo al inicio. */
 .production-edit-header__crumbs { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 4px; color: var(--tsm-fg-muted); font-size: 12px; }
 .production-edit-header__crumbs a { display: inline-flex; align-items: center; gap: 6px; color: inherit; text-decoration: none; }
 .production-edit-header__crumbs a svg { width: 14px; height: 14px; flex: 0 0 auto; color: var(--tsm-fg-brand); }
 .production-edit-header__crumbs a:hover { color: var(--tsm-fg-brand); text-decoration: underline; }
 .production-edit-header__crumbs a:focus-visible { outline: 0; border-radius: 4px; box-shadow: var(--focus-ring); }
 .production-edit-header__crumbs [aria-current="page"] { color: var(--tsm-fg-default); font-weight: 600; }
-/* Volver y Centro de actividad son acciones hermanas: comparten la fila
-   superior derecha en lugar de apilarse una debajo de la otra. */
 .production-edit-header__aside { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: flex-end; align-self: center; gap: 8px; }
 .production-edit-header__activity { min-height: 36px; gap: 7px; padding-inline: 12px; border-color: var(--tsm-border-strong); white-space: nowrap; justify-content: center; }
 .production-edit-header__activity:hover { border-color: var(--tsm-border-selected); background: var(--tsm-primary-soft); color: var(--tsm-fg-brand); }
 .production-edit-header__activity:focus-visible { outline: 0; box-shadow: var(--focus-ring); }
-/* Mientras el cajón está abierto el botón queda marcado, igual que en el
-   espacio de trabajo de la OT. */
 .production-edit-header__activity.is-active { border-color: var(--tsm-border-selected); background: var(--tsm-bg-selected); color: var(--tsm-fg-brand); }
 .production-edit-header__activity svg { width: 15px; height: 15px; }
 .production-edit-header__back { min-height: 36px; align-self: center; gap: 7px; padding-inline: 12px; border-color: var(--tsm-border-strong); white-space: nowrap; transition: border-color 120ms ease, background-color 120ms ease, color 120ms ease, transform 120ms cubic-bezier(.23, 1, .32, 1); }
@@ -421,7 +383,6 @@
 .production-edit-header__back:active { transform: scale(.97); }
 .production-edit-header__back svg { width: 15px; height: 15px; }
 
-/* Compact operational context; lifecycle decisions remain unchanged. */
 .production-lifecycle-panel { display: flex; min-height: 48px; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 11px; border: 1px solid var(--tsm-info-border); border-radius: var(--tsm-radius-workspace-panel); background: var(--tsm-info-bg); color: var(--tsm-info-fg); }
 .production-lifecycle-panel__content { display: grid; min-width: 0; gap: 3px; }
 .production-lifecycle-panel__summary { display: flex; min-width: 0; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 11px; font-weight: 700; }
@@ -432,7 +393,6 @@
 .production-lifecycle-panel__actions { display: flex; flex: 0 0 auto; align-items: center; gap: 7px; flex-wrap: wrap; }
 .production-lifecycle-panel__actions .button { min-height: 32px; }
 
-/* Right-side work surface reserved for route configuration. */
 .production-drawer-layer { position: fixed; inset: 0; z-index: 1300; display: flex; justify-content: flex-end; background: var(--tsm-scrim); }
 .production-drawer { display: flex; width: min(660px, 94vw); height: 100%; flex-direction: column; overflow: hidden; border-left: 1px solid var(--tsm-border-strong); background: var(--tsm-surface); box-shadow: -18px 0 54px rgba(15, 23, 42, .22); animation: production-drawer-enter 180ms cubic-bezier(.16, 1, .3, 1) both; }
 .production-drawer:focus { outline: 0; }
@@ -479,26 +439,22 @@
 .route-editor__row-actions button:active:not(:disabled) { transform: scale(.97); }
 .route-editor__row-actions button:disabled { cursor: not-allowed; color: var(--tsm-fg-disabled); }
 
-/* Dark authoritative TOTAL anchor */
 .matrix-col-total { position: sticky; right: 0; z-index: 22; width: 84px; min-width: 84px; border-left: 1px solid var(--tsm-border-strong); background: var(--tsm-brand-plate); color: var(--tsm-fg-on-plate); text-align: center; box-shadow: var(--tsm-shadow-divider-left); }
 .production-matrix thead .matrix-col-total { z-index: 48; height: auto; background: var(--tsm-brand-plate); box-shadow: inset 0 3px 0 0 var(--tsm-fg-brand), var(--tsm-shadow-divider-left); line-height: 1.1; }
 .production-matrix thead .matrix-col-total span { display: block; color: var(--tsm-fg-on-plate); font-size: 11px; font-weight: 600; opacity: .78; }
 .production-matrix thead .matrix-col-total strong { display: block; margin-top: 1px; color: var(--tsm-fg-on-plate); font-size: 12px; font-weight: 700; }
-/* Abreviaturas de columnas angostas: el nombre completo está en el título. */
 .production-matrix thead abbr { text-decoration: none; }
 .production-matrix tbody .matrix-col-total { border-bottom-color: var(--tsm-border-strong); border-right: 0; }
 .matrix-col-total--cell strong { display: block; color: var(--tsm-fg-on-plate); font-size: 12px; font-weight: 700; }
 .matrix-col-total--cell.is-complete strong { color: var(--tsm-success-fg); }
 .production-matrix tbody tr:hover .matrix-col-total { background: color-mix(in srgb, var(--tsm-brand-plate) 88%, var(--tsm-fg-brand)); }
 
-/* Compact empty state — stays inside the matrix, never takes over the screen */
 .production-matrix tbody .matrix-empty-row td { height: auto; padding: 0; border-right: 0; background: var(--tsm-surface); }
 .matrix-empty { display: flex; min-height: 132px; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 22px 16px; text-align: center; }
 .matrix-empty svg { width: 26px; height: 26px; margin-bottom: 4px; color: var(--tsm-border-strong); }
 .matrix-empty strong { color: var(--tsm-fg-default); font-size: 12px; font-weight: 700; }
 .matrix-empty span { max-width: 380px; color: var(--tsm-fg-subtle); font-size: 10.5px; font-weight: 700; line-height: 1.45; }
 
-/* ===== RESPONSIVE ===== */
 @media (max-width: 1450px) {
   .production-workspace { grid-template-columns: 165px minmax(0, 1fr); }
 }
@@ -535,9 +491,7 @@
   .route-editor__row-actions { grid-column: 1 / -1; justify-content: flex-end; }
 }
 
-/* ===== ESCALONES DE COLUMNAS CONGELADAS ===== */
 
-/* Tablet apaisada: se suelta Descripción, la más ancha del bloque. */
 @media (max-width: 1024px) {
   .production-matrix .matrix-col-desc { position: static; }
   .matrix-col-long { left: 124px; }
@@ -545,16 +499,12 @@
   .matrix-col-weight--total { left: 256px; }
 }
 
-/* Tablet vertical (768px incluido): quedan ancladas Marca, Cant. y Peso T. */
 @media (max-width: 900px) {
   .production-matrix .matrix-col-long,
   .production-matrix .matrix-col-weight { position: static; }
   .matrix-col-weight--total { left: 124px; }
 }
 
-/* Teléfono: sólo Marca ancla la fila por la izquierda y TOTAL por la derecha.
-   Acciones deja de estar anclado para no consumir el poco ancho que queda;
-   sigue accesible desplazándose, con su menú intacto. */
 @media (max-width: 520px) {
   .production-matrix .matrix-col-weight--total { position: static; box-shadow: none; }
   .production-matrix .matrix-col-actions { position: static; box-shadow: none; }
@@ -563,7 +513,6 @@
 
 @media (max-width: 480px) {
   .production-edit-header__identity { align-items: flex-start; flex-direction: column; gap: 5px; }
-  /* En teléfono sí se apilan: dos botones de 11px no caben en una fila. */
   .production-edit-header__aside { flex-direction: column; align-items: stretch; width: 100%; }
   .production-edit-header__back { width: 100%; justify-content: center; }
   .production-edit-header__activity { width: 100%; }

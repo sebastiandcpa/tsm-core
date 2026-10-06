@@ -147,7 +147,6 @@ function renderDashboard({ entry = '/dashboard', user = dashboardUser }: { entry
 
 type Actor = ReturnType<typeof userEvent.setup>
 
-/** Las vistas montan sólo sus paneles: cada prueba entra a la que necesita. */
 async function openView(actor: Actor, name: 'Ahora' | 'Avance' | 'Período' | 'OTs') {
   await actor.click(await screen.findByRole('tab', { name: new RegExp(`^${name}`) }))
 }

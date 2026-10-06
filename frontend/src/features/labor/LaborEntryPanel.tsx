@@ -2,7 +2,6 @@ import { useRef, type ReactNode } from 'react'
 import { useDialogChrome } from '../../shared/ui/Modal'
 import { Icon } from '../../shared/ui/Icon'
 
-/** Stays mounted when closed so the day's unsaved rows survive reopening. */
 export function LaborEntryPanel({ desktop, open, busy, title, date, returnFocus, onClose, children }: {
   desktop: boolean; open: boolean; busy: boolean; title: string; date: string;
   returnFocus: HTMLElement | null; onClose: () => void; children: ReactNode;

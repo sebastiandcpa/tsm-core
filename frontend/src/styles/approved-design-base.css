@@ -1,11 +1,3 @@
-/* TSM CORE — BASE DE LA CAPA DE IDENTIDAD
-   La parte de `approved-design.css` que necesita también la ruta pública:
-   el login, el splash "Validando sesión" y ErrorState se pintan antes de que
-   exista sesión, y por tanto antes de que exista el chunk autenticado.
-
-   Son reglas de base —tipografía del documento y jerarquía de botones— y
-   ninguna hoja de feature las redefine, así que adelantarlas en la cascada no
-   cambia quién gana en el resto de la aplicación. */
 
 body {
   font-family: var(--tsm-font-ui);
@@ -50,9 +42,6 @@ textarea,
 
 .button:active:not(:disabled) { transform: scale(.98); }
 
-/* Acción principal rellena en el acento (muestrario 2026-10-01): con el azul
-   plano el botón principal deja de ser de contorno y se lee de un vistazo.
-   El resto de botones sigue de contorno. */
 .button--primary { border-width: 1.5px; border-color: var(--tsm-brand-solid); background: var(--tsm-brand-solid); color: var(--tsm-fg-inverse); }
 
 .button--primary:hover:not(:disabled) { border-color: var(--tsm-brand-strong); background: var(--tsm-brand-strong); color: var(--tsm-fg-inverse); }
@@ -62,9 +51,5 @@ textarea,
 .button--secondary:hover:not(:disabled) { border-color: var(--tsm-border-selected); background: var(--tsm-bg-selected); color: var(--tsm-fg-brand); }
 
 .button--danger { border-color: var(--tsm-danger-border); background: var(--tsm-danger-bg); color: var(--tsm-danger-fg); }
-/* Acción destructiva. Vive con el resto de la jerarquía de botones: la usan
-   Administración y Personal de Producción, así que no puede depender de que
-   una hoja de feature concreta esté cargada. */
 .button--danger:hover:not(:disabled) { border-color: var(--tsm-danger-fg); background: var(--tsm-danger-fg); color: var(--tsm-fg-inverse); }
 .button:disabled { opacity: 1; border-color: var(--tsm-border); background: var(--tsm-bg-disabled); color: var(--tsm-fg-disabled); }
-

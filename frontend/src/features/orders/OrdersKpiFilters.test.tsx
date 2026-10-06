@@ -7,11 +7,6 @@ import { SessionProvider } from '../../shared/session'
 import type { CurrentUser } from '../../shared/types'
 import { OrdersPage } from './OrdersPage'
 
-/**
- * Los KPI del catálogo son filtros: pulsarlos acota el listado sin sustituir la
- * búsqueda ni el rango de fechas, y sus números siguen siendo del catálogo
- * completo (los cuenta el backend, no la página que se está viendo).
- */
 
 const GRANTS = ['ot.view', 'ot.create']
 
@@ -39,7 +34,6 @@ function json(body: unknown): Response {
 }
 
 function stub() {
-  // La firma declara la URL para poder leer los parámetros de la petición.
   const fetchMock = vi.fn(async (_input: RequestInfo | URL) => json({
     data: [order],
     meta: { page: 1, page_size: 25, total: 1, total_pages: 1 },
@@ -49,7 +43,6 @@ function stub() {
   return fetchMock
 }
 
-/** Parámetros de la última petición del listado. */
 function lastQuery(fetchMock: ReturnType<typeof stub>): URLSearchParams {
   const url = String(fetchMock.mock.calls.at(-1)?.[0])
   return new URLSearchParams(url.slice(url.indexOf('?') + 1))
@@ -91,7 +84,6 @@ describe('KPI del catálogo como filtros', () => {
     const buttons = within(strip).getAllByRole('button')
     expect(buttons.map((node) => node.querySelector('span')?.textContent))
       .toEqual(['Total OT', 'No empezada', 'En proceso', 'Terminada', 'Fuera de fecha'])
-    // Sin filtro, «Total OT» es el estado activo: se están viendo todas.
     expect(buttons.map((node) => node.getAttribute('aria-pressed')))
       .toEqual(['true', 'false', 'false', 'false', 'false'])
   })
@@ -114,7 +106,6 @@ describe('KPI del catálogo como filtros', () => {
 
     await waitFor(() => expect(lastQuery(fetchMock).get('status')).toBe(expected))
     expect(kpi.getAttribute('aria-pressed')).toBe('true')
-    // Sólo uno activo a la vez.
     expect(within(strip).getAllByRole('button').filter(
       (node) => node.getAttribute('aria-pressed') === 'true',
     )).toHaveLength(1)

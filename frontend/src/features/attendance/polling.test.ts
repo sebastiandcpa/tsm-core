@@ -2,11 +2,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { pollWhileVisible } from './polling'
 
-/**
- * Lo que se protege aquí es el gasto: una pantalla olvidada en segundo plano
- * no debe seguir pidiendo la jornada, y al volver a ella el dato tiene que
- * estar al día sin esperar al siguiente turno del reloj.
- */
 
 function setVisibility(state: DocumentVisibilityState) {
   Object.defineProperty(document, 'visibilityState', {

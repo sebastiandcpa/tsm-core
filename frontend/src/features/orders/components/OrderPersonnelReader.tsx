@@ -5,8 +5,6 @@ import { PersonActivityRow } from './PersonActivityRow'
 import { OrderReader } from './OrderReader'
 
 function processNames(person: WorkspacePerson): string[] {
-  // El servidor publica los nombres del catálogo separados por comas.
-  // No se infiere un proceso a partir del puesto ni del estado operativo.
   return [...new Set((person.processes || person.current_session?.process_name || '').split(',').map(name => name.trim()).filter(Boolean))]
 }
 

@@ -60,7 +60,6 @@ interface DialogFrameProps {
   footerExtra?: ReactNode
 }
 
-/** Encabezado, cuerpo y pie comunes: el aspecto de los demás diálogos. */
 function DialogFrame({
   title, busy, error, submitLabel, submitDisabled, onClose, onSubmit, returnFocus, children, footerExtra,
 }: DialogFrameProps) {
@@ -91,7 +90,6 @@ interface Common {
   orderId: number
   onClose: () => void
   onSaved: (scope: OrderScope, notice: string) => void
-  /** Un conflicto de versión exige releer: lo que se veía ya no es lo vigente. */
   onConflict: () => void
   returnFocus?: HTMLElement | null
 }
@@ -209,7 +207,6 @@ export function SiteDestinationDialog({ scope, initialStructure, ...common }: Co
   </DialogFrame>
 }
 
-// --- Preparar fabricación -----------------------------------------------------
 
 export function PrepareScopeDialog({ subOt, ...common }: Common & { subOt: ScopeSubOt | null }) {
   const [granularity, setGranularity] = useState<ScopeGranularity>('ESTRUCTURAS')
@@ -219,7 +216,6 @@ export function PrepareScopeDialog({ subOt, ...common }: Common & { subOt: Scope
 
   function changeGranularity(next: ScopeGranularity) {
     setGranularity(next)
-    // La unidad propuesta sigue a la granularidad sólo si nadie la escribió.
     if (unit === 'ESTRUCTURA' || unit === 'UND') setUnit(next === 'ESTRUCTURAS' ? 'ESTRUCTURA' : 'UND')
   }
 
@@ -256,7 +252,6 @@ export function PrepareScopeDialog({ subOt, ...common }: Common & { subOt: Scope
   </DialogFrame>
 }
 
-// --- Aclarar o confirmar ---------------------------------------------------------
 
 export function ClarifyScopeDialog({ item, confirm, ...common }: Common & { item: ScopeItem; confirm: boolean }) {
   const [quantity, setQuantity] = useState(item.cantidad_confirmada !== null ? String(item.cantidad_confirmada) : '')
@@ -307,7 +302,6 @@ export function ClarifyScopeDialog({ item, confirm, ...common }: Common & { item
   </DialogFrame>
 }
 
-// --- Crear estructuras -----------------------------------------------------------
 
 function seriesFrom(mode: 'series' | 'list', fields: { prefix: string; start: string; count: string; digits: string; list: string }): StructureSeries | null {
   if (mode === 'list') {
@@ -322,7 +316,6 @@ function seriesFrom(mode: 'series' | 'list', fields: { prefix: string; start: st
 }
 
 export function CreateStructuresDialog({ items, initialItemId, types, ...common }: Common & {
-  /** Alcances por estructuras vivos; el diálogo deja elegir si hay más de uno. */
   items: ScopeItem[]
   initialItemId?: number
   types: ScopeType[] | null
@@ -428,7 +421,6 @@ export function CreateStructuresDialog({ items, initialItemId, types, ...common 
   </DialogFrame>
 }
 
-// --- Tipos y plantilla -----------------------------------------------------------
 
 export function TypeDialog({ type, ...common }: Common & { type: ScopeType | null }) {
   const [code, setCode] = useState(type?.codigo ?? '')
@@ -546,12 +538,10 @@ export function AssignTypeDialog({ structures, types, ...common }: Common & { st
   </DialogFrame>
 }
 
-// --- Asignar site ---------------------------------------------------------------
 
 export function AssignSiteDialog({ structures, orderClient, ...common }: Common & { structures: ScopeStructure[]; orderClient: string }) {
   const [search, setSearch] = useState('')
   const [results, setResults] = useState<ScopeSite[]>([])
-  // Empieza buscando: sin esto, «Sin coincidencias» aparece antes de la primera consulta.
   const [searching, setSearching] = useState(true)
   const [choice, setChoice] = useState<ScopeSite | 'none' | null>(null)
   const [creating, setCreating] = useState(false)
@@ -568,14 +558,13 @@ export function AssignSiteDialog({ structures, orderClient, ...common }: Common 
     const timer = window.setTimeout(() => {
       searchSites(search.trim(), controller.signal)
         .then(setResults)
-        .catch(() => { /* la lista vacía ya dice que no hay coincidencias */ })
+        .catch(() => {   })
         .finally(() => { if (!controller.signal.aborted) setSearching(false) })
     }, 250)
     return () => { window.clearTimeout(timer); controller.abort() }
   }, [search])
 
   const codes = useMemo(() => structures.map((structure) => structure.codigo), [structures])
-  // Igual que el servidor: sólo cambiar o quitar un destino ya asignado pide motivo.
   const needsReason = reassigning && structures.some((structure) => structure.site !== null && (
     creating || choice === 'none' || (choice !== null && structure.site.id !== choice.id)
   ))
@@ -644,7 +633,6 @@ export function AssignSiteDialog({ structures, orderClient, ...common }: Common 
   </DialogFrame>
 }
 
-// --- Editar y retirar ------------------------------------------------------------
 
 export function EditStructureDialog({ structure, ...common }: Common & { structure: ScopeStructure }) {
   const [code, setCode] = useState(structure.codigo)

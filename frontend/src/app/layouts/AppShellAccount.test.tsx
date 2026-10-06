@@ -5,10 +5,6 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppShell } from './AppShell'
 
-/**
- * La barra termina en: preferencias, ayuda, campana, perfil (nombre y rol principal) y salir.
- * Los roles secundarios se consultan en Mi perfil, no en un desplegable.
- */
 
 const user = {
   id: 7, display_name: 'Sebastian DC',
@@ -59,7 +55,6 @@ describe('barra superior: perfil', () => {
     const right = profile.closest('.appbar__right') as HTMLElement
     const controls = [...right.querySelectorAll(':scope > button, :scope > a, :scope > div > button:first-child')]
       .map((element) => (element.getAttribute('aria-label') || '').split(',')[0])
-    // «Tu perfil» es el avatar del celular; el CSS deja uno solo de los dos a la vista.
     expect(controls).toEqual(['Abrir búsqueda', 'Preferencias', 'Ayuda', 'Avisos', 'Abrir perfil de Sebastian DC', 'Tu perfil: Sebastian DC', 'Cerrar sesión'])
   })
 
@@ -160,9 +155,7 @@ describe('barra superior: preferencias', () => {
     await userEvent.click(within(panel).getByRole('radio', { name: /^Al costado/ }))
     expect(document.documentElement.getAttribute('data-nav')).toBe('rail')
     expect(localStorage.getItem('tsm.nav')).toBe('rail')
-    // Con el menú al costado la barra dice en qué área y módulo se está.
     expect(document.querySelector('.appbar__trail')?.textContent).toBe('Personal›Control de asistencia')
-    // El riel lleva el ícono de cada módulo; arriba el primer nivel es sólo texto.
     expect(document.querySelectorAll('.nav-toplevel .nav-toplevel__icon')).toHaveLength(1)
 
     await userEvent.click(within(panel).getByRole('radio', { name: /^Arriba/ }))

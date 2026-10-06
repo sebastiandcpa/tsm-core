@@ -15,17 +15,11 @@
 .dashboard-header { min-height: 48px; align-items: flex-end; }
 .dashboard-header > .button { align-self: flex-end; }
 .dashboard-header__actions { display: flex; align-items: center; align-self: flex-end; gap: 12px; }
-/* Cuánto hace que llegaron los datos. El punto late mientras el dato es
-   reciente; al actualizar pasa a gris y deja de latir hasta que llega. */
 .dashboard-freshness { display: inline-flex; align-items: center; gap: 8px; color: var(--tsm-fg-subtle); font-size: 11.5px; font-weight: 600; white-space: nowrap; }
 .dashboard-freshness i { position: relative; width: 8px; height: 8px; border-radius: 50%; background: var(--tsm-success-fg); }
 .dashboard-freshness.is-loading i { background: var(--tsm-fg-faint); }
 .dashboard-freshness i::after { position: absolute; inset: 0; border-radius: 50%; background: inherit; content: ''; opacity: 0; }
 
-/* ===== VISTAS =====
-   Ahora · Avance · Período · OTs. Los KPI, los filtros y la exploración
-   quedan arriba y valen para las cuatro; la barra queda pegada bajo la
-   cabecera de la app para cambiar de vista sin volver a subir. */
 .dashboard-tabs-wrap { position: sticky; z-index: 20; top: var(--tsm-navbar-height, 0px); scroll-margin-top: calc(var(--tsm-navbar-height, 0px) + 8px); }
 .dashboard-tabs {
   position: relative;
@@ -70,7 +64,6 @@
 .dashboard-tracking-panel .dashboard-tracking-compact { grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 12px 14px 14px; }
 .dashboard-tracking-panel .dashboard-tracking-compact__lead { justify-content: flex-start; }
 
-/* Requiere atención: una franja de color por gravedad y la acción a la derecha. */
 .dashboard-attention .dashboard-panel__body { min-height: 0; align-content: start; }
 .dashboard-attention__list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .dashboard-attention__list li {
@@ -121,15 +114,11 @@
   font-size: 12.5px;
   font-weight: 600;
 }
-/* El select se ajusta a su opción más larga, con tope: un catálogo de clientes
-   con nombres kilométricos no debe estirar la barra. */
 .dashboard-filter-bar select {
   width: auto;
   max-width: 168px;
   min-width: 0;
   height: 100%;
-  /* Hueco para la punta compartida (approved-design.css): el select vive
-     dentro del chip, sin borde propio, y la punta va pegada a su derecha. */
   padding: 0 16px 0 0;
   border: 0;
   outline: 0;
@@ -143,8 +132,6 @@
 }
 .dashboard-period-select select:focus-visible { border-color: var(--tsm-border-focus); box-shadow: var(--focus-ring); }
 
-/* El chip completo gestiona el foco con :focus-within. Evita que el select
-   nativo dibuje un segundo rectángulo redondeado dentro del contenedor. */
 .dashboard-filter-bar select:focus,
 .dashboard-filter-bar select:focus-visible {
   outline: none;
@@ -156,8 +143,6 @@
 .dashboard-custom-period .field { width: 160px; }
 .dashboard-period-error { margin: 0; color: var(--tsm-danger-fg); font-size: 12px; font-weight: 600; }
 
-/* Al lado de los filtros, no en una franja propia. Cerrada mide lo mismo que
-   un control; abierta se despliega por encima, así que los KPI no se mueven. */
 .dashboard-data-notes { position: relative; flex: 0 0 auto; margin-left: auto; border: 1px solid var(--tsm-info-border); border-radius: var(--tsm-radius-control); background: var(--tsm-info-bg); color: var(--tsm-info-fg); }
 .dashboard-data-notes summary { display: flex; height: 28px; align-items: center; gap: 7px; padding: 0 10px; cursor: pointer; font-size: 11.5px; font-weight: 700; white-space: nowrap; }
 .dashboard-data-notes summary::-webkit-details-marker { display: none; }
@@ -182,9 +167,6 @@
   line-height: 1.45;
 }
 
-/* Los filtros son la herramienta, no la lectura: van DEBAJO de los KPI y
-   ocupan lo que miden, no la fila entera. Antes cada campo crecía hasta ~400px
-   de ancho lleno de aire y el bloque entero se leía antes que los indicadores. */
 .dashboard-filter-bar {
   display: flex;
   align-items: center;
@@ -196,8 +178,6 @@
   background: var(--tsm-bg-surface-subtle);
   box-shadow: none;
 }
-/* Etiqueta a la izquierda del campo y ancho según contenido: `flex: 0 0 auto`
-   en vez de crecer, para que tres filtros no se coman 1200px de fila. */
 .dashboard-filter-bar label {
   display: inline-flex;
   height: 30px;
@@ -266,7 +246,6 @@
 .dashboard-kpi.is-anchor > span,
 .dashboard-kpi.is-anchor > small { color: color-mix(in srgb, var(--tsm-fg-on-plate) 72%, transparent); }
 .dashboard-kpi.is-anchor > strong { color: var(--tsm-fg-on-plate); }
-/* KPI que cuenta OT en proceso: toma el color de ese estado. */
 .dashboard-kpi.is-progress::before { background: var(--tsm-progress-fg); }
 .dashboard-kpi.is-progress > strong { color: var(--tsm-progress-fg); }
 .dashboard-kpi.is-warning { background: var(--tsm-warning-bg); }
@@ -412,11 +391,6 @@
 .dashboard-client-bars i { display: block; width: var(--bar-value); min-width: 2px; height: 100%; background: var(--tsm-brand-solid); }
 .dashboard-client-bars strong { color: var(--tsm-fg-default); font-family: var(--tsm-font-data); font-size: var(--dashboard-chart-value-size); font-weight: 700; line-height: 1.25; text-align: right; font-variant-numeric: tabular-nums; }
 
-/* ===== RIEL DEL PERIODO =====
-   Las dos parejas -mano de obra + costo, actividad + completadas- comparten
-   una sola envolvente con divisor interno, como los rieles de instrumentos
-   del resto del sistema. Antes eran cuatro paneles sueltos bajo un titulo
-   comun y la agrupacion habia que deducirla del orden. */
 .dashboard-period-rail {
   overflow: hidden;
   gap: 1px;
@@ -453,9 +427,6 @@
 .dashboard-activity-list a:hover { text-decoration: underline; text-underline-offset: 2px; }
 .dashboard-activity-list a:focus-visible { outline: 2px solid var(--tsm-border-focus); outline-offset: 1px; }
 .dashboard-activity-list span { overflow: hidden; color: var(--tsm-fg-subtle); font-size: 10.5px; text-overflow: ellipsis; white-space: nowrap; }
-/* Ausencia declarada: titulo que nombra lo que falta y una linea que lo
-   explica, sobre superficie hundida para que no se lea como un panel a medio
-   cargar. Sin icono, en la misma gramatica de los cuatro bloques. */
 .dashboard-block-empty {
   display: grid;
   align-content: center;
@@ -467,8 +438,6 @@
 }
 .dashboard-block-empty strong { color: var(--tsm-fg-default); font-size: 12px; font-weight: 700; line-height: 1.3; }
 .dashboard-block-empty span { max-width: 62ch; color: var(--tsm-fg-subtle); font-size: 11.5px; line-height: 1.4; }
-/* En el cuerpo acolchado de un panel el estado sangra hasta los bordes: la
-   superficie hundida solo se lee como estado si llega a las divisiones. */
 .dashboard-panel__body > .dashboard-block-empty { margin: -9px -12px -10px; }
 .dashboard-confidential__chart > .dashboard-block-empty { min-height: 64px; margin-top: 5px; padding: 11px; border: 1px solid var(--tsm-border); border-radius: var(--tsm-radius-control); }
 .dashboard-temporal-note { margin: 0; padding: 0 13px 8px; color: var(--tsm-fg-faint); font-size: 10.5px; }
@@ -495,8 +464,6 @@
 .dashboard-section-header > div:first-child { min-width: 0; }
 .dashboard-section-header h2 { margin: 0; color: var(--tsm-fg-default); font-family: var(--tsm-font-display); font-size: 17px; font-weight: 650; letter-spacing: -.02em; }
 .dashboard-section-header p { margin: 3px 0 0; color: var(--tsm-fg-subtle); font-size: 11.5px; }
-/* El periodo se enuncia una vez, aqui, y los paneles quedan libres para decir
-   que miden en lugar de repetir las mismas dos fechas cuatro veces. */
 .dashboard-period-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .dashboard-period-meta strong { color: var(--tsm-fg-default); font-family: var(--tsm-font-data); font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .dashboard-period-meta span { display: flex; align-items: center; gap: 8px; }
@@ -505,9 +472,6 @@
 .dashboard-period-metrics.has-cost { grid-template-columns: minmax(0, 13fr) minmax(330px, 7fr); }
 .dashboard-period-metrics.has-cost .dashboard-confidential__body { grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 12px; }
 
-/* El cuerpo ocupa lo que la pareja de paneles deja libre: con datos las
-   barras quedan centradas y sin datos la superficie del estado vacío llega
-   hasta la franja de indicadores, en vez de dejar una banda blanca muerta. */
 .dashboard-labor-panel .dashboard-panel__body { min-height: 76px; flex: 1 1 auto; }
 .dashboard-labor-panel.is-empty .panel-header { min-height: 38px; }
 .dashboard-labor-panel.is-empty .dashboard-panel__body { min-height: 0; padding: 0; }
@@ -607,8 +571,6 @@
   .dashboard-kpi:nth-child(-n + 4) { border-bottom: 1px solid var(--tsm-border); }
   .dashboard-kpi { min-height: 90px; padding: 10px 11px; }
   .dashboard-kpi > strong { font-size: 24px; }
-  /* La etiqueta del KPI se trunca con ellipsis en tres columnas estrechas.
-     Envolverla es lo que ya hacía el corte de 400px; aquí empieza antes. */
   .dashboard-kpi > span { display: flex; min-height: 22px; align-items: flex-start; overflow: visible; line-height: 1.2; text-overflow: clip; white-space: normal; }
   .dashboard-kpi > small { display: -webkit-box; min-height: 24px; overflow: hidden; line-height: 1.25; text-overflow: clip; white-space: normal; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
   .dashboard-panel__body { padding: 10px 11px; }
@@ -620,15 +582,11 @@
   .dashboard-confidential__body { grid-template-columns: minmax(0, 1fr); }
   .dashboard-period-meta { display: grid; justify-items: start; gap: 3px; }
   .dashboard-period-meta span::before { display: none; }
-  /* Dos columnas exactas: la fila impar completa la retícula con borde, no
-     con una celda vacía de relleno. */
   .dashboard-labor-quality ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .dashboard-labor-quality li { min-width: 0; }
   .dashboard-labor-quality li + li { border-left: 0; }
   .dashboard-labor-quality li:nth-child(odd) { border-right: 1px solid var(--tsm-border); }
   .dashboard-labor-quality li:nth-child(n + 3) { border-top: 1px solid var(--tsm-border); }
-  /* El mensaje del evento se lee entero en dos líneas antes que recortado en
-     una sola columna de 120 px. */
   .dashboard-activity-list li { grid-template-columns: auto minmax(0, 1fr); gap: 2px 8px; }
   .dashboard-activity-list span { grid-column: 1 / -1; overflow: visible; line-height: 1.35; text-overflow: clip; white-space: normal; }
   .dashboard-exploration { align-items: flex-start; flex-wrap: wrap; }
@@ -653,10 +611,6 @@
 }
 
 
-/* ===== LETRA CHICA DE MANO DE OBRA =====
-   Horas extra, horas sin valorizar y trabajo que no pertenece a ninguna OT.
-   Van con el panel de mano de obra porque deciden si sus cifras se pueden
-   leer como completas. */
 .dashboard-labor-quality { margin-top: auto; border-top: 1px solid var(--tsm-border); background: var(--tsm-bg-surface-subtle); }
 .dashboard-labor-quality ul { display: flex; margin: 0; padding: 0; flex-wrap: wrap; list-style: none; }
 .dashboard-labor-quality li { display: grid; min-width: 118px; flex: 0 1 auto; align-content: start; gap: 2px; padding: 9px 14px; }
@@ -677,12 +631,6 @@
   .dashboard-tabs button { flex: 1 1 auto; padding-inline: 10px; }
 }
 
-/* ===== MOVIMIENTO =====
-   Una sola entrada orquestada por vista: los paneles suben en cascada, las
-   barras crecen desde su origen y la dona se dibuja. Lo único que se mueve
-   solo es lo que está ocurriendo de verdad: el punto de «Actualizado» y el
-   brillo de las OTs en producción. Corre siempre, aunque el sistema pida
-   reducir el movimiento: decisión de producto (ver styles/motionPolicy.test.ts). */
 
 .dashboard-freshness:not(.is-loading) i::after { animation: dashboard-ping 2.4s var(--dashboard-ease) infinite; }
 .dashboard-tabs__ink { transition: transform 420ms var(--dashboard-ease), width 420ms var(--dashboard-ease); }
@@ -719,8 +667,6 @@
 .dashboard-labor-bars__row:nth-child(n + 4) .dashboard-labor-bars__scale > div { animation-delay: 370ms; }
 .dashboard-distribution__segment { animation: dashboard-donut-in 1s var(--dashboard-ease) 250ms both; }
 
-/* Las OTs de «Producción ahora» se están fabricando: un brillo lento
-   recorre su barra. Es la única barra que se mueve sola. */
 .dashboard-now-card__progress { position: relative; }
 .dashboard-now-card__progress::after { position: absolute; inset: 0; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--tsm-bg-surface) 70%, transparent), transparent) -60% 0 / 40% 100% no-repeat; content: ''; animation: dashboard-live 2.8s ease-in-out infinite; }
 
@@ -728,8 +674,6 @@
 .dashboard-attention__list li::before { animation: dashboard-stripe-in 700ms var(--dashboard-ease) both; animation-delay: calc(380ms + var(--attention-index, 0) * 80ms); }
 .dashboard-attention__clear path { animation: dashboard-check 900ms var(--dashboard-ease) 350ms both; }
 
-/* Actualizar no vacía la pantalla: un brillo recorre cada panel mientras
-   llegan los datos nuevos y los números cuentan desde el valor anterior. */
 .dashboard-page.is-refreshing .workspace-panel,
 .dashboard-page.is-refreshing .dashboard-kpi-grid { position: relative; }
 .dashboard-page.is-refreshing .workspace-panel::after,

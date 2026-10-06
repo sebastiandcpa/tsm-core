@@ -7,7 +7,6 @@ interface RowActionMenuProps {
   children: ReactNode
 }
 
-/** Menú de acciones en un portal para que el scroll de la tabla no lo recorte. */
 export function RowActionMenu({ label, children }: RowActionMenuProps) {
   const id = useId()
   const triggerRef = useRef<HTMLButtonElement>(null)
@@ -34,8 +33,6 @@ export function RowActionMenu({ label, children }: RowActionMenuProps) {
     function onPointer(event: PointerEvent) {
       const target = event.target as Node
       if (triggerRef.current?.contains(target) || panelRef.current?.contains(target)) return
-      // Los editores abiertos desde este menú conservan su botón para que el
-      // foco pueda volver a él al cerrar el diálogo.
       if (document.querySelector('[role="dialog"]')) return
       setOpen(false)
     }

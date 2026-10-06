@@ -10,11 +10,9 @@ import {
 import type { PhotoReportDraft, PhotoReportTarget, ReportProcess } from '../usePhotoReportDraft'
 import { Icon } from '../../../shared/ui/Icon'
 
-/** Logo del membrete: el mismo archivo que usa el servidor para el PDF. */
 const LOGO_URL = '/static/images/nuevologo.png'
 const PHOTOS_PER_ROW = 3
 
-/** Alto justo para el texto: se escribe sobre la hoja sin barra de scroll. */
 function useAutosize(value: string) {
   const field = useRef<HTMLTextAreaElement>(null)
   useLayoutEffect(() => {
@@ -25,7 +23,6 @@ function useAutosize(value: string) {
       element.style.height = `${element.scrollHeight}px`
     }
     fit()
-    // Con otro ancho el mismo texto ocupa otras líneas.
     if (typeof ResizeObserver === 'undefined') return
     let width = element.clientWidth
     const observer = new ResizeObserver(() => {
@@ -39,7 +36,6 @@ function useAutosize(value: string) {
   return field
 }
 
-/** Lo que se ve en el proceso: un párrafo que va bajo sus fotos. */
 function NoteField({ value, name, onChange }: { value: string; name: string; onChange: (value: string) => void }) {
   const field = useAutosize(value)
   return <textarea
@@ -52,11 +48,6 @@ function NoteField({ value, name, onChange }: { value: string; name: string; onC
   />
 }
 
-/**
- * Campo de la cabecera que crece con el texto: una estructura larga
- * («Suministro de monopolo de 29.50 m galvanizado») se lee entera, como en
- * el PDF, en vez de cortarse en una línea.
- */
 function GrowingField({ value, maxLength, label, onChange }: {
   value: string
   maxLength: number
@@ -85,14 +76,6 @@ function chunk<T>(items: T[], size: number): T[][] {
   return rows
 }
 
-/**
- * La hoja del reporte, tal como va quedando.
- *
- * Reproduce la plantilla elegida con las fotos y textos de este reporte. Cada
- * proceso es un casillero: tocarlo abre sus fotos, y debajo se escribe lo que
- * se ve. Sólo los procesos con fotos salen en el PDF, numerados en orden, igual
- * que los numera el servidor.
- */
 export function ReportSheet({
   draft,
   order,
@@ -105,7 +88,6 @@ export function ReportSheet({
   onOpenProcess: (key: string, trigger: HTMLElement) => void
 }) {
   const control = TEMPLATE_CONTROL[template]
-  // El servidor pone MATERIA PRIMA primero y numera sólo lo que tiene fotos.
   const withPhotos = draft.processes.filter((process) => process.photos.length > 0)
   const ordered = [
     ...withPhotos.filter((process) => process.name.toUpperCase().includes('MATERIA PRIMA')),
@@ -225,8 +207,6 @@ export function ReportSheet({
   function processBlock(process: ReportProcess) {
     const number = numberOf(process)
     const hasPhotos = process.photos.length > 0
-    // En Mosaico el número y el nombre ya van en la etiqueta sobre la foto:
-    // arriba sólo queda el rótulo para editar, sin repetirlos.
     const chrome = !hasPhotos || template === 'avance_mosaico'
     const title = <span className="rs-proc__title">
       {hasPhotos && !chrome ? `${String(number).padStart(2, '0')}. ` : ''}

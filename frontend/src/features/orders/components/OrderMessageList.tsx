@@ -6,13 +6,10 @@ import { MessageReadsDisclosure } from './ImportantMessage'
 
 interface OrderMessageListProps {
   messages: WorkspaceEvent[]
-  /** Id del usuario en sesión: sólo se ofrece retirar lo propio. */
   currentUserId?: number | null
-  /** Id en curso de borrado, para bloquear el control mientras viaja. */
   deletingId?: number | null
   onDelete?: (message: WorkspaceEvent) => void
   emptyMessage?: string
-  /** Para consultar quién leyó un aviso propio. */
   orderId?: number
 }
 
@@ -25,11 +22,6 @@ function displayDate(message: WorkspaceEvent): string {
     : parsed.toLocaleString('es-PE', { dateStyle: 'short', timeStyle: 'short' })
 }
 
-/**
- * Lista de mensajes de la OT, compartida por el seguimiento y por el espacio
- * de trabajo de producción: el mismo marcado en los dos sitios en vez de dos
- * copias que se separan con el tiempo.
- */
 export function OrderMessageList({
   messages,
   currentUserId,
@@ -45,8 +37,6 @@ export function OrderMessageList({
   return (
     <ol className="workspace-message-list" aria-label="Mensajes de la OT">
       {messages.map((message) => {
-        // Sólo el autor: el backend aplica la misma regla, así que el control
-        // no aparece donde la petición iba a ser rechazada.
         const own = currentUserId != null && message.usuario_id === currentUserId
         const removable = Boolean(onDelete) && own
         const busy = deletingId === message.id

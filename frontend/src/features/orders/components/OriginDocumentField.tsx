@@ -71,11 +71,6 @@ function present(value: unknown) {
   return value !== null && value !== undefined && value !== ''
 }
 
-/**
- * Lo que se muestra para revisar. En el alta, la propuesta del documento. En
- * una OT existente, lo que ya tenía la OT gana: un valor del documento sólo
- * entra solo donde la OT no tenía nada, y cada diferencia se decide a mano.
- */
 export function initialReview(analysis: OriginDocumentAnalysis): OriginDocumentData {
   const empty = emptyOriginData()
   const proposal: OriginDocumentData = {
@@ -112,7 +107,6 @@ export function describeOriginValue(value: unknown): string {
   return String(value)
 }
 
-/** Una Sub-OT guardada trae su `id`: es identidad, no contenido, y no cuenta al comparar. */
 function withoutIdentity(rows: unknown) {
   if (!Array.isArray(rows)) return rows ?? []
   return rows.map((row) => {
@@ -145,10 +139,6 @@ function FilePicker({ label, onPick, primary = false, disabled = false }: {
 
 type UploadStatus = 'idle' | 'analyzing' | 'done' | 'error'
 
-/**
- * Subir el PDF de origen y analizarlo. Lo que devuelve es una propuesta: el
- * formulario la muestra para revisión y sólo se guarda al confirmar.
- */
 export function OriginDocumentUpload({ orderId, intro, manualLabel, onManual, onAnalyzing, onAnalyzed, onRemoved }: {
   orderId: number | null
   intro: string
@@ -164,7 +154,6 @@ export function OriginDocumentUpload({ orderId, intro, manualLabel, onManual, on
   const [error, setError] = useState('')
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
   const previewTrigger = useRef<HTMLButtonElement>(null)
-  // Reemplazar mientras se analiza no debe dejar ganar a la respuesta vieja.
   const attempt = useRef(0)
 
   useEffect(() => () => { if (previewUrl) URL.revokeObjectURL(previewUrl) }, [previewUrl])
@@ -254,11 +243,6 @@ export function OriginDocumentUpload({ orderId, intro, manualLabel, onManual, on
   )
 }
 
-/**
- * «Información detectada»: los datos del PDF, editables antes de guardar. En
- * una OT existente cada diferencia con lo guardado se ve y se decide; por
- * defecto se conserva lo que ya tenía la OT.
- */
 export function OriginDocumentReview({ analysis, data, onChange }: {
   analysis: OriginDocumentAnalysis
   data: OriginDocumentData

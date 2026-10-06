@@ -1,16 +1,3 @@
-/* ===================================================================
-   MENÚ EN CELULAR — muestrario docs/muestrario-menu-celular.html, opción D
-   («El menú de hoy, desde abajo»).
-
-   Sólo teléfono (hasta 560 px). El cajón lateral de siempre se vuelve una
-   hoja que sube desde abajo, y se abre con el botón «Menú» de una barra fija
-   al pie que además dice en qué módulo se está. Arriba quedan el logo, los
-   avisos y el avatar; tema, ayuda y cerrar sesión pasan a la hoja «Tu
-   perfil». Tablet y escritorio no cambian.
-
-   Va en su propia hoja y carga después de approved-design.css para ganar
-   los empates con shell.css sin reescribirlo.
-   =================================================================== */
 
 .appbar__me,
 .appbar__menu-head,
@@ -19,14 +6,12 @@
 @media (max-width: 560px) {
   .app-shell.has-dock { --tsm-dock-height: calc(71px + env(safe-area-inset-bottom, 0px)); }
 
-  /* Barra superior: logo, avisos y avatar. */
   .appbar__apps,
   .appbar__search-toggle,
   .appbar__right .prefs-menu,
   .appbar__right .help-menu,
   .appbar__logout,
   .appbar__user { display: none; }
-  /* Sin barra al pie (un solo módulo) la lupa se queda arriba. */
   .app-shell:not(.has-dock) .appbar__search-toggle { display: grid; }
 
   .appbar__brand { display: flex; padding-left: 8px; }
@@ -49,13 +34,10 @@
   .appbar__me:active .appbar__avatar { background: var(--tsm-brand-solid); color: var(--tsm-fg-inverse); }
   .appbar__me:focus-visible { outline: 2px solid var(--tsm-border-focus); outline-offset: -2px; }
 
-  /* El nombre del módulo ya va en el botón «Menú»: la segunda línea de la
-     barra superior sobra y se recupera ese alto. */
   .appbar__current-module { display: none; }
   :root[data-appbar-context] { --tsm-navbar-height: 56px; --tsm-header-height: 56px; }
   .appbar--context .appbar__shell { grid-template-rows: 56px; }
 
-  /* El cajón, como hoja desde abajo. Mismo contenido y mismo acordeón. */
   .appbar__menu {
     top: auto;
     right: 0;
@@ -103,7 +85,6 @@
   .nav-group__trigger { height: 48px; }
   .nav-module { min-height: 46px; }
 
-  /* Barra al pie. Queda debajo de la cortina y de la hoja del menú. */
   .mobile-dock {
     position: fixed;
     z-index: 38;
@@ -159,14 +140,10 @@
   .mobile-dock__menu:focus-visible,
   .mobile-dock__search:focus-visible { outline: 2px solid var(--tsm-border-focus); outline-offset: 1px; }
 
-  /* Lo que se ancla al pie de la página sube por encima de la barra. */
   .app-shell.has-dock .app-main { padding-bottom: calc(32px + var(--tsm-dock-height)); }
   .app-shell.has-dock .labor-form__foot { bottom: var(--tsm-dock-height); }
 }
 
-/* ---------------------------------------------------------------------------
-   Hoja «Tu perfil». Sólo la abre el avatar del celular.
-   ------------------------------------------------------------------------ */
 .account-sheet__scrim { position: fixed; z-index: 90; inset: 0; padding: 0; border: 0; background: var(--tsm-scrim); animation: mobile-sheet-fade 200ms ease-out; }
 .account-sheet {
   position: fixed;

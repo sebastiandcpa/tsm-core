@@ -21,13 +21,6 @@ interface FilterMenuProps {
   className?: string
 }
 
-/**
- * Filtro compacto con el mismo lenguaje del Dashboard.
- *
- * Se reserva para filtros cortos y frecuentes. Los formularios que guardan
- * datos siguen usando <select> nativo; las listas largas necesitan búsqueda,
- * no un listbox interminable.
- */
 export function FilterMenu({
   label,
   ariaLabel = label,

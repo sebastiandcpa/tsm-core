@@ -11,10 +11,6 @@ interface PreferencesMenuProps {
   onNavLayout: (layout: NavLayout) => void
 }
 
-/**
- * Preferencias de cada persona en la barra superior: dónde va el menú de
- * módulos y el tema. Ambas se guardan en el navegador, no en la cuenta.
- */
 export function PreferencesMenu({ theme, navLayout, onTheme, onNavLayout }: PreferencesMenuProps) {
   const [open, setOpen] = useState(false)
   const triggerRef = useRef<HTMLButtonElement>(null)
@@ -24,8 +20,6 @@ export function PreferencesMenu({ theme, navLayout, onTheme, onNavLayout }: Pref
 
   useEffect(() => { setOpen(false) }, [pathname])
 
-  // Mismo trato que Ayuda: Escape devuelve el foco al botón y un clic fuera
-  // cierra el panel.
   useEffect(() => {
     if (!open) return
     panelRef.current?.querySelector<HTMLElement>('input:checked')?.focus({ preventScroll: true })

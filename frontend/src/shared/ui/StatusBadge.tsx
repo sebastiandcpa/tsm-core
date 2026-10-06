@@ -9,12 +9,6 @@ export type StatusTone =
   | 'cancelled'
   | 'neutral'
 
-// The API exposes OT/user state as free Spanish text (no enum), so tone
-// resolution stays keyword-based. Order matters: more specific/negative
-// patterns are tested first so e.g. "Inactivo" doesn't match "activo",
-// "Incompleto" doesn't match "complet" and "No comprado" doesn't match
-// "comprado". Each tone also has its own dot shape (workspace.css), so the
-// state still reads without color.
 const TONE_PATTERNS: ReadonlyArray<readonly [StatusTone, RegExp]> = [
   ['cancelled', /cancelad|anulad|inactiv|descartad/],
   ['danger', /vencid|atrasad|fuera de fecha|rechazad|bloquead/],

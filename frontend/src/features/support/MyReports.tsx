@@ -9,7 +9,6 @@ import { REPORT_TYPES, STATE_LABELS, TYPE_LABELS } from './labels'
 import type { SupportReport } from './types'
 import './support.css'
 
-/** Un solo recurso alimenta la lista y el resumen del perfil. */
 export function useMyReports() {
   const [reports, setReports] = useState<SupportReport[] | null>(null)
   const [error, setError] = useState<Error | null>(null)
@@ -35,7 +34,6 @@ export function useMyReports() {
   return { reports, error, retry: () => setReload((value) => value + 1) }
 }
 
-/** Lo que la persona envió, con su estado y la respuesta que recibió. */
 export function MyReports({ resource }: { resource: ReturnType<typeof useMyReports> }) {
   const support = useSupportActions()
   const { reports, error, retry } = resource

@@ -3,22 +3,11 @@ import { mutationHeaders } from '../api/client'
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '')
 
-/**
- * Cadencias del pulso. Deben coincidir con
- * backend/services/user_presence_service.py (VISIBLE/HIDDEN_HEARTBEAT).
- */
 export const VISIBLE_HEARTBEAT_MS = 2 * 60 * 1000
 export const HIDDEN_HEARTBEAT_MS = 5 * 60 * 1000
 
-/** Nunca dos pulsos más juntos que esto, aunque se cambie de pestaña sin parar. */
 const MIN_GAP_MS = 60 * 1000
 
-/**
- * Uso real de la aplicación: pulsar un control (botón, enlace, pestaña, opción
- * de un filtro) o cambiar el valor de un campo (buscador, filtro, formulario).
- * Pasar o mover el mouse, desplazar la página, hacer clic en un espacio vacío o
- * sólo volver a la pestaña no cuentan: no prueban que alguien esté trabajando.
- */
 const CONTROL_SELECTOR = [
   'button',
   'a[href]',
@@ -37,28 +26,13 @@ const CONTROL_SELECTOR = [
   '[role="switch"]',
 ].join(', ')
 
-/** Sólo los dispara la persona: un cambio de valor hecho por código no los emite. */
 const VALUE_EVENTS = ['input', 'change'] as const
 
-// A nivel de módulo: sobrevive a un remontaje del shell (StrictMode, cambio de
-// sesión) para que no dispare un pulso duplicado.
 let lastSentAt = 0
 
-/**
- * Avisa al servidor, de forma muy espaciada, que la aplicación sigue abierta y
- * cuánto hace que la persona la usó por última vez. `route` es la ruta actual:
- * cambiar de módulo o submódulo también cuenta como uso.
- *
- * Es deliberadamente barato: un POST sin respuesta cada 2 min con la pestaña a
- * la vista (5 min en segundo plano), nada sin conexión, y la interacción se
- * mide en memoria sin tocar la red ni provocar renders. El servidor responde
- * 204 y no renueva la sesión con este pulso.
- */
 export function usePresenceHeartbeat(enabled = true, route = '') {
   const lastInteraction = useRef(0)
 
-  // Cambiar de módulo o submódulo es uso, venga de un enlace, del botón «Atrás»
-  // del navegador o de la redirección que sigue a guardar.
   const lastRoute = useRef(route)
   useEffect(() => {
     if (route === lastRoute.current) return
@@ -69,7 +43,6 @@ export function usePresenceHeartbeat(enabled = true, route = '') {
   useEffect(() => {
     if (!enabled || typeof window === 'undefined') return
 
-    // Abrir la aplicación cuenta como uso.
     lastInteraction.current = Date.now()
     let timer: number | undefined
     let stopped = false
@@ -101,15 +74,12 @@ export function usePresenceHeartbeat(enabled = true, route = '') {
         }),
       })
         .then((response) => {
-          // Sesión vencida o cerrada en otra pestaña: no insistir.
           if (response.status === 401) stopped = true
         })
-        .catch(() => { /* la presencia es informativa; se reintenta en el próximo pulso */ })
+        .catch(() => {   })
       schedule()
     }
 
-    // Sólo informa si la pestaña quedó a la vista u oculta; volver a ella sin
-    // hacer nada no es uso.
     function onVisibilityChange() {
       beat()
     }

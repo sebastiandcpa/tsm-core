@@ -5,11 +5,6 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { PersonActivityRow } from './components/PersonActivityRow'
 import type { WorkspacePerson } from './types'
 
-/**
- * La fila resume lo que producción registra. La regla que se protege aquí es
- * la que no se ve: nada de lo mostrado puede ser una deducción, y las unidades
- * sólo se atribuyen cuando el registro las vincula a una sesión de la persona.
- */
 
 function person(overrides: Partial<WorkspacePerson> = {}): WorkspacePerson {
   return {
@@ -56,7 +51,6 @@ describe('Resumen operativo de una persona', () => {
     expect(screen.getByText('En ejecución')).toBeTruthy()
     expect(screen.getByText('APOYO')).toBeTruthy()
     expect(screen.getByText('M-9 · Habilitado')).toBeTruthy()
-    // La duración sale de los timestamps existentes, no de un contador nuevo.
     expect(screen.getByText(/Desde .*1 h 30 min/)).toBeTruthy()
     expect(screen.getByText(/3 elementos · 1 lotes · 2 sesiones/)).toBeTruthy()
   })
@@ -115,8 +109,8 @@ describe('Resumen operativo de una persona', () => {
     })} />)
 
     const detail = screen.getByText('Ver actividad')
-    expect(screen.queryByText('M-13')).toBeTruthy() // existe en el DOM…
-    expect((detail.closest('details') as HTMLDetailsElement).open).toBe(false) // …pero plegado
+    expect(screen.queryByText('M-13')).toBeTruthy()
+    expect((detail.closest('details') as HTMLDetailsElement).open).toBe(false)
 
     await actor.click(detail)
     const list = within(detail.closest('details') as HTMLElement)

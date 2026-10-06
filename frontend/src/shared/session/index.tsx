@@ -4,9 +4,6 @@ import { hasCapability } from './policy'
 
 export { hasCapability } from './policy'
 
-// Single source of the authenticated session for pages that must hide actions
-// the backend would reject. Authorization itself stays server-side: this only
-// avoids offering controls the user cannot use.
 const SessionContext = createContext<CurrentUser | null>(null)
 const IdentityUpdateContext = createContext<((name: string) => void) | null>(null)
 

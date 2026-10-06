@@ -11,11 +11,8 @@ export interface MovementNotice {
 
 const NOTICE_MS = 5_000
 const RECENT_MS = 5 * 60_000
-/** Cuánto se resalta una marcación nueva dentro de «Movimientos de hoy». */
 const FRESH_MS = 8_000
 
-/** Solo anuncia marcaciones nuevas mientras Hoy está a la vista. La primera
- * carga establece el punto de partida y nunca repite el historial del día. */
 export function useMovementNoticeQueue(
   day: string,
   ready: boolean,

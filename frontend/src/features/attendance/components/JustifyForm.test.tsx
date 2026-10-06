@@ -4,11 +4,6 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { JustifyForm, parseHours } from './JustifyForm'
 
-/**
- * Lo que se protege aquí es la regla que separa este módulo de una planilla
- * inventada: las horas se cargan a mano sólo cuando la persona trabajó fuera
- * de planta, y lo que se escribe viaja tal cual al servidor.
- */
 
 const ok = (data: unknown) => ({
   ok: true, status: 200, headers: new Headers({ 'content-type': 'application/json' }),

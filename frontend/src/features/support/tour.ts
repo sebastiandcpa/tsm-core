@@ -14,21 +14,13 @@ export interface TourStep {
   id: string
   title: string
   body: string
-  /** Elementos a señalar, en orden de preferencia. Vacío: tarjeta centrada. */
   targets: string[]
-  /** Si el elemento no está a la vista (menú plegado en móvil), se señala éste. */
   fallbackTargets?: string[]
   fallbackNote?: string
-  /** Qué puede hacer la persona en el módulo señalado. */
   can?: string | null
-  /** Los módulos de un grupo del menú. */
   modules?: TourModule[]
 }
 
-/**
- * Qué puede hacer la persona en cada módulo, dicho según sus permisos. Sin
- * línea para quien sólo consulta lo que la descripción del menú ya dice.
- */
 function capabilityLine(item: NavItem, user: CurrentUser): string | null {
   const can = (permission: string) => hasCapability(user, permission)
   switch (item.to) {
@@ -62,15 +54,9 @@ function moduleOf(item: NavItem, user: CurrentUser): TourModule {
   return { label: item.label, description: item.description, can: capabilityLine(item, user) }
 }
 
-// En celular el menú ☰ está abajo, en el botón «Menú» de la barra inferior.
 const MENU_FALLBACK = ['.appbar__apps', '.mobile-dock__menu']
 const MENU_NOTE = 'Lo encuentras en el menú ☰.'
 
-/**
- * El recorrido se arma con los módulos que la persona realmente ve —los
- * mismos filtros que dibujan el menú—, no con un guion por rol. Si un rol
- * gana o pierde un módulo, el recorrido cambia solo.
- */
 export function buildTourSteps(user: CurrentUser, roleLabel: string): TourStep[] {
   const topLevel = visibleTopLevel(user)
   const groups = visibleGroups(user)
@@ -124,7 +110,6 @@ export function buildTourSteps(user: CurrentUser, roleLabel: string): TourStep[]
       id: 'help',
       title: 'Ayuda',
       body: 'Si algo no funciona, está lento o se te ocurre una mejora, cuéntanos desde aquí. También puedes repetir este recorrido cuando quieras.',
-      // En celular la ayuda vive dentro de «Tu perfil», detrás del avatar.
       targets: ['[data-tour="help"]', '.appbar__me'],
     },
     {

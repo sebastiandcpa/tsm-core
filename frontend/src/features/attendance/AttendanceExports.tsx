@@ -29,7 +29,6 @@ const statusLabel: Record<string, string> = {
 const statusTone = (status: string): VisualTone => status === 'COMPLETE' ? 'green'
   : status === 'OPEN' ? 'blue' : status === 'UNSCHEDULED' ? 'neutral' : 'amber'
 
-/** Qué trae cada reporte, en una línea. */
 const KIND_HINTS = {
   marks: 'Cada marcación del terminal, tal como llegó: hora, sentido y equipo.',
   calculated: 'Jornal y horas extras calculados con el horario de cada persona.',

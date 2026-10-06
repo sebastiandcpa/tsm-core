@@ -11,9 +11,6 @@ import { useCan } from '../../shared/session'
 import './reports.css'
 import { photoReportPath, productionOrderPath } from '../orders/orderRef'
 
-// Only the photographic report has a real generator today
-// (POST /api/v1/production/orders/<id>/photo-report + GET /reporte/api/fotos/<id>).
-// The rest are listed as planned, never as if they worked.
 const PLANNED_REPORTS = [
   ['Avance por OT', 'Avance físico y de almacén, por periodo y cliente.'],
   ['Producción por proceso', 'Kg avanzados por proceso y por turno.'],

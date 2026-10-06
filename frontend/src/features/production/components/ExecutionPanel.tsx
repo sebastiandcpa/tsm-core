@@ -101,7 +101,6 @@ export function ExecutionPanel({ progressId, heading, titleId, onChanged, onClos
       if (!controller.signal.aborted) setError(errorMessage(cause))
     })
     return () => controller.abort()
-    // A different process mounts a fresh panel keyed by progressId.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [progressId])
 

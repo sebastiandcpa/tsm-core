@@ -1,7 +1,6 @@
 import type { IconName } from '../../shared/ui/Icon'
 import type { SupportReportState, SupportReportType } from './types'
 
-/** Los cuatro botones del formulario, en su orden. */
 export const REPORT_TYPES: { id: SupportReportType; label: string; hint: string; icon: IconName }[] = [
   { id: 'PROBLEMA', label: 'Algo no funciona', hint: 'Un error, un dato que no cuadra o un botón que no responde.', icon: 'bug' },
   { id: 'LENTITUD', label: 'Está lento o no carga', hint: 'Una pantalla que tarda, se queda cargando o no abre.', icon: 'clock' },
@@ -23,7 +22,6 @@ export const STATE_LABELS: Record<SupportReportState, string> = {
   DESCARTADO: 'Descartado',
 }
 
-/** Qué pedir en el texto según lo que se reporta. */
 export const DESCRIPTION_PROMPTS: Record<SupportReportType, { label: string; placeholder: string }> = {
   PROBLEMA: { label: '¿Qué pasó?', placeholder: 'Qué estabas haciendo, qué esperabas y qué ocurrió.' },
   LENTITUD: { label: '¿Qué está lento?', placeholder: 'Qué pantalla o acción tarda, y desde cuándo lo notas.' },

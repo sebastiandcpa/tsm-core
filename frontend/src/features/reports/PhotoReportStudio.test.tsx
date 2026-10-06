@@ -47,7 +47,6 @@ function stubBackend() {
   return calls
 }
 
-/** Abre el estudio, elige una plantilla y abre las fotos del primer proceso. */
 async function openPicker(templateLabel = /Reporte fotográfico por proceso/) {
   const actor = userEvent.setup()
   render(<PhotoReportStudio order={order} />)
@@ -81,7 +80,6 @@ describe('estudio del reporte fotográfico', () => {
     expect(within(sheet).getByText('2026-0184')).toBeTruthy()
     expect((within(sheet).getByLabelText('Site impreso en el reporte') as HTMLInputElement).value).toBe('Site Norte')
     expect(within(sheet).getByText('TSM-PR-FOR-03')).toBeTruthy()
-    // Cada proceso es un casillero vacío hasta que se le ponen fotos.
     expect(within(sheet).getByRole('button', { name: /Toca para elegir las fotos de HABILITADO/ })).toBeTruthy()
     expect(screen.getByText('Avance de producción · Mosaico')).toBeTruthy()
   })
@@ -143,7 +141,6 @@ describe('estudio del reporte fotográfico', () => {
     expect(within(second).getByText('2')).toBeTruthy()
     expect(screen.getByText(`2 / ${MAX_REPORT_IMAGES}`)).toBeTruthy()
 
-    // Quitar una renumera las que quedan: los números siempre van 1..n.
     await actor.click(first)
     expect(within(second).getByText('1')).toBeTruthy()
     expect(screen.getByText(`1 / ${MAX_REPORT_IMAGES}`)).toBeTruthy()
@@ -176,7 +173,6 @@ describe('estudio del reporte fotográfico', () => {
     const sheet = screen.getByRole('article', { name: 'Hoja del reporte' })
     const armado = within(sheet).getByRole('region', { name: 'Proceso ARMADO' })
     expect(within(armado).getByRole('button', { name: 'Cambiar las fotos de ARMADO' }).querySelectorAll('img')).toHaveLength(1)
-    // Es el único proceso con fotos: sale como el 01.
     expect(armado.textContent).toContain('01.')
     expect(within(sheet).getByRole('region', { name: 'Proceso HABILITADO' }).textContent).toContain('no sale en el reporte')
   })
@@ -195,7 +191,6 @@ describe('estudio del reporte fotográfico', () => {
     await actor.click(screen.getByRole('button', { name: /Listo/ }))
 
     await actor.type(screen.getByPlaceholderText(/¿Qué se ve en ARMADO\?/), 'Tramo 1 armado.')
-    // Un proceso sin fotos no sale en el PDF: no ofrece descripción.
     expect(screen.queryByPlaceholderText(/¿Qué se ve en SOLDADO\?/)).toBeNull()
     await actor.click(screen.getByRole('button', { name: 'Generar reporte (3)' }))
     expect(await screen.findByText(/Reporte generado/)).toBeTruthy()
@@ -274,12 +269,10 @@ describe('estudio del reporte fotográfico', () => {
     cleanup()
     render(<PhotoReportStudio order={order} />)
 
-    // Se entra siempre por las plantillas; el reporte en curso se ofrece ahí.
     expect(await screen.findByText('Tienes un reporte en curso')).toBeTruthy()
     expect(screen.getByRole('button', { name: /Avance de producción · Mosaico/ }).getAttribute('aria-pressed')).toBe('true')
     await actor.click(screen.getByRole('button', { name: 'Continuar con el reporte' }))
 
-    // Sigue con la plantilla, la foto y el texto.
     expect(await screen.findByText('Avance de producción · Mosaico')).toBeTruthy()
     expect((screen.getByPlaceholderText(/¿Qué se ve en MATERIA PRIMA\?/) as HTMLTextAreaElement).value).toBe('Planchas recibidas.')
     await waitFor(() => expect(screen.getByText(`1 / ${MAX_REPORT_IMAGES} fotos`)).toBeTruthy(), { timeout: 3000 })
@@ -300,8 +293,6 @@ describe('estudio del reporte fotográfico', () => {
       if (url.endsWith('/process-plan')) return json({ data: { items: scope } })
       throw new Error(`Solicitud inesperada: ${url}`)
     }))
-    // Un borrador de antes: la lista completa del catálogo, con fotos en
-    // MATERIA PRIMA y en PINTADO, que esta OT no hace.
     const names = ['MATERIA PRIMA', 'HABILITADO', 'ARMADO', 'SOLDADO', 'LIMPIEZA', 'LIBERACION', 'GALVANIZADO', 'ARENADO', 'PINTADO', 'DESPACHO']
     localStorage.setItem(draftKey(order.id), JSON.stringify({
       v: 1, template: 'proceso', structure: '', site: '', reportDate: '', savedAt: '',

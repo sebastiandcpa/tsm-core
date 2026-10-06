@@ -10,7 +10,6 @@ import { driveCandidatesPath, uploadAndPublishTrackingPhoto } from './api'
 import { OrderWorkspacePage, type OrderHeaderPresentation } from './OrderWorkspacePage'
 import type { OrderWorkspace, WorkspaceDocument, WorkspaceEvent, WorkspacePhoto } from './types'
 
-/** Un workspace con todo el contenido legible, como lo recibe quien tiene los permisos. */
 type ReadableWorkspace = OrderWorkspace & {
   tracking: OrderWorkspace['tracking'] & { photos: WorkspacePhoto[]; manual_messages: WorkspaceEvent[] }
   documents: NonNullable<OrderWorkspace['documents']>
@@ -131,7 +130,6 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-/** Abre el cajón exclusivo de mensajería. */
 async function openMessaging(actor?: ReturnType<typeof userEvent.setup>) {
   const trigger = screen.getByRole('button', { name: /Mensajería/ })
   if (actor) await actor.click(trigger)
@@ -204,7 +202,6 @@ describe('OT workspace real tracking DTO', () => {
   })
 
   it('sin permisos de contenido no hay pestañas de fotos ni documentos, ni mensajería', async () => {
-    // Producción Planta: el servidor manda `null` («sin permiso»), no listas vacías.
     const plant: CurrentUser = { id: 9, display_name: 'Planta', roles: ['produccion_planta'], permissions: ['ot.view'] }
     const workspace: OrderWorkspace = {
       ...workspaceFor(plant),
@@ -459,7 +456,6 @@ describe('OT workspace capability union', () => {
     await screen.findByRole('heading', { name: /2026-0042/ })
 
     await actor.click(screen.getByRole('tab', { name: 'Fotografías' }))
-    // El estudio (plantilla, hoja y fotos por proceso) se prueba en features/reports.
     const link = screen.getByRole('link', { name: 'Reporte fotográfico' })
     expect(link.getAttribute('href')).toBe('/orders/2026-0042/reporte-fotografico')
   })
@@ -548,9 +544,6 @@ describe('Production Office tracking uploads', () => {
     await actor.click(screen.getByRole('button', { name: 'Subir documento' }))
     expect(await screen.findByText('Documento publicado y seguimiento actualizado.')).toBeTruthy()
 
-    // Publishing a photograph answers with the OT's resulting photo list, so
-    // the page applies it instead of reloading the whole workspace. Only the
-    // two document publications still need a refresh.
     expect(calls.filter(([url, init]) => (!init?.method || init.method === 'GET') && url.endsWith('/workspace'))).toHaveLength(3)
     await actor.click(screen.getByRole('tab', { name: 'Historial de cambios' }))
     expect(screen.getByText('Actividad refrescada después de publicar seguimiento.')).toBeTruthy()
@@ -669,13 +662,11 @@ describe('Google Drive selection across the three file tabs', () => {
     await screen.findByRole('heading', { name: /2026-0042/ })
 
     await actor.click(screen.getByRole('tab', { name: 'Fotografías' }))
-    // Rendering a tab must not go to Drive; browsing is an explicit action.
     expect(calls.some(([url]) => url.includes('/candidatos'))).toBe(false)
 
     await actor.click(screen.getByRole('button', { name: 'Seleccionar fotografías de Drive' }))
     expect(await screen.findByRole('button', { name: /izaje\.jpg/ })).toBeTruthy()
     expect(calls.filter(([url]) => url.includes('/fotos/candidatos'))).toHaveLength(1)
-    // The picker is chronological: one heading per capture day, newest first.
     const picker = within(screen.getByRole('dialog'))
     expect(picker.getAllByRole('heading', { level: 3 }).map((node) => node.textContent))
       .toEqual(['08/09/2026', '07/09/2026'])
@@ -706,7 +697,6 @@ describe('Google Drive selection across the three file tabs', () => {
     await actor.click(screen.getByRole('tab', { name: tab }))
     await actor.click(screen.getByRole('button', { name: trigger }))
     expect(await screen.findByRole('button', { name: new RegExp(fileName) })).toBeTruthy()
-    // Only Fotografías reads chronologically; a document list has no day headings.
     expect(within(screen.getByRole('dialog')).queryAllByRole('heading', { level: 3 })).toHaveLength(0)
 
     await actor.click(screen.getByRole('button', { name: new RegExp(fileName) }))
@@ -751,10 +741,8 @@ describe('Google Drive selection across the three file tabs', () => {
 
     await actor.click(screen.getByRole('tab', { name: 'Fotografías' }))
     const card = screen.getByAltText('avance-armado.jpg')
-    // A card costs a Drive-rendered preview, never the original photograph.
     expect(card.getAttribute('src')).toBe('/seguimiento/fotos/91/miniatura')
     expect(card.getAttribute('loading')).toBe('lazy')
-    // Opening it must not leave TSM Core.
     expect(document.querySelectorAll('.workspace-photo-card a[target="_blank"]')).toHaveLength(0)
 
     await actor.click(screen.getByRole('button', { name: 'Ver avance-armado.jpg' }))
@@ -785,8 +773,6 @@ describe('Google Drive selection across the three file tabs', () => {
 
     expect(await screen.findByText('Fotografía retirada del seguimiento.')).toBeTruthy()
     expect(screen.getByText('Sin fotografías publicadas')).toBeTruthy()
-    // Withdrawing is one PUT. The endpoint already answered with the resulting
-    // list, so reloading the workspace to learn it would be a wasted trip.
     expect(calls.filter(([url, init]) => (!init?.method || init.method === 'GET') && url.endsWith('/workspace'))).toHaveLength(1)
     expect(calls.filter(([, init]) => init?.method === 'PUT')).toHaveLength(1)
   })
@@ -849,7 +835,6 @@ describe('Google Drive selection across the three file tabs', () => {
 
     await waitFor(() => expect(screen.queryByAltText('avance-armado.jpg')).toBeNull())
     expect(screen.getByTestId('workspace-photo-placeholder-91')).toBeTruthy()
-    // The row is still a real published reference: name and withdrawal remain.
     expect(screen.getByText('avance-armado.jpg')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Retirar del seguimiento' })).toBeTruthy()
   })
@@ -899,20 +884,16 @@ describe('waiting states and process cards', () => {
     expect(loaders).toHaveLength(1)
     expect(loaders[0].className).toContain('cascade-loader--compact')
     expect(loaders[0].querySelectorAll('i')).toHaveLength(3)
-    // The loader leads, the label follows, and nothing trails it.
     expect(pending.firstElementChild).toBe(loaders[0])
     expect(pending.lastElementChild).toBe(loaders[0])
-    // The photograph stays on screen until the server confirms.
     expect(screen.getByAltText('avance-armado.jpg')).toBeTruthy()
   })
 
   it('gives the process cards room without letting a badge escape', () => {
     const css = readFileSync('src/features/orders/orders.css', 'utf8')
 
-    // Compact enough for six cards on a 1512px desktop, measured in the browser.
     expect(css).toContain('.workspace-process-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 222px), 1fr)); gap: 12px; }')
     expect(css).toContain('.workspace-process { display: flex; min-width: 0; min-height: 110px; flex-direction: column; padding: 13px;')
-    // A long process name wraps instead of pushing its badge over the border.
     expect(css).toContain('justify-content: space-between; gap: 10px; flex-wrap: wrap;')
     expect(css).toContain('.workspace-process > div > strong { min-width: 0; overflow-wrap: anywhere;')
     expect(css).toContain('.workspace-process > div > .status-badge { flex: 0 0 auto; }')
@@ -970,7 +951,6 @@ describe('compact OT summary', () => {
     renderWorkspace(office)
     await screen.findByRole('heading', { name: /2026-0042/ })
 
-    // All four indicators share the compact strip; supply does not repeat them.
     const strip = document.querySelector('.editorial-header__tracking')!
     expect(screen.queryByRole('region', { name: 'Datos ampliados de la OT' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Ver datos de la OT' })).toBeNull()
@@ -984,8 +964,6 @@ describe('compact OT summary', () => {
     expect(strip.textContent).toContain('62.5%')
     expect(strip.querySelector('.progress-track')).toBeTruthy()
 
-    // .summary-strip is shared with seven other screens, so the compaction is
-    // scoped to the OT workspace rather than applied globally.
     for (const rule of [
       '.order-workspace-page .summary-strip { min-height: 0; }',
       '.order-workspace-page .summary-strip > div { min-height: 0; padding: 6px 12px; }',
@@ -993,7 +971,6 @@ describe('compact OT summary', () => {
     ]) {
       expect(css).toContain(rule)
     }
-    // Nothing unscoped was added: no bare .summary-strip rule in this stylesheet.
     const lines = css.split(String.fromCharCode(10))
     expect(lines.some((line) => line.startsWith('.summary-strip'))).toBe(false)
   })
@@ -1002,8 +979,6 @@ describe('compact OT summary', () => {
     const css = readFileSync('src/features/orders/orders.css', 'utf8')
     const shared = readFileSync('src/styles/workspace.css', 'utf8').replace(/\r\n/g, '\n')
 
-    // Every OT section now uses <SectionHeading>: its h2 and p lose the
-    // browser's default margins in the shared stylesheet, not per page.
     expect(shared).toContain('.section-title__text > :is(h2, h3) {\n  margin: 0;')
     expect(shared).toContain('.section-title__text > p {\n  margin: 0;')
     expect(css).toContain('.order-workspace-page .surface > .workspace-process-grid { padding: 10px 14px 14px; }')
@@ -1041,8 +1016,6 @@ describe('OT header, KPI strip and photograph dates', () => {
     expect(css).toContain('.order-workspace-page .object-header--workspace { display: grid; grid-template-columns: minmax(0, 1fr) auto;')
     expect(css).toContain('.order-workspace-page .object-header__aside { display: flex; grid-column: 2;')
     expect(css).toMatch(/\.order-workspace-page \.object-header__back \{ min-height: 36px;[^}]*border: 1px solid/)
-    // On narrow screens the two controls move below the identity without
-    // colliding, and on phones each gets its own full row.
     const narrow = css.slice(css.indexOf('  .order-workspace-page .object-header--workspace { grid-template-columns'))
     expect(narrow).toContain('grid-template-columns: minmax(0, 1fr);')
     expect(narrow.slice(0, 500)).toContain('.order-workspace-page .object-header__aside { grid-column: 1;')
@@ -1074,23 +1047,16 @@ describe('OT header, KPI strip and photograph dates', () => {
 
     const strip = document.querySelector('.editorial-header__tracking') as HTMLElement
     const cell = strip.querySelector(':scope > div') as HTMLElement
-    // The bar used to repeat the label and the figure printed right above it.
     expect(within(cell).getAllByText('Avance general')).toHaveLength(1)
     expect(within(cell).getAllByText('62.5%')).toHaveLength(1)
     expect(cell.querySelectorAll('.progress-cell__label')).toHaveLength(0)
 
-    // The bar itself stays, and still announces both to assistive technology.
     expect(cell.querySelector('.progress-track')).toBeTruthy()
-    // La barra pasó a role="progressbar": el nombre accesible es la etiqueta y
-    // la cifra viaja en aria-valuenow/aria-valuetext, que es donde un lector de
-    // pantalla la busca. Antes el porcentaje iba dentro del aria-label de un
-    // <div> sin rol, y ahí la mayoría de lectores lo descartaba.
     const bar = cell.querySelector('.progress-cell')
     expect(bar?.getAttribute('role')).toBe('progressbar')
     expect(bar?.getAttribute('aria-label')).toBe('Avance general')
     expect(bar?.getAttribute('aria-valuenow')).toBe('62.5')
     expect(bar?.getAttribute('aria-valuetext')).toBe('62.5%')
-    // The other indicators remain alongside progress in the requested order.
     const details = screen.getByRole('region', { name: 'Suministro y entrega' })
     for (const label of ['Elementos completados', 'Lotes', 'Personal asignado']) {
       expect(within(strip).getAllByText(label)).toHaveLength(1)
@@ -1130,17 +1096,13 @@ describe('OT header, KPI strip and photograph dates', () => {
     await screen.findByRole('heading', { name: /2026-0042/ })
     await actor.click(screen.getByRole('tab', { name: 'Fotografías' }))
 
-    // Two days, newest first: the August capture is not folded into the
-    // September publication just because that is when it reached TSM.
     const days = [...document.querySelectorAll('.workspace-photo-day h3, .drive-picker__day h3')]
       .map((node) => node.textContent)
     expect(days).toEqual(['08/09/2026', '17/08/2026'])
 
-    // 15:29:18 UTC is 10:29 in Lima; 20:26 UTC is 3:26 p.m.
     const taken = screen.getByText(/Tomada 17 ago\. 2026, 10:29/)
     expect(taken.textContent).toContain('Sebastian DC')
     expect(screen.getByText(/Subida 8 se\w*\.? 2026, 3:26/)).toBeTruthy()
-    // One instant per card, and the word that says which one it is.
     expect(screen.queryByText(/Tomada 8 se\w*\.? 2026/)).toBeNull()
     expect(screen.queryByText(/8:26/)).toBeNull()
   })
@@ -1150,8 +1112,6 @@ describe('OT header, KPI strip and photograph dates', () => {
 
     expect(source).toContain("export const BUSINESS_TIME_ZONE = 'America/Lima'")
     expect(source).toContain('timeZone: BUSINESS_TIME_ZONE')
-    // The conversion is the browser's, from a real timezone database. Hour
-    // arithmetic here would break twice a year somewhere and lie in between.
     expect(source).not.toContain('3600000')
     expect(source).not.toContain('getTimezoneOffset')
     expect(source).not.toContain('setHours')
@@ -1165,8 +1125,6 @@ describe('OT header, KPI strip and photograph dates', () => {
     const page = readFileSync('src/features/orders/OrderWorkspacePage.tsx', 'utf8')
     const picker = readFileSync('src/features/orders/components/DrivePicker.tsx', 'utf8')
 
-    // The dots are the pending signal; a trailing ellipsis beside them read as
-    // a second indicator that never moved.
     expect(page).toContain('/> Subiendo</>')
     expect(page).toContain('/> Retirando</>')
     expect(picker).toContain('/> Publicando</>')
@@ -1211,8 +1169,6 @@ describe('OT communication, audit and incidents', () => {
     await screen.findByRole('heading', { name: /2026-0042/ })
     await openMessaging(actor)
 
-    // Congelar el fondo quitaba la barra de desplazamiento y desplazaba toda
-    // la pantalla al abrir el chat, que es una ventana flotante, no un modal.
     expect(document.body.style.overflow).toBe('')
     expect(screen.getByRole('dialog', { name: 'Mensajería' }).getAttribute('aria-modal')).toBeNull()
   })
@@ -1287,7 +1243,6 @@ describe('OT communication, audit and incidents', () => {
     const [first, retry] = sent
     expect(first).toMatchObject({ ot_id: 7, mensaje: 'Faltan planchas', importante: true, etiqueta: 'FALTA_MATERIAL' })
     expect(typeof first.idempotency_key).toBe('string')
-    // El reintento del mismo borrador reutiliza la clave: el servidor no crea otro aviso.
     expect(retry.idempotency_key).toBe(first.idempotency_key)
     const message = screen.getByText('Faltan planchas').closest('li') as HTMLElement
     expect(within(message).getByText('Falta material')).toBeTruthy()
@@ -1315,12 +1270,10 @@ describe('OT communication, audit and incidents', () => {
     const actor = userEvent.setup()
     renderWorkspace(office, fetchMock)
     await screen.findByRole('heading', { name: /2026-0042/ })
-    // Abrir la OT no es leer: la conversación todavía no se ha mostrado.
     expect(reads).toHaveLength(0)
     const dialog = await openMessaging(actor)
     expect(within(dialog).getByText('Calidad', { selector: '.workspace-message__tag' })).toBeTruthy()
     await waitFor(() => expect(reads).toEqual([{ message_ids: [40] }]))
-    // Quien no es el autor no ve la confirmación de lectura.
     expect(within(dialog).queryByRole('button', { name: /Leído por/ })).toBeNull()
   })
 
@@ -1355,7 +1308,6 @@ describe('OT communication, audit and incidents', () => {
     const panel = await screen.findByRole('region', { name: 'Avisos de la OT 2026-0042' })
     const photos = await within(panel).findByRole('checkbox', { name: 'Fotografías publicadas en esta OT' })
     expect(within(panel).getByText(/Siempre te llegan: cambios de Fin doc\./)).toBeTruthy()
-    // Las categorías globales (asistencia) no se ofrecen por OT.
     expect(within(panel).queryByText('Terminales')).toBeNull()
     expect(within(panel).getByText(/3 días antes del Fin doc\. 15\/10\/2026/)).toBeTruthy()
     expect(within(panel).queryByRole('link', { name: 'Cambiar anticipación' })).toBeNull()
@@ -1513,7 +1465,6 @@ describe('pestaña de horas hombre', () => {
   })
 
   it('no existe para quien no puede verlo', async () => {
-    // No se muestra deshabilitada: para ese rol la pestaña no está.
     renderWorkspace(office)
     await screen.findByRole('tab', { name: 'Resumen' })
     expect(screen.queryByRole('tab', { name: 'Horas hombre' })).toBeNull()

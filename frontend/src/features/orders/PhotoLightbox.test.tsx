@@ -7,7 +7,6 @@ import { PhotoLightbox, resetPhotoPreviewCacheForTests } from './components/Phot
 import type { WorkspacePhoto } from './types'
 import { ICON_PATHS } from '../../shared/ui/icon-paths'
 
-/** El `d` del primer trazo de un ícono del catálogo: independiente del juego de íconos. */
 const firstPathD = (markup: string) => markup.match(/<path d="([^"]+)"/)?.[1]
 
 const FOCUSABLE = ['button:not([disabled])', 'a[href]', '[tabindex]:not([tabindex="-1"])'].join(',')
@@ -56,8 +55,6 @@ describe('inline photo viewer', () => {
     expect(full?.getAttribute('src')).toBe('/seguimiento/fotos/91/imagen')
     expect(full?.className).not.toContain('is-ready')
     const waiting = screen.getByRole('status', { name: 'Preparando fotografía' })
-    // A caption over an animated cascade, sitting on the dark stage: no card,
-    // no opaque overlay.
     expect(waiting.className).toContain('cascade-loader')
     expect(waiting.querySelectorAll('i')).toHaveLength(3)
     expect(waiting.closest('.photo-lightbox__loading')?.textContent).toContain('Cargando fotografía')
@@ -120,7 +117,6 @@ describe('inline photo viewer', () => {
     expect(screen.getByText(/2 de 2/)).toBeTruthy()
 
     await actor.keyboard('{ArrowRight}')
-    // The set wraps rather than dead-ending.
     expect(screen.getByRole('dialog', { name: 'izaje.jpg' })).toBeTruthy()
 
     await actor.keyboard('{ArrowLeft}')
@@ -195,12 +191,10 @@ describe('lightbox media stage', () => {
 
     const prev = screen.getByRole('button', { name: 'Fotografía anterior' })
     const next = screen.getByRole('button', { name: 'Fotografía siguiente' })
-    // Same button class, so identical box, border, background, hover and focus.
     expect(prev.className.replace('--prev', '')).toBe(next.className.replace('--next', ''))
     expect(prev.className).toContain('photo-lightbox__step')
 
     const paths = [prev, next].map((button) => button.querySelector('path')?.getAttribute('d'))
-    // chevronLeft and chevron (right) from the catalog: the same glyph, mirrored.
     expect(paths).toEqual([firstPathD(ICON_PATHS.chevronLeft), firstPathD(ICON_PATHS.chevron)])
     const [prevSvg, nextSvg] = [prev, next].map((button) => button.querySelector('svg'))
     expect(prevSvg?.getAttribute('stroke-width')).toBe(nextSvg?.getAttribute('stroke-width'))
@@ -210,9 +204,6 @@ describe('lightbox media stage', () => {
   it('anchors the arrows to the media rather than the viewport edge', () => {
     const css = readFileSync('src/features/orders/orders.css', 'utf8')
 
-    // One centred row whose middle item is the photograph itself, so the arrows
-    // sit one compact gap from the image on both sides. With the old fixed frame a
-    // portrait shot pushed them 235px away and the navigation read as detached.
     expect(css).toContain('.photo-lightbox__stage { position: relative; display: flex;')
     expect(css).toContain('justify-content: center; gap: 10px;')
     expect(css).not.toContain('flex: 0 1 min(78%, 1120px)')
@@ -224,16 +215,12 @@ describe('lightbox media stage', () => {
     const dialog = css.slice(css.indexOf('.photo-lightbox__dialog {'))
     const rule = dialog.slice(0, dialog.indexOf('}') + 1)
 
-    // The panel is sized by the photograph it holds, between a floor and a
-    // ceiling, so a portrait photo no longer gets a 1360px black canvas.
     expect(rule).toContain('width: fit-content')
     expect(rule).toContain('max-width: min(1180px, calc(100vw - 32px))')
     expect(rule).toContain('max-height: min(880px, calc(100dvh - 32px))')
     expect(rule).not.toContain('height: min(920px')
     expect(rule).not.toContain('width: min(1360px')
 
-    // The media stage grows with the image rather than the image floating in a
-    // fixed dark field, and the image itself stays inside 72vh.
     expect(css).toContain('max-height: min(72vh, 700px)')
     expect(css).not.toContain('max-height: calc(100dvh - 98px)')
   })
@@ -244,8 +231,6 @@ describe('lightbox media stage', () => {
     const preview = dialog.querySelector<HTMLImageElement>('.photo-lightbox__preview')
 
     fireEvent.load(preview as HTMLImageElement)
-    // The original can keep loading behind the preview without leaving a
-    // residual three-dot control over a photograph that is already readable.
     expect(screen.queryByRole('status', { name: 'Preparando fotografía' })).toBeNull()
     expect(screen.queryByRole('status', { name: 'Cargando la fotografía original' })).toBeNull()
     expect(document.querySelectorAll('.cascade-loader')).toHaveLength(0)

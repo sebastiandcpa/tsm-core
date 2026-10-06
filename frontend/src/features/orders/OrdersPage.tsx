@@ -26,12 +26,10 @@ const shortDateFormatter = new Intl.DateTimeFormat('es-PE', {
   day: '2-digit', month: '2-digit', year: '2-digit', timeZone: 'UTC',
 })
 
-/** `dd/mm/aa`: cinco columnas de fecha caben sin desplazar la tabla. */
 function shortDate(value: string) {
   return shortDateFormatter.format(new Date(`${value}T00:00:00Z`))
 }
 
-/** Una fecha del ciclo: corta en la celda, completa y con su significado en el título. */
 function DateCell({ value, meaning }: { value: string | null; meaning: string }) {
   if (!value) return <td className="orders-col-date is-empty" title={`${meaning}: no consta`}>—</td>
   return (
@@ -41,11 +39,6 @@ function DateCell({ value, meaning }: { value: string | null; meaning: string })
   )
 }
 
-/**
- * Despacho real si ya ocurrió; si no, el planificado. Son dos conceptos
- * distintos y la celda lo dice: una fecha prevista nunca se ve igual que una
- * que ya pasó.
- */
 function DispatchCell({ fechas }: { fechas?: OrderLifecycleDates }) {
   const real = fechas?.fecha_despacho_real ?? null
   const planned = fechas?.fecha_despacho_planificada ?? null
@@ -89,22 +82,14 @@ function CardProgress({ label, value, tone }: { label: string; value: number; to
   )
 }
 
-/**
- * Filtro de estado del catálogo. El valor viaja tal cual al backend como
- * `status`: los tres primeros son el estado de la OT y `fuera_de_fecha` es la
- * regla de negocio (en proceso + término vencido) que ya cuenta el KPI, no un
- * estado almacenado.
- */
 type StatusFilter = '' | 'No Empezado' | 'En Proceso' | 'Terminado' | 'fuera_de_fecha'
 
-/** Un KPI de la tira: su número, su texto y el filtro que aplica al pulsarlo. */
 interface CatalogKpi {
   id: string
   label: string
   value: number
   hint: string
   filter: StatusFilter
-  /** Clases de tono que ya usaba la tira; el filtro no las cambia. */
   tone?: string
   dot?: boolean
 }
@@ -144,7 +129,6 @@ export function OrdersPage() {
   const location = useLocation()
   const initialSearch = new URLSearchParams(location.search).get('search')?.trim() ?? ''
   const canCreateOt = useCan('ot.create')
-  // Contexto operativo editable desde la fila; no es editar la OT.
   const canEditNotes = useCan('ot.note.edit')
   const [orders, setOrders] = useState<OrderListItem[]>([])
   const [meta, setMeta] = useState<PageMeta | null>(null)
@@ -167,7 +151,6 @@ export function OrdersPage() {
     setPage(1)
   }, [location.search])
 
-  /** La nota guardada sustituye a la de su fila, sin recargar el listado. */
   function applyNote(orderId: number, note: OrderNote | null) {
     setOrders((current) => current.map((order) => (
       order.id === orderId ? { ...order, nota: note } : order
@@ -194,17 +177,8 @@ export function OrdersPage() {
     return () => controller.abort()
   }, [page, search, status, startFrom, startTo, reloadKey])
 
-  // El backend pagina y ordena por el número público de OT (AAAA-NNNN).
-  // Reordenar aquí por la PK interna rompe esa secuencia cuando las OTs se
-  // importan fuera de orden, por ejemplo colocando 2026-0097 antes de 0101.
   const recentOrders = orders
 
-  /**
-   * Un KPI es un filtro excluyente: volver a pulsar el activo (o pulsar
-   * «Total OT») lo quita. La búsqueda y el rango de fechas no se tocan: se
-   * combinan, que es lo que el usuario espera al acotar sobre lo que ya
-   * estaba viendo.
-   */
   function applyStatus(next: StatusFilter) {
     setStatus((current) => (current === next ? '' : next))
     setPage(1)
@@ -255,9 +229,9 @@ export function OrdersPage() {
 
       {summary && (
         <section className="summary-strip orders-kpis" aria-label="Resumen del catálogo de órdenes">
-          {/* Cada KPI filtra el listado. Los números NO cambian al filtrar:
-              los cuenta el backend sobre todo el catálogo y siguen siendo la
-              referencia contra la que se compara lo que se está viendo. */}
+          {
+
+}
           {catalogKpis(summary).map((kpi) => {
             const selected = status === kpi.filter
             return (

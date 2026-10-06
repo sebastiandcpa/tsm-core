@@ -7,11 +7,6 @@ import { OrderFormPage } from './OrderFormPage'
 import { OrderOriginSection } from './components/OrderOriginSection'
 import type { OriginDocumentAnalysis, OriginDocumentData } from './types'
 
-/**
- * Documento de origen por PDF en Nueva OT y Editar OT: subir → analizar →
- * mostrar → revisar/corregir → confirmar. Nada se guarda sin pasar por la
- * revisión, y en una OT existente nada se sobrescribe sin elegirlo.
- */
 
 const features = {
   tratamiento: true, accesorios: false, perneria: false, plantilla: false,
@@ -112,7 +107,6 @@ describe('Nueva OT con documento de origen', () => {
     expect(screen.getByText('Sube el documento que originó la OT. El sistema extraerá la información y podrás revisarla antes de guardar.')).toBeTruthy()
     expect(screen.getByLabelText('Seleccionar PDF')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Crear OT sin documento' })).toBeTruthy()
-    // El bloque manual ya no está a la vista por defecto.
     expect(screen.queryByLabelText('Tipo')).toBeNull()
   })
 
@@ -131,14 +125,11 @@ describe('Nueva OT con documento de origen', () => {
     expect((within(review).getByLabelText('Número OT') as HTMLInputElement).value).toBe('2026-0133')
     expect((within(review).getByLabelText('Lugar de entrega') as HTMLInputElement).value).toBe('TOP SOLUTION')
     expect(within(review).getAllByText('Revisar este dato')[0]).toBeTruthy()
-    // Vacío no es NO: un peso sin informar queda en blanco, un NO sigue siendo NO.
     expect((within(review).getByLabelText('Peso acero kg') as HTMLInputElement).value).toBe('')
     expect((within(review).getByLabelText('Accesorios') as HTMLSelectElement).value).toBe('no')
-    // Con PDF, código, cliente y descripción salen del documento: no se piden dos veces.
     expect(screen.queryByLabelText('Código OT')).toBeNull()
     expect(screen.queryByLabelText('Cliente')).toBeNull()
     expect(screen.queryByLabelText('Estructura / descripción')).toBeNull()
-    // Las fechas de fabricación las pone la persona: el documento no las rellena.
     expect(field('Inicio de fabricación').value).toBe('')
     await actor.type(field('Inicio de fabricación'), '2026-09-14')
     await actor.type(field('Término de fabricación'), '2026-09-18')
@@ -255,11 +246,8 @@ describe('Editar OT con un PDF cargado después', () => {
 
     expect(within(review).getByText(/Hay 2 diferencias con la OT/)).toBeTruthy()
     const area = within(review).getByLabelText('Área responsable') as HTMLInputElement
-    // Por defecto se conserva lo que ya tenía la OT…
     expect(area.value).toBe('LOGISTICA')
-    // …lo que la OT no tenía entra del documento…
     expect((within(review).getByLabelText('Número OT') as HTMLInputElement).value).toBe('2026-0133')
-    // …y el término original no se puede cambiar.
     expect((within(review).getByLabelText('Fecha término documental') as HTMLInputElement).disabled).toBe(true)
     expect(within(review).getByText(/El término original de la OT no se modifica/)).toBeTruthy()
 
@@ -309,7 +297,6 @@ describe('Documento de origen en el detalle de la OT', () => {
     expect(section.textContent).toMatch(/Peso acero850[,.]5 kg/)
     expect(section.textContent).toContain('Peso pernería—')
 
-    // El PDF ya no se guarda: no hay "Ver PDF" ni el aviso de archivo pendiente.
     expect(within(section).queryByRole('button', { name: 'Ver PDF' })).toBeNull()
     expect(section.textContent).not.toContain('Sin archivo cargado')
     expect(section.textContent).not.toContain('No se ha cargado el documento que originó la OT.')

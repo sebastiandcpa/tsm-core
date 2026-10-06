@@ -6,15 +6,6 @@ import { formatBusinessDateTime } from '../../../shared/businessTime'
 import type { OrderIncident } from '../types'
 import { OrderReader } from './OrderReader'
 
-/**
- * Incidencias de producción de la OT, en solo lectura.
- *
- * La misma tarjeta para las dos superficies que las consultan; el título lo
- * pone cada superficie (encabezado de la pestaña o pestaña del cajón). Producción por
- * OT las listaba con otro marcado y llegaba a imprimir el instante en crudo
- * (`2026-09-09T02:54:40.740349+00:00`); aquí la fecha pasa por el formateador
- * del proyecto, igual que en el resto del seguimiento.
- */
 export function OrderIncidentList({ incidents, presentation = 'list' }: { incidents: OrderIncident[]; presentation?: 'list' | 'cases' }) {
   function incidentContent(incident: OrderIncident) {
     return <>

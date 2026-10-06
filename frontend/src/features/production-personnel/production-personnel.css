@@ -97,7 +97,7 @@
 .personnel-positions { display: flex; flex-wrap: wrap; gap: 4px; }
 .personnel-positions .chip { padding: 2px 6px; border-color: var(--tsm-border); background: var(--tsm-bg-surface-subtle); color: var(--tsm-fg-subtle); font-size: 10px; font-weight: 600; }
 .personnel-positions .personnel-positions__more { border-style: dashed; color: var(--tsm-fg-brand); cursor: help; }
-.personnel-edit { /* tamaño en .row-actions */ }
+.personnel-edit {   }
 .personnel-empty { display: grid; justify-items: center; gap: 2px; }
 .personnel-empty > .button { margin: 0 0 18px; }
 .personnel-modal { box-sizing: border-box; width: min(540px, 100%); }

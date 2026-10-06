@@ -55,10 +55,6 @@ describe('capability union regression', () => {
     expect(hasCapability(admin, 'production.labor_cost.view')).toBe(false)
     expect(adminMenu).toContain('Personal de producción')
     expect(adminMenu).toContain('Administración')
-    // El menú agrupado sólo dibuja los grupos que tienen algún módulo
-    // permitido: sin Almacén ni Requerimientos, Materiales no se dibuja;
-    // Producción no aparece como enlace directo porque este admin de prueba
-    // no tiene production.tracking.view.
     expect(adminMenu).toContain('Personal')
     expect(adminMenu).toContain('Gestión')
     expect(adminMenu).not.toContain('Materiales')
@@ -139,7 +135,6 @@ describe('React OT navigation regression', () => {
 
     const link = await screen.findByRole('link', { name: /2026-0010/ })
     expect(link.getAttribute('href')).toBe('/orders/2026-0010')
-    // El id interno (90) no debe aparecer en ninguna URL de la tabla.
     expect(link.getAttribute('href')).not.toContain('90')
   })
 
@@ -149,7 +144,6 @@ describe('React OT navigation regression', () => {
     const warehouse = source.slice(source.indexOf('warehouse: {'))
 
     expect(production).toContain("title: 'Edición de fabricación'")
-    // Cada submódulo de seguimiento lleva el ícono de su módulo del menú.
     expect(production).toContain("icon: 'production'")
     expect(warehouse).toContain("icon: 'warehouse'")
     expect(source).toContain('<Link to={config.backTo}><Icon name={config.icon} />{config.rootLabel}</Link>')
@@ -158,7 +152,6 @@ describe('React OT navigation regression', () => {
   it('keeps edit inside the React route and REST mutation', () => {
     const workspaceSource = readFileSync(resolve(process.cwd(), 'src/features/orders/OrderWorkspacePage.tsx'), 'utf8')
     const apiSource = readFileSync(resolve(process.cwd(), 'src/features/orders/api.ts'), 'utf8')
-    // La URL pública de una OT es su número, no la clave interna.
     expect(workspaceSource).toContain('to={orderEditPath(order.number)}')
     expect(workspaceSource).not.toContain('`/orders/${order.id}')
     expect(workspaceSource).not.toContain('/catalogo-ot')
@@ -191,8 +184,6 @@ describe('AppShell brand header', () => {
       </MemoryRouter>
     )
 
-    // La marca dejó de ser un rótulo y pasó a ser el enlace al inicio, así que
-    // ya no lleva role="img": su nombre accesible describe el destino.
     const brand = container.querySelector('.appbar__brand')
     expect(brand).not.toBeNull()
     expect(brand?.tagName).toBe('A')

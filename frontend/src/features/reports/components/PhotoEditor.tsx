@@ -11,29 +11,10 @@ import {
   rotateEdit,
 } from '../photoEditing'
 
-/**
- * Editor de una fotografía del reporte.
- *
- * «Aplicar» no guarda nada: devuelve el derivado temporal que usará *este*
- * reporte. El original de Drive —o el archivo que el usuario eligió— queda
- * intacto, y «Cancelar» deja la fotografía exactamente como estaba.
- *
- * El recorte se dibuja sobre la imagen y después puede moverse o ajustarse por
- * sus manijas; girar descarta el encuadre porque el área elegida deja de
- * significar lo mismo al rotar.
- *
- * COORDENADAS: el recorte se guarda normalizado (0..1) respecto de la imagen
- * **ya rotada**, que es lo que `renderEdit` espera. Por eso el escenario que
- * recibe el puntero mide exactamente lo que mide la imagen en pantalla: si se
- * midiera sobre un marco más grande, una selección quedaría desplazada y más
- * pequeña de lo dibujado, y el resultado saldría ampliado.
- */
 export interface PhotoEditorTarget {
   id: string
   name: string
-  /** Fuente original: miniatura de Drive o data URI de una foto del equipo. */
   source: string
-  /** Drive necesita CORS para poder leerse en un lienzo. */
   remote: boolean
 }
 
@@ -52,7 +33,6 @@ const HANDLE_LABELS: Record<Handle, string> = {
   w: 'borde izquierdo',
 }
 
-/** Proporciones de uso habitual. El reporte imprime a 4:3. */
 const ASPECTS: Array<{ id: string; label: string; value: number | null; hint?: string }> = [
   { id: 'free', label: 'Libre', value: null },
   { id: '4-3', label: '4:3', value: 4 / 3, hint: 'Proporción del reporte' },
@@ -67,7 +47,6 @@ type Interaction =
   | { mode: 'move'; start: Point; crop: CropRect; rect: DOMRect }
   | { mode: 'resize'; handle: Handle; crop: CropRect; rect: DOMRect }
 
-/** Alto disponible para la imagen; el resto del diálogo ya está contado. */
 const VIEWPORT_FALLBACK = { width: 640, height: 420 }
 
 function clamp01(value: number) {
@@ -114,8 +93,6 @@ export function PhotoEditor({
     dialog.current?.focus()
     function onKey(event: KeyboardEvent) {
       if (event.key !== 'Escape') return
-      // El editor está por encima del diálogo del reporte: se cierra él, no el
-      // reporte entero, así que la tecla no sigue viajando.
       event.preventDefault()
       event.stopPropagation()
       onCancel()
@@ -124,8 +101,6 @@ export function PhotoEditor({
     return () => document.removeEventListener('keydown', onKey, true)
   }, [onCancel])
 
-  // El escenario se dimensiona contra el hueco real del diálogo, así que hay
-  // que volver a medirlo cuando la ventana cambia de tamaño.
   useLayoutEffect(() => {
     const element = viewport.current
     if (!element) return
@@ -145,11 +120,6 @@ export function PhotoEditor({
 
   const quarterTurn = draft.rotation === 90 || draft.rotation === 270
 
-  /**
-   * Tamaño de la imagen rotada en pantalla. La imagen se muestra completa
-   * (contenida): nunca se recorta ni se amplía por debajo del encuadre, que es
-   * justo lo que hacía que la foto se viera «acercada».
-   */
   const view = useMemo(() => {
     const naturalWidth = image?.naturalWidth || image?.width || 0
     const naturalHeight = image?.naturalHeight || image?.height || 0
@@ -172,16 +142,10 @@ export function PhotoEditor({
 
   const ratio = ASPECTS.find((item) => item.id === aspect)?.value ?? null
 
-  /**
-   * Impone la proporción elegida. Las coordenadas son normalizadas y el
-   * escenario rara vez es cuadrado, así que la relación se calcula en píxeles
-   * de pantalla y se devuelve otra vez normalizada.
-   */
   const applyRatio = useCallback((rect: CropRect, anchor: Point): CropRect => {
     if (!ratio || !view || view.width <= 0 || view.height <= 0) return rect
     const pixelWidth = rect.width * view.width
     const pixelHeight = rect.height * view.height
-    // Manda el lado que más se movió, para que el encuadre siga al puntero.
     const fromWidth = pixelWidth >= pixelHeight * ratio
     const width = fromWidth ? pixelWidth : pixelHeight * ratio
     const height = fromWidth ? pixelWidth / ratio : pixelHeight
@@ -284,7 +248,6 @@ export function PhotoEditor({
     interaction.current = null
   }
 
-  /** Teclado: mover con las flechas, redimensionar con Shift. */
   function onSelectionKey(event: React.KeyboardEvent<HTMLDivElement>) {
     const crop = draft.crop
     if (!crop) return
@@ -318,12 +281,6 @@ export function PhotoEditor({
     }))
   }
 
-  /**
-   * Un recorte que ocupa todo el ancho (o todo el alto) no se puede arrastrar:
-   * no le queda margen hacia ningún lado y parece que la selección se trabó.
-   * Al imponer una proporción se deja holgura para que siempre pueda moverse;
-   * quien quiera el máximo lo consigue estirando las manijas.
-   */
   const MARGIN = 0.9
 
   function withMargin(rect: CropRect): CropRect {
@@ -338,7 +295,6 @@ export function PhotoEditor({
     }
   }
 
-  /** El recorte más grande con esa proporción que cabe en la imagen. */
   function largestForRatio(value: number): CropRect {
     const widthFirst = !view || view.width / view.height <= value
     const width = widthFirst ? 1 : ((view!.height * value) / view!.width)
@@ -350,13 +306,10 @@ export function PhotoEditor({
     setAspect(id)
     const next = ASPECTS.find((item) => item.id === id)?.value ?? null
     if (!next || !view) return
-    // Sin recorte previo, la proporción encuadra la foto en lugar de no hacer
-    // nada: elegirla ya es pedir ese encuadre.
     if (!draft.crop) {
       setDraft((current) => ({ ...current, crop: clampCrop(withMargin(largestForRatio(next))) }))
       return
     }
-    // Reencuadra lo ya seleccionado en lugar de obligar a dibujarlo otra vez.
     const crop = draft.crop
     const pixelWidth = crop.width * view.width
     const height = (pixelWidth / next) / view.height
@@ -374,7 +327,6 @@ export function PhotoEditor({
     }))
   }
 
-  /** Encuadre centrado, con holgura suficiente para poder reubicarlo. */
   function centerCrop() {
     if (!view) return
     const framed = ratio ? withMargin(largestForRatio(ratio)) : { x: 0.1, y: 0.1, width: 0.8, height: 0.8 }
@@ -386,7 +338,6 @@ export function PhotoEditor({
     setBusy(true)
     setApplyError(null)
     try {
-      // Sin cambios no hay derivado: la fotografía vuelve a ser la original.
       if (!isEdited(draft)) {
         onApply(NO_EDIT, '')
         return
@@ -411,7 +362,6 @@ export function PhotoEditor({
     }
     : undefined
 
-  // Píxeles reales que se conservan del original, no del tamaño en pantalla.
   const outputWidth = view ? Math.round(view.rotatedWidth * (crop?.width ?? 1)) : 0
   const outputHeight = view ? Math.round(view.rotatedHeight * (crop?.height ?? 1)) : 0
 

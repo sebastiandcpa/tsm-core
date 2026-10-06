@@ -26,10 +26,7 @@ describe('recorrido de bienvenida', () => {
     expect(ids(steps)).toEqual(['welcome', 'module:/orders', 'group:personal', 'bell', 'help', 'profile'])
     expect(steps[1]!.can).toBe('Puedes consultar las OT y su información.')
     expect(steps[1]!.targets).toEqual(['.appbar__menu a.nav-toplevel[href="/orders"]'])
-    // En tablet el menú está en ☰ arriba; en celular, en el botón «Menú» de abajo.
     expect(steps[1]!.fallbackTargets).toEqual(['.appbar__apps', '.mobile-dock__menu'])
-    // Producción Planta solo tiene Órdenes y Tareo; las fotografías requieren
-    // el permiso independiente que la administración concede a otros roles.
     expect(steps[2]!.modules?.map((module) => [module.label, module.can])).toEqual([
       ['Tareo de producción', 'Puedes registrar las horas del turno.'],
     ])

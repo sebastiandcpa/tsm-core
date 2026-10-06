@@ -11,15 +11,6 @@ import { Icon } from '../../shared/ui/Icon'
 import { ApiErrorNotice, ApiErrorState, LoadingState } from '../../shared/ui/PageState'
 import './reports.css'
 
-/**
- * Armar un reporte fotográfico viendo cómo queda.
- *
- * Siempre se entra por las plantillas: si hay un reporte a medias, se ofrece
- * seguirlo desde ahí. La hoja se abre con los datos de la OT y un casillero
- * por cada proceso que la OT lleva; al lado, el panel con la plantilla, las
- * fotos por proceso y la acción de generar. Todo se guarda como borrador en
- * este navegador hasta generar.
- */
 export function PhotoReportStudio({ order }: { order: PhotoReportTarget }) {
   const draft = usePhotoReportDraft(order)
   const [choosing, setChoosing] = useState(true)
@@ -135,7 +126,6 @@ export function PhotoReportStudio({ order }: { order: PhotoReportTarget }) {
   </div>
 }
 
-/** Página: resuelve la OT de la URL y abre el estudio. */
 export function PhotoReportStudioPage() {
   const { id, error: refError, retry } = useOrderRef(photoReportPath)
   const [order, setOrder] = useState<PhotoReportTarget | null>(null)

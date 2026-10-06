@@ -1,13 +1,6 @@
-/* ===== PRODUCTION QUEUE + TRACKING — extend the shared workspace vocabulary
-   (workspace.css) with the Production process identity language and the
-   Dashboard/Órdenes readout-strip language for the summary metrics. ===== */
-
-/* ===== READOUT STRIP — same instrument-panel language as Dashboard/Órdenes:
-   one bordered strip, internal dividers, dark hero cell for the
-   authoritative count, semantic value color instead of a status dot. ===== */
 
 
-/* ===== QUEUE TABLE — one OT per row, many OTs on screen ===== */
+
 .production-queue-table { table-layout: fixed; min-width: 1240px; }
 .production-queue-table tbody th,
 .production-queue-table tbody td { height: 48px; }
@@ -19,8 +12,6 @@
 .queue-col-weight { width: 132px; }
 .queue-col-date { width: 104px; }
 .queue-col-status { width: 118px; }
-/* Centrado como su encabezado. El td también lleva .is-num (cifras tabulares),
-   que alinea a la derecha y carga después; por eso el selector nombra el td. */
 .production-queue-table tbody td.queue-col-weight { text-align: center; }
 .production-queue-table tbody .queue-col-status { text-align: center; }
 .production-queue-table tbody .queue-col-progress { text-align: center; }
@@ -37,8 +28,6 @@
 .queue-process i { display: block; width: 100%; height: 3px; overflow: hidden; background: var(--tsm-border); border-radius: 99px; }
 .queue-process b { display: block; height: 100%; background: var(--process-accent, var(--tsm-process-fallback)); border-radius: inherit; }
 
-/* Supervisory table: same row component as the queue, tighter columns so many
-   OTs stay visible inside the two-column tracking workspace. */
 .tracking-table { min-width: 1020px; }
 .tracking-table .queue-col-ot { width: 116px; }
 .tracking-table .queue-col-desc { width: 17%; }
@@ -51,7 +40,6 @@
 .tracking-table-scroll { max-height: max(320px, calc(100dvh - 338px)); }
 .tracking-panel-empty { padding: 12px 14px; }
 
-/* ===== TRACKING WORKSPACE ===== */
 .tracking-workspace { display: grid; grid-template-columns: minmax(0, 1fr) minmax(258px, 292px); min-width: 0; min-height: 0; overflow: hidden; border: 1px solid var(--tsm-line-panel); border-radius: var(--tsm-radius-workspace-panel); background: var(--tsm-surface); box-shadow: var(--tsm-shadow-panel); }
 .tracking-workspace.is-single-column { grid-template-columns: minmax(0, 1fr); }
 
@@ -90,10 +78,8 @@
   border-radius: var(--tsm-radius-control);
 }
 
-/* Monitoring panel body (the supervisory table lives inside it) */
 .monitoring-panel > .data-table-scroll { min-height: 0; }
 
-/* Tracking insights */
 .tracking-insights { display: flex; flex-direction: column; overflow-y: auto; background: var(--tsm-surface-soft); }
 .tracking-insight-panel { border-bottom: 1px solid var(--tsm-line-inner); background: var(--tsm-surface); }
 .tracking-insight-panel > .panel-header + * { padding: 10px 14px; }
@@ -117,7 +103,6 @@
 .tracking-clear-state strong { color: var(--tsm-fg-default); font-size: 11px; font-weight: 700; }
 .tracking-clear-state span { color: var(--tsm-fg-subtle); font-size: 10px; font-weight: 700; }
 
-/* ===== RESPONSIVE ===== */
 @media (max-width: 900px) {
   .tracking-workspace { grid-template-columns: 1fr; }
   .monitoring-panel { border-right: 0; }

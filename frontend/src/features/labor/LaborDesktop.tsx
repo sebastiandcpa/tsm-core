@@ -41,8 +41,6 @@ export function LaborDesktopRecords({ roster, day, residualRecords, canManage, d
       person.records.push(record)
       people.set(id, person)
     }
-    // Primero las personas pendientes del recorrido diario; dentro de cada
-    // estado se conserva el orden por código y línea del selector existente.
     return [...people.values()].sort((left, right) => Number(left.records.length > 0) - Number(right.records.length > 0))
   }, [roster.personal, day.registros])
   const scoped = rows.filter(row => !lineFilters || line === 'all' || row.line === line)

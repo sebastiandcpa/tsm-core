@@ -3,12 +3,6 @@ import { EmptyState } from '../../shared/ui/PageState'
 import { NAV_ITEMS, canAccessModule } from '../layouts/AppSidebar'
 import { useSession } from '../../shared/session'
 
-/**
- * El destino de vuelta no puede ser fijo: enviaba siempre a /orders, que un
- * usuario de Almacén o de Reportes no puede abrir, así que la única salida de
- * la página rebotaba a /profile. Se ofrece el primer módulo que la persona sí
- * tiene, calculado con la misma lista que dibuja la navegación.
- */
 export function NotFoundPage() {
   const user = useSession()
   const fallback = NAV_ITEMS.find((item) => canAccessModule(user, item))

@@ -31,7 +31,6 @@ export function RequirementDetailPage() {
   const [actionError, setActionError] = useState<string | null>(null)
   const [maximized, setMaximized] = useState(false)
 
-  // Escape sale de la vista maximizada, como en cualquier otra capa del sistema.
   useEffect(() => {
     if (!maximized) return
     const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') setMaximized(false) }
@@ -75,7 +74,7 @@ export function RequirementDetailPage() {
   }, [id])
 
   async function confirmComplete() {
-    if (completing) return // evita el doble envío
+    if (completing) return
     setCompleting(true)
     setActionError(null)
     try {
@@ -95,7 +94,7 @@ export function RequirementDetailPage() {
   }
 
   async function confirmDelete() {
-    if (deleting) return // evita el doble envío
+    if (deleting) return
     setDeleting(true)
     setActionError(null)
     try {
@@ -214,8 +213,8 @@ export function RequirementDetailPage() {
                 {isPurchase ? ' Marcar todo como entregado' : ' Marcar todo como completado'}
               </button>
             )}
-            {/* Con muchas líneas conviene leer sólo el requerimiento y su lista:
-                el panel ocupa la pantalla sin cambiar nada de su contenido. */}
+            {
+}
             {requirement.detalles.length > 0 && (
               <button
                 type="button"

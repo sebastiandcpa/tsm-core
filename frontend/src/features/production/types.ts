@@ -1,7 +1,3 @@
-/**
- * Production API contracts — mirrors utils/production_read_model and
- * utils/production_order_read_model.
- */
 
 import type { OrderDates } from '../../shared/types'
 
@@ -218,7 +214,6 @@ export interface ProductionOrderWorkspace {
     configure_route: boolean
     view_tracking: boolean
     view_reports: boolean
-    /** La OT tiene plantillas con cobertura: hay avance por estructuras. */
     structure_batches?: boolean
   }
 }

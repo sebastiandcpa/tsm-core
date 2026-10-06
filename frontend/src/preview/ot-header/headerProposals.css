@@ -1,4 +1,3 @@
-/* Prototype-only: imported by ot-selected-preview, never by the app entry. */
 .header-proposal-selector { padding: 16px 20px; border: 1px solid var(--tsm-border); border-radius: 12px; background: var(--tsm-bg-surface); margin-bottom: 18px; }
 .header-proposal-selector__intro { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
 .header-proposal-selector__intro strong { font-size: 16px; color: var(--tsm-fg-default); }

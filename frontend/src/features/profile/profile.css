@@ -20,7 +20,6 @@
 .profile-section-header .page-subtitle { margin: 4px 0 0; }
 .profile-back { display: none; align-items: center; gap: 4px; padding: 4px 0; margin-bottom: 10px; border: 0; background: none; color: var(--tsm-fg-brand); font: inherit; font-size: 12.5px; font-weight: 650; cursor: pointer; }
 
-/* Placa de identidad y barrido aprobados en la opción C. */
 .profile-hero { position: relative; isolation: isolate; display: flex; min-height: 112px; align-items: center; justify-content: space-between; gap: 20px; overflow: hidden; padding: 22px; border-radius: 6px; background: var(--tsm-brand-plate); color: var(--tsm-fg-on-plate); }
 .profile-hero::before { position: absolute; z-index: -1; inset: 0; content: ''; opacity: .045; background-image: linear-gradient(to right, var(--tsm-fg-on-plate) 1px, transparent 1px), linear-gradient(to bottom, var(--tsm-fg-on-plate) 1px, transparent 1px); background-size: 24px 24px; mask-image: linear-gradient(to right, transparent, black); }
 .profile-hero::after { position: absolute; z-index: -1; inset: 0; content: ''; pointer-events: none; background: linear-gradient(105deg, transparent 30%, color-mix(in srgb, var(--tsm-fg-on-plate) 12%, transparent) 48%, transparent 66%); transform: translateX(110%); animation: profile-sheen 1.5s .15s cubic-bezier(.16, 1, .3, 1) both; }
@@ -73,7 +72,6 @@
 .profile-module small { display: block; margin-top: 3px; overflow: hidden; color: var(--tsm-fg-subtle); font-size: 10.5px; text-overflow: ellipsis; white-space: nowrap; }
 .profile-module-icon { display: grid; width: 34px; height: 34px; place-items: center; border-radius: 6px; background: var(--tsm-bg-selected); color: var(--tsm-fg-brand); transition: transform 180ms cubic-bezier(.16, 1, .3, 1); }
 .profile-module-arrow { color: var(--tsm-fg-brand); opacity: 0; transform: translateX(-5px); transition: opacity 160ms ease-out, transform 180ms cubic-bezier(.16, 1, .3, 1); }
-/* Los accesos se encienden en secuencia, como en el muestrario aprobado. */
 a.profile-module .profile-module-icon { animation: profile-module-light 700ms cubic-bezier(.16, 1, .3, 1) backwards; animation-delay: calc(240ms + var(--module-order, 0) * 55ms); }
 @keyframes profile-module-light {
   0% { background: var(--tsm-bg-surface-subtle); color: var(--tsm-fg-subtle); box-shadow: 0 0 0 0 color-mix(in srgb, var(--tsm-brand-solid) 45%, transparent); transform: scale(.8); }
@@ -247,8 +245,6 @@ a.profile-module:focus-visible .profile-module-arrow { opacity: 1; transform: no
   font-size: 10.5px;
 }
 
-/* El tono viaja por un solo token: barra, aguja y valor cambian juntos en vez
-   de colorearse cada uno por su cuenta. */
 .profile-strength { --tone: var(--tsm-border-strong); }
 .profile-strength[data-tone="weak"] { --tone: var(--tsm-danger-fg); }
 .profile-strength[data-tone="fair"] { --tone: var(--tsm-warning-fg); }
@@ -262,8 +258,6 @@ a.profile-module:focus-visible .profile-module-arrow { opacity: 1; transform: no
 }
 .profile-strength[data-tone="idle"] .profile-strength__label strong { color: var(--tsm-fg-subtle); }
 
-/* Escala graduada, no barra de carga: la pista lleva una marca en cada uno de
-   los cinco requisitos, así el relleno se lee contra hitos concretos. */
 .profile-strength__track {
   position: relative;
   width: 100%;
@@ -279,10 +273,6 @@ a.profile-module:focus-visible .profile-module-arrow { opacity: 1; transform: no
     var(--tsm-bg-surface-sunken);
 }
 
-/* El avance se anima con transform, no con ancho: así el navegador no rehace
-   la maquetación en cada pulsación. El salto de 20 en 20 era lo que se sentía
-   plano; ahora interpola con una salida exponencial y el color acompaña algo
-   más lento. */
 .profile-strength__fill {
   position: absolute;
   inset: 0;
@@ -293,9 +283,6 @@ a.profile-module:focus-visible .profile-module-arrow { opacity: 1; transform: no
   transition: transform 320ms cubic-bezier(.2, .8, .2, 1), background-color 260ms ease-out;
 }
 
-/* Aguja en la cabeza del relleno, como la de un instrumento de medida. Ocupa
-   toda la pista y se desplaza con la misma curva, de modo que el borde derecho
-   marca siempre el valor. */
 .profile-strength__needle {
   position: absolute;
   top: -3px;
@@ -348,8 +335,6 @@ a.profile-module:focus-visible .profile-module-arrow { opacity: 1; transform: no
 .profile-requirements li.is-met svg { color: var(--tsm-success-fg); }
 .profile-requirements li.is-met .profile-requirements__mark { transform: scale(1.12); }
 
-/* Módulos con acceso: lista navegable, misma gramática que el resto de listas
-   del perfil (hairline, tono de superficie, sin tarjetas flotantes). */
 .profile-modules {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(216px, 1fr));
@@ -360,7 +345,6 @@ a.profile-module:focus-visible .profile-module-arrow { opacity: 1; transform: no
 }
 
 .profile-modules li { border-top: 1px solid var(--tsm-border); }
-/* Las dos primeras filas abren la lista: sin línea encima. */
 .profile-modules li:nth-child(-n + 2) { border-top: 0; }
 
 .profile-modules a {

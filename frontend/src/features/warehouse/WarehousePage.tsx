@@ -14,7 +14,6 @@ import { EmptyState, ErrorState, SkeletonTable } from '../../shared/ui/PageState
 import { StatusBadge } from '../../shared/ui/StatusBadge'
 import { warehouseOrderPath } from '../orders/orderRef'
 
-// utils/warehouse_progress.warehouse_work_order_state — derived, never invented.
 const ORDER_STATES = ['Pendiente', 'En proceso', 'Con observaciones', 'Completado', 'Sin pernería'] as const
 
 function progressTone(value: number) {
@@ -23,19 +22,11 @@ function progressTone(value: number) {
   return 'is-zero'
 }
 
-/**
- * Almacén — the supply operation across every OT. Supply state is NOT
- * production state: they are separate calculations over separate concerns, so
- * both are shown side by side and never merged into one number.
- * Per-OT detail lives in the OT workspace's Abastecimiento tab.
- */
 const PAGE_SIZE = 25
 
 export function WarehousePage() {
   const [orders, setOrders] = useState<WarehouseOrder[]>([])
   const [meta, setMeta] = useState<WarehouseListMeta | null>(null)
-  // Totales y contadores del catálogo COMPLETO: los calcula el servidor, no
-  // esta página. Reducirlos aquí daría las cifras de la página visible.
   const [summary, setSummary] = useState<WarehouseCatalogSummary | null>(null)
   const [facets, setFacets] = useState<Record<string, number>>({})
   const [searchInput, setSearchInput] = useState('')
@@ -70,8 +61,6 @@ export function WarehousePage() {
     return () => controller.abort()
   }, [page, search, state, reloadKey])
 
-  // Cambiar de filtro o de búsqueda vuelve a la primera página: la página 7 de
-  // un filtro rara vez existe en el siguiente.
   function applySearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setPage(1)
@@ -83,13 +72,9 @@ export function WarehousePage() {
     setState(value)
   }
 
-  // Los totales del catálogo los suma el servidor sobre todas las OT. Hasta
-  // que llega la primera respuesta se muestran en cero, no se inventan.
   const totals = summary
     ?? { requirements: 0, pending: 0, in_progress: 0, available: 0, not_purchased: 0 }
 
-  // La búsqueda y el filtro de estado los aplica el servidor, así que lo que
-  // llega ya es lo que se muestra.
   const visible = orders
   const catalogTotal = meta?.catalog_total ?? 0
   const isFiltered = Boolean(search || state)

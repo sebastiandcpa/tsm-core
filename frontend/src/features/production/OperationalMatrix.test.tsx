@@ -356,7 +356,6 @@ describe('ProductionPanel execution integration', () => {
     expect(within(processRail).getByText('90%')).toBeTruthy()
     expect(screen.getByText('SIN-PESO-OTRA-PL')).toBeTruthy()
     expect(screen.getByText('PL Secundaria')).toBeTruthy()
-    // La alerta nombra el proceso como la matriz, no por su código.
     expect(screen.getByText(/sin peso válido.*procesos sin registro: Armado/)).toBeTruthy()
   })
 
@@ -427,18 +426,6 @@ describe('ProductionPanel execution integration', () => {
 })
 
 
-/**
- * The row-action column belongs to the user's production capability, while
- * each menu action also honors the authoritative execution capability.
- *
- * The regression these cover: the actions column was gated on
- * `capabilities.execute`, which the backend computes as
- * `production.edit AND route_configuration.executable AND schema support`. An OT
- * A schema-incomplete or closed OT keeps the discoverable column, but none of
- * its process actions may issue the predictable GET -> 409 request. A migrated
- * inherited route remains executable when its normalized rows and schema are
- * valid.
- */
 function inheritedRouteWorkspace(capabilities: Partial<ProductionOrderWorkspace['capabilities']> = {}): ProductionOrderWorkspace {
   const base = workspace(true)
   return {
@@ -453,8 +440,6 @@ function inheritedRouteWorkspace(capabilities: Partial<ProductionOrderWorkspace[
       active_version: null,
       draft_version: null,
       active_route_code: null,
-      // A migrated route with normalized rows is executable without becoming
-      // an OT-owned manual route.
       executable: true,
       locked: true,
       lock_reason: 'La ruta heredada no se edita desde aquí.',
@@ -522,7 +507,6 @@ describe('production row actions on an inherited route', () => {
     const trigger = await screen.findByRole('button', { name: 'Acciones del elemento M-6' })
     await actor.click(trigger)
 
-    // Opening the menu is pure client state: the flow is already in the payload.
     expect(fetchMock).toHaveBeenCalledTimes(1)
     const menu = await screen.findByRole('menu', { name: 'Acciones de M-6' })
     expect(within(menu).getAllByRole('menuitem').map((item) => item.textContent?.slice(2, 30))).toEqual([
@@ -533,15 +517,12 @@ describe('production row actions on an inherited route', () => {
 
     await actor.click(screen.getByRole('menuitem', { name: /Habilitado.*0 \/ 3.*Pendiente/ }))
 
-    // The progress row is taken from the payload, never rebuilt from the label
-    // or the row position.
     await waitFor(() => expect(fetchMock.mock.calls.map(([input]) => String(input))).toEqual([
       '/api/v1/production/orders/77',
       '/api/v1/production/progress/901/execution',
     ]))
     const dialog = await screen.findByRole('dialog', { name: 'M-6 · Habilitado' })
     expect(dialog.classList.contains('production-operation-modal')).toBe(true)
-    // Neither of the surfaces this replaced comes back.
     expect(dialog.classList.contains('production-drawer')).toBe(false)
     expect(document.querySelector('.production-execution-panel-bottom')).toBeNull()
   })
@@ -588,8 +569,6 @@ describe('production row actions on an inherited route', () => {
     await actor.click(trigger)
 
     const menu = await screen.findByRole('menu', { name: 'Acciones de M-6' })
-    // Hiding the column would have told the operator nothing; a disabled menu
-    // that names the flow tells them the route has no execution rows yet.
     for (const item of within(menu).getAllByRole('menuitem')) {
       expect(item.hasAttribute('disabled')).toBe(true)
     }

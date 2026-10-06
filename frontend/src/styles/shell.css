@@ -1,6 +1,3 @@
-/* Enlace de salto. Sin él, cada cambio de ruta obliga a quien navega con
-   teclado a recorrer toda la barra de módulos antes de llegar al contenido.
-   Sólo se muestra cuando recibe el foco. */
 .skip-link {
   position: fixed;
   z-index: 100;
@@ -24,8 +21,6 @@
 
 .skip-link:focus-visible { outline: none; box-shadow: var(--focus-ring), var(--tsm-shadow-popover); transform: translateY(0); }
 
-/* El contenido es destino de foco programático al cambiar de ruta; no debe
-   dibujar anillo por ello. */
 .app-main:focus,
 .app-main:focus-visible {
   outline: none;
@@ -96,12 +91,7 @@
   transition: opacity 120ms ease-out;
 }
 
-/* Ahora es un destino, así que necesita responder al puntero y al teclado.
-   Se atenúa en vez de pintar un fondo: la marca no debe comportarse como una
-   pestaña más del menú. */
 .appbar__brand:hover { opacity: .72; }
-/* El filete convierte logo + menú en una sola pieza: sin él la marca quedaba
-   suelta en la esquina. */
 .appbar__brand::after {
   position: absolute;
   top: 50%;
@@ -123,9 +113,6 @@
 }
 [data-theme="dark"] .appbar__logo--dark { filter: brightness(0) invert(1); }
 
-/* El riel ya no desplaza: son tres grupos que caben siempre. El desbordamiento
-   tiene que quedar visible o recortaría los desplegables, que se posicionan
-   respecto a este contenedor. */
 .appbar__menu {
   display: flex;
   min-width: 0;
@@ -185,11 +172,6 @@
   }
 }
 
-/* ---------------------------------------------------------------------------
-   Menú principal: Dashboard, Órdenes de trabajo, Producción y Planeamiento
-   quedan como enlaces directos porque son las pantallas de uso diario;
-   Personal, Materiales y Gestión reúnen las herramientas secundarias.
-   ------------------------------------------------------------------------ */
 .nav-groups {
   display: flex;
   min-width: 0;
@@ -201,8 +183,6 @@
 
 .nav-group { position: relative; flex: 0 0 auto; }
 
-/* Separa los accesos diarios de las herramientas agrupadas sin depender de
-   cuántos enlaces directos ve cada rol. */
 .nav-groups > .nav-group:first-of-type { margin-left: 8px; padding-left: 12px; border-left: 1px solid var(--tsm-border); }
 
 .nav-group__trigger { gap: 4px; padding-inline: 10px; }
@@ -237,8 +217,6 @@
   transform-origin: top left;
 }
 
-/* `display: grid` en una clase gana al `[hidden] { display: none }` del
-   navegador, así que el panel se quedaba abierto siempre. */
 .nav-group__panel[hidden] { display: none; }
 
 .nav-group__title {
@@ -313,8 +291,6 @@
 
 .appbar__drawer-role { display: none; }
 
-/* Perfil: avatar, nombre y rol principal. Lleva a Mi perfil, donde están
-   los demás roles. */
 .appbar__who { display: grid; min-width: 0; gap: 1px; text-align: left; }
 .appbar__who strong { max-width: 150px; overflow: hidden; color: var(--tsm-fg-default); font-size: 12px; font-weight: 600; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
 .appbar__who small { max-width: 150px; overflow: hidden; color: var(--tsm-fg-subtle); font-size: 10.5px; font-weight: 500; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
@@ -354,8 +330,6 @@
   transition: background-color 120ms ease-out, border-color 120ms ease-out;
 }
 
-/* En Mi perfil no se pinta una caja: sólo el avatar toma el azul, sin que la
-   pieza crezca ni sobresalga de la barra. */
 .appbar__user.is-active .appbar__avatar { background: var(--tsm-brand-solid); color: var(--tsm-fg-inverse); }
 .appbar__user:focus-visible { outline: 2px solid var(--tsm-border-focus); outline-offset: 1px; box-shadow: none; }
 
@@ -457,7 +431,6 @@
   .appbar__drawer-role > small { display: block; margin-top: 2px; color: var(--tsm-fg-subtle); font-size: 12px; }
 
 
-  /* En el cajón los grupos son secciones apiladas, no ventanas flotantes. */
   .nav-groups { flex-direction: column; align-items: stretch; gap: 2px; }
   .nav-group { width: 100%; }
   .nav-groups > .nav-group:first-of-type {
@@ -509,8 +482,6 @@
   .is-drawer-open .appbar__right { visibility: hidden; }
 }
 
-/* Encabezado C: módulos junto a la marca y búsqueda de OT en el espacio
-   entre la navegación y las utilidades, todo en la misma fila. */
 .appbar__shell {
   display: flex;
   align-items: center;
@@ -609,9 +580,6 @@
   .appbar__search-result { min-height: 44px; }
 }
 
-/* ---------------------------------------------------------------------------
-   Preferencias: dónde va el menú de módulos y el tema. Mismo panel que Ayuda.
-   ------------------------------------------------------------------------ */
 .prefs-menu { position: relative; flex: 0 0 auto; }
 .prefs-menu__trigger[aria-expanded='true'] { border-color: var(--tsm-border-selected); background: var(--tsm-bg-selected); color: var(--tsm-fg-brand); }
 .prefs-menu__panel {
@@ -654,7 +622,6 @@
 .prefs-layout__text small { color: var(--tsm-fg-subtle); font-size: 11px; line-height: 1.35; }
 .prefs-layout:has(input:checked) .prefs-layout__text strong { color: var(--tsm-fg-brand); }
 
-/* Esquema de la pantalla: dónde queda el menú en cada forma. */
 .prefs-layout__art {
   position: relative;
   display: block;
@@ -687,12 +654,6 @@
   .prefs-menu__panel { position: fixed; top: calc(var(--tsm-navbar-height) + 6px); right: 8px; left: 8px; width: auto; }
 }
 
-/* ---------------------------------------------------------------------------
-   Menú al costado (Preferencias › Menú de módulos › Al costado).
-   El mismo menú de la barra se ancla a la izquierda como un riel de íconos;
-   la barra superior queda con la ruta, la búsqueda y las utilidades. Sólo en
-   pantallas anchas: por debajo de 1121px el menú siempre es el cajón ☰.
-   ------------------------------------------------------------------------ */
 .nav-toplevel__icon,
 .nav-group__icon,
 .appbar__trail { display: none; }
@@ -741,8 +702,6 @@
   :root[data-nav='rail'] :is(.nav-toplevel__icon, .nav-group__icon) { display: block; width: 20px; height: 20px; }
   :root[data-nav='rail'] .nav-group__chevron { display: none; }
 
-  /* El nombre del módulo aparece al lado al pasar el mouse o con el teclado;
-     sigue en el árbol de accesibilidad como nombre del enlace. */
   :root[data-nav='rail'] .appbar__menu .appbar__item > span {
     position: absolute;
     z-index: 3;
@@ -757,7 +716,6 @@
     opacity: 0;
     pointer-events: none;
     transform: translate(-4px, -50%);
-    /* Al pasar de Arriba al riel, el texto se oculta sin desvanecerse. */
     transition: none;
     white-space: nowrap;
   }
@@ -768,7 +726,6 @@
   }
   :root[data-nav='rail'] .nav-group.is-open > .nav-group__trigger > span { display: none; }
 
-  /* Módulo activo: marca en el borde izquierdo del riel. */
   :root[data-nav='rail'] .appbar__item.is-active::after {
     top: 10px;
     right: auto;

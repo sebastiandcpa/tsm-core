@@ -1,20 +1,3 @@
-/**
- * COMPILE-TIME API CONTRACT FIXTURE — not shipped code, not data.
- *
- * Why this file exists: during the NIGHT-MASTER audit the Warehouse and Settings
- * pages were reading field names the API had never returned (Spanish keys vs the
- * real English payload, `roles: string[]` vs `[{clave, nombre}]`, `stats.activos`
- * vs `stats.active`). Those bugs were invisible because nothing compared the
- * TypeScript types against a real response shape.
- *
- * Each constant below is the *shape* of an actual backend payload, annotated with
- * the serializer it mirrors. Values are neutral placeholders — never real OT data.
- * If a backend serializer renames or drops a field and the corresponding type is
- * updated, `npm run typecheck` fails here until both sides agree again.
- *
- * Nothing imports this module, so it is never bundled. Keep it in sync whenever an
- * endpoint contract changes, and delete an entry only when its endpoint is retired.
- */
 
 import type { OrderListItem, OrderSummary } from '../features/orders/types'
 import type {
@@ -27,7 +10,6 @@ import type { ReportOrder } from '../features/reports/api'
 import type { RoleOption, SettingsStats, UserData } from '../features/users/api'
 import type { SupplyItem, WarehouseKPIs, WarehouseOrder } from '../features/warehouse/api'
 
-/** utils/order_read_model._order_dto */
 export const ORDER_LIST_ITEM: OrderListItem = {
   id: 0,
   number: 'OT-0000',
@@ -48,14 +30,11 @@ export const ORDER_LIST_ITEM: OrderListItem = {
     fecha_despacho_real: null,
   },
   nota: null,
-  // Sólo fabricación: el abastecimiento salió del listado.
   progress: { production: 0 },
 }
 
-/** utils/order_read_model.get_order_summary */
 export const ORDER_SUMMARY: OrderSummary = {
   ...ORDER_LIST_ITEM,
-  // El recurso individual conserva el abastecimiento: lo lee la vista de Almacén.
   progress: { production: 0, warehouse: 0 },
   site: null,
   summary: {
@@ -73,7 +52,6 @@ export const ORDER_SUMMARY: OrderSummary = {
   },
 }
 
-/** utils/production_order_read_model.get_production_order_workspace + controllers/api_v1_controller capabilities */
 export const PRODUCTION_ORDER_WORKSPACE: ProductionOrderWorkspace = {
   order: {
     id: 0,
@@ -159,7 +137,6 @@ export const PRODUCTION_ORDER_WORKSPACE: ProductionOrderWorkspace = {
   capabilities: { view: true, edit: false, execute: false, configure_route: false, view_tracking: false, view_reports: false },
 }
 
-/** utils/production_read_model._order_dto */
 export const PRODUCTION_ORDER_LIST_ITEM: ProductionOrderListItem = {
   id: 0,
   number: 'OT-0000',
@@ -179,7 +156,6 @@ export const PRODUCTION_ORDER_LIST_ITEM: ProductionOrderListItem = {
   legacy_routes: { workspace: '/produccion/0' },
 }
 
-/** utils/production_read_model.get_production_tracking */
 export const PRODUCTION_TRACKING: ProductionTrackingData = {
   summary: {
     active_orders: 0,
@@ -201,7 +177,6 @@ export const PRODUCTION_TRACKING: ProductionTrackingData = {
   meta: { total_active: 0, filtered: 0, attention: 'all' },
 }
 
-/** controllers/mes_controller._warehouse_orders (+ utils/warehouse_progress.warehouse_progress_summary) */
 export const WAREHOUSE_ORDER: WarehouseOrder = {
   ot_id: 0,
   ot: 'OT-0000',
@@ -226,7 +201,6 @@ export const WAREHOUSE_ORDER: WarehouseOrder = {
   warehouse_state: '',
 }
 
-/** controllers/mes_controller._warehouse_supply_payload */
 export const WAREHOUSE_SUPPLY: SupplyItem = {
   id: 0,
   ot_id: 0,
@@ -246,7 +220,6 @@ export const WAREHOUSE_SUPPLY: SupplyItem = {
   pl_version: 1,
 }
 
-/** utils/warehouse_progress.warehouse_progress_summary */
 export const WAREHOUSE_KPIS: WarehouseKPIs = {
   requirements: 0,
   pending: 0,
@@ -261,12 +234,10 @@ export const WAREHOUSE_KPIS: WarehouseKPIs = {
   progress: 0,
 }
 
-/** controllers/api_v1_controller.users_collection */
 export const SETTINGS_USER: UserData = { id: 0, nombre: '', username: '', roles: [], activo: true, ultimo_acceso: null }
 export const SETTINGS_ROLE: RoleOption = { clave: 'produccion_oficina', nombre: 'Producción Oficina' }
 export const SETTINGS_STATS: SettingsStats = { total: 0, active: 0, admins: 0, office: 0, plant: 0 }
 
-/** controllers/api_v1_controller.reports_orders */
 export const REPORT_ORDER: ReportOrder = {
   id: 0,
   number: 'OT-0000',
@@ -275,7 +246,6 @@ export const REPORT_ORDER: ReportOrder = {
   status: '',
 }
 
-/** read_models/dashboard_read_model.build_dashboard */
 export const DASHBOARD: DashboardData = {
   period: { from: '2000-01-01', to: '2000-01-14' },
   kpis: {

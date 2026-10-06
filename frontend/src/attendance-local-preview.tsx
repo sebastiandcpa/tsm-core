@@ -16,10 +16,8 @@ import { SessionProvider } from './shared/session'
 import { AttendancePage } from './features/attendance/AttendancePage'
 import type { AttendanceExport, ReportRow } from './features/attendance/attendanceReportExport'
 
-// Página de revisión local. Todas las respuestas son ficticias y permanecen en el navegador.
 const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
 document.documentElement.dataset.attendancePreview = 'true'
-// Permite revisar una quincena completa sin alterar la fecha ni datos reales.
 const previewParams = new URLSearchParams(location.search)
 document.documentElement.dataset.theme = previewParams.get('preview_theme') === 'dark' ? 'dark' : 'light'
 const exampleFrom = previewParams.get('example_from')
@@ -32,7 +30,7 @@ try {
   }
   const previewGroup = sessionStorage.getItem('tsm.attendance.exports.group')
   if (!previewGroup || previewGroup === '""') sessionStorage.setItem('tsm.attendance.exports.group', '"PRODUCTION"')
-} catch { /* La vista ficticia también funciona sin almacenamiento del navegador. */ }
+} catch {   }
 const names = ['Ana Torres', 'Bruno Salazar', 'Carla Mendoza', 'Diego Rojas', 'Elena Vargas', 'Fernando Paredes', 'Gabriela León', 'Hugo Castro', 'Inés Ramírez', 'Javier Quispe', 'Karla Ruiz', 'Luis Medina',
   'Mariana Vega', 'Nicolás Rivas', 'Paola Aguilar', 'Ricardo Soto', 'Sofía Ramos', 'Tomás Navarro',
   'Valeria Flores', 'Walter Peña', 'Ximena Castillo', 'Yuri Delgado', 'Zoe Ponce', 'Andrés Molina']

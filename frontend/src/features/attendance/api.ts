@@ -10,14 +10,6 @@ import type {
   JustificationReason,
 } from './types'
 
-/**
- * Contratos de `/api/v1/attendance`.
- *
- * El servidor publica el hecho registrado —quién marcó, cuándo y en qué
- * sentido— y la pantalla deriva de ahí el estado del día (ver `presence.ts`).
- * La derivación vive en el cliente porque es la misma regla que el reloj de la
- * cabecera necesita recalcular cada segundo sin volver a pedir nada.
- */
 
 interface ScheduleWindowDto {
   workday: string
@@ -185,14 +177,6 @@ export async function getAttendanceToday(signal?: AbortSignal): Promise<Attendan
   }
 }
 
-/**
- * Guarda el motivo de una jornada. Es un PUT sobre (persona, día): una jornada
- * tiene una explicación o no la tiene, y volver a enviarla la reemplaza.
- *
- * Las horas viajan en minutos y sólo cuando el motivo las admite; el servidor
- * rechaza lo demás y nunca escribe una marcación: la lectura del terminal
- * queda intacta.
- */
 export async function saveJustification(
   personId: number,
   day: string,

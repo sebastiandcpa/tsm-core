@@ -13,7 +13,6 @@ function money(value: string | null | undefined): string {
   return Number(value).toLocaleString('es-PE', { style: 'currency', currency: 'PEN' })
 }
 
-/** Solo las cifras principales; el análisis del tareo vive en Horas hombre. */
 export function OrderLaborCard({ orderId }: { orderId: number }) {
   const [data, setData] = useState<LaborOrderBreakdown | null>(null)
   const [error, setError] = useState('')

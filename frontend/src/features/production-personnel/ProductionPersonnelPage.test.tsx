@@ -147,14 +147,12 @@ describe('filtro por línea', () => {
   it('arranca en Producción y deja Grating fuera de la vista', async () => {
     mount()
     expect(await screen.findByText('Lamper Torres, Jose')).toBeTruthy()
-    // Grating apoya de vez en cuando; verla mezclada todos los días estorba.
     expect(screen.queryByText('Zuta Vilca, Edinson')).toBeNull()
     expect(screen.getByRole('combobox', { name: /Línea/ }).textContent).toContain('Producción')
   })
 
   it('quien no tiene línea cargada no desaparece', async () => {
     mount()
-    // Dejarlo fuera de los dos filtros lo volvería imposible de encontrar.
     expect(await screen.findByText('Sin Linea, Alguien')).toBeTruthy()
   })
 

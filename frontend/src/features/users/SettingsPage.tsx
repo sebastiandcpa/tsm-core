@@ -56,7 +56,6 @@ export function SettingsPage() {
   const tablistKeys = useTablistKeys()
   const canSupport = useCan('support.manage')
   const [searchParams] = useSearchParams()
-  // `?section=support` lo usan la campana y el menú Ayuda para abrir la bandeja.
   const sectionView: SettingsView | null = searchParams.get('section') === 'support' && canSupport ? 'support' : null
   const [view, setView] = useState<SettingsView>(sectionView ?? 'users')
   useEffect(() => {
@@ -104,9 +103,6 @@ export function SettingsPage() {
     return () => controller.abort()
   }, [reloadKey])
 
-  // Refresco silencioso de la conexión: cada 2 min, sólo con la lista a la
-  // vista y la pestaña visible. Sin esqueleto ni parpadeo; si falla, se
-  // conserva lo que ya se ve.
   useEffect(() => {
     if (view !== 'users') return
     let controller: AbortController | null = null
@@ -116,7 +112,7 @@ export function SettingsPage() {
       controller = new AbortController()
       getUsers(controller.signal)
         .then((response) => setUsers(response.data.users))
-        .catch(() => { /* se reintenta en el próximo ciclo */ })
+        .catch(() => {   })
     }, 2 * 60 * 1000)
     return () => {
       window.clearInterval(timer)
@@ -268,7 +264,6 @@ export function SettingsPage() {
 
   const online = useMemo(() => presenceCounts(users), [users])
 
-  // Derived, not fabricated: both read the same users[]/roles[] the page already fetched.
   const multiRoleUsers = useMemo(() => users.filter((user) => user.roles.length > 1).length, [users])
 
   return (
@@ -396,11 +391,11 @@ export function SettingsPage() {
                         {user.roles.map((role) => <span className="chip" key={role}>{role}</span>)}
                       </div>
                     </td>
-                    {/* Conexión: activo ahora, página abierta sin uso o
-                        desconectado con su última señal. «Nunca» cuando la
-                        cuenta todavía no ha iniciado sesión. */}
+                    {
+
+}
                     <td><UserPresenceCell user={user} /></td>
-                    {/* Fecha exacta del último inicio de sesión; «—» si nunca entró. */}
+                    { }
                     <td className="settings-last-login">{formatBusinessDateTime(user.ultimo_acceso) || '—'}</td>
                     <td className="is-center"><StatusBadge status={user.activo ? 'Activo' : 'Inactivo'} /></td>
                     <td className="is-center">
@@ -480,8 +475,8 @@ export function SettingsPage() {
             <header className="workspace-modal__header">
               <div>
                 <h2>{editingUser ? 'Editar usuario' : 'Crear usuario'}</h2>
-                {/* Dato de consulta sobre la cuenta que se está editando, no un
-                    campo del formulario: el último acceso no se escribe a mano. */}
+                {
+}
                 {editingUser && <p className="panel-note settings-last-access">
                   Último inicio de sesión:{' '}
                   <strong title={formatBusinessDateTime(editingUser.ultimo_acceso) || undefined}>

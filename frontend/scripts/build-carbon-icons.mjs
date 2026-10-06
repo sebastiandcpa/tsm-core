@@ -1,17 +1,3 @@
-/**
- * Generates `src/shared/ui/icon-paths.ts` from IBM Carbon icons.
- *
- * Carbon (Apache-2.0) replaced Lucide on 2026-09-26: the owner chose it in
- * the icon sampler (docs/SOPORTE_Y_RECORRIDO_AUDITORIA.md era). Icons are
- * filled shapes on a 32×32 artboard, rendered by <Icon /> with currentColor.
- *
- * The SVGs come from the pinned `@carbon/icons` release on jsDelivr, so the
- * 54 MB package does not have to live in node_modules or slow down `npm ci`.
- * The names below are the app's semantic vocabulary — components ask for
- * `orders`, not for `task`. Each entry may list fallbacks, tried in order.
- *
- * Run: npm run build:icon-paths   (needs network access to cdn.jsdelivr.net)
- */
 import { writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -21,9 +7,7 @@ const BASE = `https://cdn.jsdelivr.net/npm/@carbon/icons@${CARBON_VERSION}/svg/3
 const frontendRoot = dirname(dirname(fileURLToPath(import.meta.url)));
 const outputPath = join(frontendRoot, 'src', 'shared', 'ui', 'icon-paths.ts');
 
-/** semantic name in the app -> Carbon icon file (first one found wins) */
 const ICONS = {
-  // Modules (canonical navigation mapping)
   dashboard: 'dashboard',
   orders: 'task',
   production: 'industry',
@@ -32,10 +16,8 @@ const ICONS = {
   profile: ['user--avatar', 'user'],
   access: ['security', 'locked'],
   settings: 'settings',
-  // Preferencias personales (menú arriba o al costado, tema).
   preferences: ['settings--adjust', 'settings'],
 
-  // Shell
   menu: 'menu',
   close: 'close',
   collapse: ['side-panel--close', 'chevron--left'],
@@ -44,7 +26,6 @@ const ICONS = {
   bell: 'notification',
   more: 'overflow-menu--vertical',
 
-  // Navigation / direction
   back: 'arrow--left',
   forward: 'arrow--right',
   chevron: 'chevron--right',
@@ -53,7 +34,6 @@ const ICONS = {
   chevronUp: 'chevron--up',
   sort: ['arrows--vertical', 'arrows'],
 
-  // Data / actions
   search: 'search',
   filter: 'filter',
   download: 'download',
@@ -66,7 +46,6 @@ const ICONS = {
   view: 'view',
   viewOff: 'view--off',
 
-  // Domain
   activity: 'activity',
   calendar: 'calendar',
   box: ['package', 'box'],
@@ -87,7 +66,6 @@ const ICONS = {
   folder: 'folder',
   ruler: 'ruler',
 
-  // Status
   warning: 'warning--alt',
   alert: 'warning',
   message: 'chat',
@@ -95,23 +73,19 @@ const ICONS = {
   check: 'checkmark',
   success: 'checkmark--outline',
 
-  // Ayuda y soporte
   help: 'help',
   idea: 'idea',
   bug: 'debug',
 
-  // Apariencia
   themeLight: 'sun',
   themeDark: 'moon',
   apps: ['app-switcher', 'grid'],
 
-  // Alcance y avance por estructuras
   add: 'add',
   location: 'location',
   subtract: ['subtract--alt', 'subtract'],
 };
 
-/** Inner markup only: no transparent artboard rectangles, styles or ids. */
 function compact(svg) {
   const inner = svg.match(/<svg[^>]*>([\s\S]*?)<\/svg>/)?.[1];
   if (inner === undefined) throw new Error('SVG sin raíz');

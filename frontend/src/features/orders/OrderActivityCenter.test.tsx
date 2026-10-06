@@ -83,10 +83,8 @@ describe('Centro de actividad en el espacio de producción', () => {
     await screen.findByText('Mensaje propio')
     await actor.click(screen.getByRole('tab', { name: 'Historial' }))
 
-    // Misma línea de tiempo que el espacio de trabajo de la OT.
     const historial = screen.getByRole('list', { name: 'Historial de auditoría' })
     expect(within(historial).getByText('Actualizó la fecha de término.')).toBeTruthy()
-    // Un evento de auditoría nunca ofrece borrado.
     expect(within(historial).queryByRole('button')).toBeNull()
   })
 
@@ -99,7 +97,6 @@ describe('Centro de actividad en el espacio de producción', () => {
     renderCenter()
 
     await screen.findByText('Mensaje propio')
-    // Todavía no se pidieron: sólo la carga del espacio de trabajo.
     expect(fetchMock).toHaveBeenCalledTimes(1)
 
     await actor.click(screen.getByRole('tab', { name: 'Incidencias' }))
@@ -139,9 +136,7 @@ describe('Eliminar mensaje', () => {
     const lista = screen.getByRole('list', { name: 'Mensajes de la OT' })
     const filas = within(lista).getAllByRole('listitem')
 
-    // El primero es mío: tiene control de borrado.
     expect(within(filas[0]).getByRole('button', { name: 'Eliminar mi mensaje' })).toBeTruthy()
-    // El segundo es de otra persona: no.
     expect(within(filas[1]).queryByRole('button', { name: 'Eliminar mi mensaje' })).toBeNull()
   })
 
@@ -162,7 +157,6 @@ describe('Eliminar mensaje', () => {
       expect(last?.[1]?.method).toBe('DELETE')
     })
     await waitFor(() => expect(screen.queryByText('Mensaje propio')).toBeNull())
-    // El ajeno sigue ahí.
     expect(screen.getByText('Mensaje de otra persona')).toBeTruthy()
   })
 
@@ -199,7 +193,6 @@ describe('Centro de actividad como cajón flotante', () => {
     renderDrawer()
 
     const dialog = await screen.findByRole('dialog', { name: 'Centro de actividad' })
-    // El cajón aporta la superficie; el centro no repite su propio título.
     expect(within(dialog).getAllByText('Centro de actividad')).toHaveLength(1)
     expect(dialog.querySelector('.order-activity.is-drawer')).toBeTruthy()
 
@@ -271,13 +264,11 @@ describe('Producción por OT y detalle de OT comparten diseño', () => {
 
     const dialog = await screen.findByRole('dialog', { name: 'Centro de actividad' })
     const tablist = within(dialog).getByRole('tablist', { name: 'Centro de actividad' })
-    // Mismo contenedor y mismos botones que el cajón del espacio de trabajo.
     expect(tablist.className).toBe('activity-drawer__tabs')
     for (const tab of within(tablist).getAllByRole('tab')) {
       expect(tab.className).toContain('object-tab')
       expect(tab.className).not.toContain('toolbar-tab')
     }
-    // Sin tarjeta anidada dentro del cajón.
     expect(dialog.querySelector('.order-activity.surface')).toBeNull()
   })
 
@@ -296,15 +287,11 @@ describe('Producción por OT y detalle de OT comparten diseño', () => {
     expect(await screen.findByText('Mensaje propio')).toBeTruthy()
   })
 
-  // La ola es una primitiva compartida: MediaWave la usa también en el splash
-  // de sesión, que se pinta sin sesión y sin el chunk autenticado. Por eso su
-  // definición vive con los estados de página, no con Órdenes.
   it('la ola es la misma pieza compartida y su ritmo es pausado', () => {
     const css = readFileSync('src/styles/workspace.css', 'utf8')
     expect(css).toContain('animation: tsm-cascade 1.4s cubic-bezier(.42, 0, .32, 1) infinite both')
     expect(css).toContain('.cascade-loader > i:nth-child(2) { animation-delay: .23s; }')
     expect(css).toContain('.cascade-loader > i:nth-child(3) { animation-delay: .46s; }')
-    // Una sola definición: el detalle de la OT y Producción por OT la comparten.
     expect(css.split('.cascade-loader > i { display: block').length - 1).toBe(1)
   })
 })

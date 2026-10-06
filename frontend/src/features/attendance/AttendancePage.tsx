@@ -28,18 +28,12 @@ import { AttendanceExports } from './AttendanceExports'
 import { AttendanceCalendar } from './AttendanceCalendar'
 const STATUS_ORDER: PresenceStatus[] = ['IN_PLANT', 'LEFT', 'NO_RECORD', 'JUSTIFIED']
 
-/**
- * Lo que la tira de cifras puede dejar a la vista. Cada celda es un KPI y a la
- * vez el filtro de la tabla —la misma mecánica de Órdenes de trabajo—: se
- * pulsa el número y la lista queda en eso; se vuelve a pulsar y se suelta.
- */
 type AttendanceFocus = 'all' | PresenceStatus | 'OVERTIME'
 
 const FOCUS_KPIS: {
   id: Exclude<AttendanceFocus, 'all'>
   label: string
   hint: string
-  /** El mismo punto de color que lleva la fila en la tabla. */
   dot: string
   tone?: string
 }[] = [
@@ -50,7 +44,6 @@ const FOCUS_KPIS: {
   { id: 'OVERTIME', label: 'Horas extras', hint: 'Acumuladas hoy', dot: 'is-extra' },
 ]
 
-/** Cuántas marcaciones muestra la columna lateral antes de cortar. */
 const FEED_LIMIT = 60
 function syncedLabel(from: Date | null, now: Date): string {
   if (!from) return 'Sin datos'
@@ -60,17 +53,6 @@ function syncedLabel(from: Date | null, now: Date): string {
   return `Hace ${Math.round(seconds / 60)} min`
 }
 
-/**
- * Control de asistencia · jornada en curso.
- *
- * Lee `/api/v1/attendance/today`: el personal registrado y las marcaciones
- * que entregó el terminal de la puerta. Independiente del MES: no consulta ni
- * escribe OT, procesos ni asignaciones.
- *
- * La pantalla no inventa nada. Si no hay nadie registrado o el terminal
- * todavía no entregó nada, eso es lo que muestra: un módulo sin conectar se ve como
- * un módulo sin conectar, con el paso siguiente a la vista.
- */
 export function AttendancePage() {
   const [view, setView] = useState<AttendanceView>(() => {
     const requested = new URLSearchParams(window.location.search).get('attendance')
@@ -80,7 +62,6 @@ export function AttendancePage() {
   useEffect(() => {
     if (view === 'devices' && !canSeeDevices) setView('people')
   }, [view, canSeeDevices])
-  // Desde Histórico o Incidencias, abre el Tareo en ese día.
   const openTimesheetDay = (date: string) => {
     const url = new URL(window.location.href)
     url.searchParams.set('attendance_day', date)
@@ -97,8 +78,6 @@ export function AttendancePage() {
     useAttendanceToday()
   const { people, events, devices } = snapshot
 
-  // El primer conjunto entra cuando llega, no mientras se consulta. El sondeo,
-  // los filtros y las siguientes visitas a Hoy conservan la lectura estable.
   const [arrivalComplete, setArrivalComplete] = useState(false)
   const arrivalReady = !loading && !error
   useEffect(() => {
@@ -119,8 +98,6 @@ export function AttendancePage() {
   const refreshToday = () => { refresh(); previousDay.refresh() }
   const movementNotices = useMovementNoticeQueue(snapshot.date, !loading && !error, view === 'today', events, peopleById)
 
-  // El estado del día depende de las marcaciones, no del reloj: se recalcula
-  // cuando llega un evento o cambia la jornada, no una vez por segundo.
   const presence = useMemo(
     () => derivePresence(people, events, new Date(`${todayKey}T12:00:00`), snapshot.justifications),
     [people, events, todayKey, snapshot.justifications],
@@ -143,13 +120,9 @@ export function AttendancePage() {
       || person.hikvisionPersonId.includes(query)
   }, [peopleById, group, query])
 
-  // Las horas se muestran en minutos: la tabla y el detalle se redibujan una
-  // vez por minuto, no con cada tic del reloj de la cabecera.
   const minuteMark = Math.floor(now.getTime() / 60_000)
   const minuteNow = useMemo(() => new Date(minuteMark * 60_000), [minuteMark])
 
-  // Mediodía de la jornada mostrada: fija el día de calendario sin que el
-  // cambio de hora de la cabecera lo mueva.
   const dayDate = useMemo(() => new Date(`${todayKey}T12:00:00`), [todayKey])
 
   const eventsByPerson = useMemo(() => {
@@ -162,11 +135,6 @@ export function AttendancePage() {
     return grouped
   }, [events])
 
-  /**
-   * Jornal, horas extras y forma de la jornada de cada persona según el
-   * horario de su grupo (ver `workday.ts`). Se calculan aquí una sola vez
-   * porque los necesitan la tabla, los filtros y el resumen del día.
-   */
   const hoursByPerson = useMemo(() => {
     const computed = new Map<number, WorkdayHours>()
     for (const row of presence) {
@@ -206,16 +174,12 @@ export function AttendancePage() {
     [hoursByPerson],
   )
 
-  // Eje común de las barras y marca de «ahora», en minutos desde medianoche.
   const nowMinutes = minuteNow.getHours() * 60 + minuteNow.getMinutes()
   const axis = useMemo(
     () => shiftAxis(nowMinutes, Array.from(shapesByPerson.values())),
     [nowMinutes, shapesByPerson],
   )
 
-  // Lo que el grupo y la búsqueda dejan a la vista. El estado no entra aquí:
-  // es justamente lo que eligen los KPI, y sus números tienen que seguir
-  // sumando el total de lo que se está mirando aunque haya uno seleccionado.
   const visible = useMemo(
     () => presence.filter((row) => matches(row.person.id)),
     [presence, matches],
@@ -236,8 +200,6 @@ export function AttendancePage() {
       .reduce((total, row) => total + (hoursByPerson.get(row.person.id)?.overtimeMinutes || 0), 0)),
   }), [visible, withOvertime, hoursByPerson])
 
-  // El total conserva el cálculo existente. Se distingue la parte que aún
-  // puede crecer mientras la persona permanece en planta.
   const extraHours = useMemo(() => visible.reduce((total, row) => {
     const minutes = hoursByPerson.get(row.person.id)?.overtimeMinutes || 0
     total[row.status === 'IN_PLANT' ? 'open' : 'closed'] += minutes
@@ -255,8 +217,6 @@ export function AttendancePage() {
     .filter((row) => {
       if (focus === 'all') return true
       if (focus === 'OVERTIME') return withOvertime(row.person.id)
-      // «Justificadas» cuenta a quien tiene motivo registrado, haya marcado o
-      // no: alguien puede haber entrado y salido antes para irse a obra.
       if (focus === 'JUSTIFIED') return Boolean(row.justification)
       return row.status === focus && (focus !== 'NO_RECORD' || Boolean(hoursByPerson.get(row.person.id)?.scheduled))
     })
@@ -281,7 +241,6 @@ export function AttendancePage() {
 
   const online = devices.filter((device) => device.status === 'ONLINE')
   const terminal = online[0] || devices[0] || null
-  // Por qué no entrega: el hecho comprobable, desde cuándo, y qué revisar.
   const offlineDevices = devices.filter(device => device.status === 'OFFLINE')
   const expectedToday = visible.filter(row => hoursByPerson.get(row.person.id)?.scheduled).length
   const withoutShiftToday = visible.length - expectedToday
@@ -383,9 +342,9 @@ export function AttendancePage() {
         <ApiErrorNotice error={staleError} retry={refreshToday} />
       )}
 
-      {/* Un terminal callado no es un error de la pantalla: es el equipo que
-          dejó de entregar. Se dice desde cuándo y qué revisar, porque «sin
-          conexión» a secas obliga a adivinar. */}
+      {
+
+}
       {offlineDevices.map(device => (
         <div key={device.id} className="attendance-outage" role="status">
           <Icon name="alert" />
@@ -506,8 +465,8 @@ export function AttendancePage() {
           returnFocus={openPerson?.trigger}
         />
       )}
-      {/* Ya no hay aviso flotante: la marcación nueva se resalta en «Movimientos
-          de hoy» y suena. El lector de pantalla la sigue oyendo por aquí. */}
+      {
+}
       <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">
         {movementNotices.current
           ? `${movementNotices.current.name} ${movementNotices.current.type === 'OUT' ? 'salió' : 'ingresó'} a las ${movementNotices.current.time}`

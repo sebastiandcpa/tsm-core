@@ -35,14 +35,8 @@ const PAGE_TITLES: Array<[string, string]> = [
   ['/settings', 'Administración'],
 ]
 
-/** Pantallas que ya muestran su propia ruta («Órdenes de trabajo › OT»). */
 const PAGES_WITH_CRUMBS = /^\/(?:orders\/(?!new$)[^/]+(?:\/reporte-fotografico)?|production\/orders\/[^/]+|warehouse\/orders\/[^/]+)$/
 
-/**
- * Línea de contexto de tablet y móvil. El dueño pidió que el nombre del módulo
- * aparezca una sola vez: en la portada ya lo dice el título y en el detalle de
- * una OT lo dice su ruta, así que ahí queda vacía y no ocupa espacio.
- */
 function contextLabel(pathname: string): string {
   if (isModuleRoot(pathname) || PAGES_WITH_CRUMBS.test(pathname)) return ''
   return resolvePageTitle(pathname)
@@ -72,11 +66,6 @@ interface AppShellProps {
   children: ReactNode
 }
 
-/**
- * Barra de aplicación superior + columna de contenido. Los dominios operativos
- * permanecen visibles como módulos independientes, igual que en la maqueta de
- * planta; por debajo de 1120px la misma lista se abre como cajón.
- */
 export function AppShell({ user, children }: AppShellProps) {
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [accountOpen, setAccountOpen] = useState(false)
@@ -94,12 +83,8 @@ export function AppShell({ user, children }: AppShellProps) {
   const destinations = quickDestinations(user, quickSearch)
   const showSearchResults = searchFocused && quickSearch.trim().length >= 2
   const searchOptionCount = destinations.length + (canSearchOrders ? 1 : 0)
-  // Pulso de presencia para Administración. Fuera en pruebas: los tests
-  // cuentan las llamadas a fetch y no deben ver este tráfico de fondo.
   usePresenceHeartbeat(import.meta.env.MODE !== 'test', location.pathname)
 
-  // Los íconos y el estilo cambian en el mismo frame: primero se actualiza
-  // el menú de React y luego se aplica la preferencia antes de pintar.
   useLayoutEffect(() => { setNavLayout(navLayout) }, [navLayout])
 
   useEffect(() => {
@@ -112,8 +97,6 @@ export function AppShell({ user, children }: AppShellProps) {
 
   useEffect(() => {
     if (!searchOpen) return
-    // Al abrir la búsqueda compacta (tablet y móvil) el cursor entra al campo:
-    // sin esto había que tocar la lupa y luego otra vez el campo.
     searchInputRef.current?.focus()
     function onKey(event: KeyboardEvent) {
       if (event.key === 'Escape') setSearchOpen(false)
@@ -154,24 +137,17 @@ export function AppShell({ user, children }: AppShellProps) {
   }
 
   const context = contextLabel(location.pathname)
-  // Con el menú al costado los nombres de los módulos no están a la vista:
-  // la barra superior dice en qué área y módulo se está.
   const trail = navLayout === 'rail' ? navTrail(location.pathname) : null
 
   useEffect(() => {
     document.title = `${resolvePageTitle(location.pathname)} · TSM Core`
   }, [location.pathname])
 
-  // La altura de la barra (y lo que se ancla debajo) depende de si lleva línea de contexto.
   useEffect(() => {
     document.documentElement.toggleAttribute('data-appbar-context', Boolean(context))
     return () => document.documentElement.removeAttribute('data-appbar-context')
   }, [context])
 
-  // En una SPA el cambio de ruta no mueve el foco, así que quien navega con
-  // teclado o lector de pantalla se queda en el enlace del módulo y no recibe
-  // ningún aviso de que la página cambió. Se lleva el foco al contenido, sin
-  // desplazar la vista y sin hacerlo en el primer render.
   const firstRender = useRef(true)
   useEffect(() => {
     if (firstRender.current) {
@@ -181,7 +157,6 @@ export function AppShell({ user, children }: AppShellProps) {
     mainRef.current?.focus({ preventScroll: true })
   }, [location.pathname])
 
-  // Escape cierra el cajón — un cajón sin salida de teclado es una trampa.
   useEffect(() => {
     if (!drawerOpen) return
     function onKey(event: KeyboardEvent) {
@@ -204,22 +179,15 @@ export function AppShell({ user, children }: AppShellProps) {
     try {
       await fetch('/api/v1/auth/logout', { method: 'POST', credentials: 'include' })
     } catch {
-      // se sale igual: la sesión del servidor ya puede estar cerrada
     }
-    // Se sale a la raíz pública, no se recarga la ruta protegida actual: la
-    // URL deja de mostrar `/production` y `replace` evita que Atrás la
-    // devuelva como entrada viva del historial.
     window.location.replace('/')
   }, [])
 
   const moduleCount = NAV_ITEMS.filter((item) => canAccessModule(user, item)).length
   const hasNav = moduleCount > 0
-  // Celular: el menú baja al borde inferior (muestrario de menú en celular,
-  // opción D). Con un solo módulo no hay entre qué elegir y la barra no sale.
   const hasDock = moduleCount > 1
   const dockLabel = navTrail(location.pathname)?.module ?? resolvePageTitle(location.pathname)
   const primaryRole = user.roles[0] ? (ROLE_LABELS[user.roles[0]] || user.roles[0]) : ''
-  // Primer módulo que el usuario realmente tiene; NAV_ITEMS empieza por Dashboard.
   const home = NAV_ITEMS.find((item) => canAccessModule(user, item))
 
   return (
@@ -241,10 +209,10 @@ export function AppShell({ user, children }: AppShellProps) {
           </button>
         )}
 
-        {/* La marca vuelve al inicio, que es lo que un usuario espera al pulsar
-            el logo. El destino se toma de NAV_ITEMS: para casi todos es el
-            Dashboard, y para quien no tenga esa capacidad es el primer módulo
-            que sí posee, de modo que el logo nunca lleva a una ruta prohibida. */}
+        {
+
+
+}
         <Link className="appbar__brand" to={home ? home.to : '/profile'} aria-label={`TSM Core · Ir a ${home ? home.label : 'Mi perfil'}`}>
           <img
             src={theme === 'dark' ? logoDark : logoLight}
@@ -256,12 +224,12 @@ export function AppShell({ user, children }: AppShellProps) {
           />
         </Link>
 
-        {/* En el cajón móvil, esta línea compacta conserva el contexto del módulo;
-            en escritorio lo aporta el menú junto al logo. */}
+        {
+}
         {context && <span className="appbar__current-module">{context}</span>}
 
         <nav className="appbar__menu" id="app-navigation" aria-label="Módulos">
-          {/* Sólo en celular, donde el menú sube desde abajo como hoja. */}
+          { }
           <div className="appbar__menu-head">
             <strong>Menú</strong>
             <button type="button" className="appbar__icon" onClick={() => setDrawerOpen(false)} aria-label="Cerrar menú"><Icon name="close" /></button>
@@ -354,7 +322,7 @@ export function AppShell({ user, children }: AppShellProps) {
           <PreferencesMenu theme={theme} navLayout={navLayout} onTheme={handleTheme} onNavLayout={handleNavLayout} />
           <HelpMenu canManage={hasCapability(user, 'support.manage')} />
           <NotificationCenter key={user.id} />
-          {/* Quién soy y mi rol principal; los demás roles están en Mi perfil. */}
+          { }
           <Link
             to="/profile"
             className={`appbar__user${location.pathname === '/profile' ? ' is-active' : ''}`}
@@ -367,8 +335,8 @@ export function AppShell({ user, children }: AppShellProps) {
               {primaryRole && <small>{primaryRole}</small>}
             </span>
           </Link>
-          {/* En celular el avatar abre «Tu perfil», que reúne tema, ayuda y
-              cerrar sesión; en tablet y escritorio se oculta. */}
+          {
+}
           <button
             type="button"
             className="appbar__me"

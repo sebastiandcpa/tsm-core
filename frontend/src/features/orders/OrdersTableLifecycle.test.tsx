@@ -7,11 +7,6 @@ import { SessionProvider } from '../../shared/session'
 import type { CurrentUser } from '../../shared/types'
 import { OrdersPage } from './OrdersPage'
 
-/**
- * La tabla principal de Órdenes de trabajo: el ciclo real de cada OT —cuándo
- * nació, cuándo se empezó y terminó de fabricar, cuándo debía terminar según su
- * documento y cuándo se despachó— y la nota operativa sin salir del listado.
- */
 
 const summary = { total: 2, no_empezada: 0, en_proceso: 2, terminado: 0, fuera_de_fecha: 0 }
 
@@ -26,7 +21,6 @@ const blankDates = {
 const note = {
   texto: 'Esperando material para continuar soldadura.',
   actualizada_por: 'Producción Oficina',
-  // 15:20 en Lima.
   actualizada_en: '2026-09-12T20:20:00Z',
 }
 
@@ -107,7 +101,6 @@ describe('tabla de Órdenes de trabajo', () => {
     const table = await screen.findByRole('table')
     const numbers = within(table).getAllByRole('rowheader').map((cell) => cell.textContent?.trim())
 
-    // Las PK van 120, 121; reordenarlas por id invertiría incorrectamente la página.
     expect(numbers).toEqual(['2026-0120', '2026-0121'])
   })
 
@@ -145,7 +138,6 @@ describe('tabla de Órdenes de trabajo', () => {
     renderOrders(['ot.view'])
 
     const cells = within(await rowOf('2026-0120')).getAllByRole('cell')
-    // Cliente, Descripción, Creación, Inicio fab., Fin fab., Fin doc., Despacho, Fab., Estado
     const [, , creation, start, end, docEnd] = cells
 
     expect(creation.textContent).toBe('21/08/26')
@@ -165,7 +157,6 @@ describe('tabla de Órdenes de trabajo', () => {
 
     expect(planned.textContent).toBe('18/09/26Plan.')
     expect(planned.getAttribute('title')).toContain('Despacho planificado')
-    // Con ambas fechas manda la real, y la celda lo dice.
     expect(real.textContent).toBe('19/09/26Real')
     expect(real.getAttribute('title')).toContain('Despacho real')
   })
@@ -225,7 +216,6 @@ describe('nota operativa', () => {
 
     const row = await rowOf('2026-0121')
     await actor.click(within(row).getByRole('button', { name: 'Agregar nota a la OT 2026-0121' }))
-    // Pulsar el icono puede desplazar la tabla para mostrarlo.
     row.closest('table')?.parentElement?.dispatchEvent(new Event('scroll'))
     window.dispatchEvent(new Event('scroll'))
 

@@ -22,14 +22,6 @@ const processStateLabels: Record<DashboardProcessState, string> = {
 
 export type ProgressRangeKey = 'not_started' | 'between_1_49' | 'between_50_99' | 'completed'
 
-/**
- * Ausencia declarada dentro de un panel del período.
- *
- * Una sola línea gris se leía como contenido a medio cargar. El estado vacío
- * se nombra (qué falta) y se explica (por qué), sobre una superficie hundida
- * que lo distingue de un bloque con datos. Sin icono: estos bloques conviven
- * con el costo confidencial, que no admite decoración.
- */
 export function BlockEmpty({ title, message }: { title: string; message: string }) {
   return <p className="dashboard-block-empty"><strong>{title}</strong><span>{message}</span></p>
 }

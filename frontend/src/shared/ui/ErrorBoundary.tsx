@@ -4,11 +4,6 @@ import { ErrorState } from './PageState'
 
 interface ErrorBoundaryProps {
   children: ReactNode
-  /**
-   * Cambiarla reinicia la frontera. Con la ruta como clave, una pantalla rota
-   * ya no deja rotas a todas las demás: antes el estado de error sobrevivía a
-   * la navegación y sólo recargar la página lo quitaba.
-   */
   resetKey?: string
 }
 

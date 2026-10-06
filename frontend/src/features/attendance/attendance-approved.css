@@ -1,5 +1,3 @@
-/* Diseño de asistencia aprobado en el muestrario el 03-10-2026.
-   Alcance local: mantiene los tokens, iconos Carbon y contratos del MES. */
 .attendance-page {
   --att-area-start: #3154b3;
   --att-area-end: #24439a;
@@ -26,7 +24,6 @@
 .attendance-page .attendance-when__clock { grid-row: 1; font-size: 26px; font-weight: 700; line-height: 1; }
 .attendance-page .attendance-when__date { font-size: 11px; }
 
-/* Una selección que se desplaza; las cinco áreas conservan el mismo lugar. */
 .attendance-page .attendance-areas {
   position: relative;
   isolation: isolate;
@@ -56,7 +53,6 @@
 .attendance-page .attendance-subviews .attendance-glyph { width: 16px; height: 16px; padding: 0; background: none; border: 0; box-shadow: none; }
 .attendance-page .attendance-areas button:active, .attendance-page .attendance-case__toggle:active { transform: translateY(1px); }
 
-/* Jornada: cifras y búsqueda junto al registro, movimientos a la derecha. */
 .attendance-page .attendance-board { height: 400px; grid-template-columns: minmax(0, 1fr) clamp(280px, 22vw, 340px); align-items: stretch; gap: 20px; }
 .attendance-page .attendance-board > .workspace-panel { min-height: 0; overflow: hidden; }
 .attendance-page .attendance-board .data-table-scroll { overflow: auto; max-height: none; overscroll-behavior-y: contain; }
@@ -113,7 +109,6 @@
 .attendance-page .attendance-side__body { max-height: none; overflow-y: auto; overscroll-behavior-y: contain; }
 .attendance-page .attendance-today__detail-note { margin: 0; padding: 0; font-size: 11px; }
 
-/* Una barra sobre el reloj real del turno; no expresa porcentaje completado. */
 .attendance-page .attendance-table--approved { min-width: 780px !important; table-layout: fixed; }
 .attendance-presence-col--person { width: 21%; }
 .attendance-presence-col--status { width: 15%; }
@@ -157,7 +152,6 @@
 .attendance-page .attendance-shift-hours strong { color: var(--tsm-fg-default); font-weight: 500; }
 .attendance-row-scale { display: none; }
 
-/* Incidencias: una jornada por fila; la evidencia abre la ventana compartida de Histórico. */
 .attendance-page .attendance-report-panel--incidents { overflow: hidden; }
 .attendance-case-list__labels, .attendance-case__row { display: grid; grid-template-columns: 90px minmax(140px, 1.1fr) minmax(140px, 1fr) minmax(132px, .8fr) 64px 64px minmax(102px, .65fr) 90px; align-items: center; gap: 12px; padding: 10px 16px; }
 .attendance-case-list__labels { min-height: 42px; padding-block: 12px; color: var(--tsm-fg-subtle); background: var(--tsm-bg-surface-subtle); font-size: 11px; font-weight: 600; }
@@ -196,7 +190,6 @@
 .attendance-case-filter-fields .attendance-timesheet__toggle { display: flex; align-items: center; }
 .attendance-case-filter-fields input[type='checkbox'] { width: 16px; min-height: 16px; }
 
-/* Filtros visibles: fechas y Aplicar juntos, sin un panel intermedio. */
 .attendance-page .attendance-report-panel > .attendance-report-toolbar {
   display: grid;
   grid-template-columns: repeat(2, minmax(112px, 120px)) 64px minmax(205px, 1.6fr) minmax(108px, 1fr) minmax(90px, .8fr) minmax(90px, .8fr) 110px 34px;
@@ -210,7 +203,6 @@
 .attendance-page .attendance-report-toolbar > .button { min-width: 0; min-height: 34px; height: 34px; margin: 0; padding: 0 8px; font-size: 12px; }
 .attendance-page .attendance-report-toolbar > .attendance-report-toolbar__refresh { display: inline-grid; place-items: center; width: 34px; padding: 0; }
 
-/* Un solo estilo de desplegable en las vistas y formularios de Asistencia. */
 .attendance-select-field { min-width: 0; width: 100%; }
 .attendance-select-field .attendance-select { display: flex; width: 100%; height: 34px; box-sizing: border-box; padding: 0 8px; }
 .attendance-select .filter-menu__label { display: none; }
@@ -238,7 +230,6 @@
   .attendance-page .attendance-report-toolbar > .attendance-report-toolbar__refresh { width: 44px; height: 44px; }
 }
 
-/* Histórico: encabezado y valores comparten el centro de su columna. */
 .attendance-page .attendance-data-table--history :is(th, td).is-number,
 .attendance-page .attendance-data-table--history :is(th, td).attendance-status-cell,
 .attendance-page .attendance-data-table--history .attendance-report-actions-heading,
@@ -259,8 +250,6 @@
   .attendance-page .attendance-side__body { max-height: 350px; }
   .attendance-case-list__labels, .attendance-case__row { grid-template-columns: 80px minmax(120px, 1.1fr) minmax(116px, 1fr) minmax(112px, .8fr) 56px 56px 94px 84px; gap: 10px; padding-inline: 14px; }
 }
-/* En una tabla angosta se rotulan inicio, referencia intermedia y final.
-   La posición de las barras y la ventana de reloj completa se conservan. */
 @media (min-width: 601px) and (max-width: 1100px) {
   .attendance-page .attendance-table--approved th.col-shift .shift-scale > span:not(:first-child):not(:last-child):not(:nth-child(3)) { display: none; }
 }
@@ -352,7 +341,6 @@
   .attendance-page .attendance-areas button:nth-of-type(5) { grid-column: span 3; }
 }
 
-/* Una entrada breve orienta al cambiar de módulo; el contenido ya es visible. */
 .attendance-page { animation: attendance-module-enter 320ms var(--att-ease); }
 @keyframes attendance-module-enter { from { opacity: .45; } to { opacity: 1; } }
 .attendance-page > .page-header { animation: attendance-page-arrive 280ms var(--att-ease); }
@@ -371,13 +359,11 @@
 @keyframes attendance-data-arrive { from { opacity: .45; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes attendance-page-arrive { from { opacity: .8; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
 
-/* La identidad y los días conservan su ancho sin llenar el espacio sobrante. */
 .attendance-page .attendance-timesheet__table { --attendance-person-width: 190px; table-layout: fixed; }
 .attendance-page .attendance-timesheet { width: fit-content; max-width: calc(100% - 32px); }
 .attendance-page .attendance-timesheet__person-column { width: var(--attendance-person-width); }
 .attendance-page .attendance-timesheet__day-column { width: 48px; }
 .attendance-page .attendance-timesheet__total-column { width: 76px; }
-/* Personal: cada dato conserva su columna; las acciones son explícitas. */
 .attendance-page .attendance-people-actions { display: flex; align-items: center; justify-content: center; gap: 8px; }
 .attendance-page .attendance-people-actions .button { flex: none; min-height: 32px; margin: 0; padding-inline: 8px; white-space: nowrap; text-align: center; }
 .attendance-page .attendance-data-table--people .attendance-register__secondary { line-height: 1.4; }

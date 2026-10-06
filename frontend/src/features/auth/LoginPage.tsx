@@ -14,13 +14,10 @@ interface LoginPageProps {
 }
 
 type Feedback = { tone: 'error' | 'success' | 'info'; message: string } | null
-/** Campo señalado por la validación propia del formulario. */
 type InvalidField = 'username' | 'password' | 'new-password' | 'password-confirmation' | 'reset-username' | null
 
-/** Id del aviso, para que el campo señalado lo cite con aria-describedby. */
 const FEEDBACK_ID = 'login-feedback-message'
 const RESET_FEEDBACK_ID = 'login-reset-feedback-message'
-/** Bloqueo temporal informado por el servidor para un usuario concreto. */
 type LoginLock = { username: string; until: number } | null
 
 function formatCountdown(ms: number) {
@@ -28,7 +25,6 @@ function formatCountdown(ms: number) {
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`
 }
 
-/** Aviso de bloqueo con la cuenta regresiva hasta el próximo intento. */
 function LockNotice({ lock, onExpire }: { lock: NonNullable<LoginLock>; onExpire: () => void }) {
   const [now, setNow] = useState(() => Date.now())
   const remaining = lock.until - now
@@ -45,14 +41,13 @@ function LockNotice({ lock, onExpire }: { lock: NonNullable<LoginLock>; onExpire
   const minutes = Math.max(1, Math.ceil(remaining / 60000))
   return <p className="login-notice is-error login-lock" role="alert">
     <span>Demasiados intentos fallidos.</span>
-    {/* El reloj cambia cada segundo: se muestra, pero no se anuncia en cada tic. */}
+    { }
     <span aria-hidden="true">Podrás intentarlo nuevamente en <time className="login-lock__clock">{formatCountdown(remaining)}</time></span>
     <span className="sr-only">Podrás intentarlo nuevamente en {minutes === 1 ? '1 minuto' : `${minutes} minutos`}.</span>
   </p>
 }
 type SubmitPhase = 'idle' | 'pending' | 'success'
 
-/** Tiempo que se ve la confirmación antes de entrar al sistema. */
 const SUCCESS_HOLD_MS = 700
 
 function wait(ms: number) {
@@ -105,7 +100,7 @@ function PasswordInput({ id, label, value, onChange, disabled, autoComplete, inp
         <Icon name={visible ? 'viewOff' : 'view'} size={18} />
       </button>
     </div>
-    {/* Espacio reservado siempre: el aviso aparece sin empujar el formulario. */}
+    { }
     <p id={hintId} className="login-caps" aria-live="polite">{capsLock ? 'Bloq Mayús activado' : ''}</p>
   </div>
 }
@@ -113,7 +108,6 @@ function PasswordInput({ id, label, value, onChange, disabled, autoComplete, inp
 const WEEKDAYS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado']
 const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
 
-/** Saludo según la hora local: la madrugada todavía es de noche. */
 function shiftGreeting(date: Date) {
   const hour = date.getHours()
   if (hour >= 5 && hour < 12) return 'Buenos días'
@@ -121,10 +115,6 @@ function shiftGreeting(date: Date) {
   return 'Buenas noches'
 }
 
-/**
- * Saludo del turno con la fecha y la hora de hoy. Vive aparte para que el
- * reloj, que avanza cada medio minuto, no redibuje el formulario.
- */
 function ShiftGreeting() {
   const [now, setNow] = useState(() => new Date())
 
@@ -142,11 +132,6 @@ function ShiftGreeting() {
   </>
 }
 
-/**
- * Botón de envío como placa troquelada (plantilla A/A/C/C/E del muestrario
- * docs/muestrario-login.html): mientras el servidor responde corren franjas
- * diagonales, sin fingir un porcentaje, y al aprobar se pone verde.
- */
 function SubmitButton({ phase, label, pendingLabel, successLabel, blocked = false }: {
   phase: SubmitPhase
   label: string
@@ -157,8 +142,8 @@ function SubmitButton({ phase, label, pendingLabel, successLabel, blocked = fals
   const text = phase === 'pending' ? pendingLabel : phase === 'success' && successLabel ? successLabel : label
 
   return <button type="submit" className={`login-submit is-${phase}`} disabled={phase !== 'idle' || blocked}>
-    {/* Aprobado: un destello cruza la placa y la flecha avanza, como
-        una puerta que se abre, en lugar de un visto genérico. */}
+    {
+}
     {phase === 'success' && successLabel && <span className="login-submit__sheen" aria-hidden="true" />}
     <span className="login-submit__label" key={text}>
       {text}
@@ -183,7 +168,6 @@ export function LoginPage({ onLoginSuccess, initialMode = 'login' }: LoginPagePr
   const [isLoading, setIsLoading] = useState(false)
   const [phase, setPhase] = useState<SubmitPhase>('idle')
   const [lock, setLock] = useState<LoginLock>(null)
-  // El bloqueo es por usuario: con otro nombre se puede intentar enseguida.
   const activeLock = lock && lock.username === username.trim().toLowerCase() ? lock : null
   const clearLock = useCallback(() => {
     setLock(null)
@@ -193,9 +177,6 @@ export function LoginPage({ onLoginSuccess, initialMode = 'login' }: LoginPagePr
   const passwordInputRef = useRef<HTMLInputElement>(null)
   const resetDialogRef = useRef<HTMLElement>(null)
 
-  /* El login se queda en claro aunque el usuario tenga el tema oscuro (ver
-     shared/theme.ts). El pin vivía sólo en `.login-page`, así que el html y
-     el body seguían oscuros detrás: una losa blanca sobre casi negro. */
   useEffect(() => {
     const root = document.documentElement
     const previous = root.getAttribute('data-surface')
@@ -237,16 +218,6 @@ export function LoginPage({ onLoginSuccess, initialMode = 'login' }: LoginPagePr
     return () => window.removeEventListener('keydown', closeOnEscape)
   }, [isLoading, mode])
 
-  /**
-   * Señala el campo que falta con el vocabulario del producto.
-   *
-   * El formulario llevaba `required` sin `noValidate`, así que la validación
-   * nativa del navegador se disparaba antes del submit y este handler nunca
-   * llegaba a ejecutarse: el mensaje de abajo era código muerto y el usuario
-   * veía la burbuja del navegador, sin estilo y en su idioma. Ahora el
-   * formulario valida aquí y `required` queda sólo como semántica para las
-   * tecnologías de asistencia.
-   */
   const rejectField = useCallback((field: NonNullable<InvalidField>, message: string) => {
     setInvalidField(field)
     setFeedback({ tone: 'error', message })
@@ -273,7 +244,6 @@ export function LoginPage({ onLoginSuccess, initialMode = 'login' }: LoginPagePr
         setPhase('idle')
         setIsLoading(false)
       } else if (auth.authenticated) {
-        // La contraseña no se queda en memoria mientras se ve la confirmación.
         setPassword('')
         setPhase('success')
         await wait(SUCCESS_HOLD_MS)
@@ -297,7 +267,6 @@ export function LoginPage({ onLoginSuccess, initialMode = 'login' }: LoginPagePr
             : 'No pudimos iniciar sesión en este momento. Inténtalo nuevamente.',
         })
       }
-      // Tras un intento fallido la contraseña se escribe de nuevo desde cero.
       setPassword('')
       setPhase('idle')
       setIsLoading(false)
@@ -379,8 +348,8 @@ export function LoginPage({ onLoginSuccess, initialMode = 'login' }: LoginPagePr
           Volver al inicio
         </a>}
 
-        {/* El aviso vive en su propia franja, entre «Volver al inicio» y el
-            saludo: aparecer o desaparecer no mueve el formulario. */}
+        {
+}
         <div className="login-feedback" aria-live="polite" aria-atomic="true">
           {mode === 'login' && activeLock
             ? <LockNotice lock={activeLock} onExpire={clearLock} />

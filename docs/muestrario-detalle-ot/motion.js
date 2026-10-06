@@ -1,4 +1,3 @@
-/* Movimiento de la demostración: visible por petición del usuario y opcional. */
 window.OT_MOTION=(()=>{
   const jobs=new Set();
   const ease=t=>1-Math.pow(1-t,4);

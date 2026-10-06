@@ -9,25 +9,12 @@ import { ATTENDANCE_ISSUE_LABELS, GROUP_LABELS, GROUP_ORDER, type AttendanceGrou
 import { useAttendancePreference } from './useAttendancePreference'
 import { Segmented } from './AttendanceViews'
 
-/**
- * Calendario del mes: feriados y actividad de cada día.
- *
- * Es la vista que pide el trabajo de RR. HH.: qué días no se trabaja, qué días
- * quedaron con jornadas por revisar, y marcar un feriado donde corresponde. Las
- * mismas fechas se ven en el histórico como filas; aquí se ven como mes, que es
- * como se piensa un calendario laboral.
- *
- * El feriado que se marca aquí es el que usan los reportes para separar el
- * trabajo en día no laborable. Los domingos no hacen falta: ya no tienen
- * jornada programada por regla.
- */
 
 interface Holiday { date: string; name: string }
 interface BirthdayPerson { id: number; name: string; group: AttendanceGroup; birth_date: string }
 
 const WEEKDAYS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
 
-/** Hoy en hora de planta, como `AAAA-MM-DD`. */
 const plantToday = () => new Intl.DateTimeFormat('en-CA', {
   timeZone: 'America/Lima', year: 'numeric', month: '2-digit', day: '2-digit',
 }).format(new Date())
@@ -35,7 +22,6 @@ const plantToday = () => new Intl.DateTimeFormat('en-CA', {
 const key = (year: number, month: number, day: number) =>
   `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`
 
-/** Lunes = 0. `getDay()` cuenta desde el domingo y aquí la semana empieza el lunes. */
 const weekIndex = (date: Date) => (date.getDay() + 6) % 7
 
 function monthLabel(year: number, month: number): string {
@@ -43,7 +29,6 @@ function monthLabel(year: number, month: number): string {
   return label.charAt(0).toUpperCase() + label.slice(1)
 }
 
-/** `27/09` */
 const shortDay = (iso: string) => `${iso.slice(8)}/${iso.slice(5, 7)}`
 
 function longDay(iso: string): string {
@@ -94,8 +79,6 @@ export function AttendanceCalendar({ onOpenDay }: { onOpenDay?: (day: string) =>
     return () => { alive = false }
   }, [reload])
 
-  // La actividad sólo existe hasta hoy: un mes futuro se dibuja con sus
-  // feriados y sin cifras, en vez de pedir al servidor un rango imposible.
   const until = to > today ? today : to
   useEffect(() => {
     if (futureMonth) { setDaily([]); setActivityError(null); setActivityLoading(false); return }
@@ -120,7 +103,6 @@ export function AttendanceCalendar({ onOpenDay }: { onOpenDay?: (day: string) =>
     return () => { alive = false }
   }, [selected, from, to, group, reload, today])
 
-  // El padrón trae la fecha de cumpleaños; sólo cuentan los activos.
   useEffect(() => {
     let alive = true
     getJson<{ data: unknown }>('/api/v1/attendance/people')
@@ -148,8 +130,6 @@ export function AttendanceCalendar({ onOpenDay }: { onOpenDay?: (day: string) =>
       ...Array.from({ length: blanks }, () => null),
       ...Array.from({ length: days }, (_, index) => key(year, month, index + 1)),
     ]
-    // La última semana se completa: sin esto el fondo de la cuadrícula asoma
-    // como un bloque gris después del último día.
     return [...filled, ...Array.from({ length: (7 - filled.length % 7) % 7 }, () => null)]
   }, [first, days, year, month])
 
@@ -189,8 +169,6 @@ export function AttendanceCalendar({ onOpenDay }: { onOpenDay?: (day: string) =>
     .filter(day => day.date >= from && day.date <= to)
     .reduce((total, day) => total + (day.to_review ?? day.incomplete + day.no_record), 0)
 
-  // Cumpleaños: de todo el personal activo, sin filtro de grupo ni categoría.
-  // Un 29 de febrero se celebra el 28 cuando el año no es bisiesto.
   const birthdaysByDay = useMemo(() => {
     const byDay = new Map<string, BirthdayPerson[]>()
     const monthKey = String(month + 1).padStart(2, '0')
@@ -311,8 +289,8 @@ export function AttendanceCalendar({ onOpenDay }: { onOpenDay?: (day: string) =>
                       {activity.with_marks ?? activity.total} con marcaciones
                       {review > 0 && <em>{review} por revisar</em>}
                     </span>}
-                    {/* La proporción del día de un vistazo. Repite lo que ya dice el
-                        texto de arriba, así que va oculta a la lectura asistida. */}
+                    {
+}
                     {activity && activity.total > 0 && (
                       <span className="attendance-calendar__meter" aria-hidden="true">
                         {activity.complete > 0 && <span className="is-complete" style={{ flexGrow: activity.complete }} />}

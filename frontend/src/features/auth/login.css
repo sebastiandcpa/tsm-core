@@ -1,8 +1,3 @@
-/* El login se queda en claro a propósito: se usa en planta y en oficina con
-   luz de día (ver shared/theme.ts). Ese pin vivía sólo en `.login-page`, así
-   que con `data-theme="dark"` el documento de alrededor seguía oscuro y la
-   pantalla quedaba como una losa blanca sobre casi negro. `LoginPage` marca
-   el documento mientras está montado y aquí se completa el pin. */
 html[data-surface='login'],
 html[data-surface='login'] body {
   background: #ffffff;
@@ -20,7 +15,6 @@ html[data-surface='login'] body {
   --tsm-fg-faint: #72808a;
   --tsm-fg-disabled: #8b969d;
   --tsm-fg-inverse: #ffffff;
-  /* Azul MES: el mismo acento que se ve al entrar al sistema. */
   --tsm-fg-brand: #24439a;
   --tsm-border: #d5dde1;
   --tsm-border-strong: #b6c2c9;
@@ -54,11 +48,6 @@ html[data-surface='login'] body {
   min-height: 100dvh;
 }
 
-/* Columna del formulario en franjas: «Volver al inicio», el hueco del aviso,
-   la tarjeta y el mismo hueco abajo. La tarjeta queda centrada en el espacio
-   bajo el botón; así, en una laptop de 1366 × 768 con la barra del navegador
-   (unos 657 px útiles), el aviso de dos líneas cabe sin tocar el botón ni el
-   saludo y la página no se desplaza. La escena ocupa todas las franjas. */
 .login-shell {
   position: relative;
   display: grid;
@@ -68,9 +57,6 @@ html[data-surface='login'] body {
   background: var(--tsm-bg-surface);
 }
 
-/* Vuelta a la landing, arriba y alineada con el borde derecho de los campos:
-   el margen es el hueco entre la columna y la tarjeta (ancho de .login-card)
-   más su relleno lateral. */
 .login-home-link {
   position: relative;
   z-index: 1;
@@ -95,8 +81,6 @@ html[data-surface='login'] body {
 .login-home-link svg { width: 1rem; height: 1rem; }
 .login-home-link:focus-visible { outline: 2px solid var(--tsm-border-focus); outline-offset: 2px; }
 
-/* Abarca todas las franjas, así que ya mide lo que la pantalla. Un alto
-   mínimo propio aquí desajusta el reparto de las franjas y la página crece. */
 .login-brand {
   position: relative;
   grid-row: 1 / -1;
@@ -114,10 +98,6 @@ html[data-surface='login'] body {
   content: '';
 }
 
-/* ===== ESCENA DE FABRICACIÓN =====
-   Estática por defecto. `.is-animated` la pone en marcha: el soldador recorre
-   los nudos, saltan chispas y la nave respira. Todo se
-   mueve con transform y opacity. */
 .login-art {
   position: absolute;
   z-index: -2;
@@ -200,9 +180,6 @@ html[data-surface='login'] body {
   padding: clamp(1.5rem, 2.6vw, 2.25rem);
 }
 
-/* Marca discreta: la escena es la protagonista del lado izquierdo. El
-   «TSM CORE» del logo carga el peso abajo a la derecha; se corre un poco a la
-   izquierda para que se vea centrado sobre el lema (centrado óptico). */
 .login-brand__logo {
   display: block;
   translate: -7% 0;
@@ -223,16 +200,8 @@ html[data-surface='login'] body {
   line-height: 1.3;
   text-align: center;
 }
-/* En el lado oscuro el lema va en dos líneas («Manufacturing Execution» y
-   «System»), así el logo queda centrado sobre un bloque compacto. */
 .login-brand__tagline-line { display: block; }
 
-/* ===== FORMULARIO SOBRE EL LIENZO =====
-   El contenedor y el fondo compartían el mismo token, así que la tarjeta no
-   se separaba por tono: lo hacían una hairline y una sombra de 36 px, contra
-   la Hairline-First Rule del sistema. El corte con la ilustración ya separa
-   los dos lados; el formulario se apoya directo, como ya hacía en móvil.
-   `position: relative` se mantiene: el aviso flotante se ancla aquí. */
 .login-card {
   position: relative;
   grid-row: 3;
@@ -247,7 +216,6 @@ html[data-surface='login'] body {
 
 .login-header { margin-bottom: 1.35rem; text-align: center; }
 
-/* Saludo del turno: fecha y hora de hoy sobre el título. */
 .login-header .login-kicker {
   margin: 0 0 .35rem;
   font-size: .8rem;
@@ -291,8 +259,6 @@ html[data-surface='login'] body {
 .login-input-wrap input {
   width: 100%;
   min-width: 0;
-  /* Campos grandes en todo puntero: 48 px y 16 px de texto, cómodos con
-     guantes y en la tablet de planta, y sin el zoom de Safari en iOS. */
   height: 3rem;
   padding: 0 .85rem;
   border: 1px solid var(--tsm-border-strong);
@@ -306,9 +272,6 @@ html[data-surface='login'] body {
   transition: border-color 140ms ease-out, box-shadow 140ms ease-out, background-color 140ms ease-out;
 }
 
-/* Los dos controles centrales de la pantalla tenían el indicador más flojo:
-   un halo al 14% frente al anillo de doble contraste de los botones. Ahora
-   comparten el mismo anillo, que es además lo que especifica DESIGN.md. */
 .login-input-wrap input:focus-visible {
   border-color: var(--tsm-border-focus);
   outline: 2px solid var(--tsm-border-focus);
@@ -349,9 +312,6 @@ html[data-surface='login'] body {
 
 .login-feedback:empty { display: none; }
 
-/* El aviso ocupa la franja entre «Volver al inicio» y el saludo, centrado en
-   alto y alineado con los campos. Flota dentro de ella: aparecer o
-   desaparecer no cambia el alto de la franja ni desplaza el formulario. */
 .login-shell > .login-feedback {
   position: relative;
   z-index: 5;
@@ -375,8 +335,6 @@ html[data-surface='login'] body {
   to { opacity: 1; transform: none; }
 }
 
-/* En pantallas bajas se conserva el hueco del aviso y se permite desplazar
-   la página: nunca debe superponerse al saludo o a un campo. */
 @media (min-width: 48.001rem) and (max-height: 36rem) {
   .login-shell {
     grid-template-rows: 4.75rem minmax(5rem, 1fr) auto minmax(2rem, 1fr);
@@ -410,10 +368,6 @@ html[data-surface='login'] body {
   line-height: 1.05rem;
 }
 
-/* ===== ENVÍO COMO PLACA TROQUELADA =====
-   Esquinas cortadas como una plancha de acero (excepción aprobada a la
-   Short-Radius Rule, sólo en el login; ver DESIGN.md). El recorte se come
-   cualquier anillo exterior, así que el foco se dibuja por dentro. */
 .login-submit {
   position: relative;
   display: inline-flex;
@@ -443,9 +397,6 @@ html[data-surface='login'] body {
   outline-offset: -5px;
 }
 
-/* Verificando: franjas diagonales que corren mientras el servidor responde.
-   No hay porcentaje que fingir. La tesela mide un período de la franja en
-   horizontal (20 px / sen 45°), así el desplazamiento es continuo. */
 .login-submit.is-pending {
   background-image: repeating-linear-gradient(-45deg, rgba(255, 255, 255, .16) 0 10px, transparent 10px 20px);
   background-size: 28.28px 28.28px;
@@ -469,8 +420,6 @@ html[data-surface='login'] body {
   to { opacity: 1; transform: none; }
 }
 
-/* Flecha de entrada: aparece tras el texto y sigue avanzando mientras se
-   abre el sistema. */
 .login-submit__enter {
   width: 1rem;
   height: 1rem;
@@ -489,7 +438,6 @@ html[data-surface='login'] body {
   100% { opacity: 1; transform: translateX(6px); }
 }
 
-/* Destello que recorre la placa aprobada, de izquierda a derecha. */
 .login-submit__sheen {
   position: absolute;
   z-index: -1;
@@ -509,7 +457,6 @@ html[data-surface='login'] body {
 
 .login-submit:active:not(:disabled) { transform: scale(.98); }
 .login-submit:disabled { cursor: not-allowed; opacity: .7; }
-/* Trabajando o aprobado no es «deshabilitado»: el botón conserva su color. */
 .login-submit.is-pending:disabled { cursor: progress; opacity: 1; }
 .login-submit.is-success:disabled { cursor: default; opacity: 1; }
 
@@ -532,9 +479,6 @@ html[data-surface='login'] body {
   text-underline-offset: 3px;
 }
 
-/* Campos, ojo, envío y enlace ya miden 44 px o más en todo puntero. En
-   puntero grueso sólo falta el cierre del modal, que en escritorio es más
-   chico para no competir con el título. */
 @media (pointer: coarse) {
   .login-modal__close { width: 2.75rem; height: 2.75rem; }
 }
@@ -646,8 +590,6 @@ html[data-surface='login'] body {
     justify-self: center;
     padding: 1.75rem 2rem 1rem;
   }
-  /* El aviso tiene una franja propia después del logo. Su espacio queda
-     reservado también vacío, por lo que dos líneas no mueven los campos. */
   .login-shell > .login-feedback {
     position: relative;
     grid-row: 2;
@@ -659,7 +601,6 @@ html[data-surface='login'] body {
     position: static;
     translate: none;
   }
-  /* En una columna vuelve a la esquina de la pantalla, sobre el logo. */
   .login-home-link {
     position: absolute;
     grid-row: auto;

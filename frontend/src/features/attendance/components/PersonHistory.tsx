@@ -27,10 +27,6 @@ function formatDay(key: string): { weekday: string; date: string } {
   }
 }
 
-/**
- * Últimas jornadas de una persona, calculadas por el servidor sobre el
- * histórico real. La comparten el cajón de Hoy y la ficha de Personal.
- */
 export function PersonHistory({ personId, days = 5 }: { personId: number; days?: number }) {
   const [history, setHistory] = useState<AttendanceDayRecord[] | null>(null)
   const [historyError, setHistoryError] = useState(false)

@@ -15,10 +15,8 @@ import {
   type AttendanceGroup, type AttendanceJustification, type JustificationReason,
 } from './types'
 
-/** Estado de una celda, como lo resuelve `services/attendance_timesheet.py`. */
 type CellState = 'OK' | 'LATE' | 'OPEN' | 'OFF' | 'REVIEW' | 'NO_RECORD' | 'JUSTIFIED' | 'ADJUSTED' | 'RESOLVED'
 
-/** Horas que RR. HH. fijó a mano para ese día, con lo que decía el cálculo. */
 interface TimesheetAdjustment {
   jornal_minutes: number
   overtime_minutes: number
@@ -34,7 +32,6 @@ interface TimesheetCell {
   overtime_minutes: number
   special_minutes: number
   late_minutes: number
-  /** Jornal que pide su horario ese día; 0 si no le tocaba trabajar. */
   goal_minutes: number
   first_in: string | null
   last_out: string | null
@@ -81,12 +78,10 @@ const ISSUES: Record<string, string> = {
   OUT_BEFORE_IN: 'Salida antes del ingreso', LATE: 'Ingreso tardío',
   DUPLICATE_MARK: 'Marcación duplicada', INACTIVE_MARK: 'Marcación recibida durante baja', NO_RECORD: 'Sin registro por verificar',
 }
-/** Lo que se escribe en la celda de una jornada justificada, como en la hoja. */
 const REASON_CODES: Record<JustificationReason, string> = {
   OBRA: 'Obra', COMISION: 'Com.', PERMISO: 'P', VACACIONES: 'V', DESCANSO_MEDICO: 'DM', FALTA: 'F', OTRO: 'Otro',
 }
 
-/** Hoy en hora de planta, `AAAA-MM-DD`. */
 const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
 const shift = (key: string, days: number) => {
   const date = new Date(`${key}T12:00:00Z`)
@@ -95,10 +90,6 @@ const shift = (key: string, days: number) => {
 }
 const earlier = (a: string, b: string) => (a < b ? a : b)
 
-/**
- * Rango de la quincena en curso: del 1 al 15, o del 16 a fin de mes. Nunca
- * pasa de hoy: lo que no ha ocurrido no tiene marcaciones que leer.
- */
 export function fortnightRange(key: string): [string, string] {
   const [year, month, day] = key.split('-').map(Number)
   const first = `${key.slice(0, 8)}${day <= 15 ? '01' : '16'}`
@@ -111,7 +102,6 @@ export function weekRange(key: string): [string, string] {
   return [shift(key, -weekday), key]
 }
 
-/** `8` / `7.5` / `0.5`: horas como las escribe el tareo, sin ceros de más. */
 export function hoursOf(minutes: number): string {
   if (!minutes) return ''
   return String(Math.round((minutes / 60) * 100) / 100)
@@ -139,11 +129,6 @@ function describe(person: TimesheetPerson, date: string, cell: TimesheetCell | u
   return parts.join(' · ')
 }
 
-/**
- * Texto de la celda de jornal: la cifra, o lo que la reemplaza. Domingo y
- * feriado no llevan jornal: lo trabajado va en H.S. y suma al dominical, como
- * en la hoja.
- */
 function jornalText(cell: TimesheetCell | undefined, special: boolean): string {
   if (!cell) return ''
   if (cell.adjustment) return special ? '' : hoursOf(cell.jornal_minutes) || '0'
@@ -153,11 +138,6 @@ function jornalText(cell: TimesheetCell | undefined, special: boolean): string {
   return special ? '' : hoursOf(cell.jornal_minutes)
 }
 
-/**
- * Estados que la leyenda deja filtrar. Pulsar uno o varios deja a la vista
- * sólo a quienes los tienen y apaga el resto de celdas: RR. HH. va directo a
- * lo que tiene que corregir.
- */
 const FOCUSABLE: { state: CellState; label: string }[] = [
   { state: 'REVIEW', label: 'Marcaciones incompletas' },
   { state: 'NO_RECORD', label: 'Sin marcaciones (s/m)' },
@@ -170,11 +150,6 @@ const FOCUSABLE: { state: CellState; label: string }[] = [
 
 const minutesFromHours = (value: string) => Math.round(Math.max(0, Number(value.replace(',', '.')) || 0) * 60)
 
-/**
- * Horas del día en el tareo. Muestra lo que marcó el terminal, el motivo que
- * alguien registró y deja fijar las horas que se pagan ese día. Las
- * marcaciones no se tocan: el ajuste se guarda al lado y se puede deshacer.
- */
 function DayHoursEditor({ person, date, cell, special, onDone }: {
   person: TimesheetPerson
   date: string
@@ -260,11 +235,6 @@ function DayHoursEditor({ person, date, cell, special, onDone }: {
   </form>
 }
 
-/**
- * Dar de baja o volver a activar desde el tareo. La baja no borra nada: saca a
- * la persona del tablero y conserva las marcaciones. Una nueva marcación no
- * anula la baja manual.
- */
 function PersonStatus({ person, onDone }: { person: TimesheetPerson; onDone: () => void }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<Error | null>(null)
@@ -310,20 +280,12 @@ function PersonStatus({ person, onDone }: { person: TimesheetPerson; onDone: () 
   </div>
 }
 
-/**
- * Tareo: una fila por persona y, por cada día, su jornal y sus horas extras,
- * con los totales al final —horas normales, extras y dominical— como la hoja
- * que RR. HH. llenaba a mano. Todo sale de las marcaciones con el horario de
- * cada persona. Lo que no cuadra se pinta para revisarlo: RR. HH. sólo mira
- * esas celdas.
- */
 export function AttendanceTimesheet() {
   const canJustify = useCan(ATTENDANCE_JUSTIFY_PERMISSION)
   const canApprove = useCan('attendance.approve')
   const canManage = useCan('attendance.manage')
   const [managing, setManaging] = useState<TimesheetPerson | null>(null)
   const [group, setGroup] = useAttendancePreference('timesheet.group', 'PRODUCTION')
-  // La hoja abre la quincena en curso; conserva el periodo elegido previamente.
   const [period, setPeriod] = useAttendancePreference<Period>('timesheet.period', 'fortnight')
   const [range, setRange] = useAttendancePreference<[string, string]>('timesheet.range', () => fortnightRange(today()))
   useEffect(() => {
@@ -339,8 +301,6 @@ export function AttendanceTimesheet() {
     if (next === 'week') setRange(weekRange(today()))
     if (next === 'fortnight') setRange(fortnightRange(today()))
   }
-  // Las fechas se escriben primero y se aplican juntas: elegir «Desde» no
-  // debe recargar la tabla antes de haber elegido «Hasta».
   const [draft, setDraft] = useState<[string, string]>(range)
   useEffect(() => { setDraft(range) }, [range])
   const pending = draft[0] !== range[0] || draft[1] !== range[1]
@@ -419,7 +379,6 @@ export function AttendanceTimesheet() {
   async function downloadSheet() {
     setDownloading(true); setPeriodError(null); setDownloadNotice('')
     try {
-      // Descarga el grupo completo, incluso si hay filtros visuales activos.
       const query = new URLSearchParams({ from, to, group, include_inactive: String(includeInactive), kind: 'timesheet' })
       const { data: report } = await getJson<{ data: AttendanceExport }>(`/api/v1/attendance/report?${query}`)
       const sameHalf = report.from.slice(0, 7) === report.to.slice(0, 7)

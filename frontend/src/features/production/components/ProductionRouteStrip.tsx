@@ -14,10 +14,6 @@ interface ProductionRouteRibbonProps {
   onConfigure?: (trigger: HTMLButtonElement) => void
 }
 
-/**
- * Ultra-compact 36px route & flow ribbon that sits cleanly above the matrix,
- * replacing the historical 220px-tall panel and saving over 200px of vertical height.
- */
 export function ProductionRouteRibbon({
   steps,
   routeLabel,
@@ -37,8 +33,6 @@ export function ProductionRouteRibbon({
   const configureLabel = state === 'LEGACY' || state === 'UNCONFIGURED'
     ? 'Crear ruta propia'
     : 'Editar ruta'
-  // A migrated OT has a route but no weights, and its total is 0 only because
-  // nobody ever declared one. Printing that would read as a configured zero.
   const declaresWeights = steps.some((step) => step.weight != null)
   return (
     <div className="production-route-ribbon" aria-label="Ruta de fabricación">
@@ -96,10 +90,6 @@ interface ProductionProcessSidebarProps {
   processes: ProductionProcessSummary[]
 }
 
-/**
- * Compact per-process progress widget positioned in the left rail below
- * Packing Lists y sites, utilizing previously empty sidebar space.
- */
 export function ProductionProcessSidebar({ processes }: ProductionProcessSidebarProps) {
   return (
     <article className="production-rail production-process-sidebar" aria-label="Avance global por proceso">
@@ -145,9 +135,6 @@ interface ProductionRouteStripProps {
   routeNames: string[]
 }
 
-/**
- * Kept for backward compatibility if referenced elsewhere.
- */
 export function ProductionRouteStrip({ steps, processes, routeNames }: ProductionRouteStripProps) {
   const routeLabel = routeNames.length > 0 ? routeNames.join(' · ') : 'Sin ruta asignada'
   return (
@@ -156,4 +143,3 @@ export function ProductionRouteStrip({ steps, processes, routeNames }: Productio
     </div>
   )
 }
-

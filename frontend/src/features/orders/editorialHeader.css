@@ -10,7 +10,6 @@
 .editorial-header__sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 @keyframes editorial-header-fill { from { transform: scaleX(0); transform-origin: left; } }
 @media (max-width: 680px) { .editorial-header__toolbar { flex-wrap: wrap; gap: 8px; } .editorial-header__toolbar .header-concept__actions { width: 100%; gap: 6px; } .editorial-header__toolbar .button { min-height: 44px; padding-inline: 8px; font-size: 12px; } }
-/* Compact editorial identity; full OT data belongs to the readers below. */
 .header-concept--E { --editorial-ease: cubic-bezier(.16,1,.3,1); display: grid; gap: 12px; }
 .editorial-header__story { display: grid; grid-template-columns: minmax(0,1.2fr) minmax(0,.8fr); min-height: 180px; border-radius: 14px; background: var(--tsm-bg-surface); overflow: hidden; }
 .editorial-header__story--without-photo { grid-template-columns: minmax(0,1fr); min-height: 0; }

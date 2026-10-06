@@ -1,33 +1,17 @@
-/* ===== SHARED UI FOUNDATION =====
-   Low-level primitives that survive the workspace unification. The page,
-   header, panel, toolbar, table and state vocabulary now lives in
-   workspace.css; only these two rules remain global here. */
 
-/* ===== ICON DEFAULT SIZE =====
-   Icon.tsx always applies this class so an svg never falls back to the
-   browser-default intrinsic size (300x150) when a container-specific
-   rule is missing. Call sites can still override via className/style. */
 .icon { width: 16px; height: 16px; flex-shrink: 0; }
 
-/* ===== SURFACE / PANEL ===== */
 .surface { background: var(--tsm-surface); border: 1px solid var(--tsm-line-panel); border-radius: var(--tsm-radius-workspace-panel); box-shadow: var(--tsm-shadow-panel); }
 
-/* ===== EYEBROW ===== */
 .eyebrow { color: var(--color-muted) !important; font-size: var(--tsm-type-caption); font-weight: 600; letter-spacing: .01em; text-transform: none; }
 
-/* The application shell (sidebar, header, main column) lives in
-   styles/shell.css. The horizontal topbar + nav band it replaced was
-   removed here rather than left as dead rules.
-*/
 
-/* ===== PAGE STRUCTURES ===== */
 .page-stack {
   display: grid;
   width: 100%;
   gap: 10px;
 }
 
-/* ===== SHARED BUTTONS ===== */
 .button {
   display: inline-flex;
   align-items: center;
@@ -84,7 +68,6 @@
   box-shadow: var(--focus-ring);
 }
 
-/* ===== PAGE STATE & SKELETONS ===== */
 .page-state {
   display: grid;
   place-items: center;
@@ -146,7 +129,6 @@
 .api-error-notice p { margin: 2px 0 0; color: inherit; font-size: 12px; line-height: 1.45; }
 .api-error-notice .button { flex: 0 0 auto; }
 .api-error-notice__actions { display: flex; flex: 0 0 auto; flex-wrap: wrap; gap: 6px; }
-/* El X-Request-ID abreviado: lo que la persona dicta y lo que se busca en el log. */
 .page-state .page-state__reference,
 .api-error-notice .api-error-notice__reference { color: var(--tsm-fg-subtle); font-size: 11.5px; }
 .page-state__reference code,
@@ -192,10 +174,3 @@
   padding: 10px 8px;
   border-bottom: 1px solid var(--color-border);
 }
-
-/* ===== RESPONSIVE =====
-   Order of sacrifice: page context text → brand wordmark → user copy →
-   nav padding → the whole module-nav band collapses into the hamburger
-   overlay (React's own mechanism — the historical shell let its nav strip
-   scroll horizontally instead, but a slide-out overlay is what the rest of
-   this app already uses, so functionality wins over that one old detail). */

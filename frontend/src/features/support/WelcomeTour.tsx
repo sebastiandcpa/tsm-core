@@ -15,7 +15,6 @@ const SPOT_PADDING = 6
 const CARD_GAP = 14
 const EDGE = 12
 
-/** Visible de verdad: con tamaño, dentro de la ventana y sin `visibility: hidden`. */
 function isShown(element: Element): boolean {
   const rect = element.getBoundingClientRect()
   if (rect.width <= 0 || rect.height <= 0) return false
@@ -49,12 +48,6 @@ function spotOf(element: Element | null): Spot | null {
   }
 }
 
-/**
- * Recorrido de bienvenida: una tarjeta por paso que señala el elemento real
- * de la barra. No inventa datos ni pantallas de ejemplo: si un elemento no
- * está a la vista —el menú plegado en un teléfono— señala el botón del menú
- * y lo dice. Escape u «Omitir» lo cierran; las flechas avanzan y retroceden.
- */
 export function WelcomeTour({ steps, onFinish }: { steps: TourStep[]; onFinish: (outcome: Outcome) => void }) {
   const [index, setIndex] = useState(0)
   const [spot, setSpot] = useState<Spot | null>(null)
@@ -88,7 +81,6 @@ export function WelcomeTour({ steps, onFinish }: { steps: TourStep[]; onFinish: 
     }
   }, [measure])
 
-  // Cada paso nuevo se anuncia: el foco va a su título.
   useEffect(() => {
     if (index > 0) titleRef.current?.focus({ preventScroll: true })
   }, [index])

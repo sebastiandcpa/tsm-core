@@ -8,7 +8,6 @@ interface RequirementItemsEditorProps {
   rows: RequirementDetailDraft[]
   onChange: (rows: RequirementDetailDraft[]) => void
   disabled?: boolean
-  /** Índices con error de validación, para marcar la fila. */
   invalidRows?: Set<number>
 }
 
@@ -16,13 +15,6 @@ export function emptyRow(): RequirementDetailDraft {
   return { nombre: '', descripcion: '', cantidad: '', unidad: '', estatus: 'PENDIENTE' }
 }
 
-/**
- * Editor de líneas compartido por Compra y Servicio.
- *
- * La cabecera, las validaciones y la estructura son las mismas; lo único que
- * cambia son las columnas dependientes del tipo: una compra pide cantidad y
- * unidad, un servicio pide alcance. No existen dos formularios paralelos.
- */
 export function RequirementItemsEditor({
   tipo, rows, onChange, disabled = false, invalidRows,
 }: RequirementItemsEditorProps) {
@@ -62,8 +54,8 @@ export function RequirementItemsEditor({
             <tr>
               <th scope="col">{isPurchase ? 'Producto' : 'Servicio'}</th>
               <th scope="col">{isPurchase ? 'Descripción / Especificación' : 'Descripción / Alcance'}</th>
-              {/* Cantidad y unidad no describen nada en un servicio, así que
-                  no se muestran en vez de pedir datos sin sentido. */}
+              {
+}
               {isPurchase && <th scope="col" className="col-num">Cantidad</th>}
               {isPurchase && <th scope="col">Unidad</th>}
               <th scope="col" className="col-status">Estado</th>

@@ -17,15 +17,12 @@ const PAGE_SIZE = 25
 const kilograms = new Intl.NumberFormat('es-PE', { maximumFractionDigits: 1 })
 const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'set', 'oct', 'nov', 'dic']
 
-// Día de planta (Lima): las fechas del plan son días, no instantes, y la
-// señal del servidor usa el mismo calendario.
 function plantToday() {
   return new Intl.DateTimeFormat('en-CA', {
     timeZone: 'America/Lima', year: 'numeric', month: '2-digit', day: '2-digit',
   }).format(new Date())
 }
 
-/** Días desde la época para comparar fechas ISO sin horas. */
 function dayNumber(value: string) {
   return Math.round(Date.UTC(Number(value.slice(0, 4)), Number(value.slice(5, 7)) - 1, Number(value.slice(8, 10))) / 86_400_000)
 }
@@ -81,10 +78,6 @@ function commitmentOf(order: PlanningOrderRow) {
   return order.comp_termino_vigente || order.comp_termino_original
 }
 
-/**
- * Avance esperado hoy según el plan, con la misma regla lineal que el
- * servidor usa para la señal En riesgo. Sólo dibuja una marca; no cambia la señal.
- */
 function expectedProgress(order: PlanningOrderRow, today: string) {
   if (!['EN_PLAN', 'EN_RIESGO', 'ATRASADA'].includes(order.risk)) return null
   if (!order.plan_inicio_fabricacion || !order.plan_termino_fabricacion) return null

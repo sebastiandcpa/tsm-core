@@ -1,29 +1,5 @@
 import { useLayoutEffect, type RefObject } from 'react'
 
-/**
- * Movimiento de la landing, todo en un solo efecto y sin estado de React.
- *
- * El scroll dispara decenas de eventos por segundo; pasarlos por `setState`
- * volvería a pintar la página entera en cada uno. Aquí sólo se escriben clases
- * y variables CSS sobre el DOM ya montado, y CSS hace el resto.
- *
- * Cuatro piezas:
- *
- * - `[data-reveal]`: el bloque entra cuando aparece en pantalla. Sólo se oculta
- *   cuando el efecto ya corre; sin JS todo queda visible.
- * - `[data-scrub]`: recibe `--p`, de 0 a 1, según cuánto ha recorrido la
- *   pantalla sobre él. Con `data-scrub="pin"` el recorrido es el de una
- *   sección alta con un hijo `sticky`.
- * - `[data-story]`: la sección fija de «Cómo funciona». Marca el paso activo
- *   y acumula `is-step-1…3` para que la OT de ejemplo se arme por etapas.
- *   Si el contenido no cabe en el viewport, muestra el esquema completo en el
- *   flujo normal de la página.
- * - Cabecera: `landing--scrolled`, `--landing-progress` y el subrayado de la
- *   sección visible en la navegación.
- *
- * El movimiento corre siempre, aunque el sistema operativo pida reducirlo:
- * es una decisión de producto (ver `styles/motionPolicy.test.ts`).
- */
 export function useLandingMotion(rootRef: RefObject<HTMLElement | null>) {
   useLayoutEffect(() => {
     const root = rootRef.current
@@ -75,16 +51,12 @@ export function useLandingMotion(rootRef: RefObject<HTMLElement | null>) {
     }
 
     const fitStory = () => {
-      // En una columna se lee de corrido: no retener el gesto táctil durante
-      // varias pantallas ni medir una composición que no va a quedar fija.
       if (compactViewport()) {
         storyMotion = false
         root.classList.remove('landing--story-motion')
         setStep(steps.length - 1)
         return
       }
-      // Medir la composición fija antes de activarla evita recortes también
-      // con zoom, fuentes de respaldo y teléfonos en horizontal.
       root.classList.add('landing--story-motion')
       const top = parseFloat(getComputedStyle(root).getPropertyValue('--landing-sticky-top')) || 0
       storyMotion = !!storyGrid
@@ -115,8 +87,6 @@ export function useLandingMotion(rootRef: RefObject<HTMLElement | null>) {
       const viewport = window.innerHeight
       const scrollY = window.scrollY
       const max = document.documentElement.scrollHeight - viewport
-      // Primero se lee toda la geometría; después se escriben las variables.
-      // Alternar ambas operaciones obligaba a recalcular el layout por foto.
       const measurements = []
       for (const element of compactViewport() ? [] : scrubs) {
         if (element === story && !storyMotion) continue
@@ -141,7 +111,6 @@ export function useLandingMotion(rootRef: RefObject<HTMLElement | null>) {
         element.style.setProperty('--p', progress.toFixed(4))
         if (element === story) setStep(Math.min(steps.length - 1, Math.floor(progress * steps.length)))
       }
-      // La variable vive en la barra, para no invalidar estilos de toda la página.
       progressBar?.style.setProperty('--landing-progress', max > 0 ? (scrollY / max).toFixed(4) : '0')
       root.classList.toggle('landing--scrolled', scrollY > 24)
       spy(found)

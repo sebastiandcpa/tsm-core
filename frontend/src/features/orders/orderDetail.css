@@ -1,4 +1,3 @@
-/* Detalle por OT: combinación elegida el 2026-10-03. Todo queda limitado a esta ruta. */
 .ot-detail :is(.status-badge, .workspace-severity, .workspace-person__role) {
   border-radius: 3px;
 }
@@ -247,7 +246,6 @@
   .ot-detail .ot-kpi:nth-child(odd) { padding-left: 0; }
   .ot-detail .ot-kpi:nth-child(even) { border-left: 1px solid color-mix(in srgb, var(--tsm-fg-on-plate) 18%, transparent); }
   .ot-detail .ot-kpi:first-child { grid-column: 1/-1; padding: 0 0 12px; border-bottom: 1px solid color-mix(in srgb, var(--tsm-fg-on-plate) 18%, transparent); }
-  /* El estado ya aparece junto al número y el inicio se conserva en Fechas. */
   .ot-detail .ot-kpi:nth-child(2) { display: none; }
   .ot-detail .ot-kpi:nth-child(3) { padding-left: 0; border-left: 0; }
   .ot-detail .ot-kpi:nth-child(4), .ot-detail .ot-kpi:nth-child(5) { padding-left: 10px; border-left: 1px solid color-mix(in srgb, var(--tsm-fg-on-plate) 18%, transparent); }

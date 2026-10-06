@@ -1,4 +1,3 @@
-/* Datos sintéticos. Ningún registro procede de la base del MES. */
 window.OT_DEMO_SEED = (() => {
   const processes = ['Habilitado','Armado','Soldadura','Limpieza','Galvanizado','Liberación'];
   const names = ['José Muñoz','Ana Castañeda','Luis Ramírez','René Peña','Miguel Núñez','María Quispe'];
@@ -29,7 +28,6 @@ window.OT_DEMO_SEED = (() => {
   const empty=clone(pending);Object.assign(empty,{id:'2026-0148',client:'TRICOM',description:'Estructuras menores para ampliación de estación',docStart:'2026-10-02',docEnd:'',note:'',quantity:null,delivery:'',area:'',subots:[],scope:[],origin:null,history:[],messages:[]});
   const done=clone(rich);Object.assign(done,{id:'2026-0119',client:'EQUANS Perú',description:'Pórticos y soportes galvanizados para subestación Chilca',status:'Terminado',operational:'Completada',progress:100,completed:24,start:'2026-09-01',end:'2026-09-24',dispatch:'2026-09-25',dispatched:true,docStart:'2026-08-28',docEnd:'2026-09-26',note:'Producción completada. Despacho confirmado por logística.'});done.processes.forEach(p=>p.progress=100);done.lots.forEach(l=>{l.name=l.name.replace('0133','0119');l.progress=100;l.completed=l.count;l.inProgress=0;l.pending=0;l.status='Terminado';l.processes=l.processes.map(()=>100)});done.people.forEach(p=>{p.state='Sin sesión activa';p.session='Última sesión: 24 sep., 16:35'});done.photos=done.photos.slice(0,4).map(p=>({...p,date:'2026-09-24'}));done.incidents=[];
   const paused=clone(rich);Object.assign(paused,{id:'2026-0124',client:'EQUANS CAM',description:'Estructuras metálicas para línea de transmisión y subestación',status:'En Proceso',operational:'En pausa',progress:36.1,completed:0,docEnd:'2026-10-01',end:'2026-09-30',dispatch:'2026-10-02',overdue:true,note:'En pausa por falta de placas de anclaje. El término documental ya venció.'});paused.processes=processes.map((name,i)=>({name,progress:[100,75,25,16.7,0,0][i]}));paused.lots.forEach(l=>{l.completed=0;l.progress=l.id===1?39.6:29.2;l.status='En pausa'});paused.people.forEach(p=>{p.state='Pausado';p.session='Pausada desde 01 oct., 15:20'});
-  // El tareo detallado de la OT principal suma exactamente los KPI publicados.
   rich.labor = [0,1,2].flatMap(j=>processes.map((process,i)=>({id:j*6+i+1,day:['2026-09-30','2026-10-01','2026-10-02'][j],name:names[i],job:jobs[i],process,structure:i<4?'T02':'T04',normal:[20,20,21,10,8,5][i],extra:[1,2,3.5,2,2,1][i]})));
   done.labor=clone(rich.labor).map(r=>({...r,day:r.day.replace('2026-09-30','2026-09-22').replace('2026-10-01','2026-09-23').replace('2026-10-02','2026-09-24')}));paused.labor=clone(rich.labor).filter(r=>r.day!=='2026-10-02');paused.normal=168;paused.extra=23;paused.hours=191;paused.cost=4495.2;
   [rich,done,paused].forEach(o=>{
@@ -44,7 +42,6 @@ window.OT_DEMO_SEED = (() => {
   paused.lots.forEach(l=>{l.inProgress=l.count-l.pending;l.processes=[100,75,l.id===1?37.5:0,l.id===1?25:0,0,0]});
   done.history=[{title:'Despacho confirmado',text:'24 elementos completados y entregados. Registro de ejemplo.',date:'25 sep., 10:20',icon:'delivery'},{title:'Producción completada',text:'Liberación y cierre de fabricación registrados.',date:'24 sep., 16:35',icon:'check'}];
   done.messages=done.messages.map(m=>({...m,date:'24 sep., 11:32'}));
-  // Cada orden lleva sus propias referencias, sin arrastrar las de la OT principal.
   const fixedDone=JSON.parse(JSON.stringify(done).replaceAll('0133','0119'));
   const fixedPaused=JSON.parse(JSON.stringify(paused).replaceAll('0133','0124'));
   fixedDone.origin.number='OT 119-2026';fixedDone.origin.emission='2026-08-28';fixedPaused.origin.number='OT 124-2026';

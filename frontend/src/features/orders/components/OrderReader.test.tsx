@@ -25,7 +25,6 @@ it('al cambiar a una lectura corta conserva espacio para el viewport, incluido e
   expect(reader.style.minHeight).toBe('651px')
   expect(scroll).not.toHaveBeenCalled()
 
-  // Al volver estando arriba, no se conserva el espacio de la lectura anterior.
   vi.spyOn(window, 'scrollY', 'get').mockReturnValue(0)
   await userEvent.click(screen.getByRole('button', { name: 'Suministro' }))
   expect(reader.style.minHeight).toBe('')

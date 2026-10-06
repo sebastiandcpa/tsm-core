@@ -23,7 +23,6 @@ import { OrderWorkspacePage } from './features/orders/OrderWorkspacePage'
 import type { OrderWorkspace, OrderIncident } from './features/orders/types'
 import type { OrderScope } from './features/orders/scope/types'
 
-// Vista aislada para revisar el diseño. Ninguna petición llega al servidor.
 const orderId = 7
 const orderNumber = '2026-0138'
 const workspace: OrderWorkspace = {
@@ -119,7 +118,6 @@ const deny = (): Response => ({
   json: async () => ({ error: 'Vista de ejemplo: los cambios están desactivados.' }),
 }) as Response
 
-// Reparte las cifras ficticias entre días para poder probar filtros combinados.
 const mockDailyLabor = [
   { personal_id: 12, nombre: 'Rosa Quispe', puesto: 'Armadora', proceso_id: 1, proceso: 'Armado', normal: 80, extra: 4, days: 10, start: 0, rate: 12 },
   { personal_id: 12, nombre: 'Rosa Quispe', puesto: 'Armadora', proceso_id: 3, proceso: 'Habilitado', normal: 48, extra: 0, days: 6, start: 10, rate: 12 },
@@ -175,7 +173,6 @@ if (previewEmpty) {
   scope.estructuras = []; scope.alcances = []; scope.sub_ots = []; scope.tipos = []; incidents.splice(0)
 }
 
-// The app path uses the production header and API contract against isolated fixtures.
 const coverKey = `tsm-app-preview-cover:${orderNumber}`
 const referencePhotos = (workspace.tracking.photos || []).map(photo => ({
   id: `reference-${photo.id}`, name: `${photo.name}.webp`, mime_type: 'image/webp',

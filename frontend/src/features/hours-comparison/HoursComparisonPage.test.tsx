@@ -61,7 +61,6 @@ it('pone lado a lado el marcador y la OT y pinta sólo lo que no cuadra', async 
   expect(within(carlos).getAllByRole('cell')[1].textContent).toBe('—')
   expect(screen.getByText(/3 personas de Producción no tienen categoría/)).toBeTruthy()
   expect(screen.getByText(/TORRES CARLOS \(8 h\)/)).toBeTruthy()
-  // Quien sólo consulta no puede cambiar quién es quién.
   expect(screen.queryByText('Vincular con Personal de producción')).toBeNull()
 }, 20_000)
 

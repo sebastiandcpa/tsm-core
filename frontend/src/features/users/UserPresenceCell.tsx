@@ -1,7 +1,6 @@
 import { formatBusinessDateTime, formatRelativeBusinessTime } from '../../shared/businessTime'
 import type { UserData } from './api'
 
-/** Minutos desde un instante ISO, sin negativos por relojes desfasados. */
 function minutesSince(value: string | null | undefined) {
   if (!value) return null
   const time = new Date(value).getTime()
@@ -16,11 +15,6 @@ function idleLabel(minutes: number | null) {
   return `hace ${hours} h`
 }
 
-/**
- * Conexión de la cuenta. El estado lo decide el servidor; aquí sólo se
- * redacta. Sin pulso registrado se cae al último inicio de sesión, que es el
- * dato que la columna mostraba antes.
- */
 export function UserPresenceCell({ user }: { user: UserData }) {
   const presence = user.presencia
   const state = presence?.estado ?? 'desconectado'

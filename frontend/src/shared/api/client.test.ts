@@ -123,7 +123,6 @@ describe('diagnóstico de peticiones', () => {
 })
 
 describe('límite de espera y datos del error', () => {
-  /** Un servidor que nunca responde: sólo termina si se aborta la señal. */
   function hangingFetch() {
     return vi.fn((_input: RequestInfo | URL, init?: RequestInit) => new Promise<Response>((_resolve, reject) => {
       init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))

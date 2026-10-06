@@ -34,8 +34,6 @@ function subtractDays(value: Date, days: number) {
 
 export function periodRange(preset: Exclude<DashboardPeriodPreset, 'custom'>, today = new Date()): DashboardPeriodRange {
   const reference = localDate(today)
-  // “Estado actual” leaves every current-state metric unbounded. The hidden
-  // 14-day range remains only for the compact labor/activity section.
   const days = preset === '7d' ? 7 : preset === '30d' ? 30 : 14
   return { from: formatLocalDate(subtractDays(reference, days - 1)), to: formatLocalDate(reference) }
 }

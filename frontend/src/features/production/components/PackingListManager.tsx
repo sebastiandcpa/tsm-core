@@ -130,9 +130,6 @@ export function PackingListManager({
     </div>
   }
 
-  // A workspace reload after route activation replaces the selected object but
-  // keeps its id. Keying this reset to the id preserves a locally validated
-  // Excel while the shared route editor opens, saves and closes.
   useEffect(() => {
     setName(selected?.name ?? '')
     setSite(selected?.site ?? '')

@@ -1,6 +1,5 @@
 import { forwardRef, useId } from 'react'
 
-/** Accept clock notation or digits from a phone's numeric keyboard. */
 export function normalizeClock(value: string): string | null {
   const match = value.trim().match(/^(\d{1,2}):(\d{2})$/)
   let hour: number

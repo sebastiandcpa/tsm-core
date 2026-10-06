@@ -8,13 +8,6 @@ import type { CurrentUser } from '../../shared/types'
 import { SettingsPage } from './SettingsPage'
 import { formatRelativeBusinessTime } from '../../shared/businessTime'
 
-/**
- * Último acceso en Administración → Usuarios.
- *
- * Es el inicio de sesión de la cuenta, no una señal de «en línea» ni la sesión
- * de fabricación de un operario. Una cuenta que nunca entró se dice así:
- * «Nunca», sin fecha inventada.
- */
 
 function user(): CurrentUser {
   return {
@@ -94,7 +87,6 @@ describe('Último acceso en Administración', () => {
 
     const row = (await screen.findByRole('row', { name: /Usuario nuevo/ }))
     expect(within(row).getByText('Nunca')).toBeTruthy()
-    // Sin fecha no hay tooltip que prometa un instante inexistente.
     expect(within(row).getByText('Nunca').getAttribute('title')).toBeNull()
   })
 
@@ -110,9 +102,7 @@ describe('Último acceso en Administración', () => {
   })
 
   it('usa el mismo formateador del proyecto para cada distancia', () => {
-    // Una sola implementación de formato: la de shared/businessTime.
     expect(formatRelativeBusinessTime(isoMinutesAgo(2))).toBe('Hace 2 min')
-    // Dos horas pueden caer ayer si la suite corre después de medianoche en Lima.
     expect(formatRelativeBusinessTime(isoMinutesAgo(120))).toMatch(/^(Hace 2 h|Ayer, )/)
     expect(formatRelativeBusinessTime(null)).toBeNull()
     const older = formatRelativeBusinessTime(new Date(Date.now() - 5 * 86400000))
@@ -131,7 +121,6 @@ describe('Último acceso en Administración', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Editar usuario' })
     const line = within(dialog).getByText(/Último inicio de sesión/)
     expect(line.textContent).toMatch(/\d{4}/)
-    // No es un campo del formulario: no hay entrada editable para esa fecha.
     expect(within(dialog).queryByLabelText(/Último/i)).toBeNull()
   })
 
@@ -173,7 +162,6 @@ describe('Último acceso en Administración', () => {
     expect(within(idle).getByText('Ausente')).toBeTruthy()
     expect(within(idle).getByText('· hace 40 min')).toBeTruthy()
 
-    // Desconectado: su última señal, no el último inicio de sesión.
     const offline = screen.getByRole('row', { name: /Dora Desconectada/ })
     expect(within(offline).getByText(formatRelativeBusinessTime(offlineSince)!)).toBeTruthy()
 

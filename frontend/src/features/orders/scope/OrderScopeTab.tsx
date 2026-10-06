@@ -47,7 +47,6 @@ const STATE_LABEL: Record<ScopeItem['estado'], string> = {
   RETIRADO: 'Retirado',
 }
 
-/** Filtro de la tabla de estructuras: todas, un tipo o las que no tienen tipo. */
 type TypeFilter = 'all' | 'none' | number
 
 function Alerts({ alerts }: { alerts: ScopeAlert[] }) {
@@ -118,13 +117,7 @@ function ScopeGuide({ scope, open }: { scope: OrderScope; open: Open }) {
   </section>
 }
 
-// --- Resumen ---------------------------------------------------------------------
 
-/**
- * Cuatro lecturas en un solo riel: lo confirmado frente al documento, cuántas
- * estructuras y de qué tipo, cuántas tienen site y qué falta revisar. Todo
- * sale de los datos del alcance; nada se estima.
- */
 function ScopeSummary({ scope }: { scope: OrderScope }) {
   const live = scope.alcances.filter((item) => item.estado !== 'RETIRADO')
   const confirmed = live.filter((item) => item.estado === 'CONFIRMADO')
@@ -162,7 +155,6 @@ function ScopeSummary({ scope }: { scope: OrderScope }) {
   </section>
 }
 
-// --- Alcance confirmado -----------------------------------------------------------
 
 function ScopeItemsPanel({ scope, open }: { scope: OrderScope; open: Open }) {
   const { permisos } = scope
@@ -246,7 +238,6 @@ function ScopeItemsPanel({ scope, open }: { scope: OrderScope; open: Open }) {
   </section>
 }
 
-// --- Tipos y plantillas ------------------------------------------------------------
 
 function TypesPanel({ scope, open }: { scope: OrderScope; open: Open }) {
   const types = scope.tipos ?? []
@@ -292,7 +283,6 @@ function TypesPanel({ scope, open }: { scope: OrderScope; open: Open }) {
   </section>
 }
 
-// --- Estructuras -------------------------------------------------------------------
 
 function StructuresPanel({ scope, open, presentation = 'table' }: { scope: OrderScope; open: Open; presentation?: 'table' | 'reader' }) {
   const canEdit = scope.permisos.editar
@@ -304,7 +294,6 @@ function StructuresPanel({ scope, open, presentation = 'table' }: { scope: Order
   const structuredItems = scope.alcances.filter((item) => item.granularidad === 'ESTRUCTURAS' && item.estado !== 'RETIRADO')
 
   useEffect(() => {
-    // Tras una recarga la selección conserva sólo estructuras que siguen activas.
     const alive = new Set(scope.estructuras.filter((row) => row.estado === 'ACTIVA').map((row) => row.id))
     setSelected((current) => new Set([...current].filter((id) => alive.has(id))))
   }, [scope.estructuras])
@@ -475,11 +464,6 @@ function StructuresPanel({ scope, open, presentation = 'table' }: { scope: Order
   </section>
 }
 
-/**
- * Alcance operativo de la OT: qué se fabrica, cuánto se confirmó frente al
- * documento, de qué tipo es cada estructura y a qué site va. No registra
- * avance: eso vive en Producción, junto a la matriz.
- */
 export function OrderScopeTab({ orderId, presentation = 'table' }: { orderId: number; presentation?: 'table' | 'reader' }) {
   const [scope, setScope] = useState<OrderScope | null>(null)
   const [error, setError] = useState<Error | null>(null)

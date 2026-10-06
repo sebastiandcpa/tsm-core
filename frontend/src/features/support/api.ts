@@ -37,7 +37,6 @@ export async function updateSupportReport(id: number, payload: { state: SupportR
   return (await patchJson<{ data: SupportReport }>(`${BASE}/${id}`, payload)).data
 }
 
-/** Marca el recorrido como terminado u omitido. Es informativo: si falla, no se insiste. */
 export async function finishTour(tour: string, outcome: 'completed' | 'skipped') {
   return (await postJson<{ data: Record<string, { pending: boolean; version: number }> }>(
     `/api/v1/onboarding/${encodeURIComponent(tour)}`,

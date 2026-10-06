@@ -60,14 +60,10 @@ type DocumentCategory = 'planos' | 'otros'
 
 const TABS: { id: Tab; label: string; icon: IconName }[] = [
   { id: 'summary', label: 'Resumen', icon: 'info' },
-  // Qué se fabrica y a dónde va: estructuras, sites y aclaraciones frente al
-  // documento. Va junto al resumen porque se prepara antes de producir.
   { id: 'scope', label: 'Alcance', icon: 'box' },
   { id: 'production', label: 'Avance de producción', icon: 'activity' },
   { id: 'photos', label: 'Fotografías', icon: 'image' },
   { id: 'personnel', label: 'Personal asignado', icon: 'people' },
-  // Quién está asignado y cuántas horas costó son preguntas distintas: la
-  // asignación es responsabilidad, el tareo es esfuerzo pagado.
   { id: 'labor', label: 'Horas hombre', icon: 'timer' },
   { id: 'plans', label: 'Planos', icon: 'ruler' },
   { id: 'other', label: 'Otros documentos', icon: 'folder' },
@@ -75,10 +71,6 @@ const TABS: { id: Tab; label: string; icon: IconName }[] = [
   { id: 'history', label: 'Historial de cambios', icon: 'history' },
 ]
 
-/**
- * Qué muestra cada pestaña, en una línea. Título e ícono son los de la propia
- * pestaña: el encabezado repite su nombre para que el bloque se lea solo.
- */
 const TAB_DESCRIPTIONS: Partial<Record<Tab, string>> = {
   photos: 'Evidencia publicada de la OT, agrupada por el día en que se tomó.',
   personnel: 'Asignaciones de producción: rol, estado y sesión vigente de cada persona.',
@@ -101,7 +93,6 @@ function tabHeading(tab: Tab) {
   />
 }
 
-/** Debe coincidir con la animación de salida de la ventana de chat. */
 const CHAT_EXIT_MS = 150
 
 const PHOTO_ACCEPT = 'image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp'
@@ -157,11 +148,6 @@ function documentRows(value: WorkspaceDocument[] | WorkspaceDocument | null): Wo
 
 interface ContentAccess { messages: boolean; photos: boolean; documents: boolean; scope: boolean }
 
-/**
- * Qué contenido publicado puede leer la sesión. El servidor manda `null` en
- * lo que no puede leer y lo repite en `capabilities.view_*`; basta cualquiera
- * de las dos señales para esconderlo.
- */
 function contentAccess(workspace: OrderWorkspace, canViewMessages: boolean, canPrepareScope: boolean): ContentAccess {
   const { tracking, capabilities } = workspace
   return {
@@ -179,10 +165,6 @@ function tabAllowed(tab: Tab, access: ContentAccess) {
   return true
 }
 
-/**
- * `?section=` de un aviso de la campana (docs/NOTIFICATIONS_CONTRACT.md §2.2):
- * la pestaña que abre. `messages` no es pestaña: abre la mensajería.
- */
 function sectionTab(section: string | null, category: string | null): Tab | null {
   if (section === 'dates') return 'summary'
   if (section === 'photos') return 'photos'
@@ -197,22 +179,13 @@ function documentName(document: WorkspaceDocument) {
 
 function formatDate(value?: string | null) {
   if (!value) return null
-  // Operational instants are read against the plant's clock, not the viewer's.
   return formatBusinessDateTime(value) || value
 }
 
-/** The instant a photograph is filed under, whatever it turned out to mean. */
 function photoDate(photo: WorkspacePhoto) {
   return photo.effective_date || photo.capture_date || photo.updated_at
 }
 
-/**
- * "Tomada 17 ago. 2026, 10:29 a. m." or "Subida 8 sep. 2026, 3:26 p. m."
- *
- * The card carries a single timestamp, so it has to say which one it is:
- * without the word, a capture date and a publication date are indistinguishable
- * and the gallery's ordering looks arbitrary.
- */
 function photoMoment(photo: WorkspacePhoto) {
   const moment = formatDate(photoDate(photo))
   if (!moment) return null
@@ -228,14 +201,9 @@ function DriveSelectControl({
   busy: boolean
   onOpen: (trigger: HTMLButtonElement) => void
 }) {
-  // Google Drive stays the file truth: this opens the OT's own Drive folder so
-  // an existing file can be published by reference instead of being uploaded
-  // again. Nothing is requested until the operator asks for it.
   const label = kind === 'photo'
     ? 'Seleccionar fotografías de Drive'
     : kind === 'plan' ? 'Seleccionar plano de Drive' : 'Seleccionar documento de Drive'
-  // The element itself is handed over so the dialog can give focus back to it,
-  // the same way the production execution modal returns focus to its trigger.
   return <button type="button" className="button button--secondary" disabled={busy} onClick={(event) => onOpen(event.currentTarget)} aria-label={label}>
     Seleccionar de Drive
   </button>
@@ -273,8 +241,8 @@ function UploadControl({
       {selected ? selected.name : 'Ningún archivo seleccionado'}
     </span>
     <button type="button" className="button button--primary" disabled={busy || !selected} onClick={onUpload}>
-      {/* One pending signal only: the animated cascade. A trailing ellipsis
-          beside it read as a second indicator that never moved. */}
+      {
+}
       {busy ? <><MediaWave compact label={`Subiendo ${selected?.name || 'archivo'}`} /> Subiendo</> : labels.upload}
     </button>
   </div>
@@ -296,12 +264,6 @@ function SectionBoundary({
   return <>{children}</>
 }
 
-/**
- * La URL de una OT es su número (AAAA-NNNN). Se resuelve aquí, una sola vez,
- * y el resto de la pantalla sigue trabajando con la clave interna.
- */
-/** Optional presentation slot for the isolated design preview. Permissions and
- * callbacks remain owned by this page; the normal application uses its header. */
 export type OrderHeaderPresentation = {
   number: string; status: string; client: string; description: string
   progress: number; completed: number; total: number
@@ -327,8 +289,6 @@ function OrderWorkspaceView({ orderId, renderHeader }: { orderId: number; render
   const canViewDailyLabor = useCan('production.labor.view')
   const canViewLaborCost = useCan('production.labor_cost.view')
   const canViewLabor = canViewDailyLabor || canViewLaborCost
-  // La pestaña de horas no se muestra deshabilitada a quien no puede verla:
-  // simplemente no existe para él, igual que el resto de su contenido.
   const visibleTabs = TABS.filter((entry) => entry.id !== 'labor' || canViewLabor)
   const canWriteMessages = useCan('messages.write')
   const [data, setData] = useState<OrderWorkspace | null>(null)
@@ -336,8 +296,6 @@ function OrderWorkspaceView({ orderId, renderHeader }: { orderId: number; render
   const [searchParams] = useSearchParams()
   const appliedSection = useRef<string | null>(null)
   const [activityOpen, setActivityOpen] = useState(false)
-  // La ventana sigue montada mientras se retira, para que el cierre tenga la
-  // misma animación que la apertura en lugar de desaparecer de golpe.
   const [activityClosing, setActivityClosing] = useState(false)
   const [activityTrigger, setActivityTrigger] = useState<HTMLElement | null>(null)
   const [deletingMessageId, setDeletingMessageId] = useState<number | null>(null)
@@ -356,9 +314,6 @@ function OrderWorkspaceView({ orderId, renderHeader }: { orderId: number; render
   const [otherFile, setOtherFile] = useState<File | null>(null)
   const [removeArmed, setRemoveArmed] = useState<string | null>(null)
   const [drivePicker, setDrivePicker] = useState<{ mode: DrivePickerMode; trigger: HTMLButtonElement | null } | null>(null)
-  // A published photograph whose bytes Drive can no longer serve keeps its
-  // name and its actions behind a neutral placeholder instead of the browser's
-  // broken-image glyph.
   const [brokenPhotos, setBrokenPhotos] = useState<string[]>([])
   const [lightbox, setLightbox] = useState<{ photoId: WorkspacePhoto['id']; trigger: HTMLElement | null } | null>(null)
   const [documentPreview, setDocumentPreview] = useState<{ document: WorkspaceDocument; trigger: HTMLElement | null } | null>(null)
@@ -368,7 +323,6 @@ function OrderWorkspaceView({ orderId, renderHeader }: { orderId: number; render
   const [messageError, setMessageError] = useState<Error | null>(null)
   const [messageNotice, setMessageNotice] = useState('')
   const [important, setImportant] = useState<ImportantDraft>(EMPTY_IMPORTANT_DRAFT)
-  // Una clave por borrador: reenviar tras un fallo no crea un segundo aviso.
   const messageKey = useRef<string | null>(null)
   const [incidents, setIncidents] = useState<OrderIncident[]>([])
   const [incidentsState, setIncidentsState] = useState<'idle' | 'loading' | 'success' | 'error'>('idle')
@@ -395,7 +349,6 @@ function OrderWorkspaceView({ orderId, renderHeader }: { orderId: number; render
   }, [numericOrderId, reloadKey])
 
   useEffect(() => {
-    // Las incidencias pertenecen a su pestaña y se cargan solo al consultarla.
     if (tab !== 'incidents' || incidentsAttemptedOrder.current === numericOrderId) return
     const controller = new AbortController()
     incidentsAttemptedOrder.current = numericOrderId
@@ -469,10 +422,6 @@ function OrderWorkspaceView({ orderId, renderHeader }: { orderId: number; render
     successMessage: string,
     operation: () => Promise<{ photos: WorkspacePhoto[] }>,
   ) {
-    // Publishing and withdrawing both answer with the OT's resulting photo
-    // list, so the page applies it directly. Reloading the whole workspace to
-    // learn something the response already carried is the round trip that made
-    // "Retirar del seguimiento" feel slow.
     setBusyAction(action)
     setMutationError(null)
     setNotice('')
@@ -593,7 +542,6 @@ function OrderWorkspaceView({ orderId, renderHeader }: { orderId: number; render
     return () => window.clearTimeout(timer)
   }, [activityClosing])
 
-  // Como un chat: al abrir o al llegar un mensaje, se ve lo más reciente abajo.
   useEffect(() => {
     if (!activityOpen) return
     const frame = window.requestAnimationFrame(() => {
@@ -603,21 +551,15 @@ function OrderWorkspaceView({ orderId, renderHeader }: { orderId: number; render
     return () => window.cancelAnimationFrame(frame)
   }, [activityOpen, data])
 
-  // La ventana de chat toma el foco al abrirse y lo devuelve al cerrarse, pero
-  // no se declara modal: la OT sigue disponible detrás mientras se escribe.
   useDialogChrome(activityDialogRef, {
     onClose: closeActivity,
     returnFocus: activityTrigger,
     active: activityOpen && !activityClosing,
-    // Ventana de chat: la OT sigue usable detrás, así que no se congela el
-    // scroll —eso desplazaba la página entera al abrirla— ni se atrapa Tab.
     modal: false,
   })
 
   useRecordImportantReads(numericOrderId, messages, activityOpen && !activityClosing, session?.id)
 
-  // Un aviso de la campana llega con `?section=`: se aplica una vez por
-  // enlace, cuando la OT ya cargó y se sabe qué puede ver la sesión.
   useEffect(() => {
     const key = searchParams.toString()
     if (!data || !searchParams.get('section') || appliedSection.current === key) return
@@ -640,8 +582,6 @@ function OrderWorkspaceView({ orderId, renderHeader }: { orderId: number; render
 
   const workspace = data
   const { order, tracking, capabilities } = workspace
-  // `null` es «sin permiso», no «vacío»: esas pestañas no existen para quien
-  // no puede leerlas, en vez de decirle que no hay nada publicado.
   const access = contentAccess(workspace, canViewMessages, canPrepareScope)
   const photos = tracking.photos ?? []
   const plans = access.documents ? documentRows(workspace.documents?.planos ?? null) : []
@@ -671,8 +611,8 @@ function OrderWorkspaceView({ orderId, renderHeader }: { orderId: number; render
     const imageFailed = brokenPhotos.includes(String(photo.id))
     const pending = busyAction === `photo-${photo.id}`
     return <article className={`workspace-photo-card ${pending ? 'is-pending' : ''}`} key={photo.id} aria-busy={pending || undefined}>
-      {/* Opens inside TSM Core. A card shows the Drive-rendered preview; the
-          original is only fetched once the operator asks to see it. */}
+      {
+}
       <button
         type="button"
         className="workspace-photo-card__open"
@@ -695,9 +635,9 @@ function OrderWorkspaceView({ orderId, renderHeader }: { orderId: number; render
         <strong>{photo.name}</strong>
       </button>
       {(photo.process || photo.context || photo.description) && <small>{photo.process || photo.context || photo.description}</small>}
-      {/* One timestamp, and a word saying what it is: a Timestamp-app
-          filename gives the moment of capture, anything else only reports
-          when the operator published it. */}
+      {
+
+}
       {(photoMoment(photo) || photo.uploaded_by) && <small>{photo.uploaded_by || 'Usuario no informado'}{photoMoment(photo) ? ` · ${photoMoment(photo)}` : ''}</small>}
       {canManageTracking && photo.drive_file_id && <button type="button" className="workspace-remove" disabled={Boolean(busyAction)} onClick={() => {
         const key = `photo-${photo.id}`
@@ -710,11 +650,6 @@ function OrderWorkspaceView({ orderId, renderHeader }: { orderId: number; render
   }
 
   function renderPhotos() {
-    // Photographs are the only tab with a chronological reading: they are
-    // grouped by the Peru day they belong to, newest first. The server decides
-    // what that day is — the instant in a Timestamp-app filename when there is
-    // one, the publication date otherwise — so publishing an August photograph
-    // in September does not move it to September.
     const photoDays = groupByDay(photos, photoDate)
     return <SectionBoundary error={photosError} refreshing={refreshing} retry={retrySection}>
       <div className="workspace-section-stack">
@@ -891,12 +826,9 @@ function OrderWorkspaceView({ orderId, renderHeader }: { orderId: number; render
       ]} />
     }
     if (tab === 'scope') {
-      // Se carga aparte: el alcance no viaja en el recurso del workspace.
       return <div className="ot-detail__summary"><OrderScopeTab orderId={order.id} presentation="reader" /></div>
     }
     if (tab === 'production' || tab === 'lots') return renderProduction()
-    // El permiso se vuelve a consultar aquí: la pestaña puede alcanzarse por
-    // un enlace directo sin haber pasado por la lista que la esconde.
     if (tab === 'labor' && canViewLabor) {
       return <OrderLaborTab orderId={order.id} presentation="reader" />
     }
@@ -963,7 +895,6 @@ function OrderWorkspaceView({ orderId, renderHeader }: { orderId: number; render
     })
     setData(current => current ? { ...current, header_cover: result } : current)
     setCoverNotice(result.kind === 'photo' ? 'Foto de referencia publicada para esta OT.' : 'Cabecera sin foto guardada para esta OT.')
-    // Refresh the audit without replacing newer cover state with a stale response.
     getOrderWorkspace(numericOrderId).then(workspace => setData(current => current ? { ...current, tracking: { ...current.tracking, audit_events: workspace.tracking.audit_events } } : current)).catch(() => {})
   }
 

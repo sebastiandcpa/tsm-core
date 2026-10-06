@@ -97,8 +97,6 @@ export function ProductionRouteEditor({
     ? parsedWeights.reduce<number>((sum, value) => sum + (value ?? 0), 0)
     : null
   const total = totalCents === null ? null : totalCents / 100
-  // Stated in points rather than derived from the total on screen, so the
-  // operator is never asked to do the subtraction that decides activation.
   const remaining = totalCents === null ? null : (10000 - totalCents) / 100
   const totalState = totalCents === null
     ? 'is-invalid'

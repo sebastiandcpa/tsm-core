@@ -1,7 +1,3 @@
-// Process identity: the same manufacturing process must use the same accent and
-// the same abbreviation everywhere it appears (route stepper, KPI strip, matrix
-// header). Catalog codes are free text, so the known TSM codes resolve first and
-// keyword matching covers routes that name their processes differently.
 export interface ProcessIdentity {
   accent: string
   short: string

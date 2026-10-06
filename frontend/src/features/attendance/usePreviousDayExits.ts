@@ -6,7 +6,6 @@ interface PreviousDayReport {
   total: number
 }
 
-/** Una consulta paginada por jornada, sin pedir una ficha por cada persona. */
 export function usePreviousDayExits(today: string, active: boolean) {
   const date = today ? new Date(Date.parse(`${today}T12:00:00Z`) - 86400000).toISOString().slice(0, 10) : ''
   const [result, setResult] = useState<{ date: string; exits: Map<number, string>; status: 'loading' | 'ready' | 'error' }>({ date: '', exits: new Map(), status: 'loading' })

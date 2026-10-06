@@ -9,18 +9,6 @@ import { RequirementDetailPage } from './RequirementDetailPage'
 import { RequirementsPage } from './RequirementsPage'
 import type { Requirement } from './types'
 
-/**
- * La cadena de la que depende el alto de la pantalla.
- *
- * El tope que evita el desplazamiento sobrante se aplica con
- * `.app-main:has(> .requirement-detail-page)`: si alguien envuelve la página en
- * otro elemento, el selector deja de coincidir y la página vuelve a crecer sin
- * que ninguna prueba de comportamiento se entere. Esto lo fija.
- *
- * Con `DOM_SNAPSHOT_OUT` vuelca además el DOM real a un archivo, que es como se
- * mide el alto en un navegador de verdad en lugar de sobre una maqueta escrita
- * a mano.
- */
 
 const OUT = process.env.DOM_SNAPSHOT_OUT || ''
 
@@ -48,9 +36,6 @@ function json(body: unknown): Response {
 
 describe('Alto de la pantalla de requerimientos', () => {
   it('sólo la tabla cede altura: la cabecera y la franja no se comprimen', () => {
-    // jsdom no calcula alturas, así que lo que se fija aquí es la regla: en una
-    // columna flexible todos los hijos se encogen por omisión, y eso aplastaba
-    // la cabecera y la franja de datos al acotar el alto de la página.
     const css = readFileSync('src/features/requirements/requirements.css', 'utf8')
     const guard = css.slice(css.indexOf('.requirements-page > *'), css.indexOf('.requirements-page > *') + 200)
     for (const selector of [
@@ -61,7 +46,6 @@ describe('Alto de la pantalla de requerimientos', () => {
       expect(guard).toContain(selector)
     }
     expect(guard).toContain('flex-shrink: 0;')
-    // Y el panel de la tabla es la excepción declarada.
     expect(css).toContain('.requirement-detail-page > .requirement-detail-list,')
     expect(css).toMatch(/\.data-table-scroll \{[^}]*flex-shrink: 1;/s)
   })
@@ -122,7 +106,6 @@ describe('Alto de la pantalla de requerimientos', () => {
     await screen.findByRole('heading', { name: '2609111558' })
     const shell = document.querySelector('.app-shell')
     expect(shell).toBeTruthy()
-    // La cadena de la que depende el alto: main > página.
     expect(document.querySelector('.app-main > .requirement-detail-page')).toBeTruthy()
     if (OUT) writeFileSync(OUT, shell!.outerHTML, 'utf8')
   })

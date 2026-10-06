@@ -6,14 +6,6 @@ import type { DriveCandidate, DriveCandidateList, DrivePickerMode } from '../typ
 import { businessDayKey, formatBusinessDay } from '../../../shared/businessTime'
 import { MediaWave } from '../../../shared/ui/MediaWave'
 
-/**
- * One Drive selection surface for the three OT file tabs.
- *
- * Fotografías, Planos and Otros documentos share the same question — which
- * files already live in this OT's Drive folder — so they share this component,
- * its request, its OT scoping and its selection handling. The mode only
- * changes what the operator sees and how many files may be chosen.
- */
 const MODE_COPY: Record<DrivePickerMode, {
   title: string
   intro: string
@@ -40,7 +32,6 @@ const MODE_COPY: Record<DrivePickerMode, {
   },
 }
 
-/** Same selector the production execution modal traps focus with. */
 const FOCUSABLE = [
   'button:not([disabled])',
   'input:not([disabled])',
@@ -50,7 +41,6 @@ const FOCUSABLE = [
   '[tabindex]:not([tabindex="-1"])',
 ].join(',')
 
-/** Google-native files carry no extension, so their type is read from the MIME. */
 const GOOGLE_TYPE_LABELS: Record<string, string> = {
   'application/vnd.google-apps.document': 'DOC',
   'application/vnd.google-apps.spreadsheet': 'HOJA',
@@ -65,7 +55,6 @@ function formatSize(size?: number | null) {
   return `${(size / (1024 * 1024)).toFixed(1)} MB`
 }
 
-/** A short, recognisable type badge: the extension, or the Google kind. */
 export function fileTypeLabel(file: Pick<DriveCandidate, 'name' | 'mime_type'>) {
   const google = GOOGLE_TYPE_LABELS[file.mime_type || '']
   if (google) return google
@@ -79,16 +68,6 @@ export function formatDriveDay(value?: string | Date | null) {
   return formatBusinessDay(value)
 }
 
-/**
- * Groups items by the Peru day of a date, newest first.
- *
- * Used by the photo surfaces only: a photograph belongs to the day it was
- * taken, while a drawing or a document has no such day at all. Items whose
- * date is missing or unreadable are kept in their own last group rather than
- * being folded into an arbitrary date. The day is the plant's, not the
- * viewer's: a photograph taken at 8 p.m. in Lima must not appear under the
- * following day for someone reading it from another timezone.
- */
 export function groupByDay<T>(items: T[], dateOf: (item: T) => string | null | undefined) {
   const buckets = new Map<string, { key: string; label: string; dated: boolean; time: number; items: T[] }>()
   for (const item of items) {
@@ -128,9 +107,7 @@ export function DrivePicker({
   mode: DrivePickerMode
   publishedIds: string[]
   busy: boolean
-  /** False only while the server is still on the pre-0030 scalar schema. */
   documentsV2?: boolean
-  /** Element that opened the picker; focus goes back to it on close. */
   returnFocus?: HTMLElement | null
   onCancel: () => void
   onConfirm: (driveFileIds: string[]) => void
@@ -143,13 +120,7 @@ export function DrivePicker({
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<Error | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
-  // Photographs start on what is already published so the operator edits the
-  // existing selection instead of silently replacing it; the publish endpoint
-  // takes the whole set, not a delta.
   const [selected, setSelected] = useState<string[]>(mode === 'photos' ? publishedIds : [])
-  // Drive thumbnail links can fail for reasons the picker cannot fix. Those
-  // files keep their name and stay selectable behind a neutral placeholder
-  // instead of showing the browser's broken-image glyph.
   const [brokenThumbnails, setBrokenThumbnails] = useState<string[]>([])
   const dialog = useRef<HTMLDivElement>(null)
 
@@ -183,8 +154,6 @@ export function DrivePicker({
       if (!items.length) return
       const first = items[0]
       const last = items[items.length - 1]
-      // Selecting the last allowed photograph disables the remaining cards, so
-      // focus can end up outside the dialog. Tab pulls it back in.
       if (!dialog.current.contains(document.activeElement)) {
         event.preventDefault()
         first.focus()
@@ -208,14 +177,10 @@ export function DrivePicker({
   const files = useMemo(() => listing?.files || [], [listing])
   const maxPhotos = listing?.max_photos
   const atLimit = mode === 'photos' && maxPhotos !== undefined && selected.length >= maxPhotos
-  // The source folder is worth a line only when it is not the obvious one:
-  // an OT still on the older layout, or one whose files span several folders.
   const showSource = Boolean(
     listing && (!listing.category_folder_found || (listing.source_folders || []).length > 1),
   )
 
-  // Only Fotografías is chronological: a drawing has no capture date and
-  // grouping documents by one would be meaningless.
   const groups = useMemo(
     () => (mode === 'photos' ? groupByDay(files, (file) => file.capture_date || file.created_time || file.modified_time) : null),
     [files, mode],
@@ -356,8 +321,8 @@ export function DrivePicker({
       </div>
 
       <footer className="workspace-modal__footer">
-        {/* Sin tope el backend no envía `max_photos`: se sigue diciendo cuántas
-            van, pero sin un máximo que ya no existe. */}
+        {
+}
         {mode === 'photos' && (
           <span className={`toolbar-chip ${atLimit ? 'is-warning' : ''}`} role="status" aria-live="polite">
             {maxPhotos === undefined
@@ -368,16 +333,16 @@ export function DrivePicker({
           </span>
         )}
         <button type="button" className="button button--secondary" onClick={onCancel} disabled={busy}>Cancelar</button>
-        {/* An empty confirmation is never useful. Photos replace their set;
-            documents append the selected references. */}
+        {
+}
         <button
           type="button"
           className="button button--primary"
           disabled={busy || loading || selected.length === 0}
           onClick={() => onConfirm(selected)}
         >
-          {/* The cascade is the pending signal; an ellipsis after the word
-              read as a second, frozen one. */}
+          {
+}
           {busy ? <><MediaWave compact label="Publicando selección" /> Publicando</> : copy.confirm(selected.length)}
         </button>
       </footer>

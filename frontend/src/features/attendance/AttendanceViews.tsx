@@ -25,7 +25,6 @@ export const ATTENDANCE_VIEWS: [AttendanceView, string][] = [
   ['today', 'Hoy'], ['timesheet', 'Tareo'], ['history', 'Histórico'], ['calendar', 'Calendario'], ['exports', 'Reportes'],
   ['people', 'Personal'], ['schedules', 'Horarios'], ['devices', 'Terminales'], ['incidents', 'Incidencias'],
 ]
-/** Las cinco áreas aprobadas conservan los enlaces de las nueve vistas. */
 export const ATTENDANCE_AREAS: { id: 'day' | 'payroll' | 'history' | 'incidents' | 'setup'; label: string; views: AttendanceView[] }[] = [
   { id: 'day', label: 'Jornada', views: ['today', 'calendar'] },
   { id: 'payroll', label: 'Planilla', views: ['timesheet', 'exports'] },
@@ -40,7 +39,6 @@ interface Person {
   report_company: string; report_contract: string; shift_assignments: ShiftAssignment[]
   payroll_type: 'PLANILLA' | 'RHP' | null; worker_category: 'OBRERO' | 'EMPLEADO' | 'VIGILANTE' | null
   birth_date: string | null
-  /** Horario que le rige hoy: el asignado o el habitual de su grupo. */
   current_schedule: string
 }
 interface ShiftAssignment { id: number; schedule_id: number; schedule_name: string; starts_on: string; ends_on: string | null }
@@ -157,11 +155,6 @@ function GroupSelect({ value, onChange, counts }: { value: string; onChange: (va
   </AttendanceSelect></label>
 }
 
-/**
- * Opciones excluyentes a la vista, cada una con su conteo. Sustituye a un
- * select cuando esconder la opción era el problema: nadie encontraba a los
- * inactivos detrás de «Estado: Activos».
- */
 export function Segmented<T extends string>({ label, value, options, onChange }: {
   label: string; value: T; options: { value: T; label: string; count?: number }[]; onChange: (value: T) => void
 }) {
@@ -230,7 +223,6 @@ function reportShift(row: DayRow, now: Date): ReportShift {
   return { shape: { bands, window, open: currentOpen }, pendingMinute }
 }
 
-/** La consulta y la revisión muestran la misma evidencia, sin recalcular ni alterar marcas. */
 function DayEvidence({ row: detail }: { row: DayRow }) {
   return <>
         <dl className="attendance-detail__facts">
@@ -290,7 +282,6 @@ export function AttendanceReport({ incidents = false, onOpenTimesheet }: { incid
   const [includeInactive, setIncludeInactive] = useAttendancePreference(`${prefix}.inactive`, false)
   const [payrollType, setPayrollType] = useAttendancePreference(`${prefix}.payroll`, '')
   const [company, setCompany] = useAttendancePreference(`${prefix}.company`, '')
-  // Preferencias anteriores conservan el filtro tras renombrar la empresa.
   const companyValue = company === 'TSMG SAC' ? 'TSM GROUP' : company
   useEffect(() => {
     const day = new URLSearchParams(window.location.search).get('attendance_day')
@@ -515,11 +506,6 @@ export function AttendanceReport({ incidents = false, onOpenTimesheet }: { incid
 
 type ActiveFilter = 'active' | 'inactive' | 'all'
 
-/**
- * Ficha de una persona al costado de la tabla: se ve a alguien sin entrar a
- * editarlo. Datos de planilla, horario vigente y sus últimas jornadas; editar
- * y dar de baja siguen en sus formularios de siempre.
- */
 function PersonFicha({ person, canManage, onClose, onEdit, onStatus, returnFocus }: {
   person: Person
   canManage: boolean

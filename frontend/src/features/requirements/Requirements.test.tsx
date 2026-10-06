@@ -97,11 +97,6 @@ const costCenterCatalog = [
   ] },
 ]
 
-/**
- * Stub del formulario: responde al catálogo y a la resolución de referencia,
- * y delega en `onWrite` la petición de guardado. Las llamadas de apoyo no se
- * confunden con el envío, que es lo que las pruebas verifican.
- */
 function formFetch(options: {
   reference?: (codigo: string) => Response
   write?: () => Response
@@ -169,7 +164,6 @@ describe('Requerimientos · listado', () => {
 
     expect(await screen.findByRole('link', { name: /REQ-001/ })).toBeTruthy()
     expect(screen.getByRole('link', { name: /REQ-S01/ })).toBeTruthy()
-    // Una sola tabla, no una por tipo.
     expect(screen.getAllByRole('table')).toHaveLength(1)
     expect(screen.getByText('Compra')).toBeTruthy()
     expect(screen.getByText('Servicio')).toBeTruthy()
@@ -225,7 +219,6 @@ describe('Requerimientos · listado', () => {
     renderList(['requirements.view'])
 
     expect(await screen.findByText('Sin requerimientos')).toBeTruthy()
-    // Sin requirements.create no se ofrece crear, ni en la cabecera ni en el vacío.
     expect(screen.queryByRole('link', { name: /Nuevo requerimiento/ })).toBeNull()
   })
 
@@ -245,14 +238,12 @@ describe('Requerimientos · formulario', () => {
     const actor = userEvent.setup()
     renderForm()
 
-    // Compra es el tipo inicial y pide cantidad y unidad.
     expect(screen.getByRole('columnheader', { name: 'Producto' })).toBeTruthy()
     expect(screen.getByRole('columnheader', { name: 'Cantidad' })).toBeTruthy()
     expect(screen.getByRole('columnheader', { name: 'Unidad' })).toBeTruthy()
 
     await actor.click(screen.getByRole('radio', { name: 'Servicio' }))
 
-    // En Servicio esas columnas desaparecen: no aportan nada.
     expect(screen.getByRole('columnheader', { name: 'Servicio' })).toBeTruthy()
     expect(screen.queryByRole('columnheader', { name: 'Cantidad' })).toBeNull()
     expect(screen.queryByRole('columnheader', { name: 'Unidad' })).toBeNull()
@@ -263,7 +254,7 @@ describe('Requerimientos · formulario', () => {
     const actor = userEvent.setup()
     renderForm()
 
-    expect(screen.getAllByRole('row')).toHaveLength(2) // cabecera + 1 fila
+    expect(screen.getAllByRole('row')).toHaveLength(2)
     await actor.click(screen.getByRole('button', { name: /Agregar producto/ }))
     expect(screen.getAllByRole('row')).toHaveLength(3)
 
@@ -333,8 +324,6 @@ describe('Requerimientos · detalle', () => {
   })
 
   it('el campo de texto libre se llama «Nota», en el formulario y en el detalle', async () => {
-    // El dato sigue siendo `observaciones` en el modelo y en la API; lo que
-    // cambia es cómo lo llama el formato en pantalla y en el Excel.
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json({ data: purchaseDetail })))
     renderDetail()
 
@@ -409,7 +398,6 @@ describe('Requerimientos · detalle', () => {
     await waitFor(() => {
       expect(fetchMock.mock.calls.at(-1)?.[0]).toContain('/requirements/1/complete')
     })
-    // La versión vista viaja: no se completa un detalle que nadie revisó.
     expect(JSON.parse(String(fetchMock.mock.calls.at(-1)?.[1]?.body))).toEqual({
       expected_version: purchase.version,
     })
@@ -490,7 +478,6 @@ describe('Requerimientos · OT o centro de costo', () => {
 
     await actor.type(screen.getByLabelText('OT / Centro de costo'), codigo)
     expect(await screen.findByText(`Centro de costo · ${area}`)).toBeTruthy()
-    // Nunca se afirma que falta la OT para un centro de costo válido.
     expect(screen.queryByText(/La OT indicada no existe/)).toBeNull()
   })
 
@@ -538,8 +525,6 @@ describe('Requerimientos · OT o centro de costo', () => {
     renderForm()
 
     const field = await screen.findByLabelText('OT / Centro de costo')
-    // Ni lista desplegable ni sugerencias del navegador: el campo es un
-    // input normal y quien valida es el backend.
     expect(field.getAttribute('list')).toBeNull()
     expect(field.getAttribute('autocomplete')).toBe('off')
     expect(document.querySelectorAll('datalist')).toHaveLength(0)
@@ -573,7 +558,6 @@ describe('Requerimientos · guardado', () => {
     expect(saving.querySelector('.requirement-save__fill')).toBeTruthy()
     expect(saving.querySelector('.requirement-save__spinner')).toBeTruthy()
 
-    // Segundo clic mientras guarda: no puede producir un segundo envío.
     await actor.click(saving)
     expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(1)
 
@@ -600,7 +584,6 @@ describe('Requerimientos · guardado', () => {
     await actor.type(screen.getByLabelText(/Cantidad de la fila 1/), '2.5')
     await actor.click(screen.getByRole('button', { name: /Guardar requerimiento/ }))
 
-    // El formulario no queda bloqueado: el botón vuelve a su estado normal.
     const retry = await screen.findByRole('button', { name: 'Guardar requerimiento' })
     expect((retry as HTMLButtonElement).disabled).toBe(false)
 

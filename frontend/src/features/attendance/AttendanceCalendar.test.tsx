@@ -5,12 +5,6 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { AttendanceCalendar } from './AttendanceCalendar'
 import { SessionProvider } from '../../shared/session'
 
-/**
- * El calendario administra el mismo calendario laboral que usan los reportes:
- * lo que se marca aquí cambia cómo se cuenta un día. Por eso lo que se protege
- * es que pinte los feriados que ya existen y que la marca viaje con la fecha
- * del día elegido, no con la de hoy.
- */
 
 const response = (data: unknown) => ({
   ok: true, status: 200, headers: new Headers({ 'content-type': 'application/json' }),
@@ -40,7 +34,6 @@ it('pinta los feriados del mes y la actividad de cada día', async () => {
   render(<AttendanceCalendar />)
   expect(await screen.findByText('Día de prueba')).toBeTruthy()
   expect(screen.getByText('11 con marcaciones')).toBeTruthy()
-  // Incompletas y sin registro se suman en una sola cifra accionable.
   expect(screen.getByText('3 por revisar')).toBeTruthy()
 })
 
@@ -89,7 +82,6 @@ it('muestra los cumpleaños del mes del personal activo, sin filtrar por grupo',
   const grid = screen.getByRole('grid')
   await waitFor(() => expect(within(grid).getByText('Ana Activa')).toBeTruthy())
   expect(within(grid).getByText('Otro Grupo')).toBeTruthy()
-  // Las bajas no aparecen en ninguna parte; otro mes, no en esta cuadrícula.
   expect(screen.queryByText('Baja Reciente')).toBeNull()
   expect(within(grid).queryByText('Otro Mes')).toBeNull()
 })

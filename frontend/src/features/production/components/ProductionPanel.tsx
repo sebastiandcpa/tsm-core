@@ -17,11 +17,6 @@ interface ProductionPanelProps {
   onChanged?: () => void
 }
 
-/**
- * Production execution surface for a single OT, extracted from the former
- * ProductionOrderPage so it can live as the "Producción" tab of the OT
- * workspace. Execution remains within Production and uses server-side permissions.
- */
 export function ProductionPanel({ orderId, onChanged }: ProductionPanelProps) {
   const [workspace, setWorkspace] = useState<ProductionOrderWorkspace | null>(null)
   const [packingListId, setPackingListId] = useState<number | undefined>()
@@ -52,9 +47,6 @@ export function ProductionPanel({ orderId, onChanged }: ProductionPanelProps) {
     return () => controller.abort()
   }, [orderId, packingListId, reloadKey])
 
-  // The process strip uses the same physical contract as the OT: each cell is
-  // weighted by the component kg. A hundred light pieces must not hide one
-  // heavy element still pending.
   const processSummaries = useMemo<ProductionProcessSummary[]>(() => {
     if (!workspace || workspace.process_columns.length === 0) return []
     return workspace.process_columns.map((process) => {
@@ -78,7 +70,6 @@ export function ProductionPanel({ orderId, onChanged }: ProductionPanelProps) {
 
   const { selected_packing_list: selected } = workspace
   const route = workspace.route_configuration
-  // La alerta nombra los procesos como la matriz, no por su código interno.
   const processName = new Map(workspace.process_columns.map((column) => [column.code, column.name]))
 
   return (
@@ -155,12 +146,6 @@ export function ProductionPanel({ orderId, onChanged }: ProductionPanelProps) {
           <OperationalMatrix
             orderId={workspace.order.id}
             packingListId={selected?.id ?? null}
-            // Whether this user may act on production, which is what decides
-            // if the row actions exist at all. `capabilities.execute` also folds
-            // in whether the *route* is executable, and an OT on an inherited
-            // route would then lose the whole actions column for everybody.
-            // Which processes are actionable stays a per-row question, answered
-            // by each cell's progress_id.
             canEdit={workspace.capabilities.edit}
             canExecute={workspace.capabilities.execute}
             onExecute={(target, trigger) => {

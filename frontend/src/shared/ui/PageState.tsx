@@ -68,14 +68,6 @@ export function SkeletonObjectHeader() {
   )
 }
 
-/**
- * La espera de la aplicación.
- *
- * Una sola señal para todo: la ola de tres puntos que ya usaban las
- * superficies de medios. Antes convivían dos —estos puntos y la ola— y en una
- * misma pantalla del seguimiento de la OT se veían las dos a la vez según qué
- * sección estuviera cargando.
- */
 export function LoadingState({ label = 'Cargando información' }: { label?: string }) {
   return (
     <div className="page-state page-state--loading">
@@ -88,13 +80,7 @@ export function LoadingState({ label = 'Cargando información' }: { label?: stri
 export function EmptyState({ title, message, icon = 'orders', action }: {
   title: string
   message: string
-  /** Icono acorde a la vista; `null` lo omite en vistas que prescinden de él. */
   icon?: IconName | null
-  /**
-   * Siguiente paso. Un estado vacío que no ofrece salida obliga al usuario a
-   * deducir qué hacer; varias vistas ya colgaban el botón fuera del bloque
-   * para suplirlo.
-   */
   action?: ReactNode
 }) {
   return (
@@ -106,11 +92,6 @@ export function EmptyState({ title, message, icon = 'orders', action }: {
   )
 }
 
-/**
- * Código de referencia y «Reportar este problema». El código es el
- * `X-Request-ID` con el que el servidor registró la petición: con él se
- * encuentra en el log. Reportar sólo aparece con sesión abierta.
- */
 function useErrorSupport(error: unknown, message: string) {
   const support = useSupportActions()
   const reference = error instanceof ApiClientError ? shortReference(error.requestId) : null

@@ -6,14 +6,6 @@ const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, ''
 const CSRF_COOKIE_NAME = 'XSRF-TOKEN'
 const CSRF_HEADER_NAME = 'X-CSRFToken'
 
-/**
- * Read the CSRF token Flask publishes on every safe response.
- *
- * The legacy /api/seguimiento and /api/produccion mutations stay CSRF
- * protected on purpose, so every unsafe request echoes the token back. The
- * cookie is the client half of a double-submit pair; the session cookie that
- * actually authenticates the user remains HttpOnly and is never read here.
- */
 function csrfToken(): string {
   if (typeof document === 'undefined') return ''
   const prefix = `${CSRF_COOKIE_NAME}=`
@@ -21,7 +13,6 @@ function csrfToken(): string {
   return entry ? decodeURIComponent(entry.slice(prefix.length)) : ''
 }
 
-/** Headers for a state-changing request: the caller's own plus the token. */
 export function mutationHeaders(headers: Record<string, string> = {}): Record<string, string> {
   const token = csrfToken()
   return token ? { ...headers, [CSRF_HEADER_NAME]: token } : { ...headers }
@@ -30,13 +21,7 @@ export function mutationHeaders(headers: Record<string, string> = {}): Record<st
 export class ApiClientError extends Error {
   readonly code: string
   readonly status: number
-  /** Datos numéricos opcionales del error (p. ej. intentos restantes). */
   readonly details: Record<string, unknown>
-  /**
-   * `X-Request-ID` de la respuesta: el mismo identificador con el que el
-   * servidor registró la petición. Es el «código de referencia» que la
-   * persona puede dar y el que se adjunta a un reporte de soporte.
-   */
   readonly requestId: string | null
 
   constructor(code: string, message: string, status: number, details: Record<string, unknown> = {}, requestId: string | null = null) {
@@ -51,29 +36,14 @@ export class ApiClientError extends Error {
 
 const NETWORK_MESSAGE = 'No fue posible conectar con TSM Core.'
 
-/**
- * Cuánto se espera una respuesta antes de rendirse. Sin límite, una conexión
- * colgada en la red de planta dejaba la pantalla cargando para siempre.
- *
- * Las lecturas y las mutaciones JSON esperan un poco más que el límite del
- * servidor (gunicorn corta a los 120 s): el cliente sólo se rinde cuando el
- * servidor ya no podría responder. Una carga de archivos espera más, porque en
- * una red lenta subir los bytes es lo que tarda.
- */
 export const REQUEST_TIMEOUT_MS = 130_000
 export const UPLOAD_TIMEOUT_MS = 300_000
 
 const TIMEOUT_MESSAGES: Record<string, string> = {
   GET: 'TSM Core tardó demasiado en responder. Revisa tu conexión e inténtalo de nuevo.',
-  // Una mutación sin respuesta pudo haberse guardado: no se reintenta sola y
-  // se pide revisar antes de repetirla, para no duplicar nada.
   MUTATION: 'TSM Core no respondió a tiempo. El cambio pudo haberse guardado: recarga y revisa antes de repetirlo.',
 }
 
-/**
- * Señal que aborta al cumplirse ``timeoutMs`` o cuando aborta la del llamador.
- * ``AbortSignal.any`` no existe en los navegadores más antiguos de planta.
- */
 function boundedSignal(caller: AbortSignal | null | undefined, timeoutMs: number) {
   const controller = new AbortController()
   let timedOut = false
@@ -98,11 +68,6 @@ function now() {
   return typeof performance !== 'undefined' ? performance.now() : Date.now()
 }
 
-/**
- * La única forma de hablar con la API. Antes había seis copias de esto —una
- * por verbo— y ninguna leía el `X-Request-ID` que el backend ya devuelve.
- * Mide la duración y deja en la memoria de diagnóstico lo que falló o tardó.
- */
 async function request<T>(method: string, path: string, init: RequestInit, timeoutMs = REQUEST_TIMEOUT_MS): Promise<T> {
   const started = now()
   const bounded = boundedSignal(init.signal, timeoutMs)
@@ -111,8 +76,6 @@ async function request<T>(method: string, path: string, init: RequestInit, timeo
   try {
     response = await fetch(`${API_BASE_URL}${path}`, { ...init, method, credentials: 'include', signal: bounded.signal })
     const contentType = response.headers.get('content-type') || ''
-    // fetch termina al recibir las cabeceras; la descarga del JSON también
-    // puede quedarse colgada y conserva la misma señal y límite de espera.
     body = contentType.includes('application/json') ? await response.json() : null
   } catch (error) {
     if (bounded.timedOut()) {
@@ -165,7 +128,6 @@ export function putJson<T>(path: string, payload: unknown, signal?: AbortSignal)
 
 export function postFormData<T>(path: string, payload: FormData, signal?: AbortSignal): Promise<T> {
   return request<T>('POST', path, {
-    // No Content-Type: the browser must set the multipart boundary itself.
     headers: mutationHeaders({ Accept: 'application/json' }),
     body: payload,
     signal,
@@ -175,9 +137,6 @@ export function postFormData<T>(path: string, payload: FormData, signal?: AbortS
 function apiFailure(body: unknown) {
   const nested = body as ApiErrorBody | null
   const flat = body as { code?: string; error?: string; message?: string } | null
-  // Lo que el servidor añade al error —``current_version`` en un conflicto,
-  // los campos inválidos, los intentos restantes— viaja en ``details`` en vez
-  // de perderse: con eso la pantalla puede ofrecer recargar la versión nueva.
   const error = typeof nested?.error === 'object' && nested?.error !== null ? nested.error as Record<string, unknown> : {}
   const { code: _code, message: _message, ...details } = error
   return {

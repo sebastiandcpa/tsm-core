@@ -70,9 +70,6 @@ function processStatus(cell: ProductionOrderComponent['processes'][number]) {
   return labels[cell.state] ?? cell.state
 }
 
-// Historical production matrix: two sticky header levels (process group with its
-// identity rule + Req. / Real / % Av fields), frozen element identity block on
-// the left and the dark authoritative TOTAL column pinned to the right.
 export function OperationalMatrix({
   orderId,
   packingListId,
@@ -161,8 +158,6 @@ export function OperationalMatrix({
     const closeForOutsideClick = (event: MouseEvent) => {
       const target = event.target
       if (target instanceof Node && (actionMenuRef.current?.contains(target) || actionMenu.trigger.contains(target))) return
-      // Another row trigger owns replacement itself. Ignoring it here avoids a
-      // document-level click racing the new trigger's React handler.
       if (target instanceof Element && target.closest('.matrix-row-action')) return
       setActionMenu(null)
       setActionMenuPosition(null)
@@ -283,9 +278,6 @@ export function OperationalMatrix({
     items[next]?.focus()
   }
 
-  // The column belongs to the user's production capability, never to the state
-  // of the route: an inherited route is still executed, and a process that has
-  // no progress row is disabled inside the menu rather than hiding it.
   const editableAction = canEdit && !!onExecute
 
   return (
@@ -349,8 +341,8 @@ export function OperationalMatrix({
             </tr>
             <tr>
               <th className="matrix-col-marca" scope="col">Marca</th>
-              {/* Columnas fijas y angostas: la abreviatura se queda y su
-                  nombre completo va en el título y en el lector de pantalla. */}
+              {
+}
               <th className="matrix-col-cant" scope="col" title="Cantidad"><abbr title="Cantidad">Cant.</abbr></th>
               <th className="matrix-col-desc" scope="col">Descripción</th>
               <th className="matrix-col-long" scope="col" title="Longitud (mm)"><abbr title="Longitud">Long</abbr> mm</th>

@@ -157,7 +157,6 @@
   .photo-inbox__review td::before { content: attr(data-label); display: block; font-size: 12px; color: var(--tsm-fg-muted); }
 }
 
-/* Daily Drive archive: desktop workbench, mobile gallery and protected editors. */
 .photo-inbox--workbench { max-width: 1600px; }
 .photo-inbox__header-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .photo-inbox--workbench .photo-inbox__header p { font-size: 13px; margin-top: 4px; }

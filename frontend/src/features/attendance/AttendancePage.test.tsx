@@ -5,13 +5,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AttendancePage } from './AttendancePage'
 import { SessionProvider } from '../../shared/session'
 
-/**
- * Lo que estas pruebas protegen es que la pantalla no invente nada.
- *
- * El módulo nació como prototipo con personas y marcaciones de demostración.
- * Al conectarlo al terminal se eliminaron: si algún día vuelve un dato
- * fabricado, aquí se nota, porque una respuesta vacía tiene que verse vacía.
- */
 
 function json(body: unknown, status = 200): Response {
   return {
@@ -166,9 +159,6 @@ describe('AttendancePage', () => {
   })
 
   it('deja a RR. HH. el módulo entero menos los terminales', async () => {
-    // Es el reparto que pidió el dueño del sistema: RR. HH. lleva el padrón,
-    // el calendario y las justificaciones, pero un token del agente mal
-    // rotado deja marcaciones sin entregar, y eso es soporte.
     vi.stubGlobal('fetch', vi.fn(async (path: RequestInfo | URL) => String(path).includes('/today') ? json(snapshot()) : json({ data: [] })))
     render(<SessionProvider user={{ id: 3, display_name: 'Recursos Humanos', roles: ['recursos_humanos'], permissions: ['attendance.view', 'attendance.manage', 'attendance.justify'] }}><AttendancePage /></SessionProvider>)
     expect(screen.getByRole('button', { name: 'Calendario' })).toBeTruthy()
@@ -224,11 +214,8 @@ describe('AttendancePage', () => {
 
     render(<SessionProvider user={{ id: 1, display_name: 'Admin', roles: ['administrador_sistema'], permissions: ['attendance.view', 'attendance.manage', 'attendance.devices.manage'] }}><AttendancePage /></SessionProvider>)
     await waitFor(() => {
-      // Aparece en la tabla del personal y en el feed de movimientos.
       expect(screen.getAllByText('Persona Registrada').length).toBe(2)
     })
-    // La cabecera queda compacta; el nombre completo y la ubicación siguen
-    // disponibles para lectores de pantalla y al pasar el cursor.
     const deviceButton = screen.getByRole('button', { name: /Hikvision DS-K1T342, conectado/ })
     expect(deviceButton.textContent).toBe('En línea')
     expect(deviceButton.getAttribute('title')).toContain('Puerta principal · Ingreso principal')
@@ -237,11 +224,6 @@ describe('AttendancePage', () => {
   })
 
   it('reparte el tiempo del turno entre jornal y horas extras', async () => {
-    // Producción: entra 07:00 y sale 18:00 en hora de planta (UTC−5). De 7 a
-    // 16 hay 9 h de reloj menos el refrigerio de 12 a 13 → 8 h de jornal, y de
-    // 16 a 18 → 2 h extras.
-    // Una jornada laborable fija: el runner UTC y la PC de Lima no deben
-    // elegir días distintos al pasar la medianoche del runner.
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date(2026, 8, 21, 19))
     const day = new Date()
@@ -299,7 +281,6 @@ describe('AttendancePage', () => {
     await waitFor(() => {
       expect(screen.getByText(/Último contacto a las/i)).toBeTruthy()
     })
-    // El hecho comprobable —desde cuándo— y qué pasa con lo que no llegó.
     expect(screen.getByText(/Último contacto a las/i)).toBeTruthy()
     expect(screen.getByText(/Las marcaciones no se pierden/i)).toBeTruthy()
   })
@@ -361,10 +342,8 @@ describe('AttendancePage', () => {
     await waitFor(() => {
       expect(screen.getAllByText('Persona En Obra').length).toBeGreaterThan(0)
     })
-    // La fila lleva el motivo, no «sin registro».
     expect(screen.getByText('En obra')).toBeTruthy()
     expect(screen.queryByText('Sin registro hoy', { selector: '.attendance-state' })).toBeNull()
-    // Y la cifra de justificadas la cuenta.
     const kpi = screen.getByRole('button', { name: /Justificadas/ })
     expect(kpi.textContent).toContain('1')
   })

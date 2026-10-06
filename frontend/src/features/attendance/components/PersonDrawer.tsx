@@ -18,11 +18,6 @@ const STATUS_CLASS = {
   IN_PLANT: 'is-in', LEFT: 'is-out', NO_RECORD: 'is-none', JUSTIFIED: 'is-justified',
 } as const
 
-/**
- * Detalle de una persona sin salir de la vista: todas las marcaciones de hoy
- * —incluidas las intermedias que la tabla resume— y las últimas jornadas, que
- * el servidor calcula sobre el histórico real.
- */
 export function PersonDrawer({
   row, events, devices, now, day, onChanged, onClose, returnFocus,
 }: {
@@ -30,9 +25,7 @@ export function PersonDrawer({
   events: AttendanceEvent[]
   devices: Map<number, AttendanceDevice>
   now: Date
-  /** Jornada mostrada, `AAAA-MM-DD`: es la que se justifica. */
   day: string
-  /** Se llama cuando la justificación cambió y el tablero debe releerse. */
   onChanged: () => void
   onClose: () => void
   returnFocus?: HTMLElement | null
@@ -43,13 +36,11 @@ export function PersonDrawer({
   useDialogChrome(dialog, { onClose, returnFocus })
   const { person } = row
 
-  // Las marcaciones de su jornada, que de madrugada puede ser la de ayer.
   const workday = person.schedule?.workday ?? day
   const today = useMemo(() => events
     .filter((event) => event.personId === person.id && (event.workday ?? dayKey(event.occurredAt)) === workday)
     .sort((a, b) => a.occurredAt.localeCompare(b.occurredAt)), [events, person.id, workday])
 
-  // Jornal y horas extras con el horario de la persona (ver `workday.ts`).
   const boardDay = useMemo(() => new Date(`${day}T12:00:00`), [day])
   const worked = workdayHours(today, person.schedule ?? person.group, boardDay, now)
   const shape = shiftShape(today, person.schedule ?? person.group, boardDay, now)
@@ -96,9 +87,9 @@ export function PersonDrawer({
         </header>
 
         <div className="attendance-drawer__body">
-          {/* La misma barra de la tabla, con su eje: el detalle abre desde
-              una fila y conviene que lo primero que se vea sea lo mismo que
-              se estaba mirando. */}
+          {
+
+}
           <div className="attendance-drawer__shift">
             <ShiftScale axis={axis} />
             <ShiftBar
@@ -122,8 +113,8 @@ export function PersonDrawer({
             {(worked.specialMinutes || 0) > 0 && <div><dt>Domingo / feriado</dt><dd>{formatHours(worked.specialMinutes || 0)}</dd></div>}
           </dl>
 
-          {/* El motivo, cuando la jornada ya está explicada: es lo primero
-              que se busca al abrir a alguien que no marcó. */}
+          {
+}
           {row.justification && (
             <div className="attendance-drawer__excuse">
               <strong>{JUSTIFICATION_LABELS[row.justification.reason]}</strong>
@@ -151,8 +142,8 @@ export function PersonDrawer({
                 onClick={() => setJustifying(true)}
               >{row.justification ? 'Cambiar el motivo' : 'Justificar la jornada'}</button>)}
 
-          {/* El horario aplicado va junto a las cifras: una hora extra que
-              nadie puede explicar no sirve para decidir nada. */}
+          {
+}
           <p className="attendance-drawer__rule">
             {worked.label}
             {!worked.scheduled && (worked.specialMinutes || 0) > 0 && ' · domingo o feriado trabajado: horas separadas del jornal y las extras'}

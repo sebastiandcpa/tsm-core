@@ -14,14 +14,6 @@ const FOCUSABLE = [
   '[tabindex]:not([tabindex="-1"])',
 ].join(',')
 
-/**
- * Las fotografías de la OT para el proceso que se está documentando.
- *
- * Una fotografía pertenece a un solo proceso y su número dice en qué orden
- * saldrá en el reporte. Las pestañas permiten pasar de un proceso a otro sin
- * volver a la hoja. Sólo se leen miniaturas: los originales los pide el
- * servidor, y sólo de las fotografías elegidas.
- */
 export function PhotoPicker({
   draft,
   orderNumber,
@@ -38,8 +30,6 @@ export function PhotoPicker({
   const fileInput = useRef<HTMLInputElement>(null)
   const tablistKeys = useTablistKeys()
   const [renaming, setRenaming] = useState<string | null>(null)
-  // El foco se fija al abrir y se devuelve al cerrar, no en cada redibujo de
-  // la hoja: si no, escribir en ella o marcar una foto le quitaba el foco.
   const onCloseRef = useRef(onClose)
   onCloseRef.current = onClose
   const returnFocusRef = useRef(returnFocus)
@@ -125,7 +115,7 @@ export function PhotoPicker({
           {isLocal ? (edited ? 'Del equipo · editada' : 'Del equipo') : 'Editada'}
         </span>
       )}
-      {/* Editar no altera la selección ni el proceso abierto. */}
+      { }
       <button
         type="button"
         className="icon-button report-photo__edit"

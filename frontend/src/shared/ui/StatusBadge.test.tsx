@@ -5,7 +5,6 @@ import { StatusBadge, resolveStatusTone } from './StatusBadge'
 
 describe('resolveStatusTone', () => {
   it.each([
-    // Estado legado de la OT y estado operacional V5.
     ['No Empezado', 'idle'],
     ['BORRADOR', 'idle'],
     ['PREPARACION', 'idle'],
@@ -16,7 +15,6 @@ describe('resolveStatusTone', () => {
     ['COMPLETADA', 'positive'],
     ['CERRADA', 'closed'],
     ['CANCELADA', 'cancelled'],
-    // Escalera Pendiente → En proceso → Completado de procesos y almacén.
     ['Pendiente', 'idle'],
     ['En proceso', 'progress'],
     ['Completado', 'positive'],
@@ -25,7 +23,6 @@ describe('resolveStatusTone', () => {
     ['Comprado', 'progress'],
     ['En almacén', 'progress'],
     ['Despachado', 'positive'],
-    // Personas y sesiones.
     ['Asignado', 'idle'],
     ['En ejecución', 'progress'],
     ['Pausado', 'paused'],
@@ -33,7 +30,6 @@ describe('resolveStatusTone', () => {
     ['Activo', 'positive'],
     ['Inactivo', 'cancelled'],
     ['Sin sesión activa', 'neutral'],
-    // Atención y anomalías.
     ['Fuera de fecha', 'danger'],
     ['Vencido', 'danger'],
     ['Rechazado', 'danger'],

@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom'
 import { useCan } from '../../shared/session'
 import { getLaborDay, type LaborDay, type LaborRoster } from './api'
 
-/** A daily reference, never an upload requirement or a substitute for capture matching. */
 export function PhotoDayContext({ date, roster, reload }: { date: string; roster: LaborRoster; reload: number }) {
   const canViewOrders = useCan('ot.view')
   const [day, setDay] = useState<LaborDay | null>(null)

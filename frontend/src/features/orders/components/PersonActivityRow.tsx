@@ -2,16 +2,7 @@ import { StatusBadge } from '../../../shared/ui/StatusBadge'
 import type { PersonOperationalState, WorkspacePerson } from '../types'
 import { OrderChapter } from './OrderReader'
 
-/**
- * Resumen operativo de una persona dentro de la OT.
- *
- * Todo lo que se muestra viene ya calculado por el espacio de trabajo a partir
- * de lo que producción registra —asignaciones, sesiones y eventos—, que es la
- * misma información que enseña el modal de fabricación. Aquí no se deduce
- * nada: si un dato no está registrado, la fila simplemente no lo afirma.
- */
 
-/** `StatusBadge` deduce el tono del propio texto, como en el resto de la app. */
 const STATE_LABELS: Record<PersonOperationalState, string> = {
   EN_EJECUCION: 'En ejecución',
   PAUSADO: 'Pausado',
@@ -33,17 +24,11 @@ function parse(value?: string | null): Date | null {
   return Number.isNaN(parsed.getTime()) ? null : parsed
 }
 
-/** Hora local de inicio; el backend envía el instante en UTC. */
 function startLabel(value?: string | null): string | null {
   const parsed = parse(value)
   return parsed ? timeFormatter.format(parsed) : null
 }
 
-/**
- * Duración transcurrida desde el inicio de la sesión abierta. Se calcula sobre
- * los timestamps ya existentes y se redondea a minutos: no es un tiempo
- * trabajado validado (eso es Tareo), sino lo que lleva abierta la sesión.
- */
 function elapsedLabel(value?: string | null): string | null {
   const parsed = parse(value)
   if (!parsed) return null
@@ -114,7 +99,7 @@ export function PersonActivityRow({ person, animated = false }: { person: Worksp
           {person.component_count ?? 0} elementos · {person.lot_count ?? 0} lotes
           {(person.session_count ?? 0) > 0 && ` · ${person.session_count} sesiones`}
         </small>
-        {/* La atribución sólo se enuncia cuando el registro la respalda. */}
+        { }
         {person.recorded_units_attributable && (
           <small className="workspace-person__units">
             {person.recorded_units} unidades registradas en sus sesiones

@@ -4,7 +4,6 @@ import type { ReportedError, SupportReportType } from '../../shared/support/cont
 export type { SupportReportType }
 export type SupportReportState = 'NUEVO' | 'EN_REVISION' | 'RESUELTO' | 'DESCARTADO'
 
-/** Contexto técnico que adjunta el navegador; el backend lo vuelve a depurar. */
 export interface SupportContextPayload {
   module?: string | null
   path?: string | null
@@ -31,7 +30,6 @@ export interface SupportReport {
   response: string | null
   responded_at: string | null
   responded_by: { name: string } | null
-  /** Sólo en la bandeja de quien atiende. */
   author?: { id: number | null; name: string | null } | null
   context?: SupportContextPayload
 }

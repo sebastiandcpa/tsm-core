@@ -1,14 +1,6 @@
-/* ===== TSM CORE — SHARED WORKSPACE STRUCTURE =====
-   One structural vocabulary for every module, taken from the Production
-   workspace: cold canvas, white bordered panels, compact sentence-case
-   micro-labels, 36px controls, 6px control radius, 9px panel radius,
-   tabular numerals, table-first density.
-   Module stylesheets should extend these classes, never restate them. */
 
-/* ===== PAGE ===== */
 .page { display: flex; width: 100%; min-width: 0; flex-direction: column; gap: 12px; }
 
-/* ===== 1. COMPACT PAGE HEADER ===== */
 .page-header { display: flex; min-height: 40px; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .page-eyebrow { display: block; margin: 0 0 2px; color: var(--tsm-fg-subtle); font-size: var(--tsm-type-caption); font-weight: 600; letter-spacing: .01em; text-transform: none; }
 .page-header > div { min-width: 0; }
@@ -18,14 +10,12 @@
 .page-header__note { display: inline-flex; height: 30px; max-width: 340px; align-items: center; gap: 6px; padding: 0 10px; overflow: hidden; border: 1px solid var(--tsm-border); border-radius: var(--tsm-radius-control); background: var(--tsm-surface); color: var(--tsm-fg-subtle); font-size: var(--tsm-label-size); font-weight: var(--tsm-label-weight); letter-spacing: var(--tsm-label-tracking); text-overflow: ellipsis; text-transform: none; white-space: nowrap; }
 .page-header__note svg { width: 14px; height: 14px; }
 
-/* ===== 1b. CONTEXT BAND (44px, Production OT toolbar grammar) ===== */
 .context-band { display: flex; min-height: 44px; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .context-band__group { display: flex; min-width: 0; align-items: center; gap: 8px; flex-wrap: wrap; }
 .context-chip { display: inline-flex; height: 34px; align-items: center; gap: 7px; padding: 0 10px; border: 1px solid var(--tsm-border); border-radius: var(--tsm-radius-control); background: var(--tsm-surface); color: var(--tsm-fg-subtle); font-size: var(--tsm-label-size); font-weight: var(--tsm-label-weight); letter-spacing: var(--tsm-label-tracking); text-transform: none; white-space: nowrap; }
 .context-chip strong { color: var(--tsm-fg-default); font-size: 10.5px; font-weight: 700; letter-spacing: 0; text-transform: none; font-variant-numeric: tabular-nums; }
 .context-band .button { min-height: 34px; font-size: 11px; }
 
-/* ===== 2. SUMMARY / IDENTITY STRIP ===== */
 .summary-strip { display: grid; grid-auto-flow: column dense; grid-auto-columns: minmax(0, 1fr); min-height: 66px; overflow: hidden; border: 1px solid var(--tsm-line-panel); border-radius: var(--tsm-radius-workspace-panel); background: var(--tsm-surface); box-shadow: var(--tsm-shadow-panel); }
 .summary-strip > div,
 .summary-strip > button { display: flex; min-width: 0; flex-direction: column; justify-content: center; padding: 10px 13px; border-right: 1px solid var(--tsm-line-inner); }
@@ -35,8 +25,6 @@
 .summary-strip strong { display: block; margin-top: 5px; overflow: hidden; color: var(--tsm-fg-default); font-size: 19px; font-weight: 700; letter-spacing: -.02em; line-height: 1; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .summary-strip small { display: block; margin-top: 5px; overflow: hidden; color: var(--tsm-fg-subtle); font-size: 10.5px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
 .summary-cell--primary strong { color: var(--tsm-fg-brand); }
-/* La celda de identidad se destaca por tinte de marca, no por un bloque
-   negro: sobre lienzo claro ese bloque leía como un error de tema. */
 .summary-cell--dark { background: var(--tsm-bg-selected); }
 .summary-cell--dark span { color: var(--tsm-fg-brand); }
 .summary-cell--dark strong { color: var(--tsm-fg-default); font-size: 20px; }
@@ -46,17 +34,11 @@
 .summary-cell span i { display: block; width: 7px; height: 7px; flex: 0 0 auto; border-radius: 50%; background: var(--tsm-line-strong); }
 .summary-cell.is-active span i { background: var(--tsm-fg-brand); }
 .summary-cell.is-positive span i { background: var(--tsm-success-fg); }
-/* Misma forma de punto que la píldora de estado: anillo, medio, rombo. */
 .summary-cell.is-idle span i { background: transparent; box-shadow: inset 0 0 0 1.5px var(--tsm-fg-subtle); }
 .summary-cell.is-progress span i { background: linear-gradient(90deg, var(--tsm-progress-fg) 50%, transparent 50%); box-shadow: inset 0 0 0 1.5px var(--tsm-progress-fg); }
 .summary-cell.is-warning span i { background: var(--tsm-warning-fg); }
 .summary-cell.is-danger span i { background: var(--tsm-danger-fg); border-radius: 1px; transform: rotate(45deg) scale(.9); }
 
-/* ----- KPI del catálogo como filtros -----
-   Siguen siendo KPI: mismo tamaño, mismo tono, misma tipografía. Lo único que
-   se añade es el comportamiento de control —puntero, hover, foco— y una marca
-   sobria del seleccionado: un subrayado interior más el fondo de
-   selección, sin convertirlos en botones genéricos. */
 .summary-cell--filter {
   position: relative;
   border: 0;
@@ -74,24 +56,11 @@
 .summary-cell--filter.is-selected { background: var(--tsm-bg-selected); box-shadow: inset 0 -2px var(--tsm-fg-brand); }
 .summary-cell--filter.is-selected strong { color: var(--tsm-fg-brand); }
 
-/* «Total OT» se dibuja sobre la plancha de marca y su texto es claro. Al
-   seleccionarlo NO puede heredar el fondo claro de selección: dejaría ese
-   texto claro sobre claro y «Catálogo completo» se volvía ilegible. Conserva
-   la plancha —en modo claro y en oscuro, ambos tonos vienen del token— y la
-   selección se marca con la barra de acento, que aquí es clara para destacar
-   sobre el fondo oscuro. */
 .summary-cell--filter.summary-cell--dark,
 .summary-cell--filter.summary-cell--dark:hover,
 .summary-cell--filter.summary-cell--dark.is-selected { background: var(--tsm-brand-plate); }
-/* La plancha sangra sobre el borde de la tira. Sin esto quedaba la línea clara
-   del contenedor por encima del bloque oscuro y parecía que a la tarjeta le
-   faltaba el borde superior. `overflow: hidden` de la tira recorta el sobrante
-   y conserva el redondeo de la esquina. */
 .summary-cell--filter.summary-cell--dark { margin: 0; padding-left: 14px; }
 .summary-cell--filter.summary-cell--dark:hover { filter: brightness(1.12); }
-/* Sobre la plancha oscura la barra de acento superior se confundiría con el
-   borde que falta; la selección se marca con un aro interior, que se lee como
-   deliberado. */
 .summary-cell--filter.summary-cell--dark.is-selected { box-shadow: inset 0 0 0 2px var(--tsm-fg-brand); }
 .summary-cell--filter.summary-cell--dark.is-selected strong { color: var(--tsm-fg-on-plate); }
 .summary-cell--filter.summary-cell--dark span,
@@ -99,11 +68,6 @@
 .summary-cell--filter.summary-cell--dark.is-selected span,
 .summary-cell--filter.summary-cell--dark.is-selected small { color: rgba(247, 249, 250, .82); }
 
-/* Tono también en el fondo de la celda: el punto solo alcanza para "hay una
-   categoría", el tinte de fondo es lo que hace visible una excepción real a
-   distancia (el mismo lenguaje que ya usaban Dashboard/Producción, ahora
-   compartido por toda franja de KPI del sistema). El color nunca informa
-   solo: el punto y la cifra siguen llevando el mismo dato. */
 .summary-cell.is-active { background: var(--tsm-bg-selected); }
 .summary-cell.is-active strong { color: var(--tsm-fg-brand); }
 .summary-cell.is-progress { background: var(--tsm-progress-bg); }
@@ -115,14 +79,8 @@
 .summary-cell.is-danger { background: var(--tsm-danger-bg); }
 .summary-cell.is-danger strong { color: var(--tsm-danger-fg); }
 
-/* Unidad secundaria en línea dentro de la cifra principal (ej. "7<i>/7</i>",
-   "45.2<i>%</i>"), un tono más clara que el número — el mismo recurso que ya
-   usaba el KPI del Dashboard, ahora parte del primitivo compartido. */
 .summary-cell strong i { margin-left: 2px; color: var(--tsm-fg-subtle); font-size: 12px; font-style: normal; font-weight: 700; }
 
-/* ===== 3. PANEL / SURFACE =====
-   Cabecera de 46px con título legible: en un ERP el encabezado del panel se
-   lee a distancia, no es una versalita de 9px. */
 .workspace-panel { display: flex; min-width: 0; flex-direction: column; overflow: hidden; border: 1px solid var(--tsm-line-panel); border-radius: var(--tsm-radius-workspace-panel); background: var(--tsm-surface); box-shadow: var(--tsm-shadow-panel); }
 .panel-header { display: flex; min-height: 46px; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 14px; border-bottom: 1px solid var(--tsm-line-inner); background: var(--tsm-surface-header); }
 .panel-header h2 { margin: 0; color: var(--tsm-fg-default); font-size: 14px; font-weight: 700; letter-spacing: -.01em; }
@@ -133,7 +91,6 @@
 .panel-body { padding: 14px; }
 .panel-note { margin: 0; padding: 6px 2px; color: var(--tsm-fg-subtle); font-size: 12.5px; font-weight: 400; }
 
-/* ===== 4. TOOLBAR ATTACHED TO ITS DATA SURFACE ===== */
 .workspace-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--tsm-border); background: var(--tsm-surface-soft); flex-wrap: wrap; }
 .toolbar-group { display: flex; min-width: 0; align-items: center; gap: 7px; flex-wrap: wrap; }
 .toolbar-search { display: inline-flex; width: 280px; height: 36px; max-width: 100%; align-items: center; gap: 8px; padding: 0 8px 0 10px; border: 1px solid var(--tsm-line-strong); border-radius: var(--tsm-radius-control); background: var(--tsm-surface); }
@@ -187,7 +144,6 @@
 .icon-button:disabled { opacity: 0.5; cursor: not-allowed; }
 .icon-button svg { width: 16px; height: 16px; }
 
-/* ===== 5. DATA TABLE ===== */
 .data-table-scroll { min-width: 0; max-height: max(320px, calc(100dvh - 338px)); overflow: auto; scrollbar-width: thin; scrollbar-color: var(--tsm-fg-subtle) var(--tsm-bg-hover); }
 .data-table-scroll::-webkit-scrollbar { width: 8px; height: 10px; }
 .data-table-scroll::-webkit-scrollbar-track { background: var(--tsm-bg-hover); }
@@ -201,13 +157,11 @@
 .data-table .is-center { text-align: center; }
 .data-table .is-muted { color: var(--tsm-muted); }
 .data-table .is-truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* La referencia de OT va en monoespaciada: se compara entre filas. */
 .data-table__ref { color: var(--tsm-fg-brand); font-family: var(--tsm-font-data); font-size: 13px; font-weight: 500; letter-spacing: 0; text-decoration: none; }
 .data-table__ref:hover { color: var(--tsm-brand-strong); text-decoration: underline; text-underline-offset: 2px; }
 .data-table__sub { display: block; overflow: hidden; color: var(--tsm-fg-faint); font-size: 12px; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
 .data-table__empty { height: auto !important; padding: 0 !important; }
 
-/* Inline progress inside a data cell */
 .table-progress { display: flex; min-width: 82px; flex-direction: column; gap: 5px; }
 .table-progress strong { color: var(--tsm-fg-default); font-size: 11.5px; font-weight: 600; text-align: left; }
 .table-progress strong.is-zero { color: var(--tsm-fg-subtle); }
@@ -219,17 +173,10 @@
 .table-progress b.is-complete { background: var(--tsm-success-fg); }
 .table-progress b.is-zero { background: transparent; }
 
-/* ===== CHIPS / MICRO BADGES ===== */
 .chip { display: inline-flex; min-height: 19px; align-items: center; padding: 0 7px; border: 1px solid var(--tsm-line); border-radius: 4px; background: var(--tsm-surface-soft); color: var(--tsm-fg-subtle); font-size: 10px; font-weight: 700; letter-spacing: .04em; white-space: nowrap; }
 .chip--danger { border-color: var(--color-danger-border); background: var(--color-danger-soft); color: var(--color-danger); }
 .chip--warning { border-color: var(--color-warning-border); background: var(--color-warning-soft); color: var(--color-warning); }
 
-/* ===== STATUS BADGE =====
-   Cross-feature visual contract for <StatusBadge>: Orders, Production,
-   Dashboard, Warehouse, Reports, Settings and Profile all render it.
-   Moved here verbatim from orders.css (ARCH-F1); rules unchanged. */
-/* Píldora de estado: color + punto + palabra. El color nunca informa solo;
-   quien no distingue tonos sigue leyendo el estado. */
 .status-badge {
   display: inline-flex;
   align-items: center;
@@ -257,11 +204,6 @@
   background: currentColor;
 }
 
-/* Escala de estados (muestrario 2026-09-28). Cada tono tiene color Y forma de
-   punto, así el estado se lee también sin color o con daltonismo:
-   anillo = no empezado, medio = en proceso, lleno = terminado, barras = en
-   pausa, rombo = fuera de fecha, visto = cerrada, raya = cancelada.
-   Sin animación: una tabla con muchas OT activas no debe parpadear. */
 .status-badge--idle {
   border-color: var(--tsm-border);
   background: var(--tsm-bg-surface-subtle);
@@ -320,8 +262,6 @@
   transform: rotate(45deg);
 }
 
-/* Cerrada en grafito, no en el acento: con el acento azul (2026-10-01) se
-   confundía con el cobalto de En proceso. */
 .status-badge--closed {
   border-color: var(--tsm-border-strong);
   background: var(--tsm-bg-surface-sunken);
@@ -338,7 +278,6 @@
   transform: translateY(-1px) rotate(-45deg);
 }
 
-/* Cancelada no usa rojo: ya no cuenta y no pide acción. */
 .status-badge--cancelled {
   border-color: var(--tsm-border-strong);
   border-style: dashed;
@@ -361,13 +300,6 @@
 }
 
 
-/* ===== ENCABEZADO DE SECCIÓN =====
-   <SectionHeading>: un solo encabezado para cada submódulo de la OT (detalle
-   y seguimiento). Ícono del catálogo sobre el cuadro de acento suave
-   (DESIGN.md › Iconography), título de panel (15 px, 600), una línea de
-   descripción debajo y las acciones a la derecha; en pantallas angostas las
-   acciones bajan a su propia fila. Hairline debajo: tarjeta por fuera,
-   hairline por dentro. */
 .section-title {
   display: flex;
   flex-wrap: wrap;
@@ -440,14 +372,6 @@
 }
 
 
-/* ===== PROGRESS BAR BASE =====
-   Base of the shared <ProgressBar> component. Moved here verbatim from
-   production-order.css (ARCH-F1) so Orders no longer depends on the
-   Production stylesheet; rules unchanged. */
-/* Chrome's UA stylesheet gives role="progressbar" its own align-items:
-   flex-start, which beats a flex-column author default and collapses a
-   width-less track to 0px — the bar was there, just invisible. Stretch
-   overrides it; the track's own width:100% is a second guard either way. */
 .progress-cell { display: flex; flex-direction: column; align-items: stretch; gap: 4px; min-width: 0; }
 .progress-cell__label { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .progress-cell__label span { color: var(--color-muted); font-size: 10px; font-weight: 700; }
@@ -455,14 +379,12 @@
 .progress-track { position: relative; width: 100%; height: 5px; overflow: hidden; background: var(--color-border); border-radius: 999px; }
 .progress-track > span { display: block; width: 100%; height: 100%; background: var(--tsm-primary); border-radius: inherit; transform-origin: left center; transition: transform 200ms cubic-bezier(.22, 1, .36, 1); }
 
-/* ===== PAGINATION ===== */
 .workspace-pagination { display: flex; min-height: 44px; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 12px; border-top: 1px solid var(--tsm-line-inner); background: var(--tsm-surface-header); flex-wrap: wrap; }
 .workspace-pagination > span { color: var(--tsm-muted); font-size: 10.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .workspace-pagination > span strong { color: var(--tsm-fg-default); font-weight: 700; }
 .workspace-pagination > div { display: flex; gap: 6px; }
 .workspace-pagination .button { min-height: 30px; font-size: 11px; }
 
-/* ===== DENSE FORMS / MODAL ===== */
 .field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
 .field > label, .field > span, .field-label { color: var(--tsm-fg-subtle); font-size: var(--tsm-label-size); font-weight: var(--tsm-label-weight); letter-spacing: var(--tsm-label-tracking); text-transform: none; }
 .field input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]), .field select, .field textarea { width: 100%; height: var(--tsm-field-height); padding: 0 11px; border: 1px solid var(--tsm-line-strong); border-radius: var(--tsm-radius-field); outline: 0; background-color: var(--tsm-surface); color: var(--tsm-text); font-family: inherit; font-size: 11.5px; font-weight: 700; }
@@ -478,7 +400,6 @@
 .workspace-modal__body { display: flex; min-height: 0; flex: 1 1 auto; flex-direction: column; gap: 12px; overflow-y: auto; padding: 14px; }
 .workspace-modal__footer { display: flex; justify-content: flex-end; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--tsm-line-inner); background: var(--tsm-surface-header); }
 
-/* ===== COMPACT SHARED STATES ===== */
 .page-state { min-height: 112px; padding: 18px 16px; gap: 0; }
 .page-state__icon { width: 30px; height: 30px; margin-bottom: 8px; border-radius: 7px; }
 .page-state__icon svg { width: 17px; height: 17px; }
@@ -487,7 +408,6 @@
 .page-state__action { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; margin-top: 2px; }
 .page-state p:last-child { margin-bottom: 0; }
 
-/* ===== RESPONSIVE ===== */
 @media (max-width: 1280px) {
   .summary-strip { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .summary-strip > :nth-child(3n) { border-right: 0; }
@@ -505,9 +425,6 @@
   .summary-strip > :nth-child(2n) { border-right: 0; }
 }
 
-/* ===== SHARED DETAIL / PLACEHOLDER PAGES =====
-   Object header (OT summary) and module placeholders use the same identity
-   strip + panel language as the Production workspace. */
 .object-header { display: flex; flex-direction: column; gap: 10px; }
 .object-header__nav { display: flex; min-height: 30px; align-items: center; justify-content: space-between; gap: 12px; }
 .back-link { display: inline-flex; align-items: center; gap: 6px; color: var(--color-text-soft); font-size: 11px; font-weight: 700; text-decoration: none; }
@@ -568,18 +485,13 @@
 .placeholder-workspace__status p { margin: 6px 0 0; color: var(--tsm-muted); font-size: 10.5px; font-weight: 700; line-height: 1.45; }
 .placeholder-status-badge { display: inline-flex; min-height: 20px; align-items: center; padding: 0 8px; border: 1px solid var(--color-warning-border); border-radius: 4px; background: var(--color-warning-soft); color: var(--color-warning); font-size: var(--tsm-label-size); font-weight: var(--tsm-label-weight); letter-spacing: var(--tsm-label-tracking); text-transform: uppercase; }
 
-/* La espera es una sola en toda la aplicación: la ola de tres puntos
-   (`.cascade-loader`). Los puntos propios de este estado desaparecieron
-   porque convivían con ella en la misma pantalla. */
 .page-state--loading .cascade-loader { margin-bottom: 10px; }
 
-/* Skeletons and standalone states (previously unstyled call sites) */
 .skeleton-cards { display: flex; flex-direction: column; gap: 8px; padding: 12px; }
 .skeleton-card { padding: 12px; border: 1px solid var(--tsm-line); border-radius: var(--tsm-radius-control); background: var(--tsm-surface); }
 .skeleton-object-header { display: flex; flex-direction: column; padding: 14px; border: 1px solid var(--tsm-line-panel); border-radius: var(--tsm-radius-workspace-panel); background: var(--tsm-surface); box-shadow: var(--tsm-shadow-panel); }
 .standalone-state { display: grid; min-height: 60vh; place-items: center; padding: 24px; }
 
-/* OT workspace tab panels */
 .order-workspace-page .object-workspace > * { min-width: 0; }
 .domain-order-page .object-workspace > * { min-width: 0; }
 .order-overview { padding: 12px; }
@@ -590,21 +502,10 @@
 .production-panel__route-meta span { color: var(--tsm-fg-subtle); font-size: var(--tsm-label-size); font-weight: var(--tsm-label-weight); letter-spacing: var(--tsm-label-tracking); text-transform: uppercase; }
 .production-panel__route-meta strong { overflow: hidden; color: var(--tsm-fg-default); font-size: 11px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
 
-/* Native selects inside tables carry a real mutation; outer toolbar-select handles focus */
 .toolbar-select select:focus,
 .toolbar-select select:focus-visible { outline: none; box-shadow: none; }
 
-/* ===== CASCADE LOADER =====
-   La única señal de espera del sistema. Vivía en orders.css, pero MediaWave la
-   usa también en el splash "Validando sesión", que se pinta antes de que
-   exista sesión y por tanto antes de que el chunk autenticado exista. Vive
-   aquí, con el resto de los estados de página. */
 .cascade-loader { --cascade-rise: -8px; display: inline-flex; height: 18px; align-items: center; justify-content: center; gap: 6px; }
-/* Ritmo de la ola. Antes era un ida y vuelta (`alternate`) de .6s: rápido y,
-   sobre todo, entrecortado, porque cada punto frenaba en seco al invertir el
-   sentido. Ahora es un ciclo completo y continuo de 1.4s —sube, baja y espera
-   su turno— con los tres desfasados por un sexto del ciclo, que es lo que
-   produce el recorrido de ola sin saltos. */
 .cascade-loader > i { display: block; width: 10px; height: 10px; border-radius: 50%; background: var(--tsm-fg-brand); opacity: .38; animation: tsm-cascade 1.4s cubic-bezier(.42, 0, .32, 1) infinite both; }
 .cascade-loader > i:nth-child(2) { animation-delay: .23s; }
 .cascade-loader > i:nth-child(3) { animation-delay: .46s; }

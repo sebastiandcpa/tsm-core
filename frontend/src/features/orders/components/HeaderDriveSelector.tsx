@@ -5,7 +5,6 @@ import { ApiErrorState, EmptyState } from '../../../shared/ui/PageState'
 import { getHeaderDriveCandidates } from '../api'
 import type { DriveCandidate, DriveCandidateList } from '../types'
 
-/** An explicit, single selection from this OT's existing Drive photographs. */
 export function HeaderDriveSelector({ orderId, selectedId, onSelect }: {
   orderId: number
   selectedId?: string | null

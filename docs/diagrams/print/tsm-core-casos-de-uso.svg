@@ -19,7 +19,7 @@
     <text x="3650" y="44" class="legend">A3 horizontal · UML</text>
   </g>
 
-  <!-- actores -->
+
   <g>
     <circle cx="400" cy="780" r="34" fill="none" stroke="#17323d" stroke-width="6"/><path d="M400 814 V930 M340 855 H460 M400 930 L345 1020 M400 930 L455 1020" stroke="#17323d" stroke-width="6" fill="none"/>
     <text x="400" y="1070" class="actorText"><tspan x="400">Comercial</tspan><tspan x="400" dy="35">consulta OT</tspan></text>
@@ -37,7 +37,7 @@
     <text x="4610" y="2330" class="actorText"><tspan x="4610">Google</tspan><tspan x="4610" dy="35">Drive</tspan></text>
   </g>
 
-  <!-- sistema -->
+
   <rect x="900" y="430" width="3540" height="2890" rx="32" class="boundary"/>
   <text x="980" y="515" class="boundaryTitle">Sistema TSM Core · ciclo de fabricación</text>
 
@@ -76,14 +76,14 @@
   <ellipse cx="3800" cy="2600" rx="300" ry="82" class="usecaseWarn"/><text x="3800" y="2590" class="ucText"><tspan x="3800">Revisar</tspan><tspan x="3800" dy="34">auditoría</tspan></text>
   <rect x="1450" y="2820" width="2050" height="130" rx="18" class="note"/><text x="2475" y="2875" class="noteText">La recomendación de personal nunca completa un Packing List sin selección explícita.</text>
 
-  <!-- asociaciones de actores -->
+
   <path d="M470 890 H980 V2600 H1330" class="actorLine"/><path d="M470 890 H900 V800 H1120" class="actorLine"/>
   <path d="M470 1710 H900 V800 H1120" class="actorLine"/><path d="M470 1710 H980 V1080 H1120" class="actorLine"/><path d="M470 1710 H980 V1690 H1100" class="actorLine"/><path d="M470 1710 H980 V1980 H1100" class="actorLine"/><path d="M470 1710 H980 V2600 H1360" class="actorLine"/>
   <path d="M470 2520 H820 V800 H3540" class="actorLine"/><path d="M470 2520 H900 V1080 H2780" class="actorLine"/>
   <path d="M470 3140 H820 V2600 H3500" class="actorLine"/><path d="M470 3140 H900 V1980 H3500" class="actorLine"/>
   <path d="M4450 1100 H4200 V800 H4060" class="actorLine"/><path d="M4450 2150 H4200 V1980 H3330" class="actorLine"/>
 
-  <!-- relaciones UML -->
+
   <path d="M1650 800 H1840" class="rel"/><text x="1745" y="760" class="relLabel">«include»</text>
   <path d="M2320 1080 H2720 V800 H2810" class="rel"/><text x="2450" y="1035" class="relLabel">«include»</text>
   <path d="M3800 1158 V1570 H3200" class="rel"/><text x="3860" y="1390" class="relLabel">«include»</text>

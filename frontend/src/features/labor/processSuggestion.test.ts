@@ -2,7 +2,6 @@
 import { describe, expect, it } from 'vitest'
 import { suggestedProcessIds } from './processSuggestion'
 
-/** El catálogo real de la planta, con sus abreviaturas. */
 const processes = [
   { id: 1, codigo: 'HAB-AUT', nombre: 'Hab. automt.' },
   { id: 2, codigo: 'HAB-MAN', nombre: 'Hab. manual' },
@@ -29,7 +28,6 @@ describe('procesos sugeridos por el puesto', () => {
   })
 
   it('reconoce las abreviaturas del catálogo', () => {
-    // «Habilitador» y «Hab.» son el mismo trabajo escrito distinto.
     expect(suggestedProcessIds(person('Habilitador'), processes)).toEqual([1, 2])
   })
 
@@ -38,7 +36,6 @@ describe('procesos sugeridos por el puesto', () => {
   })
 
   it('no inventa relación cuando el puesto no nombra un proceso', () => {
-    // Un ayudante trabaja en cualquier proceso: sugerir uno sería adivinar.
     expect(suggestedProcessIds(person('Ayudante'), processes)).toEqual([])
     expect(suggestedProcessIds(person('Oficial'), processes)).toEqual([])
     expect(suggestedProcessIds(person('Superv. planta'), processes)).toEqual([])

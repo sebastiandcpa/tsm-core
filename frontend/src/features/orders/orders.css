@@ -1,4 +1,3 @@
-/* ===== ÓRDENES DE TRABAJO ===== */
 .orders-page { gap: 10px; padding-bottom: var(--tsm-space-5); }
 .orders-header { min-height: 48px; align-items: flex-end; }
 .orders-page .summary-strip.orders-kpis {
@@ -23,9 +22,6 @@
 .orders-page .orders-kpis strong { font-size: 27px; font-weight: 650; }
 .orders-page .orders-kpis small { margin-top: 6px; }
 
-/* Los KPI de esta tira son filtros: el comportamiento compartido vive en
-   styles/workspace.css (.summary-cell--filter), que es de donde lo toman
-   también Control de asistencia y cualquier otra franja que lo estrene. */
 
 .orders-panel { overflow: hidden; border-color: var(--tsm-border-strong); }
 .orders-catalog-header {
@@ -97,7 +93,6 @@
 .orders-active-filters__reset { min-height: 28px; flex: 0 0 auto; padding: 0 7px; border: 1px solid transparent; border-radius: var(--tsm-radius-control); background: transparent; color: var(--tsm-fg-brand); cursor: pointer; font: inherit; font-size: 11px; font-weight: 650; }
 .orders-active-filters__reset:hover { border-color: var(--tsm-border); background: var(--tsm-bg-hover); }
 
-/* Flujo cronológico continuo: izquierda → derecha y luego la siguiente fila. */
 .orders-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(248px, 1fr)); gap: 12px; padding: 16px; background: var(--tsm-bg-canvas); }
 .orders-card { display: flex; min-width: 0; min-height: 220px; flex-direction: column; padding: 13px 14px 12px; border: 1px solid var(--tsm-border); border-radius: var(--tsm-radius-workspace-panel); background: var(--tsm-bg-surface); color: inherit; text-decoration: none; transition: transform 140ms cubic-bezier(.23, 1, .32, 1), box-shadow 140ms ease, border-color 140ms ease; }
 .orders-card:focus-visible { outline: none; box-shadow: var(--focus-ring), var(--tsm-shadow-lift); }
@@ -112,16 +107,10 @@
 .orders-card__progress > i b { display: block; height: 100%; border-radius: inherit; background: var(--tsm-brand-solid); }
 .orders-card__progress.is-warehouse > i b { background: var(--tsm-info-fg); }
 
-/* General OT detail: consultation only. The operational matrix lives in the
-   separate Production workspace. */
-/* OT identity and actions stay as one compact reading group. Navigation and
-   state are separate, bounded controls: related, but never fused together. */
 .order-workspace-page .object-header--workspace { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 16px 24px; }
 .order-workspace-page .object-header__main { display: grid; min-width: 0; gap: 12px; }
 .order-workspace-page .object-header__title h1 { display: inline-flex; align-items: center; gap: 10px; font-size: 24px; line-height: 1.1; }
 .order-workspace-page .object-header__title p { max-width: 76ch; margin-top: 5px; white-space: normal; text-wrap: pretty; }
-/* Volver y Centro de actividad son acciones hermanas: van en la misma fila,
-   arriba a la derecha, no una debajo de la otra. */
 .order-workspace-page .object-header__aside { display: flex; grid-column: 2; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; }
 .order-workspace-page .object-header__activity { min-height: 36px; padding: 4px 14px; white-space: nowrap; justify-content: center; }
 .order-workspace-page .object-header__activity.is-active { border-color: var(--tsm-border-selected); background: var(--tsm-bg-selected); color: var(--tsm-fg-brand); }
@@ -139,13 +128,10 @@
 }
 
 @media (max-width: 460px) {
-  /* En teléfono sí se apilan: dos botones no caben en una sola fila. */
   .order-workspace-page .object-header__aside { flex-direction: column; align-items: stretch; }
   .order-workspace-page .object-header__back { justify-content: center; }
 }
 
-/* The OT summary reads as a KPI strip, not a row of dashboard cards. Scoped to
-   this page: .summary-strip is shared with seven other screens. */
 .order-workspace-page .summary-strip { min-height: 0; }
 .order-workspace-page .summary-strip > div { min-height: 0; padding: 6px 12px; }
 .order-workspace-page .summary-strip strong { margin-top: 2px; font-size: 16px; }
@@ -153,8 +139,6 @@
 .order-workspace-page .summary-cell--primary .progress-cell { margin-top: 4px; }
 .order-workspace-page .summary-cell--primary .progress-track { height: 4px; }
 
-/* "Avance por proceso" had no heading rule at all, so it inherited the browser's
-   default h2/p margins — which is most of the empty space in that panel. */
 .order-workspace-page .surface > .workspace-process-grid { padding: 10px 14px 14px; }
 
 .workspace-process-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 222px), 1fr)); gap: 12px; }
@@ -198,8 +182,6 @@
 .workspace-message-composer__footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .workspace-message-composer__footer small { color: var(--tsm-fg-subtle); font-size: 10px; }
 .workspace-message-composer .workspace-success, .workspace-message-composer .api-error-notice { margin: 2px 0 0; }
-/* Aviso importante: una etiqueta en ámbar encima del texto; nada más cambia
-   de sitio. La confirmación de lectura sólo la ve el autor. */
 .workspace-message-composer__important { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 .workspace-message-composer__important label { display: inline-flex; align-items: center; gap: 6px; color: var(--tsm-fg-default); font-size: 11.5px; font-weight: 600; cursor: pointer; }
 .workspace-message-composer__important input { width: 14px; height: 14px; margin: 0; accent-color: var(--tsm-warning-fg); }
@@ -278,9 +260,6 @@
 .workspace-lot__processes { display: grid !important; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 6px !important; margin-top: 10px; }
 .workspace-lot__processes > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 8px; padding: 7px 8px; border: 1px solid var(--tsm-border); border-radius: 6px; background: var(--tsm-surface-soft); }
 .workspace-lot__processes .status-badge { grid-column: 1 / -1; width: fit-content; }
-/* Resumen operativo del personal: identidad, estado de ejecución y trabajo
-   en columnas fijas, de modo que los mismos datos caen siempre en la misma
-   vertical de una fila a otra y el ancho sobrante lo ocupa el trabajo. */
 .workspace-person {
   display: grid;
   grid-template-columns: 34px minmax(180px, .82fr) minmax(150px, .62fr) minmax(220px, 1.2fr);
@@ -308,11 +287,7 @@
   font-weight: 700;
   letter-spacing: .05em;
 }
-/* El responsable del proceso se distingue del apoyo, que es lo que el modal
-   de fabricación ya diferencia al asignar. */
 .workspace-person__role.is-responsable { border-color: var(--tsm-border-selected); background: var(--tsm-bg-selected); color: var(--tsm-fg-brand); }
-/* «Ver actividad» es un control discreto, no un bloque: cerrado ocupa una
-   línea y abierto lista los elementos en fichas de una sola línea. */
 .workspace-person__detail { grid-area: detail; margin-top: 10px; }
 .workspace-person__detail summary {
   display: inline-flex;
@@ -348,8 +323,6 @@
 .workspace-person__elements strong { flex: none; color: var(--tsm-fg-default); font-size: 11.5px; font-variant-numeric: tabular-nums; }
 .workspace-person__elements span { overflow: hidden; color: var(--tsm-fg-subtle); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
 .workspace-person__elements small { margin-left: auto; flex: none; color: var(--tsm-fg-faint, var(--tsm-fg-subtle)); font-size: 10.5px; }
-/* En pantalla estrecha las tres columnas se apilan bajo el nombre, sin perder
-   el orden de lectura: quién, en qué estado y sobre qué trabaja. */
 @media (max-width: 900px) {
   .workspace-person {
     grid-template-columns: 34px minmax(0, 1fr);
@@ -359,7 +332,6 @@
   .workspace-person__detail { margin-top: 0; }
 }
 
-/* ===== HORAS DE LA OT ===== */
 .ot-card.ot-labor { display: block; overflow: hidden; padding: 0; }
 .ot-labor__grid {
   display: grid;
@@ -401,7 +373,6 @@
 .workspace-document__actions { display: flex !important; min-width: 0 !important; align-items: center; justify-content: flex-end; gap: 6px !important; }
 .workspace-document__actions .button { min-height: 30px; }
 
-/* One restrained wave language for media fetches and mutations. */
 @media (max-width: 1100px) { .workspace-lot { grid-template-areas: "identity state" "progress summary" "detail detail"; grid-template-columns: minmax(0, 1fr) minmax(260px, .9fr); } }
 @media (max-width: 720px) { .workspace-row { align-items: flex-start; flex-direction: column; } .workspace-tabbar { align-items: stretch; flex-direction: column; } .workspace-tabbar__communication { margin-left: 0; padding-top: 10px; padding-left: 0; border-top: 1px solid var(--tsm-line-strong); border-left: 0; } .workspace-communication { padding-inline: 12px; } .workspace-message__meta, .workspace-message-composer__footer { align-items: flex-start; flex-direction: column; } .workspace-message-composer__footer .button { width: 100%; justify-content: center; } .workspace-lot { display: grid; grid-template-areas: "identity" "state" "progress" "summary" "detail"; grid-template-columns: minmax(0, 1fr); width: 100%; gap: 14px; } .workspace-lot__state { grid-template-columns: auto 1fr; align-items: center; justify-items: start; } .workspace-lot__summary { width: 100%; } .workspace-lot__summary > div:first-child { border-left: 0; padding-left: 0; } .workspace-lot__detail { width: 100%; } .workspace-upload { width: 100%; justify-content: stretch; } .workspace-upload__filename { max-width: none; flex: 1 1 100%; } .workspace-document__actions { width: 100%; justify-content: flex-start; flex-wrap: wrap; } }
 .order-form-header { align-items: flex-end; }
@@ -416,8 +387,6 @@
 .order-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; padding: 22px; border-color: var(--tsm-border-strong); }
 .order-form__wide, .order-form__actions { grid-column: 1 / -1; }
 .order-form__actions { display: flex; justify-content: flex-end; gap: 10px; border-top: 1px solid var(--tsm-border); padding-top: 18px; }
-/* El motivo sólo aparece cuando se mueve una fecha, así que se marca: es un
-   campo que nace de una decisión del usuario, no parte fija del formulario. */
 .order-form__reason { padding: 10px 12px; border: 1px solid var(--tsm-border-selected); border-radius: var(--tsm-radius-field); background: var(--tsm-bg-selected); }
 .order-form__origin { border: 1px solid var(--tsm-border); border-radius: var(--tsm-radius-control); padding: 14px 16px 16px; margin: 0; }
 .order-form__origin > legend { padding: 0 6px; color: var(--tsm-fg-muted); font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
@@ -429,9 +398,6 @@
 @media (max-width: 720px) { .order-form-header { align-items: stretch; } .order-form-header__back { width: 100%; } .order-form { grid-template-columns: 1fr; } }
 .orders-card__foot { display: flex; justify-content: space-between; gap: 10px; margin-top: 12px; padding-top: 9px; border-top: 1px solid var(--tsm-border); color: var(--tsm-fg-subtle); font-size: 11.5px; }
 
-/* Vista de lista opcional. Las columnas OT/Fecha/Progreso/Estado usan las
-   clases compartidas .col-ot/.col-date/.col-progress/.col-status
-   (data.css): un ancho y una alineación, no una copia por módulo. */
 .orders-page .data-table-scroll { max-height: max(320px, calc(100dvh - 350px)); outline: none; }
 .orders-page .data-table-scroll:focus-visible { box-shadow: inset var(--focus-ring); }
 .orders-table { table-layout: fixed; width: 100%; min-width: 1040px; }
@@ -529,7 +495,6 @@
   .orders-card:hover { border-color: var(--tsm-border-strong); box-shadow: var(--tsm-shadow-lift); transform: translateY(-1px); }
 }
 
-/* Drive picker — shared by Fotografías, Planos y Otros documentos. */
 .drive-picker { width: min(760px, 96vw); }
 .drive-picker .workspace-modal__header h2 small { color: var(--tsm-fg-subtle); font-size: 11px; font-weight: 700; }
 .drive-picker__intro { margin: 0; color: var(--tsm-fg-muted); font-size: 11px; }
@@ -572,10 +537,6 @@
 }
 @media (max-width: 720px) { .workspace-source-actions { width: 100%; justify-content: stretch; flex-direction: column; align-items: stretch; } }
 
-/* Media-first viewer: the photograph owns the surface, chrome stays quiet. */
-/* A contained viewer, not a cinema screen. The panel is sized by the photograph
-   it holds — `fit-content` between a floor and a ceiling — so a portrait shot
-   gets a narrow panel instead of a wide one padded out with empty black. */
 .photo-lightbox { position: fixed; inset: 0; z-index: 1300; display: grid; place-items: center; padding: 16px; background: rgba(15, 23, 42, .62); backdrop-filter: blur(3px); }
 .photo-lightbox__dialog { display: flex; width: fit-content; min-width: min(460px, calc(100vw - 32px)); max-width: min(1180px, calc(100vw - 32px)); max-height: min(880px, calc(100dvh - 32px)); flex-direction: column; overflow: hidden; border-radius: 10px; background: var(--tsm-surface); box-shadow: 0 24px 64px rgba(15, 23, 42, .28); }
 .photo-lightbox__header { display: flex; min-height: 44px; flex: 0 0 auto; align-items: center; justify-content: space-between; gap: 12px; padding: 7px 9px 7px 13px; border-bottom: 1px solid var(--tsm-line-inner); background: var(--tsm-surface); color: var(--tsm-fg-default); }
@@ -590,8 +551,6 @@
 .media-viewer__download:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .photo-lightbox__header .icon-button { border-color: var(--tsm-border); background: var(--tsm-surface-soft); color: var(--tsm-fg-muted); }
 .photo-lightbox__header .icon-button:hover { border-color: var(--tsm-border-selected); background: var(--tsm-primary-soft); color: var(--tsm-fg-brand); }
-/* The neutral stage grows with the image instead of creating a fixed black
-   field. Arrows stay in the same row, close to the photograph. */
 .photo-lightbox__stage { position: relative; display: flex; min-height: 0; flex: 0 1 auto; align-items: center; justify-content: center; gap: 10px; padding: 10px 12px 12px; background: var(--tsm-bg-surface-sunken); }
 .photo-lightbox__frame { position: relative; display: grid; min-width: 240px; min-height: 200px; flex: 0 1 auto; place-items: center; overflow: hidden; border-radius: 5px; background: var(--tsm-surface-soft); }
 .photo-lightbox__preview, .photo-lightbox__full { width: auto; max-width: 100%; height: auto; max-height: min(72vh, 700px); object-fit: contain; border-radius: 3px; box-shadow: 0 8px 24px rgba(15, 23, 42, .16); }
@@ -615,7 +574,6 @@
   .photo-lightbox__step:hover { border-color: var(--tsm-border-selected); background: var(--tsm-primary-soft); color: var(--tsm-fg-brand); }
 }
 
-/* Documents remain inside Operate. Unsupported formats get honest metadata. */
 .document-preview { z-index: 1290; background: color-mix(in srgb, var(--tsm-bg-surface-sunken) 84%, transparent); backdrop-filter: blur(4px); }
 .document-preview__dialog { width: min(1120px, calc(100vw - 24px)); height: min(860px, calc(100dvh - 24px)); }
 .document-preview__header { flex: 0 0 auto; }
@@ -638,16 +596,11 @@
 .document-preview__message dd { overflow-wrap: anywhere; margin: 0; color: var(--tsm-fg-default); font-size: 10.5px; }
 .document-preview__footer { flex: 0 0 auto; }
 
-/* The card opens the viewer; it is a control, not a link to another page. */
 .workspace-photo-card__open { display: grid; width: 100%; gap: 6px; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; font: inherit; font-weight: 700; text-align: left; }
 .workspace-photo-card__open img { display: block; aspect-ratio: 4 / 3; width: 100%; object-fit: cover; border-radius: 8px; background: var(--tsm-bg-muted); }
 .workspace-photo-card__open strong { overflow: hidden; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
 
-/* Report selector — a strip of processes over a dense grid of photographs. */
 .photo-report-dialog { width: min(1240px, 96vw); max-height: min(880px, 94vh); }
-/* El encabezado contiene tres niveles de identidad, no una sola línea de
-   modal. Reserva aire propio para que ninguno roce los bordes superior o
-   inferior, tanto al abrirlo desde la OT como desde Reportes. */
 .photo-report-dialog > .workspace-modal__header {
   min-height: 78px;
   align-items: center;
@@ -656,15 +609,10 @@
 .report-identity { display: grid; min-width: 0; max-width: min(680px, 54vw); gap: 3px; padding-block: 2px; }
 .report-identity .page-eyebrow { margin: 0; font-size: 12px; font-weight: 650; line-height: 1.3; }
 .photo-report-dialog .report-identity h2 { font-size: 16px; line-height: 1.25; letter-spacing: -.01em; }
-/* La descripcion de la OT se cortaba a media frase. Dos lineas caben de
-   sobra en la cabecera y evitan tener que adivinar de que OT se trata. */
 .report-identity small { display: -webkit-box; overflow: hidden; color: var(--tsm-fg-subtle); font-size: 11.5px; font-weight: 500; line-height: 1.45; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .report-identity__actions { display: flex; flex: 0 0 auto; align-items: center; gap: 6px; }
 .report-add-photo > svg { color: var(--tsm-fg-muted); }
 .report-add-photo:hover > svg { color: var(--tsm-fg-subtle); }
-/* Antes se desplazaba en horizontal con la barra de scroll oculta: con diez
-   procesos el ultimo quedaba cortado y nada indicaba que hubiera mas.
-   Envolver los muestra todos, que es lo que hace falta para repartir. */
 .report-process-strip {
   display: flex;
   align-items: center;
@@ -678,10 +626,6 @@
 .report-process > button { display: inline-flex; height: 100%; align-items: center; gap: 6px; padding: 0 12px; border: 0; border-radius: 6px; background: none; color: var(--tsm-fg-default); cursor: pointer; font: inherit; font-size: 11.5px; font-weight: 600; letter-spacing: .01em; white-space: nowrap; }
 .report-process.is-active { border-color: var(--tsm-fg-brand); background: var(--tsm-fg-brand); }
 .report-process.is-active > button { color: var(--tsm-surface); }
-/* El contador y el boton de quitar iban en pildora y circulo, y con el chip
-   ya rectangular (6px, el mismo radio que `.report-process__input`) eran lo
-   unico redondo que quedaba. Van al radio de control del sistema para que el
-   proceso se lea como un contenedor de texto y no como una etiqueta. */
 .report-process em { min-width: 18px; padding: 1px 6px; border-radius: var(--tsm-radius-control); background: var(--tsm-bg-surface-sunken); color: var(--tsm-fg-subtle); font-size: 10.5px; font-style: normal; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
 .report-process.is-active em { background: rgba(255, 255, 255, .22); color: var(--tsm-surface); }
 .report-process__remove { display: grid; width: 22px; height: 22px; place-items: center; margin-right: 4px; border: 0; border-radius: var(--tsm-radius-control); background: none; color: inherit; cursor: pointer; opacity: .5; }
@@ -693,46 +637,31 @@
 .report-process__add:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .report-process__input { height: 30px; flex: 0 0 auto; width: 160px; padding: 0 11px; border: 1px solid var(--tsm-fg-brand); border-radius: 6px; background: var(--tsm-bg-surface); color: var(--tsm-fg-default); font: inherit; font-size: 11.5px; font-weight: 600; }
 .report-body { padding: 14px; gap: 12px; }
-/* 132px daba siete columnas de miniatura ilegible. A 190px caen cinco en el
-   dialogo y se distingue que hay en cada foto, que es el unico motivo por
-   el que existe esta pantalla. */
 .report-photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
 .report-photo { position: relative; display: block; width: 100%; padding: 0; overflow: hidden; border: 1px solid var(--tsm-border); border-radius: 8px; background: var(--tsm-bg-muted); cursor: pointer; transition: border-color 120ms ease; }
 .report-photo:hover:not(:disabled) { border-color: var(--tsm-border-selected); }
 .report-photo:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .report-photo img { display: block; aspect-ratio: 4 / 3; width: 100%; object-fit: cover; }
 .report-photo__placeholder { display: grid; aspect-ratio: 4 / 3; place-items: center; color: var(--tsm-fg-subtle); }
-/* El anillo interior de 4px se perdia sobre fotos de obra, casi todas
-   grises. Un borde exterior propio lo hace inequivoco. */
 .report-photo.is-selected { border-color: var(--tsm-brand-solid); box-shadow: 0 0 0 2px var(--tsm-brand-solid); }
 .report-photo.is-taken { cursor: not-allowed; filter: grayscale(1); opacity: .38; }
 .report-photo__badge { position: absolute; top: 6px; right: 6px; display: grid; width: 26px; height: 26px; place-items: center; border: 2px solid var(--tsm-bg-surface); border-radius: 50%; background: var(--tsm-brand-solid); color: var(--tsm-fg-inverse); font-size: 11.5px; font-weight: 700; font-variant-numeric: tabular-nums; box-shadow: var(--tsm-shadow-panel); }
 .report-photo__owner { position: absolute; right: 5px; bottom: 5px; left: 5px; overflow: hidden; padding: 3px 6px; border-radius: 4px; background: rgba(8, 12, 24, .78); color: #fff; font-size: 10.5px; font-weight: 600; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
 
-/* Cada tarjeta lleva su propia acción de edición, fuera del botón de
-   selección: un botón dentro de otro no es HTML válido, y editar no debe
-   cambiar la selección. */
 .report-photo-cell { position: relative; }
 .report-photo__edit { position: absolute; top: 6px; left: 6px; width: 26px; height: 26px; border: 1px solid var(--tsm-border); border-radius: 6px; background: rgba(255, 255, 255, .92); color: var(--tsm-fg-default); opacity: 0; transition: opacity 120ms ease, border-color 120ms ease; }
 .report-photo-cell:hover .report-photo__edit,
 .report-photo__edit:focus-visible { opacity: 1; }
 .report-photo__edit:hover { border-color: var(--tsm-border-selected); color: var(--tsm-fg-brand); }
 .report-photo__edit svg { width: 13px; height: 13px; }
-/* Origen y estado de la fotografía: de Drive, del equipo, o ya editada para
-   este reporte. */
 .report-photo__tag { position: absolute; bottom: 6px; left: 6px; padding: 2px 7px; border-radius: 999px; background: rgba(8, 12, 24, .78); color: #fff; font-size: 9.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; pointer-events: none; }
 .report-notice { margin: 0; padding: 7px 10px; border: 1px solid var(--tsm-border); border-radius: var(--tsm-radius-control); background: var(--tsm-bg-surface-subtle); color: var(--tsm-fg-subtle); font-size: 11px; font-weight: 600; }
-/* Cabecera editable del documento: lo que se imprime en ESTE reporte, no la
-   OT. Dos campos en una fila, del tamaño del resto del sistema. */
 
 
-/* ===== EDITOR DE FOTOGRAFÍA (recorte y giro, sólo para este reporte) ===== */
 .photo-editor { z-index: 1300; }
 .photo-editor__dialog { width: min(860px, 96vw); max-height: min(92vh, 860px); }
 .photo-editor__body { display: flex; flex-direction: column; gap: 10px; padding: 14px; }
 
-/* Barra de encuadre: proporción, encuadre centrado y el tamaño real que
-   quedará del original. */
 .photo-editor__toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .photo-editor__aspects { display: flex; gap: 2px; padding: 3px; border: 1px solid var(--tsm-border); border-radius: 7px; background: var(--tsm-bg-surface-sunken); }
 .photo-editor__aspect { min-width: 46px; height: 28px; padding: 0 10px; border: 0; border-radius: 5px; background: transparent; color: var(--tsm-fg-subtle); cursor: pointer; font: inherit; font-size: 12px; font-weight: 600; }
@@ -745,20 +674,13 @@
 .photo-editor__readout { margin: 0 0 0 auto; color: var(--tsm-fg-subtle); font-size: 11.5px; font-variant-numeric: tabular-nums; }
 .photo-editor__readout strong { color: var(--tsm-fg-default); font-family: var(--tsm-font-data); font-weight: 700; }
 
-/* El hueco donde se muestra la foto. El escenario de dentro mide exactamente
-   lo que mide la imagen en pantalla: el puntero y el recorte comparten el
-   mismo sistema de coordenadas. */
 .photo-editor__viewport { display: grid; min-height: 260px; height: min(58vh, 520px); place-items: center; overflow: hidden; border: 1px solid var(--tsm-border); border-radius: 8px; background: var(--tsm-bg-surface-sunken); }
 .photo-editor__stage { position: relative; overflow: hidden; border-radius: 4px; cursor: crosshair; touch-action: none; }
 .photo-editor__stage img { position: absolute; top: 50%; left: 50%; display: block; max-width: none; user-select: none; transition: transform 140ms ease; }
-/* La imagen girada un cuarto de vuelta se sale de su caja si no se reserva
-   alto para su lado mayor. */
-/* Velo exterior: la sombra enorme oscurece todo menos la selección. */
 .photo-editor__shade { position: absolute; box-shadow: 0 0 0 9999px rgba(8, 12, 24, .52); pointer-events: none; }
 
 .photo-editor__selection { position: absolute; outline: 1px solid rgba(255, 255, 255, .9); box-shadow: inset 0 0 0 1px rgba(8, 12, 24, .55); cursor: move; }
 .photo-editor__selection:focus-visible { outline: 2px solid var(--tsm-brand-solid); outline-offset: 0; }
-/* Guías de tercios: ayudan a encuadrar sin añadir ruido permanente. */
 .photo-editor__selection::before,
 .photo-editor__selection::after { position: absolute; inset: 0; content: ''; pointer-events: none; opacity: .5; }
 .photo-editor__selection::before { background-image: linear-gradient(to right, transparent calc(33.33% - 1px), rgba(255, 255, 255, .55) calc(33.33% - 1px) 33.33%, transparent 33.33%), linear-gradient(to right, transparent calc(66.66% - 1px), rgba(255, 255, 255, .55) calc(66.66% - 1px) 66.66%, transparent 66.66%); }
@@ -777,7 +699,6 @@
 .photo-editor__error { margin: 0; padding: 7px 10px; border: 1px solid var(--color-danger-border); border-radius: var(--tsm-radius-control); background: var(--color-danger-soft); color: var(--tsm-danger-fg); font-size: 11px; font-weight: 700; }
 .photo-editor__actions { flex-wrap: wrap; gap: 8px; }
 .photo-editor__actions .button svg { width: 13px; height: 13px; }
-/* Girar izquierda reutiliza el icono de recarga, reflejado. */
 .photo-editor__actions .button:first-child svg { transform: scaleX(-1); }
 .photo-editor__spacer { flex: 1 1 auto; }
 @media (max-width: 720px) {
@@ -802,7 +723,6 @@
   .photo-editor__handle.is-n, .photo-editor__handle.is-s { margin-left: -9px; }
   .photo-editor__handle.is-e, .photo-editor__handle.is-w { margin-top: -9px; }
   .photo-editor__actions .button { flex: 1 1 auto; justify-content: center; }
-  /* En teléfono la acción de editar no depende del puntero. */
   .report-photo__edit { opacity: 1; }
   .report-process-strip { padding: 8px 10px; }
 }
@@ -823,18 +743,12 @@
   .report-photo__edit { width: 34px; height: 34px; opacity: 1; }
 }
 
-/* Waiting cue inside the activity centre: the same cascade the media surfaces
-   use, so a pending fetch reads identically wherever it happens. */
 .workspace-wave-state { display: grid; justify-items: center; padding: 34px 18px; gap: 10px; }
 .workspace-wave-state > span { color: var(--tsm-fg-muted); font-size: 11px; font-weight: 700; letter-spacing: .02em; }
 
-/* Dots plus one caption, centred: enough to say Drive is being read without a
-   shimmer grid or a progress bar that would be inventing a percentage. */
 .drive-picker__loading { display: grid; width: 100%; justify-items: center; gap: 9px; padding: 26px 0; }
 .drive-picker__loading > span { color: var(--tsm-fg-subtle); font-size: 11px; font-weight: 700; }
 
-/* Activity centre drawer: messages, audit history and incidents float over the
-   OT instead of pushing the operational panels further down the page. */
 .activity-drawer { position: fixed; z-index: 80; inset: 0; display: flex; justify-content: flex-end; background: rgba(15, 23, 42, .38); animation: activity-drawer-fade 140ms ease; }
 .activity-drawer__panel { display: flex; width: min(460px, 100%); max-width: 100%; height: 100%; flex-direction: column; border-left: 1px solid var(--tsm-border); background: var(--tsm-surface); box-shadow: -18px 0 42px rgba(15, 23, 42, .22); animation: activity-drawer-slide 160ms cubic-bezier(.23, 1, .32, 1); }
 .activity-drawer__header { display: flex; align-items: center; justify-content: space-between; padding: 16px 18px 12px; border-bottom: 1px solid var(--tsm-border); gap: 12px; }
@@ -854,10 +768,6 @@
   .activity-drawer__panel { width: 100%; border-left: 0; }
 }
 
-/* ===== MENSAJERÍA DE LA OT COMO VENTANA DE CHAT =====
-   Una ventana flotante abajo a la derecha, como un chat de mensajería: no
-   cubre el encabezado ni oscurece la OT. Los mensajes propios van a la
-   derecha en azul; la redacción queda fija al pie. */
 .activity-drawer--chat {
   inset: auto 24px 24px auto;
   display: block;
@@ -897,8 +807,6 @@
 .activity-drawer--chat .workspace-message-composer__important { padding-top: 2px; }
 
 @keyframes activity-chat-rise { from { opacity: 0; transform: translateY(14px) scale(.985); } to { opacity: 1; transform: none; } }
-/* Al cerrar, la ventana se retira con la misma curva en lugar de desaparecer
-   de golpe; el panel sigue montado mientras dura. */
 .activity-drawer--chat.is-closing .activity-drawer__panel { animation: activity-chat-fall 150ms cubic-bezier(.4, 0, 1, 1) forwards; }
 @keyframes activity-chat-fall { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(10px) scale(.985); } }
 
@@ -907,11 +815,7 @@
   .activity-drawer--chat .activity-drawer__panel { width: 100%; height: min(80dvh, 620px); border-radius: 12px 12px 0 0; }
 }
 
-/* La ventana conserva su entrada y su salida también con «reducir
-   animaciones»: son movimientos de menos de 200 ms, en un solo eje y sin
-   repetición, y sin ellos el chat aparece y desaparece de golpe. */
 
-/* ===== RANGO DE FECHAS DEL CATÁLOGO ===== */
 .orders-date-range {
   display: inline-flex;
   min-height: 32px;
@@ -945,7 +849,6 @@
   text-transform: uppercase;
   white-space: nowrap;
 }
-/* El contenedor ya dibuja el borde y el foco: el campo interior no repite nada. */
 .orders-date-range__field input {
   width: 118px;
   height: 100%;
@@ -990,16 +893,7 @@
   .orders-active-filters__chips button { max-width: 100%; }
 }
 
-/* ===== CENTRO DE ACTIVIDAD =====
-   Mensajes, historial e incidencias de la OT. Se consulta desde el cajón
-   lateral, tanto en Seguimiento como en Producción por OT; la variante
-   `is-drawer` es el mismo contenido sin tarjeta propia, porque el cajón ya
-   aporta superficie y encabezado. */
 .order-activity { overflow: hidden; }
-/* Dentro del cajón el contenido no lleva tarjeta propia ni relleno extra: las
-   pestañas usan `.activity-drawer__tabs` y el cuerpo hereda el relleno de
-   `.activity-drawer__body .workspace-communication`, exactamente como el
-   Centro de actividad del detalle de la OT. */
 .order-activity.is-drawer { display: flex; min-height: 0; height: 100%; flex-direction: column; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
 .order-activity.is-drawer .order-activity__panel.is-drawer { min-height: 0; flex: 1 1 auto; padding: 0; overflow-y: auto; }
 .order-activity__bar { justify-content: flex-start; gap: 14px; flex-wrap: wrap; }
@@ -1013,7 +907,6 @@
 .order-activity__panel { padding: 13px; }
 .order-activity__panel > .page-state { min-height: 132px; }
 
-/* Retirar un mensaje: aparece junto a su autor y fecha, no sobre el texto. */
 .workspace-message__remove {
   display: grid;
   width: 24px;
@@ -1038,7 +931,6 @@
 .workspace-message__remove:disabled { cursor: wait; color: var(--tsm-fg-disabled); }
 .workspace-message__remove svg { width: 13px; height: 13px; }
 
-/* El historial es de solo lectura: se distingue del mensaje conversacional. */
 .workspace-message.is-audit { border-left: 2px solid var(--tsm-border-strong); }
 
 .workspace-incident-list { display: grid; gap: 9px; margin: 0; padding: 0; list-style: none; }
@@ -1059,36 +951,18 @@
 .workspace-incident__context dd { margin: 2px 0 0; color: var(--tsm-fg-default); font-size: 12px; font-weight: 600; }
 .workspace-incident__resolution { margin: 8px 0 0; padding-top: 7px; border-top: 1px solid var(--tsm-border); color: var(--tsm-fg-subtle); font-size: 12px; }
 
-/* ------------------------------------------------------------------------
-   Tabla principal: el ciclo real de la OT en diez columnas.
-   Cinco fechas cortas (dd/mm/aa) caben sin desplazamiento horizontal en un
-   escritorio normal; la descripción cede el ancho que falte.
-   ------------------------------------------------------------------------ */
-/* Las columnas operativas tienen anchos explícitos en el colgroup. La
-   descripción absorbe todo el espacio restante y evita el desplazamiento
-   horizontal en escritorio. */
-/* El número de OT no se parte en dos líneas: alargaba cada fila. */
 .orders-table tbody .col-ot a { white-space: nowrap; }
 .orders-table .col-status { padding-left: 8px; padding-right: 8px; }
 .orders-table td, .orders-table th { overflow: hidden; }
 .orders-table .orders-col-date,
 .orders-table .orders-col-progress { padding-left: 7px; padding-right: 7px; }
-/* Fechas, avance y estado: encabezado y contenido centrados sobre el mismo
-   eje. Cliente y descripción, que son texto, siguen a la izquierda. */
 .orders-table .orders-col-date,
 .orders-table .orders-col-progress,
 .orders-table .col-status,
 .orders-table thead th.col-status { text-align: center; }
 .orders-table thead th { white-space: nowrap; }
-/* OT: encabezado y número arrancan en el mismo borde izquierdo, como toda
-   columna de identificadores. Centrar el encabezado sobre un número alineado
-   a la izquierda dependía del ancho del número y quedaba corrido. */
 .orders-table .col-ot { text-align: left; }
-/* Estado: todos los estados comparten el mismo eje, midan lo que midan. El
-   icono de nota sale del flujo para no desplazar el centro del estado. */
 .orders-table .orders-status { position: relative; justify-content: center; }
-/* Sin transform: un transform convierte al icono en el contenedor del panel
-   «fixed» de la nota, que entonces desborda la tabla y la desplaza al abrirse. */
 .orders-table .orders-status .order-note {
   position: absolute;
   top: 0;
@@ -1121,9 +995,6 @@
 .orders-table tbody .orders-col-progress .table-progress i { width: 100%; }
 .orders-status { display: inline-flex; align-items: center; gap: 6px; }
 
-/* ------------------------------------------------------------------------
-   Nota operativa: contexto discreto junto al estado.
-   ------------------------------------------------------------------------ */
 .order-note { display: inline-flex; }
 .order-note__trigger {
   display: inline-grid;
@@ -1192,9 +1063,6 @@
 .order-note__actions { display: flex; justify-content: flex-end; gap: 6px; }
 
 
-/* ------------------------------------------------------------------------
-   Documento de origen por PDF: subir, analizar, revisar y confirmar.
-   ------------------------------------------------------------------------ */
 .order-form__origin { display: grid; gap: 14px; }
 .origin-doc { display: grid; gap: 10px; }
 .origin-doc--start .field__hint { margin: 0; }
@@ -1313,7 +1181,6 @@
 }
 .origin-review__add { justify-self: start; }
 
-/* Detalle de la OT. */
 .order-origin { display: grid; gap: 16px; }
 .order-origin .section-heading { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px; }
 .order-origin .section-heading p { overflow-wrap: anywhere; }
@@ -1334,12 +1201,6 @@
 .order-origin__weights { display: grid; gap: 10px; margin: 0; }
 @media (max-width: 900px) { .order-origin__blocks { grid-template-columns: 1fr; } }
 
-/* ------------------------------------------------------------------------
-   Detalle de la OT: migas, cabecera, pestañas con icono, indicadores y
-   resumen y documento de origen agrupados en una tarjeta.
-   ------------------------------------------------------------------------ */
-/* minmax(0, 1fr): sin esto la columna crece al contenido más ancho y en
-   tablet/móvil el encabezado y los paneles se salían de la pantalla. */
 .ot-detail { grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .ot-detail__crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--tsm-fg-muted); font-size: 12px; }
 .ot-detail__crumbs a { color: var(--tsm-fg-muted); text-decoration: none; }
@@ -1419,8 +1280,6 @@
 .ot-origin__block-head a:hover { text-decoration: underline; }
 .ot-origin__table-wrap { overflow-x: auto; border: 1px solid var(--tsm-border); border-radius: var(--tsm-radius-control); }
 .ot-origin__table { width: 100%; border-collapse: collapse; font-size: 12px; }
-/* Cabecera B (DESIGN.md › Data Tables): caja normal, 700, hairline fuerte.
-   Las cifras van a la derecha con números tabulares. */
 .ot-origin__table th { padding: 7px 10px; border-bottom: 1px solid var(--tsm-border-strong); background: var(--tsm-bg-surface-subtle, var(--tsm-bg-hover)); color: var(--tsm-fg-subtle); font-size: 11px; font-weight: 700; text-align: left; }
 .ot-origin__table td { height: var(--tsm-row-height, 34px); padding: 7px 10px; border-top: 1px solid var(--tsm-border); }
 .ot-origin__table td:first-child, .ot-origin__table th:first-child { width: 44px; }
@@ -1429,8 +1288,6 @@
 .ot-origin__cards { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
 @media (max-width: 720px) { .ot-origin__cards { grid-template-columns: 1fr; } }
 .ot-origin__card { padding: 12px 14px; border: 1px solid var(--tsm-border); border-radius: var(--tsm-radius-control); min-width: 0; }
-/* Misma rejilla etiqueta/valor que .ot-rows: el valor empieza siempre en la
-   misma columna, en Características y en Pesos. */
 .ot-origin__features { display: grid; margin: 0; padding: 0; list-style: none; font-size: 12.5px; }
 .ot-origin__features li { display: grid; grid-template-columns: minmax(110px, 40%) minmax(0, 1fr); gap: 10px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--tsm-border); }
 .ot-origin__features span { color: var(--tsm-fg-muted); }
@@ -1438,7 +1295,6 @@
 .ot-origin__features li.is-yes b { color: var(--tsm-success-fg); }
 .ot-origin__features li.is-unknown b { color: var(--tsm-fg-subtle); font-weight: 500; }
 
-/* ===== AVISOS DE ESTA OT ===== */
 .order-notify { position: relative; display: flex; }
 .order-notify > .button.is-active { border-color: var(--tsm-border-selected); background: var(--tsm-bg-selected); color: var(--tsm-fg-brand); }
 .order-notify__panel { position: absolute; z-index: 60; top: calc(100% + 6px); right: 0; width: min(340px, calc(100vw - 24px)); border: 1px solid var(--tsm-border-strong); border-radius: var(--tsm-radius-panel); background: var(--tsm-bg-surface); color: var(--tsm-fg-default); box-shadow: var(--tsm-shadow-popover); text-align: left; }
@@ -1461,7 +1317,6 @@
 .order-notify__reminder a { grid-column: 2; color: var(--tsm-fg-brand); font-weight: 600; }
 @media (max-width: 620px) { .order-notify__panel { position: fixed; top: auto; right: 12px; left: 12px; width: auto; } }
 
-/* Aviso de vencimiento en «Editar OT» */
 .order-form__reminder { display: grid; grid-template-columns: minmax(0, 1fr) minmax(160px, 220px); align-items: end; gap: 10px 16px; margin: 0; padding: 12px 14px 14px; border: 1px solid var(--tsm-border); border-radius: var(--tsm-radius-control); }
 .order-form__reminder legend { padding: 0 4px; color: var(--tsm-fg-subtle); font-size: var(--tsm-label-size); font-weight: var(--tsm-label-weight); letter-spacing: var(--tsm-label-tracking); text-transform: uppercase; }
 .order-form__reminder-toggle { display: inline-flex; align-items: center; align-self: center; gap: 8px; font-size: 12.5px; font-weight: 600; cursor: pointer; }

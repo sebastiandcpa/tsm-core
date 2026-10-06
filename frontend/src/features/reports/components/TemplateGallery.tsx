@@ -1,7 +1,6 @@
 import { PHOTO_REPORT_TEMPLATES, type PhotoReportTemplate } from '../api'
 import { Icon } from '../../../shared/ui/Icon'
 
-/** Miniatura de la disposición de cada plantilla, para reconocerla de un vistazo. */
 function Miniature({ id }: { id: PhotoReportTemplate }) {
   if (id === 'avance_mosaico') {
     return <div className="tg-mini tg-mini--mosaic" aria-hidden="true">
@@ -39,10 +38,8 @@ export function TemplateGallery({
   onResume,
 }: {
   current: PhotoReportTemplate | null
-  /** Fotos ya elegidas en el reporte en curso, si lo hay. */
   photoCount: number
   onChoose: (template: PhotoReportTemplate) => void
-  /** Volver al reporte en curso con su plantilla, sin cambiar nada. */
   onResume?: () => void
 }) {
   const currentLabel = PHOTO_REPORT_TEMPLATES.find((option) => option.id === current)?.label

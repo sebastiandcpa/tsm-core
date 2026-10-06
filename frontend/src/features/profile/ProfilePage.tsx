@@ -38,17 +38,11 @@ const TABS: { id: ProfileTab; label: string; hint: string; icon: IconName }[] = 
   { id: 'support', label: 'Ayuda y reportes', hint: 'Tus reportes y sus respuestas', icon: 'help' },
 ]
 
-/** Un enlace a una tarea del perfil abre directamente su pestaña. */
 function tabFromSection(section: string | null): ProfileTab | null {
   return TABS.some((tab) => tab.id === section) ? section as ProfileTab : null
 }
 
 export function ProfilePage() {
-  /**
-   * Módulos que la sesión realmente puede abrir, calculados con la misma lista
-   * que dibuja la navegación. Es la consecuencia concreta de los roles que el
-   * perfil ya muestra; no se inventa ningún dato ni se consulta nada nuevo.
-   */
   const session = useSession()
   const updateIdentity = useIdentityUpdate()
   const reportsResource = useMyReports()
@@ -79,12 +73,10 @@ export function ProfilePage() {
   const [tab, setTab] = useState<ProfileTab>(sectionTab ?? 'general')
   const tablistKeys = useTablistKeys()
 
-  // Un aviso abierto con el perfil ya en pantalla también cambia de pestaña.
   useEffect(() => {
     if (sectionTab && sectionTab !== tab) selectTab(sectionTab, false)
   }, [sectionTab])
 
-  /** Al salir de la pestaña, lo escrito en los campos de contraseña no se queda en memoria. */
   function selectTab(next: ProfileTab, updateUrl = true) {
     if (updateUrl) {
       const nextParams = new URLSearchParams(searchParams)
@@ -126,18 +118,8 @@ export function ProfilePage() {
   ]
   const strengthScore = requirements.filter((item) => item.met).length
   const allCriteriaMet = strengthScore === requirements.length
-  /**
-   * Avance continuo del medidor.
-   *
-   * Contar sólo requisitos cumplidos daba cinco saltos de 20%: la primera
-   * letra ya satisfacía "una minúscula" y la barra pegaba un brinco. Aquí la
-   * longitud aporta avance en cada pulsación y los requisitos pesan según lo
-   * escrito hasta ahora, de modo que la barra se llena de a poco. Cumplidos
-   * los cinco requisitos llega exactamente al 100%.
-   */
   const lengthProgress = Math.min(newPassword.length / 12, 1)
   const varietyProgress = strengthScore / requirements.length
-  // Los requisitos no pesan completo hasta que la contraseña tiene cuerpo.
   const varietyWeight = Math.min(newPassword.length / 8, 1)
   const strengthRatio = newPassword.length === 0
     ? 0
@@ -200,9 +182,6 @@ export function ProfilePage() {
     setSavingProfile(true)
     try {
       const response = await updateProfile({ nombre, username })
-      // PUT /profile devuelve sólo la identidad editable. Conservamos roles y
-      // estado, que pertenecen al GET, para no reemplazar el perfil por una
-      // respuesta parcial y provocar el error boundary.
       setProfile((current) => current ? { ...current, ...response.data } : current)
       setNombre(response.data.nombre)
       setUsername(response.data.username)

@@ -33,7 +33,6 @@ describe('LoginPage', () => {
     const { container } = render(<LoginPage onLoginSuccess={vi.fn()} />)
 
     expect(screen.getByRole('heading', { name: /^Buen(os días|as tardes|as noches)$/ })).toBeTruthy()
-    // Dos líneas en el lado oscuro, pero el lema se lee completo y con espacio.
     expect(container.querySelector('.login-brand p')?.textContent).toBe('Manufacturing Execution System')
     expect(screen.queryByText('Del documento de origen al avance de planta.')).toBeNull()
     expect(screen.queryByText('Acceso restringido a personal autorizado')).toBeNull()
@@ -61,7 +60,6 @@ describe('LoginPage', () => {
       expect(screen.getByRole('heading', { name: 'Buenas tardes' })).toBeTruthy()
       cleanup()
 
-      // La madrugada todavía es de noche.
       vi.setSystemTime(new Date(2026, 9, 3, 2, 10))
       render(<LoginPage onLoginSuccess={vi.fn()} />)
       expect(screen.getByRole('heading', { name: 'Buenas noches' })).toBeTruthy()
@@ -104,7 +102,6 @@ describe('LoginPage', () => {
 
     const button = await screen.findByRole('button', { name: 'Acceso aprobado' }) as HTMLButtonElement
     expect(button.classList.contains('is-success')).toBe(true)
-    // La contraseña no queda en el campo durante la confirmación.
     expect((screen.getByLabelText('Contraseña') as HTMLInputElement).value).toBe('')
     expect(onLoginSuccess).not.toHaveBeenCalled()
     await waitFor(() => expect(onLoginSuccess).toHaveBeenCalledTimes(1), { timeout: 2000 })

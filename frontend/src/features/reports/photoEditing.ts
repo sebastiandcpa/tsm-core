@@ -1,39 +1,18 @@
-/**
- * Edición temporal de fotografías para el reporte.
- *
- * Nada de lo que hay aquí persiste: ni en Drive, ni en la base de datos, ni en
- * el servidor. Una fotografía editada es un derivado que vive en el estado de
- * React mientras el diálogo está abierto, y viaja al backend como `data_uri`
- * dentro de la propia petición de generación — el contrato que
- * `reporte_fotografico_controller` ya acepta (`_decode_client_image`).
- *
- * El original nunca se toca: rotación y recorte se guardan como *instrucción*
- * (`PhotoEdit`) y se aplican sobre la fuente cada vez, de modo que «restaurar»
- * es olvidar la instrucción, no deshacer píxeles.
- */
 
-/** Igual que `ALLOWED_CLIENT_IMAGE_MIME_TYPES` del backend. */
 export const ALLOWED_IMAGE_MIME = ['image/jpeg', 'image/png', 'image/webp'] as const
 
-/** Igual que `MAX_REPORT_LOCAL_IMAGES` (por defecto 4). */
 export const MAX_LOCAL_PHOTOS = 4
 
-/** Archivo de origen. Se reduce antes de enviarlo, así que admite más que el
- *  límite del backend (4 MB por imagen ya codificada). */
 export const MAX_LOCAL_FILE_BYTES = 12 * 1024 * 1024
 
-/** Igual que `MAX_REPORT_IMAGE_PIXELS`. */
 export const MAX_IMAGE_PIXELS = 16_000_000
 
-/** Lado mayor del derivado. El reporte imprime a 4:3 en media página: más
- *  resolución sólo engorda la petición. */
 export const EDIT_MAX_EDGE = 1600
 
 export const EDIT_QUALITY = 0.85
 
 export type Rotation = 0 | 90 | 180 | 270
 
-/** Recorte en coordenadas normalizadas (0..1) de la imagen **ya rotada**. */
 export interface CropRect {
   x: number
   y: number
@@ -58,8 +37,6 @@ export function rotateBy(rotation: Rotation, quarters: number): Rotation {
   return (next * 90) as Rotation
 }
 
-/** El recorte se define sobre la imagen rotada, así que al girar deja de
- *  significar lo mismo: se descarta en lugar de mover el encuadre a ciegas. */
 export function rotateEdit(edit: PhotoEdit, quarters: number): PhotoEdit {
   return { rotation: rotateBy(edit.rotation, quarters), crop: null }
 }
@@ -101,11 +78,6 @@ async function headBytes(file: File): Promise<Uint8Array> {
   })
 }
 
-/**
- * Tipo real del archivo, leído de sus primeros bytes.
- *
- * La extensión y `file.type` los decide quien sube el archivo; la cabecera no.
- */
 export async function sniffImageMime(file: File): Promise<string | null> {
   const bytes = await headBytes(file)
   if (bytes.length < 12) return null
@@ -121,14 +93,6 @@ export function readAsDataUrl(file: Blob): Promise<string> {
   })
 }
 
-/**
- * ¿La fuente vive en otro origen?
- *
- * Las miniaturas de TSM Core son rutas propias servidas con la sesión del
- * usuario; sólo lo que venga de fuera necesita CORS para poder leerse en un
- * lienzo. Pedir CORS donde no hace falta no aporta nada y complica el caso
- * habitual.
- */
 export function isCrossOrigin(source: string): boolean {
   if (!source || source.startsWith('data:') || source.startsWith('blob:')) return false
   try {
@@ -141,8 +105,6 @@ export function isCrossOrigin(source: string): boolean {
 export function loadImage(source: string, allowCrossOrigin = false): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const image = new Image()
-    // Sin CORS el lienzo queda «contaminado» y `toDataURL` lanza SecurityError:
-    // así es como una fuente externa deja de poder editarse, y hay que decirlo.
     if (allowCrossOrigin && isCrossOrigin(source)) image.crossOrigin = 'anonymous'
     image.onload = () => resolve(image)
     image.onerror = () => reject(new Error('No se pudo cargar la fotografía.'))
@@ -165,11 +127,6 @@ function encode(canvas: HTMLCanvasElement): string {
   return encoded
 }
 
-/**
- * Aplica rotación y recorte sobre la fuente y devuelve el derivado JPEG.
- *
- * La fuente no se modifica: se dibuja en un lienzo nuevo cada vez.
- */
 export function renderEdit(image: HTMLImageElement, edit: PhotoEdit): string {
   const { width, height } = naturalSize(image)
   if (width <= 0 || height <= 0) throw new Error('La fotografía no tiene dimensiones válidas.')
@@ -193,8 +150,6 @@ export function renderEdit(image: HTMLImageElement, edit: PhotoEdit): string {
   if (!context) throw new Error('El navegador no permitió preparar la fotografía.')
 
   context.save()
-  // El lienzo es el recorte: se traslada el origen para que el área elegida
-  // caiga en (0,0) y después se gira alrededor del centro de la imagen.
   context.scale(scale, scale)
   context.translate(-rotatedWidth * crop.x, -rotatedHeight * crop.y)
   context.translate(rotatedWidth / 2, rotatedHeight / 2)
@@ -212,7 +167,6 @@ export interface LocalPhotoDraft {
   bytes: number
 }
 
-/** Reduce la imagen al lado máximo del reporte y la recodifica como JPEG. */
 function downscale(image: HTMLImageElement): { dataUri: string; width: number; height: number } {
   const { width, height } = naturalSize(image)
   const scale = Math.min(1, EDIT_MAX_EDGE / Math.max(width, height))
@@ -234,13 +188,6 @@ export function approximateBytes(dataUri: string): number {
   return Math.max(0, Math.floor((encoded.length * 3) / 4) - padding)
 }
 
-/**
- * Valida y prepara una fotografía elegida del equipo.
- *
- * Se comprueba el tipo real, el tamaño, que la imagen abra de verdad y que sus
- * dimensiones estén dentro de lo que el backend acepta. Sólo entonces se
- * convierte en el derivado temporal que usará el reporte.
- */
 export async function readLocalPhoto(file: File): Promise<LocalPhotoDraft> {
   if (file.size <= 0) throw new Error(`«${file.name}» está vacío.`)
   if (file.size > MAX_LOCAL_FILE_BYTES) {
@@ -274,8 +221,6 @@ export async function readLocalPhoto(file: File): Promise<LocalPhotoDraft> {
 
 let localSequence = 0
 
-/** Identificador que el backend reconoce como imagen local
- *  (`LOCAL_IMAGE_ID_PATTERN` = `^local_[A-Za-z0-9_-]{1,100}$`). */
 export function nextLocalPhotoId(): string {
   localSequence += 1
   const random = Math.random().toString(36).slice(2, 8)

@@ -73,7 +73,6 @@ const PERIOD: AlertItem = {
   seen: true,
 }
 
-/** Un servidor falso por ruta; registra cada llamada para comprobar qué se pidió. */
 function server(routes: Record<string, (init?: RequestInit) => Response>) {
   const calls: { url: string; init?: RequestInit }[] = []
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -121,8 +120,6 @@ describe('campana global', () => {
     render(<MemoryRouter><AppShell user={{ id: 1, display_name: 'Usuario', roles: [role], permissions: [] }}>
       <p>Contenido</p>
     </AppShell></MemoryRouter>)
-    // El contador viene del servidor, ya filtrado por permisos: la campana no
-    // descarga datos de otros módulos para contarlos en el navegador.
     expect(await screen.findByRole('button', { name: 'Avisos, 2 pendientes' })).toBeTruthy()
     const bellCalls = calls.filter((call) => call.url.includes('/notifications'))
     expect(bellCalls.map((call) => call.url)).toEqual(['/api/v1/notifications/summary'])
@@ -147,10 +144,8 @@ describe('campana global', () => {
     const link = await screen.findByRole('link', { name: /Aviso importante/ })
     expect(link.getAttribute('href')).toBe('/orders/2026-0126?section=messages')
     expect(within(link).getByText('Falta material')).toBeTruthy()
-    // La OT va como referencia propia, no repetida en el título.
     expect(within(link).getByText('OT 2026-0126')).toBeTruthy()
     expect(within(link).queryByText(/en la OT/)).toBeNull()
-    // El extracto existe en el contrato, pero la tarjeta no lo enseña.
     expect(screen.queryByText(/Faltan planchas/)).toBeNull()
 
     await actor.click(link)
@@ -258,7 +253,6 @@ describe('campana global', () => {
     const before = calls.filter((call) => call.url.endsWith('/summary')).length
     rerender(<MemoryRouter><AppShell user={second}><p>Contenido</p></AppShell></MemoryRouter>)
     expect(screen.queryByRole('region', { name: 'Avisos' })).toBeNull()
-    // La campana nueva vuelve a pedir su propio resumen.
     await waitFor(() => expect(calls.filter((call) => call.url.endsWith('/summary')).length).toBe(before + 1))
   })
 })

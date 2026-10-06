@@ -7,22 +7,9 @@ import {
   type AttendanceJustification, type JustificationReason,
 } from '../types'
 
-/**
- * Cerrar una jornada con su motivo.
- *
- * Es la respuesta al caso que el terminal no puede ver: quien se fue a obra
- * trabajó, pero no marcó, y sin esto el módulo lo muestra como si hubiera
- * faltado. Lo que se guarda aquí **no toca ninguna marcación**: se escribe al
- * lado, con el nombre de quien lo registró.
- *
- * Las horas sólo aparecen cuando el motivo es trabajo fuera de planta. En unas
- * vacaciones no hay horas que cargar, y ofrecer el campo invitaría a inventar
- * las que el reporte después da por buenas.
- */
 
 const REASONS = Object.keys(JUSTIFICATION_LABELS) as JustificationReason[]
 
-/** `7:30` o `7.5` → minutos. Nadie escribe minutos en un parte de horas. */
 export function parseHours(value: string): number | null {
   const clean = value.trim().replace(',', '.')
   if (!clean) return 0
@@ -37,7 +24,6 @@ const toHours = (minutes: number) => minutes ? String(minutes / 60).replace('.',
 export function JustifyForm({ personId, personName, day, current, onDone }: {
   personId: number
   personName: string
-  /** Día de jornada, `AAAA-MM-DD`. */
   day: string
   current?: AttendanceJustification
   onDone: (saved: AttendanceJustification | null) => void

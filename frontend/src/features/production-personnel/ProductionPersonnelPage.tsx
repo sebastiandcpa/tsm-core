@@ -139,13 +139,6 @@ function PersonnelActionMenu({
   </>
 }
 
-/**
- * A pending destructive action, held until the operator confirms it.
- *
- * `kind` decides both the wording and the request: deactivating preserves all
- * production history, deleting is only ever offered for a record the backend
- * reported as unreferenced, and the backend checks again before obeying.
- */
 type PendingAction =
   | { kind: 'deactivate-person'; person: ProductionPerson }
   | { kind: 'activate-person'; person: ProductionPerson }
@@ -186,9 +179,6 @@ export function ProductionPersonnelPage() {
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('active')
   const [positionFilter, setPositionFilter] = useState('all')
-  /* Arranca en Producción a propósito: Grating es la línea de pisos y apoya de
-     vez en cuando, así que verla mezclada todos los días estorba más de lo que
-     ayuda. Sigue a un clic de distancia. */
   const [lineFilter, setLineFilter] = useState<LineFilter>('produccion')
   const [personModalOpen, setPersonModalOpen] = useState(false)
   const [positionModalOpen, setPositionModalOpen] = useState(false)
@@ -233,8 +223,6 @@ export function ProductionPersonnelPage() {
       const lineMatches = lineFilter === 'all' || (
         lineFilter === 'grating'
           ? person.linea === 'GRATING'
-          // Quien no tiene línea cargada acompaña a Producción: dejarlo fuera
-          // de los dos filtros lo volvería invisible en la vista de siempre.
           : person.linea !== 'GRATING'
       )
       return statusMatches && positionMatches && lineMatches
@@ -357,11 +345,6 @@ export function ProductionPersonnelPage() {
     setPendingAction(action)
   }
 
-  /**
-   * Run the confirmed action, then reload so the table and the KPI strip both
-   * reflect it. A 409 from the backend is shown as-is: it is the authoritative
-   * answer and it already explains what is blocking the deletion.
-   */
   async function confirmAction() {
     if (!pendingAction) return
     setSaving(true)

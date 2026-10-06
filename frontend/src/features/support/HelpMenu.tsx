@@ -3,10 +3,6 @@ import { Link, useLocation } from 'react-router-dom'
 import { useSupportActions } from '../../shared/support/context'
 import { Icon, type IconName } from '../../shared/ui/Icon'
 
-/**
- * Ayuda en la barra superior: reportar, proponer, repetir el recorrido y ver
- * los reportes propios. Quien atiende el buzón ve además la bandeja.
- */
 export function HelpMenu({ canManage }: { canManage: boolean }) {
   const support = useSupportActions()
   const [open, setOpen] = useState(false)

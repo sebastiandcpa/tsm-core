@@ -31,13 +31,6 @@ const STATUS_FILTERS = [
 
 const PAGE_SIZE = 25
 
-/**
- * Un solo módulo para los dos tipos.
- *
- * Compras y Servicios son una pestaña de filtro sobre la misma tabla, no dos
- * listados paralelos: el operario busca «el requerimiento», no «el
- * requerimiento de compra».
- */
 export function RequirementsPage() {
   const canCreate = useCan('requirements.create')
   const tablistKeys = useTablistKeys()
@@ -70,8 +63,6 @@ export function RequirementsPage() {
     return () => controller.abort()
   }, [search, tipo, estado, page, reloadKey])
 
-  // Cambiar de pestaña o de filtro devuelve a la primera página: mantener la
-  // página 3 de un listado que ahora tiene una sola es desorientador.
   function selectTipo(next: TypeFilter) {
     setTipo(next)
     setPage(1)

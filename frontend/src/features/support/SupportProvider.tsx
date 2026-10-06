@@ -11,17 +11,9 @@ import './support.css'
 
 interface OpenReport {
   prefill: ReportPrefill
-  /** La pantalla donde estaba la persona al abrirlo. */
   pathname: string
 }
 
-/**
- * Buzón de soporte y recorrido de bienvenida para toda la sesión.
- *
- * El recorrido se abre solo una vez, si el servidor dice que la cuenta lo
- * tiene pendiente (sólo cuentas nuevas). Repetirlo desde Ayuda no escribe
- * nada: quien lo repite ya lo tenía resuelto.
- */
 export function SupportProvider({ user, roleLabel, children }: {
   user: CurrentUser
   roleLabel: string
@@ -39,7 +31,6 @@ export function SupportProvider({ user, roleLabel, children }: {
   useEffect(() => {
     if (!pendingWelcome || autoStarted.current) return
     autoStarted.current = true
-    // Un cuadro después: el recorrido señala la barra, que tiene que estar pintada.
     const frame = window.requestAnimationFrame(() => setTour({ record: true }))
     return () => window.cancelAnimationFrame(frame)
   }, [pendingWelcome])
@@ -56,7 +47,6 @@ export function SupportProvider({ user, roleLabel, children }: {
 
   const recordTour = Boolean(tour?.record)
   const finish = useCallback((outcome: 'completed' | 'skipped') => {
-    // Informativo: si falla, el recorrido vuelve a ofrecerse en la próxima sesión.
     if (recordTour) finishTour(WELCOME_TOUR, outcome).catch(() => {})
     setTour(null)
   }, [recordTour])

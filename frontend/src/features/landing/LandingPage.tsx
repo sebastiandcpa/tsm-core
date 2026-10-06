@@ -1,6 +1,3 @@
-/* Tipografía propia de la superficie pública, autohospedada como el resto del
-   proyecto. Vive en este módulo y no en main.tsx a propósito: la landing viaja
-   en su propio chunk, así que quien entra al MES no descarga ni un byte. */
 import '@fontsource/manrope/latin-400.css'
 import '@fontsource/manrope/latin-500.css'
 import '@fontsource/manrope/latin-600.css'
@@ -20,35 +17,9 @@ import { useLandingMotion } from './useLandingMotion'
 import { LandingPhoto } from './LandingPhoto'
 import './landing.css'
 
-/**
- * Entrada pública de tsmcore.com.
- *
- * Tiene dos lectores a la vez: una empresa que evalúa si necesita un MES, y el
- * propio equipo que necesita entender qué es. Por eso la página enseña el
- * alcance general de la disciplina, sin publicar el inventario de módulos,
- * sus estados de implementación ni las integraciones de este sistema.
- * Las funciones del modelo MESA se explican como referencia de un MES,
- * sin atribuir su implementación a TSM Core.
- *
- * No hay ninguna cifra en esta página. Ni una. No existe ningún número que se
- * pueda mostrar aquí sin inventarlo, y una métrica inventada en la puerta de
- * entrada envenena todo lo que el producto afirme después. Eso incluye las
- * formas que *parecen* no ser cifras: una fila de diez siluetas con ocho
- * encendidas es un conteo y una tasa de asistencia, aunque no lleve dígitos.
- *
- * Las fotografías y visuales son creaciones para esta landing. Su procedencia
- * y límites de representación están en `media/PROCEDENCIA.md`.
- *
- * La página se recorre como el trabajo que describe: al bajar, «Cómo funciona»
- * queda fija mientras una OT de ejemplo se arma por etapas (componentes,
- * procesos, registros). Esa OT es un esquema y lo dice en pantalla; sus filas
- * son tipos de pieza de una torre ventada, no datos de una orden real. El
- * movimiento vive en `useLandingMotion.ts` y corre siempre.
- */
 
 type Capability = { name: string; text: string }
 
-/** Las once funciones del modelo funcional MESA para un MES. */
 const MESA_FUNCTIONS: Capability[] = [
   {
     name: 'Asignación y estado de recursos',
@@ -96,7 +67,6 @@ const MESA_FUNCTIONS: Capability[] = [
   },
 ]
 
-/** Funciones de frontera: el MES las toca, pero las comparte con ERP y WMS. */
 const ADJACENT_FUNCTIONS: Capability[] = [
   {
     name: 'Almacén e inventario',
@@ -124,9 +94,6 @@ const ADJACENT_FUNCTIONS: Capability[] = [
   },
 ]
 
-/* El año del aviso de derechos se toma del reloj del visitante. Es lo
-   correcto para un aviso que no debe envejecer solo, y no hay nada que
-   proteger en exponerlo. */
 const YEAR = new Date().getFullYear()
 
 const SECTIONS = [
@@ -145,12 +112,6 @@ const FLOW_STEPS = [
   { title: 'Seguimiento', text: 'Registra cantidades producidas e incidencias, y consulta el avance por componente.' },
 ] as const
 
-/**
- * Filas de la OT de ejemplo. Son tipos de pieza de una torre ventada con una
- * ruta plausible; `done` sólo decide qué proceso se pinta como registrado en
- * el último paso. No hay cantidades, fechas ni porcentajes: el esquema enseña
- * la estructura, no un avance.
- */
 const OT_SKETCH: { name: string; processes: { name: string; done: boolean }[] }[] = [
   { name: 'Ángulos y barras', processes: [{ name: 'Corte', done: true }, { name: 'Armado', done: true }, { name: 'Soldadura', done: false }] },
   { name: 'Placa base', processes: [{ name: 'Corte', done: true }, { name: 'Soldadura', done: true }] },
@@ -192,7 +153,6 @@ function Icon({ name, className }: { name: IconName; className?: string }) {
   )
 }
 
-/** Variables CSS en línea: el orden de entrada de cada elemento. */
 function order(vars: Record<string, number>): CSSProperties {
   const style: Record<string, number> = {}
   for (const [key, value] of Object.entries(vars)) style[`--${key}`] = value

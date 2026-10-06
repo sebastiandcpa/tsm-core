@@ -53,7 +53,6 @@ describe('La pantalla pública descarta la ruta protegida', () => {
 
     await screen.findByLabelText('Usuario')
     await waitFor(() => expect(screen.getByTestId('pathname').textContent).toBe('/login'))
-    // No queda ningún rastro del destino protegido al que se intentó entrar.
     expect(screen.getByTestId('pathname').textContent).not.toContain('orders')
   })
 
@@ -114,8 +113,6 @@ describe('Cerrar sesión limpia la URL', () => {
       await actor.click(screen.getByRole('button', { name: 'Cerrar sesión' }))
 
       await waitFor(() => expect(replace).toHaveBeenCalledWith('/'))
-      // `replace`, no `reload`: la ruta protegida no puede quedar viva en el
-      // historial para que Atrás la recupere.
       expect(reload).not.toHaveBeenCalled()
     } finally {
       Object.defineProperty(window, 'location', { configurable: true, value: original })

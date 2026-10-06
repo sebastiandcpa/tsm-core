@@ -6,16 +6,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { WarehousePage } from './WarehousePage'
 import type { WarehouseOrder } from './api'
 
-/**
- * El catálogo de almacén se paginó en el servidor.
- *
- * Lo que estas pruebas protegen no es la paginación en sí, sino lo que se
- * rompería sin darse cuenta al introducirla: las tarjetas del resumen y los
- * contadores de las pestañas describen el catálogo COMPLETO. Si alguien
- * volviera a calcularlos sobre `orders`, mostrarían las cifras de la página
- * visible y cambiarían al pasar de página, que es exactamente el tipo de
- * número falso que no debe aparecer en una pantalla de operación.
- */
 
 function order(index: number, state: string): WarehouseOrder {
   return {
@@ -38,7 +28,6 @@ function response(rows: WarehouseOrder[], overrides: Record<string, unknown> = {
       meta: {
         page: 1, page_size: 25, total: 204, total_pages: 9, catalog_total: 204,
       },
-      // Sumas de las 204 OT, no de las 2 que viajan en `data`.
       summary: {
         requirements: 816, pending: 204, in_progress: 204,
         available: 408, not_purchased: 12,
@@ -71,7 +60,6 @@ describe('Almacén · catálogo paginado', () => {
 
     renderPage()
 
-    // 816 es la suma de las 204 OT. Sumar las 2 filas de la página daría 8.
     await screen.findByText('816')
     expect(screen.queryByText('8')).toBeNull()
   })

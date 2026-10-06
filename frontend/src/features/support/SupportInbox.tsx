@@ -23,12 +23,6 @@ function excerpt(text: string, length = 140) {
   return flat.length > length ? `${flat.slice(0, length - 1)}…` : flat
 }
 
-/**
- * Bandeja del buzón de soporte, para quien tiene `support.manage`. Cada
- * reporte trae el contexto técnico que adjuntó el navegador: la pantalla, el
- * navegador y las peticiones que fallaron, con el identificador con el que el
- * servidor las registró.
- */
 export function SupportInbox() {
   const tablistKeys = useTablistKeys()
   const [state, setState] = useState<SupportReportState | null>('NUEVO')
@@ -76,7 +70,6 @@ export function SupportInbox() {
 
   function handleSaved(report: SupportReport) {
     setSelected(null)
-    // El estado pudo cambiar: la lista y los contadores se vuelven a pedir.
     setItems((current) => current.map((item) => (item.id === report.id ? report : item)))
     setReload((value) => value + 1)
   }

@@ -82,8 +82,6 @@ afterEach(() => {
 })
 
 describe('recorrido público de la OT', () => {
-  // Decisión de producto: la landing se anima aunque el sistema pida menos
-  // movimiento (ver src/styles/motionPolicy.test.ts).
   it('anima el recorrido aunque el sistema pida reducir el movimiento', () => {
     reduced = true
     const { container } = render(<Fixture />)

@@ -9,7 +9,6 @@ interface AttendanceSelectProps {
   required?: boolean
 }
 
-/** Opciones del módulo con el mismo desplegable de Grupo de Jornada. */
 export function AttendanceSelect({ label, value, onChange, children, required = false }: AttendanceSelectProps) {
   const root = useRef<HTMLDivElement>(null)
   const [invalid, setInvalid] = useState(false)

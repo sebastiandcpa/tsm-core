@@ -7,11 +7,6 @@ interface ContextFilterPanelProps {
   children: ReactNode
 }
 
-/**
- * Filtros secundarios de una barra operativa, con un solo control accesible.
- * `context` nombra el panel para lectores de pantalla; ya no se muestra como
- * etiqueta porque repetía el título de la página.
- */
 export function ContextFilterPanel({ context, active = false, children }: ContextFilterPanelProps) {
   return (
     <div className="context-filter">

@@ -108,11 +108,8 @@ it('abre las horas por proceso y por persona', async () => {
   const porProceso = (await screen.findByRole('heading', { name: 'Por proceso' }))
     .closest('section') as HTMLElement
   const armado = within(porProceso).getByRole('row', { name: /Armado/ })
-  // Jornal y extra van separados porque se pagan distinto: ver sólo el total
-  // esconde justamente lo que encarece una OT.
   expect(
     Array.from(armado.children)
-      // El formato de moneda separa con espacio duro; aquí sólo importa el texto.
       .map((cell) => (cell.textContent || '').replace(/\s+/g, ' ')),
   ).toEqual(['Armado', '2', '16', '2', '18', '2', 'S/ 180.00'])
 
@@ -144,7 +141,6 @@ it('no muestra dinero cuando el servidor no lo envía', async () => {
   await screen.findByRole('heading', { name: 'Por proceso' })
   expect(screen.queryByRole('columnheader', { name: 'Costo' })).toBeNull()
   expect(screen.queryByText(/Costo de mano de obra/)).toBeNull()
-  // Las horas sí: quien registra en planta necesita verlas.
   expect(screen.getByText('Horas totales')).toBeTruthy()
 })
 

@@ -5,10 +5,6 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { OrderFormPage } from './OrderFormPage'
 
-/**
- * Reprogramar el término exige una explicación; corregir el inicio permite una
- * nota opcional. En ambos casos el formulario conserva visible la fecha previa.
- */
 
 const order = {
   id: 7,
