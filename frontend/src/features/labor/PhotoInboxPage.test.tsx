@@ -9,7 +9,7 @@ import { PhotoInboxPage } from './PhotoInboxPage'
 const user = { id: 7, display_name: 'Administrador', roles: ['administrador_sistema'], permissions: ['production.labor.view', 'production.labor.manage', 'photos.view', 'ot.view'] }
 const photo = { id: 1, nombre: 'ejemplo.png', captura: '2026-09-21T14:00:00+00:00', dia_carpeta: '2026-09-21', envio_autorizado: false, origen_captura: 'manual', almacenada: true, revisar_pendiente: false, estado: 'LISTA', motivo: 'Destino listo.', version: 1, personal: [{ id: 11, nombre: 'Ana Ejemplo' }], ot_id: 42, ot: 'DEMO-0001', proceso: 'Armado', tramos: [{ tramo_id: 7, version: 1, personal_id: 11 }], foto_publicada_id: null, miniatura_url: null as string | null, supports_material: false, es_material: false, ot_material_id: null as number | null }
 function json(data: unknown, status = 200) { return { ok: status < 400, status, headers: new Headers({ 'content-type': 'application/json' }), json: async () => data } as Response }
-function setup(options: { failUpload?: boolean; storagePending?: boolean; readonly?: boolean; scope?: boolean; dayWork?: boolean; failDay?: boolean; manyPeople?: boolean; desktop?: boolean; drive?: boolean; published?: boolean; material?: boolean; thumbnail?: boolean; failedCopy?: boolean } = {}) {
+function setup(options: { failUpload?: boolean; storagePending?: boolean; readonly?: boolean; scope?: boolean; dayWork?: boolean; failDay?: boolean; manyPeople?: boolean; desktop?: boolean; drive?: boolean; published?: boolean; material?: boolean; thumbnail?: boolean; failedCopy?: boolean; manyPhotos?: boolean; accentPerson?: boolean; failIdentify?: boolean; pagination?: boolean } = {}) {
   if (options.desktop) vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
   let published = !!options.published
   const mutations: { url: string; init: RequestInit }[] = []
@@ -17,7 +17,7 @@ function setup(options: { failUpload?: boolean; storagePending?: boolean; readon
   displayed = { ...displayed, ...(options.material ? { supports_material: true } : {}), ...(options.thumbnail ? { miniatura_url: '/api/v1/production/photo-inbox/1/thumbnail?token=demo' } : {}) }
   if (options.failedCopy) displayed = { ...displayed, estado: 'REINTENTAR' }
   vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => {
-    if (url.includes('/roster')) return json({ data: { personal: options.manyPeople ? Array.from({ length: 14 }, (_, i) => ({ id: i + 11, nombre: `Persona ${i + 1}`, codigo_trabajador: `DEMO-${i + 1}`, linea: i === 13 ? 'GRATING' : 'TELECOM', puesto_principal: null, puestos_secundarios: [] })) : [{ id: 11, nombre: 'Ana Ejemplo', codigo_trabajador: 'DEMO-001', puesto_principal: null, puestos_secundarios: [] }], ots: [{ id: 42, ot: '2026-0100' }], procesos: [], centros_costo: [] } })
+    if (url.includes('/roster')) return json({ data: { personal: options.manyPeople ? Array.from({ length: 14 }, (_, i) => ({ id: i + 11, nombre: `Persona ${i + 1}`, codigo_trabajador: `DEMO-${i + 1}`, linea: i === 13 ? 'GRATING' : 'TELECOM', puesto_principal: null, puestos_secundarios: [] })) : [{ id: 11, nombre: options.accentPerson ? 'Ángela Pérez' : 'Ana Ejemplo', codigo_trabajador: 'DEMO-001', puesto_principal: null, puestos_secundarios: [] }], ots: [{ id: 42, ot: '2026-0100' }], procesos: [], centros_costo: [] } })
     if (url.includes('/daily?')) return options.failDay ? json({ error: { message: 'Consulta no disponible' } }, 503) : json({ data: { registros: options.dayWork ? [{ ot_id: 42, proceso_nombre: 'Armado', personal: { id: 11, nombre: 'Ana Ejemplo' } }, { ot_id: 42, proceso_nombre: 'Armado', personal: { id: 11, nombre: 'Ana Ejemplo' } }] : [], tramos: [], totales_por_persona: [] } })
     if (url.includes('/drive?')) return json({ data: { enabled: !!options.drive, supports_sync: !!options.drive, reason: null, folders: options.drive ? [{ id: 'day', name: '21/9/2026', fecha: '2026-09-21', url: '/drive-day' }] : [], root_url: options.drive ? '/drive-root' : null } })
     if (url.endsWith('/drive/sync')) { mutations.push({ url, init }); return json({ data: { imported: 0, existing: 1, has_more: false, errors: [], folder_count: 1 } }) }
@@ -28,11 +28,11 @@ function setup(options: { failUpload?: boolean; storagePending?: boolean; readon
       if (options.failUpload && mutations.length === 1) throw new Error('Respuesta perdida')
       if (options.storagePending && mutations.length === 1) return json({ data: { ...photo, almacenada: false, estado: 'ALMACENAMIENTO', motivo: 'Reenvía el archivo.' } }, 202)
       if (init.method === 'PATCH' && options.material) { const body = JSON.parse(String(init.body)); displayed = { ...displayed, es_material: body.es_material, ot_material_id: body.ot_material_id, ot_id: body.ot_material_id, ot: '2026-0100', personal: [], proceso: null as unknown as string, tramos: [], version: displayed.version + 1 }; return json({ data: displayed }) }
-      if (url.endsWith('/identify')) return json({ data: { fotos: [photo] } })
+      if (url.endsWith('/identify')) return options.failIdentify ? json({ error: { message: 'No se pudo guardar' } }, 409) : json({ data: { fotos: [photo] } })
       if (url.endsWith('/send')) { published = true; return json({ data: { fotos: [{ ...photo, estado: 'PUBLICADA', foto_publicada_id: 1 }] } }) }
       return json({ data: photo })
     }
-    return json({ data: { fotos: [published ? { ...displayed, estado: 'PUBLICADA', foto_publicada_id: 1 } : displayed], hay_mas: false, total: 1, next_offset: null } })
+    return json({ data: { fotos: options.manyPhotos ? [displayed, { ...photo, id: 2, nombre: 'segunda.png', estado: 'IDENTIFICAR', personal: [] }, { ...photo, id: 3, nombre: 'tercera.png', estado: 'IDENTIFICAR', personal: [] }] : [published ? { ...displayed, estado: 'PUBLICADA', foto_publicada_id: 1 } : displayed], hay_mas: !!options.pagination, total: options.pagination ? 201 : 1, next_offset: options.pagination ? 200 : null } })
   }))
   render(<MemoryRouter><SessionProvider user={options.readonly ? { ...user, permissions: ['production.labor.view', 'photos.view'] } : user}><PhotoInboxPage /></SessionProvider></MemoryRouter>)
   return mutations
@@ -117,7 +117,7 @@ it('identifica la selección con versiones sin sustituir las horas de captura', 
   await screen.findByRole('checkbox', { name: 'Seleccionar ejemplo.png' })
   fireEvent.click(screen.getByRole('checkbox', { name: 'Seleccionar ejemplo.png' }))
   fireEvent.click(screen.getByRole('button', { name: 'Identificar personas' }))
-  fireEvent.click(screen.getByRole('checkbox', { name: /Ana Ejemplo/ }))
+  expect(screen.getByRole('checkbox', { name: /Ana Ejemplo/ })).toHaveProperty('checked', true)
   fireEvent.click(screen.getByRole('button', { name: 'Asignar a las fotos' }))
   await waitFor(() => expect(requests).toHaveLength(1))
   expect(requests[0].url).toMatch(/identify$/)
@@ -207,7 +207,7 @@ it('conserva la identificación al filtrar, tocar fuera y volver a abrir, con l�
   fireEvent.click(screen.getByRole('button', { name: 'Identificar personas' }))
   const dialog = screen.getByRole('dialog', { name: 'Identificar personas' })
   const picker = within(dialog).getByRole('group', { name: 'Personas en las fotos' })
-  within(picker).getAllByRole('checkbox').slice(0, 12).forEach(control => fireEvent.click(control))
+  within(picker).getAllByRole('checkbox').slice(0, 12).filter(control => !(control as HTMLInputElement).checked).forEach(control => fireEvent.click(control))
   expect(within(picker).getByRole('checkbox', { name: /Persona 13.*DEMO-13/ })).toHaveProperty('disabled', true)
   fireEvent.click(within(dialog).getByRole('button', { name: 'Producción Grating' }))
   expect(within(dialog).getByRole('checkbox', { name: /Persona 14.*DEMO-14/ })).toHaveProperty('disabled', true)
@@ -355,4 +355,90 @@ it('solicita miniaturas nítidas para la galería y la inspección sin perder pa
   expect(gallery.getAttribute('src')).toBe('/api/v1/production/photo-inbox/1/thumbnail?token=demo&size=640')
   fireEvent.click(screen.getByRole('button', { name: 'Ver fotografía ejemplo.png' }))
   expect(screen.getByAltText('Foto seleccionada: ejemplo.png').getAttribute('src')).toContain('&size=1024')
+})
+
+
+it('busca trabajadores por palabras sin tildes en todas las líneas desde el inicio', async () => {
+  setup({ desktop: true, accentPerson: true })
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Seleccionar ejemplo.png' }))
+  expect(screen.getByRole('button', { name: /^Todos$/ }).getAttribute('aria-pressed')).toBe('true')
+  fireEvent.change(screen.getByLabelText('Buscar trabajador'), { target: { value: 'perez angela' } })
+  expect(screen.getByRole('checkbox', { name: /Ángela Pérez/ })).toBeTruthy()
+  fireEvent.change(screen.getByLabelText('Buscar trabajador'), { target: { value: 'demo-001' } })
+  expect(screen.getByRole('checkbox', { name: /Ángela Pérez/ })).toBeTruthy()
+})
+
+it('abrir otra foto conserva la selección múltiple y la asignación incluye sólo esas versiones', async () => {
+  const requests = setup({ desktop: true, manyPhotos: true })
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Seleccionar ejemplo.png' }))
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Seleccionar segunda.png' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Ver fotografía tercera.png' }))
+  expect(screen.getByRole('checkbox', { name: 'Seleccionar ejemplo.png' })).toHaveProperty('checked', true)
+  expect(screen.getByRole('checkbox', { name: 'Seleccionar segunda.png' })).toHaveProperty('checked', true)
+  expect(screen.getByRole('checkbox', { name: 'Seleccionar tercera.png' })).toHaveProperty('checked', false)
+  fireEvent.click(screen.getByRole('checkbox', { name: /Ana Ejemplo/ }))
+  fireEvent.click(screen.getByRole('button', { name: 'Asignar personas' }))
+  await waitFor(() => expect(requests).toHaveLength(1))
+  expect(JSON.parse(String(requests[0].init.body))).toMatchObject({ fotos: [{ id: 1, version: 1 }, { id: 2, version: 1 }], personal_ids: [11] })
+})
+
+it('Mayús selecciona un rango completo sin añadir fotos fuera del rango', async () => {
+  setup({ desktop: true, manyPhotos: true })
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Seleccionar ejemplo.png' }))
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Seleccionar tercera.png' }), { shiftKey: true })
+  for (const name of ['ejemplo.png', 'segunda.png', 'tercera.png']) expect(screen.getByRole('checkbox', { name: `Seleccionar ${name}` })).toHaveProperty('checked', true)
+})
+
+it('guarda y avanza a la siguiente pendiente; reutilizar el equipo requiere otra confirmación', async () => {
+  const requests = setup({ desktop: true, manyPhotos: true })
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Seleccionar ejemplo.png' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar y siguiente' }))
+  await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Seleccionar segunda.png' })).toHaveProperty('checked', true))
+  expect(screen.getByRole('checkbox', { name: 'Seleccionar ejemplo.png' })).toHaveProperty('checked', false)
+  expect(requests).toHaveLength(1)
+  fireEvent.click(screen.getByRole('button', { name: 'Usar último equipo · 1' }))
+  expect(screen.getByRole('checkbox', { name: /Ana Ejemplo/ })).toHaveProperty('checked', true)
+  expect(requests).toHaveLength(1)
+  expect(screen.getByLabelText('Día de la carpeta')).toHaveProperty('disabled', true)
+  fireEvent.click(screen.getByRole('button', { name: 'Descartar cambios' }))
+  expect(screen.getByRole('checkbox', { name: /Ana Ejemplo/ })).toHaveProperty('checked', false)
+  expect(screen.getByLabelText('Día de la carpeta')).toHaveProperty('disabled', false)
+})
+
+it('un fallo al guardar conserva la foto y las personas sin avanzar ni publicar', async () => {
+  const requests = setup({ desktop: true, manyPhotos: true, failIdentify: true })
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Seleccionar ejemplo.png' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar y siguiente' }))
+  await screen.findByRole('alert')
+  expect(screen.getByRole('checkbox', { name: 'Seleccionar ejemplo.png' })).toHaveProperty('checked', true)
+  expect(screen.getByRole('checkbox', { name: 'Seleccionar segunda.png' })).toHaveProperty('checked', false)
+  expect(screen.getByRole('checkbox', { name: /Ana Ejemplo/ })).toHaveProperty('checked', true)
+  expect(requests).toHaveLength(1)
+})
+
+it('filtra fotos por persona u OT y cambia de día sin sincronizar ni escribir', async () => {
+  const requests = setup({ desktop: true, manyPhotos: true })
+  await screen.findByRole('checkbox', { name: 'Seleccionar ejemplo.png' })
+  fireEvent.change(screen.getByLabelText('Buscar en las fotos'), { target: { value: 'ana ejemplo' } })
+  expect(screen.queryByRole('checkbox', { name: 'Seleccionar segunda.png' })).toBeNull()
+  fireEvent.change(screen.getByLabelText('Buscar en las fotos'), { target: { value: 'DEMO-0001' } })
+  expect(screen.getByRole('checkbox', { name: 'Seleccionar ejemplo.png' })).toBeTruthy()
+  const previous = (screen.getByLabelText('Día de la carpeta') as HTMLInputElement).value
+  fireEvent.click(screen.getByRole('button', { name: 'Día anterior' }))
+  expect((screen.getByLabelText('Día de la carpeta') as HTMLInputElement).value < previous).toBe(true)
+  expect(screen.getByLabelText('Buscar en las fotos')).toHaveProperty('value', '')
+  expect(requests).toHaveLength(0)
+})
+
+
+it('protege los cambios de personas y la corrección al intentar cambiar de página', async () => {
+  const requests = setup({ desktop: true, pagination: true })
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Seleccionar ejemplo.png' }))
+  fireEvent.click(screen.getByRole('checkbox', { name: /Ana Ejemplo/ }))
+  expect(screen.getByRole('button', { name: /^Siguiente$/ })).toHaveProperty('disabled', true)
+  fireEvent.click(screen.getByRole('button', { name: 'Descartar cambios' }))
+  expect(screen.getByRole('button', { name: /^Siguiente$/ })).toHaveProperty('disabled', false)
+  fireEvent.click(screen.getByRole('button', { name: 'Corregir datos' }))
+  expect(screen.getByRole('button', { name: /^Siguiente$/ })).toHaveProperty('disabled', true)
+  expect(requests).toHaveLength(0)
 })
