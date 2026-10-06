@@ -92,11 +92,12 @@ IDENTITY_TABLES = (usuario_roles, rol_permisos)
 
 PROCESS_SEED = (
     ('hab', 'Habilitado', 0, 12),
-    # Trazado y Reforzamiento son trabajo que la planta ya distingue en el
+    # Trazado, Agujereado y Reforzamiento son trabajo que la planta distingue en el
     # tareo de papel y que el catálogo no tenía. Entran con peso 0 porque no
     # pertenecen a ninguna ruta: se imputan horas, no avance ponderado, y así
     # los pesos de la ruta siguen sumando cien.
     ('tra', 'Trazado', 0, 0),
+    ('agj', 'Agujereado', 1, 0),
     ('arm', 'Armado', 1, 24),
     ('ref', 'Reforzamiento', 2, 0),
     ('sol', 'Soldadura', 2, 28),
