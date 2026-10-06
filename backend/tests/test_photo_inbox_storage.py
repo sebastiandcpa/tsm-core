@@ -100,3 +100,15 @@ def test_lost_copy_reply_reuses_owned_reserved_id_without_download_or_create(mon
     storage.read_original.assert_not_called()
     files.create.assert_not_called()
     files.update.assert_not_called()
+
+
+def test_quota_error_reports_connection_requirement_without_exposing_google_details():
+    from googleapiclient.errors import HttpError
+    from services.photo_inbox_storage import publication_error, InboxStorageConfigurationError
+    error = HttpError(SimpleNamespace(status=403, reason='quota'),
+        b'{"error":{"errors":[{"reason":"storageQuotaExceeded"}],"message":"private details"}}')
+    result = publication_error(error)
+    assert isinstance(result, InboxStorageConfigurationError)
+    assert 'Mi unidad' in str(result) and 'private details' not in str(result)
+    transient = HttpError(SimpleNamespace(status=503, reason='unavailable'), b'{}')
+    assert publication_error(transient) is transient

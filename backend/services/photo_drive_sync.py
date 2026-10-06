@@ -5,8 +5,8 @@ import uuid
 from datetime import date
 
 from db_config import db
-from models.photo_inbox import PhotoInbox, PhotoDriveSource
-from services.photo_inbox import inspect_image, history
+from models.photo_inbox import PhotoInbox, PhotoDriveSource, PhotoInboxChange
+from services.photo_inbox import inspect_image, history, snapshot, reconcile_photo
 from services.photo_inbox_storage import get_storage, InboxStorageError
 from services.production_labor_service import ProductionLaborError
 from utils.schema_capabilities import get_schema_capabilities
@@ -48,11 +48,43 @@ def drive_status(month):
         return {'enabled': False, 'supports_sync': True, 'reason': 'Bandeja Drive no disponible. Revisa la conexión y PHOTO_INBOX_DRIVE_FOLDER_ID.', 'folders': [], 'root_url': None}
 
 
+def refresh_original_clock(photo, storage, actor_id):
+    """Verify old imports once; changed evidence always requires a new send."""
+    from services.production_labor_service import ProductionLaborService as Labor
+    if photo.origen_captura == 'manual' or photo.foto_publicada_id or photo.estado == 'RETIRADA':
+        return False
+    content = storage.read_original(photo.drive_file_id)
+    if hashlib.sha256(content).hexdigest() != photo.sha256:
+        raise InboxStorageError('El original cambió. Revisa el archivo antes de corregir la hora.')
+    mime, capture, origin = inspect_image('', content)
+    if mime != photo.mime_type:
+        raise InboxStorageError('El formato del original cambió.')
+    version = photo.version
+    for link in photo.participantes:
+        Labor._person(link.personal_id, active_required=False, writable=True)
+    photo = db.session.get(PhotoInbox, photo.id, with_for_update=True, populate_existing=True)
+    if photo.version != version or photo.origen_captura == 'manual' or photo.foto_publicada_id:
+        raise InboxStorageError('La foto cambió durante la sincronización. Actualiza y reintenta.')
+    before = snapshot(photo)
+    corrected = capture is not None and (capture != photo.captura or origin != photo.origen_captura)
+    if corrected:
+        photo.captura, photo.origen_captura = capture, origin
+        photo.version += 1
+        photo.envio_autorizado = False
+        photo.revisar_pendiente = True
+    db.session.add(PhotoInboxChange(foto_id=photo.id, actor_id=actor_id,
+        evento='HORA_ORIGINAL_VERIFICADA', antes=before, despues=snapshot(photo)))
+    db.session.commit()
+    if corrected:
+        reconcile_photo(photo.id, actor_id=actor_id)
+    return corrected
+
+
 def sync_day(day, actor_id, limit=25):
     require_drive_sources()
     storage = get_storage()
     folders = [f for f in storage.day_folders(day.strftime('%Y-%m')) if f['fecha'] == day.isoformat()]
-    imported, existing, attempted, errors = 0, 0, 0, []
+    imported, existing, corrected, attempted, errors = 0, 0, 0, 0, []
     more = False
     for folder in folders:
         for row in storage.children(folder['id']):
@@ -71,6 +103,19 @@ def sync_day(day, actor_id, limit=25):
                         db.session.commit()
                 if source and source.importada and row.get('md5Checksum') != source.md5:
                     errors.append({'name': row['name'], 'reason': 'El original cambió desde su importación. Conserva la captura e identificación registrada; revisa el archivo.'})
+                elif (photo.origen_captura != 'manual' and not photo.foto_publicada_id
+                        and photo.estado != 'RETIRADA'
+                        and not PhotoInboxChange.query.filter_by(foto_id=photo.id, evento='HORA_ORIGINAL_VERIFICADA').first()):
+                    if attempted >= limit:
+                        more = True
+                    else:
+                        attempted += 1
+                        try:
+                            corrected += int(refresh_original_clock(photo, storage, actor_id))
+                        except Exception as error:
+                            db.session.rollback()
+                            reason = str(error) if isinstance(error, (InboxStorageError, ProductionLaborError)) else 'No se pudo leer la hora del original. Reintenta.'
+                            errors.append({'name': row['name'], 'reason': reason})
                 existing += 1
                 continue
             if attempted >= limit:
@@ -104,6 +149,8 @@ def sync_day(day, actor_id, limit=25):
                 db.session.flush()
                 db.session.add(PhotoDriveSource(foto_id=photo.id, importada=True, md5=row['md5Checksum'], copia_drive_id=copy_id))
                 history(photo, 'IMPORTADA_DESDE_DRIVE', None, actor_id)
+                db.session.add(PhotoInboxChange(foto_id=photo.id, actor_id=actor_id,
+                    evento='HORA_ORIGINAL_VERIFICADA', antes=None, despues=snapshot(photo)))
                 db.session.commit()
                 imported += 1
             except Exception as error:
@@ -111,4 +158,4 @@ def sync_day(day, actor_id, limit=25):
                 reason = str(error) if isinstance(error, (InboxStorageError, ProductionLaborError)) else 'No se pudo importar. Reintenta la sincronización.'
                 errors.append({'name': row['name'], 'reason': reason})
     db.session.commit()
-    return {'imported': imported, 'existing': existing, 'has_more': more, 'errors': errors, 'folder_count': len(folders)}
+    return {'imported': imported, 'existing': existing, 'corrected': corrected, 'has_more': more, 'errors': errors, 'folder_count': len(folders)}

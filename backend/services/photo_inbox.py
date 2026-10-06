@@ -345,6 +345,14 @@ def _reconcile_once(photo_id, *, actor_id=None):
         photo.revisar_pendiente = True
         from services.photo_queue import record_failure
         record_failure(photo, error)
+        from services.photo_inbox_storage import InboxStorageConfigurationError
+        if isinstance(error, InboxStorageConfigurationError):
+            photo.motivo = str(error)
+            photo.revisar_pendiente = False
+            from models.photo_inbox import PhotoQueueRetry
+            retry = db.session.get(PhotoQueueRetry, photo.id) if get_schema_capabilities().supports_photo_queue else None
+            if retry is not None:
+                retry.detenida = True
         history(photo, 'PUBLICACION_PENDIENTE', before, actor_id)
         db.session.commit()
         return photo

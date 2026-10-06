@@ -6,7 +6,7 @@ from db_config import db
 from models.documento_seguimiento import DocumentoSeguimiento
 
 
-def test_2026_drive_folder_uses_new_prefix_with_legacy_fallback(monkeypatch):
+def test_2026_drive_folder_prefers_plain_code_with_prefix_fallback(monkeypatch):
     monkeypatch.setenv('DRIVE_PARENT_FOLDER_ID_2026', 'root-2026')
     requested_names = []
 
@@ -27,10 +27,10 @@ def test_2026_drive_folder_uses_new_prefix_with_legacy_fallback(monkeypatch):
 
     assert folder_id == 'folder-new'
     assert folder_name == 'OT_2026-0088'
-    assert requested_names == [('OT_2026-0088', 'root-2026')]
+    assert requested_names == [('2026-0088', 'root-2026'), ('OT_2026-0088', 'root-2026')]
     assert drive_controller.drive_ot_folder_names('2026-0088') == (
-        'OT_2026-0088',
         '2026-0088',
+        'OT_2026-0088',
     )
 
 
@@ -67,6 +67,19 @@ def test_photos_are_read_only_from_fotografias_when_new_structure_exists(
     assert folder_found is True
     assert [photo['id'] for photo in photos] == ['photo-1']
     assert visited == ['photos']
+
+
+def test_missing_ot_and_photos_folders_are_created_with_plain_code(monkeypatch):
+    monkeypatch.setenv('DRIVE_PARENT_FOLDER_ID_2026', 'root-2026')
+    monkeypatch.setattr(drive_controller, 'get_ot_drive_folder', lambda *_: (None, None))
+    calls = []
+    def ensure(_service, name, parent):
+        calls.append((name, parent))
+        return 'ot-folder' if parent == 'root-2026' else 'photos-folder'
+    monkeypatch.setattr(drive_controller, 'ensure_drive_folder', ensure)
+    result = drive_controller.ensure_ot_category_folder(object(), '2026-0107', 'FOTOGRAFIAS')
+    assert calls == [('2026-0107', 'root-2026'), ('FOTOGRAFIAS', 'ot-folder')]
+    assert result['category_folder_id'] == 'photos-folder'
 
 
 def test_production_editor_uploads_plan_to_canonical_drive_folder(

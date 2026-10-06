@@ -119,26 +119,25 @@ export function PhotoInboxPage() {
   }, [date, month, offset, reload])
   useEffect(() => {
     const controller = new AbortController()
-    setSyncResult(null); setSyncing(false); setDrive(null)
-    photoDrive(month, controller.signal).then(async status => {
+    setDrive(null)
+    photoDrive(month, controller.signal).then(status => {
       if (controller.signal.aborted) return
       setDrive(status)
-      if (!status.enabled || !canManage) return
-      setSyncing(true)
-      try {
-        const result = await syncPhotoDay(date)
-        if (!controller.signal.aborted) { setSyncResult(result); if (result.imported > 0) setReload(n => n + 1) }
-      } catch (e) { if (!controller.signal.aborted) setError(errorText(e)) }
-      finally { if (!controller.signal.aborted) setSyncing(false) }
-    }).catch(e => { if (!controller.signal.aborted) { setDrive(null); setError(errorText(e)); setSyncing(false) } })
+    }).catch(e => { if (!controller.signal.aborted) { setDrive(null); setError(errorText(e)) } })
     return () => controller.abort()
-  }, [date, month, driveRefresh, canManage])
-  useEffect(() => {
-    const refresh = () => { if (document.visibilityState === 'visible' && !busy && !review && !editing && !identifyOpen && !uploadOpen && !selected.length && !syncing) { setReload(n => n + 1); setDriveRefresh(n => n + 1) } }
-    window.addEventListener('focus', refresh)
-    const timer = window.setInterval(refresh, 30000)
-    return () => { window.removeEventListener('focus', refresh); window.clearInterval(timer) }
-  }, [busy, review, editing, identifyOpen, uploadOpen, selected.length, syncing])
+  }, [month, driveRefresh])
+  async function synchronize() {
+    if (busy || syncing || !canManage) return
+    setSyncing(true); setError(null); setNotice(null)
+    try {
+      const result = await syncPhotoDay(date)
+      setSyncResult(result)
+      setNotice(`Sincronización terminada: ${photoCount(result.imported)} nuevas; ${result.corrected || 0} horas corregidas.${result.has_more ? ' Pulsa nuevamente para continuar.' : ''}`)
+      setSelected([]); setReview(null); setFocused(null); operation.current = null
+      setReload(n => n + 1); setDriveRefresh(n => n + 1)
+    } catch (e) { setError(errorText(e)) }
+    finally { setSyncing(false) }
+  }
   function chooseDate(value: string) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || Number.isNaN(new Date(value + 'T12:00:00Z').getTime())) return
     setFocused(null); setPreviewOpen(false); setIdentifyOpen(false); setSyncResult(null); setError(null); setNotice(null); setDate(value); setOffset(0); setSelected([]); setPeople([]); setPeopleDirty(false); setMaterial(false); setMaterialOrder(''); setSearch(''); setReview(null); setEditing(null); operation.current = null
@@ -189,7 +188,8 @@ export function PhotoInboxPage() {
       const key = keyFor(JSON.stringify(['send', delivery.map(p => [p.id, p.version, p.tramos])]))
       const results = await sendPhotos(delivery, key)
       const published = results.filter(p => p.estado === 'PUBLICADA').length
-      setNotice(`${published} de ${results.length} fotos publicadas en sus OT.${published < results.length ? ' Las restantes conservan el envío autorizado para reintentar.' : ''}`)
+      const pending = results.filter(p => p.estado !== 'PUBLICADA')
+      setNotice(`${published} de ${results.length} fotos publicadas en sus OT.${pending.length ? ` ${pending.map(p => `${p.nombre}: ${p.motivo || 'Envío pendiente.'}`).join(' ')}` : ''}`)
       setSelected([]); setReview(null); operation.current = null; setReload(n => n + 1)
     } catch (e) { setError(errorText(e)) }
     finally { setBusy(false) }
@@ -290,7 +290,7 @@ export function PhotoInboxPage() {
   </div>
   const navigation = <nav className="photo-inbox__nav" aria-label="Secciones de fotografías"><div role="group" aria-label="Estado de las fotos">{filters.map(f => <button type="button" key={f.id} aria-pressed={section === 'photos' && filter === f.id} disabled={blocked || !!editing} onClick={() => { setSection('photos'); setFilter(f.id); setArchiveOpen(false) }}><Icon name={f.id === 'all' ? 'image' : f.id === 'pending' ? 'warning' : 'check'} size={18} /><span><strong>{f.id === 'all' ? 'Archivo diario' : f.label}</strong><small>{f.id === 'all' ? 'Todas las fotografías' : f.id === 'IDENTIFICAR' ? 'Personas por completar' : f.id === 'LISTA' ? 'Destino validado' : f.id === 'pending' ? 'Hora, tareo o envío' : f.id === 'PUBLICADA' ? 'Copias enviadas a las OT' : 'Fuera de publicación'}</small></span><span className="photo-inbox__nav-count">{photos.filter(p => f.id === 'all' || f.states.includes(p.estado)).length}</span></button>)}</div><button type="button" aria-pressed={section === 'labor'} disabled={blocked || !!editing} onClick={() => { setSection('labor'); setArchiveOpen(false) }}><Icon name="clock" size={18} /><span><strong>Tareo del día</strong><small>OT, procesos y personas</small></span><Icon name="chevron" size={14} /></button></nav>
   return <div className={`photo-inbox photo-inbox--workbench ${desktop ? 'is-desktop' : ''} ${selected.length ? 'has-selection' : ''}`}>
-    <header className="photo-inbox__header"><div><h1 className="page-title">Fotografías de planta</h1><p>Archivo diario · Identificación · Envíos por tareo</p></div><div className="photo-inbox__header-actions">{drive?.root_url && <a className="button button--secondary" href={drive.root_url} target="_blank" rel="noreferrer">Bandeja de fotografías<Icon name="external" size={18} /></a>}{canManage && <button className="button button--secondary" disabled={blocked || !roster || !!loadError} onClick={() => { rememberFocus(); setError(null); setUploadOpen(true) }}><Icon name="add" size={18} />{uploads.length ? 'Continuar carga' : 'Subir fotos'}</button>}<button className="button button--primary" disabled={blocked || loading || !drive?.enabled} onClick={() => { setError(null); setDriveRefresh(n => n + 1) }}>{syncing ? 'Sincronizando…' : 'Sincronizar Drive'}<Icon name="refresh" size={18} /></button></div></header>
+    <header className="photo-inbox__header"><div><h1 className="page-title">Fotografías de planta</h1><p>Archivo diario · Identificación · Envíos por tareo</p></div><div className="photo-inbox__header-actions">{drive?.root_url && <a className="button button--secondary" href={drive.root_url} target="_blank" rel="noreferrer">Bandeja de fotografías<Icon name="external" size={18} /></a>}{canManage && <button className="button button--secondary" disabled={blocked || !roster || !!loadError} onClick={() => { rememberFocus(); setError(null); setUploadOpen(true) }}><Icon name="add" size={18} />{uploads.length ? 'Continuar carga' : 'Subir fotos'}</button>}<button className="button button--primary" disabled={blocked || loading || !drive?.enabled} onClick={synchronize}>{syncing ? 'Sincronizando…' : 'Sincronizar Drive'}<Icon name="refresh" size={18} /></button></div></header>
     {notice && <p className="photo-inbox__notice" role="status">{notice}</p>}
     {error && !uploadOpen && (!identifyOpen || desktop) && (!editing || desktop) && !review && <p className="photo-inbox__error" role="alert">{error}</p>}
     {loadError && <ErrorState message={loadError.message} retry={() => setReload(n => n + 1)} />}

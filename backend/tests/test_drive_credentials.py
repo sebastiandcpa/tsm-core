@@ -15,6 +15,7 @@ REQUIRED_CREDENTIALS = {
 def _clear_drive_environment(monkeypatch):
     for key in (
         'GOOGLE_CREDENTIALS',
+        'GOOGLE_DRIVE_USER_CREDENTIALS',
         'GOOGLE_CREDENTIALS_BASE64',
         'GOOGLE_APPLICATION_CREDENTIALS',
         'GOOGLE_SERVICE_ACCOUNT_PROJECT_ID',
@@ -49,6 +50,31 @@ def test_drive_credentials_fall_back_from_partial_json_to_file(
 
     assert loaded['client_email'] == REQUIRED_CREDENTIALS['client_email']
     assert '\\n' not in loaded['private_key']
+
+
+def test_drive_accepts_user_connection_without_service_account(app, monkeypatch):
+    _clear_drive_environment(monkeypatch)
+    info = {'type': 'authorized_user', 'client_id': 'demo-client',
+            'client_secret': 'demo-secret', 'refresh_token': 'demo-refresh'}
+    monkeypatch.setenv('GOOGLE_DRIVE_USER_CREDENTIALS', json.dumps(info))
+    with app.app_context():
+        loaded = report_controller._load_drive_credential_data()
+        fingerprint = report_controller._credential_fingerprint(loaded)
+        report_controller.reset_drive_client_cache()
+        credentials = report_controller._shared_credentials(loaded, fingerprint)
+    assert credentials.refresh_token == 'demo-refresh'
+    assert 'demo-refresh' not in str(fingerprint) and 'demo-secret' not in str(fingerprint)
+    changed = {**info, 'refresh_token': 'replacement-token'}
+    assert report_controller._credential_fingerprint(changed) != fingerprint
+    report_controller.reset_drive_client_cache()
+
+
+def test_invalid_user_connection_does_not_silently_use_service_account(app, monkeypatch):
+    _clear_drive_environment(monkeypatch)
+    monkeypatch.setenv('GOOGLE_DRIVE_USER_CREDENTIALS', '{"type":"authorized_user"}')
+    monkeypatch.setenv('GOOGLE_CREDENTIALS', json.dumps(REQUIRED_CREDENTIALS))
+    with app.app_context():
+        assert report_controller._load_drive_credential_data() is None
 
 
 def test_drive_credentials_accept_split_environment(app, monkeypatch):

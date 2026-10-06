@@ -72,7 +72,7 @@ export function retryPhoto(id: number) {
 
 export interface PhotoDriveFolder { id: string; name: string; fecha: string; url: string }
 export interface PhotoDriveStatus { enabled: boolean; supports_sync: boolean; reason: string | null; root_url: string | null; folders: PhotoDriveFolder[] }
-export interface PhotoSyncResult { imported: number; existing: number; has_more: boolean; errors: { name: string; reason: string }[]; folder_count: number }
+export interface PhotoSyncResult { imported: number; existing: number; corrected?: number; has_more: boolean; errors: { name: string; reason: string }[]; folder_count: number }
 export function photoDrive(month: string, signal?: AbortSignal) {
   return getJson<{ data: PhotoDriveStatus }>(`${base}/drive?mes=${month}`, signal).then(r => r.data)
 }

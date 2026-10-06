@@ -69,6 +69,7 @@
 | `GOOGLE_CREDENTIALS` | One of `GOOGLE_CREDENTIALS` / `GOOGLE_CREDENTIALS_BASE64` / the split fields below, only if photo/document features are used | Full service-account JSON, single line | **Yes** | empty | Managed secret |
 | `GOOGLE_CREDENTIALS_BASE64` | Alternative to `GOOGLE_CREDENTIALS` | Base64-encoded service-account JSON (for platforms that mangle raw JSON env values) | **Yes** | empty | Managed secret |
 | `GOOGLE_SERVICE_ACCOUNT_PROJECT_ID`, `GOOGLE_SERVICE_ACCOUNT_CLIENT_EMAIL`, `GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY`, `GOOGLE_SERVICE_ACCOUNT_TOKEN_URI` | Alternative split-field form | Same credential, split across fields | `GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY` is **Yes**; the rest are identifiers, not secret | empty | Managed secret for the private key field |
+| `GOOGLE_DRIVE_USER_CREDENTIALS` | Optional personal Drive connection | OAuth authorized_user JSON with client_id, client_secret and refresh_token; takes priority over the service account; consent must grant the Drive scope for the configured existing folders | **Yes** | empty | Managed secret; never frontend or Git |
 | `DRIVE_PARENT_FOLDER_ID`, `DRIVE_PARENT_FOLDER_ID_2025`, `DRIVE_PARENT_FOLDER_ID_2026` | Only if photo/document features are used | Target Drive folder(s) | No (identifier, not a credential) | `replace-me` | Real folder ID |
 | `AUTO_REPAIR_PRODUCTION_SCHEMA` | No | Legacy schema self-heal flag | No | `false` | Leave `false` unless explicitly diagnosing a schema-capability issue |
 

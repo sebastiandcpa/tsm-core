@@ -123,3 +123,62 @@ def test_import_limit_continues_next_sync_without_duplicates(app, client, ids, p
     assert len(storage.files) == 26
     with app.app_context():
         assert PhotoInbox.query.count() == 26 and PhotoDriveSource.query.count() == 26
+
+
+def legacy_camera_photo(app, storage, actor, *, manual=False):
+    import io, uuid, hashlib
+    from PIL import Image
+    original, folder = external_photo(storage)
+    exif = Image.Exif()
+    exif[36867] = '2026:09:21 08:15:30'
+    stream = io.BytesIO()
+    Image.new('RGB', (32, 32), 'white').save(stream, 'JPEG', exif=exif)
+    content = stream.getvalue()
+    storage.files[original].update(content=content, mime='image/jpeg')
+    with app.app_context():
+        photo = PhotoInbox(token=str(uuid.uuid4()), sha256=hashlib.sha256(content).hexdigest(),
+            nombre=storage.files[original]['name'], mime_type='image/jpeg',
+            captura=datetime(2026, 9, 21, 15), origen_captura='manual' if manual else 'timestamp',
+            dia_carpeta=date(2026, 9, 21), carpeta_origen_id=folder, drive_file_id=original,
+            drive_parent_id=folder, almacenada=True, envio_autorizado=False,
+            revisar_pendiente=False, estado='IDENTIFICAR', version=1, tramos=[], subido_por_id=actor)
+        db.session.add(photo); db.session.flush()
+        db.session.add(PhotoDriveSource(foto_id=photo.id, importada=True,
+            md5=hashlib.md5(content).hexdigest(), copia_drive_id=storage.allocate_id()))
+        db.session.commit()
+        return photo.id
+
+
+def test_sync_corrects_legacy_clock_once_and_invalidates_old_send(app, client, ids, plant, storage):
+    from models.photo_inbox import PhotoInboxPerson, PhotoInboxChange
+    create(client, payload(plant, ids, hora_inicio='08:00', hora_fin='10:00'))
+    photo_id = legacy_camera_photo(app, storage, ids['users']['editor'])
+    with app.app_context():
+        photo = db.session.get(PhotoInbox, photo_id)
+        photo.envio_autorizado = True
+        photo.ot_id = ids['ot']
+        photo.estado = 'LISTA'
+        db.session.add(PhotoInboxPerson(foto_id=photo_id, personal_id=plant['person']))
+        db.session.commit()
+    result = client.post(INBOX + '/drive/sync', json={'fecha':'2026-09-21'}).get_json()['data']
+    assert result['corrected'] == 1 and not result['errors']
+    with app.app_context():
+        photo = db.session.get(PhotoInbox, photo_id)
+        assert photo.captura == datetime(2026, 9, 21, 13, 15, 30)
+        assert photo.origen_captura == 'exif_plant' and photo.version == 2
+        assert photo.estado == 'LISTA' and not photo.envio_autorizado
+        assert photo.foto_publicada_id is None and len(photo.participantes) == 1
+        assert PhotoInboxChange.query.filter_by(evento='HORA_ORIGINAL_VERIFICADA').count() == 1
+    assert len(storage.files) == 1
+    from unittest.mock import patch
+    with patch.object(storage, 'read_original', side_effect=AssertionError('Already verified')):
+        result = client.post(INBOX + '/drive/sync', json={'fecha':'2026-09-21'}).get_json()['data']
+    assert result['corrected'] == 0 and not result['errors']
+
+
+def test_sync_preserves_explicit_manual_clock(app, client, ids, plant, storage):
+    photo_id = legacy_camera_photo(app, storage, ids['users']['editor'], manual=True)
+    result = client.post(INBOX + '/drive/sync', json={'fecha':'2026-09-21'}).get_json()['data']
+    assert result['corrected'] == 0
+    with app.app_context():
+        assert db.session.get(PhotoInbox, photo_id).captura == datetime(2026, 9, 21, 15)

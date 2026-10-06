@@ -50,6 +50,24 @@ def test_una_foto_pendiente_se_procesa_sin_que_nadie_abra_la_galeria(app, client
         assert consumer.procesadas == 2 and consumer.ultimo_error is None
 
 
+def test_connection_error_stops_retries_but_keeps_authorized_send(app, client, ids, plant, storage, monkeypatch):
+    from services.photo_inbox_storage import InboxStorageConfigurationError
+    from test_photo_batches import daily_upload, identify, send
+    create(client, payload(plant, ids))
+    photo = daily_upload(client)
+    ready, _ = identify(client, [photo], plant['person'])
+    def blocked(*_args):
+        raise InboxStorageConfigurationError('Drive requiere conectar una cuenta con almacenamiento.')
+    monkeypatch.setattr(storage, 'copy_to', blocked)
+    response, _ = send(client, ready.get_json()['data']['fotos'])
+    result = response.get_json()['data']['fotos'][0]
+    assert result['estado'] == 'REINTENTAR' and not result['revisar_pendiente']
+    assert result['envio_autorizado'] and 'conectar una cuenta' in result['motivo']
+    with app.app_context():
+        assert photo_queue.due_photo_ids(now=utc_now() + timedelta(days=2)) == []
+        assert db.session.get(PhotoQueueRetry, photo['id']).detenida
+
+
 def test_un_fallo_espera_cada_vez_mas_y_no_se_reintenta_antes(app, client, ids, plant, storage):
     photo_id = _failing_photo(app, client, ids, plant, storage)
     estado, pendiente, _motivo, retry = _photo(app, photo_id)

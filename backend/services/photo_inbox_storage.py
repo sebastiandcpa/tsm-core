@@ -16,6 +16,24 @@ class InboxStorageError(RuntimeError):
     pass
 
 
+class InboxStorageConfigurationError(InboxStorageError):
+    """A connection change is required; repeating the request cannot help."""
+
+
+def publication_error(error):
+    if isinstance(error, HttpError):
+        import json
+        try:
+            reasons = {row.get('reason') for row in json.loads(error.content).get('error', {}).get('errors', [])}
+        except (ValueError, TypeError, AttributeError):
+            reasons = set()
+        if 'storageQuotaExceeded' in reasons:
+            return InboxStorageConfigurationError(
+                'Drive no permite guardar la copia: la conexión no tiene almacenamiento disponible. '
+                'En Mi unidad, conecta una cuenta de Google con espacio; una cuenta de servicio requiere una unidad compartida.')
+    return error
+
+
 class DriveInboxStorage:
     def __init__(self):
         from controllers.reporte_fotografico_controller import get_drive_service
@@ -151,7 +169,7 @@ class DriveInboxStorage:
                     fields='id', supportsAllDrives=True).execute()
             except HttpError as error:
                 if error.resp.status != 409 or self._copy_metadata(photo, source) is None:
-                    raise
+                    raise publication_error(error) from error
             copy = self._copy_metadata(photo, source)
         if copy is None:
             raise InboxStorageError('No se pudo confirmar la copia enviada.')

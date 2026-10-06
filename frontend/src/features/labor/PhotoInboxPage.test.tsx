@@ -241,8 +241,15 @@ it('en escritorio identifica y envía desde el inspector con versiones de los tr
   expect(JSON.parse(String(requests[1].init.body)).fotos).toEqual([{ id: 1, version: 1, tramos: photo.tramos }])
 })
 
-it('importa la carpeta seleccionada al abrir la bandeja y crea el día mediante una acción explícita', async () => {
+it('sincroniza sólo con el botón, sin importar al abrir, cambiar día o volver a la ventana', async () => {
   const requests = setup({ drive: true })
+  await screen.findByRole('link', { name: /Bandeja de fotografías/ })
+  expect(requests).toHaveLength(0)
+  window.dispatchEvent(new Event('focus'))
+  fireEvent.change(screen.getByLabelText('Día de la carpeta'), { target: { value: '2026-09-21' } })
+  await screen.findByText('ejemplo.png')
+  expect(requests).toHaveLength(0)
+  fireEvent.click(screen.getByRole('button', { name: 'Sincronizar Drive' }))
   await waitFor(() => expect(requests).toHaveLength(1))
   expect(requests[0].url).toMatch(/drive\/sync$/)
   expect(JSON.parse(String(requests[0].init.body)).fecha).toMatch(/^\d{4}-\d{2}-\d{2}$/)

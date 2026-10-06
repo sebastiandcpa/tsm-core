@@ -121,6 +121,16 @@ def _split_drive_credential_data():
 
 def _load_drive_credential_data():
     'Carga la primera credencial completa y omite fuentes parciales.'
+    user_credentials = os.environ.get('GOOGLE_DRIVE_USER_CREDENTIALS', '').strip()
+    if user_credentials:
+        try:
+            data = json.loads(user_credentials)
+            if data.get('type') != 'authorized_user' or not all(data.get(key) for key in ('client_id', 'client_secret', 'refresh_token')):
+                raise ValueError('invalid user credentials')
+            return data
+        except (ValueError, TypeError, AttributeError):
+            current_app.logger.error('google_drive_user_credentials_invalid')
+            return None
     candidates = []
     credentials_base64 = os.environ.get('GOOGLE_CREDENTIALS_BASE64', '').strip()
     if credentials_base64:
@@ -195,6 +205,9 @@ _drive_thread_state = threading.local()
 
 def _credential_fingerprint(credential_data):
     """Identity of the configured service account, holding no secret material."""
+    if credential_data.get('type') == 'authorized_user':
+        import hashlib
+        return ('authorized_user', hashlib.sha256(json.dumps(credential_data, sort_keys=True).encode()).hexdigest())
     return (
         str(credential_data.get('client_email') or ''),
         str(credential_data.get('private_key_id') or ''),
@@ -217,9 +230,14 @@ def _shared_credentials(credential_data, fingerprint):
         if (_drive_credentials['fingerprint'] == fingerprint
                 and _drive_credentials['credentials'] is not None):
             return _drive_credentials['credentials']
-        credentials = google.oauth2.service_account.Credentials.from_service_account_info(
-            credential_data, scopes=SCOPES,
-        )
+        if credential_data.get('type') == 'authorized_user':
+            from google.oauth2.credentials import Credentials
+            credentials = Credentials.from_authorized_user_info(credential_data,
+                scopes=['https://www.googleapis.com/auth/drive'])
+        else:
+            credentials = google.oauth2.service_account.Credentials.from_service_account_info(
+                credential_data, scopes=SCOPES,
+            )
         _drive_credentials.update({'fingerprint': fingerprint, 'credentials': credentials})
         return credentials
 
@@ -352,19 +370,17 @@ def get_drive_folder_id(service, folder_name, parent_id):
         return None
 
 def canonical_drive_ot_folder_name(ot_code):
-    'Nombre oficial de la carpeta para las OTs del esquema 2026.'
+    'Mantiene el código de OT usado por las carpetas de la planta.'
     normalized = str((ot_code or '')).strip()
     if normalized.upper().startswith('OT_'):
-        return normalized
-    if normalized.startswith('2026-'):
-        return f'OT_{normalized}'
+        return normalized[3:]
     return normalized
 
 def drive_ot_folder_names(ot_code):
-    'Devuelve primero el nombre nuevo y conserva el legado como respaldo.'
+    'Busca el código habitual y admite las carpetas con prefijo existentes.'
     raw_name = str((ot_code or '')).strip()
     canonical_name = canonical_drive_ot_folder_name(raw_name)
-    return tuple(dict.fromkeys((name for name in (canonical_name, raw_name) if name)))
+    return tuple(dict.fromkeys((name for name in (canonical_name, f'OT_{canonical_name}' if canonical_name.startswith('2026-') else raw_name) if name)))
 
 def get_ot_drive_folder(service, ot_code):
     """Localiza una OT dentro de su raíz anual configurada.
@@ -396,7 +412,7 @@ def ensure_drive_folder(service, folder_name, parent_folder_id):
     return created['id']
 
 def ensure_ot_category_folder(service, ot_code, category_folder_name):
-    'Crea bajo demanda OT_2026-00XX/CATEGORIA y devuelve sus IDs.'
+    'Reutiliza la carpeta de OT o crea CODIGO/CATEGORIA bajo su raíz anual.'
     parent_folder_id = get_parent_folder_by_ot(ot_code)
     if (not parent_folder_id):
         raise ValueError('La carpeta raíz anual de Google Drive no está configurada.')
