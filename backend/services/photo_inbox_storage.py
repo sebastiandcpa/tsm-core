@@ -41,6 +41,7 @@ class DriveInboxStorage:
         if not re.fullmatch(r'[A-Za-z0-9_-]{1,150}', self.folder_id):
             raise InboxStorageError('Falta configurar la carpeta de bandeja fotográfica.')
         self.service = get_drive_service()
+        self._movement_service = None
         if self.service is None:
             raise InboxStorageError('No se pudo conectar con el almacenamiento fotográfico.')
         folder = self.service.files().get(fileId=self.folder_id, fields='id,mimeType,trashed', supportsAllDrives=True).execute()
@@ -255,7 +256,17 @@ class DriveInboxStorage:
             allowed.add(props.get('tsm_move_target'))
         if not parents or any(parent not in allowed for parent in parents):
             raise InboxStorageError('El archivo cambió de carpeta. Revisa su almacenamiento antes de moverlo.')
-        self.service.files().update(fileId=photo.drive_file_id, addParents=target,
+        from models.photo_inbox import drive_source
+        source = drive_source(photo) if getattr(photo, 'id', None) else None
+        writer = self.service
+        if source and source.importada:
+            if self._movement_service is None:
+                from controllers.reporte_fotografico_controller import get_drive_movement_service
+                self._movement_service = get_drive_movement_service()
+            if self._movement_service is None:
+                raise InboxStorageConfigurationError('No se pudo habilitar la conexión para mover el original de Drive.')
+            writer = self._movement_service
+        writer.files().update(fileId=photo.drive_file_id, addParents=target,
             removeParents=','.join(parent for parent in parents if parent != target),
             body={'appProperties': {**props, 'tsm_photo_move': photo.token, 'sha256': photo.sha256,
                 'tsm_move_origin': getattr(photo, 'carpeta_origen_id', None) or self.folder_id, 'tsm_move_target': target}},

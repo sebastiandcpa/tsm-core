@@ -12,6 +12,8 @@ La revisión `20261006_0091` cambia los nuevos envíos de Fotografías de planta
 
 Las fotos sin destino validado permanecen pendientes en la carpeta del día. Una corrección del tareo o del destino devuelve el original a esa carpeta y revoca su autorización; el nuevo destino requiere otro envío. Se comprueban MD5, tipo y ubicación; los movimientos incluyen marcadores de recuperación para reconocer un cambio realizado por la aplicación aunque se pierda su respuesta. Un archivo cambiado o movido externamente a una carpeta ajena se rechaza.
 
+Los originales importados se mueven con un cliente de escritura separado cuyo token usa el scope `drive`: `drive.file` sólo permite escribir archivos creados o autorizados mediante la aplicación y rechaza los subidos directamente desde otra cuenta (`appNotAuthorizedToFile`). El cliente mantiene la misma identidad y los permisos existentes de las carpetas; no crea permisos ni transfiere propietarios. Lecturas, miniaturas y copias anteriores conservan su cliente habitual. El token de movimiento se comparte por proceso y cada hilo conserva un transporte propio.
+
 La migración agrega `envio_fotografia_bandeja` y `respaldo_diario_fotografia`, sin reescribir fotos ni mover archivos. Su downgrade se bloquea si perdería decisiones o respaldos registrados. Las publicaciones y autorizaciones antiguas de copia conservan su contrato hasta una nueva autorización explícita. Sin 0091 el frontend deshabilita nuevos movimientos; las lecturas y operaciones anteriores mantienen compatibilidad.
 
 Las secciones siguientes documentan entregas anteriores y sus validaciones, incluidas las limitaciones de copia que motivaron este cambio. Sus afirmaciones de despliegue se refieren a cada entrega histórica.

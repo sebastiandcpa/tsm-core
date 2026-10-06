@@ -9,6 +9,7 @@ def adapter():
     storage = DriveInboxStorage.__new__(DriveInboxStorage)
     storage.folder_id = 'inbox'
     storage.service = MagicMock()
+    storage._movement_service = storage.service
     photo = SimpleNamespace(drive_file_id='reserved-id', token='own-token', sha256='own-sha', mime_type='image/png', nombre='photo.png', drive_parent_id='inbox')
     return storage, photo, storage.service.files.return_value
 
@@ -116,6 +117,10 @@ def test_quota_error_reports_connection_requirement_without_exposing_google_deta
 
 def test_imported_movement_only_updates_parents_and_verifies_lost_reply_tags(app, monkeypatch):
     storage, photo, files = adapter()
+    movement = MagicMock()
+    movement_files = movement.files.return_value
+    storage._movement_service = None
+    monkeypatch.setattr('controllers.reporte_fotografico_controller.get_drive_movement_service', lambda: movement)
     photo.id = 7
     photo.carpeta_origen_id = 'day-folder'
     photo.drive_parent_id = 'day-folder'
@@ -129,13 +134,15 @@ def test_imported_movement_only_updates_parents_and_verifies_lost_reply_tags(app
     with app.app_context():
         files.get.return_value.execute.side_effect = [original, tagged]
         storage.move(photo,'ot-folder')
-        assert files.update.call_args.kwargs['addParents'] == 'ot-folder'
-        assert files.update.call_args.kwargs['removeParents'] == 'day-folder'
+        assert movement_files.update.call_args.kwargs['addParents'] == 'ot-folder'
+        assert movement_files.update.call_args.kwargs['removeParents'] == 'day-folder'
         files.create.assert_not_called()
+        files.update.assert_not_called()
+        movement_files.create.assert_not_called()
         # Database still has the day parent after a lost external reply.
         files.get.return_value.execute.side_effect = [tagged, original]
         storage.move(photo,'day-folder')
-        assert files.update.call_args.kwargs['removeParents'] == 'ot-folder'
+        assert movement_files.update.call_args.kwargs['removeParents'] == 'ot-folder'
         unknown = {**tagged,'parents':['outside']}
         files.get.return_value.execute.side_effect = [unknown]
         with pytest.raises(InboxStorageError):

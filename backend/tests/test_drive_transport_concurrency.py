@@ -101,6 +101,36 @@ def _in_threads(work, count):
     return results
 
 
+def test_imported_file_writer_has_separate_scope_and_cached_transport(app, fake_drive, monkeypatch):
+    scopes_used = []
+    def credentials(_cls, _info, scopes=None):
+        value = object()
+        scopes_used.append((value, scopes))
+        return value
+    monkeypatch.setattr(drive.google.oauth2.service_account.Credentials,
+                        'from_service_account_info', classmethod(credentials))
+    with app.app_context():
+        reader = drive.get_drive_service()
+        writer = drive.get_drive_movement_service()
+        assert drive.get_drive_service() is reader
+        assert drive.get_drive_movement_service() is writer
+    assert reader is not writer and reader._http is not writer._http
+    assert scopes_used == [(reader.credentials, drive.SCOPES),
+                          (writer.credentials, ['https://www.googleapis.com/auth/drive'])]
+
+
+def test_movement_threads_share_token_and_keep_transports_private(app, fake_drive):
+    def movement(_index):
+        with app.app_context():
+            service = drive.get_drive_movement_service()
+            service.request()
+            return service
+    services = _in_threads(movement, 3)
+    assert len({id(service) for service in services}) == 3
+    assert len({id(service.credentials) for service in services}) == 1
+    assert all(len(service._http.connections['https:www.googleapis.com'].threads) == 1 for service in services)
+
+
 def test_simultaneous_media_requests_never_share_a_connection(app, fake_drive):
     """Four media operations at once: photo, photo, full image and a document."""
     def media_call(_index):

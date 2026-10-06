@@ -193,6 +193,7 @@ _drive_client_lock = threading.Lock()
 #: Credentials are process-wide on purpose: they hold the OAuth token, and
 #: sharing them is what stops every photograph from paying for a token exchange.
 _drive_credentials = {'fingerprint': None, 'credentials': None}
+_drive_movement_credentials = {'fingerprint': None, 'credentials': None}
 #: The Drive client is NOT process-wide. ``googleapiclient`` drives it through an
 #: ``httplib2.Http``, which caches live TLS sockets in ``self.connections`` with
 #: no locking at all. Two Flask worker threads answering two <img> requests would
@@ -201,6 +202,7 @@ _drive_credentials = {'fingerprint': None, 'credentials': None}
 #: closed underneath another thread. One client per thread keeps every socket
 #: confined to the thread that uses it.
 _drive_thread_state = threading.local()
+_drive_movement_thread_state = threading.local()
 
 
 def _credential_fingerprint(credential_data):
@@ -218,48 +220,52 @@ def reset_drive_client_cache():
     """Drop the memoised credentials and this thread's client; used by tests."""
     with _drive_client_lock:
         _drive_credentials.update({'fingerprint': None, 'credentials': None})
+        _drive_movement_credentials.update({'fingerprint': None, 'credentials': None})
     _drive_unavailable['reason'] = None
-    for attribute in ('fingerprint', 'service', 'session'):
-        if hasattr(_drive_thread_state, attribute):
-            delattr(_drive_thread_state, attribute)
+    for state in (_drive_thread_state, _drive_movement_thread_state):
+        for attribute in ('fingerprint', 'service', 'session'):
+            if hasattr(state, attribute):
+                delattr(state, attribute)
 
 
-def _shared_credentials(credential_data, fingerprint):
+def _shared_credentials(credential_data, fingerprint, *, existing_files=False):
     """The one credentials object for this process, and therefore one token."""
+    cache = _drive_movement_credentials if existing_files else _drive_credentials
     with _drive_client_lock:
-        if (_drive_credentials['fingerprint'] == fingerprint
-                and _drive_credentials['credentials'] is not None):
-            return _drive_credentials['credentials']
+        if (cache['fingerprint'] == fingerprint
+                and cache['credentials'] is not None):
+            return cache['credentials']
         if credential_data.get('type') == 'authorized_user':
             from google.oauth2.credentials import Credentials
             credentials = Credentials.from_authorized_user_info(credential_data,
                 scopes=['https://www.googleapis.com/auth/drive'])
         else:
             credentials = google.oauth2.service_account.Credentials.from_service_account_info(
-                credential_data, scopes=SCOPES,
+                credential_data, scopes=['https://www.googleapis.com/auth/drive'] if existing_files else SCOPES,
             )
-        _drive_credentials.update({'fingerprint': fingerprint, 'credentials': credentials})
+        cache.update({'fingerprint': fingerprint, 'credentials': credentials})
         return credentials
 
 
-def _build_drive_client():
+def _build_drive_client(*, existing_files=False):
     """Return ``(credentials, service)``: a shared token, a thread-owned transport.
 
     Building the client costs a couple of milliseconds and no network — the
     discovery document ships with the library — so doing it once per worker
     thread is cheap. What must never be shared is the transport underneath it.
     """
+    state = _drive_movement_thread_state if existing_files else _drive_thread_state
     credential_data = _load_drive_credential_data()
     if (credential_data is None):
         _drive_unavailable['reason'] = DRIVE_NOT_CONFIGURED
         return (None, None)
     fingerprint = _credential_fingerprint(credential_data)
-    credentials = _shared_credentials(credential_data, fingerprint)
+    credentials = _shared_credentials(credential_data, fingerprint, existing_files=existing_files)
     _drive_unavailable['reason'] = None
 
-    if (getattr(_drive_thread_state, 'fingerprint', None) == fingerprint
-            and getattr(_drive_thread_state, 'service', None) is not None):
-        return (credentials, _drive_thread_state.service)
+    if (getattr(state, 'fingerprint', None) == fingerprint
+            and getattr(state, 'service', None) is not None):
+        return (credentials, state.service)
 
     service = googleapiclient.discovery.build(
         'drive', 'v3', credentials=credentials, cache_discovery=False,
@@ -267,10 +273,10 @@ def _build_drive_client():
     service_http = getattr(service, '_http', None)
     if (service_http is not None):
         service_http.timeout = DRIVE_HTTP_TIMEOUT_SECONDS
-    _drive_thread_state.fingerprint = fingerprint
-    _drive_thread_state.service = service
+    state.fingerprint = fingerprint
+    state.service = service
     # A client rebuilt for a new fingerprint must not keep the old session.
-    _drive_thread_state.session = None
+    state.session = None
     return (credentials, service)
 
 
@@ -300,6 +306,20 @@ def get_drive_service():
     except Exception:
         _drive_unavailable['reason'] = DRIVE_UNREACHABLE
         current_app.logger.exception('google_drive_client_creation_failed')
+        return None
+
+
+def get_drive_movement_service():
+    """Writer for imported files already shared with the configured identity.
+
+    drive.file only writes app-created or picker-authorized files. The separate
+    token is used after the inbox verifies an imported original and its parent;
+    it does not grant the service account access to unshared folders.
+    """
+    try:
+        return _build_drive_client(existing_files=True)[1]
+    except Exception:
+        current_app.logger.exception('google_drive_movement_client_creation_failed')
         return None
 
 
