@@ -112,3 +112,31 @@ def test_quota_error_reports_connection_requirement_without_exposing_google_deta
     assert 'Mi unidad' in str(result) and 'private details' not in str(result)
     transient = HttpError(SimpleNamespace(status=503, reason='unavailable'), b'{}')
     assert publication_error(transient) is transient
+
+
+def test_imported_movement_only_updates_parents_and_verifies_lost_reply_tags(app, monkeypatch):
+    storage, photo, files = adapter()
+    photo.id = 7
+    photo.carpeta_origen_id = 'day-folder'
+    photo.drive_parent_id = 'day-folder'
+    source = SimpleNamespace(importada=True, md5='md5-original')
+    monkeypatch.setattr('models.photo_inbox.drive_source', lambda _p: source)
+    monkeypatch.setattr('models.photo_delivery.delivery_mode', lambda *_: 'movimiento')
+    original = {'id':photo.drive_file_id,'mimeType':photo.mime_type,'md5Checksum':source.md5,
+        'parents':['day-folder'],'appProperties':{}}
+    tagged = {**original,'parents':['ot-folder'],'appProperties':{'tsm_photo_move':photo.token,
+        'sha256':photo.sha256,'tsm_move_origin':'day-folder','tsm_move_target':'ot-folder'}}
+    with app.app_context():
+        files.get.return_value.execute.side_effect = [original, tagged]
+        storage.move(photo,'ot-folder')
+        assert files.update.call_args.kwargs['addParents'] == 'ot-folder'
+        assert files.update.call_args.kwargs['removeParents'] == 'day-folder'
+        files.create.assert_not_called()
+        # Database still has the day parent after a lost external reply.
+        files.get.return_value.execute.side_effect = [tagged, original]
+        storage.move(photo,'day-folder')
+        assert files.update.call_args.kwargs['removeParents'] == 'ot-folder'
+        unknown = {**tagged,'parents':['outside']}
+        files.get.return_value.execute.side_effect = [unknown]
+        with pytest.raises(InboxStorageError):
+            storage.move(photo,'day-folder')

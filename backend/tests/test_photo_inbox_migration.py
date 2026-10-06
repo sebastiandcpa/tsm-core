@@ -78,6 +78,29 @@ def test_drive_copy_revision_retains_original_rows_and_guards_history(tmp_path):
     engine.dispose()
 
 
+def test_movement_migration_preserves_old_delivery_and_guards_recorded_backups(tmp_path):
+    path = Path(__file__).resolve().parents[1] / 'migrations/versions/20261006_0091_photo_movement.py'
+    spec = importlib.util.spec_from_file_location('movement_revision', path)
+    revision = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(revision)
+    engine = sa.create_engine('sqlite:///' + (tmp_path / 'movement-migration.sqlite').as_posix())
+    with engine.begin() as connection:
+        connection.execute(sa.text('CREATE TABLE bandeja_fotografias (id INTEGER PRIMARY KEY)'))
+        connection.execute(sa.text('INSERT INTO bandeja_fotografias VALUES (7)'))
+        revision.op = Operations(MigrationContext.configure(connection))
+        revision.upgrade(); revision.upgrade()
+        assert connection.execute(sa.text('SELECT COUNT(*) FROM envio_fotografia_bandeja')).scalar() == 0
+        connection.execute(sa.text("INSERT INTO envio_fotografia_bandeja VALUES (7,'movimiento')"))
+        with pytest.raises(RuntimeError, match='movimientos'):
+            revision.downgrade()
+        connection.execute(sa.text('DELETE FROM envio_fotografia_bandeja'))
+        connection.execute(sa.text("INSERT INTO respaldo_diario_fotografia VALUES ('backup-id',7,'day-id','checksum')"))
+        with pytest.raises(RuntimeError, match='respaldos'):
+            revision.downgrade()
+        assert connection.execute(sa.text('SELECT id FROM bandeja_fotografias')).scalar() == 7
+    engine.dispose()
+
+
 def test_material_migration_preserves_existing_photos_and_blocks_loss_of_assignments(tmp_path):
     path = Path(__file__).resolve().parents[1] / 'migrations/versions/20261005_0089_photo_material_destinations.py'
     spec = importlib.util.spec_from_file_location('material_revision', path)

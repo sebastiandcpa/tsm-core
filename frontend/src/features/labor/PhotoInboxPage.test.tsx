@@ -9,12 +9,13 @@ import { PhotoInboxPage } from './PhotoInboxPage'
 const user = { id: 7, display_name: 'Administrador', roles: ['administrador_sistema'], permissions: ['production.labor.view', 'production.labor.manage', 'photos.view', 'ot.view'] }
 const photo = { id: 1, nombre: 'ejemplo.png', captura: '2026-09-21T14:00:00+00:00', dia_carpeta: '2026-09-21', envio_autorizado: false, origen_captura: 'manual', almacenada: true, revisar_pendiente: false, estado: 'LISTA', motivo: 'Destino listo.', version: 1, personal: [{ id: 11, nombre: 'Ana Ejemplo' }], ot_id: 42, ot: 'DEMO-0001', proceso: 'Armado', tramos: [{ tramo_id: 7, version: 1, personal_id: 11 }], foto_publicada_id: null, miniatura_url: null as string | null, supports_material: false, es_material: false, ot_material_id: null as number | null }
 function json(data: unknown, status = 200) { return { ok: status < 400, status, headers: new Headers({ 'content-type': 'application/json' }), json: async () => data } as Response }
-function setup(options: { failUpload?: boolean; storagePending?: boolean; readonly?: boolean; scope?: boolean; dayWork?: boolean; failDay?: boolean; manyPeople?: boolean; desktop?: boolean; drive?: boolean; published?: boolean; material?: boolean; thumbnail?: boolean } = {}) {
+function setup(options: { failUpload?: boolean; storagePending?: boolean; readonly?: boolean; scope?: boolean; dayWork?: boolean; failDay?: boolean; manyPeople?: boolean; desktop?: boolean; drive?: boolean; published?: boolean; material?: boolean; thumbnail?: boolean; failedCopy?: boolean } = {}) {
   if (options.desktop) vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
   let published = !!options.published
   const mutations: { url: string; init: RequestInit }[] = []
   let displayed = options.scope ? { ...photo, estructuras: [{ id: 81, ot_id: 42, codigo: 'M01', alcance_id: 91, sub_ot_id: 12, sub_ot: 'DEMO-0001-1', descripcion: 'Mástil', tipo_id: 3, tipo: 'A', tipo_nombre: 'Mástil 1.8 m', site_id: 4, site: 'Site A' }] } : photo
   displayed = { ...displayed, ...(options.material ? { supports_material: true } : {}), ...(options.thumbnail ? { miniatura_url: '/api/v1/production/photo-inbox/1/thumbnail?token=demo' } : {}) }
+  if (options.failedCopy) displayed = { ...displayed, estado: 'REINTENTAR' }
   vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => {
     if (url.includes('/roster')) return json({ data: { personal: options.manyPeople ? Array.from({ length: 14 }, (_, i) => ({ id: i + 11, nombre: `Persona ${i + 1}`, codigo_trabajador: `DEMO-${i + 1}`, linea: i === 13 ? 'GRATING' : 'TELECOM', puesto_principal: null, puestos_secundarios: [] })) : [{ id: 11, nombre: 'Ana Ejemplo', codigo_trabajador: 'DEMO-001', puesto_principal: null, puestos_secundarios: [] }], ots: [{ id: 42, ot: '2026-0100' }], procesos: [], centros_costo: [] } })
     if (url.includes('/daily?')) return options.failDay ? json({ error: { message: 'Consulta no disponible' } }, 503) : json({ data: { registros: options.dayWork ? [{ ot_id: 42, proceso_nombre: 'Armado', personal: { id: 11, nombre: 'Ana Ejemplo' } }, { ot_id: 42, proceso_nombre: 'Armado', personal: { id: 11, nombre: 'Ana Ejemplo' } }] : [], tramos: [], totales_por_persona: [] } })
@@ -38,6 +39,18 @@ function setup(options: { failUpload?: boolean; storagePending?: boolean; readon
 }
 beforeEach(() => { HTMLElement.prototype.scrollIntoView = vi.fn() })
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })
+
+it('revisa un envío fallido antes de autorizar el movimiento con versión y destino', async () => {
+  const requests = setup({ desktop: true, failedCopy: true })
+  fireEvent.click(await screen.findByRole('button', { name: 'Revisar cruce' }))
+  await screen.findByRole('heading', { name: 'Revisar envío a las OT' })
+  expect(requests).toHaveLength(0)
+  expect(screen.getByText(/Se moverán los archivos/)).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Enviar 1 foto a las OT' }))
+  await waitFor(() => expect(requests).toHaveLength(1))
+  expect(requests[0].url).toMatch(/\/send$/)
+  expect(JSON.parse(String(requests[0].init.body))).toMatchObject({ tipo_envio: 'movimiento', fotos: [{ id: 1, version: 1, tramos: photo.tramos }] })
+})
 
 it('relee la cámara sin guardar hasta confirmar la corrección', async () => {
   const requests = setup({ desktop: true })
@@ -123,6 +136,7 @@ it('exige revisar OT y proceso antes de autorizar el envío', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Enviar 1 foto a las OT' }))
   await waitFor(() => expect(requests).toHaveLength(1))
   expect(JSON.parse(String(requests[0].init.body))).toMatchObject({ fotos: [{ id: 1, version: 1, tramos: photo.tramos }] })
+  expect(JSON.parse(String(requests[0].init.body)).tipo_envio).toBe('movimiento')
 })
 
 it('corrige en hora de Perú con versión sin mover la fecha de carpeta', async () => {
@@ -318,7 +332,7 @@ it.each([true, false])('asigna material sin personas y bloquea el envío hasta g
   expect(screen.queryByRole('listbox')).toBeNull()
   if (desktop) expect(screen.getByRole('button', { name: 'Realizar envíos · 1' }).hasAttribute('disabled')).toBe(true)
   fireEvent.click(screen.getByRole('button', { name: 'Guardar OT del material' }))
-  await screen.findByText('OT del material guardada. La foto está lista para enviar una copia.')
+  await screen.findByText('OT del material guardada. La foto está lista para moverla a su OT.')
   expect(requests).toHaveLength(1)
   expect(requests[0].init.method).toBe('PATCH')
   const values = JSON.parse(String(requests[0].init.body))

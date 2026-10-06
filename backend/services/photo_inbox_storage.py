@@ -125,7 +125,7 @@ class DriveInboxStorage:
                     fields='id', supportsAllDrives=True).execute()['id']
         return parent
 
-    def metadata(self, photo):
+    def metadata(self, photo, *, target=None):
         try:
             data = self.service.files().get(fileId=photo.drive_file_id,
                 fields='id,parents,trashed,mimeType,appProperties,md5Checksum', supportsAllDrives=True).execute()
@@ -137,15 +137,29 @@ class DriveInboxStorage:
         from models.photo_inbox import drive_source
         source = drive_source(photo) if getattr(photo, 'id', None) else None
         if source and source.importada:
+            from models.photo_delivery import delivery_mode
+            allowed = {photo.carpeta_origen_id}
+            if delivery_mode(photo, source) == 'movimiento':
+                allowed.update({photo.drive_parent_id, target} - {None})
+                if (properties.get('tsm_photo_move') == photo.token
+                        and properties.get('sha256') == photo.sha256
+                        and properties.get('tsm_move_origin') == photo.carpeta_origen_id):
+                    allowed.add(properties.get('tsm_move_target'))
             if (data.get('trashed') or data.get('mimeType') != photo.mime_type
                     or data.get('md5Checksum') != source.md5
-                    or set(data.get('parents') or []) != {photo.carpeta_origen_id}):
+                    or len(data.get('parents') or []) != 1
+                    or any(parent not in allowed for parent in data.get('parents') or [])):
                 raise InboxStorageError('El original de Drive cambió. Revisa la foto en su carpeta del día.')
             return data
         if (data.get('trashed') or properties.get('tsm_photo') != photo.token
                 or properties.get('sha256') != photo.sha256 or data.get('mimeType') != photo.mime_type):
             raise InboxStorageError('El archivo no coincide con esta fotografía de bandeja.')
         return data
+
+    def has_copy(self, photo):
+        from models.photo_inbox import drive_source
+        source = drive_source(photo)
+        return bool(source and self._copy_metadata(photo, source))
 
     def copy_to(self, photo, target):
         """Create identical bytes under a reserved id; never move the original."""
@@ -228,18 +242,27 @@ class DriveInboxStorage:
         return ensure_ot_category_folder(self.service, order.ot, DRIVE_PHOTOS_FOLDER_NAME)['category_folder_id']
 
     def move(self, photo, target):
-        data = self.metadata(photo)
+        data = self.metadata(photo, target=target)
         if data is None:
             raise InboxStorageError('El archivo todavía no está almacenado.')
         parents = data.get('parents') or []
         if set(parents) == {target}:
             return
+        props = data.get('appProperties') or {}
         allowed = {self.folder_id, photo.drive_parent_id, getattr(photo, 'carpeta_origen_id', None), target} - {None}
+        if (props.get('tsm_photo_move') == photo.token and props.get('sha256') == photo.sha256
+                and props.get('tsm_move_origin') == photo.carpeta_origen_id):
+            allowed.add(props.get('tsm_move_target'))
         if not parents or any(parent not in allowed for parent in parents):
             raise InboxStorageError('El archivo cambió de carpeta. Revisa su almacenamiento antes de moverlo.')
         self.service.files().update(fileId=photo.drive_file_id, addParents=target,
             removeParents=','.join(parent for parent in parents if parent != target),
+            body={'appProperties': {**props, 'tsm_photo_move': photo.token, 'sha256': photo.sha256,
+                'tsm_move_origin': getattr(photo, 'carpeta_origen_id', None) or self.folder_id, 'tsm_move_target': target}},
             fields='id,parents', supportsAllDrives=True).execute()
+        verified = self.metadata(photo, target=target)
+        if not verified or set(verified.get('parents') or []) != {target}:
+            raise InboxStorageError('No se pudo confirmar el movimiento a la carpeta de destino.')
 
     def thumbnail(self, photo, size=320):
         from services.drive_media import fetch_thumbnail

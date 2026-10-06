@@ -1,6 +1,22 @@
 # Fotografías de planta — bandeja Drive e identificación por tareo
 
-## Flujo del administrador (contrato vigente 05/10/2026)
+## Contrato vigente: movimiento de originales — 06/10/2026
+
+La revisión `20261006_0091` cambia los nuevos envíos de Fotografías de planta a **movimiento**. Es una elección explícita, persistida por foto; no cambia automáticamente las autorizaciones ni las copias anteriores.
+
+1. Subir las fotos a la carpeta del día en Drive y pulsar **Sincronizar Drive**. La sincronización sólo se ejecuta a petición del administrador.
+2. Identificar personas para el cruce con el tareo, o seleccionar la OT de una fotografía de material. Corregir la hora cuando sea necesario. Guardar estos datos sólo propone un destino.
+3. Revisar OT y proceso, y realizar el envío. Se crean o reutilizan la carpeta de OT y `FOTOGRAFIAS`; se cambia el padre del **mismo archivo**, manteniendo ID, propietario y bytes. El archivo sale de la carpeta diaria y se publica en la aplicación después de verificar su nueva ubicación. La galería mantiene su día de captura.
+4. Un envío fallido se revisa antes de volver a autorizarlo. El servidor verifica versiones, destino y evidencia actual. Una respuesta perdida se recupera sin crear otro archivo; una copia anterior ya existente impide cambiar a movimiento hasta revisar ese envío.
+5. Después de completar los envíos, el usuario puede subir los originales nuevamente **directamente a la carpeta del día en Drive** con su cuenta habitual. Al sincronizar, una coincidencia por SHA-256 con una foto movida y publicada de ese mismo día se registra como respaldo. No duplica la foto de bandeja ni autoriza otro envío. Las siguientes sincronizaciones reconocen su ID y MD5 sin volver a descargarlo. La aplicación no crea estos respaldos ni confirma cargas que no haya verificado.
+
+Las fotos sin destino validado permanecen pendientes en la carpeta del día. Una corrección del tareo o del destino devuelve el original a esa carpeta y revoca su autorización; el nuevo destino requiere otro envío. Se comprueban MD5, tipo y ubicación; los movimientos incluyen marcadores de recuperación para reconocer un cambio realizado por la aplicación aunque se pierda su respuesta. Un archivo cambiado o movido externamente a una carpeta ajena se rechaza.
+
+La migración agrega `envio_fotografia_bandeja` y `respaldo_diario_fotografia`, sin reescribir fotos ni mover archivos. Su downgrade se bloquea si perdería decisiones o respaldos registrados. Las publicaciones y autorizaciones antiguas de copia conservan su contrato hasta una nueva autorización explícita. Sin 0091 el frontend deshabilita nuevos movimientos; las lecturas y operaciones anteriores mantienen compatibilidad.
+
+Las secciones siguientes documentan entregas anteriores y sus validaciones, incluidas las limitaciones de copia que motivaron este cambio. Sus afirmaciones de despliegue se refieren a cada entrega histórica.
+
+## Referencia histórica: contrato de copias del 05/10/2026
 
 1. Abrir **Bandeja de fotografías**: enlace a la raíz Drive configurada en el servidor. Crear allí una carpeta del día (por ejemplo `5/10/2026`) y cargar los JPG, PNG o WEBP. También se puede crear/reutilizar el día desde la aplicación; «Subir fotos» sigue disponible como alternativa.
 2. Abrir el día en Fotografías de planta y pulsar «Sincronizar Drive» para importar o actualizar sus fotos. Abrir la página, cambiar de día o volver a la ventana no inicia una sincronización. Mes/día y selección son independientes del reloj de captura.

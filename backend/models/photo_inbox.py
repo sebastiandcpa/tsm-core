@@ -51,6 +51,7 @@ class PhotoInbox(db.Model):
         lot = db.session.get(PackingList, lot_id) if lot_id else None
         from services.production_labor_scope import common_photo_structures
         source = drive_source(self)
+        from models.photo_delivery import delivery_mode, movement_available
         material = material_destination(self)
         from models.production_labor_intervals import ProductionLaborInterval
         intervals = []
@@ -77,9 +78,10 @@ class PhotoInbox(db.Model):
             'estructuras': common_photo_structures(self.tramos or []),
             'tramos': self.tramos, 'foto_publicada_id': self.foto_publicada_id,
             'miniatura_url': f'/api/v1/production/photo-inbox/{self.id}/thumbnail' if self.almacenada else None,
-            'tipo_envio': 'copia' if source else 'movimiento',
+            'tipo_envio': delivery_mode(self, source),
+            'supports_movement': movement_available(),
             'original_url': f'https://drive.google.com/file/d/{self.drive_file_id}/view' if self.drive_file_id else None,
-            'carpeta_url': f'https://drive.google.com/drive/folders/{self.carpeta_origen_id}' if self.carpeta_origen_id else None,
+            'carpeta_url': f'https://drive.google.com/drive/folders/{self.drive_parent_id or self.carpeta_origen_id}' if self.drive_parent_id or self.carpeta_origen_id else None,
             'tramos_detalle': intervals,
         }
 

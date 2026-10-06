@@ -10,6 +10,7 @@ from services.photo_inbox import inspect_image, history, snapshot, reconcile_pho
 from services.photo_inbox_storage import get_storage, InboxStorageError
 from services.production_labor_service import ProductionLaborError
 from utils.schema_capabilities import get_schema_capabilities
+from models.photo_delivery import PhotoDayBackup, movement_available, delivery_mode
 
 
 def parse_folder_day(name):
@@ -84,11 +85,19 @@ def sync_day(day, actor_id, limit=25):
     require_drive_sources()
     storage = get_storage()
     folders = [f for f in storage.day_folders(day.strftime('%Y-%m')) if f['fecha'] == day.isoformat()]
-    imported, existing, corrected, attempted, errors = 0, 0, 0, 0, []
+    imported, existing, corrected, backups, attempted, errors = 0, 0, 0, 0, 0, []
     more = False
     for folder in folders:
         for row in storage.children(folder['id']):
             if row.get('mimeType') not in ('image/jpeg', 'image/png', 'image/webp') or (row.get('appProperties') or {}).get('tsm_photo_copy'):
+                continue
+            backup = db.session.get(PhotoDayBackup, row['id']) if movement_available() else None
+            if backup:
+                if backup.carpeta_id != folder['id'] or backup.md5 != row.get('md5Checksum'):
+                    errors.append({'name': row['name'], 'reason': 'El respaldo cambió de contenido o carpeta. Revisa el archivo.'})
+                else:
+                    backups += 1
+                existing += 1
                 continue
             photo = PhotoInbox.query.filter_by(drive_file_id=row['id']).first()
             if photo:
@@ -136,7 +145,16 @@ def sync_day(day, actor_id, limit=25):
                 digest = hashlib.sha256(content).hexdigest()
                 duplicate = PhotoInbox.query.filter_by(sha256=digest).first()
                 if duplicate:
-                    errors.append({'name': row['name'], 'reason': 'Foto idéntica ya registrada; se conserva su día e identificación originales.'})
+                    source = db.session.get(PhotoDriveSource, duplicate.id)
+                    if (movement_available() and duplicate.foto_publicada_id and duplicate.estado == 'PUBLICADA'
+                            and duplicate.dia_carpeta == day and delivery_mode(duplicate, source) == 'movimiento'):
+                        db.session.add(PhotoDayBackup(drive_file_id=row['id'], foto_id=duplicate.id,
+                            carpeta_id=folder['id'], md5=row['md5Checksum']))
+                        db.session.commit()
+                        backups += 1
+                        existing += 1
+                    else:
+                        errors.append({'name': row['name'], 'reason': 'Foto idéntica ya registrada; se conserva su día e identificación originales.'})
                     continue
                 # Reserve the copy before any publication. Import does not write to Drive.
                 copy_id = storage.allocate_id()
@@ -158,4 +176,4 @@ def sync_day(day, actor_id, limit=25):
                 reason = str(error) if isinstance(error, (InboxStorageError, ProductionLaborError)) else 'No se pudo importar. Reintenta la sincronización.'
                 errors.append({'name': row['name'], 'reason': reason})
     db.session.commit()
-    return {'imported': imported, 'existing': existing, 'corrected': corrected, 'has_more': more, 'errors': errors, 'folder_count': len(folders)}
+    return {'imported': imported, 'existing': existing, 'corrected': corrected, 'backups': backups, 'has_more': more, 'errors': errors, 'folder_count': len(folders)}

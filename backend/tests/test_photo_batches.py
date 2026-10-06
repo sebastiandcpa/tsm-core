@@ -23,7 +23,7 @@ def identify(client, photos, person, **override):
 
 def send(client, photos, **override):
     values={'fotos':[{'id':p['id'],'version':p['version'],'tramos':p['tramos']} for p in photos],
-        'idempotency_key':uuid.uuid4().hex, **override}
+        'idempotency_key':uuid.uuid4().hex, 'tipo_envio':'copia', **override}
     return client.post(INBOX+'/send',json=values),values
 
 

@@ -35,7 +35,7 @@ def test_direct_drive_upload_identify_10am_then_copy_only_to_matching_ot(app, cl
     assert len(storage.files) == 1
     photo = client.get(INBOX + '?fecha=2026-09-21').get_json()['data']['fotos'][0]
     assert photo['captura'] == '2026-09-21T15:00:00+00:00'
-    assert photo['tipo_envio'] == 'copia' and photo['estado'] == 'IDENTIFICAR'
+    assert photo['tipo_envio'] == 'movimiento' and photo['estado'] == 'IDENTIFICAR'
     assert photo['original_url'].endswith('/drive-original/view')
     result, _ = identify(client, [photo], plant['person'])
     ready = result.get_json()['data']['fotos']

@@ -6,6 +6,8 @@ from services.labor_operations import begin_operation
 from services.photo_inbox import edit_photo, history, match, personnel_ids, reconcile_photo
 from services.production_labor_service import ProductionLaborError, ProductionLaborService as Labor, integer_input
 from utils.schema_capabilities import get_schema_capabilities
+from models.photo_delivery import PhotoDelivery, movement_available
+from models.photo_inbox import drive_source
 
 
 def require_batches():
@@ -25,6 +27,11 @@ def items_input(values):
 
 def batch_action(values, action, actor_id):
     require_batches()
+    mode = values.get('tipo_envio', 'movimiento' if movement_available() else 'copia')
+    if action == 'send' and mode not in ('movimiento', 'copia'):
+        raise ProductionLaborError('El tipo de envío no es válido.')
+    if action == 'send' and mode == 'movimiento' and not movement_available():
+        raise ProductionLaborError('Los movimientos diarios requieren la revisión 20261006_0091.', code='SCHEMA_REQUIRED')
     rows = items_input(values)
     # Same lock order as tareo: workers, then photos, then orders.
     photos = [db.session.get(PhotoInbox, row['id']) for row in rows]
@@ -56,6 +63,12 @@ def batch_action(values, action, actor_id):
             destination, evidence, _state, _reason = match(photo)
             if photo.foto_publicada_id or destination is None or destination != (photo.ot_id, photo.proceso_id) or evidence != photo.tramos or evidence != row.get('tramos'):
                 raise ProductionLaborError('El destino cambió o no está listo. Actualiza y revisa antes de enviar.', code='PHOTO_DESTINATION_CHANGED')
+            source = drive_source(photo)
+            delivery = db.session.get(PhotoDelivery, photo.id) if movement_available() else None
+            if source and mode == 'movimiento' and (not delivery or delivery.modo != 'movimiento'):
+                from services.photo_inbox_storage import get_storage
+                if get_storage().has_copy(photo):
+                    raise ProductionLaborError('Esta foto ya tiene una copia creada. Revisa ese envío antes de cambiar a movimiento.')
         locked.append(photo)
     if action == 'send':
         for order_id in sorted({photo.ot_id for photo in locked}):
@@ -66,6 +79,14 @@ def batch_action(values, action, actor_id):
                 'idempotency_key': uuid.uuid4().hex}, actor_id=actor_id)
         else:
             before = photo.to_dict()
+            if movement_available():
+                delivery = db.session.get(PhotoDelivery, photo.id)
+                if delivery and delivery.modo == 'movimiento' and mode != 'movimiento':
+                    raise ProductionLaborError('Este envío ya mueve el archivo original. Conserva el modo de movimiento.')
+                if delivery:
+                    delivery.modo = mode
+                else:
+                    db.session.add(PhotoDelivery(foto_id=photo.id, modo=mode))
             photo.envio_autorizado = True
             photo.version += 1
             photo.revisar_pendiente = True

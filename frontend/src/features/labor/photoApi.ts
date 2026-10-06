@@ -7,6 +7,7 @@ export function readOriginalCapture(id: number) {
 }
 export interface InboxPhoto {
   supports_material?: boolean
+  supports_movement?: boolean
   es_material?: boolean
   ot_material_id?: number | null
   tipo_envio?: 'copia' | 'movimiento'
@@ -59,6 +60,7 @@ export function identifyPhotos(photos: InboxPhoto[], people: number[], key: stri
 export function sendPhotos(photos: InboxPhoto[], key: string) {
   return postJson<{ data: { fotos: InboxPhoto[] } }>(`${base}/send`, {
     fotos: photos.map(p => ({ id: p.id, version: p.version, tramos: p.tramos })), idempotency_key: key,
+    tipo_envio: 'movimiento',
   }).then(r => r.data.fotos)
 }
 export function editPhoto(photo: InboxPhoto, people: number[], capture: string | undefined, key: string, material?: { es_material: boolean; ot_material_id?: number }) {
@@ -72,7 +74,7 @@ export function retryPhoto(id: number) {
 
 export interface PhotoDriveFolder { id: string; name: string; fecha: string; url: string }
 export interface PhotoDriveStatus { enabled: boolean; supports_sync: boolean; reason: string | null; root_url: string | null; folders: PhotoDriveFolder[] }
-export interface PhotoSyncResult { imported: number; existing: number; corrected?: number; has_more: boolean; errors: { name: string; reason: string }[]; folder_count: number }
+export interface PhotoSyncResult { imported: number; existing: number; corrected?: number; backups?: number; has_more: boolean; errors: { name: string; reason: string }[]; folder_count: number }
 export function photoDrive(month: string, signal?: AbortSignal) {
   return getJson<{ data: PhotoDriveStatus }>(`${base}/drive?mes=${month}`, signal).then(r => r.data)
 }

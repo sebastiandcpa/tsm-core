@@ -120,6 +120,9 @@ def prepare_upload(filename, content, values, *, actor_id):
         # Day uploads are collection only: a duplicate keeps its original
         # folder, identification, capture and publication without overwriting.
         collecting = day is not None and people == [] and not values.get('captura')
+        from models.photo_delivery import delivery_mode
+        if collecting and photo.foto_publicada_id and delivery_mode(photo, drive_source(photo)) == 'movimiento':
+            raise ProductionLaborError('Esta foto ya está publicada en su OT. Sube el respaldo directamente a la carpeta del día en Drive y luego sincroniza.', code='PHOTO_BACKUP_IN_DRIVE')
         if not collecting and (photo.captura != capture or [row.personal_id for row in photo.participantes] != people):
             raise ProductionLaborError('Esta foto ya está en la bandeja. Corrige allí su hora o sus trabajadores.', code='PHOTO_EXISTS')
     else:
@@ -238,20 +241,25 @@ def _reconcile_once(photo_id, *, actor_id=None):
         destination, evidence, state, reason = match(photo)
         from models.photo_inbox import drive_source
         source = drive_source(photo)
+        from models.photo_delivery import delivery_mode
+        copying = source is not None and delivery_mode(photo, source) == 'copia'
         withdrawn_before = None
         withdrawn_order = None
         if photo.dia_carpeta and photo.envio_autorizado and destination != (photo.ot_id, photo.proceso_id):
             # A daily batch approval does not authorize a different OT/process.
             withdrawn_before, withdrawn_order = snapshot(photo), photo.ot_id
-            if source:
+            if copying:
                 get_storage().withdraw_copy(photo)
+            else:
+                storage = get_storage()
+                origin = photo.carpeta_origen_id or storage.folder_id
+                storage.move(photo, origin)
+                photo.drive_parent_id = origin
             if photo.foto_publicada_id:
                 db.session.get(CatalogoOT, withdrawn_order, with_for_update=True)
                 published = db.session.get(FotoSeguimientoOrigen, photo.foto_publicada_id)
                 storage = get_storage()
                 origin = photo.carpeta_origen_id or storage.folder_id
-                if not source:
-                    storage.move(photo, origin)
                 photo.foto_publicada_id = None
                 if published:
                     db.session.delete(published)
@@ -289,7 +297,7 @@ def _reconcile_once(photo_id, *, actor_id=None):
             storage = get_storage()
             order = db.session.get(CatalogoOT, destination[0])
             target = storage.destination(order)
-            if source:
+            if copying:
                 published_file_id = storage.copy_to(photo, target)
             else:
                 storage.move(photo, target)
@@ -305,7 +313,7 @@ def _reconcile_once(photo_id, *, actor_id=None):
                     published.orden = (db.session.query(func.max(FotoSeguimientoOrigen.orden)).filter_by(ot_id=order.item).scalar() or 0) + 1
                 published.ot_id = order.item
                 published.fecha_captura, published.origen_captura = photo.captura, photo.origen_captura
-            if not source:
+            if not copying:
                 photo.drive_parent_id = target
             photo.foto_publicada_id = published.id
             photo.ot_id, photo.proceso_id = destination
@@ -315,7 +323,7 @@ def _reconcile_once(photo_id, *, actor_id=None):
         else:
             if published is not None:
                 storage = get_storage()
-                if source:
+                if copying:
                     storage.withdraw_copy(photo)
                 else:
                     storage.move(photo, photo.carpeta_origen_id or storage.folder_id)
