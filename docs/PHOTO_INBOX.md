@@ -14,9 +14,19 @@ Ejemplo: Juan aparece en la captura de las 10:00, su tramo de 08:00 a 12:00 pert
 
 ## Captura y archivo diario
 
-El reloj se obtiene de EXIF o de un Timestamp de 13 dígitos en el nombre; también se puede confirmar manualmente en hora de Perú. No se usa la hora de carga ni el día de carpeta como evidencia de captura. No hay reconocimiento facial ni lectura automática del reloj estampado en píxeles. Una imagen sin reloj fiable queda pendiente aunque ya esté identificada.
+El reloj confirmado manualmente tiene prioridad, seguido de EXIF `DateTimeOriginal` y finalmente un Timestamp de 13 dígitos en el nombre. El EXIF genérico `DateTime` puede indicar una edición o exportación y no se interpreta como captura. La interfaz distingue hora confirmada, hora de la cámara, hora del nombre y hora sin confirmar. No se usa la hora de carga ni el día de carpeta como evidencia de captura. No hay reconocimiento facial ni lectura automática del reloj estampado en píxeles. Una imagen sin reloj fiable queda pendiente aunque ya esté identificada.
 
 El día archivado permanece estable al corregir el reloj. Una repetición idéntica por SHA conserva el primer registro y su identificación; no crea una segunda entrada diaria. La galería pagina 200 fotos; filtros y «Seleccionar esta página» tienen ese alcance.
+
+### Revisión del reloj y navegación — 06/10/2026
+
+«Corregir datos» ofrece **Leer hora original**. `GET .../photo-inbox/<id>/capture-details` descarga el original almacenado, comprueba su SHA y lee `DateTimeOriginal` sin usar el nombre como alternativa. Requiere `production.labor.manage` y `photos.view`. La consulta devuelve la versión y una propuesta de captura; no cambia datos, versiones, auditoría ni archivos Drive. La persona revisa el resultado y guarda mediante la edición versionada existente. Sin EXIF original se pide confirmar la hora visible en el sello; no se infiere una hora por el almuerzo ni por la carga. Una foto sin personas permite corregir sólo su reloj. La captura verificada también prevalece sobre el nombre al mostrar fotografías publicadas.
+
+Si tres o más fotos de la página obtuvieron su reloj del nombre y coinciden en el mismo minuto, la interfaz advierte revisar los originales. No reemplaza automáticamente sus horas. Las fotos ya existentes conservan sus datos hasta una corrección explícita.
+
+El menú lateral reúne Archivo diario, Por identificar, Listas, Por revisar, Publicadas, Retiradas y Tareo del día. En móvil «Archivo y filtros» se expande opcionalmente. Volver del tareo conserva la selección. Miniaturas 4:3 más grandes con recorte en galería; el inspector y la vista ampliada conservan la imagen completa. Selección dentro del marco, esquinas de 6 px y cabecera compacta.
+
+Validación local: 68 pruebas backend, 26 frontend, typecheck y compilación correctos; detector ejecutado una vez sin hallazgos. Dos rondas visuales acotadas en 1440×900 y 412×915, sin desbordamiento horizontal móvil. Capturas finales: `output/photo-clock-review/desktop-final.png` y `mobile-final.png`, con datos y Drive simulados. No se desplegó esta revisión ni se corrigieron fechas reales; los originales Drive y PostgreSQL reales no se ejercitaron.
 
 ## Sincronización Drive y conservación del original
 

@@ -30,6 +30,37 @@ def folder_day_expression():
 
 
 def register_photo_inbox_routes(bp, api_error, permission_required):
+    @bp.get('/production/photo-inbox/<int:photo_id>/capture-details')
+    @permission_required('production.labor.manage')
+    @permission_required('photos.view')
+    def inbox_capture_details(photo_id):
+        """Read the unchanged original; only a later versioned edit saves it."""
+        import hashlib
+        from services.photo_inbox import inspect_image
+        from services.photo_inbox_storage import InboxStorageError
+        from services.photo_dates import to_utc_iso
+        try:
+            require_schema()
+            photo = db.session.get(PhotoInbox, photo_id)
+            if photo is None:
+                return api_error('PHOTO_NOT_FOUND', 'La fotografía no existe.', 404)
+            if not photo.almacenada or not photo.drive_file_id:
+                raise ProductionLaborError('El original todavía no está disponible.')
+            content = get_storage().read_original(photo.drive_file_id)
+            if hashlib.sha256(content).hexdigest() != photo.sha256:
+                raise ProductionLaborError('El original cambió. Revisa el archivo antes de corregir la hora.')
+            # A blank name prevents falling back to the same bulk-rename clock.
+            _mime, capture, origin = inspect_image('', content)
+            return jsonify({'data': {'foto_id': photo.id, 'version': photo.version,
+                'captura': to_utc_iso(capture), 'origen_captura': origin}})
+        except ProductionLaborError as error:
+            return api_error(error.code, str(error), 409)
+        except InboxStorageError:
+            return api_error('PHOTO_ORIGINAL_UNAVAILABLE', 'No se pudo leer el original. Reintenta.', 503)
+        except Exception as error:
+            current_app.logger.warning('photo_capture_read_failed id=%s error_type=%s', photo_id, type(error).__name__)
+            return api_error('PHOTO_ORIGINAL_UNAVAILABLE', 'No se pudo leer el original. Reintenta.', 503)
+
     @bp.get('/production/photo-inbox/drive')
     @permission_required('production.labor.view')
     @permission_required('photos.view')

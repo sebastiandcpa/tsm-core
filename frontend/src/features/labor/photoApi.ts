@@ -2,6 +2,9 @@ import { getJson, patchJson, postFormData, postJson } from '../../shared/api/cli
 import type { LaborStructure } from './api'
 
 const base = '/api/v1/production/photo-inbox'
+export function readOriginalCapture(id: number) {
+  return getJson<{ data: { foto_id: number; version: number; captura: string | null; origen_captura: string } }>(`${base}/${id}/capture-details`).then(r => r.data)
+}
 export interface InboxPhoto {
   supports_material?: boolean
   es_material?: boolean

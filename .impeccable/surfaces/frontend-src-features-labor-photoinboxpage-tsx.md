@@ -129,3 +129,13 @@ Se conserva la mesa experta, tokens, rail de días e inspector. La galería reem
 Una foto diaria seleccionada ofrece «Fotografía de material»: al marcarla aparece un selector buscable de OT; sustituye las personas y cierra al elegir. Guardar deja una propuesta y bloquea envíos mientras exista un borrador. No añade tareo, proceso ni horas al material. En móvil el diálogo dice «Asignar OT del material» y explica guardar/enviar; la revisión muestra Material/No aplica. Cancelar corrección restaura ambos tipos de borrador.
 
 La autoridad funcional es `docs/PHOTO_INBOX.md` y la nueva revisión 0089 para destinos manuales, manteniendo el contrato de originales/copias 0088. Pruebas: 47 backend, 22 frontend y build correctos; detector ejecutado una vez sin hallazgos. Revisión acotada y confirmación en IAB escritorio 1440×900/móvil 412×915, exclusivamente en memoria. Evidencia: `output/qa/photos-material/desktop-material.png`, `mobile-material.png`. No se desplegó esta ampliación ni se modificó Drive real.
+
+## Refinamiento vigente: menú lateral y procedencia del reloj — 06/10/2026
+
+Sustituye la composición compacta anterior conservando la identidad y los tokens vigentes. El menú lateral sigue el patrón del perfil: estados, archivo diario y Tareo del día con icono, explicación y contador. Mes, carpeta y días permanecen juntos. En móvil el menú se expande desde Archivo y filtros; la galería aparece inmediatamente y la selección permanece al volver del tareo.
+
+Galería con columnas de al menos 220 px, miniaturas 4:3 con recorte, inspector e imagen ampliada completos. Selección dentro del marco con borde de 2 px y checkbox, sin cuadrado exterior. Cabecera agrupada, botones de 34 px en escritorio y 44 px táctiles, esquinas de 6 px. A 1440 px hay tres columnas junto al inspector; móvil de una columna sin desbordamiento.
+
+La cámara y las confirmaciones manuales tienen prioridad sobre el nombre numérico. La etiqueta explica la procedencia; coincidencias de tres nombres en el mismo minuto advierten revisar originales. Leer hora original ofrece un valor para revisión sin guardar; Guardar datos conserva la edición versionada. Sin EXIF original no inventa horarios. Autoridad funcional: docs/PHOTO_INBOX.md.
+
+QA acotada: primera ronda escritorio/móvil, ajuste de menú móvil plegable y confirmación final en 1440×900 y 412×915. Evidencia: output/photo-clock-review/desktop-final.png y mobile-final.png. Navegación a Tareo y regreso conserva la selección. 68 pruebas backend, 26 frontend, typecheck y build pasan; detector ejecutado una vez sin hallazgos. Apto para revisión local, sin despliegue ni corrección de datos reales. La demo usa imágenes y personas ficticias, Drive en memoria, y fija tema claro sólo en su entrada de demostración.

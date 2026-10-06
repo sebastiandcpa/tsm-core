@@ -48,8 +48,8 @@ def test_verified_exif_uses_capture_day_not_upload_day(app, client, ids, login, 
 
 def test_capture_priority_and_creation_time_are_explicit():
     captured, origin = capture_details({**PHOTO_JPG, 'name': '1786980558188.jpg'})
-    assert captured == datetime(2026, 8, 17, 15, 29, 18, 188000)
-    assert origin == 'timestamp'
+    assert captured == datetime(2026, 9, 8, 15, 15)
+    assert origin == 'exif_plant'
     captured, origin = capture_details(PHOTO_JPG)
     assert captured == datetime(2026, 9, 8, 15, 15)
     assert origin == 'exif_plant'

@@ -25,6 +25,7 @@ import type { InboxPhoto } from './features/labor/photoApi'
 import type { LaborRoster } from './features/labor/api'
 
 const day = businessDayKey(new Date())!
+document.documentElement.setAttribute('data-theme', 'light')
 const names = ['Pérez Torres, Juan', 'Rojas Díaz, Lucía', 'Torres Vega, Andrés', 'Castro Pérez, Elena', 'Mendoza Ruiz, Diego', 'Soto Ramos, Valeria', 'Paredes León, Bruno', 'Salazar Silva, Camila', 'Herrera Luna, Nicolás', 'Navarro Cruz, Sofía', 'Medina Paz, Gabriel', 'Quispe Ríos, Daniela']
 const roster: LaborRoster = {
   supports_intervals: true, supports_photo_inbox: true,
@@ -83,6 +84,11 @@ window.fetch = async (input, init) => {
   if (url.pathname.endsWith('/labor/roster')) return response({ data: roster })
   if (url.pathname.endsWith('/labor/daily')) return response({ data: { registros: [{ id: 1, personal: { id: 1, nombre: names[0] }, ot_id: 101, proceso_nombre: 'Armado' }], tramos: [], totales_por_persona: [] } })
   if (url.pathname.endsWith('/photo-inbox/calendar')) return response({ data: { dias: [{ fecha: day, total: photos.length, listas: photos.filter(p => p.estado === 'LISTA').length, publicadas: photos.filter(p => p.estado === 'PUBLICADA').length }] } })
+  if (url.pathname.endsWith('/capture-details')) {
+    const photo = photos.find(p => p.id === Number(url.pathname.split('/').at(-2)))
+    if (!photo) return response({ error: { message: 'Foto fuera de esta simulación.' } }, 404)
+    return response({ data: { foto_id: photo.id, version: photo.version, captura: photo.origen_captura.startsWith('exif') ? photo.captura : null, origen_captura: photo.origen_captura.startsWith('exif') ? photo.origen_captura : 'unknown' } })
+  }
   if (!url.pathname.includes('/photo-inbox')) return response({ error: { message: 'Esta demo solo incluye Fotografías de planta.' } }, 404)
   if (url.pathname.endsWith('/photo-inbox/drive')) return response({ data: { enabled: true, supports_sync: true, reason: null, root_url: '/photo-local-preview.html?drive=simulado', folders: folders.filter(f => f.fecha.startsWith(url.searchParams.get('mes') || '')) } })
   if (url.pathname.endsWith('/drive/sync')) return response({ data: { imported: 0, existing: photos.length, has_more: false, errors: [], folder_count: 1 } })

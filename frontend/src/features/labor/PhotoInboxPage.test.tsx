@@ -39,6 +39,35 @@ function setup(options: { failUpload?: boolean; storagePending?: boolean; readon
 beforeEach(() => { HTMLElement.prototype.scrollIntoView = vi.fn() })
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 
+it('relee la cámara sin guardar hasta confirmar la corrección', async () => {
+  const requests = setup({ desktop: true })
+  const existingFetch = window.fetch
+  vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+    if (String(input).endsWith('/capture-details')) return Promise.resolve(json({ data: {
+      foto_id: 1, version: 1, captura: '2026-09-21T13:15:30+00:00', origen_captura: 'exif_plant',
+    } }))
+    return existingFetch(input, init)
+  }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Corregir datos' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Leer hora del original' }))
+  await screen.findByText(/Hora original recuperada/)
+  expect((screen.getByLabelText('Fecha y hora de la foto') as HTMLInputElement).value).toMatch(/^2026-09-21T08:15:30(?:\.000)?$/)
+  expect(requests).toHaveLength(0)
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar corrección' }))
+  await waitFor(() => expect(requests).toHaveLength(1))
+  expect(JSON.parse(String(requests[0].init.body)).captura).toBe('2026-09-21T08:15:30')
+})
+
+it('abre el tareo desde el menú lateral y vuelve conservando la selección', async () => {
+  setup({ desktop: true, dayWork: true })
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Seleccionar ejemplo.png' }))
+  fireEvent.click(screen.getByRole('button', { name: /^Tareo del día/ }))
+  await screen.findByRole('heading', { name: 'Tareo del día y cruce automático' })
+  expect(screen.queryByRole('region', { name: 'Galería del día' })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Volver a las fotos' }))
+  expect(screen.getByRole('checkbox', { name: 'Seleccionar ejemplo.png' })).toHaveProperty('checked', true)
+})
+
 it('sube varias fotos sin pedir personas ni OT y reintenta únicamente archivos pendientes', async () => {
   const requests = setup({ failUpload: true })
   await screen.findByRole('button', { name: 'Subir fotos' })
@@ -127,7 +156,7 @@ it('muestra la estructura identificada por el tareo aunque todavía no exista un
 it('consulta las OT trabajadas en el día sin asignar ese destino a las fotos y sin duplicar personas', async () => {
   const requests = setup({ dayWork: true })
   await screen.findByText('ejemplo.png')
-  fireEvent.click(screen.getByText('Tareo del día y cruce automático'))
+  fireEvent.click(screen.getByRole('button', { name: /^Tareo del día/ }))
   await screen.findByRole('heading', { name: 'OT con tareo del día · 1' })
   const context = screen.getByRole('region', { name: 'OT con tareo del día · 1' })
   expect(context.textContent?.match(/Ana Ejemplo/g)).toHaveLength(1)
@@ -140,7 +169,7 @@ it('consulta las OT trabajadas en el día sin asignar ese destino a las fotos y 
 it('permite subir sin OT del día y consulta de nuevo al cambiar de carpeta', async () => {
   setup()
   await screen.findByText('ejemplo.png')
-  fireEvent.click(screen.getByText('Tareo del día y cruce automático'))
+  fireEvent.click(screen.getByRole('button', { name: /^Tareo del día/ }))
   await screen.findByText(/No hay OT con tareo en esta fecha/)
   fireEvent.change(screen.getByLabelText('Día de la carpeta'), { target: { value: '2026-10-02' } })
   await waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/v1/production/labor/daily?fecha=2026-10-02', expect.anything()))
@@ -151,7 +180,7 @@ it('permite subir sin OT del día y consulta de nuevo al cambiar de carpeta', as
 it('un fallo de la consulta diaria no bloquea la carga ni la galería', async () => {
   setup({ failDay: true })
   await screen.findByText('ejemplo.png')
-  fireEvent.click(screen.getByText('Tareo del día y cruce automático'))
+  fireEvent.click(screen.getByRole('button', { name: /^Tareo del día/ }))
   await screen.findByText(/No se pudo consultar el tareo/)
   expect(screen.getByText('ejemplo.png')).toBeTruthy()
   expect(screen.getByRole('button', { name: 'Subir fotos' })).toBeTruthy()

@@ -9,12 +9,12 @@ that as local time, so a photograph published at 3:26 p.m. in Lima was shown as
 8:26 p.m. — the five hours the operator reported. Nothing is corrected by
 arithmetic; the instant is simply published with the marker it always had.
 
-The second is the meaning of the date. The Timestamp camera app names its files
-after the moment of capture, in Unix milliseconds — ``1786980558188.jpg`` is
-2026-08-17 15:29:18.188 UTC. Publishing such a file to TSM months later must not
-move it to the day it was linked. When the name carries no such instant there is
-    nothing to recover from the name; a newly verified EXIF capture may supply
-    the instant, otherwise the answer is the day the operator published it.
+The second is the meaning of the date. A confirmed capture or original camera
+metadata takes priority over a numeric filename, which can reflect a rename.
+A thirteen-digit filename remains a fallback in Unix milliseconds:
+``1786980558188.jpg`` is 2026-08-17 15:29:18.188 UTC. Publishing such a file to
+TSM months later must not move it to the day it was linked. Without capture
+metadata or a timestamp filename, the fallback is the publication date.
 
 The display timezone (America/Lima) is applied by the browser, which always
 carries a full timezone database; the server stays zone-free and only ever
@@ -83,14 +83,14 @@ def to_utc_iso(value):
 def effective_photo_date(name, published_at, verified_capture=None):
     """The date a photograph belongs to, and what that date means.
 
-    Priority is the one the operators asked for: a filename that carries the
-    moment of capture wins, followed by capture with recorded provenance;
+    Confirmed or original-metadata capture wins over a numeric filename,
+    which can reflect a bulk rename rather than the shot;
     otherwise the photograph is dated by publication in TSM. Returns
     ``(iso, source)``. Historical captures of unknown origin are not inferred.
     """
+    if verified_capture is not None:
+        return (to_utc_iso(verified_capture), SOURCE_CAPTURE)
     captured = capture_from_filename(name)
     if captured is not None:
         return (to_utc_iso(captured), SOURCE_CAPTURE)
-    if verified_capture is not None:
-        return (to_utc_iso(verified_capture), SOURCE_CAPTURE)
     return (to_utc_iso(published_at), SOURCE_UPLOAD)

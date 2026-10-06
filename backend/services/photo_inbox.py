@@ -67,7 +67,9 @@ def inspect_image(filename, content, override=None):
                 raise ProductionLaborError('Usa JPG, PNG o WEBP de hasta 13 megapíxeles.')
             exif = image.getexif()
             nested = exif.get_ifd(34665) if 34665 in exif else {}
-            clock = nested.get(36867) or exif.get(36867) or exif.get(306)
+            # DateTimeOriginal describes the shot; generic DateTime (306) can
+            # describe an export/edit and must not become working-time evidence.
+            clock = nested.get(36867) or exif.get(36867)
             offset = nested.get(36881) or exif.get(36881)
         with Image.open(io.BytesIO(content)) as verifier:
             verifier.verify()
@@ -76,14 +78,14 @@ def inspect_image(filename, content, override=None):
     captured = manual_capture(override)
     if captured is not None:
         return mime, captured, 'manual'
-    named = capture_from_filename(filename)
-    if named is not None:
-        return mime, named, 'timestamp'
     if clock:
         from services.drive_picker import capture_details
         moment, origin = capture_details({'imageMediaMetadata': {'time': str(clock) + str(offset or '')}})
         if moment:
             return mime, moment, origin
+    named = capture_from_filename(filename)
+    if named is not None:
+        return mime, named, 'timestamp'
     return mime, None, 'unknown'
 
 
@@ -382,7 +384,10 @@ def edit_photo(photo_id, values, *, actor_id):
     is_material = values.get('es_material', material_destination(photo) is not None)
     if is_material and values.get('personal_ids', []) != []:
         raise ProductionLaborError('Una fotografía de material no requiere personas. Desmarca material para identificar trabajadores.')
-    people = [] if is_material else personnel_ids(values.get('personal_ids'))
+    # Correct a clock before worker identification without inventing workers.
+    clock_only_unidentified = ('captura' in values and values.get('personal_ids') == []
+                               and not photo.participantes)
+    people = [] if is_material or clock_only_unidentified else personnel_ids(values.get('personal_ids'))
     for person_id in sorted(set(people) | {row.personal_id for row in photo.participantes}):
         Labor._person(person_id, active_required=False, writable=True)
     photo = db.session.get(PhotoInbox, photo_id, with_for_update=True, populate_existing=True)

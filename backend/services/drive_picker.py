@@ -205,9 +205,6 @@ def capture_details(file_data):
     """
     from services.photo_dates import capture_from_filename
     from utils.plant_time import PLANT_UTC_OFFSET
-    named = capture_from_filename(file_data.get('name'))
-    if named is not None:
-        return named, 'timestamp'
     metadata = file_data.get('imageMediaMetadata')
     exif_time = metadata.get('time') if isinstance(metadata, dict) else None
     if exif_time:
@@ -219,6 +216,9 @@ def capture_details(file_data):
             if parsed.tzinfo is not None:
                 return parsed.astimezone(timezone.utc).replace(tzinfo=None), 'exif_offset'
             return parsed - PLANT_UTC_OFFSET, 'exif_plant'
+    named = capture_from_filename(file_data.get('name'))
+    if named is not None:
+        return named, 'timestamp'
     return None, None
 
 
