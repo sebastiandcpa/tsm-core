@@ -9,7 +9,7 @@ import { PhotoInboxPage } from './PhotoInboxPage'
 const user = { id: 7, display_name: 'Administrador', roles: ['administrador_sistema'], permissions: ['production.labor.view', 'production.labor.manage', 'photos.view', 'ot.view'] }
 const photo = { id: 1, nombre: 'ejemplo.png', captura: '2026-09-21T14:00:00+00:00', dia_carpeta: '2026-09-21', envio_autorizado: false, origen_captura: 'manual', almacenada: true, revisar_pendiente: false, estado: 'LISTA', motivo: 'Destino listo.', version: 1, personal: [{ id: 11, nombre: 'Ana Ejemplo' }], ot_id: 42, ot: 'DEMO-0001', proceso: 'Armado', tramos: [{ tramo_id: 7, version: 1, personal_id: 11 }], foto_publicada_id: null, miniatura_url: null as string | null, supports_material: false, es_material: false, ot_material_id: null as number | null }
 function json(data: unknown, status = 200) { return { ok: status < 400, status, headers: new Headers({ 'content-type': 'application/json' }), json: async () => data } as Response }
-function setup(options: { failUpload?: boolean; storagePending?: boolean; readonly?: boolean; scope?: boolean; dayWork?: boolean; failDay?: boolean; manyPeople?: boolean; desktop?: boolean; drive?: boolean; published?: boolean; material?: boolean; thumbnail?: boolean; failedCopy?: boolean; manyPhotos?: boolean; accentPerson?: boolean; failIdentify?: boolean; pagination?: boolean } = {}) {
+function setup(options: { failUpload?: boolean; storagePending?: boolean; readonly?: boolean; scope?: boolean; dayWork?: boolean; failDay?: boolean; manyPeople?: boolean; desktop?: boolean; drive?: boolean; published?: boolean; material?: boolean; thumbnail?: boolean; failedCopy?: boolean; manyPhotos?: boolean; accentPerson?: boolean; failIdentify?: boolean; pagination?: boolean; actionsClosed?: boolean } = {}) {
   if (options.desktop) vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
   let published = !!options.published
   const mutations: { url: string; init: RequestInit }[] = []
@@ -35,6 +35,7 @@ function setup(options: { failUpload?: boolean; storagePending?: boolean; readon
     return json({ data: { fotos: options.manyPhotos ? [displayed, { ...photo, id: 2, nombre: 'segunda.png', estado: 'IDENTIFICAR', personal: [] }, { ...photo, id: 3, nombre: 'tercera.png', estado: 'IDENTIFICAR', personal: [] }] : [published ? { ...displayed, estado: 'PUBLICADA', foto_publicada_id: 1 } : displayed], hay_mas: !!options.pagination, total: options.pagination ? 201 : 1, next_offset: options.pagination ? 200 : null } })
   }))
   render(<MemoryRouter><SessionProvider user={options.readonly ? { ...user, permissions: ['production.labor.view', 'photos.view'] } : user}><PhotoInboxPage /></SessionProvider></MemoryRouter>)
+  if (!options.desktop && !options.actionsClosed) fireEvent.click(screen.getByText('Acciones', { selector: 'summary' }))
   return mutations
 }
 beforeEach(() => { HTMLElement.prototype.scrollIntoView = vi.fn() })
@@ -240,16 +241,19 @@ it('conserva la cola al cerrar la carga y reabrirla sin sustituir archivos ni cl
   expect((requests[0].init.body as FormData).get('file')).toHaveProperty('name', 'local.png')
 })
 
-it('en escritorio identifica y envía desde el inspector con versiones de los tramos, sin abrir diálogos', async () => {
+it('en escritorio identifica junto a la foto completa y revisa el envío antes de mover los archivos', async () => {
   const requests = setup({ desktop: true })
   fireEvent.click(await screen.findByRole('button', { name: 'Ver fotografía ejemplo.png' }))
   const inspector = screen.getByRole('complementary', { name: 'Identificación y envío' })
-  expect(within(inspector).getAllByText('DEMO-0001 · Armado')).toHaveLength(2)
+  expect(screen.getByRole('region', { name: 'Vista completa de la fotografía' }).textContent).toContain('DEMO-0001 · Armado')
   expect(screen.queryByRole('dialog')).toBeNull()
   fireEvent.click(within(inspector).getByRole('button', { name: 'Asignar personas' }))
   await waitFor(() => expect(requests).toHaveLength(1))
-  await waitFor(() => expect(within(inspector).getByRole('button', { name: 'Realizar envíos · 1' })).toHaveProperty('disabled', false))
-  fireEvent.click(within(inspector).getByRole('button', { name: 'Realizar envíos · 1' }))
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Realizar envíos · 1' })).toHaveProperty('disabled', false))
+  fireEvent.click(screen.getByRole('button', { name: 'Realizar envíos · 1' }))
+  expect(requests).toHaveLength(1)
+  expect(screen.getByRole('dialog', { name: 'Revisar envío a las OT' })).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Enviar 1 foto a las OT' }))
   await waitFor(() => expect(requests).toHaveLength(2))
   expect(requests[1].url).toMatch(/send$/)
   expect(JSON.parse(String(requests[1].init.body)).fotos).toEqual([{ id: 1, version: 1, tramos: photo.tramos }])
@@ -289,7 +293,7 @@ it('no envía una identificación anterior mientras haya personas en preparació
   fireEvent.click(await screen.findByRole('button', { name: 'Ver fotografía ejemplo.png' }))
   fireEvent.click(screen.getByRole('checkbox', { name: /Ana Ejemplo/ }))
   expect(screen.getByRole('button', { name: 'Realizar envíos · 1' })).toHaveProperty('disabled', true)
-  expect(screen.getByText('Guarda los cambios de identificación o destino antes de enviar.')).toBeTruthy()
+  expect(screen.getByText('Hay cambios sin guardar')).toBeTruthy()
   expect(requests).toHaveLength(0)
 })
 
@@ -323,7 +327,7 @@ it.each([true, false])('asigna material sin personas y bloquea el envío hasta g
   const requests = setup({ desktop, material: true })
   await screen.findByRole('checkbox', { name: 'Seleccionar ejemplo.png' })
   fireEvent.click(screen.getByRole('checkbox', { name: 'Seleccionar ejemplo.png' }))
-  if (!desktop) fireEvent.click(screen.getByRole('button', { name: 'Identificar personas' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Identificar personas' }))
   fireEvent.click(screen.getByRole('checkbox', { name: /Fotografía de material/ }))
   expect(screen.queryByRole('checkbox', { name: /Ana Ejemplo/ })).toBeNull()
   expect(screen.getByRole('button', { name: 'Guardar OT del material' }).hasAttribute('disabled')).toBe(true)
@@ -339,12 +343,10 @@ it.each([true, false])('asigna material sin personas y bloquea el envío hasta g
   expect(values).toMatchObject({ es_material: true, ot_material_id: 42, personal_ids: [], version: 1 })
   expect(values).not.toHaveProperty('captura')
   await waitFor(() => expect(screen.getByRole('button', { name: desktop ? 'Realizar envíos · 1' : 'Revisar envío · 1 lista' }).hasAttribute('disabled')).toBe(false))
-  if (desktop) fireEvent.click(screen.getByRole('button', { name: 'Realizar envíos · 1' }))
-  else {
-    fireEvent.click(screen.getByRole('button', { name: 'Revisar envío · 1 lista' }))
-    expect(screen.getByRole('table').textContent).toContain('Material')
-    fireEvent.click(screen.getByRole('button', { name: 'Enviar 1 foto a las OT' }))
-  }
+  fireEvent.click(screen.getByRole('button', { name: desktop ? 'Realizar envíos · 1' : 'Revisar envío · 1 lista' }))
+  expect(screen.getByRole('table').textContent).toContain('Material')
+  expect(requests).toHaveLength(1)
+  fireEvent.click(screen.getByRole('button', { name: 'Enviar 1 foto a las OT' }))
   await waitFor(() => expect(requests).toHaveLength(2))
   expect(JSON.parse(String(requests[1].init.body))).toMatchObject({ fotos: [{ id: 1, version: 2, tramos: [] }] })
 })
@@ -354,13 +356,14 @@ it('solicita miniaturas nítidas para la galería y la inspección sin perder pa
   const gallery = await screen.findByAltText('Vista previa de ejemplo.png')
   expect(gallery.getAttribute('src')).toBe('/api/v1/production/photo-inbox/1/thumbnail?token=demo&size=640')
   fireEvent.click(screen.getByRole('button', { name: 'Ver fotografía ejemplo.png' }))
-  expect(screen.getByAltText('Foto seleccionada: ejemplo.png').getAttribute('src')).toContain('&size=1024')
+  expect(screen.getByAltText('Foto completa: ejemplo.png').getAttribute('src')).toContain('&size=1024')
 })
 
 
 it('busca trabajadores por palabras sin tildes en todas las líneas desde el inicio', async () => {
   setup({ desktop: true, accentPerson: true })
   fireEvent.click(await screen.findByRole('checkbox', { name: 'Seleccionar ejemplo.png' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Identificar personas' }))
   expect(screen.getByRole('button', { name: /^Todos$/ }).getAttribute('aria-pressed')).toBe('true')
   fireEvent.change(screen.getByLabelText('Buscar trabajador'), { target: { value: 'perez angela' } })
   expect(screen.getByRole('checkbox', { name: /Ángela Pérez/ })).toBeTruthy()
@@ -373,9 +376,10 @@ it('abrir otra foto conserva la selección múltiple y la asignación incluye s�
   fireEvent.click(await screen.findByRole('checkbox', { name: 'Seleccionar ejemplo.png' }))
   fireEvent.click(screen.getByRole('checkbox', { name: 'Seleccionar segunda.png' }))
   fireEvent.click(screen.getByRole('button', { name: 'Ver fotografía tercera.png' }))
-  expect(screen.getByRole('checkbox', { name: 'Seleccionar ejemplo.png' })).toHaveProperty('checked', true)
-  expect(screen.getByRole('checkbox', { name: 'Seleccionar segunda.png' })).toHaveProperty('checked', true)
-  expect(screen.getByRole('checkbox', { name: 'Seleccionar tercera.png' })).toHaveProperty('checked', false)
+  expect(screen.getByRole('checkbox', { name: 'Seleccionar ejemplo.png', hidden: true })).toHaveProperty('checked', true)
+  expect(screen.getByRole('checkbox', { name: 'Seleccionar segunda.png', hidden: true })).toHaveProperty('checked', true)
+  expect(screen.getByRole('checkbox', { name: 'Seleccionar tercera.png', hidden: true })).toHaveProperty('checked', false)
+  expect(screen.getByText(/Esta vista previa está fuera de la selección/)).toBeTruthy()
   fireEvent.click(screen.getByRole('checkbox', { name: /Ana Ejemplo/ }))
   fireEvent.click(screen.getByRole('button', { name: 'Asignar personas' }))
   await waitFor(() => expect(requests).toHaveLength(1))
@@ -392,9 +396,10 @@ it('Mayús selecciona un rango completo sin añadir fotos fuera del rango', asyn
 it('guarda y avanza a la siguiente pendiente; reutilizar el equipo requiere otra confirmación', async () => {
   const requests = setup({ desktop: true, manyPhotos: true })
   fireEvent.click(await screen.findByRole('checkbox', { name: 'Seleccionar ejemplo.png' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Identificar personas' }))
   fireEvent.click(screen.getByRole('button', { name: 'Guardar y siguiente' }))
-  await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Seleccionar segunda.png' })).toHaveProperty('checked', true))
-  expect(screen.getByRole('checkbox', { name: 'Seleccionar ejemplo.png' })).toHaveProperty('checked', false)
+  await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Seleccionar segunda.png', hidden: true })).toHaveProperty('checked', true))
+  expect(screen.getByRole('checkbox', { name: 'Seleccionar ejemplo.png', hidden: true })).toHaveProperty('checked', false)
   expect(requests).toHaveLength(1)
   fireEvent.click(screen.getByRole('button', { name: 'Usar último equipo · 1' }))
   expect(screen.getByRole('checkbox', { name: /Ana Ejemplo/ })).toHaveProperty('checked', true)
@@ -408,10 +413,11 @@ it('guarda y avanza a la siguiente pendiente; reutilizar el equipo requiere otra
 it('un fallo al guardar conserva la foto y las personas sin avanzar ni publicar', async () => {
   const requests = setup({ desktop: true, manyPhotos: true, failIdentify: true })
   fireEvent.click(await screen.findByRole('checkbox', { name: 'Seleccionar ejemplo.png' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Identificar personas' }))
   fireEvent.click(screen.getByRole('button', { name: 'Guardar y siguiente' }))
   await screen.findByRole('alert')
-  expect(screen.getByRole('checkbox', { name: 'Seleccionar ejemplo.png' })).toHaveProperty('checked', true)
-  expect(screen.getByRole('checkbox', { name: 'Seleccionar segunda.png' })).toHaveProperty('checked', false)
+  expect(screen.getByRole('checkbox', { name: 'Seleccionar ejemplo.png', hidden: true })).toHaveProperty('checked', true)
+  expect(screen.getByRole('checkbox', { name: 'Seleccionar segunda.png', hidden: true })).toHaveProperty('checked', false)
   expect(screen.getByRole('checkbox', { name: /Ana Ejemplo/ })).toHaveProperty('checked', true)
   expect(requests).toHaveLength(1)
 })
@@ -434,11 +440,63 @@ it('filtra fotos por persona u OT y cambia de día sin sincronizar ni escribir',
 it('protege los cambios de personas y la corrección al intentar cambiar de página', async () => {
   const requests = setup({ desktop: true, pagination: true })
   fireEvent.click(await screen.findByRole('checkbox', { name: 'Seleccionar ejemplo.png' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Identificar personas' }))
   fireEvent.click(screen.getByRole('checkbox', { name: /Ana Ejemplo/ }))
-  expect(screen.getByRole('button', { name: /^Siguiente$/ })).toHaveProperty('disabled', true)
+  expect(screen.getByRole('button', { name: /^Siguiente$/, hidden: true })).toHaveProperty('disabled', true)
   fireEvent.click(screen.getByRole('button', { name: 'Descartar cambios' }))
-  expect(screen.getByRole('button', { name: /^Siguiente$/ })).toHaveProperty('disabled', false)
+  expect(screen.getByRole('button', { name: /^Siguiente$/, hidden: true })).toHaveProperty('disabled', false)
+  fireEvent.click(screen.getByRole('button', { name: 'Volver a la galería' }))
   fireEvent.click(screen.getByRole('button', { name: 'Corregir datos' }))
-  expect(screen.getByRole('button', { name: /^Siguiente$/ })).toHaveProperty('disabled', true)
+  expect(screen.getByRole('button', { name: /^Siguiente$/, hidden: true })).toHaveProperty('disabled', true)
+  expect(requests).toHaveLength(0)
+})
+
+it('seleccionar varias fotos mantiene la galería abierta hasta iniciar la identificación', async () => {
+  const requests = setup({ desktop: true, manyPhotos: true })
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Seleccionar ejemplo.png' }))
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Seleccionar segunda.png' }))
+  expect(screen.getByRole('region', { name: 'Galería del día' })).toBeTruthy()
+  expect(screen.queryByRole('complementary', { name: 'Identificación y envío' })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Identificar personas' }))
+  expect(screen.queryByRole('region', { name: 'Galería del día' })).toBeNull()
+  expect(screen.getByRole('heading', { name: 'Identificar 2 fotos' })).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Volver a la galería' }))
+  expect(screen.getByRole('checkbox', { name: 'Seleccionar segunda.png' })).toHaveProperty('checked', true)
+  expect(requests).toHaveLength(0)
+})
+
+it('ampliar la fotografía conserva las personas en preparación sin guardar ni enviar', async () => {
+  const requests = setup({ desktop: true, thumbnail: true })
+  fireEvent.click(await screen.findByRole('button', { name: 'Ver fotografía ejemplo.png' }))
+  fireEvent.click(screen.getByRole('checkbox', { name: /Ana Ejemplo/ }))
+  fireEvent.click(screen.getByRole('button', { name: 'Ampliar fotografía' }))
+  const dialog = screen.getByRole('dialog', { name: 'Fotografía del día' })
+  expect(within(dialog).getByAltText('ejemplo.png').getAttribute('src')).toContain('&size=1024')
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Cerrar fotografía' }))
+  expect(screen.getByRole('checkbox', { name: /Ana Ejemplo/ })).toHaveProperty('checked', false)
+  expect(screen.getByText('Hay cambios sin guardar')).toBeTruthy()
+  expect(requests).toHaveLength(0)
+})
+
+it('la consulta de solo lectura permite ver y ampliar la foto completa', async () => {
+  const requests = setup({ desktop: true, readonly: true, thumbnail: true })
+  fireEvent.click(await screen.findByRole('button', { name: 'Ver fotografía ejemplo.png' }))
+  expect(screen.getByAltText('Foto completa: ejemplo.png')).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Asignar personas' })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Ampliar fotografía' }))
+  expect(screen.getByRole('dialog', { name: 'Fotografía del día' })).toBeTruthy()
+  expect(requests).toHaveLength(0)
+})
+
+it('en móvil abre las acciones secundarias sin desplazar el día ni sincronizar automáticamente', async () => {
+  const requests = setup({ drive: true, actionsClosed: true })
+  await screen.findByText('ejemplo.png')
+  const actions = screen.getByText('Acciones', { selector: 'summary' })
+  expect(actions.parentElement).toHaveProperty('open', false)
+  expect(screen.getByLabelText('Día de la carpeta')).toBeTruthy()
+  fireEvent.click(actions)
+  expect(actions.parentElement).toHaveProperty('open', true)
+  expect(screen.getByRole('button', { name: 'Sincronizar Drive' })).toHaveProperty('disabled', false)
+  expect(screen.getByRole('button', { name: 'Subir fotos' })).toBeTruthy()
   expect(requests).toHaveLength(0)
 })

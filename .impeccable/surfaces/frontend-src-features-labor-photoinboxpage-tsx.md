@@ -163,3 +163,49 @@ Estado de validación recibido al documentar: pasaron 31 pruebas dirigidas antes
 La autorización previa del usuario para desplegar en Azure/Docker sustituye la cláusula histórica «No production publication authorized» para el trabajo actual. El despliegue está previsto después de CI; a este cierre documental no se afirma que esté desplegado. Las afirmaciones de no despliegue de cada fase anterior siguen describiendo únicamente esa fase. Este registro se limita a la superficie Fotografías.
 
 Validación posterior al registro: la prueba nueva de paginación pasó (1/1; 31 omitidas) y la compilación final pasó. La suite local completa sufrió tiempos de espera en módulos ajenos a esta superficie tanto con concurrencia por defecto como limitada; se interrumpió y no se declara aprobada. La puerta de publicación exige la suite completa en CI para este commit.
+
+## Refactorización de diseño tras rechazo del usuario — 2026-10-06
+
+La captura del usuario rechaza la galería comprimida, el cuadrado de selección y el panel que apenas deja ver una persona. Esta entrega reemplaza esa composición únicamente en frontend, con el mundo vigente como autoridad. Los contratos históricos anteriores conservan su fecha y quedan sustituidos donde contradigan esta sección.
+
+### Direction contract
+
+THESIS: Elegir fotos en una galería amplia; identificarlas junto a una imagen completa.
+
+OWN-WORLD: Mineral, papel, grafito y Figtree del sistema; visor de grafito, controles nativos y radios cortos.
+
+STORY: Filtrar día, marcar un lote, abrir identificación, buscar personas, guardar y revisar el envío.
+
+FIRST VIEWPORT: Lateral de estados de 200 px y galería amplia. Identificación reemplaza la galería por foto grande y panel de personas; Ampliar usa el viewport.
+
+FORM: Operate, implementación directa dentro de la identidad vigente, sin comp ni sorteo de conceptos: el usuario fijó la superficie y pidió solamente diseño. Selección fuera de la imagen y `contain` en todos los visores.
+
+FINISH: Capturas de escritorio, móvil y ancho del usuario; detector una vez; revisión fresca tras el rechazo y documentación del resultado construido.
+
+### Contrato construido de esta superficie
+
+La implementación observada en `frontend/src/features/labor/PhotoInboxPage.tsx`, `PhotoPeoplePicker.tsx`, `PhotoStage.tsx` y `photoInbox.css` materializa la dirección anterior. Sustituye la composición histórica de galería e inspector simultáneos; conserva la identidad mineral/papel/grafito/Figtree y la autoridad funcional vigente. `PRODUCT.md`, `DESIGN.md` y `.impeccable/design.json` permanecen fuera de esta actualización.
+
+- La galería de escritorio comparte la mesa únicamente con el lateral de 200 px. La retícula usa columnas automáticas de al menos 280 px y miniaturas completas mediante `contain`, solicitadas a 640 px. El checkbox nativo y su texto «Seleccionar» quedan debajo de la imagen, sin cuadrado de selección sobre la foto. Marcar una o varias fotos mantiene abierta la galería; identificar y abrir una fotografía son acciones separadas.
+- La identificación de escritorio reemplaza la galería por una foto grande completa, solicitada a 1024 px, junto a un panel de personas de 360 px, reducido a 320 px hasta 1300 px. La foto mantiene su orientación vertical u horizontal sobre un visor de grafito. El panel conserva su altura natural y la lista desplazable permite ver aproximadamente cinco filas de personas en escritorio, con altura máxima de 230 px; no emplea `ResizeObserver` para encogerla al espacio restante. La barra de día y búsqueda se oculta sólo en el detalle para liberar altura y reaparece al volver a la galería.
+- «Ampliar» abre un visor que ocupa casi todo el viewport, con cierre explícito y la imagen completa tanto en escritorio como en móvil. Abrir y cerrar la ampliación conserva la preparación de personas. Buscar, filtrar por línea, quitar personas elegidas y el máximo de doce IDs mantienen su comportamiento. Si la vista previa de un lote queda fuera de la selección, el panel advierte que las personas se asignarán únicamente a las fotos seleccionadas; los IDs y versiones seleccionados siguen siendo la autoridad de guardado.
+- La tipografía hereda Figtree y mantiene una jerarquía compacta: título de página de 28 px en escritorio y 22 px en móvil, cuerpo de 14 px, controles de 13 px y metadatos de 11–12 px. Los botones principales usan contorno de grafito y fondo transparente en reposo, con relleno de grafito al pasar el puntero. Filas, chips y navegación elegidos usan una superficie neutral. Los tokens de estado y foco siguen vigentes; estas decisiones están limitadas a Fotografías.
+- Hasta 700 px, la galería muestra una columna; el archivo y los filtros se despliegan bajo su control. El disclosure nativo «Acciones» recoge acceso a Drive, carga y sincronización, mientras la introducción y la guía de selección se ocultan para acercar la primera foto. La barra persistente de selección se compacta sobre la navegación inferior. La identificación continúa en un diálogo con foco protegido y acciones visibles; la lista de personas adapta su altura al viewport móvil sin el ajuste por observador eliminado.
+- «Fotografía de material» conserva su selector de OT y sustituye la asignación de personas según el contrato existente. Guardar personas o material sigue siendo una acción explícita, separada de revisar y confirmar el envío. «Guardar y siguiente», descartar cambios, proteger borradores y cancelar correcciones conservan sus contratos. La sincronización de Drive sigue siendo manual. Esta refactorización no modifica API, reglas de captura/tareo, material, versiones ni el movimiento autorizado al confirmar el envío; no introduce cambios backend.
+
+### Evidencia y límites de esta refactorización
+
+La revisión validó ocho capturas nativas bajo `.impeccable/review/`, ligeramente redimensionadas y suaves; muestran los viewports indicados, no exportaciones de página completa:
+
+- `photo-refactor-gallery.png`: galería en el primer viewport de 1440 × 1000.
+- `photo-refactor-editor.png`: identificación a 1440 × 1000, desplazada deliberadamente para mostrar la foto y el panel.
+- `photo-refactor-user-gallery-1832.png`: galería en el primer viewport de 1832 × 926, correspondiente al ancho aportado por el usuario.
+- `photo-refactor-user-1832.png`: identificación a 1832 × 926, desplazada deliberadamente.
+- `photo-refactor-fullscreen.png`: ampliación a 1832 × 926.
+- `photo-refactor-mobile.png`, `photo-refactor-mobile-identify.png` y `photo-refactor-mobile-gallery.png`: estados móviles de galería y diálogos a 390 × 844; las galerías muestran su primer viewport.
+
+La demo identifica sus personas e imágenes como sintéticas, reutiliza los assets ilustrativos de IA existentes de landing y opera con Drive en memoria. No generó rasters nuevos ni movió archivos reales. Las capturas no prueban integración con Drive real, comportamiento en un Android físico o despliegue.
+
+La compilación pasó y pasaron 36 pruebas dirigidas, incluida la cobertura actual de `PhotoInboxPage.test.tsx`. El detector se ejecutó una vez y devolvió `[]`; no hubo segunda pasada. La revisión fresca completa posterior al rechazo pidió corregir el tratamiento de los botones principales y la altura móvil. Tras el segundo lote de ajustes, el reviewer validó las ocho capturas, marcó resueltas esas correcciones y no observó regresiones introducidas. Su disposición de cierre está acotada a las correcciones puntuadas; no equivale a una aprobación nueva de toda la integración.
+
+Al registrar este cierre no se habían completado CI completo, commit, push ni despliegue. La autorización previa del usuario para Azure/Docker sigue vigente y la publicación queda condicionada a CI aprobado; no se declara desplegada esta refactorización. No se canonizan la suavidad de las capturas, las dimensiones particulares de esta mesa ni los datos ficticios como reglas del sistema global: son evidencia y decisiones locales de esta superficie.
