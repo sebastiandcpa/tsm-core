@@ -1,0 +1,20 @@
+{
+  "revision": "20261014_0095",
+  "existing_tables": 96,
+  "existing_rows": 7703,
+  "only_expected_changes": {
+    "alembic_version": {
+      "before": 1,
+      "after": 1
+    },
+    "permisos_sistema": {
+      "before": 81,
+      "after": 82
+    },
+    "rol_permisos": {
+      "before": 194,
+      "after": 196
+    }
+  },
+  "business_rows_preserved_by_hash": true
+}

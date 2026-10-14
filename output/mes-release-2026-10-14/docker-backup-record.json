@@ -1,0 +1,9 @@
+{
+  "file": "backups\\pre-mes-docker-0095-20261014.dump",
+  "bytes": 447455,
+  "sha256": "8722611a549d5ccfc22769fa8fd4c61c646762a123617dc5bc813f257898181b",
+  "restored": true,
+  "revision": "20261006_0091",
+  "orders": 0,
+  "tables": 96
+}

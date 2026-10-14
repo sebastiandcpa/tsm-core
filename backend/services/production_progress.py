@@ -146,33 +146,35 @@ def _load_v5_component_versions(component_ids):
 
     table = ComponenteOT.__table__
     version_column = table.c.ruta_version_id
-    rows = db.session.execute(
-        select(table.c.id, version_column).where(
-            table.c.id.in_(component_ids), version_column.is_not(None),
-        )
-    ).all()
     result = dict.fromkeys(component_ids)
-    result.update({component_id: version_id for component_id, version_id in rows})
+    for start in range(0, len(component_ids), 500):
+        rows = db.session.execute(
+            select(table.c.id, version_column).where(
+                table.c.id.in_(component_ids[start:start + 500]), version_column.is_not(None),
+            )
+        ).all()
+        result.update({component_id: version_id for component_id, version_id in rows})
     return result
 
 
 def _load_v5_version_weights(version_ids):
-    """Load the process weights of several route versions in one query."""
+    """Load route weights in bounded batches, never per component."""
     from models.produccion import RutaVersionProceso
 
     # ``RutaVersionProceso.proceso`` is already lazy='joined', so one statement
     # brings every step together with its process definition.
-    steps = (
-        RutaVersionProceso.query
-        .filter(RutaVersionProceso.ruta_version_id.in_(version_ids))
-        .order_by(RutaVersionProceso.ruta_version_id, RutaVersionProceso.orden)
-        .all()
-    )
     by_version: dict[Any, dict[str, Decimal]] = {
         version_id: {} for version_id in version_ids
     }
-    for step in steps:
-        by_version[step.ruta_version_id].update(_step_weight(step))
+    for start in range(0, len(version_ids), 500):
+        steps = (
+            RutaVersionProceso.query
+            .filter(RutaVersionProceso.ruta_version_id.in_(version_ids[start:start + 500]))
+            .order_by(RutaVersionProceso.ruta_version_id, RutaVersionProceso.orden)
+            .all()
+        )
+        for step in steps:
+            by_version[step.ruta_version_id].update(_step_weight(step))
     return by_version
 
 
@@ -180,7 +182,7 @@ def _load_v5_manual_versions(version_ids):
     """Return the subset of ``version_ids`` whose route is owned by one OT.
 
     Ownership lives in ``rutas_produccion.ot_id`` (migration 20260907_0028).
-    It is read in a single statement for every version already in the request
+    It is read in bounded batches of the versions already in the request
     cache, so no per-component route lookup is introduced.
     """
     from sqlalchemy import select
@@ -195,15 +197,18 @@ def _load_v5_manual_versions(version_ids):
         get_schema_capabilities(), 'supports_manual_ot_routes', False
     ):
         return set()
-    rows = db.session.execute(
-        select(RutaVersion.id)
-        .join(RutaProduccionOT, RutaProduccionOT.id == RutaVersion.ruta_id)
-        .where(
-            RutaVersion.id.in_(version_ids),
-            RutaProduccionOT.ot_id.is_not(None),
-        )
-    ).scalars().all()
-    return set(rows)
+    result = set()
+    for start in range(0, len(version_ids), 500):
+        rows = db.session.execute(
+            select(RutaVersion.id)
+            .join(RutaProduccionOT, RutaProduccionOT.id == RutaVersion.ruta_id)
+            .where(
+                RutaVersion.id.in_(version_ids[start:start + 500]),
+                RutaProduccionOT.ot_id.is_not(None),
+            )
+        ).scalars().all()
+        result.update(rows)
+    return result
 
 
 def _step_weight(step) -> dict[str, Decimal]:

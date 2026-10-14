@@ -1,0 +1,19 @@
+{
+  "order": 1,
+  "image": "tsm-core-api:mes-e6bf2ce-qa",
+  "workers": 4,
+  "replicas": 2,
+  "redis": true,
+  "status": "passed",
+  "shared_cookie": true,
+  "dispatch_visible_other_replica": true,
+  "stale_write_rejected": true,
+  "logout_replay_rejected": true,
+  "shared_login_limit": [
+    401,
+    401,
+    401,
+    401,
+    429
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "folders": [
+    {
+      "configuration": "DRIVE_PARENT_FOLDER_ID",
+      "folder_accessible": true,
+      "can_add_children": true
+    },
+    {
+      "configuration": "DRIVE_PARENT_FOLDER_ID_2025",
+      "folder_accessible": true,
+      "can_add_children": true
+    },
+    {
+      "configuration": "DRIVE_PARENT_FOLDER_ID_2026",
+      "folder_accessible": true,
+      "can_add_children": true
+    },
+    {
+      "configuration": "PHOTO_INBOX_DRIVE_FOLDER_ID",
+      "folder_accessible": true,
+      "can_add_children": true
+    }
+  ],
+  "writes": 0
+}

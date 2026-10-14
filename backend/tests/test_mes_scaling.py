@@ -177,3 +177,29 @@ def test_frozen_route_lookup_is_scoped_to_loaded_components(app, ids, migrated_s
         assert 'componentes_ot.id IN' in queries[0][0]
         values = list(queries[0][1].values()) if isinstance(queries[0][1], dict) else queries[0][1]
         assert values == [ids['component']]
+
+
+def test_large_frozen_route_lookups_keep_every_sql_batch_bounded(app, migrated_schema):
+    from sqlalchemy import event
+    from services.production_progress import (
+        _load_v5_component_versions, _load_v5_version_weights, _load_v5_manual_versions,
+    )
+    # Explicitly retain more than two batches, independent of ORM garbage
+    # collection. An already loaded component can make a 500-row page 501 ids.
+    selected = list(range(100000, 101001))
+    sizes = []
+    def record(_conn, _cursor, statement, parameters, _context, _many):
+        if ' IN (' in statement and any(table in statement for table in (
+            'componentes_ot.ruta_version_id', 'ruta_version_procesos', 'ruta_versiones',
+        )):
+            sizes.append(len(parameters))
+    with app.app_context():
+        event.listen(db.engine, 'before_cursor_execute', record)
+        try:
+            assert _load_v5_component_versions(selected) == dict.fromkeys(selected)
+            assert _load_v5_version_weights(selected) == dict.fromkeys(selected, {})
+            assert _load_v5_manual_versions(selected) == set()
+        finally:
+            event.remove(db.engine, 'before_cursor_execute', record)
+    assert sizes and max(sizes) <= 500
+    assert len(sizes) == 9

@@ -50,3 +50,35 @@ datos agregados de respaldo/restauración quedan en
 `output/mes-release-2026-10-14/`; nunca contienen contraseñas ni filas de negocio.
 Una preparación documentada no equivale a un despliegue aprobado: el resultado
 final se informa después de comprobar la revisión realmente activa.
+
+## Evidencia de integración de esta entrega
+
+La primera ejecución remota `38638393129` aprobó frontend y tres grupos del
+backend; el cuarto detectó un lote con 501 parámetros en la lectura de rutas
+congeladas. Se corrigieron las lecturas de componentes, pesos y propiedad de
+rutas para usar lotes de hasta 500, conservando el alcance de la consulta y
+la caché de la petición. La regresión explícita conserva 1.001 identificadores
+sin depender de la recolección de objetos del ORM. Las pruebas de rendimiento,
+avance y alcance de consultas aprobaron **34 casos** después de la corrección.
+La entrega requiere una nueva ejecución completa sobre el commit corregido.
+
+Comprobaciones reales completadas antes de publicar:
+
+- Respaldo privado de Azure restaurado en una base aislada: 96 tablas y 7.703
+  filas. Upgrade 0091→0095 con la imagen Linux, sin cambios en las filas de
+  negocio por comparación de hash; sólo cambian revisión y permisos previstos.
+  Preflight de solo lectura: siete conteos de defectos en cero.
+- PostgreSQL de Docker local recuperado conservando su volumen; su respaldo
+  independiente también se restauró correctamente. No se mezcla con Azure.
+- Dos contenedores Linux/Gunicorn, dos procesos cada uno, Redis compartido y
+  PostgreSQL sintético: cookies entre réplicas, visibilidad de despacho,
+  conflicto de versión, revocación de logout y presupuesto de login compartido
+  aprobados. Es una prueba de integración, no una medición de capacidad.
+- Las cuatro carpetas Drive configuradas son accesibles y permiten añadir
+  contenido. La comprobación consultó metadatos sin crear ni modificar archivos.
+- Plantilla Bicep compilada. El linter advierte sobre el valor predeterminado
+  `memory://` de un parámetro seguro; ese valor no contiene credenciales.
+
+La imagen de estas comprobaciones procede de un archivo Git del commit,
+sin archivos privados ni trabajo temporal en el contexto de construcción.
+Los registros agregados seleccionados se incluyen en `output/mes-release-2026-10-14/`.
