@@ -1,0 +1,43 @@
+{
+  "commit": "be6663781b0566af2638b64a29ba97234bc39a3a",
+  "image": "tsmcoreac2026.azurecr.io/tsm-core@sha256:daacd72cdd43c752cb2ea1e75698bf488d54e6ac0afb0aac057f2f7f772c0bbd",
+  "previous_image": "tsmcoreac2026.azurecr.io/tsm-core@sha256:a2e996fdb16368dd77378e794849592b67843defefba19823b56b1c491e918dc",
+  "previous_revision": "tsm-core-stg--rcff266e",
+  "revision": "tsm-core-stg--rbe66637",
+  "status": "deployed_and_verified",
+  "docker_previous_image_id": "sha256:a2e996fdb16368dd77378e794849592b67843defefba19823b56b1c491e918dc",
+  "docker_image_id": "sha256:daacd72cdd43c752cb2ea1e75698bf488d54e6ac0afb0aac057f2f7f772c0bbd",
+  "docker_same_image": true,
+  "active_revision": "tsm-core-stg--rbe66637",
+  "traffic_percent": 100,
+  "completed_utc": "2026-10-14T21:47:56.875295+00:00",
+  "checks": [
+    {
+      "base": "https://app.tsmcore.com",
+      "schema": "current",
+      "liveness": true,
+      "login_page": true,
+      "protected_orders": true
+    },
+    {
+      "base": "http://127.0.0.1:8000",
+      "schema": "current",
+      "liveness": true,
+      "login_page": true,
+      "protected_orders": true
+    }
+  ],
+  "asset_hashes": {
+    "index.html": "90b9407ddc6f592d5a764aea45caa652f9ffe662d83d6f3d79e260cf2e589819",
+    "assets/AuthenticatedApp-B1Zxfm4V.js": "db999cd67f40aa64207692c2db70ad9143e2c3640c9d4c38b70f363cebe55707",
+    "assets/AuthenticatedApp-C9Ccfp0p.css": "10c762bef6aa6ee2d0be0e23724d2af24ce57a0479739abe56814ebc1012df53",
+    "assets/OrderWorkspacePage-BMRNgEfm.css": "e547f9e83c9d0d864b9ef6c455d93bdd8f404bc0545ae1b83f92822d7d0f7e9c",
+    "assets/OrderWorkspacePage-BvWB3HBI.js": "346acc2e27e205440458b05ed040b458daacf00f9d8b99f7df0d855253ebf639"
+  },
+  "azure_photo_queue": {
+    "current_revision_consumer": true,
+    "heartbeat_age_seconds": 5.76,
+    "last_cycle_errors": 0,
+    "read_only": true
+  }
+}

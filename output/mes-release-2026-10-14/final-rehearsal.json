@@ -1,0 +1,21 @@
+{
+  "image": "tsmcoreac2026.azurecr.io/tsm-core@sha256:daacd72cdd43c752cb2ea1e75698bf488d54e6ac0afb0aac057f2f7f772c0bbd",
+  "commit": "be6663781b0566af2638b64a29ba97234bc39a3a",
+  "backup": "backups\\pre-mes-0095-20261014-final.dump",
+  "bytes": 555082,
+  "sha256": "a63e0655fe0e0fb721237bd8bca5ddfb25f33fffe88f17573de633f4e6699c92",
+  "restored": true,
+  "business_rows_preserved_by_hash": true,
+  "existing_tables": 96,
+  "existing_rows": 7703,
+  "schema": "20261014_0095",
+  "preflight_checks": {
+    "duplicate_login_names": 0,
+    "negative_component_quantities": 0,
+    "invalid_normalized_quantities": 0,
+    "nonfinite_component_weights": 0,
+    "overlapping_active_labor_intervals": 0,
+    "unvalidated_constraints": 0,
+    "manual_dispatches_missing_audit": 0
+  }
+}

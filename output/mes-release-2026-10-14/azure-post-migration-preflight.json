@@ -1,0 +1,30 @@
+{
+  "schema": {
+    "revisions": [
+      "20261014_0095"
+    ],
+    "expected_heads": [
+      "20261014_0095"
+    ],
+    "minimum_revision": "20261014_0095",
+    "missing": [],
+    "server_version": "16.15",
+    "read_only": true
+  },
+  "checks": {
+    "duplicate_login_names": 0,
+    "negative_component_quantities": 0,
+    "invalid_normalized_quantities": 0,
+    "nonfinite_component_weights": 0,
+    "overlapping_active_labor_intervals": 0,
+    "unvalidated_constraints": 0,
+    "manual_dispatches_missing_audit": 0
+  },
+  "warnings": {
+    "legacy_notes_without_dates": 0,
+    "fabrication_components_without_positive_weight": 0
+  },
+  "limitations": [
+    "Does not validate external storage, proxy configuration, container lifecycle or representative load."
+  ]
+}

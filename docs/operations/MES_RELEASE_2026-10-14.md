@@ -82,3 +82,46 @@ Comprobaciones reales completadas antes de publicar:
 La imagen de estas comprobaciones procede de un archivo Git del commit,
 sin archivos privados ni trabajo temporal en el contexto de construcción.
 Los registros agregados seleccionados se incluyen en `output/mes-release-2026-10-14/`.
+
+## Entrega activada y verificada
+
+Verificación final: **2026-10-14 21:47 UTC** (16:47, Lima).
+
+- Código de aplicación: [`be6663781b0566af2638b64a29ba97234bc39a3a`](https://github.com/sebastiandcpa/tsm-core/commit/be6663781b0566af2638b64a29ba97234bc39a3a).
+- [Validación completa y publicación aprobadas](https://github.com/sebastiandcpa/tsm-core/actions/runs/38640244444):
+  **860 pruebas frontend y 1.779 backend aprobadas**. Una prueba de compatibilidad
+  histórica V4 se omite al no disponer de su base específica. Las migraciones
+  desde vacío, upgrade sembrado, auditorías de dependencias/secretos y arranque
+  Linux/Gunicorn también aprobaron.
+- Imagen inmutable, idéntica en Azure y Docker:
+  `tsmcoreac2026.azurecr.io/tsm-core@sha256:daacd72cdd43c752cb2ea1e75698bf488d54e6ac0afb0aac057f2f7f772c0bbd`.
+- Azure: [`https://app.tsmcore.com`](https://app.tsmcore.com), revisión
+  `tsm-core-stg--rbe66637`, saludable, una réplica y 100% del tráfico.
+- Docker local: [`http://127.0.0.1:8000`](http://127.0.0.1:8000), misma imagen,
+  con su PostgreSQL independiente. Conserva el laboratorio existente, sin OT
+  cargadas ni credenciales Drive de producción; no comparte los datos de Azure.
+- Ambas bases actualizadas a `20261014_0095`. Preflight de solo lectura en cada
+  destino: esquema completo y siete conteos de defectos en cero.
+- Respaldo reciente de Azure restaurado y actualizado **con la imagen publicada**:
+  96 tablas y 7.703 filas previas, sin alteración de filas de negocio por hash.
+  El respaldo local Docker también se restauró. Los archivos privados permanecen
+  en `backups/`, excluidos de Git y del contexto Docker.
+- `/health/live`, `/health/ready`, página de login y rechazo de OT sin sesión
+  comprobados en ambos destinos. HTML y archivos de aplicación/despacho
+  coinciden por SHA-256 con la imagen. Consumidor de fotografías de la nueva
+  revisión Azure activo, último ciclo sin errores.
+- Regla temporal de acceso PostgreSQL retirada; contenedores de prueba
+  eliminados y clúster aislado de restauración detenido. Los servicios de
+  aplicación y su PostgreSQL local siguen funcionando.
+
+**Los usuarios deben volver a iniciar sesión**: los cookies anteriores no
+tienen la nueva vinculación revocable de seguridad.
+
+El recibo de despliegue, la imagen aprobada, el ensayo final y los resúmenes
+agregados quedan versionados en `output/mes-release-2026-10-14/`. El commit de
+cierre sólo añade documentación y recibos; el código desplegado y probado sigue
+siendo `be66637`. La instalación mantiene una réplica; la prueba con Redis y
+varios procesos acredita coordinación, no sustituye una medición de carga ni
+activa autoscaling adicional. Las pruebas funcionales de escritura usan datos
+sintéticos. No se inventaron avances o fechas históricas ni se enviaron archivos
+de negocio a Drive como parte de la verificación.
