@@ -1,0 +1,93 @@
+{
+  "complete_postgres_suite": {
+    "passed": 1719,
+    "failed": 3,
+    "skipped": 1,
+    "all_shards_completed": true
+  },
+  "runs_reported_separately": {
+    "candidate-postgres-0.txt": {
+      "passed": 252,
+      "failed": 2,
+      "skipped": 0,
+      "summary": "2 failed, 252 passed in 1926.29s (0:32:06)"
+    },
+    "candidate-postgres-1.txt": {
+      "passed": 424,
+      "failed": 0,
+      "skipped": 0,
+      "summary": "424 passed in 2673.18s (0:44:33)"
+    },
+    "candidate-postgres-2.txt": {
+      "passed": 310,
+      "failed": 1,
+      "skipped": 0,
+      "summary": "1 failed, 310 passed in 2182.18s (0:36:22)"
+    },
+    "candidate-postgres-3.txt": {
+      "passed": 222,
+      "failed": 0,
+      "skipped": 0,
+      "summary": "222 passed, 3 warnings in 1741.11s (0:29:01)"
+    },
+    "candidate-postgres-4.txt": {
+      "passed": 258,
+      "failed": 0,
+      "skipped": 0,
+      "summary": "258 passed, 1 warning in 2174.14s (0:36:14)"
+    },
+    "candidate-postgres-5.txt": {
+      "passed": 253,
+      "failed": 0,
+      "skipped": 1,
+      "summary": "253 passed, 1 skipped in 2017.88s (0:33:37)"
+    },
+    "verification-final.txt": {
+      "passed": 107,
+      "failed": 0,
+      "skipped": 0,
+      "summary": "107 passed in 240.17s (0:04:00)"
+    },
+    "history-postgres-final.txt": {
+      "passed": 10,
+      "failed": 0,
+      "skipped": 0,
+      "summary": "10 passed in 21.59s"
+    },
+    "history-sqlite-final.txt": {
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "summary": "1 passed in 1.99s"
+    },
+    "baseline-harness-retry.txt": {
+      "passed": 81,
+      "failed": 0,
+      "skipped": 0,
+      "summary": "81 passed in 259.83s (0:04:19)"
+    },
+    "baseline-legacy-retry.txt": {
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "summary": "1 passed in 2.91s"
+    },
+    "frontend-retry.txt": {
+      "passed": 75,
+      "failed": 0,
+      "skipped": 0,
+      "summary": "Tests  75 passed (75)"
+    }
+  },
+  "reconciled_failures": {
+    "test_drive_actions_reject_non_object_payload[/drive/day]": "Fixed guard scope; verification-final.txt passed.",
+    "test_drive_actions_reject_non_object_payload[/drive/sync]": "Fixed guard scope; verification-final.txt passed.",
+    "test_migration_is_additive_idempotent_and_refuses_source_loss": "Fixed fixture SQL portability; history-postgres-final.txt and history-sqlite-final.txt passed."
+  },
+  "not_verified": [
+    "Actual pilot schema/data: configured read-only connection failed.",
+    "Restored real V4 database: no isolated URL supplied.",
+    "Linux/Gunicorn image: Docker daemon unavailable.",
+    "Actual external storage and representative pilot load."
+  ]
+}

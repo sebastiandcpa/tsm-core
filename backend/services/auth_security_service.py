@@ -66,10 +66,16 @@ def _record_event(event_type, normalized_username, user_id=None, now=None):
     ))
 
 
+def record_account_event(event_type, user):
+    """Account telemetry in the caller's transaction; no credential values."""
+    _record_event(event_type, normalize_username(user.username), user.id)
+
+
 def _state_for_update(normalized_username):
     return (
         AuthLoginState.query
         .filter_by(normalized_username=normalized_username)
+        .populate_existing()
         .with_for_update()
         .one_or_none()
     )
@@ -119,7 +125,11 @@ def _retry_after_seconds(locked_until, now):
 
 
 def authenticate(username, password):
-    """Return ``(result, user, info)`` and persist the complete security decision.
+    """Return ``(result, user, info)`` for the authentication decision.
+
+    Failed/locked decisions commit their counters immediately. Success is
+    staged: the HTTP caller commits it together with the revocable binding,
+    so failure to establish a session cannot leave a successful-login event.
 
     ``info`` lleva lo que el formulario puede mostrar sin revelar nada de la
     cuenta: ``remaining_attempts`` tras un fallo y ``retry_after_seconds``
@@ -128,16 +138,17 @@ def authenticate(username, password):
     """
     normalized_username = normalize_username(username)
     now = utc_now()
-    state = _state_for_update(normalized_username)
-    if state is not None:
-        _clear_expired_lock(state, now)
-        locked_until = _aware_utc(state.locked_until)
-        if locked_until is not None and locked_until > now:
-            _record_event('LOGIN_LOCKED', normalized_username, state.user_id, now)
-            db.session.commit()
-            return 'locked', None, {'retry_after_seconds': _retry_after_seconds(locked_until, now)}
+    state = _get_or_create_state(normalized_username)
+    _clear_expired_lock(state, now)
+    locked_until = _aware_utc(state.locked_until)
+    if locked_until is not None and locked_until > now:
+        _record_event('LOGIN_LOCKED', normalized_username, state.user_id, now)
+        db.session.commit()
+        return 'locked', None, {'retry_after_seconds': _retry_after_seconds(locked_until, now)}
 
     user = Usuario.get_by_username(normalized_username)
+    if user is not None:
+        state.user_id = user.id
     candidate_hash = (
         user.password_hash if user is not None and user.activo
         else _DUMMY_PASSWORD_HASH
@@ -171,9 +182,10 @@ def authenticate(username, password):
         state.first_failed_at = None
         state.last_failed_at = None
         state.locked_until = None
+    from services.auth_sessions import credential_fingerprint
+    verified_fingerprint = credential_fingerprint(user)
     _record_event(LOGIN_SUCCESS_EVENT, normalized_username, user.id, now)
-    db.session.commit()
-    return 'success', user, {}
+    return 'success', user, {'credential_fingerprint': verified_fingerprint}
 
 
 def last_successful_logins(user_ids=None):
@@ -264,6 +276,8 @@ def pending_password_reset_requests():
 
 
 def validate_password(password, confirmation):
+    if not isinstance(password, str) or not isinstance(confirmation, str):
+        return 'Las contraseñas deben ser texto.'
     if password != confirmation:
         return 'Las contraseñas no coinciden.'
     if len(password) < MIN_PASSWORD_LENGTH:
@@ -281,13 +295,14 @@ def complete_admin_password_reset(request_id, password, confirmation, admin_user
     reset_request = (
         AuthPasswordResetRequest.query
         .filter_by(id=request_id)
+        .populate_existing()
         .with_for_update()
         .one_or_none()
     )
     if reset_request is None or reset_request.status != 'PENDING':
         return 'not_found', 'La solicitud ya no está pendiente.'
 
-    user = db.session.get(Usuario, reset_request.user_id)
+    user = db.session.get(Usuario, reset_request.user_id, with_for_update=True, populate_existing=True)
     if user is None:
         return 'not_found', 'La cuenta asociada ya no está disponible.'
 
@@ -318,18 +333,26 @@ def complete_required_password_change(user, password, confirmation):
     if validation_error:
         return 'validation', validation_error
 
-    state = (
+    user = db.session.get(Usuario, user.id, with_for_update=True, populate_existing=True)
+
+    states = (
         AuthLoginState.query
         .filter_by(user_id=user.id, must_change_password=True)
+        .order_by(AuthLoginState.id)
         .with_for_update()
-        .first()
+        .all()
     )
-    if state is None or not state.must_change_password:
+    if not states:
         return 'not_required', 'No hay un cambio de contraseña pendiente.'
 
     now = utc_now()
     user.password_hash = generate_password_hash(password)
-    state.must_change_password = False
-    _record_event('PASSWORD_RESET_COMPLETED', state.normalized_username, user.id, now)
+    from services.auth_sessions import credential_fingerprint
+    verified_fingerprint = credential_fingerprint(user)
+    # Renaming an account leaves historical username state rows. A completed
+    # credential change applies to the account, not only its first old alias.
+    for state in states:
+        state.must_change_password = False
+    _record_event('PASSWORD_RESET_COMPLETED', normalize_username(user.username), user.id, now)
     db.session.commit()
-    return 'success', None
+    return 'success', verified_fingerprint

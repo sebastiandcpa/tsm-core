@@ -372,8 +372,9 @@
     --tsm-row-height-relaxed: 46px;
     --tsm-control-height: 32px;
     --tsm-control-height-lg: 36px;
-    --tsm-button-height: 34px;
-    --tsm-field-height: 36px;
+    --tsm-button-height: 44px;
+    --tsm-field-height: 44px;
+    --tsm-tap: 44px;
     --tsm-cell-pad-y: 7px;
     --tsm-cell-pad-x: 11px;
     --tsm-table-font: 13px;

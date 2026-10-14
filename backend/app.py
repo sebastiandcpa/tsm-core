@@ -8,7 +8,7 @@ from whitenoise import WhiteNoise
 from dotenv import load_dotenv
 from db_config import db
 from extensions import limiter, migrate
-from flask_login import LoginManager
+from flask_login import LoginManager, current_user
 from flask_wtf.csrf import CSRFError, CSRFProtect, generate_csrf
 from sqlalchemy import text
 from sqlalchemy.engine import make_url
@@ -37,7 +37,7 @@ _runtime_environment = os.environ.get('APP_ENV', '').strip().lower()
 # variables configured by an IDE cannot silently replace the intended values.
 # Both files live at the repo root, not next to this app package.
 load_dotenv(REPO_ROOT / '.env')
-if _runtime_environment != 'test':
+if os.environ.get('APP_ENV', '').strip().lower() not in {'test', 'production', 'staging'}:
     load_dotenv(REPO_ROOT / '.env.local', override=True)
 
 
@@ -226,6 +226,7 @@ app.config['SESSION_COOKIE_SECURE'] = os.environ.get(
 ).lower() == 'true'
 app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
 app.config['SESSION_COOKIE_HTTPONLY'] = True
+app.config['REQUIRE_BOUND_SESSIONS'] = os.environ.get('APP_ENV', '').lower() != 'test'
 
 default_upload_mb = 50
 max_content_mb = max(1, int(os.environ.get('MAX_CONTENT_MB', str(default_upload_mb))))
@@ -266,6 +267,19 @@ app.config['RATELIMIT_STORAGE_URI'] = os.environ.get(
     'memory://',
 )
 app.config['RATELIMIT_HEADERS_ENABLED'] = True
+from utils.runtime_settings import runtime_topology
+app.config['MES_RUNTIME_TOPOLOGY'] = runtime_topology()
+app.config['MES_SCALED_RUNTIME'] = app.config['MES_RUNTIME_TOPOLOGY']['scaled']
+if app.config['RATELIMIT_STORAGE_URI'].startswith(('redis://', 'rediss://', 'redis+cluster://')):
+    app.config['RATELIMIT_STORAGE_OPTIONS'] = {'socket_connect_timeout': 2, 'socket_timeout': 2}
+_connection_budget = os.environ.get('DB_CONNECTION_BUDGET', '').strip()
+try:
+    app.config['MES_DATABASE_CONNECTION_BUDGET'] = int(_connection_budget) if _connection_budget else None
+    if _connection_budget and int(_connection_budget) < 1:
+        raise ValueError
+except ValueError:
+    app.config['MES_DATABASE_CONNECTION_BUDGET'] = None
+    app.config['MES_RUNTIME_TOPOLOGY']['issues'].append('INVALID_DB_CONNECTION_BUDGET')
 
 db_url = _normalize_database_url(os.environ.get('DATABASE_URL'))
 # Provider neutral: the target is whatever DATABASE_URL names.  A managed
@@ -279,6 +293,15 @@ app.config['SQLALCHEMY_ENGINE_OPTIONS'] = engine_options(db_url)
 
 db.init_app(app)
 migrate.init_app(app, db)
+@app.before_request
+def limit_account_json_bodies():
+    # Account commands contain bounded text, never documents or photographs.
+    # Register before the limiter: its username key parses the login JSON.
+    if (request.method in {'POST', 'PUT', 'PATCH', 'DELETE'}
+            and request.path.startswith(('/api/v1/auth/', '/api/v1/profile', '/api/v1/users'))):
+        request.max_content_length = min(app.config['MAX_CONTENT_LENGTH'], 16 * 1024)
+
+
 limiter.init_app(app)
 # Primero en registrarse, último en ejecutarse: Flask llama los
 # `after_request` en orden inverso, y comprimir tiene que ser el paso
@@ -330,8 +353,9 @@ from models.asistencia import AttendanceDevice, AttendanceEvent, AttendancePerso
 
 @login_manager.user_loader
 def load_user(user_id):
+    from services import auth_sessions
     user = Usuario.get_by_id(user_id)
-    return user if user and user.activo else None
+    return user if user and user.activo and auth_sessions.valid(user) else None
 
 # --- Importamos y registramos los blueprints ---
 from controllers.gestion_ot_controller import gestion_ot_bp
@@ -419,6 +443,19 @@ def health():
     de capacidades, así que la sonda sigue siendo barata.
     """
     from utils.schema_capabilities import schema_status
+    from utils.runtime_settings import configuration_issues
+
+    runtime_issues = configuration_issues(app.config)
+    if runtime_issues:
+        return jsonify({'status': 'unhealthy', 'reason': 'runtime_configuration',
+                        'checks': runtime_issues}), 503
+    if app.config.get('MES_SCALED_RUNTIME'):
+        try:
+            shared_limits_available = limiter.storage.check()
+        except Exception:
+            shared_limits_available = False
+        if not shared_limits_available:
+            return jsonify({'status': 'unhealthy', 'reason': 'shared_rate_limit_unavailable'}), 503
 
     try:
         db.session.execute(text('SELECT 1'))
@@ -470,17 +507,14 @@ def ratelimit_exceeded(_error):
 #: El reparto lo decide `_expects_json_response()`: una navegación normal del
 #: navegador sigue recibiendo la página de siempre.
 _JSON_ERROR_CONTRACT = {
+    400: ('INVALID_REQUEST', 'La solicitud no es válida.'),
     403: ('FORBIDDEN', 'No tienes permiso para realizar esta operación.'),
     404: ('NOT_FOUND', 'El recurso solicitado no existe.'),
     405: ('METHOD_NOT_ALLOWED', 'La operación no está permitida en esta ruta.'),
+    413: ('REQUEST_TOO_LARGE', 'El contenido enviado supera el tamaño permitido.'),
 }
-#: `413` queda deliberadamente fuera. Los controladores que tienen un límite
-#: propio —fotos de seguimiento, reporte fotográfico— ya devuelven su propio
-#: 413 con el motivo concreto («supera N MB», «formato no admitido»), y esos
-#: cuerpos están cubiertos por pruebas. Un manejador global no los tocaría
-#: (Flask sólo atiende excepciones lanzadas, no códigos devueltos), pero sí
-#: cambiaría el único 413 que queda —el de Werkzeug al pasarse de
-#: `MAX_CONTENT_LENGTH`— sin que nadie lo haya pedido.
+# Existing endpoint-specific errors keep their bodies; these handlers also
+# cover malformed transport bodies and Werkzeug's global upload limit.
 
 
 def _json_error_response(status):
@@ -542,6 +576,30 @@ def csrf_error(error):
 #: ``localhost``: el servidor de Vite reenvía con otro ``Host``.
 app.config.setdefault('CSRF_TRUSTED_ORIGINS', parse_trusted_origins(os.environ.get('CSRF_TRUSTED_ORIGINS')))
 app.config.setdefault('CSRF_ALLOW_LOOPBACK_ORIGINS', not is_production)
+
+
+@app.before_request
+def reject_invalid_api_json():
+    """Every JSON mutation in the versioned API takes an object, not a scalar.
+
+    Multipart uploads and bodyless commands keep their established contracts.
+    Cache Flask's parsed body so endpoint validators use the same value.
+    """
+    if (request.blueprint == 'api_v1_bp'
+            and request.method in {'POST', 'PUT', 'PATCH', 'DELETE'}
+            and request.is_json and request.content_length != 0):
+        # Delegated controllers already validate their domain bodies and keep
+        # their established error contracts (e.g. production conflicts).
+        view = app.view_functions.get(request.endpoint)
+        if getattr(view, '__module__', None) != 'controllers.api_v1_controller':
+            return None
+        # Protected controllers authenticate before decoding large report
+        # bodies. Device-token endpoints do their own validation after auth.
+        if not request.path.startswith('/api/v1/auth/') and not current_user.is_authenticated:
+            return None
+        if not isinstance(request.get_json(silent=True), dict):
+            return jsonify({'error': {'code': 'INVALID_REQUEST',
+                'message': 'El cuerpo JSON debe ser un objeto válido.'}}), 400
 
 
 @app.before_request
@@ -776,7 +834,7 @@ _SPA_ROUTE_PATTERN = re.compile(
     r'|production-personnel'
     r'|planning'
     r'|attendance'
-    r'|labor(?:/photos)?'
+    r'|labor(?:/(?:photos|history))?'
     r'|hours-comparison'
     r'|requirements(?:/new|/[^/]+(?:/edit)?)?'
     r'|warehouse(?:/orders/[^/]+)?'

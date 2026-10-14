@@ -55,6 +55,9 @@ def device_offline_seconds():
 
 
 def cache_seconds():
+    from utils.runtime_settings import local_operational_cache_allowed
+    if not local_operational_cache_allowed():
+        return 0
     return _env_int('NOTIFICATIONS_ALERT_CACHE_SECONDS', 60, 0, 3600)
 
 

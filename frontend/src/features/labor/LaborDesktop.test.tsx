@@ -4,6 +4,8 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { SessionProvider } from '../../shared/session'
 import { LaborPage } from './LaborPage'
+import { DataMemoryRouter } from '../../test/DataMemoryRouter'
+import { Link, Route, Routes } from 'react-router-dom'
 import { laborDestination, laborHoursSummary } from './desktopLabor'
 import type { LaborDay, LaborRecord, LaborRoster } from './api'
 
@@ -46,7 +48,7 @@ beforeEach(() => {
   }))
 })
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); window.history.replaceState({}, '', '/') })
-const openPage = (permissions = user.permissions) => render(<SessionProvider user={{ ...user, permissions }}><LaborPage /></SessionProvider>)
+const openPage = (permissions = user.permissions) => render(<DataMemoryRouter initialEntries={['/labor']}><SessionProvider user={{ ...user, permissions }}><LaborPage /></SessionProvider></DataMemoryRouter>)
 
 it('abre Telecom en móvil y separa Grating con sus propios totales y búsqueda', async () => {
   const actor = userEvent.setup()
@@ -189,7 +191,7 @@ it('identifica nombres y OT históricos al quitar un tramo', async () => {
   expect(screen.getByRole('dialog').textContent).toContain('Persona de ejemplo A')
   expect(screen.getByRole('dialog').textContent).toContain('la OT 101')
 })
-it('reinicia el borrador al cambiar de día', async () => {
+it('conserva el borrador al cancelar el cambio de día y lo reinicia solo después de descartarlo', async () => {
   const actor = userEvent.setup()
   openPage()
   await screen.findByRole('heading', { name: 'Planilla del día' })
@@ -199,12 +201,68 @@ it('reinicia el borrador al cambiar de día', async () => {
   expect(screen.queryByRole('button', { name: 'Día siguiente' })).toBeNull()
   expect(document.querySelector('.labor-day__label')).toBeNull()
   await actor.click(screen.getByRole('button', { name: 'Cerrar' }))
+  const originalDate = (screen.getByLabelText('Día del tareo', { selector: 'input' }) as HTMLInputElement).value
+  fireEvent.input(screen.getByLabelText('Día del tareo', { selector: 'input' }), { target: { value: '2026-10-03' } })
+  await screen.findByRole('dialog', { name: 'Tienes cambios sin guardar' })
+  expect((screen.getByLabelText('Día del tareo', { selector: 'input' }) as HTMLInputElement).value).toBe(originalDate)
+  await actor.click(screen.getByRole('button', { name: 'Continuar editando' }))
+  await actor.click(screen.getByRole('button', { name: 'Registrar tareo' }))
+  expect((screen.getByLabelText('Desde fila 1') as HTMLInputElement).value).toBe('07:00')
+  await actor.click(screen.getByRole('button', { name: 'Cerrar' }))
   fireEvent.change(screen.getByLabelText('Día del tareo', { selector: 'input' }), { target: { value: '2026-10-03' } })
+  await actor.click(screen.getByRole('button', { name: 'Descartar cambios y salir' }))
   await screen.findByRole('heading', { name: 'Planilla del día' })
   await actor.click(screen.getByRole('button', { name: 'Registrar tareo' }))
   await screen.findByLabelText('Desde fila 1')
   expect((screen.getByLabelText('Desde fila 1') as HTMLInputElement).value).toBe('')
   expect(screen.getByLabelText('Trabajador fila 1').textContent).toContain('Elegir trabajador')
+  const clean = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(clean)
+  expect(clean.defaultPrevented).toBe(false)
+})
+
+it('protege los registros por lotes al salir del módulo y recargar', async () => {
+  const actor = userEvent.setup()
+  render(<DataMemoryRouter initialEntries={['/labor']}><SessionProvider user={user}><Routes>
+    <Route path="/labor" element={<><Link to="/orders">Abrir catálogo</Link><LaborPage /></>} />
+    <Route path="/orders" element={<h1>Catálogo de OT</h1>} />
+  </Routes></SessionProvider></DataMemoryRouter>)
+  await screen.findByRole('heading', { name: 'Planilla del día' })
+  await actor.click(screen.getByRole('button', { name: 'Registrar tareo' }))
+  fireEvent.change(screen.getByLabelText('Desde fila 1'), { target: { value: '07:00' } })
+  await actor.keyboard('{Escape}')
+  const pending = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(pending)
+  expect(pending.defaultPrevented).toBe(true)
+  await actor.click(screen.getByRole('link', { name: 'Abrir catálogo' }))
+  await screen.findByRole('dialog', { name: 'Tienes cambios sin guardar' })
+  await actor.keyboard('{Escape}')
+  await actor.click(screen.getByRole('button', { name: 'Registrar tareo' }))
+  expect((screen.getByLabelText('Desde fila 1') as HTMLInputElement).value).toBe('07:00')
+  await actor.keyboard('{Escape}')
+  await actor.click(screen.getByRole('link', { name: 'Abrir catálogo' }))
+  await actor.click(screen.getByRole('button', { name: 'Descartar cambios y salir' }))
+  expect(await screen.findByRole('heading', { name: 'Catálogo de OT' })).toBeTruthy()
+  const clean = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(clean)
+  expect(clean.defaultPrevented).toBe(false)
+})
+
+it('protege una corrección de tramo sin marcar como cambios los valores inicialmente cargados', async () => {
+  const actor = userEvent.setup()
+  openPage()
+  await screen.findByRole('heading', { name: 'Planilla del día' })
+  await actor.click(screen.getByRole('button', { name: 'Ver jornada de Persona de ejemplo A' }))
+  await actor.click(screen.getByRole('button', { name: 'Corregir' }))
+  const clean = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(clean)
+  expect(clean.defaultPrevented).toBe(false)
+  fireEvent.change(screen.getByLabelText('Desde'), { target: { value: '08:00' } })
+  await actor.click(screen.getByRole('button', { name: 'Cancelar corrección' }))
+  await screen.findByRole('dialog', { name: 'Tienes cambios sin guardar' })
+  await actor.click(screen.getByRole('button', { name: 'Continuar editando' }))
+  expect((screen.getByLabelText('Desde') as HTMLInputElement).value).toBe('08:00')
+  await actor.click(screen.getByRole('button', { name: 'Cancelar corrección' }))
+  await actor.click(screen.getByRole('button', { name: 'Descartar cambios y salir' }))
+  expect(screen.queryByRole('heading', { name: 'Corregir tramo' })).toBeNull()
+  const discarded = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(discarded)
+  expect(discarded.defaultPrevented).toBe(false)
 })
 
 it('abre una ventana sobre la planilla, conserva el borrador con Escape y devuelve el foco', async () => {

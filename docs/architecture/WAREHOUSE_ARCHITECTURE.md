@@ -1,3 +1,5 @@
+> Nota de revisión documental del 7 de octubre de 2026. Esta referencia conserva el estado técnico, las decisiones y los resultados de su fecha original. Para funciones y permisos vigentes consulte [Estado actual y previsto](../CURRENT_VS_INTENDED.md). No utilizar las ausencias o cifras de esta auditoría como descripción de la versión actual.
+
 # TSM Core — Warehouse Architecture
 
 ## Límites aclarados — 2026-09-05

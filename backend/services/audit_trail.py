@@ -58,6 +58,8 @@ ACCIONES = frozenset({
     'AVANCE_CORREGIDO_MANUAL',
     'ELEMENTO_LIBERADO',
     'OT_CERRADA',
+    'OT_DESPACHO_REGISTRADO',
+    'OT_DESPACHO_CORREGIDO',
     # La nota operativa: contexto, no estado. Se guarda el texto anterior.
     'OT_NOTA_OPERATIVA_ACTUALIZADA',
     # El PDF de origen confirmado tras revisión, con los datos que cambió.
@@ -107,6 +109,7 @@ ACCIONES = frozenset({
 #: cumplimiento en un número sin historia.  ``eventos_auditoria.motivo`` admite
 #: NULL, así que la obligación se impone aquí y no en el esquema.
 MOTIVO_OBLIGATORIO = frozenset({
+    'OT_DESPACHO_CORREGIDO',
     'OT_REPROGRAMADA',
     'OT_DOCUMENTO_CORREGIDO',
     'OT_PRIORIDAD_CAMBIADA',

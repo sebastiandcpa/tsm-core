@@ -130,9 +130,18 @@ class _SingleConsumer:
         if db.engine.dialect.name != 'postgresql':
             return True
         self.connection = db.engine.connect()
-        acquired = self.connection.execute(
-            text('SELECT pg_try_advisory_lock(:key)'), {'key': ADVISORY_LOCK_KEY},
-        ).scalar()
+        # The coordination connection stays idle while other connections
+        # reconcile photos/Drive. Keep its lock through a long batch without
+        # weakening the idle timeout for business transactions in the pool.
+        try:
+            self.connection.execute(text('SET LOCAL idle_in_transaction_session_timeout = 0'))
+            acquired = self.connection.execute(
+                text('SELECT pg_try_advisory_lock(:key)'), {'key': ADVISORY_LOCK_KEY},
+            ).scalar()
+        except Exception:
+            self.connection.close()
+            self.connection = None
+            raise
         if not acquired:
             self.connection.close()
             self.connection = None

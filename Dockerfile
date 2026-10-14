@@ -10,11 +10,9 @@ RUN npm run build
 
 FROM python:3.12-slim
 
-# A single worker keeps the in-process caches (Drive listings, photo counts)
-# coherent with their invalidation on upload. Each recycle leaves that worker
-# unavailable for 1-3 s, so it recycles every ~5000 requests instead of 1000:
-# at 10 users that was every few minutes. Memory stayed flat (~125 MB) under
-# a local 30-user load test.
+# One worker is the default. Multiple workers/replicas require shared Redis
+# rate limits and an explicit database pool budget; runtime readiness checks
+# enforce those prerequisites and disable volatile local caches when scaled.
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PORT=8000 \

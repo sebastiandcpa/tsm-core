@@ -1,32 +1,36 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
-import type { ReactNode } from 'react'
-import { OrdersPage } from '../../features/orders/OrdersPage'
-import { OrderWorkspacePage } from '../../features/orders/OrderWorkspacePage'
+import { lazy, Suspense, type ReactNode } from 'react'
 import { NotFoundPage } from './NotFoundPage'
-import { ProductionPage } from '../../features/production/ProductionPage'
-import { DashboardPage } from '../../features/dashboard/DashboardPage'
-import { WarehousePage } from '../../features/warehouse/WarehousePage'
-import { ReportsPage } from '../../features/reports/ReportsPage'
-import { ProfilePage } from '../../features/profile/ProfilePage'
-import { SettingsPage } from '../../features/users/SettingsPage'
-import { OrderDomainPage } from '../../features/orders/OrderDomainPage'
-import { ProductionPersonnelPage } from '../../features/production-personnel/ProductionPersonnelPage'
-import { RequirementsPage } from '../../features/requirements/RequirementsPage'
-import { PlanningPage } from '../../features/planning/PlanningPage'
-import { RequirementFormPage } from '../../features/requirements/RequirementFormPage'
-import { RequirementDetailPage } from '../../features/requirements/RequirementDetailPage'
-import { OrderFormPage } from '../../features/orders/OrderFormPage'
-import { AttendancePage } from '../../features/attendance/AttendancePage'
 import { ATTENDANCE_VIEW_PERMISSION } from '../../features/attendance/types'
-import { LaborPage } from '../../features/labor/LaborPage'
-import { PhotoInboxPage } from '../../features/labor/PhotoInboxPage'
-import { ProductionWorkDemo } from '../../features/production/ProductionWorkDemo'
 import { LABOR_VIEW_PERMISSION } from '../../features/labor/api'
-import { HoursComparisonPage } from '../../features/hours-comparison/HoursComparisonPage'
 import { HOURS_COMPARISON_PERMISSION } from '../../features/hours-comparison/api'
 import { useCan, useSession } from '../../shared/session'
 import { NAV_ITEMS, canAccessModule } from '../layouts/AppSidebar'
-import { PhotoReportStudioPage } from '../../features/reports'
+
+import { LoadingState } from '../../shared/ui/PageState'
+
+const OrdersPage = lazy(() => import('../../features/orders/OrdersPage').then((module) => ({ default: module.OrdersPage })))
+const OrderWorkspacePage = lazy(() => import('../../features/orders/OrderWorkspacePage').then((module) => ({ default: module.OrderWorkspacePage })))
+const ProductionPage = lazy(() => import('../../features/production/ProductionPage').then((module) => ({ default: module.ProductionPage })))
+const DashboardPage = lazy(() => import('../../features/dashboard/DashboardPage').then((module) => ({ default: module.DashboardPage })))
+const WarehousePage = lazy(() => import('../../features/warehouse/WarehousePage').then((module) => ({ default: module.WarehousePage })))
+const ReportsPage = lazy(() => import('../../features/reports/ReportsPage').then((module) => ({ default: module.ReportsPage })))
+const ProfilePage = lazy(() => import('../../features/profile/ProfilePage').then((module) => ({ default: module.ProfilePage })))
+const SettingsPage = lazy(() => import('../../features/users/SettingsPage').then((module) => ({ default: module.SettingsPage })))
+const OrderDomainPage = lazy(() => import('../../features/orders/OrderDomainPage').then((module) => ({ default: module.OrderDomainPage })))
+const ProductionPersonnelPage = lazy(() => import('../../features/production-personnel/ProductionPersonnelPage').then((module) => ({ default: module.ProductionPersonnelPage })))
+const RequirementsPage = lazy(() => import('../../features/requirements/RequirementsPage').then((module) => ({ default: module.RequirementsPage })))
+const PlanningPage = lazy(() => import('../../features/planning/PlanningPage').then((module) => ({ default: module.PlanningPage })))
+const RequirementFormPage = lazy(() => import('../../features/requirements/RequirementFormPage').then((module) => ({ default: module.RequirementFormPage })))
+const RequirementDetailPage = lazy(() => import('../../features/requirements/RequirementDetailPage').then((module) => ({ default: module.RequirementDetailPage })))
+const OrderFormPage = lazy(() => import('../../features/orders/OrderFormPage').then((module) => ({ default: module.OrderFormPage })))
+const AttendancePage = lazy(() => import('../../features/attendance/AttendancePage').then((module) => ({ default: module.AttendancePage })))
+const LaborPage = lazy(() => import('../../features/labor/LaborPage').then((module) => ({ default: module.LaborPage })))
+const LaborHistoryPage = lazy(() => import('../../features/labor/LaborHistoryPage').then((module) => ({ default: module.LaborHistoryPage })))
+const PhotoInboxPage = lazy(() => import('../../features/labor/PhotoInboxPage').then((module) => ({ default: module.PhotoInboxPage })))
+const ProductionWorkDemo = lazy(() => import('../../features/production/ProductionWorkDemo').then((module) => ({ default: module.ProductionWorkDemo })))
+const HoursComparisonPage = lazy(() => import('../../features/hours-comparison/HoursComparisonPage').then((module) => ({ default: module.HoursComparisonPage })))
+const PhotoReportStudioPage = lazy(() => import('../../features/reports/PhotoReportStudio').then((module) => ({ default: module.PhotoReportStudioPage })))
 
 function RequirePermission({ permission, also = [], children }: { permission: string; also?: string[]; children: ReactNode }) {
   const allowed = useCan(permission)
@@ -41,7 +45,7 @@ function HomeRedirect() {
 }
 
 export function AppRoutes() {
-  return <Routes>
+  return <Suspense fallback={<LoadingState label="Abriendo módulo" />}><Routes>
     <Route path="/" element={<HomeRedirect />} />
     <Route path="/dashboard" element={<RequirePermission permission="dashboard.view"><DashboardPage /></RequirePermission>} />
 
@@ -63,6 +67,7 @@ export function AppRoutes() {
     { }
     <Route path="/attendance" element={<RequirePermission permission={ATTENDANCE_VIEW_PERMISSION}><AttendancePage /></RequirePermission>} />
     <Route path="/labor" element={<RequirePermission permission={LABOR_VIEW_PERMISSION}><LaborPage /></RequirePermission>} />
+    <Route path="/labor/history" element={<RequirePermission permission={LABOR_VIEW_PERMISSION} also={['production.labor_cost.view']}><LaborHistoryPage /></RequirePermission>} />
     <Route path="/labor/photos" element={<RequirePermission permission={LABOR_VIEW_PERMISSION} also={['photos.view']}><PhotoInboxPage /></RequirePermission>} />
     { }
     <Route path="/hours-comparison" element={<RequirePermission permission={HOURS_COMPARISON_PERMISSION}><HoursComparisonPage /></RequirePermission>} />
@@ -80,5 +85,5 @@ export function AppRoutes() {
     <Route path="/profile" element={<ProfilePage />} />
     <Route path="/settings" element={<RequirePermission permission="users.manage"><SettingsPage /></RequirePermission>} />
     <Route path="*" element={<NotFoundPage />} />
-  </Routes>
+  </Routes></Suspense>
 }

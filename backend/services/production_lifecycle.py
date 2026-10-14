@@ -37,7 +37,7 @@ def lifecycle_row(order_id, *, create=False):
     ``catalogo_ot`` is structurally frozen, so the V5 lifecycle lives in its own
     table and a missing row means "no lifecycle recorded".
     """
-    row = db.session.get(CatalogoOTV5, order_id)
+    row = db.session.get(CatalogoOTV5, order_id, populate_existing=True)
     if row is None and create:
         row = CatalogoOTV5(ot_id=order_id)
         db.session.add(row)

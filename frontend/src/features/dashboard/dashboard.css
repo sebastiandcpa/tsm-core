@@ -203,7 +203,7 @@
 .dashboard-now { min-height: 0; overflow: hidden; }
 .dashboard-now .panel-header { min-height: 42px; }
 .dashboard-now__header .dashboard-inline-action { align-self: center; }
-.dashboard-now__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); background: var(--tsm-border); gap: 1px; }
+.dashboard-now__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); background: var(--tsm-border); gap: 1px; }
 .dashboard-now-card { min-width: 0; background: var(--tsm-bg-surface); }
 .dashboard-now-card a {
   display: grid;
@@ -668,7 +668,7 @@
 .dashboard-distribution__segment { animation: dashboard-donut-in 1s var(--dashboard-ease) 250ms both; }
 
 .dashboard-now-card__progress { position: relative; }
-.dashboard-now-card__progress::after { position: absolute; inset: 0; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--tsm-bg-surface) 70%, transparent), transparent) -60% 0 / 40% 100% no-repeat; content: ''; animation: dashboard-live 2.8s ease-in-out infinite; }
+.dashboard-page.is-refreshing .dashboard-now-card__progress::after { position: absolute; inset: 0; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--tsm-bg-surface) 70%, transparent), transparent) -60% 0 / 40% 100% no-repeat; content: ''; animation: dashboard-live 2.8s ease-in-out infinite; }
 
 .dashboard-attention__list li { animation: dashboard-attention-in 600ms var(--dashboard-ease) both; animation-delay: calc(200ms + var(--attention-index, 0) * 80ms); }
 .dashboard-attention__list li::before { animation: dashboard-stripe-in 700ms var(--dashboard-ease) both; animation-delay: calc(380ms + var(--attention-index, 0) * 80ms); }

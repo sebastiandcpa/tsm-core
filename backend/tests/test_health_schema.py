@@ -60,9 +60,7 @@ def test_base_anterior_al_minimo_no_esta_lista(client, stamp):
 
 
 @pytest.mark.parametrize('revision, status', [
-    (MINIMUM_SUPPORTED_REVISION, 'behind'),
-    # La revisión que tenía Azure al cerrar septiembre.
-    ('20260930_0078', 'behind'),
+    (MINIMUM_SUPPORTED_REVISION, 'current'),
     # Una imagen anterior sobre una base ya migrada por una más nueva.
     ('20991231_9999', 'ahead'),
 ])
@@ -73,6 +71,13 @@ def test_base_detras_o_adelante_sigue_lista(client, stamp, revision, status):
 
     assert response.status_code == 200
     assert response.get_json() == {'status': 'ok', 'database': 'available', 'schema': status}
+
+
+def test_schema_without_revocable_sessions_is_not_ready(client, stamp):
+    stamp('20261009_0093')
+    response = client.get('/health/ready')
+    assert response.status_code == 503
+    assert response.get_json()['schema'] == 'incompatible'
 
 
 def test_la_cabeza_se_lee_de_las_migraciones():

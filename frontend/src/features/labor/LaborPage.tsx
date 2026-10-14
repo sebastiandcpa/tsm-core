@@ -5,6 +5,7 @@ import { businessDayKey } from '../../shared/businessTime'
 import { useCan } from '../../shared/session'
 import { Icon } from '../../shared/ui/Icon'
 import { Modal } from '../../shared/ui/Modal'
+import { useUnsavedChanges } from '../../shared/ui/useUnsavedChanges'
 import { EmptyState, ErrorState, LoadingState } from '../../shared/ui/PageState'
 import {
   createLaborRecord, getLaborDay, getLaborDifferences, getLaborRoster, removeLaborRecord,
@@ -23,6 +24,8 @@ import { workersByCode } from './workerOptions'
 import { LaborDesktopNavigation, LaborDesktopRecords, type LaborDesktopSection } from './LaborDesktop'
 import { laborHoursLabel } from './desktopLabor'
 import { LaborEntryPanel } from './LaborEntryPanel'
+import { LaborSheets } from './LaborSheets'
+import './laborHistory.css'
 
 function shortName(full: string): string {
   const [surnames, given] = full.split(',')
@@ -111,6 +114,7 @@ function useDesktopLabor() {
 export function LaborPage() {
   const isDesktop = useDesktopLabor()
   const canViewPhotos = useCan('photos.view')
+  const canViewHistoricalCosts = useCan('production.labor_cost.view')
   const canManage = useCan(LABOR_MANAGE_PERMISSION)
   const canAudit = useCan(LABOR_AUDIT_PERMISSION)
   const today = businessDayKey(new Date()) || ''
@@ -120,6 +124,7 @@ export function LaborPage() {
     return /^\d{4}-\d{2}-\d{2}$/.test(requested) && Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === requested ? requested : today
   })
   const [roster, setRoster] = useState<LaborRoster | null>(null)
+  const [sheetsTrigger, setSheetsTrigger] = useState<HTMLElement | null>(null)
   const dailyMode = isDesktop || Boolean(roster?.supports_intervals)
   const [day, setDay] = useState<LaborDay | null>(null)
   const [differences, setDifferences] = useState<LaborDifferences | null>(null)
@@ -152,6 +157,16 @@ export function LaborPage() {
   const [confirmation, setConfirmation] = useState<string | null>(null)
   const [removingId, setRemovingId] = useState<number | null>(null)
   const orderRef = useRef<HTMLButtonElement>(null)
+  const [bulkDirty, setBulkDirty] = useState(false)
+  const [sheetsPending, setSheetsPending] = useState({ dirty: false, busy: false })
+  const updateSheetsPending = useCallback((dirty: boolean, busy: boolean) => setSheetsPending({ dirty, busy }), [])
+  const initialEntrySignature = JSON.stringify(['', initialOrderId, '', '', false, '', '', false, '', [], ''])
+  const entrySignature = JSON.stringify([personId, orderId, processId, hours, intervalMode, startTime, endTime, overnight, lotId, structureIds, hourType])
+  const [entryBaseline, setEntryBaseline] = useState(initialEntrySignature)
+  const entryDirty = entrySignature !== entryBaseline
+  const { navigationPrompt, requestAction } = useUnsavedChanges(canManage && (bulkDirty || entryDirty || sheetsPending.dirty), {
+    busy: saving || removingId !== null || sheetsPending.busy,
+  })
 
   const [reloadKey, setReloadKey] = useState(0)
   const reload = useCallback(() => setReloadKey((value) => value + 1), [])
@@ -317,14 +332,26 @@ export function LaborPage() {
     pendingOperation.current = null
   }
 
-  function changeDate(nextDate: string) {
+  function clearEntry() {
     resetIntervalEdit()
-    setPendingRemoval(null)
-    setFormError(null)
-    setConfirmation(null)
-    setDesktopPersonRequest(undefined)
-    setDesktopEntryOpen(false)
-    setDate(nextDate)
+    setPersonId(''); setOrderId(initialOrderId); setProcessId(''); setHours('')
+    setIntervalMode(false); setHourType('')
+    setEntryBaseline(initialEntrySignature)
+  }
+
+  function changeDate(nextDate: string) {
+    if (nextDate === date || saving || removingId !== null || sheetsPending.busy) return
+    requestAction(() => {
+      clearEntry()
+      setPendingRemoval(null)
+      setFormError(null)
+      setConfirmation(null)
+      setDesktopPersonRequest(undefined)
+      setDesktopEntryOpen(false)
+      setSheetsTrigger(null)
+      setBulkDirty(false)
+      setDate(nextDate)
+    })
   }
 
   useEffect(() => {
@@ -338,12 +365,14 @@ export function LaborPage() {
     setPersonId(String(interval.personal_id))
     setOrderId(interval.centro_costo ? `${COST_CENTRE_PREFIX}${interval.centro_costo}` : String(interval.ot_id))
     setProcessId(interval.proceso_id ? String(interval.proceso_id) : '')
+    setHours('')
     setStartTime(interval.hora_inicio)
     setEndTime(interval.hora_fin)
     setOvernight(interval.fin_dia_siguiente)
     setHourType(interval.tipo_hora || '')
     setLotId(interval.packing_list_id ? String(interval.packing_list_id) : '')
     setStructureIds(interval.estructura_ids || [])
+    setEntryBaseline(JSON.stringify([String(interval.personal_id), interval.centro_costo ? `${COST_CENTRE_PREFIX}${interval.centro_costo}` : String(interval.ot_id), interval.proceso_id ? String(interval.proceso_id) : '', '', true, interval.hora_inicio, interval.hora_fin, interval.fin_dia_siguiente, interval.packing_list_id ? String(interval.packing_list_id) : '', interval.estructura_ids || [], interval.tipo_hora || '']))
     setFormError(null)
     setConfirmation(null)
   }
@@ -355,8 +384,12 @@ export function LaborPage() {
 
   function closeDesktopEntry() {
     if (saving) return
-    setDesktopEntryOpen(false)
-    if (editingInterval) resetIntervalEdit()
+    const close = () => {
+      setDesktopEntryOpen(false)
+      if (editingInterval) clearEntry()
+    }
+    if (editingInterval && entryDirty) requestAction(close)
+    else close()
   }
 
   function removeDesktopInterval(interval: LaborInterval, button: HTMLButtonElement) {
@@ -448,6 +481,7 @@ export function LaborPage() {
       setHours('')
       setLotId('')
       resetIntervalEdit()
+      setEntryBaseline(JSON.stringify([personId, '', '', '', intervalMode, '', '', false, '', [], hourType]))
       if (dailyMode) setDesktopEntryOpen(false)
       orderRef.current?.focus()
       try {
@@ -496,17 +530,17 @@ export function LaborPage() {
     }
   }
 
-  if (loading) return <LoadingState label="Cargando el tareo del día" />
-  if (loadError) return <ErrorState message={loadError.message} retry={reload} />
+  if (loading) return <>{navigationPrompt}<LoadingState label="Cargando el tareo del día" /></>
+  if (loadError) return <>{navigationPrompt}<ErrorState message={loadError.message} retry={reload} /></>
 
   const isToday = date === today
 
   return <div className={`page-stack labor-page${isDesktop ? ' labor-page--desktop' : dailyMode ? ' labor-page--compact' : ''}`}>
+    {navigationPrompt}
     <header className="labor-header">
       <div className="labor-header__title">
         <h1 className="page-title">Tareo de producción</h1>
         <p className="page-subtitle">{dailyMode ? 'Registra y revisa la jornada de cada trabajador.' : moduleDescription('/labor')}</p>
-        {roster?.supports_photo_inbox && canViewPhotos && <a href="/labor/photos" className="button button--secondary photo-inbox-link">Fotografías de planta</a>}
       </div>
       <div className="labor-header__actions">
       <div className="labor-day" role="group" aria-label="Día del tareo">
@@ -539,12 +573,21 @@ export function LaborPage() {
       </div>
     </header>
 
+    <nav className="labor-tools" aria-label="Herramientas de tareo">
+      <span className="labor-tools__label">Documentos y datos</span>
+      {roster?.supports_labor_sheets && <button type="button" className="button button--secondary" disabled={saving || removingId !== null} onClick={event => setSheetsTrigger(event.currentTarget)}><Icon name="document" size={16} />Hojas de tareo</button>}
+      {roster?.supports_photo_inbox && canViewPhotos && <a href="/labor/photos" className="button button--secondary"><Icon name="image" size={16} />Fotografías de planta</a>}
+      {canViewHistoricalCosts && <a href="/labor/history" className="button button--secondary"><Icon name="table" size={16} />Base histórica · Excel</a>}
+    </nav>
+
+    {sheetsTrigger && roster && <LaborSheets date={date} roster={roster} canManage={canManage} returnFocus={sheetsTrigger} onClose={() => setSheetsTrigger(null)} onPendingChange={updateSheetsPending} />}
+
     <div className={`labor-workspace${isDesktop ? ' labor-desktop-workspace' : ''}`} data-section={dailyMode ? desktopSection : undefined}>
     {dailyMode && roster && <LaborDesktopNavigation section={desktopSection} differences={canAudit && differences ? differences.total : null} disabled={saving || removingId !== null}
       onHours={() => setDesktopSection('hours')} onDifferences={() => setDesktopSection('differences')} />}
     <div className={`labor-workspace-content${isDesktop ? ' labor-desktop-content' : ''}`}>
     {canManage && roster?.supports_intervals && <LaborEntryPanel desktop={dailyMode} open={desktopEntryOpen && !editingInterval} busy={saving} title="Registrar horas" date={date} returnFocus={desktopEntryTrigger} onClose={closeDesktopEntry}>
-    <LaborBulkEntry key={date} roster={roster} date={date} initialOrder={initialOrderId} requestedPerson={desktopPersonRequest} day={day} floating={dailyMode} guided={!isDesktop} onClose={closeDesktopEntry} hidden={Boolean(editingInterval)} disabled={removingId !== null} onBusyChange={setSaving} onSaved={() => {
+    <LaborBulkEntry key={date} roster={roster} date={date} initialOrder={initialOrderId} requestedPerson={desktopPersonRequest} day={day} floating={dailyMode} guided={!isDesktop} onClose={closeDesktopEntry} hidden={Boolean(editingInterval)} disabled={removingId !== null} onBusyChange={setSaving} onDirtyChange={setBulkDirty} onSaved={() => {
       setConfirmation(null)
       setDesktopPersonRequest(undefined)
       if (dailyMode) setDesktopEntryOpen(false)
@@ -715,7 +758,7 @@ export function LaborPage() {
         <button type="submit" className="button button--primary labor-save" disabled={saving || removingId !== null}>
           {saving ? 'Guardando…' : editingInterval ? 'Guardar corrección' : 'Guardar horas'}
         </button>
-        {editingInterval && <button type="button" className="button button--secondary" disabled={saving} onClick={dailyMode ? closeDesktopEntry : resetIntervalEdit}>Cancelar corrección</button>}
+        {editingInterval && <button type="button" className="button button--secondary" disabled={saving} onClick={closeDesktopEntry}>Cancelar corrección</button>}
         {dailyMode && !editingInterval && <button type="button" className="button button--secondary" disabled={saving} onClick={closeDesktopEntry}>Cerrar</button>}
       </footer>
     </form></LaborEntryPanel>}

@@ -159,6 +159,77 @@ def test_cerrar_la_ot_mientras_se_registran_horas(app, client, ids, plant):
 
 # --- planeamiento (OT con versión) --------------------------------------------------
 
+
+def test_transfer_waiting_for_source_order_lock_respects_new_closure(app, ids, monkeypatch, migrated_schema):
+    """La sesión leyó la OT abierta, pero otra conexión la cierra antes del lock."""
+    from sqlalchemy import text
+    from models.produccion import RegistroTareoProduccion
+    from services.production_labor_service import ProductionLaborService as Labor
+    from services.production_lifecycle import lifecycle_row
+    from test_tareo_diario import _plant_setup, _values
+
+    plant = _plant_setup(app)
+    with app.app_context():
+        record = Labor.create(_values(plant, ids['ot']), actor_id=ids['users']['editor'])
+        lifecycle_row(ids['ot'], create=True)
+        db.session.commit()
+        record_id = record.id
+        connection = db.engine.connect()
+    transaction = connection.begin()
+    connection.execute(text('SELECT item FROM catalogo_ot WHERE item = :id FOR UPDATE'), {'id': ids['ot']})
+    connection.execute(text("UPDATE ot_ciclo_vida SET estado_operacional = 'CERRADA' WHERE ot_id = :id"), {'id': ids['ot']})
+    waiting = threading.Event()
+    original = Labor._order
+
+    def observed_lock(order_id, *, writable=False):
+        if writable and order_id == ids['ot']:
+            waiting.set()
+        return original(order_id, writable=writable)
+
+    monkeypatch.setattr(Labor, '_order', staticmethod(observed_lock))
+    results = []
+    def transfer():
+        client = app.test_client()
+        with client.session_transaction() as session:
+            session['_user_id'] = str(ids['users']['editor'])
+            session['_fresh'] = True
+        response = client.patch(f'/api/v1/production/labor/{record_id}',
+            json={'ot_id': None, 'centro_costo': 'CCO-002'})
+        results.append((response.status_code, response.get_json()))
+    worker = threading.Thread(target=transfer)
+    try:
+        worker.start()
+        assert waiting.wait(timeout=30), 'La transferencia no llegó al bloqueo de origen.'
+        transaction.commit()
+        worker.join(timeout=30)
+        assert not worker.is_alive()
+        assert results[0][0] == 409, results
+        assert 'estado actual' in results[0][1]['error']['message']
+    finally:
+        if transaction.is_active:
+            transaction.rollback()
+        connection.close()
+        worker.join(timeout=30)
+    with app.app_context():
+        saved = db.session.get(RegistroTareoProduccion, record_id)
+        assert saved.ot_id == ids['ot'] and saved.centro_costo is None
+
+
+def test_legacy_packing_edits_at_once_keep_one_version(app, ids, migrated_schema):
+    from models.produccion import PackingList
+    from utils.production_schema import ensure_production_storage_schema
+    with app.app_context():
+        ensure_production_storage_schema()
+        db.session.commit()
+    results = run_together(app, [
+        (ids['users']['admin'], 'put', f"/api/produccion/packing_lists/{ids['packing_list']}",
+         {'json': {'nombre': f'Concurrent {index}', 'estructura_ids': [], 'expected_version': 1}})
+        for index in range(PARALLEL)
+    ])
+    assert sorted(status for status, _ in results) == [200] + [409] * (PARALLEL - 1), results
+    with app.app_context():
+        assert db.session.get(PackingList, ids['packing_list']).version == 2
+
 def test_dos_planificadores_a_la_vez_no_se_pisan(app, client, ids, login, migrated_schema):
     from models.catalogo_ot import CatalogoOT
     from models.usuario import RolSistema, Usuario

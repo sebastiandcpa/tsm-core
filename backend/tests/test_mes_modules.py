@@ -94,7 +94,7 @@ def test_dashboard_normalizes_finished_state_and_excludes_it(
         work_order.estado = '  TERMINADO  '
         db.session.commit()
 
-    login('viewer')
+    login('editor')
     summary = client.get('/api/mes/dashboard/resumen').get_json()
     operations = client.get('/api/mes/dashboard/operacion').get_json()
 
@@ -113,7 +113,7 @@ def test_dashboard_excludes_orders_that_have_not_started(
         work_order.estado = 'No Empezado'
         db.session.commit()
 
-    login('viewer')
+    login('editor')
     summary = client.get('/api/mes/dashboard/resumen').get_json()
     operations = client.get('/api/mes/dashboard/operacion').get_json()
 

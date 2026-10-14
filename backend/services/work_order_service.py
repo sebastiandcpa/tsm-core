@@ -111,7 +111,9 @@ def validate_work_order_payload(data, *, mode):
     expected_version = None
     if mode == 'edit':
         raw_version = data.get('expected_version')
-        if isinstance(raw_version, bool):
+        if type(raw_version) is not int and not (
+            isinstance(raw_version, str) and re.fullmatch(r'[0-9]+', raw_version)
+        ):
             raw_version = None
         try:
             expected_version = int(raw_version)
@@ -338,13 +340,14 @@ def lock_work_order_by_code(ot_code):
     return (
         CatalogoOT.query
         .filter_by(ot=ot_code, archivado=False)
+        .populate_existing()
         .with_for_update()
         .first()
     )
 
 
 def lock_work_order_by_id(order_id):
-    order = db.session.get(CatalogoOT, order_id, with_for_update=True)
+    order = db.session.get(CatalogoOT, order_id, with_for_update=True, populate_existing=True)
     return None if order is None or order.archivado else order
 
 

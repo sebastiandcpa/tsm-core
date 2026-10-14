@@ -3,6 +3,13 @@
 .appbar__menu-head,
 .mobile-dock { display: none; }
 
+@media (min-width: 561px) and (max-width: 1120px) {
+  .appbar__menu { padding-top: 12px; }
+  .appbar__menu::before { display: none; }
+  .appbar__menu-head { display: flex; align-items: center; justify-content: space-between; padding: 0 0 12px; }
+  .appbar__menu-head .appbar__icon { width: 44px; height: 44px; }
+}
+
 @media (max-width: 560px) {
   .app-shell.has-dock { --tsm-dock-height: calc(71px + env(safe-area-inset-bottom, 0px)); }
 

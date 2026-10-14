@@ -45,6 +45,27 @@ function renderShell(user: CurrentUser, path = '/orders/2026-0121?section=photos
 }
 
 describe('Ayuda: reportar', () => {
+  it('conserva un reporte al cancelar su cierre y solo lo descarta con confirmación', async () => {
+    const actor = userEvent.setup()
+    renderShell(base)
+    await actor.click(screen.getByRole('button', { name: 'Ayuda' }))
+    await actor.click(screen.getByRole('button', { name: /Reportar un problema/ }))
+    await actor.click(screen.getByRole('button', { name: /Algo no funciona/ }))
+    await actor.type(screen.getByLabelText('¿Qué pasó?'), 'La OT no muestra el documento adjunto.')
+    const pending = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(pending)
+    expect(pending.defaultPrevented).toBe(true)
+    await actor.keyboard('{Escape}')
+    await screen.findByRole('dialog', { name: '¿Descartar este reporte?' })
+    await actor.keyboard('{Escape}')
+    expect((screen.getByLabelText('¿Qué pasó?') as HTMLTextAreaElement).value).toBe('La OT no muestra el documento adjunto.')
+    await actor.click(within(screen.getByRole('dialog', { name: 'Algo no funciona' })).getByRole('button', { name: 'Cerrar' }))
+    await actor.click(screen.getByRole('button', { name: 'Descartar reporte' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    const clean = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(clean)
+    expect(clean.defaultPrevented).toBe(false)
+    expect(calls.some(call => call.url.endsWith('/support/reports') && call.init?.method === 'POST')).toBe(false)
+  })
+
   it('reporta desde cualquier pantalla con el contexto depurado y una clave de reintento', async () => {
     const actor = userEvent.setup()
     renderShell(base)

@@ -1,6 +1,18 @@
 from db_config import db
 
 
+class AuthSession(db.Model):
+    """One revocable cookie binding; only a digest of the nonce is stored."""
+
+    __tablename__ = 'auth_sessions'
+
+    token_hash = db.Column(db.String(64), primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('usuarios.id', ondelete='CASCADE'),
+                        nullable=False, index=True)
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False)
+    revoked_at = db.Column(db.DateTime(timezone=True), nullable=True)
+
+
 class AuthLoginState(db.Model):
     """Persistent authentication state kept outside the frozen user table."""
 

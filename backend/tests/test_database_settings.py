@@ -123,7 +123,7 @@ def test_the_postgres_session_works_in_utc():
     """
     options = engine_options('postgresql://user:pass@host/db')
 
-    assert options['connect_args']['options'] == '-c timezone=UTC'
+    assert '-c timezone=UTC' in options['connect_args']['options']
 
 
 def test_sqlite_receives_no_timezone_option():

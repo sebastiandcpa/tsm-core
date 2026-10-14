@@ -70,6 +70,11 @@ def cross_site_source(request, *, trusted=frozenset(), allow_loopback=False):
         return None
     source = request.headers.get('Origin') or request.headers.get('Referer')
     if not source:
+        # Referrer policies can suppress both headers. Browser fetch metadata
+        # must not turn a cross-site request into an unauthenticated script.
+        fetch_site = request.headers.get('Sec-Fetch-Site', '').strip().lower()
+        if fetch_site in {'cross-site', 'same-site'}:
+            return fetch_site
         return None
     if is_trusted_source(source, host=request.host, trusted=trusted, allow_loopback=allow_loopback):
         return None

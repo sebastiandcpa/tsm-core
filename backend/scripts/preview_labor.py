@@ -135,7 +135,7 @@ def demo_scope():
         '/api/v1/production/progress/', '/api/v1/production/personnel', '/api/v1/production/local-demo',
     )):
         return jsonify({'error': {'code': 'LOCAL_DEMO', 'message': 'Esta demostración contiene únicamente el tareo con datos inventados.'}}), 403
-    if not path.startswith(('/api/', '/assets/', '/static/')) and path not in {'/labor', '/labor/photos', '/production/local-demo', '/local-demo', '/favicon.ico'}:
+    if not path.startswith(('/api/', '/assets/', '/static/')) and path not in {'/labor', '/labor/photos', '/labor/history', '/production/local-demo', '/local-demo', '/favicon.ico'}:
         return redirect('/labor')
 
 

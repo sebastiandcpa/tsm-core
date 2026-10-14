@@ -256,6 +256,11 @@ def _one_position_payload(position):
 
 
 def register_labor_routes(bp, api_error, permission_required):
+    from controllers.labor_sheets_controller import register_sheet_routes
+    register_sheet_routes(bp, api_error, permission_required)
+    from controllers.labor_history_controller import register_history_routes
+    register_history_routes(bp, api_error, permission_required)
+
     @bp.get('/production/labor/positions')
     @permission_required('users.manage')
     def labor_positions():
@@ -731,6 +736,8 @@ def register_labor_routes(bp, api_error, permission_required):
             } for process in processes],
             'ots': available,
             'supports_intervals': intervals_available(),
+            'supports_labor_sheets': get_schema_capabilities().supports_labor_sheets,
+            'supports_labor_history': get_schema_capabilities().supports_labor_history,
             'supports_labor_lots': get_schema_capabilities().supports_labor_lots,
             'supports_labor_scope': get_schema_capabilities().supports_labor_scope,
             'estructuras': roster_structures(order_ids),

@@ -1,5 +1,12 @@
 # Concurrencia: bloqueos, choques y estado en memoria
 
+Actualización del 14 de octubre de 2026: la [revisión del backend MES](MES_BACKEND_REVIEW_2026-10-14.md)
+añade detección de workers/réplicas, presupuesto de conexiones y readiness que
+rechaza límites en memoria al escalar. En ese modo los snapshots operativos
+locales de las filas siguientes se omiten; las cachés de bytes permanecen. El
+despacho manual bloquea OT antes de leer el alcance y audita en la misma
+transacción. Los límites de sentencia/bloqueo/transacción son configurables.
+
 Vigente desde el 2 de octubre de 2026 (auditoría de sostenibilidad, A12–A13).
 Lo verifican `backend/tests/test_postgres_concurrency.py` (conexiones
 simultáneas reales; sólo corre en PostgreSQL, como en CI).
@@ -56,9 +63,10 @@ hilos. Estos estados son por proceso; con un solo proceso son coherentes.
 
 1. `RATELIMIT_STORAGE_URI` a un Redis compartido (la app ya avisa
    `production_rate_limit_uses_local_memory` al arrancar con memoria).
-2. Invalidar los cachés de Drive en todos los procesos (Redis pub/sub o un
-   contador de versión por OT en la base) o bajar sus TTL a lo que la planta
-   tolere ver con retraso.
+2. Declarar `APP_MAX_REPLICAS`, `WEB_CONCURRENCY` y `DB_CONNECTION_BUDGET`.
+   El modo escalado evita snapshots operativos locales; medir el costo de
+   recalcular antes de aumentar tráfico. Una caché compartida de lecturas puede
+   evaluarse después con evidencia de carga y una política de invalidación.
 3. Repetir la prueba de carga con dos procesos y medir.
 
 La capacidad medida el 26/09 (10 usuarios con holgura, techo en la CPU del

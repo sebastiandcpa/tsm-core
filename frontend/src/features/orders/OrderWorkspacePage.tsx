@@ -1,5 +1,7 @@
+import './orders.css'
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useSearchParams } from 'react-router-dom'
+import { ordersReturnTo } from './ordersListState'
 import { ApiClientError } from '../../shared/api/client'
 import { useCan, useSession } from '../../shared/session'
 import { Icon, type IconName } from '../../shared/ui/Icon'
@@ -39,6 +41,7 @@ import { OrderScopeTab } from './scope/OrderScopeTab'
 import { OrderLaborCard } from './components/OrderLaborCard'
 import { OrderLaborTab } from '../labor/OrderLaborTab'
 import { OrderSummaryPanel } from './components/OrderSummaryPanel'
+import { OrderDispatchForm } from './OrderDispatchForm'
 import { OrderChapter, OrderReader } from './components/OrderReader'
 import { OrderLotReader } from './components/OrderLotReader'
 import './orderDetail.css'
@@ -281,9 +284,11 @@ export function OrderWorkspacePage({ renderHeader }: { renderHeader?: (data: Ord
 }
 
 function OrderWorkspaceView({ orderId, renderHeader }: { orderId: number; renderHeader?: (data: OrderHeaderPresentation) => ReactNode }) {
+  const catalogPath = ordersReturnTo(useLocation().state)
   const numericOrderId = orderId
   const session = useSession()
   const canManageTracking = useCan('production.edit')
+  const canDispatch = useCan('ot.dispatch')
   const canViewMessages = useCan('messages.view')
   const canPrepareScope = useCan('ot.scope.edit')
   const canViewDailyLabor = useCan('production.labor.view')
@@ -820,7 +825,7 @@ function OrderWorkspaceView({ orderId, renderHeader }: { orderId: number; render
     if (tab === 'summary') {
       return <OrderReader label="Consultar expediente de la OT" className="ot-summary-reader" items={[
         { id: 'information', label: 'Suministro y entrega', meta: 'Suministro, cantidad y destino', icon: 'info', content: <OrderSummaryPanel order={order} section="information" /> },
-        { id: 'dates', label: 'Fechas', meta: 'Documento, fabricación y despacho', icon: 'calendar', content: <OrderSummaryPanel order={order} section="dates" /> },
+        { id: 'dates', label: 'Fechas', meta: 'Documento, fabricación y despacho', icon: 'calendar', content: <><OrderSummaryPanel order={order} section="dates" />{canDispatch && <OrderDispatchForm key={numericOrderId} orderId={numericOrderId} onChanged={() => { void refreshWorkspace().catch(() => setMutationError(new Error('El despacho se guardó. Recarga la OT para actualizar sus fechas.'))) }} />}</> },
         { id: 'origin', label: 'Documento de origen', meta: 'Referencia, Sub-OT y características', icon: 'document', content: <OrderOriginSection origin={order.origin} orderClient={order.client} inOverview editPath={capabilities.edit_ot ? orderEditPath(order.number) : null} /> },
         ...(canViewLabor ? [{ id: 'hours', label: 'Horas registradas', meta: 'Tareo y esfuerzo de la OT', icon: 'timer' as IconName, content: <OrderLaborCard orderId={order.id} /> }] : []),
       ]} />
@@ -856,13 +861,13 @@ function OrderWorkspaceView({ orderId, renderHeader }: { orderId: number; render
   const kpiDate = (value: string) => new Intl.DateTimeFormat('es-PE', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${value}T00:00:00Z`))
   const headerActions = <>
     <OrderNotificationMenu orderId={order.id} orderNumber={order.number} editPath={capabilities.edit_ot ? orderEditPath(order.number) : null} />
-    {capabilities.edit_ot && <Link className="button button--secondary" to={orderEditPath(order.number)}><Icon name="edit" /> Editar OT</Link>}
+    {capabilities.edit_ot && <Link className="button button--secondary" to={orderEditPath(order.number)} state={{ ordersReturnTo: catalogPath }}><Icon name="edit" /> Editar OT</Link>}
     {access.messages && <button type="button"
       className={`button button--primary object-header__activity ${activityOpen ? 'is-active' : ''}`}
       aria-haspopup="dialog" aria-expanded={activityOpen}
       onClick={(event) => { setActivityTrigger(event.currentTarget); setActivityClosing(false); setActivityOpen(true) }}
     ><Icon name="message" /> Mensajería</button>}
-    <Link className="button button--secondary" to="/orders"><Icon name="back" /> Volver al catálogo</Link>
+    <Link className="button button--secondary" to={catalogPath}><Icon name="back" /> Volver al catálogo</Link>
   </>
 
   const headerData: OrderHeaderPresentation = {
@@ -899,7 +904,7 @@ function OrderWorkspaceView({ orderId, renderHeader }: { orderId: number; render
   }
 
   const breadcrumb = <nav className="ot-detail__crumbs" aria-label="Ruta">
-    <Link to="/orders">Órdenes de trabajo</Link><span aria-hidden="true">›</span>
+    <Link to={catalogPath}>Órdenes de trabajo</Link><span aria-hidden="true">›</span>
     <span aria-current="page">{order.number}</span>
   </nav>
 

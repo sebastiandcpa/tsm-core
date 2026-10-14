@@ -1,5 +1,18 @@
 # TSM Core — Decisiones pendientes del propietario del producto (V3)
 
+## Aclaración del propietario — 14 de octubre de 2026
+
+Calidad, planeamiento y almacén se mantienen como bases futuras y no deben
+bloquear la operación MES actual. Esto no resuelve por suposición las reglas
+futuras de inspección, compensación de entregas o inventario.
+
+El despacho actual será manual para Producción Oficina o administrador del
+sistema. Con Packing List activo exige fabricación al 100%; las OT sin PL ni
+seguimiento pueden conservar su día de despacho declarado sin fabricar avances
+históricos. Se implementa en el [contrato de despacho manual](../api/ORDER_DISPATCH.md).
+No se adopta un gate de calidad, almacén o planeamiento ni un cierre automático.
+Las propuestas históricas siguientes se leen con esta aclaración vigente.
+
 ## Clasificación actualizada — misión 2026-09-05
 
 Jerarquía para esta reconstrucción: evidencia de empresa → decisiones/producto

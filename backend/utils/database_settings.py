@@ -22,9 +22,10 @@ LOCAL_HOSTS = frozenset({'localhost', '127.0.0.1', '::1', ''})
 DEFAULT_SSLMODE = 'require'
 
 
-def _int_env(name, default, *, minimum=0):
+def _int_env(name, default, *, minimum=0, environ=None):
+    environ = os.environ if environ is None else environ
     try:
-        value = int(os.environ.get(name, default))
+        value = int(environ.get(name, default))
     except (TypeError, ValueError):
         value = int(default)
     return max(minimum, value)
@@ -58,10 +59,10 @@ def apply_ssl_defaults(database_url, *, environ=None):
 
 
 def engine_options(database_url, *, environ=None):
-    """SQLAlchemy engine options sized for a small operational team.
+    """Conservative SQLAlchemy pool options per web process.
 
-    Defaults target roughly 4-8 concurrent users: a handful of pooled
-    connections per worker, pre-ping so a connection dropped by the managed
+    Deployment capacity depends on workers, replica limits and the database
+    budget: a handful of pooled connections per worker, pre-ping so a connection dropped by the managed
     server is replaced transparently, and recycling below the usual idle
     timeout.
     """
@@ -69,19 +70,20 @@ def engine_options(database_url, *, environ=None):
     url = make_url(database_url)
     options = {
         'pool_pre_ping': True,
-        'pool_recycle': _int_env('DB_POOL_RECYCLE', 300, minimum=30),
+        'hide_parameters': True,
+        'pool_recycle': _int_env('DB_POOL_RECYCLE', 300, minimum=30, environ=environ),
     }
     if url.drivername.startswith('sqlite'):
         # SQLite uses its own pooling; sizing options do not apply.
         return options
     options.update({
-        'pool_size': _int_env('DB_POOL_SIZE', 5, minimum=1),
-        'max_overflow': _int_env('DB_MAX_OVERFLOW', 5, minimum=0),
-        'pool_timeout': _int_env('DB_POOL_TIMEOUT', 30, minimum=1),
+        'pool_size': _int_env('DB_POOL_SIZE', 5, minimum=1, environ=environ),
+        'max_overflow': _int_env('DB_MAX_OVERFLOW', 5, minimum=0, environ=environ),
+        'pool_timeout': _int_env('DB_POOL_TIMEOUT', 30, minimum=1, environ=environ),
     })
     if _is_postgres(url):
         options['connect_args'] = {
-            'connect_timeout': _int_env('DB_CONNECT_TIMEOUT', 10, minimum=1),
+            'connect_timeout': _int_env('DB_CONNECT_TIMEOUT', 10, minimum=1, environ=environ),
             # Shows up in pg_stat_activity, which makes a noisy connection
             # traceable on a managed server.
             'application_name': (
@@ -100,7 +102,12 @@ def engine_options(database_url, *, environ=None):
             # tocar el esquema ni los modelos, y no depende de cómo esté
             # configurado el servidor gestionado. El día de planta se sigue
             # derivando explícitamente en ``utils.plant_time``.
-            'options': '-c timezone=UTC',
+            'options': ' '.join([
+                '-c timezone=UTC',
+                f"-c statement_timeout={_int_env('DB_STATEMENT_TIMEOUT_MS', 30000, environ=environ)}",
+                f"-c lock_timeout={_int_env('DB_LOCK_TIMEOUT_MS', 10000, environ=environ)}",
+                f"-c idle_in_transaction_session_timeout={_int_env('DB_IDLE_TRANSACTION_TIMEOUT_MS', 60000, environ=environ)}",
+            ]),
         }
     return options
 

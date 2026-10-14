@@ -35,6 +35,8 @@ export interface LaborCostCentre {
 }
 
 export interface LaborRoster {
+  supports_labor_sheets?: boolean
+  supports_labor_history?: boolean
   supports_labor_scope?: boolean
   estructuras?: LaborStructure[]
   supports_labor_lots?: boolean

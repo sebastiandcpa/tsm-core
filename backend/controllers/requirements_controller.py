@@ -217,6 +217,8 @@ def register_requirement_routes(bp, api_error, permission_required):
     @permission_required('requirements.status')
     def update_detail_status(requirement_id, detail_id):
         payload = request.get_json(silent=True) or {}
+        if not isinstance(payload, dict):
+            return api_error('INVALID_REQUEST', 'Se requiere un objeto JSON.', 400)
         try:
             requerimiento = requirement_service.update_detail_status(
                 requirement_id, detail_id, payload.get('estatus'),
@@ -235,6 +237,8 @@ def register_requirement_routes(bp, api_error, permission_required):
     @permission_required('requirements.status')
     def complete_requirement(requirement_id):
         payload = request.get_json(silent=True) or {}
+        if not isinstance(payload, dict):
+            return api_error('INVALID_REQUEST', 'Se requiere un objeto JSON.', 400)
         try:
             requerimiento = requirement_service.complete_all_details(
                 requirement_id,

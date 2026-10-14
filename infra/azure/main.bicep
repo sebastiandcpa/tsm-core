@@ -46,6 +46,18 @@ param minReplicas int = 1
 @minValue(1)
 param maxReplicas int = 1
 
+@description('Gunicorn processes per replica. More than one requires shared rate-limit storage.')
+@minValue(1)
+param webConcurrency int = 1
+
+@description('Maximum PostgreSQL connections available to all app pools; 0 leaves the budget unspecified.')
+@minValue(0)
+param databaseConnectionBudget int = 0
+
+@secure()
+@description('Shared Redis URI required before raising workers or replicas. Credentials remain a Container Apps secret.')
+param rateLimitStorageUri string = 'memory://'
+
 @description('APP_ENV value.')
 param appEnv string = 'production'
 
@@ -126,6 +138,7 @@ resource containerApp 'Microsoft.App/containerApps@2023-05-01' = {
           { name: 'database-url', value: databaseUrl }
           { name: 'migrations-database-url', value: migrationsDatabaseUrl }
           { name: 'google-credentials', value: googleCredentials }
+          { name: 'rate-limit-storage-uri', value: rateLimitStorageUri }
         ],
         hasRegistryAuth ? [
           { name: 'registry-password', value: registryPassword }
@@ -158,7 +171,10 @@ resource containerApp 'Microsoft.App/containerApps@2023-05-01' = {
             { name: 'WTF_CSRF_SSL_STRICT', value: 'True' }
             { name: 'TRUST_PROXY_HOPS', value: string(trustProxyHops) }
             { name: 'CHECK_DATABASE_ON_STARTUP', value: 'True' }
-            { name: 'RATELIMIT_STORAGE_URI', value: 'memory://' }
+            { name: 'RATELIMIT_STORAGE_URI', secretRef: 'rate-limit-storage-uri' }
+            { name: 'WEB_CONCURRENCY', value: string(webConcurrency) }
+            { name: 'APP_MAX_REPLICAS', value: string(maxReplicas) }
+            { name: 'DB_CONNECTION_BUDGET', value: databaseConnectionBudget == 0 ? '' : string(databaseConnectionBudget) }
             { name: 'PORT', value: string(targetPort) }
           ]
           probes: [

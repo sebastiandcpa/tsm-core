@@ -1,5 +1,12 @@
 # Database V5 — V4/V5.3 Compatibility Strategy
 
+Runtime scope, updated 2026-10-08: the legacy mapper checks below preserve
+the migration transition. The current application requires at least
+`MINIMUM_SUPPORTED_REVISION` in `utils/schema_capabilities.py`; an unchanged
+V4 database correctly reports `/health/ready` as unavailable. The integration
+check verifies the restored V4 copy, upgrades that isolated copy through
+Alembic, checks preservation of existing data, and then reads the current APIs.
+
 ## Problem
 
 During the additive migration window, application code can be newer than the
@@ -81,12 +88,24 @@ The transition is covered at three levels:
 
 1. compiled ORM selects prove V5 columns are absent from legacy entity reads;
 2. capability and serialization tests prove the correct V4/V5 branch;
-3. an opt-in PostgreSQL integration test runs Dashboard summary, Dashboard
-   operations and Catalog, plus rolled-back legacy inserts, against the
-   isolated restored V4 database with automatic schema repair disabled.
+3. an opt-in PostgreSQL integration test performs rolled-back legacy inserts
+   on the isolated restored V4 database, verifies its unavailable readiness,
+   runs the real Alembic upgrade, compares existing identities, quantities and
+   relationships in eight domain tables, and reads Dashboard summary,
+   Dashboard operations and the JSON catalog `/api/v1/orders`. Automatic
+   schema repair remains disabled throughout.
 
 The integration test refuses every target except
 `localhost/tsm_core_v5_restore_test`.
+It also rejects a target configured as the normal application or migration
+database. Running the integration test applies migrations to the explicitly
+selected restored test copy; create a separate copy before invoking it.
+
+The 2026-10-08 local run restored the existing historical hybrid laboratory
+(`20260824_0014`) onto an independent PostgreSQL server, verified identical
+row counts in its 20 tables, and upgraded it to `20261006_0091`. Original
+compared facts survived in all eight domain tables. This is evidence from a
+local historical fixture, not a production backup or an Azure recovery drill.
 
 ## Removal criteria
 

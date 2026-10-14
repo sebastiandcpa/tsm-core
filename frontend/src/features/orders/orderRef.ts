@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { getJson } from '../../shared/api/client'
 
 
@@ -54,6 +54,7 @@ interface OrderRefState {
 export function useOrderRef(canonicalPath: (number: string) => string): OrderRefState {
   const { orderId } = useParams()
   const navigate = useNavigate()
+  const { state: navigationState } = useLocation()
   const reference = (orderId || '').trim()
   const legacyId = /^\d+$/.test(reference) ? Number(reference) : null
   const [identity, setIdentity] = useState<OrderIdentity | null>(null)
@@ -74,7 +75,7 @@ export function useOrderRef(canonicalPath: (number: string) => string): OrderRef
         if (controller.signal.aborted) return
         if (!Number.isInteger(found?.id) || !isOrderNumber(String(found?.number || ''))) return
         setIdentity(found)
-        if (found.number !== reference) navigate(canonicalPath(found.number), { replace: true })
+        if (found.number !== reference) navigate(canonicalPath(found.number), { replace: true, state: navigationState })
       })
       .catch((reason: unknown) => {
         if (reason instanceof DOMException && reason.name === 'AbortError') return
@@ -84,7 +85,7 @@ export function useOrderRef(canonicalPath: (number: string) => string): OrderRef
         }
       })
     return () => controller.abort()
-  }, [reference, attempt, legacyId, navigate, canonicalPath])
+  }, [reference, attempt, legacyId, navigate, canonicalPath, navigationState])
 
   const matches = identity !== null
     && (identity.number === reference || String(identity.id) === reference)

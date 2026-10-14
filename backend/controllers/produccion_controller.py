@@ -245,7 +245,10 @@ def _coerce_int(value, field_name, minimum=0, maximum=1_000_000):
         raise ValidationError(f'El campo {field_name} debe ser numérico.')
     try:
         parsed = int(value)
-    except (TypeError, ValueError):
+        numeric = Decimal(str(value))
+        if not numeric.is_finite() or numeric != parsed:
+            raise ValueError
+    except (TypeError, ValueError, OverflowError, InvalidOperation):
         raise ValidationError(
             f'El campo {field_name} debe ser numérico.'
         ) from None
@@ -296,7 +299,10 @@ def _coerce_optional_decimal(
             f'El campo {field_name} supera el máximo permitido.'
         )
     quantum = Decimal(1).scaleb(-scale)
-    return parsed.quantize(quantum, rounding=ROUND_HALF_UP)
+    rounded = parsed.quantize(quantum, rounding=ROUND_HALF_UP)
+    if rounded > maximum:
+        raise ValidationError(f'El campo {field_name} supera el máximo permitido.')
+    return rounded
 
 
 def _canonical_ot_code(value):

@@ -1,5 +1,5 @@
-import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react'
+import { Link, useBeforeUnload } from 'react-router-dom'
 import { ApiClientError } from '../../shared/api/client'
 import type { ReportPrefill } from '../../shared/support/context'
 import { Icon } from '../../shared/ui/Icon'
@@ -30,6 +30,19 @@ export function ReportDialog({ prefill, pathname, modules, onClose }: {
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [sent, setSent] = useState<SupportReport | null>(null)
+  const [confirmClose, setConfirmClose] = useState(false)
+  const discardTitleId = useId()
+  const discardDescriptionId = useId()
+  useBeforeUnload(useCallback((event: BeforeUnloadEvent) => {
+    if (sent || (!description.trim() && !submitting)) return
+    event.preventDefault()
+    event.returnValue = ''
+  }, [description, submitting, sent]))
+  function closeReport() {
+    if (submitting) return
+    if (!sent && description.trim()) setConfirmClose(true)
+    else onClose()
+  }
   const key = useRef(newKey())
   const context = useMemo(() => collectContext(pathname, prefill.error), [pathname, prefill.error])
   const failures = (context.recent_requests || []).length
@@ -65,10 +78,10 @@ export function ReportDialog({ prefill, pathname, modules, onClose }: {
   const prompt = type ? DESCRIPTION_PROMPTS[type] : null
 
   return (
-    <Modal onClose={onClose} labelledBy={titleId} busy={submitting} dialogClassName="support-dialog">
+    <><Modal onClose={closeReport} labelledBy={titleId} busy={submitting || confirmClose} dialogClassName="support-dialog">
       <header className="workspace-modal__header">
         <h2 id={titleId}>{sent ? 'Reporte enviado' : type ? TYPE_LABELS[type] : '¿Qué quieres reportar?'}</h2>
-        <button type="button" className="icon-button" onClick={onClose} aria-label="Cerrar" disabled={submitting}>
+        <button type="button" className="icon-button" onClick={closeReport} aria-label="Cerrar" disabled={submitting}>
           <Icon name="close" />
         </button>
       </header>
@@ -141,5 +154,13 @@ export function ReportDialog({ prefill, pathname, modules, onClose }: {
         </footer>
       </form>}
     </Modal>
+    {confirmClose && <Modal labelledBy={discardTitleId} describedBy={discardDescriptionId} onClose={() => setConfirmClose(false)} dialogClassName="unsaved-changes-dialog">
+      <header className="workspace-modal__header"><h2 id={discardTitleId}>¿Descartar este reporte?</h2></header>
+      <div className="workspace-modal__body"><p id={discardDescriptionId}>Tu reporte todavía no se envió. Si lo cierras, perderás lo que escribiste.</p></div>
+      <footer className="workspace-modal__footer">
+        <button type="button" className="button button--secondary" onClick={() => setConfirmClose(false)}>Seguir escribiendo</button>
+        <button type="button" className="button button--danger" onClick={onClose}>Descartar reporte</button>
+      </footer>
+    </Modal>}</>
   )
 }

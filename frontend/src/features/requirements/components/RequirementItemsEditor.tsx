@@ -2,6 +2,7 @@ import { useId } from 'react'
 import { Icon } from '../../../shared/ui/Icon'
 import { DETAIL_STATUSES, STATUS_LABELS } from '../types'
 import type { RequirementDetailDraft, RequirementType } from '../types'
+import { FieldError } from '../../../shared/ui/FormValidation'
 
 interface RequirementItemsEditorProps {
   tipo: RequirementType
@@ -9,6 +10,9 @@ interface RequirementItemsEditorProps {
   onChange: (rows: RequirementDetailDraft[]) => void
   disabled?: boolean
   invalidRows?: Set<number>
+  idPrefix?: string
+  errors?: Record<string, string>
+  onStructureChange?: () => void
 }
 
 export function emptyRow(): RequirementDetailDraft {
@@ -16,9 +20,10 @@ export function emptyRow(): RequirementDetailDraft {
 }
 
 export function RequirementItemsEditor({
-  tipo, rows, onChange, disabled = false, invalidRows,
+  tipo, rows, onChange, disabled = false, invalidRows, idPrefix, errors, onStructureChange,
 }: RequirementItemsEditorProps) {
-  const fieldId = useId()
+  const generatedId = useId()
+  const fieldId = idPrefix ?? generatedId
   const isPurchase = tipo === 'COMPRA'
 
   function update(index: number, patch: Partial<RequirementDetailDraft>) {
@@ -26,10 +31,12 @@ export function RequirementItemsEditor({
   }
 
   function addRow() {
+    onStructureChange?.()
     onChange([...rows, emptyRow()])
   }
 
   function removeRow(index: number) {
+    onStructureChange?.()
     const next = rows.filter((_, position) => position !== index)
     onChange(next.length > 0 ? next : [emptyRow()])
   }
@@ -66,7 +73,9 @@ export function RequirementItemsEditor({
           </thead>
           <tbody>
             {rows.map((row, index) => {
-              const invalid = invalidRows?.has(index) ?? false
+              const nameId = `${fieldId}-nombre-${index}`
+              const quantityId = `${fieldId}-cant-${index}`
+              const invalid = Boolean(invalidRows?.has(index) || errors?.[nameId] || errors?.[quantityId])
               return (
                 <tr key={row.id ?? `nueva-${index}`} className={invalid ? 'is-invalid' : ''}>
                   <td>
@@ -80,9 +89,11 @@ export function RequirementItemsEditor({
                       title={row.nombre || undefined}
                       maxLength={255}
                       disabled={disabled}
-                      aria-invalid={invalid || undefined}
+                      aria-invalid={Boolean(errors?.[nameId] || invalidRows?.has(index)) || undefined}
+                      aria-describedby={errors?.[nameId] ? `${nameId}-error` : undefined}
                       onChange={(event) => update(index, { nombre: event.target.value })}
                     />
+                    <FieldError id={nameId} message={errors?.[nameId]} />
                   </td>
                   <td>
                     <label className="sr-only" htmlFor={`${fieldId}-desc-${index}`}>
@@ -107,9 +118,11 @@ export function RequirementItemsEditor({
                         inputMode="decimal"
                         value={row.cantidad}
                         disabled={disabled}
-                        aria-invalid={invalid || undefined}
+                        aria-invalid={Boolean(errors?.[quantityId] || invalidRows?.has(index)) || undefined}
+                        aria-describedby={errors?.[quantityId] ? `${quantityId}-error` : undefined}
                         onChange={(event) => update(index, { cantidad: event.target.value })}
                       />
+                      <FieldError id={quantityId} message={errors?.[quantityId]} />
                     </td>
                   )}
                   {isPurchase && (

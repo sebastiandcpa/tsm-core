@@ -179,7 +179,13 @@ class Usuario(db.Model, UserMixin):
 
     @staticmethod
     def get_by_id(user_id):
-        return db.session.get(Usuario, int(user_id))
+        try:
+            identifier = int(user_id)
+        except (TypeError, ValueError, OverflowError):
+            return None
+        if identifier < 1 or identifier > 2**31 - 1:
+            return None
+        return db.session.get(Usuario, identifier)
 
     @staticmethod
     def get_by_username(username):

@@ -69,6 +69,41 @@ describe('barra superior: perfil', () => {
   })
 })
 
+describe('navegación modal en móvil y tablet', () => {
+  function openCompactShell() {
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
+    return render(<MemoryRouter initialEntries={['/orders']}><AppShell user={user}><p>Contenido</p></AppShell></MemoryRouter>)
+  }
+  it('contiene el foco, bloquea el fondo y devuelve el foco al cerrar con Escape', async () => {
+    openCompactShell()
+    const actor = userEvent.setup()
+    const trigger = screen.getByRole('button', { name: 'Abrir menú. Estás en Órdenes de trabajo' })
+    await actor.click(trigger)
+    const dialog = screen.getByRole('dialog', { name: 'Módulos' })
+    expect(dialog.contains(document.activeElement)).toBe(true)
+    expect(document.body.style.overflow).toBe('hidden')
+    await actor.tab({ shift: true })
+    expect(dialog.contains(document.activeElement)).toBe(true)
+    await actor.tab()
+    expect(dialog.contains(document.activeElement)).toBe(true)
+    await actor.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog', { name: 'Módulos' })).toBeNull()
+    expect(document.activeElement).toBe(trigger)
+    expect(document.body.style.overflow).toBe('')
+  })
+  it('permite cerrar con el fondo sin habilitar los demás controles', async () => {
+    const { container } = openCompactShell()
+    const actor = userEvent.setup()
+    await actor.click(screen.getByRole('button', { name: 'Abrir menú. Estás en Órdenes de trabajo' }))
+    const backdrop = container.querySelector<HTMLButtonElement>('.appbar__scrim')!
+    expect(backdrop.closest('[inert]')).toBeNull()
+    expect(container.querySelector('.appbar__brand')?.hasAttribute('inert')).toBe(true)
+    await actor.click(backdrop)
+    expect(screen.queryByRole('dialog', { name: 'Módulos' })).toBeNull()
+    expect(container.querySelector('.appbar__brand')?.hasAttribute('inert')).toBe(false)
+  })
+})
+
 describe('barra superior: nombre del módulo', () => {
   function currentModule(path: string) {
     const { container, unmount } = render(<MemoryRouter initialEntries={[path]}><AppShell user={user}><p>Contenido</p></AppShell></MemoryRouter>)

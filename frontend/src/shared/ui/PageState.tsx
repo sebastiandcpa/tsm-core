@@ -6,12 +6,24 @@ import { reportPrefillFor, shortReference, useSupportActions } from '../support/
 import { MediaWave } from './MediaWave'
 
 export function SkeletonBlock({ className = '', style }: { className?: string; style?: React.CSSProperties }) {
-  return <div className={`skeleton-shimmer ${className}`} style={style} aria-hidden="true" />
+  return <div className={`skeleton-shimmer ${className}`} style={{ maxWidth: '100%', ...style }} aria-hidden="true" />
+}
+
+export function SkeletonSummary({ label = 'Cargando resumen', cells = 5 }: { label?: string; cells?: number }) {
+  return <div className="summary-strip summary-skeleton" role="status" aria-label={label}>
+    <span className="sr-only">{label}…</span>
+    {Array.from({ length: cells }, (_, index) => <div key={index} aria-hidden="true">
+      <SkeletonBlock style={{ width: '65%', height: 12 }} />
+      <SkeletonBlock style={{ width: '35%', height: 26, marginTop: 8 }} />
+      <SkeletonBlock style={{ width: '80%', height: 10, marginTop: 8 }} />
+    </div>)}
+  </div>
 }
 
 export function SkeletonTable({ rows = 6 }: { rows?: number }) {
   return (
-    <div className="skeleton-table-wrap" aria-label="Cargando datos">
+    <div className="skeleton-table-wrap" role="status" aria-label="Cargando datos">
+      <span className="sr-only">Cargando datos…</span>
       <div className="skeleton-table">
         {Array.from({ length: rows }).map((_, i) => (
           <div className="skeleton-row" key={i}>
@@ -30,7 +42,8 @@ export function SkeletonTable({ rows = 6 }: { rows?: number }) {
 
 export function SkeletonCards({ count = 4 }: { count?: number }) {
   return (
-    <div className="skeleton-cards" aria-label="Cargando tarjetas">
+    <div className="skeleton-cards" role="status" aria-label="Cargando tarjetas">
+      <span className="sr-only">Cargando tarjetas…</span>
       {Array.from({ length: count }).map((_, i) => (
         <div className="skeleton-card" key={i}>
           <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '12px' }}>
@@ -51,7 +64,8 @@ export function SkeletonCards({ count = 4 }: { count?: number }) {
 
 export function SkeletonObjectHeader() {
   return (
-    <div className="skeleton-object-header" aria-label="Cargando vista">
+    <div className="skeleton-object-header" role="status" aria-label="Cargando vista">
+      <span className="sr-only">Cargando vista…</span>
       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '16px' }}>
         <SkeletonBlock style={{ width: '120px', height: '16px' }} />
         <SkeletonBlock style={{ width: '90px', height: '24px', borderRadius: '999px' }} />
@@ -99,8 +113,8 @@ function useErrorSupport(error: unknown, message: string) {
   return { reference, report }
 }
 
-export function ErrorState({ title = 'No pudimos cargar esta vista', message, retry, error }:
-  { title?: string; message: string; retry?: () => void; error?: unknown }) {
+export function ErrorState({ title = 'No pudimos cargar esta vista', message, retry, retryLabel = 'Reintentar', error }:
+  { title?: string; message: string; retry?: () => void; retryLabel?: string; error?: unknown }) {
   const { reference, report } = useErrorSupport(error, message)
   return (
     <div className="page-state page-state--error" role="alert">
@@ -108,7 +122,7 @@ export function ErrorState({ title = 'No pudimos cargar esta vista', message, re
       <h2>{title}</h2><p>{message}</p>
       {reference && <p className="page-state__reference">Código de referencia: <code>{reference}</code></p>}
       {(retry || report) && <div className="page-state__action">
-        {retry && <button className="button button--secondary" onClick={retry}>Reintentar</button>}
+        {retry && <button className="button button--secondary" onClick={retry}>{retryLabel}</button>}
         {report && <button type="button" className="button button--secondary" onClick={report}>Reportar este problema</button>}
       </div>}
     </div>

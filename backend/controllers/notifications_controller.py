@@ -8,7 +8,7 @@ Ninguna ruta crea ni repara esquema: sin la revisión 20260925_0070 responde
 
 from functools import wraps
 
-from flask import current_app, jsonify, request
+from flask import current_app, g, jsonify, request
 from flask_login import current_user
 
 from db_config import db
@@ -90,6 +90,9 @@ def register_notification_routes(bp, api_error, permission_required):
     @bp.get('/notifications/summary')
     @authenticated
     def notifications_summary():
+        # The header polls this endpoint while an unattended tab stays open.
+        # Just like presence, polling must not renew the authenticated cookie.
+        g.keep_session_expiry = True
         unread = notifications.unread_count(current_user)
         alerts, sources = alerts_service.alerts_for(current_user)
         unavailable = [source for source in sources if source['status'] != 'ok']

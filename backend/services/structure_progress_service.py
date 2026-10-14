@@ -154,12 +154,14 @@ class _Contexto:
         }
         self.atribuido = {}
         self.atribuido_fila = {}
+        self.estructuras_atribuidas = {}
         for avance_id, estructura_id, total in db.session.query(
             AvanceLoteLinea.avance_id, AvanceLoteLinea.estructura_id, func.sum(AvanceLoteLinea.cantidad),
         ).filter(AvanceLoteLinea.ot_id == order_id).group_by(
             AvanceLoteLinea.avance_id, AvanceLoteLinea.estructura_id,
         ):
             self.atribuido[(avance_id, estructura_id)] = _int(total)
+            self.estructuras_atribuidas.setdefault(avance_id, set()).add(estructura_id)
             self.atribuido_fila[avance_id] = self.atribuido_fila.get(avance_id, 0) + _int(total)
 
     def n(self, pl_id):
@@ -209,6 +211,40 @@ class _Contexto:
 
 
 # --- cálculo del lote -------------------------------------------------------------
+
+def _attribution_conflict(ctx, anterior, posterior, *, anterior_changes=None,
+                          posterior_changes=None, libre=None):
+    """La cantidad sin estructura es una sola reserva para toda la fila.
+
+    Incluye lotes anteriores y todas las etapas posteriores. Una pieza que
+    ya respalda otra estructura o etapa no vuelve a liberar la reserva.
+    """
+    anterior_changes = anterior_changes or {}
+    posterior_changes = posterior_changes or {}
+    posteriores = ctx.posteriores(anterior)
+    demand_ids = {fila.id for fila in posteriores} | {posterior.id}
+    estructuras = set(anterior_changes) | set(posterior_changes)
+    for avance_id in demand_ids | {anterior.id}:
+        estructuras.update(ctx.estructuras_atribuidas.get(avance_id, ()))
+    restante = max(ctx.sin_asignar(anterior) if libre is None else libre, 0)
+    for estructura_id in sorted(estructuras):
+        objetivo = max(
+            ctx.atribuido.get((avance_id, estructura_id), 0)
+            + (posterior_changes.get(estructura_id, 0) if avance_id == posterior.id else 0)
+            for avance_id in demand_ids
+        )
+        propio = (ctx.atribuido.get((anterior.id, estructura_id), 0)
+                  + anterior_changes.get(estructura_id, 0))
+        necesario = max(objetivo - propio, 0)
+        if necesario > restante:
+            codigo = ctx.estructuras[estructura_id].codigo
+            return (
+                f'{ctx.codigo_proceso(anterior).upper()} de {codigo} registra '
+                f'{propio + restante}; no alcanza para {objetivo}'
+            )
+        restante -= necesario
+    return None
+
 
 def _plan(ctx, proceso_id, estructura_ids, componente_ids):
     """Qué haría el lote, fila por fila, sin escribir nada.
@@ -293,17 +329,16 @@ def _plan(ctx, proceso_id, estructura_ids, componente_ids):
         if motivo is None:
             # Y por estructura: una torre no se arma antes de habilitarse.
             for anterior in ctx.anteriores(fila):
-                holgura = max(ctx.sin_asignar(anterior), 0)
-                for estructura_id, falta in faltas.items():
-                    objetivo = ctx.atribuido.get((fila.id, estructura_id), 0) + falta
-                    disponible = ctx.atribuido.get((anterior.id, estructura_id), 0) + holgura
-                    if objetivo > disponible:
-                        codigo = ctx.estructuras[estructura_id].codigo
-                        motivo = (
-                            f'{ctx.codigo_proceso(anterior).upper()} de {codigo} registra '
-                            f'{disponible}; no alcanza para {objetivo}'
-                        )
-                        break
+                motivo = _attribution_conflict(ctx, anterior, fila, posterior_changes=faltas)
+                if motivo:
+                    break
+        if motivo is None:
+            # Atribuir una etapa anterior tampoco puede consumir la reserva
+            # que ya sostiene estructuras de una etapa posterior.
+            for posterior in ctx.posteriores(fila):
+                motivo = _attribution_conflict(
+                    ctx, fila, posterior, anterior_changes=faltas, libre=libre - atribuir,
+                )
                 if motivo:
                     break
         registro = {
@@ -404,6 +439,9 @@ def register_batch(order_id, data, *, actor, dry_run=False):
             'ot': order_id, 'proceso': proceso_id, 'estructuras': estructura_ids,
             'componentes': componente_ids, 'actor': getattr(actor, 'id', None),
         })
+        # Check the retry receipt after the OT lock: another request may have
+        # committed this exact batch while we were waiting for that lock.
+        lock_order(order_id)
         existente = AvanceLote.query.filter_by(idempotency_key=key).one_or_none()
         if existente is not None:
             if (existente.resumen_json or {}).get('_fingerprint') != fingerprint:
@@ -594,15 +632,13 @@ def annul_batch(order_id, lote_id, data, *, actor):
             _int(l.cantidad) for l in suyas if l.tipo == 'ATRIBUCION'
         )
         for posterior in ctx.posteriores(fila):
-            for estructura_id, cantidad in quitado.items():
-                propio = ctx.atribuido.get((fila.id, estructura_id), 0) - cantidad
-                if ctx.atribuido.get((posterior.id, estructura_id), 0) > propio + max(libre_despues, 0):
-                    raise StructureProgressError(
-                        'ANNUL_BLOCKED',
-                        f'No se puede anular: {ctx.codigo_proceso(posterior).upper()} de '
-                        f'{ctx.estructuras[estructura_id].codigo} ya depende de este avance.',
-                        409,
-                    )
+            conflicto = _attribution_conflict(
+                ctx, fila, posterior,
+                anterior_changes={estructura_id: -cantidad for estructura_id, cantidad in quitado.items()},
+                libre=libre_despues,
+            )
+            if conflicto:
+                raise StructureProgressError('ANNUL_BLOCKED', f'No se puede anular: {conflicto}', 409)
         planes.append((fila, suyas, nuevo, despues))
 
     actor_id, actor_nombre = _actor(actor)

@@ -17,6 +17,7 @@ from sqlalchemy import func
 from db_config import db
 from models.notificacion import utc_now
 from models.soporte import REPORT_STATES, REPORT_TYPES, SoporteReporte
+from models.usuario import Usuario
 from services import notification_service
 from utils.schema_capabilities import get_schema_capabilities
 
@@ -76,6 +77,8 @@ def _path(value, limit=300):
 
 def _int(value, low, high):
     if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    if not low <= value <= high:
         return None
     value = int(value)
     return value if low <= value <= high else None
@@ -188,14 +191,9 @@ def create_report(user, data):
     if not isinstance(data, dict):
         raise SupportError('INVALID_REQUEST', 'Se requiere un objeto JSON.', 400)
     key = data.get('idempotency_key')
-    if key is not None:
-        key = _text(key, 80)
-        if key:
-            existing = SoporteReporte.query.filter_by(
-                autor_id=user.id, clave_idempotencia=key,
-            ).first()
-            if existing is not None:
-                return existing, False
+    if key is not None and (not isinstance(key, str) or not key.strip() or len(key.strip()) > 80):
+        raise SupportError('INVALID_REQUEST', 'La clave de reintento debe ser texto de 1 a 80 caracteres.', 400)
+    key = key.strip() if key is not None else None
     report_type = data.get('type')
     if report_type not in REPORT_TYPES:
         raise SupportError('INVALID_TYPE', 'Elige qué quieres reportar.', 400)
@@ -209,6 +207,15 @@ def create_report(user, data):
             f'El texto no puede superar {MAX_DESCRIPTION} caracteres.',
             400,
         )
+    # Per-author serialization makes the lookup and insert atomic. The low
+    # reporting rate keeps this lock short; no external I/O runs under it.
+    db.session.get(Usuario, user.id, with_for_update=True, populate_existing=True)
+    if key:
+        existing = SoporteReporte.query.filter_by(autor_id=user.id, clave_idempotencia=key).first()
+        if existing is not None:
+            if existing.tipo != report_type or existing.descripcion != description:
+                raise SupportError('IDEMPOTENCY_CONFLICT', 'La clave de reintento pertenece a otro reporte.', 409)
+            return existing, False
     context = clean_context(data.get('context'))
     now = utc_now()
     report = SoporteReporte(
@@ -279,7 +286,7 @@ def list_all(*, state=None, report_type=None, before_id=None, limit=PAGE_SIZE):
 
 
 def get_or_404(report_id):
-    report = db.session.get(SoporteReporte, report_id)
+    report = db.session.get(SoporteReporte, report_id, with_for_update=True, populate_existing=True)
     if report is None:
         raise SupportError('REPORT_NOT_FOUND', 'El reporte no existe.', 404)
     return report

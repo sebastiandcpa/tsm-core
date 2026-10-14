@@ -51,6 +51,10 @@ OT_HEADER_DRIVE_REVISION = '20261004_0086'
 PHOTO_DRIVE_SOURCES_REVISION = '20261005_0088'
 PHOTO_MATERIAL_DESTINATIONS_REVISION = '20261005_0089'
 PHOTO_MOVEMENT_REVISION = '20261006_0091'
+LABOR_SHEETS_REVISION = '20261009_0092'
+LABOR_HISTORY_REVISION = '20261009_0093'
+AUTH_SESSIONS_REVISION = '20261014_0094'
+ORDER_DISPATCH_REVISION = '20261014_0095'
 
 #: La revisión más antigua sobre la que esta versión del código puede servir.
 #: Por debajo, los modelos mapean sin condición columnas que la base no tiene
@@ -58,7 +62,9 @@ PHOTO_MOVEMENT_REVISION = '20261006_0091'
 #: ``CatalogoOTV5`` lee siempre): la base responde a ``SELECT 1`` pero leer una
 #: OT falla. Las revisiones posteriores son capacidades opcionales con rama
 #: degradada. Subir este mínimo cuando una migración deje de ser opcional.
-MINIMUM_SUPPORTED_REVISION = OT_FECHAS_DE_CIERRE_REVISION
+# This release publishes explicit dispatch dates in addition to revocable
+# cookie bindings. Migrate these additive tables before routing traffic here.
+MINIMUM_SUPPORTED_REVISION = ORDER_DISPATCH_REVISION
 
 _MIGRATIONS = Path(__file__).resolve().parents[1] / 'migrations' / 'versions'
 
@@ -136,6 +142,9 @@ class SchemaCapabilities:
     supports_photo_drive_sources: bool = False
     supports_photo_material_destinations: bool = False
     supports_photo_movement: bool = False
+    supports_labor_sheets: bool = False
+    supports_labor_history: bool = False
+    supports_order_dispatch: bool = False
 
 
 _capabilities_lock = Lock()
@@ -250,6 +259,9 @@ def _read_capabilities(engine):
         supports_photo_drive_sources=_at_least(revision, PHOTO_DRIVE_SOURCES_REVISION),
         supports_photo_material_destinations=_at_least(revision, PHOTO_MATERIAL_DESTINATIONS_REVISION),
         supports_photo_movement=_at_least(revision, PHOTO_MOVEMENT_REVISION),
+        supports_labor_sheets=_at_least(revision, LABOR_SHEETS_REVISION),
+        supports_labor_history=_at_least(revision, LABOR_HISTORY_REVISION),
+        supports_order_dispatch=_at_least(revision, ORDER_DISPATCH_REVISION),
     )
 
 

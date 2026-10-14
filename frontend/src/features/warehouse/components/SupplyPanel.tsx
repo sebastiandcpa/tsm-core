@@ -1,3 +1,4 @@
+import '../warehouse.css'
 import { useEffect, useMemo, useState } from 'react'
 import { ApiClientError } from '../../../shared/api/client'
 import {

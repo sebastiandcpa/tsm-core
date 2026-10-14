@@ -132,8 +132,8 @@ def reset_v5_route_cache():
         delattr(g, _V5_CACHE_KEY)
 
 
-def _load_v5_component_versions():
-    """Map every V5-linked component to its frozen route version, in one query.
+def _load_v5_component_versions(component_ids):
+    """Map only the components loaded for this request to frozen versions.
 
     Only ``id`` and ``ruta_version_id`` are read, and only for rows that
     actually carry a version, so the result stays small even when the
@@ -147,9 +147,13 @@ def _load_v5_component_versions():
     table = ComponenteOT.__table__
     version_column = table.c.ruta_version_id
     rows = db.session.execute(
-        select(table.c.id, version_column).where(version_column.is_not(None))
+        select(table.c.id, version_column).where(
+            table.c.id.in_(component_ids), version_column.is_not(None),
+        )
     ).all()
-    return {component_id: version_id for component_id, version_id in rows}
+    result = dict.fromkeys(component_ids)
+    result.update({component_id: version_id for component_id, version_id in rows})
+    return result
 
 
 def _load_v5_version_weights(version_ids):
@@ -249,18 +253,27 @@ def _v5_route_process_weights(
         cache = _v5_route_cache()
         if cache is not None:
             if cache['by_component'] is None:
-                cache['by_component'] = _load_v5_component_versions()
+                cache['by_component'] = {}
+            if cache['versions'] is None:
+                cache['versions'] = {}
+            if cache['manual'] is None:
+                cache['manual'] = set()
+            # Eager-loaded page/workspace components are already in the
+            # identity map. Batch them once, without scanning other OTs.
+            if component_id not in cache['by_component']:
+                from models.produccion import ComponenteOT
+                loaded_ids = {row.id for row in db.session.identity_map.values()
+                              if isinstance(row, ComponenteOT) and row.id is not None}
+                missing_ids = (loaded_ids | {component_id}) - cache['by_component'].keys()
+                additions = _load_v5_component_versions(sorted(missing_ids))
+                cache['by_component'].update(additions)
+                needed_versions = {value for value in additions.values() if value is not None} - cache['versions'].keys()
+                if needed_versions:
+                    cache['versions'].update(_load_v5_version_weights(sorted(needed_versions)))
+                    cache['manual'].update(_load_v5_manual_versions(sorted(needed_versions)))
             version_id = cache['by_component'].get(component_id)
             if version_id is None:
                 return None
-            if cache['versions'] is None:
-                cache['versions'] = _load_v5_version_weights(
-                    sorted(set(cache['by_component'].values()))
-                )
-            if cache['manual'] is None:
-                cache['manual'] = _load_v5_manual_versions(
-                    sorted(set(cache['by_component'].values()))
-                )
             manual = version_id in cache['manual']
             weights = cache['versions'].get(version_id)
             return (dict(weights) if weights is not None else {}), manual

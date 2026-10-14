@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { Route, Routes } from 'react-router-dom'
+import { DataMemoryRouter } from '../../test/DataMemoryRouter'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { OrderFormPage } from './OrderFormPage'
 import { OrderOriginSection } from './components/OrderOriginSection'
@@ -89,12 +90,12 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 
 function renderCreate() {
   render(
-    <MemoryRouter initialEntries={['/orders/new']}>
+    <DataMemoryRouter initialEntries={['/orders/new']}>
       <Routes>
         <Route path="/orders/new" element={<OrderFormPage mode="create" />} />
         <Route path="/orders/:orderId" element={<p>Detalle</p>} />
       </Routes>
-    </MemoryRouter>,
+    </DataMemoryRouter>,
   )
   return userEvent.setup({ delay: null })
 }
@@ -230,12 +231,12 @@ describe('Editar OT con un PDF cargado después', () => {
       ],
     }), existing)
     render(
-      <MemoryRouter initialEntries={['/orders/9/edit']}>
+      <DataMemoryRouter initialEntries={['/orders/9/edit']}>
         <Routes>
           <Route path="/orders/:orderId/edit" element={<OrderFormPage mode="edit" />} />
           <Route path="/orders/:orderId" element={<p>Detalle</p>} />
         </Routes>
-      </MemoryRouter>,
+      </DataMemoryRouter>,
     )
     const actor = userEvent.setup({ delay: null })
     await waitFor(() => expect(field('Término de fabricación').value).toBe('2026-09-13'))

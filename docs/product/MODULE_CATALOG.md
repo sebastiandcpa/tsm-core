@@ -1,203 +1,151 @@
-# TSM Core — Module Catalog
+# Catálogo vigente de módulos de TSM Core
 
-> Status: CURRENT · Last verified against source: 2026-09-04
-> Primary sources: `frontend/src/features/*`, `frontend/src/app/router/AppRoutes.tsx`,
-> `backend/controllers/api_v1_controller.py`, `backend/utils/rbac_catalog.py`
->
-> One entry per real, routed React module. For business-rule detail see
-> [`BUSINESS_RULES.md`](BUSINESS_RULES.md); for API detail see
-> [`../api/API_OVERVIEW.md`](../api/API_OVERVIEW.md).
+Estado CURRENT en código · Revisión documental del 7 de octubre de 2026
 
-## Authentication
+El catálogo tiene 14 entradas de módulo, incluyendo Producción por OT como detalle especializado. La navegación principal ofrece 13 entradas; login, perfil, ayuda, avisos y contenido de OT son capacidades transversales. La existencia de un permiso no equivale a una función implementada. La disponibilidad en el entorno requiere esquema, configuración y acceso efectivo.
 
-- **Purpose:** sign in/out; establish the session the rest of the SPA relies on.
-- **Primary user:** everyone.
-- **Route:** `/login` (public). Unauthenticated visits to any other route
-  redirect here client-side.
-- **Inputs:** username, password.
-- **Outputs:** Flask-Login session cookie.
-- **API:** `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`,
-  `GET /api/v1/auth/me` (all unauthenticated-callable by design).
-- **Permissions:** none required to reach the form; the account itself must
-  be `activo`.
-- **Maturity:** CURRENT, complete for its scope.
-- **Known limitations:** no password-reset flow, no MFA, no rate-limit
-  specific to login beyond the global limiter config (verify in
-  [`../architecture/SECURITY_AND_RBAC.md`](../architecture/SECURITY_AND_RBAC.md)).
+Para presentación y capacitación utiliza el [paquete de lanzamiento](../launch/README.md). Las revisiones técnicas anteriores se conservan como [antecedente](../history/before-2026-10-07/product/MODULE_CATALOG.md).
 
 ## Dashboard
 
-- **Purpose:** one-screen operational supervision — what needs attention now.
-- **Primary user:** Supervisor, Gerencia, anyone with `ot.view`.
-- **Route:** `/dashboard` (default landing route).
-- **Inputs:** none from the user beyond an implicit 15-second auto-refresh.
-- **Outputs:** command strip (OT activas / Sin Packing List / Abastecimiento
-  pendiente / Fuera de fecha), a secondary metric line (avance físico, kg
-  avanzado/pendiente, kg despachado, pendiente galvanizado), a "Producción por
-  OT" table, an alerts panel, an "Avance por proceso" panel, and a compact
-  Warehouse supplies panel.
-- **Data sources:** `GET /api/v1/dashboard` — a single cached read model
-  aggregating `catalogo_ot`, `componentes_ot`, `avance_elemento_proceso` (via
-  `production_progress.py`) and warehouse supply state.
-- **Key actions:** links out to Orders, a specific OT workspace, and
-  Warehouse. No mutation.
-- **Dependencies:** the production-progress and warehouse-progress services
-  (shared with every other module — one formula, per Master Blueprint §5.4).
-- **Permissions:** `ot.view`.
-- **Maturity:** CURRENT, actively developed this session (KPI set expanded
-  with real, previously-unexposed backend fields — see
-  [`DASHBOARD_INFORMATION_MODEL.md`](DASHBOARD_INFORMATION_MODEL.md)).
-- **Known limitations:** capped to the 12 most recent active OTs per list
-  (API contract); no drill-down beyond linking out; every metric can
-  legitimately read zero when no OT has an imported Packing List yet — this
-  is real data, not a bug (documented explicitly in the KPI doc so a future
-  agent doesn't "fix" it by inventing numbers).
+Situación actual, avance, períodos y OT con filtros, alertas y gráficos operativos.
 
-## Orders (Órdenes)
+- Ruta: `/dashboard`.
+- Permiso de entrada: `dashboard.view`.
+- Perfiles base: Administrador del sistema, Producción Oficina, Planeamiento, Almacén, Logística, Calidad, Comercial, Gerencia, Administración.
+- Límites y controles: Horas y costos dependen del permiso específico y de datos disponibles.
+- Evidencia: [frontend/src/features/dashboard/DashboardPage.tsx](../../frontend/src/features/dashboard/DashboardPage.tsx), [backend/controllers/api_v1_controller.py](../../backend/controllers/api_v1_controller.py), [backend/tests/test_dashboard_analytics.py](../../backend/tests/test_dashboard_analytics.py). La referencia de pruebas acredita cobertura existente; su ejecución no forma parte de esta revisión documental.
 
-- **Purpose:** find, understand and enter a Work Order.
-- **Primary user:** everyone with `ot.view`.
-- **Routes:** `/orders` (catalog), `/orders/:id` (summary).
-- **Inputs:** search text, status tab filter, pagination.
-- **Outputs:** paginated OT table with per-state counts, and a read-only
-  order summary page.
-- **Data sources:** `GET /api/v1/orders`, `GET /api/v1/orders/<id>`.
-- **Key actions:** open an order; no create/edit/archive in the SPA (those
-  mutations exist only via the legacy `POST /catalogo-ot/guardar` and
-  `POST /catalogo-ot/eliminar/<id>` routes, not called by React).
-- **Permissions:** `ot.view`.
-- **Maturity:** CURRENT for read; mutation is a real gap (see
-  [`../architecture/TSM_CORE_IMPLEMENTATION_GAPS.md`](../architecture/TSM_CORE_IMPLEMENTATION_GAPS.md)).
-- **Known limitations:** no create/edit/archive UI at all today.
+## Órdenes de trabajo
 
-## Production — Ejecución (Execution queue)
+Consulta, creación y edición; PDF de origen revisado; alcance, evidencia, horas e historial dentro de la OT.
 
-- **Purpose:** the fabrication work queue — what's available to work, with
-  progress, readiness and weight.
-- **Primary user:** Supervisor de Producción.
-- **Route:** `/production`.
-- **Inputs:** search, status filter, pagination.
-- **Outputs:** a dense queue table (OT/client, description, preparation
-  counts, route process chips with mini progress bars, physical progress,
-  kg, due date, status).
-- **Data sources:** `GET /api/v1/production/orders`.
-- **Key actions:** open an OT's workspace. No mutation.
-- **Permissions:** `production.view`.
-- **Maturity:** CURRENT for read.
-- **Known limitations:** entirely read-only; this is the module most
-  affected by Gap P0-01 (no execution surface for the operator).
+- Ruta: `/orders`.
+- Permiso de entrada: `ot.view`.
+- Perfiles base: Administrador del sistema, Producción Oficina, Producción Planta, Planeamiento, Almacén, Logística, Calidad, Comercial, Gerencia, Administración.
+- Límites y controles: Cada pestaña y acción tiene su autorización. Crear y editar requieren permisos distintos de consultar.
+- Evidencia: [frontend/src/features/orders/OrderWorkspacePage.tsx](../../frontend/src/features/orders/OrderWorkspacePage.tsx), [backend/controllers/api_v1_controller.py](../../backend/controllers/api_v1_controller.py), [backend/tests/test_api_v1_orders_mutations.py](../../backend/tests/test_api_v1_orders_mutations.py). La referencia de pruebas acredita cobertura existente; su ejecución no forma parte de esta revisión documental.
 
-## Production — Seguimiento (Tracking)
+## Producción
 
-- **Purpose:** cross-OT supervisor monitoring — attention/exception view
-  across all active orders.
-- **Primary user:** Supervisor de Producción, Gerencia.
-- **Route:** `/production/tracking`.
-- **Inputs:** search, an "attention" filter (`all` / `attention` / `delayed`
-  / `unprepared`).
-- **Outputs:** active-order list, aggregate process-progress panel, real
-  alerts panel.
-- **Data sources:** `GET /api/v1/production/tracking`.
-- **Permissions:** `production.summary.view`.
-- **Maturity:** CURRENT for read.
+Consulta global de OT y procesos con avance y condiciones de atención.
 
-## Production OT (per-order workspace)
+- Ruta: `/production`.
+- Permiso de entrada: `production.tracking.view`.
+- Perfiles base: Administrador del sistema, Producción Oficina.
+- Límites y controles: El acceso global y el detalle de producción por OT se controlan por separado.
+- Evidencia: [frontend/src/features/production/ProductionPage.tsx](../../frontend/src/features/production/ProductionPage.tsx), [backend/controllers/api_v1_controller.py](../../backend/controllers/api_v1_controller.py), [backend/tests/test_api_v1_production_tracking.py](../../backend/tests/test_api_v1_production_tracking.py). La referencia de pruebas acredita cobertura existente; su ejecución no forma parte de esta revisión documental.
 
-- **Purpose:** the master workspace for one OT — identity, route, KPI strip,
-  Packing List rail, component/process matrix.
-- **Primary user:** Supervisor de Producción.
-- **Route:** `/production/orders/:id`.
-- **Inputs:** optional `packing_list_id` selector.
-- **Outputs:** OT identity strip, route stepper, KPI strip (lot progress,
-  planned/advanced weight, ABA/compras), Packing List rail, dynamic
-  process-column matrix (real components, real per-process progress).
-- **Data sources:** `GET /api/v1/production/orders/<id>`.
-- **Key actions:** select a different Packing List; open the photo report
-  dialog (permission-gated). No cell edits, no import, no route
-  configuration, no personnel assignment — all read-only.
-- **Permissions:** `production.view`; `reports.generate` additionally gates
-  the photo-report entry point.
-- **Maturity:** CURRENT for read (PASS on `PRODUCTION_OT_READ_PARITY`,
-  `MATRIX_PARITY`, `ROUTE_PARITY` per the (superseded but still evidentially
-  useful) `docs/PRODUCTION_OT_REACT_PARITY_AUDIT.md`); every mutation
-  capability is BLOCKED — no versioned contract exists.
-- **Known limitations:** the single biggest surface gap in the product. See
-  [`../architecture/PRODUCTION_EXECUTION_ARCHITECTURE.md`](../architecture/PRODUCTION_EXECUTION_ARCHITECTURE.md).
+## Producción por OT
 
-## Warehouse (Almacén)
+PL, matriz componente/proceso, rutas, asignaciones, sesiones, avance, fechas e incidencias.
 
-- **Purpose:** track and update the readiness of purchased/supplied
-  components (`PERNERIA`) per OT.
-- **Primary user:** Responsable de Almacén.
-- **Route:** `/warehouse`.
-- **Inputs:** OT selector (dropdown), search, state tabs, per-item state
-  `<select>` (when permitted).
-- **Outputs:** catalog-level readout (OTs with requirements / pending / en
-  gestión / disponibles / no comprados), then a drill-down per-OT supply
-  table with a real inline state-change control.
-- **Data sources:** `GET /api/v1/warehouse/orders`,
-  `GET /api/v1/warehouse/orders/<id>/supplies`.
-- **Key actions:** **the only fully wired, real mutation in the current
-  SPA outside Users/Profile** — `PUT /api/mes/almacen/componentes/<id>/estado`
-  (a legacy-prefixed but live and actively used endpoint), with
-  optimistic-concurrency `expected_version`.
-- **Permissions:** `ot.view` for reads; `warehouse.movements.create` gates
-  the state-change control (hidden, not just disabled, for users without it).
-- **Maturity:** CURRENT, including the one real write path.
-- **Known limitations:** "avance de abastecimiento" is a workflow-maturity
-  score, not inventory — see
-  [`../architecture/WAREHOUSE_ARCHITECTURE.md`](../architecture/WAREHOUSE_ARCHITECTURE.md).
-  No formal Requirement/delivery entity (V5.7, not built).
+- Ruta: `/production/orders/:orderId`.
+- Permiso de entrada: `production.order.view`.
+- Perfiles base: Administrador del sistema, Producción Oficina.
+- Límites y controles: Las acciones exigen permisos de edición, ruta, asignación o incidencia. La escritura respeta historial, versión y cierre.
+- Evidencia: [frontend/src/features/orders/OrderDomainPage.tsx](../../frontend/src/features/orders/OrderDomainPage.tsx), [backend/controllers/production_execution_controller.py](../../backend/controllers/production_execution_controller.py), [backend/tests/test_execution_api.py](../../backend/tests/test_execution_api.py). La referencia de pruebas acredita cobertura existente; su ejecución no forma parte de esta revisión documental.
 
-## Reports (Reportes)
+## Planeamiento
 
-- **Purpose:** generate and consult OT-level reports.
-- **Primary user:** anyone with `reports.view`; generation needs `reports.generate`.
-- **Route:** `/reports`.
-- **Inputs:** search; per-row "Fotográfico" action button.
-- **Outputs:** a capability grid (1 available, 4 explicitly "Próximamente" —
-  never presented as functional), an OT table, and a photo-report dialog
-  (photo selection grouped by process, 20-image cap, opens the generated
-  HTML in a new tab).
-- **Data sources:** `GET /api/v1/reports/orders`,
-  `POST /api/v1/production/orders/<id>/photo-report`,
-  `GET /reporte/api/fotos/<id>` (legacy-prefixed but live, used by the dialog).
-- **Permissions:** `reports.view`, `reports.generate`.
-- **Maturity:** CURRENT for the photographic report; the other four report
-  types are UI placeholders, honestly labeled.
-- **Known limitations:** requires Google Drive configured; if not, the API
-  returns 503 and the dialog surfaces that.
+Plan general, prioridad, compromiso, reprogramación con motivo y fechas y kg por proceso; consulta de carga.
 
-## Profile (Perfil)
+- Ruta: `/planning`.
+- Permiso de entrada: `planning.view`.
+- Perfiles base: Administrador del sistema, Planeamiento.
+- Límites y controles: Requiere el esquema de planificación. Guardar plan general y programación son acciones separadas.
+- Evidencia: [frontend/src/features/planning/PlanningPage.tsx](../../frontend/src/features/planning/PlanningPage.tsx), [backend/controllers/planning_controller.py](../../backend/controllers/planning_controller.py), [backend/tests/test_planning_module.py](../../backend/tests/test_planning_module.py). La referencia de pruebas acredita cobertura existente; su ejecución no forma parte de esta revisión documental.
 
-- **Purpose:** self-service account data and password change.
-- **Primary user:** any authenticated user.
-- **Route:** `/profile`.
-- **Data sources:** `GET/PUT /api/v1/profile`, `PUT /api/v1/profile/password`.
-- **Key actions:** real mutation — update own name/username, change own
-  password (current-password verification, new/confirm match check).
-- **Permissions:** authenticated session only (no RBAC permission gate — any
-  logged-in user can edit their own profile).
-- **Maturity:** CURRENT, complete.
+## Personal de producción
 
-## User / Access Management (Gestión de accesos)
+Altas, edición, estado activo, puestos, historial y eliminación condicionada a referencias.
 
-- **Purpose:** administer user accounts and role assignment.
-- **Primary user:** `administrador_sistema`.
-- **Route:** `/settings`.
-- **Data sources:** `GET/POST /api/v1/users`, `PUT /api/v1/users/<id>`.
-- **Key actions:** real mutation — create user, edit user (name, username,
-  active flag, roles), with server-side guards against an admin deactivating
-  or de-roling their own account.
-- **Permissions:** `users.manage`.
-- **Maturity:** CURRENT, complete for the scope shown (no role/permission
-  catalog editor — roles are assigned from the fixed catalog, not created
-  here).
+- Ruta: `/production-personnel`.
+- Permiso de entrada: `users.manage`.
+- Perfiles base: Administrador del sistema.
+- Límites y controles: Jornal y horas base exigen production.personnel.rate.manage. Las referencias históricas se conservan.
+- Evidencia: [frontend/src/features/production-personnel/ProductionPersonnelPage.tsx](../../frontend/src/features/production-personnel/ProductionPersonnelPage.tsx), [backend/controllers/produccion_controller.py](../../backend/controllers/produccion_controller.py), [backend/tests/test_personnel_directory_safety.py](../../backend/tests/test_personnel_directory_safety.py). La referencia de pruebas acredita cobertura existente; su ejecución no forma parte de esta revisión documental.
 
-## Not modules (explicitly out of this list)
+## Control de asistencia
 
-Planeamiento, Calidad, Logística and Comercial have RBAC permissions defined
-and are named in the Operating Model, but have **no route, no page, and no
-API** in the current frontend — they are not "hidden" placeholders, they
-simply do not exist as UI today. Do not add them to this catalog until a real
-route exists.
+Jornada, Planilla, Histórico, Incidencias y Configuración; marcaciones, calendario, ajustes, revisión de períodos y exportaciones.
+
+- Ruta: `/attendance`.
+- Permiso de entrada: `attendance.view`.
+- Perfiles base: Administrador del sistema, Gerencia, Administración, Recursos Humanos.
+- Límites y controles: Padrón y turnos, justificaciones, aprobación y terminales tienen permisos separados. Integración Hikvision configurada para recibir eventos.
+- Evidencia: [frontend/src/features/attendance/AttendancePage.tsx](../../frontend/src/features/attendance/AttendancePage.tsx), [backend/controllers/attendance_controller.py](../../backend/controllers/attendance_controller.py), [backend/tests/test_attendance_timesheet.py](../../backend/tests/test_attendance_timesheet.py). La referencia de pruebas acredita cobertura existente; su ejecución no forma parte de esta revisión documental.
+
+## Tareo de producción
+
+Registro diario de horas por persona y OT/proceso o centro de costo, carga por lotes, tramos, estructuras opcionales y correcciones.
+
+- Ruta: `/labor`.
+- Permiso de entrada: `production.labor.view`.
+- Perfiles base: Administrador del sistema, Producción Planta, Planeamiento, Gerencia.
+- Límites y controles: Consultar, gestionar, revisar diferencias y ver costos son permisos distintos. Un vínculo con varias estructuras no multiplica horas.
+- Evidencia: [frontend/src/features/labor/LaborPage.tsx](../../frontend/src/features/labor/LaborPage.tsx), [backend/controllers/production_labor_controller.py](../../backend/controllers/production_labor_controller.py), [backend/tests/test_production_labor_intervals.py](../../backend/tests/test_production_labor_intervals.py). La referencia de pruebas acredita cobertura existente; su ejecución no forma parte de esta revisión documental.
+
+## Fotografías de planta
+
+Archivo diario, carga, sincronización explícita de Drive, selección múltiple, imagen completa, personas y captura, cruce de tareo y destino de material.
+
+- Ruta: `/labor/photos`.
+- Permiso de entrada: `production.labor.view` + `photos.view`.
+- Perfiles base: Administrador del sistema, Planeamiento, Gerencia.
+- Límites y controles: Además de consultar tareo requiere photos.view. Identificar, corregir y enviar requieren gestionar tareo. Enviar mueve el original a la OT.
+- Evidencia: [frontend/src/features/labor/PhotoInboxPage.tsx](../../frontend/src/features/labor/PhotoInboxPage.tsx), [backend/controllers/photo_inbox_controller.py](../../backend/controllers/photo_inbox_controller.py), [backend/tests/test_photo_movement.py](../../backend/tests/test_photo_movement.py). La referencia de pruebas acredita cobertura existente; su ejecución no forma parte de esta revisión documental.
+
+## Comparación de horas
+
+Marcador frente a horas de producción por persona y día, diferencias y personas sin vínculo.
+
+- Ruta: `/hours-comparison`.
+- Permiso de entrada: `attendance.labor.compare`.
+- Perfiles base: Administrador del sistema.
+- Límites y controles: No corrige automáticamente fuentes. Vincular padrones requiere también attendance.manage.
+- Evidencia: [frontend/src/features/hours-comparison/HoursComparisonPage.tsx](../../frontend/src/features/hours-comparison/HoursComparisonPage.tsx), [backend/controllers/attendance_controller.py](../../backend/controllers/attendance_controller.py), [backend/tests/test_attendance_labor_comparison.py](../../backend/tests/test_attendance_labor_comparison.py). La referencia de pruebas acredita cobertura existente; su ejecución no forma parte de esta revisión documental.
+
+## Almacén
+
+Consulta y filtros de abastecimiento por OT, componentes de suministro y actualización auditada de estado.
+
+- Ruta: `/warehouse`.
+- Permiso de entrada: `warehouse.view`.
+- Perfiles base: Administrador del sistema, Almacén.
+- Límites y controles: Alcance actual de estado de suministro. Inventario, Kardex y entregas parciales formalizadas continúan pendientes.
+- Evidencia: [frontend/src/features/warehouse/WarehousePage.tsx](../../frontend/src/features/warehouse/WarehousePage.tsx), [backend/controllers/api_v1_controller.py](../../backend/controllers/api_v1_controller.py), [backend/tests/test_work_order_integrity.py](../../backend/tests/test_work_order_integrity.py). La referencia de pruebas acredita cobertura existente; su ejecución no forma parte de esta revisión documental.
+
+## Requerimientos
+
+Compras y servicios vinculados a OT; consulta, creación, edición, cambio de estado, eliminación autorizada y Excel.
+
+- Ruta: `/requirements`.
+- Permiso de entrada: `requirements.view`.
+- Perfiles base: Administrador del sistema, Producción Oficina, Logística.
+- Límites y controles: Cada acción tiene su propio permiso. Logística edita y actualiza requerimientos existentes; crear y eliminar están separados.
+- Evidencia: [frontend/src/features/requirements/RequirementsPage.tsx](../../frontend/src/features/requirements/RequirementsPage.tsx), [backend/controllers/requirements_controller.py](../../backend/controllers/requirements_controller.py), [backend/tests/test_requirements.py](../../backend/tests/test_requirements.py). La referencia de pruebas acredita cobertura existente; su ejecución no forma parte de esta revisión documental.
+
+## Reportes
+
+Catálogo de OT y acceso al estudio del reporte fotográfico para preparar su impresión o exportación.
+
+- Ruta: `/reports`.
+- Permiso de entrada: `reports.view`.
+- Perfiles base: Administrador del sistema, Comercial.
+- Límites y controles: Reporte fotográfico disponible. Seis tipos adicionales aparecen como próximos; exportaciones de asistencia y requerimientos están en sus módulos.
+- Evidencia: [frontend/src/features/reports/ReportsPage.tsx](../../frontend/src/features/reports/ReportsPage.tsx), [backend/controllers/api_v1_controller.py](../../backend/controllers/api_v1_controller.py), [backend/tests/test_photo_report_templates.py](../../backend/tests/test_photo_report_templates.py). La referencia de pruebas acredita cobertura existente; su ejecución no forma parte de esta revisión documental.
+
+## Administración
+
+Gestión de usuarios, roles asignados y acceso a módulos, actividad de cuentas, restablecimiento de contraseña y buzón de soporte.
+
+- Ruta: `/settings`.
+- Permiso de entrada: `users.manage`.
+- Perfiles base: Administrador del sistema.
+- Límites y controles: Administración técnica corresponde al perfil Administrador del sistema. Atender soporte requiere support.manage.
+- Evidencia: [frontend/src/features/users/SettingsPage.tsx](../../frontend/src/features/users/SettingsPage.tsx), [backend/controllers/api_v1_controller.py](../../backend/controllers/api_v1_controller.py), [backend/tests/test_support_center.py](../../backend/tests/test_support_center.py). La referencia de pruebas acredita cobertura existente; su ejecución no forma parte de esta revisión documental.
+
+## Capacidades transversales
+
+Alcance de OT, preparación de Packing Lists, consulta y publicación de evidencia, mensajes, incidencias, historial, cierre de fabricación, reporte fotográfico dentro de OT, perfil, restablecimiento de contraseña, notificaciones y recorrido de bienvenida se explican en la [presentación general](../launch/PRESENTACION_GENERAL.md). Cada una conserva sus permisos y dependencias; ver la [matriz](../launch/MATRIZ_ACCESOS.md).

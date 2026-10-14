@@ -1,3 +1,4 @@
+import './production.css'
 import { useEffect, useState, type FormEvent } from 'react'
 import { moduleDescription } from '../../app/layouts/AppSidebar'
 import { ApiClientError } from '../../shared/api/client'
@@ -5,7 +6,7 @@ import { getProductionTracking } from './api'
 import { Icon } from '../../shared/ui/Icon'
 import { FilterMenu } from '../../shared/ui/FilterMenu'
 import { ContextFilterPanel } from '../../shared/ui/ContextFilterPanel'
-import { EmptyState, ErrorState, SkeletonTable } from '../../shared/ui/PageState'
+import { EmptyState, ErrorState, SkeletonSummary, SkeletonTable } from '../../shared/ui/PageState'
 import { ProductionQueueRow } from './components/ProductionQueueRow'
 import type {
   ProductionTrackingAttention,
@@ -60,8 +61,10 @@ export function ProductionPage() {
     event.preventDefault(); setSearch(searchInput.trim())
   }
 
+  const hasInsights = !loading && !error && (data.processes.length > 0 || data.alerts.length > 0)
+
   return (
-    <section className="page tracking-page" aria-label="Seguimiento general de producción">
+    <section className="page tracking-page" aria-label="Seguimiento general de producción" aria-busy={loading || undefined}>
       <header className="page-header">
         <div>
           <h1 className="page-title">Producción</h1>
@@ -70,7 +73,7 @@ export function ProductionPage() {
         <span className="page-header__note"><Icon name="production" /> Seguimiento de planta</span>
       </header>
 
-      <section className="summary-strip" aria-label="Resumen de producción">
+      {loading ? <SkeletonSummary label="Cargando resumen de producción" /> : !error && <section className="summary-strip" aria-label="Resumen de producción">
         <div className="summary-cell summary-cell--dark">
           <span>OTs en proceso</span>
           <strong>{data.summary.active_orders}</strong>
@@ -89,20 +92,20 @@ export function ProductionPage() {
         <div className={`summary-cell ${data.summary.delayed_orders > 0 ? 'is-danger' : 'is-positive'}`}>
           <span><i aria-hidden="true" />Fuera de fecha</span>
           <strong>{data.summary.delayed_orders}</strong>
-          <small>{data.summary.delayed_orders > 0 ? 'Requiere replanificación' : 'Al día'}</small>
+          <small>{data.summary.active_orders === 0 ? 'Sin OT activas' : data.summary.delayed_orders > 0 ? 'Requiere replanificación' : 'Al día'}</small>
         </div>
         <div className="summary-cell">
           <span>Kg avanzados</span>
           <strong>{number.format(data.summary.advanced_weight_kg)}</strong>
           <small>sobre {number.format(data.summary.total_weight_kg)} kg totales</small>
         </div>
-      </section>
+      </section>}
 
-      <div className="tracking-workspace">
+      <div className={`tracking-workspace${hasInsights ? '' : ' is-single-column'}`}>
         <section className="monitoring-panel" aria-label="Órdenes activas en seguimiento">
           <header className="panel-header">
             <p>Órdenes activas</p>
-            <small>{data.meta.filtered} de {data.meta.total_active}</small>
+            <small>{loading ? 'Actualizando…' : error ? 'Datos no disponibles' : `${data.meta.filtered} de ${data.meta.total_active}`}</small>
           </header>
           <form className="workspace-toolbar tracking-toolbar" onSubmit={submitSearch} role="search">
             <label className="toolbar-search">
@@ -131,7 +134,11 @@ export function ProductionPage() {
           </form>
           {loading && <SkeletonTable rows={8} />}
           {!loading && error && <ErrorState message={error} retry={() => setReloadKey((key) => key + 1)} />}
-          {!loading && !error && data.orders.length === 0 && <EmptyState title="No hay OTs con estos filtros" message="Ajusta la búsqueda o el criterio de atención." />}
+          {!loading && !error && data.orders.length === 0 && <EmptyState
+            title={search || attention !== 'all' ? 'Sin resultados' : 'No hay OT en seguimiento'}
+            message={search || attention !== 'all' ? 'Ninguna OT coincide con los filtros aplicados.' : 'No se encontraron órdenes activas para mostrar.'}
+            action={search || attention !== 'all' ? <button type="button" className="button button--secondary" onClick={() => { setSearchInput(''); setSearch(''); setAttention('all') }}>Restablecer filtros</button> : undefined}
+          />}
           {!loading && !error && data.orders.length > 0 && (
             <div className="data-table-scroll tracking-table-scroll">
               <table className="data-table production-queue-table tracking-table">
@@ -155,7 +162,7 @@ export function ProductionPage() {
           )}
         </section>
 
-        {(data.processes.length > 0 || data.alerts.length > 0) && <aside className="tracking-insights" aria-label="Indicadores complementarios">
+        {hasInsights && <aside className="tracking-insights" aria-label="Indicadores complementarios">
           <section className="tracking-insight-panel">
             <header className="panel-header"><p>Avance por proceso</p><small>{data.processes.length} procesos</small></header>
             {data.processes.length > 0 ? <div className="tracking-process-summary">{data.processes.map((process) => (

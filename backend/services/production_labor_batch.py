@@ -34,6 +34,9 @@ def register_batch(values, *, actor_id):
                 created = Labor._register_day_hours(row, actor_id=actor_id)
         except ProductionLaborError as exc:
             raise ProductionLaborError(f'Fila {index + 1}: {exc}', code=exc.code) from exc
+        # Los nuevos registros necesitan su identidad antes de deduplicarlos;
+        # None no distingue dos personas ni jornal de horas suplementarias.
+        db.session.flush()
         records.update({record.id: record for record in created})
     finish_operation(operation, list(records.values()))
     return list(records.values())

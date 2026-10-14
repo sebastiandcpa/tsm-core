@@ -1,5 +1,5 @@
 import { createRoot } from 'react-dom/client'
-import { MemoryRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { createMemoryRouter, RouterProvider, Navigate, Route, Routes } from 'react-router-dom'
 import '@fontsource/figtree/latin-400.css'
 import '@fontsource/figtree/latin-500.css'
 import '@fontsource/figtree/latin-600.css'
@@ -116,8 +116,7 @@ window.fetch = async (input, init) => {
 
 const user = { id: 1, display_name: 'Usuario de ejemplo', roles: ['administrador_sistema'],
   permissions: ['production.labor.view', 'production.labor.manage', 'production.labor.audit'] }
-createRoot(document.getElementById('root')!).render(
-  <MemoryRouter initialEntries={['/labor']}>
+const previewRouter = createMemoryRouter([{ path: '*', element: (
     <SessionProvider user={user}>
       <AppShell user={user}>
         <p style={{ margin: '0 0 16px', color: 'var(--tsm-fg-secondary)', fontSize: 12 }}>
@@ -129,5 +128,5 @@ createRoot(document.getElementById('root')!).render(
         </Routes>
       </AppShell>
     </SessionProvider>
-  </MemoryRouter>,
-)
+)}], { initialEntries: ['/labor'] })
+createRoot(document.getElementById('root')!).render(<RouterProvider router={previewRouter} />)

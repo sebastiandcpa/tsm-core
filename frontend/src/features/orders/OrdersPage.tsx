@@ -1,6 +1,7 @@
+import './orders.css'
 import { useEffect, useState, type FormEvent } from 'react'
 import { moduleDescription } from '../../app/layouts/AppSidebar'
-import { Link, useLocation } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { getOrders, type OrderCatalogSummary } from './api'
 import { Icon } from '../../shared/ui/Icon'
 import { ApiErrorState, EmptyState, SkeletonTable } from '../../shared/ui/PageState'
@@ -11,6 +12,7 @@ import { useCan } from '../../shared/session'
 import { orderPath } from './orderRef'
 import { OrderNoteIndicator } from './components/OrderNoteIndicator'
 import { ContextFilterPanel } from '../../shared/ui/ContextFilterPanel'
+import { ordersListState, preferredOrdersView, saveOrdersView, type OrdersView, type StatusFilter } from './ordersListState'
 
 const PAGE_SIZE = 25
 
@@ -82,8 +84,6 @@ function CardProgress({ label, value, tone }: { label: string; value: number; to
   )
 }
 
-type StatusFilter = '' | 'No Empezado' | 'En Proceso' | 'Terminado' | 'fuera_de_fecha'
-
 interface CatalogKpi {
   id: string
   label: string
@@ -126,30 +126,37 @@ function catalogKpis(summary: OrderCatalogSummary): CatalogKpi[] {
 }
 
 export function OrdersPage() {
-  const location = useLocation()
-  const initialSearch = new URLSearchParams(location.search).get('search')?.trim() ?? ''
+  const [params, setParams] = useSearchParams()
+  const [preferredView, setPreferredView] = useState(preferredOrdersView)
+  const { page, search, status, startFrom, startTo, view } = ordersListState(params, preferredView)
+  const returnState = { ordersReturnTo: `/orders${params.size ? `?${params}` : ''}` }
   const canCreateOt = useCan('ot.create')
   const canEditNotes = useCan('ot.note.edit')
   const [orders, setOrders] = useState<OrderListItem[]>([])
   const [meta, setMeta] = useState<PageMeta | null>(null)
   const [summary, setSummary] = useState<OrderCatalogSummary | null>(null)
-  const [page, setPage] = useState(1)
-  const [searchInput, setSearchInput] = useState(initialSearch)
-  const [startFrom, setStartFrom] = useState('')
-  const [startTo, setStartTo] = useState('')
-  const [search, setSearch] = useState(initialSearch)
+  const [searchInput, setSearchInput] = useState(search)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<Error | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
-  const [view, setView] = useState<'cards' | 'table'>('table')
-  const [status, setStatus] = useState<StatusFilter>('')
+  useEffect(() => { setSearchInput(search) }, [search])
 
-  useEffect(() => {
-    const term = new URLSearchParams(location.search).get('search')?.trim() ?? ''
-    setSearchInput(term)
-    setSearch(term)
-    setPage(1)
-  }, [location.search])
+  function updateQuery(changes: Record<string, string | number>, replace = false) {
+    setParams((current) => {
+      const next = new URLSearchParams(current)
+      Object.entries(changes).forEach(([key, value]) => {
+        if (value === '' || (key === 'page' && value === 1)) next.delete(key)
+        else next.set(key, String(value))
+      })
+      return next
+    }, { replace })
+  }
+
+  function changeView(next: OrdersView) {
+    setPreferredView(next)
+    saveOrdersView(next)
+    updateQuery({ view: next })
+  }
 
   function applyNote(orderId: number, note: OrderNote | null) {
     setOrders((current) => current.map((order) => (
@@ -180,8 +187,7 @@ export function OrdersPage() {
   const recentOrders = orders
 
   function applyStatus(next: StatusFilter) {
-    setStatus((current) => (current === next ? '' : next))
-    setPage(1)
+    updateQuery({ status: status === next ? '' : next, page: 1 })
   }
 
   const activeKpiLabel = summary
@@ -190,29 +196,21 @@ export function OrdersPage() {
 
   function submitSearch(event: FormEvent) {
     event.preventDefault()
-    setPage(1)
-    setSearch(searchInput.trim())
+    updateQuery({ search: searchInput.trim(), page: 1 })
   }
 
   function clearSearch() {
     setSearchInput('')
-    setSearch('')
-    setPage(1)
+    updateQuery({ search: '', page: 1 })
   }
 
   function clearDateRange() {
-    setStartFrom('')
-    setStartTo('')
-    setPage(1)
+    updateQuery({ start_from: '', start_to: '', page: 1 })
   }
 
   function resetFilters() {
-    setStatus('')
     setSearchInput('')
-    setSearch('')
-    setStartFrom('')
-    setStartTo('')
-    setPage(1)
+    updateQuery({ status: '', search: '', start_from: '', start_to: '', page: 1 })
   }
 
   const hasActiveFilters = Boolean(status || search || startFrom || startTo)
@@ -224,11 +222,11 @@ export function OrdersPage() {
           <h1 className="page-title" id="orders-title">Órdenes de trabajo</h1>
           <p className="page-subtitle">{moduleDescription('/orders')}</p>
         </div>
-        {canCreateOt && <Link className="button button--primary" to="/orders/new">+ Nueva OT</Link>}
+        {canCreateOt && <Link className="button button--primary" to="/orders/new" state={returnState}>+ Nueva OT</Link>}
       </header>
 
-      {summary && (
-        <section className="summary-strip orders-kpis" aria-label="Resumen del catálogo de órdenes">
+      {!error && summary && (
+        <section className="summary-strip orders-kpis" aria-label="Resumen del catálogo de órdenes" aria-busy={loading || undefined}>
           {
 
 }
@@ -282,7 +280,7 @@ export function OrdersPage() {
                   type="date"
                   value={startFrom}
                   max={startTo || undefined}
-                  onChange={(event) => { setStartFrom(event.target.value); setPage(1) }}
+                  onChange={(event) => updateQuery({ start_from: event.target.value, page: 1 }, true)}
                 />
               </label>
               <label className="orders-date-range__field">
@@ -291,7 +289,7 @@ export function OrdersPage() {
                   type="date"
                   value={startTo}
                   min={startFrom || undefined}
-                  onChange={(event) => { setStartTo(event.target.value); setPage(1) }}
+                  onChange={(event) => updateQuery({ start_to: event.target.value, page: 1 }, true)}
                 />
               </label>
               {(startFrom || startTo) && (
@@ -308,8 +306,8 @@ export function OrdersPage() {
             </div>
           </ContextFilterPanel>
           <div className="orders-view-toggle" role="group" aria-label="Cambiar vista">
-            <button type="button" className={view === 'table' ? 'is-active' : ''} aria-pressed={view === 'table'} onClick={() => setView('table')}><Icon name="menu" /> Lista</button>
-            <button type="button" className={view === 'cards' ? 'is-active' : ''} aria-pressed={view === 'cards'} onClick={() => setView('cards')}><Icon name="dashboard" /> Tarjetas</button>
+            <button type="button" className={view === 'table' ? 'is-active' : ''} aria-pressed={view === 'table'} onClick={() => changeView('table')}><Icon name="menu" /> Lista</button>
+            <button type="button" className={view === 'cards' ? 'is-active' : ''} aria-pressed={view === 'cards'} onClick={() => changeView('cards')}><Icon name="dashboard" /> Tarjetas</button>
           </div>
         </header>
 
@@ -357,7 +355,7 @@ export function OrdersPage() {
         {!loading && !error && recentOrders.length > 0 && view === 'cards' && (
           <div className="orders-grid" aria-label="Catálogo de órdenes">
             {recentOrders.map((order) => (
-              <Link className="orders-card" to={orderPath(order.number)} key={order.id}>
+              <Link className="orders-card" to={orderPath(order.number)} state={returnState} key={order.id}>
                 <div className="orders-card__top">
                   <strong>{order.number}</strong>
                   <StatusBadge status={order.status} />
@@ -410,7 +408,7 @@ export function OrdersPage() {
                 const fechas = order.fechas
                 return (
                   <tr key={order.id}>
-                    <th scope="row" className="col-ot"><Link to={orderPath(order.number)} title={`Abrir OT ${order.number}`}>{order.number}<Icon name="chevron" /></Link></th>
+                    <th scope="row" className="col-ot"><Link to={orderPath(order.number)} state={returnState} title={`Abrir OT ${order.number}`}>{order.number}<Icon name="chevron" /></Link></th>
                     <td className="orders-col-client" title={order.client || undefined}>{order.client || '—'}</td>
                     <td className="orders-col-desc" title={order.description || undefined}>{order.description || '—'}</td>
                     <DateCell value={fechas?.fecha_creacion ?? null} meaning="Creación en el MES" />
@@ -447,8 +445,8 @@ export function OrdersPage() {
           <nav className="workspace-pagination" aria-label="Paginación de órdenes">
             <span>Página <strong>{meta.page}</strong> de <strong>{meta.total_pages}</strong> · {meta.total} órdenes</span>
             <div>
-              <button type="button" className="button button--secondary" disabled={page <= 1} onClick={() => setPage((value) => value - 1)}><Icon name="chevron" style={{ transform: 'rotate(180deg)' }} />Anterior</button>
-              <button type="button" className="button button--secondary" disabled={page >= meta.total_pages} onClick={() => setPage((value) => value + 1)}>Siguiente<Icon name="chevron" /></button>
+              <button type="button" className="button button--secondary" disabled={page <= 1} onClick={() => updateQuery({ page: page - 1 })}><Icon name="chevron" style={{ transform: 'rotate(180deg)' }} />Anterior</button>
+              <button type="button" className="button button--secondary" disabled={page >= meta.total_pages} onClick={() => updateQuery({ page: page + 1 })}>Siguiente<Icon name="chevron" /></button>
             </div>
           </nav>
         )}

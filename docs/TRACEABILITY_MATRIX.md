@@ -1,62 +1,40 @@
-# TSM Core — Traceability Matrix
+# Trazabilidad documental de TSM Core
 
-## Delta de reconstrucción — 2026-09-05 (prevalece sobre filas históricas)
+Edición del 7 de octubre de 2026
 
-| Necesidad / evidencia | Dominio y caso | Implementación | Verificación | Estado |
-|---|---|---|---|---|
-| Word: delegar, ejecutar y reportar; misión: reutilizar servicio | UCT-EXE-01/03/04/05 | `ProductionExecutionService`, adaptador `/api/v1/production/progress/<id>/commands/<command>`, `ExecutionPanel` dentro de Producción | `test_execution_api.py`, `test_execution_integrity.py`, `test_database_v5_production.py` | CURRENT Oficina; autoservicio PARTIAL |
-| Misión: no mezclar sesión/persona/componente | Relaciones del agregado y reintentos | Validación de vínculo, cantidad finita, huella del comando, lock + versión | Reintento pausa/resume, key reutilizada, sesión ajena, rollback | CURRENT |
-| Drive: NC de planta y misión: incidencias | UCT-EXE-06, NO inspección QA | Incidencia por proceso + BitacoraOT; revisar/resolver | API y servicio; relación OT/componente | CURRENT acotado |
-| Misión: preservar alcance e historia | UCT-SCOPE, BR-PL | `scope_integrity.py`, rechazo legacy 409 antes de borrar/reescribir | `test_execution_api.py` | PARTIAL; no publicación de revisión |
-| Misión: PL cargado por Responsable MES y Oficina | Capacidad de carga interna ≠ dueño del archivo de Ingeniería | `scope_edit_required` en crear/renombrar/reordenar/importar PL | Pruebas RBAC acotadas | CURRENT API; UI de importación pendiente |
-| Misión: producción desde producción, almacén desde almacén | Workspace OT y dominios | `OrderDomainPage`, matriz con detalle operativo, ruta SPA almacén corregida | typecheck/build + verificación local sintética | CURRENT |
-| Word / organigrama / matriz Drive | QA, PCP, despacho, lifecycle | Contratos objetivo en `DOMAIN_MODEL.md`, decisiones enlazadas | Auditoría documental, no prueba de funciones inexistentes | MISSING/PARTIAL |
+Esta matriz relaciona las funciones descritas con la interfaz, soporte de backend y pruebas existentes. Los enlaces a pruebas señalan cobertura localizada; no son un resultado de ejecución en esta actualización de documentación.
 
-No se reutilizan ni modifican archivos del repositorio histórico: se consulta su
-controlador de producción solo como evidencia del origen del adaptador legacy.
+| Módulo | Interfaz | Backend | Cobertura localizada |
+| --- | --- | --- | --- |
+| Dashboard | [frontend/src/features/dashboard/DashboardPage.tsx](../frontend/src/features/dashboard/DashboardPage.tsx) | [backend/controllers/api_v1_controller.py](../backend/controllers/api_v1_controller.py) | [backend/tests/test_dashboard_analytics.py](../backend/tests/test_dashboard_analytics.py) |
+| Órdenes de trabajo | [frontend/src/features/orders/OrderWorkspacePage.tsx](../frontend/src/features/orders/OrderWorkspacePage.tsx) | [backend/controllers/api_v1_controller.py](../backend/controllers/api_v1_controller.py) | [backend/tests/test_api_v1_orders_mutations.py](../backend/tests/test_api_v1_orders_mutations.py) |
+| Producción | [frontend/src/features/production/ProductionPage.tsx](../frontend/src/features/production/ProductionPage.tsx) | [backend/controllers/api_v1_controller.py](../backend/controllers/api_v1_controller.py) | [backend/tests/test_api_v1_production_tracking.py](../backend/tests/test_api_v1_production_tracking.py) |
+| Producción por OT | [frontend/src/features/orders/OrderDomainPage.tsx](../frontend/src/features/orders/OrderDomainPage.tsx) | [backend/controllers/production_execution_controller.py](../backend/controllers/production_execution_controller.py) | [backend/tests/test_execution_api.py](../backend/tests/test_execution_api.py) |
+| Planeamiento | [frontend/src/features/planning/PlanningPage.tsx](../frontend/src/features/planning/PlanningPage.tsx) | [backend/controllers/planning_controller.py](../backend/controllers/planning_controller.py) | [backend/tests/test_planning_module.py](../backend/tests/test_planning_module.py) |
+| Personal de producción | [frontend/src/features/production-personnel/ProductionPersonnelPage.tsx](../frontend/src/features/production-personnel/ProductionPersonnelPage.tsx) | [backend/controllers/produccion_controller.py](../backend/controllers/produccion_controller.py) | [backend/tests/test_personnel_directory_safety.py](../backend/tests/test_personnel_directory_safety.py) |
+| Control de asistencia | [frontend/src/features/attendance/AttendancePage.tsx](../frontend/src/features/attendance/AttendancePage.tsx) | [backend/controllers/attendance_controller.py](../backend/controllers/attendance_controller.py) | [backend/tests/test_attendance_timesheet.py](../backend/tests/test_attendance_timesheet.py) |
+| Tareo de producción | [frontend/src/features/labor/LaborPage.tsx](../frontend/src/features/labor/LaborPage.tsx) | [backend/controllers/production_labor_controller.py](../backend/controllers/production_labor_controller.py) | [backend/tests/test_production_labor_intervals.py](../backend/tests/test_production_labor_intervals.py) |
+| Fotografías de planta | [frontend/src/features/labor/PhotoInboxPage.tsx](../frontend/src/features/labor/PhotoInboxPage.tsx) | [backend/controllers/photo_inbox_controller.py](../backend/controllers/photo_inbox_controller.py) | [backend/tests/test_photo_movement.py](../backend/tests/test_photo_movement.py) |
+| Comparación de horas | [frontend/src/features/hours-comparison/HoursComparisonPage.tsx](../frontend/src/features/hours-comparison/HoursComparisonPage.tsx) | [backend/controllers/attendance_controller.py](../backend/controllers/attendance_controller.py) | [backend/tests/test_attendance_labor_comparison.py](../backend/tests/test_attendance_labor_comparison.py) |
+| Almacén | [frontend/src/features/warehouse/WarehousePage.tsx](../frontend/src/features/warehouse/WarehousePage.tsx) | [backend/controllers/api_v1_controller.py](../backend/controllers/api_v1_controller.py) | [backend/tests/test_work_order_integrity.py](../backend/tests/test_work_order_integrity.py) |
+| Requerimientos | [frontend/src/features/requirements/RequirementsPage.tsx](../frontend/src/features/requirements/RequirementsPage.tsx) | [backend/controllers/requirements_controller.py](../backend/controllers/requirements_controller.py) | [backend/tests/test_requirements.py](../backend/tests/test_requirements.py) |
+| Reportes | [frontend/src/features/reports/ReportsPage.tsx](../frontend/src/features/reports/ReportsPage.tsx) | [backend/controllers/api_v1_controller.py](../backend/controllers/api_v1_controller.py) | [backend/tests/test_photo_report_templates.py](../backend/tests/test_photo_report_templates.py) |
+| Administración | [frontend/src/features/users/SettingsPage.tsx](../frontend/src/features/users/SettingsPage.tsx) | [backend/controllers/api_v1_controller.py](../backend/controllers/api_v1_controller.py) | [backend/tests/test_support_center.py](../backend/tests/test_support_center.py) |
 
-> Status: CURRENT · Last verified: 2026-09-04
-> Maps business capability → use case → actor/role → API → backend service/
-> read model → model/table → frontend feature → tests → status. Prioritizes
-> core capabilities over every small helper. Cross-references the detailed
-> per-domain docs rather than re-deriving their content.
+## Capacidades transversales
 
-| Capability | Use case(s) | Actor/role | API | Service/read model | Model/table | Frontend feature | Tests | Status |
-|---|---|---|---|---|---|---|---|---|
-| Login/session | UC-AUTH-01..03 | Any user | `POST/GET /api/v1/auth/*` | Flask-Login directly | `usuarios` | `features/auth` | `test_security.py` (partial, see gap) | CURRENT |
-| Browse OT catalog | UC-OT-01 | `ot.view` | `GET /api/v1/orders` | `read_models/order_read_model.py` | `catalogo_ot`, `packing_lists` | `features/orders` | `test_api_v1.py` | CURRENT |
-| View OT summary | UC-OT-02 | `ot.view` | `GET /api/v1/orders/<id>` | `order_read_model.py` | `catalogo_ot` | `features/orders` (`OrderSummaryPage`) | `test_api_v1.py` | CURRENT |
-| Create/edit/archive OT | UC-OT-03 | `ot.edit`/`ot.archive` | Legacy `POST /catalogo-ot/*` | inline in `gestion_ot_controller.py` | `catalogo_ot` | **none** | `test_work_order_integrity.py` (partial) | BLOCKED (legacy-only) |
-| OT lifecycle transition | UC-OT-04 | Named but absent from RBAC | none | none | `catalogo_ot.estado_operacional` (unused) | **none** | **none** | INTENDED, not built |
-| Production execution queue | UC-PROD-01 | `production.view` | `GET /api/v1/production/orders` | `production_read_model.py` + `production_progress.py` | `avance_elemento_proceso`, `componentes_ot` | `features/production` (Execution) | `test_api_v1_production.py` | CURRENT |
-| Production OT workspace (read) | UC-PROD-02 | `production.view` | `GET /api/v1/production/orders/<id>` | `production_order_read_model.py` | as above + `rutas_produccion` | `features/production` (`ProductionOrderPage`) | `test_api_v1_production_order.py` | CURRENT |
-| Production tracking (cross-OT) | UC-PROD-03 | `production.summary.view` | `GET /api/v1/production/tracking` | `production_read_model.py` | as above | `features/production` (Tracking) | `test_api_v1_production_tracking.py` | CURRENT |
-| Assign personnel | UC-PROD-04 | `production.personnel.assign` (permission exists, unwired) | none | `production_execution_service.assign` | `asignaciones_personal_proceso` | **none** | `test_production_personnel_period.py` (schema only) | BLOCKED |
-| Start/pause/resume/complete a session | UC-PROD-05..06 | `produccion_planta` (no scoped permission exists) | none | `production_execution_service.{open,pause,resume,record_progress,complete_process}` | `sesiones_personal_proceso`, `eventos_produccion` | **none** | none targeting this path | BLOCKED |
-| Retrospective execution capture | UC-PROD-07 | `production.edit` | Legacy `PUT /api/produccion/avances/<id>/ejecucion-retrospectiva` | `production_execution_service.capture_retrospective_execution` | as above | **none** (no React UI) | `test_production_retrospective_execution.py` | CURRENT (legacy-only) |
-| Define/version/publish route | UC-PROD-08 | `production.process.edit` (adjacent) | none | `production_route_service.py` | `ruta_versiones`, `ruta_version_procesos` | **none** | none | BLOCKED |
-| Report/resolve incident | UC-PROD-09 | none scoped | none | `production_execution_service.ProductionIncidentService` | `incidencias_produccion` | **none** | none | BLOCKED |
-| Import/publish PL revision | UC-PROD-10 | `production.edit` | Legacy `POST /api/produccion/importar` (destructive, not the revision path) | inline in `produccion_controller.py` | `packing_list_revisions` (unused), `componentes_ot` (used) | **none** | `test_production_v2.py` (partial) | CURRENT (legacy, non-revision path) / BLOCKED (revision path) |
-| Consult warehouse catalog/supplies | UC-WH-01 | `ot.view` | `GET /api/v1/warehouse/orders*` | inline in `mes_controller.py` + `warehouse_progress.py` | `componentes_ot.estado_suministro` | `features/warehouse` | none targeting `/api/v1/warehouse` directly | CURRENT |
-| Change supply state | UC-WH-02 | `warehouse.movements.create` | Legacy `PUT /api/mes/almacen/componentes/<id>/estado` | inline in `mes_controller.py` | `movimientos_almacen` | `features/warehouse` | `test_warehouse_progress_service.py` (service-level) | CURRENT |
-| Formal warehouse requirement | UC-WH-03 | none (V5.7) | none | none | none | none | none | FUTURE |
-| Generate photo report | UC-RPT-01 | `reports.generate` | `POST /api/v1/production/orders/<id>/photo-report` + legacy `GET /reporte/api/fotos/<id>` | `photo_report_builder.py` | `fotos_seguimiento` (Drive-linked) | `features/reports` | `test_security.py` (targets legacy contract — needs rewrite, see Testing doc) | CURRENT |
-| Other report types | UC-RPT-02 | `reports.view` | none | none | none | `features/reports` (placeholder cards) | none | UI PLACEHOLDER |
-| Manage users | UC-USR-01..03 | `users.manage` | `/api/v1/users*` | inline in `api_v1_controller.py` | `usuarios`, `roles_sistema` | `features/users` | `test_security.py` (admin self-protection cases) | CURRENT |
-| Manage own profile | UC-USR-04 | authenticated | `/api/v1/profile*` | inline in `api_v1_controller.py` | `usuarios` | `features/profile` | none | CURRENT |
-| Dashboard supervision | (cross-cutting, not a single UC) | `ot.view` | `GET /api/v1/dashboard` | inline in `mes_controller.py` + `production_progress.py` + `warehouse_progress.py` | multiple (aggregated) | `features/dashboard` | none targeting `/api/v1/dashboard` directly | CURRENT |
+| Capacidad | Fuentes |
+| --- | --- |
+| Alcance | [backend/controllers/order_scope_controller.py](../backend/controllers/order_scope_controller.py), [backend/tests/test_order_scope.py](../backend/tests/test_order_scope.py) |
+| Cierre e historial | [backend/controllers/production_lifecycle_controller.py](../backend/controllers/production_lifecycle_controller.py), [backend/services/production_lifecycle.py](../backend/services/production_lifecycle.py), [backend/tests/test_production_lifecycle.py](../backend/tests/test_production_lifecycle.py) |
+| Preparación PL e importación | [frontend/src/features/production/components/PackingListManager.tsx](../frontend/src/features/production/components/PackingListManager.tsx), [backend/controllers/produccion_controller.py](../backend/controllers/produccion_controller.py), [frontend/src/features/production/PackingListManager.test.tsx](../frontend/src/features/production/PackingListManager.test.tsx) |
+| Ruta por OT | [backend/controllers/production_route_controller.py](../backend/controllers/production_route_controller.py), [frontend/src/features/production/components/ProductionRouteEditor.tsx](../frontend/src/features/production/components/ProductionRouteEditor.tsx) |
+| Registro retrospectivo | [backend/controllers/produccion_controller.py](../backend/controllers/produccion_controller.py), [backend/tests/test_production_retrospective_execution.py](../backend/tests/test_production_retrospective_execution.py) |
+| Evidencia documental | [backend/controllers/documentos_seguimiento_controller.py](../backend/controllers/documentos_seguimiento_controller.py), [backend/tests/test_tracking_documents_v2.py](../backend/tests/test_tracking_documents_v2.py) |
+| Fotografías y Drive | [backend/tests/test_photo_drive_sync.py](../backend/tests/test_photo_drive_sync.py), [backend/tests/test_photo_material.py](../backend/tests/test_photo_material.py), [backend/tests/test_photo_original_clock.py](../backend/tests/test_photo_original_clock.py), [backend/tests/test_photo_movement.py](../backend/tests/test_photo_movement.py) |
+| Roles y visibilidad | [backend/utils/rbac_catalog.py](../backend/utils/rbac_catalog.py), [frontend/src/app/layouts/AppSidebar.tsx](../frontend/src/app/layouts/AppSidebar.tsx), [backend/tests/test_rbac_module_matrix.py](../backend/tests/test_rbac_module_matrix.py), [backend/tests/test_rbac_final_matrix.py](../backend/tests/test_rbac_final_matrix.py) |
+| Avisos | [backend/controllers/notifications_controller.py](../backend/controllers/notifications_controller.py), [backend/tests/test_notifications.py](../backend/tests/test_notifications.py) |
+| Ayuda y bienvenida | [backend/controllers/support_controller.py](../backend/controllers/support_controller.py), [frontend/src/features/support/tour.ts](../frontend/src/features/support/tour.ts), [backend/tests/test_support_center.py](../backend/tests/test_support_center.py) |
+| Mutación de estado de suministro | [backend/controllers/mes_controller.py](../backend/controllers/mes_controller.py), [frontend/src/features/warehouse/api.ts](../frontend/src/features/warehouse/api.ts), [backend/tests/test_warehouse_progress_service.py](../backend/tests/test_warehouse_progress_service.py) |
 
-## Reading this table
-
-- **"none" in Frontend feature** means the capability has zero UI, even if
-  the API/service exists — cross-reference
-  [`product/USE_CASE_CATALOG.md`](product/USE_CASE_CATALOG.md) for the
-  BLOCKED/INTENDED distinction on why.
-- **Tests marked "(schema only)" or "(service-level)"** verify the
-  data-model invariant or the service's own logic in isolation, not the
-  end-to-end HTTP path — a genuinely different (weaker) guarantee than a
-  route-level contract test.
-- This table intentionally excludes small helper capabilities (e.g.
-  `messages.*`, `documents.*` beyond what's already covered) to keep it
-  readable — see the per-domain architecture docs for anything not listed
-  here.
+Para permisos de publicación, costos, tareo, asistencia y soporte consulta la [matriz](launch/MATRIZ_ACCESOS.md). Para disponibilidad parcial y evolución utiliza [estado actual y previsto](CURRENT_VS_INTENDED.md).

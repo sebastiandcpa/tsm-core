@@ -15,6 +15,7 @@ from models.catalogo_ot import CatalogoOT
 from models.produccion import AvanceElementoProceso, BitacoraOT, ComponenteOT, MovimientoAlmacen, PackingList, RutaProceso, RutaProduccion
 from utils.auth import permission_required
 from utils.plant_time import plant_day
+from utils.runtime_settings import local_operational_cache_allowed
 from services.production_metrics import PROCESS_DEFINITIONS, clamped_ratio
 from services.production_progress import component_production_progress, component_weight_kg, production_progress_summaries
 from services.warehouse_progress import canonical_warehouse_state, warehouse_progress_summary, warehouse_work_order_state
@@ -205,7 +206,7 @@ def _dashboard_operations_payload(dashboard):
 
 def _cached_dashboard_value(key, builder):
     'Evita repetir las consultas pesadas para cada usuario del panel.'
-    if current_app.config.get('TESTING'):
+    if current_app.config.get('TESTING') or not local_operational_cache_allowed():
         return builder()
     now = time.monotonic()
     with _dashboard_cache_lock:
@@ -435,12 +436,14 @@ def _warehouse_catalog_kpis(orders):
 
 @mes_bp.get('/api/mes/dashboard/resumen')
 @login_required
+@permission_required('dashboard.view')
 def dashboard_summary():
     summary = _cached_dashboard_value('summary', _dashboard_catalog_summary)
     return jsonify({'success': True, **summary})
 
 @mes_bp.get('/api/mes/dashboard/operacion')
 @login_required
+@permission_required('dashboard.view')
 def dashboard_operations():
     payload = _cached_dashboard_value('operations', _build_dashboard_operations_payload)
     return jsonify({'success': True, **payload})

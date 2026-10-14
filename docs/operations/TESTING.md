@@ -1,5 +1,26 @@
 # TSM Core — Testing
 
+## Historical restore integration — 2026-10-08
+
+`test_v4_schema_compatibility_integration.py` now checks the supported runtime
+contract: restored V4 is not ready for the current application; its legacy
+inserts roll back; the isolated copy upgrades through Alembic; existing
+identities, quantities and relationships survive; the current Dashboard and
+JSON catalog respond successfully. The previous assertion against an OT string
+in the retired catalog HTML has been replaced by catalog API identity checks.
+
+Set `V4_COMPAT_DATABASE_URL` only to a separate local restored copy named
+`tsm_core_v5_restore_test`, at revision `20260824_0014` or `20260828_0019`.
+The integration test explicitly applies migrations to that copy. It rejects
+remote hosts, unrelated databases and any target configured as the regular
+application or migration database. Restore a fresh copy before each run.
+Seven additional safety cases run without this optional integration URL.
+
+Local evidence is recorded in
+`output/mes-audit-2026-10-08/CORRECCIONES_MES.md`. The source was an existing
+historical local laboratory; production was not written. The sections below
+retain their historical test counts and limitations.
+
 ## Production V1 stabilization — 2026-09-05 (latest)
 
 Full suite after manual lifecycle/RBAC changes: **203 passed, 1 skipped**.

@@ -203,6 +203,8 @@ def _parse_quantity(value, *, tipo):
         quantity = Decimal(str(value).strip().replace(',', '.'))
     except (InvalidOperation, ValueError):
         raise RequirementError('REQUIREMENT_INVALID', 'La cantidad debe ser un número.')
+    if not quantity.is_finite():
+        raise RequirementError('REQUIREMENT_INVALID', 'La cantidad debe ser un número finito.')
     if quantity <= 0:
         raise RequirementError('REQUIREMENT_INVALID', 'La cantidad debe ser mayor que cero.')
     if quantity.as_tuple().exponent < -3:

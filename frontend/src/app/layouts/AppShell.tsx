@@ -3,6 +3,10 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import logoLight from '../../assets/tsm-core-logo-light.png'
 import logoDark from '../../assets/tsm-core-logo-dark.png'
 import { Icon } from '../../shared/ui/Icon'
+import { PendingChangesProvider, usePendingChanges } from '../../shared/ui/PendingChanges'
+import { useDialogChrome } from '../../shared/ui/Modal'
+import { ApiErrorNotice } from '../../shared/ui/PageState'
+import { postJson } from '../../shared/api/client'
 import { initialsOf } from '../../shared/ui/identity'
 import { AppMenu, NAV_ITEMS, canAccessModule, isModuleRoot, navTrail } from './AppSidebar'
 import { getTheme, setTheme, type Theme } from '../../shared/theme'
@@ -26,6 +30,7 @@ const PAGE_TITLES: Array<[string, string]> = [
   ['/production-personnel', 'Personal de producción'],
   ['/attendance', 'Control de asistencia'],
   ['/labor/photos', 'Fotografías de planta'],
+  ['/labor/history', 'Base histórica de tareo'],
   ['/labor', 'Tareo de producción'],
   ['/hours-comparison', 'Comparación de horas'],
   ['/requirements', 'Requerimientos'],
@@ -67,7 +72,20 @@ interface AppShellProps {
 }
 
 export function AppShell({ user, children }: AppShellProps) {
+  return <PendingChangesProvider><AppShellContent user={user}>{children}</AppShellContent></PendingChangesProvider>
+}
+
+function AppShellContent({ user, children }: AppShellProps) {
+  const pendingChanges = usePendingChanges()!
+  const loggingOut = useRef(false)
+  const [logoutBusy, setLogoutBusy] = useState(false)
+  const [logoutError, setLogoutError] = useState<Error | null>(null)
   const [drawerOpen, setDrawerOpen] = useState(false)
+  const [compactNavigation, setCompactNavigation] = useState(() => window.matchMedia?.('(max-width: 1120px)').matches ?? false)
+  const navigationRef = useRef<HTMLElement>(null)
+  const navigationBackdrop = useRef<HTMLButtonElement>(null)
+  const drawerActive = drawerOpen && compactNavigation
+  useDialogChrome(navigationRef, { active: drawerActive, onClose: () => setDrawerOpen(false), backdrop: navigationBackdrop })
   const [accountOpen, setAccountOpen] = useState(false)
   const [theme, setThemeState] = useState<Theme>(() => getTheme())
   const [navLayout, setNavLayoutState] = useState<NavLayout>(() => getNavLayout())
@@ -158,13 +176,16 @@ export function AppShell({ user, children }: AppShellProps) {
   }, [location.pathname])
 
   useEffect(() => {
-    if (!drawerOpen) return
-    function onKey(event: KeyboardEvent) {
-      if (event.key === 'Escape') setDrawerOpen(false)
+    const media = window.matchMedia?.('(max-width: 1120px)')
+    if (!media) return
+    const update = () => {
+      setCompactNavigation(media.matches)
+      if (!media.matches) setDrawerOpen(false)
     }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [drawerOpen])
+    update()
+    media.addEventListener?.('change', update)
+    return () => media.removeEventListener?.('change', update)
+  }, [])
 
   const handleTheme = useCallback((next: Theme) => {
     setTheme(next)
@@ -175,13 +196,24 @@ export function AppShell({ user, children }: AppShellProps) {
     setNavLayoutState(next)
   }, [])
 
-  const handleLogout = useCallback(async () => {
-    try {
-      await fetch('/api/v1/auth/logout', { method: 'POST', credentials: 'include' })
-    } catch {
-    }
-    window.location.replace('/')
-  }, [])
+  const handleLogout = useCallback(() => {
+    if (loggingOut.current) return
+    setAccountOpen(false)
+    pendingChanges.requestAction(() => {
+      if (loggingOut.current) return
+      loggingOut.current = true
+      setLogoutBusy(true)
+      setLogoutError(null)
+      void postJson('/api/v1/auth/logout', {}).then(() => {
+        pendingChanges.allowNavigation()
+        window.location.replace('/')
+      }).catch((error: unknown) => {
+        setLogoutError(error instanceof Error ? error : new Error('No se pudo cerrar sesión. Inténtalo nuevamente.'))
+        loggingOut.current = false
+        setLogoutBusy(false)
+      })
+    })
+  }, [pendingChanges])
 
   const moduleCount = NAV_ITEMS.filter((item) => canAccessModule(user, item)).length
   const hasNav = moduleCount > 0
@@ -228,7 +260,7 @@ export function AppShell({ user, children }: AppShellProps) {
 }
         {context && <span className="appbar__current-module">{context}</span>}
 
-        <nav className="appbar__menu" id="app-navigation" aria-label="Módulos">
+        <nav ref={navigationRef} className="appbar__menu" id="app-navigation" aria-label="Módulos" role={drawerActive ? 'dialog' : undefined} aria-modal={drawerActive || undefined} tabIndex={drawerActive ? -1 : undefined}>
           { }
           <div className="appbar__menu-head">
             <strong>Menú</strong>
@@ -352,6 +384,7 @@ export function AppShell({ user, children }: AppShellProps) {
             type="button"
             className="appbar__icon appbar__logout"
             onClick={handleLogout}
+            disabled={logoutBusy}
             aria-label="Cerrar sesión"
             title="Cerrar sesión"
           >
@@ -363,16 +396,19 @@ export function AppShell({ user, children }: AppShellProps) {
 
       {drawerOpen && (
         <button
+          ref={navigationBackdrop}
           type="button"
           className="appbar__scrim"
           onClick={() => setDrawerOpen(false)}
           aria-label="Cerrar navegación"
+          tabIndex={-1}
         />
       )}
 
       <div className="app-column" inert={drawerOpen || accountOpen || undefined}>
         <main id="main-content" ref={mainRef} tabIndex={-1} className="app-main">
           <PreferencesContext.Provider value={{ theme, navLayout, onTheme: handleTheme, onNavLayout: handleNavLayout }}>
+            {logoutError && <ApiErrorNotice error={logoutError} />}
             {children}
           </PreferencesContext.Provider>
         </main>

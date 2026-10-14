@@ -23,8 +23,8 @@ function hoursLabel(hours: number) {
   return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${minutes % 60} min` : ''}`
 }
 
-export function LaborBulkEntry({ roster, date, initialOrder = '', requestedPerson, day, disabled = false, hidden = false, floating = false, guided = false, onClose, onBusyChange, onSaved }: {
-  roster: LaborRoster; date: string; initialOrder?: string; requestedPerson?: { id: string; requestId: number }; day?: LaborDay | null; disabled?: boolean; hidden?: boolean; floating?: boolean; guided?: boolean; onClose?: () => void; onBusyChange?: (busy: boolean) => void; onSaved: () => void
+export function LaborBulkEntry({ roster, date, initialOrder = '', requestedPerson, day, disabled = false, hidden = false, floating = false, guided = false, onClose, onBusyChange, onDirtyChange, onSaved }: {
+  roster: LaborRoster; date: string; initialOrder?: string; requestedPerson?: { id: string; requestId: number }; day?: LaborDay | null; disabled?: boolean; hidden?: boolean; floating?: boolean; guided?: boolean; onClose?: () => void; onBusyChange?: (busy: boolean) => void; onDirtyChange?: (dirty: boolean) => void; onSaved: () => void
 }) {
   const sectionId = useId()
   const [rows, setRows] = useState<Draft[]>(() => [empty(initialOrder)])
@@ -35,6 +35,10 @@ export function LaborBulkEntry({ roster, date, initialOrder = '', requestedPerso
   const [step, setStep] = useState(0)
   const [activeRow, setActiveRow] = useState(0)
   const [openedPicker, setOpenedPicker] = useState<string | null>(null)
+  const dirty = rows.length !== 1 || rows.some(row => Boolean(row.person || row.destination !== initialOrder
+    || row.process || row.hours || !row.timed || row.start || row.end || row.overnight || row.lot || row.structures.length || row.hourType))
+  useEffect(() => { onDirtyChange?.(dirty) }, [dirty, onDirtyChange])
+  useEffect(() => () => { onDirtyChange?.(false) }, [onDirtyChange])
   function touchPicker(id: string) {
     return guided ? { persistent: true, closeOnSelect: !id.endsWith('-worker'), expanded: openedPicker === id, onExpandedChange: (open: boolean) => setOpenedPicker(current => open ? id : current === id ? null : current) } : {}
   }

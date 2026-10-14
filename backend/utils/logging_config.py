@@ -3,9 +3,11 @@ import logging
 import os
 import time
 import uuid
+import traceback
 from datetime import datetime, timezone
 
 from flask import g, has_request_context, request
+from sqlalchemy.exc import DBAPIError
 
 
 class JsonFormatter(logging.Formatter):
@@ -21,6 +23,26 @@ class JsonFormatter(logging.Formatter):
         'photo_id',
         'reason',
     )
+
+    def formatException(self, exc_info):
+        # SQLAlchemy and PostgreSQL include SQL values (and sometimes the
+        # entire failing row) in exception strings. Retain the stack, SQLSTATE
+        # and constraint name, which locate the defect without recording a
+        # password hash, report text, costs or personal form data.
+        error = exc_info[1]
+        current, visited = error, set()
+        while current is not None and id(current) not in visited:
+            visited.add(id(current))
+            if isinstance(current, DBAPIError):
+                break
+            current = current.__cause__ or current.__context__
+        if isinstance(current, DBAPIError):
+            original = getattr(current, 'orig', None)
+            state = getattr(original, 'pgcode', None)
+            constraint = getattr(getattr(original, 'diag', None), 'constraint_name', None)
+            diagnostic = f'{type(error).__name__} caused_by={type(current).__name__} sqlstate={state} constraint={constraint}'
+            return ''.join(traceback.format_tb(exc_info[2])) + diagnostic
+        return super().formatException(exc_info)
 
     def format(self, record):
         payload = {

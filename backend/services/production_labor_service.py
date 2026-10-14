@@ -105,7 +105,18 @@ class ProductionLaborService:
         order = db.session.get(
             CatalogoOT, packing.ot_id if packing else None,
             with_for_update=writable,
+            populate_existing=writable,
         )
+        if writable and order is not None:
+            # El contexto se resolvió antes de esperar el bloqueo de la OT.
+            # Volver a leer los hijos evita aceptar un PL recién archivado.
+            progress = db.session.get(AvanceElementoProceso, progress_id, populate_existing=True)
+            component = (db.session.get(ComponenteOT, progress.componente_id, populate_existing=True)
+                         if progress else None)
+            packing = (db.session.get(PackingList, component.pl_id, populate_existing=True)
+                       if component else None)
+            if packing is not None and packing.ot_id != order.item:
+                raise ProductionLaborError('El contexto productivo cambió. Recarga antes de registrar el tareo.')
         if component is None or packing is None or order is None or order.archivado or packing.archivado:
             raise ProductionLaborError('La OT o el contexto productivo no está disponible.')
         if not progress.aplica or str(component.categoria or 'FABRICACION').upper() != 'FABRICACION':
@@ -117,7 +128,9 @@ class ProductionLaborService:
     @staticmethod
     def _order(order_id, *, writable=False):
         """OT destino del tareo diario, sin exigir elemento ni avance."""
-        order = db.session.get(CatalogoOT, order_id, with_for_update=writable)
+        order = db.session.get(
+            CatalogoOT, order_id, with_for_update=writable, populate_existing=writable,
+        )
         if order is None or order.archivado:
             raise ProductionLaborError('La OT no está disponible.')
         if writable and is_closed_state(lifecycle_state(order.item)):
@@ -132,7 +145,7 @@ class ProductionLaborService:
         return process
 
     @classmethod
-    def _destination(cls, values, *, current=None):
+    def _destination(cls, values, *, current=None, writable=True):
         """Resuelve el destino: avance, OT + proceso, o centro de costo.
 
         Son tres caminos legítimos de la misma imputación. El de planta conoce
@@ -162,14 +175,14 @@ class ProductionLaborService:
             return None, None, resolved_process, cost_center
         if progress_id is not None:
             progress, _component, packing, order = cls._context(
-                integer_input(progress_id, 'avance_id'), writable=True,
+                integer_input(progress_id, 'avance_id'), writable=writable,
             )
             return progress.id, packing.ot_id, progress.proceso_id, None
         if order_id is None:
             raise ProductionLaborError(
                 'Indica la OT, el centro de costo o el avance al que imputar las horas.'
             )
-        order = cls._order(integer_input(order_id, 'ot_id'), writable=True)
+        order = cls._order(integer_input(order_id, 'ot_id'), writable=writable)
         if process_id is None:
             raise ProductionLaborError('proceso_id es obligatorio al imputar a una OT.')
         process = cls._process(integer_input(process_id, 'proceso_id'))
@@ -391,6 +404,14 @@ class ProductionLaborService:
             raise ProductionLaborError('El registro de tareo ya cambió. Recarga el día.')
         if not _interval_change:
             cls._guard_interval_accounting(record.id)
+        # Quitar horas también modifica la OT de origen. Bloquear ambas OTs en
+        # orden estable evita el cruce A→B / B→A y valida el estado tras esperar.
+        source_order_id = record.ot_id
+        if source_order_id is None and record.avance_id is not None:
+            source_order_id = cls._context(record.avance_id)[3].item
+        destination = cls._destination(values, current=record, writable=False)
+        for affected_order_id in sorted({source_order_id, destination[1]} - {None}):
+            cls._order(affected_order_id, writable=True)
         new_position_id = values.get('puesto_ejecutado_id', record.puesto_ejecutado_id)
         progress_id, order_id, process_id, cost_center = cls._destination(
             values, current=record,

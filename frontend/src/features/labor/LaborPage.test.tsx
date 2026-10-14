@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SessionProvider } from '../../shared/session'
 import type { CurrentUser } from '../../shared/types'
 import { LaborPage } from './LaborPage'
+import { DataMemoryRouter } from '../../test/DataMemoryRouter'
 
 const coordinator: CurrentUser = {
   id: 7,
@@ -134,7 +135,7 @@ function chosen(field: RegExp): string {
 
 function renderPage(user: CurrentUser = coordinator) {
   return render(
-    <SessionProvider user={user}><LaborPage /></SessionProvider>,
+    <DataMemoryRouter initialEntries={['/labor']}><SessionProvider user={user}><LaborPage /></SessionProvider></DataMemoryRouter>,
   )
 }
 

@@ -19,6 +19,7 @@ describe('ErrorBoundary', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     const { rerender } = render(<ErrorBoundary resetKey="/orders"><Broken /></ErrorBoundary>)
     expect(screen.getByRole('alert').textContent).toContain('error inesperado')
+    expect(screen.getByRole('button', { name: 'Recargar página' })).toBeTruthy()
     expect(lastUiErrorDiagnostic()?.message).toBe('No se pudo leer la lista')
 
     rerender(<ErrorBoundary resetKey="/planning"><p>Planeamiento</p></ErrorBoundary>)

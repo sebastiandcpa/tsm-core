@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { Route, Routes } from 'react-router-dom'
+import { DataMemoryRouter } from '../../test/DataMemoryRouter'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { SessionProvider } from '../../shared/session'
 import type { CurrentUser } from '../../shared/types'
@@ -65,12 +66,12 @@ const serviceDetail: Requirement = {
 function renderList(permissions = ALL_GRANTS) {
   return render(
     <SessionProvider user={user(permissions)}>
-      <MemoryRouter initialEntries={['/requirements']}>
+      <DataMemoryRouter initialEntries={['/requirements']}>
         <Routes>
           <Route path="/requirements" element={<RequirementsPage />} />
           <Route path="/requirements/:requirementId" element={<h1>Detalle</h1>} />
         </Routes>
-      </MemoryRouter>
+      </DataMemoryRouter>
     </SessionProvider>,
   )
 }
@@ -78,11 +79,11 @@ function renderList(permissions = ALL_GRANTS) {
 function renderDetail(permissions = ALL_GRANTS) {
   return render(
     <SessionProvider user={user(permissions)}>
-      <MemoryRouter initialEntries={['/requirements/1']}>
+      <DataMemoryRouter initialEntries={['/requirements/1']}>
         <Routes>
           <Route path="/requirements/:requirementId" element={<RequirementDetailPage />} />
         </Routes>
-      </MemoryRouter>
+      </DataMemoryRouter>
     </SessionProvider>,
   )
 }
@@ -124,12 +125,12 @@ function writeCalls(fetchMock: ReturnType<typeof formFetch>) {
 function renderEditForm() {
   return render(
     <SessionProvider user={user(ALL_GRANTS)}>
-      <MemoryRouter initialEntries={['/requirements/1/edit']}>
+      <DataMemoryRouter initialEntries={['/requirements/1/edit']}>
         <Routes>
           <Route path="/requirements/:requirementId/edit" element={<RequirementFormPage mode="edit" />} />
           <Route path="/requirements/:requirementId" element={<h1>Detalle guardado</h1>} />
         </Routes>
-      </MemoryRouter>
+      </DataMemoryRouter>
     </SessionProvider>,
   )
 }
@@ -137,12 +138,12 @@ function renderEditForm() {
 function renderForm() {
   return render(
     <SessionProvider user={user(ALL_GRANTS)}>
-      <MemoryRouter initialEntries={['/requirements/new']}>
+      <DataMemoryRouter initialEntries={['/requirements/new']}>
         <Routes>
           <Route path="/requirements/new" element={<RequirementFormPage mode="create" />} />
           <Route path="/requirements/:requirementId" element={<h1>Detalle creado</h1>} />
         </Routes>
-      </MemoryRouter>
+      </DataMemoryRouter>
     </SessionProvider>,
   )
 }
@@ -533,7 +534,7 @@ describe('Requerimientos · OT o centro de costo', () => {
 })
 
 describe('Requerimientos · guardado', () => {
-  it('bloquea el botón, anuncia Guardando… y muestra progreso', async () => {
+  it('bloquea envíos duplicados y anuncia el guardado sin inventar un porcentaje', async () => {
     let resolveWrite: (value: Response) => void = () => undefined
     const pending = new Promise<Response>((resolve) => { resolveWrite = resolve })
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -555,7 +556,8 @@ describe('Requerimientos · guardado', () => {
     const saving = await screen.findByRole('button', { name: /Guardando/ })
     expect((saving as HTMLButtonElement).disabled).toBe(true)
     expect(saving.getAttribute('aria-busy')).toBe('true')
-    expect(saving.querySelector('.requirement-save__fill')).toBeTruthy()
+    expect(saving.querySelector('.requirement-save__fill')).toBeNull()
+    expect(screen.getByText('Guardando requerimiento…').getAttribute('role')).toBe('status')
     expect(saving.querySelector('.requirement-save__spinner')).toBeTruthy()
 
     await actor.click(saving)

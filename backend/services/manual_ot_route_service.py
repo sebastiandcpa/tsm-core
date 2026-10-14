@@ -60,6 +60,8 @@ def _weight(value) -> Decimal:
         ) from exc
     if not parsed.is_finite():
         raise ManualOTRouteError('INVALID_WEIGHT', 'Cada peso debe ser finito.')
+    if parsed < 0 or parsed > HUNDRED:
+        raise ManualOTRouteError('INVALID_WEIGHT', 'Cada peso debe estar entre 0 y 100.')
     rounded = parsed.quantize(CENT)
     if parsed != rounded:
         raise ManualOTRouteError(

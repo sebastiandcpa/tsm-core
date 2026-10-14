@@ -11,6 +11,7 @@ import type {
   WorkspaceDocument,
 } from '../types'
 import { DocumentPreviewModal } from './DocumentPreviewModal'
+import { FieldError } from '../../../shared/ui/FormValidation'
 
 type ScalarKey = Exclude<keyof OriginDocumentData, 'caracteristicas' | 'sub_ot'>
 
@@ -243,12 +244,15 @@ export function OriginDocumentUpload({ orderId, intro, manualLabel, onManual, on
   )
 }
 
-export function OriginDocumentReview({ analysis, data, onChange }: {
+export function OriginDocumentReview({ analysis, data, onChange, idPrefix, errors }: {
   analysis: OriginDocumentAnalysis
   data: OriginDocumentData
   onChange: (data: OriginDocumentData) => void
+  idPrefix?: string
+  errors?: Record<string, string>
 }) {
-  const baseId = useId()
+  const generatedId = useId()
+  const baseId = idPrefix ?? generatedId
   const existing = analysis.actual !== null
   const differences = new Map<string, OriginComparisonRow>(
     (analysis.comparacion || [])
@@ -300,6 +304,8 @@ export function OriginDocumentReview({ analysis, data, onChange }: {
       id,
       value: value === null || value === undefined ? '' : String(value),
       disabled: locked,
+      'aria-invalid': errors?.[id] ? true : undefined,
+      'aria-describedby': errors?.[id] ? `${id}-error` : undefined,
       onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setScalar(spec.key, event.target.value),
     }
     return (
@@ -310,6 +316,7 @@ export function OriginDocumentReview({ analysis, data, onChange }: {
             : spec.kind === 'integer' ? <input type="text" inputMode="numeric" placeholder="Sin informar" {...common} />
               : spec.kind === 'decimal' ? <input type="text" inputMode="decimal" placeholder="Sin informar" {...common} />
                 : <input type="text" maxLength={spec.maxLength} {...common} />}
+        <FieldError id={id} message={errors?.[id]} />
         {flagged.has(spec.key) && <small className="origin-review__flag">Revisar este dato</small>}
         {diff && !locked && <DiffNote
           diff={diff}

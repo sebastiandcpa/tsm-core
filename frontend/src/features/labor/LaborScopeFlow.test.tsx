@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { SessionProvider } from '../../shared/session'
 import { LaborPage } from './LaborPage'
+import { DataMemoryRouter } from '../../test/DataMemoryRouter'
 import type { LaborStructure } from './api'
 
 const structures: LaborStructure[] = [1, 2].map((id) => ({ id, ot_id: 101, codigo: `M0${id}`, alcance_id: 7,
@@ -35,7 +36,7 @@ it('prefills OT from Alcance, saves structure without PL and changes retry key f
     }
     return response({ fecha: '2026-09-21', registros: [], totales_por_persona: [], tramos: [] })
   }))
-  render(<SessionProvider user={{ id: 7, display_name: 'Planta', roles: [], permissions: ['production.labor.view', 'production.labor.manage'] }}><LaborPage /></SessionProvider>)
+  render(<DataMemoryRouter initialEntries={['/labor']}><SessionProvider user={{ id: 7, display_name: 'Planta', roles: [], permissions: ['production.labor.view', 'production.labor.manage'] }}><LaborPage /></SessionProvider></DataMemoryRouter>)
   const actor = userEvent.setup()
   await actor.click(await screen.findByRole('button', { name: 'Registrar tareo' }))
   expect((screen.getByLabelText('Destino fila 1') as HTMLSelectElement).value).toBe('101')
@@ -77,7 +78,7 @@ it('corrects an existing scope interval in the same page and returns to the main
     if (String(input).includes('/roster')) return response(roster)
     return response({ fecha: '2026-09-21', registros: [{ id: 501, personal: { id: 11, nombre: 'Juan Prueba' }, ot_id: 101, proceso_id: 3, proceso_nombre: 'Armado', horas_trabajadas: '2.000', tipo_hora: 'JORNAL', pendiente_valorizar: false }], totales_por_persona: [{ personal_id: 11, nombre: 'Juan Prueba', horas: '2.000' }], tramos: [interval] })
   }))
-  render(<SessionProvider user={{ id: 7, display_name: 'Planta', roles: [], permissions: ['production.labor.view', 'production.labor.manage'] }}><LaborPage /></SessionProvider>)
+  render(<DataMemoryRouter initialEntries={['/labor']}><SessionProvider user={{ id: 7, display_name: 'Planta', roles: [], permissions: ['production.labor.view', 'production.labor.manage'] }}><LaborPage /></SessionProvider></DataMemoryRouter>)
   const actor = userEvent.setup()
   await actor.click(await screen.findByRole('button', { name: 'Registrar tareo' }))
   await choose(actor, screen.getByLabelText('Trabajador fila 1'), '11')

@@ -14,6 +14,7 @@ def production_write_guard(entity, field):
             data = request.get_json(silent=True)
             data = data if isinstance(data, dict) else {}
             value = kwargs.get(field, data.get(field))
+            loaded = []
             if entity == 'order_code':
                 order = CatalogoOT.query.filter_by(ot=str(value or '').strip().upper()).first() if data.get('modo') == 'edit' else None
                 value = order.item if order else None
@@ -24,16 +25,26 @@ def production_write_guard(entity, field):
             order_id = value
             if entity == 'progress':
                 progress = db.session.get(AvanceElementoProceso, int(value))
+                if progress is not None:
+                    loaded.append(progress)
                 value = progress.componente_id if progress else None
             if entity in {'component', 'progress'}:
                 component = db.session.get(ComponenteOT, int(value)) if value else None
+                if component is not None:
+                    loaded.append(component)
                 value = component.pl_id if component else None
             if entity in {'packing', 'packing_order', 'component', 'progress'}:
                 packing = db.session.get(PackingList, int(value)) if value else None
+                if packing is not None:
+                    loaded.append(packing)
                 order_id = packing.ot_id if packing else None
             try:
                 if order_id:
                     assert_production_writable(int(order_id))
+                    # La lectura que resuelve la OT ocurrió antes de esperar
+                    # su bloqueo. El controlador debe leer los hijos actuales.
+                    for row in loaded:
+                        db.session.expire(row)
                 return view(*args, **kwargs)
             except LifecycleError as exc:
                 db.session.rollback()

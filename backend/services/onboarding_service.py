@@ -11,6 +11,7 @@ que la sesión realmente ve, así que cambia solo cuando cambian los permisos.
 from db_config import db
 from models.notificacion import utc_now
 from models.soporte import UsuarioRecorrido
+from models.usuario import Usuario
 from services.support_service import SupportError, available
 
 
@@ -68,7 +69,8 @@ def finish(user, tour, data):
         raise SupportError(
             'INVALID_REQUEST', 'Indica si el recorrido se terminó o se omitió.', 400,
         )
-    row = db.session.get(UsuarioRecorrido, (user.id, tour))
+    db.session.get(Usuario, user.id, with_for_update=True, populate_existing=True)
+    row = db.session.get(UsuarioRecorrido, (user.id, tour), populate_existing=True)
     now = utc_now()
     if row is None:
         # Repetir el recorrido desde Ayuda sin tenerlo asignado: queda

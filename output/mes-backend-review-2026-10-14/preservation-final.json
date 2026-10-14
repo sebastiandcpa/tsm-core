@@ -1,0 +1,39 @@
+{
+  "changed_from_captured_workspace": [
+    "backend/app.py",
+    "backend/controllers/api_v1_controller.py",
+    "backend/controllers/mes_controller.py",
+    "backend/controllers/reporte_fotografico_controller.py",
+    "backend/controllers/requirements_controller.py",
+    "backend/read_models/order_read_model.py",
+    "backend/scripts/check_pilot_readiness.py",
+    "backend/services/audit_trail.py",
+    "backend/services/notification_alerts.py",
+    "backend/services/photo_queue.py",
+    "backend/services/production_progress.py",
+    "backend/tests/test_database_settings.py",
+    "backend/tests/test_mes_modules.py",
+    "backend/utils/database_settings.py",
+    "backend/utils/rbac_catalog.py",
+    "backend/utils/schema_capabilities.py",
+    "docs/operations/CONCURRENCY.md",
+    "docs/product/MES_CAPABILITY_MAP.md",
+    "docs/product/PRODUCT_OWNER_DECISIONS_V3.md"
+  ],
+  "new_source_files": [
+    "backend/controllers/order_dispatch_controller.py",
+    "backend/migrations/versions/20261014_0095_manual_order_dispatch.py",
+    "backend/models/order_dispatch.py",
+    "backend/scripts/check_mes_readiness.py",
+    "backend/services/order_dispatch_service.py",
+    "backend/tests/test_mes_scaling.py",
+    "backend/tests/test_order_dispatch.py",
+    "backend/utils/runtime_settings.py",
+    "docs/api/ORDER_DISPATCH.md",
+    "docs/operations/MES_BACKEND_REVIEW_2026-10-14.md"
+  ],
+  "additional_prepared_template": "infra/azure/main.bicep",
+  "missing_initial_files": [],
+  "frontend_changes": [],
+  "reconstructed_initial_files_verified_by_sha256": 19
+}

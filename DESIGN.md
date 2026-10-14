@@ -2,16 +2,18 @@
 name: TSM Core
 description: Metrología de planta para operar fabricación con alta densidad, calma y trazabilidad.
 colors:
-  accent-graphite: "#2b3440"
-  accent-graphite-strong: "#1f2731"
-  accent-graphite-soft: "#eceef1"
+  accent-blue: "#24439a"
+  accent-blue-strong: "#1b3478"
+  accent-blue-soft: "#e9eef9"
   mineral-canvas: "#edf0f1"
   paper-white: "#fbfcfc"
   paper-subtle: "#f3f5f5"
   sunken-steel: "#e5e9eb"
   graphite-ink: "#1c262e"
   secondary-ink: "#596873"
-  faint-ink: "#66757f"
+  faint-ink: "#616f79"
+  on-accent: "#ffffff"
+  on-plate: "#f7f9fa"
   hairline: "#d3dadd"
   hairline-strong: "#aeb9bf"
   instrument-plate: "#1f2731"
@@ -27,44 +29,55 @@ colors:
 typography:
   display:
     fontFamily: "Figtree, Segoe UI, sans-serif"
-    fontSize: "28px"
+    fontSize: "clamp(1.5rem, 1.15rem + .8vw, 1.875rem)"
     fontWeight: 700
     lineHeight: 1.12
     letterSpacing: "-0.02em"
   kpi:
     fontFamily: "Figtree, Segoe UI, sans-serif"
-    fontSize: "29px"
+    fontSize: "27px"
     fontWeight: 700
     lineHeight: 1
     letterSpacing: "-0.03em"
     fontFeature: "tabular-nums"
   title:
     fontFamily: "Figtree, Segoe UI, sans-serif"
-    fontSize: "15px"
+    fontSize: "16px"
     fontWeight: 600
     lineHeight: 1.2
     letterSpacing: "-0.015em"
   body:
     fontFamily: "Figtree, Segoe UI, -apple-system, BlinkMacSystemFont, Roboto, sans-serif"
-    fontSize: "12.5px"
+    fontSize: "13.5px"
     fontWeight: 400
-    lineHeight: 1.45
+    lineHeight: 1.5
   label:
     fontFamily: "Figtree, Segoe UI, sans-serif"
-    fontSize: "10.5px"
+    fontSize: "12px"
     fontWeight: 650
     lineHeight: 1.25
     letterSpacing: "0.035em"
   data:
     fontFamily: "Figtree, Segoe UI, sans-serif"
-    fontSize: "10.5px"
+    fontSize: "12.5px"
     fontWeight: 600
     lineHeight: 1.25
     fontFeature: "tabular-nums slashed-zero"
+  summary-metric:
+    fontFamily: "Figtree, Segoe UI, sans-serif"
+    fontSize: "22px"
+    fontWeight: 700
+    lineHeight: 1
+  compact-detail:
+    fontFamily: "Figtree, Segoe UI, sans-serif"
+    fontSize: "10.5px"
+    fontWeight: 600
+    lineHeight: 1.45
 rounded:
   chart: "2px"
   status: "3px"
   control: "4px"
+  field: "6px"
   panel: "6px"
   pill: "999px"
 spacing:
@@ -77,38 +90,33 @@ spacing:
   8: "32px"
 components:
   button-primary:
-    backgroundColor: "transparent"
-    borderColor: "{colors.accent-graphite}"
-    borderWidth: "1.5px"
-    textColor: "{colors.accent-graphite-strong}"
+    backgroundColor: "{colors.accent-blue}"
+    textColor: "{colors.on-accent}"
     typography: "{typography.body}"
     rounded: "{rounded.control}"
     padding: "0 12px"
-    height: "30px (34px en pantalla táctil)"
+    height: "30px"
   button-secondary:
     backgroundColor: "{colors.paper-white}"
-    borderColor: "{colors.hairline}"
     textColor: "{colors.graphite-ink}"
     typography: "{typography.body}"
     rounded: "{rounded.control}"
     padding: "0 12px"
-    height: "30px (34px en pantalla táctil)"
+    height: "30px"
   field:
     backgroundColor: "{colors.paper-white}"
     textColor: "{colors.graphite-ink}"
     typography: "{typography.body}"
-    rounded: "{rounded.control}"
+    rounded: "{rounded.field}"
     padding: "0 10px"
-    height: "32px (36px en pantalla táctil)"
+    height: "32px"
   panel:
     backgroundColor: "{colors.paper-white}"
     textColor: "{colors.graphite-ink}"
     rounded: "{rounded.panel}"
-    border: "none"
-    shadow: "0 1px 2px rgba(24,40,50,.06), 0 6px 18px rgba(24,40,50,.08)"
   kpi-anchor:
     backgroundColor: "{colors.instrument-plate}"
-    textColor: "{colors.paper-white}"
+    textColor: "{colors.on-plate}"
     typography: "{typography.kpi}"
     rounded: "{rounded.panel}"
     padding: "14px 15px 16px"
@@ -120,18 +128,18 @@ components:
 
 **Creative North Star: "Metrología de planta"**
 
-TSM Core toma su carácter de certificados de calibración, bancos de inspección y rieles de instrumentos: superficies claras, divisiones exactas y cifras que se comparan sin ruido. La interfaz es industrial, seria y moderna, pero deliberadamente calmada; la marca aparece en la estructura y en un acento grafito casi negro que deja todo el color a los estados, no en decoración.
+TSM Core toma su carácter de certificados de calibración, bancos de inspección y rieles de instrumentos: superficies claras, divisiones exactas y cifras que se comparan sin ruido. La interfaz es industrial, seria y moderna, pero deliberadamente calmada; la marca aparece en la estructura y en la tinta grafito y un azul reservado para acciones y selección. Los colores semánticos conservan el significado de los estados.
 
-La dirección vigente la eligió el dueño en el muestrario del 2026-09-26: Figtree, densidad compacta, botones de contorno, acento grafito y paneles tipo tarjeta. Esquinas, animación de carga y fondo de íconos se conservaron. En un segundo muestrario el mismo día eligió los íconos IBM Carbon. Para el espacio operativo eligió **Tablas B · Encabezado C · Menú Actual · Pestañas C · Filtros D**.
+La base elegida el 2026-09-26 estableció Figtree, densidad compacta y paneles tipo tarjeta. La extensión aprobada de OT del 2026-10-03 y la implementación vigente usan azul de selección y botones primarios rellenos; esta revisión del 2026-10-14 reconcilia la guía con esos componentes, sin sustituir la identidad. Esquinas, animación de carga y fondo de íconos se conservaron. En un segundo muestrario el mismo día eligió los íconos IBM Carbon. Para el espacio operativo eligió **Tablas B · Encabezado C · Menú Actual · Pestañas C · Filtros D**.
 
 Es un sistema Operate de alta densidad para escritorio. Conserva contexto operativo, jerarquía y acciones autorizadas en cada adaptación responsiva; la compactación puede reorganizar, envolver o habilitar desplazamiento, pero no esconder funcionalidad esencial. El modo oscuro conserva las mismas funciones semánticas mediante tokens, con profundidad principalmente tonal.
 
 **Key Characteristics:**
 
 - Lienzo mineral y superficies blanco papel separadas por una sombra suave de tarjeta.
-- Tinta y acento grafito; los semánticos son los únicos colores fuertes y siempre llevan datos.
+- Tinta grafito, azul para acciones y selección, y colores semánticos asociados a datos.
 - Figtree en todo: títulos, interfaz, tablas y cifras. La jerarquía sale del peso y el tamaño.
-- Densidad compacta con mouse; la densidad anterior en pantallas táctiles.
+- Densidad compacta con mouse; acciones y campos de al menos 44 px en pantalla táctil.
 - Radios cortos y movimiento casi imperceptible.
 - Resúmenes unidos como rieles de instrumentos, no colecciones de tarjetas sueltas.
 
@@ -141,9 +149,10 @@ La paleta es una escala mineral fría con un solo acento operativo estable y sem
 
 ### Primary
 
-- **Grafito:** identifica acciones primarias (como contorno), selección y referencias navegables. En oscuro se invierte a un gris claro (#c9d1db).
-- **Grafito fuerte:** refuerza hover y estados presionados.
-- **Grafito suave:** contiene selecciones y hover informativo.
+- **Azul operativo** (`--tsm-brand-solid`, #24439a): relleno de acciones primarias, selección y referencias navegables. En oscuro usa #8fa8f0; el texto sobre el relleno usa `--tsm-fg-inverse`.
+- **Azul fuerte** (#1b3478): refuerza hover y estados presionados.
+- **Azul suave** (#e9eef9): contiene selecciones y hover informativo.
+- Los valores del tema oscuro se definen junto a cada token en `tokens.css`; se conservan sus roles, no se invierte toda la pantalla con un filtro.
 
 ### Secondary
 
@@ -167,7 +176,7 @@ La paleta es una escala mineral fría con un solo acento operativo estable y sem
 
 ### Named Rules
 
-**The Graphite Restraint Rule.** El acento aparece en acción, selección, enlace o avance; no colorea paneles completos para decorar. Sobre un relleno de acento el texto usa `--tsm-fg-inverse`, nunca blanco fijo: en oscuro el grafito es claro.
+**The Operational Accent Rule.** El azul operativo identifica acción, selección y enlace. El avance usa el tono semántico de proceso. Sobre un relleno de acento el texto usa `--tsm-fg-inverse`: en oscuro el acento es claro.
 
 **The Data-Earns-Color Rule.** Verde, ámbar, rojo, cian y cobalto solo aparecen cuando una condición de datos, seguridad o calidad justifica su significado.
 
@@ -198,7 +207,7 @@ La paleta es una escala mineral fría con un solo acento operativo estable y sem
 - **KPI:** cifras principales compactas, tabulares y de lectura inmediata.
 - **Title:** títulos de panel sobrios; nunca compiten con el dato.
 - **Body:** interfaz y descripciones de alta densidad con altura de línea contenida.
-- **Label:** microetiquetas breves, normalmente en mayúsculas y con tracking moderado.
+- **Label:** etiquetas breves de 12 px, normalmente en caja natural y con tracking moderado. Los detalles compactos de 10.5 px se limitan a información secundaria; las tablas comparables usan 12.5 px.
 - **Data:** referencias OT, porcentajes, horas y valores comparables usan cifras tabulares; las columnas numéricas se alinean a la derecha.
 
 ### Named Rules
@@ -213,7 +222,7 @@ El workspace se centra hasta un ancho máximo amplio y organiza las superficies 
 
 El lienzo de la aplicación usa un fondo mineral liso, sin cuadrícula decorativa, por elección del usuario el 2026-10-02.
 
-La densidad es compacta con mouse (filas de 34 px, botones de 30 px, campos de 32 px, separación de 12 px) y vuelve a la anterior con pantalla táctil (`pointer: coarse`: filas de 40 px, botones de 34 px, campos de 36 px y 44 px en formularios y diálogos) para operar con guantes. Los valores viven en `tokens.css`.
+La densidad es compacta con mouse (filas de 34 px, botones de 30 px, campos de 32 px, separación de 12 px) y adapta la interacción en pantalla táctil (`pointer: coarse`: filas de 40 px y botones y campos de al menos 44 px). Las acciones de producción y del aviso de cambios conservan ese mínimo también en pantallas estrechas. Los valores viven en `tokens.css`.
 
 La adaptación responsiva refluye paneles y controles antes de reducir legibilidad. Las tablas operativas mantienen todas sus columnas mediante desplazamiento horizontal, los textos cortos pueden envolver y las cifras permanecen visibles. Ningún breakpoint elimina una función operativa.
 
@@ -247,10 +256,19 @@ Todos los íconos son **IBM Carbon** (Apache-2.0): formas rellenas sobre una rej
 
 ## Components
 
+### Fuentes y precedencia
+
+`tokens.css` define color, tipografía, medidas y radios; `global.css` y `workspace.css` establecen estructura e interacción. `approved-design-base.css` concentra las variantes compartidas de botón y fuente. Los estilos de cada funcionalidad se cargan con su ruta. `approved-design.css` usa el prefijo `html` para mantener sus reglas aprobadas por encima de reglas de igual especificidad aunque el módulo llegue después. Las extensiones locales con mayor especificidad conservan su alcance.
+
+### Formularios y continuidad
+
+`FormErrorSummary` enlaza cada error con su campo. `FieldError`, `aria-invalid` y `aria-describedby` muestran la corrección junto al dato; el primer error recibe foco y el contenido escrito se conserva. Los fallos del servicio usan `ApiErrorNotice`. El guardado anuncia la solicitud real, sin porcentajes simulados. OT y requerimientos usan `useUnsavedChanges`: continuar editando conserva datos; descartar permite salir; guardar correctamente navega al resultado. El diálogo compartido aísla el fondo y protege el foco, también al superponer ventanas.
+
+
 ### Buttons
 
 - **Shape:** control compacto de esquina corta, altura consistente y etiqueta de peso medio.
-- **Primary:** contorno de 1.5 px en grafito, fondo transparente y texto grafito; en hover toma el grafito suave. Representa la acción principal del contexto inmediato.
+- **Primary:** borde de 1.5 px y relleno de azul operativo; texto `--tsm-fg-inverse`. En hover usa `--tsm-brand-strong`. Representa la acción principal del contexto inmediato.
 - **Secondary:** papel blanco, borde hairline e ink grafito; en hover toma el grafito suave.
 - **Quiet:** texto grafito sobre fondo transparente; el hover añade apenas borde y tono.
 - **Hover / Focus / Active:** transiciones de 100–120 ms; el estado activo desciende 1 px y el foco usa un anillo visible de doble contraste. Reduced motion elimina transformaciones.

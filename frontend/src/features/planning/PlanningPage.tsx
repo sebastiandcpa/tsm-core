@@ -1,3 +1,4 @@
+import './planning.css'
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react'
 import { moduleDescription } from '../../app/layouts/AppSidebar'
 import { Link } from 'react-router-dom'

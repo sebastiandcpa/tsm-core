@@ -19,6 +19,7 @@ PERMISSION_SEED = (
     ('ot.scope.edit', 'Preparar el alcance operativo: estructuras y sites'),
     ('ot.scope.confirm', 'Confirmar el alcance operativo y registrar aclaraciones'),
     ('production.complete', 'Marcar producción como terminada'),
+    ('ot.dispatch', 'Registrar y corregir el día real de despacho'),
     ('production.view', 'Consultar producción'),
     # Seguimiento (la cola de planta) y el espacio de trabajo por OT compartían
     # `production.view`. Siete roles ven el seguimiento pero no deben entrar al
@@ -172,6 +173,7 @@ ROLE_SEED = (
         'ot.scope.edit', 'ot.scope.confirm',
         'production.view', 'production.summary.view', 'production.progress.view',
         'production.edit', 'production.complete', 'production.incident.create',
+        'ot.dispatch',
         'messages.view', 'messages.write',
         'documents.view', 'documents.upload', 'documents.publish',
         'photos.view', 'photos.upload', 'photos.publish',
@@ -203,6 +205,7 @@ ROLE_SEED = (
         'ot.scope.edit', 'ot.scope.confirm',
         'production.view', 'production.summary.view', 'production.progress.view',
         'production.edit', 'production.complete', 'production.incident.create',
+        'ot.dispatch',
         'messages.view', 'messages.write',
         'documents.view', 'documents.upload', 'documents.publish',
         'photos.view', 'photos.upload', 'photos.publish',

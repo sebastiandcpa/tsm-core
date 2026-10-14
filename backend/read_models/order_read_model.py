@@ -342,6 +342,15 @@ def _lifecycle_extras(order_ids) -> dict[int, dict]:
         for note in notes:
             extras[note.ot_id]['nota'] = note.to_dict()
 
+    # An explicit manual day takes precedence; older process-derived dates
+    # remain readable without inventing or backfilling a declaration.
+    if getattr(capabilities, 'supports_order_dispatch', False):
+        from models.order_dispatch import OrderDispatch
+        for order_id, dispatched in db.session.execute(select(
+            OrderDispatch.ot_id, OrderDispatch.fecha_despacho,
+        ).where(OrderDispatch.ot_id.in_(order_ids))):
+            extras[order_id]['fechas']['fecha_despacho_real'] = dispatched.isoformat()
+
     return extras
 
 

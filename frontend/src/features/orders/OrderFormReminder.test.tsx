@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { Route, Routes } from 'react-router-dom'
+import { DataMemoryRouter } from '../../test/DataMemoryRouter'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { OrderFormPage } from './OrderFormPage'
 
@@ -42,12 +43,12 @@ function stub(edit: boolean, reminderStatus = 200) {
 
 function renderEditForm() {
   render(
-    <MemoryRouter initialEntries={[`/orders/${order.number}/edit`]}>
+    <DataMemoryRouter initialEntries={[`/orders/${order.number}/edit`]}>
       <Routes>
         <Route path="/orders/:orderId/edit" element={<OrderFormPage mode="edit" />} />
         <Route path="/orders/:orderId" element={<p>Detalle</p>} />
       </Routes>
-    </MemoryRouter>,
+    </DataMemoryRouter>,
   )
 }
 

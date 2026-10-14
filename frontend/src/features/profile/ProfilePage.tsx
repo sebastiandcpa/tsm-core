@@ -252,6 +252,7 @@ export function ProfilePage() {
 
   return (
     <div className="page profile-page">
+      <h1 className="sr-only">Mi perfil</h1>
       {profileToast && (
         <div className="profile-toast" role="status" aria-live="polite">
           <span className="profile-toast__icon"><Icon name="check" size={16} /></span>
@@ -292,7 +293,7 @@ export function ProfilePage() {
             nextParams.delete('section')
             setSearchParams(nextParams, { replace: true })
           }}><Icon name="chevronLeft" size={15} />Mi perfil</button>
-          <h1 ref={headingRef} tabIndex={-1} className="page-title">{activeSection.label}</h1>
+          <h2 ref={headingRef} tabIndex={-1} className="page-title">{activeSection.label}</h2>
           <p className="page-subtitle">{descriptions[tab]}</p>
         </header>
         {tab === 'support' ? <MyReports resource={reportsResource} /> : tab === 'preferences' ? (

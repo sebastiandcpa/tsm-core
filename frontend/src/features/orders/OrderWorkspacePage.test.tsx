@@ -125,6 +125,18 @@ function renderWorkspace(user: CurrentUser, fetchMock?: ReturnType<typeof vi.fn>
   return mock
 }
 
+describe('regreso al catálogo filtrado', () => {
+  it('usa la consulta de origen en el botón y la ruta de navegación', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json({ data: workspaceFor(admin) })))
+    const returnTo = '/orders?status=En+Proceso&page=3&view=table'
+    render(<MemoryRouter initialEntries={[{ pathname: '/orders/7', state: { ordersReturnTo: returnTo } }]}>
+      <SessionProvider user={admin}><Routes><Route path="/orders/:orderId" element={<OrderWorkspacePage />} /></Routes></SessionProvider>
+    </MemoryRouter>)
+    expect((await screen.findByRole('link', { name: 'Volver al catálogo' })).getAttribute('href')).toBe(returnTo)
+    expect(screen.getByRole('link', { name: 'Órdenes de trabajo' }).getAttribute('href')).toBe(returnTo)
+  })
+})
+
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()

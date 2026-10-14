@@ -7,7 +7,7 @@ their original values remain separate sources of truth.
 from __future__ import annotations
 
 from datetime import date
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 from db_config import db
 from models.catalogo_ot import (
@@ -48,6 +48,14 @@ def _decimal(value, field):
         raise PlanningError('INVALID_PLAN', f'{field} debe ser numérico.') from exc
     if not number.is_finite() or number < 0:
         raise PlanningError('INVALID_PLAN', f'{field} no puede ser negativo.')
+    # OTPlanProceso.kg_planificados is NUMERIC(14,4). Check before quantizing
+    # and again after rounding, which can cross the upper bound.
+    maximum = Decimal('9999999999.9999')
+    if number > maximum:
+        raise PlanningError('INVALID_PLAN', f'{field} supera el máximo permitido.')
+    number = number.quantize(Decimal('0.0001'), rounding=ROUND_HALF_UP)
+    if number > maximum:
+        raise PlanningError('INVALID_PLAN', f'{field} supera el máximo permitido.')
     return number
 
 

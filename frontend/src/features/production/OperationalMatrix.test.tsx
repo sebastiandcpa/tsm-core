@@ -327,6 +327,23 @@ describe('ProductionPanel execution integration', () => {
     const rail = await screen.findByRole('article', { name: 'Avance global por proceso' })
     expect(within(rail).getByText('50%')).toBeTruthy()
   })
+
+  it('el acceso a la matriz conserva el lote y lleva el foco a su búsqueda', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => json({ data: workspace(true) })))
+    const scroll = vi.fn()
+    const previousScroll = HTMLElement.prototype.scrollIntoView
+    HTMLElement.prototype.scrollIntoView = scroll
+    try {
+      const actor = userEvent.setup({ delay: null })
+      render(<ProductionPanel orderId={77} />)
+      await actor.click(await screen.findByRole('button', { name: 'Ir a la matriz de producción' }))
+      expect(scroll).toHaveBeenCalledWith({ block: 'start' })
+      expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Buscar elemento por marca o descripción' }))
+      expect(screen.getByText('M-6')).toBeTruthy()
+    } finally {
+      HTMLElement.prototype.scrollIntoView = previousScroll
+    }
+  })
   it('weights the process strip by kg and exposes integrity issues from every Packing List', async () => {
     const payload = workspace(true)
     const heavy = component(9, 'PESADO')

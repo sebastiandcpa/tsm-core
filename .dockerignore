@@ -34,6 +34,10 @@ frontend/public/*
 .vscode
 .idea
 .azure
+backups
+output
+outputs
+tmp
 htmlcov
 coverage
 *.log

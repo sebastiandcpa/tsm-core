@@ -88,16 +88,6 @@
 .requirement-reference__hint.is-unknown { color: var(--tsm-danger-fg); font-weight: 600; }
 
 .requirement-save { position: relative; overflow: hidden; isolation: isolate; }
-.requirement-save__fill {
-  position: absolute;
-  inset: 0 auto 0 0;
-  z-index: 0;
-  background: rgba(255, 255, 255, .26);
-  width: 100%;
-  transform: scaleX(var(--save-progress, 0));
-  transform-origin: left;
-  transition: transform 140ms linear;
-}
 .requirement-save__label { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 8px; }
 .requirement-save.is-saving:disabled {
   border-color: var(--tsm-brand-solid);
@@ -172,6 +162,13 @@
 .requirement-items__table .toolbar-select select { height: 30px; width: 100%; font-size: 12px; }
 .requirement-items__actions-col { width: 56px; text-align: center; }
 .requirement-items__remove { min-height: 32px; width: 32px; padding: 0; justify-content: center; }
+
+@media (max-width: 760px), (pointer: coarse) {
+  .requirement-items__table input,
+  .requirement-items__table .toolbar-select,
+  .requirement-items__table .toolbar-select select { min-height: 44px; font-size: 16px; }
+  .requirement-type__option { min-height: 44px; }
+}
 
 .requirement-detail-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .requirement-detail-toolbar__title {

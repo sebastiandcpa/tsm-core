@@ -1,3 +1,4 @@
+import './warehouse.css'
 import { useEffect, useState, type FormEvent } from 'react'
 import { moduleDescription } from '../../app/layouts/AppSidebar'
 import { Link } from 'react-router-dom'

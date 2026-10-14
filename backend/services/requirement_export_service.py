@@ -116,6 +116,14 @@ class RequirementExportError(Exception):
 class RequirementExportService:
     """Genera el XLSX de un requerimiento sobre su plantilla correspondiente."""
 
+    @staticmethod
+    def _text_cell(sheet, address, value):
+        cell = sheet[address]
+        cell.value = str(value or '')
+        # openpyxl otherwise interprets a user-entered leading '=' as a
+        # formula. Keep the exact text and the existing template formatting.
+        cell.data_type = 's'
+
     @classmethod
     def export(cls, requerimiento):
         """Devuelve `(BytesIO, filename)` para el requerimiento indicado."""
@@ -312,7 +320,7 @@ class RequirementExportService:
     @classmethod
     def _write(cls, sheet, requerimiento, columns, *, purchase):
         # Número del requerimiento, bajo el título.
-        sheet[NUMBER_CELL] = requerimiento.numero
+        cls._text_cell(sheet, NUMBER_CELL, requerimiento.numero)
 
         detalles = list(requerimiento.detalles)
         cls._ensure_rows(sheet, len(detalles), cls._table_columns(sheet))
@@ -329,20 +337,20 @@ class RequirementExportService:
         for index, detalle in enumerate(detalles):
             row = FIRST_DATA_ROW + index
             sheet[f"{columns['orden']}{row}"] = index + 1
-            sheet[f"{columns['numero']}{row}"] = requerimiento.numero
+            cls._text_cell(sheet, f"{columns['numero']}{row}", requerimiento.numero)
             # Se escribe un date real; el formato de la celda lo impone la
             # plantilla, que es la que manda sobre la presentación.
             sheet[f"{columns['fecha']}{row}"] = requerimiento.fecha
-            sheet[f"{columns['ot']}{row}"] = referencia
-            sheet[f"{columns['solicitante']}{row}"] = solicitante
-            sheet[f"{columns['nombre']}{row}"] = detalle.nombre or ''
+            cls._text_cell(sheet, f"{columns['ot']}{row}", referencia)
+            cls._text_cell(sheet, f"{columns['solicitante']}{row}", solicitante)
+            cls._text_cell(sheet, f"{columns['nombre']}{row}", detalle.nombre)
             if purchase:
                 sheet[f"{columns['cantidad']}{row}"] = (
                     float(detalle.cantidad) if detalle.cantidad is not None else None
                 )
-                sheet[f"{columns['unidad']}{row}"] = detalle.unidad or ''
+                cls._text_cell(sheet, f"{columns['unidad']}{row}", detalle.unidad)
             else:
-                sheet[f"{columns['descripcion']}{row}"] = detalle.descripcion or ''
+                cls._text_cell(sheet, f"{columns['descripcion']}{row}", detalle.descripcion)
 
         cls._write_note(sheet, requerimiento, len(detalles))
 

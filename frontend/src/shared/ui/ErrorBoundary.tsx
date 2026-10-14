@@ -33,6 +33,8 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
       return <ErrorState
         message="La interfaz encontró un error inesperado. Puedes ir a otro módulo o recargar la página."
         error={this.state.error}
+        retry={() => window.location.reload()}
+        retryLabel="Recargar página"
       />
     }
     return this.props.children

@@ -22,6 +22,7 @@ from models.usuario import LEGACY_ROLE_ASSIGNMENTS, RolSistema, Usuario
 from utils.auth import permission_required as _page_permission_required
 from utils.rbac_catalog import PERMISSION_SEED, ROLE_KEYS
 from utils.plant_time import plant_day
+from utils.runtime_settings import local_operational_cache_allowed
 from utils.schema_capabilities import get_schema_capabilities
 
 from read_models.order_read_model import (
@@ -89,8 +90,12 @@ from controllers.support_controller import register_support_routes
 from controllers.order_scope_controller import register_scope_routes
 from controllers.structure_progress_controller import register_structure_progress_routes
 from controllers.ot_header_photo_controller import register_header_photo_routes
+from controllers.order_dispatch_controller import register_dispatch_routes
 from services import ot_header_photo_service as header_photos
 from services import onboarding_service
+from services import auth_sessions
+from services.auth_security_service import validate_password
+from services.auth_security_service import record_account_event
 
 import controllers.reporte_fotografico_controller as photo_reports
 from controllers.reporte_fotografico_controller import (
@@ -130,12 +135,19 @@ def api_error(code: str, message: str, status: int):
 
 def _submitted_username_rate_key():
     data = request.get_json(silent=True) or {}
+    if not isinstance(data, dict):
+        data = {}
     return f'username:{normalize_username(data.get("username")) or "missing"}'
 
 
-@api_v1_bp.before_request
+@api_v1_bp.before_app_request
 def enforce_required_password_change():
     """Keep an admin-reset session inside the password-change boundary."""
+    # Todas las rutas de datos viven en blueprints, incluidas las antiguas.
+    # La aplicación sirve fuera de ellos el shell React, recursos y salud;
+    # deben seguir disponibles para completar el cambio de contraseña.
+    if request.blueprint is None:
+        return None
     if not current_user.is_authenticated:
         return None
     if request.endpoint in {
@@ -193,6 +205,7 @@ register_support_routes(api_v1_bp, api_error, api_permission_required)
 register_scope_routes(api_v1_bp, api_error, api_permission_required)
 register_structure_progress_routes(api_v1_bp, api_error, api_permission_required)
 register_header_photo_routes(api_v1_bp, api_error, api_permission_required)
+register_dispatch_routes(api_v1_bp, api_error, api_permission_required)
 
 
 def _visible_legacy_routes(order):
@@ -950,6 +963,10 @@ def production_tracking_resource():
 @limiter.limit(LOGIN_USERNAME_RATE_LIMIT, key_func=_submitted_username_rate_key)
 def api_login():
     data = request.get_json(silent=True) or {}
+    if not isinstance(data.get('username'), str) or not isinstance(data.get('password'), str):
+        return api_error('INVALID_REQUEST', 'Usuario y contraseña deben ser texto.', 400)
+    if len(data['username'].strip()) > 50 or len(data['password']) > 128:
+        return api_error('INVALID_REQUEST', 'Usuario o contraseña supera el tamaño permitido.', 400)
     username = str(data.get('username') or '').strip().lower()
     password = str(data.get('password') or '')
 
@@ -995,6 +1012,12 @@ def api_login():
         response.headers['Retry-After'] = str(retry_after)
         return response, 429
 
+    try:
+        auth_sessions.start(user, verified_fingerprint=info['credential_fingerprint'])
+    except Exception:
+        db.session.rollback()
+        current_app.logger.exception('api_v1_session_start_failed')
+        return api_error('LOGIN_UNAVAILABLE', 'No se pudo establecer una sesión segura. Inténtalo nuevamente.', 503)
     login_user(user)
     from flask import session
     session.permanent = True
@@ -1014,6 +1037,13 @@ def api_login():
 
 @api_v1_bp.post('/auth/logout')
 def api_logout():
+    try:
+        auth_sessions.revoke_current()
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        current_app.logger.exception('api_v1_session_revocation_failed')
+        return api_error('LOGOUT_UNAVAILABLE', 'No se pudo cerrar la sesión de forma segura. Vuelve a intentarlo.', 503)
     if current_user.is_authenticated:
         try:
             record_sign_out(current_user.id)
@@ -1022,6 +1052,8 @@ def api_logout():
             db.session.rollback()
             current_app.logger.exception('api_v1_presence_sign_out_failed')
     logout_user()
+    from flask import session
+    session.clear()
     return jsonify({'data': {'success': True}})
 
 
@@ -1057,6 +1089,8 @@ def api_presence_heartbeat():
 )
 def create_password_reset_request():
     data = request.get_json(silent=True) or {}
+    if not isinstance(data.get('username'), str) or len(data['username'].strip()) > 50:
+        return api_error('INVALID_REQUEST', 'El usuario debe ser texto de hasta 50 caracteres.', 400)
     username = normalize_username(data.get('username'))
     if not username:
         return api_error('MISSING_USERNAME', 'Ingresa tu usuario.', 400)
@@ -1089,8 +1123,8 @@ def admin_complete_password_reset(request_id):
     data = request.get_json(silent=True) or {}
     result, message = complete_admin_password_reset(
         request_id,
-        str(data.get('password') or ''),
-        str(data.get('password_confirmation') or ''),
+        data.get('password') or '',
+        data.get('password_confirmation') or '',
         current_user.id,
     )
     if result == 'validation':
@@ -1107,13 +1141,14 @@ def change_required_password():
     data = request.get_json(silent=True) or {}
     result, message = complete_required_password_change(
         current_user,
-        str(data.get('password') or ''),
-        str(data.get('password_confirmation') or ''),
+        data.get('password') or '',
+        data.get('password_confirmation') or '',
     )
     if result == 'validation':
         return api_error('VALIDATION', message, 400)
     if result == 'not_required':
         return api_error('PASSWORD_CHANGE_NOT_REQUIRED', message, 409)
+    auth_sessions.refresh_credential(current_user, verified_fingerprint=message)
     return jsonify({'data': {'success': True}})
 
 
@@ -1163,7 +1198,8 @@ _dashboard_analytics_lock = threading.Lock()
 
 
 def _dashboard_analytics(period, include_confidential):
-    if DASHBOARD_ANALYTICS_TTL_SECONDS <= 0 or current_app.config.get('TESTING'):
+    if (DASHBOARD_ANALYTICS_TTL_SECONDS <= 0 or current_app.config.get('TESTING')
+            or not local_operational_cache_allowed()):
         return build_dashboard(period, include_confidential=include_confidential)
     key = (period, include_confidential)
     now = time.monotonic()
@@ -1430,6 +1466,10 @@ def _record_user_event(accion, user, **kwargs):
 @api_permission_required('users.manage')
 def create_user():
     data = request.get_json(silent=True) or {}
+    if any(not isinstance(data.get(key), str) for key in ('nombre', 'username', 'password')):
+        return api_error('VALIDATION', 'Nombre, usuario y contraseña deben ser texto.', 400)
+    if not isinstance(data.get('roles'), list) or any(not isinstance(key, str) for key in data['roles']):
+        return api_error('VALIDATION', 'Roles inválidos.', 400)
     nombre = str(data.get('nombre') or '').strip()
     username = str(data.get('username') or '').strip().lower()
     password = str(data.get('password') or '')
@@ -1439,12 +1479,13 @@ def create_user():
         return api_error('VALIDATION', 'El nombre es obligatorio (máx 100).', 400)
     if not _USERNAME_PATTERN.fullmatch(username):
         return api_error('VALIDATION', 'Usuario inválido (3-50 chars, minúsculas/números/._-).', 400)
-    if len(password) < _MIN_PASSWORD_LENGTH:
-        return api_error('VALIDATION', f'Contraseña mínimo {_MIN_PASSWORD_LENGTH} caracteres.', 400)
+    password_error = validate_password(password, password)
+    if password_error:
+        return api_error('VALIDATION', password_error, 400)
     if not role_keys or not set(role_keys).issubset(ROLE_KEYS):
         return api_error('VALIDATION', 'Roles inválidos.', 400)
 
-    if Usuario.query.filter(Usuario.username == username).first():
+    if Usuario.query.filter(func.lower(Usuario.username) == username).first():
         return api_error('DUPLICATE', 'El usuario ya existe.', 409)
 
     roles = (
@@ -1480,6 +1521,12 @@ def create_user():
                 'roles': sorted(user.role_keys),
             },
         }), 201
+    except IntegrityError:
+        db.session.rollback()
+        if Usuario.query.filter(func.lower(Usuario.username) == username).first():
+            return api_error('DUPLICATE', 'El usuario ya existe.', 409)
+        current_app.logger.exception('api_v1_create_user_integrity_failed')
+        return api_error('CREATE_FAILED', 'Error al crear el usuario.', 500)
     except Exception:
         db.session.rollback()
         current_app.logger.exception('api_v1_create_user_failed')
@@ -1489,11 +1536,19 @@ def create_user():
 @api_v1_bp.put('/users/<int:user_id>')
 @api_permission_required('users.manage')
 def update_user(user_id):
-    user = db.session.get(Usuario, user_id)
+    user = db.session.get(Usuario, user_id, with_for_update=True, populate_existing=True)
     if user is None:
         return api_error('NOT_FOUND', 'Usuario no encontrado.', 404)
 
     data = request.get_json(silent=True) or {}
+    if any(not isinstance(data.get(key), str) for key in ('nombre', 'username')):
+        return api_error('VALIDATION', 'Nombre y usuario deben ser texto.', 400)
+    if not isinstance(data.get('roles'), list) or any(not isinstance(key, str) for key in data['roles']):
+        return api_error('VALIDATION', 'Roles inválidos.', 400)
+    if 'activo' in data and type(data['activo']) is not bool:
+        return api_error('VALIDATION', 'activo debe ser un booleano.', 400)
+    if data.get('password') is not None and not isinstance(data['password'], str):
+        return api_error('VALIDATION', 'La contraseña debe ser texto.', 400)
     nombre = str(data.get('nombre') or '').strip()
     username = str(data.get('username') or '').strip().lower()
     activo = bool(data.get('activo', user.activo))
@@ -1506,11 +1561,13 @@ def update_user(user_id):
         return api_error('VALIDATION', 'Usuario inválido.', 400)
     if not role_keys or not set(role_keys).issubset(ROLE_KEYS):
         return api_error('VALIDATION', 'Roles inválidos.', 400)
-    if new_password and len(new_password) < _MIN_PASSWORD_LENGTH:
-        return api_error('VALIDATION', f'Contraseña mínimo {_MIN_PASSWORD_LENGTH} chars.', 400)
+    if new_password:
+        password_error = validate_password(new_password, new_password)
+        if password_error:
+            return api_error('VALIDATION', password_error, 400)
 
     existing = Usuario.query.filter(
-        Usuario.username == username, Usuario.id != user_id
+        func.lower(Usuario.username) == username, Usuario.id != user_id
     ).first()
     if existing:
         return api_error('DUPLICATE', 'El usuario ya existe.', 409)
@@ -1544,7 +1601,10 @@ def update_user(user_id):
         )
         if new_password:
             _record_user_event('USUARIO_CONTRASENA_RESTABLECIDA', user, metadata={'via': 'edicion_de_cuenta'})
+            verified_fingerprint = auth_sessions.credential_fingerprint(user)
         db.session.commit()
+        if new_password and user.id == current_user.id:
+            auth_sessions.refresh_credential(user, verified_fingerprint=verified_fingerprint)
         return jsonify({
             'data': {
                 'id': user.id,
@@ -1554,6 +1614,12 @@ def update_user(user_id):
                 'roles': sorted(user.role_keys),
             },
         })
+    except IntegrityError:
+        db.session.rollback()
+        if Usuario.query.filter(func.lower(Usuario.username) == username, Usuario.id != user_id).first():
+            return api_error('DUPLICATE', 'El usuario ya existe.', 409)
+        current_app.logger.exception('api_v1_update_user_integrity_failed')
+        return api_error('UPDATE_FAILED', 'Error al actualizar el usuario.', 500)
     except Exception:
         db.session.rollback()
         current_app.logger.exception('api_v1_update_user_failed')
@@ -1570,6 +1636,7 @@ _ACCOUNT_ONLY_USER_TABLES = frozenset({
     'auth_password_reset_requests',
     'auth_security_events',
     'auth_user_presence',
+    'auth_sessions',
     # Estado personal de la campana: qué recibió, qué silenció, qué vio. No es
     # autoría de nada; la confirmación de lectura de un mensaje sí lo es y por
     # eso no está aquí.
@@ -1733,24 +1800,29 @@ def update_profile():
         return api_error('AUTHENTICATION_REQUIRED', 'Inicia sesión.', 401)
 
     data = request.get_json(silent=True) or {}
-    nombre = str(data.get('nombre') or '').strip()
-    username = str(data.get('username') or '').strip().lower()
+    if not isinstance(data.get('nombre'), str) or not isinstance(data.get('username'), str):
+        return api_error('VALIDATION', 'El nombre y el usuario deben ser texto.', 400)
+    nombre = data['nombre'].strip()
+    username = data['username'].strip().lower()
 
-    if not nombre:
-        return api_error('VALIDATION', 'El nombre es obligatorio.', 400)
-    if len(username) < 3 or ' ' in username:
+    if not nombre or len(nombre) > 100:
+        return api_error('VALIDATION', 'El nombre es obligatorio (máximo 100 caracteres).', 400)
+    if not _USERNAME_PATTERN.fullmatch(username):
         return api_error('VALIDATION', 'Usuario inválido.', 400)
 
     existing = Usuario.query.filter(
-        Usuario.username == username, Usuario.id != current_user.id
+        func.lower(Usuario.username) == username, Usuario.id != current_user.id
     ).first()
     if existing:
         return api_error('DUPLICATE', 'El usuario ya existe.', 409)
 
     try:
-        usuario = db.session.get(Usuario, current_user.id)
+        usuario = db.session.get(Usuario, current_user.id, with_for_update=True, populate_existing=True)
+        before = (usuario.nombre, usuario.username)
         usuario.nombre = nombre
         usuario.username = username
+        if before != (usuario.nombre, usuario.username):
+            record_account_event('PROFILE_UPDATED', usuario)
         db.session.commit()
         return jsonify({
             'data': {
@@ -1759,6 +1831,12 @@ def update_profile():
                 'username': usuario.username,
             },
         })
+    except IntegrityError:
+        db.session.rollback()
+        if Usuario.query.filter(func.lower(Usuario.username) == username, Usuario.id != current_user.id).first():
+            return api_error('DUPLICATE', 'El usuario ya existe.', 409)
+        current_app.logger.exception('api_v1_update_profile_integrity_failed')
+        return api_error('UPDATE_FAILED', 'Error al actualizar el perfil.', 500)
     except Exception:
         db.session.rollback()
         current_app.logger.exception('api_v1_update_profile_failed')
@@ -1771,23 +1849,28 @@ def change_password():
         return api_error('AUTHENTICATION_REQUIRED', 'Inicia sesión.', 401)
 
     data = request.get_json(silent=True) or {}
-    current_password = str(data.get('current_password') or '')
-    new_password = str(data.get('new_password') or '')
-    confirmation = str(data.get('confirmation') or '')
+    if any(not isinstance(data.get(key), str) for key in ('current_password', 'new_password', 'confirmation')):
+        return api_error('VALIDATION', 'Las contraseñas deben ser texto.', 400)
+    current_password = data['current_password']
+    new_password = data['new_password']
+    confirmation = data['confirmation']
 
     if not current_password or not new_password or not confirmation:
         return api_error('VALIDATION', 'Completa todos los campos.', 400)
-    if not check_password_hash(current_user.password_hash, current_password):
-        return api_error('INVALID_PASSWORD', 'La contraseña actual no es correcta.', 400)
-    if len(new_password) < 8:
-        return api_error('VALIDATION', 'La nueva contraseña debe tener al menos 8 caracteres.', 400)
-    if new_password != confirmation:
-        return api_error('VALIDATION', 'La confirmación no coincide.', 400)
+    validation_error = validate_password(new_password, confirmation)
+    if validation_error or len(current_password) > 128:
+        return api_error('VALIDATION', validation_error or 'La contraseña actual supera el máximo permitido.', 400)
 
     try:
-        usuario = db.session.get(Usuario, current_user.id)
+        usuario = db.session.get(Usuario, current_user.id, with_for_update=True, populate_existing=True)
+        if not check_password_hash(usuario.password_hash, current_password):
+            db.session.rollback()
+            return api_error('INVALID_PASSWORD', 'La contraseña actual no es correcta.', 400)
         usuario.password_hash = generate_password_hash(new_password)
+        verified_fingerprint = auth_sessions.credential_fingerprint(usuario)
+        record_account_event('PASSWORD_CHANGED', usuario)
         db.session.commit()
+        auth_sessions.refresh_credential(usuario, verified_fingerprint=verified_fingerprint)
         return jsonify({'data': {'success': True}})
     except Exception:
         db.session.rollback()

@@ -1,6 +1,7 @@
 import os
 from datetime import date
 from pathlib import Path
+from functools import lru_cache
 
 import pytest
 from werkzeug.security import generate_password_hash
@@ -93,7 +94,7 @@ def app():
                 nombre=role.title(),
                 rol=role,
                 activo=True,
-                password_hash=generate_password_hash('valid-password'),
+                password_hash=_fixture_password_hash(role),
             )
             for role in ('viewer', 'editor', 'admin')
         ]
@@ -142,6 +143,17 @@ def app():
         reset_production_schema_state()
         reset_schema_capabilities()
     limiter.reset()
+
+
+@lru_cache(maxsize=3)
+def _fixture_password_hash(role):
+    """Distinct real hashes per synthetic role, reused only across clean tests.
+
+    Password verification and every actual password change still use Werkzeug
+    normally. Rebuilding the same three salted fixture hashes 1,600 times was
+    consuming minutes without exercising an additional business case.
+    """
+    return generate_password_hash('valid-password')
 
 
 @pytest.fixture()

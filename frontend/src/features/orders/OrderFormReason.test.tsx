@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { Route, Routes } from 'react-router-dom'
+import { DataMemoryRouter } from '../../test/DataMemoryRouter'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { OrderFormPage } from './OrderFormPage'
 
@@ -36,12 +37,12 @@ const field = (label: string) => screen.getByLabelText(label) as HTMLInputElemen
 
 async function renderEditForm(expectedEnd = '2026-09-13') {
   render(
-    <MemoryRouter initialEntries={[`/orders/${order.number}/edit`]}>
+    <DataMemoryRouter initialEntries={[`/orders/${order.number}/edit`]}>
       <Routes>
         <Route path="/orders/:orderId/edit" element={<OrderFormPage mode="edit" />} />
         <Route path="/orders/:orderId" element={<p>Detalle</p>} />
       </Routes>
-    </MemoryRouter>,
+    </DataMemoryRouter>,
   )
   await waitFor(() => expect(field('Término de fabricación').value).toBe(expectedEnd))
   return userEvent.setup({ delay: null })

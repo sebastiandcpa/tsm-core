@@ -9,16 +9,25 @@ documentation and shop-floor activity.
 Full documentation lives in [`docs/README.md`](docs/README.md) — start there
 for product, architecture, API, diagrams, operations and open decisions.
 
+The product and onboarding documentation was reconciled with local source on
+**2026-10-07**. The [launch package](docs/launch/README.md) includes a general
+presentation for every area, first steps, an access matrix and eleven role
+guides. Deployment and account-specific availability require their own
+environment verification.
+
 ## Current capabilities
 
-- Work-order catalog with dates, status and operational progress.
-- Packing List import and classification of fabrication and warehouse items.
-- Production progress by component, route and manufacturing process.
-- Warehouse requirements and audited material status changes.
-- Personnel assignments, activity history and production traceability.
-- Production photographs and documents through Google Drive integration.
-- Role-based access control for operational modules and administration.
-- Operational dashboard for active work orders, supplies and alerts.
+- Work-order creation and editing, reviewed PDF extraction, scope and structures.
+- Packing List preparation, import preview and independent fabrication lots.
+- Component/process execution, routes, personnel assignments and traceability.
+- Planning, commitments, priorities and process schedules.
+- Warehouse supply status and purchase/service requirements with Excel export.
+- Production labor declarations, time intervals, authorized costs and review.
+- Dedicated plant-photo workspace, explicit Drive synchronization and reviewed
+  routing to work orders.
+- Attendance, shifts, justifications, period approval, exports and labor comparison.
+- Published OT documents, photographs, messages and photo reports.
+- Operational dashboard, role-based access, notifications, support and onboarding.
 
 See [`docs/architecture/TSM_CORE_IMPLEMENTATION_GAPS.md`](docs/architecture/TSM_CORE_IMPLEMENTATION_GAPS.md)
 for what is implemented today versus intended and [`docs/CURRENT_VS_INTENDED.md`](docs/CURRENT_VS_INTENDED.md)
@@ -177,10 +186,11 @@ application process and `/health` validates PostgreSQL readiness. See
 - [Data retention](docs/DATA_RETENTION.md)
 - [Production data model](docs/produccion_v2.md)
 
-TSM Core is prepared for container-based infrastructure. No cloud resource is
-provisioned yet, but a full Azure Container Apps deployment design exists —
-see [`docs/operations/AZURE_CONTAINER_APPS.md`](docs/operations/AZURE_CONTAINER_APPS.md)
-and [`docs/architecture/DEPLOYMENT_ARCHITECTURE.md`](docs/architecture/DEPLOYMENT_ARCHITECTURE.md).
+TSM Core includes container-based infrastructure and Azure release procedures.
+See [`docs/operations/IMAGE_RELEASES.md`](docs/operations/IMAGE_RELEASES.md) for
+image digests, deployment and rollback. Architecture proposals and historical
+audits retain their original verification dates; this documentation update did
+not inspect the active cloud deployment.
 
 ## Identity
 

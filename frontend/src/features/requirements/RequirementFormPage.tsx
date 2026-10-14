@@ -1,4 +1,5 @@
-import { useEffect, useId, useMemo, useState, type CSSProperties, type FormEvent } from 'react'
+import { useEffect, useId, useMemo, useState, type FormEvent } from 'react'
+import { FieldError, FormErrorSummary, nativeFieldIssues, useFormValidation } from '../../shared/ui/FormValidation'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ApiClientError } from '../../shared/api/client'
 import { Icon } from '../../shared/ui/Icon'
@@ -18,6 +19,7 @@ import type {
   RequirementType,
 } from './types'
 import './requirements.css'
+import { useUnsavedChanges } from '../../shared/ui/useUnsavedChanges'
 
 interface RequirementFormPageProps {
   mode: 'create' | 'edit'
@@ -61,16 +63,18 @@ export function RequirementFormPage({ mode }: RequirementFormPageProps) {
   const navigate = useNavigate()
   const user = useSession()
   const fieldId = useId()
+  const validation = useFormValidation()
+  const itemPrefix = `${fieldId}-items`
 
   const [draft, setDraft] = useState<RequirementDraft>(() => emptyDraft(user?.display_name ?? ''))
+  const [savedDraft, setSavedDraft] = useState(draft)
   const [loading, setLoading] = useState(mode === 'edit')
   const [saving, setSaving] = useState(false)
-  const [progress, setProgress] = useState(0)
   const [reference, setReference] = useState<ReferenceState>({ status: 'empty' })
   const [error, setError] = useState<Error | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
   const [version, setVersion] = useState<string | null>(null)
-  const [invalidRows, setInvalidRows] = useState<Set<number>>(new Set())
+  const { allowNavigation, navigationPrompt } = useUnsavedChanges(!loading && JSON.stringify(draft) !== JSON.stringify(savedDraft), { busy: saving })
 
   useEffect(() => {
     if (mode !== 'edit' || !requirementId) return
@@ -79,7 +83,7 @@ export function RequirementFormPage({ mode }: RequirementFormPageProps) {
     getRequirement(Number(requirementId), controller.signal)
       .then(({ data }) => {
         setVersion(data.version)
-        setDraft({
+        const loadedDraft: RequirementDraft = {
           numero: data.numero,
           fecha: data.fecha ?? today(),
           tipo: data.tipo,
@@ -96,7 +100,9 @@ export function RequirementFormPage({ mode }: RequirementFormPageProps) {
               estatus: detalle.estatus,
             }))
             : [emptyRow()],
-        })
+        }
+        setDraft(loadedDraft)
+        setSavedDraft(loadedDraft)
       })
       .catch((reason: unknown) => {
         if (reason instanceof DOMException && reason.name === 'AbortError') return
@@ -138,14 +144,6 @@ export function RequirementFormPage({ mode }: RequirementFormPageProps) {
     }
   }, [draft.ot])
 
-  useEffect(() => {
-    if (!saving) return
-    const timer = window.setInterval(() => {
-      setProgress((current) => (current >= 92 ? current : current + (92 - current) * 0.12))
-    }, 120)
-    return () => window.clearInterval(timer)
-  }, [saving])
-
   const isPurchase = draft.tipo === 'COMPRA'
 
   const filledRows = useMemo(
@@ -154,64 +152,55 @@ export function RequirementFormPage({ mode }: RequirementFormPageProps) {
     [draft.detalles],
   )
 
-  function validate(): boolean {
+  function validate(form: HTMLFormElement): boolean {
     setFormError(null)
-    const invalid = new Set<number>()
+    const issues = nativeFieldIssues(form)
     if (!draft.numero.trim()) {
-      setFormError('El número del requerimiento es obligatorio.')
-      return false
+      issues.push({ fieldId: `${fieldId}-numero`, message: 'El número del requerimiento es obligatorio.' })
     }
     if (!draft.fecha) {
-      setFormError('La fecha es obligatoria.')
-      return false
+      issues.push({ fieldId: `${fieldId}-fecha`, message: 'La fecha es obligatoria.' })
     }
     draft.detalles.forEach((row, index) => {
       const usada = row.nombre.trim() || row.descripcion.trim()
         || row.cantidad.trim() || row.unidad.trim()
       if (!usada) return
-      if (!row.nombre.trim()) invalid.add(index)
+      if (!row.nombre.trim()) issues.push({ fieldId: `${itemPrefix}-nombre-${index}`, message: `Escribe el ${isPurchase ? 'producto' : 'servicio'} de la fila ${index + 1}.` })
       if (isPurchase) {
         const cantidad = Number(row.cantidad.replace(',', '.'))
-        if (!row.cantidad.trim() || Number.isNaN(cantidad) || cantidad <= 0) invalid.add(index)
+        if (!row.cantidad.trim() || !Number.isFinite(cantidad) || cantidad <= 0) {
+          issues.push({ fieldId: `${itemPrefix}-cant-${index}`, message: `La cantidad de la fila ${index + 1} debe ser un número mayor que cero.`, inlineMessage: 'Usa un número mayor que cero.' })
+        }
       }
     })
-    setInvalidRows(invalid)
-    if (invalid.size > 0) {
-      setFormError(isPurchase
-        ? 'Revisa las filas marcadas: el producto y una cantidad mayor que cero son obligatorios.'
-        : 'Revisa las filas marcadas: el servicio es obligatorio.')
-      return false
-    }
     if (filledRows.length === 0) {
-      setFormError(`Agrega al menos un ${isPurchase ? 'producto' : 'servicio'}.`)
-      return false
+      issues.push({ fieldId: `${itemPrefix}-nombre-0`, message: `Agrega al menos un ${isPurchase ? 'producto' : 'servicio'}.` })
     }
     if (reference.status === 'unknown') {
-      setFormError(reference.message)
-      return false
+      issues.push({ fieldId: `${fieldId}-ot`, message: reference.message })
     }
+    if (issues.length) { validation.show(issues); return false }
+    validation.reset()
     return true
   }
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
     if (saving) return
-    if (!validate()) return
+    if (!validate(event.currentTarget as HTMLFormElement)) return
     setSaving(true)
-    setProgress(8)
     setFormError(null)
     try {
       const { data } = mode === 'edit' && requirementId
         ? await updateRequirement(Number(requirementId), draft, version)
         : await createRequirement(draft)
-      setProgress(100)
+      allowNavigation()
       navigate(`/requirements/${data.id}`, { replace: true })
     } catch (reason) {
       setFormError(reason instanceof ApiClientError
         ? reason.message
         : 'No se pudo guardar el requerimiento.')
       setSaving(false)
-      setProgress(0)
     }
   }
 
@@ -220,6 +209,7 @@ export function RequirementFormPage({ mode }: RequirementFormPageProps) {
 
   return (
     <div className="page requirement-form-page">
+      {navigationPrompt}
       <header className="page-header">
         <div>
           <p className="page-eyebrow">Requerimientos</p>
@@ -239,7 +229,8 @@ export function RequirementFormPage({ mode }: RequirementFormPageProps) {
         </div>
       </header>
 
-      <form className="page-stack" onSubmit={handleSubmit} noValidate>
+      <form className="page-stack" onSubmit={handleSubmit} noValidate onChangeCapture={(event) => validation.clear((event.target as HTMLElement).id)}>
+        <FormErrorSummary issues={validation.issues} />
         {formError && (
           <p className="settings-form-error" role="alert">{formError}</p>
         )}
@@ -256,7 +247,7 @@ export function RequirementFormPage({ mode }: RequirementFormPageProps) {
                     value={tipo}
                     checked={draft.tipo === tipo}
                     disabled={saving}
-                    onChange={() => setDraft((current) => ({ ...current, tipo }))}
+                    onChange={() => { validation.clearPrefix(itemPrefix); setDraft((current) => ({ ...current, tipo })) }}
                   />
                   <span>{TYPE_LABELS[tipo]}</span>
                 </label>
@@ -272,9 +263,10 @@ export function RequirementFormPage({ mode }: RequirementFormPageProps) {
                 maxLength={50}
                 required
                 disabled={saving}
-                aria-describedby={`${fieldId}-numero-hint`}
+                {...validation.fieldProps(`${fieldId}-numero`, `${fieldId}-numero-hint`)}
                 onChange={(event) => setDraft((c) => ({ ...c, numero: event.target.value }))}
               />
+              <FieldError id={`${fieldId}-numero`} message={validation.errors[`${fieldId}-numero`]} />
               <small id={`${fieldId}-numero-hint`} className="field-hint">
                 No puede repetirse.
               </small>
@@ -284,12 +276,14 @@ export function RequirementFormPage({ mode }: RequirementFormPageProps) {
               <label htmlFor={`${fieldId}-fecha`}>Fecha</label>
               <input
                 id={`${fieldId}-fecha`}
+                {...validation.fieldProps(`${fieldId}-fecha`)}
                 type="date"
                 value={draft.fecha}
                 required
                 disabled={saving}
                 onChange={(event) => setDraft((c) => ({ ...c, fecha: event.target.value }))}
               />
+              <FieldError id={`${fieldId}-fecha`} message={validation.errors[`${fieldId}-fecha`]} />
             </div>
 
             <div className="field requirement-reference">
@@ -301,10 +295,11 @@ export function RequirementFormPage({ mode }: RequirementFormPageProps) {
                 disabled={saving}
                 placeholder="Ej. 2026-0098 o CCO-002"
                 autoComplete="off"
-                aria-describedby={`${fieldId}-ot-hint`}
-                aria-invalid={reference.status === 'unknown' || undefined}
+                {...validation.fieldProps(`${fieldId}-ot`, `${fieldId}-ot-hint`)}
+                aria-invalid={Boolean(validation.errors[`${fieldId}-ot`]) || reference.status === 'unknown' || undefined}
                 onChange={(event) => setDraft((c) => ({ ...c, ot: event.target.value }))}
               />
+              <FieldError id={`${fieldId}-ot`} message={validation.errors[`${fieldId}-ot`]} />
               <small
                 id={`${fieldId}-ot-hint`}
                 className={`field-hint requirement-reference__hint is-${reference.status}`}
@@ -336,8 +331,6 @@ export function RequirementFormPage({ mode }: RequirementFormPageProps) {
             </div>
 
             <div className="field requirement-observations">
-              {
-}
               <label htmlFor={`${fieldId}-observaciones`}>Nota</label>
               <textarea
                 id={`${fieldId}-observaciones`}
@@ -351,14 +344,17 @@ export function RequirementFormPage({ mode }: RequirementFormPageProps) {
         </section>
 
         <RequirementItemsEditor
+          idPrefix={itemPrefix}
+          errors={validation.errors}
+          onStructureChange={() => validation.clearPrefix(itemPrefix)}
           tipo={draft.tipo}
           rows={draft.detalles}
           disabled={saving}
-          invalidRows={invalidRows}
           onChange={(detalles) => setDraft((current) => ({ ...current, detalles }))}
         />
 
         <div className="requirement-form-actions">
+          <span className="sr-only" role="status">{saving ? 'Guardando requerimiento…' : ''}</span>
           <Link className="button button--secondary" to="/requirements">Cancelar</Link>
           <button
             type="submit"
@@ -366,14 +362,6 @@ export function RequirementFormPage({ mode }: RequirementFormPageProps) {
             disabled={saving}
             aria-busy={saving || undefined}
           >
-            {
-
-}
-            <span
-              className="requirement-save__fill"
-              style={{ '--save-progress': (saving ? progress : 0) / 100 } as CSSProperties}
-              aria-hidden="true"
-            />
             <span className="requirement-save__label">
               {saving && <span className="requirement-save__spinner" aria-hidden="true" />}
               {saving ? 'Guardando…' : 'Guardar requerimiento'}

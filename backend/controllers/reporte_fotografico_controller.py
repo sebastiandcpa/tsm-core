@@ -592,6 +592,9 @@ def report_source_image(service, image_id):
     return download_drive_image(service, image_id)
 
 def _cached_photo_count(ot_id):
+    from utils.runtime_settings import local_operational_cache_allowed
+    if not local_operational_cache_allowed():
+        return None
     now = time.monotonic()
     with _photo_count_cache_lock:
         cached = _photo_count_cache.get(ot_id)
@@ -602,6 +605,9 @@ def _cached_photo_count(ot_id):
     return None
 
 def _store_photo_count(ot_id, payload):
+    from utils.runtime_settings import local_operational_cache_allowed
+    if not local_operational_cache_allowed():
+        return
     with _photo_count_cache_lock:
         if (len(_photo_count_cache) >= PHOTO_COUNT_CACHE_MAX_ITEMS):
             oldest_key = min(_photo_count_cache, key=(lambda key: _photo_count_cache[key]['stored_at']))
@@ -619,7 +625,8 @@ def _drive_listing_key(kind, ot_code):
 
 
 def _cached_drive_listing(kind, ot_code):
-    if DRIVE_LISTING_CACHE_TTL <= 0:
+    from utils.runtime_settings import local_operational_cache_allowed
+    if DRIVE_LISTING_CACHE_TTL <= 0 or not local_operational_cache_allowed():
         return None
     key = _drive_listing_key(kind, ot_code)
     now = time.monotonic()
@@ -634,7 +641,8 @@ def _cached_drive_listing(kind, ot_code):
 
 
 def _store_drive_listing(kind, ot_code, payload):
-    if DRIVE_LISTING_CACHE_TTL <= 0:
+    from utils.runtime_settings import local_operational_cache_allowed
+    if DRIVE_LISTING_CACHE_TTL <= 0 or not local_operational_cache_allowed():
         return
     key = _drive_listing_key(kind, ot_code)
     with _drive_listing_cache_lock:

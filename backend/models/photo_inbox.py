@@ -93,11 +93,6 @@ class PhotoInboxPerson(db.Model):
 
 
 class PhotoDriveSource(db.Model):
-    """Optional 0088 mapping; never queried on older schemas.
-
-    The inbox Drive id continues to identify the original. The reserved copy
-    id belongs exclusively to this photo, including after lost Drive replies.
-    """
     __tablename__ = 'origen_drive_fotografia_bandeja'
     foto_id = db.Column(db.Integer, db.ForeignKey('bandeja_fotografias.id', ondelete='CASCADE'), primary_key=True)
     importada = db.Column(db.Boolean, nullable=False, default=False, server_default='false')
@@ -107,7 +102,7 @@ class PhotoDriveSource(db.Model):
 
 
 class PhotoMaterialDestination(db.Model):
-    """Manual material destination, independent of any worker's labor intervals."""
+
     __tablename__ = 'destino_material_fotografia_bandeja'
     foto_id = db.Column(db.Integer, db.ForeignKey('bandeja_fotografias.id', ondelete='CASCADE'), primary_key=True)
     ot_id = db.Column(db.Integer, db.ForeignKey('catalogo_ot.item', ondelete='RESTRICT'), nullable=False)
@@ -159,8 +154,6 @@ class PhotoQueueRetry(db.Model):
     intentos = db.Column(db.Integer, nullable=False, default=0, server_default='0')
     proximo_intento = db.Column(db.DateTime, nullable=False, default=utc_now)
     ultimo_error = db.Column(db.String(120))
-    #: Agotó los intentos automáticos: el consumidor ya no la toma hasta que
-    #: alguien la vuelva a enviar o cambie su tareo.
     detenida = db.Column(db.Boolean, nullable=False, default=False, server_default='false')
     fecha_actualizacion = db.Column(db.DateTime, nullable=False, default=utc_now, onupdate=utc_now)
     __table_args__ = (
@@ -170,7 +163,6 @@ class PhotoQueueRetry(db.Model):
 
 
 class QueueConsumer(db.Model):
-    """Última vuelta de cada consumidor de cola, legible desde cualquier proceso."""
     __tablename__ = 'consumidores_cola'
     nombre = db.Column(db.String(60), primary_key=True)
     ultima_vuelta = db.Column(db.DateTime, nullable=False, default=utc_now)

@@ -14,11 +14,13 @@ Preferencias, 2026-10-02: el cambio entre Arriba y Al costado aplica `data-nav` 
 Rebrand the existing authenticated MES shell and shared operational surfaces as calm plant metrology: precise, technical, compact, and non-generic. Preserve routes, permission filters, API contracts, workflows, and data hierarchy.
 
 - Reference world: calibration certificates, inspection benches, instrument rails, measurement datum lines.
-- Palette: mineral canvas, paper-white surfaces, graphite ink, restrained verification blue, semantic colors only when data-bearing.
-- Type: Inter for UI and dense tables; Space Grotesk only for wordmark, page titles, section titles, and KPI figures.
+- Palette: mineral canvas, paper-white surfaces, graphite ink, operational selection blue, semantic colors only when data-bearing.
+- Type: Figtree for UI, headings, tables, and KPI figures, matching tokens.css and DESIGN.md; no second display family.
 - Shape: 3–6 px radii, hairline borders, very low shadows, compact controls with primary/secondary/utility hierarchy.
 - Navigation: light three-bay instrument rail, dark wordmark plate, text-only modules, contained active state, compact account utilities.
 - Motion: no entrance choreography; feedback under 180 ms; reduced motion removes transforms.
 - Production must retain process groups, sticky identity columns, sticky kebab immediately before Avance total, scrolling, and execution behavior.
 - Personnel, Dashboard, Orders, and OT Workspace keep their existing functions and information architecture.
 - No backend, database, auth, RBAC, API, endpoint, or domain-state changes.
+
+Reconciliación del 2026-10-14: conserva Figtree, azul operativo y botones primarios rellenos de la implementación vigente. Las rutas cargan sus páginas y CSS por demanda; las reglas compartidas aprobadas mantienen prioridad estable. Los controles táctiles usan un mínimo de 44 px. No se modifica la identidad ni los contratos del producto.

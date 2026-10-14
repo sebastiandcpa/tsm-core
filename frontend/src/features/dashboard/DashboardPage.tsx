@@ -298,7 +298,7 @@ function ProductionNow({ rows, onViewAll }: { rows: DashboardCurrentOrder[]; onV
   const visible = rows.slice(0, 3)
   return <section className="workspace-panel dashboard-now" aria-labelledby="production-now-title">
     <header className="panel-header dashboard-now__header">
-      <div><h2 id="production-now-title">OTs en producción ahora</h2><small>{rows.length ? `${rows.length} OTs con producción iniciada` : 'Estado actual de planta'}</small></div>
+      <div><h2 id="production-now-title">OTs en producción ahora</h2><small>{rows.length ? plural(rows.length, 'OT con producción iniciada', 'OTs con producción iniciada') : 'Estado actual de planta'}</small></div>
       {rows.length > 3 && <button type="button" className="dashboard-inline-action" onClick={onViewAll}>Ver todas las OTs en producción</button>}
     </header>
     {visible.length === 0

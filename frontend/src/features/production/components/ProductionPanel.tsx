@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { getProductionOrder } from '../api'
 import { ApiErrorState, SkeletonTable } from '../../../shared/ui/PageState'
 import { Icon } from '../../../shared/ui/Icon'
@@ -11,6 +11,8 @@ import { PackingListManager } from './PackingListManager'
 import { ProductionRouteEditor } from './ProductionRouteEditor'
 import { StructureBatchPanel } from './StructureBatchPanel'
 import type { ProductionOrderWorkspace, ProductionProcessSummary } from '../types'
+import '../production-order.css'
+import '../production.css'
 
 interface ProductionPanelProps {
   orderId: number
@@ -18,6 +20,7 @@ interface ProductionPanelProps {
 }
 
 export function ProductionPanel({ orderId, onChanged }: ProductionPanelProps) {
+  const matrixTarget = useRef<HTMLDivElement>(null)
   const [workspace, setWorkspace] = useState<ProductionOrderWorkspace | null>(null)
   const [packingListId, setPackingListId] = useState<number | undefined>()
   const [loading, setLoading] = useState(true)
@@ -74,6 +77,10 @@ export function ProductionPanel({ orderId, onChanged }: ProductionPanelProps) {
 
   return (
     <section className="production-panel" aria-label="Ejecución de producción de la orden">
+      <button type="button" className="button button--secondary production-matrix-jump" onClick={() => {
+        matrixTarget.current?.scrollIntoView({ block: 'start' })
+        matrixTarget.current?.querySelector<HTMLInputElement>('input')?.focus({ preventScroll: true })
+      }}><Icon name="table" /> Ir a la matriz de producción</button>
       {workspace.progress_issues.length > 0 && (
         <details className="production-integrity" open>
           <summary>
@@ -143,6 +150,7 @@ export function ProductionPanel({ orderId, onChanged }: ProductionPanelProps) {
               processes={processSummaries}
             />
           )}
+          <div ref={matrixTarget} className="production-matrix-target">
           <OperationalMatrix
             orderId={workspace.order.id}
             packingListId={selected?.id ?? null}
@@ -158,6 +166,7 @@ export function ProductionPanel({ orderId, onChanged }: ProductionPanelProps) {
               ? 'Este Packing List no tiene elementos de fabricación registrados.'
               : 'Selecciona un Packing List en el panel izquierdo para ver su matriz.'}
           />
+          </div>
         </section>
       </div>
       {executionTarget && <ExecutionModal

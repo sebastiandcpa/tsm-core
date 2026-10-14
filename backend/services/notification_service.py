@@ -189,7 +189,12 @@ def emit(
                 ))
             db.session.flush()
     except IntegrityError:
-        return Notificacion.query.filter_by(clave_dedupe=dedupe_key[:200]).first()
+        existing = Notificacion.query.filter_by(clave_dedupe=dedupe_key[:200]).first()
+        if existing is None:
+            # A foreign-key/check failure is not a duplicate. Let the business
+            # transaction roll back instead of reporting a partial success.
+            raise
+        return existing
     return notification
 
 
