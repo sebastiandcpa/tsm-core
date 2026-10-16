@@ -162,11 +162,11 @@ describe('Tareo diario', () => {
     mockApi(emptyDay, false, true)
     const plantPage = renderPage()
     fireEvent.click(await screen.findByRole('button', { name: 'Registrar tareo' }))
-    expect(screen.queryByRole('link', { name: 'Fotografías de planta' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Fotografías de planta', hidden: true })).toBeNull()
     plantPage.unmount()
     renderPage({ ...coordinator, roles: ['administrador_sistema'], permissions: [...coordinator.permissions, 'photos.view'] })
     fireEvent.click(await screen.findByRole('button', { name: 'Registrar tareo' }))
-    expect(screen.getByRole('link', { name: 'Fotografías de planta' }).getAttribute('href')).toBe('/labor/photos')
+    expect(screen.getByRole('link', { name: 'Fotografías de planta', hidden: true }).getAttribute('href')).toBe('/labor/photos?date=2026-09-21')
   })
   it.each([['08:01', '1 min'], ['08:15', '15 min'], ['08:59', '59 min']])('muestra la duración hasta %s sin redondear a cero', async (until, label) => {
     mockApi(emptyDay, false, true)

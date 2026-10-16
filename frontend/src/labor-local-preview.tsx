@@ -20,6 +20,8 @@ import { businessDayKey } from './shared/businessTime'
 import { LaborPage } from './features/labor/LaborPage'
 import type { LaborDay, LaborRoster, LaborStructure } from './features/labor/api'
 
+document.documentElement.setAttribute('data-theme', 'light')
+
 const names = [
   'Vargas Flores, Mateo', 'Rojas Díaz, Lucía', 'Torres Vega, Andrés',
   'Castro Pérez, Elena', 'Mendoza Ruiz, Diego', 'Soto Ramos, Valeria',
@@ -39,8 +41,7 @@ const structures: LaborStructure[] = [1, 2, 3].map(id => ({
   site_id: 1, site: 'Taller de ejemplo',
 }))
 const roster: LaborRoster = {
-  supports_intervals: true, supports_labor_scope: true, supports_labor_lots: true,
-  supports_photo_inbox: false,
+  supports_intervals: true, supports_labor_scope: true, supports_labor_lots: true, supports_labor_sheets: true, supports_photo_inbox: true,
   personal: names.map((nombre, index) => ({
     id: index + 1, nombre, codigo_trabajador: String(index + 1).padStart(3, '0'),
     linea: index < 9 ? 'TELECOM' : 'GRATING',
@@ -115,7 +116,7 @@ window.fetch = async (input, init) => {
 }
 
 const user = { id: 1, display_name: 'Usuario de ejemplo', roles: ['administrador_sistema'],
-  permissions: ['production.labor.view', 'production.labor.manage', 'production.labor.audit'] }
+  permissions: ['production.labor.view', 'production.labor.manage', 'production.labor.audit', 'photos.view', 'production.labor_cost.view'] }
 const previewRouter = createMemoryRouter([{ path: '*', element: (
     <SessionProvider user={user}>
       <AppShell user={user}>

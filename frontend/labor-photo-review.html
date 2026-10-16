@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="es">
+<head><meta charset="UTF-8"><title>Revisión adaptable · Tareo y fotografías</title>
+<style>html,body{margin:0;padding:0;background:#edf0f1}iframe{display:block;border:0}</style></head>
+<body><iframe title="Vista de revisión"></iframe><script type="module">
+const params = new URLSearchParams(location.search)
+const width = Number(params.get('width')) || 1832
+const height = Number(params.get('height')) || 926
+const frame = document.querySelector('iframe')
+frame.width = String(width)
+frame.height = String(height)
+frame.src = params.get('module') === 'photos' ? '/photo-local-preview.html' : '/labor-local-preview.html'
+document.body.style.width = `${width}px`
+</script></body></html>

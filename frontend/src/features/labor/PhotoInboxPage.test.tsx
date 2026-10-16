@@ -9,7 +9,7 @@ import { PhotoInboxPage } from './PhotoInboxPage'
 const user = { id: 7, display_name: 'Administrador', roles: ['administrador_sistema'], permissions: ['production.labor.view', 'production.labor.manage', 'photos.view', 'ot.view'] }
 const photo = { id: 1, nombre: 'ejemplo.png', captura: '2026-09-21T14:00:00+00:00', dia_carpeta: '2026-09-21', envio_autorizado: false, origen_captura: 'manual', almacenada: true, revisar_pendiente: false, estado: 'LISTA', motivo: 'Destino listo.', version: 1, personal: [{ id: 11, nombre: 'Ana Ejemplo' }], ot_id: 42, ot: 'DEMO-0001', proceso: 'Armado', tramos: [{ tramo_id: 7, version: 1, personal_id: 11 }], foto_publicada_id: null, miniatura_url: null as string | null, supports_material: false, es_material: false, ot_material_id: null as number | null }
 function json(data: unknown, status = 200) { return { ok: status < 400, status, headers: new Headers({ 'content-type': 'application/json' }), json: async () => data } as Response }
-function setup(options: { failUpload?: boolean; storagePending?: boolean; readonly?: boolean; scope?: boolean; dayWork?: boolean; failDay?: boolean; manyPeople?: boolean; desktop?: boolean; drive?: boolean; published?: boolean; material?: boolean; thumbnail?: boolean; failedCopy?: boolean; manyPhotos?: boolean; accentPerson?: boolean; failIdentify?: boolean; pagination?: boolean; actionsClosed?: boolean } = {}) {
+function setup(options: { failUpload?: boolean; storagePending?: boolean; readonly?: boolean; scope?: boolean; dayWork?: boolean; dayIntervals?: boolean; failDay?: boolean; manyPeople?: boolean; desktop?: boolean; drive?: boolean; published?: boolean; material?: boolean; thumbnail?: boolean; failedCopy?: boolean; manyPhotos?: boolean; accentPerson?: boolean; failIdentify?: boolean; pagination?: boolean; actionsClosed?: boolean; route?: string } = {}) {
   if (options.desktop) vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
   let published = !!options.published
   const mutations: { url: string; init: RequestInit }[] = []
@@ -18,7 +18,7 @@ function setup(options: { failUpload?: boolean; storagePending?: boolean; readon
   if (options.failedCopy) displayed = { ...displayed, estado: 'REINTENTAR' }
   vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => {
     if (url.includes('/roster')) return json({ data: { personal: options.manyPeople ? Array.from({ length: 14 }, (_, i) => ({ id: i + 11, nombre: `Persona ${i + 1}`, codigo_trabajador: `DEMO-${i + 1}`, linea: i === 13 ? 'GRATING' : 'TELECOM', puesto_principal: null, puestos_secundarios: [] })) : [{ id: 11, nombre: options.accentPerson ? 'Ángela Pérez' : 'Ana Ejemplo', codigo_trabajador: 'DEMO-001', puesto_principal: null, puestos_secundarios: [] }], ots: [{ id: 42, ot: '2026-0100' }], procesos: [], centros_costo: [] } })
-    if (url.includes('/daily?')) return options.failDay ? json({ error: { message: 'Consulta no disponible' } }, 503) : json({ data: { registros: options.dayWork ? [{ ot_id: 42, proceso_nombre: 'Armado', personal: { id: 11, nombre: 'Ana Ejemplo' } }, { ot_id: 42, proceso_nombre: 'Armado', personal: { id: 11, nombre: 'Ana Ejemplo' } }] : [], tramos: [], totales_por_persona: [] } })
+    if (url.includes('/daily?')) return options.failDay ? json({ error: { message: 'Consulta no disponible' } }, 503) : json({ data: { registros: options.dayWork ? [{ ot_id: 42, proceso_nombre: 'Armado', personal: { id: 11, nombre: 'Ana Ejemplo' } }, { ot_id: 42, proceso_nombre: 'Armado', personal: { id: 11, nombre: 'Ana Ejemplo' } }] : [], tramos: options.dayIntervals ? [{ id: 71, personal_id: 11, ot_id: 42, activo: true, hora_inicio: '22:00', hora_fin: '02:00', fin_dia_siguiente: true, horas: '4', proceso_id: null }, { id: 72, personal_id: 11, ot_id: 42, activo: false, hora_inicio: '10:00', hora_fin: '11:00', fin_dia_siguiente: false, horas: '1', proceso_id: null }] : [], totales_por_persona: [] } })
     if (url.includes('/drive?')) return json({ data: { enabled: !!options.drive, supports_sync: !!options.drive, reason: null, folders: options.drive ? [{ id: 'day', name: '21/9/2026', fecha: '2026-09-21', url: '/drive-day' }] : [], root_url: options.drive ? '/drive-root' : null } })
     if (url.endsWith('/drive/sync')) { mutations.push({ url, init }); return json({ data: { imported: 0, existing: 1, has_more: false, errors: [], folder_count: 1 } }) }
     if (url.endsWith('/drive/day')) { mutations.push({ url, init }); return json({ data: { id: 'new-day', name: '21/9/2026', fecha: '2026-09-21', url: '/drive-day' } }) }
@@ -34,12 +34,45 @@ function setup(options: { failUpload?: boolean; storagePending?: boolean; readon
     }
     return json({ data: { fotos: options.manyPhotos ? [displayed, { ...photo, id: 2, nombre: 'segunda.png', estado: 'IDENTIFICAR', personal: [] }, { ...photo, id: 3, nombre: 'tercera.png', estado: 'IDENTIFICAR', personal: [] }] : [published ? { ...displayed, estado: 'PUBLICADA', foto_publicada_id: 1 } : displayed], hay_mas: !!options.pagination, total: options.pagination ? 201 : 1, next_offset: options.pagination ? 200 : null } })
   }))
-  render(<MemoryRouter><SessionProvider user={options.readonly ? { ...user, permissions: ['production.labor.view', 'photos.view'] } : user}><PhotoInboxPage /></SessionProvider></MemoryRouter>)
+  render(<MemoryRouter initialEntries={[options.route || '/labor/photos']}><SessionProvider user={options.readonly ? { ...user, permissions: ['production.labor.view', 'photos.view'] } : user}><PhotoInboxPage /></SessionProvider></MemoryRouter>)
   if (!options.desktop && !options.actionsClosed) fireEvent.click(screen.getByText('Acciones', { selector: 'summary' }))
   return mutations
 }
 beforeEach(() => { HTMLElement.prototype.scrollIntoView = vi.fn() })
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })
+
+it('abre el calendario al pulsar la fecha o activarla con el teclado', async () => {
+  setup({ desktop: true })
+  await screen.findByRole('button', { name: 'Corregir datos' })
+  const date = screen.getByLabelText('Día de la carpeta')
+  const showPicker = vi.fn()
+  Object.defineProperty(date, 'showPicker', { value: showPicker, configurable: true })
+  fireEvent.click(date)
+  fireEvent.keyDown(date, { key: 'Enter' })
+  fireEvent.keyDown(date, { key: ' ' })
+  expect(showPicker).toHaveBeenCalledTimes(3)
+})
+
+it('conserva el día de trabajo al pasar de la planilla a fotografías y volver al registro escrito', async () => {
+  setup({ desktop: true, route: '/labor/photos?date=2026-10-05' })
+  await screen.findByRole('button', { name: 'Corregir datos' })
+  expect((screen.getByLabelText('Día de la carpeta') as HTMLInputElement).value).toBe('2026-10-05')
+  expect(screen.getByRole('link', { name: 'Registrar tareo' }).getAttribute('href')).toBe('/labor?date=2026-10-05')
+})
+
+it('descarta una fecha de enlace que no existe en el calendario', async () => {
+  setup({ desktop: true, route: '/labor/photos?date=2026-02-31' })
+  await screen.findByRole('button', { name: 'Corregir datos' })
+  expect((screen.getByLabelText('Día de la carpeta') as HTMLInputElement).value).not.toBe('2026-02-31')
+})
+
+it('mantiene la corrección abierta al intentar ir al tareo con cambios pendientes', async () => {
+  setup({ desktop: true })
+  fireEvent.click(await screen.findByRole('button', { name: 'Corregir datos' }))
+  fireEvent.click(screen.getByRole('link', { name: 'Registrar tareo' }))
+  expect(screen.getByRole('heading', { name: 'Corregir fotografía' })).toBeTruthy()
+  expect(screen.getByText(/Finaliza la operación pendiente/)).toBeTruthy()
+})
 
 it('revisa un envío fallido antes de autorizar el movimiento con versión y destino', async () => {
   const requests = setup({ desktop: true, failedCopy: true })
@@ -190,6 +223,18 @@ it('permite subir sin OT del día y consulta de nuevo al cambiar de carpeta', as
   await waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/v1/production/labor/daily?fecha=2026-10-02', expect.anything()))
   expect(screen.getByRole('button', { name: 'Subir fotos' })).toBeTruthy()
   expect(screen.getByRole('link', { name: 'Consultar tareo' }).getAttribute('href')).toBe('/labor?date=2026-10-02')
+})
+
+it('muestra los horarios activos con trabajador y duración, conservando el aviso de día siguiente', async () => {
+  const requests = setup({ desktop: true, dayIntervals: true })
+  await screen.findByText('ejemplo.png')
+  fireEvent.click(screen.getByRole('button', { name: /^Tareo del día/ }))
+  const context = await screen.findByRole('region', { name: 'OT con tareo del día · 1' })
+  expect(within(context).getByText('1 tramo con horario')).toBeTruthy()
+  expect(within(context).getByText('22:00–02:00 · día siguiente')).toBeTruthy()
+  expect(within(context).getByText('4 h')).toBeTruthy()
+  expect(within(context).queryByText('10:00–11:00')).toBeNull()
+  expect(requests).toHaveLength(0)
 })
 
 it('un fallo de la consulta diaria no bloquea la carga ni la galería', async () => {
@@ -360,15 +405,46 @@ it('solicita miniaturas nítidas para la galería y la inspección sin perder pa
 })
 
 
-it('busca trabajadores por palabras sin tildes en todas las líneas desde el inicio', async () => {
+it('busca trabajadores por palabras sin tildes con Telecom como línea inicial', async () => {
   setup({ desktop: true, accentPerson: true })
   fireEvent.click(await screen.findByRole('checkbox', { name: 'Seleccionar ejemplo.png' }))
   fireEvent.click(screen.getByRole('button', { name: 'Identificar personas' }))
-  expect(screen.getByRole('button', { name: /^Todos$/ }).getAttribute('aria-pressed')).toBe('true')
+  expect(screen.getByRole('button', { name: 'Producción Telecom' }).getAttribute('aria-pressed')).toBe('true')
   fireEvent.change(screen.getByLabelText('Buscar trabajador'), { target: { value: 'perez angela' } })
   expect(screen.getByRole('checkbox', { name: /Ángela Pérez/ })).toBeTruthy()
   fireEvent.change(screen.getByLabelText('Buscar trabajador'), { target: { value: 'demo-001' } })
   expect(screen.getByRole('checkbox', { name: /Ángela Pérez/ })).toBeTruthy()
+})
+
+it('inicia en Telecom y permite consultar Grating y Todos sin perder las personas elegidas', async () => {
+  setup({ desktop: true, manyPeople: true })
+  fireEvent.click(await screen.findByRole('button', { name: 'Ver fotografía ejemplo.png' }))
+  expect(screen.getByRole('button', { name: 'Producción Telecom' }).getAttribute('aria-pressed')).toBe('true')
+  expect(screen.queryByRole('checkbox', { name: /Persona 14.*DEMO-14/ })).toBeNull()
+  fireEvent.click(screen.getByRole('checkbox', { name: /Persona 2 .*DEMO-2$/ }))
+  fireEvent.click(screen.getByRole('button', { name: 'Producción Grating' }))
+  fireEvent.click(screen.getByRole('checkbox', { name: /Persona 14.*DEMO-14/ }))
+  fireEvent.click(screen.getByRole('button', { name: 'Todos' }))
+  expect(screen.getByRole('checkbox', { name: /Persona 2 .*DEMO-2$/ })).toHaveProperty('checked', true)
+  expect(screen.getByRole('checkbox', { name: /Persona 14.*DEMO-14/ })).toHaveProperty('checked', true)
+})
+
+it('protege el borrador al volver a la galería sin mostrar un aviso que desplace el contenido', async () => {
+  const requests = setup({ desktop: true, manyPhotos: true })
+  fireEvent.click(await screen.findByRole('button', { name: 'Ver fotografía ejemplo.png' }))
+  fireEvent.click(screen.getByRole('checkbox', { name: /Ana Ejemplo/ }))
+  fireEvent.click(screen.getByRole('button', { name: 'Volver a la galería' }))
+  const otherPhoto = screen.getByRole('button', { name: 'Ver fotografía segunda.png' })
+  expect(otherPhoto).toHaveProperty('disabled', true)
+  fireEvent.click(otherPhoto)
+  expect(screen.queryByText('Guarda o descarta los cambios antes de abrir otra foto.')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Identificar personas' }))
+  expect(screen.getByRole('checkbox', { name: /Ana Ejemplo/ })).toHaveProperty('checked', false)
+  expect(screen.getByText('Hay cambios sin guardar')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Descartar cambios' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Volver a la galería' }))
+  expect(screen.getByRole('button', { name: 'Ver fotografía segunda.png' })).toHaveProperty('disabled', false)
+  expect(requests).toHaveLength(0)
 })
 
 it('abrir otra foto conserva la selección múltiple y la asignación incluye sólo esas versiones', async () => {

@@ -209,3 +209,92 @@ La demo identifica sus personas e imágenes como sintéticas, reutiliza los asse
 La compilación pasó y pasaron 36 pruebas dirigidas, incluida la cobertura actual de `PhotoInboxPage.test.tsx`. El detector se ejecutó una vez y devolvió `[]`; no hubo segunda pasada. La revisión fresca completa posterior al rechazo pidió corregir el tratamiento de los botones principales y la altura móvil. Tras el segundo lote de ajustes, el reviewer validó las ocho capturas, marcó resueltas esas correcciones y no observó regresiones introducidas. Su disposición de cierre está acotada a las correcciones puntuadas; no equivale a una aprobación nueva de toda la integración.
 
 Al registrar este cierre no se habían completado CI completo, commit, push ni despliegue. La autorización previa del usuario para Azure/Docker sigue vigente y la publicación queda condicionada a CI aprobado; no se declara desplegada esta refactorización. No se canonizan la suavidad de las capturas, las dimensiones particulares de esta mesa ni los datos ficticios como reglas del sistema global: son evidencia y decisiones locales de esta superficie.
+
+## Composición construida: evidencia legible y acceso al registro escrito — 2026-10-16
+
+Esta ronda en modo Operate conserva Figtree, papel, mineral y azul de TSM Core. La prioridad confirmada es el registro escrito del tareo; las fotografías lo complementan como evidencia. Esta sección sustituye las decisiones históricas de composición que contradiga únicamente en Fotografías, sin convertirlas en reglas del sistema global.
+
+### Contrato construido de esta superficie
+
+La implementación observada en `frontend/src/features/labor/PhotoInboxPage.tsx` y `photoInbox.css` separa cabecera, día/búsqueda y mesa de fotografías. Cada foto contiene selección y estado, archivo, hora y procedencia, personas o material, destino y acciones; los detalles adicionales continúan plegables. Se evita que los metadatos se extiendan fuera de la tarjeta.
+
+- «Registrar tareo» queda visible en la cabecera, fuera del disclosure «Acciones», también en móvil y tablet, para quienes tienen el permiso de gestión vigente. «Acciones» reúne acceso a la bandeja, subida y sincronización. La fecha y la búsqueda forman una barra propia; navegación de estados y herramientas de archivo mantienen su agrupación separada.
+- En escritorio la mesa usa lateral de 216 px, galería en el espacio restante y separación de 18 px. Las columnas de galería parten de 260 px; el marco de la miniatura tiene 160 px de alto y muestra la imagen completa con `contain`. La selección permanece fuera de la imagen. Al identificar se conserva el detalle con fotografía grande y panel de personas, y la ampliación muestra la foto completa.
+- Entre 701 y 1099 px la galería tiene dos columnas y marcos de 184 px. Archivo y filtros se despliegan bajo su control. Hasta 700 px cada tarjeta usa una miniatura lateral de 100 px de ancho junto a archivo, hora, personas y destino; selección/estado quedan encima y las acciones debajo a ancho completo. Los controles principales de esta composición alcanzan 44 px. En el viewport móvil final se ve la identidad y el estado de una fotografía junto con sus acciones.
+- El enlace visible a Tareo lleva el día seleccionado mediante `/labor?date=`. Su guarda impide salir mientras haya operación o sincronización activa, borrador de personas/material, corrección abierta o archivos en la cola de carga; informa que hay que terminar, guardar o descartar lo pendiente. Ambas superficies validan la fecha recibida por query y recurren al día de negocio actual si no representa una fecha válida en formato `YYYY-MM-DD`.
+
+Se conservan selección múltiple, identificación y corrección explícitas, material, revisión previa al envío y sincronización manual. Esta ronda no cambia APIs, RBAC, backend, cálculos ni movimientos de Drive. `DESIGN.md`, `PRODUCT.md` y `.impeccable/design.json` conservan su autoridad; no se actualizan con estas decisiones locales.
+
+### Evidencia y límites de cierre
+
+La autoridad de evidencia de esta ronda es `.impeccable/review/labor-photo-2026-10-16/README.md`. `fotos-user-1832.png` muestra escritorio 1832 × 926 y `fotos-mobile.png` el viewport 390 × 844 tras las correcciones. `fotos-tablet.png`, a 820 × 900, acredita dos columnas y filtros plegables, pero precede a extraer «Registrar tareo» de «Acciones». `fotos-vacio.png` es un estado complementario anterior al último ajuste móvil. Los datos e imágenes son ficticios y Drive está simulado; la fixture de Tareo no permite registrar datos. No hubo escrituras operativas ni comprobación de Drive real.
+
+Los anchos se verificaron en un iframe del mismo origen, dado que el override del navegador fue irregular. Las capturas móviles finales combinan dos capturas nativas del mismo iframe de 390 × 844, con la página exterior a `scrollY` 0 y 176 y sin mover el contenido interno. Las exportaciones 1176 × 659 del viewport exterior 1191 × 668 se normalizaron a coordenadas CSS antes de recortar 390 px y unir 668 más 176 filas; los originales `*-mobile-top.jpg` y `*-mobile-bottom.jpg` permanecen en la evidencia. Se conservaron texto, controles y posiciones. Es una comprobación de presentación responsive, sin acreditar un teléfono físico.
+
+Validación conjunta informada: tipos y compilación final correctos; 93 pruebas dirigidas de LaborPage, LaborDesktop, LaborBulkEntry, LaborScopeFlow y PhotoInboxPage correctas. Tras añadir una prueba de la guarda del nuevo enlace al tareo, pasaron las 39 pruebas de PhotoInboxPage: son 94 casos distintos acumulados, no la suma de ejecuciones repetidas. Dos timeouts iniciales de Alcance pasaron al ejecutar sin competencia entre workers. La expectativa del enlace a fotografías se actualizó por conservar la fecha. El detector se ejecutó una vez y devolvió `[]`.
+
+La primera revisión independiente puntuó Tareo 8,6 y Fotografías 8,7 y pidió tres correcciones móviles. La segunda marcó las tres resueltas y puntuó ambas superficies 9,1/10, con disposición `ship` limitada a esas correcciones y a la evidencia revisada. No es una garantía global de integración ni de Drive real. No hubo commit, push ni despliegue en esta ronda; se preservaron los cambios preexistentes de `labor.css` y del brief de Tareo.
+
+### Ajustes directos del usuario — 16/10/2026
+
+La navegación entre días usa Anterior / fecha / Siguiente en un control integrado, sin flechas. El lateral mide 196 px; Tareo del día y Abrir carpeta del día son controles contenidos, el mes está centrado y el resumen de cada día reparte fecha/cantidad en la primera fila y enviadas en la segunda. El marco de selección usa outline de 3 px, azul de progreso y una superficie suave, conservando dimensiones de la retícula.
+
+El estado vacío ocupa todo el ancho útil: se eliminó la regla histórica max-width: 65ch que lo limitaba a la izquierda. Cada OT del contexto agrupa trabajo/personas con un recuadro de horarios; cada tramo activo tiene persona, rango, duración y aviso nocturno en su propio bloque. Sin cambios de API, permisos, guardado ni envío de fotos.
+
+Validación: 40 pruebas dirigidas de PhotoInboxPage y compilación correctas, incluyendo tramos activos, exclusión de inactivos y aviso del día siguiente. La revisión independiente marcó los siete puntos resolved, disposición ship al alcance de esos cambios. Evidencia local: fotos-controles-compactos.jpg, fotos-tareo-encuadrado.jpg, fotos-vacio-ancho-completo.jpg y fotos-controles-mobile.jpg en .impeccable/review/labor-photo-2026-10-16/. Fixtures ficticias; la captura móvil sólo muestra el tramo superior del iframe de 390 × 844. La vista de ejemplo ?horarios=1 permite inspeccionar dos tramos sin alterar la fixture habitual. Sin despliegue.
+
+### Corrección tras rechazo de los encuadres — 16/10/2026
+
+El usuario rechazó los siete ajustes de acabado anteriores y aclaró que quería restaurar las flechas de forma más sutil, sin cambiar toda la composición. Esta revisión sustituye únicamente esos acabados: chevrons de 20 px en botones planos de 34 px (44 px en pantallas táctiles), fecha compacta centrada, entradas de Tareo y carpeta sin recuadros individuales, días como filas con tono de selección, mes centrado sin envolvente adicional. Se conserva el marco azul de selección solicitado expresamente.
+
+En Tareo del día, OT y horarios se separan por líneas finas y los tramos usan fondo suave sin bordes anidados. Se quitó la explicación repetida del encabezado exterior. El estado vacío sigue llenando el ancho del panel con fondo suave y sin borde punteado. No se alteran permisos, acciones, borradores, API ni envío.
+
+La compilación pasó. El control local del navegador estaba desactivado en Work durante esta corrección: no se tomaron nuevas capturas y no se afirma aprobación visual ni una nueva puntuación. Las capturas de la sección previa corresponden al acabado rechazado, no al resultado de esta corrección. La revisión disponible de esta pasada se limita al código y pruebas.
+
+Validación de la corrección: 40 pruebas dirigidas de Fotografías pasaron en la repetición completa. La primera ejecución detectó un resultado intermitente del refresco de material móvil antes de recibir el estado actualizado; no se modificaron lógica ni expectativas para ocultarlo. La revisión de código de los siete puntos no encontró pérdida de handlers ni permisos, y corrigió el área de las flechas a 44 × 44 px también con pointer: coarse en pantallas grandes. No sustituye revisión visual del resultado.
+
+### Cinco ajustes de identificación y fecha — 16/10/2026
+
+El buscador de personas separa la lupa y el campo en columnas distintas para impedir su superposición con nombre/apellido/código. Telecom es la línea inicial y la línea al abrir una corrección; siguen disponibles Grating y Todos, conservando personas seleccionadas al filtrar. La fecha del día pierde borde/fondo y mantiene una separación compacta respecto a los chevrons sutiles.
+
+La vista de detalle usa extremos comunes: grid stretch, formulario flexible con acciones al pie e imagen contenida sin imponer altura intrínseca. Se retiró el aviso al intentar abrir otra foto con un borrador: las aperturas quedan deshabilitadas, el borrador se conserva y se puede guardar o descartar desde sus controles.
+
+Validación: 42 pruebas de PhotoInboxPage y compilación correctas. Se cubrieron el filtro inicial, cambios de línea sin perder selección y regreso a galería sin perder el borrador ni emitir el aviso retirado. Revisión independiente de fuente sin bloqueos nuevos; no sustituye revisión visual. Control del navegador desactivado: sin nuevas capturas ni puntuación visual. Sin commit, push ni despliegue.
+
+### Selección sin desplazamiento y fecha compacta — 16/10/2026
+
+La barra de selección de escritorio sale del flujo de la galería y se muestra flotante al pie, de modo que seleccionar una o todas las fotos no añade una fila encima de las miniaturas. Se mantiene espacio inferior constante para poder desplazar las últimas tarjetas por encima de la barra. Sus acciones y protección de borradores se conservan.
+
+El grupo de fecha reduce su columna central de 132 a 108 px (124 px en controles táctiles), sin espacio entre columnas y con menor separación vertical de la etiqueta. El foco de teclado usa una línea inferior discreta en lugar del contorno azul; el icono nativo de calendario sigue oculto.
+
+Compilación y 42 pruebas de PhotoInboxPage correctas. La revisión visual nueva no pudo realizarse: el control del navegador permanece desactivado en Work. Se usaron las capturas aportadas para localizar el salto, sin afirmar una nueva puntuación visual.
+
+### Apertura directa del calendario y remates finales — 16/10/2026
+
+La fecha abre el selector nativo al pulsarla y también con Enter/Espacio; se retiraron contorno y línea inferior. El foco de teclado sólo cambia suavemente el fondo. Se conserva la edición nativa y el bloqueo por borrador. El enlace Abrir carpeta del día desplaza su texto 6 px a la derecha. En detalle, el espacio inferior pasa de 112 a 20 px; la reserva inferior de la galería permanece para su barra flotante. La indicación junto a Volver a la galería tiene fondo de superficie y padding, sin un borde adicional.
+
+Validación: 43 pruebas de PhotoInboxPage y compilación correctas, con un caso nuevo para apertura por clic y teclado. Sin nuevas capturas: el control del navegador continúa desactivado. No se afirma aprobación visual ni puntuación nueva.
+
+### Navegación de fotos estable y tarjetas compactas — 16/10/2026
+
+El detalle fija la altura compartida del visor/formulario en max(720px, 100dvh - 260px), con track minmax(0,1fr), anclaje de scroll desactivado en esa región y cuerpo del inspector desplazable. Las personas seleccionadas, sus chips y los detalles dejan de aumentar la altura de la página al cambiar entre fotografías. Se mantiene la imagen completa con object-fit contain y los controles al pie. El margen inferior del detalle se reduce a 12 px.
+
+Las tarjetas de galería reducen la miniatura de 160 a 136 px, la banda de selección, padding y separación de metadatos; persona/etiqueta comparten fila cuando caben y los disclosures pasan a 24 px. No se ocultan los nombres ni se eliminan acciones o detalles. Las reglas de controles táctiles y composición móvil siguen vigentes.
+
+Validación: 43 pruebas de PhotoInboxPage y compilación correctas; diff sin errores. No hay captura nueva por control del navegador desactivado, por lo que el scroll y el acabado no se acreditan como verificados en render.
+
+### Detalles largos sin crecer la galería — 16/10/2026
+
+El cuerpo de datos de cada tarjeta tiene una altura estable de 164 px (box-sizing border-box y flex-basis sin crecimiento/contracción). Los detalles de estado y estructura/lote siguen usando su disclosure nativo. Si el contenido abierto excede la región, se desplaza dentro del cuerpo con scrollbar fino y overscroll contenido; no altera la altura de la fila ni desplaza las fotografías siguientes. Se preserva todo el texto y los botones de acción permanecen fuera de la región desplazable. La altura también se aplica a la composición móvil.
+
+Compilación correcta y diff sin errores. No hay una nueva comprobación visual por el control de navegador desactivado.
+
+### Filas de OT delimitadas — 16/10/2026
+
+A petición del usuario, cada OT del tareo del día recupera un contorno individual discreto de 1 px, radio de 6 px, padding de 16 px y separación de 10 px respecto a la siguiente. Las columnas de trabajo/personas y horarios conservan su división interna. En móvil se apilan dentro del mismo marco con padding de 12 px y una línea horizontal entre ambos grupos. Sin cambios de contenido, consultas ni acciones. Compilación y diff correctos; ajuste de CSS sin nueva captura visual.
+
+### Revisión adaptable previa al commit — 16/10/2026
+
+El usuario aprobó el acabado final de escritorio de ambos módulos. Se revisó la cascada de móvil/tablet y se ajustaron objetivos táctiles, el encabezado del tareo en anchos menores de 381 px y el ancho del botón de selección de fotografías. Pasaron las 127 pruebas de los 11 archivos del área labor y la compilación de producción. El detalle de alcance y limitaciones está en `.impeccable/review/labor-photo-2026-10-16/responsive-validation.md`.
+
+La herramienta de navegador sigue desactivada en Work. No se acredita revisión visual actual de móvil/tablet ni nuevas capturas; queda pendiente habilitar ese acceso. La aprobación del usuario se limita al escritorio, sin inferir aprobación móvil/tablet a partir de las capturas antiguas.

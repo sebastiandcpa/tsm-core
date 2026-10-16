@@ -10,7 +10,7 @@
 .labor-header__actions { display: contents; }
 .labor-workspace, .labor-workspace-content { display: grid; gap: 16px; min-width: 0; }
 
-.labor-page--desktop { --labor-control: 36px; --labor-text: 13px; max-width: none; height: calc(100dvh - var(--tsm-navbar-height) - 108px); grid-template-rows: auto minmax(0, 1fr); gap: 8px; }
+.labor-page--desktop { --labor-control: 36px; --labor-text: 13px; max-width: none; height: calc(100dvh - var(--tsm-navbar-height) - 108px); grid-template-rows: auto auto minmax(0, 1fr); gap: 8px; }
 .labor-page--desktop [hidden] { display: none !important; }
 .labor-page--desktop .labor-header { justify-content: space-between; flex-wrap: nowrap; padding-block: 0 8px; background: var(--tsm-bg-canvas); }
 .labor-page--desktop .labor-header__title { width: auto; text-align: left; }

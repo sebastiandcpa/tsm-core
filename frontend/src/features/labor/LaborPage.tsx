@@ -26,6 +26,7 @@ import { laborHoursLabel } from './desktopLabor'
 import { LaborEntryPanel } from './LaborEntryPanel'
 import { LaborSheets } from './LaborSheets'
 import './laborHistory.css'
+import './laborWorkspace.css'
 
 function shortName(full: string): string {
   const [surnames, given] = full.split(',')
@@ -540,10 +541,11 @@ export function LaborPage() {
     <header className="labor-header">
       <div className="labor-header__title">
         <h1 className="page-title">Tareo de producción</h1>
-        <p className="page-subtitle">{dailyMode ? 'Registra y revisa la jornada de cada trabajador.' : moduleDescription('/labor')}</p>
+        <p className="page-subtitle">{dailyMode ? 'Registra las horas por escrito y revisa la jornada de tu equipo.' : moduleDescription('/labor')}</p>
       </div>
       <div className="labor-header__actions">
       <div className="labor-day" role="group" aria-label="Día del tareo">
+        {dailyMode && <span className="labor-day__caption">Día de trabajo</span>}
         {!dailyMode && <><button type="button" className="labor-day__step" aria-label="Día anterior" title="Día anterior" disabled={saving || removingId !== null} onClick={() => changeDate(shiftDay(date, -1))}>
           <Icon name="chevronLeft" />
         </button>
@@ -573,18 +575,21 @@ export function LaborPage() {
       </div>
     </header>
 
-    <nav className="labor-tools" aria-label="Herramientas de tareo">
-      <span className="labor-tools__label">Documentos y datos</span>
-      {roster?.supports_labor_sheets && <button type="button" className="button button--secondary" disabled={saving || removingId !== null} onClick={event => setSheetsTrigger(event.currentTarget)}><Icon name="document" size={16} />Hojas de tareo</button>}
-      {roster?.supports_photo_inbox && canViewPhotos && <a href="/labor/photos" className="button button--secondary"><Icon name="image" size={16} />Fotografías de planta</a>}
-      {canViewHistoricalCosts && <a href="/labor/history" className="button button--secondary"><Icon name="table" size={16} />Base histórica · Excel</a>}
-    </nav>
-
     {sheetsTrigger && roster && <LaborSheets date={date} roster={roster} canManage={canManage} returnFocus={sheetsTrigger} onClose={() => setSheetsTrigger(null)} onPendingChange={updateSheetsPending} />}
 
     <div className={`labor-workspace${isDesktop ? ' labor-desktop-workspace' : ''}`} data-section={dailyMode ? desktopSection : undefined}>
+    <div className="labor-workspace__navigation">
     {dailyMode && roster && <LaborDesktopNavigation section={desktopSection} differences={canAudit && differences ? differences.total : null} disabled={saving || removingId !== null}
       onHours={() => setDesktopSection('hours')} onDifferences={() => setDesktopSection('differences')} />}
+    {(roster?.supports_labor_sheets || (roster?.supports_photo_inbox && canViewPhotos) || canViewHistoricalCosts) && <details className="labor-resources" open={isDesktop}>
+    <summary><Icon name="document" size={16} />Documentos y fotografías<Icon name="chevronDown" size={16} /></summary>
+    <nav className="labor-tools" aria-label="Herramientas de tareo">
+      {roster?.supports_labor_sheets && <button type="button" className="button button--secondary" disabled={saving || removingId !== null} onClick={event => setSheetsTrigger(event.currentTarget)}><Icon name="document" size={16} />Hojas de tareo</button>}
+      {roster?.supports_photo_inbox && canViewPhotos && <a href={`/labor/photos?date=${date}`} className="button button--secondary"><Icon name="image" size={16} />Fotografías de planta</a>}
+      {canViewHistoricalCosts && <a href="/labor/history" className="button button--secondary"><Icon name="table" size={16} />Base histórica · Excel</a>}
+    </nav>
+    </details>}
+    </div>
     <div className={`labor-workspace-content${isDesktop ? ' labor-desktop-content' : ''}`}>
     {canManage && roster?.supports_intervals && <LaborEntryPanel desktop={dailyMode} open={desktopEntryOpen && !editingInterval} busy={saving} title="Registrar horas" date={date} returnFocus={desktopEntryTrigger} onClose={closeDesktopEntry}>
     <LaborBulkEntry key={date} roster={roster} date={date} initialOrder={initialOrderId} requestedPerson={desktopPersonRequest} day={day} floating={dailyMode} guided={!isDesktop} onClose={closeDesktopEntry} hidden={Boolean(editingInterval)} disabled={removingId !== null} onBusyChange={setSaving} onDirtyChange={setBulkDirty} onSaved={() => {

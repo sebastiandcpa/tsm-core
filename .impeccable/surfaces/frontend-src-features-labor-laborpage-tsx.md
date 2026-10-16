@@ -7,6 +7,10 @@ related_targets: ["frontend/src/features/labor/labor.css", "frontend/src/feature
 
 # TSM Core — Tareo Operate surface brief
 
+## Corrección de superposición del 15 de octubre de 2026
+
+La cuadrícula de escritorio reserva tres filas: encabezado, herramientas y espacio restante para la planilla. Corrige la superposición de «Planilla del día» y «Diferencias del día» sobre «Documentos y datos». Validación local con todas las herramientas visibles a 1600, 1100 y 390 px: separación de 12 px, sin desbordamiento horizontal, navegación entre ambas vistas correcta. Pasan 40 pruebas de Tareo y la compilación. Capturas con datos ficticios y guardado bloqueado en `output/tareo-tabs-fix-2026-10-15/`. Cambio pendiente de publicación.
+
 - **Mode:** Operate.
 - **Scope:** extensión acotada del tareo existente. `PRODUCT.md` mantiene la verdad de producto y `DESIGN.md` la autoridad visual; este brief registra solamente esta superficie.
 - **Audience and job:** personal autorizado de producción registra y revisa el trabajo del día durante el recorrido de tareo de las 4 p. m. La fotografía Timestamp identifica hora y trabajadores al capturar; la OT y el proceso se deciden después mediante los tramos declarados.
@@ -124,3 +128,36 @@ Revisión en el propio hilo: persistence (selección y borradores conservados), 
 ## Ajuste de selección móvil — 05/10/2026
 
 OT/centro de costo y Proceso se cierran al elegir una opción en el registro guiado. La selección queda guardada en el borrador, la búsqueda se limpia y el foco vuelve al control. Se conserva la protección frente a toques externos y cambios de foco; el selector de trabajador mantiene su comportamiento anterior. Sin cambios de estilos, datos ni envío. 53 pruebas de tareo y compilación correctas; detector sin hallazgos. La comprobación visual de esta pasada no se pudo realizar porque el navegador rechazó el acceso a la pestaña por su política de URL. Sin despliegue en esta pasada.
+
+## Composición construida: registro escrito y planilla contenida — 2026-10-16
+
+Esta ronda en modo Operate conserva Figtree, papel, mineral y azul de TSM Core. La prioridad confirmada es registrar las horas por escrito; Fotografías complementa ese registro como evidencia. Las reglas de esta sección sustituyen únicamente las decisiones locales de composición que contradigan registros anteriores. No modifican el sistema global ni reescriben la historia del brief.
+
+### Contrato construido de esta superficie
+
+La implementación observada en `frontend/src/features/labor/LaborPage.tsx` y `laborWorkspace.css` reúne título, fecha y acción en una cabecera contenida y coloca la planilla en una superficie propia. El documento usa altura natural y una columna vertical, sin distribuir filas sobre la altura restante; así desaparecen los solapamientos y huecos producidos por las grillas anteriores.
+
+- La cabecera presenta «Tareo de producción», la explicación del registro escrito, «Día de trabajo» y «Registrar tareo». Fecha y acción permanecen agrupadas; hasta 600 px comparten una fila de dos columnas y alcanzan 48 px de altura. El título pasa de 28 px en escritorio a 24 px en móvil; el subtítulo se oculta en móvil para acercar el contenido.
+- La navegación entre planilla y diferencias se distingue de las herramientas «Hojas de tareo», «Fotografías de planta» y «Base histórica · Excel». En anchos menores de 1100 px las herramientas se despliegan desde «Documentos y fotografías», sin sustituir la navegación del día.
+- La planilla contiene resumen, búsqueda, filtros y tabla. En escritorio el cuerpo se desplaza dentro de su contenedor, con altura máxima `max(280px, calc(100dvh - 480px))`; los totales permanecen mediante el pie `sticky` al fondo. En móvil, trabajador y acción comparten la primera fila, trabajo ocupa la segunda y horas la tercera. Las acciones de la persona conservan al menos 44 px y el resumen ya no desplaza la primera persona fuera del viewport revisado.
+- El enlace a Fotografías conserva el día seleccionado mediante `?date=`. La entrada a Tareo acepta la fecha de la query únicamente si cumple `YYYY-MM-DD` y corresponde exactamente a una fecha válida; en otro caso usa el día de negocio actual. Las protecciones existentes de borradores y operaciones pendientes siguen vigentes.
+
+Se conservan los formularios de escritorio y guiados, los cálculos y contratos de registro. Esta ronda no modifica APIs, RBAC, backend ni movimientos de Drive. `DESIGN.md`, `PRODUCT.md` y `.impeccable/design.json` quedan fuera de este registro; las dimensiones anteriores son decisiones de esta superficie.
+
+### Evidencia y límites de cierre
+
+La autoridad de evidencia de esta ronda es `.impeccable/review/labor-photo-2026-10-16/README.md`. Incluye `tareo-user-1832.png` a 1832 × 926 y `tareo-mobile.png` a 390 × 844; `tareo-formulario.png` y `tareo-diferencias.png` son estados complementarios anteriores al último ajuste móvil. Las vistas usan personas y datos ficticios, Drive simulado y registro de Tareo desactivado en la fixture; no hubo escrituras operativas.
+
+Las comprobaciones responsive usan un iframe del mismo origen. La captura móvil final es una composición técnica de dos capturas nativas del mismo iframe, sin desplazar su contenido interno: página exterior a `scrollY` 0 y 176, viewport exterior 1191 × 668, exportaciones 1176 × 659 normalizadas a coordenadas CSS, recorte de 390 px y unión de 668 más 176 filas. Se conservan los originales `*-mobile-top.jpg` y `*-mobile-bottom.jpg`. Texto, controles y posiciones se mantuvieron íntegros. Esta evidencia acredita presentación responsive en el entorno revisado, sin comprobar un teléfono físico.
+
+Validación conjunta informada: tipos y compilación final correctos; 93 pruebas dirigidas de LaborPage, LaborDesktop, LaborBulkEntry, LaborScopeFlow y PhotoInboxPage correctas. Una nueva guarda del enlace al tareo añadió un caso: pasaron las 39 pruebas de PhotoInboxPage, con 94 casos distintos acumulados. Dos timeouts iniciales de Alcance pasaron en ejecución sin competencia entre workers. El detector se ejecutó una vez y devolvió `[]`.
+
+La primera revisión independiente puntuó Tareo 8,6 y Fotografías 8,7 y pidió tres correcciones móviles. La segunda marcó las tres resueltas y puntuó ambas superficies 9,1/10, con disposición `ship` limitada a las correcciones puntuadas y a esta evidencia. No acredita toda la integración, Drive real ni un despliegue. En esta ronda no hubo commit, push ni despliegue. Se preservaron los cambios preexistentes de `labor.css` y del brief de Tareo.
+
+Detalle final de disponibilidad: el grupo «Documentos y fotografías» se omite por completo cuando no hay herramientas autorizadas o disponibles, evitando un menú vacío. Las fixtures revisadas conservan sus tres herramientas; por ello las capturas anteriores siguen describiendo esos estados. Este ajuste usa las capacidades y permisos existentes.
+
+### Revisión adaptable previa al commit — 16/10/2026
+
+El usuario aprobó el acabado final de escritorio de ambos módulos. Se revisó la cascada de móvil/tablet y se ajustaron objetivos táctiles, el encabezado del tareo en anchos menores de 381 px y el ancho del botón de selección de fotografías. Pasaron las 127 pruebas de los 11 archivos del área labor y la compilación de producción. El detalle de alcance y limitaciones está en `.impeccable/review/labor-photo-2026-10-16/responsive-validation.md`.
+
+La herramienta de navegador sigue desactivada en Work. No se acredita revisión visual actual de móvil/tablet ni nuevas capturas; queda pendiente habilitar ese acceso. La aprobación del usuario se limita al escritorio, sin inferir aprobación móvil/tablet a partir de las capturas antiguas.

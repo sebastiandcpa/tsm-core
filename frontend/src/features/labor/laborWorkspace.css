@@ -1,0 +1,109 @@
+/* Daily workspace: natural document flow keeps navigation and content together. */
+.labor-page.labor-page { display: flex; flex-direction: column; max-width: none; height: auto; gap: 20px; min-width: 0; }
+.labor-page .labor-header { display: flex; flex-direction: row; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 20px; padding: 20px 24px; background: var(--tsm-bg-surface); border: 1px solid var(--tsm-border); border-radius: 8px; }
+.labor-page .labor-header__title { width: auto; text-align: left; }
+.labor-page .labor-header__title .page-title { margin: 0; font-size: 28px; letter-spacing: -.025em; }
+.labor-page .labor-header__title .page-subtitle { margin: 7px 0 0; max-width: 65ch; font-size: 14px; line-height: 1.5; text-align: left; }
+.labor-page .labor-header__actions { display: flex; align-items: end; flex-wrap: wrap; gap: 12px; }
+.labor-page .labor-day:has(.labor-day__caption) { display: grid; grid-template-columns: minmax(150px, 1fr) auto; align-items: center; gap: 4px 8px; width: auto; }
+.labor-day__caption { grid-column: 1 / -1; font-size: 12px; font-weight: 600; color: var(--tsm-fg-subtle); }
+.labor-page .labor-day__current { width: 148px; min-height: 42px; padding: 8px 10px; font-size: 14px; border-radius: 5px; font-variant-numeric: tabular-nums; text-align: left; }
+.labor-page .labor-day__current::-webkit-datetime-edit { text-align: left; }
+.labor-page .labor-day__current::-webkit-date-and-time-value { text-align: left; }
+.labor-page .labor-header__actions > .button { min-height: 42px; font-size: 14px; gap: 8px; }
+.labor-page .labor-workspace { display: flex; flex-direction: column; gap: 0; min-height: 0; border: 1px solid var(--tsm-border); border-radius: 8px; background: var(--tsm-bg-surface); }
+.labor-workspace__navigation { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; padding: 8px 20px 0; border-bottom: 1px solid var(--tsm-border); }
+.labor-page .labor-daily-views { flex-shrink: 0; gap: 24px; min-height: 48px; border: 0; }
+.labor-page .labor-daily-views > button { min-height: 48px; padding: 0 0 10px; font-size: 14px; }
+.labor-page .labor-daily-views > [aria-current=page] { color: var(--tsm-fg-brand); }
+.labor-page .labor-tools { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 0 8px; border: 0; }
+.labor-resources > summary { display: none; }
+.labor-page .labor-tools .button { gap: 6px; min-height: 34px; padding: 6px 10px; background: transparent; border-color: transparent; color: var(--tsm-fg-subtle); font-size: 12px; }
+.labor-tools .button:hover { background: var(--tsm-bg-hover); border-color: var(--tsm-border); color: var(--tsm-fg-default); }
+.labor-page .labor-workspace-content { display: block; overflow: visible; padding: 0; }
+.labor-page .labor-layout, .labor-page .labor-side { height: auto; min-height: 0; }
+.labor-page .labor-ledger { height: auto; border: 0; border-radius: 0 0 8px 8px; box-shadow: none; }
+.labor-page .labor-daily__head { padding: 20px; gap: 20px; }
+.labor-page .labor-daily__head > div:first-child { display: block; }
+.labor-page .labor-daily__head h2 { font-size: 18px; }
+.labor-page .labor-daily__head p { margin: 6px 0 0; font-size: 13px; }
+.labor-page .labor-daily__head dl { gap: 24px; }
+.labor-page .labor-daily__head dl > div { display: grid; gap: 4px; min-width: 64px; }
+.labor-page .labor-daily__head dt { font-size: 12px; }
+.labor-page .labor-daily__head dd { margin: 0; font-size: 20px; }
+.labor-page .labor-daily__head dl > div:last-child { padding-left: 24px; border-left: 1px solid var(--tsm-border); }
+.labor-page .labor-ledger__toolbar { flex-wrap: wrap; gap: 12px; padding: 14px 20px; background: var(--tsm-bg-surface-subtle); border-bottom: 1px solid var(--tsm-border); }
+.labor-page .labor-ledger__search { min-height: 40px; max-width: 380px; }
+.labor-page .labor-ledger__search input { height: 38px; font-size: 14px; }
+.labor-page .labor-daily__filters { gap: 4px; }
+.labor-page .labor-daily__filters button { min-height: 36px; font-size: 13px; }
+.labor-page .labor-daily__filters button span { min-width: 20px; padding: 1px 4px; border-radius: 3px; background: var(--tsm-bg-surface); text-align: center; font-size: 12px; }
+.labor-page--desktop .labor-ledger__scroll { max-height: max(280px, calc(100dvh - 480px)); overflow: auto; }
+.labor-page .labor-daily .labor-ledger__table th, .labor-page .labor-daily .labor-ledger__table td { padding: 12px 20px; }
+.labor-page .labor-ledger__table { font-size: 14px; }
+.labor-page .labor-ledger__table thead th { background: var(--tsm-bg-surface-subtle); font-size: 12px; }
+.labor-page .labor-daily__work { font-size: 13px; }
+.labor-page .labor-daily__code { font-size: 12px; }
+.labor-page .labor-daily__work > .labor-ledger__pending { display: inline-flex; align-items: center; padding: 4px 8px; background: var(--tsm-warning-bg); border-radius: 4px; font-size: 12px; }
+.labor-page .labor-daily__actions .button { min-height: 34px; padding: 5px 12px; font-size: 13px; }
+.labor-page .labor-ledger__table tfoot { position: sticky; bottom: 0; z-index: 2; background: var(--tsm-bg-surface-subtle); }
+.labor-page .labor-alerts { margin: 0; border: 0; border-radius: 0 0 8px 8px; box-shadow: none; }
+.labor-page .labor-alerts > header { padding: 20px; background: var(--tsm-bg-surface-subtle); border-bottom: 1px solid var(--tsm-border); }
+.labor-page .labor-alerts > header h2 { font-size: 18px; }
+.labor-page .labor-alerts > header p { margin: 6px 0 0; font-size: 14px; }
+.labor-page .labor-alerts > ul { padding: 0 20px; }
+.labor-page .labor-alerts > ul:empty { display: none; }
+.labor-page .labor-alerts .page-state { min-height: 220px; }
+.labor-page ::selection { background: var(--tsm-bg-selected); color: var(--tsm-fg-brand); }
+@media (max-width: 1099px) {
+  .labor-page .labor-header { padding: 20px; }
+  .labor-page .labor-header__title .page-title { font-size: 25px; }
+  .labor-page .labor-day__current { min-height: 48px; font-size: 16px; }
+  .labor-page .labor-header__actions > .button, .labor-page .labor-tools .button, .labor-page .labor-daily__filters button, .labor-page .labor-daily__actions .button { min-height: 44px; }
+  .labor-workspace__navigation { align-items: stretch; flex-direction: column; gap: 0; padding-inline: 16px; }
+  .labor-resources > summary { display: flex; align-items: center; gap: 8px; min-height: 48px; color: var(--tsm-fg-subtle); font-size: 13px; cursor: pointer; list-style: none; }
+  .labor-resources > summary::-webkit-details-marker { display: none; }
+  .labor-resources > summary > svg:last-child { margin-left: auto; }
+  .labor-resources[open] > summary > svg:last-child { transform: rotate(180deg); }
+  .labor-resources:not([open]) > .labor-tools { display: none; }
+  .labor-page .labor-tools { padding: 8px 0; border-top: 1px solid var(--tsm-border); }
+  .labor-page .labor-daily__head { padding: 16px; }
+  .labor-page .labor-ledger__toolbar { padding: 16px; }
+  .labor-page .labor-daily .labor-ledger__table tbody > tr > th, .labor-page .labor-daily .labor-ledger__table tbody > tr > td { padding: 0; }
+  .labor-page .labor-daily .labor-ledger__table tbody > .labor-ledger__details > td { padding: 0 16px 16px; }
+}
+@media (max-width: 600px) {
+  .labor-page.labor-page { gap: 14px; }
+  .labor-page .labor-header { padding: 16px; gap: 12px; }
+  .labor-page .labor-header__title .page-title { font-size: 24px; }
+  .labor-page .labor-header__title .page-subtitle { display: none; }
+  .labor-page .labor-header__actions { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; width: 100%; gap: 10px; }
+  .labor-page .labor-day { width: 100%; }
+  .labor-page .labor-day:has(.labor-day__caption) { grid-template-columns: minmax(0, 1fr); }
+  .labor-page .labor-day__current { min-width: 0; width: 100%; min-height: 48px; padding-inline: 8px; font-size: 16px; }
+  .labor-page .labor-header__actions > .button { width: auto; min-height: 48px; padding-inline: 12px; font-size: 14px; }
+  .labor-page .labor-daily-views { justify-content: space-between; gap: 12px; }
+  .labor-page .labor-daily-views > button { font-size: 13px; }
+  .labor-page .labor-tools { display: grid; grid-template-columns: 1fr; }
+  .labor-page .labor-tools .button { justify-content: flex-start; min-height: 44px; font-size: 13px; }
+  .labor-page .labor-daily__head { padding: 12px 16px; gap: 12px; }
+  .labor-page .labor-daily__head p { margin-top: 4px; }
+  .labor-page .labor-daily__head dl { gap: 12px; }
+  .labor-page .labor-daily__head dl > div:last-child { padding-left: 12px; }
+  .labor-page .labor-ledger__toolbar { padding: 12px 16px; }
+  .labor-page .labor-daily__filters button { flex-wrap: nowrap; justify-content: space-between; gap: 4px; min-height: 48px; padding: 6px; font-size: 12.5px; }
+  .labor-page .labor-ledger__search { min-height: 48px; }
+  .labor-page .labor-ledger__search input { font-size: 16px; }
+  .labor-page .labor-ledger__table tbody > tr:not(.labor-ledger__details) { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px 12px; padding: 12px 16px; }
+  .labor-page .labor-ledger__table tbody > tr > th[scope=row] { grid-column: 1 / 4; grid-row: 1; align-self: center; }
+  .labor-page .labor-ledger__table tbody > tr > td:last-child { grid-column: 4 / -1; grid-row: 1; align-self: center; }
+  .labor-page .labor-ledger__table tbody > tr > .labor-daily__work { grid-column: 1 / -1; grid-row: 2; }
+  .labor-page .labor-ledger__table tbody > tr > .labor-ledger__number { grid-column: span 2; grid-row: 3; }
+  .labor-page .labor-daily__actions { align-items: center; }
+  .labor-page .labor-daily__actions .button { min-width: 0; min-height: 44px; padding: 6px 8px; font-size: 13px; white-space: normal; }
+  .labor-page .labor-ledger__expand { flex: 0 0 44px; width: 44px; height: 44px; }
+}
+@media (max-width: 380px) {
+  .labor-page .labor-header__actions { grid-template-columns: minmax(0, 1fr); }
+  .labor-page .labor-header__actions > .button { width: 100%; }
+}

@@ -22,9 +22,16 @@ import { OrderWorkspacePage } from './features/orders/OrderWorkspacePage'
 import type { OrderWorkspace } from './features/orders/types'
 import { PhotoInboxPage } from './features/labor/PhotoInboxPage'
 import type { InboxPhoto } from './features/labor/photoApi'
-import type { LaborRoster } from './features/labor/api'
+import type { LaborInterval, LaborRoster } from './features/labor/api'
 
 const day = businessDayKey(new Date())!
+const contextIntervals: LaborInterval[] = new URLSearchParams(location.search).get('horarios') === '1'
+  ? [['08:00', '12:00'], ['13:00', '17:00']].map(([start, end], index) => ({
+    id: 71 + index, personal_id: 1, ot_id: 101, centro_costo: null, proceso_id: 1,
+    fecha_trabajo: day, inicio: `${day}T${start}:00-05:00`, fin: `${day}T${end}:00-05:00`,
+    hora_inicio: start, hora_fin: end, fin_dia_siguiente: false, horas: '4', tipo_hora: 'JORNAL',
+    nota: null, activo: true, version: 1, imputaciones: [],
+  })) : []
 document.documentElement.setAttribute('data-theme', 'light')
 const names = ['Pérez Torres, Juan', 'Rojas Díaz, Lucía', 'Torres Vega, Andrés', 'Castro Pérez, Elena', 'Mendoza Ruiz, Diego', 'Soto Ramos, Valeria', 'Paredes León, Bruno', 'Salazar Silva, Camila', 'Herrera Luna, Nicolás', 'Navarro Cruz, Sofía', 'Medina Paz, Gabriel', 'Quispe Ríos, Daniela']
 const roster: LaborRoster = {
@@ -82,7 +89,7 @@ window.fetch = async (input, init) => {
     return response({ data: workspace })
   }
   if (url.pathname.endsWith('/labor/roster')) return response({ data: roster })
-  if (url.pathname.endsWith('/labor/daily')) return response({ data: { registros: [{ id: 1, personal: { id: 1, nombre: names[0] }, ot_id: 101, proceso_nombre: 'Armado' }], tramos: [], totales_por_persona: [] } })
+  if (url.pathname.endsWith('/labor/daily')) return response({ data: { registros: [{ id: 1, personal: { id: 1, nombre: names[0] }, ot_id: 101, proceso_nombre: 'Armado' }], tramos: contextIntervals, totales_por_persona: [] } })
   if (url.pathname.endsWith('/photo-inbox/calendar')) return response({ data: { dias: [{ fecha: day, total: photos.length, listas: photos.filter(p => p.estado === 'LISTA').length, publicadas: photos.filter(p => p.estado === 'PUBLICADA').length }] } })
   if (url.pathname.endsWith('/capture-details')) {
     const photo = photos.find(p => p.id === Number(url.pathname.split('/').at(-2)))

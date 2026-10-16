@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useCan } from '../../shared/session'
 import { getLaborDay, type LaborDay, type LaborRoster } from './api'
+import { laborHoursLabel } from './desktopLabor'
 
 export function PhotoDayContext({ date, roster, reload }: { date: string; roster: LaborRoster; reload: number }) {
   const canViewOrders = useCan('ot.view')
@@ -32,9 +33,20 @@ export function PhotoDayContext({ date, roster, reload }: { date: string; roster
     <div className="photo-inbox__context-heading"><h2 id="photo-day-context-title">OT con tareo del día{day ? ` · ${orders.length}` : ''}</h2><Link to={`/labor?date=${date}`} className="button button--secondary">Consultar tareo</Link></div>
     <p>Trabajo registrado en esta fecha; la OT puede haberse creado antes. El destino de cada foto se determina por su fecha y hora de captura y las personas identificadas.</p>
     {error ? <div role="status">No se pudo consultar el tareo. Puedes continuar subiendo fotos. <button className="button button--secondary" onClick={() => setRetry(n => n + 1)}>Reintentar consulta</button></div> : !day ? <p role="status">Consultando las OT del día…</p> : !orders.length ? <p>No hay OT con tareo en esta fecha. Puedes subir e identificar fotos; esperarán hasta que exista un tramo coincidente.</p> : <ul className="photo-inbox__day-orders">{orders.map(order => <li key={order.id}>
-      <strong>{order.ot && canViewOrders ? <Link to={`/orders/${encodeURIComponent(order.ot)}`}>{order.ot}</Link> : order.ot || 'OT fuera del catálogo disponible'}</strong>
-      <span>{order.processes.join(' · ') || 'Proceso sin identificar'}<small>{order.people.join(', ') || 'Personal sin identificar'}</small></span>
-      <span>{order.intervals.length ? `${order.intervals.length} ${order.intervals.length === 1 ? 'tramo con horario' : 'tramos con horario'}` : 'Horas sin horario'}<small>{order.intervals.length ? 'Cruce por captura disponible' : 'Completar horarios para cruzar las fotos'}</small></span>
+      <div className="photo-inbox__order-work">
+        <strong>{order.ot && canViewOrders ? <Link to={`/orders/${encodeURIComponent(order.ot)}`}>{order.ot}</Link> : order.ot || 'OT fuera del catálogo disponible'}</strong>
+        <span>{order.processes.join(' · ') || 'Proceso sin identificar'}</span>
+        <small>{order.people.join(', ') || 'Personal sin identificar'}</small>
+      </div>
+      <div className="photo-inbox__order-hours">
+        <strong>{order.intervals.length ? `${order.intervals.length} ${order.intervals.length === 1 ? 'tramo con horario' : 'tramos con horario'}` : 'Horas sin horario'}</strong>
+        <small>{order.intervals.length ? 'Cruce por captura disponible' : 'Completar horarios para cruzar las fotos'}</small>
+        {order.intervals.map(interval => <div className="photo-inbox__time-slot" key={interval.id}>
+          <span>{roster.personal.find(person => person.id === interval.personal_id)?.nombre || 'Personal sin identificar'}</span>
+          <time>{interval.hora_inicio}–{interval.hora_fin}{interval.fin_dia_siguiente ? ' · día siguiente' : ''}</time>
+          <strong>{laborHoursLabel(Number(interval.horas))}</strong>
+        </div>)}
+      </div>
     </li>)}</ul>}
   </section>
 }
