@@ -6,7 +6,7 @@ El producto validado parte de `5e6d36db8af13a7782040d7979df6a502666bbbc`. Esta r
 
 ## Resultado
 
-La imagen Linux/amd64 se construyó desde una copia limpia del commit y pasó arranque de producción, migraciones y pruebas de los servicios afectados. Azure y ACR están disponibles. No se ha hecho push, publicación en ACR ni despliegue.
+La imagen Linux/amd64 se construyó desde una copia limpia del commit y pasó arranque de producción, migraciones y pruebas de los servicios afectados. Después de estas validaciones locales se enviaron los commits, pasó el CI remoto y se publicó y desplegó la versión, según el cierre de este documento.
 
 | Comprobación | Evidencia |
 | --- | --- |
@@ -44,3 +44,17 @@ La nueva interfaz no añade migraciones. La publicación debe seguir [IMAGE_RELE
 Las escrituras de validación se realizaron sólo en PostgreSQL local desechable. Se retiraron los contenedores web/base creados para el ensayo y su volumen temporal; no se modificaron los datos ni los recursos Azure. La imagen candidata local se conserva para revisión.
 
 La revisión visual actual de móvil/tablet sigue pendiente por el control del navegador desactivado. Estas pruebas no sustituyen esa inspección ni acreditan Drive real. Los logs y resultados completos permanecen en `output/release-5e6d36d-validation/`, fuera del commit.
+
+## Publicación y despliegue verificados
+
+El usuario autorizó continuar con la publicación porque `app.tsmcore.com` todavía mostraba la versión anterior. Se enviaron `5e6d36d` y `feb2e9b` a `redesign/erp-plant-ui`.
+
+- [Ejecución GitHub aprobada](https://github.com/sebastiandcpa/tsm-core/actions/runs/38981354175), correspondiente exactamente a `feb2e9bf03cddce03fd55a9ae3a4fc6a0d8f0951`.
+- Frontend completo remoto: **867 aprobados en una única ejecución**. Backend completo remoto: **1779 aprobados y 1 omitido**, repartidos en cuatro grupos. Migraciones desde cero, actualización con datos sembrados, auditorías, búsqueda de secretos y ensayo Docker aprobados.
+- Imagen publicada e instalada: `tsmcoreac2026.azurecr.io/tsm-core@sha256:e3e87348a6c93a4623ef2daa2dd8092d9639de77225429dbecbaccadfa752a98`.
+- Revisión Azure: `tsm-core-stg--rfeb2e9b`, `Healthy`, aprovisionada y preparada, con el 100 % del tráfico en modo Single.
+- No se añadieron migraciones ni se ejecutaron cambios de esquema en Azure: la revisión esperada permanece en `20261014_0095`.
+- Comprobación sobre el dominio real: `/health/live`, `/health`, `/labor` y `/labor/photos` respondieron 200; base disponible y esquema `current`.
+- Se compararon por SHA-256 **11 archivos de producción servidos desde app.tsmcore.com** con la imagen validada, incluyendo JavaScript y CSS de ambos módulos. Coinciden. La entrada cambió de `/assets/index-CsYwtnZo.js` a `/assets/index-CWyzc2_v.js`, acreditando que el dominio sirve la interfaz nueva.
+
+La imagen anterior anotada en la sección de reversión se conserva como referencia de rollback. Evidencia del despliegue, registro de imagen, resultado del CI y comprobación de archivos: `output/release-feb2e9b-deploy/`. La verificación por HTTP y hashes no sustituye la inspección visual móvil/tablet pendiente.
