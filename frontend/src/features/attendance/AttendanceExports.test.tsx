@@ -26,7 +26,8 @@ it('descarga la quincena de producción en borrador sin generar primero el repor
   render(<AttendanceExports />)
 
   fireEvent.change(screen.getByLabelText('Mes'), { target: { value: '2026-02' } })
-  fireEvent.change(screen.getByLabelText('Quincena'), { target: { value: '1Q' } })
+  await userEvent.click(screen.getByRole('combobox', { name: 'Quincena' }))
+  await userEvent.click(screen.getByRole('option', { name: '1Q · días 1–15' }))
   await userEvent.click(screen.getByRole('button', { name: 'Descargar plantilla' }))
 
   await waitFor(() => expect(downloadReport).toHaveBeenCalledOnce())
