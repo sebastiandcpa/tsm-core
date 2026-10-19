@@ -409,7 +409,7 @@ describe('Reporte fotográfico · generación', () => {
     expect(body.date_custom).toBe('01/09/2026')
   })
 
-  it('sin fecha escrita no se inventa ninguna: manda la de la OT', async () => {
+  it('sin fecha escrita imprime el campo vacío igual que en la hoja de edición', async () => {
     const { posts } = stubBackend([[DRIVE_A]])
     const actor = userEvent.setup()
     await renderDialog()
@@ -419,7 +419,7 @@ describe('Reporte fotográfico · generación', () => {
     await waitFor(() => expect(posts).toHaveLength(1))
 
     const body = posts[0] as unknown as Record<string, string>
-    expect('date_custom' in body).toBe(false)
+    expect(body.date_custom).toBe('')
     expect(body.structure_custom).toBe(order.description)
   })
 

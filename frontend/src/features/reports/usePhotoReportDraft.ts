@@ -1,11 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   MAX_DATE_LENGTH,
+  MAX_CLIENT_LENGTH,
+  MAX_ORDER_NUMBER_LENGTH,
+  MAX_PROCESS_LABEL_LENGTH,
   MAX_DESCRIPTION_LENGTH,
   MAX_REPORT_IMAGES,
   MAX_SITE_LENGTH,
   MAX_STRUCTURE_LENGTH,
   PHOTO_REPORT_TEMPLATES,
+  TEMPLATE_CONTROL,
   generatePhotoReport,
   getOrderPhotos,
   getOrderProcessScope,
@@ -21,6 +25,7 @@ import {
   readLocalPhoto,
 } from './photoEditing'
 import type { PhotoEditorTarget } from './components/PhotoEditor'
+import { preparePhotoReportDocument } from './photoReportDocument'
 
 export interface PhotoReportTarget {
   id: number
@@ -94,6 +99,9 @@ interface StoredDraft {
   structure: string
   site: string
   reportDate: string
+  client?: string
+  orderNumber?: string
+  processLabel?: string | null
   processes: ReportProcess[]
   localPhotos?: LocalPhoto[]
   derivatives?: Record<string, PhotoDerivative>
@@ -180,6 +188,9 @@ export function usePhotoReportDraft(order: PhotoReportTarget) {
   )
   const [site, setSite] = useState(initial?.site ?? (order.site || '').slice(0, MAX_SITE_LENGTH))
   const [reportDate, setReportDate] = useState(initial?.reportDate ?? '')
+  const [client, setClient] = useState(initial?.client ?? (order.client || '').slice(0, MAX_CLIENT_LENGTH))
+  const [orderNumber, setOrderNumber] = useState(initial?.orderNumber ?? order.number.slice(0, MAX_ORDER_NUMBER_LENGTH))
+  const [processLabel, setProcessLabel] = useState<string | null>(initial?.processLabel ?? null)
   const [notice, setNotice] = useState<string | null>(null)
   const [draftState, setDraftState] = useState<'full' | 'lite' | 'none'>('full')
   const [restored] = useState(Boolean(initial))
@@ -223,12 +234,12 @@ export function usePhotoReportDraft(order: PhotoReportTarget) {
     if (!touched.current) return
     const timer = window.setTimeout(() => {
       setDraftState(writeDraft(order.id, {
-        v: 1, template, structure, site, reportDate, processes, localPhotos, derivatives,
+        v: 1, template, structure, site, reportDate, client, orderNumber, processLabel, processes, localPhotos, derivatives,
         savedAt: new Date().toISOString(),
       }))
     }, 400)
     return () => window.clearTimeout(timer)
-  }, [order.id, template, structure, site, reportDate, processes, localPhotos, derivatives])
+  }, [order.id, template, structure, site, reportDate, client, orderNumber, processLabel, processes, localPhotos, derivatives])
 
   useEffect(() => () => { if (reportUrl) URL.revokeObjectURL(reportUrl) }, [reportUrl])
 
@@ -406,10 +417,13 @@ export function usePhotoReportDraft(order: PhotoReportTarget) {
     setTemplate(next)
   }
 
-  function editHeader(field: 'structure' | 'site' | 'reportDate', value: string) {
+  function editHeader(field: 'structure' | 'site' | 'reportDate' | 'client' | 'orderNumber' | 'processLabel', value: string) {
     touch()
     if (field === 'structure') setStructure(value.slice(0, MAX_STRUCTURE_LENGTH))
     else if (field === 'site') setSite(value.slice(0, MAX_SITE_LENGTH))
+    else if (field === 'client') setClient(value.slice(0, MAX_CLIENT_LENGTH))
+    else if (field === 'orderNumber') setOrderNumber(value.slice(0, MAX_ORDER_NUMBER_LENGTH))
+    else if (field === 'processLabel') setProcessLabel(value.slice(0, MAX_PROCESS_LABEL_LENGTH))
     else setReportDate(value.slice(0, MAX_DATE_LENGTH))
   }
 
@@ -424,6 +438,9 @@ export function usePhotoReportDraft(order: PhotoReportTarget) {
     setStructure((order.description || '').slice(0, MAX_STRUCTURE_LENGTH))
     setSite((order.site || '').slice(0, MAX_SITE_LENGTH))
     setReportDate('')
+    setClient((order.client || '').slice(0, MAX_CLIENT_LENGTH))
+    setOrderNumber(order.number.slice(0, MAX_ORDER_NUMBER_LENGTH))
+    setProcessLabel(null)
     setNotice(null)
     setFormError(null)
     getOrderProcessScope(order.id)
@@ -458,13 +475,16 @@ export function usePhotoReportDraft(order: PhotoReportTarget) {
     generatePhotoReport(order.id, {
       selected_images,
       structure_custom: structure.trim().slice(0, MAX_STRUCTURE_LENGTH),
-      ...(reportDate.trim() ? { date_custom: reportDate.trim().slice(0, MAX_DATE_LENGTH) } : {}),
-      ...(site.trim() ? { site_custom: site.trim().slice(0, MAX_SITE_LENGTH) } : {}),
+      client_custom: client.trim().slice(0, MAX_CLIENT_LENGTH),
+      order_number_custom: orderNumber.trim().slice(0, MAX_ORDER_NUMBER_LENGTH),
+      process_custom: (processLabel ?? TEMPLATE_CONTROL[template].processLabel).trim().slice(0, MAX_PROCESS_LABEL_LENGTH),
+      date_custom: reportDate.trim().slice(0, MAX_DATE_LENGTH),
+      site_custom: site.trim().slice(0, MAX_SITE_LENGTH),
       ...(Object.keys(process_descriptions).length ? { process_descriptions } : {}),
       template,
     })
       .then((result) => {
-        const blob = new Blob([result.html_report], { type: 'text/html;charset=utf-8' })
+        const blob = new Blob([preparePhotoReportDocument(result.html_report)], { type: 'text/html;charset=utf-8' })
         const url = URL.createObjectURL(blob)
         setReportUrl(url)
         window.open(url, '_blank', 'noopener')
@@ -477,7 +497,8 @@ export function usePhotoReportDraft(order: PhotoReportTarget) {
 
   return {
     photos, loading, error, formError, generating, reportUrl, template, processes, active,
-    brokenThumbnails, localPhotos, derivatives, editing, reloading, structure, site, reportDate,
+    brokenThumbnails, localPhotos, derivatives, editing, reloading, structure, site, reportDate, client, orderNumber,
+    processLabel: processLabel ?? (template ? TEMPLATE_CONTROL[template].processLabel : ''),
     notice, draftState, restored, ownerByPhoto, selectedCount, atLimit, gallery, editorTarget,
     sourceOf, displayOf, photoById,
     setActiveKey, setEditing, setBrokenThumbnails, reloadDrive, addLocalPhotos, applyEdit, toggle,

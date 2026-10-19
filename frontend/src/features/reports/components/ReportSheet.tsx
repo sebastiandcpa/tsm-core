@@ -1,16 +1,20 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react'
 import {
   MAX_DATE_LENGTH,
+  MAX_CLIENT_LENGTH,
+  MAX_ORDER_NUMBER_LENGTH,
+  MAX_PROCESS_LABEL_LENGTH,
   MAX_DESCRIPTION_LENGTH,
   MAX_SITE_LENGTH,
   MAX_STRUCTURE_LENGTH,
   TEMPLATE_CONTROL,
   type PhotoReportTemplate,
 } from '../api'
-import type { PhotoReportDraft, PhotoReportTarget, ReportProcess } from '../usePhotoReportDraft'
+import type { PhotoReportDraft, ReportProcess } from '../usePhotoReportDraft'
 import { Icon } from '../../../shared/ui/Icon'
+import reportLogo from '../../../assets/report-logo.png'
 
-const LOGO_URL = '/static/images/nuevologo.png'
+const LOGO_URL = reportLogo
 const PHOTOS_PER_ROW = 3
 
 function useAutosize(value: string) {
@@ -78,12 +82,10 @@ function chunk<T>(items: T[], size: number): T[][] {
 
 export function ReportSheet({
   draft,
-  order,
   template,
   onOpenProcess,
 }: {
   draft: PhotoReportDraft
-  order: PhotoReportTarget
   template: PhotoReportTemplate
   onOpenProcess: (key: string, trigger: HTMLElement) => void
 }) {
@@ -97,7 +99,12 @@ export function ReportSheet({
 
   const field = (label: string, value: ReactNode) => <div className="rs-field" key={label}><small>{label}</small><span>{value}</span></div>
   const data = [
-    field('Cliente', order.client || 'Sin cliente'),
+    field('Cliente', <GrowingField
+      value={draft.client}
+      maxLength={MAX_CLIENT_LENGTH}
+      label="Cliente impreso en el reporte"
+      onChange={(value) => draft.editHeader('client', value)}
+    />),
     field('Site', <GrowingField
       value={draft.site}
       maxLength={MAX_SITE_LENGTH}
@@ -110,8 +117,18 @@ export function ReportSheet({
       label="Estructura"
       onChange={(value) => draft.editHeader('structure', value)}
     />),
-    field('Orden (OT)', order.number),
-    field('Proceso', control.processLabel),
+    field('Orden (OT)', <GrowingField
+      value={draft.orderNumber}
+      maxLength={MAX_ORDER_NUMBER_LENGTH}
+      label="Orden (OT) impresa en el reporte"
+      onChange={(value) => draft.editHeader('orderNumber', value)}
+    />),
+    field('Proceso', <GrowingField
+      value={draft.processLabel}
+      maxLength={MAX_PROCESS_LABEL_LENGTH}
+      label="Proceso impreso en el reporte"
+      onChange={(value) => draft.editHeader('processLabel', value)}
+    />),
     field('Fecha inicio', <span className={`rs-edit ${draft.reportDate ? '' : 'is-empty'}`}>
       <input
         className="rs-inline"
@@ -134,7 +151,7 @@ export function ReportSheet({
     if (template === 'avance_mosaico') {
       return <>
         <div className="rs-head rs-head--mosaic">
-          {logo}
+          <div className="rs-head__logo">{logo}</div>
           <div className="rs-bigtitle"><h2>Avance fotográfico<br />de producción</h2><p>DEPARTAMENTO DE PRODUCCIÓN</p></div>
           <table className="rs-control">
             <tbody>

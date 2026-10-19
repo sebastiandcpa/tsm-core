@@ -126,3 +126,16 @@ def test_each_template_prints_the_site_when_there_is_one(template):
 
     assert 'Site Norte' in with_site
     assert 'Site Norte' not in without
+
+
+@pytest.mark.parametrize('template', [TEMPLATE_BY_PROCESS, TEMPLATE_PROGRESS_FORM, TEMPLATE_PROGRESS_MOSAIC])
+def test_each_template_prints_all_six_edited_fields_and_escapes_them(template):
+    edited = {
+        'cliente': 'Cliente <nuevo>', 'site': 'Site <nuevo>', 'descripcion': 'Estructura <nueva>',
+        'ot': 'OT <documental>', 'proceso': 'Proceso <editado>', 'fecha_iniciado': '19/10/2026',
+    }
+    html = build_photo_report_html(edited, [], template=template)
+    for value in ('Cliente &lt;nuevo&gt;', 'Site &lt;nuevo&gt;', 'Estructura &lt;nueva&gt;',
+                  'OT &lt;documental&gt;', 'Proceso &lt;editado&gt;', '19/10/2026'):
+        assert value in html
+    assert '<editado>' not in html

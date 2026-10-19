@@ -9,12 +9,14 @@ saberlo: el formato está controlado y su membrete no se improvisa.
 """
 
 import re
+import pytest
 
 from services.photo_report_builder import (
     DOCUMENT_CODE,
     DOCUMENT_REVISION_DATE,
     DOCUMENT_VERSION,
     build_photo_report_html,
+    REPORT_TEMPLATES,
 )
 
 FOOTER_ADDRESS = 'Planta: Urb. Fundo, Av. Chacra Cerro MZ c, Comas 15316'
@@ -68,3 +70,13 @@ def test_the_footer_repeats_on_every_printed_page():
     assert footer_cell is not None
     assert 'TOP SOLUTION METAL S.A.C.' in footer_cell.group(0)
     assert FOOTER_ADDRESS in footer_cell.group(0)
+
+
+@pytest.mark.parametrize('template', REPORT_TEMPLATES)
+def test_print_button_works_with_the_app_csp_without_an_inline_handler(template):
+    report = build_photo_report_html({'ot': '2026-0126'}, [], template=template)
+    button = re.search(r'<button[^>]*data-photo-report-print[^>]*>', report)
+    assert button is not None
+    assert 'type="button"' in button.group(0)
+    assert 'onclick=' not in button.group(0)
+    assert 'Guardar PDF' in report

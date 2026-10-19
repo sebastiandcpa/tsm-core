@@ -77,11 +77,87 @@ describe('estudio del reporte fotográfico', () => {
     await actor.click(screen.getByRole('button', { name: /Avance de producción · Mosaico/ }))
 
     const sheet = screen.getByRole('article', { name: 'Hoja del reporte' })
-    expect(within(sheet).getByText('2026-0184')).toBeTruthy()
+    expect(within(sheet).getByDisplayValue('2026-0184')).toBeTruthy()
     expect((within(sheet).getByLabelText('Site impreso en el reporte') as HTMLInputElement).value).toBe('Site Norte')
     expect(within(sheet).getByText('TSM-PR-FOR-03')).toBeTruthy()
     expect(within(sheet).getByRole('button', { name: /Toca para elegir las fotos de HABILITADO/ })).toBeTruthy()
     expect(screen.getByText('Avance de producción · Mosaico')).toBeTruthy()
+  })
+
+  it('edita los seis datos, los conserva al cambiar de plantilla y restaurar, y los envía al documento', async () => {
+    const calls = stubBackend()
+    const open = vi.spyOn(window, 'open').mockImplementation(() => null)
+    const actor = userEvent.setup()
+    await openPicker()
+    await actor.click(await screen.findByRole('button', { name: 'habilitado-01.jpg' }))
+    await actor.click(screen.getByRole('button', { name: /Listo/ }))
+
+    const fields = [
+      ['Cliente impreso en el reporte', 'Cliente del documento'],
+      ['Site impreso en el reporte', 'Planta norte'],
+      ['Estructura', 'Monopolo de prueba'],
+      ['Orden (OT) impresa en el reporte', 'OT documental 126'],
+      ['Proceso impreso en el reporte', 'CONTROL DE GALVANIZADO'],
+      ['Fecha de inicio', '19/10/2026'],
+    ]
+    for (const [label, value] of fields) {
+      await actor.clear(screen.getByLabelText(label))
+      await actor.type(screen.getByLabelText(label), value)
+    }
+    const change = screen.getByRole('button', { name: 'Cambiar plantilla' })
+    expect(change.closest('aside')).toBeNull()
+    await actor.click(change)
+    await actor.click(screen.getByRole('button', { name: /Avance de producción · Mosaico/ }))
+    for (const [label, value] of fields) expect((screen.getByLabelText(label) as HTMLInputElement).value).toBe(value)
+
+    await waitFor(() => {
+      const stored = JSON.parse(localStorage.getItem(draftKey(order.id)) || '{}')
+      expect(stored.template).toBe('avance_mosaico')
+      expect(stored.client).toBe(fields[0][1])
+      expect(stored.orderNumber).toBe(fields[3][1])
+      expect(stored.processLabel).toBe(fields[4][1])
+    })
+    cleanup()
+    render(<PhotoReportStudio order={order} />)
+    await actor.click(await screen.findByRole('button', { name: 'Continuar con el reporte' }))
+    for (const [label, value] of fields) expect((screen.getByLabelText(label) as HTMLInputElement).value).toBe(value)
+    await actor.click(screen.getByRole('button', { name: 'Generar reporte (1)' }))
+    await screen.findByText(/Reporte generado/)
+    expect(lastReport(calls)).toMatchObject({
+      client_custom: fields[0][1], site_custom: fields[1][1], structure_custom: fields[2][1],
+      order_number_custom: fields[3][1], process_custom: fields[4][1], date_custom: fields[5][1],
+      template: 'avance_mosaico',
+    })
+    expect(calls.some(([url, init]) => url.includes(`/orders/${order.id}/photo-report`) && init?.method === 'POST')).toBe(true)
+    for (const [label] of fields) await actor.clear(screen.getByLabelText(label))
+    await actor.click(screen.getByRole('button', { name: 'Generar reporte (1)' }))
+    await waitFor(() => {
+      const posts = calls.filter(([url, init]) => url.endsWith('/photo-report') && init?.method === 'POST')
+      expect(posts).toHaveLength(2)
+      expect(JSON.parse(String(posts[1][1]?.body))).toMatchObject({
+        client_custom: '', site_custom: '', structure_custom: '',
+        order_number_custom: '', process_custom: '', date_custom: '',
+      })
+    })
+    open.mockRestore()
+  })
+
+  it('adapta el proceso predeterminado al formato y respeta un borrador anterior sin los campos nuevos', async () => {
+    stubBackend()
+    localStorage.setItem(draftKey(order.id), JSON.stringify({
+      v: 1, template: 'proceso', structure: 'Estructura anterior', site: 'Site anterior',
+      reportDate: '', processes: [], savedAt: '2026-10-19T10:00:00Z',
+    }))
+    const actor = userEvent.setup()
+    render(<PhotoReportStudio order={order} />)
+    await actor.click(await screen.findByRole('button', { name: 'Continuar con el reporte' }))
+    expect((screen.getByLabelText('Cliente impreso en el reporte') as HTMLInputElement).value).toBe(order.client)
+    expect((screen.getByLabelText('Orden (OT) impresa en el reporte') as HTMLInputElement).value).toBe(order.number)
+    expect((screen.getByLabelText('Proceso impreso en el reporte') as HTMLInputElement).value).toBe('REPORTE DE PROCESOS')
+    await actor.click(screen.getByRole('button', { name: 'Cambiar plantilla' }))
+    await actor.click(screen.getByRole('button', { name: /Avance de producción · Formato controlado/ }))
+    expect((screen.getByLabelText('Proceso impreso en el reporte') as HTMLInputElement).value).toBe('AVANCE DE PRODUCCIÓN')
+    expect((screen.getByLabelText('Estructura') as HTMLInputElement).value).toBe('Estructura anterior')
   })
 
   it('opens the process photos as a dialog with a process strip over a photo grid', async () => {

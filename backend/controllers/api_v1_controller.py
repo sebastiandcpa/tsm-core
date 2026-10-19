@@ -2031,6 +2031,20 @@ def _build_photo_report(order_id):
         if len(site_custom) > _MAX_REPORT_SITE_LENGTH:
             return api_error('INVALID_REPORT_SITE', 'El site del reporte es demasiado largo.', 400)
 
+        # Sólo cambian los datos impresos; la identidad y los datos de la OT se conservan.
+        header_overrides = {}
+        for field, report_key, limit in (
+            ('client_custom', 'cliente', 200),
+            ('order_number_custom', 'ot', 50),
+            ('process_custom', 'proceso', _MAX_REPORT_PROCESS_NAME_LENGTH),
+        ):
+            if field not in data:
+                continue
+            value = data[field]
+            if not isinstance(value, str) or len(value.strip()) > limit:
+                return api_error('INVALID_REPORT_HEADER', 'Revisa los datos generales del reporte.', 400)
+            header_overrides[report_key] = value.strip()
+
         raw_descriptions = data.get('process_descriptions') or {}
         if (
             not isinstance(raw_descriptions, dict)
@@ -2202,11 +2216,12 @@ def _build_photo_report(order_id):
             )
 
         report_ot = ot_object.to_dict()
-        if structure_custom:
+        report_ot.update(header_overrides)
+        if 'structure_custom' in data:
             report_ot['descripcion'] = structure_custom
-        if date_custom:
+        if 'date_custom' in data:
             report_ot['fecha_iniciado'] = date_custom
-        if site_custom:
+        if 'site_custom' in data:
             report_ot['site'] = site_custom
 
         flask_app = current_app._get_current_object()

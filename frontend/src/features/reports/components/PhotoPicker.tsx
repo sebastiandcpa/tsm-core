@@ -141,8 +141,8 @@ export function PhotoPicker({
     >
       <header className="workspace-modal__header picker-head">
         <div className="picker-head__title">
-          <p className="page-eyebrow">Fotos por proceso · OT {orderNumber}</p>
           <h2 id={titleId}>{active.name}</h2>
+          <p>Fotos por proceso · OT {orderNumber}</p>
         </div>
         <div className="picker-head__actions">
           <span className="picker-head__count" role="status" aria-live="polite"><span>{selectedCount} / {MAX_REPORT_IMAGES}</span> fotos</span>

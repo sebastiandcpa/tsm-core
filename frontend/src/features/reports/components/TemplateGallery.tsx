@@ -1,44 +1,37 @@
-import { PHOTO_REPORT_TEMPLATES, type PhotoReportTemplate } from '../api'
+import { PHOTO_REPORT_TEMPLATES, TEMPLATE_CONTROL, type PhotoReportTemplate } from '../api'
 import { Icon } from '../../../shared/ui/Icon'
+import logo from '../../../assets/report-logo.png'
 
-function Miniature({ id }: { id: PhotoReportTemplate }) {
-  if (id === 'avance_mosaico') {
-    return <div className="tg-mini tg-mini--mosaic" aria-hidden="true">
-      <div className="tg-mini__head"><i /><i /><i /></div><div className="tg-mini__bar" /><div className="tg-mini__panel" />
-      <div className="tg-mini__mosaic"><i className="big" /><i /><i /></div>
-      <div className="tg-mini__mosaic"><i className="big" /><i /><i /></div>
+function Miniature({ id, photos }: { id: PhotoReportTemplate; photos: string[] }) {
+  const control = TEMPLATE_CONTROL[id]
+  return <div className="tg-preview" aria-hidden="true">
+    <div className={`tg-document tg-document--${id}`}>
+      <div className="tg-document__head"><img src={logo} alt="" /><b>{control.title}</b><span>{control.code}<br />V. {control.version}</span></div>
+      <div className="tg-document__data"><span>CLIENTE</span><span>ORDEN DE TRABAJO</span><span>ESTRUCTURA</span><span>FECHA</span></div>
+      {[0, 1].map(row => <div className="tg-document__section" key={row}>
+        <div className="tg-document__process">{row === 0 ? 'MATERIA PRIMA' : 'PROCESO DE FABRICACIÓN'}</div>
+        <div className="tg-document__photos">{[0, 1, 2].map(index => <div className="tg-document__photo" key={index}>
+          <Icon name="image" size={12} />
+          {photos[index] && <img key={photos[index]} src={photos[index]} alt="" loading="lazy" onError={event => { event.currentTarget.hidden = true }} />}
+          {id === 'avance_formato' && <span>Foto {row + 1}.{index + 1}</span>}
+        </div>)}</div>
+        <div className="tg-document__note"><i /><i /></div>
+      </div>)}
+      <div className="tg-document__foot"><span>REGISTRO FOTOGRÁFICO</span><span>1</span></div>
     </div>
-  }
-  if (id === 'avance_formato') {
-    return <div className="tg-mini tg-mini--form" aria-hidden="true">
-      <div className="tg-mini__grid-head"><i /><i /><i /></div>
-      <div className="tg-mini__table" />
-      <div className="tg-mini__bar" />
-      <div className="tg-mini__row"><i /><i /><i /></div>
-      <div className="tg-mini__labels"><i /><i /><i /></div>
-      <div className="tg-mini__bar" />
-      <div className="tg-mini__row"><i /><i /><i /></div>
-    </div>
-  }
-  return <div className="tg-mini tg-mini--process" aria-hidden="true">
-    <div className="tg-mini__grid-head"><i /><i /><i /></div>
-    <div className="tg-mini__bar" />
-    <div className="tg-mini__table" />
-    <div className="tg-mini__row"><i /><i /><i /></div>
-    <div className="tg-mini__bar" />
-    <div className="tg-mini__row"><i /><i /><i /></div>
-    <div className="tg-mini__bar" />
   </div>
 }
 
 export function TemplateGallery({
   current,
   photoCount,
+  photos = [],
   onChoose,
   onResume,
 }: {
   current: PhotoReportTemplate | null
   photoCount: number
+  photos?: string[]
   onChoose: (template: PhotoReportTemplate) => void
   onResume?: () => void
 }) {
@@ -46,7 +39,7 @@ export function TemplateGallery({
   return <section className="tg" aria-labelledby="tg-title">
     <header className="tg__head">
       <h2 id="tg-title">Elige la plantilla</h2>
-      <p>Define cómo se ordenan las fotos en el documento. Luego completas los datos y eliges las fotos de cada proceso.</p>
+      <p>Compara la distribución del documento. Después completa los datos y añade las fotos de cada proceso.</p>
     </header>
     {onResume && current && <div className="tg-resume" role="group" aria-label="Reporte en curso">
       <span className="tg-resume__icon" aria-hidden="true"><Icon name="history" /></span>
@@ -65,14 +58,11 @@ export function TemplateGallery({
             aria-pressed={current === option.id}
             onClick={() => onChoose(option.id)}
           >
-            <Miniature id={option.id} />
+            <Miniature id={option.id} photos={photos} />
             <span className="tg-card__body">
-              <span className="tg-card__family">
-                {option.family}
-                {current === option.id && <em>En uso</em>}
-              </span>
               <strong>{option.label}</strong>
               <span className="tg-card__hint">{option.hint}</span>
+              <span className="tg-card__layout"><Icon name="image" size={14} />{option.id === 'proceso' ? 'Tres fotos por fila' : option.id === 'avance_formato' ? 'Cada foto con su rótulo' : 'Una foto principal y dos de apoyo'}{current === option.id && <em>En uso</em>}</span>
             </span>
             <span className="tg-card__cta">
               {current === option.id ? 'Seguir con esta' : 'Usar esta plantilla'}
@@ -82,5 +72,6 @@ export function TemplateGallery({
         </li>
       ))}
     </ul>
+    <p className="tg__note"><Icon name="info" size={15} /><span>Las miniaturas ilustran la distribución. Puedes cambiar de plantilla después sin perder las fotos ni los textos.</span></p>
   </section>
 }

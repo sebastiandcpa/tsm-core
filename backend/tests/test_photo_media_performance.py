@@ -674,6 +674,11 @@ def test_the_report_carries_what_the_person_wrote_about_each_process(
     response = client.post(url, json={
         'selected_images': selection,
         'site_custom': 'Site Norte',
+        'client_custom': 'Cliente del documento',
+        'order_number_custom': 'OT documental 126',
+        'process_custom': 'CONTROL DE GALVANIZADO',
+        'structure_custom': 'Estructura del documento',
+        'date_custom': '19/10/2026',
         'process_descriptions': {'ARMADO': '  Tramo 1 armado.  ', 'PINTADO': 'sin fotos'},
     })
     too_long = client.post(url, json={
@@ -682,6 +687,39 @@ def test_the_report_carries_what_the_person_wrote_about_each_process(
 
     assert response.status_code == 200
     assert captured['ot']['site'] == 'Site Norte'
+    assert captured['ot']['cliente'] == 'Cliente del documento'
+    assert captured['ot']['ot'] == 'OT documental 126'
+    assert captured['ot']['proceso'] == 'CONTROL DE GALVANIZADO'
+    assert captured['ot']['descripcion'] == 'Estructura del documento'
+    assert captured['ot']['fecha_iniciado'] == '19/10/2026'
+    from models.catalogo_ot import CatalogoOT
+    with app.app_context():
+        original = db.session.get(CatalogoOT, ids['ot'])
+        assert original.ot != 'OT documental 126'
+        assert original.cliente != 'Cliente del documento'
     assert captured['processes'][0]['descripcion'] == 'Tramo 1 armado.'
     assert too_long.status_code == 400
     assert too_long.get_json()['error']['code'] == 'INVALID_REPORT_DESCRIPTION'
+
+    cleared = client.post(url, json={
+        'selected_images': selection, 'client_custom': '', 'order_number_custom': '',
+        'process_custom': '', 'structure_custom': '', 'site_custom': '', 'date_custom': '',
+    })
+    assert cleared.status_code == 200
+    assert all(captured['ot'][key] == '' for key in (
+        'cliente', 'ot', 'proceso', 'descripcion', 'site', 'fecha_iniciado',
+    ))
+
+
+@pytest.mark.parametrize('field,value', [
+    ('client_custom', 'x' * 201), ('order_number_custom', 'x' * 51),
+    ('process_custom', 'x' * 101), ('client_custom', {'nombre': 'inválido'}),
+])
+def test_report_header_overrides_reject_invalid_values(client, reporter, ids, field, value):
+    _login_as(client, reporter)
+    response = client.post(f'/api/v1/production/orders/{ids["ot"]}/photo-report', json={
+        'selected_images': [{'process_name': 'ARMADO', 'image_id': 'drive-photo-1', 'image_label': 'a.jpg'}],
+        field: value,
+    })
+    assert response.status_code == 400
+    assert response.get_json()['error']['code'] == 'INVALID_REPORT_HEADER'

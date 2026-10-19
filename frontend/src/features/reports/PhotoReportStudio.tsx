@@ -10,6 +10,7 @@ import { orderPath, photoReportPath, useOrderRef } from '../orders/orderRef'
 import { Icon } from '../../shared/ui/Icon'
 import { ApiErrorNotice, ApiErrorState, LoadingState } from '../../shared/ui/PageState'
 import './reports.css'
+import './photoReportStudio.css'
 
 export function PhotoReportStudio({ order }: { order: PhotoReportTarget }) {
   const draft = usePhotoReportDraft(order)
@@ -28,6 +29,7 @@ export function PhotoReportStudio({ order }: { order: PhotoReportTarget }) {
     return <TemplateGallery
       current={template}
       photoCount={draft.selectedCount}
+      photos={draft.photos.flatMap(photo => photo.thumbnail ? [photo.thumbnail] : []).slice(0, 3)}
       onChoose={(next) => { draft.chooseTemplate(next); setChoosing(false) }}
       onResume={template ? () => setChoosing(false) : undefined}
     />
@@ -36,19 +38,16 @@ export function PhotoReportStudio({ order }: { order: PhotoReportTarget }) {
   const withPhotos = draft.processes.filter((process) => process.photos.length > 0).length
 
   return <div className="studio">
+    <header className="studio__toolbar">
+      <div><Icon name="document" size={18} /><strong>{templateLabel}</strong></div>
+      <button type="button" className="button button--secondary" disabled={draft.generating} onClick={() => setChoosing(true)}><Icon name="refresh" />Cambiar plantilla</button>
+    </header>
     <div className="studio__paper">
-      <ReportSheet draft={draft} order={order} template={template} onOpenProcess={openProcess} />
+      <header className="studio__canvas-head"><span><Icon name="document" size={15} />Vista del documento</span><small>Los campos con lápiz son editables</small></header>
+      <ReportSheet draft={draft} template={template} onOpenProcess={openProcess} />
     </div>
 
     <aside className="studio-panel" aria-label="Datos del reporte">
-      <section className="studio-panel__section" aria-labelledby="studio-template">
-        <h2 id="studio-template" className="studio-panel__label">Plantilla</h2>
-        <div className="studio-panel__template">
-          <strong>{templateLabel}</strong>
-          <button type="button" className="studio-link" onClick={() => setChoosing(true)}>Cambiar</button>
-        </div>
-      </section>
-
       <section className="studio-panel__section" aria-labelledby="studio-processes">
         <div className="studio-panel__heading">
           <h2 id="studio-processes" className="studio-panel__label">Fotos por proceso</h2>
@@ -158,22 +157,19 @@ export function PhotoReportStudioPage() {
 
   return <article className="page-stack photo-report-page" aria-labelledby="photo-report-title">
     <header className="photo-report-page__head">
-      <nav className="ot-detail__crumbs" aria-label="Ruta">
-        <Link to="/orders">Órdenes de trabajo</Link><span aria-hidden="true">›</span>
-        {order ? <Link to={orderPath(order.number)}>{order.number}</Link> : <span>OT</span>}
-        <span aria-hidden="true">›</span><span aria-current="page">Reporte fotográfico</span>
-      </nav>
       <div className="page-header">
-        <div>
+        <div className="photo-report-page__identity">
           <h1 className="page-title" id="photo-report-title">Reporte fotográfico</h1>
-          {order && <p className="page-subtitle">
-            <strong>OT {order.number}</strong> · {order.client || 'Sin cliente'}{order.description ? ` · ${order.description}` : ''}
-          </p>}
+          {order && <span className="photo-report-page__order">OT {order.number}</span>}
         </div>
         {order && <div className="page-header__actions">
-          <Link className="button button--secondary" to={orderPath(order.number)}><Icon name="back" /> Volver a la OT</Link>
+          <Link className="button button--secondary" to={`${orderPath(order.number)}?section=photos`} title="Volver a Fotografías de la OT"><Icon name="back" /> Volver a la OT</Link>
         </div>}
       </div>
+      {order && <div className="photo-report-page__project">
+        <strong>{order.client || 'Sin cliente'}</strong>
+        {order.description && <p>{order.description}</p>}
+      </div>}
     </header>
     {(refError || error) && <ApiErrorState error={(refError || error) as Error} retry={() => { retry(); setAttempt((value) => value + 1) }} />}
     {!refError && !error && !order && <LoadingState label="Abriendo el reporte fotográfico" />}

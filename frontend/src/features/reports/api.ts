@@ -55,12 +55,15 @@ export const MAX_REPORT_IMAGES = 40
 
 export const MAX_STRUCTURE_LENGTH = 500
 export const MAX_DATE_LENGTH = 20
+export const MAX_CLIENT_LENGTH = 200
+export const MAX_ORDER_NUMBER_LENGTH = 50
+export const MAX_PROCESS_LABEL_LENGTH = 100
 
 export type PhotoReportTemplate = 'proceso' | 'avance_formato' | 'avance_mosaico'
 export const PHOTO_REPORT_TEMPLATES: ReadonlyArray<{ id: PhotoReportTemplate; label: string; family: string; hint: string }> = [
-  { id: 'proceso', label: 'Reporte fotográfico por proceso', family: 'Reporte general', hint: 'El formato de siempre: tres fotos por fila y una barra con el nombre de cada proceso.' },
-  { id: 'avance_formato', label: 'Avance de producción · Formato controlado', family: 'Avance de producción', hint: 'Todo en cuadrícula, como un formato de calidad. Cada foto lleva su rótulo.' },
-  { id: 'avance_mosaico', label: 'Avance de producción · Mosaico', family: 'Avance de producción', hint: 'Título en la cabecera. En cada proceso la primera foto va en grande y las demás al costado.' },
+  { id: 'proceso', label: 'Reporte fotográfico por proceso', family: 'Reporte general', hint: 'Tres fotos por fila, agrupadas bajo el nombre de cada proceso.' },
+  { id: 'avance_formato', label: 'Avance de producción · Formato controlado', family: 'Avance de producción', hint: 'Cuadrícula con datos del proyecto y rótulos individuales para cada fotografía.' },
+  { id: 'avance_mosaico', label: 'Avance de producción · Mosaico', family: 'Avance de producción', hint: 'Destaca la primera foto de cada proceso y acompáñala con dos vistas de apoyo.' },
 ]
 
 export const TEMPLATE_CONTROL: Record<PhotoReportTemplate, { title: string; code: string; version: string; date: string; processLabel: string }> = {
@@ -113,6 +116,9 @@ export async function generatePhotoReport(
     structure_custom?: string
     date_custom?: string
     site_custom?: string
+    client_custom?: string
+    order_number_custom?: string
+    process_custom?: string
     process_descriptions?: Record<string, string>
     template?: PhotoReportTemplate
   },

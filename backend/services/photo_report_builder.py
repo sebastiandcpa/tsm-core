@@ -314,21 +314,22 @@ def _report_css() -> str:
         .fc-photos tbody {{ page-break-inside: avoid; break-inside: avoid; }}
 
         /* ---- Avance · Mosaico ---- */
-        .mo-head {{ display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 16px; padding-bottom: 8px; }}
-        .mo-head img {{ height: 62px; width: auto; display: block; }}
+        .mo-head {{ display: grid; grid-template-columns: 22% minmax(0, 1fr) 30%; align-items: stretch; border: 1px solid var(--tsm-blue); }}
+        .mo-logo {{ display: flex; align-items: center; justify-content: center; padding: 12px; border-right: 1px solid var(--tsm-blue); }}
+        .mo-head img {{ max-height: 72px; width: 100%; height: auto; object-fit: contain; display: block; }}
         .mo-head strong {{ font-size: 16px; color: var(--tsm-blue); }}
-        .mo-head .mo-control {{ justify-self: end; }}
+        .mo-head .mo-control {{ align-self: center; justify-self: stretch; margin: 12px; }}
         .mo-control {{ border-collapse: collapse; font-size: 9.5px; }}
-        .mo-control th {{ padding: 3px 10px; border: 1px solid var(--tsm-blue); background: var(--tsm-blue); color: #fff; font-weight: 700; letter-spacing: .08em; text-align: left; }}
-        .mo-control td {{ min-width: 96px; padding: 3px 10px; border: 1px solid var(--tsm-blue); color: #1f2328; font-weight: 600; }}
+        .mo-control th {{ padding: 4px 6px; border: 1px solid var(--tsm-blue); background: var(--tsm-blue); color: #fff; font-size: 9px; font-weight: 700; text-align: left; }}
+        .mo-control td {{ padding: 4px 6px; border: 1px solid var(--tsm-blue); color: #1f2328; font-size: 9px; font-weight: 600; }}
         .mo-bars {{ display: flex; height: 5px; margin-bottom: 16px; }}
         .mo-bars i {{ display: block; }}
         .mo-bars i:first-child {{ flex: 7; background: var(--tsm-blue); }}
         .mo-bars i:last-child {{ flex: 3; background: var(--tsm-red); }}
-        .mo-title {{ text-align: center; }}
-        .mo-title h1 {{ margin: 0; color: var(--tsm-blue); font-size: 20px; font-weight: 800; letter-spacing: -.01em; line-height: 1.08; }}
-        .mo-title p {{ display: inline-block; margin: 6px 0 0; padding-top: 4px; border-top: 3px solid var(--tsm-red); color: #3d4752; font-weight: 700; font-size: 8.5px; letter-spacing: .12em; }}
-        .mo-data {{ display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 18px; margin: 0 0 16px; padding: 10px 12px; background: #f3f5f7; }}
+        .mo-title {{ display: grid; align-content: center; gap: 8px; min-width: 0; padding: 16px 12px; border-right: 1px solid var(--tsm-blue); text-align: center; }}
+        .mo-title h1 {{ margin: 0; color: var(--tsm-blue); font-size: 18px; font-weight: 800; letter-spacing: -.01em; line-height: 1.2; }}
+        .mo-title p {{ margin: 0; color: #3d4752; font-weight: 700; font-size: 8.5px; letter-spacing: .06em; }}
+        .mo-data {{ display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px 20px; margin: 0 0 16px; padding: 16px; background: #f3f5f7; }}
         .mo-data small {{ display: block; color: #6a7580; font-size: 8.5px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; }}
         .mo-data span {{ display: block; font-weight: 700; text-transform: uppercase; overflow-wrap: anywhere; }}
         .mo-proc {{ margin-bottom: 14px; }}
@@ -427,7 +428,7 @@ def _render_header(ot: dict, logo_data_uri: str, product_name: str, organization
             </tr>
             <tr>
                 <td class="label">PROCESO:</td>
-                <td class="value">REPORTE DE PROCESOS</td>
+                <td class="value">{_esc(ot.get('proceso', 'REPORTE DE PROCESOS'))}</td>
                 <td class="label">FECHA INICIO:</td>
                 <td class="value">{_esc(ot.get('fecha_iniciado'))}</td>
             </tr>
@@ -497,7 +498,7 @@ def _general_data(ot: dict):
         ('Site', ot.get('site') or '-'),
         ('Estructura', ot.get('descripcion')),
         ('Orden (OT)', ot.get('ot')),
-        ('Proceso', PROGRESS_PROCESS_LABEL),
+        ('Proceso', ot.get('proceso', PROGRESS_PROCESS_LABEL)),
         ('Fecha inicio', ot.get('fecha_iniciado')),
     )
 
@@ -591,7 +592,7 @@ def _render_mosaic_header(logo_data_uri: str, product_name: str, organization_na
     control = PROGRESS_FORMATS[TEMPLATE_PROGRESS_MOSAIC]
     return (
         '<div class="mo-head">'
-        f'{_logo_html(logo_data_uri, product_name, organization_name)}'
+        f'<div class="mo-logo">{_logo_html(logo_data_uri, product_name, organization_name)}</div>'
         # El título va en la cabecera, entre el logo y el cuadro de control:
         # así se lee desde arriba y se repite en cada hoja impresa.
         '<div class="mo-title"><h1>Avance fotográfico<br>de producción</h1>'
@@ -664,7 +665,7 @@ def _render_footer(organization_name: str, organization_website: str, organizati
 
 def _render_print_button() -> str:
     return f'''
-        <button class="no-print btn-flotante" onclick="window.print()" title="{_esc(PRINT_BUTTON_TITLE)}">
+        <button type="button" class="no-print btn-flotante" data-photo-report-print title="{_esc(PRINT_BUTTON_TITLE)}">
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                  stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
