@@ -54,6 +54,13 @@ def _fabrication_complete(component, order):
 
 
 def readiness(order):
+    from services.simple_production import summary as simple_summary
+    simple = simple_summary(order.item)
+    if simple is not None:
+        done = lifecycle_state(order.item) in {'COMPLETADA', 'CERRADA'}
+        return {'ready_to_dispatch': done and not order.archivado,
+                'blocking_reason': None if done and not order.archivado else 'Termina la fabricación simple antes de registrar el despacho.',
+                'packing_lists': 0, 'pending_components': simple['total'] - simple['done'], 'modo_registro': 'SIN_PACKING_LIST'}
     lists = _fabrication_scope(order.item)
     components = [c for pl in lists for c in pl.componentes
                   if (c.categoria or 'FABRICACION').strip().upper() == 'FABRICACION']
@@ -121,6 +128,10 @@ def record(order_id, payload, actor):
                progress.c.aplica.is_(True), ProcesoProduccion.codigo.not_in(('lib', 'des')))).scalar_one()
     if last_fabrication and dispatched < last_fabrication:
         raise DispatchError('BEFORE_FABRICATION_END', 'El despacho no puede ser anterior al término de fabricación registrado.', 400)
+    from services.simple_production import summary as simple_summary
+    simple = simple_summary(order_id)
+    if simple and simple['finished_on'] and dispatched < date.fromisoformat(simple['finished_on']):
+        raise DispatchError('BEFORE_FABRICATION_END', 'El despacho no puede ser anterior al término real del trabajo.', 400)
     before = row.to_dict() if row else None
     if row and not reason:
         raise DispatchError('REASON_REQUIRED', 'Explica por qué corriges la fecha de despacho.', 400)

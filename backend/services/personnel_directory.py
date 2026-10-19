@@ -77,7 +77,11 @@ def personnel_references(personnel_id: int) -> dict[str, int]:
     tareo = select(func.count(RegistroTareoProduccion.id)).where(
         RegistroTareoProduccion.personal_id == personnel_id
     )
+    from services.simple_production import available
+    from models.simple_production import SimpleProduction
+    simple = _count(select(func.count()).select_from(SimpleProduction).where(SimpleProduction.responsible_id == personnel_id)) if available() else 0
     return {
+        **({'simple_orders': simple} if simple else {}),
         'assignments': _count(assignments),
         'work_sessions': _count(sessions),
         'tareo': _count(tareo),
@@ -142,9 +146,13 @@ def personnel_reference_map() -> dict[int, dict[str, int]]:
             func.count(RegistroTareoProduccion.id),
         ).group_by(RegistroTareoProduccion.personal_id)
     )
-    keys = set(assignments) | set(sessions) | set(tareo)
+    from services.simple_production import available
+    from models.simple_production import SimpleProduction
+    simple = _grouped(select(SimpleProduction.responsible_id, func.count()).where(SimpleProduction.responsible_id.is_not(None)).group_by(SimpleProduction.responsible_id)) if available() else {}
+    keys = set(assignments) | set(sessions) | set(tareo) | set(simple)
     return {
         key: {
+            **({'simple_orders': simple[key]} if key in simple else {}),
             'assignments': assignments.get(key, 0),
             'work_sessions': sessions.get(key, 0),
             'tareo': tareo.get(key, 0),
@@ -193,6 +201,7 @@ def has_references(references: dict[str, int]) -> bool:
 
 
 _PERSONNEL_LABELS = (
+    ('simple_orders', 'OT con seguimiento simple'),
     ('tareo', 'registros de tareo'),
     ('assignments', 'asignaciones de proceso'),
     ('work_sessions', 'sesiones de trabajo'),

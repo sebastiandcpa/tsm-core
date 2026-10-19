@@ -91,6 +91,7 @@ from controllers.order_scope_controller import register_scope_routes
 from controllers.structure_progress_controller import register_structure_progress_routes
 from controllers.ot_header_photo_controller import register_header_photo_routes
 from controllers.order_dispatch_controller import register_dispatch_routes
+from controllers.simple_production_controller import register_simple_production_routes
 from services import ot_header_photo_service as header_photos
 from services import onboarding_service
 from services import auth_sessions
@@ -206,6 +207,7 @@ register_scope_routes(api_v1_bp, api_error, api_permission_required)
 register_structure_progress_routes(api_v1_bp, api_error, api_permission_required)
 register_header_photo_routes(api_v1_bp, api_error, api_permission_required)
 register_dispatch_routes(api_v1_bp, api_error, api_permission_required)
+register_simple_production_routes(api_v1_bp, api_error, api_permission_required)
 
 
 def _visible_legacy_routes(order):

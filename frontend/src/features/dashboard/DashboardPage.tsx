@@ -251,17 +251,19 @@ function summarize(orders: DashboardCurrentOrder[]) {
   const processStatus = Array.from(processGroups.values())
     .map(({ progressTotal: _progressTotal, ...row }) => ({ ...row, average_progress: Math.round(row.average_progress * 10) / 10 }))
     .sort((a, b) => a.order - b.order || a.name.localeCompare(b.name))
+  const detailedOrders = orders.filter((order) => order.production_mode !== 'SIMPLE')
   const distribution = {
     not_started: 0,
     between_1_49: 0,
     between_50_99: 0,
     completed: 0,
-    total: orders.length,
+    total: detailedOrders.length,
   }
   const clients = new Map<string, number>()
   for (const order of orders) {
     const clientKey = order.client || NO_CLIENT_FILTER
     clients.set(clientKey, (clients.get(clientKey) || 0) + 1)
+    if (order.production_mode === 'SIMPLE') continue
     if (order.progress <= 0) distribution.not_started += 1
     else if (order.progress < 50) distribution.between_1_49 += 1
     else if (order.progress < 99.95) distribution.between_50_99 += 1
@@ -270,7 +272,7 @@ function summarize(orders: DashboardCurrentOrder[]) {
   return {
     kpis: {
       active_orders: orders.filter((order) => order.active).length,
-      average_progress: orders.length ? orders.reduce((sum, order) => sum + order.progress, 0) / orders.length : 0,
+      average_progress: detailedOrders.length ? detailedOrders.reduce((sum, order) => sum + order.progress, 0) / detailedOrders.length : 0,
       in_production: orders.filter((order) => order.production_started && !order.production_completed).length,
       production_completed: orders.filter((order) => order.production_completed).length,
       pending_close: orders.filter((order) => order.production_completed && !order.closed).length,
@@ -279,7 +281,7 @@ function summarize(orders: DashboardCurrentOrder[]) {
     },
     processStatus,
     distribution,
-    lowest: [...orders].sort((a, b) => a.progress - b.progress || a.ot.localeCompare(b.ot)),
+    lowest: [...detailedOrders].sort((a, b) => a.progress - b.progress || a.ot.localeCompare(b.ot)),
     clients: Array.from(clients, ([clientKey, count]) => ({ clientKey, client: clientKey === NO_CLIENT_FILTER ? 'Sin cliente' : clientKey, orders: count }))
       .sort((a, b) => b.orders - a.orders || a.client.localeCompare(b.client)),
     photos: orders.reduce((sum, order) => sum + order.photo_count, 0),
@@ -288,6 +290,7 @@ function summarize(orders: DashboardCurrentOrder[]) {
 }
 
 function progressMatches(order: DashboardCurrentOrder, focus: ProgressRangeKey) {
+  if (order.production_mode === 'SIMPLE') return false
   if (focus === 'not_started') return order.progress <= 0
   if (focus === 'between_1_49') return order.progress > 0 && order.progress < 50
   if (focus === 'between_50_99') return order.progress >= 50 && order.progress < 99.95
@@ -304,11 +307,11 @@ function ProductionNow({ rows, onViewAll }: { rows: DashboardCurrentOrder[]; onV
     {visible.length === 0
       ? <div className="dashboard-now__empty"><strong>No hay OTs produciéndose ahora</strong><span>La selección actual no contiene procesos iniciados pendientes de completar.</span></div>
       : <div className="dashboard-now__grid">{visible.map((row) => <article className="dashboard-now-card" key={row.ot_id}>
-        <Link to={orderPath(row.ot)} aria-label={`Abrir ${row.ot}, ${decimal.format(row.progress)} por ciento, etapa ${row.current_stage}`}>
+        <Link to={orderPath(row.ot)} aria-label={row.production_mode === 'SIMPLE' ? `Abrir ${row.ot}, seguimiento simple, etapa ${row.current_stage}` : `Abrir ${row.ot}, ${decimal.format(row.progress)} por ciento, etapa ${row.current_stage}`}>
           <span className="dashboard-now-card__top"><strong>{row.ot}</strong><small>En producción</small></span>
           <span className="dashboard-now-card__client">{row.client || 'Sin cliente'}</span>
-          <span className="dashboard-now-card__stage"><b>{row.current_stage}</b><em>{decimal.format(row.progress)}%</em></span>
-          <span className="dashboard-now-card__progress"><i style={{ width: `${Math.max(0, Math.min(row.progress, 100))}%` }} /></span>
+          <span className="dashboard-now-card__stage"><b>{row.current_stage}</b><em>{row.production_mode === 'SIMPLE' ? `${row.simple_summary?.done ?? 0} / ${row.simple_summary?.total ?? 0} entregables` : `${decimal.format(row.progress)}%`}</em></span>
+          {row.production_mode !== 'SIMPLE' && <span className="dashboard-now-card__progress"><i style={{ width: `${Math.max(0, Math.min(row.progress, 100))}%` }} /></span>}
           <span className="dashboard-now-card__tracking">{row.tracking_count > 0 ? `${row.photo_count} fotos · ${row.document_count} documentos` : 'Sin seguimiento disponible'}<b>Abrir OT</b></span>
         </Link>
       </article>)}</div>}
@@ -337,7 +340,7 @@ function RecentCompletions({ rows }: { rows: DashboardCurrentOrder[] }) {
       <Link to={orderPath(row.ot)} aria-label={`Abrir ${row.ot}, producción completada ${completionMoment(row.production_completed_at!)}`}>
         <span><strong>{row.ot}</strong><small>{row.client || 'Sin cliente'}</small></span>
         <time dateTime={row.production_completed_at!}>{completionMoment(row.production_completed_at!)}</time>
-        <b>{decimal.format(row.progress)}%</b>
+        <b>{row.production_mode === 'SIMPLE' ? `${row.simple_summary?.done ?? 0} / ${row.simple_summary?.total ?? 0} entregables` : `${decimal.format(row.progress)}%`}</b>
         <em className={row.closed ? 'is-closed' : 'is-pending'}>{row.closed ? 'OT cerrada' : 'Pendiente de cierre'}</em>
       </Link>
     </li>)}
@@ -380,7 +383,7 @@ function ProductionSummaryTable({ rows, tareoAvailable }: { rows: DashboardCurre
       <tbody>{visible.map((row) => <tr key={row.ot_id}>
         <th scope="row"><Link className="data-table__ref" to={orderPath(row.ot)}>{row.ot}</Link><small className="data-table__sub">{row.sites.join(', ') || 'Sin site'}</small></th>
         <td className="is-truncate">{row.client || <span className="dashboard-unknown">Sin cliente</span>}<small className="data-table__sub">{row.description || 'Sin descripción'}</small></td>
-        <td><div className="dashboard-table-progress"><span><i style={{ width: `${Math.max(0, Math.min(row.progress, 100))}%` }} /></span><strong>{decimal.format(row.progress)}%</strong></div></td>
+        <td>{row.production_mode === 'SIMPLE' ? <span>{row.simple_summary?.done ?? 0} / {row.simple_summary?.total ?? 0} entregables</span> : <div className="dashboard-table-progress"><span><i style={{ width: `${Math.max(0, Math.min(row.progress, 100))}%` }} /></span><strong>{decimal.format(row.progress)}%</strong></div>}</td>
         <td>{row.current_stage}</td>
         <td className="is-num">{row.tracking_count > 0 ? <span>{row.photo_count} fotos · {row.document_count} docs</span> : <span className="dashboard-unknown">Sin archivos</span>}</td>
         <td className="is-num">{tareoAvailable ? `${decimal.format(Number(row.man_hours_period))} HH` : '—'}</td>
@@ -623,7 +626,7 @@ export function DashboardPage() {
     <div className="dashboard-kpi-grid" aria-label="Indicadores actuales">
       <DashboardKpi label="OTs activas" value={<CountUp value={view.kpis.active_orders} format={integer} />} helper="Abiertas y no canceladas" tone="is-anchor" />
       <DashboardKpi label="En producción" value={<CountUp value={view.kpis.in_production} format={integer} />} helper="Con algún proceso iniciado" tone="is-progress" />
-      <DashboardKpi label="Avance promedio" value={<><CountUp value={view.kpis.average_progress} format={decimal} /><small>%</small></>} helper="De las OTs en vista" />
+      <DashboardKpi label="Avance promedio" value={<><CountUp value={view.kpis.average_progress} format={decimal} /><small>%</small></>} helper="De las OT detalladas en vista" />
       <DashboardKpi
         label="Producción completa"
         value={<CountUp value={view.kpis.production_completed} format={integer} />}

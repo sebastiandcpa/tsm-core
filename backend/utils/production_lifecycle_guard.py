@@ -41,6 +41,10 @@ def production_write_guard(entity, field):
             try:
                 if order_id:
                     assert_production_writable(int(order_id))
+                    if request.blueprint == 'produccion_bp':
+                        from services.simple_production import is_simple
+                        if is_simple(int(order_id)):
+                            raise LifecycleError('Esta OT utiliza entregables de seguimiento simple; no admite ejecución detallada ni Packing List estructurado.')
                     # La lectura que resuelve la OT ocurrió antes de esperar
                     # su bloqueo. El controlador debe leer los hijos actuales.
                     for row in loaded:

@@ -363,7 +363,7 @@ export function OrdersPage() {
                 <b>{order.client || 'Sin cliente'}</b>
                 <p>{order.description || 'Sin descripción registrada'}</p>
                 <div className="orders-card__bars">
-                  <CardProgress label="Fabricación" value={order.progress.production} tone="production" />
+                  {order.production_mode === 'SIMPLE' ? <p>Seguimiento simple · {order.simple_summary?.done ?? 0} / {order.simple_summary?.total ?? 0} entregables terminados</p> : <CardProgress label="Fabricación" value={order.progress.production} tone="production" />}
                 </div>
                 <div className="orders-card__foot">
                   <span title="Término declarado en el documento que originó la OT">Fin doc. {displayDate(order.fechas?.fecha_termino_documental ?? null)}</span>
@@ -421,7 +421,7 @@ export function OrdersPage() {
                         : 'Término del documento'}
                     />
                     <DispatchCell fechas={fechas} />
-                    <td className="orders-col-progress"><ProgressCell value={order.progress.production} /></td>
+                    <td className="orders-col-progress">{order.production_mode === 'SIMPLE' ? <span title="Entregables terminados · seguimiento simple">{order.simple_summary?.done ?? 0} / {order.simple_summary?.total ?? 0}<small className="data-table__sub">Simple</small></span> : <ProgressCell value={order.progress.production} />}</td>
                     <td className="col-status">
                       <span className="orders-status">
                         <StatusBadge status={order.status} />

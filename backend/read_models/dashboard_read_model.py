@@ -189,7 +189,21 @@ def _overlapping_orders(period):
         .order_by(CatalogoOT.item)
         .limit(MAX_ORDER_ROWS)
     )
-    return db.session.execute(statement).all()
+    from services.simple_production import available
+    if not available():
+        return db.session.execute(statement).all()
+    from models.simple_production import SimpleProduction
+    statement = statement.where(~CatalogoOT.item.in_(select(SimpleProduction.ot_id)))
+    simple_statement = select(
+        CatalogoOT.item, CatalogoOT.ot, CatalogoOT.cliente, CatalogoOT.descripcion,
+        CatalogoOT.estado, CatalogoOT.fecha_termino,
+        SimpleProduction.started_on.label('plan_inicio_fabricacion'),
+        SimpleProduction.finished_on.label('plan_termino_fabricacion'),
+    ).join(SimpleProduction, SimpleProduction.ot_id == CatalogoOT.item).where(
+        CatalogoOT.archivado.is_(False), SimpleProduction.started_on <= period.end,
+        or_(SimpleProduction.finished_on.is_(None), SimpleProduction.finished_on >= period.start),
+    ).order_by(CatalogoOT.item).limit(MAX_ORDER_ROWS)
+    return sorted([*db.session.execute(statement).all(), *db.session.execute(simple_statement).all()], key=lambda row: row.item)[:MAX_ORDER_ROWS]
 
 
 def _tareo_scope(period):
@@ -629,7 +643,8 @@ def _current_aggregates(orders):
         'not_started': 0, 'between_1_49': 0,
         'between_50_99': 0, 'completed': 0,
     }
-    for order in active:
+    detailed = [order for order in active if order.get('production_mode') != 'SIMPLE']
+    for order in detailed:
         progress = order['progress']
         if progress <= 0:
             distribution['not_started'] += 1
@@ -650,8 +665,8 @@ def _current_aggregates(orders):
         )[:10]
     ]
     average = (
-        sum(order['progress'] for order in active) / len(active)
-        if active else 0.0
+        sum(order['progress'] for order in detailed) / len(detailed)
+        if detailed else 0.0
     )
     return {
         'kpis': {
@@ -674,9 +689,9 @@ def _current_aggregates(orders):
             ),
         },
         'process_status': process_status,
-        'progress_distribution': {**distribution, 'total': len(active)},
+        'progress_distribution': {**distribution, 'total': len(detailed)},
         'lowest_progress': sorted(
-            active, key=lambda row: (row['progress'], row['ot'])
+            detailed, key=lambda row: (row['progress'], row['ot'])
         )[:10],
         'clients': client_rows,
         'tracking': {
@@ -776,6 +791,8 @@ def _current_dashboard(period, *, schema, physical_progress):
     )
     period_labor = _tareo_by_order(period) if schema.supports_v6_production_labor else {}
     progress_by_order = physical_progress
+    from services.simple_production import summary_map
+    simple_orders = summary_map(order_ids)
 
     orders = []
     for order in work_orders:
@@ -837,6 +854,13 @@ def _current_dashboard(period, *, schema, physical_progress):
             ),
             'processes': processes,
         })
+        simple = simple_orders.get(order.item)
+        if simple is not None:
+            done = lifecycle_state in {'COMPLETADA', 'CERRADA'}
+            orders[-1].update(production_mode='SIMPLE', simple_summary=simple,
+                production_started=bool(simple['started_on']), production_completed=done,
+                fabrication_start=simple['started_on'], production_end=simple['finished_on'],
+                current_stage='Trabajo terminado' if done else 'Trabajo simple', processes=[])
 
     return {
         **_current_aggregates(orders),
@@ -1168,12 +1192,14 @@ def build_dashboard(period, *, include_confidential=False, today=None):
         by_process, by_order, by_order_process = [], [], []
 
     orders, alerts = [], []
+    from services.simple_production import summary_map
+    simple_period_orders = summary_map(order_ids)
     delayed_count = 0
     for row in order_rows:
         metrics = per_order.get(row.item, {})
         delayed = _is_delayed(row.estado, row.fecha_termino, reference)
         delayed_count += int(delayed)
-        progress = progress_by_order.get(row.item)
+        progress = None if row.item in simple_period_orders else progress_by_order.get(row.item)
         orders.append({
             'ot_id': row.item,
             'ot': row.ot,

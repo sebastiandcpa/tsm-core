@@ -88,6 +88,23 @@ const field = (label: string) => screen.getByLabelText(label) as HTMLInputElemen
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 
+it('creates a simple OT with a deliverable and continues directly to production', async () => {
+  const { sent } = stubFetch(analysis())
+  const user = userEvent.setup()
+  render(<DataMemoryRouter initialEntries={['/orders/new']}><Routes><Route path="/orders/new" element={<OrderFormPage mode="create" />} /><Route path="/production/orders/:reference" element={<p>Trabajo simple creado</p>} /></Routes></DataMemoryRouter>)
+  await user.selectOptions(screen.getByLabelText('Nivel de seguimiento'), 'SIMPLE')
+  await user.type(screen.getByLabelText('Trabajo a realizar'), 'Paneles según plano')
+  await user.clear(screen.getByLabelText('Cantidad prevista'))
+  await user.type(screen.getByLabelText('Cantidad prevista'), '8')
+  await user.type(screen.getByLabelText('Código OT'), '2026-0133')
+  await user.type(screen.getByLabelText('Cliente', { exact: true }), 'Cliente de prueba')
+  expect(screen.queryByLabelText('Estado', { exact: true })).toBeNull()
+  expect(screen.queryByLabelText('Inicio de fabricación')).toBeNull()
+  await user.click(screen.getByRole('button', { name: /^Crear OT$/ }))
+  await screen.findByText('Trabajo simple creado')
+  expect(sent.find((row) => row.url === '/api/v1/orders')?.body).toMatchObject({ production_mode: 'SIMPLE', simple_initial: { description: 'Paneles según plano', planned: '8', unit: 'UND' }, descripcion: 'Paneles según plano' })
+})
+
 function renderCreate() {
   render(
     <DataMemoryRouter initialEntries={['/orders/new']}>

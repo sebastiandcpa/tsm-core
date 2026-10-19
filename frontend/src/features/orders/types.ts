@@ -26,6 +26,8 @@ export interface OrderNote {
 }
 
 export interface OrderListItem {
+  production_mode?: 'SIMPLE' | 'DETAILED'
+  simple_summary?: { total: number; done: number; started_on: string | null; finished_on: string | null } | null
   id: number
   number: string
   client: string | null

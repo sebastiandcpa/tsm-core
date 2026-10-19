@@ -9,6 +9,7 @@ import { ErrorState, SkeletonObjectHeader } from '../../shared/ui/PageState'
 import { ProgressBar } from '../../shared/ui/ProgressBar'
 import { StatusBadge } from '../../shared/ui/StatusBadge'
 import { ProductionPanel } from '../production/components/ProductionPanel'
+import { SimpleProductionPanel } from '../production/components/SimpleProductionPanel'
 import { SupplyPanel } from '../warehouse/components/SupplyPanel'
 import type { OrderSummary } from './types'
 import { ProductionLifecycleActions } from './ProductionLifecycleActions'
@@ -68,6 +69,7 @@ function OrderDomainView({ domain, numericId }: { domain: Domain; numericId: num
   const [error, setError] = useState<string | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
   const [productionLocked, setProductionLocked] = useState(false)
+  const [simpleDirty, setSimpleDirty] = useState(false)
   const [activityOpen, setActivityOpen] = useState(false)
   const activityTrigger = useRef<HTMLButtonElement | null>(null)
   const config = DOMAIN_CONFIG[domain]
@@ -93,7 +95,7 @@ function OrderDomainView({ domain, numericId }: { domain: Domain; numericId: num
   const progress = domain === 'production' ? order.progress.production : order.progress.warehouse
 
   return (
-    <article className={`page-stack domain-order-page domain-order-page--${domain}`} aria-labelledby="domain-order-title">
+    <article className={`page-stack domain-order-page domain-order-page--${domain}${order.production_mode === 'SIMPLE' ? ' domain-order-page--simple' : ''}`} aria-labelledby="domain-order-title">
       <header className="object-header">
         {
 
@@ -137,14 +139,22 @@ function OrderDomainView({ domain, numericId }: { domain: Domain; numericId: num
         <div className="object-header__meta">
           <div className="meta-group"><span className="meta-label">Cliente</span><strong className="meta-value">{order.client || 'Sin cliente'}</strong><small className="meta-subtext">{order.site || 'Sin site registrado'}</small></div>
           <div className="meta-group"><span className="meta-label" title="Fechas declaradas en el documento que originó la OT">Periodo documental</span><strong className="meta-value">{displayDate(order.dates.doc_start)}</strong><small className="meta-subtext">{order.dates.doc_commitment ? `Compromiso ${displayDate(order.dates.doc_commitment)}` : 'Sin fecha de compromiso'}</small></div>
-          <div className="meta-group"><span className="meta-label">Peso planificado</span><strong className="meta-value">{numberFormatter.format(order.summary.total_weight_kg)} kg</strong><small className="meta-subtext">{order.summary.fabrication_items} elementos de fabricación</small></div>
-          <div className="meta-group meta-group--progress"><span className="meta-label">{config.progressLabel}</span><strong className="meta-value">{progress.toFixed(1)}%</strong><ProgressBar value={progress} label={config.progressLabel} /></div>
+          {order.production_mode === 'SIMPLE' ? <>
+            <div className="meta-group"><span className="meta-label">Seguimiento</span><strong className="meta-value">Simple</strong><small className="meta-subtext">Trabajo y entregables</small></div>
+            <div className="meta-group"><span className="meta-label">Entregables terminados</span><strong className="meta-value">{order.simple_summary?.done ?? 0} / {order.simple_summary?.total ?? 0}</strong></div>
+          </> : <>
+            <div className="meta-group"><span className="meta-label">Peso planificado</span><strong className="meta-value">{numberFormatter.format(order.summary.total_weight_kg)} kg</strong><small className="meta-subtext">{order.summary.fabrication_items} elementos de fabricación</small></div>
+            <div className="meta-group meta-group--progress"><span className="meta-label">{config.progressLabel}</span><strong className="meta-value">{progress.toFixed(1)}%</strong><ProgressBar value={progress} label={config.progressLabel} /></div>
+          </>}
         </div>
       </header>
 
       <section className="object-workspace" aria-label={config.title}>
-        {domain === 'production' && <ProductionLifecycleActions key={order.id} orderId={order.id} reloadKey={reloadKey} onChanged={() => setReloadKey((key) => key + 1)} onLocked={setProductionLocked} />}
-        {domain === 'production' ? <ProductionPanel key={`${order.id}:${productionLocked}`} orderId={order.id} onChanged={() => setReloadKey((key) => key + 1)} /> : <SupplyPanel key={order.id} otId={order.id} onChanged={() => setReloadKey((key) => key + 1)} />}
+        {domain === 'production' && <ProductionLifecycleActions key={order.id} orderId={order.id} reloadKey={reloadKey} onChanged={() => setReloadKey((key) => key + 1)} onLocked={setProductionLocked} hasUnsavedChanges={simpleDirty} />}
+        {domain === 'production' ? order.production_mode === 'SIMPLE'
+          ? <SimpleProductionPanel key={`${order.id}:${productionLocked}`} orderId={order.id} orderNumber={order.number} onChanged={() => setReloadKey((key) => key + 1)} onDirtyChange={setSimpleDirty} />
+          : <ProductionPanel key={`${order.id}:${productionLocked}`} orderId={order.id} onChanged={() => setReloadKey((key) => key + 1)} />
+          : <SupplyPanel key={order.id} otId={order.id} onChanged={() => setReloadKey((key) => key + 1)} />}
       </section>
 
       {

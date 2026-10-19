@@ -45,6 +45,8 @@ export interface DashboardCurrentProcess {
 }
 
 export interface DashboardCurrentOrder {
+  production_mode?: 'SIMPLE' | 'DETAILED'
+  simple_summary?: { total: number; done: number } | null
   ot_id: number
   ot: string
   client: string | null

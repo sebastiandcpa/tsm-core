@@ -74,6 +74,8 @@ export async function getOrder(orderId: number, signal?: AbortSignal) {
 }
 
 export interface OrderMutationPayload {
+  production_mode?: 'SIMPLE' | 'DETAILED'
+  simple_initial?: { description: string; planned: string; unit: string }
   ot: string
   cliente: string
   descripcion: string

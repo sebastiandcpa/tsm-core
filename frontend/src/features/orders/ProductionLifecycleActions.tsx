@@ -23,8 +23,8 @@ function displayDay(value: string | null) {
   return value ? dayFormatter.format(new Date(`${value}T00:00:00Z`)) : null
 }
 
-export function ProductionLifecycleActions({ orderId, reloadKey, onChanged, onLocked }: {
-  orderId: number; reloadKey: number; onChanged: () => void; onLocked: (locked: boolean) => void
+export function ProductionLifecycleActions({ orderId, reloadKey, onChanged, onLocked, hasUnsavedChanges = false }: {
+  orderId: number; reloadKey: number; onChanged: () => void; onLocked: (locked: boolean) => void; hasUnsavedChanges?: boolean
 }) {
   const [data, setData] = useState<Lifecycle | null>(null)
   const [busy, setBusy] = useState(false)
@@ -46,7 +46,7 @@ export function ProductionLifecycleActions({ orderId, reloadKey, onChanged, onLo
   }, [orderId, reloadKey, retry, onLocked])
 
   async function run(command: 'complete-production' | 'close') {
-    if (!data || busy) return
+    if (!data || busy || hasUnsavedChanges) return
     if (command === 'close' && !window.confirm('¿Cerrar esta OT? No se podrán modificar su alcance ni su ejecución de producción.')) return
     setBusy(true); setError(''); setNotice('')
     try {
@@ -75,11 +75,12 @@ export function ProductionLifecycleActions({ orderId, reloadKey, onChanged, onLo
       {data?.can_complete && data.production_status !== 'COMPLETED' && data.blocking_reason && <p>{data.blocking_reason}</p>}
       {data?.can_complete && data.ready_to_complete && <p>Revisa el tareo y las correcciones del trabajo antes de terminar producción. Después se bloquearán los cambios de fabricación y tareo; la OT seguirá abierta.</p>}
       {notice && <p role="status">{notice}</p>}
+      {hasUnsavedChanges && <p>Guarda o descarta los cambios del trabajo antes de terminar fabricación o cerrar la OT.</p>}
       {error && <p role="alert">{error}</p>}
     </div>
     <div className="production-lifecycle-panel__actions">
-      {data?.can_complete && data.ready_to_complete && !error && <button className="button button--secondary" type="button" disabled={busy} onClick={() => run('complete-production')}>Marcar producción como terminada</button>}
-      {data?.can_close && data.production_status === 'COMPLETED' && data.ot_status === 'ACTIVE' && !error && <button className="button button--secondary" type="button" disabled={busy} onClick={() => run('close')}>Cerrar OT</button>}
+      {data?.can_complete && data.ready_to_complete && !error && <button className="button button--secondary" type="button" disabled={busy || hasUnsavedChanges} onClick={() => run('complete-production')}>Marcar producción como terminada</button>}
+      {data?.can_close && data.production_status === 'COMPLETED' && data.ot_status === 'ACTIVE' && !error && <button className="button button--secondary" type="button" disabled={busy || hasUnsavedChanges} onClick={() => run('close')}>Cerrar OT</button>}
       {error && <button className="button button--secondary" type="button" disabled={busy} onClick={() => setRetry((key) => key + 1)}>Recargar estado</button>}
     </div>
   </section>

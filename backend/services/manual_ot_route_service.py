@@ -129,6 +129,9 @@ class ManualOTRouteService:
                 'La orden de producción solicitada no existe.',
                 404,
             )
+        from services.simple_production import is_simple
+        if is_simple(order_id):
+            raise ManualOTRouteError('SIMPLE_PRODUCTION', 'Esta OT registra entregables con seguimiento simple.', 409)
         locked, reason = _route_lock(order_id)
         if locked:
             raise ManualOTRouteError('ROUTE_LOCKED', reason or 'La ruta está bloqueada.', 409)

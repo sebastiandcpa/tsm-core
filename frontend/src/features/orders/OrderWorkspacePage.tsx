@@ -1,4 +1,5 @@
 import './orders.css'
+import { SimpleProductionPanel } from '../production/components/SimpleProductionPanel'
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { ordersReturnTo } from './ordersListState'
@@ -268,6 +269,7 @@ function SectionBoundary({
 }
 
 export type OrderHeaderPresentation = {
+  simpleSummary?: { total: number; done: number } | null
   number: string; status: string; client: string; description: string
   progress: number; completed: number; total: number
   lots: number | null; personnel: number | null; productionStart: string | null
@@ -800,6 +802,7 @@ function OrderWorkspaceView({ orderId, renderHeader }: { orderId: number; render
   }
 
   function renderProduction() {
+    if (order.production_mode === 'SIMPLE') return <SimpleProductionPanel orderId={order.id} orderNumber={order.number} readOnly />
     return <div className="ot-detail__stack">
       <section className="surface" aria-labelledby="order-section-processes">
         <SectionHeading
@@ -871,6 +874,7 @@ function OrderWorkspaceView({ orderId, renderHeader }: { orderId: number; render
   </>
 
   const headerData: OrderHeaderPresentation = {
+    simpleSummary: order.production_mode === 'SIMPLE' ? order.simple_summary : null,
     number: order.number, status: order.status || 'Sin estado', client: order.client || 'Sin cliente',
     description: order.description || 'Sin descripción registrada', progress: tracking.overall_progress,
     completed: tracking.completed_count, total: tracking.component_count,

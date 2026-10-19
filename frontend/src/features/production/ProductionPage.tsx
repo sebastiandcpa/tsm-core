@@ -87,7 +87,7 @@ export function ProductionPage() {
         <div className="summary-cell is-positive">
           <span><i aria-hidden="true" />Preparadas</span>
           <strong>{data.summary.prepared_orders}</strong>
-          <small>con Packing List</small>
+          <small>con packing o entregables</small>
         </div>
         <div className={`summary-cell ${data.summary.delayed_orders > 0 ? 'is-danger' : 'is-positive'}`}>
           <span><i aria-hidden="true" />Fuera de fecha</span>

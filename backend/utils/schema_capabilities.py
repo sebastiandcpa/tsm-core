@@ -55,6 +55,7 @@ LABOR_SHEETS_REVISION = '20261009_0092'
 LABOR_HISTORY_REVISION = '20261009_0093'
 AUTH_SESSIONS_REVISION = '20261014_0094'
 ORDER_DISPATCH_REVISION = '20261014_0095'
+SIMPLE_PRODUCTION_REVISION = '20261017_0096'
 
 #: La revisión más antigua sobre la que esta versión del código puede servir.
 #: Por debajo, los modelos mapean sin condición columnas que la base no tiene
@@ -145,6 +146,7 @@ class SchemaCapabilities:
     supports_labor_sheets: bool = False
     supports_labor_history: bool = False
     supports_order_dispatch: bool = False
+    supports_simple_production: bool = False
 
 
 _capabilities_lock = Lock()
@@ -262,6 +264,7 @@ def _read_capabilities(engine):
         supports_labor_sheets=_at_least(revision, LABOR_SHEETS_REVISION),
         supports_labor_history=_at_least(revision, LABOR_HISTORY_REVISION),
         supports_order_dispatch=_at_least(revision, ORDER_DISPATCH_REVISION),
+        supports_simple_production=_at_least(revision, SIMPLE_PRODUCTION_REVISION),
     )
 
 

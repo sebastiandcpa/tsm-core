@@ -55,12 +55,12 @@ export function EditorialHeader({ data, cover, canEditPhoto, orderId, breadcrumb
       </figure>}
     </div>
     <div className="editorial-header__tracking" aria-label="Indicadores de la OT">
-      <div className="editorial-header__progress"><span>Avance general</span><strong>{data.progress.toFixed(1)}%</strong><ProgressBar value={data.progress} label="Avance general" showLabel={false} /></div>
-      <dl className="editorial-header__counts">
+      <div className="editorial-header__progress">{data.simpleSummary ? <><span>Seguimiento simple</span><strong>{data.simpleSummary.done} / {data.simpleSummary.total}</strong><span>entregables terminados</span></> : <><span>Avance general</span><strong>{data.progress.toFixed(1)}%</strong><ProgressBar value={data.progress} label="Avance general" showLabel={false} /></>}</div>
+      {!data.simpleSummary && <dl className="editorial-header__counts">
         <div><dt>Lotes</dt><dd>{data.lots ?? '—'}</dd></div>
         <div><dt>Elementos completados</dt><dd>{data.completed}<span> / {data.total}</span></dd></div>
         <div><dt>Personal asignado</dt><dd>{data.personnel ?? '—'}</dd></div>
-      </dl>
+      </dl>}
     </div>
     <p className="editorial-header__notice" role="status">{cover.notice}</p>
     {editing && canEditPhoto && <CoverEditor photo={hasPhoto ? cover.photo : DEFAULT_HEADER_COVER} aspect={aspect} number={data.number} orderId={orderId} returnFocus={trigger.current} onClose={closeEditor} demo={cover.demo} onSave={async value => { await cover.save(value); closeEditor() }} />}

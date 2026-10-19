@@ -8,6 +8,8 @@ export interface ProductionProcessSummary {
 }
 
 export interface ProductionOrderListItem {
+  production_mode?: 'SIMPLE' | 'DETAILED'
+  simple_summary?: { total: number; done: number } | null
   id: number
   number: string
   client: string | null

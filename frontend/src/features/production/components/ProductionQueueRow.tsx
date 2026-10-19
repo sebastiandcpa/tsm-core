@@ -46,13 +46,13 @@ export function ProductionQueueRow({ order }: { order: ProductionOrderListItem }
         )}
       </td>
       <td className="queue-col-prep is-muted">
-        {order.preparation.packing_lists} PL · {order.preparation.fabrication_items} elem.
+        {order.production_mode === 'SIMPLE' ? 'Seguimiento simple' : `${order.preparation.packing_lists} PL · ${order.preparation.fabrication_items} elem.`}
         <small className="data-table__sub">
           {order.preparation.sites.length > 0 ? order.preparation.sites.join(' · ') : 'Sin site'}
         </small>
       </td>
       <td className="queue-col-route">
-        <div className="queue-processes">
+        {order.production_mode === 'SIMPLE' ? <span>Por entregables</span> : <><div className="queue-processes">
           {order.route.processes.length === 0 && <span className="queue-processes__empty">Sin ruta</span>}
           {order.route.processes.map((process) => {
             const identity = processIdentity(process.code, process.name)
@@ -71,16 +71,16 @@ export function ProductionQueueRow({ order }: { order: ProductionOrderListItem }
         </div>
         <small className="data-table__sub">
           {order.route.completed_processes} / {order.route.total_processes} procesos
-        </small>
+        </small></>}
       </td>
       <td className="queue-col-progress">
-        <div className="table-progress">
+        {order.production_mode === 'SIMPLE' ? <span>{order.simple_summary?.done ?? 0} / {order.simple_summary?.total ?? 0}<small className="data-table__sub">entregables</small></span> : <div className="table-progress">
           <strong className={progressTone(progress)}>{progress.toFixed(1)}%</strong>
           <i aria-hidden="true"><b className={progressTone(progress)} style={{ width: `${progress}%` }} /></i>
-        </div>
+        </div>}
       </td>
       <td className="queue-col-weight is-num is-muted">
-        {number.format(order.progress.advanced_weight_kg)} / {number.format(order.progress.total_weight_kg)}
+        {order.production_mode === 'SIMPLE' ? '—' : `${number.format(order.progress.advanced_weight_kg)} / ${number.format(order.progress.total_weight_kg)}`}
       </td>
       <td className="queue-col-date is-muted">{displayDate(order.dates.end)}</td>
       <td className="queue-col-status is-center"><StatusBadge status={order.status} /></td>

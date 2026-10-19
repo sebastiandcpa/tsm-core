@@ -7,7 +7,7 @@ import { Icon } from '../../shared/ui/Icon'
 import { ApiErrorNotice, ApiErrorState, LoadingState } from '../../shared/ui/PageState'
 import { FieldError, FormErrorSummary, nativeFieldIssues, useFormValidation } from '../../shared/ui/FormValidation'
 import { createOrder, getOrder, updateOrder, type OrderMutationPayload } from './api'
-import { orderEditPath, orderPath, useOrderRef } from './orderRef'
+import { orderEditPath, orderPath, productionOrderPath, useOrderRef } from './orderRef'
 import { OriginDocumentReview, OriginDocumentUpload, initialReview } from './components/OriginDocumentField'
 import { DocumentPreviewModal } from './components/DocumentPreviewModal'
 import type { OrderOrigin, OriginDocumentAnalysis, OriginDocumentData, WorkspaceDocument } from './types'
@@ -86,6 +86,7 @@ function OrderForm({ mode, orderId, orderRef }: {
         ? order.fechas.fecha_fin_fabricacion_configurada || ''
         : order.dates.end || ''
       const loadedForm: OrderMutationPayload = {
+        production_mode: order.production_mode === 'SIMPLE' ? 'SIMPLE' : undefined,
         ot: order.number, cliente: order.client || '', descripcion: order.description || '',
         fecha_iniciado: configuredStart, fecha_termino: configuredEnd,
         estado: order.status || 'No Empezado', expected_version: order.version,
@@ -147,7 +148,9 @@ function OrderForm({ mode, orderId, orderRef }: {
     }
     if (issues.length) { validation.show(issues); return }
     validation.reset()
-    let payload: OrderMutationPayload = form
+    let payload: OrderMutationPayload = form.production_mode === 'SIMPLE' && mode === 'create'
+      ? { ...form, descripcion: form.simple_initial?.description || form.descripcion, estado: 'No Empezado' }
+      : form
     if (originMode === 'pdf') {
       if (!review) {
         setError(new Error(analyzing
@@ -183,7 +186,7 @@ function OrderForm({ mode, orderId, orderRef }: {
       }
       const response = mode === 'create' ? await createOrder(payload) : await updateOrder(orderId as number, payload)
       allowNavigation()
-      navigate(orderPath(response.data.number), { replace: true, state: { ordersReturnTo: catalogPath } })
+      navigate(form.production_mode === 'SIMPLE' && mode === 'create' ? productionOrderPath(response.data.number) : orderPath(response.data.number), { replace: true, state: { ordersReturnTo: catalogPath } })
     } catch (reason) {
       setError(reason instanceof Error ? reason : new Error('No se pudo guardar la OT.'))
     } finally { setSaving(false) }
@@ -227,6 +230,21 @@ function OrderForm({ mode, orderId, orderRef }: {
     <FormErrorSummary issues={validation.issues} />
     <form className="surface order-form" onSubmit={submit} noValidate aria-busy={saving || undefined} onChangeCapture={(event) => validation.clear((event.target as HTMLElement).id)}>
       <fieldset className="order-form__fields" disabled={saving}>
+      {mode === 'create' && <fieldset className="order-form__origin order-form__wide">
+        <legend>Seguimiento de producción</legend>
+        <div className="field"><label htmlFor="order-production-mode">Nivel de seguimiento</label>
+          <select id="order-production-mode" value={form.production_mode || 'DETAILED'} onChange={(event) => setForm({ ...form, production_mode: event.target.value as 'SIMPLE' | 'DETAILED', simple_initial: event.target.value === 'SIMPLE' ? form.simple_initial || { description: form.descripcion, planned: '1', unit: 'UND' } : undefined })}>
+            <option value="DETAILED">Detallado · estructuras, packing y procesos</option>
+            <option value="SIMPLE">Simple · trabajo y cantidades terminadas</option>
+          </select>
+          <p className="field__hint">Simple para trabajos pequeños; detallado para proyectos que requieren control por pieza y proceso. Se conserva el nivel elegido al crear la OT.</p>
+        </div>
+        {form.production_mode === 'SIMPLE' && <div className="order-form__origin-grid">
+          <div className="field"><label htmlFor="simple-initial-description">Trabajo a realizar</label><input id="simple-initial-description" required maxLength={500} value={form.simple_initial?.description || ''} onChange={(event) => setForm({ ...form, simple_initial: { planned: '1', unit: 'UND', ...form.simple_initial, description: event.target.value } })} /></div>
+          <div className="field"><label htmlFor="simple-initial-quantity">Cantidad prevista</label><input id="simple-initial-quantity" required type="number" min="0.001" max="999999999" step="0.001" value={form.simple_initial?.planned || ''} onChange={(event) => setForm({ ...form, simple_initial: { description: '', unit: 'UND', ...form.simple_initial, planned: event.target.value } })} /></div>
+          <div className="field"><label htmlFor="simple-initial-unit">Unidad</label><input id="simple-initial-unit" required maxLength={30} value={form.simple_initial?.unit || ''} onChange={(event) => setForm({ ...form, simple_initial: { description: '', planned: '1', ...form.simple_initial, unit: event.target.value } })} /></div>
+        </div>}
+      </fieldset>}
       <fieldset className="order-form__origin order-form__wide">
         <legend>Documento de origen</legend>
         {mode === 'edit' && currentDocument && originMode !== 'pdf' && <div className="origin-doc__current">
@@ -256,7 +274,7 @@ function OrderForm({ mode, orderId, orderRef }: {
             <p className="field__hint">Datos del documento que originó la OT. Opcional, puedes completarlos después.</p>
             <button type="button" className="button button--secondary" onClick={() => { validation.reset(); setOriginMode('choose') }}>Subir PDF en su lugar</button>
           </div>
-          {manualFields}
+          {form.production_mode === 'SIMPLE' ? <details><summary>Datos adicionales del documento (opcionales)</summary>{manualFields}</details> : manualFields}
         </>}
 
         {originMode === 'pdf' && review && <OriginDocumentReview
@@ -270,11 +288,13 @@ function OrderForm({ mode, orderId, orderRef }: {
       {!fromDocument && <>
       <div className="field"><label htmlFor="order-code">Código OT</label><input id="order-code" {...validation.fieldProps('order-code')} type="text" required maxLength={50} value={form.ot} disabled={mode === 'edit'} onChange={(event) => setForm({ ...form, ot: event.target.value.toUpperCase() })} /><FieldError id="order-code" message={validation.errors['order-code']} /></div>
       <div className="field"><label htmlFor="order-client">Cliente</label><input id="order-client" {...validation.fieldProps('order-client')} type="text" required maxLength={100} value={form.cliente} onChange={(event) => setForm({ ...form, cliente: event.target.value })} /><FieldError id="order-client" message={validation.errors['order-client']} /></div>
-      <div className="field order-form__wide"><label htmlFor="order-description">Estructura / descripción</label><textarea id="order-description" {...validation.fieldProps('order-description')} rows={4} maxLength={5000} value={form.descripcion} onChange={(event) => setForm({ ...form, descripcion: event.target.value })} /><FieldError id="order-description" message={validation.errors['order-description']} /></div>
+      {!(mode === 'create' && form.production_mode === 'SIMPLE') && <div className="field order-form__wide"><label htmlFor="order-description">Estructura / descripción</label><textarea id="order-description" {...validation.fieldProps('order-description')} rows={4} maxLength={5000} value={form.descripcion} onChange={(event) => setForm({ ...form, descripcion: event.target.value })} /><FieldError id="order-description" message={validation.errors['order-description']} /></div>}
       </>}
+      {mode === 'create' && form.production_mode === 'SIMPLE' ? <div className="field"><label htmlFor="simple-commitment">Compromiso de entrega (opcional)</label><input id="simple-commitment" type="date" value={form.doc_fecha_termino || ''} onChange={(event) => setForm({ ...form, doc_fecha_termino: event.target.value })} /></div> : <>
       <div className="field"><div className="field__label"><label htmlFor="order-start">Inicio de fabricación</label><span className="field__optional">Opcional</span></div><input id="order-start" {...validation.fieldProps('order-start')} type="date" value={form.fecha_iniciado} onChange={(event) => setForm({ ...form, fecha_iniciado: event.target.value })} /><FieldError id="order-start" message={validation.errors['order-start']} /><p className="field__hint">Puedes crear la OT sin esta fecha y completarla cuando se conozca. Las fechas del documento se conservan aparte.</p></div>
       <div className="field"><div className="field__label"><label htmlFor="order-end">Término de fabricación</label><span className="field__optional">Opcional</span></div><input id="order-end" {...validation.fieldProps('order-end')} type="date" min={form.fecha_iniciado || undefined} value={form.fecha_termino} onChange={(event) => setForm({ ...form, fecha_termino: event.target.value })} /><FieldError id="order-end" message={validation.errors['order-end']} /></div>
-      <div className="field"><label htmlFor="order-state">Estado</label><select id="order-state" value={form.estado} onChange={(event) => setForm({ ...form, estado: event.target.value })}><option>No Empezado</option><option>En Proceso</option><option>Terminado</option></select></div>
+      <div className="field"><label htmlFor="order-state">Estado</label><select id="order-state" disabled={form.production_mode === 'SIMPLE'} value={form.estado} onChange={(event) => setForm({ ...form, estado: event.target.value })}><option>No Empezado</option><option>En Proceso</option><option>Terminado</option></select></div>
+      </>}
       {datesMoved && <div className="field order-form__wide order-form__reason">
         <label htmlFor="order-reason">Motivo del cambio de fecha</label>
         <textarea id="order-reason" {...validation.fieldProps('order-reason')} rows={2} maxLength={2000} value={form.motivo || ''} placeholder="Opcional: explica por qué se corrigió la fecha." onChange={(event) => setForm({ ...form, motivo: event.target.value })} /><FieldError id="order-reason" message={validation.errors['order-reason']} />

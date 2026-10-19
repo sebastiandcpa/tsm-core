@@ -86,6 +86,8 @@ def _production_snapshot(*, in_progress_only=False, order_ids=None):
     if in_progress_only:
         work_orders = [work_order for work_order in work_orders if _is_in_progress_state(work_order.estado)]
     work_order_by_id = {work_order.item: work_order for work_order in work_orders}
+    from services.simple_production import summary_map
+    simple_orders = summary_map(list(work_order_by_id))
     packing_lists = []
     if work_order_by_id:
         packing_lists = db.session.execute(select(PackingList).where(PackingList.archivado.is_(False), PackingList.ot_id.in_(tuple(work_order_by_id))).options(joinedload(PackingList.ot_rel), selectinload(PackingList.componentes).selectinload(ComponenteOT.avances_proceso).joinedload(AvanceElementoProceso.proceso), selectinload(PackingList.componentes).joinedload(ComponenteOT.ruta).selectinload(RutaProduccion.procesos).joinedload(RutaProceso.proceso)).order_by(PackingList.ot_id.desc(), PackingList.orden.asc())).scalars().unique().all()
@@ -139,6 +141,9 @@ def _production_snapshot(*, in_progress_only=False, order_ids=None):
                 continue
             process_progress.append({'code': code, 'name': label, 'progress': ((values['advanced_kg'] / process_total) * 100.0)})
         summaries.append({'id': work_order.item, 'ot': work_order.ot, 'cliente': work_order.cliente, 'description': (work_order.descripcion or '-'), 'state': work_order.estado, 'start': work_order.fecha_iniciado, 'end': work_order.fecha_termino, 'packing_lists': metrics['packing_lists'], 'sites': sorted(metrics['sites']), 'weight_kg': weight, 'advanced_kg': advanced, 'progress': (((advanced / weight) * 100.0) if (weight > 0) else 0.0), 'fabrication_items': metrics['fabrication_items'], 'supply_items': metrics['supply_items'], 'routes': sorted(metrics['routes']), 'processes': process_progress})
+    for row in summaries:
+        row['production_mode'] = 'SIMPLE' if row['id'] in simple_orders else 'DETAILED'
+        row['simple_summary'] = simple_orders.get(row['id'])
     process_catalog = {code: label for (code, label, _field, _weight, _color) in PROCESS_DEFINITIONS}
     processes = []
     for (code, label, _field, _weight, _color) in PROCESS_DEFINITIONS:
@@ -188,7 +193,7 @@ def _dashboard_context(snapshot):
         alerts.append({'level': 'medium', 'title': 'Peso liberado pendiente de galvanizado', 'detail': f"{snapshot['pending_galvanizing_kg']:,.1f} kg"})
     if supply_pending:
         alerts.append({'level': 'medium', 'title': 'Requerimientos de abastecimiento pendientes', 'detail': f'{supply_pending} ítems pendientes o en compra'})
-    missing_packing_lists = sum(((row['packing_lists'] == 0) for row in active))
+    missing_packing_lists = sum((row['packing_lists'] == 0 and row.get('production_mode') != 'SIMPLE') for row in active)
     if missing_packing_lists:
         alerts.append({'level': 'low', 'title': 'OT sin Packing List importado', 'detail': f'{missing_packing_lists} órdenes todavía no alimentan producción'})
     return {'kpis': {'active_orders': len(active), 'total_weight_kg': total_weight, 'advanced_weight_kg': advanced_weight, 'physical_progress': (((advanced_weight / total_weight) * 100.0) if (total_weight > 0) else 0.0), 'delayed_orders': len(delayed), 'pending_galvanizing_kg': snapshot['pending_galvanizing_kg'], 'dispatched_kg': snapshot['dispatched_kg']}, 'orders': active[:12], 'processes': active[:12], 'supplies': list(supplies_by_ot.values())[:12], 'alerts': alerts[:8]}

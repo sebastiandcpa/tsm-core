@@ -109,6 +109,9 @@ def validate_work_order_payload(data, *, mode):
         raise WorkOrderValidationError('El estado indicado no está permitido.')
 
     expected_version = None
+    production_mode = data.get('production_mode')
+    if production_mode is not None and (not isinstance(production_mode, str) or production_mode not in {'SIMPLE', 'DETAILED'}):
+        raise WorkOrderValidationError('El seguimiento debe ser simple o detallado.')
     if mode == 'edit':
         raw_version = data.get('expected_version')
         if type(raw_version) is not int and not (
@@ -126,6 +129,8 @@ def validate_work_order_payload(data, *, mode):
 
     return {
         'modo': mode,
+        'production_mode': production_mode,
+        'simple_initial': data.get('simple_initial'),
         'ot': ot_code,
         'cliente': cliente,
         'fecha_iniciado': fecha_iniciado,
@@ -255,6 +260,12 @@ def create_work_order(payload, *, actor=None):
     )
     _record_origin(order, payload, actor=actor)
     _sync_configured_fabrication_dates(order, None, actor=actor, creating=True)
+    if payload.get('production_mode') == 'SIMPLE':
+        from services.simple_production import create_for_order, SimpleProductionError
+        try:
+            create_for_order(order, payload.get('simple_initial'), actor)
+        except SimpleProductionError as exc:
+            raise WorkOrderValidationError(str(exc)) from exc
     return order
 
 
@@ -363,6 +374,13 @@ def apply_work_order_update(order, payload, *, actor=None, date_reference=None):
     if order is None:
         raise WorkOrderNotFound('La OT especificada no existe.')
     current_version = int(order.version or 1)
+    from services.simple_production import is_simple
+    if is_simple(order.item) and payload['estado'] != order.estado:
+        raise WorkOrderValidationError('El estado de una OT simple cambia al registrar el trabajo y terminar su fabricación.')
+    if payload.get('production_mode') is not None:
+        current_mode = 'SIMPLE' if is_simple(order.item) else 'DETAILED'
+        if payload['production_mode'] != current_mode:
+            raise WorkOrderValidationError('El nivel de seguimiento se elige al crear la OT y conserva su historial.')
     if current_version != payload['expected_version']:
         raise WorkOrderConflict(
             'ORDER_VERSION_CONFLICT',

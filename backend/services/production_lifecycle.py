@@ -70,6 +70,17 @@ def lifecycle_summary(order_id):
     if order is None or order.archivado:
         raise LifecycleError('La OT no está disponible.')
     state = lifecycle_state(order_id)
+    from services.simple_production import summary as simple_summary
+    simple = simple_summary(order_id)
+    if simple is not None:
+        return {
+            'version': int(order.version or 1), 'stored_state': state,
+            'production_mode': 'SIMPLE', 'progress': 0,
+            'production_status': 'COMPLETED' if state in {'COMPLETADA', 'CERRADA'} else 'IN_PROGRESS',
+            'ot_status': 'CLOSED' if state == 'CERRADA' else ('CANCELLED' if state == 'CANCELADA' else 'ACTIVE'),
+            'ready_to_complete': simple['ready_to_complete'], 'blocking_reason': simple['blocking_reason'],
+            **closure_dates(order_id),
+        }
     components = [c for pl in order.packing_lists if not pl.archivado
                   for c in pl.componentes if (c.categoria or 'FABRICACION').upper() == 'FABRICACION']
     summary = production_progress_summary(order)
@@ -159,6 +170,12 @@ def transition(order_id, command, actor, expected_version):
     if command == 'complete-production':
         if row.fecha_produccion_terminada is None:
             row.fecha_produccion_terminada = moment
+        from services.simple_production import is_simple
+        if is_simple(order_id):
+            from models.simple_production import SimpleProduction
+            simple = db.session.get(SimpleProduction, order_id)
+            simple.finished_on = simple.finished_on or plant_day()
+            order.estado = 'Terminado'
     elif row.fecha_cierre is None:
         row.fecha_cierre = moment
     order.version = int(order.version or 1) + 1

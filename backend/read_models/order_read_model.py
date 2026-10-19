@@ -351,6 +351,12 @@ def _lifecycle_extras(order_ids) -> dict[int, dict]:
         ).where(OrderDispatch.ot_id.in_(order_ids))):
             extras[order_id]['fechas']['fecha_despacho_real'] = dispatched.isoformat()
 
+    from services.simple_production import summary_map
+    for order_id, simple in summary_map(order_ids).items():
+        extras[order_id]['production_mode'] = 'SIMPLE'
+        extras[order_id]['simple_summary'] = simple
+        extras[order_id]['fechas']['fecha_inicio_fabricacion_real'] = simple['started_on']
+        extras[order_id]['fechas']['fecha_fin_fabricacion_real'] = simple['finished_on']
     return extras
 
 
@@ -371,6 +377,8 @@ def _order_dto(order, production: dict | None, extras: dict | None = None) -> di
     return {
         'id': order.item,
         'number': order.ot,
+        'production_mode': extras.get('production_mode', 'DETAILED'),
+        'simple_summary': extras.get('simple_summary'),
         'client': order.cliente or None,
         'description': order.descripcion or None,
         'status': order.estado or None,

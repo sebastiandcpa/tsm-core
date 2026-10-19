@@ -92,7 +92,7 @@ def _attention_codes(row, today: date) -> list[str]:
     codes = []
     if row.get('end') is not None and row['end'] < today and not _is_completed(row.get('state')):
         codes.append('DUE_DATE_PASSED')
-    if int(row.get('packing_lists') or 0) == 0:
+    if int(row.get('packing_lists') or 0) == 0 and row.get('production_mode') != 'SIMPLE':
         codes.append('PACKING_LIST_MISSING')
     return codes
 
@@ -110,6 +110,8 @@ def _order_dto(row, today: date) -> dict[str, Any]:
     return {
         'id': int(row['id']),
         'number': str(row['ot']),
+        'production_mode': row.get('production_mode', 'DETAILED'),
+        'simple_summary': row.get('simple_summary'),
         'client': row.get('cliente') or None,
         'description': (
             None if row.get('description') in (None, '-') else row['description']
@@ -246,7 +248,7 @@ def get_production_tracking(*, search='', attention='all') -> dict[str, Any]:
             'physical_progress': _percentage(kpis['physical_progress']),
             'delayed_orders': int(kpis['delayed_orders']),
             'prepared_orders': sum(
-                int(row.get('packing_lists') or 0) > 0
+                int(row.get('packing_lists') or 0) > 0 or (row.get('simple_summary') or {}).get('total', 0) > 0
                 for row in rows
             ),
             'total_weight_kg': _number(kpis['total_weight_kg']),
