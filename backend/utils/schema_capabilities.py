@@ -56,6 +56,7 @@ LABOR_HISTORY_REVISION = '20261009_0093'
 AUTH_SESSIONS_REVISION = '20261014_0094'
 ORDER_DISPATCH_REVISION = '20261014_0095'
 SIMPLE_PRODUCTION_REVISION = '20261017_0096'
+PHOTO_MANUAL_DESTINATIONS_REVISION = '20261019_0097'
 
 #: La revisión más antigua sobre la que esta versión del código puede servir.
 #: Por debajo, los modelos mapean sin condición columnas que la base no tiene
@@ -142,6 +143,7 @@ class SchemaCapabilities:
     supports_ot_header_drive: bool = False
     supports_photo_drive_sources: bool = False
     supports_photo_material_destinations: bool = False
+    supports_photo_manual_destinations: bool = False
     supports_photo_movement: bool = False
     supports_labor_sheets: bool = False
     supports_labor_history: bool = False
@@ -260,6 +262,7 @@ def _read_capabilities(engine):
         supports_ot_header_drive=_at_least(revision, OT_HEADER_DRIVE_REVISION),
         supports_photo_drive_sources=_at_least(revision, PHOTO_DRIVE_SOURCES_REVISION),
         supports_photo_material_destinations=_at_least(revision, PHOTO_MATERIAL_DESTINATIONS_REVISION),
+        supports_photo_manual_destinations=_at_least(revision, PHOTO_MANUAL_DESTINATIONS_REVISION),
         supports_photo_movement=_at_least(revision, PHOTO_MOVEMENT_REVISION),
         supports_labor_sheets=_at_least(revision, LABOR_SHEETS_REVISION),
         supports_labor_history=_at_least(revision, LABOR_HISTORY_REVISION),

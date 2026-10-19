@@ -17,6 +17,8 @@ from datetime import datetime, time, timedelta, date
 from sqlalchemy import func
 from services.photo_batches import batch_action, require_batches
 
+PHOTO_PAGE_SIZE = 8
+
 
 def folder_day_expression():
     # Existing entries retain their captured plant day; unknown capture uses
@@ -128,9 +130,9 @@ def register_photo_inbox_routes(bp, api_error, permission_required):
             if not 0 <= offset <= 100000:
                 raise ProductionLaborError('La página de fotografías no es válida.')
             query = PhotoInbox.query.filter(folder_day_expression() == day.isoformat())
-            photos = query.order_by(PhotoInbox.fecha_creacion.desc(), PhotoInbox.id.desc()).offset(offset).limit(201).all()
-            return jsonify({'data': {'fotos': [photo.to_dict() for photo in photos[:200]], 'hay_mas': len(photos) > 200,
-                'total': query.count(), 'next_offset': offset + 200 if len(photos) > 200 else None}})
+            photos = query.order_by(PhotoInbox.fecha_creacion.desc(), PhotoInbox.id.desc()).offset(offset).limit(PHOTO_PAGE_SIZE + 1).all()
+            return jsonify({'data': {'fotos': [photo.to_dict() for photo in photos[:PHOTO_PAGE_SIZE]], 'hay_mas': len(photos) > PHOTO_PAGE_SIZE,
+                'total': query.count(), 'next_offset': offset + PHOTO_PAGE_SIZE if len(photos) > PHOTO_PAGE_SIZE else None}})
         except ProductionLaborError as error:
             db.session.rollback()
             return api_error(error.code, str(error), 409)

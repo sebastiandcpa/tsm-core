@@ -125,6 +125,28 @@ def test_failed_delivery_retries_once_and_void_returns_daily_folder(app,client,i
         assert FotoSeguimientoOrigen.query.count()==0
 
 
+def test_gallery_pages_eight_photos_with_no_duplicates_and_an_exact_last_page(app, client, ids, plant, storage):
+    from datetime import date, datetime, timedelta
+    with app.app_context():
+        for index in range(18):
+            db.session.add(PhotoInbox(token=uuid.uuid4().hex, sha256=uuid.uuid4().hex + uuid.uuid4().hex,
+                nombre=f'planta-{index:02}.jpg', mime_type='image/jpeg', origen_captura='unknown',
+                dia_carpeta=date(2026, 9, 21), envio_autorizado=False, almacenada=True,
+                revisar_pendiente=False, estado='IDENTIFICAR', tramos=[],
+                fecha_creacion=datetime(2026, 9, 21, 14) + timedelta(minutes=index)))
+        db.session.commit()
+    pages = [client.get(INBOX + f'?fecha=2026-09-21&offset={offset}').get_json()['data'] for offset in (0, 8, 16)]
+    assert [len(page['fotos']) for page in pages] == [8, 8, 2]
+    assert [page['next_offset'] for page in pages] == [8, 16, None]
+    assert [page['hay_mas'] for page in pages] == [True, True, False]
+    assert all(page['total'] == 18 for page in pages)
+    names = [photo['nombre'] for page in pages for photo in page['fotos']]
+    assert len(set(names)) == 18
+    assert names == [f'planta-{index:02}.jpg' for index in reversed(range(18))]
+    again = client.get(INBOX + '?fecha=2026-09-21').get_json()['data']
+    assert again['fotos'] == pages[0]['fotos']
+
+
 def test_calendar_pagination_and_permissions(app,client,ids,plant,storage,login):
     daily_upload(client)
     assert client.get(INBOX+'/calendar?mes=bad').status_code==409

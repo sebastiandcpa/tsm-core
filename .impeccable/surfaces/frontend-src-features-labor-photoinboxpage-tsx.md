@@ -2,10 +2,50 @@
 version: 1
 slug: "frontend-src-features-labor-photoinboxpage-tsx"
 primary_target: "frontend/src/features/labor/PhotoInboxPage.tsx"
-related_targets: ["frontend/src/features/labor/photoInbox.css", "frontend/src/features/labor/photoApi.ts", "docs/PHOTO_INBOX.md"]
+related_targets: ["frontend/src/features/labor/photoInbox.css", "frontend/src/features/labor/photoWorkbench.css", "frontend/src/features/labor/photoApi.ts", "frontend/src/photo-local-preview.tsx", "docs/PHOTO_INBOX.md"]
 ---
 
 # TSM Core — Fotografías de planta Operate surface brief
+
+## Acabado final: galería abierta y fotografías enmarcadas — 19/10/2026
+
+Este registro y el Direction contract vigente sustituyen las composiciones históricas que contradigan, sólo en Fotografías de planta. La extensión hereda `PRODUCT.md` y `DESIGN.md`; no cambia el mundo global, su sidecar ni la configuración. La implementación queda en `PhotoInboxPage.tsx` y el nuevo `photoWorkbench.css`, importado después de `labor.css`; `photoInbox.css` no se modificó en esta pasada. El aviso de datos e imágenes de ejemplo y Drive simulado pasa al pie de `photo-local-preview.tsx`.
+
+El usuario priorizó escritorio y botones compactos, rechazó fotos sin márgenes y acciones sueltas, luego el título flotante y finalmente un recuadro que encerraba todo el módulo. El resultado conserva una cabecera neutral compacta propia; mesa y galería no tienen borde ni fondo, y el lateral sólo se separa por una línea. Cada fotografía mantiene su marco individual, margen de imagen de 10 px, datos con padding de 12 px y pie de acciones con superficie propia. La separación entre tarjetas es de 16 px en escritorio. Estas medidas son decisiones de esta superficie, no nuevos tokens globales.
+
+La mesa de escritorio usa un lateral de 188 px y cuatro columnas a 1440 px; entre 1100 y 1279 px pasa a tres columnas y lateral de 172 px. Por debajo de 1100 px el lateral refluye y la galería usa dos columnas; hasta 700 px usa una tarjeta por fila con miniatura lateral. Las imágenes se muestran completas mediante `object-fit: contain`, con altura limitada para que una foto vertical no alargue la fila por su proporción. Figtree, grafito, azul industrial y semánticos existentes sostienen la jerarquía. El título mide 24 px en escritorio y 22 px en anchos menores; los botones de utilidad tienen 32 px y las acciones de tarjeta 30 px en escritorio, con objetivos de 44 px en móvil/táctil. No se añade animación.
+
+Se conservan ocho fotos por página, pie Página X de Y con Anterior/Siguiente, selección protegida que se limpia al navegar, fecha numérica centrada con flechas y calendario con días de carpeta en verde. No vuelve la línea «Carpeta disponible · N fotos». Siguen disponibles OT/proceso manual, cruce con tareo, material, corrección, revisión y autorización explícita de envío. Los cuerpos de tarjeta pueden crecer, sin región de scroll propia; el marco usa `overflow: clip` y el inspector conserva scroll con encadenamiento, manteniendo el desplazamiento con la ruedita sobre las fotos.
+
+El contrato exacto, QUALITY BAR, comparativa Before/After/Why y procedencia están en `.impeccable/review/photo-workbench-2026-10-19/README.md`. Se consultaron documentos concretos de Linear, IBM, Airbnb, Pinterest y Apple del catálogo VoltAgent/awesome-design-md. Apple orientó superficies claras y separación; no su escala de marketing, y no se instaló una skill de Apple. La prueba de tarjetas planas `desktop-first.jpg` es anti-referencia. No hay comp aprobado ni seed posterior: `new-work.md` §3 excluye expresamente las extensiones locales y solicitudes estrechamente especificadas del script de exploración.
+
+Evidencia final en esa carpeta: `desktop-full.jpg` es la captura de documento completo con viewport de 1440 × 1000; `mobile.jpg` muestra el viewport 390 × 844 y `user-535.jpg` el ancho real 535 × 668; `inspector.jpg` y `calendar.jpg` acreditan esos estados de escritorio. Las cinco capturas fueron validadas por la revisión independiente fresca, con disposition `ship`, secciones persistence/fidelity/ceiling/material_fixes/keep y ninguna corrección material. El calendario se volvió a capturar antes de ese veredicto porque la primera evidencia no lo mostraba.
+
+Validación: 59 pruebas frontend correctas tras el cambio de estructura, compilación final y diff correctos. El detector se ejecutó una vez y devolvió `[]` antes de retirar el marco exterior final. El navegador comprobó ocho tarjetas en página 2, limpieza de selección al avanzar, controles manuales, calendario verde y ausencia de desbordamiento horizontal en los tres anchos registrados; midió acciones de tarjeta de 30 px en escritorio y 44 px en móvil. Sólo se acredita revisión visual del tema claro, con datos sintéticos y Drive simulado. Entrega local, sin commit, push, migraciones ni despliegue. No se canonizan las pruebas rechazadas, los datos ilustrativos ni las limitaciones de captura como reglas del sistema.
+
+## Ocho fotos por página y fecha sin línea adicional — 19/10/2026
+
+La galería solicita y muestra como máximo ocho fotografías por página. El pie conserva una composición sencilla: **Página X de Y** a la izquierda y **Anterior / Siguiente** a la derecha. Se validaron tres páginas de 8, 8 y 2 fotografías, sin repeticiones. La selección se limpia al navegar y los cambios pendientes mantienen el bloqueo. El foco vuelve al inicio de la galería.
+
+Se retira la línea «Carpeta disponible · N fotos» bajo la fecha, conservando el selector numérico y sus flechas. Abrir o crear la carpeta queda dentro del calendario; los días en verde y sus cantidades continúan allí. No se cambia la identificación manual ni el cruce con tareo.
+
+Verificación: 59 pruebas frontend y 42 pruebas backend distintas correctas; compilación, detector (`[]`) y diff correctos. Revisión de escritorio 1440 × 1000 y móvil 390 × 844, con controles de 44 px en móvil y sin desborde horizontal del pie. Capturas en `.impeccable/review/photo-pagination-2026-10-19/`. Datos ficticios y Drive simulado; sin publicación.
+
+## Fecha única con estilo sencillo — 19/10/2026
+
+La fecha conserva la referencia del usuario: título centrado, formato numérico y flechas laterales, sin borde ni iconos adicionales en el control. Se eliminan el mes independiente y el listado vertical de carpetas. El calendario aparece sólo al pulsar la fecha; reúne navegación mensual, días con carpeta en verde, cantidades de fotos importadas y regreso a hoy. La carpeta elegida y el total de fotografías quedan en una línea discreta debajo de la fecha.
+
+No se altera el lenguaje visual ni los flujos de identificación, tareo o envío. Los días sin carpeta no se marcan en verde por el solo hecho de conservar fotos en la aplicación. Las carpetas aún no consultadas se distinguen de las ausentes. Navegar un mes no cambia la fecha elegida ni sincroniza Drive.
+
+Validación: 142 pruebas frontend correctas en 12 archivos, compilación y detector (`[]`). Revisión de escritorio 1440 × 1000 y móvil 390 × 844; cambio comprobado de ocho fotos del día 19 a dos del día 18 y retorno a hoy. Capturas finales en `.impeccable/review/photo-calendar-2026-10-19/`: `simple-date-desktop.jpg`, `simple-date-mobile.jpg`, `calendar-desktop.jpg` y `calendar-mobile.jpg`. Datos ilustrativos y Drive simulado. Entrega local, sin publicación.
+
+## Asignación manual y desplazamiento — 19/10/2026
+
+Se conserva el diseño vigente. El formulario de identificación/corrección añade dos radios: **Cruzar con tareo** y **Ingresar OT y proceso**. El destino manual usa los selectores de catálogo existentes, acepta personas opcionales y puede aplicarse a una selección de fotos. No exige un tareo ni inventa horas. Se conserva hasta elegir el cruce explícitamente; la revisión de envío indica **Asignación manual · Sin cruce con tareo**.
+
+Las tarjetas ya no contienen una región con scroll: sus datos tienen altura mínima y sus detalles pueden crecer. Los marcos usan `overflow: clip`, evitando que la ruedita o el desplazamiento nativo queden retenidos sobre una foto. El cuerpo del inspector conserva scroll con encadenamiento a la página.
+
+Revisión en navegador de la simulación local: escritorio 1440 × 1000 y móvil 390 × 844, con los selectores, guardado manual sin personas, estado listo y ausencia de desbordamiento horizontal en el diálogo móvil. El desplazamiento sobre una miniatura movió la página 511 px. Capturas: `.impeccable/review/photo-manual-2026-10-19/manual-desktop.jpg` y `manual-mobile.jpg`. El detector de esta entrega devolvió `[]`. No se ha publicado esta entrega ni aplicado la migración a la base de la aplicación.
 
 - **Mode:** Operate.
 - **Scope:** nueva ruta `/labor/photos` dentro del mundo vigente de `DESIGN.md`, con verdad de producto en `PRODUCT.md`. Es una extensión local, sin reemplazo de identidad ni nuevos tokens globales.
@@ -14,17 +54,17 @@ related_targets: ["frontend/src/features/labor/photoInbox.css", "frontend/src/fe
 
 ## Direction contract
 
-THESIS: Store the whole day first, identify people together, review destinations, then authorize delivery.
+THESIS: Each photograph is one complete operational unit: selection and state, whole image with margins, metadata and enclosed actions. Store the day first, identify or assign destinations, review, then explicitly authorize delivery.
 
-OWN-WORLD: Existing mineral canvas, graphite and Figtree; one frame per native control, borderless sections, photographs carry the gallery.
+OWN-WORLD: Inherit TSM Core's mineral canvas, paper, graphite, Figtree and restrained industrial blue. Keep a compact neutral heading strip and individually framed photo cards; the workbench and gallery remain open on the canvas, with only a separator at the desktop rail. These are scoped photo-surface decisions, not a global identity update.
 
-STORY: Month and day, multi-file upload, select photographs, assign worker IDs in a batch, review proposed OT/process, send explicitly. Incomplete captures stay pending.
+STORY: Choose the numeric folder date with side arrows or its calendar, upload multiple photographs, select up to the eight shown on a page, then identify people through tareo or enter OT/process manually. Review destinations and send explicitly. Folder days remain green in the calendar; incomplete captures remain pending. No extra folder-availability line.
 
-FIRST VIEWPORT: Title and upload action, folder day and optional other days, state tabs, then photographs. Selected-photo actions stay visible above the mobile navigation. Upload, identification/correction and explicit delivery review use protected dialogs with scrollable bodies and fixed actions; day-work context is optional below the gallery.
+FIRST VIEWPORT: Compact heading strip with title, description and actions; date and state navigation in the desktop rail; gallery heading, search and page selection above four photo cards per row at 1440 px. Desktop utility controls are 32 px and card actions 30 px. Narrow layouts reflow the rail and cards, retaining 44 px targets and all operational actions. Identification has a whole-image stage and inspector on desktop, protected dialogs on mobile; day-work context remains optional.
 
-FORM: Local Operate extension of the incumbent world, fully specified by the user; no concept seed applies. No nested card shells. Native file/date/month/checkbox controls.
+FORM: Code-led local Operate extension shaped directly by the user's corrections. No enclosing module or gallery frame; retain individual card frames, image gutters and contained action footers. Images use contain, cards do not trap wheel scroll, and numeric date arrows stay simple. No new animation. No concept seed or post-build seed applies: new-work.md §3 explicitly exempts local extensions and precisely specified narrow requests from the exploration script.
 
-FINISH: Scoped local delivery must close with desktop, mobile and actual-width captures, detector once, fresh finish review and updated surface documentation. No production publication authorized.
+FINISH: Closed with five valid final desktop/mobile/actual-width and inspector/calendar captures, one detector run ([] before the final outer-frame removal), fresh independent ship review with no material fixes, and this updated brief. 59 frontend tests, final build and diff checks passed. Visual evidence covers the light theme with synthetic data and simulated Drive. Local delivery only; no commit, push, migrations or deployment in this pass.
 
 ## Scope update
 

@@ -11,7 +11,8 @@ from sqlalchemy import func
 from db_config import db
 from models.catalogo_ot import CatalogoOT
 from models.photo_inbox import (PhotoInbox, PhotoInboxChange, PhotoInboxPerson,
-    PhotoMaterialDestination, material_destination, material_schema_available, drive_source)
+    PhotoMaterialDestination, material_destination, material_schema_available, drive_source,
+    PhotoManualDestination, manual_destination, manual_schema_available)
 from models.produccion import FotoSeguimientoOrigen, utc_now
 from models.production_labor_intervals import ProductionLaborInterval
 from services.labor_operations import begin_operation
@@ -174,6 +175,9 @@ def match(photo):
     material = material_destination(photo)
     if material:
         return (material.ot_id, None), [], 'LISTA', None
+    manual = manual_destination(photo)
+    if manual:
+        return (manual.ot_id, manual.proceso_id), [], 'LISTA', None
     if not photo.participantes:
         return None, [], 'IDENTIFICAR', 'Selecciona la foto y asigna a las personas que aparecen.'
     if photo.captura is None:
@@ -270,7 +274,8 @@ def _reconcile_once(photo_id, *, actor_id=None):
             before = withdrawn_before or snapshot(photo)
             photo.ot_id, photo.proceso_id = destination if destination else (None, None)
             photo.tramos, photo.estado = evidence, state
-            photo.motivo = 'Destino listo para revisar y enviar.' if destination else reason
+            photo.motivo = ('OT y proceso asignados manualmente; sin validar con tareo. Revisa y envía.'
+                            if manual_destination(photo) else 'Destino listo para revisar y enviar.') if destination else reason
             photo.revisar_pendiente = False
             history(photo, 'DESTINO_PROPUESTO', before, actor_id)
             db.session.commit()
@@ -319,6 +324,7 @@ def _reconcile_once(photo_id, *, actor_id=None):
             photo.ot_id, photo.proceso_id = destination
             photo.tramos, photo.estado, photo.motivo = evidence, 'PUBLICADA', (
                 'Material publicado en la OT seleccionada.' if material_destination(photo)
+                else 'Publicada con OT y proceso asignados manualmente; sin validar con tareo.' if manual_destination(photo)
                 else 'Publicada tras validar el cruce con el tareo.')
         else:
             if published is not None:
@@ -398,12 +404,17 @@ def edit_photo(photo_id, values, *, actor_id):
     if 'es_material' in values and not isinstance(values['es_material'], bool):
         raise ProductionLaborError('Indica si la fotografía es de material.')
     is_material = values.get('es_material', material_destination(photo) is not None)
+    if 'destino_manual' in values and not isinstance(values['destino_manual'], bool):
+        raise ProductionLaborError('Indica si el destino se asigna manualmente.')
+    is_manual = values.get('destino_manual', not is_material and manual_destination(photo) is not None)
+    if is_manual and is_material:
+        raise ProductionLaborError('Elige material o una OT y proceso manuales, no ambos.')
     if is_material and values.get('personal_ids', []) != []:
         raise ProductionLaborError('Una fotografía de material no requiere personas. Desmarca material para identificar trabajadores.')
     # Correct a clock before worker identification without inventing workers.
     clock_only_unidentified = ('captura' in values and values.get('personal_ids') == []
                                and not photo.participantes)
-    people = [] if is_material or clock_only_unidentified else personnel_ids(values.get('personal_ids'))
+    people = [] if is_material or clock_only_unidentified or (is_manual and values.get('personal_ids') == []) else personnel_ids(values.get('personal_ids'))
     for person_id in sorted(set(people) | {row.personal_id for row in photo.participantes}):
         Labor._person(person_id, active_required=False, writable=True)
     photo = db.session.get(PhotoInbox, photo_id, with_for_update=True, populate_existing=True)
@@ -429,6 +440,20 @@ def edit_photo(photo_id, values, *, actor_id):
             db.session.add(PhotoMaterialDestination(foto_id=photo.id, ot_id=order_id))
     elif current_material:
         db.session.delete(current_material)
+    current_manual = manual_destination(photo)
+    if is_manual:
+        if not manual_schema_available():
+            raise ProductionLaborError('La asignación manual requiere actualizar la base de datos a la revisión 20261019_0097.', code='SCHEMA_REQUIRED')
+        order_id = integer_input(values.get('ot_manual_id', current_manual.ot_id if current_manual else None), 'ot_manual_id')
+        process_id = integer_input(values.get('proceso_manual_id', current_manual.proceso_id if current_manual else None), 'proceso_manual_id')
+        Labor._order(order_id, writable=True)
+        Labor._process(process_id)
+        if current_manual:
+            current_manual.ot_id, current_manual.proceso_id = order_id, process_id
+        else:
+            db.session.add(PhotoManualDestination(foto_id=photo.id, ot_id=order_id, proceso_id=process_id))
+    elif current_manual:
+        db.session.delete(current_manual)
     if 'captura' in values:
         capture = manual_capture(values.get('captura'))
         if capture is None:

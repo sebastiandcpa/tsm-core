@@ -53,6 +53,7 @@ class PhotoInbox(db.Model):
         source = drive_source(self)
         from models.photo_delivery import delivery_mode, movement_available
         material = material_destination(self)
+        manual = manual_destination(self)
         from models.production_labor_intervals import ProductionLaborInterval
         intervals = []
         for evidence in self.tramos or []:
@@ -68,6 +69,10 @@ class PhotoInbox(db.Model):
             'es_material': material is not None,
             'ot_material_id': material.ot_id if material else None,
             'supports_material': bool(source and self.dia_carpeta and material_schema_available()),
+            'supports_manual_destination': manual_schema_available(),
+            'destino_manual': manual is not None,
+            'ot_manual_id': manual.ot_id if manual else None,
+            'proceso_manual_id': manual.proceso_id if manual else None,
             'revisar_pendiente': self.revisar_pendiente,
             'estado': self.estado, 'motivo': self.motivo, 'version': self.version,
             'personal': [{'id': person.id, 'nombre': person.nombre} for person in people if person],
@@ -106,6 +111,24 @@ class PhotoMaterialDestination(db.Model):
     __tablename__ = 'destino_material_fotografia_bandeja'
     foto_id = db.Column(db.Integer, db.ForeignKey('bandeja_fotografias.id', ondelete='CASCADE'), primary_key=True)
     ot_id = db.Column(db.Integer, db.ForeignKey('catalogo_ot.item', ondelete='RESTRICT'), nullable=False)
+
+
+class PhotoManualDestination(db.Model):
+    __tablename__ = 'destino_manual_fotografia_bandeja'
+    foto_id = db.Column(db.Integer, db.ForeignKey('bandeja_fotografias.id', ondelete='CASCADE'), primary_key=True)
+    ot_id = db.Column(db.Integer, db.ForeignKey('catalogo_ot.item', ondelete='RESTRICT'), nullable=False)
+    proceso_id = db.Column(db.Integer, db.ForeignKey('procesos_produccion.id', ondelete='RESTRICT'), nullable=False)
+
+
+def manual_schema_available():
+    from utils.schema_capabilities import get_schema_capabilities
+    return getattr(get_schema_capabilities(), 'supports_photo_manual_destinations', False)
+
+
+def manual_destination(photo):
+    if not manual_schema_available():
+        return None
+    return db.session.get(PhotoManualDestination, photo.id, populate_existing=True)
 
 
 def material_schema_available():

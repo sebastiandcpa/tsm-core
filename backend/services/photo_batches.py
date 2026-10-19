@@ -37,7 +37,8 @@ def batch_action(values, action, actor_id):
     photos = [db.session.get(PhotoInbox, row['id']) for row in rows]
     if any(photo is None for photo in photos):
         raise ProductionLaborError('Una fotografía ya no está disponible.')
-    new_people = personnel_ids(values.get('personal_ids')) if action == 'identify' else []
+    new_people = (personnel_ids(values.get('personal_ids'))
+                  if action == 'identify' and not (values.get('destino_manual') is True and values.get('personal_ids') == []) else [])
     people = sorted(set(new_people) | {link.personal_id for photo in photos for link in photo.participantes})
     for person in people:
         Labor._person(person, active_required=False, writable=True)
@@ -76,6 +77,7 @@ def batch_action(values, action, actor_id):
     for photo in locked:
         if action == 'identify':
             edit_photo(photo.id, {'personal_ids': new_people, 'version': photo.version,
+                **{key: values[key] for key in ('destino_manual', 'ot_manual_id', 'proceso_manual_id') if key in values},
                 'idempotency_key': uuid.uuid4().hex}, actor_id=actor_id)
         else:
             before = photo.to_dict()

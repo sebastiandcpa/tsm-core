@@ -6,6 +6,29 @@ from alembic.migration import MigrationContext
 from alembic.operations import Operations
 
 
+def test_manual_destination_migration_preserves_photos_and_guards_assignments(tmp_path):
+    path = Path(__file__).resolve().parents[1] / 'migrations/versions/20261019_0097_photo_manual_destinations.py'
+    spec = importlib.util.spec_from_file_location('manual_photo_revision', path)
+    revision = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(revision)
+    engine = sa.create_engine('sqlite:///' + (tmp_path / 'manual-photo-migration.sqlite').as_posix())
+    with engine.begin() as connection:
+        for name, key in [('bandeja_fotografias', 'id'), ('catalogo_ot', 'item'), ('procesos_produccion', 'id')]:
+            connection.execute(sa.text(f'CREATE TABLE {name} ({key} INTEGER PRIMARY KEY)'))
+            connection.execute(sa.text(f'INSERT INTO {name} VALUES (7)'))
+        revision.op = Operations(MigrationContext.configure(connection))
+        revision.upgrade()
+        revision.upgrade()
+        assert connection.execute(sa.text('SELECT id FROM bandeja_fotografias')).scalar() == 7
+        connection.execute(sa.text('INSERT INTO destino_manual_fotografia_bandeja VALUES (7, 7, 7)'))
+        with pytest.raises(RuntimeError, match='asignaciones'):
+            revision.downgrade()
+        connection.execute(sa.text('DELETE FROM destino_manual_fotografia_bandeja'))
+        revision.downgrade()
+        assert connection.execute(sa.text('SELECT id FROM bandeja_fotografias')).scalar() == 7
+    engine.dispose()
+
+
 def test_photo_migration_is_additive_and_guarded(tmp_path):
     path = Path(__file__).resolve().parents[1] / 'migrations/versions/20260930_0077_photo_inbox.py'
     spec = importlib.util.spec_from_file_location('photo_revision', path)

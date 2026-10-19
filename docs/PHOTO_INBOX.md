@@ -1,5 +1,41 @@
 # Fotografías de planta — bandeja Drive e identificación por tareo
 
+## Páginas de ocho fotografías — 19/10/2026
+
+La galería carga un máximo de **8 fotografías por página**. El límite también se aplica en el servidor: cada consulta devuelve hasta ocho fotos, el total del día y el siguiente desplazamiento. El pie muestra **Página X de Y** con **Anterior** y **Siguiente**, deshabilitados al llegar al extremo correspondiente o durante una carga o edición. La última página muestra sólo las fotografías restantes.
+
+Cambiar de página limpia la selección anterior y lleva el foco al inicio de la galería. Los cambios sin guardar impiden navegar. La selección y los filtros conservan su alcance sobre la página actual; cambiar de día vuelve a la primera página.
+
+Se elimina la línea de disponibilidad de carpeta y cantidad de fotos bajo la fecha. Los indicadores verdes y conteos por día permanecen dentro del calendario; el acceso para abrir o crear la carpeta seleccionada se ofrece allí al desplegarlo. La fecha conserva su estilo sencillo.
+
+Validación local: 59 pruebas de interfaz y 42 pruebas backend distintas correctas, incluidas páginas de 8 + 8 + 2 sin repeticiones. Compilación y detector correctos. Evidencia en `.impeccable/review/photo-pagination-2026-10-19/`. No requiere migración adicional ni se ha publicado esta entrega.
+
+## Fecha única y archivo compacto — 19/10/2026
+
+El mes y el listado vertical de carpetas se sustituyen por una sola fecha: **Día de la carpeta**, centrada en formato `dd/mm/aaaa`, con flechas para el día anterior y siguiente. Conserva el aspecto sencillo sin marco ni iconos en la fecha. El día inicial es hoy en Perú; los enlaces que vienen del tareo mantienen su fecha explícita.
+
+Pulsar la fecha abre un calendario compacto con navegación por meses y **Ir a hoy**. Los días cuya carpeta devuelve Drive se muestran en verde con un icono de carpeta. Cada día muestra el conteo de fotografías importadas cuando está disponible. Una carpeta sin fotografías importadas se identifica como pendiente de sincronizar; tener fotos guardadas no se interpreta como prueba de que la carpeta siga existiendo.
+
+Debajo de la fecha se muestran el acceso verde a la carpeta seleccionada y el total de fotos de la galería de ese día. Si no existe carpeta y Drive está conectado, se ofrece crearla. Si Drive no pudo consultarse, se indica que la carpeta está sin verificar. Elegir un día carga sus fotografías; explorar otro mes no cambia la galería ni sincroniza Drive.
+
+El calendario permite flechas, Inicio/Fin, RePág/AvPág y Escape. Se cierra al elegir una fecha o salir y devuelve el foco al control cuando corresponde. Las cargas y cambios sin guardar bloquean la navegación. Volver a elegir el mismo día conserva sus fotografías sin reiniciar la carga.
+
+Validación local: 142 pruebas de interfaz correctas, compilación correcta, detector sin hallazgos y revisión en escritorio 1440 × 1000 y móvil 390 × 844. Evidencia en `.impeccable/review/photo-calendar-2026-10-19/`. Este ajuste no introduce cambios de base de datos; sigue pendiente su publicación junto con la entrega local anterior.
+
+## Asignación manual de OT y proceso — 19/10/2026
+
+Al identificar o corregir fotografías se puede elegir **Cruzar con tareo** (opción inicial) o **Ingresar OT y proceso**. El segundo permite elegir una OT y un proceso del catálogo sin tener el tareo cargado, incluso sin personas identificadas ni hora confirmada. Las personas son opcionales en este modo; se mantiene el máximo de doce. También se puede aplicar el mismo destino a varias fotos seleccionadas.
+
+La asignación manual deja las fotos listas para revisar y enviar. No crea horas, trabajadores ficticios, tramos, estructuras ni lotes de tareo. Tarjetas, motivo de estado y revisión de envío identifican el destino como manual y sin cruce con tareo. Cargar o corregir el tareo posteriormente conserva la decisión manual. Para volver al cruce, se selecciona **Cruzar con tareo**, se identifican las personas y se guarda; entonces se aplican las validaciones de captura e intervalos habituales.
+
+La edición individual y la identificación por lote aceptan `destino_manual`, `ot_manual_id` y `proceso_manual_id`. El servidor valida OT/proceso, permisos, versiones e idempotencia. El envío sigue requiriendo una revisión explícita y vuelve a comprobar el destino. Cambiar la OT o proceso de una foto ya enviada revoca su autorización y exige otro envío, como en los demás destinos.
+
+La revisión aditiva `20261019_0097`, posterior a `20261017_0096`, agrega `destino_manual_fotografia_bandeja` sin modificar fotos existentes. El API publica `supports_manual_destination`; en una base anterior la galería y el cruce continúan disponibles y el ingreso manual se deshabilita con explicación. El downgrade rechaza borrar asignaciones guardadas.
+
+La galería elimina los contenedores desplazables dentro de las tarjetas y usa `overflow: clip` en sus marcos. La ruedita sobre imágenes y datos desplaza la página; abrir detalles conserva el contenido y permite que la tarjeta crezca. El inspector conserva su desplazamiento y permite continuar hacia la página al llegar al borde.
+
+Entrega local: la revisión en navegador usa datos e imágenes ficticios y Drive simulado. La base de la aplicación y los archivos Drive reales no se han modificado.
+
 ## Contrato vigente: movimiento de originales — 06/10/2026
 
 La revisión `20261006_0091` cambia los nuevos envíos de Fotografías de planta a **movimiento**. Es una elección explícita, persistida por foto; no cambia automáticamente las autorizaciones ni las copias anteriores.
