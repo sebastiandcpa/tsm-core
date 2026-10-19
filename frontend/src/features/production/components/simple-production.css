@@ -88,7 +88,7 @@ html .simple-production .field textarea { min-height: 88px; height: auto; paddin
 .domain-order-page--simple .production-lifecycle-panel__summary svg { color: var(--tsm-info-fg); }
 
 .simple-history { position: fixed; z-index: 1300; inset: 0; display: flex; justify-content: flex-end; background: var(--tsm-scrim); }
-.simple-history__panel { display: flex; flex-direction: column; width: min(480px, 100%); height: 100%; min-height: 0; outline: 0; background: var(--tsm-bg-surface); color: var(--tsm-fg-default); box-shadow: -12px 0 32px rgb(0 0 0 / 16%); animation: simple-history-open 160ms cubic-bezier(.16, 1, .3, 1); }
+.simple-history__panel { display: flex; flex-direction: column; width: min(480px, 100%); height: 100%; min-height: 0; outline: 0; background: var(--tsm-bg-surface); color: var(--tsm-fg-default); box-shadow: -12px 0 32px rgb(0 0 0 / 16%); }
 .simple-history__heading { display: flex; flex-shrink: 0; align-items: flex-start; justify-content: space-between; gap: var(--tsm-space-4); padding: var(--tsm-space-6); border-bottom: 1px solid var(--tsm-border); }
 .simple-history__heading h2 { margin: 0; font-size: 18px; line-height: 1.4; }
 .simple-history__heading p { margin: 6px 0 0; color: var(--tsm-fg-subtle); font-size: 12px; }
@@ -108,8 +108,6 @@ html .simple-history__close { width: 36px; height: 36px; min-height: 36px; paddi
 .simple-history__footer { display: flex; flex-shrink: 0; align-items: center; gap: var(--tsm-space-2); padding: var(--tsm-space-4) var(--tsm-space-6); border-top: 1px solid var(--tsm-border); color: var(--tsm-fg-subtle); font-size: 11.5px; }
 .simple-history__footer svg { width: 16px; height: 16px; flex: 0 0 auto; }
 .simple-history__empty { margin: 0; color: var(--tsm-fg-subtle); font-size: 13px; line-height: 1.6; }
-@keyframes simple-history-open { from { transform: translateX(24px); opacity: .6; } to { transform: translateX(0); opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .simple-history__panel { animation: none; } }
 @media (pointer: coarse) { .simple-production { --simple-control-height: 44px; } }
 
 @media (max-width: 1150px) {
