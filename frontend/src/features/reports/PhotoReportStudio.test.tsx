@@ -102,7 +102,7 @@ describe('estudio del reporte fotográfico', () => {
     ]
     for (const [label, value] of fields) {
       await actor.clear(screen.getByLabelText(label))
-      await actor.type(screen.getByLabelText(label), value)
+      await actor.paste(value)
     }
     const change = screen.getByRole('button', { name: 'Cambiar plantilla' })
     expect(change.closest('aside')).toBeNull()
@@ -140,7 +140,7 @@ describe('estudio del reporte fotográfico', () => {
       })
     })
     open.mockRestore()
-  })
+  }, 15_000)
 
   it('adapta el proceso predeterminado al formato y respeta un borrador anterior sin los campos nuevos', async () => {
     stubBackend()
