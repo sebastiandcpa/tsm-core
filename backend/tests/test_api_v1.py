@@ -114,6 +114,8 @@ def test_orders_returns_explicit_paginated_contract(client, login):
     assert payload['data'][0] == {
         'id': payload['data'][0]['id'],
         'number': '2026-TEST',
+        'production_mode': 'DETAILED',
+        'simple_summary': None,
         'client': 'Cliente de prueba',
         'description': 'OT para pruebas de seguridad',
         'status': 'En Proceso',

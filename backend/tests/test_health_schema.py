@@ -60,7 +60,8 @@ def test_base_anterior_al_minimo_no_esta_lista(client, stamp):
 
 
 @pytest.mark.parametrize('revision, status', [
-    (MINIMUM_SUPPORTED_REVISION, 'current'),
+    (MINIMUM_SUPPORTED_REVISION,
+     'current' if MINIMUM_SUPPORTED_REVISION in migration_graph()[0] else 'behind'),
     # Una imagen anterior sobre una base ya migrada por una más nueva.
     ('20991231_9999', 'ahead'),
 ])
@@ -71,6 +72,14 @@ def test_base_detras_o_adelante_sigue_lista(client, stamp, revision, status):
 
     assert response.status_code == 200
     assert response.get_json() == {'status': 'ok', 'database': 'available', 'schema': status}
+
+
+@pytest.mark.parametrize('revision', sorted(migration_graph()[0]))
+def test_base_en_la_cabeza_actual_esta_lista(client, stamp, revision):
+    stamp(revision)
+    response = client.get('/health/ready')
+    assert response.status_code == 200
+    assert response.get_json() == {'status': 'ok', 'database': 'available', 'schema': 'current'}
 
 
 def test_schema_without_revocable_sessions_is_not_ready(client, stamp):
