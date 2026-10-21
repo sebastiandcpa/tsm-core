@@ -998,7 +998,7 @@ html .orders-page .orders-overview .summary-strip.orders-kpis > button.is-select
   line-height: 1.1;
   text-transform: uppercase;
 }
-.orders-table .orders-col-dispatch small.is-real { color: var(--tsm-success-fg); }
+.orders-table .orders-col-dispatch.is-real time { color: var(--tsm-success-fg); font-weight: 600; }
 .orders-table .orders-col-dispatch small.is-planned { color: var(--tsm-fg-muted); }
 .orders-table tbody .orders-col-progress .table-progress { width: 100%; min-width: 0; margin: 0; }
 .orders-table tbody .orders-col-progress .table-progress i { width: 100%; }

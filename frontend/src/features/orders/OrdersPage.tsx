@@ -49,11 +49,11 @@ function DispatchCell({ fechas }: { fechas?: OrderLifecycleDates }) {
   if (!value) return <td className="orders-col-date is-empty" title="Despacho: no consta">—</td>
   return (
     <td
-      className="orders-col-date orders-col-dispatch"
+      className={`orders-col-date orders-col-dispatch${real ? ' is-real' : ''}`}
       title={`${real ? 'Despacho real' : 'Despacho planificado'}: ${displayDate(value)}`}
     >
-      <time dateTime={value}>{shortDate(value)}</time>
-      <small className={real ? 'is-real' : 'is-planned'}>{real ? 'Real' : 'Plan.'}</small>
+      <time dateTime={value} aria-label={`${real ? 'Despacho real' : 'Despacho planificado'}: ${displayDate(value)}`}>{shortDate(value)}</time>
+      {!real && <small className="is-planned">Plan.</small>}
     </td>
   )
 }

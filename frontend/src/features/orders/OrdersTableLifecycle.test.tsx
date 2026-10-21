@@ -58,11 +58,11 @@ function response(body: unknown, status = 200): Response {
   } as Response
 }
 
-function stub(put: { body?: unknown; status?: number } = {}) {
+function stub(put: { body?: unknown; status?: number } = {}, orders = [inProgress, dispatched]) {
   const fetchMock = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
     if (init?.method === 'PUT') return response(put.body ?? { data: null }, put.status ?? 200)
     return response({
-      data: [inProgress, dispatched],
+      data: orders,
       meta: { page: 1, page_size: 25, total: 2, total_pages: 1 },
       summary,
     })
@@ -157,12 +157,30 @@ describe('tabla de Órdenes de trabajo', () => {
 
     expect(planned.textContent).toBe('18/09/26Plan.')
     expect(planned.getAttribute('title')).toContain('Despacho planificado')
-    expect(real.textContent).toBe('19/09/26Real')
+    expect(real.textContent).toBe('19/09/26')
+    expect(real.classList.contains('is-real')).toBe(true)
     expect(real.getAttribute('title')).toContain('Despacho real')
   })
 })
 
 describe('nota operativa', () => {
+  it.each([false, true])('oculta la atribución de carga Excel en la burbuja y el diálogo (edición: %s)', async (editable) => {
+    stub({}, [{ ...inProgress, nota: { ...note, actualizada_por: 'Importación Excel autorizada por Sebastian' } }, dispatched])
+    const actor = userEvent.setup()
+    renderOrders(editable ? ['ot.view', 'ot.note.edit'] : ['ot.view'])
+    const trigger = within(await rowOf('2026-0120')).getByRole('button', { name: 'Nota de la OT 2026-0120' })
+    await actor.hover(trigger)
+    const tip = await screen.findByRole('tooltip')
+    expect(tip.textContent).toContain(note.texto)
+    expect(tip.textContent).not.toContain('Importación Excel autorizada por Sebastian')
+    expect(tip.textContent).not.toContain('Autor no registrado')
+    expect(tip.textContent).toMatch(/12\/09\/2026.*15:20/)
+    await actor.click(trigger)
+    const dialog = screen.getByRole('dialog')
+    expect(dialog.textContent).not.toContain('Importación Excel autorizada por Sebastian')
+    expect(dialog.querySelector('time')?.dateTime).toBe(note.actualizada_en)
+  })
+
   it('se lee al pasar el ratón, con su autor y la hora de Lima', async () => {
     stub()
     const actor = userEvent.setup()
