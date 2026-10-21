@@ -1,0 +1,17 @@
+html .module-header {
+  align-items: center;
+  gap: 16px 24px;
+  padding: 18px 20px;
+  border: 1px solid var(--tsm-border);
+  border-radius: var(--tsm-radius-workspace-panel);
+  background: var(--tsm-bg-surface);
+}
+.module-header__identity { min-width: 0; }
+.module-header__actions { display: flex; flex: none; align-items: center; justify-content: flex-end; gap: 12px; }
+html .module-header .page-title { margin: 0; font-size: 24px; line-height: 1.2; }
+html .module-header .page-subtitle { margin: 6px 0 0; font-size: 13px; line-height: 1.5; }
+@media (max-width: 680px) {
+  html .module-header { align-items: flex-start; flex-wrap: wrap; padding: 16px; gap: 12px; }
+  .module-header__actions { flex-wrap: wrap; justify-content: flex-start; }
+  html .module-header .page-title { font-size: 22px; }
+}

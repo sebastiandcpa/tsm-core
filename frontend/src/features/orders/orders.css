@@ -1,5 +1,13 @@
 .orders-page { gap: 10px; padding-bottom: var(--tsm-space-5); }
 .orders-header { min-height: 48px; align-items: flex-end; }
+.orders-overview { min-width: 0; overflow: hidden; border: 1px solid var(--tsm-border); border-radius: var(--tsm-radius-workspace-panel); background: var(--tsm-bg-surface); }
+html .orders-overview > .module-header { border: 0; border-radius: 0; }
+html .orders-overview > .summary-strip.orders-kpis { margin: 0; border: 0; border-top: 1px solid var(--tsm-border); border-radius: 0; box-shadow: none; }
+html .orders-page .orders-overview .summary-strip.orders-kpis > button { background: var(--tsm-bg-surface-subtle); color: var(--tsm-fg-default); }
+html .orders-page .orders-overview .orders-kpis > button.summary-cell > :is(strong, span) { color: var(--tsm-fg-default); }
+html .orders-page .orders-overview .orders-kpis > button.summary-cell > small { color: var(--tsm-fg-subtle); }
+html .orders-page .orders-overview .summary-strip.orders-kpis > button:hover { background: var(--tsm-bg-hover); }
+html .orders-page .orders-overview .summary-strip.orders-kpis > button.is-selected { background: var(--tsm-bg-selected); box-shadow: inset 0 -3px var(--tsm-brand-solid); }
 .orders-page .summary-strip.orders-kpis {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -31,7 +39,7 @@
   min-height: 52px;
   align-items: center;
   gap: 8px;
-  padding: 8px;
+  padding: 12px 16px;
   border-bottom: 1px solid var(--tsm-border-strong);
   background: var(--tsm-bg-surface-subtle);
 }

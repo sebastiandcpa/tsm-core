@@ -1,0 +1,57 @@
+/* Approved Dashboard and Orders composition. Order/detail documents use their own scoped stylesheet. */
+html :is(.dashboard-page, .orders-page) > .module-header {
+  padding: 4px 0 18px;
+  border: 0;
+  border-bottom: 1px solid var(--tsm-border-strong);
+  border-radius: 0;
+  background: transparent;
+}
+html :is(.dashboard-page, .orders-page) > .module-header .page-title { font-size: 30px; letter-spacing: -.025em; }
+html :is(.dashboard-page, .orders-page) > .module-header .page-subtitle { font-size: 13px; }
+html .dashboard-page .dashboard-kpi-grid { border-radius: 8px; box-shadow: none; }
+html .dashboard-page .dashboard-kpi { padding: 16px; }
+html .dashboard-page .dashboard-kpi > strong { margin-block: 4px; }
+html .dashboard-page .dashboard-panel .panel-header h2,
+html .dashboard-page .dashboard-now__head h2 { font-size: 16px; font-weight: 700; }
+
+/* The catalogue is a state navigator beside a single consultation surface. */
+html .orders-catalog-layout { display: grid; grid-template-columns: 208px minmax(0, 1fr); align-items: start; gap: 20px; min-width: 0; }
+html .orders-catalog-layout > .orders-panel:only-child { grid-column: 1 / -1; }
+html .orders-status-rail { position: sticky; top: calc(var(--tsm-navbar-height) + 16px); min-width: 0; border: 1px solid var(--tsm-border); border-radius: 8px; background: var(--tsm-bg-surface); overflow: hidden; }
+html .orders-status-rail > h2 { margin: 0; padding: 16px; border-bottom: 1px solid var(--tsm-border); font-size: 13px; font-weight: 700; }
+html .orders-page .orders-status-rail > .summary-strip.orders-kpis { display: flex; flex-direction: column; gap: 4px; min-height: 0; padding: 8px; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+html .orders-page .orders-status-rail .summary-strip.orders-kpis > button {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: center; align-items: center; gap: 5px 8px;
+  min-height: 76px; padding: 12px; margin: 0; border: 0; border-radius: 5px;
+  background: transparent; color: var(--tsm-fg-default); text-align: left; box-shadow: none; filter: none;
+}
+html .orders-page .orders-status-rail .orders-kpis > button.summary-cell > span { display: flex; align-items: center; gap: 6px; font-size: 12px; line-height: 1.4; color: inherit; text-transform: none; letter-spacing: 0; }
+html .orders-page .orders-status-rail .orders-kpis > button.summary-cell > strong { grid-column: 2; grid-row: 1 / 3; margin: 0; font-size: 24px; line-height: 1.1; color: inherit; }
+html .orders-page .orders-status-rail .orders-kpis > button.summary-cell > small { grid-column: 1; margin: 0; color: var(--tsm-fg-subtle); font-size: 11.5px; line-height: 1.4; }
+html .orders-page .orders-status-rail .summary-strip.orders-kpis > button:hover { background: var(--tsm-bg-hover); }
+html .orders-page .orders-status-rail .summary-strip.orders-kpis > button.is-selected { background: var(--tsm-brand-plate); color: var(--tsm-fg-on-plate); }
+html .orders-page .orders-status-rail .summary-strip.orders-kpis > button:focus-visible { outline: 2px solid var(--tsm-border-focus); outline-offset: -3px; }
+html .orders-page .orders-status-rail .orders-kpis > button.is-selected > small { color: var(--tsm-fg-on-plate); opacity: .85; }
+html .orders-page .orders-panel { border: 1px solid var(--tsm-border); border-radius: 8px; box-shadow: none; }
+html .orders-page .orders-catalog-header { padding: 16px; background: var(--tsm-bg-surface); }
+html .orders-page .orders-table thead .orders-table__groups th { height: 30px; background: var(--tsm-brand-plate); color: var(--tsm-fg-on-plate); border-color: var(--tsm-brand-plate); font-size: 11px; letter-spacing: .025em; }
+html .orders-page .orders-table thead .orders-table__columns th { top: 30px; height: 38px; font-size: 12px; }
+html .orders-page .orders-table tbody :is(th, td) { height: 48px; border-right-color: transparent; }
+html .orders-page .orders-table tbody tr > :nth-child(3),
+html .orders-page .orders-table tbody tr > :nth-child(8) { border-right-color: var(--tsm-border); }
+html .orders-page .orders-table tbody .col-ot a { font-size: 14px; }
+
+@media (max-width: 1100px) {
+  html .orders-catalog-layout { grid-template-columns: 180px minmax(0, 1fr); gap: 12px; }
+}
+@media (max-width: 900px) {
+  html .orders-catalog-layout { display: flex; flex-direction: column; gap: 12px; }
+  html .orders-status-rail { position: static; width: 100%; }
+  html .orders-status-rail > h2 { padding: 12px 16px; }
+  html .orders-page .orders-status-rail > .summary-strip.orders-kpis { flex-direction: row; overflow-x: auto; scrollbar-width: thin; }
+  html .orders-page .orders-status-rail .summary-strip.orders-kpis > button { flex: 0 0 165px; min-height: 74px; }
+  html .orders-catalog-layout > .orders-panel { width: 100%; }
+}
+@media (max-width: 760px) {
+  html :is(.dashboard-page, .orders-page) > .module-header .page-title { font-size: 26px; }
+}

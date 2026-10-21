@@ -12,6 +12,7 @@ export function WrittenEditorTabs({ sections, active, onChange, id }: {
       aria-selected={active === section.id} aria-controls={`${id}-panel-${section.id}`}
       tabIndex={active === section.id ? 0 : -1} ref={(element) => { buttons.current[index] = element }}
       onClick={() => onChange(section.id)}
+      onFocus={(event) => event.currentTarget.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })}
       onKeyDown={(event) => {
         let next = index
         if (event.key === 'ArrowRight') next = (index + 1) % sections.length

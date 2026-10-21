@@ -237,10 +237,10 @@
 .dashboard-kpi { position: relative; display: flex; min-width: 0; min-height: 98px; justify-content: center; flex-direction: column; gap: 4px; padding: 11px 13px 12px; border-right: 1px solid var(--tsm-border); }
 .dashboard-kpi:last-child { border-right: 0; }
 .dashboard-kpi::before { position: absolute; inset: 0 0 auto; height: 2px; background: var(--tsm-border-strong); content: ''; }
-.dashboard-kpi > span { overflow: hidden; color: var(--tsm-fg-subtle); font-size: 10.5px; font-weight: 700; letter-spacing: .04em; text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }
+.dashboard-kpi > span { color: var(--tsm-fg-subtle); font-size: 12px; font-weight: 650; line-height: 1.35; }
 .dashboard-kpi > strong { display: flex; align-items: baseline; gap: 4px; color: var(--tsm-fg-default); font-family: var(--tsm-font-display); font-size: 27px; font-weight: 700; letter-spacing: -.03em; line-height: 1; font-variant-numeric: tabular-nums; }
 .dashboard-kpi > strong small { color: var(--tsm-fg-subtle); font-family: var(--tsm-font-ui); font-size: 10.5px; font-weight: 700; letter-spacing: 0; }
-.dashboard-kpi > small { overflow: hidden; color: var(--tsm-fg-faint); font-size: 10.5px; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
+.dashboard-kpi > small { color: var(--tsm-fg-subtle); font-size: 11.5px; line-height: 1.4; }
 .dashboard-kpi.is-anchor { background: var(--tsm-brand-plate); }
 .dashboard-kpi.is-anchor::before { background: var(--tsm-brand-solid); }
 .dashboard-kpi.is-anchor > span,

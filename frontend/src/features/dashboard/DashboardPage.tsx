@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { moduleDescription } from '../../app/layouts/AppSidebar'
+import { ModuleHeader } from '../../shared/ui/ModuleHeader'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useCan } from '../../shared/session'
 import { Icon } from '../../shared/ui/Icon'
@@ -617,13 +618,10 @@ export function DashboardPage() {
   ]
 
   return <section className={`page dashboard-page ${loading ? 'is-refreshing' : ''}`} aria-labelledby="dashboard-title" aria-busy={loading}>
-    <header className="page-header dashboard-header">
-      <div><h1 className="page-title" id="dashboard-title">Dashboard</h1><p className="page-subtitle">{moduleDescription('/dashboard')}</p></div>
-      <div className="dashboard-header__actions">
+    <ModuleHeader title="Dashboard" id="dashboard-title" description={moduleDescription('/dashboard')} className="dashboard-header" actions={<>
         <Freshness at={loadedAt} loading={loading} />
         <button type="button" className="button button--secondary" disabled={loading} onClick={() => setRefreshToken((token) => token + 1)}><Icon name="refresh" /> {loading ? 'Actualizando…' : 'Actualizar'}</button>
-      </div>
-    </header>
+      </>} />
 
     {error && <ApiErrorNotice error={error} retry={() => setRefreshToken((token) => token + 1)} />}
     <div className="dashboard-kpi-grid" aria-label="Indicadores actuales">

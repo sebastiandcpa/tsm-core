@@ -46,6 +46,7 @@ import { OrderDispatchForm } from './OrderDispatchForm'
 import { OrderChapter, OrderReader } from './components/OrderReader'
 import { OrderLotReader } from './components/OrderLotReader'
 import './orderDetail.css'
+import '../../styles/order-document-workspace.css'
 import { formatBusinessDateTime } from '../../shared/businessTime'
 import { MediaWave } from '../../shared/ui/MediaWave'
 import { PhotoLightbox } from './components/PhotoLightbox'
@@ -918,13 +919,18 @@ function OrderWorkspaceView({ orderId, renderHeader }: { orderId: number; render
       canEditPhoto={Boolean(capabilities.edit_header_photo)}
       cover={{ photo: coverPhoto, notice: coverNotice, save: saveCover }} />}
 
-    <div className="ot-detail__tabs" role="tablist" aria-label="Contenido de la OT" onKeyDown={tablistKeys}>{shownTabs.map((entry) => <button id={`order-tab-${entry.id}`} type="button" role="tab" tabIndex={tabStop(activeTab === entry.id)} aria-controls="order-workspace-panel" aria-selected={activeTab === entry.id} onClick={() => selectTab(entry.id)} className={`ot-detail__tab ${activeTab === entry.id ? 'is-active' : ''}`} key={entry.id}><Icon name={entry.icon} />{entry.label}</button>)}</div>
+    <div className="ot-detail__workspace">
+    <div className="ot-detail__navigation">
+    <div className="ot-detail__tabs" role="tablist" aria-orientation="horizontal" aria-label="Contenido de la OT" onKeyDown={tablistKeys}>{shownTabs.map((entry) => <button id={`order-tab-${entry.id}`} type="button" role="tab" tabIndex={tabStop(activeTab === entry.id)} aria-controls="order-workspace-panel" aria-selected={activeTab === entry.id} onClick={() => selectTab(entry.id)} className={`ot-detail__tab ${activeTab === entry.id ? 'is-active' : ''}`} key={entry.id}><Icon name={entry.icon} />{entry.label}</button>)}</div>
     <label className="ot-detail__section-picker">Consultar sección<select aria-label="Sección de la OT" value={activeTab} onChange={(event) => selectTab(event.target.value as Tab)}>{shownTabs.map((entry) => <option value={entry.id} key={entry.id}>{entry.label}</option>)}</select></label>
+    {capabilities.generate_photo_report && <Link className="ot-detail__reports-entry" to={orderReportsPath(order.number)}><Icon name="reports" /><span>Informes de la OT</span><Icon name="chevron" /></Link>}
+    </div>
 
     <div id="order-workspace-panel" className={`ot-detail__panel ot-detail__panel--${activeTab}`} role="tabpanel" aria-labelledby={`order-tab-${activeTab}`}>
       <div key={activeTab} className="ot-detail__section">{content()}</div>
     </div>
 
+    </div>
     {activityOpen && <div className={`activity-drawer activity-drawer--chat ${activityClosing ? 'is-closing' : ''}`} role="presentation" onClick={(event) => { if (event.target === event.currentTarget) closeActivity() }}>
       <aside ref={activityDialogRef} tabIndex={-1} className="activity-drawer__panel" role="dialog" aria-labelledby="activity-drawer-title">
         <header className="activity-drawer__header">

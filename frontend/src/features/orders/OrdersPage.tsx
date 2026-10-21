@@ -1,6 +1,7 @@
 import './orders.css'
 import { useEffect, useState, type FormEvent } from 'react'
 import { moduleDescription } from '../../app/layouts/AppSidebar'
+import { ModuleHeader } from '../../shared/ui/ModuleHeader'
 import { Link, useSearchParams } from 'react-router-dom'
 import { getOrders, type OrderCatalogSummary } from './api'
 import { Icon } from '../../shared/ui/Icon'
@@ -217,15 +218,12 @@ export function OrdersPage() {
 
   return (
     <div className="page orders-page" aria-labelledby="orders-title">
-      <header className="page-header orders-header">
-        <div>
-          <h1 className="page-title" id="orders-title">Órdenes de trabajo</h1>
-          <p className="page-subtitle">{moduleDescription('/orders')}</p>
-        </div>
-        {canCreateOt && <Link className="button button--primary" to="/orders/new" state={returnState}>+ Nueva OT</Link>}
-      </header>
-
+      <ModuleHeader title="Órdenes de trabajo" id="orders-title" description={moduleDescription('/orders')} className="orders-header"
+        actions={canCreateOt && <Link className="button button--primary" to="/orders/new" state={returnState}>+ Nueva OT</Link>} />
+      <div className="orders-catalog-layout">
       {!error && summary && (
+        <aside className="orders-status-rail" aria-label="Filtrar por estado">
+        <h2>Estado de las órdenes</h2>
         <section className="summary-strip orders-kpis" aria-label="Resumen del catálogo de órdenes" aria-busy={loading || undefined}>
           {
 
@@ -247,6 +245,7 @@ export function OrdersPage() {
             )
           })}
         </section>
+        </aside>
       )}
 
       <section className="workspace-panel orders-panel" aria-label="Catálogo de órdenes de trabajo">
@@ -451,6 +450,7 @@ export function OrdersPage() {
           </nav>
         )}
       </section>
+      </div>
     </div>
   )
 }

@@ -36,7 +36,7 @@ export function EditorialHeader({ data, cover, canEditPhoto, orderId, breadcrumb
     setEditing(false)
     requestAnimationFrame(() => trigger.current?.focus())
   }
-  return <>
+  return <div className="editorial-order-frame">
     <div className="editorial-header__toolbar">
       {breadcrumb}
       <div className="header-concept__actions">{data.actions}{!hasPhoto && canEditPhoto && <button type="button" ref={trigger} className="button button--secondary" onClick={openEditor}><Icon name="image" />Elegir foto de referencia</button>}</div>
@@ -64,7 +64,7 @@ export function EditorialHeader({ data, cover, canEditPhoto, orderId, breadcrumb
     </div>
     <p className="editorial-header__notice" role="status">{cover.notice}</p>
     {editing && canEditPhoto && <CoverEditor photo={hasPhoto ? cover.photo : DEFAULT_HEADER_COVER} aspect={aspect} number={data.number} orderId={orderId} returnFocus={trigger.current} onClose={closeEditor} demo={cover.demo} onSave={async value => { await cover.save(value); closeEditor() }} />}
-  </header></>
+  </header></div>
 }
 
 export function CoverEditor({ photo, number, orderId, aspect = 7 / 4, returnFocus, onClose, onSave, demo = false }: { photo: HeaderCover; number: string; orderId?: number; aspect?: number; returnFocus?: HTMLElement | null; onClose: () => void; onSave: (photo: HeaderCover) => void | Promise<void>; demo?: boolean }) {

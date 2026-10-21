@@ -10,6 +10,7 @@ import { ProgressPhotoEditor, ProductionActivitiesEditor } from './WrittenConten
 import { PROGRESS_TEMPLATES, WRITTEN_LIMITS, type WrittenReportKind, type WrittenTextField } from './writtenReport'
 import './reports.css'
 import './writtenReports.css'
+import '../../styles/order-document-workspace.css'
 
 export function WrittenReportStudio({ order, kind }: { order: PhotoReportTarget; kind: WrittenReportKind }) {
   const draft = useWrittenReportDraft(order, kind)
@@ -31,7 +32,7 @@ export function WrittenReportStudio({ order, kind }: { order: PhotoReportTarget;
     const props = { value: report[key], maxLength: WRITTEN_LIMITS[key], placeholder, onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setReport((value) => ({ ...value, [key]: event.target.value })) }
     return <label className="written-field" key={key}><span>{label}</span>{multiline ? <textarea rows={key === 'summary' || key === 'notes' ? 4 : 3} {...props} /> : <input type="text" {...props} />}</label>
   }
-  return <>
+  return <section className="written-studio" aria-label="Editor del informe">
     <div className="written-toolbar">
       <p role="status">{draft.saved === 'full' ? 'Borrador guardado en este navegador.' : draft.saved === 'lite' ? 'Borrador guardado sin las fotos del equipo: no caben en este navegador.' : 'No se puede guardar el borrador. Mantén esta página abierta.'}</p>
       <div className="written-toolbar__actions">
@@ -39,12 +40,13 @@ export function WrittenReportStudio({ order, kind }: { order: PhotoReportTarget;
         <button type="button" className="button button--primary" disabled={locked || !content} onClick={() => void draft.generate()}>{draft.generating ? 'Generando…' : 'Generar PDF'}</button>
       </div>
     </div>
+    <div className="written-studio__navigation"><WrittenEditorTabs id={editorId} sections={sections} active={active} onChange={(id) => { setActive(id); if (body.current) body.current.scrollTop = 0 }} /></div>
     {draft.error && <p className="written-notice" role="alert">{draft.error}</p>}
     {draft.notice && <p className="written-notice" role="status">{draft.notice}</p>}
     {draft.reportUrl && <p className="photo-report-ready" role="status"><Icon name="check" /> Documento listo. <a href={draft.reportUrl} target="_blank" rel="noopener">Abrir para imprimir o guardar PDF</a></p>}
     <div className="written-workbench">
       <div className="written-editor">
-        <WrittenEditorTabs id={editorId} sections={sections} active={active} onChange={(id) => { setActive(id); if (body.current) body.current.scrollTop = 0 }} />
+        <div className="written-editor__context"><strong>{sections.find(section => section.id === active)?.label}</strong><span>{progress ? 'Contenido del avance fotográfico' : 'Contenido del informe de producción'}</span></div>
         <div className="written-editor__body" ref={body}><fieldset disabled={locked} className="written-fields">
           {panel('data', <fieldset className="written-section"><legend>Datos generales</legend><div className="written-meta-fields">{field('client', 'Cliente')}{field('order', 'Orden de trabajo')}{field('structure', 'Proyecto / estructura')}{field('period', 'Periodo informado', false, 'Ej. Del 19 al 24 de octubre')}{!progress && field('subject', 'Trabajo')}{!progress && field('date', 'Fecha de emisión')}</div></fieldset>)}
           {panel('summary', <fieldset className="written-section"><legend>Avance de la semana</legend>{field('summary', 'Resumen del avance', true, 'Cuenta qué se avanzó durante el periodo…')}</fieldset>)}
@@ -62,5 +64,5 @@ export function WrittenReportStudio({ order, kind }: { order: PhotoReportTarget;
       </div>
       <WrittenReportPreview orderId={order.id} kind={kind} report={report} sourceOf={draft.sourceOf} />
     </div>
-  </>
+  </section>
 }

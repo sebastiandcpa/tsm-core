@@ -11,6 +11,7 @@ import { Icon } from '../../shared/ui/Icon'
 import { ApiErrorNotice, ApiErrorState, LoadingState } from '../../shared/ui/PageState'
 import './reports.css'
 import './photoReportStudio.css'
+import '../../styles/order-document-workspace.css'
 
 export function PhotoReportStudio({ order, reportNavigation }: { order: PhotoReportTarget; reportNavigation?: ReactNode }) {
   const draft = usePhotoReportDraft(order)

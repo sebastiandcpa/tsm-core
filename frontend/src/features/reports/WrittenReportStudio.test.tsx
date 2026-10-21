@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, expect, it, vi } from 'vitest'
@@ -38,12 +38,23 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); localS
 
 it('separa los tres tipos y conserva el acceso a los tres formatos actuales', async () => {
   backend()
+  const actor = userEvent.setup()
   render(<MemoryRouter initialEntries={['/orders/2026-0184/informes']}><Routes><Route path="/orders/:orderId/informes" element={<OrderReportsPage />} /></Routes></MemoryRouter>)
   const groups = await screen.findByRole('region', { name: 'Tipos de informe' })
-  expect(groups.querySelectorAll('a')).toHaveLength(3)
-  expect(screen.getByRole('link', { name: /Fabricación por proceso/ }).getAttribute('href')).toBe('/orders/2026-0184/reporte-fotografico')
-  expect(screen.getByRole('link', { name: /Avance fotográfico/ }).getAttribute('href')).toBe('/orders/2026-0184/informes/avance-fotografico')
-  expect(screen.getByRole('link', { name: /Informe de producción/ }).getAttribute('href')).toBe('/orders/2026-0184/informes/produccion')
+  expect(screen.getByRole('link', { name: 'Volver a la OT' }).getAttribute('href')).toBe('/orders/2026-0184')
+  for (const [title, path, content] of [
+    ['Fabricación por proceso', '/orders/2026-0184/reporte-fotografico', 'Fotografías por proceso'],
+    ['Avance fotográfico', '/orders/2026-0184/informes/avance-fotografico', 'Fotos con título y explicación'],
+    ['Informe de producción', '/orders/2026-0184/informes/produccion', 'Trabajos realizados y estado'],
+  ]) {
+    const choice = within(groups).getByRole('button', { name: new RegExp(title) })
+    await actor.click(choice)
+    expect(choice.getAttribute('aria-pressed')).toBe('true')
+    expect(within(groups).getAllByRole('button').filter(button => button.getAttribute('aria-pressed') === 'true')).toHaveLength(1)
+    expect(within(groups).getByRole('heading', { name: title })).toBeTruthy()
+    expect(within(groups).getByText(content)).toBeTruthy()
+    expect(within(groups).getByRole('link', { name: 'Preparar informe' }).getAttribute('href')).toBe(path)
+  }
 })
 
 it('edita producción sin consultar fotos y respeta los responsables opcionales', async () => {
