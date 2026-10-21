@@ -34,7 +34,7 @@ export function WrittenReportStudio({ order, kind }: { order: PhotoReportTarget;
   }
   return <section className="written-studio" aria-label="Editor del informe">
     <div className="written-toolbar">
-      <p role="status">{draft.saved === 'full' ? 'Borrador guardado en este navegador.' : draft.saved === 'lite' ? 'Borrador guardado sin las fotos del equipo: no caben en este navegador.' : 'No se puede guardar el borrador. Mantén esta página abierta.'}</p>
+      <p role="status">{draft.saved === 'full' ? 'Borrador guardado en este navegador.' : draft.saved === 'lite' ? 'Textos guardados. Algunas fotos o ediciones no caben en este navegador.' : 'No se puede guardar el borrador. Mantén esta página abierta.'}</p>
       <div className="written-toolbar__actions">
         <Link className="button button--secondary" to={orderReportsPath(order.number)}><Icon name="back" /> Cambiar informe</Link>
         <button type="button" className="button button--primary" disabled={locked || !content} onClick={() => void draft.generate()}>{draft.generating ? 'Generando…' : 'Generar PDF'}</button>

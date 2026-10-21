@@ -52,6 +52,11 @@ def validate_control_report(value, kind, *, allow_empty=False):
             {**value, 'template': 'avance_fichas'}, 'progress',
             allow_empty=allow_empty or kind == 'weekly',
         )['photos']
+        for photo, source in zip(report['photos'], value.get('photos', [])):
+            prepared = source.get('prepared', False)
+            if not isinstance(prepared, bool):
+                raise ValueError('La edición de la fotografía no es válida.')
+            photo['prepared'] = prepared
     components = value.get('components', []) if kind == 'logistics' else []
     if not isinstance(components, list) or len(components) > COMPONENT_LIMIT:
         raise ValueError(f'El informe admite hasta {COMPONENT_LIMIT} componentes.')

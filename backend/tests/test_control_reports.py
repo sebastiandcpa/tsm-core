@@ -51,7 +51,8 @@ def test_manual_reports_do_not_need_drive_or_images(client, ids, control_user, m
 
 
 @pytest.mark.parametrize('kind', ['weekly', 'evidence'])
-def test_control_photo_crop_is_applied_to_output_only(client, ids, control_user, monkeypatch, kind):
+@pytest.mark.parametrize('prepared', [False, True])
+def test_control_photo_crop_is_applied_to_output_only(client, ids, control_user, monkeypatch, kind, prepared):
     monkeypatch.setattr(photos, 'get_drive_service', lambda: pytest.fail('Local photos need no Drive'))
     source = io.BytesIO()
     Image.new('RGB', (100, 200), 'blue').save(source, format='PNG')
@@ -59,7 +60,7 @@ def test_control_photo_crop_is_applied_to_output_only(client, ids, control_user,
     uri = 'data:image/png;base64,' + base64.b64encode(original).decode()
     _login(client, control_user)
     response = client.post(f'/api/v1/production/orders/{ids["ot"]}/control-report/{kind}', json={
-        'report': content(cropBottom=12, photos=[{'id': 'local_a', 'title': '<script>bad</script>', 'description': 'Sin fecha visible'}]),
+        'report': content(cropBottom=12, photos=[{'id': 'local_a', 'title': '<script>bad</script>', 'description': 'Sin fecha visible', 'prepared': prepared}]),
         'selected_images': [{'image_id': 'local_a', 'process_name': 'AVANCE', 'image_label': 'Foto', 'data_uri': uri}],
     })
     assert response.status_code == 200, response.get_data(as_text=True)
@@ -67,7 +68,7 @@ def test_control_photo_crop_is_applied_to_output_only(client, ids, control_user,
     assert '<script>bad' not in html and '&lt;script&gt;bad&lt;/script&gt;' in html
     encoded = re.search(r'src="data:image/jpeg;base64,([^"]+)"', html).group(1)
     with Image.open(io.BytesIO(base64.b64decode(encoded))) as image:
-        assert image.size == (100, 176)
+        assert image.size == (100, 200 if prepared else 176)
     assert source.getvalue() == original
 
 

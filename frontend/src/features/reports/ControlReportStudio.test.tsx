@@ -130,3 +130,42 @@ it('mantiene los cuatro borradores separados por tipo y OT sin copiar el avance 
   expect(restored.components).toEqual(components)
   expect(restored.progressPercent).toBe('50')
 })
+
+it('abre el editor existente, gira, guarda y restaura la fotografía sin cambiar su explicación', async () => {
+  const requests = backend()
+  const actor = userEvent.setup()
+  vi.stubGlobal('Image', class {
+    onload: (() => void) | null = null
+    naturalWidth = 1200; naturalHeight = 900; width = 1200; height = 900
+    set src(_value: string) { queueMicrotask(() => this.onload?.()) }
+  })
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => ({
+    save: vi.fn(), restore: vi.fn(), scale: vi.fn(), translate: vi.fn(), rotate: vi.fn(), drawImage: vi.fn(),
+  } as unknown as CanvasRenderingContext2D))
+  vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue('data:image/jpeg;base64,ZWRpdGFkYQ==')
+  render(<MemoryRouter><ControlReportStudio order={order} kind="evidence" /></MemoryRouter>)
+  await actor.click(await screen.findByRole('button', { name: 'pieza.jpg' }))
+  await actor.click(screen.getByRole('button', { name: 'Listo' }))
+  edit('Descripción de la foto 1', 'Explicación conservada')
+  await actor.click(screen.getByRole('button', { name: 'Recortar / girar' }))
+  const dialog = await screen.findByRole('dialog')
+  await waitFor(() => expect((within(dialog).getByRole('button', { name: 'Girar derecha' }) as HTMLButtonElement).disabled).toBe(false))
+  await actor.click(within(dialog).getByRole('button', { name: 'Girar derecha' }))
+  await actor.click(within(dialog).getByRole('button', { name: 'Aplicar' }))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect((screen.getByLabelText('Descripción de la foto 1') as HTMLTextAreaElement).value).toBe('Explicación conservada')
+  const stored = JSON.parse(localStorage.getItem(writtenDraftKey(order.id, 'evidence'))!).report.photos[0]
+  expect(stored.edit.rotation).toBe(90)
+  expect(stored.editedDataUri).toBe('data:image/jpeg;base64,ZWRpdGFkYQ==')
+  expect(restoreWrittenReport(JSON.stringify({ version: 1, report: { photos: [stored] } }), order).photos[0].edit?.rotation).toBe(90)
+  await actor.click(screen.getByRole('tab', { name: 'Objeto' }))
+  edit('Período del informe', 'Del 13 al 18 de noviembre de 2026')
+  await actor.click(screen.getByRole('button', { name: 'Generar PDF' }))
+  await screen.findByRole('link', { name: 'Abrir para imprimir o guardar PDF' })
+  const sent = requests.find(item => item.url.endsWith('/control-report/evidence'))!.body
+  expect(sent.selected_images).toEqual([{ process_name: 'AVANCE', image_id: 'drive-a', image_label: 'pieza.jpg', data_uri: stored.editedDataUri }])
+  expect((sent.report as { photos: Array<{ prepared: boolean }> }).photos[0].prepared).toBe(true)
+  await actor.click(screen.getByRole('tab', { name: 'Fotos' }))
+  await actor.click(screen.getByRole('button', { name: 'Restaurar foto original' }))
+  expect(JSON.parse(localStorage.getItem(writtenDraftKey(order.id, 'evidence'))!).report.photos[0].editedDataUri).toBeUndefined()
+})

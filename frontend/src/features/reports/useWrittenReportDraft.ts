@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { getOrderPhotos, type OtPhoto } from './api'
-import { MAX_LOCAL_PHOTOS, nextLocalPhotoId, readLocalPhoto } from './photoEditing'
+import { MAX_LOCAL_PHOTOS, nextLocalPhotoId, readLocalPhoto, type PhotoEdit } from './photoEditing'
 import { preparePhotoReportDocument } from './photoReportDocument'
 import type { PhotoReportTarget } from './usePhotoReportDraft'
 import { generateWrittenReport, hasReportPhotos, newWrittenReport, restoreWrittenReport, writtenDraftKey, type WrittenPhoto, type WrittenReport, type WrittenReportKind } from './writtenReport'
@@ -9,7 +9,7 @@ export function useWrittenReportDraft(order: PhotoReportTarget, kind: WrittenRep
   const [notice, setNotice] = useState<string | null>(() => {
     try {
       const savedDraft = JSON.parse(localStorage.getItem(writtenDraftKey(order.id, kind)) || 'null')
-      return savedDraft?.localPhotosOmitted ? 'Se recuperaron los textos y las fotos de la OT. Vuelve a agregar las fotos del equipo que no cupieron en el borrador.' : null
+      return savedDraft?.localPhotosOmitted ? 'Se recuperaron los textos y las fotos de la OT. Vuelve a agregar las fotos del equipo que no cupieron en el borrador.' : savedDraft?.photoEditsOmitted ? 'Se recuperaron los textos y las fotos de la OT. Vuelve a aplicar los recortes y giros que no cupieron en el borrador.' : null
     } catch { return null }
   })
   const [report, setReport] = useState<WrittenReport>(() => {
@@ -40,8 +40,9 @@ export function useWrittenReportDraft(order: PhotoReportTarget, kind: WrittenRep
       setSaved('full')
     } catch {
       try {
-        localStorage.setItem(key, JSON.stringify({ version: 1, localPhotosOmitted: report.photos.some((p) => p.id.startsWith('local_')), report: { ...report, photos: report.photos.filter((p) => !p.id.startsWith('local_')) } }))
-        setSaved(report.photos.some((p) => p.id.startsWith('local_')) ? 'lite' : 'full')
+        const editsOmitted = report.photos.some(p => p.editedDataUri)
+        localStorage.setItem(key, JSON.stringify({ version: 1, localPhotosOmitted: report.photos.some((p) => p.id.startsWith('local_')), photoEditsOmitted: editsOmitted, report: { ...report, photos: report.photos.filter((p) => !p.id.startsWith('local_')).map(({ editedDataUri: _edited, edit: _edit, ...photo }) => photo) } }))
+        setSaved(report.photos.some((p) => p.id.startsWith('local_')) || editsOmitted ? 'lite' : 'full')
       } catch { setSaved('none') }
     }
   }, [report, order.id, kind])
@@ -70,7 +71,7 @@ export function useWrittenReportDraft(order: PhotoReportTarget, kind: WrittenRep
     setReport((current) => {
       if (current.photos.some((p) => p.id === photo.id && p.id !== previousId)) return current
       return { ...current, photos: current.photos.map((p) => p.id === previousId
-        ? { ...p, id: photo.id, name: photo.nombre, dataUri: undefined } : p) }
+        ? { ...p, id: photo.id, name: photo.nombre, dataUri: undefined, editedDataUri: undefined, edit: undefined } : p) }
     })
   }
   async function addLocal(files: FileList | null, replacingId?: string) {
@@ -127,9 +128,13 @@ export function useWrittenReportDraft(order: PhotoReportTarget, kind: WrittenRep
       if (mounted.current && !controller.signal.aborted) setError(reason instanceof Error ? reason.message : 'No se pudo generar el informe.')
     } finally { if (mounted.current) setGenerating(false) }
   }
-  const sourceOf = useCallback((photo: WrittenPhoto) => photo.dataUri || gallery.find((p) => p.id === photo.id)?.thumbnail || '', [gallery])
+  const originalSourceOf = useCallback((photo: WrittenPhoto) => photo.dataUri || gallery.find((p) => p.id === photo.id)?.imagen || gallery.find((p) => p.id === photo.id)?.thumbnail || '', [gallery])
+  const sourceOf = useCallback((photo: WrittenPhoto) => photo.editedDataUri || photo.dataUri || gallery.find((p) => p.id === photo.id)?.thumbnail || '', [gallery])
   return { report, setReport, saved, notice, gallery, loadingPhotos, photoError, error, adding, generating, reportUrl,
-    togglePhoto, replacePhoto, addLocal, movePhoto, generate, sourceOf, reloadPhotos: () => setReload((value) => value + 1),
+    togglePhoto, replacePhoto, addLocal, movePhoto, generate, sourceOf, originalSourceOf,
+    applyPhotoEdit: (id: string, edit: PhotoEdit, editedDataUri: string) => setReport(current => ({ ...current, photos: current.photos.map(photo => photo.id === id ? { ...photo, edit, editedDataUri } : photo) })),
+    restorePhoto: (id: string) => setReport(current => ({ ...current, photos: current.photos.map(photo => photo.id === id ? { ...photo, edit: undefined, editedDataUri: undefined } : photo) })),
+    reloadPhotos: () => setReload((value) => value + 1),
     startOver: () => {
       if (generating || adding) return
       setReport(newWrittenReport(order)); setError(null); setNotice(null)

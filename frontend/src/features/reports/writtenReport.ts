@@ -1,6 +1,7 @@
 import { postJson } from '../../shared/api/client'
 import type { PhotoReportResult } from './api'
 import type { PhotoReportTarget } from './usePhotoReportDraft'
+import { clampCrop, type PhotoEdit } from './photoEditing'
 
 export const CONTROL_REPORTS = [
   { id: 'weekly', label: 'Reporte semanal de avance', hint: 'Resumen del período, avance general, actividades y fotos de apoyo.' },
@@ -20,7 +21,7 @@ export const PROGRESS_TEMPLATES = [
   { id: 'avance_dossier', label: 'Dossier de campo', hint: 'Paneles de dos fotos con sus explicaciones al lado.' },
 ] as const
 export type ProgressTemplate = typeof PROGRESS_TEMPLATES[number]['id']
-export interface WrittenPhoto { id: string; name: string; title: string; description: string; dataUri?: string }
+export interface WrittenPhoto { id: string; name: string; title: string; description: string; dataUri?: string; editedDataUri?: string; edit?: PhotoEdit }
 export interface ReportActivity { item: string; detail: string; status: string }
 export interface WrittenReport {
   client: string; order: string; structure: string; period: string; date: string; subject: string
@@ -69,9 +70,21 @@ export function restoreWrittenReport(raw: string | null, order: PhotoReportTarge
       const photo = p as Record<string, unknown>
       if (typeof photo.id !== 'string' || !photo.id || photo.id.length > 200 || seen.has(photo.id)) return []
       const dataUri = typeof photo.dataUri === 'string' && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(photo.dataUri) && photo.dataUri.length <= 17_000_000 ? photo.dataUri : undefined
+      const editedDataUri = typeof photo.editedDataUri === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(photo.editedDataUri) && photo.editedDataUri.length <= 17_000_000 ? photo.editedDataUri : undefined
+      let edit: PhotoEdit | undefined
+      if (editedDataUri && photo.edit && typeof photo.edit === 'object') {
+        const saved = photo.edit as Record<string, unknown>
+        if ([0, 90, 180, 270].includes(saved.rotation as number)) {
+          const crop = saved.crop as Record<string, unknown> | null
+          if (crop === null) edit = { rotation: saved.rotation as PhotoEdit['rotation'], crop: null }
+          else if (crop && ['x', 'y', 'width', 'height'].every(key => typeof crop[key] === 'number' && Number.isFinite(crop[key]))) {
+            edit = { rotation: saved.rotation as PhotoEdit['rotation'], crop: clampCrop(crop as unknown as NonNullable<PhotoEdit['crop']>) }
+          }
+        }
+      }
       if (photo.id.startsWith('local_') && (!dataUri || ++locals > 4)) return []
       seen.add(photo.id)
-      return [{ id: photo.id, name: safeText(photo.name, 100), title: safeText(photo.title, 150), description: safeText(photo.description, 600), ...(dataUri ? { dataUri } : {}) }]
+      return [{ id: photo.id, name: safeText(photo.name, 100), title: safeText(photo.title, 150), description: safeText(photo.description, 600), ...(dataUri ? { dataUri } : {}), ...(editedDataUri ? { editedDataUri, edit } : {}) }]
     })
     initial.activities = (Array.isArray(report.activities) ? report.activities : []).slice(0, 40).filter((row: unknown) => row && typeof row === 'object').map((row: Record<string, unknown>) => ({ item: safeText(row.item, 150), detail: safeText(row.detail, 1000), status: safeText(row.status, 100) }))
     if (typeof report.cropBottom === 'number' && Number.isFinite(report.cropBottom) && report.cropBottom >= 0 && report.cropBottom <= 40) initial.cropBottom = report.cropBottom
@@ -82,7 +95,7 @@ export function restoreWrittenReport(raw: string | null, order: PhotoReportTarge
 
 export function reportContent(report: WrittenReport) {
   // Local image bytes are sent only when generating, never on a preview request.
-  return { ...report, photos: report.photos.map(({ id, title, description }) => ({ id, title, description })) }
+  return { ...report, photos: report.photos.map(({ id, title, description, editedDataUri }) => ({ id, title, description, ...(editedDataUri ? { prepared: true } : {}) })) }
 }
 export async function previewWrittenReport(id: number, kind: WrittenReportKind, report: WrittenReport, signal: AbortSignal) {
   const response = await postJson<{ data: { html_report: string } }>(`/api/v1/production/orders/${id}/report-preview`, { kind, report: reportContent(report) }, signal)
@@ -91,7 +104,7 @@ export async function previewWrittenReport(id: number, kind: WrittenReportKind, 
 export async function generateWrittenReport(id: number, kind: WrittenReportKind, report: WrittenReport, signal?: AbortSignal) {
   const selected_images = report.photos.map((photo) => ({
     process_name: 'AVANCE', image_id: photo.id, image_label: (photo.name || photo.title || 'Fotografía').slice(0, 100),
-    ...(photo.dataUri ? { data_uri: photo.dataUri } : {}),
+    ...(photo.editedDataUri || photo.dataUri ? { data_uri: photo.editedDataUri || photo.dataUri } : {}),
   }))
   const endpoint = isControlReport(kind) ? `control-report/${kind}` : kind === 'progress' ? 'progress-report' : 'production-report'
   const response = await postJson<{ data: PhotoReportResult }>(`/api/v1/production/orders/${id}/${endpoint}`, {

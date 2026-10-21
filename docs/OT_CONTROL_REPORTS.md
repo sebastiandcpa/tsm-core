@@ -19,6 +19,8 @@ Los datos de cliente, número y descripción se precargan de la OT. Período, lo
 
 El recorte inferior es ajustable entre 0 y 40 % (12 % inicial). Se aplica a la copia usada para generar el documento después de validar la imagen y su pertenencia a la OT. La vista previa aplica el mismo porcentaje. No altera ni reemplaza el original en Drive.
 
+En cada fotografía, **Recortar / girar** abre el mismo editor de las plantillas anteriores: selección libre, proporciones, giro a izquierda/derecha, restauración y Aplicar. La edición queda en el borrador y se envía como copia; no reemplaza el original. Las fotos ya editadas no reciben un segundo recorte inferior automático. Al cambiar una foto se conserva el título y la explicación, pero se descartan los ajustes de la imagen reemplazada.
+
 ## Logística
 
 `GET /api/v1/production/orders/:id/control-report-source` consulta los packing lists activos de la OT. Con `packing_list_id` devuelve marca, cantidad, descripción/ubicación y perfil del listado seleccionado. Se comprueba que pertenezca a la OT antes de entregar sus componentes.

@@ -2262,7 +2262,8 @@ def _build_photo_report(order_id, progress_report=None, control_kind=None):
                 try:
                     if image_id in client_images:
                         image = photo_reports._open_validated_image(client_images[image_id])
-                        if control_kind and progress_report['cropBottom']:
+                        prepared = control_kind and any(p['id'] == image_id and p.get('prepared') for p in progress_report['photos'])
+                        if control_kind and progress_report['cropBottom'] and not prepared:
                             cropped = image.crop((0, 0, image.width, max(1, round(image.height * (1 - progress_report['cropBottom'] / 100)))))
                             image.close()
                             image = cropped
