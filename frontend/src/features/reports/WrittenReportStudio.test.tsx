@@ -36,24 +36,18 @@ function backend() {
 const edit = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } })
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); localStorage.clear() })
 
-it('separa los tres tipos y conserva el acceso a los tres formatos actuales', async () => {
+it('conserva los tres formatos actuales en su grupo por propósito', async () => {
   backend()
-  const actor = userEvent.setup()
   render(<MemoryRouter initialEntries={['/orders/2026-0184/informes']}><Routes><Route path="/orders/:orderId/informes" element={<OrderReportsPage />} /></Routes></MemoryRouter>)
   const groups = await screen.findByRole('region', { name: 'Tipos de informe' })
   expect(screen.getByRole('link', { name: 'Volver a la OT' }).getAttribute('href')).toBe('/orders/2026-0184')
-  for (const [title, path, content] of [
-    ['Fabricación por proceso', '/orders/2026-0184/reporte-fotografico', 'Fotografías por proceso'],
-    ['Avance fotográfico', '/orders/2026-0184/informes/avance-fotografico', 'Fotos con título y explicación'],
-    ['Informe de producción', '/orders/2026-0184/informes/produccion', 'Trabajos realizados y estado'],
+  for (const [title, path, purpose] of [
+    ['Fabricación por proceso', '/orders/2026-0184/reporte-fotografico', 'Registro fotográfico'],
+    ['Avance fotográfico', '/orders/2026-0184/informes/avance-fotografico', 'Registro fotográfico'],
+    ['Informe de producción', '/orders/2026-0184/informes/produccion', 'Avance del trabajo'],
   ]) {
-    const choice = within(groups).getByRole('button', { name: new RegExp(title) })
-    await actor.click(choice)
-    expect(choice.getAttribute('aria-pressed')).toBe('true')
-    expect(within(groups).getAllByRole('button').filter(button => button.getAttribute('aria-pressed') === 'true')).toHaveLength(1)
-    expect(within(groups).getByRole('heading', { name: title })).toBeTruthy()
-    expect(within(groups).getByText(content)).toBeTruthy()
-    expect(within(groups).getByRole('link', { name: 'Preparar informe' }).getAttribute('href')).toBe(path)
+    const purposeGroup = within(groups).getByRole('region', { name: purpose })
+    expect(within(purposeGroup).getByRole('link', { name: new RegExp(title) }).getAttribute('href')).toBe(path)
   }
 })
 

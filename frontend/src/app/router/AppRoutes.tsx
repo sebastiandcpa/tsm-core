@@ -33,6 +33,7 @@ const HoursComparisonPage = lazy(() => import('../../features/hours-comparison/H
 const PhotoReportStudioPage = lazy(() => import('../../features/reports/PhotoReportStudio').then((module) => ({ default: module.PhotoReportStudioPage })))
 const OrderReportsPage = lazy(() => import('../../features/reports/OrderReportsPage').then((module) => ({ default: module.OrderReportsPage })))
 const WrittenReportPage = lazy(() => import('../../features/reports/OrderReportsPage').then((module) => ({ default: module.WrittenReportPage })))
+const ControlReportPage = lazy(() => import('../../features/reports/OrderReportsPage').then((module) => ({ default: module.ControlReportPage })))
 
 function RequirePermission({ permission, also = [], children }: { permission: string; also?: string[]; children: ReactNode }) {
   const allowed = useCan(permission)
@@ -63,6 +64,10 @@ export function AppRoutes() {
     <Route path="/orders/:orderId/informes" element={<RequirePermission permission="reports.generate"><OrderReportsPage /></RequirePermission>} />
     <Route path="/orders/:orderId/informes/avance-fotografico" element={<RequirePermission permission="reports.generate"><WrittenReportPage kind="progress" /></RequirePermission>} />
     <Route path="/orders/:orderId/informes/produccion" element={<RequirePermission permission="reports.generate"><WrittenReportPage kind="production" /></RequirePermission>} />
+    <Route path="/orders/:orderId/informes/control/semanal" element={<RequirePermission permission="reports.generate"><ControlReportPage kind="weekly" /></RequirePermission>} />
+    <Route path="/orders/:orderId/informes/control/evidencia" element={<RequirePermission permission="reports.generate"><ControlReportPage kind="evidence" /></RequirePermission>} />
+    <Route path="/orders/:orderId/informes/control/fabricacion" element={<RequirePermission permission="reports.generate"><ControlReportPage kind="manufacturing" /></RequirePermission>} />
+    <Route path="/orders/:orderId/informes/control/logistica" element={<RequirePermission permission="reports.generate"><ControlReportPage kind="logistics" /></RequirePermission>} />
 
     <Route path="/production" element={<RequirePermission permission="production.tracking.view"><ProductionPage /></RequirePermission>} />
     <Route path="/production/tracking" element={<RequirePermission permission="production.tracking.view"><Navigate to="/production" replace /></RequirePermission>} />

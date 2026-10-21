@@ -1,0 +1,7 @@
+.control-source-name{margin-top:14px!important;overflow-wrap:anywhere}
+.control-component-editor{margin-top:18px;padding-top:16px;border-top:1px solid var(--tsm-border)}
+.control-bulk{margin-top:20px;padding-top:14px;border-top:1px solid var(--tsm-border);font-size:12px}
+.control-bulk summary{cursor:pointer;font-weight:600;padding:4px 0}
+.control-bulk p,.control-import-confirm p{line-height:1.5;color:var(--tsm-fg-subtle)}
+.control-bulk .written-field{margin-top:12px}
+.control-import-confirm{margin-top:10px;padding:12px;background:var(--tsm-bg-surface-subtle)}

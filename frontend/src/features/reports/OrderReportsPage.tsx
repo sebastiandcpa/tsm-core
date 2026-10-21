@@ -1,12 +1,13 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { getOrder } from '../orders/api'
-import { orderPath, orderReportsPath, photoReportPath, productionReportPath, progressReportPath, useOrderRef } from '../orders/orderRef'
+import { CONTROL_REPORT_PATHS, orderPath, orderReportsPath, photoReportPath, productionReportPath, progressReportPath, useOrderRef } from '../orders/orderRef'
 import { ApiErrorState, LoadingState } from '../../shared/ui/PageState'
 import { Icon } from '../../shared/ui/Icon'
 import type { PhotoReportTarget } from './usePhotoReportDraft'
 import { WrittenReportStudio } from './WrittenReportStudio'
-import type { WrittenReportKind } from './writtenReport'
+import { CONTROL_REPORTS, type ControlReportKind, type WrittenReportKind } from './writtenReport'
+import { ControlReportStudio } from './ControlReportStudio'
 import './reports.css'
 import './writtenReports.css'
 import '../../styles/order-document-workspace.css'
@@ -15,6 +16,37 @@ export const REPORT_GROUPS = [
   { title: 'Fabricación por proceso', description: 'Fotografías agrupadas por las etapas de fabricación.', formats: 'Por proceso · Formato controlado · Mosaico', path: photoReportPath },
   { title: 'Avance fotográfico', description: 'Explica para qué sirve el material o qué trabajo se está realizando en cada foto.', formats: 'Fichas enmarcadas · Formato de control · Dossier de campo', path: progressReportPath },
   { title: 'Informe de producción', description: 'Cuenta el avance, los trabajos realizados y cómo continuará la producción.', formats: 'Sin fotos · Responsables opcionales', path: productionReportPath },
+] as const
+
+// Group by the document's purpose, rather than by when its template was added.
+const REPORT_CATALOG = [
+  {
+    title: 'Avance del trabajo', hint: 'Qué se hizo durante el período.',
+    reports: [
+      { title: CONTROL_REPORTS[0].label, description: 'Resumen del avance, porcentaje del lote, actividades y fotos de apoyo.', format: 'Texto y fotos', path: CONTROL_REPORT_PATHS.weekly },
+      { title: REPORT_GROUPS[2].title, description: 'Avance, trabajos realizados y próximos pasos, con responsables opcionales.', format: 'Solo texto', path: productionReportPath },
+    ],
+  },
+  {
+    title: 'Registro fotográfico', hint: 'Cómo mostrar el trabajo en imágenes.',
+    reports: [
+      { title: CONTROL_REPORTS[1].label, description: 'Fichas de dos fotos por página, cada una con su explicación.', format: '2 fotos por página', path: CONTROL_REPORT_PATHS.evidence },
+      { title: REPORT_GROUPS[1].title, description: 'Explica cada foto y elige fichas, formato de control o dossier.', format: '3 diseños por foto', path: progressReportPath },
+      { title: REPORT_GROUPS[0].title, description: 'Agrupa las fotos y las descripciones por etapa de fabricación.', format: '3 diseños por proceso', path: photoReportPath },
+    ],
+  },
+  {
+    title: 'Estado de fabricación', hint: 'En qué punto se encuentra el lote.',
+    reports: [
+      { title: CONTROL_REPORTS[2].label, description: 'Porcentaje general, situación por grupo de componentes y siguiente etapa.', format: 'Solo texto', path: CONTROL_REPORT_PATHS.manufacturing },
+    ],
+  },
+  {
+    title: 'Materiales y logística', hint: 'Disponibilidad y pendientes de material.',
+    reports: [
+      { title: CONTROL_REPORTS[3].label, description: 'Importa el packing list de Producción y completa la disponibilidad y el seguimiento.', format: 'Packing list', path: CONTROL_REPORT_PATHS.logistics },
+    ],
+  },
 ] as const
 
 function ReportOrderPage({ title, path, children }: { title: string; path: (number: string) => string; children: (order: PhotoReportTarget) => ReactNode }) {
@@ -48,25 +80,15 @@ export function OrderReportsPage() {
 }
 
 function OrderReportLibrary({ order }: { order: PhotoReportTarget }) {
-  const [selected, setSelected] = useState(0)
-  const group = REPORT_GROUPS[selected]
-  const contents = [
-    ['Datos de la OT', 'Fotografías por proceso', 'Descripción de cada etapa'],
-    ['Resumen del periodo', 'Fotos con título y explicación', 'Diseño del registro fotográfico'],
-    ['Avance del periodo', 'Trabajos realizados y estado', 'Próximas actividades y comentarios', 'Responsables opcionales'],
-  ][selected]
   return <section className="report-library" aria-label="Tipos de informe">
-    <header className="report-library__head"><h2>Preparar un informe</h2><p>Elige el contenido que necesitas presentar.</p></header>
-    <div className="report-library__body">
-      <nav className="report-library__types" aria-label="Elegir contenido del informe">{REPORT_GROUPS.map((item, index) => <button type="button" key={item.title} className={selected === index ? 'is-selected' : ''} aria-pressed={selected === index} aria-controls="report-library-selection" onClick={() => setSelected(index)}>
-        <Icon name={index === 2 ? 'document' : 'image'} /><span><strong>{item.title}</strong><small>{index === 0 ? 'Evidencia por etapas' : index === 1 ? 'Cada foto con su explicación' : 'Avance escrito, sin fotografías'}</small></span><Icon name="chevron" />
-      </button>)}</nav>
-      <div className="report-library__selection" id="report-library-selection">
-        <div className="report-library__description"><h3>{group.title}</h3><p>{group.description}</p><h4>Contenido del documento</h4><ul>{contents.map(item => <li key={item}><Icon name="check" />{item}</li>)}</ul></div>
-        <div className="report-library__formats"><h4>{selected === 2 ? 'Presentación' : 'Diseños disponibles'}</h4>{group.formats.split(' · ').map(item => <span key={item}>{item}</span>)}</div>
-        <div className="report-library__action"><span>El contenido se completa en el editor.</span><Link className="button button--primary" to={group.path(order.number)}>Preparar informe</Link></div>
-      </div>
-    </div>
+    <header className="report-library__head"><h2>¿Qué necesitas informar?</h2><p>Elige un formato según lo que necesitas comunicar.</p></header>
+    <div className="report-catalog">{REPORT_CATALOG.map(group => <section className="report-catalog__group" key={group.title} aria-label={group.title}>
+      <header className="report-catalog__purpose"><h3>{group.title}</h3><p>{group.hint}</p></header>
+      <ul className="report-catalog__options">{group.reports.map(report => <li key={report.title}><Link className="report-catalog__option" to={report.path(order.number)}>
+        <span className="report-catalog__copy"><strong>{report.title}</strong><span>{report.description}</span></span>
+        <span className="report-catalog__format">{report.format}</span><Icon name="chevron" />
+      </Link></li>)}</ul>
+    </section>)}</div>
     <footer className="report-library__footer"><Icon name="history" /><span>Cada tipo conserva su propio borrador en este navegador para esta OT.</span></footer>
   </section>
 }
@@ -74,4 +96,9 @@ function OrderReportLibrary({ order }: { order: PhotoReportTarget }) {
 export function WrittenReportPage({ kind }: { kind: WrittenReportKind }) {
   const title = kind === 'progress' ? 'Avance fotográfico' : 'Informe de producción'
   return <ReportOrderPage title={title} path={kind === 'progress' ? progressReportPath : productionReportPath}>{(order) => <WrittenReportStudio key={`${kind}-${order.id}`} kind={kind} order={order} />}</ReportOrderPage>
+}
+
+export function ControlReportPage({ kind }: { kind: ControlReportKind }) {
+  const title = CONTROL_REPORTS.find(item => item.id === kind)!.label
+  return <ReportOrderPage title={title} path={CONTROL_REPORT_PATHS[kind]}>{order => <ControlReportStudio key={`${kind}-${order.id}`} kind={kind} order={order} />}</ReportOrderPage>
 }

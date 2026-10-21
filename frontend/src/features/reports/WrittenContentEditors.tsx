@@ -72,30 +72,30 @@ export function ProgressPhotoEditor({ draft }: { draft: Draft }) {
   </section>
 }
 
-export function ProductionActivitiesEditor({ draft }: { draft: Draft }) {
+export function ProductionActivitiesEditor({ draft, labels }: { draft: Draft; labels?: { heading: string; item: string; detail: string; status: string } }) {
   const { report, setReport } = draft
   const [selected, setSelected] = useState(0)
   const index = Math.min(selected, Math.max(0, report.activities.length - 1))
   const row = report.activities[index]
-  return <section className="written-section" aria-label="Trabajos realizados">
-    <div className="written-section-heading"><h2>Trabajos realizados <span>{report.activities.length} / 40</span></h2><button type="button" className="button button--secondary" disabled={report.activities.length >= 40} onClick={() => {
+  return <section className="written-section" aria-label={labels?.heading || 'Trabajos realizados'}>
+    <div className="written-section-heading"><h2>{labels?.heading || 'Trabajos realizados'} <span>{report.activities.length} / 40</span></h2><button type="button" className="button button--secondary" disabled={report.activities.length >= 40} onClick={() => {
       setSelected(report.activities.length)
       setReport((current) => current.activities.length >= 40 ? current : { ...current, activities: [...current.activities, { item: '', detail: '', status: '' }] })
-    }}><Icon name="add" /> Agregar trabajo</button></div>
-    {!row ? <p>Agrega un trabajo para explicar qué se avanzó y en qué estado quedó.</p> : <>
-      <label className="written-field"><span>Trabajo a editar</span><select value={index} onChange={(event) => setSelected(Number(event.target.value))}>
+    }}><Icon name="add" /> {labels ? 'Agregar registro' : 'Agregar trabajo'}</button></div>
+    {!row ? <p>{labels ? 'Agrega una referencia para completar el detalle del informe.' : 'Agrega un trabajo para explicar qué se avanzó y en qué estado quedó.'}</p> : <>
+      <label className="written-field"><span>{labels ? 'Registro a editar' : 'Trabajo a editar'}</span><select value={index} onChange={(event) => setSelected(Number(event.target.value))}>
         {report.activities.map((item, i) => <option key={i} value={i}>{String(i + 1).padStart(2, '0')} · {item.item || 'Sin nombre'}</option>)}
       </select></label>
       {(['item', 'detail', 'status'] as const).map((key) => {
         const change = (value: string) => setReport((current) => ({ ...current, activities: current.activities.map((item, i) => i === index ? { ...item, [key]: value } : item) }))
-        return <label className="written-field" key={key}><span>{key === 'item' ? 'Trabajo / componente' : key === 'detail' ? 'Qué se avanzó' : 'Estado'} {index + 1}</span>
+        return <label className="written-field" key={key}><span>{labels?.[key] || (key === 'item' ? 'Trabajo / componente' : key === 'detail' ? 'Qué se avanzó' : 'Estado')} {index + 1}</span>
           {key === 'detail' ? <textarea rows={3} value={row[key]} maxLength={1000} onChange={(event) => change(event.target.value)} /> : <input value={row[key]} maxLength={key === 'item' ? 150 : 100} placeholder={key === 'status' ? 'Ej. En proceso' : ''} onChange={(event) => change(event.target.value)} />}
         </label>
       })}
       <button type="button" className="studio-link" onClick={() => {
         setReport((current) => ({ ...current, activities: current.activities.filter((_, i) => i !== index) }))
         setSelected(Math.max(0, index - 1))
-      }}>Quitar trabajo {index + 1}</button>
+      }}>{labels ? 'Quitar registro' : 'Quitar trabajo'} {index + 1}</button>
     </>}
   </section>
 }

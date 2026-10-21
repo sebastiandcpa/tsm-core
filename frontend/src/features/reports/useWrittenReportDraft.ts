@@ -3,7 +3,7 @@ import { getOrderPhotos, type OtPhoto } from './api'
 import { MAX_LOCAL_PHOTOS, nextLocalPhotoId, readLocalPhoto } from './photoEditing'
 import { preparePhotoReportDocument } from './photoReportDocument'
 import type { PhotoReportTarget } from './usePhotoReportDraft'
-import { generateWrittenReport, newWrittenReport, restoreWrittenReport, writtenDraftKey, type WrittenPhoto, type WrittenReport, type WrittenReportKind } from './writtenReport'
+import { generateWrittenReport, hasReportPhotos, newWrittenReport, restoreWrittenReport, writtenDraftKey, type WrittenPhoto, type WrittenReport, type WrittenReportKind } from './writtenReport'
 
 export function useWrittenReportDraft(order: PhotoReportTarget, kind: WrittenReportKind) {
   const [notice, setNotice] = useState<string | null>(() => {
@@ -18,7 +18,7 @@ export function useWrittenReportDraft(order: PhotoReportTarget, kind: WrittenRep
   })
   const [saved, setSaved] = useState<'full' | 'lite' | 'none'>('full')
   const [gallery, setGallery] = useState<OtPhoto[]>([])
-  const [loadingPhotos, setLoadingPhotos] = useState(kind === 'progress')
+  const [loadingPhotos, setLoadingPhotos] = useState(hasReportPhotos(kind))
   const [photoError, setPhotoError] = useState<string | null>(null)
   const [reload, setReload] = useState(0)
   const [error, setError] = useState<string | null>(null)
@@ -48,7 +48,7 @@ export function useWrittenReportDraft(order: PhotoReportTarget, kind: WrittenRep
   useEffect(() => () => { if (reportUrl) URL.revokeObjectURL(reportUrl) }, [reportUrl])
 
   useEffect(() => {
-    if (kind !== 'progress') return
+    if (!hasReportPhotos(kind)) return
     const controller = new AbortController()
     setLoadingPhotos(true)
     setPhotoError(null)

@@ -2,7 +2,18 @@ import { postJson } from '../../shared/api/client'
 import type { PhotoReportResult } from './api'
 import type { PhotoReportTarget } from './usePhotoReportDraft'
 
-export type WrittenReportKind = 'progress' | 'production'
+export const CONTROL_REPORTS = [
+  { id: 'weekly', label: 'Reporte semanal de avance', hint: 'Resumen del período, avance general, actividades y fotos de apoyo.' },
+  { id: 'evidence', label: 'Evidencia fotográfica', hint: 'Fotografías enmarcadas, dos por página, con su explicación.' },
+  { id: 'manufacturing', label: 'Estado de fabricación', hint: 'Avance del lote y situación de los grupos de componentes.' },
+  { id: 'logistics', label: 'Estado logístico', hint: 'Disponibilidad de materiales y detalle del packing list de Producción.' },
+] as const
+export type ControlReportKind = typeof CONTROL_REPORTS[number]['id']
+export type WrittenReportKind = 'progress' | 'production' | ControlReportKind
+export const isControlReport = (kind: WrittenReportKind): kind is ControlReportKind => CONTROL_REPORTS.some(item => item.id === kind)
+export const hasReportPhotos = (kind: WrittenReportKind) => kind === 'progress' || kind === 'weekly' || kind === 'evidence'
+export const SUPPLY_STATES = ['Por confirmar', 'Disponible', 'Parcial', 'Pendiente', 'No aplica'] as const
+export interface ReportComponent { mark: string; quantity: string; detail: string; profile: string; status: typeof SUPPLY_STATES[number] }
 export const PROGRESS_TEMPLATES = [
   { id: 'avance_fichas', label: 'Fichas enmarcadas', hint: 'Una ficha por foto, con número, imagen y explicación.' },
   { id: 'avance_control', label: 'Formato de control', hint: 'Registro continuo con fotografía y descripción en columnas.' },
@@ -16,10 +27,13 @@ export interface WrittenReport {
   summary: string; pending: string; next: string; notes: string
   preparedBy: string; validatedBy: string; showPreparedBy: boolean; showValidatedBy: boolean
   template: ProgressTemplate; photos: WrittenPhoto[]; activities: ReportActivity[]
+  lot: string; progressPercent: string; cropBottom: number; photoContext: string
+  scope: string; criteria: string; packingName: string; components: ReportComponent[]
 }
 export const WRITTEN_LIMITS = {
   client: 200, order: 50, structure: 500, period: 100, date: 20, subject: 500,
   summary: 2000, pending: 2000, next: 2000, notes: 3000, preparedBy: 150, validatedBy: 150,
+  lot: 150, progressPercent: 10, photoContext: 1000, scope: 2000, criteria: 2000, packingName: 200,
 } as const
 export type WrittenTextField = keyof typeof WRITTEN_LIMITS
 export const writtenDraftKey = (id: number, kind: WrittenReportKind) => `tsm.informe.${kind}.v1.${id}`
@@ -30,6 +44,7 @@ export function newWrittenReport(order: PhotoReportTarget): WrittenReport {
     date: new Intl.DateTimeFormat('es-PE', { timeZone: 'America/Lima' }).format(new Date()), subject: '',
     summary: '', pending: '', next: '', notes: '', preparedBy: '', validatedBy: '',
     showPreparedBy: true, showValidatedBy: true, template: 'avance_fichas', photos: [], activities: [],
+    lot: '', progressPercent: '', cropBottom: 12, photoContext: '', scope: '', criteria: '', packingName: '', components: [],
   }
 }
 const safeText = (value: unknown, limit: number) => typeof value === 'string' ? value.slice(0, limit) : ''
@@ -59,6 +74,8 @@ export function restoreWrittenReport(raw: string | null, order: PhotoReportTarge
       return [{ id: photo.id, name: safeText(photo.name, 100), title: safeText(photo.title, 150), description: safeText(photo.description, 600), ...(dataUri ? { dataUri } : {}) }]
     })
     initial.activities = (Array.isArray(report.activities) ? report.activities : []).slice(0, 40).filter((row: unknown) => row && typeof row === 'object').map((row: Record<string, unknown>) => ({ item: safeText(row.item, 150), detail: safeText(row.detail, 1000), status: safeText(row.status, 100) }))
+    if (typeof report.cropBottom === 'number' && Number.isFinite(report.cropBottom) && report.cropBottom >= 0 && report.cropBottom <= 40) initial.cropBottom = report.cropBottom
+    initial.components = (Array.isArray(report.components) ? report.components : []).slice(0, 1000).filter((row: unknown) => row && typeof row === 'object').map((row: Record<string, unknown>) => ({ mark: safeText(row.mark, 150), quantity: safeText(row.quantity, 30), detail: safeText(row.detail, 600), profile: safeText(row.profile, 150), status: SUPPLY_STATES.includes(row.status as ReportComponent['status']) ? row.status as ReportComponent['status'] : 'Por confirmar' }))
   } catch { /* An unreadable draft must never prevent opening an OT. */ }
   return initial
 }
@@ -76,8 +93,9 @@ export async function generateWrittenReport(id: number, kind: WrittenReportKind,
     process_name: 'AVANCE', image_id: photo.id, image_label: (photo.name || photo.title || 'Fotografía').slice(0, 100),
     ...(photo.dataUri ? { data_uri: photo.dataUri } : {}),
   }))
-  const response = await postJson<{ data: PhotoReportResult }>(`/api/v1/production/orders/${id}/${kind === 'progress' ? 'progress-report' : 'production-report'}`, {
-    report: reportContent(report), ...(kind === 'progress' ? { selected_images } : {}),
+  const endpoint = isControlReport(kind) ? `control-report/${kind}` : kind === 'progress' ? 'progress-report' : 'production-report'
+  const response = await postJson<{ data: PhotoReportResult }>(`/api/v1/production/orders/${id}/${endpoint}`, {
+    report: reportContent(report), ...(hasReportPhotos(kind) ? { selected_images } : {}),
   }, signal)
   return response.data
 }

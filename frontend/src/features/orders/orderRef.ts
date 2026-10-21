@@ -36,6 +36,13 @@ export function productionReportPath(reference: string | number): string {
   return `${orderReportsPath(reference)}/produccion`
 }
 
+export const CONTROL_REPORT_PATHS = {
+  weekly: (reference: string | number) => `${orderReportsPath(reference)}/control/semanal`,
+  evidence: (reference: string | number) => `${orderReportsPath(reference)}/control/evidencia`,
+  manufacturing: (reference: string | number) => `${orderReportsPath(reference)}/control/fabricacion`,
+  logistics: (reference: string | number) => `${orderReportsPath(reference)}/control/logistica`,
+}
+
 export function productionOrderPath(reference: string | number): string {
   return `/production/orders/${encodeURIComponent(String(reference))}`
 }

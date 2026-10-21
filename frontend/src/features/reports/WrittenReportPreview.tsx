@@ -56,6 +56,28 @@ export function WrittenReportPreview({ orderId, kind, report, sourceOf }: {
     const doc = frame.current?.contentDocument
     if (!doc) return
     const update = () => setHeight(Math.ceil(doc.querySelector('article')?.getBoundingClientRect().height || 1123) + 2)
+    // Crop only the preview pixels. Generation applies the same crop to the
+    // validated source image; neither path changes the OT's original photo.
+    for (const image of doc.querySelectorAll<HTMLImageElement>('img[data-crop-bottom]')) {
+      const crop = Number(image.dataset.cropBottom)
+      if (!crop) continue
+      const apply = () => {
+        if (!image.naturalWidth || image.dataset.cropApplied) return
+        const canvas = doc.createElement('canvas')
+        canvas.width = image.naturalWidth
+        canvas.height = Math.max(1, Math.round(image.naturalHeight * (1 - crop / 100)))
+        const ctx = canvas.getContext('2d')
+        if (!ctx) return
+        try {
+          ctx.drawImage(image, 0, 0)
+          const data = canvas.toDataURL('image/jpeg', .9)
+          image.dataset.cropApplied = 'true'
+          image.src = data
+        } catch { /* A failed preview crop must not hide the photo. */ }
+      }
+      if (image.complete) apply()
+      else image.addEventListener('load', apply, { once: true })
+    }
     update()
     void doc.fonts?.ready.then(update)
   }

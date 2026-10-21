@@ -44,6 +44,9 @@ from read_models.dashboard_read_model import (
 )
 from services.photo_report_builder import REPORT_TEMPLATES, TEMPLATE_BY_PROCESS, build_photo_report_html
 from services.written_report_builder import validate_written_report, build_written_report_html
+from services.control_report_builder import (
+    COMPONENT_LIMIT, CONTROL_REPORTS, PHOTO_KINDS, build_control_report_html, validate_control_report,
+)
 from services.auth_security_service import (
     authenticate,
     complete_admin_password_reset,
@@ -2008,7 +2011,7 @@ def generate_photo_report(order_id):
         _report_slots.release()
 
 
-def _build_photo_report(order_id, progress_report=None):
+def _build_photo_report(order_id, progress_report=None, control_kind=None):
     if photo_reports.Image is None:
         return api_error(
             'IMAGE_LIBRARY_UNAVAILABLE',
@@ -2259,6 +2262,10 @@ def _build_photo_report(order_id, progress_report=None):
                 try:
                     if image_id in client_images:
                         image = photo_reports._open_validated_image(client_images[image_id])
+                        if control_kind and progress_report['cropBottom']:
+                            cropped = image.crop((0, 0, image.width, max(1, round(image.height * (1 - progress_report['cropBottom'] / 100)))))
+                            image.close()
+                            image = cropped
                         encoded, encoded_size = photo_reports._prepare_report_image(
                             image, already_cropped=True,
                         )
@@ -2271,6 +2278,10 @@ def _build_photo_report(order_id, progress_report=None):
                             thread_service, image_id,
                         )
                         image = photo_reports._open_validated_image(image_bytes)
+                        if control_kind and progress_report['cropBottom']:
+                            cropped = image.crop((0, 0, image.width, max(1, round(image.height * (1 - progress_report['cropBottom'] / 100)))))
+                            image.close()
+                            image = cropped
                         encoded, encoded_size = photo_reports._prepare_report_image(
                             image, already_cropped=progress_report is not None,
                         )
@@ -2336,8 +2347,8 @@ def _build_photo_report(order_id, progress_report=None):
         # la planta (el contenedor corre en UTC y desde las 19:00 de Lima ya
         # marcaría el día siguiente).
         generated_at = datetime.datetime.now(datetime.timezone.utc)
-        html_report = build_written_report_html(
-            progress_report, 'progress', photo_reports.get_logo_base64(),
+        html_report = (build_control_report_html if control_kind else build_written_report_html)(
+            progress_report, control_kind or 'progress', photo_reports.get_logo_base64(),
             images={result['image_id']: result['image']['url'] for result in results},
         ) if progress_report is not None else build_photo_report_html(
             report_ot,
@@ -2398,10 +2409,12 @@ def preview_written_report(order_id):
     data = request.get_json(silent=True)
     kind = data.get('kind') if isinstance(data, dict) else None
     try:
-        report = _written_payload(kind, preview=True)
+        report = (validate_control_report(data.get('report'), kind, allow_empty=True)
+                  if isinstance(kind, str) and kind in CONTROL_REPORTS else _written_payload(kind, preview=True))
     except ValueError as error:
         return api_error('INVALID_REPORT_CONTENT', str(error), 400)
-    return jsonify({'data': {'html_report': build_written_report_html(
+    builder = build_control_report_html if kind in CONTROL_REPORTS else build_written_report_html
+    return jsonify({'data': {'html_report': builder(
         report, kind, photo_reports.get_logo_base64(), preview=True,
     )}})
 
@@ -2442,3 +2455,71 @@ def generate_progress_report(order_id):
         return _build_photo_report(order_id, progress_report=report)
     finally:
         _report_slots.release()
+
+
+@api_v1_bp.post('/production/orders/<int:order_id>/control-report/<kind>')
+@api_permission_required('reports.generate')
+@limiter.limit(REPORT_RATE_LIMIT, methods=['POST'], key_func=_report_rate_limit_key)
+def generate_control_report(order_id, kind):
+    from models.catalogo_ot import CatalogoOT
+    if db.session.get(CatalogoOT, order_id) is None:
+        return api_error('ORDER_NOT_FOUND', 'La OT no existe.', 404)
+    data = request.get_json(silent=True)
+    try:
+        report = validate_control_report(data.get('report') if isinstance(data, dict) else None, kind)
+    except ValueError as error:
+        return api_error('INVALID_REPORT_CONTENT', str(error), 400)
+    if kind in PHOTO_KINDS and report['photos']:
+        if not _report_slots.acquire(timeout=REPORT_SLOT_WAIT_SECONDS):
+            return api_error('REPORTS_BUSY', 'Se están generando otros reportes. Inténtalo de nuevo en un minuto.', 429)
+        try:
+            return _build_photo_report(order_id, progress_report=report, control_kind=kind)
+        finally:
+            _report_slots.release()
+    current_app.logger.info('control_report_generated', extra={
+        'ot_id': order_id, 'user_id': current_user.get_id(), 'kind': kind,
+    })
+    return jsonify({'data': {
+        'html_report': build_control_report_html(report, kind, photo_reports.get_logo_base64()),
+        'image_count': 0,
+        'generated_at': datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds'),
+    }})
+
+
+@api_v1_bp.get('/production/orders/<int:order_id>/control-report-source')
+@api_permission_required('reports.generate')
+def control_report_source(order_id):
+    """Read-only packing snapshot; membership is checked before returning components.
+
+    A packing entry is not proof of material availability. Start unconfirmed.
+    """
+    from models.catalogo_ot import CatalogoOT
+    from models.produccion import PackingList, ComponenteOT
+    if db.session.get(CatalogoOT, order_id) is None:
+        return api_error('ORDER_NOT_FOUND', 'La OT no existe.', 404)
+    packing_lists = db.session.execute(db.select(PackingList).where(
+        PackingList.ot_id == order_id, PackingList.archivado.is_(False),
+    ).order_by(PackingList.orden, PackingList.id)).scalars().all()
+    selected = None
+    if 'packing_list_id' in request.args:
+        packing_id = _positive_integer('packing_list_id', None)
+        selected = next((p for p in packing_lists if p.id == packing_id), None)
+        if selected is None:
+            return api_error('PACKING_LIST_NOT_FOUND', 'El packing list no pertenece a esta OT.', 404)
+    rows = []
+    if selected:
+        rows = db.session.execute(db.select(ComponenteOT).where(
+            ComponenteOT.pl_id == selected.id,
+        ).order_by(ComponenteOT.id).limit(COMPONENT_LIMIT + 1)).scalars().all()
+        if len(rows) > COMPONENT_LIMIT:
+            return api_error('PACKING_LIST_TOO_LARGE',
+                             f'El packing list supera {COMPONENT_LIMIT} componentes. Divide el informe por alcance.', 413)
+    return jsonify({'data': {
+        'packing_lists': [{'id': p.id, 'name': p.nombre, 'version': p.version} for p in packing_lists],
+        'packing_name': selected.nombre if selected else '',
+        'components': [{
+            'mark': row.marca or '', 'quantity': str(row.cantidad),
+            'detail': ' / '.join(filter(None, (row.descripcion, row.ubicacion))),
+            'profile': row.perfil or '', 'status': 'Por confirmar',
+        } for row in rows],
+    }})
