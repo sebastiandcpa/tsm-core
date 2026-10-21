@@ -55,7 +55,7 @@ pyasn1-modules==0.4.2
 pyasn1==0.6.4
 pygments==2.21.0
 pyparsing==3.3.3
-pypdf==6.19.0
+pypdf==6.20.1
 python-dotenv==1.2.2
 redis==7.4.1
 requests-oauthlib==2.0.0
