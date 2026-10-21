@@ -5,15 +5,17 @@ En **OT → Informes** se ofrecen los cuatro documentos aprobados, junto a los f
 | Documento | Contenido |
 | --- | --- |
 | Reporte semanal de avance | Avance del lote, resumen, actividades, continuidad y registro fotográfico opcional. |
-| Evidencia fotográfica | Objeto del registro y fichas de dos fotografías por página. |
+| Evidencia fotográfica | Objeto del registro con dos fotos en la primera hoja y cuatro en las siguientes, en dos filas de dos. |
 | Estado de fabricación | Avance general, situación por grupo y siguiente etapa. |
 | Estado logístico | Disponibilidad, pendientes, seguimiento y detalle del packing list. |
 
-La selección tiene cuatro grupos visibles: **Avance del trabajo**, **Registro fotográfico**, **Estado de fabricación** y **Materiales y logística**. Cada formato abre directamente su editor. Semanal y producción se comparan como texto con fotos frente a solo texto; los tres registros fotográficos distinguen fichas de dos fotos por página, diseños por foto y agrupación por proceso. Las nuevas rutas están bajo `/orders/:orderId/informes/control/` y conservan la resolución del número de OT y el permiso `reports.generate` (administrador del sistema y producción oficina según el catálogo vigente).
+La selección tiene cuatro grupos visibles: **Avance del trabajo**, **Registro fotográfico**, **Estado de fabricación** y **Materiales y logística**. Cada formato abre directamente su editor. Semanal y producción se comparan como texto con fotos frente a solo texto; los tres registros fotográficos distinguen fichas de dos fotos al inicio y cuatro después, diseños por foto y agrupación por proceso. Las nuevas rutas están bajo `/orders/:orderId/informes/control/` y conservan la resolución del número de OT y el permiso `reports.generate` (administrador del sistema y producción oficina según el catálogo vigente).
 
 ## Documentos
 
 La plantilla compartida conserva el encabezado de tres columnas solo al inicio, código `TSM-PR-FOR-01`, versión `01`, azul `#002B5C`, bordes de tabla de 1 px y marcos fotográficos de 2 px. El pie contiene la razón social y dirección de planta aprobadas, con la franja azul y roja. La impresión usa A4 y un pie fijo en cada página; las tablas repiten sus columnas al continuar.
+
+Evidencia fotográfica mantiene dos imágenes en la primera hoja para dar espacio al encabezado y al contexto. Las hojas siguientes agrupan cuatro imágenes de menor altura, en dos filas de dos. Conserva la numeración, las explicaciones y la proporción de las fotos. Avance fotográfico conserva su línea azul y roja de cierre, sin el recuadro de «TSM CORE».
 
 Los datos de cliente, número y descripción se precargan de la OT. Período, lote, porcentaje, textos y fotografías se completan manualmente. No se traslada el avance del 80 %, las fechas de noviembre ni el contenido de la OT 138 a otras órdenes. Para fotos históricas, el editor permite explicar que son de referencia. No se añaden fechas individuales ni nombres de archivo al documento.
 

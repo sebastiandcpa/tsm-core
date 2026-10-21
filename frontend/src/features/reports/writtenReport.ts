@@ -5,7 +5,7 @@ import { clampCrop, type PhotoEdit } from './photoEditing'
 
 export const CONTROL_REPORTS = [
   { id: 'weekly', label: 'Reporte semanal de avance', hint: 'Resumen del período, avance general, actividades y fotos de apoyo.' },
-  { id: 'evidence', label: 'Evidencia fotográfica', hint: 'Fotografías enmarcadas, dos por página, con su explicación.' },
+  { id: 'evidence', label: 'Evidencia fotográfica', hint: 'Dos fotos en la primera página y cuatro en las siguientes, con su explicación.' },
   { id: 'manufacturing', label: 'Estado de fabricación', hint: 'Avance del lote y situación de los grupos de componentes.' },
   { id: 'logistics', label: 'Estado logístico', hint: 'Disponibilidad de materiales y detalle del packing list de Producción.' },
 ] as const

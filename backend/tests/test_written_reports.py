@@ -79,6 +79,8 @@ def test_progress_keeps_photo_order_and_captions_without_processes(app, client, 
     assert html.index('Material para bridas</h3>') < html.index('Operario en habilitado</h3>') < html.index('Última foto impar</h3>')
     assert 'Está preparando las planchas.' in html
     assert 'MUESTRA' not in html and 'PROPUESTA' not in html
+    assert '<footer class="report-footer">' not in html and 'TSM CORE' not in html
+    assert '<div class="report-end-rule" aria-hidden="true"></div>' in html
 
 
 def test_invalid_progress_is_rejected_before_image_io(app, client, ids, report_user, monkeypatch):

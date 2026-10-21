@@ -15,6 +15,6 @@
 {% if not report.photos %}<p class="document-empty">Selecciona fotos de la OT o agrega fotos de tu equipo para comenzar.</p>{% endif %}
 </div></section>
 {% if report.template == 'avance_control' %}{{ summary() }}{% endif %}
-<footer class="report-footer"><strong>TSM CORE</strong><span>Reporte fotográfico de avance</span><b>{{ report.period }}</b></footer>
+<div class="report-end-rule" aria-hidden="true"></div>
 </article>
 {% endblock %}

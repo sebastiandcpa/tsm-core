@@ -30,7 +30,7 @@ const REPORT_CATALOG = [
   {
     title: 'Registro fotográfico', hint: 'Cómo mostrar el trabajo en imágenes.',
     reports: [
-      { title: CONTROL_REPORTS[1].label, description: 'Fichas de dos fotos por página, cada una con su explicación.', format: '2 fotos por página', path: CONTROL_REPORT_PATHS.evidence },
+      { title: CONTROL_REPORTS[1].label, description: 'Dos fotos en la primera hoja y cuatro en las siguientes, cada una con su explicación.', format: '2 al inicio, luego 4', path: CONTROL_REPORT_PATHS.evidence },
       { title: REPORT_GROUPS[1].title, description: 'Explica cada foto y elige fichas, formato de control o dossier.', format: '3 diseños por foto', path: progressReportPath },
       { title: REPORT_GROUPS[0].title, description: 'Agrupa las fotos y las descripciones por etapa de fabricación.', format: '3 diseños por proceso', path: photoReportPath },
     ],

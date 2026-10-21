@@ -33,12 +33,31 @@ def test_four_control_templates_have_one_header_and_shared_brand(kind):
     assert 'CÓDIGO:</b> TSM-PR-FOR-01' in html and 'VERSIÓN:</b> 01' in html
     assert CONTROL_REPORTS[kind].upper() in html
     assert 'TOP SOLUTION METAL S.A.C.' in html
+    assert html.index('<div class="print-footer">') < html.index('<article class="control-document">')
     assert 'Planta: Urb. Fundo, Av. Chacra Cerro MZ c, Comas 15316' in html
     assert '80 %' not in html and '2026-0138' not in html
     if kind in ('weekly', 'evidence'):
         assert html.count('data-report-image=') == 5
         assert html.index('data-report-image="photo-0"') < html.index('data-report-image="photo-4"')
         assert 'data-crop-bottom="12"' in html
+
+
+@pytest.mark.parametrize('count', [1, 2, 4, 6, 7, 10, 40])
+def test_evidence_keeps_two_photos_first_then_four_per_sheet(count):
+    report = validate_control_report(content(photos=[
+        {'id': f'photo-{i}', 'title': f'Vista {i}', 'description': f'Explicación {i}'}
+        for i in range(count)
+    ]), 'evidence')
+    html = build_control_report_html(report, 'evidence', '', preview=True)
+    pages = re.split(r'<section class="control-page(?: control-page--photos)?">', html)[1:]
+    assert len(pages) == 1 + (max(count - 2, 0) + 3) // 4
+    for index, page in enumerate(pages):
+        start = 0 if index == 0 else 2 + (index - 1) * 4
+        end = min(count, 2 if index == 0 else start + 4)
+        expected_ids = [f'photo-{i}' for i in range(start, end)]
+        assert re.findall(r'data-report-image="([^"]+)"', page) == expected_ids
+        for i in range(start, end):
+            assert f'Fotografía {i + 1:02d}' in page and f'Explicación {i}' in page
 
 
 @pytest.mark.parametrize('kind', ['weekly', 'manufacturing', 'logistics'])
