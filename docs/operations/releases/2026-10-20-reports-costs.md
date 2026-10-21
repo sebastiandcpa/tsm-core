@@ -3,6 +3,9 @@
 Este registro prepara el commit y el despliegue. No registra un despliegue
 real ni una migración aplicada en Azure o en la base del Docker habitual.
 
+El despliegue posterior quedó registrado en
+[el acta del 21 de octubre](2026-10-21-reports-costs.md).
+
 ## Contenido
 
 - Tres familias de informes: fabricación por proceso, avance fotográfico y
