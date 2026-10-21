@@ -34,7 +34,7 @@ import {
   uploadAndPublishTrackingPhoto,
   sendOrderMessage,
 } from './api'
-import { orderEditPath, orderPath, photoReportPath, productionOrderPath, useOrderRef } from './orderRef'
+import { orderEditPath, orderPath, orderReportsPath, productionOrderPath, useOrderRef } from './orderRef'
 import { DrivePicker, groupByDay } from './components/DrivePicker'
 import { DocumentPreviewModal } from './components/DocumentPreviewModal'
 import { OrderOriginSection } from './components/OrderOriginSection'
@@ -661,8 +661,8 @@ function OrderWorkspaceView({ orderId, renderHeader }: { orderId: number; render
     return <SectionBoundary error={photosError} refreshing={refreshing} retry={retrySection}>
       <div className="workspace-section-stack">
         {(capabilities.generate_photo_report || canManageTracking) && <div className="workspace-section-toolbar">
-          {capabilities.generate_photo_report && <Link className="button button--secondary" to={photoReportPath(order.number)}>
-            <Icon name="reports" /> Reporte fotográfico
+          {capabilities.generate_photo_report && <Link className="button button--secondary" to={orderReportsPath(order.number)}>
+            <Icon name="reports" /> Crear informe
           </Link>}
           {canManageTracking && <div className="workspace-source-actions">
             <DriveSelectControl kind="photo" busy={Boolean(busyAction)} onOpen={(trigger) => { setDrivePicker({ mode: 'photos', trigger }); setMutationError(null); setNotice('') }} />

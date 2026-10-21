@@ -150,6 +150,8 @@ def test_catalog_tracking_report_and_detailed_mutation_guard(client, login, simp
     tracking = client.get('/api/v1/production/tracking').get_json()
     row = next(row for row in tracking['data']['orders'] if row['id'] == simple[0])
     assert row['production_mode'] == 'SIMPLE' and 'PACKING_LIST_MISSING' not in row['attention_codes']
+    assert client.get(f'/api/v1/orders/{simple[0]}/simple-production/report').status_code == 200
+    login('viewer')
     assert client.get(f'/api/v1/orders/{simple[0]}/simple-production/report').status_code == 403
     login('admin')
     report = client.get(f'/api/v1/orders/{simple[0]}/simple-production/report')

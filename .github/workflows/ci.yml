@@ -86,8 +86,9 @@ jobs:
       # Sin la suite, una prueba de permisos o de módulos visibles podía
       # fallar y la imagen se publicaba igual. Dos workers: varias pruebas
       # renderizan pantallas completas en jsdom y, con más procesos que
-      # núcleos, agotan su límite de 5 s por lentitud y no por defecto.
-      - run: npm test -- --maxWorkers=2
+      # núcleos, se retrasan los escenarios que recorren varios diálogos.
+      # Mantener las aserciones y dar 15 s a esos recorridos completos.
+      - run: npm test -- --maxWorkers=2 --testTimeout=15000
         working-directory: frontend
       - run: npm run build
         working-directory: frontend

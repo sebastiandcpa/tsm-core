@@ -1,6 +1,7 @@
 """Versioned JSON boundary for the full React migration."""
 
 import concurrent.futures
+from copy import deepcopy
 import datetime
 import math
 import os
@@ -42,6 +43,7 @@ from read_models.dashboard_read_model import (
     DashboardPeriodError, build_dashboard, resolve_period,
 )
 from services.photo_report_builder import REPORT_TEMPLATES, TEMPLATE_BY_PROCESS, build_photo_report_html
+from services.written_report_builder import validate_written_report, build_written_report_html
 from services.auth_security_service import (
     authenticate,
     complete_admin_password_reset,
@@ -1234,8 +1236,8 @@ def dashboard_data():
     except DashboardPeriodError as exc:
         return api_error('INVALID_PERIOD', str(exc), 400)
 
-    # Confidential labor cost is Gerencia-only and is never one of the four
-    # universal KPIs.
+    # Cost and HH have separate capabilities. Never redact the shared cached
+    # object in place: another role may be allowed to read those same figures.
     include_confidential = current_user.has_permission('production.labor_cost.view')
     try:
         analytics = _dashboard_analytics(period, include_confidential)
@@ -1244,6 +1246,25 @@ def dashboard_data():
         return api_error(
             'DASHBOARD_UNAVAILABLE', 'No se pudo cargar el dashboard.', 500,
         )
+
+    if not any(current_user.has_permission(key) for key in (
+        'dashboard.labor.view', 'production.labor.view', 'production.labor_cost.view',
+    )):
+        analytics = deepcopy(analytics)
+        analytics.pop('confidential', None)
+        for key in ('man_hours', 'participating_workers'):
+            analytics['kpis'][key] = None
+        analytics['charts'] = {key: [] for key in analytics['charts']}
+        analytics['labor_quality'] = {
+            'overtime_hours': None, 'unpriced_hours': None,
+            'unpriced_records': 0, 'cost_center_hours': [],
+        }
+        for row in analytics['orders']:
+            for key in ('man_hours', 'participating_workers', 'worker_days', 'effective_days'):
+                row[key] = None
+        for key in ('orders', 'lowest_progress'):
+            for row in analytics['current'][key]:
+                row['man_hours_period'] = None
 
     # The previous catalog/operations payload stays at the top level so existing
     # consumers keep working while the SPA adopts the analytics contract.  It is
@@ -1987,7 +2008,7 @@ def generate_photo_report(order_id):
         _report_slots.release()
 
 
-def _build_photo_report(order_id):
+def _build_photo_report(order_id, progress_report=None):
     if photo_reports.Image is None:
         return api_error(
             'IMAGE_LIBRARY_UNAVAILABLE',
@@ -2071,6 +2092,10 @@ def _build_photo_report(order_id):
         except ValueError as error:
             return api_error('INVALID_IMAGE_SELECTION', str(error), 400)
 
+        if progress_report is not None:
+            if [p['id'] for p in progress_report['photos']] != [item['image_id'] for item in selected_images]:
+                return api_error('INVALID_IMAGE_SELECTION', 'Las fotos y sus descripciones deben conservar el mismo orden.', 400)
+
         if len(selected_images) > photo_reports.MAX_REPORT_IMAGES:
             return api_error(
                 'TOO_MANY_IMAGES',
@@ -2091,17 +2116,18 @@ def _build_photo_report(order_id):
         if ot_object is None:
             return api_error('ORDER_NOT_FOUND', 'La OT no existe.', 404)
 
-        drive_service = photo_reports.get_drive_service()
-        if drive_service is None:
-            return api_error(
-                'DRIVE_UNAVAILABLE', 'No fue posible conectar con Google Drive.', 503
-            )
+        if progress_report is not None and all(item['is_local'] for item in selected_images):
+            folder_found, available_images = True, []
+        else:
+            drive_service = photo_reports.get_drive_service()
+            if drive_service is None:
+                return api_error(
+                    'DRIVE_UNAVAILABLE', 'No fue posible conectar con Google Drive.', 503
+                )
 
-        # The OT's own published photos define what this report may contain.
-        # Only an OT with nothing published falls back to scanning Drive.
-        folder_found, available_images = photo_reports.images_for_report(
-            drive_service, ot_object,
-        )
+            folder_found, available_images = photo_reports.images_for_report(
+                drive_service, ot_object,
+            )
         if not folder_found:
             return api_error(
                 'PHOTO_FOLDER_NOT_FOUND',
@@ -2245,7 +2271,9 @@ def _build_photo_report(order_id):
                             thread_service, image_id,
                         )
                         image = photo_reports._open_validated_image(image_bytes)
-                        encoded, encoded_size = photo_reports._prepare_report_image(image)
+                        encoded, encoded_size = photo_reports._prepare_report_image(
+                            image, already_cropped=progress_report is not None,
+                        )
                         image.close()
 
                     return {
@@ -2308,7 +2336,10 @@ def _build_photo_report(order_id):
         # la planta (el contenedor corre en UTC y desde las 19:00 de Lima ya
         # marcaría el día siguiente).
         generated_at = datetime.datetime.now(datetime.timezone.utc)
-        html_report = build_photo_report_html(
+        html_report = build_written_report_html(
+            progress_report, 'progress', photo_reports.get_logo_base64(),
+            images={result['image_id']: result['image']['url'] for result in results},
+        ) if progress_report is not None else build_photo_report_html(
             report_ot,
             final_processes,
             photo_reports.get_logo_base64(),
@@ -2328,7 +2359,7 @@ def _build_photo_report(order_id):
                 'image_count': len(selected_images),
                 'local_image_count': len(local_images),
                 'rendered_image_bytes': rendered_image_bytes,
-                'template': template,
+                'template': progress_report['template'] if progress_report is not None else template,
             },
         )
 
@@ -2349,3 +2380,65 @@ def _build_photo_report(order_id):
             'Ocurrió un error interno al generar el reporte.',
             500,
         )
+
+
+def _written_payload(kind, *, preview=False):
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        raise ValueError('El contenido del informe no es válido.')
+    return validate_written_report(data.get('report'), kind, allow_empty=preview)
+
+
+@api_v1_bp.post('/production/orders/<int:order_id>/report-preview')
+@api_permission_required('reports.generate')
+def preview_written_report(order_id):
+    from models.catalogo_ot import CatalogoOT
+    if db.session.get(CatalogoOT, order_id) is None:
+        return api_error('ORDER_NOT_FOUND', 'La OT no existe.', 404)
+    data = request.get_json(silent=True)
+    kind = data.get('kind') if isinstance(data, dict) else None
+    try:
+        report = _written_payload(kind, preview=True)
+    except ValueError as error:
+        return api_error('INVALID_REPORT_CONTENT', str(error), 400)
+    return jsonify({'data': {'html_report': build_written_report_html(
+        report, kind, photo_reports.get_logo_base64(), preview=True,
+    )}})
+
+
+@api_v1_bp.post('/production/orders/<int:order_id>/production-report')
+@api_permission_required('reports.generate')
+@limiter.limit(REPORT_RATE_LIMIT, methods=['POST'], key_func=_report_rate_limit_key)
+def generate_production_report(order_id):
+    from models.catalogo_ot import CatalogoOT
+    if db.session.get(CatalogoOT, order_id) is None:
+        return api_error('ORDER_NOT_FOUND', 'La OT no existe.', 404)
+    try:
+        report = _written_payload('production')
+    except ValueError as error:
+        return api_error('INVALID_REPORT_CONTENT', str(error), 400)
+    current_app.logger.info('production_report_generated', extra={
+        'ot_id': order_id, 'user_id': current_user.get_id(),
+        'activity_count': len(report['activities']),
+    })
+    return jsonify({'data': {
+        'html_report': build_written_report_html(report, 'production', photo_reports.get_logo_base64()),
+        'image_count': 0,
+        'generated_at': datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds'),
+    }})
+
+
+@api_v1_bp.post('/production/orders/<int:order_id>/progress-report')
+@api_permission_required('reports.generate')
+@limiter.limit(REPORT_RATE_LIMIT, methods=['POST'], key_func=_report_rate_limit_key)
+def generate_progress_report(order_id):
+    try:
+        report = _written_payload('progress')
+    except ValueError as error:
+        return api_error('INVALID_REPORT_CONTENT', str(error), 400)
+    if not _report_slots.acquire(timeout=REPORT_SLOT_WAIT_SECONDS):
+        return api_error('REPORTS_BUSY', 'Se están generando otros reportes. Inténtalo de nuevo en un minuto.', 429)
+    try:
+        return _build_photo_report(order_id, progress_report=report)
+    finally:
+        _report_slots.release()

@@ -16,17 +16,17 @@ type ReadableWorkspace = OrderWorkspace & {
 }
 
 const admin: CurrentUser = {
-  id: 1, display_name: 'Admin', roles: ['administrador_sistema'], permissions: ['ot.view', 'ot.edit', 'ot.scope.edit'],
+  id: 1, display_name: 'Admin', roles: ['administrador_sistema'], permissions: ['ot.view', 'ot.edit', 'ot.scope.edit', 'reports.generate'],
 }
 const office: CurrentUser = {
-  id: 2, display_name: 'Oficina', roles: ['produccion_oficina'], permissions: ['ot.view', 'ot.scope.edit', 'production.view', 'production.edit', 'messages.view', 'messages.write'],
+  id: 2, display_name: 'Oficina', roles: ['produccion_oficina'], permissions: ['ot.view', 'ot.scope.edit', 'production.view', 'production.edit', 'messages.view', 'messages.write', 'reports.generate'],
 }
 const combined: CurrentUser = {
   id: 3, display_name: 'Admin Oficina', roles: ['administrador_sistema', 'produccion_oficina'],
   permissions: [...new Set([...admin.permissions, ...office.permissions])],
 }
 const commercial: CurrentUser = {
-  id: 4, display_name: 'Comercial', roles: ['comercial'], permissions: ['ot.view', 'messages.view', 'reports.view', 'reports.generate'],
+  id: 4, display_name: 'Comercial', roles: ['comercial'], permissions: ['ot.view', 'messages.view', 'reports.view'],
 }
 const management: CurrentUser = {
   id: 5, display_name: 'Gerencia', roles: ['gerencia'], permissions: ['ot.view'],
@@ -436,10 +436,10 @@ describe('OT workspace real tracking DTO', () => {
 
 describe('OT workspace capability union', () => {
   it.each([
-    ['Administrator only', admin, false, false],
-    ['Production Office only', office, true, false],
-    ['Administrator + Production Office', combined, true, false],
-    ['Commercial', commercial, false, true],
+    ['Administrator only', admin, false, true],
+    ['Production Office only', office, true, true],
+    ['Administrator + Production Office', combined, true, true],
+    ['Commercial', commercial, false, false],
     ['Gerencia', management, false, false],
     ['Administración', administration, false, false],
   ] as const)('%s reads while tracking/report actions follow capabilities', async (_label, user, canWrite, canReport) => {
@@ -449,7 +449,7 @@ describe('OT workspace capability union', () => {
 
     await actor.click(screen.getByRole('tab', { name: 'Fotografías' }))
     expect(Boolean(screen.queryByLabelText('Seleccionar fotografía'))).toBe(canWrite)
-    expect(Boolean(screen.queryByRole('link', { name: 'Reporte fotográfico' }))).toBe(canReport)
+    expect(Boolean(screen.queryByRole('link', { name: 'Crear informe' }))).toBe(canReport)
 
     await actor.click(screen.getByRole('tab', { name: 'Planos' }))
     expect(Boolean(screen.queryByLabelText('Seleccionar plano'))).toBe(canWrite)
@@ -457,19 +457,19 @@ describe('OT workspace capability union', () => {
     expect(Boolean(screen.queryByLabelText('Seleccionar documento'))).toBe(canWrite)
   })
 
-  it('abre el reporte fotográfico en su propia página, desde Fotografías', async () => {
+  it('abre la selección de informes de la OT, desde Fotografías', async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input)
-      if (url.endsWith('/api/v1/orders/7/workspace')) return json({ data: workspaceFor(commercial) })
+      if (url.endsWith('/api/v1/orders/7/workspace')) return json({ data: workspaceFor(office) })
       throw new Error(`Solicitud inesperada: ${url}`)
     })
     const actor = userEvent.setup()
-    renderWorkspace(commercial, fetchMock)
+    renderWorkspace(office, fetchMock)
     await screen.findByRole('heading', { name: /2026-0042/ })
 
     await actor.click(screen.getByRole('tab', { name: 'Fotografías' }))
-    const link = screen.getByRole('link', { name: 'Reporte fotográfico' })
-    expect(link.getAttribute('href')).toBe('/orders/2026-0042/reporte-fotografico')
+    const link = screen.getByRole('link', { name: 'Crear informe' })
+    expect(link.getAttribute('href')).toBe('/orders/2026-0042/informes')
   })
 })
 
@@ -1468,16 +1468,16 @@ describe('pestaña de horas hombre', () => {
     expect(await screen.findByRole('tab', { name: 'Horas hombre' })).toBeTruthy()
   })
 
-  it('Comercial conserva horas por OT con permiso de costos y sin tareo global', async () => {
+  it('Costos y presupuestos consulta horas por OT sin tareo global', async () => {
     renderWorkspace({
-      id: 7, display_name: 'Comercial', roles: ['comercial'],
+      id: 7, display_name: 'Costos y presupuestos', roles: ['costos_presupuestos'],
       permissions: ['ot.view', 'production.labor_cost.view'],
     })
     expect(await screen.findByRole('tab', { name: 'Horas hombre' })).toBeTruthy()
   })
 
-  it('no existe para quien no puede verlo', async () => {
-    renderWorkspace(office)
+  it('no existe para Comercial', async () => {
+    renderWorkspace(commercial)
     await screen.findByRole('tab', { name: 'Resumen' })
     expect(screen.queryByRole('tab', { name: 'Horas hombre' })).toBeNull()
   })

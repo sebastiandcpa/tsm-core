@@ -34,14 +34,15 @@ MATRIZ = {
     },
     'almacen': {'dashboard', 'orders', 'warehouse'},
     'calidad': {'dashboard', 'orders'},
-    # Comercial consulta horas por OT, sin módulo de tareo global.
+    # Comercial consulta reportes; Costos suma HH por OT sin tareo global.
     'comercial': {'dashboard', 'orders', 'reports'},
+    'costos_presupuestos': {'dashboard', 'orders', 'reports'},
     'gerencia': {'dashboard', 'orders', 'labor', 'attendance'},
     'logistica': {'dashboard', 'orders', 'requirements'},
     'planeamiento': {'dashboard', 'orders', 'planning', 'labor'},
     # Sin 'labor': las horas del personal quedan entre Gerencia y planta.
     'produccion_oficina': {
-        'dashboard', 'orders', 'production', 'production_order', 'requirements',
+        'dashboard', 'orders', 'production', 'production_order', 'requirements', 'reports',
     },
     # El coordinador de planta registra el tareo diario: es quien sabe qué hizo
     # cada trabajador. El costo de esas horas sigue fuera de su alcance.

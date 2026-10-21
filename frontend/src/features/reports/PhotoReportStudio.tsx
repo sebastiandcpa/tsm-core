@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { MAX_REPORT_IMAGES, PHOTO_REPORT_TEMPLATES } from './api'
 import { usePhotoReportDraft, type PhotoReportTarget } from './usePhotoReportDraft'
@@ -6,13 +6,13 @@ import { PhotoPicker } from './components/PhotoPicker'
 import { ReportSheet } from './components/ReportSheet'
 import { TemplateGallery } from './components/TemplateGallery'
 import { getOrder } from '../orders/api'
-import { orderPath, photoReportPath, useOrderRef } from '../orders/orderRef'
+import { orderPath, orderReportsPath, photoReportPath, useOrderRef } from '../orders/orderRef'
 import { Icon } from '../../shared/ui/Icon'
 import { ApiErrorNotice, ApiErrorState, LoadingState } from '../../shared/ui/PageState'
 import './reports.css'
 import './photoReportStudio.css'
 
-export function PhotoReportStudio({ order }: { order: PhotoReportTarget }) {
+export function PhotoReportStudio({ order, reportNavigation }: { order: PhotoReportTarget; reportNavigation?: ReactNode }) {
   const draft = usePhotoReportDraft(order)
   const [choosing, setChoosing] = useState(true)
   const [picker, setPicker] = useState<{ trigger: HTMLElement | null } | null>(null)
@@ -27,6 +27,7 @@ export function PhotoReportStudio({ order }: { order: PhotoReportTarget }) {
 
   if (!template || choosing) {
     return <TemplateGallery
+      navigation={reportNavigation}
       current={template}
       photoCount={draft.selectedCount}
       photos={draft.photos.flatMap(photo => photo.thumbnail ? [photo.thumbnail] : []).slice(0, 3)}
@@ -40,7 +41,10 @@ export function PhotoReportStudio({ order }: { order: PhotoReportTarget }) {
   return <div className="studio">
     <header className="studio__toolbar">
       <div><Icon name="document" size={18} /><strong>{templateLabel}</strong></div>
-      <button type="button" className="button button--secondary" disabled={draft.generating} onClick={() => setChoosing(true)}><Icon name="refresh" />Cambiar plantilla</button>
+      <div className="studio__toolbar-actions">
+        {reportNavigation}
+        <button type="button" className="button button--secondary" disabled={draft.generating} onClick={() => setChoosing(true)}><Icon name="refresh" />Cambiar plantilla</button>
+      </div>
     </header>
     <div className="studio__paper">
       <header className="studio__canvas-head"><span><Icon name="document" size={15} />Vista del documento</span><small>Los campos con lápiz son editables</small></header>
@@ -78,6 +82,7 @@ export function PhotoReportStudio({ order }: { order: PhotoReportTarget }) {
 
       <section className="studio-panel__section studio-panel__actions" aria-label="Generar">
         {draft.formError && !picker && <ApiErrorNotice error={draft.formError} />}
+        {draft.notice && !picker && <p className="report-notice" role="status">{draft.notice}</p>}
         {draft.reportUrl && (
           <p className="photo-report-ready">
             <Icon name="check" /> Reporte generado.{' '}
@@ -90,7 +95,6 @@ export function PhotoReportStudio({ order }: { order: PhotoReportTarget }) {
           onClick={draft.generate}
           disabled={draft.generating || draft.selectedCount === 0}
         >
-          <Icon name="reports" />
           {draft.generating ? 'Generando…' : `Generar reporte (${draft.selectedCount})`}
         </button>
         <p className={`studio__status is-${draft.draftState}`} role="status">
@@ -159,7 +163,7 @@ export function PhotoReportStudioPage() {
     <header className="photo-report-page__head">
       <div className="page-header">
         <div className="photo-report-page__identity">
-          <h1 className="page-title" id="photo-report-title">Reporte fotográfico</h1>
+          <h1 className="page-title" id="photo-report-title">Fabricación por proceso</h1>
           {order && <span className="photo-report-page__order">OT {order.number}</span>}
         </div>
         {order && <div className="page-header__actions">
@@ -173,6 +177,8 @@ export function PhotoReportStudioPage() {
     </header>
     {(refError || error) && <ApiErrorState error={(refError || error) as Error} retry={() => { retry(); setAttempt((value) => value + 1) }} />}
     {!refError && !error && !order && <LoadingState label="Abriendo el reporte fotográfico" />}
-    {!refError && !error && order && <PhotoReportStudio key={order.id} order={order} />}
+    {!refError && !error && order && <PhotoReportStudio key={order.id} order={order} reportNavigation={
+      <Link className="button button--secondary report-type-action" to={orderReportsPath(order.number)}><Icon name="apps" /> Cambiar tipo de informe</Link>
+    } />}
   </article>
 }

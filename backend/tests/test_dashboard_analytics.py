@@ -672,6 +672,7 @@ def test_a_role_without_dashboard_view_has_no_dashboard(app, client, ids, login,
     ('administracion',),
     ('logistica',),
     ('calidad',),
+    ('comercial',),
 ])
 def test_confidential_labor_cost_is_withheld_without_the_capability(
     app, client, ids, login, roles, production
@@ -689,9 +690,9 @@ def test_confidential_labor_cost_is_withheld_without_the_capability(
 @pytest.mark.parametrize('roles', [
     ('gerencia',),
     # El administrador registra las horas y responde por lo que cuestan;
-    # Comercial y Planeamiento cotizan contra ellas. Los tres ven el costo.
+    # Costos y presupuestos y Planeamiento cotizan contra ellas.
     ('administrador_sistema',),
-    ('comercial',),
+    ('costos_presupuestos',),
     ('planeamiento',),
     ('administrador_sistema', 'produccion_oficina'),
 ])
@@ -774,3 +775,25 @@ def test_people_opening_the_dashboard_together_share_one_calculation(app, monkey
     # Gerencia ve el costo confidencial: nunca comparte cálculo con los demás.
     assert confidential is not first
     assert calls == [(period, False), (period, True)]
+
+
+def test_commercial_hides_hours_without_mutating_shared_dashboard(app, client, ids, login, production, monkeypatch):
+    from controllers import api_v1_controller
+    _assign(app, ids, 'administrador_sistema')
+    session = login('admin')
+    original = _dashboard(session, **{'from': '2026-08-24', 'to': '2026-09-06'})
+    monkeypatch.setattr(api_v1_controller, '_dashboard_analytics', lambda *_: original)
+    _assign(app, ids, 'comercial')
+    data = _dashboard(session, **{'from': '2026-08-24', 'to': '2026-09-06'})
+    assert 'confidential' not in data
+    assert data['kpis']['man_hours'] is None
+    assert data['kpis']['participating_workers'] is None
+    assert all(not rows for rows in data['charts'].values())
+    assert data['labor_quality']['overtime_hours'] is None
+    assert all(row['man_hours'] is None for row in data['orders'])
+    assert all(row['man_hours_period'] is None for row in data['current']['orders'])
+    assert original['kpis']['man_hours'] == '13.000'
+    _assign(app, ids, 'costos_presupuestos')
+    data = _dashboard(session, **{'from': '2026-08-24', 'to': '2026-09-06'})
+    assert data['kpis']['man_hours'] == '13.000'
+    assert data['confidential']['labor_cost_total'] == '195.00'

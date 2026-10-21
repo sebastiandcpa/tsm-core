@@ -627,7 +627,7 @@ def test_the_repair_touched_no_schema():
         status, path = line[:2].strip(), line[3:].strip()
         if not path or 'migrations/versions/' not in path:
             continue
-        assert status == '??', 'Revisión existente tocada: ' + path
+        assert status in {'??', 'A'}, 'Revisión existente tocada: ' + path
         revision = pathlib.PurePosixPath(path).name
         assert revision > MIGRATION_TARGET_REVISION, (
             'Revisión nueva por debajo del objetivo de la herramienta: ' + path

@@ -178,9 +178,9 @@ def test_administrator_manages_packing_lists_under_the_role_matrix(app, client, 
     ).status_code == 200
 
 
-def test_production_office_holds_no_warehouse_reports_or_labor_cost(app, client, ids, login):
-    """Producción Oficina carga el packing list, pero la matriz le deja fuera
-    Almacén, Reportes y el costo de mano de obra."""
+def test_production_office_generates_reports_without_warehouse_or_labor_cost(app, client, ids, login):
+    """Producción Oficina carga el packing list y genera informes sin acceder
+    a Almacén ni al costo de mano de obra."""
     _assign(app, ids, 'produccion_oficina')
     session = login('admin')
     permissions = set(
@@ -188,7 +188,7 @@ def test_production_office_holds_no_warehouse_reports_or_labor_cost(app, client,
     )
     assert 'production.edit' in permissions
     assert 'warehouse.view' not in permissions
-    assert 'reports.generate' not in permissions
+    assert 'reports.generate' in permissions
     assert 'production.labor_cost.view' not in permissions
 
 

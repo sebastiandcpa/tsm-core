@@ -61,6 +61,7 @@ const ROLE_LABELS: Record<string, string> = {
   logistica: 'Logística',
   calidad: 'Calidad',
   comercial: 'Comercial',
+  costos_presupuestos: 'Costos y presupuestos',
   gerencia: 'Gerencia',
   administracion: 'Administración',
   recursos_humanos: 'Recursos Humanos',

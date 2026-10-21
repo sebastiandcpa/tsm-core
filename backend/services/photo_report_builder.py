@@ -152,6 +152,7 @@ def _report_css() -> str:
         }}
 
         table.main-wrapper {{ width: 100%; border-collapse: collapse; border: none !important; }}
+        .report-heading {{ break-inside: avoid; page-break-inside: avoid; }}
         table.main-wrapper > thead > tr > td,
         table.main-wrapper > tbody > tr > td,
         table.main-wrapper > tfoot > tr > td {{ border: none !important; padding: 0; }}
@@ -167,6 +168,7 @@ def _report_css() -> str:
 
         .header-logo {{
             width: 20%;
+            flex-shrink: 0;
             padding: 5px;
             border-right: 1px solid var(--border-color);
             display: flex;
@@ -179,6 +181,7 @@ def _report_css() -> str:
 
         .header-title {{
             width: 60%;
+            min-width: 0;
             text-align: center;
             padding: 5px 15px;
             display: flex;
@@ -186,11 +189,13 @@ def _report_css() -> str:
             justify-content: center;
         }}
 
-        .header-title h1 {{ margin: 0; color: var(--tsm-blue); font-size: 16px; font-weight: 700; white-space: nowrap; }}
+        .header-title h1 {{ margin: 0; color: var(--tsm-blue); font-size: 14px; font-weight: 700; }}
         .header-title p {{ margin: 2px 0 0; font-size: 11px; color: #555; font-weight: 700; }}
 
         .header-meta {{
             width: 20%;
+            flex-shrink: 0;
+            min-width: 0;
             border-left: 1px solid var(--border-color);
             display: flex;
             flex-direction: column;
@@ -727,11 +732,16 @@ def build_photo_report_html(
             for index, proceso in enumerate(processes or (), start=1)
         )
 
-    # La cabecera va en <thead> para que se repita en cada hoja impresa.
+    # El reporte por proceso lleva la cabecera una sola vez. Las plantillas de
+    # avance conservan su membrete repetido en cada hoja.
+    if template == TEMPLATE_BY_PROCESS:
+        heading = f'<tbody class="report-heading"><tr><td>{header_html}</td></tr></tbody>'
+    else:
+        heading = f'<thead><tr><td>{header_html}</td></tr></thead>'
     body_html = (
         _render_print_button()
         + '<div class="hoja-preview"><table class="main-wrapper">'
-        + f'<thead><tr><td>{header_html}</td></tr></thead>'
+        + heading
         + f'<tbody><tr><td>{content_html}</td></tr></tbody>'
         + f'<tfoot><tr><td>{_render_footer(organization_name, organization_website, organization_contact, product_name)}</td></tr></tfoot>'
         + '</table></div>'

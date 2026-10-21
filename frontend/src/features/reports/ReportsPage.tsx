@@ -9,7 +9,7 @@ import { EmptyState, ErrorState, SkeletonTable } from '../../shared/ui/PageState
 import { StatusBadge } from '../../shared/ui/StatusBadge'
 import { useCan } from '../../shared/session'
 import './reports.css'
-import { photoReportPath, productionOrderPath } from '../orders/orderRef'
+import { orderReportsPath, productionOrderPath } from '../orders/orderRef'
 
 const PLANNED_REPORTS = [
   ['Avance por OT', 'Avance físico y de almacén, por periodo y cliente.'],
@@ -18,6 +18,12 @@ const PLANNED_REPORTS = [
   ['Trazabilidad de eventos', 'Historial de cambios por OT y usuario.'],
   ['Trabajo por persona', 'Horas y procesos por trabajador.'],
   ['Packing List y revisiones', 'Revisiones confirmadas, superadas y advertencias.'],
+] as const
+
+const AVAILABLE_REPORTS = [
+  ['Fabricación por proceso', 'Tres formatos actuales con fotografías agrupadas por proceso.'],
+  ['Avance fotográfico', 'Fichas enmarcadas, Formato de control y Dossier de campo: explicación por foto y resumen del periodo.'],
+  ['Informe de producción', 'Avance, trabajos, pendientes y próximas actividades. Sin fotos y con responsables opcionales.'],
 ] as const
 
 export function ReportsPage() {
@@ -60,7 +66,7 @@ export function ReportsPage() {
           <p className="page-subtitle">{moduleDescription('/reports')}</p>
         </div>
         <span className="page-header__note">
-          <Icon name="reports" /> {canGenerate ? '1 reporte disponible' : 'Solo consulta'}
+          <Icon name="reports" /> {canGenerate ? '3 tipos de informe disponibles' : 'Solo consulta'}
         </span>
       </header>
 
@@ -70,20 +76,20 @@ export function ReportsPage() {
           <small>{canGenerate ? 'Selecciona una OT en la tabla para generar' : 'No tienes permiso para generar reportes'}</small>
         </header>
         <div className="reports-capability-grid">
-          <article className={`reports-capability ${canGenerate ? 'is-available' : 'is-locked'}`}>
+          {AVAILABLE_REPORTS.map(([label, description]) => <article key={label} className={`reports-capability ${canGenerate ? 'is-available' : 'is-locked'}`}>
             <span className="reports-capability__icon"><Icon name="reports" /></span>
             <div>
-              <strong>Reporte fotográfico</strong>
+              <strong>{label}</strong>
               <small>
                 {canGenerate
-                  ? 'Fotografías de la OT agrupadas por proceso, listas para imprimir o exportar.'
+                  ? description
                   : 'Disponible para usuarios con permiso de generación de reportes.'}
               </small>
             </div>
             <em className={`chip ${canGenerate ? '' : 'chip--warning'}`}>
               {canGenerate ? 'Disponible' : 'Sin permiso'}
             </em>
-          </article>
+          </article>)}
 
           {PLANNED_REPORTS.map(([label, description]) => (
             <article className="reports-capability is-planned" key={label}>
@@ -158,10 +164,10 @@ export function ReportsPage() {
                         <RowActionMenu label={`OT ${order.number}`}>
                           <Link
                             className="button button--secondary reports-photo-action"
-                            to={photoReportPath(order.number)}
-                            title={`Generar reporte fotográfico de la OT ${order.number}`}
+                            to={orderReportsPath(order.number)}
+                            title={`Elegir informe de la OT ${order.number}`}
                           >
-                            <Icon name="reports" /> Fotográfico
+                            <Icon name="reports" /> Crear informe
                           </Link>
                         </RowActionMenu>
                       ) : (

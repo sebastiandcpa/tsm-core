@@ -46,9 +46,9 @@ def _grant_catalog_role(user_id, role_key):
 
 @pytest.fixture()
 def reporter(app, ids):
-    """A user holding reports.generate, which only Comercial carries."""
+    """A canonical report generator from the production office."""
     with app.app_context():
-        _grant_catalog_role(ids['users']['viewer'], 'comercial')
+        _grant_catalog_role(ids['users']['viewer'], 'produccion_oficina')
         return ids['users']['viewer']
 
 
@@ -133,6 +133,25 @@ def test_photo_count_uses_stored_metadata_without_searching_drive(
     payload = response.get_json()
     assert payload['count'] == 2
     assert payload['folder_found'] is True
+
+
+def test_report_rejects_one_photo_in_two_processes_before_contacting_drive(
+    app, client, ids, reporter, monkeypatch,
+):
+    _forbid_drive(monkeypatch)
+    _login(client, reporter)
+
+    response = client.post(
+        f'/api/v1/production/orders/{ids["ot"]}/photo-report',
+        json={'selected_images': [
+            {'process_name': 'HABILITADO', 'image_id': 'drive-photo-1', 'image_label': 'foto.jpg'},
+            {'process_name': 'ARMADO', 'image_id': 'drive-photo-1', 'image_label': 'foto.jpg'},
+        ]},
+    )
+
+    assert response.status_code == 400
+    assert response.get_json()['error']['code'] == 'INVALID_IMAGE_SELECTION'
+    assert 'más de un proceso' in response.get_json()['error']['message']
 
 
 def test_report_only_accepts_photos_belonging_to_that_ot(
@@ -230,13 +249,13 @@ def test_an_ot_without_published_photos_still_falls_back_to_drive(
     assert response.get_json()['fotos'][0]['id'] == 'drive-photo-9'
 
 
-def test_production_office_does_not_gain_report_generation(app, client, ids):
-    """Managing photos is not generating reports; only Comercial holds that."""
+def test_commercial_cannot_generate_reports(app, client, ids):
+    """Commercial may consult reports but cannot access report generation."""
     with app.app_context():
-        role = _grant_catalog_role(ids['users']['editor'], 'produccion_oficina')
+        role = _grant_catalog_role(ids['users']['editor'], 'comercial')
         granted = {permission.clave for permission in role.permisos}
         editor_id = ids['users']['editor']
-    assert 'photos.publish' in granted
+    assert 'reports.view' in granted
     assert 'reports.generate' not in granted
 
     _login(client, editor_id)
@@ -316,7 +335,7 @@ def test_a_drive_file_outside_the_ot_folder_is_not_served(app, client, ids, repo
 
 def test_the_drive_photo_requires_report_generation(app, client, ids, monkeypatch):
     with app.app_context():
-        _grant_catalog_role(ids['users']['editor'], 'produccion_oficina')
+        _grant_catalog_role(ids['users']['editor'], 'comercial')
         editor_id = ids['users']['editor']
     _drive_folder(monkeypatch, 'drive-photo-1')
     calls = _drive_bytes(monkeypatch)

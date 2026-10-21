@@ -5,7 +5,7 @@ from models.usuario import RolSistema, Usuario
 from utils.production_schema import ensure_production_storage_schema
 
 
-def test_comercial_no_entra_al_tareo_pero_conserva_horas_por_ot(app, client, ids, login):
+def test_comercial_no_accede_a_horas_ni_costos(app, client, ids, login):
     with app.app_context():
         ensure_production_storage_schema()
         user = db.session.get(Usuario, ids['users']['viewer'])
@@ -14,7 +14,7 @@ def test_comercial_no_entra_al_tareo_pero_conserva_horas_por_ot(app, client, ids
         assert not user.has_permission('production.labor.view')
         assert not user.has_permission('production.labor.manage')
         assert not user.has_permission('production.labor.audit')
-        assert user.has_permission('production.labor_cost.view')
+        assert not user.has_permission('production.labor_cost.view')
 
     login('viewer')
     for path in (
@@ -26,8 +26,7 @@ def test_comercial_no_entra_al_tareo_pero_conserva_horas_por_ot(app, client, ids
     ):
         assert client.get(path).status_code == 403, path
     response = client.get(f"/api/v1/production/labor/orders/{ids['ot']}/breakdown")
-    assert response.status_code == 200
-    assert response.get_json()['data']['incluye_costo'] is True
+    assert response.status_code == 403
     permissions = client.get('/api/v1/auth/me').get_json()['data']['user']['permissions']
     assert 'production.labor.view' not in permissions
 
@@ -121,7 +120,8 @@ def test_final_role_matrix_and_additive_union(app, client, ids, login):
         assert warehouse.has_permission('warehouse.view')
         assert warehouse.has_permission('ot.view')          # Órdenes: SÍ
         assert not warehouse.has_permission('reports.view')  # Reportes: NO
-        assert commercial.has_permission('reports.generate')
+        assert not commercial.has_permission('reports.generate')
+        assert office_role.permisos and any(p.clave == 'reports.generate' for p in office_role.permisos)
         assert commercial.has_permission('production.view')       # Seguimiento
         assert not commercial.has_permission('production.order.view')
         assert not commercial.has_permission('requirements.view')

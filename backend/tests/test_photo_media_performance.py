@@ -348,9 +348,9 @@ def test_publishing_a_new_photograph_scans_the_folder_once(
 
 @pytest.fixture()
 def reporter(app, ids):
-    """A user holding reports.generate, which only Comercial carries."""
+    """A report generator from the production office."""
     with app.app_context():
-        _grant_catalog_role(ids['users']['viewer'], 'comercial')
+        _grant_catalog_role(ids['users']['viewer'], 'produccion_oficina')
         return ids['users']['viewer']
 
 

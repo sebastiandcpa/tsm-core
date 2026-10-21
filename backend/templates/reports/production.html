@@ -1,0 +1,14 @@
+{% set title = 'Informe de producción' %}{% extends 'base.html' %}
+{% macro text(value) %}<p class="editable">{{ value }}</p>{% endmacro %}
+{% block document %}
+<article class="production-sheet">
+<header class="production-header"><div class="production-brand"><img src="{{ logo }}" alt="TSM"></div><div class="production-title"><h1>Informe de producción</h1><p>Avance de los trabajos · Seguimiento semanal</p></div></header>
+<div class="production-meta">{% for label, key in [('Cliente','client'),('Orden de trabajo','order'),('Proyecto / estructura','structure'),('Periodo','period'),('Trabajo','subject'),('Fecha','date')] %}<div><span>{{ label }}</span>{{ text(report[key]) }}</div>{% endfor %}</div>
+<section class="production-summary"><h2>Avance de la semana</h2><div>{{ text(report.summary) }}</div></section>
+{% if report.activities or preview %}<section class="production-work"><div class="production-section-title"><h2>Trabajos realizados</h2><span>Detalle del avance</span></div><table class="production-table"><colgroup><col class="production-component"><col><col class="production-status"></colgroup><thead><tr><th>Trabajo / componente</th><th>Qué se avanzó</th><th>Estado</th></tr></thead><tbody>{% for row in report.activities %}<tr><th scope="row">{{ text(row.item) }}</th><td>{{ text(row.detail) }}</td><td>{{ text(row.status) }}</td></tr>{% else %}<tr><td colspan="3">Agrega los trabajos realizados en el editor.</td></tr>{% endfor %}</tbody></table></section>{% endif %}
+<div class="production-planning"><section><h2>Pendientes por completar</h2><div>{{ text(report.pending) }}</div></section><section><h2>Próximas actividades</h2><div>{{ text(report.next) }}</div></section></div>
+<section class="production-notes"><div class="production-section-title"><h2>Comentarios de producción</h2><span>Materiales, recursos y coordinaciones</span></div><div class="production-notes-body">{{ text(report.notes) }}</div></section>
+{% set count = report.showPreparedBy|int + report.showValidatedBy|int %}{% if count %}<section class="production-signatures" data-count="{{ count }}">{% for show, title, name, role in [(report.showPreparedBy,'Informado por',report.preparedBy,'Responsable del informe'),(report.showValidatedBy,'Validado por',report.validatedBy,'Jefe de producción')] %}{% if show %}<div class="production-signature"><h2>{{ title }}</h2>{{ text(name) }}<span>{{ role }}</span></div>{% endif %}{% endfor %}</section>{% endif %}
+<footer class="production-footer"><strong>TSM CORE</strong><span>Informe de producción</span><b>Avance del periodo</b></footer>
+</article>
+{% endblock %}

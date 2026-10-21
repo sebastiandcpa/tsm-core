@@ -257,7 +257,7 @@ describe('Reporte fotográfico · fotografía del equipo', () => {
     const files = Array.from({ length: MAX_LOCAL_PHOTOS + 1 }, (_, index) => jpegFile(`obra-${index}.jpg`))
     await actor.upload(screen.getByLabelText('Agregar fotografía del equipo'), files)
 
-    await waitFor(() => expect(screen.getAllByText('Del equipo')).toHaveLength(MAX_LOCAL_PHOTOS))
+    await waitFor(() => expect(screen.getAllByText('Del equipo')).toHaveLength(MAX_LOCAL_PHOTOS), { timeout: 10_000 })
     expect((screen.getByRole('button', { name: /Agregar foto/ }) as HTMLButtonElement).disabled).toBe(true)
   })
 
@@ -398,8 +398,10 @@ describe('Reporte fotográfico · generación', () => {
     await selectPhoto(/^habilitado-01\.jpg$/)
     const estructura = screen.getByLabelText('Estructura')
     await actor.clear(estructura)
-    await actor.type(estructura, 'Monopolo de 29.50m galvanizado')
-    await actor.type(screen.getByLabelText('Fecha de inicio'), '01/09/2026')
+    await actor.click(estructura)
+    await actor.paste('Monopolo de 29.50m galvanizado')
+    await actor.click(screen.getByLabelText('Fecha de inicio'))
+    await actor.paste('01/09/2026')
 
     await actor.click(screen.getByRole('button', { name: /Generar reporte/ }))
     await waitFor(() => expect(posts).toHaveLength(1))

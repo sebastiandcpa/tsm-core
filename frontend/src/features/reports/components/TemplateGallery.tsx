@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { PHOTO_REPORT_TEMPLATES, TEMPLATE_CONTROL, type PhotoReportTemplate } from '../api'
 import { Icon } from '../../../shared/ui/Icon'
 import logo from '../../../assets/report-logo.png'
@@ -28,18 +29,23 @@ export function TemplateGallery({
   photos = [],
   onChoose,
   onResume,
+  navigation,
 }: {
   current: PhotoReportTemplate | null
   photoCount: number
   photos?: string[]
   onChoose: (template: PhotoReportTemplate) => void
   onResume?: () => void
+  navigation?: ReactNode
 }) {
   const currentLabel = PHOTO_REPORT_TEMPLATES.find((option) => option.id === current)?.label
   return <section className="tg" aria-labelledby="tg-title">
     <header className="tg__head">
-      <h2 id="tg-title">Elige la plantilla</h2>
-      <p>Compara la distribución del documento. Después completa los datos y añade las fotos de cada proceso.</p>
+      <div className="tg__intro">
+        <h2 id="tg-title">Elige la plantilla</h2>
+        <p>Elige cómo presentar las fotos y los textos de cada proceso.</p>
+      </div>
+      {navigation && <div className="tg__actions">{navigation}</div>}
     </header>
     {onResume && current && <div className="tg-resume" role="group" aria-label="Reporte en curso">
       <span className="tg-resume__icon" aria-hidden="true"><Icon name="history" /></span>

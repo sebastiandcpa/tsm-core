@@ -112,24 +112,38 @@ export function draftKey(orderId: number): string {
   return `tsm.reporte-fotografico.v1.${orderId}`
 }
 
-function readDraft(orderId: number): StoredDraft | null {
+function readDraft(orderId: number): (StoredDraft & { removedDuplicatePhotos: boolean }) | null {
   try {
     const raw = localStorage.getItem(draftKey(orderId))
     if (!raw) return null
     const draft = JSON.parse(raw) as StoredDraft
     if (draft?.v !== 1 || !Array.isArray(draft.processes)) return null
     const known = new Set(PHOTO_REPORT_TEMPLATES.map((option) => option.id))
+    // Keep the first saved assignment; a restored draft must obey the same
+    // ownership rule as the picker, including duplicates within one process.
+    const seenPhotos = new Set<string>()
+    let removedDuplicatePhotos = false
+    const processes = draft.processes
+      .filter((process) => process && typeof process.key === 'string' && typeof process.name === 'string')
+      .map((process) => ({
+        key: process.key,
+        name: process.name,
+        photos: (Array.isArray(process.photos) ? process.photos : []).filter((id) => {
+          if (typeof id !== 'string') return false
+          if (seenPhotos.has(id)) {
+            removedDuplicatePhotos = true
+            return false
+          }
+          seenPhotos.add(id)
+          return true
+        }),
+        description: typeof process.description === 'string' ? process.description.slice(0, MAX_DESCRIPTION_LENGTH) : '',
+      }))
     return {
       ...draft,
       template: draft.template && known.has(draft.template) ? draft.template : null,
-      processes: draft.processes
-        .filter((process) => process && typeof process.key === 'string' && typeof process.name === 'string')
-        .map((process) => ({
-          key: process.key,
-          name: process.name,
-          photos: Array.isArray(process.photos) ? process.photos.filter((id) => typeof id === 'string') : [],
-          description: typeof process.description === 'string' ? process.description.slice(0, MAX_DESCRIPTION_LENGTH) : '',
-        })),
+      processes,
+      removedDuplicatePhotos,
     }
   } catch {
     return null
@@ -191,7 +205,9 @@ export function usePhotoReportDraft(order: PhotoReportTarget) {
   const [client, setClient] = useState(initial?.client ?? (order.client || '').slice(0, MAX_CLIENT_LENGTH))
   const [orderNumber, setOrderNumber] = useState(initial?.orderNumber ?? order.number.slice(0, MAX_ORDER_NUMBER_LENGTH))
   const [processLabel, setProcessLabel] = useState<string | null>(initial?.processLabel ?? null)
-  const [notice, setNotice] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(initial?.removedDuplicatePhotos
+    ? 'Se retiraron fotos repetidas del borrador. Se conservó su primera asignación; revisa los procesos antes de generar.'
+    : null)
   const [draftState, setDraftState] = useState<'full' | 'lite' | 'none'>('full')
   const [restored] = useState(Boolean(initial))
   const photosRef = useRef<OtPhoto[]>([])
@@ -230,16 +246,30 @@ export function usePhotoReportDraft(order: PhotoReportTarget) {
     return () => controller.abort()
   }, [order.id])
 
+  const latestDraft = useRef<StoredDraft | null>(null)
+  latestDraft.current = {
+    v: 1, template, structure, site, reportDate, client, orderNumber, processLabel, processes, localPhotos, derivatives,
+    savedAt: new Date().toISOString(),
+  }
+
   useEffect(() => {
     if (!touched.current) return
     const timer = window.setTimeout(() => {
-      setDraftState(writeDraft(order.id, {
-        v: 1, template, structure, site, reportDate, client, orderNumber, processLabel, processes, localPhotos, derivatives,
-        savedAt: new Date().toISOString(),
-      }))
+      if (latestDraft.current) setDraftState(writeDraft(order.id, latestDraft.current))
     }, 400)
     return () => window.clearTimeout(timer)
   }, [order.id, template, structure, site, reportDate, client, orderNumber, processLabel, processes, localPhotos, derivatives])
+
+  useEffect(() => {
+    const flush = () => {
+      if (touched.current && latestDraft.current) writeDraft(order.id, latestDraft.current)
+    }
+    window.addEventListener('pagehide', flush)
+    return () => {
+      window.removeEventListener('pagehide', flush)
+      flush()
+    }
+  }, [order.id])
 
   useEffect(() => () => { if (reportUrl) URL.revokeObjectURL(reportUrl) }, [reportUrl])
 
@@ -357,19 +387,23 @@ export function usePhotoReportDraft(order: PhotoReportTarget) {
   }, [editing, sourceOf, photoById])
 
   function toggle(photoId: string) {
-    const owner = ownerByPhoto.get(photoId)
-    if (owner && owner.key !== active.key) return
-    if (!owner && atLimit) return
     touch()
     setFormError(null)
-    setProcesses((current) => current.map((process) => {
-      if (process.key !== active.key) return process
-      const position = process.photos.indexOf(photoId)
-      return {
-        ...process,
-        photos: position === -1 ? [...process.photos, photoId] : process.photos.filter((id) => id !== photoId),
-      }
-    }))
+    setProcesses((current) => {
+      // Check the latest state: two queued clicks must not assign the same
+      // photo to different processes or exceed the report's image limit.
+      const owner = current.find((process) => process.photos.includes(photoId))
+      if (owner && owner.key !== active.key) return current
+      if (!owner && current.reduce((count, process) => count + process.photos.length, 0) >= MAX_REPORT_IMAGES) return current
+      return current.map((process) => {
+        if (process.key !== active.key) return process
+        const position = process.photos.indexOf(photoId)
+        return {
+          ...process,
+          photos: position === -1 ? [...process.photos, photoId] : process.photos.filter((id) => id !== photoId),
+        }
+      })
+    })
   }
 
   function addProcess(): string {

@@ -48,7 +48,7 @@ def _grant_catalog_role(user_id, role_key):
 @pytest.fixture()
 def reporter(app, ids):
     with app.app_context():
-        _grant_catalog_role(ids['users']['viewer'], 'comercial')
+        _grant_catalog_role(ids['users']['viewer'], 'produccion_oficina')
         return ids['users']['viewer']
 
 

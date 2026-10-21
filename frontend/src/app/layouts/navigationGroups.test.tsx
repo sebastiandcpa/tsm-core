@@ -31,10 +31,11 @@ const MATRIZ: Record<string, string[]> = {
   ],
   gerencia: [VER.dashboard, VER.orders, VER.asistencia, VER.tareo, VER.fotografias],
   comercial: [VER.dashboard, VER.orders, VER.reportes],
+  costos_presupuestos: [VER.dashboard, VER.orders, VER.reportes],
   logistica: [VER.dashboard, VER.orders, VER.requerimientos],
   produccion_oficina: [
     VER.dashboard, VER.orders, VER.seguimiento, VER.produccionPorOt,
-    VER.requerimientos,
+    VER.requerimientos, VER.reportes,
   ],
   produccion_planta: [VER.orders, VER.tareo],
   recursos_humanos: [VER.asistencia],
@@ -150,8 +151,8 @@ describe('Visibilidad por rol', () => {
     expect(topLevelOf('produccion_oficina')).toEqual([
       'Dashboard', 'Órdenes de trabajo', 'Producción',
     ])
-    expect(groupsOf('produccion_oficina')).toEqual(['Materiales'])
-    expect(modulesOf('produccion_oficina')).toEqual(['Requerimientos'])
+    expect(groupsOf('produccion_oficina')).toEqual(['Materiales', 'Gestión'])
+    expect(modulesOf('produccion_oficina')).toEqual(['Requerimientos', 'Reportes'])
   })
 
   it('Producción Planta llega a órdenes y tareo, sin fotografías de planta', () => {

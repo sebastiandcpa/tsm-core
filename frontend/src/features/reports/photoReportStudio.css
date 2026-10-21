@@ -14,7 +14,11 @@
 .photo-report-page :is(button, a):focus-visible { outline: 2px solid var(--tsm-border-focus); outline-offset: 3px; }
 
 .photo-report-page .tg { gap: 18px; }
-.photo-report-page .tg__head { display: grid; grid-template-columns: minmax(180px, .65fr) minmax(0, 1fr); align-items: center; gap: 8px 24px; padding: 16px 20px; border: 1px solid var(--tsm-border); border-radius: 8px; background: var(--tsm-bg-surface); }
+.photo-report-page .tg__head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px 24px; padding: 4px 0 14px; border: 0; border-bottom: 1px solid var(--tsm-border); border-radius: 0; background: transparent; }
+.tg__intro { display: grid; min-width: 0; gap: 5px; padding-left: 20px; }
+.tg__actions { display: flex; align-items: center; justify-content: flex-end; }
+.photo-report-page .report-type-action { flex: none; min-height: 34px; font-size: 12.5px; white-space: nowrap; }
+.studio__toolbar-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; max-width: 100%; margin-left: auto; }
 .photo-report-page .tg__head h2 { font-size: 18px; font-weight: 600; }
 .photo-report-page .tg__head p { max-width: 72ch; font-size: 13px; }
 .photo-report-page .tg__list { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
@@ -67,7 +71,6 @@
 .studio__toolbar > div { display: flex; min-width: 0; align-items: center; gap: 8px; color: var(--tsm-fg-default); font-size: 13px; }
 .studio__toolbar strong { font-weight: 600; }
 .studio__toolbar svg { flex-shrink: 0; }
-.studio__toolbar > button { flex-shrink: 0; }
 .photo-report-page .studio__paper { padding: 14px 20px 24px; border-radius: 6px; background: var(--tsm-bg-surface-sunken); }
 .studio__canvas-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; max-width: 794px; margin: 0 auto 14px; color: var(--tsm-fg-subtle); font-size: 12px; }
 .studio__canvas-head > span { display: inline-flex; align-items: center; gap: 6px; color: var(--tsm-fg-default); font-weight: 600; }
@@ -133,9 +136,10 @@
   .photo-report-page__head .page-title { font-size: 22px; }
   .photo-report-page .button { min-height: 44px; }
   .photo-report-page .tg__list { grid-template-columns: minmax(0, 1fr); gap: 18px; }
-  .photo-report-page .tg__head { grid-template-columns: minmax(0, 1fr); padding: 14px; gap: 6px; }
+  .photo-report-page .tg__head { grid-template-columns: minmax(0, 1fr); padding: 2px 0 12px; gap: 12px; }
+  .tg__actions { justify-content: flex-start; }
+  .tg__intro { padding-left: 14px; }
   .studio__toolbar { flex-wrap: wrap; padding: 12px; }
-  .studio__toolbar > button { margin-left: auto; }
   .tg-preview { min-height: 260px; padding: 16px; }
   .tg-document { width: 210px; }
   .photo-report-page .tg-card__body { padding: 14px; }

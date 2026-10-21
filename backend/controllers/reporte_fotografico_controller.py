@@ -718,12 +718,10 @@ def _editable_image_url(ot_id, image):
     return url_for('reporte_bp.api_foto_drive', ot_id=ot_id, file_id=image['id'], uso='editar')
 
 def _parse_selected_images(raw_keys):
+    """Una foto sólo puede pertenecer a un proceso, aunque cambie su etiqueta."""
     selected = []
-    seen_keys = set()
+    owner_by_image = {}
     for raw_key in raw_keys:
-        if (raw_key in seen_keys):
-            continue
-        seen_keys.add(raw_key)
         parts = raw_key.split('::')
         if (len(parts) != 3):
             raise ValueError('La selección de imágenes no es válida.')
@@ -733,6 +731,15 @@ def _parse_selected_images(raw_keys):
         is_local = bool(LOCAL_IMAGE_ID_PATTERN.fullmatch(image_id))
         if ((not process_name) or (len(process_name) > 100) or (not image_label) or (len(image_label) > 100) or ((not is_local) and (not REPORT_IMAGE_ID_PATTERN.fullmatch(image_id)))):
             raise ValueError('La selección de imágenes no es válida.')
+        previous_process = owner_by_image.get(image_id)
+        if previous_process is not None:
+            if previous_process != process_name:
+                raise ValueError(
+                    f'Una fotografía está asignada a más de un proceso '
+                    f'({previous_process} y {process_name}). Revisa la selección.'
+                )
+            continue
+        owner_by_image[image_id] = process_name
         selected.append({'key': raw_key, 'process_name': process_name, 'image_id': image_id, 'image_label': image_label, 'is_local': is_local})
     return selected
 

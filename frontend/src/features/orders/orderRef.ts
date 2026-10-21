@@ -24,6 +24,18 @@ export function photoReportPath(reference: string | number): string {
   return `/orders/${encodeURIComponent(String(reference))}/reporte-fotografico`
 }
 
+export function orderReportsPath(reference: string | number): string {
+  return `${orderPath(reference)}/informes`
+}
+
+export function progressReportPath(reference: string | number): string {
+  return `${orderReportsPath(reference)}/avance-fotografico`
+}
+
+export function productionReportPath(reference: string | number): string {
+  return `${orderReportsPath(reference)}/produccion`
+}
+
 export function productionOrderPath(reference: string | number): string {
   return `/production/orders/${encodeURIComponent(String(reference))}`
 }

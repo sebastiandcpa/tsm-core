@@ -366,7 +366,7 @@ function RecentActivity({ events, available, truncated, note }: { events: Recent
   </div>
 }
 
-function ProductionSummaryTable({ rows, tareoAvailable }: { rows: DashboardCurrentOrder[]; tareoAvailable: boolean }) {
+function ProductionSummaryTable({ rows, tareoAvailable, showLabor }: { rows: DashboardCurrentOrder[]; tareoAvailable: boolean; showLabor: boolean }) {
   if (!rows.length) return <EmptyState title="Sin OTs en esta vista" message="Quita el filtro de exploración o amplía la selección principal." />
   const visible = rows.slice(0, 100)
   return <div className="data-table-scroll dashboard-table-scroll">
@@ -377,7 +377,7 @@ function ProductionSummaryTable({ rows, tareoAvailable }: { rows: DashboardCurre
         <th scope="col">Avance</th>
         <th scope="col">Etapa actual</th>
         <th className="is-num" scope="col">Seguimiento</th>
-        <th className="is-num" scope="col">HH período</th>
+        {showLabor && <th className="is-num" scope="col">HH período</th>}
         <th className="is-center" scope="col">Estado</th>
       </tr></thead>
       <tbody>{visible.map((row) => <tr key={row.ot_id}>
@@ -386,7 +386,7 @@ function ProductionSummaryTable({ rows, tareoAvailable }: { rows: DashboardCurre
         <td>{row.production_mode === 'SIMPLE' ? <span>{row.simple_summary?.done ?? 0} / {row.simple_summary?.total ?? 0} entregables</span> : <div className="dashboard-table-progress"><span><i style={{ width: `${Math.max(0, Math.min(row.progress, 100))}%` }} /></span><strong>{decimal.format(row.progress)}%</strong></div>}</td>
         <td>{row.current_stage}</td>
         <td className="is-num">{row.tracking_count > 0 ? <span>{row.photo_count} fotos · {row.document_count} docs</span> : <span className="dashboard-unknown">Sin archivos</span>}</td>
-        <td className="is-num">{tareoAvailable ? `${decimal.format(Number(row.man_hours_period))} HH` : '—'}</td>
+        {showLabor && <td className="is-num">{tareoAvailable ? `${decimal.format(Number(row.man_hours_period))} HH` : '—'}</td>}
         <td className="is-center"><StatusBadge status={row.lifecycle_state || row.status || 'Sin estado'} /></td>
       </tr>)}</tbody>
     </table>
@@ -412,6 +412,9 @@ export function DashboardPage() {
   const [activeView, setActiveView] = useState<DashboardView>(() => validView(searchParams.get('view')))
   const [loadedAt, setLoadedAt] = useState<number | null>(null)
   const canViewLaborCost = useCan('production.labor_cost.view')
+  const canViewDashboardLabor = useCan('dashboard.labor.view')
+  const canViewDailyLabor = useCan('production.labor.view')
+  const canViewLabor = canViewDashboardLabor || canViewDailyLabor || canViewLaborCost
   const tabsRef = useRef<HTMLDivElement>(null)
 
   function queryFor(nextPreset: DashboardPeriodPreset, nextRange: DashboardPeriodRange, nextView: DashboardView) {
@@ -605,7 +608,7 @@ export function DashboardPage() {
       title: `${plural(view.kpis.without_fabrication_start, 'OT activa', 'OTs activas')} sin fecha de inicio de fabricación`,
       detail: 'Sin esa fecha su avance no se ubica en el período.',
     }] : []),
-    ...(tareoAvailable && laborQuality.unpriced_records > 0 ? [{
+    ...(canViewLabor && tareoAvailable && laborQuality.unpriced_records > 0 ? [{
       key: 'unpriced',
       tone: 'warning' as const,
       title: `Falta el jornal en ${plural(laborQuality.unpriced_records, 'registro', 'registros')} de tareo`,
@@ -752,7 +755,7 @@ export function DashboardPage() {
             <p className="dashboard-period-meta">
               <strong>{periodSpan}</strong>
               {periodDayCount !== null && <span>{integer.format(periodDayCount)} {periodDayCount === 1 ? 'día' : 'días'}</span>}
-              <span>Horas, costo y movimiento registrados en estas fechas</span>
+              <span>{canViewLabor ? 'Horas, costo y movimiento registrados en estas fechas' : 'Movimiento registrado en estas fechas'}</span>
             </p>
           </div>
           <div className="dashboard-period-wrap">
@@ -769,7 +772,7 @@ export function DashboardPage() {
           {periodError && <p className="dashboard-period-error" role="alert">{periodError}</p>}
         </div>}
 
-        <div className={`dashboard-period-rail dashboard-period-metrics ${confidential ? 'has-cost' : ''}`}>
+        {canViewLabor && <div className={`dashboard-period-rail dashboard-period-metrics ${confidential ? 'has-cost' : ''}`}>
           <section className={`workspace-panel dashboard-panel dashboard-labor-panel ${hasLabor ? '' : 'is-empty'}`} aria-labelledby="labor-title">
             <header className="panel-header"><div><h2 id="labor-title">Mano de obra</h2><small>Horas-hombre validadas por OT y proceso</small></div></header>
             <div className="dashboard-panel__body"><LaborByOrderProcess rows={contextualLabor} unavailableMessage={unavailableMessage} /></div>
@@ -810,7 +813,7 @@ export function DashboardPage() {
                 </div>}
               </div>{contextualCosts.length > 8 && <p className="dashboard-limit-note">Mostrando 8 de {contextualCosts.length} OTs con costo en la selección.</p>}</>}
           </section>}
-        </div>
+        </div>}
 
         <div className="dashboard-period-rail dashboard-temporal-grid">
           <section className="workspace-panel dashboard-panel" aria-labelledby="recent-activity-title">
@@ -826,7 +829,7 @@ export function DashboardPage() {
 
       {activeView === 'orders' && <section className="workspace-panel dashboard-panel dashboard-production" aria-labelledby="production-summary-title">
         <header className="panel-header"><div><h2 id="production-summary-title">Resumen de OTs</h2><small>{focusedOrders.length > 100 ? `Mostrando 100 de ${focusedOrders.length}` : `${focusedOrders.length} OTs`}{explorationActive ? ' · filtros de exploración aplicados' : ''}</small></div></header>
-        <ProductionSummaryTable rows={focusedOrders} tareoAvailable={tareoAvailable} />
+        <ProductionSummaryTable rows={focusedOrders} tareoAvailable={tareoAvailable} showLabor={canViewLabor} />
       </section>}
     </div>
 

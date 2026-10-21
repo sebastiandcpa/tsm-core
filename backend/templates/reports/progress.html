@@ -1,0 +1,20 @@
+{% set title = 'Reporte fotográfico de avance' %}{% extends 'base.html' %}
+{% macro media(photo, index) %}<div class="evidence-media"><img {% if preview %}data-report-image="{{ photo.id }}"{% else %}src="{{ images[photo.id] }}"{% endif %} alt="Fotografía {{ index }}: {{ photo.title }}"></div>{% endmacro %}
+{% macro copy(photo) %}<div class="evidence-copy"><h3>{{ photo.title }}</h3><p>{{ photo.description }}</p></div>{% endmacro %}
+{% macro evidence(photo, index) %}<figure class="evidence"><span class="evidence-number">FOTO <b>{{ '%02d' % index }}</b></span>{{ media(photo,index) }}<figcaption>{{ copy(photo) }}</figcaption></figure>{% endmacro %}
+{% macro summary() %}{% if report.summary or preview %}<section class="report-summary"><h2>Avance de la semana</h2><p>{{ report.summary }}</p></section>{% endif %}{% endmacro %}
+{% block document %}
+<article class="sheet framed-sheet {{ classes[report.template] }}">
+<header class="report-header"><div class="report-logo-cell"><img class="report-logo" src="{{ logo }}" alt="TSM"></div><div class="report-heading"><h1>REPORTE FOTOGRÁFICO<br>DE AVANCE</h1><p>{{ names[report.template] }}</p></div><div class="report-edition"><span>REGISTRO</span><strong>{{ '%02d' % report.photos|length }}</strong><small>Fotografías</small></div></header>
+<div class="report-meta">{% for key,label in [('client','Cliente'),('order','Orden de trabajo'),('structure','Estructura'),('period','Periodo')] %}<div><span class="meta-label">{{ label }}</span><p>{{ report[key] }}</p></div>{% endfor %}</div>
+{% if report.template != 'avance_control' %}{{ summary() }}{% endif %}
+<section class="evidence-section"><h2 class="evidence-heading">REGISTRO FOTOGRÁFICO<span>{{ report.photos|length }} fotografías con descripción</span></h2><div class="evidence-layout">
+{% if report.template == 'avance_dossier' %}
+{% for group in report.photos|batch(2) %}{% set start = loop.index0 * 2 %}<section class="field-pair"><header class="pair-heading">FOTOGRAFÍA{% if group|length > 1 %}S{% endif %} {{ '%02d' % (start+1) }}{% if group|length > 1 %} Y {{ '%02d' % (start+2) }}{% endif %}<span>Descripción del avance</span></header><div class="pair-images">{% for photo in group %}<figure>{{ media(photo,start+loop.index) }}<figcaption>FOTO {{ '%02d' % (start+loop.index) }}</figcaption></figure>{% endfor %}</div><div class="pair-copy">{% for photo in group %}<div class="pair-note"><span class="pair-reference">FOTO {{ '%02d' % (start+loop.index) }}</span>{{ copy(photo) }}</div>{% endfor %}</div></section>{% endfor %}
+{% else %}{% if report.template == 'avance_control' %}<div class="matrix-heading"><span>N.º</span><span>Fotografía</span><span>Descripción de la evidencia</span></div>{% endif %}{% for photo in report.photos %}{{ evidence(photo,loop.index) }}{% endfor %}{% endif %}
+{% if not report.photos %}<p class="document-empty">Selecciona fotos de la OT o agrega fotos de tu equipo para comenzar.</p>{% endif %}
+</div></section>
+{% if report.template == 'avance_control' %}{{ summary() }}{% endif %}
+<footer class="report-footer"><strong>TSM CORE</strong><span>Reporte fotográfico de avance</span><b>{{ report.period }}</b></footer>
+</article>
+{% endblock %}

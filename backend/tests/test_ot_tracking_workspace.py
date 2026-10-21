@@ -260,24 +260,25 @@ def test_administrator_manages_tracking_under_the_role_matrix(app, client, ids, 
 # Photographic report authorization (documented rule: reports.generate)
 # --------------------------------------------------------------------------
 
-def test_photo_report_generation_follows_the_documented_reports_rule(
-    app, client, ids, login
-):
-    """docs/TRACEABILITY_MATRIX.md records reports.generate for UC-RPT-01."""
+def test_photo_report_generation_follows_the_documented_reports_rule(app, client, ids, login):
     _assign(app, ids, 'produccion_oficina')
     office = login('admin')
     assert office.post(
-        f"/api/v1/production/orders/{ids['ot']}/photo-report", json={},
-    ).status_code == 403
+        f"/api/v1/production/orders/{ids['ot']}/production-report",
+        json={'report': {'summary': 'Avance de producción confirmado'}},
+    ).status_code == 200
     assert office.get(
         f"/api/v1/orders/{ids['ot']}/workspace"
-    ).get_json()['data']['capabilities']['generate_photo_report'] is False
+    ).get_json()['data']['capabilities']['generate_photo_report'] is True
 
     _assign(app, ids, 'comercial')
     commercial = login('admin')
+    assert commercial.post(
+        f"/api/v1/production/orders/{ids['ot']}/photo-report", json={},
+    ).status_code == 403
     assert commercial.get(
         f"/api/v1/orders/{ids['ot']}/workspace"
-    ).get_json()['data']['capabilities']['generate_photo_report'] is True
+    ).get_json()['data']['capabilities']['generate_photo_report'] is False
 
 
 def test_photographs_are_consultable_with_ot_view_alone(app, client, ids, login):

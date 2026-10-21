@@ -67,7 +67,7 @@ export interface DashboardCurrentOrder {
   photo_count: number
   document_count: number
   tracking_count: number
-  man_hours_period: string
+  man_hours_period: string | null
   processes: DashboardCurrentProcess[]
 }
 
@@ -161,8 +161,8 @@ export interface DashboardData {
   period: { from: string; to: string }
   kpis: {
     orders_in_fabrication: number
-    man_hours: string
-    participating_workers: number
+    man_hours: string | null
+    participating_workers: number | null
     delayed_orders: number
   }
   charts: {

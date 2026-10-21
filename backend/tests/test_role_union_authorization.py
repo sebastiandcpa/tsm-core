@@ -19,7 +19,7 @@ from utils.production_schema import ensure_production_storage_schema
 # ve.
 ADMIN_ONLY = ('users.manage', 'roles.manage', 'permissions.manage',
               'settings.manage', 'audit.view', 'warehouse.view',
-              'reports.view', 'requirements.delete',
+              'requirements.delete',
               'production.personnel.rate.manage')
 # Sin tareo: por decisión del proyecto las horas del personal se coordinan
 # sólo entre Gerencia y el coordinador de planta, y la oficina no participa.
@@ -29,9 +29,9 @@ OFFICE = ('ot.create', 'ot.edit', 'ot.archive', 'ot.close',
           'production.order.view', 'requirements.create')
 
 # Pareja realmente disjunta con la que comprobar exclusividad y unión: ambos
-# roles comparten el seguimiento, pero Reportes es sólo de Comercial y
-# Requerimientos sólo de Logística.
-COMERCIAL_ONLY = ('reports.view', 'reports.generate', 'reports.export')
+# roles comparten el seguimiento; entre estos dos, Comercial consulta
+# Reportes y Logística opera Requerimientos. Ninguno genera informes.
+COMERCIAL_ONLY = ('reports.view', 'reports.export')
 LOGISTICA_ONLY = ('requirements.view', 'requirements.edit',
                   'requirements.status', 'requirements.export',
                   'logistics.view', 'logistics.dispatch.create')
@@ -89,9 +89,9 @@ def test_auth_me_returns_the_union_of_both_roles(app, client, ids, login):
     assert 'warehouse.view' not in permissions
     assert 'users.manage' not in permissions
     assert 'production.order.view' not in permissions
-    # Comercial cotiza, así que sí trae el costo de mano de obra; Logística no
-    # aporta nada de tareo y la unión no se lo inventa por su cuenta.
-    assert 'production.labor_cost.view' in permissions
+    # Ninguno de estos dos roles consulta horas o costos.
+    assert 'production.labor_cost.view' not in permissions
+    assert 'reports.generate' not in permissions
     assert 'production.labor.manage' not in permissions
 
 

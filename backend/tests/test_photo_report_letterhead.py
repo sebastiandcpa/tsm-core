@@ -17,6 +17,7 @@ from services.photo_report_builder import (
     DOCUMENT_VERSION,
     build_photo_report_html,
     REPORT_TEMPLATES,
+    TEMPLATE_BY_PROCESS,
 )
 
 FOOTER_ADDRESS = 'Planta: Urb. Fundo, Av. Chacra Cerro MZ c, Comas 15316'
@@ -70,6 +71,20 @@ def test_the_footer_repeats_on_every_printed_page():
     assert footer_cell is not None
     assert 'TOP SOLUTION METAL S.A.C.' in footer_cell.group(0)
     assert FOOTER_ADDRESS in footer_cell.group(0)
+
+
+def test_process_report_header_does_not_belong_to_a_repeating_table_head():
+    report = _report()
+    wrapper = report[report.index('<table class="main-wrapper">'):]
+    assert '<thead>' not in wrapper
+    assert report.count('class="header-box"') == 1
+    assert report.index('DATOS GENERALES DEL PROYECTO') < report.index('<tfoot>')
+
+
+@pytest.mark.parametrize('template', [t for t in REPORT_TEMPLATES if t != TEMPLATE_BY_PROCESS])
+def test_progress_templates_keep_their_repeating_letterhead(template):
+    report = build_photo_report_html({'ot': '2025-0153'}, [], template=template)
+    assert re.search(r'<table class="main-wrapper">\s*<thead>', report)
 
 
 @pytest.mark.parametrize('template', REPORT_TEMPLATES)

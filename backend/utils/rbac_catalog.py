@@ -5,6 +5,7 @@ PERMISSION_SEED = (
     # acceso pide que Producción Planta vea las órdenes SIN ver el Dashboard,
     # así que deja de ser el mismo permiso.
     ('dashboard.view', 'Consultar el dashboard'),
+    ('dashboard.labor.view', 'Consultar horas hombre en el dashboard'),
     ('ot.view', 'Consultar órdenes de trabajo'),
     ('ot.create', 'Crear órdenes de trabajo'),
     ('ot.edit', 'Editar órdenes de trabajo'),
@@ -168,7 +169,7 @@ ROLE_SEED = (
     # el sistema es quien registra las horas en planta y quien responde por lo
     # que cuestan, y no podía ver el resultado de lo que él mismo carga.
     ('administrador_sistema', 'Administrador del sistema', (
-        'dashboard.view',
+        'dashboard.view', 'dashboard.labor.view',
         'ot.view', 'ot.create', 'ot.edit', 'ot.close', 'ot.archive', 'ot.note.edit',
         'ot.scope.edit', 'ot.scope.confirm',
         'production.view', 'production.summary.view', 'production.progress.view',
@@ -198,9 +199,9 @@ ROLE_SEED = (
 
     # "Puede hacer casi todo dado que él llenaría la información": órdenes,
     # seguimiento, producción por OT y requerimientos. Sin Personal de
-    # Producción, sin Almacén, sin Reportes y sin Administración.
+    # Producción, sin Almacén y sin Administración; puede generar informes.
     ('produccion_oficina', 'Producción Oficina', (
-        'dashboard.view',
+        'dashboard.view', 'dashboard.labor.view',
         'ot.view', 'ot.create', 'ot.edit', 'ot.close', 'ot.archive', 'ot.note.edit',
         'ot.scope.edit', 'ot.scope.confirm',
         'production.view', 'production.summary.view', 'production.progress.view',
@@ -211,6 +212,7 @@ ROLE_SEED = (
         'photos.view', 'photos.upload', 'photos.publish',
         'production.order.view', 'production.tracking.view', 'production.process.edit',
         'production.personnel.assign',
+        'reports.view', 'reports.generate', 'reports.export',
         # Sin tareo: las horas del personal se coordinan sólo entre Gerencia y
         # el coordinador de planta, y Producción Oficina no participa de eso.
         # Crear, editar, cambiar estado y exportar; eliminar queda en NO.
@@ -230,12 +232,12 @@ ROLE_SEED = (
         'production.labor.view', 'production.labor.manage',
     )),
 
-    # Planeamiento y Comercial consultan el tareo y su costo: son quienes
-    # cotizan y programan, y sin saber cuántas horas costó una OT parecida
-    # estarían presupuestando a ciegas. Consultan y revisan diferencias; las
+    # Planeamiento consulta el tareo y su costo: es quien
+    # cotiza y programa, y sin saber cuántas horas costó una OT parecida
+    # estaría presupuestando a ciegas. Consultan y revisan diferencias; las
     # horas las carga la planta.
     ('planeamiento', 'Planeamiento', _SEGUIMIENTO_CONSULTA + (
-        'dashboard.view', 'ot.view',
+        'dashboard.view', 'dashboard.labor.view', 'ot.view',
         # Planeamiento no es un módulo de la matriz: sus permisos propios se
         # conservan tal como estaban.
         'planning.view', 'planning.edit', 'planning.schedule.edit',
@@ -246,7 +248,7 @@ ROLE_SEED = (
     # El módulo Almacén "todavía no está operativo" y sus acciones figuran como
     # N/A, no como NO: sus permisos de operación se conservan sin tocar.
     ('almacen', 'Almacén', _SEGUIMIENTO_CONSULTA + (
-        'dashboard.view', 'ot.view',
+        'dashboard.view', 'dashboard.labor.view', 'ot.view',
         'warehouse.view', 'warehouse.movements.create',
         'warehouse.kardex.view', 'warehouse.adjust',
     )),
@@ -255,7 +257,7 @@ ROLE_SEED = (
     # eliminar — "es para que miren los requerimientos de producción y cambien
     # el estado si se compró".
     ('logistica', 'Logística', _SEGUIMIENTO_CONSULTA + (
-        'dashboard.view', 'ot.view',
+        'dashboard.view', 'dashboard.labor.view', 'ot.view',
         'requirements.view', 'requirements.edit',
         'requirements.status', 'requirements.export',
         'documents.upload',
@@ -263,17 +265,23 @@ ROLE_SEED = (
     )),
 
     ('calidad', 'Calidad', _SEGUIMIENTO_CONSULTA + (
-        'dashboard.view', 'ot.view',
+        'dashboard.view', 'dashboard.labor.view', 'ot.view',
         'documents.upload', 'photos.upload',
         'quality.view', 'quality.inspect', 'quality.release',
         'quality.documents.upload',
     )),
 
-    # Reportes: "puede ver toda la lista, crear reportes y exportar".
+    # Comercial consulta los informes existentes; no genera ni consulta HH/costos.
     ('comercial', 'Comercial', _SEGUIMIENTO_CONSULTA + (
         'dashboard.view', 'ot.view',
-        'reports.view', 'reports.generate', 'reports.export',
-        # Consulta horas y costos dentro de una OT, sin acceso al tareo global.
+        'reports.view', 'reports.export',
+    )),
+
+    # Mismo alcance de Comercial, con consulta de HH/costos en Dashboard y OT.
+    # No abre el tareo global ni permite corregir horas o mantener jornales.
+    ('costos_presupuestos', 'Costos y presupuestos', _SEGUIMIENTO_CONSULTA + (
+        'dashboard.view', 'dashboard.labor.view', 'ot.view',
+        'reports.view', 'reports.export',
         'production.labor_cost.view',
     )),
 
@@ -281,7 +289,7 @@ ROLE_SEED = (
     # del administrador del sistema. RR. HH. prepara el tareo; Administración
     # puede aprobarlo sin editar las horas de cada jornada.
     ('gerencia', 'Gerencia', _SEGUIMIENTO_CONSULTA + (
-        'dashboard.view', 'ot.view',
+        'dashboard.view', 'dashboard.labor.view', 'ot.view',
         'production.labor.view', 'production.labor_cost.view',
         'production.labor.audit',
         'attendance.view',
@@ -290,7 +298,7 @@ ROLE_SEED = (
     # Administración revisa y aprueba el periodo que preparó RR. HH., sin
     # permiso para corregir las horas de una persona.
     ('administracion', 'Administración', _SEGUIMIENTO_CONSULTA + (
-        'dashboard.view', 'ot.view',
+        'dashboard.view', 'dashboard.labor.view', 'ot.view',
         'attendance.view', 'attendance.approve',
     )),
 

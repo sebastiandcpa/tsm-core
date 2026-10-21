@@ -176,7 +176,7 @@ def test_frozen_route_lookup_is_scoped_to_loaded_components(app, ids, migrated_s
         assert len(queries) == 1
         assert 'componentes_ot.id IN' in queries[0][0]
         values = list(queries[0][1].values()) if isinstance(queries[0][1], dict) else queries[0][1]
-        assert values == [ids['component']]
+        assert list(values) == [ids['component']]
 
 
 def test_large_frozen_route_lookups_keep_every_sql_batch_bounded(app, migrated_schema):

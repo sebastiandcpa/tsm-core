@@ -12,7 +12,7 @@ const dashboardUser: CurrentUser = {
   id: 1,
   display_name: 'Supervisión de prueba',
   roles: ['administrador_sistema'],
-  permissions: ['ot.view'],
+  permissions: ['ot.view', 'dashboard.labor.view'],
 }
 
 function currentOrder(overrides: Partial<DashboardCurrentOrder>): DashboardCurrentOrder {
@@ -509,4 +509,22 @@ describe('DashboardPage current-state analytics', () => {
     expect(await screen.findByRole('heading', { name: 'Servicio temporalmente no disponible' })).toBeTruthy()
     expect(container.querySelector('.dashboard-kpi')).toBeNull()
   })
+})
+
+
+it('Comercial consulta el dashboard sin HH ni costos y Costos sí los ve', async () => {
+  successfulFetch(dashboardData)
+  const actor = userEvent.setup()
+  renderDashboard({ user: { id: 2, display_name: 'Comercial', roles: ['comercial'], permissions: ['ot.view', 'dashboard.view'] } })
+  await openView(actor, 'Período')
+  expect(screen.queryByRole('heading', { name: 'Mano de obra' })).toBeNull()
+  expect(screen.queryByRole('heading', { name: 'Costo de mano de obra' })).toBeNull()
+  await openView(actor, 'OTs')
+  expect(screen.queryByRole('columnheader', { name: 'HH período' })).toBeNull()
+  cleanup()
+  renderDashboard({ user: { id: 3, display_name: 'Costos', roles: ['costos_presupuestos'], permissions: ['ot.view', 'dashboard.view', 'production.labor_cost.view'] } })
+  await openView(actor, 'Período')
+  expect(screen.getByRole('heading', { name: 'Mano de obra' })).toBeTruthy()
+  await openView(actor, 'OTs')
+  expect(screen.getByRole('columnheader', { name: 'HH período' })).toBeTruthy()
 })

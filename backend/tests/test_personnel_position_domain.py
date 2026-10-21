@@ -286,7 +286,7 @@ GRANTED_BY_UNION = (
 # Lo que la matriz deja fuera de Producción Oficina. La unión con el
 # administrador ya no sirve para probarlo: desde el 11/09 él tiene todo.
 DENIED_TO_PRODUCTION_OFFICE = (
-    'warehouse.view', 'reports.generate', 'production.labor_cost.view',
+    'warehouse.view', 'production.labor_cost.view',
     'production.labor.view', 'production.labor.manage',
 )
 

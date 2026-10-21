@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, render, renderHook, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PhotoReportStudio } from './PhotoReportStudio'
 import { MAX_REPORT_IMAGES } from './api'
-import { draftKey } from './usePhotoReportDraft'
+import { draftKey, usePhotoReportDraft } from './usePhotoReportDraft'
 import { ICON_PATHS } from '../../shared/ui/icon-paths'
 
 const order = {
@@ -238,6 +238,25 @@ describe('estudio del reporte fotográfico', () => {
     expect(within(taken).queryByText('1')).toBeNull()
   })
 
+  it('no cruza una foto entre procesos cuando llegan selecciones antes de actualizar la pantalla', async () => {
+    stubBackend()
+    const { result } = renderHook(() => usePhotoReportDraft(order))
+    await waitFor(() => expect(result.current.loading).toBe(false))
+    act(() => result.current.setActiveKey('seed-1'))
+    const selectHabilitado = result.current.toggle
+    act(() => result.current.setActiveKey('seed-2'))
+    const selectArmado = result.current.toggle
+
+    act(() => {
+      selectHabilitado('drive-a')
+      selectArmado('drive-a')
+    })
+
+    expect(result.current.processes.find((process) => process.name === 'HABILITADO')?.photos).toEqual(['drive-a'])
+    expect(result.current.processes.find((process) => process.name === 'ARMADO')?.photos).toEqual([])
+    expect(result.current.selectedCount).toBe(1)
+  })
+
   it('las fotos elegidas aparecen en la hoja, numeradas como en el PDF', async () => {
     stubBackend()
     const actor = userEvent.setup()
@@ -331,6 +350,41 @@ describe('estudio del reporte fotográfico', () => {
 
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(document.activeElement).toBe(trigger)
+  })
+
+  it('retira las fotos repetidas de un borrador anterior y genera sólo las asignaciones originales', async () => {
+    const calls = stubBackend()
+    const open = vi.spyOn(window, 'open').mockImplementation(() => null)
+    localStorage.setItem(draftKey(order.id), JSON.stringify({
+      v: 1, template: 'proceso', structure: '', site: '', reportDate: '', savedAt: '',
+      processes: [
+        { key: 'hab', name: 'HABILITADO', photos: ['drive-a', 'drive-a'], description: '' },
+        { key: 'arm', name: 'ARMADO', photos: ['drive-a', 'drive-b'], description: 'Armado conservado.' },
+      ],
+    }))
+    const actor = userEvent.setup()
+    render(<PhotoReportStudio order={order} />)
+    await actor.click(await screen.findByRole('button', { name: 'Continuar con el reporte' }))
+
+    const sheet = screen.getByRole('article', { name: 'Hoja del reporte' })
+    const habilitado = within(sheet).getByRole('region', { name: 'Proceso HABILITADO' })
+    const armado = within(sheet).getByRole('region', { name: 'Proceso ARMADO' })
+    await waitFor(() => expect(habilitado.querySelectorAll('img')).toHaveLength(1))
+    expect(armado.querySelectorAll('img')).toHaveLength(1)
+    expect((screen.getByPlaceholderText(/¿Qué se ve en ARMADO\?/) as HTMLTextAreaElement).value).toBe('Armado conservado.')
+    expect(screen.getByText(/Se retiraron fotos repetidas del borrador/)).toBeTruthy()
+
+    await actor.click(screen.getByRole('button', { name: 'Generar reporte (2)' }))
+    await screen.findByText(/Reporte generado/)
+    expect(lastReport(calls).selected_images).toEqual([
+      { process_name: 'HABILITADO', image_id: 'drive-a', image_label: 'habilitado-01.jpg' },
+      { process_name: 'ARMADO', image_id: 'drive-b', image_label: 'armado-01.jpg' },
+    ])
+    await waitFor(() => {
+      const stored = JSON.parse(localStorage.getItem(draftKey(order.id)) || '{}')
+      expect(stored.processes.map((process: { photos: string[] }) => process.photos)).toEqual([['drive-a'], ['drive-b']])
+    })
+    open.mockRestore()
   })
 
   it('guarda el borrador en el navegador y lo retoma al volver', async () => {
