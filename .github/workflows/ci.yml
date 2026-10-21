@@ -150,6 +150,9 @@ jobs:
       # Fail before the long PostgreSQL suite when an upstream advisory changes.
       - run: pip-audit --cache-dir .pip-audit-cache -r constraints.txt --no-deps --disable-pip
         working-directory: backend
+      - name: Verify dependency manifests before the full suite
+        run: python -m pytest -q tests/test_dependency_manifests.py
+        working-directory: backend
       - run: python -m compileall -q .
         working-directory: backend
       # Una base por propósito. Antes Alembic y la suite compartían tsm_test:
