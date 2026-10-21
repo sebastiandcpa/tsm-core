@@ -4,6 +4,7 @@ import { Icon } from '../../shared/ui/Icon'
 import type { OtPhoto } from './api'
 import type { useWrittenReportDraft } from './useWrittenReportDraft'
 import { PhotoEditor } from './components/PhotoEditor'
+import { ReportPhotoPreview } from './components/ReportPhotoPreview'
 import { NO_EDIT } from './photoEditing'
 import './photoReportStudio.css'
 
@@ -15,6 +16,9 @@ export function ProgressPhotoEditor({ draft, cropBottom = 0 }: { draft: Draft; c
   const [library, setLibrary] = useState(report.photos.length === 0)
   const [replacingId, setReplacingId] = useState<string | undefined>()
   const [editingId, setEditingId] = useState<string | null>(null)
+  const [previewId, setPreviewId] = useState<string | null>(null)
+  const previewTrigger = useRef<HTMLButtonElement | null>(null)
+  const preview = report.photos.find(item => item.id === previewId)
   const editTrigger = useRef<HTMLButtonElement | null>(null)
   const editing = report.photos.find(item => item.id === editingId)
   function closeEditor() { setEditingId(null); editTrigger.current?.focus() }
@@ -70,14 +74,20 @@ export function ProgressPhotoEditor({ draft, cropBottom = 0 }: { draft: Draft; c
         {report.photos.map((item, i) => <option key={item.id} value={item.id}>{String(i + 1).padStart(2, '0')} · {item.title || item.name || 'Sin título'}</option>)}
       </select></label>
       <div className="written-photo-detail__top written-photo-current">
-        {draft.sourceOf(photo) ? <img src={draft.sourceOf(photo)} alt={photo.name || `Foto ${index + 1}`} /> : <p>Vista no disponible. Actualiza las fotos de la OT.</p>}
-        <div><small>{photo.name}</small><button type="button" className="studio-link" disabled={!draft.originalSourceOf(photo)} onClick={event => { editTrigger.current = event.currentTarget; setEditingId(photo.id) }}>Recortar / girar</button><button type="button" className="studio-link" onClick={() => { setReplacingId(photo.id); setLibrary(true) }}>Cambiar foto</button>{photo.editedDataUri && <button type="button" className="studio-link" onClick={() => draft.restorePhoto(photo.id)}>Restaurar foto original</button>}</div>
+        {draft.sourceOf(photo) ? <button type="button" className="written-photo-current__preview" aria-label={`Ampliar ${photo.name || `foto ${index + 1}`}`} onClick={event => { previewTrigger.current = event.currentTarget; setPreviewId(photo.id) }}><img src={draft.sourceOf(photo)} alt="" /></button> : <p>Vista no disponible. Actualiza las fotos de la OT.</p>}
+        <div><small>{photo.name}</small><div className="written-photo-current__actions">
+          <button type="button" className="studio-link" disabled={!draft.originalSourceOf(photo) && !draft.sourceOf(photo)} onClick={event => { previewTrigger.current = event.currentTarget; setPreviewId(photo.id) }}>Ampliar foto</button>
+          <button type="button" className="studio-link" disabled={!draft.originalSourceOf(photo)} onClick={event => { editTrigger.current = event.currentTarget; setEditingId(photo.id) }}>Recortar / girar</button>
+          <button type="button" className="studio-link" onClick={() => { setReplacingId(photo.id); setLibrary(true) }}>Cambiar foto</button>
+          {photo.editedDataUri && <button type="button" className="studio-link" onClick={() => draft.restorePhoto(photo.id)}>Restaurar foto original</button>}
+        </div></div>
       </div>
       <label className="written-field"><span>Título de la foto {index + 1}</span><input maxLength={150} value={photo.title} placeholder="Ej. Bridas para unión de tramos" onChange={(event) => setReport((current) => ({ ...current, photos: current.photos.map((p) => p.id === photo.id ? { ...p, title: event.target.value } : p) }))} /></label>
       <label className="written-field"><span>Descripción de la foto {index + 1}</span><textarea rows={3} maxLength={600} value={photo.description} placeholder="Explica para qué sirve el material o qué trabajo se realiza…" onChange={(event) => setReport((current) => ({ ...current, photos: current.photos.map((p) => p.id === photo.id ? { ...p, description: event.target.value } : p) }))} /></label>
       <div className="written-row-actions"><button type="button" className="button button--secondary" disabled={index === 0} aria-label={`Subir foto ${index + 1}`} onClick={() => draft.movePhoto(photo.id, -1)}>Subir</button><button type="button" className="button button--secondary" disabled={index === report.photos.length - 1} aria-label={`Bajar foto ${index + 1}`} onClick={() => draft.movePhoto(photo.id, 1)}>Bajar</button><button type="button" className="studio-link" aria-label={`Quitar foto ${index + 1}`} onClick={() => setReport((current) => ({ ...current, photos: current.photos.filter((p) => p.id !== photo.id) }))}>Quitar foto</button></div>
     </>}
     {editing && createPortal(<PhotoEditor key={editing.id} photo={{ id: editing.id, name: editing.name || editing.title || 'Fotografía', source: draft.originalSourceOf(editing), remote: !editing.dataUri }} edit={editing.edit || (cropBottom ? { rotation: 0, crop: { x: 0, y: 0, width: 1, height: 1 - cropBottom / 100 } } : NO_EDIT)} onCancel={closeEditor} onApply={(edit, dataUri) => { draft.applyPhotoEdit(editing.id, edit, dataUri); closeEditor() }} />, document.body)}
+    {preview && createPortal(<ReportPhotoPreview key={preview.id} source={preview.editedDataUri || draft.originalSourceOf(preview) || draft.sourceOf(preview)} name={preview.title || preview.name || 'Fotografía'} returnFocus={previewTrigger.current} onClose={() => setPreviewId(null)} />, document.body)}
   </section>
 }
 

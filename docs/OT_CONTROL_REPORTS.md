@@ -23,6 +23,8 @@ El recorte inferior es ajustable entre 0 y 40 % (12 % inicial). Se aplica a la c
 
 En cada fotografía, **Recortar / girar** abre el mismo editor de las plantillas anteriores: selección libre, proporciones, giro a izquierda/derecha, restauración y Aplicar. La edición queda en el borrador y se envía como copia; no reemplaza el original. Las fotos ya editadas no reciben un segundo recorte inferior automático. Al cambiar una foto se conserva el título y la explicación, pero se descartan los ajustes de la imagen reemplazada.
 
+**Ampliar foto** o pulsar la miniatura abre una vista grande de la fotografía en evidencia, reporte semanal y avance fotográfico. Muestra la copia editada si existe; para fotos de la OT utiliza la imagen completa disponible. Se cierra con Cerrar, Escape o el fondo, recuperando el foco sin modificar el borrador.
+
 ## Logística
 
 `GET /api/v1/production/orders/:id/control-report-source` consulta los packing lists activos de la OT. Con `packing_list_id` devuelve marca, cantidad, descripción/ubicación y perfil del listado seleccionado. Se comprueba que pertenezca a la OT antes de entregar sus componentes.

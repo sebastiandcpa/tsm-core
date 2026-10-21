@@ -1,0 +1,26 @@
+.workspace-modal__dialog.report-photo-preview {
+  width: min(1200px, calc(100vw - 36px));
+  height: calc(100dvh - 36px);
+  max-height: calc(100dvh - 36px);
+  background: var(--tsm-bg-surface);
+}
+.report-photo-preview__header { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 18px; border-bottom: 1px solid var(--tsm-border); }
+.report-photo-preview__header > div { min-width: 0; }
+.report-photo-preview__header span { color: var(--tsm-fg-subtle); font-size: 12px; }
+.report-photo-preview__header h2 { margin: 4px 0 0; color: var(--tsm-fg-default); font-size: 16px; line-height: 1.4; overflow-wrap: anywhere; }
+.report-photo-preview__header .button { flex: none; }
+.report-photo-preview__stage { position: relative; display: grid; flex: 1; min-height: 0; padding: 12px; place-items: center; background: var(--tsm-bg-surface-sunken); overflow: hidden; }
+.report-photo-preview__stage > img { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+.report-photo-preview__stage > [role="status"] { position: absolute; margin: 0; color: var(--tsm-fg-default); }
+.report-photo-preview__error { padding: 20px; text-align: center; }
+.written-photo-current__preview { flex: none; width: 76px; height: 60px; padding: 0; border: 1px solid var(--tsm-border); border-radius: var(--tsm-radius-control); background: var(--tsm-bg-surface-sunken); cursor: zoom-in; overflow: hidden; }
+.written-photo-current__preview > img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.written-photo-current__preview:focus-visible { outline: 2px solid var(--tsm-border-focus); outline-offset: 3px; }
+.written-photo-current__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+@media (max-width: 600px) {
+  .workspace-modal__dialog.report-photo-preview { width: calc(100vw - 36px); }
+  .report-photo-preview__header { padding: 12px; gap: 10px; }
+  .report-photo-preview__header h2 { font-size: 14px; }
+  .report-photo-preview__header .button { min-height: 44px; }
+  .report-photo-preview__stage { padding: 6px; }
+}
