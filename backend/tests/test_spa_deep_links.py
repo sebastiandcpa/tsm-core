@@ -39,6 +39,11 @@ RUTAS_DEL_ROUTER = [
     'orders/90/informes',
     'orders/90/informes/avance-fotografico',
     'orders/90/informes/produccion',
+    'orders/2026-0010/informes/control/semanal',
+    'orders/2026-0010/informes/control/evidencia',
+    'orders/2026-0010/informes/control/fabricacion',
+    'orders/2026-0010/informes/control/logistica',
+    'orders/90/informes/control/semanal',
     'production',
     'production/orders/2026-0010',
     'production/orders/90',
@@ -70,6 +75,7 @@ def test_una_ruta_del_router_no_cae_en_el_404_de_flask(ruta):
     'logout',
     'orders/2026-0010/edit/extra',
     'orders/2026-0010/informes/desconocido',
+    'orders/2026-0010/informes/control/desconocido',
     'inventado',
 ])
 def test_lo_que_no_es_del_router_no_se_intercepta(ruta):

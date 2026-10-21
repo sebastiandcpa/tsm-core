@@ -830,7 +830,7 @@ _SPA_ROUTE_PATTERN = re.compile(
     r'|dashboard'
     # `orders/<id>/edit` y `orders/<id>/reporte-fotografico` son rutas reales
     # del router; sin ellas, recargar esas pantallas devolvia 404.
-    r'|orders(?:/new|/[^/]+(?:/edit|/reporte-fotografico|/informes(?:/avance-fotografico|/produccion)?)?)?'
+    r'|orders(?:/new|/[^/]+(?:/edit|/reporte-fotografico|/informes(?:/avance-fotografico|/produccion|/control/(?:semanal|evidencia|fabricacion|logistica))?)?)?'
     r'|production(?:/tracking|/local-demo|/orders/[^/]+)?'
     r'|production-personnel'
     r'|planning'
