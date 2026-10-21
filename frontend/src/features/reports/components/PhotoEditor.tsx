@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Icon } from '../../../shared/ui/Icon'
+import { useDialogChrome } from '../../../shared/ui/Modal'
+import './photoEditor.css'
 import {
   type CropRect,
   type PhotoEdit,
@@ -76,6 +78,7 @@ export function PhotoEditor({
   const [loadError, setLoadError] = useState<string | null>(null)
   const [applyError, setApplyError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  useDialogChrome(dialog, { onClose: onCancel, busy })
 
   useEffect(() => {
     let cancelled = false
@@ -90,23 +93,27 @@ export function PhotoEditor({
   }, [photo.source, photo.remote])
 
   useEffect(() => {
-    dialog.current?.focus()
     function onKey(event: KeyboardEvent) {
       if (event.key !== 'Escape') return
       event.preventDefault()
       event.stopPropagation()
+      if (busy) return
       onCancel()
     }
     document.addEventListener('keydown', onKey, true)
     return () => document.removeEventListener('keydown', onKey, true)
-  }, [onCancel])
+  }, [busy, onCancel])
 
   useLayoutEffect(() => {
     const element = viewport.current
     if (!element) return
     function measure() {
       const rect = element!.getBoundingClientRect()
-      if (rect.width > 0 && rect.height > 0) setBox({ width: rect.width, height: rect.height })
+      const style = getComputedStyle(element!)
+      const size = (key: keyof CSSStyleDeclaration) => Number.parseFloat(String(style[key])) || 0
+      const width = rect.width - size('paddingLeft') - size('paddingRight') - size('borderLeftWidth') - size('borderRightWidth')
+      const height = rect.height - size('paddingTop') - size('paddingBottom') - size('borderTopWidth') - size('borderBottomWidth')
+      if (width > 0 && height > 0) setBox(current => current.width === width && current.height === height ? current : { width, height })
     }
     measure()
     if (typeof ResizeObserver === 'undefined') {

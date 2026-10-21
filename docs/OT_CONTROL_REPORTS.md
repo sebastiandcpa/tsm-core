@@ -25,6 +25,8 @@ En cada fotografía, **Recortar / girar** abre el mismo editor de las plantillas
 
 **Ampliar foto** o pulsar la miniatura abre una vista grande de la fotografía en evidencia, reporte semanal y avance fotográfico. Muestra la copia editada si existe; para fotos de la OT utiliza la imagen completa disponible. Se cierra con Cerrar, Escape o el fondo, recuperando el foco sin modificar el borrador.
 
+El editor de recorte carga sus propios estilos, independientemente de haber visitado antes el detalle de la OT. Usa el espacio de la ventana, ajusta la fotografía al área disponible al girar o redimensionar y mantiene accesibles las acciones de aplicar/cancelar.
+
 ## Logística
 
 `GET /api/v1/production/orders/:id/control-report-source` consulta los packing lists activos de la OT. Con `packing_list_id` devuelve marca, cantidad, descripción/ubicación y perfil del listado seleccionado. Se comprueba que pertenezca a la OT antes de entregar sus componentes.
