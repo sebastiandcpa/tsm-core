@@ -83,6 +83,7 @@ from services.user_presence_service import (
 )
 from services.standby_service import StandbyError
 from controllers.production_execution_controller import register_execution_routes
+from controllers.general_production_report_controller import register_general_report_routes
 from controllers.production_lifecycle_controller import register_lifecycle_routes
 from controllers.production_labor_controller import register_labor_routes
 from controllers.photo_inbox_controller import register_photo_inbox_routes
@@ -199,6 +200,7 @@ def _current_permissions():
 
 
 register_execution_routes(api_v1_bp, api_error, api_permission_required)
+register_general_report_routes(api_v1_bp, api_error, api_permission_required)
 register_lifecycle_routes(api_v1_bp, api_error, api_permission_required)
 register_labor_routes(api_v1_bp, api_error, api_permission_required)
 register_photo_inbox_routes(api_v1_bp, api_error, api_permission_required)

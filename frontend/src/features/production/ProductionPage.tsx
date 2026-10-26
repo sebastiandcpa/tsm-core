@@ -1,5 +1,7 @@
 import './production.css'
 import { useEffect, useState, type FormEvent } from 'react'
+import { Link } from 'react-router-dom'
+import { useCan } from '../../shared/session'
 import { moduleDescription } from '../../app/layouts/AppSidebar'
 import { ApiClientError } from '../../shared/api/client'
 import { getProductionTracking } from './api'
@@ -37,6 +39,7 @@ const ATTENTION_FILTERS = [
 ]
 
 export function ProductionPage() {
+  const canGenerateReports = useCan('reports.generate')
   const [data, setData] = useState(emptyData)
   const [searchInput, setSearchInput] = useState('')
   const [search, setSearch] = useState('')
@@ -70,7 +73,7 @@ export function ProductionPage() {
           <h1 className="page-title">Producción</h1>
           <p className="page-subtitle">{moduleDescription('/production')}</p>
         </div>
-        <span className="page-header__note"><Icon name="production" /> Seguimiento de planta</span>
+        {canGenerateReports ? <Link className="button button--secondary" to="/production/informes-generales">Informes generales</Link> : <span className="page-header__note"><Icon name="production" /> Seguimiento de planta</span>}
       </header>
 
       {loading ? <SkeletonSummary label="Cargando resumen de producción" /> : !error && <section className="summary-strip" aria-label="Resumen de producción">

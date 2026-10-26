@@ -12,6 +12,7 @@ import { LoadingState } from '../../shared/ui/PageState'
 const OrdersPage = lazy(() => import('../../features/orders/OrdersPage').then((module) => ({ default: module.OrdersPage })))
 const OrderWorkspacePage = lazy(() => import('../../features/orders/OrderWorkspacePage').then((module) => ({ default: module.OrderWorkspacePage })))
 const ProductionPage = lazy(() => import('../../features/production/ProductionPage').then((module) => ({ default: module.ProductionPage })))
+const GeneralProductionReportsPage = lazy(() => import('../../features/reports/GeneralProductionReportsPage').then((module) => ({ default: module.GeneralProductionReportsPage })))
 const DashboardPage = lazy(() => import('../../features/dashboard/DashboardPage').then((module) => ({ default: module.DashboardPage })))
 const WarehousePage = lazy(() => import('../../features/warehouse/WarehousePage').then((module) => ({ default: module.WarehousePage })))
 const ReportsPage = lazy(() => import('../../features/reports/ReportsPage').then((module) => ({ default: module.ReportsPage })))
@@ -70,6 +71,7 @@ export function AppRoutes() {
     <Route path="/orders/:orderId/informes/control/logistica" element={<RequirePermission permission="reports.generate"><ControlReportPage kind="logistics" /></RequirePermission>} />
 
     <Route path="/production" element={<RequirePermission permission="production.tracking.view"><ProductionPage /></RequirePermission>} />
+    <Route path="/production/informes-generales" element={<RequirePermission permission="reports.generate"><GeneralProductionReportsPage /></RequirePermission>} />
     <Route path="/production/tracking" element={<RequirePermission permission="production.tracking.view"><Navigate to="/production" replace /></RequirePermission>} />
     <Route path="/production/orders/:orderId" element={<RequirePermission permission="production.order.view"><OrderDomainPage domain="production" /></RequirePermission>} />
     <Route path="/production/local-demo" element={<RequirePermission permission="production.view"><ProductionWorkDemo /></RequirePermission>} />

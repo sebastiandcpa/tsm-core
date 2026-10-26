@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{{ report.title }}</title><style>{{ css | safe }}</style></head>
+<body class="general-document general-{{ report.kind }}"><div class="document-actions"><button type="button" data-photo-report-print>Imprimir / guardar PDF</button></div>
+<footer class="general-page-footer"><strong>TOP SOLUTION METAL S.A.C.</strong><span>Planta: Urb. Fundo, Av. Chacra Cerro MZ c, Comas 15316</span></footer>
+<article class="general-sheet">
+<div class="general-opening">
+<header class="general-header"><div><img src="{{ logo }}" alt="TSM"></div><section><h1>{{ report.title }}</h1><p>{{ 'Trabajos realizados por OT durante el día' if report.kind == 'daily' else 'Trabajos realizados por OT durante el período' }}</p></section></header>
+{% if report.example %}<p class="general-example">DATOS DE EJEMPLO · DEMOSTRACIÓN LOCAL · NO VÁLIDO COMO REGISTRO DE PRODUCCIÓN</p>{% endif %}
+<div class="general-meta"><p><span>Fecha inicial</span>{{ report.start[8:10] }}/{{ report.start[5:7] }}/{{ report.start[0:4] }}</p><p><span>Fecha final</span>{{ report.end[8:10] }}/{{ report.end[5:7] }}/{{ report.end[0:4] }}</p><p><span>Órdenes incluidas</span>{{ groups | map(attribute='order') | unique | list | length }}</p></div>
+<p class="general-scope">Actividades del período. No representa el avance acumulado de las OTs. Las fechas de registro se señalan en el detalle para su revisión.</p>
+{% if report.summary %}<section class="general-summary"><h2>{{ 'Resumen del día' if report.kind == 'daily' else 'Resumen del período' }}</h2><p>{{ report.summary }}</p></section>{% endif %}
+</div>
+{% for group in groups %}
+<section class="general-order" data-order-id="{{ group.orderId }}">
+<table class="general-work-table"><colgroup><col style="width:13%"><col style="width:18%"><col style="width:36%"><col style="width:13%"><col style="width:20%"></colgroup>
+<thead><tr><th colspan="5" class="general-group"><strong>OT {{ group.order }}</strong><span>{{ group.since }}{% if group.since != group.until %} al {{ group.until }}{% endif %}</span><p>{{ group.project or 'Proyecto por completar' }}</p></th></tr><tr><th>Fecha</th><th>Proceso</th><th>Trabajo realizado</th><th>Estado</th><th>Observaciones</th></tr></thead>
+<tbody>{% for row in group.activities %}<tr><td>{{ row.date_label }}</td><td>{{ row.process or 'Por completar' }}{% if row.photo_refs %}<small>{{ 'Foto' if row.photo_refs|length == 1 else 'Fotos' }} {{ row.photo_refs | join(', ') }}</small>{% endif %}</td><td>{{ row.work or 'Descripción por completar' }}{% if row.project != group.project %}<small>Proyecto: {{ row.project or 'Por completar' }}</small>{% endif %}{% if row.dateBasis == 'registration' %}<small>Fecha de registro · día de trabajo por confirmar</small>{% endif %}</td><td>{{ row.status or 'Sin estado informado' }}</td><td>{{ row.observations or '-' }}</td></tr>{% else %}<tr><td colspan="5">Evidencia fotográfica. No se declararon trabajos para esta OT en el período.</td></tr>{% endfor %}</tbody></table>
+{% if group.photos %}{% set count = group.photos|length %}
+<table class="general-photo-table" data-count="{{ count }}"{% if count > 6 %} data-dense="true"{% endif %}>
+<colgroup>{% for photo in group.photos %}<col style="width:{{ 100 / count }}%">{% endfor %}</colgroup>
+<thead><tr><th colspan="{{ count }}">Fotografías · OT {{ group.order }}</th></tr></thead><tbody>
+<tr class="general-photo-strip">{% for photo in group.photos %}<td><figure>{% if preview %}<img data-report-image="{{ photo.id }}" alt="{{ photo.title or 'Fotografía' }}">{% else %}<img src="{{ images[photo.id] }}" alt="{{ photo.title or 'Fotografía' }}">{% endif %}<figcaption><b>Foto {{ photo.number }}</b>{% if count <= 6 %}<span>{{ photo.process or 'Proceso por completar' }}</span><time>{{ photo.date_label }}</time>{% if photo.title %}<h3>{{ photo.title }}</h3>{% endif %}{% if photo.description %}<p>{{ photo.description }}</p>{% endif %}{% endif %}</figcaption></figure></td>{% endfor %}</tr>
+</tbody></table>
+{% if count > 6 %}<div class="general-photo-details">{% for photo in group.photos %}<section><h3>Foto {{ photo.number }} · {{ photo.process or 'Proceso por completar' }} · {{ photo.date_label }}</h3>{% if photo.title %}<strong>{{ photo.title }}</strong>{% endif %}{% if photo.description %}<p>{{ photo.description }}</p>{% endif %}</section>{% endfor %}</div>{% endif %}
+{% endif %}
+</section>
+{% else %}<p class="document-empty">Recupera registros o agrega un trabajo para preparar el informe.</p>{% endfor %}
+{% if report.notes %}<section class="general-notes"><h2>Observaciones generales</h2><p>{{ report.notes }}</p></section>{% endif %}
+{% if report.preparedBy %}<p class="general-prepared"><strong>Elaborado por:</strong> {{ report.preparedBy }}</p>{% endif %}
+</article></body></html>

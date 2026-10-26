@@ -1,5 +1,7 @@
 # Informes de una OT
 
+La opción adicional **Producción → Informes generales** permite preparar partes diarios y períodos con varias OTs. Comparte las herramientas fotográficas y no cambia estas plantillas por OT. Ver [flujo, fuentes y demostración local](../../../../docs/general-production-reports.md).
+
 El módulo prepara documentos para explicar el avance semanal de producción. La OT aporta el contexto inicial; los textos del informe son editables y no actualizan los registros operativos.
 
 ## Familias y navegación
