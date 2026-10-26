@@ -12,7 +12,7 @@ from models.catalogo_ot import CatalogoOT
 from models.produccion import (
     AvanceElementoProceso, EventoProduccion, FotoSeguimiento, FotoSeguimientoCaptura, ProcesoProduccion,
 )
-from models.simple_production import SimpleProductionEvent
+from models.simple_production import SimpleProduction, SimpleProductionEvent
 from services.general_production_report import validate_general_report, build_general_report_html
 from test_photo_report_uses_ot_metadata import _grant_catalog_role, _login
 
@@ -85,6 +85,8 @@ def test_multi_order_dates_scope_and_manual_edit_validation(app, client, ids, re
 def test_source_uses_lima_registration_dates_and_simple_deltas(app, client, ids, reporter, migrated_schema):
     _login(client, reporter)
     with app.app_context():
+        db.session.add(SimpleProduction(ot_id=ids['ot']))
+        db.session.flush()
         # 04:59 UTC belongs to the prior production day in Lima.
         events = []
         for i, instant in enumerate([datetime(2026, 10, 20, 4, 59), datetime(2026, 10, 20, 5), datetime(2026, 10, 21, 5)]):
