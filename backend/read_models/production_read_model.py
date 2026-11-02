@@ -81,6 +81,7 @@ def _is_completed(state) -> bool:
     return _normalized(state) in {
         'terminado', 'terminada', 'completado', 'completada',
         'finalizado', 'finalizada',
+        'despachado',
     }
 
 
@@ -89,6 +90,8 @@ def _is_in_progress(state) -> bool:
 
 
 def _attention_codes(row, today: date) -> list[str]:
+    if _normalized(row.get('state')) in {'despachado', 'anulado'}:
+        return []
     codes = []
     if row.get('end') is not None and row['end'] < today and not _is_completed(row.get('state')):
         codes.append('DUE_DATE_PASSED')

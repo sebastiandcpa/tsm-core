@@ -56,7 +56,7 @@ def _normalized_state(value):
     return _normalized_text(value)
 
 def _is_finished_state(value):
-    return (_normalized_state(value) in {'terminado', 'terminada', 'completado', 'completada', 'finalizado', 'finalizada'})
+    return (_normalized_state(value) in {'terminado', 'terminada', 'completado', 'completada', 'finalizado', 'finalizada', 'despachado'})
 
 def _is_in_progress_state(value):
     return (_normalized_state(value) == 'en proceso')

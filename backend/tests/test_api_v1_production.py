@@ -1,5 +1,7 @@
 from datetime import date, timedelta
 
+import pytest
+
 from db_config import db
 from models.catalogo_ot import CatalogoOT
 from models.produccion import ComponenteOT
@@ -129,6 +131,24 @@ def test_production_orders_exposes_real_attention_codes(app, client, login, ids)
     assert response.status_code == 200
     assert order['attention_codes'] == ['DUE_DATE_PASSED']
     assert response.get_json()['summary']['delayed'] == 1
+
+
+@pytest.mark.parametrize('state', ['Despachado', 'Anulado'])
+def test_terminal_orders_do_not_require_packing_or_raise_delay_alerts(app, client, login, ids, state):
+    with app.app_context():
+        db.session.get(CatalogoOT, ids['ot']).fecha_termino = None
+        db.session.add(CatalogoOT(
+            ot='2026-FINAL', cliente='Cliente final', estado=state,
+            fecha_iniciado=date(2020, 1, 1), fecha_termino=date(2020, 1, 2),
+        ))
+        db.session.commit()
+    login('viewer')
+    response = client.get('/api/v1/production/orders')
+    assert response.status_code == 200
+    payload = response.get_json()
+    order = next(row for row in payload['data'] if row['number'] == '2026-FINAL')
+    assert order['attention_codes'] == []
+    assert payload['summary']['delayed'] == 0
 
 
 def test_production_orders_rejects_invalid_query(client, login):

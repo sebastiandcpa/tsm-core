@@ -490,6 +490,14 @@ def test_calendar_effective_and_worker_days_are_distinct(
     assert order['effective_days'] != order['worker_days']
 
 
+@pytest.mark.parametrize('state,completed', [('Despachado', True), ('Anulado', False)])
+def test_final_catalog_states_distinguish_shipment_from_cancellation(state, completed):
+    from read_models.dashboard_read_model import _is_active_order, _is_closed_order, _is_production_complete
+    assert _is_production_complete(state, None, None) is completed
+    assert _is_active_order(state, None) is False
+    assert _is_closed_order(state, None) is False
+
+
 def test_delayed_uses_the_existing_scheduled_end_rule(
     app, client, ids, login, production
 ):

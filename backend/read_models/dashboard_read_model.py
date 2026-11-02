@@ -440,6 +440,7 @@ def _is_production_complete(catalog_state, lifecycle_state, production_end):
         or _normalized_state(catalog_state) in {
             'terminado', 'terminada', 'completado', 'completada',
             'finalizado', 'finalizada',
+            'despachado',
         }
     )
 
