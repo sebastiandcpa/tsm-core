@@ -42,6 +42,22 @@ def _error_code(response):
     return (body.get('error') or {}).get('code')
 
 
+@pytest.mark.parametrize('state', ['Despachado', 'Anulado'])
+def test_catalog_states_can_be_saved_without_manufacturing_events(app, client, ids, login, state):
+    _assign(app, ids, 'administrador_sistema')
+    session = login('admin')
+    created = session.post('/api/v1/orders', json=_payload('2026-NEWSTATE', estado=state))
+    assert created.status_code == 201, created.get_data(as_text=True)
+    order = created.get_json()['data']
+    assert order['status'] == state
+    assert order['fechas']['fecha_despacho_real'] is None
+    edited = session.patch(f"/api/v1/orders/{ids['ot']}", json=_payload(
+        '2026-TEST', estado=state, expected_version=1,
+    ))
+    assert edited.status_code == 200, edited.get_data(as_text=True)
+    assert edited.get_json()['data']['status'] == state
+
+
 def test_get_order_exposes_version_for_the_edit_form(app, client, ids, login):
     _assign(app, ids, 'administrador_sistema')
     session = login('admin')

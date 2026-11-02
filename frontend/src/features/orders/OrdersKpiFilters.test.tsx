@@ -15,7 +15,7 @@ function user(): CurrentUser {
 }
 
 const summary = {
-  total: 203, no_empezada: 12, en_proceso: 8, terminado: 183, fuera_de_fecha: 4,
+  total: 203, no_empezada: 12, en_proceso: 8, terminado: 170, despachado: 10, anulado: 3, fuera_de_fecha: 4,
 }
 
 const order = {
@@ -83,15 +83,17 @@ describe('KPI del catálogo como filtros', () => {
     const strip = await screen.findByLabelText('Resumen del catálogo de órdenes')
     const buttons = within(strip).getAllByRole('button')
     expect(buttons.map((node) => node.querySelector('span')?.textContent))
-      .toEqual(['Total OT', 'No empezada', 'En proceso', 'Terminada', 'Fuera de fecha'])
+      .toEqual(['Total OT', 'No empezada', 'En proceso', 'Terminada', 'Despachada', 'Anulada', 'Fuera de fecha'])
     expect(buttons.map((node) => node.getAttribute('aria-pressed')))
-      .toEqual(['true', 'false', 'false', 'false', 'false'])
+      .toEqual(['true', 'false', 'false', 'false', 'false', 'false', 'false'])
   })
 
   it.each([
     ['No empezada', 'No Empezado'],
     ['En proceso', 'En Proceso'],
     ['Terminada', 'Terminado'],
+    ['Despachada', 'Despachado'],
+    ['Anulada', 'Anulado'],
     ['Fuera de fecha', 'fuera_de_fecha'],
   ])('«%s» filtra el listado por %s', async (label, expected) => {
     const fetchMock = stub()
@@ -187,11 +189,11 @@ describe('KPI del catálogo como filtros', () => {
 
     const strip = await screen.findByLabelText('Resumen del catálogo de órdenes')
     const values = () => within(strip).getAllByRole('button').map((node) => node.querySelector('strong')?.textContent)
-    expect(values()).toEqual(['203', '12', '8', '183', '4'])
+    expect(values()).toEqual(['203', '12', '8', '170', '10', '3', '4'])
 
     await actor.click(within(strip).getAllByRole('button')[1])
     await waitFor(() => expect(lastQuery(fetchMock).get('status')).toBe('No Empezado'))
-    expect(values()).toEqual(['203', '12', '8', '183', '4'])
+    expect(values()).toEqual(['203', '12', '8', '170', '10', '3', '4'])
   })
 
   it('el cambio de vista Lista/Tarjetas conserva el filtro', async () => {

@@ -43,6 +43,8 @@ export interface OrderCatalogSummary {
   no_empezada: number
   en_proceso: number
   terminado: number
+  despachado?: number
+  anulado?: number
   fuera_de_fecha: number
 }
 

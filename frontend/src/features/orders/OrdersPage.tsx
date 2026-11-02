@@ -117,6 +117,16 @@ function catalogKpis(summary: OrderCatalogSummary): CatalogKpi[] {
       tone: 'is-positive', dot: true,
     },
     {
+      id: 'despachada', label: 'Despachada', value: summary.despachado ?? 0,
+      hint: 'Salida registrada', filter: 'Despachado',
+      tone: 'is-positive', dot: true,
+    },
+    {
+      id: 'anulada', label: 'Anulada', value: summary.anulado ?? 0,
+      hint: 'Orden anulada', filter: 'Anulado',
+      tone: 'is-danger', dot: true,
+    },
+    {
       id: 'fuera-de-fecha', label: 'Fuera de fecha', value: summary.fuera_de_fecha,
       hint: summary.fuera_de_fecha > 0 ? 'En proceso y vencidas' : 'Al día',
       filter: 'fuera_de_fecha',

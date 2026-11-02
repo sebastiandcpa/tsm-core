@@ -19,7 +19,7 @@ from services import audit_trail
 from utils.schema_capabilities import get_schema_capabilities
 
 
-ALLOWED_OT_STATES = {'En Proceso', 'No Empezado', 'Terminado'}
+ALLOWED_OT_STATES = {'En Proceso', 'No Empezado', 'Terminado', 'Despachado', 'Anulado'}
 OT_CODE_PATTERN = re.compile('^[A-Z0-9][A-Z0-9._/-]{2,49}$')
 
 

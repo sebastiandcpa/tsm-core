@@ -26,7 +26,7 @@ function NoteAuthor({ note }: { note: OrderNote }) {
   const imported = note.actualizada_por?.startsWith('Importación Excel autorizada por ')
   return (
     <span className="order-note__author">
-      {!imported && <span>{note.actualizada_por || 'Autor no registrado'}</span>}
+      {!imported && note.actualizada_por && <span>{note.actualizada_por}</span>}
       {stamp && <time dateTime={note.actualizada_en ?? undefined}>{stamp}</time>}
     </span>
   )

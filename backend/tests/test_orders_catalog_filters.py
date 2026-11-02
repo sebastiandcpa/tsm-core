@@ -43,6 +43,8 @@ def catalog(app, ids):
                 fecha_iniciado=today, fecha_termino=None,
                 descripcion='Mismo estado, otra caja',
             ),
+            CatalogoOT(ot='2026-DESP', cliente='Cliente E', estado='Despachado'),
+            CatalogoOT(ot='2026-ANUL', cliente='Cliente F', estado='anulado'),
         ])
         db.session.commit()
     return ids
@@ -72,6 +74,15 @@ def test_status_filter_matches_what_each_kpi_counts(client, login, catalog):
     finished, _ = _numbers(session, '&status=Terminado')
     assert finished == {'2026-FIN'}
     assert len(finished) == summary['terminado']
+
+    dispatched, _ = _numbers(session, '&status=Despachado')
+    assert dispatched == {'2026-DESP'}
+    assert len(dispatched) == summary['despachado']
+
+    cancelled, _ = _numbers(session, '&status=Anulado')
+    assert cancelled == {'2026-ANUL'}
+    assert len(cancelled) == summary['anulado']
+    assert sum(summary[k] for k in ('no_empezada', 'en_proceso', 'terminado', 'despachado', 'anulado')) == summary['total']
 
 
 def test_overdue_filter_reuses_the_existing_business_rule(client, login, catalog):

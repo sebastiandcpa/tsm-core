@@ -99,7 +99,7 @@ def _catalog_status_summary() -> dict[str, int]:
         .where(CatalogoOT.archivado.is_(False))
     ).all()
 
-    no_empezada = en_proceso = terminado = fuera_de_fecha = 0
+    no_empezada = en_proceso = terminado = despachado = anulado = fuera_de_fecha = 0
     for estado, fecha_termino in rows:
         normalized = (estado or '').strip().lower()
         if normalized == 'no empezado':
@@ -108,6 +108,10 @@ def _catalog_status_summary() -> dict[str, int]:
             en_proceso += 1
         elif normalized == 'terminado':
             terminado += 1
+        elif normalized == 'despachado':
+            despachado += 1
+        elif normalized == 'anulado':
+            anulado += 1
         if _is_in_progress_state(estado) and fecha_termino is not None and fecha_termino < today:
             fuera_de_fecha += 1
 
@@ -116,6 +120,8 @@ def _catalog_status_summary() -> dict[str, int]:
         'no_empezada': no_empezada,
         'en_proceso': en_proceso,
         'terminado': terminado,
+        'despachado': despachado,
+        'anulado': anulado,
         'fuera_de_fecha': fuera_de_fecha,
     }
 

@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { SessionProvider } from '../../shared/session'
 import type { CurrentUser } from '../../shared/types'
 import { OrdersPage } from './OrdersPage'
+import type { OrderNote } from './types'
 
 
 const summary = { total: 2, no_empezada: 0, en_proceso: 2, terminado: 0, fuera_de_fecha: 0 }
@@ -18,7 +19,7 @@ const blankDates = {
   fecha_despacho_planificada: null, fecha_despacho_real: null,
 }
 
-const note = {
+const note: OrderNote = {
   texto: 'Esperando material para continuar soldadura.',
   actualizada_por: 'Producción Oficina',
   actualizada_en: '2026-09-12T20:20:00Z',
@@ -164,6 +165,19 @@ describe('tabla de Órdenes de trabajo', () => {
 })
 
 describe('nota operativa', () => {
+  it('muestra una nota sin autor con su texto y fecha, sin atribuciones inventadas', async () => {
+    stub({}, [{ ...inProgress, nota: { ...note, actualizada_por: null } }, dispatched])
+    const actor = userEvent.setup()
+    renderOrders(['ot.view', 'ot.note.edit'])
+    const trigger = within(await rowOf('2026-0120')).getByRole('button', { name: 'Nota de la OT 2026-0120' })
+    await actor.hover(trigger)
+    const tip = await screen.findByRole('tooltip')
+    expect(tip.textContent).toContain(note.texto)
+    expect(tip.textContent).not.toContain('Autor no registrado')
+    await actor.click(trigger)
+    expect(screen.getByRole('dialog').textContent).not.toContain('Autor no registrado')
+  })
+
   it.each([false, true])('oculta la atribución de carga Excel en la burbuja y el diálogo (edición: %s)', async (editable) => {
     stub({}, [{ ...inProgress, nota: { ...note, actualizada_por: 'Importación Excel autorizada por Sebastian' } }, dispatched])
     const actor = userEvent.setup()

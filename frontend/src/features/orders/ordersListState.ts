@@ -1,7 +1,7 @@
-export type StatusFilter = '' | 'No Empezado' | 'En Proceso' | 'Terminado' | 'fuera_de_fecha'
+export type StatusFilter = '' | 'No Empezado' | 'En Proceso' | 'Terminado' | 'Despachado' | 'Anulado' | 'fuera_de_fecha'
 export type OrdersView = 'table' | 'cards'
 
-const STATUSES: string[] = ['', 'No Empezado', 'En Proceso', 'Terminado', 'fuera_de_fecha']
+const STATUSES: string[] = ['', 'No Empezado', 'En Proceso', 'Terminado', 'Despachado', 'Anulado', 'fuera_de_fecha']
 const VIEW_KEY = 'tsm.orders.view'
 
 export function ordersReturnTo(state: unknown): string {
