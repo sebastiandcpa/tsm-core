@@ -19,4 +19,4 @@ redis==7.4.1
 Flask-Migrate==4.0.7
 Werkzeug==3.1.9
 email-validator==2.1.0.post1
-pypdf==6.21.2
+pypdf==6.21.4
