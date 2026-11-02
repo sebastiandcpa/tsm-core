@@ -611,11 +611,12 @@ def test_closed_or_cancelled_orders_are_not_reminded(app, world, state):
     assert world['ot'] not in _due(app, fin_doc + timedelta(days=3))
 
 
-def test_a_legacy_finished_order_is_not_reminded(app, world):
-    """Las OT históricas terminadas sólo tienen el estado heredado."""
+@pytest.mark.parametrize('state', ['Terminado', 'Despachado', 'Anulado'])
+def test_a_legacy_finished_order_is_not_reminded(app, world, state):
+    """Los estados finales del catálogo también excluyen los recordatorios."""
     _origin(app, world['ot'], date(2025, 3, 1))
     with app.app_context():
-        db.session.get(CatalogoOT, world['ot']).estado = 'Terminado'
+        db.session.get(CatalogoOT, world['ot']).estado = state
         db.session.commit()
     assert _due(app, date(2026, 9, 25)) == {}
 

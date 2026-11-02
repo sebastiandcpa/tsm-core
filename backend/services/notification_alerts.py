@@ -34,7 +34,7 @@ DUE_EXCLUDED_STATES = ('CERRADA', 'CANCELADA')
 #: Estado heredado de ``catalogo_ot`` que ya declara la OT terminada. Muchas
 #: OT históricas sólo tienen éste y ninguna fila de ciclo de vida: sin esta
 #: exclusión, todas aparecerían vencidas.
-DUE_EXCLUDED_LEGACY_STATES = ('Terminado',)
+DUE_EXCLUDED_LEGACY_STATES = ('Terminado', 'Despachado', 'Anulado')
 DEVICE_ERROR_STATUSES = ('UNREACHABLE', 'AUTH_FAILED', 'CLOCK_ERROR', 'SYNC_ERROR')
 
 
