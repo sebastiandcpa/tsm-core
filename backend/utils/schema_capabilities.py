@@ -57,6 +57,8 @@ AUTH_SESSIONS_REVISION = '20261014_0094'
 ORDER_DISPATCH_REVISION = '20261014_0095'
 SIMPLE_PRODUCTION_REVISION = '20261017_0096'
 PHOTO_MANUAL_DESTINATIONS_REVISION = '20261019_0097'
+PACKING_PROGRESS_REVISION = '20261125_0099'
+ORDER_PROGRESS_ACCESS_REVISION = '20261127_0101'
 
 #: La revisión más antigua sobre la que esta versión del código puede servir.
 #: Por debajo, los modelos mapean sin condición columnas que la base no tiene
@@ -64,9 +66,8 @@ PHOTO_MANUAL_DESTINATIONS_REVISION = '20261019_0097'
 #: ``CatalogoOTV5`` lee siempre): la base responde a ``SELECT 1`` pero leer una
 #: OT falla. Las revisiones posteriores son capacidades opcionales con rama
 #: degradada. Subir este mínimo cuando una migración deje de ser opcional.
-# This release publishes explicit dispatch dates in addition to revocable
-# cookie bindings. Migrate these additive tables before routing traffic here.
-MINIMUM_SUPPORTED_REVISION = ORDER_DISPATCH_REVISION
+# Producción abre el packing list y su hoja de avance como flujo principal.
+MINIMUM_SUPPORTED_REVISION = ORDER_PROGRESS_ACCESS_REVISION
 
 _MIGRATIONS = Path(__file__).resolve().parents[1] / 'migrations' / 'versions'
 
@@ -149,6 +150,7 @@ class SchemaCapabilities:
     supports_labor_history: bool = False
     supports_order_dispatch: bool = False
     supports_simple_production: bool = False
+    supports_packing_progress: bool = False
 
 
 _capabilities_lock = Lock()
@@ -263,6 +265,7 @@ def _read_capabilities(engine):
         supports_photo_drive_sources=_at_least(revision, PHOTO_DRIVE_SOURCES_REVISION),
         supports_photo_material_destinations=_at_least(revision, PHOTO_MATERIAL_DESTINATIONS_REVISION),
         supports_photo_manual_destinations=_at_least(revision, PHOTO_MANUAL_DESTINATIONS_REVISION),
+        supports_packing_progress=_at_least(revision, PACKING_PROGRESS_REVISION),
         supports_photo_movement=_at_least(revision, PHOTO_MOVEMENT_REVISION),
         supports_labor_sheets=_at_least(revision, LABOR_SHEETS_REVISION),
         supports_labor_history=_at_least(revision, LABOR_HISTORY_REVISION),

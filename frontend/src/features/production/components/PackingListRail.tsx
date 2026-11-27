@@ -7,9 +7,10 @@ interface PackingListRailProps {
   onSelect: (id: number) => void
   canManage: boolean
   onManage: () => void
+  onImport?: () => void
 }
 
-export function PackingListRail({ items, activeId, onSelect, canManage, onManage }: PackingListRailProps) {
+export function PackingListRail({ items, activeId, onSelect, canManage, onManage, onImport }: PackingListRailProps) {
   return (
     <aside className="production-rail" aria-label="Packing Lists y sites de la orden">
       <header>
@@ -20,6 +21,7 @@ export function PackingListRail({ items, activeId, onSelect, canManage, onManage
         </div>
       </header>
       <div className="production-rail__list">
+        {canManage && onImport && <button type="button" className="button button--primary" onClick={onImport}>Importar packing list</button>}
         {items.length === 0 && (
           <p className="production-rail__empty">Esta OT todavía no tiene Packing Lists registrados.</p>
         )}

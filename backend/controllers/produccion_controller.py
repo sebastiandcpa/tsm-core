@@ -3,6 +3,7 @@ import re
 import unicodedata
 from datetime import date
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+from uuid import uuid4
 
 from db_config import db
 from flask import Blueprint, current_app, jsonify, request
@@ -52,6 +53,7 @@ from services.scope_integrity import has_execution_history, has_operational_hist
 from services import notification_service
 from services.packing_scope_service import link_lot, sync_lot_site
 from services.ot_scope_service import ScopeError
+from services.packing_progress_service import ProgressError
 
 
 produccion_bp = Blueprint('produccion_bp', __name__)
@@ -395,8 +397,21 @@ def _validated_import_metadata(data):
     changes = raw.get('ajustes') or []
     if not isinstance(changes, list) or len(changes) > 5000 or any(not isinstance(row, dict) for row in changes):
         raise ValidationError('Los ajustes de la vista previa no son válidos.')
+    scope = raw.get('alcance_fabricacion')
+    if scope is not None:
+        if not isinstance(scope, dict) or scope.get('base') not in ('total', 'estructura'):
+            raise ValidationError('Indica si las cantidades del Excel son totales o por estructura.')
+        units = _coerce_optional_int(scope.get('estructuras'), 'estructuras', minimum=1, maximum=100000)
+        if scope['base'] == 'estructura' and units is None:
+            raise ValidationError('Indica cuántas estructuras se fabricarán.')
+        scope = {'base': scope['base'], 'estructuras': units}
+    progress_only = raw.get('avance_sin_ruta', False)
+    if type(progress_only) is not bool:
+        raise ValidationError('La modalidad de Avance no es válida.')
     return {
         'ajustes': changes,
+        'alcance_fabricacion': scope,
+        'avance_sin_ruta': progress_only,
         'schema_version': _coerce_optional_int(
             raw.get('schema_version'),
             'schema_version',
@@ -639,14 +654,11 @@ def _packing_list_name(value):
 
 
 def _packing_list_name_exists(ot_id, name, excluded_id=None):
-    query = PackingList.query.filter(
-        PackingList.ot_id == ot_id,
-        PackingList.archivado.is_(False),
-        func.lower(PackingList.nombre) == name.lower(),
-        )
+    query = select(PackingList.nombre).where(PackingList.ot_id == ot_id, PackingList.archivado.is_(False))
     if excluded_id is not None:
-        query = query.filter(PackingList.id != excluded_id)
-    return query.first() is not None
+        query = query.where(PackingList.id != excluded_id)
+    name_key = unicodedata.normalize('NFC', name.casefold())
+    return any(unicodedata.normalize('NFC', existing.casefold()) == name_key for existing in db.session.scalars(query))
 
 
 def _locked_packing_lists_for_ot(ot_id):
@@ -793,7 +805,7 @@ def _validate_component_value(component, field_name, value):
     raise ValidationError('El campo solicitado no se puede editar.')
 
 
-def _validate_import_component(component):
+def _validate_import_component(component, *, progress_only=False):
     if not isinstance(component, dict):
         raise ValidationError('Cada elemento debe ser un objeto JSON.')
 
@@ -856,7 +868,8 @@ def _validate_import_component(component):
             decimals['area_unitaria_m2'] * quantity_decimal
         ).quantize(Decimal('0.0001'), rounding=ROUND_HALF_UP)
     if (
-            decimals['peso_total_kg'] is None
+            'peso_total_kg' not in component
+            and decimals['peso_total_kg'] is None
             and decimals['peso_unitario_kg'] is not None
     ):
         decimals['peso_total_kg'] = (
@@ -865,6 +878,8 @@ def _validate_import_component(component):
 
     def progress_value(source_name, target_name):
         default = 0 if target_name == 'des_real' else None
+        if progress_only:
+            return default
         raw_value = component.get(source_name, default)
         if target_name != 'des_real' and (
                 raw_value is None or raw_value == '' or raw_value == -1
@@ -937,14 +952,14 @@ def _validate_import_component(component):
             minimum=1,
             maximum=1_000_000,
         ),
-        'ruta_codigo': _coerce_text(
+        'ruta_codigo': None if progress_only else _coerce_text(
             component.get('ruta_codigo'),
             'ruta_codigo',
             40,
         ).upper() or None,
         'tipo': component_type,
         'estado_suministro': supply_state,
-        'operario': _canonicalize_personnel_assignments(
+        'operario': '' if progress_only else _canonicalize_personnel_assignments(
             component.get('operario', '')
         ),
         'fecha_realizacion': _coerce_optional_date(
@@ -1072,6 +1087,21 @@ def obtener_pls(ot_id):
     return jsonify([packing_list.to_dict() for packing_list in packing_lists])
 
 
+def _append_packing_list(ot_id, name, real_start=None, real_end=None):
+    """Append while the caller holds the work-order lock."""
+    _locked_packing_lists_for_ot(ot_id)
+    if _packing_list_name_exists(ot_id, name):
+        return None
+    last_order = db.session.scalar(select(func.max(PackingList.orden)).where(PackingList.ot_id == ot_id))
+    packing = PackingList(
+        ot_id=ot_id, nombre=name, orden=0 if last_order is None else last_order + 1,
+        fecha_inicio_real=real_start, fecha_termino_real=real_end,
+    )
+    db.session.add(packing)
+    db.session.flush()
+    return packing
+
+
 @produccion_bp.post('/api/produccion/packing_lists')
 @login_required
 @scope_edit_required
@@ -1097,26 +1127,13 @@ def crear_pl():
                 'error': 'La OT no existe.',
             }), 404
 
-        packing_lists = _locked_packing_lists_for_ot(ot_id)
-        if _packing_list_name_exists(ot_id, name):
+        new_packing_list = _append_packing_list(ot_id, name, real_start, real_end)
+        if new_packing_list is None:
             return jsonify({
                 'success': False,
                 'error': 'Ya existe una packing list con ese nombre en la OT.',
             }), 409
 
-        max_order = db.session.execute(
-            select(func.max(PackingList.orden)).where(PackingList.ot_id == ot_id)
-        ).scalar_one_or_none()
-        next_order = int(max_order if max_order is not None else -1) + 1
-        new_packing_list = PackingList(
-            ot_id=ot_id,
-            nombre=name,
-            orden=next_order,
-            fecha_inicio_real=real_start,
-            fecha_termino_real=real_end,
-        )
-        db.session.add(new_packing_list)
-        db.session.flush()
         if 'estructura_ids' in data:
             link_lot(new_packing_list, data['estructura_ids'], actor=current_user)
 
@@ -1739,19 +1756,31 @@ def _apply_process_sequence_rules(component, field_name, value, user_id, work_da
 @scope_edit_required
 @production_write_guard('packing', 'pl_id')
 def importar_excel():
+    return _importar_excel()
+
+
+@produccion_bp.post('/api/produccion/packing_lists/importar')
+@login_required
+@scope_edit_required
+@production_write_guard('order', 'ot_id')
+def importar_nueva_packing_list():
+    return _importar_excel(create=True)
+
+
+def _importar_excel(*, create=False):
     try:
         data = _get_json_object()
         import_metadata = _validated_import_metadata(data)
-        packing_list_id = _coerce_int(
-            data.get('pl_id'),
-            'pl_id',
-            minimum=1,
-        )
-        expected_version = _coerce_optional_int(
-            data.get('expected_version'),
-            'expected_version',
-            minimum=1,
-        )
+        if create:
+            import_metadata['avance_sin_ruta'] = True
+        progress_only = import_metadata['avance_sin_ruta']
+        packing_list_id = expected_version = None
+        if create:
+            ot_id = _coerce_int(data.get('ot_id'), 'ot_id', minimum=1)
+            name = _packing_list_name(data.get('nombre'))
+        else:
+            packing_list_id = _coerce_int(data.get('pl_id'), 'pl_id', minimum=1)
+            expected_version = _coerce_optional_int(data.get('expected_version'), 'expected_version', minimum=1)
         components = data.get('componentes', [])
         has_real_period = (
             'fecha_inicio_real' in data
@@ -1778,7 +1807,7 @@ def importar_excel():
                     f'{MAX_IMPORT_COMPONENTS} elementos.'
                 ),
             }), 413
-        if REQUIRE_IMPORT_VERSION and expected_version is None:
+        if not create and REQUIRE_IMPORT_VERSION and expected_version is None:
             return jsonify({
                 'success': False,
                 'error': (
@@ -1788,22 +1817,17 @@ def importar_excel():
             }), 428
 
         validated_components = [
-            _validate_import_component(component)
+            _validate_import_component(component, progress_only=progress_only)
             for component in components
         ]
 
-        packing_list = db.session.get(
-            PackingList,
-            packing_list_id,
-            with_for_update=True,
-        )
-        if packing_list is None or packing_list.archivado:
-            return jsonify({
-                'success': False,
-                'error': 'La packing list no existe.',
-            }), 404
-
-        work_order = db.session.get(CatalogoOT, packing_list.ot_id)
+        if create:
+            work_order = db.session.get(CatalogoOT, ot_id, with_for_update=True)
+        else:
+            packing_list = db.session.get(PackingList, packing_list_id, with_for_update=True)
+            if packing_list is None or packing_list.archivado:
+                return jsonify({'success': False, 'error': 'La packing list no existe.'}), 404
+            work_order = db.session.get(CatalogoOT, packing_list.ot_id)
         if work_order is None or work_order.archivado:
             return jsonify({
                 'success': False,
@@ -1833,7 +1857,9 @@ def importar_excel():
             if component['categoria'] == 'FABRICACION'
             and component['ruta_codigo']
         }
-        if (
+        if progress_only:
+            import_metadata['ruta_codigo'] = ''
+        elif (
                 not import_metadata['ruta_codigo']
                 and len(component_route_codes) == 1
         ):
@@ -1855,7 +1881,7 @@ def importar_excel():
         manual_routes_supported = bool(getattr(
             get_schema_capabilities(), 'supports_manual_ot_routes', False
         ))
-        if not import_metadata['ruta_codigo'] and manual_routes_supported:
+        if not progress_only and not import_metadata['ruta_codigo'] and manual_routes_supported:
             owned_route = RutaProduccionOT.query.filter_by(
                 ot_id=work_order.item,
                 activo=True,
@@ -1904,6 +1930,7 @@ def importar_excel():
                 import_metadata['schema_version'] >= 2
                 and fabrication_count
                 and route is None
+                and not progress_only
         ):
             return jsonify({
                 'success': False,
@@ -1911,6 +1938,12 @@ def importar_excel():
                     'Selecciona una ruta para los elementos de fabricación.'
                 ),
             }), 400
+
+        if create:
+            packing_list = _append_packing_list(work_order.item, name, real_start, real_end)
+            if packing_list is None:
+                return jsonify({'success': False, 'error': 'Ya existe una packing list con ese nombre en la OT.'}), 409
+            packing_list_id = packing_list.id
 
         current_version = int(packing_list.version or 1)
         if (
@@ -1927,28 +1960,29 @@ def importar_excel():
                 'current_version': current_version,
             }), 409
 
-        previous_component_ids = [
-            component_id
-            for component_id, in db.session.query(ComponenteOT.id).filter_by(
-                pl_id=packing_list_id
+        from services.packing_source_service import revise_with_progress, archive_source
+        if not create and revise_with_progress(packing_list, validated_components, data, import_metadata, current_user, route, route_steps):
+            db.session.commit()
+            _invalidate_operational_dashboard_cache()
+            return jsonify(success=True, message='Revisión reconciliada. Se conservaron los avances y las identidades.', version=packing_list.version)
+
+        previous_count = 0
+        if not create:
+            previous_component_ids = db.session.scalars(
+                select(ComponenteOT.id).where(ComponenteOT.pl_id == packing_list_id)
             ).all()
-        ]
-        previous_count = len(previous_component_ids)
-        if has_operational_history(previous_component_ids):
-            db.session.rollback()
-            return jsonify({'success': False, 'error': (
-                'El lote tiene historial operativo. No se puede reemplazar su alcance; '
-                'requiere una revisión que preserve la identidad de los componentes.'
-            )}), 409
-        if previous_component_ids:
-            AvanceElementoProceso.query.filter(
-                AvanceElementoProceso.componente_id.in_(
-                    previous_component_ids
-                )
-            ).delete(synchronize_session=False)
-        ComponenteOT.query.filter_by(
-            pl_id=packing_list_id
-        ).delete(synchronize_session=False)
+            previous_count = len(previous_component_ids)
+            if has_operational_history(previous_component_ids):
+                db.session.rollback()
+                return jsonify({'success': False, 'error': (
+                    'El packing list tiene historial operativo. Revisa la importación '
+                    'sin reemplazar la identidad de los componentes.'
+                )}), 409
+            if previous_component_ids:
+                AvanceElementoProceso.query.filter(
+                    AvanceElementoProceso.componente_id.in_(previous_component_ids)
+                ).delete(synchronize_session=False)
+                ComponenteOT.query.filter_by(pl_id=packing_list_id).delete(synchronize_session=False)
 
         import_record = ImportacionPackingList(
             pl_id=packing_list_id,
@@ -2015,23 +2049,12 @@ def importar_excel():
             ).all():
                 component_v5.ruta_version_id = route_version.id
 
-        process_catalog = (
-            ProcesoProduccion.query.filter_by(activo=True)
-            .order_by(ProcesoProduccion.orden.asc())
-            .all()
-        )
-        normalized_rows = []
-        for component in new_components:
-            if component.categoria != 'FABRICACION' or component.ruta_id is None:
-                continue
-            normalized_rows.extend(_normalized_process_rows(
-                component,
-                route_steps,
-                process_catalog,
-                current_user.id,
-            ))
-        db.session.add_all(normalized_rows)
-        db.session.flush()
+        if route is not None:
+            process_catalog = ProcesoProduccion.query.filter_by(activo=True).order_by(ProcesoProduccion.orden.asc()).all()
+            for component in new_components:
+                if component.ruta_id is not None:
+                    db.session.add_all(_normalized_process_rows(component, route_steps, process_catalog, current_user.id))
+            db.session.flush()
         for component in new_components:
             if component.operario:
                 _sync_personnel_assignments(
@@ -2043,9 +2066,18 @@ def importar_excel():
         if has_real_period:
             packing_list.fecha_inicio_real = real_start
             packing_list.fecha_termino_real = real_end
-        if import_metadata['schema_version'] >= 2:
+        if create or import_metadata['schema_version'] >= 2:
             packing_list.site = import_metadata['site'] or None
         packing_list.incrementar_version()
+        archive_source(packing_list, data, import_metadata, current_user)
+        if create:
+            from services.packing_progress_service import execute
+            execute(work_order.item, packing_list_id, {
+                'action': 'initialize', 'confirmed': True, 'expected_version': 0,
+                'packing_version': packing_list.version, 'date': plant_day().isoformat(),
+                'retry_key': uuid4().hex, 'observation': 'Packing list importado desde Excel.',
+            }, current_user)
+        verb = 'Importó' if create else f'Reemplazó {previous_count} elementos por'
         db.session.add(BitacoraOT(
             ot_id=packing_list.ot_id,
             usuario_id=current_user.id,
@@ -2055,8 +2087,7 @@ def importar_excel():
                 f'Usuario {current_user.id}',
             ),
             mensaje=(
-                f'Reemplazó {previous_count} elementos por '
-                f'{len(validated_components)} elementos en la packing list '
+                f'{verb} {len(validated_components)} elementos en la packing list '
                 f'{packing_list.nombre}'
                 + (f' con la ruta {route.nombre}.' if route else '.')
             ),
@@ -2065,7 +2096,7 @@ def importar_excel():
         db.session.commit()
         _invalidate_operational_dashboard_cache()
 
-        if expected_version is None:
+        if not create and expected_version is None:
             current_app.logger.warning(
                 'packing_list_import_without_version',
                 extra={
@@ -2094,7 +2125,12 @@ def importar_excel():
             'warnings': import_metadata['advertencias'],
             'pl': packing_list.to_dict(),
         })
+        if create:
+            response.status_code = 201
         return _version_headers(response, packing_list)
+    except ProgressError as error:
+        db.session.rollback()
+        return jsonify({'success': False, 'error': str(error)}), error.status
     except ValidationError as error:
         db.session.rollback()
         return jsonify({'success': False, 'error': str(error)}), 400

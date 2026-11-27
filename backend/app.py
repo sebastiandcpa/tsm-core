@@ -294,12 +294,14 @@ app.config['SQLALCHEMY_ENGINE_OPTIONS'] = engine_options(db_url)
 db.init_app(app)
 migrate.init_app(app, db)
 @app.before_request
-def limit_account_json_bodies():
-    # Account commands contain bounded text, never documents or photographs.
+def limit_small_json_bodies():
+    # Account commands and plant updates contain bounded text, not attachments.
     # Register before the limiter: its username key parses the login JSON.
     if (request.method in {'POST', 'PUT', 'PATCH', 'DELETE'}
-            and request.path.startswith(('/api/v1/auth/', '/api/v1/profile', '/api/v1/users'))):
+            and request.path.startswith(('/api/v1/auth/', '/api/v1/profile', '/api/v1/users', '/api/v1/shared/order-progress'))):
         request.max_content_length = min(app.config['MAX_CONTENT_LENGTH'], 16 * 1024)
+    if request.method == 'POST' and request.path == '/api/v1/shared/packing-progress':
+        request.max_content_length = min(app.config['MAX_CONTENT_LENGTH'], 256 * 1024)
 
 
 limiter.init_app(app)
@@ -344,6 +346,7 @@ from models.usuario import Usuario
 from models.auth_security import AuthLoginState, AuthPasswordResetRequest, AuthSecurityEvent, AuthUserPresence
 from models.catalogo_ot import CatalogoOT
 from models.simple_production import SimpleProduction, SimpleDeliverable, SimpleProductionEvent
+from models.packing_progress import PackingProgress, PackingProgressEvent, PackingSourceFile
 from models.alcance_ot import AvanceLote, OTAlcance, OTEstructura, OTEstructuraTipo, Site
 from models.produccion import PackingList, ComponenteOT, BitacoraOT, FotoSeguimiento
 from models.production_labor_intervals import ProductionLaborInterval, ProductionLaborOperation
@@ -391,6 +394,7 @@ SPA_JSON_ENDPOINTS = (
     'produccion_bp.actualizar_periodo_pl',  # PUT   /api/produccion/packing_lists/<id>/periodo
     'produccion_bp.reordenar_pls',         # POST   /api/produccion/packing_lists/reordenar
     'produccion_bp.importar_excel',        # POST   /api/produccion/importar
+    'produccion_bp.importar_nueva_packing_list',  # POST /api/produccion/packing_lists/importar
     'mes_bp.update_supply_state',          # PUT    /api/mes/almacen/componentes/<id>/estado
 )
 for _endpoint in SPA_JSON_ENDPOINTS:
@@ -713,6 +717,12 @@ def set_security_headers(response):
     response.headers.setdefault('X-Frame-Options', 'SAMEORIGIN')
     response.headers.setdefault('Referrer-Policy', 'strict-origin-when-cross-origin')
     response.headers.setdefault('Permissions-Policy', 'camera=(), microphone=(), geolocation=()')
+    if (request.path in ('/avance-compartido', '/avance-ot', '/api/v1/shared/packing-progress')
+            or request.path.startswith('/api/v1/shared/order-progress')
+            or '/avance/acceso' in request.path or request.path.endswith('/avance/sharing')):
+        response.headers['Cache-Control'] = 'no-store'
+        response.headers['Referrer-Policy'] = 'no-referrer'
+        response.headers['X-Robots-Tag'] = 'noindex, nofollow, noarchive'
     if CSP_ENABLED:
         header = (
             'Content-Security-Policy' if CSP_ENFORCED
@@ -832,6 +842,7 @@ _SPA_ROUTE_PATTERN = re.compile(
     # del router; sin ellas, recargar esas pantallas devolvia 404.
     r'|orders(?:/new|/[^/]+(?:/edit|/reporte-fotografico|/informes(?:/avance-fotografico|/produccion|/control/(?:semanal|evidencia|fabricacion|logistica))?)?)?'
     r'|production(?:/tracking|/local-demo|/informes-generales|/orders/[^/]+)?'
+    r'|avance-compartido|avance-ot'
     r'|production-personnel'
     r'|planning'
     r'|attendance'

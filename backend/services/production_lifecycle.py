@@ -6,6 +6,7 @@ Callers own commit/rollback. All production writes lock OT before child rows.
 """
 from db_config import db
 from models.catalogo_ot import CatalogoOT, CatalogoOTV5, utc_now
+from models.packing_progress import PackingProgress
 from models.produccion import (
     AsignacionPersonalProcesoV5, AvanceElementoProcesoV5, BitacoraOT,
     ComponenteOT, PackingList, ProcesoProduccionV5, SesionPersonalProceso,
@@ -65,6 +66,42 @@ def assert_production_writable(order_id):
         raise LifecycleError('La producción está terminada o la OT está cerrada/no disponible. No se permite modificarla.')
 
 
+def _packing_completion(order):
+    if not getattr(get_schema_capabilities(), 'supports_packing_progress', False):
+        return None
+    from services.packing_progress_service import diff_source, source_rows, summarize
+
+    packings = [packing for packing in order.packing_lists if not packing.archivado]
+    controls = {control.pl_id: control for control in PackingProgress.query.filter(
+        PackingProgress.pl_id.in_([packing.id for packing in packings])
+    )}
+    if not controls:
+        return None
+
+    rows = []
+    reason = None
+    pending_scope = 0
+    for packing in packings:
+        control = controls.get(packing.id)
+        if control is None:
+            planned = sum(c.cantidad for c in packing.componentes
+                          if c.cantidad > 0 and (c.categoria or 'FABRICACION').upper() == 'FABRICACION')
+            pending_scope += planned
+            if planned:
+                reason = reason or f'Confirma el avance del packing list {packing.nombre}.'
+            continue
+        rows.extend(control.rows)
+        if diff_source(control.rows, source_rows(packing)):
+            reason = reason or f'Revisa el alcance actualizado del packing list {packing.nombre}.'
+
+    summary = summarize(rows)
+    quantity = summary['quantity'] + pending_scope
+    finished = summary['fabrication_finished_quantity']
+    if not quantity or finished < quantity:
+        reason = reason or 'Las piezas del alcance deben estar en Listo, Galvanizado o Completo.'
+    return (100 * finished / quantity if quantity else 0), reason
+
+
 def lifecycle_summary(order_id):
     order = db.session.get(CatalogoOT, order_id)
     if order is None or order.archivado:
@@ -81,12 +118,17 @@ def lifecycle_summary(order_id):
             'ready_to_complete': simple['ready_to_complete'], 'blocking_reason': simple['blocking_reason'],
             **closure_dates(order_id),
         }
-    components = [c for pl in order.packing_lists if not pl.archivado
-                  for c in pl.componentes if (c.categoria or 'FABRICACION').upper() == 'FABRICACION']
-    summary = production_progress_summary(order)
-    # Do not let rounding or kg-excluded unfinished elements authorize completion.
-    complete = bool(components) and summary['progress'] >= 100 - 1e-9 and all(
-        c.cantidad > 0 and component_production_progress(c, order) >= 100 - 1e-9 for c in components)
+    packing = _packing_completion(order)
+    if packing is None:
+        components = [c for pl in order.packing_lists if not pl.archivado
+                      for c in pl.componentes if (c.categoria or 'FABRICACION').upper() == 'FABRICACION']
+        progress = production_progress_summary(order)['progress']
+        # No se usa el redondeo ni se ignoran piezas pendientes sin peso.
+        complete = bool(components) and progress >= 100 - 1e-9 and all(
+            c.cantidad > 0 and component_production_progress(c, order) >= 100 - 1e-9 for c in components)
+        reason = None if complete else 'Se requiere 100% de fabricación en todo el alcance y un avance físico calculable.'
+    else:
+        progress, reason = packing
     live_session = (db.session.query(SesionPersonalProceso.id)
         .join(AsignacionPersonalProcesoV5, SesionPersonalProceso.asignacion_id == AsignacionPersonalProcesoV5.id)
         .join(AvanceElementoProcesoV5, AsignacionPersonalProcesoV5.avance_id == AvanceElementoProcesoV5.id)
@@ -96,16 +138,13 @@ def lifecycle_summary(order_id):
         .filter(PackingList.ot_id == order_id, PackingList.archivado.is_(False),
                 ~ProcesoProduccionV5.codigo.in_(['lib', 'des']),
                 SesionPersonalProceso.estado.in_(['ABIERTA', 'PAUSADA'])).first())
-    reason = None
-    if not complete:
-        reason = 'Se requiere 100% de fabricación en todo el alcance y un avance físico calculable.'
-    elif live_session:
+    if reason is None and live_session:
         reason = 'Cierra las sesiones de fabricación abiertas o pausadas antes de terminar producción.'
     return {
         'version': int(order.version or 1), 'stored_state': state,
         'production_status': 'COMPLETED' if state in {'COMPLETADA', 'CERRADA'} else 'IN_PROGRESS',
         'ot_status': 'CLOSED' if state == 'CERRADA' else ('CANCELLED' if state == 'CANCELADA' else 'ACTIVE'),
-        'progress': summary['progress'],
+        'progress': progress,
         'ready_to_complete': reason is None and state not in {'COMPLETADA', 'CERRADA', 'CANCELADA'},
         'blocking_reason': reason,
         # Desde cuándo, no sólo qué. Es lo que permite contrastar el final real

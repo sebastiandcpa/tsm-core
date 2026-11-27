@@ -74,7 +74,7 @@ async function request<T>(method: string, path: string, init: RequestInit, timeo
   let response: Response
   let body: unknown = null
   try {
-    response = await fetch(`${API_BASE_URL}${path}`, { ...init, method, credentials: 'include', signal: bounded.signal })
+    response = await fetch(`${API_BASE_URL}${path}`, { credentials: 'include', ...init, method, signal: bounded.signal })
     const contentType = response.headers.get('content-type') || ''
     body = contentType.includes('application/json') ? await response.json() : null
   } catch (error) {
@@ -108,6 +108,14 @@ async function request<T>(method: string, path: string, init: RequestInit, timeo
 
 export function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
   return request<T>('GET', path, { headers: { Accept: 'application/json' }, signal })
+}
+
+export function shareJson<T>(path: string, token: string, payload?: unknown, signal?: AbortSignal): Promise<T> {
+  const headers = { Accept: 'application/json', Authorization: `Bearer ${token}` }
+  return payload === undefined
+    ? request<T>('GET', path, { headers, credentials: 'omit', signal })
+    : request<T>('POST', path, { headers: { ...headers, 'Content-Type': 'application/json' },
+        credentials: 'omit', body: JSON.stringify(payload), signal })
 }
 
 export function postJson<T>(path: string, payload: unknown, signal?: AbortSignal): Promise<T> {

@@ -89,6 +89,13 @@ def test_schema_without_revocable_sessions_is_not_ready(client, stamp):
     assert response.get_json()['schema'] == 'incompatible'
 
 
+def test_schema_without_order_progress_access_is_not_ready(client, stamp):
+    stamp('20261127_0100')
+    response = client.get('/health/ready')
+    assert response.status_code == 503
+    assert response.get_json()['schema'] == 'incompatible'
+
+
 def test_la_cabeza_se_lee_de_las_migraciones():
     heads, known = migration_graph()
 

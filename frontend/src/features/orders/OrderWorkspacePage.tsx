@@ -38,7 +38,6 @@ import { orderEditPath, orderPath, orderReportsPath, productionOrderPath, useOrd
 import { DrivePicker, groupByDay } from './components/DrivePicker'
 import { DocumentPreviewModal } from './components/DocumentPreviewModal'
 import { OrderOriginSection } from './components/OrderOriginSection'
-import { OrderScopeTab } from './scope/OrderScopeTab'
 import { OrderLaborCard } from './components/OrderLaborCard'
 import { OrderLaborTab } from '../labor/OrderLaborTab'
 import { OrderSummaryPanel } from './components/OrderSummaryPanel'
@@ -60,13 +59,12 @@ import type {
   WorkspaceEvent,
 } from './types'
 
-type Tab = 'summary' | 'scope' | 'production' | 'lots' | 'personnel' | 'labor' | 'photos' | 'plans' | 'other' | 'messages' | 'history' | 'incidents'
+type Tab = 'summary' | 'production' | 'lots' | 'personnel' | 'labor' | 'photos' | 'plans' | 'other' | 'messages' | 'history' | 'incidents'
 type DocumentCategory = 'planos' | 'otros'
 
 const TABS: { id: Tab; label: string; icon: IconName }[] = [
   { id: 'summary', label: 'Resumen', icon: 'info' },
-  { id: 'scope', label: 'Alcance', icon: 'box' },
-  { id: 'production', label: 'Avance de producción', icon: 'activity' },
+  { id: 'production', label: 'Producción', icon: 'production' },
   { id: 'photos', label: 'Fotografías', icon: 'image' },
   { id: 'personnel', label: 'Personal asignado', icon: 'people' },
   { id: 'labor', label: 'Horas hombre', icon: 'timer' },
@@ -105,7 +103,6 @@ const DOCUMENT_ACCEPT = '.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.dwg,.dxf,.txt,.c
 
 const SECTION_ALIASES: Record<Tab, string[]> = {
   summary: ['summary', 'resumen'],
-  scope: ['scope', 'alcance'],
   production: ['lots', 'avance_por_lote'],
   lots: ['lots', 'avance_por_lote'],
   personnel: ['personnel', 'personal'],
@@ -151,26 +148,25 @@ function documentRows(value: WorkspaceDocument[] | WorkspaceDocument | null): Wo
   return Array.isArray(value) ? value : [value]
 }
 
-interface ContentAccess { messages: boolean; photos: boolean; documents: boolean; scope: boolean }
+interface ContentAccess { messages: boolean; photos: boolean; documents: boolean }
 
-function contentAccess(workspace: OrderWorkspace, canViewMessages: boolean, canPrepareScope: boolean): ContentAccess {
+function contentAccess(workspace: OrderWorkspace, canViewMessages: boolean): ContentAccess {
   const { tracking, capabilities } = workspace
   return {
     messages: canViewMessages && tracking.manual_messages !== null && capabilities.view_messages !== false,
     photos: tracking.photos !== null && capabilities.view_photos !== false,
     documents: workspace.documents !== null && capabilities.view_documents !== false,
-    scope: canPrepareScope && capabilities.view_scope !== false,
   }
 }
 
 function tabAllowed(tab: Tab, access: ContentAccess) {
-  if (tab === 'scope') return access.scope
   if (tab === 'photos') return access.photos
   if (tab === 'plans' || tab === 'other') return access.documents
   return true
 }
 
 function sectionTab(section: string | null, category: string | null): Tab | null {
+  if (section === 'scope' || section === 'alcance') return 'production'
   if (section === 'dates') return 'summary'
   if (section === 'photos') return 'photos'
   if (section === 'documents') return category === 'otros' ? 'other' : 'plans'
@@ -293,7 +289,6 @@ function OrderWorkspaceView({ orderId, renderHeader }: { orderId: number; render
   const canManageTracking = useCan('production.edit')
   const canDispatch = useCan('ot.dispatch')
   const canViewMessages = useCan('messages.view')
-  const canPrepareScope = useCan('ot.scope.edit')
   const canViewDailyLabor = useCan('production.labor.view')
   const canViewLaborCost = useCan('production.labor_cost.view')
   const canViewLabor = canViewDailyLabor || canViewLaborCost
@@ -574,7 +569,7 @@ function OrderWorkspaceView({ orderId, renderHeader }: { orderId: number; render
     appliedSection.current = key
     const section = searchParams.get('section')
     if (section === 'messages') {
-      if (contentAccess(data, canViewMessages, canPrepareScope).messages) {
+      if (contentAccess(data, canViewMessages).messages) {
         setActivityClosing(false)
         setActivityOpen(true)
       }
@@ -582,7 +577,7 @@ function OrderWorkspaceView({ orderId, renderHeader }: { orderId: number; render
     }
     const next = sectionTab(section, searchParams.get('category'))
     if (next) setTab(next)
-  }, [data, searchParams, canViewMessages, canPrepareScope])
+  }, [data, searchParams, canViewMessages])
 
   if (loading) return <article className="page-stack order-workspace-page"><SkeletonObjectHeader /></article>
   if (error) return <ApiErrorState error={error} retry={() => setReloadKey((key) => key + 1)} />
@@ -590,7 +585,7 @@ function OrderWorkspaceView({ orderId, renderHeader }: { orderId: number; render
 
   const workspace = data
   const { order, tracking, capabilities } = workspace
-  const access = contentAccess(workspace, canViewMessages, canPrepareScope)
+  const access = contentAccess(workspace, canViewMessages)
   const photos = tracking.photos ?? []
   const plans = access.documents ? documentRows(workspace.documents?.planos ?? null) : []
   const otherDocuments = access.documents ? documentRows(workspace.documents?.otros ?? null) : []
@@ -805,21 +800,20 @@ function OrderWorkspaceView({ orderId, renderHeader }: { orderId: number; render
   function renderProduction() {
     if (order.production_mode === 'SIMPLE') return <SimpleProductionPanel orderId={order.id} orderNumber={order.number} readOnly />
     return <div className="ot-detail__stack">
+      <section className="surface workspace-tracking-surface" aria-labelledby="order-section-lots">
+        <SectionHeading variant="inset" icon="table" id="order-section-lots" title="Packing Lists"
+          description={capabilities.open_production ? 'Importa el Excel o actualiza la hoja de avance desde Producción.' : undefined}
+          actions={capabilities.open_production && <Link className="button button--primary" to={productionOrderPath(order.number)}><Icon name="production" /> Abrir producción</Link>} />
+        <SectionBoundary error={lotsError} refreshing={refreshing} retry={retrySection}><OrderLotReader lots={tracking.lots} /></SectionBoundary>
+      </section>
       <section className="surface" aria-labelledby="order-section-processes">
         <SectionHeading
           variant="inset"
           icon="activity"
           id="order-section-processes"
-          title="Avance general por proceso"
-          description="Resumen de consulta; la matriz editable está en Producción por OT."
+          title="Historial de avance por proceso"
         />
         {tracking.processes.length > 0 ? <div className="workspace-process-grid">{tracking.processes.map((process) => <article key={process.key} className="workspace-process"><div><strong>{process.name}</strong><StatusBadge status={process.status} /></div><b>{process.progress.toFixed(1)}%</b><ProgressBar value={process.progress} label={process.name} showLabel={false} /></article>)}</div> : <EmptyState icon={null} title="Sin avance por proceso" message="No hay procesos aplicables o datos de avance para esta OT." />}
-      </section>
-      <section className="surface workspace-tracking-surface" aria-labelledby="order-section-lots">
-        <SectionHeading variant="inset" icon="table" id="order-section-lots" title="Packing Lists"
-          description="Selecciona un lote para consultar sus elementos, situación y avance por proceso."
-          actions={capabilities.open_production && <Link className="button button--primary" to={productionOrderPath(order.number)}><Icon name="production" /> Abrir producción</Link>} />
-        <SectionBoundary error={lotsError} refreshing={refreshing} retry={retrySection}><OrderLotReader lots={tracking.lots} /></SectionBoundary>
       </section>
     </div>
   }
@@ -833,9 +827,6 @@ function OrderWorkspaceView({ orderId, renderHeader }: { orderId: number; render
         { id: 'origin', label: 'Documento de origen', meta: 'Referencia, Sub-OT y características', icon: 'document', content: <OrderOriginSection origin={order.origin} orderClient={order.client} inOverview editPath={capabilities.edit_ot ? orderEditPath(order.number) : null} /> },
         ...(canViewLabor ? [{ id: 'hours', label: 'Horas registradas', meta: 'Tareo y esfuerzo de la OT', icon: 'timer' as IconName, content: <OrderLaborCard orderId={order.id} /> }] : []),
       ]} />
-    }
-    if (tab === 'scope') {
-      return <div className="ot-detail__summary"><OrderScopeTab orderId={order.id} presentation="reader" /></div>
     }
     if (tab === 'production' || tab === 'lots') return renderProduction()
     if (tab === 'labor' && canViewLabor) {

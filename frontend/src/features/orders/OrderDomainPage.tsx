@@ -69,7 +69,7 @@ function OrderDomainView({ domain, numericId }: { domain: Domain; numericId: num
   const [error, setError] = useState<string | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
   const [productionLocked, setProductionLocked] = useState(false)
-  const [simpleDirty, setSimpleDirty] = useState(false)
+  const [productionDirty, setProductionDirty] = useState(false)
   const [activityOpen, setActivityOpen] = useState(false)
   const activityTrigger = useRef<HTMLButtonElement | null>(null)
   const config = DOMAIN_CONFIG[domain]
@@ -92,7 +92,7 @@ function OrderDomainView({ domain, numericId }: { domain: Domain; numericId: num
   if (error) return <ErrorState message={error} retry={() => setReloadKey((key) => key + 1)} />
   if (!order) return null
 
-  const progress = domain === 'production' ? order.progress.production : order.progress.warehouse
+  const progress = order.progress.warehouse
 
   return (
     <article className={`page-stack domain-order-page domain-order-page--${domain}${order.production_mode === 'SIMPLE' ? ' domain-order-page--simple' : ''}`} aria-labelledby="domain-order-title">
@@ -142,7 +142,7 @@ function OrderDomainView({ domain, numericId }: { domain: Domain; numericId: num
           {order.production_mode === 'SIMPLE' ? <>
             <div className="meta-group"><span className="meta-label">Seguimiento</span><strong className="meta-value">Simple</strong><small className="meta-subtext">Trabajo y entregables</small></div>
             <div className="meta-group"><span className="meta-label">Entregables terminados</span><strong className="meta-value">{order.simple_summary?.done ?? 0} / {order.simple_summary?.total ?? 0}</strong></div>
-          </> : <>
+          </> : domain === 'warehouse' && <>
             <div className="meta-group"><span className="meta-label">Peso planificado</span><strong className="meta-value">{numberFormatter.format(order.summary.total_weight_kg)} kg</strong><small className="meta-subtext">{order.summary.fabrication_items} elementos de fabricación</small></div>
             <div className="meta-group meta-group--progress"><span className="meta-label">{config.progressLabel}</span><strong className="meta-value">{progress.toFixed(1)}%</strong><ProgressBar value={progress} label={config.progressLabel} /></div>
           </>}
@@ -150,10 +150,10 @@ function OrderDomainView({ domain, numericId }: { domain: Domain; numericId: num
       </header>
 
       <section className="object-workspace" aria-label={config.title}>
-        {domain === 'production' && <ProductionLifecycleActions key={order.id} orderId={order.id} reloadKey={reloadKey} onChanged={() => setReloadKey((key) => key + 1)} onLocked={setProductionLocked} hasUnsavedChanges={simpleDirty} />}
+        {domain === 'production' && <ProductionLifecycleActions key={order.id} orderId={order.id} reloadKey={reloadKey} onChanged={() => setReloadKey((key) => key + 1)} onLocked={setProductionLocked} hasUnsavedChanges={productionDirty} />}
         {domain === 'production' ? order.production_mode === 'SIMPLE'
-          ? <SimpleProductionPanel key={`${order.id}:${productionLocked}`} orderId={order.id} orderNumber={order.number} onChanged={() => setReloadKey((key) => key + 1)} onDirtyChange={setSimpleDirty} />
-          : <ProductionPanel key={`${order.id}:${productionLocked}`} orderId={order.id} onChanged={() => setReloadKey((key) => key + 1)} />
+          ? <SimpleProductionPanel key={`${order.id}:${productionLocked}`} orderId={order.id} orderNumber={order.number} onChanged={() => setReloadKey((key) => key + 1)} onDirtyChange={setProductionDirty} />
+          : <ProductionPanel key={order.id} orderId={order.id} locked={productionLocked} onChanged={() => setReloadKey((key) => key + 1)} onDirtyChange={setProductionDirty} />
           : <SupplyPanel key={order.id} otId={order.id} onChanged={() => setReloadKey((key) => key + 1)} />}
       </section>
 

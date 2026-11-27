@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { OperationalMatrix, type ProductionExecutionTarget } from './components/OperationalMatrix'
 import { ProductionPanel } from './components/ProductionPanel'
+import { summarizeDraft, type PackingProgress, type ProgressRow } from './packingProgress'
 import type { ProductionOrderComponent, ProductionOrderWorkspace } from './types'
 
 const processColumns = [
@@ -317,278 +318,66 @@ describe('OperationalMatrix row actions', () => {
   })
 })
 
-describe('ProductionPanel execution integration', () => {
-  it('keeps the global process summary separate from the selected lot progress', async () => {
-    const payload = workspace(true)
-    payload.process_summaries = [{ code: 'hab', name: 'Habilitado', progress: 50 }]
-    payload.components = [component(9, 'LOTE-PENDIENTE')]
-    vi.stubGlobal('fetch', vi.fn(async () => json({ data: payload })))
-    render(<ProductionPanel orderId={77} />)
-    const rail = await screen.findByRole('article', { name: 'Avance global por proceso' })
-    expect(within(rail).getByText('50%')).toBeTruthy()
-  })
-
-  it('el acceso a la matriz conserva el lote y lleva el foco a su búsqueda', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => json({ data: workspace(true) })))
-    const scroll = vi.fn()
-    const previousScroll = HTMLElement.prototype.scrollIntoView
-    HTMLElement.prototype.scrollIntoView = scroll
-    try {
-      const actor = userEvent.setup({ delay: null })
-      render(<ProductionPanel orderId={77} />)
-      await actor.click(await screen.findByRole('button', { name: 'Ir a la matriz de producción' }))
-      expect(scroll).toHaveBeenCalledWith({ block: 'start' })
-      expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Buscar elemento por marca o descripción' }))
-      expect(screen.getByText('M-6')).toBeTruthy()
-    } finally {
-      HTMLElement.prototype.scrollIntoView = previousScroll
-    }
-  })
-  it('weights the process strip by kg and exposes integrity issues from every Packing List', async () => {
-    const payload = workspace(true)
-    const heavy = component(9, 'PESADO')
-    heavy.total_weight_kg = 90
-    heavy.processes = heavy.processes.map((cell) => ({
-      ...cell,
-      progress: cell.code === 'hab' ? 100 : 0,
-    }))
-    const light = component(10, 'LIVIANO')
-    light.total_weight_kg = 10
-    payload.components = [heavy, light]
-    payload.summary.integrity_issues = 1
-    payload.progress_issues = [{
-      component_id: 55,
-      component_code: 'SIN-PESO-OTRA-PL',
-      packing_list_id: 42,
-      packing_list_name: 'PL Secundaria',
-      missing_weight: true,
-      missing_route: false,
-      missing_processes: ['arm'],
-    }]
-    vi.stubGlobal('fetch', vi.fn(async () => json({ data: payload })))
-
-    render(<ProductionPanel orderId={77} />)
-
-    const processRail = await screen.findByRole('article', { name: 'Avance global por proceso' })
-    expect(within(processRail).getByText('90%')).toBeTruthy()
-    expect(screen.getByText('SIN-PESO-OTRA-PL')).toBeTruthy()
-    expect(screen.getByText('PL Secundaria')).toBeTruthy()
-    expect(screen.getByText(/sin peso válido.*procesos sin registro: Armado/)).toBeTruthy()
-  })
-
-  it('opens the centered operation modal after choosing a row process and adds no request per rendered row', async () => {
-    const execution = {
-      progress_id: 901,
-      component_code: 'M-6',
-      process_name: 'Habilitado',
-      state: 'PENDIENTE',
-      required_quantity: 3,
-      completed_quantity: 0,
-      packing_list_version: 3,
-      assignments: [],
-      sessions: [],
-      events: [],
-      next_event_cursor: null,
-      incidents: [],
-      capabilities: { edit: true, assign: false, incident: true },
-    }
-    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
-      const url = String(input)
-      if (url === '/api/v1/production/orders/77') return json({ data: workspace(true) })
-      if (url === '/api/v1/production/progress/901/execution') return json({ data: execution })
-      throw new Error(`Solicitud inesperada: ${url}`)
-    })
-    vi.stubGlobal('fetch', fetchMock)
-    const actor = userEvent.setup()
-    render(<ProductionPanel orderId={77} />)
-
-    const trigger = await screen.findByRole('button', { name: 'Acciones del elemento M-6' })
-    expect(fetchMock).toHaveBeenCalledTimes(1)
-    await actor.click(trigger)
-    expect(fetchMock).toHaveBeenCalledTimes(1)
-    await actor.click(screen.getByRole('menuitem', { name: /Habilitado.*0 \/ 3.*Pendiente/ }))
-
-    expect(await screen.findByRole('heading', { name: 'M-6 · Habilitado' })).toBeTruthy()
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2))
-    expect(fetchMock.mock.calls.map(([input]) => String(input))).toEqual([
-      '/api/v1/production/orders/77',
-      '/api/v1/production/progress/901/execution',
-    ])
-
-    const dialog = screen.getByRole('dialog', { name: 'M-6 · Habilitado' })
-    expect(dialog.classList.contains('production-operation-modal')).toBe(true)
-    expect(dialog.classList.contains('production-drawer')).toBe(false)
-    const enabled = Array.from(dialog.querySelectorAll<HTMLElement>([
-      'button:not([disabled])', 'input:not([disabled])', 'select:not([disabled])',
-      'textarea:not([disabled])', '[tabindex]:not([tabindex="-1"])',
-    ].join(',')))
-    enabled.at(-1)?.focus()
-    await actor.tab()
-    expect(document.activeElement).toBe(enabled[0])
-
-    await actor.keyboard('{Escape}')
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'M-6 · Habilitado' })).toBeNull())
-    expect(document.activeElement).toBe(trigger)
-  })
-
-  it('defines a full-height mobile operation surface without changing matrix sticky anchors', () => {
-    const executionCss = readFileSync('src/features/production/components/execution.css', 'utf8')
-    const matrixCss = readFileSync('src/features/production/production-order.css', 'utf8')
-
-    expect(executionCss).toContain('@media (max-width: 680px)')
-    expect(executionCss).toContain('width: 100vw; height: 100dvh; max-height: 100dvh;')
-    expect(matrixCss).toContain('.matrix-col-actions { position: sticky; right: 84px; z-index: 24;')
-    expect(matrixCss).toContain('.matrix-col-total { position: sticky; right: 0; z-index: 22;')
-  })
-})
-
-
-function inheritedRouteWorkspace(capabilities: Partial<ProductionOrderWorkspace['capabilities']> = {}): ProductionOrderWorkspace {
-  const base = workspace(true)
-  return {
-    ...base,
-    route_configuration: {
-      ...base.route_configuration,
-      mode: 'LEGACY',
-      state: 'LEGACY',
-      route_id: null,
-      code: 'R1',
-      name: 'Fabricación pintada',
-      active_version: null,
-      draft_version: null,
-      active_route_code: null,
-      executable: true,
-      locked: true,
-      lock_reason: 'La ruta heredada no se edita desde aquí.',
-    },
-    capabilities: {
-      view: true,
-      edit: true,
-      execute: true,
-      configure_route: false,
-      view_tracking: true,
-      view_reports: true,
-      ...capabilities,
-    },
-  }
-}
-
-describe('production row actions on an inherited route', () => {
-  function stubWorkspace(payload: ProductionOrderWorkspace) {
-    const execution = {
-      progress_id: 901,
-      component_code: 'M-6',
-      process_name: 'Habilitado',
-      state: 'PENDIENTE',
-      required_quantity: 3,
-      completed_quantity: 0,
-      packing_list_version: 3,
-      assignments: [],
-      sessions: [],
-      events: [],
-      next_event_cursor: null,
-      incidents: [],
-      capabilities: { edit: true, assign: false, incident: true },
-    }
+describe('ProductionPanel · packing list', () => {
+  function stubWorkspace(canEdit: boolean) {
+    const payload = workspace(canEdit)
+    payload.capabilities.structure_batches = true
+    payload.packing_lists.push({ id: 42, name: 'PL Secundario', site: null, order: 1, version: 1, component_count: 1 })
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input)
       if (url === '/api/v1/production/orders/77') return json({ data: payload })
-      if (url === '/api/v1/production/progress/901/execution') return json({ data: execution })
-      throw new Error(`Solicitud inesperada: ${url}`)
+      if (url === '/api/v1/production/orders/77?packing_list_id=42') {
+        return json({ data: { ...payload, selected_packing_list: { ...selectedPackingList, id: 42, name: 'PL Secundario' } } })
+      }
+      if (url.endsWith('/sources')) return json({ data: [] })
+      if (url.endsWith('/avance')) {
+        const secondary = url.includes('/42/')
+        const rows: ProgressRow[] = [{
+          id: '101', code: secondary ? 'S-2' : 'M-6', description: 'Montante', location: 'Taller',
+          profile: 'Tubo 4', material: '', quantity: 10, weight: '500', unit_weight: '50',
+          included: true, perneria: false,
+          counts: { pending: 10, enabled: 0, process: 0, ready: 0, galvanized: 0, complete: 0 },
+        }]
+        const data: PackingProgress = {
+          rows, order: '2026-0077', packing_name: secondary ? 'PL Secundario' : 'PL Principal',
+          client: 'Cliente industrial', site: 'Taller', version: 1, initialized: true, exists_at_date: true,
+          as_of: null, packing_version: 1, current_packing_version: 1, reconciliation: [], history: [],
+          summary: summarizeDraft(rows),
+        }
+        return json({ data })
+      }
+      throw new Error('Solicitud inesperada: ' + url)
     })
     vi.stubGlobal('fetch', fetchMock)
     return fetchMock
   }
 
-  it('keeps the kebab column but disables processes when execution is unavailable', async () => {
-    const fetchMock = stubWorkspace(inheritedRouteWorkspace({ execute: false }))
-    const actor = userEvent.setup()
+  it('opens the state sheet directly even when the order has a published route', async () => {
+    const fetchMock = stubWorkspace(true)
     render(<ProductionPanel orderId={77} />)
 
-    const trigger = await screen.findByRole('button', { name: 'Acciones del elemento M-6' })
-    expect(screen.getByText('Heredada')).toBeTruthy()
-    await actor.click(trigger)
-    const menu = await screen.findByRole('menu', { name: 'Acciones de M-6' })
-    for (const item of within(menu).getAllByRole('menuitem')) {
-      expect(item.hasAttribute('disabled')).toBe(true)
-    }
-    expect(within(menu).getByText('Ejecución no disponible para esta OT')).toBeTruthy()
-    expect(fetchMock).toHaveBeenCalledTimes(1)
-  })
-
-  it('opens the exact configured flow with no request, and executes the exact progress row', async () => {
-    const fetchMock = stubWorkspace(inheritedRouteWorkspace())
-    const actor = userEvent.setup()
-    render(<ProductionPanel orderId={77} />)
-
-    const trigger = await screen.findByRole('button', { name: 'Acciones del elemento M-6' })
-    await actor.click(trigger)
-
-    expect(fetchMock).toHaveBeenCalledTimes(1)
-    const menu = await screen.findByRole('menu', { name: 'Acciones de M-6' })
-    expect(within(menu).getAllByRole('menuitem').map((item) => item.textContent?.slice(2, 30))).toEqual([
-      'Habilitado0 / 3 · Pendiente', 'Armado0 / 3 · Pendiente', 'Soldadura0 / 3 · Pendiente',
-      'Limpieza0 / 3 · Pendiente', 'Liberación0 / 3 · Pendiente', 'Galvanizado0 / 3 · Pendiente',
-      'Arenado0 / 3 · Pendiente', 'Pintura0 / 3 · Pendiente',
-    ])
-
-    await actor.click(screen.getByRole('menuitem', { name: /Habilitado.*0 \/ 3.*Pendiente/ }))
-
-    await waitFor(() => expect(fetchMock.mock.calls.map(([input]) => String(input))).toEqual([
+    const ready = await screen.findByLabelText('Listo M-6')
+    fireEvent.change(ready, { target: { value: '8' } })
+    expect(screen.getByLabelText('Pendiente M-6').textContent).toBe('2')
+    expect(within(screen.getByRole('region', { name: 'Distribución por cantidad' })).getByText('80.00 %')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Procesos' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Registrar avance por lote' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Acciones del elemento M-6' })).toBeNull()
+    expect(fetchMock.mock.calls.map(([input]) => String(input))).toEqual([
       '/api/v1/production/orders/77',
-      '/api/v1/production/progress/901/execution',
-    ]))
-    const dialog = await screen.findByRole('dialog', { name: 'M-6 · Habilitado' })
-    expect(dialog.classList.contains('production-operation-modal')).toBe(true)
-    expect(dialog.classList.contains('production-drawer')).toBe(false)
-    expect(document.querySelector('.production-execution-panel-bottom')).toBeNull()
+      '/api/v1/production/orders/77/packing-lists/41/avance',
+      '/api/v1/production/orders/77/packing-lists/41/sources',
+    ])
   })
 
-  it('places the column immediately before Avance Total on an inherited route', async () => {
-    stubWorkspace(inheritedRouteWorkspace())
-    const { container } = render(<ProductionPanel orderId={77} />)
-    await screen.findByRole('button', { name: 'Acciones del elemento M-6' })
-
-    const groupCells = Array.from(container.querySelectorAll('.production-matrix thead tr:first-child > th'))
-    expect(groupCells.at(-2)?.classList.contains('matrix-col-actions')).toBe(true)
-    expect(groupCells.at(-1)?.classList.contains('matrix-col-total')).toBe(true)
-    const bodyCells = Array.from(container.querySelectorAll('.production-matrix tbody tr:first-child > *'))
-    expect(bodyCells.at(-2)?.classList.contains('matrix-col-actions')).toBe(true)
-    expect(bodyCells.at(-1)?.classList.contains('matrix-col-total')).toBe(true)
-  })
-
-  it.each([
-    ['Producción Oficina', { edit: true, execute: false }, true],
-    ['Administrador + Producción Oficina', { edit: true, execute: true }, true],
-    ['Administrador solo', { edit: false, execute: false }, false],
-    ['Rol de solo lectura', { edit: false, execute: false, view_tracking: true }, false],
-  ] as const)('%s: row actions follow the production capability', async (_role, capabilities, visible) => {
-    stubWorkspace(inheritedRouteWorkspace(capabilities))
+  it('loads the selected packing list and respects read-only permission', async () => {
+    stubWorkspace(false)
     render(<ProductionPanel orderId={77} />)
-    await screen.findByRole('table')
+    expect((await screen.findByLabelText('Listo M-6') as HTMLInputElement).disabled).toBe(true)
+    expect(screen.queryByRole('button', { name: 'Administrar Packing Lists' })).toBeNull()
 
-    await waitFor(() => expect(
-      Boolean(screen.queryByRole('button', { name: 'Acciones del elemento M-6' })),
-    ).toBe(visible))
-  })
-
-  it('still offers the column when no process has a progress row yet, and says so', async () => {
-    const payload = inheritedRouteWorkspace()
-    payload.components = [{
-      ...payload.components[0],
-      processes: payload.components[0].processes.map((cell) => ({ ...cell, progress_id: null })),
-    }]
-    stubWorkspace(payload)
-    const actor = userEvent.setup()
-    render(<ProductionPanel orderId={77} />)
-
-    const trigger = await screen.findByRole('button', { name: 'Acciones del elemento M-6' })
-    await actor.click(trigger)
-
-    const menu = await screen.findByRole('menu', { name: 'Acciones de M-6' })
-    for (const item of within(menu).getAllByRole('menuitem')) {
-      expect(item.hasAttribute('disabled')).toBe(true)
-    }
-    expect(within(menu).getByText('Sin procesos ejecutables')).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: /PL Secundario/ }))
+    expect((await screen.findByLabelText('Listo S-2') as HTMLInputElement).disabled).toBe(true)
+    expect(screen.queryByLabelText('Listo M-6')).toBeNull()
   })
 })

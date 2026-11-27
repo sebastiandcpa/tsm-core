@@ -1,0 +1,142 @@
+from datetime import timedelta
+from hashlib import sha256
+import uuid
+
+from db_config import db
+from models.order_progress_access import OrderProgressSession
+from models.packing_progress import PackingProgressEvent, PackingProgressLink
+from models.produccion import ComponenteOT, PackingList, utc_now
+from utils.plant_time import plant_day
+from test_packing_progress import command, grant, path, setup
+
+
+PLANT = '/api/v1/shared/packing-progress'
+VIEW = '/api/v1/shared/order-progress'
+
+
+def bearer(token):
+    return {'Authorization': f'Bearer {token}'}
+
+
+def link_path(ids):
+    return f"/api/v1/production/orders/{ids['ot']}/avance/acceso"
+
+
+def publish(office, ids, names=('Juan', 'María', 'Julián')):
+    result = office.post(link_path(ids), json={'action': 'save', 'names': list(names)})
+    assert result.status_code == 200, result.json
+    return result.json['data']['token']
+
+
+def enter(client, invitation, name, **kwargs):
+    return client.post(VIEW + '/session', headers={**bearer(invitation), 'User-Agent': 'Test browser'}, json={'name': name}, **kwargs)
+
+
+def test_named_order_access_audits_login_and_separates_plant_writes(app, ids, login):
+    office = setup(app, ids, login)
+    visitor = app.test_client()
+    base = path(ids)
+    assert visitor.get(link_path(ids)).status_code == 401
+    assert office.post(link_path(ids), json={'action': 'save', 'names': ['Juan']}).status_code == 409
+    with app.app_context():
+        db.session.add(ComponenteOT(pl_id=ids['packing_list'], marca='ALMACEN', cantidad=8, tipo='p_torre'))
+        db.session.commit()
+    rows = office.get(base).json['data']['rows']
+    excluded = next(row for row in rows if row['code'] == 'ALMACEN')
+    start = {**command(rows=[{'id': excluded['id'], 'included': False}]), 'date': (plant_day() - timedelta(days=1)).isoformat()}
+    assert office.post(base, json=start).status_code == 200
+    invite = publish(office, ids)
+    assert office.get(link_path(ids)).json['data']['token'] == invite
+    assert publish(office, ids) == invite
+    assert visitor.get(VIEW, headers=bearer(invite)).status_code == 401
+    assert enter(visitor, invite, 'Pedro').status_code == 403
+    login_result = enter(visitor, invite, '  mArIa  ', environ_overrides={'REMOTE_ADDR': '203.0.113.34'})
+    assert login_result.status_code == 201, login_result.json
+    customer = bearer(login_result.json['token'])
+    visible = visitor.get(VIEW, headers=customer)
+    assert visible.status_code == 200 and visible.headers['Cache-Control'] == 'no-store'
+    assert visible.json['data']['name'] == 'María'
+    assert [row['code'] for row in visible.json['data']['progress']['rows']] == ['TEST-001']
+    assert visible.json['data']['progress'].get('can_edit') is None
+    assert visitor.get(VIEW + '?packing_id=999999', headers=customer).status_code == 404
+    assert office.get(link_path(ids) + '/ingresos').status_code == 403
+    grant(app, ids, keys=('produccion_oficina', 'administrador_sistema'))
+    audit = office.get(link_path(ids) + '/ingresos').json['data']
+    assert len(audit) == 1 and audit[0]['name'] == 'María'
+    assert audit[0]['ip'] == '203.0.113.34' and audit[0]['user_agent'] == 'Test browser'
+    assert audit[0]['started_at'] and audit[0]['expires_at'] and audit[0]['ended_at'] is None
+    assert '203.0.113.34' not in str(visible.json)
+
+    management = base + '/sharing'
+    assert office.post(management, json={'action': 'create', 'mode': 'view', 'label': 'Anterior'}).status_code == 400
+    plant = office.post(management, json={'action': 'create', 'mode': 'plant', 'label': 'Encargada'}).json['token']
+    with app.app_context():
+        db.session.add(PackingProgressLink(pl_id=ids['packing_list'], mode='view', label='Anterior',
+            token_digest=sha256(('A' * 43).encode()).hexdigest(), created_by=ids['users']['admin']))
+        db.session.commit()
+    assert visitor.get(PLANT, headers=bearer('A' * 43)).status_code == 404
+    edit = dict(action='save', expected_version=1, packing_version=1, retry_key=str(uuid.uuid4()),
+                rows=[dict(id=str(ids['component']), counts=dict(ready=6, pending=4))], observation='Turno mañana')
+    assert visitor.post(PLANT, json=edit, headers=customer).status_code == 404
+    assert visitor.post(PLANT, json={**edit, 'rows': [{'id': excluded['id'], 'counts': {}}]}, headers=bearer(plant)).status_code == 400
+    saved = visitor.post(PLANT, json=edit, headers=bearer(plant))
+    assert saved.status_code == 200, saved.json
+    assert saved.json['data']['summary']['states']['ready']['weight'] == 97.2
+    assert visitor.post(PLANT, json=edit, headers=bearer(plant)).json['data']['version'] == 2
+
+    read = visitor.get(VIEW, headers=customer).json['data']['progress']
+    assert read['rows'][0]['counts']['ready'] == 6
+    assert read['days'][0]['changes'][0]['delta']['ready'] == 6
+    assert 'Turno mañana' not in str(read)
+    old = visitor.get(VIEW + '?as_of=' + start['date'], headers=customer).json['data']['progress']
+    assert old['rows'][0]['counts']['pending'] == 10
+    with app.app_context():
+        event = PackingProgressEvent.query.filter_by(version=2).one()
+        assert event.actor_name == 'Encargada' and event.actor_id is None and event.share_link_id is not None
+        assert OrderProgressSession.query.one().token_digest != login_result.json['token']
+
+    assert publish(office, ids, ['Juan']) == invite
+    assert visitor.get(VIEW, headers=customer).status_code == 401
+    assert publish(office, ids, ['Juan', 'María']) == invite
+    assert visitor.get(VIEW, headers=customer).status_code == 401
+    assert enter(visitor, invite, 'Juan').status_code == 201
+
+
+def test_one_order_link_lists_packings_and_reports_and_can_end_access(app, ids, login):
+    office = setup(app, ids, login)
+    visitor = app.test_client()
+    base = path(ids)
+    day = plant_day().isoformat()
+    assert office.post(base, json={**command(), 'date': day}).status_code == 200
+    with app.app_context():
+        second = PackingList(ot_id=ids['ot'], nombre='Segundo packing', orden=2)
+        db.session.add(second)
+        db.session.flush()
+        db.session.add(ComponenteOT(pl_id=second.id, marca='P-02', cantidad=2, tipo='fab'))
+        second_id = second.id
+        db.session.commit()
+    assert office.post(path({**ids, 'packing_list': second_id}), json={**command(), 'date': day}).status_code == 200
+    invite = publish(office, ids)
+    customer = bearer(enter(visitor, invite, 'Julián').json['token'])
+    report = dict(action='save_report', date=day)
+    management = base + '/sharing'
+    assert office.post(management, json={**report, 'url': 'https://drive.google.com.example/file/d/AAA'}).status_code == 400
+    url = 'https://drive.google.com/file/d/EXAMPLE_2/view'
+    assert office.post(management, json={**report, 'url': url}).status_code == 200
+    data = visitor.get(f'{VIEW}?packing_id={second_id}', headers=customer).json['data']
+    assert {x['id'] for x in data['packings']} == {ids['packing_list'], second_id}
+    assert data['progress']['rows'][0]['code'] == 'P-02'
+    assert data['reports'] == [{'date': day, 'url': url}]
+    assert visitor.post(VIEW + '/logout', headers=customer, json={}).status_code == 200
+    assert visitor.get(VIEW, headers=customer).status_code == 401
+    expired = bearer(enter(visitor, invite, 'Juan').json['token'])
+    with app.app_context():
+        latest = OrderProgressSession.query.order_by(OrderProgressSession.id.desc()).first()
+        latest.expires_at = utc_now() - timedelta(seconds=1)
+        db.session.commit()
+    assert visitor.get(VIEW, headers=expired).status_code == 401
+    live = bearer(enter(visitor, invite, 'Juan').json['token'])
+    assert office.post(link_path(ids), json={'action': 'revoke'}).status_code == 200
+    assert visitor.get(VIEW, headers=live).status_code == 401
+    assert enter(visitor, invite, 'Juan').status_code == 404
+    assert publish(office, ids) != invite

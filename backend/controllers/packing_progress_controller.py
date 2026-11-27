@@ -1,0 +1,173 @@
+"""Avance uses the same production permissions and printable document boundary."""
+import io
+from flask import jsonify, request, send_file, render_template, current_app
+from flask_login import current_user
+from sqlalchemy.exc import IntegrityError, OperationalError
+from db_config import db
+from extensions import limiter
+from models.packing_progress import PackingSourceFile
+from models.produccion import utc_now
+from services import order_progress_access as order_access
+from services import packing_progress_service as progress
+from services import packing_progress_sharing as sharing
+from utils.production_lifecycle_guard import production_write_guard
+
+
+def register_packing_progress_routes(bp, api_error, permission_required):
+    def failure(error):
+        db.session.rollback()
+        return api_error('PACKING_PROGRESS_INVALID', str(error), error.status)
+
+    def bearer_token():
+        authorization = request.authorization
+        return authorization.token or '' if authorization and authorization.type == 'bearer' else ''
+
+    @bp.get('/production/orders/<int:order_id>/packing-lists/<int:pl_id>/avance')
+    @permission_required('production.order.view')
+    def get_packing_progress(order_id, pl_id):
+        try:
+            return jsonify(data=progress.read(order_id, pl_id, request.args.get('as_of')))
+        except progress.ProgressError as error:
+            return failure(error)
+
+    @bp.post('/production/orders/<int:order_id>/packing-lists/<int:pl_id>/avance')
+    @permission_required('production.edit')
+    @production_write_guard('order', 'order_id')
+    def save_packing_progress(order_id, pl_id):
+        try:
+            progress.execute(order_id, pl_id, request.get_json(silent=True), current_user)
+            db.session.commit()
+            return jsonify(data=progress.read(order_id, pl_id))
+        except progress.ProgressError as error:
+            return failure(error)
+        except (IntegrityError, OperationalError):
+            db.session.rollback()
+            return api_error('PACKING_PROGRESS_CONFLICT', 'Guardado simultáneo detectado. Recarga y revisa antes de reintentar.', 409)
+
+    @bp.route('/production/orders/<int:order_id>/packing-lists/<int:pl_id>/avance/sharing', methods=['GET', 'POST'])
+    @permission_required('production.edit')
+    def packing_progress_sharing(order_id, pl_id):
+        try:
+            if request.method == 'GET':
+                return jsonify(data=sharing.settings(order_id, pl_id))
+            token = sharing.manage(order_id, pl_id, request.get_json(silent=True), current_user)
+            db.session.commit()
+            return jsonify(data=sharing.settings(order_id, pl_id), token=token)
+        except progress.ProgressError as error:
+            return failure(error)
+        except (IntegrityError, OperationalError):
+            return failure(progress.ProgressError('Hubo otro cambio. Actualiza la página y vuelve a intentarlo.', 409))
+
+    @bp.route('/shared/packing-progress', methods=['GET', 'POST'])
+    @limiter.limit('180 per minute')
+    def shared_packing_progress():
+        token = bearer_token()
+        try:
+            if request.method == 'POST':
+                sharing.record(token, request.get_json(silent=True))
+                db.session.commit()
+            link, order, packing = sharing.authorize(token)
+            return jsonify(data=sharing.shared_control('plant', order, packing, label=link.label))
+        except progress.ProgressError as error:
+            return failure(error)
+        except (IntegrityError, OperationalError):
+            return failure(progress.ProgressError('Hubo otro cambio. Actualiza la página y vuelve a intentarlo.', 409))
+
+    @bp.route('/production/orders/<int:order_id>/avance/acceso', methods=['GET', 'POST'])
+    @permission_required('production.edit')
+    def manage_order_progress_access(order_id):
+        try:
+            if request.method == 'POST':
+                order_access.manage(order_id, request.get_json(silent=True), current_user)
+                db.session.commit()
+            return jsonify(data=order_access.settings(order_id))
+        except progress.ProgressError as error:
+            return failure(error)
+        except IntegrityError:
+            return failure(progress.ProgressError('Hubo otro cambio. Actualiza y vuelve a intentarlo.', 409))
+
+    @bp.get('/production/orders/<int:order_id>/avance/acceso/ingresos')
+    @permission_required('audit.view')
+    def order_progress_audit(order_id):
+        try:
+            return jsonify(data=order_access.audit(order_id))
+        except progress.ProgressError as error:
+            return failure(error)
+
+    @bp.post('/shared/order-progress/session')
+    @limiter.limit('10 per minute')
+    def open_order_progress_session():
+        try:
+            token = order_access.start(bearer_token(), request.get_json(silent=True), request.remote_addr, request.user_agent.string)
+            db.session.commit()
+            return jsonify(token=token), 201
+        except progress.ProgressError as error:
+            return failure(error)
+
+    @bp.get('/shared/order-progress')
+    @limiter.limit('180 per minute')
+    def shared_order_progress():
+        try:
+            visitor, order = order_access.authorize(bearer_token())
+            return jsonify(data=order_access.consult(visitor, order, request.args.get('packing_id'), request.args.get('as_of')))
+        except progress.ProgressError as error:
+            return failure(error)
+
+    @bp.post('/shared/order-progress/logout')
+    def close_order_progress_session():
+        try:
+            visitor, _ = order_access.authorize(bearer_token())
+            visitor.ended_at = utc_now()
+            db.session.commit()
+            return jsonify(data={})
+        except progress.ProgressError as error:
+            return failure(error)
+
+    @bp.get('/production/orders/<int:order_id>/packing-lists/<int:pl_id>/sources')
+    @permission_required('production.order.view')
+    def packing_sources(order_id, pl_id):
+        try:
+            progress.context(order_id, pl_id)
+            files = PackingSourceFile.query.filter_by(pl_id=pl_id).order_by(PackingSourceFile.id.desc()).all()
+            return jsonify(data=[dict(id=f.id, filename=f.filename, packing_version=f.packing_version,
+                sha256=f.sha256, imported_rows=f.imported_rows, corrections=f.corrections, scope=f.scope,
+                registered_at=f.registered_at.isoformat()) for f in files])
+        except progress.ProgressError as error:
+            return failure(error)
+
+    @bp.get('/production/orders/<int:order_id>/packing-lists/<int:pl_id>/sources/<int:source_id>')
+    @permission_required('production.order.view')
+    def download_packing_source(order_id, pl_id, source_id):
+        try:
+            progress.context(order_id, pl_id)
+            source = PackingSourceFile.query.filter_by(id=source_id, pl_id=pl_id).first()
+            if not source:
+                raise progress.ProgressError('El archivo no pertenece a este packing list.', 404)
+            return send_file(io.BytesIO(source.content), as_attachment=True, download_name=source.filename,
+                mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+        except progress.ProgressError as error:
+            return failure(error)
+
+    @bp.post('/production/orders/<int:order_id>/packing-lists/<int:pl_id>/avance/document')
+    @permission_required('reports.generate')
+    def packing_progress_document(order_id, pl_id):
+        from controllers.reporte_fotografico_controller import get_logo_base64
+        from utils.plant_time import plant_day
+        try:
+            body = request.get_json(silent=True) or {}
+            if not isinstance(body, dict) or type(body.get('manual', False)) is not bool:
+                raise progress.ProgressError('Formato del informe inválido.')
+            data = progress.read(order_id, pl_id, body.get('as_of'))
+            if not data['initialized'] or not data['exists_at_date']:
+                raise progress.ProgressError('Confirma la distribución antes de exportar el informe.', 409)
+            logo = get_logo_base64()
+            if logo and not logo.startswith('data:'):
+                logo = f'data:image/png;base64,{logo}'
+            html = render_template('reports/packing_progress.html', data=data, manual=body.get('manual', False),
+                states=progress.STATES, labels=progress.LABELS, logo=logo,
+                organization=current_app.config.get('ORGANIZATION_NAME') or current_app.config.get('PRODUCT_NAME', 'TSM Core'),
+                contact=current_app.config.get('ORGANIZATION_CONTACT', ''),
+                report_date=body.get('as_of') or plant_day().isoformat())
+            return jsonify(data=dict(html_report=html, summary=data['summary']))
+        except progress.ProgressError as error:
+            return failure(error)

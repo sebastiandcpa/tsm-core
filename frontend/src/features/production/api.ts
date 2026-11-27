@@ -123,13 +123,28 @@ export function deletePackingList(id: number, version: number) {
   return deleteJson<{ success: boolean; deleted: boolean }>(`/api/produccion/packing_lists/${id}?permanent=1&expected_version=${version}`)
 }
 
-export interface PackingListImportPayload {
+interface PackingListWorkbook {
+  source_file?: { base64: string; rows: Array<Record<string, unknown>> }
+  componentes: Array<Record<string, unknown>>
+  import_meta: { schema_version: number; archivo: string; hoja: string; site: string; ruta_codigo: string; ot_detectadas: string[]; ot_diferencia_confirmada: boolean; advertencias: string[]; ajustes?: Array<Record<string, unknown>>; avance_sin_ruta?: boolean }
+}
+
+export interface PackingListImportPayload extends PackingListWorkbook {
+  reconcile_avance?: boolean
+  expected_progress_version?: number
+  revision_observation?: string
+  revision_retry_key?: string
+  revision_date?: string
   pl_id: number
   expected_version: number
-  componentes: Array<Record<string, unknown>>
-  import_meta: { schema_version: number; archivo: string; hoja: string; site: string; ruta_codigo: string; ot_detectadas: string[]; ot_diferencia_confirmada: boolean; advertencias: string[]; ajustes?: Array<Record<string, unknown>> }
 }
 
 export function importPackingList(payload: PackingListImportPayload) {
   return postJson<{ success: boolean; message: string; version: number }>('/api/produccion/importar', payload)
+}
+
+export function importNewPackingList(orderId: number, name: string, workbook: PackingListWorkbook) {
+  return postJson<{ pl: { id: number }; version: number }>('/api/produccion/packing_lists/importar', {
+    ...workbook, ot_id: orderId, nombre: name,
+  })
 }

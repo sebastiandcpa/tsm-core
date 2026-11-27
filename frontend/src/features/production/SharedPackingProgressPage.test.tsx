@@ -1,0 +1,114 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { afterEach, expect, it, vi } from 'vitest'
+import SharedPackingProgressPage from './SharedPackingProgressPage'
+import SharedOrderProgressPage from './SharedOrderProgressPage'
+import { OrderProgressAccessPanel } from './components/OrderProgressAccessPanel'
+import { SessionProvider } from '../../shared/session'
+import { plantDate, summarizeDraft, type SharedPackingProgress, type SharedProgressRow } from './packingProgress'
+
+afterEach(() => { cleanup(); sessionStorage.clear(); vi.unstubAllGlobals() })
+
+const row: SharedProgressRow = { id: '3', code: 'MA-01', description: 'Base de mástil', location: '', profile: 'Tubo 4',
+  quantity: 20, weight: '100', counts: { pending: 20, enabled: 0, process: 0, ready: 0, galvanized: 0, complete: 0 } }
+function fixture(mode: 'plant' | 'view'): SharedPackingProgress {
+  return { mode, can_edit: mode === 'plant', order: '2026-0161', packing_name: '10 mástiles', packing_version: 1, version: 1,
+    site: '', exists_at_date: true, start_date: plantDate(), updated_at: null, rows: [row], reports: [], days: [],
+    summary: summarizeDraft([row]) }
+}
+function json(payload: unknown, status = 200) {
+  return new Response(JSON.stringify(payload), { status, headers: { 'Content-Type': 'application/json' } })
+}
+
+it('actualiza porcentajes al editar la hoja y manda solo los códigos modificados', async () => {
+  const initial = fixture('plant')
+  const other = { ...row, id: '4', code: 'MA-02', weight: '300' }
+  initial.rows.push(other)
+  const fetch = vi.fn(async (_url: string, init: RequestInit) => {
+    if (init.method === 'GET') return json({ data: initial })
+    const payload = JSON.parse(String(init.body))
+    const rows = [{ ...row, counts: payload.rows[0].counts }, other]
+    return json({ data: { ...initial, rows, summary: summarizeDraft(rows), version: 2 } })
+  })
+  vi.stubGlobal('fetch', fetch)
+  render(<MemoryRouter initialEntries={['/avance-compartido#planta-demo']}><SharedPackingProgressPage /></MemoryRouter>)
+  const field = await screen.findByLabelText('Listo MA-01')
+  fireEvent.change(field, { target: { value: '16' } })
+  const quantities = screen.getByRole('region', { name: 'Distribución por cantidad' })
+  const weight = screen.getByRole('region', { name: 'Distribución por peso' })
+  expect(within(quantities).getByText('40.00 %')).toBeTruthy()
+  expect(within(weight).getByText('20.00 %')).toBeTruthy()
+  expect(screen.getByLabelText('Pendiente MA-01').textContent).toBe('4')
+  fireEvent.change(field, { target: { value: '21' } })
+  expect(screen.getByRole('alert').textContent).toMatch(/MA-01: la distribución debe sumar 20/)
+  expect((screen.getByRole('button', { name: 'Guardar avance' }) as HTMLButtonElement).disabled).toBe(true)
+  fireEvent.change(field, { target: { value: '16' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar avance' }))
+  await screen.findByText('Avance guardado.')
+  const request = fetch.mock.calls.find(([, init]) => init.method === 'POST')?.[1]
+  expect(request?.credentials).toBe('omit')
+  expect(JSON.parse(String(request?.body))).toMatchObject({ action: 'save', rows: [{ id: '3', counts: { ready: 16, pending: 4 } }] })
+})
+
+it('pide el nombre antes de mostrar el avance y usa una autorización distinta de la invitación', async () => {
+  const fetch = vi.fn(async (url: string, init: RequestInit) => {
+    if (url.endsWith('/session')) {
+      expect(init.headers).toMatchObject({ Authorization: 'Bearer invitacion' })
+      return JSON.parse(String(init.body)).name === 'María' ? json({ token: 'sesion' }, 201)
+        : json({ error: { code: 'DENIED', message: 'Ese nombre no está autorizado para esta OT.' } }, 403)
+    }
+    if (url.endsWith('/logout')) return json({ data: {} })
+    expect(init.headers).toMatchObject({ Authorization: 'Bearer sesion' })
+    return json({ data: { name: 'María', order: '2026-0161', selected_id: 1,
+      packings: [{ id: 1, name: '10 mástiles' }], progress: fixture('view'),
+      reports: [{ date: plantDate(), url: 'https://drive.google.com/file/d/FOTO_ACTUAL/view' },
+        { date: '2026-11-25', url: 'https://drive.google.com/file/d/FOTO_ANTERIOR/view' }] } })
+  })
+  vi.stubGlobal('fetch', fetch)
+  render(<MemoryRouter initialEntries={['/avance-ot#invitacion']}><SharedOrderProgressPage /></MemoryRouter>)
+  const field = screen.getByLabelText('Nombre tal como se registró para esta OT')
+  expect(fetch).not.toHaveBeenCalled()
+  fireEvent.change(field, { target: { value: 'Pedro' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Ver avance' }))
+  await screen.findByRole('alert')
+  fireEvent.change(field, { target: { value: 'María' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Ver avance' }))
+  await screen.findByRole('heading', { name: 'Informe general de avance' })
+  expect(screen.getAllByRole('link', { name: /Abrir en Drive/ })).toHaveLength(2)
+  expect(screen.queryByRole('spinbutton')).toBeNull()
+  fireEvent.change(screen.getByLabelText('Avance al día'), { target: { value: '2026-11-25' } })
+  expect(screen.getByRole('link', { name: /Abrir en Drive/ }).getAttribute('href')).toContain('FOTO_ANTERIOR')
+  fireEvent.change(screen.getByLabelText('Avance al día'), { target: { value: '2026-11-24' } })
+  expect(screen.getByText('No hay reporte fotográfico para esta fecha.')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Ver avance actual' }))
+  expect(screen.getAllByRole('link', { name: /Abrir en Drive/ })).toHaveLength(2)
+  fireEvent.click(screen.getByRole('button', { name: 'Cerrar sesión' }))
+  await waitFor(() => expect(screen.getByRole('heading', { name: 'Ingresa tu nombre' })).toBeTruthy())
+})
+
+it('permite al administrador guardar nombres y consultar los ingresos de la OT', async () => {
+  const fetch = vi.fn(async (url: string, init: RequestInit) => {
+    if (url.endsWith('/ingresos')) return json({ data: [{ id: 1, name: 'Juan', ip: '203.0.113.34', user_agent: 'Navegador demo',
+      started_at: '2026-11-27T15:00:00Z', expires_at: '2026-11-28T03:00:00Z', ended_at: null }] })
+    if (init.method === 'POST') {
+      expect(JSON.parse(String(init.body))).toEqual({ action: 'save', names: ['Juan', 'María', 'Julián'] })
+      return json({ data: { active: true, names: ['Juan', 'María', 'Julián'], token: 'unico' } })
+    }
+    return json({ data: { active: false, names: ['Juan'], token: null } })
+  })
+  vi.stubGlobal('fetch', fetch)
+  render(<SessionProvider user={{ id: 1, display_name: 'Administrador', roles: [], permissions: ['audit.view', 'production.edit'] }}>
+    <OrderProgressAccessPanel orderId={161} />
+  </SessionProvider>)
+  const field = screen.getByLabelText('Nombres autorizados')
+  const generate = screen.getByRole('button', { name: 'Generar enlace de la OT' }) as HTMLButtonElement
+  await waitFor(() => expect((field as HTMLTextAreaElement).value).toBe('Juan'))
+  fireEvent.change(field, { target: { value: 'Juan\nMaría\nJulián' } })
+  await waitFor(() => expect(generate.disabled).toBe(false))
+  fireEvent.click(generate)
+  expect((await screen.findByRole('link', { name: 'Abrir consulta' })).getAttribute('href')).toMatch(/\/avance-ot#unico$/)
+  fireEvent.click(screen.getByText('Registro de ingresos'))
+  fireEvent.click(screen.getByRole('button', { name: 'Ver ingresos' }))
+  expect(await screen.findByText('203.0.113.34')).toBeTruthy()
+})

@@ -212,6 +212,8 @@ register_notification_routes(api_v1_bp, api_error, api_permission_required)
 register_support_routes(api_v1_bp, api_error, api_permission_required)
 register_scope_routes(api_v1_bp, api_error, api_permission_required)
 register_structure_progress_routes(api_v1_bp, api_error, api_permission_required)
+from controllers.packing_progress_controller import register_packing_progress_routes
+register_packing_progress_routes(api_v1_bp, api_error, api_permission_required)
 register_header_photo_routes(api_v1_bp, api_error, api_permission_required)
 register_dispatch_routes(api_v1_bp, api_error, api_permission_required)
 register_simple_production_routes(api_v1_bp, api_error, api_permission_required)

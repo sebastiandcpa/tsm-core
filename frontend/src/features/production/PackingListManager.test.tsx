@@ -10,8 +10,7 @@ import {
 } from './api'
 import { PackingListManager } from './components/PackingListManager'
 import { PackingListRail } from './components/PackingListRail'
-import type { ProductionOrderWorkspace, ProductionRouteConfiguration } from './types'
-import type { OrderScope, ScopeItem } from '../orders/scope/types'
+import type { ProductionOrderWorkspace } from './types'
 
 const parsePackingListExcelMock = vi.hoisted(() => vi.fn())
 vi.mock('./packingListExcel', () => ({ parsePackingListExcel: parsePackingListExcelMock }))
@@ -19,21 +18,6 @@ vi.mock('./packingListExcel', () => ({ parsePackingListExcel: parsePackingListEx
 const packingLists: ProductionOrderWorkspace['packing_lists'] = [{
   id: 41, name: 'PL Principal', site: 'Taller', order: 0, version: 3, component_count: 2,
 }]
-
-const activeRoute: ProductionRouteConfiguration = {
-  mode: 'MANUAL', schema_ready: true, state: 'ACTIVE', route_id: 7,
-  code: 'OTM-7', name: 'Fabricación pintada', total_weight: 100,
-  steps: [{ process_id: 1, code: 'hab', name: 'Habilitado', order: 0, weight: 100 }],
-  active_version: { id: 3, number: 1, state: 'PUBLICADA', total_weight: 100, steps: [{ process_id: 1, code: 'hab', name: 'Habilitado', order: 0, weight: 100 }] },
-  draft_version: null, active_route_code: 'OTM-7', executable: true,
-  locked: false, lock_reason: null, catalog: [{ id: 1, code: 'hab', name: 'Habilitado' }],
-}
-
-const missingRoute: ProductionRouteConfiguration = {
-  ...activeRoute, mode: 'UNCONFIGURED', state: 'UNCONFIGURED', route_id: null,
-  code: null, name: 'Sin ruta configurada', total_weight: 0, steps: [],
-  active_version: null, active_route_code: null, executable: false,
-}
 
 const admin: CurrentUser = { id: 1, display_name: 'Admin', roles: ['administrador_sistema'], permissions: ['ot.view', 'users.manage'] }
 const office: CurrentUser = { id: 2, display_name: 'Oficina', roles: ['produccion_oficina'], permissions: ['ot.view', 'production.view', 'production.edit'] }
@@ -58,8 +42,7 @@ function Harness({ user }: { user: CurrentUser }) {
     <PackingListRail items={packingLists} activeId={41} onSelect={() => undefined}
       canManage={canManage} onManage={() => setOpen(true)} />
     {open && canManage && <PackingListManager orderId={7} orderNumber="2026-0007"
-      packingLists={packingLists} activeId={41} route={activeRoute} canConfigureRoute
-      onConfigureRoute={() => undefined} onClose={() => setOpen(false)} onChanged={() => undefined} />}
+      packingLists={packingLists} activeId={41} onClose={() => setOpen(false)} onChanged={() => undefined} />}
   </>
 }
 
@@ -81,9 +64,8 @@ describe('Packing List capability and controls', () => {
       const actor = userEvent.setup()
       const { container } = render(<Harness user={user} />)
       await actor.click(screen.getByRole('button', { name: 'Administrar Packing Lists' }))
-      await actor.click(await screen.findByRole('button', { name: '+ Nuevo' }))
-      expect(screen.getByLabelText('Nombre del nuevo Packing List')).toBeTruthy()
-      expect(screen.getByRole('button', { name: 'Crear' })).toBeTruthy()
+      await actor.selectOptions(screen.getByLabelText('Packing list'), '')
+      expect(screen.getByLabelText('Nombre del packing list')).toBeTruthy()
       expect(screen.getByText('Seleccionar archivo Excel')).toBeTruthy()
       expect(container.querySelector('input[type="file"][accept=".xlsx"]')).not.toBeNull()
     })
@@ -91,19 +73,55 @@ describe('Packing List capability and controls', () => {
 })
 
 describe('Packing List API integration', () => {
+  it('creates the packing list from the workbook in one request and keeps its totals', async () => {
+    parsePackingListExcelMock.mockResolvedValue({
+      fileName: '2026-0007.xlsx', sheetName: 'PL', sourceBase64: 'ZXhjZWw=',
+      components: [{ marca: 'MA', cantidad: 2, peso_total_kg: 32.61, peso_unitario_kg: 16.3, categoria: 'FABRICACION' }],
+      detectedOrderCodes: ['2026-0007'], mismatchedOrderCodes: [], warnings: [],
+    })
+    const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => json({ pl: { id: 42 }, version: 2 }, 201))
+    vi.stubGlobal('fetch', fetchMock)
+    const onChanged = vi.fn()
+    const onClose = vi.fn()
+    const actor = userEvent.setup()
+    const { container } = render(<PackingListManager orderId={7} orderNumber="2026-0007" packingLists={packingLists}
+      activeId={41} startNew onClose={onClose} onChanged={onChanged} />)
+
+    await actor.upload(container.querySelector<HTMLInputElement>('input[type="file"]')!, new File(['xlsx'], '2026-0007.xlsx'))
+    const save = await screen.findByRole('button', { name: 'Importar' })
+    expect((screen.getByLabelText('Nombre del packing list') as HTMLInputElement).value).toBe('2026-0007')
+    expect(screen.queryByLabelText(/Estructuras a fabricar/)).toBeNull()
+    expect(fetchMock).not.toHaveBeenCalled()
+    await actor.type(screen.getByLabelText('Site'), 'Taller')
+    await actor.click(save)
+
+    await waitFor(() => expect(onChanged).toHaveBeenCalledWith(42))
+    expect(onClose).toHaveBeenCalledOnce()
+    expect(fetchMock).toHaveBeenCalledOnce()
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/produccion/packing_lists/importar')
+    const request = JSON.parse(String(fetchMock.mock.calls[0][1]?.body))
+    expect(request).toMatchObject({
+      ot_id: 7, nombre: '2026-0007', source_file: { base64: 'ZXhjZWw=' },
+      componentes: [{ cantidad: 2, peso_total_kg: 32.61 }],
+      import_meta: { avance_sin_ruta: true, site: 'Taller' },
+    })
+    expect(request.import_meta).not.toHaveProperty('alcance_fabricacion')
+  })
+
+
   it('imports the reviewed lot quantities and recalculated totals with the original row retained', async () => {
     parsePackingListExcelMock.mockResolvedValue({ fileName: '2026-0007.xlsx', sheetName: 'PL',
       components: [{ marca: 'MA', descripcion: 'Mástil', cantidad: 2, peso_unitario_kg: 12.1, peso_total_kg: 24.2, categoria: 'FABRICACION' }],
       fabricationCount: 1, supplyCount: 0, totalWeightKg: 24.2, detectedOrderCodes: ['2026-0007'], mismatchedOrderCodes: [], canConfirmStaleHeader: false, warnings: [] })
-    const fetchMock = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => json(init?.method === 'POST' ? { success: true } : { data: { alcances: [], estructuras: [], packing_lists: [] } }))
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => json(init?.method === 'POST' ? { success: true } : { data: { version: 0 } }))
     vi.stubGlobal('fetch', fetchMock)
     const actor = userEvent.setup()
     const { container } = render(<PackingListManager orderId={7} orderNumber="2026-0007" packingLists={packingLists} activeId={41}
-      route={activeRoute} canConfigureRoute onConfigureRoute={() => undefined} onClose={() => undefined} onChanged={() => undefined} />)
+      onClose={() => undefined} onChanged={() => undefined} />)
     await actor.upload(container.querySelector<HTMLInputElement>('input[type="file"]')!, new File(['xlsx'], '2026-0007.xlsx'))
-    await screen.findByLabelText('Cantidad lote fila 1')
-    await actor.clear(screen.getByLabelText('Cantidad lote fila 1'))
-    await actor.type(screen.getByLabelText('Cantidad lote fila 1'), '1')
+    await screen.findByLabelText('Cantidad fila 1')
+    await actor.clear(screen.getByLabelText('Cantidad fila 1'))
+    await actor.type(screen.getByLabelText('Cantidad fila 1'), '1')
     expect((screen.getByLabelText('Peso total fila 1') as HTMLInputElement).value).toBe('12.1')
     expect(screen.getByRole('button', { name: 'Importar' }).hasAttribute('disabled')).toBe(true)
     await actor.click(screen.getByRole('checkbox', { name: /Confirmo las 1 filas/ }))
@@ -113,30 +131,7 @@ describe('Packing List API integration', () => {
     expect(sent.componentes[0]).toMatchObject({ cantidad: 1, peso_total_kg: 12.1 })
     expect(sent.import_meta.ajustes[0]).toMatchObject({ antes: { cantidad: 2, peso_total_kg: 24.2 }, despues: { cantidad: 1, peso_total_kg: 12.1 } })
   })
-  it('creates through the manager and requests a persisted workspace reload', async () => {
-    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      if (String(input).endsWith('/rutas')) return json({ success: true, rutas: [] })
-      if (init?.method === 'POST' && String(input).endsWith('/packing_lists')) return json({ success: true, pl: { id: 42 } }, 201)
-      throw new Error(`Solicitud inesperada: ${init?.method || 'GET'} ${String(input)}`)
-    })
-    vi.stubGlobal('fetch', fetchMock)
-    const onChanged = vi.fn()
-    const actor = userEvent.setup()
-    render(<PackingListManager orderId={7} orderNumber="2026-0007" packingLists={packingLists}
-      activeId={41} route={activeRoute} canConfigureRoute onConfigureRoute={() => undefined}
-      onClose={() => undefined} onChanged={onChanged} />)
-
-    await actor.click(screen.getByRole('button', { name: '+ Nuevo' }))
-    await actor.type(screen.getByLabelText('Nombre del nuevo Packing List'), 'PL Nueva')
-    await actor.click(screen.getByRole('button', { name: 'Crear' }))
-
-    await waitFor(() => expect(onChanged).toHaveBeenCalledWith(42))
-    expect(fetchMock).toHaveBeenCalledWith('/api/produccion/packing_lists', expect.objectContaining({
-      method: 'POST', body: JSON.stringify({ ot_id: 7, nombre: 'PL Nueva' }),
-    }))
-  })
-
-  it('validates Excel without a route and preserves it while route state reloads', async () => {
+  it('keeps the validated workbook ready to import from the packing list', async () => {
     parsePackingListExcelMock.mockResolvedValue({
       fileName: 'packing_0007.xlsx', sheetName: 'PL', components: [{ marca: 'MA', cantidad: 2, categoria: 'FABRICACION' }],
       fabricationCount: 1, supplyCount: 0, totalWeightKg: 120,
@@ -144,27 +139,22 @@ describe('Packing List API integration', () => {
       canConfirmStaleHeader: false, warnings: [],
     })
     const actor = userEvent.setup()
-    const onConfigureRoute = vi.fn()
     const { container, rerender } = render(<PackingListManager orderId={7} orderNumber="2026-0007"
-      packingLists={packingLists} activeId={41} route={missingRoute} canConfigureRoute
-      onConfigureRoute={onConfigureRoute} onClose={() => undefined} onChanged={() => undefined} />)
+      packingLists={packingLists} activeId={41} onClose={() => undefined} onChanged={() => undefined} />)
 
-    const input = container.querySelector<HTMLInputElement>('input[type="file"]')
-    expect(input).not.toBeNull()
-    await actor.upload(input!, new File(['xlsx'], 'packing_0007.xlsx', { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }))
+    const file = new File(['xlsx'], 'packing_0007.xlsx', { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
+    await actor.upload(container.querySelector<HTMLInputElement>('input[type="file"]')!, file)
 
     expect(await screen.findByText('packing_0007.xlsx')).toBeTruthy()
-    expect(screen.getByText('Archivo seleccionado y validado localmente')).toBeTruthy()
-    expect((screen.getByRole('button', { name: 'Importar' }) as HTMLButtonElement).disabled).toBe(true)
-    await actor.click(screen.getByRole('button', { name: 'Configurar ruta' }))
-    expect(onConfigureRoute).toHaveBeenCalledOnce()
+    expect(parsePackingListExcelMock).toHaveBeenCalledWith(expect.any(File), '2026-0007', '')
+    expect((screen.getByRole('button', { name: 'Importar' }) as HTMLButtonElement).disabled).toBe(false)
 
     rerender(<PackingListManager orderId={7} orderNumber="2026-0007"
-      packingLists={[{ ...packingLists[0] }]} activeId={41} route={activeRoute} canConfigureRoute
-      onConfigureRoute={onConfigureRoute} onClose={() => undefined} onChanged={() => undefined} />)
+      packingLists={[{ ...packingLists[0] }]} activeId={41} onClose={() => undefined} onChanged={() => undefined} />)
 
     expect(screen.getByText('packing_0007.xlsx')).toBeTruthy()
     expect((screen.getByRole('button', { name: 'Importar' }) as HTMLButtonElement).disabled).toBe(false)
+    expect(screen.queryByRole('button', { name: 'Configurar ruta' })).toBeNull()
   })
 
   it('uses the existing create, identity, archive and versioned import endpoints', async () => {
@@ -204,11 +194,11 @@ describe('Packing List API integration', () => {
     vi.stubGlobal('fetch', fetchMock)
     const actor = userEvent.setup()
     render(<PackingListManager orderId={7} orderNumber="2026-0007" packingLists={packingLists}
-      activeId={41} route={activeRoute} canConfigureRoute onConfigureRoute={() => undefined}
+      activeId={41}
       onClose={() => undefined} onChanged={() => undefined} />)
 
-    await actor.clear(screen.getByLabelText('Nombre del lote / Packing List'))
-    await actor.type(screen.getByLabelText('Nombre del lote / Packing List'), 'Estructura principal')
+    await actor.clear(screen.getByLabelText('Nombre del packing list'))
+    await actor.type(screen.getByLabelText('Nombre del packing list'), 'Estructura principal')
     await actor.clear(screen.getByLabelText('Site'))
     await actor.type(screen.getByLabelText('Site'), 'Frente norte')
     await actor.click(screen.getByRole('button', { name: 'Guardar datos' }))
@@ -220,55 +210,13 @@ describe('Packing List API integration', () => {
   })
 })
 
-function destinationScope(): OrderScope {
-  const item = (id: number, state: 'BORRADOR' | 'CONFIRMADO'): ScopeItem => ({
-    id, ot_id: 7, sub_ot_id: id, granularidad: 'ESTRUCTURAS', descripcion: null, unidad: 'TORRE',
-    cantidad_confirmada: state === 'CONFIRMADO' ? 1 : null, estado: state, version: 1,
-    creado_por: null, fecha_creacion: null, confirmado_por: null, fecha_confirmacion: null,
-    motivo_retiro: null, fecha_retiro: null, sub_ot: { id, numero: `2026-0136-${id}`, estado: 'VIGENTE' },
-    documental: { cantidad: 1, texto: id === 1 ? 'Torre 18 m' : 'Torre 42 m' },
-    estructuras: { activas: id === 1 ? 1 : 0, retiradas: 0, sin_site: 0 }, alertas: [], aclaraciones: [],
-  })
-  return {
-    tipos: [], packing_lists: [{ id: 41, nombre: 'TV-H42', estructura_ids: [] }],
-    orden: { id: 7, numero: '2026-0136', cliente: 'FAIPTEL', estado_operacional: 'EN_EJECUCION', archivada: false },
-    documental: null, sub_ots: [{ id: 1, numero: '2026-0136-1', descripcion: 'Torre 18 m', cantidad: 1, orden: 1, estado: 'VIGENTE' }, { id: 2, numero: '2026-0136-2', descripcion: 'Torre 42 m', cantidad: 1, orden: 2, estado: 'VIGENTE' }],
-    alcances: [item(1, 'BORRADOR'), item(2, 'CONFIRMADO')],
-    estructuras: [{ id: 21, alcance_id: 1, codigo: 'T02', codigo_cliente: null, tipo_diseno: 'TV 42 m', tipo_id: null, version: 1, estado: 'ACTIVA', motivo_retiro: null, fecha_retiro: null, site: { id: 5, nombre: 'GRANJA PULPINES', cliente: 'FAIPTEL', codigo: null, referencia: null, activo: true } }],
-    sites_heredados: [], alertas: [], permisos: { editar: true, ampliar: true, aclarar: true, confirmar: true },
-  }
-}
-
 function renderManager(onChanged = vi.fn(), count = 0) {
-  return render(<PackingListManager orderId={7} orderNumber="2026-0136" packingLists={[{ ...packingLists[0], name: 'TV-H42', component_count: count }]} activeId={41} route={activeRoute} canConfigureRoute onConfigureRoute={() => undefined} onClose={() => undefined} onChanged={onChanged} />)
+  return render(<PackingListManager orderId={7} orderNumber="2026-0136" packingLists={[{ ...packingLists[0], name: 'TV-H42', component_count: count }]} activeId={41} onClose={() => undefined} onChanged={onChanged} />)
 }
 
-describe('Sites, Sub-OT y borrado de PL', () => {
-  it('shows the misplaced draft structure instead of hiding it and offers correction', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json({ data: destinationScope() })))
-    renderManager()
-    const option = await screen.findByRole('option', { name: /GRANJA PULPINES · 2026-0136-1 · T02 · Cantidad pendiente/ })
-    expect((option as HTMLOptionElement).disabled).toBe(true)
-    expect(screen.getByRole('button', { name: 'Corregir vínculo de T02' })).toBeTruthy()
-  })
-
-  it('saves the explicit site/sub-OT destination on the existing packing list', async () => {
-    const scope = destinationScope()
-    scope.estructuras[0].alcance_id = 2
-    const fetchMock = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => json(init?.method === 'PUT' ? { success: true } : { data: scope }))
-    vi.stubGlobal('fetch', fetchMock)
-    const actor = userEvent.setup()
-    renderManager()
-    await screen.findByRole('option', { name: 'GRANJA PULPINES · 2026-0136-2 · T02' })
-    await actor.selectOptions(screen.getByLabelText('Destino del Packing List'), '21')
-    expect((screen.getByLabelText('Site') as HTMLInputElement).value).toBe('GRANJA PULPINES')
-    expect((screen.getByLabelText('Site') as HTMLInputElement).disabled).toBe(true)
-    await actor.click(screen.getByRole('button', { name: 'Guardar datos' }))
-    expect(fetchMock).toHaveBeenCalledWith('/api/produccion/packing_lists/41', expect.objectContaining({ method: 'PUT', body: JSON.stringify({ nombre: 'TV-H42', site: 'GRANJA PULPINES', estructura_ids: [21], expected_version: 3 }) }))
-  })
-
+describe('Borrado de packing list', () => {
   it('asks which packing list to delete and reloads after the confirmed empty deletion', async () => {
-    const fetchMock = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => json(init?.method === 'DELETE' ? { success: true, deleted: true } : { data: destinationScope() }))
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => json(init?.method === 'DELETE' ? { success: true, deleted: true } : { data: { version: 0 } }))
     vi.stubGlobal('fetch', fetchMock)
     const changed = vi.fn()
     const actor = userEvent.setup()
@@ -282,36 +230,10 @@ describe('Sites, Sub-OT y borrado de PL', () => {
   })
 
   it('does not offer permanent deletion of a packing list with pieces', () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json({ data: destinationScope() })))
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json({ data: { version: 0 } })))
     renderManager(vi.fn(), 2)
     expect((screen.getByRole('button', { name: 'Borrar' }) as HTMLButtonElement).disabled).toBe(true)
-    expect(screen.getByText(/Este PL tiene piezas: Archivar conserva su historial/)).toBeTruthy()
+    expect(screen.getByText(/Este packing list tiene piezas. Archivar conserva su historial/)).toBeTruthy()
   })
 
-  it('requires explicit Sub-OT selection and returns to the manager on Escape', async () => {
-    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => json(String(input).includes('/sites') ? { data: [destinationScope().estructuras[0].site] } : { data: destinationScope() })))
-    const actor = userEvent.setup()
-    renderManager()
-    await actor.click(await screen.findByRole('button', { name: 'Vincular site a Sub-OT' }))
-    expect((screen.getByLabelText('Sub-OT') as HTMLSelectElement).value).toBe('')
-    expect(screen.queryByRole('dialog', { name: 'Administrar Packing Lists' })).toBeNull()
-    await actor.keyboard('{Escape}')
-    expect(screen.getByRole('dialog', { name: 'Administrar Packing Lists' })).toBeTruthy()
-  })
-
-  it('corrects T02 to the 42 m Sub-OT without retiring it or creating another structure', async () => {
-    const scope = destinationScope()
-    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => json(String(input).includes('/sites') ? { data: [scope.estructuras[0].site] } : { data: scope }))
-    vi.stubGlobal('fetch', fetchMock)
-    const actor = userEvent.setup()
-    renderManager()
-    await actor.click(await screen.findByRole('button', { name: 'Corregir vínculo de T02' }))
-    await actor.selectOptions(screen.getByLabelText('Sub-OT'), '2')
-    await actor.type(screen.getByLabelText('Motivo de la corrección'), 'La torre de 42 m se creó en la Sub-OT de 18 m.')
-    await actor.click(screen.getByRole('button', { name: 'Guardar vínculo' }))
-    const sent = JSON.parse(String(fetchMock.mock.calls.find(([, init]) => init?.method === 'POST')?.[1]?.body))
-    expect(sent).toMatchObject({ sub_ot_id: 2, alcance_id: 2, expected_alcance_version: 1, estructura_id: 21, expected_version: 1, site_id: 5 })
-    expect(sent.confirmacion).toBeUndefined()
-    expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(1)
-  })
 })

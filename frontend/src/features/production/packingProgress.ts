@@ -1,0 +1,120 @@
+import { getJson, postJson, shareJson } from '../../shared/api/client'
+
+export const stateLabels = { pending: 'Pendiente', enabled: 'Habilitado', process: 'En proceso', ready: 'Listo', galvanized: 'Galvanizado', complete: 'Completo' } as const
+export type PieceState = keyof typeof stateLabels
+export const columnStates: PieceState[] = ['enabled', 'process', 'pending', 'ready', 'galvanized', 'complete']
+export type Counts = Record<PieceState, number>
+export interface ProgressRow {
+  id: string; code: string; description: string; location: string; profile: string; material: string
+  quantity: number; weight: string | null; unit_weight: string | null; included: boolean; perneria: boolean; counts: Counts
+}
+export interface ProgressMeasure { quantity: number; weight: number | null; quantity_percent: number; weight_percent: number | null }
+export interface ProgressSummary {
+  codes: number; quantity: number; weight: number | null; known_weight_codes: number; missing_weight_codes: number
+  missing_weight_quantity?: number
+  coverage_complete: boolean; states: Record<PieceState, ProgressMeasure>
+  groups: Record<string, ProgressMeasure>; fabrication_finished_quantity: number
+}
+export interface ProgressSnapshot { rows: ProgressRow[]; client: string; packing_version: number }
+export interface PackingProgress extends ProgressSnapshot {
+  version: number; initialized: boolean; exists_at_date: boolean; current_packing_version: number
+  order: string; packing_name: string; site: string; as_of: string | null; summary: ProgressSummary
+  reconciliation: Array<{ id: string; code: string; before: Record<string, unknown> | null; after: Record<string, unknown> | null }>
+  history: Array<{ id: number; version: number; kind: string; date: string; registered_at: string; user: string; observation: string; before: ProgressSnapshot | null; after: ProgressSnapshot }>
+}
+
+export type ShareMode = 'plant' | 'view'
+export interface PhotoReportLink { date: string; url: string }
+export interface ProgressSharingSettings {
+  links: Array<{ id: number; mode: ShareMode; label: string; active: boolean; created_at: string }>
+  reports: PhotoReportLink[]
+}
+export type SharedProgressRow = Pick<ProgressRow, 'id' | 'code' | 'description' | 'location' | 'quantity' | 'weight' | 'counts'> &
+  Partial<Pick<ProgressRow, 'profile' | 'material' | 'perneria'>>
+export interface SharedPackingProgress {
+  order: string; packing_name: string; site: string; version: number; exists_at_date: boolean
+  mode: ShareMode; start_date: string | null; updated_at: string | null; summary: ProgressSummary
+  rows: SharedProgressRow[]; reports: PhotoReportLink[]
+  days: Array<{ date: string; entries: number; changes: Array<{ id: string; code: string; location: string; delta: Counts }> }>
+  label?: string; packing_version?: number; can_edit?: boolean
+  client?: string; structures?: number
+}
+
+export interface OrderProgressAccess { active: boolean; names: string[]; token: string | null }
+export interface OrderProgressLogin {
+  id: number; name: string; ip: string | null; user_agent: string
+  started_at: string; expires_at: string; ended_at: string | null
+}
+export interface SharedOrderProgress {
+  name: string; order: string; selected_id: number; packings: Array<{ id: number; name: string }>
+  progress: SharedPackingProgress; reports: PhotoReportLink[]
+}
+
+export const progressPath = (orderId: number, plId: number) => `/api/v1/production/orders/${orderId}/packing-lists/${plId}`
+export const sharingPath = (orderId: number, plId: number) => `${progressPath(orderId, plId)}/avance/sharing`
+export const sharedPagePath = '/avance-compartido'
+export const orderSharedPagePath = '/avance-ot'
+export const orderAccessPath = (orderId: number) => `/api/v1/production/orders/${orderId}/avance/acceso`
+const sharedApiPath = '/api/v1/shared/packing-progress'
+const sharedOrderApiPath = '/api/v1/shared/order-progress'
+export function startOrderProgressSession(invitation: string, name: string) {
+  return shareJson<{ token: string }>(`${sharedOrderApiPath}/session`, invitation, { name })
+}
+export function readSharedOrderProgress(session: string, packingId: number | null, asOf: string, signal: AbortSignal) {
+  const query = new URLSearchParams()
+  if (packingId !== null) query.set('packing_id', String(packingId))
+  if (asOf) query.set('as_of', asOf)
+  return shareJson<{ data: SharedOrderProgress }>(`${sharedOrderApiPath}${query.size ? `?${query}` : ''}`, session, undefined, signal)
+}
+export function closeOrderProgressSession(session: string) {
+  return shareJson(`${sharedOrderApiPath}/logout`, session, {})
+}
+export function getSharedPackingProgress(token: string, asOf: string, signal?: AbortSignal) {
+  return shareJson<{ data: SharedPackingProgress }>(`${sharedApiPath}${asOf ? `?as_of=${encodeURIComponent(asOf)}` : ''}`, token, undefined, signal)
+}
+export function saveSharedPackingProgress(token: string, payload: Record<string, unknown>) {
+  return shareJson<{ data: SharedPackingProgress }>(sharedApiPath, token, payload)
+}
+export function getPackingProgress(orderId: number, plId: number, asOf = '', signal?: AbortSignal) {
+  return getJson<{ data: PackingProgress }>(`${progressPath(orderId, plId)}/avance${asOf ? `?as_of=${asOf}` : ''}`, signal)
+}
+export function savePackingProgress(orderId: number, plId: number, payload: Record<string, unknown>) {
+  return postJson<{ data: PackingProgress }>(`${progressPath(orderId, plId)}/avance`, payload)
+}
+export function progressDocument(orderId: number, plId: number, manual: boolean, asOf: string) {
+  return postJson<{ data: { html_report: string } }>(`${progressPath(orderId, plId)}/avance/document`, { manual, as_of: asOf || null })
+}
+export function distributionError(row: Pick<ProgressRow, 'code' | 'counts' | 'quantity'>): string | null {
+  const values = Object.values(row.counts)
+  return values.some(n => !Number.isInteger(n) || n < 0) || values.reduce((a, b) => a + b, 0) !== row.quantity
+    ? `${row.code}: la distribución debe sumar ${row.quantity} piezas enteras, sin negativos.` : null
+}
+export function editDistribution<T extends Pick<ProgressRow, 'quantity' | 'counts'>>(row: T, state: PieceState, quantity: number): T {
+  const counts = { ...row.counts, [state]: quantity }
+  counts.pending = row.quantity - columnStates.filter(s => s !== 'pending').reduce((total, s) => total + counts[s], 0)
+  return { ...row, counts }
+}
+
+export function summarizeDraft(rows: SharedProgressRow[]): ProgressSummary {
+  const quantity = rows.reduce((total, row) => total + row.quantity, 0)
+  const known = rows.filter(row => row.weight !== null)
+  const weight = known.reduce((total, row) => total + Number(row.weight), 0)
+  function measure(states: PieceState[]): ProgressMeasure {
+    const count = rows.reduce((total, row) => total + states.reduce((n, state) => n + row.counts[state], 0), 0)
+    const kg = known.reduce((total, row) => row.quantity > 0
+      ? total + states.reduce((n, state) => n + row.counts[state], 0) * Number(row.weight) / row.quantity
+      : total, 0)
+    return { quantity: count, weight: known.length ? kg : null,
+      quantity_percent: quantity ? (100 * count) / quantity : 0, weight_percent: weight ? (100 * kg) / weight : null }
+  }
+  const states = Object.fromEntries(columnStates.map(state => [state, measure([state])])) as Record<PieceState, ProgressMeasure>
+  return { codes: rows.length, quantity, weight: known.length ? weight : null, known_weight_codes: known.length,
+    missing_weight_codes: rows.length - known.length, coverage_complete: known.length === rows.length,
+    missing_weight_quantity: quantity - known.reduce((total, row) => total + row.quantity, 0), states,
+    groups: { pending: states.pending, fabrication: measure(['enabled', 'process']), ready: states.ready,
+      galvanized: states.galvanized, complete: states.complete },
+    fabrication_finished_quantity: states.ready.quantity + states.galvanized.quantity + states.complete.quantity }
+}
+export function plantDate() {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
+}

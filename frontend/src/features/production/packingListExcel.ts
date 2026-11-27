@@ -1,6 +1,7 @@
 import type { CellValue } from 'exceljs'
 
 export interface PackingListPreview {
+  sourceBase64?: string
   fileName: string
   sheetName: string
   components: Array<Record<string, unknown>>
@@ -106,9 +107,10 @@ function sectionFor(value: unknown): Section | null {
   const text = normalize(value)
   if (text.includes('PERNERIA TEMPLATE')) return { type: 'p_template', category: 'PERNERIA', subcategory: 'TEMPLATE' }
   if (text.includes('PERNERIA TORRE')) return { type: 'p_torre', category: 'PERNERIA', subcategory: 'TORRE' }
+  if (text.includes('PERNERIA')) return { type: 'perneria', category: 'PERNERIA', subcategory: 'OTROS' }
   if (/CABLES? DE VIDA/.test(text)) return { type: 'c_vida', category: 'SUMINISTRO', subcategory: 'CABLE_DE_VIDA' }
   if (text.includes('SISTEMA DE VIENTOS')) return { type: 'vientos', category: 'SUMINISTRO', subcategory: 'SISTEMA_DE_VIENTOS' }
-  if (text.includes('OTROS SUMINISTROS') || text === 'SUMINISTROS') return { type: 'suministro', category: 'SUMINISTRO', subcategory: 'OTROS' }
+  if (text.includes('OTROS SUMINISTROS') || /^SUMINISTROS?$/.test(text)) return { type: 'suministro', category: 'SUMINISTRO', subcategory: 'OTROS' }
   if (text.includes('MATERIALES DE FABRICACION') || text.includes('MATERIALES PARA FABRICACION') || text === 'FABRICACION') {
     return { type: 'fab', category: 'FABRICACION', subcategory: null }
   }
@@ -118,6 +120,7 @@ function sectionFor(value: unknown): Section | null {
 function supplyPrefix(section: Section) {
   const prefixes: Record<string, string> = {
     'PERNERIA:TEMPLATE': 'P-TEMP', 'PERNERIA:TORRE': 'P-TOR',
+    'PERNERIA:OTROS': 'PERN',
     'SUMINISTRO:CABLE_DE_VIDA': 'CV', 'SUMINISTRO:SISTEMA_DE_VIENTOS': 'SV',
     'SUMINISTRO:OTROS': 'SUM',
   }
@@ -154,9 +157,12 @@ export async function parsePackingListExcel(
   expectedOrder: string,
   routeCode = '',
 ): Promise<PackingListPreview> {
-  const { Workbook } = await import('exceljs')
+  const excel = await import('exceljs')
+  const { Workbook } = excel.default ?? excel
   const workbook = new Workbook()
-  await workbook.xlsx.load(await file.arrayBuffer())
+  if (file.size > 10_000_000) throw new Error('El archivo Excel supera el máximo de 10 MB.')
+  const original = await file.arrayBuffer()
+  await workbook.xlsx.load(original)
   const worksheet = workbook.worksheets[0]
   if (!worksheet) throw new Error('El archivo no contiene hojas de cálculo.')
 
@@ -225,7 +231,7 @@ export async function parsePackingListExcel(
     const areaUnit = numberValue(column(row, currentColumns.areaUnit))
     const weightUnit = numberValue(column(row, currentColumns.pesoUnit))
     const areaTotal = numberValue(column(row, currentColumns.areaTotal)) ?? (areaUnit === null ? null : areaUnit * quantity)
-    const weightTotal = numberValue(column(row, currentColumns.pesoTotal)) ?? (weightUnit === null ? null : weightUnit * quantity)
+    const weightTotal = numberValue(column(row, currentColumns.pesoTotal))
     const length = numberValue(column(row, currentColumns.longitud))
     const finished = isoDate(column(row, currentColumns.fecha))
 
@@ -255,6 +261,7 @@ export async function parsePackingListExcel(
   if (withoutWeight) warnings.push(`${withoutWeight} elementos de fabricación no contienen peso total.`)
 
   return {
+    sourceBase64: btoa(Array.from(new Uint8Array(original), (value) => String.fromCharCode(value)).join('')),
     fileName: file.name, sheetName: worksheet.name, components,
     fabricationCount: fabrication.length, supplyCount: supply,
     totalWeightKg: fabrication.reduce((sum, component) => sum + (Number(component.peso_total_kg) || 0), 0),

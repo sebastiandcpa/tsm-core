@@ -183,19 +183,28 @@ describe('isolated header presentation', () => {
 })
 
 describe('OT workspace real tracking DTO', () => {
-  it.each([admin, office, commercial, management])('respects full scope access for $display_name', async (user) => {
+  it.each([admin, office, commercial, management])('shows Producción in the order detail for $display_name', async (user) => {
     const fetchMock = renderWorkspace(user)
     await screen.findByRole('heading', { name: /2026-0042/ })
-    expect(Boolean(screen.queryByRole('tab', { name: 'Alcance' }))).toBe(user.permissions.includes('ot.scope.edit'))
+    expect(screen.queryByRole('tab', { name: 'Alcance' })).toBeNull()
+    expect(screen.getByRole('tab', { name: 'Producción' })).toBeTruthy()
+    const picker = screen.getByLabelText('Sección de la OT') as HTMLSelectElement
+    expect(Array.from(picker.options).map(option => option.text)).toContain('Producción')
+    expect(picker.querySelector('option[value="scope"]')).toBeNull()
     expect(fetchMock.mock.calls.some(([input]) => String(input).endsWith('/scope'))).toBe(false)
   })
 
-  it('hides full scope when the server denies it even for a preparer', async () => {
-    const workspace = workspaceFor(admin)
-    workspace.capabilities.view_scope = false
-    renderWorkspace(admin, vi.fn().mockResolvedValue(json({ data: workspace })))
-    await screen.findByRole('heading', { name: /2026-0042/ })
-    expect(screen.queryByRole('tab', { name: 'Alcance' })).toBeNull()
+  it('opens Producción from a former Alcance link and offers the direct packing list flow', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json({ data: workspaceFor(office) })))
+    render(<MemoryRouter initialEntries={['/orders/7?section=alcance']}>
+      <SessionProvider user={office}>
+        <Routes><Route path="/orders/:orderId" element={<OrderWorkspacePage />} /></Routes>
+      </SessionProvider>
+    </MemoryRouter>)
+    const tab = await screen.findByRole('tab', { name: 'Producción' })
+    await waitFor(() => expect(tab.getAttribute('aria-selected')).toBe('true'))
+    const panel = screen.getByRole('tabpanel', { name: 'Producción' })
+    expect(within(panel).getByRole('link', { name: 'Abrir producción' }).getAttribute('href')).toBe('/production/orders/2026-0042')
   })
 
   it('recorre información, fechas y origen desde el expediente elegido', async () => {
@@ -250,7 +259,7 @@ describe('OT workspace real tracking DTO', () => {
     const actor = userEvent.setup()
     renderWorkspace(admin)
     expect(await screen.findByRole('heading', { name: /2026-0042/ })).toBeTruthy()
-    await actor.click(screen.getByRole('tab', { name: 'Avance de producción' }))
+    await actor.click(screen.getByRole('tab', { name: 'Producción' }))
     expect(screen.getByRole('heading', { name: 'PL Nave Principal' })).toBeTruthy()
     const lotSheet = document.querySelector('.ot-lot-sheet') as HTMLElement
     expect(lotSheet.textContent).toContain('Taller 1')
@@ -1060,10 +1069,10 @@ describe('OT header, KPI strip and photograph dates', () => {
   it('separates lot identity, state, progress and the operational summary', async () => {
     renderWorkspace(admin)
     await screen.findByRole('heading', { name: /2026-0042/ })
-    await userEvent.click(screen.getByRole('tab', { name: 'Avance de producción' }))
-    const general = screen.getByRole('region', { name: 'Avance general por proceso' })
+    await userEvent.click(screen.getByRole('tab', { name: 'Producción' }))
+    const general = screen.getByRole('region', { name: 'Historial de avance por proceso' })
     const lots = screen.getByRole('region', { name: 'Packing Lists' })
-    expect(general.compareDocumentPosition(lots) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(lots.compareDocumentPosition(general) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(within(general).getByRole('progressbar', { name: 'Armado' }).getAttribute('aria-valuenow')).toBe('75')
     expect(general.closest('details')).toBeNull()
 
@@ -1185,7 +1194,7 @@ describe('OT communication, audit and incidents', () => {
     renderWorkspace(admin)
     await screen.findByRole('heading', { name: /2026-0042/ })
 
-    expect(within(screen.getByRole('tablist', { name: 'Contenido de la OT' })).getByRole('tab', { name: 'Avance de producción' })).toBeTruthy()
+    expect(within(screen.getByRole('tablist', { name: 'Contenido de la OT' })).getByRole('tab', { name: 'Producción' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: /Mensajería/ })).toBeNull()
 
     cleanup()
@@ -1421,7 +1430,7 @@ describe('OT communication, audit and incidents', () => {
     expect(screen.queryByRole('button', { name: /Crear|Editar|Resolver/ })).toBeNull()
     expect(fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/api/v1/orders/7/incidents'))).toHaveLength(1)
 
-    await actor.click(screen.getByRole('tab', { name: 'Avance de producción' }))
+    await actor.click(screen.getByRole('tab', { name: 'Producción' }))
     await actor.click(screen.getByRole('tab', { name: 'Incidencias' }))
     expect(screen.getByText('Cordón requiere revisión.')).toBeTruthy()
     expect(fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/api/v1/orders/7/incidents'))).toHaveLength(1)
