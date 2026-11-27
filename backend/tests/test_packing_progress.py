@@ -93,9 +93,11 @@ def test_excel_import_initializes_progress_and_archives_original(app, ids, login
     assert data['client'] == ''
     assert Decimal(next(r for r in data['rows'] if r['code'] == 'PL-01')['weight']) == Decimal('326.1')
     second_row = next(r for r in data['rows'] if r['code'] == 'PL-02')
-    assert (second_row['quantity'], second_row['weight'], second_row['included']) == (
-        44, None if second_weight is None else float(second_weight), True,
-    )
+    assert (second_row['quantity'], second_row['included']) == (44, True)
+    if second_weight is None:
+        assert second_row['weight'] is None
+    else:
+        assert Decimal(second_row['weight']) == Decimal(second_weight)
     sources = session.get(path(ids).removesuffix('/avance') + '/sources').json['data']
     assert sources[0]['imported_rows'] == rows
     assert sources[0]['scope'] == {'base': 'total', 'estructuras': 10}
