@@ -56,7 +56,7 @@ export function OrderProgressAccessPanel({ orderId }: { orderId: number }) {
         {access?.active ? 'Guardar nombres' : access?.expired ? 'Generar nuevo enlace' : 'Generar enlace de la OT'}
       </button>
     </form>
-    <p>Escribe un nombre por línea. El enlace permite consultar los packing lists y los reportes de la OT durante 3 días desde su generación.</p>
+    <p>Escribe un nombre por línea. El enlace abre el detalle de esta OT durante 3 días desde su generación.</p>
     {access?.expired && access.expires_at && <p>El enlace anterior venció el {reportClock(access.expires_at)} (hora de Lima).</p>}
     {url && <div className="packing-sharing__issued">
       {access?.expires_at && <p>Vence el <time dateTime={access.expires_at}>{reportClock(access.expires_at)}</time> (hora de Lima).</p>}

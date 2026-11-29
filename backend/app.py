@@ -717,7 +717,7 @@ def set_security_headers(response):
     response.headers.setdefault('X-Frame-Options', 'SAMEORIGIN')
     response.headers.setdefault('Referrer-Policy', 'strict-origin-when-cross-origin')
     response.headers.setdefault('Permissions-Policy', 'camera=(), microphone=(), geolocation=()')
-    if (request.path in ('/avance-compartido', '/avance-ot', '/api/v1/shared/packing-progress')
+    if (request.path in ('/avance-compartido', '/avance-ot', '/detalle-ot', '/api/v1/shared/packing-progress')
             or request.path.startswith('/api/v1/shared/order-progress')
             or '/avance/acceso' in request.path or request.path.endswith('/avance/sharing')):
         response.headers['Cache-Control'] = 'no-store'
@@ -842,7 +842,7 @@ _SPA_ROUTE_PATTERN = re.compile(
     # del router; sin ellas, recargar esas pantallas devolvia 404.
     r'|orders(?:/new|/[^/]+(?:/edit|/reporte-fotografico|/informes(?:/avance-fotografico|/produccion|/control/(?:semanal|evidencia|fabricacion|logistica))?)?)?'
     r'|production(?:/tracking|/local-demo|/informes-generales|/orders/[^/]+)?'
-    r'|avance-compartido|avance-ot'
+    r'|avance-compartido|avance-ot|detalle-ot'
     r'|production-personnel'
     r'|planning'
     r'|attendance'

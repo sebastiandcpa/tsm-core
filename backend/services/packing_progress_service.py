@@ -15,6 +15,7 @@ from models.catalogo_ot import CatalogoOT
 from models.produccion import ComponenteOT, PackingList
 from models.packing_progress import PackingProgress, PackingProgressEvent, ProductionDay
 from utils.plant_time import plant_day
+from utils.schema_capabilities import get_schema_capabilities
 
 STATES = ('pending', 'enabled', 'process', 'ready', 'galvanized', 'complete')
 LABELS = ('Pendiente', 'Habilitado', 'En proceso', 'Listo', 'Galvanizado', 'Completo')
@@ -82,6 +83,24 @@ def summarize(rows):
         missing_weight_quantity=quantity - sum(r['quantity'] for r in known),
         coverage_complete=len(known) == len(selected), states=states, groups=groups,
         fabrication_finished_quantity=sum(states[s]['quantity'] for s in ('ready', 'galvanized', 'complete')))
+
+
+def order_packing_metrics(order_id):
+    if not getattr(get_schema_capabilities(), 'supports_packing_progress', False):
+        return None
+    controls = PackingProgress.query.join(PackingList, PackingList.id == PackingProgress.pl_id).filter(
+        PackingList.ot_id == order_id, PackingList.archivado.is_(False),
+    )
+    rows = [row for control in controls for row in control.rows]
+    if not rows:
+        return None
+    summary = summarize(rows)
+    return {
+        'quantity': sum(summary['states'][state]['quantity_percent'] for state in ('ready', 'galvanized', 'complete'))
+        if summary['quantity'] else None,
+        'weight': sum(summary['states'][state]['weight_percent'] for state in ('ready', 'galvanized', 'complete'))
+        if summary['weight'] else None,
+    }
 
 
 def validate_counts(raw, quantity):
@@ -203,7 +222,6 @@ def execute(order_id, pl_id, payload, actor=None, *, share_link=None, journal_mo
         raise ProgressError('La observación admite hasta 2000 caracteres.')
     action = payload.get('action')
     if journal_moves is None:
-        from utils.schema_capabilities import get_schema_capabilities
         if get_schema_capabilities().supports_production_days:
             journal = db.session.get(ProductionDay, (order_id, day))
             if journal and (journal.closed_at or action != 'reconcile'):

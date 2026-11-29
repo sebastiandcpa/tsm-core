@@ -343,6 +343,7 @@ export interface OrderWorkspace {
   header_cover?: OrderHeaderCover | null
   order: OrderSummary
   tracking: {
+    packing_metrics?: { quantity: number | null; weight: number | null } | null
     overall_progress: number
     component_count: number
     completed_count: number

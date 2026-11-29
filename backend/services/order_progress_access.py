@@ -2,6 +2,7 @@
 from datetime import timedelta
 from hashlib import sha256
 from ipaddress import ip_address
+import re
 from secrets import token_urlsafe
 from unicodedata import category, normalize
 
@@ -20,6 +21,7 @@ from services.packing_progress_service import ProgressError
 LINK_DURATION = timedelta(days=3)
 SESSION_DURATION = timedelta(hours=12)
 EXPIRED_LINK = 'Este enlace de la OT venció. Solicita uno nuevo al administrador.'
+DRIVE_ID = re.compile(r'[A-Za-z0-9_-]{1,200}')
 
 
 def _expires_at(link):
@@ -94,8 +96,6 @@ def manage(order_id, payload, actor):
         raise ProgressError('Quita los nombres repetidos de la lista.')
     renew = not link or link.revoked_at is not None or _expires_at(link) <= now
     if renew:
-        if _packings(order_id).first() is None:
-            raise ProgressError('Crea al menos un control de avance en esta OT antes de generar el enlace.', 409)
         if not link:
             link = OrderProgressLink(ot_id=order_id)
             db.session.add(link)
@@ -166,10 +166,64 @@ def authorize(token):
 def consult(visitor, order, packing_id=None, as_of=None):
     packings = _packings(order.item).all()
     selected = next((p for p in packings if str(p.id) == packing_id), None) if packing_id is not None else next(iter(packings), None)
-    if selected is None:
+    if selected is None and packing_id is not None:
         raise ProgressError('El packing list no está disponible en esta OT.', 404)
     reports = {(report['date'], report['url']): report for packing in packings for report in sharing.reports(packing.id, as_of)}
-    return dict(name=visitor.name, order=order.ot, selected_id=selected.id,
+    return dict(name=visitor.name, order=order.ot, selected_id=selected.id if selected else None,
                 packings=[dict(id=packing.id, name=packing.nombre) for packing in packings],
-                progress=sharing.shared_control('view', order, selected, as_of),
+                progress=sharing.shared_control('view', order, selected, as_of) if selected else None,
                 reports=sorted(reports.values(), key=lambda report: report['date'], reverse=True))
+
+
+def detail(order):
+    """Only the read-only fields published through the invitation to this OT."""
+    from controllers.gestion_ot_controller import _build_tracking_summary
+    from models.documento_seguimiento import DocumentoSeguimiento
+    from models.notificacion import MensajeOTImportante
+    from read_models.execution_read_model import order_incidents
+    from services.ot_header_photo_service import cover_payload
+    from services.packing_progress_service import order_packing_metrics
+    from services.production_labor_service import labor_metrics
+    from utils.schema_capabilities import get_schema_capabilities
+
+    order_id = order.item
+    tracking = _build_tracking_summary(order_id)
+    schema = get_schema_capabilities()
+    cover = cover_payload(order_id)
+    labor = labor_metrics(order_id=order_id) if schema.supports_v6_production_labor else None
+    documents = DocumentoSeguimiento.query.filter_by(ot_id=order_id).order_by(
+        DocumentoSeguimiento.fecha_actualizacion.desc(), DocumentoSeguimiento.id.desc(),
+    ).all() if schema.supports_tracking_documents_v2 else []
+
+    def drive_url(file_id):
+        return f'https://drive.google.com/file/d/{file_id}/view' if file_id and DRIVE_ID.fullmatch(file_id) else None
+
+    messages = tracking['manual_messages']
+    important = set()
+    if messages and getattr(schema, 'supports_notifications', False):
+        important = {row.bitacora_id for row in MensajeOTImportante.query.filter(
+            MensajeOTImportante.bitacora_id.in_([event['id'] for event in messages]),
+        )}
+
+    def event_view(event):
+        return dict(id=event['id'], text=event['mensaje'], date=event.get('fecha_creacion') or event.get('fecha'),
+                    author=event.get('usuario_nombre'), important=event['id'] in important)
+
+    return dict(
+        number=order.ot, description=order.descripcion, client=order.cliente, status=order.estado,
+        start=order.fecha_iniciado.isoformat() if order.fecha_iniciado else None,
+        end=order.fecha_termino.isoformat() if order.fecha_termino else None,
+        progress=tracking['overall_progress'], lots=tracking['lot_count'], completed=tracking['completed_count'],
+        total=tracking['component_count'], packing=order_packing_metrics(order_id),
+        cover={key: cover[key] for key in ('x', 'y', 'zoom', 'version')} if cover and cover['kind'] == 'photo' else None,
+        personnel=[dict(name=person['name'], processes=person['processes']) for person in tracking['personnel']],
+        labor=dict(days=labor['effective_days'], hours=float(labor['man_hours'])) if labor else None,
+        photos=[dict(id=photo['id'], name=photo['name'], date=photo.get('effective_date'),
+                     url=drive_url(photo.get('drive_file_id'))) for photo in tracking['photos']],
+        documents=[dict(id=document.id, name=document.nombre, category=document.categoria,
+                        url=drive_url(document.drive_file_id)) for document in documents],
+        incidents=[{key: item[key] for key in ('id', 'description', 'state', 'reported_at', 'component_code')}
+                   for item in order_incidents(order_id)] if schema.supports_v5_production_execution else [],
+        history=[event_view(event) for event in tracking['audit_events']],
+        messages=[event_view(event) for event in messages],
+    )

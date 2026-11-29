@@ -59,14 +59,30 @@ export interface OrderProgressLogin {
   started_at: string; expires_at: string; ended_at: string | null
 }
 export interface SharedOrderProgress {
-  name: string; order: string; selected_id: number; packings: Array<{ id: number; name: string }>
-  progress: SharedPackingProgress; reports: PhotoReportLink[]
+  name: string; order: string; selected_id: number | null; packings: Array<{ id: number; name: string }>
+  progress: SharedPackingProgress | null; reports: PhotoReportLink[]
+}
+
+export interface SharedOrderEvent { id: number; text: string; date: string | null; author: string | null; important: boolean }
+export interface SharedOrderDetail {
+  number: string; description: string | null; client: string; status: string | null
+  start: string | null; end: string | null
+  progress: number; lots: number; completed: number; total: number
+  packing: { quantity: number | null; weight: number | null } | null
+  cover: { version: number; x: number; y: number; zoom: number } | null
+  personnel: Array<{ name: string; processes: string }>
+  labor: { days: number; hours: number } | null
+  photos: Array<{ id: number; name: string; date: string | null; url: string | null }>
+  documents: Array<{ id: number; name: string; category: 'planos' | 'otros' | 'origen'; url: string | null }>
+  incidents: Array<{ id: number; description: string; state: string; reported_at: string | null; component_code: string | null }>
+  history: SharedOrderEvent[]
+  messages: SharedOrderEvent[]
 }
 
 export const progressPath = (orderId: number, plId: number) => `/api/v1/production/orders/${orderId}/packing-lists/${plId}`
 export const sharingPath = (orderId: number, plId: number) => `${progressPath(orderId, plId)}/avance/sharing`
 export const sharedPagePath = '/avance-compartido'
-export const orderSharedPagePath = '/avance-ot'
+export const orderSharedPagePath = '/detalle-ot'
 export const orderAccessPath = (orderId: number) => `/api/v1/production/orders/${orderId}/avance/acceso`
 const sharedApiPath = '/api/v1/shared/packing-progress'
 const sharedOrderApiPath = '/api/v1/shared/order-progress'
@@ -81,6 +97,15 @@ export function readSharedOrderProgress(session: string, packingId: number | nul
 }
 export function closeOrderProgressSession(session: string) {
   return shareJson(`${sharedOrderApiPath}/logout`, session, {})
+}
+export function readSharedOrderDetail(session: string, signal: AbortSignal) {
+  return shareJson<{ data: SharedOrderDetail }>(`${sharedOrderApiPath}/detail`, session, undefined, signal)
+}
+export async function readSharedOrderCover(session: string, signal: AbortSignal) {
+  const response = await fetch(`${sharedOrderApiPath}/cover`, {
+    headers: { Authorization: `Bearer ${session}` }, credentials: 'omit', cache: 'no-store', signal,
+  })
+  return response.ok ? response.blob() : null
 }
 export function getSharedPackingProgress(token: string, asOf: string, signal?: AbortSignal) {
   return shareJson<{ data: SharedPackingProgress }>(`${sharedApiPath}${asOf ? `?as_of=${encodeURIComponent(asOf)}` : ''}`, token, undefined, signal)

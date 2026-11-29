@@ -1,4 +1,5 @@
 html .app-shell:has(.ot-workspace) { background: var(--tsm-bg-surface); }
+body:has(.ot-workspace--shared) { background: var(--tsm-bg-surface); }
 
 html .page-stack.ot-workspace {
   --ot-accent: light-dark(#153dd5, #a0b9ff);
@@ -13,8 +14,8 @@ html .page-stack.ot-workspace {
   flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 12px 24px;
-  padding-block: 14px 19px;
+  gap: 9px 16px;
+  padding-block: 6px 11px;
 }
 
 .ot-workspace__identity {
@@ -23,7 +24,6 @@ html .page-stack.ot-workspace {
 }
 
 .ot-workspace__title,
-.ot-workspace__identity p,
 .ot-workspace__actions {
   display: flex;
   flex-wrap: wrap;
@@ -34,25 +34,24 @@ html .page-stack.ot-workspace {
 .ot-workspace__title h1 {
   margin: 0;
   color: var(--tsm-fg-default);
-  font-size: clamp(1.875rem, 1.1rem + 1.6vw, 2.5rem);
+  font-size: clamp(1.5rem, 1.19rem + .55vw, 1.875rem);
   font-weight: 700;
   letter-spacing: -.03em;
   line-height: 1.15;
 }
 
-.ot-workspace__title .status-badge { padding: 4px 8px; font-size: .8125rem; }
+.ot-workspace__title .status-badge { padding: 3px 7px; font-size: .71875rem; }
 
 .ot-workspace__identity p {
-  gap: 2px 7px;
-  margin: 6px 0 0;
+  margin: 4px 0 0;
   color: var(--tsm-fg-subtle);
-  font-size: clamp(.875rem, .65rem + .42vw, 1.0625rem);
-  line-height: 1.45;
+  font-size: .8125rem;
+  line-height: 1.4;
   overflow-wrap: anywhere;
 }
 
 .ot-workspace__actions .button {
-  min-height: 40px;
+  min-height: 34px;
   border-color: var(--ot-rule);
 }
 
@@ -64,12 +63,25 @@ html .page-stack.ot-workspace {
 }
 
 .ot-workspace__actions .ot-workspace__icon-action {
-  width: 42px;
+  width: 34px;
   padding-inline: 0;
   justify-content: center;
 }
 
-.ot-workspace__actions .ot-workspace__icon-action svg { width: 18px; height: 18px; }
+.ot-workspace__actions .ot-workspace__icon-action svg { width: 16px; height: 16px; }
+.ot-workspace__cover {
+  display: block;
+  width: 98px;
+  height: 54px;
+  overflow: hidden;
+  border: 1px solid var(--ot-rule);
+  border-radius: 6px;
+  padding: 0;
+  background: var(--tsm-bg-surface-subtle);
+}
+button.ot-workspace__cover { cursor: pointer; }
+.ot-workspace__cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.ot-workspace__cover:focus-visible { outline: 2px solid var(--ot-accent); outline-offset: 2px; }
 .ot-workspace__notice { flex-basis: 100%; margin: 0; color: var(--tsm-fg-subtle); }
 
 html .ot-workspace.ot-detail .ot-detail__workspace {
@@ -85,12 +97,24 @@ html .ot-workspace.ot-detail .ot-detail__navigation {
   background: transparent;
 }
 
-html .ot-workspace.ot-detail .ot-detail__navigation > .ot-detail__tabs[role=tablist] {
-  padding-block: 4px;
+html .ot-workspace.ot-detail .ot-detail__navigation > .ot-detail__tabs[role=tablist][aria-orientation=horizontal] {
+  display: flex;
+  width: 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 4px;
+  padding-block: 3px;
+  overflow: visible;
 }
 
 html .ot-workspace.ot-detail .ot-detail__navigation .ot-detail__tabs[role=tablist] > [role=tab] {
-  font-size: .8125rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 33px;
+  padding: 4px 7px;
+  font-size: .75rem;
+  white-space: nowrap;
   transition: background-color 140ms ease, color 140ms ease;
 }
 
@@ -115,17 +139,38 @@ html .ot-workspace.ot-detail .ot-detail__workspace > .ot-detail__panel { padding
 html .ot-workspace.ot-detail .ot-detail__workspace > .ot-detail__panel--progress { padding-top: 0; }
 
 .ot-workspace__indicators {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px 24px;
-  margin: 16px 0 0;
-  padding-block: 14px;
-  border-block: 1px solid var(--tsm-border);
+  display: grid;
+  flex: 1 0 100%;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  gap: 7px 14px;
+  margin: 0;
+  padding-top: 7px;
+  border-top: 1px solid var(--tsm-border);
+  font-size: .75rem;
 }
 .ot-workspace__indicators dt { color: var(--tsm-fg-subtle); }
 .ot-workspace__indicators dd { margin: 2px 0 0; font-weight: 700; }
-.ot-workspace__indicators .progress-cell { min-width: 100px; margin-top: 4px; }
-.ot-workspace__catalog { display: inline-block; margin-top: 14px; }
+.ot-workspace__indicators .progress-cell { min-width: 0; margin-top: 4px; }
+.ot-workspace__indicators .progress-track { height: 4px; }
+.ot-workspace--shared { max-width: 1440px; padding: 14px clamp(12px, 2vw, 24px) 32px; margin: 0 auto; }
+.ot-workspace--shared .ot-detail__navigation { display: flex; }
+.ot-workspace__visitor { margin-block-start: 14px; color: var(--tsm-fg-subtle); font-size: .75rem; }
+.ot-workspace__published h2,
+.ot-workspace__published h3 { margin-block: 0 7px; font-size: 1rem; }
+.ot-workspace__published > p { margin-block: 6px 12px; }
+.ot-workspace__published-list { display: grid; list-style: none; margin: 0 0 12px; padding: 0; }
+.ot-workspace__published-list :is(li, div) {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--tsm-border);
+  overflow-wrap: anywhere;
+}
+.ot-workspace__published-list small { color: var(--tsm-fg-subtle); }
+.ot-workspace__published-list p { flex-basis: 100%; margin: 0; white-space: pre-wrap; }
+.ot-workspace__published-list dd { margin: 0; }
 
 .ot-progress {
   --ot-progress-pending: light-dark(#ffb439, #ecb04f);
@@ -145,20 +190,21 @@ html .ot-workspace.ot-detail .ot-detail__workspace > .ot-detail__panel--progress
   align-items: center;
   gap: 8px 14px;
 }
-.ot-progress__toolbar { padding-block: 16px; border-bottom: 1px solid var(--ot-rule); }
-.ot-progress__toolbar h2 { margin: 0 8px 0 0; font-size: 1.625rem; line-height: 1.2; letter-spacing: -.025em; }
+.ot-progress__toolbar { padding-block: 9px; border-bottom: 1px solid var(--ot-rule); }
+.ot-progress__toolbar h2 { margin: 0 4px 0 0; font-size: 1.125rem; line-height: 1.2; letter-spacing: -.025em; }
 .ot-progress__toolbar select,
 .ot-progress__cut,
 .ot-progress__search,
 .ot-progress__toolbar .button {
-  min-height: 40px;
+  min-height: 33px;
   border: 1px solid var(--ot-rule);
   border-radius: 6px;
   background: var(--tsm-bg-surface);
   color: var(--tsm-fg-default);
-  font-size: .9375rem;
+  font-size: .8125rem;
 }
 .ot-progress__toolbar select {
+  appearance: none;
   field-sizing: content;
   min-width: 96px;
   max-width: min(100%, 285px);
@@ -188,19 +234,19 @@ html .ot-workspace.ot-detail .ot-detail__workspace > .ot-detail__panel--progress
 
 .ot-progress__layout {
   display: grid;
-  grid-template-columns: minmax(0, 7fr) minmax(245px, 3fr);
-  gap: 20px;
-  padding-top: 20px;
+  grid-template-columns: minmax(0, 1fr) minmax(190px, 26%);
+  gap: 12px;
+  padding-top: 11px;
 }
 .ot-progress__sheet { min-width: 0; }
-.ot-progress__sheet-heading { justify-content: space-between; margin-bottom: 18px; }
+.ot-progress__sheet-heading { justify-content: space-between; margin-bottom: 9px; }
 .ot-progress__sheet-heading h3,
-.ot-progress__summary h3 { margin: 0; font-size: 1.25rem; line-height: 1.25; letter-spacing: -.02em; }
-.ot-progress__search { width: min(100%, 300px); }
+.ot-progress__summary h3 { margin: 0; font-size: 1rem; line-height: 1.25; letter-spacing: -.02em; }
+.ot-progress__search { width: min(100%, 245px); }
 .ot-progress__table-scroll { max-width: 100%; overflow: auto; }
-.ot-progress__table { width: 100%; border-collapse: collapse; font-size: .9375rem; }
+.ot-progress__table { width: 100%; border-collapse: collapse; font-size: .8125rem; }
 .ot-progress__table :is(th, td) {
-  padding: 7px 10px;
+  padding: 4px 7px;
   border-bottom: 1px solid var(--ot-rule);
   text-align: start;
 }
@@ -213,7 +259,7 @@ html .ot-workspace.ot-detail .ot-detail__workspace > .ot-detail__panel--progress
 .ot-progress__table tbody th { color: var(--ot-accent); white-space: nowrap; }
 .ot-progress__table tbody tr { transition: background-color 120ms ease; }
 .ot-progress__table tbody tr:hover { background: var(--ot-selected); }
-.ot-progress__count { display: inline-block; min-width: 34px; padding: 2px 6px; border-radius: 5px; font-weight: 650; }
+.ot-progress__count { display: inline-block; min-width: 26px; padding: 1px 4px; border-radius: 4px; font-weight: 650; }
 .ot-progress__count--pending { background: color-mix(in srgb, var(--ot-progress-pending) 18%, transparent); }
 .ot-progress__count--enabled, .ot-progress__count--process {
   background: color-mix(in srgb, var(--ot-progress-fabrication) 14%, transparent);
@@ -224,15 +270,15 @@ html .ot-workspace.ot-detail .ot-detail__workspace > .ot-detail__panel--progress
 .ot-progress__count--complete { background: color-mix(in srgb, var(--ot-progress-complete) 16%, transparent); }
 .ot-progress__result, .ot-progress__empty { margin: 8px 0 0; color: var(--tsm-fg-subtle); }
 
-.ot-progress__summary { padding-inline-start: 20px; min-width: 0; border-inline-start: 1px solid var(--ot-rule); }
-.ot-progress__summary p { margin: 4px 0 0; color: var(--tsm-fg-subtle); font-size: .9375rem; }
-.ot-progress__metric { padding-block: 17px; }
+.ot-progress__summary { padding-inline-start: 12px; min-width: 0; border-inline-start: 1px solid var(--ot-rule); }
+.ot-progress__summary p { margin: 4px 0 0; color: var(--tsm-fg-subtle); font-size: .75rem; }
+.ot-progress__metric { padding-block: 9px; }
 .ot-progress__metric + .ot-progress__metric { border-top: 1px solid var(--ot-rule); }
 .ot-progress__metric-heading { justify-content: space-between; gap: 4px 8px; }
-.ot-progress__metric-heading h4 { margin: 0; font-size: 1rem; }
-.ot-progress__metric-heading strong { white-space: nowrap; font-size: 1.375rem; letter-spacing: -.02em; }
-.ot-progress__meter { display: flex; height: 12px; margin: 11px 0 9px; overflow: hidden; border-radius: 6px; background: var(--tsm-bg-track); }
-.ot-progress__legend { display: grid; gap: 3px; margin: 0; font-size: .9375rem; }
+.ot-progress__metric-heading h4 { margin: 0; font-size: .8125rem; }
+.ot-progress__metric-heading strong { white-space: nowrap; font-size: 1rem; letter-spacing: -.02em; }
+.ot-progress__meter { display: flex; height: 7px; margin: 5px 0; overflow: hidden; border-radius: 6px; background: var(--tsm-bg-track); }
+.ot-progress__legend { display: grid; gap: 2px; margin: 0; font-size: .75rem; }
 .ot-progress__legend > div { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
 .ot-progress__legend dt { display: flex; align-items: center; gap: 6px; }
 .ot-progress__legend dd { margin: 0; white-space: nowrap; }
@@ -251,16 +297,16 @@ html .ot-workspace.ot-detail .ot-detail__workspace > .ot-detail__panel--progress
 .ot-progress__share-dialog .packing-sharing__issued { margin-block: 12px; }
 .ot-progress__share-dialog .packing-sharing__audit { overflow: auto; }
 .ot-workspace__cover-dialog figure { overflow: hidden; margin: 12px 0 0; aspect-ratio: 7 / 4; max-height: 70vh; }
-.ot-workspace__cover-dialog img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.ot-workspace__cover-dialog img { display: block; width: 100%; height: 100%; object-fit: contain; }
 
 @media (min-width: 1200px) {
   html .page-stack.ot-workspace { padding-inline: 14px; }
 }
 
-@media (max-width: 1000px) {
+@media (max-width: 780px) {
   .ot-progress__layout { grid-template-columns: minmax(0, 1fr); }
   .ot-progress__summary { padding: 14px 0 0; border-inline-start: 0; border-top: 1px solid var(--tsm-border-strong); }
-  .ot-progress__table { min-width: 610px; }
+  .ot-progress__table { min-width: 550px; }
 }
 
 @media (max-width: 680px) {
@@ -268,6 +314,4 @@ html .ot-workspace.ot-detail .ot-detail__workspace > .ot-detail__panel--progress
   .ot-workspace__identity { flex-basis: 100%; }
   .ot-workspace__actions .button, .ot-progress__toolbar :is(select, .button, .ot-progress__cut), .ot-progress__search { min-height: 44px; }
   .ot-progress__toolbar .ot-progress__share { margin-inline-start: 0; }
-  .ot-progress__toolbar h2 { font-size: 1.375rem; }
-  .ot-progress__table { font-size: .875rem; }
 }

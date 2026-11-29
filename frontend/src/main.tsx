@@ -16,6 +16,7 @@ const SharedOrderProgressPage = lazy(() => import('./features/production/SharedO
 const router = createBrowserRouter([
   { path: '/avance-compartido', element: <Suspense fallback={null}><SharedPackingProgressPage /></Suspense> },
   { path: '/avance-ot', element: <Suspense fallback={null}><SharedOrderProgressPage /></Suspense> },
+  { path: '/detalle-ot', element: <Suspense fallback={null}><SharedOrderProgressPage /></Suspense> },
   { path: '*', element: <App /> },
 ])
 

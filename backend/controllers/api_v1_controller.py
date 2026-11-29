@@ -606,6 +606,7 @@ def order_workspace_resource(order_id):
             _build_tracking_summary, content_access, tracking_content_for_user,
         )
         from models.documento_seguimiento import DocumentoSeguimiento
+        from services.packing_progress_service import order_packing_metrics
 
         summary = get_order_summary(order_id)
         if summary is None:
@@ -669,7 +670,7 @@ def order_workspace_resource(order_id):
             }
         return jsonify({'data': {
             'order': summary,
-            'tracking': {**tracking, 'section_errors': section_errors},
+            'tracking': {**tracking, 'section_errors': section_errors, 'packing_metrics': order_packing_metrics(order_id)},
             'documents': documents_by_category,
             'header_cover': header_photos.cover_payload(order_id) if access['photos'] else None,
             'section_errors': section_errors,

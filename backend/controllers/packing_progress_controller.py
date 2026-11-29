@@ -139,6 +139,45 @@ def register_packing_progress_routes(bp, api_error, permission_required):
         except progress.ProgressError as error:
             return failure(error)
 
+    @bp.get('/shared/order-progress/detail')
+    @limiter.limit('60 per minute')
+    def shared_order_detail():
+        try:
+            _, order = order_access.authorize(bearer_token())
+            return jsonify(data=order_access.detail(order))
+        except progress.ProgressError as error:
+            return failure(error)
+
+    @bp.get('/shared/order-progress/cover')
+    @limiter.limit('60 per minute')
+    def shared_order_cover():
+        from models.ot_header_photo import OTHeaderPhoto
+        from services import drive_media
+        from services import ot_header_photo_service as covers
+
+        try:
+            _, order = order_access.authorize(bearer_token())
+            cover = db.session.get(OTHeaderPhoto, order.item) if covers.available() else None
+            if not cover or cover.kind != 'photo':
+                return api_error('PHOTO_NOT_FOUND', 'Esta OT no tiene foto de referencia.', 404)
+            payload, mime_type = cover.content, cover.mime_type
+            if covers.drive_available() and cover.drive_file_id:
+                service, candidate = covers.drive_reference(order, cover.drive_file_id)
+                payload, mime_type = drive_media.fetch_thumbnail(service, cover.drive_file_id, 512,
+                    thumbnail_link=candidate.get('thumbnail_url'))
+            if not payload or mime_type not in covers.MIME_FORMATS:
+                return api_error('PHOTO_NOT_FOUND', 'La foto de referencia no está disponible.', 404)
+            response = send_file(io.BytesIO(payload), mimetype=mime_type, conditional=False)
+            response.headers['Cache-Control'] = 'no-store'
+            response.headers['X-Content-Type-Options'] = 'nosniff'
+            return response
+        except progress.ProgressError as error:
+            return failure(error)
+        except covers.CoverError as error:
+            return api_error(error.code, str(error), error.status)
+        except (FileNotFoundError, drive_media.ThumbnailUnavailable):
+            return api_error('PHOTO_NOT_FOUND', 'La foto de referencia no está disponible.', 404)
+
     @bp.post('/shared/order-progress/logout')
     def close_order_progress_session():
         try:

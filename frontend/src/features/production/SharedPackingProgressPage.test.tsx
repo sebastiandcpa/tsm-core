@@ -60,6 +60,12 @@ it('pide el nombre antes de mostrar el avance y usa una autorización distinta d
     }
     if (url.endsWith('/logout')) return json({ data: {} })
     expect(init.headers).toMatchObject({ Authorization: 'Bearer sesion' })
+    if (url.endsWith('/detail')) return json({ data: {
+      number: '2026-0161', description: 'Diez mástiles', client: 'TSM Demo', status: 'En Proceso',
+      progress: 20, lots: 1, total: 2, completed: 0, packing: { quantity: 10, weight: 25 },
+      cover: null, personnel: [], labor: null, documents: [], photos: [], incidents: [], history: [],
+      messages: [{ id: 1, text: 'Revisión de planta', date: null, author: 'Oficina', important: true }],
+    } })
     return json({ data: { name: 'María', order: '2026-0161', selected_id: 1,
       packings: [{ id: 1, name: '10 mástiles' }], progress: fixture('view'),
       reports: [{ date: plantDate(), url: 'https://drive.google.com/file/d/FOTO_ACTUAL/view' },
@@ -70,18 +76,33 @@ it('pide el nombre antes de mostrar el avance y usa una autorización distinta d
   const field = screen.getByLabelText('Nombre tal como se registró para esta OT')
   expect(fetch).not.toHaveBeenCalled()
   fireEvent.change(field, { target: { value: 'Pedro' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Ver avance' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Ver detalle de la OT' }))
   await screen.findByRole('alert')
   fireEvent.change(field, { target: { value: 'María' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Ver avance' }))
-  await screen.findByRole('heading', { name: 'Informe general de avance' })
+  fireEvent.click(screen.getByRole('button', { name: 'Ver detalle de la OT' }))
+  await screen.findByRole('heading', { name: 'OT 2026-0161' })
+  expect(screen.getAllByRole('tab')).toHaveLength(9)
+  expect(screen.getAllByRole('progressbar')).toHaveLength(3)
+  expect(screen.queryByRole('link', { name: 'Volver al catálogo' })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Mensajería' }))
+  const messages = screen.getByRole('dialog', { name: 'Mensajería' })
+  expect(within(messages).getByText('Revisión de planta')).toBeTruthy()
+  expect(within(messages).queryByRole('textbox')).toBeNull()
+  fireEvent.click(within(messages).getByRole('button', { name: 'Cerrar' }))
+  fireEvent.click(screen.getByRole('tab', { name: 'Fotografías' }))
   expect(screen.getAllByRole('link', { name: /Abrir en Drive/ })).toHaveLength(2)
   expect(screen.queryByRole('spinbutton')).toBeNull()
+  fireEvent.click(screen.getByRole('tab', { name: 'Avance de producción' }))
   fireEvent.change(screen.getByLabelText('Avance al día'), { target: { value: '2026-11-25' } })
+  fireEvent.click(screen.getByRole('tab', { name: 'Fotografías' }))
   expect(screen.getByRole('link', { name: /Abrir en Drive/ }).getAttribute('href')).toContain('FOTO_ANTERIOR')
+  fireEvent.click(screen.getByRole('tab', { name: 'Avance de producción' }))
   fireEvent.change(screen.getByLabelText('Avance al día'), { target: { value: '2026-11-24' } })
+  fireEvent.click(screen.getByRole('tab', { name: 'Fotografías' }))
   expect(screen.getByText('No hay reporte fotográfico para esta fecha.')).toBeTruthy()
+  fireEvent.click(screen.getByRole('tab', { name: 'Avance de producción' }))
   fireEvent.click(screen.getByRole('button', { name: 'Ver avance actual' }))
+  fireEvent.click(screen.getByRole('tab', { name: 'Fotografías' }))
   expect(screen.getAllByRole('link', { name: /Abrir en Drive/ })).toHaveLength(2)
   fireEvent.click(screen.getByRole('button', { name: 'Cerrar sesión' }))
   await waitFor(() => expect(screen.getByRole('heading', { name: 'Ingresa tu nombre' })).toBeTruthy())
@@ -108,7 +129,7 @@ it('permite al administrador guardar nombres y consultar los ingresos de la OT',
   fireEvent.change(field, { target: { value: 'Juan\nMaría\nJulián' } })
   await waitFor(() => expect(generate.disabled).toBe(false))
   fireEvent.click(generate)
-  expect((await screen.findByRole('link', { name: 'Abrir consulta' })).getAttribute('href')).toMatch(/\/avance-ot#unico$/)
+  expect((await screen.findByRole('link', { name: 'Abrir consulta' })).getAttribute('href')).toMatch(/\/detalle-ot#unico$/)
   expect(screen.getByText(/Vence el/).querySelector('time')?.dateTime).toBe('2026-11-30T15:00:00Z')
   fireEvent.click(screen.getByText('Registro de ingresos'))
   fireEvent.click(screen.getByRole('button', { name: 'Ver ingresos' }))

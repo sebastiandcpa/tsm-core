@@ -1,13 +1,16 @@
 from datetime import datetime, timedelta
 from hashlib import sha256
 import uuid
+from sqlalchemy import text
 
 from db_config import db
+from models.catalogo_ot import CatalogoOT
 from models.order_progress_access import OrderProgressSession
 from models.packing_progress import PackingProgressEvent, PackingProgressLink
-from models.produccion import ComponenteOT, PackingList, utc_now
+from models.produccion import BitacoraOT, ComponenteOT, PackingList, utc_now
 from services import order_progress_access
 from utils.plant_time import plant_day
+from utils.schema_capabilities import PRODUCTION_DAYS_REVISION, reset_schema_capabilities
 from test_packing_progress import command, grant, path, setup
 
 
@@ -42,10 +45,20 @@ def test_named_order_access_audits_login_and_separates_plant_writes(app, ids, lo
     assert office.post(link_path(ids), json={'action': 'save', 'names': ['Juan']}).status_code == 403
     assert office.get(link_path(ids) + '/ingresos').status_code == 403
     grant(app, ids, keys=('produccion_oficina', 'administrador_sistema'))
-    assert office.post(link_path(ids), json={'action': 'save', 'names': ['Juan']}).status_code == 409
     with app.app_context():
+        db.session.execute(text('CREATE TABLE IF NOT EXISTS alembic_version (version_num VARCHAR(32) NOT NULL)'))
+        db.session.execute(text('DELETE FROM alembic_version'))
+        db.session.execute(text('INSERT INTO alembic_version VALUES (:revision)'), {'revision': PRODUCTION_DAYS_REVISION})
         db.session.add(ComponenteOT(pl_id=ids['packing_list'], marca='ALMACEN', cantidad=8, tipo='p_torre'))
+        other_order = CatalogoOT(ot='2026-7002', cliente='Otro cliente')
+        db.session.add(other_order)
+        db.session.flush()
+        db.session.add_all([
+            BitacoraOT(ot_id=ids['ot'], mensaje='Aviso de esta OT', tipo='manual'),
+            BitacoraOT(ot_id=other_order.item, mensaje='Mensaje de otra OT', tipo='manual'),
+        ])
         db.session.commit()
+        reset_schema_capabilities()
     rows = office.get(base).json['data']['rows']
     excluded = next(row for row in rows if row['code'] == 'ALMACEN')
     start = {**command(rows=[{'id': excluded['id'], 'included': False}]), 'date': (plant_day() - timedelta(days=1)).isoformat()}
@@ -64,6 +77,13 @@ def test_named_order_access_audits_login_and_separates_plant_writes(app, ids, lo
     assert [row['code'] for row in visible.json['data']['progress']['rows']] == ['TEST-001']
     assert visible.json['data']['progress'].get('can_edit') is None
     assert visitor.get(VIEW + '?packing_id=999999', headers=customer).status_code == 404
+    assert visitor.get(VIEW + '/detail', headers=bearer(invite)).status_code == 401
+    detail = visitor.get(VIEW + '/detail', headers=customer)
+    assert detail.status_code == 200 and detail.headers['Cache-Control'] == 'no-store'
+    assert detail.json['data']['number'] == visible.json['data']['order']
+    assert [event['text'] for event in detail.json['data']['messages']] == ['Aviso de esta OT']
+    assert detail.json['data']['packing'] == {'quantity': 0, 'weight': 0}
+    assert visitor.get(VIEW + '/cover', headers=customer).status_code == 404
     audit = office.get(link_path(ids) + '/ingresos').json['data']
     assert len(audit) == 1 and audit[0]['name'] == 'María'
     assert audit[0]['ip'] == '203.0.113.34' and audit[0]['user_agent'] == 'Test browser'
@@ -153,7 +173,6 @@ def test_one_order_link_lists_packings_and_reports_and_can_end_access(app, ids, 
 
 def test_invitation_and_sessions_expire_three_days_after_issue(app, ids, login, monkeypatch):
     office = setup(app, ids, login)
-    assert office.post(path(ids), json={**command(), 'date': plant_day().isoformat()}).status_code == 200
     grant(app, ids, keys=('administrador_sistema',))
     visitor = app.test_client()
     issued_at = datetime(2026, 11, 27, 15)
@@ -168,10 +187,13 @@ def test_invitation_and_sessions_expire_three_days_after_issue(app, ids, login, 
     customer = bearer(enter(visitor, invite, 'Juan').json['token'])
     with app.app_context():
         assert OrderProgressSession.query.one().expires_at == expires_at
-    assert visitor.get(VIEW, headers=customer).status_code == 200
+    visible = visitor.get(VIEW, headers=customer)
+    assert visible.status_code == 200
+    assert visible.json['data']['progress'] is None
 
     now = expires_at
     assert visitor.get(VIEW, headers=customer).status_code == 401
+    assert visitor.get(VIEW + '/detail', headers=customer).status_code == 401
     assert enter(visitor, invite, 'Juan').status_code == 410
     settings = office.get(link_path(ids)).json['data']
     assert settings['expired'] is True and settings['active'] is False and settings['token'] is None

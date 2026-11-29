@@ -108,7 +108,7 @@ def main(port, check):
 
         @app.get('/demo-avance/cliente')
         def customer_entry():
-            return redirect(f'/avance-ot#{order_token}')
+            return redirect(f'/detalle-ot#{order_token}')
 
         @app.get('/demo-avance/packing-list.xlsx')
         def workbook():

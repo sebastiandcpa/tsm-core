@@ -7,7 +7,7 @@ import { OrderProgressAccessPanel } from '../../production/components/OrderProgr
 import { formatProgressNumber as format } from '../../production/components/PackingProgressBars'
 import {
   getPackingProgress, orderAccessPath, orderSharedPagePath, plantDate, stateLabels,
-  type OrderProgressAccess, type PackingProgress, type PieceState, type ProgressSummary,
+  type OrderProgressAccess, type PackingProgress, type PieceState, type ProgressSummary, type SharedProgressRow,
 } from '../../production/packingProgress'
 import type { WorkspaceLot } from '../types'
 
@@ -62,13 +62,13 @@ function LotSummary({ name, summary }: { name: string; summary: ProgressSummary 
   </aside>
 }
 
-function PackingSheet({ data, name, search, setSearch }: {
-  data: PackingProgress; name: string; search: string; setSearch: (value: string) => void
+export function OrderPackingSheet({ rows, summary, name }: {
+  rows: SharedProgressRow[]; summary: ProgressSummary; name: string
 }) {
-  const rows = data.rows.filter(row => row.included)
+  const [search, setSearch] = useState('')
   const query = search.trim().toLocaleLowerCase('es')
   const filtered = rows.filter(row => [row.code, row.description, row.location].some(value => value.toLocaleLowerCase('es').includes(query)))
-  const states = sheetStates.filter(state => state !== 'galvanized' && state !== 'complete' || data.summary.states[state].quantity > 0)
+  const states = sheetStates.filter(state => state !== 'galvanized' && state !== 'complete' || summary.states[state].quantity > 0)
   return <div className="ot-progress__layout">
     <section className="ot-progress__sheet" aria-label="Avance por código">
       <div className="ot-progress__sheet-heading">
@@ -94,19 +94,16 @@ function PackingSheet({ data, name, search, setSearch }: {
       </div> : <p className="ot-progress__empty">{rows.length ? 'No hay códigos que coincidan con la búsqueda.' : 'Este lote no tiene códigos incluidos en el avance.'}</p>}
       {rows.length > 0 && <p className="ot-progress__result" role="status">{filtered.length} de {rows.length} {rows.length === 1 ? 'código' : 'códigos'}</p>}
     </section>
-    <LotSummary name={name} summary={data.summary} />
+    <LotSummary name={name} summary={summary} />
   </div>
 }
 
-export function OrderPackingProgress({ orderId, lots, canShare, productionAction }: {
-  orderId: number; lots: WorkspaceLot[]; canShare: boolean; productionAction?: ReactNode
+export function OrderPackingProgress({ orderId, lots, productionAction }: {
+  orderId: number; lots: WorkspaceLot[]; productionAction?: ReactNode
 }) {
   const [lotId, setLotId] = useState<number | null>(null)
   const [cut, setCut] = useState('')
-  const [search, setSearch] = useState('')
   const [retry, setRetry] = useState(0)
-  const [shareTrigger, setShareTrigger] = useState<HTMLButtonElement | null>(null)
-  const [copyStatus, setCopyStatus] = useState<'idle' | 'copying' | 'copied'>('idle')
   const [response, setResponse] = useState<{ key: string; data?: PackingProgress; error?: Error } | null>(null)
   const lot = lots.find(item => item.id === lotId) ?? lots[0]
   const selectedId = lot?.id
@@ -128,6 +125,37 @@ export function OrderPackingProgress({ orderId, lots, canShare, productionAction
     return () => controller.abort()
   }, [key, orderId, selectedId, cut])
 
+  return <section className="ot-progress" aria-labelledby="ot-packing-title">
+    <div className="ot-progress__toolbar">
+      <h2 id="ot-packing-title">Packing list</h2>
+      {lot && <>
+        <select aria-label="Lote" value={lot.id} onChange={event => {
+          setLotId(Number(event.target.value))
+          setCut('')
+        }}>
+          {lots.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+        </select>
+        <label className="ot-progress__cut"><span>Corte</span>
+          <input type="date" aria-label="Fecha de corte" max={plantDate()} value={cut || latest || ''}
+            onChange={event => setCut(event.target.value)} />
+        </label>
+        {cut && <button type="button" className="button button--secondary" onClick={() => setCut('')}>Último avance</button>}
+      </>}
+    </div>
+    {!lot ? <EmptyState icon="table" title="Sin packing lists" message="Esta OT todavía no tiene un packing list registrado." action={productionAction} />
+      : current?.error ? <ApiErrorState error={current.error} retry={() => setRetry(value => value + 1)} />
+        : !data ? <SkeletonTable rows={5} />
+          : !data.exists_at_date ? <EmptyState icon="activity" title={cut ? 'Sin avance para este corte' : 'Avance pendiente de confirmar'}
+            message={cut ? 'Elige una fecha posterior para consultar el avance de este lote.' : 'El avance aparecerá cuando se confirme el control de este packing list.'}
+            action={cut ? undefined : productionAction} />
+            : <OrderPackingSheet key={lot.id} rows={data.rows.filter(row => row.included)} summary={data.summary} name={lot.name} />}
+  </section>
+}
+
+export function OrderShareActions({ orderId }: { orderId: number }) {
+  const [shareTrigger, setShareTrigger] = useState<HTMLButtonElement | null>(null)
+  const [copyStatus, setCopyStatus] = useState<'idle' | 'copying' | 'copied'>('idle')
+
   async function copyLink(trigger: HTMLButtonElement) {
     setCopyStatus('copying')
     try {
@@ -140,54 +168,30 @@ export function OrderPackingProgress({ orderId, lots, canShare, productionAction
         }
       }
     } catch {
-      // Link settings let the user retry or select the URL if the clipboard is unavailable.
+      // The link settings also let the administrator copy it manually.
     }
     setCopyStatus('idle')
     setShareTrigger(trigger)
   }
 
-  return <section className="ot-progress" aria-labelledby="ot-packing-title">
-    <div className="ot-progress__toolbar">
-      <h2 id="ot-packing-title">Packing list</h2>
-      {lot && <>
-        <select aria-label="Lote" value={lot.id} onChange={event => {
-          setLotId(Number(event.target.value))
-          setCut('')
-          setSearch('')
-        }}>
-          {lots.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-        </select>
-        <label className="ot-progress__cut"><span>Corte</span>
-          <input type="date" aria-label="Fecha de corte" max={plantDate()} value={cut || latest || ''}
-            onChange={event => setCut(event.target.value)} />
-        </label>
-        {cut && <button type="button" className="button button--secondary" onClick={() => setCut('')}>Último avance</button>}
-        {canShare && <div className="ot-progress__share">
-          <button type="button" className="button button--secondary ot-progress__copy" disabled={copyStatus === 'copying'}
-            onClick={event => void copyLink(event.currentTarget)}>
-            <Icon name={copyStatus === 'copied' ? 'check' : 'external'} />
-            <span aria-live="polite">{copyStatus === 'copied' ? 'Enlace copiado' : 'Copiar enlace'}</span>
-          </button>
-          <button type="button" className="button button--secondary ot-progress__share-settings" aria-label="Configurar enlace de la OT"
-            title="Configurar enlace de la OT" disabled={copyStatus === 'copying'}
-            onClick={event => { setCopyStatus('idle'); setShareTrigger(event.currentTarget) }}>
-            <Icon name="chevronDown" />
-          </button>
-        </div>}
-      </>}
+  return <>
+    <div className="ot-progress__share">
+      <button type="button" className="button button--secondary ot-progress__copy" disabled={copyStatus === 'copying'}
+        onClick={event => void copyLink(event.currentTarget)}>
+        <Icon name={copyStatus === 'copied' ? 'check' : 'external'} />
+        <span aria-live="polite">{copyStatus === 'copied' ? 'Enlace copiado' : 'Copiar enlace'}</span>
+      </button>
+      <button type="button" className="button button--secondary ot-progress__share-settings" aria-label="Configurar enlace de la OT"
+        title="Configurar enlace de la OT" disabled={copyStatus === 'copying'}
+        onClick={event => { setCopyStatus('idle'); setShareTrigger(event.currentTarget) }}>
+        <Icon name="chevronDown" />
+      </button>
     </div>
-    {!lot ? <EmptyState icon="table" title="Sin packing lists" message="Esta OT todavía no tiene un packing list registrado." action={productionAction} />
-      : current?.error ? <ApiErrorState error={current.error} retry={() => setRetry(value => value + 1)} />
-        : !data ? <SkeletonTable rows={5} />
-          : !data.exists_at_date ? <EmptyState icon="activity" title={cut ? 'Sin avance para este corte' : 'Avance pendiente de confirmar'}
-            message={cut ? 'Elige una fecha posterior para consultar el avance de este lote.' : 'El avance aparecerá cuando se confirme el control de este packing list.'}
-            action={cut ? undefined : productionAction} />
-            : <PackingSheet data={data} name={lot.name} search={search} setSearch={setSearch} />}
     {shareTrigger && <Modal label="Compartir OT" returnFocus={shareTrigger} onClose={() => setShareTrigger(null)} closeOnBackdrop dialogClassName="ot-progress__share-dialog">
       <div className="ot-progress__dialog-actions">
         <button type="button" className="button button--secondary" aria-label="Cerrar" onClick={() => setShareTrigger(null)}><Icon name="close" /></button>
       </div>
       <OrderProgressAccessPanel orderId={orderId} />
     </Modal>}
-  </section>
+  </>
 }

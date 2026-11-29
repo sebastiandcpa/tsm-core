@@ -11,7 +11,8 @@ import { ProgressBar } from '../../shared/ui/ProgressBar'
 import { SectionHeading } from '../../shared/ui/SectionHeading'
 import { StatusBadge } from '../../shared/ui/StatusBadge'
 import { CoverEditor, DEFAULT_HEADER_COVER, type HeaderCover } from './components/OrderEditorialHeader'
-import { OrderPackingProgress } from './components/OrderPackingProgress'
+import { OrderPackingProgress, OrderShareActions } from './components/OrderPackingProgress'
+import { OrderDetailHeader, OrderDetailIndicators, OrderDetailTabs, orderDetailTabs, type OrderDetailSection } from './components/OrderDetailChrome'
 import { saveOrderHeaderPhoto } from './api'
 import { OrderHistoryList } from './components/OrderHistoryList'
 import { OrderIncidentList } from './components/OrderIncidentList'
@@ -22,7 +23,6 @@ import {
 } from './components/ImportantMessage'
 import { OrderPersonnelReader } from './components/OrderPersonnelReader'
 import { Modal, useDialogChrome } from '../../shared/ui/Modal'
-import { useTablistKeys, tabStop } from '../../shared/ui/useTablistKeys'
 import {
   deleteOrderMessage,
   getOrderWorkspace,
@@ -61,21 +61,8 @@ import type {
   WorkspaceEvent,
 } from './types'
 
-type Tab = 'summary' | 'production' | 'progress' | 'lots' | 'personnel' | 'labor' | 'photos' | 'plans' | 'other' | 'messages' | 'history' | 'incidents'
+type Tab = OrderDetailSection | 'messages'
 type DocumentCategory = 'planos' | 'otros'
-
-const TABS: { id: Tab; label: string; icon: IconName }[] = [
-  { id: 'summary', label: 'Resumen', icon: 'info' },
-  { id: 'production', label: 'Producción', icon: 'production' },
-  { id: 'progress', label: 'Avance de producción', icon: 'activity' },
-  { id: 'photos', label: 'Fotografías', icon: 'image' },
-  { id: 'personnel', label: 'Personal asignado', icon: 'people' },
-  { id: 'labor', label: 'Horas hombre', icon: 'timer' },
-  { id: 'plans', label: 'Planos', icon: 'ruler' },
-  { id: 'other', label: 'Otros documentos', icon: 'folder' },
-  { id: 'incidents', label: 'Incidencias', icon: 'warning' },
-  { id: 'history', label: 'Historial de cambios', icon: 'history' },
-]
 
 const TAB_DESCRIPTIONS: Partial<Record<Tab, string>> = {
   photos: 'Evidencia publicada de la OT, agrupada por el día en que se tomó.',
@@ -88,7 +75,7 @@ const TAB_DESCRIPTIONS: Partial<Record<Tab, string>> = {
 }
 
 function tabHeading(tab: Tab) {
-  const entry = TABS.find((item) => item.id === tab)
+  const entry = orderDetailTabs.find((item) => item.id === tab)
   if (!entry) return null
   return <SectionHeading
     variant="inset"
@@ -106,9 +93,7 @@ const DOCUMENT_ACCEPT = '.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.dwg,.dxf,.txt,.c
 
 const SECTION_ALIASES: Record<Tab, string[]> = {
   summary: ['summary', 'resumen'],
-  production: ['lots', 'avance_por_lote'],
   progress: ['lots', 'avance_por_lote'],
-  lots: ['lots', 'avance_por_lote'],
   personnel: ['personnel', 'personal'],
   labor: ['labor', 'tareo', 'horas'],
   photos: ['photos', 'fotografias'],
@@ -170,8 +155,7 @@ function tabAllowed(tab: Tab, access: ContentAccess) {
 }
 
 function sectionTab(section: string | null, category: string | null): Tab | null {
-  if (section === 'scope' || section === 'alcance') return 'production'
-  if (section === 'progress' || section === 'avance') return 'progress'
+  if (section === 'scope' || section === 'alcance' || section === 'progress' || section === 'avance') return 'progress'
   if (section === 'dates' || section === 'summary' || section === 'resumen') return 'summary'
   if (section === 'photos') return 'photos'
   if (section === 'documents') return category === 'otros' ? 'other' : 'plans'
@@ -309,7 +293,6 @@ function OrderWorkspaceView({ orderId, renderHeader }: { orderId: number; render
   const [activityTrigger, setActivityTrigger] = useState<HTMLElement | null>(null)
   const [deletingMessageId, setDeletingMessageId] = useState<number | null>(null)
   const activityDialogRef = useRef<HTMLElement>(null)
-  const tablistKeys = useTablistKeys()
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState<Error | null>(null)
@@ -598,11 +581,8 @@ function OrderWorkspaceView({ orderId, renderHeader }: { orderId: number; render
   const plans = access.documents ? documentRows(workspace.documents?.planos ?? null) : []
   const otherDocuments = access.documents ? documentRows(workspace.documents?.otros ?? null) : []
   const hasPackingProgress = canReadPackingProgress && order.production_mode !== 'SIMPLE'
-  const shownTabs = TABS.filter(entry => tabAllowed(entry.id, access)
-    && (entry.id !== 'labor' || canViewLabor)
-    && (entry.id !== 'progress' || hasPackingProgress))
-    .map(entry => entry.id === 'production' && hasPackingProgress ? { ...entry, label: 'Alcance', icon: 'box' as const } : entry)
-  const activeTab = tab && shownTabs.some(entry => entry.id === tab) ? tab : hasPackingProgress ? 'progress' : 'summary'
+  const shownTabs = orderDetailTabs.filter(entry => tabAllowed(entry.id, access) && (entry.id !== 'labor' || canViewLabor))
+  const activeTab = shownTabs.find(entry => entry.id === tab)?.id ?? (hasPackingProgress ? 'progress' : 'summary')
   const publishedDriveIds: Record<DrivePickerMode, string[]> = {
     photos: photos.map((photo) => photo.drive_file_id).filter((id): id is string => Boolean(id)),
     drawings: plans.map((document) => document.drive_file_id).filter((id): id is string => Boolean(id)),
@@ -611,7 +591,7 @@ function OrderWorkspaceView({ orderId, renderHeader }: { orderId: number; render
   const personnelError = sectionError(workspace, 'personnel')
   const personnelPositionError = namedSectionError(workspace, 'personnel_positions')
   const photosError = sectionError(workspace, 'photos')
-  const lotsError = sectionError(workspace, 'lots')
+  const lotsError = sectionError(workspace, 'progress')
 
   function renderPersonnel() {
     return <SectionBoundary error={personnelError} refreshing={refreshing} retry={retrySection}>
@@ -832,36 +812,21 @@ function OrderWorkspaceView({ orderId, renderHeader }: { orderId: number; render
 
   function content() {
     const tab = activeTab
+    if (tab === 'progress' && !hasPackingProgress) return renderProduction()
     if (tab === 'progress') return <SectionBoundary error={lotsError} refreshing={refreshing} retry={retrySection}>
-      <OrderPackingProgress orderId={order.id} lots={tracking.lots} canShare={canShareProgress}
+      <OrderPackingProgress orderId={order.id} lots={tracking.lots}
         productionAction={capabilities.open_production && <Link className="button button--secondary" to={productionOrderPath(order.number)}>
           Abrir producción
         </Link>} />
     </SectionBoundary>
     if (tab === 'summary') {
       return <OrderReader label="Consultar expediente de la OT" className="ot-summary-reader" items={[
-        { id: 'information', label: 'Suministro y entrega', meta: 'Suministro, cantidad y destino', icon: 'info', content: <>
-          <OrderSummaryPanel order={order} section="information" />
-          <dl className="ot-workspace__indicators" aria-label="Indicadores de la OT">
-            {order.production_mode === 'SIMPLE' && order.simple_summary
-              ? <div><dt>Entregables terminados</dt><dd>{order.simple_summary.done} / {order.simple_summary.total}</dd></div>
-              : <>
-                <div><dt>Avance general</dt><dd>{tracking.overall_progress.toFixed(1)}%
-                  <ProgressBar value={tracking.overall_progress} label="Avance general" showLabel={false} />
-                </dd></div>
-                <div><dt>Lotes</dt><dd>{lotsError ? '—' : tracking.lot_count}</dd></div>
-                <div><dt>Elementos completados</dt><dd>{tracking.completed_count} / {tracking.component_count}</dd></div>
-                <div><dt>Personal asignado</dt><dd>{personnelError ? '—' : tracking.personnel.length}</dd></div>
-              </>}
-          </dl>
-          <Link className="ot-workspace__catalog" to={catalogPath}>Volver al catálogo</Link>
-        </> },
+        { id: 'information', label: 'Suministro y entrega', meta: 'Suministro, cantidad y destino', icon: 'info', content: <OrderSummaryPanel order={order} section="information" /> },
         { id: 'dates', label: 'Fechas', meta: 'Documento, fabricación y despacho', icon: 'calendar', content: <><OrderSummaryPanel order={order} section="dates" />{canDispatch && <OrderDispatchForm key={numericOrderId} orderId={numericOrderId} onChanged={() => { void refreshWorkspace().catch(() => setMutationError(new Error('El despacho se guardó. Recarga la OT para actualizar sus fechas.'))) }} />}</> },
         { id: 'origin', label: 'Documento de origen', meta: 'Referencia, Sub-OT y características', icon: 'document', content: <OrderOriginSection origin={order.origin} orderClient={order.client} inOverview editPath={capabilities.edit_ot ? orderEditPath(order.number) : null} /> },
         ...(canViewLabor ? [{ id: 'hours', label: 'Horas registradas', meta: 'Tareo y esfuerzo de la OT', icon: 'timer' as IconName, content: <OrderLaborCard orderId={order.id} /> }] : []),
       ]} />
     }
-    if (tab === 'production' || tab === 'lots') return renderProduction()
     if (tab === 'labor' && canViewLabor) {
       return <OrderLaborTab orderId={order.id} presentation="reader" />
     }
@@ -934,30 +899,27 @@ function OrderWorkspaceView({ orderId, renderHeader }: { orderId: number; render
   const hasCover = Boolean(coverPhoto.src)
 
   return <article className="page-stack order-workspace-page ot-detail ot-workspace" aria-labelledby="order-title">
-    {renderHeader ? renderHeader(headerData) : <header className="ot-workspace__header">
-      <div className="ot-workspace__identity">
-        <div className="ot-workspace__title"><h1 id="order-title">OT {order.number}</h1><StatusBadge status={order.status} /></div>
-        <p><span>{headerData.description}</span><span aria-hidden="true">·</span><span>{headerData.client}</span></p>
-      </div>
-      <div className="ot-workspace__actions">
+    {renderHeader ? renderHeader(headerData) : <OrderDetailHeader number={order.number} status={order.status}
+      description={headerData.description} client={headerData.client} notice={coverNotice}
+      actions={<>
+        <Link className="button button--secondary ot-workspace__icon-action" aria-label="Volver al catálogo" title="Volver al catálogo" to={catalogPath}><Icon name="back" /></Link>
+        {canShareProgress && <OrderShareActions orderId={order.id} />}
         {headerActions}
-        {hasCover && <button type="button" className="button button--secondary ot-workspace__icon-action"
-          aria-label="Ver foto de referencia" title="Ver foto de referencia" onClick={event => setCoverPreviewTrigger(event.currentTarget)}>
-          <Icon name="image" />
-        </button>}
         {capabilities.edit_header_photo && <button type="button" className="button button--secondary ot-workspace__icon-action"
           aria-label={hasCover ? 'Cambiar foto' : 'Elegir foto de referencia'} title={hasCover ? 'Cambiar foto' : 'Elegir foto de referencia'}
           onClick={event => setCoverEditorTrigger(event.currentTarget)}><Icon name="image" /></button>}
-      </div>
-      {coverNotice && <p className="ot-workspace__notice" role="status">{coverNotice}</p>}
-    </header>}
+      </>} photo={coverPhoto.src && <button type="button" className="ot-workspace__cover"
+        aria-label="Ver foto de referencia" title="Ver foto de referencia" onClick={event => setCoverPreviewTrigger(event.currentTarget)}>
+        <img src={coverPhoto.src} alt="" style={{ objectPosition: `${coverPhoto.x}% ${coverPhoto.y}%`, transform: `scale(${coverPhoto.zoom / 100})`,
+          transformOrigin: `${coverPhoto.x}% ${coverPhoto.y}%` }} />
+      </button>}>
+      <OrderDetailIndicators progress={headerData.progress} lots={headerData.lots} personnel={headerData.personnel}
+        completed={headerData.simpleSummary?.done ?? headerData.completed} total={headerData.simpleSummary?.total ?? headerData.total}
+        simple={order.production_mode === 'SIMPLE'} packing={tracking.packing_metrics} />
+    </OrderDetailHeader>}
 
     <div className="ot-detail__workspace">
-    <div className="ot-detail__navigation">
-    <div className="ot-detail__tabs" role="tablist" aria-orientation="horizontal" aria-label="Contenido de la OT" onKeyDown={tablistKeys}>{shownTabs.map((entry) => <button id={`order-tab-${entry.id}`} type="button" role="tab" tabIndex={tabStop(activeTab === entry.id)} aria-controls="order-workspace-panel" aria-selected={activeTab === entry.id} onClick={() => selectTab(entry.id)} className={`ot-detail__tab ${activeTab === entry.id ? 'is-active' : ''}`} key={entry.id}><Icon name={entry.icon} />{entry.label}</button>)}</div>
-    <label className="ot-detail__section-picker">Consultar sección<select aria-label="Sección de la OT" value={activeTab} onChange={(event) => selectTab(event.target.value as Tab)}>{shownTabs.map((entry) => <option value={entry.id} key={entry.id}>{entry.label}</option>)}</select></label>
-    {capabilities.generate_photo_report && <Link className="ot-detail__reports-entry" to={orderReportsPath(order.number)}><Icon name="reports" /><span>Informes de la OT</span><Icon name="chevron" /></Link>}
-    </div>
+    <OrderDetailTabs tabs={shownTabs} active={activeTab} onSelect={selectTab} />
 
     <div id="order-workspace-panel" className={`ot-detail__panel ot-detail__panel--${activeTab}`} role="tabpanel" aria-labelledby={`order-tab-${activeTab}`}>
       <div key={activeTab} className="ot-detail__section">{content()}</div>
