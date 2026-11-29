@@ -10,6 +10,7 @@ from models.produccion import utc_now
 from services import order_progress_access as order_access
 from services import packing_progress_service as progress
 from services import packing_progress_sharing as sharing
+from services import production_day
 from utils.production_lifecycle_guard import production_write_guard
 
 
@@ -21,6 +22,29 @@ def register_packing_progress_routes(bp, api_error, permission_required):
     def bearer_token():
         authorization = request.authorization
         return authorization.token or '' if authorization and authorization.type == 'bearer' else ''
+
+    @bp.get('/production/orders/<int:order_id>/jornada')
+    @permission_required('production.order.view')
+    def read_production_day(order_id):
+        try:
+            response = jsonify(data=production_day.read(order_id, request.args.get('date')))
+            response.headers['Cache-Control'] = 'no-store'
+            return response
+        except progress.ProgressError as error:
+            return failure(error)
+
+    @bp.post('/production/orders/<int:order_id>/jornada')
+    @permission_required('production.edit')
+    @production_write_guard('order', 'order_id')
+    def change_production_day(order_id):
+        try:
+            result = production_day.change(order_id, request.get_json(silent=True), current_user)
+            db.session.commit()
+            return jsonify(data=result)
+        except progress.ProgressError as error:
+            return failure(error)
+        except (IntegrityError, OperationalError):
+            return failure(progress.ProgressError('Guardado simultáneo. Recarga la jornada y vuelve a intentar.', 409))
 
     @bp.get('/production/orders/<int:order_id>/packing-lists/<int:pl_id>/avance')
     @permission_required('production.order.view')
@@ -74,8 +98,10 @@ def register_packing_progress_routes(bp, api_error, permission_required):
             return failure(progress.ProgressError('Hubo otro cambio. Actualiza la página y vuelve a intentarlo.', 409))
 
     @bp.route('/production/orders/<int:order_id>/avance/acceso', methods=['GET', 'POST'])
-    @permission_required('production.edit')
+    @permission_required('ot.view')
     def manage_order_progress_access(order_id):
+        if not current_user.has_role('administrador_sistema'):
+            return api_error('PERMISSION_DENIED', 'Solo un administrador puede compartir el enlace de la OT.', 403)
         try:
             if request.method == 'POST':
                 order_access.manage(order_id, request.get_json(silent=True), current_user)

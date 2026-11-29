@@ -89,7 +89,7 @@ describe('Packing List API integration', () => {
 
     await actor.upload(container.querySelector<HTMLInputElement>('input[type="file"]')!, new File(['xlsx'], '2026-0007.xlsx'))
     const save = await screen.findByRole('button', { name: 'Importar' })
-    expect((screen.getByLabelText('Nombre del packing list') as HTMLInputElement).value).toBe('2026-0007')
+    expect((screen.getByLabelText('Nombre del packing list') as HTMLInputElement).value).toBe('Lote 1')
     expect(screen.queryByLabelText(/Estructuras a fabricar/)).toBeNull()
     expect(fetchMock).not.toHaveBeenCalled()
     await actor.type(screen.getByLabelText('Site'), 'Taller')
@@ -101,7 +101,7 @@ describe('Packing List API integration', () => {
     expect(fetchMock.mock.calls[0][0]).toBe('/api/produccion/packing_lists/importar')
     const request = JSON.parse(String(fetchMock.mock.calls[0][1]?.body))
     expect(request).toMatchObject({
-      ot_id: 7, nombre: '2026-0007', source_file: { base64: 'ZXhjZWw=' },
+      ot_id: 7, nombre: 'Lote 1', source_file: { base64: 'ZXhjZWw=' },
       componentes: [{ cantidad: 2, peso_total_kg: 32.61 }],
       import_meta: { avance_sin_ruta: true, site: 'Taller' },
     })

@@ -25,10 +25,11 @@ function reminderText(reminder: DueReminder) {
   return `Se avisa ${when} Fin doc. ${day(reminder.fin_doc)}${reminder.fin_doc_uncertain ? ' (fecha por confirmar)' : ''}.`
 }
 
-export function OrderNotificationMenu({ orderId, orderNumber, editPath }: {
+export function OrderNotificationMenu({ orderId, orderNumber, editPath, iconOnly = false }: {
   orderId: number
   orderNumber: string
   editPath: string | null
+  iconOnly?: boolean
 }) {
   const [open, setOpen] = useState(false)
   const [categories, setCategories] = useState<SubscriptionCategory[] | null>(null)
@@ -112,11 +113,13 @@ export function OrderNotificationMenu({ orderId, orderNumber, editPath }: {
     <button
       ref={triggerRef}
       type="button"
-      className={`button button--secondary${open ? ' is-active' : ''}`}
+      className={`button button--secondary${iconOnly ? ' ot-workspace__icon-action' : ''}${open ? ' is-active' : ''}`}
+      aria-label={iconOnly ? 'Avisos' : undefined}
+      title={iconOnly ? 'Avisos' : undefined}
       aria-expanded={open}
       aria-controls={panelId}
       onClick={() => setOpen((value) => !value)}
-    ><Icon name="bell" /> Avisos</button>
+    ><Icon name="bell" />{!iconOnly && ' Avisos'}</button>
     {open && <section id={panelId} className="order-notify__panel" aria-label={`Avisos de la OT ${orderNumber}`}>
       <header>
         <h2>Avisos de esta OT</h2>

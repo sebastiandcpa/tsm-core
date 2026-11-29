@@ -59,6 +59,7 @@ SIMPLE_PRODUCTION_REVISION = '20261017_0096'
 PHOTO_MANUAL_DESTINATIONS_REVISION = '20261019_0097'
 PACKING_PROGRESS_REVISION = '20261125_0099'
 ORDER_PROGRESS_ACCESS_REVISION = '20261127_0101'
+PRODUCTION_DAYS_REVISION = '20261129_0102'
 
 #: La revisión más antigua sobre la que esta versión del código puede servir.
 #: Por debajo, los modelos mapean sin condición columnas que la base no tiene
@@ -151,6 +152,7 @@ class SchemaCapabilities:
     supports_order_dispatch: bool = False
     supports_simple_production: bool = False
     supports_packing_progress: bool = False
+    supports_production_days: bool = False
 
 
 _capabilities_lock = Lock()
@@ -266,6 +268,7 @@ def _read_capabilities(engine):
         supports_photo_material_destinations=_at_least(revision, PHOTO_MATERIAL_DESTINATIONS_REVISION),
         supports_photo_manual_destinations=_at_least(revision, PHOTO_MANUAL_DESTINATIONS_REVISION),
         supports_packing_progress=_at_least(revision, PACKING_PROGRESS_REVISION),
+        supports_production_days=_at_least(revision, PRODUCTION_DAYS_REVISION),
         supports_photo_movement=_at_least(revision, PHOTO_MOVEMENT_REVISION),
         supports_labor_sheets=_at_least(revision, LABOR_SHEETS_REVISION),
         supports_labor_history=_at_least(revision, LABOR_HISTORY_REVISION),

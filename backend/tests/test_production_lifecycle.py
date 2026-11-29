@@ -1,7 +1,7 @@
 import pytest
 from sqlalchemy import text
 from db_config import db
-from models.catalogo_ot import CatalogoOT, CatalogoOTV5
+from models.catalogo_ot import CatalogoOT, CatalogoOTV5, utc_now
 from models.produccion import AvanceElementoProcesoV5, BitacoraOT, ComponenteOT, ProcesoProduccionV5
 from models.usuario import RolSistema, Usuario
 from services.production_execution_service import ProductionExecutionService as Execution
@@ -112,12 +112,22 @@ def test_live_work_must_be_finished_before_manual_completion(app, client, login,
     assert command(client, ids, 'complete-production').status_code == 409
 
 
-@pytest.mark.parametrize('state', ['COMPLETADA', 'CERRADA'])
+@pytest.mark.parametrize('state', ['COMPLETADA', 'CERRADA', 'CANCELADA'])
 def test_terminal_ot_blocks_legacy_and_new_production_writes(app, client, login, ids, lifecycle, state):
     with app.app_context():
-        lifecycle_row(ids['ot'], create=True).estado_operacional = state
+        row = lifecycle_row(ids['ot'], create=True)
+        row.estado_operacional = state
+        if state == 'CANCELADA':
+            row.motivo_cancelacion = 'Cancelación de prueba'
+            row.cancelada_por_nombre = 'Oficina'
+            row.fecha_cancelacion = utc_now()
         db.session.commit()
     login('editor')
+    workspace = client.get(f'/api/v1/production/orders/{ids["ot"]}')
+    assert workspace.status_code == 200
+    capabilities = workspace.get_json()['data']['capabilities']
+    assert capabilities['view'] is True
+    assert not any(capabilities[key] for key in ('edit', 'execute', 'configure_route'))
     requests = [
         ('post', '/api/produccion/packing_lists', {'ot_id': ids['ot'], 'nombre': 'Otro'}),
         ('put', f'/api/produccion/packing_lists/{ids["packing_list"]}', {'nombre': 'Otro'}),

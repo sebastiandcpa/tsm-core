@@ -29,7 +29,8 @@ export function OrderProgressAccessPanel({ orderId }: { orderId: number }) {
       const list = names.split(/[\n,]+/).map(name => name.trim()).filter(Boolean)
       const result = await postJson<{ data: OrderProgressAccess }>(path, { action, names: list })
       setAccess(result.data); setNames(result.data.names.join('\n'))
-      setNotice(action === 'save' ? 'Acceso de la OT guardado.' : 'Enlace y sesiones desactivados.')
+      setNotice(action === 'revoke' ? 'Enlace y sesiones desactivados.'
+        : result.data.token === access?.token ? 'Nombres autorizados guardados.' : 'Enlace de consulta generado.')
     } catch (reason) { setError(reason instanceof Error ? reason : new Error('No se pudo actualizar el enlace.')) }
     finally { setBusy(false) }
   }
@@ -52,11 +53,13 @@ export function OrderProgressAccessPanel({ orderId }: { orderId: number }) {
         <textarea placeholder={'Juan\nMaría\nJulián'} rows={3} maxLength={12000} required value={names} onChange={event => setNames(event.target.value)} />
       </label>
       <button type="submit" className="button button--primary" disabled={busy || !access || !names.trim()}>
-        {access?.active ? 'Guardar nombres' : 'Generar enlace de la OT'}
+        {access?.active ? 'Guardar nombres' : access?.expired ? 'Generar nuevo enlace' : 'Generar enlace de la OT'}
       </button>
     </form>
-    <p>Escribe un nombre por línea. El mismo enlace permite consultar los packing lists y los reportes asociados a la OT.</p>
+    <p>Escribe un nombre por línea. El enlace permite consultar los packing lists y los reportes de la OT durante 3 días desde su generación.</p>
+    {access?.expired && access.expires_at && <p>El enlace anterior venció el {reportClock(access.expires_at)} (hora de Lima).</p>}
     {url && <div className="packing-sharing__issued">
+      {access?.expires_at && <p>Vence el <time dateTime={access.expires_at}>{reportClock(access.expires_at)}</time> (hora de Lima).</p>}
       <label className="field"><span>Enlace para el cliente</span><input readOnly value={url} onFocus={event => event.currentTarget.select()} /></label>
       {navigator.clipboard && <button type="button" className="button button--secondary" onClick={async () => {
         try { await navigator.clipboard.writeText(url); setNotice('Enlace copiado.') }

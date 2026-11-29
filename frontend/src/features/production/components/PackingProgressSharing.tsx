@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { getJson, postJson } from '../../../shared/api/client'
-import { useCan } from '../../../shared/session'
+import { useCan, useSession } from '../../../shared/session'
 import { ApiErrorNotice } from '../../../shared/ui/PageState'
 import { plantDate, sharedPagePath, sharingPath, type ProgressSharingSettings } from '../packingProgress'
 import { OrderProgressAccessPanel } from './OrderProgressAccessPanel'
@@ -8,6 +8,8 @@ import { OrderProgressAccessPanel } from './OrderProgressAccessPanel'
 export function PackingProgressSharing({ orderId, packingListId }: { orderId: number; packingListId: number }) {
   const path = sharingPath(orderId, packingListId)
   const canPrepareReport = useCan('reports.generate')
+  const user = useSession()
+  const canShareProgress = Boolean(user?.roles.includes('administrador_sistema') && user.permissions.includes('ot.view'))
   const [settings, setSettings] = useState<ProgressSharingSettings | null>(null)
   const [label, setLabel] = useState('')
   const [issued, setIssued] = useState('')
@@ -87,6 +89,6 @@ export function PackingProgressSharing({ orderId, packingListId }: { orderId: nu
         <button className="button button--secondary" disabled={busy} type="button" onClick={() => manage({ action: 'remove_report', date: report.date })}>Retirar enlace</button>
       </li>)}</ul>}
     </div>
-    <OrderProgressAccessPanel key={orderId} orderId={orderId} />
+    {canShareProgress && <OrderProgressAccessPanel key={orderId} orderId={orderId} />}
   </section>
 }

@@ -4,6 +4,17 @@ export const stateLabels = { pending: 'Pendiente', enabled: 'Habilitado', proces
 export type PieceState = keyof typeof stateLabels
 export const columnStates: PieceState[] = ['enabled', 'process', 'pending', 'ready', 'galvanized', 'complete']
 export type Counts = Record<PieceState, number>
+export interface ProductionMove { id: string; from: PieceState; to: PieceState; quantity: number }
+export const productionTransitions: Record<PieceState, readonly PieceState[]> = {
+  pending: ['enabled', 'process'], enabled: ['process', 'ready'], process: ['ready'],
+  ready: ['galvanized', 'complete'], galvanized: ['complete'], complete: [],
+}
+
+interface ProductionDayDraft { base_version: number; packing_version: number; moves: ProductionMove[] }
+export interface ProductionDay {
+  date: string; today: string; version: number; drafts: Record<string, ProductionDayDraft>
+  closed_at: string | null; updated_at: string | null; open_dates: string[]
+}
 export interface ProgressRow {
   id: string; code: string; description: string; location: string; profile: string; material: string
   quantity: number; weight: string | null; unit_weight: string | null; included: boolean; perneria: boolean; counts: Counts
@@ -40,7 +51,9 @@ export interface SharedPackingProgress {
   client?: string; structures?: number
 }
 
-export interface OrderProgressAccess { active: boolean; names: string[]; token: string | null }
+export interface OrderProgressAccess {
+  active: boolean; expired: boolean; expires_at: string | null; names: string[]; token: string | null
+}
 export interface OrderProgressLogin {
   id: number; name: string; ip: string | null; user_agent: string
   started_at: string; expires_at: string; ended_at: string | null
@@ -77,6 +90,31 @@ export function saveSharedPackingProgress(token: string, payload: Record<string,
 }
 export function getPackingProgress(orderId: number, plId: number, asOf = '', signal?: AbortSignal) {
   return getJson<{ data: PackingProgress }>(`${progressPath(orderId, plId)}/avance${asOf ? `?as_of=${asOf}` : ''}`, signal)
+}
+const productionDayPath = (orderId: number) => `/api/v1/production/orders/${orderId}/jornada`
+export function getProductionDay(orderId: number, date: string, signal?: AbortSignal) {
+  return getJson<{ data: ProductionDay }>(`${productionDayPath(orderId)}?date=${encodeURIComponent(date)}`, signal)
+}
+export function changeProductionDay(orderId: number, day: ProductionDay, command:
+  { action: 'close' } | { action: 'discard'; packing_id: number } | (ProductionDayDraft & { action: 'save'; packing_id: number })) {
+  return postJson<{ data: ProductionDay }>(productionDayPath(orderId), { ...command, date: day.date, expected_version: day.version })
+}
+
+export function previewProductionMoves(rows: ProgressRow[], moves: ProductionMove[]) {
+  const changes = new Map<string, ProgressRow>()
+  const base = new Map(rows.map(row => [row.id, row]))
+  for (const move of moves) {
+    const row = changes.get(move.id) ?? base.get(move.id)
+    if (!row?.included || !productionTransitions[move.from]?.includes(move.to)
+      || !Number.isSafeInteger(move.quantity) || move.quantity <= 0 || move.quantity > row.counts[move.from]) {
+      return null
+    }
+    const counts = { ...row.counts }
+    counts[move.from] -= move.quantity
+    counts[move.to] += move.quantity
+    changes.set(row.id, { ...row, counts })
+  }
+  return rows.map(row => changes.get(row.id) ?? row)
 }
 export function savePackingProgress(orderId: number, plId: number, payload: Record<string, unknown>) {
   return postJson<{ data: PackingProgress }>(`${progressPath(orderId, plId)}/avance`, payload)

@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
 import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { OperationalMatrix, type ProductionExecutionTarget } from './components/OperationalMatrix'
 import { ProductionPanel } from './components/ProductionPanel'
-import { summarizeDraft, type PackingProgress, type ProgressRow } from './packingProgress'
+import { plantDate, summarizeDraft, type PackingProgress, type ProductionDay, type ProgressRow } from './packingProgress'
 import type { ProductionOrderComponent, ProductionOrderWorkspace } from './types'
 
 const processColumns = [
@@ -329,7 +330,13 @@ describe('ProductionPanel · packing list', () => {
       if (url === '/api/v1/production/orders/77?packing_list_id=42') {
         return json({ data: { ...payload, selected_packing_list: { ...selectedPackingList, id: 42, name: 'PL Secundario' } } })
       }
-      if (url.endsWith('/sources')) return json({ data: [] })
+      if (url.startsWith('/api/v1/production/orders/77/jornada?date=')) {
+        const date = new URLSearchParams(url.split('?')[1]).get('date') ?? ''
+        const data: ProductionDay = {
+          date, today: plantDate(), version: 0, drafts: {}, closed_at: null, updated_at: null, open_dates: [],
+        }
+        return json({ data })
+      }
       if (url.endsWith('/avance')) {
         const secondary = url.includes('/42/')
         const rows: ProgressRow[] = [{
@@ -354,30 +361,38 @@ describe('ProductionPanel · packing list', () => {
 
   it('opens the state sheet directly even when the order has a published route', async () => {
     const fetchMock = stubWorkspace(true)
-    render(<ProductionPanel orderId={77} />)
+    const actor = userEvent.setup()
+    render(<MemoryRouter><ProductionPanel orderId={77} /></MemoryRouter>)
 
-    const ready = await screen.findByLabelText('Listo M-6')
-    fireEvent.change(ready, { target: { value: '8' } })
-    expect(screen.getByLabelText('Pendiente M-6').textContent).toBe('2')
-    expect(within(screen.getByRole('region', { name: 'Distribución por cantidad' })).getByText('80.00 %')).toBeTruthy()
+    await actor.click(await screen.findByRole('button', { name: 'Editar M-6' }))
+    const target = within(screen.getByRole('combobox', { name: 'Hacia' }))
+    expect(target.getAllByRole('option').map(option => option.textContent)).toEqual(['Habilitado', 'En proceso'])
+    fireEvent.change(screen.getByRole('spinbutton', { name: 'Cantidad' }), { target: { value: '8' } })
+    await actor.click(screen.getByRole('button', { name: 'Aplicar' }))
+    expect(within(screen.getByRole('row', { name: /M-6/ })).getByText('2')).toBeTruthy()
+    expect(within(screen.getByRole('region', { name: 'Distribución por cantidad' })).getByText('8')).toBeTruthy()
+    expect((screen.getByRole('button', { name: 'Guardar borrador' }) as HTMLButtonElement).disabled).toBe(false)
     expect(screen.queryByRole('button', { name: 'Procesos' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Registrar avance por lote' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Acciones del elemento M-6' })).toBeNull()
     expect(fetchMock.mock.calls.map(([input]) => String(input))).toEqual([
       '/api/v1/production/orders/77',
+      `/api/v1/production/orders/77/jornada?date=${plantDate()}`,
       '/api/v1/production/orders/77/packing-lists/41/avance',
-      '/api/v1/production/orders/77/packing-lists/41/sources',
     ])
   })
 
   it('loads the selected packing list and respects read-only permission', async () => {
     stubWorkspace(false)
-    render(<ProductionPanel orderId={77} />)
-    expect((await screen.findByLabelText('Listo M-6') as HTMLInputElement).disabled).toBe(true)
-    expect(screen.queryByRole('button', { name: 'Administrar Packing Lists' })).toBeNull()
+    render(<MemoryRouter><ProductionPanel orderId={77} /></MemoryRouter>)
+    expect(await screen.findByRole('rowheader', { name: 'M-6' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Editar M-6' })).toBeNull()
+    expect(screen.queryByText('Gestionar producción')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Cerrar jornada' })).toBeNull()
 
-    await userEvent.click(screen.getByRole('button', { name: /PL Secundario/ }))
-    expect((await screen.findByLabelText('Listo S-2') as HTMLInputElement).disabled).toBe(true)
-    expect(screen.queryByLabelText('Listo M-6')).toBeNull()
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Lote' }), '42')
+    expect(await screen.findByRole('rowheader', { name: 'S-2' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Editar S-2' })).toBeNull()
+    expect(screen.queryByRole('rowheader', { name: 'M-6' })).toBeNull()
   })
 })

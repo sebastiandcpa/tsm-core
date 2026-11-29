@@ -93,6 +93,23 @@ function OrderDomainView({ domain, numericId }: { domain: Domain; numericId: num
   if (!order) return null
 
   const progress = order.progress.warehouse
+  const activityAction = <button
+    type="button"
+    className={`button button--secondary production-edit-header__activity ${activityOpen ? 'is-active' : ''}`}
+    aria-haspopup="dialog"
+    aria-expanded={activityOpen}
+    onClick={(event) => { activityTrigger.current = event.currentTarget; setActivityOpen(true) }}
+  ><Icon name="message" /> Centro de actividad</button>
+  const activityDrawer = activityOpen && <OrderActivityDrawer key={order.id} orderId={order.id}
+    returnFocus={activityTrigger.current} onClose={() => setActivityOpen(false)} />
+
+  if (domain === 'production' && order.production_mode !== 'SIMPLE') {
+    return <article className="page-stack domain-order-page domain-order-page--production production-day-page" aria-labelledby="domain-order-title">
+      <ProductionPanel key={order.id} orderId={order.id} activityAction={activityAction}
+        onChanged={() => setReloadKey(key => key + 1)} />
+      {activityDrawer}
+    </article>
+  }
 
   return (
     <article className={`page-stack domain-order-page domain-order-page--${domain}${order.production_mode === 'SIMPLE' ? ' domain-order-page--simple' : ''}`} aria-labelledby="domain-order-title">
@@ -124,15 +141,7 @@ function OrderDomainView({ domain, numericId }: { domain: Domain; numericId: num
             </Link>
             {
 }
-            {domain === 'production' && <button
-              type="button"
-              className={`button button--secondary production-edit-header__activity ${activityOpen ? 'is-active' : ''}`}
-              aria-haspopup="dialog"
-              aria-expanded={activityOpen}
-              onClick={(event) => { activityTrigger.current = event.currentTarget; setActivityOpen(true) }}
-            >
-              <Icon name="message" /> Centro de actividad
-            </button>}
+            {domain === 'production' && activityAction}
           </aside>
         </div>
 
@@ -150,21 +159,17 @@ function OrderDomainView({ domain, numericId }: { domain: Domain; numericId: num
       </header>
 
       <section className="object-workspace" aria-label={config.title}>
-        {domain === 'production' && <ProductionLifecycleActions key={order.id} orderId={order.id} reloadKey={reloadKey} onChanged={() => setReloadKey((key) => key + 1)} onLocked={setProductionLocked} hasUnsavedChanges={productionDirty} />}
+        {domain === 'production' && <ProductionLifecycleActions key={order.id} orderId={order.id} reloadKey={reloadKey}
+          onChanged={() => setReloadKey(key => key + 1)} onLocked={setProductionLocked} hasUnsavedChanges={productionDirty} />}
         {domain === 'production' ? order.production_mode === 'SIMPLE'
           ? <SimpleProductionPanel key={`${order.id}:${productionLocked}`} orderId={order.id} orderNumber={order.number} onChanged={() => setReloadKey((key) => key + 1)} onDirtyChange={setProductionDirty} />
-          : <ProductionPanel key={order.id} orderId={order.id} locked={productionLocked} onChanged={() => setReloadKey((key) => key + 1)} onDirtyChange={setProductionDirty} />
+          : null
           : <SupplyPanel key={order.id} otId={order.id} onChanged={() => setReloadKey((key) => key + 1)} />}
       </section>
 
       {
 }
-      {domain === 'production' && activityOpen && <OrderActivityDrawer
-        key={order.id}
-        orderId={order.id}
-        returnFocus={activityTrigger.current}
-        onClose={() => setActivityOpen(false)}
-      />}
+      {domain === 'production' && activityDrawer}
     </article>
   )
 }

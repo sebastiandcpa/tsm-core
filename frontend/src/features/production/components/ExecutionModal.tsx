@@ -16,11 +16,13 @@ export function ExecutionModal({
   returnFocus,
   onChanged,
   onClose,
+  assignOnOpen = false,
 }: {
   target: ProductionExecutionTarget
   returnFocus: HTMLButtonElement | null
   onChanged: () => void
   onClose: () => void
+  assignOnOpen?: boolean
 }) {
   const dialog = useRef<HTMLDivElement>(null)
   const titleId = useId()
@@ -77,6 +79,7 @@ export function ExecutionModal({
           progressId={target.progressId}
           heading={`${target.componentCode} · ${target.processName}`}
           titleId={titleId}
+          assignOnOpen={assignOnOpen}
           onChanged={onChanged}
           onClose={onClose}
         />

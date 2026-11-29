@@ -81,6 +81,7 @@ from services.user_presence_service import (
     record_heartbeat,
     record_sign_out,
 )
+from services.production_lifecycle import is_closed_state, lifecycle_state
 from services.standby_service import StandbyError
 from controllers.production_execution_controller import register_execution_routes
 from controllers.general_production_report_controller import register_general_report_routes
@@ -898,16 +899,19 @@ def production_order_resource(order_id):
             'El Packing List no pertenece a esta orden.',
             404,
         )
+    production_open = not is_closed_state(lifecycle_state(order_id))
+    can_edit = production_open and current_user.has_permission('production.edit')
     payload['capabilities'] = {
         'view': True,
-        'edit': current_user.has_permission('production.edit'),
+        'edit': can_edit,
         'execute': (
-            current_user.has_permission('production.edit')
+            can_edit
             and payload['route_configuration']['executable']
             and get_schema_capabilities().supports_v5_production_execution
         ),
         'configure_route': (
-            current_user.has_permission('production.process.edit')
+            production_open
+            and current_user.has_permission('production.process.edit')
             and not payload['route_configuration']['locked']
         ),
         'view_tracking': (

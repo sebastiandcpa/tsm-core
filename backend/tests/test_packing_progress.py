@@ -213,9 +213,11 @@ def test_production_completion_uses_the_confirmed_packing_lists(app, ids, login)
     assert not state['ready_to_complete']
     assert 'Segundo alcance' in state['blocking_reason']
     other_path = path({**ids, 'packing_list': other_id})
-    assert session.post(other_path, json=command(rows=[dict(id=str(component_id), counts=dict(galvanized=1))])).status_code == 200
+    assert session.post(other_path, json=command(rows=[dict(id=str(component_id), counts=dict(galvanized=1, process=1))])).status_code == 200
     assert not session.get(lifecycle).json['data']['ready_to_complete']
-    assert session.post(other_path, json=command(1, 'save', rows=[dict(id=str(component_id), counts=dict(galvanized=2))])).status_code == 200
+    for version, origin, target in ((1, 'process', 'ready'), (2, 'ready', 'galvanized')):
+        move = {'id': str(component_id), 'from': origin, 'to': target, 'quantity': 1}
+        assert session.post(other_path, json=command(version, 'move', move=move)).status_code == 200
     state = session.get(lifecycle).json['data']
     assert state['ready_to_complete'] and state['progress'] == 100
     result = session.post(f'/api/v1/orders/{ids["ot"]}/commands/complete-production',
@@ -269,7 +271,7 @@ def test_asof_accumulated_and_dates(app,ids,login):
     session=setup(app,ids,login)
     first={**command(),'date':'2026-11-23'}
     assert session.post(path(ids),json=first).status_code == 200
-    later=command(1,'save',rows=[dict(id=str(ids['component']),counts=dict(ready=5))])
+    later=command(1,'save',rows=[dict(id=str(ids['component']),counts=dict(process=5))])
     assert session.post(path(ids),json=later).status_code == 200
     historical=session.get(path(ids)+'?as_of=2026-11-24').json['data']
     assert historical['summary']['states']['pending']['quantity'] == 10
@@ -349,7 +351,7 @@ def test_concurrent_saves_only_one_version_wins(app,ids,login):
         with app.test_client() as c:
             with c.session_transaction() as auth:
                 auth['_user_id']=str(ids['users']['admin']);auth['_fresh']=True
-            return c.post(path(ids),json=command(1,'save',rows=[dict(id=str(ids['component']),counts=dict(ready=amount))])).status_code
+            return c.post(path(ids),json=command(1,'save',rows=[dict(id=str(ids['component']),counts=dict(process=amount))])).status_code
     with ThreadPoolExecutor(max_workers=2) as pool: results=list(pool.map(write,[4,8]))
     assert sorted(results)==[200,409]
     assert session.get(path(ids)).json['data']['version']==2

@@ -4,7 +4,7 @@ import { Icon } from '../../../shared/ui/Icon'
 import { Modal } from '../../../shared/ui/Modal'
 import { getJson } from '../../../shared/api/client'
 import { createPackingDraft, editPackingQuantity, packingDraftError, packingDraftChanges, type PackingDraftRow } from '../packingListDraft'
-import { archivePackingList, deletePackingList, importNewPackingList, importPackingList, updatePackingListIdentity } from '../api'
+import { archivePackingList, createPackingList, deletePackingList, importNewPackingList, importPackingList, updatePackingListIdentity } from '../api'
 import { parsePackingListExcel, type PackingListPreview } from '../packingListExcel'
 import { plantDate, progressPath } from '../packingProgress'
 import type { ProductionOrderWorkspace } from '../types'
@@ -17,16 +17,19 @@ interface PackingListManagerProps {
   packingLists: PackingList[]
   activeId: number | null
   startNew?: boolean
+  returnFocus?: HTMLElement | null
+  productionDay?: boolean
   onClose: () => void
   onChanged: (selectedId?: number) => void
 }
 
 export function PackingListManager({
-  orderId, orderNumber, packingLists, activeId, startNew, onClose, onChanged,
+  orderId, orderNumber, packingLists, activeId, startNew, returnFocus, productionDay = false, onClose, onChanged,
 }: PackingListManagerProps) {
+  const suggestedName = `Lote ${1 + Math.max(0, ...packingLists.map(item => Number(/^lote\s+(\d+)$/i.exec(item.name)?.[1] ?? 0)))}`
   const [selectedId, setSelectedId] = useState(startNew ? null : activeId ?? packingLists[0]?.id ?? null)
   const selected = packingLists.find(item => item.id === selectedId)
-  const [name, setName] = useState(selected?.name ?? '')
+  const [name, setName] = useState(selected?.name ?? (startNew ? suggestedName : ''))
   const [site, setSite] = useState(selected?.site ?? '')
   const [preview, setPreview] = useState<PackingListPreview | null>(null)
   const [draft, setDraft] = useState<PackingDraftRow[]>([])
@@ -59,7 +62,7 @@ export function PackingListManager({
   function selectTarget(id: number | null) {
     const target = packingLists.find(item => item.id === id)
     setSelectedId(id)
-    setName(target?.name ?? '')
+    setName(target?.name ?? suggestedName)
     setSite(target?.site ?? '')
     setPreview(null)
     setDraft([])
@@ -73,6 +76,19 @@ export function PackingListManager({
   function changeRow(index: number, change: (row: PackingDraftRow) => PackingDraftRow) {
     setDraft(previous => previous.map((row, rowIndex) => rowIndex === index ? change(row) : row))
     setConfirmChanges(false)
+  }
+
+  async function createEmpty() {
+    if (selected || !name.trim() || busy || parsing) return
+    setBusy(true)
+    setError(null)
+    try {
+      const { pl } = await createPackingList(orderId, name.trim(), undefined, site.trim())
+      onChanged(pl.id)
+      onClose()
+    } catch (reason) {
+      setError(reason instanceof Error ? reason : new Error('No se pudo crear el lote.'))
+    } finally { setBusy(false) }
   }
 
   async function saveIdentity() {
@@ -156,6 +172,7 @@ export function PackingListManager({
     setError(null)
     setNotice('')
     const workbook = {
+      ...(productionDay ? { production_day_import: true } : {}),
       ...(preview.sourceBase64 ? { source_file: { base64: preview.sourceBase64, rows: preview.components } } : {}),
       componentes: selectedRows.map(({ value }) => value),
       import_meta: {
@@ -198,7 +215,7 @@ export function PackingListManager({
   }
 
   return (
-    <Modal onClose={onClose} busy={busy || parsing} label="Administrar Packing Lists" dialogClassName="packing-manager">
+    <Modal onClose={onClose} returnFocus={returnFocus} busy={busy || parsing} label="Administrar Packing Lists" dialogClassName="packing-manager">
       <header className="workspace-modal__header">
         <div><h2>Packing list · OT {orderNumber}</h2></div>
         <button type="button" className="icon-button" onClick={onClose} aria-label="Cerrar" disabled={busy || parsing}><Icon name="close" /></button>
@@ -225,6 +242,8 @@ export function PackingListManager({
                 onClick={() => { setDeleteArmed(true); setArchiveArmed(false) }}>Borrar</button>
               <button type="button" className="packing-manager__archive" disabled={busy} onClick={archive}>{archiveArmed ? 'Confirmar archivo' : 'Archivar'}</button>
             </div>}
+            {!selected && !preview && <button type="button" className="button button--secondary"
+              disabled={busy || parsing || !name.trim()} onClick={createEmpty}>Crear lote vacío</button>}
           </div>
           {selected && deleteArmed && <div className="packing-manager__lot-context" role="region" aria-label="Confirmar borrado del Packing List">
             <p>¿Borrar <strong>{selected.name}</strong>? El borrado es definitivo para un packing list vacío y sin historial.</p>

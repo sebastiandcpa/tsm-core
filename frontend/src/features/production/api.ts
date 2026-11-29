@@ -103,8 +103,11 @@ export function activateManualProductionRoute(orderId: number) {
   } }>(`/api/v1/production/orders/${orderId}/route/activate`, {})
 }
 
-export function createPackingList(orderId: number, name: string, structureIds?: number[]) {
-  return postJson<{ success: boolean; pl: { id: number } }>('/api/produccion/packing_lists', { ot_id: orderId, nombre: name, ...(structureIds !== undefined ? { estructura_ids: structureIds } : {}) })
+export function createPackingList(orderId: number, name: string, structureIds?: number[], site?: string) {
+  return postJson<{ success: boolean; pl: { id: number } }>('/api/produccion/packing_lists', {
+    ot_id: orderId, nombre: name, ...(site !== undefined ? { site } : {}),
+    ...(structureIds !== undefined ? { estructura_ids: structureIds } : {}),
+  })
 }
 
 export function updatePackingListIdentity(id: number, name: string, site: string, coverage?: { structureIds: number[]; version: number }) {
@@ -124,6 +127,7 @@ export function deletePackingList(id: number, version: number) {
 }
 
 interface PackingListWorkbook {
+  production_day_import?: boolean
   source_file?: { base64: string; rows: Array<Record<string, unknown>> }
   componentes: Array<Record<string, unknown>>
   import_meta: { schema_version: number; archivo: string; hoja: string; site: string; ruta_codigo: string; ot_detectadas: string[]; ot_diferencia_confirmada: boolean; advertencias: string[]; ajustes?: Array<Record<string, unknown>>; avance_sin_ruta?: boolean }

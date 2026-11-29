@@ -6,6 +6,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { SessionProvider } from '../../shared/session'
 import type { CurrentUser } from '../../shared/types'
+import { summarizeDraft, type ProgressRow } from '../production/packingProgress'
 import { driveCandidatesPath, uploadAndPublishTrackingPhoto } from './api'
 import { OrderWorkspacePage, type OrderHeaderPresentation } from './OrderWorkspacePage'
 import type { OrderWorkspace, WorkspaceDocument, WorkspaceEvent, WorkspacePhoto } from './types'
@@ -126,14 +127,14 @@ function renderWorkspace(user: CurrentUser, fetchMock?: ReturnType<typeof vi.fn>
 }
 
 describe('regreso al catálogo filtrado', () => {
-  it('usa la consulta de origen en el botón y la ruta de navegación', async () => {
+  it('usa la consulta de origen en el enlace de Resumen', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json({ data: workspaceFor(admin) })))
     const returnTo = '/orders?status=En+Proceso&page=3&view=table'
     render(<MemoryRouter initialEntries={[{ pathname: '/orders/7', state: { ordersReturnTo: returnTo } }]}>
       <SessionProvider user={admin}><Routes><Route path="/orders/:orderId" element={<OrderWorkspacePage />} /></Routes></SessionProvider>
     </MemoryRouter>)
     expect((await screen.findByRole('link', { name: 'Volver al catálogo' })).getAttribute('href')).toBe(returnTo)
-    expect(screen.getByRole('link', { name: 'Órdenes de trabajo' }).getAttribute('href')).toBe(returnTo)
+    expect(screen.queryByRole('navigation', { name: 'Ruta' })).toBeNull()
   })
 })
 
@@ -175,7 +176,7 @@ describe('isolated header presentation', () => {
     cleanup()
     renderWorkspace(office, vi.fn().mockResolvedValue(json({ data: workspace })))
     await screen.findByRole('heading', { name: /2026-0042/ })
-    const indicators = document.querySelector('.editorial-header__counts') as HTMLElement
+    const indicators = screen.getByLabelText('Indicadores de la OT')
     for (const label of ['Lotes', 'Personal asignado']) {
       expect(within(indicators).getByText(label).nextElementSibling?.textContent).toBe('—')
     }
@@ -183,6 +184,36 @@ describe('isolated header presentation', () => {
 })
 
 describe('OT workspace real tracking DTO', () => {
+  it.each([office, combined])('opens the packing list and restricts sharing for $display_name', async (user) => {
+    const reader = { ...user, permissions: [...user.permissions, 'production.order.view'] }
+    const workspace = workspaceFor(reader)
+    const rows: ProgressRow[] = [
+      { id: '1', code: 'S-8', description: 'Diagonal', location: 'Castillo', profile: '', material: '',
+        quantity: 10, weight: '50', unit_weight: '5', included: true, perneria: false,
+        counts: { pending: 3, enabled: 0, process: 0, ready: 7, galvanized: 0, complete: 0 } },
+    ]
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url.endsWith('/workspace')) return json({ data: workspace })
+      if (url.includes('/packing-lists/41/avance')) return json({ data: {
+        rows, exists_at_date: true, summary: summarizeDraft(rows), history: [{ date: '2026-09-04' }],
+      } })
+      throw new Error(`Solicitud inesperada: ${url}`)
+    })
+    renderWorkspace(reader, fetchMock)
+    expect(await screen.findByRole('rowheader', { name: 'S-8' })).toBeTruthy()
+    expect(Boolean(screen.queryByRole('button', { name: 'Copiar enlace' }))).toBe(user === combined)
+    expect(Boolean(screen.queryByRole('button', { name: 'Configurar enlace de la OT' }))).toBe(user === combined)
+    expect(screen.getByRole('tab', { name: 'Avance de producción' }).getAttribute('aria-selected')).toBe('true')
+    expect(screen.getByRole('tab', { name: 'Alcance' })).toBeTruthy()
+    expect(within(screen.getByRole('complementary', { name: 'Resumen del lote' })).getByText('50,00 kg')).toBeTruthy()
+    fireEvent.change(screen.getByLabelText('Fecha de corte'), { target: { value: '2026-09-03' } })
+    await waitFor(() => expect(fetchMock.mock.calls.some(([input]) => String(input).endsWith('avance?as_of=2026-09-03'))).toBe(true))
+    await userEvent.type(await screen.findByRole('searchbox', { name: 'Buscar código o pieza' }), 'otro')
+    expect(screen.queryByRole('rowheader', { name: 'S-8' })).toBeNull()
+    expect(screen.getByText('No hay códigos que coincidan con la búsqueda.')).toBeTruthy()
+  })
+
   it.each([admin, office, commercial, management])('shows Producción in the order detail for $display_name', async (user) => {
     const fetchMock = renderWorkspace(user)
     await screen.findByRole('heading', { name: /2026-0042/ })
@@ -972,7 +1003,7 @@ describe('compact OT summary', () => {
     expect(value('Suministro')).toBe('Suministro de Monopolo de 29.50m galvanizado')
     expect(value('Cantidad documental')).toBe('1')
     expect(value('Lugar de entrega')).toBe('TOP SOLUTION')
-    const indicators = document.querySelector('.editorial-header__counts') as HTMLElement
+    const indicators = screen.getByLabelText('Indicadores de la OT')
     const indicator = (label: string) => within(indicators).getByText(label).nextElementSibling?.textContent
     expect(indicator('Elementos completados')).toBe('0 / 38')
     expect(indicator('Lotes')).toBe('1')
@@ -990,12 +1021,11 @@ describe('compact OT summary', () => {
     expect(screen.queryByRole('button', { name: 'Ver datos de la OT' })).toBeNull()
   })
 
-  it('keeps every indicator while shrinking the strip, scoped to this page', async () => {
-    const css = readFileSync('src/features/orders/orders.css', 'utf8')
+  it('keeps every indicator in Resumen and gives the order number priority in the header', async () => {
     renderWorkspace(office)
     await screen.findByRole('heading', { name: /2026-0042/ })
 
-    const strip = document.querySelector('.editorial-header__tracking')!
+    const strip = screen.getByLabelText('Indicadores de la OT')
     expect(screen.queryByRole('region', { name: 'Datos ampliados de la OT' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Ver datos de la OT' })).toBeNull()
     const details = screen.getByRole('region', { name: 'Suministro y entrega' })
@@ -1003,20 +1033,11 @@ describe('compact OT summary', () => {
       expect(within(strip as HTMLElement).getByText(label)).toBeTruthy()
       expect(within(details).queryByText(label)).toBeNull()
     }
-    expect([...strip.querySelectorAll('dt')].map(item => item.textContent)).toEqual(['Lotes', 'Elementos completados', 'Personal asignado'])
-    expect(document.querySelector('.editorial-header__context')?.textContent).toContain('En Proceso')
+    expect([...strip.querySelectorAll('dt')].map(item => item.textContent)).toEqual(['Avance general', 'Lotes', 'Elementos completados', 'Personal asignado'])
+    expect(document.querySelector('.ot-workspace__title')?.textContent).toContain('En Proceso')
     expect(strip.textContent).toContain('62.5%')
     expect(strip.querySelector('.progress-track')).toBeTruthy()
 
-    for (const rule of [
-      '.order-workspace-page .summary-strip { min-height: 0; }',
-      '.order-workspace-page .summary-strip > div { min-height: 0; padding: 6px 12px; }',
-      '.order-workspace-page .summary-strip strong { margin-top: 2px; font-size: 16px; }',
-    ]) {
-      expect(css).toContain(rule)
-    }
-    const lines = css.split(String.fromCharCode(10))
-    expect(lines.some((line) => line.startsWith('.summary-strip'))).toBe(false)
   })
 
   it('gives the process section the shared heading instead of browser defaults', () => {
@@ -1037,19 +1058,17 @@ describe('compact OT summary', () => {
 })
 
 describe('OT header, KPI strip and photograph dates', () => {
-  it('keeps page-owned actions above the editorial card beside the breadcrumb', async () => {
+  it('groups page-owned actions by the OT number and moves the catalog link to Resumen', async () => {
     renderWorkspace(admin)
     await screen.findByRole('heading', { name: /2026-0042/ })
     const back = screen.getByRole('link', { name: /Volver al catálogo/ })
-    const header = document.querySelector('.header-concept--E')!
-    expect(back.closest('.header-concept__actions')).toBeTruthy()
-    const toolbar = back.closest('.editorial-header__toolbar') as HTMLElement
-    expect(within(toolbar).getByRole('navigation', { name: 'Ruta' })).toBeTruthy()
+    const header = document.querySelector('.ot-workspace__header') as HTMLElement
     expect(header.contains(back)).toBe(false)
-    expect(header.querySelector('.header-concept__actions')).toBeNull()
-    expect(within(header as HTMLElement).getByText('OT 2026-0042')).toBeTruthy()
-    expect(header.querySelector('h1')?.textContent).toContain('Estructura nave principal')
-    expect(header.querySelector('.editorial-header__context')?.textContent).toContain('En Proceso')
+    expect(within(header).queryByRole('navigation', { name: 'Ruta' })).toBeNull()
+    expect(within(header).getByRole('heading', { level: 1 }).textContent).toBe('OT 2026-0042')
+    expect(within(header).getByText('Estructura nave principal')).toBeTruthy()
+    expect(within(header).getByText('En Proceso')).toBeTruthy()
+    expect(within(header).getByRole('button', { name: 'Avisos' }).textContent).toBe('')
     expect(screen.queryByRole('button', { name: /Mensajería/ })).toBeNull()
     expect(screen.getByRole('link', { name: /Editar OT/ })).toBeTruthy()
   })
@@ -1089,7 +1108,7 @@ describe('OT header, KPI strip and photograph dates', () => {
     renderWorkspace(admin)
     await screen.findByRole('heading', { name: /2026-0042/ })
 
-    const strip = document.querySelector('.editorial-header__tracking') as HTMLElement
+    const strip = screen.getByLabelText('Indicadores de la OT')
     const cell = strip.querySelector(':scope > div') as HTMLElement
     expect(within(cell).getAllByText('Avance general')).toHaveLength(1)
     expect(within(cell).getAllByText('62.5%')).toHaveLength(1)
@@ -1546,8 +1565,9 @@ describe('foto editorial guardada por OT', () => {
     expect(call[0]).toBe('/api/v1/orders/7/header-photo')
     expect(JSON.parse(String(call[1]?.body))).toEqual({ kind: 'photo', name: candidate.name, drive_file_id: candidate.id, x: 75, y: 50, zoom: 100, expected_version: 0 })
     expect(await screen.findByText('Foto de referencia publicada para esta OT.')).toBeTruthy()
-    expect(screen.getByRole('img', { name: /Cañete/ }).getAttribute('style')).toContain('75% 50%')
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Cambiar foto' })))
+    await userEvent.click(screen.getByRole('button', { name: 'Ver foto de referencia' }))
+    expect(screen.getByRole('img', { name: /Cañete/ }).getAttribute('style')).toContain('75% 50%')
     expect(mock.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(1)
   })
 
@@ -1597,9 +1617,10 @@ describe('foto editorial guardada por OT', () => {
     workspace.header_cover = { ...savedCover, x: 70, version: 4, image_url: '/api/v1/orders/7/header-photo/image?v=4' }
     complete(json({ data: workspace.header_cover }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    expect(screen.getByRole('img', { name: /Cañete/ }).getAttribute('src')).toContain('v=4')
     expect(await screen.findByText('Foto de referencia publicada para esta OT.')).toBeTruthy()
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Cambiar foto' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Ver foto de referencia' }))
+    expect(screen.getByRole('img', { name: /Cañete/ }).getAttribute('src')).toContain('v=4')
   })
 
   it('preserves the draft and existing photo on failure, and retries successfully', async () => {
@@ -1620,7 +1641,7 @@ describe('foto editorial guardada por OT', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Publicar referencia' }))
     expect((await screen.findByRole('alert')).textContent).toContain('Vuelve a intentar')
     expect((screen.getByRole('slider', { name: 'Posición horizontal' }) as HTMLInputElement).value).toBe('80')
-    expect(document.querySelector('.editorial-cover img')?.getAttribute('style')).toContain('50% 50%')
+    expect(screen.getByRole('button', { name: 'Ver foto de referencia' })).toBeTruthy()
     await userEvent.click(screen.getByRole('button', { name: 'Publicar referencia' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(attempts).toBe(2)
@@ -1639,6 +1660,7 @@ describe('foto editorial guardada por OT', () => {
     renderWorkspace(office, mock)
     await screen.findByRole('heading', { name: /2026-0042/ })
     expect(screen.queryByRole('button', { name: 'Cambiar foto' })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Ver foto de referencia' }))
     expect(screen.getByRole('img', { name: /Cañete/ })).toBeTruthy()
   })
 })

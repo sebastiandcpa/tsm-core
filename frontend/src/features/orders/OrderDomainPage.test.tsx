@@ -3,11 +3,15 @@ import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { ReactNode } from 'react'
 import type { OrderSummary } from './types'
 import { OrderDomainPage } from './OrderDomainPage'
 
 vi.mock('../production/components/ProductionPanel', () => ({
-  ProductionPanel: () => <div data-testid="production-panel" />,
+  ProductionPanel: ({ activityAction }: { activityAction: ReactNode }) => <section aria-label="Producción de la orden">{activityAction}</section>,
+}))
+vi.mock('../production/components/SimpleProductionPanel', () => ({
+  SimpleProductionPanel: () => <div data-testid="simple-production-panel" />,
 }))
 vi.mock('../warehouse/components/SupplyPanel', () => ({
   SupplyPanel: () => <div data-testid="supply-panel" />,
@@ -57,10 +61,10 @@ function json(body: unknown): Response {
   } as Response
 }
 
-function stubOrderRequests(lifecycleOverride: typeof lifecycle = lifecycle) {
+function stubOrderRequests(lifecycleOverride: typeof lifecycle = lifecycle, productionMode: OrderSummary['production_mode'] = 'SIMPLE') {
   const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input)
-    if (url === '/api/v1/orders/98') return json({ data: order })
+    if (url === '/api/v1/orders/98') return json({ data: { ...order, production_mode: productionMode } })
     if (url === '/api/v1/orders/98/lifecycle') return json({ data: lifecycleOverride })
     if (url === '/api/v1/orders/98/workspace') {
       return json({ data: { tracking: { manual_messages: [], audit_events: [] } } })
@@ -86,7 +90,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-describe('production order edit header and lifecycle context', () => {
+describe('producción simple', () => {
   it('groups OT identity with its non-action state and navigates back from the right-side control', async () => {
     const fetchMock = stubOrderRequests()
     const actor = userEvent.setup()
@@ -174,4 +178,14 @@ describe('production order edit header and lifecycle context', () => {
     expect(workspace.querySelector('.order-activity')).toBeNull()
     expect(document.getElementById('order-activity-center')).toBeNull()
   })
+})
+
+it('omite el panel de estado y cierre de OT en producción detallada', async () => {
+  const fetchMock = stubOrderRequests(lifecycle, 'DETAILED')
+  renderProductionPage()
+
+  const workspace = await screen.findByRole('region', { name: 'Producción de la orden' })
+  expect(within(workspace).getByRole('button', { name: 'Centro de actividad' })).toBeTruthy()
+  expect(screen.queryByRole('region', { name: 'Cierre de producción y OT' })).toBeNull()
+  expect(fetchMock.mock.calls.map(([input]) => String(input))).not.toContain('/api/v1/orders/98/lifecycle')
 })

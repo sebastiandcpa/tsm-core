@@ -93,21 +93,23 @@ it('permite al administrador guardar nombres y consultar los ingresos de la OT',
       started_at: '2026-11-27T15:00:00Z', expires_at: '2026-11-28T03:00:00Z', ended_at: null }] })
     if (init.method === 'POST') {
       expect(JSON.parse(String(init.body))).toEqual({ action: 'save', names: ['Juan', 'María', 'Julián'] })
-      return json({ data: { active: true, names: ['Juan', 'María', 'Julián'], token: 'unico' } })
+      return json({ data: { active: true, expired: false, expires_at: '2026-11-30T15:00:00Z', names: ['Juan', 'María', 'Julián'], token: 'unico' } })
     }
-    return json({ data: { active: false, names: ['Juan'], token: null } })
+    return json({ data: { active: false, expired: true, expires_at: '2026-11-27T15:00:00Z', names: ['Juan'], token: null } })
   })
   vi.stubGlobal('fetch', fetch)
-  render(<SessionProvider user={{ id: 1, display_name: 'Administrador', roles: [], permissions: ['audit.view', 'production.edit'] }}>
+  render(<SessionProvider user={{ id: 1, display_name: 'Administrador', roles: ['administrador_sistema'], permissions: ['audit.view', 'ot.view'] }}>
     <OrderProgressAccessPanel orderId={161} />
   </SessionProvider>)
   const field = screen.getByLabelText('Nombres autorizados')
-  const generate = screen.getByRole('button', { name: 'Generar enlace de la OT' }) as HTMLButtonElement
+  const generate = await screen.findByRole('button', { name: 'Generar nuevo enlace' }) as HTMLButtonElement
+  expect(screen.getByText(/El enlace anterior venció/)).toBeTruthy()
   await waitFor(() => expect((field as HTMLTextAreaElement).value).toBe('Juan'))
   fireEvent.change(field, { target: { value: 'Juan\nMaría\nJulián' } })
   await waitFor(() => expect(generate.disabled).toBe(false))
   fireEvent.click(generate)
   expect((await screen.findByRole('link', { name: 'Abrir consulta' })).getAttribute('href')).toMatch(/\/avance-ot#unico$/)
+  expect(screen.getByText(/Vence el/).querySelector('time')?.dateTime).toBe('2026-11-30T15:00:00Z')
   fireEvent.click(screen.getByText('Registro de ingresos'))
   fireEvent.click(screen.getByRole('button', { name: 'Ver ingresos' }))
   expect(await screen.findByText('203.0.113.34')).toBeTruthy()

@@ -17,6 +17,15 @@ from services import packing_progress_sharing as sharing
 from services.packing_progress_service import ProgressError
 
 
+LINK_DURATION = timedelta(days=3)
+SESSION_DURATION = timedelta(hours=12)
+EXPIRED_LINK = 'Este enlace de la OT venció. Solicita uno nuevo al administrador.'
+
+
+def _expires_at(link):
+    return link.created_at + LINK_DURATION
+
+
 def _order(order_id, *, lock=False):
     order = db.session.get(CatalogoOT, order_id, with_for_update=lock, populate_existing=lock)
     if not order or order.archivado:
@@ -53,8 +62,10 @@ def _packings(order_id):
 def settings(order_id):
     _order(order_id)
     link = db.session.get(OrderProgressLink, order_id)
-    active = bool(link and link.revoked_at is None)
-    return dict(active=active, names=link.names if link else [],
+    expires_at = _expires_at(link) if link else None
+    expired = bool(expires_at and expires_at <= utc_now() and link.revoked_at is None)
+    active = bool(link and link.revoked_at is None and not expired)
+    return dict(active=active, expired=expired, expires_at=_iso(expires_at), names=link.names if link else [],
                 token=_serializer().dumps([order_id, link.nonce]) if active else None)
 
 
@@ -81,7 +92,8 @@ def manage(order_id, payload, actor):
     keys = [_name_key(name) for name in names]
     if len(keys) != len(set(keys)):
         raise ProgressError('Quita los nombres repetidos de la lista.')
-    if not link or link.revoked_at is not None:
+    renew = not link or link.revoked_at is not None or _expires_at(link) <= now
+    if renew:
         if _packings(order_id).first() is None:
             raise ProgressError('Crea al menos un control de avance en esta OT antes de generar el enlace.', 409)
         if not link:
@@ -92,7 +104,9 @@ def manage(order_id, payload, actor):
         link.created_at = now
         link.revoked_at = None
     link.names = names
-    active_sessions.filter(OrderProgressSession.name_key.not_in(keys)).update({'ended_at': now}, synchronize_session=False)
+    if not renew:
+        active_sessions = active_sessions.filter(OrderProgressSession.name_key.not_in(keys))
+    active_sessions.update({'ended_at': now}, synchronize_session=False)
 
 
 def _iso(value):
@@ -118,6 +132,10 @@ def start(invitation, payload, remote_addr, user_agent):
     link = db.session.get(OrderProgressLink, order_id)
     if not link or link.revoked_at is not None or link.nonce != nonce:
         raise ProgressError(sharing.UNAVAILABLE, 404)
+    now = utc_now()
+    expires_at = _expires_at(link)
+    if expires_at <= now:
+        raise ProgressError(EXPIRED_LINK, 410)
     name = _name(payload.get('name')) if isinstance(payload, dict) else None
     name_key = _name_key(name) if name is not None else ''
     allowed = {_name_key(value): value for value in link.names}
@@ -127,20 +145,20 @@ def start(invitation, payload, remote_addr, user_agent):
         ip = str(ip_address(remote_addr)).split('%', 1)[0]
     except ValueError:
         ip = None
-    now = utc_now()
     token = token_urlsafe(32)
     db.session.add(OrderProgressSession(ot_id=order_id, token_digest=sha256(token.encode()).hexdigest(),
         link_nonce=link.nonce, name_key=name_key, name=allowed[name_key], ip=ip,
-        user_agent=user_agent[:400], started_at=now, expires_at=now + timedelta(hours=12)))
+        user_agent=user_agent[:400], started_at=now, expires_at=min(now + SESSION_DURATION, expires_at)))
     return token
 
 
 def authorize(token):
     if sharing.TOKEN_PATTERN.fullmatch(token):
         visitor = OrderProgressSession.query.filter_by(token_digest=sha256(token.encode()).hexdigest(), ended_at=None).first()
-        if visitor and visitor.expires_at > utc_now():
+        now = utc_now()
+        if visitor and visitor.expires_at > now:
             link = db.session.get(OrderProgressLink, visitor.ot_id)
-            if link and link.revoked_at is None and link.nonce == visitor.link_nonce:
+            if link and link.revoked_at is None and link.nonce == visitor.link_nonce and _expires_at(link) > now:
                 return visitor, _order(visitor.ot_id)
     raise ProgressError('Ingresa tu nombre para consultar el avance.', 401)
 

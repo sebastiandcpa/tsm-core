@@ -1,31 +1,37 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { getProductionOrder } from '../api'
 import { ApiErrorState, SkeletonTable } from '../../../shared/ui/PageState'
-import { PackingListRail } from './PackingListRail'
 import { PackingListManager } from './PackingListManager'
-import { PackingProgressPanel } from './PackingProgressPanel'
+import { PackingProgressSharing } from './PackingProgressSharing'
+import { ProductionDaySheet } from './ProductionDaySheet'
+import { ProductionRouteEditor } from './ProductionRouteEditor'
+import { Modal } from '../../../shared/ui/Modal'
+import { Icon } from '../../../shared/ui/Icon'
 import type { ProductionOrderWorkspace } from '../types'
 import '../production-order.css'
 import '../production.css'
 
 interface ProductionPanelProps {
   orderId: number
-  locked?: boolean
   onChanged?: () => void
-  onDirtyChange?: (dirty: boolean) => void
+  activityAction?: ReactNode
 }
 
-export function ProductionPanel({ orderId, locked, onChanged, onDirtyChange }: ProductionPanelProps) {
+type ManagerMode = 'new' | 'lists' | 'route' | 'share'
+
+export function ProductionPanel({ orderId, onChanged, activityAction }: ProductionPanelProps) {
   const [workspace, setWorkspace] = useState<ProductionOrderWorkspace | null>(null)
   const [packingListId, setPackingListId] = useState<number | undefined>()
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<Error | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
-  const [managerMode, setManagerMode] = useState<'import' | 'manage' | null>(null)
+  const [manager, setManager] = useState<{ mode: ManagerMode; trigger: HTMLElement } | null>(null)
+  const closeManager = useCallback(() => setManager(null), [])
+  const refreshExecution = useCallback(() => setReloadKey(key => key + 1), [])
 
   useEffect(() => {
     const controller = new AbortController()
-    if (!workspace || workspace.order.id !== orderId) setLoading(true)
+    setLoading(true)
     setError(null)
     getProductionOrder(orderId, packingListId, controller.signal)
       .then(data => { if (!controller.signal.aborted) setWorkspace(data) })
@@ -36,47 +42,38 @@ export function ProductionPanel({ orderId, locked, onChanged, onDirtyChange }: P
     return () => controller.abort()
   }, [orderId, packingListId, reloadKey])
 
-  if (loading) return <SkeletonTable rows={8} />
-  if (error) return <ApiErrorState error={error} retry={() => setReloadKey(key => key + 1)} />
-  if (!workspace) return null
+  if (!workspace) return error ? <ApiErrorState error={error} retry={refreshExecution} /> : <SkeletonTable rows={8} />
 
   const selected = workspace.selected_packing_list
-  const canEdit = workspace.capabilities.edit && !locked
-  const openManager = () => setManagerMode('manage')
-  const openImport = () => setManagerMode('import')
+  const canEdit = workspace.capabilities.edit
 
-  return <section className="production-panel" aria-label="Producción de la orden">
-    <div className="production-workspace">
-      <PackingListRail
-        items={workspace.packing_lists}
-        activeId={selected?.id ?? null}
-        onSelect={setPackingListId}
-        canManage={canEdit}
-        onManage={openManager}
-        onImport={workspace.packing_lists.length ? openImport : undefined}
-      />
-      <section className="production-workspace__center" aria-label="Avance del packing list">
-        {selected
-          ? <PackingProgressPanel key={selected.id} orderId={orderId} packingListId={selected.id}
-              canEdit={canEdit} refreshKey={reloadKey} onManage={openManager} onChanged={onChanged} onDirtyChange={onDirtyChange} />
-          : <div className="packing-progress">
-              <p>Selecciona o crea un packing list para registrar el avance.</p>
-              {canEdit && <button type="button" className="button button--primary" onClick={openImport}>Importar packing list</button>}
-            </div>}
-      </section>
-    </div>
-    {managerMode && canEdit && <PackingListManager
+  return <section className="production-day-workspace" aria-label="Producción de la orden">
+    {error && <ApiErrorState error={error} retry={refreshExecution} />}
+    <ProductionDaySheet workspace={workspace} canEdit={canEdit} refreshing={loading || Boolean(error)} refreshKey={reloadKey}
+      activityAction={activityAction} onSelect={setPackingListId}
+      onManage={(mode, trigger) => setManager({ mode, trigger })} onChanged={onChanged}
+      onExecutionChanged={refreshExecution} />
+    {canEdit && (manager?.mode === 'new' || manager?.mode === 'lists') && <PackingListManager
       orderId={workspace.order.id}
       orderNumber={workspace.order.number}
       packingLists={workspace.packing_lists}
       activeId={selected?.id ?? null}
-      startNew={managerMode === 'import'}
-      onClose={() => setManagerMode(null)}
+      startNew={manager.mode === 'new'}
+      productionDay
+      returnFocus={manager.trigger}
+      onClose={closeManager}
       onChanged={selectedId => {
         setPackingListId(selectedId)
         setReloadKey(key => key + 1)
         onChanged?.()
       }}
     />}
+    {canEdit && manager?.mode === 'route' && <ProductionRouteEditor orderId={orderId} orderNumber={workspace.order.number}
+      configuration={workspace.route_configuration} returnFocus={manager.trigger} onClose={closeManager} onChanged={refreshExecution} />}
+    {canEdit && manager?.mode === 'share' && selected && <Modal label="Enlaces y fotos" returnFocus={manager.trigger}
+      onClose={closeManager} dialogClassName="production-day__dialog">
+      <button className="button button--secondary" type="button" aria-label="Cerrar" onClick={closeManager}><Icon name="close" /></button>
+      <PackingProgressSharing orderId={orderId} packingListId={selected.id} />
+    </Modal>}
   </section>
 }

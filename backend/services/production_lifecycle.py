@@ -192,6 +192,11 @@ def transition(order_id, command, actor, expected_version):
         return True
     if type(expected_version) is not int or expected_version != int(order.version or 1):
         raise LifecycleError('Otra persona modificó la OT. Recarga antes de continuar.')
+    if get_schema_capabilities().supports_production_days:
+        from models.packing_progress import ProductionDay
+        journals = ProductionDay.query.filter_by(ot_id=order_id, closed_at=None).all()
+        if any(journal.drafts for journal in journals):
+            raise LifecycleError('Cierra o retira los borradores de jornada antes de terminar la producción.')
     if command == 'complete-production':
         summary = lifecycle_summary(order_id)
         if not summary['ready_to_complete']:

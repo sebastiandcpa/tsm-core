@@ -10,7 +10,8 @@ import { ApiErrorNotice, ApiErrorState, EmptyState, ErrorState, LoadingState, Sk
 import { ProgressBar } from '../../shared/ui/ProgressBar'
 import { SectionHeading } from '../../shared/ui/SectionHeading'
 import { StatusBadge } from '../../shared/ui/StatusBadge'
-import { EditorialHeader, DEFAULT_HEADER_COVER, type HeaderCover } from './components/OrderEditorialHeader'
+import { CoverEditor, DEFAULT_HEADER_COVER, type HeaderCover } from './components/OrderEditorialHeader'
+import { OrderPackingProgress } from './components/OrderPackingProgress'
 import { saveOrderHeaderPhoto } from './api'
 import { OrderHistoryList } from './components/OrderHistoryList'
 import { OrderIncidentList } from './components/OrderIncidentList'
@@ -20,7 +21,7 @@ import {
   EMPTY_IMPORTANT_DRAFT, ImportantMessageFields, newIdempotencyKey, useRecordImportantReads, type ImportantDraft,
 } from './components/ImportantMessage'
 import { OrderPersonnelReader } from './components/OrderPersonnelReader'
-import { useDialogChrome } from '../../shared/ui/Modal'
+import { Modal, useDialogChrome } from '../../shared/ui/Modal'
 import { useTablistKeys, tabStop } from '../../shared/ui/useTablistKeys'
 import {
   deleteOrderMessage,
@@ -46,6 +47,7 @@ import { OrderChapter, OrderReader } from './components/OrderReader'
 import { OrderLotReader } from './components/OrderLotReader'
 import './orderDetail.css'
 import '../../styles/order-document-workspace.css'
+import './orderWorkspaceRefresh.css'
 import { formatBusinessDateTime } from '../../shared/businessTime'
 import { MediaWave } from '../../shared/ui/MediaWave'
 import { PhotoLightbox } from './components/PhotoLightbox'
@@ -59,12 +61,13 @@ import type {
   WorkspaceEvent,
 } from './types'
 
-type Tab = 'summary' | 'production' | 'lots' | 'personnel' | 'labor' | 'photos' | 'plans' | 'other' | 'messages' | 'history' | 'incidents'
+type Tab = 'summary' | 'production' | 'progress' | 'lots' | 'personnel' | 'labor' | 'photos' | 'plans' | 'other' | 'messages' | 'history' | 'incidents'
 type DocumentCategory = 'planos' | 'otros'
 
 const TABS: { id: Tab; label: string; icon: IconName }[] = [
   { id: 'summary', label: 'Resumen', icon: 'info' },
   { id: 'production', label: 'Producción', icon: 'production' },
+  { id: 'progress', label: 'Avance de producción', icon: 'activity' },
   { id: 'photos', label: 'Fotografías', icon: 'image' },
   { id: 'personnel', label: 'Personal asignado', icon: 'people' },
   { id: 'labor', label: 'Horas hombre', icon: 'timer' },
@@ -104,6 +107,7 @@ const DOCUMENT_ACCEPT = '.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.dwg,.dxf,.txt,.c
 const SECTION_ALIASES: Record<Tab, string[]> = {
   summary: ['summary', 'resumen'],
   production: ['lots', 'avance_por_lote'],
+  progress: ['lots', 'avance_por_lote'],
   lots: ['lots', 'avance_por_lote'],
   personnel: ['personnel', 'personal'],
   labor: ['labor', 'tareo', 'horas'],
@@ -167,7 +171,8 @@ function tabAllowed(tab: Tab, access: ContentAccess) {
 
 function sectionTab(section: string | null, category: string | null): Tab | null {
   if (section === 'scope' || section === 'alcance') return 'production'
-  if (section === 'dates') return 'summary'
+  if (section === 'progress' || section === 'avance') return 'progress'
+  if (section === 'dates' || section === 'summary' || section === 'resumen') return 'summary'
   if (section === 'photos') return 'photos'
   if (section === 'documents') return category === 'otros' ? 'other' : 'plans'
   if (section === 'incidents') return 'incidents'
@@ -287,15 +292,16 @@ function OrderWorkspaceView({ orderId, renderHeader }: { orderId: number; render
   const numericOrderId = orderId
   const session = useSession()
   const canManageTracking = useCan('production.edit')
+  const canShareProgress = Boolean(session?.roles.includes('administrador_sistema') && session.permissions.includes('ot.view'))
+  const canReadPackingProgress = useCan('production.order.view')
   const canDispatch = useCan('ot.dispatch')
   const canViewMessages = useCan('messages.view')
   const canViewDailyLabor = useCan('production.labor.view')
   const canViewLaborCost = useCan('production.labor_cost.view')
   const canViewLabor = canViewDailyLabor || canViewLaborCost
-  const visibleTabs = TABS.filter((entry) => entry.id !== 'labor' || canViewLabor)
   const canWriteMessages = useCan('messages.write')
   const [data, setData] = useState<OrderWorkspace | null>(null)
-  const [tab, setTab] = useState<Tab>('summary')
+  const [tab, setTab] = useState<Tab | null>(null)
   const [searchParams] = useSearchParams()
   const appliedSection = useRef<string | null>(null)
   const [activityOpen, setActivityOpen] = useState(false)
@@ -311,6 +317,8 @@ function OrderWorkspaceView({ orderId, renderHeader }: { orderId: number; render
   const [mutationError, setMutationError] = useState<Error | null>(null)
   const [notice, setNotice] = useState('')
   const [coverNotice, setCoverNotice] = useState('')
+  const [coverEditorTrigger, setCoverEditorTrigger] = useState<HTMLButtonElement | null>(null)
+  const [coverPreviewTrigger, setCoverPreviewTrigger] = useState<HTMLButtonElement | null>(null)
   const [busyAction, setBusyAction] = useState<string | null>(null)
   const [photoFile, setPhotoFile] = useState<File | null>(null)
   const [planFile, setPlanFile] = useState<File | null>(null)
@@ -589,8 +597,12 @@ function OrderWorkspaceView({ orderId, renderHeader }: { orderId: number; render
   const photos = tracking.photos ?? []
   const plans = access.documents ? documentRows(workspace.documents?.planos ?? null) : []
   const otherDocuments = access.documents ? documentRows(workspace.documents?.otros ?? null) : []
-  const shownTabs = visibleTabs.filter((entry) => tabAllowed(entry.id, access))
-  const activeTab: Tab = tabAllowed(tab, access) ? tab : 'summary'
+  const hasPackingProgress = canReadPackingProgress && order.production_mode !== 'SIMPLE'
+  const shownTabs = TABS.filter(entry => tabAllowed(entry.id, access)
+    && (entry.id !== 'labor' || canViewLabor)
+    && (entry.id !== 'progress' || hasPackingProgress))
+    .map(entry => entry.id === 'production' && hasPackingProgress ? { ...entry, label: 'Alcance', icon: 'box' as const } : entry)
+  const activeTab = tab && shownTabs.some(entry => entry.id === tab) ? tab : hasPackingProgress ? 'progress' : 'summary'
   const publishedDriveIds: Record<DrivePickerMode, string[]> = {
     photos: photos.map((photo) => photo.drive_file_id).filter((id): id is string => Boolean(id)),
     drawings: plans.map((document) => document.drive_file_id).filter((id): id is string => Boolean(id)),
@@ -820,9 +832,30 @@ function OrderWorkspaceView({ orderId, renderHeader }: { orderId: number; render
 
   function content() {
     const tab = activeTab
+    if (tab === 'progress') return <SectionBoundary error={lotsError} refreshing={refreshing} retry={retrySection}>
+      <OrderPackingProgress orderId={order.id} lots={tracking.lots} canShare={canShareProgress}
+        productionAction={capabilities.open_production && <Link className="button button--secondary" to={productionOrderPath(order.number)}>
+          Abrir producción
+        </Link>} />
+    </SectionBoundary>
     if (tab === 'summary') {
       return <OrderReader label="Consultar expediente de la OT" className="ot-summary-reader" items={[
-        { id: 'information', label: 'Suministro y entrega', meta: 'Suministro, cantidad y destino', icon: 'info', content: <OrderSummaryPanel order={order} section="information" /> },
+        { id: 'information', label: 'Suministro y entrega', meta: 'Suministro, cantidad y destino', icon: 'info', content: <>
+          <OrderSummaryPanel order={order} section="information" />
+          <dl className="ot-workspace__indicators" aria-label="Indicadores de la OT">
+            {order.production_mode === 'SIMPLE' && order.simple_summary
+              ? <div><dt>Entregables terminados</dt><dd>{order.simple_summary.done} / {order.simple_summary.total}</dd></div>
+              : <>
+                <div><dt>Avance general</dt><dd>{tracking.overall_progress.toFixed(1)}%
+                  <ProgressBar value={tracking.overall_progress} label="Avance general" showLabel={false} />
+                </dd></div>
+                <div><dt>Lotes</dt><dd>{lotsError ? '—' : tracking.lot_count}</dd></div>
+                <div><dt>Elementos completados</dt><dd>{tracking.completed_count} / {tracking.component_count}</dd></div>
+                <div><dt>Personal asignado</dt><dd>{personnelError ? '—' : tracking.personnel.length}</dd></div>
+              </>}
+          </dl>
+          <Link className="ot-workspace__catalog" to={catalogPath}>Volver al catálogo</Link>
+        </> },
         { id: 'dates', label: 'Fechas', meta: 'Documento, fabricación y despacho', icon: 'calendar', content: <><OrderSummaryPanel order={order} section="dates" />{canDispatch && <OrderDispatchForm key={numericOrderId} orderId={numericOrderId} onChanged={() => { void refreshWorkspace().catch(() => setMutationError(new Error('El despacho se guardó. Recarga la OT para actualizar sus fechas.'))) }} />}</> },
         { id: 'origin', label: 'Documento de origen', meta: 'Referencia, Sub-OT y características', icon: 'document', content: <OrderOriginSection origin={order.origin} orderClient={order.client} inOverview editPath={capabilities.edit_ot ? orderEditPath(order.number) : null} /> },
         ...(canViewLabor ? [{ id: 'hours', label: 'Horas registradas', meta: 'Tareo y esfuerzo de la OT', icon: 'timer' as IconName, content: <OrderLaborCard orderId={order.id} /> }] : []),
@@ -855,14 +888,13 @@ function OrderWorkspaceView({ orderId, renderHeader }: { orderId: number; render
   const productionStart = order.fechas?.fecha_inicio_fabricacion_configurada
   const kpiDate = (value: string) => new Intl.DateTimeFormat('es-PE', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${value}T00:00:00Z`))
   const headerActions = <>
-    <OrderNotificationMenu orderId={order.id} orderNumber={order.number} editPath={capabilities.edit_ot ? orderEditPath(order.number) : null} />
-    {capabilities.edit_ot && <Link className="button button--secondary" to={orderEditPath(order.number)} state={{ ordersReturnTo: catalogPath }}><Icon name="edit" /> Editar OT</Link>}
+    <OrderNotificationMenu orderId={order.id} orderNumber={order.number} editPath={capabilities.edit_ot ? orderEditPath(order.number) : null} iconOnly />
     {access.messages && <button type="button"
-      className={`button button--primary object-header__activity ${activityOpen ? 'is-active' : ''}`}
-      aria-haspopup="dialog" aria-expanded={activityOpen}
+      className={`button button--secondary ot-workspace__icon-action ${activityOpen ? 'is-active' : ''}`}
+      aria-label="Mensajería" title="Mensajería" aria-haspopup="dialog" aria-expanded={activityOpen}
       onClick={(event) => { setActivityTrigger(event.currentTarget); setActivityClosing(false); setActivityOpen(true) }}
-    ><Icon name="message" /> Mensajería</button>}
-    <Link className="button button--secondary" to={catalogPath}><Icon name="back" /> Volver al catálogo</Link>
+    ><Icon name="message" /></button>}
+    {capabilities.edit_ot && <Link className="button button--secondary" to={orderEditPath(order.number)} state={{ ordersReturnTo: catalogPath }}><Icon name="edit" /> Editar OT</Link>}
   </>
 
   const headerData: OrderHeaderPresentation = {
@@ -899,16 +931,26 @@ function OrderWorkspaceView({ orderId, renderHeader }: { orderId: number; render
     getOrderWorkspace(numericOrderId).then(workspace => setData(current => current ? { ...current, tracking: { ...current.tracking, audit_events: workspace.tracking.audit_events } } : current)).catch(() => {})
   }
 
-  const breadcrumb = <nav className="ot-detail__crumbs" aria-label="Ruta">
-    <Link to={catalogPath}>Órdenes de trabajo</Link><span aria-hidden="true">›</span>
-    <span aria-current="page">{order.number}</span>
-  </nav>
+  const hasCover = Boolean(coverPhoto.src)
 
-  return <article className="page-stack order-workspace-page ot-detail" aria-labelledby="order-title">
-    {renderHeader ? <>{breadcrumb}{renderHeader(headerData)}</> : <EditorialHeader data={headerData} breadcrumb={breadcrumb}
-      orderId={numericOrderId}
-      canEditPhoto={Boolean(capabilities.edit_header_photo)}
-      cover={{ photo: coverPhoto, notice: coverNotice, save: saveCover }} />}
+  return <article className="page-stack order-workspace-page ot-detail ot-workspace" aria-labelledby="order-title">
+    {renderHeader ? renderHeader(headerData) : <header className="ot-workspace__header">
+      <div className="ot-workspace__identity">
+        <div className="ot-workspace__title"><h1 id="order-title">OT {order.number}</h1><StatusBadge status={order.status} /></div>
+        <p><span>{headerData.description}</span><span aria-hidden="true">·</span><span>{headerData.client}</span></p>
+      </div>
+      <div className="ot-workspace__actions">
+        {headerActions}
+        {hasCover && <button type="button" className="button button--secondary ot-workspace__icon-action"
+          aria-label="Ver foto de referencia" title="Ver foto de referencia" onClick={event => setCoverPreviewTrigger(event.currentTarget)}>
+          <Icon name="image" />
+        </button>}
+        {capabilities.edit_header_photo && <button type="button" className="button button--secondary ot-workspace__icon-action"
+          aria-label={hasCover ? 'Cambiar foto' : 'Elegir foto de referencia'} title={hasCover ? 'Cambiar foto' : 'Elegir foto de referencia'}
+          onClick={event => setCoverEditorTrigger(event.currentTarget)}><Icon name="image" /></button>}
+      </div>
+      {coverNotice && <p className="ot-workspace__notice" role="status">{coverNotice}</p>}
+    </header>}
 
     <div className="ot-detail__workspace">
     <div className="ot-detail__navigation">
@@ -931,6 +973,19 @@ function OrderWorkspaceView({ orderId, renderHeader }: { orderId: number; render
         <div className="activity-drawer__body">{renderMessages()}</div>
       </aside>
     </div>}
+
+    {coverEditorTrigger && <CoverEditor photo={coverPhoto} number={order.number} orderId={order.id}
+      returnFocus={coverEditorTrigger} onClose={() => setCoverEditorTrigger(null)}
+      onSave={async (photo) => { await saveCover(photo); setCoverEditorTrigger(null) }} />}
+    {coverPreviewTrigger && coverPhoto.src && <Modal label="Foto de referencia" returnFocus={coverPreviewTrigger}
+      onClose={() => setCoverPreviewTrigger(null)} closeOnBackdrop dialogClassName="ot-workspace__cover-dialog">
+      <button type="button" className="button button--secondary" aria-label="Cerrar foto de referencia" onClick={() => setCoverPreviewTrigger(null)}><Icon name="close" /></button>
+      <figure><img src={coverPhoto.src} alt={`Foto de cabecera de la OT: ${coverPhoto.name}`} style={{
+        objectPosition: `${coverPhoto.x}% ${coverPhoto.y}%`,
+        transform: `scale(${coverPhoto.zoom / 100})`,
+        transformOrigin: `${coverPhoto.x}% ${coverPhoto.y}%`,
+      }} /></figure>
+    </Modal>}
 
     {lightbox && <PhotoLightbox
       photos={photos}

@@ -28,7 +28,7 @@ def main(port, check):
         from flask import redirect, send_file
         from flask_login import login_user
         from models.catalogo_ot import CatalogoOT, PrioridadNivel
-        from models.produccion import ComponenteOT, PackingList
+        from models.produccion import ComponenteOT, PackingList, PersonalProduccion, ProcesoProduccion
         from models.usuario import PermisoSistema, RolSistema, Usuario
         from openpyxl import Workbook
         from services import auth_sessions
@@ -38,13 +38,16 @@ def main(port, check):
         from sqlalchemy import text
         from utils.plant_time import plant_day
         from utils.rbac_catalog import ROLE_SEED
+        from utils.schema_capabilities import reset_schema_capabilities
         from werkzeug.security import generate_password_hash
 
         app.config.update(SERVER_NAME=None, SESSION_COOKIE_SECURE=False)
         with app.app_context():
             db.create_all()
             db.session.execute(text('CREATE TABLE alembic_version (version_num VARCHAR(32) NOT NULL PRIMARY KEY)'))
-            db.session.execute(text("INSERT INTO alembic_version VALUES ('20261127_0101')"))
+            db.session.execute(text("INSERT INTO alembic_version VALUES ('20261129_0102')"))
+            db.session.commit()
+            reset_schema_capabilities()
             _, role_name, permissions = next(role for role in ROLE_SEED if role[0] == 'produccion_oficina')
             role = RolSistema(clave='produccion_oficina', nombre=role_name,
                               permisos=[PermisoSistema(clave=key, nombre=key) for key in (*permissions, 'audit.view')])
@@ -54,7 +57,9 @@ def main(port, check):
             first = today - timedelta(days=2)
             order = CatalogoOT(ot=ORDER_CODE, cliente='Cliente demo', descripcion='Fabricación de 10 mástiles · Demo',
                               fecha_iniciado=first, fecha_termino=today + timedelta(days=7), estado='En Proceso')
-            db.session.add_all([user, order, PrioridadNivel(nivel=30, etiqueta='Media', tono='medium')])
+            db.session.add_all([user, order, PrioridadNivel(nivel=30, etiqueta='Media', tono='medium'),
+                ProcesoProduccion(codigo='hab', nombre='Habilitado', orden=0, peso_default=100),
+                PersonalProduccion(nombre='Operario de demostración', nombre_clave='operario de demostracion')])
             db.session.flush()
             working = PackingList(ot_id=order.item, nombre='10 mástiles · Avance de prueba', orden=0)
             empty = PackingList(ot_id=order.item, nombre='Packing vacío para importar', orden=1)
@@ -74,14 +79,17 @@ def main(port, check):
             user_id, order_id, working_id = user.id, order.item, working.id
             days = [first, first + timedelta(days=1)]
             for version, day in enumerate(days):
+                moves = [
+                    {'id': str(samples[0].id), 'from': 'pending', 'to': 'enabled', 'quantity': 8},
+                    {'id': str(samples[0].id), 'from': 'enabled', 'to': 'ready', 'quantity': 8},
+                    {'id': str(samples[0].id), 'from': 'process', 'to': 'ready', 'quantity': 8},
+                ] if version else None
                 execute(order_id, working.id, dict(action='save' if version else 'initialize', confirmed=True,
                     expected_version=version, packing_version=working.version, date=day.isoformat(),
-                    retry_key=secrets.token_hex(16), rows=[
-                        dict(id=str(samples[0].id), counts=dict(ready=16, pending=4)) if version else
-                        dict(id=str(samples[3].id), included=False),
-                        dict(id=str(samples[1].id), counts=dict(process=12, enabled=8, pending=10)) if version else
-                        dict(id=str(samples[0].id), counts=dict(process=8, pending=12)),
-                    ]), user)
+                    retry_key=secrets.token_hex(16), rows=[dict(id=str(samples[1].id), counts=dict(process=12, enabled=8, pending=10))]
+                    if version else [dict(id=str(samples[3].id), included=False),
+                                     dict(id=str(samples[0].id), counts=dict(process=8, pending=12))]),
+                    user, journal_moves=moves)
             plant_token = manage(order_id, working.id, dict(action='create', mode='plant', label='Encargado de prueba'), user)
             order_progress_access.manage(order_id, {'action': 'save', 'names': ['Juan', 'María', 'Julián']}, user)
             db.session.commit()
@@ -139,7 +147,11 @@ def main(port, check):
                     row = next(row for row in data['rows'] if row['code'] == 'MA-01')
                     moved = plant.post(shared, headers=access, json=dict(action='move', expected_version=data['version'],
                         packing_version=data['packing_version'], retry_key=secrets.token_hex(16),
-                        move={'id': row['id'], 'from': 'pending', 'to': 'ready', 'quantity': 2}))
+                        move={'id': row['id'], 'from': 'pending', 'to': 'enabled', 'quantity': 2}))
+                    assert moved.status_code == 200
+                    moved = plant.post(shared, headers=access, json=dict(action='move', expected_version=moved.json['data']['version'],
+                        packing_version=data['packing_version'], retry_key=secrets.token_hex(16),
+                        move={'id': row['id'], 'from': 'enabled', 'to': 'ready', 'quantity': 2}))
                     assert moved.status_code == 200
                     row = next(row for row in moved.json['data']['rows'] if row['code'] == 'MA-01')
                     assert (row['counts']['ready'], row['counts']['pending']) == (18, 2)

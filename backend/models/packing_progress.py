@@ -70,3 +70,14 @@ class PackingProgressPhotoReport(db.Model):
     pl_id = db.Column(db.Integer, db.ForeignKey('packing_progress.pl_id', ondelete='RESTRICT'), primary_key=True)
     report_date = db.Column(db.Date, primary_key=True)
     url = db.Column(db.String(2048), nullable=False)
+
+
+class ProductionDay(db.Model):
+    __tablename__ = 'production_days'
+    ot_id = db.Column(db.Integer, db.ForeignKey('catalogo_ot.item', ondelete='RESTRICT'), primary_key=True)
+    work_date = db.Column(db.Date, primary_key=True)
+    version = db.Column(db.Integer, nullable=False)
+    drafts = db.Column(db.JSON, nullable=False)
+    updated_at = db.Column(db.DateTime, nullable=False)
+    closed_at = db.Column(db.DateTime)
+    closed_by = db.Column(db.Integer, db.ForeignKey('usuarios.id', ondelete='RESTRICT'))

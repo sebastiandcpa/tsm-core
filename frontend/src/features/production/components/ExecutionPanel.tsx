@@ -55,10 +55,11 @@ const time = (value: string) => new Date(value).toLocaleTimeString('es-PE', {
 })
 const labelState = (value: string) => stateLabels[value] ?? value.replaceAll('_', ' ')
 
-export function ExecutionPanel({ progressId, heading, titleId, onChanged, onClose }: {
+export function ExecutionPanel({ progressId, heading, titleId, assignOnOpen = false, onChanged, onClose }: {
   progressId: number
   heading?: string
   titleId?: string
+  assignOnOpen?: boolean
   onChanged: () => void
   onClose: () => void
 }) {
@@ -68,7 +69,7 @@ export function ExecutionPanel({ progressId, heading, titleId, onChanged, onClos
   const [noticeType, setNoticeType] = useState<'info' | 'success'>('info')
   const [busy, setBusy] = useState(false)
   const [people, setPeople] = useState<Array<{ id: number; name: string }>>([])
-  const [assignmentOpen, setAssignmentOpen] = useState(false)
+  const [assignmentOpen, setAssignmentOpen] = useState(assignOnOpen)
   const [personSearch, setPersonSearch] = useState('')
   const [personId, setPersonId] = useState('')
   const [role, setRole] = useState('RESPONSABLE')
@@ -88,7 +89,7 @@ export function ExecutionPanel({ progressId, heading, titleId, onChanged, onClos
   const base = `/api/v1/production/progress/${progressId}`
   useEffect(() => {
     if (assignmentOpen) document.getElementById('execution-assignment-form')?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' })
-  }, [assignmentOpen])
+  }, [assignmentOpen, data?.capabilities.assign])
 
   async function refresh(signal?: AbortSignal) {
     const response = await getJson<{ data: Execution }>(`${base}/execution`, signal)

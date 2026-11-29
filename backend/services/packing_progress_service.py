@@ -13,13 +13,21 @@ from sqlalchemy import update
 from db_config import db
 from models.catalogo_ot import CatalogoOT
 from models.produccion import ComponenteOT, PackingList
-from models.packing_progress import PackingProgress, PackingProgressEvent
+from models.packing_progress import PackingProgress, PackingProgressEvent, ProductionDay
 from utils.plant_time import plant_day
 
 STATES = ('pending', 'enabled', 'process', 'ready', 'galvanized', 'complete')
 LABELS = ('Pendiente', 'Habilitado', 'En proceso', 'Listo', 'Galvanizado', 'Completo')
 GROUPS = (('pending', ('pending',)), ('fabrication', ('enabled', 'process')),
           ('ready', ('ready',)), ('galvanized', ('galvanized',)), ('complete', ('complete',)))
+PRODUCTION_TRANSITIONS = {
+    'pending': ('enabled', 'process'),
+    'enabled': ('process', 'ready'),
+    'process': ('ready',),
+    'ready': ('galvanized', 'complete'),
+    'galvanized': ('complete',),
+    'complete': (),
+}
 
 
 class ProgressError(ValueError):
@@ -88,6 +96,26 @@ def validate_counts(raw, quantity):
     return {s: values[s] for s in STATES}
 
 
+def apply_moves(rows, moves):
+    by_id = {row['id']: row for row in rows}
+    for move in moves:
+        if not isinstance(move, dict):
+            raise ProgressError('Movimiento inválido.')
+        row_id = move.get('id')
+        row = by_id.get(row_id) if isinstance(row_id, str) else None
+        origin, destination, amount = move.get('from'), move.get('to'), move.get('quantity')
+        if not row or not row['included'] or not isinstance(origin, str) or origin not in STATES:
+            raise ProgressError('Selecciona un código incluido y su estado de origen.')
+        if destination not in PRODUCTION_TRANSITIONS[origin]:
+            raise ProgressError(f"{row['code']}: el destino no está permitido desde {LABELS[STATES.index(origin)]}.")
+        if type(amount) is not int or not 0 < amount <= row['counts'][origin]:
+            raise ProgressError(f"{row['code']}: ingresa una cantidad entera dentro del saldo disponible.")
+        counts = dict(row['counts'])
+        counts[origin] -= amount
+        counts[destination] += amount
+        row['counts'] = validate_counts(counts, row['quantity'])
+
+
 def snapshot(control):
     return dict(rows=deepcopy(control.rows), client=control.client, packing_version=control.packing_version)
 
@@ -143,7 +171,7 @@ def parse_date(raw):
     return value
 
 
-def execute(order_id, pl_id, payload, actor=None, *, share_link=None):
+def execute(order_id, pl_id, payload, actor=None, *, share_link=None, journal_moves=None):
     if not isinstance(payload, dict):
         raise ProgressError('Solicitud inválida.')
     order, packing = context(order_id, pl_id, lock=True)
@@ -174,6 +202,12 @@ def execute(order_id, pl_id, payload, actor=None, *, share_link=None):
     if not isinstance(observation, str) or len(observation) > 2000:
         raise ProgressError('La observación admite hasta 2000 caracteres.')
     action = payload.get('action')
+    if journal_moves is None:
+        from utils.schema_capabilities import get_schema_capabilities
+        if get_schema_capabilities().supports_production_days:
+            journal = db.session.get(ProductionDay, (order_id, day))
+            if journal and (journal.closed_at or action != 'reconcile'):
+                raise ProgressError('Usa la jornada de Producción para registrar o consultar el corte de esta fecha.', 409)
     source = source_rows(packing)
     before = snapshot(control) if control else None
     rows = deepcopy(control.rows) if control else source
@@ -218,21 +252,19 @@ def execute(order_id, pl_id, payload, actor=None, *, share_link=None):
         if 'counts' in patch:
             if share_link and not r['included']:
                 raise ProgressError('El código está excluido de este control.')
-            r['counts'] = validate_counts(patch['counts'], r['quantity'])
+            counts = validate_counts(patch['counts'], r['quantity'])
+            if action != 'initialize':
+                pending_decrease = r['counts']['pending'] - counts['pending']
+                prepared_increase = sum(max(0, counts[s] - r['counts'][s]) for s in PRODUCTION_TRANSITIONS['pending'])
+                if pending_decrease > prepared_increase:
+                    raise ProgressError(f"{r['code']}: mueve las piezas pendientes a Habilitado o En proceso primero.")
+            r['counts'] = counts
     if action == 'move':
         if patches:
             raise ProgressError('Un movimiento no puede contener otras distribuciones.')
-        move = payload.get('move', {})
-        if not isinstance(move, dict):
-            raise ProgressError('Movimiento inválido.')
-        r = by_id.get(move['id']) if isinstance(move.get('id'), str) else None
-        origin, destination, amount = move.get('from'), move.get('to'), move.get('quantity')
-        if not r or not r['included'] or origin not in STATES or destination not in STATES or origin == destination or type(amount) is not int or amount <= 0:
-            raise ProgressError('Selecciona una fila incluida, dos estados distintos y una cantidad entera positiva.')
-        counts = dict(r['counts'])
-        counts[origin] -= amount
-        counts[destination] += amount
-        r['counts'] = validate_counts(counts, r['quantity'])
+        apply_moves(rows, [payload.get('move')])
+    if journal_moves:
+        apply_moves(rows, journal_moves)
     for r in rows:
         if r['included'] and r['quantity'] <= 0:
             raise ProgressError('Incluye únicamente códigos con una cantidad mayor que cero.')

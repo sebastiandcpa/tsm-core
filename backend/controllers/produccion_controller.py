@@ -1111,6 +1111,7 @@ def crear_pl():
         data = _get_json_object()
         ot_id = _coerce_int(data.get('ot_id'), 'ot_id', minimum=1)
         name = _packing_list_name(data.get('nombre'))
+        site = _coerce_text(data.get('site'), 'site', 150) or None
         real_start, real_end = _validate_real_period(
             data.get('fecha_inicio_real'),
             data.get('fecha_termino_real'),
@@ -1134,6 +1135,7 @@ def crear_pl():
                 'error': 'Ya existe una packing list con ese nombre en la OT.',
             }), 409
 
+        new_packing_list.site = site
         if 'estructura_ids' in data:
             link_lot(new_packing_list, data['estructura_ids'], actor=current_user)
 
@@ -1442,6 +1444,9 @@ def eliminar_pl(pl_id):
             }), 404
 
         ot_id = packing_list.ot_id
+        from services.production_day import has_open_lot_draft
+        if has_open_lot_draft(ot_id, pl_id):
+            return jsonify(success=False, error='Cierra o retira el borrador del lote antes de archivarlo o borrarlo.'), 409
         packing_list_name = packing_list.nombre
         if request.args.get('permanent') == '1':
             from services.packing_list_delete_service import delete_unused_packing_list
@@ -1770,6 +1775,11 @@ def importar_nueva_packing_list():
 def _importar_excel(*, create=False):
     try:
         data = _get_json_object()
+        production_day_import = data.get('production_day_import', False)
+        if type(production_day_import) is not bool:
+            raise ValidationError('La opción de importación para jornada debe ser booleana.')
+        if production_day_import and not get_schema_capabilities().supports_production_days:
+            return jsonify(success=False, error='Actualiza la base de datos para habilitar las jornadas.'), 503
         import_metadata = _validated_import_metadata(data)
         if create:
             import_metadata['avance_sin_ruta'] = True
@@ -1881,7 +1891,7 @@ def _importar_excel(*, create=False):
         manual_routes_supported = bool(getattr(
             get_schema_capabilities(), 'supports_manual_ot_routes', False
         ))
-        if not progress_only and not import_metadata['ruta_codigo'] and manual_routes_supported:
+        if (production_day_import or not progress_only) and not import_metadata['ruta_codigo'] and manual_routes_supported:
             owned_route = RutaProduccionOT.query.filter_by(
                 ot_id=work_order.item,
                 activo=True,
@@ -2070,7 +2080,7 @@ def _importar_excel(*, create=False):
             packing_list.site = import_metadata['site'] or None
         packing_list.incrementar_version()
         archive_source(packing_list, data, import_metadata, current_user)
-        if create:
+        if create and not production_day_import:
             from services.packing_progress_service import execute
             execute(work_order.item, packing_list_id, {
                 'action': 'initialize', 'confirmed': True, 'expected_version': 0,

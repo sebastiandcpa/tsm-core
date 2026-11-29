@@ -48,7 +48,7 @@ export function ProductionRouteEditor({
   orderId: number
   orderNumber: string
   configuration: ProductionRouteConfiguration
-  returnFocus: HTMLButtonElement | null
+  returnFocus: HTMLElement | null
   onChanged: () => void
   onClose: () => void
 }) {
