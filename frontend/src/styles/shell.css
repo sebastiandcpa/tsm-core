@@ -659,6 +659,95 @@
 .appbar__trail { display: none; }
 
 @media (min-width: 1121px) {
+  :root:not([data-nav='rail']) { --tsm-navbar-height: 64px; --tsm-header-height: 64px; }
+
+  :root:not([data-nav='rail']) .appbar {
+    --appbar-navy: #101b36;
+    --appbar-control: #202d49;
+    --appbar-text: #e2eafa;
+    --appbar-muted: #b9c9e4;
+    --appbar-divider: #536784;
+    --appbar-accent: #439bff;
+    border-bottom-color: var(--appbar-divider);
+    background: var(--appbar-navy);
+  }
+
+  :root:not([data-nav='rail']) .appbar__logo { filter: brightness(0) invert(1); }
+  :root:not([data-nav='rail']) .appbar__brand::after { background: var(--appbar-divider); }
+  :root:not([data-nav='rail']) .nav-groups > .nav-group:first-of-type { margin-left: 0; padding-left: 0; border: 0; }
+  :root:not([data-nav='rail']) .appbar__item {
+    height: 42px;
+    color: var(--appbar-text);
+    font-size: clamp(.8125rem, .65rem + .21vw, .9375rem);
+  }
+
+  :root:not([data-nav='rail']) .appbar__item.is-active {
+    background: transparent;
+    color: #fff;
+    font-weight: 700;
+  }
+
+  :root:not([data-nav='rail']) .appbar__item.is-active::after {
+    right: 10px;
+    bottom: -8px;
+    left: 10px;
+    height: 3px;
+    background: var(--appbar-accent);
+  }
+
+  :root:not([data-nav='rail']) :is(
+    .appbar__item:hover,
+    .nav-group.is-open > .nav-group__trigger,
+    .appbar__right .appbar__icon:hover,
+    .appbar__right .appbar__icon[aria-expanded='true'],
+    .appbar__user:hover
+  ) {
+    border-color: transparent;
+    background: var(--appbar-control);
+    color: #fff;
+  }
+
+  :root:not([data-nav='rail']) .appbar__search {
+    height: 40px;
+    max-width: 300px;
+    align-self: center;
+    border-color: var(--appbar-divider);
+    border-radius: 7px;
+    background: var(--appbar-control);
+  }
+
+  :root:not([data-nav='rail']) .appbar__search:focus-within { border-color: var(--appbar-accent); box-shadow: 0 0 0 2px var(--appbar-accent); }
+  :root:not([data-nav='rail']) :is(.appbar__search input, .appbar__who strong) { color: #fff; font-size: .875rem; }
+  :root:not([data-nav='rail']) :is(.appbar__search > svg, .appbar__search > button, .appbar__who small) { color: var(--appbar-muted); }
+  :root:not([data-nav='rail']) .appbar__search input::placeholder { color: var(--appbar-muted); opacity: 1; }
+  :root:not([data-nav='rail']) .appbar__search > button:hover { background: var(--appbar-navy); color: #fff; }
+  :root:not([data-nav='rail']) .appbar__right .appbar__icon { color: var(--appbar-text); }
+  :root:not([data-nav='rail']) .appbar__right .appbar__icon svg { width: 19px; height: 19px; }
+  :root:not([data-nav='rail']) .appbar__user { position: relative; padding-inline-start: 12px; }
+  :root:not([data-nav='rail']) .appbar__user::before {
+    position: absolute;
+    inset-block: 3px;
+    inset-inline-start: 0;
+    width: 1px;
+    background: var(--appbar-divider);
+    content: '';
+  }
+  :root:not([data-nav='rail']) .appbar__user .appbar__avatar { width: 32px; height: 32px; background: #e0ebff; color: #183ab3; }
+  :root:not([data-nav='rail']) .appbar__who small { font-size: .75rem; }
+  :root:not([data-nav='rail']) .appbar__shell :is(.appbar__brand, .appbar__item, .appbar__right .appbar__icon, .appbar__user, .appbar__search > button):focus-visible {
+    outline-color: var(--appbar-accent);
+  }
+}
+
+@media (min-width: 1401px) {
+  :root:not([data-nav='rail']) .appbar__item { padding-inline: 15px; }
+}
+
+@media (min-width: 1121px) and (max-width: 1210px) {
+  :root:not([data-nav='rail']) .appbar__search.is-open { top: var(--tsm-navbar-height); }
+}
+
+@media (min-width: 1121px) {
   :root[data-nav='rail'] { --tsm-rail-width: 64px; }
   :root[data-nav='rail'] .app-shell { padding-left: var(--tsm-rail-width); }
 
