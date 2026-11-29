@@ -4,7 +4,7 @@ import { ApiClientError } from '../../shared/api/client'
 import { LoadingState } from '../../shared/ui/PageState'
 import { Icon } from '../../shared/ui/Icon'
 import { Modal } from '../../shared/ui/Modal'
-import { OrderDetailHeader, OrderDetailIndicators, OrderDetailTabs, orderDetailTabs, type OrderDetailSection } from '../orders/components/OrderDetailChrome'
+import { OrderDetailHeader, OrderDetailIndicators, OrderDetailPhoto, OrderDetailTabs, orderDetailTabs, type OrderDetailSection } from '../orders/components/OrderDetailChrome'
 import { OrderPackingSheet } from '../orders/components/OrderPackingProgress'
 import { SharedReportMasthead, reportClock } from './components/SharedProgressReport'
 import {
@@ -152,16 +152,16 @@ function SharedDetail({ token, name, detail, data, date, onDate, onPacking, busy
     return () => { controller.abort(); if (url) URL.revokeObjectURL(url); setCoverUrl('') }
   }, [token, detail.cover?.version])
 
-  const cover = detail.cover && coverUrl && <img src={coverUrl} alt="Foto de referencia" style={{
-    objectPosition: `${detail.cover.x}% ${detail.cover.y}%`, transform: `scale(${detail.cover.zoom / 100})`,
-    transformOrigin: `${detail.cover.x}% ${detail.cover.y}%`,
-  }} />
   const actions = <>
-    <button type="button" className="button button--secondary ot-workspace__icon-action" aria-label="Avisos" title="Avisos"
-      onClick={event => setModal({ type: 'notices', trigger: event.currentTarget })}><Icon name="bell" /></button>
-    <button type="button" className="button button--secondary ot-workspace__icon-action" aria-label="Mensajería" title="Mensajería"
-      onClick={event => setModal({ type: 'messages', trigger: event.currentTarget })}><Icon name="message" /></button>
-    <button type="button" className="button button--secondary" disabled={busy} onClick={onLeave}>Cerrar sesión</button>
+    <div className="ot-workspace__action-group" role="group" aria-label="Comunicación de la OT">
+      <button type="button" className="button button--secondary ot-workspace__icon-action" aria-label="Avisos" title="Avisos" aria-haspopup="dialog"
+        onClick={event => setModal({ type: 'notices', trigger: event.currentTarget })}><Icon name="bell" /></button>
+      <button type="button" className="button button--secondary ot-workspace__icon-action" aria-label="Mensajería" title="Mensajería" aria-haspopup="dialog"
+        onClick={event => setModal({ type: 'messages', trigger: event.currentTarget })}><Icon name="message" /></button>
+    </div>
+    <div className="ot-workspace__action-group">
+      <button type="button" className="button button--secondary" disabled={busy} onClick={onLeave}>Cerrar sesión</button>
+    </div>
   </>
   const progress = <section className="ot-progress" aria-labelledby="shared-packing-title">
     <div className="ot-progress__toolbar">
@@ -181,8 +181,8 @@ function SharedDetail({ token, name, detail, data, date, onDate, onPacking, busy
 
   return <main className="page-stack ot-detail ot-workspace ot-workspace--shared" aria-labelledby="order-title">
     <OrderDetailHeader number={detail.number} status={detail.status} description={detail.description ?? ''}
-      client={detail.client} actions={actions} photo={cover && <button type="button" className="ot-workspace__cover"
-        aria-label="Ver foto de referencia" onClick={event => setModal({ type: 'cover', trigger: event.currentTarget })}>{cover}</button>}>
+      client={detail.client} actions={actions} photo={detail.cover && coverUrl ? <OrderDetailPhoto
+        photo={{ ...detail.cover, src: coverUrl }} onPreview={event => setModal({ type: 'cover', trigger: event.currentTarget })} /> : undefined}>
       <OrderDetailIndicators progress={detail.progress} lots={detail.lots} completed={detail.completed}
         total={detail.total} personnel={detail.personnel.length} packing={detail.packing} />
     </OrderDetailHeader>
@@ -197,7 +197,7 @@ function SharedDetail({ token, name, detail, data, date, onDate, onPacking, busy
     {modal && <Modal label={modal.type === 'cover' ? 'Foto de referencia' : modal.type === 'notices' ? 'Avisos' : 'Mensajería'}
       returnFocus={modal.trigger} onClose={() => setModal(null)} closeOnBackdrop dialogClassName="ot-workspace__cover-dialog">
       <button type="button" className="button button--secondary" onClick={() => setModal(null)}>Cerrar</button>
-      {modal.type === 'cover' ? <figure>{cover}</figure> : <SharedEvents events={modal.type === 'notices'
+      {modal.type === 'cover' ? <figure><img src={coverUrl} alt="Foto de referencia de la OT" /></figure> : <SharedEvents events={modal.type === 'notices'
         ? detail.messages.filter(event => event.important) : detail.messages} empty={modal.type === 'notices' ? 'Sin avisos para esta OT.' : 'Sin mensajes para esta OT.'} />}
     </Modal>}
   </main>

@@ -1,13 +1,12 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { getJson } from '../../../shared/api/client'
 import { Icon } from '../../../shared/ui/Icon'
 import { Modal } from '../../../shared/ui/Modal'
 import { ApiErrorState, EmptyState, SkeletonTable } from '../../../shared/ui/PageState'
 import { OrderProgressAccessPanel } from '../../production/components/OrderProgressAccessPanel'
 import { formatProgressNumber as format } from '../../production/components/PackingProgressBars'
 import {
-  getPackingProgress, orderAccessPath, orderSharedPagePath, plantDate, stateLabels,
-  type OrderProgressAccess, type PackingProgress, type PieceState, type ProgressSummary, type SharedProgressRow,
+  getPackingProgress, plantDate, stateLabels,
+  type PackingProgress, type PieceState, type ProgressSummary, type SharedProgressRow,
 } from '../../production/packingProgress'
 import type { WorkspaceLot } from '../types'
 
@@ -152,41 +151,12 @@ export function OrderPackingProgress({ orderId, lots, productionAction }: {
   </section>
 }
 
-export function OrderShareActions({ orderId }: { orderId: number }) {
+export function OrderShareAction({ orderId }: { orderId: number }) {
   const [shareTrigger, setShareTrigger] = useState<HTMLButtonElement | null>(null)
-  const [copyStatus, setCopyStatus] = useState<'idle' | 'copying' | 'copied'>('idle')
-
-  async function copyLink(trigger: HTMLButtonElement) {
-    setCopyStatus('copying')
-    try {
-      if (navigator.clipboard?.writeText) {
-        const { data: access } = await getJson<{ data: OrderProgressAccess }>(orderAccessPath(orderId))
-        if (access.active && access.token) {
-          await navigator.clipboard.writeText(`${window.location.origin}${orderSharedPagePath}#${access.token}`)
-          setCopyStatus('copied')
-          return
-        }
-      }
-    } catch {
-      // The link settings also let the administrator copy it manually.
-    }
-    setCopyStatus('idle')
-    setShareTrigger(trigger)
-  }
 
   return <>
-    <div className="ot-progress__share">
-      <button type="button" className="button button--secondary ot-progress__copy" disabled={copyStatus === 'copying'}
-        onClick={event => void copyLink(event.currentTarget)}>
-        <Icon name={copyStatus === 'copied' ? 'check' : 'external'} />
-        <span aria-live="polite">{copyStatus === 'copied' ? 'Enlace copiado' : 'Copiar enlace'}</span>
-      </button>
-      <button type="button" className="button button--secondary ot-progress__share-settings" aria-label="Configurar enlace de la OT"
-        title="Configurar enlace de la OT" disabled={copyStatus === 'copying'}
-        onClick={event => { setCopyStatus('idle'); setShareTrigger(event.currentTarget) }}>
-        <Icon name="chevronDown" />
-      </button>
-    </div>
+    <button type="button" className="button button--secondary" aria-haspopup="dialog" aria-expanded={Boolean(shareTrigger)}
+      onClick={event => setShareTrigger(event.currentTarget)}><Icon name="external" /> Compartir OT</button>
     {shareTrigger && <Modal label="Compartir OT" returnFocus={shareTrigger} onClose={() => setShareTrigger(null)} closeOnBackdrop dialogClassName="ot-progress__share-dialog">
       <div className="ot-progress__dialog-actions">
         <button type="button" className="button button--secondary" aria-label="Cerrar" onClick={() => setShareTrigger(null)}><Icon name="close" /></button>

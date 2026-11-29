@@ -11,8 +11,8 @@ import { ProgressBar } from '../../shared/ui/ProgressBar'
 import { SectionHeading } from '../../shared/ui/SectionHeading'
 import { StatusBadge } from '../../shared/ui/StatusBadge'
 import { CoverEditor, DEFAULT_HEADER_COVER, type HeaderCover } from './components/OrderEditorialHeader'
-import { OrderPackingProgress, OrderShareActions } from './components/OrderPackingProgress'
-import { OrderDetailHeader, OrderDetailIndicators, OrderDetailTabs, orderDetailTabs, type OrderDetailSection } from './components/OrderDetailChrome'
+import { OrderPackingProgress, OrderShareAction } from './components/OrderPackingProgress'
+import { OrderDetailHeader, OrderDetailIndicators, OrderDetailPhoto, OrderDetailTabs, orderDetailTabs, type OrderDetailSection } from './components/OrderDetailChrome'
 import { saveOrderHeaderPhoto } from './api'
 import { OrderHistoryList } from './components/OrderHistoryList'
 import { OrderIncidentList } from './components/OrderIncidentList'
@@ -852,14 +852,20 @@ function OrderWorkspaceView({ orderId, renderHeader }: { orderId: number; render
 
   const productionStart = order.fechas?.fecha_inicio_fabricacion_configurada
   const kpiDate = (value: string) => new Intl.DateTimeFormat('es-PE', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${value}T00:00:00Z`))
-  const headerActions = <>
+  const communication = <div className="ot-workspace__action-group" role="group" aria-label="Comunicación de la OT">
     <OrderNotificationMenu orderId={order.id} orderNumber={order.number} editPath={capabilities.edit_ot ? orderEditPath(order.number) : null} iconOnly />
     {access.messages && <button type="button"
       className={`button button--secondary ot-workspace__icon-action ${activityOpen ? 'is-active' : ''}`}
       aria-label="Mensajería" title="Mensajería" aria-haspopup="dialog" aria-expanded={activityOpen}
       onClick={(event) => { setActivityTrigger(event.currentTarget); setActivityClosing(false); setActivityOpen(true) }}
     ><Icon name="message" /></button>}
-    {capabilities.edit_ot && <Link className="button button--secondary" to={orderEditPath(order.number)} state={{ ordersReturnTo: catalogPath }}><Icon name="edit" /> Editar OT</Link>}
+  </div>
+  const headerActions = <>
+    {communication}
+    {(canShareProgress || capabilities.edit_ot) && <div className="ot-workspace__action-group" role="group" aria-label="Acciones de la OT">
+      {canShareProgress && <OrderShareAction orderId={order.id} />}
+      {capabilities.edit_ot && <Link className="button button--primary" to={orderEditPath(order.number)} state={{ ordersReturnTo: catalogPath }}><Icon name="edit" /> Editar OT</Link>}
+    </div>}
   </>
 
   const headerData: OrderHeaderPresentation = {
@@ -896,23 +902,14 @@ function OrderWorkspaceView({ orderId, renderHeader }: { orderId: number; render
     getOrderWorkspace(numericOrderId).then(workspace => setData(current => current ? { ...current, tracking: { ...current.tracking, audit_events: workspace.tracking.audit_events } } : current)).catch(() => {})
   }
 
-  const hasCover = Boolean(coverPhoto.src)
-
   return <article className="page-stack order-workspace-page ot-detail ot-workspace" aria-labelledby="order-title">
     {renderHeader ? renderHeader(headerData) : <OrderDetailHeader number={order.number} status={order.status}
       description={headerData.description} client={headerData.client} notice={coverNotice}
-      actions={<>
-        <Link className="button button--secondary ot-workspace__icon-action" aria-label="Volver al catálogo" title="Volver al catálogo" to={catalogPath}><Icon name="back" /></Link>
-        {canShareProgress && <OrderShareActions orderId={order.id} />}
-        {headerActions}
-        {capabilities.edit_header_photo && <button type="button" className="button button--secondary ot-workspace__icon-action"
-          aria-label={hasCover ? 'Cambiar foto' : 'Elegir foto de referencia'} title={hasCover ? 'Cambiar foto' : 'Elegir foto de referencia'}
-          onClick={event => setCoverEditorTrigger(event.currentTarget)}><Icon name="image" /></button>}
-      </>} photo={coverPhoto.src && <button type="button" className="ot-workspace__cover"
-        aria-label="Ver foto de referencia" title="Ver foto de referencia" onClick={event => setCoverPreviewTrigger(event.currentTarget)}>
-        <img src={coverPhoto.src} alt="" style={{ objectPosition: `${coverPhoto.x}% ${coverPhoto.y}%`, transform: `scale(${coverPhoto.zoom / 100})`,
-          transformOrigin: `${coverPhoto.x}% ${coverPhoto.y}%` }} />
-      </button>}>
+      navigation={<Link className="ot-workspace__catalog-link" to={catalogPath}>Volver al catálogo</Link>}
+      actions={headerActions}
+      photo={<OrderDetailPhoto photo={coverPhoto.src ? { ...coverPhoto, src: coverPhoto.src } : null}
+        onPreview={event => setCoverPreviewTrigger(event.currentTarget)}
+        onEdit={capabilities.edit_header_photo ? event => setCoverEditorTrigger(event.currentTarget) : undefined} />}>
       <OrderDetailIndicators progress={headerData.progress} lots={headerData.lots} personnel={headerData.personnel}
         completed={headerData.simpleSummary?.done ?? headerData.completed} total={headerData.simpleSummary?.total ?? headerData.total}
         simple={order.production_mode === 'SIMPLE'} packing={tracking.packing_metrics} />
@@ -942,11 +939,7 @@ function OrderWorkspaceView({ orderId, renderHeader }: { orderId: number; render
     {coverPreviewTrigger && coverPhoto.src && <Modal label="Foto de referencia" returnFocus={coverPreviewTrigger}
       onClose={() => setCoverPreviewTrigger(null)} closeOnBackdrop dialogClassName="ot-workspace__cover-dialog">
       <button type="button" className="button button--secondary" aria-label="Cerrar foto de referencia" onClick={() => setCoverPreviewTrigger(null)}><Icon name="close" /></button>
-      <figure><img src={coverPhoto.src} alt={`Foto de cabecera de la OT: ${coverPhoto.name}`} style={{
-        objectPosition: `${coverPhoto.x}% ${coverPhoto.y}%`,
-        transform: `scale(${coverPhoto.zoom / 100})`,
-        transformOrigin: `${coverPhoto.x}% ${coverPhoto.y}%`,
-      }} /></figure>
+      <figure><img src={coverPhoto.src} alt={`Foto de cabecera de la OT: ${coverPhoto.name}`} /></figure>
     </Modal>}
 
     {lightbox && <PhotoLightbox

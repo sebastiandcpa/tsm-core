@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import type { MouseEvent, ReactNode } from 'react'
 import { Icon, type IconName } from '../../../shared/ui/Icon'
 import { ProgressBar } from '../../../shared/ui/ProgressBar'
 import { StatusBadge } from '../../../shared/ui/StatusBadge'
@@ -22,19 +22,46 @@ export interface PackingHeaderMetrics {
   weight: number | null
 }
 
-export function OrderDetailHeader({ number, status, description, client, actions, photo, children, notice }: {
+export function OrderDetailHeader({ number, status, description, client, navigation, actions, photo, children, notice }: {
   number: string; status: string | null; description: string; client: string
-  actions?: ReactNode; photo?: ReactNode; children?: ReactNode; notice?: string
+  navigation?: ReactNode; actions?: ReactNode; photo?: ReactNode; children?: ReactNode; notice?: string
 }) {
   return <header className="ot-workspace__header">
-    <div className="ot-workspace__identity">
-      <div className="ot-workspace__title"><h1 id="order-title">OT {number}</h1><StatusBadge status={status} /></div>
-      <p><span>{description}</span>{client && <> <span aria-hidden="true">·</span> <span>{client}</span></>}</p>
+    <div className="ot-workspace__header-main">
+      <div className="ot-workspace__identity">
+        {navigation}
+        <div className="ot-workspace__title"><h1 id="order-title">OT {number}</h1><StatusBadge status={status} /></div>
+        <p><span>{description}</span>{client && <> <span aria-hidden="true">·</span> <span>{client}</span></>}</p>
+      </div>
+      {actions && <div className="ot-workspace__actions">{actions}</div>}
     </div>
-    {(actions || photo) && <div className="ot-workspace__actions">{actions}{photo}</div>}
+    {photo}
     {children}
     {notice && <p className="ot-workspace__notice" role="status">{notice}</p>}
   </header>
+}
+
+export function OrderDetailPhoto({ photo, onPreview, onEdit }: {
+  photo?: { src: string; x: number; y: number; zoom: number } | null
+  onPreview: (event: MouseEvent<HTMLButtonElement>) => void
+  onEdit?: (event: MouseEvent<HTMLButtonElement>) => void
+}) {
+  if (!photo && !onEdit) return null
+  return <section className="ot-workspace__reference" aria-label="Foto de referencia">
+    <span className="ot-workspace__reference-caption">Foto de referencia</span>
+    {onEdit && <button type="button"
+      className={photo ? 'ot-workspace__reference-edit' : 'button button--secondary ot-workspace__reference-empty'}
+      aria-label={photo ? 'Cambiar foto' : undefined} aria-haspopup="dialog" onClick={onEdit}>
+      {photo ? 'Cambiar' : <><Icon name="image" />Elegir foto de referencia</>}
+    </button>}
+    {photo && <button type="button" className="ot-workspace__cover" aria-label="Ver foto de referencia" aria-haspopup="dialog" onClick={onPreview}>
+      <img src={photo.src} alt="" style={{
+        objectPosition: `${photo.x}% ${photo.y}%`, transform: `scale(${photo.zoom / 100})`,
+        transformOrigin: `${photo.x}% ${photo.y}%`,
+      }} />
+      <span className="ot-workspace__reference-expand" aria-hidden="true"><Icon name="external" /> Ampliar</span>
+    </button>}
+  </section>
 }
 
 export function OrderDetailIndicators({ progress, lots, completed, total, personnel, packing, simple }: {

@@ -10,26 +10,34 @@ html .page-stack.ot-workspace {
 }
 
 .ot-workspace__header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 9px 16px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 11px 20px;
   padding-block: 6px 11px;
 }
 
-.ot-workspace__identity {
-  min-width: 0;
-  flex: 1 1 380px;
+.ot-workspace__header-main { display: grid; min-width: 0; gap: 10px; }
+.ot-workspace__identity { min-width: 0; }
+.ot-workspace__catalog-link {
+  display: inline-block;
+  margin-bottom: 5px;
+  color: var(--tsm-fg-subtle);
+  font-size: .75rem;
+  text-underline-offset: 2px;
 }
+.ot-workspace__catalog-link:hover { color: var(--ot-accent); }
 
 .ot-workspace__title,
-.ot-workspace__actions {
+.ot-workspace__actions,
+.ot-workspace__action-group {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 10px;
 }
+.ot-workspace__action-group { gap: 6px; }
+.ot-workspace__action-group + .ot-workspace__action-group { padding-inline-start: 10px; border-inline-start: 1px solid var(--tsm-border); }
 
 .ot-workspace__title h1 {
   margin: 0;
@@ -50,13 +58,11 @@ html .page-stack.ot-workspace {
   overflow-wrap: anywhere;
 }
 
-.ot-workspace__actions .button {
-  min-height: 34px;
-  border-color: var(--ot-rule);
-}
+.ot-workspace__actions .button { min-height: 34px; }
+.ot-workspace__actions .button--secondary { border-color: var(--ot-rule); }
 
-.ot-workspace__actions .button:hover,
-.ot-workspace__actions .button[aria-expanded=true] {
+.ot-workspace__actions .button--secondary:hover,
+.ot-workspace__actions .button--secondary[aria-expanded=true] {
   border-color: var(--ot-accent);
   background: var(--ot-selected);
   color: var(--ot-accent);
@@ -69,20 +75,61 @@ html .page-stack.ot-workspace {
 }
 
 .ot-workspace__actions .ot-workspace__icon-action svg { width: 16px; height: 16px; }
+.ot-workspace__reference {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 5px 7px;
+  width: clamp(146px, 17vw, 188px);
+  font-size: .75rem;
+}
+.ot-workspace__reference-caption {
+  color: var(--tsm-fg-default);
+  font-weight: 650;
+}
+.ot-workspace__reference-edit {
+  border: 0;
+  padding: 2px 0;
+  background: transparent;
+  color: var(--ot-accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.ot-workspace__reference-edit:hover { text-decoration: underline; }
 .ot-workspace__cover {
+  position: relative;
+  grid-column: 1 / -1;
   display: block;
-  width: 98px;
-  height: 54px;
+  width: 100%;
+  height: 80px;
   overflow: hidden;
   border: 1px solid var(--ot-rule);
   border-radius: 6px;
   padding: 0;
   background: var(--tsm-bg-surface-subtle);
+  cursor: pointer;
 }
-button.ot-workspace__cover { cursor: pointer; }
+.ot-workspace__reference-expand {
+  position: absolute;
+  inset-inline-end: 5px;
+  inset-block-end: 5px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 22px;
+  padding-inline: 5px;
+  border-radius: 4px;
+  background: light-dark(#fff, #1b2536);
+  color: var(--tsm-fg-default);
+  font-size: .6875rem;
+  font-weight: 600;
+}
+.ot-workspace__reference-expand svg { width: 13px; height: 13px; }
+.ot-workspace__reference-empty { grid-column: 1 / -1; justify-content: flex-start; min-height: 34px; padding-inline: 8px; }
 .ot-workspace__cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .ot-workspace__cover:focus-visible { outline: 2px solid var(--ot-accent); outline-offset: 2px; }
-.ot-workspace__notice { flex-basis: 100%; margin: 0; color: var(--tsm-fg-subtle); }
+.ot-workspace__notice { grid-column: 1 / -1; margin: 0; color: var(--tsm-fg-subtle); }
 
 html .ot-workspace.ot-detail .ot-detail__workspace {
   border: 0;
@@ -126,21 +173,12 @@ html .ot-workspace.ot-detail .ot-detail__navigation .ot-detail__tabs[role=tablis
   box-shadow: inset 0 -2px var(--ot-accent);
 }
 
-html .ot-workspace.ot-detail .ot-detail__reports-entry {
-  border: 0;
-  border-inline-start: 1px solid var(--ot-rule);
-  border-radius: 0;
-  background: transparent;
-  color: var(--ot-accent);
-}
-
-html .ot-workspace.ot-detail .ot-detail__reports-entry:hover { background: var(--tsm-bg-selected); }
 html .ot-workspace.ot-detail .ot-detail__workspace > .ot-detail__panel { padding: 16px 0 0; }
 html .ot-workspace.ot-detail .ot-detail__workspace > .ot-detail__panel--progress { padding-top: 0; }
 
 .ot-workspace__indicators {
   display: grid;
-  flex: 1 0 100%;
+  grid-column: 1 / -1;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
   gap: 7px 14px;
   margin: 0;
@@ -223,10 +261,6 @@ html .ot-workspace.ot-detail .ot-detail__workspace > .ot-detail__panel--progress
 .ot-progress__cut:focus-within { outline: 2px solid var(--tsm-border-focus); outline-offset: 2px; }
 .ot-progress__search input:focus,
 .ot-progress__cut input:focus { outline: 0; box-shadow: none; }
-.ot-progress__share { display: inline-flex; margin-inline-start: auto; }
-.ot-progress__share .ot-progress__copy { min-width: 132px; border-start-end-radius: 0; border-end-end-radius: 0; }
-.ot-progress__share .ot-progress__share-settings { padding-inline: 8px; border-inline-start: 0; border-start-start-radius: 0; border-end-start-radius: 0; }
-.ot-progress__share .button { color: var(--ot-accent); }
 .ot-progress__toolbar .button:hover,
 .ot-progress__toolbar select:hover,
 .ot-progress__cut:hover,
@@ -291,13 +325,14 @@ html .ot-workspace.ot-detail .ot-detail__workspace > .ot-detail__panel--progress
 
 .ot-progress__share-dialog,
 .ot-workspace__cover-dialog { padding: 16px; }
+.ot-workspace__cover-dialog { width: min(760px, calc(100vw - 32px)); }
 .ot-progress__dialog-actions { display: flex; justify-content: flex-end; }
 .ot-progress__share-dialog .packing-sharing__fields,
 .ot-progress__share-dialog .packing-sharing__issued { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
 .ot-progress__share-dialog .packing-sharing__issued { margin-block: 12px; }
 .ot-progress__share-dialog .packing-sharing__audit { overflow: auto; }
-.ot-workspace__cover-dialog figure { overflow: hidden; margin: 12px 0 0; aspect-ratio: 7 / 4; max-height: 70vh; }
-.ot-workspace__cover-dialog img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.ot-workspace__cover-dialog figure { overflow: hidden; margin: 12px 0 0; }
+.ot-workspace__cover-dialog img { display: block; width: 100%; max-height: 68dvh; object-fit: contain; }
 
 @media (min-width: 1200px) {
   html .page-stack.ot-workspace { padding-inline: 14px; }
@@ -311,7 +346,6 @@ html .ot-workspace.ot-detail .ot-detail__workspace > .ot-detail__panel--progress
 
 @media (max-width: 680px) {
   html .ot-workspace.ot-detail .ot-detail__navigation { padding-block: 8px; }
-  .ot-workspace__identity { flex-basis: 100%; }
+  .ot-workspace__header { grid-template-columns: minmax(0, 1fr); }
   .ot-workspace__actions .button, .ot-progress__toolbar :is(select, .button, .ot-progress__cut), .ot-progress__search { min-height: 44px; }
-  .ot-progress__toolbar .ot-progress__share { margin-inline-start: 0; }
 }
