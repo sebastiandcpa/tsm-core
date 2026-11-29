@@ -16,7 +16,6 @@ html .app-shell:has(.production-day-page) { background: light-dark(#fff, var(--t
   --day-ready: light-dark(#00cd85, #3ccca0);
   --day-control-height: 42px;
   --day-control-font: .9375rem;
-  --day-ease: cubic-bezier(.23, 1, .32, 1);
   display: flex;
   flex-direction: column;
   min-height: calc(100dvh - 115px);
@@ -157,7 +156,6 @@ html .app-shell:has(.production-day-page) { background: light-dark(#fff, var(--t
 .packing-progress__bars--compact h3 { margin: 0; font-size: clamp(1.0625rem, .65rem + .55vw, 1.375rem); }
 .packing-progress__bars--compact strong { font-size: clamp(1.125rem, .7rem + .65vw, 1.5rem); white-space: nowrap; }
 .packing-progress__bars--compact .packing-progress__bar { height: 12px; margin-block: 9px 8px; border-radius: 999px; background: var(--tsm-bg-track); }
-.packing-progress__bars--compact .packing-progress__bar span { transition: width 180ms var(--day-ease); }
 .packing-progress__bars--compact .packing-progress__pending { background-color: var(--day-pending); }
 .packing-progress__bars--compact .packing-progress__fabrication { background-color: var(--day-production); }
 .packing-progress__bars--compact .packing-progress__ready { background-color: var(--day-ready); }
@@ -269,9 +267,4 @@ html .app-shell:has(.production-day-page) { background: light-dark(#fff, var(--t
     border-inline-start: 0;
     border-top: 1px solid var(--day-rule);
   }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .production-day .button, .packing-progress__bars--compact .packing-progress__bar span { transition: none; }
-  .production-day .button:active:not(:disabled) { transform: none; }
 }
