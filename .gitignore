@@ -64,8 +64,12 @@ credentials.json
 *.temp
 .pip-audit-cache/
 
-# Local validation/deployment output (may include private runtime receipts).
-output/qa/
+# Local reports, previews and validation output (may include private data).
+/output/
+/outputs/
+/tmp/
+/Reportes_OT_*/
+/.impeccable/review/
 # Browser profiles are local session state, not design evidence.
 **/chrome-qa-profile/
 **/chromium-qa-profile/

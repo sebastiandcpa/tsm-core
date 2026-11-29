@@ -38,6 +38,7 @@ backups
 output
 outputs
 tmp
+Reportes_OT_*/
 htmlcov
 coverage
 *.log
