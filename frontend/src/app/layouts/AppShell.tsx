@@ -282,7 +282,7 @@ function AppShellContent({ user, children }: AppShellProps) {
             </div>
           )}
           <AppMenu user={user} onNavigate={() => setDrawerOpen(false)} railIcons={navLayout === 'rail'}
-            previewOnHover={!compactNavigation && navLayout === 'top'} />
+            topBar={!compactNavigation && navLayout === 'top'} />
         </nav>
 
         {navLayout === 'rail' && trail && !orderSegment && <nav className="appbar__trail route-trail" aria-label="Ruta actual">
@@ -316,7 +316,7 @@ function AppShellContent({ user, children }: AppShellProps) {
                   setSearchOpen(false)
                 }
               }}
-              placeholder={canSearchOrders ? 'Buscar módulos, tareas u OT' : 'Buscar módulos y tareas'}
+              placeholder={canSearchOrders ? 'Buscar módulos u OT' : 'Buscar módulos'}
               aria-label="Buscar en TSM Core"
               aria-autocomplete="list"
               aria-expanded={showSearchResults}

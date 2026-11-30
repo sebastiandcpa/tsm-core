@@ -197,7 +197,9 @@ describe('barra superior: preferencias', () => {
     expect(document.documentElement.hasAttribute('data-nav')).toBe(false)
     expect(localStorage.getItem('tsm.nav')).toBe('top')
     expect(document.querySelector('.appbar__trail')).toBeNull()
-    expect(document.querySelectorAll('.nav-toplevel svg')).toHaveLength(0)
+    const orders = screen.getByRole('link', { name: 'Órdenes de trabajo' })
+    expect(orders.textContent).toBe('Órdenes')
+    expect(orders.querySelector('.nav-toplevel__icon')).toBeTruthy()
   })
 
   it('el tema se cambia desde Preferencias', async () => {
@@ -208,18 +210,24 @@ describe('barra superior: preferencias', () => {
     expect(localStorage.getItem('tsm.theme')).toBe('dark')
   })
 
-  it('cambia el estilo del menú sin adelantarlo a sus íconos', async () => {
+  it('sincroniza el estilo del menú con la barra y los íconos renderizados', async () => {
     const root = document.documentElement
-    const switches: Array<{ layout: string; icons: number }> = []
+    const switches: Array<{ layout: string; topBar: boolean; icons: number }> = []
     const setAttribute = root.setAttribute.bind(root)
     const removeAttribute = root.removeAttribute.bind(root)
-    const iconCount = () => document.querySelectorAll('.nav-toplevel__icon').length
+    const captureLayout = (layout: string) => {
+      switches.push({
+        layout,
+        topBar: document.querySelector('.nav-groups--preview') !== null,
+        icons: document.querySelectorAll('.nav-toplevel__icon').length,
+      })
+    }
     const setSpy = vi.spyOn(root, 'setAttribute').mockImplementation((name, value) => {
-      if (name === 'data-nav') switches.push({ layout: value, icons: iconCount() })
+      if (name === 'data-nav') captureLayout(value)
       setAttribute(name, value)
     })
     const removeSpy = vi.spyOn(root, 'removeAttribute').mockImplementation((name) => {
-      if (name === 'data-nav') switches.push({ layout: 'top', icons: iconCount() })
+      if (name === 'data-nav') captureLayout('top')
       removeAttribute(name)
     })
     try {
@@ -229,7 +237,10 @@ describe('barra superior: preferencias', () => {
       switches.length = 0
       await userEvent.click(within(panel).getByRole('radio', { name: /^Al costado/ }))
       await userEvent.click(within(panel).getByRole('radio', { name: /^Arriba/ }))
-      expect(switches).toEqual([{ layout: 'rail', icons: 1 }, { layout: 'top', icons: 0 }])
+      expect(switches).toEqual([
+        { layout: 'rail', topBar: false, icons: 1 },
+        { layout: 'top', topBar: true, icons: 1 },
+      ])
       expect(screen.getByRole('link', { name: 'Órdenes de trabajo' })).toBeTruthy()
     } finally {
       setSpy.mockRestore()

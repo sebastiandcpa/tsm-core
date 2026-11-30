@@ -7,6 +7,7 @@ import { Icon, type IconName } from '../../shared/ui/Icon'
 export interface NavItem {
   to: string
   label: string
+  shortLabel?: string
   description: string
   icon: IconName
   permission: string
@@ -33,6 +34,7 @@ export const TOP_LEVEL_ITEMS: NavItem[] = [
   {
     to: '/orders',
     label: 'Órdenes de trabajo',
+    shortLabel: 'Órdenes',
     description: 'Plazos, avance y estado de cada OT',
     icon: 'orders',
     permission: 'ot.view',
@@ -49,6 +51,7 @@ export const TOP_LEVEL_ITEMS: NavItem[] = [
   {
     to: '/planning',
     label: 'Planeamiento',
+    shortLabel: 'Plan',
     description: 'Fechas, prioridades y carga por proceso',
     icon: 'calendar',
     permission: 'planning.view',
@@ -71,6 +74,7 @@ export const NAV_GROUPS: NavGroup[] = [
       {
         to: '/attendance',
         label: 'Control de asistencia',
+        shortLabel: 'Asistencia',
         description: 'Quién está en planta, marcaciones y alertas del día',
         icon: 'clock',
         permission: 'attendance.view',
@@ -78,6 +82,7 @@ export const NAV_GROUPS: NavGroup[] = [
       {
         to: '/labor',
         label: 'Tareo de producción',
+        shortLabel: 'Tareo',
         description: 'Horas del turno por trabajador, OT y proceso',
         icon: 'timer',
         permission: 'production.labor.view',
@@ -194,19 +199,19 @@ interface AppMenuProps {
   user: CurrentUser
   onNavigate: () => void
   railIcons?: boolean
-  previewOnHover?: boolean
+  topBar?: boolean
 }
 
-export function AppMenu({ user, onNavigate, railIcons = false, previewOnHover = false }: AppMenuProps) {
+export function AppMenu({ user, onNavigate, railIcons = false, topBar = false }: AppMenuProps) {
   const topLevel = visibleTopLevel(user)
   const groups = visibleGroups(user)
   const { pathname } = useLocation()
   const [pinnedGroup, setPinnedGroup] = useState<string | null>(null)
   const [hoverGroup, setHoverGroup] = useState<string | null>(null)
-  const openGroup = pinnedGroup ?? (previewOnHover ? hoverGroup : null)
+  const openGroup = pinnedGroup ?? (topBar ? hoverGroup : null)
   const menuRef = useRef<HTMLDivElement>(null)
 
-  useEffect(() => { setPinnedGroup(null); setHoverGroup(null) }, [pathname, previewOnHover])
+  useEffect(() => { setPinnedGroup(null); setHoverGroup(null) }, [pathname, topBar])
 
   useEffect(() => {
     if (openGroup === null) return
@@ -235,17 +240,19 @@ export function AppMenu({ user, onNavigate, railIcons = false, previewOnHover = 
   }
 
   return (
-    <div className={`nav-groups${previewOnHover ? ' nav-groups--preview' : ''}`} ref={menuRef}>
+    <div className={`nav-groups${topBar ? ' nav-groups--preview' : ''}`} ref={menuRef}>
       {topLevel.map((item) => (
         <NavLink
           key={item.to}
           to={item.to}
+          aria-label={item.label}
+          title={topBar ? item.label : undefined}
           end={!item.matchPrefix}
           onClick={activateLink}
           className={({ isActive }) => `appbar__item nav-toplevel ${isActive || owns(item, pathname) ? 'is-active' : ''}`}
         >
-          {railIcons && <Icon className="nav-toplevel__icon" name={item.icon} />}
-          <span>{item.label}</span>
+          {(railIcons || topBar) && <Icon className="nav-toplevel__icon" name={item.icon} />}
+          <span>{topBar ? item.shortLabel ?? item.label : item.label}</span>
         </NavLink>
       ))}
       {groups.map((group) => {
@@ -253,7 +260,7 @@ export function AppMenu({ user, onNavigate, railIcons = false, previewOnHover = 
         const open = openGroup === group.id
         return (
           <div className={`nav-group${open ? ' is-open' : ''}`} key={group.id}
-            onPointerEnter={event => { if (previewOnHover && event.pointerType === 'mouse') setHoverGroup(group.id) }}
+            onPointerEnter={event => { if (topBar && event.pointerType === 'mouse') setHoverGroup(group.id) }}
             onPointerLeave={() => setHoverGroup(current => current === group.id ? null : current)}>
             <button
               type="button"
@@ -264,7 +271,7 @@ export function AppMenu({ user, onNavigate, railIcons = false, previewOnHover = 
               aria-controls={`nav-panel-${group.id}`}
               onClick={() => { setHoverGroup(null); setPinnedGroup(current => current === group.id ? null : group.id) }}
             >
-              {railIcons && <Icon className="nav-group__icon" name={group.icon} />}
+              {(railIcons || topBar) && <Icon className="nav-group__icon" name={group.icon} />}
               <span>{group.label}</span>
               <Icon className={`nav-group__chevron${open ? ' is-open' : ''}`} name="chevronDown" />
             </button>
@@ -276,19 +283,20 @@ export function AppMenu({ user, onNavigate, railIcons = false, previewOnHover = 
               aria-labelledby={`nav-group-${group.id}`}
               hidden={!open}
             >
-              <p className="nav-group__title">{group.label}</p>
+              {!topBar && <p className="nav-group__title">{group.label}</p>}
               {group.items.map((item) => (
                 <NavLink
                   key={`${item.to}:${item.label}`}
                   to={item.to}
+                  aria-label={topBar ? item.label : undefined}
                   end={!item.matchPrefix}
                   onClick={activateLink}
                   className={({ isActive }) => `nav-module ${isActive || owns(item, pathname) ? 'is-active' : ''}`}
                 >
                   <span className="nav-module__icon" aria-hidden="true"><Icon name={item.icon} /></span>
                   <span className="nav-module__text">
-                    <strong>{item.label}</strong>
-                    <small>{item.description}</small>
+                    <strong>{topBar ? item.shortLabel ?? item.label : item.label}</strong>
+                    {!topBar && <small>{item.description}</small>}
                   </span>
                 </NavLink>
               ))}
