@@ -39,6 +39,8 @@ const inProgress = {
   },
   nota: note,
   progress: { production: 65 },
+  operational: { lots: 2, elements: 12, completed: 4, personnel: 3,
+    pieces: { pending: 6, fabrication: 8, ready: 9, galvanized: 11, complete: 0 } },
 }
 
 const dispatched = {
@@ -48,6 +50,7 @@ const dispatched = {
   fechas: { ...blankDates, fecha_despacho_planificada: '2026-09-18', fecha_despacho_real: '2026-09-19' },
   nota: null,
   progress: { production: 100 },
+  operational: { lots: 0, elements: 0, completed: 0, personnel: 0, pieces: null },
 }
 
 function response(body: unknown, status = 200): Response {
@@ -122,7 +125,7 @@ describe('tabla de Órdenes de trabajo', () => {
     }))
 
     expect(headers).toEqual([
-      'OT', 'Cliente', 'Descripción', 'Creación', 'Inicio fab.', 'Fin fab.', 'Fin doc.', 'Despacho', 'Fab.', 'Estado',
+      'OT', 'Cliente', 'Descripción', 'Creación', 'Inicio fab.', 'Fin fab.', 'Fin doc.', 'Despacho', 'Comp.', 'Estado',
     ])
     expect(table.querySelectorAll('thead tr')).toHaveLength(1)
     expect(columns).toEqual([
@@ -144,10 +147,16 @@ describe('tabla de Órdenes de trabajo', () => {
     const trigger = row.getByRole('button', { name: /Ver ficha de la OT/ })
     await actor.click(row.getByText('EQUANS'))
     const panel = screen.getByRole('complementary', { name: 'Estructura metálica' })
+    expect(screen.queryByRole('columnheader', { name: 'Creación' })).toBeNull()
+    expect(screen.getByRole('columnheader', { name: 'Galvanizado' })).toBeTruthy()
+    expect(row.getByText('4 / 12')).toBeTruthy()
+    expect(row.getByText('11')).toBeTruthy()
+    expect(within(panel).getByText('Creación de la OT')).toBeTruthy()
     expect(within(panel).getByText('Despacho planificado')).toBeTruthy()
     expect(within(panel).getByText(note.texto)).toBeTruthy()
     await actor.click(within(panel).getByRole('button', { name: 'Cerrar ficha de la OT' }))
     expect(screen.queryByRole('complementary')).toBeNull()
+    expect(screen.getByRole('columnheader', { name: 'Creación' })).toBeTruthy()
     expect(document.activeElement).toBe(trigger)
     await actor.keyboard('{Enter}')
     expect(screen.getByRole('complementary')).toBeTruthy()

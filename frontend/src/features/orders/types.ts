@@ -25,6 +25,14 @@ export interface OrderNote {
   actualizada_en: string | null
 }
 
+export interface OrderCatalogOperational {
+  lots: number
+  elements: number
+  completed: number
+  personnel: number
+  pieces: Record<'pending' | 'fabrication' | 'ready' | 'galvanized' | 'complete', number> | null
+}
+
 export interface OrderListItem {
   production_mode?: 'SIMPLE' | 'DETAILED'
   simple_summary?: { total: number; done: number; started_on: string | null; finished_on: string | null } | null
@@ -36,6 +44,7 @@ export interface OrderListItem {
   dates: OrderDocumentDates
   fechas?: OrderLifecycleDates
   nota?: OrderNote | null
+  operational?: OrderCatalogOperational
   progress: Pick<OrderProgress, 'production'>
 }
 

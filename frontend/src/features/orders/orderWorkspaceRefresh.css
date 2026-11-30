@@ -188,6 +188,9 @@ html .ot-workspace.ot-detail .ot-detail__workspace {
 }
 
 html .ot-workspace.ot-detail .ot-detail__navigation {
+  display: flex;
+  align-items: center;
+  column-gap: 8px;
   border-block: 1px solid var(--ot-rule);
   padding: 0;
   background: transparent;
@@ -195,13 +198,16 @@ html .ot-workspace.ot-detail .ot-detail__navigation {
 
 html .ot-workspace.ot-detail .ot-detail__navigation > .ot-detail__tabs[role=tablist][aria-orientation=horizontal] {
   display: flex;
-  width: 100%;
+  flex: 1 1 0;
+  min-width: 0;
   flex-wrap: wrap;
   align-items: center;
   gap: 2px 4px;
   padding-block: 3px;
   overflow: visible;
 }
+
+.ot-detail__navigation-actions { flex: none; }
 
 html .ot-workspace.ot-detail .ot-detail__navigation .ot-detail__tabs[role=tablist] > [role=tab] {
   display: inline-flex;
@@ -222,8 +228,22 @@ html .ot-workspace.ot-detail .ot-detail__navigation .ot-detail__tabs[role=tablis
   box-shadow: inset 0 -2px var(--ot-accent);
 }
 
-html .ot-workspace.ot-detail .ot-detail__workspace > .ot-detail__panel { padding: 16px 0 0; }
+html .ot-workspace.ot-detail .ot-detail__workspace > .ot-detail__panel { padding: 12px 0 0; }
 html .ot-workspace.ot-detail .ot-detail__workspace > .ot-detail__panel--progress { padding-top: 0; }
+
+.ot-workspace .workspace-tracking-surface {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.ot-workspace .workspace-tracking-surface .workspace-section-toolbar {
+  min-height: 0;
+  padding: 8px 0;
+  gap: 8px 12px;
+  background: transparent;
+}
+.ot-workspace .workspace-tracking-surface > .section-title { padding-inline: 0; }
 
 .ot-workspace__indicators {
   display: grid;
@@ -327,8 +347,6 @@ html .ot-workspace.ot-detail .ot-detail__workspace > .ot-detail__panel--progress
   gap: 8px 14px;
 }
 .ot-progress__toolbar { padding-block: 9px; border-bottom: 1px solid var(--ot-rule); }
-.ot-workspace__review-toolbar { display: flex; margin-bottom: 10px; }
-.ot-detail__panel--progress > .ot-workspace__review-toolbar { padding-top: 9px; }
 .ot-workspace__review-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin-inline-start: auto; }
 .ot-workspace__review-actions > .button { width: 33px; min-height: 33px; justify-content: center; padding: 0; }
 .ot-workspace__review-actions > .button svg { width: 15px; height: 15px; }

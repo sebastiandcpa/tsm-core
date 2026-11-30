@@ -167,9 +167,9 @@ export function OrderDetailReview({ statistics, history }: { statistics: ReactNo
   </div>
 }
 
-export function OrderDetailTabs({ tabs, active, onSelect }: {
+export function OrderDetailTabs({ tabs, active, onSelect, actions }: {
   tabs: ReadonlyArray<(typeof orderDetailTabs)[number]>
-  active: OrderDetailSection; onSelect: (id: OrderDetailSection) => void
+  active: OrderDetailSection; onSelect: (id: OrderDetailSection) => void; actions?: ReactNode
 }) {
   const onKeyDown = useTablistKeys()
   return <div className="ot-detail__navigation">
@@ -179,5 +179,6 @@ export function OrderDetailTabs({ tabs, active, onSelect }: {
         aria-selected={active === tab.id} aria-label={tab.label} title={tab.label}
         onClick={() => onSelect(tab.id)}><Icon name={tab.icon} />{tab.shortLabel}</button>)}
     </div>
+    {actions && <div className="ot-detail__navigation-actions">{actions}</div>}
   </div>
 }

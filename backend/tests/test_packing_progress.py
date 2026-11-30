@@ -45,6 +45,39 @@ def setup(app, ids, login):
     return login('admin')
 
 
+def test_catalog_operational_only_counts_active_lots_and_included_pieces(app, ids, login, migrated_schema):
+    session = setup(app, ids, login)
+    from services.packing_progress_service import source_rows
+
+    with app.app_context():
+        packing = db.session.get(PackingList, ids['packing_list'])
+        component = db.session.get(ComponenteOT, ids['component'])
+        component.cantidad = 10
+        component.operario = 'hab: Ana | sol: Ana, Luis'
+        archived = PackingList(ot_id=ids['ot'], nombre='Archivado', archivado=True, orden=packing.orden + 1)
+        untouched = PackingList(ot_id=ids['ot'], nombre='Sin registro de avance', orden=packing.orden + 2)
+        db.session.add_all([archived, untouched])
+        db.session.flush()
+        db.session.add_all([
+            ComponenteOT(pl_id=archived.id, marca='ARC', cantidad=50),
+            ComponenteOT(pl_id=untouched.id, marca='NUE', cantidad=5, operario='Luis'),
+        ])
+        rows = source_rows(packing)
+        target = next(row for row in rows if row['id'] == str(component.id))
+        target['counts'].update(pending=2, enabled=2, process=1, ready=2, galvanized=3)
+        for row in rows:
+            row['included'] = row is target
+        db.session.add(PackingProgress(pl_id=packing.id, packing_version=packing.version, rows=rows))
+        db.session.commit()
+
+    response = session.get('/api/v1/orders?include=operational')
+    assert response.status_code == 200
+    operational = next(row['operational'] for row in response.json['data'] if row['id'] == ids['ot'])
+    assert operational['lots'] == 2
+    assert operational['personnel'] == 2
+    assert operational['pieces'] == {'pending': 7, 'fabrication': 3, 'ready': 2, 'galvanized': 3, 'complete': 0}
+
+
 @pytest.mark.parametrize('second_weight', [None, '1.83'])
 def test_excel_import_initializes_progress_and_archives_original(app, ids, login, second_weight):
     grant(app, ids)

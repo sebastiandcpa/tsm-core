@@ -20,6 +20,7 @@ import type { PageMeta } from '../../shared/types'
 export interface OrderQuery {
   page: number
   pageSize: number
+  includeOperational?: boolean
   search?: string
   status?: string
   startFrom?: string
@@ -54,6 +55,7 @@ export async function getOrders(query: OrderQuery, signal?: AbortSignal) {
     page_size: String(query.pageSize),
   })
   if (query.search) params.set('search', query.search)
+  if (query.includeOperational) params.set('include', 'operational')
   if (query.status) params.set('status', query.status)
   if (query.startFrom) params.set('start_from', query.startFrom)
   if (query.startTo) params.set('start_to', query.startTo)

@@ -17,9 +17,10 @@ html .dashboard-page .dashboard-now__head h2 { font-size: 16px; font-weight: 700
 html .orders-page .orders-panel { border: 1px solid var(--tsm-border); border-radius: 8px; box-shadow: none; }
 html .orders-page .orders-catalog-header { padding: 16px; background: var(--tsm-bg-surface); }
 html .orders-page .orders-table thead .orders-table__columns th { height: 38px; font-size: 12px; }
+html .orders-page .orders-table--operational thead th.orders-col-metric { font-size: 11px; }
 html .orders-page .orders-table tbody :is(th, td) { height: 48px; border-right-color: transparent; }
-html .orders-page .orders-table tbody tr > :nth-child(3),
-html .orders-page .orders-table tbody tr > :nth-child(8) { border-right-color: var(--tsm-border); }
+html .orders-page .orders-table:not(.orders-table--operational) tbody tr > :is(:nth-child(3), :nth-child(8)),
+html .orders-page .orders-table--operational tbody tr > :nth-child(2) { border-right-color: var(--tsm-border); }
 html .orders-page .orders-table tbody .col-ot a { font-size: 14px; }
 
 @media (max-width: 760px) {

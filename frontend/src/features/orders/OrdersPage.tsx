@@ -16,7 +16,20 @@ import { OrderNoteIndicator } from './components/OrderNoteIndicator'
 import { ContextFilterPanel } from '../../shared/ui/ContextFilterPanel'
 import { ordersListState, preferredOrdersView, saveOrdersView, type OrdersView, type StatusFilter } from './ordersListState'
 
-const PAGE_SIZE = 25
+const LIST_PAGE_SIZE = 12
+const CARDS_PAGE_SIZE = 25
+
+const pieceColumns = [
+  ['pending', 'Pendiente'],
+  ['fabrication', 'Fabricación'],
+  ['ready', 'Listo'],
+  ['galvanized', 'Galvanizado'],
+] as const
+const countFormatter = new Intl.NumberFormat('es-PE')
+
+function displayCount(value?: number) {
+  return value === undefined ? '—' : countFormatter.format(value)
+}
 
 const dateFormatter = new Intl.DateTimeFormat('es-PE', {
   day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC',
@@ -179,6 +192,7 @@ export function OrdersPage() {
   const [params, setParams] = useSearchParams()
   const [preferredView, setPreferredView] = useState(preferredOrdersView)
   const { page, search, status, startFrom, startTo, view } = ordersListState(params, preferredView)
+  const pageSize = view === 'table' ? LIST_PAGE_SIZE : CARDS_PAGE_SIZE
   const returnState = { ordersReturnTo: `/orders${params.size ? `?${params}` : ''}` }
   const canCreateOt = useCan('ot.create')
   const canEditNotes = useCan('ot.note.edit')
@@ -208,7 +222,7 @@ export function OrdersPage() {
   function changeView(next: OrdersView) {
     setPreferredView(next)
     saveOrdersView(next)
-    updateQuery({ view: next })
+    updateQuery({ view: next, page: 1 })
   }
 
   function applyNote(orderId: number, note: OrderNote | null) {
@@ -221,24 +235,26 @@ export function OrdersPage() {
     const controller = new AbortController()
     setLoading(true)
     setError(null)
-    getOrders({ page, pageSize: PAGE_SIZE, search, status, startFrom, startTo }, controller.signal)
+    getOrders({ page, pageSize, search, status, startFrom, startTo, includeOperational: view === 'table' }, controller.signal)
       .then((response) => {
+        if (controller.signal.aborted) return
         setOrders(response.data)
         setMeta(response.meta)
         setSummary(response.summary)
       })
       .catch((reason: unknown) => {
-        if (reason instanceof DOMException && reason.name === 'AbortError') return
+        if (controller.signal.aborted || (reason instanceof DOMException && reason.name === 'AbortError')) return
         setError(reason instanceof Error
           ? reason
           : new Error('Ocurrió un error inesperado al cargar las órdenes.'))
       })
       .finally(() => { if (!controller.signal.aborted) setLoading(false) })
     return () => controller.abort()
-  }, [page, search, status, startFrom, startTo, reloadKey])
+  }, [page, pageSize, view, search, status, startFrom, startTo, reloadKey])
 
   const recentOrders = orders
   const previewOrder = view === 'table' ? recentOrders.find(order => order.id === previewId) : undefined
+  const hasCompletePieces = Boolean(previewOrder && recentOrders.some(order => (order.operational?.pieces?.complete ?? 0) > 0))
 
   function openPreview(id: number, trigger: HTMLButtonElement | null) {
     previewTrigger.current = trigger
@@ -258,6 +274,11 @@ export function OrdersPage() {
 
   function applyStatus(next: StatusFilter) {
     updateQuery({ status: status === next ? '' : next, page: 1 })
+  }
+
+  function changePage(next: number) {
+    if (window.scrollY > 0) window.scrollTo({ top: 0 })
+    updateQuery({ page: next })
   }
 
   const activeKpiLabel = summary
@@ -440,42 +461,68 @@ export function OrdersPage() {
             onKeyDown={event => {
               if (previewOrder && event.key === 'Escape' && !event.defaultPrevented && !(event.target instanceof Element && event.target.closest('.order-note'))) closePreview()
             }}>
-          <div className="data-table-scroll" role="region" tabIndex={0} aria-label="Tabla de órdenes; desplázate horizontalmente para consultar todas las columnas">
-            <table className="data-table orders-table" aria-label="Catálogo de órdenes de trabajo">
+          <div key={page} className="data-table-scroll orders-catalog-scroll" role="region" tabIndex={0} aria-label="Tabla de órdenes; desplázate horizontalmente para consultar todas las columnas">
+            <table className={`data-table orders-table${previewOrder ? ' orders-table--operational' : ''}${hasCompletePieces ? ' has-complete-pieces' : ''}`} aria-label="Catálogo de órdenes de trabajo">
               <colgroup>
                 <col className="orders-table__col-ot" />
-                <col className="orders-table__col-client" />
+                {!previewOrder && <col className="orders-table__col-client" />}
                 <col className="orders-table__col-description" />
-                <col className="orders-table__col-date" span={5} />
-                <col className="orders-table__col-progress" />
+                {previewOrder ? <>
+                  <col className="orders-table__col-metric" span={3} />
+                  {pieceColumns.map(([key]) => <col key={key} className={`orders-table__col-metric orders-table__col-metric--${key}`} />)}
+                  {hasCompletePieces && <col className="orders-table__col-metric" />}
+                </> : <>
+                  <col className="orders-table__col-date" span={5} />
+                  <col className="orders-table__col-progress" />
+                </>}
                 <col className="orders-table__col-status" />
               </colgroup>
               <thead>
                 <tr className="orders-table__columns">
-                  <th className="col-ot" scope="col">OT</th>
-                  <th className="orders-col-client" scope="col">Cliente</th>
+                  <th className="col-ot" scope="col" aria-sort="descending" title="De la OT más reciente a la más antigua">OT</th>
+                  {!previewOrder && <th className="orders-col-client" scope="col">Cliente</th>}
                   <th className="orders-col-desc" scope="col">Descripción</th>
+                  {previewOrder ? <>
+                    <th className="orders-col-metric" scope="col">Lotes</th>
+                    <th className="orders-col-metric" scope="col" title="Elementos completos / total">Elementos</th>
+                    <th className="orders-col-metric" scope="col" title="Personal asignado">Personal</th>
+                    {pieceColumns.map(([key, label]) => <th key={key} className="orders-col-metric" scope="col" title={`${label} · piezas`}>{label}</th>)}
+                    {hasCompletePieces && <th className="orders-col-metric" scope="col" title="Piezas en estado Completo">Completo</th>}
+                  </> : <>
                   <th className="orders-col-date" scope="col" title="Inicio declarado en el documento de origen de la OT.">Creación</th>
                   <th className="orders-col-date" scope="col" title="Fecha del primer avance registrado en fabricación.">Inicio fab.</th>
                   <th className="orders-col-date" scope="col" title="Día en que se declaró terminada la producción de la OT.">Fin fab.</th>
                   <th className="orders-col-date" scope="col" title="Término declarado en el documento que originó la OT. Una reprogramación no lo cambia.">Fin doc.</th>
                   <th className="orders-col-date" scope="col" title="Despacho real si ya ocurrió; si no, el planificado.">Despacho</th>
-                  <th className="orders-col-progress" scope="col" title="Avance de fabricación ponderado por peso.">Fab.</th>
+                  <th className="orders-col-progress" scope="col" title="Avance de fabricación ponderado por peso.">Comp.</th>
+                  </>}
                   <th className="col-status" scope="col">Estado</th>
                 </tr>
               </thead>
               <tbody>{recentOrders.map((order) => {
                 const fechas = order.fechas
+                const metrics = order.operational
                 return (
                   <tr key={order.id} className={previewId === order.id ? 'is-previewed' : undefined} onClick={event => clickPreviewRow(event, order.id)}>
                     <th scope="row" className="col-ot"><Link to={orderPath(order.number)} state={returnState} title={`Abrir OT ${order.number}`}>{order.number}</Link></th>
-                    <td className="orders-col-client" title={order.client || undefined}>{order.client || '—'}</td>
+                    {!previewOrder && <td className="orders-col-client" title={order.client || undefined}>{order.client || '—'}</td>}
                     <td className="orders-col-desc">
                       <button type="button" className="orders-row-preview" title={order.description || undefined}
                         aria-label={`Ver ficha de la OT ${order.number}${order.description ? `: ${order.description}` : ''}`}
                         aria-expanded={previewId === order.id} aria-controls={previewId === order.id ? 'orders-preview' : undefined}
                         onClick={event => openPreview(order.id, event.currentTarget)}>{order.description || '—'}</button>
+                      {previewOrder && order.client && <small className="orders-row-client" title={order.client}>{order.client}</small>}
                     </td>
+                    {previewOrder ? <>
+                      <td className="orders-col-metric">{order.production_mode === 'SIMPLE' ? '—' : displayCount(metrics?.lots)}</td>
+                      <td className="orders-col-metric" title={order.production_mode === 'SIMPLE' ? 'Entregables terminados / total' : 'Elementos completos / total'}>
+                        {metrics ? `${displayCount(metrics.completed)} / ${displayCount(metrics.elements)}` : '—'}
+                      </td>
+                      <td className="orders-col-metric">{displayCount(metrics?.personnel)}</td>
+                      {pieceColumns.map(([key]) => <td key={key} className={`orders-col-metric orders-col-metric--${key}`}
+                        data-has-pieces={(metrics?.pieces?.[key] ?? 0) > 0 || undefined}>{displayCount(metrics?.pieces?.[key])}</td>)}
+                      {hasCompletePieces && <td className="orders-col-metric">{displayCount(metrics?.pieces?.complete)}</td>}
+                    </> : <>
                     <DateCell value={fechas?.fecha_creacion ?? null} meaning="Creación en el MES" />
                     <DateCell value={fechas?.fecha_inicio_fabricacion_configurada ?? null} meaning="Inicio de fabricación configurado" />
                     <DateCell value={fechas?.fecha_fin_fabricacion_configurada ?? null} meaning="Término de fabricación configurado" />
@@ -487,6 +534,7 @@ export function OrdersPage() {
                     />
                     <DispatchCell fechas={fechas} />
                     <td className="orders-col-progress">{order.production_mode === 'SIMPLE' ? <span title="Entregables terminados · seguimiento simple">{order.simple_summary?.done ?? 0} / {order.simple_summary?.total ?? 0}<small className="data-table__sub">Simple</small></span> : <ProgressCell value={order.progress.production} />}</td>
+                    </>}
                     <td className="col-status">
                       <span className="orders-status">
                         <StatusBadge status={order.status} />
@@ -510,10 +558,10 @@ export function OrdersPage() {
 
         {!loading && !error && meta && meta.total_pages > 1 && (
           <nav className="workspace-pagination" aria-label="Paginación de órdenes">
-            <span>Página <strong>{meta.page}</strong> de <strong>{meta.total_pages}</strong> · {meta.total} órdenes</span>
+            <span>Página <strong>{meta.page}</strong> de <strong>{meta.total_pages}</strong> · {(meta.page - 1) * meta.page_size + 1}–{Math.min(meta.page * meta.page_size, meta.total)} de {meta.total} OT</span>
             <div>
-              <button type="button" className="button button--secondary" disabled={page <= 1} onClick={() => updateQuery({ page: page - 1 })}><Icon name="chevron" style={{ transform: 'rotate(180deg)' }} />Anterior</button>
-              <button type="button" className="button button--secondary" disabled={page >= meta.total_pages} onClick={() => updateQuery({ page: page + 1 })}>Siguiente<Icon name="chevron" /></button>
+              <button type="button" className="button button--secondary" disabled={page <= 1} onClick={() => changePage(page - 1)}><Icon name="chevron" style={{ transform: 'rotate(180deg)' }} />Anterior</button>
+              <button type="button" className="button button--secondary" disabled={page >= meta.total_pages} onClick={() => changePage(page + 1)}>Siguiente<Icon name="chevron" /></button>
             </div>
           </nav>
         )}

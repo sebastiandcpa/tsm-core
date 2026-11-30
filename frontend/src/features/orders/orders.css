@@ -980,6 +980,24 @@ html .orders-page .orders-overview .summary-strip.orders-kpis > button.is-select
 .orders-catalog-list { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; }
 .orders-catalog-list.has-preview { grid-template-columns: minmax(0, 1fr) clamp(300px, 26vw, 390px); }
 .orders-catalog-list .data-table-scroll { min-width: 0; }
+.orders-catalog-list .orders-catalog-scroll { max-height: none; }
+.orders-table.orders-table--operational { min-width: 750px; }
+.orders-table.orders-table--operational.has-complete-pieces { min-width: 808px; }
+.orders-table--operational .orders-table__col-ot { width: 91px; }
+.orders-table--operational .orders-table__col-metric { width: 66px; }
+.orders-table--operational .orders-table__col-metric--pending { width: 69px; }
+.orders-table--operational .orders-table__col-metric--fabrication { width: 76px; }
+.orders-table--operational .orders-table__col-metric--ready { width: 50px; }
+.orders-table--operational .orders-table__col-metric--galvanized { width: 81px; }
+.orders-table--operational .orders-table__col-status { width: 134px; }
+.orders-table--operational .orders-col-metric { padding-inline: 3px; text-align: center; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.orders-table--operational td.orders-col-metric { font-size: 12px; }
+.orders-col-metric[data-has-pieces] { font-weight: 700; }
+.orders-col-metric--pending[data-has-pieces] { color: var(--tsm-warning-fg); }
+.orders-col-metric--fabrication[data-has-pieces] { color: var(--tsm-fg-brand); }
+.orders-col-metric--ready[data-has-pieces] { color: var(--tsm-success-fg); }
+.orders-col-metric--galvanized[data-has-pieces] { color: light-dark(#6e469a, #bd9ae5); }
+.orders-row-client { display: block; margin-top: 1px; overflow: hidden; color: var(--tsm-fg-subtle); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
 .orders-table tbody tr { cursor: pointer; }
 .orders-table tbody tr.is-previewed > :is(th, td) { background: var(--tsm-bg-selected); }
 .orders-table tbody tr.is-previewed > .col-ot { box-shadow: inset 2px 0 var(--tsm-brand-solid); }
@@ -1000,7 +1018,6 @@ html .orders-page .orders-overview .summary-strip.orders-kpis > button.is-select
 }
 .orders-row-preview:focus-visible { outline: 2px solid var(--tsm-border-focus); outline-offset: -2px; }
 .orders-preview {
-  align-self: start;
   min-width: 0;
   padding: 16px 17px;
   border-left: 1px solid var(--tsm-border);

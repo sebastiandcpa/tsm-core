@@ -920,10 +920,10 @@ function OrderWorkspaceView({ orderId, renderHeader }: { orderId: number; render
     </OrderDetailHeader>}
 
     <div className="ot-detail__workspace">
-    <OrderDetailTabs tabs={shownTabs} active={activeTab} onSelect={selectTab} />
+    <OrderDetailTabs tabs={shownTabs} active={activeTab} onSelect={selectTab}
+      actions={(activeTab !== 'progress' || !hasPackingProgress || lotsError) ? review : undefined} />
 
     <div id="order-workspace-panel" className={`ot-detail__panel ot-detail__panel--${activeTab}`} role="tabpanel" aria-labelledby={`order-tab-${activeTab}`}>
-      {(activeTab !== 'progress' || !hasPackingProgress || lotsError) && <div className="ot-workspace__review-toolbar">{review}</div>}
       <div key={activeTab} className="ot-detail__section">{content()}</div>
     </div>
 

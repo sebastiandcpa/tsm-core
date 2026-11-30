@@ -194,12 +194,10 @@ function SharedDetail({ token, name, detail, data, date, onDate, onPacking, erro
       <OrderDetailIndicators {...indicators} />
     </OrderDetailHeader>
     <div className="ot-detail__workspace">
-      <OrderDetailTabs tabs={orderDetailTabs} active={section} onSelect={setSection} />
+      <OrderDetailTabs tabs={orderDetailTabs} active={section} onSelect={setSection}
+        actions={section !== 'progress' ? review : undefined} />
       <div id="order-workspace-panel" className={`ot-detail__panel ot-detail__panel--${section}`} role="tabpanel" aria-labelledby={`order-tab-${section}`}>
-        {section === 'progress' ? progress : <>
-          <div className="ot-workspace__review-toolbar">{review}</div>
-          <SharedSection section={section} detail={detail} reports={reports} />
-        </>}
+        {section === 'progress' ? progress : <SharedSection section={section} detail={detail} reports={reports} />}
       </div>
     </div>
     {error && <p role="alert" className="progress-sheet__error">{error}</p>}

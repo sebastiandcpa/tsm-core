@@ -92,6 +92,7 @@ def _production_snapshot(*, in_progress_only=False, order_ids=None):
     if work_order_by_id:
         packing_lists = db.session.execute(select(PackingList).where(PackingList.archivado.is_(False), PackingList.ot_id.in_(tuple(work_order_by_id))).options(joinedload(PackingList.ot_rel), selectinload(PackingList.componentes).selectinload(ComponenteOT.avances_proceso).joinedload(AvanceElementoProceso.proceso), selectinload(PackingList.componentes).joinedload(ComponenteOT.ruta).selectinload(RutaProduccion.procesos).joinedload(RutaProceso.proceso)).order_by(PackingList.ot_id.desc(), PackingList.orden.asc())).scalars().unique().all()
     ot_metrics = defaultdict((lambda : {'packing_lists': 0, 'weight_kg': 0.0, 'advanced_kg': 0.0, 'fabrication_items': 0, 'supply_items': 0, 'routes': set(), 'sites': set(), 'processes': defaultdict((lambda : {'total_kg': 0.0, 'advanced_kg': 0.0}))}))
+    completed_items = defaultdict(int)
     process_metrics = defaultdict((lambda : {'total_kg': 0.0, 'advanced_kg': 0.0}))
     supplies = []
     pending_galvanizing_kg = 0.0
@@ -113,6 +114,8 @@ def _production_snapshot(*, in_progress_only=False, order_ids=None):
             metrics['fabrication_items'] += 1
             weight = (component_weight_kg(component) or 0.0)
             progress = component_production_progress(component, work_order)
+            if progress >= 99.95:
+                completed_items[work_order.item] += 1
             metrics['weight_kg'] += weight
             metrics['advanced_kg'] += ((weight * progress) / 100.0)
             if (component.ruta is not None):
@@ -142,6 +145,7 @@ def _production_snapshot(*, in_progress_only=False, order_ids=None):
             process_progress.append({'code': code, 'name': label, 'progress': ((values['advanced_kg'] / process_total) * 100.0)})
         summaries.append({'id': work_order.item, 'ot': work_order.ot, 'cliente': work_order.cliente, 'description': (work_order.descripcion or '-'), 'state': work_order.estado, 'start': work_order.fecha_iniciado, 'end': work_order.fecha_termino, 'packing_lists': metrics['packing_lists'], 'sites': sorted(metrics['sites']), 'weight_kg': weight, 'advanced_kg': advanced, 'progress': (((advanced / weight) * 100.0) if (weight > 0) else 0.0), 'fabrication_items': metrics['fabrication_items'], 'supply_items': metrics['supply_items'], 'routes': sorted(metrics['routes']), 'processes': process_progress})
     for row in summaries:
+        row['completed_items'] = completed_items[row['id']]
         row['production_mode'] = 'SIMPLE' if row['id'] in simple_orders else 'DETAILED'
         row['simple_summary'] = simple_orders.get(row['id'])
     process_catalog = {code: label for (code, label, _field, _weight, _color) in PROCESS_DEFINITIONS}

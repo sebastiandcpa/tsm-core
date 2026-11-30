@@ -93,6 +93,15 @@ def test_un_correlativo_mas_largo_no_se_ordena_como_texto(app, catalogo):
     assert numeros.index('2026-10000') < numeros.index('2026-0999')
 
 
+def test_correlativos_con_distinto_relleno_se_intercalan_antes_de_paginar(app):
+    with app.app_context():
+        db.session.add_all([CatalogoOT(ot=number, cliente='Prueba') for number in
+                            ('2030-0120', '2030-119', '2030-00118', '2030-002')])
+        db.session.commit()
+        numbers = _numeros(page=1, page_size=2, search='2030-') + _numeros(page=2, page_size=2, search='2030-')
+    assert numbers == ['2030-0120', '2030-119', '2030-00118', '2030-002']
+
+
 class TestResolucionDeReferencia:
     """El número de OT es el identificador público; el id interno sigue valiendo."""
 

@@ -30,13 +30,12 @@ MAX_PAGE_SIZE = 100
 #
 # No se ordena por el texto a secas: si algún año el correlativo pasa de cuatro
 # dígitos, '2026-10000' quedaría por debajo de '2026-0999'.  Se ordena por año,
-# luego por longitud del correlativo y luego por el texto, que es el orden
-# numérico natural sin depender del relleno con ceros.  ``substr``/``length``
-# existen igual en PostgreSQL y en SQLite, que es lo que usan las pruebas.
+# luego por longitud y texto del correlativo sin ceros iniciales.
+_ORDER_SEQUENCE = func.ltrim(func.substr(CatalogoOT.ot, 6), '0')
 NATURAL_ORDER_BY = (
     func.substr(CatalogoOT.ot, 1, 4).desc(),
-    func.length(CatalogoOT.ot).desc(),
-    CatalogoOT.ot.desc(),
+    func.length(_ORDER_SEQUENCE).desc(),
+    _ORDER_SEQUENCE.desc(),
     CatalogoOT.item.desc(),
 )
 
@@ -200,7 +199,7 @@ def _plant_date(instant):
     return plant_day(instant).isoformat() if instant is not None else None
 
 
-def _production_map(order_ids) -> dict[int, dict]:
+def _production_map(order_ids, *, with_operational=False) -> dict[int, dict]:
     """Avance de fabricación de las OT de la página, sin tocar Almacén.
 
     El listado ya no muestra abastecimiento, así que no paga
@@ -212,10 +211,74 @@ def _production_map(order_ids) -> dict[int, dict]:
     order_ids = list(dict.fromkeys(order_ids))
     if not order_ids:
         return {}
-    return {
-        row['id']: row
-        for row in _production_snapshot(order_ids=order_ids)['work_order_summaries']
+    snapshot = _production_snapshot(order_ids=order_ids)
+    by_id = {row['id']: row for row in snapshot['work_order_summaries']}
+    if with_operational:
+        _add_catalog_operational_metrics(by_id, snapshot['packing_lists'])
+    return by_id
+
+
+def _add_catalog_operational_metrics(orders, packing_lists):
+    from collections import defaultdict
+    from controllers.gestion_ot_controller import _operator_assignments
+    from models.packing_progress import PackingProgress
+    from models.produccion import AsignacionPersonalProceso, AvanceElementoProceso, PersonalProduccion
+    from services.packing_progress_service import GROUPS, STATES
+    from utils.schema_capabilities import get_schema_capabilities
+
+    packing_ids = [packing.id for packing in packing_lists]
+    fabrication = {
+        component.id: component
+        for packing in packing_lists for component in packing.componentes
+        if str(component.categoria or 'FABRICACION').strip().upper() == 'FABRICACION'
     }
+    names_by_component = defaultdict(set)
+    if fabrication:
+        for component_id, name in db.session.execute(
+            select(AvanceElementoProceso.componente_id, PersonalProduccion.nombre)
+            .select_from(AsignacionPersonalProceso)
+            .join(AvanceElementoProceso, AsignacionPersonalProceso.avance_id == AvanceElementoProceso.id)
+            .join(PersonalProduccion, AsignacionPersonalProceso.personal_id == PersonalProduccion.id)
+            .where(AvanceElementoProceso.componente_id.in_(fabrication))
+        ):
+            names_by_component[component_id].add(name.casefold())
+
+    packing_available = get_schema_capabilities().supports_packing_progress
+    controls = dict(db.session.execute(
+        select(PackingProgress.pl_id, PackingProgress.rows).where(PackingProgress.pl_id.in_(packing_ids))
+    ).all()) if packing_ids and packing_available else {}
+    names_by_order = defaultdict(set)
+    pieces_by_order = defaultdict(lambda: dict.fromkeys(STATES, 0))
+    for packing in packing_lists:
+        for component in packing.componentes:
+            if component.id not in fabrication:
+                continue
+            names = names_by_component.get(component.id)
+            if not names:
+                names = {name.casefold() for _, name in _operator_assignments(component.operario)}
+            names_by_order[packing.ot_id].update(names)
+        if not packing_available:
+            continue
+        counts = pieces_by_order[packing.ot_id]
+        if packing.id not in controls:
+            counts['pending'] += sum(max(0, component.cantidad or 0) for component in packing.componentes)
+            continue
+        for row in controls[packing.id]:
+            if row['included']:
+                for state in STATES:
+                    counts[state] += row['counts'].get(state, 0)
+
+    for order_id, order in orders.items():
+        simple = order['simple_summary']
+        counts = pieces_by_order.get(order_id)
+        order['operational'] = {
+            'lots': order['packing_lists'],
+            'elements': simple['total'] if simple else order['fabrication_items'],
+            'completed': simple['done'] if simple else order['completed_items'],
+            'personnel': len(names_by_order[order_id]),
+            'pieces': {group: sum(counts[state] for state in states) for group, states in GROUPS}
+            if counts and sum(counts.values()) else None,
+        }
 
 
 def _lifecycle_extras(order_ids) -> dict[int, dict]:
@@ -409,6 +472,7 @@ def _order_dto(order, production: dict | None, extras: dict | None = None) -> di
         'progress': {
             'production': _percentage(production.get('progress')),
         },
+        **({'operational': production['operational']} if 'operational' in production else {}),
     }
 
 
@@ -463,7 +527,7 @@ def _parse_iso_date(value):
 
 
 def list_orders(*, page=1, page_size=DEFAULT_PAGE_SIZE, search='', status='',
-                start_from='', start_to='') -> OrderPage:
+                start_from='', start_to='', with_operational=False) -> OrderPage:
     statement = select(CatalogoOT).where(CatalogoOT.archivado.is_(False))
     count_statement = select(func.count(CatalogoOT.item)).where(
         CatalogoOT.archivado.is_(False)
@@ -505,7 +569,8 @@ def list_orders(*, page=1, page_size=DEFAULT_PAGE_SIZE, search='', status='',
     ).scalars().all()
 
     order_ids = [order.item for order in orders]
-    production_by_id = _production_map(order_ids)
+    production_by_id = (_production_map(order_ids, with_operational=True)
+                        if with_operational else _production_map(order_ids))
     extras_by_id = _lifecycle_extras(order_ids)
     items = [
         _order_dto(

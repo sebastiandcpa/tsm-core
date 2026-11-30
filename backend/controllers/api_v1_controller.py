@@ -299,6 +299,7 @@ def orders_collection():
             status=request.args.get('status', ''),
             start_from=request.args.get('start_from', ''),
             start_to=request.args.get('start_to', ''),
+            with_operational=request.args.get('include') == 'operational',
         )
     except Exception:
         current_app.logger.exception('api_v1_orders_list_failed')

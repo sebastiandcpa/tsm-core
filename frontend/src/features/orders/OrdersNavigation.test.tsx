@@ -107,4 +107,15 @@ describe('contexto del catálogo de OT', () => {
     await actor.click(screen.getByRole('button', { name: /Tarjetas/ }))
     expect(localStorage.getItem('tsm.orders.view')).toBe('cards')
   })
+
+  it('pide páginas consecutivas de doce OT y métricas para el modo lista', async () => {
+    const { actor, fetchMock } = setup('/orders?view=table')
+    await screen.findByRole('table')
+    const query = () => new URL(String(fetchMock.mock.calls.at(-1)?.[0]), 'http://localhost').searchParams
+    expect(query().get('page_size')).toBe('12')
+    expect(query().get('include')).toBe('operational')
+    await actor.click(screen.getByRole('button', { name: 'Siguiente' }))
+    await waitFor(() => expect(query().get('page')).toBe('2'))
+    expect(query().get('page_size')).toBe('12')
+  })
 })
