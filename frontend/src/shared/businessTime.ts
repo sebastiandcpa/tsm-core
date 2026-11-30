@@ -41,6 +41,27 @@ export function businessDayKey(value?: string | Date | null) {
   return date ? DAY_KEY.format(date) : null
 }
 
+export function groupByBusinessDay<T>(items: T[], dateOf: (item: T) => string | null | undefined) {
+  const buckets = new Map<string, { key: string; label: string; dated: boolean; time: number; items: T[] }>()
+  for (const item of items) {
+    const date = toDate(dateOf(item))
+    const key = businessDayKey(date) ?? 'unknown'
+    const bucket = buckets.get(key)
+    if (bucket) {
+      bucket.items.push(item)
+      continue
+    }
+    buckets.set(key, {
+      key,
+      label: formatBusinessDay(date) ?? 'Sin fecha registrada',
+      dated: Boolean(date),
+      time: date?.getTime() ?? Number.NEGATIVE_INFINITY,
+      items: [item],
+    })
+  }
+  return [...buckets.values()].sort((left, right) => right.time - left.time)
+}
+
 const TIME = new Intl.DateTimeFormat('es-PE', {
   hour: '2-digit',
   minute: '2-digit',

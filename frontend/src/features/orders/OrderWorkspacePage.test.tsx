@@ -495,15 +495,16 @@ describe('OT workspace capability union', () => {
 
     await actor.click(screen.getByRole('tab', { name: 'Fotografías' }))
     expect(Boolean(screen.queryByLabelText('Seleccionar fotografía'))).toBe(canWrite)
-    expect(Boolean(screen.queryByRole('link', { name: 'Crear informe' }))).toBe(canReport)
+    expect(screen.queryByRole('link', { name: 'Crear informe' })).toBeNull()
 
     await actor.click(screen.getByRole('tab', { name: 'Planos' }))
     expect(Boolean(screen.queryByLabelText('Seleccionar plano'))).toBe(canWrite)
     await actor.click(screen.getByRole('tab', { name: 'Otros documentos' }))
     expect(Boolean(screen.queryByLabelText('Seleccionar documento'))).toBe(canWrite)
+    expect(Boolean(screen.queryByRole('link', { name: 'Crear informe' }))).toBe(canReport)
   })
 
-  it('abre la selección de informes de la OT, desde Fotografías', async () => {
+  it('abre la selección de informes de la OT desde Documentos', async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input)
       if (url.endsWith('/api/v1/orders/7/workspace')) return json({ data: workspaceFor(office) })
@@ -513,7 +514,7 @@ describe('OT workspace capability union', () => {
     renderWorkspace(office, fetchMock)
     await screen.findByRole('heading', { name: /2026-0042/ })
 
-    await actor.click(screen.getByRole('tab', { name: 'Fotografías' }))
+    await actor.click(screen.getByRole('tab', { name: 'Otros documentos' }))
     const link = screen.getByRole('link', { name: 'Crear informe' })
     expect(link.getAttribute('href')).toBe('/orders/2026-0042/informes')
   })

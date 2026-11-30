@@ -3,7 +3,7 @@ import { Icon } from '../../../shared/ui/Icon'
 import { ApiErrorState, EmptyState } from '../../../shared/ui/PageState'
 import { getDriveCandidates } from '../api'
 import type { DriveCandidate, DriveCandidateList, DrivePickerMode } from '../types'
-import { businessDayKey, formatBusinessDay } from '../../../shared/businessTime'
+import { formatBusinessDay, groupByBusinessDay } from '../../../shared/businessTime'
 import { MediaWave } from '../../../shared/ui/MediaWave'
 
 const MODE_COPY: Record<DrivePickerMode, {
@@ -62,33 +62,6 @@ export function fileTypeLabel(file: Pick<DriveCandidate, 'name' | 'mime_type'>) 
   const extension = parts.length > 1 ? parts[parts.length - 1] : ''
   if (extension && extension.length <= 5) return extension.toUpperCase()
   return 'ARCHIVO'
-}
-
-export function formatDriveDay(value?: string | Date | null) {
-  return formatBusinessDay(value)
-}
-
-export function groupByDay<T>(items: T[], dateOf: (item: T) => string | null | undefined) {
-  const buckets = new Map<string, { key: string; label: string; dated: boolean; time: number; items: T[] }>()
-  for (const item of items) {
-    const raw = dateOf(item)
-    const parsed = raw ? new Date(raw) : null
-    const date = parsed && !Number.isNaN(parsed.getTime()) ? parsed : null
-    const key = date ? businessDayKey(date) || '' : ''
-    const bucket = buckets.get(key)
-    if (bucket) {
-      bucket.items.push(item)
-      continue
-    }
-    buckets.set(key, {
-      key: key || 'unknown',
-      label: date ? formatDriveDay(date) || key : 'Sin fecha registrada',
-      dated: Boolean(date),
-      time: date ? date.getTime() : Number.NEGATIVE_INFINITY,
-      items: [item],
-    })
-  }
-  return [...buckets.values()].sort((left, right) => right.time - left.time)
 }
 
 export function DrivePicker({
@@ -182,7 +155,7 @@ export function DrivePicker({
   )
 
   const groups = useMemo(
-    () => (mode === 'photos' ? groupByDay(files, (file) => file.capture_date || file.created_time || file.modified_time) : null),
+    () => (mode === 'photos' ? groupByBusinessDay(files, (file) => file.capture_date || file.created_time || file.modified_time) : null),
     [files, mode],
   )
 
@@ -230,7 +203,7 @@ export function DrivePicker({
   function documentRow(file: DriveCandidate) {
     const isSelected = selected.includes(file.id)
     const size = formatSize(file.size)
-    const modified = formatDriveDay(file.modified_time)
+    const modified = formatBusinessDay(file.modified_time)
     const meta = [size, modified].filter(Boolean).join(' · ')
     return <li key={file.id}>
       <button

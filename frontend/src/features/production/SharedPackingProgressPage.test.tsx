@@ -65,7 +65,13 @@ it('pide el nombre antes de mostrar el avance y usa una autorización distinta d
     if (url.endsWith('/detail')) return json({ data: {
       number: '2026-0161', description: 'Diez mástiles', client: 'TSM Demo', status: 'En Proceso',
       progress: 20, lots: 1, total: 2, completed: 0, packing: { quantity: 10, weight: 25 },
-      cover: null, personnel: [], labor: null, documents: [], photos: [], incidents: [], history: [],
+      cover: null, personnel: [], labor: null, documents: [],
+      photos: [
+        { id: 1, name: 'Soldadura.jpg', date: '2026-11-26T02:00:00Z', url: 'https://drive.google.com/file/d/PHOTO_1/view' },
+        { id: 2, name: 'Montaje.jpg', date: '2026-11-25T18:00:00Z', url: 'https://drive.google.com/file/d/PHOTO_2/view' },
+        { id: 3, name: 'Corte.jpg', date: '2026-11-24T16:00:00Z', url: 'https://drive.google.com/file/d/PHOTO_3/view' },
+      ],
+      incidents: [], history: [],
       messages: [{ id: 1, text: 'Revisión de planta', date: null, author: 'Oficina', important: true }],
     } })
     return json({ data: { name: 'María', order: '2026-0161', selected_id: 1,
@@ -114,19 +120,25 @@ it('pide el nombre antes de mostrar el avance y usa una autorización distinta d
   expect(within(messages).queryByRole('textbox')).toBeNull()
   fireEvent.click(within(messages).getByRole('button', { name: 'Cerrar' }))
   fireEvent.click(screen.getByRole('tab', { name: 'Fotografías' }))
+  expect(screen.getAllByText('25/11/2026')).toHaveLength(1)
+  expect(screen.getByText('2 fotos')).toBeTruthy()
+  expect(screen.getByText('24/11/2026')).toBeTruthy()
+  expect(screen.queryByRole('heading', { name: 'Reportes fotográficos' })).toBeNull()
+  fireEvent.click(screen.getByRole('tab', { name: 'Otros documentos' }))
+  expect(screen.getByRole('heading', { name: 'Reportes fotográficos' })).toBeTruthy()
   expect(screen.getAllByRole('link', { name: /Abrir en Drive/ })).toHaveLength(2)
   expect(screen.queryByRole('spinbutton')).toBeNull()
   fireEvent.click(screen.getByRole('tab', { name: 'Avance de producción' }))
   fireEvent.change(screen.getByLabelText('Avance al día'), { target: { value: '2026-11-25' } })
-  fireEvent.click(screen.getByRole('tab', { name: 'Fotografías' }))
+  fireEvent.click(screen.getByRole('tab', { name: 'Otros documentos' }))
   expect(screen.getByRole('link', { name: /Abrir en Drive/ }).getAttribute('href')).toContain('FOTO_ANTERIOR')
   fireEvent.click(screen.getByRole('tab', { name: 'Avance de producción' }))
   fireEvent.change(screen.getByLabelText('Avance al día'), { target: { value: '2026-11-24' } })
-  fireEvent.click(screen.getByRole('tab', { name: 'Fotografías' }))
+  fireEvent.click(screen.getByRole('tab', { name: 'Otros documentos' }))
   expect(screen.getByText('No hay reporte fotográfico para esta fecha.')).toBeTruthy()
   fireEvent.click(screen.getByRole('tab', { name: 'Avance de producción' }))
   fireEvent.click(screen.getByRole('button', { name: 'Ver avance actual' }))
-  fireEvent.click(screen.getByRole('tab', { name: 'Fotografías' }))
+  fireEvent.click(screen.getByRole('tab', { name: 'Otros documentos' }))
   expect(screen.getAllByRole('link', { name: /Abrir en Drive/ })).toHaveLength(2)
   expect(screen.queryByRole('button', { name: 'Cerrar sesión' })).toBeNull()
 })

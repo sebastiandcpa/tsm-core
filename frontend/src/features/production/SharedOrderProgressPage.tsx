@@ -9,6 +9,7 @@ import { Icon, type IconName } from '../../shared/ui/Icon'
 import { Modal } from '../../shared/ui/Modal'
 import { SectionHeading } from '../../shared/ui/SectionHeading'
 import { StatusBadge } from '../../shared/ui/StatusBadge'
+import { groupByBusinessDay } from '../../shared/businessTime'
 import { OrderDetailHeader, OrderDetailIndicators, OrderDetailPhoto, OrderDetailPhotoViewer, OrderDetailReview, OrderDetailTabs, orderDetailTabs, type OrderDetailSection } from '../orders/components/OrderDetailChrome'
 import { OrderMotionIcon } from '../orders/components/OrderMotionIcon'
 import { OrderPackingSheet } from '../orders/components/OrderPackingProgress'
@@ -289,15 +290,13 @@ function SharedSection({ section, detail, reports }: {
         <SharedFiles files={detail.documents.filter(file => file.category === 'origen')} empty="Sin documento de origen publicado." />
       </section>
     </>}
-    {section === 'photos' && <div className="ot-guest-photo-sections">
-      <section className="ot-guest-subsection"><h3>Evidencia fotográfica</h3>
-        <SharedFiles files={detail.photos} icon="image" empty="Sin fotografías publicadas." />
-      </section>
-      <section className="ot-guest-subsection"><h3>Reportes fotográficos</h3>
-        <SharedFiles files={reports.map((report, index) => ({ id: index, name: report.date, url: report.url }))}
-          empty="No hay reporte fotográfico para esta fecha." />
-      </section>
-    </div>}
+    {section === 'photos' && (detail.photos.length
+      ? groupByBusinessDay(detail.photos, photo => photo.date).map((day, index) => <details key={day.key} open={index === 0} className="ot-guest-photo-day">
+        <summary><Icon name="calendar" /><span>{day.label}</span>
+          <small>{day.items.length} {day.items.length === 1 ? 'foto' : 'fotos'}</small><Icon name="chevronDown" /></summary>
+        <SharedFiles files={day.items.map(photo => ({ ...photo, date: null }))} icon="image" empty="Sin fotografías publicadas." />
+      </details>)
+      : <SharedEmpty icon="image" text="Sin fotografías publicadas." />)}
     {section === 'personnel' && (detail.personnel.length ? <div className="ot-guest-personnel"><table>
       <thead><tr><th scope="col">Persona</th><th scope="col">Procesos</th></tr></thead><tbody>
         {detail.personnel.map(person => <tr key={person.name}><th scope="row">{person.name}</th><td>{person.processes || '—'}</td></tr>)}
@@ -307,7 +306,15 @@ function SharedSection({ section, detail, reports }: {
       <div><dt>Días con tareo</dt><dd>{detail.labor.days}</dd></div>
     </dl> : <SharedEmpty icon="clock" text="Sin horas publicadas." />)}
     {section === 'plans' && <SharedFiles files={detail.documents.filter(file => file.category === 'planos')} empty="Sin planos publicados." />}
-    {section === 'other' && <SharedFiles files={detail.documents.filter(file => file.category === 'otros')} empty="Sin otros documentos publicados." />}
+    {section === 'other' && <>
+      <section className="ot-guest-subsection"><h3>Reportes fotográficos</h3>
+        <SharedFiles files={reports.map((report, index) => ({ id: index, name: 'Reporte fotográfico', date: report.date, url: report.url }))}
+          empty="No hay reporte fotográfico para esta fecha." />
+      </section>
+      <section className="ot-guest-subsection"><h3>Archivos de la OT</h3>
+        <SharedFiles files={detail.documents.filter(file => file.category === 'otros')} empty="Sin otros documentos publicados." />
+      </section>
+    </>}
     {section === 'incidents' && (detail.incidents.length ? <ul className="ot-guest-incidents">{detail.incidents.map(incident => <li key={incident.id}>
       <div><strong>{incident.description}</strong><small>{[incident.component_code, incident.reported_at && reportClock(incident.reported_at)].filter(Boolean).join(' · ')}</small></div>
       <StatusBadge status={incident.state} />

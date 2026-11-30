@@ -68,7 +68,6 @@
 .ot-guest-facts dt { color: var(--tsm-fg-subtle); font-size: .8rem; }
 .ot-guest-facts dd { margin: 4px 0 0; font-weight: 600; overflow-wrap: anywhere; }
 .ot-guest-facts--metrics dd { font-size: 1.4rem; font-variant-numeric: tabular-nums; }
-.ot-guest-photo-sections { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .ot-guest-subsection {
   min-width: 0;
   padding: 14px;
@@ -78,6 +77,18 @@
 }
 
 .ot-guest-subsection h3 { margin: 0 0 12px; font-size: .875rem; }
+.ot-guest-photo-day {
+  border: 1px solid var(--tsm-border);
+  border-radius: var(--tsm-radius-control);
+  background: var(--tsm-bg-surface);
+}
+
+.ot-guest-photo-day > summary { display: flex; align-items: center; gap: 9px; padding: 12px 14px; cursor: pointer; }
+.ot-guest-photo-day > summary > span { flex: 1; font-weight: 650; }
+.ot-guest-photo-day > summary > small { color: var(--tsm-fg-subtle); }
+.ot-guest-photo-day > summary svg { width: 16px; height: 16px; }
+.ot-guest-photo-day[open] > summary svg:last-child { transform: rotate(180deg); }
+.ot-guest-photo-day > .ot-guest-files { margin: 0 12px 12px; }
 .ot-guest-empty {
   display: flex;
   justify-content: center;
@@ -117,7 +128,6 @@
 .ot-guest-personnel tbody tr { border-top: 1px solid var(--tsm-border); }
 
 @media (max-width: 680px) {
-  .ot-guest-photo-sections { grid-template-columns: minmax(0, 1fr); }
   .ot-workspace__guest-identity { padding-inline: 6px; }
   .ot-workspace__guest-brand span { display: none; }
   .ot-workspace__guest-identity strong { max-width: 25vw; }

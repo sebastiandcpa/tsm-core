@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { DrivePicker, fileTypeLabel, groupByDay } from './components/DrivePicker'
+import { DrivePicker, fileTypeLabel } from './components/DrivePicker'
+import { groupByBusinessDay } from '../../shared/businessTime'
 
 const FOCUSABLE = [
   'button:not([disabled])', 'input:not([disabled])', 'select:not([disabled])',
@@ -400,7 +401,7 @@ describe('DrivePicker helpers', () => {
   })
 
   it('keeps undated items in their own last group', () => {
-    const groups = groupByDay(
+    const groups = groupByBusinessDay(
       [{ at: null }, { at: '2026-09-07T09:00:00' }, { at: '2026-09-08T10:00:00' }],
       (item) => item.at,
     )

@@ -37,7 +37,8 @@ import {
   sendOrderMessage,
 } from './api'
 import { orderEditPath, orderPath, orderReportsPath, productionOrderPath, useOrderRef } from './orderRef'
-import { DrivePicker, groupByDay } from './components/DrivePicker'
+import { DrivePicker } from './components/DrivePicker'
+import { groupByBusinessDay } from '../../shared/businessTime'
 import { DocumentPreviewModal } from './components/DocumentPreviewModal'
 import { OrderOriginSection } from './components/OrderOriginSection'
 import { OrderLaborCard } from './components/OrderLaborCard'
@@ -70,7 +71,7 @@ const TAB_DESCRIPTIONS: Partial<Record<Tab, string>> = {
   personnel: 'Asignaciones de producción: rol, estado y sesión vigente de cada persona.',
   labor: 'Horas del tareo diario de la OT, por proceso y por persona.',
   plans: 'Planos publicados desde la carpeta de la OT en Drive.',
-  other: 'Documentos generales publicados desde la carpeta de la OT en Drive.',
+  other: 'Archivos y reportes fotográficos publicados para esta OT.',
   incidents: 'Incidencias de producción de la OT, más reciente primero. Solo consulta.',
 }
 
@@ -645,17 +646,14 @@ function OrderWorkspaceView({ orderId, renderHeader }: { orderId: number; render
   }
 
   function renderPhotos() {
-    const photoDays = groupByDay(photos, photoDate)
+    const photoDays = groupByBusinessDay(photos, photoDate)
     return <SectionBoundary error={photosError} refreshing={refreshing} retry={retrySection}>
       <div className="workspace-section-stack">
-        {(capabilities.generate_photo_report || canManageTracking) && <div className="workspace-section-toolbar">
-          {capabilities.generate_photo_report && <Link className="button button--secondary" to={orderReportsPath(order.number)}>
-            <Icon name="reports" /> Crear informe
-          </Link>}
-          {canManageTracking && <div className="workspace-source-actions">
+        {canManageTracking && <div className="workspace-section-toolbar">
+          <div className="workspace-source-actions">
             <DriveSelectControl kind="photo" busy={Boolean(busyAction)} onOpen={(trigger) => { setDrivePicker({ mode: 'photos', trigger }); setMutationError(null); setNotice('') }} />
             <UploadControl kind="photo" selected={photoFile} busy={busyAction === 'photo-upload'} onSelect={(file) => { setPhotoFile(file); setMutationError(null); setNotice('') }} onUpload={uploadPhoto} />
-          </div>}
+          </div>
         </div>}
         {mutationError && <ApiErrorNotice error={mutationError} />}
         {notice && <p className="workspace-success" role="status"><Icon name="success" /> {notice}</p>}
@@ -678,13 +676,17 @@ function OrderWorkspaceView({ orderId, renderHeader }: { orderId: number; render
 
   function renderDocuments(category: DocumentCategory) {
     const isPlans = category === 'planos'
+    const canCreateReport = !isPlans && capabilities.generate_photo_report
     const rows = isPlans ? plans : otherDocuments
     const currentFile = isPlans ? planFile : otherFile
     const errorForSection = sectionError(workspace, isPlans ? 'plans' : 'other')
     return <SectionBoundary error={errorForSection} refreshing={refreshing} retry={retrySection}>
       <div className="workspace-section-stack">
-        {canManageTracking && <div className="workspace-section-toolbar">
-          <div className="workspace-source-actions">
+        {(canManageTracking || canCreateReport) && <div className="workspace-section-toolbar">
+          {canCreateReport && <Link className="button button--secondary" to={orderReportsPath(order.number)}>
+            <Icon name="reports" /> Crear informe
+          </Link>}
+          {canManageTracking && <div className="workspace-source-actions">
             <DriveSelectControl kind={isPlans ? 'plan' : 'document'} busy={Boolean(busyAction)} onOpen={(trigger) => {
               setDrivePicker({ mode: isPlans ? 'drawings' : 'documents', trigger }); setMutationError(null); setNotice('')
             }} />
@@ -693,7 +695,7 @@ function OrderWorkspaceView({ orderId, renderHeader }: { orderId: number; render
               else setOtherFile(file)
               setMutationError(null); setNotice('')
             }} onUpload={() => uploadDocument(category)} />
-          </div>
+          </div>}
         </div>}
         {mutationError && <ApiErrorNotice error={mutationError} />}
         {notice && <p className="workspace-success" role="status"><Icon name="success" /> {notice}</p>}
