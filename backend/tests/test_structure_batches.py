@@ -382,7 +382,9 @@ def test_permissions(login, towers):
     t = towers
     path = f"/api/v1/orders/{t['order']}/structure-progress"
 
-    assert login('viewer').get(path).status_code == 403
+    # Desde 2026-11-30 la planta abre la producción de la OT y lee el avance,
+    # pero gestionar lotes sigue reservado a production.edit.
+    assert login('viewer').get(path).status_code == 200
     assert _batch(login('viewer'), t, 'hab', ['T01'], key='k').status_code == 403
     assert login('editor').get(path).status_code == 200
 
