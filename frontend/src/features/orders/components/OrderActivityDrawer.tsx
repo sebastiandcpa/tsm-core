@@ -1,4 +1,5 @@
 import { useRef } from 'react'
+import { createPortal } from 'react-dom'
 import { Icon } from '../../../shared/ui/Icon'
 import { useDialogChrome } from '../../../shared/ui/Modal'
 import { OrderActivityCenter } from './OrderActivityCenter'
@@ -13,7 +14,8 @@ export function OrderActivityDrawer({
   const dialog = useRef<HTMLElement>(null)
   useDialogChrome(dialog, { onClose, returnFocus })
 
-  return (
+  // Se monta en <body> para quedar siempre encima de la barra superior y del menú del celular.
+  return createPortal(
     <div
       className="activity-drawer"
       role="presentation"
@@ -42,6 +44,7 @@ export function OrderActivityDrawer({
           <OrderActivityCenter orderId={orderId} variant="drawer" />
         </div>
       </aside>
-    </div>
+    </div>,
+    document.body,
   )
 }

@@ -1,31 +1,91 @@
+import { useEffect, useRef } from 'react'
 import { Icon, type IconName } from '../../../shared/ui/Icon'
+import { LINE_MD_ICONS, type LineMdIconName } from './lineMdIcons'
+import { motionEnabled } from '../../../shared/uiPreferences'
 import './orderMotionIcon.css'
 
-// Search, edit, and message outlines adapted from Material Line Icons.
-// Copyright 2020 Vjacheslav Trushkin. See material-line-icons.LICENSE.txt.
-const outlines: Partial<Record<IconName, string[]>> = {
-  search: ['M10.76 13.24a6 6 0 1 1 8.49-8.49 6 6 0 0 1-8.49 8.49Z', 'm10.5 13.5-7.5 7.5'],
-  edit: ['M3 21h18', 'M7 17v-4L17 3l4 4-10 10H7Z', 'm14 6 4 4'],
-  message: ['M3 19.5V4a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H5.5L3 19.5Z', 'M8 7h8m-8 3h8m-8 3h4'],
-  external: ['M11 5H5a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-6', 'M14 4h6v6M20 4l-9 9'],
-  info: ['M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20Z', 'M12 11v6m0-10v.5'],
-  activity: ['M3 12h4l3-7 4 14 3-7h4'],
-  image: ['M4 4h16v16H4z', 'm4 17 4-4 3 3 4-5 5 6M9 9h.01'],
-  people: ['M9 12a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm7-6a3 3 0 0 1 0 6', 'M3 19v-1c0-2 2.5-4 6-4s6 2 6 4v1m2-5c2.5.4 4 2 4 4v1'],
-  timer: ['M12 22a8 8 0 1 0 0-16 8 8 0 0 0 0 16ZM9 3h6', 'M12 10v4l3 1'],
-  ruler: ['M3 7h18v10H3z', 'M7 7v4m5-4v6m5-6v4'],
-  folder: ['M3 7h7l2 2h9v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z'],
-  warning: ['M12 4 2 20h20L12 4Z', 'M12 10v4m0 3h.01'],
-  dashboard: ['M4 4h16v16H4zM4 10h16m-9-6v6', 'M8 16h2m3 0h3m-1-3v3'],
-  history: ['M4 12a8 8 0 1 1 2 5M4 12V7m0 5h5', 'M12 8v5l3 2'],
-  idea: ['M8 15a6 6 0 1 1 8 0l-1 2H9l-1-2ZM9 20h6m-5 2h4', 'M12 1V0m-7 4L3 2m16 2 2-2'],
+// Equivalencias de los iconos de TSM Core con Material Line Icons (line-md).
+const LINE_MD_FOR: Partial<Record<IconName, LineMdIconName>> = {
+  search: 'search',
+  edit: 'edit',
+  message: 'chat',
+  external: 'external-link',
+  info: 'clipboard-list',
+  activity: 'check-list-3',
+  image: 'image',
+  people: 'account',
+  timer: 'watch',
+  ruler: 'document',
+  folder: 'folder',
+  warning: 'alert',
+  dashboard: 'speedometer',
+  history: 'backup-restore',
+  chevronDown: 'chevron-down',
+  add: 'plus',
+  subtract: 'minus',
+  close: 'close',
+  bell: 'bell',
+  calendar: 'calendar',
+  download: 'download',
+  menu: 'menu',
+  logout: 'logout',
+  help: 'question-circle',
+  preferences: 'cog',
+  settings: 'cog',
+  chevron: 'chevron-right',
+  chevronUp: 'chevron-up',
 }
 
-export function OrderMotionIcon({ name }: { name: IconName }) {
-  const paths = outlines[name]
-  if (!paths) return <Icon name={name} />
-  return <svg className="icon ot-motion-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-    strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
-    {paths.map(path => <path key={path} d={path} pathLength="1" />)}
-  </svg>
+// Flecha larga de «Volver al catálogo», dibujada al estilo line-md (trazo y luego punta).
+const LOCAL_ICONS = {
+  'arrow-left-long': {
+    viewBox: '0 0 30 20',
+    body: '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6">'
+      + '<path stroke-dasharray="26" d="M27 10H3"><animate fill="freeze" attributeName="stroke-dashoffset" dur="0.35s" values="26;0"/></path>'
+      + '<path stroke-dasharray="10" stroke-dashoffset="10" d="M3 10l6 -6M3 10l6 6"><animate fill="freeze" attributeName="stroke-dashoffset" begin="0.35s" dur="0.2s" to="0"/></path></g>',
+  },
+} as const
+
+type MotionIconName = IconName | LineMdIconName | keyof typeof LOCAL_ICONS
+
+const TRIGGER = 'button, a, summary, label, [role="tab"], .ot-progress__search'
+
+function resolve(name: MotionIconName): { viewBox: string; body: string } | undefined {
+  if (name in LOCAL_ICONS) return LOCAL_ICONS[name as keyof typeof LOCAL_ICONS]
+  const lineMd = name in LINE_MD_ICONS ? name as LineMdIconName : LINE_MD_FOR[name as IconName]
+  return lineMd ? { viewBox: '0 0 24 24', body: LINE_MD_ICONS[lineMd] } : undefined
+}
+
+/**
+ * Icono animado de line-md: se dibuja al aparecer y repite su animación original
+ * (SMIL) cada vez que se pasa el cursor o se enfoca el control que lo contiene.
+ */
+export function OrderMotionIcon({ name }: { name: MotionIconName }) {
+  const ref = useRef<SVGSVGElement>(null)
+  const icon = resolve(name)
+
+  useEffect(() => {
+    const svg = ref.current
+    if (svg && !motionEnabled()) {
+      // Animaciones desactivadas en Preferencias: el icono se muestra ya dibujado.
+      try { svg.setCurrentTime(60); svg.pauseAnimations() } catch { /* sin SMIL */ }
+      return
+    }
+    const trigger = svg?.closest<HTMLElement>(TRIGGER)
+    if (!svg || !trigger) return
+    const replay = () => {
+      if (!motionEnabled()) return
+      try { svg.setCurrentTime(0); svg.unpauseAnimations() } catch { /* sin SMIL */ }
+    }
+    trigger.addEventListener('pointerenter', replay)
+    trigger.addEventListener('focusin', replay)
+    return () => {
+      trigger.removeEventListener('pointerenter', replay)
+      trigger.removeEventListener('focusin', replay)
+    }
+  }, [icon])
+
+  if (!icon) return <Icon name={name as IconName} />
+  return <svg ref={ref} className="icon ot-motion-icon" viewBox={icon.viewBox} aria-hidden="true" focusable="false"
+    dangerouslySetInnerHTML={{ __html: icon.body }} />
 }

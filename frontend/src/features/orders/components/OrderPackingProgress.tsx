@@ -205,7 +205,7 @@ export function OrderShareAction({ orderId }: { orderId: number }) {
   return <>
     <button type="button" className="button button--secondary ot-workspace__icon-action"
       aria-label="Compartir OT" title="Compartir OT" aria-haspopup="dialog" aria-expanded={Boolean(shareTrigger)}
-      onClick={event => setShareTrigger(event.currentTarget)}><OrderMotionIcon name="external" /></button>
+      onClick={event => setShareTrigger(event.currentTarget)}><OrderMotionIcon name="link" /></button>
     {shareTrigger && <Modal label="Compartir OT" returnFocus={shareTrigger} onClose={() => setShareTrigger(null)} closeOnBackdrop dialogClassName="ot-progress__share-dialog">
       <div className="ot-progress__dialog-actions">
         <button type="button" className="button button--secondary" aria-label="Cerrar" onClick={() => setShareTrigger(null)}><Icon name="close" /></button>

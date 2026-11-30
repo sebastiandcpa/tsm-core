@@ -201,8 +201,7 @@ describe('Centro de actividad como cajón flotante', () => {
     await actor.click(within(dialog).getByRole('tab', { name: 'Historial' }))
     expect(screen.getByText('Actualizó la fecha de término.')).toBeTruthy()
 
-    await actor.click(within(dialog).getByRole('tab', { name: 'Incidencias' }))
-    expect(await screen.findByText('Cordón requiere revisión.')).toBeTruthy()
+    expect(within(dialog).queryByRole('tab', { name: 'Incidencias' })).toBeNull()
   })
 
   it('publica un mensaje sin salir del cajón', async () => {

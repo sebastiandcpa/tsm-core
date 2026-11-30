@@ -132,7 +132,11 @@ describe('tabla de Órdenes de trabajo', () => {
       { className: 'orders-table__col-ot', span: '1' },
       { className: 'orders-table__col-client', span: '1' },
       { className: 'orders-table__col-description', span: '1' },
-      { className: 'orders-table__col-date', span: '5' },
+      { className: 'orders-table__col-date orders-table__col-date--creation', span: '1' },
+      { className: 'orders-table__col-date orders-table__col-date--start', span: '1' },
+      { className: 'orders-table__col-date orders-table__col-date--finish', span: '1' },
+      { className: 'orders-table__col-date orders-table__col-date--document', span: '1' },
+      { className: 'orders-table__col-date orders-table__col-date--dispatch', span: '1' },
       { className: 'orders-table__col-progress', span: '1' },
       { className: 'orders-table__col-status', span: '1' },
     ])
@@ -145,7 +149,7 @@ describe('tabla de Órdenes de trabajo', () => {
     const actor = userEvent.setup()
     const row = within(await rowOf('2026-0120'))
     const trigger = row.getByRole('button', { name: /Ver ficha de la OT/ })
-    await actor.click(row.getByText('EQUANS'))
+    await actor.click(row.getByRole('cell', { name: 'EQUANS' }))
     const panel = screen.getByRole('complementary', { name: 'Estructura metálica' })
     expect(screen.queryByRole('columnheader', { name: 'Creación' })).toBeNull()
     expect(screen.getByRole('columnheader', { name: 'Galvanizado' })).toBeTruthy()

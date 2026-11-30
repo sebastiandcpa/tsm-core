@@ -1,4 +1,5 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
+import { OrderMotionIcon } from './OrderMotionIcon'
 import { Link } from 'react-router-dom'
 import { ApiClientError } from '../../../shared/api/client'
 import { Icon } from '../../../shared/ui/Icon'
@@ -37,6 +38,17 @@ export function OrderNotificationMenu({ orderId, orderNumber, editPath }: {
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const panelId = useId()
+  const root = useRef<HTMLDivElement>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+    const closeOutside = (event: PointerEvent) => {
+      if (!root.current?.contains(event.target as Node)) setOpen(false)
+    }
+    document.addEventListener('pointerdown', closeOutside)
+    return () => document.removeEventListener('pointerdown', closeOutside)
+  }, [open])
 
   useEffect(() => {
     if (!open) return
@@ -87,14 +99,23 @@ export function OrderNotificationMenu({ orderId, orderNumber, editPath }: {
   const mandatory = categories?.filter((category) => category.mandatory) ?? []
   const optional = categories?.filter((category) => !category.mandatory) ?? []
 
-  return <div className="order-notify">
+  return <div className="order-notify" ref={root} onKeyDown={event => {
+    if (!open || event.key !== 'Escape') return
+    event.preventDefault()
+    event.stopPropagation()
+    setOpen(false)
+    trigger.current?.focus()
+  }}>
     <button
       type="button"
+      ref={trigger}
       className="button button--secondary"
+      aria-label="Avisos"
+      title="Avisos"
       aria-expanded={open}
       aria-controls={panelId}
       onClick={() => setOpen((value) => !value)}
-    ><Icon name="bell" /> Avisos</button>
+    ><OrderMotionIcon name="bell" /> <span className="ot-workspace__action-label">Avisos</span></button>
     {open && <section id={panelId} className="order-notify__panel" aria-label={`Avisos de la OT ${orderNumber}`}>
       <header>
         <h2>Avisos de esta OT</h2>

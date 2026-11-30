@@ -144,9 +144,6 @@ afterEach(() => {
 })
 
 async function openMessaging(actor?: ReturnType<typeof userEvent.setup>) {
-  const activity = screen.getByRole('button', { name: 'Actividad' })
-  if (actor) await actor.click(activity)
-  else await userEvent.click(activity)
   const trigger = screen.getByRole('button', { name: /Mensajería/ })
   if (actor) await actor.click(trigger)
   else await userEvent.click(trigger)
@@ -164,7 +161,6 @@ describe('isolated header presentation', () => {
     cleanup()
     renderWorkspace(management, undefined, header)
     await screen.findByRole('heading', { name: /2026-0042/ })
-    await userEvent.click(screen.getByRole('button', { name: 'Actividad' }))
     expect(screen.queryByRole('button', { name: /Mensajería/ })).toBeNull()
     expect(screen.getByRole('tab', { name: 'Resumen' })).toBeTruthy()
   })
@@ -1076,9 +1072,9 @@ describe('OT header, KPI strip and photograph dates', () => {
     expect(within(header).getByRole('heading', { level: 1 }).textContent).toBe('OT 2026-0042')
     expect(within(header).getByText('Estructura nave principal')).toBeTruthy()
     expect(within(header).getByText('En Proceso')).toBeTruthy()
-    expect(within(header).queryByRole('button', { name: 'Avisos' })).toBeNull()
-    await userEvent.click(within(header).getByRole('button', { name: 'Actividad' }))
-    expect(within(header).getByRole('group', { name: 'Comunicación de la OT' }).contains(within(header).getByRole('button', { name: 'Avisos' }))).toBe(true)
+    const communication = within(header).getByRole('group', { name: 'Comunicación de la OT' })
+    expect(within(communication).getByRole('button', { name: 'Avisos' })).toBeTruthy()
+    expect(communication.nextElementSibling).toBe(within(header).getByRole('group', { name: 'Acciones de la OT' }))
     expect(within(header).getByRole('group', { name: 'Acciones de la OT' }).contains(within(header).getByRole('link', { name: 'Editar OT' }))).toBe(true)
     expect(within(header).getByRole('group', { name: 'Acciones de la OT' }).lastElementChild).toBe(back)
     expect(screen.queryByRole('button', { name: /Mensajería/ })).toBeNull()
@@ -1226,7 +1222,6 @@ describe('OT communication, audit and incidents', () => {
     await screen.findByRole('heading', { name: /2026-0042/ })
 
     expect(within(screen.getByRole('tablist', { name: 'Contenido de la OT' })).getByRole('tab', { name: 'Avance de producción' })).toBeTruthy()
-    await userEvent.click(screen.getByRole('button', { name: 'Actividad' }))
     expect(screen.queryByRole('button', { name: /Mensajería/ })).toBeNull()
 
     cleanup()
@@ -1380,8 +1375,8 @@ describe('OT communication, audit and incidents', () => {
     const actor = userEvent.setup()
     renderWorkspace(office, fetchMock)
     await screen.findByRole('heading', { name: /2026-0042/ })
-    await actor.click(screen.getByRole('button', { name: 'Actividad' }))
-    await actor.click(screen.getByRole('button', { name: 'Avisos' }))
+    const trigger = screen.getByRole('button', { name: 'Avisos' })
+    await actor.click(trigger)
     const panel = await screen.findByRole('region', { name: 'Avisos de la OT 2026-0042' })
     const photos = await within(panel).findByRole('checkbox', { name: 'Fotografías publicadas en esta OT' })
     expect(within(panel).getByText(/Siempre te llegan: cambios de Fin doc\./)).toBeTruthy()
@@ -1392,6 +1387,9 @@ describe('OT communication, audit and incidents', () => {
     await actor.click(photos)
     await waitFor(() => expect(puts).toEqual([{ category: 'order.photos', order_id: 7, enabled: true }]))
     expect(await within(panel).findByText('Ajustado solo para esta OT.')).toBeTruthy()
+    await actor.keyboard('{Escape}')
+    expect(screen.queryByRole('region', { name: 'Avisos de la OT 2026-0042' })).toBeNull()
+    expect(document.activeElement).toBe(trigger)
   })
 
   it('shows a real send error and keeps the draft for retry', async () => {

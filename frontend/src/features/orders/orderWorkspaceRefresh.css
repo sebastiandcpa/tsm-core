@@ -71,36 +71,24 @@ html .page-stack.ot-workspace {
 }
 
 .ot-workspace__actions .ot-workspace__icon-action svg { width: 16px; height: 16px; }
-.ot-workspace__activity { position: relative; }
-.ot-workspace__activity-panel {
-  position: absolute;
-  z-index: 60;
-  inset: calc(100% + 6px) 0 auto auto;
-  display: grid;
-  gap: 4px;
-  width: max-content;
-  min-width: 145px;
-  padding: 6px;
-  border: 1px solid var(--tsm-border-strong);
-  border-radius: 6px;
-  background: var(--tsm-bg-surface);
-  box-shadow: var(--tsm-shadow-popover);
+.ot-workspace__actions .ot-workspace__back-action {
+  width: 52px;
+  padding-inline: 8px;
+  justify-content: center;
 }
-.ot-workspace__activity-panel .order-notify { display: grid; gap: 4px; }
-.ot-workspace__activity-panel .order-notify__panel { position: static; width: min(330px, calc(100vw - 38px)); box-shadow: none; }
-.ot-workspace__activity-panel .button { width: 100%; justify-content: flex-start; }
+.ot-workspace__back-action svg { width: 26px; height: 18px; }
 .ot-workspace__header-context {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: center;
-  gap: 10px 16px;
-  margin-top: 8px;
-  padding-top: 7px;
+  gap: 8px 16px;
+  margin-top: 6px;
+  padding-top: 6px;
   border-top: 1px solid var(--tsm-border);
 }
 
 .ot-workspace__reference {
-  width: clamp(230px, 30cqi, 348px);
+  width: 100%;
   max-width: 100%;
   border: 1px solid var(--tsm-border-strong);
   border-radius: 6px;
@@ -111,7 +99,7 @@ html .page-stack.ot-workspace {
   display: flex;
   align-items: center;
   gap: 6px;
-  min-height: 27px;
+  min-height: 24px;
   padding: 4px 8px;
   border-radius: 4px;
   color: var(--tsm-fg-default);
@@ -126,7 +114,7 @@ html .page-stack.ot-workspace {
 .ot-workspace__reference[open] .ot-workspace__reference-caption svg:last-child { transform: rotate(180deg); }
 .ot-workspace__reference-body {
   position: relative;
-  padding: 0 8px 8px;
+  padding: 0 6px 6px;
 }
 .ot-workspace__reference-edit {
   position: absolute;
@@ -150,7 +138,7 @@ html .page-stack.ot-workspace {
   position: relative;
   display: block;
   width: 100%;
-  aspect-ratio: 4.15 / 1;
+  height: clamp(54px, 5.25cqi, 72px);
   overflow: hidden;
   border: 1px solid var(--ot-rule);
   border-radius: 6px;
@@ -228,7 +216,7 @@ html .ot-workspace.ot-detail .ot-detail__navigation .ot-detail__tabs[role=tablis
   box-shadow: inset 0 -2px var(--ot-accent);
 }
 
-html .ot-workspace.ot-detail .ot-detail__workspace > .ot-detail__panel { padding: 12px 0 0; }
+html .ot-workspace.ot-detail .ot-detail__workspace > .ot-detail__panel { padding: 8px 0 0; }
 html .ot-workspace.ot-detail .ot-detail__workspace > .ot-detail__panel--progress { padding-top: 0; }
 
 .ot-workspace .workspace-tracking-surface {
@@ -237,13 +225,64 @@ html .ot-workspace.ot-detail .ot-detail__workspace > .ot-detail__panel--progress
   background: transparent;
   box-shadow: none;
 }
-.ot-workspace .workspace-tracking-surface .workspace-section-toolbar {
-  min-height: 0;
-  padding: 8px 0;
-  gap: 8px 12px;
-  background: transparent;
+.ot-workspace .ot-tracking-section > .section-title {
+  padding: 0 0 8px;
 }
-.ot-workspace .workspace-tracking-surface > .section-title { padding-inline: 0; }
+.ot-tracking-section .section-title__actions { min-width: 0; }
+.ot-tracking-section .workspace-upload { gap: 6px; }
+.ot-tracking-section .workspace-upload__filename { min-width: 0; }
+.ot-tracking-section .ot-chapter > summary { padding: 8px 12px; }
+.ot-detail .ot-tracking-section .workspace-photo-day .workspace-photo-grid { padding: 8px 12px; }
+.ot-detail .ot-tracking-section .workspace-document { padding: 8px 12px; }
+.ot-workspace :is(.ot-tracking-section, .ot-personnel-chapter) .page-state:not(.page-state--error, .page-state--loading) {
+  min-height: 104px;
+  padding: 16px;
+}
+.ot-workspace .ot-personnel-chapter > .section-title { margin-bottom: 4px; padding-bottom: 6px; }
+.ot-workspace .ot-personnel-overview { padding: 6px 0; }
+.ot-workspace .ot-personnel-list .workspace-person { padding-block: 8px; }
+.ot-workspace .ot-incident-reader > .ot-reader__index {
+  max-block-size: min(38dvh, 280px);
+  overflow-y: auto;
+}
+.ot-workspace .ot-incident-reader .ot-reader__item { min-height: 44px; padding-block: 6px; }
+.ot-workspace .ot-incident-reader > .ot-reader__content { padding: 8px 12px; }
+.ot-workspace .ot-case-sheet__description { margin-block: 8px; padding-block: 8px; }
+.ot-workspace .ot-case-sheet__context { gap: 6px 12px; padding-top: 8px; }
+
+html .ot-workspace.ot-detail .ot-summary-reader > .ot-reader__index { padding-bottom: 8px; gap: 6px; }
+html .ot-workspace.ot-detail .ot-summary-reader .ot-reader__item { min-height: 34px; padding: 6px 10px; }
+html .ot-workspace.ot-detail .ot-summary-reader .section-title { padding-bottom: 6px; }
+html .ot-workspace.ot-detail .ot-summary-reader .ot-rows > div { padding: 7px 10px; }
+.ot-workspace .ot-summary-reader .ot-dispatch { margin-top: 8px; }
+.ot-workspace .ot-summary-reader .ot-dispatch__form { margin-top: 8px; }
+.ot-workspace .ot-summary-schedule > .ot-summary--reader {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+@media (min-width: 960px) {
+  .ot-workspace .ot-summary-schedule:has(> .ot-dispatch) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(310px, .56fr);
+    align-items: start;
+    gap: 14px;
+  }
+  .ot-workspace .ot-summary-schedule > .ot-dispatch { min-width: 0; margin-top: 0; }
+}
+
+@media (min-width: 761px) {
+  html .ot-workspace .ot-summary-reader .ot-summary__dates .ot-rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  html .ot-workspace .ot-summary-reader .ot-summary__dates .ot-rows > div {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+    background: transparent;
+  }
+  html .ot-workspace .ot-summary-reader .ot-summary__dates .ot-rows > div:nth-child(even) { border-inline-start: 1px solid var(--tsm-border); }
+}
 
 .ot-workspace__indicators {
   display: grid;
@@ -256,11 +295,11 @@ html .ot-workspace.ot-detail .ot-detail__workspace > .ot-detail__panel--progress
 }
 .ot-workspace__indicators--simple { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .ot-workspace__header-context .ot-workspace__indicators:not(.ot-workspace__indicators--simple) {
-  grid-template-columns: minmax(0, 1.4fr) minmax(0, .48fr) minmax(0, 1fr) minmax(0, .94fr);
-  gap: 10px 16px;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, .45fr) minmax(0, 1fr) minmax(0, .9fr);
+  gap: 6px 10px;
 }
 .ot-workspace__header-context .ot-workspace__indicators:not(.ot-workspace__indicators--simple) > div:nth-child(2) {
-  padding-inline-start: 12px;
+  padding-inline-start: 8px;
   border-inline-start: 1px solid var(--tsm-border);
 }
 .ot-workspace__indicators > div { min-width: 0; }
@@ -270,19 +309,37 @@ html .ot-workspace.ot-detail .ot-detail__workspace > .ot-detail__panel--progress
 .ot-workspace__indicators .progress-cell { min-width: 0; margin-top: 4px; }
 .ot-workspace__indicators .progress-track { height: 4px; }
 
+@container ot-header (min-width: 561px) and (max-width: 780px) {
+  .ot-workspace__header-context .ot-workspace__indicators:not(.ot-workspace__indicators--simple) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ot-workspace__header-context .ot-workspace__indicators:not(.ot-workspace__indicators--simple) > div:nth-child(2) {
+    border: 0;
+    padding: 0;
+  }
+}
+
 @container ot-header (max-width: 560px) {
   .ot-workspace__header-context { grid-template-columns: minmax(0, 1fr); }
   .ot-workspace__header-context .ot-workspace__indicators:not(.ot-workspace__indicators--simple) { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px 10px; }
   .ot-workspace__header-context .ot-workspace__indicators:not(.ot-workspace__indicators--simple) > div:nth-child(2) { border: 0; padding: 0; }
   .ot-workspace__reference { width: 100%; }
-  .ot-workspace__actions { max-width: min(50cqi, 240px); }
+  .ot-workspace__actions { gap: 6px; }
+  .ot-workspace__communication > .button,
+  .ot-workspace__communication .order-notify > .button,
   .ot-workspace__actions .ot-workspace__management-action,
-  .ot-workspace__actions .ot-workspace__icon-action { width: 40px; min-height: 40px; padding-inline: 0; justify-content: center; }
+  .ot-workspace__actions .ot-workspace__icon-action { width: 44px; min-height: 44px; padding-inline: 0; justify-content: center; }
+  .ot-workspace__actions .ot-workspace__back-action { min-height: 44px; }
+  .ot-workspace__action-label,
   .ot-workspace__actions .ot-workspace__management-action span { display: none; }
   .ot-workspace__action-group + .ot-workspace__action-group { padding-inline-start: 0; border-inline-start: 0; }
-  .ot-workspace__reference-caption { min-height: 40px; }
+  .ot-workspace__reference-caption { min-height: 32px; }
   .ot-workspace__reference-edit { width: 40px; height: 40px; }
-  .ot-workspace__activity-panel:has(.order-notify__panel) { position: fixed; inset-block-start: auto; inset-inline: 12px; width: auto; }
+}
+
+@container ot-header (max-width: 420px) {
+  .ot-workspace__title { grid-column: 1 / -1; }
+  .ot-workspace__actions { grid-column: 1 / -1; grid-row: 3; margin-top: 8px; }
 }
 .ot-workspace--shared { max-width: 1440px; padding: 14px clamp(12px, 2vw, 24px) 32px; margin: 0 auto; }
 .ot-workspace--shared .ot-detail__navigation { display: flex; }
@@ -488,6 +545,17 @@ html .ot-workspace.ot-detail .ot-detail__workspace > .ot-detail__panel--progress
 }
 
 @media (max-width: 680px) {
-  html .ot-workspace.ot-detail .ot-detail__navigation { padding-block: 8px; }
+  html .ot-workspace.ot-detail .ot-detail__navigation { padding-block: 3px; }
   .ot-progress__toolbar :is(select, .button, .ot-progress__cut), .ot-progress__search { min-height: 44px; }
+  html .ot-workspace.ot-detail .ot-summary-reader .ot-reader__item { flex: 0 1 auto; min-height: 44px; }
+  html .ot-workspace.ot-detail .ot-summary-reader .ot-rows > div {
+    grid-template-columns: minmax(100px, 40%) minmax(0, 1fr);
+    gap: 8px;
+  }
+  .ot-tracking-section .workspace-upload { width: auto; justify-content: flex-start; }
+  .ot-tracking-section .workspace-photo-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 144px), 1fr)); }
+  .ot-detail .ot-tracking-section .workspace-document { grid-template-columns: 32px minmax(0, 1fr); gap: 8px; }
+  .ot-tracking-section .workspace-document .ot-file-index { display: none; }
+  .ot-tracking-section .workspace-document .ot-file-format { min-height: 36px; }
+  .ot-detail .ot-tracking-section .workspace-document__actions { grid-column: 1 / -1; }
 }

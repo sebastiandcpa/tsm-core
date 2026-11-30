@@ -153,6 +153,10 @@ interface CatalogKpi {
   dot?: boolean
 }
 
+function kpiShare(value: number, total: number) {
+  return total > 0 ? Math.round((value / total) * 100) : 0
+}
+
 function catalogKpis(summary: OrderCatalogSummary): CatalogKpi[] {
   return [
     {
@@ -324,8 +328,12 @@ export function OrdersPage() {
                 aria-pressed={selected}
                 onClick={() => applyStatus(kpi.filter)}
               >
-                <span>{kpi.dot && <i aria-hidden="true" />}{kpi.label}</span>
+                <span className="orders-catalog-kpis__label">{kpi.dot && <i aria-hidden="true" />}{kpi.label}</span>
                 <strong aria-hidden="true"><AnimatedNumber value={kpi.value} duration={450} /></strong>
+                <span className="orders-catalog-kpis__share" aria-hidden="true">
+                  <span className="orders-catalog-kpis__meter"><b style={{ width: `${kpiShare(kpi.value, summary.total)}%` }} /></span>
+                  <small>{kpi.id === 'total' ? 'en el catálogo' : `${kpiShare(kpi.value, summary.total)}% del total`}</small>
+                </span>
               </button>
             )
           })}
@@ -469,11 +477,14 @@ export function OrdersPage() {
                 {!previewOrder && <col className="orders-table__col-client" />}
                 <col className="orders-table__col-description" />
                 {previewOrder ? <>
-                  <col className="orders-table__col-metric" span={3} />
+                  <col className="orders-table__col-metric orders-table__col-metric--lots" />
+                  <col className="orders-table__col-metric orders-table__col-metric--elements" />
+                  <col className="orders-table__col-metric orders-table__col-metric--personnel" />
                   {pieceColumns.map(([key]) => <col key={key} className={`orders-table__col-metric orders-table__col-metric--${key}`} />)}
                   {hasCompletePieces && <col className="orders-table__col-metric" />}
                 </> : <>
-                  <col className="orders-table__col-date" span={5} />
+                  {['creation', 'start', 'finish', 'document', 'dispatch'].map(key =>
+                    <col key={key} className={`orders-table__col-date orders-table__col-date--${key}`} />)}
                   <col className="orders-table__col-progress" />
                 </>}
                 <col className="orders-table__col-status" />
@@ -484,10 +495,10 @@ export function OrdersPage() {
                   {!previewOrder && <th className="orders-col-client" scope="col">Cliente</th>}
                   <th className="orders-col-desc" scope="col">Descripción</th>
                   {previewOrder ? <>
-                    <th className="orders-col-metric" scope="col">Lotes</th>
+                    <th className="orders-col-metric orders-col-metric--lots" scope="col">Lotes</th>
                     <th className="orders-col-metric" scope="col" title="Elementos completos / total">Elementos</th>
-                    <th className="orders-col-metric" scope="col" title="Personal asignado">Personal</th>
-                    {pieceColumns.map(([key, label]) => <th key={key} className="orders-col-metric" scope="col" title={`${label} · piezas`}>{label}</th>)}
+                    <th className="orders-col-metric orders-col-metric--personnel" scope="col" title="Personal asignado">Personal</th>
+                    {pieceColumns.map(([key, label]) => <th key={key} className={`orders-col-metric orders-col-metric--${key}`} scope="col" title={`${label} · piezas`}>{label}</th>)}
                     {hasCompletePieces && <th className="orders-col-metric" scope="col" title="Piezas en estado Completo">Completo</th>}
                   </> : <>
                   <th className="orders-col-date" scope="col" title="Inicio declarado en el documento de origen de la OT.">Creación</th>
@@ -512,14 +523,14 @@ export function OrdersPage() {
                         aria-label={`Ver ficha de la OT ${order.number}${order.description ? `: ${order.description}` : ''}`}
                         aria-expanded={previewId === order.id} aria-controls={previewId === order.id ? 'orders-preview' : undefined}
                         onClick={event => openPreview(order.id, event.currentTarget)}>{order.description || '—'}</button>
-                      {previewOrder && order.client && <small className="orders-row-client" title={order.client}>{order.client}</small>}
+                      {order.client && <small className="orders-row-client" title={order.client} aria-hidden={!previewOrder || undefined}>{order.client}</small>}
                     </td>
                     {previewOrder ? <>
-                      <td className="orders-col-metric">{order.production_mode === 'SIMPLE' ? '—' : displayCount(metrics?.lots)}</td>
+                      <td className="orders-col-metric orders-col-metric--lots">{order.production_mode === 'SIMPLE' ? '—' : displayCount(metrics?.lots)}</td>
                       <td className="orders-col-metric" title={order.production_mode === 'SIMPLE' ? 'Entregables terminados / total' : 'Elementos completos / total'}>
                         {metrics ? `${displayCount(metrics.completed)} / ${displayCount(metrics.elements)}` : '—'}
                       </td>
-                      <td className="orders-col-metric">{displayCount(metrics?.personnel)}</td>
+                      <td className="orders-col-metric orders-col-metric--personnel">{displayCount(metrics?.personnel)}</td>
                       {pieceColumns.map(([key]) => <td key={key} className={`orders-col-metric orders-col-metric--${key}`}
                         data-has-pieces={(metrics?.pieces?.[key] ?? 0) > 0 || undefined}>{displayCount(metrics?.pieces?.[key])}</td>)}
                       {hasCompletePieces && <td className="orders-col-metric">{displayCount(metrics?.pieces?.complete)}</td>}

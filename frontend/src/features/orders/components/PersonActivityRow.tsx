@@ -48,7 +48,9 @@ function positionName(person: WorkspacePerson): string {
   return person.position_name || person.position || ''
 }
 
-export function PersonActivityRow({ person, animated = false }: { person: WorkspacePerson; animated?: boolean }) {
+export function PersonActivityRow({ person, animated = false, showProcesses = true }: {
+  person: WorkspacePerson; animated?: boolean; showProcesses?: boolean
+}) {
   const state = person.operational_state ?? 'SIN_REGISTRO'
   const session = person.current_session ?? null
   const started = startLabel(session?.started_at)
@@ -56,6 +58,7 @@ export function PersonActivityRow({ person, animated = false }: { person: Worksp
   const lastEnd = parse(person.last_session_end)
   const roles = person.roles ?? []
   const elements = person.elements ?? []
+  const currentWork = [session?.component_code, showProcesses ? session?.process_name : null].filter(Boolean).join(' · ')
 
   return (
     <article className="workspace-row workspace-person">
@@ -89,12 +92,8 @@ export function PersonActivityRow({ person, animated = false }: { person: Worksp
       </div>
 
       <div className="workspace-person__work">
-        {session && (session.component_code || session.process_name) && (
-          <small className="workspace-person__current">
-            {[session.component_code, session.process_name].filter(Boolean).join(' · ')}
-          </small>
-        )}
-        <span>{person.assignment_context || person.processes || 'Sin proceso asignado'}</span>
+        {currentWork && <small className="workspace-person__current">{currentWork}</small>}
+        {showProcesses && <span>{person.assignment_context || person.processes || 'Sin proceso asignado'}</span>}
         <small>
           {person.component_count ?? 0} elementos · {person.lot_count ?? 0} lotes
           {(person.session_count ?? 0) > 0 && ` · ${person.session_count} sesiones`}
@@ -108,7 +107,7 @@ export function PersonActivityRow({ person, animated = false }: { person: Worksp
       </div>
 
       {elements.length > 0 && animated ? <OrderChapter className="workspace-person__detail" title="Ver actividad">
-        <ul className="workspace-person__elements">{elements.map((element) => <li key={element.id}><strong>{element.code}</strong><span>{element.processes || 'Sin proceso'}</span>{element.lot && <small>{element.lot}</small>}</li>)}</ul>
+        <ul className="workspace-person__elements">{elements.map((element) => <li key={element.id}><strong>{element.code}</strong>{showProcesses && <span>{element.processes || 'Sin proceso'}</span>}{element.lot && <small>{element.lot}</small>}</li>)}</ul>
       </OrderChapter> : elements.length > 0 && (
         <details className="workspace-person__detail">
           <summary>Ver actividad</summary>
@@ -116,7 +115,7 @@ export function PersonActivityRow({ person, animated = false }: { person: Worksp
             {elements.map((element) => (
               <li key={element.id}>
                 <strong>{element.code}</strong>
-                <span>{element.processes || 'Sin proceso'}</span>
+                {showProcesses && <span>{element.processes || 'Sin proceso'}</span>}
                 {element.lot && <small>{element.lot}</small>}
               </li>
             ))}

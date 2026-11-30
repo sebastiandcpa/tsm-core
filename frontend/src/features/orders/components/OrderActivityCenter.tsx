@@ -145,7 +145,9 @@ export function OrderActivityCenter({ orderId, variant = 'section' }: {
   if (loading) return <ActivityWave label="Cargando actividad de la OT" />
   if (error) return <ApiErrorState error={error} retry={() => setReloadKey((key) => key + 1)} />
 
-  const visibleTabs = TABS.filter((entry) => entry.id !== 'messages' || canViewMessages)
+  // En el cajón (producción) bastan mensajes e historial: las incidencias tienen su pestaña en la OT.
+  const visibleTabs = TABS.filter((entry) => (entry.id !== 'messages' || canViewMessages)
+    && (entry.id !== 'incidents' || variant !== 'drawer'))
   const inDrawer = variant === 'drawer'
 
   function tablist(listClassName: string, buttonClassName: string) {

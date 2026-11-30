@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from 'react'
+import { useState, type MouseEvent, type ReactNode } from 'react'
 import { Icon, type IconName } from '../../../shared/ui/Icon'
 import { Modal } from '../../../shared/ui/Modal'
 import { ProgressBar } from '../../../shared/ui/ProgressBar'
@@ -22,42 +22,6 @@ export type OrderDetailSection = (typeof orderDetailTabs)[number]['id']
 export interface PackingHeaderMetrics {
   quantity: number | null
   weight: number | null
-}
-
-export function OrderDetailActivity({ children }: {
-  children: (launch: (open: (trigger: HTMLButtonElement) => void) => void) => ReactNode
-}) {
-  const [expanded, setExpanded] = useState(false)
-  const root = useRef<HTMLDivElement>(null)
-  const trigger = useRef<HTMLButtonElement>(null)
-  const panelId = useId()
-
-  useEffect(() => {
-    if (!expanded) return
-    const dismiss = (event: PointerEvent) => {
-      if (!root.current?.contains(event.target as Node)) setExpanded(false)
-    }
-    document.addEventListener('pointerdown', dismiss)
-    return () => document.removeEventListener('pointerdown', dismiss)
-  }, [expanded])
-
-  return <div className="ot-workspace__activity" ref={root} onKeyDown={event => {
-    if (!expanded || event.key !== 'Escape') return
-    event.preventDefault()
-    event.stopPropagation()
-    setExpanded(false)
-    trigger.current?.focus()
-  }}>
-    <button type="button" ref={trigger} className="button button--secondary" aria-expanded={expanded} aria-controls={panelId}
-      onClick={() => setExpanded(value => !value)}><OrderMotionIcon name="message" /> Actividad</button>
-    {expanded && <div id={panelId} role="group" aria-label="Comunicación de la OT" className="ot-workspace__activity-panel">
-      {children(open => {
-        if (!trigger.current) return
-        setExpanded(false)
-        open(trigger.current)
-      })}
-    </div>}
-  </div>
 }
 
 export function OrderDetailHeader({ number, status, description, client, actions, photo, children, notice }: {
@@ -86,7 +50,7 @@ export function OrderDetailPhoto({ photo, onPreview, onEdit }: {
   if (!photo && !onEdit) return null
   return <details className="ot-workspace__reference" open>
     <summary className="ot-workspace__reference-caption">
-      <OrderMotionIcon name="image" /> <span>Foto de referencia</span> <Icon name="chevronDown" />
+      <OrderMotionIcon name="image" /> <span>Foto de referencia</span> <OrderMotionIcon name="chevronDown" />
     </summary>
     <div className="ot-workspace__reference-body">
       {photo && <button type="button" className="ot-workspace__cover" aria-label="Ver foto de referencia" title="Ampliar foto" aria-haspopup="dialog" onClick={onPreview}>
@@ -94,7 +58,7 @@ export function OrderDetailPhoto({ photo, onPreview, onEdit }: {
           objectPosition: `${photo.x}% ${photo.y}%`, transform: `scale(${photo.zoom / 100})`,
           transformOrigin: `${photo.x}% ${photo.y}%`,
         }} />
-        <span className="ot-workspace__reference-expand" aria-hidden="true"><OrderMotionIcon name="search" /></span>
+        <span className="ot-workspace__reference-expand" aria-hidden="true"><OrderMotionIcon name="arrows-diagonal" /></span>
       </button>}
       {onEdit && <button type="button"
         className={photo ? 'ot-workspace__reference-edit' : 'button button--secondary ot-workspace__reference-empty'}
@@ -114,11 +78,11 @@ export function OrderDetailPhotoViewer({ src, description, trigger, onClose }: {
       <h2>Foto de referencia</h2>
       <div className="ot-workspace__zoom" role="group" aria-label="Zoom de la foto">
         <button type="button" className="button button--secondary" aria-label="Reducir imagen" disabled={zoom === 100}
-          onClick={() => setZoom(zoom - 25)}><Icon name="subtract" /></button>
+          onClick={() => setZoom(zoom - 25)}><OrderMotionIcon name="subtract" /></button>
         <output aria-label="Nivel de zoom">{zoom}%</output>
         <button type="button" className="button button--secondary" aria-label="Ampliar imagen" disabled={zoom === 200}
-          onClick={() => setZoom(zoom + 25)}><Icon name="add" /></button>
-        <button type="button" className="button button--secondary" aria-label="Cerrar foto de referencia" onClick={onClose}><Icon name="close" /></button>
+          onClick={() => setZoom(zoom + 25)}><OrderMotionIcon name="add" /></button>
+        <button type="button" className="button button--secondary" aria-label="Cerrar foto de referencia" onClick={onClose}><OrderMotionIcon name="close" /></button>
       </div>
     </div>
     <figure className="ot-workspace__photo-viewer" data-zoomed={zoom > 100} tabIndex={zoom > 100 ? 0 : undefined}>
@@ -157,7 +121,7 @@ export function OrderDetailReview({ statistics, history, leading }: { statistics
     {review && <Modal label={review.title} returnFocus={review.trigger} onClose={() => setReview(null)}
       closeOnBackdrop dialogClassName="ot-workspace__review-dialog">
       <div className="ot-workspace__dialog-header"><h2>{review.title}</h2>
-        <button type="button" className="button button--secondary" aria-label="Cerrar" onClick={() => setReview(null)}><Icon name="close" /></button>
+        <button type="button" className="button button--secondary" aria-label="Cerrar" onClick={() => setReview(null)}><OrderMotionIcon name="close" /></button>
       </div>
       <div className="ot-workspace__review-content">
         {review.title === 'Estadísticas' ? <>

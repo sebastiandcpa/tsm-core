@@ -13,7 +13,7 @@ import { StatusBadge } from '../../shared/ui/StatusBadge'
 import { CoverEditor, DEFAULT_HEADER_COVER, type HeaderCover } from './components/OrderEditorialHeader'
 import { OrderPackingProgress, OrderShareAction } from './components/OrderPackingProgress'
 import { OrderMotionIcon } from './components/OrderMotionIcon'
-import { OrderDetailActivity, OrderDetailHeader, OrderDetailIndicators, OrderDetailPhoto, OrderDetailPhotoViewer, OrderDetailReview, OrderDetailTabs, orderDetailTabs, type OrderDetailSection } from './components/OrderDetailChrome'
+import { OrderDetailHeader, OrderDetailIndicators, OrderDetailPhoto, OrderDetailPhotoViewer, OrderDetailReview, OrderDetailTabs, orderDetailTabs, type OrderDetailSection } from './components/OrderDetailChrome'
 import { saveOrderHeaderPhoto } from './api'
 import { OrderHistoryList } from './components/OrderHistoryList'
 import { OrderIncidentList } from './components/OrderIncidentList'
@@ -75,7 +75,7 @@ const TAB_DESCRIPTIONS: Partial<Record<Tab, string>> = {
   incidents: 'Incidencias de producción de la OT, más reciente primero. Solo consulta.',
 }
 
-function tabHeading(tab: Tab) {
+function tabHeading(tab: Tab, actions?: ReactNode) {
   const entry = orderDetailTabs.find((item) => item.id === tab)
   if (!entry) return null
   return <SectionHeading
@@ -84,6 +84,7 @@ function tabHeading(tab: Tab) {
     id={`order-section-${tab}`}
     title={entry.label}
     description={TAB_DESCRIPTIONS[tab]}
+    actions={actions}
   />
 }
 
@@ -228,9 +229,7 @@ function UploadControl({
       {labels.choose}
       <input type="file" accept={labels.accept} disabled={busy} onChange={select} aria-label={labels.choose} />
     </label>
-    <span className="workspace-upload__filename" title={selected?.name}>
-      {selected ? selected.name : 'Ningún archivo seleccionado'}
-    </span>
+    {selected && <span className="workspace-upload__filename" title={selected.name}>{selected.name}</span>}
     <button type="button" className="button button--primary" disabled={busy || !selected} onClick={onUpload}>
       {
 }
@@ -598,7 +597,7 @@ function OrderWorkspaceView({ orderId, renderHeader }: { orderId: number; render
     return <SectionBoundary error={personnelError} refreshing={refreshing} retry={retrySection}>
       <div className="workspace-section-stack">
       {personnelPositionError && <ApiErrorNotice error={personnelPositionError} />}
-      <OrderPersonnelReader people={tracking.personnel} processes={tracking.processes} />
+      <OrderPersonnelReader people={tracking.personnel} />
       </div>
     </SectionBoundary>
   }
@@ -645,16 +644,21 @@ function OrderWorkspaceView({ orderId, renderHeader }: { orderId: number; render
     </article>
   }
 
+  function trackingSection(section: 'photos' | 'plans' | 'other' | 'incidents', body: ReactNode, actions?: ReactNode) {
+    return <section className="surface workspace-tracking-surface ot-tracking-section" aria-labelledby={`order-section-${section}`}>
+      {tabHeading(section, actions)}
+      <div className="object-workspace">{body}</div>
+    </section>
+  }
+
   function renderPhotos() {
     const photoDays = groupByBusinessDay(photos, photoDate)
-    return <SectionBoundary error={photosError} refreshing={refreshing} retry={retrySection}>
+    const actions = canManageTracking && <>
+      <DriveSelectControl kind="photo" busy={Boolean(busyAction)} onOpen={(trigger) => { setDrivePicker({ mode: 'photos', trigger }); setMutationError(null); setNotice('') }} />
+      <UploadControl kind="photo" selected={photoFile} busy={busyAction === 'photo-upload'} onSelect={(file) => { setPhotoFile(file); setMutationError(null); setNotice('') }} onUpload={uploadPhoto} />
+    </>
+    return trackingSection('photos', <SectionBoundary error={photosError} refreshing={refreshing} retry={retrySection}>
       <div className="workspace-section-stack">
-        {canManageTracking && <div className="workspace-section-toolbar">
-          <div className="workspace-source-actions">
-            <DriveSelectControl kind="photo" busy={Boolean(busyAction)} onOpen={(trigger) => { setDrivePicker({ mode: 'photos', trigger }); setMutationError(null); setNotice('') }} />
-            <UploadControl kind="photo" selected={photoFile} busy={busyAction === 'photo-upload'} onSelect={(file) => { setPhotoFile(file); setMutationError(null); setNotice('') }} onUpload={uploadPhoto} />
-          </div>
-        </div>}
         {mutationError && <ApiErrorNotice error={mutationError} />}
         {notice && <p className="workspace-success" role="status"><Icon name="success" /> {notice}</p>}
         {photos.length === 0 ? (
@@ -671,7 +675,7 @@ function OrderWorkspaceView({ orderId, renderHeader }: { orderId: number; render
           })}
         </div>}
       </div>
-    </SectionBoundary>
+    </SectionBoundary>, actions)
   }
 
   function renderDocuments(category: DocumentCategory) {
@@ -680,23 +684,23 @@ function OrderWorkspaceView({ orderId, renderHeader }: { orderId: number; render
     const rows = isPlans ? plans : otherDocuments
     const currentFile = isPlans ? planFile : otherFile
     const errorForSection = sectionError(workspace, isPlans ? 'plans' : 'other')
-    return <SectionBoundary error={errorForSection} refreshing={refreshing} retry={retrySection}>
+    const actions = (canManageTracking || canCreateReport) && <>
+      {canCreateReport && <Link className="button button--secondary" to={orderReportsPath(order.number)}>
+        <Icon name="reports" /> Crear informe
+      </Link>}
+      {canManageTracking && <>
+        <DriveSelectControl kind={isPlans ? 'plan' : 'document'} busy={Boolean(busyAction)} onOpen={(trigger) => {
+          setDrivePicker({ mode: isPlans ? 'drawings' : 'documents', trigger }); setMutationError(null); setNotice('')
+        }} />
+        <UploadControl kind={isPlans ? 'plan' : 'document'} selected={currentFile} busy={busyAction === `${category}-upload`} onSelect={(file) => {
+          if (isPlans) setPlanFile(file)
+          else setOtherFile(file)
+          setMutationError(null); setNotice('')
+        }} onUpload={() => uploadDocument(category)} />
+      </>}
+    </>
+    return trackingSection(isPlans ? 'plans' : 'other', <SectionBoundary error={errorForSection} refreshing={refreshing} retry={retrySection}>
       <div className="workspace-section-stack">
-        {(canManageTracking || canCreateReport) && <div className="workspace-section-toolbar">
-          {canCreateReport && <Link className="button button--secondary" to={orderReportsPath(order.number)}>
-            <Icon name="reports" /> Crear informe
-          </Link>}
-          {canManageTracking && <div className="workspace-source-actions">
-            <DriveSelectControl kind={isPlans ? 'plan' : 'document'} busy={Boolean(busyAction)} onOpen={(trigger) => {
-              setDrivePicker({ mode: isPlans ? 'drawings' : 'documents', trigger }); setMutationError(null); setNotice('')
-            }} />
-            <UploadControl kind={isPlans ? 'plan' : 'document'} selected={currentFile} busy={busyAction === `${category}-upload`} onSelect={(file) => {
-              if (isPlans) setPlanFile(file)
-              else setOtherFile(file)
-              setMutationError(null); setNotice('')
-            }} onUpload={() => uploadDocument(category)} />
-          </div>}
-        </div>}
         {mutationError && <ApiErrorNotice error={mutationError} />}
         {notice && <p className="workspace-success" role="status"><Icon name="success" /> {notice}</p>}
         {rows.length === 0 ? (
@@ -730,7 +734,7 @@ function OrderWorkspaceView({ orderId, renderHeader }: { orderId: number; render
           })}
         </div>}
       </div>
-    </SectionBoundary>
+    </SectionBoundary>, actions)
   }
 
   function renderMessages() {
@@ -824,7 +828,12 @@ function OrderWorkspaceView({ orderId, renderHeader }: { orderId: number; render
     if (tab === 'summary') {
       return <OrderReader label="Consultar expediente de la OT" className="ot-summary-reader" items={[
         { id: 'information', label: 'Suministro y entrega', meta: 'Suministro, cantidad y destino', icon: 'info', content: <OrderSummaryPanel order={order} section="information" /> },
-        { id: 'dates', label: 'Fechas', meta: 'Documento, fabricación y despacho', icon: 'calendar', content: <><OrderSummaryPanel order={order} section="dates" />{canDispatch && <OrderDispatchForm key={numericOrderId} orderId={numericOrderId} onChanged={() => { void refreshWorkspace().catch(() => setMutationError(new Error('El despacho se guardó. Recarga la OT para actualizar sus fechas.'))) }} />}</> },
+        { id: 'dates', label: 'Fechas', meta: 'Documento, fabricación y despacho', icon: 'calendar',
+          content: <div className="ot-summary-schedule">
+            <OrderSummaryPanel order={order} section="dates" />
+            {canDispatch && <OrderDispatchForm key={numericOrderId} orderId={numericOrderId}
+              onChanged={() => { void refreshWorkspace().catch(() => setMutationError(new Error('El despacho se guardó. Recarga la OT para actualizar sus fechas.'))) }} />}
+          </div> },
         { id: 'origin', label: 'Documento de origen', meta: 'Referencia, Sub-OT y características', icon: 'document', content: <OrderOriginSection origin={order.origin} orderClient={order.client} inOverview editPath={capabilities.edit_ot ? orderEditPath(order.number) : null} /> },
         ...(canViewLabor ? [{ id: 'hours', label: 'Horas registradas', meta: 'Tareo y esfuerzo de la OT', icon: 'timer' as IconName, content: <OrderLaborCard orderId={order.id} /> }] : []),
       ]} />
@@ -833,15 +842,11 @@ function OrderWorkspaceView({ orderId, renderHeader }: { orderId: number; render
       return <OrderLaborTab orderId={order.id} presentation="reader" />
     }
     if (tab === 'personnel') return renderPersonnel()
-    if (tab === 'incidents' && incidentsState === 'success' && incidents.length > 0) return renderIncidents()
-    const body = tab === 'photos' ? renderPhotos()
-        : tab === 'plans' ? renderDocuments('planos')
-          : tab === 'incidents' ? renderIncidents()
-            : renderDocuments('otros')
-    return <section className="surface workspace-tracking-surface" aria-labelledby={`order-section-${tab}`}>
-      {tabHeading(tab)}
-      <div className="object-workspace">{body}</div>
-    </section>
+    if (tab === 'incidents') return incidentsState === 'success' && incidents.length
+      ? renderIncidents()
+      : trackingSection('incidents', renderIncidents())
+    if (tab === 'photos') return renderPhotos()
+    return renderDocuments(tab === 'plans' ? 'planos' : 'otros')
   }
 
   function selectTab(nextTab: Tab) {
@@ -853,23 +858,29 @@ function OrderWorkspaceView({ orderId, renderHeader }: { orderId: number; render
 
   const productionStart = order.fechas?.fecha_inicio_fabricacion_configurada
   const kpiDate = (value: string) => new Intl.DateTimeFormat('es-PE', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${value}T00:00:00Z`))
-  const communication = <OrderDetailActivity>{launch => <>
-    <OrderNotificationMenu orderId={order.id} orderNumber={order.number} editPath={capabilities.edit_ot ? orderEditPath(order.number) : null} />
-    {access.messages && <button type="button"
-      className="button button--secondary" aria-haspopup="dialog"
-      onClick={() => launch(trigger => { setActivityTrigger(trigger); setActivityClosing(false); setActivityOpen(true) })}
-    ><OrderMotionIcon name="message" /> Mensajería</button>}
-  </>}</OrderDetailActivity>
   const headerActions = <>
-    {communication}
+    <div className="ot-workspace__action-group ot-workspace__communication" role="group" aria-label="Comunicación de la OT">
+      <OrderNotificationMenu orderId={order.id} orderNumber={order.number} editPath={capabilities.edit_ot ? orderEditPath(order.number) : null} />
+      {access.messages && <button type="button" className="button button--secondary"
+        aria-label="Mensajería" title="Mensajería" aria-haspopup="dialog"
+        onClick={event => {
+          setActivityTrigger(event.currentTarget)
+          setActivityClosing(false)
+          setActivityOpen(true)
+        }}>
+        <OrderMotionIcon name="message" /> <span className="ot-workspace__action-label">Mensajería</span>
+      </button>}
+    </div>
     <div className="ot-workspace__action-group" role="group" aria-label="Acciones de la OT">
       {canShareProgress && <OrderShareAction orderId={order.id} />}
       {capabilities.edit_ot && <Link className="button button--primary ot-workspace__management-action"
         aria-label="Editar OT" title="Editar OT" to={orderEditPath(order.number)} state={{ ordersReturnTo: catalogPath }}>
         <OrderMotionIcon name="edit" /> <span>Editar</span>
       </Link>}
-      <Link className="button button--secondary ot-workspace__icon-action" aria-label="Volver al catálogo"
-        title="Volver al catálogo" to={catalogPath}><Icon name="back" /></Link>
+      <Link className="button button--secondary ot-workspace__back-action" aria-label="Volver al catálogo"
+        title="Volver al catálogo" to={catalogPath}>
+        <OrderMotionIcon name="arrow-left-long" />
+      </Link>
     </div>
   </>
 
