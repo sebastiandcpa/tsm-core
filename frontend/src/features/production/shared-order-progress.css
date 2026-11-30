@@ -15,9 +15,23 @@
   color: var(--tsm-fg-default);
 }
 
-.ot-guest-entry__panel > header { display: flex; align-items: center; justify-content: space-between; }
-.ot-guest-entry__panel > header img { width: 48px; height: 48px; object-fit: contain; }
-.ot-guest-entry__panel > h1 { margin: 18px 0 24px; font-size: 26px; letter-spacing: -.025em; }
+.ot-guest-entry__panel { position: relative; }
+.ot-guest-entry__panel > header { display: flex; justify-content: center; }
+.ot-guest-entry__panel > header img { width: 56px; height: 56px; object-fit: contain; }
+.ot-guest-entry__panel > header .ot-guest-theme { position: absolute; top: clamp(20px, 5vw, 32px); right: clamp(20px, 5vw, 32px); }
+.ot-guest-entry__panel > h1 { margin: 14px 0 24px; font-size: 26px; letter-spacing: -.025em; text-align: center; }
+.ot-guest-entry__toast {
+  position: fixed; z-index: 50; top: 24px; left: 50%;
+  width: max-content; max-width: min(calc(100vw - 32px), 460px); margin: 0; padding: 12px 16px;
+  border: 1px solid var(--tsm-danger-border); border-radius: 10px;
+  background: var(--tsm-danger-bg); color: var(--tsm-danger-fg);
+  box-shadow: 0 12px 32px rgb(0 0 0 / .16); font-size: .9rem; font-weight: 550;
+  transform: translateX(-50%); animation: ot-guest-toast-in .28s cubic-bezier(.2, .9, .3, 1.2);
+}
+@keyframes ot-guest-toast-in {
+  from { opacity: 0; transform: translate(-50%, -14px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
 .ot-guest-entry__panel > form { display: grid; gap: 14px; }
 .ot-guest-entry__panel input, .ot-guest-entry__panel [type=submit] { min-height: 44px; }
 .ot-guest-entry__panel input[aria-invalid=true] { border-color: var(--tsm-danger-fg); }
@@ -44,10 +58,26 @@
   font-size: .875rem;
 }
 
-.ot-guest-theme.button { width: 36px; min-height: 36px; padding: 0; }
-.ot-guest-theme svg { width: 17px; height: 17px; }
-.ot-guest-theme[aria-pressed=false] { color: var(--tsm-warning-fg); }
-.ot-guest-theme[aria-pressed=true] { color: var(--tsm-fg-subtle); }
+.ot-guest-theme {
+  position: relative; flex: none; width: 60px; height: 30px; padding: 0;
+  border: 2px solid var(--tsm-fg-default); border-radius: 999px;
+  background: var(--tsm-bg-surface); color: var(--tsm-fg-default); cursor: pointer;
+}
+.ot-guest-theme:focus-visible { outline: 2px solid var(--tsm-border-focus); outline-offset: 2px; }
+.ot-guest-theme__knob {
+  position: absolute; top: 50%; left: 3px; display: grid; place-items: center; width: 22px; height: 22px;
+  transform: translate(0, -50%); transition: transform .32s cubic-bezier(.3, 1.4, .5, 1);
+}
+.ot-guest-theme[aria-checked=true] .ot-guest-theme__knob { transform: translate(29px, -50%); }
+.ot-guest-theme__knob svg {
+  position: absolute; width: 20px; height: 20px;
+  transition: opacity .2s ease, transform .32s cubic-bezier(.3, 1.4, .5, 1);
+}
+.ot-guest-theme__moon { width: 18px !important; height: 18px !important; opacity: 0; transform: rotate(-90deg) scale(.4); }
+.ot-guest-theme[aria-checked=true] .ot-guest-theme__sun { opacity: 0; transform: rotate(90deg) scale(.4); }
+.ot-guest-theme[aria-checked=true] .ot-guest-theme__moon { opacity: 1; transform: none; }
+.ot-guest-theme:hover .ot-guest-theme__sun { transform: rotate(45deg); }
+.ot-guest-theme[aria-checked=true]:hover .ot-guest-theme__sun { transform: rotate(90deg) scale(.4); }
 .ot-guest-message-note { padding-top: 12px; border-top: 1px solid var(--tsm-border); color: var(--tsm-fg-subtle); }
 
 .ot-guest-content { display: grid; gap: 14px; min-width: 0; }

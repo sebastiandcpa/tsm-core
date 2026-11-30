@@ -51,9 +51,20 @@ export default function SharedOrderProgressPage() {
 
 function GuestThemeToggle({ theme, onChange }: { theme: Theme; onChange: (theme: Theme) => void }) {
   const dark = theme === 'dark'
-  return <button type="button" className="button button--secondary ot-guest-theme"
-    aria-label="Tema oscuro" aria-pressed={dark} title={dark ? 'Encender tema claro' : 'Apagar tema claro'}
-    onClick={() => onChange(dark ? 'light' : 'dark')}><OrderMotionIcon name="idea" /></button>
+  return <button type="button" role="switch" className="ot-guest-theme"
+    aria-label="Tema oscuro" aria-checked={dark} title={dark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
+    onClick={() => onChange(dark ? 'light' : 'dark')}>
+    <span className="ot-guest-theme__knob" aria-hidden="true">
+      <svg className="ot-guest-theme__sun" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="5" fill="currentColor" />
+        <path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1"
+          fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+      </svg>
+      <svg className="ot-guest-theme__moon" viewBox="0 0 24 24">
+        <path d="M20.5 15.2A8.6 8.6 0 0 1 8.8 3.5a8.6 8.6 0 1 0 11.7 11.7Z" fill="currentColor" />
+      </svg>
+    </span>
+  </button>
 }
 
 function OrderConsultation({ invitation, resume, onAuthorized }: {
@@ -140,7 +151,9 @@ function OrderConsultation({ invitation, resume, onAuthorized }: {
     date={date} onDate={setDate} onPacking={setPackingId} error={error} theme={theme} onTheme={changeTheme} />
 
   const loadingError = detailError || error
+  const formError = !authorized && invitation ? loadingError : ''
   return <main className="ot-guest-entry" aria-labelledby="ot-guest-entry-title">
+    {formError && <p id="ot-guest-entry-error" role="alert" className="ot-guest-entry__toast">{formError}</p>}
     <section className="ot-guest-entry__panel">
       <header><img src={theme === 'dark' ? logoDark : logoLight} alt="TSM Core" />
         <GuestThemeToggle theme={theme} onChange={changeTheme} /></header>
@@ -148,10 +161,9 @@ function OrderConsultation({ invitation, resume, onAuthorized }: {
       {!authorized && invitation ? <form onSubmit={enter}>
         <label className="field"><span>Ingresa tu nombre real</span>
           <input type="text" name="name" autoComplete="name" value={name} maxLength={120} required
-            aria-invalid={!!loadingError} aria-describedby={loadingError ? 'ot-guest-entry-error' : undefined}
+            aria-invalid={!!formError} aria-describedby={formError ? 'ot-guest-entry-error' : undefined}
             onChange={event => { setName(event.target.value); setError('') }} />
         </label>
-        {loadingError && <p id="ot-guest-entry-error" role="alert" className="ot-guest-entry__error">{loadingError}</p>}
         <button type="submit" className="button button--primary" disabled={busy || !name.trim()}>{busy ? 'Ingresando…' : 'Ver detalle de la OT'}</button>
       </form> : authorized ? (loadingError ? <>
         <p role="alert" className="ot-guest-entry__error">{loadingError}</p>
@@ -239,7 +251,7 @@ function SharedDetail({ invitation, name, detail, data, date, onDate, onPacking,
     {modal?.type === 'messages' && <Modal label="Mensajería"
       returnFocus={modal.trigger} onClose={() => setModal(null)} closeOnBackdrop dialogClassName="ot-workspace__cover-dialog">
       <div className="ot-workspace__dialog-header"><h2>Mensajería</h2>
-        <button type="button" className="button button--secondary" aria-label="Cerrar" onClick={() => setModal(null)}><Icon name="close" /></button>
+        <button type="button" className="button button--secondary" aria-label="Cerrar" onClick={() => setModal(null)}><OrderMotionIcon name="close" /></button>
       </div>
       <SharedEvents events={detail.messages} empty="Sin mensajes para esta OT." />
       <p className="ot-guest-message-note">¿Tienes una cuenta activa? <Link to="/login">Inicia sesión</Link> para escribir.</p>
