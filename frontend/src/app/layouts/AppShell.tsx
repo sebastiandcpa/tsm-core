@@ -157,7 +157,11 @@ function AppShellContent({ user, children }: AppShellProps) {
   }
 
   const context = contextLabel(location.pathname)
-  const trail = navLayout === 'rail' ? navTrail(location.pathname) : null
+  const trail = navTrail(location.pathname)
+  const orderSegment = PAGES_WITH_CRUMBS.test(location.pathname)
+    ? location.pathname.split('/')[location.pathname.startsWith('/orders/') ? 2 : 3] : undefined
+  const photoReport = location.pathname.endsWith('/reporte-fotografico')
+  const orderCrumb = orderSegment && /^\d{4}-\d+$/.test(orderSegment) ? `OT ${orderSegment}` : 'Detalle de OT'
 
   useEffect(() => {
     document.title = `${resolvePageTitle(location.pathname)} · TSM Core`
@@ -277,12 +281,13 @@ function AppShellContent({ user, children }: AppShellProps) {
               )}
             </div>
           )}
-          <AppMenu user={user} onNavigate={() => setDrawerOpen(false)} railIcons={navLayout === 'rail'} />
+          <AppMenu user={user} onNavigate={() => setDrawerOpen(false)} railIcons={navLayout === 'rail'}
+            previewOnHover={!compactNavigation && navLayout === 'top'} />
         </nav>
 
-        {trail && <p className="appbar__trail">
+        {navLayout === 'rail' && trail && !orderSegment && <nav className="appbar__trail route-trail" aria-label="Ruta actual">
           <span>{trail.area}</span><span aria-hidden="true">›</span><strong>{trail.module}</strong>
-        </p>}
+        </nav>}
 
         <form className={`appbar__search${searchOpen ? ' is-open' : ''}`} role="search" onSubmit={submitQuickSearch} onBlur={(event) => {
           if (!event.currentTarget.contains(event.relatedTarget)) {
@@ -409,6 +414,12 @@ function AppShellContent({ user, children }: AppShellProps) {
 
       <div className="app-column" inert={drawerOpen || accountOpen || undefined}>
         <main id="main-content" ref={mainRef} tabIndex={-1} className="app-main">
+          {trail && orderSegment && <nav className="route-trail route-trail--page" aria-label="Ruta actual">
+            <span>{trail.area}</span><span aria-hidden="true">›</span>
+            <Link to={trail.to}>{trail.module}</Link><span aria-hidden="true">›</span>
+            {photoReport ? <><Link to={`/orders/${orderSegment}`}>{orderCrumb}</Link><span aria-hidden="true">›</span>
+              <strong aria-current="page">Reporte fotográfico</strong></> : <strong aria-current="page">{orderCrumb}</strong>}
+          </nav>}
           <PreferencesContext.Provider value={{ theme, navLayout, onTheme: handleTheme, onNavLayout: handleNavLayout }}>
             {logoutError && <ApiErrorNotice error={logoutError} />}
             {children}

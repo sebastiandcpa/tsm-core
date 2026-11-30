@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { moduleDescription } from '../../app/layouts/AppSidebar'
 import { ModuleHeader } from '../../shared/ui/ModuleHeader'
+import { AnimatedNumber } from '../../shared/ui/AnimatedNumber'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useCan } from '../../shared/session'
 import { Icon } from '../../shared/ui/Icon'
@@ -77,24 +78,7 @@ function motionAllowed() {
 }
 
 function CountUp({ value, format }: { value: number; format: Intl.NumberFormat }) {
-  const [shown, setShown] = useState(() => (motionAllowed() ? 0 : value))
-  const current = useRef(shown)
-  useEffect(() => {
-    if (!motionAllowed()) { current.current = value; setShown(value); return }
-    const origin = current.current
-    const start = performance.now()
-    let frame = 0
-    const step = (now: number) => {
-      const t = Math.min(1, (now - start) / 900)
-      const next = origin + (value - origin) * (1 - (1 - t) ** 3)
-      current.current = next
-      setShown(next)
-      if (t < 1) frame = window.requestAnimationFrame(step)
-    }
-    frame = window.requestAnimationFrame(step)
-    return () => window.cancelAnimationFrame(frame)
-  }, [value])
-  return <>{format.format(shown)}</>
+  return <AnimatedNumber value={value} format={format.format} />
 }
 
 function Freshness({ at, loading }: { at: number | null; loading: boolean }) {

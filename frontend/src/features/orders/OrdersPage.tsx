@@ -4,6 +4,7 @@ import { moduleDescription } from '../../app/layouts/AppSidebar'
 import { ModuleHeader } from '../../shared/ui/ModuleHeader'
 import { Link, useSearchParams } from 'react-router-dom'
 import { getOrders, type OrderCatalogSummary } from './api'
+import { AnimatedNumber } from '../../shared/ui/AnimatedNumber'
 import { Icon } from '../../shared/ui/Icon'
 import { ApiErrorState, EmptyState, SkeletonTable } from '../../shared/ui/PageState'
 import { StatusBadge } from '../../shared/ui/StatusBadge'
@@ -249,7 +250,7 @@ export function OrdersPage() {
                 onClick={() => applyStatus(kpi.filter)}
               >
                 <span>{kpi.dot && <i aria-hidden="true" />}{kpi.label}</span>
-                <strong>{kpi.value}</strong>
+                <strong><AnimatedNumber value={kpi.value} /></strong>
                 <small>{kpi.hint}</small>
               </button>
             )

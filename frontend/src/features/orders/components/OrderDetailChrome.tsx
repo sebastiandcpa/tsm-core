@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } f
 import { Icon, type IconName } from '../../../shared/ui/Icon'
 import { Modal } from '../../../shared/ui/Modal'
 import { ProgressBar } from '../../../shared/ui/ProgressBar'
+import { AnimatedNumber, useAnimatedNumber } from '../../../shared/ui/AnimatedNumber'
 import { StatusBadge } from '../../../shared/ui/StatusBadge'
 import { tabStop, useTablistKeys } from '../../../shared/ui/useTablistKeys'
 
@@ -129,17 +130,18 @@ export function OrderDetailIndicators({ progress, lots, completed, total, person
   progress: number; lots: number | null; completed: number; total: number; personnel: number | null
   packing?: PackingHeaderMetrics | null; simple?: boolean
 }) {
+  const shown = useAnimatedNumber(progress)
   return <dl className={`ot-workspace__indicators${simple ? ' ot-workspace__indicators--simple' : ''}`} aria-label="Indicadores de la OT">
-    <div><dt>Avance general</dt><dd>{progress.toFixed(1)}%</dd>
-      <ProgressBar value={progress} label="Avance general" showLabel={false} /></div>
+    <div><dt>Avance general</dt><dd>{shown.toFixed(1)}%</dd>
+      <ProgressBar value={progress} visualValue={shown} label="Avance general" showLabel={false} /></div>
     {!simple && packing && ([['Piezas listas', packing.quantity], ['Peso listo', packing.weight]] as const).map(([label, value]) => <div key={label}>
-        <dt>{label}</dt><dd>{value == null ? '—' : `${value.toFixed(1)}%`}</dd>
+        <dt>{label}</dt><dd>{value == null ? '—' : <><AnimatedNumber value={value} format={number => number.toFixed(1)} />%</>}</dd>
         {value != null ? <ProgressBar value={value} label={label} showLabel={false} />
           : <div className="progress-cell" aria-hidden="true"><div className="progress-track" /></div>}
       </div>)}
-    {!simple && <div><dt>Lotes</dt><dd>{lots ?? '—'}</dd></div>}
-    <div><dt>{simple ? 'Entregables terminados' : 'Elementos completos'}</dt><dd>{completed} / {total}</dd></div>
-    <div><dt>Personal asignado</dt><dd>{personnel ?? '—'}</dd></div>
+    {!simple && <div><dt>Lotes</dt><dd>{lots == null ? '—' : <AnimatedNumber value={lots} />}</dd></div>}
+    <div><dt>{simple ? 'Entregables terminados' : 'Elementos completos'}</dt><dd><AnimatedNumber value={completed} /> / <AnimatedNumber value={total} /></dd></div>
+    <div><dt>Personal asignado</dt><dd>{personnel == null ? '—' : <AnimatedNumber value={personnel} />}</dd></div>
   </dl>
 }
 

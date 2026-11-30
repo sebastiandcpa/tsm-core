@@ -219,6 +219,23 @@
 
 .nav-group__panel[hidden] { display: none; }
 
+.nav-groups--preview .nav-group__panel { top: calc(100% + 6px); }
+.nav-groups--preview .nav-group.is-open::after {
+  position: absolute;
+  z-index: 49;
+  inset: 100% 0 auto;
+  height: 6px;
+  content: '';
+}
+
+.route-trail--page { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-block: -7px 13px; }
+.route-trail { color: var(--tsm-fg-subtle); font-size: .8125rem; }
+.route-trail > :is(span:not([aria-hidden]), a, strong) { padding: 3px 6px; border-radius: 4px; color: inherit; }
+.route-trail > a { text-decoration: none; }
+.route-trail > strong { color: var(--tsm-fg-default); font-weight: 650; }
+.route-trail > :is(span:not([aria-hidden]), a, strong):is(:hover, :focus-visible) { background: var(--tsm-bg-hover); color: var(--tsm-fg-default); }
+.route-trail > a:focus-visible { outline: 2px solid var(--tsm-border-focus); }
+
 .nav-group__title {
   margin: -8px -8px 4px;
   padding: 12px 16px;

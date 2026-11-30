@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
 import type { CurrentUser } from '../../shared/types'
 import { hasCapability } from '../../shared/session/policy'
@@ -172,12 +172,12 @@ export function visibleGroups(user: CurrentUser | null): NavGroup[] {
     .filter((group) => group.items.length > 0)
 }
 
-export function navTrail(pathname: string): { area: string; module: string } | null {
+export function navTrail(pathname: string): { area: string; module: string; to: string } | null {
   const top = TOP_LEVEL_ITEMS.find((item) => owns(item, pathname))
-  if (top) return { area: 'Operación', module: top.label }
+  if (top) return { area: 'Operación', module: top.label, to: top.to }
   for (const group of NAV_GROUPS) {
     const item = group.items.find((candidate) => owns(candidate, pathname))
-    if (item) return { area: group.label, module: item.label }
+    if (item) return { area: group.label, module: item.label, to: item.to }
   }
   return null
 }
@@ -194,24 +194,31 @@ interface AppMenuProps {
   user: CurrentUser
   onNavigate: () => void
   railIcons?: boolean
+  previewOnHover?: boolean
 }
 
-export function AppMenu({ user, onNavigate, railIcons = false }: AppMenuProps) {
+export function AppMenu({ user, onNavigate, railIcons = false, previewOnHover = false }: AppMenuProps) {
   const topLevel = visibleTopLevel(user)
   const groups = visibleGroups(user)
   const { pathname } = useLocation()
-  const [openGroup, setOpenGroup] = useState<string | null>(null)
+  const [pinnedGroup, setPinnedGroup] = useState<string | null>(null)
+  const [hoverGroup, setHoverGroup] = useState<string | null>(null)
+  const openGroup = pinnedGroup ?? (previewOnHover ? hoverGroup : null)
   const menuRef = useRef<HTMLDivElement>(null)
 
-  useEffect(() => { setOpenGroup(null) }, [pathname])
+  useEffect(() => { setPinnedGroup(null); setHoverGroup(null) }, [pathname, previewOnHover])
 
   useEffect(() => {
     if (openGroup === null) return
+    const close = () => { setPinnedGroup(null); setHoverGroup(null) }
     function onKey(event: KeyboardEvent) {
-      if (event.key === 'Escape') setOpenGroup(null)
+      if (event.key === 'Escape') {
+        if (menuRef.current?.contains(document.activeElement)) document.getElementById(`nav-group-${openGroup}`)?.focus()
+        close()
+      }
     }
     function onPointer(event: PointerEvent) {
-      if (!menuRef.current?.contains(event.target as Node)) setOpenGroup(null)
+      if (!menuRef.current?.contains(event.target as Node)) close()
     }
     document.addEventListener('keydown', onKey)
     document.addEventListener('pointerdown', onPointer)
@@ -221,18 +228,20 @@ export function AppMenu({ user, onNavigate, railIcons = false }: AppMenuProps) {
     }
   }, [openGroup])
 
-  const toggle = useCallback((id: string) => {
-    setOpenGroup((current) => (current === id ? null : id))
-  }, [])
+  function activateLink() {
+    setPinnedGroup(null)
+    setHoverGroup(null)
+    onNavigate()
+  }
 
   return (
-    <div className="nav-groups" ref={menuRef}>
+    <div className={`nav-groups${previewOnHover ? ' nav-groups--preview' : ''}`} ref={menuRef}>
       {topLevel.map((item) => (
         <NavLink
           key={item.to}
           to={item.to}
           end={!item.matchPrefix}
-          onClick={onNavigate}
+          onClick={activateLink}
           className={({ isActive }) => `appbar__item nav-toplevel ${isActive || owns(item, pathname) ? 'is-active' : ''}`}
         >
           {railIcons && <Icon className="nav-toplevel__icon" name={item.icon} />}
@@ -243,7 +252,9 @@ export function AppMenu({ user, onNavigate, railIcons = false }: AppMenuProps) {
         const active = group.items.some((item) => owns(item, pathname))
         const open = openGroup === group.id
         return (
-          <div className={`nav-group${open ? ' is-open' : ''}`} key={group.id}>
+          <div className={`nav-group${open ? ' is-open' : ''}`} key={group.id}
+            onPointerEnter={event => { if (previewOnHover && event.pointerType === 'mouse') setHoverGroup(group.id) }}
+            onPointerLeave={() => setHoverGroup(current => current === group.id ? null : current)}>
             <button
               type="button"
               id={`nav-group-${group.id}`}
@@ -251,7 +262,7 @@ export function AppMenu({ user, onNavigate, railIcons = false }: AppMenuProps) {
               aria-label={group.label}
               aria-expanded={open}
               aria-controls={`nav-panel-${group.id}`}
-              onClick={() => toggle(group.id)}
+              onClick={() => { setHoverGroup(null); setPinnedGroup(current => current === group.id ? null : group.id) }}
             >
               {railIcons && <Icon className="nav-group__icon" name={group.icon} />}
               <span>{group.label}</span>
@@ -271,7 +282,7 @@ export function AppMenu({ user, onNavigate, railIcons = false }: AppMenuProps) {
                   key={`${item.to}:${item.label}`}
                   to={item.to}
                   end={!item.matchPrefix}
-                  onClick={onNavigate}
+                  onClick={activateLink}
                   className={({ isActive }) => `nav-module ${isActive || owns(item, pathname) ? 'is-active' : ''}`}
                 >
                   <span className="nav-module__icon" aria-hidden="true"><Icon name={item.icon} /></span>

@@ -424,6 +424,8 @@ html .ot-workspace.ot-detail .ot-detail__workspace > .ot-detail__panel--progress
 .ot-progress__metric-heading h4 { margin: 0; font-size: .8125rem; }
 .ot-progress__metric-heading strong { white-space: nowrap; font-size: 1rem; letter-spacing: -.02em; }
 .ot-progress__meter { display: flex; height: 7px; margin: 5px 0; overflow: hidden; border-radius: 6px; background: var(--tsm-bg-track); }
+.ot-progress__meter > span { animation: ot-lot-fill 750ms cubic-bezier(.22, .61, .36, 1) both; }
+@keyframes ot-lot-fill { from { width: 0; } }
 .ot-progress__legend { display: grid; gap: 2px; margin: 0; font-size: .75rem; }
 .ot-progress__legend > div { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
 .ot-progress__legend dt { display: flex; align-items: center; gap: 6px; }

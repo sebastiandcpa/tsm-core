@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Icon } from '../../../shared/ui/Icon'
+import { AnimatedNumber } from '../../../shared/ui/AnimatedNumber'
 import { Modal } from '../../../shared/ui/Modal'
 import { ApiErrorState, EmptyState, SkeletonTable } from '../../../shared/ui/PageState'
 import { OrderProgressAccessPanel } from '../../production/components/OrderProgressAccessPanel'
@@ -53,7 +54,7 @@ function LotSummary({ name, summary, review }: { name: string; summary: Progress
       return <section className="ot-progress__metric" key={metric}>
         <div className="ot-progress__metric-heading">
           <h4>{pieces ? 'Por cantidad de piezas' : 'Por peso del lote'}</h4>
-          <strong>{total === null ? 'S/D' : `${formatMetric(total, pieces)} ${unit}`}</strong>
+          <strong>{total === null ? 'S/D' : <><AnimatedNumber value={total} format={value => formatMetric(value, pieces)} /> {unit}</>}</strong>
         </div>
         {total !== null && <>
           <div className="ot-progress__meter" aria-hidden="true">
@@ -64,8 +65,8 @@ function LotSummary({ name, summary, review }: { name: string; summary: Progress
             {states.map(({ key, label, measure }) => <div key={key}>
               <dt><i className={`ot-progress__swatch--${key}`} aria-hidden="true" />{label}</dt>
               <dd>
-                <span>{measure[metric] === null ? 'S/D' : `${formatMetric(measure[metric], pieces)}${pieces ? '' : ' kg'}`}</span>
-                <span className="ot-progress__legend-percent">{measure[share] === null ? '—' : `${format(measure[share], 1)} %`}</span>
+                <span>{measure[metric] === null ? 'S/D' : <><AnimatedNumber value={measure[metric]} format={value => formatMetric(value, pieces)} />{pieces ? '' : ' kg'}</>}</span>
+                <span className="ot-progress__legend-percent">{measure[share] === null ? '—' : <><AnimatedNumber value={measure[share]} format={value => format(value, 1)} /> %</>}</span>
               </dd>
             </div>)}
           </dl>
