@@ -20,11 +20,17 @@ function Detail() {
   return <><h1>Detalle de la orden</h1><button onClick={() => navigate(-1)}>Volver al listado</button><Link to={catalogPath}>Volver al catálogo</Link></>
 }
 
-function setup(entry = '/orders') {
+function setup(entry = '/orders', catalog?: typeof order[]) {
   const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
     const params = new URL(String(input), 'http://localhost').searchParams
+    const status = params.get('status')
+    const page = Number(params.get('page') || 1)
+    const pageSize = Number(params.get('page_size') || 12)
+    const matching = catalog?.filter(item => !status || item.status === status)
     return new Response(JSON.stringify({
-      data: [order], meta: { page: Number(params.get('page') || 1), page_size: 25, total: 100, total_pages: 4 },
+      data: matching ? matching.slice((page - 1) * pageSize, page * pageSize) : [order],
+      meta: matching ? { page, page_size: pageSize, total: matching.length, total_pages: Math.ceil(matching.length / pageSize) }
+        : { page, page_size: 25, total: 100, total_pages: 4 },
       summary: { total: 100, no_empezada: 20, en_proceso: 70, terminado: 10, fuera_de_fecha: 5 },
     }), { headers: { 'Content-Type': 'application/json' } })
   })
@@ -117,5 +123,25 @@ describe('contexto del catálogo de OT', () => {
     await actor.click(screen.getByRole('button', { name: 'Siguiente' }))
     await waitFor(() => expect(query().get('page')).toBe('2'))
     expect(query().get('page_size')).toBe('12')
+  })
+
+  it('al volver de Terminadas a Todas, Siguiente continúa el catálogo completo', async () => {
+    const catalog = Array.from({ length: 30 }, (_, index) => ({
+      ...order, id: 170 - index, number: `2026-${String(170 - index).padStart(4, '0')}`,
+      status: index % 2 === 0 ? 'En Proceso' : 'Terminado',
+    }))
+    const { actor, router, fetchMock } = setup('/orders?status=Terminado&view=table', catalog)
+    await screen.findByRole('link', { name: '2026-0169' })
+    await actor.click(screen.getByRole('button', { name: /^Todas/ }))
+    await screen.findByRole('link', { name: '2026-0170' })
+    expect(screen.getAllByRole('rowheader').at(-1)?.textContent).toBe('2026-0159')
+
+    await actor.click(screen.getByRole('button', { name: 'Siguiente' }))
+    const firstOrder = await screen.findByRole('link', { name: '2026-0158' })
+    expect(screen.getAllByRole('rowheader')[0]?.textContent).toBe('2026-0158')
+    expect(firstOrder.closest('tr')?.textContent).toContain('En Proceso')
+    expect(screen.getByRole('button', { name: /^Todas/ }).getAttribute('aria-pressed')).toBe('true')
+    expect(new URLSearchParams(router.state.location.search).get('status')).toBeNull()
+    expect(new URL(String(fetchMock.mock.calls.at(-1)?.[0]), 'http://localhost').searchParams.get('status')).toBeNull()
   })
 })

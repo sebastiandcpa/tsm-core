@@ -200,9 +200,11 @@ export function OrdersPage() {
   const [meta, setMeta] = useState<PageMeta | null>(null)
   const [summary, setSummary] = useState<OrderCatalogSummary | null>(null)
   const [searchInput, setSearchInput] = useState(search)
-  const [loading, setLoading] = useState(true)
+  const [settledQuery, setSettledQuery] = useState<string | null>(null)
   const [error, setError] = useState<Error | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
+  const queryKey = JSON.stringify([page, pageSize, view, search, status, startFrom, startTo, reloadKey])
+  const loading = settledQuery !== queryKey
   const [previewId, setPreviewId] = useState<number | null>(null)
   const previewTrigger = useRef<HTMLButtonElement | null>(null)
   useEffect(() => { setSearchInput(search) }, [search])
@@ -233,7 +235,6 @@ export function OrdersPage() {
 
   useEffect(() => {
     const controller = new AbortController()
-    setLoading(true)
     setError(null)
     getOrders({ page, pageSize, search, status, startFrom, startTo, includeOperational: view === 'table' }, controller.signal)
       .then((response) => {
@@ -248,9 +249,9 @@ export function OrdersPage() {
           ? reason
           : new Error('Ocurrió un error inesperado al cargar las órdenes.'))
       })
-      .finally(() => { if (!controller.signal.aborted) setLoading(false) })
+      .finally(() => { if (!controller.signal.aborted) setSettledQuery(queryKey) })
     return () => controller.abort()
-  }, [page, pageSize, view, search, status, startFrom, startTo, reloadKey])
+  }, [page, pageSize, view, search, status, startFrom, startTo, queryKey])
 
   const recentOrders = orders
   const previewOrder = view === 'table' ? recentOrders.find(order => order.id === previewId) : undefined
@@ -278,7 +279,7 @@ export function OrdersPage() {
 
   function changePage(next: number) {
     if (window.scrollY > 0) window.scrollTo({ top: 0 })
-    updateQuery({ page: next })
+    updateQuery({ page: next, status })
   }
 
   const activeKpiLabel = summary
