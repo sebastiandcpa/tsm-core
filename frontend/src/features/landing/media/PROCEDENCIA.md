@@ -19,11 +19,10 @@ son reducciones de esos mismos originales, sin alterar su composición,
 comprimidas como WebP con calidad 82. El navegador elige según ancho y densidad
 de pantalla; los originales siguen disponibles para escritorio de alta densidad.
 
-La marca de la cabecera y del pie utiliza los PNG originales de la aplicación
-(`frontend/src/assets/tsm-core-logo-light.png` y `tsm-core-logo-dark.png`).
-Sólo cambia su color mediante CSS para integrarla con la paleta cobre de la
-landing; no se altera su geometría. La pestaña del navegador usa el mismo
-ícono que la aplicación en tsmcore.com.
+La cabecera y el pie usan las versiones clara y oscura de la marca de la
+aplicación (`tsm-core-logo-light.png` y `tsm-core-logo-dark.png`).
+Son copias optimizadas de `icn.png` e `icns.png`, los dos originales adjuntos
+para el cambio de marca. Los íconos de navegador se derivan de esas versiones.
 
 ## Prompts finales
 

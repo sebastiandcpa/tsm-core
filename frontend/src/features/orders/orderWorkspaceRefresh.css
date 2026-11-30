@@ -302,7 +302,6 @@ html .ot-workspace.ot-detail .ot-detail__workspace > .ot-detail__panel--progress
 .ot-workspace__guest-actions,
 .ot-workspace__guest-identity { display: flex; align-items: center; gap: 8px; }
 .ot-workspace__guest-brand img { width: 39px; height: 39px; object-fit: contain; }
-[data-theme=dark] .ot-workspace__guest-brand img { filter: brightness(0) invert(1); }
 .ot-workspace__guest-brand span { padding-inline-start: 10px; border-inline-start: 1px solid var(--tsm-border); font-weight: 650; }
 .ot-workspace__guest-actions { flex-wrap: wrap; min-width: 0; }
 .ot-workspace__guest-actions .button { min-height: 34px; font-size: .75rem; }

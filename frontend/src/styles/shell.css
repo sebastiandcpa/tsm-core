@@ -111,7 +111,6 @@
   flex: 0 0 auto;
   object-fit: contain;
 }
-[data-theme="dark"] .appbar__logo--dark { filter: brightness(0) invert(1); }
 
 .appbar__menu {
   display: flex;
@@ -686,7 +685,6 @@
   background: var(--appbar-background);
 }
 
-:root:not([data-nav='rail']) .appbar__logo { filter: brightness(0) invert(1); }
 :root:not([data-nav='rail']) .appbar__brand::after { background: var(--appbar-divider); }
 :root:not([data-nav='rail']) :is(.appbar__apps, .appbar__right .appbar__icon, .appbar__current-module) { color: var(--appbar-text); }
 :root:not([data-nav='rail']) :is(

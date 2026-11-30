@@ -178,7 +178,7 @@ export function LandingPage() {
       <header className="landing__masthead">
         <div className="landing__shell landing__masthead-inner">
           <a className="landing__brand" href="#inicio" aria-label="TSM Core · Volver al inicio">
-            <img src={appLogoLight} alt="" width="88" height="78" />
+            <img src={appLogoLight} alt="" width="88" height="88" />
           </a>
           <nav className="landing__masthead-nav" aria-label="Secciones" data-spy-nav>
             {SECTIONS.map((section) => (
@@ -431,7 +431,7 @@ export function LandingPage() {
         <div className="landing__shell landing__footer-main">
           <div className="landing__footer-identity">
             <a className="landing__footer-logo" href="#inicio" aria-label="TSM Core · Volver al inicio">
-              <img src={appLogoDark} alt="" width="100" height="89" />
+              <img src={appLogoDark} alt="" width="100" height="100" />
             </a>
             <p>Technology for Smart Manufacturing.</p>
             <strong>Gestión de producción para la industria metalmecánica.</strong>

@@ -256,9 +256,9 @@ function AppShellContent({ user, children }: AppShellProps) {
             src={theme === 'dark' ? logoDark : logoLight}
             alt=""
             aria-hidden="true"
-            className={`appbar__logo appbar__logo--${theme === 'dark' ? 'dark' : 'light'}`}
-            width={360}
-            height={theme === 'dark' ? 319 : 320}
+            className="appbar__logo"
+            width={320}
+            height={320}
           />
         </Link>
 

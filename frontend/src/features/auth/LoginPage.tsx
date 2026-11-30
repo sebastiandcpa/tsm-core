@@ -336,8 +336,8 @@ export function LoginPage({ onLoginSuccess, initialMode = 'login' }: LoginPagePr
           <LoginArtwork />
           <div className="login-brand__identity" role="img" aria-label="TSM Core">
             <picture>
-              <source srcSet={logoLight} media="(max-width: 768px)" width={360} height={320} />
-              <img src={logoDark} alt="" aria-hidden="true" className="login-brand__logo" width={360} height={319} />
+              <source srcSet={logoLight} media="(max-width: 768px)" width={320} height={320} />
+              <img src={logoDark} alt="" aria-hidden="true" className="login-brand__logo" width={320} height={320} />
             </picture>
             <p><span className="login-brand__tagline-line">Manufacturing Execution</span> <span className="login-brand__tagline-line">System</span></p>
           </div>

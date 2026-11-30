@@ -182,7 +182,6 @@ html[data-surface='login'] body {
 
 .login-brand__logo {
   display: block;
-  translate: -7% 0;
   width: clamp(3.5rem, 4.4vw, 4.25rem);
   max-width: 100%;
   height: auto;

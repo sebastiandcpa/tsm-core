@@ -17,7 +17,6 @@
 
 .ot-guest-entry__panel > header { display: flex; align-items: center; justify-content: space-between; }
 .ot-guest-entry__panel > header img { width: 48px; height: 48px; object-fit: contain; }
-[data-theme=dark] .ot-guest-entry__panel > header img { filter: brightness(0) invert(1); }
 .ot-guest-entry__panel > h1 { margin: 18px 0 24px; font-size: 26px; letter-spacing: -.025em; }
 .ot-guest-entry__panel > form { display: grid; gap: 14px; }
 .ot-guest-entry__panel input, .ot-guest-entry__panel [type=submit] { min-height: 44px; }
