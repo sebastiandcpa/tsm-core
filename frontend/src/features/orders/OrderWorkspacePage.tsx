@@ -12,7 +12,7 @@ import { SectionHeading } from '../../shared/ui/SectionHeading'
 import { StatusBadge } from '../../shared/ui/StatusBadge'
 import { CoverEditor, DEFAULT_HEADER_COVER, type HeaderCover } from './components/OrderEditorialHeader'
 import { OrderPackingProgress, OrderShareAction } from './components/OrderPackingProgress'
-import { OrderDetailHeader, OrderDetailIndicators, OrderDetailPhoto, OrderDetailPhotoViewer, OrderDetailReview, OrderDetailTabs, orderDetailTabs, type OrderDetailSection } from './components/OrderDetailChrome'
+import { OrderDetailActivity, OrderDetailHeader, OrderDetailIndicators, OrderDetailPhoto, OrderDetailPhotoViewer, OrderDetailReview, OrderDetailTabs, orderDetailTabs, type OrderDetailSection } from './components/OrderDetailChrome'
 import { saveOrderHeaderPhoto } from './api'
 import { OrderHistoryList } from './components/OrderHistoryList'
 import { OrderIncidentList } from './components/OrderIncidentList'
@@ -850,24 +850,23 @@ function OrderWorkspaceView({ orderId, renderHeader }: { orderId: number; render
 
   const productionStart = order.fechas?.fecha_inicio_fabricacion_configurada
   const kpiDate = (value: string) => new Intl.DateTimeFormat('es-PE', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${value}T00:00:00Z`))
-  const communication = <div className="ot-workspace__action-group" role="group" aria-label="Comunicación de la OT">
-    <OrderNotificationMenu orderId={order.id} orderNumber={order.number} editPath={capabilities.edit_ot ? orderEditPath(order.number) : null} iconOnly />
+  const communication = <OrderDetailActivity>{launch => <>
+    <OrderNotificationMenu orderId={order.id} orderNumber={order.number} editPath={capabilities.edit_ot ? orderEditPath(order.number) : null} />
     {access.messages && <button type="button"
-      className={`button button--secondary ot-workspace__icon-action ${activityOpen ? 'is-active' : ''}`}
-      aria-label="Mensajería" title="Mensajería" aria-haspopup="dialog" aria-expanded={activityOpen}
-      onClick={(event) => { setActivityTrigger(event.currentTarget); setActivityClosing(false); setActivityOpen(true) }}
-    ><Icon name="message" /></button>}
-  </div>
+      className="button button--secondary" aria-haspopup="dialog"
+      onClick={() => launch(trigger => { setActivityTrigger(trigger); setActivityClosing(false); setActivityOpen(true) })}
+    ><Icon name="message" /> Mensajería</button>}
+  </>}</OrderDetailActivity>
   const headerActions = <>
     {communication}
     <div className="ot-workspace__action-group" role="group" aria-label="Acciones de la OT">
       {canShareProgress && <OrderShareAction orderId={order.id} />}
       {capabilities.edit_ot && <Link className="button button--primary ot-workspace__management-action"
         aria-label="Editar OT" title="Editar OT" to={orderEditPath(order.number)} state={{ ordersReturnTo: catalogPath }}>
-        <Icon name="edit" /> <span>Editar OT</span>
+        <Icon name="edit" /> <span>Editar</span>
       </Link>}
-      <Link className="button button--secondary ot-workspace__management-action" aria-label="Volver al catálogo"
-        title="Volver al catálogo" to={catalogPath}><Icon name="back" /> <span>Volver al catálogo</span></Link>
+      <Link className="button button--secondary ot-workspace__icon-action" aria-label="Volver al catálogo"
+        title="Volver al catálogo" to={catalogPath}><Icon name="back" /></Link>
     </div>
   </>
 
@@ -905,10 +904,10 @@ function OrderWorkspaceView({ orderId, renderHeader }: { orderId: number; render
     getOrderWorkspace(numericOrderId).then(workspace => setData(current => current ? { ...current, tracking: { ...current.tracking, audit_events: workspace.tracking.audit_events } } : current)).catch(() => {})
   }
 
-  const statistics = <OrderDetailIndicators progress={headerData.progress} lots={headerData.lots} personnel={headerData.personnel}
-    completed={headerData.simpleSummary?.done ?? headerData.completed} total={headerData.simpleSummary?.total ?? headerData.total}
-    simple={order.production_mode === 'SIMPLE'} packing={tracking.packing_metrics} galvanizing={tracking.galvanizing_progress} />
-  const review = <OrderDetailReview statistics={statistics} history={renderHistory()} />
+  const indicators = { progress: headerData.progress, lots: headerData.lots, personnel: headerData.personnel,
+    completed: headerData.simpleSummary?.done ?? headerData.completed, total: headerData.simpleSummary?.total ?? headerData.total,
+    simple: order.production_mode === 'SIMPLE' }
+  const review = <OrderDetailReview statistics={<OrderDetailIndicators {...indicators} packing={tracking.packing_metrics} />} history={renderHistory()} />
 
   return <article className="page-stack order-workspace-page ot-detail ot-workspace" aria-labelledby="order-title">
     {renderHeader ? renderHeader(headerData) : <OrderDetailHeader number={order.number} status={order.status}
@@ -917,7 +916,7 @@ function OrderWorkspaceView({ orderId, renderHeader }: { orderId: number; render
       photo={<OrderDetailPhoto photo={coverPhoto.src ? { ...coverPhoto, src: coverPhoto.src } : null}
         onPreview={event => setCoverPreviewTrigger(event.currentTarget)}
         onEdit={capabilities.edit_header_photo ? event => setCoverEditorTrigger(event.currentTarget) : undefined} />}>
-      {statistics}
+      <OrderDetailIndicators {...indicators} />
     </OrderDetailHeader>}
 
     <div className="ot-detail__workspace">

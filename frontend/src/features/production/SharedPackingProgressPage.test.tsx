@@ -52,22 +52,23 @@ it('actualiza porcentajes al editar la hoja y manda solo los códigos modificado
 })
 
 it('pide el nombre antes de mostrar el avance y usa una autorización distinta de la invitación', async () => {
+  const rows = [{ ...row, counts: { ...row.counts, pending: 16, galvanized: 4 } },
+    { ...row, id: '4', code: 'MA-02', weight: '300' }]
   const fetch = vi.fn(async (url: string, init: RequestInit) => {
     if (url.endsWith('/session')) {
       expect(init.headers).toMatchObject({ Authorization: 'Bearer invitacion' })
       return JSON.parse(String(init.body)).name === 'María' ? json({ token: 'sesion' }, 201)
         : json({ error: { code: 'DENIED', message: 'Ese nombre no está autorizado para esta OT.' } }, 403)
     }
-    if (url.endsWith('/logout')) return json({ data: {} })
     expect(init.headers).toMatchObject({ Authorization: 'Bearer sesion' })
     if (url.endsWith('/detail')) return json({ data: {
       number: '2026-0161', description: 'Diez mástiles', client: 'TSM Demo', status: 'En Proceso',
-      progress: 20, galvanizing_progress: 8.5, lots: 1, total: 2, completed: 0, packing: { quantity: 10, weight: 25 },
+      progress: 20, lots: 1, total: 2, completed: 0, packing: { quantity: 10, weight: 25 },
       cover: null, personnel: [], labor: null, documents: [], photos: [], incidents: [], history: [],
       messages: [{ id: 1, text: 'Revisión de planta', date: null, author: 'Oficina', important: true }],
     } })
     return json({ data: { name: 'María', order: '2026-0161', selected_id: 1,
-      packings: [{ id: 1, name: '10 mástiles' }], progress: fixture('view'),
+      packings: [{ id: 1, name: '10 mástiles' }], progress: { ...fixture('view'), rows, summary: summarizeDraft(rows) },
       reports: [{ date: plantDate(), url: 'https://drive.google.com/file/d/FOTO_ACTUAL/view' },
         { date: '2026-11-25', url: 'https://drive.google.com/file/d/FOTO_ANTERIOR/view' }] } })
   })
@@ -82,16 +83,21 @@ it('pide el nombre antes de mostrar el avance y usa una autorización distinta d
   fireEvent.click(screen.getByRole('button', { name: 'Ver detalle de la OT' }))
   await screen.findByRole('heading', { name: 'OT 2026-0161' })
   expect(screen.getAllByRole('tab')).toHaveLength(8)
-  expect(screen.getAllByRole('progressbar')).toHaveLength(4)
+  expect(screen.getAllByRole('progressbar')).toHaveLength(1)
   expect(screen.queryByRole('link', { name: 'Volver al catálogo' })).toBeNull()
+  expect(screen.getByRole('link', { name: 'Iniciar sesión' }).getAttribute('href')).toBe('/login')
+  expect(screen.getByText('Invitado', { exact: true })).toBeTruthy()
+  const lot = within(screen.getByRole('complementary', { name: 'Resumen del lote' }))
+  expect(lot.getAllByText('Galvanizado').map(label => label.nextElementSibling?.lastElementChild?.textContent)).toEqual(['10 %', '5 %'])
   fireEvent.click(screen.getByRole('button', { name: 'Estadísticas' }))
   const statistics = screen.getByRole('dialog', { name: 'Estadísticas' })
-  expect(within(statistics).getByRole('progressbar', { name: 'Galvanizado' }).getAttribute('aria-valuenow')).toBe('8.5')
+  expect(within(statistics).getByRole('progressbar', { name: 'Peso listo' }).getAttribute('aria-valuenow')).toBe('25')
   fireEvent.click(within(statistics).getByRole('button', { name: 'Cerrar' }))
   fireEvent.click(screen.getByRole('button', { name: 'Historial de cambios' }))
   const history = screen.getByRole('dialog', { name: 'Historial de cambios' })
   expect(within(history).getByText('Sin cambios registrados.')).toBeTruthy()
   fireEvent.click(within(history).getByRole('button', { name: 'Cerrar' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Actividad' }))
   fireEvent.click(screen.getByRole('button', { name: 'Mensajería' }))
   const messages = screen.getByRole('dialog', { name: 'Mensajería' })
   expect(within(messages).getByText('Revisión de planta')).toBeTruthy()
@@ -112,8 +118,7 @@ it('pide el nombre antes de mostrar el avance y usa una autorización distinta d
   fireEvent.click(screen.getByRole('button', { name: 'Ver avance actual' }))
   fireEvent.click(screen.getByRole('tab', { name: 'Fotografías' }))
   expect(screen.getAllByRole('link', { name: /Abrir en Drive/ })).toHaveLength(2)
-  fireEvent.click(screen.getByRole('button', { name: 'Cerrar sesión' }))
-  await waitFor(() => expect(screen.getByRole('heading', { name: 'Ingresa tu nombre' })).toBeTruthy())
+  expect(screen.queryByRole('button', { name: 'Cerrar sesión' })).toBeNull()
 })
 
 it('permite al administrador guardar nombres y consultar los ingresos de la OT', async () => {

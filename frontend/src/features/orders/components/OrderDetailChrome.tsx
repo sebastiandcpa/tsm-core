@@ -1,4 +1,4 @@
-import { useState, type MouseEvent, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { Icon, type IconName } from '../../../shared/ui/Icon'
 import { Modal } from '../../../shared/ui/Modal'
 import { ProgressBar } from '../../../shared/ui/ProgressBar'
@@ -6,20 +6,56 @@ import { StatusBadge } from '../../../shared/ui/StatusBadge'
 import { tabStop, useTablistKeys } from '../../../shared/ui/useTablistKeys'
 
 export const orderDetailTabs = [
-  { id: 'summary', label: 'Resumen', icon: 'info' },
-  { id: 'progress', label: 'Avance de producción', icon: 'activity' },
-  { id: 'photos', label: 'Fotografías', icon: 'image' },
-  { id: 'personnel', label: 'Personal asignado', icon: 'people' },
-  { id: 'labor', label: 'Horas hombre', icon: 'timer' },
-  { id: 'plans', label: 'Planos', icon: 'ruler' },
-  { id: 'other', label: 'Otros documentos', icon: 'folder' },
-  { id: 'incidents', label: 'Incidencias', icon: 'warning' },
-] as const satisfies ReadonlyArray<{ id: string; label: string; icon: IconName }>
+  { id: 'summary', label: 'Resumen', shortLabel: 'Resumen', icon: 'info' },
+  { id: 'progress', label: 'Avance de producción', shortLabel: 'Avance', icon: 'activity' },
+  { id: 'photos', label: 'Fotografías', shortLabel: 'Fotos', icon: 'image' },
+  { id: 'personnel', label: 'Personal asignado', shortLabel: 'Personal', icon: 'people' },
+  { id: 'labor', label: 'Horas hombre', shortLabel: 'Horas', icon: 'timer' },
+  { id: 'plans', label: 'Planos', shortLabel: 'Planos', icon: 'ruler' },
+  { id: 'other', label: 'Otros documentos', shortLabel: 'Documentos', icon: 'folder' },
+  { id: 'incidents', label: 'Incidencias', shortLabel: 'Incidencias', icon: 'warning' },
+] as const satisfies ReadonlyArray<{ id: string; label: string; shortLabel: string; icon: IconName }>
 
 export type OrderDetailSection = (typeof orderDetailTabs)[number]['id']
 export interface PackingHeaderMetrics {
   quantity: number | null
   weight: number | null
+}
+
+export function OrderDetailActivity({ children }: {
+  children: (launch: (open: (trigger: HTMLButtonElement) => void) => void) => ReactNode
+}) {
+  const [expanded, setExpanded] = useState(false)
+  const root = useRef<HTMLDivElement>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const panelId = useId()
+
+  useEffect(() => {
+    if (!expanded) return
+    const dismiss = (event: PointerEvent) => {
+      if (!root.current?.contains(event.target as Node)) setExpanded(false)
+    }
+    document.addEventListener('pointerdown', dismiss)
+    return () => document.removeEventListener('pointerdown', dismiss)
+  }, [expanded])
+
+  return <div className="ot-workspace__activity" ref={root} onKeyDown={event => {
+    if (!expanded || event.key !== 'Escape') return
+    event.preventDefault()
+    event.stopPropagation()
+    setExpanded(false)
+    trigger.current?.focus()
+  }}>
+    <button type="button" ref={trigger} className="button button--secondary" aria-expanded={expanded} aria-controls={panelId}
+      onClick={() => setExpanded(value => !value)}><Icon name="message" /> Actividad</button>
+    {expanded && <div id={panelId} role="group" aria-label="Comunicación de la OT" className="ot-workspace__activity-panel">
+      {children(open => {
+        if (!trigger.current) return
+        setExpanded(false)
+        open(trigger.current)
+      })}
+    </div>}
+  </div>
 }
 
 export function OrderDetailHeader({ number, status, description, client, actions, photo, children, notice }: {
@@ -51,17 +87,17 @@ export function OrderDetailPhoto({ photo, onPreview, onEdit }: {
       <Icon name="image" /> <span>Foto de referencia</span> <Icon name="chevronDown" />
     </summary>
     <div className="ot-workspace__reference-body">
-      {photo && <button type="button" className="ot-workspace__cover" aria-label="Ver foto de referencia" aria-haspopup="dialog" onClick={onPreview}>
+      {photo && <button type="button" className="ot-workspace__cover" aria-label="Ver foto de referencia" title="Ampliar foto" aria-haspopup="dialog" onClick={onPreview}>
         <img src={photo.src} alt="" style={{
           objectPosition: `${photo.x}% ${photo.y}%`, transform: `scale(${photo.zoom / 100})`,
           transformOrigin: `${photo.x}% ${photo.y}%`,
         }} />
-        <span className="ot-workspace__reference-expand" aria-hidden="true"><Icon name="search" /> Ampliar</span>
+        <span className="ot-workspace__reference-expand" aria-hidden="true"><Icon name="search" /></span>
       </button>}
       {onEdit && <button type="button"
         className={photo ? 'ot-workspace__reference-edit' : 'button button--secondary ot-workspace__reference-empty'}
-        aria-label={photo ? 'Cambiar foto' : undefined} aria-haspopup="dialog" onClick={onEdit}>
-        {photo ? 'Cambiar' : 'Elegir foto de referencia'}
+        aria-label={photo ? 'Cambiar foto' : undefined} title={photo ? 'Cambiar foto' : undefined} aria-haspopup="dialog" onClick={onEdit}>
+        {photo ? <Icon name="edit" /> : 'Elegir foto de referencia'}
       </button>}
     </div>
   </details>
@@ -89,22 +125,20 @@ export function OrderDetailPhotoViewer({ src, description, trigger, onClose }: {
   </Modal>
 }
 
-export function OrderDetailIndicators({ progress, lots, completed, total, personnel, packing, galvanizing, simple }: {
+export function OrderDetailIndicators({ progress, lots, completed, total, personnel, packing, simple }: {
   progress: number; lots: number | null; completed: number; total: number; personnel: number | null
-  packing?: PackingHeaderMetrics | null; galvanizing?: number | null; simple?: boolean
+  packing?: PackingHeaderMetrics | null; simple?: boolean
 }) {
   return <dl className={`ot-workspace__indicators${simple ? ' ot-workspace__indicators--simple' : ''}`} aria-label="Indicadores de la OT">
     <div><dt>Avance general</dt><dd>{progress.toFixed(1)}%</dd>
       <ProgressBar value={progress} label="Avance general" showLabel={false} /></div>
-    {!simple && <>
-      {([['Piezas listas', packing?.quantity], ['Peso listo', packing?.weight], ['Galvanizado', galvanizing]] as const).map(([label, value]) => <div key={label}>
+    {!simple && packing && ([['Piezas listas', packing.quantity], ['Peso listo', packing.weight]] as const).map(([label, value]) => <div key={label}>
         <dt>{label}</dt><dd>{value == null ? '—' : `${value.toFixed(1)}%`}</dd>
         {value != null ? <ProgressBar value={value} label={label} showLabel={false} />
           : <div className="progress-cell" aria-hidden="true"><div className="progress-track" /></div>}
       </div>)}
-      <div><dt>Lotes</dt><dd>{lots ?? '—'}</dd></div>
-    </>}
-    <div><dt>{simple ? 'Entregables terminados' : 'Elementos completados'}</dt><dd>{completed} / {total}</dd></div>
+    {!simple && <div><dt>Lotes</dt><dd>{lots ?? '—'}</dd></div>}
+    <div><dt>{simple ? 'Entregables terminados' : 'Elementos completos'}</dt><dd>{completed} / {total}</dd></div>
     <div><dt>Personal asignado</dt><dd>{personnel ?? '—'}</dd></div>
   </dl>
 }
@@ -112,10 +146,10 @@ export function OrderDetailIndicators({ progress, lots, completed, total, person
 export function OrderDetailReview({ statistics, history }: { statistics: ReactNode; history: ReactNode }) {
   const [review, setReview] = useState<{ title: string; trigger: HTMLButtonElement } | null>(null)
   return <div className="ot-workspace__review-actions" role="group" aria-label="Consultar la OT">
-    <button type="button" className="button button--secondary" aria-haspopup="dialog"
-      onClick={event => setReview({ title: 'Estadísticas', trigger: event.currentTarget })}><Icon name="dashboard" /> Estadísticas</button>
-    <button type="button" className="button button--secondary" aria-haspopup="dialog"
-      onClick={event => setReview({ title: 'Historial de cambios', trigger: event.currentTarget })}><Icon name="history" /> Historial de cambios</button>
+    <button type="button" className="button button--secondary" aria-haspopup="dialog" aria-label="Estadísticas" title="Estadísticas"
+      onClick={event => setReview({ title: 'Estadísticas', trigger: event.currentTarget })}><Icon name="dashboard" /></button>
+    <button type="button" className="button button--secondary" aria-haspopup="dialog" aria-label="Historial de cambios" title="Historial de cambios"
+      onClick={event => setReview({ title: 'Historial de cambios', trigger: event.currentTarget })}><Icon name="history" /></button>
     {review && <Modal label={review.title} returnFocus={review.trigger} onClose={() => setReview(null)}
       closeOnBackdrop dialogClassName="ot-workspace__review-dialog">
       <div className="ot-workspace__dialog-header"><h2>{review.title}</h2>
@@ -124,7 +158,7 @@ export function OrderDetailReview({ statistics, history }: { statistics: ReactNo
       <div className="ot-workspace__review-content">
         {review.title === 'Estadísticas' ? <>
           {statistics}
-          <p>Las cifras corresponden al avance vigente de toda la OT. El galvanizado se calcula por peso del alcance aplicable.</p>
+          <p>Avance vigente de toda la OT.</p>
         </> : history}
       </div>
     </Modal>}
@@ -132,7 +166,7 @@ export function OrderDetailReview({ statistics, history }: { statistics: ReactNo
 }
 
 export function OrderDetailTabs({ tabs, active, onSelect }: {
-  tabs: ReadonlyArray<{ id: OrderDetailSection; label: string; icon: IconName }>
+  tabs: ReadonlyArray<(typeof orderDetailTabs)[number]>
   active: OrderDetailSection; onSelect: (id: OrderDetailSection) => void
 }) {
   const onKeyDown = useTablistKeys()
@@ -140,7 +174,8 @@ export function OrderDetailTabs({ tabs, active, onSelect }: {
     <div className="ot-detail__tabs" role="tablist" aria-orientation="horizontal" aria-label="Contenido de la OT" onKeyDown={onKeyDown}>
       {tabs.map(tab => <button id={`order-tab-${tab.id}`} type="button" role="tab" key={tab.id}
         className="ot-detail__tab" tabIndex={tabStop(active === tab.id)} aria-controls="order-workspace-panel"
-        aria-selected={active === tab.id} onClick={() => onSelect(tab.id)}><Icon name={tab.icon} />{tab.label}</button>)}
+        aria-selected={active === tab.id} aria-label={tab.label} title={tab.label}
+        onClick={() => onSelect(tab.id)}><Icon name={tab.icon} />{tab.shortLabel}</button>)}
     </div>
   </div>
 }

@@ -23,19 +23,20 @@ function formatMetric(value: number, pieces: boolean) {
     .map(part => part.type === 'group' ? '\u00a0' : part.value).join('')
 }
 
-function LotSummary({ name, summary }: { name: string; summary: ProgressSummary }) {
+function LotSummary({ name, summary, review }: { name: string; summary: ProgressSummary; review?: ReactNode }) {
   const states = groups.flatMap(([key, label]) => {
     const measure = summary.groups[key]
-    return measure && (key !== 'galvanized' && key !== 'complete' || measure.quantity > 0)
+    return measure && (key !== 'complete' || measure.quantity > 0)
       ? [{ key, label, measure }] : []
   })
   return <aside className="ot-progress__summary" aria-label="Resumen del lote">
-    <h3>Resumen del lote</h3>
+    <div className="ot-progress__summary-heading"><h3>Resumen del lote</h3>{review}</div>
     <p>{name}</p>
     {(['quantity', 'weight'] as const).map(metric => {
       const pieces = metric === 'quantity'
       const unit = pieces ? 'und.' : 'kg'
       const total = summary[metric]
+      const share = `${metric}_percent` as const
       return <section className="ot-progress__metric" key={metric}>
         <div className="ot-progress__metric-heading">
           <h4>{pieces ? 'Por cantidad de piezas' : 'Por peso del lote'}</h4>
@@ -44,12 +45,15 @@ function LotSummary({ name, summary }: { name: string; summary: ProgressSummary 
         {total !== null && <>
           <div className="ot-progress__meter" aria-hidden="true">
             {states.map(({ key, measure }) => <span key={key} className={`ot-progress__swatch--${key}`}
-              style={{ width: `${measure[`${metric}_percent`] ?? 0}%` }} />)}
+              style={{ width: `${measure[share] ?? 0}%` }} />)}
           </div>
           <dl className="ot-progress__legend">
             {states.map(({ key, label, measure }) => <div key={key}>
               <dt><i className={`ot-progress__swatch--${key}`} aria-hidden="true" />{label}</dt>
-              <dd>{measure[metric] === null ? 'S/D' : `${formatMetric(measure[metric], pieces)}${pieces ? '' : ' kg'}`}</dd>
+              <dd>
+                <span>{measure[metric] === null ? 'S/D' : `${formatMetric(measure[metric], pieces)}${pieces ? '' : ' kg'}`}</span>
+                <span className="ot-progress__legend-percent">{measure[share] === null ? '—' : `${format(measure[share], 1)} %`}</span>
+              </dd>
             </div>)}
           </dl>
         </>}
@@ -61,8 +65,8 @@ function LotSummary({ name, summary }: { name: string; summary: ProgressSummary 
   </aside>
 }
 
-export function OrderPackingSheet({ rows, summary, name }: {
-  rows: SharedProgressRow[]; summary: ProgressSummary; name: string
+export function OrderPackingSheet({ rows, summary, name, review }: {
+  rows: SharedProgressRow[]; summary: ProgressSummary; name: string; review?: ReactNode
 }) {
   const [search, setSearch] = useState('')
   const query = search.trim().toLocaleLowerCase('es')
@@ -93,7 +97,7 @@ export function OrderPackingSheet({ rows, summary, name }: {
       </div> : <p className="ot-progress__empty">{rows.length ? 'No hay códigos que coincidan con la búsqueda.' : 'Este lote no tiene códigos incluidos en el avance.'}</p>}
       {rows.length > 0 && <p className="ot-progress__result" role="status">{filtered.length} de {rows.length} {rows.length === 1 ? 'código' : 'códigos'}</p>}
     </section>
-    <LotSummary name={name} summary={summary} />
+    <LotSummary name={name} summary={summary} review={review} />
   </div>
 }
 
@@ -140,7 +144,7 @@ export function OrderPackingProgress({ orderId, lots, productionAction, review }
         </label>
         {cut && <button type="button" className="button button--secondary" onClick={() => setCut('')}>Último avance</button>}
       </>}
-      {review}
+      {!data?.exists_at_date && review}
     </div>
     {!lot ? <EmptyState icon="table" title="Sin packing lists" message="Esta OT todavía no tiene un packing list registrado." action={productionAction} />
       : current?.error ? <ApiErrorState error={current.error} retry={() => setRetry(value => value + 1)} />
@@ -148,7 +152,7 @@ export function OrderPackingProgress({ orderId, lots, productionAction, review }
           : !data.exists_at_date ? <EmptyState icon="activity" title={cut ? 'Sin avance para este corte' : 'Avance pendiente de confirmar'}
             message={cut ? 'Elige una fecha posterior para consultar el avance de este lote.' : 'El avance aparecerá cuando se confirme el control de este packing list.'}
             action={cut ? undefined : productionAction} />
-            : <OrderPackingSheet key={lot.id} rows={data.rows.filter(row => row.included)} summary={data.summary} name={lot.name} />}
+            : <OrderPackingSheet key={lot.id} rows={data.rows.filter(row => row.included)} summary={data.summary} name={lot.name} review={review} />}
   </section>
 }
 
@@ -156,9 +160,9 @@ export function OrderShareAction({ orderId }: { orderId: number }) {
   const [shareTrigger, setShareTrigger] = useState<HTMLButtonElement | null>(null)
 
   return <>
-    <button type="button" className="button button--secondary ot-workspace__management-action"
+    <button type="button" className="button button--secondary ot-workspace__icon-action"
       aria-label="Compartir OT" title="Compartir OT" aria-haspopup="dialog" aria-expanded={Boolean(shareTrigger)}
-      onClick={event => setShareTrigger(event.currentTarget)}><Icon name="external" /> <span>Compartir OT</span></button>
+      onClick={event => setShareTrigger(event.currentTarget)}><Icon name="external" /></button>
     {shareTrigger && <Modal label="Compartir OT" returnFocus={shareTrigger} onClose={() => setShareTrigger(null)} closeOnBackdrop dialogClassName="ot-progress__share-dialog">
       <div className="ot-progress__dialog-actions">
         <button type="button" className="button button--secondary" aria-label="Cerrar" onClick={() => setShareTrigger(null)}><Icon name="close" /></button>

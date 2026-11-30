@@ -144,6 +144,9 @@ afterEach(() => {
 })
 
 async function openMessaging(actor?: ReturnType<typeof userEvent.setup>) {
+  const activity = screen.getByRole('button', { name: 'Actividad' })
+  if (actor) await actor.click(activity)
+  else await userEvent.click(activity)
   const trigger = screen.getByRole('button', { name: /Mensajería/ })
   if (actor) await actor.click(trigger)
   else await userEvent.click(trigger)
@@ -156,11 +159,12 @@ describe('isolated header presentation', () => {
     renderWorkspace(office, undefined, header)
     await screen.findByRole('heading', { name: /2026-0042/ })
     expect(screen.queryByRole('link', { name: /Editar OT/ })).toBeNull()
-    await userEvent.click(screen.getByRole('button', { name: /Mensajería/ }))
+    await openMessaging()
     expect(screen.getByRole('dialog', { name: 'Mensajería' })).toBeTruthy()
     cleanup()
     renderWorkspace(management, undefined, header)
     await screen.findByRole('heading', { name: /2026-0042/ })
+    await userEvent.click(screen.getByRole('button', { name: 'Actividad' }))
     expect(screen.queryByRole('button', { name: /Mensajería/ })).toBeNull()
     expect(screen.getByRole('tab', { name: 'Resumen' })).toBeTruthy()
   })
@@ -190,7 +194,7 @@ describe('OT workspace real tracking DTO', () => {
     const rows: ProgressRow[] = [
       { id: '1', code: 'S-8', description: 'Diagonal', location: 'Castillo', profile: '', material: '',
         quantity: 10, weight: '50', unit_weight: '5', included: true, perneria: false,
-        counts: { pending: 3, enabled: 0, process: 0, ready: 7, galvanized: 0, complete: 0 } },
+        counts: { pending: 3, enabled: 0, process: 0, ready: 5, galvanized: 2, complete: 0 } },
     ]
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input)
@@ -206,7 +210,11 @@ describe('OT workspace real tracking DTO', () => {
     expect(screen.queryByRole('button', { name: 'Copiar enlace' })).toBeNull()
     expect(screen.getByRole('tab', { name: 'Avance de producción' }).getAttribute('aria-selected')).toBe('true')
     expect(screen.queryByRole('tab', { name: 'Alcance' })).toBeNull()
-    expect(within(screen.getByRole('complementary', { name: 'Resumen del lote' })).getByText('50,00 kg')).toBeTruthy()
+    const lot = within(screen.getByRole('complementary', { name: 'Resumen del lote' }))
+    expect(lot.getByText('50,00 kg')).toBeTruthy()
+    expect(lot.getAllByText('Galvanizado').map(label =>
+      [...(label.nextElementSibling?.children ?? [])].map(value => value.textContent),
+    )).toEqual([['2', '20 %'], ['10,00 kg', '20 %']])
     fireEvent.change(screen.getByLabelText('Fecha de corte'), { target: { value: '2026-09-03' } })
     await waitFor(() => expect(fetchMock.mock.calls.some(([input]) => String(input).endsWith('avance?as_of=2026-09-03'))).toBe(true))
     await userEvent.type(await screen.findByRole('searchbox', { name: 'Buscar código o pieza' }), 'otro')
@@ -1000,10 +1008,10 @@ describe('compact OT summary', () => {
     expect(value('Lugar de entrega')).toBe('TOP SOLUTION')
     const indicators = screen.getByLabelText('Indicadores de la OT')
     const indicator = (label: string) => within(indicators).getByText(label).nextElementSibling?.textContent
-    expect(indicator('Elementos completados')).toBe('0 / 38')
+    expect(indicator('Elementos completos')).toBe('0 / 38')
     expect(indicator('Lotes')).toBe('1')
     expect(indicator('Personal asignado')).toBe('0')
-    for (const label of ['Elementos completados', 'Lotes', 'Personal asignado']) expect(within(panel).queryByText(label)).toBeNull()
+    for (const label of ['Elementos completos', 'Lotes', 'Personal asignado']) expect(within(panel).queryByText(label)).toBeNull()
     expect(within(panel).queryByText('Fechas clave')).toBeNull()
     expect(within(panel).queryByText('Inicio documental')).toBeNull()
     await userEvent.click(within(screen.getByRole('navigation', { name: 'Consultar expediente de la OT' })).getByRole('button', { name: /Fechas/ }))
@@ -1016,9 +1024,9 @@ describe('compact OT summary', () => {
     expect(screen.queryByRole('button', { name: 'Ver datos de la OT' })).toBeNull()
   })
 
-  it('places the metrics in the order header and opens statistics with the galvanizing progress', async () => {
+  it('keeps the summary compact and opens the expanded OT statistics', async () => {
     const workspace = workspaceFor(office)
-    workspace.tracking.galvanizing_progress = 25.7
+    workspace.tracking.packing_metrics = { quantity: 25.7, weight: 35 }
     renderWorkspace(office, vi.fn().mockResolvedValue(json({ data: workspace })))
     await screen.findByRole('heading', { name: /2026-0042/ })
 
@@ -1026,17 +1034,17 @@ describe('compact OT summary', () => {
     expect(screen.queryByRole('region', { name: 'Datos ampliados de la OT' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Ver datos de la OT' })).toBeNull()
     const details = screen.getByRole('region', { name: 'Suministro y entrega' })
-    for (const label of ['Elementos completados', 'Lotes', 'Personal asignado']) {
+    for (const label of ['Elementos completos', 'Lotes', 'Personal asignado']) {
       expect(within(strip as HTMLElement).getByText(label)).toBeTruthy()
       expect(within(details).queryByText(label)).toBeNull()
     }
-    expect([...strip.querySelectorAll('dt')].map(item => item.textContent)).toEqual(['Avance general', 'Piezas listas', 'Peso listo', 'Galvanizado', 'Lotes', 'Elementos completados', 'Personal asignado'])
+    expect([...strip.querySelectorAll('dt')].map(item => item.textContent)).toEqual(['Avance general', 'Lotes', 'Elementos completos', 'Personal asignado'])
     expect(document.querySelector('.ot-workspace__title')?.textContent).toContain('En Proceso')
     expect(strip.textContent).toContain('62.5%')
-    expect(strip.querySelectorAll('.progress-track')).toHaveLength(4)
+    expect(strip.querySelectorAll('.progress-track')).toHaveLength(1)
     expect(document.querySelector('.ot-workspace__header')?.contains(strip)).toBe(true)
     await userEvent.click(screen.getByRole('button', { name: 'Estadísticas' }))
-    expect(within(screen.getByRole('dialog', { name: 'Estadísticas' })).getByRole('progressbar', { name: 'Galvanizado' }).getAttribute('aria-valuenow')).toBe('25.7')
+    expect(within(screen.getByRole('dialog', { name: 'Estadísticas' })).getByRole('progressbar', { name: 'Piezas listas' }).getAttribute('aria-valuenow')).toBe('25.7')
   })
 
   it('gives the process section the shared heading instead of browser defaults', () => {
@@ -1067,7 +1075,8 @@ describe('OT header, KPI strip and photograph dates', () => {
     expect(within(header).getByRole('heading', { level: 1 }).textContent).toBe('OT 2026-0042')
     expect(within(header).getByText('Estructura nave principal')).toBeTruthy()
     expect(within(header).getByText('En Proceso')).toBeTruthy()
-    expect(within(header).getByRole('button', { name: 'Avisos' }).textContent).toBe('')
+    expect(within(header).queryByRole('button', { name: 'Avisos' })).toBeNull()
+    await userEvent.click(within(header).getByRole('button', { name: 'Actividad' }))
     expect(within(header).getByRole('group', { name: 'Comunicación de la OT' }).contains(within(header).getByRole('button', { name: 'Avisos' }))).toBe(true)
     expect(within(header).getByRole('group', { name: 'Acciones de la OT' }).contains(within(header).getByRole('link', { name: 'Editar OT' }))).toBe(true)
     expect(within(header).getByRole('group', { name: 'Acciones de la OT' }).lastElementChild).toBe(back)
@@ -1123,7 +1132,7 @@ describe('OT header, KPI strip and photograph dates', () => {
     expect(bar?.getAttribute('aria-valuenow')).toBe('62.5')
     expect(bar?.getAttribute('aria-valuetext')).toBe('62.5%')
     const details = screen.getByRole('region', { name: 'Suministro y entrega' })
-    for (const label of ['Elementos completados', 'Lotes', 'Personal asignado']) {
+    for (const label of ['Elementos completos', 'Lotes', 'Personal asignado']) {
       expect(within(strip).getAllByText(label)).toHaveLength(1)
       expect(within(details).queryByText(label)).toBeNull()
     }
@@ -1216,6 +1225,7 @@ describe('OT communication, audit and incidents', () => {
     await screen.findByRole('heading', { name: /2026-0042/ })
 
     expect(within(screen.getByRole('tablist', { name: 'Contenido de la OT' })).getByRole('tab', { name: 'Avance de producción' })).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: 'Actividad' }))
     expect(screen.queryByRole('button', { name: /Mensajería/ })).toBeNull()
 
     cleanup()
@@ -1369,6 +1379,7 @@ describe('OT communication, audit and incidents', () => {
     const actor = userEvent.setup()
     renderWorkspace(office, fetchMock)
     await screen.findByRole('heading', { name: /2026-0042/ })
+    await actor.click(screen.getByRole('button', { name: 'Actividad' }))
     await actor.click(screen.getByRole('button', { name: 'Avisos' }))
     const panel = await screen.findByRole('region', { name: 'Avisos de la OT 2026-0042' })
     const photos = await within(panel).findByRole('checkbox', { name: 'Fotografías publicadas en esta OT' })

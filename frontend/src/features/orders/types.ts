@@ -344,7 +344,6 @@ export interface OrderWorkspace {
   order: OrderSummary
   tracking: {
     packing_metrics?: { quantity: number | null; weight: number | null } | null
-    galvanizing_progress?: number | null
     overall_progress: number
     component_count: number
     completed_count: number

@@ -1,19 +1,24 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { useLocation } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
+import { PreferencesMenu } from '../../app/layouts/PreferencesMenu'
+import logoLight from '../../assets/tsm-core-logo-light.png'
+import logoDark from '../../assets/tsm-core-logo-dark.png'
 import { ApiClientError } from '../../shared/api/client'
+import { getTheme, setTheme, type Theme } from '../../shared/theme'
 import { LoadingState } from '../../shared/ui/PageState'
 import { Icon } from '../../shared/ui/Icon'
 import { Modal } from '../../shared/ui/Modal'
-import { OrderDetailHeader, OrderDetailIndicators, OrderDetailPhoto, OrderDetailPhotoViewer, OrderDetailReview, OrderDetailTabs, orderDetailTabs, type OrderDetailSection } from '../orders/components/OrderDetailChrome'
+import { OrderDetailActivity, OrderDetailHeader, OrderDetailIndicators, OrderDetailPhoto, OrderDetailPhotoViewer, OrderDetailReview, OrderDetailTabs, orderDetailTabs, type OrderDetailSection } from '../orders/components/OrderDetailChrome'
 import { OrderPackingSheet } from '../orders/components/OrderPackingProgress'
 import { SharedReportMasthead, reportClock } from './components/SharedProgressReport'
 import {
-  closeOrderProgressSession, plantDate, readSharedOrderCover, readSharedOrderDetail, readSharedOrderProgress,
+  plantDate, readSharedOrderCover, readSharedOrderDetail, readSharedOrderProgress,
   startOrderProgressSession, type SharedOrderDetail, type SharedOrderEvent, type SharedOrderProgress,
 } from './packingProgress'
 import './packing-progress.css'
 import './shared-packing-progress.css'
 import '../../styles/order-document-workspace.css'
+import '../../styles/shell.css'
 import '../orders/orderWorkspaceRefresh.css'
 
 export default function SharedOrderProgressPage() {
@@ -102,19 +107,8 @@ function OrderConsultation({ invitation }: { invitation: string }) {
     } finally { setBusy(false) }
   }
 
-  async function leave() {
-    setBusy(true); setError('')
-    try {
-      await closeOrderProgressSession(token)
-      setData(null); remember('')
-    } catch (reason) {
-      if (reason instanceof ApiClientError && reason.status === 401) { setData(null); remember('') }
-      else setError('No se pudo cerrar la sesión. Intenta otra vez.')
-    } finally { setBusy(false) }
-  }
-
   if (token && data && detail) return <SharedDetail token={token} name={data.name} detail={detail} data={data}
-    date={date} onDate={setDate} onPacking={setPackingId} error={error} busy={busy} onLeave={() => void leave()} />
+    date={date} onDate={setDate} onPacking={setPackingId} error={error} />
 
   const loadingError = detailError || error
   return <main className="shared-progress progress-sheet progress-sheet--login">
@@ -133,10 +127,11 @@ function OrderConsultation({ invitation }: { invitation: string }) {
   </main>
 }
 
-function SharedDetail({ token, name, detail, data, date, onDate, onPacking, busy, error, onLeave }: {
+function SharedDetail({ token, name, detail, data, date, onDate, onPacking, error }: {
   token: string; name: string; detail: SharedOrderDetail; data: SharedOrderProgress; date: string
-  onDate: (value: string) => void; onPacking: (value: number) => void; busy: boolean; error: string; onLeave: () => void
+  onDate: (value: string) => void; onPacking: (value: number) => void; error: string
 }) {
+  const [theme, setThemeState] = useState<Theme>(getTheme)
   const [section, setSection] = useState<OrderDetailSection>(data.progress ? 'progress' : 'summary')
   const [coverUrl, setCoverUrl] = useState('')
   const [modal, setModal] = useState<{ type: 'cover' | 'messages' | 'notices'; trigger: HTMLButtonElement } | null>(null)
@@ -152,20 +147,10 @@ function SharedDetail({ token, name, detail, data, date, onDate, onPacking, busy
     return () => { controller.abort(); if (url) URL.revokeObjectURL(url); setCoverUrl('') }
   }, [token, detail.cover?.version])
 
-  const actions = <>
-    <div className="ot-workspace__action-group" role="group" aria-label="Comunicación de la OT">
-      <button type="button" className="button button--secondary ot-workspace__icon-action" aria-label="Avisos" title="Avisos" aria-haspopup="dialog"
-        onClick={event => setModal({ type: 'notices', trigger: event.currentTarget })}><Icon name="bell" /></button>
-      <button type="button" className="button button--secondary ot-workspace__icon-action" aria-label="Mensajería" title="Mensajería" aria-haspopup="dialog"
-        onClick={event => setModal({ type: 'messages', trigger: event.currentTarget })}><Icon name="message" /></button>
-    </div>
-    <div className="ot-workspace__action-group">
-      <button type="button" className="button button--secondary" disabled={busy} onClick={onLeave}>Cerrar sesión</button>
-    </div>
-  </>
-  const statistics = <OrderDetailIndicators progress={detail.progress} lots={detail.lots} completed={detail.completed}
-    total={detail.total} personnel={detail.personnel.length} packing={detail.packing} galvanizing={detail.galvanizing_progress} />
-  const review = <OrderDetailReview statistics={statistics} history={<SharedEvents events={detail.history} empty="Sin cambios registrados." />} />
+  const indicators = { progress: detail.progress, lots: detail.lots, completed: detail.completed,
+    total: detail.total, personnel: detail.personnel.length }
+  const review = <OrderDetailReview statistics={<OrderDetailIndicators {...indicators} packing={detail.packing} />}
+    history={<SharedEvents events={detail.history} empty="Sin cambios registrados." />} />
   const progress = <section className="ot-progress" aria-labelledby="shared-packing-title">
     <div className="ot-progress__toolbar">
       <h2 id="shared-packing-title">Packing list</h2>
@@ -175,19 +160,38 @@ function SharedDetail({ token, name, detail, data, date, onDate, onPacking, busy
       <label className="ot-progress__cut"><span>Corte</span><input type="date" aria-label="Avance al día"
         max={plantDate()} value={date || data.progress?.days[0]?.date || ''} onChange={event => onDate(event.target.value)} /></label>
       {date && <button type="button" className="button button--secondary" onClick={() => onDate('')}>Ver avance actual</button>}</>}
-      {review}
+      {!data.progress?.exists_at_date && review}
     </div>
     {!data.progress ? <p>Esta OT todavía no tiene un packing list con avance confirmado.</p> : data.progress.exists_at_date
-      ? <OrderPackingSheet key={data.selected_id} name={data.progress.packing_name} rows={data.progress.rows} summary={data.progress.summary} />
+      ? <OrderPackingSheet key={data.selected_id} name={data.progress.packing_name} rows={data.progress.rows}
+        summary={data.progress.summary} review={review} />
       : <p>No había avance confirmado en esta fecha.</p>}
   </section>
   const reports = date ? data.reports.filter(report => report.date === date) : data.reports
 
-  return <main className="page-stack ot-detail ot-workspace ot-workspace--shared" aria-labelledby="order-title">
+  return <>
+    <header className="ot-workspace__guest-bar">
+      <div className="ot-workspace__guest-brand"><img src={theme === 'dark' ? logoDark : logoLight} alt="TSM Core" /> <span>Consulta de OT</span></div>
+      <div className="ot-workspace__guest-actions">
+        <PreferencesMenu theme={theme} onTheme={next => { setTheme(next); setThemeState(next) }} />
+        <OrderDetailActivity>{launch => <>
+          <button type="button" className="button button--secondary" aria-haspopup="dialog"
+            onClick={() => launch(trigger => setModal({ type: 'notices', trigger }))}><Icon name="bell" /> Avisos</button>
+          <button type="button" className="button button--secondary" aria-haspopup="dialog"
+            onClick={() => launch(trigger => setModal({ type: 'messages', trigger }))}><Icon name="message" /> Mensajería</button>
+        </>}</OrderDetailActivity>
+        <div className="ot-workspace__guest-identity">
+          <span aria-hidden="true" className="ot-workspace__guest-avatar">{name.trim().charAt(0).toLocaleUpperCase('es')}</span>
+          <span><strong>{name}</strong><small>Invitado</small></span>
+        </div>
+        <Link className="button button--secondary" to="/login">Iniciar sesión</Link>
+      </div>
+    </header>
+    <main className="page-stack ot-detail ot-workspace ot-workspace--shared" aria-labelledby="order-title">
     <OrderDetailHeader number={detail.number} status={detail.status} description={detail.description ?? ''}
-      client={detail.client} actions={actions} photo={detail.cover && coverUrl ? <OrderDetailPhoto
+      client={detail.client} photo={detail.cover && coverUrl ? <OrderDetailPhoto
         photo={{ ...detail.cover, src: coverUrl }} onPreview={event => setModal({ type: 'cover', trigger: event.currentTarget })} /> : undefined}>
-      {statistics}
+      <OrderDetailIndicators {...indicators} />
     </OrderDetailHeader>
     <div className="ot-detail__workspace">
       <OrderDetailTabs tabs={orderDetailTabs} active={section} onSelect={setSection} />
@@ -199,7 +203,6 @@ function SharedDetail({ token, name, detail, data, date, onDate, onPacking, busy
       </div>
     </div>
     {error && <p role="alert" className="progress-sheet__error">{error}</p>}
-    <footer className="ot-workspace__visitor">Consulta de la OT · {name}</footer>
     {modal?.type === 'cover' && coverUrl && <OrderDetailPhotoViewer src={coverUrl} description="Foto de referencia de la OT"
       trigger={modal.trigger} onClose={() => setModal(null)} />}
     {modal && modal.type !== 'cover' && <Modal label={modal.type === 'notices' ? 'Avisos' : 'Mensajería'}
@@ -208,7 +211,8 @@ function SharedDetail({ token, name, detail, data, date, onDate, onPacking, busy
       <SharedEvents events={modal.type === 'notices'
         ? detail.messages.filter(event => event.important) : detail.messages} empty={modal.type === 'notices' ? 'Sin avisos para esta OT.' : 'Sin mensajes para esta OT.'} />
     </Modal>}
-  </main>
+    </main>
+  </>
 }
 
 function SharedEvents({ events, empty }: { events: SharedOrderEvent[]; empty: string }) {

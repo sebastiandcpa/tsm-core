@@ -50,7 +50,6 @@ def test_named_order_access_audits_login_and_separates_plant_writes(app, ids, lo
         db.session.execute(text('DELETE FROM alembic_version'))
         db.session.execute(text('INSERT INTO alembic_version VALUES (:revision)'), {'revision': PRODUCTION_DAYS_REVISION})
         db.session.add(ComponenteOT(pl_id=ids['packing_list'], marca='ALMACEN', cantidad=8, tipo='p_torre'))
-        db.session.get(ComponenteOT, ids['component']).gal_real = 4
         other_order = CatalogoOT(ot='2026-7002', cliente='Otro cliente')
         db.session.add(other_order)
         db.session.flush()
@@ -84,8 +83,6 @@ def test_named_order_access_audits_login_and_separates_plant_writes(app, ids, lo
     assert detail.json['data']['number'] == visible.json['data']['order']
     assert [event['text'] for event in detail.json['data']['messages']] == ['Aviso de esta OT']
     assert detail.json['data']['packing'] == {'quantity': 0, 'weight': 0}
-    workspace = office.get(f"/api/v1/orders/{ids['ot']}/workspace").json['data']
-    assert workspace['tracking']['galvanizing_progress'] == detail.json['data']['galvanizing_progress'] == 40
     assert visitor.get(VIEW + '/cover', headers=customer).status_code == 404
     audit = office.get(link_path(ids) + '/ingresos').json['data']
     assert len(audit) == 1 and audit[0]['name'] == 'María'

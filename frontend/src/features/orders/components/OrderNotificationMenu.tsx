@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ApiClientError } from '../../../shared/api/client'
 import { Icon } from '../../../shared/ui/Icon'
@@ -25,11 +25,10 @@ function reminderText(reminder: DueReminder) {
   return `Se avisa ${when} Fin doc. ${day(reminder.fin_doc)}${reminder.fin_doc_uncertain ? ' (fecha por confirmar)' : ''}.`
 }
 
-export function OrderNotificationMenu({ orderId, orderNumber, editPath, iconOnly = false }: {
+export function OrderNotificationMenu({ orderId, orderNumber, editPath }: {
   orderId: number
   orderNumber: string
   editPath: string | null
-  iconOnly?: boolean
 }) {
   const [open, setOpen] = useState(false)
   const [categories, setCategories] = useState<SubscriptionCategory[] | null>(null)
@@ -37,28 +36,7 @@ export function OrderNotificationMenu({ orderId, orderNumber, editPath, iconOnly
   const [status, setStatus] = useState<'idle' | 'loading' | 'ready' | 'schema' | 'error'>('idle')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
-  const rootRef = useRef<HTMLDivElement>(null)
-  const triggerRef = useRef<HTMLButtonElement>(null)
   const panelId = useId()
-
-  useEffect(() => {
-    if (!open) return
-    function onPointerDown(event: PointerEvent) {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false)
-    }
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key !== 'Escape') return
-      event.stopPropagation()
-      setOpen(false)
-      triggerRef.current?.focus({ preventScroll: true })
-    }
-    document.addEventListener('pointerdown', onPointerDown)
-    document.addEventListener('keydown', onKeyDown)
-    return () => {
-      document.removeEventListener('pointerdown', onPointerDown)
-      document.removeEventListener('keydown', onKeyDown)
-    }
-  }, [open])
 
   useEffect(() => {
     if (!open) return
@@ -109,17 +87,14 @@ export function OrderNotificationMenu({ orderId, orderNumber, editPath, iconOnly
   const mandatory = categories?.filter((category) => category.mandatory) ?? []
   const optional = categories?.filter((category) => !category.mandatory) ?? []
 
-  return <div className="order-notify" ref={rootRef}>
+  return <div className="order-notify">
     <button
-      ref={triggerRef}
       type="button"
-      className={`button button--secondary${iconOnly ? ' ot-workspace__icon-action' : ''}${open ? ' is-active' : ''}`}
-      aria-label={iconOnly ? 'Avisos' : undefined}
-      title={iconOnly ? 'Avisos' : undefined}
+      className="button button--secondary"
       aria-expanded={open}
       aria-controls={panelId}
       onClick={() => setOpen((value) => !value)}
-    ><Icon name="bell" />{!iconOnly && ' Avisos'}</button>
+    ><Icon name="bell" /> Avisos</button>
     {open && <section id={panelId} className="order-notify__panel" aria-label={`Avisos de la OT ${orderNumber}`}>
       <header>
         <h2>Avisos de esta OT</h2>

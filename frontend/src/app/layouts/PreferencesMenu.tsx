@@ -6,9 +6,9 @@ import type { Theme } from '../../shared/theme'
 
 interface PreferencesMenuProps {
   theme: Theme
-  navLayout: NavLayout
+  navLayout?: NavLayout
   onTheme: (theme: Theme) => void
-  onNavLayout: (layout: NavLayout) => void
+  onNavLayout?: (layout: NavLayout) => void
 }
 
 export function PreferencesMenu({ theme, navLayout, onTheme, onNavLayout }: PreferencesMenuProps) {
@@ -59,7 +59,7 @@ export function PreferencesMenu({ theme, navLayout, onTheme, onNavLayout }: Pref
       {open && <div ref={panelRef} id={panelId} className="prefs-menu__panel" role="group" aria-label="Preferencias">
         <p className="prefs-menu__title">Preferencias</p>
 
-        <fieldset className="prefs-menu__field">
+        {onNavLayout && <fieldset className="prefs-menu__field">
           <legend>Menú de módulos</legend>
           <label className="prefs-layout">
             <input type="radio" name={`${panelId}-nav`} checked={navLayout === 'top'} onChange={() => onNavLayout('top')} />
@@ -71,7 +71,7 @@ export function PreferencesMenu({ theme, navLayout, onTheme, onNavLayout }: Pref
             <span className="prefs-layout__art prefs-layout__art--rail" aria-hidden="true"><i /><i /><i /></span>
             <span className="prefs-layout__text"><strong>Al costado</strong><small>Íconos a la izquierda. En tablet y celular el menú sigue en ☰.</small></span>
           </label>
-        </fieldset>
+        </fieldset>}
 
         <fieldset className="prefs-menu__field">
           <legend>Tema</legend>
