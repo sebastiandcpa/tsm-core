@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { SessionProvider } from '../../shared/session'
 import type { CurrentUser } from '../../shared/types'
@@ -78,7 +78,12 @@ function renderOrders(permissions: string[]) {
   }
   return render(
     <MemoryRouter initialEntries={['/orders']}>
-      <SessionProvider user={user}><OrdersPage /></SessionProvider>
+      <SessionProvider user={user}>
+        <Routes>
+          <Route path="/orders" element={<OrdersPage />} />
+          <Route path="/orders/:number" element={<h1>Detalle de prueba</h1>} />
+        </Routes>
+      </SessionProvider>
     </MemoryRouter>,
   )
 }
@@ -105,7 +110,7 @@ describe('tabla de Órdenes de trabajo', () => {
     expect(numbers).toEqual(['2026-0120', '2026-0121'])
   })
 
-  it('agrupa las fechas del ciclo sin perder ninguna de las diez columnas', async () => {
+  it('conserva las diez columnas en una sola fila de encabezados', async () => {
     stub()
     renderOrders(['ot.view'])
 
@@ -117,12 +122,9 @@ describe('tabla de Órdenes de trabajo', () => {
     }))
 
     expect(headers).toEqual([
-      'Identificación', 'Cronograma', 'Seguimiento',
       'OT', 'Cliente', 'Descripción', 'Creación', 'Inicio fab.', 'Fin fab.', 'Fin doc.', 'Despacho', 'Fab.', 'Estado',
     ])
-    expect(within(table).getByRole('columnheader', { name: 'Identificación' }).getAttribute('colspan')).toBe('3')
-    expect(within(table).getByRole('columnheader', { name: 'Cronograma' }).getAttribute('colspan')).toBe('5')
-    expect(within(table).getByRole('columnheader', { name: 'Seguimiento' }).getAttribute('colspan')).toBe('2')
+    expect(table.querySelectorAll('thead tr')).toHaveLength(1)
     expect(columns).toEqual([
       { className: 'orders-table__col-ot', span: '1' },
       { className: 'orders-table__col-client', span: '1' },
@@ -132,6 +134,25 @@ describe('tabla de Órdenes de trabajo', () => {
       { className: 'orders-table__col-status', span: '1' },
     ])
     expect(screen.queryByText('Abastecimiento')).toBeNull()
+  })
+
+  it('abre la ficha desde la fila y navega al detalle desde el código de la OT', async () => {
+    stub()
+    renderOrders(['ot.view'])
+    const actor = userEvent.setup()
+    const row = within(await rowOf('2026-0120'))
+    const trigger = row.getByRole('button', { name: /Ver ficha de la OT/ })
+    await actor.click(row.getByText('EQUANS'))
+    const panel = screen.getByRole('complementary', { name: 'Estructura metálica' })
+    expect(within(panel).getByText('Despacho planificado')).toBeTruthy()
+    expect(within(panel).getByText(note.texto)).toBeTruthy()
+    await actor.click(within(panel).getByRole('button', { name: 'Cerrar ficha de la OT' }))
+    expect(screen.queryByRole('complementary')).toBeNull()
+    expect(document.activeElement).toBe(trigger)
+    await actor.keyboard('{Enter}')
+    expect(screen.getByRole('complementary')).toBeTruthy()
+    await actor.click(row.getByRole('link', { name: '2026-0120' }))
+    expect(screen.getByRole('heading', { name: 'Detalle de prueba' })).toBeTruthy()
   })
 
   it('pone la fecha corta en la celda, la completa en el título y una raya cuando no consta', async () => {

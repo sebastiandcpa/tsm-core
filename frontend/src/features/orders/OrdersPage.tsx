@@ -1,5 +1,5 @@
 import './orders.css'
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from 'react'
 import { moduleDescription } from '../../app/layouts/AppSidebar'
 import { ModuleHeader } from '../../shared/ui/ModuleHeader'
 import { Link, useSearchParams } from 'react-router-dom'
@@ -86,11 +86,55 @@ function CardProgress({ label, value, tone }: { label: string; value: number; to
   )
 }
 
+const previewDateFormatter = new Intl.DateTimeFormat('es-PE', {
+  day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC',
+})
+
+function OrderCatalogPreview({ order, onClose, ordersReturnTo }: {
+  order: OrderListItem
+  onClose: () => void
+  ordersReturnTo: string
+}) {
+  const dates = order.fechas
+  const timeline = [
+    ['Creación de la OT', dates?.fecha_creacion],
+    ['Inicio de fabricación', dates?.fecha_inicio_fabricacion_configurada],
+    ['Fin de fabricación', dates?.fecha_fin_fabricacion_configurada],
+    ['Fin documental', dates?.fecha_termino_documental],
+    [dates?.fecha_despacho_planificada && !dates.fecha_despacho_real ? 'Despacho planificado' : 'Despacho', dates?.fecha_despacho_real ?? dates?.fecha_despacho_planificada],
+  ] as const
+  return (
+    <aside className="orders-preview" id="orders-preview" aria-labelledby="orders-preview-title">
+      <header className="orders-preview__header">
+        <span>OT {order.number}</span>
+        <StatusBadge status={order.status} />
+        <button type="button" className="button button--secondary" aria-label="Cerrar ficha de la OT" title="Cerrar ficha" onClick={onClose}><Icon name="close" /></button>
+      </header>
+      <h2 id="orders-preview-title">{order.description || 'Sin descripción registrada'}</h2>
+      <p className="orders-preview__client">{order.client || 'Sin cliente'}</p>
+      <section>
+        {order.production_mode === 'SIMPLE' ? <p>Entregables terminados · {order.simple_summary?.done ?? 0} / {order.simple_summary?.total ?? 0}</p>
+          : <CardProgress label="Avance de fabricación" value={order.progress.production} tone="production" />}
+      </section>
+      <section>
+        <h3>Fechas de la orden</h3>
+        <dl className="orders-preview__dates">{timeline.map(([label, value]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>{value ? <time dateTime={value}>{previewDateFormatter.format(new Date(`${value}T00:00:00Z`))}</time> : '—'}</dd>
+          </div>
+        ))}</dl>
+      </section>
+      {order.nota && <section className="orders-preview__note"><h3><Icon name="message" />Comentario de estado</h3><p>{order.nota.texto}</p></section>}
+      <Link className="button button--primary" to={orderPath(order.number)} state={{ ordersReturnTo }}><Icon name="external" />Abrir detalle</Link>
+    </aside>
+  )
+}
+
 interface CatalogKpi {
   id: string
   label: string
   value: number
-  hint: string
   filter: StatusFilter
   tone?: string
   dot?: boolean
@@ -99,37 +143,31 @@ interface CatalogKpi {
 function catalogKpis(summary: OrderCatalogSummary): CatalogKpi[] {
   return [
     {
-      id: 'total', label: 'Total OT', value: summary.total,
-      hint: 'Catálogo completo', filter: '', tone: 'summary-cell--dark',
+      id: 'total', label: 'Todas', value: summary.total, filter: '',
     },
     {
-      id: 'no-empezada', label: 'No empezada', value: summary.no_empezada,
-      hint: 'Sin fabricación iniciada', filter: 'No Empezado',
+      id: 'no-empezada', label: 'Por iniciar', value: summary.no_empezada, filter: 'No Empezado',
       tone: 'is-idle', dot: true,
     },
     {
       id: 'en-proceso', label: 'En proceso', value: summary.en_proceso,
-      hint: 'Fabricación en curso', filter: 'En Proceso',
+      filter: 'En Proceso',
       tone: 'is-progress', dot: true,
     },
     {
-      id: 'terminada', label: 'Terminada', value: summary.terminado,
-      hint: 'Fabricación completada', filter: 'Terminado',
+      id: 'terminada', label: 'Terminadas', value: summary.terminado, filter: 'Terminado',
       tone: 'is-positive', dot: true,
     },
     {
-      id: 'despachada', label: 'Despachada', value: summary.despachado ?? 0,
-      hint: 'Salida registrada', filter: 'Despachado',
+      id: 'despachada', label: 'Despachadas', value: summary.despachado ?? 0, filter: 'Despachado',
       tone: 'is-positive', dot: true,
     },
     {
-      id: 'anulada', label: 'Anulada', value: summary.anulado ?? 0,
-      hint: 'Orden anulada', filter: 'Anulado',
+      id: 'anulada', label: 'Anuladas', value: summary.anulado ?? 0, filter: 'Anulado',
       tone: 'is-danger', dot: true,
     },
     {
       id: 'fuera-de-fecha', label: 'Fuera de fecha', value: summary.fuera_de_fecha,
-      hint: summary.fuera_de_fecha > 0 ? 'En proceso y vencidas' : 'Al día',
       filter: 'fuera_de_fecha',
       tone: summary.fuera_de_fecha > 0 ? 'is-danger' : undefined,
       dot: summary.fuera_de_fecha > 0,
@@ -151,9 +189,12 @@ export function OrdersPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<Error | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
+  const [previewId, setPreviewId] = useState<number | null>(null)
+  const previewTrigger = useRef<HTMLButtonElement | null>(null)
   useEffect(() => { setSearchInput(search) }, [search])
 
   function updateQuery(changes: Record<string, string | number>, replace = false) {
+    setPreviewId(null)
     setParams((current) => {
       const next = new URLSearchParams(current)
       Object.entries(changes).forEach(([key, value]) => {
@@ -197,6 +238,23 @@ export function OrdersPage() {
   }, [page, search, status, startFrom, startTo, reloadKey])
 
   const recentOrders = orders
+  const previewOrder = view === 'table' ? recentOrders.find(order => order.id === previewId) : undefined
+
+  function openPreview(id: number, trigger: HTMLButtonElement | null) {
+    previewTrigger.current = trigger
+    setPreviewId(id)
+  }
+
+  function clickPreviewRow(event: MouseEvent<HTMLTableRowElement>, id: number) {
+    if (!(event.target instanceof Element) || event.target.closest('a, button, form, [role="dialog"], .order-note')) return
+    if (window.getSelection()?.toString()) return
+    openPreview(id, event.currentTarget.querySelector('.orders-row-preview'))
+  }
+
+  function closePreview() {
+    setPreviewId(null)
+    previewTrigger.current?.focus({ preventScroll: true })
+  }
 
   function applyStatus(next: StatusFilter) {
     updateQuery({ status: status === next ? '' : next, page: 1 })
@@ -231,32 +289,25 @@ export function OrdersPage() {
     <div className="page orders-page" aria-labelledby="orders-title">
       <ModuleHeader title="Órdenes de trabajo" id="orders-title" description={moduleDescription('/orders')} className="orders-header"
         actions={canCreateOt && <Link className="button button--primary" to="/orders/new" state={returnState}>+ Nueva OT</Link>} />
-      <div className="orders-catalog-layout">
       {!error && summary && (
-        <aside className="orders-status-rail" aria-label="Filtrar por estado">
-        <h2>Estado de las órdenes</h2>
-        <section className="summary-strip orders-kpis" aria-label="Resumen del catálogo de órdenes" aria-busy={loading || undefined}>
-          {
-
-}
+        <section className="orders-catalog-kpis" aria-label="Resumen del catálogo de órdenes" aria-busy={loading || undefined}>
           {catalogKpis(summary).map((kpi) => {
             const selected = status === kpi.filter
             return (
               <button
                 key={kpi.id}
                 type="button"
-                className={`summary-cell summary-cell--filter ${kpi.tone ?? ''} ${selected ? 'is-selected' : ''}`}
+                className={`${kpi.tone ?? ''} ${selected ? 'is-selected' : ''}`}
+                aria-label={`${kpi.label}, ${kpi.value}`}
                 aria-pressed={selected}
                 onClick={() => applyStatus(kpi.filter)}
               >
                 <span>{kpi.dot && <i aria-hidden="true" />}{kpi.label}</span>
-                <strong><AnimatedNumber value={kpi.value} /></strong>
-                <small>{kpi.hint}</small>
+                <strong aria-hidden="true"><AnimatedNumber value={kpi.value} duration={450} /></strong>
               </button>
             )
           })}
         </section>
-        </aside>
       )}
 
       <section className="workspace-panel orders-panel" aria-label="Catálogo de órdenes de trabajo">
@@ -385,6 +436,10 @@ export function OrdersPage() {
         )}
 
         {!loading && !error && recentOrders.length > 0 && view === 'table' && (
+          <div className={`orders-catalog-list${previewOrder ? ' has-preview' : ''}`}
+            onKeyDown={event => {
+              if (previewOrder && event.key === 'Escape' && !event.defaultPrevented && !(event.target instanceof Element && event.target.closest('.order-note'))) closePreview()
+            }}>
           <div className="data-table-scroll" role="region" tabIndex={0} aria-label="Tabla de órdenes; desplázate horizontalmente para consultar todas las columnas">
             <table className="data-table orders-table" aria-label="Catálogo de órdenes de trabajo">
               <colgroup>
@@ -396,11 +451,6 @@ export function OrdersPage() {
                 <col className="orders-table__col-status" />
               </colgroup>
               <thead>
-                <tr className="orders-table__groups">
-                  <th scope="colgroup" colSpan={3}>Identificación</th>
-                  <th className="orders-table__timeline" scope="colgroup" colSpan={5}>Cronograma</th>
-                  <th scope="colgroup" colSpan={2}>Seguimiento</th>
-                </tr>
                 <tr className="orders-table__columns">
                   <th className="col-ot" scope="col">OT</th>
                   <th className="orders-col-client" scope="col">Cliente</th>
@@ -417,10 +467,15 @@ export function OrdersPage() {
               <tbody>{recentOrders.map((order) => {
                 const fechas = order.fechas
                 return (
-                  <tr key={order.id}>
-                    <th scope="row" className="col-ot"><Link to={orderPath(order.number)} state={returnState} title={`Abrir OT ${order.number}`}>{order.number}<Icon name="chevron" /></Link></th>
+                  <tr key={order.id} className={previewId === order.id ? 'is-previewed' : undefined} onClick={event => clickPreviewRow(event, order.id)}>
+                    <th scope="row" className="col-ot"><Link to={orderPath(order.number)} state={returnState} title={`Abrir OT ${order.number}`}>{order.number}</Link></th>
                     <td className="orders-col-client" title={order.client || undefined}>{order.client || '—'}</td>
-                    <td className="orders-col-desc" title={order.description || undefined}>{order.description || '—'}</td>
+                    <td className="orders-col-desc">
+                      <button type="button" className="orders-row-preview" title={order.description || undefined}
+                        aria-label={`Ver ficha de la OT ${order.number}${order.description ? `: ${order.description}` : ''}`}
+                        aria-expanded={previewId === order.id} aria-controls={previewId === order.id ? 'orders-preview' : undefined}
+                        onClick={event => openPreview(order.id, event.currentTarget)}>{order.description || '—'}</button>
+                    </td>
                     <DateCell value={fechas?.fecha_creacion ?? null} meaning="Creación en el MES" />
                     <DateCell value={fechas?.fecha_inicio_fabricacion_configurada ?? null} meaning="Inicio de fabricación configurado" />
                     <DateCell value={fechas?.fecha_fin_fabricacion_configurada ?? null} meaning="Término de fabricación configurado" />
@@ -449,6 +504,8 @@ export function OrdersPage() {
               })}</tbody>
             </table>
           </div>
+          {previewOrder && <OrderCatalogPreview order={previewOrder} onClose={closePreview} ordersReturnTo={returnState.ordersReturnTo} />}
+          </div>
         )}
 
         {!loading && !error && meta && meta.total_pages > 1 && (
@@ -461,7 +518,6 @@ export function OrdersPage() {
           </nav>
         )}
       </section>
-      </div>
     </div>
   )
 }

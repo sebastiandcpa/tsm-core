@@ -83,17 +83,17 @@ describe('KPI del catálogo como filtros', () => {
     const strip = await screen.findByLabelText('Resumen del catálogo de órdenes')
     const buttons = within(strip).getAllByRole('button')
     expect(buttons.map((node) => node.querySelector('span')?.textContent))
-      .toEqual(['Total OT', 'No empezada', 'En proceso', 'Terminada', 'Despachada', 'Anulada', 'Fuera de fecha'])
+      .toEqual(['Todas', 'Por iniciar', 'En proceso', 'Terminadas', 'Despachadas', 'Anuladas', 'Fuera de fecha'])
     expect(buttons.map((node) => node.getAttribute('aria-pressed')))
       .toEqual(['true', 'false', 'false', 'false', 'false', 'false', 'false'])
   })
 
   it.each([
-    ['No empezada', 'No Empezado'],
+    ['Por iniciar', 'No Empezado'],
     ['En proceso', 'En Proceso'],
-    ['Terminada', 'Terminado'],
-    ['Despachada', 'Despachado'],
-    ['Anulada', 'Anulado'],
+    ['Terminadas', 'Terminado'],
+    ['Despachadas', 'Despachado'],
+    ['Anuladas', 'Anulado'],
     ['Fuera de fecha', 'fuera_de_fecha'],
   ])('«%s» filtra el listado por %s', async (label, expected) => {
     const fetchMock = stub()
@@ -113,7 +113,7 @@ describe('KPI del catálogo como filtros', () => {
     )).toHaveLength(1)
   })
 
-  it('«Total OT» quita el filtro y vuelve a mostrar todas', async () => {
+  it('«Todas» quita el filtro y vuelve a mostrar todas', async () => {
     const fetchMock = stub()
     const actor = userEvent.setup()
     renderOrders()
