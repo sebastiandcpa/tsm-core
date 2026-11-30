@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 
 export function useAnimatedNumber(value: number, duration = 750) {
-  const [shown, setShown] = useState(() => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : value)
+  const [shown, setShown] = useState(() => typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? 0 : value)
   const current = useRef(shown)
 
   useEffect(() => {
-    if (typeof window.matchMedia !== 'function' || window.matchMedia('(prefers-reduced-motion: reduce)').matches || current.current === value) {
+    if (typeof window.matchMedia !== 'function' || current.current === value) {
       current.current = value
       setShown(value)
       return
