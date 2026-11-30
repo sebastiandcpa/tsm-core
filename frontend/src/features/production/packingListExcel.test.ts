@@ -3,6 +3,23 @@ import { describe, expect, it } from 'vitest'
 import { parsePackingListExcel } from './packingListExcel'
 
 describe('Packing List local Excel validation', () => {
+  it('preserves explicit fabrication sections across repeated headings', async () => {
+    const workbook = new Workbook()
+    const sheet = workbook.addWorksheet('PL')
+    const header = ['Marca', 'Cantidad', 'Descripción', 'Peso Total']
+    sheet.addRow(['Mástiles'])
+    sheet.addRow(header)
+    sheet.addRow(['I-1', 10, 'CUERPO', 792])
+    sheet.addRow(['EEMM Y CERCO'])
+    sheet.addRow(header)
+    sheet.addRow(['EI-6', 10, 'ESCALERILLA', 85])
+    const bytes = await workbook.xlsx.writeBuffer()
+    const preview = await parsePackingListExcel({ name: '2026-0161.xlsx', arrayBuffer: async () => bytes } as File, '2026-0161')
+    expect(preview.components.map(row => [row.marca, row.categoria, row.subcategoria])).toEqual([
+      ['I-1', 'FABRICACION', 'MASTILES'], ['EI-6', 'FABRICACION', 'EEMM_CERCO'],
+    ])
+  })
+
   it('distinguishes full unit and total headers when both columns are present', async () => {
     const workbook = new Workbook()
     const sheet = workbook.addWorksheet('PL')

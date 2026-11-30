@@ -73,6 +73,29 @@ describe('Packing List capability and controls', () => {
 })
 
 describe('Packing List API integration', () => {
+  it('imports an explicitly repeated structure and preserves the source quantities', async () => {
+    const row = { marca: 'EI', cantidad: 2, peso_total_kg: 24, area_total_m2: 3, categoria: 'FABRICACION', subcategoria: 'EEMM_CERCO' }
+    parsePackingListExcelMock.mockResolvedValue({ fileName: '2026-0007.xlsx', sheetName: 'PL', sourceBase64: 'ZXhjZWw=',
+      components: [row], detectedOrderCodes: ['2026-0007'], mismatchedOrderCodes: [], warnings: [] })
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => json({ pl: { id: 42 } }, 201))
+    vi.stubGlobal('fetch', fetchMock)
+    const actor = userEvent.setup()
+    const { container } = render(<PackingListManager orderId={7} orderNumber="2026-0007" packingLists={packingLists} activeId={41}
+      startNew onClose={() => undefined} onChanged={() => undefined} />)
+    await actor.upload(container.querySelector<HTMLInputElement>('input[type="file"]')!, new File(['xlsx'], '2026-0007.xlsx'))
+    await actor.selectOptions(await screen.findByLabelText('Cantidades del Excel'), 'estructura')
+    const save = screen.getByRole('button', { name: 'Importar' })
+    expect(save.hasAttribute('disabled')).toBe(true)
+    await actor.type(screen.getByLabelText('Estructuras del lote'), '10')
+    await actor.click(save)
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledOnce())
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toMatchObject({
+      source_file: { rows: [row] },
+      componentes: [{ ...row, cantidad: 20, peso_total_kg: 240, area_total_m2: 30 }],
+      import_meta: { alcance_fabricacion: { base: 'estructura', estructuras: 10 } },
+    })
+  })
+
   it('creates the packing list from the workbook in one request and keeps its totals', async () => {
     parsePackingListExcelMock.mockResolvedValue({
       fileName: '2026-0007.xlsx', sheetName: 'PL', sourceBase64: 'ZXhjZWw=',

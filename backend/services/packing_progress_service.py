@@ -13,7 +13,7 @@ from sqlalchemy import update
 from db_config import db
 from models.catalogo_ot import CatalogoOT
 from models.produccion import ComponenteOT, PackingList
-from models.packing_progress import PackingProgress, PackingProgressEvent, ProductionDay
+from models.packing_progress import PackingProgress, PackingProgressEvent, PackingSourceFile, ProductionDay
 from utils.plant_time import plant_day
 from utils.schema_capabilities import get_schema_capabilities
 
@@ -49,10 +49,11 @@ def source_rows(packing):
     result = []
     for c in ComponenteOT.query.filter_by(pl_id=packing.id).order_by(ComponenteOT.id):
         perneria = (c.categoria == 'PERNERIA' or c.tipo in ('p_template', 'p_torre', 'perneria'))
+        section = c.subcategoria if c.categoria == 'FABRICACION' and c.subcategoria in ('MASTILES', 'EEMM_CERCO') else None
         result.append(dict(id=str(c.id), code=c.marca, description=c.descripcion or '',
             location=c.ubicacion or '', profile=c.perfil or '', material=c.material or '',
             quantity=c.cantidad, weight=None if c.peso_total_kg is None else str(c.peso_total_kg),
-            unit_weight=None if c.peso_unitario_kg is None else str(c.peso_unitario_kg),
+            unit_weight=None if c.peso_unitario_kg is None else str(c.peso_unitario_kg), section=section,
             included=c.cantidad > 0, perneria=perneria,
             counts={s: c.cantidad if s == 'pending' else 0 for s in STATES}))
     return result
@@ -171,8 +172,14 @@ def read(order_id, pl_id, as_of=None, *, include_source=True):
         exists_at_date = event is not None
         data = deepcopy(event.after) if event else dict(rows=[], client='', packing_version=0)
     changes = diff_source(control.rows, source) if control and include_source else []
+    scope_row = db.session.query(PackingSourceFile.scope).filter_by(
+        pl_id=pl_id, packing_version=data['packing_version'],
+    ).order_by(PackingSourceFile.id.desc()).first() if data['packing_version'] else None
+    scope = scope_row.scope if scope_row else None
+    units = scope.get('estructuras') if isinstance(scope, dict) and scope.get('base') in ('total', 'estructura') else None
     return dict(**data, version=control.version if control else 0, initialized=bool(control),
         exists_at_date=exists_at_date, current_packing_version=packing.version, as_of=as_of,
+        structures=units if type(units) is int and 1 <= units <= 100000 else None,
         order=order.ot, packing_name=packing.nombre, site=packing.site or '',
         reconciliation=changes, summary=summarize(data['rows']),
         history=[dict(id=e.id, version=e.version, kind=e.kind, date=e.effective_date.isoformat(),

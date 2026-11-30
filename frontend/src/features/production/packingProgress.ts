@@ -18,6 +18,7 @@ export interface ProductionDay {
 export interface ProgressRow {
   id: string; code: string; description: string; location: string; profile: string; material: string
   quantity: number; weight: string | null; unit_weight: string | null; included: boolean; perneria: boolean; counts: Counts
+  section?: 'MASTILES' | 'EEMM_CERCO' | null
 }
 export interface ProgressMeasure { quantity: number; weight: number | null; quantity_percent: number; weight_percent: number | null }
 export interface ProgressSummary {
@@ -30,6 +31,7 @@ export interface ProgressSnapshot { rows: ProgressRow[]; client: string; packing
 export interface PackingProgress extends ProgressSnapshot {
   version: number; initialized: boolean; exists_at_date: boolean; current_packing_version: number
   order: string; packing_name: string; site: string; as_of: string | null; summary: ProgressSummary
+  structures?: number | null
   reconciliation: Array<{ id: string; code: string; before: Record<string, unknown> | null; after: Record<string, unknown> | null }>
   history: Array<{ id: number; version: number; kind: string; date: string; registered_at: string; user: string; observation: string; before: ProgressSnapshot | null; after: ProgressSnapshot }>
 }
@@ -41,14 +43,14 @@ export interface ProgressSharingSettings {
   reports: PhotoReportLink[]
 }
 export type SharedProgressRow = Pick<ProgressRow, 'id' | 'code' | 'description' | 'location' | 'quantity' | 'weight' | 'counts'> &
-  Partial<Pick<ProgressRow, 'profile' | 'material' | 'perneria'>>
+  Partial<Pick<ProgressRow, 'profile' | 'material' | 'perneria' | 'section'>>
 export interface SharedPackingProgress {
   order: string; packing_name: string; site: string; version: number; exists_at_date: boolean
   mode: ShareMode; start_date: string | null; updated_at: string | null; summary: ProgressSummary
   rows: SharedProgressRow[]; reports: PhotoReportLink[]
   days: Array<{ date: string; entries: number; changes: Array<{ id: string; code: string; location: string; delta: Counts }> }>
   label?: string; packing_version?: number; can_edit?: boolean
-  client?: string; structures?: number
+  client?: string; structures?: number | null
 }
 
 export interface OrderProgressAccess {

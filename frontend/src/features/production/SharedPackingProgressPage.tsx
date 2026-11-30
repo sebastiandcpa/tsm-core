@@ -48,6 +48,8 @@ function PlantSheet({ token }: { token: string }) {
   const changes = Object.values(drafts)
   const query = search.trim().toLocaleLowerCase('es-PE')
   const visible = rows.filter(row => `${row.code} ${row.description} ${row.location}`.toLocaleLowerCase('es-PE').includes(query))
+  const count = data?.structures
+  const structures = count && rows.every(row => row.quantity % count === 0) ? count : undefined
   const conflict = error instanceof ApiClientError && error.status === 409
 
   function refresh() {
@@ -113,7 +115,8 @@ function PlantSheet({ token }: { token: string }) {
         <p className="progress-sheet__instruction">Escribe las cantidades en las columnas de estado. <strong>Pendiente se calcula automáticamente.</strong></p>
         {notice && <p role="status">{notice}</p>}
         {error && <p role="alert">{error.message}</p>}
-        <SharedProgressTable rows={visible} structures={data.structures} onEdit={data.can_edit ? edit : undefined} disabled={saving || conflict} />
+        <SharedProgressTable rows={visible} structures={structures}
+          onEdit={data.can_edit ? edit : undefined} disabled={saving || conflict} />
         {data.can_edit && <div className="progress-sheet__save">
           <label className="field"><span>Nota (opcional)</span><input value={note} maxLength={2000} disabled={saving || conflict} onChange={event => setNote(event.target.value)} /></label>
           <button type="submit" className="button button--primary" disabled={saving || conflict || Boolean(invalid) || (!changes.length && !note.trim())}>

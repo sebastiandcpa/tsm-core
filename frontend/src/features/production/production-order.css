@@ -148,11 +148,11 @@
 .packing-manager__table-wrap { max-width: 100%; overflow-x: auto; }
 .packing-manager__elements { width: 100%; border-collapse: collapse; font-size: 12px; }
 .packing-manager__elements th,.packing-manager__elements td { padding: 8px 5px; text-align: left; border-bottom: 1px solid var(--tsm-border); }
-.packing-manager__elements input:not([type="checkbox"]) { box-sizing: border-box; width: 100%; min-width: 82px; min-height: 32px; padding: 5px; border: 1px solid var(--tsm-border); border-radius: var(--tsm-radius-control); background: var(--tsm-surface); color: var(--tsm-fg-default); font: inherit; }
+.packing-manager__elements :is(input:not([type="checkbox"]), select) { box-sizing: border-box; width: 100%; min-width: 82px; min-height: 32px; padding: 5px; border: 1px solid var(--tsm-border); border-radius: var(--tsm-radius-control); background: var(--tsm-surface); color: var(--tsm-fg-default); font: inherit; }
 .packing-manager__elements td:nth-child(3) input { min-width: 170px; }
 .packing-manager__elements small { display: block; color: var(--tsm-warning-fg); }
-.packing-manager__elements input:focus-visible { outline: 2px solid var(--tsm-accent); outline-offset: 2px; }
-.packing-manager__elements input:disabled { opacity: .6; }
+.packing-manager__elements :is(input, select):focus-visible { outline: 2px solid var(--tsm-accent); outline-offset: 2px; }
+.packing-manager__elements :is(input, select):disabled { opacity: .6; }
 .packing-manager__archive { min-height: 32px; padding: 0 5px; border: 0; background: transparent; color: var(--tsm-fg-subtle); cursor: pointer; font: inherit; font-size: 10.5px; font-weight: 700; text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 3px; }
 .packing-manager__archive:hover:not(:disabled) { color: var(--tsm-danger-fg); text-decoration-color: currentColor; }
 .packing-manager__route-state { display: flex; min-height: 68px; align-items: center; justify-content: space-between; gap: 14px; padding: 10px 0; border-bottom: 1px solid var(--tsm-line-inner); }
@@ -502,7 +502,7 @@
   .matrix-icon-button,
   .matrix-row-action { min-width: 44px; min-height: 44px; }
   .matrix-search input,
-  .packing-manager__elements input:not([type="checkbox"]) { min-height: 44px; font-size: 16px; }
+  .packing-manager__elements :is(input:not([type="checkbox"]), select) { min-height: 44px; font-size: 16px; }
   .production-rail__heading-actions button:focus-visible { outline: 2px solid var(--tsm-border-focus); outline-offset: 2px; }
 }
 

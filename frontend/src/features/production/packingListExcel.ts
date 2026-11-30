@@ -105,6 +105,8 @@ function columnsFor(row: Row, supply = false): Columns | null {
 
 function sectionFor(value: unknown): Section | null {
   const text = normalize(value)
+  if (/^MASTIL(?:ES)?$/.test(text)) return { type: 'fab', category: 'FABRICACION', subcategory: 'MASTILES' }
+  if (/^(?:EEMM(?: Y CERCO)?|CERCO Y EEMM)$/.test(text)) return { type: 'fab', category: 'FABRICACION', subcategory: 'EEMM_CERCO' }
   if (text.includes('PERNERIA TEMPLATE')) return { type: 'p_template', category: 'PERNERIA', subcategory: 'TEMPLATE' }
   if (text.includes('PERNERIA TORRE')) return { type: 'p_torre', category: 'PERNERIA', subcategory: 'TORRE' }
   if (text.includes('PERNERIA')) return { type: 'perneria', category: 'PERNERIA', subcategory: 'OTROS' }
@@ -195,6 +197,10 @@ export async function parsePackingListExcel(
   const components: Array<Record<string, unknown>> = []
   const warnings: string[] = []
   let section: Section = { type: 'fab', category: 'FABRICACION', subcategory: null }
+  for (const row of rows.slice(0, firstHeader)) {
+    const heading = sectionFor(row.join(' '))
+    if (heading?.category === 'FABRICACION' && heading.subcategory) section = heading
+  }
   const counters = new Map<string, number>()
 
   for (let index = firstHeader + 1; index < rows.length; index += 1) {

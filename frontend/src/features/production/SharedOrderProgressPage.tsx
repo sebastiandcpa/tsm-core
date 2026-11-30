@@ -164,7 +164,7 @@ function SharedDetail({ token, name, detail, data, date, onDate, onPacking, erro
     </div>
     {!data.progress ? <p>Esta OT todavía no tiene un packing list con avance confirmado.</p> : data.progress.exists_at_date
       ? <OrderPackingSheet key={data.selected_id} name={data.progress.packing_name} rows={data.progress.rows}
-        summary={data.progress.summary} review={review} />
+        summary={data.progress.summary} structures={data.progress.structures} review={review} />
       : <p>No había avance confirmado en esta fecha.</p>}
   </section>
   const reports = date ? data.reports.filter(report => report.date === date) : data.reports

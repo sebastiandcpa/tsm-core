@@ -50,8 +50,8 @@ def test_excel_import_initializes_progress_and_archives_original(app, ids, login
     grant(app, ids)
     code = '9997'
     rows = [
-        {'marca': 'PL-01', 'cantidad': 20, 'peso_unitario_kg': '16.3', 'peso_total_kg': '326.1'},
-        {'marca': 'PL-02', 'cantidad': 44, 'peso_total_kg': second_weight},
+        {'marca': 'PL-01', 'cantidad': 20, 'peso_unitario_kg': '16.3', 'peso_total_kg': '326.1', 'subcategoria': 'MASTILES'},
+        {'marca': 'PL-02', 'cantidad': 44, 'peso_total_kg': second_weight, 'subcategoria': 'EEMM_CERCO'},
         {'marca': 'PE-01', 'descripcion': 'Perno', 'tipo': 'perneria', 'cantidad': 12, 'peso_total_kg': '3.4'},
     ]
     workbook = Workbook()
@@ -84,6 +84,8 @@ def test_excel_import_initializes_progress_and_archives_original(app, ids, login
         'packing_version': result.json['version']})
     assert created.status_code == 200, created.json
     data = created.json['data']
+    assert data['structures'] == 10
+    assert [row['section'] for row in data['rows'] if row['included']] == ['MASTILES', 'EEMM_CERCO']
     expected_weight = 326.1 if second_weight is None else 327.93
     assert (data['summary']['codes'], data['summary']['quantity'], data['summary']['weight']) == (2, 64, expected_weight)
     assert data['summary']['missing_weight_codes'] == (1 if second_weight is None else 0)

@@ -5,7 +5,7 @@ from secrets import token_urlsafe
 from urllib.parse import urlsplit
 
 from db_config import db
-from models.packing_progress import PackingProgress, PackingProgressLink, PackingProgressPhotoReport, PackingSourceFile
+from models.packing_progress import PackingProgress, PackingProgressLink, PackingProgressPhotoReport
 from models.produccion import PackingList, utc_now
 from services import packing_progress_service as progress
 from services.production_lifecycle import LifecycleError, assert_production_writable, is_closed_state, lifecycle_state
@@ -130,17 +130,13 @@ def shared_control(mode, order, packing, as_of=None, *, label=None):
     if as_of:
         cutoff = progress.parse_date(as_of).isoformat()
         history = [event for event in history if event['date'] <= cutoff]
-    data = {key: internal[key] for key in ('order', 'packing_name', 'site', 'summary', 'version', 'exists_at_date')}
+    data = {key: internal[key] for key in ('order', 'packing_name', 'site', 'summary', 'version', 'exists_at_date', 'structures')}
     data.update(mode=mode, client=internal['client'], start_date=start,
                 updated_at=history[0]['registered_at'] + 'Z' if history else None,
-                rows=[{key: row[key] for key in ('id', 'code', 'description', 'location', 'profile', 'quantity', 'weight', 'counts')}
+                rows=[{**{key: row[key] for key in ('id', 'code', 'description', 'location', 'profile', 'quantity', 'weight', 'counts')},
+                       'section': row.get('section')}
                       for row in internal['rows'] if row['included']],
                 days=_daily_changes(history), reports=reports(packing.id, as_of))
-    source = PackingSourceFile.query.filter_by(pl_id=packing.id, packing_version=internal['packing_version']).order_by(PackingSourceFile.id.desc()).first()
-    scope = (source.scope or {}) if source else {}
-    units = scope.get('estructuras') if scope.get('base') == 'estructura' else None
-    if type(units) is int and units > 1 and all(row['quantity'] % units == 0 for row in data['rows']):
-        data['structures'] = units
     if mode == 'plant':
         data.update(label=label, packing_version=packing.version,
                     can_edit=not as_of and not internal['reconciliation'] and not is_closed_state(lifecycle_state(order.item)))

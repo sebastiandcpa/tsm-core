@@ -71,7 +71,7 @@ export function PackingProgressPanel({ orderId, packingListId, canEdit, refreshK
   const reconciliation = data.reconciliation.length > 0
   const editable = canEdit && !asOf && !busy && !reconciliation
   const includeControls = !data.initialized || scopeEditing
-  const scopeUnits = importedScope?.base === 'estructura' ? importedScope.estructuras : null
+  const scopeUnits = data.structures
   const structures = scopeUnits && rows.every(row => row.quantity % scopeUnits === 0) ? scopeUnits : undefined
   const summary = dirtyRows.length && !reconciliation && !asOf
     ? summarizeDraft(rows.filter(row => row.included).map(row => distributionError(row) ? savedRows.get(row.id) ?? row : row))

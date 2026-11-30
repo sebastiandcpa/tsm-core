@@ -52,8 +52,8 @@ it('actualiza porcentajes al editar la hoja y manda solo los códigos modificado
 })
 
 it('pide el nombre antes de mostrar el avance y usa una autorización distinta de la invitación', async () => {
-  const rows = [{ ...row, counts: { ...row.counts, pending: 16, galvanized: 4 } },
-    { ...row, id: '4', code: 'MA-02', weight: '300' }]
+  const rows = [{ ...row, section: 'MASTILES' as const, counts: { ...row.counts, pending: 16, galvanized: 4 } },
+    { ...row, id: '4', code: 'MA-02', section: 'EEMM_CERCO' as const, weight: '300' }]
   const fetch = vi.fn(async (url: string, init: RequestInit) => {
     if (url.endsWith('/session')) {
       expect(init.headers).toMatchObject({ Authorization: 'Bearer invitacion' })
@@ -68,7 +68,7 @@ it('pide el nombre antes de mostrar el avance y usa una autorización distinta d
       messages: [{ id: 1, text: 'Revisión de planta', date: null, author: 'Oficina', important: true }],
     } })
     return json({ data: { name: 'María', order: '2026-0161', selected_id: 1,
-      packings: [{ id: 1, name: '10 mástiles' }], progress: { ...fixture('view'), rows, summary: summarizeDraft(rows) },
+      packings: [{ id: 1, name: '10 mástiles' }], progress: { ...fixture('view'), rows, structures: 10, summary: summarizeDraft(rows) },
       reports: [{ date: plantDate(), url: 'https://drive.google.com/file/d/FOTO_ACTUAL/view' },
         { date: '2026-11-25', url: 'https://drive.google.com/file/d/FOTO_ANTERIOR/view' }] } })
   })
@@ -87,6 +87,10 @@ it('pide el nombre antes de mostrar el avance y usa una autorización distinta d
   expect(screen.queryByRole('link', { name: 'Volver al catálogo' })).toBeNull()
   expect(screen.getByRole('link', { name: 'Iniciar sesión' }).getAttribute('href')).toBe('/login')
   expect(screen.getByText('Invitado', { exact: true })).toBeTruthy()
+  expect(screen.getByRole('columnheader', { name: '×10' })).toBeTruthy()
+  expect(screen.getByRole('rowheader', { name: /Mástiles/ })).toBeTruthy()
+  expect(screen.getByRole('rowheader', { name: /EEMM y cerco/ })).toBeTruthy()
+  expect(within(screen.getByRole('row', { name: /MA-02/ })).getByText('30 kg')).toBeTruthy()
   const lot = within(screen.getByRole('complementary', { name: 'Resumen del lote' }))
   expect(lot.getAllByText('Galvanizado').map(label => label.nextElementSibling?.lastElementChild?.textContent)).toEqual(['10 %', '5 %'])
   fireEvent.click(screen.getByRole('button', { name: 'Estadísticas' }))

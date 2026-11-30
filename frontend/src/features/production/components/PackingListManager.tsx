@@ -33,6 +33,8 @@ export function PackingListManager({
   const [site, setSite] = useState(selected?.site ?? '')
   const [preview, setPreview] = useState<PackingListPreview | null>(null)
   const [draft, setDraft] = useState<PackingDraftRow[]>([])
+  const [structureCount, setStructureCount] = useState('')
+  const [quantityBase, setQuantityBase] = useState<'total' | 'estructura'>('total')
   const [confirmChanges, setConfirmChanges] = useState(false)
   const [confirmStaleHeader, setConfirmStaleHeader] = useState(false)
   const [progressVersion, setProgressVersion] = useState(0)
@@ -47,14 +49,23 @@ export function PackingListManager({
   const selectedRows = draft.filter(row => row.included)
   const changes = packingDraftChanges(draft)
   const draftError = packingDraftError(draft)
-  const weight = selectedRows.reduce((sum, row) => sum + Number(row.value.peso_total_kg ?? 0), 0)
+  const structures = Number(structureCount)
+  const validStructures = Number.isInteger(structures) && structures >= 1 && structures <= 100000
+  const needsStructures = quantityBase === 'estructura' || structureCount !== ''
+  const multiplier = quantityBase === 'estructura' && validStructures ? structures : 1
+  const lotQuantity = selectedRows.reduce((sum, row) => sum + Number(row.value.cantidad || 0), 0) * multiplier
+  const weight = selectedRows.reduce((sum, row) => sum + Number(row.value.peso_total_kg ?? 0), 0) * multiplier
 
   useEffect(() => {
     const controller = new AbortController()
     setProgressVersion(0)
     setConfirmRevision(false)
-    if (selected) getJson<{ data: { version: number } }>(progressPath(orderId, selected.id) + '/avance', controller.signal)
-      .then(result => { if (!controller.signal.aborted) setProgressVersion(result.data.version) })
+    if (selected) getJson<{ data: { version: number; structures?: number | null } }>(progressPath(orderId, selected.id) + '/avance', controller.signal)
+      .then(result => {
+        if (controller.signal.aborted) return
+        setProgressVersion(result.data.version)
+        if (result.data.structures) setStructureCount(current => current || String(result.data.structures))
+      })
       .catch(() => { /* The import endpoint also guards existing progress. */ })
     return () => controller.abort()
   }, [orderId, selectedId, selected?.version])
@@ -66,6 +77,8 @@ export function PackingListManager({
     setSite(target?.site ?? '')
     setPreview(null)
     setDraft([])
+    setStructureCount('')
+    setQuantityBase('total')
     setRevisionObservation('')
     setArchiveArmed(false)
     setDeleteArmed(false)
@@ -162,6 +175,7 @@ export function PackingListManager({
   }
 
   const canImport = Boolean(preview && (selected || name.trim()) && !draftError
+    && (!needsStructures || validStructures)
     && (changes.length === 0 || confirmChanges)
     && (!preview.mismatchedOrderCodes.length || confirmStaleHeader)
     && (progressVersion === 0 || (confirmRevision && revisionObservation.trim())))
@@ -171,10 +185,11 @@ export function PackingListManager({
     setBusy(true)
     setError(null)
     setNotice('')
+    const editedRows = selectedRows.map(({ value }) => value)
     const workbook = {
       ...(productionDay ? { production_day_import: true } : {}),
       ...(preview.sourceBase64 ? { source_file: { base64: preview.sourceBase64, rows: preview.components } } : {}),
-      componentes: selectedRows.map(({ value }) => value),
+      componentes: multiplier === 1 ? editedRows : createPackingDraft(editedRows, multiplier).map(row => row.value),
       import_meta: {
         schema_version: 2,
         archivo: preview.fileName,
@@ -185,6 +200,7 @@ export function PackingListManager({
         ot_diferencia_confirmada: confirmStaleHeader,
         advertencias: preview.warnings,
         ajustes: changes,
+        ...(validStructures ? { alcance_fabricacion: { base: quantityBase, estructuras: structures } } : {}),
         avance_sin_ruta: true,
       },
     }
@@ -265,6 +281,22 @@ export function PackingListManager({
 
           {preview && <div className="packing-manager__preview">
             <h4>Revisar elementos</h4>
+            <div className="packing-manager__identity-fields">
+              <label className="field"><span>Cantidades del Excel</span>
+                <select value={quantityBase} disabled={busy} onChange={event => setQuantityBase(event.target.value === 'estructura' ? 'estructura' : 'total')}>
+                  <option value="total">Totales del lote</option>
+                  <option value="estructura">Por estructura (×1)</option>
+                </select>
+              </label>
+              <label className="field"><span>Estructuras del lote</span>
+                <input type="number" min={1} max={100000} step={1} value={structureCount} disabled={busy}
+                  required={quantityBase === 'estructura'} onChange={event => setStructureCount(event.target.value)} />
+              </label>
+            </div>
+            <p className="field__hint">{quantityBase === 'estructura'
+              ? 'Las cantidades, los pesos y las áreas totales de las filas incluidas se multiplican por las estructuras del lote.'
+              : 'Indica cuántas estructuras contiene el lote para ver el desglose por estructura. El dato es opcional.'}</p>
+            {needsStructures && !validStructures && <p className="field__hint" role="status">Ingresa una cantidad entera de estructuras entre 1 y 100 000.</p>}
             {progressVersion > 0 && <div className="production-integrity">
               <p>Este packing list tiene avance registrado. La revisión conserva las cantidades por estado y el historial.</p>
               <label className="field"><span>Motivo de la revisión</span><input value={revisionObservation} onChange={event => setRevisionObservation(event.target.value)} maxLength={2000} /></label>
@@ -272,11 +304,12 @@ export function PackingListManager({
             </div>}
             <dl>
               <div><dt>Códigos</dt><dd>{selectedRows.length}</dd></div>
-              <div><dt>Piezas</dt><dd>{selectedRows.reduce((sum, row) => sum + Number(row.value.cantidad || 0), 0)}</dd></div>
+              <div><dt>Piezas del lote</dt><dd>{lotQuantity}</dd></div>
               <div><dt>Peso registrado</dt><dd>{selectedRows.some(row => row.value.peso_total_kg != null) ? weight.toLocaleString('es-PE', { maximumFractionDigits: 4 }) + ' kg' : 'S/D'}</dd></div>
             </dl>
             <div className="packing-manager__table-wrap"><table className="packing-manager__elements">
-              <thead><tr><th>Incluir</th><th>Marca</th><th>Descripción</th><th>Cantidad</th><th>Peso total kg</th><th>Área total m²</th></tr></thead>
+              <thead><tr><th>Incluir</th><th>Marca</th><th>Descripción</th><th>Sección</th>
+                <th>Cantidad{quantityBase === 'estructura' ? ' ×1' : ''}</th><th>Peso total kg</th><th>Área total m²</th></tr></thead>
               <tbody>{draft.map((row, index) => <tr key={index}>
                 <td><input type="checkbox" aria-label={'Incluir fila ' + (index + 1)} checked={row.included} disabled={busy}
                   onChange={({ target: { checked } }) => changeRow(index, entry => ({ ...entry, included: checked }))} /></td>
@@ -284,6 +317,11 @@ export function PackingListManager({
                   aria-label={(field === 'marca' ? 'Marca' : 'Descripción') + ' fila ' + (index + 1)}
                   disabled={busy || !row.included} value={String(row.value[field] ?? '')}
                   onChange={({ target: { value } }) => changeRow(index, entry => ({ ...entry, value: { ...entry.value, [field]: value } }))} /></td>)}
+                <td>{row.value.categoria === 'FABRICACION' && (!row.value.subcategoria || row.value.subcategoria === 'MASTILES' || row.value.subcategoria === 'EEMM_CERCO')
+                  ? <select aria-label={'Sección fila ' + (index + 1)} value={String(row.value.subcategoria ?? '')} disabled={busy || !row.included}
+                    onChange={({ target: { value } }) => changeRow(index, entry => ({ ...entry, value: { ...entry.value, subcategoria: value || null } }))}>
+                    <option value="">General</option><option value="MASTILES">Mástiles</option><option value="EEMM_CERCO">EEMM y cerco</option>
+                  </select> : '—'}</td>
                 <td><input type="number" min="1" step="1" aria-label={'Cantidad fila ' + (index + 1)}
                   disabled={busy || !row.included} value={String(row.value.cantidad ?? '')}
                   onChange={({ target: { value } }) => changeRow(index, entry => editPackingQuantity(entry, Number(value)))} /></td>

@@ -17,6 +17,19 @@ const groups = [
 ] as const
 const quantities = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 0, useGrouping: true })
 const kilograms = new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: true })
+const sections = { MASTILES: 'Mástiles', EEMM_CERCO: 'EEMM y cerco', OTROS: 'Otros elementos' } as const
+
+function searchText(value: string) {
+  return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('es')
+}
+
+function packingSection(row: SharedProgressRow): keyof typeof sections {
+  if (row.section) return row.section
+  const text = searchText(`${row.location} ${row.description}`)
+  if (/\b(?:eemm|cercos?)\b/.test(text)) return 'EEMM_CERCO'
+  if (/\bmastil(?:es)?\b/.test(text)) return 'MASTILES'
+  return 'OTROS'
+}
 
 function formatMetric(value: number, pieces: boolean) {
   return (pieces ? quantities : kilograms).formatToParts(value)
@@ -65,12 +78,18 @@ function LotSummary({ name, summary, review }: { name: string; summary: Progress
   </aside>
 }
 
-export function OrderPackingSheet({ rows, summary, name, review }: {
-  rows: SharedProgressRow[]; summary: ProgressSummary; name: string; review?: ReactNode
+export function OrderPackingSheet({ rows, summary, name, review, structures }: {
+  rows: SharedProgressRow[]; summary: ProgressSummary; name: string; review?: ReactNode; structures?: number | null
 }) {
   const [search, setSearch] = useState('')
-  const query = search.trim().toLocaleLowerCase('es')
-  const filtered = rows.filter(row => [row.code, row.description, row.location].some(value => value.toLocaleLowerCase('es').includes(query)))
+  const query = searchText(search.trim())
+  const sectioned = rows.map(row => ({ row, section: packingSection(row) }))
+  const matches = sectioned.filter(({ row, section }) =>
+    [row.code, row.description, row.location, section === 'OTROS' ? '' : sections[section]]
+      .some(value => searchText(value).includes(query)),
+  )
+  const grouped = sectioned.some(({ section }) => section !== 'OTROS')
+  const scale = structures && structures > 1 ? structures : null
   const states = sheetStates.filter(state => state !== 'galvanized' && state !== 'complete' || summary.states[state].quantity > 0)
   return <div className="ot-progress__layout">
     <section className="ot-progress__sheet" aria-label="Avance por código">
@@ -82,20 +101,41 @@ export function OrderPackingSheet({ rows, summary, name, review }: {
             onChange={event => setSearch(event.target.value)} />
         </label>
       </div>
-      {filtered.length > 0 ? <div className="ot-progress__table-scroll" role="region" aria-label="Tabla de avance por código" tabIndex={0}>
+      {matches.length > 0 ? <div className="ot-progress__table-scroll" role="region" aria-label="Tabla de avance por código" tabIndex={0}>
         <table className="ot-progress__table">
           <thead><tr>
-            <th scope="col">Código</th><th scope="col">Descripción</th><th scope="col">Ubicación</th><th scope="col">Total</th>
+            <th scope="col">Código</th><th scope="col">Descripción</th><th scope="col">Ubicación</th>
+            {scale && <th scope="col" title="Piezas y peso por estructura">×1</th>}
+            <th scope="col" title={scale ? `Piezas y peso para ${scale} estructuras` : undefined}>{scale ? `×${scale}` : 'Total'}</th>
             {states.map(state => <th key={state} scope="col">{stateLabels[state]}</th>)}
           </tr></thead>
-          <tbody>{filtered.map(row => <tr key={row.id}>
-            <th scope="row">{row.code}</th><td>{row.description || '—'}</td><td>{row.location || '—'}</td><td>{format(row.quantity, 0)}</td>
-            {states.map(state => <td key={state}>{row.counts[state] > 0
-              ? <span className={`ot-progress__count ot-progress__count--${state}`}>{format(row.counts[state], 0)}</span> : '—'}</td>)}
-          </tr>)}</tbody>
+          {(Object.keys(sections) as (keyof typeof sections)[]).map(section => {
+            const entries = matches.filter(match => match.section === section)
+            if (!entries.length) return null
+            return <tbody key={section}>
+              {grouped && <tr className="ot-progress__table-group"><th scope="rowgroup" colSpan={4 + Number(Boolean(scale)) + states.length}>
+                {sections[section]} <span>{entries.length} {entries.length === 1 ? 'código' : 'códigos'}</span>
+              </th></tr>}
+              {entries.map(({ row }) => {
+                const canDivide = scale && row.quantity % scale === 0
+                return <tr key={row.id}>
+                  <th scope="row">{row.code}</th><td>{row.description || '—'}</td><td>{row.location || '—'}</td>
+                  {scale && <td className="ot-progress__table-quantity" title={canDivide ? undefined : 'El total no se divide en cantidades enteras por estructura'}>
+                    {canDivide ? format(row.quantity / scale, 0) : '—'}
+                    {canDivide && row.weight !== null && <small>{format(Number(row.weight) / scale, 2)} kg</small>}
+                  </td>}
+                  <td className={scale ? 'ot-progress__table-quantity' : undefined}>{format(row.quantity, 0)}
+                    {scale && row.weight !== null && <small>{format(row.weight, 2)} kg</small>}
+                  </td>
+                  {states.map(state => <td key={state}>{row.counts[state] > 0
+                    ? <span className={`ot-progress__count ot-progress__count--${state}`}>{format(row.counts[state], 0)}</span> : '—'}</td>)}
+                </tr>
+              })}
+            </tbody>
+          })}
         </table>
       </div> : <p className="ot-progress__empty">{rows.length ? 'No hay códigos que coincidan con la búsqueda.' : 'Este lote no tiene códigos incluidos en el avance.'}</p>}
-      {rows.length > 0 && <p className="ot-progress__result" role="status">{filtered.length} de {rows.length} {rows.length === 1 ? 'código' : 'códigos'}</p>}
+      {rows.length > 0 && <p className="ot-progress__result" role="status">{matches.length} de {rows.length} {rows.length === 1 ? 'código' : 'códigos'}</p>}
     </section>
     <LotSummary name={name} summary={summary} review={review} />
   </div>
@@ -152,7 +192,8 @@ export function OrderPackingProgress({ orderId, lots, productionAction, review }
           : !data.exists_at_date ? <EmptyState icon="activity" title={cut ? 'Sin avance para este corte' : 'Avance pendiente de confirmar'}
             message={cut ? 'Elige una fecha posterior para consultar el avance de este lote.' : 'El avance aparecerá cuando se confirme el control de este packing list.'}
             action={cut ? undefined : productionAction} />
-            : <OrderPackingSheet key={lot.id} rows={data.rows.filter(row => row.included)} summary={data.summary} name={lot.name} review={review} />}
+            : <OrderPackingSheet key={lot.id} rows={data.rows.filter(row => row.included)} summary={data.summary} name={lot.name}
+              structures={data.structures} review={review} />}
   </section>
 }
 
