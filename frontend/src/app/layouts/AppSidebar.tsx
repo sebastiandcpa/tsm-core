@@ -249,6 +249,7 @@ export function AppMenu({ user, onNavigate, railIcons = false, topBar = false }:
           title={topBar ? item.label : undefined}
           end={!item.matchPrefix}
           onClick={activateLink}
+          style={{ viewTransitionName: `nav-${item.to.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '') || 'home'}` }}
           className={({ isActive }) => `appbar__item nav-toplevel ${isActive || owns(item, pathname) ? 'is-active' : ''}`}
         >
           {(railIcons || topBar) && <Icon className="nav-toplevel__icon" name={item.icon} />}
@@ -266,6 +267,7 @@ export function AppMenu({ user, onNavigate, railIcons = false, topBar = false }:
               type="button"
               id={`nav-group-${group.id}`}
               className={`appbar__item nav-group__trigger ${active ? 'is-active' : ''}`}
+              style={{ viewTransitionName: `nav-group-${group.id}` }}
               aria-label={group.label}
               aria-expanded={open}
               aria-controls={`nav-panel-${group.id}`}

@@ -39,6 +39,9 @@
           var stored = localStorage.getItem('tsm.theme');
           document.documentElement.setAttribute('data-theme', stored === 'dark' ? 'dark' : 'light');
           if (localStorage.getItem('tsm.nav') === 'rail') document.documentElement.setAttribute('data-nav', 'rail');
+          if (localStorage.getItem('tsm.motion') === 'off') document.documentElement.setAttribute('data-motion', 'off');
+          var textSize = localStorage.getItem('tsm.textSize');
+          if (textSize === 'small' || textSize === 'large') document.documentElement.setAttribute('data-text-size', textSize);
         } catch (error) {
           document.documentElement.setAttribute('data-theme', 'light');
         }

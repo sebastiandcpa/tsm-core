@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import logoLight from '../../assets/tsm-core-logo-light.png'
 import logoDark from '../../assets/tsm-core-logo-dark.png'
@@ -11,6 +12,7 @@ import { initialsOf } from '../../shared/ui/identity'
 import { AppMenu, NAV_ITEMS, canAccessModule, isModuleRoot, navTrail } from './AppSidebar'
 import { getTheme, setTheme, type Theme } from '../../shared/theme'
 import { getNavLayout, setNavLayout, type NavLayout } from '../../shared/navLayout'
+import { motionEnabled } from '../../shared/uiPreferences'
 import { PreferencesContext } from '../../shared/preferences'
 import { PreferencesMenu } from './PreferencesMenu'
 import { MobileAccountSheet } from './MobileAccountSheet'
@@ -199,7 +201,13 @@ function AppShellContent({ user, children }: AppShellProps) {
   }, [])
 
   const handleNavLayout = useCallback((next: NavLayout) => {
-    setNavLayoutState(next)
+    // En escritorio, los módulos viajan de la barra superior al menú lateral (y al revés)
+    // con una transición de vista; el logo y la cabecera quedan quietos.
+    const view = document as Document & { startViewTransition?: (update: () => void) => unknown }
+    const desktop = typeof window.matchMedia === 'function' && window.matchMedia('(min-width: 1121px)').matches
+    if (view.startViewTransition && desktop && motionEnabled()) {
+      view.startViewTransition(() => flushSync(() => setNavLayoutState(next)))
+    } else setNavLayoutState(next)
   }, [])
 
   const handleLogout = useCallback(() => {

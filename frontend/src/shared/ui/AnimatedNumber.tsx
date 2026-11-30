@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
+import { motionEnabled } from '../uiPreferences'
 
 export function useAnimatedNumber(value: number, duration = 750) {
-  const [shown, setShown] = useState(() => typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? 0 : value)
+  const [shown, setShown] = useState(() => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && motionEnabled() ? 0 : value)
   const current = useRef(shown)
 
   useEffect(() => {
-    if (typeof window.matchMedia !== 'function' || current.current === value) {
+    if (typeof window.matchMedia !== 'function' || current.current === value || !motionEnabled()) {
       current.current = value
       setShown(value)
       return

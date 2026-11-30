@@ -1,0 +1,29 @@
+/* Barra superior en tema claro, variante «Nítida»: blanca, sombra mínima y el
+   módulo activo en cápsula azul suave. El tema oscuro conserva la barra oscura.
+   Aplica igual con el menú arriba o al costado, para que la cabecera no cambie al alternar. */
+
+:root:not([data-theme='dark']) .appbar {
+  --appbar-background: #ffffff;
+  --appbar-control: #f1f4f7;
+  --appbar-text: #3d4a54;
+  --appbar-muted: #7b8892;
+  --appbar-divider: #e3e8ec;
+  --appbar-accent: #24439a;
+  --appbar-active-bg: #e9eefa;
+  --appbar-strong: #16202a;
+  border-bottom-color: var(--appbar-divider);
+  background: var(--appbar-background);
+  color: var(--appbar-text);
+}
+:root:not([data-theme='dark']) .appbar :is(
+  .appbar__apps:hover, .appbar__right .appbar__icon:hover, .appbar__right .appbar__icon[aria-expanded='true'],
+  .appbar__user:hover, .appbar__item:hover, .nav-group.is-open > .nav-group__trigger, .appbar__search > button:hover
+) { border-color: transparent; background: var(--appbar-control); color: var(--appbar-strong); }
+:root:not([data-theme='dark']) .appbar :is(.appbar__search input, .appbar__who strong) { color: var(--appbar-strong); }
+:root:not([data-theme='dark']) .appbar .appbar__search { border-color: transparent; background: var(--appbar-control); }
+:root:not([data-theme='dark']) .appbar .appbar__search:focus-within { border-color: var(--appbar-accent); box-shadow: 0 0 0 3px rgb(36 67 154 / .14); background: #fff; }
+:root:not([data-theme='dark']) .appbar :is(.appbar__user, .appbar__me) .appbar__avatar { background: var(--appbar-active-bg); color: var(--appbar-accent); font-weight: 700; }
+:root:not([data-theme='dark']) .appbar .appbar__item.is-active { background: var(--appbar-active-bg); color: var(--appbar-accent); }
+
+:root:not([data-theme='dark']) .appbar { box-shadow: 0 1px 0 var(--appbar-divider), 0 6px 18px -14px rgb(16 24 40 / .35); }
+:root:not([data-theme='dark']) .appbar .appbar__item.is-active::after { display: none; }

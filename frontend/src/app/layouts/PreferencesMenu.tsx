@@ -3,6 +3,7 @@ import { useLocation } from 'react-router-dom'
 import { Icon } from '../../shared/ui/Icon'
 import type { NavLayout } from '../../shared/navLayout'
 import type { Theme } from '../../shared/theme'
+import { getMotion, getTextSize, setMotion, setTextSize, type MotionPreference, type TextSize } from '../../shared/uiPreferences'
 
 interface PreferencesMenuProps {
   theme: Theme
@@ -13,6 +14,8 @@ interface PreferencesMenuProps {
 
 export function PreferencesMenu({ theme, navLayout, onTheme, onNavLayout }: PreferencesMenuProps) {
   const [open, setOpen] = useState(false)
+  const [motion, setMotionState] = useState<MotionPreference>(getMotion)
+  const [textSize, setTextSizeState] = useState<TextSize>(getTextSize)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
   const panelId = useId()
@@ -59,20 +62,6 @@ export function PreferencesMenu({ theme, navLayout, onTheme, onNavLayout }: Pref
       {open && <div ref={panelRef} id={panelId} className="prefs-menu__panel" role="group" aria-label="Preferencias">
         <p className="prefs-menu__title">Preferencias</p>
 
-        {onNavLayout && <fieldset className="prefs-menu__field">
-          <legend>Menú de módulos</legend>
-          <label className="prefs-layout">
-            <input type="radio" name={`${panelId}-nav`} checked={navLayout === 'top'} onChange={() => onNavLayout('top')} />
-            <span className="prefs-layout__art prefs-layout__art--top" aria-hidden="true"><i /><i /></span>
-            <span className="prefs-layout__text"><strong>Arriba</strong><small>La barra de siempre, con los módulos por nombre.</small></span>
-          </label>
-          <label className="prefs-layout">
-            <input type="radio" name={`${panelId}-nav`} checked={navLayout === 'rail'} onChange={() => onNavLayout('rail')} />
-            <span className="prefs-layout__art prefs-layout__art--rail" aria-hidden="true"><i /><i /><i /></span>
-            <span className="prefs-layout__text"><strong>Al costado</strong><small>Íconos a la izquierda. En tablet y celular el menú sigue en ☰.</small></span>
-          </label>
-        </fieldset>}
-
         <fieldset className="prefs-menu__field">
           <legend>Tema</legend>
           <div className="prefs-segmented">
@@ -80,6 +69,41 @@ export function PreferencesMenu({ theme, navLayout, onTheme, onNavLayout }: Pref
             <label><input type="radio" name={`${panelId}-theme`} checked={theme === 'dark'} onChange={() => onTheme('dark')} /><span><Icon name="themeDark" />Oscuro</span></label>
           </div>
         </fieldset>
+
+        {onNavLayout && <fieldset className="prefs-menu__field">
+          <legend>Menú de módulos</legend>
+          <div className="prefs-layouts">
+            <label className="prefs-layout" title="La barra de siempre, con los módulos por nombre.">
+              <input type="radio" name={`${panelId}-nav`} checked={navLayout === 'top'} onChange={() => onNavLayout('top')} />
+              <span className="prefs-layout__art prefs-layout__art--top" aria-hidden="true"><i /><i /></span>
+              <strong>Arriba</strong>
+            </label>
+            <label className="prefs-layout" title="Íconos a la izquierda que se despliegan al pasar el cursor. En tablet y celular el menú sigue en ☰.">
+              <input type="radio" name={`${panelId}-nav`} checked={navLayout === 'rail'} onChange={() => onNavLayout('rail')} />
+              <span className="prefs-layout__art prefs-layout__art--rail" aria-hidden="true"><i /><i /><i /></span>
+              <strong>Al costado</strong>
+            </label>
+          </div>
+        </fieldset>}
+
+        <fieldset className="prefs-menu__field">
+          <legend>Tamaño del texto</legend>
+          <div className="prefs-segmented prefs-segmented--size">
+            {([['small', 'Pequeño', 'A'], ['normal', 'Normal', 'A'], ['large', 'Grande', 'A']] as const).map(([value, label, glyph]) =>
+              <label key={value} title={label}>
+                <input type="radio" name={`${panelId}-text`} aria-label={label} checked={textSize === value}
+                  onChange={() => { setTextSize(value); setTextSizeState(value) }} />
+                <span className={`prefs-size prefs-size--${value}`} aria-hidden="true">{glyph}</span>
+              </label>)}
+          </div>
+        </fieldset>
+
+        <label className="prefs-toggle">
+          <span><strong>Animaciones</strong><small>Movimiento en iconos, números y paneles.</small></span>
+          <input type="checkbox" role="switch" checked={motion === 'on'}
+            onChange={event => { const next = event.target.checked ? 'on' : 'off'; setMotion(next); setMotionState(next) }} />
+          <i aria-hidden="true" />
+        </label>
 
         <p className="prefs-menu__note">Se guardan en este navegador.</p>
       </div>}

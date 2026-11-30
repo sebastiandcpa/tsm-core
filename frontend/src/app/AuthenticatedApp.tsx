@@ -10,6 +10,8 @@ import '../styles/notifications.css'
 import '../styles/data.css'
 import '../styles/approved-design.css'
 import '../styles/mobile-nav.css'
+import '../styles/appbar-looks.css'
+import '../styles/rail-looks.css'
 
 function RouteErrorBoundary({ children }: { children: ReactNode }) {
   const { pathname } = useLocation()

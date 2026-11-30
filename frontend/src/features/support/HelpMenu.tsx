@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useSupportActions } from '../../shared/support/context'
-import { Icon, type IconName } from '../../shared/ui/Icon'
+import { Icon } from '../../shared/ui/Icon'
 
 export function HelpMenu({ canManage }: { canManage: boolean }) {
   const support = useSupportActions()
@@ -42,11 +42,6 @@ export function HelpMenu({ canManage }: { canManage: boolean }) {
     action()
   }
 
-  const item = (icon: IconName, label: string, hint: string) => <>
-    <span className="help-menu__icon" aria-hidden="true"><Icon name={icon} /></span>
-    <span className="help-menu__text"><strong>{label}</strong><small>{hint}</small></span>
-  </>
-
   return (
     <div className="help-menu">
       <button
@@ -64,21 +59,21 @@ export function HelpMenu({ canManage }: { canManage: boolean }) {
       </button>
       {open && <div ref={panelRef} id={panelId} className="help-menu__panel" role="group" aria-label="Ayuda">
         <p className="help-menu__title">Ayuda</p>
-        <button type="button" className="help-menu__item" onClick={() => run(() => support.openReport())}>
-          {item('bug', 'Reportar un problema', 'Algo no funciona, está lento o no carga.')}
-        </button>
-        <button type="button" className="help-menu__item" onClick={() => run(() => support.openReport({ type: 'MEJORA' }))}>
-          {item('idea', 'Proponer una mejora', 'Una idea para trabajar mejor.')}
-        </button>
+        <div className="help-menu__report">
+          <button type="button" className="help-menu__tile" onClick={() => run(() => support.openReport())}>
+            <Icon name="bug" /><span>Reportar un problema</span>
+          </button>
+          <button type="button" className="help-menu__tile" onClick={() => run(() => support.openReport({ type: 'MEJORA' }))}>
+            <Icon name="idea" /><span>Proponer una mejora</span>
+          </button>
+        </div>
         <button type="button" className="help-menu__item" onClick={() => run(support.startTour)}>
-          {item('forward', 'Ver el recorrido', 'Dónde está cada uno de tus módulos.')}
+          <Icon name="forward" /><span>Ver el recorrido</span>
         </button>
-        <Link className="help-menu__item" to="/profile?section=support" onClick={() => setOpen(false)}>
-          {item('message', 'Mis reportes', 'Estado y respuestas de lo que enviaste.')}
-        </Link>
-        {canManage && <Link className="help-menu__item" to="/settings?section=support" onClick={() => setOpen(false)}>
-          {item('settings', 'Bandeja de soporte', 'Atender lo que reporta el equipo.')}
-        </Link>}
+        <nav className="help-menu__links" aria-label="Seguimiento de reportes">
+          <Link to="/profile?section=support" onClick={() => setOpen(false)}>Mis reportes</Link>
+          {canManage && <Link to="/settings?section=support" onClick={() => setOpen(false)}>Bandeja de soporte</Link>}
+        </nav>
       </div>}
     </div>
   )

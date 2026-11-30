@@ -1,0 +1,94 @@
+/* Menú lateral (modo «rail»), variante «Plegable»: superficie blanca, módulo activo
+   en cápsula azul suave y, al pasar el cursor o enfocar, despliegue a 220 px con
+   nombres por encima del contenido. En reposo mide 64 px, así las tablas no pierden ancho. */
+
+@media (min-width: 1121px) {
+  :root[data-nav='rail'] :is(.appbar__menu, .appbar__brand) { background: var(--tsm-bg-surface); }
+  :root[data-nav='rail'] .appbar__menu {
+    width: var(--tsm-rail-width);
+    align-items: stretch;
+    padding-inline: 10px;
+    overflow: hidden;
+    border-right: 0;
+    box-shadow: 1px 0 0 var(--tsm-border), 8px 0 22px -20px rgb(16 24 40 / .5);
+    transition: width 180ms ease, box-shadow 180ms ease;
+  }
+  :root[data-nav='rail'] .appbar__menu:is(:hover, :focus-within) {
+    width: 220px;
+    overflow: visible;
+    box-shadow: 1px 0 0 var(--tsm-border), 12px 0 30px -14px rgb(16 24 40 / .35);
+  }
+
+  :root[data-nav='rail'] .nav-groups { width: 100%; }
+  :root[data-nav='rail'] .nav-groups > .nav-group { width: 100%; margin-inline: 0; padding-inline: 0; border-left: 0; }
+  :root[data-nav='rail'] .nav-groups > .nav-group:first-of-type { border-top-color: var(--tsm-border); }
+
+  :root[data-nav='rail'] .appbar__menu .appbar__item {
+    width: 100%;
+    height: 42px;
+    justify-content: flex-start;
+    gap: 12px;
+    padding: 0 12px;
+    border-radius: 9px;
+    color: var(--tsm-fg-muted);
+  }
+  :root[data-nav='rail'] .appbar__menu .appbar__item:hover { background: var(--tsm-bg-hover); color: var(--tsm-fg-default); }
+  :root[data-nav='rail'] .appbar__menu .appbar__item.is-active { background: var(--tsm-bg-selected); color: var(--tsm-fg-brand); }
+  :root[data-nav='rail'] .appbar__menu .appbar__item.is-active::after { display: none; }
+
+  :root[data-nav='rail'] .appbar__menu .appbar__item > span {
+    position: static;
+    flex: 1;
+    min-width: 0;
+    padding: 0;
+    overflow: hidden;
+    background: none;
+    color: inherit;
+    font-size: 13.5px;
+    font-weight: 600;
+    text-align: left;
+    text-overflow: ellipsis;
+    opacity: 0;
+    pointer-events: none;
+    transform: none;
+    transition: opacity 140ms ease;
+  }
+  :root[data-nav='rail'] .nav-group.is-open > .nav-group__trigger > span { display: block; }
+  :root[data-nav='rail'] .nav-group__chevron {
+    display: block; width: 14px; height: 14px; opacity: 0; transform: rotate(-90deg); transition: opacity 140ms ease;
+  }
+  :root[data-nav='rail'] .appbar__menu:is(:hover, :focus-within) .appbar__item > span { opacity: 1; }
+  :root[data-nav='rail'] .appbar__menu:is(:hover, :focus-within) .nav-group__chevron { opacity: .6; }
+
+  /* Misma cabecera que con el menú arriba: 64 px de alto, logo de 40 px a 16 px del borde,
+     y buscador, iconos y usuario con las mismas medidas. Así al alternar sólo se mueven los módulos. */
+  :root[data-nav='rail'] { --tsm-rail-width: 72px; --tsm-navbar-height: 64px; --tsm-header-height: 64px; }
+  :root[data-nav='rail'] .appbar__logo { height: 40px; }
+  :root[data-nav='rail'] .appbar__menu .appbar__item { padding-inline: 16px; }
+  :root[data-nav='rail'] .appbar__search { height: 40px; max-width: 300px; align-self: center; border-radius: 7px; }
+  :root[data-nav='rail'] :is(.appbar__search input, .appbar__who strong) { font-size: .875rem; }
+  :root[data-nav='rail'] .appbar__who small { font-size: .75rem; }
+  :root[data-nav='rail'] .appbar__right .appbar__icon svg { width: 19px; height: 19px; }
+  :root[data-nav='rail'] .appbar__user { position: relative; padding-inline-start: 12px; }
+  :root[data-nav='rail'] .appbar__user::before {
+    position: absolute; inset-block: 3px; inset-inline-start: 0; width: 1px; background: var(--tsm-border); content: '';
+  }
+  :root[data-nav='rail'] .appbar__user .appbar__avatar { width: 32px; height: 32px; }
+
+  /* Con el menú arriba el logo también queda a 16 px del borde, igual que centrado en el menú lateral. */
+  :root:not([data-nav='rail']) .appbar__shell { padding-left: 16px; }
+}
+
+/* Cambio entre menú arriba y al costado: cada módulo se traslada a su nuevo lugar
+   (nombres view-transition en AppSidebar); logo, herramientas y contenido se mueven aparte. */
+.appbar__brand { view-transition-name: tsm-brand; }
+.appbar__right { view-transition-name: tsm-appbar-tools; }
+.appbar__search { view-transition-name: tsm-appbar-search; }
+.app-main { view-transition-name: tsm-main; }
+.prefs-menu__panel { view-transition-name: tsm-prefs-panel; }
+::view-transition-group(*) { animation-duration: 420ms; animation-timing-function: cubic-bezier(.22, .8, .24, 1); }
+::view-transition-image-pair(*) { overflow: hidden; }
+::view-transition-old(*),
+::view-transition-new(*) { height: 100%; object-fit: none; object-position: left center; }
+::view-transition-old(root),
+::view-transition-new(root) { object-fit: fill; }

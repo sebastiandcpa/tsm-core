@@ -141,6 +141,19 @@ function useNotificationSummary() {
   return { state, refresh, patch }
 }
 
+function preferenceIcon(label: string): IconName {
+  const text = label.toLowerCase()
+  if (text.includes('foto')) return 'image'
+  if (text.includes('plano')) return 'ruler'
+  if (text.includes('document')) return 'document'
+  if (text.includes('venc') || text.includes('fin doc') || text.includes('fecha')) return 'calendar'
+  if (text.includes('mensaje')) return 'message'
+  if (text.includes('incidencia')) return 'warning'
+  if (text.includes('reporte')) return 'help'
+  if (text.includes('asistencia') || text.includes('personal')) return 'people'
+  return 'bell'
+}
+
 export function NotificationCenter() {
   const { state, refresh, patch } = useNotificationSummary()
   const [open, setOpen] = useState(false)
@@ -584,14 +597,16 @@ function SubscriptionSettings() {
     {actionError && <p className="notifications__banner is-error" role="alert">{actionError.message}</p>}
     {optional.length > 0 && <section className="notifications__group" aria-label="Opcionales">
       <h3 className="notifications__day">Puedes activarlos o silenciarlos</h3>
+      <p className="notifications__prefs-intro">Se aplican a todas las OT que puedes ver.</p>
       <ul className="notifications__prefs">
         {optional.map((category) => {
           const key = `${category.category}:global`
           return <li key={category.category}>
             <div className="notifications__pref-row">
-              <span>
+              <span className="notifications__pref-icon" aria-hidden="true"><Icon name={preferenceIcon(category.label)} /></span>
+              <span className="notifications__pref-label">
                 <strong>{category.label}</strong>
-                <small>{category.scope === 'order' ? 'En todas las OT que puedes ver' : 'Aviso general'}</small>
+                {category.scope !== 'order' && <small>Aviso general</small>}
               </span>
               <label className="notifications__switch">
                 <input
@@ -627,12 +642,9 @@ function SubscriptionSettings() {
     </section>}
     {mandatory.length > 0 && <section className="notifications__group" aria-label="Obligatorios">
       <h3 className="notifications__day">Siempre te llegan</h3>
-      <ul className="notifications__prefs">
+      <ul className="notifications__fixed" aria-label="Avisos obligatorios">
         {mandatory.map((category) => <li key={category.category}>
-          <div className="notifications__pref-row">
-            <span><strong>{category.label}</strong></span>
-            <span className="notifications__pref-fixed">Obligatorio</span>
-          </div>
+          <Icon name={preferenceIcon(category.label)} /><span>{category.label}</span>
         </li>)}
       </ul>
     </section>}

@@ -217,3 +217,30 @@
 
 @keyframes mobile-sheet-up { from { transform: translateY(100%); } }
 @keyframes mobile-sheet-fade { from { opacity: 0; } }
+
+/* Celular: el «Menú · módulo» y la búsqueda suben a la barra superior, al costado del logo,
+   para dejar libre la parte de abajo a las tablas y botones de cada pantalla. */
+@media (max-width: 560px) {
+  .app-shell.has-dock { --tsm-dock-height: 0px; }
+  .mobile-dock {
+    top: 0;
+    bottom: auto;
+    left: 62px;
+    right: 96px;
+    z-index: 41;
+    height: var(--tsm-navbar-height, 56px);
+    align-items: center;
+    gap: 6px;
+    padding: 0;
+    border-top: 0;
+    background: transparent;
+  }
+  .mobile-dock__menu { height: 40px; gap: 8px; padding: 0 8px 0 10px; border-radius: 9px; }
+  .mobile-dock__menu > svg { width: 17px; height: 17px; }
+  .mobile-dock__menu small { font-size: 10px; line-height: 1.1; }
+  .mobile-dock__menu strong { font-size: 13px; line-height: 1.2; }
+  .mobile-dock__menu > .mobile-dock__chevron { width: 15px; height: 15px; transform: rotate(180deg); }
+  .mobile-dock__search { width: 40px; height: 40px; border-radius: 9px; }
+  .mobile-dock__search svg { width: 17px; height: 17px; }
+  .app-shell.has-dock .app-main { padding-bottom: 24px; }
+}

@@ -1,0 +1,18 @@
+/* Preferencias de interfaz elegidas por cada persona en Preferencias (no las del sistema operativo). */
+
+/* Animaciones desactivadas: todo llega a su estado final sin moverse. */
+:root[data-motion='off'] *,
+:root[data-motion='off'] *::before,
+:root[data-motion='off'] *::after {
+  animation-duration: .01ms !important;
+  animation-delay: 0s !important;
+  animation-iteration-count: 1 !important;
+  /* Sin transiciones en absoluto: acortarlas haría que cualquier cambio de estilo
+     (incluso los que normalmente no se animan) pase por cuadros intermedios. */
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+
+/* Tamaño del texto: escala toda la interfaz para que textos, iconos y espacios crezcan juntos. */
+:root[data-text-size='small'] { zoom: .92; }
+:root[data-text-size='large'] { zoom: 1.1; }
