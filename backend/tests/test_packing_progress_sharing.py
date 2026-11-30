@@ -21,6 +21,9 @@ VIEW = '/api/v1/shared/order-progress'
 def bearer(token):
     return {'Authorization': f'Bearer {token}'}
 
+def invitation_header(invitation):
+    return {'X-OT-Invitation': invitation}
+
 
 def link_path(ids):
     return f"/api/v1/production/orders/{ids['ot']}/avance/acceso"
@@ -33,7 +36,7 @@ def publish(office, ids, names=('Juan', 'María', 'Julián')):
 
 
 def enter(client, invitation, name, **kwargs):
-    return client.post(VIEW + '/session', headers={**bearer(invitation), 'User-Agent': 'Test browser'}, json={'name': name}, **kwargs)
+    return client.post(VIEW + '/session', headers={**invitation_header(invitation), 'User-Agent': 'Test browser'}, json={'name': name}, **kwargs)
 
 
 def test_named_order_access_audits_login_and_separates_plant_writes(app, ids, login):
@@ -64,13 +67,24 @@ def test_named_order_access_audits_login_and_separates_plant_writes(app, ids, lo
     start = {**command(rows=[{'id': excluded['id'], 'included': False}]), 'date': (plant_day() - timedelta(days=1)).isoformat()}
     assert office.post(base, json=start).status_code == 200
     invite = publish(office, ids)
+    assert order_progress_access.INVITATION_CODE.fullmatch(invite)
     assert office.get(link_path(ids)).json['data']['token'] == invite
     assert publish(office, ids) == invite
-    assert visitor.get(VIEW, headers=bearer(invite)).status_code == 401
-    assert enter(visitor, invite, 'Pedro').status_code == 403
+    customer = invitation_header(invite)
+    assert visitor.get(VIEW, headers=customer).status_code == 401
+    denied = enter(visitor, invite, 'Pedro')
+    assert denied.status_code == 403
+    assert denied.json['error']['message'] == 'Ese nombre no tiene autorización para ver los detalles de esta OT.'
     login_result = enter(visitor, invite, '  mArIa  ', environ_overrides={'REMOTE_ADDR': '203.0.113.34'})
     assert login_result.status_code == 201, login_result.json
-    customer = bearer(login_result.json['token'])
+    assert login_result.json == {'data': {}}
+    cookie_header = login_result.headers['Set-Cookie']
+    assert all(attribute in cookie_header for attribute in ('HttpOnly', 'SameSite=Strict', f'Path={VIEW}'))
+    cookie = visitor.get_cookie(order_progress_access.cookie_name(invite), path=VIEW)
+    with app.test_client() as other_browser:
+        assert other_browser.get(VIEW, headers=customer).status_code == 401
+        assert other_browser.get(VIEW, headers={**customer, **bearer(cookie.value)}).status_code == 401
+    assert visitor.get(VIEW, headers=invitation_header('A' * 32)).status_code == 401
     visible = visitor.get(VIEW, headers=customer)
     assert visible.status_code == 200 and visible.headers['Cache-Control'] == 'no-store'
     assert visible.json['data']['name'] == 'María'
@@ -121,13 +135,18 @@ def test_named_order_access_audits_login_and_separates_plant_writes(app, ids, lo
     with app.app_context():
         event = PackingProgressEvent.query.filter_by(version=2).one()
         assert event.actor_name == 'Encargada' and event.actor_id is None and event.share_link_id is not None
-        assert OrderProgressSession.query.one().token_digest != login_result.json['token']
+        assert OrderProgressSession.query.one().token_digest == sha256(cookie.value.encode()).hexdigest()
 
     assert publish(office, ids, ['Juan']) == invite
     assert visitor.get(VIEW, headers=customer).status_code == 401
     assert publish(office, ids, ['Juan', 'María']) == invite
     assert visitor.get(VIEW, headers=customer).status_code == 401
     assert enter(visitor, invite, 'Juan').status_code == 201
+    with app.app_context():
+        legacy = order_progress_access._serializer().dumps([ids['ot'], invite])
+    with app.test_client() as legacy_browser:
+        assert enter(legacy_browser, legacy, 'Juan').status_code == 201
+        assert legacy_browser.get(VIEW, headers=invitation_header(legacy)).status_code == 200
 
 
 def test_one_order_link_lists_packings_and_reports_and_can_end_access(app, ids, login):
@@ -146,7 +165,8 @@ def test_one_order_link_lists_packings_and_reports_and_can_end_access(app, ids, 
     assert office.post(path({**ids, 'packing_list': second_id}), json={**command(), 'date': day}).status_code == 200
     grant(app, ids, keys=('produccion_oficina', 'administrador_sistema'))
     invite = publish(office, ids)
-    customer = bearer(enter(visitor, invite, 'Julián').json['token'])
+    assert enter(visitor, invite, 'Julián').status_code == 201
+    customer = invitation_header(invite)
     report = dict(action='save_report', date=day)
     management = base + '/sharing'
     assert office.post(management, json={**report, 'url': 'https://drive.google.com.example/file/d/AAA'}).status_code == 400
@@ -158,15 +178,15 @@ def test_one_order_link_lists_packings_and_reports_and_can_end_access(app, ids, 
     assert data['reports'] == [{'date': day, 'url': url}]
     assert visitor.post(VIEW + '/logout', headers=customer, json={}).status_code == 200
     assert visitor.get(VIEW, headers=customer).status_code == 401
-    expired = bearer(enter(visitor, invite, 'Juan').json['token'])
+    assert enter(visitor, invite, 'Juan').status_code == 201
     with app.app_context():
         latest = OrderProgressSession.query.order_by(OrderProgressSession.id.desc()).first()
         latest.expires_at = utc_now() - timedelta(seconds=1)
         db.session.commit()
-    assert visitor.get(VIEW, headers=expired).status_code == 401
-    live = bearer(enter(visitor, invite, 'Juan').json['token'])
+    assert visitor.get(VIEW, headers=customer).status_code == 401
+    assert enter(visitor, invite, 'Juan').status_code == 201
     assert office.post(link_path(ids), json={'action': 'revoke'}).status_code == 200
-    assert visitor.get(VIEW, headers=live).status_code == 401
+    assert visitor.get(VIEW, headers=customer).status_code == 401
     assert enter(visitor, invite, 'Juan').status_code == 404
     assert publish(office, ids) != invite
 
@@ -184,7 +204,8 @@ def test_invitation_and_sessions_expire_three_days_after_issue(app, ids, login, 
 
     now = expires_at - timedelta(seconds=1)
     assert publish(office, ids, ('Juan', 'María')) == invite
-    customer = bearer(enter(visitor, invite, 'Juan').json['token'])
+    assert enter(visitor, invite, 'Juan').status_code == 201
+    customer = invitation_header(invite)
     with app.app_context():
         assert OrderProgressSession.query.one().expires_at == expires_at
     visible = visitor.get(VIEW, headers=customer)

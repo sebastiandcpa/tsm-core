@@ -17,6 +17,7 @@ const router = createBrowserRouter([
   { path: '/avance-compartido', element: <Suspense fallback={null}><SharedPackingProgressPage /></Suspense> },
   { path: '/avance-ot', element: <Suspense fallback={null}><SharedOrderProgressPage /></Suspense> },
   { path: '/detalle-ot', element: <Suspense fallback={null}><SharedOrderProgressPage /></Suspense> },
+  { path: '/o', element: <Suspense fallback={null}><SharedOrderProgressPage /></Suspense> },
   { path: '*', element: <App /> },
 ])
 

@@ -1,18 +1,20 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Link, useLocation } from 'react-router-dom'
-import { PreferencesMenu } from '../../app/layouts/PreferencesMenu'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import logoLight from '../../assets/tsm-core-logo-light.png'
 import logoDark from '../../assets/tsm-core-logo-dark.png'
 import { ApiClientError } from '../../shared/api/client'
 import { getTheme, setTheme, type Theme } from '../../shared/theme'
 import { LoadingState } from '../../shared/ui/PageState'
-import { Icon } from '../../shared/ui/Icon'
+import { Icon, type IconName } from '../../shared/ui/Icon'
 import { Modal } from '../../shared/ui/Modal'
-import { OrderDetailActivity, OrderDetailHeader, OrderDetailIndicators, OrderDetailPhoto, OrderDetailPhotoViewer, OrderDetailReview, OrderDetailTabs, orderDetailTabs, type OrderDetailSection } from '../orders/components/OrderDetailChrome'
+import { SectionHeading } from '../../shared/ui/SectionHeading'
+import { StatusBadge } from '../../shared/ui/StatusBadge'
+import { OrderDetailHeader, OrderDetailIndicators, OrderDetailPhoto, OrderDetailPhotoViewer, OrderDetailReview, OrderDetailTabs, orderDetailTabs, type OrderDetailSection } from '../orders/components/OrderDetailChrome'
+import { OrderMotionIcon } from '../orders/components/OrderMotionIcon'
 import { OrderPackingSheet } from '../orders/components/OrderPackingProgress'
-import { SharedReportMasthead, reportClock } from './components/SharedProgressReport'
+import { reportClock } from './components/SharedProgressReport'
 import {
-  plantDate, readSharedOrderCover, readSharedOrderDetail, readSharedOrderProgress,
+  orderSharedPagePath, plantDate, readSharedOrderCover, readSharedOrderDetail, readSharedOrderProgress,
   startOrderProgressSession, type SharedOrderDetail, type SharedOrderEvent, type SharedOrderProgress,
 } from './packingProgress'
 import './packing-progress.css'
@@ -20,18 +22,45 @@ import './shared-packing-progress.css'
 import '../../styles/order-document-workspace.css'
 import '../../styles/shell.css'
 import '../orders/orderWorkspaceRefresh.css'
+import './shared-order-progress.css'
 
+const invitationKey = 'tsm:ot-guest-invitation'
 export default function SharedOrderProgressPage() {
-  const invitation = useLocation().hash.slice(1)
-  return <OrderConsultation key={invitation} invitation={invitation} />
+  const { hash } = useLocation()
+  const navigate = useNavigate()
+  const [remembered, setRemembered] = useState(() => {
+    try { return sessionStorage.getItem(invitationKey) ?? '' } catch { return '' }
+  })
+  useEffect(() => {
+    try {
+      for (let index = sessionStorage.length - 1; index >= 0; index--) {
+        const key = sessionStorage.key(index)
+        if (key?.startsWith('tsm:order-progress:')) sessionStorage.removeItem(key)
+      }
+    } catch { /* The guest can still use the current tab. */ }
+  }, [])
+  const invitation = hash ? hash.slice(1) : remembered
+  return <OrderConsultation key={invitation} invitation={invitation} resume={!hash && !!remembered}
+    onAuthorized={() => {
+      setRemembered(invitation)
+      try { sessionStorage.setItem(invitationKey, invitation) } catch { /* Retain only the reference in memory. */ }
+      navigate(orderSharedPagePath, { replace: true })
+    }} />
 }
 
-function OrderConsultation({ invitation }: { invitation: string }) {
-  const storageKey = `tsm:order-progress:${invitation}`
+function GuestThemeToggle({ theme, onChange }: { theme: Theme; onChange: (theme: Theme) => void }) {
+  const dark = theme === 'dark'
+  return <button type="button" className="button button--secondary ot-guest-theme"
+    aria-label="Tema oscuro" aria-pressed={dark} title={dark ? 'Encender tema claro' : 'Apagar tema claro'}
+    onClick={() => onChange(dark ? 'light' : 'dark')}><OrderMotionIcon name="idea" /></button>
+}
+
+function OrderConsultation({ invitation, resume, onAuthorized }: {
+  invitation: string; resume: boolean; onAuthorized: () => void
+}) {
   const [name, setName] = useState('')
-  const [token, setToken] = useState(() => {
-    try { return invitation ? sessionStorage.getItem(storageKey) ?? '' : '' } catch { return '' }
-  })
+  const [authorized, setAuthorized] = useState(resume)
+  const [theme, setThemeState] = useState<Theme>(getTheme)
   const [data, setData] = useState<SharedOrderProgress | null>(null)
   const [detail, setDetail] = useState<SharedOrderDetail | null>(null)
   const [packingId, setPackingId] = useState<number | null>(null)
@@ -41,29 +70,28 @@ function OrderConsultation({ invitation }: { invitation: string }) {
   const [busy, setBusy] = useState(false)
   const [reload, setReload] = useState(0)
 
-  function remember(value: string) {
-    try {
-      if (value) sessionStorage.setItem(storageKey, value)
-      else sessionStorage.removeItem(storageKey)
-    } catch { /* Memory still supports a session if browser storage is disabled. */ }
-    if (!value) { setData(null); setDetail(null); setDetailError('') }
-    setToken(value)
+  function resetSession() {
+    setData(null); setDetail(null); setDetailError(''); setAuthorized(false)
+  }
+
+  function changeTheme(next: Theme) {
+    setTheme(next); setThemeState(next)
   }
 
   useEffect(() => {
-    if (!token) return
+    if (!authorized) return
     setDetailError('')
     let pending: AbortController | null = null
     function load() {
       if (pending) return
       const controller = new AbortController()
       pending = controller
-      readSharedOrderDetail(token, controller.signal).then(result => {
+      readSharedOrderDetail(invitation, controller.signal).then(result => {
         if (!controller.signal.aborted) { setDetail(result.data); setDetailError('') }
       }).catch(reason => {
         if (controller.signal.aborted) return
         if (reason instanceof ApiClientError && reason.status === 401) {
-          remember('')
+          resetSession()
           setError(reason.message)
         } else setDetailError(reason instanceof Error ? reason.message : 'No se pudo cargar el detalle de la OT.')
       }).finally(() => { pending = null })
@@ -71,21 +99,21 @@ function OrderConsultation({ invitation }: { invitation: string }) {
     load()
     const timer = window.setInterval(() => { if (!document.hidden) load() }, 60_000)
     return () => { pending?.abort(); window.clearInterval(timer) }
-  }, [token, reload])
+  }, [authorized, invitation, reload])
 
   useEffect(() => {
-    if (!token) return
+    if (!authorized) return
     let pending: AbortController | null = null
     function load() {
       if (pending) return
       const controller = new AbortController()
       pending = controller
-      readSharedOrderProgress(token, packingId, date, controller.signal).then(result => {
+      readSharedOrderProgress(invitation, packingId, date, controller.signal).then(result => {
         if (!controller.signal.aborted) { setData(result.data); setError('') }
       }).catch(reason => {
         if (controller.signal.aborted) return
         if (reason instanceof ApiClientError && reason.status === 401) {
-          setData(null); remember('')
+          resetSession()
         }
         setError(reason instanceof Error ? reason.message : 'No se pudo consultar el avance.')
       }).finally(() => { pending = null })
@@ -93,64 +121,74 @@ function OrderConsultation({ invitation }: { invitation: string }) {
     load()
     const timer = window.setInterval(() => { if (!document.hidden) load() }, 15_000)
     return () => { pending?.abort(); window.clearInterval(timer) }
-  }, [token, packingId, date, reload])
+  }, [authorized, invitation, packingId, date, reload])
 
   async function enter(event: FormEvent) {
     event.preventDefault()
     if (!invitation || busy || !name.trim()) return
     setBusy(true); setError('')
     try {
-      const result = await startOrderProgressSession(invitation, name.trim())
-      setPackingId(null); setDate(''); remember(result.token)
+      await startOrderProgressSession(invitation, name.trim())
+      setPackingId(null); setDate(''); setAuthorized(true); onAuthorized()
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'No se pudo iniciar la sesión.')
     } finally { setBusy(false) }
   }
 
-  if (token && data && detail) return <SharedDetail token={token} name={data.name} detail={detail} data={data}
-    date={date} onDate={setDate} onPacking={setPackingId} error={error} />
+  if (authorized && data && detail) return <SharedDetail invitation={invitation} name={data.name} detail={detail} data={data}
+    date={date} onDate={setDate} onPacking={setPackingId} error={error} theme={theme} onTheme={changeTheme} />
 
   const loadingError = detailError || error
-  return <main className="shared-progress progress-sheet progress-sheet--login">
-    <SharedReportMasthead title="Consulta de la OT" context="Acceso compartido" />
-    {!token ? <section className="progress-sheet__section">
-      <h2>Ingresa tu nombre</h2>
-      {invitation ? <form className="progress-sheet__section-body" onSubmit={enter}>
-        <label className="field"><span>Nombre tal como se registró para esta OT</span>
-          <input type="text" name="name" autoComplete="name" value={name} maxLength={120} required onChange={event => setName(event.target.value)} />
+  return <main className="ot-guest-entry" aria-labelledby="ot-guest-entry-title">
+    <section className="ot-guest-entry__panel">
+      <header><img src={theme === 'dark' ? logoDark : logoLight} alt="TSM Core" />
+        <GuestThemeToggle theme={theme} onChange={changeTheme} /></header>
+      <h1 id="ot-guest-entry-title">Consulta de OT</h1>
+      {!authorized && invitation ? <form onSubmit={enter}>
+        <label className="field"><span>Ingresa tu nombre real</span>
+          <input type="text" name="name" autoComplete="name" value={name} maxLength={120} required
+            aria-invalid={!!loadingError} aria-describedby={loadingError ? 'ot-guest-entry-error' : undefined}
+            onChange={event => { setName(event.target.value); setError('') }} />
         </label>
-        <p>Al ingresar se registran tu nombre, la hora, la dirección IP y el navegador.</p>
+        {loadingError && <p id="ot-guest-entry-error" role="alert" className="ot-guest-entry__error">{loadingError}</p>}
         <button type="submit" className="button button--primary" disabled={busy || !name.trim()}>{busy ? 'Ingresando…' : 'Ver detalle de la OT'}</button>
-      </form> : <p>Abre el enlace completo que te enviaron.</p>}
-    </section> : loadingError ? <button type="button" className="button button--secondary" onClick={() => setReload(value => value + 1)}>Reintentar</button> : <LoadingState label="Cargando detalle de la OT" />}
-    {loadingError && <p role="alert" className="progress-sheet__error">{loadingError}</p>}
+      </form> : authorized ? (loadingError ? <>
+        <p role="alert" className="ot-guest-entry__error">{loadingError}</p>
+        <button type="button" className="button button--secondary" onClick={() => setReload(value => value + 1)}>Reintentar</button>
+      </> : <LoadingState label="Cargando detalle de la OT" />) : <p>Abre el enlace que te enviaron para consultar la OT.</p>}
+      <footer><span>¿Tienes una cuenta activa?</span> <Link to="/login">Iniciar sesión</Link></footer>
+    </section>
   </main>
 }
 
-function SharedDetail({ token, name, detail, data, date, onDate, onPacking, error }: {
-  token: string; name: string; detail: SharedOrderDetail; data: SharedOrderProgress; date: string
+function SharedDetail({ invitation, name, detail, data, date, onDate, onPacking, error, theme, onTheme }: {
+  invitation: string; name: string; detail: SharedOrderDetail; data: SharedOrderProgress; date: string
   onDate: (value: string) => void; onPacking: (value: number) => void; error: string
+  theme: Theme; onTheme: (theme: Theme) => void
 }) {
-  const [theme, setThemeState] = useState<Theme>(getTheme)
   const [section, setSection] = useState<OrderDetailSection>(data.progress ? 'progress' : 'summary')
   const [coverUrl, setCoverUrl] = useState('')
-  const [modal, setModal] = useState<{ type: 'cover' | 'messages' | 'notices'; trigger: HTMLButtonElement } | null>(null)
+  const [modal, setModal] = useState<{ type: 'cover' | 'messages'; trigger: HTMLButtonElement } | null>(null)
   useEffect(() => {
     if (detail.cover == null) return
     const controller = new AbortController()
     let url = ''
-    readSharedOrderCover(token, controller.signal).then(blob => {
+    readSharedOrderCover(invitation, controller.signal).then(blob => {
       if (!blob || controller.signal.aborted) return
       url = URL.createObjectURL(blob)
       setCoverUrl(url)
     }).catch(() => {})
     return () => { controller.abort(); if (url) URL.revokeObjectURL(url); setCoverUrl('') }
-  }, [token, detail.cover?.version])
+  }, [invitation, detail.cover?.version])
 
   const indicators = { progress: detail.progress, lots: detail.lots, completed: detail.completed,
     total: detail.total, personnel: detail.personnel.length }
   const review = <OrderDetailReview statistics={<OrderDetailIndicators {...indicators} packing={detail.packing} />}
-    history={<SharedEvents events={detail.history} empty="Sin cambios registrados." />} />
+    history={<SharedEvents events={detail.history} empty="Sin cambios registrados." />}
+    leading={<button type="button" className="button button--secondary" aria-haspopup="dialog"
+      aria-label="Mensajería" title="Mensajería" onClick={event => setModal({ type: 'messages', trigger: event.currentTarget })}>
+      <OrderMotionIcon name="message" />
+    </button>} />
   const progress = <section className="ot-progress" aria-labelledby="shared-packing-title">
     <div className="ot-progress__toolbar">
       <h2 id="shared-packing-title">Packing list</h2>
@@ -173,18 +211,12 @@ function SharedDetail({ token, name, detail, data, date, onDate, onPacking, erro
     <header className="ot-workspace__guest-bar">
       <div className="ot-workspace__guest-brand"><img src={theme === 'dark' ? logoDark : logoLight} alt="TSM Core" /> <span>Consulta de OT</span></div>
       <div className="ot-workspace__guest-actions">
-        <PreferencesMenu theme={theme} onTheme={next => { setTheme(next); setThemeState(next) }} />
-        <OrderDetailActivity>{launch => <>
-          <button type="button" className="button button--secondary" aria-haspopup="dialog"
-            onClick={() => launch(trigger => setModal({ type: 'notices', trigger }))}><Icon name="bell" /> Avisos</button>
-          <button type="button" className="button button--secondary" aria-haspopup="dialog"
-            onClick={() => launch(trigger => setModal({ type: 'messages', trigger }))}><Icon name="message" /> Mensajería</button>
-        </>}</OrderDetailActivity>
+        <GuestThemeToggle theme={theme} onChange={onTheme} />
         <div className="ot-workspace__guest-identity">
           <span aria-hidden="true" className="ot-workspace__guest-avatar">{name.trim().charAt(0).toLocaleUpperCase('es')}</span>
           <span><strong>{name}</strong><small>Invitado</small></span>
         </div>
-        <Link className="button button--secondary" to="/login">Iniciar sesión</Link>
+        <Link className="button button--primary" to="/login">Iniciar sesión</Link>
       </div>
     </header>
     <main className="page-stack ot-detail ot-workspace ot-workspace--shared" aria-labelledby="order-title">
@@ -203,11 +235,13 @@ function SharedDetail({ token, name, detail, data, date, onDate, onPacking, erro
     {error && <p role="alert" className="progress-sheet__error">{error}</p>}
     {modal?.type === 'cover' && coverUrl && <OrderDetailPhotoViewer src={coverUrl} description="Foto de referencia de la OT"
       trigger={modal.trigger} onClose={() => setModal(null)} />}
-    {modal && modal.type !== 'cover' && <Modal label={modal.type === 'notices' ? 'Avisos' : 'Mensajería'}
+    {modal?.type === 'messages' && <Modal label="Mensajería"
       returnFocus={modal.trigger} onClose={() => setModal(null)} closeOnBackdrop dialogClassName="ot-workspace__cover-dialog">
-      <button type="button" className="button button--secondary" onClick={() => setModal(null)}>Cerrar</button>
-      <SharedEvents events={modal.type === 'notices'
-        ? detail.messages.filter(event => event.important) : detail.messages} empty={modal.type === 'notices' ? 'Sin avisos para esta OT.' : 'Sin mensajes para esta OT.'} />
+      <div className="ot-workspace__dialog-header"><h2>Mensajería</h2>
+        <button type="button" className="button button--secondary" aria-label="Cerrar" onClick={() => setModal(null)}><Icon name="close" /></button>
+      </div>
+      <SharedEvents events={detail.messages} empty="Sin mensajes para esta OT." />
+      <p className="ot-guest-message-note">¿Tienes una cuenta activa? <Link to="/login">Inicia sesión</Link> para escribir.</p>
     </Modal>}
     </main>
   </>
@@ -220,44 +254,63 @@ function SharedEvents({ events, empty }: { events: SharedOrderEvent[]; empty: st
   </li>)}</ul> : <p>{empty}</p>
 }
 
-function SharedFiles({ files, empty }: { files: Array<{ id: number; name: string; url: string | null }>; empty: string }) {
-  return files.length ? <ul className="ot-workspace__published-list">{files.map(file => <li key={file.id}>
-    <span>{file.name}</span>{file.url && <a href={file.url} target="_blank" rel="noreferrer">Abrir en Drive</a>}
-  </li>)}</ul> : <p>{empty}</p>
+function SharedEmpty({ icon, text }: { icon: IconName; text: string }) {
+  return <div className="ot-guest-empty"><Icon name={icon} /><p>{text}</p></div>
+}
+
+function SharedFiles({ files, empty, icon = 'document' }: {
+  files: Array<{ id: number; name: string; url: string | null; date?: string | null }>
+  empty: string; icon?: 'document' | 'image'
+}) {
+  return files.length ? <ul className="ot-guest-files">{files.map(file => <li key={file.id}>
+    <span className="ot-guest-files__icon"><Icon name={icon} /></span>
+    <span><strong>{file.name}</strong>{file.date && <time dateTime={file.date}>{file.date}</time>}</span>
+    {file.url && <a className="button button--secondary" href={file.url} target="_blank" rel="noreferrer">
+      <OrderMotionIcon name="external" />Abrir en Drive
+    </a>}
+  </li>)}</ul> : <SharedEmpty icon={icon} text={empty} />
 }
 
 function SharedSection({ section, detail, reports }: {
   section: OrderDetailSection; detail: SharedOrderDetail; reports: SharedOrderProgress['reports']
 }) {
-  const title = orderDetailTabs.find(tab => tab.id === section)?.label
-  return <section className="ot-workspace__published">
-    <h2>{title}</h2>
+  const entry = orderDetailTabs.find(tab => tab.id === section)
+  if (!entry) return null
+  return <section className="ot-guest-content" aria-labelledby="ot-guest-section-title">
+    <SectionHeading id="ot-guest-section-title" title={entry.label} icon={entry.icon} variant="inset" />
     {section === 'summary' && <>
-      <dl className="ot-workspace__published-list">
+      <dl className="ot-guest-facts">
         <div><dt>Suministro</dt><dd>{detail.description || '—'}</dd></div>
         <div><dt>Cliente</dt><dd>{detail.client || '—'}</dd></div>
         <div><dt>Inicio documental</dt><dd>{detail.start ?? '—'}</dd></div>
         <div><dt>Término documental</dt><dd>{detail.end ?? '—'}</dd></div>
       </dl>
-      <SharedFiles files={detail.documents.filter(file => file.category === 'origen')} empty="Sin documento de origen publicado." />
+      <section className="ot-guest-subsection"><h3>Documento de origen</h3>
+        <SharedFiles files={detail.documents.filter(file => file.category === 'origen')} empty="Sin documento de origen publicado." />
+      </section>
     </>}
-    {section === 'photos' && <>
-      <SharedFiles files={detail.photos} empty="Sin fotografías publicadas." />
-      <h3>Reportes fotográficos</h3>
-      <SharedFiles files={reports.map((report, index) => ({ id: index, name: report.date, url: report.url }))}
-        empty="No hay reporte fotográfico para esta fecha." />
-    </>}
-    {section === 'personnel' && (detail.personnel.length ? <ul className="ot-workspace__published-list">{detail.personnel.map(person => <li key={person.name}>
-      <strong>{person.name}</strong><span>{person.processes}</span>
-    </li>)}</ul> : <p>Sin personal asignado.</p>)}
-    {section === 'labor' && (detail.labor ? <dl className="ot-workspace__published-list">
+    {section === 'photos' && <div className="ot-guest-photo-sections">
+      <section className="ot-guest-subsection"><h3>Evidencia fotográfica</h3>
+        <SharedFiles files={detail.photos} icon="image" empty="Sin fotografías publicadas." />
+      </section>
+      <section className="ot-guest-subsection"><h3>Reportes fotográficos</h3>
+        <SharedFiles files={reports.map((report, index) => ({ id: index, name: report.date, url: report.url }))}
+          empty="No hay reporte fotográfico para esta fecha." />
+      </section>
+    </div>}
+    {section === 'personnel' && (detail.personnel.length ? <div className="ot-guest-personnel"><table>
+      <thead><tr><th scope="col">Persona</th><th scope="col">Procesos</th></tr></thead><tbody>
+        {detail.personnel.map(person => <tr key={person.name}><th scope="row">{person.name}</th><td>{person.processes || '—'}</td></tr>)}
+      </tbody></table></div> : <SharedEmpty icon="people" text="Sin personal asignado." />)}
+    {section === 'labor' && (detail.labor ? <dl className="ot-guest-facts ot-guest-facts--metrics">
       <div><dt>Horas registradas</dt><dd>{detail.labor.hours.toLocaleString('es-PE')} h</dd></div>
       <div><dt>Días con tareo</dt><dd>{detail.labor.days}</dd></div>
-    </dl> : <p>Sin horas publicadas.</p>)}
+    </dl> : <SharedEmpty icon="clock" text="Sin horas publicadas." />)}
     {section === 'plans' && <SharedFiles files={detail.documents.filter(file => file.category === 'planos')} empty="Sin planos publicados." />}
     {section === 'other' && <SharedFiles files={detail.documents.filter(file => file.category === 'otros')} empty="Sin otros documentos publicados." />}
-    {section === 'incidents' && (detail.incidents.length ? <ul className="ot-workspace__published-list">{detail.incidents.map(incident => <li key={incident.id}>
-      <strong>{incident.description}</strong><span>{[incident.state, incident.component_code, incident.reported_at && reportClock(incident.reported_at)].filter(Boolean).join(' · ')}</span>
-    </li>)}</ul> : <p>Sin incidencias registradas.</p>)}
+    {section === 'incidents' && (detail.incidents.length ? <ul className="ot-guest-incidents">{detail.incidents.map(incident => <li key={incident.id}>
+      <div><strong>{incident.description}</strong><small>{[incident.component_code, incident.reported_at && reportClock(incident.reported_at)].filter(Boolean).join(' · ')}</small></div>
+      <StatusBadge status={incident.state} />
+    </li>)}</ul> : <SharedEmpty icon="warning" text="Sin incidencias registradas." />)}
   </section>
 }

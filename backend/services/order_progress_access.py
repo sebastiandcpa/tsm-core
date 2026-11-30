@@ -22,6 +22,7 @@ LINK_DURATION = timedelta(days=3)
 SESSION_DURATION = timedelta(hours=12)
 EXPIRED_LINK = 'Este enlace de la OT venció. Solicita uno nuevo al administrador.'
 DRIVE_ID = re.compile(r'[A-Za-z0-9_-]{1,200}')
+INVITATION_CODE = re.compile(r'[A-Za-z0-9_-]{32}')
 
 
 def _expires_at(link):
@@ -37,6 +38,21 @@ def _order(order_id, *, lock=False):
 
 def _serializer():
     return URLSafeSerializer(current_app.secret_key, salt='tsm-order-progress-link-v1')
+
+
+def _invitation_claim(invitation):
+    if INVITATION_CODE.fullmatch(invitation):
+        return None, invitation
+    if len(invitation) > 200:
+        raise ValueError
+    order_id, nonce = _serializer().loads(invitation)
+    if type(order_id) is not int or not isinstance(nonce, str):
+        raise ValueError
+    return order_id, nonce
+
+
+def cookie_name(invitation):
+    return 'tsm_ot_guest_' + sha256(invitation.encode()).hexdigest()[:24]
 
 
 def _name(value):
@@ -68,7 +84,7 @@ def settings(order_id):
     expired = bool(expires_at and expires_at <= utc_now() and link.revoked_at is None)
     active = bool(link and link.revoked_at is None and not expired)
     return dict(active=active, expired=expired, expires_at=_iso(expires_at), names=link.names if link else [],
-                token=_serializer().dumps([order_id, link.nonce]) if active else None)
+                token=link.nonce if active else None)
 
 
 def manage(order_id, payload, actor):
@@ -123,11 +139,13 @@ def audit(order_id):
 
 def start(invitation, payload, remote_addr, user_agent):
     try:
-        order_id, nonce = _serializer().loads(invitation)
-        if type(order_id) is not int or not isinstance(nonce, str):
-            raise ValueError
+        order_id, nonce = _invitation_claim(invitation)
     except (BadSignature, TypeError, ValueError):
         raise ProgressError(sharing.UNAVAILABLE, 404) from None
+    if order_id is None:
+        order_id = db.session.scalar(db.select(OrderProgressLink.ot_id).where(OrderProgressLink.nonce == nonce))
+        if order_id is None:
+            raise ProgressError(sharing.UNAVAILABLE, 404)
     _order(order_id, lock=True)
     link = db.session.get(OrderProgressLink, order_id)
     if not link or link.revoked_at is not None or link.nonce != nonce:
@@ -140,27 +158,34 @@ def start(invitation, payload, remote_addr, user_agent):
     name_key = _name_key(name) if name is not None else ''
     allowed = {_name_key(value): value for value in link.names}
     if name_key not in allowed:
-        raise ProgressError('Ese nombre no está autorizado para esta OT.', 403)
+        raise ProgressError('Ese nombre no tiene autorización para ver los detalles de esta OT.', 403)
     try:
         ip = str(ip_address(remote_addr)).split('%', 1)[0]
     except ValueError:
         ip = None
     token = token_urlsafe(32)
+    session_expiry = min(now + SESSION_DURATION, expires_at)
     db.session.add(OrderProgressSession(ot_id=order_id, token_digest=sha256(token.encode()).hexdigest(),
         link_nonce=link.nonce, name_key=name_key, name=allowed[name_key], ip=ip,
-        user_agent=user_agent[:400], started_at=now, expires_at=min(now + SESSION_DURATION, expires_at)))
-    return token
+        user_agent=user_agent[:400], started_at=now, expires_at=session_expiry))
+    return token, max(1, int((session_expiry - now).total_seconds()))
 
 
-def authorize(token):
-    if sharing.TOKEN_PATTERN.fullmatch(token):
+def authorize(invitation, token):
+    error = ProgressError('Ingresa tu nombre para consultar el avance.', 401)
+    try:
+        order_id, nonce = _invitation_claim(invitation)
+    except (BadSignature, TypeError, ValueError):
+        raise error from None
+    if token and sharing.TOKEN_PATTERN.fullmatch(token):
         visitor = OrderProgressSession.query.filter_by(token_digest=sha256(token.encode()).hexdigest(), ended_at=None).first()
         now = utc_now()
-        if visitor and visitor.expires_at > now:
+        if (visitor and visitor.expires_at > now and visitor.link_nonce == nonce
+                and (order_id is None or visitor.ot_id == order_id)):
             link = db.session.get(OrderProgressLink, visitor.ot_id)
             if link and link.revoked_at is None and link.nonce == visitor.link_nonce and _expires_at(link) > now:
                 return visitor, _order(visitor.ot_id)
-    raise ProgressError('Ingresa tu nombre para consultar el avance.', 401)
+    raise error
 
 
 def consult(visitor, order, packing_id=None, as_of=None):

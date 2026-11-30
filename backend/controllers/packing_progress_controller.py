@@ -13,6 +13,9 @@ from services import packing_progress_sharing as sharing
 from services import production_day
 from utils.production_lifecycle_guard import production_write_guard
 
+ORDER_GUEST_COOKIE_PATH = '/api/v1/shared/order-progress'
+ORDER_INVITATION_HEADER = 'X-OT-Invitation'
+
 
 def register_packing_progress_routes(bp, api_error, permission_required):
     def failure(error):
@@ -22,6 +25,10 @@ def register_packing_progress_routes(bp, api_error, permission_required):
     def bearer_token():
         authorization = request.authorization
         return authorization.token or '' if authorization and authorization.type == 'bearer' else ''
+
+    def order_guest():
+        invitation = request.headers.get(ORDER_INVITATION_HEADER, '')
+        return order_access.authorize(invitation, request.cookies.get(order_access.cookie_name(invitation)))
 
     @bp.get('/production/orders/<int:order_id>/jornada')
     @permission_required('production.order.view')
@@ -124,9 +131,14 @@ def register_packing_progress_routes(bp, api_error, permission_required):
     @limiter.limit('10 per minute')
     def open_order_progress_session():
         try:
-            token = order_access.start(bearer_token(), request.get_json(silent=True), request.remote_addr, request.user_agent.string)
+            invitation = request.headers.get(ORDER_INVITATION_HEADER, '')
+            token, lifetime = order_access.start(invitation, request.get_json(silent=True), request.remote_addr, request.user_agent.string)
             db.session.commit()
-            return jsonify(token=token), 201
+            response = jsonify(data={})
+            response.set_cookie(order_access.cookie_name(invitation), token, max_age=lifetime, httponly=True,
+                                secure=current_app.config['SESSION_COOKIE_SECURE'], samesite='Strict',
+                                path=ORDER_GUEST_COOKIE_PATH)
+            return response, 201
         except progress.ProgressError as error:
             return failure(error)
 
@@ -134,7 +146,7 @@ def register_packing_progress_routes(bp, api_error, permission_required):
     @limiter.limit('180 per minute')
     def shared_order_progress():
         try:
-            visitor, order = order_access.authorize(bearer_token())
+            visitor, order = order_guest()
             return jsonify(data=order_access.consult(visitor, order, request.args.get('packing_id'), request.args.get('as_of')))
         except progress.ProgressError as error:
             return failure(error)
@@ -143,7 +155,7 @@ def register_packing_progress_routes(bp, api_error, permission_required):
     @limiter.limit('60 per minute')
     def shared_order_detail():
         try:
-            _, order = order_access.authorize(bearer_token())
+            _, order = order_guest()
             return jsonify(data=order_access.detail(order))
         except progress.ProgressError as error:
             return failure(error)
@@ -156,7 +168,7 @@ def register_packing_progress_routes(bp, api_error, permission_required):
         from services import ot_header_photo_service as covers
 
         try:
-            _, order = order_access.authorize(bearer_token())
+            _, order = order_guest()
             cover = db.session.get(OTHeaderPhoto, order.item) if covers.available() else None
             if not cover or cover.kind != 'photo':
                 return api_error('PHOTO_NOT_FOUND', 'Esta OT no tiene foto de referencia.', 404)
@@ -181,10 +193,14 @@ def register_packing_progress_routes(bp, api_error, permission_required):
     @bp.post('/shared/order-progress/logout')
     def close_order_progress_session():
         try:
-            visitor, _ = order_access.authorize(bearer_token())
+            visitor, _ = order_guest()
             visitor.ended_at = utc_now()
             db.session.commit()
-            return jsonify(data={})
+            response = jsonify(data={})
+            response.delete_cookie(order_access.cookie_name(request.headers.get(ORDER_INVITATION_HEADER, '')),
+                                   path=ORDER_GUEST_COOKIE_PATH, httponly=True,
+                                   secure=current_app.config['SESSION_COOKIE_SECURE'], samesite='Strict')
+            return response
         except progress.ProgressError as error:
             return failure(error)
 

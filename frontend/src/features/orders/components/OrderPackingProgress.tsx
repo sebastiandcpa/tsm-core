@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Icon } from '../../../shared/ui/Icon'
+import { OrderMotionIcon } from './OrderMotionIcon'
 import { AnimatedNumber } from '../../../shared/ui/AnimatedNumber'
 import { Modal } from '../../../shared/ui/Modal'
 import { ApiErrorState, EmptyState, SkeletonTable } from '../../../shared/ui/PageState'
@@ -97,7 +98,7 @@ export function OrderPackingSheet({ rows, summary, name, review, structures }: {
       <div className="ot-progress__sheet-heading">
         <h3>Avance por código</h3>
         <label className="ot-progress__search">
-          <Icon name="search" />
+          <OrderMotionIcon name="search" />
           <input type="search" aria-label="Buscar código o pieza" placeholder="Buscar código o pieza" value={search}
             onChange={event => setSearch(event.target.value)} />
         </label>
@@ -204,7 +205,7 @@ export function OrderShareAction({ orderId }: { orderId: number }) {
   return <>
     <button type="button" className="button button--secondary ot-workspace__icon-action"
       aria-label="Compartir OT" title="Compartir OT" aria-haspopup="dialog" aria-expanded={Boolean(shareTrigger)}
-      onClick={event => setShareTrigger(event.currentTarget)}><Icon name="external" /></button>
+      onClick={event => setShareTrigger(event.currentTarget)}><OrderMotionIcon name="external" /></button>
     {shareTrigger && <Modal label="Compartir OT" returnFocus={shareTrigger} onClose={() => setShareTrigger(null)} closeOnBackdrop dialogClassName="ot-progress__share-dialog">
       <div className="ot-progress__dialog-actions">
         <button type="button" className="button button--secondary" aria-label="Cerrar" onClick={() => setShareTrigger(null)}><Icon name="close" /></button>

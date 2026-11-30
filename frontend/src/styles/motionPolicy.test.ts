@@ -14,10 +14,10 @@ function sources(dir: string): string[] {
 }
 
 describe('política de movimiento', () => {
-  it('no apaga animaciones por la preferencia del sistema en ninguna pantalla', () => {
+  it('limita la preferencia de movimiento al trazado decorativo de iconos de OT', () => {
     const offenders = sources(ROOT)
       .filter((path) => readFileSync(path, 'utf8').includes('prefers-reduced-motion'))
       .map((path) => relative(ROOT, path).replace(/\\/g, '/'))
-    expect(offenders).toEqual([])
+    expect(offenders).toEqual(['features/orders/components/orderMotionIcon.css'])
   })
 })

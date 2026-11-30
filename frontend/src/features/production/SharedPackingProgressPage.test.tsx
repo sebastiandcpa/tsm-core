@@ -55,12 +55,13 @@ it('pide el nombre antes de mostrar el avance y usa una autorización distinta d
   const rows = [{ ...row, section: 'MASTILES' as const, counts: { ...row.counts, pending: 16, galvanized: 4 } },
     { ...row, id: '4', code: 'MA-02', section: 'EEMM_CERCO' as const, weight: '300' }]
   const fetch = vi.fn(async (url: string, init: RequestInit) => {
+    expect(init.headers).toMatchObject({ 'X-OT-Invitation': 'invitacion' })
+    expect(init.credentials).toBe('same-origin')
+    expect(init.headers).not.toHaveProperty('Authorization')
     if (url.endsWith('/session')) {
-      expect(init.headers).toMatchObject({ Authorization: 'Bearer invitacion' })
-      return JSON.parse(String(init.body)).name === 'María' ? json({ token: 'sesion' }, 201)
-        : json({ error: { code: 'DENIED', message: 'Ese nombre no está autorizado para esta OT.' } }, 403)
+      return JSON.parse(String(init.body)).name === 'María' ? json({ data: {} }, 201)
+        : json({ error: { code: 'DENIED', message: 'Ese nombre no tiene autorización para ver los detalles de esta OT.' } }, 403)
     }
-    expect(init.headers).toMatchObject({ Authorization: 'Bearer sesion' })
     if (url.endsWith('/detail')) return json({ data: {
       number: '2026-0161', description: 'Diez mástiles', client: 'TSM Demo', status: 'En Proceso',
       progress: 20, lots: 1, total: 2, completed: 0, packing: { quantity: 10, weight: 25 },
@@ -73,15 +74,20 @@ it('pide el nombre antes de mostrar el avance y usa una autorización distinta d
         { date: '2026-11-25', url: 'https://drive.google.com/file/d/FOTO_ANTERIOR/view' }] } })
   })
   vi.stubGlobal('fetch', fetch)
-  render(<MemoryRouter initialEntries={['/avance-ot#invitacion']}><SharedOrderProgressPage /></MemoryRouter>)
-  const field = screen.getByLabelText('Nombre tal como se registró para esta OT')
+  sessionStorage.setItem('tsm:order-progress:invitacion', 'sesion-anterior')
+  render(<MemoryRouter initialEntries={['/o#invitacion']}><SharedOrderProgressPage /></MemoryRouter>)
+  const field = screen.getByLabelText('Ingresa tu nombre real')
+  expect(screen.getByText('¿Tienes una cuenta activa?')).toBeTruthy()
+  expect(screen.queryByText(/dirección IP/)).toBeNull()
   expect(fetch).not.toHaveBeenCalled()
   fireEvent.change(field, { target: { value: 'Pedro' } })
   fireEvent.click(screen.getByRole('button', { name: 'Ver detalle de la OT' }))
-  await screen.findByRole('alert')
+  expect((await screen.findByRole('alert')).textContent).toBe('Ese nombre no tiene autorización para ver los detalles de esta OT.')
   fireEvent.change(field, { target: { value: 'María' } })
   fireEvent.click(screen.getByRole('button', { name: 'Ver detalle de la OT' }))
   await screen.findByRole('heading', { name: 'OT 2026-0161' })
+  expect(sessionStorage.getItem('tsm:order-progress:invitacion')).toBeNull()
+  expect(sessionStorage.getItem('tsm:ot-guest-invitation')).toBe('invitacion')
   expect(screen.getAllByRole('tab')).toHaveLength(8)
   expect(screen.getAllByRole('progressbar')).toHaveLength(1)
   expect(screen.queryByRole('link', { name: 'Volver al catálogo' })).toBeNull()
@@ -101,8 +107,8 @@ it('pide el nombre antes de mostrar el avance y usa una autorización distinta d
   const history = screen.getByRole('dialog', { name: 'Historial de cambios' })
   expect(within(history).getByText('Sin cambios registrados.')).toBeTruthy()
   fireEvent.click(within(history).getByRole('button', { name: 'Cerrar' }))
-  fireEvent.click(screen.getByRole('button', { name: 'Actividad' }))
-  fireEvent.click(screen.getByRole('button', { name: 'Mensajería' }))
+  expect(screen.queryByRole('button', { name: 'Avisos' })).toBeNull()
+  fireEvent.click(lot.getByRole('button', { name: 'Mensajería' }))
   const messages = screen.getByRole('dialog', { name: 'Mensajería' })
   expect(within(messages).getByText('Revisión de planta')).toBeTruthy()
   expect(within(messages).queryByRole('textbox')).toBeNull()
@@ -146,7 +152,7 @@ it('permite al administrador guardar nombres y consultar los ingresos de la OT',
   fireEvent.change(field, { target: { value: 'Juan\nMaría\nJulián' } })
   await waitFor(() => expect(generate.disabled).toBe(false))
   fireEvent.click(generate)
-  expect((await screen.findByRole('link', { name: 'Abrir consulta' })).getAttribute('href')).toMatch(/\/detalle-ot#unico$/)
+  expect((await screen.findByRole('link', { name: 'Abrir consulta' })).getAttribute('href')).toMatch(/\/o#unico$/)
   expect(screen.getByText(/Vence el/).querySelector('time')?.dateTime).toBe('2026-11-30T15:00:00Z')
   fireEvent.click(screen.getByText('Registro de ingresos'))
   fireEvent.click(screen.getByRole('button', { name: 'Ver ingresos' }))

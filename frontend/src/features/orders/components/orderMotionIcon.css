@@ -1,0 +1,16 @@
+.ot-motion-icon { width: 1em; height: 1em; flex: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  :is(button, a, summary):is(:hover, :focus-visible) .ot-motion-icon path,
+  .ot-progress__search:is(:hover, :focus-within) .ot-motion-icon path {
+    stroke-dasharray: 1;
+    animation: ot-icon-trace 250ms cubic-bezier(.2,.7,.3,1) both;
+  }
+  :is(button, a, summary):is(:hover, :focus-visible) .ot-motion-icon path + path,
+  .ot-progress__search:is(:hover, :focus-within) .ot-motion-icon path + path { animation-delay: 35ms; }
+}
+
+@keyframes ot-icon-trace {
+  from { stroke-dashoffset: .85; opacity: .45; }
+  to { stroke-dashoffset: 0; opacity: 1; }
+}

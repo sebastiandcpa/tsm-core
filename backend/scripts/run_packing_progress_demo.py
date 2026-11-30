@@ -108,7 +108,7 @@ def main(port, check):
 
         @app.get('/demo-avance/cliente')
         def customer_entry():
-            return redirect(f'/detalle-ot#{order_token}')
+            return redirect(f'/o#{order_token}')
 
         @app.get('/demo-avance/packing-list.xlsx')
         def workbook():
@@ -157,12 +157,12 @@ def main(port, check):
                     assert (row['counts']['ready'], row['counts']['pending']) == (18, 2)
                 with app.test_client() as customer:
                     url = '/api/v1/shared/order-progress'
-                    invitation = {'Authorization': f'Bearer {order_token}'}
+                    invitation = {'X-OT-Invitation': order_token}
                     assert customer.get(url, headers=invitation).status_code == 401
                     assert customer.post(url + '/session', headers=invitation, json={'name': 'Pedro'}).status_code == 403
                     login = customer.post(url + '/session', headers=invitation, json={'name': 'Juan'})
                     assert login.status_code == 201
-                    view = customer.get(url, headers={'Authorization': 'Bearer ' + login.json['token']})
+                    view = customer.get(url, headers=invitation)
                     assert view.json['data']['progress']['summary']['states']['ready']['quantity'] == 18
                 print('Demo verificada: OT, packing de muestra, descarga de Excel y página de enlaces.')
             else:

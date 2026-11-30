@@ -118,6 +118,16 @@ export function shareJson<T>(path: string, token: string, payload?: unknown, sig
         credentials: 'omit', body: JSON.stringify(payload), signal })
 }
 
+export function guestOrderJson<T>(path: string, invitation: string, payload?: unknown, signal?: AbortSignal): Promise<T> {
+  const headers = { Accept: 'application/json', 'X-OT-Invitation': invitation }
+  return payload === undefined
+    ? request<T>('GET', path, { headers, credentials: 'same-origin', cache: 'no-store', signal })
+    : request<T>('POST', path, {
+      headers: { ...headers, 'Content-Type': 'application/json' },
+      credentials: 'same-origin', cache: 'no-store', body: JSON.stringify(payload), signal,
+    })
+}
+
 export function postJson<T>(path: string, payload: unknown, signal?: AbortSignal): Promise<T> {
   return request<T>('POST', path, {
     headers: mutationHeaders({ Accept: 'application/json', 'Content-Type': 'application/json' }),

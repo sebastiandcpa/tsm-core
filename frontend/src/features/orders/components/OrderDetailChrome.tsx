@@ -5,6 +5,7 @@ import { ProgressBar } from '../../../shared/ui/ProgressBar'
 import { AnimatedNumber, useAnimatedNumber } from '../../../shared/ui/AnimatedNumber'
 import { StatusBadge } from '../../../shared/ui/StatusBadge'
 import { tabStop, useTablistKeys } from '../../../shared/ui/useTablistKeys'
+import { OrderMotionIcon } from './OrderMotionIcon'
 
 export const orderDetailTabs = [
   { id: 'summary', label: 'Resumen', shortLabel: 'Resumen', icon: 'info' },
@@ -48,7 +49,7 @@ export function OrderDetailActivity({ children }: {
     trigger.current?.focus()
   }}>
     <button type="button" ref={trigger} className="button button--secondary" aria-expanded={expanded} aria-controls={panelId}
-      onClick={() => setExpanded(value => !value)}><Icon name="message" /> Actividad</button>
+      onClick={() => setExpanded(value => !value)}><OrderMotionIcon name="message" /> Actividad</button>
     {expanded && <div id={panelId} role="group" aria-label="Comunicación de la OT" className="ot-workspace__activity-panel">
       {children(open => {
         if (!trigger.current) return
@@ -85,7 +86,7 @@ export function OrderDetailPhoto({ photo, onPreview, onEdit }: {
   if (!photo && !onEdit) return null
   return <details className="ot-workspace__reference" open>
     <summary className="ot-workspace__reference-caption">
-      <Icon name="image" /> <span>Foto de referencia</span> <Icon name="chevronDown" />
+      <OrderMotionIcon name="image" /> <span>Foto de referencia</span> <Icon name="chevronDown" />
     </summary>
     <div className="ot-workspace__reference-body">
       {photo && <button type="button" className="ot-workspace__cover" aria-label="Ver foto de referencia" title="Ampliar foto" aria-haspopup="dialog" onClick={onPreview}>
@@ -93,12 +94,12 @@ export function OrderDetailPhoto({ photo, onPreview, onEdit }: {
           objectPosition: `${photo.x}% ${photo.y}%`, transform: `scale(${photo.zoom / 100})`,
           transformOrigin: `${photo.x}% ${photo.y}%`,
         }} />
-        <span className="ot-workspace__reference-expand" aria-hidden="true"><Icon name="search" /></span>
+        <span className="ot-workspace__reference-expand" aria-hidden="true"><OrderMotionIcon name="search" /></span>
       </button>}
       {onEdit && <button type="button"
         className={photo ? 'ot-workspace__reference-edit' : 'button button--secondary ot-workspace__reference-empty'}
         aria-label={photo ? 'Cambiar foto' : undefined} title={photo ? 'Cambiar foto' : undefined} aria-haspopup="dialog" onClick={onEdit}>
-        {photo ? <Icon name="edit" /> : 'Elegir foto de referencia'}
+        {photo ? <OrderMotionIcon name="edit" /> : 'Elegir foto de referencia'}
       </button>}
     </div>
   </details>
@@ -145,13 +146,14 @@ export function OrderDetailIndicators({ progress, lots, completed, total, person
   </dl>
 }
 
-export function OrderDetailReview({ statistics, history }: { statistics: ReactNode; history: ReactNode }) {
+export function OrderDetailReview({ statistics, history, leading }: { statistics: ReactNode; history: ReactNode; leading?: ReactNode }) {
   const [review, setReview] = useState<{ title: string; trigger: HTMLButtonElement } | null>(null)
   return <div className="ot-workspace__review-actions" role="group" aria-label="Consultar la OT">
+    {leading}
     <button type="button" className="button button--secondary" aria-haspopup="dialog" aria-label="Estadísticas" title="Estadísticas"
-      onClick={event => setReview({ title: 'Estadísticas', trigger: event.currentTarget })}><Icon name="dashboard" /></button>
+      onClick={event => setReview({ title: 'Estadísticas', trigger: event.currentTarget })}><OrderMotionIcon name="dashboard" /></button>
     <button type="button" className="button button--secondary" aria-haspopup="dialog" aria-label="Historial de cambios" title="Historial de cambios"
-      onClick={event => setReview({ title: 'Historial de cambios', trigger: event.currentTarget })}><Icon name="history" /></button>
+      onClick={event => setReview({ title: 'Historial de cambios', trigger: event.currentTarget })}><OrderMotionIcon name="history" /></button>
     {review && <Modal label={review.title} returnFocus={review.trigger} onClose={() => setReview(null)}
       closeOnBackdrop dialogClassName="ot-workspace__review-dialog">
       <div className="ot-workspace__dialog-header"><h2>{review.title}</h2>
@@ -177,7 +179,7 @@ export function OrderDetailTabs({ tabs, active, onSelect, actions }: {
       {tabs.map(tab => <button id={`order-tab-${tab.id}`} type="button" role="tab" key={tab.id}
         className="ot-detail__tab" tabIndex={tabStop(active === tab.id)} aria-controls="order-workspace-panel"
         aria-selected={active === tab.id} aria-label={tab.label} title={tab.label}
-        onClick={() => onSelect(tab.id)}><Icon name={tab.icon} />{tab.shortLabel}</button>)}
+        onClick={() => onSelect(tab.id)}><OrderMotionIcon name={tab.icon} />{tab.shortLabel}</button>)}
     </div>
     {actions && <div className="ot-detail__navigation-actions">{actions}</div>}
   </div>

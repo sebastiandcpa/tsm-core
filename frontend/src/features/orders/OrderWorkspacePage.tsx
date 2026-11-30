@@ -12,6 +12,7 @@ import { SectionHeading } from '../../shared/ui/SectionHeading'
 import { StatusBadge } from '../../shared/ui/StatusBadge'
 import { CoverEditor, DEFAULT_HEADER_COVER, type HeaderCover } from './components/OrderEditorialHeader'
 import { OrderPackingProgress, OrderShareAction } from './components/OrderPackingProgress'
+import { OrderMotionIcon } from './components/OrderMotionIcon'
 import { OrderDetailActivity, OrderDetailHeader, OrderDetailIndicators, OrderDetailPhoto, OrderDetailPhotoViewer, OrderDetailReview, OrderDetailTabs, orderDetailTabs, type OrderDetailSection } from './components/OrderDetailChrome'
 import { saveOrderHeaderPhoto } from './api'
 import { OrderHistoryList } from './components/OrderHistoryList'
@@ -855,7 +856,7 @@ function OrderWorkspaceView({ orderId, renderHeader }: { orderId: number; render
     {access.messages && <button type="button"
       className="button button--secondary" aria-haspopup="dialog"
       onClick={() => launch(trigger => { setActivityTrigger(trigger); setActivityClosing(false); setActivityOpen(true) })}
-    ><Icon name="message" /> Mensajería</button>}
+    ><OrderMotionIcon name="message" /> Mensajería</button>}
   </>}</OrderDetailActivity>
   const headerActions = <>
     {communication}
@@ -863,7 +864,7 @@ function OrderWorkspaceView({ orderId, renderHeader }: { orderId: number; render
       {canShareProgress && <OrderShareAction orderId={order.id} />}
       {capabilities.edit_ot && <Link className="button button--primary ot-workspace__management-action"
         aria-label="Editar OT" title="Editar OT" to={orderEditPath(order.number)} state={{ ordersReturnTo: catalogPath }}>
-        <Icon name="edit" /> <span>Editar</span>
+        <OrderMotionIcon name="edit" /> <span>Editar</span>
       </Link>}
       <Link className="button button--secondary ot-workspace__icon-action" aria-label="Volver al catálogo"
         title="Volver al catálogo" to={catalogPath}><Icon name="back" /></Link>

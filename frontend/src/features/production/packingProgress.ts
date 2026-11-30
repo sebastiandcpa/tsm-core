@@ -1,4 +1,4 @@
-import { getJson, postJson, shareJson } from '../../shared/api/client'
+import { getJson, guestOrderJson, postJson, shareJson } from '../../shared/api/client'
 
 export const stateLabels = { pending: 'Pendiente', enabled: 'Habilitado', process: 'En proceso', ready: 'Listo', galvanized: 'Galvanizado', complete: 'Completo' } as const
 export type PieceState = keyof typeof stateLabels
@@ -84,25 +84,25 @@ export interface SharedOrderDetail {
 export const progressPath = (orderId: number, plId: number) => `/api/v1/production/orders/${orderId}/packing-lists/${plId}`
 export const sharingPath = (orderId: number, plId: number) => `${progressPath(orderId, plId)}/avance/sharing`
 export const sharedPagePath = '/avance-compartido'
-export const orderSharedPagePath = '/detalle-ot'
+export const orderSharedPagePath = '/o'
 export const orderAccessPath = (orderId: number) => `/api/v1/production/orders/${orderId}/avance/acceso`
 const sharedApiPath = '/api/v1/shared/packing-progress'
 const sharedOrderApiPath = '/api/v1/shared/order-progress'
 export function startOrderProgressSession(invitation: string, name: string) {
-  return shareJson<{ token: string }>(`${sharedOrderApiPath}/session`, invitation, { name })
+  return guestOrderJson<{ data: Record<string, never> }>(`${sharedOrderApiPath}/session`, invitation, { name })
 }
-export function readSharedOrderProgress(session: string, packingId: number | null, asOf: string, signal: AbortSignal) {
+export function readSharedOrderProgress(invitation: string, packingId: number | null, asOf: string, signal: AbortSignal) {
   const query = new URLSearchParams()
   if (packingId !== null) query.set('packing_id', String(packingId))
   if (asOf) query.set('as_of', asOf)
-  return shareJson<{ data: SharedOrderProgress }>(`${sharedOrderApiPath}${query.size ? `?${query}` : ''}`, session, undefined, signal)
+  return guestOrderJson<{ data: SharedOrderProgress }>(`${sharedOrderApiPath}${query.size ? `?${query}` : ''}`, invitation, undefined, signal)
 }
-export function readSharedOrderDetail(session: string, signal: AbortSignal) {
-  return shareJson<{ data: SharedOrderDetail }>(`${sharedOrderApiPath}/detail`, session, undefined, signal)
+export function readSharedOrderDetail(invitation: string, signal: AbortSignal) {
+  return guestOrderJson<{ data: SharedOrderDetail }>(`${sharedOrderApiPath}/detail`, invitation, undefined, signal)
 }
-export async function readSharedOrderCover(session: string, signal: AbortSignal) {
+export async function readSharedOrderCover(invitation: string, signal: AbortSignal) {
   const response = await fetch(`${sharedOrderApiPath}/cover`, {
-    headers: { Authorization: `Bearer ${session}` }, credentials: 'omit', cache: 'no-store', signal,
+    headers: { 'X-OT-Invitation': invitation }, credentials: 'same-origin', cache: 'no-store', signal,
   })
   return response.ok ? response.blob() : null
 }
