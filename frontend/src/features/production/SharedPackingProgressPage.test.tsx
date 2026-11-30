@@ -62,7 +62,7 @@ it('pide el nombre antes de mostrar el avance y usa una autorización distinta d
     expect(init.headers).toMatchObject({ Authorization: 'Bearer sesion' })
     if (url.endsWith('/detail')) return json({ data: {
       number: '2026-0161', description: 'Diez mástiles', client: 'TSM Demo', status: 'En Proceso',
-      progress: 20, lots: 1, total: 2, completed: 0, packing: { quantity: 10, weight: 25 },
+      progress: 20, galvanizing_progress: 8.5, lots: 1, total: 2, completed: 0, packing: { quantity: 10, weight: 25 },
       cover: null, personnel: [], labor: null, documents: [], photos: [], incidents: [], history: [],
       messages: [{ id: 1, text: 'Revisión de planta', date: null, author: 'Oficina', important: true }],
     } })
@@ -81,9 +81,17 @@ it('pide el nombre antes de mostrar el avance y usa una autorización distinta d
   fireEvent.change(field, { target: { value: 'María' } })
   fireEvent.click(screen.getByRole('button', { name: 'Ver detalle de la OT' }))
   await screen.findByRole('heading', { name: 'OT 2026-0161' })
-  expect(screen.getAllByRole('tab')).toHaveLength(9)
-  expect(screen.getAllByRole('progressbar')).toHaveLength(3)
+  expect(screen.getAllByRole('tab')).toHaveLength(8)
+  expect(screen.getAllByRole('progressbar')).toHaveLength(4)
   expect(screen.queryByRole('link', { name: 'Volver al catálogo' })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Estadísticas' }))
+  const statistics = screen.getByRole('dialog', { name: 'Estadísticas' })
+  expect(within(statistics).getByRole('progressbar', { name: 'Galvanizado' }).getAttribute('aria-valuenow')).toBe('8.5')
+  fireEvent.click(within(statistics).getByRole('button', { name: 'Cerrar' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Historial de cambios' }))
+  const history = screen.getByRole('dialog', { name: 'Historial de cambios' })
+  expect(within(history).getByText('Sin cambios registrados.')).toBeTruthy()
+  fireEvent.click(within(history).getByRole('button', { name: 'Cerrar' }))
   fireEvent.click(screen.getByRole('button', { name: 'Mensajería' }))
   const messages = screen.getByRole('dialog', { name: 'Mensajería' })
   expect(within(messages).getByText('Revisión de planta')).toBeTruthy()

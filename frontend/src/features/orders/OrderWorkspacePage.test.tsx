@@ -512,13 +512,13 @@ describe('OT workspace capability union', () => {
 
   it('recorre las pestañas superiores con teclado y mantiene el foco en la seleccionada', async () => {
     const actor = userEvent.setup()
-    renderWorkspace(office)
+    renderWorkspace(office, vi.fn(async input => json({ data: String(input).endsWith('/incidents') ? [] : workspaceFor(office) })))
     await screen.findByRole('heading', { name: /2026-0042/ })
     const navigation = screen.getByRole('tablist', { name: 'Contenido de la OT' })
     expect(navigation.getAttribute('aria-orientation')).toBe('horizontal')
     within(navigation).getByRole('tab', { name: 'Resumen' }).focus()
     await actor.keyboard('{End}')
-    const last = within(navigation).getByRole('tab', { name: 'Historial de cambios' })
+    const last = within(navigation).getByRole('tab', { name: 'Incidencias' })
     expect(last.getAttribute('aria-selected')).toBe('true')
     expect(document.activeElement).toBe(last)
     await actor.keyboard('{Home}{ArrowLeft}')
@@ -615,7 +615,7 @@ describe('Production Office tracking uploads', () => {
     expect(await screen.findByText('Documento publicado y seguimiento actualizado.')).toBeTruthy()
 
     expect(calls.filter(([url, init]) => (!init?.method || init.method === 'GET') && url.endsWith('/workspace'))).toHaveLength(3)
-    await actor.click(screen.getByRole('tab', { name: 'Historial de cambios' }))
+    await actor.click(screen.getByRole('button', { name: 'Historial de cambios' }))
     expect(screen.getByText('Actividad refrescada después de publicar seguimiento.')).toBeTruthy()
     expect(calls.map(([url, init]) => [url, init?.method])).toEqual(expect.arrayContaining([
       ['/api/seguimiento/7/fotos/subir', 'POST'],
@@ -1016,8 +1016,10 @@ describe('compact OT summary', () => {
     expect(screen.queryByRole('button', { name: 'Ver datos de la OT' })).toBeNull()
   })
 
-  it('places the metrics and three tracks in the order header', async () => {
-    renderWorkspace(office)
+  it('places the metrics in the order header and opens statistics with the galvanizing progress', async () => {
+    const workspace = workspaceFor(office)
+    workspace.tracking.galvanizing_progress = 25.7
+    renderWorkspace(office, vi.fn().mockResolvedValue(json({ data: workspace })))
     await screen.findByRole('heading', { name: /2026-0042/ })
 
     const strip = screen.getByLabelText('Indicadores de la OT')
@@ -1028,12 +1030,13 @@ describe('compact OT summary', () => {
       expect(within(strip as HTMLElement).getByText(label)).toBeTruthy()
       expect(within(details).queryByText(label)).toBeNull()
     }
-    expect([...strip.querySelectorAll('dt')].map(item => item.textContent)).toEqual(['Avance general', 'Piezas listas', 'Peso listo', 'Lotes', 'Elementos completados', 'Personal asignado'])
+    expect([...strip.querySelectorAll('dt')].map(item => item.textContent)).toEqual(['Avance general', 'Piezas listas', 'Peso listo', 'Galvanizado', 'Lotes', 'Elementos completados', 'Personal asignado'])
     expect(document.querySelector('.ot-workspace__title')?.textContent).toContain('En Proceso')
     expect(strip.textContent).toContain('62.5%')
-    expect(strip.querySelectorAll('.progress-track')).toHaveLength(3)
+    expect(strip.querySelectorAll('.progress-track')).toHaveLength(4)
     expect(document.querySelector('.ot-workspace__header')?.contains(strip)).toBe(true)
-
+    await userEvent.click(screen.getByRole('button', { name: 'Estadísticas' }))
+    expect(within(screen.getByRole('dialog', { name: 'Estadísticas' })).getByRole('progressbar', { name: 'Galvanizado' }).getAttribute('aria-valuenow')).toBe('25.7')
   })
 
   it('gives the process section the shared heading instead of browser defaults', () => {
@@ -1067,6 +1070,7 @@ describe('OT header, KPI strip and photograph dates', () => {
     expect(within(header).getByRole('button', { name: 'Avisos' }).textContent).toBe('')
     expect(within(header).getByRole('group', { name: 'Comunicación de la OT' }).contains(within(header).getByRole('button', { name: 'Avisos' }))).toBe(true)
     expect(within(header).getByRole('group', { name: 'Acciones de la OT' }).contains(within(header).getByRole('link', { name: 'Editar OT' }))).toBe(true)
+    expect(within(header).getByRole('group', { name: 'Acciones de la OT' }).lastElementChild).toBe(back)
     expect(screen.queryByRole('button', { name: /Mensajería/ })).toBeNull()
     expect(screen.getByRole('link', { name: /Editar OT/ })).toBeTruthy()
   })
@@ -1407,7 +1411,7 @@ describe('OT communication, audit and incidents', () => {
     const actor = userEvent.setup()
     renderWorkspace(admin, vi.fn().mockResolvedValue(json({ data: workspace })))
     await screen.findByRole('heading', { name: /2026-0042/ })
-    await actor.click(screen.getByRole('tab', { name: 'Historial de cambios' }))
+    await actor.click(screen.getByRole('button', { name: 'Historial de cambios' }))
     expect([...document.querySelectorAll('.workspace-timeline__item strong')].map((item) => item.textContent))
       .toEqual(['Evento reciente', 'Evento anterior'])
     expect(screen.queryByRole('button', { name: /Editar|Eliminar|Resolver/ })).toBeNull()
@@ -1417,7 +1421,7 @@ describe('OT communication, audit and incidents', () => {
     empty.tracking.audit_events = []
     renderWorkspace(admin, vi.fn().mockResolvedValue(json({ data: empty })))
     await screen.findByRole('heading', { name: /2026-0042/ })
-    await userEvent.click(screen.getByRole('tab', { name: 'Historial de cambios' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Historial de cambios' }))
     expect(screen.getByText('Sin historial')).toBeTruthy()
   })
 

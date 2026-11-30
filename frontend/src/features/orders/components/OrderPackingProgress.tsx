@@ -97,8 +97,8 @@ export function OrderPackingSheet({ rows, summary, name }: {
   </div>
 }
 
-export function OrderPackingProgress({ orderId, lots, productionAction }: {
-  orderId: number; lots: WorkspaceLot[]; productionAction?: ReactNode
+export function OrderPackingProgress({ orderId, lots, productionAction, review }: {
+  orderId: number; lots: WorkspaceLot[]; productionAction?: ReactNode; review: ReactNode
 }) {
   const [lotId, setLotId] = useState<number | null>(null)
   const [cut, setCut] = useState('')
@@ -140,6 +140,7 @@ export function OrderPackingProgress({ orderId, lots, productionAction }: {
         </label>
         {cut && <button type="button" className="button button--secondary" onClick={() => setCut('')}>Último avance</button>}
       </>}
+      {review}
     </div>
     {!lot ? <EmptyState icon="table" title="Sin packing lists" message="Esta OT todavía no tiene un packing list registrado." action={productionAction} />
       : current?.error ? <ApiErrorState error={current.error} retry={() => setRetry(value => value + 1)} />

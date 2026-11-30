@@ -4,7 +4,7 @@ import { ApiClientError } from '../../shared/api/client'
 import { LoadingState } from '../../shared/ui/PageState'
 import { Icon } from '../../shared/ui/Icon'
 import { Modal } from '../../shared/ui/Modal'
-import { OrderDetailHeader, OrderDetailIndicators, OrderDetailPhoto, OrderDetailTabs, orderDetailTabs, type OrderDetailSection } from '../orders/components/OrderDetailChrome'
+import { OrderDetailHeader, OrderDetailIndicators, OrderDetailPhoto, OrderDetailPhotoViewer, OrderDetailReview, OrderDetailTabs, orderDetailTabs, type OrderDetailSection } from '../orders/components/OrderDetailChrome'
 import { OrderPackingSheet } from '../orders/components/OrderPackingProgress'
 import { SharedReportMasthead, reportClock } from './components/SharedProgressReport'
 import {
@@ -163,6 +163,9 @@ function SharedDetail({ token, name, detail, data, date, onDate, onPacking, busy
       <button type="button" className="button button--secondary" disabled={busy} onClick={onLeave}>Cerrar sesión</button>
     </div>
   </>
+  const statistics = <OrderDetailIndicators progress={detail.progress} lots={detail.lots} completed={detail.completed}
+    total={detail.total} personnel={detail.personnel.length} packing={detail.packing} galvanizing={detail.galvanizing_progress} />
+  const review = <OrderDetailReview statistics={statistics} history={<SharedEvents events={detail.history} empty="Sin cambios registrados." />} />
   const progress = <section className="ot-progress" aria-labelledby="shared-packing-title">
     <div className="ot-progress__toolbar">
       <h2 id="shared-packing-title">Packing list</h2>
@@ -172,6 +175,7 @@ function SharedDetail({ token, name, detail, data, date, onDate, onPacking, busy
       <label className="ot-progress__cut"><span>Corte</span><input type="date" aria-label="Avance al día"
         max={plantDate()} value={date || data.progress?.days[0]?.date || ''} onChange={event => onDate(event.target.value)} /></label>
       {date && <button type="button" className="button button--secondary" onClick={() => onDate('')}>Ver avance actual</button>}</>}
+      {review}
     </div>
     {!data.progress ? <p>Esta OT todavía no tiene un packing list con avance confirmado.</p> : data.progress.exists_at_date
       ? <OrderPackingSheet key={data.selected_id} name={data.progress.packing_name} rows={data.progress.rows} summary={data.progress.summary} />
@@ -183,22 +187,26 @@ function SharedDetail({ token, name, detail, data, date, onDate, onPacking, busy
     <OrderDetailHeader number={detail.number} status={detail.status} description={detail.description ?? ''}
       client={detail.client} actions={actions} photo={detail.cover && coverUrl ? <OrderDetailPhoto
         photo={{ ...detail.cover, src: coverUrl }} onPreview={event => setModal({ type: 'cover', trigger: event.currentTarget })} /> : undefined}>
-      <OrderDetailIndicators progress={detail.progress} lots={detail.lots} completed={detail.completed}
-        total={detail.total} personnel={detail.personnel.length} packing={detail.packing} />
+      {statistics}
     </OrderDetailHeader>
     <div className="ot-detail__workspace">
       <OrderDetailTabs tabs={orderDetailTabs} active={section} onSelect={setSection} />
       <div id="order-workspace-panel" className={`ot-detail__panel ot-detail__panel--${section}`} role="tabpanel" aria-labelledby={`order-tab-${section}`}>
-        {section === 'progress' ? progress : <SharedSection section={section} detail={detail} reports={reports} />}
+        {section === 'progress' ? progress : <>
+          <div className="ot-workspace__review-toolbar">{review}</div>
+          <SharedSection section={section} detail={detail} reports={reports} />
+        </>}
       </div>
     </div>
     {error && <p role="alert" className="progress-sheet__error">{error}</p>}
     <footer className="ot-workspace__visitor">Consulta de la OT · {name}</footer>
-    {modal && <Modal label={modal.type === 'cover' ? 'Foto de referencia' : modal.type === 'notices' ? 'Avisos' : 'Mensajería'}
+    {modal?.type === 'cover' && coverUrl && <OrderDetailPhotoViewer src={coverUrl} description="Foto de referencia de la OT"
+      trigger={modal.trigger} onClose={() => setModal(null)} />}
+    {modal && modal.type !== 'cover' && <Modal label={modal.type === 'notices' ? 'Avisos' : 'Mensajería'}
       returnFocus={modal.trigger} onClose={() => setModal(null)} closeOnBackdrop dialogClassName="ot-workspace__cover-dialog">
       <button type="button" className="button button--secondary" onClick={() => setModal(null)}>Cerrar</button>
-      {modal.type === 'cover' ? <figure><img src={coverUrl} alt="Foto de referencia de la OT" /></figure> : <SharedEvents events={modal.type === 'notices'
-        ? detail.messages.filter(event => event.important) : detail.messages} empty={modal.type === 'notices' ? 'Sin avisos para esta OT.' : 'Sin mensajes para esta OT.'} />}
+      <SharedEvents events={modal.type === 'notices'
+        ? detail.messages.filter(event => event.important) : detail.messages} empty={modal.type === 'notices' ? 'Sin avisos para esta OT.' : 'Sin mensajes para esta OT.'} />
     </Modal>}
   </main>
 }
@@ -249,6 +257,5 @@ function SharedSection({ section, detail, reports }: {
     {section === 'incidents' && (detail.incidents.length ? <ul className="ot-workspace__published-list">{detail.incidents.map(incident => <li key={incident.id}>
       <strong>{incident.description}</strong><span>{[incident.state, incident.component_code, incident.reported_at && reportClock(incident.reported_at)].filter(Boolean).join(' · ')}</span>
     </li>)}</ul> : <p>Sin incidencias registradas.</p>)}
-    {section === 'history' && <SharedEvents events={detail.history} empty="Sin cambios registrados." />}
   </section>
 }

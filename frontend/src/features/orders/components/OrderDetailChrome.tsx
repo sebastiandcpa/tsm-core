@@ -1,5 +1,6 @@
-import type { MouseEvent, ReactNode } from 'react'
+import { useState, type MouseEvent, type ReactNode } from 'react'
 import { Icon, type IconName } from '../../../shared/ui/Icon'
+import { Modal } from '../../../shared/ui/Modal'
 import { ProgressBar } from '../../../shared/ui/ProgressBar'
 import { StatusBadge } from '../../../shared/ui/StatusBadge'
 import { tabStop, useTablistKeys } from '../../../shared/ui/useTablistKeys'
@@ -13,7 +14,6 @@ export const orderDetailTabs = [
   { id: 'plans', label: 'Planos', icon: 'ruler' },
   { id: 'other', label: 'Otros documentos', icon: 'folder' },
   { id: 'incidents', label: 'Incidencias', icon: 'warning' },
-  { id: 'history', label: 'Historial de cambios', icon: 'history' },
 ] as const satisfies ReadonlyArray<{ id: string; label: string; icon: IconName }>
 
 export type OrderDetailSection = (typeof orderDetailTabs)[number]['id']
@@ -22,13 +22,12 @@ export interface PackingHeaderMetrics {
   weight: number | null
 }
 
-export function OrderDetailHeader({ number, status, description, client, navigation, actions, photo, children, notice }: {
+export function OrderDetailHeader({ number, status, description, client, actions, photo, children, notice }: {
   number: string; status: string | null; description: string; client: string
-  navigation?: ReactNode; actions?: ReactNode; photo?: ReactNode; children?: ReactNode; notice?: string
+  actions?: ReactNode; photo?: ReactNode; children?: ReactNode; notice?: string
 }) {
   return <header className="ot-workspace__header">
     <div className="ot-workspace__header-main">
-      {navigation && <div className="ot-workspace__navigation-link">{navigation}</div>}
       <div className="ot-workspace__title"><h1 id="order-title">OT {number}</h1><StatusBadge status={status} /></div>
       {actions && <div className="ot-workspace__actions">{actions}</div>}
       <p className="ot-workspace__description"><span>{description}</span>{client && <> <span aria-hidden="true">·</span> <span>{client}</span></>}</p>
@@ -57,7 +56,7 @@ export function OrderDetailPhoto({ photo, onPreview, onEdit }: {
           objectPosition: `${photo.x}% ${photo.y}%`, transform: `scale(${photo.zoom / 100})`,
           transformOrigin: `${photo.x}% ${photo.y}%`,
         }} />
-        <span className="ot-workspace__reference-expand" aria-hidden="true"><Icon name="external" /> Ampliar</span>
+        <span className="ot-workspace__reference-expand" aria-hidden="true"><Icon name="search" /> Ampliar</span>
       </button>}
       {onEdit && <button type="button"
         className={photo ? 'ot-workspace__reference-edit' : 'button button--secondary ot-workspace__reference-empty'}
@@ -68,15 +67,37 @@ export function OrderDetailPhoto({ photo, onPreview, onEdit }: {
   </details>
 }
 
-export function OrderDetailIndicators({ progress, lots, completed, total, personnel, packing, simple }: {
+export function OrderDetailPhotoViewer({ src, description, trigger, onClose }: {
+  src: string; description: string; trigger: HTMLButtonElement; onClose: () => void
+}) {
+  const [zoom, setZoom] = useState(100)
+  return <Modal label="Foto de referencia" returnFocus={trigger} onClose={onClose} closeOnBackdrop dialogClassName="ot-workspace__cover-dialog">
+    <div className="ot-workspace__dialog-header">
+      <h2>Foto de referencia</h2>
+      <div className="ot-workspace__zoom" role="group" aria-label="Zoom de la foto">
+        <button type="button" className="button button--secondary" aria-label="Reducir imagen" disabled={zoom === 100}
+          onClick={() => setZoom(zoom - 25)}><Icon name="subtract" /></button>
+        <output aria-label="Nivel de zoom">{zoom}%</output>
+        <button type="button" className="button button--secondary" aria-label="Ampliar imagen" disabled={zoom === 200}
+          onClick={() => setZoom(zoom + 25)}><Icon name="add" /></button>
+        <button type="button" className="button button--secondary" aria-label="Cerrar foto de referencia" onClick={onClose}><Icon name="close" /></button>
+      </div>
+    </div>
+    <figure className="ot-workspace__photo-viewer" data-zoomed={zoom > 100} tabIndex={zoom > 100 ? 0 : undefined}>
+      <img src={src} alt={description} style={{ width: `${zoom}%` }} />
+    </figure>
+  </Modal>
+}
+
+export function OrderDetailIndicators({ progress, lots, completed, total, personnel, packing, galvanizing, simple }: {
   progress: number; lots: number | null; completed: number; total: number; personnel: number | null
-  packing?: PackingHeaderMetrics | null; simple?: boolean
+  packing?: PackingHeaderMetrics | null; galvanizing?: number | null; simple?: boolean
 }) {
   return <dl className={`ot-workspace__indicators${simple ? ' ot-workspace__indicators--simple' : ''}`} aria-label="Indicadores de la OT">
     <div><dt>Avance general</dt><dd>{progress.toFixed(1)}%</dd>
       <ProgressBar value={progress} label="Avance general" showLabel={false} /></div>
     {!simple && <>
-      {([['Piezas listas', packing?.quantity], ['Peso listo', packing?.weight]] as const).map(([label, value]) => <div key={label}>
+      {([['Piezas listas', packing?.quantity], ['Peso listo', packing?.weight], ['Galvanizado', galvanizing]] as const).map(([label, value]) => <div key={label}>
         <dt>{label}</dt><dd>{value == null ? '—' : `${value.toFixed(1)}%`}</dd>
         {value != null ? <ProgressBar value={value} label={label} showLabel={false} />
           : <div className="progress-cell" aria-hidden="true"><div className="progress-track" /></div>}
@@ -86,6 +107,28 @@ export function OrderDetailIndicators({ progress, lots, completed, total, person
     <div><dt>{simple ? 'Entregables terminados' : 'Elementos completados'}</dt><dd>{completed} / {total}</dd></div>
     <div><dt>Personal asignado</dt><dd>{personnel ?? '—'}</dd></div>
   </dl>
+}
+
+export function OrderDetailReview({ statistics, history }: { statistics: ReactNode; history: ReactNode }) {
+  const [review, setReview] = useState<{ title: string; trigger: HTMLButtonElement } | null>(null)
+  return <div className="ot-workspace__review-actions" role="group" aria-label="Consultar la OT">
+    <button type="button" className="button button--secondary" aria-haspopup="dialog"
+      onClick={event => setReview({ title: 'Estadísticas', trigger: event.currentTarget })}><Icon name="dashboard" /> Estadísticas</button>
+    <button type="button" className="button button--secondary" aria-haspopup="dialog"
+      onClick={event => setReview({ title: 'Historial de cambios', trigger: event.currentTarget })}><Icon name="history" /> Historial de cambios</button>
+    {review && <Modal label={review.title} returnFocus={review.trigger} onClose={() => setReview(null)}
+      closeOnBackdrop dialogClassName="ot-workspace__review-dialog">
+      <div className="ot-workspace__dialog-header"><h2>{review.title}</h2>
+        <button type="button" className="button button--secondary" aria-label="Cerrar" onClick={() => setReview(null)}><Icon name="close" /></button>
+      </div>
+      <div className="ot-workspace__review-content">
+        {review.title === 'Estadísticas' ? <>
+          {statistics}
+          <p>Las cifras corresponden al avance vigente de toda la OT. El galvanizado se calcula por peso del alcance aplicable.</p>
+        </> : history}
+      </div>
+    </Modal>}
+  </div>
 }
 
 export function OrderDetailTabs({ tabs, active, onSelect }: {

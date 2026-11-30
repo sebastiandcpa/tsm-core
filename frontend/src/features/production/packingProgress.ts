@@ -68,6 +68,7 @@ export interface SharedOrderDetail {
   number: string; description: string | null; client: string; status: string | null
   start: string | null; end: string | null
   progress: number; lots: number; completed: number; total: number
+  galvanizing_progress?: number | null
   packing: { quantity: number | null; weight: number | null } | null
   cover: { version: number; x: number; y: number; zoom: number } | null
   personnel: Array<{ name: string; processes: string }>

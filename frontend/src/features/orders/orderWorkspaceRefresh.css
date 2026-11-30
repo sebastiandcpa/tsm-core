@@ -21,16 +21,6 @@ html .page-stack.ot-workspace {
   column-gap: 12px;
 }
 
-.ot-workspace__navigation-link { grid-column: 1 / -1; grid-row: 1; }
-.ot-workspace__catalog-link {
-  display: inline-block;
-  margin-bottom: 5px;
-  color: var(--tsm-fg-subtle);
-  font-size: .75rem;
-  text-underline-offset: 2px;
-}
-.ot-workspace__catalog-link:hover { color: var(--ot-accent); }
-
 .ot-workspace__title,
 .ot-workspace__actions,
 .ot-workspace__action-group {
@@ -41,8 +31,8 @@ html .page-stack.ot-workspace {
 }
 .ot-workspace__action-group { gap: 6px; }
 .ot-workspace__action-group + .ot-workspace__action-group { padding-inline-start: 10px; border-inline-start: 1px solid var(--tsm-border); }
-.ot-workspace__title { grid-column: 1; grid-row: 2; }
-.ot-workspace__actions { grid-column: 2; grid-row: 2; justify-content: flex-end; }
+.ot-workspace__title { grid-column: 1; grid-row: 1; }
+.ot-workspace__actions { grid-column: 2; grid-row: 1; justify-content: flex-end; }
 
 .ot-workspace__title h1 {
   margin: 0;
@@ -92,7 +82,7 @@ html .page-stack.ot-workspace {
 }
 
 .ot-workspace__reference {
-  width: 218px;
+  width: clamp(252px, 34cqi, 390px);
   max-width: 100%;
   border: 1px solid var(--tsm-border-strong);
   border-radius: 6px;
@@ -117,36 +107,38 @@ html .page-stack.ot-workspace {
 .ot-workspace__reference-caption svg:last-child { margin-inline-start: auto; }
 .ot-workspace__reference[open] .ot-workspace__reference-caption svg:last-child { transform: rotate(180deg); }
 .ot-workspace__reference-body {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 8px;
+  position: relative;
   padding: 0 8px 8px;
 }
 .ot-workspace__reference-edit {
-  border: 0;
-  min-height: 32px;
-  padding: 4px;
-  background: transparent;
+  position: absolute;
+  inset-block-start: 6px;
+  inset-inline-end: 14px;
+  border: 1px solid var(--ot-rule);
+  border-radius: 4px;
+  min-height: 28px;
+  padding: 3px 8px;
+  background: var(--tsm-bg-surface);
   color: var(--ot-accent);
   font: inherit;
   font-weight: 600;
   cursor: pointer;
 }
-.ot-workspace__reference-edit:hover { text-decoration: underline; }
+.ot-workspace__reference-edit:hover { background: var(--ot-selected); }
 .ot-workspace__cover {
   position: relative;
   display: block;
   width: 100%;
-  height: 56px;
+  aspect-ratio: 3 / 1;
   overflow: hidden;
   border: 1px solid var(--ot-rule);
   border-radius: 6px;
   padding: 0;
   background: var(--tsm-bg-surface-subtle);
-  cursor: pointer;
+  cursor: zoom-in;
 }
-.ot-workspace__cover:only-child { grid-column: 1 / -1; }
+.ot-workspace__cover:hover { border-color: var(--ot-accent); }
+.ot-workspace__cover:is(:hover, :focus-visible) .ot-workspace__reference-expand { background: var(--ot-selected); color: var(--ot-accent); }
 .ot-workspace__reference-expand {
   position: absolute;
   inset-inline-end: 5px;
@@ -154,8 +146,8 @@ html .page-stack.ot-workspace {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  min-height: 22px;
-  padding-inline: 5px;
+  min-height: 26px;
+  padding-inline: 7px;
   border-radius: 4px;
   background: light-dark(#fff, #1b2536);
   color: var(--tsm-fg-default);
@@ -163,7 +155,7 @@ html .page-stack.ot-workspace {
   font-weight: 600;
 }
 .ot-workspace__reference-expand svg { width: 13px; height: 13px; }
-.ot-workspace__reference-empty { grid-column: 1 / -1; min-height: 34px; padding-inline: 8px; }
+.ot-workspace__reference-empty { width: 100%; min-height: 34px; padding-inline: 8px; }
 .ot-workspace__cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .ot-workspace__reference :is(summary, button):focus-visible { outline: 2px solid var(--ot-accent); outline-offset: 2px; }
 .ot-workspace__notice { margin: 6px 0 0; color: var(--tsm-fg-subtle); }
@@ -215,8 +207,8 @@ html .ot-workspace.ot-detail .ot-detail__workspace > .ot-detail__panel--progress
 
 .ot-workspace__indicators {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, .55fr) minmax(0, 1.12fr) minmax(0, .95fr);
-  gap: 6px 12px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 9px 12px;
   min-width: 0;
   margin: 0;
   font-size: .75rem;
@@ -224,26 +216,15 @@ html .ot-workspace.ot-detail .ot-detail__workspace > .ot-detail__panel--progress
 }
 .ot-workspace__indicators--simple { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .ot-workspace__indicators > div { min-width: 0; }
-.ot-workspace__indicators > div:nth-child(4) { padding-inline-start: 12px; border-inline-start: 1px solid var(--tsm-border); }
+.ot-workspace__indicators > div:nth-child(n+5) { padding-top: 7px; border-top: 1px solid var(--tsm-border); }
 .ot-workspace__indicators dt { color: var(--tsm-fg-subtle); }
 .ot-workspace__indicators dd { margin: 3px 0 0; font-weight: 700; font-variant-numeric: tabular-nums; }
 .ot-workspace__indicators .progress-cell { min-width: 0; margin-top: 4px; }
 .ot-workspace__indicators .progress-track { height: 4px; }
 
-@container ot-header (max-width: 910px) {
-  .ot-workspace__header-context:has(.ot-workspace__reference) .ot-workspace__indicators {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .ot-workspace__header-context:has(.ot-workspace__reference) .ot-workspace__indicators > div:nth-child(4) {
-    padding-inline-start: 0;
-    border-inline-start: 0;
-  }
-}
-
 @container ot-header (max-width: 560px) {
   .ot-workspace__header-context { grid-template-columns: minmax(0, 1fr); }
-  .ot-workspace__indicators { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .ot-workspace__indicators > div:nth-child(4) { padding-inline-start: 0; border-inline-start: 0; }
+  .ot-workspace__reference { width: 100%; }
   .ot-workspace__actions { max-width: min(50cqi, 240px); }
   .ot-workspace__actions .ot-workspace__management-action,
   .ot-workspace__actions .ot-workspace__icon-action { width: 40px; min-height: 40px; padding-inline: 0; justify-content: center; }
@@ -291,6 +272,10 @@ html .ot-workspace.ot-detail .ot-detail__workspace > .ot-detail__panel--progress
   gap: 8px 14px;
 }
 .ot-progress__toolbar { padding-block: 9px; border-bottom: 1px solid var(--ot-rule); }
+.ot-workspace__review-toolbar { display: flex; margin-bottom: 10px; }
+.ot-detail__panel--progress > .ot-workspace__review-toolbar { padding-top: 9px; }
+.ot-workspace__review-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin-inline-start: auto; }
+.ot-workspace__review-actions > .button svg { width: 15px; height: 15px; }
 .ot-progress__toolbar h2 { margin: 0 4px 0 0; font-size: 1.125rem; line-height: 1.2; letter-spacing: -.025em; }
 .ot-progress__toolbar select,
 .ot-progress__cut,
@@ -386,15 +371,24 @@ html .ot-workspace.ot-detail .ot-detail__workspace > .ot-detail__panel--progress
 .ot-progress__swatch--complete { background: var(--ot-progress-complete); }
 
 .ot-progress__share-dialog,
-.ot-workspace__cover-dialog { padding: 16px; }
-.ot-workspace__cover-dialog { width: min(760px, calc(100vw - 32px)); }
+.ot-workspace__cover-dialog,
+.ot-workspace__review-dialog { padding: 16px; }
+.ot-workspace__cover-dialog { width: min(1000px, calc(100vw - 32px)); }
+.ot-workspace__review-dialog { width: min(680px, calc(100vw - 32px)); }
+.ot-workspace__dialog-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 12px; }
+.ot-workspace__dialog-header h2 { margin: 0; font-size: 1.125rem; }
+.ot-workspace__zoom { display: flex; align-items: center; gap: 6px; }
+.ot-workspace__zoom output { min-width: 44px; text-align: center; font-variant-numeric: tabular-nums; }
+.ot-workspace__review-content { overflow: auto; padding: 2px; }
+.ot-workspace__review-content > p { margin: 12px 0 0; color: var(--tsm-fg-subtle); }
 .ot-progress__dialog-actions { display: flex; justify-content: flex-end; }
 .ot-progress__share-dialog .packing-sharing__fields,
 .ot-progress__share-dialog .packing-sharing__issued { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
 .ot-progress__share-dialog .packing-sharing__issued { margin-block: 12px; }
 .ot-progress__share-dialog .packing-sharing__audit { overflow: auto; }
-.ot-workspace__cover-dialog figure { overflow: hidden; margin: 12px 0 0; }
-.ot-workspace__cover-dialog img { display: block; width: 100%; max-height: 68dvh; object-fit: contain; }
+.ot-workspace__photo-viewer { overflow: auto; max-height: 68dvh; margin: 0; }
+.ot-workspace__photo-viewer img { display: block; max-width: none; }
+.ot-workspace__photo-viewer[data-zoomed=false] img { max-height: 68dvh; object-fit: contain; }
 
 @media (min-width: 1200px) {
   html .page-stack.ot-workspace { padding-inline: 14px; }
