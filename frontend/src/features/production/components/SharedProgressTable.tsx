@@ -1,9 +1,10 @@
-import type { ReactNode } from 'react'
+import { Fragment, type ReactNode } from 'react'
 import { distributionError, stateLabels, type PieceState, type ProgressSummary, type SharedProgressRow } from '../packingProgress'
 import { formatProgressNumber as format } from './PackingProgressBars'
 
 const heading = { enabled: 'HAB.', process: 'PROC.', pending: 'PEND.', ready: 'LISTO', galvanized: 'GALV.', complete: 'COMP.' }
-const sheetColumns = ['enabled', 'process', 'pending', 'ready', 'status', 'galvanized', 'complete'] as const
+const allColumns = ['enabled', 'process', 'pending', 'ready', 'status', 'galvanized', 'complete'] as const
+const sectionLabels: Record<string, string> = { MASTILES: 'Mástiles', EEMM_CERCO: 'EEMM y cerco' }
 
 function rowStatus(row: SharedProgressRow, invalid: boolean) {
   if (invalid) return 'Revisar'
@@ -21,12 +22,22 @@ interface SheetTableProps<Row extends SharedProgressRow> {
   include?: (row: Row) => ReactNode
   action?: (row: Row) => ReactNode
   totals?: ProgressSummary
+  /** Columna «Estado» (Parcial, Listo…). El informe de avance no la lleva. */
+  showStatus?: boolean
+  /** Separa los códigos por sección (Mástiles, EEMM y cerco) como en el informe. */
+  grouped?: boolean
 }
 
 export function SharedProgressTable<Row extends SharedProgressRow>({
-  rows, structures, onEdit, disabled, rowDisabled, include, action, totals,
+  rows, structures, onEdit, disabled, rowDisabled, include, action, totals, showStatus = true, grouped = false,
 }: SheetTableProps<Row>) {
   if (!rows.length) return <p>No hay elementos que coincidan con la búsqueda.</p>
+  const sheetColumns = allColumns.filter(column => showStatus || column !== 'status')
+  const sectionOf = (row: Row) => row.section ?? ''
+  const sections = grouped ? [...new Set(rows.map(sectionOf))] : ['']
+  const showSections = grouped && sections.length > 1
+  const ordered = showSections ? sections.flatMap(section => rows.filter(row => sectionOf(row) === section)) : rows
+  const totalColumns = (include ? 6 : 5) + (structures && structures > 1 ? 4 : 2) + sheetColumns.length + (action ? 1 : 0)
   const scale = structures && structures > 1 ? structures : null
   const labelColumns = (include ? 6 : 5) + (scale ? 2 : 0)
   return <>
@@ -54,9 +65,13 @@ export function SharedProgressTable<Row extends SharedProgressRow>({
           </tr>
         </thead>
         <tbody>
-          {rows.map((row, index) => {
+          {ordered.map((row, index) => {
             const invalid = Boolean(distributionError(row))
-            return <tr key={row.id} className={invalid ? 'progress-sheet__invalid' : undefined}>
+            const startsSection = showSections && (index === 0 || sectionOf(ordered[index - 1]) !== sectionOf(row))
+            return <Fragment key={row.id}>
+            {startsSection && <tr className="progress-sheet__section"><th scope="colgroup" colSpan={totalColumns}>
+              {sectionLabels[sectionOf(row)] ?? 'Otros elementos'}</th></tr>}
+            <tr className={invalid ? 'progress-sheet__invalid' : undefined}>
               {include && <td className="progress-sheet__numeric">{include(row)}</td>}
               <td className="progress-sheet__numeric progress-sheet__wide">{index + 1}</td>
               <th scope="row" className="progress-sheet__code">{row.code}</th>
@@ -85,6 +100,7 @@ export function SharedProgressTable<Row extends SharedProgressRow>({
               })}
               {action && <td>{action(row)}</td>}
             </tr>
+            </Fragment>
           })}
         </tbody>
         {totals && <tfoot><tr>

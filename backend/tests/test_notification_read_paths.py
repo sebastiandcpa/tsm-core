@@ -59,21 +59,23 @@ def test_plant_production_opens_the_order_without_its_published_content(
     workspace = session.get(f"/api/v1/orders/{ids['ot']}/workspace")
     assert workspace.status_code == 200, workspace.get_json()
     data = workspace.get_json()['data']
-    # ``None`` es «sin permiso», no «vacío».
-    assert data['tracking']['manual_messages'] is None
+    # ``None`` es «sin permiso», no «vacío». Desde 2026-11-30 planta lee y escribe
+    # la mensajería de la OT para reportar; fotos y documentos siguen cerrados.
+    assert [message['mensaje'] for message in data['tracking']['manual_messages']] == [
+        'Coordinación interna de la OT',
+    ]
     assert data['tracking']['photos'] is None
     assert data['documents'] is None
     assert {key: data['capabilities'][key] for key in (
         'view_messages', 'view_photos', 'view_documents',
-    )} == {'view_messages': False, 'view_photos': False, 'view_documents': False}
+    )} == {'view_messages': True, 'view_photos': False, 'view_documents': False}
     # El resumen operativo de la OT sigue disponible.
     assert 'lots' in data['tracking']
-    assert 'Coordinación interna' not in str(data)
 
     tracking = session.get(f"/api/seguimiento/{ids['ot']}").get_json()
-    assert tracking['manual_messages'] is None and tracking['photos'] is None
+    assert tracking['manual_messages'] is not None and tracking['photos'] is None
     assert tracking['content_access'] == {
-        'messages': False, 'photos': False, 'documents': False,
+        'messages': True, 'photos': False, 'documents': False,
     }
 
     assert session.get(f"/api/seguimiento/{ids['ot']}/documentos").status_code == 403
@@ -122,12 +124,13 @@ def test_a_custom_role_with_ot_view_and_only_photos_sees_only_photos(
 
 
 def test_writing_permissions_are_unchanged(app, client, ids, login, content):
-    """Producción Planta sigue sin poder publicar; Oficina sigue pudiendo."""
+    """Producción Planta escribe en la mensajería para reportar, pero no publica fotos."""
     _assign(app, ids, 'produccion_planta')
     planta = login('admin')
     assert planta.put(
         f"/api/seguimiento/{ids['ot']}/fotos", json={'photos': []},
     ).status_code == 403
-    assert planta.post('/api/mensajes/enviar', json={
-        'ot_id': ids['ot'], 'mensaje': 'x',
-    }).status_code == 403
+    sent = planta.post('/api/mensajes/enviar', json={
+        'ot_id': ids['ot'], 'mensaje': 'Falta material en la cizalla.',
+    })
+    assert sent.status_code in (200, 201), sent.get_json()

@@ -1,7 +1,7 @@
 import { Workbook } from 'exceljs'
 import { describe, expect, it } from 'vitest'
 import { parsePackingListExcel } from './packingListExcel'
-import { distributionError, editDistribution, type ProgressRow } from './packingProgress'
+import { distributionError, editDistribution, type ProgressRow, movesToReach } from './packingProgress'
 
 describe('Importación de Excel y distribución de Avance', () => {
   for (const secondWeight of [null, 39.82]) {
@@ -41,5 +41,32 @@ describe('Importación de Excel y distribución de Avance', () => {
     expect(distributionError(editDistribution(row, 'ready', 11))).toMatch(/10 piezas/)
     expect(distributionError(editDistribution(row, 'ready', 1.5))).toBeTruthy()
     expect(row.counts.pending).toBe(10)
+  })
+})
+
+describe('movesToReach · llenado de planta por celda', () => {
+  const row = { id: '7', code: 'I-5', counts: { pending: 10, enabled: 2, process: 3, ready: 1, galvanized: 0, complete: 0 } }
+
+  it('toma primero del estado anterior más cercano y sigue pasos válidos', () => {
+    const moves = movesToReach(row, 'ready', 6)
+    expect(moves).toEqual([
+      { id: '7', from: 'process', to: 'ready', quantity: 3 },
+      { id: '7', from: 'enabled', to: 'ready', quantity: 2 },
+    ])
+  })
+
+  it('desde Pendiente recorre los estados intermedios', () => {
+    const moves = movesToReach({ ...row, counts: { ...row.counts, enabled: 0, process: 0 } }, 'ready', 3)
+    expect(moves).toEqual([
+      { id: '7', from: 'pending', to: 'enabled', quantity: 2 },
+      { id: '7', from: 'enabled', to: 'ready', quantity: 2 },
+    ])
+  })
+
+  it('no deja retroceder ni pasar del total disponible', () => {
+    expect(movesToReach(row, 'process', 1)).toMatch(/no retroceden/)
+    expect(movesToReach(row, 'complete', 20)).toMatch(/sólo hay 16 piezas/)
+    expect(movesToReach(row, 'pending', 4)).toMatch(/Pendiente se ajusta solo/)
+    expect(movesToReach(row, 'ready', 1)).toEqual([])
   })
 })

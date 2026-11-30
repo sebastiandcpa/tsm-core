@@ -1,7 +1,7 @@
 from db_config import db
 from models.produccion import BitacoraOT, ComponenteOT, PackingList
 from utils.plant_time import plant_day
-from test_packing_progress import path, setup
+from test_packing_progress import grant, path, setup
 
 
 def test_draft_is_private_and_close_publishes_each_lot(app, ids, login, migrated_schema):
@@ -66,3 +66,26 @@ def test_close_rolls_back_other_lots_when_draft_version_changes(app, ids, login,
     assert reject.status_code == 409, reject.json
     assert not session.get(path(ids)).json['data']['exists_at_date']
     assert session.get(route).json['data']['drafts'][str(lot_id)]
+
+
+def test_plant_records_the_day_but_cannot_manage_production(app, ids, login, migrated_schema):
+    """Planta llena el avance diario desde el celular; gestionar lotes sigue en oficina."""
+    setup(app, ids, login)
+    grant(app, ids, role='editor', keys=('produccion_planta',))
+    planta = login('editor')
+    workspace = planta.get(f"/api/v1/production/orders/{ids['ot']}")
+    assert workspace.status_code == 200, workspace.json
+    assert workspace.json['data']['capabilities']['record'] is True
+    assert workspace.json['data']['capabilities']['edit'] is False
+
+    date = plant_day().isoformat()
+    route = f"/api/v1/production/orders/{ids['ot']}/jornada"
+    move = {'id': str(ids['component']), 'from': 'pending', 'to': 'enabled', 'quantity': 2}
+    saved = planta.post(route, json=dict(action='save', date=date, expected_version=0, packing_id=ids['packing_list'],
+        base_version=0, packing_version=1, moves=[move]))
+    assert saved.status_code == 200, saved.json
+    closed = planta.post(route, json=dict(action='close', date=date, expected_version=saved.json['data']['version']))
+    assert closed.status_code == 200, closed.json
+
+    created = planta.post('/api/produccion/packing_lists', json={'ot_id': ids['ot'], 'nombre': 'Lote planta'})
+    assert created.status_code == 403

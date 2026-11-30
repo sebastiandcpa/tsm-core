@@ -1,22 +1,27 @@
-import { Fragment, useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useBeforeUnload } from 'react-router-dom'
 import { Icon } from '../../../shared/ui/Icon'
 import { Modal } from '../../../shared/ui/Modal'
 import { ApiErrorNotice, EmptyState, SkeletonTable } from '../../../shared/ui/PageState'
 import { useCan } from '../../../shared/session'
 import {
-  changeProductionDay, getPackingProgress, getProductionDay, plantDate, previewProductionMoves,
-  productionTransitions, stateLabels, summarizeDraft, type PackingProgress, type PieceState,
+  changeProductionDay, getPackingProgress, getProductionDay, movesToReach, plantDate, previewProductionMoves,
+  productionTransitions, savePackingProgress, stateLabels, summarizeDraft, type PackingProgress, type PieceState,
   type ProductionDay, type ProductionMove, type ProgressRow,
 } from '../packingProgress'
 import type { ProductionOrderComponent, ProductionOrderWorkspace } from '../types'
+import { archivePackingList, deletePackingList } from '../api'
 import { ExecutionModal } from './ExecutionModal'
+import { SharedProgressTable } from './SharedProgressTable'
 import type { ProductionExecutionTarget } from './OperationalMatrix'
 import { PackingProgressBars } from './PackingProgressBars'
 import '../packing-progress.css'
 import '../production-day.css'
 
 const states: PieceState[] = ['pending', 'enabled', 'process', 'ready', 'galvanized', 'complete']
+// Orden y abreviaturas del informe de avance (TSM-PR-FOR-01).
+const sheetStates: PieceState[] = ['enabled', 'process', 'pending', 'ready', 'galvanized', 'complete']
+const sheetHeadings: Record<PieceState, string> = { enabled: 'HAB.', process: 'PROC.', pending: 'PEND.', ready: 'LISTO', galvanized: 'GALV.', complete: 'COMP.' }
 const clock = new Intl.DateTimeFormat('es-PE', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Lima' })
 const dateLabel = (value: string) => value.split('-').reverse().join('/')
 const lotLabel = (value: string) => value.replace(/^lote (\d+)$/i, 'Lote $1')
@@ -24,21 +29,40 @@ const lotLabel = (value: string) => value.replace(/^lote (\d+)$/i, 'Lote $1')
 type Edit = { id: string; from: PieceState; to: PieceState; quantity: string }
 type PersonSelection = { component: ProductionOrderComponent | undefined; code: string; trigger: HTMLButtonElement }
 
+function useCompact(query = '(max-width: 720px)') {
+  const read = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(query).matches
+  const [matches, setMatches] = useState(read)
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return
+    const list = window.matchMedia(query)
+    const update = () => setMatches(list.matches)
+    update()
+    list.addEventListener('change', update)
+    return () => list.removeEventListener('change', update)
+  }, [query])
+  return matches
+}
+
 interface Props {
   workspace: ProductionOrderWorkspace
+  /** Gestionar producción: lotes, Excel, rutas, personal y quitar códigos. */
   canEdit: boolean
+  /** Registrar el avance diario: mover piezas, guardar borrador y guardar el día. */
+  canRecord: boolean
   refreshing: boolean
   refreshKey: number
   activityAction?: ReactNode
   onSelect: (id: number) => void
   onManage: (mode: 'new' | 'lists' | 'route' | 'share', trigger: HTMLElement) => void
   onChanged?: () => void
+  /** Un lote se borró o archivó: recarga el espacio y, si se indica, selecciona otro lote. */
+  onLotsChanged?: (selectedId?: number) => void
   onExecutionChanged: () => void
 }
 
 export function ProductionDaySheet({
-  workspace, canEdit, refreshing, refreshKey, activityAction,
-  onSelect, onManage, onChanged, onExecutionChanged,
+  workspace, canEdit, canRecord, refreshing, refreshKey, activityAction,
+  onSelect, onManage, onChanged, onLotsChanged, onExecutionChanged,
 }: Props) {
   const order = workspace.order
   const lotId = workspace.selected_packing_list?.id
@@ -59,7 +83,35 @@ export function ProductionDaySheet({
   const [personSelection, setPersonSelection] = useState<PersonSelection | null>(null)
   const [processId, setProcessId] = useState('')
   const [execution, setExecution] = useState<{ target: ProductionExecutionTarget; trigger: HTMLButtonElement } | null>(null)
+  const [removal, setRemoval] = useState<{ row: ProgressRow; trigger: HTMLButtonElement } | null>(null)
+  const compact = useCompact()
+  const [cellNotice, setCellNotice] = useState('')
   const handleExecutionClose = useCallback(() => setExecution(null), [])
+  const sheetRef = useRef<HTMLElement>(null)
+  const [lotRemoval, setLotRemoval] = useState<{ lot: ProductionOrderWorkspace['packing_lists'][number]; trigger: HTMLElement } | null>(null)
+  const [editTrigger, setEditTrigger] = useState<HTMLElement | null>(null)
+
+  // Los menús desplegables (lote y «Gestionar producción») se cierran al hacer clic
+  // o tocar fuera, o con Escape.
+  useEffect(() => {
+    const openMenus = () => Array.from(sheetRef.current?.querySelectorAll<HTMLDetailsElement>('details.production-day__menu-host[open]') ?? [])
+    function onPointer(event: PointerEvent) {
+      for (const menu of openMenus()) if (!menu.contains(event.target as Node)) menu.removeAttribute('open')
+    }
+    function onKey(event: KeyboardEvent) {
+      if (event.key !== 'Escape') return
+      for (const menu of openMenus()) {
+        menu.removeAttribute('open')
+        menu.querySelector('summary')?.focus({ preventScroll: true })
+      }
+    }
+    document.addEventListener('pointerdown', onPointer)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('pointerdown', onPointer)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [])
   const currentDay = day?.date === date ? day : null
   const queryReady = currentDay !== null
   const historical = !!currentDay && (!!currentDay.closed_at || date !== currentDay.today && currentDay.version === 0)
@@ -71,12 +123,11 @@ export function ProductionDaySheet({
   const preview = useMemo(() => data && previewProductionMoves(data.rows, [...(saved?.moves ?? []), ...pending]), [data, saved, pending])
   const rows = (preview ?? data?.rows ?? []).filter(row => row.included)
   const summary = preview && (saved || pending.length > 0) ? summarizeDraft(rows) : data?.summary
-  const editable = Boolean(lotId && data && queryReady && canEdit && !historical && !busy && !refreshing
+  const editable = Boolean(lotId && data && queryReady && canRecord && !historical && !busy && !refreshing
     && !stale && preview && !data.reconciliation.length)
   const draftCount = Object.keys(currentDay?.drafts ?? {}).length
   const draftMoves = Object.values(currentDay?.drafts ?? {}).reduce((sum, item) => sum + item.moves.length, 0)
   const active = edit ? rows.find(row => row.id === edit.id) : undefined
-  const columns = states.filter(state => (state !== 'galvanized' && state !== 'complete') || rows.some(row => row.counts[state] > 0))
   const term = search.trim().toLocaleLowerCase('es')
   const visible = rows.filter(row => [row.code, row.description, row.location].some(value => value.toLocaleLowerCase('es').includes(term)))
   const components = useMemo(() => new Map(workspace.components.map(component => [String(component.id), component])), [workspace.components])
@@ -115,9 +166,10 @@ export function ProductionDaySheet({
     setError(null)
   }
 
-  function editRow(row: ProgressRow) {
+  function editRow(row: ProgressRow, trigger?: HTMLElement) {
     const from = states.find(state => row.counts[state] > 0 && productionTransitions[state].length)
     if (!from) return
+    setEditTrigger(trigger ?? null)
     setEdit({ id: row.id, from, to: productionTransitions[from][0], quantity: '1' })
   }
 
@@ -126,21 +178,23 @@ export function ProductionDaySheet({
     if (!edit || !editable || !active) return
     const move = { ...edit, quantity: Number(edit.quantity) }
     if (!previewProductionMoves([active], [move])) return
-    setPending(previous => [...previous, move])
     setEdit(null)
     setError(null)
+    // En el celular cada ítem se guarda en el borrador apenas se aplica.
+    if (compact) { void change('save', [move]); return }
+    setPending(previous => [...previous, move])
   }
 
-  async function change(action: 'save' | 'close' | 'discard') {
-    if (!currentDay || !canEdit || busy || !lotId || historical) return
-    if (action === 'save' && (!data || !editable || !pending.length)) return
+  async function change(action: 'save' | 'close' | 'discard', extra: ProductionMove[] = []) {
+    if (!currentDay || !canRecord || busy || !lotId || historical) return
+    if (action === 'save' && (!data || !editable || (!pending.length && !extra.length))) return
     if (action === 'close' && pending.length) return
     setError(null)
     setBusy(true)
     try {
       const { data: next } = await changeProductionDay(order.id, currentDay, action === 'save' && data
         ? { action, packing_id: lotId, base_version: data.version, packing_version: data.current_packing_version,
-          moves: [...(saved?.moves ?? []), ...pending] }
+          moves: [...(saved?.moves ?? []), ...pending, ...extra] }
         : action === 'discard' ? { action, packing_id: lotId } : { action: 'close' })
       setDay(next)
       setPending([])
@@ -151,10 +205,131 @@ export function ProductionDaySheet({
       }
       if (action === 'discard') setDiscardTrigger(null)
     } catch (reason) {
+      // Si falla el guardado automático del ítem, el movimiento queda pendiente para reintentar.
+      if (extra.length) setPending(previous => [...previous, ...extra])
       setError(reason instanceof Error ? reason : new Error('No se pudo guardar la jornada.'))
       if (action === 'close') setCloseTrigger(null)
       if (action === 'discard') setDiscardTrigger(null)
     } finally { setBusy(false) }
+  }
+
+  // Quitar un código del control (p. ej. elementos de logística que no se fabrican):
+  // deja de contar en piezas, kilos y porcentajes, y queda en el historial del lote.
+  const canRemove = Boolean(canEdit && data?.initialized && !historical && !busy && !refreshing
+    && !pending.length && !saved && !stale && !data?.reconciliation.length && rows.length > 1)
+  const removeHint = pending.length || saved ? 'Guarda el avance del día o retira el borrador antes de eliminar códigos.'
+    : rows.length <= 1 ? 'El lote necesita al menos un código.' : undefined
+
+  async function removeRow() {
+    if (!removal || !data || !lotId) return
+    setBusy(true); setError(null)
+    try {
+      await savePackingProgress(order.id, lotId, {
+        action: 'reconcile', expected_version: data.version, packing_version: data.current_packing_version,
+        date, confirmed: true, retry_key: crypto.randomUUID(),
+        observation: `Eliminado del control: ${removal.row.code} (no se fabrica).`,
+        rows: [{ id: removal.row.id, included: false }],
+      })
+      setRemoval(null); setEdit(null); setReload(value => value + 1); onChanged?.()
+    } catch (reason) {
+      setRemoval(null)
+      setError(reason instanceof Error ? reason : new Error('No se pudo eliminar el código.'))
+    } finally { setBusy(false) }
+  }
+
+  function setQuantity(row: ProgressRow, value: number) {
+    if (!edit) return
+    const max = row.counts[edit.from]
+    setEdit({ ...edit, quantity: String(Math.min(max, Math.max(1, value))) })
+  }
+
+  // Planta en el celular: escribe en la celda cuántas piezas hay en ese estado y se guarda al salir.
+  const cellEntry = compact && canRecord && !canEdit
+
+  function commitCell(row: ProgressRow, state: PieceState, input: HTMLInputElement) {
+    const raw = input.value.trim()
+    const target = raw === '' ? row.counts[state] : Number(raw)
+    const moves = movesToReach(row, state, target)
+    if (typeof moves === 'string') {
+      setCellNotice(moves)
+      input.value = row.counts[state] ? String(row.counts[state]) : ''
+      return
+    }
+    setCellNotice('')
+    if (!moves.length) return
+    if (!previewProductionMoves([row], moves)) { setCellNotice(`${row.code}: ese avance no es válido.`); return }
+    void change('save', moves)
+  }
+
+  function chooseLot(id: number, trigger: HTMLElement) {
+    trigger.closest('details')?.removeAttribute('open')
+    if (id === lotId || refreshing || busy || pending.length) return
+    setEdit(null); setSearch(''); setError(null); onSelect(id)
+  }
+
+  // Eliminar un lote: si está vacío se borra; si tiene códigos se archiva (deja de verse
+  // y de contar en el avance de la OT, y su historial queda guardado).
+  async function removeLot() {
+    if (!lotRemoval) return
+    const { lot } = lotRemoval
+    setBusy(true); setError(null)
+    try {
+      if (lot.component_count > 0) await archivePackingList(lot.id)
+      else await deletePackingList(lot.id, lot.version)
+      setLotRemoval(null)
+      const next = lot.id === lotId ? workspace.packing_lists.find(item => item.id !== lot.id)?.id : lotId
+      onLotsChanged?.(next)
+      onChanged?.()
+    } catch (reason) {
+      setLotRemoval(null)
+      setError(reason instanceof Error ? reason : new Error('No se pudo eliminar el lote.'))
+    } finally { setBusy(false) }
+  }
+
+  function moveEditor(row: ProgressRow) {
+    if (!edit) return null
+    return <form className="production-card__editor" onSubmit={apply}>
+      <fieldset><legend>¿Desde qué estado?</legend><div className="production-chips">
+        {states.filter(state => row.counts[state] && productionTransitions[state].length).map(state =>
+          <button type="button" key={state} aria-pressed={edit.from === state}
+            onClick={() => setEdit({ ...edit, from: state, to: productionTransitions[state][0], quantity: '1' })}>
+            {stateLabels[state]} <b>{row.counts[state]}</b></button>)}
+      </div></fieldset>
+      <fieldset><legend>¿Hacia qué estado?</legend><div className="production-chips">
+        {productionTransitions[edit.from].map(state => <button type="button" key={state} aria-pressed={edit.to === state}
+          onClick={() => setEdit({ ...edit, to: state })}>{stateLabels[state]}</button>)}
+      </div></fieldset>
+      <fieldset><legend>¿Cuántas piezas?</legend><div className="production-stepper">
+        <button type="button" aria-label="Una pieza menos" disabled={Number(edit.quantity) <= 1}
+          onClick={() => setQuantity(row, Number(edit.quantity) - 1)}>−</button>
+        <input type="number" aria-label="Cantidad" min={1} max={row.counts[edit.from]} step={1} inputMode="numeric"
+          value={edit.quantity} onChange={event => setEdit({ ...edit, quantity: event.target.value })} />
+        <button type="button" aria-label="Una pieza más" disabled={Number(edit.quantity) >= row.counts[edit.from]}
+          onClick={() => setQuantity(row, Number(edit.quantity) + 1)}>+</button>
+        <button type="button" className="production-stepper__all" onClick={() => setQuantity(row, row.counts[edit.from])}>
+          Todas ({row.counts[edit.from]})</button>
+      </div></fieldset>
+      {edit.from === 'pending' && <small className="production-card__hint">Desde Pendiente pasan a Habilitado o En proceso.</small>}
+      <div className="production-card__editor-actions">
+        <button type="button" className="button button--secondary" onClick={() => setEdit(null)}>Cancelar</button>
+        <button type="submit" className="button button--primary" disabled={invalidMove}>Aplicar</button>
+      </div>
+    </form>
+  }
+
+  function rowActions(row: ProgressRow) {
+    return <div className="production-day__row-actions">
+      {editable && <button type="button" className="button button--secondary" aria-label={`Editar ${row.code}`}
+        disabled={!states.some(state => row.counts[state] > 0 && productionTransitions[state].length)}
+        onClick={event => editRow(row, event.currentTarget)}><Icon name="edit" />Editar</button>}
+      {canAssign && canEdit && !historical && <button type="button" className="button button--secondary"
+        aria-label={`Asignar personal a ${row.code}`} disabled={busy || refreshing} onClick={event => openPersonnel(row, event.currentTarget)}>
+        <Icon name="people" />Personal
+      </button>}
+      {canEdit && !historical && <button type="button" className="button button--secondary production-day__remove"
+        aria-label={`Eliminar ${row.code}`} title={removeHint} disabled={!canRemove}
+        onClick={event => setRemoval({ row, trigger: event.currentTarget })}><Icon name="trash" />Eliminar</button>}
+    </div>
   }
 
   function openPersonnel(row: ProgressRow, trigger: HTMLButtonElement) {
@@ -182,10 +357,10 @@ export function ProductionDaySheet({
   const invalidMove = !edit || !active || !previewProductionMoves([active], [{ ...edit, quantity: Number(edit.quantity) }])
   const dayLabel = !currentDay ? 'Consultando jornada' : currentDay.closed_at ? 'Jornada cerrada' : historical ? 'Consulta histórica' : 'Jornada abierta'
   const readError = dayError || packingError
-  const canClose = canEdit && currentDay && !historical && !busy && !refreshing && !pending.length
+  const canClose = canRecord && currentDay && !historical && !busy && !refreshing && !pending.length
     && !stale && !data?.reconciliation.length && workspace.packing_lists.some(lot => lot.component_count > 0)
 
-  return <section className="production-day" aria-labelledby="domain-order-title">
+  return <section ref={sheetRef} className="production-day" aria-labelledby="domain-order-title">
     <header className="production-day__header">
       <div>
         <div className="production-day__identity">
@@ -199,18 +374,28 @@ export function ProductionDaySheet({
 
     <div className="production-day__toolbar">
       <h2>Packing list</h2>
-      {workspace.packing_lists.length > 0 && <select aria-label="Lote" value={lotId ?? ''} disabled={refreshing || busy || !!pending.length}
-        onChange={event => { setEdit(null); setSearch(''); setError(null); onSelect(Number(event.target.value)) }}>
-        {workspace.packing_lists.map(lot => <option key={lot.id} value={lot.id}>{lotLabel(lot.name)}</option>)}
-      </select>}
-      {canEdit && <details className="production-day__manage">
+      {workspace.packing_lists.length > 0 && <details className="production-day__manage production-day__menu-host production-day__lots">
+        <summary className="button button--secondary" aria-label={`Lote: ${lotLabel(workspace.selected_packing_list?.name ?? '')}`}>
+          <span>{lotLabel(workspace.selected_packing_list?.name ?? 'Elegir lote')}</span><Icon name="chevronDown" />
+        </summary>
+        <div className="production-day__menu" role="group" aria-label="Lotes">
+          {workspace.packing_lists.map(lot => <div key={lot.id} className="production-day__lot">
+            <button type="button" aria-current={lot.id === lotId || undefined} disabled={refreshing || busy || !!pending.length}
+              onClick={event => chooseLot(lot.id, event.currentTarget)}>
+              <span>{lotLabel(lot.name)}</span><small>{lot.component_count} {lot.component_count === 1 ? 'código' : 'códigos'}</small>
+            </button>
+            {canEdit && <button type="button" className="production-day__lot-delete" aria-label={`Eliminar lote ${lotLabel(lot.name)}`}
+              disabled={refreshing || busy || !!pending.length}
+              onClick={event => { event.currentTarget.closest('details')?.removeAttribute('open'); setLotRemoval({ lot, trigger: event.currentTarget.closest('details')?.querySelector('summary') ?? event.currentTarget }) }}>
+              <Icon name="trash" /></button>}
+          </div>)}
+        </div>
+      </details>}
+      {canEdit && <details className="production-day__manage production-day__menu-host">
         <summary className="button button--secondary"><Icon name="folder" />Gestionar producción<Icon name="chevronDown" /></summary>
         <div className="production-day__menu">
           <button type="button" disabled={busy || !!pending.length} onClick={event => manage('new', event.currentTarget)}>Nuevo lote</button>
           <button type="button" disabled={busy || !!pending.length} onClick={event => manage('lists', event.currentTarget)}>Importar Excel o gestionar lotes</button>
-          {workspace.capabilities.configure_route && <button type="button" disabled={busy || !!pending.length}
-            onClick={event => manage('route', event.currentTarget)}>Configurar ruta de fabricación</button>}
-          {lotId && data?.initialized && <button type="button" onClick={event => manage('share', event.currentTarget)}>Enlaces y fotos</button>}
         </div>
       </details>}
       <input type="date" aria-label="Fecha de jornada" max={currentDay?.today ?? plantDate()} value={date}
@@ -241,62 +426,51 @@ export function ProductionDaySheet({
       ? <EmptyState title={historical ? 'Sin avance en este corte' : 'El lote está vacío'} message={historical
         ? 'Elige otra fecha para consultar el avance de este lote.' : 'Importa el Excel desde Gestionar producción para cargar los códigos.'} />
       : <>
-        {summary && <div className="production-day__summary"><PackingProgressBars summary={summary} report compact /></div>}
+        {summary && <div className="production-day__summary"><PackingProgressBars summary={summary} report compact allStates hideCoverage /></div>}
         <h2 className="production-day__table-title">Avance por código</h2>
-        {visible.length ? <div className="production-day__scroll" role="region" aria-label="Avance por código" tabIndex={0}>
-          <table className="production-day__table" data-extra-states={columns.length > 4 || undefined}>
-            <thead><tr><th scope="col">Código</th><th scope="col">Descripción</th><th scope="col">Ubicación</th><th scope="col">Total</th>
-              {columns.map(state => <th scope="col" key={state}>{stateLabels[state]}</th>)}<th scope="col">Acción</th>
+        {compact && cellEntry && editable && visible.length > 0 && <p className={`production-mobile__hint${cellNotice ? ' is-error' : ''}`}
+          role={cellNotice ? 'alert' : 'status'}>{cellNotice || 'Toca una celda y escribe cuántas piezas hay en ese estado. Se guarda al salir de la celda.'}</p>}
+        {visible.length && compact ? <div className="production-mobile" role="region" aria-label="Avance por código">
+          <table className="production-mobile__table">
+            <thead><tr>
+              <th scope="col">Código</th><th scope="col">Cant.</th>
+              {sheetStates.map(state => <th scope="col" key={state}><abbr title={stateLabels[state]}>{sheetHeadings[state]}</abbr></th>)}
             </tr></thead>
-            <tbody>{visible.map(row => {
-              const editing = active?.id === row.id
-              return <Fragment key={row.id}>
-                <tr className={editing ? 'is-editing' : undefined}>
-                  <th scope="row">{row.code}</th><td>{row.description || '—'}</td><td>{row.location || '—'}</td><td>{row.quantity}</td>
-                  {columns.map(state => <td key={state}>{row.counts[state] > 0
-                    ? <span className={`production-day__quantity production-day__quantity--${state}`}>{row.counts[state]}</span> : '—'}</td>)}
-                  <td className="production-day__row-actions">
-                    {editable && !editing && <button type="button" className="button button--secondary" aria-label={`Editar ${row.code}`}
-                      disabled={!states.some(state => row.counts[state] > 0 && productionTransitions[state].length)}
-                      onClick={() => editRow(row)}><Icon name="edit" />Editar</button>}
-                    {canAssign && canEdit && !historical && <button type="button" className="button button--secondary"
-                      aria-label={`Asignar personal a ${row.code}`} disabled={busy || refreshing} onClick={event => openPersonnel(row, event.currentTarget)}>
-                      <Icon name="people" />{editing ? 'Asignar personal' : 'Personal'}
-                    </button>}
-                  </td>
-                </tr>
-                {editing && edit && editable && <tr className="production-day__editor-row">
-                  <td colSpan={5 + columns.length}><form className="production-day__editor" onSubmit={apply}>
-                    <strong>Mover piezas</strong>
-                    <label>Desde<select value={edit.from} onChange={event => {
-                      const from = event.target.value as PieceState
-                      setEdit({ ...edit, from, to: productionTransitions[from][0], quantity: '1' })
-                    }}>{states.filter(state => row.counts[state] && productionTransitions[state].length)
-                      .map(state => <option value={state} key={state}>{stateLabels[state]}</option>)}</select></label>
-                    <label>Hacia<select value={edit.to} onChange={event => setEdit({ ...edit, to: event.target.value as PieceState })}>
-                      {productionTransitions[edit.from].map(state => <option value={state} key={state}>{stateLabels[state]}</option>)}
-                    </select></label>
-                    <label>Cantidad<input type="number" min={1} max={row.counts[edit.from]} step={1} inputMode="numeric" value={edit.quantity}
-                      onChange={event => setEdit({ ...edit, quantity: event.target.value })} /></label>
-                    <div className="production-day__edit-actions">
-                      <button type="submit" className="button button--secondary" disabled={invalidMove}>Aplicar</button>
-                      <button type="button" className="button production-day__quiet" onClick={() => setEdit(null)}>Cancelar</button>
-                    </div>
-                    {edit.from === 'pending' && <small>Desde Pendiente: Habilitado o En proceso</small>}
-                  </form></td>
-                </tr>}
-              </Fragment>
-            })}</tbody>
+            <tbody>{visible.map(row => <tr key={row.id} className={active?.id === row.id ? 'is-editing' : undefined}>
+              <th scope="row">{editable && canEdit && states.some(state => row.counts[state] > 0 && productionTransitions[state].length)
+                ? <button type="button" aria-label={`Editar ${row.code}`} onClick={event => editRow(row, event.currentTarget)}>
+                  <b>{row.code}</b><small>{row.description || row.location || '–'}</small></button>
+                : <span><b>{row.code}</b><small>{row.description || row.location || '–'}</small></span>}</th>
+              <td>{row.quantity}</td>
+              {sheetStates.map(state => cellEntry && editable && state !== 'pending'
+                ? <td key={state} className={`production-mobile__entry${row.counts[state] > 0 ? ` production-mobile__cell--${state}` : ''}`}>
+                  <input key={`${row.id}:${state}:${row.counts[state]}`} type="number" inputMode="numeric" pattern="[0-9]*"
+                    min={row.counts[state]} max={row.quantity} step={1} placeholder="–" enterKeyHint="done"
+                    aria-label={`${stateLabels[state]} ${row.code}`} defaultValue={row.counts[state] || ''} disabled={busy}
+                    onFocus={event => event.currentTarget.select()}
+                    onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur() }}
+                    onBlur={event => commitCell(row, state, event.currentTarget)} />
+                </td>
+                : <td key={state} className={row.counts[state] > 0 ? `production-mobile__cell--${state}` : undefined}
+                  aria-label={`${stateLabels[state]} ${row.code}: ${row.counts[state]}`}>{row.counts[state] || '–'}</td>)}
+            </tr>)}</tbody>
+            {summary && !term && <tfoot><tr>
+              <th scope="row">Total</th><td>{summary.quantity}</td>
+              {sheetStates.map(state => <td key={state}>{summary.states[state].quantity}</td>)}
+            </tr></tfoot>}
           </table>
+        </div> : visible.length ? <div className="production-day__sheet">
+          <SharedProgressTable rows={visible} structures={data.structures ?? undefined} totals={term ? undefined : summary ?? undefined}
+            showStatus={false} grouped action={rowActions} />
         </div> : <p className="production-day__notice" role="status">No hay códigos que coincidan con la búsqueda.</p>}
       </>)}
 
-    <footer className="production-day__footer">
-      <p role="status">{currentDay?.closed_at ? `Cierre confirmado · ${clock.format(new Date(currentDay.closed_at))}`
+    <footer className={`production-day__footer${compact ? ' is-compact' : ''}`}>
+      <p role="status">{currentDay?.closed_at ? `Avance del día guardado · ${clock.format(new Date(currentDay.closed_at))}`
         : pending.length ? `${pending.length} ${pending.length === 1 ? 'movimiento sin guardar' : 'movimientos sin guardar'}`
           : draftCount && currentDay?.updated_at ? `Borrador guardado · ${clock.format(new Date(currentDay.updated_at))}`
             : historical ? 'Consulta del avance confirmado' : ''}</p>
-      {canEdit && !historical && <div className="production-day__footer-actions">
+      {canRecord && !historical && <div className="production-day__footer-actions">
         {pending.length > 0 && <button type="button" className="button production-day__quiet" disabled={busy}
           onClick={event => setDiscardTrigger(event.currentTarget)}>Descartar cambios</button>}
         {saved && !pending.length && <button type="button" className="button production-day__quiet" disabled={busy}
@@ -304,18 +478,18 @@ export function ProductionDaySheet({
         <button type="button" className="button button--secondary production-day__save" disabled={!editable || !pending.length}
           onClick={() => void change('save')}>{busy ? 'Guardando…' : 'Guardar borrador'}</button>
         <button type="button" className="button button--primary production-day__close" disabled={!canClose}
-          onClick={event => setCloseTrigger(event.currentTarget)}>Cerrar jornada</button>
+          onClick={event => setCloseTrigger(event.currentTarget)}>Guardar avance del día</button>
       </div>}
     </footer>
-    {closeTrigger && <Modal label="Cerrar jornada" onClose={() => setCloseTrigger(null)} returnFocus={closeTrigger} busy={busy}>
+    {closeTrigger && <Modal label="Guardar avance del día" onClose={() => setCloseTrigger(null)} returnFocus={closeTrigger} busy={busy}>
       <div className="production-day__dialog">
-        <h3>Cerrar jornada del {dateLabel(date)}</h3>
-        <p>{draftCount ? `${draftMoves} ${draftMoves === 1 ? 'movimiento guardado' : 'movimientos guardados'} en ${draftCount} ${draftCount === 1 ? 'lote' : 'lotes'}.` : 'Jornada sin movimientos nuevos.'} Se publicará el corte de los lotes de esta OT.</p>
+        <h3>Guardar avance del {dateLabel(date)}</h3>
+        <p>{draftCount ? `${draftMoves} ${draftMoves === 1 ? 'movimiento guardado' : 'movimientos guardados'} en ${draftCount} ${draftCount === 1 ? 'lote' : 'lotes'}.` : 'Jornada sin movimientos nuevos.'} Se publicará el avance de los lotes de esta OT y la jornada quedará cerrada.</p>
         {draftCount > 0 && <ul>{Object.entries(currentDay?.drafts ?? {}).map(([id, item]) => <li key={id}>
           {workspace.packing_lists.find(lot => String(lot.id) === id)?.name ?? `Lote ${id}`} · {item.moves.length} {item.moves.length === 1 ? 'movimiento' : 'movimientos'}
         </li>)}</ul>}
         <div><button type="button" className="button button--secondary" disabled={busy} onClick={() => setCloseTrigger(null)}>Cancelar</button>
-          <button type="button" className="button button--primary" disabled={busy} onClick={() => void change('close')}>Confirmar cierre</button></div>
+          <button type="button" className="button button--primary" disabled={busy} onClick={() => void change('close')}>Guardar avance</button></div>
       </div>
     </Modal>}
     {discardTrigger && <Modal label="Descartar cambios de la jornada" onClose={() => setDiscardTrigger(null)} returnFocus={discardTrigger} busy={busy}>
@@ -339,6 +513,43 @@ export function ProductionDaySheet({
           {processOptions.length ? <button type="button" className="button button--primary" disabled={!selectedProcess} onClick={openProcess}>Continuar</button>
             : workspace.capabilities.configure_route && <button type="button" className="button button--secondary" disabled={!!pending.length}
               onClick={() => { onManage('route', personSelection.trigger); setPersonSelection(null) }}>Configurar ruta</button>}</div>
+      </div>
+    </Modal>}
+    {active && edit && editable && <Modal label={`Registrar avance · ${active.code}`} onClose={() => setEdit(null)}
+      returnFocus={editTrigger ?? undefined}>
+      <div className={`production-day__dialog production-day__move-dialog${compact ? ' is-compact' : ''}`}>
+        <h3>Registrar avance · {active.code}</h3>
+        <p>{[active.description, active.location, active.profile].filter(Boolean).join(' · ')} · {active.quantity} {active.quantity === 1 ? 'pieza' : 'piezas'}</p>
+        {moveEditor(active)}
+        {compact && canEdit && !historical && <div className="production-day__move-extra">
+          {canAssign && <button type="button" className="button button--secondary" aria-label={`Asignar personal a ${active.code}`}
+            disabled={busy || refreshing} onClick={event => { const row = active; setEdit(null); openPersonnel(row, event.currentTarget) }}>
+            <Icon name="people" />Personal</button>}
+          <button type="button" className="button button--secondary production-day__remove" aria-label={`Eliminar ${active.code}`}
+            title={removeHint} disabled={!canRemove} onClick={event => { const row = active; setEdit(null); setRemoval({ row, trigger: event.currentTarget }) }}>
+            <Icon name="trash" />Eliminar</button>
+        </div>}
+      </div>
+    </Modal>}
+    {lotRemoval && <Modal label={`Eliminar lote ${lotLabel(lotRemoval.lot.name)}`} onClose={() => setLotRemoval(null)} returnFocus={lotRemoval.trigger} busy={busy}>
+      <div className="production-day__dialog">
+        <h3>Eliminar lote {lotLabel(lotRemoval.lot.name)}</h3>
+        <p>{lotRemoval.lot.component_count > 0
+          ? `Sus ${lotRemoval.lot.component_count} ${lotRemoval.lot.component_count === 1 ? 'código dejará' : 'códigos dejarán'} de verse y de contar en el avance de la OT. El historial del lote queda guardado.`
+          : 'El lote está vacío y se borrará.'}</p>
+        <div><button type="button" className="button button--secondary" disabled={busy} onClick={() => setLotRemoval(null)}>Cancelar</button>
+          <button type="button" className="button button--primary production-day__remove-confirm" disabled={busy} onClick={() => void removeLot()}>
+            {busy ? 'Eliminando…' : 'Eliminar lote'}</button></div>
+      </div>
+    </Modal>}
+    {removal && <Modal label={`Eliminar ${removal.row.code}`} onClose={() => setRemoval(null)} returnFocus={removal.trigger} busy={busy}>
+      <div className="production-day__dialog">
+        <h3>Eliminar {removal.row.code}</h3>
+        <p>{removal.row.description ? `${removal.row.description} · ` : ''}{removal.row.quantity} {removal.row.quantity === 1 ? 'pieza' : 'piezas'}{removal.row.weight ? ` · ${removal.row.weight} kg` : ''}.</p>
+        <p>Dejará de contar en las piezas, los kilos y los porcentajes de este lote. Úsalo para elementos que no se fabrican, como los de logística. Queda anotado en el historial del lote.</p>
+        <div><button type="button" className="button button--secondary" disabled={busy} onClick={() => setRemoval(null)}>Cancelar</button>
+          <button type="button" className="button button--primary production-day__remove-confirm" disabled={busy} onClick={() => void removeRow()}>
+            {busy ? 'Eliminando…' : 'Eliminar'}</button></div>
       </div>
     </Modal>}
     {execution && <ExecutionModal target={execution.target} returnFocus={execution.trigger} assignOnOpen

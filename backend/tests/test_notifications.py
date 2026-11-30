@@ -41,6 +41,8 @@ PDF_REAL = Path(__file__).resolve().parent / 'fixtures' / 'ot_2026-0133.pdf'
 ALL_ROLES = sorted(ROLE_KEYS)
 NO_OT = {'recursos_humanos'}
 NO_CONTENT = {'recursos_humanos', 'produccion_planta'}
+# Desde 2026-11-30 planta lee y escribe la mensajería de la OT (no fotos ni documentos).
+NO_MESSAGES = {'recursos_humanos'}
 
 O, D, S = 'O', 'D', 'S'
 EXPECTED_MATRIX = {
@@ -49,7 +51,7 @@ EXPECTED_MATRIX = {
         **{role: S for role in ALL_ROLES if role not in NO_OT},
         'administrador_sistema': D, 'produccion_oficina': D,
     },
-    'order.important_message': {role: O for role in ALL_ROLES if role not in NO_CONTENT},
+    'order.important_message': {role: O for role in ALL_ROLES if role not in NO_MESSAGES},
     'order.photos': {role: S for role in ALL_ROLES if role not in NO_CONTENT},
     'order.documents.planos': {role: S for role in ALL_ROLES if role not in NO_CONTENT},
     'order.documents.otros': {role: S for role in ALL_ROLES if role not in NO_CONTENT},
@@ -206,7 +208,7 @@ def test_an_important_message_reaches_every_role_with_messages_view_but_its_auth
     message = response.get_json()['mensaje']
     assert message['importante']['etiqueta'] == 'FALTA_MATERIAL'
     assert _recipients(app, world, f'message:{message["id"]}') == (
-        set(ALL_ROLES) - NO_CONTENT - {'produccion_oficina'}
+        set(ALL_ROLES) - NO_MESSAGES - {'produccion_oficina'}
     )
 
 
@@ -255,7 +257,7 @@ def test_a_multirole_user_receives_the_union_and_nothing_more(app, client, world
             '/api/v1/notifications/subscriptions').get_json()['data']
     }
     assert listed == {
-        'order.fin_doc', 'order.due_reminder', 'attendance.incident',
+        'order.fin_doc', 'order.due_reminder', 'order.important_message', 'attendance.incident',
         'attendance.inactive_mark', 'attendance.period_review',
         # Toda sesión puede reportar, así que toda sesión recibe su respuesta.
         'support.reply',
@@ -283,7 +285,7 @@ def test_revoking_a_permission_hides_the_notice_from_list_count_and_marking(
     assert _summary(client, gerencia)['unread_count'] == 1
 
     # Sin messages.view: el aviso desaparece, no cuenta y no se puede marcar.
-    _set_roles(app, gerencia, 'produccion_planta')
+    _set_roles(app, gerencia, 'recursos_humanos')
     assert _summary(client, gerencia)['unread_count'] == 0
     assert _notifications(client, gerencia)['data'] == []
     marked = as_user(client, gerencia).post(
@@ -350,13 +352,13 @@ def test_pagination_is_a_stable_cursor(app, client, world):
 
 def test_nobody_can_mark_or_read_notices_of_someone_else(app, client, world):
     gerencia = world['users']['gerencia']
-    planta = world['users']['produccion_planta']
+    outsider = world['users']['recursos_humanos']
     notification_id = _emit(
         app, 'IMPORTANT_MESSAGE', 'order.important_message', 'k-other',
         ot_id=world['ot'], datos={'message_id': 0, 'label': 'GENERAL'},
     )
-    # Planta no es destinataria: su intento no toca la fila de Gerencia.
-    assert as_user(client, planta).post(
+    # RR. HH. no es destinataria: su intento no toca la fila de Gerencia.
+    assert as_user(client, outsider).post(
         '/api/v1/notifications/read', json={'ids': [notification_id]},
     ).get_json()['data']['updated'] == 0
     assert _summary(client, gerencia)['unread_count'] == 1
@@ -898,15 +900,13 @@ def test_only_the_author_sees_who_read_an_important_message(app, client, world):
     path = f'/api/v1/orders/{world["ot"]}/messages/{message_id}/reads'
     denied = as_user(client, world['users']['gerencia']).get(path)
     assert (denied.status_code, denied.get_json()['error']['code']) == (403, 'READS_FORBIDDEN')
-    # Sin messages.view ni siquiera se llega a preguntar.
-    assert as_user(client, world['users']['produccion_planta']).get(path).status_code == 403
-    assert as_user(client, world['users']['produccion_planta']).post(
-        f'/api/v1/orders/{world["ot"]}/messages/read', json={'message_ids': [message_id]},
-    ).status_code == 403
+    # Planta lee la mensajería (desde 2026-11-30), pero tampoco es autor: no ve quién leyó.
+    planta = as_user(client, world['users']['produccion_planta']).get(path)
+    assert (planta.status_code, planta.get_json()['error']['code']) == (403, 'READS_FORBIDDEN')
 
     reads = as_user(client, world['users']['produccion_oficina']).get(path).get_json()['data']
     assert [reader['name'] for reader in reads['read']] == ['Persona gerencia']
-    assert reads['recipients'] == len(set(ALL_ROLES) - NO_CONTENT - {'produccion_oficina'})
+    assert reads['recipients'] == len(set(ALL_ROLES) - NO_MESSAGES - {'produccion_oficina'})
     assert 'Persona gerencia' not in {pending['name'] for pending in reads['pending']}
     summary = as_user(client, world['users']['produccion_oficina']).get(
         f'/api/mensajes/{world["ot"]}').get_json()[0]['lecturas']

@@ -29,6 +29,10 @@ PERMISSION_SEED = (
     ('production.tracking.view', 'Acceder al módulo Seguimiento / Producción'),
     ('production.summary.view', 'Consultar resumen de producción'),
     ('production.edit', 'Registrar avances de producción'),
+    # La planta llena el avance diario desde el celular (mover piezas entre
+    # estados, guardar borrador y guardar el avance del día). Gestionar lotes,
+    # importar el Excel, rutas, personal o quitar códigos sigue en production.edit.
+    ('production.progress.record', 'Registrar el avance diario de producción'),
     ('production.process.edit', 'Configurar procesos y rutas'),
     ('production.personnel.assign', 'Asignar personal de producción'),
     ('production.labor.view', 'Consultar tareo de producción'),
@@ -173,7 +177,8 @@ ROLE_SEED = (
         'ot.view', 'ot.create', 'ot.edit', 'ot.close', 'ot.archive', 'ot.note.edit',
         'ot.scope.edit', 'ot.scope.confirm',
         'production.view', 'production.summary.view', 'production.progress.view',
-        'production.edit', 'production.complete', 'production.incident.create',
+        'production.edit', 'production.progress.record',
+        'production.complete', 'production.incident.create',
         'ot.dispatch',
         'messages.view', 'messages.write',
         'documents.view', 'documents.upload', 'documents.publish',
@@ -205,7 +210,8 @@ ROLE_SEED = (
         'ot.view', 'ot.create', 'ot.edit', 'ot.close', 'ot.archive', 'ot.note.edit',
         'ot.scope.edit', 'ot.scope.confirm',
         'production.view', 'production.summary.view', 'production.progress.view',
-        'production.edit', 'production.complete', 'production.incident.create',
+        'production.edit', 'production.progress.record',
+        'production.complete', 'production.incident.create',
         'ot.dispatch',
         'messages.view', 'messages.write',
         'documents.view', 'documents.upload', 'documents.publish',
@@ -227,8 +233,15 @@ ROLE_SEED = (
     # quien sabe qué hizo cada trabajador, así que registra y consulta horas.
     # El costo de esas horas sigue fuera: `production.labor_cost.view` no le
     # pertenece, y sin él no ve jornales ni soles en ninguna respuesta.
+    #
+    # Desde 2026-11-30 la planta también llena el avance de producción de cada
+    # OT desde su celular: abre la producción de la OT y registra el avance
+    # diario, sin gestionar lotes, rutas, personal ni borrar códigos. También lee
+    # y escribe la mensajería de la OT para reportar lo que pase en planta.
     ('produccion_planta', 'Producción Planta', (
         'ot.view',
+        'production.order.view', 'production.progress.record',
+        'messages.view', 'messages.write',
         'production.labor.view', 'production.labor.manage',
     )),
 
@@ -336,7 +349,7 @@ MODULE_PERMISSIONS = {
     ),
     'production_order': (
         'production.order.view', 'production.process.edit',
-        'production.personnel.assign',
+        'production.personnel.assign', 'production.progress.record',
         'production.labor.view', 'production.labor.manage',
     ),
     'production_personnel': (

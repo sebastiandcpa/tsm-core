@@ -46,7 +46,8 @@ MATRIZ = {
     },
     # El coordinador de planta registra el tareo diario: es quien sabe qué hizo
     # cada trabajador. El costo de esas horas sigue fuera de su alcance.
-    'produccion_planta': {'orders', 'labor'},
+    # Desde 2026-11-30 también abre la producción de la OT para llenar el avance diario.
+    'produccion_planta': {'orders', 'labor', 'production_order'},
     # RR. HH. existe para una sola pantalla. Que la lista sea de un elemento no
     # es un olvido: la operación del taller no es asunto suyo.
     'recursos_humanos': {'attendance'},

@@ -44,10 +44,6 @@ def test_viewer_cannot_modify_production_or_generate_reports(client, login, ids)
             json={'id': ids['component'], 'campo': 'alerta', 'valor': True},
         ),
         client.post(
-            '/api/mensajes/enviar',
-            json={'ot_id': ids['ot'], 'mensaje': 'No permitido'},
-        ),
-        client.post(
             f"/api/v1/production/orders/{ids['ot']}/photo-report",
             json={'selected_images': []},
         ),

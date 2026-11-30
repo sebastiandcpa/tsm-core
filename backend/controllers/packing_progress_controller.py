@@ -41,7 +41,7 @@ def register_packing_progress_routes(bp, api_error, permission_required):
             return failure(error)
 
     @bp.post('/production/orders/<int:order_id>/jornada')
-    @permission_required('production.edit')
+    @permission_required('production.progress.record')
     @production_write_guard('order', 'order_id')
     def change_production_day(order_id):
         try:

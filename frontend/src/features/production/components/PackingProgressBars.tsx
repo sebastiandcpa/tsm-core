@@ -18,10 +18,16 @@ function formatMeasure(value: number | null, metric: 'quantity' | 'weight', comp
     .map(part => part.type === 'group' ? '\u00a0' : part.value).join('')
 }
 
-export function PackingProgressBars({ summary, report = false, compact = false }: { summary: ProgressSummary; report?: boolean; compact?: boolean }) {
+export function PackingProgressBars({ summary, report = false, compact = false, allStates = false, hideCoverage = false }: {
+  summary: ProgressSummary; report?: boolean; compact?: boolean
+  /** Muestra Galvanizado y Completo aunque estén en cero, como el informe de avance. */
+  allStates?: boolean
+  /** Oculta la nota de cobertura de peso incompleta. */
+  hideCoverage?: boolean
+}) {
   const states = report
     ? Object.entries(reportLabels).filter(([key]) => summary.groups[key]
-      && (!compact || (key !== 'galvanized' && key !== 'complete') || summary.groups[key].quantity > 0))
+      && (allStates || !compact || (key !== 'galvanized' && key !== 'complete') || summary.groups[key].quantity > 0))
       .map(([key, label]) => ({ key, label, value: summary.groups[key] }))
     : (Object.keys(stateLabels) as PieceState[]).map(key => ({ key, label: stateLabels[key], value: summary.states[key] }))
   return <>
@@ -46,7 +52,7 @@ export function PackingProgressBars({ summary, report = false, compact = false }
         </>}
       </section>)}
     </div>
-    {!summary.coverage_complete && <p className="packing-progress__coverage">
+    {!hideCoverage && !summary.coverage_complete && <p className="packing-progress__coverage">
       Cobertura de peso incompleta. Peso S/D en {summary.missing_weight_codes} {summary.missing_weight_codes === 1 ? 'código' : 'códigos'}
       {summary.missing_weight_quantity !== undefined && ` (${summary.missing_weight_quantity} de ${summary.quantity} piezas)`}. El porcentaje por peso cubre los códigos con peso registrado.
     </p>}

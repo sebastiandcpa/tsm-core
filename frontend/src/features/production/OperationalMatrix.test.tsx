@@ -320,12 +320,22 @@ describe('OperationalMatrix row actions', () => {
 })
 
 describe('ProductionPanel · packing list', () => {
-  function stubWorkspace(canEdit: boolean) {
+  function stubWorkspace(canEdit: boolean, options: { record?: boolean; twoRows?: boolean } = {}) {
     const payload = workspace(canEdit)
     payload.capabilities.structure_batches = true
+    payload.capabilities.record = options.record ?? canEdit
     payload.packing_lists.push({ id: 42, name: 'PL Secundario', site: null, order: 1, version: 1, component_count: 1 })
-    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input)
+      if (init?.method === 'DELETE' && url.startsWith('/api/produccion/packing_lists/')) return json({ success: true })
+      if (init?.method === 'POST' && url === '/api/v1/production/orders/77/jornada') {
+        const body = JSON.parse(String(init.body))
+        const data: ProductionDay = {
+          date: body.date, today: plantDate(), version: 1, closed_at: null, updated_at: new Date().toISOString(), open_dates: [],
+          drafts: { '41': { base_version: 1, packing_version: 1, moves: body.moves } },
+        }
+        return json({ data })
+      }
       if (url === '/api/v1/production/orders/77') return json({ data: payload })
       if (url === '/api/v1/production/orders/77?packing_list_id=42') {
         return json({ data: { ...payload, selected_packing_list: { ...selectedPackingList, id: 42, name: 'PL Secundario' } } })
@@ -345,6 +355,7 @@ describe('ProductionPanel · packing list', () => {
           included: true, perneria: false,
           counts: { pending: 10, enabled: 0, process: 0, ready: 0, galvanized: 0, complete: 0 },
         }]
+        if (options.twoRows) rows.push({ ...rows[0], id: '102', code: 'LOG-1', description: 'Caja de pernos', quantity: 2, weight: null })
         const data: PackingProgress = {
           rows, order: '2026-0077', packing_name: secondary ? 'PL Secundario' : 'PL Principal',
           client: 'Cliente industrial', site: 'Taller', version: 1, initialized: true, exists_at_date: true,
@@ -365,10 +376,11 @@ describe('ProductionPanel · packing list', () => {
     render(<MemoryRouter><ProductionPanel orderId={77} /></MemoryRouter>)
 
     await actor.click(await screen.findByRole('button', { name: 'Editar M-6' }))
-    const target = within(screen.getByRole('combobox', { name: 'Hacia' }))
-    expect(target.getAllByRole('option').map(option => option.textContent)).toEqual(['Habilitado', 'En proceso'])
-    fireEvent.change(screen.getByRole('spinbutton', { name: 'Cantidad' }), { target: { value: '8' } })
-    await actor.click(screen.getByRole('button', { name: 'Aplicar' }))
+    const dialog = within(screen.getByRole('dialog', { name: 'Registrar avance · M-6' }))
+    const target = within(dialog.getByRole('group', { name: '¿Hacia qué estado?' }))
+    expect(target.getAllByRole('button').map(option => option.textContent)).toEqual(['Habilitado', 'En proceso'])
+    fireEvent.change(dialog.getByRole('spinbutton', { name: 'Cantidad' }), { target: { value: '8' } })
+    await actor.click(dialog.getByRole('button', { name: 'Aplicar' }))
     expect(within(screen.getByRole('row', { name: /M-6/ })).getByText('2')).toBeTruthy()
     expect(within(screen.getByRole('region', { name: 'Distribución por cantidad' })).getByText('8')).toBeTruthy()
     expect((screen.getByRole('button', { name: 'Guardar borrador' }) as HTMLButtonElement).disabled).toBe(false)
@@ -382,6 +394,105 @@ describe('ProductionPanel · packing list', () => {
     ])
   })
 
+  it('lets the plant record the day without managing production', async () => {
+    stubWorkspace(false, { record: true })
+    render(<MemoryRouter><ProductionPanel orderId={77} /></MemoryRouter>)
+    expect(await screen.findByRole('button', { name: 'Editar M-6' })).toBeTruthy()
+    expect(screen.queryByText('Gestionar producción')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Eliminar M-6' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Asignar personal a M-6' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Guardar borrador' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Guardar avance del día' })).toBeTruthy()
+  })
+
+  it('removes a code from the control so it stops counting in totals', async () => {
+    const fetchMock = stubWorkspace(true, { twoRows: true })
+    const actor = userEvent.setup()
+    render(<MemoryRouter><ProductionPanel orderId={77} /></MemoryRouter>)
+    await actor.click(await screen.findByRole('button', { name: 'Eliminar LOG-1' }))
+    const dialog = screen.getByRole('dialog', { name: 'Eliminar LOG-1' })
+    expect(within(dialog).getByText(/Dejará de contar en las piezas, los kilos y los porcentajes/)).toBeTruthy()
+    await actor.click(within(dialog).getByRole('button', { name: 'Eliminar' }))
+    await waitFor(() => expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(true))
+    const [, init] = fetchMock.mock.calls.find(([, request]) => request?.method === 'POST')!
+    const body = JSON.parse(String(init!.body))
+    expect(body).toMatchObject({ action: 'reconcile', confirmed: true, rows: [{ id: '102', included: false }] })
+    expect(body.observation).toContain('LOG-1')
+  })
+
+  it('deletes a lot from the lot list; a lot with codes is archived', async () => {
+    const fetchMock = stubWorkspace(true)
+    const actor = userEvent.setup()
+    render(<MemoryRouter><ProductionPanel orderId={77} /></MemoryRouter>)
+    expect(await screen.findByRole('rowheader', { name: 'M-6' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Configurar ruta de fabricación' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Enlaces y fotos' })).toBeNull()
+    await actor.click(screen.getByText('PL Principal', { selector: 'summary span' }))
+    await actor.click(screen.getByRole('button', { name: 'Eliminar lote PL Secundario' }))
+    const dialog = within(screen.getByRole('dialog', { name: 'Eliminar lote PL Secundario' }))
+    expect(dialog.getByText(/dejará de verse y de contar en el avance de la OT/)).toBeTruthy()
+    await actor.click(dialog.getByRole('button', { name: 'Eliminar lote' }))
+    await waitFor(() => expect(fetchMock.mock.calls.some(([input, init]) =>
+      String(input) === '/api/produccion/packing_lists/42' && init?.method === 'DELETE')).toBe(true))
+  })
+
+  it('shows a compact spreadsheet on a phone and saves each item as it is applied', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query === '(max-width: 720px)', media: query, onchange: null,
+      addEventListener: () => undefined, removeEventListener: () => undefined,
+      addListener: () => undefined, removeListener: () => undefined, dispatchEvent: () => false,
+    }))
+    const fetchMock = stubWorkspace(true)
+    const actor = userEvent.setup()
+    render(<MemoryRouter><ProductionPanel orderId={77} /></MemoryRouter>)
+    const sheet = await screen.findByRole('region', { name: 'Avance por código' })
+    expect(within(sheet).getAllByRole('columnheader').map(cell => cell.textContent))
+      .toEqual(['Código', 'Cant.', 'HAB.', 'PROC.', 'PEND.', 'LISTO', 'GALV.', 'COMP.'])
+    expect(within(sheet).getByLabelText('Pendiente M-6: 10')).toBeTruthy()
+    await actor.click(within(sheet).getByRole('button', { name: 'Editar M-6' }))
+    const dialog = within(screen.getByRole('dialog', { name: 'Registrar avance · M-6' }))
+    expect(dialog.getByRole('button', { name: /Pendiente/ }).getAttribute('aria-pressed')).toBe('true')
+    await actor.click(dialog.getByRole('button', { name: 'En proceso' }))
+    await actor.click(dialog.getByRole('button', { name: 'Todas (10)' }))
+    expect((dialog.getByRole('spinbutton', { name: 'Cantidad' }) as HTMLInputElement).value).toBe('10')
+    expect(dialog.getByRole('button', { name: 'Eliminar M-6' })).toBeTruthy()
+    await actor.click(dialog.getByRole('button', { name: 'Aplicar' }))
+    // En el celular cada ítem se guarda en el borrador apenas se aplica.
+    await waitFor(() => expect(fetchMock.mock.calls.some(([input, init]) =>
+      String(input) === '/api/v1/production/orders/77/jornada' && init?.method === 'POST')).toBe(true))
+    const [, init] = fetchMock.mock.calls.find(([input, request]) =>
+      String(input) === '/api/v1/production/orders/77/jornada' && request?.method === 'POST')!
+    expect(JSON.parse(String(init!.body))).toMatchObject({ action: 'save', moves: [{ id: '101', from: 'pending', to: 'process', quantity: 10 }] })
+    expect(await within(sheet).findByLabelText('En proceso M-6: 10')).toBeTruthy()
+  })
+
+  it('lets the plant fill a cell with the number pad on a phone and saves it right away', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query === '(max-width: 720px)', media: query, onchange: null,
+      addEventListener: () => undefined, removeEventListener: () => undefined,
+      addListener: () => undefined, removeListener: () => undefined, dispatchEvent: () => false,
+    }))
+    const fetchMock = stubWorkspace(false, { record: true })
+    const actor = userEvent.setup()
+    render(<MemoryRouter><ProductionPanel orderId={77} /></MemoryRouter>)
+    const sheet = await screen.findByRole('region', { name: 'Avance por código' })
+    expect(within(sheet).queryByRole('button', { name: 'Editar M-6' })).toBeNull()
+    expect(within(sheet).queryByRole('spinbutton', { name: 'Pendiente M-6' })).toBeNull()
+    const ready = within(sheet).getByRole('spinbutton', { name: 'Listo M-6' }) as HTMLInputElement
+    expect(ready.inputMode).toBe('numeric')
+    await actor.click(ready)
+    await actor.keyboard('4{Enter}')
+    await waitFor(() => expect(fetchMock.mock.calls.some(([input, init]) =>
+      String(input) === '/api/v1/production/orders/77/jornada' && init?.method === 'POST')).toBe(true))
+    const [, init] = fetchMock.mock.calls.find(([input, request]) =>
+      String(input) === '/api/v1/production/orders/77/jornada' && request?.method === 'POST')!
+    expect(JSON.parse(String(init!.body)).moves).toEqual([
+      { id: '101', from: 'pending', to: 'enabled', quantity: 4 },
+      { id: '101', from: 'enabled', to: 'ready', quantity: 4 },
+    ])
+    expect((await within(sheet).findByRole('spinbutton', { name: 'Listo M-6' }) as HTMLInputElement).value).toBe('4')
+  })
+
   it('loads the selected packing list and respects read-only permission', async () => {
     stubWorkspace(false)
     render(<MemoryRouter><ProductionPanel orderId={77} /></MemoryRouter>)
@@ -390,7 +501,8 @@ describe('ProductionPanel · packing list', () => {
     expect(screen.queryByText('Gestionar producción')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Cerrar jornada' })).toBeNull()
 
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Lote' }), '42')
+    await userEvent.click(screen.getByText('PL Principal', { selector: 'summary span' }))
+    await userEvent.click(screen.getByRole('button', { name: /PL Secundario/ }))
     expect(await screen.findByRole('rowheader', { name: 'S-2' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Editar S-2' })).toBeNull()
     expect(screen.queryByRole('rowheader', { name: 'M-6' })).toBeNull()

@@ -906,6 +906,8 @@ def production_order_resource(order_id):
     payload['capabilities'] = {
         'view': True,
         'edit': can_edit,
+        # Registrar el avance diario (planta desde el celular) sin gestionar producción.
+        'record': production_open and current_user.has_permission('production.progress.record'),
         'execute': (
             can_edit
             and payload['route_configuration']['executable']

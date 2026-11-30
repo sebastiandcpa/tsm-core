@@ -124,6 +124,53 @@ export function changeProductionDay(orderId: number, day: ProductionDay, command
   return postJson<{ data: ProductionDay }>(productionDayPath(orderId), { ...command, date: day.date, expected_version: day.version })
 }
 
+// Orden del flujo de fabricación: las piezas sólo avanzan.
+const flowOrder: PieceState[] = ['pending', 'enabled', 'process', 'ready', 'galvanized', 'complete']
+
+function transitionPath(from: PieceState, to: PieceState): PieceState[] | null {
+  const queue: PieceState[][] = [[from]]
+  const seen = new Set<PieceState>([from])
+  while (queue.length) {
+    const path = queue.shift()!
+    const last = path[path.length - 1]
+    if (last === to) return path
+    for (const next of productionTransitions[last]) {
+      if (!seen.has(next)) { seen.add(next); queue.push([...path, next]) }
+    }
+  }
+  return null
+}
+
+/**
+ * Movimientos para que `state` llegue a `target` piezas escribiendo directo en la celda
+ * (llenado de planta). Toma las piezas de los estados anteriores más cercanos y sigue
+ * transiciones válidas. Devuelve un mensaje si no se puede: las piezas no retroceden.
+ */
+export function movesToReach(row: Pick<ProgressRow, 'id' | 'code' | 'counts'>, state: PieceState, target: number): ProductionMove[] | string {
+  const current = row.counts[state]
+  if (!Number.isSafeInteger(target) || target < 0) return 'Escribe un número entero.'
+  if (target === current) return []
+  if (state === 'pending') return 'Pendiente se ajusta solo al avanzar piezas.'
+  if (target < current) return `${row.code}: las piezas no retroceden. Escribe el avance en la columna a la que pasan.`
+  let remaining = target - current
+  const earlier = flowOrder.slice(0, flowOrder.indexOf(state)).reverse()
+  const available = earlier.reduce((total, source) => total + row.counts[source], 0)
+  if (remaining > available) return `${row.code}: sólo hay ${available} ${available === 1 ? 'pieza' : 'piezas'} antes de este estado.`
+  const moves: ProductionMove[] = []
+  for (const source of earlier) {
+    if (!remaining) break
+    const take = Math.min(row.counts[source], remaining)
+    if (!take) continue
+    const path = transitionPath(source, state)
+    if (!path) continue
+    for (let index = 1; index < path.length; index++) {
+      moves.push({ id: row.id, from: path[index - 1], to: path[index], quantity: take })
+    }
+    remaining -= take
+  }
+  return remaining ? `${row.code}: no hay un paso válido hacia ${stateLabels[state]}.` : moves
+}
+
 export function previewProductionMoves(rows: ProgressRow[], moves: ProductionMove[]) {
   const changes = new Map<string, ProgressRow>()
   const base = new Map(rows.map(row => [row.id, row]))

@@ -45,19 +45,30 @@ def main(port, check):
         with app.app_context():
             db.create_all()
             db.session.execute(text('CREATE TABLE alembic_version (version_num VARCHAR(32) NOT NULL PRIMARY KEY)'))
-            db.session.execute(text("INSERT INTO alembic_version VALUES ('20261129_0102')"))
+            db.session.execute(text("INSERT INTO alembic_version VALUES ('20261130_0103')"))
             db.session.commit()
             reset_schema_capabilities()
-            _, role_name, permissions = next(role for role in ROLE_SEED if role[0] == 'produccion_oficina')
+            seeds = {key: (name, permissions) for key, name, permissions in ROLE_SEED}
+            catalog = {}
+
+            def permissions_for(keys):
+                return [catalog.setdefault(key, PermisoSistema(clave=key, nombre=key)) for key in keys]
+
+            role_name, permissions = seeds['produccion_oficina']
             role = RolSistema(clave='produccion_oficina', nombre=role_name,
-                              permisos=[PermisoSistema(clave=key, nombre=key) for key in (*permissions, 'audit.view')])
+                              permisos=permissions_for((*permissions, 'audit.view')))
             user = Usuario(username='avance-demo', nombre='Oficina · Demo', rol='viewer', activo=True,
                            password_hash=generate_password_hash(secrets.token_hex(24)), roles=[role])
+            # Encargado de planta: llena el avance diario desde el celular, sin gestionar producción.
+            plant_name, plant_permissions = seeds['produccion_planta']
+            plant_role = RolSistema(clave='produccion_planta', nombre=plant_name, permisos=permissions_for(plant_permissions))
+            plant_user = Usuario(username='planta-demo', nombre='Planta · Demo', rol='viewer', activo=True,
+                                 password_hash=generate_password_hash(secrets.token_hex(24)), roles=[plant_role])
             today = plant_day()
             first = today - timedelta(days=2)
             order = CatalogoOT(ot=ORDER_CODE, cliente='Cliente demo', descripcion='Fabricación de 10 mástiles · Demo',
                               fecha_iniciado=first, fecha_termino=today + timedelta(days=7), estado='En Proceso')
-            db.session.add_all([user, order, PrioridadNivel(nivel=30, etiqueta='Media', tono='medium'),
+            db.session.add_all([user, plant_user, order, PrioridadNivel(nivel=30, etiqueta='Media', tono='medium'),
                 ProcesoProduccion(codigo='hab', nombre='Habilitado', orden=0, peso_default=100),
                 PersonalProduccion(nombre='Operario de demostración', nombre_clave='operario de demostracion')])
             db.session.flush()
@@ -76,7 +87,7 @@ def main(port, check):
             ]
             db.session.add_all(samples)
             db.session.flush()
-            user_id, order_id, working_id = user.id, order.item, working.id
+            user_id, plant_user_id, order_id, working_id = user.id, plant_user.id, order.item, working.id
             days = [first, first + timedelta(days=1)]
             for version, day in enumerate(days):
                 moves = [
@@ -100,6 +111,13 @@ def main(port, check):
             user = db.session.get(Usuario, user_id)
             auth_sessions.start(user, verified_fingerprint=auth_sessions.credential_fingerprint(user))
             login_user(user)
+            return redirect(f'/production/orders/{order_id}')
+
+        @app.get('/demo-avance/operario')
+        def plant_user_entry():
+            plant = db.session.get(Usuario, plant_user_id)
+            auth_sessions.start(plant, verified_fingerprint=auth_sessions.credential_fingerprint(plant))
+            login_user(plant)
             return redirect(f'/production/orders/{order_id}')
 
         @app.get('/demo-avance/planta')
@@ -137,6 +155,7 @@ def main(port, check):
                     assert not packing['reconciliation'], packing['reconciliation']
                     assert client.get('/demo-avance/packing-list.xlsx').data.startswith(b'PK')
                     assert client.get('/demo-avance/planta', follow_redirects=True).status_code == 200
+                    assert client.get('/demo-avance/operario', follow_redirects=True).status_code == 200
                     assert client.get('/demo-avance/cliente', follow_redirects=True).status_code == 200
                 with app.test_client() as plant:
                     shared = '/api/v1/shared/packing-progress'

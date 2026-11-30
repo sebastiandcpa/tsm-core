@@ -49,9 +49,10 @@ export function ProductionPanel({ orderId, onChanged, activityAction }: Producti
 
   return <section className="production-day-workspace" aria-label="Producción de la orden">
     {error && <ApiErrorState error={error} retry={refreshExecution} />}
-    <ProductionDaySheet workspace={workspace} canEdit={canEdit} refreshing={loading || Boolean(error)} refreshKey={reloadKey}
+    <ProductionDaySheet workspace={workspace} canEdit={canEdit} canRecord={workspace.capabilities.record ?? canEdit} refreshing={loading || Boolean(error)} refreshKey={reloadKey}
       activityAction={activityAction} onSelect={setPackingListId}
       onManage={(mode, trigger) => setManager({ mode, trigger })} onChanged={onChanged}
+      onLotsChanged={selectedId => { if (selectedId !== undefined) setPackingListId(selectedId); setReloadKey(key => key + 1) }}
       onExecutionChanged={refreshExecution} />
     {canEdit && (manager?.mode === 'new' || manager?.mode === 'lists') && <PackingListManager
       orderId={workspace.order.id}
