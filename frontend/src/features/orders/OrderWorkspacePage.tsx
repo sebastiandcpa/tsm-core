@@ -864,7 +864,10 @@ function OrderWorkspaceView({ orderId, renderHeader }: { orderId: number; render
     {communication}
     {(canShareProgress || capabilities.edit_ot) && <div className="ot-workspace__action-group" role="group" aria-label="Acciones de la OT">
       {canShareProgress && <OrderShareAction orderId={order.id} />}
-      {capabilities.edit_ot && <Link className="button button--primary" to={orderEditPath(order.number)} state={{ ordersReturnTo: catalogPath }}><Icon name="edit" /> Editar OT</Link>}
+      {capabilities.edit_ot && <Link className="button button--primary ot-workspace__management-action"
+        aria-label="Editar OT" title="Editar OT" to={orderEditPath(order.number)} state={{ ordersReturnTo: catalogPath }}>
+        <Icon name="edit" /> <span>Editar OT</span>
+      </Link>}
     </div>}
   </>
 

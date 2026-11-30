@@ -28,15 +28,15 @@ export function OrderDetailHeader({ number, status, description, client, navigat
 }) {
   return <header className="ot-workspace__header">
     <div className="ot-workspace__header-main">
-      <div className="ot-workspace__identity">
-        {navigation}
-        <div className="ot-workspace__title"><h1 id="order-title">OT {number}</h1><StatusBadge status={status} /></div>
-        <p><span>{description}</span>{client && <> <span aria-hidden="true">·</span> <span>{client}</span></>}</p>
-      </div>
+      {navigation && <div className="ot-workspace__navigation-link">{navigation}</div>}
+      <div className="ot-workspace__title"><h1 id="order-title">OT {number}</h1><StatusBadge status={status} /></div>
       {actions && <div className="ot-workspace__actions">{actions}</div>}
+      <p className="ot-workspace__description"><span>{description}</span>{client && <> <span aria-hidden="true">·</span> <span>{client}</span></>}</p>
     </div>
-    {photo}
-    {children}
+    <div className="ot-workspace__header-context">
+      {children}
+      {photo}
+    </div>
     {notice && <p className="ot-workspace__notice" role="status">{notice}</p>}
   </header>
 }
@@ -47,28 +47,32 @@ export function OrderDetailPhoto({ photo, onPreview, onEdit }: {
   onEdit?: (event: MouseEvent<HTMLButtonElement>) => void
 }) {
   if (!photo && !onEdit) return null
-  return <section className="ot-workspace__reference" aria-label="Foto de referencia">
-    <span className="ot-workspace__reference-caption">Foto de referencia</span>
-    {onEdit && <button type="button"
-      className={photo ? 'ot-workspace__reference-edit' : 'button button--secondary ot-workspace__reference-empty'}
-      aria-label={photo ? 'Cambiar foto' : undefined} aria-haspopup="dialog" onClick={onEdit}>
-      {photo ? 'Cambiar' : <><Icon name="image" />Elegir foto de referencia</>}
-    </button>}
-    {photo && <button type="button" className="ot-workspace__cover" aria-label="Ver foto de referencia" aria-haspopup="dialog" onClick={onPreview}>
-      <img src={photo.src} alt="" style={{
-        objectPosition: `${photo.x}% ${photo.y}%`, transform: `scale(${photo.zoom / 100})`,
-        transformOrigin: `${photo.x}% ${photo.y}%`,
-      }} />
-      <span className="ot-workspace__reference-expand" aria-hidden="true"><Icon name="external" /> Ampliar</span>
-    </button>}
-  </section>
+  return <details className="ot-workspace__reference" open>
+    <summary className="ot-workspace__reference-caption">
+      <Icon name="image" /> <span>Foto de referencia</span> <Icon name="chevronDown" />
+    </summary>
+    <div className="ot-workspace__reference-body">
+      {photo && <button type="button" className="ot-workspace__cover" aria-label="Ver foto de referencia" aria-haspopup="dialog" onClick={onPreview}>
+        <img src={photo.src} alt="" style={{
+          objectPosition: `${photo.x}% ${photo.y}%`, transform: `scale(${photo.zoom / 100})`,
+          transformOrigin: `${photo.x}% ${photo.y}%`,
+        }} />
+        <span className="ot-workspace__reference-expand" aria-hidden="true"><Icon name="external" /> Ampliar</span>
+      </button>}
+      {onEdit && <button type="button"
+        className={photo ? 'ot-workspace__reference-edit' : 'button button--secondary ot-workspace__reference-empty'}
+        aria-label={photo ? 'Cambiar foto' : undefined} aria-haspopup="dialog" onClick={onEdit}>
+        {photo ? 'Cambiar' : 'Elegir foto de referencia'}
+      </button>}
+    </div>
+  </details>
 }
 
 export function OrderDetailIndicators({ progress, lots, completed, total, personnel, packing, simple }: {
   progress: number; lots: number | null; completed: number; total: number; personnel: number | null
   packing?: PackingHeaderMetrics | null; simple?: boolean
 }) {
-  return <dl className="ot-workspace__indicators" aria-label="Indicadores de la OT">
+  return <dl className={`ot-workspace__indicators${simple ? ' ot-workspace__indicators--simple' : ''}`} aria-label="Indicadores de la OT">
     <div><dt>Avance general</dt><dd>{progress.toFixed(1)}%</dd>
       <ProgressBar value={progress} label="Avance general" showLabel={false} /></div>
     {!simple && <>
