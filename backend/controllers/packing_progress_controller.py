@@ -160,6 +160,31 @@ def register_packing_progress_routes(bp, api_error, permission_required):
         except progress.ProgressError as error:
             return failure(error)
 
+    def shared_photo(photo_id, view_name):
+        """A published photograph of the invited OT, served by the same view the staff gallery uses."""
+        import inspect
+        from controllers import gestion_ot_controller as tracking_views
+        from models.produccion import FotoSeguimiento
+
+        try:
+            _, order = order_guest()
+        except progress.ProgressError as error:
+            return failure(error)
+        photo = db.session.get(FotoSeguimiento, photo_id)
+        if photo is None or photo.ot_id != order.item:
+            return api_error('PHOTO_NOT_FOUND', 'Fotografía no encontrada.', 404)
+        return inspect.unwrap(getattr(tracking_views, view_name))(photo_id)
+
+    @bp.get('/shared/order-progress/photos/<int:photo_id>/thumbnail')
+    @limiter.limit('600 per minute')
+    def shared_order_photo_thumbnail(photo_id):
+        return shared_photo(photo_id, 'seguimiento_photo_thumbnail')
+
+    @bp.get('/shared/order-progress/photos/<int:photo_id>/image')
+    @limiter.limit('120 per minute')
+    def shared_order_photo_image(photo_id):
+        return shared_photo(photo_id, 'seguimiento_photo_image')
+
     @bp.get('/shared/order-progress/cover')
     @limiter.limit('60 per minute')
     def shared_order_cover():

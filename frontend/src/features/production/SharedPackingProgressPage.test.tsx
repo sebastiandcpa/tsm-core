@@ -67,7 +67,7 @@ it('pide el nombre antes de mostrar el avance y usa una autorización distinta d
       progress: 20, lots: 1, total: 2, completed: 0, packing: { quantity: 10, weight: 25 },
       cover: null, personnel: [], labor: null, documents: [],
       photos: [
-        { id: 1, name: 'Soldadura.jpg', date: '2026-11-26T02:00:00Z', url: 'https://drive.google.com/file/d/PHOTO_1/view' },
+        { id: 1, name: 'Soldadura.jpg', date: '2026-11-26T02:00:00Z', url: 'https://drive.google.com/file/d/PHOTO_1/view', uploaded_by: 'Sebastian' },
         { id: 2, name: 'Montaje.jpg', date: '2026-11-25T18:00:00Z', url: 'https://drive.google.com/file/d/PHOTO_2/view' },
         { id: 3, name: 'Corte.jpg', date: '2026-11-24T16:00:00Z', url: 'https://drive.google.com/file/d/PHOTO_3/view' },
       ],
@@ -123,6 +123,10 @@ it('pide el nombre antes de mostrar el avance y usa una autorización distinta d
   expect(screen.getAllByText('25/11/2026')).toHaveLength(1)
   expect(screen.getByText('2 fotos')).toBeTruthy()
   expect(screen.getByText('24/11/2026')).toBeTruthy()
+  // Igual que con sesión: tarjetas con vista previa y quién la subió, leídas con la invitación.
+  expect(screen.getByRole('button', { name: 'Ver Soldadura.jpg' })).toBeTruthy()
+  expect(screen.getByText(/^Sebastian · /)).toBeTruthy()
+  expect(fetch.mock.calls.some(([url]) => String(url).endsWith('/photos/1/thumbnail'))).toBe(true)
   expect(screen.queryByRole('heading', { name: 'Reportes fotográficos' })).toBeNull()
   fireEvent.click(screen.getByRole('tab', { name: 'Otros documentos' }))
   expect(screen.getByRole('heading', { name: 'Reportes fotográficos' })).toBeTruthy()

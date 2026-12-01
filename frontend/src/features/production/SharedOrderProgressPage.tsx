@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import logoLight from '../../assets/tsm-core-logo-light.png'
 import logoDark from '../../assets/tsm-core-logo-dark.png'
@@ -9,20 +9,26 @@ import { Icon, type IconName } from '../../shared/ui/Icon'
 import { Modal } from '../../shared/ui/Modal'
 import { SectionHeading } from '../../shared/ui/SectionHeading'
 import { StatusBadge } from '../../shared/ui/StatusBadge'
-import { groupByBusinessDay } from '../../shared/businessTime'
+import { formatBusinessDateTime, groupByBusinessDay } from '../../shared/businessTime'
+import { OrderReader } from '../orders/components/OrderReader'
+import { OrderSummaryPanel } from '../orders/components/OrderSummaryPanel'
+import { OrderOriginSection } from '../orders/components/OrderOriginSection'
+import { PhotoLightbox } from '../orders/components/PhotoLightbox'
+import type { OrderSummary, WorkspacePhoto } from '../orders/types'
 import { OrderDetailHeader, OrderDetailIndicators, OrderDetailPhoto, OrderDetailPhotoViewer, OrderDetailReview, OrderDetailTabs, orderDetailTabs, type OrderDetailSection } from '../orders/components/OrderDetailChrome'
 import { OrderMotionIcon } from '../orders/components/OrderMotionIcon'
 import { OrderPackingSheet } from '../orders/components/OrderPackingProgress'
 import { reportClock } from './components/SharedProgressReport'
 import {
   orderSharedPagePath, plantDate, readSharedOrderCover, readSharedOrderDetail, readSharedOrderProgress,
-  startOrderProgressSession, type SharedOrderDetail, type SharedOrderEvent, type SharedOrderProgress,
+  startOrderProgressSession, readSharedOrderPhoto, type SharedOrderDetail, type SharedOrderEvent, type SharedOrderProgress,
 } from './packingProgress'
 import './packing-progress.css'
 import './shared-packing-progress.css'
 import '../../styles/order-document-workspace.css'
 import '../../styles/shell.css'
 import '../orders/orderWorkspaceRefresh.css'
+import '../orders/orderDetail.css'
 import './shared-order-progress.css'
 
 const invitationKey = 'tsm:ot-guest-invitation'
@@ -242,7 +248,7 @@ function SharedDetail({ invitation, name, detail, data, date, onDate, onPacking,
       <OrderDetailTabs tabs={orderDetailTabs} active={section} onSelect={setSection}
         actions={section !== 'progress' ? review : undefined} />
       <div id="order-workspace-panel" className={`ot-detail__panel ot-detail__panel--${section}`} role="tabpanel" aria-labelledby={`order-tab-${section}`}>
-        {section === 'progress' ? progress : <SharedSection section={section} detail={detail} reports={reports} />}
+        {section === 'progress' ? progress : <SharedSection section={section} detail={detail} reports={reports} invitation={invitation} />}
       </div>
     </div>
     {error && <p role="alert" className="progress-sheet__error">{error}</p>}
@@ -284,15 +290,16 @@ function SharedFiles({ files, empty, icon = 'document' }: {
   </li>)}</ul> : <SharedEmpty icon={icon} text={empty} />
 }
 
-function SharedSection({ section, detail, reports }: {
-  section: OrderDetailSection; detail: SharedOrderDetail; reports: SharedOrderProgress['reports']
+function SharedSection({ section, detail, reports, invitation }: {
+  section: OrderDetailSection; detail: SharedOrderDetail; reports: SharedOrderProgress['reports']; invitation: string
 }) {
   const entry = orderDetailTabs.find(tab => tab.id === section)
   if (!entry) return null
   return <section className="ot-guest-content" aria-labelledby="ot-guest-section-title">
     <SectionHeading id="ot-guest-section-title" title={entry.label} icon={entry.icon} variant="inset" />
-    {section === 'summary' && <>
-      <dl className="ot-guest-facts">
+    {section === 'summary' && (detail.order
+      ? <SharedSummary detail={detail} />
+      : <><dl className="ot-guest-facts">
         <div><dt>Suministro</dt><dd>{detail.description || '—'}</dd></div>
         <div><dt>Cliente</dt><dd>{detail.client || '—'}</dd></div>
         <div><dt>Inicio documental</dt><dd>{detail.start ?? '—'}</dd></div>
@@ -300,14 +307,9 @@ function SharedSection({ section, detail, reports }: {
       </dl>
       <section className="ot-guest-subsection"><h3>Documento de origen</h3>
         <SharedFiles files={detail.documents.filter(file => file.category === 'origen')} empty="Sin documento de origen publicado." />
-      </section>
-    </>}
+      </section></>)}
     {section === 'photos' && (detail.photos.length
-      ? groupByBusinessDay(detail.photos, photo => photo.date).map((day, index) => <details key={day.key} open={index === 0} className="ot-guest-photo-day">
-        <summary><Icon name="calendar" /><span>{day.label}</span>
-          <small>{day.items.length} {day.items.length === 1 ? 'foto' : 'fotos'}</small><Icon name="chevronDown" /></summary>
-        <SharedFiles files={day.items.map(photo => ({ ...photo, date: null }))} icon="image" empty="Sin fotografías publicadas." />
-      </details>)
+      ? <SharedPhotos invitation={invitation} photos={detail.photos} />
       : <SharedEmpty icon="image" text="Sin fotografías publicadas." />)}
     {section === 'personnel' && (detail.personnel.length ? <div className="ot-guest-personnel"><table>
       <thead><tr><th scope="col">Persona</th><th scope="col">Procesos</th></tr></thead><tbody>
@@ -332,4 +334,92 @@ function SharedSection({ section, detail, reports }: {
       <StatusBadge status={incident.state} />
     </li>)}</ul> : <SharedEmpty icon="warning" text="Sin incidencias registradas." />)}
   </section>
+}
+
+function SharedSummary({ detail }: { detail: SharedOrderDetail }) {
+  const order = { ...detail.order, description: detail.order?.description ?? detail.description, client: detail.order?.client ?? detail.client } as OrderSummary
+  return <OrderReader label="Consultar expediente de la OT" className="ot-summary-reader" items={[
+    { id: 'information', label: 'Suministro y entrega', meta: 'Suministro, cantidad y destino', icon: 'info', content: <OrderSummaryPanel order={order} section="information" /> },
+    { id: 'dates', label: 'Fechas', meta: 'Documento, fabricación y despacho', icon: 'calendar', content: <OrderSummaryPanel order={order} section="dates" /> },
+    { id: 'origin', label: 'Documento de origen', meta: 'Referencia, Sub-OT y características', icon: 'document',
+      content: <OrderOriginSection origin={order.origin} orderClient={order.client} inOverview editPath={null} /> },
+    ...(detail.labor ? [{ id: 'hours', label: 'Horas registradas', meta: 'Tareo y esfuerzo de la OT', icon: 'timer' as IconName,
+      content: <dl className="ot-guest-facts ot-guest-facts--metrics">
+        <div><dt>Horas registradas</dt><dd>{detail.labor.hours.toLocaleString('es-PE')} h</dd></div>
+        <div><dt>Días con tareo</dt><dd>{detail.labor.days}</dd></div>
+      </dl> }] : []),
+  ]} />
+}
+
+type SharedPhoto = SharedOrderDetail['photos'][number]
+
+function sharedPhotoMoment(photo: SharedPhoto) {
+  const moment = formatBusinessDateTime(photo.date || photo.capture_date || photo.updated_at)
+  return moment ? `${photo.date_source === 'capture' ? 'Tomada' : 'Subida'} ${moment}` : null
+}
+
+/** La galería del enlace: miniaturas como con sesión, leídas con la invitación (que no va en la URL). */
+function SharedPhotos({ invitation, photos }: { invitation: string; photos: SharedPhoto[] }) {
+  const [thumbs, setThumbs] = useState<Record<number, string>>({})
+  const [full, setFull] = useState<Record<number, string>>({})
+  const [broken, setBroken] = useState<number[]>([])
+  const [open, setOpen] = useState<{ id: number; trigger: HTMLElement } | null>(null)
+  const urls = useRef<string[]>([])
+  const requested = useRef(new Set<string>())
+  const controller = useRef(new AbortController())
+
+  useEffect(() => {
+    const active = controller.current
+    const created = urls.current
+    return () => { active.abort(); created.forEach(url => URL.revokeObjectURL(url)) }
+  }, [])
+
+  const load = useCallback((id: number, kind: 'thumbnail' | 'image') => {
+    const key = `${kind}-${id}`
+    if (requested.current.has(key)) return
+    requested.current.add(key)
+    readSharedOrderPhoto(invitation, id, kind, controller.current.signal).then(blob => {
+      if (!blob) { if (kind === 'thumbnail') setBroken(list => [...list, id]); return }
+      const url = URL.createObjectURL(blob)
+      urls.current.push(url)
+      if (kind === 'thumbnail') setThumbs(map => ({ ...map, [id]: url }))
+      else setFull(map => ({ ...map, [id]: url }))
+    }).catch(() => { if (kind === 'thumbnail') setBroken(list => [...list, id]) })
+  }, [invitation])
+
+  useEffect(() => { photos.forEach(photo => load(photo.id, 'thumbnail')) }, [photos, load])
+
+  const viewerPhotos = useMemo<WorkspacePhoto[]>(() => photos.map(photo => ({
+    id: photo.id, name: photo.name, image_url: full[photo.id] ?? '', thumbnail_url: null,
+    effective_date: photo.date, capture_date: photo.capture_date, updated_at: photo.updated_at,
+    date_source: photo.date_source, uploaded_by: photo.uploaded_by,
+  })), [photos, full])
+  const previewOf = useCallback((photo: WorkspacePhoto) => thumbs[Number(photo.id)] ?? null, [thumbs])
+  const onShow = useCallback((photo: WorkspacePhoto) => load(Number(photo.id), 'image'), [load])
+
+  const days = groupByBusinessDay(photos, photo => photo.date)
+  return <div className="workspace-photo-days ot-guest-photos">
+    {days.map((day, index) => <details key={day.key} open={index === 0} className="ot-guest-photo-day">
+      <summary><Icon name="calendar" /><span>{day.label}</span>
+        <small>{day.items.length} {day.items.length === 1 ? 'foto' : 'fotos'}</small><Icon name="chevronDown" /></summary>
+      <div className="workspace-photo-grid">{day.items.map(photo => {
+        const moment = sharedPhotoMoment(photo)
+        const failed = broken.includes(photo.id)
+        return <article className="workspace-photo-card" key={photo.id}>
+          <button type="button" className="workspace-photo-card__open" aria-label={`Ver ${photo.name}`}
+            onClick={event => setOpen({ id: photo.id, trigger: event.currentTarget })}>
+            {failed || !thumbs[photo.id]
+              ? <span className="workspace-photo-card__placeholder">
+                  <Icon name="image" /><small>{failed ? 'Vista previa no disponible' : 'Cargando…'}</small>
+                </span>
+              : <img src={thumbs[photo.id]} alt={photo.name} decoding="async" />}
+            <strong>{photo.name}</strong>
+          </button>
+          {(moment || photo.uploaded_by) && <small>{photo.uploaded_by || 'Usuario no informado'}{moment ? ` · ${moment}` : ''}</small>}
+        </article>
+      })}</div>
+    </details>)}
+    {open && <PhotoLightbox photos={viewerPhotos} startId={open.id} returnFocus={open.trigger}
+      previewOf={previewOf} onShow={onShow} onClose={() => setOpen(null)} />}
+  </div>
 }

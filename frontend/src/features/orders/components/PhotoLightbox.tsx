@@ -54,11 +54,17 @@ export function PhotoLightbox({
   startId,
   returnFocus,
   onClose,
+  previewOf = lightboxPreviewUrl,
+  onShow,
 }: {
   photos: WorkspacePhoto[]
   startId: WorkspacePhoto['id']
   returnFocus?: HTMLElement | null
   onClose: () => void
+  /** Where the quick preview comes from (the shared link hands over blob URLs). */
+  previewOf?: (photo: WorkspacePhoto) => string | null
+  /** Told which photograph is on screen, so a caller can fetch its original. */
+  onShow?: (photo: WorkspacePhoto) => void
 }) {
   const titleId = useId()
   const dialog = useRef<HTMLDivElement>(null)
@@ -72,7 +78,7 @@ export function PhotoLightbox({
 
   const photo = photos[index]
   const total = photos.length
-  const preview = photo ? lightboxPreviewUrl(photo) : null
+  const preview = photo ? previewOf(photo) : null
 
   const go = useCallback((step: number) => {
     if (total < 2) return
@@ -130,9 +136,15 @@ export function PhotoLightbox({
     if (total < 2) return
     const previous = photos[(index - 1 + total) % total]
     const next = photos[(index + 1) % total]
-    if (previous) preloadPreview(lightboxPreviewUrl(previous))
-    if (next && previous && next.id !== previous.id) preloadPreview(lightboxPreviewUrl(next))
-  }, [index, photos, total])
+    if (previous) preloadPreview(previewOf(previous))
+    if (next && previous && next.id !== previous.id) preloadPreview(previewOf(next))
+  }, [index, photos, total, previewOf])
+
+  const shownId = photo?.id
+  useEffect(() => {
+    if (photo && onShow) onShow(photo)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shownId])
 
   if (!photo) return null
   const captured = formatCaptured(photo)
@@ -194,7 +206,7 @@ export function PhotoLightbox({
               onError={() => setPreviewFailed(true)}
             />
           )}
-          {!fullFailed && (
+          {!fullFailed && photo.image_url && (
             <img
               key={`${photo.id}-${attempt}`}
               className={`photo-lightbox__full ${fullLoaded ? 'is-ready' : ''}`}

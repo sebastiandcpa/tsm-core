@@ -257,3 +257,17 @@ html .ot-detail .ot-detail__workspace > .ot-detail__tabs[role=tablist] > [aria-s
 @keyframes ot-reader-light { from { opacity: .65; clip-path: inset(0 100% 0 0); } to { opacity: 0; clip-path: inset(0); } }
 @keyframes ot-reader-meter { from { clip-path: inset(0 92% 0 0); } to { clip-path: inset(0); } }
 @keyframes ot-history-trace { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+
+/* Visor de fotos estilo Drive: fondo oscuro sin desenfoque, foto al centro sin marco, flechas a los lados. */
+html body .photo-lightbox { background: rgb(18 20 24 / 0.86) !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; padding: 0 !important; }
+html body .photo-lightbox__dialog { width: 100vw !important; max-width: none !important; height: 100dvh !important; max-height: none !important; background: transparent !important; border: 0 !important; box-shadow: none !important; border-radius: 0 !important; display: flex !important; flex-direction: column !important; }
+html body .photo-lightbox__header { background: transparent !important; border: 0 !important; color: #fff !important; padding: 12px 20px !important; }
+html body .photo-lightbox__header * { color: #fff !important; }
+html body .photo-lightbox__header .icon-button, html body .photo-lightbox .media-viewer__download { background: rgb(255 255 255 / 0.1) !important; border-color: rgb(255 255 255 / 0.25) !important; }
+html body .photo-lightbox__stage { flex: 1 !important; min-height: 0 !important; position: relative !important; background: transparent !important; padding: 0 80px 24px !important; display: flex !important; align-items: center !important; justify-content: center !important; }
+html body .photo-lightbox__frame { background: transparent !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; height: 100% !important; width: 100% !important; display: flex !important; align-items: center !important; justify-content: center !important; }
+html body .photo-lightbox__frame img { max-height: 100% !important; max-width: 100% !important; object-fit: contain !important; border: 0 !important; border-radius: 0 !important; background: transparent !important; }
+html body .photo-lightbox__step { position: fixed !important; top: 50% !important; transform: translateY(-50%) !important; width: 44px !important; height: 44px !important; border-radius: 50% !important; background: rgb(32 33 36 / 0.75) !important; border: 1px solid rgb(255 255 255 / 0.35) !important; color: #fff !important; z-index: 2 !important; }
+html body .photo-lightbox__step--prev { left: 24px !important; }
+html body .photo-lightbox__step--next { right: 24px !important; }
+@media (max-width: 640px) { html body .photo-lightbox__stage { padding: 0 8px 16px !important; } html body .photo-lightbox__step--prev { left: 8px !important; } html body .photo-lightbox__step--next { right: 8px !important; } }

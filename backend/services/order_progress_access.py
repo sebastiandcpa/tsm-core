@@ -200,6 +200,13 @@ def consult(visitor, order, packing_id=None, as_of=None):
                 reports=sorted(reports.values(), key=lambda report: report['date'], reverse=True))
 
 
+def _summary_view(order):
+    from read_models.order_read_model import get_order_summary
+    summary = get_order_summary(order.item) or {}
+    keys = ('description', 'client', 'site', 'origin', 'fechas', 'nota', 'dates')
+    return {key: summary.get(key) for key in keys}
+
+
 def detail(order):
     """Only the read-only fields published through the invitation to this OT."""
     from controllers.gestion_ot_controller import _build_tracking_summary
@@ -244,7 +251,12 @@ def detail(order):
         personnel=[dict(name=person['name'], processes=person['processes']) for person in tracking['personnel']],
         labor=dict(days=labor['effective_days'], hours=float(labor['man_hours'])) if labor else None,
         photos=[dict(id=photo['id'], name=photo['name'], date=photo.get('effective_date'),
-                     url=drive_url(photo.get('drive_file_id'))) for photo in tracking['photos']],
+                     url=drive_url(photo.get('drive_file_id')), uploaded_by=photo.get('uploaded_by'),
+                     updated_at=photo.get('updated_at'), capture_date=photo.get('capture_date'),
+                     date_source=photo.get('date_source'))
+                for photo in tracking['photos']],
+        # El mismo expediente que ve el personal con sesión (Suministro y entrega, Fechas, Documento de origen).
+        order=_summary_view(order),
         documents=[dict(id=document.id, name=document.nombre, category=document.categoria,
                         url=drive_url(document.drive_file_id)) for document in documents],
         incidents=[{key: item[key] for key in ('id', 'description', 'state', 'reported_at', 'component_code')}

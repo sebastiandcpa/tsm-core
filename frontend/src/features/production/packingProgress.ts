@@ -1,3 +1,4 @@
+import type { OrderSummary } from '../orders/types'
 import { getJson, guestOrderJson, postJson, shareJson } from '../../shared/api/client'
 
 export const stateLabels = { pending: 'Pendiente', enabled: 'Habilitado', process: 'En proceso', ready: 'Listo', galvanized: 'Galvanizado', complete: 'Completo' } as const
@@ -74,7 +75,10 @@ export interface SharedOrderDetail {
   cover: { version: number; x: number; y: number; zoom: number } | null
   personnel: Array<{ name: string; processes: string }>
   labor: { days: number; hours: number } | null
-  photos: Array<{ id: number; name: string; date: string | null; url: string | null }>
+  photos: Array<{ id: number; name: string; date: string | null; url: string | null
+    uploaded_by?: string | null; updated_at?: string | null; capture_date?: string | null; date_source?: 'capture' | 'upload' }>
+  /** El expediente de la OT (Suministro y entrega, Fechas, Documento de origen), como con sesión. */
+  order?: Pick<OrderSummary, 'description' | 'client' | 'site' | 'origin' | 'fechas' | 'nota' | 'dates'>
   documents: Array<{ id: number; name: string; category: 'planos' | 'otros' | 'origen'; url: string | null }>
   incidents: Array<{ id: number; description: string; state: string; reported_at: string | null; component_code: string | null }>
   history: SharedOrderEvent[]
@@ -99,6 +103,12 @@ export function readSharedOrderProgress(invitation: string, packingId: number | 
 }
 export function readSharedOrderDetail(invitation: string, signal: AbortSignal) {
   return guestOrderJson<{ data: SharedOrderDetail }>(`${sharedOrderApiPath}/detail`, invitation, undefined, signal)
+}
+export async function readSharedOrderPhoto(invitation: string, id: number, kind: 'thumbnail' | 'image', signal: AbortSignal) {
+  const response = await fetch(`${sharedOrderApiPath}/photos/${id}/${kind}`, {
+    headers: { 'X-OT-Invitation': invitation }, credentials: 'same-origin', signal,
+  })
+  return response.ok ? response.blob() : null
 }
 export async function readSharedOrderCover(invitation: string, signal: AbortSignal) {
   const response = await fetch(`${sharedOrderApiPath}/cover`, {

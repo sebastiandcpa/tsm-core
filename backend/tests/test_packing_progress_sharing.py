@@ -97,6 +97,11 @@ def test_named_order_access_audits_login_and_separates_plant_writes(app, ids, lo
     assert detail.json['data']['number'] == visible.json['data']['order']
     assert [event['text'] for event in detail.json['data']['messages']] == ['Aviso de esta OT']
     assert detail.json['data']['packing'] == {'quantity': 0, 'weight': 0}
+    # El enlace muestra el mismo expediente que la OT con sesión.
+    assert {'origin', 'fechas', 'nota', 'site', 'dates'} <= set(detail.json['data']['order'])
+    # Una foto que no es de esta OT no se sirve por el enlace.
+    assert visitor.get(VIEW + '/photos/999999/thumbnail', headers=customer).status_code == 404
+    assert visitor.get(VIEW + '/photos/1/image', headers=bearer(invite)).status_code == 401
     assert visitor.get(VIEW + '/cover', headers=customer).status_code == 404
     audit = office.get(link_path(ids) + '/ingresos').json['data']
     assert len(audit) == 1 and audit[0]['name'] == 'María'
