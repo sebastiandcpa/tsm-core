@@ -244,3 +244,79 @@
   .mobile-dock__search svg { width: 17px; height: 17px; }
   .app-shell.has-dock .app-main { padding-bottom: 24px; }
 }
+
+/* Celular: el menú baja desde la barra superior (donde está el botón «Menú · módulo»),
+   como un panel con accesos en mosaico y los grupos en acordeón. Sin hoja inferior. */
+@media (max-width: 560px) {
+  .is-drawer-open .appbar__right { visibility: visible; }
+  .appbar__scrim { top: var(--tsm-navbar-height, 56px); animation: mobile-sheet-fade 160ms ease-out; }
+
+  .appbar__menu {
+    top: var(--tsm-navbar-height, 56px);
+    bottom: auto;
+    max-height: calc(100dvh - var(--tsm-navbar-height, 56px) - 24px);
+    padding: 12px 12px 14px;
+    border-top: 1px solid var(--tsm-border);
+    border-bottom: 1px solid var(--tsm-border-strong);
+    border-radius: 0 0 18px 18px;
+    box-shadow: 0 18px 40px -18px rgb(16 24 40 / .45);
+    opacity: 0;
+    transform: translateY(-10px);
+    transition: transform 200ms cubic-bezier(.2, .8, .2, 1), opacity 160ms ease-out, visibility 0s linear 200ms;
+  }
+  .is-drawer-open .appbar__menu { opacity: 1; transform: translateY(0); }
+  .appbar__menu-head { display: none; }
+
+  .appbar__drawer-role {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 2px 8px;
+    margin: 0 0 10px;
+    padding: 9px 12px;
+    border: 0;
+    border-radius: 10px;
+    background: var(--tsm-bg-surface-subtle);
+  }
+  .appbar__drawer-role > span { font-size: 11px; }
+  .appbar__drawer-role > strong { margin: 0; font-size: 13px; }
+  .appbar__drawer-role > small { flex-basis: 100%; margin: 0; font-size: 11.5px; }
+
+  .appbar__menu .nav-groups { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .appbar__menu .nav-groups > .nav-group { grid-column: 1 / -1; }
+  .appbar__menu .nav-groups > .nav-group:first-of-type { margin-top: 4px; padding-top: 10px; }
+  .appbar__menu .nav-groups > .nav-group + .nav-group { margin-top: -4px; }
+
+  .appbar__menu .nav-toplevel.appbar__item {
+    display: flex;
+    height: auto;
+    min-height: 64px;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 10px 12px;
+    border: 1px solid var(--tsm-border);
+    border-radius: 12px;
+    background: var(--tsm-bg-surface);
+    color: var(--tsm-fg-default);
+    font-size: 13.5px;
+    font-weight: 600;
+  }
+  .appbar__menu .nav-toplevel__icon { display: block; flex: none; width: 20px; height: 20px; color: var(--tsm-fg-brand); }
+  .appbar__menu .nav-toplevel.appbar__item.is-active {
+    border-color: var(--tsm-brand-solid);
+    background: var(--tsm-bg-selected);
+    color: var(--tsm-fg-brand);
+  }
+
+  .appbar__menu .nav-group__trigger.appbar__item { height: 46px; gap: 10px; padding: 0 10px; border-radius: 10px; color: var(--tsm-fg-default); font-size: 14px; font-weight: 600; }
+  .appbar__menu .nav-group__icon { display: block; flex: none; width: 18px; height: 18px; color: var(--tsm-fg-subtle); }
+  .appbar__menu .nav-group__trigger.is-active .nav-group__icon { color: var(--tsm-fg-brand); }
+  .appbar__menu .nav-group__panel { margin: 0 0 6px 19px; padding: 2px 0 4px 10px; }
+  .appbar__menu .nav-module { min-height: 42px; border-radius: 8px; }
+}
+@media (max-width: 560px) {
+  /* Con el menú abierto, el botón «Menú · módulo» sigue encima para cerrarlo. */
+  .is-drawer-open .mobile-dock { z-index: 80; }
+}

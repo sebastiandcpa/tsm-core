@@ -90,6 +90,9 @@ function AppShellContent({ user, children }: AppShellProps) {
   const navigationBackdrop = useRef<HTMLButtonElement>(null)
   const drawerActive = drawerOpen && compactNavigation
   useDialogChrome(navigationRef, { active: drawerActive, onClose: () => setDrawerOpen(false), backdrop: navigationBackdrop })
+  const dockRef = useRef<HTMLDivElement>(null)
+  // El menú aísla el resto de la página; el botón «Menú · módulo» queda usable para cerrarlo.
+  useEffect(() => { if (drawerActive) dockRef.current?.removeAttribute('inert') }, [drawerActive])
   const [accountOpen, setAccountOpen] = useState(false)
   const [theme, setThemeState] = useState<Theme>(() => getTheme())
   const [navLayout, setNavLayoutState] = useState<NavLayout>(() => getNavLayout())
@@ -289,7 +292,7 @@ function AppShellContent({ user, children }: AppShellProps) {
               )}
             </div>
           )}
-          <AppMenu user={user} onNavigate={() => setDrawerOpen(false)} railIcons={navLayout === 'rail'}
+          <AppMenu user={user} onNavigate={() => setDrawerOpen(false)} railIcons={navLayout === 'rail' || compactNavigation}
             topBar={!compactNavigation && navLayout === 'top'} />
         </nav>
 
@@ -436,7 +439,7 @@ function AppShellContent({ user, children }: AppShellProps) {
       </div>
 
       {hasDock && (
-        <div className="mobile-dock" inert={accountOpen || undefined}>
+        <div ref={dockRef} className="mobile-dock" inert={accountOpen || undefined}>
           <button
             type="button"
             className="mobile-dock__menu"
