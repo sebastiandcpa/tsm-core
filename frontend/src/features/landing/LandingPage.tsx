@@ -10,11 +10,11 @@ import torreVentada768 from './media/torre-ventada-ai-768.webp'
 import planchaCuerpo from './media/plancha-cuerpo-proceso-ai.webp'
 import planchaCuerpo640 from './media/plancha-cuerpo-proceso-ai-640.webp'
 import planchaCuerpo960 from './media/plancha-cuerpo-proceso-ai-960.webp'
-import appLogoLight from '../../assets/tsm-core-logo-light.png'
 import appLogoDark from '../../assets/tsm-core-logo-dark.png'
 import { loginHref } from '../../shared/hosts'
 import { useLandingMotion } from './useLandingMotion'
 import { LandingPhoto } from './LandingPhoto'
+import { MesCompare, MesLevels, MesaExplorer } from './LandingInteractive'
 import './landing.css'
 
 
@@ -97,10 +97,11 @@ const ADJACENT_FUNCTIONS: Capability[] = [
 const YEAR = new Date().getFullYear()
 
 const SECTIONS = [
+  { id: 'que-es', label: 'Qué es un MES' },
   { id: 'flujo', label: 'Cómo funciona' },
   { id: 'beneficios', label: 'Beneficios' },
   { id: 'capacidades', label: 'Gestión de producción' },
-  { id: 'alcance', label: 'Mapa MES' },
+  { id: 'alcance', label: 'Funciones MES' },
 ] as const
 
 const ROUTE = ['Orden', 'Componentes', 'Procesos', 'Registros'] as const
@@ -159,15 +160,6 @@ function order(vars: Record<string, number>): CSSProperties {
   return style as CSSProperties
 }
 
-function CapabilityRow({ capability, index }: { capability: Capability; index: number }) {
-  return (
-    <div className="landing__matrix-row" role="row" data-reveal="right" style={order({ d: index % 6 })}>
-      <div className="landing__matrix-name" role="rowheader">{capability.name}</div>
-      <p className="landing__matrix-text" role="cell">{capability.text}</p>
-    </div>
-  )
-}
-
 export function LandingPage() {
   const rootRef = useRef<HTMLDivElement>(null)
   useLandingMotion(rootRef)
@@ -178,7 +170,7 @@ export function LandingPage() {
       <header className="landing__masthead">
         <div className="landing__shell landing__masthead-inner">
           <a className="landing__brand" href="#inicio" aria-label="TSM Core · Volver al inicio">
-            <img src={appLogoLight} alt="" width="88" height="88" />
+            <img src={appLogoDark} alt="" width="88" height="88" />
           </a>
           <nav className="landing__masthead-nav" aria-label="Secciones" data-spy-nav>
             {SECTIONS.map((section) => (
@@ -207,7 +199,6 @@ export function LandingPage() {
         <section className="landing__hero" aria-labelledby="landing-headline">
           <div className="landing__shell landing__hero-grid">
             <div className="landing__hero-copy">
-              <p className="landing__eyebrow">MES para fabricación metalmecánica</p>
               <h1 className="landing__headline" id="landing-headline">
                 <span className="landing__headline-line"><span>Gestión y control</span></span>
                 <span className="landing__headline-line"><span><em>de producción.</em></span></span>
@@ -216,7 +207,7 @@ export function LandingPage() {
                 {ROUTE.map((label, index) => <span key={label} style={order({ i: index })}>{label}</span>)}
               </div>
               <p className="landing__lede">
-                TSM Core es un MES que centraliza órdenes de trabajo, procesos, personal y suministros.
+                TSM Core es un MES para fabricación metalmecánica: centraliza órdenes de trabajo, procesos, personal y suministros.
                 Supervisa el avance de fabricación por componente y reúne los registros de tu operación en un mismo sistema.
               </p>
               <div className="landing__hero-actions">
@@ -254,30 +245,24 @@ export function LandingPage() {
         <section className="landing__section landing__section--intro" id="que-es" aria-labelledby="landing-que-es">
           <div className="landing__shell">
             <div className="landing__heading-row">
-              <h2 className="landing__section-title" id="landing-que-es" data-reveal="up">Un MES para gestionar la ejecución en planta.</h2>
+              <h2 className="landing__section-title" id="landing-que-es" data-reveal="up">Un MES conecta el plan con lo que pasa en planta.</h2>
               <div className="landing__prose-stack">
-                <p className="landing__prose" data-reveal="right" style={order({ d: 1 })}>Un sistema de ejecución de manufactura (MES, por sus siglas en inglés) coordina y registra las actividades de producción. Permite conocer qué se fabrica, en qué etapa se encuentra y qué recursos participan.</p>
-                <p className="landing__prose" data-reveal="right" style={order({ d: 2 })}>TSM Core aplica este enfoque a la fabricación metalmecánica: organiza cada orden de trabajo, relaciona sus componentes con los procesos y permite consultar avances, responsables e incidencias.</p>
+                <p className="landing__prose" data-reveal="right" style={order({ d: 1 })}>Un sistema de ejecución de manufactura (MES, por sus siglas en inglés) es la capa entre la planificación de la empresa y el trabajo del taller. Coordina y registra las actividades de producción: qué se fabrica, en qué etapa está y quién participa.</p>
+                <p className="landing__prose" data-reveal="right" style={order({ d: 2 })}>Toca cada nivel para ver qué decide y qué preguntas responde.</p>
               </div>
             </div>
-            <div className="landing__bridge" aria-label="Relación entre planificación y ejecución">
-              <div className="landing__bridge-side" data-reveal="left">
-                <span className="landing__bridge-label">Planificación</span>
-                <h3>Define qué fabricar</h3>
-                <p>Orden de trabajo, componentes y procesos previstos.</p>
-                <span className="landing__bridge-wire" aria-hidden="true"><i /></span>
-              </div>
-              <div className="landing__bridge-core" data-reveal="zoom" style={order({ d: 3 })}>
-                <strong>MES</strong>
-                <span>Gestiona la ejecución</span>
-              </div>
-              <div className="landing__bridge-side" data-reveal="right" style={order({ d: 1 })}>
-                <span className="landing__bridge-label">Planta</span>
-                <h3>Supervisa la fabricación</h3>
-                <p>Avances, responsables e incidencias registrados.</p>
-                <span className="landing__bridge-wire" aria-hidden="true"><i /></span>
-              </div>
+            <div data-reveal="up" style={order({ d: 2 })}><MesLevels /></div>
+          </div>
+        </section>
+
+        <section className="landing__section landing__section--day" id="utilidad" aria-labelledby="landing-utilidad">
+          <div className="landing__shell landing__day-grid">
+            <div className="landing__day-copy">
+              <h2 className="landing__section-title" id="landing-utilidad" data-reveal="up">Para qué sirve, en un día normal de planta.</h2>
+              <p className="landing__prose" data-reveal="right" style={order({ d: 1 })}>Las mismas preguntas aparecen todos los días en oficina y en taller. Cambia el interruptor y compara cómo se responden con y sin un MES.</p>
+              <p className="landing__prose" data-reveal="right" style={order({ d: 2 })}>TSM Core aplica este enfoque a la fabricación metalmecánica: organiza cada orden de trabajo, relaciona sus componentes con los procesos y permite consultar avances, responsables e incidencias.</p>
             </div>
+            <div data-reveal="right" style={order({ d: 2 })}><MesCompare /></div>
           </div>
         </section>
 
@@ -285,7 +270,6 @@ export function LandingPage() {
           <div className="landing__story-stick">
             <div className="landing__shell landing__story-grid">
               <div className="landing__story-copy">
-                <p className="landing__eyebrow">Cómo funciona</p>
                 <h2 className="landing__section-title" id="landing-flujo">Así gestionas una orden de trabajo.</h2>
                 <ol className="landing__steps">
                   {FLOW_STEPS.map((step) => (
@@ -391,25 +375,14 @@ export function LandingPage() {
           <div className="landing__shell">
             <div className="landing__heading-row">
               <h2 className="landing__section-title" id="landing-alcance" data-reveal="up">El papel de un MES en la producción.</h2>
-              <p className="landing__prose" data-reveal="right" style={order({ d: 1 })}>Un sistema de ejecución de manufactura puede conectar procesos, recursos e información de planta. Este mapa presenta las funciones generales de la disciplina MES y su relación con otras áreas de la empresa.</p>
+              <p className="landing__prose" data-reveal="right" style={order({ d: 1 })}>Un sistema de ejecución de manufactura puede conectar procesos, recursos e información de planta. Recorre las funciones generales de la disciplina MES y su relación con otras áreas de la empresa. Es un mapa de la disciplina, no un listado de lo que incluye cada sistema.</p>
             </div>
-            <details className="landing__scope-details">
-              <summary>Explorar las funciones de un MES <span aria-hidden="true">↗</span></summary>
-              <div className="landing__matrix" role="table" aria-label="Funciones generales de un MES">
-                <div className="landing__matrix-head" role="row">
-                  <span role="columnheader">Función</span>
-                  <span role="columnheader">Qué resuelve</span>
-                </div>
-                <div className="landing__matrix-group" role="rowgroup" aria-label="Modelo funcional MESA">
-                  <span className="landing__matrix-group-title">Modelo funcional MESA</span>
-                  {MESA_FUNCTIONS.map((capability, index) => <CapabilityRow capability={capability} index={index} key={capability.name} />)}
-                </div>
-                <div className="landing__matrix-group" role="rowgroup" aria-label="Funciones complementarias e integraciones">
-                  <span className="landing__matrix-group-title">Funciones complementarias e integraciones</span>
-                  {ADJACENT_FUNCTIONS.map((capability, index) => <CapabilityRow capability={capability} index={index} key={capability.name} />)}
-                </div>
-              </div>
-            </details>
+            <div data-reveal="up" style={order({ d: 1 })}>
+              <MesaExplorer groups={[
+                { title: 'Modelo funcional MESA', items: MESA_FUNCTIONS },
+                { title: 'Complementarias e integraciones', items: ADJACENT_FUNCTIONS },
+              ]} />
+            </div>
           </div>
         </section>
 

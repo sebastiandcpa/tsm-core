@@ -1,0 +1,189 @@
+/* Piezas interactivas de la landing (niveles, día sin/con MES y funciones MESA).
+   Usan las variables de .landing: papel, grafito, azul técnico y cobre. */
+
+.landing button { font-family: inherit; }
+
+/* ── Niveles: ERP · MES · Planta ─────────────────────────────────────────── */
+.mes-levels {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  border-top: 2px solid var(--ink);
+  border-bottom: 2px solid var(--ink);
+}
+.mes-levels__stack {
+  position: relative;
+  display: grid;
+  gap: 10px;
+  padding: clamp(24px, 3vw, 40px) clamp(20px, 3vw, 40px) clamp(24px, 3vw, 40px) 0;
+  border-right: 1px solid var(--line);
+}
+.mes-levels__plate {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  align-items: baseline;
+  gap: 2px 18px;
+  padding: 20px 22px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--paper-light);
+  color: var(--ink);
+  cursor: pointer;
+  text-align: left;
+  transform-origin: left center;
+  transition: background-color 260ms var(--ease), border-color 260ms var(--ease), color 260ms var(--ease),
+    transform 420ms var(--ease), box-shadow 420ms var(--ease);
+}
+.mes-levels__plate:nth-of-type(1) { margin-inline: 28px 0; }
+.mes-levels__plate:nth-of-type(2) { margin-inline: 14px 0; }
+.mes-levels__tier { grid-row: 1 / 3; align-self: center; color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.mes-levels__plate strong { font-family: 'Barlow Condensed', 'Manrope', sans-serif; font-size: clamp(34px, 3.4vw, 48px); font-weight: 700; line-height: .95; }
+.mes-levels__role { color: var(--muted); font-size: 14px; font-weight: 600; }
+.mes-levels__plate:hover { border-color: var(--ink); transform: translateX(4px); }
+.mes-levels__plate[aria-selected='true'] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: #f8f5ed;
+  box-shadow: 0 18px 30px -22px rgb(24 36 33 / .7);
+  transform: translateX(10px);
+}
+.mes-levels__plate[aria-selected='true'] :is(.mes-levels__tier, .mes-levels__role) { color: #c9d6d0; }
+.mes-levels__plate--mes[aria-selected='true'] { border-color: var(--blue); background: var(--blue); }
+.mes-levels__plate--mes[aria-selected='true'] :is(.mes-levels__tier, .mes-levels__role) { color: #dbe8f5; }
+
+/* Señal de datos que sube y baja entre niveles. */
+.mes-levels__signal { position: absolute; top: 40px; bottom: 40px; left: calc(100% - clamp(20px, 3vw, 40px) - 30px); width: 2px; background: repeating-linear-gradient(180deg, var(--line) 0 5px, transparent 5px 10px); }
+.mes-levels__signal i { position: absolute; left: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--copper); animation: mes-signal-down 3200ms cubic-bezier(.6, 0, .4, 1) infinite; }
+.mes-levels__signal i + i { background: var(--blue); animation-name: mes-signal-up; animation-delay: 1600ms; }
+@keyframes mes-signal-down { 0% { top: 0; opacity: 0; } 10%, 90% { opacity: 1; } 100% { top: calc(100% - 8px); opacity: 0; } }
+@keyframes mes-signal-up { 0% { top: calc(100% - 8px); opacity: 0; } 10%, 90% { opacity: 1; } 100% { top: 0; opacity: 0; } }
+
+.mes-levels__panel { display: flex; flex-direction: column; justify-content: center; gap: 18px; padding: clamp(28px, 4vw, 56px); animation: mes-panel-in 520ms var(--ease) both; }
+.mes-levels__panel h3 { font-family: 'Barlow Condensed', 'Manrope', sans-serif; font-size: clamp(30px, 3vw, 44px); font-weight: 700; line-height: 1; text-wrap: balance; }
+.mes-levels__panel > p { max-width: 46ch; color: var(--muted); font-size: 16px; line-height: 1.6; }
+.mes-levels__panel ul { display: grid; gap: 0; margin: 4px 0 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+.mes-levels__panel li {
+  display: flex; align-items: center; gap: 14px; padding: 13px 0; border-bottom: 1px solid var(--line);
+  font-size: 15px; font-weight: 600; animation: mes-panel-in 520ms var(--ease) both; animation-delay: calc(80ms + var(--i) * 70ms);
+}
+.mes-levels__panel li::before { content: ''; flex: none; width: 18px; height: 2px; background: var(--copper); }
+[data-active='mes'] .mes-levels__panel li::before { background: var(--blue); }
+.mes-levels__jump {
+  align-self: flex-start; padding: 0; border: 0; background: none; color: var(--blue-dark); cursor: pointer;
+  font-size: 14px; font-weight: 700; text-decoration: underline; text-decoration-color: var(--copper); text-underline-offset: 5px;
+}
+.mes-levels__jump:hover { color: var(--ink); }
+@keyframes mes-panel-in { from { opacity: 0; transform: translate3d(0, 10px, 0); filter: blur(4px); } }
+
+/* ── Un día sin / con MES ────────────────────────────────────────────────── */
+.landing__section--day { background: var(--paper); }
+.landing__day-grid { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); align-items: start; gap: clamp(32px, 6vw, 88px); }
+.landing__day-copy { display: grid; gap: 22px; position: sticky; top: calc(var(--landing-sticky-top) + 40px); }
+
+.mes-compare__switch {
+  position: relative; display: inline-grid; grid-template-columns: 1fr 1fr; margin-bottom: 22px; padding: 4px;
+  border: 1px solid var(--ink); border-radius: 999px; background: var(--paper-light);
+}
+.mes-compare__switch button {
+  position: relative; z-index: 1; min-width: 132px; min-height: 44px; padding: 0 20px; border: 0; border-radius: 999px;
+  background: none; color: var(--muted); cursor: pointer; font-size: 14px; font-weight: 700; transition: color 300ms var(--ease);
+}
+.mes-compare__switch button[aria-pressed='true'] { color: #fff; }
+.mes-compare__thumb {
+  position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc(50% - 4px); border-radius: 999px; background: var(--muted);
+  transition: transform 460ms var(--ease), background-color 460ms var(--ease);
+}
+.is-with .mes-compare__thumb { background: var(--blue); transform: translateX(100%); }
+
+.mes-compare__list { display: grid; border-top: 2px solid var(--ink); }
+.mes-compare__list li {
+  position: relative; display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr) 36px; align-items: center; gap: 12px 28px;
+  padding: 24px 0; border-bottom: 1px solid var(--line);
+}
+.mes-compare__list h3 { font-family: 'Barlow Condensed', 'Manrope', sans-serif; font-size: clamp(24px, 2.2vw, 32px); font-weight: 700; line-height: 1.05; }
+.mes-compare__list p { color: var(--muted); font-size: 15px; line-height: 1.55; animation: mes-panel-in 480ms var(--ease) both; animation-delay: calc(var(--i) * 60ms); }
+.is-with .mes-compare__list p { color: var(--ink); }
+.mes-compare__mark {
+  display: grid; width: 36px; height: 36px; place-items: center; border: 1px solid var(--line); border-radius: 50%; color: var(--copper);
+  transition: background-color 400ms var(--ease), border-color 400ms var(--ease), color 400ms var(--ease);
+}
+.mes-compare__mark svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.is-with .mes-compare__mark { border-color: var(--blue); background: var(--blue); color: #fff; }
+.mes-compare__list li::after {
+  content: ''; position: absolute; bottom: -1px; left: 0; width: 100%; height: 2px; background: var(--copper);
+  transform: scaleX(0); transform-origin: left; transition: transform 600ms var(--ease);
+  transition-delay: calc(var(--i) * 70ms);
+}
+.is-with .mes-compare__list li::after { background: var(--blue); transform: scaleX(1); }
+
+/* ── Explorador de funciones MESA ───────────────────────────────────────── */
+.mesa__groups { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+.mesa__groups button {
+  display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 18px; border: 1px solid var(--line); border-radius: 999px;
+  background: var(--paper-light); color: var(--muted); cursor: pointer; font-size: 14px; font-weight: 700;
+  transition: background-color 200ms ease-out, color 200ms ease-out, border-color 200ms ease-out;
+}
+.mesa__groups button small { display: grid; min-width: 24px; height: 22px; place-items: center; padding: 0 6px; border-radius: 999px; background: #e6e8df; color: var(--ink); font-size: 12px; font-variant-numeric: tabular-nums; }
+.mesa__groups button:hover { border-color: var(--ink); color: var(--ink); }
+.mesa__groups button[aria-pressed='true'] { border-color: var(--ink); background: var(--ink); color: #fff; }
+.mesa__groups button[aria-pressed='true'] small { background: var(--copper); color: #fff; }
+
+.mesa__body { display: grid; grid-template-columns: minmax(0, .95fr) minmax(0, 1.05fr); border-top: 2px solid var(--ink); border-bottom: 2px solid var(--ink); }
+.mesa__list { display: grid; align-content: start; padding: 10px 0; border-right: 1px solid var(--line); }
+.mesa__list button {
+  position: relative; display: flex; align-items: center; gap: 16px; min-height: 48px; padding: 10px 20px 10px 0; border: 0;
+  background: none; color: var(--muted); cursor: pointer; font-size: 15px; font-weight: 600; text-align: left;
+  transition: color 200ms ease-out, padding-left 360ms var(--ease);
+}
+.mesa__list button::after { content: ''; position: absolute; top: 50%; right: -1px; width: 3px; height: 0; background: var(--copper); transform: translateY(-50%); transition: height 360ms var(--ease); }
+.mesa__index { flex: none; width: 24px; color: var(--line); font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; transition: color 200ms ease-out; }
+.mesa__list button:hover { color: var(--ink); }
+.mesa__list button[aria-selected='true'] { padding-left: 10px; color: var(--ink); font-weight: 700; }
+.mesa__list button[aria-selected='true']::after { height: 60%; }
+.mesa__list button[aria-selected='true'] .mesa__index { color: var(--copper); }
+
+.mesa__detail { position: relative; display: flex; flex-direction: column; justify-content: center; gap: 20px; min-height: 360px; padding: clamp(28px, 4vw, 64px); overflow: hidden; background: var(--ink); color: #f8f5ed; }
+.mesa__detail > * { animation: mes-panel-in 520ms var(--ease) both; }
+.mesa__count { position: absolute; top: 18px; right: 26px; color: rgb(248 245 237 / .14); font-family: 'Barlow Condensed', 'Manrope', sans-serif; font-size: clamp(90px, 11vw, 160px); font-weight: 700; line-height: .9; font-variant-numeric: tabular-nums; }
+.mesa__count small { font-size: .32em; }
+.mesa__detail h3 { position: relative; max-width: 14ch; font-family: 'Barlow Condensed', 'Manrope', sans-serif; font-size: clamp(36px, 3.8vw, 56px); font-weight: 700; line-height: .98; text-wrap: balance; }
+.mesa__detail p { position: relative; max-width: 42ch; color: #cbd8d2; font-size: 17px; line-height: 1.6; }
+.mesa__nav { position: relative; display: flex; gap: 8px; margin-top: 8px; }
+.mesa__nav button { display: grid; width: 44px; height: 44px; place-items: center; border: 1px solid rgb(248 245 237 / .35); border-radius: 50%; background: none; color: #f8f5ed; cursor: pointer; transition: background-color 200ms ease-out, color 200ms ease-out; }
+.mesa__nav button:hover { background: #f8f5ed; color: var(--ink); }
+.mesa__nav svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.mesa__detail :focus-visible { outline-color: #9cc3ea; }
+
+/* ── Adaptación ─────────────────────────────────────────────────────────── */
+@media (max-width: 860px) {
+  .mes-levels, .landing__day-grid, .mesa__body { grid-template-columns: minmax(0, 1fr); }
+  .mes-levels__stack { padding-right: 0; border-right: 0; border-bottom: 1px solid var(--line); }
+  .mes-levels__signal { display: none; }
+  .mes-levels__panel { padding-inline: 0; }
+  .landing__day-copy { position: static; }
+  .mesa__list { grid-auto-flow: column; grid-auto-columns: max-content; overflow-x: auto; padding: 0; border-right: 0; border-bottom: 1px solid var(--line); scroll-snap-type: x mandatory; }
+  .mesa__list button { min-height: 52px; padding: 10px 16px; scroll-snap-align: start; white-space: nowrap; }
+  .mesa__list button[aria-selected='true'] { padding-left: 16px; }
+  .mesa__list button::after { top: auto; right: auto; bottom: -1px; left: 16px; width: 0; height: 3px; transform: none; transition: width 360ms var(--ease); }
+  .mesa__list button[aria-selected='true']::after { width: calc(100% - 32px); height: 3px; }
+  .mesa__detail { min-height: 300px; }
+}
+@media (max-width: 560px) {
+  .mes-levels__plate { grid-template-columns: minmax(0, 1fr); padding: 16px 18px; }
+  .mes-levels__plate:nth-of-type(1), .mes-levels__plate:nth-of-type(2) { margin-inline: 0; }
+  .mes-levels__plate[aria-selected='true'], .mes-levels__plate:hover { transform: none; }
+  .mes-levels__tier { grid-row: auto; }
+  .mes-compare__switch { display: grid; width: 100%; }
+  .mes-compare__switch button { min-width: 0; }
+  .mes-compare__list li { grid-template-columns: minmax(0, 1fr) 36px; gap: 8px 16px; padding: 20px 0; }
+  .mes-compare__list p { grid-column: 1; }
+  .mes-compare__mark { grid-column: 2; grid-row: 1 / 3; }
+}
+.mesa__list { position: relative; }
+.mesa__index { color: #8a9a94; }
+@media (max-width: 560px) {
+  .mesa__count { top: auto; right: 18px; bottom: 14px; font-size: 64px; }
+  .mesa__detail { padding-bottom: 88px; }
+}
