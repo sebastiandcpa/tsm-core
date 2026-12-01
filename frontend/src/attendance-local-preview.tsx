@@ -1,5 +1,6 @@
 import { createRoot } from 'react-dom/client'
 import { useState } from 'react'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { Icon } from './shared/ui/Icon'
 import '@fontsource/figtree/latin-400.css'
 import '@fontsource/figtree/latin-500.css'
@@ -11,14 +12,23 @@ import './styles/workspace.css'
 import './styles/approved-design-base.css'
 import './styles/shell.css'
 import './styles/data.css'
+import './styles/notifications.css'
 import './styles/approved-design.css'
+import './styles/select-picker.css'
+import './styles/field-focus.css'
+import './styles/mobile-nav.css'
+import './styles/appbar-looks.css'
+import './styles/rail-looks.css'
 import { SessionProvider } from './shared/session'
 import { AttendancePage } from './features/attendance/AttendancePage'
+import { AppShell } from './app/layouts/AppShell'
 import type { AttendanceExport, ReportRow } from './features/attendance/attendanceReportExport'
 
 const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
 document.documentElement.dataset.attendancePreview = 'true'
 const previewParams = new URLSearchParams(location.search)
+const withShell = previewParams.get('shell') === '1'
+if (withShell && previewParams.get('nav') === 'rail') document.documentElement.setAttribute('data-nav', 'rail')
 document.documentElement.dataset.theme = previewParams.get('preview_theme') === 'dark' ? 'dark' : 'light'
 const exampleFrom = previewParams.get('example_from')
 const exampleTo = previewParams.get('example_to')
@@ -139,6 +149,8 @@ window.fetch = async (input, init) => {
   const url = new URL(String(input), location.origin)
   const { pathname, searchParams } = url
   if (pathname === '/tsm-sac-attendance-template.xlsx') return nativeFetch(input, init)
+  // Con la barra lateral y la superior: lo que no es de asistencia (avisos, menú) no tiene datos de ejemplo.
+  if (withShell && !pathname.includes('/attendance')) return deny()
   if (pathname.endsWith('/attendance/today')) return reply({ date: today, server_time: new Date().toISOString(), people, events, justifications: [],
     devices: [{ id: 1, name: 'Terminal de ejemplo', model: 'DS-K1T342', location: 'Ingreso', serial_number: null, status: 'ONLINE', active: true, paired: true, last_seen_at: new Date().toISOString(), last_event_at: null }] })
   if (pathname.endsWith('/attendance/timesheet')) {
@@ -226,4 +238,24 @@ function LocalAttendancePreview() {
     </div>
   </SessionProvider>
 }
-createRoot(document.getElementById('root')!).render(<LocalAttendancePreview />)
+const shellUser = {
+  id: 1, display_name: 'Sebastian', roles: ['administrador_sistema'],
+  permissions: ['dashboard.view', 'ot.view', 'production.tracking.view', 'production.order.view', 'production.view', 'planning.view',
+    'attendance.view', 'attendance.manage', 'attendance.justify', 'attendance.approve', 'attendance.devices.manage', 'attendance.labor.compare',
+    'production.labor.view', 'warehouse.view', 'requirements.view', 'reports.view', 'messages.view', 'users.manage', 'support.manage'],
+}
+
+function ShellAttendancePreview() {
+  return <MemoryRouter initialEntries={['/attendance']}>
+    <SessionProvider user={shellUser}>
+      <AppShell user={shellUser}>
+        <Routes>
+          <Route path="/attendance" element={<AttendancePage />} />
+          <Route path="*" element={<p style={{ padding: 24 }}>Vista local: sólo trae Control de asistencia. Vuelve con Personal › Control de asistencia en el menú.</p>} />
+        </Routes>
+      </AppShell>
+    </SessionProvider>
+  </MemoryRouter>
+}
+
+createRoot(document.getElementById('root')!).render(withShell ? <ShellAttendancePreview /> : <LocalAttendancePreview />)

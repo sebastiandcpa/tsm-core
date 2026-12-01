@@ -18,6 +18,15 @@ function historyAxis(record: AttendanceDayRecord) {
   return { ticks, place, start: place(first), end: place(last) }
 }
 
+function spanLabel(record: AttendanceDayRecord, day: { weekday: string; date: string }) {
+  day = { ...day, weekday: day.weekday.charAt(0).toLocaleUpperCase('es') + day.weekday.slice(1) }
+  if (!record.firstIn) return `${day.weekday} ${day.date}: sin registro`
+  if (!record.lastOut) return `${day.weekday} ${day.date}: ingreso ${formatTime(record.firstIn)}, sin salida registrada`
+  const minutes = Math.max(0, Math.round((Date.parse(record.lastOut) - Date.parse(record.firstIn)) / 60_000))
+  const hours = Math.floor(minutes / 60)
+  return `${day.weekday} ${day.date}: ${formatTime(record.firstIn)} → ${formatTime(record.lastOut)} · ${hours} h${minutes % 60 ? ` ${minutes % 60} min` : ''} en planta`
+}
+
 function formatDay(key: string): { weekday: string; date: string } {
   const [year, month, day] = key.split('-').map(Number)
   const date = new Date(year, month - 1, day)
@@ -54,7 +63,7 @@ export function PersonHistory({ personId, days = 5 }: { personId: number; days?:
         const day = formatDay(record.date)
         const axis = historyAxis(record)
         return (
-          <li key={record.date}>
+          <li key={record.date} title={spanLabel(record, day)}>
             <span className="attendance-history__day">
               <small>{day.weekday}</small>{day.date}
             </span>

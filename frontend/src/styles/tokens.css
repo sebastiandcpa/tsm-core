@@ -14,9 +14,9 @@
   --tsm-bg-selected: #e9eef9;
   --tsm-bg-disabled: #eef1f2;
 
-  --tsm-fg-default: #1c262e;
-  --tsm-fg-subtle: #596873;
-  --tsm-fg-faint: #616f79;
+  --tsm-fg-default: #141d24;
+  --tsm-fg-subtle: #3f4c57;
+  --tsm-fg-faint: #53616c;
   --tsm-fg-disabled: #9aa5ab;
   --tsm-fg-inverse: #ffffff;
   --tsm-fg-on-plate: #f7f9fa;
@@ -358,7 +358,8 @@
 
   --control-height: var(--tsm-control-height-lg);
   --shadow-surface: var(--tsm-shadow-panel);
-  --focus-ring: 0 0 0 2px var(--tsm-bg-surface), 0 0 0 4px var(--tsm-border-focus);
+  /* Foco ligero en todo TSM Core: un halo suave del color de marca, sin anillo doble. */
+  --focus-ring: 0 0 0 3px color-mix(in srgb, var(--tsm-border-focus) 20%, transparent);
 
   font-family: var(--tsm-font-ui);
   font-synthesis: none;

@@ -86,20 +86,8 @@ export function PersonDrawer({
           ><Icon name="close" /></button>
         </header>
 
-        <div className="attendance-drawer__body">
-          {
-
-}
-          <div className="attendance-drawer__shift">
-            <ShiftScale axis={axis} />
-            <ShiftBar
-              axis={axis}
-              shape={shape}
-              now={nowMinutes}
-              label={`Jornada de ${person.name}`}
-            />
-          </div>
-
+        <div className="attendance-drawer__body attendance-drawer__split">
+          <div className="attendance-drawer__column">
           <dl className="attendance-drawer__pair">
             <div><dt>Ingreso</dt><dd>{row.firstIn ? formatTime(row.firstIn) : '—'}</dd></div>
             <div><dt>Salida</dt><dd>{row.lastOut ? formatTime(row.lastOut) : '—'}</dd></div>
@@ -128,19 +116,13 @@ export function PersonDrawer({
             </div>
           )}
 
-          {canJustify && (justifying
-            ? <JustifyForm
-                personId={person.id}
-                personName={person.name}
-                day={workday}
-                current={row.justification}
-                onDone={() => { setJustifying(false); onChanged() }}
-              />
-            : <button
-                type="button"
-                className="button button--secondary attendance-drawer__justify"
-                onClick={() => setJustifying(true)}
-              >{row.justification ? 'Cambiar el motivo' : 'Justificar la jornada'}</button>)}
+          {canJustify && justifying && <JustifyForm
+            personId={person.id}
+            personName={person.name}
+            day={workday}
+            current={row.justification}
+            onDone={() => { setJustifying(false); onChanged() }}
+          />}
 
           {
 }
@@ -151,7 +133,6 @@ export function PersonDrawer({
             {worked.lateMinutes > 0 && ` · ingresó ${formatHours(worked.lateMinutes)} tarde`}
           </p>
 
-          <div className="attendance-drawer__sections">
           <section className="attendance-drawer__section" aria-labelledby="attendance-drawer-today">
             <h3 id="attendance-drawer-today">Marcaciones de hoy</h3>
             {today.length === 0
@@ -173,12 +154,34 @@ export function PersonDrawer({
               )}
           </section>
 
-          <section className="attendance-drawer__section" aria-labelledby="attendance-drawer-history">
-            <h3 id="attendance-drawer-history">Últimas jornadas</h3>
-            <PersonHistory personId={person.id} />
-          </section>
+          </div>
+
+          <div className="attendance-drawer__column attendance-drawer__column--bars">
+            <section className="attendance-drawer__section attendance-drawer__section--first" aria-labelledby="attendance-drawer-shift">
+              <h3 id="attendance-drawer-shift">Jornada de hoy</h3>
+          <div className="attendance-drawer__shift">
+            <ShiftScale axis={axis} />
+            <ShiftBar
+              axis={axis}
+              shape={shape}
+              now={nowMinutes}
+              label={`Jornada de ${person.name}`}
+            />
+          </div>
+
+            </section>
+
+            <section className="attendance-drawer__section" aria-labelledby="attendance-drawer-history">
+              <h3 id="attendance-drawer-history">Últimas jornadas</h3>
+              <PersonHistory personId={person.id} />
+            </section>
           </div>
         </div>
+        {canJustify && !justifying && <footer className="attendance-drawer__foot">
+          <button type="button" className="button button--primary attendance-drawer__justify" onClick={() => setJustifying(true)}>
+            <Icon name="edit" size={14} />{row.justification ? 'Cambiar el motivo' : 'Justificar la jornada'}
+          </button>
+        </footer>}
       </aside>
     </div>
   )

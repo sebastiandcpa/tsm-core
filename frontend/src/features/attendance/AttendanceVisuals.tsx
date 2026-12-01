@@ -81,7 +81,8 @@ export function ShiftBar({ axis, shape, now, label }: {
 }) {
   const width = (from: number, to: number) =>
     `${((Math.min(to, axis.to) - Math.max(from, axis.from)) / (axis.to - axis.from)) * 100}%`
-  return <span className="shift-bar" role="img" aria-label={label}>
+  const live = now > axis.from && now < axis.to && shape.bands.some(band => band.from <= now && band.to >= now - 1)
+  return <span className={`shift-bar${live ? ' is-live' : ''}`} role="img" aria-label={label}>
     <span className="shift-bar__track">
       {shape.window && <span
         className="shift-bar__window"

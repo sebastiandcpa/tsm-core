@@ -215,7 +215,7 @@ export function AttendanceSchedules() {
       <div className="workspace-modal__body">
         <form className="attendance-person-form" onSubmit={save} aria-label="Datos del horario">
           <div className="attendance-register__filters">
-            <label>Nombre<input required maxLength={80} value={draft.name} placeholder="Ej. Planta 08:00–17:00" onChange={event => setDraft({ ...draft, name: event.target.value })} /></label>
+            <label>Nombre<input required maxLength={80} value={draft.name} onChange={event => setDraft({ ...draft, name: event.target.value })} /></label>
             {!draft.defaultScope && <label>Estado<AttendanceSelect label="Estado" value={String(draft.active)} onChange={value => setDraft({ ...draft, active: value === 'true' })}><option value="true">Activo</option><option value="false">Inactivo</option></AttendanceSelect></label>}
           </div>
           {draft.defaultScope && <p className="attendance-register__note">Es el {SCOPE_LABELS[draft.defaultScope].toLowerCase()}: rige a todo el grupo sin horario propio. Las jornadas anteriores a la fecha de vigencia conservan su regla.</p>}
@@ -223,7 +223,7 @@ export function AttendanceSchedules() {
           {draft.id && currentSchedule && <p className="attendance-register__note">Antes de guardar: hasta {currentSchedule.potentially_affected ?? currentSchedule.assigned_people} personas pueden usar este horario. {recalculatedDates > 0 ? `Se ${recalculatedDates === 1 ? 'recalculará 1 fecha' : `recalcularán ${recalculatedDates} fechas`} desde el ${effectiveOn.split('-').reverse().join('/')} hasta hoy; las anteriores conservan su regla.` : `Entrará en vigor el ${effectiveOn.split('-').reverse().join('/')}; no recalcula fechas anteriores.`} Las asignaciones personales pueden reducir el alcance real.</p>}
           {draft.id && historicalCorrection && <p className="attendance-register__note">La corrección recalcula jornadas desde la fecha indicada. El sistema impide cambios que afecten tareos aprobados o cerrados.</p>}
           <table className="attendance-schedule-days">
-            <thead><tr><th>Día</th><th>Horario</th><th>Refrigerio</th><th className="is-number">Jornal</th></tr></thead>
+            <thead><tr><th>Día</th><th>Horario</th><th>Refrigerio</th><th className="is-number" title="Lo trabajado después de la salida se evalúa como hora extra. Un día sin horario es descanso.">Jornal</th></tr></thead>
             <tbody>{draft.days.map((day, weekday) => {
               const jornal = day.works ? draftJornal(day) : null
               const overnight = day.works && !!day.end && !!day.start && day.end <= day.start
@@ -251,7 +251,6 @@ export function AttendanceSchedules() {
               </tr>
             })}</tbody>
           </table>
-          <p className="attendance-register__note">Lo trabajado después de la salida se evalúa como hora extra. Un día sin horario programado es descanso; sus marcaciones se calculan aparte.</p>
           {saveError && <ApiErrorNotice error={saveError} />}
           <div className="attendance-register__pagination">
             <button className="button button--primary" disabled={saving || !draft.days.some(day => day.works)}>{saving ? 'Guardando…' : 'Guardar horario'}</button>

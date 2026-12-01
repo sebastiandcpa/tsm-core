@@ -919,3 +919,20 @@
 .nav-groups--preview .nav-group__chevron { width: 12px; height: 12px; }
 .nav-groups--preview .nav-group__panel { width: min(240px, calc(100vw - 32px)); }
 .nav-groups--preview .nav-module { padding: 7px; }
+
+/* Ventanas (Modal) por debajo de la barra superior.
+   Las ventanas se dibujan dentro del contenido de la página, que queda bajo la barra
+   (z-index 40); por eso su parte de arriba quedaba tapada. Con la barra en pantalla,
+   el fondo deja libre su altura y cada ventana cabe en el espacio restante. */
+body:has(.appbar) .workspace-modal {
+  align-items: center;
+  padding-top: calc(var(--tsm-navbar-height, 64px) + 16px);
+  padding-bottom: 16px;
+}
+body:has(.appbar) .workspace-modal > .workspace-modal__dialog {
+  max-height: calc(100dvh - var(--tsm-navbar-height, 64px) - 32px) !important;
+}
+@media (max-width: 720px) {
+  body:has(.appbar) .workspace-modal { padding: calc(var(--tsm-navbar-height, 56px) + 8px) 8px 8px; }
+  body:has(.appbar) .workspace-modal > .workspace-modal__dialog { max-height: calc(100dvh - var(--tsm-navbar-height, 56px) - 16px) !important; }
+}
