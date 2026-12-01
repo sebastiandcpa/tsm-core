@@ -1,8 +1,6 @@
-import { type CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 import { StatusBadge } from '../../../shared/ui/StatusBadge'
 import type { ProductionOrderListItem } from '../types'
-import { processIdentity } from '../../../shared/ui/processIdentity'
 import { productionOrderPath } from '../../orders/orderRef'
 
 const number = new Intl.NumberFormat('es-PE', { maximumFractionDigits: 0 })
@@ -50,28 +48,6 @@ export function ProductionQueueRow({ order }: { order: ProductionOrderListItem }
         <small className="data-table__sub">
           {order.preparation.sites.length > 0 ? order.preparation.sites.join(' · ') : 'Sin site'}
         </small>
-      </td>
-      <td className="queue-col-route">
-        {order.production_mode === 'SIMPLE' ? <span>Por entregables</span> : <><div className="queue-processes">
-          {order.route.processes.length === 0 && <span className="queue-processes__empty">Sin ruta</span>}
-          {order.route.processes.map((process) => {
-            const identity = processIdentity(process.code, process.name)
-            return (
-              <span
-                className="queue-process"
-                key={process.code}
-                title={`${process.name}: ${process.progress.toFixed(1)}%`}
-                style={{ '--process-accent': identity.accent } as CSSProperties}
-              >
-                {identity.short}
-                <i aria-hidden="true"><b style={{ width: `${Math.min(process.progress, 100)}%` }} /></i>
-              </span>
-            )
-          })}
-        </div>
-        <small className="data-table__sub">
-          {order.route.completed_processes} / {order.route.total_processes} procesos
-        </small></>}
       </td>
       <td className="queue-col-progress">
         {order.production_mode === 'SIMPLE' ? <span>{order.simple_summary?.done ?? 0} / {order.simple_summary?.total ?? 0}<small className="data-table__sub">entregables</small></span> : <div className="table-progress">

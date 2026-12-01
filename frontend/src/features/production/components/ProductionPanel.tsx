@@ -45,11 +45,12 @@ export function ProductionPanel({ orderId, onChanged, activityAction }: Producti
   if (!workspace) return error ? <ApiErrorState error={error} retry={refreshExecution} /> : <SkeletonTable rows={8} />
 
   const selected = workspace.selected_packing_list
-  const canEdit = workspace.capabilities.edit
+  // Gestionar producción es sólo del administrador; registrar el avance, de los tres roles.
+  const canEdit = workspace.capabilities.manage ?? workspace.capabilities.edit
 
   return <section className="production-day-workspace" aria-label="Producción de la orden">
     {error && <ApiErrorState error={error} retry={refreshExecution} />}
-    <ProductionDaySheet workspace={workspace} canEdit={canEdit} canRecord={workspace.capabilities.record ?? canEdit} refreshing={loading || Boolean(error)} refreshKey={reloadKey}
+    <ProductionDaySheet workspace={workspace} canEdit={canEdit} canRecord={workspace.capabilities.record ?? workspace.capabilities.edit} refreshing={loading || Boolean(error)} refreshKey={reloadKey}
       activityAction={activityAction} onSelect={setPackingListId}
       onManage={(mode, trigger) => setManager({ mode, trigger })} onChanged={onChanged}
       onLotsChanged={selectedId => { if (selectedId !== undefined) setPackingListId(selectedId); setReloadKey(key => key + 1) }}

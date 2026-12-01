@@ -22,6 +22,8 @@ const states: PieceState[] = ['pending', 'enabled', 'process', 'ready', 'galvani
 // Orden y abreviaturas del informe de avance (TSM-PR-FOR-01).
 const sheetStates: PieceState[] = ['enabled', 'process', 'pending', 'ready', 'galvanized', 'complete']
 const sheetHeadings: Record<PieceState, string> = { enabled: 'HAB.', process: 'PROC.', pending: 'PEND.', ready: 'LISTO', galvanized: 'GALV.', complete: 'COMP.' }
+// Referencia tenue dentro de cada celda vacía: al bajar por la hoja se sigue sabiendo qué columna es.
+const sheetHints: Record<PieceState, string> = { enabled: 'Hab.', process: 'Proc.', pending: 'Pend.', ready: 'Listo', galvanized: 'Galv.', complete: 'Comp.' }
 const clock = new Intl.DateTimeFormat('es-PE', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Lima' })
 const dateLabel = (value: string) => value.split('-').reverse().join('/')
 const lotLabel = (value: string) => value.replace(/^lote (\d+)$/i, 'Lote $1')
@@ -445,14 +447,15 @@ export function ProductionDaySheet({
               {sheetStates.map(state => cellEntry && editable && state !== 'pending'
                 ? <td key={state} className={`production-mobile__entry${row.counts[state] > 0 ? ` production-mobile__cell--${state}` : ''}`}>
                   <input key={`${row.id}:${state}:${row.counts[state]}`} type="number" inputMode="numeric" pattern="[0-9]*"
-                    min={row.counts[state]} max={row.quantity} step={1} placeholder="–" enterKeyHint="done"
+                    min={row.counts[state]} max={row.quantity} step={1} placeholder={sheetHints[state]} enterKeyHint="done"
                     aria-label={`${stateLabels[state]} ${row.code}`} defaultValue={row.counts[state] || ''} disabled={busy}
                     onFocus={event => event.currentTarget.select()}
                     onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur() }}
                     onBlur={event => commitCell(row, state, event.currentTarget)} />
                 </td>
                 : <td key={state} className={row.counts[state] > 0 ? `production-mobile__cell--${state}` : undefined}
-                  aria-label={`${stateLabels[state]} ${row.code}: ${row.counts[state]}`}>{row.counts[state] || '–'}</td>)}
+                  aria-label={`${stateLabels[state]} ${row.code}: ${row.counts[state]}`}>{row.counts[state]
+                    || <span className="production-mobile__ghost" aria-hidden="true">{sheetHints[state]}</span>}</td>)}
             </tr>)}</tbody>
             {summary && !term && <tfoot><tr>
               <th scope="row">Total</th><td>{summary.quantity}</td>

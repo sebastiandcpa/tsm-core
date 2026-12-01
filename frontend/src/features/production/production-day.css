@@ -610,3 +610,21 @@ html .app-shell:has(.production-day-page) { background: light-dark(#fff, var(--t
 .production-day__footer.is-compact .production-day__footer-actions .production-day__quiet {
   grid-column: auto; min-height: 38px; padding-inline: 6px; font-size: .75rem; text-decoration: underline;
 }
+
+/* Encabezados anclados bajo la barra superior al bajar por la hoja (sin scroll propio:
+   la tabla cabe en el ancho del celular) y referencia tenue en cada celda vacía. */
+.production-mobile { overflow: clip; overflow-clip-margin: 0; }
+.production-mobile__table thead th { top: calc(var(--tsm-navbar-height, 56px) - 1px); box-shadow: 0 1px 0 var(--sheet-grid); }
+.production-mobile__ghost,
+.production-mobile__entry input::placeholder {
+  color: var(--day-muted); font-size: .5625rem; font-weight: 600; letter-spacing: .01em; text-transform: uppercase; opacity: .55;
+}
+.production-mobile__entry input:focus::placeholder { opacity: 0; }
+
+/* Botones del pie centrados y del mismo ancho. */
+.production-day__footer.is-compact { justify-content: center; }
+.production-day__footer.is-compact .production-day__footer-actions {
+  display: flex; width: 100%; max-width: 30rem; margin-inline: auto; justify-content: center; align-items: center; flex-wrap: nowrap;
+}
+.production-day__footer.is-compact .production-day__footer-actions :is(.production-day__save, .production-day__close) { flex: 1 1 0; min-width: 0; }
+.production-day__footer.is-compact .production-day__footer-actions .production-day__quiet { flex: 0 0 auto; }

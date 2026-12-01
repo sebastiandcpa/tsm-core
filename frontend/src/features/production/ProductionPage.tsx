@@ -64,7 +64,7 @@ export function ProductionPage() {
     event.preventDefault(); setSearch(searchInput.trim())
   }
 
-  const hasInsights = !loading && !error && (data.processes.length > 0 || data.alerts.length > 0)
+  const hasInsights = !loading && !error && data.alerts.length > 0
 
   return (
     <section className="page tracking-page" aria-label="Seguimiento general de producción" aria-busy={loading || undefined}>
@@ -150,7 +150,6 @@ export function ProductionPage() {
                     <th scope="col">OT / cliente</th>
                     <th scope="col">Descripción</th>
                     <th scope="col">Preparación</th>
-                    <th scope="col">Ruta</th>
                     <th className="is-center" scope="col">Avance</th>
                     <th className="is-center" scope="col">Kg av. / total</th>
                     <th scope="col">Término</th>
@@ -166,16 +165,6 @@ export function ProductionPage() {
         </section>
 
         {hasInsights && <aside className="tracking-insights" aria-label="Indicadores complementarios">
-          <section className="tracking-insight-panel">
-            <header className="panel-header"><p>Avance por proceso</p><small>{data.processes.length} procesos</small></header>
-            {data.processes.length > 0 ? <div className="tracking-process-summary">{data.processes.map((process) => (
-              <article key={process.code}>
-                <div><strong>{process.name}</strong><span>{process.progress.toFixed(1)}%</span></div>
-                <i><b style={{ width: `${process.progress}%` }} /></i>
-                <small>{number.format(process.advanced_weight_kg)} de {number.format(process.total_weight_kg)} kg</small>
-              </article>
-            ))}</div> : <p className="panel-note tracking-panel-empty">Sin procesos medibles todavía.</p>}
-          </section>
           <section className="tracking-insight-panel">
             <header className="panel-header"><p>Alertas activas</p><small>{data.alerts.length} activas</small></header>
             {data.alerts.length > 0 ? <div className="tracking-alert-list">{data.alerts.map((alert, index) => (

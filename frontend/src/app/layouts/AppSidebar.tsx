@@ -43,7 +43,7 @@ export const TOP_LEVEL_ITEMS: NavItem[] = [
   {
     to: '/production',
     label: 'Producción',
-    description: 'Avance por proceso y bloqueos de cada OT',
+    description: 'Avance y bloqueos de cada OT',
     icon: 'production',
     permission: 'production.tracking.view',
     ownedPrefixes: ['/production'],

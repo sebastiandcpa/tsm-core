@@ -64,11 +64,15 @@ def main(port, check):
             plant_role = RolSistema(clave='produccion_planta', nombre=plant_name, permisos=permissions_for(plant_permissions))
             plant_user = Usuario(username='planta-demo', nombre='Planta · Demo', rol='viewer', activo=True,
                                  password_hash=generate_password_hash(secrets.token_hex(24)), roles=[plant_role])
+            admin_name, admin_permissions = seeds['administrador_sistema']
+            admin_role = RolSistema(clave='administrador_sistema', nombre=admin_name, permisos=permissions_for(admin_permissions))
+            admin_user = Usuario(username='admin-demo', nombre='Administrador · Demo', rol='viewer', activo=True,
+                                 password_hash=generate_password_hash(secrets.token_hex(24)), roles=[admin_role])
             today = plant_day()
             first = today - timedelta(days=2)
             order = CatalogoOT(ot=ORDER_CODE, cliente='Cliente demo', descripcion='Fabricación de 10 mástiles · Demo',
                               fecha_iniciado=first, fecha_termino=today + timedelta(days=7), estado='En Proceso')
-            db.session.add_all([user, plant_user, order, PrioridadNivel(nivel=30, etiqueta='Media', tono='medium'),
+            db.session.add_all([user, plant_user, admin_user, order, PrioridadNivel(nivel=30, etiqueta='Media', tono='medium'),
                 ProcesoProduccion(codigo='hab', nombre='Habilitado', orden=0, peso_default=100),
                 PersonalProduccion(nombre='Operario de demostración', nombre_clave='operario de demostracion')])
             db.session.flush()
@@ -88,6 +92,7 @@ def main(port, check):
             db.session.add_all(samples)
             db.session.flush()
             user_id, plant_user_id, order_id, working_id = user.id, plant_user.id, order.item, working.id
+            admin_user_id = admin_user.id
             days = [first, first + timedelta(days=1)]
             for version, day in enumerate(days):
                 moves = [
@@ -118,6 +123,13 @@ def main(port, check):
             plant = db.session.get(Usuario, plant_user_id)
             auth_sessions.start(plant, verified_fingerprint=auth_sessions.credential_fingerprint(plant))
             login_user(plant)
+            return redirect(f'/production/orders/{order_id}')
+
+        @app.get('/demo-avance/admin')
+        def admin_entry():
+            admin = db.session.get(Usuario, admin_user_id)
+            auth_sessions.start(admin, verified_fingerprint=auth_sessions.credential_fingerprint(admin))
+            login_user(admin)
             return redirect(f'/production/orders/{order_id}')
 
         @app.get('/demo-avance/planta')
@@ -156,6 +168,7 @@ def main(port, check):
                     assert client.get('/demo-avance/packing-list.xlsx').data.startswith(b'PK')
                     assert client.get('/demo-avance/planta', follow_redirects=True).status_code == 200
                     assert client.get('/demo-avance/operario', follow_redirects=True).status_code == 200
+                    assert client.get('/demo-avance/admin', follow_redirects=True).status_code == 200
                     assert client.get('/demo-avance/cliente', follow_redirects=True).status_code == 200
                 with app.test_client() as plant:
                     shared = '/api/v1/shared/packing-progress'

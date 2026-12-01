@@ -908,6 +908,9 @@ def production_order_resource(order_id):
         'edit': can_edit,
         # Registrar el avance diario (planta desde el celular) sin gestionar producción.
         'record': production_open and current_user.has_permission('production.progress.record'),
+        # Gestionar producción (lotes, Excel, personal, eliminar lotes o códigos): sólo el
+        # administrador del sistema. Oficina y planta cambian de lote y registran el avance.
+        'manage': can_edit and current_user.has_role('administrador_sistema'),
         'execute': (
             can_edit
             and payload['route_configuration']['executable']

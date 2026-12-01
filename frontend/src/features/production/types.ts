@@ -214,6 +214,8 @@ export interface ProductionOrderWorkspace {
     edit: boolean
     /** Registrar el avance diario (planta). Ausente en respuestas antiguas: se usa `edit`. */
     record?: boolean
+    /** Gestionar producción: lotes, Excel, personal y eliminar. Sólo administrador del sistema. */
+    manage?: boolean
     execute: boolean
     configure_route: boolean
     view_tracking: boolean
