@@ -160,8 +160,8 @@ it('permite al administrador guardar nombres y consultar los ingresos de la OT',
   const field = screen.getByLabelText('Nombres autorizados')
   const generate = await screen.findByRole('button', { name: 'Generar nuevo enlace' }) as HTMLButtonElement
   expect(screen.getByText(/El enlace anterior venció/)).toBeTruthy()
-  await waitFor(() => expect((field as HTMLTextAreaElement).value).toBe('Juan'))
-  fireEvent.change(field, { target: { value: 'Juan\nMaría\nJulián' } })
+  expect(await screen.findByRole('button', { name: 'Quitar a Juan' })).toBeTruthy()
+  fireEvent.change(field, { target: { value: 'María, Julián' } })
   await waitFor(() => expect(generate.disabled).toBe(false))
   fireEvent.click(generate)
   expect((await screen.findByRole('link', { name: 'Abrir consulta' })).getAttribute('href')).toMatch(/\/o#unico$/)

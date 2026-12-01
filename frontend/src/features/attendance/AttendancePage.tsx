@@ -20,6 +20,9 @@ import { usePreviousDayExits } from './usePreviousDayExits'
 import { useMovementNoticeQueue } from './useMovementNoticeQueue'
 import './attendance.css'
 import './attendance-approved.css'
+import './attendance-refresh.css'
+import { OrderMotionIcon } from '../orders/components/OrderMotionIcon'
+import type { MotionIconName } from '../orders/components/OrderMotionIcon'
 import { AttendanceNavigation } from './AttendanceNavigation'
 import { ATTENDANCE_VIEWS, AttendanceDevices, AttendancePeople, AttendanceReport, type AttendanceView } from './AttendanceViews'
 import { AttendanceSchedules } from './AttendanceSchedules'
@@ -35,13 +38,14 @@ const FOCUS_KPIS: {
   label: string
   hint: string
   dot: string
+  icon: MotionIconName
   tone?: string
 }[] = [
-  { id: 'IN_PLANT', label: 'En planta', hint: 'Con ingreso vigente', dot: 'is-in', tone: 'summary-cell--dark' },
-  { id: 'LEFT', label: 'Fuera de planta', hint: 'Ya registraron su salida', dot: 'is-out' },
-  { id: 'NO_RECORD', label: 'Pendientes de marcar', hint: 'Con jornada programada', dot: 'is-none' },
-  { id: 'JUSTIFIED', label: 'Justificadas', hint: 'Obra, permiso o descanso', dot: 'is-justified' },
-  { id: 'OVERTIME', label: 'Horas extras', hint: 'Acumuladas hoy', dot: 'is-extra' },
+  { id: 'IN_PLANT', label: 'En planta', hint: 'Con ingreso vigente', dot: 'is-in', icon: 'account', tone: 'summary-cell--dark' },
+  { id: 'LEFT', label: 'Fuera de planta', hint: 'Ya registraron su salida', dot: 'is-out', icon: 'logout' },
+  { id: 'NO_RECORD', label: 'Pendientes de marcar', hint: 'Con jornada programada', dot: 'is-none', icon: 'alert' },
+  { id: 'JUSTIFIED', label: 'Justificadas', hint: 'Obra, permiso o descanso', dot: 'is-justified', icon: 'check-list-3' },
+  { id: 'OVERTIME', label: 'Horas extras', hint: 'Acumuladas hoy', dot: 'is-extra', icon: 'clock' },
 ]
 
 const FEED_LIMIT = 60
@@ -272,7 +276,8 @@ export function AttendancePage() {
               aria-label={`${kpi.label}: ${loading || error ? 'datos no disponibles' : kpi.id === 'OVERTIME' && extraMinutes === 0 ? '0 min' : counts[kpi.id]}`}
               onClick={() => applyFocus(kpi.id)}
             >
-              <span className="attendance-metric__label"><i className={kpi.dot} aria-hidden="true" />{kpi.label}{kpi.id === 'OVERTIME' && <Icon name="clock" size={16} />}</span>
+              <span className="attendance-metric__icon" aria-hidden="true"><OrderMotionIcon name={kpi.icon} /></span>
+              <span className="attendance-metric__label"><i className={kpi.dot} aria-hidden="true" />{kpi.label}</span>
               <strong>{loading || error ? '—' : kpi.id === 'OVERTIME'
                 ? <span className="attendance-duration"><span>{Math.floor(extraMinutes / 60)}<span className="attendance-duration__unit">h</span></span><span>{extraMinutes % 60}<span className="attendance-duration__unit">min</span></span></span>
                 : counts[kpi.id]}</strong>
@@ -319,7 +324,7 @@ export function AttendancePage() {
           </button>}
           <p className="attendance-when">
             <span className="attendance-when__date">{longDate}</span>
-            <time className="attendance-when__clock" dateTime={now.toISOString()}>{clock}</time>
+            <time className="attendance-when__clock" dateTime={now.toISOString()}><span className="attendance-when__icon" aria-hidden="true"><OrderMotionIcon name="clock" /></span>{clock}</time>
           </p>
         </div>
       </header>
@@ -389,7 +394,7 @@ export function AttendancePage() {
           </aside>
           <section className="workspace-panel attendance-today-panel" aria-label="Personal de la jornada">
             <header className="panel-header">
-              <h2><Icon name="people" size={17} />Personal de la jornada</h2>
+              <h2><OrderMotionIcon name="account" />Personal de la jornada</h2>
               <span>
                 {error || loading
                   ? 'Datos no disponibles'

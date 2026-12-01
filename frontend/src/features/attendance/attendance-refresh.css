@@ -1,0 +1,208 @@
+/* Control de asistencia · renovación visual (01/12/2026).
+   Capa final sobre attendance.css y attendance-approved.css: tarjetas con ícono animado,
+   reloj en placa, tablas con encabezados centrados y calendario más legible.
+   El prefijo «html body» gana a las reglas aprobadas (que usan «html») sin !important. */
+
+html body .attendance-page {
+  --att-card-radius: 12px;
+  --att-accent: var(--tsm-brand-solid);
+  --att-in: var(--tsm-success-fg, #0f7755);
+  --att-out: #5b6b78;
+  --att-none: var(--tsm-warning-fg, #96590a);
+  --att-justified: #6a4bb5;
+  --att-extra: var(--tsm-info-fg, #0b6f88);
+  --att-head-bg: color-mix(in srgb, var(--tsm-brand-solid) 6%, var(--tsm-bg-surface));
+  --att-row-hover: color-mix(in srgb, var(--tsm-brand-solid) 4%, var(--tsm-bg-surface));
+}
+
+/* ── Encabezado: reloj en placa ─────────────────────────────────────────── */
+html body .attendance-page .attendance-when {
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+  padding: 8px 14px 9px;
+  border: 1px solid var(--tsm-border);
+  border-radius: var(--att-card-radius);
+  background: var(--tsm-bg-surface);
+  box-shadow: 0 1px 2px rgb(16 24 40 / .05), 0 6px 16px -12px rgb(16 24 40 / .25);
+}
+html body .attendance-page .attendance-when__clock {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--tsm-fg-default);
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -.02em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.attendance-when__icon { display: inline-grid; width: 26px; height: 26px; place-items: center; border-radius: 8px; background: color-mix(in srgb, var(--tsm-brand-solid) 10%, transparent); color: var(--tsm-brand-solid); font-size: 17px; }
+html body .attendance-page .attendance-when__date { order: 2; color: var(--tsm-fg-subtle); font-size: 11.5px; font-weight: 600; text-transform: capitalize; }
+html body .attendance-page .attendance-device-chip { min-height: 34px; border-radius: 999px; padding-inline: 12px; }
+html body .attendance-page .attendance-device-chip.is-online .attendance-device-chip__dot { box-shadow: 0 0 0 0 color-mix(in srgb, var(--att-in) 55%, transparent); animation: att-pulse 2.2s ease-out infinite; }
+@keyframes att-pulse { 70%, 100% { box-shadow: 0 0 0 7px transparent; } }
+
+/* ── Áreas y vistas con ícono ───────────────────────────────────────────── */
+html body .attendance-page .attendance-areas { border-radius: var(--att-card-radius); }
+html body .attendance-page .attendance-areas button,
+html body .attendance-page .attendance-subviews button { display: inline-flex; align-items: center; gap: 7px; }
+html body .attendance-page .attendance-areas .ot-motion-icon { font-size: 16px; opacity: .85; }
+html body .attendance-page .attendance-areas button[aria-current] .ot-motion-icon { opacity: 1; }
+html body .attendance-page .attendance-subviews .ot-motion-icon { font-size: 16px; color: var(--tsm-brand-solid); }
+html body .attendance-page .attendance-subviews button { border-radius: 9px; }
+
+/* ── Tarjetas KPI ───────────────────────────────────────────────────────── */
+html body .attendance-page .attendance-summary {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
+}
+html body .attendance-page .attendance-summary .summary-cell {
+  --tone: var(--att-accent);
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: 'label icon' 'value icon' 'hint hint';
+  align-content: start;
+  gap: 4px 10px;
+  min-height: 112px;
+  padding: 16px 16px 14px;
+  overflow: hidden;
+  border: 1px solid var(--tsm-border);
+  border-radius: var(--att-card-radius);
+  background: var(--tsm-bg-surface);
+  box-shadow: 0 1px 2px rgb(16 24 40 / .05), 0 10px 22px -18px rgb(16 24 40 / .35);
+  text-align: left;
+  transition: transform 220ms cubic-bezier(.2, .8, .2, 1), box-shadow 220ms ease-out, border-color 160ms ease-out;
+}
+html body .attendance-page .attendance-summary .summary-cell::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3px;
+  background: var(--tone);
+}
+html body .attendance-page .attendance-summary .summary-cell:has(.is-in) { --tone: var(--att-in); }
+html body .attendance-page .attendance-summary .summary-cell:has(.is-out) { --tone: var(--att-out); }
+html body .attendance-page .attendance-summary .summary-cell:has(.is-none) { --tone: var(--att-none); }
+html body .attendance-page .attendance-summary .summary-cell:has(.is-justified) { --tone: var(--att-justified); }
+html body .attendance-page .attendance-summary .summary-cell:has(.is-extra) { --tone: var(--att-extra); }
+html body .attendance-page .attendance-summary .summary-cell:hover { border-color: color-mix(in srgb, var(--tone) 45%, var(--tsm-border)); box-shadow: 0 1px 2px rgb(16 24 40 / .06), 0 16px 28px -18px rgb(16 24 40 / .45); transform: translateY(-2px); }
+html body .attendance-page .attendance-summary .summary-cell.is-selected { border-color: var(--tone); box-shadow: 0 0 0 1px var(--tone), 0 16px 28px -18px rgb(16 24 40 / .45); }
+html body .attendance-page .attendance-summary .attendance-metric__label { grid-area: label; display: inline-flex; align-items: center; gap: 6px; color: var(--tsm-fg-subtle); font-size: 12.5px; font-weight: 650; }
+html body .attendance-page .attendance-summary .attendance-metric__label i { display: none; }
+html body .attendance-page .attendance-summary .summary-cell > strong { grid-area: value; color: var(--tsm-fg-default); font-size: 34px; font-weight: 700; letter-spacing: -.03em; line-height: 1.05; font-variant-numeric: tabular-nums; }
+html body .attendance-page .attendance-summary .summary-cell > small { grid-area: hint; display: flex; flex-wrap: wrap; gap: 2px 10px; color: var(--tsm-fg-subtle); font-size: 12px; }
+.attendance-metric__icon {
+  grid-area: icon;
+  display: grid;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--tone, var(--tsm-brand-solid)) 12%, transparent);
+  color: var(--tone, var(--tsm-brand-solid));
+  font-size: 21px;
+}
+/* «En planta» conserva su placa oscura como ancla del resumen. */
+html body .attendance-page .attendance-summary .summary-cell--dark { border-color: #1f2731; background: linear-gradient(160deg, #24303b, #18212a); }
+html body .attendance-page .attendance-summary .summary-cell--dark > strong { color: #fff; }
+html body .attendance-page .attendance-summary .summary-cell--dark :is(.attendance-metric__label, small) { color: #c5d0d8; }
+html body .attendance-page .attendance-summary .summary-cell--dark .attendance-metric__icon { background: rgb(94 214 160 / .16); color: #6fe0ac; }
+html body .attendance-page .attendance-summary .summary-cell--dark::before { background: #3ecf8e; }
+html body .attendance-page .attendance-duration { display: inline-flex; align-items: baseline; gap: 8px; }
+html body .attendance-page .attendance-duration__unit { margin-left: 2px; color: var(--tsm-fg-subtle); font-size: 15px; font-weight: 600; }
+
+/* ── Paneles ────────────────────────────────────────────────────────────── */
+html body .attendance-page .workspace-panel { border-radius: var(--att-card-radius); box-shadow: 0 1px 2px rgb(16 24 40 / .05), 0 12px 26px -22px rgb(16 24 40 / .4); }
+html body .attendance-page .workspace-panel > .panel-header h2 { display: inline-flex; align-items: center; gap: 8px; font-size: 15px; }
+html body .attendance-page .workspace-panel > .panel-header h2 .ot-motion-icon { color: var(--tsm-brand-solid); font-size: 18px; }
+
+/* ── Tablas: encabezados centrados, filas aireadas ──────────────────────── */
+html body .attendance-page :is(.attendance-table, .attendance-data-table) thead th {
+  background: var(--att-head-bg);
+  color: var(--tsm-fg-default);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: .03em;
+  text-align: center;
+  text-transform: uppercase;
+  vertical-align: middle;
+  border-bottom: 1px solid color-mix(in srgb, var(--tsm-brand-solid) 22%, var(--tsm-border));
+}
+html body .attendance-page :is(.attendance-table, .attendance-data-table) tbody td { text-align: center; vertical-align: middle; }
+html body .attendance-page :is(.attendance-table, .attendance-data-table) :is(thead th, tbody td):is(:first-child, .attendance-presence-col--person) { text-align: left; }
+html body .attendance-page .attendance-data-table--history :is(thead th, tbody td):nth-child(2) { text-align: left; }
+html body .attendance-page :is(.attendance-table, .attendance-data-table) tbody tr { transition: background-color 120ms ease-out; }
+html body .attendance-page :is(.attendance-table, .attendance-data-table) tbody tr:hover > * { background: var(--att-row-hover); }
+html body .attendance-page :is(.attendance-table, .attendance-data-table) tbody td.is-number { font-variant-numeric: tabular-nums; }
+html body .attendance-page .attendance-timesheet__table thead th { text-align: center; vertical-align: middle; }
+html body .attendance-page .attendance-timesheet__table thead th:first-child { text-align: left; }
+html body .attendance-page .attendance-timesheet__table tbody td { text-align: center; }
+
+/* ── Calendario ─────────────────────────────────────────────────────────── */
+html body .attendance-page .attendance-calendar__month strong { font-size: 20px; letter-spacing: -.01em; }
+html body .attendance-page .attendance-calendar__month button { border-radius: 9px; }
+html body .attendance-page .attendance-calendar__grid { gap: 8px; }
+html body .attendance-page .attendance-calendar__weekday { padding-bottom: 4px; color: var(--tsm-fg-subtle); font-size: 11px; font-weight: 700; letter-spacing: .08em; text-align: center; text-transform: uppercase; }
+html body .attendance-page .attendance-calendar__day {
+  position: relative;
+  display: flex;
+  min-height: 92px;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 10px 9px;
+  border: 1px solid var(--tsm-border);
+  border-radius: 12px;
+  background: var(--tsm-bg-surface);
+  text-align: left;
+  transition: transform 180ms cubic-bezier(.2, .8, .2, 1), box-shadow 180ms ease-out, border-color 150ms ease-out, background-color 150ms ease-out;
+}
+html body .attendance-page .attendance-calendar__day:hover { border-color: color-mix(in srgb, var(--tsm-brand-solid) 40%, var(--tsm-border)); background: var(--tsm-bg-surface); box-shadow: 0 12px 22px -18px rgb(16 24 40 / .5); transform: translateY(-2px); }
+html body .attendance-page .attendance-calendar__number { display: inline-grid; min-width: 28px; height: 28px; place-items: center; align-self: flex-start; border-radius: 8px; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
+html body .attendance-page .attendance-calendar__day.is-today .attendance-calendar__number { background: var(--tsm-brand-solid); color: var(--tsm-fg-inverse, #fff); box-shadow: 0 6px 12px -6px color-mix(in srgb, var(--tsm-brand-solid) 70%, transparent); }
+html body .attendance-page .attendance-calendar__day.is-selected { border-color: var(--tsm-brand-solid); background: color-mix(in srgb, var(--tsm-brand-solid) 5%, var(--tsm-bg-surface)); box-shadow: 0 0 0 1px var(--tsm-brand-solid), 0 14px 24px -18px rgb(16 24 40 / .5); }
+html body .attendance-page .attendance-calendar__day.is-sunday {
+  background: repeating-linear-gradient(135deg, var(--tsm-bg-surface) 0 7px, color-mix(in srgb, var(--tsm-border) 45%, var(--tsm-bg-surface)) 7px 8px);
+}
+html body .attendance-page .attendance-calendar__day.is-holiday { border-color: var(--tsm-warning-border); background: var(--tsm-warning-bg); }
+html body .attendance-page .attendance-calendar__counts { display: flex; flex-direction: column; gap: 3px; margin-top: auto; font-size: 11.5px; line-height: 1.25; }
+html body .attendance-page .attendance-calendar__counts em { display: inline-flex; align-items: center; gap: 5px; align-self: flex-start; padding: 2px 7px; border-radius: 999px; background: var(--tsm-warning-bg); color: var(--tsm-warning-fg); font-style: normal; font-weight: 700; }
+html body .attendance-page .attendance-calendar__meter { height: 5px; border-radius: 999px; overflow: hidden; }
+html body .attendance-page .attendance-calendar__detail { border-radius: var(--att-card-radius); }
+html body .attendance-page .attendance-calendar__detail h3 { font-size: 16px; }
+html body .attendance-page .attendance-calendar__figures > div { border-radius: 10px; }
+html body .attendance-page .attendance-calendar__figures dd { font-size: 24px; font-variant-numeric: tabular-nums; }
+
+/* ── Adaptación ─────────────────────────────────────────────────────────── */
+@media (max-width: 1100px) {
+  html body .attendance-page .attendance-summary { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  html body .attendance-page .attendance-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  html body .attendance-page .attendance-summary .summary-cell { min-height: 98px; padding: 13px 12px 12px; }
+  html body .attendance-page .attendance-summary .summary-cell > strong { font-size: 28px; }
+  .attendance-metric__icon { width: 34px; height: 34px; font-size: 18px; }
+  html body .attendance-page .attendance-summary .attendance-metric--hours { grid-column: 1 / -1; }
+  html body .attendance-page .attendance-calendar__grid { gap: 4px; }
+  html body .attendance-page .attendance-calendar__day { min-height: 58px; padding: 6px; border-radius: 9px; }
+  html body .attendance-page .attendance-calendar__number { min-width: 24px; height: 24px; font-size: 12.5px; }
+}
+.attendance-metric__icon .ot-motion-icon { width: 22px; height: 22px; }
+.attendance-when__icon .ot-motion-icon { width: 17px; height: 17px; }
+html body .attendance-page .attendance-areas .ot-motion-icon,
+html body .attendance-page .attendance-subviews .ot-motion-icon { width: 16px; height: 16px; }
+html body .attendance-page .workspace-panel > .panel-header h2 .ot-motion-icon { width: 18px; height: 18px; }
+html body .attendance-page .attendance-when__date { text-transform: none; }
+html body .attendance-page .attendance-when__date::first-letter { text-transform: uppercase; }
+@media (max-width: 600px) {
+  html body .attendance-page .attendance-areas .ot-motion-icon { display: none; }
+  html body .attendance-page .attendance-summary .attendance-metric--hours .attendance-metric__icon { display: none; }
+  html body .attendance-page .attendance-calendar__counts { display: none; }
+}

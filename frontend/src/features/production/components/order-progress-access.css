@@ -1,0 +1,94 @@
+/* Enlace de consulta de la OT: cabecera con estado, nombres como etiquetas,
+   tarjeta del enlace generado y registro de ingresos. */
+.ot-share { display: grid; gap: 16px; width: min(560px, 100%); color: var(--tsm-fg-default); }
+.ot-share .ot-motion-icon { width: 1.1em; height: 1.1em; }
+
+.ot-share__head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 12px 14px; }
+.ot-share__icon {
+  display: grid; width: 44px; height: 44px; place-items: center; border-radius: 12px;
+  background: color-mix(in srgb, var(--tsm-brand-solid) 11%, transparent); color: var(--tsm-brand-solid); font-size: 22px;
+}
+.ot-share__title h3 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -.01em; line-height: 1.25; }
+.ot-share__title p { margin: 4px 0 0; color: var(--tsm-fg-subtle); font-size: 13px; line-height: 1.45; }
+.ot-share__state {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border: 1px solid var(--tsm-border); border-radius: 999px;
+  background: var(--tsm-bg-surface-subtle, #f3f5f5); color: var(--tsm-fg-subtle); font-size: 12px; font-weight: 700; white-space: nowrap;
+}
+.ot-share__state i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.ot-share__state.is-active { border-color: var(--tsm-success-border, #b9e3cf); background: var(--tsm-success-bg, #e3f6ee); color: var(--tsm-success-fg, #0f7755); }
+.ot-share__state.is-active i { animation: ot-share-pulse 2s ease-out infinite; }
+.ot-share__state.is-expired { border-color: var(--tsm-warning-border, #f1d29b); background: var(--tsm-warning-bg, #fdf1dc); color: var(--tsm-warning-fg, #96590a); }
+@keyframes ot-share-pulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, currentColor 50%, transparent); } 70%, 100% { box-shadow: 0 0 0 6px transparent; } }
+
+.ot-share__notice { display: flex; align-items: center; gap: 8px; margin: 0; padding: 9px 12px; border-radius: 10px; background: var(--tsm-success-bg, #e3f6ee); color: var(--tsm-success-fg, #0f7755); font-size: 13px; font-weight: 600; animation: ot-share-in 260ms cubic-bezier(.2, .8, .2, 1); }
+@keyframes ot-share-in { from { opacity: 0; transform: translateY(-4px); } }
+
+.ot-share__form { display: grid; gap: 12px; padding: 14px; border: 1px solid var(--tsm-border); border-radius: 12px; background: var(--tsm-bg-surface-subtle, #f6f8f9); }
+.ot-share__field { display: grid; gap: 7px; }
+.ot-share__label-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.ot-share__label-row label { font-size: 13px; font-weight: 700; }
+.ot-share__label-row span { color: var(--tsm-fg-subtle); font-size: 12px; font-variant-numeric: tabular-nums; }
+.ot-share__names {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 48px; padding: 6px; border: 1px solid var(--tsm-border-strong, #aeb9bf);
+  border-radius: 10px; background: var(--tsm-bg-surface); cursor: text; transition: border-color 140ms ease-out, box-shadow 140ms ease-out;
+}
+.ot-share__names:focus-within { border-color: var(--tsm-brand-solid); box-shadow: 0 0 0 3px color-mix(in srgb, var(--tsm-brand-solid) 18%, transparent); }
+.ot-share__names ul { display: contents; margin: 0; padding: 0; list-style: none; }
+.ot-share__names li {
+  display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 4px 0 4px; border: 1px solid color-mix(in srgb, var(--tsm-brand-solid) 25%, var(--tsm-border));
+  border-radius: 999px; background: color-mix(in srgb, var(--tsm-brand-solid) 7%, var(--tsm-bg-surface)); font-size: 13px; font-weight: 600;
+  animation: ot-share-in 220ms cubic-bezier(.2, .8, .2, 1);
+}
+.ot-share__avatar { display: grid; width: 24px; height: 24px; place-items: center; border-radius: 50%; background: var(--tsm-brand-solid); color: var(--tsm-fg-inverse, #fff); font-size: 11px; font-weight: 700; }
+.ot-share__names li button { display: grid; width: 24px; height: 24px; place-items: center; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--tsm-fg-subtle); cursor: pointer; }
+.ot-share__names li button:hover { background: color-mix(in srgb, var(--tsm-danger-fg, #bc2b2b) 12%, transparent); color: var(--tsm-danger-fg, #bc2b2b); }
+.ot-share__names input { flex: 1 1 160px; min-width: 120px; height: 34px; padding: 0 6px; border: 0; background: transparent; color: inherit; font: inherit; font-size: 14px; outline: none; }
+.ot-share__hint { margin: 0; color: var(--tsm-fg-subtle); font-size: 12px; line-height: 1.4; }
+.ot-share__submit { min-height: 44px; justify-content: center; gap: 8px; border-radius: 10px; font-size: 14px; }
+
+.ot-share__expired { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--tsm-warning-fg, #96590a); font-size: 13px; }
+
+.ot-share__issued {
+  display: grid; gap: 12px; padding: 14px; border: 1px solid color-mix(in srgb, var(--tsm-brand-solid) 28%, var(--tsm-border)); border-radius: 12px;
+  background: color-mix(in srgb, var(--tsm-brand-solid) 4%, var(--tsm-bg-surface)); animation: ot-share-in 280ms cubic-bezier(.2, .8, .2, 1);
+}
+.ot-share__url { display: grid; gap: 6px; }
+.ot-share__url label { font-size: 12px; font-weight: 700; color: var(--tsm-fg-subtle); }
+.ot-share__url > div { display: flex; gap: 6px; }
+.ot-share__url input {
+  flex: 1; min-width: 0; height: 42px; padding: 0 12px; border: 1px solid var(--tsm-border); border-radius: 10px; background: var(--tsm-bg-surface);
+  color: var(--tsm-fg-default); font: 600 13px/1 ui-monospace, 'Cascadia Mono', Consolas, monospace; text-overflow: ellipsis;
+}
+.ot-share__copy {
+  display: inline-flex; flex: none; align-items: center; gap: 6px; height: 42px; padding: 0 14px; border: 1px solid var(--tsm-brand-solid); border-radius: 10px;
+  background: var(--tsm-brand-solid); color: var(--tsm-fg-inverse, #fff); cursor: pointer; font: inherit; font-size: 13px; font-weight: 700; transition: background-color 160ms ease-out;
+}
+.ot-share__copy:hover { background: var(--tsm-brand-strong, #1b3478); }
+.ot-share__copy.is-copied { border-color: var(--tsm-success-fg, #0f7755); background: var(--tsm-success-fg, #0f7755); }
+.ot-share__expiry { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 0; color: var(--tsm-fg-subtle); font-size: 12.5px; }
+.ot-share__expiry .ot-motion-icon { color: var(--tsm-brand-solid); }
+.ot-share__expiry b { margin-left: auto; padding: 2px 8px; border-radius: 999px; background: var(--tsm-bg-surface); color: var(--tsm-fg-default); font-size: 12px; }
+.ot-share__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.ot-share__actions .button { min-height: 38px; gap: 6px; border-radius: 9px; }
+.ot-share__revoke { margin-left: auto; border-color: transparent; background: transparent; color: var(--tsm-danger-fg, #bc2b2b); }
+.ot-share__revoke:hover:not(:disabled) { border-color: color-mix(in srgb, var(--tsm-danger-fg, #bc2b2b) 35%, transparent); background: color-mix(in srgb, var(--tsm-danger-fg, #bc2b2b) 8%, transparent); color: var(--tsm-danger-fg, #bc2b2b); }
+
+.ot-share__audit { border: 1px solid var(--tsm-border); border-radius: 12px; overflow: hidden; }
+.ot-share__audit summary { display: flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 14px; cursor: pointer; font-size: 13.5px; font-weight: 700; list-style: none; }
+.ot-share__audit summary::-webkit-details-marker { display: none; }
+.ot-share__audit summary .ot-motion-icon { color: var(--tsm-brand-solid); }
+.ot-share__chevron { margin-left: auto; color: var(--tsm-fg-subtle); transition: transform 200ms ease-out; }
+.ot-share__audit[open] .ot-share__chevron { transform: rotate(180deg); }
+.ot-share__audit summary:hover { background: var(--tsm-bg-hover, #f3f5f5); }
+.ot-share__audit-body { display: grid; justify-items: start; gap: 10px; padding: 0 14px 14px; }
+.ot-share__audit-table { width: 100%; overflow-x: auto; border: 1px solid var(--tsm-border); border-radius: 10px; }
+.ot-share__audit-table td { overflow-wrap: anywhere; }
+.ot-share__empty { margin: 0; color: var(--tsm-fg-subtle); font-size: 13px; }
+
+@media (max-width: 560px) {
+  .ot-share__head { grid-template-columns: auto minmax(0, 1fr); }
+  .ot-share__state { grid-column: 1 / -1; justify-self: start; }
+  .ot-share__url > div { flex-direction: column; }
+  .ot-share__copy { justify-content: center; }
+  .ot-share__revoke { margin-left: 0; }
+}
